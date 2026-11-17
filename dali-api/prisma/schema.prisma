@@ -3548,6 +3548,7 @@ model Term {
   courseOfferings       CourseOffering[]
   projectChartStrings   ProjectChartString[]
   mentorshipForms       MentorshipTermForm[]
+  mentorshipFormAssignments MentorshipFormAssignment[]
   coreMilestones        CoreMilestone[]
   maintenanceStarts     ProjectMaintenance[]
 
@@ -3744,6 +3745,23 @@ model MentorshipTermForm {
 
   @@unique([termId, domainId, role])
   @@index([domainId])
+  @@index([formId])
+}
+
+// A form Core assigns to every mentorship pair of a term for one week. Status
+// is read from the form's submissions; nothing here records completion.
+model MentorshipFormAssignment {
+  id          String   @id @default(cuid())
+  createdAt   DateTime @default(now())
+  termId      String
+  term        Term     @relation(fields: [termId], references: [id], onDelete: Cascade)
+  formId      String
+  form        Form     @relation(fields: [formId], references: [id], onDelete: Cascade)
+  week        Int
+  createdById String?
+
+  @@unique([termId, formId, week])
+  @@index([termId])
   @@index([formId])
 }
 
@@ -5369,6 +5387,7 @@ model Form {
   hiringCyclesAsContinuedInterestForm ApplicationCycle[]              @relation("CycleContinuedInterestForm")
   hiringDomainChallenges              CycleDomainForm[]
   mentorshipTermForms                 MentorshipTermForm[]
+  mentorshipFormAssignments           MentorshipFormAssignment[]
 
   @@index([folderPageId])
   @@index([createdById])

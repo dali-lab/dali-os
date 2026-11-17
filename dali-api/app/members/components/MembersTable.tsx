@@ -106,7 +106,7 @@ export function MembersTable({
                         <Link
                           to={`/members/${m.id}`}
                           onClick={(e) => e.stopPropagation()}
-                          className="truncate text-sm font-medium text-foreground hover:underline"
+                          className="truncate text-sm font-medium text-foreground"
                         >
                           {m.firstName} {m.lastName}
                         </Link>

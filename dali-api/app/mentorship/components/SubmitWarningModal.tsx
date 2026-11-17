@@ -2,10 +2,9 @@ import { useState } from "react";
 import { Modal, ModalFooter, ModalHeader } from "~/components/Modal";
 import { DateField } from "~/components/ui/DateField";
 import { Field } from "~/components/ui/modal-fields";
-import { Select } from "~/components/ui/floating";
 import { useToast } from "~/components/ui/toast";
 import { modalCardClass } from "~/components/os-chrome";
-import { WARNING_REASONS, validateWarning, type WarningReason } from "../lib/warnings";
+import { validateWarning } from "../lib/warnings";
 
 const todayIso = () => {
   const d = new Date();
@@ -22,7 +21,6 @@ export function SubmitWarningModal({
   onSubmitted?: () => void;
 }) {
   const toast = useToast();
-  const [reason, setReason] = useState<WarningReason>("missed_meeting");
   const [notes, setNotes] = useState("");
   const [date, setDate] = useState(todayIso());
   const [error, setError] = useState<string | null>(null);
@@ -30,7 +28,7 @@ export function SubmitWarningModal({
   const titleId = "submit-warning-title";
 
   async function submit() {
-    const invalid = validateWarning({ memberId: member.id, reason, notes, occurredOn: date });
+    const invalid = validateWarning({ memberId: member.id, notes, occurredOn: date });
     if (invalid) return setError(invalid);
     setError(null);
     setBusy(true);
@@ -38,7 +36,7 @@ export function SubmitWarningModal({
       const res = await fetch("/api/mentorship/warnings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ memberId: member.id, reason, notes, occurredOn: date }),
+        body: JSON.stringify({ memberId: member.id, notes, occurredOn: date }),
       });
       if (!res.ok) {
         const d = (await res.json().catch(() => null)) as { error?: string } | null;
@@ -63,15 +61,7 @@ export function SubmitWarningModal({
           void submit();
         }}
       >
-        <Field label="Reason">
-          <Select
-            value={reason}
-            options={WARNING_REASONS.map((r) => ({ value: r.value, label: r.label }))}
-            onChange={(v) => setReason(v as WarningReason)}
-            ariaLabel="Reason"
-          />
-        </Field>
-        <Field label={reason === "other" ? "Notes (required)" : "Notes"}>
+        <Field label="Notes">
           <textarea
             rows={4}
             value={notes}

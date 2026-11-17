@@ -87,6 +87,7 @@ const STANDALONE_LABELS: Record<string, string> = {
   "drive-folders": "Drive folders",
   partners: "Partners",
   milestones: "Milestones",
+  warnings: "Warnings",
 };
 
 export const CORE_ATTENDANCE_ICON = ClipboardCheck;

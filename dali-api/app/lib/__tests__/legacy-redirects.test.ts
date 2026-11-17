@@ -38,6 +38,7 @@ const CASES: Case[] = [
   ["/intern-to-full?x=1", "/fellowship", 301],
   ["/help/calendar?x=1", "/help/articles/calendar", 301],
 
+  ["/mentorship/warnings?x=1", "/core/warnings?x=1", 302],
   ["/internal-processes/level-up?term=t1", "/core/level-up?term=t1", 302],
   ["/core/access/roles?x=1", "/core/access?x=1", 302],
   ["/core/access/domains", "/core/access", 302],

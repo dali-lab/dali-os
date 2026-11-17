@@ -1,12 +1,14 @@
 import { useState } from "react";
 import { Link } from "react-router";
-import { Smile, Meh, Frown } from "lucide-react";
+import { Smile, Meh, Frown, Flag } from "lucide-react";
 import { Avatar } from "~/components/ui/Avatar";
 import { Tooltip, InfoTip } from "~/components/ui/floating";
 import { DocEditor } from "~/components/doc";
 import { pageDocName } from "~/collab/roomName";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
+import { Button } from "~/components/ui/Button";
+import { SubmitWarningModal } from "./SubmitWarningModal";
 import { VIBES, VIBE_META, type Vibe } from "../lib/vibe";
 
 export type MentorNoteData = {
@@ -22,6 +24,7 @@ export type MentorNoteData = {
   termCode: string;
   domainDisplay: string;
   canEdit: boolean;
+  canWarn?: boolean;
   collabToken: string | null;
   userName: string;
 };
@@ -68,6 +71,7 @@ export function MentorNoteView({
   const { pageTitle, bodyText, panel } = useOsChrome();
   const overlay = variant === "overlay";
   const [vibe, setVibe] = useState<Vibe | null>(data.vibe);
+  const [warnOpen, setWarnOpen] = useState(false);
   const [status, setStatus] = useState<"idle" | "saving" | "saved" | "error">(
     "idle",
   );
@@ -161,6 +165,16 @@ export function MentorNoteView({
         </span>
       </div>
 
+      {data.canWarn && vibe === "Bad" && (
+        <div className={cn("flex flex-wrap items-center gap-3", rowPad)}>
+          <span className={bodyText}>This week was marked concerning. Is this a participation concern?</span>
+          <Button variant="secondary" size="xs" onClick={() => setWarnOpen(true)}>
+            <Flag className="h-3.5 w-3.5" aria-hidden />
+            Submit a warning
+          </Button>
+        </div>
+      )}
+
       {/* Subtle rule between the structured vibe check and the free-text notes. */}
       <hr className={cn("border-0 border-t border-border/60", overlay ? "" : "mx-3 sm:mx-[54px]")} />
 
@@ -188,6 +202,12 @@ export function MentorNoteView({
 
   return (
     <div className="flex flex-col gap-4 w-full min-w-0">
+      {warnOpen && (
+        <SubmitWarningModal
+          member={{ id: data.mentee.id, name: fullName(data.mentee) }}
+          onClose={() => setWarnOpen(false)}
+        />
+      )}
       <header className="flex flex-col gap-1">
         {overlay ? (
           // Overlay header: the mentee is the title — photo left, name right,
@@ -206,9 +226,17 @@ export function MentorNoteView({
             </h1>
           </div>
         ) : (
-          <h1 id={titleId} className={pageTitle}>
-            Notes on {fullName(data.mentee)}
-          </h1>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h1 id={titleId} className={pageTitle}>
+              Notes on {fullName(data.mentee)}
+            </h1>
+            {data.canWarn && (
+              <Button variant="secondary" size="sm" onClick={() => setWarnOpen(true)}>
+                <Flag className="h-3.5 w-3.5" aria-hidden />
+                Submit a warning
+              </Button>
+            )}
+          </div>
         )}
         <p className="text-base text-os-grey">
           {data.weekNumber != null && `Week ${data.weekNumber} · `}

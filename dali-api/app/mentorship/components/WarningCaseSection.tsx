@@ -2,11 +2,11 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 import { ChevronDown } from "lucide-react";
 import { DateField } from "~/components/ui/DateField";
-import { Combobox, Select } from "~/components/ui/floating";
+import { Select } from "~/components/ui/floating";
 import { useToast } from "~/components/ui/toast";
 import { cn } from "~/lib/cn";
 import type { MemberWarningCase } from "../lib/warnings.server";
-import { WARNING_STAGES, reasonLabel, stageLabel, type WarningCaseInput, type WarningStage } from "../lib/warnings";
+import { WARNING_STAGES, stageLabel, type WarningCaseInput, type WarningStage } from "../lib/warnings";
 
 type Person = { id: string; name: string };
 type ActionResult = { ok: true; message: string } | { ok: false; error: string };
@@ -89,7 +89,7 @@ function WarningCaseCard({ warning, people }: { warning: MemberWarningCase; peop
   }, [fetcher.data, toast]);
 
   const post = (fields: Record<string, string>) =>
-    fetcher.submit({ id: warning.id, ...fields }, { method: "post", action: "/mentorship/warnings" });
+    fetcher.submit({ id: warning.id, ...fields }, { method: "post", action: "/core/warnings" });
 
   const save = (patch: Partial<CaseFields>) => {
     setDraft((d) => ({ ...d, ...patch }));
@@ -97,44 +97,34 @@ function WarningCaseCard({ warning, people }: { warning: MemberWarningCase; peop
   };
 
   const resolved = warning.status === "resolved";
-  const meta = [formatDate(warning.occurredOn), warning.termCode, warning.submittedBy ? `Submitted by ${warning.submittedBy}` : null]
-    .filter(Boolean)
-    .join(" · ");
-
   return (
-    <article className="flex flex-col rounded-os-card border border-os-container px-4 py-3">
-      <header className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <h3 className="text-sm font-semibold text-foreground">{reasonLabel(warning.reason)}</h3>
+    <article className="flex flex-col gap-4 rounded-os-card border border-os-container bg-os-bg p-5">
+      <header className="flex flex-wrap items-center gap-2">
+        <h3 className="text-sm font-semibold text-foreground">Warning</h3>
         <StatusBadge stage={draft.stage} />
         {resolved && (
           <span className="inline-flex items-center rounded-full border border-os-container px-2.5 py-0.5 text-[11px] font-semibold text-os-grey">
             Resolved
           </span>
         )}
-        <button
-          type="button"
-          className="ml-auto text-xs font-semibold text-os-grey underline-offset-2 hover:text-foreground hover:underline disabled:opacity-50"
-          disabled={busy}
-          onClick={() => post({ intent: "status", status: resolved ? "open" : "resolved" })}
-        >
-          {resolved ? "Reopen" : "Mark resolved"}
-        </button>
       </header>
-      <p className="mt-0.5 text-xs text-os-grey">{meta}</p>
-      <p className={cn("mt-2 whitespace-pre-wrap text-sm", warning.notes ? "text-foreground" : "italic text-os-muted")}>
-        {warning.notes || "No reason given."}
+      <p className={cn("whitespace-pre-wrap text-lg font-semibold leading-snug text-foreground", !warning.notes && "italic font-normal text-os-muted")}>
+        {warning.notes || "No notes."}
+      </p>
+      <p className="-mt-2 text-xs text-os-grey">
+        {[formatDate(warning.occurredOn), warning.termCode, warning.submittedBy ? `Submitted by ${warning.submittedBy}` : null]
+          .filter(Boolean)
+          .join(" · ")}
       </p>
 
-      <div className="mt-3 grid grid-cols-1 gap-3 border-t border-os-container pt-3 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 border-t border-os-container pt-4 sm:grid-cols-3">
         <LabeledField label="Investigator">
-          <Combobox
+          <Select
             value={draft.investigatorId}
-            options={people.map((p) => ({ value: p.id, label: p.name }))}
+            options={[{ value: "", label: "Unassigned" }, ...people.map((p) => ({ value: p.id, label: p.name }))]}
             onChange={(v) => save({ investigatorId: v })}
             ariaLabel="Investigator"
-            placeholder="Unassigned"
-            emptyLabel="No members found"
-            className="w-full !bg-transparent border border-os-container !rounded-os-item px-2.5 py-1.5 hover:border-os-container-hi"
+            buttonClassName={SELECT_BUTTON}
           />
         </LabeledField>
         <LabeledField label="Status">
@@ -157,7 +147,7 @@ function WarningCaseCard({ warning, people }: { warning: MemberWarningCase; peop
         </LabeledField>
       </div>
 
-      <div className="mt-3 border-t border-os-container pt-2">
+      <div className="border-t border-os-container pt-3">
         <h4 className="text-[11px] font-semibold uppercase tracking-widest text-os-grey">Follow-up meetings</h4>
         <ul className="mt-1 flex flex-col">
           <MeetingRow
@@ -179,6 +169,16 @@ function WarningCaseCard({ warning, people }: { warning: MemberWarningCase; peop
             onSave={(date, notes) => save({ meeting2On: date, meeting2Notes: notes })}
           />
         </ul>
+      </div>
+      <div className="flex justify-end">
+        <button
+          type="button"
+          className="os-btn-primary os-btn-primary--sm"
+          disabled={busy}
+          onClick={() => post({ intent: "status", status: resolved ? "open" : "resolved" })}
+        >
+          {resolved ? "Reopen" : "Mark resolved"}
+        </button>
       </div>
     </article>
   );

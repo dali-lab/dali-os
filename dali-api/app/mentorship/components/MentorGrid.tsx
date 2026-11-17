@@ -4,7 +4,8 @@ import { FileText, Flag, Plus, Send, Trash2 } from "lucide-react";
 import { WarnedAvatar } from "./WarnedAvatar";
 import { SubmitWarningModal } from "./SubmitWarningModal";
 import { blocksToPlainText } from "../lib/note-preview";
-import { Select, Tooltip } from "~/components/ui/floating";
+import { Popover, Select, Tooltip } from "~/components/ui/floating";
+import { isFormComplete, pairFormStatuses, type FormAssignment, type PairFormStatus } from "../lib/form-assignments";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import { VIBE_META } from "../lib/vibe";
@@ -100,6 +101,7 @@ type GridProps = {
   heading?: string;
   edit?: MentorGridEdit;
   termForms?: TermForms;
+  formAssignments?: FormAssignment[];
   warnedIds?: ReadonlySet<string>;
   canWarn?: boolean;
 };
@@ -126,6 +128,7 @@ export function MentorGridTable({
   heading,
   edit,
   termForms,
+  formAssignments = [],
   warnedIds,
   canWarn,
 }: GridProps & {
@@ -172,6 +175,7 @@ export function MentorGridTable({
           edit={edit}
           formsFor={formsFor}
           showForms={showForms}
+          formAssignments={formAssignments}
           warnedIds={warnedIds}
           onWarn={canWarn ? setWarnTarget : undefined}
           onOpenNote={(id) => {
@@ -200,6 +204,7 @@ function MentorGroup({
   edit,
   formsFor,
   showForms,
+  formAssignments,
   warnedIds,
   onWarn,
   onOpenNote,
@@ -215,6 +220,7 @@ function MentorGroup({
   edit?: MentorGridEdit;
   formsFor: (domainId: string) => DomainTermForms | null;
   showForms: boolean;
+  formAssignments: FormAssignment[];
   warnedIds?: ReadonlySet<string>;
   onWarn?: (member: { id: string; name: string }) => void;
   onOpenNote: (noteId: string) => void;
@@ -339,7 +345,7 @@ function MentorGroup({
                   </div>
                   {row.cells.map((cell) => (
                     <Fragment key={cell.week}>
-                      <div role="cell" className="flex justify-center">
+                      <div role="cell" className="relative flex justify-center">
                         <GridCellView
                           cell={cell}
                           row={row}
@@ -347,6 +353,12 @@ function MentorGroup({
                           highlightMissing={highlightMissing}
                           isCurrent={cell.week === currentWeek}
                           onOpenNote={onOpenNote}
+                        />
+                        <WeekFormMarker
+                          cell={cell}
+                          statuses={pairFormStatuses(formAssignments, cell.week, group.mentor.id, row.menteeId)}
+                          mentorName={mentorName}
+                          menteeName={fullName(row.mentee)}
                         />
                       </div>
                       {showForms && cell.week === FORM_WEEK && (
@@ -402,6 +414,64 @@ function MentorGroup({
       )}
       <WeekFormsDialog open={dialog != null} onClose={() => setDialog(null)} sides={dialog ?? []} />
     </section>
+  );
+}
+
+// A small form marker on a week that has assigned forms. Neutral while anyone
+// is still pending; green only once both the mentor and the mentee submitted.
+// The popover lists the week's note and every assigned form with its status.
+function WeekFormMarker({
+  cell,
+  statuses,
+  mentorName,
+  menteeName,
+}: {
+  cell: GridCell;
+  statuses: PairFormStatus[];
+  mentorName: string;
+  menteeName: string;
+}) {
+  if (statuses.length === 0) return null;
+  const allDone = statuses.every(isFormComplete);
+  const state = (done: boolean) => (done ? "Submitted" : "Pending");
+  return (
+    <Popover
+      align="right"
+      ariaLabel={`Week ${cell.week} forms`}
+      trigger={
+        <button
+          type="button"
+          aria-label={`Week ${cell.week}: ${statuses.length} assigned ${statuses.length === 1 ? "form" : "forms"}, ${allDone ? "all submitted" : "pending"}`}
+          className={cn(
+            "absolute -bottom-1 -right-0.5 flex h-3.5 w-3.5 items-center justify-center rounded-full border bg-background",
+            allDone ? "border-[#9fe0a8] bg-[#9fe0a8]" : "border-border",
+          )}
+        >
+          <FileText aria-hidden className={cn("h-2 w-2", allDone ? "text-black/60" : "text-muted-foreground")} />
+        </button>
+      }
+    >
+      <div className="flex min-w-[240px] flex-col gap-3 p-1 text-sm">
+        <span className="text-xs font-medium text-muted-foreground">Week {cell.week}</span>
+        <div className="flex items-center justify-between gap-4">
+          <span>Weekly note</span>
+          <span className="text-xs text-muted-foreground">{cell.state === "submitted" ? "Submitted" : "Not written"}</span>
+        </div>
+        {statuses.map((s) => (
+          <div key={s.id} className="flex flex-col gap-1 border-t border-os-container pt-2">
+            <span className="font-medium">{s.name}</span>
+            <span className="flex justify-between text-xs text-muted-foreground">
+              <span>{mentorName}</span>
+              <span>{state(s.mentorSubmitted)}</span>
+            </span>
+            <span className="flex justify-between text-xs text-muted-foreground">
+              <span>{menteeName}</span>
+              <span>{state(s.menteeSubmitted)}</span>
+            </span>
+          </div>
+        ))}
+      </div>
+    </Popover>
   );
 }
 

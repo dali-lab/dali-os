@@ -19,7 +19,7 @@ const prisma = vi.hoisted(() => ({
   cECredit: { count: vi.fn() },
 }));
 vi.mock("~/lib/db.server", () => ({ prisma }));
-vi.mock("~/lib/auth", () => ({
+vi.mock("~/lib/core-members.server", () => ({ listActiveCoreMembers: vi.fn(async () => []) }));vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
   redirectNonMemberToPortal: vi.fn(),
   isImpersonating: vi.fn(() => false),

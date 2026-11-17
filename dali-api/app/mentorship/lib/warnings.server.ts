@@ -1,3 +1,4 @@
+import { listActiveCoreMembers } from "~/lib/core-members.server";
 import { prisma } from "~/lib/db.server";
 import { redirect } from "react-router";
 import { requireAuth, isNonMember } from "~/lib/auth";
@@ -66,21 +67,17 @@ export type MemberWarningCase = {
 
 const iso = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : "");
 
-export async function loadMemberWarnings(memberId: string): Promise<{
+export async function loadMemberWarnings(memberId: string, request: Request): Promise<{
   warnings: MemberWarningCase[];
   people: { id: string; name: string }[];
 }> {
-  const [rows, users, terms] = await Promise.all([
+  const [rows, coreMembers, terms] = await Promise.all([
     prisma.mentorshipWarning.findMany({
       where: { memberId },
       orderBy: [{ occurredOn: "desc" }, { createdAt: "desc" }],
       include: { createdBy: { select: { firstName: true, lastName: true } } },
     }),
-    prisma.user.findMany({
-      where: { membershipStatus: "Active" },
-      orderBy: [{ firstName: "asc" }, { lastName: "asc" }],
-      select: { id: true, firstName: true, lastName: true },
-    }),
+    listActiveCoreMembers(request),
     prisma.term.findMany({ select: { code: true, startDate: true, endDate: true } }),
   ]);
   const termFor = (d: Date) => terms.find((t) => t.startDate <= d && d <= t.endDate)?.code ?? null;
@@ -102,6 +99,6 @@ export async function loadMemberWarnings(memberId: string): Promise<{
       meeting2On: iso(w.meeting2On),
       meeting2Notes: w.meeting2Notes,
     })),
-    people: users.map((u) => ({ id: u.id, name: `${u.firstName} ${u.lastName}`.trim() })),
+    people: coreMembers.map((c) => ({ id: c.userId, name: c.name })),
   };
 }

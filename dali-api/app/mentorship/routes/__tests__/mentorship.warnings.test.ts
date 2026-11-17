@@ -16,7 +16,7 @@ const post = (fields: Record<string, string>) =>
     request: new Request("http://localhost/mentorship/warnings", { method: "POST", body: new URLSearchParams(fields) }),
   } as never);
 
-const VALID = { intent: "create", memberId: "m1", reason: "missed_lab", notes: " Skipped ", occurredOn: "2026-11-02" };
+const VALID = { intent: "create", memberId: "m1", notes: " Skipped ", occurredOn: "2026-11-02" };
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -51,7 +51,6 @@ describe("loader", () => {
       {
         id: "w1",
         member: { id: "m1", name: "Ada Lovelace", photoUrl: null },
-        reason: "other",
         notes: "n",
         occurredOn: "2026-11-02",
         status: "resolved",
@@ -66,27 +65,26 @@ describe("action create and update", () => {
   it("creates an open warning stamped with the author", async () => {
     expect(await post(VALID)).toEqual({ ok: true, intent: "create", message: "Warning saved." });
     expect(db.mentorshipWarning.create).toHaveBeenCalledWith({
-      data: { memberId: "m1", reason: "missed_lab", notes: "Skipped", occurredOn: new Date("2026-11-02T00:00:00.000Z"), createdById: "core1" },
+      data: { memberId: "m1", reason: "other", notes: "Skipped", occurredOn: new Date("2026-11-02T00:00:00.000Z"), createdById: "core1" },
     });
   });
 
   it("updates by id without changing the author", async () => {
-    expect(await post({ ...VALID, intent: "update", id: "w1", reason: "missed_meeting" })).toEqual({
+    expect(await post({ ...VALID, intent: "update", id: "w1" })).toEqual({
       ok: true,
       intent: "update",
       message: "Warning updated.",
     });
     expect(db.mentorshipWarning.update).toHaveBeenCalledWith({
       where: { id: "w1" },
-      data: { memberId: "m1", reason: "missed_meeting", notes: "Skipped", occurredOn: new Date("2026-11-02T00:00:00.000Z") },
+      data: { memberId: "m1", notes: "Skipped", occurredOn: new Date("2026-11-02T00:00:00.000Z") },
     });
   });
 
   it.each([
     [{ memberId: "" }, "Pick a member."],
-    [{ reason: "late" }, "Pick a reason."],
+    [{ notes: "  " }, "Add notes."],
     [{ occurredOn: "tomorrow" }, "Pick a date."],
-    [{ reason: "other", notes: "  " }, "Add notes when the reason is Other."],
   ])("rejects invalid input %o", async (override, error) => {
     expect(await post({ ...VALID, ...override })).toEqual({ ok: false, error });
     expect(db.mentorshipWarning.create).not.toHaveBeenCalled();

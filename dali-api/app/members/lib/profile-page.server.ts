@@ -737,7 +737,7 @@ export async function loadProfilePage({
 
     mentorshipPanel,
     warningCase:
-      canManageEligibility && !isSelf && (await warningsEnabledFor(viewerId, request)) ? await loadMemberWarnings(targetId) : null,
+      canManageEligibility && !isSelf && (await warningsEnabledFor(viewerId, request)) ? await loadMemberWarnings(targetId, request) : null,
   };
 }
 

@@ -16,7 +16,7 @@ export async function action({ request }: Route.ActionArgs) {
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   const input = {
     memberId: typeof body?.memberId === "string" ? body.memberId : "",
-    reason: (typeof body?.reason === "string" ? body.reason : "") as WarningReason,
+    reason: "other" as WarningReason,
     notes: typeof body?.notes === "string" ? body.notes.trim() : "",
     occurredOn: typeof body?.occurredOn === "string" ? body.occurredOn : "",
   };

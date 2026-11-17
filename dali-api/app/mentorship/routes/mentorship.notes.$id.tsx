@@ -7,6 +7,7 @@ import { recordRouteVisit } from "~/lib/user-pages.server";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { getCollabToken } from "~/lib/collab-token.server";
 import { canViewMentorship, canViewMentorNote } from "../lib/visibility";
+import { canWarnMember, warningsFlagOn } from "../lib/warnings.server";
 import { ensureMentorNotePage } from "../lib/pair-notebook.server";
 import { readMentorNoteBlocks } from "../lib/note-body.server";
 import { weekNumberInTerm } from "../lib/week";
@@ -99,6 +100,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     termCode: term?.code ?? "?",
     domainDisplay: domain?.displayName ?? "Unknown",
     canEdit: access.canEdit,
+    canWarn: (await warningsFlagOn(auth.user.sub, request)) && (await canWarnMember(auth.user.sub, note.menteeId)),
     collabToken: await getCollabToken(request),
     userName: [me?.firstName, me?.lastName].filter(Boolean).join(" ") || "Mentor",
   };

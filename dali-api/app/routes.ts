@@ -109,6 +109,7 @@ export default [
     route("core/intent-to-work/:userId", "core/routes/core.intent-to-work.$userId.tsx"),
     route("core/project-bids", "core/routes/core.project-bids.tsx"),
     route("core/project-bids/:userId", "core/routes/core.project-bids.$userId.tsx"),
+    route("core/warnings", "mentorship/routes/mentorship.warnings.tsx"),
     route("core/level-up", "core/routes/core.level-up.tsx"),
     route("core/level-up/:userId", "core/routes/core.level-up.$userId.tsx"),
     route("core/access", "core/routes/core.access.tsx"),
@@ -264,7 +265,6 @@ export default [
     // Hidden from mentees entirely; gated server-side by canViewMentorship.
     route("mentorship", "mentorship/routes/mentorship.tsx"),
     route("mentorship/browse", "mentorship/routes/mentorship.browse.tsx"),
-    route("mentorship/warnings", "mentorship/routes/mentorship.warnings.tsx"),
     route("mentorship/notes/:id", "mentorship/routes/mentorship.notes.$id.tsx"),
 
     // Forms. Browsing lives in the unified Drive (/drive); these are the

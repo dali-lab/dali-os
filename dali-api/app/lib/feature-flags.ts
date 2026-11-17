@@ -181,7 +181,7 @@ export const FEATURE_FLAGS = [
     key: "mentorship-warnings",
     label: "Mentorship warnings",
     description:
-      "Core sees a Warnings tab in Mentorship to record and resolve participation concerns about members, and open warnings show on the notes page. Ships off.",
+      "Core sees a Warnings page under Core to record and resolve participation concerns about members, and open warnings show on the notes page. Ships off.",
   },
 ] as const satisfies readonly FeatureFlagDef[];
 

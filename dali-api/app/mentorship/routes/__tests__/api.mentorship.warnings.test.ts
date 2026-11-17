@@ -14,7 +14,7 @@ import { canWarnMember, warningsFlagOn } from "../../lib/warnings.server";
 import { action } from "../api.mentorship.warnings";
 
 const create = (prisma as any).mentorshipWarning.create as ReturnType<typeof vi.fn>;
-const body = { memberId: "mentee1", reason: "missed_meeting", notes: "No show", occurredOn: "2026-11-10" };
+const body = { memberId: "mentee1", notes: "No show", occurredOn: "2026-11-10" };
 
 function post(payload: unknown, method = "POST") {
   return action({
@@ -43,7 +43,7 @@ describe("POST /api/mentorship/warnings", () => {
     expect(create).toHaveBeenCalledWith({
       data: {
         memberId: "mentee1",
-        reason: "missed_meeting",
+        reason: "other",
         notes: "No show",
         occurredOn: new Date("2026-11-10T00:00:00.000Z"),
         createdById: "mentor1",
@@ -75,14 +75,13 @@ describe("POST /api/mentorship/warnings", () => {
     expect(create).not.toHaveBeenCalled();
   });
 
-  it("requires notes when the reason is other", async () => {
-    const res = await post({ ...body, reason: "other", notes: " " });
+  it("requires notes", async () => {
+    const res = await post({ ...body, notes: " " });
     expect(res.status).toBe(400);
     expect(create).not.toHaveBeenCalled();
   });
 
-  it("rejects an unknown reason and a bad date", async () => {
-    expect((await post({ ...body, reason: "nope" })).status).toBe(400);
+  it("rejects a bad date", async () => {
     expect((await post({ ...body, occurredOn: "11/10/2026" })).status).toBe(400);
   });
 });

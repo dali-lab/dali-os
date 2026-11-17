@@ -58,6 +58,7 @@ export const LEGACY_REDIRECTS: LegacyRedirect[] = [
   { path: "intern-to-full", to: "/fellowship", status: 301, query: "drop" },
   { path: "help/:slug", to: ({ params }) => `/help/articles/${seg(params.slug)}`, status: 301, query: "drop" },
 
+  { path: "mentorship/warnings", to: "/core/warnings", status: 302, query: "keep" },
   { path: "internal-processes/level-up", to: "/core/level-up", status: 302, query: "keep" },
   { path: "core/access/roles", to: "/core/access", status: 302, query: "keep" },
   { path: "core/access/domains", to: "/core/access", status: 302, query: "keep" },

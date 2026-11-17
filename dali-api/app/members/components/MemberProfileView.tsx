@@ -233,10 +233,11 @@ export function MemberProfileView({
         presenceLabel={presenceLabel}
         showNewBadge={showNewBadge}
         showBirthday={showBirthday}
-        onEditAbout={canEdit ? () => setEditingAbout(true) : undefined}
+        groups={canSeeGroups ? groups : []}
+        onEditAbout={isSelf ? () => setEditingAbout(true) : undefined}
+        editingAbout={editingAbout && isSelf}
+        onCloseAbout={() => setEditingAbout(false)}
       />
-
-      {editingAbout && <AboutEditor member={member} onClose={() => setEditingAbout(false)} />}
 
       <PageTabRow
         label="Profile sections"
@@ -353,6 +354,9 @@ function MemberHeader({
   showNewBadge,
   showBirthday,
   onEditAbout,
+  groups,
+  editingAbout,
+  onCloseAbout,
 }: {
   member: ProfileMember;
   photoUrlResolved: string | null;
@@ -368,6 +372,9 @@ function MemberHeader({
   showNewBadge: boolean;
   showBirthday: boolean;
   onEditAbout?: () => void;
+  groups: ProfilePageData["groups"];
+  editingAbout: boolean;
+  onCloseAbout: () => void;
 }) {
   const details = aboutDetails(member);
   return (
@@ -390,7 +397,9 @@ function MemberHeader({
               {showNewBadge && <NewBadge />}
               {showBirthday && <BirthdayBadge />}
             </div>
-            {details.length > 0 && (
+            {editingAbout ? (
+              <AboutEditor member={member} onClose={onCloseAbout} />
+            ) : details.length > 0 && (
               <dl className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-os-grey">
                 {details.map((d) => (
                   <div key={`${d.label}-${d.value}`} className="inline-flex min-w-0 max-w-full items-center gap-1.5">
@@ -410,7 +419,16 @@ function MemberHeader({
               </dl>
             )}
           </div>
-          {onEditAbout && (
+          {!isSelf && (
+            <ProfileRequestButtons
+              isSelf={isSelf}
+              openTo={openTo}
+              firstName={member.firstName}
+              coffeeChatSent={coffeeChatSent}
+              resumeReviewSent={resumeReviewSent}
+            />
+          )}
+          {onEditAbout && !editingAbout && (
             <button
               type="button"
               onClick={onEditAbout}
@@ -422,15 +440,8 @@ function MemberHeader({
           )}
         </div>
 
-        {(isStaff || isAlumni || member.gradProgram || presenceLabel || openTo.coffeeChats || openTo.resumeReviews) && (
+        {(isStaff || isAlumni || member.gradProgram || presenceLabel || groups.length > 0) && (
           <div className="flex flex-wrap items-center gap-2">
-            <ProfileRequestButtons
-              isSelf={isSelf}
-              openTo={openTo}
-              firstName={member.firstName}
-              coffeeChatSent={coffeeChatSent}
-              resumeReviewSent={resumeReviewSent}
-            />
             {isStaff && (
               <span className={cn(HERO_PILL, "bg-os-accent/15 text-os-accent")}>
                 Staff
@@ -446,6 +457,11 @@ function MemberHeader({
                 {member.gradProgram}
               </span>
             )}
+            {groups.map((g) => (
+              <Link key={g.id} to="/members/groups" className={cn(HERO_PILL, "bg-os-container text-foreground hover:bg-os-container-hi transition-colors")}>
+                {g.name}
+              </Link>
+            ))}
             {presenceLabel && (
               <p className="flex items-center gap-1.5 text-xs text-os-grey">
                 <Tooltip
@@ -642,15 +658,8 @@ function AboutEditor({ member, onClose }: { member: ProfileMember; onClose: () =
     <Form method="post" ref={formRef}>
       <input type="hidden" name="intent" value="profile" />
       <PersonalHiddenFields member={member} exclude={EDITOR_FIELDS} />
-      <article className="rounded-os-card bg-os-card overflow-hidden">
-        <CardHeader
-          icon={<UserIcon className="w-[17px] h-[17px]" />}
-          iconBg="rgba(185,162,242,0.14)"
-          iconColor="#b9a2f2"
-          title="Edit profile"
-          trailing={<CardEditControls editing onEdit={() => {}} onCancel={onClose} onSave={save} />}
-        />
-        <div className={cn("px-5 pb-5", formClass, "grid grid-cols-[max-content_1fr]")}>
+      <div className="flex flex-col gap-3">
+        <div className={cn(formClass, "grid grid-cols-[max-content_1fr]")}>
               <DetailEditRow icon={<UserIcon className={ic} />} label="Pronouns">
                 <input
                   name="pronouns"
@@ -789,7 +798,8 @@ function AboutEditor({ member, onClose }: { member: ProfileMember; onClose: () =
                 />
               </DetailEditRow>
         </div>
-      </article>
+        <CardEditControls editing onEdit={() => {}} onCancel={onClose} onSave={save} />
+      </div>
     </Form>
   );
 }
@@ -1667,7 +1677,7 @@ function CeCredits({ credits }: { credits: Array<{ termCode: string; count: numb
 
 // ─── Eligibility rows (used by DomainsCard) ──────────────────────────────────
 
-function EligibilityRow({
+export function EligibilityRow({
   eligibility,
   canManage,
   allowedLevels,
@@ -1679,66 +1689,57 @@ function EligibilityRow({
   const setFetcher = useFetcher();
   const removeFetcher = useFetcher();
   const confirmSubmit = useConfirmSubmit();
+  const levelIndex = allowedLevels.indexOf(eligibility.level as Level);
+  const setLevel = (level: Level) => {
+    const fd = new FormData();
+    fd.set("intent", "set-eligibility-level");
+    fd.set("domainId", eligibility.domain.id);
+    fd.set("level", level);
+    setFetcher.submit(fd, { method: "post" });
+  };
   return (
     <div className={LIST_ROW}>
       <span className="text-sm font-medium text-foreground">
         {eligibility.domain.displayName}
       </span>
       <div className="flex items-center gap-2">
-        {canManage ? (
-          <setFetcher.Form method="post" className="flex items-center gap-1">
-            <input type="hidden" name="intent" value="set-eligibility-level" />
-            <input
-              type="hidden"
-              name="domainId"
-              value={eligibility.domain.id}
-            />
-            <Select
-              name="level"
-              defaultValue={eligibility.level}
-              onChange={(value) => {
-                const fd = new FormData();
-                fd.set("intent", "set-eligibility-level");
-                fd.set("domainId", eligibility.domain.id);
-                fd.set("level", value);
-                setFetcher.submit(fd, { method: "post" });
-              }}
-              options={allowedLevels.map((l) => ({ value: l, label: l }))}
-              ariaLabel={`Level for ${eligibility.domain.displayName}`}
-              buttonClassName="text-xs font-medium px-2 py-1 border border-os-container rounded-os-item bg-os-card text-foreground inline-flex items-center justify-between gap-1 transition-colors hover:border-os-container-hi"
-            />
-          </setFetcher.Form>
-        ) : (
-          <span className="text-xs font-medium text-foreground">
-            {eligibility.level}
-          </span>
-        )}
+        <span className="text-xs font-medium text-foreground">{eligibility.level}</span>
         {canManage && (
-          <removeFetcher.Form
-            method="post"
-            className="inline"
-            onSubmit={confirmSubmit({
-              title: `Remove ${eligibility.domain.displayName} eligibility?`,
-              description:
-                "This member will no longer be eligible to be staffed in this domain. You can add it back later.",
-              confirmLabel: "Remove",
-              tone: "destructive",
-            })}
-          >
-            <input type="hidden" name="intent" value="remove-eligibility" />
-            <input
-              type="hidden"
-              name="eligibilityId"
-              value={eligibility.id}
-            />
-            <button
-              type="submit"
-              aria-label={`Remove ${eligibility.domain.displayName}`}
-              className="text-os-grey hover:text-destructive p-1"
+          <div className="flex items-center gap-1">
+            <Button
+              variant="secondary"
+              size="xs"
+              disabled={levelIndex <= 0 || setFetcher.state !== "idle"}
+              onClick={() => setLevel(allowedLevels[levelIndex - 1])}
             >
-              <X className="w-4 h-4" />
-            </button>
-          </removeFetcher.Form>
+              Demote
+            </Button>
+            <Button
+              variant="secondary"
+              size="xs"
+              disabled={levelIndex < 0 || levelIndex >= allowedLevels.length - 1 || setFetcher.state !== "idle"}
+              onClick={() => setLevel(allowedLevels[levelIndex + 1])}
+            >
+              Promote
+            </Button>
+            <removeFetcher.Form
+              method="post"
+              className="inline"
+              onSubmit={confirmSubmit({
+                title: `Remove ${eligibility.domain.displayName} eligibility?`,
+                description:
+                  "This member will no longer be eligible to be staffed in this domain. You can add it back later.",
+                confirmLabel: "Remove",
+                tone: "destructive",
+              })}
+            >
+              <input type="hidden" name="intent" value="remove-eligibility" />
+              <input type="hidden" name="eligibilityId" value={eligibility.id} />
+              <Button type="submit" variant="ghost" size="xs" className="hover:text-destructive">
+                Remove
+              </Button>
+            </removeFetcher.Form>
+          </div>
         )}
       </div>
     </div>

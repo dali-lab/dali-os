@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useFetcher, useLoaderData, useLocation } from "react-router";
+import { useFetcher, useLoaderData } from "react-router";
 import { Plus } from "lucide-react";
 import type { Route } from "./+types/mentorship.warnings";
 import { prisma } from "~/lib/db.server";
@@ -9,30 +9,28 @@ import { DateField } from "~/components/ui/DateField";
 import { Field } from "~/components/ui/modal-fields";
 import { Segmented } from "~/components/ui/Segmented";
 import { SearchInput } from "~/components/ui/SearchInput";
-import { Combobox, Select } from "~/components/ui/floating";
+import { Combobox } from "~/components/ui/floating";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import { useOsChrome, modalCardClass } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import { EmptyState } from "~/components/ui/EmptyState";
 import {
-  WARNING_REASONS,
-  reasonLabel,
   validateWarning,
-  type WarningReason,
   type WarningStatus,
 } from "../lib/warnings";
 import { requireWarningsAdmin } from "../lib/warnings.server";
 import { validateWarningCase, type WarningCaseInput } from "../lib/warnings";
-import { MentorshipTabRow } from "../components/MentorshipTabs";
+import { coreHandle } from "~/core/coreNav";
 
-export const meta: Route.MetaFunction = () => [{ title: "Warnings · Mentorship · DALI OS" }];
+export const handle = coreHandle("warnings");
+
+export const meta: Route.MetaFunction = () => [{ title: "Warnings · Core · DALI OS" }];
 
 type Person = { id: string; name: string; photoUrl: string | null };
 type Warning = {
   id: string;
   member: Person;
-  reason: string;
   notes: string;
   occurredOn: string;
   status: WarningStatus;
@@ -57,7 +55,6 @@ export async function loader({ request }: Route.LoaderArgs) {
   const warnings: Warning[] = rows.map((w) => ({
     id: w.id,
     member: { id: w.member.id, name: personName(w.member), photoUrl: w.member.photoUrl },
-    reason: w.reason,
     notes: w.notes,
     occurredOn: w.occurredOn.toISOString().slice(0, 10),
     status: w.status === "resolved" ? "resolved" : "open",
@@ -81,7 +78,6 @@ export async function action({ request }: Route.ActionArgs): Promise<ActionResul
   if (intent === "create" || intent === "update") {
     const input = {
       memberId: String(form.get("memberId") ?? ""),
-      reason: String(form.get("reason") ?? "") as WarningReason,
       notes: String(form.get("notes") ?? "").trim(),
       occurredOn: String(form.get("occurredOn") ?? ""),
     };
@@ -91,12 +87,11 @@ export async function action({ request }: Route.ActionArgs): Promise<ActionResul
     if (!member) return { ok: false, error: "That member no longer exists." };
     const data = {
       memberId: input.memberId,
-      reason: input.reason,
       notes: input.notes,
       occurredOn: new Date(`${input.occurredOn}T00:00:00.000Z`),
     };
     if (intent === "create") {
-      await prisma.mentorshipWarning.create({ data: { ...data, createdById: userId } });
+      await prisma.mentorshipWarning.create({ data: { ...data, reason: "other", createdById: userId } });
       return { ok: true, intent, message: "Warning saved." };
     }
     await prisma.mentorshipWarning.update({ where: { id }, data });
@@ -170,11 +165,22 @@ function StatusBadge({ status }: { status: WarningStatus }) {
 
 export default function MentorshipWarnings() {
   const { warnings, members } = useLoaderData<typeof loader>();
-  const { pageTitle, bodyText, panel } = useOsChrome();
-  const { pathname } = useLocation();
+  const { pageTitle, bodyText } = useOsChrome();
+  const fetcher = useFetcher<ActionResult>();
+  const toast = useToast();
+  const dialog = useDialog();
+  const handled = useRef<unknown>(null);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<"all" | WarningStatus>("all");
-  const [panelState, setPanelState] = useState<{ mode: "create" } | { mode: "view" | "edit"; id: string } | null>(null);
+  const [panelState, setPanelState] = useState<{ mode: "create" } | { mode: "edit"; id: string } | null>(null);
+
+  useEffect(() => {
+    const d = fetcher.data;
+    if (!d || handled.current === d) return;
+    handled.current = d;
+    if (d.ok) toast.success(d.message);
+    else toast.error(d.error);
+  }, [fetcher.data, toast]);
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -183,21 +189,20 @@ export default function MentorshipWarnings() {
     );
   }, [warnings, query, filter]);
 
-  const active = panelState && panelState.mode !== "create" ? warnings.find((w) => w.id === panelState.id) : undefined;
+  const active = panelState?.mode === "edit" ? warnings.find((w) => w.id === panelState.id) : undefined;
+  const busy = fetcher.state !== "idle";
 
   return (
     <main className="flex flex-col gap-6">
-      <header className="flex flex-col gap-1">
-        <h1 className={pageTitle}>Mentorship</h1>
-        <p className={bodyText}>Track and manage participation concerns across the lab.</p>
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex flex-col gap-1">
+          <h1 className={pageTitle}>Warnings</h1>
+          <p className={bodyText}>Track and manage participation concerns across the lab.</p>
+        </div>
+        <button type="button" className="os-btn-primary os-btn-primary--sm" onClick={() => setPanelState({ mode: "create" })}>
+          <Plus className="h-4 w-4" aria-hidden /> Add warning
+        </button>
       </header>
-
-      <MentorshipTabRow
-        pathname={pathname}
-        controls={[
-          { key: "add-warning", label: "Add warning", icon: Plus, primary: true, onClick: () => setPanelState({ mode: "create" }) },
-        ]}
-      />
 
       <div className="flex flex-wrap items-center gap-2">
         <SearchInput
@@ -223,27 +228,61 @@ export default function MentorshipWarnings() {
       {shown.length === 0 ? (
         <EmptyState>{warnings.length === 0 ? "No warnings recorded." : "No warnings match."}</EmptyState>
       ) : (
-        <ul className={cn(panel, "divide-y divide-os-container overflow-hidden p-0")}>
+        <ul className="grid gap-4 md:grid-cols-2">
           {shown.map((w) => (
             <li key={w.id}>
-              <button
-                type="button"
-                onClick={() => setPanelState({ mode: "view", id: w.id })}
-                className="grid w-full grid-cols-[1fr_auto] items-center gap-x-4 gap-y-0.5 px-4 py-3 text-left transition-colors hover:bg-os-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-os-accent/40 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_7rem_6.5rem]"
+              <article
+                aria-label={`Warning for ${w.member.name}`}
+                className="flex h-full flex-col gap-4 rounded-os-card border border-os-container bg-os-bg p-5"
               >
-                <span className="flex min-w-0 items-center gap-3">
-                  <Avatar name={w.member.name} photoUrl={w.member.photoUrl} size="sm" />
-                  <span className="truncate text-sm font-medium">{w.member.name}</span>
-                </span>
-                <span className="order-3 col-span-2 truncate pl-11 text-sm text-os-grey sm:order-none sm:col-span-1 sm:pl-0">
-                  {reasonLabel(w.reason)}
-                </span>
-                <span className="order-4 hidden text-sm text-os-grey sm:block">{formatDate(w.occurredOn)}</span>
-                <span className="justify-self-end sm:justify-self-start">
-                  <StatusBadge status={w.status} />
-                </span>
-                <span className="order-5 col-span-2 pl-11 text-xs text-os-grey sm:hidden">{formatDate(w.occurredOn)}</span>
-              </button>
+                <div className="flex items-center gap-3">
+                  <Avatar name={w.member.name} photoUrl={w.member.photoUrl} size="md" />
+                  <div className="min-w-0">
+                    <p className="truncate font-medium">{w.member.name}</p>
+                    <StatusBadge status={w.status} />
+                  </div>
+                </div>
+                <dl className="grid grid-cols-[4rem_1fr] gap-y-2 text-sm">
+                  <dt className="text-os-grey">Date</dt>
+                  <dd>{formatDate(w.occurredOn)}</dd>
+                  <dt className="text-os-grey">Notes</dt>
+                  <dd className="whitespace-pre-wrap">{w.notes || <span className="text-os-grey">None</span>}</dd>
+                </dl>
+                <div className="mt-auto flex flex-wrap items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    className="os-btn-ghost mr-auto text-os-red"
+                    disabled={busy}
+                    onClick={async () => {
+                      const ok = await dialog.confirm({
+                        title: "Delete this warning?",
+                        description: `This permanently removes the warning for ${w.member.name}.`,
+                        confirmLabel: "Delete",
+                        tone: "destructive",
+                      });
+                      if (ok) fetcher.submit({ intent: "delete", id: w.id }, { method: "post" });
+                    }}
+                  >
+                    Delete
+                  </button>
+                  <button type="button" className="os-edit-btn" onClick={() => setPanelState({ mode: "edit", id: w.id })}>
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    className="os-btn-primary os-btn-primary--sm"
+                    disabled={busy}
+                    onClick={() =>
+                      fetcher.submit(
+                        { intent: "status", id: w.id, status: w.status === "open" ? "resolved" : "open" },
+                        { method: "post" },
+                      )
+                    }
+                  >
+                    {w.status === "open" ? "Mark resolved" : "Reopen"}
+                  </button>
+                </div>
+              </article>
             </li>
           ))}
         </ul>
@@ -252,15 +291,8 @@ export default function MentorshipWarnings() {
       {panelState?.mode === "create" && (
         <WarningModal key="create" mode="create" members={members} onClose={() => setPanelState(null)} />
       )}
-      {active && panelState && panelState.mode !== "create" && (
-        <WarningModal
-          key={active.id}
-          mode={panelState.mode}
-          warning={active}
-          members={members}
-          onEdit={() => setPanelState({ mode: "edit", id: active.id })}
-          onClose={() => setPanelState(null)}
-        />
+      {active && (
+        <WarningModal key={active.id} mode="edit" warning={active} members={members} onClose={() => setPanelState(null)} />
       )}
     </main>
   );
@@ -270,21 +302,16 @@ function WarningModal({
   mode,
   warning,
   members,
-  onEdit,
   onClose,
 }: {
-  mode: "create" | "view" | "edit";
+  mode: "create" | "edit";
   warning?: Warning;
   members: Person[];
-  onEdit?: () => void;
   onClose: () => void;
 }) {
   const fetcher = useFetcher<ActionResult>();
   const toast = useToast();
-  const dialog = useDialog();
-  const editing = mode !== "view";
   const [memberId, setMemberId] = useState(warning?.member.id ?? "");
-  const [reason, setReason] = useState<WarningReason>((warning?.reason as WarningReason) ?? "missed_meeting");
   const [notes, setNotes] = useState(warning?.notes ?? "");
   const [date, setDate] = useState(warning?.occurredOn ?? todayIso());
   const [error, setError] = useState<string | null>(null);
@@ -309,14 +336,13 @@ function WarningModal({
   const submit = (fields: Record<string, string>) => fetcher.submit(fields, { method: "post" });
 
   const save = () => {
-    const invalid = validateWarning({ memberId, reason, notes, occurredOn: date });
+    const invalid = validateWarning({ memberId, notes, occurredOn: date });
     if (invalid) return setError(invalid);
     setError(null);
     submit({
       intent: mode === "create" ? "create" : "update",
       ...(warning ? { id: warning.id } : {}),
       memberId,
-      reason,
       notes,
       occurredOn: date,
     });
@@ -329,65 +355,14 @@ function WarningModal({
   }));
 
   return (
-    <Modal open onClose={onClose} labelledBy={titleId} disableEscape={busy} containerClassName={modalCardClass("max-w-md")} initialFocusRef={editing ? memberRef : undefined}>
+    <Modal open onClose={onClose} labelledBy={titleId} disableEscape={busy} containerClassName={modalCardClass("max-w-md")} initialFocusRef={memberRef}>
       <ModalHeader
         titleId={titleId}
-        title={mode === "create" ? "Add warning" : mode === "edit" ? "Edit warning" : "Warning"}
+        title={mode === "create" ? "Add warning" : "Edit warning"}
         onClose={onClose}
       />
 
-      {!editing && warning ? (
-        <div className="flex flex-col gap-4">
-          <div className="flex items-center gap-3">
-            <Avatar name={warning.member.name} photoUrl={warning.member.photoUrl} size="md" />
-            <div className="min-w-0">
-              <p className="truncate font-medium">{warning.member.name}</p>
-              <StatusBadge status={warning.status} />
-            </div>
-          </div>
-          <dl className="grid grid-cols-[5rem_1fr] gap-y-2 text-sm">
-            <dt className="text-os-grey">Reason</dt>
-            <dd>{reasonLabel(warning.reason)}</dd>
-            <dt className="text-os-grey">Date</dt>
-            <dd>{formatDate(warning.occurredOn)}</dd>
-            <dt className="text-os-grey">Notes</dt>
-            <dd className="whitespace-pre-wrap">{warning.notes || <span className="text-os-grey">None</span>}</dd>
-          </dl>
-          {error && <p role="alert" className="text-sm text-os-red">{error}</p>}
-          <div className="mt-2 flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              className="os-btn-ghost mr-auto text-os-red"
-              disabled={busy}
-              onClick={async () => {
-                const ok = await dialog.confirm({
-                  title: "Delete this warning?",
-                  description: `This permanently removes the warning for ${warning.member.name}.`,
-                  confirmLabel: "Delete",
-                  tone: "destructive",
-                });
-                if (ok) submit({ intent: "delete", id: warning.id });
-              }}
-            >
-              Delete
-            </button>
-            <button type="button" className="os-edit-btn" onClick={onEdit}>
-              Edit
-            </button>
-            <button
-              type="button"
-              className="os-btn-primary os-btn-primary--sm"
-              disabled={busy}
-              onClick={() =>
-                submit({ intent: "status", id: warning.id, status: warning.status === "open" ? "resolved" : "open" })
-              }
-            >
-              {warning.status === "open" ? "Mark resolved" : "Reopen"}
-            </button>
-          </div>
-        </div>
-      ) : (
-        <form
+      <form
           className="flex flex-col gap-4"
           onSubmit={(e) => {
             e.preventDefault();
@@ -404,15 +379,7 @@ function WarningModal({
               emptyLabel="No members found"
             />
           </Field>
-          <Field label="Reason">
-            <Select
-              value={reason}
-              options={WARNING_REASONS.map((r) => ({ value: r.value, label: r.label }))}
-              onChange={(v) => setReason(v as WarningReason)}
-              ariaLabel="Reason"
-            />
-          </Field>
-          <Field label={reason === "other" ? "Notes (required)" : "Notes"}>
+          <Field label="Notes">
             <textarea
               rows={4}
               value={notes}
@@ -434,8 +401,7 @@ function WarningModal({
               {busy ? "Saving" : "Save warning"}
             </button>
           </ModalFooter>
-        </form>
-      )}
+      </form>
     </Modal>
   );
 }

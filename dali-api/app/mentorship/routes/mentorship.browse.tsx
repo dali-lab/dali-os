@@ -3,7 +3,6 @@ import {
   Link,
   redirect,
   useLoaderData,
-  useLocation,
   useSearchParams,
 } from "react-router";
 import type { ShouldRevalidateFunctionArgs } from "react-router";
@@ -15,6 +14,7 @@ import {
   FolderKanban,
   Layers,
   LayoutTemplate,
+  FilePlus2,
   Link2,
   Send,
 } from "lucide-react";
@@ -39,7 +39,6 @@ import { TermFilter } from "~/components/TermFilter";
 import { browseTermId } from "../lib/browse-term";
 import { ALL_TERMS, type TermOption } from "~/lib/terms.shared";
 import { openWarningMemberIds, warningsEnabledFor } from "../lib/warnings.server";
-import { MentorshipTabRow } from "../components/MentorshipTabs";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { useOsChrome } from "~/components/os-chrome";
 import { useToast } from "~/components/ui/toast";
@@ -56,7 +55,10 @@ import type { ColumnFilter, FilterCells } from "~/projects/lib/submission-filter
 import { VIBES, VIBE_META, type Vibe } from "../lib/vibe";
 import { isTermFormRole, type TermForms } from "../lib/term-forms";
 import { loadTermForms, setTermForm } from "../lib/term-forms.server";
+import { assignFormToTerm, countTermPairs, loadFormAssignments } from "../lib/form-assignments.server";
+import type { FormAssignment } from "../lib/form-assignments";
 import { LinkFormsModal } from "../components/TermFormStatus";
+import { AssignFormModal } from "../components/AssignFormModal";
 import { listSelectableForms } from "~/projects/lib/form-slots";
 
 export const meta: Route.MetaFunction = () => [
@@ -100,6 +102,8 @@ type LoaderData = {
   // Core only: each domain's week 5 forms for the selected term, and the forms
   // that can be linked. Mentees' answers may be about their mentor.
   termForms: TermForms | null;
+  formAssignments: FormAssignment[];
+  pairCount: number;
   formOptions: { id: string; name: string }[];
   isCore: boolean;
   warningsEnabled: boolean;
@@ -266,14 +270,18 @@ export async function loader({ request }: Route.LoaderArgs) {
 
   const viewerIsCore = await isCore(auth.user.sub);
   const people = grid.mentors.flatMap((m) => [m.mentor.id, ...m.rows.map((r) => r.menteeId)]);
-  const [realTermForms, formOptions] = viewerIsCore
+  const [realTermForms, formOptions, formAssignments, pairCount] = viewerIsCore
     ? await Promise.all([
         selectedTerm
           ? loadTermForms(selectedTerm, [...new Set(people.filter((id) => !id.startsWith("mock-")))])
           : {},
         listSelectableForms(),
+        selectedTerm
+          ? loadFormAssignments(selectedTerm, [...new Set(people.filter((id) => !id.startsWith("mock-")))])
+          : [],
+        selectedTerm ? countTermPairs(selectedTerm.id) : 0,
       ])
-    : [null, []];
+    : [null, [], [], 0];
   const termForms = mock ? { ...(realTermForms ?? {}), ...mock.termForms } : realTermForms;
 
   const warningsEnabled = await warningsEnabledFor(auth.user.sub, request);
@@ -288,6 +296,8 @@ export async function loader({ request }: Route.LoaderArgs) {
     grid,
     nudgeRecipients,
     termForms,
+    formAssignments,
+    pairCount,
     formOptions: formOptions.map((f) => ({ id: f.id, name: f.name })),
     isCore: viewerIsCore,
     viewerId: auth.user.sub,
@@ -304,6 +314,16 @@ export async function action({ request }: Route.ActionArgs) {
     return Response.json({ error: "Forbidden" }, { status: 403 });
   }
   const form = await request.formData();
+  if (form.get("intent") === "assign-form") {
+    const week = Number(form.get("week"));
+    const result = await assignFormToTerm({
+      termId: String(form.get("termId") ?? ""),
+      formId: String(form.get("formId") ?? ""),
+      week,
+      userId: auth.user.sub,
+    });
+    return result.ok ? result : Response.json({ ok: false, error: result.error }, { status: result.status });
+  }
   const termId = form.get("termId");
   const domainId = form.get("domainId");
   const role = form.get("role");
@@ -350,13 +370,13 @@ function searchGrid(
 export default function MentorshipBrowse() {
   const data = useLoaderData() as LoaderData;
   const { pageTitle } = useOsChrome();
-  const { pathname } = useLocation();
   const [params] = useSearchParams();
   const [templatesOpen, setTemplatesOpen] = useState(false);
   const [nudgeOpen, setNudgeOpen] = useState(false);
   const [nudgingId, setNudgingId] = useState<string | null>(null);
   const [query, setQuery] = useSearchParamState("q", { debounceMs: 300 });
   const [linkFormsOpen, setLinkFormsOpen] = useState(false);
+  const [assignFormOpen, setAssignFormOpen] = useState(false);
   const toast = useToast();
 
   const canNudge = data.isCore;
@@ -464,6 +484,21 @@ export default function MentorshipBrowse() {
       <header className="flex items-center justify-between gap-3 flex-wrap">
         <h1 className={pageTitle}>Mentorship notes</h1>
         <div className="flex items-center gap-2 ml-auto">
+          {data.isCore && (
+            <Tooltip content={data.filters.termId ? null : "Pick a term first."}>
+              <span>
+                <button
+                  type="button"
+                  onClick={() => setAssignFormOpen(true)}
+                  disabled={!data.filters.termId}
+                  className="os-edit-btn disabled:opacity-50"
+                >
+                  <FilePlus2 className="w-4 h-4 text-os-grey" aria-hidden />
+                  Assign form
+                </button>
+              </span>
+            </Tooltip>
+          )}
           {data.termForms && (
             <Tooltip content={data.filters.termId ? null : "Pick a term first."}>
               <span>
@@ -510,7 +545,6 @@ export default function MentorshipBrowse() {
         </div>
       </header>
 
-      {data.warningsEnabled && <MentorshipTabRow pathname={pathname} />}
 
       {data.isCore && (
         <TemplatesModal
@@ -555,6 +589,19 @@ export default function MentorshipBrowse() {
         </div>
       </div>
 
+      {assignFormOpen && data.isCore && data.filters.termId && (
+        <AssignFormModal
+          open
+          onClose={() => setAssignFormOpen(false)}
+          termId={data.filters.termId}
+          forms={data.formOptions}
+          weeks={data.grid.weeks}
+          defaultWeek={data.grid.currentWeek}
+          pairCount={data.pairCount}
+          assignments={data.formAssignments}
+        />
+      )}
+
       {linkFormsOpen && data.termForms && data.filters.termId && (
         <LinkFormsModal
           open
@@ -585,6 +632,7 @@ export default function MentorshipBrowse() {
           warnedIds={warnedIds}
           canWarn={data.isCore && data.warningsEnabled}
           termForms={data.termForms ?? undefined}
+          formAssignments={data.formAssignments}
           nudgeFor={
             canNudge
               ? (group) => ({

@@ -5,11 +5,17 @@ vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), isNonMember: vi.fn() }));
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn(), currentTerm: vi.fn() }));
 vi.mock("~/lib/collab-token.server", () => ({ getCollabToken: vi.fn() }));
 vi.mock("../../lib/term-forms.server", () => ({ loadTermForms: vi.fn(), setTermForm: vi.fn() }));
+vi.mock("../../lib/form-assignments.server", () => ({
+  assignFormToTerm: vi.fn(),
+  loadFormAssignments: vi.fn(),
+  countTermPairs: vi.fn(),
+}));
 vi.mock("~/projects/lib/form-slots", () => ({ listSelectableForms: vi.fn() }));
 
 import { requireAuth } from "~/lib/auth";
 import { isCore } from "~/lib/roles";
 import { setTermForm } from "../../lib/term-forms.server";
+import { assignFormToTerm } from "../../lib/form-assignments.server";
 import { action } from "../mentorship.browse";
 
 function post(fields: Record<string, string>) {
@@ -56,5 +62,29 @@ describe("mentorship browse action", () => {
     const res = (await post(fields)) as Response;
     expect(res.status).toBe(400);
     expect(setTermForm).not.toHaveBeenCalled();
+  });
+
+  describe("assign-form", () => {
+    const ASSIGN = { intent: "assign-form", termId: "term1", formId: "f1", week: "3" };
+
+    it("assigns the form for Core and returns the confirmation details", async () => {
+      vi.mocked(assignFormToTerm).mockResolvedValue({ ok: true, formName: "Midterm", week: 3, recipients: 12 });
+      expect(await post(ASSIGN)).toEqual({ ok: true, formName: "Midterm", week: 3, recipients: 12 });
+      expect(assignFormToTerm).toHaveBeenCalledWith({ termId: "term1", formId: "f1", week: 3, userId: "core1" });
+    });
+
+    it("refuses anyone who isn't Core", async () => {
+      vi.mocked(isCore).mockResolvedValue(false);
+      const res = (await post(ASSIGN)) as Response;
+      expect(res.status).toBe(403);
+      expect(assignFormToTerm).not.toHaveBeenCalled();
+    });
+
+    it("passes a duplicate refusal back with its status", async () => {
+      vi.mocked(assignFormToTerm).mockResolvedValue({ ok: false, error: "Already assigned.", status: 409 });
+      const res = (await post(ASSIGN)) as Response;
+      expect(res.status).toBe(409);
+      expect(await res.json()).toEqual({ ok: false, error: "Already assigned." });
+    });
   });
 });

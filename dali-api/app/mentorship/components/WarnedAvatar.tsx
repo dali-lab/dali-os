@@ -15,10 +15,10 @@ export function WarningDot({ className }: { className?: string }) {
 export function WarnedAvatar({ warned, ...avatar }: AvatarProps & { warned: boolean }) {
   if (!warned) return <Avatar {...avatar} />;
   return (
-    <Tooltip content="Open warning">
+    <Tooltip content="This member has a warning">
       <span className="relative inline-flex shrink-0">
         <Avatar {...avatar} />
-        <WarningDot className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5" />
+        <WarningDot className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5" />
       </span>
     </Tooltip>
   );

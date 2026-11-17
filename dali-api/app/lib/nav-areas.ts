@@ -31,6 +31,7 @@ import {
   Lightbulb,
   ListTodo,
   Flag,
+  TriangleAlert,
   Mail,
   MapPinned,
   Newspaper,
@@ -225,6 +226,7 @@ const coreClusterSubtabs: SubTab[] = CORE_CLUSTERS.map((c) => ({
 const ONBOARDING_NAV_ITEM: SubTab = { label: "Journeys", href: "/journeys", icon: MapIcon };
 const REFER_NAV_ITEM: SubTab = { label: "Refer a partner", href: "/refer", icon: Handshake };
 const CORE_TASKBOARD_NAV_ITEM: SubTab = { label: "Taskboard", href: "/core", icon: ListTodo };
+const CORE_WARNINGS_NAV_ITEM: SubTab = { label: "Warnings", href: "/core/warnings", icon: TriangleAlert };
 const CORE_MILESTONES_NAV_ITEM: SubTab = { label: "Milestones", href: "/core/milestones", icon: Flag };
 
 const REGROUPED_AREAS: NavArea[] = [
@@ -287,6 +289,7 @@ const REGROUPED_AREAS: NavArea[] = [
       { label: "Intent to Work", href: "/core/intent-to-work", icon: ClipboardPen },
       { label: "Project Bids", href: "/core/project-bids", icon: Gavel },
       { label: "Level Up", href: "/core/level-up", icon: ArrowUpCircle },
+      CORE_WARNINGS_NAV_ITEM,
       { label: "Roles & domains", href: "/core/access", icon: Shield },
       ...coreClusterSubtabs,
       // Agreements left Admin's Documents cluster; it is lab process, not
@@ -377,6 +380,7 @@ export function areasFor(flags: Partial<FeatureFlagMap> = {}): NavArea[] {
   if (flags.community) hidden.add("/community");
   if (!flags["onboarding-journeys"]) hidden.add(ONBOARDING_NAV_ITEM.href);
   if (!flags["refer-a-partner"]) hidden.add(REFER_NAV_ITEM.href);
+  if (!flags["mentorship-warnings"]) hidden.add(CORE_WARNINGS_NAV_ITEM.href);
   if (!flags["core-taskboard"]) {
     hidden.add(CORE_TASKBOARD_NAV_ITEM.href);
     hidden.add(CORE_MILESTONES_NAV_ITEM.href);
@@ -476,7 +480,7 @@ export const ROOM_BOOKING_NAV_ITEM: SubTab = { label: "Room booking", href: "/ro
 // favorite saved under the old nav still resolves its area and icon.
 const ALL_AREAS: NavArea[] = [
   ...NAV_AREAS,
-  ...areasFor({ community: true, "onboarding-journeys": true, "refer-a-partner": true, "core-taskboard": true }),
+  ...areasFor({ community: true, "onboarding-journeys": true, "refer-a-partner": true, "core-taskboard": true, "mentorship-warnings": true }),
 ];
 
 // These matchers are handed a live URL, not a bare pathname: the sidebar

@@ -227,7 +227,7 @@ export function LayoutOS({
     'resource-hub': useFeatureFlag('resource-hub'),
     'refer-a-partner': useFeatureFlag('refer-a-partner'),
     'core-taskboard': useFeatureFlag('core-taskboard'),
-  }
+    'mentorship-warnings': useFeatureFlag('mentorship-warnings'),  }
   const releaseNotesEnabled = useFeatureFlag('release-notes')
   const askEnabled = useFeatureFlag('ask-dali')
   const { openAsk } = useOpenAsk()
