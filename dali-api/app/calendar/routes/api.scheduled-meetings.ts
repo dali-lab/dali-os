@@ -3,7 +3,7 @@ import { z } from "zod";
 import { requireAuth, forbidden, isNonMember } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { canViewForms, isCore } from "~/lib/roles";
-import { isCoreGroup } from "~/lib/groups";
+import { isCoreGroup } from "~/lib/groups.server";
 import { parseJson } from "~/lib/validate";
 import { MAX_GUEST_EMAILS } from "~/calendar/lib/guest-emails";
 import {
@@ -119,6 +119,7 @@ export async function action({ request }: Route.ActionArgs) {
   if (roomIds.length && body.startTime) {
     const free = await assertMeetingRoomsFree({
       roomIds,
+      bookerId: auth.user.sub,
       selectedAt: new Date(body.startTime),
       durationMinutes: body.durationMinutes,
       recurrenceRule: body.recurrenceRule ?? null,

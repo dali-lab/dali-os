@@ -43,8 +43,12 @@ vi.mock("~/projects/lib/form-slots", () => ({
 vi.mock("~/projects/lib/submission-view.server", () => ({
   buildSubmissionView: vi.fn(),
 }));
-vi.mock("~/projects/components/SlotAdvancedSettingsModal", () => ({
-  SlotAdvancedSettingsModal: () => null,
+vi.mock("~/components/ui/toast", () => ({
+  useToast: () => Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn(), info: vi.fn() }),
+}));
+vi.mock("~/components/ui/dialog", () => ({
+  useDialog: () => ({ confirm: vi.fn(), prompt: vi.fn() }),
+  useConfirmSubmit: () => () => undefined,
 }));
 
 import { requireAuth, redirectNonMemberToPortal } from "~/lib/auth";
@@ -122,11 +126,6 @@ async function mount(board: (typeof BOARDS)[number], entry: string = board.path)
 
 const picker = () =>
   document.querySelector<HTMLButtonElement>("button[aria-label='Filter by term']");
-
-const advancedSettings = () =>
-  Array.from(document.querySelectorAll("button")).find((b) =>
-    b.textContent?.includes("Advanced settings"),
-  );
 
 const domainPicker = () =>
   document.querySelector<HTMLButtonElement>("button[aria-label='Filter by domain']");
@@ -221,15 +220,13 @@ describe.each(BOARDS)("$name term picker", (board) => {
     });
   });
 
-  it("offers All terms, which reads every cycle and hides Advanced settings", async () => {
+  it("offers All terms, which reads every cycle", async () => {
     await mount(board);
-    expect(advancedSettings()).toBeTruthy();
     await pick("All terms");
     expect(picker()?.textContent).toContain("All terms");
     expect(vi.mocked(buildSubmissionView).mock.lastCall?.[0]).toMatchObject({
       cycleIds: ["cycle-t-26f", "cycle-t-26s"],
     });
-    expect(advancedSettings()).toBeUndefined();
   });
 });
 
@@ -275,38 +272,6 @@ describe.each(BOARDS)("$name domain filter", (board) => {
     expect(domainPicker()?.textContent).toContain("Engineering");
     expect(text()).not.toContain("Ada Example");
     expect(text()).toContain("Grace Example");
-  });
-});
-
-describe("Level Up row links", () => {
-  const levelUpBoard = BOARDS.find((b) => b.name === "Level Up")!;
-  const memberLink = () =>
-    Array.from(document.querySelectorAll<HTMLAnchorElement>("a")).find(
-      (a) => a.textContent === "Ada Example",
-    );
-
-  beforeEach(() => {
-    vi.mocked(getSlotBinding).mockResolvedValue(BINDING as never);
-    vi.mocked(buildSubmissionView).mockResolvedValue({
-      rows: [row("ada", "Ada Example", ["d-design"])],
-      tableColumns: [],
-    } as never);
-  });
-
-  it("carry the current term to the member's page", async () => {
-    await mount(levelUpBoard);
-    expect(memberLink()?.getAttribute("href")).toBe("/core/level-up/ada?term=t-26f");
-  });
-
-  it("carry a picked term to the member's page", async () => {
-    await mount(levelUpBoard);
-    await pick("26S");
-    expect(memberLink()?.getAttribute("href")).toBe("/core/level-up/ada?term=t-26s");
-  });
-
-  it("carry All terms to the member's page", async () => {
-    await mount(levelUpBoard, `${levelUpBoard.path}?term=${ALL_TERMS}`);
-    expect(memberLink()?.getAttribute("href")).toBe("/core/level-up/ada?term=all");
   });
 });
 
@@ -373,5 +338,104 @@ describe.each(BOARDS)("$name search and column filters in the URL", (board) => {
     expect(params.get("domain")).toBe("d-design");
     expect(params.getAll("f.status")).toEqual(["Yes"]);
     expect(ensureStaffingCycle).toHaveBeenLastCalledWith("t-26s", "26S");
+  });
+});
+
+describe.each(BOARDS)("$name response table", (board) => {
+  beforeEach(() => {
+    vi.mocked(getSlotBinding).mockResolvedValue({ ...BINDING, gateAudience: "Members" } as never);
+    vi.mocked(buildSubmissionView).mockResolvedValue({
+      rows: [
+        {
+          ...row("ada", "Ada Example", ["d-design"], { "q:a": "Yes" }),
+          detailFields: [
+            { key: "q:a", label: "Coming back?", value: "Yes", source: "question", mapped: true },
+            { key: "builtin:termsInLab", label: "Terms in lab", value: "2 terms", source: "builtin", mapped: false },
+          ],
+        },
+      ],
+      tableColumns: [{ key: "q:a", label: "Coming back?", hidden: false, source: "question", role: "display", questionKey: "a" }],
+    } as never);
+  });
+
+  const settingsButton = () => document.querySelector(`button[aria-label='${board.name} settings']`);
+  const memberButton = () =>
+    Array.from(document.querySelectorAll<HTMLButtonElement>("tbody button")).find(
+      (b) => b.textContent === "Ada Example",
+    );
+
+  it("says which form it collects with", async () => {
+    await mount(board);
+    expect(text()).toContain("Collecting with Staffing form");
+    expect(text()).toContain("Open");
+    expect(text()).toContain("Locks the app for returning members");
+    expect(settingsButton()).toBeTruthy();
+  });
+
+  it("gives viewers the line without the settings menu", async () => {
+    vi.mocked(canManageStaffing).mockResolvedValue(false);
+    await mount(board);
+    expect(text()).toContain("Collecting with Staffing form");
+    expect(settingsButton()).toBeNull();
+  });
+
+  it("shows no settings line for all terms", async () => {
+    await mount(board, `${board.path}?term=${ALL_TERMS}`);
+    expect(text()).not.toContain("Collecting with");
+  });
+
+  it("opens a member in the drawer and keeps it in the URL", async () => {
+    await mount(board);
+    await act(async () => memberButton()!.click());
+    expect(new URLSearchParams(search).get("open")).toBe("ada");
+    const drawer = document.querySelector("[role='dialog']")!;
+    expect(drawer.textContent).toContain("Coming back?");
+    expect(drawer.textContent).toContain("Terms in lab");
+    expect(drawer.textContent).toContain("Not in the table");
+  });
+
+  it("opens the drawer for the member in the URL", async () => {
+    await mount(board, `${board.path}?open=ada`);
+    expect(document.querySelector("[role='dialog']")?.textContent).toContain("Ada Example");
+  });
+
+  const addButton = () =>
+    Array.from(document.querySelectorAll("button")).find((b) => b.textContent === "Add response");
+  const deleteButton = () =>
+    Array.from(document.querySelectorAll("[role='dialog'] button")).find((b) => b.textContent === "Delete response");
+
+  it("offers Add response to managers on a single term only", async () => {
+    await mount(board);
+    expect(addButton()).toBeTruthy();
+    act(() => root.unmount());
+    container.remove();
+    await mount(board, `${board.path}?term=${ALL_TERMS}`);
+    expect(addButton()).toBeUndefined();
+  });
+
+  it("gives viewers no Add response or Delete response", async () => {
+    vi.mocked(canManageStaffing).mockResolvedValue(false);
+    await mount(board, `${board.path}?open=ada`);
+    expect(addButton()).toBeUndefined();
+    expect(deleteButton()).toBeUndefined();
+  });
+
+  it("lets managers delete from the drawer, and says who added a response", async () => {
+    vi.mocked(buildSubmissionView).mockResolvedValue({
+      rows: [{ ...row("ada", "Ada Example", ["d-design"]), submissionId: "s1", enteredBy: "Grace Example" }],
+      tableColumns: [],
+    } as never);
+    await mount(board, `${board.path}?open=ada`);
+    expect(deleteButton()).toBeTruthy();
+    expect(document.querySelector("[role='dialog']")?.textContent).toContain("Added by Grace Example");
+    const form = deleteButton()!.closest("form")!;
+    expect(new FormData(form).get("intent")).toBe("delete-response");
+    expect(new FormData(form).get("submissionId")).toBe("s1");
+  });
+
+  it("says to connect a form from the menu when none is connected", async () => {
+    vi.mocked(getSlotBinding).mockResolvedValue(null as never);
+    await mount(board);
+    expect(text()).toContain("Connect a form from the ⋯ menu above");
   });
 });

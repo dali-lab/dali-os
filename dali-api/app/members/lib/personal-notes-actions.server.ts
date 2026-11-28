@@ -6,6 +6,7 @@
 
 import { prisma } from "~/lib/db.server";
 import { logAuditEvent } from "~/lib/audit";
+import { ensureLiveDeck } from "~/lib/live-deck.server";
 import { pageDocName } from "~/collab/roomName";
 import {
   addPageShare,
@@ -20,7 +21,7 @@ import {
   requireNoteOwner,
 } from "./personal-notes.server";
 import { assertUniqueName } from "~/drive/lib/page-names.server";
-import { pageDepth, MAX_PAGE_DEPTH, isAncestorOf } from "~/lib/pages";
+import { pageDepth, MAX_PAGE_DEPTH, isAncestorOf } from "~/lib/pages.server";
 import type { SharePrincipalType } from "~/generated/prisma/client";
 
 // Validate that `parentPageId` is a Folder the owner controls, deep enough to
@@ -69,7 +70,7 @@ export async function createNote(
     select: { position: true },
   });
 
-  return prisma.page.create({
+  const page = await prisma.page.create({
     data: {
       workspaceType: "Member",
       workspaceId: ownerId,
@@ -81,6 +82,8 @@ export async function createNote(
     },
     select: { id: true },
   });
+  if (kind === "Slides") await ensureLiveDeck(page.id, ownerId);
+  return page;
 }
 
 export async function updateNote(
@@ -278,9 +281,9 @@ export async function reviewLabListing(
 }
 
 /** Archive (soft-delete) a note, and stop it being visible anywhere. */
-export async function archiveNote(pageId: string, ownerId: string): Promise<void> {
+export async function archiveNote(pageId: string, ownerId: string, at: Date = new Date()): Promise<void> {
   await requireNoteOwner(pageId, ownerId);
-  const children = await prisma.page.count({ where: { parentPageId: pageId } });
+  const children = await prisma.page.count({ where: { parentPageId: pageId, archivedAt: null } });
   if (children > 0) {
     throw new NoteForbiddenError(
       `This folder still holds ${children} note(s) — move or archive them first`,
@@ -289,7 +292,7 @@ export async function archiveNote(pageId: string, ownerId: string): Promise<void
   await prisma.page.update({
     where: { id: pageId },
     data: {
-      archivedAt: new Date(),
+      archivedAt: at,
       profileVisible: false,
       labListing: "None",
     },

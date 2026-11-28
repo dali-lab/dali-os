@@ -35,7 +35,8 @@ export type EventDef = {
     | "Onboarding"
     | "Partners"
     | "People"
-    | "Community";
+    | "Community"
+    | "Expenses";
   label: string;
   description: string;
   // The in-app row IS the workflow surface (RSVP buttons, form todo,
@@ -597,6 +598,14 @@ export const EVENT_TYPES = {
     coalesceNoun: "reaction",
     defaults: { inApp: true, desktop: false, slackDm: false, email: "Off" },
   },
+  "alumni.history_correction": {
+    kind: "General",
+    area: "People",
+    label: "Alumni history corrections",
+    description: "When an alum reports that their DALI projects or roles are wrong or missing.",
+    coreOnly: true,
+    defaults: { inApp: true, desktop: false, slackDm: false, email: "Daily" },
+  },
   "coffee_chat.invite": {
     kind: "General",
     area: "People",
@@ -651,6 +660,83 @@ export const EVENT_TYPES = {
     label: "Alumni events near you",
     description: "When an alum hosts an event within 50 km of where you're based.",
     defaults: { inApp: false, desktop: false, slackDm: false, email: "Off" },
+  },
+  "opportunities.interest": {
+    kind: "General",
+    area: "Community",
+    label: "Interest in your jobs",
+    description: "When someone says they're interested in a job you shared.",
+    defaults: { inApp: true, desktop: true, slackDm: false, email: "Instant" },
+  },
+  "opportunities.chat_offered": {
+    kind: "General",
+    area: "Community",
+    label: "Coffee chat offers",
+    description: "When someone offers to chat about something you asked.",
+    defaults: { inApp: true, desktop: true, slackDm: false, email: "Instant" },
+  },
+  "opportunities.chat_ask_match": {
+    kind: "General",
+    area: "Community",
+    label: "Coffee chat asks for you",
+    description: "When someone asks to chat about a topic on your Ask me about list or a review you're open to.",
+    defaults: { inApp: false, desktop: false, slackDm: false, email: "Off" },
+  },
+  "opportunities.still_open": {
+    kind: "General",
+    area: "Community",
+    label: "Is your job still open?",
+    description: "A check-in a month after you share a job. Posts with no answer are closed.",
+    defaults: { inApp: true, desktop: false, slackDm: false, email: "Instant" },
+  },
+  "opportunities.referral_shipped": {
+    kind: "General",
+    area: "Community",
+    label: "Your referral became a project",
+    description: "When a partner you referred becomes a DALI project.",
+    defaults: { inApp: true, desktop: true, slackDm: false, email: "Instant" },
+  },
+  "expense.submitted": {
+    kind: "General",
+    area: "Expenses",
+    label: "Expenses to review or approve",
+    description: "When someone files an expense you can review or approve.",
+    defaults: { inApp: true, desktop: true, slackDm: false, email: "Daily" },
+  },
+  "expense.returned": {
+    kind: "General",
+    area: "Expenses",
+    label: "Expense returned",
+    description: "When an approver returns your expense with a note.",
+    defaults: { inApp: true, desktop: true, slackDm: false, email: "Daily" },
+  },
+  "expense.approved": {
+    kind: "General",
+    area: "Expenses",
+    label: "Expense approved or reviewed",
+    description: "When your expense is approved, or reviewed if it was on a staff card.",
+    defaults: { inApp: true, desktop: false, slackDm: false, email: "Daily" },
+  },
+  "expense.paid": {
+    kind: "General",
+    area: "Expenses",
+    label: "Expense paid",
+    description: "When your out-of-pocket expense is marked as paid back.",
+    defaults: { inApp: true, desktop: false, slackDm: false, email: "Daily" },
+  },
+  "expense.needs_receipt": {
+    kind: "General",
+    area: "Expenses",
+    label: "Receipt needed",
+    description: "When a charge on a card you can use has no receipt yet.",
+    defaults: { inApp: true, desktop: true, slackDm: false, email: "Daily" },
+  },
+  "expense.unpaid_reminder": {
+    kind: "General",
+    area: "Expenses",
+    label: "Unpaid reimbursements",
+    description: "A reminder about approved expenses that have not been paid back.",
+    defaults: { inApp: true, desktop: false, slackDm: false, email: "Daily" },
   },
   // Fallback stamped on rows that predate the registry (schema column
   // default). Never emitted by code; hidden from the settings page.

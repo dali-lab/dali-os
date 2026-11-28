@@ -2,25 +2,18 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useFetcher, useSearchParams } from "react-router";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { PagerLinks } from "~/components/ui/Pager";
-import { Modal, ModalHeader } from "~/components/Modal";
 import type {
   ResponseRow,
   VersionResponses,
 } from "~/forms/lib/version-responses.server";
-import { modalCardClass } from "~/components/os-chrome";
 import { Button } from "~/components/ui/Button";
 import { useConfirmSubmit } from "~/components/ui/dialog";
 import { FormTracker } from "~/forms/components/FormTracker";
 import { ExportCsvLink } from "~/forms/components/ResultsControls";
 import { ResultsFilterBar, responseCountText, useAnswerFilters } from "~/forms/components/ResultsFilterBar";
 import type { TrackerCounts } from "~/forms/lib/form-tracker";
-import { MultiSelect } from "~/components/ui/floating";
-import { ChevronDown } from "lucide-react";
-import {
-  MEMBER_COLUMNS_PARAM,
-  MEMBER_HISTORY_COLUMNS,
-  parseMemberColumns,
-} from "~/projects/lib/member-history";
+import { ResponseTable, type ColumnControls } from "~/forms/components/ResponseTable";
+import { ResponseDrawer } from "~/forms/components/ResponseDrawer";
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, {
@@ -40,58 +33,37 @@ function formatTimestamp(iso: string): string {
   });
 }
 
-function ResponseDetailBody({ response }: { response: ResponseRow }) {
+function responseSubtitle(response: ResponseRow): string {
+  return [
+    response.email,
+    formatTimestamp(response.createdAt),
+    response.edited && "Edited",
+    response.slot,
+    response.submitterIp && `IP ${response.submitterIp}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+function PartnerApplicationLink({ response }: { response: ResponseRow }) {
+  if (!response.partnerApplication) return null;
   return (
-    <div className="space-y-4">
-      {response.partnerApplication && (
-        <Link
-          to={`/core/partners/applications/${response.partnerApplication.id}`}
-          className="inline-block text-xs font-medium text-os-accent hover:underline"
-        >
-          Partner application: {response.partnerApplication.title} →
-        </Link>
-      )}
-      <dl className="flex flex-col gap-3">
-        {response.rows.map((row) => (
-          <div key={row.key}>
-            <dt className="text-xs font-medium text-muted-foreground mb-0.5">
-              {row.label}
-            </dt>
-            <dd className="text-sm text-foreground whitespace-pre-wrap">
-              {row.files?.length ? (
-                <span className="flex flex-col gap-1">
-                  {row.files.map((f) => (
-                    <a
-                      key={f.key}
-                      href={`/api/upload/raw?key=${encodeURIComponent(f.key)}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-os-accent hover:underline break-all"
-                    >
-                      {f.name}
-                    </a>
-                  ))}
-                </span>
-              ) : (
-                row.value || "—"
-              )}
-            </dd>
-          </div>
-        ))}
-      </dl>
-    </div>
+    <Link
+      to={`/core/partners/applications/${response.partnerApplication.id}`}
+      className="mb-4 inline-block text-xs font-medium text-os-accent hover:underline"
+    >
+      Partner application: {response.partnerApplication.title} →
+    </Link>
   );
 }
 
-// Owner delete of one response, or the reason it has to stay. The form action
-// refuses locked responses too; this just says why instead of offering a button.
 function ResponseDelete({ response }: { response: ResponseRow }) {
   const fetcher = useFetcher<{ ok?: true; error?: string }>();
   const confirmSubmit = useConfirmSubmit();
-  if (response.lockReason) {
+  if (response.deleteBlocked) {
     return (
-      <p className="mt-6 text-xs text-muted-foreground">
-        This response can't be deleted. {response.lockReason}
+      <p className="text-xs text-muted-foreground">
+        This response can't be deleted. {response.deleteBlocked}
       </p>
     );
   }
@@ -99,10 +71,10 @@ function ResponseDelete({ response }: { response: ResponseRow }) {
   return (
     <fetcher.Form
       method="post"
-      className="mt-6 flex items-center gap-3"
+      className="flex items-center gap-3"
       onSubmit={confirmSubmit({
         title: `Delete this response from ${response.name}?`,
-        description: "This can't be undone.",
+        description: [...response.deleteEffects, "This can't be undone."].join(" "),
         tone: "destructive",
         confirmLabel: "Delete",
       })}
@@ -117,36 +89,16 @@ function ResponseDelete({ response }: { response: ResponseRow }) {
   );
 }
 
-function MemberColumnsPicker() {
-  const [searchParams, setSearchParams] = useSearchParams();
-  return (
-    <MultiSelect
-      ariaLabel="Member columns"
-      values={parseMemberColumns(searchParams)}
-      options={MEMBER_HISTORY_COLUMNS.map((c) => ({ value: c.key, label: c.label }))}
-      onChange={(next) =>
-        setSearchParams(
-          (prev) => {
-            const params = new URLSearchParams(prev);
-            const keys = MEMBER_HISTORY_COLUMNS.map((c) => c.key).filter((k) => next.includes(k));
-            if (keys.length) params.set(MEMBER_COLUMNS_PARAM, keys.join(","));
-            else params.delete(MEMBER_COLUMNS_PARAM);
-            return params;
-          },
-          { replace: true, preventScrollReset: true },
-        )
-      }
-      chips={false}
-      renderTrigger={({ chosen }) => (
-        <>
-          <span className="truncate">
-            Member columns{chosen.length > 0 ? ` (${chosen.length})` : ""}
-          </span>
-          <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-        </>
-      )}
-    />
-  );
+function useResultColumns(available: { key: string; label: string }[]): ColumnControls {
+  const fetcher = useFetcher<{ ok?: true; error?: string }>();
+  return {
+    available,
+    edit: (op) =>
+      fetcher.submit(
+        { intent: "response-column", op: JSON.stringify(op) },
+        { method: "post", preventScrollReset: true },
+      ),
+  };
 }
 
 // One version's responses: a page of submissions with a detail modal, a slot
@@ -178,6 +130,7 @@ export function VersionResults({
     responses,
   } = results;
   const [searchParams, setSearchParams] = useSearchParams();
+  const columnControls = useResultColumns(results.hiddenColumns);
   const urlQuery = searchParams.get("q") ?? "";
   const slot = searchParams.get("slot") ?? "";
   const [query, setQuery] = useState(urlQuery);
@@ -264,7 +217,6 @@ export function VersionResults({
                 size="sm"
                 containerClassName="w-full sm:w-64 min-w-[12rem]"
               />
-              <MemberColumnsPicker />
               <ExportCsvLink
                 formId={formId}
                 versionNumber={versionNumber}
@@ -293,91 +245,68 @@ export function VersionResults({
                 )}
               </div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm min-w-[640px]">
-                  <thead className="text-os-grey text-xs">
-                    <tr>
-                      <th className="text-left font-medium px-4 py-3">
-                        Respondent ({matchCount})
-                      </th>
-                      <th className="text-left font-medium px-4 py-3">Email</th>
-                      <th className="text-left font-medium px-4 py-3">
-                        Submitted
-                      </th>
-                      {hasSlotColumn && (
-                        <th className="text-left font-medium px-4 py-3">Slot</th>
-                      )}
-                      {columns.map((c) => (
-                        <th key={c.key} className="text-left font-medium px-4 py-3">
-                          <div className="max-w-[16rem] truncate" title={c.label}>
-                            {c.label}
-                          </div>
-                        </th>
-                      ))}
-                      {isPartnerApplicationForm && (
-                        <th className="text-left font-medium px-4 py-3">
-                          Partner app
-                        </th>
-                      )}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {rows.map((r) => (
-                      <tr
-                        key={r.id}
-                        onClick={() => setOpenId(r.id)}
-                        className="border-t border-os-container hover:bg-os-card-hover cursor-pointer"
+              <ResponseTable
+                lead={[
+                  {
+                    key: "name",
+                    label: `Respondent (${matchCount})`,
+                    cell: (r) => (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setOpenId(r.id);
+                        }}
+                        className="text-left hover:underline"
                       >
-                        <td className="px-4 py-2.5 text-foreground font-medium whitespace-nowrap">
-                          {r.name}
-                        </td>
-                        <td className="px-4 py-2.5 text-muted-foreground">
-                          {r.email ?? "—"}
-                        </td>
-                        <td className="px-4 py-2.5 text-muted-foreground whitespace-nowrap">
-                          {formatDate(r.createdAt)}
-                          {r.edited && (
-                            <span className="ml-1.5 text-xs text-os-grey">Edited</span>
-                          )}
-                        </td>
-                        {hasSlotColumn && (
-                          <td className="px-4 py-2.5 text-muted-foreground">
-                            {r.slot ?? "—"}
-                          </td>
-                        )}
-                        {columns.map((c) => {
-                          const value = r.values.get(c.key) ?? "";
-                          return (
-                            <td key={c.key} className="px-4 py-2.5 text-foreground">
-                              <div
-                                className="max-w-[16rem] truncate"
-                                title={value || undefined}
-                              >
-                                {value || "—"}
-                              </div>
-                            </td>
-                          );
-                        })}
-                        {isPartnerApplicationForm && (
-                          <td className="px-4 py-2.5">
-                            {r.partnerApplication ? (
+                        {r.name}
+                      </button>
+                    ),
+                  },
+                  { key: "email", label: "Email", cell: (r) => r.email ?? "—" },
+                  {
+                    key: "submitted",
+                    label: "Submitted",
+                    className: "px-4 py-2.5 text-muted-foreground whitespace-nowrap",
+                    cell: (r) => (
+                      <>
+                        {formatDate(r.createdAt)}
+                        {r.edited && <span className="ml-1.5 text-xs text-os-grey">Edited</span>}
+                      </>
+                    ),
+                  },
+                  ...(hasSlotColumn
+                    ? [{ key: "slot", label: "Slot", cell: (r: (typeof rows)[number]) => r.slot ?? "—" }]
+                    : []),
+                ]}
+                columns={columns}
+                trailing={
+                  isPartnerApplicationForm
+                    ? [
+                        {
+                          key: "partner",
+                          label: "Partner app",
+                          cell: (r) =>
+                            r.partnerApplication ? (
                               <Link
                                 to={`/core/partners/applications/${r.partnerApplication.id}`}
-                                onClick={(e) => e.stopPropagation()}
                                 className="text-xs font-medium text-os-accent hover:underline whitespace-nowrap"
                               >
                                 {r.partnerApplication.title} →
                               </Link>
                             ) : (
                               <span className="text-muted-foreground">—</span>
-                            )}
-                          </td>
-                        )}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                            ),
+                        },
+                      ]
+                    : []
+                }
+                rows={rows}
+                rowKey={(r) => r.id}
+                value={(r, key) => r.values.get(key) ?? ""}
+                onOpen={(r) => setOpenId(r.id)}
+                controls={columnControls}
+              />
             )}
           </div>
           {(page > 1 || hasNext) && (
@@ -392,33 +321,15 @@ export function VersionResults({
         </>
       )}
 
-      <Modal
+      <ResponseDrawer
         open={selected !== null}
         onClose={() => setOpenId(null)}
-        labelledBy="response-detail-title"
-        containerClassName={modalCardClass("max-w-2xl")}
-      >
-        {selected && (
-          <>
-            <ModalHeader
-              titleId="response-detail-title"
-              title={selected.name}
-              subtitle={[
-                selected.email,
-                formatTimestamp(selected.createdAt),
-                selected.edited && "Edited",
-                selected.slot,
-                selected.submitterIp && `IP ${selected.submitterIp}`,
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-              onClose={() => setOpenId(null)}
-            />
-            <ResponseDetailBody response={selected} />
-            <ResponseDelete response={selected} />
-          </>
-        )}
-      </Modal>
+        title={selected?.name ?? ""}
+        subtitle={selected ? responseSubtitle(selected) : undefined}
+        fields={selected?.rows ?? []}
+        lead={selected && <PartnerApplicationLink response={selected} />}
+        footer={selected && <ResponseDelete response={selected} />}
+      />
     </div>
   );
 }

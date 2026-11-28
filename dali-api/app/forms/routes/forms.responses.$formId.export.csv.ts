@@ -10,7 +10,11 @@ import {
   responsesCsvRows,
 } from "~/forms/lib/answer-rows.server";
 import { parseAnswerFilters } from "~/forms/lib/answer-filters";
-import { versionResponsesWhere } from "~/forms/lib/version-responses.server";
+import {
+  memberColumnValues,
+  versionResponsesWhere,
+} from "~/forms/lib/version-responses.server";
+import { arrangeResultColumns, parseResultColumns } from "~/forms/lib/response-columns";
 import type { Question } from "~/types";
 
 // Resource route — no default export, no layout wrapping. Returning a Response
@@ -31,7 +35,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
   const form = await prisma.form.findUnique({
     where: { id: params.formId },
-    select: { id: true, name: true },
+    select: { id: true, name: true, responseColumns: true },
   });
   if (!form) return redirect("/forms");
 
@@ -62,6 +66,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       submitterName: true,
       submitterEmail: true,
       slot: true,
+      userId: true,
       user: {
         select: {
           firstName: true,
@@ -84,6 +89,12 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     })),
   );
 
+  const arranged = arrangeResultColumns(
+    grid.columns,
+    parseResultColumns(form.responseColumns),
+  );
+  const member = await memberColumnValues(arranged.members, submissions.map((s) => s.userId));
+
   const responses = submissions.map((s, i) => ({
     name:
       [s.user?.firstName, s.user?.lastName].filter(Boolean).join(" ") ||
@@ -94,11 +105,11 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     createdAt: s.createdAt.toISOString(),
     versionNumber: s.formVersion.versionNumber,
     slot: s.slot,
-    rows: grid.rowsBySubmission[i],
+    rows: [...grid.rowsBySubmission[i], ...member.rowsFor(s.userId)],
   }));
 
   const csv = rowsToCsv(
-    responsesCsvRows(grid.columns, responses, {
+    responsesCsvRows(arranged.visible, responses, {
       includeSlot: submissions.some((s) => s.slot !== null),
     }),
   );

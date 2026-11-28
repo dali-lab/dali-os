@@ -4,12 +4,13 @@
 // for Claude Desktop / Claude Code to call our tools.
 
 import type { Route } from "./+types/mcp";
-import { authenticateMcpRequest } from "~/lib/mcp-auth";
+import { authenticateMcpRequest } from "~/lib/mcp-auth.server";
 import { checkRateLimit } from "~/lib/rate-limit";
 import { logAuditEvent } from "~/lib/audit";
 import { enterAgentContext } from "~/collab/agent-presence.server";
 import { safeJson } from "~/lib/safe-json";
 import { dispatchTool, visibleToolDefs } from "~/mcp/dispatch.server";
+import { toolAnnotations } from "~/mcp/tool-policy";
 import { MemberNotFoundError } from "~/mcp/tools/get-member-profile";
 import { ME_RESOURCE, readMeResource } from "~/mcp/resources/me";
 import {
@@ -169,6 +170,7 @@ export async function action({ request }: Route.ActionArgs) {
           name: d.name,
           description: d.description,
           inputSchema: d.inputSchema,
+          annotations: toolAnnotations(d),
         })),
       });
 

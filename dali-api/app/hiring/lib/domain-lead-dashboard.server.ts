@@ -8,7 +8,6 @@ import { confidentialityBlock, getCycleConfidentialityState } from "~/hiring/lib
 import type { ApplicationCycleStatus } from "~/generated/prisma/enums";
 import type { Question } from "~/types";
 import { normalizeQuestionBodies } from "~/lib/question-blocks.server";
-import { HiringFormEmbed } from "~/hiring/components/HiringFormEmbed";
 import { selectActiveCycleForDomainLead } from "~/hiring/lib/cycle-picker";
 import { interviewerCalendars } from "~/hiring/lib/interview-availability.server";
 import { FIRST_INTERVIEW_ROUND_ID, delibRounds, parseTimeline } from "~/hiring/lib/cycle-timeline";
@@ -20,13 +19,18 @@ export async function loadDomainLeadDashboard({ request }: { request: Request })
   const auth = await requireAuth(request);
   if (!auth.ok) return { domainData: [], pillRoles: null };
 
-  const [roles, assignments] = await Promise.all([
+  const [roles, allAssignments] = await Promise.all([
     getUserRoles(auth.user.sub, request),
     prisma.domainLeadAssignment.findMany({
       where: { userId: auth.user.sub },
       include: { domain: true },
+      orderBy: [{ domain: { name: "asc" } }, { createdAt: "desc" }],
     }),
   ]);
+  // Assignments are per term but the dashboard is per domain.
+  const assignments = allAssignments.filter(
+    (a, i) => allAssignments.findIndex((b) => b.domainId === a.domainId) === i,
+  );
   const pillRoles = {
     isCore: roles.isCore,
     isDomainLead: roles.isDomainLead,
@@ -279,7 +283,7 @@ export async function loadDomainLeadDashboard({ request }: { request: Request })
         ]).then(async ([rubricVersionOptions, pinned]) => {
           const generalCriteria = cycle.generalRubricVersionId
             ? ((rubricVersionOptions.find((rv) => rv.id === cycle.generalRubricVersionId)
-                ?.criteria as any[] | null) ?? undefined)
+                ?.criteria) ?? undefined)
             : undefined;
           return {
             rubricVersionOptions,
@@ -357,9 +361,9 @@ export async function loadDomainLeadDashboard({ request }: { request: Request })
       });
 
       // Compute inferred status for each domain application
-      const appsWithStatus = apps.map((app: any) => ({
+      const appsWithStatus = apps.map((app) => ({
         ...app,
-        domainApplications: app.domainApplications.map((da: any) => ({
+        domainApplications: app.domainApplications.map((da) => ({
           ...da,
           inferredStatus: inferDomainApplicationStatus(
             { ...da, application: { statusUpdates: app.statusUpdates } },
@@ -405,7 +409,7 @@ export async function loadDomainLeadDashboard({ request }: { request: Request })
   ]);
 
   const flat = domainData.flat();
-  const applicantUserIds = flat.flatMap((d: any) => (d.apps ?? []).map((a: any) => a.userId as string));
+  const applicantUserIds = flat.flatMap((d) => d.apps.map((a) => a.userId));
   const emailSummaries = await getEngagementSummaries(applicantUserIds);
 
   return { domainData: flat, pillRoles, allForms, emailEngagement: Object.fromEntries(emailSummaries) };

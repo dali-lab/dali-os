@@ -17,20 +17,20 @@ vi.mock("~/mcp/registry", () => {
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/roles", async (orig) => {
   const real = await orig<typeof import("~/lib/roles")>();
-  return { ...real, isCore: vi.fn(), isLabMember: vi.fn(), isProjectMember: vi.fn() };
+  return { ...real, isCore: vi.fn(), isLabMemberOrAlum: vi.fn(), isProjectMember: vi.fn() };
 });
 vi.mock("~/lib/pageAccess.server", () => ({
   getPageAccess: vi.fn(),
 }));
-vi.mock("~/lib/collabAuth", () => ({
+vi.mock("~/lib/collabAuth.server", () => ({
   hydrateAuthors: vi.fn().mockResolvedValue([]),
 }));
-vi.mock("~/lib/s3", () => ({ isS3Configured: vi.fn(), getDownloadUrl: vi.fn() }));
+vi.mock("~/lib/s3.server", () => ({ isS3Configured: vi.fn(), getDownloadUrl: vi.fn() }));
 vi.mock("~/lib/comment-events.server", () => ({
   publishCommentChange: vi.fn(),
 }));
 vi.mock("~/lib/notify.server", () => ({ notify: vi.fn().mockResolvedValue(undefined) }));
-vi.mock("~/lib/mentions", () => ({
+vi.mock("~/lib/mentions.server", () => ({
   extractHandlesFromText: vi.fn(() => []),
   resolveHandles: vi.fn().mockResolvedValue([]),
   notifyMentions: vi.fn().mockResolvedValue(undefined),
@@ -49,11 +49,11 @@ vi.mock("~/projects/lib/file-notifications.server", () => ({
 }));
 
 import { prisma } from "~/lib/db.server";
-import { isCore, isLabMember, isProjectMember } from "~/lib/roles";
+import { isCore, isLabMemberOrAlum, isProjectMember } from "~/lib/roles";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { publishCommentChange } from "~/lib/comment-events.server";
 import { notify } from "~/lib/notify.server";
-import { extractHandlesFromText, resolveHandles, notifyMentions } from "~/lib/mentions";
+import { extractHandlesFromText, resolveHandles, notifyMentions } from "~/lib/mentions.server";
 import {
   LIST_COMMENTS_TOOL,
   runListComments,
@@ -162,7 +162,7 @@ describe("list_comments", () => {
   });
 
   it("returns comments for a pagedoc when caller is a lab member", async () => {
-    vi.mocked(isLabMember).mockResolvedValue(true);
+    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
     mockPrisma.docComment.findMany.mockResolvedValue([]);
     mockPrisma.docComment.count.mockResolvedValue(0);
 

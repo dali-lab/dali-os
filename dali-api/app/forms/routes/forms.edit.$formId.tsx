@@ -17,11 +17,18 @@ import { formFillers } from "~/forms/lib/prefill.server";
 import {
   loadFormHiringLinks,
   unlinkHiringForm,
-} from "~/hiring/lib/form-links.server";
+} from "~/forms/lib/form-links.server";
 import { FormDetail } from "~/forms/components/FormDetail";
 import { parsePageParam } from "~/lib/pagination";
 import { loadVersionResponses } from "~/forms/lib/version-responses.server";
-import { parseMemberColumns } from "~/projects/lib/member-history";
+import {
+  applyResultColumnOp,
+  parseResultColumns,
+} from "~/forms/lib/response-columns";
+import { parseColumnOp } from "~/forms/lib/column-ops";
+import { unionResponseColumns } from "~/forms/lib/answer-rows.server";
+import type { Question } from "~/types";
+import { parseFormDataJson } from "~/lib/safe-json";
 import { loadVersionSummary } from "~/forms/lib/version-summary.server";
 import { parseAnswerFilters } from "~/forms/lib/answer-filters";
 import { driveRootCrumbs } from "~/drive/lib/drive-crumbs";
@@ -146,7 +153,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
         slot: url.searchParams.get("slot") ?? "",
         answers,
         questions: resultsVersion.questions,
-        memberColumns: parseMemberColumns(url.searchParams),
+        columns: form.responseColumns,
       })
     : null;
   const tracker = resultsVersion ? await loadTrackerCounts(params.formId) : null;
@@ -224,6 +231,35 @@ export async function action({ request, params }: Route.ActionArgs) {
     if ("error" in deleted)
       return Response.json({ error: deleted.error }, { status: deleted.status });
     return deleted;
+  }
+
+  if (intent === "response-column") {
+    const op = parseColumnOp(parseFormDataJson(formData.get("op")));
+    if (!op) return Response.json({ error: "Invalid input" }, { status: 400 });
+    const [form, versions] = await Promise.all([
+      prisma.form.findUnique({ where: { id: params.formId }, select: { responseColumns: true } }),
+      prisma.formVersion.findMany({
+        where: { formId: params.formId },
+        select: { versionNumber: true, questions: true },
+      }),
+    ]);
+    if (!form) return Response.json({ error: "Not found" }, { status: 404 });
+    const next = applyResultColumnOp(
+      parseResultColumns(form.responseColumns),
+      op,
+      unionResponseColumns(
+        versions.map((v) => ({
+          versionNumber: v.versionNumber,
+          questions: (v.questions as unknown as Question[]) ?? [],
+        })),
+      ),
+    );
+    if (!next) return Response.json({ error: "Unknown column" }, { status: 400 });
+    await prisma.form.update({
+      where: { id: params.formId },
+      data: { responseColumns: next },
+    });
+    return { ok: true };
   }
 
   if (intent === "send-form-reminder") {

@@ -8,7 +8,6 @@ vi.mock("~/lib/auth", () => ({
   isImpersonating: vi.fn(() => false),
   isNonMember: vi.fn(),
 }));
-vi.mock("~/lib/betterauth-upgrade.server", () => ({ maybeUpgradeLegacyToBetterAuth: vi.fn() }));
 vi.mock("~/lib/login-next", () => ({
   redirectToLogin: vi.fn(() => new Response(null, { status: 302, headers: { Location: "/login" } })),
 }));
@@ -28,6 +27,7 @@ vi.mock("~/lib/layout-reads.server", () => ({
   layoutRoles: vi.fn(),
 }));
 vi.mock("~/lib/feature-flags.server", () => ({ resolveFeatureFlags: vi.fn() }));
+vi.mock("~/alumni/lib/alumni-onboarding.server", () => ({ alumniInviteFor: vi.fn() }));
 vi.mock("~/lib/activities.server", () => ({ resolveActiveActivitiesForUser: vi.fn() }));
 vi.mock("~/lib/server-timing", () => ({
   timed: (_request: Request, _name: string, run: () => unknown) => run(),
@@ -36,11 +36,11 @@ vi.mock("~/lib/public-doc.server", () => ({ publicDocRedirectForPath: vi.fn() })
 vi.mock("~/lib/impersonation-restore.server", () => ({ redirectRestoringAdmin: vi.fn() }));
 
 import { isNonMember, redirectPartnerToPortal, requireAuth } from "~/lib/auth";
-import { maybeUpgradeLegacyToBetterAuth } from "~/lib/betterauth-upgrade.server";
 import { getActiveCycles } from "~/hiring/lib/cycles";
 import { layoutAppGate, layoutFavorites, layoutFormGate, layoutRoles } from "~/lib/layout-reads.server";
 import { loadShellUser } from "~/lib/shell-user.server";
 import { resolveFeatureFlags } from "~/lib/feature-flags.server";
+import { alumniInviteFor } from "~/alumni/lib/alumni-onboarding.server";
 import { resolveActiveActivitiesForUser } from "~/lib/activities.server";
 import { publicDocRedirectForPath } from "~/lib/public-doc.server";
 import { redirectToLogin } from "~/lib/login-next";
@@ -65,14 +65,13 @@ beforeEach(() => {
   vi.mocked(requireAuth).mockResolvedValue(auth as never);
   vi.mocked(isNonMember).mockResolvedValue(false);
   vi.mocked(redirectPartnerToPortal).mockResolvedValue(null as never);
-  vi.mocked(maybeUpgradeLegacyToBetterAuth).mockResolvedValue(null as never);
   vi.mocked(publicDocRedirectForPath).mockResolvedValue(null as never);
   vi.mocked(redirectRestoringAdmin).mockResolvedValue(null);
   vi.mocked(isImpersonating).mockReturnValue(false);
   vi.mocked(getActiveCycles).mockResolvedValue([] as never);
   vi.mocked(layoutFavorites).mockResolvedValue({} as never);
   vi.mocked(loadShellUser).mockResolvedValue({ photoUrl: null } as never);
-  vi.mocked(layoutRoles).mockResolvedValue({ isLabMember: true } as never);
+  vi.mocked(layoutRoles).mockResolvedValue({ isLabMemberOrAlum: true, isLabMember: true } as never);
   vi.mocked(layoutFormGate).mockResolvedValue(null as never);
   vi.mocked(layoutAppGate).mockResolvedValue({ bindingId: "b1" } as never);
 });
@@ -127,25 +126,10 @@ describe("layout loader gate order", () => {
     expect(location(await run("/documents/p1").result)).toBe("/d/public");
   });
 
-  it("never gives a non-member the session upgrade", async () => {
-    vi.mocked(isNonMember).mockResolvedValue(true);
-    vi.mocked(maybeUpgradeLegacyToBetterAuth).mockResolvedValue(new Headers({ "Set-Cookie": "s=1" }) as never);
-    expect(location(await run().result)).toBe("/portal");
-    expect(maybeUpgradeLegacyToBetterAuth).not.toHaveBeenCalled();
-  });
-
   it("applies the non-member redirect ahead of the partner redirect", async () => {
     vi.mocked(isNonMember).mockResolvedValue(true);
     vi.mocked(redirectPartnerToPortal).mockResolvedValue(to("/partner") as never);
     expect(location(await run().result)).toBe("/portal");
-  });
-
-  it("reloads the same URL with the upgrade cookie, ahead of the partner redirect", async () => {
-    vi.mocked(maybeUpgradeLegacyToBetterAuth).mockResolvedValue(new Headers({ "Set-Cookie": "s=1" }) as never);
-    vi.mocked(redirectPartnerToPortal).mockResolvedValue(to("/partner") as never);
-    const response = await run().result;
-    expect(location(response)).toBe("/projects?view=grid");
-    expect(response.headers.get("Set-Cookie")).toBe("s=1");
   });
 
   it("sends a partner to the partner portal", async () => {
@@ -164,10 +148,42 @@ describe("layout loader gate order", () => {
     expect(location(response)).toBe(`/sign/b1?next=${encodeURIComponent("/projects?view=grid")}`);
   });
 
+  it("never sends an alum to the signing or form gates", async () => {
+    vi.mocked(layoutRoles).mockResolvedValue({ isLabMemberOrAlum: true, isLabMember: false, isAlumni: true } as never);
+    vi.mocked(loadShellUser).mockResolvedValue({ photoUrl: null, calendarLinks: [] } as never);
+    vi.mocked(resolveFeatureFlags).mockResolvedValue({} as never);
+    vi.mocked(resolveActiveActivitiesForUser).mockResolvedValue([] as never);
+    const data = await run().result;
+    expect(data).not.toBeInstanceOf(Response);
+    expect(layoutAppGate).not.toHaveBeenCalled();
+    expect(layoutFormGate).not.toHaveBeenCalled();
+  });
+
+  describe("alumni first-login invite", () => {
+    const loadAs = async (flags: Record<string, boolean>, isAlumni = true) => {
+      vi.mocked(layoutRoles).mockResolvedValue({ isLabMemberOrAlum: true, isLabMember: false, isAlumni } as never);
+      vi.mocked(loadShellUser).mockResolvedValue({ photoUrl: null, calendarLinks: [] } as never);
+      vi.mocked(resolveFeatureFlags).mockResolvedValue(flags as never);
+      vi.mocked(resolveActiveActivitiesForUser).mockResolvedValue([] as never);
+      return (await run().result) as unknown as { alumniInvite: string | null };
+    };
+
+    it("asks which invite to show for an alumnus", async () => {
+      vi.mocked(alumniInviteFor).mockResolvedValue("choice");
+      expect((await loadAs({})).alumniInvite).toBe("choice");
+      expect(alumniInviteFor).toHaveBeenCalledWith("ada", true);
+    });
+
+    it("shows no invite when the member is not an alumnus", async () => {
+      expect((await loadAs({}, false)).alumniInvite).toBeNull();
+      expect(alumniInviteFor).not.toHaveBeenCalled();
+    });
+  });
+
   describe("external instructors", () => {
     beforeEach(() => {
       vi.mocked(isNonMember).mockResolvedValue(true);
-      vi.mocked(layoutRoles).mockResolvedValue({ isLabMember: false, isInstructor: true } as never);
+      vi.mocked(layoutRoles).mockResolvedValue({ isLabMemberOrAlum: false, isInstructor: true } as never);
       vi.mocked(loadShellUser).mockResolvedValue({ photoUrl: null, calendarLinks: [] } as never);
       vi.mocked(resolveFeatureFlags).mockResolvedValue({} as never);
       vi.mocked(resolveActiveActivitiesForUser).mockResolvedValue([] as never);
@@ -223,7 +239,7 @@ describe("layout loader gate order", () => {
     "keeps a non-member who isn't an instructor out of %s",
     async (path) => {
       vi.mocked(isNonMember).mockResolvedValue(true);
-      vi.mocked(layoutRoles).mockResolvedValue({ isLabMember: false, isInstructor: false } as never);
+      vi.mocked(layoutRoles).mockResolvedValue({ isLabMemberOrAlum: false, isInstructor: false } as never);
       expect(location(await run(path).result)).toBe("/portal");
     },
   );
@@ -234,7 +250,7 @@ describe("layout loader gate order", () => {
     beforeEach(() => {
       vi.mocked(requireAuth).mockResolvedValue(student as never);
       vi.mocked(isNonMember).mockResolvedValue(true);
-      vi.mocked(layoutRoles).mockResolvedValue({ isLabMember: false, isInstructor: false } as never);
+      vi.mocked(layoutRoles).mockResolvedValue({ isLabMemberOrAlum: false, isInstructor: false } as never);
     });
 
     it.each([
@@ -250,7 +266,7 @@ describe("layout loader gate order", () => {
     });
 
     it("sends an external instructor's student links to the portal too", async () => {
-      vi.mocked(layoutRoles).mockResolvedValue({ isLabMember: false, isInstructor: true } as never);
+      vi.mocked(layoutRoles).mockResolvedValue({ isLabMemberOrAlum: false, isInstructor: true } as never);
       expect(location(await run("/education/o1").result)).toBe("/portal/education/o1");
     });
 

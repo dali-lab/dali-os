@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/calendar/lib/scheduled-meeting.server", () => ({ createScheduledMeeting: vi.fn() }));
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn(), canViewForms: vi.fn(), isLabMember: vi.fn() }));
-vi.mock("~/lib/groups", () => ({ isCoreGroup: vi.fn() }));
+vi.mock("~/lib/groups.server", () => ({ isCoreGroup: vi.fn() }));
 vi.mock("~/rooms/lib/rooms.server", () => ({ assertMeetingRoomsFree: vi.fn() }));
 
 import { createScheduledMeeting } from "~/calendar/lib/scheduled-meeting.server";
@@ -132,7 +132,7 @@ describe("schedule_meeting roomIds", () => {
     expect(assertMeetingRoomsFree).not.toHaveBeenCalled();
   });
 
-  it("refuses a non-member", async () => {
+  it("refuses someone who isn't a current member, alumni included", async () => {
     vi.mocked(isLabMember).mockResolvedValue(false);
     await expect(runScheduleMeeting(user, { ...base, startTime, roomIds: ["r1"] })).rejects.toBeInstanceOf(
       ScheduleMeetingError,

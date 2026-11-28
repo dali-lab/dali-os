@@ -3,14 +3,20 @@ import { cn } from "~/lib/cn";
 import { hiringKey } from "~/email/lib/registry";
 import { EmailEditorModal } from "~/admin/components/EmailTemplatesAdmin";
 import { Link } from "react-router";
+import { decisionEmailVars, type DecisionEmailDates } from "~/hiring/lib/decision-email-vars";
 import { CONTINUED_INTEREST_SLOT, LATER_INTERVIEW_INVITE_SLOT, type TemplateSlot, type DecisionSlotType, type NotificationSlotType } from "~/hiring/lib/email-variables";
 import { Modal } from "~/components/Modal";
 import { X } from "lucide-react";
 import { SetupCard } from "~/hiring/components/cycle-setup/SetupCard";
 
-export function RubricPreviewModal({ rv, onClose }: { rv: any; onClose: () => void }) {
+type PreviewCriterion = { key: string; label: string; maxScore?: number; description?: string };
+
+export function RubricPreviewModal({ rv, onClose }: {
+  rv: { id: string; versionNumber: number; rubric?: { name: string } | null; criteria: unknown };
+  onClose: () => void;
+}) {
   const headingId = `rubric-preview-heading-${rv.id}`;
-  const criteria: any[] = (rv.criteria as any[]) ?? [];
+  const criteria = (Array.isArray(rv.criteria) ? rv.criteria : []) as PreviewCriterion[];
   return (
     <Modal open onClose={onClose} labelledBy={headingId} containerClassName="bg-card rounded-os-card shadow-xl max-w-lg w-full mx-4 p-5 max-h-[80vh] overflow-y-auto">
       <div className="space-y-4">
@@ -18,7 +24,7 @@ export function RubricPreviewModal({ rv, onClose }: { rv: any; onClose: () => vo
           <h2 id={headingId} className="text-lg font-bold text-foreground">
             {rv.rubric?.name ?? 'Rubric'} — v{rv.versionNumber}
           </h2>
-          <button type="button" onClick={onClose} className="text-muted-foreground hover:text-foreground">
+          <button type="button" aria-label="Close" onClick={onClose} className="text-muted-foreground hover:text-foreground">
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -26,7 +32,7 @@ export function RubricPreviewModal({ rv, onClose }: { rv: any; onClose: () => vo
           <p className="text-sm text-muted-foreground/70 italic">No criteria in this version.</p>
         ) : (
           <div className="space-y-3">
-            {criteria.map((c: any) => (
+            {criteria.map((c) => (
               <div key={c.key} className="border border-border rounded-lg p-3">
                 <div className="flex items-center justify-between mb-1">
                   <h4 className="text-sm font-semibold text-foreground">{c.label}</h4>
@@ -69,6 +75,7 @@ export function EmailStatusSection({
   slots,
   hiringEmails,
   canEdit,
+  dates,
 }: {
   title: string;
   description: string;
@@ -76,6 +83,8 @@ export function EmailStatusSection({
   hiringEmails: Record<string, { subject: string; body: string }>;
   /** The viewer is Core, so a row opens Core's editor on that email. */
   canEdit: boolean;
+  /** This cycle's dates, so a decision email's preview and test send use them. */
+  dates?: DecisionEmailDates;
 }) {
   // No editor of its own, on purpose. These emails are shared by every cycle, so
   // editing them belongs to Core, not to whoever happens to administer this
@@ -132,7 +141,11 @@ export function EmailStatusSection({
         </p>
       </div>
       {editing && (
-        <EmailEditorModal templateKey={hiringKey(editing)} onClose={() => setEditing(null)} />
+        <EmailEditorModal
+          templateKey={hiringKey(editing)}
+          onClose={() => setEditing(null)}
+          sample={dates && editing.startsWith("decision:") ? decisionEmailVars(editing.slice("decision:".length) as DecisionSlotType, dates) : undefined}
+        />
       )}
     </SetupCard>
   );

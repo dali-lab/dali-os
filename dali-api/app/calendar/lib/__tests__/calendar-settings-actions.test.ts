@@ -8,6 +8,7 @@ vi.mock("~/lib/auth", () => ({
   isImpersonating: vi.fn(),
 }));
 vi.mock("~/lib/roles", () => ({
+  isLabMemberOrAlum: vi.fn(),
   isLabMember: vi.fn(),
   canViewForms: vi.fn(),
   isCore: vi.fn(),
@@ -22,7 +23,7 @@ vi.mock("~/calendar/lib/external-cache.server", () => ({
   markCalendarChanged: vi.fn(async () => {}),
 }));
 vi.mock("~/calendar/lib/sub-calendar.server", () => ({ setSubCalendarEnabled: vi.fn() }));
-vi.mock("~/lib/groups", () => ({ listAllGroups: vi.fn() }));
+vi.mock("~/lib/groups.server", () => ({ listAllGroups: vi.fn() }));
 vi.mock("~/mentorship/lib/pair-suggestion.server", () => ({ listMentorPairs: vi.fn() }));
 vi.mock("~/lib/terms", () => ({ resolveTermFilter: vi.fn() }));
 vi.mock("~/lib/member-class.server", () => {
@@ -70,15 +71,22 @@ vi.mock("~/calendar/lib/general-calendar", () => ({
 }));
 vi.mock("~/lib/notify-stream.server", () => ({ publishNotificationChange: vi.fn() }));
 vi.mock("~/calendar/lib/scheduled-meeting.server", () => ({
-  attachMeetingNote: vi.fn(),
-  attachMeetingWhiteboard: vi.fn(),
   cancelScheduledMeeting: vi.fn(),
-  ownsGoogleEvent: vi.fn(),
-  parseOccurrenceParam: vi.fn((v: unknown) => (v ? { parsed: v } : undefined)),
-  resolveMeetingOccurrence: vi.fn(),
-  setMeetingProject: vi.fn(),
   trackExternalEventAsMeeting: vi.fn(),
   updateScheduledMeeting: vi.fn(),
+}));
+vi.mock("~/calendar/lib/meeting-artifacts.server", () => ({
+  attachMeetingNote: vi.fn(),
+  attachMeetingWhiteboard: vi.fn(),
+  setMeetingProject: vi.fn(),
+}));
+vi.mock("~/calendar/lib/meeting-roster.server", () => ({
+  resolveMeetingOccurrence: vi.fn(),
+}));
+vi.mock("~/calendar/lib/meeting-occurrences", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~/calendar/lib/meeting-occurrences")>()),
+  ownsGoogleEvent: vi.fn(),
+  parseOccurrenceParam: vi.fn((v: unknown) => (v ? { parsed: v } : undefined)),
 }));
 vi.mock("~/lib/note-path.server", () => ({ meetingNotePath: vi.fn() }));
 vi.mock("~/rooms/lib/rooms.server", () => ({
@@ -93,7 +101,7 @@ vi.mock("~/calendar/lib/meeting-link.server", () => ({ meetingLinkRedirect: vi.f
 
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
-import { isLabMember } from "~/lib/roles";
+import { isLabMember, isLabMemberOrAlum } from "~/lib/roles";
 import { markCalendarChanged } from "~/calendar/lib/external-cache.server";
 import { setSubCalendarEnabled } from "~/calendar/lib/sub-calendar.server";
 import { resolveTermFilter } from "~/lib/terms";
@@ -113,13 +121,13 @@ import {
   subscribeCalendarForLink,
 } from "~/calendar/lib/google-calendar.server";
 import { generalCalendarId } from "~/calendar/lib/general-calendar";
+import { trackExternalEventAsMeeting } from "~/calendar/lib/scheduled-meeting.server";
 import {
   attachMeetingNote,
   attachMeetingWhiteboard,
-  resolveMeetingOccurrence,
   setMeetingProject,
-  trackExternalEventAsMeeting,
-} from "~/calendar/lib/scheduled-meeting.server";
+} from "~/calendar/lib/meeting-artifacts.server";
+import { resolveMeetingOccurrence } from "~/calendar/lib/meeting-roster.server";
 import { meetingNotePath } from "~/lib/note-path.server";
 import { submitCalendarAction, shouldInvalidateExternalCache } from "~/calendar/lib/calendar-actions.server";
 
@@ -141,6 +149,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(markCalendarChanged).mockResolvedValue(undefined as never);
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1", type: "member" } } as never);
+  vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
   vi.mocked(isLabMember).mockResolvedValue(true);
   db.$transaction!.mockImplementation(async (fn: unknown) => (fn as (tx: unknown) => unknown)(prisma));
   db.workingHoursDay!.deleteMany!.mockResolvedValue({ count: 0 });
@@ -160,7 +169,7 @@ describe("submitCalendarAction gating", () => {
   it.each(["subscribe-general-calendar", "toggle-meeting-time-entry", "add-meeting-note", "track-event-as-meeting"])(
     "refuses %s for someone who is not a lab member",
     async (intent) => {
-      vi.mocked(isLabMember).mockResolvedValue(false);
+      vi.mocked(isLabMemberOrAlum).mockResolvedValue(false);
 
       const res = await post({ intent });
 
@@ -522,6 +531,14 @@ describe("toggle-meeting-time-entry", () => {
 
     expect(await post(on)).toBeNull();
     expect(db.timeEntry!.upsert).toHaveBeenCalled();
+  });
+
+  it("refuses an alum an open (None scope) meeting they were not invited to", async () => {
+    vi.mocked(isLabMember).mockResolvedValue(false);
+    db.scheduledMeeting!.findUnique!.mockResolvedValue(meeting({ scopeType: "None", participantUserIds: [] }));
+
+    expect((await post(on))?.status).toBe(403);
+    expect(db.timeEntry!.upsert).not.toHaveBeenCalled();
   });
 
   it("upserts a Meeting-sourced row from the occurrence, keyed per user and occurrence, with hours from its length", async () => {

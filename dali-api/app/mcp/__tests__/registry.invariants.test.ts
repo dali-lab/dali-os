@@ -6,6 +6,7 @@ import { REGISTRY_TOOLS, findRegistryTool, registryToolDefs } from "../registry"
 import { FEATURE_FLAGS } from "~/lib/feature-flags";
 import { validateInput } from "~/lib/mcp-input";
 import { ASK_TOOL_NAMES } from "~/ask/tools.server";
+import { ADDITIVE_TOOLS, OPEN_WORLD_TOOLS, TOOL_AUDIENCE } from "../tool-policy";
 
 const VALIDATOR_KEYS = new Set([
   "type", "properties", "required", "additionalProperties", "items", "enum",
@@ -20,7 +21,6 @@ const WRITE_NAME_READ_SCOPE = new Set<string>([
   "search",
   "outline_content",
   "optimize_group_meetings",
-  "partner_pipeline_report",
 ]);
 
 function unsupportedKeys(schema: unknown, path: string, out: string[]) {
@@ -73,7 +73,7 @@ describe("MCP registry invariants", () => {
   it("keeps the known scope exceptions pinned", () => {
     const scope = (n: string) => REGISTRY_TOOLS.find((t) => t.def.name === n)?.def.requiredScope;
     expect({ manage_form: scope("manage_form"), manage_page: scope("manage_page") }).toEqual({
-      manage_form: "mcp:admin",
+      manage_form: "mcp:write",
       manage_page: "mcp:write",
     });
   });
@@ -89,6 +89,20 @@ describe("MCP registry invariants", () => {
     expect(ASK_TOOL_NAMES.filter((n) => byName.get(n) !== "mcp:read")).toEqual([]);
   });
 
+  it("registers every exported tool definition under mcp/tools", async () => {
+    const registered = new Set(REGISTRY_TOOLS.map((t) => t.def));
+    const modules = import.meta.glob("../tools/**/*.ts") as Record<string, () => Promise<Record<string, unknown>>>;
+    const unregistered: string[] = [];
+    for (const [file, load] of Object.entries(modules)) {
+      if (file.includes("__tests__")) continue;
+      for (const [key, value] of Object.entries(await load())) {
+        const def = value as { name?: unknown; inputSchema?: unknown } | null;
+        if (/_TOOL$/.test(key) && def?.name && def.inputSchema && !registered.has(def as never)) unregistered.push(`${file} ${key}`);
+      }
+    }
+    expect(unregistered).toEqual([]);
+  });
+
   it("only gates tools on registered feature flags", () => {
     const keys = new Set<string>(FEATURE_FLAGS.map((f) => f.key));
     expect(REGISTRY_TOOLS.filter((t) => t.featureFlag && !keys.has(t.featureFlag)).map((t) => t.def.name)).toEqual([]);
@@ -100,6 +114,75 @@ describe("MCP registry invariants", () => {
     }
     expect(findRegistryTool("backfill_hiring_cycle")).toBeDefined();
     expect(findRegistryTool("get_backfill_state")).toBeDefined();
+  });
+
+  it("has merged and split the forms, agreements and education tools", () => {
+    const removed = [
+      "get_form_summary",
+      "get_form_tracker",
+      "list_documents_to_sign",
+      "list_my_signed_documents",
+      "get_binding_to_sign",
+      "get_signed_document",
+      "submit_education_application",
+      "withdraw_education_application",
+    ];
+    for (const name of removed) expect(findRegistryTool(name)).toBeUndefined();
+    const added = [
+      "set_form_questions",
+      "remind_form_respondents",
+      "list_my_agreements",
+      "get_my_agreement",
+      "remind_agreement_signers",
+      "manage_my_education_application",
+      "manage_offering_instructors",
+    ];
+    for (const name of added) expect(findRegistryTool(name)).toBeDefined();
+  });
+
+  it("marks the tools that email people open-world and the rest of the split tools not", () => {
+    const open = (name: string) => OPEN_WORLD_TOOLS.has(name);
+    expect(["remind_form_respondents", "remind_agreement_signers", "manage_offering_instructors"].every(open)).toBe(true);
+    expect(["manage_form", "manage_education_offering", "set_form_questions"].some(open)).toBe(false);
+    expect(open("manage_agreement")).toBe(true);
+    expect(TOOL_AUDIENCE.remind_agreement_signers).toBe("core");
+  });
+
+  it("names only registered tools in the tool policy", () => {
+    const names = new Set(REGISTRY_TOOLS.map((t) => t.def.name));
+    const listed = [...Object.keys(TOOL_AUDIENCE), ...ADDITIVE_TOOLS, ...OPEN_WORLD_TOOLS];
+    expect(listed.filter((n) => !names.has(n))).toEqual([]);
+  });
+
+  it("lists only write and admin tools as additive or open-world", () => {
+    const scope = new Map(REGISTRY_TOOLS.map((t) => [t.def.name, t.def.requiredScope]));
+    expect([...ADDITIVE_TOOLS, ...OPEN_WORLD_TOOLS].filter((n) => scope.get(n) === "mcp:read")).toEqual([]);
+  });
+
+  it("has folded the docs, drive and sharing tools into their replacements", () => {
+    const removed = [
+      "delete_lab_document", "create_lab_document", "set_page_content", "get_personal_note",
+      "manage_document_sharing", "list_page_shares", "list_file_shares", "set_file_partner_visibility", "create_slide_deck",
+    ];
+    expect(removed.filter((n) => findRegistryTool(n) !== undefined)).toEqual([]);
+    for (const name of ["share_page", "share_file", "get_sharing", "purge_drive_item", "manage_drive_trash", "create_page"]) {
+      expect(findRegistryTool(name), name).toBeDefined();
+    }
+  });
+
+  it("keeps trash and permanent delete as separate tools with the right scopes and annotations", () => {
+    const actions = (n: string) => (findRegistryTool(n)!.def.inputSchema.properties as Record<string, { enum?: string[] }>).action?.enum;
+    expect(actions("manage_drive_trash")).toEqual(["trash", "restore"]);
+    expect(findRegistryTool("purge_drive_item")!.def.requiredScope).toBe("mcp:write");
+    expect(findRegistryTool("get_sharing")!.def.requiredScope).toBe("mcp:read");
+    for (const name of ["manage_drive_trash", "purge_drive_item", "share_page", "share_file"]) {
+      expect(ADDITIVE_TOOLS.has(name) || OPEN_WORLD_TOOLS.has(name), name).toBe(false);
+    }
+  });
+
+  it("names every action discriminator action, never op", () => {
+    expect(Object.keys(findRegistryTool("apply_doc_tag")!.def.inputSchema.properties as object)).toContain("action");
+    expect(Object.keys(findRegistryTool("apply_doc_tag")!.def.inputSchema.properties as object)).not.toContain("op");
   });
 
   it("advertises every registry tool", () => {

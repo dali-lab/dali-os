@@ -20,6 +20,11 @@ timesheet — nothing reaches payroll until you submit the period in JobX.
 - The panel opens on the pay period of the JobX page you're on (marked
   *This page*), so the common case is one click. Entries whose day isn't on
   the open JobX page are shown but skipped.
+- Entries JobX already has are skipped and marked *Already in JobX*. A match
+  is the same day, start and end time, read from JobX's saved rows
+  (`tr.QuickDisplayRow`); the note doesn't count. The check runs again before
+  each save, so restarting a fill that was stopped partway doesn't save
+  anything twice.
 - The server is always production DALI OS (`https://os.dali.dartmouth.edu`),
   hardcoded in `background.js`. There's no server picker — members shouldn't
   have to think about it. To test against staging or local dev, change `BASE`
@@ -27,7 +32,7 @@ timesheet — nothing reaches payroll until you submit the period in JobX.
 - All DALI requests go through the background service worker
   (`background.js`), not the content script. A content script's fetch counts
   as the JobX page's, so it's cross-site to DALI and Chrome drops the
-  `SameSite=Lax` `__dali_sid` session cookie — every pull came back 401. The
+  `SameSite=Lax` BetterAuth session cookie (`__Secure-dali.session_token`) — every pull came back 401. The
   worker runs on the extension's origin with `host_permissions` for DALI, so
   the cookie is sent and CORS doesn't apply.
 - JobX's Save is a full-page ASP.NET postback, so the extension persists its

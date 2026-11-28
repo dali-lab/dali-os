@@ -1,10 +1,11 @@
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import {
   Form,
   Link,
   redirect,
   useActionData,
   useLoaderData,
+  useNavigate,
   useRevalidator,
   useSearchParams,
 } from "react-router";
@@ -19,6 +20,8 @@ import {
 } from "lucide-react";
 import { SegmentedTabButtons } from "~/components/ui/SegmentedTabs";
 import { IconButton } from "~/components/ui/IconButton";
+import { deletePartnerApplication } from "../lib/partner-application-delete.server";
+import { DeleteApplicationButton } from "../components/application/DeleteApplicationButton";
 import { Pill } from "~/components/ui/Pill";
 import { buttonClasses } from "~/components/ui/Button";
 import type { Route } from "./+types/core.partners.applications.$id";
@@ -31,14 +34,8 @@ import { redirectToLogin } from "~/lib/login-next";
 import { getCollabToken } from "~/lib/collab-token.server";
 import { isCore } from "~/lib/roles";
 import { coreHandle } from "~/core/coreNav";
-import {
-  PARTNER_STAGE_LABELS as STAGE_LABEL,
-  PARTNER_REJECT_REASONS,
-  PARTNER_REJECT_REASON_LABELS,
-  isPartnerStage,
-  isPartnerRejectReason,
-} from "../lib/partner-application";
-import { PROJECT_FUNDING_TYPES, PROJECT_FUNDING_TYPE_LABELS } from "~/lib/chart-string";
+import { PARTNER_STAGE_LABELS as STAGE_LABEL, isPartnerStage, isPartnerRejectReason } from "../lib/partner-application";
+import { PROJECT_FUNDING_TYPES } from "~/lib/chart-string";
 import { formAnswerRows } from "~/forms/lib/answer-rows.server";
 import type { Question } from "~/types";
 import { DocEditor } from "~/components/doc";
@@ -69,7 +66,7 @@ import { PropertyRail } from "../components/application/PropertyRail";
 import { ProjectIcon } from "~/components/ProjectIcon";
 import { postPartnerApplicationIntent } from "../lib/partner-detail-fetch";
 import { ProjectIconPicker } from "~/projects/components/ProjectIconPicker";
-import { listActiveCoreMembers, resolveApplicationIcon } from "../lib/core-members.server";
+import { listActiveCoreMembers, resolveApplicationIcon } from "~/lib/core-members.server";
 import { DetailsLayout, RailGroup, STAGE_TONE } from "../components/application/rail";
 import { initialRecordTab, type RecordTab } from "../lib/record-tab";
 import { EvaluationTab } from "../components/application/EvaluationTab";
@@ -367,6 +364,12 @@ export async function action({ request, params }: Route.ActionArgs) {
 
   const form = await request.formData();
   const intent = (form.get("intent") as string | null) ?? "details";
+
+  if (intent === "delete") {
+    const result = await deletePartnerApplication(params.id, auth.user.sub, request);
+    if (!result.ok) return { error: result.message };
+    return redirect("/core/partners");
+  }
 
   if (intent === "title") {
     const title = (form.get("title") as string | null)?.trim() ?? "";
@@ -843,7 +846,7 @@ export default function PartnerApplicationDetail() {
     emailThreads,
     contract,
     contractDocuments,
-  } = useLoaderData() as LoaderData;
+  } = useLoaderData<typeof loader>();
   // Always-inline editing (gated only by permission), matching the rest of the
   // site — no view/edit mode toggle.
   const canEdit = canEditPerm;
@@ -1058,6 +1061,7 @@ function Header({
   canEdit: boolean;
 }) {
   const revalidator = useRevalidator();
+  const navigate = useNavigate();
   const [editing, setEditing] = useState(false);
 
   return (
@@ -1104,6 +1108,13 @@ function Header({
             <h1 className="font-heading text-4xl text-foreground">{application.title}</h1>
             {canEdit && (
               <IconButton label="Edit title" icon={Pencil} onClick={() => setEditing(true)} />
+            )}
+            {canEdit && !application.resultingProjectId && (
+              <DeleteApplicationButton
+                applicationId={application.id}
+                title={application.title}
+                onDeleted={() => navigate("/core/partners")}
+              />
             )}
           </>
         )}

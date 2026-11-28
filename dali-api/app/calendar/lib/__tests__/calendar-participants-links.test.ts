@@ -8,7 +8,7 @@ vi.mock("~/lib/auth", () => ({
   isImpersonating: vi.fn(),
 }));
 vi.mock("~/lib/roles", () => ({
-  isLabMember: vi.fn(),
+  isLabMemberOrAlum: vi.fn(),
   canViewForms: vi.fn(),
   isCore: vi.fn(),
   currentTerm: vi.fn(),
@@ -22,7 +22,7 @@ vi.mock("~/calendar/lib/external-cache.server", () => ({
   markCalendarChanged: vi.fn(async () => {}),
 }));
 vi.mock("~/calendar/lib/sub-calendar.server", () => ({ setSubCalendarEnabled: vi.fn() }));
-vi.mock("~/lib/groups", () => ({ listAllGroups: vi.fn() }));
+vi.mock("~/lib/groups.server", () => ({ listAllGroups: vi.fn() }));
 vi.mock("~/mentorship/lib/pair-suggestion.server", () => ({ listMentorPairs: vi.fn() }));
 vi.mock("~/lib/terms", () => ({ resolveTermFilter: vi.fn() }));
 vi.mock("~/lib/member-class.server", () => {
@@ -70,15 +70,22 @@ vi.mock("~/calendar/lib/general-calendar", () => ({
 }));
 vi.mock("~/lib/notify-stream.server", () => ({ publishNotificationChange: vi.fn() }));
 vi.mock("~/calendar/lib/scheduled-meeting.server", () => ({
-  attachMeetingNote: vi.fn(),
-  attachMeetingWhiteboard: vi.fn(),
   cancelScheduledMeeting: vi.fn(),
-  ownsGoogleEvent: vi.fn(),
-  parseOccurrenceParam: vi.fn((v: unknown) => (v ? { parsed: v } : undefined)),
-  resolveMeetingOccurrence: vi.fn(),
-  setMeetingProject: vi.fn(),
   trackExternalEventAsMeeting: vi.fn(),
   updateScheduledMeeting: vi.fn(),
+}));
+vi.mock("~/calendar/lib/meeting-artifacts.server", () => ({
+  attachMeetingNote: vi.fn(),
+  attachMeetingWhiteboard: vi.fn(),
+  setMeetingProject: vi.fn(),
+}));
+vi.mock("~/calendar/lib/meeting-roster.server", () => ({
+  resolveMeetingOccurrence: vi.fn(),
+}));
+vi.mock("~/calendar/lib/meeting-occurrences", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~/calendar/lib/meeting-occurrences")>()),
+  ownsGoogleEvent: vi.fn(),
+  parseOccurrenceParam: vi.fn((v: unknown) => (v ? { parsed: v } : undefined)),
 }));
 vi.mock("~/lib/note-path.server", () => ({ meetingNotePath: vi.fn() }));
 vi.mock("~/rooms/lib/rooms.server", () => ({
@@ -93,7 +100,7 @@ vi.mock("~/calendar/lib/meeting-link.server", () => ({ meetingLinkRedirect: vi.f
 
 import { prisma } from "~/lib/db.server";
 import { currentTermMemberWhere } from "~/lib/roles";
-import { listAllGroups } from "~/lib/groups";
+import { listAllGroups } from "~/lib/groups.server";
 import { listMentorPairs } from "~/mentorship/lib/pair-suggestion.server";
 import { buildCalendarLinkDTO, loadParticipantOptions } from "~/calendar/lib/calendar-participants.server";
 

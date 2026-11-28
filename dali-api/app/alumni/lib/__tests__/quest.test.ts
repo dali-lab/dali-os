@@ -1,0 +1,243 @@
+import { describe, it, expect } from "vitest";
+import {
+  QUEST_FIELDS,
+  questPercent,
+  filledCount,
+  nextQuestField,
+  isQuestFieldKey,
+  renderQuestion,
+  toQuestProfile,
+  splitAnswerList,
+  type QuestProfile,
+} from "../quest";
+
+const empty = (): QuestProfile =>
+  Object.fromEntries(QUEST_FIELDS.map((f) => [f.key, null])) as QuestProfile;
+
+const baseUser = {
+  firstName: "Ada",
+  lastName: "Lovelace",
+  personalEmail: null,
+  preferredEmail: null,
+  classYear: null,
+  currentLocation: null,
+  hometown: null,
+  birthday: null,
+  majors: [] as string[],
+  minors: [] as string[],
+  askMeAbout: [] as string[],
+  funFact: null,
+  outsideOfWork: null,
+  dietaryRestrictions: null,
+  linkedinUrl: null,
+  personalSite: null,
+};
+
+describe("quest fields", () => {
+  it("has unique keys and a question for each", () => {
+    const keys = QUEST_FIELDS.map((f) => f.key);
+    expect(new Set(keys).size).toBe(keys.length);
+    for (const f of QUEST_FIELDS) {
+      expect(f.question.length).toBeGreaterThan(0);
+      expect(f.label.length).toBeGreaterThan(0);
+    }
+  });
+
+  it("asks the required fields (name, email) first", () => {
+    expect(QUEST_FIELDS[0]).toMatchObject({ key: "name", required: true });
+    expect(QUEST_FIELDS[1]).toMatchObject({ key: "email", required: true });
+    expect(QUEST_FIELDS.filter((f) => f.required).map((f) => f.key)).toEqual(["name", "email"]);
+  });
+
+  it("covers the real onboarding checklist", () => {
+    const keys = QUEST_FIELDS.map((f) => f.key);
+    for (const key of [
+      "name",
+      "email",
+      "classYear",
+      "currentLocation",
+      "work",
+      "history",
+      "pastWork",
+      "funFact",
+      "askMeAbout",
+      "outsideOfWork",
+      "majors",
+      "minors",
+      "hometown",
+      "birthday",
+      "dietaryRestrictions",
+      "linkedinUrl",
+      "personalSite",
+      "openTo",
+    ]) {
+      expect(keys).toContain(key);
+    }
+  });
+
+  it("recognizes its own keys and rejects others", () => {
+    expect(isQuestFieldKey("hometown")).toBe(true);
+    expect(isQuestFieldKey("pronouns")).toBe(false);
+    expect(isQuestFieldKey("walletPassSecret")).toBe(false);
+    expect(isQuestFieldKey(undefined)).toBe(false);
+  });
+});
+
+describe("renderQuestion", () => {
+  it("fills the name and emails on file into the confirm questions", () => {
+    const name = QUEST_FIELDS.find((f) => f.key === "name")!;
+    const email = QUEST_FIELDS.find((f) => f.key === "email")!;
+    expect(renderQuestion(name, { fullName: "Ada Lovelace" })).toContain("Ada Lovelace");
+    expect(renderQuestion(email, { emails: ["a@x.com", "b@y.com"] })).toContain(
+      "a@x.com, b@y.com",
+    );
+  });
+
+  it("falls back to generic wording without context", () => {
+    const name = QUEST_FIELDS.find((f) => f.key === "name")!;
+    expect(renderQuestion(name)).toContain("what we have on file");
+    expect(renderQuestion(name)).not.toContain("{name}");
+    const email = QUEST_FIELDS.find((f) => f.key === "email")!;
+    expect(renderQuestion(email)).not.toContain("{emails}");
+  });
+
+  it("lists the stored DALI history in the history question", () => {
+    const history = QUEST_FIELDS.find((f) => f.key === "history")!;
+    const rendered = renderQuestion(history, {
+      historyLines: ["21F: Gund Gallery (Design P1)", "22W: Core, Operations"],
+    });
+    expect(rendered).toContain("• 21F: Gund Gallery (Design P1)");
+    expect(rendered).toContain("• 22W: Core, Operations");
+    expect(rendered).not.toContain("{history}");
+    expect(renderQuestion(history)).toContain("nothing on file yet");
+  });
+});
+
+describe("splitAnswerList", () => {
+  it("splits on commas, semicolons and new lines and drops blanks", () => {
+    expect(splitAnswerList(" Economics; Studio Art ,\nMath, ")).toEqual(["Economics", "Studio Art", "Math"]);
+    expect(splitAnswerList("  ")).toEqual([]);
+  });
+});
+
+describe("questPercent", () => {
+  it("is 0 when nothing is filled and 100 when everything is", () => {
+    expect(questPercent(empty())).toBe(0);
+    const full = Object.fromEntries(QUEST_FIELDS.map((f) => [f.key, "x"])) as QuestProfile;
+    expect(questPercent(full)).toBe(100);
+  });
+
+  it("ignores whitespace-only values", () => {
+    const p = empty();
+    p.majors = "   ";
+    expect(filledCount(p)).toBe(0);
+    p.majors = "CS";
+    expect(filledCount(p)).toBe(1);
+    expect(questPercent(p)).toBe(Math.round(100 / QUEST_FIELDS.length));
+  });
+});
+
+describe("nextQuestField", () => {
+  it("asks fields in order, skipping filled ones", () => {
+    const p = empty();
+    expect(nextQuestField(p)?.key).toBe("name");
+    p.name = "Ada Lovelace";
+    expect(nextQuestField(p)?.key).toBe("email");
+  });
+
+  it("never skips a required field, and runs out once optionals are skipped", () => {
+    const p = empty();
+    const skippedAll = QUEST_FIELDS.map((f) => f.key);
+    expect(nextQuestField(p, skippedAll)?.key).toBe("name");
+    p.name = "Ada Lovelace";
+    expect(nextQuestField(p, skippedAll)?.key).toBe("email");
+    p.email = "ada@x.com";
+    expect(nextQuestField(p, skippedAll)).toBeNull();
+  });
+});
+
+describe("toQuestProfile", () => {
+  it("passes text columns through and stringifies classYear", () => {
+    const profile = toQuestProfile({
+      user: { ...baseUser, classYear: 2019, hometown: "Austin" },
+      confirmed: [],
+      workCount: 0,
+    });
+    expect(profile.classYear).toBe("2019");
+    expect(profile.hometown).toBe("Austin");
+    expect(profile.majors).toBeNull();
+    expect(profile.linkedinUrl).toBeNull();
+  });
+
+  it("fills confirm-kind fields only once their key is confirmed", () => {
+    const before = toQuestProfile({ user: baseUser, confirmed: [], workCount: 0 });
+    expect(before.name).toBeNull();
+    expect(before.email).toBeNull();
+    expect(before.history).toBeNull();
+    expect(before.openTo).toBeNull();
+    const after = toQuestProfile({
+      user: { ...baseUser, personalEmail: "ada@x.com" },
+      confirmed: ["name", "email", "history", "openTo"],
+      workCount: 0,
+    });
+    expect(after.name).toBe("Ada Lovelace");
+    expect(after.email).toBe("ada@x.com");
+    expect(after.history).toBe("confirmed");
+    expect(after.openTo).toBe("confirmed");
+  });
+
+  it("shows the preferred email over the personal one once confirmed", () => {
+    const profile = toQuestProfile({
+      user: {
+        ...baseUser,
+        personalEmail: "ada@x.com",
+        preferredEmail: "ada@dartmouth.edu",
+      },
+      confirmed: ["email"],
+      workCount: 0,
+    });
+    expect(profile.email).toBe("ada@dartmouth.edu");
+  });
+
+  it("passes birthday through as a text field", () => {
+    const profile = toQuestProfile({
+      user: { ...baseUser, birthday: "2001-06-05" },
+      confirmed: [],
+      workCount: 0,
+    });
+    expect(profile.birthday).toBe("2001-06-05");
+  });
+
+  it("counts work filled from a confirmation or an existing work experience row", () => {
+    expect(toQuestProfile({ user: baseUser, confirmed: [], workCount: 1 }).work).toBe("on file");
+    expect(toQuestProfile({ user: baseUser, confirmed: ["work"], workCount: 0 }).work).toBe(
+      "on file",
+    );
+    expect(toQuestProfile({ user: baseUser, confirmed: [], workCount: 0 }).work).toBeNull();
+  });
+
+  it("counts the job before that from a confirmation or a second work row", () => {
+    expect(toQuestProfile({ user: baseUser, confirmed: [], workCount: 1 }).pastWork).toBeNull();
+    expect(toQuestProfile({ user: baseUser, confirmed: [], workCount: 2 }).pastWork).toBe("on file");
+    expect(toQuestProfile({ user: baseUser, confirmed: ["pastWork"], workCount: 0 }).pastWork).toBe(
+      "on file",
+    );
+  });
+
+  it("joins list columns and leaves empty lists unanswered", () => {
+    const profile = toQuestProfile({
+      user: { ...baseUser, majors: ["Computer Science", "Studio Art"], askMeAbout: ["Grad school"] },
+      confirmed: [],
+      workCount: 0,
+    });
+    expect(profile.majors).toBe("Computer Science, Studio Art");
+    expect(profile.askMeAbout).toBe("Grad school");
+    expect(profile.minors).toBeNull();
+  });
+
+  it("keeps a null classYear null", () => {
+    expect(
+      toQuestProfile({ user: baseUser, confirmed: [], workCount: 0 }).classYear,
+    ).toBeNull();
+  });
+});

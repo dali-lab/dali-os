@@ -6,7 +6,7 @@ import {
   buildResponseGrid,
   type FormAnswerRow,
 } from "~/forms/lib/answer-rows.server";
-import { RESPONSE_LOCK_SELECT, responseLockReason } from "~/forms/lib/response-lock";
+import { RESPONSE_LOCK_SELECT, responseDeletePlan } from "~/forms/lib/response-lock";
 import type { Question } from "~/types";
 import { filterableQuestions, type AnswerFilter } from "~/forms/lib/answer-filters";
 import {
@@ -20,6 +20,11 @@ import {
   type MemberHistoryColumn,
 } from "~/projects/lib/member-history";
 import { loadMemberHistories } from "~/projects/lib/member-history.server";
+import {
+  arrangeResultColumns,
+  responseColumnId,
+  type ResultColumnEntry,
+} from "~/forms/lib/response-columns";
 
 export const RESPONSES_PAGE_SIZE = 50;
 
@@ -30,7 +35,8 @@ export type ResponseFilters = {
   answers?: AnswerFilter[];
   // The version's questions; answer filters are built against them.
   questions?: Question[];
-  memberColumns?: MemberHistoryColumn[];
+  // Saved column order, labels and hidden set, with any member columns.
+  columns?: ResultColumnEntry[];
 };
 
 export function searchWords(q = ""): string[] {
@@ -90,8 +96,8 @@ export type ResponseRow = {
   id: string;
   createdAt: string;
   edited: boolean;
-  // Why this response can't be deleted (it feeds another feature); null when it can.
-  lockReason: string | null;
+  deleteBlocked: string | null;
+  deleteEffects: string[];
   name: string;
   email: string | null;
   slot: string | null;
@@ -100,6 +106,28 @@ export type ResponseRow = {
   partnerApplication: { id: string; title: string } | null;
   rows: FormAnswerRow[];
 };
+
+// Member columns (hired roles, history) for a set of respondents, in the order
+// given. Anonymous respondents get blank cells.
+export async function memberColumnValues(
+  keys: MemberHistoryColumn[],
+  userIds: (string | null)[],
+) {
+  const defs = keys.flatMap((k) => MEMBER_HISTORY_COLUMNS.filter((c) => c.key === k));
+  const columns = defs.map((c) => ({ key: responseColumnId(c.key), label: c.label }));
+  const histories = defs.length
+    ? await loadMemberHistories([...new Set(userIds.filter((id): id is string => id !== null))])
+    : null;
+  const now = new Date();
+  return {
+    columns,
+    rowsFor(userId: string | null): FormAnswerRow[] {
+      const history = userId ? histories?.get(userId) : undefined;
+      const text = history ? memberHistoryText(history, now) : null;
+      return defs.map((c, i) => ({ ...columns[i], value: text?.[c.key] ?? "" }));
+    },
+  };
+}
 
 export type VersionResponses = Awaited<ReturnType<typeof loadVersionResponses>>;
 
@@ -152,8 +180,6 @@ export async function loadVersionResponses(
           },
         },
         formVersion: { select: { versionNumber: true, questions: true } },
-        partnerApplication: { select: { id: true, title: true } },
-        form: { select: { name: true } },
       },
     }),
     filters.questions ? buildReferenceLabelMaps(filters.questions) : null,
@@ -170,42 +196,34 @@ export async function loadVersionResponses(
     })),
   );
 
-  const memberColumns = MEMBER_HISTORY_COLUMNS.filter((c) =>
-    filters.memberColumns?.includes(c.key),
-  ).map((c) => ({ key: `member:${c.key}`, label: c.label, column: c.key }));
-  const histories = memberColumns.length
-    ? await loadMemberHistories([
-        ...new Set(submissions.flatMap((s) => (s.userId ? [s.userId] : []))),
-      ])
-    : null;
-  const now = new Date();
+  const arranged = arrangeResultColumns(grid.columns, filters.columns ?? []);
+  const member = await memberColumnValues(
+    arranged.members,
+    submissions.map((s) => s.userId),
+  );
 
-  const responses: ResponseRow[] = submissions.map((s, i) => ({
-    id: s.id,
-    createdAt: s.createdAt.toISOString(),
-    edited: s.updatedAt > s.createdAt,
-    lockReason: responseLockReason(s, s.form.name),
-    name:
-      [s.user?.firstName, s.user?.lastName].filter(Boolean).join(" ") ||
-      s.submitterName ||
-      "Anonymous",
-    email:
-      s.user?.daliEmail || s.user?.personalEmail || s.submitterEmail || null,
-    slot: s.slot,
-    submitterIp: s.submitterIp,
-    partnerApplication: s.partnerApplication,
-    rows: [...grid.rowsBySubmission[i], ...memberRows(s.userId)],
-  }));
-
-  function memberRows(userId: string | null) {
-    const history = userId ? histories?.get(userId) : undefined;
-    const text = history ? memberHistoryText(history, now) : null;
-    return memberColumns.map((c) => ({
-      key: c.key,
-      label: c.label,
-      value: text?.[c.column] ?? "",
-    }));
-  }
+  const responses: ResponseRow[] = submissions.map((s, i) => {
+    const plan = responseDeletePlan(s);
+    return {
+      id: s.id,
+      createdAt: s.createdAt.toISOString(),
+      edited: s.updatedAt > s.createdAt,
+      deleteBlocked: plan.blocked,
+      deleteEffects: "effects" in plan ? plan.effects : [],
+      name:
+        [s.user?.firstName, s.user?.lastName].filter(Boolean).join(" ") ||
+        s.submitterName ||
+        "Anonymous",
+      email:
+        s.user?.daliEmail || s.user?.personalEmail || s.submitterEmail || null,
+      slot: s.slot,
+      submitterIp: s.submitterIp,
+      partnerApplication: s.partnerApplication
+        ? { id: s.partnerApplication.id, title: s.partnerApplication.title }
+        : null,
+      rows: [...grid.rowsBySubmission[i], ...member.rowsFor(s.userId)],
+    };
+  });
 
   return {
     versionId,
@@ -214,7 +232,8 @@ export async function loadVersionResponses(
     matchCount,
     page,
     hasNext,
-    columns: [...grid.columns, ...memberColumns.map(({ key, label }) => ({ key, label }))],
+    columns: arranged.visible,
+    hiddenColumns: arranged.hidden,
     slotOptions: slots.flatMap((s) => (s.slot ? [s.slot] : [])),
     filterQuestions: filters.questions ? filterableQuestions(filters.questions, refLabels ?? undefined) : [],
     responses,

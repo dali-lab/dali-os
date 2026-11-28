@@ -22,6 +22,8 @@ export default [
     // Lab-wide attendance: every meeting/event the viewer is invited to, with its
     // roster. Lives under General; replaced the retired Core-only overview.
     route("attendance", "routes/attendance.tsx"),
+    route("expenses", "expenses/routes/expenses.tsx"),
+    route("paperwork", "paperwork/routes/paperwork.tsx"),
     // Document signing: the member "documents to sign" inbox + per-agreement
     // fill/sign page. The app gate (layout loader) redirects here when a
     // required agreement is unsigned.
@@ -81,6 +83,7 @@ export default [
     route("admin/insights", "admin/routes/admin.section.ts", { id: "admin-section-insights" }),
     route("admin/insights/analytics", "admin/routes/admin.analytics.tsx"),
     route("admin/insights/ai-usage", "admin/routes/admin.ai-usage.tsx"),
+    route("admin/insights/games", "admin/routes/admin.games.tsx"),
     route("admin/insights/audit-log", "admin/routes/admin.activity.tsx"),
     route("admin/platform", "admin/routes/admin.section.ts", { id: "admin-section-platform" }),
     route("admin/platform/jobs", "admin/routes/admin.jobs.tsx"),
@@ -126,13 +129,15 @@ export default [
     // Partner CRM — the internal partner pipeline (board, directory, org and
     // application records), Core-only. The external portal at /partner/*
     // (singular) is a separate surface and does not move.
-    route("core/partners", "partners/routes/core.partners.tsx"),
-    route("core/partners/renewals", "partners/routes/core.partners.renewals.tsx"),
-    route("core/partners/planning", "partners/routes/core.partners.planning.tsx"),
-    route("core/partners/directory", "partners/routes/core.partners.directory.tsx"),
-    route("core/partners/referrals", "partners/routes/core.partners.referrals.tsx"),
+    layout("partners/routes/partners-crm-layout.tsx", [
+      route("core/partners", "partners/routes/core.partners.tsx"),
+      route("core/partners/renewals", "partners/routes/core.partners.renewals.tsx"),
+      route("core/partners/planning", "partners/routes/core.partners.planning.tsx"),
+      route("core/partners/directory", "partners/routes/core.partners.directory.tsx"),
+      route("core/partners/referrals", "partners/routes/core.partners.referrals.tsx"),
+      route("core/partners/reports", "partners/routes/core.partners.reports.tsx"),
+    ]),
     route("core/partners/referrals/:id", "partners/routes/core.partners.referrals.$id.tsx"),
-    route("core/partners/reports", "partners/routes/core.partners.reports.tsx"),
     route("core/partners/settings", "partners/routes/core.partners.settings.tsx"),
     // Literal segments above the param routes (repo route-ordering convention).
     route("core/partners/applications/:id", "partners/routes/core.partners.applications.$id.tsx"),
@@ -142,6 +147,7 @@ export default [
     // Projects. The bare /projects route is the area hub (the project list).
     route("projects", "projects/routes/projects.hub.tsx"),
     route("projects/:id", "projects/routes/projects.$id.tsx"),
+    route("projects/:id/showcase", "projects/routes/projects.$id.showcase.tsx"),
     route(
       "projects/:id/partner-view",
       "projects/routes/projects.$id.partner-view.tsx",
@@ -159,7 +165,12 @@ export default [
     // The writing page sits outside the Resources layout: no masthead or
     // bookmark tabs, just the post and its settings.
     route("resources/write/:postId", "routes/resources.write.$postId.tsx"),
+    // Resource Hub: a card per domain, each a blank page its leads lay out
+    // with the editor's "/" blocks.
+    route("resource-hub", "routes/resource-hub.tsx"),
+    route("resource-hub/:pageId", "routes/resource-hub-layout.tsx", [index("routes/resource-hub.$pageId.tsx")]),
     route("api/resources/blog-posts", "routes/api.resources.blog-posts.ts"),
+    route("api/link-preview", "routes/api.link-preview.ts"),
     // DALI OS feedback: the feature request feed the shell's feedback button posts to.
     route("feedback", "routes/feedback.tsx"),
 
@@ -209,6 +220,7 @@ export default [
     // Community: map of where alumni are based (members + alumni).
     route("community", "members/routes/community.tsx"),
     route("community/events/:id/calendar.ics", "members/routes/community.events.$id.calendar.ts"),
+    route("currently", "routes/currently.tsx"),
     // Community: the alumni map lives here in the sidebar, alongside these.
     route("community/opportunities", "community/routes/community.opportunities.tsx"),
     route("community/gallery", "community/routes/community.gallery.tsx"),
@@ -386,6 +398,13 @@ export default [
   // anywhere yet — reachable by direct URL.
   route("download", "routes/download.tsx"),
 
+  // Alumni onboarding game (no layout — full-screen pixel lab). Flag-gated
+  // in each loader; see specs via app/components/alumni-game/.
+  route("alumni/welcome", "routes/alumni.welcome.tsx"),
+  route("alumni/lab", "routes/alumni.lab.tsx"),
+  route("alumni/onboarding", "routes/alumni.onboarding.tsx"),
+  route("alumni/invite/:token", "routes/alumni.invite.$token.tsx"),
+
   // Login / signup / onboarding (no layout)
   route("login", "routes/login.tsx"),
   route("signup", "routes/signup.tsx"),
@@ -417,6 +436,10 @@ export default [
   route("api/mobile/notes/:id", "routes/api.mobile.notes.$id.ts"),
   route("api/mobile/webview", "routes/api.mobile.webview.ts"),
   route("api/mobile/people", "routes/api.mobile.people.ts"),
+  route("api/mobile/expenses/options", "routes/api.mobile.expenses.options.ts"),
+  route("api/mobile/expenses/uploads", "routes/api.mobile.expenses.uploads.ts"),
+  route("api/mobile/expenses", "routes/api.mobile.expenses.ts"),
+  route("api/mobile/expenses/:id", "routes/api.mobile.expenses.$id.ts"),
 
   // OAuth endpoints (no layout)
   route("oauth/authorize", "routes/oauth.authorize.ts"),
@@ -454,8 +477,14 @@ export default [
 
   // High scores for the tetris game on the week 5 home landing scene.
   route("api/landing/tetris-scores", "routes/api.landing.tetris-scores.ts"),
+  // High scores for the tunnel run on the week 10 home landing scene.
+  route("api/landing/tunnel-scores", "routes/api.landing.tunnel-scores.ts"),
   // High scores for the runner game on the error screens.
   route("api/dino-scores", "routes/api.dino-scores.ts"),
+  // Alumni onboarding game: pixel avatar save + Tim's profile quest chat.
+  route("api/alumni-game/avatar", "routes/api.alumni-game.avatar.ts"),
+  route("api/alumni-game/quest", "routes/api.alumni-game.quest.ts"),
+  route("api/alumni-game/presence", "routes/api.alumni-game.presence.ts"),
 
   // Activities (specs/archive/activities.md): the time-boxed "mode" layer — the
   // onboarding scavenger hunt is mechanic #1. This endpoint feeds the shell's
@@ -480,6 +509,8 @@ export default [
   route("api/tour/complete", "routes/api.tour.complete.ts"),
   route("api/timezone/update", "routes/api.timezone.update.ts"),
   route("api/feedback/posts", "routes/api.feedback.posts.ts"),
+  route("api/opportunities/posts", "community/routes/api.opportunities.posts.ts"),
+  route("api/opportunities/resolve-link", "community/routes/api.opportunities.resolve-link.ts"),
   route("api/custom-emoji", "routes/api.custom-emoji.ts"),
   route("api/release-notes", "routes/api.release-notes.ts"),
   route("api/announcements/sent", "routes/api.announcements.sent.ts"),
@@ -497,6 +528,7 @@ export default [
   // or admin session; the in-process 60s interval is the primary driver).
   route("api/jobs/:name", "admin/routes/api.jobs.$name.ts"),
   route("api/admin/attention", "admin/routes/api.admin.attention.ts"),
+  route("api/paperwork/count", "paperwork/routes/api.paperwork.count.ts"),
   route("api/feature-flags/:key", "admin/routes/api.feature-flags.$key.ts"),
   route("api/infra/action", "admin/routes/api.infra.action.ts"),
   route("api/infra/config", "admin/routes/api.infra.config.ts"),
@@ -519,7 +551,15 @@ export default [
   route("api/public/media", "public-api/routes/api.public.media.ts"),
   route("api/public/blogs", "public-api/routes/api.public.blogs.ts"),
   route("api/public/blogs/:id", "public-api/routes/api.public.blogs.$id.ts"),
+  // The one write: the website's support plan finder asks to email partners@.
+  route(
+    "api/public/partner-meeting-requests",
+    "public-api/routes/api.public.partner-meeting-requests.ts",
+  ),
 
+  route("expenses/upload", "expenses/routes/expenses.upload.ts"),
+  route("expenses/export", "expenses/routes/expenses.export.ts"),
+  route("expenses/receipts/:receiptId", "expenses/routes/expenses.receipt.ts"),
   route("api/attendance/feed", "routes/api.attendance.feed.ts"),
 
   // Scheduled meetings
@@ -604,6 +644,7 @@ export default [
   route("api/staffing/term-channel", "projects/routes/api.staffing.term-channel.ts"),
   route("api/staffing/sync-teams", "projects/routes/api.staffing.sync-teams.ts"),
   route("api/staffing/board-member", "projects/routes/api.staffing.board-member.ts"),
+  route("api/staffing/responses", "projects/routes/api.staffing.responses.ts"),
   route("api/staffing/events", "projects/routes/api.staffing.events.ts"),
   route("api/staffing/reorder", "projects/routes/api.staffing.reorder.ts"),
   route("api/staffing/mentor-role", "projects/routes/api.staffing.mentor-role.ts"),
@@ -747,6 +788,7 @@ export default [
 
   // Form responses CSV export (resource route — same bare-body reasoning).
   route("forms/responses/:formId/export.csv", "forms/routes/forms.responses.$formId.export.csv.ts"),
+  route("core/board-export.csv", "core/routes/core.board-export.csv.ts"),
 
   // Payroll reconcile — upload (multipart action) + per-view CSV export.
   // Resource routes registered OUTSIDE the app layout (bare bodies, no shell).
@@ -826,6 +868,7 @@ export default [
 
   route("api/hiring/decisions/:id/finalize", "hiring/routes/api.decisions.$id.finalize.ts"),
   route("api/hiring/decisions/:id/release", "hiring/routes/api.decisions.$id.release.ts"),
+  route("api/hiring/decisions/:id/start-term", "hiring/routes/api.decisions.$id.start-term.ts"),
 
   route("api/hiring/waitlist", "hiring/routes/api.waitlist.ts"),
   route("api/hiring/waitlist/reorder", "hiring/routes/api.waitlist.reorder.ts"),
@@ -892,9 +935,6 @@ export default [
   // (ANTHROPIC_API_KEY, or DARTMOUTH_CHAT_API_KEY for the Dartmouth Chat gateway).
   route("api/ai/doc", "routes/api.ai.doc.ts"),
   route("api/ask", "routes/api.ask.ts"),
-  // AI project TL;DR — cached work-status summary for the Progress-tab status
-  // bar. Same provider gating as api/ai/doc, plus the `project-tldr-ai` flag.
-  route("api/ai/project-tldr", "routes/api.ai.project-tldr.ts"),
   // Email tab AI tools (draft, rephrase, proofread, translate, search).
   route("api/ai/email", "routes/api.ai.email.ts"),
   route("api/email/contacts", "routes/api.email.contacts.ts"),
@@ -903,6 +943,7 @@ export default [
   route("api/email/attachment", "routes/api.email.attachment.ts"),
   // Core/Admin member search — manual applicant-email link in the Email tab.
   route("api/users/search", "routes/api.users.search.ts"),
+  route("api/places/search", "routes/api.places.search.ts"),
 
   // BetterAuth catch-all: all /api/auth/* requests (sign-in, sign-up, session,
   // callback, etc.) are forwarded to the BetterAuth handler. Phase 0 scaffolding

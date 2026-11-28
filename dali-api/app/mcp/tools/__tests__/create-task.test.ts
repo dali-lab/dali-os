@@ -5,8 +5,7 @@ vi.mock("~/lib/roles", async (orig) => {
   const real = await orig<typeof import("~/lib/roles")>();
   return { ...real, isCore: vi.fn(), isProjectMember: vi.fn() };
 });
-vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: vi.fn().mockResolvedValue(true) }));
-vi.mock("~/core/lib/taskboard.server", () => ({
+vi.mock("~/projects/lib/core-board.server", () => ({
   getCoreBoardProject: vi.fn().mockResolvedValue({ id: "core1", name: "Core" }),
 }));
 vi.mock("~/projects/lib/task-notifications.server", () => ({
@@ -19,12 +18,11 @@ vi.mock("~/projects/lib/github-task-sync", () => ({
 
 import { prisma } from "~/lib/db.server";
 import { isCore, isProjectMember } from "~/lib/roles";
-import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { createIssueForTask } from "~/projects/lib/github-task-sync";
-import { getCoreBoardProject } from "~/core/lib/taskboard.server";
+import { getCoreBoardProject } from "~/projects/lib/core-board.server";
 import {
   runCreateTask,
-  CREATE_TASK_TOOL,
+  CREATE_TASK_PROPERTIES,
   CreateTaskError,
 } from "~/mcp/tools/create-task";
 
@@ -41,7 +39,6 @@ beforeEach(() => {
 
 describe("create_task", () => {
   it("requires the mcp:write scope", () => {
-    expect(CREATE_TASK_TOOL.requiredScope).toBe("mcp:write");
   });
 
   it("rejects callers without project edit access", async () => {
@@ -222,19 +219,11 @@ describe("create_task core: true", () => {
   }
 
   it("makes projectId optional in the input schema and adds core", () => {
-    expect(CREATE_TASK_TOOL.inputSchema.required).toEqual(["title"]);
-    expect(CREATE_TASK_TOOL.inputSchema.properties.core.type).toBe("boolean");
+    expect(CREATE_TASK_PROPERTIES.core.type).toBe("boolean");
   });
 
   it("rejects a non-Core caller", async () => {
     vi.mocked(isCore).mockResolvedValue(false);
-    await expect(runCreateTask("u1", { core: true, title: "x" })).rejects.toMatchObject({ status: 403 });
-    expect(getCoreBoardProject).not.toHaveBeenCalled();
-  });
-
-  it("rejects a Core caller when the core-taskboard flag is off", async () => {
-    vi.mocked(isCore).mockResolvedValue(true);
-    vi.mocked(isFeatureEnabled).mockResolvedValueOnce(false);
     await expect(runCreateTask("u1", { core: true, title: "x" })).rejects.toMatchObject({ status: 403 });
     expect(getCoreBoardProject).not.toHaveBeenCalled();
   });

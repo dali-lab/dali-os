@@ -1,12 +1,11 @@
 import { prisma } from "~/lib/db.server";
 import type { WorkspaceType } from "~/generated/prisma/client";
-import { isCore, isLabMember, isProjectMember } from "~/lib/roles";
+import { isCore, isLabMemberOrAlum, isProjectMember } from "~/lib/roles";
 import {
   getPageAccess,
   getPageAccessBulk,
   isUnderGoverningScope,
   PAGE_ACCESS_SELECT,
-  type PageShape,
 } from "~/lib/pageAccess.server";
 import {
   collectSubtree,
@@ -17,76 +16,31 @@ import {
   moveIntoNotebook,
   pageDepth,
   trashNotebookIfAbandoned,
-} from "~/lib/pages";
-import { resolveMeetingOccurrence, seedPageFromTemplate } from "~/calendar/lib/scheduled-meeting.server";
+} from "~/lib/pages.server";
+import { seedPageFromTemplate } from "~/calendar/lib/meeting-artifacts.server";
+import { resolveMeetingOccurrence } from "~/calendar/lib/meeting-roster.server";
 import { formatDateShort } from "~/lib/display";
-import { nameConflictResponse } from "~/drive/lib/page-names.server";
+import {
+  addToNotebook,
+  canManageNotebook,
+  loadEditableNotebook,
+  loadManageableNotebook,
+  NotebookError,
+  notebookRowSelect,
+} from "~/drive/lib/notebook-access.server";
+export {
+  addToNotebook,
+  canManageNotebook,
+  loadEditableNotebook,
+  loadManageableNotebook,
+  NotebookError,
+  notebookErrorResponse,
+} from "~/drive/lib/notebook-access.server";
 import { removeMeetingShares, syncMeetingShares } from "~/calendar/lib/meeting-shares.server";
 
 // A notebook is a Page of kind Notebook with no body; its tabs are its child
 // pages. Renaming one is the ordinary page rename (POST /api/documents/:id), so
 // there is no renameNotebook here.
-
-export class NotebookError extends Error {
-  constructor(
-    message: string,
-    public status: number,
-  ) {
-    super(message);
-    this.name = "NotebookError";
-  }
-}
-
-/** The JSON response for a NotebookError; anything else is rethrown. */
-export function notebookErrorResponse(err: unknown): Response {
-  if (err instanceof NotebookError) return Response.json({ error: err.message }, { status: err.status });
-  const conflict = nameConflictResponse(err);
-  if (conflict) return conflict;
-  throw err;
-}
-
-const notebookRowSelect = {
-  ...PAGE_ACCESS_SELECT,
-  kind: true,
-  title: true,
-  notebookKey: true,
-  templatePageId: true,
-} as const;
-
-/** A live notebook the actor can edit. 404 hides one they cannot see. */
-export async function loadEditableNotebook(notebookId: string, actorId: string, request?: Request) {
-  const notebook = await prisma.page.findUnique({ where: { id: notebookId }, select: notebookRowSelect });
-  if (!notebook || notebook.kind !== "Notebook" || notebook.archivedAt !== null) {
-    throw new NotebookError("Notebook not found", 404);
-  }
-  const access = await getPageAccess(actorId, notebook, request);
-  if (!access.canView) throw new NotebookError("Notebook not found", 404);
-  if (!access.canEdit) throw new NotebookError("You can't edit this notebook", 403);
-  return notebook;
-}
-
-export async function canManageNotebook(
-  userId: string,
-  notebook: { id: string; createdById?: string | null } & PageShape,
-  request?: Request,
-): Promise<boolean> {
-  const base = await getPageAccess(userId, notebook, request, { ignoreShares: true });
-  if (base.canEdit || notebook.createdById === userId) return true;
-  const organizing = await prisma.scheduledMeeting.findFirst({
-    where: { notebookId: notebook.id, organizerId: userId },
-    select: { id: true },
-  });
-  return organizing !== null;
-}
-
-/** A live notebook the actor can restructure, not just write in. */
-export async function loadManageableNotebook(notebookId: string, actorId: string, request?: Request) {
-  const notebook = await loadEditableNotebook(notebookId, actorId, request);
-  if (!(await canManageNotebook(actorId, notebook, request))) {
-    throw new NotebookError("You can't manage this notebook", 403);
-  }
-  return notebook;
-}
 
 async function assertCanEditFolder(folderId: string | null, actorId: string) {
   if (!folderId) return;
@@ -151,7 +105,7 @@ export async function createNotebook(input: {
     ]);
     if (!core && !member) throw new NotebookError("You can't add to that project", 403);
     if (!project) throw new NotebookError("Project not found", 404);
-  } else if (!(await isLabMember(input.actorId))) {
+  } else if (!(await isLabMemberOrAlum(input.actorId))) {
     throw new NotebookError("Only lab members can add notebooks", 403);
   }
 
@@ -277,37 +231,6 @@ export async function setNotebookTemplate(
   await loadManageableNotebook(notebookId, actorId);
   if (templatePageId) await assertViewableTemplate(templatePageId, actorId);
   await prisma.page.update({ where: { id: notebookId }, data: { templatePageId } });
-}
-
-/**
- * File a doc or meeting note as a tab of a notebook. Needs edit on both. A note
- * keeps its meeting link; a plain doc becomes a tab labelled by its title. The
- * notebook the page left is trashed when that emptied it.
- */
-export async function addToNotebook(pageId: string, notebookId: string, actorId: string): Promise<void> {
-  const notebook = await loadEditableNotebook(notebookId, actorId);
-  const page = await prisma.page.findUnique({
-    where: { id: pageId },
-    select: {
-      ...PAGE_ACCESS_SELECT,
-      kind: true,
-      projectAsOverview: { select: { id: true } },
-      projectAsPRD: { select: { id: true } },
-    },
-  });
-  if (!page || page.archivedAt !== null) throw new NotebookError("Document not found", 404);
-  const access = await getPageAccess(actorId, page);
-  if (!access.canView) throw new NotebookError("Document not found", 404);
-  if (!access.canEdit) throw new NotebookError("You can't move this document", 403);
-  if (page.kind !== "FreeForm") throw new NotebookError("Only documents can be added to a notebook", 400);
-  if (page.projectAsOverview || page.projectAsPRD) {
-    throw new NotebookError("The Overview and PRD docs can't be moved", 400);
-  }
-  if (page.workspaceType === "EducationOffering") {
-    throw new NotebookError("Course documents can't be added to a notebook", 400);
-  }
-  if (page.id === notebook.id) throw new NotebookError("A notebook can't be added to itself", 400);
-  await moveIntoNotebook(pageId, notebookId);
 }
 
 /**
@@ -563,6 +486,37 @@ export async function dissolveNotebook(notebookId: string, actorId: string): Pro
 
 /** Archive the notebook and its tabs at one instant, so Trash can restore the
  *  tabs that went with it and not ones trashed earlier. */
+export async function trashNote(
+  pageId: string,
+  actorId: string,
+  notebookId?: string,
+): Promise<{ notebookTrashed: boolean }> {
+  const page = await prisma.page.findUnique({
+    where: { id: pageId },
+    select: {
+      ...PAGE_ACCESS_SELECT,
+      meetingNoteId: true,
+      parent: { select: { id: true, kind: true } },
+    },
+  });
+  if (!page || page.archivedAt !== null) throw new NotebookError("Document not found", 404);
+  const access = await getPageAccess(actorId, page);
+  if (!access.canView) throw new NotebookError("Document not found", 404);
+  if (!access.canEdit) throw new NotebookError("You can't edit this document", 403);
+  if (page.workspaceType === "Member" && page.workspaceId !== actorId) {
+    throw new NotebookError("Only the note's owner can delete it", 403);
+  }
+  if (page.parent?.kind !== "Notebook") throw new NotebookError("This document isn't in a notebook", 400);
+  if (notebookId && page.parent.id !== notebookId) throw new NotebookError("Document not found", 404);
+  await loadEditableNotebook(page.parent.id, actorId);
+
+  await prisma.page.update({ where: { id: pageId }, data: { archivedAt: new Date() } });
+  await trashNotebookIfAbandoned(page.parent.id);
+  if (page.meetingNoteId) await syncMeetingShares(page.meetingNoteId);
+  const notebook = await prisma.page.findUnique({ where: { id: page.parent.id }, select: { archivedAt: true } });
+  return { notebookTrashed: notebook?.archivedAt != null };
+}
+
 export async function trashNotebook(notebookId: string, actorId: string): Promise<void> {
   await loadManageableNotebook(notebookId, actorId);
   const subtree = await collectSubtree(notebookId);

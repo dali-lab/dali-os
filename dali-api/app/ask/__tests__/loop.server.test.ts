@@ -114,7 +114,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   h.dispatchTool.mockResolvedValue({ ok: true, payload: { id: "p1", title: "Launch plan", kind: "Document" } });
   h.visibleHelpArticles.mockResolvedValue([]);
-  h.getUserRoles.mockResolvedValue({ isLabMember: true });
+  h.getUserRoles.mockResolvedValue({ isLabMemberOrAlum: true });
 });
 
 describe("askToolDefs", () => {
@@ -160,13 +160,13 @@ describe("askSystemPrompt", () => {
 
 describe("runAsk help", () => {
   it("builds the prompt from the articles the caller can see", async () => {
-    h.getUserRoles.mockResolvedValue({ isLabMember: true, isCore: true });
+    h.getUserRoles.mockResolvedValue({ isLabMemberOrAlum: true, isCore: true });
     h.visibleHelpArticles.mockResolvedValue([{ slug: "running-staffing", title: "Running staffing", summary: "For Core." }]);
     const { calls } = await ask([{ blocks: [text("Hi.")], stop: "end_turn" }]);
     expect(h.getUserRoles).toHaveBeenCalledWith("u1", CALLER.request);
     expect(h.visibleHelpArticles).toHaveBeenCalledWith({
       userId: "u1",
-      roles: { isLabMember: true, isCore: true },
+      roles: { isLabMemberOrAlum: true, isCore: true },
       request: CALLER.request,
     });
     expect(calls[0].system).toContain("- running-staffing: Running staffing. For Core.");
@@ -188,8 +188,8 @@ describe("runAskTool", () => {
   });
 
   it("refuses tools outside the allowlist without dispatching", async () => {
-    const out = await runAskTool("set_page_content", { pageId: "p1" }, CALLER, new SourceRegistry());
-    expect(out).toEqual({ content: "The tool set_page_content isn't available here.", isError: true, sources: [] });
+    const out = await runAskTool("edit_content", { pageId: "p1" }, CALLER, new SourceRegistry());
+    expect(out).toEqual({ content: "The tool edit_content isn't available here.", isError: true, sources: [] });
     expect(h.dispatchTool).not.toHaveBeenCalled();
   });
 
@@ -285,7 +285,7 @@ describe("runAsk", () => {
 
   it("runs every tool in a round and returns one result each", async () => {
     const { calls } = await ask([
-      { blocks: [toolUse("a", "read_page"), toolUse("b", "list_my_tasks")], stop: "tool_use" },
+      { blocks: [toolUse("a", "read_page"), toolUse("b", "read_page")], stop: "tool_use" },
       { blocks: [text("Done.")], stop: "end_turn" },
     ]);
     const results = (calls[1].messages as { content: { tool_use_id: string }[] }[])[2].content;

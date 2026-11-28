@@ -15,11 +15,13 @@ import {
   EMAIL_TEMPLATE_KEYS,
   emailTemplateDef,
   isEmailTemplateKey,
+  sampleWith,
   type EmailTemplateKey,
 } from "~/email/lib/registry";
 import {
   listEmailTemplates,
   listEmailTemplateVersions,
+  EmailTemplateRequiredVarsError,
   rollbackEmailTemplate,
   saveEmailTemplate,
 } from "~/email/lib/templates.server";
@@ -114,15 +116,20 @@ export async function action({ request }: Route.ActionArgs) {
   const key = rawKey;
 
   if (intent === "save") {
-    await saveEmailTemplate(
-      key,
-      {
-        subject: (formData.get("subject") as string) ?? "",
-        body: (formData.get("body") as string) ?? "",
-      },
-      auth.user.sub,
-      request,
-    );
+    try {
+      await saveEmailTemplate(
+        key,
+        {
+          subject: (formData.get("subject") as string) ?? "",
+          body: (formData.get("body") as string) ?? "",
+        },
+        auth.user.sub,
+        request,
+      );
+    } catch (err) {
+      if (err instanceof EmailTemplateRequiredVarsError) return { error: err.message };
+      throw err;
+    }
     // `stay` is the in-place editor on another page (EmailEditorModal), which
     // closes itself rather than landing on the list here.
     if (formData.get("stay")) return { saved: true as const };
@@ -153,7 +160,13 @@ export async function action({ request }: Route.ActionArgs) {
     const def = emailTemplateDef(key);
     // Rendered through the same path a real send uses, so the test can't look
     // right while the send looks wrong.
-    const rendered = renderEmail({ subject, body }, def.sample as never);
+    let overrides: unknown = null;
+    try {
+      overrides = JSON.parse((formData.get("sample") as string) || "null");
+    } catch {
+      overrides = null;
+    }
+    const rendered = renderEmail({ subject, body }, sampleWith(key, overrides) as never);
     const mail = await renderAuthEmail({
       subject: rendered.subject,
       bodyHtml: rendered.html,

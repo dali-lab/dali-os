@@ -9,6 +9,8 @@ export const AUDIT_ACTIONS = [
   "logout",
   "account.create",
   "auth.passkey.register",
+  "account.contact_email.code",
+  "account.contact_email.change",
   "auth.passkey.remove",
   "auth.token.invalid",
   "auth.token.malformed",
@@ -90,6 +92,8 @@ export const AUDIT_ACTIONS = [
   // one row marks a reviewing session; metadata says whether identity was blinded.
   "application.view",
   // Application events (help hours, socials, info sessions) on a cycle.
+  "hiring.onboarding-form.set",
+  "hiring.onboarding-form.clear",
   "hiring.event.create",
   "hiring.event.update",
   "hiring.event.delete",
@@ -277,6 +281,7 @@ export const AUDIT_ACTIONS = [
   "drive.item.move",
   // Trash actions; metadata carries the item kind and title (purge is permanent).
   "drive.trash.archive-form",
+  "form.response.add",
   "form.response.delete",
   "form.response.edit",
   "form.reminder.send",
@@ -339,6 +344,20 @@ export const AUDIT_ACTIONS = [
   "listserv.config",
   "banner.save",
   "banner.delete",
+  "expense.create",
+  "expense.update",
+  "expense.submit",
+  "expense.withdraw",
+  "expense.delete",
+  "expense.decide",
+  "expense.paid",
+  "expense.card.create",
+  "expense.card.update",
+  "expense.card.archive",
+  "expense.category.create",
+  "expense.category.update",
+  "expense.category.archive",
+  "expense.statement.import",
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];

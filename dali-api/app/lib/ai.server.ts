@@ -29,8 +29,9 @@ export type AiTask =
   | "meetingNotes"
   | "email"
   | "resumeExtract"
+  | "receiptExtract"
   | "releaseNotes"
-  | "projectTldr";
+  | "alumniChat";
 
 type ModelTier = "sonnet" | "haiku";
 type Effort = NonNullable<Anthropic.OutputConfig["effort"]>;
@@ -40,10 +41,12 @@ export const AI_TASKS: Record<AiTask, { tier: ModelTier; effort?: Effort; prefer
   ask: { tier: "sonnet", effort: "medium" },
   enhance: { tier: "sonnet", effort: "medium", prefer: "dartmouth" },
   resumeExtract: { tier: "sonnet", effort: "low" },
+  receiptExtract: { tier: "sonnet", effort: "low", prefer: "anthropic" },
   meetingNotes: { tier: "sonnet", effort: "low" },
   email: { tier: "sonnet", effort: "low", prefer: "dartmouth" },
   releaseNotes: { tier: "sonnet", effort: "low", prefer: "dartmouth" },
-  projectTldr: { tier: "haiku", effort: "low", prefer: "dartmouth" },
+  // In-character chat replies for the alumni lab game; cheap and chatty.
+  alumniChat: { tier: "haiku", effort: "low", prefer: "dartmouth" },
 };
 
 export const AI_MODELS: Record<AiProviderName, Record<ModelTier, string>> = {

@@ -32,6 +32,7 @@ import {
   Plus,
   Shield,
   Smartphone,
+  Sparkles,
   Trash2,
   Upload,
   User as UserIcon,
@@ -49,19 +50,23 @@ import {
   DetailEditRow,
   DetailRow,
   OS_DETAIL_ICON,
-  OsTabBar,
+  PageTabRow,
 } from "~/components/os-page";
+import { Activity, Heart, User as ProfileTabIcon } from "lucide-react";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
+import { Toggle } from "~/components/ui/Toggle";
+import { OPEN_TO_CHOICES } from "~/members/lib/open-to";
 import { PersonalNotesRail } from "./PersonalNotesRail";
+import { BasedInField, structuredPlace } from "./BasedInField";
 import { ProfileRequestButtons } from "./ProfileRequestButtons";
 import { AchievementsBlock } from "./AchievementsBlock";
 import { ComplianceBlock } from "./ComplianceBlock";
 import { buttonClasses } from "~/components/ui/Button";
 import { DateField } from "~/components/ui/DateField";
+import { Radio } from "~/components/ui/Radio";
 import { useConfirmSubmit, useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
-import { useFeatureFlag } from "~/components/FeatureFlags";
 import { Button } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
 import { Modal, ModalHeader } from "~/components/Modal";
@@ -93,6 +98,8 @@ import { attendanceCopy } from "~/education/lib/session-time";
 
 const TABS = ["profile", "activity", "mentorship"] as const;
 type Tab = (typeof TABS)[number];
+
+const TAB_ICONS = { profile: ProfileTabIcon, activity: Activity, mentorship: Heart } as const;
 
 const TAB_LABELS: Record<Tab, string> = {
   profile: "Profile",
@@ -227,13 +234,14 @@ export function MemberProfileView({
         showBirthday={showBirthday}
       />
 
-      <OsTabBar
-        ariaLabel="Profile sections"
-        tabs={TABS.filter((t) => t !== "mentorship" || mentorshipPanel).map(
-          (t) => ({ key: t, label: TAB_LABELS[t] }),
-        )}
-        active={tab}
-        onSelect={setTab}
+      <PageTabRow
+        label="Profile sections"
+        tabs={TABS.filter((t) => t !== "mentorship" || mentorshipPanel).map((t) => ({
+          label: TAB_LABELS[t],
+          icon: TAB_ICONS[t],
+          active: tab === t,
+          onClick: () => setTab(t),
+        }))}
       />
 
       {actionError && (
@@ -250,6 +258,7 @@ export function MemberProfileView({
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <AboutCard member={member} canEdit={canEdit} />
             <ContactCard member={member} canEdit={canEdit} />
+            {isAlumni && <AlumniDetailsCard member={member} openTo={openTo} canEdit={canEdit} />}
             <DomainsCard
               roleLabels={roleLabels}
               eligibilities={member.domainEligibilities}
@@ -437,14 +446,12 @@ function MemberHeader({
 /** Shared colored-icon header for each profile grid card. */
 function CardHeader({
   icon,
-  iconBg,
-  iconColor,
+  tone,
   title,
   trailing,
 }: {
   icon: ReactNode;
-  iconBg: string;
-  iconColor: string;
+  tone: "violet" | "teal" | "pink" | "blue" | "amber" | "cyan";
   title: string;
   trailing?: ReactNode;
 }) {
@@ -452,7 +459,7 @@ function CardHeader({
     <div className="flex items-center gap-3 px-5 pt-4 pb-3">
       <span
         className="w-[34px] h-[34px] rounded-[10px] flex items-center justify-center shrink-0"
-        style={{ background: iconBg, color: iconColor }}
+        style={{ background: `var(--os-role-${tone}-fill)`, color: `var(--os-role-${tone}-ink)` }}
       >
         {icon}
       </span>
@@ -522,7 +529,8 @@ function PersonalHiddenFields({
     ["firstName", member.firstName],
     ["lastName", member.lastName],
     ["pronouns", member.pronouns ?? ""],
-    ["major", member.major ?? ""],
+    ["majors", member.majors.join(", ")],
+    ["minors", member.minors.join(", ")],
     ["classYear", member.classYear?.toString() ?? ""],
     ["hometown", member.hometown ?? ""],
     ["currentLocation", member.currentLocation ?? ""],
@@ -530,6 +538,7 @@ function PersonalHiddenFields({
     ["dietaryRestrictions", member.dietaryRestrictions ?? ""],
     ["phoneNumber", member.phoneNumber ?? ""],
     ["personalEmail", member.personalEmail ?? ""],
+    ["preferredEmail", member.preferredEmail ?? ""],
     ["githubUsername", member.githubUsername ?? ""],
     ["linkedinUrl", member.linkedinUrl ?? ""],
     ["personalSite", member.personalSite ?? ""],
@@ -554,7 +563,8 @@ const ABOUT_FIELDS = new Set([
   "pronouns",
   "handle",
   "netId",
-  "major",
+  "majors",
+  "minors",
   "classYear",
   "hometown",
   "currentLocation",
@@ -594,8 +604,7 @@ function AboutCard({
       <article className="rounded-os-card bg-os-card overflow-hidden h-full">
         <CardHeader
           icon={<UserIcon className="w-[17px] h-[17px]" />}
-          iconBg="rgba(185,162,242,0.14)"
-          iconColor="#b9a2f2"
+          tone="violet"
           title="About"
           trailing={
             canEdit && (
@@ -639,11 +648,21 @@ function AboutCard({
                   className="w-full"
                 />
               </DetailEditRow>
-              <DetailEditRow icon={<GraduationCap className={ic} />} label="Major">
+              <DetailEditRow icon={<GraduationCap className={ic} />} label="Majors">
                 <input
-                  name="major"
+                  name="majors"
                   type="text"
-                  defaultValue={member.major ?? ""}
+                  placeholder="Separate with commas"
+                  defaultValue={member.majors.join(", ")}
+                  className="w-full"
+                />
+              </DetailEditRow>
+              <DetailEditRow icon={<GraduationCap className={ic} />} label="Minors">
+                <input
+                  name="minors"
+                  type="text"
+                  placeholder="Separate with commas"
+                  defaultValue={member.minors.join(", ")}
                   className="w-full"
                 />
               </DetailEditRow>
@@ -667,13 +686,7 @@ function AboutCard({
                 />
               </DetailEditRow>
               <DetailEditRow icon={<MapPinned className={ic} />} label="Based in">
-                <input
-                  name="currentLocation"
-                  type="text"
-                  placeholder="City, country"
-                  defaultValue={member.currentLocation ?? ""}
-                  className="w-full"
-                />
+                <BasedInField value={member} />
               </DetailEditRow>
               <DetailEditRow icon={<Cake className={ic} />} label="Birthday">
                 <DateField
@@ -707,8 +720,11 @@ function AboutCard({
               <DetailRow icon={<Fingerprint className={ic} />} label="NetID">
                 {member.netId ?? dash}
               </DetailRow>
-              <DetailRow icon={<GraduationCap className={ic} />} label="Major">
-                {member.major ?? dash}
+              <DetailRow icon={<GraduationCap className={ic} />} label="Majors">
+                {member.majors.join(", ") || dash}
+              </DetailRow>
+              <DetailRow icon={<GraduationCap className={ic} />} label="Minors">
+                {member.minors.join(", ") || dash}
               </DetailRow>
               <DetailRow
                 icon={<GraduationCap className={ic} />}
@@ -720,7 +736,7 @@ function AboutCard({
                 {member.hometown ?? dash}
               </DetailRow>
               <DetailRow icon={<MapPinned className={ic} />} label="Based in">
-                {member.currentLocation ?? dash}
+                {structuredPlace(member) ?? dash}
               </DetailRow>
               <DetailRow icon={<Cake className={ic} />} label="Birthday">
                 {formatBirthday(member.birthday) ?? dash}
@@ -736,11 +752,115 @@ function AboutCard({
   );
 }
 
+// ─── Alumni details card ─────────────────────────────────────────────────────
+
+function splitTopics(text: string): string[] {
+  return text.split(",").map((t) => t.trim()).filter(Boolean);
+}
+
+function AlumniDetailsCard({
+  member,
+  openTo,
+  canEdit,
+}: {
+  member: ProfileMember;
+  openTo: ProfilePageData["openTo"];
+  canEdit: boolean;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [resetKey, setResetKey] = useState(0);
+  const [topicsText, setTopicsText] = useState(member.askMeAbout.join(", "));
+  const submit = useSubmit();
+  const formRef = useRef<HTMLFormElement | null>(null);
+  const { formClass } = useOsChrome();
+  const dash = <span className="text-os-muted">—</span>;
+  const isOn = (key: (typeof OPEN_TO_CHOICES)[number]["key"]) =>
+    key === "resumeReviews" ? openTo.resumeReviews || openTo.portfolioReviews : openTo[key];
+  const openList = OPEN_TO_CHOICES.filter((c) => isOn(c.key)).map((c) => c.title);
+
+  function cancel() {
+    setTopicsText(member.askMeAbout.join(", "));
+    setResetKey((k) => k + 1);
+    setEditing(false);
+  }
+
+  function save() {
+    if (formRef.current) submit(formRef.current);
+    setEditing(false);
+  }
+
+  return (
+    <Form method="post" ref={formRef} className="h-full">
+      <input type="hidden" name="intent" value="update-alumni-details" />
+      <input type="hidden" name="askMeAbout" value={JSON.stringify(splitTopics(topicsText))} />
+      <article className="rounded-os-card bg-os-card overflow-hidden h-full">
+        <CardHeader
+          icon={<Sparkles className="w-[17px] h-[17px]" />}
+          tone="violet"
+          title="Alumni details"
+          trailing={
+            canEdit && (
+              <CardEditControls editing={editing} onEdit={() => setEditing(true)} onCancel={cancel} onSave={save} />
+            )
+          }
+        />
+        <div key={resetKey} className={cn("px-5 pb-5", editing && cn(formClass, "flex flex-col gap-4"))}>
+          {editing ? (
+            <>
+              <label className="flex flex-col gap-1 text-xs text-os-grey">
+                Ask me about
+                <input
+                  type="text"
+                  value={topicsText}
+                  onChange={(e) => setTopicsText(e.target.value)}
+                  placeholder="Grad school, moving to New York"
+                  className="w-full"
+                />
+                <span className="text-os-muted">Separate topics with commas.</span>
+              </label>
+              <label className="flex flex-col gap-1 text-xs text-os-grey">
+                A fun fact
+                <input name="funFact" type="text" defaultValue={member.funFact ?? ""} className="w-full" />
+              </label>
+              <label className="flex flex-col gap-1 text-xs text-os-grey">
+                Outside of work
+                <input name="outsideOfWork" type="text" defaultValue={member.outsideOfWork ?? ""} className="w-full" />
+              </label>
+              <div className="flex flex-col gap-2">
+                <span className="text-xs text-os-grey">Open to</span>
+                {OPEN_TO_CHOICES.map((c) => (
+                  <Toggle key={c.key} tone="os" name={c.key} label={c.title} defaultChecked={isOn(c.key)} />
+                ))}
+              </div>
+            </>
+          ) : (
+            <>
+              <DetailRow icon={<Sparkles className={OS_DETAIL_ICON} />} label="Ask me about">
+                {member.askMeAbout.length > 0 ? member.askMeAbout.join(", ") : dash}
+              </DetailRow>
+              <DetailRow icon={<Sparkles className={OS_DETAIL_ICON} />} label="Fun fact">
+                {member.funFact ?? dash}
+              </DetailRow>
+              <DetailRow icon={<Sparkles className={OS_DETAIL_ICON} />} label="Outside of work">
+                {member.outsideOfWork ?? dash}
+              </DetailRow>
+              <DetailRow icon={<Sparkles className={OS_DETAIL_ICON} />} label="Open to">
+                {openList.length > 0 ? openList.join(", ") : dash}
+              </DetailRow>
+            </>
+          )}
+        </div>
+      </article>
+    </Form>
+  );
+}
+
 // ─── Contact card ────────────────────────────────────────────────────────────
 
 const CONTACT_FIELDS = new Set([
   "phoneNumber",
   "personalEmail",
+  "preferredEmail",
   "githubUsername",
   "linkedinUrl",
   "personalSite",
@@ -780,8 +900,7 @@ function ContactCard({
       <article className="rounded-os-card bg-os-card overflow-hidden h-full">
         <CardHeader
           icon={<Mail className="w-[17px] h-[17px]" />}
-          iconBg="rgba(121,211,195,0.13)"
-          iconColor="#79d3c3"
+          tone="teal"
           title="Contact"
           trailing={
             canEdit && (
@@ -806,6 +925,7 @@ function ContactCard({
                   daliEmail={member.daliEmail}
                   dartmouthEmail={member.dartmouthEmail}
                   personalEmail={member.personalEmail}
+                  preferredEmail={member.preferredEmail}
                 />
               </DetailEditRow>
               <DetailEditRow icon={<Phone className={ic} />} label="Phone">
@@ -865,8 +985,13 @@ function ContactCard({
                 ) : (
                   <span className="flex flex-col items-end gap-0.5">
                     {emails.map((e) => (
-                      <span key={e} className="break-all">
+                      <span key={e} className="flex items-center gap-1.5 break-all">
                         {e}
+                        {member.preferredEmail?.toLowerCase() === e.toLowerCase() && (
+                          <span className="shrink-0 inline-flex items-center rounded-full bg-os-accent/15 px-2 py-px text-[11px] font-semibold text-os-accent">
+                            Primary
+                          </span>
+                        )}
                       </span>
                     ))}
                   </span>
@@ -954,8 +1079,7 @@ function DomainsCard({
     <article className="rounded-os-card bg-os-card overflow-hidden h-full">
       <CardHeader
         icon={<Layers className="w-[17px] h-[17px]" />}
-        iconBg="rgba(245,154,184,0.14)"
-        iconColor="#f59ab8"
+        tone="pink"
         title="Roles, domains & levels"
         trailing={
           !canManage ? (
@@ -1022,7 +1146,6 @@ function WorkExperienceCard({
   // null = closed, "new" = adding, an item = editing it.
   const [editing, setEditing] = useState<WorkExperienceItem | "new" | null>(null);
   const [importing, setImporting] = useState(false);
-  const importEnabled = useFeatureFlag("work-history-import");
   const remove = useFetcher();
   const { confirm } = useDialog();
 
@@ -1040,13 +1163,12 @@ function WorkExperienceCard({
     <article className="rounded-os-card bg-os-card overflow-hidden sm:col-span-2">
       <CardHeader
         icon={<Briefcase className="w-[17px] h-[17px]" />}
-        iconBg="rgba(122,184,245,0.14)"
-        iconColor="#7ab8f5"
+        tone="blue"
         title="Work experience"
         trailing={
           canEdit && (
             <div className="flex items-center gap-1.5">
-              {importEnabled && isSelf && (
+              {isSelf && (
                 <button type="button" onClick={() => setImporting(true)} className={CARD_PILL_CLASS}>
                   <Upload className="w-3 h-3" />
                   Import
@@ -1060,7 +1182,7 @@ function WorkExperienceCard({
           )
         }
       />
-      {importEnabled && resume && (
+      {resume && (
         <ResumeLine memberId={memberId} resume={resume} isSelf={isSelf} />
       )}
       <div className="px-5 pb-5">
@@ -1289,8 +1411,7 @@ function GroupsCard({
     <article className="rounded-os-card bg-os-card overflow-hidden h-full">
       <CardHeader
         icon={<UsersRound className="w-[17px] h-[17px]" />}
-        iconBg="rgba(242,184,75,0.14)"
-        iconColor="#f2b84b"
+        tone="amber"
         title="Groups"
       />
       <div className="px-5 pb-5 flex flex-col gap-2">
@@ -1364,8 +1485,7 @@ function WalletCard({
     <article className="rounded-os-card bg-os-card overflow-hidden h-full">
       <CardHeader
         icon={<Wallet className="w-[17px] h-[17px]" />}
-        iconBg="rgba(168,211,222,0.14)"
-        iconColor="#a8d3de"
+        tone="cyan"
         title="Membership pass"
       />
       <div className="px-5 pb-5 flex flex-col gap-3">
@@ -1946,14 +2066,34 @@ function EmailListEdit({
   daliEmail,
   dartmouthEmail,
   personalEmail,
+  preferredEmail,
 }: {
   daliEmail: string | null;
   dartmouthEmail: string | null;
   personalEmail: string | null;
+  preferredEmail: string | null;
 }) {
+  const locked = [daliEmail, dartmouthEmail].filter(Boolean) as string[];
   const [entries, setEntries] = useState<string[]>(
     personalEmail ? [personalEmail] : [],
   );
+  // The primary pick tracks a row ("locked:<i>" / "entry:<i>"), not an address,
+  // so it follows the text while a personal email is being typed.
+  const [primary, setPrimary] = useState<string>(() => {
+    const wanted = preferredEmail?.toLowerCase();
+    if (!wanted) return "";
+    const li = locked.findIndex((e) => e.toLowerCase() === wanted);
+    if (li >= 0) return `locked:${li}`;
+    const ei = (personalEmail ? [personalEmail] : []).findIndex(
+      (e) => e.toLowerCase() === wanted,
+    );
+    return ei >= 0 ? `entry:${ei}` : "";
+  });
+  const primaryValue = primary.startsWith("locked:")
+    ? (locked[Number(primary.slice(7))] ?? "")
+    : primary.startsWith("entry:")
+      ? (entries[Number(primary.slice(6))] ?? "")
+      : "";
 
   function add() {
     setEntries((prev) => [...prev, ""]);
@@ -1961,27 +2101,45 @@ function EmailListEdit({
 
   function remove(i: number) {
     setEntries((prev) => prev.filter((_, idx) => idx !== i));
+    setPrimary((p) => {
+      if (!p.startsWith("entry:")) return p;
+      const sel = Number(p.slice(6));
+      if (sel === i) return "";
+      return sel > i ? `entry:${sel - 1}` : p;
+    });
   }
 
   function update(i: number, val: string) {
     setEntries((prev) => prev.map((e, idx) => (idx === i ? val : e)));
   }
 
-  const locked = [daliEmail, dartmouthEmail].filter(Boolean) as string[];
+  const primaryRadio = (key: string, email: string) => (
+    <Tooltip content="Primary email">
+      <Radio
+        aria-label={`Make ${email || "this email"} primary`}
+        checked={primary === key}
+        onChange={() => setPrimary(key)}
+        className="shrink-0"
+      />
+    </Tooltip>
+  );
 
   return (
     <div className="flex flex-col gap-1.5">
-      {locked.map((email) => (
+      <input type="hidden" name="preferredEmail" value={primaryValue} />
+      {locked.map((email, i) => (
         <div
           key={email}
           className="flex items-center gap-2 rounded-os-item bg-os-well px-3 py-1.5 text-sm text-os-grey"
         >
+          {primaryRadio(`locked:${i}`, email)}
           <Lock className="w-3 h-3 shrink-0" />
           <span className="truncate">{email}</span>
         </div>
       ))}
       {entries.map((email, i) => (
         <div key={i} className="flex items-center gap-1.5">
+          {primaryRadio(`entry:${i}`, email)}
           <input
             name="personalEmail"
             type="email"
@@ -2007,6 +2165,7 @@ function EmailListEdit({
         <Plus className="w-3.5 h-3.5" />
         Add email
       </button>
+      <p className="text-[11px] text-os-muted">The marked address is the one DALI uses to reach you.</p>
     </div>
   );
 }

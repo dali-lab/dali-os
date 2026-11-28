@@ -2,8 +2,9 @@ import { APPLICATION_TZ } from "~/lib/timezone";
 import { extractPlaceholders } from "~/lib/template-variables";
 
 export type DecisionEmailDates = {
-  /** The hire's start term code: the applicant's pick, else the cycle's term. */
+  /** The hire's start term code, from `effectiveStartTermId`. */
   startTermCode: string | null;
+  offersStartTerms?: boolean;
   offerRespondBy: Date | null;
   waitlistRespondBy: Date | null;
 };
@@ -52,7 +53,9 @@ export function decisionEmailVarsProblem(
   const used = new Set(templateTexts.flatMap((t) => extractPlaceholders(t)));
 
   if (type === "Accepted" && used.has("startTerm") && !dates.startTermCode) {
-    return "The Accepted email uses {{startTerm}}, but this cycle has no term. Pick one on the Setup tab first.";
+    return dates.offersStartTerms
+      ? "The Accepted email uses {{startTerm}}, but this applicant has no start term. Set one on the Decisions tab first."
+      : "The Accepted email uses {{startTerm}}, but this cycle has no term. Pick one on the Setup tab first.";
   }
 
   const deadline = respondByFor(type, dates);
@@ -65,4 +68,21 @@ export function decisionEmailVarsProblem(
     return `The ${which} response date (${formatRespondBy(deadline)}) has passed. Update it on the Setup tab first.`;
   }
   return null;
+}
+
+/**
+ * Why a member-producing acceptance can't go out yet, or null. The save guard
+ * keeps {{daliEmail}} and {{tempPassword}} in new saves of the Accepted letter,
+ * but a letter saved before the credentials moved into it predates the guard —
+ * sending it would hand a new member no way to log in.
+ */
+export function credentialTokensProblem(templateTexts: string[]): string | null {
+  const used = new Set(templateTexts.flatMap((t) => extractPlaceholders(t)));
+  const missing = ["daliEmail", "tempPassword"].filter((v) => !used.has(v));
+  if (missing.length === 0) return null;
+  return `The Accepted email must include ${missing
+    .map((v) => `{{${v}}}`)
+    .join(" and ")} so a new member receives their login details. Add ${
+    missing.length > 1 ? "them" : "it"
+  } on the Setup tab first.`;
 }

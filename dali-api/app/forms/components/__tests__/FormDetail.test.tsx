@@ -212,6 +212,7 @@ describe("FormDetail", () => {
       page: 1,
       hasNext: false,
       columns: [{ key: "q1", label: "Name" }],
+      hiddenColumns: [],
       slotOptions: [],
       filterQuestions: [],
       responses: [
@@ -219,7 +220,8 @@ describe("FormDetail", () => {
           id: "s1",
           createdAt: "2026-05-20T10:00:00.000Z",
           edited: false,
-          lockReason: null,
+          deleteBlocked: null,
+          deleteEffects: [],
           name: "Ada",
           email: null,
           slot: null,

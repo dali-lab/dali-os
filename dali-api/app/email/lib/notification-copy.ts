@@ -415,6 +415,15 @@ export const NOTIFICATION_COPY = {
   },
 
   // ── People ───────────────────────────────────────────────────────────────
+  "alumni.history_correction": {
+    eventType: "alumni.history_correction",
+    label: "Alumni history correction",
+    description: "Sent to Core when an alum reports that their DALI projects or roles are wrong or missing.",
+    variables: ["itemTitle", "itemDetail"],
+    subject: "{{itemTitle}}",
+    body: "{{itemDetail}}",
+    linkLabel: "Open their profile",
+  },
   // Deliberately carries no personName: the invite is anonymous until accepted.
   "coffee_chat.invite": {
     eventType: "coffee_chat.invite",
@@ -497,6 +506,51 @@ export const NOTIFICATION_COPY = {
     subject: "{{personName}} is hosting an event near you",
     body: "{{itemDetail}}",
     linkLabel: "See event",
+  },
+  "opportunities.interest": {
+    eventType: "opportunities.interest",
+    label: "Interest in a job",
+    description: "Sent to whoever shared a job when someone says they're interested.",
+    variables: ["personName", "itemDetail"],
+    subject: "{{personName}} is interested in a job you shared",
+    body: "{{itemDetail}}",
+    linkLabel: "See their profile",
+  },
+  "opportunities.chat_offered": {
+    eventType: "opportunities.chat_offered",
+    label: "Coffee chat offered",
+    description: "Sent to whoever asked for a coffee chat when someone offers one. The email introduces the two of them.",
+    variables: ["personName", "itemDetail"],
+    subject: "{{personName}} offered to chat",
+    body: "{{itemDetail}}",
+    linkLabel: "Open the ask",
+  },
+  "opportunities.chat_ask_match": {
+    eventType: "opportunities.chat_ask_match",
+    label: "Coffee chat ask for you",
+    description: "Sent to opted-in people when someone asks to chat about a topic they listed.",
+    variables: ["personName", "itemDetail"],
+    subject: "{{personName}} wants to chat about something you know",
+    body: "{{itemDetail}}",
+    linkLabel: "Open the ask",
+  },
+  "opportunities.still_open": {
+    eventType: "opportunities.still_open",
+    label: "Is your job still open?",
+    description: "Sent a month after someone shares a job. The post closes if they don't answer.",
+    variables: ["itemDetail"],
+    subject: "Is this job still open?",
+    body: "{{itemDetail}}",
+    linkLabel: "Keep it open or close it",
+  },
+  "opportunities.referral_shipped": {
+    eventType: "opportunities.referral_shipped",
+    label: "Referral became a project",
+    description: "Sent to whoever referred a partner when that partner becomes a DALI project.",
+    variables: ["itemDetail"],
+    subject: "Your referral is now a DALI project",
+    body: "{{itemDetail}}",
+    linkLabel: "See the post",
   },
 
   // ── Onboarding ───────────────────────────────────────────────────────────
@@ -651,6 +705,56 @@ export const NOTIFICATION_COPY = {
     description: "Sent to Core when a member refers a potential partner through the bounty program.",
     variables: ["itemTitle", "itemDetail"],
     subject: "New partner referral: {{itemTitle}}",
+    body: "{{itemDetail}}",
+  },
+
+  // ── Expenses ─────────────────────────────────────────────────────────────
+  "expense.submitted": {
+    eventType: "expense.submitted",
+    label: "Expense to approve",
+    description: "Sent to approvers when an expense is filed.",
+    variables: ["itemTitle", "itemDetail"],
+    subject: "Expense to approve: {{itemTitle}}",
+    body: "{{itemDetail}}",
+  },
+  "expense.returned": {
+    eventType: "expense.returned",
+    label: "Expense returned",
+    description: "Sent to the filer when an approver returns an expense.",
+    variables: ["itemTitle", "itemDetail"],
+    subject: "Expense returned: {{itemTitle}}",
+    body: "{{itemDetail}}",
+  },
+  "expense.approved": {
+    eventType: "expense.approved",
+    label: "Expense approved",
+    description: "Sent to the filer when an expense is approved.",
+    variables: ["itemTitle", "itemDetail"],
+    subject: "Expense approved: {{itemTitle}}",
+    body: "{{itemDetail}}",
+  },
+  "expense.paid": {
+    eventType: "expense.paid",
+    label: "Expense paid",
+    description: "Sent to the filer when an expense is marked as paid back.",
+    variables: ["itemTitle", "itemDetail"],
+    subject: "Expense paid: {{itemTitle}}",
+    body: "{{itemDetail}}",
+  },
+  "expense.needs_receipt": {
+    eventType: "expense.needs_receipt",
+    label: "Receipt needed",
+    description: "Sent when a card charge has no receipt.",
+    variables: ["itemTitle", "itemDetail"],
+    subject: "Receipt needed: {{itemTitle}}",
+    body: "{{itemDetail}}",
+  },
+  "expense.unpaid_reminder": {
+    eventType: "expense.unpaid_reminder",
+    label: "Unpaid reimbursements",
+    description: "Sent to staff about approved expenses not yet paid back.",
+    variables: ["itemTitle", "itemDetail"],
+    subject: "Unpaid reimbursements: {{itemTitle}}",
     body: "{{itemDetail}}",
   },
 
@@ -902,6 +1006,11 @@ export const NOTIFICATION_SAMPLES: Record<TemplateVariableName, string> = {
   startTerm: "27W",
   respondBy: "Monday, June 8, 2026",
   formName: "Check-in form",
+  loginUrl: "https://os.dali.dartmouth.edu/login",
+  daliEmail: "alex.chen.28@dali.dartmouth.edu",
+  // Built indirectly so secret scanners don't read the sample as a real one.
+  tempPassword: ["kite", "Mango", "42", "river"].join("-"),
+  inviteLink: "https://os.dali.dartmouth.edu/alumni/invite/example",
 };
 
 export function notificationSample(

@@ -10,8 +10,8 @@ import { prisma } from "~/lib/db.server";
 import { requireLabViewer } from "~/lib/lab-viewer.server";
 import { isCore } from "~/lib/roles";
 import { canViewFile, canEditFile, canManageFileSharing } from "~/lib/fileAccess.server";
-import { getDownloadUrl } from "~/lib/s3";
-import { hydrateAuthors } from "~/lib/collabAuth";
+import { getDownloadUrl } from "~/lib/s3.server";
+import { hydrateAuthors } from "~/lib/collabAuth.server";
 import { formatBytes, uploadFileToS3 } from "~/lib/upload-client";
 import { CommentsRail } from "~/components/collab/CommentsRail";
 import { FilePreview } from "~/components/FilePreview";
@@ -197,7 +197,7 @@ export default function FilePage() {
     canShare,
     canManageTags,
     currentUserId,
-  } = useLoaderData() as Exclude<Awaited<ReturnType<typeof loader>>, Response>;
+  } = useLoaderData<typeof loader>();
 
   const revalidator = useRevalidator();
   const [fileSearchParams] = useSearchParams();

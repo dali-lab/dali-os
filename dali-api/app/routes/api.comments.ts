@@ -2,15 +2,16 @@ import type { Route } from "./+types/api.comments";
 import { z } from "zod";
 import { prisma } from "~/lib/db.server";
 import { requireAuth, forbidden, type AuthSuccess } from "~/lib/auth";
-import { isLabMember, isProjectMember } from "~/lib/roles";
+import { isLabMemberOrAlum, isProjectMember } from "~/lib/roles";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { parseJson } from "~/lib/validate";
-import { hydrateAuthors } from "~/lib/collabAuth";
+import { hydrateAuthors } from "~/lib/collabAuth.server";
 import { withEmojiImages } from "~/lib/reactions.server";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { createDocComment, CommentCreateError, type CommentTarget } from "~/lib/doc-comments.server";
 import type { BodySegment } from "~/lib/comment-body";
 import { commentAnchorSchema } from "~/lib/slide-comments";
+import { bodySegmentsSchema } from "~/lib/comment-body-schema";
 
 // Comments + inline annotations on documents (Pages) and files (ProjectFile).
 //   GET  /api/comments?targetType=doc|file|pagedoc&targetId=...   → threads (roots + replies)
@@ -29,18 +30,6 @@ import { commentAnchorSchema } from "~/lib/slide-comments";
 
 const AnchorSchema = commentAnchorSchema;
 
-// bodyJson segment schema — mirrors the BodySegment union from MentionTextInput.
-// We accept the raw JSON from the client and store it as-is; validation here
-// is permissive (array of objects) to avoid version skew issues.
-const BodySegmentSchema = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("text"), text: z.string().max(5000) }),
-  z.object({
-    type: z.literal("mention"),
-    userId: z.string().min(1).max(256),
-    label: z.string().max(256),
-  }),
-]);
-
 const CreateSchema = z.object({
   targetType: z.enum(["doc", "file", "pagedoc"]),
   targetId: z.string().min(1),
@@ -48,7 +37,7 @@ const CreateSchema = z.object({
   /** Rich inline segments. When present, stored in DocComment.bodyJson and used
    * for mention notifications (userId-based, exact; supplement the handle-based
    * path which still runs for backward-compat). */
-  bodyJson: z.array(BodySegmentSchema).max(500).nullable().optional(),
+  bodyJson: bodySegmentsSchema.nullable().optional(),
   parentId: z.string().nullable().optional(),
   anchor: AnchorSchema,
   // Page-doc FAQ comments only: the page path, so @-mention notifications can
@@ -69,7 +58,7 @@ async function canReadTarget(
   targetId: string,
   request?: Request,
 ): Promise<boolean> {
-  if (targetType === "pagedoc") return isLabMember(auth.user.sub, request);
+  if (targetType === "pagedoc") return isLabMemberOrAlum(auth.user.sub, request);
   if (targetType === "doc") {
     const access = await getPageAccess(auth.user.sub, targetId, request);
     return access.canComment;

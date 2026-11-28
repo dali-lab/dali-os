@@ -11,7 +11,7 @@ vi.mock("~/lib/db.server", () => ({
   },
 }));
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn() }));
-vi.mock("~/lib/groups", () => ({ ensureProjectGroup: vi.fn() }));
+vi.mock("~/lib/groups.server", () => ({ ensureProjectGroup: vi.fn() }));
 vi.mock("~/lib/infra/config-save.server", () => ({ saveInfraConfig: vi.fn() }));
 vi.mock("~/lib/chart-string.server", () => ({
   recordProjectChartString: vi.fn(),
@@ -28,7 +28,7 @@ vi.mock("../project-terms.server", () => ({ replaceProjectTerms: vi.fn() }));
 
 import { prisma as realPrisma } from "~/lib/db.server";
 import { isCore } from "~/lib/roles";
-import { ensureProjectGroup } from "~/lib/groups";
+import { ensureProjectGroup } from "~/lib/groups.server";
 import { setTermPi } from "~/partners/lib/partner-renewals.server";
 import { linkProjectPartner } from "~/partners/lib/partner-access";
 import { replaceProjectTerms } from "../project-terms.server";
@@ -202,6 +202,27 @@ describe("single-field intents", () => {
 
   it("update-image trims and nulls blank", async () => {
     await run({ intent: "update-image", imageUrl: "" }, false);
+    expect(updateData()).toEqual({ imageUrl: null });
+  });
+
+  it("update-image saves a pattern cover string as is", async () => {
+    await run({ intent: "update-image", imageUrl: "pattern:poster?c=plum" }, false);
+    expect(updateData()).toEqual({ imageUrl: "pattern:poster?c=plum" });
+    expect(prisma.project.update.mock.calls[0][0].where).toEqual({ id: "p1" });
+  });
+
+  it("update-image rejects an unknown pattern without writing", async () => {
+    expect(await run({ intent: "update-image", imageUrl: "pattern:nope" }, true)).toEqual({
+      error: "That cover style doesn't exist.",
+    });
+    expect(prisma.project.update).not.toHaveBeenCalled();
+  });
+
+  it("update-image still takes an uploaded key and clears back to none", async () => {
+    await run({ intent: "update-image", imageUrl: "uploads/a.webp" }, false);
+    expect(updateData()).toEqual({ imageUrl: "uploads/a.webp" });
+    prisma.project.update.mockClear();
+    await run({ intent: "update-image", imageUrl: "" }, true);
     expect(updateData()).toEqual({ imageUrl: null });
   });
 

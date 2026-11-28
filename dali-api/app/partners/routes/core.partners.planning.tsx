@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from "react";
 import type { ShouldRevalidateFunctionArgs } from "react-router";
 import { skipClientOnlySearchChange } from "~/lib/should-revalidate";
 import { useSearchParamChoice } from "~/hooks/useSearchParamState";
-import { Link, redirect, useLoaderData } from "react-router";
+import { Link, redirect, useLoaderData, useNavigate, useRevalidator } from "react-router";
 import type { Route } from "./+types/core.partners.planning";
 import { requireAuth, isNonMember } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
@@ -13,19 +13,17 @@ import { isMaintenancePlan } from "../lib/partner-renewals";
 import { setApplicationSpots, setTermSpots } from "../lib/planning-spots.server";
 import { PLANNING_NOTE_MAX, setPlanningNote } from "../lib/planning-notes.server";
 import { startProjectReturn } from "../lib/partner-returns.server";
-import { PartnerCrmNav } from "../components/PartnerCrmNav";
+import { PageRowControls, type PageRowControl } from "~/components/os-page";
 import { PlanningTable } from "../components/PlanningTable";
-import { PlanningProjectModal } from "../components/planning/PlanningProjectModal";
-import { PlanningApplicationModal } from "../components/planning/PlanningApplicationModal";
+import { PlanningProjectModal, PlanningProjectPanel } from "../components/planning/PlanningProjectModal";
+import { PlanningApplicationPanel } from "../components/planning/PlanningApplicationPanel";
 import { StartReturnModal } from "../components/planning/StartReturnModal";
-import { Button } from "~/components/ui/Button";
+import { PartnerApplicationModal } from "../components/PartnerApplicationModal";
+import { CalendarRange, FolderKanban, Inbox, Layers, RefreshCcw, Sparkles, Users } from "lucide-react";
 import { ProjectPlanningTable } from "../components/ProjectPlanningTable";
 import { loadPlanningData } from "../lib/planning-gap.server";
 import { buildPlanningGap, buildPlanningProjects, findPlanningProject, type IntentSetup } from "../lib/planning-gap";
 import { TermFilter } from "~/components/TermFilter";
-import { Toggle } from "~/components/ui/Toggle";
-import { Tooltip } from "~/components/ui/floating";
-import { SegmentedTabButtons } from "~/components/ui/SegmentedTabs";
 
 export const handle = { hideBreadcrumbs: true, areaSubnav: true };
 
@@ -209,6 +207,7 @@ const GROUP_BY = ["project", "domain"] as const;
 export default function PartnersPlanning() {
   const data = useLoaderData<typeof loader>();
   const [view, setView] = useSearchParamChoice("group", GROUP_BY, "project");
+  const navigate = useNavigate();
   const [includePotential, setIncludePotential] = useState(false);
   const [includeBacklog, setIncludeBacklog] = useState(false);
   const [openRow, setOpenRow] = useState<{ kind: "project" | "application"; id: string } | null>(null);
@@ -217,6 +216,7 @@ export default function PartnersPlanning() {
   const openApplicationId = openRow?.kind === "application" ? openRow.id : null;
   const openApplication = openApplicationId ? data.applicationInfo[openApplicationId] ?? null : null;
   const [startingReturn, setStartingReturn] = useState(false);
+  const revalidator = useRevalidator();
   const pickedTermIndex = data.terms.findIndex((t) => t.id === data.termId);
   const returnTerms = pickedTermIndex < 0 ? [] : data.terms.slice(0, pickedTermIndex + 1).reverse();
   const onReturnCreated = useCallback((applicationId: string) => {
@@ -230,6 +230,7 @@ export default function PartnersPlanning() {
     if (!match || !info) return null;
     return { project: match, info };
   }, [openProjectId, data.items, data.listOnlyItems, data.maintaining, data.projectInfo]);
+  const fullWindowApplicationId = openApplicationId ?? openProject?.info.applicationId ?? null;
   const model = useMemo(
     () =>
       buildPlanningGap({
@@ -255,63 +256,47 @@ export default function PartnersPlanning() {
   const termCode = data.terms.find((t) => t.id === data.termId)?.code ?? "this term";
   const termHref = data.termId ? `/core/intent-to-work?term=${data.termId}` : "/core/intent-to-work";
 
+  const rowControls: PageRowControl[] = [
+    ...(view === "domain" && data.hasIntentData
+      ? [
+          {
+            key: "replied",
+            label: `${data.replied} of ${data.roster} replied`,
+            icon: Users,
+            onClick: () => navigate(termHref),
+          },
+        ]
+      : []),
+    {
+      kind: "toggle",
+      key: "group",
+      label: "Group by",
+      value: view,
+      onChange: (v) => setView(v as typeof view),
+      options: [
+        { value: "domain", label: "Group by domain", icon: Layers },
+        { value: "project", label: "Group by project", icon: FolderKanban },
+      ],
+    },
+    { key: "backlog", label: "Include backlog", icon: Inbox, pressed: includeBacklog, onClick: () => setIncludeBacklog(!includeBacklog) },
+    { key: "potential", label: "Include potential", icon: Sparkles, pressed: includePotential, onClick: () => setIncludePotential(!includePotential) },
+    ...(data.termId
+      ? [
+          {
+            kind: "custom" as const,
+            key: "term",
+            label: "Term",
+            icon: CalendarRange,
+            render: () => <TermFilter terms={data.terms} selected={data.termId!} includeAll={false} replace />,
+          },
+          { key: "return", label: "Start a return", icon: RefreshCcw, primary: true, onClick: () => setStartingReturn(true) },
+        ]
+      : []),
+  ];
+
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <PartnerCrmNav className="shrink-0" />
-        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-          {view === "domain" && data.hasIntentData && (
-            <Link
-              to={termHref}
-              className="shrink-0 whitespace-nowrap text-sm text-muted-foreground hover:text-foreground"
-            >
-              {data.replied} of {data.roster} replied
-            </Link>
-          )}
-          <SegmentedTabButtons
-            label="Group by"
-            size="toolbar"
-            className="shrink-0"
-            items={[
-              { label: "Domain", active: view === "domain", onClick: () => setView("domain") },
-              { label: "Project", active: view === "project", onClick: () => setView("project") },
-            ]}
-          />
-          <Tooltip content="Adds Backlog applications that target this term">
-            <span className="inline-flex h-9 shrink-0 items-center px-1">
-              <Toggle
-                tone="os"
-                label="Include backlog"
-                checked={includeBacklog}
-                onChange={(e) => setIncludeBacklog(e.target.checked)}
-              />
-            </span>
-          </Tooltip>
-          <Tooltip content="Adds New, Interview and Deciding applications and undecided renewals">
-            <span className="inline-flex h-9 shrink-0 items-center px-1">
-              <Toggle
-                tone="os"
-                label="Include potential"
-                checked={includePotential}
-                onChange={(e) => setIncludePotential(e.target.checked)}
-              />
-            </span>
-          </Tooltip>
-          {data.termId && (
-            <Button variant="secondary" size="sm" className="shrink-0" onClick={() => setStartingReturn(true)}>
-              Start a return
-            </Button>
-          )}
-          {data.termId && (
-            <TermFilter
-              terms={data.terms}
-              selected={data.termId}
-              includeAll={false}
-              replace
-            />
-          )}
-        </div>
-      </div>
+      <PageRowControls controls={rowControls} />
 
       {!data.termId ? (
         <div className="rounded-os-card bg-os-card p-5 text-sm text-muted-foreground">No terms exist yet.</div>
@@ -333,7 +318,7 @@ export default function PartnersPlanning() {
         <PlanningTable model={model} onRowClick={openRowClick} />
       )}
 
-      {openProject && (
+      {openProject && !openProject.info.applicationId && (
         <PlanningProjectModal
           project={openProject.project}
           info={openProject.info}
@@ -353,14 +338,38 @@ export default function PartnersPlanning() {
           onClose={() => setStartingReturn(false)}
         />
       )}
-      {openApplicationId && openApplication && (
-        <PlanningApplicationModal
-          applicationId={openApplicationId}
-          info={openApplication}
-          coreMembers={data.coreMembers}
-          domains={data.spotDomains}
+      {fullWindowApplicationId && (
+        <PartnerApplicationModal
+          key={fullWindowApplicationId}
+          card={{ id: fullWindowApplicationId }}
           canEdit
+          domainOptions={data.spotDomains}
+          termOptions={data.terms}
+          projectId={openProject?.project.id ?? null}
+          planningTab={
+            openProject ? (
+              <PlanningProjectPanel
+                project={openProject.project}
+                info={openProject.info}
+                coreMembers={data.coreMembers}
+                domains={data.spotDomains}
+                currentTermId={data.termId}
+                canEdit
+              />
+            ) : openApplication ? (
+              <PlanningApplicationPanel
+                applicationId={fullWindowApplicationId}
+                info={openApplication}
+                coreMembers={data.coreMembers}
+                domains={data.spotDomains}
+                canEdit
+              />
+            ) : undefined
+          }
           onClose={() => setOpenRow(null)}
+          onChanged={() => {
+            if (revalidator.state === "idle") void revalidator.revalidate();
+          }}
         />
       )}
     </div>

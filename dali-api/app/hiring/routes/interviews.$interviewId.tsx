@@ -7,7 +7,7 @@ import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from '~/lib/login-next'
 import { resolvePhotoUrl } from '~/lib/photo'
 import { getCollabToken } from "~/lib/collab-token.server";
-import { getPresenceUser } from '~/lib/presence-user'
+import { getPresenceUser } from '~/lib/presence-user.server'
 import { requirePageSignedOrRedirect } from '~/hiring/lib/confidentiality'
 import { presignAnswers } from '~/hiring/lib/presign'
 import { ensureBlocks } from '~/collab/legacy/pm-to-blocknote'
@@ -289,7 +289,7 @@ export default function InterviewDetailPage() {
     blinded,
     isCore,
     latestRecording,
-  } = useLoaderData<typeof loader>() as any
+  } = useLoaderData<typeof loader>()
 
   const applicant = interview.domainApplication?.application?.user
   const domain = interview.domainApplication?.domain?.name
@@ -310,10 +310,8 @@ export default function InterviewDetailPage() {
     })
 
   const application = interview.domainApplication?.application
-  const generalQuestions: any[] =
-    application?.applicationFormVersion?.questions ?? []
-  const domainQuestions: any[] =
-    interview.domainApplication?.challengeFormVersion?.questions ?? []
+  const generalQuestions = (application?.applicationFormVersion?.questions ?? []) as unknown as Question[]
+  const domainQuestions = (interview.domainApplication?.challengeFormVersion?.questions ?? []) as unknown as Question[]
   const submittedReviews: any[] = interview.domainApplication?.reviews ?? []
 
   const questionLabels: Record<string, string> = {}
