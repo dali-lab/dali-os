@@ -1,16 +1,33 @@
-// Core-namespaced Intent to Work submissions.
-//
-// PURE RE-EXPORT of ~/projects/routes/projects.intent-to-work — there is exactly one implementation and this
-// module delegates to it entirely. The /core URL is canonical while the
-// nav-regroup flag is on; the pre-regroup URL redirects here for those
-// viewers (regroupRedirect, called in the source loader).
-//
-// `handle` is overridden rather than re-exported so the breadcrumb reads
-// "Core › …" instead of the source page's own trail. That override is the
-// reason these aliases are files rather than a second route id.
-
+import { useLoaderData, type ShouldRevalidateFunctionArgs } from "react-router";
+import type { Route } from "./+types/core.intent-to-work";
 import { coreHandle } from "~/core/coreNav";
+import { skipClientOnlySearchChange } from "~/lib/should-revalidate";
+import { resyncIntentSets } from "~/projects/lib/intent-validation";
+import { loadSlotBoard, slotBoardAction } from "~/projects/lib/slot-board-page.server";
+import { StaffingBoardPage } from "~/projects/components/StaffingBoardPage";
 
-export { meta, loader, action, shouldRevalidate, default } from "~/projects/routes/projects.intent-to-work";
+const SLOT = "intent-to-work" as const;
 
-export const handle = coreHandle("intent-to-work");
+export const handle = coreHandle(SLOT);
+
+export const meta: Route.MetaFunction = () => [{ title: "Intent to Work · DALI OS" }];
+
+export function shouldRevalidate(args: ShouldRevalidateFunctionArgs) {
+  return skipClientOnlySearchChange(args, ["term"]);
+}
+
+export async function loader({ request }: Route.LoaderArgs) {
+  return loadSlotBoard(request, SLOT, { withTermColumns: true });
+}
+
+export async function action({ request }: Route.ActionArgs) {
+  return slotBoardAction(request, SLOT, {
+    managersOnly: true,
+    onMappingSaved: (cycleId, mapping) => resyncIntentSets(cycleId, mapping),
+  });
+}
+
+export default function IntentToWorkDatabase() {
+  const data = useLoaderData<typeof loader>();
+  return <StaffingBoardPage data={data} slot={SLOT} label="Intent to Work" emptyLabel="intent" />;
+}

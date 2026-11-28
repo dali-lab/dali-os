@@ -26,7 +26,7 @@ import { AreaTile } from '~/components/shell/AreaTile'
 import { activeQuickItem, badgeLabel, orderRailAreas, type SidebarSize } from '~/components/shell/rail-model'
 import { RailUpcoming } from '~/components/shell/RailUpcoming'
 import type { NavArea, SubTab } from '~/lib/nav-areas'
-import type { UpcomingMeeting } from '~/lib/upcoming-meetings.server'
+import type { UpcomingMeeting } from '~/calendar/lib/upcoming-meetings.server'
 import type { FeatureFlagMap } from '~/lib/feature-flags'
 import type { FavoritePage } from '~/lib/user-pages.server'
 import type { OpenTabRequest } from '~/lib/desktop-tabs'
@@ -64,6 +64,7 @@ export type RailProps = {
   activeArea: NavArea | undefined
   activeSubtabs: SubTab[]
   activeHref: string | undefined
+  subtabCounts?: Partial<Record<string, number>>
   onSelectArea: (area: NavArea, e: ReactMouseEvent) => void
   userMenuItems: RailUserMenuItem[]
   showWhatsNewDot: boolean
@@ -166,6 +167,7 @@ export function Rail({
   activeArea,
   activeSubtabs,
   activeHref,
+  subtabCounts = {},
   onSelectArea,
   userMenuItems,
   showWhatsNewDot,
@@ -370,13 +372,15 @@ export function Rail({
 
         {/* No Home quick item: the wordmark is the home button. */}
         <div className={cn('flex shrink-0 gap-1', compact && 'flex-col items-center')}>
-          <QuickItem
-            label="Calendar"
-            icon={Calendar}
-            active={activeQuick === 'calendar'}
-            compact={compact}
-            tabProps={tabClickProps({ url: '/calendar', label: 'Calendar' })}
-          />
+          {!isAlumni && (
+            <QuickItem
+              label="Calendar"
+              icon={Calendar}
+              active={activeQuick === 'calendar'}
+              compact={compact}
+              tabProps={tabClickProps({ url: '/calendar', label: 'Calendar' })}
+            />
+          )}
           {!isAlumni && (
             <QuickItem
               label="Email"
@@ -417,9 +421,10 @@ export function Rail({
 
         {activeArea && (
           <>
-            <RailDivider />
+            {!isAlumni && <RailDivider />}
             <div className="flex min-h-0 flex-col gap-2">
-              <div ref={areaMenuRef} className={cn('shrink-0', compact && 'flex justify-center')}>
+              {/* Alumni get one flat list, no section header. */}
+              <div ref={areaMenuRef} className={cn('shrink-0', compact && 'flex justify-center', isAlumni && 'hidden')}>
                 {singleArea ? (
                   compact ? (
                     <Tooltip content={activeArea.label} placement="right">
@@ -428,8 +433,7 @@ export function Rail({
                       </span>
                     </Tooltip>
                   ) : (
-                    <p className="flex h-9 items-center gap-2.5 pl-2 text-sm font-semibold text-foreground">
-                      <AreaTile areaKey={activeArea.key} size={22} icon={activeArea.icon} />
+                    <p className="flex h-9 items-center pl-[13px] text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                       {activeArea.label}
                     </p>
                   )
@@ -571,6 +575,11 @@ export function Rail({
                         {!compact && (
                           <span className={cn('relative truncate whitespace-nowrap', animated && 'motion-safe:animate-rail-label')}>
                             {t.label}
+                          </span>
+                        )}
+                        {!compact && (subtabCounts[t.href] ?? 0) > 0 && (
+                          <span className="relative ml-auto rounded-full bg-os-amber px-1.5 text-[11px] font-bold leading-[18px] text-os-bg">
+                            {badgeLabel(subtabCounts[t.href]!)}
                           </span>
                         )}
                       </button>

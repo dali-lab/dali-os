@@ -3,14 +3,21 @@
 // two routes stay byte-for-byte equivalent except for which user id they
 // resolve.
 
+import {
+  updateProfileFields,
+  ProfileConflictError,
+  ProfileValidationError,
+  type ProfileField,
+} from "./profile-update.server";
 import { redirect } from "react-router";
 import { prisma } from "~/lib/db.server";
+import { splitList } from "~/members/lib/list-input";
 import { requireAuth, redirectNonMemberToPortal, isImpersonating } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { resolvePhotoUrl } from "~/lib/photo";
 import { graduateProgramLabel } from "~/lib/dartmouth-people";
 import { getCollabToken } from "~/lib/collab-token.server";
-import { getPresenceUser } from "~/lib/presence-user";
+import { getPresenceUser } from "~/lib/presence-user.server";
 import {
   listProfileNotes,
   listSharedWithMe,
@@ -21,6 +28,7 @@ import {
   achievementsForMember,
   type Achievement,
 } from "~/members/lib/achievements.server";
+import { openToPatch, parseJsonList, type OpenToChoices } from "~/members/lib/open-to";
 import { groupAssignmentsByTerm, type TermGroup } from "./project-history";
 import { listMemberStaffingForms, type MemberStaffingForm } from "~/projects/lib/member-staffing.server";
 import { listMySignedDocuments } from "~/signing/lib/state.server";
@@ -33,7 +41,7 @@ import {
   isCore,
   isLabMentor,
 } from "~/lib/roles";
-import { listActiveGroupsForUser } from "~/lib/groups";
+import { listActiveGroupsForUser } from "~/lib/groups.server";
 import { groupKind, orderGroupsForPicker, type GroupKind } from "~/lib/group-kind";
 import {
   ALLOWED_LEVELS,
@@ -44,21 +52,17 @@ import {
   applyEligibilityWithNotify,
   removeEligibility,
 } from "~/admin/lib/eligibility.server";
-import { NEW_MEMBER_PROFILE_FORM_NAME } from "~/members/lib/profile-form-interpreter";
-import { normalizeHandle } from "~/lib/handle";
-import { rotateWalletSecret } from "~/lib/wallet-token";
-import { pushWalletPassUpdate } from "~/lib/wallet-apns.server";
-import { walletAppleConfigured } from "~/lib/wallet-apple.server";
-import { walletGoogleConfigured } from "~/lib/wallet-google.server";
-import { isValidTimezone } from "~/lib/timezone";
-import { geocodePlace } from "~/lib/geocode.server";
+import { getOnboardingFormBinding } from "~/members/lib/onboarding-form.server";
+import { rotateWalletSecret } from "~/wallet/lib/wallet-token.server";
+import { pushWalletPassUpdate } from "~/wallet/lib/wallet-apns.server";
+import { walletAppleConfigured } from "~/wallet/lib/wallet-apple.server";
+import { walletGoogleConfigured } from "~/wallet/lib/wallet-google.server";
 import { hasOutgoingCoffeeChat, sendCoffeeChatInvite } from "~/members/lib/coffee-chat.server";
 import {
   dateToMonth,
   parseWorkExperience,
   type WorkExperienceItem,
 } from "~/members/lib/work-experience";
-import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { MAX_IMPORTED_JOBS, type SavePayload } from "~/members/lib/work-history-import";
 import { getEducationProfile } from "~/education/lib/engagement.server";
 import type { AttendanceSummary } from "~/education/lib/session-time";
@@ -75,15 +79,23 @@ export type ProfileMember = {
   daliEmail: string | null;
   dartmouthEmail: string | null;
   personalEmail: string | null;
+  /** The address this member prefers to be reached at ("Primary"). */
+  preferredEmail: string | null;
   pronouns: string | null;
   classYear: number | null;
   /** Grad/professional school label ("Thayer" | "Guarini" | "Geisel" | "Tuck")
    *  for enrolled grad students; null for undergrads and employees. */
   gradProgram: string | null;
-  major: string | null;
+  majors: string[];
+  minors: string[];
   hometown: string | null;
-  /** Where they live now ("Based in"); pins them on the Connect map. */
+  /** Where they live now ("Based in"); pins them on the Community map. */
   currentLocation: string | null;
+  currentLocationCity: string | null;
+  currentLocationRegion: string | null;
+  currentLocationCountry: string | null;
+  currentLocationGeonameId: number | null;
+  currentLocationLat: number | null;
   workExperiences: WorkExperienceItem[];
   linkedinUrl: string | null;
   githubUsername: string | null;
@@ -97,6 +109,9 @@ export type ProfileMember = {
   createdAt: string;
   onboardedAt: string | null;
   dietaryRestrictions: string | null;
+  funFact: string | null;
+  outsideOfWork: string | null;
+  askMeAbout: string[];
   domainEligibilities: Array<{
     id: string;
     level: Level;
@@ -143,8 +158,8 @@ export type ProfilePageData = {
    *  Never reflects invites this member sent. */
   coffeeChatSent: boolean;
   resumeReviewSent: boolean;
-  /** Which request buttons this member takes (their "I'm open to"). */
-  openTo: { coffeeChats: boolean; resumeReviews: boolean };
+  /** Their "I'm open to" toggles; the first two also gate the request buttons. */
+  openTo: OpenToChoices & { portfolioReviews: boolean };
   canEdit: boolean;
   canManageEligibility: boolean;
   /** Personal notes shown in the profile's right-hand rail. On someone else's
@@ -239,11 +254,26 @@ export type ProfilePageData = {
   canSeeGroups: boolean;
 };
 
+const PROFILE_ERRORS: Record<ProfileField, string> = {
+  name: "First and last name are required.",
+  personalEmail: "Personal email looks malformed.",
+  timeZone: "That timezone isn't a recognized IANA zone.",
+  classYear: "Class year must be a 4-digit year.",
+  birthday: "Birthday must be a valid date.",
+  handle: "That handle is already taken — pick another.",
+  netId:
+    "That NetID is already on another account — contact ops to merge or correct the duplicate.",
+  unique:
+    "That NetID is already on another account — contact ops to merge or correct the duplicate.",
+  askMeAbout: "Pick up to 10 topics, 40 characters each.",
+  study: "Add up to 4 majors or minors, 60 characters each.",
+  textLength: "Keep it under 300 characters.",
+};
+
 const TEXT_FIELDS = [
   "firstName",
   "lastName",
   "pronouns",
-  "major",
   "hometown",
   "currentLocation",
   "linkedinUrl",
@@ -255,6 +285,7 @@ const TEXT_FIELDS = [
   "netId",
   "handle",
   "personalEmail",
+  "preferredEmail",
 ] as const;
 
 async function loadProjectAssignments(
@@ -441,13 +472,10 @@ async function redirectIfPendingOnboarding(userId: string): Promise<void> {
     select: { onboardedAt: true },
   });
   if (!membership || membership.onboardedAt !== null) return;
-  const profileForm = await prisma.form.findFirst({
-    where: { name: NEW_MEMBER_PROFILE_FORM_NAME, published: true },
-    select: { publicToken: true },
-  });
-  if (!profileForm?.publicToken) return;
+  const profileForm = await getOnboardingFormBinding();
+  if (!profileForm?.published || !profileForm.publicToken) return;
   const submitted = await prisma.formSubmission.count({
-    where: { userId, form: { name: NEW_MEMBER_PROFILE_FORM_NAME } },
+    where: { userId, formId: profileForm.formId },
   });
   if (submitted === 0) throw redirect(`/forms/fill/${profileForm.publicToken}`);
 }
@@ -479,14 +507,28 @@ export async function loadProfilePage({
       daliEmail: true,
       dartmouthEmail: true,
       personalEmail: true,
+      preferredEmail: true,
       pronouns: true,
       classYear: true,
       dartmouthDepartmentClass: true,
-      major: true,
+      majors: true,
+      minors: true,
       hometown: true,
       currentLocation: true,
+      currentLocationCity: true,
+      currentLocationRegion: true,
+      currentLocationCountry: true,
+      currentLocationGeonameId: true,
+      currentLocationLat: true,
       openToCoffeeChats: true,
       openToResumeReviews: true,
+      openToPortfolioReviews: true,
+      openToPartnerReferrals: true,
+      openToMentoring: true,
+      openToSpeaking: true,
+      funFact: true,
+      outsideOfWork: true,
+      askMeAbout: true,
       workExperiences: {
         // Current jobs first, then most recent.
         orderBy: [{ endDate: { sort: "desc", nulls: "first" } }, { startDate: "desc" }],
@@ -651,6 +693,10 @@ export async function loadProfilePage({
     resumeUploadedAt,
     openToCoffeeChats,
     openToResumeReviews,
+    openToPortfolioReviews,
+    openToPartnerReferrals,
+    openToMentoring,
+    openToSpeaking,
     ...memberFields
   } = member;
 
@@ -688,7 +734,14 @@ export async function loadProfilePage({
         : null,
     coffeeChatSent,
     resumeReviewSent,
-    openTo: { coffeeChats: openToCoffeeChats, resumeReviews: openToResumeReviews },
+    openTo: {
+      coffeeChats: openToCoffeeChats,
+      resumeReviews: openToResumeReviews,
+      portfolioReviews: openToPortfolioReviews,
+      partnerReferrals: openToPartnerReferrals,
+      mentoring: openToMentoring,
+      speaking: openToSpeaking,
+    },
     canEdit,
     canManageEligibility,
     notes,
@@ -720,13 +773,11 @@ export type ProfileActionResult =
   | null;
 
 async function importExperiences(
-  request: Request,
   form: FormData,
   viewerId: string,
   targetId: string,
 ): Promise<ProfileActionResult> {
-  const roles = await getUserRoles(viewerId, request);
-  if (viewerId !== targetId || !(await isFeatureEnabled("work-history-import", viewerId, roles, request))) {
+  if (viewerId !== targetId) {
     return { error: "You can only import your own work history." };
   }
 
@@ -830,7 +881,7 @@ export async function runProfileAction({
   }
 
   if (intent === "import-experiences") {
-    return importExperiences(request, form, auth.user.sub, targetId);
+    return importExperiences(form, auth.user.sub, targetId);
   }
 
   // Default: profile field update. Editable by admins or the member themself.
@@ -855,6 +906,40 @@ export async function runProfileAction({
     return null;
   }
 
+  if (intent === "update-alumni-details") {
+    try {
+      await updateProfileFields(
+        targetId,
+        {
+          funFact: String(form.get("funFact") ?? ""),
+          outsideOfWork: String(form.get("outsideOfWork") ?? ""),
+          askMeAbout: parseJsonList(String(form.get("askMeAbout") ?? "")),
+        },
+        { allowNetId: false },
+      );
+      const on = (key: string) => form.get(key) === "on";
+      await updateProfileFields(
+        targetId,
+        {
+          openTo: openToPatch({
+            coffeeChats: on("coffeeChats"),
+            resumeReviews: on("resumeReviews"),
+            partnerReferrals: on("partnerReferrals"),
+            mentoring: on("mentoring"),
+            speaking: on("speaking"),
+          }),
+        },
+        { allowNetId: false },
+      );
+    } catch (e) {
+      if (e instanceof ProfileValidationError || e instanceof ProfileConflictError) {
+        return { error: PROFILE_ERRORS[e.field] };
+      }
+      throw e;
+    }
+    return null;
+  }
+
   if (intent === "delete-experience") {
     await prisma.workExperience.deleteMany({
       where: { id: String(form.get("experienceId") ?? ""), userId: targetId },
@@ -862,94 +947,23 @@ export async function runProfileAction({
     return null;
   }
 
-  const firstName = (form.get("firstName") as string | null)?.trim() ?? "";
-  const lastName = (form.get("lastName") as string | null)?.trim() ?? "";
-  if (!firstName || !lastName) {
-    return { error: "First and last name are required." };
-  }
-
-  const data: Record<string, string | number | Date | null> = {};
-  for (const field of TEXT_FIELDS) {
-    const raw = (form.get(field) as string | null)?.trim() ?? "";
-    if (field === "firstName" || field === "lastName") {
-      data[field] = raw;
-    } else if (field === "netId") {
-      // NetID is case-normalized to lowercase — the CAS handler writes it the
-      // same way, and the column has a unique index. Storing mixed case would
-      // produce false "duplicates" against CAS-written rows.
-      data[field] = raw === "" ? null : raw.toLowerCase();
-    } else if (field === "handle") {
-      // Handle is lowercased and stripped to [a-z0-9_] (same normalization the
-      // seeder uses), unique-indexed. Empty clears it.
-      const normalized = normalizeHandle(raw);
-      data[field] = normalized === "" ? null : normalized;
-    } else {
-      data[field] = raw === "" ? null : raw;
-    }
-  }
-
-  const personalEmail = data.personalEmail;
-  if (typeof personalEmail === "string" && !personalEmail.includes("@")) {
-    return { error: "Personal email looks malformed." };
-  }
-
-  if (typeof data.timeZone === "string" && !isValidTimezone(data.timeZone)) {
-    return { error: "That timezone isn't a recognized IANA zone." };
-  }
-
-  const classYearRaw = (form.get("classYear") as string | null)?.trim() ?? "";
-  if (classYearRaw === "") {
-    data.classYear = null;
-  } else {
-    const n = Number(classYearRaw);
-    if (!Number.isInteger(n) || n < 1900 || n > 2100) {
-      return { error: "Class year must be a 4-digit year." };
-    }
-    data.classYear = n;
-  }
-
-  const birthdayRaw = (form.get("birthday") as string | null)?.trim() ?? "";
-  if (birthdayRaw === "") {
-    data.birthday = null;
-  } else {
-    // <input type="date"> sends YYYY-MM-DD. Anchor at UTC midnight so the
-    // stored Date renders to the same calendar day for every viewer.
-    const d = new Date(`${birthdayRaw}T00:00:00Z`);
-    if (Number.isNaN(d.getTime())) {
-      return { error: "Birthday must be a valid date." };
-    }
-    data.birthday = d;
-  }
-
-  // Re-place the Connect map pin only when the location text actually changed,
-  // so an unrelated save never costs a geocoding lookup.
-  const before = await prisma.user.findUnique({
-    where: { id: targetId },
-    select: { currentLocation: true },
-  });
-  if ((before?.currentLocation ?? null) !== data.currentLocation) {
-    const point =
-      typeof data.currentLocation === "string" ? await geocodePlace(data.currentLocation) : null;
-    data.currentLocationLat = point?.lat ?? null;
-    data.currentLocationLng = point?.lng ?? null;
-  }
-
+  const text = (field: string) => (form.get(field) as string | null) ?? "";
   try {
-    await prisma.user.update({ where: { id: targetId }, data });
+    await updateProfileFields(
+      targetId,
+      {
+        ...Object.fromEntries(TEXT_FIELDS.map((f) => [f, text(f)])),
+        majors: splitList(text("majors")),
+        minors: splitList(text("minors")),
+        classYear: text("classYear"),
+        birthday: text("birthday"),
+        currentLocationGeonameId: text("currentLocationGeonameId"),
+      },
+      { allowNetId: true },
+    );
   } catch (e) {
-    // P2002 = Prisma unique-constraint violation. Two unique text fields are
-    // saved here (netId, handle); use meta.target to name the right one.
-    const err = e as { code?: string; meta?: { target?: string[] | string } } | null;
-    if (err?.code === "P2002") {
-      const target = err.meta?.target;
-      const fields = Array.isArray(target) ? target : target ? [target] : [];
-      if (fields.some((f) => f.includes("handle"))) {
-        return { error: "That handle is already taken — pick another." };
-      }
-      return {
-        error:
-          "That NetID is already on another account — contact ops to merge or correct the duplicate.",
-      };
+    if (e instanceof ProfileValidationError || e instanceof ProfileConflictError) {
+      return { error: PROFILE_ERRORS[e.field] };
     }
     throw e;
   }

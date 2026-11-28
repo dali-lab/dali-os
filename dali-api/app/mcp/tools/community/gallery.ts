@@ -7,9 +7,8 @@
 
 import { prisma } from "~/lib/db.server";
 import { fullName } from "~/lib/display";
-import { getUserRoles, isLabMember } from "~/lib/roles";
-import { isFeatureEnabled } from "~/lib/feature-flags.server";
-import { getUploadPost, headObject, isS3Configured } from "~/lib/s3";
+import { getUserRoles, isLabMemberOrAlum } from "~/lib/roles";
+import { getUploadPost, headObject, isS3Configured } from "~/lib/s3.server";
 import { fileMatchesAccept, uploadCapForKey } from "~/lib/file-validation";
 import {
   applyGalleryIntent,
@@ -30,6 +29,7 @@ import {
   GALLERY_THUMB_WIDTH,
   galleryKeyPrefix,
   galleryOriginalKeyPrefix,
+  parseTakenAt,
 } from "~/community/lib/gallery";
 import type { McpCtx } from "../../registry";
 import {
@@ -47,7 +47,7 @@ const DEFAULT_COLOR = "#808080";
 export const LIST_GALLERY_POSTS_DEF = {
   name: "list_gallery_posts",
   description:
-    "Page through the Community gallery feed, newest first, as the web feed shows it: 40 posts a page with a nextCursor for the next one. Filter to your own posts (show 'mine'), to one person's (byUserId), or by words in the caption or the poster's name (query). imageUrl is the feed-sized copy; use get_gallery_post for the full-size image, the original and comments.",
+    "Page through the Community gallery feed as the web feed shows it, most recently taken first (takenAt, else when posted): 40 posts a page with a nextCursor for the next one. Filter to your own posts (show 'mine'), to one person's (byUserId), or by words in the caption or the poster's name (query). imageUrl is the feed-sized copy; use get_gallery_post for the full-size image, the original and comments.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -108,14 +108,12 @@ const GALLERY_ACTIONS = [
   "comment",
   "delete_comment",
   "report",
-  "hide",
-  "restore",
 ] as const;
 type GalleryAction = (typeof GALLERY_ACTIONS)[number];
 
 export const MANAGE_GALLERY_POST_DEF = {
   name: "manage_gallery_post",
-  description: `Write to the Community gallery, as the web does. Actions: 'create' (posts: up to ${GALLERY_MAX_PHOTOS}, one per photo, with the keys create_gallery_upload returned); 'delete' (your own post); 'react' (toggle one of ${GALLERY_EMOJI.join(" ")}, notifies the poster); 'comment' (body, @handles mention people); 'delete_comment' (yours, or any as Core); 'report' (someone else's post; two reports hide it); 'hide' and 'restore' (Core only; restoring clears its reports).`,
+  description: `Write to the Community gallery, as the web does. Actions: 'create' (posts: up to ${GALLERY_MAX_PHOTOS}, one per photo, with the keys create_gallery_upload returned); 'delete' (your own post); 'react' (toggle one of ${GALLERY_EMOJI.join(" ")}, notifies the poster); 'comment' (body, @handles mention people); 'delete_comment' (yours, or any as Core); 'report' (someone else's post; two reports hide it). Hiding and restoring are in moderate_gallery_post.`,
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -138,6 +136,11 @@ export const MANAGE_GALLERY_POST_DEF = {
               description: "The photo's average colour as #rrggbb, painted while it loads. Defaults to grey.",
             },
             caption: { type: "string", maxLength: GALLERY_CAPTION_MAX },
+            takenAt: {
+              type: "string",
+              description:
+                "When the photo was taken, as ISO 8601. Read it from the file's EXIF DateTimeOriginal (e.g. `mdls -name kMDItemContentCreationDate` or `exiftool -DateTimeOriginal`). The feed sorts by it; without it the post sorts by when it was posted.",
+            },
           },
           required: ["imageKey", "width", "height"],
           additionalProperties: false,
@@ -154,14 +157,27 @@ export const MANAGE_GALLERY_POST_DEF = {
   requiredScope: "mcp:write" as const,
 };
 
-// The web route's gate: members and alumni, behind the `community` flag.
+export const MODERATE_GALLERY_POST_DEF = {
+  name: "moderate_gallery_post",
+  description:
+    "Hide a Community gallery post from the feed, or restore a hidden one (Core only). Restoring clears the post's reports.",
+  inputSchema: {
+    type: "object" as const,
+    properties: {
+      action: { type: "string", enum: ["hide", "restore"] },
+      postId: { type: "string", minLength: 1 },
+    },
+    required: ["action", "postId"],
+    additionalProperties: false,
+  },
+  requiredScope: "mcp:write" as const,
+};
+
+// The web route's gate: members and alumni.
 export async function galleryViewerFor(ctx: McpCtx): Promise<GalleryViewer> {
   const { id } = ctx.user;
-  if (!(await isLabMember(id, ctx.request))) throw new McpForbiddenError();
+  if (!(await isLabMemberOrAlum(id, ctx.request))) throw new McpForbiddenError();
   const roles = await getUserRoles(id, ctx.request);
-  if (!(await isFeatureEnabled("community", id, roles, ctx.request))) {
-    throw new McpForbiddenError("The gallery is not available");
-  }
   return { id, core: roles.isCore, name: fullName(ctx.user) || ctx.user.daliEmail || "" };
 }
 
@@ -182,6 +198,7 @@ function tile(t: GalleryTileData) {
     hidden: t.hidden,
     mine: t.mine,
     createdAt: t.createdAt,
+    takenAt: t.takenAt,
   };
 }
 
@@ -263,7 +280,7 @@ export async function runCreateGalleryUpload(
     original,
     ...(display ? { display } : {}),
     ...(thumb ? { thumb } : {}),
-    next: "Replace /path/to/… with each local file and run its curl (a final line of HTTP 204 means stored). Then call manage_gallery_post with action 'create' and posts: [{ imageKey: original.key, displayKey, thumbKey, width, height, caption }].",
+    next: "Replace /path/to/… with each local file and run its curl (a final line of HTTP 204 means stored). Then call manage_gallery_post with action 'create' and posts: [{ imageKey: original.key, displayKey, thumbKey, width, height, caption, takenAt }].",
   };
 }
 
@@ -275,7 +292,10 @@ type NewPostArg = {
   height: number;
   color?: string;
   caption?: string;
+  takenAt?: string;
 };
+
+type ModerateArgs = { action: "hide" | "restore"; postId: string };
 
 type ManageArgs = {
   action: GalleryAction;
@@ -294,13 +314,11 @@ const REQUIRED: Record<GalleryAction, string[]> = {
   comment: ["postId", "body"],
   delete_comment: ["commentId"],
   report: ["postId"],
-  hide: ["postId"],
-  restore: ["postId"],
 };
 
 // The web's delete intents succeed quietly when nothing matches; an agent
 // needs to hear that the post or comment wasn't there or wasn't theirs.
-async function checkTarget(viewer: GalleryViewer, args: ManageArgs) {
+async function checkTarget(viewer: GalleryViewer, args: { action: string; postId?: string; commentId?: string }) {
   if (args.action === "delete_comment") {
     const comment = await prisma.galleryComment.findFirst({
       where: { id: args.commentId, post: visibleTo(viewer) },
@@ -350,6 +368,11 @@ export async function runManageGalleryPost(ctx: McpCtx, args: ManageArgs) {
     reason: args.reason ?? "",
   };
   if (args.posts) {
+    for (const p of args.posts) {
+      if (parseTakenAt(p.takenAt) === undefined) {
+        throw new McpInvalidError(`takenAt "${p.takenAt}" isn't a date between 1900 and today.`);
+      }
+    }
     await checkUploaded(args.posts);
     fields.posts = JSON.stringify(
       args.posts.map((p) => ({ ...p, color: p.color ?? DEFAULT_COLOR })),
@@ -377,4 +400,16 @@ export async function runManageGalleryPost(ctx: McpCtx, args: ManageArgs) {
       link: ids.has(p.imageKey) ? `/community/gallery/${ids.get(p.imageKey)}` : null,
     })),
   };
+}
+
+export async function runModerateGalleryPost(ctx: McpCtx, args: ModerateArgs) {
+  requireForAction(args.action, args as Record<string, unknown>, { hide: ["postId"], restore: ["postId"] });
+  const viewer = await galleryViewerFor(ctx);
+  if (!viewer.core) throw new McpForbiddenError("Only Core members can moderate gallery posts");
+  await checkTarget(viewer, args);
+  const result = await applyGalleryIntent(ctx.request, viewer, { intent: args.action, postId: args.postId });
+  if (!result.ok) {
+    throw new McpError(result.error ?? "That change could not be made", result.status);
+  }
+  return { ok: true };
 }

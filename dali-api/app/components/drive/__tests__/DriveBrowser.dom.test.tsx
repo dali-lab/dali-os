@@ -4,11 +4,12 @@ import { act, createElement, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { createRoutesStub } from "react-router";
 import { DndContext, MouseSensor, useDraggable, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
-import { DriveBrowser, ScopeList } from "~/components/drive/DriveBrowser";
+import { DriveBrowser } from "~/components/drive/DriveBrowser";
+import { ScopeList } from "~/components/drive/ScopeList";
 import { DialogProvider } from "~/components/ui/dialog";
 import { ToastProvider } from "~/components/ui/toast";
-import type { DriveTreeScope } from "~/lib/drive-scopes.server";
-import type { DriveItem } from "~/lib/drive.server";
+import type { DriveTreeScope } from "~/drive/lib/drive-scopes.server";
+import type { DriveItem } from "~/drive/lib/drive.server";
 import type { DriveTypeFilter } from "~/components/drive/type-filter";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -1952,7 +1953,7 @@ describe("DriveBrowser open to the side", () => {
 describe("DriveBrowser columns: empty folder", () => {
   it("pictures an empty folder's column", async () => {
     await mount({ folderId: "f2" });
-    const empty = container.querySelector("[data-empty-folder-art]");
+    const empty = container.querySelector("[data-empty-state-art]");
     expect(empty).not.toBeNull();
     expect(empty!.getAttribute("aria-hidden")).toBe("true");
     expect(empty!.parentElement!.textContent).toBe("This folder is empty.");
@@ -1960,7 +1961,7 @@ describe("DriveBrowser columns: empty folder", () => {
 
   it("keeps a full folder's column free of the empty art", async () => {
     await mount({ folderId: "f1" });
-    expect(container.querySelector("[data-empty-folder-art]")).toBeNull();
+    expect(container.querySelector("[data-empty-state-art]")).toBeNull();
   });
 });
 

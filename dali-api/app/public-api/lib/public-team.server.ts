@@ -1,4 +1,5 @@
 import { prisma } from "~/lib/db.server";
+import { LEGACY_DOMAIN_ID } from "~/lib/prisma-shapes";
 import { publicMediaUrl } from "./public-media";
 
 // The public team directory on dali.website.
@@ -34,16 +35,12 @@ export type PublicTeamMember = {
   linkedinUrl: string;
 };
 
-// Imported payroll history. These members never opted into being listed, and
-// "Legacy" is a storage bucket, not a role anyone holds.
-const LEGACY_DOMAIN_ID = "domain_legacy";
-
 const USER_PUBLIC_SELECT = {
   id: true,
   firstName: true,
   lastName: true,
   classYear: true,
-  major: true,
+  majors: true,
   photoUrl: true,
   linkedinUrl: true,
   projectAssignments: {
@@ -116,7 +113,7 @@ export async function listPublicTeam(): Promise<PublicTeamMember[]> {
       // DALI OS has only the assignment record, so the two collapse.
       hiredRoles: roles,
       year: u.classYear ? String(u.classYear) : "",
-      majorMinor: u.major ?? "",
+      majorMinor: u.majors.join(", "),
       currentRole,
       termsInDali,
       coreRoleNames,

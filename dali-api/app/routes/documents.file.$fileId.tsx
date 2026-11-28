@@ -1,23 +1,25 @@
 import { useRef, useState } from "react";
-import { redirect, useLoaderData, useRevalidator, useSearchParams } from "react-router";
+import { useLoaderData, useRevalidator, useSearchParams } from "react-router";
 import { Download, Upload } from "lucide-react";
-import { Tooltip } from "~/components/ui/floating";
+import { Menu, Tooltip } from "~/components/ui/floating";
+import { PageBarShareButton } from "~/components/shell/PageBarShareButton";
+import { ShareDialog } from "~/components/sharing/ShareDialog";
+import { PageBarMenuItems, PageBarPortal, PageBarTitle, pageBarTextButton } from "~/components/shell/page-bar-slot";
 import type { Route } from "./+types/documents.file.$fileId";
 import { prisma } from "~/lib/db.server";
-import { requireAuth, redirectPartnerToPortal, isNonMember } from "~/lib/auth";
-import { redirectToLogin } from "~/lib/login-next";
+import { requireLabViewer } from "~/lib/lab-viewer.server";
 import { isCore } from "~/lib/roles";
-import { canViewFile, canEditFile } from "~/lib/fileAccess.server";
-import { getDownloadUrl } from "~/lib/s3";
-import { hydrateAuthors } from "~/lib/collabAuth";
+import { canViewFile, canEditFile, canManageFileSharing } from "~/lib/fileAccess.server";
+import { getDownloadUrl } from "~/lib/s3.server";
+import { hydrateAuthors } from "~/lib/collabAuth.server";
 import { formatBytes, uploadFileToS3 } from "~/lib/upload-client";
 import { CommentsRail } from "~/components/collab/CommentsRail";
 import { FilePreview } from "~/components/FilePreview";
 import { TagPicker } from "~/components/TagPicker";
 import { ProjectIcon } from "~/components/ProjectIcon";
 import { FolderIcon } from "~/components/FolderIcon";
-import { driveFolderCrumbs } from "~/lib/drive-crumbs.server";
-import { driveRootCrumbs } from "~/lib/drive-crumbs";
+import { driveFolderCrumbs } from "~/drive/lib/drive-crumbs.server";
+import { driveRootCrumbs } from "~/drive/lib/drive-crumbs";
 
 export const meta: Route.MetaFunction = ({ data }) => {
   const t = (data as { title?: string } | undefined)?.title;
@@ -81,11 +83,7 @@ export const handle = {
 };
 
 export async function loader({ request, params }: Route.LoaderArgs) {
-  const auth = await requireAuth(request);
-  if (!auth.ok) return redirectToLogin(request);
-  if (await isNonMember(auth, request)) return redirect("/portal");
-  const partnerRedirect = await redirectPartnerToPortal(auth);
-  if (partnerRedirect) return partnerRedirect;
+  const { auth } = await requireLabViewer(request);
 
   const file = await prisma.projectFile.findUnique({
     where: { id: params.fileId },
@@ -97,6 +95,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       workspaceType: true,
       workspaceId: true,
       folderPageId: true,
+      linkAccess: true,
+      linkPermission: true,
       currentVersionId: true,
       archivedAt: true,
       tags: { select: { tag: { select: { id: true, label: true, slug: true, color: true } } } },
@@ -130,6 +130,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   // lab member. The curated tag list stays Core-managed, matching /api/doctags.
   const canEdit = await canEditFile(auth.user.sub, file, request);
   const canManageTags = await isCore(auth.user.sub);
+  const canShare = await canManageFileSharing(auth.user.sub, file, request);
 
   const uploaderNames = await hydrateAuthors(file.versions.map((v) => v.uploadedById));
   const nameById = new Map(uploaderNames.map((u) => [u.id, u.name]));
@@ -178,6 +179,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     allTags,
     versions,
     canEdit,
+    canShare,
     canManageTags,
     currentUserId: auth.user.sub,
   };
@@ -192,9 +194,10 @@ export default function FilePage() {
     allTags,
     versions,
     canEdit,
+    canShare,
     canManageTags,
     currentUserId,
-  } = useLoaderData() as Exclude<Awaited<ReturnType<typeof loader>>, Response>;
+  } = useLoaderData<typeof loader>();
 
   const revalidator = useRevalidator();
   const [fileSearchParams] = useSearchParams();
@@ -202,6 +205,7 @@ export default function FilePage() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [shareOpen, setShareOpen] = useState(false);
 
   // Which version the preview panel shows. Defaults to the current version
   // (versions are newest-first, and the current one is usually newest).
@@ -238,12 +242,61 @@ export default function FilePage() {
     }
   }
 
+  async function rename(next: string) {
+    await fetch(`/api/files/${fileId}`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ intent: "rename", title: next }),
+    });
+    revalidator.revalidate();
+  }
+
   return (
     <div className="flex flex-col gap-4">
+      <PageBarTitle title={title} onRename={canEdit ? rename : undefined} />
+      {selected && (
+        <PageBarPortal slot="status">
+          <span className="text-[13px] text-os-muted">
+            {selected.label.toLowerCase()} · {formatBytes(selected.sizeBytes)}
+          </span>
+        </PageBarPortal>
+      )}
+      {(selected || canShare) && (
+        <PageBarPortal slot="actions">
+          {canShare && <PageBarShareButton onClick={() => setShareOpen(true)} />}
+          {selected && (
+            <a href={selected.downloadUrl} className={pageBarTextButton()}>
+              <Download className="h-4 w-4" />
+              Download
+            </a>
+          )}
+        </PageBarPortal>
+      )}
+      {canShare && (
+        <ShareDialog
+          target={{ kind: "file", id: fileId, title }}
+          open={shareOpen}
+          onClose={() => setShareOpen(false)}
+        />
+      )}
+      {canEdit && (
+        <>
+          <input ref={fileInputRef} type="file" className="hidden" onChange={onPick} />
+          <PageBarMenuItems>
+            <Menu.Item
+              icon={<Upload className="h-3.5 w-3.5" />}
+              disabled={uploading}
+              onSelect={() => fileInputRef.current?.click()}
+            >
+              {uploading ? "Uploading…" : "Upload new version"}
+            </Menu.Item>
+          </PageBarMenuItems>
+        </>
+      )}
       <div className="grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-6">
         <div className="min-w-0">
-          <h1 className="font-heading text-3xl font-bold text-foreground">{title}</h1>
-          <div className="mt-2">
+          <div>
             <TagPicker
               targetType="file"
               targetId={fileId}
@@ -268,25 +321,6 @@ export default function FilePage() {
 
           <div className="flex items-center justify-between mt-6 mb-2">
             <h2 className="text-sm font-semibold text-foreground">Versions</h2>
-            {canEdit && (
-              <>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  className="hidden"
-                  onChange={onPick}
-                />
-                <button
-                  type="button"
-                  disabled={uploading}
-                  onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex items-center gap-1 text-xs font-medium text-os-accent hover:underline disabled:opacity-60"
-                >
-                  <Upload className="w-3.5 h-3.5" />
-                  {uploading ? "Uploading…" : "Upload new version"}
-                </button>
-              </>
-            )}
           </div>
 
           {error && (

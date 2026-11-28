@@ -3,16 +3,18 @@
 
 import { useState } from "react";
 import { Link } from "react-router";
-import { Minus, Plus } from "lucide-react";
 import { Select } from "~/components/ui/floating";
 import { DateField } from "~/components/ui/DateField";
 import { useOsChrome } from "~/components/os-chrome";
+import { SpotsStepper } from "../SpotsStepper";
+import type { MaintenancePlan } from "~/generated/prisma/enums";
 import {
-  addDomainRole,
   centsToDollars,
   dollarsToCents,
   dueToInput,
-  stepSlots,
+  MAINTENANCE_PLANS,
+  maintenanceLabel,
+  type MaintenancePrices,
   type RenewalCardModel,
   type RenewalColumn,
   type RenewalRole,
@@ -22,7 +24,7 @@ export type TermOption = { id: string; code: string };
 export type DomainOption = { id: string; name: string };
 
 export type RenewalSubmission = {
-  intent: "continue" | "not-continuing" | "undecided";
+  intent: "continue" | "maintain" | "not-continuing" | "undecided";
   projectId: string;
   nextStep: string;
   nextStepDue: string;
@@ -30,11 +32,13 @@ export type RenewalSubmission = {
   feeCents?: number | null;
   roles?: RenewalRole[];
   reason?: string;
+  plan?: MaintenancePlan;
 };
 
 const INTENT: Record<RenewalColumn, RenewalSubmission["intent"]> = {
   undecided: "undecided",
   continuing: "continue",
+  maintaining: "maintain",
   not_continuing: "not-continuing",
 };
 
@@ -49,6 +53,10 @@ export function toFormFields(v: RenewalSubmission): Record<string, string> {
     fields.termId = v.termId ?? "";
     fields.feeCents = v.feeCents == null ? "" : String(v.feeCents);
     fields.roles = JSON.stringify((v.roles ?? []).map((r) => ({ domainId: r.domainId, slots: r.slots })));
+  }
+  if (v.intent === "maintain") {
+    fields.plan = v.plan ?? "";
+    fields.feeCents = v.feeCents == null ? "" : String(v.feeCents);
   }
   if (v.intent === "not-continuing") fields.reason = v.reason ?? "";
   return fields;
@@ -67,6 +75,7 @@ export function RenewalEditorFields({
   decisionTerm,
   termOptions,
   domains,
+  maintenancePrices,
   busy,
   onCancel,
   onSave,
@@ -76,6 +85,7 @@ export function RenewalEditorFields({
   decisionTerm: TermOption;
   termOptions: TermOption[];
   domains: DomainOption[];
+  maintenancePrices: MaintenancePrices;
   busy: boolean;
   onCancel: () => void;
   onSave: (v: RenewalSubmission) => void;
@@ -87,12 +97,22 @@ export function RenewalEditorFields({
   const [roles, setRoles] = useState<RenewalRole[]>(
     card.column === "continuing" && card.decidedRoles.length ? card.decidedRoles : card.lastRoles,
   );
-  const [fee, setFee] = useState(centsToDollars(card.feeCents));
+  const [fee, setFee] = useState(
+    centsToDollars(decision === "maintaining" && card.maintenance ? card.maintenance.feeCents : card.feeCents),
+  );
+  const [plan, setPlan] = useState<MaintenancePlan | "">(card.maintenance?.plan ?? "");
+  const choosePlan = (next: MaintenancePlan) => {
+    setPlan(next);
+    const price = maintenancePrices[next];
+    if (price != null) setFee(centsToDollars(price));
+  };
   const [reason, setReason] = useState(card.reason ?? "");
   const [nextStep, setNextStep] = useState(card.nextStep ?? "");
   const [due, setDue] = useState(dueToInput(card.nextStepDueAt));
-  const addable = domains.filter((d) => !roles.some((r) => r.domainId === d.id));
-  const canSave = !busy && (decision !== "not_continuing" || reason.trim().length > 0);
+  const canSave =
+    !busy &&
+    (decision !== "not_continuing" || reason.trim().length > 0) &&
+    (decision !== "maintaining" || plan !== "");
 
   return (
     <div
@@ -114,47 +134,44 @@ export function RenewalEditorFields({
           </div>
           <div className="flex flex-col gap-1.5">
             <FieldLabel>Spots per domain</FieldLabel>
-            {roles.map((r) => (
-              <div key={r.domainId} className="flex items-center justify-between gap-2 text-sm">
-                <span className="min-w-0 truncate">{r.name}</span>
-                <span className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    aria-label={`Fewer ${r.name}`}
-                    className="os-icon-btn"
-                    onClick={() => setRoles((cur) => stepSlots(cur, r.domainId, -1))}
-                  >
-                    <Minus className="h-4 w-4" aria-hidden />
-                  </button>
-                  <span className="w-6 text-center tabular-nums">{r.slots}</span>
-                  <button
-                    type="button"
-                    aria-label={`More ${r.name}`}
-                    className="os-icon-btn"
-                    onClick={() => setRoles((cur) => stepSlots(cur, r.domainId, 1))}
-                  >
-                    <Plus className="h-4 w-4" aria-hidden />
-                  </button>
-                </span>
-              </div>
-            ))}
-            {addable.length > 0 && (
-              <Select
-                ariaLabel="Add domain"
-                placeholder="+ Domain"
-                value={undefined}
-                onChange={(id) => {
-                  const d = domains.find((x) => x.id === id);
-                  if (d) setRoles((cur) => addDomainRole(cur, d.id, d.name));
-                }}
-                options={addable.map((d) => ({ value: d.id, label: d.name }))}
-              />
-            )}
+            <SpotsStepper roles={roles} domains={domains} onChange={setRoles} />
           </div>
           <div className="flex flex-col gap-1.5">
             <FieldLabel>Fee</FieldLabel>
             <input
               aria-label="Fee"
+              className={inputClass}
+              inputMode="decimal"
+              placeholder="Dollars"
+              value={fee}
+              onChange={(e) => setFee(e.target.value)}
+            />
+          </div>
+        </>
+      )}
+
+      {decision === "maintaining" && (
+        <>
+          <div className="flex flex-col gap-1.5">
+            <FieldLabel>Maintenance plan</FieldLabel>
+            <Select
+              ariaLabel="Maintenance plan"
+              placeholder="Pick a plan"
+              value={plan || undefined}
+              onChange={(v) => choosePlan(v as MaintenancePlan)}
+              options={MAINTENANCE_PLANS.map((p) => ({
+                value: p,
+                label:
+                  maintenancePrices[p] != null
+                    ? `${maintenanceLabel(p)} ($${centsToDollars(maintenancePrices[p])} a term)`
+                    : maintenanceLabel(p),
+              }))}
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <FieldLabel>Fee per term</FieldLabel>
+            <input
+              aria-label="Maintenance fee"
               className={inputClass}
               inputMode="decimal"
               placeholder="Dollars"
@@ -219,6 +236,7 @@ export function RenewalEditorFields({
               feeCents: dollarsToCents(fee),
               roles,
               reason: reason.trim(),
+              plan: plan || undefined,
             })
           }
         >

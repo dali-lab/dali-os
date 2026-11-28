@@ -1,16 +1,29 @@
-// Core-namespaced Project Bids submissions.
-//
-// PURE RE-EXPORT of ~/projects/routes/projects.project-bids — there is exactly one implementation and this
-// module delegates to it entirely. The /core URL is canonical while the
-// nav-regroup flag is on; the pre-regroup URL redirects here for those
-// viewers (regroupRedirect, called in the source loader).
-//
-// `handle` is overridden rather than re-exported so the breadcrumb reads
-// "Core › …" instead of the source page's own trail. That override is the
-// reason these aliases are files rather than a second route id.
-
+import { useLoaderData, type ShouldRevalidateFunctionArgs } from "react-router";
+import type { Route } from "./+types/core.project-bids";
 import { coreHandle } from "~/core/coreNav";
+import { skipClientOnlySearchChange } from "~/lib/should-revalidate";
+import { loadSlotBoard, slotBoardAction } from "~/projects/lib/slot-board-page.server";
+import { StaffingBoardPage } from "~/projects/components/StaffingBoardPage";
 
-export { meta, loader, action, shouldRevalidate, default } from "~/projects/routes/projects.project-bids";
+const SLOT = "project-bids" as const;
 
-export const handle = coreHandle("project-bids");
+export const handle = coreHandle(SLOT);
+
+export const meta: Route.MetaFunction = () => [{ title: "Project Bids · DALI OS" }];
+
+export function shouldRevalidate(args: ShouldRevalidateFunctionArgs) {
+  return skipClientOnlySearchChange(args, ["term"]);
+}
+
+export async function loader({ request }: Route.LoaderArgs) {
+  return loadSlotBoard(request, SLOT);
+}
+
+export async function action({ request }: Route.ActionArgs) {
+  return slotBoardAction(request, SLOT, { managersOnly: true });
+}
+
+export default function ProjectBidsDatabase() {
+  const data = useLoaderData<typeof loader>();
+  return <StaffingBoardPage data={data} slot={SLOT} label="Project Bids" emptyLabel="bid" />;
+}

@@ -3,9 +3,18 @@ name: Migration Safety Check
 on:
   pull_request:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
+  changes:
+    uses: ./.github/workflows/changed-paths.yml
+
   migration-check:
     name: Check migrations
+    needs: changes
+    if: needs.changes.outputs.migrations == 'true'
     runs-on: blacksmith-2vcpu-ubuntu-2404
 
     services:
@@ -30,7 +39,9 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: dali-api/package-lock.json
 
       - name: Install dependencies
         run: npm ci

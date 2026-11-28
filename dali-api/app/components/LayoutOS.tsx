@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react'
 import { TOGGLE_SIDEBAR_SHORTCUT } from '~/lib/shortcuts'
+import { readStorage, writeStorage } from '~/lib/safe-storage'
 import { useToggleSidebarShortcut } from '~/components/shell/useToggleSidebarShortcut'
 import { Link, useLocation, useNavigation } from 'react-router'
 import { Tooltip } from "~/components/ui/floating";
@@ -27,7 +28,7 @@ import { DesktopTabStrip, useDesktopTabs } from '~/components/DesktopTabs'
 import { TabsShowingProvider } from '~/components/shell/TabKeepAlive'
 import { tabActions } from '~/lib/desktop-tabs-store'
 import type { DesktopTabsState } from '~/lib/desktop-tabs'
-import { buildPageLink, cleanTabUrl, COPY_PAGE_LINK_EVENT, stripHash, writePageLink } from '~/lib/page-link'
+import { buildPageLink, cleanTabUrl, COPY_PAGE_LINK_EVENT, stripHash, writePageLink } from '~/drive/lib/page-link'
 import { useToast } from '~/components/ui/toast'
 import { TOGGLE_FAVORITE_EVENT, useCurrentPageFavorite } from '~/components/favorites-live'
 import { setFocusPreference } from '~/lib/focus-mode'
@@ -38,7 +39,7 @@ import {
   areaInk,
   areaTint,
   pinnedNavItems,
-  homeNavItem,
+  HOME_NAV_ITEM,
   shellPageIcon,
   activeSubtabHref,
   visibleAreas,
@@ -46,8 +47,10 @@ import {
   type NavArea,
   type RoleFlags,
 } from '~/lib/nav-areas'
+import { useOpenAsk } from '~/ask/components/use-ask'
 import { useFeatureFlag } from '~/components/FeatureFlags'
 import { useAdminAttention } from '~/admin/useAdminAttention'
+import { usePaperworkCount } from '~/paperwork/usePaperworkCount'
 import { useEmailUnread } from '~/email/lib/use-email-unread'
 import { Rail } from '~/components/shell/Rail'
 import { useUpcomingMeetings } from '~/components/shell/RailUpcoming'
@@ -125,7 +128,7 @@ export function LayoutOS({
   children,
 }: LayoutOSProps) {
   const location = useLocation()
-  const showTabs = useDesktopTabs(true, tabStripHint)
+  const showTabs = useDesktopTabs(true, tabStripHint, impersonating)
   // The rail is full width or hidden, nothing in between; collapsing it
   // (button, edge, ⌘\) hides it entirely, leaving only the expand button in
   // the tab strip / page bar.
@@ -195,8 +198,7 @@ export function LayoutOS({
   const [lastAreaKey, setLastAreaKey] = useState('projects')
 
   useEffect(() => {
-    if (typeof window === 'undefined') return
-    const savedArea = window.localStorage.getItem(LAST_AREA_KEY)
+    const savedArea = readStorage(LAST_AREA_KEY)
     if (savedArea) setLastAreaKey(savedArea)
   }, [])
 
@@ -218,28 +220,32 @@ export function LayoutOS({
     isAlumni,
     isNewMember,
   }
-  // The `community` flag adds the Community area and moves Connect into it, so
-  // every nav matcher below has to be handed the same map.
+  // Every nav matcher below has to be handed the same map.
   const navFlags = {
-    community: useFeatureFlag('community'),
     'onboarding-journeys': useFeatureFlag('onboarding-journeys'),
-    'education-taskboard': useFeatureFlag('education-taskboard'),
+    'resource-hub': useFeatureFlag('resource-hub'),
+    'refer-a-partner': useFeatureFlag('refer-a-partner'),
+    expenses: useFeatureFlag('expenses'),
+    paperwork: useFeatureFlag('paperwork'),
   }
   const releaseNotesEnabled = useFeatureFlag('release-notes')
+  const askEnabled = useFeatureFlag('ask-dali')
+  const { openAsk } = useOpenAsk()
   const emailUnread = useEmailUnread(path)
   const areas = visibleAreas(roleFlags, navFlags)
   const routeArea = areaForPath(path, navFlags, roleFlags)
   const pinned = pinnedNavItems(roleFlags, navFlags)
-  const home = homeNavItem(roleFlags)
+  const home = HOME_NAV_ITEM
   const activeArea = routeArea ?? areas.find((a) => a.key === lastAreaKey) ?? areas[0]
   // Calendar, email and drive have no area of their own, so their page accent
   // follows the rail's selected mode (home keeps the default accent).
   const accentArea =
     routeArea ??
-    (['/calendar', '/email', '/drive'].some((p) => path.startsWith(p)) ? activeArea : undefined)
+    (['/calendar', '/email', '/drive', '/resource-hub'].some((p) => path.startsWith(p)) ? activeArea : undefined)
   const adminAttention = useAdminAttention(activeArea?.key === 'admin', path)
   const activeSubtabs = activeArea ? visibleSubtabs(activeArea, roleFlags) : []
   const activeHref = activeArea ? activeSubtabHref(activeArea, path) : undefined
+  const paperworkCount = usePaperworkCount(activeSubtabs.some((t) => t.href === '/paperwork'), path)
   // Nothing to switch to, so the area's sub-tabs join the pinned list.
   const singleArea = areas.length === 1
 
@@ -247,24 +253,18 @@ export function LayoutOS({
   useEffect(() => {
     if (!routeAreaKey) return
     setLastAreaKey(routeAreaKey)
-    if (typeof window !== 'undefined') window.localStorage.setItem(LAST_AREA_KEY, routeAreaKey)
+    writeStorage(LAST_AREA_KEY, routeAreaKey)
   }, [routeAreaKey])
 
   const selectArea = (area: NavArea, e: React.MouseEvent) => {
     setLastAreaKey(area.key)
-    if (typeof window !== 'undefined') window.localStorage.setItem(LAST_AREA_KEY, area.key)
+    writeStorage(LAST_AREA_KEY, area.key)
     tabClickProps({ url: area.hubPath, label: area.label }).onClick(e)
   }
 
   const initials = userInitials(user)
-  const { tasks: openTasks, items: feedItems, projectTasks, taskTotal, projectTaskTotal } = useAttentionFeed()
-  // The badge counts what the drawer says needs attention — open tasks, unread
-  // feed rows that aren't already a task, and assigned project work — so the
-  // two can't disagree.
-  const taskCount = attentionTotal(openTasks, feedItems, projectTasks, {
-    tasks: taskTotal,
-    projectTasks: projectTaskTotal,
-  })
+  const { tasks: openTasks, items: feedItems, projectTasks, totals: feedTotals } = useAttentionFeed()
+  const taskCount = attentionTotal(openTasks, feedItems, projectTasks, feedTotals)
   const upcoming = useUpcomingMeetings(true)
 
   /* ---------------- Tasks drawer (bell, top bar) ---------------- */
@@ -310,7 +310,7 @@ export function LayoutOS({
       tasks={openTasks}
       notifications={feedItems}
       projectTasks={projectTasks}
-      total={taskCount}
+      totals={feedTotals}
       singleFeed={isAlumni}
       onOpen={(url, label) => {
         closeBellPanel()
@@ -377,6 +377,7 @@ export function LayoutOS({
       activeArea={activeArea}
       activeSubtabs={activeSubtabs}
       activeHref={activeHref}
+      subtabCounts={{ '/paperwork': paperworkCount }}
       onSelectArea={selectArea}
       userMenuItems={userMenuItems}
       showWhatsNewDot={showWhatsNewDot}
@@ -527,6 +528,7 @@ export function LayoutOS({
             icon={routeArea ? undefined : shellPageIcon(path, home.href)}
             star={pageStar}
             onCopyLink={() => void copyCurrentPageLink()}
+            nav={{ flags: navFlags, roles: roleFlags }}
           />
           {showTabs && <DockedNavigationProgress />}
         </div>
@@ -558,6 +560,7 @@ export function LayoutOS({
         flags={navFlags}
         onOpen={openFromPalette}
         onOpenInDesktop={browserDesktop ? openCurrentPageInDesktop : undefined}
+        onAsk={askEnabled ? openAsk : undefined}
       />
       <OpenInDesktopRedirect />
     </div>

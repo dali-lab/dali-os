@@ -125,7 +125,7 @@ import { saveEducationEmail } from "~/education/lib/education-emails.server";
 import { prisma } from "~/lib/db.server";
 
 import { SUBMIT_ASSIGNMENT_TOOL, runSubmitAssignment } from "../submit-assignment";
-import { CHECK_IN_TO_SESSION_TOOL, runCheckInToSession } from "../check-in-to-session";
+import { runCheckInToSession } from "../check-in-to-session";
 import { GRADE_SUBMISSION_TOOL, runGradeSubmission } from "../grade-submission";
 import { GET_CERTIFICATE_TOOL, runGetCertificate } from "../get-certificate";
 import {
@@ -203,9 +203,6 @@ beforeEach(() => {
 describe("scopes", () => {
   it("submit_assignment requires mcp:write", () => {
     expect(SUBMIT_ASSIGNMENT_TOOL.requiredScope).toBe("mcp:write");
-  });
-  it("check_in_to_session requires mcp:write", () => {
-    expect(CHECK_IN_TO_SESSION_TOOL.requiredScope).toBe("mcp:write");
   });
   it("grade_submission requires mcp:write", () => {
     expect(GRADE_SUBMISSION_TOOL.requiredScope).toBe("mcp:write");
@@ -533,18 +530,20 @@ describe("read_education_page", () => {
       id: "page1",
       title: "Week 1",
       studentEditable: false,
-      content: { type: "doc", content: [] },
+      content: [{ id: "b1", type: "paragraph", props: {}, content: [], children: [] }],
     });
     const result = await runReadEducationPage(ctx(), { offeringId: "o1", pageId: "page1" });
     expect(result.id).toBe("page1");
     expect(result.title).toBe("Week 1");
-    expect(result.content).toBe('{"type":"doc","content":[]}');
+    const parsed = JSON.parse(result.content);
+    expect(Array.isArray(parsed)).toBe(true);
+    expect(parsed[0]).toMatchObject({ id: "b1", type: "paragraph" });
     expect(result.page).toMatchObject({ hasMore: false, nextCursor: null });
   });
 
   it("chunks long content and the chunks join back to the document", async () => {
     vi.mocked(isOfferingManager).mockResolvedValue(true);
-    const doc = { type: "doc", content: [{ type: "paragraph", text: "x".repeat(50) }] };
+    const doc = [{ id: "b1", type: "paragraph", props: {}, content: [], children: [], text: "x".repeat(50) }];
     vi.mocked(readMaterialPage).mockResolvedValue({
       id: "page1",
       title: "Week 1",
@@ -577,7 +576,7 @@ describe("read_education_page", () => {
       id: "page1",
       title: "Week 1",
       studentEditable: false,
-      content: { type: "doc", content: [] },
+      content: [],
     });
     await expect(
       runReadEducationPage(ctx(), { offeringId: "o1", pageId: "page1", cursor: "nope" }),
@@ -982,32 +981,6 @@ describe("manage_education_offering / new actions", () => {
     });
     expect(runOfferingAction).toHaveBeenCalled();
     expect(result).toMatchObject({ ok: true, id: "o2" });
-  });
-
-  it("rejects non-Core for invite_external_instructor", async () => {
-    vi.mocked(isCore).mockResolvedValue(false);
-    await expect(
-      runManageEducationOffering(ctx(), {
-        action: "invite_external_instructor",
-        offeringId: "o1",
-        netId: "abc123",
-        firstName: "Jane",
-        lastName: "Doe",
-      }),
-    ).rejects.toMatchObject({ name: "McpForbiddenError" });
-  });
-
-  it("invites external instructor via runOfferingAction", async () => {
-    vi.mocked(isCore).mockResolvedValue(true);
-    vi.mocked(runOfferingAction).mockResolvedValue({ ok: true, id: "o1" });
-    const result = await runManageEducationOffering(ctx(), {
-      action: "invite_external_instructor",
-      offeringId: "o1",
-      netId: "jdoe",
-      firstName: "Jane",
-      lastName: "Doe",
-    });
-    expect(result.ok).toBe(true);
   });
 
   it("rejects non-manager for set_form_binding", async () => {

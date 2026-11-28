@@ -98,19 +98,20 @@ describe("ShareDialog form variant", () => {
     expect(listed.join("|")).not.toContain("Comment");
   });
 
-  it("offers the four fill audiences in lab wording", async () => {
+  it("offers the five fill audiences in lab wording", async () => {
     stubFetch("Form");
     await mount({ fillUrl: "/forms/fill/tok" });
     await click(byLabel("General access audience"));
     const listed = options();
-    expect(listed).toHaveLength(4);
+    expect(listed).toHaveLength(5);
     expect(listed[0]).toContain("Only people you add");
     expect(listed[1]).toContain("Everyone in the lab");
     expect(listed[1]).toContain("Any lab member can fill it");
     expect(listed[2]).toContain("Anyone signed in");
     expect(listed[2]).toContain("Any account, including applicants and partners");
-    expect(listed[3]).toContain("Anyone with the link");
-    expect(listed[3]).toContain("No account needed");
+    expect(listed[3]).toContain("Partners");
+    expect(listed[4]).toContain("Anyone with the link");
+    expect(listed[4]).toContain("No account needed");
   });
 
   it("hides the general access role dropdown", async () => {
@@ -160,6 +161,35 @@ describe("ShareDialog form variant", () => {
       linkAccess: "LabMembers",
       linkPermission: "View",
     });
+  });
+});
+
+describe("ShareDialog Partners audience", () => {
+  it("offers Partners on a form, and sends it as View", async () => {
+    stubFetch("Form", "Restricted");
+    await mount({ fillUrl: "/forms/fill/tok" });
+    await click(byLabel("General access audience"));
+    const partners = [...document.querySelectorAll('[role="option"]')].find((o) => o.textContent?.startsWith("Partners"));
+    expect(partners?.textContent).toContain("Partner accounts that belong to a partner organization");
+    await click(partners);
+    expect(posts.find((p) => p.intent === "general-access")).toMatchObject({
+      linkAccess: "Partners",
+      linkPermission: "View",
+    });
+  });
+
+  it("keeps Partners listed on a form already shared that way", async () => {
+    stubFetch("Form", "Partners");
+    await mount({ fillUrl: "/forms/fill/tok" });
+    await click(byLabel("General access audience"));
+    expect(options().some((o) => o.startsWith("Partners"))).toBe(true);
+  });
+
+  it("never offers Partners on a document", async () => {
+    stubFetch("FreeForm", "LabMembers");
+    await mount();
+    await click(byLabel("General access audience"));
+    expect(options().some((o) => o.startsWith("Partners"))).toBe(false);
   });
 });
 

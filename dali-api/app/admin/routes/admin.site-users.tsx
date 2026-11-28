@@ -1,9 +1,11 @@
 import { useRef } from "react";
+import { userTextWhere } from "~/lib/person-search";
 import { Form, redirect, useLoaderData, useSearchParams, useSubmit } from "react-router";
 import type { Route } from "./+types/admin.site-users";
 import type { Prisma } from "~/generated/prisma/client";
 import { AdminSectionHeader, adminHandle } from "~/admin/adminNav";
-import { EmptyState, Pill, adminTable } from "~/admin/components/console-ui";
+import { Pill, adminTable } from "~/admin/components/console-ui";
+import { EmptyState } from "~/components/ui/EmptyState";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
@@ -18,6 +20,7 @@ import { Tooltip } from "~/components/ui/floating";
 import { PagerLinks } from "~/components/ui/Pager";
 import { offsetPage, offsetWindow, parsePageParam } from "~/lib/pagination";
 import { ImpersonateButton } from "~/admin/components/admin-shared";
+import { useImpersonateErrorToast } from "~/admin/components/useImpersonateErrorToast";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 
@@ -71,19 +74,16 @@ export function kindWhere(kind: SiteUserKind): Prisma.UserWhereInput {
 
 function searchWhere(q: string): Prisma.UserWhereInput {
   if (!q) return {};
-  const contains = { contains: q, mode: "insensitive" as const };
-  return {
-    OR: [
-      { firstName: contains },
-      { lastName: contains },
-      { name: contains },
-      { daliEmail: contains },
-      { dartmouthEmail: contains },
-      { personalEmail: contains },
-      { email: contains },
-      { netId: contains },
-    ],
-  };
+  return userTextWhere(q, [
+    "firstName",
+    "lastName",
+    "name",
+    "daliEmail",
+    "dartmouthEmail",
+    "personalEmail",
+    "email",
+    "netId",
+  ]);
 }
 
 function parseKind(raw: string | null): SiteUserKind | null {
@@ -191,6 +191,7 @@ export default function AdminSiteUsers() {
   const submit = useSubmit();
   const [, setSearchParams] = useSearchParams();
   const formRef = useRef<HTMLFormElement>(null);
+  useImpersonateErrorToast();
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Replace so the back button isn't buried under every keystroke.

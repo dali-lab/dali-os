@@ -9,7 +9,7 @@ vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
 vi.mock("~/lib/comment-events.server", () => ({ publishCommentChange: vi.fn() }));
 vi.mock("~/lib/roles", () => ({
   isCore: vi.fn(),
-  isLabMember: vi.fn(),
+  isLabMemberOrAlum: vi.fn(),
 }));
 vi.mock("~/lib/cors", () => ({
   withCors: (_req: Request, res: Response) => res,
@@ -18,6 +18,7 @@ vi.mock("~/lib/cors", () => ({
 vi.mock("~/lib/pageAccess.server", () => ({
   getPageAccess: vi.fn(),
 }));
+vi.mock("~/lib/s3.server", () => ({ isS3Configured: vi.fn(), getDownloadUrl: vi.fn() }));
 
 import { requireAuth } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
@@ -155,7 +156,7 @@ describe("live comment updates", () => {
 // ── set-anchor intent ────────────────────────────────────────────────────────
 describe("set-anchor intent", () => {
   it("allows author to set anchor on a doc comment", async () => {
-    const anchor = { from: "abc", to: "def" };
+    const anchor = { kind: "blocknote" };
     const res = (await post("set-anchor", AUTHOR_ID, { anchor })) as Response;
     expect(res.status).toBe(200);
     expect(mockPrisma.docComment.update).toHaveBeenCalledWith(
@@ -163,8 +164,13 @@ describe("set-anchor intent", () => {
     );
   });
 
+  it("rejects a legacy {from, to} anchor", async () => {
+    const res = (await post("set-anchor", AUTHOR_ID, { anchor: { from: "a", to: "b" } })) as Response;
+    expect(res.status).toBe(400);
+  });
+
   it("rejects non-author setting anchor", async () => {
-    const res = (await post("set-anchor", OTHER_ID, { anchor: { from: "a", to: "b" } })) as Response;
+    const res = (await post("set-anchor", OTHER_ID, { anchor: { kind: "blocknote" } })) as Response;
     expect(res.status).toBe(403);
   });
 
@@ -174,6 +180,29 @@ describe("set-anchor intent", () => {
     );
     const res = (await post("set-anchor", AUTHOR_ID, { anchor: {} })) as Response;
     expect(res.status).toBe(400);
+  });
+});
+
+describe("set-anchor on slide decks", () => {
+  it("accepts a slide-scoped text anchor on a deck", async () => {
+    mockPrisma.page.findUnique.mockResolvedValue({ kind: "Slides" });
+    const anchor = { kind: "blocknote", slideId: "s1", elementId: "body" };
+    const res = (await post("set-anchor", AUTHOR_ID, { anchor })) as Response;
+    expect(res.status).toBe(200);
+    expect(mockPrisma.docComment.update).toHaveBeenCalledWith(expect.objectContaining({ data: { anchor } }));
+  });
+
+  it("rejects a malformed anchor", async () => {
+    const res = (await post("set-anchor", AUTHOR_ID, { anchor: { kind: "slide" } })) as Response;
+    expect(res.status).toBe(400);
+    expect(mockPrisma.docComment.update).not.toHaveBeenCalled();
+  });
+
+  it("rejects a slide anchor on a page that is not a deck", async () => {
+    mockPrisma.page.findUnique.mockResolvedValue({ kind: "Doc" });
+    const res = (await post("set-anchor", AUTHOR_ID, { anchor: { kind: "blocknote", slideId: "s1" } })) as Response;
+    expect(res.status).toBe(400);
+    expect(mockPrisma.docComment.update).not.toHaveBeenCalled();
   });
 });
 
@@ -272,6 +301,21 @@ describe("react intent", () => {
       canComment: true,
     });
     mockPrismaTyped.docCommentReaction.upsert.mockResolvedValue({});
+    mockPrismaTyped.docCommentReaction.findMany.mockResolvedValue([{ emoji: "❤️" }]);
+  });
+
+  it("refuses with 400 when the emoji isn't an emoji", async () => {
+    const res = (await post("react", AUTHOR_ID, { emoji: "not-an-emoji" })) as Response;
+    expect(res.status).toBe(400);
+    expect(mockPrismaTyped.docCommentReaction.upsert).not.toHaveBeenCalled();
+  });
+
+  it("refuses with 409 when the comment already has the most distinct emoji", async () => {
+    const full = Array.from({ length: 20 }, (_, i) => ({ emoji: `e${i}` }));
+    mockPrismaTyped.docCommentReaction.findMany.mockResolvedValue(full);
+    const res = (await post("react", AUTHOR_ID, { emoji: "👍" })) as Response;
+    expect(res.status).toBe(409);
+    expect(mockPrismaTyped.docCommentReaction.upsert).not.toHaveBeenCalled();
   });
 
   it("upserts a reaction row for a valid emoji", async () => {

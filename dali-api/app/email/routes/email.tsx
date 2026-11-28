@@ -27,6 +27,7 @@ import { Tooltip } from "~/components/ui/floating";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { useToast } from "~/components/ui/toast";
 import { cn } from "~/lib/cn";
+import { flagCodec, usePersistedState } from "~/hooks/usePersistedState";
 import { AccountsModal, connectHref } from "~/email/components/AccountsModal";
 import { PersonalInboxConsent } from "~/email/components/PersonalInboxConsent";
 import { UnreadBadge } from "~/email/components/UnreadBadge";
@@ -49,6 +50,7 @@ export async function action({ request }: Route.ActionArgs) {
 }
 
 const RAIL_COLLAPSED_KEY = "email.railCollapsed";
+const isBoolean = (v: unknown): v is boolean => typeof v === "boolean";
 
 const FOLDER_ICONS: Record<MailFolderKey, typeof Inbox> = {
   inbox: Inbox,
@@ -80,10 +82,16 @@ export default function EmailPage() {
   const toast = useToast();
   const [accountsOpen, setAccountsOpen] = useState(false);
   const [consentOpen, setConsentOpen] = useState(false);
-  const [composing, setComposing] = useState<string | null>(null);
+  // ?compose=<address> opens a new message to that address; ?from=<address>
+  // picks the sending inbox when the viewer has it. Both are deep-link entry
+  // points (e.g. "Write email" on an applicant page).
+  const [composing, setComposing] = useState<string | null>(
+    params.get("compose") != null ? "new" : null,
+  );
+  const composeTo = params.get("compose");
   const [search, setSearch] = useState(data.ask || data.query);
   const [searching, setSearching] = useState(false);
-  const [railCollapsed, setRailCollapsed] = useState(false);
+  const [railCollapsed, setRailCollapsed] = usePersistedState(RAIL_COLLAPSED_KEY, false, isBoolean, flagCodec);
   const [readerExpanded, setReaderExpanded] = useState(false);
   // Pages past the loader's first one, kept only while the list shows the same mail.
   const [older, setOlder] = useState<{ scope: string; threads: FeedThread[]; next: FeedCursor } | null>(null);
@@ -119,12 +127,6 @@ export default function EmailPage() {
       data.accounts.map((a) => a.address),
     );
   }, [threads, data.selected, data.drafts, data.accounts]);
-
-  useEffect(() => {
-    try {
-      setRailCollapsed(window.localStorage.getItem(RAIL_COLLAPSED_KEY) === "1");
-    } catch {}
-  }, []);
 
   const expandButton = (
     <IconButton
@@ -186,14 +188,7 @@ export default function EmailPage() {
     }
   };
 
-  const toggleRail = () => {
-    const next = !railCollapsed;
-    setRailCollapsed(next);
-    try {
-      if (next) window.localStorage.setItem(RAIL_COLLAPSED_KEY, "1");
-      else window.localStorage.removeItem(RAIL_COLLAPSED_KEY);
-    } catch {}
-  };
+  const toggleRail = () => setRailCollapsed((v) => !v);
 
   useEffect(() => {
     const error = params.get("mail_error");
@@ -206,6 +201,16 @@ export default function EmailPage() {
       navigate({ search: next.toString() }, { replace: true });
     }
   }, [params, navigate, toast]);
+
+  // One-shot params: once the composer is open they'd otherwise ride along on
+  // every later navigation and reopen it on refresh.
+  useEffect(() => {
+    if (params.get("compose") == null && params.get("from") == null) return;
+    const next = new URLSearchParams(params);
+    next.delete("compose");
+    next.delete("from");
+    navigate(`?${next.toString()}`, { replace: true });
+  }, [params, navigate]);
 
   const withParams = (changes: Record<string, string | null>) => {
     const next = new URLSearchParams(params);
@@ -531,9 +536,16 @@ export default function EmailPage() {
                 <Composer
                   key={composing}
                   accounts={inboxes}
-                  accountId={openDraft?.accountId ?? data.inbox ?? connected[0]?.id ?? ""}
+                  accountId={
+                    openDraft?.accountId ??
+                    connected.find((a) => a.address.toLowerCase() === params.get("from")?.toLowerCase())?.id ??
+                    data.inbox ??
+                    connected[0]?.id ??
+                    ""
+                  }
                   threadId={null}
                   draft={openDraft}
+                  replyTo={openDraft ? undefined : composeTo ?? undefined}
                   aiEnabled={data.aiEnabled}
                   directory={directory}
                   onDone={() => setComposing(null)}

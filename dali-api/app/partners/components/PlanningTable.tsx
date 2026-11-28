@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { Tooltip } from "~/components/ui/floating";
 import { cn } from "~/lib/cn";
+import { stringSetCodec, usePersistedState } from "~/hooks/usePersistedState";
 import type { PlanningDomainRow, PlanningGapModel } from "../lib/planning-gap";
 import { SourceBar } from "./planning/SourceBar";
 import { GapPill } from "./planning/GapPill";
@@ -15,32 +16,20 @@ export function spotsLabel(renewing: number, fresh: number): string {
   return `${total} (${renewing} renewing, ${fresh} new)`;
 }
 
+const isStringSet = (v: unknown): v is Set<string> => v instanceof Set;
+
 function useOpenDomains() {
-  const [open, setOpen] = useState<Set<string>>(new Set());
-  useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(PLANNING_OPEN_KEY);
-      if (raw) {
-        const parsed: unknown = JSON.parse(raw);
-        if (Array.isArray(parsed)) setOpen(new Set(parsed.filter((v): v is string => typeof v === "string")));
-      }
-    } catch {
-      setOpen(new Set());
-    }
-  }, []);
-  const toggle = useCallback((id: string) => {
-    setOpen((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      try {
-        window.localStorage.setItem(PLANNING_OPEN_KEY, JSON.stringify([...next]));
-      } catch {
+  const [open, setOpen] = usePersistedState<Set<string>>(PLANNING_OPEN_KEY, new Set(), isStringSet, stringSetCodec);
+  const toggle = useCallback(
+    (id: string) =>
+      setOpen((prev) => {
+        const next = new Set(prev);
+        if (next.has(id)) next.delete(id);
+        else next.add(id);
         return next;
-      }
-      return next;
-    });
-  }, []);
+      }),
+    [setOpen],
+  );
   return { open, toggle };
 }
 
@@ -49,13 +38,13 @@ function DomainRow({
   scale,
   isOpen,
   onToggle,
-  onProjectClick,
+  onRowClick,
 }: {
   row: PlanningDomainRow;
   scale: number;
   isOpen: boolean;
   onToggle: () => void;
-  onProjectClick: (projectId: string) => void;
+  onRowClick: (kind: "project" | "application", refId: string) => void;
 }) {
   const hasBar = row.spots > 0 || row.intent > 0;
   return (
@@ -100,7 +89,7 @@ function DomainRow({
         </span>
       </div>
       {isOpen && row.items.length > 0 && (
-        <DomainBreakdown items={row.items} onProjectClick={onProjectClick} />
+        <DomainBreakdown items={row.items} onRowClick={onRowClick} />
       )}
     </div>
   );
@@ -109,11 +98,11 @@ function DomainRow({
 export function PlanningTable({
   model,
   noDomainNote = true,
-  onProjectClick,
+  onRowClick,
 }: {
   model: PlanningGapModel;
   noDomainNote?: boolean;
-  onProjectClick: (projectId: string) => void;
+  onRowClick: (kind: "project" | "application", refId: string) => void;
 }) {
   const { open, toggle } = useOpenDomains();
   const [emptyOpen, setEmptyOpen] = useState(false);
@@ -162,14 +151,21 @@ export function PlanningTable({
               scale={scale}
               isOpen={open.has(row.domainId)}
               onToggle={() => toggle(row.domainId)}
-              onProjectClick={onProjectClick}
+              onRowClick={onRowClick}
             />
           ))}
 
           <div className={cn(GRID, "border-t border-os-container-hi py-3 text-sm font-semibold text-foreground")}>
             <span>Total</span>
             <span className="tabular-nums">{spotsLabel(totals.renewing, totals.fresh)}</span>
-            <span className="tabular-nums">{totals.intent}</span>
+            <span className="tabular-nums">
+              {totals.intent}
+              {totals.people !== totals.intent && (
+                <span className="ml-1 text-xs font-normal text-muted-foreground">
+                  ({totals.people} {totals.people === 1 ? "person" : "people"})
+                </span>
+              )}
+            </span>
             <SourceBar
               renewing={totals.renewing}
               fresh={totals.fresh}

@@ -13,7 +13,7 @@ import {
 import { blogPostRoomName } from "~/collab/roomName";
 import { prisma } from "~/lib/db.server";
 import { isAiEnabled } from "~/lib/ai.server";
-import { DEFAULT_BLOG_COVER, blogListing } from "~/lib/blog-preview";
+import { DEFAULT_BLOG_COVER, blogListing } from "~/blog/lib/blog-preview";
 import {
   blogStatus,
   canChangeBlogAudience,
@@ -22,7 +22,7 @@ import {
   publishBlogPost,
   unpinBlogPost,
   unpublishBlogPost,
-} from "~/lib/blog-post.server";
+} from "~/blog/lib/blog-post.server";
 import { getCollabToken } from "~/lib/collab-token.server";
 import { useOsChrome } from "~/components/os-chrome";
 import { Modal, ModalHeader } from "~/components/Modal";
@@ -260,7 +260,7 @@ export default function BlogWritePage() {
           className="mr-auto inline-flex items-center gap-1.5 text-sm text-os-grey hover:text-foreground"
         >
           <ArrowLeft className="h-4 w-4" />
-          The Scoop
+          Everything DALI
         </Link>
         <span className="text-sm text-os-grey">{SYNC_LABEL[sync]}</span>
         <BlogStatusPill status={post.status} />

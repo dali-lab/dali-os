@@ -7,6 +7,7 @@
 // `.status`) and the dispatcher does the rest.
 
 import type { JsonSchema } from "~/lib/mcp-input";
+import type { FeatureFlagKey } from "~/lib/feature-flags";
 
 export type McpScope = "mcp:read" | "mcp:write" | "mcp:admin";
 
@@ -34,9 +35,7 @@ export type McpToolDef = {
 export type McpTool = {
   def: McpToolDef;
   run: (ctx: McpCtx, args: Record<string, unknown>) => Promise<unknown>;
-  /** If set, this entry is a deprecated alias of another tool (kept callable,
-   *  hidden from tools/list). Used when faceting renames an existing tool. */
-  aliasOf?: string;
+  featureFlag?: FeatureFlagKey;
 };
 
 // ─── Errors ──────────────────────────────────────────────────────────────────
@@ -72,6 +71,11 @@ import { FACETED_TOOLS } from "./tools/faceted";
 import { PERSONAL_TOOLS } from "./tools/personal";
 import { JOURNEYS_TOOLS } from "./tools/journeys";
 import { COMMUNITY_TOOLS } from "./tools/community";
+import { HELP_TOOLS } from "./tools/help";
+import { CORE_MILESTONE_TOOLS } from "./tools/core-milestones";
+import { RESOURCE_HUB_TOOLS } from "./tools/resource-hub";
+import { EXPENSES_TOOLS } from "./tools/expenses";
+import { EMAIL_TOOLS } from "./tools/email";
 
 export const REGISTRY_TOOLS: McpTool[] = [
   ...BASE_TOOLS,
@@ -89,6 +93,11 @@ export const REGISTRY_TOOLS: McpTool[] = [
   ...PERSONAL_TOOLS,
   ...JOURNEYS_TOOLS,
   ...COMMUNITY_TOOLS,
+  ...HELP_TOOLS,
+  ...CORE_MILESTONE_TOOLS,
+  ...RESOURCE_HUB_TOOLS,
+  ...EXPENSES_TOOLS,
+  ...EMAIL_TOOLS,
 ];
 
 const BY_NAME = new Map<string, McpTool>(REGISTRY_TOOLS.map((t) => [t.def.name, t]));
@@ -97,7 +106,6 @@ export function findRegistryTool(name: string): McpTool | undefined {
   return BY_NAME.get(name);
 }
 
-/** Tool defs advertised in tools/list — registry tools minus deprecated aliases. */
 export function registryToolDefs(): McpToolDef[] {
-  return REGISTRY_TOOLS.filter((t) => !t.aliasOf).map((t) => t.def);
+  return REGISTRY_TOOLS.map((t) => t.def);
 }

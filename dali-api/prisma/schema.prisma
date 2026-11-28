@@ -21,6 +21,14 @@ enum MembershipStatus {
 model User {
   // unique identifier
   id String @id @default(cuid())
+  slidePresentations SlidePresentation[]
+  hostedCommunityEvents CommunityEvent[]     @relation("CommunityEventHost")
+  communityEventRsvps   CommunityEventRsvp[]
+  slidePollVotes     SlidePollVote[]
+  slideTemplates     SlideTemplate[]
+  expensesSubmitted  Expense[]     @relation("ExpenseSubmitter")
+  expensesApproved   Expense[]     @relation("ExpenseApprover")
+  expenseCards       ExpenseCard[] @relation("ExpenseCardOwner")
 
   // Term-by-term PI assignments, and applications this person is PI of.
   piProjectTerms        ProjectTerm[]        @relation("ProjectTermPi")
@@ -41,6 +49,9 @@ model User {
   // Personal (non-Dartmouth) email. Used by alumni post-grad after
   // @dali.dartmouth.edu revocation and as the magic-link target for partners.
   personalEmail  String? @unique
+  // The address this person prefers to be reached at ("Primary" on the
+  // profile). One of the emails above; display/contact only, never auth.
+  preferredEmail String?
   // Slack user id (e.g. "U0123ABCD"), populated by a daliEmail → Slack
   // lookup (see slack-client.lookupSlackUserByEmail in the reminders
   // follow-up). Nullable: a user with no resolved Slack id silently skips
@@ -127,18 +138,34 @@ model User {
   photoUrl            String?
   // Bio stored as a collab doc reference for rich formatting + @mentions.
   bioDocId            String?
+  // Legacy single major, kept in sync from majors until a follow-up drops it.
   major               String?
+  majors              String[]  @default([])
   hometown            String?
   // Where the person lives now ("Based in" on the profile). Free text; the
   // coordinates are geocoded from it on save (app/lib/geocode.server.ts) and
-  // place the person on the Connect map. Null coordinates = no pin.
+  // place the person on the Community map. Null coordinates = no pin.
   currentLocation     String?
   currentLocationLat  Float?
   currentLocationLng  Float?
+  currentLocationCity String?
+  currentLocationRegion String?
+  currentLocationCountry String?
+  currentLocationGeonameId Int?
   // "I'm open to" on the alumni Home. Off hides the matching request button
   // on this person's profile and refuses new requests.
   openToCoffeeChats   Boolean   @default(true)
   openToResumeReviews Boolean   @default(false)
+  openToPortfolioReviews Boolean @default(false)
+  openToPartnerReferrals Boolean @default(false)
+  openToMentoring     Boolean   @default(false)
+  openToSpeaking      Boolean   @default(false)
+  // Short topics alumni are happy to be asked about, and a line on life outside
+  // work. Both show on the alumni profile.
+  askMeAbout          String[]  @default([])
+  outsideOfWork       String?
+  // Set when an alumnus finishes the first-login profile flow (alumni-onboarding).
+  alumniOnboardedAt   DateTime?
   linkedinUrl         String?
   // The member's current resume (PDF). Private: the member and admins only,
   // served through /api/members/:id/resume, never api/upload/url.
@@ -183,6 +210,10 @@ model User {
   // say" choice on the form). Stored as the selected label.
   ethnicity           String?
   dietaryRestrictions String?
+  // Alumni onboarding extras: minors alongside `major`, and an "ask me about"
+  // conversation-starter for the profile.
+  minors              String[]  @default([])
+  funFact             String?
 
   // Manual onboarding step tracking: Figma can't be invited via API, so an admin
   // marks the member as invited to the DALI Figma from the onboarding board.
@@ -198,6 +229,8 @@ model User {
   presenceAway Boolean   @default(false)
 
   desktopHintDismissedAt DateTime?
+  // Apple adds are known from WalletPassRegistration; Google reports none, so this marks the save link being issued.
+  googleWalletSavedAt    DateTime?
 
   // ─── Notification digests ────────────────────────────────────────────────
   // The ET hour this member's daily and weekly digests go out. Null = the
@@ -219,6 +252,7 @@ model User {
   accounts                      Account[]
   passkeys                      Passkey[]
   emails                        UserEmail[]
+  alumniInvites                 AlumniInvite[]
   rubricVersions                RubricVersion[]
   authoredSigningVersions       SigningDocumentVersion[]       @relation("SigningVersionAuthor")
   signingSignatures             SigningSignature[]             @relation("SigningSigner")
@@ -272,6 +306,7 @@ model User {
   formsCreated          Form[]
   formVersions          FormVersion[]
   formSubmissions       FormSubmission[]
+  formSubmissionsEntered FormSubmission[] @relation("FormSubmissionEnteredBy")
   formBindingsSet       StaffingCycleFormBinding[]
 
   // ─── Phase 1: education back-relations ────────────────────────────────────
@@ -347,6 +382,12 @@ model User {
   feedbackReactions FeedbackReaction[]
   feedbackComments  FeedbackComment[]
 
+  // ─── Community opportunities ──────────────────────────────────────────────
+  opportunityPosts     OpportunityPost[]
+  opportunityReactions OpportunityReaction[]
+  opportunityComments  OpportunityComment[]
+  opportunityResponses OpportunityResponse[]
+
   // ─── Community gallery ────────────────────────────────────────────────────
   galleryPosts     GalleryPost[]     @relation("GalleryPostAuthor")
   galleryHidden    GalleryPost[]     @relation("GalleryPostHider")
@@ -358,8 +399,11 @@ model User {
   // ─── Page documentation (per-page guides) ─────────────────────────────────
   pageDocsMaintained PageDoc[]  @relation("PageDocMaintainer")
   blogPosts          BlogPost[]
+  blogReactions      BlogReaction[]
+  blogComments       BlogComment[]
   pageDocsCreated    PageDoc[]  @relation("PageDocCreatedBy")
   pageDocsLastEdited PageDoc[]  @relation("PageDocLastEditedBy")
+  resourceHubPages   ResourceHubPage[]
 
   // ─── Payroll: Reconcile back-relation ─────────────────────────────────────
   timesheetImports     TimesheetImport[]
@@ -372,6 +416,10 @@ model User {
   // ─── Easter-egg games ─────────────────────────────────────────────────────
   tetrisScore TetrisScore?
   dinoScore   DinoScore?
+  tunnelScore TunnelScore?
+  tunnelRuns  TunnelRun[]
+  pixelAvatar PixelAvatar?
+  alumniChatMessages AlumniChatMessage[]
 
   // ─── Onboarding journeys ──────────────────────────────────────────────────
   journeysCreated       OnboardingJourney[]
@@ -379,6 +427,7 @@ model User {
   journeyProgress       OnboardingJourneyProgress[]
   labSubmissions        OnboardingLabSubmission[]       @relation("LabSubmissionLearner")
   labReviews            OnboardingLabSubmission[]       @relation("LabSubmissionReviewer")
+  planningNotesEdited   PlanningNote[]
 }
 
 // A DALI lab member. userId is optional because a member may be known (e.g. via daliEmail)
@@ -853,6 +902,7 @@ model Domain {
 
   applicationCycles     DomainApplicationCycle[]
   domainLeadAssignments DomainLeadAssignment[]
+  resourceHubPage       ResourceHubPage?
   cycleReviewers        CycleReviewer[]
   cycleInterviewers     CycleInterviewer[]
   delibsSessions        DelibsSession[]
@@ -871,7 +921,6 @@ model Domain {
   partnerApplicationDomains PartnerApplicationDomain[]
   projects                  ProjectDomain[]
   projectScopes             ProjectDomainScope[]
-  coreMilestones            CoreMilestoneDomain[]
   onboardingJourneys        OnboardingJourney[]
 }
 
@@ -1105,7 +1154,7 @@ enum AssignmentStatus {
 
 // MemberRole enum dropped in Phase 2. Admin → AdminMembership row;
 // HiringLead → CoreAssignment row with leadTitle="Hiring Lead". See
-// V0_PHASE2_PLAN.md M3 backfill.
+// specs/archive/V0_PHASE2_PLAN.md M3 backfill.
 
 model InterviewAssignment {
   id        String   @id @default(cuid())
@@ -1487,6 +1536,14 @@ model ProjectFile {
   comments  DocComment[]
   taskLinks TaskFileLink[]
 
+  // Per-file sharing, mirroring Page: named grants plus a General access row.
+  // Both are additive on top of the access the file inherits from its folder,
+  // project or Lab, never a downgrade. Link access never grants FullAccess and
+  // is never Public (files have no signed-out download path).
+  linkAccess     LinkAccess      @default(Restricted)
+  linkPermission SharePermission @default(View)
+  shares         FileShare[]
+
   @@index([projectId, archivedAt])
   @@index([folderPageId])
   @@index([workspaceType, workspaceId, archivedAt])
@@ -1582,6 +1639,7 @@ model DocComment {
 
   @@index([targetType, targetId, createdAt])
   @@index([parentId])
+  @@index([fileId])
 }
 
 // Per-user emoji reactions on a DocComment. Toggle semantics: upsert on add,
@@ -1648,6 +1706,95 @@ model FeedbackComment {
   @@index([postId, createdAt])
 }
 
+// ─── Community opportunities ─────────────────────────────────────────────────
+// The /community/opportunities feed. A null author is a DALI post.
+model OpportunityPost {
+  id                String              @id @default(cuid())
+  kind              OpportunityPostKind
+  authorId          String?
+  body              String
+  topic             String?
+  jobUrl            String?
+  companyName       String?
+  companyDomain     String?
+  logoKey           String?
+  blockColor        String?
+  role              String?
+  location          String?
+  jobType           String?
+  willRefer         Boolean             @default(false)
+  imageKey          String?
+  // Loose ref to PartnerReferral.id; unique so a shipped referral posts once.
+  partnerReferralId String?             @unique
+  stillOpenAskedAt  DateTime?
+  confirmedOpenAt   DateTime?
+  linkCheckedAt     DateTime?
+  closedAt          DateTime?
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+
+  author    User?                 @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  reactions OpportunityReaction[]
+  comments  OpportunityComment[]
+  responses OpportunityResponse[]
+
+  @@index([createdAt])
+  @@index([authorId])
+}
+
+enum OpportunityPostKind {
+  Job
+  ChatAsk
+  DaliUpdate
+}
+
+model OpportunityReaction {
+  id        String   @id @default(cuid())
+  postId    String
+  userId    String
+  emoji     String   @db.VarChar(64)
+  createdAt DateTime @default(now())
+
+  post OpportunityPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, userId, emoji])
+  @@index([postId])
+}
+
+model OpportunityComment {
+  id        String   @id @default(cuid())
+  postId    String
+  authorId  String
+  body      String
+  createdAt DateTime @default(now())
+
+  post   OpportunityPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author User            @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([postId])
+}
+
+model OpportunityResponse {
+  id        String                  @id @default(cuid())
+  postId    String
+  userId    String
+  kind      OpportunityResponseKind
+  note      String?
+  createdAt DateTime                @default(now())
+
+  post OpportunityPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, userId, kind])
+  @@index([postId])
+}
+
+enum OpportunityResponseKind {
+  Interested
+  ChatOffer
+}
+
 // One photo in the Community gallery. A bulk upload makes one post per photo.
 // width/height/color are read in the browser at upload so the masonry can
 // reserve each tile's space (and paint its placeholder) before the image loads.
@@ -1672,6 +1819,10 @@ model GalleryPost {
   hiddenAt   DateTime?
   hiddenById String?
   createdAt  DateTime  @default(now())
+  // From the photo's EXIF, or set by the poster. Null when neither said.
+  takenAt    DateTime?
+  // takenAt, else createdAt: what the feed sorts on.
+  feedAt     DateTime  @default(now())
 
   author    User              @relation("GalleryPostAuthor", fields: [authorId], references: [id], onDelete: Cascade)
   hiddenBy  User?             @relation("GalleryPostHider", fields: [hiddenById], references: [id], onDelete: SetNull)
@@ -1681,6 +1832,7 @@ model GalleryPost {
 
   @@index([createdAt])
   @@index([authorId, createdAt])
+  @@index([feedAt])
 }
 
 model GalleryReaction {
@@ -1759,13 +1911,10 @@ model PageDoc {
   id       String  @id @default(cuid())
   pageKey  String  @unique
   title    String
-  // ProseMirror JSON. Null until the maintainer writes the guide.
+  // Retired: no longer read or written; content lives in sections.
   body     Json?
-  // S3 key of the uploaded walkthrough video (read via presigned URL). Null =
-  // no video yet. Kept in sync with sections[0].videoKey for older clients.
   videoKey String?
-  // Ordered sidebar sections: [{ id, title, body, videoKey }, ...]. Null =
-  // legacy single-body docs (API synthesizes an Overview from body/videoKey).
+  // Ordered sidebar sections: [{ id, title, body, videoKey }, ...].
   sections Json?
 
   maintainerId   String?
@@ -1790,7 +1939,7 @@ enum OAuthProvider {
 }
 
 // Phase 2: collapsed to `member` only. MCP clients are members-only (per
-// V0_PLAN.md Q18). The `dartmouth` and `partner` values were never used in
+// specs/archive/V0_PLAN.md Q18). The `dartmouth` and `partner` values were never used in
 // production — first-party login (/auth/callback/*) doesn't go through this
 // type, and the OAuth provider surface (/oauth/*) is MCP-only.
 enum OAuthAccountType {
@@ -1807,10 +1956,8 @@ model OAuthSession {
   // oAuth params preserved across IDP redirect
   redirectUri String
   state       String
-  provider    OAuthProvider
-  // Optional. Set when the OAuthClient row pins a single accountType
-  // (e.g. MCP clients require "member"). Null = any accountType is OK
-  // for this session, decided by the callback's domain branch.
+  // Retired: no longer read or written.
+  provider    OAuthProvider?
   accountType OAuthAccountType?
 
   // set after IDP authenticates user
@@ -1818,7 +1965,6 @@ model OAuthSession {
   authorizationCode String? @unique
   exchanged         Boolean @default(false)
 
-  // for chained Google → CAS account linking
   linkUserId String?
 
   // MCP foundation track: the OAuthClient that initiated this authorization
@@ -1835,7 +1981,7 @@ model OAuthSession {
 }
 
 // Single-credential session record backing both browser cookie logins and
-// OAuth-issued (MCP) sessions. See SESSION_AUTH_PLAN.md for design.
+// OAuth-issued (MCP) sessions. See specs/archive/SESSION_AUTH_PLAN.md for design.
 //
 // The PK `id` stores SHA-256(raw) so a DB read leak does not surface live
 // credentials. The raw id is what travels in the __dali_sid cookie or in
@@ -1976,6 +2122,21 @@ model UserEmail {
   verifiedAt DateTime?
 
   createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+// One-time sign-in link sent to an alumnus. Only the sha256 of the token is stored.
+model AlumniInvite {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  sentTo    String
+  batch     String?
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
 
   @@index([userId])
 }
@@ -2155,6 +2316,7 @@ model AiUsage {
   userId       String
   day          String // UTC date "YYYY-MM-DD"
   count        Int    @default(0)
+  askCount     Int    @default(0)
   inputTokens  Int    @default(0)
   outputTokens Int    @default(0)
 
@@ -2195,6 +2357,70 @@ model DinoScore {
   achievedAt DateTime @default(now())
 
   @@index([score])
+}
+
+// A member's best run down the tunnel on the week 10 (Technigala) home scene.
+// Same shape and trust as DinoScore.
+model TunnelScore {
+  userId     String   @id
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  score      Int
+  achievedAt DateTime @default(now())
+
+  @@index([score])
+}
+
+// Every finished or abandoned tunnel run, for Admin > Insights > Games. The
+// board reads TunnelScore; this is the log behind it. Browser-reported, like
+// the score. durationMs and obstacle are null for runs from clients that
+// predate the log.
+model TunnelRun {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  score      Int
+  durationMs Int?
+  // "fall" or "quit"
+  endedBy    String   @default("fall")
+  // The course piece fallen through: "gap", "strip", "holes" or "spiral".
+  obstacle   String?
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([userId])
+}
+
+// The pixel avatar an alumnus builds in the alumni onboarding game, plus the
+// state of Tim's profile quest. One avatar per user; the parts are keys into
+// the option catalogs in app/components/alumni-game/pixel-avatar.ts, stored as
+// strings so new art drops in without a migration.
+model PixelAvatar {
+  userId           String    @id
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  skinTone         String
+  eyeColor         String    @default("brown")
+  hairColor        String    @default("black")
+  hairstyle        String
+  questAcceptedAt  DateTime?
+  questCompletedAt DateTime?
+  // Quest steps that confirm existing data (name, email, DALI history, the
+  // open-to toggles) rather than filling a column; the step keys land here.
+  confirmedFields  String[]  @default([])
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+}
+
+// The persisted transcript of Tim's profile-quest chat, so reopening the
+// phone shows the conversation where it left off. `from` is "tim" or "you".
+model AlumniChatMessage {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  from      String
+  text      String
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
 }
 
 // A browser- or desktop-captured recording for a collaborative document (any
@@ -2888,6 +3114,8 @@ model ScheduledMeeting {
 
   @@index([iCalUID])
   @@index([notebookId])
+  @@index([organizerId])
+  @@index([projectId])
 }
 
 // A PageShare a meeting justifies on its notebook, so uninviting removes
@@ -3045,6 +3273,7 @@ model TimeEntry {
   @@unique([sourceEventId, userId])
   @@index([userId, date])
   @@index([userId, assignmentType])
+  @@index([projectId])
 }
 
 enum TimeEntrySource {
@@ -3148,6 +3377,8 @@ model Notification {
   @@index([recipientUserId, createdAt])
   @@index([interviewAssignmentId])
   @@index([announcementId])
+  @@index([scheduledMeetingId])
+  @@index([formId])
 }
 
 enum NotificationKind {
@@ -3437,13 +3668,14 @@ model CourseOffering {
 // and the auth-side foundation from `dali-os-mcp.md`. Phase 2 (destructive
 // refactor) runs separately after the live 2026-S cycle closes.
 //
-// See V0_PLAN.md for the locked decisions, deploy sequencing, and the
+// See specs/archive/V0_PLAN.md for the locked decisions, deploy sequencing, and the
 // Phase 2 column-drop / FK-rename plan.
 
 // ─── Term ────────────────────────────────────────────────────────────────────
 
 model Term {
   id        String   @id @default(cuid())
+  expenses  Expense[]
   code      String   @unique // "26S", "27F", etc.
   year      Int
   season    Season
@@ -3481,6 +3713,8 @@ model Term {
   courseOfferings       CourseOffering[]
   projectChartStrings   ProjectChartString[]
   mentorshipForms       MentorshipTermForm[]
+  coreMilestones        CoreMilestone[]
+  maintenanceStarts     ProjectMaintenance[]
 
   @@index([sortKey])
 }
@@ -3752,27 +3986,30 @@ model CoreAssignment {
 
 // ─── Core milestones (/core/milestones) ──────────────────────────────────────
 
-// Core's playbook for running a term: what has to happen in which week. Keyed
-// by season rather than by Term because the playbook repeats every year, and
-// some of it only exists in certain terms (hiring runs in Fall and Spring).
+enum CoreMilestoneKind {
+  Milestone
+  Plan
+}
+
+// Core's term plan: milestones (lab-wide goals) and plan items (things to do)
+// per week of one term. Week 0 is the lead-up before the term starts.
 model CoreMilestone {
-  id        String   @id @default(cuid())
-  season    Season
-  // 1-10 are the weeks of the term; 0 is the lead-up before it starts.
+  id        String            @id @default(cuid())
+  termId    String
   week      Int
+  kind      CoreMilestoneKind @default(Milestone)
   title     String
-  detail    String?
-  // Order within its week's column; ties fall back to createdAt.
-  position  Int      @default(0)
-  pinned    Boolean  @default(false)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  notes     String?
+  // Order within its week and kind; ties fall back to createdAt.
+  position  Int               @default(0)
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
 
-  owners  CoreMilestoneOwner[]
-  // No rows means the milestone is for the whole lab.
-  domains CoreMilestoneDomain[]
+  term Term @relation(fields: [termId], references: [id], onDelete: Cascade)
+  // No owners means the item is for the whole lab.
+  owners CoreMilestoneOwner[]
 
-  @@index([season, week])
+  @@index([termId, week, kind])
 }
 
 model CoreMilestoneOwner {
@@ -3784,17 +4021,6 @@ model CoreMilestoneOwner {
 
   @@id([milestoneId, userId])
   @@index([userId])
-}
-
-model CoreMilestoneDomain {
-  milestoneId String
-  domainId    String
-
-  milestone CoreMilestone @relation(fields: [milestoneId], references: [id], onDelete: Cascade)
-  domain    Domain        @relation(fields: [domainId], references: [id], onDelete: Cascade)
-
-  @@id([milestoneId, domainId])
-  @@index([domainId])
 }
 
 // Authority to teach a specific education offering in a specific term.
@@ -3885,6 +4111,7 @@ enum AssignmentType {
 
 model Project {
   id            String  @id @default(cuid())
+  expenses      Expense[]
   name          String
   // Short plain-text blurb shown at the top of the project detail page.
   // Rich/long-form content lives in the collab overview page instead.
@@ -3908,6 +4135,7 @@ model Project {
   // earliest term in `projectTerms` (by Term.sortKey), not stored.
   termCount      Int           @default(1)
   status         ProjectStatus @default(Active)
+  kind           ProjectKind   @default(Standard)
 
   // Core-only opt-out: hides the Record button and all three "Record this
   // meeting?" prompts for this project's meetings.
@@ -4018,6 +4246,9 @@ model Project {
   assignments       ProjectAssignment[]
   mailAccounts      MailAccount[]
   roleRequests      ProjectRoleRequest[]
+  planningNote      PlanningNote?
+  maintenancePlans  ProjectMaintenance[]
+  returnApplications PartnerApplication[] @relation("PartnerApplicationContinues")
   mentorshipPairs   MentorshipPair[]
   externalMentors   ExternalMentor[]
   epics             Epic[]
@@ -4200,6 +4431,11 @@ model ProjectDomainScope {
   @@index([projectId])
   @@index([domainId])
   @@index([termId])
+}
+
+enum ProjectKind {
+  Standard
+  CoreBoard
 }
 
 enum ProjectStatus {
@@ -4483,6 +4719,7 @@ model Task {
 
   @@unique([githubRepo, githubIssueNumber], name: "task_github_issue_unique")
   @@index([projectId])
+  @@index([epicId])
   @@index([storyId])
   @@index([sourceRecordingId])
 }
@@ -4555,6 +4792,7 @@ model TaskAssignee {
   user User @relation(fields: [userId], references: [id])
 
   @@id([taskId, userId])
+  @@index([userId])
 }
 
 model TaskComment {
@@ -5198,6 +5436,7 @@ model Form {
   // Shares its id with the Page (kind Form) that carries placement, title,
   // and access. Create both through createForm() in form-page.server.ts.
   id        String   @id @default(cuid())
+  banners   Banner[]
   page      Page     @relation("FormPage", fields: [id], references: [id], onDelete: Cascade)
   // Mirrored on Page.title until the cleanup PR drops this column.
   name      String
@@ -5279,12 +5518,16 @@ model Form {
   draftQuestions Json?
   draftIntro     String?
 
+  // Extra columns on the Results table, in order: ["member:hiredRoles", ...].
+  responseColumns Json?
+
   versions      FormVersion[]
   submissions   FormSubmission[]
   notifications Notification[]
   cycleBindings StaffingCycleFormBinding[]
 
   partnerApplicationBindings          PartnerApplicationFormBinding[]
+  onboardingProfileBindings           OnboardingProfileFormBinding[]
   partnerSurveyBindings               PartnerSurveyFormBinding[]
   educationOfferingsAsApplicationForm EducationOffering[]             @relation("EducationOfferingApplicationForm")
   educationBindings                   EducationFormBinding[]          @relation("EducationFormBindings")
@@ -5333,6 +5576,8 @@ model FormVersion {
   hiringDomainApplicationsAsChallenge DomainApplication[] @relation("DomainApplicationChallengeForm")
   hiringDomainApplicationsAsContinued DomainApplication[] @relation("DomainApplicationContinuedInterestForm")
 
+  staffingCycleBindings StaffingCycleFormBinding[] @relation("StaffingBindingVersion")
+
   @@unique([formId, versionNumber])
   @@index([formId, versionNumber])
 }
@@ -5356,6 +5601,11 @@ model FormSubmission {
   // Null for public/external submissions (no authenticated user).
   userId String?
   user   User?   @relation(fields: [userId], references: [id])
+
+  // A staffing manager who added this response for the member; null when the
+  // member submitted it themselves.
+  enteredById String?
+  enteredBy   User?   @relation("FormSubmissionEnteredBy", fields: [enteredById], references: [id], onDelete: SetNull)
 
   // Captured only for public submissions; null for internal ones.
   submitterName  String?
@@ -5416,6 +5666,12 @@ model StaffingCycleFormBinding {
   staffingCycleId String
   slot            String
   formId          String
+  // The form version this binding collects, pinned to the form's latest
+  // version at bind time. Two cycles may hold the same form when their pinned
+  // versions differ (only the one pinning the latest version receives fills).
+  // Null (version deleted, or a pre-pinning row the backfill missed) is
+  // treated as the latest version.
+  formVersionId   String?
   updatedAt       DateTime @updatedAt
   updatedById     String
 
@@ -5437,10 +5693,12 @@ model StaffingCycleFormBinding {
 
   staffingCycle StaffingCycle @relation(fields: [staffingCycleId], references: [id], onDelete: Cascade)
   form          Form          @relation(fields: [formId], references: [id], onDelete: Cascade)
+  formVersion   FormVersion?  @relation("StaffingBindingVersion", fields: [formVersionId], references: [id], onDelete: SetNull)
   updatedBy     User          @relation(fields: [updatedById], references: [id])
 
   @@unique([staffingCycleId, slot])
   @@index([formId])
+  @@index([formVersionId])
 }
 
 model EssentialityForm {
@@ -5659,6 +5917,7 @@ model Page {
   form      Form?      @relation("FormPage")
   // Set only when kind == Slides: the deck body sharing this page's id.
   slideDeck SlideDeck?
+  slidePresentation SlidePresentation?
 
   // Pinned to the top of the project's Documents block. Timestamp so pins can
   // be ordered most-recent-first. Null = not pinned. (Distinct from the
@@ -5773,6 +6032,7 @@ model Page {
   @@unique([defaultMeetingNoteFor])
   @@index([workspaceType, workspaceId, parentPageId])
   @@index([archivedAt])
+  @@index([parentPageId])
   // Trigram index behind the typo-tolerant title match in doc-search.server.ts
   // (`query <% "title"`). Ordinary exact/substring title search still uses the
   // plain ILIKE path.
@@ -5842,6 +6102,23 @@ model PageShare {
   meetingGrants MeetingShareGrant[]
 
   @@unique([pageId, principalType, principalId])
+  @@index([principalType, principalId])
+}
+
+// A named grant on one uploaded file: the file counterpart of PageShare.
+model FileShare {
+  id            String             @id @default(cuid())
+  fileId        String
+  principalType SharePrincipalType
+  // User.id or GroupDefinition.id, dispatched by principalType.
+  principalId   String
+  permission    SharePermission    @default(View)
+  createdById   String
+  createdAt     DateTime           @default(now())
+
+  file ProjectFile @relation(fields: [fileId], references: [id], onDelete: Cascade)
+
+  @@unique([fileId, principalType, principalId])
   @@index([principalType, principalId])
 }
 
@@ -5923,6 +6200,8 @@ enum LinkAccess {
   // Any authenticated account, including partner, applicant, and non-member
   // Dartmouth users. Added for forms (the old "SignedIn" fill audience).
   SignedIn
+  // Any signed-in partner account with a current org membership.
+  Partners
   Public
 }
 
@@ -6147,7 +6426,7 @@ model FeatureFlag {
   createdAt DateTime @default(now())
 }
 
-// ─── Activities — time-boxed "mode" layer (specs/activities.md) ───────────────
+// ─── Activities — time-boxed "mode" layer (specs/archive/activities.md) ───────────────
 // A generic, term-scoped, audience-targeted experience that changes what the
 // site shows for assigned members during a window, then auto-reverts. The
 // mechanic (Activity.kind) is registry-validated in app code (app/lib/
@@ -6648,7 +6927,7 @@ enum TokenPurpose {
 // one-time handoff code that /auth/handoff redeems into a fresh webview cookie
 // session. All codes are SHA-256 hashed at rest (same scheme as Session.id and
 // OneTimeToken.tokenHash); raw values exist only in transit. See
-// TAURI_DESKTOP_PLAN.md.
+// specs/archive/TAURI_DESKTOP_PLAN.md.
 model DevicePairing {
   id String @id @default(cuid())
 
@@ -6765,7 +7044,7 @@ enum EmailSendPurpose {
 // A best-effort inline drain runs right after enqueue for low latency; the
 // single-leased outbound-drain job sweeps the rest, retrying with backoff,
 // respecting per-sender daily caps, and dead-lettering what it can't deliver.
-// See specs/communication-idempotency.md.
+// See specs/archive/communication-idempotency.md.
 model OutboundMessage {
   id      String @id @default(cuid())
   // "email" | "slack_dm" | "slack_channel"
@@ -6947,6 +7226,9 @@ model PartnerApplication {
   // Set when status moves to Accepted and a Project is spun up. Loose ref to
   // Project.id; no relation to avoid a Project→PartnerApplication cycle.
   resultingProjectId String?
+  // Set when this application is a past project coming back: promotion
+  // reopens that project for the target terms instead of creating a new one.
+  continuesProjectId String?
   // The partner's answers to the lab-configured application form (see
   // PartnerApplicationFormBinding), captured at submit time. Null when no
   // form was bound when they applied. SetNull because deleting the Form
@@ -6966,12 +7248,15 @@ model PartnerApplication {
   activities       PartnerActivity[]
   meetingRequests  PartnerMeetingRequest[]
   invoices         PartnerInvoice[]
+  planningNote     PlanningNote?
+  continuesProject Project?                       @relation("PartnerApplicationContinues", fields: [continuesProjectId], references: [id], onDelete: SetNull)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([partnerOrgId])
   @@index([applicantContactId])
+  @@index([continuesProjectId])
   @@index([stage, position])
   @@index([lastActivityAt])
 }
@@ -7091,6 +7376,10 @@ model PartnerCrmSettings {
   // interview. Empty = every active Core member.
   interviewPanelUserIds String[] @default([])
   staleDays             Int      @default(14)
+  // Price per term for each maintenance tier; null = not set yet.
+  maintenanceHostingCents Int?
+  maintenanceMildCents    Int?
+  maintenanceMediumCents  Int?
   updatedAt             DateTime @updatedAt
 }
 
@@ -7221,6 +7510,10 @@ model PartnerReferral {
   // Full Pitch only: the referrer's own pitch for the partner.
   pitchBody          String?
 
+  // The application this referral led to, set by Partner Relations. Loose ref
+  // to PartnerApplication.id, like PartnerApplication.resultingProjectId.
+  partnerApplicationId String?
+
   // Partner Relations working notes + "we've reached out" marker.
   coreNotes          String?
   reachedOutAt       DateTime?
@@ -7230,6 +7523,7 @@ model PartnerReferral {
   @@index([createdAt])
   @@index([referredByUserId])
   @@index([tier])
+  @@index([partnerApplicationId])
 }
 
 enum PartnerReferralTier {
@@ -7257,6 +7551,19 @@ model PartnerApplicationFormBinding {
   id          String   @id @default(cuid())
   formId      String
   // Loose ref to User.id (same convention as PartnerInvite.invitedByUserId).
+  updatedById String?
+  updatedAt   DateTime @updatedAt
+
+  form Form @relation(fields: [formId], references: [id], onDelete: Cascade)
+
+  @@index([formId])
+}
+
+// The new-member profile form filled at /onboarding. At most one row,
+// app-enforced, set from Hiring → Onboarding.
+model OnboardingProfileFormBinding {
+  id          String   @id @default(cuid())
+  formId      String
   updatedById String?
   updatedAt   DateTime @updatedAt
 
@@ -7782,11 +8089,62 @@ model BlogPost {
   authorId String
   author   User   @relation(fields: [authorId], references: [id], onDelete: Cascade)
 
+  reactions BlogReaction[]
+  comments  BlogComment[]
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([publishedAt])
   @@index([authorId])
+}
+
+// A Resource Hub page: a card on /resource-hub that opens a blank canvas its
+// owners lay out with the editor's "/" blocks. Created from the hub's Add
+// button; a draft until published. Owned by the creator and, when set, the
+// leads of `domainId`. The body is the collab room `resourceHub:{id}:body`,
+// synced back to contentJson (see COLLAB_SOURCES).
+model ResourceHubPage {
+  id          String    @id @default(cuid())
+  title       String    @default("Untitled hub")
+  coverUrl    String?
+  publishedAt DateTime?
+  contentJson Json?
+  domainId    String?   @unique
+  domain      Domain?   @relation(fields: [domainId], references: [id], onDelete: SetNull)
+  createdById String?
+  createdBy   User?     @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([createdById])
+}
+
+model BlogReaction {
+  id        String   @id @default(cuid())
+  postId    String
+  userId    String
+  emoji     String   @db.VarChar(64)
+  createdAt DateTime @default(now())
+
+  post BlogPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, userId, emoji])
+  @@index([postId])
+}
+
+model BlogComment {
+  id        String   @id @default(cuid())
+  postId    String
+  authorId  String
+  body      String
+  createdAt DateTime @default(now())
+
+  post   BlogPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([postId, createdAt])
 }
 
 enum ReleaseNoteStatus {
@@ -7887,10 +8245,69 @@ model OnboardingJourneyProgress {
 model SlideDeck {
   pageId         String   @id
   page           Page     @relation(fields: [pageId], references: [id], onDelete: Cascade)
-  // Slide[] (app/components/slides/types.ts).
-  slides         Json     @default("[]")
   updatedAt      DateTime @updatedAt
   lastEditedById String?
+}
+
+// Who is presenting a slide deck right now and where they are. One row per
+// deck, reused across presentations; endedAt is null while it is live.
+model SlidePresentation {
+  id          String    @id @default(cuid())
+  pageId      String    @unique
+  page        Page      @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  presenterId String
+  presenter   User      @relation(fields: [presenterId], references: [id], onDelete: Cascade)
+  slideId     String
+  build       Int       @default(0)
+  startedAt   DateTime  @default(now())
+  endedAt     DateTime?
+  updatedAt   DateTime  @updatedAt
+  // Poll element ids the presenter closed this session, and whether followers may react.
+  closedPolls  String[]  @default([])
+  reactionsOff Boolean   @default(false)
+  pollVotes    SlidePollVote[]
+}
+
+// A follower's vote on a poll element during one presentation. choices holds
+// option indexes. Votes are cleared when a new presentation starts.
+model SlidePollVote {
+  id             String            @id @default(cuid())
+  presentationId String
+  presentation   SlidePresentation @relation(fields: [presentationId], references: [id], onDelete: Cascade)
+  pollElementId  String
+  userId         String
+  user           User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  choices        Int[]
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  @@unique([presentationId, pollElementId, userId])
+  @@index([presentationId, pollElementId])
+}
+
+enum SlideTemplateKind {
+  Deck
+  Slide
+}
+
+// A saved deck (theme and slides) or single slide, reusable across decks.
+// payload is the sanitized slide clipboard JSON. Scoped like page templates:
+// the lab, or one project.
+model SlideTemplate {
+  id            String            @id @default(cuid())
+  kind          SlideTemplateKind
+  workspaceType WorkspaceType
+  workspaceId   String?
+  title         String
+  themeId       String
+  slideCount    Int
+  payload       Json
+  createdById   String
+  createdBy     User              @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  @@index([workspaceType, workspaceId, kind])
 }
 
 enum OnboardingLabSubmissionStatus {
@@ -8025,9 +8442,13 @@ model Banner {
   createdAt   DateTime        @default(now())
   updatedAt   DateTime        @updatedAt
 
+  untilFormId String?
+  untilForm   Form?           @relation(fields: [untilFormId], references: [id], onDelete: SetNull)
+
   impressions BannerImpression[]
 
   @@index([published, startsAt, endsAt])
+  @@index([untilFormId])
 }
 
 // One row per (banner, viewer): what frequency and snooze rules read, and what
@@ -8046,6 +8467,214 @@ model BannerImpression {
   createdAt  DateTime  @default(now())
 
   @@unique([bannerId, userId])
+}
+
+// Core's free-text status note for a project or partner application, shown
+// only in the Partners > Planning popup. Exactly one owner per row.
+model PlanningNote {
+  id            String   @id @default(cuid())
+  projectId     String?  @unique
+  applicationId String?  @unique
+  body          String
+  updatedById   String?
+  updatedAt     DateTime @updatedAt
+  createdAt     DateTime @default(now())
+
+  project     Project?            @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  application PartnerApplication? @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  updatedBy   User?               @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+}
+
+// An alumni-hosted event on the Community map. Posts immediately; the host or an
+// admin can cancel it. audience is "alumni" or "alumni_and_students".
+model CommunityEvent {
+  id           String    @id @default(cuid())
+  hostId       String
+  title        String
+  description  String?
+  startsAt     DateTime
+  endsAt       DateTime
+  online       Boolean   @default(false)
+  meetingUrl   String?
+  placeName    String?
+  address      String?
+  lat          Float?
+  lng          Float?
+  audience     String    @default("alumni_and_students")
+  notifyNearby Boolean   @default(false)
+  cancelledAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  host  User                 @relation("CommunityEventHost", fields: [hostId], references: [id], onDelete: Cascade)
+  rsvps CommunityEventRsvp[]
+
+  @@index([startsAt])
+  @@index([hostId])
+}
+
+// Going = a row exists.
+model CommunityEventRsvp {
+  eventId   String
+  userId    String
+  createdAt DateTime @default(now())
+
+  event CommunityEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user  User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([eventId, userId])
+  @@index([userId])
+}
+
+enum MaintenancePlan {
+  Hosting
+  Mild
+  Medium
+}
+
+// A project on DALI's recurring maintenance plan instead of continuing as
+// active term work. Ongoing until ended; at most one open row per project.
+model ProjectMaintenance {
+  id          String          @id @default(cuid())
+  projectId   String
+  plan        MaintenancePlan
+  // Per-term fee, copied from the tier price when chosen and editable.
+  feeCents    Int?
+  startTermId String?
+  startedAt   DateTime        @default(now())
+  startedById String?
+  endedAt     DateTime?
+  endedById   String?
+  updatedAt   DateTime        @updatedAt
+
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  startTerm Term?   @relation(fields: [startTermId], references: [id], onDelete: SetNull)
+
+  @@index([projectId, endedAt])
+}
+
+enum ExpenseStatus {
+  DRAFT
+  SUBMITTED
+  RETURNED
+  APPROVED
+  PAID
+}
+
+enum ExpensePaidWith {
+  STAFF_CARD
+  OWN_CARD
+}
+
+enum ExpenseReceiptKind {
+  PAYMENT_PROOF
+  ITEMIZED
+  OTHER
+}
+
+model Expense {
+  id                String               @id @default(cuid())
+  submitterId       String
+  status            ExpenseStatus        @default(DRAFT)
+  paidWith          ExpensePaidWith?
+  cardId            String?
+  statementChargeId String?              @unique
+  merchant          String?
+  purchasedAt       DateTime?
+  total             Decimal?             @db.Decimal(12, 2)
+  currency          String               @default("USD")
+  purpose           String?
+  categoryId        String?
+  chartString       String?
+  termId            String?
+  projectId         String?
+  attendeeIds       String[]
+  noReceipt         Boolean              @default(false)
+  noReceiptReason   String?
+  extraction        Json?
+  approverId        String?
+  decidedAt         DateTime?
+  decisionNote      String?
+  submittedAt       DateTime?
+  paidAt            DateTime?
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
+
+  submitter         User                 @relation("ExpenseSubmitter", fields: [submitterId], references: [id], onDelete: Restrict)
+  approver          User?                @relation("ExpenseApprover", fields: [approverId], references: [id], onDelete: SetNull)
+  card              ExpenseCard?         @relation(fields: [cardId], references: [id], onDelete: Restrict)
+  category          ExpenseCategory?     @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  term              Term?                @relation(fields: [termId], references: [id], onDelete: SetNull)
+  project           Project?             @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  statementCharge   CardStatementCharge? @relation(fields: [statementChargeId], references: [id], onDelete: SetNull)
+  receipts          ExpenseReceipt[]
+
+  @@index([submitterId, status])
+  @@index([cardId, status])
+  @@index([status])
+  @@index([termId])
+}
+
+model ExpenseReceipt {
+  id          String             @id @default(cuid())
+  expenseId   String
+  s3Key       String             @unique
+  contentType String
+  sha256      String
+  kind        ExpenseReceiptKind
+  extracted   Json?
+  createdAt   DateTime           @default(now())
+  expense     Expense            @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+
+  @@index([expenseId])
+  @@index([sha256])
+}
+
+model ExpenseCategory {
+  id          String        @id @default(cuid())
+  label       String
+  chartString String?
+  hints       String[]
+  archivedAt  DateTime?
+  sortOrder   Int
+  expenses    Expense[]
+  cards       ExpenseCard[]
+}
+
+model ExpenseCard {
+  id                String               @id @default(cuid())
+  nickname          String
+  last4             String
+  ownerId           String
+  holderIds         String[]
+  holderGroupIds    String[]             @default([])
+  defaultCategoryId String?
+  archivedAt        DateTime?
+  createdAt         DateTime             @default(now())
+  owner             User                 @relation("ExpenseCardOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  defaultCategory   ExpenseCategory?     @relation(fields: [defaultCategoryId], references: [id], onDelete: SetNull)
+  expenses          Expense[]
+  charges           CardStatementCharge[]
+}
+
+model CardStatementCharge {
+  id               String                @id @default(cuid())
+  cardId           String
+  postedAt         DateTime
+  merchant         String
+  amount           Decimal               @db.Decimal(12, 2)
+  fingerprint      String
+  rawRow           Json
+  refundOfChargeId String?
+  importedById     String
+  importedAt       DateTime              @default(now())
+  card             ExpenseCard           @relation(fields: [cardId], references: [id], onDelete: Restrict)
+  refundOf         CardStatementCharge?  @relation("ChargeRefund", fields: [refundOfChargeId], references: [id], onDelete: SetNull)
+  refunds          CardStatementCharge[] @relation("ChargeRefund")
+  expense          Expense?
+
+  @@unique([cardId, fingerprint])
+  @@index([cardId, postedAt])
 }
 
 enum EducationPeriodKind {

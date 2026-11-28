@@ -12,8 +12,8 @@ vi.mock("~/lib/roles", () => ({
   isCore: vi.fn(),
 }));
 vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: vi.fn() }));
-vi.mock("~/lib/wallet-token", () => ({ rotateWalletSecret: vi.fn() }));
-vi.mock("~/lib/wallet-apns.server", () => ({ pushWalletPassUpdate: vi.fn() }));
+vi.mock("~/wallet/lib/wallet-token.server", () => ({ rotateWalletSecret: vi.fn() }));
+vi.mock("~/wallet/lib/wallet-apns.server", () => ({ pushWalletPassUpdate: vi.fn() }));
 vi.mock("~/lib/geocode.server", () => ({ geocodePlace: vi.fn() }));
 vi.mock("~/members/lib/coffee-chat.server", () => ({ sendCoffeeChatInvite: vi.fn(), hasOutgoingCoffeeChat: vi.fn() }));
 vi.mock("~/admin/lib/eligibility.server", () => ({
@@ -24,8 +24,8 @@ vi.mock("~/admin/lib/eligibility.server", () => ({
 import { requireAuth } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
 import { isAdmin, isCore } from "~/lib/roles";
-import { rotateWalletSecret } from "~/lib/wallet-token";
-import { pushWalletPassUpdate } from "~/lib/wallet-apns.server";
+import { rotateWalletSecret } from "~/wallet/lib/wallet-token.server";
+import { pushWalletPassUpdate } from "~/wallet/lib/wallet-apns.server";
 import { geocodePlace } from "~/lib/geocode.server";
 import { sendCoffeeChatInvite } from "~/members/lib/coffee-chat.server";
 import { applyEligibilityWithNotify, removeEligibility } from "~/admin/lib/eligibility.server";
@@ -90,6 +90,22 @@ describe("who may edit a profile", () => {
 });
 
 describe("profile field save", () => {
+  it("saves comma-separated majors and minors as lists", async () => {
+    await run(profile({ majors: "Computer Science, Studio Art", minors: "Economics" }));
+    expect(written()).toMatchObject({
+      majors: ["Computer Science", "Studio Art"],
+      major: "Computer Science, Studio Art",
+      minors: ["Economics"],
+    });
+  });
+
+  it("rejects a fifth major with the study message", async () => {
+    expect(await run(profile({ majors: "a, b, c, d, e" }))).toEqual({
+      error: "Add up to 4 majors or minors, 60 characters each.",
+    });
+    expect(db.user.update).not.toHaveBeenCalled();
+  });
+
   it("requires a first and last name", async () => {
     expect(await run({ firstName: " ", lastName: "Lovelace" })).toEqual({ error: "First and last name are required." });
     expect(await run({ firstName: "Ada", lastName: "" })).toEqual({ error: "First and last name are required." });
@@ -163,7 +179,7 @@ describe("profile field save", () => {
   });
 });
 
-describe("Connect map pin", () => {
+describe("Community map pin", () => {
   it("geocodes only when the location text changed", async () => {
     db.user.findUnique.mockResolvedValue({ currentLocation: "Hanover, NH" });
     await run(profile({ currentLocation: "Hanover, NH" }));
@@ -189,6 +205,14 @@ describe("Connect map pin", () => {
 describe("unique-constraint failures", () => {
   it("names a taken handle", async () => {
     db.user.update.mockRejectedValue({ code: "P2002", meta: { target: ["handle"] } });
+    expect(await run(profile({ handle: "ada" }))).toEqual({ error: "That handle is already taken — pick another." });
+  });
+
+  it("names a taken handle when the pg adapter reports only the constraint index", async () => {
+    db.user.update.mockRejectedValue({
+      code: "P2002",
+      meta: { modelName: "User", driverAdapterError: { cause: { constraint: { index: "User_handle_key" } } } },
+    });
     expect(await run(profile({ handle: "ada" }))).toEqual({ error: "That handle is already taken — pick another." });
   });
 
@@ -317,6 +341,56 @@ describe("wallet pass revocation", () => {
     const res = await run({ intent: "revoke-wallet-pass" }, { targetId: OTHER });
     expect(res).toEqual({ error: "You don't have permission to reset this member's pass." });
     expect(rotateWalletSecret).not.toHaveBeenCalled();
+  });
+});
+
+describe("alumni details", () => {
+  const details = {
+    intent: "update-alumni-details",
+    funFact: "Biked every road",
+    outsideOfWork: "Climbing",
+    askMeAbout: '["Grad school"," Startups "]',
+    coffeeChats: "on",
+    resumeReviews: "on",
+    speaking: "on",
+  };
+
+  it("saves interests and the open-to toggles, with resume reviews setting both columns", async () => {
+    await run(details);
+    const writes = db.user.update.mock.calls.map((c: any) => c[0].data);
+    expect(writes).toContainEqual({
+      funFact: "Biked every road",
+      outsideOfWork: "Climbing",
+      askMeAbout: ["Grad school", "Startups"],
+    });
+    expect(writes).toContainEqual({
+      openToCoffeeChats: true,
+      openToResumeReviews: true,
+      openToPortfolioReviews: true,
+      openToPartnerReferrals: false,
+      openToMentoring: false,
+      openToSpeaking: true,
+    });
+  });
+
+  it("does not touch the other profile fields", async () => {
+    await run(details);
+    for (const call of db.user.update.mock.calls) {
+      expect(Object.keys(call[0].data)).not.toContain("firstName");
+      expect(Object.keys(call[0].data)).not.toContain("hometown");
+    }
+  });
+
+  it("returns the validation message and writes nothing when the topics are too long", async () => {
+    const result = await run({ ...details, askMeAbout: JSON.stringify(["x".repeat(41)]) });
+    expect(result).toEqual({ error: "Pick up to 10 topics, 40 characters each." });
+    expect(db.user.update).not.toHaveBeenCalled();
+  });
+
+  it("is refused for someone else's profile", async () => {
+    const result = await run(details, { targetId: OTHER });
+    expect(result).toEqual({ error: "You don't have permission to edit this member." });
+    expect(db.user.update).not.toHaveBeenCalled();
   });
 });
 

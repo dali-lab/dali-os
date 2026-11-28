@@ -1,35 +1,12 @@
-// MCP `get_project_overview` — read-only drill-down on a Project. Returns the
-// project's identity fields, current-term roster, current sprint (the
-// term-anchored week containing today), current epic (if any), and task-status
-// counts. Read access mirrors the project detail page: any authenticated DALI
-// OS member can load it. Requires the `mcp:read` scope.
-
+import { externalImageUrl } from "~/projects/lib/project-cover.server";
 import { prisma } from "~/lib/db.server";
 import { currentTerm } from "~/lib/roles";
 import { fullName } from "~/lib/display";
 import { currentSprintBand } from "~/projects/lib/task-board";
 import { DAY } from "~/projects/lib/timeline-days";
+import { resolveTermCodes, type ResolvedTerm } from "./term-codes";
 
-export const GET_PROJECT_OVERVIEW_TOOL = {
-  name: "get_project_overview",
-  description:
-    "Get a Project's overview: status, current-term roster, active sprint, current epic, task counts by status. Read-only.",
-  inputSchema: {
-    type: "object" as const,
-    properties: {
-      projectId: {
-        type: "string",
-        minLength: 1,
-        description: "Project.id, as returned by `list_my_projects`.",
-      },
-    },
-    required: ["projectId"],
-    additionalProperties: false,
-  },
-  requiredScope: "mcp:read" as const,
-};
-
-type Input = { projectId: string };
+type Input = { projectId: string; terms?: string[]; allTerms?: boolean };
 
 export class ProjectNotFoundError extends Error {
   status = 404;
@@ -37,6 +14,16 @@ export class ProjectNotFoundError extends Error {
     super(`Project ${id} not found`);
     this.name = "ProjectNotFoundError";
   }
+}
+
+type RosterRow = {
+  level: string;
+  user: { id: string; firstName: string | null; lastName: string | null };
+  domain: { displayName: string };
+};
+
+export function rosterEntry(a: RosterRow) {
+  return { userId: a.user.id, name: fullName(a.user), domain: a.domain.displayName, level: a.level };
 }
 
 export async function runGetProjectOverview(input: Input) {
@@ -69,7 +56,9 @@ export async function runGetProjectOverview(input: Input) {
   });
   if (!project) throw new ProjectNotFoundError(input.projectId);
 
-  const [currentAssignments, openEpic, taskCounts] = await Promise.all([
+  const requestedTerms: ResolvedTerm[] = input.terms?.length ? await resolveTermCodes(input.terms) : [];
+  const wantsRosters = input.allTerms || requestedTerms.length > 0;
+  const [currentAssignments, openEpic, taskCounts, pastAssignments] = await Promise.all([
     termId
       ? prisma.projectAssignment.findMany({
           where: { projectId: input.projectId, termId },
@@ -93,6 +82,26 @@ export async function runGetProjectOverview(input: Input) {
       where: { projectId: input.projectId },
       _count: { _all: true },
     }),
+    wantsRosters
+      ? prisma.projectAssignment.findMany({
+          where: {
+            projectId: input.projectId,
+            ...(input.allTerms ? {} : { termId: { in: requestedTerms.map((t) => t.id) } }),
+          },
+          orderBy: [
+            { level: "asc" },
+            { user: { lastName: "asc" } },
+            { user: { firstName: "asc" } },
+            { userId: "asc" },
+          ],
+          select: {
+            level: true,
+            term: { select: { code: true, sortKey: true } },
+            user: { select: { id: true, firstName: true, lastName: true } },
+            domain: { select: { id: true, displayName: true } },
+          },
+        })
+      : Promise.resolve([]),
   ]);
 
   const taskCountByStatus: Record<string, number> = {
@@ -130,7 +139,7 @@ export async function runGetProjectOverview(input: Input) {
     name: project.name,
     description: project.description,
     status: project.status,
-    imageUrl: project.imageUrl,
+    imageUrl: externalImageUrl(project.imageUrl),
     repoUrls: project.repoUrls,
     figmaUrls: project.figmaUrls,
     overviewPageId: project.overviewPageId,
@@ -140,12 +149,18 @@ export async function runGetProjectOverview(input: Input) {
       id: p.partnerOrg.id,
       name: p.partnerOrg.name,
     })),
-    currentTermRoster: currentAssignments.map((a) => ({
-      userId: a.user.id,
-      name: fullName(a.user),
-      domain: a.domain.displayName,
-      level: a.level,
-    })),
+    currentTermRoster: currentAssignments.map(rosterEntry),
+    ...(wantsRosters
+      ? {
+          rostersByTerm: Object.fromEntries(
+            (input.allTerms ? [...sortedTerms, ...pastAssignments.map((a) => a.term)] : requestedTerms)
+              .sort((a, b) => a.sortKey - b.sortKey)
+              .map((t) => t.code)
+              .filter((code, i, codes) => codes.indexOf(code) === i)
+              .map((code) => [code, pastAssignments.filter((a) => a.term.code === code).map(rosterEntry)]),
+          ),
+        }
+      : {}),
     activeSprint,
     currentEpic: openEpic
       ? {

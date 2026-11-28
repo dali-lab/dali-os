@@ -4,7 +4,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
 vi.mock("~/lib/db.server");
-vi.mock("~/lib/meeting-recording.server", () => ({
+vi.mock("~/calendar/lib/meeting-recording.server", () => ({
   canRecordInto: vi.fn(),
   formatRecordingTranscript: vi.fn().mockResolvedValue("[00:01] You: we shipped it"),
   storedLines: vi.fn(),
@@ -18,7 +18,7 @@ vi.mock("~/lib/ai.server", async (importOriginal) => ({
 
 import { requireAuth } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
-import { canRecordInto, storedLines } from "~/lib/meeting-recording.server";
+import { canRecordInto, storedLines } from "~/calendar/lib/meeting-recording.server";
 import { generateShortText, resolveAiProvider } from "~/lib/ai.server";
 import { _resetForTests as resetRateLimits } from "~/lib/rate-limit";
 import { action } from "~/routes/api.ai.meeting-notes.enhance";
@@ -62,7 +62,7 @@ beforeEach(() => {
   } as never);
   vi.mocked(prisma.aiUsage.upsert).mockResolvedValue({ count: 1 } as never);
   vi.mocked(prisma.meetingRecording.update).mockResolvedValue({} as never);
-  vi.mocked(resolveAiProvider).mockReturnValue({ sonnetModel: "claude-sonnet-5" } as never);
+  vi.mocked(resolveAiProvider).mockReturnValue({ name: "anthropic" } as never);
   vi.mocked(generateShortText).mockResolvedValue({ text: VALID_MODEL_JSON, inputTokens: 10, outputTokens: 5 });
 });
 
@@ -126,6 +126,17 @@ describe("POST /api/ai/meeting-notes/enhance", () => {
   it("asks the model for up to 16k output tokens", async () => {
     await run(BODY);
     expect(vi.mocked(generateShortText).mock.calls[0]![0].maxTokens).toBe(16_000);
+    expect(vi.mocked(generateShortText).mock.calls[0]![0].task).toBe("enhance");
+  });
+
+  it("lets a provider fall back unless its reply parses as a plan", async () => {
+    await run(BODY);
+    const { accept } = vi.mocked(generateShortText).mock.calls[0]![0];
+    const r = (text: string) => ({ text, inputTokens: 1, outputTokens: 1 });
+    expect(accept?.(r(VALID_MODEL_JSON))).toBe(true);
+    expect(accept?.(r("```json\n" + VALID_MODEL_JSON + "\n```"))).toBe(true);
+    expect(accept?.(r(VALID_MODEL_JSON.slice(0, 20)))).toBe(false);
+    expect(accept?.(r(JSON.stringify({ blocks: "nope" })))).toBe(false);
   });
 
   it("422s with a clear error when the model hits the output cap, and stores nothing", async () => {

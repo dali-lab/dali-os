@@ -57,6 +57,7 @@ vi.mock("~/forms/lib/form-tracker.server", () => ({
   sendFormReminder: vi.fn(),
 }));
 vi.mock("~/forms/lib/version-summary.server", () => ({ loadVersionSummary: vi.fn() }));
+vi.mock("~/forms/lib/version-responses.server", () => ({ versionResponsesWhere: vi.fn() }));
 
 import { canSeeForm, canBuildForm, canCreateForm } from "~/forms/lib/form-access.server";
 import { loadFormForEdit, runFormsAction, type FormDetail } from "~/forms/lib/forms-data";
@@ -65,15 +66,16 @@ import { buildResponseGrid } from "~/forms/lib/answer-rows.server";
 import { deleteFormResponse } from "~/forms/lib/form-response.server";
 import { loadTrackerList, sendFormReminder } from "~/forms/lib/form-tracker.server";
 import { loadVersionSummary } from "~/forms/lib/version-summary.server";
+import { versionResponsesWhere } from "~/forms/lib/version-responses.server";
 import { prisma } from "~/lib/db.server";
 
 import { LIST_FORMS_TOOL, runListForms } from "../list-forms";
 import { GET_FORM_TOOL, runGetForm } from "../get-form";
 import { GET_FORM_RESPONSES_TOOL, runGetFormResponses } from "../get-form-responses";
-import { GET_FORM_SUMMARY_TOOL, runGetFormSummary } from "../get-form-summary";
-import { GET_FORM_TRACKER_TOOL, runGetFormTracker } from "../get-form-tracker";
 import { SUBMIT_FORM_TOOL, runSubmitForm } from "../submit-form";
 import { MANAGE_FORM_TOOL, runManageForm } from "../manage-form";
+import { SET_FORM_QUESTIONS_TOOL, runSetFormQuestions } from "../set-form-questions";
+import { REMIND_FORM_RESPONDENTS_TOOL, runRemindFormRespondents } from "../remind-form-respondents";
 
 const mockPrisma = prisma as unknown as {
   form: {
@@ -84,6 +86,7 @@ const mockPrisma = prisma as unknown as {
     findMany: ReturnType<typeof vi.fn>;
     count: ReturnType<typeof vi.fn>;
   };
+  formVersion: { findFirst: ReturnType<typeof vi.fn> };
 };
 
 function ctx(id = "u1") {
@@ -117,13 +120,11 @@ describe("scopes", () => {
   it("submit_form requires mcp:write", () => {
     expect(SUBMIT_FORM_TOOL.requiredScope).toBe("mcp:write");
   });
-  it("manage_form requires mcp:admin", () => {
-    expect(MANAGE_FORM_TOOL.requiredScope).toBe("mcp:admin");
+  it("manage_form requires mcp:write, leaving access to the form's own edit check", () => {
+    expect(MANAGE_FORM_TOOL.requiredScope).toBe("mcp:write");
   });
   it("the form read tools require mcp:read", () => {
     expect(GET_FORM_TOOL.requiredScope).toBe("mcp:read");
-    expect(GET_FORM_SUMMARY_TOOL.requiredScope).toBe("mcp:read");
-    expect(GET_FORM_TRACKER_TOOL.requiredScope).toBe("mcp:read");
   });
 });
 
@@ -186,14 +187,18 @@ describe("get_form", () => {
   });
 });
 
+const filterQuestions = [
+  { key: "k", type: "select", required: false, data: { label: "K", options: ["A", "B"] } },
+];
+
 // ─── get_form_summary ────────────────────────────────────────────────────────
 
 describe("get_form_summary", () => {
   const form = {
     id: "fm1",
     name: "Form",
-    versions: [{ versionNumber: 1 }, { versionNumber: 2 }],
-  } as FormDetail;
+    versions: [{ versionNumber: 1, questions: [] }, { versionNumber: 2, questions: [] }],
+  } as unknown as FormDetail;
 
   beforeEach(() => {
     vi.mocked(canBuildForm).mockResolvedValue(true);
@@ -201,19 +206,20 @@ describe("get_form_summary", () => {
     vi.mocked(loadVersionSummary).mockResolvedValue({
       versionId: "v",
       slotOptions: ["project-bids"],
+      filterQuestions: [],
       summary: { total: 3, questions: [] },
     });
   });
 
   it("refuses without edit access", async () => {
     vi.mocked(canBuildForm).mockResolvedValue(false);
-    await expect(runGetFormSummary(ctx(), { formId: "fm1" })).rejects.toMatchObject({
+    await expect(runGetFormResponses(ctx(), { view: "summary", formId: "fm1" })).rejects.toMatchObject({
       name: "McpForbiddenError",
     });
   });
 
   it("defaults to the latest version", async () => {
-    const out = await runGetFormSummary(ctx(), { formId: "fm1" });
+    const out = await runGetFormResponses(ctx(), { view: "summary", formId: "fm1" });
     expect(out).toEqual({
       formId: "fm1",
       formName: "Form",
@@ -224,13 +230,45 @@ describe("get_form_summary", () => {
   });
 
   it("reads the version and slot asked for", async () => {
-    await runGetFormSummary(ctx(), { formId: "fm1", versionNumber: 1, slot: "project-bids" });
-    expect(loadVersionSummary).toHaveBeenCalledWith("fm1", form.versions[0], { slot: "project-bids" });
+    await runGetFormResponses(ctx(), { view: "summary", formId: "fm1", versionNumber: 1, slot: "project-bids" });
+    expect(loadVersionSummary).toHaveBeenCalledWith("fm1", form.versions[0], {
+      slot: "project-bids",
+      answers: [],
+    });
+  });
+
+  it("passes valid answer filters through", async () => {
+    vi.mocked(loadFormForEdit).mockResolvedValue({
+      ...form,
+      versions: [{ versionNumber: 1, questions: filterQuestions }],
+    } as never);
+    await runGetFormResponses(ctx(), {
+      view: "summary", formId: "fm1",
+      answers: [{ questionKey: "k", kind: "is", values: ["A"] }],
+    });
+    expect(loadVersionSummary).toHaveBeenCalledWith("fm1", expect.anything(), {
+      slot: undefined,
+      answers: [{ key: "k", kind: "is", values: ["A"] }],
+    });
+  });
+
+  it("names a bad filter instead of dropping it", async () => {
+    vi.mocked(loadFormForEdit).mockResolvedValue({
+      ...form,
+      versions: [{ versionNumber: 1, questions: filterQuestions }],
+    } as never);
+    const run = runGetFormResponses(ctx(), {
+      view: "summary", formId: "fm1",
+      answers: [{ questionKey: "k", kind: "is", values: ["Z"] }, { questionKey: "nope", kind: "blank" }],
+    });
+    await expect(run).rejects.toMatchObject({ name: "McpInvalidError", message: expect.stringContaining('"Z" is not an option') });
+    await expect(run).rejects.toMatchObject({ message: expect.stringContaining('"nope" is not a question') });
+    expect(loadVersionSummary).not.toHaveBeenCalled();
   });
 
   it("404s an unknown version", async () => {
     await expect(
-      runGetFormSummary(ctx(), { formId: "fm1", versionNumber: 9 }),
+      runGetFormResponses(ctx(), { view: "summary", formId: "fm1", versionNumber: 9 }),
     ).rejects.toMatchObject({ name: "McpNotFoundError" });
   });
 });
@@ -244,7 +282,7 @@ describe("get_form_tracker", () => {
 
   it("refuses without edit access", async () => {
     vi.mocked(canBuildForm).mockResolvedValue(false);
-    await expect(runGetFormTracker(ctx(), { formId: "fm1" })).rejects.toMatchObject({
+    await expect(runGetFormResponses(ctx(), { view: "tracker", formId: "fm1" })).rejects.toMatchObject({
       name: "McpForbiddenError",
     });
   });
@@ -259,13 +297,13 @@ describe("get_form_tracker", () => {
       expected: 5,
       notResponded: [person],
     });
-    const out = await runGetFormTracker(ctx(), { formId: "fm1" });
+    const out = await runGetFormResponses(ctx(), { view: "tracker", formId: "fm1" });
     expect(out.tracker).toMatchObject({ expected: 5, responded: 4, notResponded: [person] });
   });
 
   it("returns a null tracker when nobody is expected", async () => {
     vi.mocked(loadTrackerList).mockResolvedValue(null);
-    await expect(runGetFormTracker(ctx(), { formId: "fm1" })).resolves.toEqual({
+    await expect(runGetFormResponses(ctx(), { view: "tracker", formId: "fm1" })).resolves.toEqual({
       formId: "fm1",
       tracker: null,
     });
@@ -383,6 +421,84 @@ describe("get_form_responses", () => {
     expect(JSON.stringify(mockPrisma.formSubmission.findMany.mock.calls[1][0].where.AND[1])).toContain("s2");
     expect(second.responses.map((r) => r.id)).toEqual(["s1"]);
     expect(second.page).toMatchObject({ hasMore: false, nextCursor: null });
+  });
+});
+
+describe("get_form_responses filters", () => {
+  beforeEach(() => {
+    vi.mocked(canBuildForm).mockResolvedValue(true);
+    mockPrisma.form.findUnique.mockResolvedValue({ id: "fm1", name: "App" });
+    mockPrisma.formVersion = { findFirst: vi.fn().mockResolvedValue({ id: "v2", questions: filterQuestions }) };
+    mockPrisma.formSubmission.count.mockResolvedValue(0);
+    mockPrisma.formSubmission.findMany.mockResolvedValue([]);
+    vi.mocked(buildResponseGrid).mockResolvedValue({ columns: [], rowsBySubmission: [] });
+    vi.mocked(versionResponsesWhere).mockResolvedValue({ formId: "fm1", formVersionId: "v2", id: { in: ["s1"] } });
+  });
+
+  it("needs versionNumber for answers and for q", async () => {
+    await expect(
+      runGetFormResponses(ctx(), { formId: "fm1", answers: [{ questionKey: "k", kind: "blank" }] }),
+    ).rejects.toMatchObject({ name: "McpInvalidError", message: expect.stringContaining("versionNumber") });
+    await expect(runGetFormResponses(ctx(), { formId: "fm1", q: "ada" })).rejects.toMatchObject({
+      name: "McpInvalidError",
+    });
+    expect(mockPrisma.formSubmission.findMany).not.toHaveBeenCalled();
+  });
+
+  it("reads the filters against that version and counts and pages only the matches", async () => {
+    const out = await runGetFormResponses(ctx(), {
+      formId: "fm1",
+      versionNumber: 2,
+      q: " ada ",
+      slot: "Tue",
+      answers: [{ questionKey: "k", kind: "is", values: ["A"] }],
+    });
+    expect(mockPrisma.formVersion.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { formId: "fm1", versionNumber: 2 } }),
+    );
+    expect(versionResponsesWhere).toHaveBeenCalledWith("fm1", "v2", {
+      q: "ada",
+      slot: "Tue",
+      answers: [{ key: "k", kind: "is", values: ["A"] }],
+      questions: filterQuestions,
+    });
+    expect(mockPrisma.formSubmission.count).toHaveBeenCalledWith({
+      where: { formId: "fm1", formVersionId: "v2", id: { in: ["s1"] } },
+    });
+    expect(out.page.total).toBe(0);
+  });
+
+  it("reports every invalid filter in one error", async () => {
+    await expect(
+      runGetFormResponses(ctx(), {
+        formId: "fm1",
+        versionNumber: 2,
+        answers: [{ questionKey: "k", kind: "range", min: 1 }, { questionKey: "nope", kind: "blank" }],
+      }),
+    ).rejects.toMatchObject({
+      name: "McpInvalidError",
+      message: expect.stringMatching(/supports kind is, answered, blank.*nope/),
+    });
+  });
+
+  it("404s a version that doesn't exist", async () => {
+    mockPrisma.formVersion.findFirst.mockResolvedValue(null);
+    await expect(
+      runGetFormResponses(ctx(), { formId: "fm1", versionNumber: 9, q: "ada" }),
+    ).rejects.toMatchObject({ name: "McpNotFoundError" });
+  });
+
+  it("applies slot on its own without a version", async () => {
+    await runGetFormResponses(ctx(), { formId: "fm1", slot: "Tue" });
+    expect(versionResponsesWhere).not.toHaveBeenCalled();
+    expect(mockPrisma.formSubmission.count).toHaveBeenCalledWith({ where: { formId: "fm1", slot: "Tue" } });
+  });
+
+  it("documents the new inputs", () => {
+    expect(Object.keys(GET_FORM_RESPONSES_TOOL.inputSchema.properties)).toEqual(
+      expect.arrayContaining(["q", "slot", "answers"]),
+    );
+    expect(GET_FORM_RESPONSES_TOOL.inputSchema.required).toEqual(["formId"]);
   });
 });
 
@@ -586,36 +702,125 @@ describe("manage_form", () => {
     });
   });
 
-  describe("send_reminder", () => {
-    const args = { action: "send_reminder", formId: "fm1", message: "Please fill this in" };
-
-    beforeEach(() => {
-      vi.mocked(canBuildForm).mockResolvedValue(true);
-    });
-
-    it("needs a message", async () => {
-      await expect(
-        runManageForm(ctx(), { action: "send_reminder", formId: "fm1" }),
-      ).rejects.toMatchObject({ name: "McpInvalidError" });
-    });
-
-    it("returns how many people were reminded", async () => {
-      vi.mocked(sendFormReminder).mockResolvedValue({ ok: true, sent: 4 });
-      await expect(runManageForm(ctx(), args)).resolves.toEqual({ ok: true, sent: 4 });
-      expect(sendFormReminder).toHaveBeenCalledWith(
-        expect.objectContaining({ formId: "fm1", actorId: "u1", message: "Please fill this in" }),
-      );
-    });
-
-    it("surfaces the 24 hour limit", async () => {
-      vi.mocked(sendFormReminder).mockResolvedValue({
-        error: "A reminder went out in the last 24 hours. Try again later.",
-        status: 429,
-      });
-      await expect(runManageForm(ctx(), args)).rejects.toMatchObject({
+  it("no longer takes question or reminder actions", async () => {
+    vi.mocked(canBuildForm).mockResolvedValue(true);
+    for (const action of ["save_version", "save_draft", "send_reminder"]) {
+      await expect(runManageForm(ctx(), { action, formId: "fm1" })).rejects.toMatchObject({
         name: "McpInvalidError",
-        message: "A reminder went out in the last 24 hours. Try again later.",
+        message: expect.stringContaining("Unknown action"),
       });
+    }
+    expect(runFormsAction).not.toHaveBeenCalled();
+    expect(MANAGE_FORM_TOOL.inputSchema.properties).not.toHaveProperty("questions");
+    expect(MANAGE_FORM_TOOL.inputSchema.properties).not.toHaveProperty("message");
+  });
+});
+
+describe("set_form_questions", () => {
+  const sentFields = () => Object.fromEntries(vi.mocked(runFormsAction).mock.calls[0][0].entries());
+
+  beforeEach(() => {
+    vi.mocked(canBuildForm).mockResolvedValue(true);
+    vi.mocked(runFormsAction).mockResolvedValue({ ok: true });
+  });
+
+  it("requires mcp:write and only offers save_version and save_draft", () => {
+    expect(SET_FORM_QUESTIONS_TOOL.requiredScope).toBe("mcp:write");
+    expect(SET_FORM_QUESTIONS_TOOL.inputSchema.properties.action.enum).toEqual(["save_version", "save_draft"]);
+  });
+
+  it("refuses without edit access", async () => {
+    vi.mocked(canBuildForm).mockResolvedValue(false);
+    await expect(
+      runSetFormQuestions(ctx(), { action: "save_draft", formId: "fm1", questions: "[]" }),
+    ).rejects.toMatchObject({ name: "McpForbiddenError" });
+    expect(runFormsAction).not.toHaveBeenCalled();
+  });
+
+  it("rejects other actions and a missing questions string", async () => {
+    await expect(
+      runSetFormQuestions(ctx(), { action: "create", formId: "fm1", questions: "[]" }),
+    ).rejects.toMatchObject({ name: "McpInvalidError" });
+    await expect(
+      runSetFormQuestions(ctx(), { action: "save_draft", formId: "fm1" } as never),
+    ).rejects.toMatchObject({ name: "McpInvalidError" });
+  });
+
+  it("saves a draft and a version through the form action", async () => {
+    await runSetFormQuestions(ctx(), { action: "save_draft", formId: "fm1", questions: "[1]", description: "d" });
+    expect(sentFields()).toEqual({ intent: "save-draft", id: "fm1", questions: "[1]", description: "d" });
+    vi.mocked(runFormsAction).mockClear();
+    await expect(
+      runSetFormQuestions(ctx(), { action: "save_version", formId: "fm1", questions: "[1]" }),
+    ).resolves.toEqual({ ok: true });
+    expect(sentFields()).toEqual({ intent: "save-version", id: "fm1", questions: "[1]" });
+  });
+
+  it("maps a validation failure to invalid", async () => {
+    vi.mocked(runFormsAction).mockResolvedValue({ error: "Add at least one valid question.", status: 400 });
+    await expect(
+      runSetFormQuestions(ctx(), { action: "save_version", formId: "fm1", questions: "[]" }),
+    ).rejects.toMatchObject({ name: "McpInvalidError" });
+  });
+});
+
+describe("remind_form_respondents", () => {
+  const args = { formId: "fm1", message: "Please fill this in" };
+
+  beforeEach(() => {
+    vi.mocked(canBuildForm).mockResolvedValue(true);
+  });
+
+  it("requires mcp:write", () => {
+    expect(REMIND_FORM_RESPONDENTS_TOOL.requiredScope).toBe("mcp:write");
+  });
+
+  it("needs a message", async () => {
+    await expect(runRemindFormRespondents(ctx(), { formId: "fm1" } as never)).rejects.toMatchObject({
+      name: "McpInvalidError",
     });
+  });
+
+  it("refuses without edit access", async () => {
+    vi.mocked(canBuildForm).mockResolvedValue(false);
+    await expect(runRemindFormRespondents(ctx(), args)).rejects.toMatchObject({ name: "McpForbiddenError" });
+    expect(sendFormReminder).not.toHaveBeenCalled();
+  });
+
+  it("returns how many people were reminded", async () => {
+    vi.mocked(sendFormReminder).mockResolvedValue({ ok: true, sent: 4 });
+    await expect(runRemindFormRespondents(ctx(), args)).resolves.toEqual({ ok: true, sent: 4 });
+    expect(sendFormReminder).toHaveBeenCalledWith(
+      expect.objectContaining({ formId: "fm1", actorId: "u1", message: "Please fill this in" }),
+    );
+  });
+
+  it("surfaces the 24 hour limit", async () => {
+    vi.mocked(sendFormReminder).mockResolvedValue({
+      error: "A reminder went out in the last 24 hours. Try again later.",
+      status: 429,
+    });
+    await expect(runRemindFormRespondents(ctx(), args)).rejects.toMatchObject({
+      name: "McpInvalidError",
+      message: "A reminder went out in the last 24 hours. Try again later.",
+    });
+  });
+});
+
+describe("get_form_responses view", () => {
+  it("defaults to the submission grid and skips summary and tracker", async () => {
+    vi.mocked(canBuildForm).mockResolvedValue(true);
+    mockPrisma.form.findUnique.mockResolvedValue({ id: "fm1", name: "F" });
+    mockPrisma.formSubmission.count.mockResolvedValue(0);
+    mockPrisma.formSubmission.findMany.mockResolvedValue([]);
+    vi.mocked(buildResponseGrid).mockResolvedValue({ columns: [], rowsBySubmission: [] } as never);
+    const out = await runGetFormResponses(ctx(), { formId: "fm1" });
+    expect(out).toHaveProperty("responses");
+    expect(loadVersionSummary).not.toHaveBeenCalled();
+    expect(loadTrackerList).not.toHaveBeenCalled();
+  });
+
+  it("offers the three views and the old tools are gone", () => {
+    expect(GET_FORM_RESPONSES_TOOL.inputSchema.properties.view.enum).toEqual(["rows", "summary", "tracker"]);
   });
 });

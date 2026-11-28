@@ -1,12 +1,17 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server", () => ({
-  prisma: { blogPost: { findMany: vi.fn(), count: vi.fn(), create: vi.fn(), update: vi.fn() } },
+  prisma: {
+    blogPost: { findMany: vi.fn(), count: vi.fn(), create: vi.fn(), update: vi.fn() },
+    user: { findMany: vi.fn() },
+    page: { findMany: vi.fn() },
+    task: { findMany: vi.fn() },
+  },
 }));
 vi.mock("~/lib/roles", () => ({ isAdmin: vi.fn() }));
 vi.mock("~/lib/resources.server", () => ({ resourcesAccess: vi.fn() }));
-vi.mock("~/lib/blog-post.server", async (orig) => {
-  const real = await orig<typeof import("~/lib/blog-post.server")>();
+vi.mock("~/blog/lib/blog-post.server", async (orig) => {
+  const real = await orig<typeof import("~/blog/lib/blog-post.server")>();
   return {
     ...real,
     findBlogPost: vi.fn(),
@@ -21,12 +26,12 @@ vi.mock("~/collab/blocknote-server", () => ({
   markdownToBlocks: vi.fn(),
 }));
 vi.mock("~/collab/write", () => ({ replaceCollabDocContent: vi.fn() }));
-vi.mock("../../set-page-content", () => ({ MAX_MARKDOWN_LENGTH: 300_000 }));
+vi.mock("../../editable-page", () => ({ MAX_MARKDOWN_LENGTH: 300_000 }));
 
 import { prisma } from "~/lib/db.server";
 import { isAdmin } from "~/lib/roles";
 import { resourcesAccess } from "~/lib/resources.server";
-import { findBlogPost, publishBlogPost, unpublishBlogPost } from "~/lib/blog-post.server";
+import { findBlogPost, publishBlogPost, unpublishBlogPost } from "~/blog/lib/blog-post.server";
 import { blocksToMarkdown, markdownToBlocks } from "~/collab/blocknote-server";
 import { replaceCollabDocContent } from "~/collab/write";
 import {
@@ -157,7 +162,7 @@ describe("read_blog_post", () => {
   it("returns the body as Markdown", async () => {
     found();
     const res = await runReadBlogPost("me", { postId: "p1" });
-    expect(blocksToMarkdown).toHaveBeenCalledWith(BLOCKS);
+    expect(blocksToMarkdown).toHaveBeenCalledWith(BLOCKS, { inlineRefs: true });
     expect(res).toMatchObject({ id: "p1", status: "draft", canEdit: true, markdown: "Hi" });
   });
 
@@ -182,7 +187,27 @@ describe("manage_blog_post", () => {
       select: { id: true },
     });
     expect(replaceCollabDocContent).toHaveBeenCalledWith("blogPost:new:body", BLOCKS, "me");
+    expect(markdownToBlocks).toHaveBeenCalledWith("Hi", { inlineRefs: true });
     expect(res).toEqual({ id: "new", status: "draft" });
+  });
+
+  it("writes an unknown mention as plain text and returns a warning", async () => {
+    vi.mocked(markdownToBlocks).mockResolvedValue([
+      { id: "b", type: "paragraph", props: {}, content: [{ type: "mention", props: { id: "u9", label: "Ghost" } }], children: [] },
+    ] as any);
+    db.user.findMany.mockResolvedValue([]);
+    db.blogPost.create.mockResolvedValue({ id: "new" });
+    const res = await runManageBlogPost("me", { action: "create", title: "T", markdown: "[@Ghost](/members/u9)" });
+    expect(replaceCollabDocContent).toHaveBeenCalledWith(
+      "blogPost:new:body",
+      [expect.objectContaining({ content: [{ type: "text", text: "@Ghost", styles: {} }] })],
+      "me",
+    );
+    expect(res).toEqual({
+      id: "new",
+      status: "draft",
+      warnings: ['No member with id u9: "Ghost" was written as plain text'],
+    });
   });
 
   it("create needs a title", async () => {

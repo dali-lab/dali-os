@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { DndContext } from "@dnd-kit/core";
-import { ScopeContents, SearchResults, searchAll } from "~/components/drive/DriveBrowser";
-import type { DriveTreeScope } from "~/lib/drive-scopes.server";
-import type { DriveItem } from "~/lib/drive.server";
+import { ScopeContents } from "~/components/drive/ScopeContents";
+import { SearchResults } from "~/components/drive/SearchResults";
+import { searchAll } from "~/components/drive/browser-items";
+import type { DriveTreeScope } from "~/drive/lib/drive-scopes.server";
+import type { DriveItem } from "~/drive/lib/drive.server";
 
 const at = new Date("2026-01-01T00:00:00Z");
 const folder = (id: string, itemCount?: number): DriveItem => ({
@@ -100,7 +102,7 @@ describe("ScopeContents folder band", () => {
 describe("ScopeContents empty folder", () => {
   it.each(["list", "grid"] as const)("pictures an empty folder with the drop hint in %s view", (viewMode) => {
     const out = render([], { atScopeTop: false, viewMode });
-    expect(out).toContain("data-empty-folder-art");
+    expect(out).toContain("data-empty-state-art");
     expect(out).toContain("This folder is empty. Drop files here to upload.");
   });
 
@@ -123,7 +125,7 @@ describe("ScopeContents empty folder", () => {
       </DndContext>,
     );
     expect(out).toContain("Documents shared with you by name appear here.");
-    expect(out).not.toContain("data-empty-folder-art");
+    expect(out).not.toContain("data-empty-state-art");
   });
 });
 

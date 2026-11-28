@@ -6,9 +6,13 @@ import { isCore } from "~/lib/roles";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { logAuditEvent } from "~/lib/audit";
 import { getPageAccess } from "~/lib/pageAccess.server";
+import { addReaction, commentReactionStore } from "~/lib/reactions.server";
 import { publishCommentChange } from "~/lib/comment-events.server";
-import { notifyMentions } from "~/lib/mentions";
-import type { BodySegment } from "~/lib/comment-body";
+import { notifyMentions } from "~/lib/mentions.server";
+import { commentAnchorSchema, anchorSlideId } from "~/lib/slide-comments";
+import { docCommentContext } from "~/lib/comment-links.server";
+import { keepMentionChips, type BodySegment } from "~/lib/comment-body";
+import { bodySegmentsSchema } from "~/lib/comment-body-schema";
 
 // POST   /api/comments/:id  { intent: "edit" | "set-anchor" | "react" | "unreact" }
 // DELETE /api/comments/:id
@@ -103,25 +107,26 @@ export async function action({ request, params }: Route.ActionArgs) {
       return withCors(request, Response.json({ error: "Invalid body" }, { status: 400 }));
     }
 
-    // bodyJson is optional — old clients editing a comment may not send it.
-    const newBodyJson = Array.isArray(body?.bodyJson)
-      ? (body.bodyJson as BodySegment[])
-      : undefined;
+    const parsedJson = body?.bodyJson == null ? null : bodySegmentsSchema.safeParse(body.bodyJson);
+    if (parsedJson && !parsedJson.success) {
+      return withCors(request, Response.json({ error: "Invalid bodyJson" }, { status: 400 }));
+    }
 
-    // Read the previous bodyJson before overwriting so we can compute
-    // which mentions are genuinely new (not previously notified on this comment).
     const prev = await prisma.docComment.findUnique({
       where: { id: comment.id },
-      select: { bodyJson: true, targetId: true, targetType: true },
+      select: { bodyJson: true },
     });
-    const prevSegments = Array.isArray(prev?.bodyJson)
-      ? (prev.bodyJson as BodySegment[])
-      : [];
+    const prevSegments = Array.isArray(prev?.bodyJson) ? (prev.bodyJson as BodySegment[]) : [];
     const prevMentionIds = new Set(
       prevSegments
         .filter((s): s is Extract<BodySegment, { type: "mention" }> => s.type === "mention")
         .map((s) => s.userId),
     );
+    const newBodyJson: BodySegment[] | undefined = parsedJson
+      ? parsedJson.data
+      : prevSegments.length > 0
+        ? keepMentionChips(newBody.data, prevSegments)
+        : undefined;
 
     await prisma.docComment.update({
       where: { id: comment.id },
@@ -141,7 +146,7 @@ export async function action({ request, params }: Route.ActionArgs) {
       if (freshMentionIds.length > 0) {
         const link =
           comment.targetType === "doc"
-            ? `/documents/${comment.targetId}?comment=${comment.id}`
+            ? (await docCommentContext(comment.targetId, comment.parentId ?? comment.id, comment.id)).link
             : `/documents/file/${comment.targetId}?comment=${comment.id}`;
         void notifyMentions({
           recipientUserIds: freshMentionIds,
@@ -168,7 +173,17 @@ export async function action({ request, params }: Route.ActionArgs) {
     if (!isAuthor) {
       return forbidden(request);
     }
-    const anchor = body?.anchor ?? null;
+    const parsed = commentAnchorSchema.safeParse(body?.anchor ?? null);
+    if (!parsed.success) {
+      return withCors(request, Response.json({ error: "Invalid anchor" }, { status: 400 }));
+    }
+    const anchor = parsed.data ?? null;
+    if (anchorSlideId(anchor) !== null || (anchor as { kind?: string } | null)?.kind === "slide") {
+      const page = await prisma.page.findUnique({ where: { id: comment.targetId }, select: { kind: true } });
+      if (page?.kind !== "Slides") {
+        return withCors(request, Response.json({ error: "Slide anchors only apply to slide decks" }, { status: 400 }));
+      }
+    }
     await prisma.docComment.update({
       where: { id: comment.id },
       data: { anchor: anchor === null ? undefined : (anchor as object) },
@@ -199,21 +214,12 @@ export async function action({ request, params }: Route.ActionArgs) {
     // already implies access; no additional check needed.
 
     if (intent === "react") {
-      await prisma.docCommentReaction.upsert({
-        where: {
-          commentId_userId_emoji: {
-            commentId: comment.id,
-            userId: auth.user.sub,
-            emoji,
-          },
-        },
-        create: { commentId: comment.id, userId: auth.user.sub, emoji },
-        update: {},
-      });
+      const refused = await addReaction(commentReactionStore(comment.id, auth.user.sub, emoji), emoji);
+      if (refused) {
+        return withCors(request, Response.json({ error: "Reaction not allowed" }, { status: refused }));
+      }
     } else {
-      await prisma.docCommentReaction.deleteMany({
-        where: { commentId: comment.id, userId: auth.user.sub, emoji },
-      });
+      await commentReactionStore(comment.id, auth.user.sub, emoji).remove();
     }
     if (comment.targetType === "doc") publishCommentChange(comment.targetId);
     return withCors(request, Response.json({ ok: true }));

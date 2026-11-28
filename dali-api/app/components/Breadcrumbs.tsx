@@ -7,7 +7,9 @@ import { Menu } from "~/components/ui/floating";
 import { OS_MENU_ITEM_CLASS } from "~/components/ui/floating/styles";
 import { isNavbarRoute } from '~/lib/navbar-routes'
 import { isAreaSubtabPath } from '~/lib/nav-areas'
-import { stripAppTitle } from '~/lib/page-title'
+import { stripAppTitle } from '~/drive/lib/page-title'
+import { usePageBarTitle } from '~/components/shell/page-bar-slot'
+import { RenameCrumb, TitleCrumbIcon } from '~/components/shell/PageBarTitleCrumb'
 
 export type Crumb = {
   label: string
@@ -27,7 +29,7 @@ export type Crumb = {
 // crumb (e.g. an applicant's name in place of a raw id). Returning a Crumb[]
 // instead expands the segment into a sub-trail — for hierarchy the flat URL
 // can't express, like nested folder ancestry (/forms/:folderId).
-// A route that renders an AreaPillNav row instead exports
+// A route that renders a SegmentedTabs row instead exports
 //   export const handle = { areaPills: true }
 // which suppresses the trail entirely — see the wayfinding contract below.
 // A route can also render a page-specific action at the far right of this
@@ -116,6 +118,7 @@ const SEGMENT_LABELS: Record<string, string> = {
 
   partners: 'Partners',
   education: 'Education',
+  resources: 'Stories',
 
   'internal-processes': 'Lab Processes',
   core: 'Core',
@@ -136,7 +139,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   forms: 'Forms',
   calendar: 'Calendar',
   mentorship: 'Mentorship',
-  connect: 'Connect',
+  community: 'Community',
   profile: 'Profile',
   settings: 'Settings',
   help: 'Help',
@@ -163,6 +166,8 @@ const UNROUTED_SEGMENTS = new Set([
   'assignments', // /education/manage/assignments/:assignmentId
   'page',
   'certificates',
+  'coffee-chats',
+  'write', // /resources/write/:postId
 ])
 
 // Structural URL segments that carry no location of their own — the sibling
@@ -176,6 +181,7 @@ const DROPPED_SEGMENTS = new Set([
   'application', // /hiring/{reviewer,domain-lead}/application/:id — the :id leaf names the applicant
   // /calendar/check-in/:id — no /calendar/check-in index; leaf breadcrumb names the meeting
   'check-in',
+  'blog', // /resources/blog/:postId
 ])
 
 // Opaque database ids that would render as gibberish in a trail: cuids
@@ -438,6 +444,7 @@ export function usePageTrail(): ResolvedTrail | null {
 }
 
 export function PageBarTrail({ crumbs }: { crumbs: Crumb[] }) {
+  const title = usePageBarTitle()
   if (crumbs.length === 0) return null
   return (
     <nav
@@ -462,8 +469,10 @@ export function PageBarTrail({ crumbs }: { crumbs: Crumb[] }) {
         return (
           <span key={i} className={cn('flex items-center gap-1.5', leaf ? 'min-w-0' : 'shrink-0')}>
             {separator}
-            {c.icon}
-            {c.siblings ? (
+            {leaf && title ? <TitleCrumbIcon title={title} fallback={c.icon} /> : c.icon}
+            {leaf && title?.onRename && !c.to ? (
+              <RenameCrumb title={title.title || c.label} onRename={title.onRename} />
+            ) : c.siblings ? (
               <CrumbSwitcher label={c.label} siblings={c.siblings} />
             ) : c.to ? (
               <Link to={c.to} className="transition-colors hover:text-foreground">

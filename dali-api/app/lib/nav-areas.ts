@@ -3,6 +3,7 @@ import {
   Award,
   Bell,
   BookOpen,
+  Library,
   Calendar,
   Briefcase,
   ClipboardCheck,
@@ -15,6 +16,7 @@ import {
   FileText,
   FolderCog,
   FolderKanban,
+  Gamepad2,
   Gavel,
   Globe,
   GraduationCap,
@@ -28,9 +30,12 @@ import {
   Images,
   Map as MapIcon,
   Lightbulb,
+  ListTodo,
+  Flag,
   Mail,
   MapPinned,
   Newspaper,
+  Receipt,
   RotateCw,
   Megaphone,
   Settings,
@@ -84,6 +89,10 @@ export type SubTab = {
   gate?: (r: RoleFlags) => boolean;
   // Shows the matching count from useAdminAttention() beside the label.
   alert?: AdminAlertKey;
+  // Pages under another section's path that this tab claims for its viewer.
+  owns?: string;
+  // Pages with no rail row of their own that light this tab up.
+  claims?: string[];
 };
 
 export type NavArea = {
@@ -120,10 +129,10 @@ export const NAV_AREAS: NavArea[] = [
     hubPath: "/projects",
     subtabs: [
       { label: "Hub", href: "/projects", icon: LayoutGrid },
-      { label: "Staffing", href: "/projects/staffing", icon: Kanban, gate: (r) => r.canViewStaffing },
-      { label: "Intent to Work", href: "/projects/intent-to-work", icon: ClipboardPen, gate: (r) => r.canViewStaffing },
-      { label: "Project Bids", href: "/projects/project-bids", icon: Gavel, gate: (r) => r.canViewStaffing },
-      { label: "Level Up", href: "/projects/level-up", icon: ArrowUpCircle, gate: (r) => r.canViewStaffing },
+      { label: "Staffing", href: "/core/staffing", icon: Kanban, gate: (r) => r.canViewStaffing },
+      { label: "Intent to Work", href: "/core/intent-to-work", icon: ClipboardPen, gate: (r) => r.canViewStaffing },
+      { label: "Project Bids", href: "/core/project-bids", icon: Gavel, gate: (r) => r.canViewStaffing },
+      { label: "Level Up", href: "/core/level-up", icon: ArrowUpCircle, gate: (r) => r.canViewStaffing },
     ],
   },
   {
@@ -204,7 +213,7 @@ export const NAV_AREAS: NavArea[] = [
 // Core gets everything. Drive is not an area here at all — it is pinned under
 // Calendar (see pinnedNavItems). Every Core process page keeps a
 // working pre-regroup URL; the /core/* path is canonical only for flag-on
-// viewers, which the source loaders enforce via regroupRedirect.
+// viewers.
 // ---------------------------------------------------------------------------
 
 // Core's clustered tools as sub-tabs, derived (not duplicated) from
@@ -218,8 +227,17 @@ const coreClusterSubtabs: SubTab[] = CORE_CLUSTERS.map((c) => ({
 // Onboarding journeys. A first-term member gets it pinned under Drive, where
 // they'll see it every day; everyone else finds it in the Lab area.
 const ONBOARDING_NAV_ITEM: SubTab = { label: "Journeys", href: "/journeys", icon: MapIcon };
-
-const EDUCATION_TASKBOARD_HREF = "/education/taskboard";
+const REFER_NAV_ITEM: SubTab = { label: "Refer a partner", href: "/refer", icon: Handshake };
+const CORE_TASKBOARD_NAV_ITEM: SubTab = { label: "Taskboard", href: "/core", icon: ListTodo };
+const CORE_MILESTONES_NAV_ITEM: SubTab = { label: "Milestones", href: "/core/milestones", icon: Flag };
+const EXPENSES_NAV_ITEM: SubTab = { label: "Expenses", href: "/expenses", icon: Receipt, gate: (r) => !r.isAlumni };
+const PAPERWORK_NAV_ITEM: SubTab = {
+  label: "Paperwork",
+  href: "/paperwork",
+  icon: FileText,
+  gate: (r) => !r.isAlumni,
+  claims: [EXPENSES_NAV_ITEM.href, REFER_NAV_ITEM.href],
+};
 
 const REGROUPED_AREAS: NavArea[] = [
   {
@@ -232,27 +250,28 @@ const REGROUPED_AREAS: NavArea[] = [
       { label: "Projects", href: "/projects", icon: FolderKanban },
       { label: "People", href: "/members", icon: UsersRound },
       { label: "Groups", href: "/members/groups", icon: Users, gate: (r) => r.canViewForms },
-      { label: "Connect", href: "/connect", icon: MapPinned },
+      { label: "Community", href: "/community", icon: MapPinned },
       { label: "Mentorship", href: "/mentorship", icon: Heart, gate: (r) => !r.isAlumni && (r.isLabMentor || r.isCore) },
       // Lab-wide Attendance: every meeting/event you're invited to, with each
       // event's roster (invited-scoped, see app/routes/attendance.tsx).
       { label: "Attendance", href: "/attendance", icon: ClipboardCheck, gate: (r) => !r.isAlumni },
-      // Partner Bounty — members (and alumni) refer potential partners for the lab.
-      { label: "Refer a partner", href: "/refer", icon: Handshake },
+      EXPENSES_NAV_ITEM,
+      REFER_NAV_ITEM,
       ONBOARDING_NAV_ITEM,
+      PAPERWORK_NAV_ITEM,
     ],
   },
   {
     key: "community",
     label: "Community",
     icon: Sparkles,
-    hubPath: "/connect",
-    description: "Connect, gallery, events",
+    hubPath: "/community",
+    description: "Alumni map, gallery, events",
     subtabs: [
-      { label: "Connect", href: "/connect", icon: MapPinned },
+      { label: "Community", href: "/community", icon: MapPinned },
       { label: "Opportunities", href: "/community/opportunities", icon: Lightbulb },
       { label: "Gallery", href: "/community/gallery", icon: Images },
-      { label: "Blogs", href: "/resources", icon: Newspaper },
+      { label: "Stories", href: "/resources", icon: Newspaper },
     ],
   },
   {
@@ -276,6 +295,8 @@ const REGROUPED_AREAS: NavArea[] = [
     description: "Staffing, payroll, processes",
     gate: (r) => r.isCore,
     subtabs: [
+      CORE_TASKBOARD_NAV_ITEM,
+      CORE_MILESTONES_NAV_ITEM,
       { label: "Staffing", href: "/core/staffing", icon: Kanban },
       { label: "Partners", href: "/core/partners", icon: Handshake },
       { label: "Intent to Work", href: "/core/intent-to-work", icon: ClipboardPen },
@@ -368,15 +389,18 @@ export function areaIconFor(key: string): LucideIcon | undefined {
  */
 export function areasFor(flags: Partial<FeatureFlagMap> = {}): NavArea[] {
   const hidden = new Set<string>();
-  if (flags.community) hidden.add("/connect");
+  hidden.add("/community");
   if (!flags["onboarding-journeys"]) hidden.add(ONBOARDING_NAV_ITEM.href);
-  if (!flags["education-taskboard"]) hidden.add(EDUCATION_TASKBOARD_HREF);
-  return REGROUPED_AREAS.filter((a) => flags.community || a.key !== "community").map((a) =>
-    a.key === "projects" || a.key === "education"
-      ? { ...a, subtabs: a.subtabs.filter((t) => !hidden.has(t.href)) }
-      : a,
+  if (!flags["refer-a-partner"]) hidden.add(REFER_NAV_ITEM.href);
+  if (!flags.expenses || flags.paperwork) hidden.add(EXPENSES_NAV_ITEM.href);
+  if (flags.paperwork) hidden.add(REFER_NAV_ITEM.href);
+  else hidden.add(PAPERWORK_NAV_ITEM.href);
+  return REGROUPED_AREAS.map((a) =>
+    a.key === "projects" || a.key === "core" ? { ...a, subtabs: a.subtabs.filter((t) => !hidden.has(t.href)) } : a,
   );
 }
+
+const RESOURCE_HUB_NAV_ITEM: SubTab = { label: "Resource Hub", href: "/resource-hub", icon: Library };
 
 /** The nav items pinned above the area dropdown, after Home / My Tasks / Calendar. */
 export function pinnedNavItems(
@@ -385,36 +409,71 @@ export function pinnedNavItems(
 ): SubTab[] {
   if (r.isAlumni) return [];
   const drive: SubTab = { label: "Drive", href: "/drive", icon: HardDrive };
-  return r.isNewMember && flags["onboarding-journeys"] ? [drive, ONBOARDING_NAV_ITEM] : [drive];
+  const hub: SubTab[] = flags["resource-hub"] ? [RESOURCE_HUB_NAV_ITEM] : [];
+  return r.isNewMember && flags["onboarding-journeys"]
+    ? [drive, ...hub, ONBOARDING_NAV_ITEM]
+    : [drive, ...hub];
 }
 
-/** Where the wordmark and the workspace's first tab land. Connect is the alumni Home. */
-export function homeNavItem(r: Pick<RoleFlags, "isAlumni">): SubTab {
-  return r.isAlumni
-    ? { label: "Home", href: "/connect", icon: Home }
-    : { label: "Home", href: "/", icon: Home };
-}
+/** Where the wordmark and the workspace's first tab land. */
+export const HOME_NAV_ITEM: SubTab = { label: "Home", href: "/", icon: Home };
+
+const ALUMNI_COMMUNITY_NAV_ITEM: SubTab = { label: "Community", href: "/community", icon: MapPinned, owns: "/members" };
+
+// The pixel lab game. Its route blocks play until an avatar exists (the lab
+// loader bounces avatar-less visitors to the creator at /alumni/welcome).
+const ALUMNI_GAME_NAV_ITEM: SubTab = { label: "Pixel lab", href: "/alumni/lab", icon: Gamepad2, owns: "/alumni" };
 
 // Alumni get one area, so the sidebar shows no section switcher for them.
-// Connect is left out because it is their home (see homeNavItem).
 const ALUMNI_AREAS: NavArea[] = [
   {
     key: "projects",
     label: "Lab",
     icon: FolderKanban,
-    hubPath: "/projects",
+    hubPath: "/currently",
     subtabs: [
-      { label: "Projects", href: "/projects", icon: FolderKanban },
-      { label: "People", href: "/members", icon: UsersRound },
+      // Projects, Stories and the Gallery are reached from this page's links.
+      { label: "Currently at DALI", href: "/currently", icon: Sparkles },
+      ALUMNI_GAME_NAV_ITEM,
+      ALUMNI_COMMUNITY_NAV_ITEM,
       { label: "Opportunities", href: "/community/opportunities", icon: Lightbulb },
-      { label: "Gallery", href: "/community/gallery", icon: Images },
-      { label: "Blogs", href: "/resources", icon: Newspaper },
-      { label: "Refer a partner", href: "/refer", icon: Handshake },
+      REFER_NAV_ITEM,
     ],
   },
 ];
 
-function areasForViewer(
+function ownedLen(pathname: string, t: SubTab): number {
+  let best = t.owns && pathname.startsWith(t.owns + "/") ? t.owns.length : -1;
+  for (const c of t.claims ?? []) {
+    if (pathname === c || pathname.startsWith(c + "/")) best = Math.max(best, c.length);
+  }
+  return best;
+}
+
+/** The sub-tab that claims a path from another section (an alumnus's Community owns /members/:id). */
+export function owningSubtab(
+  path: string,
+  flags: Partial<FeatureFlagMap> = {},
+  r?: Pick<RoleFlags, "isAlumni" | "isNewMember">,
+): SubTab | undefined {
+  const p = pathnameOf(path);
+  return areasForViewer(r, flags)
+    .flatMap((a) => a.subtabs)
+    .find((t) => t.owns && (p === t.owns || ownedLen(p, t) >= 0));
+}
+
+export function claimingSubtab(
+  path: string,
+  flags: Partial<FeatureFlagMap> = {},
+  r?: Pick<RoleFlags, "isAlumni" | "isNewMember">,
+): SubTab | undefined {
+  const p = pathnameOf(path);
+  return areasForViewer(r, flags)
+    .flatMap((a) => a.subtabs)
+    .find((t) => t.claims?.some((c) => p === c || p.startsWith(c + "/")));
+}
+
+export function areasForViewer(
   r: Pick<RoleFlags, "isAlumni" | "isNewMember"> | undefined,
   flags: Partial<FeatureFlagMap>,
 ): NavArea[] {
@@ -426,13 +485,11 @@ function areasForViewer(
     }));
   }
   if (!r?.isAlumni) return areasFor(flags);
-  if (flags.community) return ALUMNI_AREAS;
-  const communityHrefs = new Set(
-    REGROUPED_AREAS.find((a) => a.key === "community")!.subtabs.map((t) => t.href),
-  );
+  const hidden = new Set<string>();
+  if (!flags["refer-a-partner"]) hidden.add(REFER_NAV_ITEM.href);
   return ALUMNI_AREAS.map((a) => ({
     ...a,
-    subtabs: a.subtabs.filter((t) => !communityHrefs.has(t.href)),
+    subtabs: a.subtabs.filter((t) => !hidden.has(t.href)),
   }));
 }
 
@@ -446,7 +503,7 @@ export const ROOM_BOOKING_NAV_ITEM: SubTab = { label: "Room booking", href: "/ro
 // favorite saved under the old nav still resolves its area and icon.
 const ALL_AREAS: NavArea[] = [
   ...NAV_AREAS,
-  ...areasFor({ community: true, "onboarding-journeys": true }),
+  ...areasFor({ "onboarding-journeys": true, "refer-a-partner": true }),
 ];
 
 // These matchers are handed a live URL, not a bare pathname: the sidebar
@@ -506,6 +563,10 @@ export function areaForPath(
         best = a;
         bestLen = t.href.length;
       }
+      if (ownedLen(p, t) > bestLen) {
+        best = a;
+        bestLen = ownedLen(p, t);
+      }
       // A query-scoped deep-link (e.g. /drive?type=agreement) is owned by this
       // sub-tab's area, not the hub its path belongs to.
       const qLen = queryHrefMatchLen(path, t.href);
@@ -553,6 +614,10 @@ export function activeSubtabHref(area: NavArea, path: string): string | undefine
     if (matches && t.href.length > bestLen) {
       best = t.href;
       bestLen = t.href.length;
+    }
+    if (ownedLen(p, t) > bestLen) {
+      best = t.href;
+      bestLen = ownedLen(p, t);
     }
     // Highlight a query-scoped deep-link (e.g. Core ▸ Agreements at
     // /drive?type=agreement) when the current url carries its filter, matching

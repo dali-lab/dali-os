@@ -1,6 +1,7 @@
 import { useEffect, useState, type CSSProperties } from 'react'
 import { redirect, useLoaderData, useLocation, useMatches, useNavigationType, useSearchParams, type ShouldRevalidateFunctionArgs } from 'react-router'
 import { cn } from '~/lib/cn'
+import { isPageScroll, pageScrollY, scrollPageTo } from '~/drive/lib/page-scroll'
 import { areaForPath, areaInk, areaTint } from '~/lib/nav-areas'
 import { LayoutOS } from '~/components/LayoutOS'
 import { useOsShellRoot } from '~/lib/os-shell'
@@ -11,8 +12,8 @@ import { BannerHost } from '~/components/banners/BannerHost'
 import { NavPreloader } from '~/components/NavPreloader'
 import { TimeZonePrompt } from '~/components/TimeZonePrompt'
 import { requireAuth, redirectPartnerToPortal, impersonationAllowsWrites, isImpersonating, isNonMember } from "~/lib/auth"
-import { maybeUpgradeLegacyToBetterAuth } from "~/lib/betterauth-upgrade.server"
 import { redirectToLogin } from '~/lib/login-next';
+import { redirectRestoringAdmin } from '~/lib/impersonation-restore.server'
 import { getActiveCycles } from '~/hiring/lib/cycles'
 import { resolvePhotoUrl } from '~/lib/photo'
 import { PageViewReporter } from '~/components/PageViewReporter'
@@ -35,6 +36,8 @@ import {
   layoutRoles,
 } from '~/lib/layout-reads.server'
 import { resolveFeatureFlags } from '~/lib/feature-flags.server'
+import { AlumniGameInvite } from '~/components/alumni-game/AlumniGameInvite'
+import { alumniInviteFor } from '~/alumni/lib/alumni-onboarding.server'
 import { FeatureFlagsProvider } from '~/components/FeatureFlags'
 import { resolveActiveActivitiesForUser } from '~/lib/activities.server'
 import { ActivitiesProvider } from '~/components/activities/ActivitiesProvider'
@@ -57,7 +60,10 @@ export async function loader({ request }: Route.LoaderArgs) {
   // bounce such a visitor (login, /portal, /partner) checks for one first.
   const pathname = new URL(request.url).pathname
   const publicDoc = () => publicDocRedirectForPath(pathname)
-  if (!auth.ok) return (await publicDoc()) ?? redirectToLogin(request)
+  if (!auth.ok) {
+    const url = new URL(request.url)
+    return (await publicDoc()) ?? (await redirectRestoringAdmin(request, url.pathname + url.search)) ?? redirectToLogin(request)
+  }
 
   // Onboarding is NOT a hard gate: a new member can use the whole app freely.
   // Their onboarding lives as a persistent task (the welcome notification) that
@@ -91,19 +97,10 @@ export async function loader({ request }: Route.LoaderArgs) {
     return (await publicDoc()) ?? redirect('/portal')
   }
 
-  // TEMPORARY (remove ~1 week post-cutover): silently migrate a validated legacy
-  // session to a BetterAuth session, then reload the same URL so the new cookie
-  // takes effect. Self-limiting — it clears the legacy cookie, so the fast-path
-  // skips it on the reload and it runs at most once per user.
-  const __betterauthUpgrade = await maybeUpgradeLegacyToBetterAuth(request, auth)
-  if (__betterauthUpgrade) {
-    const __u = new URL(request.url)
-    return redirect(__u.pathname + __u.search, { headers: __betterauthUpgrade })
-  }
-
   if (partnerRedirect) return (await publicDoc()) ?? partnerRedirect
 
   const {
+    isLabMemberOrAlum,
     isLabMember,
     isCore: core,
     isAdmin: admin,
@@ -120,10 +117,10 @@ export async function loader({ request }: Route.LoaderArgs) {
   // education management inside it — every other member-shell path sends them
   // back to their /portal home, with the education browsing surfaces mapped to
   // their /portal/education twin so a deep link keeps its offering. Members and
-  // Core are unaffected. Keyed on the DALIMember row (isLabMember), not auth
+  // Core are unaffected. Keyed on the DALIMember row (isLabMemberOrAlum), not auth
   // type, so a NetID-native member is never misfiled here. Partners/applicants
   // were already redirected above.
-  const instructorChrome = !isLabMember
+  const instructorChrome = !isLabMemberOrAlum
   if (instructorChrome) {
     const url = new URL(request.url)
     const twin = educationPortalTwin(url.pathname)
@@ -173,7 +170,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   // The roles read already ran the any-cycle interviewer lookup, so only the
   // reviewer half needs its own query here.
   let hasHiringAccess =
-    core || admin || domainLead || (isLabMember && isInterviewerAnyCycle)
+    core || admin || domainLead || (isLabMemberOrAlum && isInterviewerAnyCycle)
 
   // The nav-regroup gate is the same authority list, but the member half is
   // scoped to cycles that are live RIGHT NOW rather than any cycle ever — so a
@@ -183,22 +180,22 @@ export async function loader({ request }: Route.LoaderArgs) {
 
   const [isInterviewer, anyCycleReviewer, liveCycleRole, labMentor, photoUrl, flags, activeActivities] = await Promise.all([
     timed(request, 'hiringGate', () =>
-      isLabMember && liveCycleIds.length > 0
+      isLabMemberOrAlum && liveCycleIds.length > 0
         ? layoutIsLiveInterviewer(auth.user.sub, liveCycleIds)
         : Promise.resolve(false)),
-    !hasHiringAccess && isLabMember ? layoutIsAnyCycleReviewer(auth.user.sub) : false,
+    !hasHiringAccess && isLabMemberOrAlum ? layoutIsAnyCycleReviewer(auth.user.sub) : false,
     timed(request, 'liveCycleGate', () =>
-      isLabMember && !core && !admin && !domainLead && liveCycleIds.length > 0
+      isLabMemberOrAlum && !core && !admin && !domainLead && liveCycleIds.length > 0
         ? layoutHasLiveCycleRole(auth.user.sub, liveCycleIds)
         : Promise.resolve(false)),
     // Mentorship area gate: Core (with admin) + any active lab mentor. Hidden
     // from mentees and non-mentor members entirely.
     timed(request, 'mentorGate', () =>
-      isLabMember && !core ? layoutIsLabMentor(auth.user.sub, request) : Promise.resolve(false)),
+      isLabMemberOrAlum && !core ? layoutIsLabMentor(auth.user.sub, request) : Promise.resolve(false)),
     resolvePhotoUrl(me?.photoUrl),
     // Feature flags resolved once, plumbed to the client via FeatureFlagsProvider.
     timed(request, 'flags', () => resolveFeatureFlags(auth.user.sub, roles)),
-    // Activities (specs/activities.md): the time-boxed "mode" layer. Resolved
+    // Activities (specs/archive/activities.md): the time-boxed "mode" layer. Resolved
     // with the current path so the overlay payload only carries THIS route's
     // codes — the answers for other routes never reach the client.
     timed(request, 'activities', () =>
@@ -206,19 +203,22 @@ export async function loader({ request }: Route.LoaderArgs) {
     ),
   ])
 
-  const [hasUnseenReleaseNotes, isNewMember] = await Promise.all([
-    flags['release-notes'] && isLabMember
+  const [hasUnseenReleaseNotes, isNewMember, alumniInvite] = await Promise.all([
+    flags['release-notes'] && isLabMemberOrAlum
       ? timed(request, 'releaseNotes', () => layoutHasUnseenReleaseNotes(auth.user.sub, core, request))
       : false,
     // Where Onboarding sits in the sidebar: pinned for the incoming cohort.
     flags['onboarding-journeys'] && isLabMember && !core
       ? timed(request, 'newMember', () => layoutIsNewMember(auth.user.sub))
       : false,
+    isAlumni
+      ? timed(request, 'alumniInvite', () => alumniInviteFor(auth.user.sub, isAlumni))
+      : null,
   ])
 
-  if (!hasHiringAccess && isLabMember) hasHiringAccess = anyCycleReviewer
+  if (!hasHiringAccess && isLabMemberOrAlum) hasHiringAccess = anyCycleReviewer
   const hasActiveHiringAccess = core || admin || domainLead || liveCycleRole
-  const isLabMentorFlag = isLabMember ? core || labMentor : false
+  const isLabMentorFlag = isLabMemberOrAlum ? core || labMentor : false
   const hasCalendarLink = (me?.calendarLinks.length ?? 0) > 0
 
   // Auto-show the launch tour once per USER (server-driven, not browser
@@ -236,7 +236,6 @@ export async function loader({ request }: Route.LoaderArgs) {
   const isEmbedded = fetchDest === 'iframe' || fetchDest === 'frame'
 
   const tabStripHint = tabStripHintFromRequest(request)
-  const tabsSnapshot = tabStripHint ? tabsSnapshotFromRequest(request) : null
 
   // Focus mode: hide the sidebar (navigate via ⌘K + breadcrumbs). Cookie-backed
   // so there's no flash of the sidebar.
@@ -251,12 +250,14 @@ export async function loader({ request }: Route.LoaderArgs) {
   const tzDismissedZone = readDismissedTimeZone(request)
 
   const impersonating = isImpersonating(auth)
+  // The snapshot cookie mirrors the admin's own tabs, not the impersonated session's.
+  const tabsSnapshot = tabStripHint && !impersonating ? tabsSnapshotFromRequest(request) : null
   const impersonationWrites = impersonationAllowsWrites()
 
   const __loaderTotal = performance.now() - __loaderStart
   if (__loaderTotal >= 400) console.log(`[perf-total] layout loader ${__loaderTotal.toFixed(0)}ms`)
 
-  return { user: auth.user, photoUrl, hasCalendarLink, shouldShowTour, isCore: core, isAdmin: admin, isDomainLead: domainLead, canViewForms, canViewStaffing, isInterviewer, hasHiringAccess, hasActiveHiringAccess, isInstructor, isLabMentor: isLabMentorFlag, isAlumni, isNewMember, instructorChrome, favorites: sidebarPages.favorites, recents: sidebarPages.recents, flags, impersonating, impersonationWrites, isEmbedded, tabStripHint, tabsSnapshot, focus, userTimeZone, userTimeZoneIsExplicit, tzDismissedZone, activeActivities, hasUnseenReleaseNotes, desktopHintDismissed: !!me?.desktopHintDismissedAt }
+  return { user: auth.user, photoUrl, hasCalendarLink, shouldShowTour, isCore: core, isAdmin: admin, isDomainLead: domainLead, canViewForms, canViewStaffing, isInterviewer, hasHiringAccess, hasActiveHiringAccess, isInstructor, isLabMentor: isLabMentorFlag, isAlumni, isNewMember, instructorChrome, favorites: sidebarPages.favorites, recents: sidebarPages.recents, flags, impersonating, impersonationWrites, isEmbedded, tabStripHint, tabsSnapshot, focus, userTimeZone, userTimeZoneIsExplicit, tzDismissedZone, activeActivities, hasUnseenReleaseNotes, desktopHintDismissed: !!me?.desktopHintDismissedAt, alumniInvite }
 }
 
 // Layout data (roles, avatar, hiring access) changes rarely, but default
@@ -290,14 +291,8 @@ export function shouldRevalidate({ formAction, currentUrl, nextUrl, defaultShoul
 }
 
 export default function AppLayoutRoute() {
-  const { user, photoUrl, hasCalendarLink, shouldShowTour, isCore, isAdmin, isDomainLead, canViewForms, canViewStaffing, isInterviewer, hasHiringAccess, hasActiveHiringAccess, isInstructor, isLabMentor: isLabMentorFlag, isAlumni, isNewMember, instructorChrome, favorites, recents, flags, impersonating, impersonationWrites, isEmbedded, tabStripHint, tabsSnapshot, focus, userTimeZone, userTimeZoneIsExplicit, tzDismissedZone, activeActivities, hasUnseenReleaseNotes, desktopHintDismissed } = useLoaderData<typeof loader>()
+  const { user, flags, impersonating, impersonationWrites, instructorChrome } = useLoaderData<typeof loader>()
 
-  // Non-member (external instructor) shell: the lightweight, sidebar-free chrome
-  // for the education-management routes they're allowed into. Rendered before the
-  // member-shell hooks below since those assume the full member layout. Toast /
-  // Dialog / Presence providers live in root.tsx (global); FeatureFlagsProvider
-  // is re-supplied here for any management component that reads a flag, and
-  // useUserTimeZone() still resolves off this same layout loader's data.
   if (instructorChrome) {
     return (
       <FeatureFlagsProvider flags={flags}>
@@ -310,6 +305,12 @@ export default function AppLayoutRoute() {
       </FeatureFlagsProvider>
     )
   }
+
+  return <MemberLayoutRoute />
+}
+
+function MemberLayoutRoute() {
+  const { user, photoUrl, hasCalendarLink, shouldShowTour, isCore, isAdmin, isDomainLead, canViewForms, canViewStaffing, isInterviewer, hasHiringAccess, hasActiveHiringAccess, isInstructor, isLabMentor: isLabMentorFlag, isAlumni, isNewMember, favorites, recents, flags, impersonating, impersonationWrites, isEmbedded, tabStripHint, tabsSnapshot, focus, userTimeZone, userTimeZoneIsExplicit, tzDismissedZone, activeActivities, hasUnseenReleaseNotes, desktopHintDismissed, alumniInvite } = useLoaderData<typeof loader>()
 
   const [searchParams] = useSearchParams()
   const location = useLocation()
@@ -364,7 +365,7 @@ export default function AppLayoutRoute() {
       try {
         const saved = window.sessionStorage.getItem(key);
         raf = window.requestAnimationFrame(() => {
-          window.scrollTo(0, saved ? parseInt(saved, 10) || 0 : 0);
+          scrollPageTo(saved ? parseInt(saved, 10) || 0 : 0);
         });
       } catch {
         // sessionStorage disabled — nothing to restore.
@@ -373,18 +374,19 @@ export default function AppLayoutRoute() {
 
     // Continuously record this entry's scroll while it's the active location,
     // so a later back-navigation lands where the user left off.
-    const onScroll = () => {
+    const onScroll = (event?: Event) => {
+      if (event && !isPageScroll(event)) return;
       try {
-        window.sessionStorage.setItem(key, String(window.scrollY));
+        window.sessionStorage.setItem(key, String(pageScrollY()));
       } catch {
         // ignore quota / disabled storage
       }
     };
-    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("scroll", onScroll, { passive: true, capture: true });
     return () => {
       window.cancelAnimationFrame(raf);
       onScroll(); // capture final position for this entry before it changes
-      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("scroll", onScroll, { capture: true });
     };
   }, [location.key, navigationType]);
 
@@ -461,6 +463,7 @@ export default function AppLayoutRoute() {
       <NavPreloader favorites={favorites} recents={recents} />
       <BannerHost scope="all" />
       <LaunchWelcome firstName={user.firstName || user.email.split('@')[0]} hasCalendarLink={hasCalendarLink} shouldShowTour={shouldShowTour} />
+      {alumniInvite ? <AlumniGameInvite firstName={user.firstName ?? ''} /> : null}
       <TimeZonePrompt userTimeZone={userTimeZone} userTimeZoneIsExplicit={userTimeZoneIsExplicit} dismissedZone={tzDismissedZone} />
       </ActivitiesProvider>
     </FeatureFlagsProvider>

@@ -10,6 +10,9 @@ vi.mock("~/hiring/lib/confidentiality", () => ({
 // Page-body search is raw SQL against tsvector/pg_trgm, which the Prisma mock
 // can't stand in for — its own behavior is covered in doc-search.test.ts.
 vi.mock("~/lib/doc-search.server", () => ({ searchPageContent: vi.fn() }));
+vi.mock("~/help/library.server", () => ({ visibleHelpArticles: vi.fn().mockResolvedValue([]) }));
+vi.mock("~/resource-hub/lib/resource-hub-search.server", () => ({ searchResourceHubs: vi.fn().mockResolvedValue([]) }));
+vi.mock("~/lib/fileAccess.server", () => ({ filterViewableFiles: vi.fn() }));
 vi.mock("~/lib/pageAccess.server", () => ({
   PAGE_ACCESS_SELECT: { id: true, accessMarker: true },
   getPageAccessBulk: vi.fn(),
@@ -18,6 +21,10 @@ vi.mock("~/lib/pageAccess.server", () => ({
 import { prisma } from "~/lib/db.server";
 import { searchPageContent } from "~/lib/doc-search.server";
 import { getPageAccessBulk } from "~/lib/pageAccess.server";
+import { filterViewableFiles } from "~/lib/fileAccess.server";
+import { visibleHelpArticles } from "~/help/library.server";
+import { parseHelpArticle } from "~/help/article-format";
+import { searchResourceHubs } from "~/resource-hub/lib/resource-hub-search.server";
 import { CATEGORY_RAW_TAKE, runCategorySearch, runSearch, runSearchWithOverflow } from "~/lib/search.server";
 import type { UserRoles } from "~/lib/roles";
 
@@ -30,6 +37,7 @@ const mockPrisma = prisma as unknown as Record<
 
 // Plain lab member — no elevated flags, so only the ungated categories run.
 const MEMBER: UserRoles = {
+  isLabMemberOrAlum: true,
   isLabMember: true,
   isCore: false,
   isAdmin: false,
@@ -55,6 +63,7 @@ beforeEach(() => {
   mockPageContent.mockResolvedValue([]);
   mockPrisma.task.findMany.mockResolvedValue([]);
   mockPrisma.projectFile.findMany.mockResolvedValue([]);
+  vi.mocked(filterViewableFiles).mockImplementation(async (_u, files) => files);
   mockPrisma.pageDoc.findMany.mockResolvedValue([]);
 });
 
@@ -62,7 +71,7 @@ describe("runSearch gating", () => {
   it("returns nothing for a non-member session without querying", async () => {
     const results = await runSearch({
       userId: "u1",
-      roles: { ...MEMBER, isLabMember: false },
+      roles: { ...MEMBER, isLabMemberOrAlum: false },
       q: "query",
     });
     expect(results).toEqual([]);
@@ -111,10 +120,64 @@ describe("runSearchWithOverflow", () => {
   });
 
   it("returns nothing for a non-member", async () => {
-    expect(await runSearchWithOverflow({ userId: "u1", roles: { ...MEMBER, isLabMember: false }, q: "atlas" })).toEqual({
+    expect(await runSearchWithOverflow({ userId: "u1", roles: { ...MEMBER, isLabMemberOrAlum: false }, q: "atlas" })).toEqual({
       results: [],
       categoriesWithMore: [],
     });
+  });
+});
+
+describe("people search", () => {
+  it("finds a member by full name in either order", async () => {
+    mockPrisma.user.findMany.mockResolvedValue([{ ...people(1)[0], lastName: "Lovelace" }]);
+
+    const results = await runSearch({ userId: "u1", roles: MEMBER, q: "Lovelace Ada" });
+
+    const where = mockPrisma.user.findMany.mock.calls[0][0].where;
+    expect(where.AND).toHaveLength(2);
+    expect(where.AND[0].OR).toContainEqual({ firstName: { contains: "lovelace", mode: "insensitive" } });
+    expect(where.AND[1].OR).toContainEqual({ lastName: { contains: "ada", mode: "insensitive" } });
+    expect(results.filter((r) => r.type === "person").map((r) => r.title)).toEqual(["Ada Lovelace"]);
+  });
+});
+
+describe("application search", () => {
+  const CORE: UserRoles = { ...MEMBER, isCore: true };
+  const adaApplication = {
+    id: "da1",
+    domain: { displayName: "Data Dev" },
+    application: { user: { firstName: "Ada", lastName: "Lovelace" } },
+  };
+
+  beforeEach(() => {
+    mockPrisma.applicationCycle.findMany.mockResolvedValue([{ id: "c1" }]);
+    mockPrisma.domainApplication.findMany.mockResolvedValue([adaApplication]);
+  });
+
+  const nameWhere = () =>
+    mockPrisma.domainApplication.findMany.mock.calls[0][0].where.application.user;
+
+  it.each(["ada l", "Ada Lovelace", "lovelace ada"])(
+    "finds an applicant when %j spans first and last name",
+    async (q) => {
+      const results = await runCategorySearch({ userId: "u1", roles: CORE, q, category: "application", skip: 0, limit: 5 });
+
+      expect(results.map((r) => r.title)).toEqual(["Ada Lovelace"]);
+      const words = q.toLowerCase().split(" ");
+      expect(nameWhere().AND).toHaveLength(words.length);
+      words.forEach((word, i) => {
+        expect(nameWhere().AND[i].OR).toEqual([
+          { firstName: { contains: word, mode: "insensitive" } },
+          { lastName: { contains: word, mode: "insensitive" } },
+        ]);
+      });
+    },
+  );
+
+  it("drops an applicant when a word matches neither name", async () => {
+    const results = await runCategorySearch({ userId: "u1", roles: CORE, q: "ada x", category: "application", skip: 0, limit: 5 });
+
+    expect(results).toEqual([]);
   });
 });
 
@@ -179,7 +242,7 @@ describe("runCategorySearch", () => {
   it("returns nothing for a non-member", async () => {
     const rows = await runCategorySearch({
       userId: "u1",
-      roles: { ...MEMBER, isLabMember: false },
+      roles: { ...MEMBER, isLabMemberOrAlum: false },
       q: "ada",
       category: "person",
       skip: 0,
@@ -284,6 +347,25 @@ describe("runSearch — project files", () => {
       subtitle: "Atlas",
       url: "/documents/file/f1",
       fileCategory: "pdf",
+    });
+  });
+
+  it("drops files the viewer can't open and checks access as the searcher", async () => {
+    mockPrisma.projectFile.findMany.mockResolvedValue([
+      { id: "mine", title: "Query mine", currentVersion: null, project: null },
+      { id: "theirs", title: "Query theirs", currentVersion: null, project: null },
+    ]);
+    vi.mocked(filterViewableFiles).mockImplementation(async (_u, files) =>
+      files.filter((f) => f.id === "mine"),
+    );
+
+    const results = await runSearch({ userId: "u1", roles: MEMBER, q: "query" });
+
+    expect(filterViewableFiles).toHaveBeenCalledWith("u1", expect.any(Array), undefined);
+    expect(results.filter((r) => r.type === "document").map((r) => r.id)).toEqual(["mine"]);
+    expect(mockPrisma.projectFile.findMany.mock.calls[0][0].select).toMatchObject({
+      linkAccess: true,
+      folderPageId: true,
     });
   });
 
@@ -540,7 +622,7 @@ describe("runSearch — guides", () => {
       id: "projects.staffing",
       title: "Staffing",
       subtitle: "Guide",
-      url: "/projects/staffing?doc=1",
+      url: "/core/staffing?doc=1",
     });
   });
 
@@ -549,7 +631,6 @@ describe("runSearch — guides", () => {
       {
         pageKey: "drive.mine",
         title: "My Drive",
-        body: null,
         sections: [
           {
             id: "s1",
@@ -579,7 +660,7 @@ describe("runSearch — guides", () => {
   it("does not run for a non-member session", async () => {
     const results = await runSearch({
       userId: "u1",
-      roles: { ...MEMBER, isLabMember: false },
+      roles: { ...MEMBER, isLabMemberOrAlum: false },
       q: "calendar",
     });
     expect(results).toEqual([]);
@@ -621,27 +702,27 @@ describe("runSearch — partner orgs and contacts", () => {
 });
 
 describe("runSearch — help articles", () => {
-  it("surfaces a /help article by title", async () => {
-    const help = (await runSearch({ userId: "u1", roles: MEMBER, q: "shortcuts" })).filter(
-      (r) => r.type === "helpArticle",
-    );
+  const rooms = parseHelpArticle("rooms", "---\ntitle: Booking rooms\nsummary: Find a room.\nkeywords: [reserve]\n---\nBody");
+  const help = async (q: string, roles = MEMBER) =>
+    (await runSearch({ userId: "u1", roles, q })).filter((r) => r.type === "helpArticle");
 
-    expect(help).toContainEqual({
-      type: "helpArticle",
-      id: "shortcuts",
-      title: "Keyboard shortcuts",
-      subtitle: "Help",
-      url: "/help/shortcuts",
-    });
+  beforeEach(() => vi.mocked(visibleHelpArticles).mockResolvedValue([rooms]));
+
+  it("finds an article the viewer can see, by title or keyword", async () => {
+    const result = { type: "helpArticle", id: "rooms", title: "Booking rooms", subtitle: "Help", url: "/help/articles/rooms" };
+    expect(await help("booking")).toContainEqual(result);
+    expect(await help("reserve")).toContainEqual(result);
+    expect(vi.mocked(visibleHelpArticles)).toHaveBeenCalledWith({ userId: "u1", roles: MEMBER, request: undefined });
   });
 
-  it("matches on a keyword the title doesn't contain", async () => {
-    // "MCP" is only a keyword of the AI-assistants article, not its title.
-    const help = (await runSearch({ userId: "u1", roles: MEMBER, q: "mcp" })).filter(
-      (r) => r.type === "helpArticle",
-    );
+  it("leaves out articles the viewer can't see", async () => {
+    vi.mocked(visibleHelpArticles).mockResolvedValue([]);
+    expect(await help("booking")).toEqual([]);
+  });
 
-    expect(help.map((r) => r.id)).toContain("mcp");
+  it("still finds the help pages that aren't articles", async () => {
+    // "MCP" is only a keyword of the AI-assistants setup page, not its title.
+    expect((await help("mcp")).map((r) => r.url)).toContain("/help/mcp");
   });
 });
 
@@ -682,5 +763,33 @@ describe("runSearch — forms", () => {
         where: { archivedAt: null, kind: { not: "Form" }, title: like("query") },
       }),
     );
+  });
+});
+
+describe("Resource Hub categories", () => {
+  const hubResult = { type: "resourceHub" as const, id: "h1", title: "Design", url: "/resource-hub/h1" };
+
+  beforeEach(() => {
+    vi.mocked(searchResourceHubs).mockResolvedValue([hubResult]);
+  });
+
+  it("joins the default search with the caller and query handed through", async () => {
+    const results = await runSearch({ userId: "u1", roles: MEMBER, q: " design " });
+    expect(results).toEqual(expect.arrayContaining([hubResult]));
+    expect(vi.mocked(searchResourceHubs).mock.calls[0][0]).toMatchObject({ userId: "u1" });
+    expect(vi.mocked(searchResourceHubs).mock.calls[0][1]).toBe("design");
+  });
+
+  it("pages a single category", async () => {
+    const { results } = (await runSearchWithOverflow({ userId: "u1", roles: MEMBER, q: "design" })) as { results: unknown[] };
+    expect(results).toEqual(expect.arrayContaining([hubResult]));
+    expect(await runCategorySearch({ userId: "u1", roles: MEMBER, q: "design", category: "resourceHub", skip: 0, limit: 5 })).toEqual([hubResult]);
+    expect(vi.mocked(searchResourceHubs).mock.calls.length).toBe(2);
+  });
+
+  it("returns nothing for a non-member session", async () => {
+    const results = await runSearch({ userId: "u1", roles: { ...MEMBER, isLabMemberOrAlum: false }, q: "design" });
+    expect(results).toEqual([]);
+    expect(searchResourceHubs).not.toHaveBeenCalled();
   });
 });

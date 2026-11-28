@@ -13,23 +13,15 @@ import Anthropic from "@anthropic-ai/sdk";
 import { requireAuth } from "~/lib/auth";
 import { generateShortText } from "~/lib/ai.server";
 import { recordTokenUsage } from "~/lib/ai-usage.server";
-import { canRecordInto, documentTitle, formatRecordingTranscript } from "~/lib/meeting-recording.server";
+import { canRecordInto, documentTitle, formatRecordingTranscript } from "~/calendar/lib/meeting-recording.server";
 import { checkRateLimit } from "~/lib/rate-limit";
 import { prisma } from "~/lib/db.server";
 import { aiQuotaResponse, claimAiQuota } from "~/lib/ai-quota.server";
+import { AI_BURST_MAX, AI_BURST_WINDOW_MS, TRANSCRIPT_MAX } from "~/calendar/lib/meeting-notes-enhance.server";
 
 export interface MeetingNotesResponse {
   markdown: string;
 }
-
-// Shared with api.ai.meeting-notes.enhance.ts — Enhance draws on the same
-// per-user burst/daily budget as Write notes (specs/meeting-notes-model.md
-// §2: "Same per-user burst and daily caps as api/ai/meeting-notes").
-export const AI_BURST_MAX = 10;
-export const AI_BURST_WINDOW_MS = 60_000;
-
-// Roughly two hours of speech. Longer recordings keep their most recent part.
-export const TRANSCRIPT_MAX = 120_000;
 
 const SYSTEM_PROMPT = `You write meeting notes for a university software lab from a raw speech-to-text transcript. \
 Each line is "[mm:ss] Speaker: text". "You" is the person who recorded (their microphone) and "Others" is everyone else on the call (the computer's audio); there are no other speaker names. Words may be misheard, and it may start or stop mid-sentence. \
@@ -94,9 +86,10 @@ export async function action({ request }: Route.ActionArgs) {
 
   try {
     const result = await generateShortText({
+      task: "meetingNotes",
       system: SYSTEM_PROMPT,
       prompt: `${title ? `Document: ${title}\n\n` : ""}Transcript:\n${transcript}`,
-      maxTokens: 2000,
+      maxTokens: 4000,
     });
     if (!result) return Response.json({ aiEnabled: false }, { status: 503 });
     await recordTokenUsage(auth.user.sub, day, result.inputTokens, result.outputTokens);

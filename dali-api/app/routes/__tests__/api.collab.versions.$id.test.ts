@@ -8,7 +8,7 @@ vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
   forbidden: vi.fn(() => Response.json({ error: "Forbidden" }, { status: 403 })),
 }));
-vi.mock("~/lib/collabAuth", () => ({ authorizeCollabDoc: vi.fn(), hydrateAuthors: vi.fn() }));
+vi.mock("~/lib/collabAuth.server", () => ({ authorizeCollabDoc: vi.fn(), hydrateAuthors: vi.fn() }));
 vi.mock("~/collab/server", () => ({ getCollabServer: vi.fn() }));
 vi.mock("~/collab/persistence", () => ({ restoreVersion: vi.fn() }));
 vi.mock("~/collab/read", () => ({ stateToBlocks: vi.fn() }));
@@ -16,7 +16,7 @@ vi.mock("~/collab/blocknote-server", () => ({ blocksToHtml: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
-import { authorizeCollabDoc } from "~/lib/collabAuth";
+import { authorizeCollabDoc } from "~/lib/collabAuth.server";
 import { getCollabServer } from "~/collab/server";
 import { restoreVersion } from "~/collab/persistence";
 import { logAuditEvent } from "~/lib/audit";
@@ -76,5 +76,22 @@ describe("POST /api/collab/versions/:id restore", () => {
     findVersion.mockResolvedValue({ id: "v1", name: "doc:p1:body" } as never);
     expect((await run({ intent: "name", label: "Final" })).status).toBe(200);
     expect(logAuditEvent).not.toHaveBeenCalled();
+  });
+});
+
+describe("POST /api/collab/versions/:id read-only callers", () => {
+  beforeEach(() => {
+    vi.mocked(authorizeCollabDoc).mockResolvedValue({ allowed: true, readOnly: true });
+  });
+
+  it("rejects restore without touching the document", async () => {
+    expect((await run({ intent: "restore" })).status).toBe(403);
+    expect(restoreVersion).not.toHaveBeenCalled();
+    expect(logAuditEvent).not.toHaveBeenCalled();
+  });
+
+  it("rejects naming a version", async () => {
+    expect((await run({ intent: "name", label: "Final" })).status).toBe(403);
+    expect(prisma.collabDocumentVersion.update).not.toHaveBeenCalled();
   });
 });

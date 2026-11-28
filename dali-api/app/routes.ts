@@ -1,4 +1,5 @@
 import { type RouteConfig, index, layout, route } from "@react-router/dev/routes";
+import { LEGACY_REDIRECTS } from "./lib/legacy-redirects";
 
 export default [
   // UI routes wrapped in the app layout (navbar + view toggle)
@@ -21,6 +22,8 @@ export default [
     // Lab-wide attendance: every meeting/event the viewer is invited to, with its
     // roster. Lives under General; replaced the retired Core-only overview.
     route("attendance", "routes/attendance.tsx"),
+    route("expenses", "expenses/routes/expenses.tsx"),
+    route("paperwork", "paperwork/routes/paperwork.tsx"),
     // Document signing: the member "documents to sign" inbox + per-agreement
     // fill/sign page. The app gate (layout loader) redirects here when a
     // required agreement is unsigned.
@@ -31,8 +34,6 @@ export default [
     // Hiring section. /hiring is My work (the viewer's reviews, interviews and
     // delibs mirror); the tools below are the sidebar's Hiring sub-tabs.
     route("hiring", "hiring/routes/hiring.tsx"),
-    // Redirects into My work, as does hiring/interviews.
-    route("hiring/reviewer", "hiring/routes/reviewer.tsx"),
     route("hiring/reviewer/application/:id", "hiring/routes/reviewer.application.$id.tsx"),
     // Read-only view of this same applicant's earlier, already-decided
     // submission — reviews/decisions from that cycle are never shown.
@@ -49,7 +50,6 @@ export default [
     route("hiring/domain-lead/delibs/:id", "hiring/routes/domain-lead.delibs.$id.tsx"),
     route("hiring/lead", "hiring/routes/lead.tsx"),
     route("hiring/lead/cycle/:id", "hiring/routes/lead.cycle.$id.tsx"),
-    route("hiring/lead/internal-cycle/:id", "hiring/routes/lead.internal-cycle.$id.tsx"),
     // Cross-cycle by design (accepting off a waitlist may land in a later
     // cycle), so it lives beside the other hiring tools, not under /lead.
     route("hiring/waitlists", "hiring/routes/waitlists.tsx"),
@@ -64,13 +64,9 @@ export default [
     // Hiring singleton's slots) — Core-only, the Hiring peer of /core/drive-folders.
     route("hiring/drive-folders", "hiring/routes/hiring.drive-folders.tsx"),
     route("hiring/rubrics/:id", "hiring/routes/rubrics.$id.tsx"),
-    route("hiring/emails", "admin/routes/admin.email.legacy-redirect.ts", { id: "legacy-email-hiring" }),
-    route("hiring/emails/:id", "admin/routes/admin.email.legacy-redirect.ts", { id: "legacy-email-hiring-id" }),
     route("hiring/confidentiality-agreements/:id", "hiring/routes/confidentiality-agreements.$id.tsx"),
     route("hiring/cycles/:cycleId/confidentiality", "hiring/routes/cycles.$cycleId.confidentiality.tsx"),
-    route("hiring/interviews", "hiring/routes/interviews.tsx"),
     route("hiring/interviews/:interviewId", "hiring/routes/interviews.$interviewId.tsx"),
-    route("hiring/analytics", "hiring/routes/analytics.tsx"),
 
     // Admin: an Overview plus one section per tool family, each with its tools
     // as tabs (app/admin/adminNav.tsx). A section's own URL opens its first tab.
@@ -87,6 +83,7 @@ export default [
     route("admin/insights", "admin/routes/admin.section.ts", { id: "admin-section-insights" }),
     route("admin/insights/analytics", "admin/routes/admin.analytics.tsx"),
     route("admin/insights/ai-usage", "admin/routes/admin.ai-usage.tsx"),
+    route("admin/insights/games", "admin/routes/admin.games.tsx"),
     route("admin/insights/audit-log", "admin/routes/admin.activity.tsx"),
     route("admin/platform", "admin/routes/admin.section.ts", { id: "admin-section-platform" }),
     route("admin/platform/jobs", "admin/routes/admin.jobs.tsx"),
@@ -95,21 +92,8 @@ export default [
     route("admin/onboarding", "admin/routes/admin.activities.tsx"),
     route("admin/onboarding/:id", "admin/routes/admin.activities.$id.tsx"),
     route("admin/rooms", "rooms/routes/admin.rooms.tsx"),
-    ...[
-      "system", "payroll-export", "site-users", "security", "outbound-messages", "email-senders",
-      "analytics", "ai-usage", "activity", "jobs", "infrastructure", "feature-flags", "activities",
-      "activities/:id",
-    ].map((p) => route(`admin/${p}`, "admin/routes/admin.legacy-redirect.ts", { id: `legacy-admin-${p}` })),
-    // Core-area pages that still live under admin/ (members, domains,
-    // announcements, email templates) and the pre-regroup redirects.
-    route("admin/people", "admin/routes/admin.people.tsx"),
-    route("admin/communications", "admin/routes/admin.communications.tsx"),
     route("admin/members", "admin/routes/admin.members.tsx"),
     route("admin/domains", "admin/routes/admin.domains.tsx"),
-    route("admin/announcements", "admin/routes/admin.announcements.tsx"),
-    route("admin/email", "admin/routes/admin.email.tsx"),
-    route("admin/email-templates", "admin/routes/admin.email.legacy-redirect.ts", { id: "legacy-email-admin" }),
-    route("admin/email-templates/:id", "admin/routes/admin.email.legacy-redirect.ts", { id: "legacy-email-admin-id" }),
     // Document signing: author agreements, place fields, put versions in force,
     // track signatories.
     route("core/agreements", "signing/routes/core.agreements.tsx"),
@@ -119,11 +103,9 @@ export default [
     route("api/agreements/people", "signing/routes/api.agreements.people.ts"),
     route("api/agreements/issue", "signing/routes/api.agreements.issue.ts"),
 
-    // Core — the lab-process area introduced by the nav-regroup flag. Every
-    // page here except the hub is a pure re-export of its pre-regroup route
-    // (app/core/routes/), so there is one implementation per surface and the
-    // old URL keeps working; the source loaders redirect flag-on viewers here.
+    // Core: the lab-process area. Old addresses redirect through LEGACY_REDIRECTS.
     route("core", "core/routes/core.hub.tsx"),
+    route("core/milestones", "core/routes/core.milestones.tsx"),
     route("core/staffing", "core/routes/core.staffing.tsx"),
     route("core/intent-to-work", "core/routes/core.intent-to-work.tsx"),
     route("core/intent-to-work/:userId", "core/routes/core.intent-to-work.$userId.tsx"),
@@ -132,10 +114,7 @@ export default [
     route("core/level-up", "core/routes/core.level-up.tsx"),
     route("core/level-up/:userId", "core/routes/core.level-up.$userId.tsx"),
     route("core/access", "core/routes/core.access.tsx"),
-    route("core/access/roles", "core/routes/core.access.roles.tsx"),
-    route("core/access/domains", "core/routes/core.access.domains.tsx"),
     route("core/drive-folders", "core/routes/core.drive-folders.tsx"),
-    route("core/rooms", "admin/routes/admin.legacy-redirect.ts", { id: "legacy-core-rooms" }),
     route("rooms", "rooms/routes/rooms.tsx"),
     route("core/communications", "core/routes/core.communications.tsx", [
       index("core/routes/core.communications._index.tsx"),
@@ -146,19 +125,19 @@ export default [
       route("release-notes", "core/routes/core.communications.release-notes.tsx"),
       route("email", "core/routes/core.communications.email.tsx"),
     ]),
-    route("core/communications/email/:id", "admin/routes/admin.email.legacy-redirect.ts", { id: "legacy-email-core-id" }),
-    route("core/communications/email-senders", "core/routes/core.communications.email-senders.tsx"),
 
     // Partner CRM — the internal partner pipeline (board, directory, org and
     // application records), Core-only. The external portal at /partner/*
     // (singular) is a separate surface and does not move.
-    route("core/partners", "partners/routes/core.partners.tsx"),
-    route("core/partners/renewals", "partners/routes/core.partners.renewals.tsx"),
-    route("core/partners/planning", "partners/routes/core.partners.planning.tsx"),
-    route("core/partners/directory", "partners/routes/core.partners.directory.tsx"),
-    route("core/partners/referrals", "partners/routes/core.partners.referrals.tsx"),
+    layout("partners/routes/partners-crm-layout.tsx", [
+      route("core/partners", "partners/routes/core.partners.tsx"),
+      route("core/partners/renewals", "partners/routes/core.partners.renewals.tsx"),
+      route("core/partners/planning", "partners/routes/core.partners.planning.tsx"),
+      route("core/partners/directory", "partners/routes/core.partners.directory.tsx"),
+      route("core/partners/referrals", "partners/routes/core.partners.referrals.tsx"),
+      route("core/partners/reports", "partners/routes/core.partners.reports.tsx"),
+    ]),
     route("core/partners/referrals/:id", "partners/routes/core.partners.referrals.$id.tsx"),
-    route("core/partners/reports", "partners/routes/core.partners.reports.tsx"),
     route("core/partners/settings", "partners/routes/core.partners.settings.tsx"),
     // Literal segments above the param routes (repo route-ordering convention).
     route("core/partners/applications/:id", "partners/routes/core.partners.applications.$id.tsx"),
@@ -167,25 +146,8 @@ export default [
 
     // Projects. The bare /projects route is the area hub (the project list).
     route("projects", "projects/routes/projects.hub.tsx"),
-    route("projects/staffing", "projects/routes/projects.staffing.tsx"),
-    // Staffing input forms (member self-service). Must precede projects/:id
-    // so these literal segments aren't captured by the :id param.
-    route("projects/intent-to-work", "projects/routes/projects.intent-to-work.tsx"),
-    route(
-      "projects/intent-to-work/:userId",
-      "projects/routes/projects.intent-to-work.$userId.tsx",
-    ),
-    route("projects/project-bids", "projects/routes/projects.project-bids.tsx"),
-    route(
-      "projects/project-bids/:userId",
-      "projects/routes/projects.project-bids.$userId.tsx",
-    ),
-    route("projects/level-up", "projects/routes/projects.level-up.tsx"),
-    route(
-      "projects/level-up/:userId",
-      "projects/routes/projects.level-up.$userId.tsx",
-    ),
     route("projects/:id", "projects/routes/projects.$id.tsx"),
+    route("projects/:id/showcase", "projects/routes/projects.$id.showcase.tsx"),
     route(
       "projects/:id/partner-view",
       "projects/routes/projects.$id.partner-view.tsx",
@@ -203,7 +165,12 @@ export default [
     // The writing page sits outside the Resources layout: no masthead or
     // bookmark tabs, just the post and its settings.
     route("resources/write/:postId", "routes/resources.write.$postId.tsx"),
+    // Resource Hub: a card per domain, each a blank page its leads lay out
+    // with the editor's "/" blocks.
+    route("resource-hub", "routes/resource-hub.tsx"),
+    route("resource-hub/:pageId", "routes/resource-hub-layout.tsx", [index("routes/resource-hub.$pageId.tsx")]),
     route("api/resources/blog-posts", "routes/api.resources.blog-posts.ts"),
+    route("api/link-preview", "routes/api.link-preview.ts"),
     // DALI OS feedback: the feature request feed the shell's feedback button posts to.
     route("feedback", "routes/feedback.tsx"),
 
@@ -240,15 +207,21 @@ export default [
     ),
     route("whiteboard/:pageId", "routes/whiteboard.$pageId.tsx"),
     route("slides/:pageId", "routes/slides.$pageId.tsx"),
+    route("slides/:pageId/export.pdf", "routes/slides.$pageId.export-pdf.ts"),
+    route("slides/:pageId/html-preview/:elementId", "routes/slides.$pageId.html-preview.$elementId.ts"),
+    route("slides/:pageId/present", "routes/slides.$pageId.present.tsx"),
+    route("slides/:pageId/presenter", "routes/slides.$pageId.presenter.tsx"),
     route("documents/:pageId", "routes/documents.$pageId.tsx"),
 
     // Members directory (separate from admin/members)
     route("members", "members/routes/members.tsx"),
     route("members/groups", "members/routes/members.groups.tsx"),
     route("members/:id", "members/routes/members.$id.tsx"),
-    // Connect: map of where alumni are based (members + alumni).
-    route("connect", "members/routes/connect.tsx"),
-    // Community: Connect lives here in the sidebar, alongside these.
+    // Community: map of where alumni are based (members + alumni).
+    route("community", "members/routes/community.tsx"),
+    route("community/events/:id/calendar.ics", "members/routes/community.events.$id.calendar.ts"),
+    route("currently", "routes/currently.tsx"),
+    // Community: the alumni map lives here in the sidebar, alongside these.
     route("community/opportunities", "community/routes/community.opportunities.tsx"),
     route("community/gallery", "community/routes/community.gallery.tsx"),
     route("community/gallery/new-count", "community/routes/community.gallery.new-count.ts"),
@@ -269,23 +242,12 @@ export default [
     // Anonymous coffee chat invite: accept / decline (recipient) or status (sender).
     route("coffee-chats/:id", "members/routes/coffee-chats.$id.tsx"),
 
-    // Partners — legacy pre-regroup paths. The internal surface moved to
-    // /core/partners (Partner CRM, see the core block above); these redirect,
-    // preserving sub-path and query string. The external portal at /partner/*
-    // (singular) is untouched.
-    route("partners", "partners/routes/partners.legacy-redirect.ts", { id: "legacy-partners-hub" }),
-    route("partners/applications", "partners/routes/partners.legacy-redirect.ts", { id: "legacy-partners-applications" }),
-    route("partners/applications/:id", "partners/routes/partners.legacy-redirect.ts", { id: "legacy-partners-application-id" }),
-    // Literal segments above the param route (repo route-ordering convention).
-    route("partners/:orgId", "partners/routes/partners.legacy-redirect.ts", { id: "legacy-partners-org-id" }),
-
     // Education. Literal "manage" segments must precede the :offeringId param
     // so /education/manage/* isn't captured as an offering id.
     route("education", "education/routes/education.tsx"),
     route("education/compliance", "education/routes/education.compliance.tsx"),
     // Browse-and-manage card list. Literal, so it must precede education/:offeringId.
     route("education/offerings", "education/routes/education.offerings.tsx"),
-    route("education/manage", "education/routes/education.manage.tsx"),
     route("education/manage/new", "education/routes/education.manage.new.tsx"),
     route("education/manage/assignments/:assignmentId", "education/routes/education.manage.assignments.$assignmentId.tsx"),
     route("education/manage/:offeringId", "education/routes/education.manage.$offeringId.tsx"),
@@ -306,19 +268,15 @@ export default [
     route("mentorship/browse", "mentorship/routes/mentorship.browse.tsx"),
     route("mentorship/notes/:id", "mentorship/routes/mentorship.notes.$id.tsx"),
 
-    // Internal processes. The area hub and JobX are retired; this path is kept
-    // so existing links, favorites, and bookmarks still resolve.
-    route("internal-processes/level-up", "internal-processes/routes/internal-processes.level-up.tsx"),
-
     // Forms. Browsing lives in the unified Drive (/drive); these are the
     // deep-link editor/responses surfaces plus the action-only mutation
     // endpoint the Drive and editor POST to.
     route("api/forms", "routes/api.forms.ts"),
+    route("api/rubrics", "routes/api.rubrics.ts"),
     route("api/folder-receivers", "routes/api.folder-receivers.ts"),
     route("api/passkey-prompt", "routes/api.passkey-prompt.ts"),
     route("forms/edit/:formId", "forms/routes/forms.edit.$formId.tsx"),
     route("forms/preview-resolve", "forms/routes/forms.preview-resolve.ts"),
-    route("forms/responses/:formId", "forms/routes/forms.responses.$formId.tsx"),
 
     // Internal applicant portal — Interns cycles (Fellowship, intern →
     // full-time) and Lab members cycles (member → Core). Authenticated member
@@ -331,8 +289,6 @@ export default [
     // eligible non-Core members here when a Lab members cycle is open.
     route("fellowship/:cycleId?", "routes/fellowship.tsx"),
     route("core/apply/:cycleId?", "routes/core.tsx"),
-    // Legacy path — old notification/task links pointed at /intern-to-full.
-    route("intern-to-full", "routes/intern-to-full.legacy.tsx"),
 
     // Settings — opened from the sidebar footer icon. Lives under the layout
     // so in-iframe navigation posts `dali:tabNavigated` and the workspace's
@@ -353,12 +309,10 @@ export default [
 
     // Help pages (same convention as Settings).
     route("help", "routes/help._index.tsx"),
-    route("help/getting-started", "routes/help.getting-started.tsx"),
     route("help/shortcuts", "routes/help.shortcuts.tsx"),
-    route("help/calendar", "routes/help.calendar.tsx"),
-    route("help/staffing", "routes/help.staffing.tsx"),
-    route("help/notifications", "routes/help.notifications.tsx"),
     route("help/mcp", "routes/help.mcp.tsx"),
+    route("help/articles", "routes/help.articles._index.tsx"),
+    route("help/articles/:slug", "routes/help.articles.$slug.tsx"),
   ]),
 
   // Applicant portal (lightweight layout). /portal is the non-member home
@@ -414,6 +368,7 @@ export default [
   // / close the recipient's task.
   route("forms/fill/:token", "routes/forms.fill.$token.tsx"),
   route("api/forms/fill/:token", "routes/api.forms.fill.$token.ts"),
+  route("api/forms/fill/:token/upload", "routes/api.forms.fill.$token.upload.ts"),
 
   // Education certificates (no layout — portal users open these too; the PDF
   // is a resource route that streams a bare body).
@@ -443,6 +398,13 @@ export default [
   // anywhere yet — reachable by direct URL.
   route("download", "routes/download.tsx"),
 
+  // Alumni onboarding game (no layout — full-screen pixel lab). Flag-gated
+  // in each loader; see specs via app/components/alumni-game/.
+  route("alumni/welcome", "routes/alumni.welcome.tsx"),
+  route("alumni/lab", "routes/alumni.lab.tsx"),
+  route("alumni/onboarding", "routes/alumni.onboarding.tsx"),
+  route("alumni/invite/:token", "routes/alumni.invite.$token.tsx"),
+
   // Login / signup / onboarding (no layout)
   route("login", "routes/login.tsx"),
   route("signup", "routes/signup.tsx"),
@@ -454,7 +416,7 @@ export default [
   route("logout", "routes/logout.ts"),
 
   // Desktop device pairing (GitHub-CLI style). Additive — OAuth + login
-  // untouched. /link is the only new web UI surface. See TAURI_DESKTOP_PLAN.md.
+  // untouched. /link is the only new web UI surface. See specs/archive/TAURI_DESKTOP_PLAN.md.
   route("auth/pair/start", "routes/auth.pair.start.ts"),
   route("auth/pair/approve", "routes/auth.pair.approve.ts"),
   route("auth/pair/poll", "routes/auth.pair.poll.ts"),
@@ -474,6 +436,10 @@ export default [
   route("api/mobile/notes/:id", "routes/api.mobile.notes.$id.ts"),
   route("api/mobile/webview", "routes/api.mobile.webview.ts"),
   route("api/mobile/people", "routes/api.mobile.people.ts"),
+  route("api/mobile/expenses/options", "routes/api.mobile.expenses.options.ts"),
+  route("api/mobile/expenses/uploads", "routes/api.mobile.expenses.uploads.ts"),
+  route("api/mobile/expenses", "routes/api.mobile.expenses.ts"),
+  route("api/mobile/expenses/:id", "routes/api.mobile.expenses.$id.ts"),
 
   // OAuth endpoints (no layout)
   route("oauth/authorize", "routes/oauth.authorize.ts"),
@@ -511,10 +477,16 @@ export default [
 
   // High scores for the tetris game on the week 5 home landing scene.
   route("api/landing/tetris-scores", "routes/api.landing.tetris-scores.ts"),
+  // High scores for the tunnel run on the week 10 home landing scene.
+  route("api/landing/tunnel-scores", "routes/api.landing.tunnel-scores.ts"),
   // High scores for the runner game on the error screens.
   route("api/dino-scores", "routes/api.dino-scores.ts"),
+  // Alumni onboarding game: pixel avatar save + Tim's profile quest chat.
+  route("api/alumni-game/avatar", "routes/api.alumni-game.avatar.ts"),
+  route("api/alumni-game/quest", "routes/api.alumni-game.quest.ts"),
+  route("api/alumni-game/presence", "routes/api.alumni-game.presence.ts"),
 
-  // Activities (specs/activities.md): the time-boxed "mode" layer — the
+  // Activities (specs/archive/activities.md): the time-boxed "mode" layer — the
   // onboarding scavenger hunt is mechanic #1. This endpoint feeds the shell's
   // activity modal (progress + leaderboard on GET; code submit on POST); the
   // modal floats over whatever page the member is exploring, so there is no
@@ -537,6 +509,8 @@ export default [
   route("api/tour/complete", "routes/api.tour.complete.ts"),
   route("api/timezone/update", "routes/api.timezone.update.ts"),
   route("api/feedback/posts", "routes/api.feedback.posts.ts"),
+  route("api/opportunities/posts", "community/routes/api.opportunities.posts.ts"),
+  route("api/opportunities/resolve-link", "community/routes/api.opportunities.resolve-link.ts"),
   route("api/custom-emoji", "routes/api.custom-emoji.ts"),
   route("api/release-notes", "routes/api.release-notes.ts"),
   route("api/announcements/sent", "routes/api.announcements.sent.ts"),
@@ -554,6 +528,7 @@ export default [
   // or admin session; the in-process 60s interval is the primary driver).
   route("api/jobs/:name", "admin/routes/api.jobs.$name.ts"),
   route("api/admin/attention", "admin/routes/api.admin.attention.ts"),
+  route("api/paperwork/count", "paperwork/routes/api.paperwork.count.ts"),
   route("api/feature-flags/:key", "admin/routes/api.feature-flags.$key.ts"),
   route("api/infra/action", "admin/routes/api.infra.action.ts"),
   route("api/infra/config", "admin/routes/api.infra.config.ts"),
@@ -576,7 +551,15 @@ export default [
   route("api/public/media", "public-api/routes/api.public.media.ts"),
   route("api/public/blogs", "public-api/routes/api.public.blogs.ts"),
   route("api/public/blogs/:id", "public-api/routes/api.public.blogs.$id.ts"),
+  // The one write: the website's support plan finder asks to email partners@.
+  route(
+    "api/public/partner-meeting-requests",
+    "public-api/routes/api.public.partner-meeting-requests.ts",
+  ),
 
+  route("expenses/upload", "expenses/routes/expenses.upload.ts"),
+  route("expenses/export", "expenses/routes/expenses.export.ts"),
+  route("expenses/receipts/:receiptId", "expenses/routes/expenses.receipt.ts"),
   route("api/attendance/feed", "routes/api.attendance.feed.ts"),
 
   // Scheduled meetings
@@ -661,6 +644,7 @@ export default [
   route("api/staffing/term-channel", "projects/routes/api.staffing.term-channel.ts"),
   route("api/staffing/sync-teams", "projects/routes/api.staffing.sync-teams.ts"),
   route("api/staffing/board-member", "projects/routes/api.staffing.board-member.ts"),
+  route("api/staffing/responses", "projects/routes/api.staffing.responses.ts"),
   route("api/staffing/events", "projects/routes/api.staffing.events.ts"),
   route("api/staffing/reorder", "projects/routes/api.staffing.reorder.ts"),
   route("api/staffing/mentor-role", "projects/routes/api.staffing.mentor-role.ts"),
@@ -716,6 +700,15 @@ export default [
   route("api/documents/emojis", "projects/routes/api.documents.emojis.ts"),
   route("api/documents/:id", "projects/routes/api.documents.$id.ts"),
   route("api/documents/:pageId/panel", "routes/api.documents.$pageId.panel.ts"),
+  route("api/slides/:pageId/live", "routes/api.slides.$pageId.live.ts"),
+  route("api/slides/:pageId/live/stream", "routes/api.slides.$pageId.live.stream.ts"),
+  route("api/slide-templates", "routes/api.slide-templates.ts"),
+  route("api/slide-templates/:id", "routes/api.slide-templates.$id.ts"),
+  route("api/slides/:pageId/from-template", "routes/api.slides.$pageId.from-template.ts"),
+  route("api/slides/:pageId/polls", "routes/api.slides.$pageId.polls.ts"),
+  route("api/slides/:pageId/polls/stream", "routes/api.slides.$pageId.polls.stream.ts"),
+  route("api/slides/:pageId/reactions", "routes/api.slides.$pageId.reactions.ts"),
+  route("api/slides/:pageId/reactions/stream", "routes/api.slides.$pageId.reactions.stream.ts"),
   route("api/notebooks", "routes/api.notebooks.ts"),
   route("api/notebooks/default", "routes/api.notebooks.default.ts"),
   route("api/notebooks/mentorship-pair", "routes/api.notebooks.mentorship-pair.ts"),
@@ -756,6 +749,7 @@ export default [
   route("api/files/:id", "projects/routes/api.files.$id.ts"),
   route("api/files/:id/download", "projects/routes/api.files.$id.download.ts"),
   route("api/files/:id/partner-visible", "projects/routes/api.files.$id.partner-visible.ts"),
+  route("api/files/:id/share", "routes/api.files.$id.share.ts"),
 
   // Lab-wide document/file tags
   route("api/doctags", "routes/api.doctags.ts"),
@@ -780,6 +774,8 @@ export default [
 
   // Document export (server-rendered PDF / Word)
   route("documents/:pageId/export", "routes/documents.$pageId.export.ts"),
+  route("documents/:pageId/import", "routes/documents.$pageId.import.ts"),
+  route("slides/:pageId/export.pptx", "routes/slides.$pageId.export-pptx.ts"),
 
   // Public read-only render for "Anyone with the link" documents — registered
   // OUTSIDE the app-shell layout so an unauthenticated visitor can read it. The
@@ -792,6 +788,7 @@ export default [
 
   // Form responses CSV export (resource route — same bare-body reasoning).
   route("forms/responses/:formId/export.csv", "forms/routes/forms.responses.$formId.export.csv.ts"),
+  route("core/board-export.csv", "core/routes/core.board-export.csv.ts"),
 
   // Payroll reconcile — upload (multipart action) + per-view CSV export.
   // Resource routes registered OUTSIDE the app layout (bare bodies, no shell).
@@ -837,7 +834,6 @@ export default [
   route("api/hiring/cycles/:cycleId/reviewers/:reviewerId", "hiring/routes/api.cycles.$cycleId.reviewers.$reviewerId.ts"),
   route("api/hiring/cycles/:cycleId/my-interviews", "hiring/routes/api.cycles.$cycleId.my-interviews.ts"),
   route("api/hiring/cycles/:cycleId/my-interviews/:interviewId/decline", "hiring/routes/api.cycles.$cycleId.my-interviews.$interviewId.decline.ts"),
-  route("api/hiring/cycles/:cycleId/my-interviews/:interviewId/notes", "hiring/routes/api.cycles.$cycleId.my-interviews.$interviewId.notes.ts"),
   route("api/hiring/cycles/:cycleId/available-slots", "hiring/routes/api.cycles.$cycleId.available-slots.ts"),
   route("api/hiring/cycles/:cycleId/interviews", "hiring/routes/api.cycles.$cycleId.interviews.ts"),
   route("api/hiring/cycles/:cycleId/interviewers", "hiring/routes/api.cycles.$cycleId.interviewers.ts"),
@@ -872,6 +868,7 @@ export default [
 
   route("api/hiring/decisions/:id/finalize", "hiring/routes/api.decisions.$id.finalize.ts"),
   route("api/hiring/decisions/:id/release", "hiring/routes/api.decisions.$id.release.ts"),
+  route("api/hiring/decisions/:id/start-term", "hiring/routes/api.decisions.$id.start-term.ts"),
 
   route("api/hiring/waitlist", "hiring/routes/api.waitlist.ts"),
   route("api/hiring/waitlist/reorder", "hiring/routes/api.waitlist.reorder.ts"),
@@ -886,7 +883,6 @@ export default [
   route("api/hiring/delibs/:id", "hiring/routes/api.delibs.$id.ts"),
   route("api/hiring/delibs/:id/moves", "hiring/routes/api.delibs.$id.moves.ts"),
 
-  route("api/hiring/interview-assignments/:id/notes", "hiring/routes/api.interview-assignments.$id.notes.ts"),
 
   // Google calendar (cross-cutting — used by hiring scheduling)
   route("api/google-calendar/busy", "calendar/routes/api.google-calendar.busy.ts"),
@@ -938,9 +934,7 @@ export default [
   // AI document-writing assistant — requires an AI provider key to be active
   // (ANTHROPIC_API_KEY, or DARTMOUTH_CHAT_API_KEY for the Dartmouth Chat gateway).
   route("api/ai/doc", "routes/api.ai.doc.ts"),
-  // AI project TL;DR — cached work-status summary for the Progress-tab status
-  // bar. Same provider gating as api/ai/doc, plus the `project-tldr-ai` flag.
-  route("api/ai/project-tldr", "routes/api.ai.project-tldr.ts"),
+  route("api/ask", "routes/api.ask.ts"),
   // Email tab AI tools (draft, rephrase, proofread, translate, search).
   route("api/ai/email", "routes/api.ai.email.ts"),
   route("api/email/contacts", "routes/api.email.contacts.ts"),
@@ -949,6 +943,7 @@ export default [
   route("api/email/attachment", "routes/api.email.attachment.ts"),
   // Core/Admin member search — manual applicant-email link in the Email tab.
   route("api/users/search", "routes/api.users.search.ts"),
+  route("api/places/search", "routes/api.places.search.ts"),
 
   // BetterAuth catch-all: all /api/auth/* requests (sign-in, sign-up, session,
   // callback, etc.) are forwarded to the BetterAuth handler. Phase 0 scaffolding
@@ -971,4 +966,6 @@ export default [
   route("api/meeting-recordings/:id", "routes/api.meeting-recordings.$id.ts"),
   route("api/meeting-recordings/:id/chunks", "routes/api.meeting-recordings.$id.chunks.ts"),
   route("api/meeting-recordings/:id/result", "routes/api.meeting-recordings.$id.result.ts"),
+
+  ...LEGACY_REDIRECTS.map((r) => route(r.path, "routes/legacy-redirect.ts", { id: `legacy:${r.path}` })),
 ] satisfies RouteConfig;

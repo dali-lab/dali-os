@@ -5,8 +5,9 @@
 import { randomUUID } from "node:crypto";
 import { prisma } from "~/lib/db.server";
 import { getAppEnv, STAGING_REDIRECT_EMAIL } from "~/lib/app-env";
-import { buildEncryptedTokens, parseStoredTokens } from "~/lib/google-calendar";
+import { buildEncryptedTokens, parseStoredTokens } from "~/calendar/lib/google-calendar.server";
 import { GoogleOAuthError, refreshGoogleToken } from "~/lib/google-oauth";
+import { getEnv } from "~/lib/env.server";
 
 const API = "https://gmail.googleapis.com/gmail/v1/users/me";
 const REFRESH_BUFFER_MS = 60_000;
@@ -53,8 +54,8 @@ export async function getMailboxToken(account: {
   try {
     data = await refreshGoogleToken({
       refreshToken: t.refreshToken,
-      clientId: process.env.GOOGLE_CLIENT_ID!,
-      clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
+      clientId: getEnv().GOOGLE_CLIENT_ID!,
+      clientSecret: getEnv().GOOGLE_CLIENT_SECRET!,
     });
   } catch (err) {
     if (err instanceof GoogleOAuthError) {
@@ -112,6 +113,7 @@ export interface ThreadSummary {
   date: string;
   unread: boolean;
   messageCount: number;
+  labelIds: string[];
 }
 
 export interface MailAttachment {
@@ -125,6 +127,7 @@ export interface MailAttachment {
 
 export interface MailMessage {
   id: string;
+  labelIds: string[];
   from: string;
   to: string;
   cc: string;
@@ -227,6 +230,7 @@ export async function listThreads(
         date: new Date(Number(last.internalDate ?? 0)).toISOString(),
         unread: messages.some((m) => m.labelIds?.includes("UNREAD")),
         messageCount: messages.length,
+        labelIds: [...new Set(messages.flatMap((m) => m.labelIds ?? []))],
       },
     ];
   });
@@ -237,6 +241,27 @@ export async function listThreads(
 export async function inboxUnreadCount(token: string): Promise<number> {
   const label = await gmail<{ messagesUnread?: number }>(token, "/labels/INBOX");
   return label.messagesUnread ?? 0;
+}
+
+export interface MailLabel {
+  id: string;
+  name: string;
+  type: "system" | "user";
+  messagesTotal?: number;
+  messagesUnread?: number;
+}
+
+export async function listLabels(token: string): Promise<MailLabel[]> {
+  const res = await gmail<{
+    labels?: { id: string; name: string; type?: string; messagesTotal?: number; messagesUnread?: number }[];
+  }>(token, "/labels");
+  return (res.labels ?? []).map((l) => ({
+    id: l.id,
+    name: l.name,
+    type: l.type === "user" ? "user" : "system",
+    ...(l.messagesTotal !== undefined ? { messagesTotal: l.messagesTotal } : {}),
+    ...(l.messagesUnread !== undefined ? { messagesUnread: l.messagesUnread } : {}),
+  }));
 }
 
 // Bare message/thread ids matching a search, for the applicant-email indexer
@@ -307,6 +332,7 @@ export async function getThread(token: string, threadId: string): Promise<MailMe
     if (m.payload) collectParts(m.payload, body);
     return {
       id: m.id,
+      labelIds: m.labelIds ?? [],
       from: header(m.payload, "From"),
       to: header(m.payload, "To"),
       cc: header(m.payload, "Cc"),

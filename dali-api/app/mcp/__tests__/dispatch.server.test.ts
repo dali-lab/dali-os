@@ -4,7 +4,12 @@ const h = vi.hoisted(() => ({
   logMcpToolCall: vi.fn(),
   readRun: vi.fn(),
   writeRun: vi.fn(),
+  flaggedRun: vi.fn(),
+  isFeatureEnabled: vi.fn(),
+  getUserRoles: vi.fn(),
 }));
+vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: h.isFeatureEnabled }));
+vi.mock("~/lib/roles", () => ({ getUserRoles: h.getUserRoles }));
 
 vi.mock("~/mcp/audit.server", () => ({ logMcpToolCall: h.logMcpToolCall }));
 
@@ -23,15 +28,28 @@ vi.mock("~/mcp/registry", async () => {
       def: { name: "read_page", description: "r", requiredScope: "mcp:read", inputSchema: schema },
       run: h.readRun,
     },
-    set_page_content: {
-      def: { name: "set_page_content", description: "w", requiredScope: "mcp:write", inputSchema: schema },
+    edit_content: {
+      def: { name: "edit_content", description: "w", requiredScope: "mcp:write", inputSchema: schema },
       run: h.writeRun,
     },
   };
-  return { findRegistryTool: (n: string) => tools[n], mapToolError };
+  tools.list_partner_orgs = {
+    def: { name: "list_partner_orgs", description: "c", requiredScope: "mcp:read", inputSchema: schema },
+    run: vi.fn(),
+  };
+  tools.flagged_tool = {
+    def: { name: "flagged_tool", description: "f", requiredScope: "mcp:read", inputSchema: schema },
+    run: h.flaggedRun,
+    featureFlag: "mcp-email",
+  };
+  return {
+    findRegistryTool: (n: string) => tools[n],
+    registryToolDefs: () => Object.values(tools).map((t) => (t as { def: object }).def),
+    mapToolError,
+  };
 });
 
-import { dispatchTool, type ToolCaller } from "../dispatch.server";
+import { dispatchTool, visibleToolDefs, type ToolCaller } from "../dispatch.server";
 import { McpForbiddenError, McpNotFoundError } from "../errors";
 
 const USER = {
@@ -119,21 +137,21 @@ describe("dispatchTool", () => {
   });
 
   it("refuses a write tool to a read-only caller, audits the denial and never runs it", async () => {
-    expect(await dispatchTool("set_page_content", PAGE, ASK)).toEqual({
+    expect(await dispatchTool("edit_content", PAGE, ASK)).toEqual({
       ok: false,
       code: -32002,
       message: "Missing required scope: mcp:write",
     });
     expect(h.writeRun).not.toHaveBeenCalled();
     expect(h.logMcpToolCall).toHaveBeenCalledWith(
-      expect.objectContaining({ toolName: "set_page_content", scope: "mcp:write", errorCode: -32002 }),
+      expect.objectContaining({ toolName: "edit_content", scope: "mcp:write", errorCode: -32002 }),
     );
     expect(h.logMcpToolCall.mock.calls[0][0].args).toBeUndefined();
   });
 
   it("allows the write tool once the caller holds the scope", async () => {
     h.writeRun.mockResolvedValue({ ok: true });
-    expect(await dispatchTool("set_page_content", PAGE, MCP)).toEqual({ ok: true, payload: { ok: true } });
+    expect(await dispatchTool("edit_content", PAGE, MCP)).toEqual({ ok: true, payload: { ok: true } });
   });
 
   it.each([
@@ -175,5 +193,70 @@ describe("dispatchTool", () => {
       message: "Tool execution failed",
     });
     expect(h.logMcpToolCall).toHaveBeenLastCalledWith(expect.objectContaining({ errorCode: -32000 }));
+  });
+});
+
+describe("feature-flagged tools", () => {
+  beforeEach(() => {
+    h.getUserRoles.mockResolvedValue({ isCore: true });
+  });
+
+  it("answers a flag-off tool like an unknown one and never runs it", async () => {
+    h.isFeatureEnabled.mockResolvedValue(false);
+    expect(await dispatchTool("flagged_tool", PAGE, MCP)).toEqual({
+      ok: false,
+      code: -32601,
+      message: "Unknown tool: flagged_tool",
+    });
+    expect(h.flaggedRun).not.toHaveBeenCalled();
+    expect(h.isFeatureEnabled).toHaveBeenCalledWith("mcp-email", "u1", { isCore: true }, request);
+  });
+
+  it("runs a flag-on tool", async () => {
+    h.isFeatureEnabled.mockResolvedValue(true);
+    h.flaggedRun.mockResolvedValue({ ok: 1 });
+    expect(await dispatchTool("flagged_tool", PAGE, MCP)).toEqual({ ok: true, payload: { ok: 1 } });
+  });
+
+  it("does not look up a flag for an unflagged tool", async () => {
+    h.readRun.mockResolvedValue({});
+    await dispatchTool("read_page", PAGE, MCP);
+    expect(h.isFeatureEnabled).not.toHaveBeenCalled();
+  });
+
+  it("omits flag-off tools from the visible list and keeps scope filtering", async () => {
+    h.isFeatureEnabled.mockResolvedValue(false);
+    const names = (await visibleToolDefs(MCP)).map((d) => d.name);
+    expect(names).toEqual(["read_page", "edit_content", "list_partner_orgs"]);
+    const readOnly = (await visibleToolDefs({ ...MCP, scopes: ["mcp:read"] })).map((d) => d.name);
+    expect(readOnly).toEqual(["read_page", "list_partner_orgs"]);
+  });
+
+  it("lists a flag-on tool and evaluates each flag once", async () => {
+    h.isFeatureEnabled.mockResolvedValue(true);
+    const names = (await visibleToolDefs(MCP)).map((d) => d.name);
+    expect(names).toContain("flagged_tool");
+    expect(h.isFeatureEnabled).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("role-limited tools", () => {
+  it("hides a Core-only tool from a member who isn't Core", async () => {
+    h.getUserRoles.mockResolvedValue({ isCore: false });
+    const names = (await visibleToolDefs(MCP)).map((d) => d.name);
+    expect(names).toEqual(["read_page", "edit_content"]);
+    expect(h.getUserRoles).toHaveBeenCalledWith("u1", request);
+  });
+
+  it("lists a Core-only tool for Core", async () => {
+    h.getUserRoles.mockResolvedValue({ isCore: true });
+    expect((await visibleToolDefs(MCP)).map((d) => d.name)).toContain("list_partner_orgs");
+  });
+
+  it("still lets a hidden tool run, leaving the decision to the tool's own check", async () => {
+    h.getUserRoles.mockResolvedValue({ isCore: false });
+    const run = (await import("~/mcp/registry")).findRegistryTool("list_partner_orgs")!.run as ReturnType<typeof vi.fn>;
+    run.mockRejectedValue(new McpForbiddenError("Core only"));
+    expect(await dispatchTool("list_partner_orgs", PAGE, MCP)).toEqual({ ok: false, code: -32003, message: "Core only" });
   });
 });

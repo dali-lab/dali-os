@@ -15,10 +15,10 @@ vi.mock("~/lib/github", () => ({ githubAppClient: vi.fn(), parseRepo: (v: string
 } }));
 vi.mock("~/lib/ai.server", () => ({
   generateShortText: vi.fn(),
-  resolveAiProvider: vi.fn(() => ({ sonnetModel: "sonnet-x" })),
 }));
 vi.mock("~/lib/ai-usage.server", () => ({ recordTokenUsage: vi.fn() }));
-vi.mock("~/lib/s3", () => ({ listObjectKeys: vi.fn(async () => []) }));
+vi.mock("~/lib/log.server", () => ({ logError: vi.fn() }));
+vi.mock("~/lib/s3.server", () => ({ listObjectKeys: vi.fn(async () => []) }));
 
 import { prisma } from "~/lib/db.server";
 import { getAppEnv } from "~/lib/app-env";
@@ -26,7 +26,8 @@ import { getFeatureFlagRows } from "~/lib/feature-flags.server";
 import { githubAppClient } from "~/lib/github";
 import { generateShortText } from "~/lib/ai.server";
 import { recordTokenUsage } from "~/lib/ai-usage.server";
-import { listObjectKeys } from "~/lib/s3";
+import { listObjectKeys } from "~/lib/s3.server";
+import { logError } from "~/lib/log.server";
 import { runReleaseNotesDraft } from "../release-notes-draft.server";
 
 const p = prisma as unknown as Record<string, Record<string, ReturnType<typeof vi.fn>>>;
@@ -144,7 +145,10 @@ describe("runReleaseNotesDraft", () => {
     expect(gh.rest.repos.compareCommitsWithBasehead.mock.calls[0][0].basehead).toBe("old...head1");
     expect(vi.mocked(generateShortText).mock.calls[0][0].prompt).toContain('number="10"');
     expect(vi.mocked(generateShortText).mock.calls[0][0].prompt).not.toContain('number="11"');
-    expect(vi.mocked(generateShortText).mock.calls[0][0].model).toBe("sonnet-x");
+    expect(vi.mocked(generateShortText).mock.calls[0][0].task).toBe("releaseNotes");
+    const { accept } = vi.mocked(generateShortText).mock.calls[0][0];
+    expect(accept?.({ text: JSON.stringify([entry([10])]), inputTokens: 0, outputTokens: 0 })).toBe(true);
+    expect(accept?.({ text: "Sorry, here are the notes:", inputTokens: 0, outputTokens: 0 })).toBe(false);
     expect(recordTokenUsage).toHaveBeenCalledWith("system:release-notes-draft", expect.any(String), 10, 5);
 
     const data = p.releaseNote.create.mock.calls[0][0].data;
@@ -221,6 +225,16 @@ describe("runReleaseNotesDraft", () => {
       videoKey: "release-notes/pr-10/demo.mp4",
       videoSource: "scripted",
     });
+  });
+
+  it("logs a failed capture listing and still drafts the note without a video", async () => {
+    setup({ lastSha: "old", prs: [ghPr(10)] });
+    aiReturns(JSON.stringify([entry([10])]));
+    const boom = new Error("s3 down");
+    vi.mocked(listObjectKeys).mockRejectedValue(boom);
+    await runReleaseNotesDraft();
+    expect(logError).toHaveBeenCalledWith("jobs.release-notes-draft.capture-keys", boom, { pr: 10 });
+    expect(p.releaseNote.create.mock.calls[0][0].data.videoKey).toBeUndefined();
   });
 
   it("does not advance the cursor when the model output is not JSON", async () => {

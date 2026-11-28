@@ -13,12 +13,12 @@ import { GripVertical } from "lucide-react";
 import { useEventStream } from "~/hooks/useEventStream";
 import { KanbanBoard, type KanbanColumn } from "~/components/board/KanbanBoard";
 import { buildColumnOrder, dropCard, missingReviewsLabel } from "~/hiring/lib/delibs";
-import { findRound, parseTimeline } from "~/hiring/lib/cycle-timeline";
+import { closeSummary, findRound, parseTimeline } from "~/hiring/lib/cycle-timeline";
 import { delibsQualifier } from "~/hiring/lib/cycle-stages.server";
 import { inReviewPipelineFilter } from "~/hiring/lib/application-pipeline-filter";
 import { ApplicantContextModal } from "~/hiring/components/delibs/ApplicantContextModal";
 import { buttonClasses } from "~/components/ui/Button";
-import { Pill } from "~/hiring/components/cycle-setup/SetupCard";
+import { Pill } from "~/components/ui/Pill";
 import { RECOMMENDATION_TONES } from "~/hiring/lib/labels";
 import { useOsChrome } from "~/components/os-chrome";
 import { useDialog } from "~/components/ui/dialog";
@@ -182,7 +182,7 @@ const COLUMN_TOKENS: Record<string, string> = {
 
 export default function DelibsKanban() {
   const { session, domainApplications, collabToken, userName, round, columns } =
-    useLoaderData<typeof loader>() as any;
+    useLoaderData<typeof loader>();
   const navigate = useNavigate();
   const os = useOsChrome();
   const dialog = useDialog();
@@ -343,14 +343,11 @@ export default function DelibsKanban() {
   }
 
   async function confirmClose() {
-    const counts = (columns as string[])
-      .filter((c) => c !== defaultColumn)
-      .map((c) => `${(columnOrder[c] ?? []).length} ${c.toLowerCase()}`)
-      .join(", ");
+    if (!round) return;
     if (
       await dialog.confirm({
         title: "Close delibs and create draft decisions?",
-        description: `${counts}. Anyone left in "${defaultColumn}" gets no decision.`,
+        description: closeSummary(round, columnOrder),
         confirmLabel: "Close delibs",
         tone: "destructive",
       })
