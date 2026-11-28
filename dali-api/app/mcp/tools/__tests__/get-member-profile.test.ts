@@ -77,7 +77,7 @@ const BASE_USER = {
       id: "pa-1",
       level: "P2",
       project: { id: "proj-1", name: "DALI OS", iconEmoji: null },
-      domain: { name: "Fullstack Dev" },
+      domain: { displayName: "Fullstack Dev" },
     },
   ],
 };
@@ -185,12 +185,32 @@ describe("get_member_profile", () => {
     expect(mockPrisma.projectAssignment.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { userId: "u-target" },
-        orderBy: [{ term: { sortKey: "asc" } }, { project: { name: "asc" } }],
+        orderBy: [{ term: { sortKey: "asc" } }, { project: { name: "asc" } }, { id: "asc" }],
       }),
     );
     expect(mockPrisma.coreAssignment.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { userId: "u-target" }, orderBy: [{ term: { sortKey: "asc" } }] }),
+      expect.objectContaining({
+        where: { userId: "u-target" },
+        orderBy: [{ term: { sortKey: "asc" } }, { leadTitle: "asc" }, { id: "asc" }],
+      }),
     );
+  });
+
+  it("labels current-term domains with the same display name history uses", async () => {
+    mockPrisma.user.findUnique.mockResolvedValue({
+      ...BASE_USER,
+      projectAssignments: [{ ...BASE_USER.projectAssignments[0], domain: { displayName: "Data Dev" } }],
+    });
+    mockPrisma.projectAssignment.findMany.mockResolvedValue([
+      { level: "P2", term: { code: "26S" }, project: { id: "proj-1", name: "DALI OS" }, domain: { displayName: "Data Dev" } },
+    ]);
+    mockPrisma.coreAssignment.findMany.mockResolvedValue([]);
+    const out = await runGetMemberProfile("u-other", { memberId: "u-target", history: true });
+    expect(out.projectAssignments[0].domain).toEqual({ name: "Data Dev" });
+    expect(out.history!.projects[0].domain).toBe("Data Dev");
+    expect(mockPrisma.user.findUnique.mock.calls[0][0].select.projectAssignments.select.domain).toEqual({
+      select: { displayName: true },
+    });
   });
 
   it("leaves history out and skips the queries by default", async () => {

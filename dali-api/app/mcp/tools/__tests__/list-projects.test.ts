@@ -14,12 +14,31 @@ import { validateInput, type JsonSchema } from "~/lib/mcp-input";
 const mockPrisma = prisma as unknown as {
   project: { findMany: ReturnType<typeof vi.fn>; count: ReturnType<typeof vi.fn> };
   projectAssignment: { findMany: ReturnType<typeof vi.fn> };
+  term: { findMany: ReturnType<typeof vi.fn> };
   task: { groupBy: ReturnType<typeof vi.fn> };
 };
+
+const TERMS: Record<string, { id: string; code: string; sortKey: number }> = {
+  "22F": { id: "t22f", code: "22F", sortKey: 20224 },
+  "23W": { id: "t23w", code: "23W", sortKey: 20231 },
+  "23S": { id: "t23s", code: "23S", sortKey: 20232 },
+  "23X": { id: "t23x", code: "23X", sortKey: 20233 },
+  "23F": { id: "t23f", code: "23F", sortKey: 20234 },
+};
+
+const byTerms = (ids: string[]) => ({
+  OR: [
+    { projectTerms: { some: { termId: { in: ids } } } },
+    { assignments: { some: { termId: { in: ids } } } },
+  ],
+});
 
 beforeEach(() => {
   vi.clearAllMocks();
   mockPrisma.project.count = vi.fn().mockResolvedValue(0);
+  mockPrisma.term.findMany.mockImplementation(({ where }: { where: { code: { in: string[] } } }) =>
+    Promise.resolve(where.code.in.flatMap((c) => (TERMS[c] ? [TERMS[c]] : []))),
+  );
 });
 
 describe("list_projects", () => {
@@ -27,7 +46,7 @@ describe("list_projects", () => {
     expect(LIST_PROJECTS_TOOL.requiredScope).toBe("mcp:read");
   });
 
-  it("returns the full directory with staffed flags and sorted term codes", async () => {
+  it("returns the full directory with callerStaffed flags and sorted term codes", async () => {
     mockPrisma.project.findMany.mockResolvedValue([
       {
         id: "p1",
@@ -57,7 +76,7 @@ describe("list_projects", () => {
         status: "Active",
         termCodes: ["26S", "26X"],
         partnerOrgs: [],
-        staffed: true,
+        callerStaffed: true,
       },
       {
         id: "p2",
@@ -65,7 +84,7 @@ describe("list_projects", () => {
         status: "Active",
         termCodes: ["26X"],
         partnerOrgs: [{ id: "org1", name: "Make Co" }],
-        staffed: false,
+        callerStaffed: false,
       },
     ]);
   });
@@ -79,13 +98,21 @@ describe("list_projects", () => {
     );
   });
 
-  it("filters to projects that ran in any of the given terms", async () => {
+  it("filters to projects that ran or had someone staffed in any of the given terms", async () => {
     mockPrisma.project.findMany.mockResolvedValue([]);
     mockPrisma.projectAssignment.findMany.mockResolvedValue([]);
-    await runListProjects("u1", { terms: ["22F", "23W"] });
-    const where = { projectTerms: { some: { term: { code: { in: ["22F", "23W"] } } } } };
+    await runListProjects("u1", { terms: ["22F", "23w"] });
+    const where = byTerms(["t22f", "t23w"]);
     expect(mockPrisma.project.findMany).toHaveBeenCalledWith(expect.objectContaining({ where }));
     expect(mockPrisma.project.count).toHaveBeenCalledWith({ where });
+  });
+
+  it("rejects an unknown term code instead of returning no projects", async () => {
+    await expect(runListProjects("u1", { terms: ["22F", "99Q"] })).rejects.toMatchObject({
+      status: 400,
+      message: expect.stringContaining("99Q"),
+    });
+    expect(mockPrisma.project.findMany).not.toHaveBeenCalled();
   });
 
   it("combines status and term filters", async () => {
@@ -94,10 +121,7 @@ describe("list_projects", () => {
     await runListProjects("u1", { status: ["Archived"], terms: ["22F"] });
     expect(mockPrisma.project.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: {
-          status: { in: ["Archived"] },
-          projectTerms: { some: { term: { code: { in: ["22F"] } } } },
-        },
+        where: { status: { in: ["Archived"] }, ...byTerms(["t22f"]) },
       }),
     );
   });
@@ -107,6 +131,58 @@ describe("list_projects", () => {
     expect(validateInput({ terms: [] }, schema).ok).toBe(false);
     expect(validateInput({ terms: Array.from({ length: 61 }, (_, i) => `t${i}`) }, schema).ok).toBe(false);
     expect(validateInput({ terms: ["22F"] }, schema).ok).toBe(true);
+  });
+
+  describe("withRosters", () => {
+    const project = (id: string) => ({ id, name: id, status: "Archived", projectTerms: [], partners: [] });
+    const row = (projectId: string, code: string, userId: string) => ({
+      projectId,
+      level: "P1",
+      term: { code },
+      user: { id: userId, firstName: userId.toUpperCase(), lastName: "Lovelace" },
+      domain: { displayName: "Design" },
+    });
+
+    it("adds each project's roster per requested term, in term order, from one query", async () => {
+      mockPrisma.project.findMany.mockResolvedValue([project("p1"), project("p2")]);
+      mockPrisma.projectAssignment.findMany
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([row("p1", "22F", "ada"), row("p2", "23W", "bo"), row("p1", "23W", "cy")]);
+
+      const out = await runListProjects("u1", { terms: ["23W", "22F"], withRosters: true });
+      expect(out.projects.map((p) => p.rostersByTerm)).toEqual([
+        {
+          "22F": [{ userId: "ada", name: "ADA Lovelace", domain: "Design", level: "P1" }],
+          "23W": [{ userId: "cy", name: "CY Lovelace", domain: "Design", level: "P1" }],
+        },
+        { "22F": [], "23W": [{ userId: "bo", name: "BO Lovelace", domain: "Design", level: "P1" }] },
+      ]);
+      expect(Object.keys(out.projects[0].rostersByTerm!)).toEqual(["22F", "23W"]);
+      expect(mockPrisma.projectAssignment.findMany).toHaveBeenCalledTimes(2);
+      expect(mockPrisma.projectAssignment.findMany).toHaveBeenLastCalledWith(
+        expect.objectContaining({ where: { projectId: { in: ["p1", "p2"] }, termId: { in: ["t22f", "t23w"] } } }),
+      );
+    });
+
+    it("leaves rostersByTerm out without the flag", async () => {
+      mockPrisma.project.findMany.mockResolvedValue([project("p1")]);
+      mockPrisma.projectAssignment.findMany.mockResolvedValue([]);
+      const out = await runListProjects("u1", { terms: ["22F"] });
+      expect(out.projects[0]).not.toHaveProperty("rostersByTerm");
+      expect(mockPrisma.projectAssignment.findMany).toHaveBeenCalledTimes(1);
+    });
+
+    it("needs terms", async () => {
+      await expect(runListProjects("u1", { withRosters: true })).rejects.toMatchObject({ status: 400 });
+      expect(mockPrisma.project.findMany).not.toHaveBeenCalled();
+    });
+
+    it("takes at most 4 terms", async () => {
+      await expect(
+        runListProjects("u1", { terms: ["22F", "23W", "23S", "23X", "23F"], withRosters: true }),
+      ).rejects.toMatchObject({ status: 400 });
+      expect(mockPrisma.project.findMany).not.toHaveBeenCalled();
+    });
   });
 
   it("no filter → no where clause (all statuses, matching the hub's archive view)", async () => {

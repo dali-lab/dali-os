@@ -209,4 +209,31 @@ describe("listPublicTeam mapping", () => {
     // The term still counts toward time in the lab.
     expect(m.termsInDali).toEqual(["26W"]);
   });
+
+  it("lists a term once however many assignments of any kind fall in it", async () => {
+    mockPrisma.user.findMany.mockResolvedValue([
+      {
+        id: "u5",
+        firstName: "Ada",
+        lastName: "Lovelace",
+        classYear: 2026,
+        majors: [],
+        photoUrl: null,
+        linkedinUrl: null,
+        projectAssignments: [
+          { domainId: "d-data", domain: { displayName: "Data Dev" }, term: term("26S", 20262) },
+          { domainId: "domain_core_system", domain: { displayName: "Core" }, term: term("26S", 20262) },
+          { domainId: "domain_legacy", domain: { displayName: "Legacy" }, term: term("24S", 20242) },
+        ],
+        coreAssignments: [
+          { leadTitle: null, term: term("24S", 20242) },
+          { leadTitle: "Infrastructure Lead", term: term("26S", 20262) },
+          { leadTitle: "Dev Lead", term: term("26S", 20262) },
+        ],
+      },
+    ]);
+
+    const [m] = await listPublicTeam();
+    expect(m.termsInDali).toEqual(["24S", "26S"]);
+  });
 });

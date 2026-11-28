@@ -56,6 +56,25 @@ describe("get_project", () => {
     expect(runGetProjectOverview).toHaveBeenCalledWith({ projectId: "p1", terms: ["22F"] });
   });
 
+  it("passes allTerms to the overview", async () => {
+    await runGetProject("u1", { projectId: "p1", allTerms: true });
+    expect(runGetProjectOverview).toHaveBeenCalledWith({ projectId: "p1", allTerms: true });
+  });
+
+  it("rejects terms and allTerms together", async () => {
+    await expect(
+      runGetProject("u1", { projectId: "p1", terms: ["22F"], allTerms: true }),
+    ).rejects.toMatchObject({ status: 400 });
+    expect(runGetProjectOverview).not.toHaveBeenCalled();
+  });
+
+  it("rejects allTerms without the overview part", async () => {
+    await expect(
+      runGetProject("u1", { projectId: "p1", include: ["settings"], allTerms: true }),
+    ).rejects.toMatchObject({ status: 400 });
+    expect(runGetProjectSettings).not.toHaveBeenCalled();
+  });
+
   it("rejects terms without the overview part", async () => {
     await expect(
       runGetProject("u1", { projectId: "p1", include: ["settings"], terms: ["22F"] }),
