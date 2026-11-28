@@ -11,7 +11,8 @@ export const GET_MEMBER_PROFILE_TOOL = {
     "returned for any member. Private fields (personalEmail, netId, phone, birthday, dietary, timezone, bioDocId) are " +
     "returned only when looking up your own profile. Education profile (attended courses, taught, CE credits) is returned " +
     "for self or Core/Admin callers. projectAssignments covers the current term; pass history for every project and Core " +
-    "role the member has held, by term.",
+    "role the member has held, by term. joinedAt is when the member's account was created, which for long-time members " +
+    "can be years after they joined the lab; the first history entry is their first term.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -46,7 +47,7 @@ async function loadHistory(userId: string) {
   const [projects, core] = await Promise.all([
     prisma.projectAssignment.findMany({
       where: { userId },
-      orderBy: [byTerm, { project: { name: "asc" } }],
+      orderBy: [byTerm, { project: { name: "asc" } }, { id: "asc" }],
       select: {
         level: true,
         term: { select: { code: true } },
@@ -56,7 +57,7 @@ async function loadHistory(userId: string) {
     }),
     prisma.coreAssignment.findMany({
       where: { userId },
-      orderBy: [byTerm],
+      orderBy: [byTerm, { leadTitle: "asc" }, { id: "asc" }],
       select: { leadTitle: true, term: { select: { code: true } } },
     }),
   ]);
@@ -133,7 +134,7 @@ export async function runGetMemberProfile(callerId: string, input: Input) {
               id: true,
               level: true,
               project: { select: { id: true, name: true, iconEmoji: true } },
-              domain: { select: { name: true } },
+              domain: { select: { displayName: true } },
             },
           }
         : {
@@ -141,7 +142,7 @@ export async function runGetMemberProfile(callerId: string, input: Input) {
               id: true,
               level: true,
               project: { select: { id: true, name: true, iconEmoji: true } },
-              domain: { select: { name: true } },
+              domain: { select: { displayName: true } },
             },
           },
     },
@@ -222,7 +223,7 @@ export async function runGetMemberProfile(callerId: string, input: Input) {
       id: a.id,
       level: a.level,
       project: a.project,
-      domain: { name: a.domain.name },
+      domain: { name: a.domain.displayName },
     })),
     achievements: achievements.map((a) => ({
       key: a.key,
