@@ -47,3 +47,17 @@ describe("MedalCard", () => {
     expect(container.textContent).toContain("Unlocked");
   });
 });
+
+describe("AchievementsBlock for Admin and Self", () => {
+  it("adds the locked medals after the earned ones with an unlocked count", () => {
+    render(createElement(AchievementsBlock, { achievements: [locked, mentor], showLocked: true }));
+    expect([...container.querySelectorAll("li")].map((li) => li.textContent)).toEqual(["Passing the Torch", "Four Terms"]);
+    expect(container.textContent).toContain("1 of 2 unlocked");
+  });
+
+  it("tags a locked medal's card as locked", () => {
+    render(createElement(MedalCard, { achievement: locked }));
+    expect(container.textContent).toContain("Locked");
+    expect(container.textContent).not.toContain("Unlocked");
+  });
+});

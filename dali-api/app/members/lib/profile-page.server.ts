@@ -10,6 +10,7 @@ import {
   type ProfileField,
 } from "./profile-update.server";
 import { redirect } from "react-router";
+import { loadLevelUpRequest, type LevelUpRequest } from "~/members/lib/level-up-request.server";
 import { loadMemberWarnings, warningsEnabledFor, type MemberWarningCase } from "~/mentorship/lib/warnings.server";
 import { prisma } from "~/lib/db.server";
 import { requireAuth, redirectNonMemberToPortal, isImpersonating } from "~/lib/auth";
@@ -155,6 +156,8 @@ export type ProfilePageData = {
   /** Which request buttons this member takes (their "I'm open to"). */
   openTo: { coffeeChats: boolean; resumeReviews: boolean };
   canEdit: boolean;
+  /** Core's view of the member's level-up request this term, if they sent one. */
+  levelUpRequest: LevelUpRequest | null;
   canManageEligibility: boolean;
   /** Personal notes shown in the profile's right-hand rail. On someone else's
    *  profile this is only what they've made public plus anything shared with
@@ -736,6 +739,8 @@ export async function loadProfilePage({
     canSeeGroups,
 
     mentorshipPanel,
+    levelUpRequest:
+      canManageEligibility && !isSelf && term ? await loadLevelUpRequest(targetId, term.id) : null,
     warningCase:
       canManageEligibility && !isSelf && (await warningsEnabledFor(viewerId, request)) ? await loadMemberWarnings(targetId, request) : null,
   };

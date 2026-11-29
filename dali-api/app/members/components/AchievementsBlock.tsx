@@ -1,5 +1,6 @@
 import {
   Compass,
+  Lock,
   Flame,
   GraduationCap,
   Layers,
@@ -103,24 +104,39 @@ const MEDAL: Record<
   },
 };
 
-export function AchievementsBlock({ achievements }: { achievements: Achievement[] }) {
+export function AchievementsBlock({
+  achievements,
+  showLocked = false,
+}: {
+  achievements: Achievement[];
+  /** Admin and the member themself also see what's left to earn. */
+  showLocked?: boolean;
+}) {
   // Earned medals only — an unearned one is a list of things you haven't done,
   // which is worse to look at than nothing on your own profile and nobody
   // else's business on someone else's. The section itself always renders, so
   // the tab keeps its shape and the first medal appears in a place the member
   // has already seen.
   const earned = achievements.filter((a) => a.earned);
+  const shown = showLocked ? [...earned, ...achievements.filter((a) => !a.earned)] : earned;
   return (
     <section className="flex flex-col gap-[18px] rounded-3xl bg-os-bg p-7">
-      <h2 className="text-[22px] font-extrabold leading-7 text-foreground">Achievements</h2>
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className="text-[22px] font-extrabold leading-7 text-foreground">Achievements</h2>
+        {showLocked && achievements.length > 0 && (
+          <span className="text-sm text-os-grey">
+            {earned.length} of {achievements.length} unlocked
+          </span>
+        )}
+      </div>
 
       <div>
-        {earned.length === 0 && (
+        {shown.length === 0 && (
           <p className="text-sm text-os-muted italic">No achievements yet.</p>
         )}
 
         <ul className="flex flex-wrap items-start gap-4">
-          {earned.map((a) => (
+          {shown.map((a) => (
             <li key={a.key} className="flex w-24 flex-col items-center gap-1.5">
               <Tooltip
                 variant="rich"
@@ -128,10 +144,10 @@ export function AchievementsBlock({ achievements }: { achievements: Achievement[
                 content={<MedalCard achievement={a} />}
               >
                 <span tabIndex={0} aria-label={`${a.title}: ${a.description}`} className="rounded-md">
-                  <Medal achievementKey={a.key} size="sm" />
+                  {a.earned ? <Medal achievementKey={a.key} size="sm" /> : <LockedMedal size="sm" />}
                 </span>
               </Tooltip>
-              <span className="text-center text-[11px] font-medium leading-tight text-foreground">
+              <span className={`text-center text-[11px] font-medium leading-tight ${a.earned ? "text-foreground" : "text-os-muted"}`}>
                 {a.title}
               </span>
             </li>
@@ -139,6 +155,17 @@ export function AchievementsBlock({ achievements }: { achievements: Achievement[
         </ul>
       </div>
     </section>
+  );
+}
+
+function LockedMedal({ size }: { size: "sm" | "lg" }) {
+  return (
+    <span
+      aria-hidden
+      className={`flex items-center justify-center rounded-xl border-2 border-dashed !border-os-container-hi ${size === "lg" ? "h-16 w-16" : "h-11 w-11"}`}
+    >
+      <Lock className={`${size === "lg" ? "h-6 w-6" : "h-4 w-4"} text-os-muted`} strokeWidth={2} />
+    </span>
   );
 }
 
@@ -159,14 +186,18 @@ export function MedalCard({ achievement }: { achievement: Achievement }) {
   const m = MEDAL[achievement.key];
   return (
     <div className="flex flex-col overflow-hidden rounded-2xl">
-      <div className={`flex items-center justify-center py-5 ${m.fill}`}>
-        <Medal achievementKey={achievement.key} size="lg" />
+      <div className={`flex items-center justify-center py-5 ${achievement.earned ? m.fill : "bg-os-card"}`}>
+        {achievement.earned ? <Medal achievementKey={achievement.key} size="lg" /> : <LockedMedal size="lg" />}
       </div>
       <div className="flex flex-col gap-1 px-4 pb-4 pt-3 text-center">
         <span className="text-[15px] font-extrabold leading-5 text-foreground">{achievement.title}</span>
         <span className="text-[13px] leading-[18px] text-os-grey">{achievement.description}</span>
-        <span className={`mx-auto mt-1.5 inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold ${m.fill} ${m.ink}`}>
-          Unlocked
+        <span
+          className={`mx-auto mt-1.5 inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+            achievement.earned ? `${m.fill} ${m.ink}` : "bg-os-card text-os-grey"
+          }`}
+        >
+          {achievement.earned ? "Unlocked" : "Locked"}
         </span>
       </div>
     </div>

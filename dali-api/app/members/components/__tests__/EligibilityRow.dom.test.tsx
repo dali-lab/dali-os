@@ -19,7 +19,7 @@ afterEach(() => {
   container.remove();
 });
 
-async function mount(level: string, canManage = true) {
+async function mount(level: string, canManage = true, extra: Record<string, unknown> = {}) {
   const action = vi.fn(async ({ request }: { request: Request }) => {
     const fd = await request.formData();
     return { intent: fd.get("intent"), level: fd.get("level") };
@@ -35,7 +35,7 @@ async function mount(level: string, canManage = true) {
       path: "/",
       action: record,
       Component: () =>
-        createElement(DialogProvider, null, createElement(EligibilityRow, { eligibility: eligibility(level), canManage, allowedLevels: LEVELS })),
+        createElement(DialogProvider, null, createElement(EligibilityRow, { eligibility: eligibility(level), canManage, allowedLevels: LEVELS, ...extra })),
     },
   ]);
   container = document.createElement("div");
@@ -88,5 +88,36 @@ describe("EligibilityRow level ladder", () => {
     expect(container.textContent).toContain("Level 2 of 3");
     expect(container.textContent).toContain("P1 Learner");
     expect(container.textContent).toContain("P3 Mentor");
+  });
+});
+
+describe("EligibilityRow with a level-up request", () => {
+  const request = {
+    submittedAt: "2026-11-12T15:00:00.000Z",
+    answers: [{ label: "Why are you ready to mentor?", value: "Paired with three Learners" }, { label: "Anything else?", value: "" }],
+  };
+
+  it("marks the next level as requested with a link to the response", async () => {
+    await mount("P2", true, { request, memberName: "Mira Chen" });
+    expect(container.textContent).toContain("P3 · requested");
+    expect(button("View response")).toBeDefined();
+    expect(container.textContent).not.toContain("P3 Mentor");
+  });
+
+  it("opens the response and promotes to the requested level", async () => {
+    const seen = await mount("P2", true, { request, memberName: "Mira Chen" });
+    await act(async () => button("View response")!.click());
+    const text = document.body.textContent ?? "";
+    expect(text).toContain("Level-up request");
+    expect(text).toContain("Paired with three Learners");
+    expect(text).toContain("No answer");
+    const promote = [...document.body.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Promote to P3")!;
+    await act(async () => promote.click());
+    expect(seen).toEqual([{ intent: "set-eligibility-level", level: "P3" }]);
+  });
+
+  it("shows no requested state without a request", async () => {
+    await mount("P2", true);
+    expect(container.textContent).not.toContain("requested");
   });
 });

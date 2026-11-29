@@ -11,6 +11,7 @@ import {
 } from "react-router";
 import { Select, Tooltip, InfoTip } from "~/components/ui/floating";
 import {
+  ArrowRight,
   AtSign,
   Briefcase,
   Cake,
@@ -55,6 +56,7 @@ import { cn } from "~/lib/cn";
 import { PersonalNotesRail } from "./PersonalNotesRail";
 import { BasedInField, structuredPlace } from "./BasedInField";
 import { ProfileRequestCta } from "./ProfileRequestButtons";
+import type { LevelUpRequest } from "~/members/lib/level-up-request.server";
 import { IdCardCta, ProfileIdCard } from "./ProfileIdCard";
 import { AchievementsBlock } from "./AchievementsBlock";
 import { ComplianceBlock } from "./ComplianceBlock";
@@ -87,7 +89,6 @@ import { isNewMember, isBirthdayToday } from "~/members/lib/warmth";
 import { NewBadge, BirthdayBadge } from "~/members/components/WarmthBadges";
 import { attendanceCopy } from "~/education/lib/session-time";
 import { WarningCaseSection } from "~/mentorship/components/WarningCaseSection";
-import { WarningDot } from "~/mentorship/components/WarnedAvatar";
 
 // A member reads as a project does: the same hero (the photo as this page's
 // icon, the name at 32px, its labelled clusters to the right), the same tab
@@ -208,7 +209,7 @@ export function MemberProfileView({
       new Date(),
     );
   const [editingAbout, setEditingAbout] = useState(false);
-  const hasOpenWarning = data.warningCase?.warnings.some((w) => w.status === "open") ?? false;
+  const openWarnings = data.warningCase?.warnings.filter((w) => w.status === "open").length ?? 0;
   const showBirthday =
     !!member.birthday && isBirthdayToday(new Date(member.birthday), new Date());
 
@@ -234,7 +235,7 @@ export function MemberProfileView({
             <WalletPassRow wallet={wallet} isSelf={isSelf} canRevoke={canRevokeWalletPass} />
           ) : undefined
         }
-        onEditProfile={isSelf ? () => setEditingAbout(true) : undefined}
+        onEditProfile={canEdit ? () => setEditingAbout(true) : undefined}
         cta={
           isSelf ? (
             <IdCardCta
@@ -254,7 +255,7 @@ export function MemberProfileView({
         }
       />
 
-      <Modal open={editingAbout && isSelf} onClose={() => setEditingAbout(false)} labelledBy="edit-profile-title" containerClassName={modalCardClass("max-w-xl")}>
+      <Modal open={editingAbout && canEdit} onClose={() => setEditingAbout(false)} labelledBy="edit-profile-title" containerClassName={modalCardClass("max-w-xl")}>
         <ModalHeader titleId="edit-profile-title" title="Edit profile" onClose={() => setEditingAbout(false)} />
         <AboutEditor member={member} onClose={() => setEditingAbout(false)} />
       </Modal>
@@ -265,7 +266,7 @@ export function MemberProfileView({
         variant="pill"
         tabs={TABS.filter((t) => t !== "mentorship" || mentorshipPanel).map((t) => ({
           label: TAB_LABELS[t],
-          badge: t === "activity" && hasOpenWarning ? <WarningDot /> : undefined,
+          badge: t === "activity" && openWarnings > 0 ? <TabCount count={openWarnings} label="open warnings" /> : undefined,
           active: tab === t,
           onClick: () => setTab(t),
         }))}
@@ -283,8 +284,10 @@ export function MemberProfileView({
       <div className="flex min-h-[25vh] flex-col gap-5 rounded-[32px] bg-os-card p-5 sm:p-7">
         {tab === "profile" && (
           <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
-            <MoreAboutCard member={member} />
+            <MoreAboutCard member={member} onAdd={canEdit ? () => setEditingAbout(true) : undefined} />
             <DomainsCard
+              memberName={`${member.firstName} ${member.lastName}`}
+              levelUpRequest={data.levelUpRequest}
               roleLabels={roleLabels}
               eligibilities={member.domainEligibilities}
               allDomains={allDomains}
@@ -292,7 +295,7 @@ export function MemberProfileView({
               allowedLevels={allowedLevels}
             />
             <div className="xl:col-span-2">
-              <AchievementsBlock achievements={achievements} />
+              <AchievementsBlock achievements={achievements} showLocked={isSelf || canManageEligibility} />
             </div>
             <WorkExperienceCard
               memberId={member.id}
@@ -352,6 +355,15 @@ export function MemberProfileView({
 }
 
 // ─── Hero ───────────────────────────────────────────────────────────────────
+
+function TabCount({ count, label }: { count: number; label: string }) {
+  return (
+    <span className="grid h-5 min-w-5 place-items-center rounded-full bg-os-red px-1.5 text-[11px] font-extrabold leading-none text-os-bg">
+      {count}
+      <span className="sr-only"> {label}</span>
+    </span>
+  );
+}
 
 // ─── Profile card helpers ────────────────────────────────────────────────────
 
@@ -662,29 +674,36 @@ const EDITOR_FIELDS = new Set([...ABOUT_FIELDS, ...CONTACT_FIELDS]);
 
 // ─── Domains card ────────────────────────────────────────────────────────────
 
-export function moreAboutRows(member: ProfileMember) {
+export function moreAboutRows(member: ProfileMember, includeEmpty = false) {
+  const primary = member.daliEmail ?? member.dartmouthEmail;
   return [
     { label: "NetID", value: member.netId },
     { label: "Hometown", value: member.hometown },
     { label: "Birthday", value: formatBirthday(member.birthday) },
     { label: "Dietary", value: member.dietaryRestrictions },
     ...[member.dartmouthEmail, member.personalEmail]
-      .filter((e): e is string => Boolean(e) && e !== (member.daliEmail ?? member.dartmouthEmail))
+      .filter((e): e is string => Boolean(e) && e !== primary)
       .map((e) => ({ label: "Email", value: e })),
-  ].filter((r): r is { label: string; value: string } => Boolean(r.value));
+  ].filter((r) => includeEmpty || Boolean(r.value));
 }
 
-function MoreAboutCard({ member }: { member: ProfileMember }) {
-  const rows = moreAboutRows(member);
+function MoreAboutCard({ member, onAdd }: { member: ProfileMember; onAdd?: () => void }) {
+  const rows = moreAboutRows(member, !!onAdd);
   if (rows.length === 0) return null;
   return (
     <article className="h-full overflow-hidden rounded-3xl bg-os-bg">
       <CardHeader title={`More about ${member.firstName}`} />
       <dl className="px-7 pb-5">
         {rows.map((r) => (
-          <div key={`${r.label}-${r.value}`} className="flex items-center justify-between gap-4 border-b border-os-container/60 py-4 text-[15px] leading-[18px]">
+          <div key={`${r.label}-${r.value ?? ""}`} className="flex items-center justify-between gap-4 border-b border-os-container/60 py-4 text-[15px] leading-[18px] last:border-b-0">
             <dt className="text-os-grey">{r.label}</dt>
-            <dd className="min-w-0 break-all text-right text-foreground">{r.value}</dd>
+            <dd className="min-w-0 break-all text-right text-foreground">
+              {r.value ?? (
+                <button type="button" onClick={onAdd} className="font-semibold text-os-accent hover:underline">
+                  + Add
+                </button>
+              )}
+            </dd>
           </div>
         ))}
       </dl>
@@ -693,12 +712,16 @@ function MoreAboutCard({ member }: { member: ProfileMember }) {
 }
 
 function DomainsCard({
+  memberName,
+  levelUpRequest,
   roleLabels = [],
   eligibilities,
   allDomains,
   canManage,
   allowedLevels,
 }: {
+  memberName: string;
+  levelUpRequest: LevelUpRequest | null;
   roleLabels?: string[];
   eligibilities: ProfileMember["domainEligibilities"];
   allDomains: Array<{ id: string; displayName: string }>;
@@ -707,6 +730,7 @@ function DomainsCard({
 }) {
   const assignedDomainIds = new Set(eligibilities.map((e) => e.domain.id));
   const available = allDomains.filter((d) => !assignedDomainIds.has(d.id));
+  const requestedOn = levelUpRequest ? eligibilities.find((e) => e.level !== "P3")?.id : undefined;
 
   return (
     <article className="rounded-3xl bg-os-bg overflow-hidden h-full">
@@ -730,6 +754,8 @@ function DomainsCard({
             eligibility={e}
             canManage={canManage}
             allowedLevels={allowedLevels}
+            request={e.id === requestedOn ? levelUpRequest ?? undefined : undefined}
+            memberName={memberName}
           />
         ))}
         {canManage && available.length > 0 && (
@@ -793,8 +819,7 @@ function WorkExperienceCard({
                 </button>
               )}
               <button type="button" onClick={() => setEditing("new")} className={CARD_PILL_CLASS}>
-                <Plus className="w-3 h-3" />
-                Add
+                + Add
               </button>
             </div>
           )
@@ -805,7 +830,7 @@ function WorkExperienceCard({
       )}
       <div className="px-7 pb-7">
         {experiences.length === 0 ? (
-          <p className="text-sm text-os-muted italic">No work experience yet.</p>
+          <p className="text-sm text-os-muted italic">Nothing here yet</p>
         ) : (
           experiences.map((w) => (
             <div
@@ -857,7 +882,7 @@ function WorkExperienceCard({
 }
 
 const CARD_PILL_CLASS =
-  "inline-flex items-center gap-1 text-[12px] font-semibold text-os-grey hover:text-foreground border border-os-container hover:border-os-container-hi px-2.5 py-1 rounded-full transition-colors";
+  "inline-flex items-center gap-1 text-base font-semibold text-os-accent hover:underline";
 
 const RESUME_ACTION_CLASS = "font-semibold text-os-grey hover:text-foreground transition-colors";
 
@@ -1474,11 +1499,16 @@ export function EligibilityRow({
   eligibility,
   canManage,
   allowedLevels,
+  request,
+  memberName = "",
 }: {
   eligibility: ProfileMember["domainEligibilities"][number];
   canManage: boolean;
   allowedLevels: readonly Level[];
+  request?: LevelUpRequest;
+  memberName?: string;
 }) {
+  const [viewing, setViewing] = useState(false);
   const setFetcher = useFetcher();
   const removeFetcher = useFetcher();
   const confirmSubmit = useConfirmSubmit();
@@ -1491,8 +1521,25 @@ export function EligibilityRow({
     setFetcher.submit(fd, { method: "post" });
   };
   const rank = LEVEL_LADDER.findIndex((l) => l.level === eligibility.level) + 1;
+  const next = request && rank < LEVEL_LADDER.length ? LEVEL_LADDER[rank] : undefined;
+  const prev = rank > 1 ? LEVEL_LADDER[rank - 2] : undefined;
   return (
     <div className="flex flex-col gap-4 rounded-[18px] bg-os-card px-5 py-[18px]">
+      {next && viewing && (
+        <LevelUpModal
+          memberName={memberName}
+          request={request!}
+          from={LEVEL_LADDER[rank - 1]}
+          to={next}
+          prev={prev}
+          busy={setFetcher.state !== "idle"}
+          onClose={() => setViewing(false)}
+          onSet={(level) => {
+            setLevel(level);
+            setViewing(false);
+          }}
+        />
+      )}
       <div className="flex items-center justify-between gap-3">
         <span className="text-[17px] font-extrabold leading-[22px] text-foreground">
           {eligibility.domain.displayName}
@@ -1505,19 +1552,31 @@ export function EligibilityRow({
         {LEVEL_LADDER.map((l, i) => (
           <span
             key={l.level}
-            className={cn("h-2 flex-1 rounded-sm", i < rank ? "bg-foreground" : "bg-os-container")}
+            className={cn(
+              "h-2 flex-1 rounded-sm",
+              i < rank ? "bg-foreground" : next?.level === l.level ? "bg-os-amber" : "bg-os-container",
+            )}
           />
         ))}
       </div>
       <div className="flex justify-between gap-2 text-[13px] leading-4">
-        {LEVEL_LADDER.map((l) => (
-          <span
-            key={l.level}
-            className={l.level === eligibility.level ? "font-extrabold text-foreground" : "text-os-grey"}
-          >
-            {l.level} {l.name}
-          </span>
-        ))}
+        {LEVEL_LADDER.map((l) =>
+          next?.level === l.level ? (
+            <span key={l.level} className="flex flex-col items-end gap-0.5">
+              <span className="font-extrabold text-os-amber">{l.level} · requested</span>
+              <button type="button" onClick={() => setViewing(true)} className="font-semibold text-os-accent underline underline-offset-2">
+                View response
+              </button>
+            </span>
+          ) : (
+            <span
+              key={l.level}
+              className={l.level === eligibility.level ? "font-extrabold text-foreground" : "text-os-grey"}
+            >
+              {l.level} {l.name}
+            </span>
+          ),
+        )}
       </div>
       {canManage && (
         <div className="flex items-center gap-1 border-t border-os-container pt-3">
@@ -1560,6 +1619,70 @@ export function EligibilityRow({
   );
 }
 
+function LevelUpModal({
+  memberName,
+  request,
+  from,
+  to,
+  prev,
+  busy,
+  onClose,
+  onSet,
+}: {
+  memberName: string;
+  request: LevelUpRequest;
+  from: (typeof LEVEL_LADDER)[number];
+  to: (typeof LEVEL_LADDER)[number];
+  prev?: (typeof LEVEL_LADDER)[number];
+  busy: boolean;
+  onClose: () => void;
+  onSet: (level: Level) => void;
+}) {
+  const submitted = new Date(request.submittedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  return (
+    <Modal open onClose={onClose} labelledBy="level-up-title" containerClassName={modalCardClass("max-w-[480px]")}>
+      <ModalHeader titleId="level-up-title" title="Level-up request" onClose={onClose} />
+      <div className="flex flex-col gap-4">
+        <div className="flex items-center gap-3">
+          <Avatar name={memberName} size="md" photoUrl={null} />
+          <div className="flex flex-col">
+            <span className="text-base font-bold text-foreground">{memberName}</span>
+            <span className="text-[13px] text-os-grey">{submitted}</span>
+          </div>
+        </div>
+        <div className="flex items-center gap-3 rounded-xl bg-os-card px-3.5 py-3 text-[15px]">
+          <span className="text-os-grey">{from.level} {from.name}</span>
+          <ArrowRight className="size-4 text-foreground" aria-hidden />
+          <span className="font-extrabold text-foreground">{to.level} {to.name}</span>
+        </div>
+        <dl className="flex flex-col">
+          {request.answers.map((a, i) => (
+            <div key={i} className="flex flex-col gap-1 border-b border-os-container/60 py-3 last:border-b-0">
+              <dt className="text-[13px] font-bold text-os-grey">{a.label}</dt>
+              <dd className={cn("text-[15px] leading-[22px]", a.value ? "text-foreground" : "text-os-muted")}>
+                {a.value || "No answer"}
+              </dd>
+            </div>
+          ))}
+        </dl>
+        <div className="flex items-center gap-2">
+          <Link to="/core/level-up" className="mr-auto text-sm font-semibold text-os-accent underline underline-offset-2">
+            Open in Core
+          </Link>
+          {prev && (
+            <Button variant="secondary" disabled={busy} onClick={() => onSet(prev.level)}>
+              Demote to {prev.level}
+            </Button>
+          )}
+          <Button disabled={busy} onClick={() => onSet(to.level)}>
+            Promote to {to.level}
+          </Button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
 const LEVEL_LADDER = [
   { level: "P1", name: "Learner" },
   { level: "P2", name: "Doer" },
@@ -1573,7 +1696,7 @@ function AddEligibility({
   domains: Array<{ id: string; displayName: string }>;
   allowedLevels: readonly Level[];
 }) {
-  const { quietBtn, fieldLabel, formClass } = useOsChrome();
+  const { fieldLabel, formClass } = useOsChrome();
   const fetcher = useFetcher();
   const [open, setOpen] = useState(false);
   const [domainId, setDomainId] = useState("");
@@ -1597,10 +1720,10 @@ function AddEligibility({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className={cn(quietBtn, "self-start !font-medium")}
+        className="flex w-full items-center gap-2.5 rounded-[18px] border-2 border-dashed !border-os-container-hi px-5 py-3.5 text-base font-bold text-os-accent transition-colors hover:bg-os-card"
       >
-        <Plus className="w-3 h-3" />
-        Add domain
+        <Plus className="size-4" aria-hidden />
+        Add role
       </button>
     );
   }

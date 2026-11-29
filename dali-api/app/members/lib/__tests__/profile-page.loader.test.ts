@@ -65,6 +65,7 @@ vi.mock("~/members/lib/coffee-chat.server", () => ({
   sendCoffeeChatInvite: vi.fn(),
 }));
 vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: vi.fn() }));
+vi.mock("~/members/lib/level-up-request.server", () => ({ loadLevelUpRequest: vi.fn(async () => null) }));
 vi.mock("~/education/lib/engagement.server", () => ({
   getEducationProfile: vi.fn(async () => ({ attended: [], taught: [], ceCredits: [] })),
 }));
@@ -80,6 +81,7 @@ import { getUserRoles, isAdmin, isCore, isLabMentor } from "~/lib/roles";
 import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { getEducationProfile } from "~/education/lib/engagement.server";
 import { mentorshipPairWhere } from "~/mentorship/lib/visibility";
+import { loadLevelUpRequest } from "~/members/lib/level-up-request.server";
 import { loadProfilePage } from "../profile-page.server";
 
 const request = new Request("http://localhost/members/u2");
@@ -207,6 +209,24 @@ describe("loadProfilePage", () => {
     prisma.user.findUnique.mockResolvedValue({ ...MEMBER, id: "u1" });
     prisma.dALIMember.findUnique.mockResolvedValue({ onboardedAt: new Date() });
     expect((await run("u1")).warningCase).toBeNull();
+  });
+
+  it("loads the member's level-up request for Core on someone else's profile only", async () => {
+    vi.mocked(isCore).mockResolvedValue(true);
+    const req = { submittedAt: "2026-11-12T00:00:00.000Z", answers: [{ label: "Why?", value: "Ready" }] };
+    vi.mocked(loadLevelUpRequest).mockResolvedValue(req);
+    expect((await run()).levelUpRequest).toEqual(req);
+    expect(loadLevelUpRequest).toHaveBeenCalledWith("u2", expect.any(String));
+    vi.mocked(loadLevelUpRequest).mockClear();
+    prisma.user.findUnique.mockResolvedValue({ ...MEMBER, id: "u1" });
+    prisma.dALIMember.findUnique.mockResolvedValue({ onboardedAt: new Date() });
+    expect((await run("u1")).levelUpRequest).toBeNull();
+    expect(loadLevelUpRequest).not.toHaveBeenCalled();
+  });
+
+  it("never loads a level-up request for a viewer who is not Core", async () => {
+    expect((await run()).levelUpRequest).toBeNull();
+    expect(loadLevelUpRequest).not.toHaveBeenCalled();
   });
 
   it("hides warning cases from a lab mentor who is not Core", async () => {
