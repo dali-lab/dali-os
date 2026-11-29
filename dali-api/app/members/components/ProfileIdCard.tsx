@@ -147,7 +147,7 @@ export function ProfileIdCard({
   return (
     <aside
       aria-label={`${name}'s profile card`}
-      className="relative flex flex-col justify-between gap-6 overflow-hidden rounded-[30px] bg-os-id-card p-6 text-os-id-ink lg:sticky lg:top-4 lg:h-[calc(100dvh-9.5rem)] lg:min-h-[480px]"
+      className="relative grid grid-cols-1 gap-5 overflow-hidden rounded-[30px] bg-os-id-card p-6 text-os-id-ink sm:grid-cols-2 sm:gap-x-8 lg:sticky lg:top-4 lg:flex lg:h-[calc(100dvh-9.5rem)] lg:min-h-[480px] lg:flex-col lg:gap-4"
     >
       <span aria-hidden className="pointer-events-none absolute -right-[70px] -top-[70px] size-[230px] rounded-full bg-os-id-orb" />
       <span aria-hidden className="pointer-events-none absolute -left-[90px] bottom-[60px] size-[260px] rounded-full bg-os-id-orb-2" />
@@ -212,7 +212,9 @@ export function ProfileIdCard({
             ))}
           </ul>
         )}
+      </div>
 
+      <div className="relative flex flex-col gap-4 sm:pt-[46px] lg:pt-0">
         <ul className="flex flex-col gap-2.5">
           {member.major && <DetailLine icon={<GraduationCap />}>{member.major}</DetailLine>}
           {member.classYear && <DetailLine icon={<Calendar />}>Class of {member.classYear}</DetailLine>}
@@ -239,9 +241,9 @@ export function ProfileIdCard({
         {pass}
       </div>
 
-      <div className="relative flex flex-col gap-3">
+      <div className="relative flex flex-col gap-5 sm:col-span-2 sm:flex-row sm:items-center sm:justify-between lg:mt-auto lg:flex-col lg:items-stretch">
         {(links.length > 0 || presenceLabel) && (
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center justify-between gap-3 sm:justify-start lg:justify-between">
             <ul className="flex gap-2" aria-label="Links">
               {links.map((l) => (
                 <li key={l.key}>
@@ -283,7 +285,7 @@ export function ProfileIdCard({
             )}
           </div>
         )}
-        {cta}
+        {cta && <div className="sm:w-[300px] sm:shrink-0 lg:w-auto">{cta}</div>}
       </div>
     </aside>
   );

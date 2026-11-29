@@ -59,15 +59,9 @@ export function StandingCard({
 }) {
   const items = standingItems(compliance, isSelf);
   if (items.length === 0) return null;
-  const done = items.filter((i) => i.done).length;
   return (
-    <section className="flex min-w-0 flex-1 flex-col gap-4 self-start rounded-[14px] bg-os-bg px-6 py-5">
-      <div className="flex items-baseline justify-between gap-3">
-        <h3 className="text-lg font-extrabold leading-6 text-foreground">{termCode ?? "This term"} standing</h3>
-        <span className="text-sm font-extrabold text-os-green">
-          {done} of {items.length} done
-        </span>
-      </div>
+    <section className="flex min-w-0 flex-1 flex-col gap-4 rounded-[14px] bg-os-bg px-6 py-5">
+      <h3 className="text-lg font-extrabold leading-6 text-foreground">{termCode ?? "This term"} standing</h3>
       <ul className="flex flex-col">
         {items.map((item, i) => (
           <li
@@ -110,7 +104,7 @@ function EventRow({ event, trailing }: { event: HistoryEvent; trailing?: ReactNo
         </span>
         <span className="text-[13px] leading-[18px] text-os-grey">{event.meta}</span>
       </span>
-      {trailing && <span className="shrink-0 self-center">{trailing}</span>}
+      {trailing && <span className="shrink-0 self-start pl-3 pt-[20px]">{trailing}</span>}
     </li>
   );
 }

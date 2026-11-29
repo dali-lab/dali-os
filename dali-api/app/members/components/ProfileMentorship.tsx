@@ -2,15 +2,15 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useFetcher, useRevalidator } from "react-router";
 import { CalendarDays, Frown, Lock, Meh, Smile, X } from "lucide-react";
 import { Avatar } from "~/components/ui/Avatar";
-import { Popover, Select, Tooltip } from "~/components/ui/floating";
+import { Popover, Select } from "~/components/ui/floating";
 import { DocEditor } from "~/components/doc/DocEditor";
 import { pageDocName } from "~/collab/roomName";
 import { cn } from "~/lib/cn";
-import { GridCellView, NOTE_POPUP, NotePreview } from "~/mentorship/components/MentorGrid";
+import { GridCellView } from "~/mentorship/components/MentorGrid";
 import { MentorNoteOverlay } from "~/mentorship/components/MentorNoteOverlay";
 import { isUnfilled } from "~/mentorship/lib/grid-cell";
 import { formatOneOnOne, type OneOnOne } from "~/mentorship/lib/one-on-one";
-import { VIBE_META, type Vibe } from "~/mentorship/lib/vibe";
+import type { Vibe } from "~/mentorship/lib/vibe";
 import type { GridCell, GridMenteeRow } from "~/mentorship/lib/mentor-grid.server";
 import type { PairGoal } from "~/mentorship/lib/pair-details.server";
 import type {
@@ -589,30 +589,6 @@ function SelfMentor({
 
 // ─── Admin (boards 21e, 21g) ─────────────────────────────────────────────────
 
-function AdminDot({ cell, onOpen }: { cell: GridCell; onOpen: (id: string) => void }) {
-  const base = "block size-[26px] shrink-0 rounded-full";
-  if (cell.state === "submitted" && cell.noteId) {
-    return (
-      <Tooltip variant="rich" className={NOTE_POPUP} content={<NotePreview noteId={cell.noteId} week={cell.week} />}>
-        <button
-          type="button"
-          aria-label={`Open week ${cell.week} note`}
-          onClick={() => onOpen(cell.noteId!)}
-          className={cn(base, cell.vibe ? VIBE_META[cell.vibe].dot : "border-2 !border-os-container-hi", "hover:ring-2 hover:ring-border hover:ring-offset-1")}
-        />
-      </Tooltip>
-    );
-  }
-  return (
-    <Tooltip content={`Week ${cell.week} · ${cell.state === "missing" ? "no note written yet" : "not yet due"}`}>
-      <span
-        aria-label={`Week ${cell.week}`}
-        className={cn(base, cell.state === "missing" ? "border-2 !border-os-red" : "border-2 border-dashed !border-os-container-hi")}
-      />
-    </Tooltip>
-  );
-}
-
 function CheckInsHeader({ term, right }: { term: string; right: ReactNode }) {
   return (
     <div className="flex items-baseline justify-between">
@@ -645,13 +621,19 @@ function AdminMentee({ data, pairing, term }: { data: ProfileMentorship; pairing
         </section>
         <section className={cn(CARD, "flex flex-1 flex-col gap-3 p-5")}>
           <CheckInsHeader term={term} right={`${written} of ${data.weekCount} weeks`} />
-          <div className="flex justify-between gap-1">
-            {cells.map((c) => (
-              <div key={c.week} className="flex flex-col items-center gap-1.5">
-                <AdminDot cell={c} onOpen={open} />
-                <span className="text-[11px] leading-[14px] text-os-muted">{c.week}</span>
-              </div>
-            ))}
+          <div className="flex flex-wrap items-center gap-1.5">
+            {pairing.row &&
+              cells.map((c) => (
+                <GridCellView
+                  key={c.week}
+                  cell={c}
+                  row={pairing.row!}
+                  termId={data.termId!}
+                  highlightMissing
+                  isCurrent={c.week === data.currentWeek}
+                  onOpenNote={open}
+                />
+              ))}
           </div>
         </section>
       </div>
@@ -688,31 +670,25 @@ function AdminMentor({ data, term }: { data: ProfileMentorship; term: string }) 
         </section>
         <section className={cn(CARD, "flex flex-1 flex-col gap-3 p-5")}>
           <CheckInsHeader term={term} right={data.currentWeek != null ? `Week ${data.currentWeek} of ${data.weekCount}` : ""} />
-          <div className="flex flex-col gap-3.5">
+          <div className="flex flex-col gap-3">
             {data.mentees.map((m) => (
               <div key={m.pairId} className="flex items-center gap-2.5">
                 <Avatar name={m.person.name} photoUrl={m.person.photoUrl} size="compact" />
-                <div className="flex flex-1 justify-between gap-1">
-                  {m.row?.cells.map((c) => <AdminDot key={c.week} cell={c} onOpen={open} />)}
+                <div className="flex flex-1 flex-wrap items-center gap-1.5">
+                  {m.row?.cells.map((c) => (
+                    <GridCellView
+                      key={c.week}
+                      cell={c}
+                      row={m.row!}
+                      termId={data.termId!}
+                      highlightMissing
+                      isCurrent={c.week === data.currentWeek}
+                      onOpenNote={open}
+                    />
+                  ))}
                 </div>
               </div>
             ))}
-            <div className="flex items-center gap-2.5">
-              <span className="w-6 shrink-0" />
-              <div className="flex flex-1 justify-between gap-1">
-                {(data.mentees[0].row?.cells ?? []).map((c) => (
-                  <span
-                    key={c.week}
-                    className={cn(
-                      "w-[26px] text-center text-[11px] leading-[14px]",
-                      c.week === data.currentWeek ? "font-extrabold text-foreground" : "text-os-muted",
-                    )}
-                  >
-                    {c.week}
-                  </span>
-                ))}
-              </div>
-            </div>
           </div>
         </section>
       </div>

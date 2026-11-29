@@ -7,7 +7,13 @@ import { Popover, Select } from "~/components/ui/floating";
 import { useToast } from "~/components/ui/toast";
 import { cn } from "~/lib/cn";
 import type { MemberWarningCase } from "../lib/warnings.server";
-import { WARNING_STAGES, stageLabel, type WarningCaseInput, type WarningStage } from "../lib/warnings";
+import {
+  WARNING_OUTCOMES,
+  outcomeFor,
+  type WarningCaseInput,
+  type WarningOutcome,
+  type WarningStage,
+} from "../lib/warnings";
 
 type Person = { id: string; name: string };
 type ActionResult = { ok: true; message: string } | { ok: false; error: string };
@@ -16,19 +22,20 @@ type CaseFields = Pick<
   "investigatorId" | "willAcceptReapp" | "stage" | "meeting1On" | "meeting1Notes" | "meeting2On" | "meeting2Notes"
 >;
 
-const REAPP_OPTIONS = [
-  { value: "", label: "Not decided" },
-  { value: "yes", label: "Yes" },
-  { value: "no", label: "No" },
-];
 
-const STAGE_TONE: Record<string, string> = {
+const OUTCOME_TONE: Record<WarningOutcome, string> = {
   pending: "bg-os-amber/15 text-os-amber",
-  pre_meeting_1: "bg-os-amber/15 text-os-amber",
-  pre_meeting_2: "bg-os-amber/15 text-os-amber",
   ok_to_reapp: "bg-os-green/15 text-os-green",
   dropped: "bg-os-red/15 text-os-red",
 };
+
+const OUTCOME_DOT: Record<WarningOutcome, string> = {
+  pending: "bg-os-amber",
+  ok_to_reapp: "bg-os-green",
+  dropped: "bg-os-red",
+};
+
+const outcomeLabel = (o: WarningOutcome) => WARNING_OUTCOMES.find((x) => x.value === o)!.label;
 
 const FIELD =
   "flex w-full min-w-0 items-center justify-between gap-2 rounded-[10px] bg-os-card px-3 py-[7px] text-[13px] font-semibold leading-4 text-foreground transition-colors hover:bg-os-card-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40";
@@ -84,10 +91,13 @@ function WarningCaseCard({ warning, people }: { warning: MemberWarningCase; peop
   };
 
   const resolved = warning.status === "resolved";
+  const [outcome, setOutcome] = useState<WarningOutcome>(
+    resolved ? outcomeFor(warning.stage) : "pending",
+  );
   return (
     <article className="flex flex-col gap-4 rounded-[14px] bg-os-bg px-6 py-5">
       <header className="flex items-start gap-3">
-        <span aria-hidden className={cn("relative top-2.5 size-2 shrink-0 rounded-sm", resolved ? "bg-os-muted" : "bg-os-red")} />
+        <span aria-hidden className={cn("relative top-2 size-2 shrink-0 rounded-sm", outcome === "pending" ? "bg-os-red" : "bg-os-muted")} />
         <h3 className="flex-1 text-lg font-bold leading-6 text-foreground">Warning</h3>
         <Popover
           align="right"
@@ -97,56 +107,37 @@ function WarningCaseCard({ warning, people }: { warning: MemberWarningCase; peop
               type="button"
               className={cn(
                 "inline-flex items-center gap-1.5 rounded-full py-1.5 pl-3.5 pr-2.5 text-[13px] font-bold leading-4",
-                resolved ? "bg-os-container text-os-grey" : STAGE_TONE[draft.stage] ?? STAGE_TONE.pending,
+                OUTCOME_TONE[outcome],
               )}
             >
-              {resolved ? "Resolved" : stageLabel(draft.stage)}
+              {outcomeLabel(outcome)}
               <ChevronDown className="size-3.5" strokeWidth={2.4} aria-hidden />
             </button>
           }
         >
           {(close) => (
-            <div className="flex min-w-[240px] flex-col gap-1 p-1">
-              <span className="px-2 pb-1 text-xs text-os-grey">Status</span>
-              {WARNING_STAGES.map((st) => (
+            <div role="menu" aria-label="Warning status" className="flex min-w-[200px] flex-col gap-1 p-1">
+              {WARNING_OUTCOMES.map((o) => (
                 <button
-                  key={st.value}
+                  key={o.value}
                   type="button"
                   role="menuitemradio"
-                  aria-checked={draft.stage === st.value}
+                  aria-checked={outcome === o.value}
+                  disabled={busy}
                   onClick={() => {
-                    save({ stage: st.value as WarningStage });
+                    setOutcome(o.value);
+                    post({ intent: "outcome", outcome: o.value });
                     close();
                   }}
                   className={cn(
-                    "rounded-md px-2 py-1.5 text-left text-sm hover:bg-os-card",
-                    draft.stage === st.value ? "font-bold text-foreground" : "text-os-grey",
+                    "flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] font-bold transition-colors",
+                    outcome === o.value ? OUTCOME_TONE[o.value] : "text-foreground hover:bg-os-card",
                   )}
                 >
-                  {st.label}
+                  <span aria-hidden className={cn("size-2 shrink-0 rounded-full", OUTCOME_DOT[o.value])} />
+                  {o.label}
                 </button>
               ))}
-              <div className="mt-1 flex flex-col gap-1 border-t border-os-container px-2 pt-2">
-                <span className="text-xs text-os-grey">Can reapply</span>
-                <Select
-                  value={draft.willAcceptReapp}
-                  options={REAPP_OPTIONS}
-                  onChange={(v) => save({ willAcceptReapp: v as CaseFields["willAcceptReapp"] })}
-                  ariaLabel="Can reapply"
-                  buttonClassName={FIELD}
-                />
-              </div>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => {
-                  post({ intent: "status", status: resolved ? "open" : "resolved" });
-                  close();
-                }}
-                className="mx-2 mt-2 rounded-full bg-foreground px-3 py-1.5 text-[13px] font-bold text-os-bg disabled:opacity-50"
-              >
-                {resolved ? "Reopen" : "Mark resolved"}
-              </button>
             </div>
           )}
         </Popover>

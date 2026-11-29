@@ -97,6 +97,31 @@ describe("action create and update", () => {
   });
 });
 
+describe("action outcome", () => {
+  it("resolves with the reapply answer, or reopens as pending, in one update", async () => {
+    expect(await post({ intent: "outcome", id: "w1", outcome: "ok_to_reapp" })).toMatchObject({ ok: true, message: "Marked ok to reapply." });
+    expect(db.mentorshipWarning.update).toHaveBeenLastCalledWith({
+      where: { id: "w1" },
+      data: { stage: "ok_to_reapp", status: "resolved", willAcceptReapp: true },
+    });
+    await post({ intent: "outcome", id: "w1", outcome: "dropped" });
+    expect(db.mentorshipWarning.update).toHaveBeenLastCalledWith({
+      where: { id: "w1" },
+      data: { stage: "dropped", status: "resolved", willAcceptReapp: false },
+    });
+    await post({ intent: "outcome", id: "w1", outcome: "pending" });
+    expect(db.mentorshipWarning.update).toHaveBeenLastCalledWith({
+      where: { id: "w1" },
+      data: { stage: "pending", status: "open", willAcceptReapp: null },
+    });
+  });
+
+  it("rejects an unknown outcome", async () => {
+    expect(await post({ intent: "outcome", id: "w1", outcome: "pre_meeting_1" })).toEqual({ ok: false, error: "Pick a status." });
+    expect(db.mentorshipWarning.update).not.toHaveBeenCalled();
+  });
+});
+
 describe("action status and delete", () => {
   it("resolves and reopens", async () => {
     expect(await post({ intent: "status", id: "w1", status: "resolved" })).toMatchObject({ ok: true, message: "Marked resolved." });

@@ -39,6 +39,19 @@ export const WARNING_STAGES = [
 ] as const;
 export type WarningStage = (typeof WARNING_STAGES)[number]["value"];
 
+/** The three outcomes Core picks from the warning's status pill. Picking OK to
+ *  reapply or Dropped from lab resolves the warning; Pending reopens it. */
+export const WARNING_OUTCOMES = [
+  { value: "pending", label: "Pending", status: "open", willAcceptReapp: null },
+  { value: "ok_to_reapp", label: "OK to reapply", status: "resolved", willAcceptReapp: true },
+  { value: "dropped", label: "Dropped from lab", status: "resolved", willAcceptReapp: false },
+] as const;
+export type WarningOutcome = (typeof WARNING_OUTCOMES)[number]["value"];
+
+export function outcomeFor(stage: string): WarningOutcome {
+  return stage === "ok_to_reapp" || stage === "dropped" ? stage : "pending";
+}
+
 export function stageLabel(value: string): string {
   return WARNING_STAGES.find((s) => s.value === value)?.label ?? value;
 }

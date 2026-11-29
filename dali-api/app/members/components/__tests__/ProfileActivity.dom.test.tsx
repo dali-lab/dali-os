@@ -32,11 +32,11 @@ const compliance = {
 } as never;
 
 describe("StandingCard", () => {
-  it("counts what's done and dates each submitted form", async () => {
+  it("dates each submitted form without a done count", async () => {
     await render(createElement(StandingCard, { compliance, isSelf: true, termCode: "26S" }));
     const text = container.textContent ?? "";
     expect(text).toContain("26S standing");
-    expect(text).toContain("1 of 3 done");
+    expect(text).not.toContain("done");
     expect(text).toContain("Submitted Oct 28");
     expect(text).toContain("0 of 1 courses");
   });

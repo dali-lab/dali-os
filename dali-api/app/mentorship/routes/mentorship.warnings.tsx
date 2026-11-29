@@ -16,6 +16,7 @@ import { useOsChrome, modalCardClass } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import { EmptyState } from "~/components/ui/EmptyState";
 import {
+  WARNING_OUTCOMES,
   validateWarning,
   type WarningStatus,
 } from "../lib/warnings";
@@ -124,6 +125,16 @@ export async function action({ request }: Route.ActionArgs): Promise<ActionResul
     if (input.meeting2Notes !== undefined) data.meeting2Notes = input.meeting2Notes;
     await prisma.mentorshipWarning.update({ where: { id }, data });
     return { ok: true, intent, message: "Warning updated." };
+  }
+
+  if (intent === "outcome") {
+    const outcome = WARNING_OUTCOMES.find((o) => o.value === form.get("outcome"));
+    if (!outcome) return { ok: false, error: "Pick a status." };
+    await prisma.mentorshipWarning.update({
+      where: { id },
+      data: { stage: outcome.value, status: outcome.status, willAcceptReapp: outcome.willAcceptReapp },
+    });
+    return { ok: true, intent, message: `Marked ${outcome.label.toLowerCase()}.` };
   }
 
   if (intent === "status") {

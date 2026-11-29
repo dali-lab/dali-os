@@ -33,8 +33,9 @@ const warning = {
   meeting2Notes: "",
 } as never;
 
-async function mount(w = warning) {
+async function mount(w = warning, action?: (args: { request: Request }) => Promise<unknown>) {
   const Stub = createRoutesStub([
+    { path: "/core/warnings", action: action ?? (async () => ({ ok: true, message: "ok" })) },
     {
       path: "/",
       Component: () => createElement(ToastProvider, null, createElement(WarningCaseSection, { warnings: [w], people: [{ id: "u1", name: "Ada" }] })),
@@ -61,19 +62,33 @@ describe("WarningCaseSection", () => {
     expect(text).toContain("Not scheduled");
   });
 
-  it("keeps the stage, can-reapply and resolve controls behind the status pill", async () => {
+  it("offers the three color-coded outcomes behind the status pill, with no extra fields", async () => {
     await mount();
     const pill = buttons().find((b) => b.textContent?.includes("Pending"))!;
-    expect(buttons().some((b) => b.textContent === "Mark resolved")).toBe(false);
     await act(async () => pill.click());
-    expect(document.body.textContent).toContain("Can reapply");
-    expect(buttons().some((b) => b.textContent === "Mark resolved")).toBe(true);
+    const options = [...document.body.querySelectorAll('[role="menuitemradio"]')];
+    expect(options.map((o) => o.textContent)).toEqual(["Pending", "OK to reapply", "Dropped from lab"]);
+    expect(options[0].getAttribute("aria-checked")).toBe("true");
+    expect(document.body.textContent).not.toContain("Can reapply");
+    expect(document.body.textContent).not.toContain("Mark resolved");
   });
 
-  it("shows a resolved warning's pill as Resolved with Reopen inside", async () => {
-    await mount({ ...(warning as object), status: "resolved" } as never);
-    const pill = buttons().find((b) => b.textContent?.includes("Resolved"))!;
-    await act(async () => pill.click());
-    expect(buttons().some((b) => b.textContent === "Reopen")).toBe(true);
+  it("posts the picked outcome and shows it on the pill", async () => {
+    const seen: string[] = [];
+    await mount(warning, async ({ request }) => {
+      const fd = await request.formData();
+      seen.push(`${fd.get("intent")}:${fd.get("outcome")}`);
+      return { ok: true, message: "ok" };
+    });
+    await act(async () => buttons().find((b) => b.textContent?.includes("Pending"))!.click());
+    const ok = [...document.body.querySelectorAll('[role="menuitemradio"]')].find((o) => o.textContent === "OK to reapply") as HTMLButtonElement;
+    await act(async () => ok.click());
+    expect(seen).toEqual(["outcome:ok_to_reapp"]);
+    expect(buttons().some((b) => b.textContent?.includes("OK to reapply"))).toBe(true);
+  });
+
+  it("shows a resolved warning's outcome on its pill", async () => {
+    await mount({ ...(warning as object), status: "resolved", stage: "dropped" } as never);
+    expect(buttons().some((b) => b.textContent?.includes("Dropped from lab"))).toBe(true);
   });
 });

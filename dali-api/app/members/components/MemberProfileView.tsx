@@ -1103,8 +1103,8 @@ function WalletPassRow({
 
   return (
     <div className="flex flex-col gap-1">
-      <div className="flex items-center gap-2.5 rounded-2xl bg-os-id-chip px-3.5 py-2.5 text-os-id-chip-ink">
-        <Wallet className="size-4 shrink-0" aria-hidden />
+      <div className="flex items-start gap-2.5 rounded-2xl bg-os-id-chip px-3.5 py-2.5 text-os-id-chip-ink">
+        <Wallet className="mt-0.5 size-4 shrink-0" aria-hidden />
         <div className="flex min-w-0 flex-1 flex-col">
           <span className="text-[13px] font-bold leading-[18px]">Meeting check-in pass</span>
           <span className="text-[11px] leading-[14px] opacity-70">
@@ -1129,8 +1129,7 @@ function WalletPassRow({
               "In Apple or Google Wallet"
             )}
           </span>
-        </div>
-        {canRevoke && (
+          {canRevoke && (
           <revokeFetcher.Form
             method="post"
             onSubmit={confirmSubmit(
@@ -1155,12 +1154,14 @@ function WalletPassRow({
             <button
               type="submit"
               disabled={revoking}
-              className="text-xs font-semibold text-destructive underline underline-offset-2 disabled:opacity-50"
+              className="self-start pt-0.5 text-xs font-semibold text-destructive underline underline-offset-2 disabled:opacity-50"
             >
               {revoking ? (isSelf ? "Resetting…" : "Revoking…") : isSelf ? "Reset" : "Revoke"}
             </button>
           </revokeFetcher.Form>
         )}
+        </div>
+
       </div>
       {(googleError || revokeFetcher.data?.error) && (
         <p className="text-xs text-destructive">{googleError ?? revokeFetcher.data?.error}</p>
