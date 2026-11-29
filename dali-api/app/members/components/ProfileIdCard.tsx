@@ -158,16 +158,26 @@ export function ProfileIdCard({
           <div className="flex items-center gap-2">
             {showNewBadge && <NewBadge />}
             {showBirthday && <BirthdayBadge />}
-            {onEditProfile && (
-              <button
-                type="button"
-                onClick={onEditProfile}
-                className="inline-flex items-center gap-1.5 rounded-full bg-os-id-chip px-3 py-1.5 text-[13px] font-bold text-os-id-chip-ink transition-opacity hover:opacity-90"
-              >
-                <Pencil className="size-3.5" aria-hidden />
-                Edit
-              </button>
-            )}
+            {onEditProfile &&
+              (isSelf ? (
+                <button
+                  type="button"
+                  onClick={onEditProfile}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-os-id-chip px-3 py-1.5 text-[13px] font-bold text-os-id-chip-ink transition-opacity hover:opacity-90"
+                >
+                  <Pencil className="size-3.5" aria-hidden />
+                  Edit
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={onEditProfile}
+                  aria-label={`Edit ${member.firstName}'s profile`}
+                  className="flex size-[34px] items-center justify-center rounded-full bg-os-id-chip text-os-id-chip-ink transition-opacity hover:opacity-90"
+                >
+                  <Pencil className="size-4" aria-hidden />
+                </button>
+              ))}
           </div>
         </div>
 

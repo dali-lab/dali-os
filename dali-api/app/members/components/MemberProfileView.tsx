@@ -693,15 +693,11 @@ const EDITOR_FIELDS = new Set([...ABOUT_FIELDS, ...CONTACT_FIELDS]);
 // ─── Domains card ────────────────────────────────────────────────────────────
 
 export function moreAboutRows(member: ProfileMember, includeEmpty = false) {
-  const primary = member.daliEmail ?? member.dartmouthEmail;
   return [
     { label: "NetID", value: member.netId },
     { label: "Hometown", value: member.hometown },
     { label: "Birthday", value: formatBirthday(member.birthday) },
     { label: "Dietary", value: member.dietaryRestrictions },
-    ...[member.dartmouthEmail, member.personalEmail]
-      .filter((e): e is string => Boolean(e) && e !== primary)
-      .map((e) => ({ label: "Email", value: e })),
   ].filter((r) => includeEmpty || Boolean(r.value));
 }
 

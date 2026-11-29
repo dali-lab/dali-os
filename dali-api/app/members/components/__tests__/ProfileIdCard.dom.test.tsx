@@ -91,6 +91,15 @@ describe("ProfileIdCard", () => {
     expect(container.textContent).toContain("Add city");
   });
 
+  it("gives an admin a pencil to edit someone else's card, and the member an Edit pill", async () => {
+    await mount({ onEditProfile: () => {} });
+    expect(container.querySelector('[aria-label="Edit Mira\'s profile"]')).not.toBeNull();
+    act(() => root.unmount());
+    container.remove();
+    await mount({ isSelf: true, onEditProfile: () => {} });
+    expect([...container.querySelectorAll("button")].some((b) => b.textContent === "Edit")).toBe(true);
+  });
+
   it("does not offer Add city on someone else's card", async () => {
     await mount({});
     expect(container.textContent).not.toContain("Add city");
