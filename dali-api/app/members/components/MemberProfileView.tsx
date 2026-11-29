@@ -260,7 +260,7 @@ export function MemberProfileView({
         <AboutEditor member={member} onClose={() => setEditingAbout(false)} />
       </Modal>
 
-      <div className="flex min-w-0 flex-col gap-5">
+      <div className="flex min-w-0 flex-col gap-5 lg:h-[calc(100dvh-10rem)] lg:min-h-[560px]">
       <PageTabRow
         label="Profile sections"
         variant="pill"
@@ -281,7 +281,7 @@ export function MemberProfileView({
       {/* One well for every tab, with a floor under it so a short tab doesn't
           collapse the page under your scroll offset — same as the project
           page's tab body. */}
-      <div className="flex min-h-[25vh] flex-col gap-5 rounded-[32px] bg-os-card p-5 sm:p-7">
+      <div className="flex min-h-[25vh] flex-col gap-5 rounded-[32px] bg-os-card p-5 sm:p-7 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
         {tab === "profile" && (
           <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
             <MoreAboutCard member={member} onAdd={canEdit ? () => setEditingAbout(true) : undefined} />

@@ -140,7 +140,7 @@ export function ProfileIdCard({
   return (
     <aside
       aria-label={`${name}'s profile card`}
-      className="relative flex flex-col justify-between gap-8 overflow-hidden rounded-[36px] bg-os-id-card p-7 2xl:p-8 text-os-id-ink lg:sticky lg:top-6 lg:min-h-[calc(100dvh-10rem)]"
+      className="relative flex flex-col justify-between gap-8 overflow-hidden rounded-[36px] bg-os-id-card p-7 2xl:p-8 text-os-id-ink lg:sticky lg:top-6 lg:min-h-[max(560px,calc(100dvh-10rem))]"
     >
       <span aria-hidden className="pointer-events-none absolute -right-[70px] -top-[70px] size-[230px] rounded-full bg-os-id-orb" />
       <span aria-hidden className="pointer-events-none absolute -left-[90px] bottom-[60px] size-[260px] rounded-full bg-os-id-orb-2" />

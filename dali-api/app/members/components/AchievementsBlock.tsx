@@ -11,6 +11,7 @@ import {
   UserSearch,
   Users,
 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { Tooltip } from "~/components/ui/floating";
 import type { Achievement, AchievementKey } from "~/members/lib/achievements.server";
 
@@ -119,6 +120,22 @@ export function AchievementsBlock({
   // has already seen.
   const earned = achievements.filter((a) => a.earned);
   const shown = showLocked ? [...earned, ...achievements.filter((a) => !a.earned)] : earned;
+  const listRef = useRef<HTMLUListElement>(null);
+  const [expanded, setExpanded] = useState(false);
+  const [overflows, setOverflows] = useState(false);
+  useEffect(() => {
+    const el = listRef.current;
+    if (!el) return;
+    const measure = () => {
+      const first = el.firstElementChild as HTMLElement | null;
+      setOverflows(!!first && [...el.children].some((c) => (c as HTMLElement).offsetTop > first.offsetTop));
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [shown.length]);
   return (
     <section className="flex flex-col gap-[18px] rounded-3xl bg-os-bg p-7">
       <div className="flex items-baseline justify-between gap-3">
@@ -135,7 +152,11 @@ export function AchievementsBlock({
           <p className="text-sm text-os-muted italic">No achievements yet.</p>
         )}
 
-        <ul className="flex flex-wrap items-start gap-4">
+        <ul
+          ref={listRef}
+          id="achievements-list"
+          className={`flex flex-wrap items-start gap-4 ${expanded ? "" : "max-h-[80px] overflow-hidden"}`}
+        >
           {shown.map((a) => (
             <li key={a.key} className="flex w-24 flex-col items-center gap-1.5">
               <Tooltip
@@ -153,6 +174,17 @@ export function AchievementsBlock({
             </li>
           ))}
         </ul>
+        {(overflows || expanded) && (
+          <button
+            type="button"
+            aria-expanded={expanded}
+            aria-controls="achievements-list"
+            onClick={() => setExpanded((v) => !v)}
+            className="mt-3 text-sm font-semibold text-os-accent hover:underline"
+          >
+            {expanded ? "See less" : `See more`}
+          </button>
+        )}
       </div>
     </section>
   );

@@ -61,3 +61,31 @@ describe("AchievementsBlock for Admin and Self", () => {
     expect(container.textContent).not.toContain("Unlocked");
   });
 });
+
+describe("AchievementsBlock one-row view", () => {
+  it("offers See more only when medals wrap past the first row, and toggles", () => {
+    const desc = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetTop");
+    Object.defineProperty(HTMLElement.prototype, "offsetTop", {
+      configurable: true,
+      get(this: HTMLElement) {
+        const li = this.tagName === "LI" ? this : null;
+        return li ? [...li.parentElement!.children].indexOf(li) * 100 : 0;
+      },
+    });
+    try {
+      render(createElement(AchievementsBlock, { achievements: [mentor, locked], showLocked: true }));
+      const more = [...container.querySelectorAll("button")].find((b) => b.textContent === "See more")!;
+      expect(more.getAttribute("aria-expanded")).toBe("false");
+      act(() => more.click());
+      expect(more.textContent).toBe("See less");
+      expect(more.getAttribute("aria-expanded")).toBe("true");
+    } finally {
+      if (desc) Object.defineProperty(HTMLElement.prototype, "offsetTop", desc);
+    }
+  });
+
+  it("has no See more when everything fits on one row", () => {
+    render(createElement(AchievementsBlock, { achievements: [mentor] }));
+    expect(container.textContent).not.toContain("See more");
+  });
+});
