@@ -221,13 +221,20 @@ export async function remindNonCompliant(args: {
   ]);
   const targets = rows.filter((r) => !r.compliant);
   if (targets.length === 0) return { reminded: 0 };
+  await sendCeReminders(term?.code ?? "this term", targets.map((t) => t.userId), args.actorId);
+  return { reminded: targets.length };
+}
+
+/** Nudge one member about their CE credit (Core, from the member's profile). */
+export async function remindMemberCe(args: { userId: string; termCode: string; actorId: string }): Promise<void> {
+  await sendCeReminders(args.termCode, [args.userId], args.actorId);
+}
+
+async function sendCeReminders(termCode: string, userIds: string[], actorId: string) {
   await notify({
     eventType: "education.ce_reminder",
-    createdByUserId: args.actorId,
-    message: {
-      vars: { itemTitle: term?.code ?? "this term" },
-    },
-    recipients: targets.map((t) => ({ userId: t.userId, link: "/education" })),
+    createdByUserId: actorId,
+    message: { vars: { itemTitle: termCode } },
+    recipients: userIds.map((userId) => ({ userId, link: "/education" })),
   });
-  return { reminded: targets.length };
 }

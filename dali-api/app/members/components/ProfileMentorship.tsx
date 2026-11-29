@@ -23,15 +23,6 @@ import type {
 const CARD = "rounded-3xl bg-os-bg";
 const EYEBROW = "text-[13px] font-extrabold uppercase leading-4 tracking-[0.12em] text-os-grey";
 
-/** Weekly notes due but not written, across every pairing on the tab. */
-export function mentorshipNotesDue(data: ProfileMentorship): number {
-  if (data.mode === "public") return 0;
-  const rows = (data.mode === "admin" ? [data.mentor, ...data.mentees] : data.mentees).filter(
-    (p): p is CurrentPairing => !!p,
-  );
-  return rows.reduce((n, p) => n + (p.row?.cells.filter(isUnfilled).length ?? 0), 0);
-}
-
 export function ProfileMentorshipTab({
   data,
   memberFirstName,
@@ -168,9 +159,15 @@ function RescheduleButton({ pairId, slot }: { pairId: string; slot: OneOnOne | n
 }
 
 function VibeFace({ vibe, size = "md" }: { vibe: Vibe | null; size?: "md" | "lg" }) {
-  const Icon = vibe === "Bad" ? Frown : vibe === "Ok" ? Meh : Smile;
+  const Icon = vibe === "Bad" ? Frown : vibe === "Ok" || !vibe ? Meh : Smile;
   const tone =
-    vibe === "Bad" ? "bg-os-red/15 text-os-red" : vibe === "Ok" ? "bg-os-amber/15 text-os-amber" : "bg-os-green/15 text-os-green";
+    vibe === "Bad"
+      ? "bg-os-red/15 text-os-red"
+      : vibe === "Ok"
+        ? "bg-os-amber/15 text-os-amber"
+        : vibe === "Good"
+          ? "bg-os-green/15 text-os-green"
+          : "bg-os-card text-os-muted";
   return (
     <span
       aria-hidden
@@ -185,17 +182,32 @@ function noteDate(iso: string) {
   return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 }
 
-function NotesList({ notes, onOpen }: { notes: MentorshipNoteRow[]; onOpen: (id: string) => void }) {
-  if (notes.length === 0) return <p className="py-4 text-sm italic text-os-muted">No notes yet this term.</p>;
+/** The notes behind a pairing's written weeks, newest first — the same weeks
+ *  the check-in cells show as written, so the two always agree. */
+export function notesForCells(row: GridMenteeRow | null, notes: MentorshipNoteRow[]) {
+  const text = new Map(notes.map((n) => [n.id, n.text]));
+  return (row?.cells ?? [])
+    .filter((c) => c.state === "submitted" && c.noteId)
+    .reverse()
+    .map((c) => ({ id: c.noteId!, week: c.week, weekOfIso: c.weekOfIso, vibe: c.vibe, text: text.get(c.noteId!) ?? "" }));
+}
+
+function NotesList({ row, notes, onOpen }: { row: GridMenteeRow | null; notes: MentorshipNoteRow[]; onOpen: (id: string) => void }) {
+  const rows = notesForCells(row, notes);
+  if (rows.length === 0) return <p className="py-4 text-sm italic text-os-muted">No notes yet this term.</p>;
   return (
     <ul>
-      {notes.map((n) => (
+      {rows.map((n) => (
         <li key={n.id} className="border-t border-os-container/60">
           <button type="button" onClick={() => onOpen(n.id)} className="flex w-full gap-3.5 py-3 text-left">
             <VibeFace vibe={n.vibe} />
             <span className="flex min-w-0 flex-1 flex-col gap-2">
-              <span className="text-[15px] font-extrabold leading-5 text-foreground">{noteDate(n.weekOfIso)}</span>
-              <span className="text-sm leading-5 text-foreground/85">{n.text || "Nothing written yet"}</span>
+              <span className="text-[15px] font-extrabold leading-5 text-foreground">
+                Week {n.week} <span className="font-semibold text-os-grey">· {noteDate(n.weekOfIso)}</span>
+              </span>
+              <span className={cn("text-sm leading-5", n.text ? "text-foreground/85" : "italic text-os-muted")}>
+                {n.text || "Nothing written yet"}
+              </span>
             </span>
           </button>
         </li>
@@ -601,7 +613,6 @@ function CheckInsHeader({ term, right }: { term: string; right: ReactNode }) {
 function AdminMentee({ data, pairing, term }: { data: ProfileMentorship; pairing: CurrentPairing; term: string }) {
   const { open, overlay } = useNoteOverlay([pairing.row]);
   const cells = pairing.row?.cells ?? [];
-  const written = cells.filter((c) => c.state === "submitted").length;
   return (
     <div className="flex flex-col gap-4 lg:min-h-[360px] lg:flex-1">
       {overlay}
@@ -620,8 +631,8 @@ function AdminMentee({ data, pairing, term }: { data: ProfileMentorship; pairing
           {pairing.oneOnOne && <OneOnOnePill slot={pairing.oneOnOne} />}
         </section>
         <section className={cn(CARD, "flex flex-1 flex-col gap-3 p-5")}>
-          <CheckInsHeader term={term} right={`${written} of ${data.weekCount} weeks`} />
-          <div className="flex flex-wrap items-center gap-1.5">
+          <span className={EYEBROW}>{term} check-ins</span>
+          <div className="flex items-center justify-between gap-1">
             {pairing.row &&
               cells.map((c) => (
                 <GridCellView
@@ -637,9 +648,9 @@ function AdminMentee({ data, pairing, term }: { data: ProfileMentorship; pairing
           </div>
         </section>
       </div>
-      <section className={cn(CARD, "flex flex-col gap-1 px-6 py-5 lg:min-h-0 lg:flex-1 lg:overflow-y-auto")}>
+      <section className={cn(CARD, "flex flex-col gap-1 px-6 py-5 no-scrollbar overscroll-none lg:min-h-0 lg:flex-1 lg:overflow-y-auto")}>
         <h3 className="pb-3 text-lg font-extrabold leading-6 text-foreground">Mentorship notes</h3>
-        <NotesList notes={pairing.notes} onOpen={open} />
+        <NotesList row={pairing.row} notes={pairing.notes} onOpen={open} />
       </section>
     </div>
   );
@@ -674,7 +685,7 @@ function AdminMentor({ data, term }: { data: ProfileMentorship; term: string }) 
             {data.mentees.map((m) => (
               <div key={m.pairId} className="flex items-center gap-2.5">
                 <Avatar name={m.person.name} photoUrl={m.person.photoUrl} size="compact" />
-                <div className="flex flex-1 flex-wrap items-center gap-1.5">
+                <div className="flex flex-1 items-center justify-between gap-1">
                   {m.row?.cells.map((c) => (
                     <GridCellView
                       key={c.week}
@@ -692,12 +703,12 @@ function AdminMentor({ data, term }: { data: ProfileMentorship; term: string }) 
           </div>
         </section>
       </div>
-      <section className={cn(CARD, "flex flex-col gap-1 px-6 py-5 lg:min-h-0 lg:flex-1 lg:overflow-y-auto")}>
+      <section className={cn(CARD, "flex flex-col gap-1 px-6 py-5 no-scrollbar overscroll-none lg:min-h-0 lg:flex-1 lg:overflow-y-auto")}>
         <div className="flex items-center gap-4 pb-3">
           <h3 className="text-lg font-extrabold leading-6 text-foreground">Mentorship notes</h3>
           <MenteeToggle mentees={data.mentees} activeId={active.pairId} onChange={setActiveId} />
         </div>
-        <NotesList notes={active.notes} onOpen={open} />
+        <NotesList row={active.row} notes={active.notes} onOpen={open} />
       </section>
     </div>
   );

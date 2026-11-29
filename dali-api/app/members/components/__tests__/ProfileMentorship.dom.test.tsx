@@ -6,7 +6,7 @@ import { createRoutesStub } from "react-router";
 
 vi.mock("~/components/doc/DocEditor", () => ({ DocEditor: () => createElement("div", { "data-testid": "notepad" }) }));
 
-import { ProfileMentorshipTab, mentorshipNotesDue } from "../ProfileMentorship";
+import { ProfileMentorshipTab, notesForCells } from "../ProfileMentorship";
 import type { CurrentPairing, ProfileMentorship } from "~/members/lib/profile-mentorship.server";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -97,7 +97,6 @@ describe("ProfileMentorshipTab", () => {
     await mount(base("admin", { mentor: pairing("p1", "Jonah", [cell(1, "submitted", "Good"), cell(2, "missing"), cell(3, "future")]) }));
     expect(text()).toContain("Mentor");
     expect(text()).toContain("26S check-ins");
-    expect(text()).toContain("1 of 3 weeks");
     expect(text()).toContain("Mentorship notes");
     expect(text()).toContain("Great pairing session");
     expect(text()).not.toContain("goals");
@@ -119,16 +118,12 @@ describe("ProfileMentorshipTab", () => {
   });
 });
 
-describe("mentorshipNotesDue", () => {
-  const due = pairing("p2", "Sam", [cell(1, "missing"), cell(2, "missing"), cell(3, "future")]);
-  it("counts a mentor's own unwritten weeks on their profile", () => {
-    expect(mentorshipNotesDue(base("self", { mentees: [due] }))).toBe(2);
-  });
-  it("leaves the mentor's notes about you out of your own count", () => {
-    expect(mentorshipNotesDue(base("self", { mentor: due }))).toBe(0);
-  });
-  it("counts both sides for Core and nothing for the public view", () => {
-    expect(mentorshipNotesDue(base("admin", { mentor: due, mentees: [due] }))).toBe(4);
-    expect(mentorshipNotesDue(base("public", { mentor: due }))).toBe(0);
+describe("notesForCells", () => {
+  it("lists exactly the written weeks the cells show, newest first, with their text", () => {
+    const row = { cells: [cell(1, "submitted", "Good"), cell(2, "missing"), cell(3, "submitted")] } as never;
+    expect(notesForCells(row, [{ id: "n1", weekOfIso: "x", vibe: "Good", text: "Paired on a bug" }])).toEqual([
+      { id: "n3", week: 3, weekOfIso: "2026-10-03T00:00:00.000Z", vibe: null, text: "" },
+      { id: "n1", week: 1, weekOfIso: "2026-10-01T00:00:00.000Z", vibe: "Good", text: "Paired on a bug" },
+    ]);
   });
 });

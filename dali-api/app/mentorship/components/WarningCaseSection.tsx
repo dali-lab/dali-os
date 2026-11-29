@@ -223,7 +223,6 @@ function MeetingField({
       <Popover
         align="right"
         ariaLabel={`Meeting ${n}`}
-        panelClassName="w-[min(360px,calc(100vw-2rem))]"
         trigger={
           <button type="button" className={FIELD}>
             <span className={cn("truncate", !savedDate && "text-foreground")}>
@@ -235,7 +234,7 @@ function MeetingField({
         }
       >
         {(close) => (
-          <div className="flex flex-col gap-3 p-1">
+          <div className="flex w-[min(340px,calc(100vw-3rem))] flex-col gap-3 p-1">
             <div className="flex flex-col gap-1">
               <span className="text-xs text-os-grey">Date</span>
               <DateField mode="date" value={localDate} onChange={setLocalDate} ariaLabel={`Meeting ${n} date`} />

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import { Link } from "react-router";
-import { ArrowRight } from "lucide-react";
+import { Link, useFetcher } from "react-router";
+import { ArrowRight, Bell } from "lucide-react";
 import { cn } from "~/lib/cn";
 import type { HistoryEvent, HistoryGroup } from "~/members/lib/activity-history";
 import type { ProfilePageData } from "~/members/lib/profile-page.server";
@@ -33,8 +33,7 @@ export function standingItems(compliance: Compliance, isSelf: boolean): Standing
       done: ce.compliant,
       title: "CE credit",
       note: `${ce.credits} of 1 course${ce.credits === 1 ? "" : "s"}`,
-      action:
-        !ce.compliant && isSelf ? (
+      action: ce.compliant ? null : isSelf ? (
           <Link
             to="/education"
             className="inline-flex items-center gap-1.5 rounded-full bg-os-green/15 px-3 py-1.5 text-sm font-bold text-os-green"
@@ -42,10 +41,31 @@ export function standingItems(compliance: Compliance, isSelf: boolean): Standing
             Find a course
             <ArrowRight className="size-3.5" aria-hidden />
           </Link>
-        ) : null,
+        ) : (
+          <NudgeButton />
+        ),
     });
   }
   return items;
+}
+
+function NudgeButton() {
+  const fetcher = useFetcher<{ nudged?: boolean; error?: string }>();
+  const sent = fetcher.data?.nudged === true;
+  return (
+    <span className="flex flex-col items-end gap-1">
+      <button
+        type="button"
+        disabled={fetcher.state !== "idle" || sent}
+        onClick={() => fetcher.submit({ intent: "nudge-ce" }, { method: "post" })}
+        className="inline-flex items-center gap-1.5 rounded-full bg-os-green/15 px-3 py-1.5 text-sm font-bold text-os-green disabled:opacity-70"
+      >
+        {sent ? "Nudged" : "Nudge"}
+        <Bell className="size-3.5" aria-hidden />
+      </button>
+      {fetcher.data?.error && <span className="text-xs text-destructive">{fetcher.data.error}</span>}
+    </span>
+  );
 }
 
 export function StandingCard({
@@ -124,7 +144,7 @@ export function HistoryTimeline({
     <section
       className={cn(
         "flex min-w-0 flex-col gap-1",
-        !plain && "rounded-[14px] bg-os-bg px-6 py-5 xl:min-h-0 xl:flex-[1.35] xl:overflow-y-auto",
+        !plain && "rounded-[14px] bg-os-bg px-6 py-5 no-scrollbar overscroll-none xl:min-h-0 xl:flex-[1.35] xl:overflow-y-auto",
       )}
     >
       {!plain && <h3 className="pb-3 text-lg font-extrabold leading-6 text-foreground">History</h3>}

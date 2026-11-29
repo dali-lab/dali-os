@@ -47,8 +47,11 @@ describe("StandingCard", () => {
     expect(items.every((i) => i.action !== null)).toBe(true);
   });
 
-  it("gives Core no member links", () => {
-    expect(standingItems(compliance as never, false).every((i) => i.action === null)).toBe(true);
+  it("gives Core no form links, and a Nudge for missing CE credit", async () => {
+    const items = standingItems(compliance as never, false);
+    expect(items.filter((i) => i.key !== "ce").every((i) => i.action === null)).toBe(true);
+    await render(createElement(StandingCard, { compliance, isSelf: false, termCode: "26S" }));
+    expect([...container.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Nudge"]);
   });
 
   it("renders nothing with nothing to stand on", async () => {

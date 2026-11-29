@@ -74,6 +74,7 @@ import {
 import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { MAX_IMPORTED_JOBS, type SavePayload } from "~/members/lib/work-history-import";
 import { getEducationProfile } from "~/education/lib/engagement.server";
+import { remindMemberCe } from "~/education/lib/ce-credits.server";
 import type { AttendanceSummary } from "~/education/lib/session-time";
 import type { OfferingType } from "~/education/lib/offering-type";
 
@@ -686,6 +687,7 @@ export async function loadProfilePage({
 export type ProfileActionResult =
   | { error: string }
   | { imported: number }
+  | { nudged: true }
   | null;
 
 async function importExperiences(
@@ -749,6 +751,14 @@ export async function runProfileAction({
     // Self-guards (no-op when unconfigured) and never throws.
     await pushWalletPassUpdate(targetId);
     return redirect(redirectPathFor(request, targetId));
+  }
+
+  if (intent === "nudge-ce") {
+    if (!(await isCore(auth.user.sub))) return { error: "Only Core can send a nudge." };
+    const term = await currentTerm(request);
+    if (!term) return { error: "There's no current term." };
+    await remindMemberCe({ userId: targetId, termCode: term.code, actorId: auth.user.sub });
+    return { nudged: true };
   }
 
   if (intent === "coffee-chat") {

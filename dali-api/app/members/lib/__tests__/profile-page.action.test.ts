@@ -10,7 +10,9 @@ vi.mock("~/lib/roles", () => ({
   getUserRoles: vi.fn().mockResolvedValue({}),
   isAdmin: vi.fn(),
   isCore: vi.fn(),
+  currentTerm: vi.fn(async () => ({ id: "t1", code: "26S" })),
 }));
+vi.mock("~/education/lib/ce-credits.server", () => ({ remindMemberCe: vi.fn() }));
 vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: vi.fn() }));
 vi.mock("~/wallet/lib/wallet-token.server", () => ({ rotateWalletSecret: vi.fn() }));
 vi.mock("~/wallet/lib/wallet-apns.server", () => ({ pushWalletPassUpdate: vi.fn() }));
@@ -24,6 +26,7 @@ vi.mock("~/admin/lib/eligibility.server", () => ({
 import { requireAuth } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
 import { isAdmin, isCore } from "~/lib/roles";
+import { remindMemberCe } from "~/education/lib/ce-credits.server";
 import { rotateWalletSecret } from "~/wallet/lib/wallet-token.server";
 import { pushWalletPassUpdate } from "~/wallet/lib/wallet-apns.server";
 import { geocodePlace } from "~/lib/geocode.server";
@@ -337,5 +340,18 @@ describe("coffee chats", () => {
       [ME, OTHER],
       [ME, OTHER, "ResumeReview"],
     ]);
+  });
+});
+
+describe("nudge-ce", () => {
+  it("lets Core nudge a member about this term's CE credit", async () => {
+    vi.mocked(isCore).mockResolvedValue(true);
+    expect(await run({ intent: "nudge-ce" }, { targetId: OTHER })).toEqual({ nudged: true });
+    expect(remindMemberCe).toHaveBeenCalledWith({ userId: OTHER, termCode: "26S", actorId: ME });
+  });
+
+  it("refuses anyone who isn't Core", async () => {
+    expect(await run({ intent: "nudge-ce" }, { targetId: OTHER })).toEqual({ error: "Only Core can send a nudge." });
+    expect(remindMemberCe).not.toHaveBeenCalled();
   });
 });

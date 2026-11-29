@@ -58,7 +58,7 @@ import { BasedInField, structuredPlace } from "./BasedInField";
 import { ProfileRequestCta } from "./ProfileRequestButtons";
 import type { LevelUpRequest } from "~/members/lib/level-up-request.server";
 import { ProfileIdCard } from "./ProfileIdCard";
-import { ProfileMentorshipTab, mentorshipNotesDue } from "./ProfileMentorship";
+import { ProfileMentorshipTab } from "./ProfileMentorship";
 import { AchievementsBlock } from "./AchievementsBlock";
 import { HistoryTimeline, StandingCard } from "./ProfileActivity";
 import { buttonClasses } from "~/components/ui/Button";
@@ -208,7 +208,6 @@ export function MemberProfileView({
     projectHistory.filter((g) => g.isCurrent).flatMap((g) => g.assignments.map((a) => [a.id, a] as const)),
   );
   const openWarnings = data.warningCase?.warnings.filter((w) => w.status === "open").length ?? 0;
-  const notesDue = mentorship ? mentorshipNotesDue(mentorship) : 0;
   const showBirthday =
     !!member.birthday && isBirthdayToday(new Date(member.birthday), new Date());
 
@@ -252,7 +251,8 @@ export function MemberProfileView({
         <AboutEditor member={member} onClose={() => setEditingAbout(false)} />
       </Modal>
 
-      <div className="flex min-w-0 flex-col gap-3.5 lg:h-[calc(100dvh-9.5rem)] lg:min-h-[480px]">
+      <div className="flex min-w-0 flex-col overflow-hidden rounded-[28px] bg-os-card lg:h-[calc(100dvh-9.5rem)] lg:min-h-[480px]">
+      <div className="shrink-0 px-4 pt-4 sm:px-5 sm:pt-5">
       <PageTabRow
         label="Profile sections"
         variant="pill"
@@ -261,16 +261,15 @@ export function MemberProfileView({
           badge:
             t === "activity" && openWarnings > 0 ? (
               <TabCount count={openWarnings} label="open warnings" />
-            ) : t === "mentorship" && notesDue > 0 ? (
-              <TabCount count={notesDue} label="notes due" />
             ) : undefined,
           active: tab === t,
           onClick: () => setTab(t),
         }))}
       />
+      </div>
 
       {actionError && (
-        <div className="bg-destructive/10 border border-destructive/30 text-destructive text-sm rounded-md px-3 py-2">
+        <div className="mx-4 mt-3 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive sm:mx-5">
           {actionError}
         </div>
       )}
@@ -278,9 +277,9 @@ export function MemberProfileView({
       {/* One well for every tab, with a floor under it so a short tab doesn't
           collapse the page under your scroll offset — same as the project
           page's tab body. */}
-      <div className="flex min-h-[25vh] flex-col gap-4 rounded-[28px] bg-os-card p-4 sm:p-5 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
+      <div className="flex min-h-[25vh] flex-col gap-4 p-4 no-scrollbar overscroll-none sm:p-5 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
         {tab === "profile" && (
-          <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 xl:flex-1 xl:grid-cols-2 xl:grid-rows-[minmax(0,1fr)_auto]">
             <div className="flex flex-col gap-4">
               <MoreAboutCard member={member} onAdd={canEdit ? () => setEditingAbout(true) : undefined} />
               <WorkExperienceCard
@@ -707,11 +706,11 @@ function MoreAboutCard({ member, onAdd }: { member: ProfileMember; onAdd?: () =>
   const rows = moreAboutRows(member, !!onAdd);
   if (rows.length === 0) return null;
   return (
-    <article className="overflow-hidden rounded-3xl bg-os-bg">
+    <article className="flex flex-1 flex-col overflow-hidden rounded-3xl bg-os-bg">
       <CardHeader title={`More about ${member.firstName}`} />
-      <dl className="px-6 pb-3">
+      <dl className="flex flex-1 flex-col justify-evenly px-6 pb-3">
         {rows.map((r) => (
-          <div key={`${r.label}-${r.value ?? ""}`} className="flex items-center justify-between gap-4 border-b border-os-container/60 py-2 text-sm leading-[18px] last:border-b-0">
+          <div key={`${r.label}-${r.value ?? ""}`} className="flex items-center justify-between gap-4 border-b border-os-container/60 py-3 text-sm leading-[18px] last:border-b-0">
             <dt className="text-os-grey">{r.label}</dt>
             <dd className="min-w-0 break-all text-right text-foreground">
               {r.value ?? (
@@ -822,7 +821,7 @@ function WorkExperienceCard({
   }
 
   return (
-    <article className="flex-1 overflow-hidden rounded-3xl bg-os-bg">
+    <article className="overflow-hidden rounded-3xl bg-os-bg">
       <CardHeader
         title="Work experience"
         trailing={
@@ -1107,7 +1106,7 @@ function WalletPassRow({
         <Wallet className="mt-0.5 size-4 shrink-0" aria-hidden />
         <div className="flex min-w-0 flex-1 flex-col">
           <span className="text-[13px] font-bold leading-[18px]">Meeting check-in pass</span>
-          <span className="text-[11px] leading-[14px] opacity-70">
+          {(canAdd || (isSelf && wallet)) && <span className="text-[11px] leading-[14px] opacity-70">
             {canAdd ? (
               <>
                 Add to{" "}
@@ -1125,10 +1124,8 @@ function WalletPassRow({
               </>
             ) : isSelf && wallet ? (
               "Wallet passes aren't set up on this server yet"
-            ) : (
-              "In Apple or Google Wallet"
-            )}
-          </span>
+            ) : null}
+          </span>}
           {canRevoke && (
           <revokeFetcher.Form
             method="post"
@@ -1236,7 +1233,7 @@ function ProfileLevelEditor({
             disabled: reason !== null,
           };
         })}
-        buttonClassName="text-xs bg-transparent text-os-grey rounded border border-transparent hover:border-os-container-hi focus:border-os-container-hi focus:outline-none px-0.5 inline-flex items-center justify-between gap-1 transition-colors"
+        buttonClassName="inline-flex items-center gap-1 rounded-full bg-os-card px-2.5 py-1 text-xs font-bold leading-4 text-foreground transition-colors hover:bg-os-card-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40"
       />
       {error && (
         <span className="text-[10px] leading-tight text-destructive" role="alert">
