@@ -107,3 +107,29 @@ describe("SegmentedTabButtons island", () => {
     expect(onA).toHaveBeenCalledOnce();
   });
 });
+
+describe("SegmentedTabButtons pill variant", () => {
+  it("draws a rounded-full track with a solid ink thumb on the active tab", () => {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    act(() => {
+      root.render(
+        createElement(SegmentedTabButtons, {
+          label: "Profile sections",
+          variant: "pill",
+          items: [
+            { label: "Profile", active: true, onClick: () => {} },
+            { label: "Activity", onClick: () => {} },
+          ],
+        }),
+      );
+    });
+    const list = container.querySelector('[role="tablist"]')!;
+    expect(list.className).toContain("rounded-full");
+    expect(list.className).not.toContain("bg-os-well");
+    const [active, idle] = [...container.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+    expect(active.className).toContain("bg-foreground");
+    expect(idle.className).not.toContain("bg-foreground");
+  });
+});

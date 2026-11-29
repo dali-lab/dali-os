@@ -26,14 +26,25 @@ export type SegmentedTab = {
  *  filter pills it shares a controls row with. */
 export type SegmentedSize = "sm" | "toolbar" | "md";
 
-function osSegmentedTrackClass(size: SegmentedSize) {
+/** "pill" is the member profile's page nav: a white rounded-full track with a
+ *  solid ink thumb, drawn larger than the island. */
+export type SegmentedVariant = "island" | "pill";
+
+function osSegmentedTrackClass(size: SegmentedSize, variant: SegmentedVariant = "island") {
+  if (variant === "pill")
+    return "inline-flex w-fit max-w-full shrink-0 items-center gap-1 overflow-x-auto no-scrollbar rounded-full border-2 border-os-container bg-os-bg p-[5px]";
   return cn(
     "inline-flex w-fit max-w-full items-center gap-0.5 overflow-x-auto no-scrollbar rounded-[10px] bg-os-well p-0.5",
     size === "md" && "shrink-0",
   );
 }
 
-function osSegmentedItemClass(active: boolean, size: SegmentedSize) {
+function osSegmentedItemClass(active: boolean, size: SegmentedSize, variant: SegmentedVariant = "island") {
+  if (variant === "pill")
+    return cn(
+      "inline-flex shrink-0 items-center gap-[9px] whitespace-nowrap rounded-full px-6 py-[11px] text-base leading-5 transition-colors",
+      active ? "bg-foreground font-extrabold text-os-bg" : "font-semibold text-os-grey hover:text-foreground",
+    );
   return cn(
     "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[8px] font-medium transition-colors",
     size === "sm" && "px-3 py-1 text-xs",
@@ -83,6 +94,7 @@ export function SegmentedTabButtons({
   className,
   stretch = false,
   size = "md",
+  variant = "island",
 }: {
   items: SegmentedTab[];
   label?: string;
@@ -90,11 +102,12 @@ export function SegmentedTabButtons({
   /** Fill the container, segments sharing the width equally. */
   stretch?: boolean;
   size?: SegmentedSize;
+  variant?: SegmentedVariant;
 }) {
   const refs = useRef<(HTMLElement | null)[]>([]);
-  const track = cn(osSegmentedTrackClass(size), stretch && "w-full", className);
+  const track = cn(osSegmentedTrackClass(size, variant), stretch && "w-full", className);
   const itemClass = (item: SegmentedTab) =>
-    cn(osSegmentedItemClass(!!item.active, size), stretch && "flex-1 justify-center");
+    cn(osSegmentedItemClass(!!item.active, size, variant), stretch && "flex-1 justify-center");
   const content = (item: SegmentedTab) => (
     <SubtabLabel label={item.label} icon={item.icon} count={item.count} badge={item.badge} active={item.active} />
   );

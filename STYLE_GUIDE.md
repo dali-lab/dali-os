@@ -434,6 +434,11 @@ results bar (`ResultsFilterBar`) are built on it.
   `aria-current`, so cmd-click opens a browser tab. Tabs that are a `?tab=`
   param are ARIA tabs with roving focus and arrow, Home and End keys. In-section
   switchers (calendar views, a settings modal) wear the same island.
+- **The pill** (`variant="pill"` on `SegmentedTabButtons` and `PageTabRow`) is
+  the member profile's page nav: a white `os-bg` rounded-full track with a 2px
+  `os-container` border and 5px padding, 16px labels with no icons, and a solid
+  `foreground` thumb with `os-bg` extrabold text on the open tab. Use it only on
+  the profile, beside the ID card.
 - **Page row** (`PageTabRow` in `os-page.tsx`): one row under the header. The
   island sits on the left, the open tab's own controls on the right, and a
   settings gear (`IconButton`, label "Settings") pinned far right after a 1px

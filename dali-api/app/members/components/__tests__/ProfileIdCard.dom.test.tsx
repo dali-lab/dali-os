@@ -78,10 +78,11 @@ describe("ProfileIdCard", () => {
     expect(text).toContain("Active 2 days ago");
   });
 
-  it("only shows links a visitor can follow on someone else's card", async () => {
+  it("links the ones a member filled in and shows the rest as empty rings to visitors", async () => {
     await mount({});
     expect(container.querySelector('a[aria-label="GitHub"]')?.getAttribute("href")).toBe("https://github.com/mira");
     expect(labelled("Add ")).toEqual([]);
+    expect(labelled("No ")).toEqual(["No LinkedIn", "No Personal site", "No Phone"]);
   });
 
   it("offers to add missing links and a city on your own card", async () => {

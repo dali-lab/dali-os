@@ -14,7 +14,7 @@ import { ChevronDown, MoreHorizontal, Search, Settings, type LucideIcon } from "
 import { IconButton } from "~/components/ui/IconButton";
 import { Menu, Popover } from "~/components/ui/floating";
 import { SearchInput } from "~/components/ui/SearchInput";
-import { SegmentedTabButtons, type SegmentedTab } from "~/components/ui/SegmentedTabs";
+import { SegmentedTabButtons, type SegmentedTab, type SegmentedVariant } from "~/components/ui/SegmentedTabs";
 import { cn } from "~/lib/cn";
 
 // The parts a dali.os hub page is built from — the hero's labelled clusters,
@@ -497,6 +497,7 @@ export function PageTabRow({
   settingsActive = false,
   settingsLabel = "Settings",
   className,
+  variant,
 }: {
   label: string;
   tabs: SegmentedTab[];
@@ -507,6 +508,7 @@ export function PageTabRow({
   settingsActive?: boolean;
   settingsLabel?: string;
   className?: string;
+  variant?: SegmentedVariant;
 }) {
   const [row, setRow] = useState<HTMLDivElement | null>(null);
   const [rowWidth, setRowWidth] = useState(0);
@@ -561,7 +563,7 @@ export function PageTabRow({
       className={cn("flex flex-wrap items-center gap-x-3 gap-y-2", className)}
     >
       <div ref={islandRef} data-slot="island" className="shrink-0">
-        <SegmentedTabButtons items={tabs} label={label} />
+        <SegmentedTabButtons items={tabs} label={label} variant={variant} />
       </div>
       <div
         ref={clusterRef}

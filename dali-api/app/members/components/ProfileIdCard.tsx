@@ -131,7 +131,7 @@ export function ProfileIdCard({
 }) {
   const name = `${member.firstName} ${member.lastName}`;
   const chips = idCardChips({ member, groups, isStaff, isAlumni });
-  const links = idCardLinks(member).filter((l) => l.href || isSelf);
+  const links = idCardLinks(member);
   const localTime = useLocalTime(member.timeZone);
   const email = member.daliEmail ?? member.dartmouthEmail ?? member.personalEmail;
   const subline = [member.pronouns, member.handle ? `@${member.handle}` : null].filter(Boolean).join(" · ");
@@ -139,7 +139,7 @@ export function ProfileIdCard({
   return (
     <aside
       aria-label={`${name}'s profile card`}
-      className="relative flex flex-col justify-between gap-8 overflow-hidden rounded-[36px] bg-os-id-card p-7 2xl:p-8 text-os-id-ink lg:sticky lg:top-6 lg:min-h-[640px]"
+      className="relative flex flex-col justify-between gap-8 overflow-hidden rounded-[36px] bg-os-id-card p-7 2xl:p-8 text-os-id-ink lg:sticky lg:top-6 lg:min-h-[calc(100dvh-10rem)]"
     >
       <span aria-hidden className="pointer-events-none absolute -right-[70px] -top-[70px] size-[230px] rounded-full bg-os-id-orb" />
       <span aria-hidden className="pointer-events-none absolute -left-[90px] bottom-[60px] size-[260px] rounded-full bg-os-id-orb-2" />
@@ -237,15 +237,22 @@ export function ProfileIdCard({
                     >
                       {l.icon}
                     </a>
-                  ) : (
+                  ) : isSelf && onEditProfile ? (
                     <button
                       type="button"
                       onClick={onEditProfile}
                       aria-label={`Add ${l.label}`}
-                      className={cn(RING, "border-2 border-dashed border-os-id-link text-os-id-link")}
+                      className={cn(RING, "border-2 border-dashed !border-os-id-link text-os-id-link")}
                     >
                       {l.icon}
                     </button>
+                  ) : (
+                    <span
+                      aria-label={`No ${l.label}`}
+                      className={cn(RING, "border-2 border-dashed !border-os-id-link text-os-id-link")}
+                    >
+                      {l.icon}
+                    </span>
                   )}
                 </li>
               ))}

@@ -31,7 +31,6 @@ import {
   Phone,
   Plus,
   Shield,
-  Smartphone,
   Trash2,
   Upload,
   User as UserIcon,
@@ -51,7 +50,6 @@ import {
   OS_DETAIL_ICON,
   PageTabRow,
 } from "~/components/os-page";
-import { Activity, Heart, User as ProfileTabIcon } from "lucide-react";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import { PersonalNotesRail } from "./PersonalNotesRail";
@@ -98,8 +96,6 @@ import { WarningDot } from "~/mentorship/components/WarnedAvatar";
 
 const TABS = ["profile", "activity", "mentorship"] as const;
 type Tab = (typeof TABS)[number];
-
-const TAB_ICONS = { profile: ProfileTabIcon, activity: Activity, mentorship: Heart } as const;
 
 const TAB_LABELS: Record<Tab, string> = {
   profile: "Profile",
@@ -233,6 +229,11 @@ export function MemberProfileView({
         showBirthday={showBirthday}
         presenceState={presence?.state ?? null}
         presenceLabel={presenceLabel}
+        footer={
+          (isSelf && wallet) || canRevokeWalletPass ? (
+            <WalletPassRow wallet={wallet} isSelf={isSelf} canRevoke={canRevokeWalletPass} />
+          ) : undefined
+        }
         onEditProfile={isSelf ? () => setEditingAbout(true) : undefined}
         cta={
           isSelf ? (
@@ -261,9 +262,9 @@ export function MemberProfileView({
       <div className="flex min-w-0 flex-col gap-5">
       <PageTabRow
         label="Profile sections"
+        variant="pill"
         tabs={TABS.filter((t) => t !== "mentorship" || mentorshipPanel).map((t) => ({
           label: TAB_LABELS[t],
-          icon: TAB_ICONS[t],
           badge: t === "activity" && hasOpenWarning ? <WarningDot /> : undefined,
           active: tab === t,
           onClick: () => setTab(t),
@@ -293,14 +294,6 @@ export function MemberProfileView({
             <div className="xl:col-span-2">
               <AchievementsBlock achievements={achievements} />
             </div>
-            {canSeeGroups && <GroupsCard groups={groups} />}
-            {!isSelf && canRevokeWalletPass && (
-              <WalletCard
-                wallet={wallet}
-                isSelf={isSelf}
-                canRevoke={canRevokeWalletPass}
-              />
-            )}
             <WorkExperienceCard
               memberId={member.id}
               experiences={member.workExperiences}
@@ -1027,47 +1020,7 @@ function WorkExperienceModal({
 
 // ─── Groups card ─────────────────────────────────────────────────────────────
 
-function GroupsCard({
-  groups,
-}: {
-  groups: ProfilePageData["groups"];
-}) {
-  return (
-    <article className="rounded-3xl bg-os-bg overflow-hidden h-full">
-      <CardHeader
-        title="Groups"
-      />
-      <div className="px-7 pb-7 flex flex-col gap-3">
-        {groups.length === 0 ? (
-          <p className="text-sm text-os-muted italic">
-            Not in any custom groups.
-          </p>
-        ) : (
-          <div className="flex flex-wrap gap-2">
-            {groups.map((g) => (
-              <Link
-                key={g.id}
-                to="/members/groups"
-                className="inline-flex items-center gap-1.5 rounded-full bg-os-container px-3 py-[5px] text-[13px] font-semibold text-foreground hover:bg-os-container-hi transition-colors"
-              >
-                {g.name}
-                {g.kind === "lab" && (
-                  <span className="rounded-full border border-os-accent/35 px-2.5 py-0.5 text-xs text-os-accent font-medium uppercase tracking-wide">
-                    Auto
-                  </span>
-                )}
-              </Link>
-            ))}
-          </div>
-        )}
-      </div>
-    </article>
-  );
-}
-
-// ─── Wallet card ─────────────────────────────────────────────────────────────
-
-function WalletCard({
+function WalletPassRow({
   wallet,
   isSelf,
   canRevoke,
@@ -1104,97 +1057,74 @@ function WalletCard({
     }
   }
 
+  const canAdd = isSelf && !!wallet && (wallet.apple || wallet.google);
+  const ADD_LINK = "font-semibold underline underline-offset-2 hover:opacity-80 disabled:opacity-50";
+
   return (
-    <article className="rounded-3xl bg-os-bg overflow-hidden h-full">
-      <CardHeader
-        title="Membership pass"
-      />
-      <div className="px-7 pb-7 flex flex-col gap-3">
-        <p className="text-sm text-os-grey">
-          {isSelf
-            ? "Add your DALI pass to your phone's wallet, then show it at a meeting to check in — no sign-in needed."
-            : "Reset this member's wallet pass to revoke a lost or shared one — they'll re-add it to get a working pass."}
-        </p>
-
-        {wallet && (wallet.apple || wallet.google) && (
-          <div className="flex flex-wrap gap-2">
-            {wallet.apple && (
-              <a
-                href="/api/wallet/apple/pass"
-                className="inline-flex items-center gap-2 px-3 py-2 rounded-os-item bg-black text-white text-sm font-medium hover:bg-black/85 transition-colors"
-              >
-                <Wallet className="w-4 h-4" aria-hidden />
-                Add to Apple Wallet
-              </a>
+    <div className="flex flex-col gap-1">
+      <div className="flex items-center gap-3 rounded-2xl bg-os-id-chip px-[18px] py-3.5 text-os-id-chip-ink">
+        <Wallet className="size-5 shrink-0" aria-hidden />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <span className="text-[15px] font-bold leading-5">Meeting check-in pass</span>
+          <span className="text-xs leading-4 opacity-70">
+            {canAdd ? (
+              <>
+                Add to{" "}
+                {wallet.apple && (
+                  <a href="/api/wallet/apple/pass" className={ADD_LINK}>
+                    Apple Wallet
+                  </a>
+                )}
+                {wallet.apple && wallet.google && " or "}
+                {wallet.google && (
+                  <button type="button" onClick={() => void addToGoogle()} disabled={googleBusy} className={ADD_LINK}>
+                    {googleBusy ? "Opening…" : "Google Wallet"}
+                  </button>
+                )}
+              </>
+            ) : isSelf && wallet ? (
+              "Wallet passes aren't set up on this server yet"
+            ) : (
+              "In Apple or Google Wallet"
             )}
-            {wallet.google && (
-              <button
-                type="button"
-                onClick={() => void addToGoogle()}
-                disabled={googleBusy}
-                className="inline-flex items-center gap-2 px-3 py-2 rounded-os-item bg-black text-white text-sm font-medium hover:bg-black/85 transition-colors disabled:opacity-50"
-              >
-                <Smartphone className="w-4 h-4" aria-hidden />
-                {googleBusy ? "Opening…" : "Add to Google Wallet"}
-              </button>
-            )}
-          </div>
-        )}
-        {wallet && !wallet.apple && !wallet.google && (
-          <p className="text-xs text-os-muted">
-            Wallet passes aren't configured on this server yet.
-          </p>
-        )}
-        {googleError && (
-          <p className="text-xs text-destructive">{googleError}</p>
-        )}
-
+          </span>
+        </div>
         {canRevoke && (
-          <div className="pt-3 border-t border-os-container">
-            <revokeFetcher.Form
-              method="post"
-              onSubmit={confirmSubmit(
-                isSelf
-                  ? {
-                      title: "Reset your wallet pass?",
-                      description:
-                        "Your current pass stops working until you re-add it. Anyone holding a copy of the old one can't check in with it.",
-                      confirmLabel: "Reset pass",
-                      tone: "destructive",
-                    }
-                  : {
-                      title: "Revoke this member's wallet pass?",
-                      description:
-                        "Their current pass stops working immediately. They can add a new one from their own settings.",
-                      confirmLabel: "Revoke pass",
-                      tone: "destructive",
-                    },
-              )}
-            >
-              <input type="hidden" name="intent" value="revoke-wallet-pass" />
-              <button
-                type="submit"
-                disabled={revoking}
-                className="text-sm text-destructive hover:underline disabled:opacity-50"
-              >
-                {revoking
-                  ? isSelf
-                    ? "Resetting…"
-                    : "Revoking…"
-                  : isSelf
-                    ? "Reset my wallet pass"
-                    : "Revoke wallet pass"}
-              </button>
-            </revokeFetcher.Form>
-            {revokeFetcher.data?.error && (
-              <p className="text-xs text-destructive mt-2">
-                {revokeFetcher.data.error}
-              </p>
+          <revokeFetcher.Form
+            method="post"
+            onSubmit={confirmSubmit(
+              isSelf
+                ? {
+                    title: "Reset your wallet pass?",
+                    description:
+                      "Your current pass stops working until you re-add it. Anyone holding a copy of the old one can't check in with it.",
+                    confirmLabel: "Reset pass",
+                    tone: "destructive",
+                  }
+                : {
+                    title: "Revoke this member's wallet pass?",
+                    description:
+                      "Their current pass stops working immediately. They can add a new one from their own settings.",
+                    confirmLabel: "Revoke pass",
+                    tone: "destructive",
+                  },
             )}
-          </div>
+          >
+            <input type="hidden" name="intent" value="revoke-wallet-pass" />
+            <button
+              type="submit"
+              disabled={revoking}
+              className="text-[13px] font-semibold text-destructive underline underline-offset-2 disabled:opacity-50"
+            >
+              {revoking ? (isSelf ? "Resetting…" : "Revoking…") : isSelf ? "Reset" : "Revoke"}
+            </button>
+          </revokeFetcher.Form>
         )}
       </div>
-    </article>
+      {(googleError || revokeFetcher.data?.error) && (
+        <p className="text-xs text-destructive">{googleError ?? revokeFetcher.data?.error}</p>
+      )}
+    </div>
   );
 }
 
@@ -1676,9 +1606,10 @@ function AddEligibility({
   }
 
   return (
-    <fetcher.Form method="post" className={cn("flex items-end gap-2", formClass)}>
+    <fetcher.Form method="post" className={cn("flex flex-col gap-3", formClass)}>
       <input type="hidden" name="intent" value="add-eligibility" />
-      <label className={cn(fieldLabel, "flex-1")}>
+      <div className="flex items-end gap-2">
+      <label className={cn(fieldLabel, "min-w-0 flex-1")}>
         <span>Domain</span>
         <Select
           name="domainId"
@@ -1698,6 +1629,18 @@ function AddEligibility({
           options={allowedLevels.map((l) => ({ value: l, label: l }))}
         />
       </label>
+      </div>
+      <div className="flex items-center justify-end gap-2">
+      <button
+        type="button"
+        onClick={() => {
+          setOpen(false);
+          setDomainId("");
+        }}
+        className="px-3.5 py-1.5 text-[13px] font-semibold text-os-grey hover:text-foreground"
+      >
+        Cancel
+      </button>
       <Tooltip
         content={!domainId ? "Select a domain first." : undefined}
         variant="rich"
@@ -1712,16 +1655,7 @@ function AddEligibility({
           </button>
         </span>
       </Tooltip>
-      <button
-        type="button"
-        onClick={() => {
-          setOpen(false);
-          setDomainId("");
-        }}
-        className="px-3.5 py-1.5 text-[13px] font-semibold text-os-grey hover:text-foreground"
-      >
-        Cancel
-      </button>
+      </div>
     </fetcher.Form>
   );
 }
