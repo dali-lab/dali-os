@@ -22,7 +22,7 @@ function json(body: unknown, status = 200) {
 //   { intent: "add-goal", text }
 //   { intent: "set-goal-done", goalId, done }
 //   { intent: "delete-goal", goalId }
-//   { intent: "set-one-on-one", weekday, minute, timeZone } (mentor only; nulls clear it)
+//   { intent: "set-one-on-one", weekday, minute, timeZone } (null weekday clears it)
 //   { intent: "ensure-notepad" } → { pageId }
 export async function action({ request, params }: Route.ActionArgs) {
   if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
@@ -52,7 +52,6 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
 
   if (intent === "set-one-on-one") {
-    if (pair.mentorId !== me) return json({ error: "Only the mentor sets the 1:1 time." }, 403);
     if (body!.weekday == null) {
       await setOneOnOne(pair, null);
       return json({ ok: true });

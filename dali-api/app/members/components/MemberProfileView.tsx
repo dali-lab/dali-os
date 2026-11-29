@@ -57,7 +57,8 @@ import { PersonalNotesRail } from "./PersonalNotesRail";
 import { BasedInField, structuredPlace } from "./BasedInField";
 import { ProfileRequestCta } from "./ProfileRequestButtons";
 import type { LevelUpRequest } from "~/members/lib/level-up-request.server";
-import { IdCardCta, ProfileIdCard } from "./ProfileIdCard";
+import { ProfileIdCard } from "./ProfileIdCard";
+import { ProfileMentorshipTab, mentorshipNotesDue } from "./ProfileMentorship";
 import { AchievementsBlock } from "./AchievementsBlock";
 import { ComplianceBlock } from "./ComplianceBlock";
 import { buttonClasses } from "~/components/ui/Button";
@@ -138,7 +139,7 @@ export function MemberProfileView({
     presencePhotoUrl,
     presenceSubtitle,
     allowedLevels,
-    mentorshipPanel,
+    mentorship,
     notes,
     sharedWithMe,
     favoriteIds,
@@ -162,7 +163,7 @@ export function MemberProfileView({
   const tabParam = searchParams.get("tab");
   const wantTab = isTab(tabParam) ? tabParam : "profile";
   const tab: Tab =
-    wantTab === "mentorship" && !mentorshipPanel ? "profile" : wantTab;
+    wantTab === "mentorship" && !mentorship ? "profile" : wantTab;
   const setTab = (next: Tab) => {
     if (next === tab) return;
     setSearchParams(
@@ -210,6 +211,7 @@ export function MemberProfileView({
     );
   const [editingAbout, setEditingAbout] = useState(false);
   const openWarnings = data.warningCase?.warnings.filter((w) => w.status === "open").length ?? 0;
+  const notesDue = mentorship ? mentorshipNotesDue(mentorship) : 0;
   const showBirthday =
     !!member.birthday && isBirthdayToday(new Date(member.birthday), new Date());
 
@@ -237,14 +239,7 @@ export function MemberProfileView({
         }
         onEditProfile={canEdit ? () => setEditingAbout(true) : undefined}
         cta={
-          isSelf ? (
-            <IdCardCta
-              icon={<Pencil />}
-              title="Edit profile"
-              subtitle="This is how others see you"
-              onClick={() => setEditingAbout(true)}
-            />
-          ) : (
+          isSelf ? undefined : (
             <ProfileRequestCta
               openTo={openTo}
               firstName={member.firstName}
@@ -264,9 +259,14 @@ export function MemberProfileView({
       <PageTabRow
         label="Profile sections"
         variant="pill"
-        tabs={TABS.filter((t) => t !== "mentorship" || mentorshipPanel).map((t) => ({
+        tabs={TABS.filter((t) => t !== "mentorship" || mentorship).map((t) => ({
           label: TAB_LABELS[t],
-          badge: t === "activity" && openWarnings > 0 ? <TabCount count={openWarnings} label="open warnings" /> : undefined,
+          badge:
+            t === "activity" && openWarnings > 0 ? (
+              <TabCount count={openWarnings} label="open warnings" />
+            ) : t === "mentorship" && notesDue > 0 ? (
+              <TabCount count={notesDue} label="notes due" />
+            ) : undefined,
           active: tab === t,
           onClick: () => setTab(t),
         }))}
@@ -329,8 +329,13 @@ export function MemberProfileView({
           </>
         )}
 
-        {tab === "mentorship" && mentorshipPanel && (
-          <MentorshipPanel data={mentorshipPanel} memberId={member.id} />
+        {tab === "mentorship" && mentorship && (
+          <ProfileMentorshipTab
+            data={mentorship}
+            memberFirstName={member.firstName}
+            collabToken={collabToken}
+            userName={presenceUserName}
+          />
         )}
       </div>
       </div>
@@ -1533,6 +1538,7 @@ export function EligibilityRow({
           to={next}
           prev={prev}
           busy={setFetcher.state !== "idle"}
+          canDecide={canManage}
           onClose={() => setViewing(false)}
           onSet={(level) => {
             setLevel(level);
@@ -1626,10 +1632,12 @@ function LevelUpModal({
   to,
   prev,
   busy,
+  canDecide,
   onClose,
   onSet,
 }: {
   memberName: string;
+  canDecide: boolean;
   request: LevelUpRequest;
   from: (typeof LEVEL_LADDER)[number];
   to: (typeof LEVEL_LADDER)[number];
@@ -1665,7 +1673,7 @@ function LevelUpModal({
             </div>
           ))}
         </dl>
-        <div className="flex items-center gap-2">
+        {canDecide && <div className="flex items-center gap-2">
           <Link to="/core/level-up" className="mr-auto text-sm font-semibold text-os-accent underline underline-offset-2">
             Open in Core
           </Link>
@@ -1677,7 +1685,7 @@ function LevelUpModal({
           <Button disabled={busy} onClick={() => onSet(to.level)}>
             Promote to {to.level}
           </Button>
-        </div>
+        </div>}
       </div>
     </Modal>
   );
@@ -1922,62 +1930,4 @@ function birthdayInputValue(value: string | null): string {
   const m = String(d.getUTCMonth() + 1).padStart(2, "0");
   const day = String(d.getUTCDate()).padStart(2, "0");
   return `${y}-${m}-${day}`;
-}
-
-// ─── Mentorship panel ────────────────────────────────────────────────────────
-
-function MentorshipPanel({
-  data,
-  memberId,
-}: {
-  data: NonNullable<ProfilePageData["mentorshipPanel"]>;
-  memberId: string;
-}) {
-  const { panel } = useOsChrome();
-  return (
-    <Section
-      title="Mentorship"
-      aside={
-        data.recentNoteCount > 0 ? (
-          <Link
-            to={`/mentorship/browse?menteeId=${memberId}`}
-            className="text-sm text-os-accent hover:underline"
-          >
-            View notes ({data.recentNoteCount})
-          </Link>
-        ) : undefined
-      }
-    >
-      <div className={cn(panel, "p-5")}>
-        {data.pairs.length === 0 ? (
-          <p className="text-sm text-os-muted italic">
-            No mentorship pairings on record.
-          </p>
-        ) : (
-          <ul className="divide-y divide-os-container">
-            {data.pairs.map((p) => (
-              <li key={p.id} className="py-2.5 text-sm flex items-center gap-3">
-                <Avatar
-                  photoUrl={p.counterpart.photoUrl}
-                  name={`${p.counterpart.firstName} ${p.counterpart.lastName}`}
-                  size="sm"
-                  className="shrink-0"
-                />
-                <div className="flex flex-col min-w-0">
-                  <span className="font-medium text-foreground truncate">
-                    {p.role === "mentor"
-                      ? `Mentoring ${p.counterpart.firstName} ${p.counterpart.lastName}`
-                      : `Mentee of ${p.counterpart.firstName} ${p.counterpart.lastName}`}
-                  </span>
-                  <span className="text-xs text-os-grey truncate">
-                    {p.projectName} · {p.domainCode} · {p.termCode}
-                  </span>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-    </Section>
-  );
 }

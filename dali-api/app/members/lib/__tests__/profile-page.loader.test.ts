@@ -66,12 +66,12 @@ vi.mock("~/members/lib/coffee-chat.server", () => ({
 }));
 vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: vi.fn() }));
 vi.mock("~/members/lib/level-up-request.server", () => ({ loadLevelUpRequest: vi.fn(async () => null) }));
+vi.mock("~/members/lib/profile-mentorship.server", () => ({
+  loadProfileMentorship: vi.fn(async ({ mode }: { mode: string }) => ({ mode, mentor: null, mentees: [], pastMentors: [], pastMentees: [] })),
+  hasMentorship: vi.fn(() => true),
+}));
 vi.mock("~/education/lib/engagement.server", () => ({
   getEducationProfile: vi.fn(async () => ({ attended: [], taught: [], ceCredits: [] })),
-}));
-vi.mock("~/mentorship/lib/visibility", () => ({
-  mentorshipPairWhere: vi.fn(async () => ({})),
-  mentorNoteWhere: vi.fn(async () => ({})),
 }));
 
 import { requireAuth, redirectNonMemberToPortal, isImpersonating } from "~/lib/auth";
@@ -80,8 +80,8 @@ import { walletAppleConfigured } from "~/wallet/lib/wallet-apple.server";
 import { getUserRoles, isAdmin, isCore, isLabMentor } from "~/lib/roles";
 import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { getEducationProfile } from "~/education/lib/engagement.server";
-import { mentorshipPairWhere } from "~/mentorship/lib/visibility";
 import { loadLevelUpRequest } from "~/members/lib/level-up-request.server";
+import { hasMentorship, loadProfileMentorship } from "~/members/lib/profile-mentorship.server";
 import { loadProfilePage } from "../profile-page.server";
 
 const request = new Request("http://localhost/members/u2");
@@ -178,10 +178,10 @@ describe("loadProfilePage", () => {
       canManageEligibility: false,
       compliance: null,
       education: null,
-      mentorshipPanel: null,
+      mentorship: null,
     });
     expect(getEducationProfile).not.toHaveBeenCalled();
-    expect(mentorshipPairWhere).not.toHaveBeenCalled();
+    expect(loadProfileMentorship).not.toHaveBeenCalled();
   });
 
   it("shows compliance, education and mentorship to Core without an eligibility ceiling lookup for unstaffed members", async () => {
@@ -190,7 +190,7 @@ describe("loadProfilePage", () => {
     expect(data.canManageEligibility).toBe(true);
     expect(data.compliance).toMatchObject({ ce: null, agreements: [], staffingForms: [] });
     expect(data.education).not.toBeNull();
-    expect(data.mentorshipPanel).toEqual({ pairs: [], recentNoteCount: 0 });
+    expect(data.mentorship?.mode).toBe("admin");
     expect(prisma.mentorshipPair.groupBy).not.toHaveBeenCalled();
   });
 
@@ -211,7 +211,7 @@ describe("loadProfilePage", () => {
     expect((await run("u1")).warningCase).toBeNull();
   });
 
-  it("loads the member's level-up request for Core on someone else's profile only", async () => {
+  it("loads the member's level-up request for Core and for the member themself", async () => {
     vi.mocked(isCore).mockResolvedValue(true);
     const req = { submittedAt: "2026-11-12T00:00:00.000Z", answers: [{ label: "Why?", value: "Ready" }] };
     vi.mocked(loadLevelUpRequest).mockResolvedValue(req);
@@ -220,8 +220,8 @@ describe("loadProfilePage", () => {
     vi.mocked(loadLevelUpRequest).mockClear();
     prisma.user.findUnique.mockResolvedValue({ ...MEMBER, id: "u1" });
     prisma.dALIMember.findUnique.mockResolvedValue({ onboardedAt: new Date() });
-    expect((await run("u1")).levelUpRequest).toBeNull();
-    expect(loadLevelUpRequest).not.toHaveBeenCalled();
+    expect((await run("u1")).levelUpRequest).toEqual(req);
+    expect(loadLevelUpRequest).toHaveBeenCalledWith("u1", expect.any(String));
   });
 
   it("never loads a level-up request for a viewer who is not Core", async () => {
@@ -234,22 +234,28 @@ describe("loadProfilePage", () => {
     expect((await run()).warningCase).toBeNull();
   });
 
-  it("shows the mentorship panel to a lab mentor who is not Core", async () => {
+  it("gives a lab mentor who is not Core the public mentorship view", async () => {
     vi.mocked(isLabMentor).mockResolvedValue(true);
     const data = await run();
     expect(data.canManageEligibility).toBe(false);
-    expect(data.mentorshipPanel).not.toBeNull();
+    expect(data.mentorship?.mode).toBe("public");
     expect(data.compliance).toBeNull();
   });
 
-  it("never shows the mentorship panel on the viewer's own profile", async () => {
+  it("gives the member their own mentorship view, even when they are Core", async () => {
     prisma.user.findUnique.mockResolvedValue({ ...MEMBER, id: "u1" });
     prisma.dALIMember.findUnique.mockResolvedValue({ onboardedAt: new Date() });
     vi.mocked(isCore).mockResolvedValue(true);
     const data = await run("u1");
-    expect(data.mentorshipPanel).toBeNull();
+    expect(data.mentorship?.mode).toBe("self");
     expect(data.coffeeChatSent).toBe(false);
     expect(data.compliance).not.toBeNull();
+  });
+
+  it("hides the tab when the member has no pairings on record", async () => {
+    vi.mocked(isCore).mockResolvedValue(true);
+    vi.mocked(hasMentorship).mockReturnValueOnce(false);
+    expect((await run()).mentorship).toBeNull();
   });
 
   it("lets an admin edit someone else's profile", async () => {

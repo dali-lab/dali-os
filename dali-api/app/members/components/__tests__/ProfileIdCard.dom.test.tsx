@@ -98,6 +98,11 @@ describe("ProfileIdCard", () => {
 });
 
 describe("idCardChips", () => {
+  it("shows a status and a group with the same name once", () => {
+    const chips = idCardChips({ member: baseMember, groups: [{ id: "g", name: "Alumni" }] as never, isStaff: false, isAlumni: true });
+    expect(chips.map((c) => c.label)).toEqual(["Engineering · P2", "Alumni"]);
+  });
+
   it("lists each domain with its level, then staff, alumni, program and groups", () => {
     const chips = idCardChips({
       member: { ...baseMember, gradProgram: "Thayer" } as ProfileMember,

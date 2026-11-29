@@ -38,11 +38,11 @@ const IDENTITY_COL = "17rem";
 // The check-in whose forms the Form pills open.
 const FORM_WEEK = 5;
 // The roomy hover card used by the week circles and the check-in bubble.
-const POPUP = "!max-w-[320px] !rounded-2xl !border-os-container/60 !bg-os-card !p-4 !text-sm !text-os-fg";
+export const NOTE_POPUP = "!max-w-[320px] !rounded-2xl !border-os-container/60 !bg-os-card !p-4 !text-sm !text-os-fg";
 
 const noteTextCache = new Map<string, string>();
 
-function NotePreview({ noteId, week }: { noteId: string; week: number }) {
+export function NotePreview({ noteId, week }: { noteId: string; week: number }) {
   const [text, setText] = useState<string | null>(noteTextCache.get(noteId) ?? null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -508,7 +508,7 @@ function FormBubble({
   return (
     <Tooltip
       variant="rich"
-      className={cn(POPUP, "!min-w-[260px]")}
+      className={cn(NOTE_POPUP, "!min-w-[260px]")}
       content={
         <div className="flex flex-col gap-3">
           <span className="font-semibold">Week {FORM_WEEK} Checkin Form</span>
@@ -535,7 +535,7 @@ function FormBubble({
 // missing note (a due week with no note — red for core/admin, neutral for a
 // plain mentor; clickable to create when the viewer is the mentor), or a
 // future week (muted, inert).
-function GridCellView({
+export function GridCellView({
   cell,
   row,
   termId,
@@ -570,7 +570,7 @@ function GridCellView({
       ? `${VIBE_META[cell.vibe].dot} text-black/35`
       : UNFILLED;
     return (
-      <Tooltip variant="rich" className={POPUP} content={<NotePreview noteId={cell.noteId ?? ""} week={cell.week} />}>
+      <Tooltip variant="rich" className={NOTE_POPUP} content={<NotePreview noteId={cell.noteId ?? ""} week={cell.week} />}>
         {/* A real link (new tab / copy address still work); a plain click opens
             the overlay instead of navigating. */}
         <a

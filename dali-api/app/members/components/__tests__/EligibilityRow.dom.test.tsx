@@ -116,6 +116,15 @@ describe("EligibilityRow with a level-up request", () => {
     expect(seen).toEqual([{ intent: "set-eligibility-level", level: "P3" }]);
   });
 
+  it("shows the member their own response without the Core buttons", async () => {
+    await mount("P2", false, { request, memberName: "Mira Chen" });
+    await act(async () => button("View response")!.click());
+    const labels = [...document.body.querySelectorAll("button")].map((b) => b.textContent?.trim());
+    expect(document.body.textContent).toContain("Paired with three Learners");
+    expect(labels).not.toContain("Promote to P3");
+    expect(labels).not.toContain("Demote to P1");
+  });
+
   it("shows no requested state without a request", async () => {
     await mount("P2", true);
     expect(container.textContent).not.toContain("requested");

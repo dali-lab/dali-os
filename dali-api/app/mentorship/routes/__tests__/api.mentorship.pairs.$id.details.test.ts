@@ -56,8 +56,8 @@ describe("POST /api/mentorship/pairs/:id/details", () => {
     expect((await call({ intent: "delete-goal", goalId: "other" })).status).toBe(404);
   });
 
-  it("lets only the mentor set the 1:1 time, and validates it", async () => {
-    expect((await call({ intent: "set-one-on-one", weekday: 4, minute: 960, timeZone: "America/New_York" })).status).toBe(403);
+  it("lets either person reschedule the 1:1, and validates the time", async () => {
+    expect((await call({ intent: "set-one-on-one", weekday: 4, minute: 960, timeZone: "America/New_York" })).status).toBe(200);
     expect((await call({ intent: "set-one-on-one", weekday: 9, minute: 960, timeZone: "America/New_York" }, "mentor")).status).toBe(400);
     expect((await call({ intent: "set-one-on-one", weekday: 4, minute: 960, timeZone: "Not/AZone" }, "mentor")).status).toBe(400);
     expect((await call({ intent: "set-one-on-one", weekday: 4, minute: 960, timeZone: "America/New_York" }, "mentor")).status).toBe(200);

@@ -4,7 +4,7 @@ import { Tooltip } from "~/components/ui/floating";
 import { useAvatarStatus } from "~/components/presence/PresenceStatusProvider";
 import { formatLastActive } from "~/lib/presence";
 
-export type AvatarSize = "xs" | "compact" | "sm" | "md" | "lg";
+export type AvatarSize = "xs" | "compact" | "sm" | "md" | "lg" | "xl" | "2xl";
 
 export interface AvatarProps {
   photoUrl?: string | null;
@@ -21,6 +21,8 @@ const SIZES: Record<AvatarSize, string> = {
   sm: "w-8 h-8 text-[11px]",
   md: "w-10 h-10 text-sm",
   lg: "w-12 h-12 text-base",
+  xl: "w-14 h-14 text-xl",
+  "2xl": "w-16 h-16 text-2xl",
 };
 
 // Dot size scales with avatar size.

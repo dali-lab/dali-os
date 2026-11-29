@@ -33,7 +33,7 @@ export function idCardChips({
   isStaff: boolean;
   isAlumni: boolean;
 }): Array<{ key: string; label: string; href?: string }> {
-  return [
+  const chips: Array<{ key: string; label: string; href?: string }> = [
     ...member.domainEligibilities.map((e) => ({
       key: `d-${e.id}`,
       label: `${e.domain.displayName} · ${e.level}`,
@@ -43,6 +43,13 @@ export function idCardChips({
     ...(member.gradProgram ? [{ key: "grad", label: member.gradProgram }] : []),
     ...groups.map((g) => ({ key: `g-${g.id}`, label: g.name, href: "/members/groups" })),
   ];
+  const seen = new Set<string>();
+  return chips.filter((c) => {
+    const k = c.label.toLowerCase();
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
 }
 
 export function idCardLinks(member: ProfileMember) {

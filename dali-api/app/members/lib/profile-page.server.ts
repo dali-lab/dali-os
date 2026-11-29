@@ -11,6 +11,12 @@ import {
 } from "./profile-update.server";
 import { redirect } from "react-router";
 import { loadLevelUpRequest, type LevelUpRequest } from "~/members/lib/level-up-request.server";
+import {
+  hasMentorship,
+  loadProfileMentorship,
+  type MentorshipMode,
+  type ProfileMentorship,
+} from "~/members/lib/profile-mentorship.server";
 import { loadMemberWarnings, warningsEnabledFor, type MemberWarningCase } from "~/mentorship/lib/warnings.server";
 import { prisma } from "~/lib/db.server";
 import { requireAuth, redirectNonMemberToPortal, isImpersonating } from "~/lib/auth";
@@ -67,10 +73,6 @@ import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { MAX_IMPORTED_JOBS, type SavePayload } from "~/members/lib/work-history-import";
 import { getEducationProfile } from "~/education/lib/engagement.server";
 import type { AttendanceSummary } from "~/education/lib/session-time";
-import {
-  mentorshipPairWhere,
-  mentorNoteWhere,
-} from "~/mentorship/lib/visibility";
 import type { OfferingType } from "~/education/lib/offering-type";
 
 export type ProfileMember = {
@@ -156,7 +158,7 @@ export type ProfilePageData = {
   /** Which request buttons this member takes (their "I'm open to"). */
   openTo: { coffeeChats: boolean; resumeReviews: boolean };
   canEdit: boolean;
-  /** Core's view of the member's level-up request this term, if they sent one. */
+  /** The member's level-up request this term, for Core and the member themself. */
   levelUpRequest: LevelUpRequest | null;
   canManageEligibility: boolean;
   /** Personal notes shown in the profile's right-hand rail. On someone else's
@@ -201,17 +203,9 @@ export type ProfilePageData = {
    *  own profile — mentees never see anything about notes written about
    *  them. Null in every other case. */
   warningCase: { warnings: MemberWarningCase[]; people: { id: string; name: string }[] } | null;
-  mentorshipPanel: {
-    pairs: Array<{
-      id: string;
-      role: "mentor" | "mentee";
-      counterpart: { id: string; firstName: string; lastName: string; photoUrl: string | null };
-      projectName: string;
-      domainCode: string;
-      termCode: string;
-    }>;
-    recentNoteCount: number;
-  } | null;
+  /** The Mentorship tab: Self, Core (admin) or a lab mentor (public) view.
+   *  Null hides the tab (anyone else, or no pairings on record). */
+  mentorship: ProfileMentorship | null;
   /** Education engagement — attended offerings (note lanes excluded) and
    *  offerings taught. Loaded for self and Core viewers only; null hides the
    *  card entirely for peer viewers. */
@@ -384,83 +378,6 @@ async function loadCompliance(
   };
 }
 
-// Any lab mentor sees every pair and note here; the scope helpers only narrow
-// a non-mentor caller.
-async function loadMentorshipPanel(
-  viewerId: string,
-  targetId: string,
-): Promise<NonNullable<ProfilePageData["mentorshipPanel"]>> {
-  const [pairScope, noteScope] = await Promise.all([
-    mentorshipPairWhere(viewerId),
-    mentorNoteWhere(viewerId),
-  ]);
-  const [asMentor, asMentee, noteCount] = await Promise.all([
-    prisma.mentorshipPair.findMany({
-      where: { AND: [pairScope, { mentorUserId: targetId }] },
-      select: {
-        id: true,
-        mentee: { select: { id: true, firstName: true, lastName: true, photoUrl: true } },
-        project: { select: { name: true } },
-        domain: { select: { code: true } },
-        term: { select: { code: true } },
-      },
-    }),
-    prisma.mentorshipPair.findMany({
-      where: { AND: [pairScope, { menteeUserId: targetId }] },
-      select: {
-        id: true,
-        mentor: { select: { id: true, firstName: true, lastName: true, photoUrl: true } },
-        project: { select: { name: true } },
-        domain: { select: { code: true } },
-        term: { select: { code: true } },
-      },
-    }),
-    prisma.mentorNote.count({
-      where: {
-        AND: [noteScope, { OR: [{ mentorId: targetId }, { menteeId: targetId }] }],
-      },
-    }),
-  ]);
-  const rawPairs = [
-    ...asMentor.map((p) => ({
-      id: p.id,
-      role: "mentor" as const,
-      counterpart: p.mentee,
-      projectName: p.project.name,
-      domainCode: p.domain.code,
-      termCode: p.term.code,
-    })),
-    ...asMentee.map((p) => ({
-      id: p.id,
-      role: "mentee" as const,
-      counterpart: p.mentor,
-      projectName: p.project.name,
-      domainCode: p.domain.code,
-      termCode: p.term.code,
-    })),
-  ];
-  // A member can appear in more than one pair; resolve each avatar once.
-  const counterpartPhotos = new Map(
-    await Promise.all(
-      [...new Map(rawPairs.map((p) => [p.counterpart.id, p.counterpart.photoUrl]))].map(
-        async ([id, raw]) => [id, await resolvePhotoUrl(raw)] as const,
-      ),
-    ),
-  );
-  return {
-    pairs: rawPairs.map((p) => ({
-      ...p,
-      counterpart: {
-        id: p.counterpart.id,
-        firstName: p.counterpart.firstName,
-        lastName: p.counterpart.lastName,
-        photoUrl: counterpartPhotos.get(p.counterpart.id) ?? null,
-      },
-    })),
-    recentNoteCount: noteCount,
-  };
-}
-
 async function redirectIfPendingOnboarding(userId: string): Promise<void> {
   const membership = await prisma.dALIMember.findUnique({
     where: { userId },
@@ -567,7 +484,13 @@ export async function loadProfilePage({
 
   const canEdit = adminViewer || isSelf;
   const canSeeCompliance = isSelf || canManageEligibility;
-  const viewerCanSeeMentorshipPanel = !isSelf && (canManageEligibility || viewerIsLabMentor);
+  const mentorshipMode: MentorshipMode | null = isSelf
+    ? "self"
+    : canManageEligibility
+      ? "admin"
+      : viewerIsLabMentor
+        ? "public"
+        : null;
   // Education engagement is for the member themself and Core, not peer browsing.
   const canSeeEducation = isSelf || canManageEligibility;
   const hideNotes = isImpersonating(auth);
@@ -589,7 +512,7 @@ export async function loadProfilePage({
     education,
     coffeeChatSent,
     resumeReviewSent,
-    mentorshipPanel,
+    mentorship,
   ] = await Promise.all([
     prisma.domain.findMany({
       where: { active: true },
@@ -615,7 +538,11 @@ export async function loadProfilePage({
     canSeeEducation ? getEducationProfile(targetId) : null,
     isSelf ? false : hasOutgoingCoffeeChat(viewerId, targetId),
     isSelf ? false : hasOutgoingCoffeeChat(viewerId, targetId, "ResumeReview"),
-    viewerCanSeeMentorshipPanel ? loadMentorshipPanel(viewerId, targetId) : null,
+    mentorshipMode
+      ? loadProfileMentorship({ viewerId, targetId, mode: mentorshipMode, currentTermId: term?.id ?? null }).then((m) =>
+          hasMentorship(m) ? m : null,
+        )
+      : null,
   ]);
 
   const profileGroups = memberGroups.filter((g) => {
@@ -738,9 +665,9 @@ export async function loadProfilePage({
     groups,
     canSeeGroups,
 
-    mentorshipPanel,
+    mentorship,
     levelUpRequest:
-      canManageEligibility && !isSelf && term ? await loadLevelUpRequest(targetId, term.id) : null,
+      (canManageEligibility || isSelf) && term ? await loadLevelUpRequest(targetId, term.id) : null,
     warningCase:
       canManageEligibility && !isSelf && (await warningsEnabledFor(viewerId, request)) ? await loadMemberWarnings(targetId, request) : null,
   };
