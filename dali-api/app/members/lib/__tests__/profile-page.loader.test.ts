@@ -65,6 +65,7 @@ vi.mock("~/members/lib/coffee-chat.server", () => ({
   sendCoffeeChatInvite: vi.fn(),
 }));
 vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: vi.fn() }));
+vi.mock("~/members/lib/activity-history.server", () => ({ loadActivityHistory: vi.fn(async () => []) }));
 vi.mock("~/members/lib/level-up-request.server", () => ({ loadLevelUpRequest: vi.fn(async () => null) }));
 vi.mock("~/members/lib/profile-mentorship.server", () => ({
   loadProfileMentorship: vi.fn(async ({ mode }: { mode: string }) => ({ mode, mentor: null, mentees: [], pastMentors: [], pastMentees: [] })),

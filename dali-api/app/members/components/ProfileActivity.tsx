@@ -1,0 +1,153 @@
+import type { ReactNode } from "react";
+import { Link } from "react-router";
+import { ArrowRight } from "lucide-react";
+import { cn } from "~/lib/cn";
+import type { HistoryEvent, HistoryGroup } from "~/members/lib/activity-history";
+import type { ProfilePageData } from "~/members/lib/profile-page.server";
+
+type Compliance = NonNullable<ProfilePageData["compliance"]>;
+
+const shortDate = (iso: string) =>
+  new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+
+// ─── Standing (boards 20d, 26) ────────────────────────────────────────────────
+
+type StandingItem = { key: string; done: boolean; title: string; note: string; action: ReactNode };
+
+export function standingItems(compliance: Compliance, isSelf: boolean): StandingItem[] {
+  const items: StandingItem[] = compliance.staffingForms.map((f) => ({
+    key: f.slot,
+    done: f.submitted,
+    title: f.slotLabel,
+    note: f.submitted && f.submittedAt ? `Submitted ${shortDate(f.submittedAt)}` : f.submitted ? "Submitted" : "Not submitted",
+    action: isSelf ? (
+      <a href={f.fillLink} className="text-[13px] font-bold text-os-accent underline underline-offset-2">
+        {f.submitted ? "View" : "Fill out"}
+      </a>
+    ) : null,
+  }));
+  if (compliance.ce) {
+    const ce = compliance.ce;
+    items.push({
+      key: "ce",
+      done: ce.compliant,
+      title: "CE credit",
+      note: `${ce.credits} of 1 course${ce.credits === 1 ? "" : "s"}`,
+      action:
+        !ce.compliant && isSelf ? (
+          <Link
+            to="/education"
+            className="inline-flex items-center gap-1.5 rounded-full bg-os-green/15 px-3 py-1.5 text-sm font-bold text-os-green"
+          >
+            Find a course
+            <ArrowRight className="size-3.5" aria-hidden />
+          </Link>
+        ) : null,
+    });
+  }
+  return items;
+}
+
+export function StandingCard({
+  compliance,
+  isSelf,
+  termCode,
+}: {
+  compliance: Compliance;
+  isSelf: boolean;
+  termCode: string | null;
+}) {
+  const items = standingItems(compliance, isSelf);
+  if (items.length === 0) return null;
+  const done = items.filter((i) => i.done).length;
+  return (
+    <section className="flex min-w-0 flex-1 flex-col gap-5 rounded-[14px] bg-os-bg p-7">
+      <div className="flex items-baseline justify-between gap-3">
+        <h3 className="text-xl font-extrabold leading-6 text-foreground">{termCode ?? "This term"} standing</h3>
+        <span className="text-sm font-extrabold text-os-green">
+          {done} of {items.length} done
+        </span>
+      </div>
+      <ul className="flex flex-col">
+        {items.map((item, i) => (
+          <li
+            key={item.key}
+            className={cn("flex items-center gap-3.5 py-3.5", i < items.length - 1 ? "border-b border-os-green/20" : "pb-0")}
+          >
+            {item.done ? (
+              <span aria-label="Done" className="flex size-8 shrink-0 items-center justify-center rounded-full bg-os-green text-os-bg">
+                <svg viewBox="0 0 24 24" className="size-4" aria-hidden>
+                  <path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" strokeWidth="3" />
+                </svg>
+              </span>
+            ) : (
+              <span aria-label="Not done" className="size-8 shrink-0 rounded-full border-2 border-dashed !border-os-green" />
+            )}
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span className="text-[15px] font-extrabold leading-5 text-foreground">{item.title}</span>
+              <span className="text-[13px] leading-[18px] text-os-grey">{item.note}</span>
+            </span>
+            {item.action && <span className="shrink-0">{item.action}</span>}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+// ─── History (boards 20d, 23, 26) ─────────────────────────────────────────────
+
+function EventRow({ event, trailing }: { event: HistoryEvent; trailing?: ReactNode }) {
+  return (
+    <li className="relative flex gap-3.5 py-[9px]">
+      <span className="flex w-4 shrink-0 justify-center pt-[26px]">
+        <span aria-hidden className="size-2.5 shrink-0 rounded-full border-2 !border-os-muted bg-os-bg" />
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="text-[13px] leading-[18px] text-os-muted">{event.date ? shortDate(event.date) : " "}</span>
+        <span className={cn("text-[15px] leading-5 text-foreground", event.strong ? "font-extrabold" : "font-semibold")}>
+          <span className="font-medium text-os-grey">{event.verb}</span> {event.title}
+        </span>
+        <span className="text-[13px] leading-[18px] text-os-grey">{event.meta}</span>
+      </span>
+      {trailing && <span className="shrink-0 self-center">{trailing}</span>}
+    </li>
+  );
+}
+
+export function HistoryTimeline({
+  groups,
+  plain = false,
+  renderTrailing,
+}: {
+  groups: HistoryGroup[];
+  /** Public view: straight on the grey sheet, with white term bands. */
+  plain?: boolean;
+  renderTrailing?: (event: HistoryEvent) => ReactNode;
+}) {
+  const band = plain ? "bg-os-bg" : "bg-os-card";
+  return (
+    <section
+      className={cn(
+        "flex min-w-0 flex-col gap-1",
+        !plain && "rounded-[14px] bg-os-bg px-8 py-7 xl:flex-[1.35]",
+      )}
+    >
+      {!plain && <h3 className="pb-3 text-[22px] font-extrabold leading-7 text-foreground">History</h3>}
+      {groups.length === 0 && <p className="text-sm italic text-os-muted">Nothing here yet</p>}
+      {groups.map((g) => (
+        <div key={g.termCode} className="flex flex-col">
+          <div className={cn("rounded-lg px-3 py-2 text-[13px] font-extrabold leading-4 tracking-[0.08em] text-foreground", band)}>
+            {g.termCode}
+          </div>
+          <ul className="relative flex flex-col pb-4 pt-1.5">
+            <span aria-hidden className="absolute inset-y-5 left-[7px] w-0.5 bg-os-container" />
+            {g.events.map((e) => (
+              <EventRow key={e.key} event={e} trailing={renderTrailing?.(e)} />
+            ))}
+          </ul>
+        </div>
+      ))}
+    </section>
+  );
+}

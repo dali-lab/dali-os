@@ -51,15 +51,16 @@ test.describe('profile edit and privacy', () => {
     await page.goto('/profile');
     await expect(page).toHaveURL(new RegExp(`/members/${ownerId}$`));
 
-    const about = page.locator('article').filter({ has: page.getByRole('heading', { name: 'About' }) });
+    const about = page.getByRole('complementary', { name: /profile card/ });
     await about.getByRole('button', { name: 'Edit' }).click();
-    await about.locator('input[name="pronouns"]').fill(pronouns);
-    await about.locator('input[name="major"]').fill(major);
+    const editor = page.getByRole('dialog', { name: 'Edit profile' });
+    await editor.locator('input[name="pronouns"]').fill(pronouns);
+    await editor.locator('input[name="major"]').fill(major);
 
     const saved = page.waitForResponse(
       (r) => r.request().method() === 'POST' && r.url().includes(`/members/${ownerId}`),
     );
-    await about.getByRole('button', { name: 'Save' }).click();
+    await editor.getByRole('button', { name: 'Save' }).click();
     expect((await saved).ok()).toBe(true);
     // Read-only rows render only once the post-save revalidation lands.
     await expect(about.getByText(pronouns)).toBeVisible();
@@ -95,14 +96,14 @@ test.describe('profile edit and privacy', () => {
     await loginAs({ daliEmail: OWNER });
     await page.goto(`/members/${ownerId}`);
     await page.getByRole('tab', { name: 'Activity' }).click();
-    await expect(page.getByRole('heading', { name: 'Standing' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /standing$/ })).toBeVisible();
 
     await loginAs({ daliEmail: PEER });
     await page.goto(`/members/${ownerId}`);
     await expect(page.getByRole('heading', { level: 1, name: 'Marcus Bell' })).toBeVisible();
     await page.getByRole('tab', { name: 'Activity' }).click();
     await expect(page.getByRole('tab', { name: 'Activity' })).toHaveAttribute('aria-selected', 'true');
-    await expect(page.getByRole('heading', { name: 'Standing' })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: /standing$/ })).toHaveCount(0);
   });
 });
 

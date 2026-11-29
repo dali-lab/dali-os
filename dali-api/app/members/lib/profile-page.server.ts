@@ -11,6 +11,8 @@ import {
 } from "./profile-update.server";
 import { redirect } from "react-router";
 import { loadLevelUpRequest, type LevelUpRequest } from "~/members/lib/level-up-request.server";
+import { loadActivityHistory } from "~/members/lib/activity-history.server";
+import type { HistoryGroup } from "~/members/lib/activity-history";
 import {
   hasMentorship,
   loadProfileMentorship,
@@ -133,6 +135,8 @@ export type ProfileProjectAssignment = {
 export type ProfilePageData = {
   member: ProfileMember;
   roleLabels: string[];
+  /** The Activity tab's History, grouped by term, newest first. */
+  history: HistoryGroup[];
   /** Full-time staff (AdminMembership.isStaff). Shown as a Staff badge. */
   isStaff: boolean;
   /** Graduated former member (stored membershipStatus). Shown as an Alumni
@@ -634,6 +638,12 @@ export async function loadProfilePage({
     isAlumni: roles.isAlumni,
     termCode: term?.code ?? null,
     projectHistory,
+    history: await loadActivityHistory({
+      targetId,
+      onboardedAt: memberDaliMember?.onboardedAt ?? null,
+      education,
+      agreements: compliance?.agreements,
+    }),
     pendingReviews,
     showReviewsRow: pendingReviews > 0,
     isSelf,

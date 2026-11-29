@@ -60,7 +60,7 @@ import type { LevelUpRequest } from "~/members/lib/level-up-request.server";
 import { ProfileIdCard } from "./ProfileIdCard";
 import { ProfileMentorshipTab, mentorshipNotesDue } from "./ProfileMentorship";
 import { AchievementsBlock } from "./AchievementsBlock";
-import { ComplianceBlock } from "./ComplianceBlock";
+import { HistoryTimeline, StandingCard } from "./ProfileActivity";
 import { buttonClasses } from "~/components/ui/Button";
 import { DateField } from "~/components/ui/DateField";
 import { useConfirmSubmit, useDialog } from "~/components/ui/dialog";
@@ -151,12 +151,6 @@ export function MemberProfileView({
     canSeeGroups,
   } = data;
 
-  const hasEducation =
-    !!data.education &&
-    (data.education.attended.length > 0 ||
-      data.education.taught.length > 0 ||
-      data.education.ceCredits.length > 0);
-
   // Tabs live in the URL (?tab=) like the project page's, so a tab is a link
   // worth sending and switching one keeps your place on the page.
   const [searchParams, setSearchParams] = useSearchParams();
@@ -210,6 +204,9 @@ export function MemberProfileView({
       new Date(),
     );
   const [editingAbout, setEditingAbout] = useState(false);
+  const editableAssignments = new Map(
+    projectHistory.filter((g) => g.isCurrent).flatMap((g) => g.assignments.map((a) => [a.id, a] as const)),
+  );
   const openWarnings = data.warningCase?.warnings.filter((w) => w.status === "open").length ?? 0;
   const notesDue = mentorship ? mentorshipNotesDue(mentorship) : 0;
   const showBirthday =
@@ -313,19 +310,35 @@ export function MemberProfileView({
               <WarningCaseSection warnings={data.warningCase.warnings} people={data.warningCase.people} />
             )}
 
-            <ActivitySection
-              isSelf={isSelf}
-              projectHistory={projectHistory}
-              pendingReviews={pendingReviews}
-              showReviewsRow={showReviewsRow}
-              canEditLevel={canManageEligibility}
-            />
-
-            {hasEducation && data.education && (
-              <EducationSection education={data.education} />
+            {isSelf && showReviewsRow && (
+              <Link
+                to="/hiring?view=reviews"
+                className="flex items-center gap-2 rounded-[14px] bg-os-bg px-5 py-3 text-sm text-foreground hover:bg-os-card-hover"
+              >
+                <MessageSquare className="size-4 text-os-grey" aria-hidden />
+                {`${pendingReviews} review${pendingReviews === 1 ? "" : "s"} in progress`}
+                <span className="ml-auto text-xs font-medium text-os-accent">Go to reviews →</span>
+              </Link>
             )}
 
-            <ComplianceBlock compliance={compliance} isSelf={isSelf} />
+            {compliance ? (
+              <div className="flex flex-col gap-5 xl:flex-row xl:items-start">
+                <StandingCard compliance={compliance} isSelf={isSelf} termCode={data.termCode} />
+                <HistoryTimeline
+                  groups={data.history}
+                  renderTrailing={
+                    canManageEligibility
+                      ? (e) => {
+                          const a = e.assignmentId ? editableAssignments.get(e.assignmentId) : undefined;
+                          return a ? <ProfileLevelEditor assignment={a} /> : null;
+                        }
+                      : undefined
+                  }
+                />
+              </div>
+            ) : (
+              <HistoryTimeline groups={data.history} plain />
+            )}
           </>
         )}
 
@@ -1158,169 +1171,9 @@ function WalletPassRow({
   );
 }
 
-// ─── Sections (Activity, Education, Eligibility rows) ───────────────────────
-
-/** A read-only section: its title on the page ground, its body on one card. */
-function Section({
-  title,
-  aside,
-  children,
-}: {
-  title: string;
-  aside?: ReactNode;
-  children: ReactNode;
-}) {
-  const { sectionShell, sectionTitle } = useOsChrome();
-  return (
-    <section className={sectionShell}>
-      <div className="flex items-center justify-between gap-2">
-        <h2 className={sectionTitle}>{title}</h2>
-        {aside}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-/** A sub-heading inside a section's card, above a list. */
-function SubHeading({ children }: { children: ReactNode }) {
-  return (
-    <h3 className="inline-flex items-center gap-1 text-xs font-semibold uppercase tracking-widest text-os-grey">
-      {children}
-    </h3>
-  );
-}
-
 /** A row in one of those lists — a link or a fact, on the card's well. */
 const LIST_ROW =
   "flex items-center justify-between gap-2 rounded-[14px] bg-os-card px-4 py-3";
-
-function ActivitySection({
-  isSelf,
-  projectHistory,
-  pendingReviews,
-  showReviewsRow,
-  canEditLevel,
-}: {
-  isSelf: boolean;
-  projectHistory: ProfilePageData["projectHistory"];
-  pendingReviews: number;
-  showReviewsRow: boolean;
-  canEditLevel: boolean;
-}) {
-  const { sectionShell, sectionTitle } = useOsChrome();
-  const location = useLocation();
-  const cardRef = useRef<HTMLDivElement>(null);
-  const [highlight, setHighlight] = useState(false);
-  useEffect(() => {
-    if (location.hash !== "#project-assignments") return;
-    const el = cardRef.current;
-    if (!el) return;
-    const raf = requestAnimationFrame(() =>
-      el.scrollIntoView({ behavior: "smooth", block: "start" }),
-    );
-    setHighlight(true);
-    const t = setTimeout(() => setHighlight(false), 2000);
-    return () => {
-      cancelAnimationFrame(raf);
-      clearTimeout(t);
-    };
-  }, [location.hash]);
-
-  return (
-    <section id="project-assignments" ref={cardRef} className={sectionShell}>
-      <div className="flex items-center gap-1.5">
-        <h2 className={sectionTitle}>Projects</h2>
-        <InfoTip content="P1 = entry level, P2 = intermediate, P3 = senior. Levels are set by Core and reflect eligibility in each domain. Increasing a level requires the member's eligibility to be promoted first." />
-      </div>
-
-      <div
-        className={cn(
-          "flex flex-col gap-3 rounded-os-card transition-shadow",
-          highlight &&
-            "ring-2 ring-os-accent ring-offset-2 ring-offset-background",
-        )}
-      >
-        {projectHistory.length === 0 ? (
-          <p className="text-sm text-os-muted italic">
-            No project assignments yet.
-          </p>
-        ) : (
-          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {projectHistory.flatMap((g) =>
-              g.assignments.map((a) => {
-                const term = g.isCurrent ? (
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-os-green/15 px-2.5 py-0.5 text-[11px] font-semibold text-os-green">
-                    <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-os-green" />
-                    Current term
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center rounded-full bg-os-container px-2.5 py-0.5 text-[11px] font-semibold text-os-grey">
-                    {g.termCode}
-                  </span>
-                );
-                const title = (
-                  <span className="flex min-w-0 items-center gap-1.5 text-base font-semibold text-foreground">
-                    <ProjectIcon iconEmoji={a.project.iconEmoji} />
-                    <span className="truncate">{a.project.name}</span>
-                  </span>
-                );
-                const cardClass =
-                  "relative flex min-h-[88px] flex-col justify-between gap-3 rounded-os-card bg-os-card p-4";
-                return canEditLevel && g.isCurrent ? (
-                  <li key={a.id} className={cardClass}>
-                    <div className="flex items-start justify-between gap-2">
-                      <Link to={`/projects/${a.project.id}`} className="min-w-0 hover:underline">
-                        {title}
-                      </Link>
-                      {term}
-                    </div>
-                    <span className="flex items-center gap-1.5 text-xs text-os-grey">
-                      {a.domain.name}
-                      <ProfileLevelEditor assignment={a} />
-                    </span>
-                  </li>
-                ) : (
-                  <li key={a.id}>
-                    <Link
-                      to={`/projects/${a.project.id}`}
-                      className={cn(cardClass, "h-full transition-colors hover:bg-os-container")}
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        {title}
-                        {term}
-                      </div>
-                      <span className="text-xs text-os-grey">
-                        {a.domain.name} · {a.level}
-                      </span>
-                    </Link>
-                  </li>
-                );
-              }),
-            )}
-          </ul>
-        )}
-
-        {showReviewsRow && (
-          <div className="flex items-center gap-2 pt-3 border-t border-os-container">
-            <MessageSquare className="w-4 h-4 text-os-grey" />
-            <span className="text-sm text-foreground">
-              {`${pendingReviews} review${pendingReviews === 1 ? "" : "s"} in progress`}
-            </span>
-            {isSelf && (
-              <Link
-                to="/hiring?view=reviews"
-                className="ml-auto text-xs font-medium text-os-accent hover:underline"
-              >
-                Go to reviews →
-              </Link>
-            )}
-          </div>
-        )}
-      </div>
-    </section>
-  );
-}
 
 // Core-only inline level editor for one project assignment. Posts to the same
 // resource route the project hub used to call; the guards (eligibility ceiling,
@@ -1396,109 +1249,6 @@ function ProfileLevelEditor({
 }
 
 // ─── Education (self + Core viewers only — loader sends null otherwise) ─────
-
-function EducationSection({
-  education,
-}: {
-  education: NonNullable<ProfilePageData["education"]>;
-}) {
-  const { panel } = useOsChrome();
-  if (
-    education.attended.length === 0 &&
-    education.taught.length === 0 &&
-    education.ceCredits.length === 0
-  ) {
-    return null;
-  }
-  return (
-    <Section title="Education">
-      <div className={cn(panel, "grid grid-cols-1 gap-x-8 gap-y-5 p-5 md:grid-cols-2 lg:grid-cols-3")}>
-        {education.taught.length > 0 && (
-          <div className="flex flex-col gap-1.5">
-            <SubHeading>Taught</SubHeading>
-            <ul className="flex flex-col gap-1.5">
-              {education.taught.map((t) => (
-                <li key={`${t.offeringId}-${t.termCode}`}>
-                  <Link
-                    to={`/education/${t.offeringId}`}
-                    className={cn(LIST_ROW, "hover:bg-os-container transition-colors")}
-                  >
-                    <span className="text-sm font-medium text-foreground truncate">
-                      {t.title}
-                    </span>
-                    <span className="text-xs text-os-grey whitespace-nowrap">
-                      {t.type} · {t.termCode}
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-        {education.ceCredits.length > 0 && <CeCredits credits={education.ceCredits} />}
-
-        {education.attended.length > 0 && (
-          <div className="flex flex-col gap-1.5">
-            <SubHeading>Attended</SubHeading>
-            <ul className="flex flex-col gap-1.5">
-              {education.attended.map((e) => (
-                <li key={e.offeringId} className={LIST_ROW}>
-                  <span className="text-sm font-medium text-foreground truncate">
-                    {e.title}
-                  </span>
-                  <span className="text-xs text-os-grey whitespace-nowrap">
-                    {e.status === "Approved" && e.attendance.total > 0
-                      ? attendanceCopy(e.attendance, "ratio")
-                      : e.status}
-                    {e.certificateIssuedAt ? " · Certificate" : ""}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-      </div>
-    </Section>
-  );
-}
-
-function CeCredits({ credits }: { credits: Array<{ termCode: string; count: number }> }) {
-  const [showPast, setShowPast] = useState(false);
-  const [current, ...past] = credits;
-  return (
-    <div className="flex flex-col gap-2">
-      <SubHeading>CE credits</SubHeading>
-      <div className="flex items-baseline gap-2">
-        <span className="text-3xl font-semibold leading-none text-foreground">{current.count}</span>
-      </div>
-      {past.length > 0 && (
-        <>
-          <button
-            type="button"
-            onClick={() => setShowPast((v) => !v)}
-            aria-expanded={showPast}
-            className="self-start text-xs font-medium text-os-grey hover:text-foreground"
-          >
-            {showPast ? "Hide past CE credits" : "Show past CE credits"}
-          </button>
-          {showPast && (
-            <ul className="flex flex-col gap-1">
-              {past.map((c) => (
-                <li key={c.termCode} className="flex items-center justify-between gap-6 text-sm">
-                  <span className="text-os-grey">{c.termCode}</span>
-                  <span className="font-medium text-foreground">{c.count}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </>
-      )}
-    </div>
-  );
-}
-
-// ─── Eligibility rows (used by DomainsCard) ──────────────────────────────────
 
 export function EligibilityRow({
   eligibility,
