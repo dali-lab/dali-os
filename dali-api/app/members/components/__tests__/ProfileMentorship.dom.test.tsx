@@ -97,7 +97,7 @@ describe("ProfileMentorshipTab", () => {
     await mount(base("admin", { mentor: pairing("p1", "Jonah", [cell(1, "submitted", "Good"), cell(2, "missing"), cell(3, "future")]) }));
     expect(text()).toContain("Mentor");
     expect(text()).toContain("26S check-ins");
-    expect(text()).toContain("Mentorship notes");
+    expect(text()).not.toContain("Mentorship notes");
     expect(text()).toContain("Great pairing session");
     expect(text()).not.toContain("goals");
   });

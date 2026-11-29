@@ -158,7 +158,7 @@ function RescheduleButton({ pairId, slot }: { pairId: string; slot: OneOnOne | n
   );
 }
 
-function VibeFace({ vibe, size = "md" }: { vibe: Vibe | null; size?: "md" | "lg" }) {
+function VibeFace({ vibe, size = "md" }: { vibe: Vibe | null; size?: "sm" | "md" | "lg" }) {
   const Icon = vibe === "Bad" ? Frown : vibe === "Ok" || !vibe ? Meh : Smile;
   const tone =
     vibe === "Bad"
@@ -171,9 +171,13 @@ function VibeFace({ vibe, size = "md" }: { vibe: Vibe | null; size?: "md" | "lg"
   return (
     <span
       aria-hidden
-      className={cn("flex shrink-0 items-center justify-center rounded-full", size === "lg" ? "size-12" : "size-11", tone)}
+      className={cn(
+        "flex shrink-0 items-center justify-center rounded-full",
+        size === "lg" ? "size-12" : size === "sm" ? "size-8" : "size-11",
+        tone,
+      )}
     >
-      <Icon className="size-6" strokeWidth={1.8} />
+      <Icon className={size === "sm" ? "size-[18px]" : "size-6"} strokeWidth={1.8} />
     </span>
   );
 }
@@ -198,14 +202,14 @@ function NotesList({ row, notes, onOpen }: { row: GridMenteeRow | null; notes: M
   return (
     <ul>
       {rows.map((n) => (
-        <li key={n.id} className="border-t border-os-container/60">
-          <button type="button" onClick={() => onOpen(n.id)} className="flex w-full gap-3.5 py-3 text-left">
-            <VibeFace vibe={n.vibe} />
-            <span className="flex min-w-0 flex-1 flex-col gap-2">
-              <span className="text-[15px] font-extrabold leading-5 text-foreground">
+        <li key={n.id} className="border-t border-os-container/60 first:border-t-0">
+          <button type="button" onClick={() => onOpen(n.id)} className="flex w-full items-start gap-3 py-2.5 text-left">
+            <VibeFace vibe={n.vibe} size="sm" />
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span className="text-[13px] font-extrabold leading-[18px] text-foreground">
                 Week {n.week} <span className="font-semibold text-os-grey">· {noteDate(n.weekOfIso)}</span>
               </span>
-              <span className={cn("text-sm leading-5", n.text ? "text-foreground/85" : "italic text-os-muted")}>
+              <span className={cn("text-[13px] leading-[18px]", n.text ? "text-foreground/85" : "italic text-os-muted")}>
                 {n.text || "Nothing written yet"}
               </span>
             </span>
@@ -649,7 +653,6 @@ function AdminMentee({ data, pairing, term }: { data: ProfileMentorship; pairing
         </section>
       </div>
       <section className={cn(CARD, "flex flex-col gap-1 px-6 py-5 no-scrollbar overscroll-none lg:min-h-0 lg:flex-1 lg:overflow-y-auto")}>
-        <h3 className="pb-3 text-lg font-extrabold leading-6 text-foreground">Mentorship notes</h3>
         <NotesList row={pairing.row} notes={pairing.notes} onOpen={open} />
       </section>
     </div>
@@ -705,7 +708,6 @@ function AdminMentor({ data, term }: { data: ProfileMentorship; term: string }) 
       </div>
       <section className={cn(CARD, "flex flex-col gap-1 px-6 py-5 no-scrollbar overscroll-none lg:min-h-0 lg:flex-1 lg:overflow-y-auto")}>
         <div className="flex items-center gap-4 pb-3">
-          <h3 className="text-lg font-extrabold leading-6 text-foreground">Mentorship notes</h3>
           <MenteeToggle mentees={data.mentees} activeId={active.pairId} onChange={setActiveId} />
         </div>
         <NotesList row={active.row} notes={active.notes} onOpen={open} />

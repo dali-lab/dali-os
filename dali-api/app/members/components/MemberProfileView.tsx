@@ -412,22 +412,13 @@ function CardEditControls({
 }) {
   if (editing) {
     return (
-      <div className="flex items-center gap-1.5">
-        <button
-          type="button"
-          onClick={onCancel}
-          className="text-[12px] font-semibold text-os-grey hover:text-foreground px-2.5 py-1 rounded-full hover:bg-os-container transition-colors"
-        >
+      <div className="flex items-center justify-end gap-2">
+        <Button variant="secondary" onClick={onCancel}>
           Cancel
-        </button>
-        <button
-          type="button"
-          onClick={onSave}
-          disabled={busy}
-          className="text-[12px] font-semibold bg-os-accent text-os-bg px-3 py-1 rounded-full hover:bg-os-accent-hover transition-colors disabled:opacity-50"
-        >
+        </Button>
+        <Button onClick={onSave} disabled={busy} className="!bg-foreground !text-os-bg hover:!opacity-90">
           Save
-        </button>
+        </Button>
       </div>
     );
   }
