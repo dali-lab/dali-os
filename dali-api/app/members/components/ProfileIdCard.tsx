@@ -112,7 +112,7 @@ export function ProfileIdCard({
   presenceLabel,
   onEditProfile,
   cta,
-  footer,
+  pass,
 }: {
   member: ProfileMember;
   photoUrlResolved: string | null;
@@ -127,7 +127,8 @@ export function ProfileIdCard({
   presenceLabel: string | null;
   onEditProfile?: () => void;
   cta?: ReactNode;
-  footer?: ReactNode;
+  /** The check-in pass row, under the details. */
+  pass?: ReactNode;
 }) {
   const name = `${member.firstName} ${member.lastName}`;
   const chips = idCardChips({ member, groups, isStaff, isAlumni });
@@ -218,10 +219,10 @@ export function ProfileIdCard({
           )}
           {email && <DetailLine icon={<Mail />}>{email}</DetailLine>}
         </ul>
+        {pass}
       </div>
 
       <div className="relative flex flex-col gap-4">
-        {footer}
         {(links.length > 0 || presenceLabel) && (
           <div className="flex items-center justify-between gap-3">
             <ul className="flex gap-2.5" aria-label="Links">

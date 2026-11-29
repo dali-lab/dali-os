@@ -229,7 +229,7 @@ export function MemberProfileView({
         showBirthday={showBirthday}
         presenceState={presence?.state ?? null}
         presenceLabel={presenceLabel}
-        footer={
+        pass={
           (isSelf && wallet) || canRevokeWalletPass ? (
             <WalletPassRow wallet={wallet} isSelf={isSelf} canRevoke={canRevokeWalletPass} />
           ) : undefined

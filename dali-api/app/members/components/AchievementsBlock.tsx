@@ -120,28 +120,55 @@ export function AchievementsBlock({ achievements }: { achievements: Achievement[
         )}
 
         <ul className="flex flex-wrap items-start gap-4">
-          {earned.map((a) => {
-            const m = MEDAL[a.key];
-            const { Icon } = m;
-            return (
-              <li key={a.key} className="flex w-24 flex-col items-center gap-1.5">
-                <Tooltip content={`${a.title} — ${a.description}`} variant="rich">
-                  <span
-                    aria-hidden
-                    className={`flex h-11 w-11 items-center justify-center ring-1 ${m.shape} ${m.fill} ${m.ring}`}
-                  >
-                    <Icon className={`h-5 w-5 ${m.ink}`} strokeWidth={2} />
-                  </span>
-                </Tooltip>
-                <span className="text-center text-[11px] font-medium leading-tight text-foreground">
-                  {a.title}
+          {earned.map((a) => (
+            <li key={a.key} className="flex w-24 flex-col items-center gap-1.5">
+              <Tooltip
+                variant="rich"
+                className="!max-w-[260px] !rounded-2xl !border-os-container/60 !bg-os-bg !p-0 !text-os-fg"
+                content={<MedalCard achievement={a} />}
+              >
+                <span tabIndex={0} aria-label={`${a.title}: ${a.description}`} className="rounded-md">
+                  <Medal achievementKey={a.key} size="sm" />
                 </span>
-                <span className="sr-only">{a.description}</span>
-              </li>
-            );
-          })}
+              </Tooltip>
+              <span className="text-center text-[11px] font-medium leading-tight text-foreground">
+                {a.title}
+              </span>
+            </li>
+          ))}
         </ul>
       </div>
     </section>
+  );
+}
+
+function Medal({ achievementKey, size }: { achievementKey: AchievementKey; size: "sm" | "lg" }) {
+  const m = MEDAL[achievementKey];
+  const { Icon } = m;
+  return (
+    <span
+      aria-hidden
+      className={`flex items-center justify-center ring-1 ${size === "lg" ? "h-16 w-16" : "h-11 w-11"} ${m.shape} ${m.fill} ${m.ring}`}
+    >
+      <Icon className={`${size === "lg" ? "h-7 w-7" : "h-5 w-5"} ${m.ink}`} strokeWidth={2} />
+    </span>
+  );
+}
+
+export function MedalCard({ achievement }: { achievement: Achievement }) {
+  const m = MEDAL[achievement.key];
+  return (
+    <div className="flex flex-col overflow-hidden rounded-2xl">
+      <div className={`flex items-center justify-center py-5 ${m.fill}`}>
+        <Medal achievementKey={achievement.key} size="lg" />
+      </div>
+      <div className="flex flex-col gap-1 px-4 pb-4 pt-3 text-center">
+        <span className="text-[15px] font-extrabold leading-5 text-foreground">{achievement.title}</span>
+        <span className="text-[13px] leading-[18px] text-os-grey">{achievement.description}</span>
+        <span className={`mx-auto mt-1.5 inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold ${m.fill} ${m.ink}`}>
+          Unlocked
+        </span>
+      </div>
+    </div>
   );
 }
