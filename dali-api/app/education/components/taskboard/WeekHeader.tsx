@@ -41,7 +41,7 @@ export function WeekHeader({
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-os-card bg-os-card px-5 py-4">
       <div className="flex flex-wrap items-baseline gap-3">
-        <h2 className="text-[22px] font-semibold text-os-fg">Week {viewed.week}</h2>
+        <h2 className="text-2xl font-bold text-foreground">Week {viewed.week}</h2>
         <span className="text-os-grey">{range}</span>
         <span
           className={cn(

@@ -223,12 +223,11 @@ export function LayoutOS({
   // Every nav matcher below has to be handed the same map.
   const navFlags = {
     'onboarding-journeys': useFeatureFlag('onboarding-journeys'),
-    'education-taskboard': useFeatureFlag('education-taskboard'),
     'resource-hub': useFeatureFlag('resource-hub'),
-
     'refer-a-partner': useFeatureFlag('refer-a-partner'),
     expenses: useFeatureFlag('expenses'),
     paperwork: useFeatureFlag('paperwork'),
+    'education-taskboard': useFeatureFlag('education-taskboard'),
   }
   const releaseNotesEnabled = useFeatureFlag('release-notes')
   const askEnabled = useFeatureFlag('ask-dali')

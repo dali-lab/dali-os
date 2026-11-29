@@ -18,7 +18,6 @@ import {
 } from "lucide-react";
 import { KanbanBoard, type KanbanColumn } from "~/components/board/KanbanBoard";
 import { Avatar } from "~/components/ui/Avatar";
-import { Segmented } from "~/components/ui/Segmented";
 import { useDialog } from "~/components/ui/dialog";
 import { Select } from "~/components/ui/floating/Select";
 import { cn } from "~/lib/cn";
@@ -105,7 +104,6 @@ export function WeekView({
   data,
   reveal,
   everyone,
-  onEveryoneChange,
   openDialog,
   goTo,
   submit,
@@ -113,7 +111,6 @@ export function WeekView({
   data: TaskboardData;
   reveal?: { key: string; nonce: number } | null;
   everyone: boolean;
-  onEveryoneChange: (everyone: boolean) => void;
   openDialog: (d: Dialog) => void;
   goTo: (ref: WeekRef) => void;
   submit: Submit;
@@ -490,12 +487,12 @@ export function WeekView({
         {title()}
         <div className="flex flex-wrap items-center gap-1.5">
           {task.milestoneId && msName.has(task.milestoneId) && (
-            <span className="rounded-full bg-(--tb-milestone-tint) px-2 py-0.5 text-xs font-semibold text-(--tb-milestone)">
+            <span className="max-w-full truncate rounded-[6px] bg-(--tb-milestone-tint) px-2 py-0.5 text-xs font-semibold text-(--tb-milestone)">
               {msName.get(task.milestoneId)}
             </span>
           )}
           {task.rolledFrom && (
-            <span className="rounded-full bg-(--tb-amber-tint) px-2 py-0.5 text-xs font-semibold text-os-amber">
+            <span className="rounded-[6px] bg-(--tb-amber-tint) px-2 py-0.5 text-xs font-semibold text-os-amber">
               {rolledFromLabel(task.rolledFrom, periods, viewed.periodId)}
             </span>
           )}
@@ -543,27 +540,15 @@ export function WeekView({
   return (
     <div className="flex flex-col gap-4">
       <WeekHeader periods={periods} viewed={viewed} current={current} goTo={goTo} />
-      <div className="min-h-[52px]">
-        {banner && (
-          <p className="flex min-h-[52px] items-center gap-2 rounded-os-item bg-(--tb-amber-tint) px-4 py-2.5 text-sm text-os-amber" role="status">
-            <RotateCcw className="h-4 w-4 shrink-0" aria-hidden />
-            <span className="flex-1">{banner}</span>
-            <button type="button" onClick={dismissBanner} aria-label="Dismiss rollover notice" className="os-icon-btn text-os-amber">
-              <X className="h-4 w-4" aria-hidden />
-            </button>
-          </p>
-        )}
-      </div>
-      <Segmented<"everyone" | "me">
-        ariaLabel="Whose tasks"
-        className="self-start"
-        value={everyone ? "everyone" : "me"}
-        onChange={(v) => onEveryoneChange(v === "everyone")}
-        options={[
-          { value: "everyone", label: "Everyone" },
-          { value: "me", label: "Just me" },
-        ]}
-      />
+      {banner && (
+        <p className="flex min-h-[52px] items-center gap-2 rounded-os-item bg-(--tb-amber-tint) px-4 py-2.5 text-sm text-os-amber" role="status">
+          <RotateCcw className="h-4 w-4 shrink-0" aria-hidden />
+          <span className="flex-1">{banner}</span>
+          <button type="button" onClick={dismissBanner} aria-label="Dismiss rollover notice" className="os-icon-btn text-os-amber">
+            <X className="h-4 w-4" aria-hidden />
+          </button>
+        </p>
+      )}
       <KanbanBoard<Item>
         id="education-taskboard-week"
         columns={columns}

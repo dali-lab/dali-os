@@ -81,11 +81,8 @@ export function TaskboardPage(data: TaskboardData) {
   const onCurrentWeek = viewed && current && viewed.periodId === current.periodId && viewed.week === current.week;
   const viewedPeriod = periods.find((p) => p.id === viewed?.periodId);
 
-  const heading =
-    zoom === "year" ? "Year" : viewedPeriod ? `${viewedPeriod.name}` : "";
-
   return (
-    <div className="flex flex-col gap-5 px-7 pb-8 pt-5">
+    <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3.5">
           <Segmented<Zoom>
@@ -112,7 +109,6 @@ export function TaskboardPage(data: TaskboardData) {
               }))}
             />
           )}
-          {zoom !== "week" && <span className="text-xl font-semibold text-os-fg">{heading}</span>}
           {zoom === "year" && (
             <Button variant="secondary" size="sm" aria-expanded={lengthOpen} onClick={() => setLengthOpen((v) => !v)}>
               <Settings className="h-3.5 w-3.5" aria-hidden />
@@ -125,10 +121,25 @@ export function TaskboardPage(data: TaskboardData) {
             </Button>
           )}
         </div>
-        <Button onClick={() => setDialog({ kind: "task", taskId: null })}>
-          <Plus className="h-4 w-4" aria-hidden />
-          Add
-        </Button>
+        <div className="flex flex-wrap items-center gap-3">
+          {zoom === "week" && viewedPeriod && (
+            <Segmented<"everyone" | "me">
+              ariaLabel="Whose tasks"
+              pill
+              size="md"
+              value={everyone ? "everyone" : "me"}
+              onChange={(v) => setEveryone(v === "everyone")}
+              options={[
+                { value: "everyone", label: "Everyone" },
+                { value: "me", label: "Just me" },
+              ]}
+            />
+          )}
+          <Button onClick={() => setDialog({ kind: "task", taskId: null })}>
+            <Plus className="h-4 w-4" aria-hidden />
+            Add
+          </Button>
+        </div>
       </div>
 
       {zoom === "year" && lengthOpen && (
@@ -159,7 +170,6 @@ export function TaskboardPage(data: TaskboardData) {
           data={data}
           reveal={reveal}
           everyone={everyone}
-          onEveryoneChange={setEveryone}
           openDialog={setDialog}
           goTo={(ref) => navigate({ ref })}
           submit={submit}

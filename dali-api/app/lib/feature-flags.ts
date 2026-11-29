@@ -65,28 +65,7 @@ export const FEATURE_FLAGS = [
     key: "resource-hub",
     label: "Resource Hub",
     description:
-      "Adds an AI-written one-or-two-sentence summary of the project's work status beneath the status bar. Only shows when an AI provider is configured. Ships off.",
-  },
-  {
-    key: "education-redesign-v2",
-    label: "Education redesign",
-    description:
-      "Project-hub-style education catalog — a grid of cover cards with a per-offering emoji, a search field, and a Miniseries/Workshop type filter — on both /education (members) and /portal/education (applicants). Also switches the applicant portal home to conditional action cards (Apply to DALI, Apply to an offering, My applications, My courses) that link to the combined /portal/applications history. The offering emoji picker and the applications page ship regardless; this flag only gates the redesigned surfaces. Ships off.",
-  },
-  {
-    key: "education-taskboard",
-    label: "Education taskboard",
-    description:
-      "The Taskboard tab under Education for Core: plan tasks and milestones by year, term and week, with unfinished tasks rolling into the current week. Ships off.",
-  },
-  {
-    key: "community",
-    label: "Community",
-    description:
-      "The Community sidebar area: Community, Opportunities, Gallery and Stories. Stories opens /resources: a front page of member stories (Internal, or Public to also appear on dali.website) plus bookmark tabs, reference pages that Core/Admin create, edit and delete and every lab member reads. Ships off; without it Community stays under Lab and the other Community pages are not reachable.",
-
       "A Resource Hub entry beside Calendar, Email and Drive: freely created hub pages, each a blank canvas its owners lay out with the editor's / blocks. Every lab member can read published hubs. Ships off.",
-
   },
   {
     key: "email-personal",
@@ -157,6 +136,12 @@ export const FEATURE_FLAGS = [
     label: "Paperwork",
     description:
       "A Paperwork page under Lab that gathers a member's occasional lab tasks: sent-back expenses and documents to sign, this term's staffing forms, classes and applications, expenses and partner referrals, and one-time setup. Replaces the separate Expenses and Refer a partner items in Lab. Ships off.",
+  },
+  {
+    key: "education-taskboard",
+    label: "Education taskboard",
+    description:
+      "The Taskboard tab under Education for Core: plan tasks and milestones by year, term and week, with unfinished tasks rolling into the current week. Ships off.",
   },
 ] as const satisfies readonly FeatureFlagDef[];
 

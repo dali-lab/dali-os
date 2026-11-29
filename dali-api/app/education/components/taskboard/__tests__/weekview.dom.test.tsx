@@ -40,7 +40,7 @@ const goTo = vi.fn();
 
 const render = (data: TaskboardData, everyone = true, reveal: { key: string; nonce: number } | null = null) =>
   act(async () =>
-    root.render(createElement(WeekView, { data, reveal, everyone, onEveryoneChange: vi.fn(), openDialog, goTo, submit })),
+    root.render(createElement(WeekView, { data, reveal, everyone, openDialog, goTo, submit })),
   );
 const click = (el: Element | null) => act(async () => el!.dispatchEvent(new MouseEvent("click", { bubbles: true })));
 const byLabel = (label: string) => container.querySelector(`[aria-label="${label}"]`);

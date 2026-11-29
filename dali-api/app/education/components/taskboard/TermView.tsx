@@ -31,7 +31,7 @@ export function TermView({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-baseline gap-3">
-        <h2 className="font-heading text-2xl font-medium text-os-fg">{period.name}</h2>
+        <h2 className="text-2xl font-bold text-foreground">{period.name}</h2>
         <span className="text-os-grey">
           {dateRange(period.startDate, periodEnd(period))} · {weeksLabel(period.weekCount)}
         </span>
