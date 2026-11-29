@@ -3726,6 +3726,44 @@ model MentorshipPair {
   @@index([mentorUserId, termId])
 }
 
+// What a mentor and mentee keep together for one term, keyed by the people
+// and the term rather than MentorshipPair (finalize rewrites pair rows): their
+// weekly 1:1 time, the goals the mentee sets, and the notepad they share.
+model MentorshipPairDetails {
+  id               String   @id @default(cuid())
+  mentorUserId     String
+  menteeUserId     String
+  termId           String
+  // Weekly 1:1: day of week (0 = Sunday), minutes after midnight, and the
+  // IANA zone those are in.
+  oneOnOneWeekday  Int?
+  oneOnOneMinute   Int?
+  oneOnOneTimeZone String?
+  // The notepad both of them edit (a restricted Lab page shared to each).
+  sharedPageId     String?  @unique
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  goals MentorshipGoal[]
+
+  @@unique([mentorUserId, menteeUserId, termId])
+  @@index([menteeUserId, termId])
+}
+
+model MentorshipGoal {
+  id          String    @id @default(cuid())
+  detailsId   String
+  text        String
+  doneAt      DateTime?
+  position    Int       @default(0)
+  createdById String
+  createdAt   DateTime  @default(now())
+
+  details MentorshipPairDetails @relation(fields: [detailsId], references: [id], onDelete: Cascade)
+
+  @@index([detailsId])
+}
+
 // The week 5 check-in forms Core links to a term's mentorship notes page, one
 // per domain and side of the pairing. Each person's response shows beside
 // their name.
