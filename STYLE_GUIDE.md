@@ -124,6 +124,13 @@ the variables, not new hues:
   partner and terms line, 9.3:1 / 5.9:1), `os-band-line` (white at 28%, chip
   borders) and `os-band-chip` (`#141822` at 50%, chip fill, 16:1 / 12.8:1
   under chip text). Avatars on the band ring with `ring-os-band`.
+- Profile ID card (`members/components/ProfileIdCard.tsx`): `os-id-card` is the
+  plate (`#b9c8f2` light, `#2f3a63` dark) with two decorative circles,
+  `os-id-orb` and `os-id-orb-2`. Text on it is `os-id-ink` with `os-id-sub` for
+  secondary lines. Chips and filled link rings are `os-id-chip` with
+  `os-id-chip-ink` text; an empty link is a dashed `os-id-link` ring. The call to
+  action is an `os-id-cta` pill with `os-id-cream` icon discs and
+  `os-id-cta-sub` for its second line.
 - Cover art (project and hub covers): `--art-*` hues (`--art-coral`, `-apricot`,
   `-butter`, `-sage`, `-teal`, `-orchid`, `-mist`, `-navy`), `--art-ground-{lilac,mint,blush,sky,peach,sage}`
   backgrounds, and `--art-{ink,charcoal,plum,forest,wine,slate}` card colors.

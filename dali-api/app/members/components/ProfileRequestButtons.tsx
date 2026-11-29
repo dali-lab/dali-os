@@ -1,6 +1,7 @@
 import { Coffee, FileText } from "lucide-react";
 import { useFetcher } from "react-router";
 import { useDialog } from "~/components/ui/dialog";
+import { IdCardCta } from "./ProfileIdCard";
 
 const REQUEST_BUTTONS = {
   CoffeeChat: {
@@ -25,24 +26,11 @@ const REQUEST_BUTTONS = {
   },
 } as const;
 
-// Sends an anonymous request. `sent` comes from the loader, so the button stays
-// in its sent state on every later visit.
-function RequestButton({
-  kind,
-  firstName,
-  sent,
-}: {
-  kind: keyof typeof REQUEST_BUTTONS;
-  firstName: string;
-  sent: boolean;
-}) {
+function useRequest(kind: keyof typeof REQUEST_BUTTONS, firstName: string, sent: boolean) {
   const fetcher = useFetcher<{ error?: string } | null>();
   const { confirm } = useDialog();
-  const busy = fetcher.state !== "idle";
-  const done = sent || busy;
   const copy = REQUEST_BUTTONS[kind];
-  const Icon = copy.icon;
-
+  const done = sent || fetcher.state !== "idle";
   async function send() {
     const ok = await confirm({
       title: copy.title(firstName),
@@ -51,41 +39,72 @@ function RequestButton({
     });
     if (ok) fetcher.submit({ intent: copy.intent }, { method: "post" });
   }
+  return { copy, done, send, error: fetcher.data?.error };
+}
 
+function CardRequest({
+  kind,
+  firstName,
+  sent,
+  primary,
+}: {
+  kind: keyof typeof REQUEST_BUTTONS;
+  firstName: string;
+  sent: boolean;
+  primary: boolean;
+}) {
+  const { copy, done, send, error } = useRequest(kind, firstName, sent);
+  const Icon = copy.icon;
   return (
-    <div className="mt-1 flex shrink-0 flex-col items-end gap-1">
-      <button
-        type="button"
-        onClick={() => void send()}
-        disabled={done}
-        className="inline-flex items-center gap-1.5 rounded-full border border-os-container px-3 py-1 text-[12px] font-semibold text-os-grey transition-colors hover:border-os-container-hi hover:text-foreground disabled:pointer-events-none disabled:opacity-70"
-      >
-        <Icon className="h-3.5 w-3.5" />
-        {done ? copy.sentLabel : copy.label}
-      </button>
-      {fetcher.data?.error && <p className="text-xs text-destructive">{fetcher.data.error}</p>}
+    <div className="flex flex-col gap-1">
+      {primary ? (
+        <IdCardCta
+          icon={<Icon />}
+          title={done ? copy.sentLabel : copy.label}
+          subtitle={done ? `We let ${firstName} know` : `Find a time with ${firstName}`}
+          onClick={() => void send()}
+          disabled={done}
+        />
+      ) : (
+        <button
+          type="button"
+          onClick={() => void send()}
+          disabled={done}
+          className="inline-flex items-center gap-1.5 self-start rounded-full bg-os-id-chip px-3.5 py-2 text-[13px] font-bold text-os-id-chip-ink transition-opacity hover:opacity-90 disabled:opacity-70"
+        >
+          <Icon className="size-3.5" aria-hidden />
+          {done ? copy.sentLabel : copy.label}
+        </button>
+      )}
+      {error && <p className="text-xs text-destructive">{error}</p>}
     </div>
   );
 }
 
-export function ProfileRequestButtons({
-  isSelf,
+/** The ID card's version: the first open request is the big call to action. */
+export function ProfileRequestCta({
   openTo,
   firstName,
   coffeeChatSent,
   resumeReviewSent,
 }: {
-  isSelf: boolean;
   openTo: { coffeeChats: boolean; resumeReviews: boolean };
   firstName: string;
   coffeeChatSent: boolean;
   resumeReviewSent: boolean;
 }) {
-  if (isSelf || !(openTo.coffeeChats || openTo.resumeReviews)) return null;
+  if (!(openTo.coffeeChats || openTo.resumeReviews)) return null;
   return (
-    <div className="flex shrink-0 flex-wrap justify-end gap-1.5">
-      {openTo.coffeeChats && <RequestButton kind="CoffeeChat" firstName={firstName} sent={coffeeChatSent} />}
-      {openTo.resumeReviews && <RequestButton kind="ResumeReview" firstName={firstName} sent={resumeReviewSent} />}
+    <div className="flex flex-col gap-2">
+      {openTo.resumeReviews && openTo.coffeeChats && (
+        <CardRequest kind="ResumeReview" firstName={firstName} sent={resumeReviewSent} primary={false} />
+      )}
+      <CardRequest
+        kind={openTo.coffeeChats ? "CoffeeChat" : "ResumeReview"}
+        firstName={firstName}
+        sent={openTo.coffeeChats ? coffeeChatSent : resumeReviewSent}
+        primary
+      />
     </div>
   );
 }

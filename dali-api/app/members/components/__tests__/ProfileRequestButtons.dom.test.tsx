@@ -4,7 +4,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { createRoutesStub } from "react-router";
 import { DialogProvider } from "~/components/ui/dialog";
-import { ProfileRequestButtons } from "../ProfileRequestButtons";
+import { ProfileRequestCta } from "../ProfileRequestButtons";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -16,18 +16,17 @@ afterEach(() => {
   container.remove();
 });
 
-type Props = Parameters<typeof ProfileRequestButtons>[0];
+type Props = Parameters<typeof ProfileRequestCta>[0];
 
 async function mount(overrides: Partial<Props>) {
   const props: Props = {
-    isSelf: false,
     openTo: { coffeeChats: false, resumeReviews: false },
     firstName: "Ada",
     coffeeChatSent: false,
     resumeReviewSent: false,
     ...overrides,
   };
-  const Stub = createRoutesStub([{ path: "/", Component: () => createElement(DialogProvider, null, createElement(ProfileRequestButtons, props)) }]);
+  const Stub = createRoutesStub([{ path: "/", Component: () => createElement(DialogProvider, null, createElement(ProfileRequestCta, props)) }]);
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -36,38 +35,34 @@ async function mount(overrides: Partial<Props>) {
   });
 }
 
-const labels = () => Array.from(container.querySelectorAll("button")).map((b) => b.textContent?.trim());
+const buttons = () => Array.from(container.querySelectorAll("button"));
+const texts = () => buttons().map((b) => b.textContent?.trim());
 
-describe("ProfileRequestButtons", () => {
-  it("shows only the coffee chat button when only coffee chats are on", async () => {
+describe("ProfileRequestCta", () => {
+  it("makes coffee chat the big call to action when only coffee chats are on", async () => {
     await mount({ openTo: { coffeeChats: true, resumeReviews: false } });
-    expect(labels()).toEqual(["Coffee chat"]);
+    expect(texts()).toEqual(["Coffee chatFind a time with Ada"]);
   });
 
-  it("shows only the resume review button when only resume reviews are on", async () => {
+  it("makes resume review the call to action when only resume reviews are on", async () => {
     await mount({ openTo: { coffeeChats: false, resumeReviews: true } });
-    expect(labels()).toEqual(["Resume review"]);
+    expect(texts()).toEqual(["Resume reviewFind a time with Ada"]);
   });
 
-  it("shows both buttons when both are on", async () => {
+  it("shows resume review as a small chip above the coffee chat call to action when both are on", async () => {
     await mount({ openTo: { coffeeChats: true, resumeReviews: true } });
-    expect(labels()).toEqual(["Coffee chat", "Resume review"]);
+    expect(texts()).toEqual(["Resume review", "Coffee chatFind a time with Ada"]);
   });
 
   it("shows nothing when the person is open to neither", async () => {
     await mount({});
-    expect(container.querySelectorAll("button")).toHaveLength(0);
-  });
-
-  it("shows nothing on your own profile", async () => {
-    await mount({ isSelf: true, openTo: { coffeeChats: true, resumeReviews: true } });
-    expect(container.querySelectorAll("button")).toHaveLength(0);
+    expect(buttons()).toHaveLength(0);
   });
 
   it("keeps a sent coffee chat disabled without affecting the resume review button", async () => {
     await mount({ openTo: { coffeeChats: true, resumeReviews: true }, coffeeChatSent: true });
-    const [coffee, resume] = Array.from(container.querySelectorAll("button"));
-    expect(coffee.textContent?.trim()).toBe("Coffee chat invite sent");
+    const [resume, coffee] = buttons();
+    expect(coffee.textContent).toContain("Coffee chat invite sent");
     expect(coffee.disabled).toBe(true);
     expect(resume.disabled).toBe(false);
   });

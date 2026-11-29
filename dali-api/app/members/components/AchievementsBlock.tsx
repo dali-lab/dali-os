@@ -11,7 +11,6 @@ import {
   Users,
 } from "lucide-react";
 import { Tooltip } from "~/components/ui/floating";
-import { useOsChrome } from "~/components/os-chrome";
 import type { Achievement, AchievementKey } from "~/members/lib/achievements.server";
 
 // Medals for the profile's Activity tab. Each milestone gets its own shape and
@@ -111,23 +110,21 @@ export function AchievementsBlock({ achievements }: { achievements: Achievement[
   // the tab keeps its shape and the first medal appears in a place the member
   // has already seen.
   const earned = achievements.filter((a) => a.earned);
-  const { sectionShell, sectionTitle } = useOsChrome();
-
   return (
-    <section className={sectionShell}>
-      <h2 className={sectionTitle}>Achievements</h2>
+    <section className="flex flex-col gap-[18px] rounded-3xl bg-os-bg p-7">
+      <h2 className="text-[22px] font-extrabold leading-7 text-foreground">Achievements</h2>
 
       <div>
         {earned.length === 0 && (
           <p className="text-sm text-os-muted italic">No achievements yet.</p>
         )}
 
-        <ul className="grid grid-cols-4 gap-4 sm:grid-cols-6 lg:grid-cols-8">
+        <ul className="flex flex-wrap items-start gap-4">
           {earned.map((a) => {
             const m = MEDAL[a.key];
             const { Icon } = m;
             return (
-              <li key={a.key} className="flex flex-col items-center gap-1.5">
+              <li key={a.key} className="flex w-24 flex-col items-center gap-1.5">
                 <Tooltip content={`${a.title} — ${a.description}`} variant="rich">
                   <span
                     aria-hidden

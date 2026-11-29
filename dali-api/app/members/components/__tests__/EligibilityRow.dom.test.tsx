@@ -81,3 +81,12 @@ describe("EligibilityRow", () => {
     expect(button("Remove")).toBeUndefined();
   });
 });
+
+describe("EligibilityRow level ladder", () => {
+  it("names the level as a step on the three-level ladder", async () => {
+    await mount("P2", false);
+    expect(container.textContent).toContain("Level 2 of 3");
+    expect(container.textContent).toContain("P1 Learner");
+    expect(container.textContent).toContain("P3 Mentor");
+  });
+});

@@ -30,9 +30,9 @@ export function ProfilePhotoAvatar({
   name: string;
   initialPreviewUrl: string | null;
   canEdit: boolean;
-  size?: "md" | "lg";
+  size?: "card" | "md" | "lg";
 }) {
-  const dim = size === "lg" ? "w-[168px] h-[168px]" : "w-32 h-32";
+  const dim = size === "lg" ? "w-[168px] h-[168px]" : size === "card" ? "w-24 h-24" : "w-32 h-32";
   const rounded = "rounded-full";
   const fetcher = useFetcher();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -168,7 +168,7 @@ export function ProfilePhotoAvatar({
               dim,
               rounded,
               "border border-os-container flex items-center justify-center font-bold",
-              size === "lg" ? "text-5xl" : "text-3xl",
+              size === "lg" ? "text-5xl" : size === "card" ? "text-4xl" : "text-3xl",
               tint,
             )}
           >
