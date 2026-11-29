@@ -32,7 +32,7 @@ export type SegmentedVariant = "island" | "pill";
 
 function osSegmentedTrackClass(size: SegmentedSize, variant: SegmentedVariant = "island") {
   if (variant === "pill")
-    return "inline-flex w-fit max-w-full shrink-0 items-center gap-1 overflow-x-auto no-scrollbar rounded-full border-2 border-os-container bg-os-bg p-[5px]";
+    return "inline-flex w-fit max-w-full shrink-0 items-center gap-1 overflow-x-auto no-scrollbar rounded-full border-2 border-os-container bg-os-bg p-1";
   return cn(
     "inline-flex w-fit max-w-full items-center gap-0.5 overflow-x-auto no-scrollbar rounded-[10px] bg-os-well p-0.5",
     size === "md" && "shrink-0",
@@ -42,7 +42,7 @@ function osSegmentedTrackClass(size: SegmentedSize, variant: SegmentedVariant = 
 function osSegmentedItemClass(active: boolean, size: SegmentedSize, variant: SegmentedVariant = "island") {
   if (variant === "pill")
     return cn(
-      "inline-flex shrink-0 items-center gap-[9px] whitespace-nowrap rounded-full px-6 py-[11px] text-base leading-5 transition-colors",
+      "inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-5 py-2 text-[15px] leading-5 transition-colors",
       active ? "bg-foreground font-extrabold text-os-bg" : "font-semibold text-os-grey hover:text-foreground",
     );
   return cn(

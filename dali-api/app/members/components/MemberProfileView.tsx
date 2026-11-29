@@ -213,10 +213,10 @@ export function MemberProfileView({
     !!member.birthday && isBirthdayToday(new Date(member.birthday), new Date());
 
   const page = (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-3">
       <PresenceBar className="self-end" />
 
-      <div className="grid items-start gap-8 lg:grid-cols-[340px_minmax(0,1fr)] 2xl:grid-cols-[400px_minmax(0,1fr)] 2xl:gap-12">
+      <div className="grid items-start gap-6 lg:grid-cols-[280px_minmax(0,1fr)] 2xl:grid-cols-[320px_minmax(0,1fr)] 2xl:gap-8">
       <ProfileIdCard
         member={member}
         photoUrlResolved={photoUrlResolved}
@@ -252,7 +252,7 @@ export function MemberProfileView({
         <AboutEditor member={member} onClose={() => setEditingAbout(false)} />
       </Modal>
 
-      <div className="flex min-w-0 flex-col gap-5 lg:h-[calc(100dvh-10rem)] lg:min-h-[560px]">
+      <div className="flex min-w-0 flex-col gap-3.5 lg:h-[calc(100dvh-9.5rem)] lg:min-h-[480px]">
       <PageTabRow
         label="Profile sections"
         variant="pill"
@@ -278,10 +278,19 @@ export function MemberProfileView({
       {/* One well for every tab, with a floor under it so a short tab doesn't
           collapse the page under your scroll offset — same as the project
           page's tab body. */}
-      <div className="flex min-h-[25vh] flex-col gap-5 rounded-[32px] bg-os-card p-5 sm:p-7 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
+      <div className="flex min-h-[25vh] flex-col gap-4 rounded-[28px] bg-os-card p-4 sm:p-5 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
         {tab === "profile" && (
-          <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
-            <MoreAboutCard member={member} onAdd={canEdit ? () => setEditingAbout(true) : undefined} />
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+            <div className="flex flex-col gap-4">
+              <MoreAboutCard member={member} onAdd={canEdit ? () => setEditingAbout(true) : undefined} />
+              <WorkExperienceCard
+                memberId={member.id}
+                experiences={member.workExperiences}
+                canEdit={canEdit}
+                isSelf={isSelf}
+                resume={resume}
+              />
+            </div>
             <DomainsCard
               memberName={`${member.firstName} ${member.lastName}`}
               levelUpRequest={data.levelUpRequest}
@@ -294,13 +303,6 @@ export function MemberProfileView({
             <div className="xl:col-span-2">
               <AchievementsBlock achievements={achievements} showLocked={isSelf || canManageEligibility} />
             </div>
-            <WorkExperienceCard
-              memberId={member.id}
-              experiences={member.workExperiences}
-              canEdit={canEdit}
-              isSelf={isSelf}
-              resume={resume}
-            />
           </div>
         )}
 
@@ -322,7 +324,7 @@ export function MemberProfileView({
             )}
 
             {compliance ? (
-              <div className="flex flex-col gap-5 xl:flex-row xl:items-start">
+              <div className="flex flex-col gap-4 xl:min-h-[220px] xl:flex-1 xl:flex-row xl:items-stretch">
                 <StandingCard compliance={compliance} isSelf={isSelf} termCode={data.termCode} />
                 <HistoryTimeline
                   groups={data.history}
@@ -388,8 +390,8 @@ function TabCount({ count, label }: { count: number; label: string }) {
 /** Title row for each white card on the profile sheet. */
 function CardHeader({ title, trailing }: { title: string; trailing?: ReactNode }) {
   return (
-    <div className="flex items-center gap-3 px-7 pt-6 pb-3">
-      <h3 className="flex-1 text-[22px] font-extrabold leading-[26px] text-foreground">{title}</h3>
+    <div className="flex items-center gap-3 px-6 pt-5 pb-2">
+      <h3 className="flex-1 text-lg font-extrabold leading-6 text-foreground">{title}</h3>
       {trailing && <div className="shrink-0">{trailing}</div>}
     </div>
   );
@@ -705,11 +707,11 @@ function MoreAboutCard({ member, onAdd }: { member: ProfileMember; onAdd?: () =>
   const rows = moreAboutRows(member, !!onAdd);
   if (rows.length === 0) return null;
   return (
-    <article className="h-full overflow-hidden rounded-3xl bg-os-bg">
+    <article className="overflow-hidden rounded-3xl bg-os-bg">
       <CardHeader title={`More about ${member.firstName}`} />
-      <dl className="px-7 pb-5">
+      <dl className="px-6 pb-3">
         {rows.map((r) => (
-          <div key={`${r.label}-${r.value ?? ""}`} className="flex items-center justify-between gap-4 border-b border-os-container/60 py-4 text-[15px] leading-[18px] last:border-b-0">
+          <div key={`${r.label}-${r.value ?? ""}`} className="flex items-center justify-between gap-4 border-b border-os-container/60 py-2 text-sm leading-[18px] last:border-b-0">
             <dt className="text-os-grey">{r.label}</dt>
             <dd className="min-w-0 break-all text-right text-foreground">
               {r.value ?? (
@@ -751,7 +753,7 @@ function DomainsCard({
       <CardHeader
         title="Roles"
       />
-      <div className="px-7 pb-7 flex flex-col gap-3">
+      <div className="px-6 pb-5 flex flex-col gap-2.5">
         {roleLabels.map((r) => (
           <div key={r} className={LIST_ROW}>
             <span className="text-sm font-medium text-foreground">{r}</span>
@@ -820,7 +822,7 @@ function WorkExperienceCard({
   }
 
   return (
-    <article className="rounded-3xl bg-os-bg overflow-hidden xl:col-span-2">
+    <article className="flex-1 overflow-hidden rounded-3xl bg-os-bg">
       <CardHeader
         title="Work experience"
         trailing={
@@ -842,7 +844,7 @@ function WorkExperienceCard({
       {importEnabled && resume && (
         <ResumeLine memberId={memberId} resume={resume} isSelf={isSelf} />
       )}
-      <div className="px-7 pb-7">
+      <div className="px-6 pb-5">
         {experiences.length === 0 ? (
           <p className="text-sm text-os-muted italic">Nothing here yet</p>
         ) : (
@@ -896,7 +898,7 @@ function WorkExperienceCard({
 }
 
 const CARD_PILL_CLASS =
-  "inline-flex items-center gap-1 text-base font-semibold text-os-accent hover:underline";
+  "inline-flex items-center gap-1 text-sm font-semibold text-os-accent hover:underline";
 
 const RESUME_ACTION_CLASS = "font-semibold text-os-grey hover:text-foreground transition-colors";
 
@@ -1101,11 +1103,11 @@ function WalletPassRow({
 
   return (
     <div className="flex flex-col gap-1">
-      <div className="flex items-center gap-3 rounded-2xl bg-os-id-chip px-[18px] py-3.5 text-os-id-chip-ink">
-        <Wallet className="size-5 shrink-0" aria-hidden />
+      <div className="flex items-center gap-2.5 rounded-2xl bg-os-id-chip px-3.5 py-2.5 text-os-id-chip-ink">
+        <Wallet className="size-4 shrink-0" aria-hidden />
         <div className="flex min-w-0 flex-1 flex-col">
-          <span className="text-[15px] font-bold leading-5">Meeting check-in pass</span>
-          <span className="text-xs leading-4 opacity-70">
+          <span className="text-[13px] font-bold leading-[18px]">Meeting check-in pass</span>
+          <span className="text-[11px] leading-[14px] opacity-70">
             {canAdd ? (
               <>
                 Add to{" "}
@@ -1153,7 +1155,7 @@ function WalletPassRow({
             <button
               type="submit"
               disabled={revoking}
-              className="text-[13px] font-semibold text-destructive underline underline-offset-2 disabled:opacity-50"
+              className="text-xs font-semibold text-destructive underline underline-offset-2 disabled:opacity-50"
             >
               {revoking ? (isSelf ? "Resetting…" : "Revoking…") : isSelf ? "Reset" : "Revoke"}
             </button>
@@ -1169,7 +1171,7 @@ function WalletPassRow({
 
 /** A row in one of those lists — a link or a fact, on the card's well. */
 const LIST_ROW =
-  "flex items-center justify-between gap-2 rounded-[14px] bg-os-card px-4 py-3";
+  "flex items-center justify-between gap-2 rounded-xl bg-os-card px-4 py-2 text-sm";
 
 // Core-only inline level editor for one project assignment. Posts to the same
 // resource route the project hub used to call; the guards (eligibility ceiling,
@@ -1275,7 +1277,7 @@ export function EligibilityRow({
   const next = request && rank < LEVEL_LADDER.length ? LEVEL_LADDER[rank] : undefined;
   const prev = rank > 1 ? LEVEL_LADDER[rank - 2] : undefined;
   return (
-    <div className="flex flex-col gap-4 rounded-[18px] bg-os-card px-5 py-[18px]">
+    <div className="flex flex-col gap-2.5 rounded-2xl bg-os-card px-4 py-3">
       {next && viewing && (
         <LevelUpModal
           memberName={memberName}
@@ -1293,7 +1295,7 @@ export function EligibilityRow({
         />
       )}
       <div className="flex items-center justify-between gap-3">
-        <span className="text-[17px] font-extrabold leading-[22px] text-foreground">
+        <span className="text-[15px] font-extrabold leading-5 text-foreground">
           {eligibility.domain.displayName}
         </span>
         <span className="text-[13px] leading-4 text-os-grey">
@@ -1311,7 +1313,7 @@ export function EligibilityRow({
           />
         ))}
       </div>
-      <div className="flex justify-between gap-2 text-[13px] leading-4">
+      <div className="flex justify-between gap-2 text-xs leading-4">
         {LEVEL_LADDER.map((l) =>
           next?.level === l.level ? (
             <span key={l.level} className="flex flex-col items-end gap-0.5">
@@ -1331,7 +1333,7 @@ export function EligibilityRow({
         )}
       </div>
       {canManage && (
-        <div className="flex items-center gap-1 border-t border-os-container pt-3">
+        <div className="flex items-center gap-1 border-t border-os-container pt-2">
           <Button
             variant="secondary"
             size="xs"
@@ -1474,7 +1476,7 @@ function AddEligibility({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="flex w-full items-center gap-2.5 rounded-[18px] border-2 border-dashed !border-os-container-hi px-5 py-3.5 text-base font-bold text-os-accent transition-colors hover:bg-os-card"
+        className="flex w-full items-center gap-2 rounded-2xl border-2 border-dashed !border-os-container-hi px-4 py-2 text-sm font-bold text-os-accent transition-colors hover:bg-os-card"
       >
         <Plus className="size-4" aria-hidden />
         Add role

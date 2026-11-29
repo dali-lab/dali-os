@@ -137,14 +137,27 @@ export function AchievementsBlock({
     return () => ro.disconnect();
   }, [shown.length]);
   return (
-    <section className="flex flex-col gap-[18px] rounded-3xl bg-os-bg p-7">
+    <section className="flex flex-col gap-3 rounded-3xl bg-os-bg px-6 py-5">
       <div className="flex items-baseline justify-between gap-3">
-        <h2 className="text-[22px] font-extrabold leading-7 text-foreground">Achievements</h2>
-        {showLocked && achievements.length > 0 && (
-          <span className="text-sm text-os-grey">
-            {earned.length} of {achievements.length} unlocked
-          </span>
+        <h2 className="text-lg font-extrabold leading-6 text-foreground">Achievements</h2>
+        <div className="flex items-baseline gap-3">
+          {showLocked && achievements.length > 0 && (
+            <span className="text-sm text-os-grey">
+              {earned.length} of {achievements.length} unlocked
+            </span>
+          )}
+            {(overflows || expanded) && (
+          <button
+            type="button"
+            aria-expanded={expanded}
+            aria-controls="achievements-list"
+            onClick={() => setExpanded((v) => !v)}
+            className="text-sm font-semibold text-os-accent hover:underline"
+          >
+            {expanded ? "See less" : `See more`}
+          </button>
         )}
+        </div>
       </div>
 
       <div>
@@ -174,17 +187,7 @@ export function AchievementsBlock({
             </li>
           ))}
         </ul>
-        {(overflows || expanded) && (
-          <button
-            type="button"
-            aria-expanded={expanded}
-            aria-controls="achievements-list"
-            onClick={() => setExpanded((v) => !v)}
-            className="mt-3 text-sm font-semibold text-os-accent hover:underline"
-          >
-            {expanded ? "See less" : `See more`}
-          </button>
-        )}
+
       </div>
     </section>
   );

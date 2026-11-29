@@ -61,9 +61,9 @@ export function StandingCard({
   if (items.length === 0) return null;
   const done = items.filter((i) => i.done).length;
   return (
-    <section className="flex min-w-0 flex-1 flex-col gap-5 rounded-[14px] bg-os-bg p-7">
+    <section className="flex min-w-0 flex-1 flex-col gap-4 self-start rounded-[14px] bg-os-bg px-6 py-5">
       <div className="flex items-baseline justify-between gap-3">
-        <h3 className="text-xl font-extrabold leading-6 text-foreground">{termCode ?? "This term"} standing</h3>
+        <h3 className="text-lg font-extrabold leading-6 text-foreground">{termCode ?? "This term"} standing</h3>
         <span className="text-sm font-extrabold text-os-green">
           {done} of {items.length} done
         </span>
@@ -72,7 +72,7 @@ export function StandingCard({
         {items.map((item, i) => (
           <li
             key={item.key}
-            className={cn("flex items-center gap-3.5 py-3.5", i < items.length - 1 ? "border-b border-os-green/20" : "pb-0")}
+            className={cn("flex items-center gap-3 py-2.5", i < items.length - 1 ? "border-b border-os-green/20" : "pb-0")}
           >
             {item.done ? (
               <span aria-label="Done" className="flex size-8 shrink-0 items-center justify-center rounded-full bg-os-green text-os-bg">
@@ -99,8 +99,8 @@ export function StandingCard({
 
 function EventRow({ event, trailing }: { event: HistoryEvent; trailing?: ReactNode }) {
   return (
-    <li className="relative flex gap-3.5 py-[9px]">
-      <span className="flex w-4 shrink-0 justify-center pt-[26px]">
+    <li className="relative flex gap-3.5 py-1.5">
+      <span className="flex w-4 shrink-0 justify-center pt-[22px]">
         <span aria-hidden className="size-2.5 shrink-0 rounded-full border-2 !border-os-muted bg-os-bg" />
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -130,10 +130,10 @@ export function HistoryTimeline({
     <section
       className={cn(
         "flex min-w-0 flex-col gap-1",
-        !plain && "rounded-[14px] bg-os-bg px-8 py-7 xl:flex-[1.35]",
+        !plain && "rounded-[14px] bg-os-bg px-6 py-5 xl:min-h-0 xl:flex-[1.35] xl:overflow-y-auto",
       )}
     >
-      {!plain && <h3 className="pb-3 text-[22px] font-extrabold leading-7 text-foreground">History</h3>}
+      {!plain && <h3 className="pb-3 text-lg font-extrabold leading-6 text-foreground">History</h3>}
       {groups.length === 0 && <p className="text-sm italic text-os-muted">Nothing here yet</p>}
       {groups.map((g) => (
         <div key={g.termCode} className="flex flex-col">

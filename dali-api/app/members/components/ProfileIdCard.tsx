@@ -19,8 +19,8 @@ import { formatZoneLabel } from "~/lib/timezone";
 import type { ProfileMember, ProfilePageData } from "~/members/lib/profile-page.server";
 import { NewBadge, BirthdayBadge } from "./WarmthBadges";
 
-const CHIP = "inline-flex items-center rounded-full bg-os-id-chip px-3.5 py-2 text-sm font-bold leading-[18px] text-os-id-chip-ink";
-const RING = "flex size-[42px] shrink-0 items-center justify-center rounded-full";
+const CHIP = "inline-flex items-center rounded-full bg-os-id-chip px-3 py-1.5 text-[13px] font-bold leading-4 text-os-id-chip-ink";
+const RING = "flex size-9 shrink-0 items-center justify-center rounded-full";
 
 export function idCardChips({
   member,
@@ -58,25 +58,25 @@ export function idCardLinks(member: ProfileMember) {
       key: "github",
       label: "GitHub",
       href: member.githubUsername ? `https://github.com/${member.githubUsername}` : null,
-      icon: <Github className="size-[18px]" aria-hidden />,
+      icon: <Github className="size-4" aria-hidden />,
     },
     {
       key: "linkedin",
       label: "LinkedIn",
       href: member.linkedinUrl,
-      icon: <Linkedin className="size-[18px]" aria-hidden />,
+      icon: <Linkedin className="size-4" aria-hidden />,
     },
     {
       key: "site",
       label: "Personal site",
       href: member.personalSite,
-      icon: <Globe className="size-[18px]" aria-hidden />,
+      icon: <Globe className="size-4" aria-hidden />,
     },
     {
       key: "phone",
       label: "Phone",
       href: member.phoneNumber ? `tel:${member.phoneNumber}` : null,
-      icon: <Phone className="size-[18px]" aria-hidden />,
+      icon: <Phone className="size-4" aria-hidden />,
     },
   ];
 }
@@ -96,8 +96,8 @@ function useLocalTime(timeZone: string | null): string | null {
 
 function DetailLine({ icon, children }: { icon: ReactNode; children: ReactNode }) {
   return (
-    <li className="flex min-w-0 items-center gap-3 text-base leading-5 text-os-id-ink">
-      <span aria-hidden className="shrink-0 [&>svg]:size-5">
+    <li className="flex min-w-0 items-center gap-2.5 text-sm leading-[18px] text-os-id-ink">
+      <span aria-hidden className="shrink-0 [&>svg]:size-[18px]">
         {icon}
       </span>
       <span className="min-w-0 break-all">{children}</span>
@@ -147,13 +147,13 @@ export function ProfileIdCard({
   return (
     <aside
       aria-label={`${name}'s profile card`}
-      className="relative flex flex-col justify-between gap-8 overflow-hidden rounded-[36px] bg-os-id-card p-7 2xl:p-8 text-os-id-ink lg:sticky lg:top-6 lg:min-h-[max(560px,calc(100dvh-10rem))]"
+      className="relative flex flex-col justify-between gap-6 overflow-hidden rounded-[30px] bg-os-id-card p-6 text-os-id-ink lg:sticky lg:top-4 lg:h-[calc(100dvh-9.5rem)] lg:min-h-[480px]"
     >
       <span aria-hidden className="pointer-events-none absolute -right-[70px] -top-[70px] size-[230px] rounded-full bg-os-id-orb" />
       <span aria-hidden className="pointer-events-none absolute -left-[90px] bottom-[60px] size-[260px] rounded-full bg-os-id-orb-2" />
 
-      <div className="relative flex flex-col gap-[22px]">
-        <div className="flex min-h-[34px] items-center justify-between gap-2">
+      <div className="relative flex flex-col gap-4">
+        <div className="flex min-h-[30px] items-center justify-between gap-2">
           <span className="text-xs font-extrabold uppercase leading-4 tracking-[0.14em]">DALI profile</span>
           <div className="flex items-center gap-2">
             {showNewBadge && <NewBadge />}
@@ -173,15 +173,15 @@ export function ProfileIdCard({
                   type="button"
                   onClick={onEditProfile}
                   aria-label={`Edit ${member.firstName}'s profile`}
-                  className="flex size-[34px] items-center justify-center rounded-full bg-os-id-chip text-os-id-chip-ink transition-opacity hover:opacity-90"
+                  className="flex size-[30px] items-center justify-center rounded-full bg-os-id-chip text-os-id-chip-ink transition-opacity hover:opacity-90"
                 >
-                  <Pencil className="size-4" aria-hidden />
+                  <Pencil className="size-3.5" aria-hidden />
                 </button>
               ))}
           </div>
         </div>
 
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-3.5">
           <div className="shrink-0">
             <ProfilePhotoAvatar
               userId={member.id}
@@ -192,13 +192,13 @@ export function ProfileIdCard({
             />
           </div>
           <div className="flex min-w-0 flex-col gap-0.5">
-            <h1 className="text-[32px] font-extrabold leading-9 2xl:text-[38px] 2xl:leading-[42px] tracking-[-0.02em]">{name}</h1>
-            {subline && <p className="text-[15px] font-semibold leading-5">{subline}</p>}
+            <h1 className="text-[26px] font-extrabold leading-[30px] tracking-[-0.02em] 2xl:text-[30px] 2xl:leading-[34px]">{name}</h1>
+            {subline && <p className="text-[13px] font-semibold leading-[18px]">{subline}</p>}
           </div>
         </div>
 
         {chips.length > 0 && (
-          <ul className="flex flex-wrap gap-2" aria-label="Roles and groups">
+          <ul className="flex flex-wrap gap-1.5" aria-label="Roles and groups">
             {chips.map((c) => (
               <li key={c.key}>
                 {c.href ? (
@@ -213,7 +213,7 @@ export function ProfileIdCard({
           </ul>
         )}
 
-        <ul className="flex flex-col gap-3.5">
+        <ul className="flex flex-col gap-2.5">
           {member.major && <DetailLine icon={<GraduationCap />}>{member.major}</DetailLine>}
           {member.classYear && <DetailLine icon={<Calendar />}>Class of {member.classYear}</DetailLine>}
           {member.currentLocation ? (
@@ -239,10 +239,10 @@ export function ProfileIdCard({
         {pass}
       </div>
 
-      <div className="relative flex flex-col gap-4">
+      <div className="relative flex flex-col gap-3">
         {(links.length > 0 || presenceLabel) && (
           <div className="flex items-center justify-between gap-3">
-            <ul className="flex gap-2.5" aria-label="Links">
+            <ul className="flex gap-2" aria-label="Links">
               {links.map((l) => (
                 <li key={l.key}>
                   {l.href ? (
@@ -276,7 +276,7 @@ export function ProfileIdCard({
               ))}
             </ul>
             {presenceLabel && (
-              <span className="flex items-center gap-1.5 text-[13px] leading-4 text-os-id-sub">
+              <span className="flex items-center gap-1.5 text-xs leading-4 text-os-id-sub">
                 {presenceState === "active" && <span aria-hidden className="size-1.5 rounded-full bg-os-green" />}
                 {presenceLabel}
               </span>
@@ -307,17 +307,17 @@ export function IdCardCta({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="flex w-full items-center gap-3.5 rounded-full bg-os-id-cta py-3 pl-3.5 pr-3 text-left transition-opacity hover:opacity-95 disabled:opacity-70"
+      className="flex w-full items-center gap-3 rounded-full bg-os-id-cta py-2 pl-2.5 pr-2.5 text-left transition-opacity hover:opacity-95 disabled:opacity-70"
     >
-      <span aria-hidden className="flex size-12 shrink-0 items-center justify-center rounded-full bg-os-id-cream text-os-id-chip-ink [&>svg]:size-[22px]">
+      <span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-full bg-os-id-cream text-os-id-chip-ink [&>svg]:size-5">
         {icon}
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="text-lg font-extrabold leading-[22px] text-os-id-chip">{title}</span>
-        <span className="text-[13px] leading-4 text-os-id-cta-sub">{subtitle}</span>
+        <span className="text-base font-extrabold leading-5 text-os-id-chip">{title}</span>
+        <span className="text-xs leading-4 text-os-id-cta-sub">{subtitle}</span>
       </span>
-      <span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-full bg-os-id-cream text-os-id-chip-ink">
-        <ArrowRight className="size-[18px]" strokeWidth={2.4} />
+      <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-full bg-os-id-cream text-os-id-chip-ink">
+        <ArrowRight className="size-4" strokeWidth={2.4} />
       </span>
     </button>
   );

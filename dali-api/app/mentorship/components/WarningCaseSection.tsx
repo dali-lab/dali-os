@@ -39,7 +39,7 @@ const formatDate = (iso: string) =>
 export function WarningCaseSection({ warnings, people }: { warnings: MemberWarningCase[]; people: Person[] }) {
   if (warnings.length === 0) return null;
   return (
-    <section aria-label="Warnings" className="flex flex-col gap-5">
+    <section aria-label="Warnings" className="flex shrink-0 flex-col gap-4">
       {warnings.map((w) => (
         <WarningCaseCard key={w.id} warning={w} people={people} />
       ))}
@@ -85,10 +85,10 @@ function WarningCaseCard({ warning, people }: { warning: MemberWarningCase; peop
 
   const resolved = warning.status === "resolved";
   return (
-    <article className="flex flex-col gap-4 rounded-[14px] bg-os-bg p-7">
+    <article className="flex flex-col gap-4 rounded-[14px] bg-os-bg px-6 py-5">
       <header className="flex items-start gap-3">
         <span aria-hidden className={cn("relative top-2.5 size-2 shrink-0 rounded-sm", resolved ? "bg-os-muted" : "bg-os-red")} />
-        <h3 className="flex-1 text-[22px] font-bold leading-7 text-foreground">Warning</h3>
+        <h3 className="flex-1 text-lg font-bold leading-6 text-foreground">Warning</h3>
         <Popover
           align="right"
           ariaLabel="Warning status"
@@ -152,7 +152,7 @@ function WarningCaseCard({ warning, people }: { warning: MemberWarningCase; peop
         </Popover>
       </header>
 
-      <div className="flex flex-col items-start gap-6 2xl:flex-row 2xl:gap-8">
+      <div className="flex flex-col items-start gap-5 xl:flex-row xl:gap-6">
         <div className="flex min-w-0 flex-1 flex-col gap-3.5 pl-5">
           <p className={cn("whitespace-pre-wrap text-base leading-6 text-foreground", !warning.notes && "italic text-os-muted")}>
             {warning.notes || "No notes."}
@@ -171,7 +171,7 @@ function WarningCaseCard({ warning, people }: { warning: MemberWarningCase; peop
             )}
           </div>
         </div>
-        <div className="flex w-full flex-col gap-2 2xl:w-[380px] 2xl:shrink-0">
+        <div className="flex w-full flex-col gap-2 xl:w-[300px] xl:shrink-0 2xl:w-[380px]">
           <FieldRow label="Investigator">
             <Select
               value={draft.investigatorId}

@@ -32,7 +32,7 @@ export function ProfilePhotoAvatar({
   canEdit: boolean;
   size?: "card" | "md" | "lg";
 }) {
-  const dim = size === "lg" ? "w-[168px] h-[168px]" : size === "card" ? "w-24 h-24" : "w-32 h-32";
+  const dim = size === "lg" ? "w-[168px] h-[168px]" : size === "card" ? "w-[72px] h-[72px]" : "w-32 h-32";
   const rounded = "rounded-full";
   const fetcher = useFetcher();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -168,7 +168,7 @@ export function ProfilePhotoAvatar({
               dim,
               rounded,
               "border border-os-container flex items-center justify-center font-bold",
-              size === "lg" ? "text-5xl" : size === "card" ? "text-4xl" : "text-3xl",
+              size === "lg" ? "text-5xl" : size === "card" ? "text-2xl" : "text-3xl",
               tint,
             )}
           >
@@ -189,7 +189,10 @@ export function ProfilePhotoAvatar({
             onClick={() => fileRef.current?.click()}
             aria-label={previewUrl ? "Replace profile photo" : "Upload profile photo"}
             title={previewUrl ? "Replace photo" : "Upload photo"}
-            className="absolute bottom-0 right-0 w-8 h-8 rounded-full bg-os-accent text-os-bg border-2 border-os-bg shadow-sm flex items-center justify-center transition-opacity hover:opacity-90 disabled:opacity-60"
+            className={cn(
+              "absolute bottom-0 right-0 rounded-full bg-os-accent text-os-bg border-2 border-os-bg shadow-sm flex items-center justify-center transition-opacity hover:opacity-90 disabled:opacity-60",
+              size === "card" ? "w-7 h-7" : "w-8 h-8",
+            )}
           >
             <Camera className="w-4 h-4" />
           </button>
