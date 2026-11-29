@@ -57,7 +57,10 @@ async function openTask(page: Page, id: string) {
 
 async function pickDate(page: Page, label: string, key: string) {
   await page.getByRole('button', { name: label, exact: true }).click();
-  await page.locator(`[data-day="${key}"]`).click();
+  await page.locator('[data-day]').first().waitFor();
+  const day = page.locator(`[data-day="${key}"]`);
+  if (!(await day.isVisible())) await page.getByRole('button', { name: 'Next month' }).click();
+  await day.click();
 }
 
 test.describe.configure({ mode: 'serial', timeout: 150_000 });
