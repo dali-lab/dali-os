@@ -11,20 +11,20 @@ Open either from the account menu at the bottom of the sidebar: click your name,
 
 ## Your profile
 
-[Profile](/profile) opens your own member page, the same page other members see at their own address. It has two tabs: **Profile** and **Activity**. Mentors and Core also see a **Mentorship** tab when they open someone else's profile.
+[Profile](/profile) opens your own member page, the same page other members see at their own address. Your profile card sits on the left: your photo, name, pronouns and handle, your domains, levels and groups, your major, class year, city, local time and email, your links, and your meeting check-in pass. Next to it are the **Profile** and **Activity** tabs, and a **Mentorship** tab if you mentor or have a mentor.
 
 On the **Profile** tab:
 
-- **About**: pronouns, handle, NetID, major, class year, hometown, where you are based, birthday and dietary restrictions.
-- **Contact**: email, phone, personal site, time zone, GitHub username and LinkedIn URL.
-- **Work experience**: past jobs. Use **Add** to add one, and the edit and remove buttons on a job to change it.
-- **Roles, domains & levels**, and **Groups** (Core, admins and instructors see groups).
+- **More about you**: NetID, hometown, birthday and dietary restrictions.
+- **Roles**: each domain you're eligible in, shown as your level out of three. If you sent a level-up request this term, the next level shows as requested and **View response** opens your answers.
+- **Achievements**: the ones you've earned, plus the ones still to earn. **See more** shows them all.
+- **Work experience**: past jobs. Use **+ Add** to add one, and the edit and remove buttons on a job to change it.
 
-To change About or Contact, click **Edit** on the card, make your changes, and click **Save**. **Cancel** drops them. To change your photo, click the camera button on it and choose a file. Roles, domains and levels are set by Core, so you cannot edit them yourself.
+To change your details, click **Edit** on your card, make your changes, and click **Save**. **Cancel** drops them. Empty fields and links show **+ Add** or a dashed circle, which open the same editor. To change your photo, click the camera button on it and choose a file. Roles and levels are set by Core, so you cannot edit them yourself.
 
-The **Activity** tab shows your project history, reviews waiting on you, education history, and compliance items. When you view someone else's profile, you only see what your role allows.
+The **Activity** tab shows your standing this term (your staffing forms and CE credit) next to your History: projects you joined, workshops and miniseries you taught or took, agreements you signed, and when you joined DALI. When you view someone else's profile, you only see their History.
 
-Admins can edit any member's About and Contact cards. Everyone else can edit only their own.
+Admins can edit any member's details. Everyone else can edit only their own.
 
 ## Settings tabs
 

@@ -8,6 +8,15 @@ paths: [/mentorship, /mentorship/browse, /mentorship/notes/:id]
 
 Mentorship is where mentors keep a short weekly note on each mentee. Mentors and Core can open it. Mentees can't see the Mentorship pages or their own mentor's notes.
 
+## On your profile
+
+Your profile has a **Mentorship** tab once you have a mentor or a mentee.
+
+- **As a mentee**: your mentor, how many check-ins they've written this term, and your weekly 1:1. Use **Reschedule** to change the day and time, or **Message on Slack** to reach them. Below that are your goals for the term (**+ Add goal**, and check one off when it's done) and a notepad you share with your mentor. Only the two of you see the goals and the notepad.
+- **As a mentor**: each mentee's weeks for the term, with a badge when a weekly note is due. Hover a week to read its note, or click it to open the note, with arrows to the weeks before and after. Pick a mentee to see their goals and the notepad you share.
+
+Core sees the same check-ins and notes on any member's profile. Other mentors see who mentors whom, now and in past terms.
+
 ## Who counts as a mentor
 
 You see **Mentorship** under **Lab** in the sidebar if you are Core, or if this term you are a P3 on a project, a domain lead, or a PM mentor (a P3 in the PM domain with a role this term). Anyone else who opens the page gets a "Forbidden" error. Alumni never see it.
