@@ -7,7 +7,6 @@ import {
   ChevronLeft,
   ChevronRight,
   CornerUpLeft,
-  Diamond,
   ExternalLink,
   Maximize2,
   Minimize2,
@@ -68,7 +67,7 @@ const SCOPES = [
 ];
 
 const PILL =
-  "inline-flex h-7 items-center gap-1 rounded-full bg-os-accent-tint px-2.5 text-xs font-semibold text-os-fg hover:bg-os-card-hover";
+  "inline-flex h-7 items-center gap-1 rounded-full bg-(--tb-accent-tint) px-2.5 text-xs font-semibold text-os-fg hover:bg-os-card-hover";
 const RAIL = "flex w-14 shrink-0 flex-col items-center rounded-os-card bg-os-card";
 const LIST = "flex min-h-[320px] max-h-[68vh] flex-col gap-2 overflow-y-auto pr-1";
 const COLUMN = "flex min-w-[260px] flex-1 flex-col rounded-os-card bg-os-card p-4";
@@ -368,7 +367,7 @@ export function WeekView({
     if (item.kind === "group") {
       const { group, open } = item;
       return (
-        <div className={cn("flex items-center rounded-os-item", group.milestone ? "bg-os-milestone-tint" : "bg-os-bg")}>
+        <div className={cn("flex items-center rounded-os-item", group.milestone ? "bg-(--tb-milestone-tint)" : "bg-os-bg")}>
           <button
             type="button"
             aria-expanded={open}
@@ -376,7 +375,6 @@ export function WeekView({
             className="flex h-[38px] min-w-0 flex-1 items-center gap-2 px-3 text-left text-sm"
           >
             {open ? <ChevronDown className="h-3.5 w-3.5 shrink-0" aria-hidden /> : <ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden />}
-            {group.milestone && <Diamond className="h-2.5 w-2.5 shrink-0 fill-current text-os-milestone" aria-hidden />}
             <span className="truncate font-bold text-os-fg">{group.name}</span>
             <span className="ml-auto shrink-0 text-xs text-os-grey">{groupMeta(group)}</span>
           </button>
@@ -427,7 +425,7 @@ export function WeekView({
     if (task.status === "Backlog") {
       const nested = task.milestoneId !== null && msName.has(task.milestoneId);
       return (
-        <div className={cn(nested && "ml-4 border-l-2 border-os-milestone pl-2")}>
+        <div className={cn(nested && "ml-4 border-l-2 border-(--tb-milestone) pl-2")}>
           <div
             {...opts.dragHandleProps}
             onClick={(e) => opensTask(e) && openDialog({ kind: "task", taskId: task.id })}

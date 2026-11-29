@@ -23,34 +23,34 @@
   --default-transition-duration: 75ms;
 
   /* ── DALI brand colors (exact hex, per official style guide §3.1) ── */
-  --color-accent-coral:       #FF8B81;  /* "Sunrise" — primary CTA */
-  --color-accent-coral-light: #FFA991;  /* hover / soft coral */
-  --color-accent-teal:        #00ADAB;  /* primary accent */
-  --color-accent-teal-light:  #80D5CD;  /* soft / hover teal */
-  --color-accent-yellow:      #FFD461;  /* warm accent */
-  --color-accent-yellow-light:#FFE7A5;  /* soft yellow */
-  --color-dark-blue:          #1E5779;  /* navy — headlines, dark logo */
-  --color-navy:               #1E5779;  /* alias */
-  --color-navy-deep:          #082330;  /* shadow ink / deep navy */
-  --color-nav-primary:        #1E5779;
-  --color-dali-teal:          #00ADAB;  /* alias for back-compat */
-  --color-dali-teal-dark:     #00807F;
-  --color-dali-green:         #A2D483;  /* extended illustration green */
-  --color-accent-pink:        #E68FBE;  /* extended illustration */
-  --color-accent-green:       #A2D483;  /* extended illustration */
-  --color-text-secondary:     hsl(0 0% 40%);
+  --color-accent-coral: #ff8b81; /* "Sunrise" — primary CTA */
+  --color-accent-coral-light: #ffa991; /* hover / soft coral */
+  --color-accent-teal: #00adab; /* primary accent */
+  --color-accent-teal-light: #80d5cd; /* soft / hover teal */
+  --color-accent-yellow: #ffd461; /* warm accent */
+  --color-accent-yellow-light: #ffe7a5; /* soft yellow */
+  --color-dark-blue: #1e5779; /* navy — headlines, dark logo */
+  --color-navy: #1e5779; /* alias */
+  --color-navy-deep: #082330; /* shadow ink / deep navy */
+  --color-nav-primary: #1e5779;
+  --color-dali-teal: #00adab; /* alias for back-compat */
+  --color-dali-teal-dark: #00807f;
+  --color-dali-green: #a2d483; /* extended illustration green */
+  --color-accent-pink: #e68fbe; /* extended illustration */
+  --color-accent-green: #a2d483; /* extended illustration */
+  --color-text-secondary: hsl(0 0% 40%);
 
   /* ── Brand neutrals (guide §3.2) ── */
-  --color-brand-white:    #FFFFFF;
-  --color-brand-off:      #F1F3F4;
-  --color-brand-gray:     #C6CACC;
+  --color-brand-white: #ffffff;
+  --color-brand-off: #f1f3f4;
+  --color-brand-gray: #c6cacc;
   --color-brand-charcoal: #404040;
 
   /* ── Elevation shadows (guide §3.2, paired with neutrals above) ── */
-  --shadow-1: 0 2px 4px  rgba(8, 35, 48, 0.25);     /* on #FFFFFF */
-  --shadow-2: 0 4px 6px  rgba(8, 35, 48, 0.20);     /* on #F1F3F4 */
-  --shadow-3: 0 4px 8px  rgba(198, 202, 204, 0.80); /* on #C6CACC */
-  --shadow-4: 0 4px 10px rgba(94, 99, 102, 0.50);   /* on #404040 */
+  --shadow-1: 0 2px 4px rgba(8, 35, 48, 0.25); /* on #FFFFFF */
+  --shadow-2: 0 4px 6px rgba(8, 35, 48, 0.2); /* on #F1F3F4 */
+  --shadow-3: 0 4px 8px rgba(198, 202, 204, 0.8); /* on #C6CACC */
+  --shadow-4: 0 4px 10px rgba(94, 99, 102, 0.5); /* on #404040 */
 
   /* Sidebar motion. The rail marks the active sub-tab and fades in on a
      section change; the area menu fades down as it opens. Both fire once per
@@ -70,12 +70,17 @@
 
   /* Auth brand panel tile cluster (AnimatedTileCluster): entrance pop, then
      per-tile idle loops. Delays are set inline per tile. */
-  --animate-auth-tile-pop: auth-tile-pop 600ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
-  --animate-auth-tile-slide: auth-tile-slide 8s cubic-bezier(0.65, 0, 0.35, 1) infinite both;
-  --animate-auth-tile-flip: auth-tile-flip 9s cubic-bezier(0.65, 0, 0.35, 1) infinite both;
-  --animate-auth-tile-breathe: auth-tile-breathe 3.2s cubic-bezier(0.65, 0, 0.35, 1) infinite both;
+  --animate-auth-tile-pop: auth-tile-pop 600ms cubic-bezier(0.34, 1.56, 0.64, 1)
+    both;
+  --animate-auth-tile-slide: auth-tile-slide 8s cubic-bezier(0.65, 0, 0.35, 1)
+    infinite both;
+  --animate-auth-tile-flip: auth-tile-flip 9s cubic-bezier(0.65, 0, 0.35, 1)
+    infinite both;
+  --animate-auth-tile-breathe: auth-tile-breathe 3.2s
+    cubic-bezier(0.65, 0, 0.35, 1) infinite both;
   --animate-auth-tile-orbit: auth-tile-orbit 6s linear infinite both;
-  --animate-auth-tile-spin: auth-tile-spin 5s cubic-bezier(0.65, 0, 0.35, 1) infinite both;
+  --animate-auth-tile-spin: auth-tile-spin 5s cubic-bezier(0.65, 0, 0.35, 1)
+    infinite both;
   --animate-auth-step: auth-step 240ms cubic-bezier(0.23, 1, 0.32, 1) both;
   --animate-auth-shake: auth-shake 300ms ease-in-out;
   --animate-auth-digit: auth-digit 200ms cubic-bezier(0.23, 1, 0.32, 1) both;
@@ -94,13 +99,13 @@
   --animate-toast-timer: toast-timer linear forwards;
 
   /* ── Brand gradients (guide §3.3) ── */
-  --grad-teal:        linear-gradient(180deg, #00ADAB 0%, #80D5CD 100%);
-  --grad-yellow:      linear-gradient(180deg, #FFD461 0%, #FFE7A5 100%);
-  --grad-coral:       linear-gradient(180deg, #FF8B81 0%, #FFA991 100%);
-  --grad-teal-fade:   linear-gradient(180deg, #80D5CD 0%, #FFFFFF 100%);
-  --grad-coral-fade:  linear-gradient(180deg, #FFA991 0%, #FFFFFF 100%);
-  --grad-sunset:      linear-gradient(180deg, #FFA991 0%, #80D5CD 100%);
-  --grad-navy:        linear-gradient(180deg, #1E5779 0%, #082330 100%);
+  --grad-teal: linear-gradient(180deg, #00adab 0%, #80d5cd 100%);
+  --grad-yellow: linear-gradient(180deg, #ffd461 0%, #ffe7a5 100%);
+  --grad-coral: linear-gradient(180deg, #ff8b81 0%, #ffa991 100%);
+  --grad-teal-fade: linear-gradient(180deg, #80d5cd 0%, #ffffff 100%);
+  --grad-coral-fade: linear-gradient(180deg, #ffa991 0%, #ffffff 100%);
+  --grad-sunset: linear-gradient(180deg, #ffa991 0%, #80d5cd 100%);
+  --grad-navy: linear-gradient(180deg, #1e5779 0%, #082330 100%);
 
   /* ── Light-mode surface conventions ──────────────────────────────────
    * Standardize on these instead of raw palette classes so light mode
@@ -170,46 +175,42 @@
    * lightness to within half a point, so every contrast relationship the design
    * was drawn against (card against page, border against card) is unchanged.
    * The accent stays blue; it's the one place the palette means to be. */
-  --color-os-bg:           #282830;  /* page */
-  --color-os-nav:          #24242a;  /* sidebar + top bar */
-  --color-os-card:         #2b2b36;  /* cards, wells, menus */
-  --color-os-card-hover:   #323240;
-  --color-os-band:         #2f4d7d;  /* project band header: navy lifted so it reads against os-bg */
-  --color-os-on-band:      #ffffff;  /* band title and chip text */
-  --color-os-on-band-meta: rgba(255, 255, 255, 0.78);  /* band meta line */
-  --color-os-band-line:    rgba(255, 255, 255, 0.28);  /* chip borders */
-  --color-os-band-chip:    rgba(20, 24, 34, 0.5);  /* chip fill over the band */
-  --color-os-well:         #26262f;  /* inputs, nested rows */
-  --color-os-container:    #3f3f48;  /* borders, chips, active fill */
-  --color-os-container-hi: #54545f;  /* hover border */
+  --color-os-bg: #282830; /* page */
+  --color-os-nav: #24242a; /* sidebar + top bar */
+  --color-os-card: #2b2b36; /* cards, wells, menus */
+  --color-os-card-hover: #323240;
+  --color-os-band: #2f4d7d; /* project band header: navy lifted so it reads against os-bg */
+  --color-os-on-band: #ffffff; /* band title and chip text */
+  --color-os-on-band-meta: rgba(255, 255, 255, 0.78); /* band meta line */
+  --color-os-band-line: rgba(255, 255, 255, 0.28); /* chip borders */
+  --color-os-band-chip: rgba(20, 24, 34, 0.5); /* chip fill over the band */
+  --color-os-well: #26262f; /* inputs, nested rows */
+  --color-os-container: #3f3f48; /* borders, chips, active fill */
+  --color-os-container-hi: #54545f; /* hover border */
   /* The page accent follows the mode: the shell sets --mode-accent (the active
      area's tint) and --mode-accent-ink (its on-white restatement) from
      AREA_TONES; outside any mode these fall back to the shell's own cyan. */
-  --color-os-accent:       var(--mode-accent, #a8d3de);
+  --color-os-accent: var(--mode-accent, #a8d3de);
   --color-os-accent-hover: var(--mode-accent-hover, #bfe1e9);
-  --color-os-grey:         #bababa;  /* secondary text */
-  --color-os-muted:        #6a6a73;  /* tertiary text / placeholders */
-  --color-os-green:        #9fe0a8;  /* "Active" status */
-  --color-os-amber:        #f2b84b;
-  --color-os-red:          #ff6b6b;  /* status red — same read as --os-danger-ink */
-  --color-os-accent-tint:  color-mix(in srgb, var(--color-os-accent) 16%, transparent);
-  --color-os-amber-tint:   rgba(242, 184, 75, 0.16);
-  --color-os-milestone:    #c9b2f5;
-  --color-os-milestone-tint: rgba(201, 178, 245, 0.16);
+  --color-os-grey: #bababa; /* secondary text */
+  --color-os-muted: #6a6a73; /* tertiary text / placeholders */
+  --color-os-green: #9fe0a8; /* "Active" status */
+  --color-os-amber: #f2b84b;
+  --color-os-red: #ff6b6b; /* status red — same read as --os-danger-ink */
 
   /* Inks & shadow that flip in light mode — see the `.light .os-shell` block.
      Defaults are the design's dark values, so dark mode is unchanged. */
-  --color-os-fg:           #ffffff;  /* primary ink */
-  --color-os-shadow:       rgba(0, 0, 0, 0.5);
-  --color-os-add-bg:       #1e1e1f;  /* the add-pill fill */
+  --color-os-fg: #ffffff; /* primary ink */
+  --color-os-shadow: rgba(0, 0, 0, 0.5);
+  --color-os-add-bg: #1e1e1f; /* the add-pill fill */
   --color-os-add-bg-hover: #2b2b2c;
   /* The timeline's sprint band. One colour, not two alternating: the pair it
      used to alternate between were the epic plate and the story plate, so a
      sprint read as an epic on odd weeks and as a story on even ones. It is a
      lane *behind* the bars, so it stays neutral and lets the levels carry the
      hue. */
-  --color-os-sprint-band:  #35353f;
-  --color-os-sprint-ink:   #bababa;
+  --color-os-sprint-band: #35353f;
+  --color-os-sprint-ink: #bababa;
 
   /* The pointer wash. A dark surface signals hover by *adding* light and a
      light one by taking it away, so the overlay is an ink that flips with the
@@ -217,19 +218,23 @@
      against the dark shell disappeared entirely once the shell went light.
      Two weights: the quiet one for rows in a list, the strong one for a
      control that has to answer the pointer on its own. */
-  --color-os-hover:        rgba(255, 255, 255, 0.055);
-  --color-os-hover-strong: rgba(255, 255, 255, 0.10);
+  --color-os-hover: rgba(255, 255, 255, 0.055);
+  --color-os-hover-strong: rgba(255, 255, 255, 0.1);
   /* The scrim behind a dialog or the mobile nav. */
-  --color-os-overlay:      rgba(10, 13, 10, 0.6);
+  --color-os-overlay: rgba(10, 13, 10, 0.6);
 
   --radius-os-card: 12px;
   --radius-os-item: 8px;
 
-  --font-os: "Mulish", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-os-logo: "Plus Jakarta Sans", "Mulish", ui-sans-serif, system-ui, sans-serif;
+  --font-os:
+    "Mulish", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-os-logo:
+    "Plus Jakarta Sans", "Mulish", ui-sans-serif, system-ui, sans-serif;
 
   --radius: 8px;
-  --font-sans: "Open Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-sans:
+    "Open Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    sans-serif;
   --font-heading: "Dosis", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", "Fira Code", "Monaco", monospace;
 
@@ -251,86 +256,103 @@
    sets them, and the shell div is nearer than <html>. */
 html.dark,
 :where(html.dark) .os-shell {
-    --color-background: hsl(215 35% 10%);
-    --color-foreground: hsl(210 20% 95%);
-    --color-card: hsl(215 32% 15%);
-    --color-card-foreground: hsl(210 20% 95%);
-    --color-popover: hsl(215 32% 13%);
-    --color-popover-foreground: hsl(210 20% 95%);
-    --color-primary: hsl(210 20% 95%);
-    --color-primary-foreground: hsl(215 35% 10%);
-    --color-secondary: hsl(215 28% 20%);
-    --color-secondary-foreground: hsl(210 20% 90%);
-    --color-muted: hsl(215 25% 18%);
-    --color-muted-foreground: hsl(210 15% 65%);
-    --color-accent: hsl(215 28% 20%);
-    --color-accent-foreground: hsl(210 20% 95%);
-    --color-destructive: hsl(0 72% 60%);
-    --color-destructive-foreground: hsl(0 0% 98%);
-    --color-border: hsl(215 25% 22%);
-    --color-input: hsl(215 28% 18%);
-    --color-ring: #00ADAB;
-    /* Brand primaries stay vivid in dark mode (guide §3.5) */
-    --color-accent-coral:        #FF8B81;
-    --color-accent-coral-light:  #FFA991;
-    --color-accent-teal:         #00ADAB;
-    --color-accent-teal-light:   #80D5CD;
-    --color-accent-yellow:       #FFD461;
-    --color-accent-yellow-light: #FFE7A5;
-    --color-dali-teal:           #00ADAB;
-    --color-dali-teal-dark:      #00807F;
-    /* Navy effectively inverts to white text in dark mode (guide §3.5) */
-    --color-dark-blue: hsl(210 20% 88%);
-    --color-navy:      hsl(210 20% 88%);
-    --color-nav-primary: hsl(210 20% 95%);
-    /* page wash = background in dark — no mid-blue tint; brand-tint
+  --color-background: hsl(215 35% 10%);
+  --color-foreground: hsl(210 20% 95%);
+  --color-card: hsl(215 32% 15%);
+  --color-card-foreground: hsl(210 20% 95%);
+  --color-popover: hsl(215 32% 13%);
+  --color-popover-foreground: hsl(210 20% 95%);
+  --color-primary: hsl(210 20% 95%);
+  --color-primary-foreground: hsl(215 35% 10%);
+  --color-secondary: hsl(215 28% 20%);
+  --color-secondary-foreground: hsl(210 20% 90%);
+  --color-muted: hsl(215 25% 18%);
+  --color-muted-foreground: hsl(210 15% 65%);
+  --color-accent: hsl(215 28% 20%);
+  --color-accent-foreground: hsl(210 20% 95%);
+  --color-destructive: hsl(0 72% 60%);
+  --color-destructive-foreground: hsl(0 0% 98%);
+  --color-border: hsl(215 25% 22%);
+  --color-input: hsl(215 28% 18%);
+  --color-ring: #00adab;
+  /* Brand primaries stay vivid in dark mode (guide §3.5) */
+  --color-accent-coral: #ff8b81;
+  --color-accent-coral-light: #ffa991;
+  --color-accent-teal: #00adab;
+  --color-accent-teal-light: #80d5cd;
+  --color-accent-yellow: #ffd461;
+  --color-accent-yellow-light: #ffe7a5;
+  --color-dali-teal: #00adab;
+  --color-dali-teal-dark: #00807f;
+  /* Navy effectively inverts to white text in dark mode (guide §3.5) */
+  --color-dark-blue: hsl(210 20% 88%);
+  --color-navy: hsl(210 20% 88%);
+  --color-nav-primary: hsl(210 20% 95%);
+  /* page wash = background in dark — no mid-blue tint; brand-tint
        panels become an elevated dark surface (matches the old
        hand-rolled .bg-[#E8F4FA] dark remap that this replaces) */
-    --color-page: hsl(215 35% 10%);
-    --color-brand-tint: hsl(215 32% 15%);
-    --color-sidebar-bg: hsl(215 35% 10%);
-    --color-section-bg: var(--color-page);
-    --color-section-bg-alt: var(--color-brand-tint);
-    --color-text-secondary: hsl(210 15% 62%);
-    --color-sidebar: hsl(215 35% 8%);
-    --color-sidebar-foreground: hsl(210 15% 85%);
-    --color-sidebar-primary: #00ADAB;
-    --color-sidebar-primary-foreground: hsl(215 35% 8%);
-    --color-sidebar-accent: hsl(215 28% 16%);
-    --color-sidebar-accent-foreground: hsl(210 15% 85%);
-    --color-sidebar-border: hsl(215 25% 20%);
-    --color-sidebar-ring: #00ADAB;
+  --color-page: hsl(215 35% 10%);
+  --color-brand-tint: hsl(215 32% 15%);
+  --color-sidebar-bg: hsl(215 35% 10%);
+  --color-section-bg: var(--color-page);
+  --color-section-bg-alt: var(--color-brand-tint);
+  --color-text-secondary: hsl(210 15% 62%);
+  --color-sidebar: hsl(215 35% 8%);
+  --color-sidebar-foreground: hsl(210 15% 85%);
+  --color-sidebar-primary: #00adab;
+  --color-sidebar-primary-foreground: hsl(215 35% 8%);
+  --color-sidebar-accent: hsl(215 28% 16%);
+  --color-sidebar-accent-foreground: hsl(210 15% 85%);
+  --color-sidebar-border: hsl(215 25% 20%);
+  --color-sidebar-ring: #00adab;
 
   /* gray scale → dark equivalents */
-  .bg-white { background-color: hsl(215 32% 15%) !important; }
-  .text-black { color: hsl(210 20% 95%) !important; }
-  .text-gray-400 { color: hsl(210 15% 70%) !important; }
+  .bg-white {
+    background-color: hsl(215 32% 15%) !important;
+  }
+  .text-black {
+    color: hsl(210 20% 95%) !important;
+  }
+  .text-gray-400 {
+    color: hsl(210 15% 70%) !important;
+  }
 
   /* white/light-gray surfaces → card / muted surfaces */
-  .bg-white { background-color: var(--color-card) !important; }
+  .bg-white {
+    background-color: var(--color-card) !important;
+  }
 
   /* dark gray text → foreground-ish */
-  .text-gray-400 { color: var(--color-muted-foreground) !important; }
+  .text-gray-400 {
+    color: var(--color-muted-foreground) !important;
+  }
 
   /* `--color-dark-blue` inverts to near-white above so navy *headline
      text* stays readable — but the same token fills ~20 navy buttons,
      and inverting those left white labels on a pale surface. Pin the
      background and border roles back to brand navy (guide §3.1). */
-  .bg-dark-blue { background-color: #1E5779 !important; }
-  .border-dark-blue { border-color: #1E5779 !important; }
+  .bg-dark-blue {
+    background-color: #1e5779 !important;
+  }
+  .border-dark-blue {
+    border-color: #1e5779 !important;
+  }
 }
 
 * {
   border-color: var(--color-border);
 }
 
-input, textarea, select {
+input,
+textarea,
+select {
   background-color: var(--color-card);
   color: var(--color-foreground);
   border-color: var(--color-border);
 }
 
-input::placeholder, textarea::placeholder {
+input::placeholder,
+textarea::placeholder {
   color: var(--color-muted-foreground);
 }
 
@@ -409,7 +431,9 @@ body {
   background-color: var(--color-background);
   color: var(--color-foreground);
   font-family: var(--font-sans);
-  font-feature-settings: "rlig" 1, "calt" 1;
+  font-feature-settings:
+    "rlig" 1,
+    "calt" 1;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -419,7 +443,12 @@ body {
    outside a layer it silently beat `font-medium` / `text-4xl` on any heading,
    and no utility could change a heading's weight anywhere in the app. */
 @layer base {
-  h1, h2, h3, h4, h5, h6 {
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
     font-family: var(--font-heading);
     font-weight: 700;
     letter-spacing: -0.005em;
@@ -483,11 +512,14 @@ select:not(:disabled) {
 
 /* …slide to an empty cell and back (cells set inline as --tile-l/t vars)… */
 @keyframes auth-tile-slide {
-  0%, 62%, 100% {
+  0%,
+  62%,
+  100% {
     left: var(--tile-l0);
     top: var(--tile-t0);
   }
-  12%, 50% {
+  12%,
+  50% {
     left: var(--tile-l1);
     top: var(--tile-t1);
   }
@@ -495,7 +527,8 @@ select:not(:disabled) {
 
 /* …squash to a line and reopen in the alternate colour pair… */
 @keyframes auth-tile-flip {
-  0%, 100% {
+  0%,
+  100% {
     transform: none;
     background-color: var(--tile-bg);
     color: var(--tile-fg);
@@ -505,7 +538,8 @@ select:not(:disabled) {
     background-color: var(--tile-bg);
     color: var(--tile-fg);
   }
-  10%, 50% {
+  10%,
+  50% {
     transform: none;
     background-color: var(--tile-alt-bg);
     color: var(--tile-alt-fg);
@@ -524,7 +558,8 @@ select:not(:disabled) {
 
 /* …breathe, orbit the tile's centre, or spin a quarter turn at a time. */
 @keyframes auth-tile-breathe {
-  0%, 100% {
+  0%,
+  100% {
     transform: scale(1);
   }
   50% {
@@ -533,7 +568,8 @@ select:not(:disabled) {
 }
 
 @keyframes auth-tile-orbit {
-  0%, 100% {
+  0%,
+  100% {
     transform: translate(0, -55%);
   }
   25% {
@@ -551,10 +587,12 @@ select:not(:disabled) {
   0% {
     transform: rotate(0deg);
   }
-  20%, 50% {
+  20%,
+  50% {
     transform: rotate(90deg);
   }
-  70%, 100% {
+  70%,
+  100% {
     transform: rotate(180deg);
   }
 }
@@ -612,7 +650,8 @@ select:not(:disabled) {
 }
 
 @keyframes auth-shake {
-  0%, 100% {
+  0%,
+  100% {
     transform: translateX(0);
   }
   15% {
@@ -717,9 +756,15 @@ select:not(:disabled) {
 /* Brief pulse on a mention node when you arrive from a "you were mentioned"
    notification (see CollaborativeEditor's focusMentionUserId). */
 @keyframes mention-flash {
-  0%   { box-shadow: 0 0 0 0 rgba(255, 139, 129, 0); }
-  25%  { box-shadow: 0 0 0 3px rgba(255, 139, 129, 0.55); }
-  100% { box-shadow: 0 0 0 0 rgba(255, 139, 129, 0); }
+  0% {
+    box-shadow: 0 0 0 0 rgba(255, 139, 129, 0);
+  }
+  25% {
+    box-shadow: 0 0 0 3px rgba(255, 139, 129, 0.55);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(255, 139, 129, 0);
+  }
 }
 .mention-flash {
   border-radius: 4px;
@@ -729,7 +774,9 @@ select:not(:disabled) {
 /* Slow recurring coral glow that draws the eye to the page Guide button.
    Pauses on hover/focus — once it's found there's no need to keep nagging. */
 /* `flow-root` contains floated export-HTML images inside the prose container. */
-.prose { display: flow-root; }
+.prose {
+  display: flow-root;
+}
 
 /* Floated images in server-rendered export HTML carry data-align on the <img>. */
 .prose img[data-align="left"] {
@@ -745,11 +792,17 @@ select:not(:disabled) {
 }
 
 /* Headings shouldn't start halfway down a floated image. */
-.prose :is(h1, h2, h3) { clear: both; }
+.prose :is(h1, h2, h3) {
+  clear: both;
+}
 
 /* Narrow screens have no room for a column of text beside a picture. */
 @media (max-width: 640px) {
-  .prose img[data-align] { float: none; max-width: 100%; margin: 1rem 0; }
+  .prose img[data-align] {
+    float: none;
+    max-width: 100%;
+    margin: 1rem 0;
+  }
 }
 
 /* Server-rendered BlockNote HTML hardcodes colors for white paper as inline
@@ -757,29 +810,145 @@ select:not(:disabled) {
    on a dark surface. Mixing against the inherited color keeps a named color's
    hue readable in any theme; a color with no name falls back to plain text. */
 .prose :is([data-style-type="textColor"], [data-text-color]) {
-  color: color-mix(in srgb, var(--prose-text-hue, currentColor) 60%, currentColor) !important;
+  color: color-mix(
+    in srgb,
+    var(--prose-text-hue, currentColor) 60%,
+    currentColor
+  ) !important;
 }
 .prose :is([data-style-type="backgroundColor"], [data-background-color]) {
-  background-color: color-mix(in srgb, var(--prose-bg-hue, transparent) 25%, transparent) !important;
+  background-color: color-mix(
+    in srgb,
+    var(--prose-bg-hue, transparent) 25%,
+    transparent
+  ) !important;
 }
-.prose :is([data-style-type="textColor"][data-value="gray"], [data-text-color="gray"]) { --prose-text-hue: #9b9a97; }
-.prose :is([data-style-type="textColor"][data-value="brown"], [data-text-color="brown"]) { --prose-text-hue: #64473a; }
-.prose :is([data-style-type="textColor"][data-value="red"], [data-text-color="red"]) { --prose-text-hue: #e03e3e; }
-.prose :is([data-style-type="textColor"][data-value="orange"], [data-text-color="orange"]) { --prose-text-hue: #d9730d; }
-.prose :is([data-style-type="textColor"][data-value="yellow"], [data-text-color="yellow"]) { --prose-text-hue: #dfab01; }
-.prose :is([data-style-type="textColor"][data-value="green"], [data-text-color="green"]) { --prose-text-hue: #4d6461; }
-.prose :is([data-style-type="textColor"][data-value="blue"], [data-text-color="blue"]) { --prose-text-hue: #0b6e99; }
-.prose :is([data-style-type="textColor"][data-value="purple"], [data-text-color="purple"]) { --prose-text-hue: #6940a5; }
-.prose :is([data-style-type="textColor"][data-value="pink"], [data-text-color="pink"]) { --prose-text-hue: #ad1a72; }
-.prose :is([data-style-type="backgroundColor"][data-value="gray"], [data-background-color="gray"]) { --prose-bg-hue: #9b9a97; }
-.prose :is([data-style-type="backgroundColor"][data-value="brown"], [data-background-color="brown"]) { --prose-bg-hue: #64473a; }
-.prose :is([data-style-type="backgroundColor"][data-value="red"], [data-background-color="red"]) { --prose-bg-hue: #e03e3e; }
-.prose :is([data-style-type="backgroundColor"][data-value="orange"], [data-background-color="orange"]) { --prose-bg-hue: #d9730d; }
-.prose :is([data-style-type="backgroundColor"][data-value="yellow"], [data-background-color="yellow"]) { --prose-bg-hue: #dfab01; }
-.prose :is([data-style-type="backgroundColor"][data-value="green"], [data-background-color="green"]) { --prose-bg-hue: #4d6461; }
-.prose :is([data-style-type="backgroundColor"][data-value="blue"], [data-background-color="blue"]) { --prose-bg-hue: #0b6e99; }
-.prose :is([data-style-type="backgroundColor"][data-value="purple"], [data-background-color="purple"]) { --prose-bg-hue: #6940a5; }
-.prose :is([data-style-type="backgroundColor"][data-value="pink"], [data-background-color="pink"]) { --prose-bg-hue: #ad1a72; }
+.prose
+  :is(
+    [data-style-type="textColor"][data-value="gray"],
+    [data-text-color="gray"]
+  ) {
+  --prose-text-hue: #9b9a97;
+}
+.prose
+  :is(
+    [data-style-type="textColor"][data-value="brown"],
+    [data-text-color="brown"]
+  ) {
+  --prose-text-hue: #64473a;
+}
+.prose
+  :is(
+    [data-style-type="textColor"][data-value="red"],
+    [data-text-color="red"]
+  ) {
+  --prose-text-hue: #e03e3e;
+}
+.prose
+  :is(
+    [data-style-type="textColor"][data-value="orange"],
+    [data-text-color="orange"]
+  ) {
+  --prose-text-hue: #d9730d;
+}
+.prose
+  :is(
+    [data-style-type="textColor"][data-value="yellow"],
+    [data-text-color="yellow"]
+  ) {
+  --prose-text-hue: #dfab01;
+}
+.prose
+  :is(
+    [data-style-type="textColor"][data-value="green"],
+    [data-text-color="green"]
+  ) {
+  --prose-text-hue: #4d6461;
+}
+.prose
+  :is(
+    [data-style-type="textColor"][data-value="blue"],
+    [data-text-color="blue"]
+  ) {
+  --prose-text-hue: #0b6e99;
+}
+.prose
+  :is(
+    [data-style-type="textColor"][data-value="purple"],
+    [data-text-color="purple"]
+  ) {
+  --prose-text-hue: #6940a5;
+}
+.prose
+  :is(
+    [data-style-type="textColor"][data-value="pink"],
+    [data-text-color="pink"]
+  ) {
+  --prose-text-hue: #ad1a72;
+}
+.prose
+  :is(
+    [data-style-type="backgroundColor"][data-value="gray"],
+    [data-background-color="gray"]
+  ) {
+  --prose-bg-hue: #9b9a97;
+}
+.prose
+  :is(
+    [data-style-type="backgroundColor"][data-value="brown"],
+    [data-background-color="brown"]
+  ) {
+  --prose-bg-hue: #64473a;
+}
+.prose
+  :is(
+    [data-style-type="backgroundColor"][data-value="red"],
+    [data-background-color="red"]
+  ) {
+  --prose-bg-hue: #e03e3e;
+}
+.prose
+  :is(
+    [data-style-type="backgroundColor"][data-value="orange"],
+    [data-background-color="orange"]
+  ) {
+  --prose-bg-hue: #d9730d;
+}
+.prose
+  :is(
+    [data-style-type="backgroundColor"][data-value="yellow"],
+    [data-background-color="yellow"]
+  ) {
+  --prose-bg-hue: #dfab01;
+}
+.prose
+  :is(
+    [data-style-type="backgroundColor"][data-value="green"],
+    [data-background-color="green"]
+  ) {
+  --prose-bg-hue: #4d6461;
+}
+.prose
+  :is(
+    [data-style-type="backgroundColor"][data-value="blue"],
+    [data-background-color="blue"]
+  ) {
+  --prose-bg-hue: #0b6e99;
+}
+.prose
+  :is(
+    [data-style-type="backgroundColor"][data-value="purple"],
+    [data-background-color="purple"]
+  ) {
+  --prose-bg-hue: #6940a5;
+}
+.prose
+  :is(
+    [data-style-type="backgroundColor"][data-value="pink"],
+    [data-background-color="pink"]
+  ) {
+  --prose-bg-hue: #ad1a72;
+}
 
 /* ── Signing fields + merge variables ──────────────────────────────────── */
 .signing-field {
@@ -887,54 +1056,119 @@ select:not(:disabled) {
 }
 
 /* Brand elevation utilities (paired with neutral surfaces, guide §3.2/§6) */
-.shadow-brand-1 { box-shadow: var(--shadow-1); }
-.shadow-brand-2 { box-shadow: var(--shadow-2); }
-.shadow-brand-3 { box-shadow: var(--shadow-3); }
-.shadow-brand-4 { box-shadow: var(--shadow-4); }
-.hover\:shadow-brand-2:hover { box-shadow: var(--shadow-2); }
-.hover\:shadow-brand-3:hover { box-shadow: var(--shadow-3); }
+.shadow-brand-1 {
+  box-shadow: var(--shadow-1);
+}
+.shadow-brand-2 {
+  box-shadow: var(--shadow-2);
+}
+.shadow-brand-3 {
+  box-shadow: var(--shadow-3);
+}
+.shadow-brand-4 {
+  box-shadow: var(--shadow-4);
+}
+.hover\:shadow-brand-2:hover {
+  box-shadow: var(--shadow-2);
+}
+.hover\:shadow-brand-3:hover {
+  box-shadow: var(--shadow-3);
+}
 
 /* Brand gradient backgrounds (guide §3.3) */
-.bg-grad-teal       { background: var(--grad-teal); }
-.bg-grad-yellow     { background: var(--grad-yellow); }
-.bg-grad-coral      { background: var(--grad-coral); }
-.bg-grad-teal-fade  { background: var(--grad-teal-fade); }
-.bg-grad-coral-fade { background: var(--grad-coral-fade); }
-.bg-grad-sunset     { background: var(--grad-sunset); }
-.bg-grad-navy       { background: var(--grad-navy); }
+.bg-grad-teal {
+  background: var(--grad-teal);
+}
+.bg-grad-yellow {
+  background: var(--grad-yellow);
+}
+.bg-grad-coral {
+  background: var(--grad-coral);
+}
+.bg-grad-teal-fade {
+  background: var(--grad-teal-fade);
+}
+.bg-grad-coral-fade {
+  background: var(--grad-coral-fade);
+}
+.bg-grad-sunset {
+  background: var(--grad-sunset);
+}
+.bg-grad-navy {
+  background: var(--grad-navy);
+}
 
 .dali-gradient {
-  background: linear-gradient(135deg, var(--color-accent-teal), var(--color-dark-blue));
+  background: linear-gradient(
+    135deg,
+    var(--color-accent-teal),
+    var(--color-dark-blue)
+  );
 }
 
 @keyframes dali-shake {
-  0%   { transform: translate3d(0,0,0) rotate(0deg); }
-  30%  { transform: translate3d(-1px, 0, 0) rotate(-1.5deg); }
-  60%  { transform: translate3d(1.5px, 0, 0) rotate(1.5deg); }
-  100% { transform: translate3d(0,0,0) rotate(0deg); }
+  0% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  30% {
+    transform: translate3d(-1px, 0, 0) rotate(-1.5deg);
+  }
+  60% {
+    transform: translate3d(1.5px, 0, 0) rotate(1.5deg);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
 }
 
 @keyframes fallIn {
-  0%   { opacity: 0; transform: translateY(-100px) scale(0.8); }
-  60%  { transform: translateY(10px) scale(1.05); }
-  80%  { transform: translateY(-5px) scale(0.98); }
-  100% { opacity: 1; transform: translateY(0) scale(1); }
+  0% {
+    opacity: 0;
+    transform: translateY(-100px) scale(0.8);
+  }
+  60% {
+    transform: translateY(10px) scale(1.05);
+  }
+  80% {
+    transform: translateY(-5px) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
-.fall-in-1 { animation: fallIn 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) 0.1s forwards; opacity: 0; }
-.fall-in-2 { animation: fallIn 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) 0.3s forwards; opacity: 0; }
-.fall-in-3 { animation: fallIn 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) 0.5s forwards; opacity: 0; }
+.fall-in-1 {
+  animation: fallIn 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) 0.1s forwards;
+  opacity: 0;
+}
+.fall-in-2 {
+  animation: fallIn 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) 0.3s forwards;
+  opacity: 0;
+}
+.fall-in-3 {
+  animation: fallIn 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) 0.5s forwards;
+  opacity: 0;
+}
 
 .shake-on-hover {
   transform-origin: center;
   transition: transform 120ms ease;
   will-change: transform;
 }
-.shake-on-hover:hover { animation: dali-shake 160ms ease-in-out 1; }
-.shake-on-hover:focus-visible { animation: dali-shake 160ms ease-in-out 1; outline: 2px solid rgba(255,255,255,.5); outline-offset: 2px; }
+.shake-on-hover:hover {
+  animation: dali-shake 160ms ease-in-out 1;
+}
+.shake-on-hover:focus-visible {
+  animation: dali-shake 160ms ease-in-out 1;
+  outline: 2px solid rgba(255, 255, 255, 0.5);
+  outline-offset: 2px;
+}
 
 @media (prefers-reduced-motion: reduce) {
-  .shake-on-hover, .shake-on-hover:hover, .shake-on-hover:focus-visible {
+  .shake-on-hover,
+  .shake-on-hover:hover,
+  .shake-on-hover:focus-visible {
     animation: none !important;
     transition: none !important;
   }
@@ -968,27 +1202,27 @@ select:not(:disabled) {
    ground, and light solidifies them, because the same alpha over white washes
    toward the pale ink the chip carries. */
 :root {
-  --os-epic-fill:        rgba(124, 92, 214, 0.8);
-  --os-epic-fill-hover:  rgba(146, 118, 226, 0.95);
-  --os-epic-edge:        rgba(124, 92, 214, 0.8);
-  --os-epic-ink:         #ece3ff;
-  --os-story-fill:       rgba(0, 173, 171, 0.8);
+  --os-epic-fill: rgba(124, 92, 214, 0.8);
+  --os-epic-fill-hover: rgba(146, 118, 226, 0.95);
+  --os-epic-edge: rgba(124, 92, 214, 0.8);
+  --os-epic-ink: #ece3ff;
+  --os-story-fill: rgba(0, 173, 171, 0.8);
   --os-story-fill-hover: rgba(0, 200, 197, 0.9);
-  --os-story-edge:       rgba(0, 173, 171, 0.6);
-  --os-story-ink:        #e0fffb;
-  --os-task-fill:        rgba(224, 147, 11, 0.8);
-  --os-task-fill-hover:  rgba(240, 169, 45, 0.95);
-  --os-task-edge:        rgba(224, 147, 11, 0.8);
-  --os-task-ink:         #2a1c02;
+  --os-story-edge: rgba(0, 173, 171, 0.6);
+  --os-story-ink: #e0fffb;
+  --os-task-fill: rgba(224, 147, 11, 0.8);
+  --os-task-fill-hover: rgba(240, 169, 45, 0.95);
+  --os-task-edge: rgba(224, 147, 11, 0.8);
+  --os-task-ink: #2a1c02;
   /* The same three hues as ink on a *card* rather than on their own plate —
      the bar popover names its record in the level's colour, and `--os-*-ink`
      is the wrong direction there: it is chosen against the plate, so the dark
      shell's task ink (near-black, for an amber bar) fell to black-on-charcoal
      the moment it was printed on the card. Each theme takes the tone that
      carries on the card's ground: light in the dark shell, deep on paper. */
-  --os-epic-title:       #c4b0ff;
-  --os-story-title:      #6fded9;
-  --os-task-title:       #f2b94e;
+  --os-epic-title: #c4b0ff;
+  --os-story-title: #6fded9;
+  --os-task-title: #f2b94e;
 
   /* Partner applications are a fourth badge in the same family, but not a
      fourth record level (no timeline bar, no title-on-card use) — so this
@@ -997,9 +1231,9 @@ select:not(:disabled) {
      brand coral at the other levels' alpha, and the hover step is the
      brand's own "soft coral" (`--color-accent-coral-light`) at the same
      alpha bump. */
-  --os-partner-fill:       rgba(255, 139, 129, 0.8);
+  --os-partner-fill: rgba(255, 139, 129, 0.8);
   --os-partner-fill-hover: rgba(255, 169, 145, 0.95);
-  --os-partner-ink:        #2a0c08;
+  --os-partner-ink: #2a0c08;
 
   /* A sprint is not a fourth record level, but its chip sits in the same
      modal as the epic and task badges and has to read as their sibling. It
@@ -1007,8 +1241,8 @@ select:not(:disabled) {
      paper that is the darkened cyan, so a row of sprint chips came out as
      dark slabs beside a mid-tone violet badge. The accent's hue at the
      plates' tone instead. */
-  --os-sprint-fill:      rgba(108, 182, 202, 0.85);
-  --os-sprint-ink:       #04222a;
+  --os-sprint-fill: rgba(108, 182, 202, 0.85);
+  --os-sprint-ink: #04222a;
 
   /* The "added by name, still needs its details" mark. Its own pair rather
      than `--color-os-amber`, which is a text/status colour and goes to
@@ -1016,8 +1250,8 @@ select:not(:disabled) {
      yellow in both modes: the mark means the same thing on either ground,
      and it is the one place on the timeline that wants to be louder than
      what surrounds it. */
-  --os-incomplete-fill:  #ffcf33;
-  --os-incomplete-ink:   #33240a;
+  --os-incomplete-fill: #ffcf33;
+  --os-incomplete-ink: #33240a;
 
   /* The domain chips (DomainChips: the project hero, its team cards, a
      member's profile header). Fourteen hues so a role reads identically
@@ -1028,20 +1262,34 @@ select:not(:disabled) {
      plates above give: a custom property set on the shell div beats the
      mode's value on <html> for everything inside it, so a chip declared there
      would keep its dark plate on a light page. */
-  --os-role-amber-fill:   #3d3a26;  --os-role-amber-ink:   #e8dd9a;
-  --os-role-teal-fill:    #1f3a37;  --os-role-teal-ink:    #8fd6cb;
-  --os-role-violet-fill:  #31284a;  --os-role-violet-ink:  #c3aef2;
-  --os-role-pink-fill:    #3f2530;  --os-role-pink-ink:    #f2a8bd;
-  --os-role-blue-fill:    #1e3348;  --os-role-blue-ink:    #a2d2fd;
-  --os-role-green-fill:   #263a29;  --os-role-green-ink:   #a6dda6;
-  --os-role-orange-fill:  #43301f;  --os-role-orange-ink:  #f0b98a;
-  --os-role-magenta-fill: #3d2440;  --os-role-magenta-ink: #e2a6ee;
-  --os-role-slate-fill:   #2b3340;  --os-role-slate-ink:   #aec4de;
-  --os-role-cyan-fill:    #193a3f;  --os-role-cyan-ink:    #8fd4e0;
-  --os-role-red-fill:     #3f2424;  --os-role-red-ink:     #f0a5a5;
-  --os-role-lime-fill:    #333d1f;  --os-role-lime-ink:    #cfe08a;
-  --os-role-indigo-fill:  #2a2c4d;  --os-role-indigo-ink:  #b0b4f0;
-  --os-role-sand-fill:    #3a3128;  --os-role-sand-ink:    #ddc3a3;
+  --os-role-amber-fill: #3d3a26;
+  --os-role-amber-ink: #e8dd9a;
+  --os-role-teal-fill: #1f3a37;
+  --os-role-teal-ink: #8fd6cb;
+  --os-role-violet-fill: #31284a;
+  --os-role-violet-ink: #c3aef2;
+  --os-role-pink-fill: #3f2530;
+  --os-role-pink-ink: #f2a8bd;
+  --os-role-blue-fill: #1e3348;
+  --os-role-blue-ink: #a2d2fd;
+  --os-role-green-fill: #263a29;
+  --os-role-green-ink: #a6dda6;
+  --os-role-orange-fill: #43301f;
+  --os-role-orange-ink: #f0b98a;
+  --os-role-magenta-fill: #3d2440;
+  --os-role-magenta-ink: #e2a6ee;
+  --os-role-slate-fill: #2b3340;
+  --os-role-slate-ink: #aec4de;
+  --os-role-cyan-fill: #193a3f;
+  --os-role-cyan-ink: #8fd4e0;
+  --os-role-red-fill: #3f2424;
+  --os-role-red-ink: #f0a5a5;
+  --os-role-lime-fill: #333d1f;
+  --os-role-lime-ink: #cfe08a;
+  --os-role-indigo-fill: #2a2c4d;
+  --os-role-indigo-ink: #b0b4f0;
+  --os-role-sand-fill: #3a3128;
+  --os-role-sand-ink: #ddc3a3;
 }
 
 /* The sidebar's scale: one notch above the app's 15px grid, back on the 16px
@@ -1131,37 +1379,37 @@ html.os-shell {
      tints its column read as a different design language from the epic bars
      above it. Ink follows the plate it is printed on, exactly as the level
      plates do: light on the deeper hues, dark on the bright ones. */
-  --os-status-backlog-fill:    #3f3f48;
-  --os-status-backlog-ink:     #e8e8ee;
-  --os-status-backlog-edge:    #54545f;
-  --os-status-todo-fill:       rgba(124, 92, 214, 0.8);
-  --os-status-todo-ink:        #ece3ff;
-  --os-status-todo-edge:       #7c5ce0;
-  --os-status-progress-fill:   rgba(0, 173, 171, 0.8);
-  --os-status-progress-ink:    #e0fffb;
-  --os-status-progress-edge:   #2fc7c4;
-  --os-status-review-fill:     rgba(224, 147, 11, 0.8);
-  --os-status-review-ink:      #2a1c02;
-  --os-status-review-edge:     #f2b84b;
-  --os-status-done-fill:       rgba(92, 203, 153, 0.8);
-  --os-status-done-ink:        #05331e;
-  --os-status-done-edge:       #9fe0a8;
-  --os-status-cancelled-fill:  rgba(63, 63, 72, 0.5);
-  --os-status-cancelled-ink:   #bababa;
-  --os-status-cancelled-edge:  #3f3f48;
+  --os-status-backlog-fill: #3f3f48;
+  --os-status-backlog-ink: #e8e8ee;
+  --os-status-backlog-edge: #54545f;
+  --os-status-todo-fill: rgba(124, 92, 214, 0.8);
+  --os-status-todo-ink: #ece3ff;
+  --os-status-todo-edge: #7c5ce0;
+  --os-status-progress-fill: rgba(0, 173, 171, 0.8);
+  --os-status-progress-ink: #e0fffb;
+  --os-status-progress-edge: #2fc7c4;
+  --os-status-review-fill: rgba(224, 147, 11, 0.8);
+  --os-status-review-ink: #2a1c02;
+  --os-status-review-edge: #f2b84b;
+  --os-status-done-fill: rgba(92, 203, 153, 0.8);
+  --os-status-done-ink: #05331e;
+  --os-status-done-edge: #9fe0a8;
+  --os-status-cancelled-fill: rgba(63, 63, 72, 0.5);
+  --os-status-cancelled-ink: #bababa;
+  --os-status-cancelled-edge: #3f3f48;
 
   /* The "this field is required" mark. Pure #ff6b6b is a dark-surface red. */
-  --os-danger-ink:       #ff6b6b;
+  --os-danger-ink: #ff6b6b;
 
   /* The rail's active-subtab pill: how much of the area tint goes into the
      wash. Light mode runs stronger — the same mix fades on a pale ground. */
-  --os-rail-pill-mix:    16%;
+  --os-rail-pill-mix: 16%;
 
   /* The section switcher's card wash: rest and hover shares of the area tone
      mixed over the card. Light mode runs lighter — `--area` is the deep ink
      there, and the dark shares read as a slab on white. */
-  --os-area-wash-mix:        9%;
-  --os-area-wash-mix-hover:  15%;
+  --os-area-wash-mix: 9%;
+  --os-area-wash-mix-hover: 15%;
 }
 
 /* ── dali.os light mode ────────────────────────────────────
@@ -1196,43 +1444,38 @@ html.light,
    ones have to land on it too or every kanban column keeps its dark fill. */
 html.light .os-shell,
 .light {
-
-  --color-os-bg:           #ffffff;  /* page — pure white */
-  --color-os-nav:          #eef1f5;  /* sidebar + top bar — the recessed frame */
-  --color-os-card:         #f3f6f9;  /* cards, menus — a cool step darker than the page */
-  --color-os-card-hover:   #eaf3f8;  /* a wash toward the accent, not toward grey */
-  --color-os-band:         #1b2a47;  /* project band header: navy */
-  --color-os-on-band:      #ffffff;
+  --color-os-bg: #ffffff; /* page — pure white */
+  --color-os-nav: #eef1f5; /* sidebar + top bar — the recessed frame */
+  --color-os-card: #f3f6f9; /* cards, menus — a cool step darker than the page */
+  --color-os-card-hover: #eaf3f8; /* a wash toward the accent, not toward grey */
+  --color-os-band: #1b2a47; /* project band header: navy */
+  --color-os-on-band: #ffffff;
   --color-os-on-band-meta: rgba(255, 255, 255, 0.78);
-  --color-os-band-line:    rgba(255, 255, 255, 0.28);
-  --color-os-band-chip:    rgba(20, 24, 34, 0.5);
-  --color-os-well:         #eaeff5;  /* inputs, nested rows */
-  --color-os-container:    #ccd7e2;  /* borders, chips, active fill */
-  --color-os-container-hi: #a9b9c9;  /* hover border */
+  --color-os-band-line: rgba(255, 255, 255, 0.28);
+  --color-os-band-chip: rgba(20, 24, 34, 0.5);
+  --color-os-well: #eaeff5; /* inputs, nested rows */
+  --color-os-container: #ccd7e2; /* borders, chips, active fill */
+  --color-os-container-hi: #a9b9c9; /* hover border */
   /* The mode accent again, in each area's on-white ink (see AREA_TONES). */
-  --color-os-grey:         #4d5c69;  /* secondary text */
-  --color-os-muted:        #78899a;  /* tertiary text / placeholders */
-  --color-os-green:        #0f7a4d;  /* "Active" status */
-  --color-os-amber:        #8f5400;
-  --color-os-red:          #c0362f;  /* status red — same read as --os-danger-ink */
-  --color-os-accent-tint:  color-mix(in srgb, var(--color-os-accent) 14%, transparent);
-  --color-os-amber-tint:   #fbefdc;
-  --color-os-milestone:    #6b4ac2;
-  --color-os-milestone-tint: #ece6f8;
-  --color-os-fg:           #13293a;  /* primary ink = the brand's deep navy */
-  --color-os-shadow:       rgba(19, 41, 58, 0.16);
-  --color-os-add-bg:       #d9e2ec;  /* the add-pill fill — a step under the page */
+  --color-os-grey: #4d5c69; /* secondary text */
+  --color-os-muted: #78899a; /* tertiary text / placeholders */
+  --color-os-green: #0f7a4d; /* "Active" status */
+  --color-os-amber: #8f5400;
+  --color-os-red: #c0362f; /* status red — same read as --os-danger-ink */
+  --color-os-fg: #13293a; /* primary ink = the brand's deep navy */
+  --color-os-shadow: rgba(19, 41, 58, 0.16);
+  --color-os-add-bg: #d9e2ec; /* the add-pill fill — a step under the page */
   --color-os-add-bg-hover: #c6d3e0;
-  --color-os-sprint-band:  #dbe3ec;
-  --color-os-sprint-ink:   #4d5c69;
+  --color-os-sprint-band: #dbe3ec;
+  --color-os-sprint-ink: #4d5c69;
 
   /* The pointer wash inverts with the ground: ink, not light. */
-  --color-os-hover:        rgba(19, 41, 58, 0.06);
-  --color-os-hover-strong: rgba(19, 41, 58, 0.10);
+  --color-os-hover: rgba(19, 41, 58, 0.06);
+  --color-os-hover-strong: rgba(19, 41, 58, 0.1);
   /* A 60% near-black scrim is a dark-shell weight; over paper it reads as a
      power cut. The dialog still has to be the only live surface, so the scrim
      keeps the navy and gives up the density. */
-  --color-os-overlay:      rgba(19, 41, 58, 0.38);
+  --color-os-overlay: rgba(19, 41, 58, 0.38);
 
   /* Light takes the same three hues at mid tone: vivid enough to be a plate
      rather than a wash, light enough not to be a slab on a page this pale.
@@ -1240,76 +1483,90 @@ html.light .os-shell,
      disappears, and a fully saturated solid reads as a dark bar. The ink is a
      deep shade of the plate's own hue, which is what carries the contrast at
      this luminance. */
-  --os-epic-fill:        #a48bf0;
-  --os-epic-fill-hover:  #b7a3f5;
-  --os-epic-edge:        #7c5ce0;
-  --os-epic-ink:         #241056;
-  --os-story-fill:       #4fc7c3;
+  --os-epic-fill: #a48bf0;
+  --os-epic-fill-hover: #b7a3f5;
+  --os-epic-edge: #7c5ce0;
+  --os-epic-ink: #241056;
+  --os-story-fill: #4fc7c3;
   --os-story-fill-hover: #66d3d0;
-  --os-story-edge:       #00a3a1;
-  --os-story-ink:        #023b3a;
-  --os-task-fill:        #f2b94e;
-  --os-task-fill-hover:  #f6c86e;
-  --os-task-edge:        #e0930b;
-  --os-task-ink:         #3b2400;
-  --os-epic-title:       #5a3fb8;
-  --os-story-title:      #04716f;
-  --os-task-title:       #8a5a06;
+  --os-story-edge: #00a3a1;
+  --os-story-ink: #023b3a;
+  --os-task-fill: #f2b94e;
+  --os-task-fill-hover: #f6c86e;
+  --os-task-edge: #e0930b;
+  --os-task-ink: #3b2400;
+  --os-epic-title: #5a3fb8;
+  --os-story-title: #04716f;
+  --os-task-title: #8a5a06;
   /* Light takes the brand's own lighter coral (`--color-accent-coral-light`)
      as the fill, its hover a touch lighter still, and a deep coral-red ink —
      the same recipe the three levels above use. */
-  --os-partner-fill:       #ffa991;
+  --os-partner-fill: #ffa991;
   --os-partner-fill-hover: #ffbfae;
-  --os-partner-ink:        #5c0f08;
-  --os-sprint-fill:      #7ccbdc;
-  --os-sprint-ink:       #06333d;
+  --os-partner-ink: #5c0f08;
+  --os-sprint-fill: #7ccbdc;
+  --os-sprint-ink: #06333d;
 
   /* The six columns, same treatment. */
-  --os-status-backlog-fill:    #bccbda;
-  --os-status-backlog-ink:     #13293a;
-  --os-status-backlog-edge:    #8fa3b5;
-  --os-status-todo-fill:       #a48bf0;
-  --os-status-todo-ink:        #241056;
-  --os-status-todo-edge:       #7c5ce0;
-  --os-status-progress-fill:   #4fc7c3;
-  --os-status-progress-ink:    #023b3a;
-  --os-status-progress-edge:   #00a3a1;
-  --os-status-review-fill:     #f2b94e;
-  --os-status-review-ink:      #3b2400;
-  --os-status-review-edge:     #e0930b;
-  --os-status-done-fill:       #5ccb99;
-  --os-status-done-ink:        #05331e;
-  --os-status-done-edge:       #2ba173;
-  --os-status-cancelled-fill:  #d3dce5;
-  --os-status-cancelled-ink:   #48586a;
-  --os-status-cancelled-edge:  #a9b9c9;
+  --os-status-backlog-fill: #bccbda;
+  --os-status-backlog-ink: #13293a;
+  --os-status-backlog-edge: #8fa3b5;
+  --os-status-todo-fill: #a48bf0;
+  --os-status-todo-ink: #241056;
+  --os-status-todo-edge: #7c5ce0;
+  --os-status-progress-fill: #4fc7c3;
+  --os-status-progress-ink: #023b3a;
+  --os-status-progress-edge: #00a3a1;
+  --os-status-review-fill: #f2b94e;
+  --os-status-review-ink: #3b2400;
+  --os-status-review-edge: #e0930b;
+  --os-status-done-fill: #5ccb99;
+  --os-status-done-ink: #05331e;
+  --os-status-done-edge: #2ba173;
+  --os-status-cancelled-fill: #d3dce5;
+  --os-status-cancelled-ink: #48586a;
+  --os-status-cancelled-edge: #a9b9c9;
 
-  --os-danger-ink:       #c0362f;
+  --os-danger-ink: #c0362f;
 
-  --os-rail-pill-mix:    55%;
+  --os-rail-pill-mix: 55%;
 
-  --os-area-wash-mix:        7%;
-  --os-area-wash-mix-hover:  11%;
+  --os-area-wash-mix: 7%;
+  --os-area-wash-mix-hover: 11%;
 
   /* The domain chips invert rather than darken: on paper the plate is a pale
      wash of the hue and the ink is a deep shade of the same one. Carrying the
      dark fills over was what made a row of domains read as black slabs on a
      white card — they are the loudest thing on the project hero and they are
      not meant to be. */
-  --os-role-amber-fill:   #f7edc2;  --os-role-amber-ink:   #5a4a0c;
-  --os-role-teal-fill:    #cdeae5;  --os-role-teal-ink:    #0d4f48;
-  --os-role-violet-fill:  #e6ddfa;  --os-role-violet-ink:  #45307d;
-  --os-role-pink-fill:    #fbdde5;  --os-role-pink-ink:    #7a2740;
-  --os-role-blue-fill:    #d6e8fb;  --os-role-blue-ink:    #17456e;
-  --os-role-green-fill:   #d8eed8;  --os-role-green-ink:   #1f5a2a;
-  --os-role-orange-fill:  #fbe2cd;  --os-role-orange-ink:  #7a4213;
-  --os-role-magenta-fill: #f6dcfa;  --os-role-magenta-ink: #6b2a77;
-  --os-role-slate-fill:   #dde5ef;  --os-role-slate-ink:   #3a4c60;
-  --os-role-cyan-fill:    #d0eaf0;  --os-role-cyan-ink:    #0c4c57;
-  --os-role-red-fill:     #fbdcdc;  --os-role-red-ink:     #7d2222;
-  --os-role-lime-fill:    #e8f2c8;  --os-role-lime-ink:    #4d5a12;
-  --os-role-indigo-fill:  #dfe0fb;  --os-role-indigo-ink:  #33377f;
-  --os-role-sand-fill:    #f0e4d3;  --os-role-sand-ink:    #5f4726;
+  --os-role-amber-fill: #f7edc2;
+  --os-role-amber-ink: #5a4a0c;
+  --os-role-teal-fill: #cdeae5;
+  --os-role-teal-ink: #0d4f48;
+  --os-role-violet-fill: #e6ddfa;
+  --os-role-violet-ink: #45307d;
+  --os-role-pink-fill: #fbdde5;
+  --os-role-pink-ink: #7a2740;
+  --os-role-blue-fill: #d6e8fb;
+  --os-role-blue-ink: #17456e;
+  --os-role-green-fill: #d8eed8;
+  --os-role-green-ink: #1f5a2a;
+  --os-role-orange-fill: #fbe2cd;
+  --os-role-orange-ink: #7a4213;
+  --os-role-magenta-fill: #f6dcfa;
+  --os-role-magenta-ink: #6b2a77;
+  --os-role-slate-fill: #dde5ef;
+  --os-role-slate-ink: #3a4c60;
+  --os-role-cyan-fill: #d0eaf0;
+  --os-role-cyan-ink: #0c4c57;
+  --os-role-red-fill: #fbdcdc;
+  --os-role-red-ink: #7d2222;
+  --os-role-lime-fill: #e8f2c8;
+  --os-role-lime-ink: #4d5a12;
+  --os-role-indigo-fill: #dfe0fb;
+  --os-role-indigo-ink: #33377f;
+  --os-role-sand-fill: #f0e4d3;
+  --os-role-sand-ink: #5f4726;
 }
 
 /* The active section's accent: the shell sets both halves of the area tone
@@ -1345,7 +1602,7 @@ html {
 }
 html.light,
 .light {
-  --color-os-accent:       var(--mode-accent-ink, #0f6e7d);
+  --color-os-accent: var(--mode-accent-ink, #0f6e7d);
   --color-os-accent-hover: var(--mode-accent-ink-hover, #0b5964);
 }
 html.light {
@@ -1354,41 +1611,93 @@ html.light {
 .os-shell,
 html.os-shell {
   --color-os-accent: color-mix(in srgb, var(--mode-accent, #8fb6f2) 70%, white);
-  --color-os-accent-hover: color-mix(in srgb, var(--mode-accent, #8fb6f2) 55%, white);
+  --color-os-accent-hover: color-mix(
+    in srgb,
+    var(--mode-accent, #8fb6f2) 55%,
+    white
+  );
   --os-accent-ink: var(--mode-accent, #8fb6f2);
 
   /* Kanban column headers: a tint of the stage hue, not the 0.8-alpha band,
      so five solid bands don't compete with the area accent. Read only through
      osStatusAccent(); the hiring views that share --os-status-* keep bands. */
-  --os-status-backlog-header:   color-mix(in srgb, var(--os-status-backlog-edge) 40%, var(--color-os-card));
-  --os-status-todo-header:      color-mix(in srgb, var(--os-status-todo-edge) 22%, var(--color-os-card));
-  --os-status-progress-header:  color-mix(in srgb, var(--os-status-progress-edge) 22%, var(--color-os-card));
-  --os-status-review-header:    color-mix(in srgb, var(--os-status-review-edge) 22%, var(--color-os-card));
-  --os-status-done-header:      color-mix(in srgb, var(--os-status-done-edge) 22%, var(--color-os-card));
-  --os-status-cancelled-header: color-mix(in srgb, var(--os-status-cancelled-edge) 50%, var(--color-os-card));
+  --os-status-backlog-header: color-mix(
+    in srgb,
+    var(--os-status-backlog-edge) 40%,
+    var(--color-os-card)
+  );
+  --os-status-todo-header: color-mix(
+    in srgb,
+    var(--os-status-todo-edge) 22%,
+    var(--color-os-card)
+  );
+  --os-status-progress-header: color-mix(
+    in srgb,
+    var(--os-status-progress-edge) 22%,
+    var(--color-os-card)
+  );
+  --os-status-review-header: color-mix(
+    in srgb,
+    var(--os-status-review-edge) 22%,
+    var(--color-os-card)
+  );
+  --os-status-done-header: color-mix(
+    in srgb,
+    var(--os-status-done-edge) 22%,
+    var(--color-os-card)
+  );
+  --os-status-cancelled-header: color-mix(
+    in srgb,
+    var(--os-status-cancelled-edge) 50%,
+    var(--color-os-card)
+  );
   /* The dark inks are chosen against the band (near-black on amber and
      green), so on a dark tint the title takes the light tone instead. */
-  --os-status-todo-header-ink:      var(--os-epic-title);
-  --os-status-progress-header-ink:  var(--os-story-title);
-  --os-status-review-header-ink:    var(--os-task-title);
-  --os-status-done-header-ink:      var(--os-status-done-edge);
+  --os-status-todo-header-ink: var(--os-epic-title);
+  --os-status-progress-header-ink: var(--os-story-title);
+  --os-status-review-header-ink: var(--os-task-title);
+  --os-status-done-header-ink: var(--os-status-done-edge);
   /* The backlog edge is the grey of its own header and vanishes as a dot. */
-  --os-status-backlog-dot:          #9a9aa8;
+  --os-status-backlog-dot: #9a9aa8;
 }
 html.light .os-shell,
 html.light.os-shell {
   --os-accent-ink: var(--mode-accent-ink, #2f5fb5);
-  --os-status-backlog-header:   color-mix(in srgb, var(--os-status-backlog-fill) 40%, var(--color-os-card));
-  --os-status-todo-header:      color-mix(in srgb, var(--os-status-todo-fill) 28%, var(--color-os-card));
-  --os-status-progress-header:  color-mix(in srgb, var(--os-status-progress-fill) 28%, var(--color-os-card));
-  --os-status-review-header:    color-mix(in srgb, var(--os-status-review-fill) 30%, var(--color-os-card));
-  --os-status-done-header:      color-mix(in srgb, var(--os-status-done-fill) 30%, var(--color-os-card));
-  --os-status-cancelled-header: color-mix(in srgb, var(--os-status-cancelled-fill) 40%, var(--color-os-card));
-  --os-status-todo-header-ink:      var(--os-status-todo-ink);
-  --os-status-progress-header-ink:  var(--os-status-progress-ink);
-  --os-status-review-header-ink:    var(--os-status-review-ink);
-  --os-status-done-header-ink:      var(--os-status-done-ink);
-  --os-status-backlog-dot:          var(--os-status-backlog-edge);
+  --os-status-backlog-header: color-mix(
+    in srgb,
+    var(--os-status-backlog-fill) 40%,
+    var(--color-os-card)
+  );
+  --os-status-todo-header: color-mix(
+    in srgb,
+    var(--os-status-todo-fill) 28%,
+    var(--color-os-card)
+  );
+  --os-status-progress-header: color-mix(
+    in srgb,
+    var(--os-status-progress-fill) 28%,
+    var(--color-os-card)
+  );
+  --os-status-review-header: color-mix(
+    in srgb,
+    var(--os-status-review-fill) 30%,
+    var(--color-os-card)
+  );
+  --os-status-done-header: color-mix(
+    in srgb,
+    var(--os-status-done-fill) 30%,
+    var(--color-os-card)
+  );
+  --os-status-cancelled-header: color-mix(
+    in srgb,
+    var(--os-status-cancelled-fill) 40%,
+    var(--color-os-card)
+  );
+  --os-status-todo-header-ink: var(--os-status-todo-ink);
+  --os-status-progress-header-ink: var(--os-status-progress-ink);
+  --os-status-review-header-ink: var(--os-status-review-ink);
+  --os-status-done-header-ink: var(--os-status-done-ink);
+  --os-status-backlog-dot: var(--os-status-backlog-edge);
 }
 
 .os-board-title::before {
@@ -1416,8 +1725,13 @@ html.light.os-shell .os-nav-edge-b,
 
 /* The date picker's indicator is inverted so it reads white on the dark
    shell; on a light field it must not be. */
-html.light.os-shell .os-form input[type="date"]::-webkit-calendar-picker-indicator,
-.light .os-shell .os-form input[type="date"]::-webkit-calendar-picker-indicator {
+html.light.os-shell
+  .os-form
+  input[type="date"]::-webkit-calendar-picker-indicator,
+.light
+  .os-shell
+  .os-form
+  input[type="date"]::-webkit-calendar-picker-indicator {
   filter: none;
 }
 
@@ -1476,7 +1790,10 @@ html.os-shell > body::-webkit-scrollbar-track {
   color: var(--color-os-fg);
   font-size: 13px;
   font-weight: 900;
-  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    transform 0.1s ease;
 }
 .os-add-btn:hover {
   background: var(--color-os-add-bg-hover);
@@ -1526,7 +1843,10 @@ html.os-shell > body::-webkit-scrollbar-track {
      Lightning CSS compiles a flat `#fff` fallback for it, which turns every
      dialog white wherever `color-mix` is unsupported. */
   background-color: var(--color-card);
-  background-image: linear-gradient(rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.055));
+  background-image: linear-gradient(
+    rgba(255, 255, 255, 0.055),
+    rgba(255, 255, 255, 0.055)
+  );
   box-shadow:
     0 1px 2px rgba(0, 0, 0, 0.5),
     0 12px 28px -8px rgba(0, 0, 0, 0.6),
@@ -1570,7 +1890,9 @@ html.os-shell > body::-webkit-scrollbar-track {
   height: 32px;
   border-radius: 8px;
   color: var(--color-os-grey);
-  transition: background-color 0.15s ease, color 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
 }
 .os-icon-btn:hover {
   background: var(--color-os-container);
@@ -1964,7 +2286,9 @@ html.os-shell > body::-webkit-scrollbar-track {
 /* A read-only value is text: the picker's chevron is an affordance for an
    interaction that isn't offered until the pencil is pressed. */
 .os-shell .os-form-readonly button[aria-haspopup] svg,
-.os-shell .os-form-readonly input[type="date"]::-webkit-calendar-picker-indicator {
+.os-shell
+  .os-form-readonly
+  input[type="date"]::-webkit-calendar-picker-indicator {
   display: none;
 }
 .os-shell .os-form-readonly .os-required-mark,
@@ -2094,7 +2418,10 @@ html.os-shell > body::-webkit-scrollbar-track {
   color: var(--color-os-grey);
   font-size: 13px;
   font-weight: 600;
-  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
 }
 .os-edit-btn:hover {
   border-color: var(--color-os-container-hi);
@@ -2161,13 +2488,21 @@ html.light .os-btn-primary {
 .os-btn-tint {
   /* The tint at half strength over white: a pale wash, not a solid plate.
      Hover steps toward the full tint. */
-  background: color-mix(in srgb, var(--mode-accent, var(--color-os-accent)) 45%, white);
+  background: color-mix(
+    in srgb,
+    var(--mode-accent, var(--color-os-accent)) 45%,
+    white
+  );
   /* A deep shade of the mode's own hue: the pastel fill is light in both
      modes, and the plain ink is a step short of readable on it. */
   color: color-mix(in srgb, var(--mode-accent-ink, #0f6e7d) 70%, black);
 }
 .os-btn-tint:hover {
-  background: color-mix(in srgb, var(--mode-accent, var(--color-os-accent)) 65%, white);
+  background: color-mix(
+    in srgb,
+    var(--mode-accent, var(--color-os-accent)) 65%,
+    white
+  );
 }
 
 .os-btn-ghost {
@@ -2179,7 +2514,9 @@ html.light .os-btn-primary {
   color: var(--color-os-grey);
   font-size: 13px;
   font-weight: 500;
-  transition: background-color 0.15s ease, color 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
 }
 .os-btn-ghost:hover {
   background: var(--color-os-container);
@@ -2243,7 +2580,6 @@ html.light .os-btn-primary {
     content: none !important;
   }
 }
-
 
 .area-tile-ring {
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
@@ -2373,38 +2709,52 @@ html:root .font-heading.text-\[32px\] {
    dark. Hues the brand palette already has (--color-accent-pink, -coral-light,
    --color-navy, -teal-light) are used from there, not repeated here. */
 :root {
-  --art-coral:    #d45f6a;
-  --art-apricot:  #f1c885;
-  --art-butter:   #fcf3c2;
-  --art-sage:     #7ab39a;
-  --art-teal:     #5fb8b4;
-  --art-orchid:   #bd64a8;
-  --art-mist:     #d3dae0;
+  --art-coral: #d45f6a;
+  --art-apricot: #f1c885;
+  --art-butter: #fcf3c2;
+  --art-sage: #7ab39a;
+  --art-teal: #5fb8b4;
+  --art-orchid: #bd64a8;
+  --art-mist: #d3dae0;
   --art-ground-lilac: #f3effa;
-  --art-ground-mint:  #e8f4f1;
+  --art-ground-mint: #e8f4f1;
   --art-ground-blush: #fbeef2;
-  --art-ground-sky:   #e9f2fb;
+  --art-ground-sky: #e9f2fb;
   --art-ground-peach: #fff1e6;
-  --art-ground-sage:  #eef6ea;
-  --art-ink:      #1b2a47;
+  --art-ground-sage: #eef6ea;
+  --art-ink: #1b2a47;
   --art-charcoal: #1c1f24;
-  --art-plum:     #3b2a4f;
-  --art-forest:   #1f3b34;
-  --art-wine:     #4a2430;
-  --art-slate:    #2d3948;
-  --art-navy:     #214b76;
-  --os-on-art-ink:        #ffffff;
-  --os-on-art-line:       rgba(255, 255, 255, 0.4);
-  --os-on-art-chip:       rgba(20, 24, 34, 0.5);
+  --art-plum: #3b2a4f;
+  --art-forest: #1f3b34;
+  --art-wine: #4a2430;
+  --art-slate: #2d3948;
+  --art-navy: #214b76;
+  --os-on-art-ink: #ffffff;
+  --os-on-art-line: rgba(255, 255, 255, 0.4);
+  --os-on-art-chip: rgba(20, 24, 34, 0.5);
   --os-on-art-chip-hover: rgba(20, 24, 34, 0.72);
 }
 
 @keyframes opp-block-drop {
-  0% { transform: translateY(-90%); animation-timing-function: steps(1, end); }
-  25% { transform: translateY(-60%); animation-timing-function: steps(1, end); }
-  50% { transform: translateY(-30%); animation-timing-function: steps(1, end); }
-  75% { transform: translateY(0) scale(1.2, 0.75); animation-timing-function: ease-out; }
-  100% { transform: translateY(0) scale(1, 1); }
+  0% {
+    transform: translateY(-90%);
+    animation-timing-function: steps(1, end);
+  }
+  25% {
+    transform: translateY(-60%);
+    animation-timing-function: steps(1, end);
+  }
+  50% {
+    transform: translateY(-30%);
+    animation-timing-function: steps(1, end);
+  }
+  75% {
+    transform: translateY(0) scale(1.2, 0.75);
+    animation-timing-function: ease-out;
+  }
+  100% {
+    transform: translateY(0) scale(1, 1);
+  }
 }
 
 .opp-block-drop {
@@ -2413,7 +2763,9 @@ html:root .font-heading.text-\[32px\] {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .opp-block-drop { animation: none; }
+  .opp-block-drop {
+    animation: none;
+  }
 }
 
 @keyframes taskboard-panel-fade {
