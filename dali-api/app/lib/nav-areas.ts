@@ -229,6 +229,7 @@ const coreClusterSubtabs: SubTab[] = CORE_CLUSTERS.map((c) => ({
 const ONBOARDING_NAV_ITEM: SubTab = { label: "Journeys", href: "/journeys", icon: MapIcon };
 const REFER_NAV_ITEM: SubTab = { label: "Refer a partner", href: "/refer", icon: Handshake };
 const CORE_TASKBOARD_NAV_ITEM: SubTab = { label: "Taskboard", href: "/core", icon: ListTodo };
+const EDUCATION_TASKBOARD_HREF = "/education/taskboard";
 const CORE_MILESTONES_NAV_ITEM: SubTab = { label: "Milestones", href: "/core/milestones", icon: Flag };
 const EXPENSES_NAV_ITEM: SubTab = { label: "Expenses", href: "/expenses", icon: Receipt, gate: (r) => !r.isAlumni };
 const PAPERWORK_NAV_ITEM: SubTab = {
@@ -395,8 +396,9 @@ export function areasFor(flags: Partial<FeatureFlagMap> = {}): NavArea[] {
   if (!flags.expenses || flags.paperwork) hidden.add(EXPENSES_NAV_ITEM.href);
   if (flags.paperwork) hidden.add(REFER_NAV_ITEM.href);
   else hidden.add(PAPERWORK_NAV_ITEM.href);
+  if (!flags["education-taskboard"]) hidden.add(EDUCATION_TASKBOARD_HREF);
   return REGROUPED_AREAS.map((a) =>
-    a.key === "projects" || a.key === "core" ? { ...a, subtabs: a.subtabs.filter((t) => !hidden.has(t.href)) } : a,
+    a.key === "projects" || a.key === "core" || a.key === "education" ? { ...a, subtabs: a.subtabs.filter((t) => !hidden.has(t.href)) } : a,
   );
 }
 

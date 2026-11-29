@@ -57,6 +57,29 @@ test.describe('education taskboard', () => {
     await expect(page.getByText("Only this week's done tasks show here.")).toBeVisible();
   });
 
+  test('the Everyone / Just me switch sits in the top row on the week view only', async ({ page, loginAs }) => {
+    await loginAs({ daliEmail: 'admin@dali.dartmouth.edu' });
+    await expect(async () => {
+      await page.goto(`/education/taskboard?period=${periodId}&week=3`);
+      await expect(page.getByRole('radio', { name: 'Week' })).toBeVisible({ timeout: 3_000 });
+    }).toPass({ timeout: 30_000 });
+
+    const whose = page.getByRole('radiogroup', { name: 'Whose tasks' });
+    const add = page.getByRole('button', { name: 'Add', exact: true });
+    await expect(whose).toBeVisible();
+    const [w, a] = [await whose.boundingBox(), await add.boundingBox()];
+    expect(Math.abs(w!.y + w!.height / 2 - (a!.y + a!.height / 2))).toBeLessThan(4);
+
+    await page.goto(`/education/taskboard?zoom=term&period=${periodId}&week=3`);
+    await expect(page.getByText('E2E milestone')).toBeVisible();
+    await expect(whose).toHaveCount(0);
+    await expect(page.getByText('E2E term', { exact: true })).toHaveCount(1);
+
+    await page.goto(`/education/taskboard?zoom=year`);
+    await expect(page.getByText('Terms, interims and their milestones')).toBeVisible();
+    await expect(whose).toHaveCount(0);
+  });
+
   test('Core creates a milestone and sees it on the term view', async ({ page, loginAs }) => {
     await loginAs({ daliEmail: 'admin@dali.dartmouth.edu' });
     await expect(async () => {

@@ -2415,3 +2415,20 @@ html:root .font-heading.text-\[32px\] {
 @media (prefers-reduced-motion: reduce) {
   .opp-block-drop { animation: none; }
 }
+
+@keyframes taskboard-panel-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.taskboard-panel-content {
+  animation: taskboard-panel-fade 220ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .taskboard-panel-content {
+    animation: none;
+  }
+}
