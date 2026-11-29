@@ -4,8 +4,9 @@ import { currentTerm } from "~/lib/roles";
 import { fullName } from "~/lib/display";
 import { currentSprintBand } from "~/projects/lib/task-board";
 import { DAY } from "~/projects/lib/timeline-days";
+import { resolveTermCodes, type ResolvedTerm } from "./term-codes";
 
-type Input = { projectId: string; terms?: string[] };
+type Input = { projectId: string; terms?: string[]; allTerms?: boolean };
 
 export class ProjectNotFoundError extends Error {
   status = 404;
@@ -21,7 +22,7 @@ type RosterRow = {
   domain: { displayName: string };
 };
 
-function rosterEntry(a: RosterRow) {
+export function rosterEntry(a: RosterRow) {
   return { userId: a.user.id, name: fullName(a.user), domain: a.domain.displayName, level: a.level };
 }
 
@@ -55,7 +56,8 @@ export async function runGetProjectOverview(input: Input) {
   });
   if (!project) throw new ProjectNotFoundError(input.projectId);
 
-  const requestedTerms = [...new Set(input.terms ?? [])];
+  const requestedTerms: ResolvedTerm[] = input.terms?.length ? await resolveTermCodes(input.terms) : [];
+  const wantsRosters = input.allTerms || requestedTerms.length > 0;
   const [currentAssignments, openEpic, taskCounts, pastAssignments] = await Promise.all([
     termId
       ? prisma.projectAssignment.findMany({
@@ -80,13 +82,21 @@ export async function runGetProjectOverview(input: Input) {
       where: { projectId: input.projectId },
       _count: { _all: true },
     }),
-    requestedTerms.length
+    wantsRosters
       ? prisma.projectAssignment.findMany({
-          where: { projectId: input.projectId, term: { code: { in: requestedTerms } } },
-          orderBy: [{ level: "asc" }, { user: { lastName: "asc" } }],
+          where: {
+            projectId: input.projectId,
+            ...(input.allTerms ? {} : { termId: { in: requestedTerms.map((t) => t.id) } }),
+          },
+          orderBy: [
+            { level: "asc" },
+            { user: { lastName: "asc" } },
+            { user: { firstName: "asc" } },
+            { userId: "asc" },
+          ],
           select: {
             level: true,
-            term: { select: { code: true } },
+            term: { select: { code: true, sortKey: true } },
             user: { select: { id: true, firstName: true, lastName: true } },
             domain: { select: { id: true, displayName: true } },
           },
@@ -140,13 +150,14 @@ export async function runGetProjectOverview(input: Input) {
       name: p.partnerOrg.name,
     })),
     currentTermRoster: currentAssignments.map(rosterEntry),
-    ...(requestedTerms.length
+    ...(wantsRosters
       ? {
           rostersByTerm: Object.fromEntries(
-            requestedTerms.map((code) => [
-              code,
-              pastAssignments.filter((a) => a.term.code === code).map(rosterEntry),
-            ]),
+            (input.allTerms ? [...sortedTerms, ...pastAssignments.map((a) => a.term)] : requestedTerms)
+              .sort((a, b) => a.sortKey - b.sortKey)
+              .map((t) => t.code)
+              .filter((code, i, codes) => codes.indexOf(code) === i)
+              .map((code) => [code, pastAssignments.filter((a) => a.term.code === code).map(rosterEntry)]),
           ),
         }
       : {}),
