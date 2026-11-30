@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { logError, prismaMock, listCreds, getCreds, neonMock, flyMock } = vi.hoisted(() => ({
   logError: vi.fn(),
@@ -310,7 +310,16 @@ describe("adoptOrgSnapshot", () => {
 });
 
 describe("refreshProjectInfra", () => {
+  afterEach(() => vi.useRealTimers());
+
+  const dailyFrom = async () => {
+    await vi.waitFor(() => expect(calls().some((c) => c.granularity === "daily")).toBe(true));
+    return calls().find((c) => c.granularity === "daily")!.from;
+  };
+
   it("adopts the org's sweep, then sweeps the project with a full daily window", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-15T12:00:00Z"));
     getCreds.mockResolvedValue(creds("p1", ["np-a"]));
     prismaMock.infraSnapshot.findMany.mockResolvedValue([
       { projectId: "p2", payload: inventory("org-dali-1") },
@@ -318,9 +327,16 @@ describe("refreshProjectInfra", () => {
     await refreshProjectInfra("p1");
     expect(prismaMock.infraSnapshot.create.mock.calls[0][0].data.projectId).toBe("p1");
     await vi.waitFor(() => expect(neonMock.getNeonInventory).toHaveBeenCalledWith("org-dali-1"));
-    await vi.waitFor(() => expect(calls().some((c) => c.granularity === "daily")).toBe(true));
-    const daily = calls().find((c) => c.granularity === "daily")!;
-    expect(new Date(daily.from).getUTCDate()).toBe(1);
+    expect(await dailyFrom()).toBe("2026-10-01T00:00:00.000Z");
+  });
+
+  it("starts the daily window at Neon's 60-day limit when last month's 1st is older", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-30T12:00:00Z"));
+    getCreds.mockResolvedValue(creds("p1", ["np-a"]));
+    prismaMock.infraSnapshot.findMany.mockResolvedValue([]);
+    await refreshProjectInfra("p1");
+    expect(await dailyFrom()).toBe("2026-10-02T00:00:00.000Z");
   });
 
   it("does nothing when the sweep is off", async () => {
