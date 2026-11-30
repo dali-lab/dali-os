@@ -51,6 +51,13 @@ const button = (label: string) =>
   [...container.querySelectorAll("button")].find((b) => b.textContent === label) as HTMLButtonElement | undefined;
 
 describe("EligibilityRow", () => {
+  it("hides the level controls on your own profile, even for Core", async () => {
+    await mount("P2", true, { isSelf: true });
+    expect(button("Promote")).toBeUndefined();
+    expect(button("Demote")).toBeUndefined();
+    expect(button("Remove")).toBeUndefined();
+  });
+
   it("shows the level with promote, demote and remove buttons for Core", async () => {
     await mount("P2");
     expect(container.textContent).toContain("P2");

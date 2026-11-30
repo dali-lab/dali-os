@@ -281,7 +281,7 @@ export function MemberProfileView({
         {tab === "profile" && (
           <div className="grid grid-cols-1 gap-4 xl:flex-1 xl:grid-cols-2 xl:grid-rows-[minmax(0,1fr)_auto]">
             <div className="flex flex-col gap-4">
-              <MoreAboutCard member={member} onAdd={canEdit ? () => setEditingAbout(true) : undefined} />
+              <MoreAboutCard member={member} canEdit={canEdit} />
               <WorkExperienceCard
                 memberId={member.id}
                 experiences={member.workExperiences}
@@ -297,6 +297,7 @@ export function MemberProfileView({
               eligibilities={member.domainEligibilities}
               allDomains={allDomains}
               canManage={canManageEligibility}
+              isSelf={isSelf}
               allowedLevels={allowedLevels}
             />
             <div className="xl:col-span-2">
@@ -686,34 +687,80 @@ const EDITOR_FIELDS = new Set([...ABOUT_FIELDS, ...CONTACT_FIELDS]);
 
 export function moreAboutRows(member: ProfileMember, includeEmpty = false) {
   return [
-    { label: "NetID", value: member.netId },
-    { label: "Hometown", value: member.hometown },
-    { label: "Birthday", value: formatBirthday(member.birthday) },
-    { label: "Dietary", value: member.dietaryRestrictions },
+    { field: "netId", label: "NetID", value: member.netId },
+    { field: "hometown", label: "Hometown", value: member.hometown },
+    { field: "birthday", label: "Birthday", value: formatBirthday(member.birthday) },
+    { field: "dietaryRestrictions", label: "Dietary", value: member.dietaryRestrictions },
   ].filter((r) => includeEmpty || Boolean(r.value));
 }
 
-function MoreAboutCard({ member, onAdd }: { member: ProfileMember; onAdd?: () => void }) {
-  const rows = moreAboutRows(member, !!onAdd);
+function MoreAboutCard({ member, canEdit }: { member: ProfileMember; canEdit: boolean }) {
+  const rows = moreAboutRows(member, canEdit);
+  const [adding, setAdding] = useState<string | null>(null);
   if (rows.length === 0) return null;
   return (
     <article className="flex flex-1 flex-col overflow-hidden rounded-3xl bg-os-bg">
       <CardHeader title={`More about ${member.firstName}`} />
       <dl className="flex flex-1 flex-col justify-evenly px-6 pb-3">
         {rows.map((r) => (
-          <div key={`${r.label}-${r.value ?? ""}`} className="flex items-center justify-between gap-4 border-b border-os-container/60 py-3 text-sm leading-[18px] last:border-b-0">
-            <dt className="text-os-grey">{r.label}</dt>
-            <dd className="min-w-0 break-all text-right text-foreground">
-              {r.value ?? (
-                <button type="button" onClick={onAdd} className="font-semibold text-os-accent hover:underline">
-                  + Add
-                </button>
-              )}
+          <div key={r.field} className="flex min-h-[45px] items-center justify-between gap-4 border-b border-os-container/60 py-3 text-sm leading-[18px] last:border-b-0">
+            <dt className="shrink-0 text-os-grey">{r.label}</dt>
+            <dd className="flex min-w-0 justify-end break-all text-right text-foreground">
+              {r.value ??
+                (adding === r.field ? (
+                  <InlineFieldEditor member={member} field={r.field} label={r.label} onDone={() => setAdding(null)} />
+                ) : (
+                  <button type="button" onClick={() => setAdding(r.field)} className="font-semibold text-os-accent hover:underline">
+                    + Add
+                  </button>
+                ))}
             </dd>
           </div>
         ))}
       </dl>
     </article>
+  );
+}
+
+export function InlineFieldEditor({
+  member,
+  field,
+  label,
+  onDone,
+}: {
+  member: ProfileMember;
+  field: string;
+  label: string;
+  onDone: () => void;
+}) {
+  const fetcher = useFetcher();
+  const { formClass } = useOsChrome();
+  const busy = fetcher.state !== "idle";
+  const submitted = useRef(false);
+  useEffect(() => {
+    if (submitted.current && fetcher.state === "idle") onDone();
+  }, [fetcher.state, onDone]);
+  return (
+    <fetcher.Form
+      method="post"
+      onSubmit={() => (submitted.current = true)}
+      onKeyDown={(e) => e.key === "Escape" && onDone()}
+      className={cn(formClass, "flex min-w-0 items-center gap-1.5")}
+    >
+      <input type="hidden" name="intent" value="profile" />
+      <PersonalHiddenFields member={member} exclude={new Set([field])} />
+      {field === "birthday" ? (
+        <DateField mode="date" name="birthday" defaultValue="" ariaLabel={label} className="w-40" />
+      ) : (
+        <input name={field} type="text" aria-label={label} autoFocus className="w-40 min-w-0" />
+      )}
+      <Button type="button" variant="secondary" size="xs" onClick={onDone} disabled={busy}>
+        Cancel
+      </Button>
+      <Button type="submit" size="xs" disabled={busy} className="!bg-foreground !text-os-bg hover:!opacity-90">
+        Save
+      </Button>
+    </fetcher.Form>
   );
 }
 
@@ -724,9 +771,11 @@ function DomainsCard({
   eligibilities,
   allDomains,
   canManage,
+  isSelf = false,
   allowedLevels,
 }: {
   memberName: string;
+  isSelf?: boolean;
   levelUpRequest: LevelUpRequest | null;
   roleLabels?: string[];
   eligibilities: ProfileMember["domainEligibilities"];
@@ -759,6 +808,7 @@ function DomainsCard({
             key={e.id}
             eligibility={e}
             canManage={canManage}
+            isSelf={isSelf}
             allowedLevels={allowedLevels}
             request={e.id === requestedOn ? levelUpRequest ?? undefined : undefined}
             memberName={memberName}
@@ -1243,9 +1293,13 @@ export function EligibilityRow({
   allowedLevels,
   request,
   memberName = "",
+  isSelf = false,
 }: {
   eligibility: ProfileMember["domainEligibilities"][number];
   canManage: boolean;
+  /** Your own profile: the level controls are Core's, shown only when
+   *  looking at someone else. */
+  isSelf?: boolean;
   allowedLevels: readonly Level[];
   request?: LevelUpRequest;
   memberName?: string;
@@ -1275,7 +1329,7 @@ export function EligibilityRow({
           to={next}
           prev={prev}
           busy={setFetcher.state !== "idle"}
-          canDecide={canManage}
+          canDecide={canManage && !isSelf}
           onClose={() => setViewing(false)}
           onSet={(level) => {
             setLevel(level);
@@ -1321,7 +1375,7 @@ export function EligibilityRow({
           ),
         )}
       </div>
-      {canManage && (
+      {canManage && !isSelf && (
         <div className="flex items-center gap-1 border-t border-os-container pt-2">
           <Button
             variant="secondary"

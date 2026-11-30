@@ -6,8 +6,8 @@ const member = { netId: "f00abcd", hometown: null, birthday: null, dietaryRestri
 describe("moreAboutRows", () => {
   it("lists only the filled fields to someone who can't edit", () => {
     expect(moreAboutRows(member)).toEqual([
-      { label: "NetID", value: "f00abcd" },
-      { label: "Dietary", value: "Vegetarian" },
+      { field: "netId", label: "NetID", value: "f00abcd" },
+      { field: "dietaryRestrictions", label: "Dietary", value: "Vegetarian" },
     ]);
   });
 

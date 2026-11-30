@@ -1,6 +1,8 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, useFetcher } from "react-router";
 import { ArrowRight, Bell } from "lucide-react";
+import { Modal, ModalHeader } from "~/components/Modal";
+import { modalCardClass } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import type { HistoryEvent, HistoryGroup } from "~/members/lib/activity-history";
 import type { ProfilePageData } from "~/members/lib/profile-page.server";
@@ -20,10 +22,16 @@ export function standingItems(compliance: Compliance, isSelf: boolean): Standing
     done: f.submitted,
     title: f.slotLabel,
     note: f.submitted && f.submittedAt ? `Submitted ${shortDate(f.submittedAt)}` : f.submitted ? "Submitted" : "Not submitted",
+    // The member only needs a way in while it's still open; Core gets the
+    // answers in a popup.
     action: isSelf ? (
-      <a href={f.fillLink} className="text-[13px] font-bold text-os-accent underline underline-offset-2">
-        {f.submitted ? "View" : "Fill out"}
-      </a>
+      f.submitted ? null : (
+        <a href={f.fillLink} className="text-[13px] font-bold text-os-accent underline underline-offset-2">
+          Fill out
+        </a>
+      )
+    ) : f.response ? (
+      <ResponseButton form={f} />
     ) : null,
   }));
   if (compliance.ce) {
@@ -47,6 +55,47 @@ export function standingItems(compliance: Compliance, isSelf: boolean): Standing
     });
   }
   return items;
+}
+
+type StaffingForm = Compliance["staffingForms"][number];
+
+function ResponseButton({ form }: { form: StaffingForm }) {
+  const [open, setOpen] = useState(false);
+  const response = form.response!;
+  const titleId = `response-${form.slot}-title`;
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="text-[13px] font-bold text-os-accent underline underline-offset-2"
+      >
+        View
+      </button>
+      <Modal open={open} onClose={() => setOpen(false)} labelledBy={titleId} containerClassName={modalCardClass("max-w-[480px]")}>
+        <ModalHeader titleId={titleId} title={form.slotLabel} onClose={() => setOpen(false)} />
+        <div className="flex flex-col gap-4">
+          {form.submittedAt && (
+            <span className="text-[13px] text-os-grey">Submitted {shortDate(form.submittedAt)}</span>
+          )}
+          <dl className="flex flex-col">
+            {response.answers.map((a, i) => (
+              <div key={i} className="flex flex-col gap-1 border-b border-os-container/60 py-3 last:border-b-0">
+                <dt className="text-[13px] font-bold text-os-grey">{a.label}</dt>
+                <dd className={cn("whitespace-pre-line text-[15px] leading-[22px]", a.value ? "text-foreground" : "text-os-muted")}>
+                  {a.value || "No answer"}
+                </dd>
+              </div>
+            ))}
+            {response.answers.length === 0 && <p className="text-sm italic text-os-muted">No answers recorded</p>}
+          </dl>
+          <Link to={response.detailHref} className="text-sm font-semibold text-os-accent underline underline-offset-2">
+            Open in Core
+          </Link>
+        </div>
+      </Modal>
+    </>
+  );
 }
 
 function NudgeButton() {

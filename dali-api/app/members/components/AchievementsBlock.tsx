@@ -137,7 +137,7 @@ export function AchievementsBlock({
     return () => ro.disconnect();
   }, [shown.length]);
   return (
-    <section className="flex flex-col gap-3 rounded-3xl bg-os-bg px-6 py-5">
+    <section className="flex flex-col gap-3 px-6 py-2">
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="text-lg font-extrabold leading-6 text-foreground">Achievements</h2>
         <div className="flex items-baseline gap-3">

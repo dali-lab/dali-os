@@ -41,10 +41,34 @@ describe("StandingCard", () => {
     expect(text).toContain("0 of 1 courses");
   });
 
-  it("gives the member links to their forms and to courses", () => {
+  it("gives the member a link only to forms still open, and to courses", () => {
     const items = standingItems(compliance as never, true);
     expect(items.map((i) => i.key)).toEqual(["intent", "bids", "ce"]);
-    expect(items.every((i) => i.action !== null)).toBe(true);
+    expect(items.map((i) => i.action !== null)).toEqual([false, true, true]);
+  });
+
+  it("lets Core open a submitted response in a popup", async () => {
+    const withResponse = {
+      ce: null,
+      agreements: [],
+      staffingForms: [
+        {
+          slot: "intent-to-work",
+          slotLabel: "Intent to Work",
+          formName: "Intent",
+          fillLink: "/forms/fill/a",
+          submitted: true,
+          submittedAt: "2026-10-28T12:00:00Z",
+          response: { answers: [{ label: "Hours per week", value: "10" }], detailHref: "/core/intent-to-work/u1" },
+        },
+      ],
+    } as never;
+    await render(createElement(StandingCard, { compliance: withResponse, isSelf: false, termCode: "26S" }));
+    const view = [...container.querySelectorAll("button")].find((b) => b.textContent === "View")!;
+    await act(async () => view.click());
+    const dialog = document.body.textContent ?? "";
+    expect(dialog).toContain("Hours per week");
+    expect(dialog).toContain("Open in Core");
   });
 
   it("gives Core no form links, and a Nudge for missing CE credit", async () => {

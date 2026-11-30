@@ -1,6 +1,19 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/projects/lib/submission-view.server", () => ({
+  buildSubmissionView: vi.fn(async () => ({
+    rows: [
+      {
+        submissionId: "s1",
+        detailFields: [
+          { key: "q1", label: "Hours per week", value: "10", source: "question", mapped: true },
+          { key: "submitter", label: "Submitter", value: "Mira", source: "builtin", mapped: true },
+        ],
+      },
+    ],
+  })),
+}));
 
 import { prisma } from "~/lib/db.server";
 import { listMemberStaffingForms } from "~/projects/lib/member-staffing.server";
@@ -137,5 +150,22 @@ describe("listMemberStaffingForms", () => {
         where: expect.objectContaining({ userId: "u-me", slot: "intent-to-work" }),
       }),
     );
+  });
+
+  it("attaches the answers and Core link only when asked", async () => {
+    mockPrisma.staffingCycleFormBinding.findFirst.mockImplementation(
+      ({ where }: any) =>
+        where.slot === "intent-to-work" ? { ...bindingRow({}), form: { ...bindingRow({}).form, id: "f1" } } : null,
+    );
+    mockPrisma.formSubmission.findFirst.mockResolvedValue({ createdAt: new Date("2026-10-28T12:00:00Z") });
+
+    const plain = await listMemberStaffingForms("u1");
+    expect(plain[0].response).toBeUndefined();
+
+    const [withAnswers] = await listMemberStaffingForms("u1", { withResponses: true });
+    expect(withAnswers.response).toEqual({
+      answers: [{ label: "Hours per week", value: "10" }],
+      detailHref: "/core/intent-to-work/u1",
+    });
   });
 });

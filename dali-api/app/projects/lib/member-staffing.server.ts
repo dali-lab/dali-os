@@ -1,5 +1,6 @@
 import { prisma } from "~/lib/db.server";
 import { SLOTS, type Slot } from "./form-slots";
+import { buildSubmissionView } from "./submission-view.server";
 
 // The member-facing view of the open staffing round's forms. Mirrors what a
 // member would otherwise only ever see as an ephemeral My Tasks tile: each
@@ -22,10 +23,18 @@ export type MemberStaffingForm = {
   fillLink: string; // /forms/fill/:token (same link as the My Tasks tile)
   submitted: boolean;
   submittedAt: string | null;
+  /** The member's answers, only when the caller asked for them (Core viewing
+   *  someone else's profile). */
+  response?: {
+    answers: Array<{ label: string; value: string }>;
+    /** The Core page for this one response. */
+    detailHref: string;
+  };
 };
 
 export async function listMemberStaffingForms(
   userId: string,
+  { withResponses = false }: { withResponses?: boolean } = {},
 ): Promise<MemberStaffingForm[]> {
   const out: MemberStaffingForm[] = [];
   for (const slot of Object.keys(SLOTS) as Slot[]) {
@@ -39,7 +48,7 @@ export async function listMemberStaffingForms(
       orderBy: { updatedAt: "desc" },
       select: {
         staffingCycleId: true,
-        form: { select: { name: true, publicToken: true } },
+        form: { select: { id: true, name: true, publicToken: true } },
       },
     });
     if (!binding?.form.publicToken) continue;
@@ -54,14 +63,32 @@ export async function listMemberStaffingForms(
       select: { createdAt: true },
     });
 
-    out.push({
+    const item: MemberStaffingForm = {
       slot,
       slotLabel: SLOTS[slot],
       formName: binding.form.name,
       fillLink: `/forms/fill/${binding.form.publicToken}`,
       submitted: last !== null,
       submittedAt: last?.createdAt.toISOString() ?? null,
-    });
+    };
+    if (withResponses && last) {
+      const view = await buildSubmissionView({
+        cycleIds: [binding.staffingCycleId],
+        slot,
+        formId: binding.form.id,
+        userId,
+      });
+      const row = view.rows[0];
+      if (row) {
+        item.response = {
+          answers: row.detailFields
+            .filter((f) => f.source === "question")
+            .map((f) => ({ label: f.label, value: f.value })),
+          detailHref: `/core/${slot}/${userId}`,
+        };
+      }
+    }
+    out.push(item);
   }
   return out;
 }

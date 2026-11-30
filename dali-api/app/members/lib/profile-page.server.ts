@@ -348,6 +348,7 @@ async function loadCompliance(
   targetId: string,
   term: { id: string; code: string } | null,
   isStaff: boolean,
+  withResponses = false,
 ): Promise<NonNullable<ProfilePageData["compliance"]>> {
   const [staffedThisTerm, signed, staffingForms] = await Promise.all([
     term
@@ -357,7 +358,7 @@ async function loadCompliance(
         })
       : Promise.resolve(null),
     listMySignedDocuments(targetId),
-    listMemberStaffingForms(targetId),
+    listMemberStaffingForms(targetId, { withResponses }),
   ]);
   // Full-time staff are exempt from the student checklist, so they get no CE
   // line even when staffed.
@@ -539,7 +540,7 @@ export async function loadProfilePage({
     isSelf && !hideNotes ? listSharedWithMe(viewerId) : Promise.resolve([]),
     achievementsForMember(targetId),
     favoritePageIds(viewerId),
-    canSeeCompliance ? loadCompliance(targetId, term, roles.isStaff) : null,
+    canSeeCompliance ? loadCompliance(targetId, term, roles.isStaff, canManageEligibility && !isSelf) : null,
     canSeeEducation ? getEducationProfile(targetId) : null,
     isSelf ? false : hasOutgoingCoffeeChat(viewerId, targetId),
     isSelf ? false : hasOutgoingCoffeeChat(viewerId, targetId, "ResumeReview"),

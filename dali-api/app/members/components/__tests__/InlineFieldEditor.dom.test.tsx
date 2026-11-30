@@ -1,0 +1,67 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { createRoutesStub } from "react-router";
+import { InlineFieldEditor } from "~/members/components/MemberProfileView";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const member = {
+  firstName: "Mira",
+  lastName: "Chen",
+  hometown: null,
+  netId: "f00abcd",
+  dietaryRestrictions: "Vegetarian",
+  birthday: null,
+} as never;
+
+let container: HTMLDivElement;
+let root: Root;
+afterEach(() => {
+  act(() => root.unmount());
+  container.remove();
+});
+
+async function mount(onDone = vi.fn()) {
+  const posted: FormData[] = [];
+  const Stub = createRoutesStub([
+    {
+      path: "/",
+      action: async ({ request }) => {
+        posted.push(await request.formData());
+        return null;
+      },
+      Component: () => createElement(InlineFieldEditor, { member, field: "hometown", label: "Hometown", onDone }),
+    },
+  ]);
+  container = document.createElement("div");
+  document.body.appendChild(container);
+  root = createRoot(container);
+  await act(async () => root.render(createElement(Stub, { initialEntries: ["/"] })));
+  return { posted, onDone };
+}
+
+describe("InlineFieldEditor", () => {
+  it("saves just that field and keeps every other value as it was", async () => {
+    const { posted, onDone } = await mount();
+    const input = container.querySelector<HTMLInputElement>('input[name="hometown"]:not([type="hidden"])')!;
+    expect(input).not.toBeNull();
+    input.value = "Seattle";
+    await act(async () => container.querySelector("form")!.requestSubmit());
+    expect(posted).toHaveLength(1);
+    expect(posted[0].getAll("hometown")).toEqual(["Seattle"]);
+    expect(posted[0].get("intent")).toBe("profile");
+    expect(posted[0].get("netId")).toBe("f00abcd");
+    expect(posted[0].get("dietaryRestrictions")).toBe("Vegetarian");
+    expect(onDone).toHaveBeenCalled();
+  });
+
+  it("closes without saving on Cancel", async () => {
+    const { posted, onDone } = await mount();
+    const cancel = [...container.querySelectorAll("button")].find((b) => b.textContent === "Cancel")!;
+    await act(async () => cancel.click());
+    expect(onDone).toHaveBeenCalled();
+    expect(posted).toHaveLength(0);
+  });
+});
