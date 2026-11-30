@@ -764,7 +764,7 @@ export function InlineFieldEditor({
   );
 }
 
-function DomainsCard({
+export function DomainsCard({
   memberName,
   levelUpRequest,
   roleLabels = [],
@@ -785,6 +785,7 @@ function DomainsCard({
 }) {
   const assignedDomainIds = new Set(eligibilities.map((e) => e.domain.id));
   const available = allDomains.filter((d) => !assignedDomainIds.has(d.id));
+  const canAdd = canManage && !isSelf;
   const requestedOn = levelUpRequest ? eligibilities.find((e) => e.level !== "P3")?.id : undefined;
 
   return (
@@ -798,7 +799,7 @@ function DomainsCard({
             <span className="text-sm font-medium text-foreground">{r}</span>
           </div>
         ))}
-        {eligibilities.length === 0 && !canManage && (
+        {eligibilities.length === 0 && !canAdd && (
           <p className="text-sm text-os-muted italic">
             No domain eligibilities yet.
           </p>
@@ -814,10 +815,10 @@ function DomainsCard({
             memberName={memberName}
           />
         ))}
-        {canManage && available.length > 0 && (
+        {canAdd && available.length > 0 && (
           <AddEligibility domains={available} allowedLevels={allowedLevels} />
         )}
-        {canManage &&
+        {canAdd &&
           available.length === 0 &&
           eligibilities.length === allDomains.length && (
             <p className="text-xs text-os-muted">

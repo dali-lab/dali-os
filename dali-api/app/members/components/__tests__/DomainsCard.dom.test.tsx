@@ -1,0 +1,58 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it } from "vitest";
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { createRoutesStub } from "react-router";
+import { DialogProvider } from "~/components/ui/dialog";
+import { DomainsCard } from "~/members/components/MemberProfileView";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+let container: HTMLDivElement;
+let root: Root;
+afterEach(() => {
+  act(() => root.unmount());
+  container.remove();
+});
+
+async function mount(isSelf: boolean) {
+  const Stub = createRoutesStub([
+    {
+      path: "/",
+      Component: () =>
+        createElement(
+          DialogProvider,
+          null,
+          createElement(DomainsCard, {
+            memberName: "Admin User",
+            levelUpRequest: null,
+            eligibilities: [{ id: "e1", level: "P1", domain: { id: "d1", displayName: "Engineering" } }] as never,
+            allDomains: [
+              { id: "d1", displayName: "Engineering" },
+              { id: "d2", displayName: "Design" },
+            ],
+            canManage: true,
+            isSelf,
+            allowedLevels: ["P1", "P2", "P3"],
+          }),
+        ),
+    },
+  ]);
+  container = document.createElement("div");
+  document.body.appendChild(container);
+  root = createRoot(container);
+  await act(async () => root.render(createElement(Stub, { initialEntries: ["/"] })));
+}
+
+describe("DomainsCard", () => {
+  it("lets Core add a role on someone else's profile", async () => {
+    await mount(false);
+    expect(container.textContent).toContain("Add role");
+  });
+
+  it("hides Add role on your own profile, even for Core", async () => {
+    await mount(true);
+    expect(container.textContent).not.toContain("Add role");
+    expect(container.textContent).toContain("Engineering");
+  });
+});
