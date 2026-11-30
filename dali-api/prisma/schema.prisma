@@ -4906,6 +4906,11 @@ model EducationOffering {
   closedOutById String?
   closedOutBy   User?     @relation("EducationOfferingClosedOutBy", fields: [closedOutById], references: [id])
 
+  // Optional 1:1 paired journey: the offering's self-paced curriculum. The
+  // journey stays its own record and can outlive the pairing.
+  journeyId String?            @unique
+  journey   OnboardingJourney? @relation(fields: [journeyId], references: [id], onDelete: SetNull)
+
   instructors          InstructorAssignment[]
   sessions             EducationSession[]
   applications         EducationApplication[]
@@ -8193,18 +8198,41 @@ model OnboardingJourney {
   domainId    String
   // JourneyContent (app/journeys/lib/types.ts). Editors write `draft`; learners
   // only ever read `published`, which stays null until the first publish.
+  // Publishing snapshots the content into a OnboardingJourneyVersion row;
+  // editing is only allowed while `published` is null (unpublish first).
   draft       Json
   published   Json?
   publishedAt DateTime?
   createdById String?
+  // A journey paired to an offering is only reachable through that offering
+  // until this is set (an instructor listing it under its domain in Journeys).
+  publicizedAt DateTime?
 
   domain        Domain                          @relation(fields: [domainId], references: [id])
   createdBy     User?                           @relation(fields: [createdById], references: [id], onDelete: SetNull)
   collaborators OnboardingJourneyCollaborator[]
   progress      OnboardingJourneyProgress[]
   submissions   OnboardingLabSubmission[]
+  versions      OnboardingJourneyVersion[]
+  offering      EducationOffering?
 
   @@index([domainId])
+}
+
+// An immutable snapshot of a journey's published content. Created on publish;
+// learners who started before an unpublish stay pinned to the snapshot they
+// were on until they choose to move to the latest version.
+model OnboardingJourneyVersion {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  journeyId String
+  number    Int
+  content   Json
+
+  journey  OnboardingJourney           @relation(fields: [journeyId], references: [id], onDelete: Cascade)
+  progress OnboardingJourneyProgress[]
+
+  @@unique([journeyId, number])
 }
 
 model OnboardingJourneyCollaborator {
@@ -8230,9 +8258,13 @@ model OnboardingJourneyProgress {
   // Finished module ids, plus "<moduleId>#lab" / "<moduleId>#quiz" for a
   // module's finished activities. The row existing at all means "started".
   completed String[] @default([])
+  // Null = the learner follows the live published content. Set on unpublish to
+  // pin them to the snapshot they were on; cleared when they adopt the latest.
+  versionId String?
 
-  journey OnboardingJourney @relation(fields: [journeyId], references: [id], onDelete: Cascade)
-  user    User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  journey OnboardingJourney         @relation(fields: [journeyId], references: [id], onDelete: Cascade)
+  user    User                      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  version OnboardingJourneyVersion? @relation(fields: [versionId], references: [id], onDelete: SetNull)
 
   @@unique([journeyId, userId])
   @@index([userId])

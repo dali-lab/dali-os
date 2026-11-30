@@ -22,6 +22,7 @@ import { Check, ChevronRight, FileText, Paperclip, Users } from "lucide-react";
 // the surrounding route's action.
 
 export type HubData = {
+  journey: { id: string; href: string; title: string; done: number; total: number; started: boolean } | null;
   offering: { id: string; title: string; descriptionHtml: string };
   instructors: { id: string; name: string; photoUrl: string | null }[];
   classmates: { id: string; name: string; photoUrl: string | null; isMe: boolean }[];
@@ -171,6 +172,22 @@ export function CourseHub({
 
       {tab === "overview" && (
         <div className="flex flex-col gap-5">
+          {data.journey && !basePath.startsWith("/portal") && (
+            <section className="flex flex-wrap items-center justify-between gap-4 rounded-os-card bg-os-card px-5 py-4">
+              <div className="min-w-0">
+                <p className="text-xs font-semibold uppercase tracking-widest text-os-grey">Course journey</p>
+                <p className="mt-1 truncate font-heading text-[17px] font-semibold text-foreground">{data.journey.title}</p>
+                {data.journey.total > 0 && (
+                  <p className="mt-1 text-xs text-os-grey">
+                    {data.journey.done} of {data.journey.total} modules complete
+                  </p>
+                )}
+              </div>
+              <Link to={data.journey.href} className={cn(buttonClasses("primary", "sm"), "shrink-0")}>
+                {data.journey.started ? "Continue journey" : "Start journey"}
+              </Link>
+            </section>
+          )}
           {data.myCertificateId && (
             <section className="flex items-center justify-between gap-4 rounded-os-card bg-os-accent/10 px-5 py-4">
               <p className="text-sm text-foreground">

@@ -17,6 +17,7 @@ import { upsertStudentNote } from "~/education/lib/student-notes.server";
 import { bindOfferingCertificateTemplate } from "~/education/lib/certificate-templates.server";
 import { closeOutOffering, reopenOffering, previewCloseOut } from "~/education/lib/certificates.server";
 import { setFormBinding } from "~/education/lib/feedback.server";
+import { pairJourney, setJourneyPublicized, unpairJourney } from "~/education/lib/journey-link.server";
 import type {
   AttendanceStatus,
   EduApplicationStatus,
@@ -335,6 +336,21 @@ const saveAttendanceHandler: ManageContentHandler = async ({ formData, offeringI
   return "error" in result ? fail(result) : { ok: true };
 };
 
+const pairJourneyHandler: ManageContentHandler = async ({ formData, offeringId }) => {
+  const result = await pairJourney(offeringId, String(formData.get("journeyId") ?? ""));
+  return "error" in result ? fail(result) : { ok: true };
+};
+
+const unpairJourneyHandler: ManageContentHandler = async ({ offeringId }) => {
+  const result = await unpairJourney(offeringId);
+  return "error" in result ? fail(result) : { ok: true };
+};
+
+const setJourneyPublicizedHandler: ManageContentHandler = async ({ formData, offeringId }) => {
+  const result = await setJourneyPublicized(offeringId, formData.get("publicized") === "1");
+  return "error" in result ? fail(result) : { ok: true };
+};
+
 export const MANAGE_CONTENT_ACTIONS = {
   "decide-application": decideApplicationHandler,
   "approve-all-pending": approveAllPendingHandler,
@@ -361,6 +377,9 @@ export const MANAGE_CONTENT_ACTIONS = {
   "reopen-offering": reopenOfferingHandler,
   "save-student-note": saveStudentNoteHandler,
   "save-attendance": saveAttendanceHandler,
+  "pair-journey": pairJourneyHandler,
+  "unpair-journey": unpairJourneyHandler,
+  "set-journey-publicized": setJourneyPublicizedHandler,
 } satisfies Record<string, ManageContentHandler>;
 
 export type ManageContentIntent = keyof typeof MANAGE_CONTENT_ACTIONS;

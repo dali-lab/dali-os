@@ -30,6 +30,8 @@ export function DetailsTab({ data }: { data: ManageOfferingLoaderData }) {
     publishedForms,
     userName,
     isCore: core,
+    journey,
+    pairableJourneys,
   } = data;
   const confirmSubmit = useConfirmSubmit();
   return (
@@ -52,6 +54,61 @@ export function DetailsTab({ data }: { data: ManageOfferingLoaderData }) {
               </p>
             </ManageSection>
           )}
+
+          <ManageSection
+            title="Journey"
+            description="A self-paced journey paired with this course. Students see it on the course hub."
+          >
+            {journey ? (
+              <div className="flex flex-col gap-4">
+                <div className={WELL_ROW_CLASS}>
+                  <span className="min-w-0 text-sm text-foreground">
+                    <span className="block truncate font-medium">{journey.title}</span>
+                    <span className="block text-xs text-os-muted">
+                      {journey.domainName} · {journey.isPublished ? "Published" : "Not published"} ·{" "}
+                      {journey.publicized ? "Listed in Journeys" : "Only in this course"}
+                    </span>
+                  </span>
+                  <span className="flex shrink-0 items-center gap-2">
+                    <Link to={`/journeys/${journey.domainSlug}/${journey.id}`} className={buttonClasses("secondary", "sm")}>
+                      Open journey
+                    </Link>
+                    <Form method="post">
+                      <input type="hidden" name="intent" value="unpair-journey" />
+                      <Button type="submit" variant="ghost" size="sm">
+                        Unpair
+                      </Button>
+                    </Form>
+                  </span>
+                </div>
+                <Form method="post">
+                  <input type="hidden" name="intent" value="set-journey-publicized" />
+                  <input type="hidden" name="publicized" value={journey.publicized ? "0" : "1"} />
+                  <Button type="submit" variant="secondary" size="sm">
+                    {journey.publicized ? "Take out of Journeys" : "Also list under its domain in Journeys"}
+                  </Button>
+                </Form>
+              </div>
+            ) : pairableJourneys.length > 0 ? (
+              <Form method="post" className="flex flex-wrap items-center gap-2">
+                <input type="hidden" name="intent" value="pair-journey" />
+                <div className="min-w-64">
+                  <Select
+                    name="journeyId"
+                    required
+                    ariaLabel="Journey to pair"
+                    placeholder="Pick a journey"
+                    options={pairableJourneys.map((j) => ({ value: j.id, label: j.title, description: j.domainName }))}
+                  />
+                </div>
+                <Button type="submit" variant="secondary" size="sm">
+                  Pair journey
+                </Button>
+              </Form>
+            ) : (
+              <p className="text-sm italic text-os-grey">No unpaired journeys yet. Create one in Journeys first.</p>
+            )}
+          </ManageSection>
 
           <ManageSection title="Course details">
             <Form method="post" className="os-form flex flex-col gap-4">

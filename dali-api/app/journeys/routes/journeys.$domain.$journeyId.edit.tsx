@@ -22,6 +22,7 @@ import {
   requireJourneyViewer,
   saveDraft,
   toDomain,
+  unpublishJourney,
 } from "~/journeys/lib/journeys.server";
 import { journeyTitle, sameContent } from "~/journeys/lib/journey";
 import { addDependency, createModule, removeDependency, updateModule } from "~/journeys/lib/journey-edit";
@@ -50,6 +51,7 @@ const MAX_BODY_BYTES = 8 * 1024 * 1024;
 const bodySchema = z.discriminatedUnion("intent", [
   z.object({ intent: z.literal("save"), draft: journeyContentSchema, version: z.string() }),
   z.object({ intent: z.literal("publish"), draft: journeyContentSchema, version: z.string() }),
+  z.object({ intent: z.literal("unpublish") }),
   z.object({ intent: z.literal("discard") }),
   z.object({ intent: z.literal("delete") }),
 ]);
@@ -67,6 +69,8 @@ export async function action({ request, params }: Route.ActionArgs) {
         const save = body.intent === "save" ? saveDraft : publishJourney;
         return save(viewer, params.journeyId, draft, body.version);
       }
+      case "unpublish":
+        return unpublishJourney(viewer, params.journeyId);
       case "discard":
         return discardDraft(viewer, params.journeyId);
       case "delete":
@@ -106,6 +110,9 @@ export default function JourneyEditorRoute({ loaderData }: Route.ComponentProps)
       />
     );
   }
+  if (editor.published) {
+    return <PublishedLockScreen domain={domain} journey={editor.published} />;
+  }
   return (
     <JourneyEditor
       key={`${editor.draft.id}:${generation}`}
@@ -117,6 +124,53 @@ export default function JourneyEditorRoute({ loaderData }: Route.ComponentProps)
       isOwner={editor.role === "owner"}
       roleLabel={editor.role === "owner" ? "Owner" : "Can edit"}
     />
+  );
+}
+
+/** A live journey can't be edited: unpublishing pins started learners to the current version and unlocks the draft. */
+function PublishedLockScreen({ domain, journey }: { domain: { slug: string; name: string }; journey: Journey }) {
+  const dialog = useDialog();
+  const lifecycle = useFetcher<{ ok: boolean; error?: string }>();
+  const busy = lifecycle.state !== "idle";
+
+  const handleUnpublish = async () => {
+    const ok = await dialog.confirm({
+      title: `Unpublish ${journeyTitle(journey)}?`,
+      description:
+        "New learners won't see it until you publish again. Learners who already started keep the version they're on, and can switch to the new one when it's out.",
+      confirmLabel: "Unpublish",
+    });
+    if (ok) lifecycle.submit({ intent: "unpublish" }, { method: "post", encType: "application/json" });
+  };
+
+  return (
+    <div className="flex flex-1 flex-col gap-6">
+      <header className="shrink-0">
+        <BackLink to={domainPath(domain.slug)}>{`${domain.name} journeys`}</BackLink>
+        <h1 className="mt-2 font-heading text-2xl font-semibold">{journeyTitle(journey)}</h1>
+      </header>
+      <div className="max-w-xl rounded-os-card bg-os-card p-6">
+        <p className="flex items-center gap-2 text-sm font-medium text-os-green">
+          <span className="h-2 w-2 rounded-full bg-os-green" aria-hidden />
+          Published
+        </p>
+        <p className="mt-3 text-sm leading-6 text-os-grey">
+          This journey is live, so it can't be edited. Unpublish it to make changes. Learners who already started keep
+          the version they're on until they choose to update.
+        </p>
+        {lifecycle.data && !lifecycle.data.ok && <p className="mt-3 text-sm text-destructive">{lifecycle.data.error}</p>}
+        <div className="mt-5 flex flex-wrap items-center gap-2">
+          <button type="button" onClick={handleUnpublish} disabled={busy} className={buttonClasses("primary", "md")}>
+            Unpublish to edit
+          </button>
+          <Link to={journeyPath(domain.slug, journey.id)} className={buttonClasses("secondary", "md")}>
+            <Eye className="h-4 w-4" aria-hidden />
+            View live
+          </Link>
+          <AccessButton journeyId={journey.id} variant="button" />
+        </div>
+      </div>
+    </div>
   );
 }
 

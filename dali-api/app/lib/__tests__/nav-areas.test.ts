@@ -570,40 +570,42 @@ describe("pinnedNavItems", () => {
 });
 
 /* ------------------------------------------------------------------ */
-/* Onboarding journeys: pinned for first-term members, Lab otherwise   */
+/* Onboarding journeys: pinned for first-term members, Education otherwise */
 /* ------------------------------------------------------------------ */
 
 describe("onboarding placement", () => {
   const ON = { "onboarding-journeys": true };
   const NEW: RoleFlags = { ...NOBODY, isNewMember: true };
-  const labHrefs = (r: RoleFlags, flags: object) =>
-    visibleSubtabs(visibleAreas(r, flags).find((a) => a.key === "projects")!, r).map((t) => t.href);
+  const areaHrefs = (key: string, r: RoleFlags, flags: object) =>
+    visibleSubtabs(visibleAreas(r, flags).find((a) => a.key === key)!, r).map((t) => t.href);
+  const eduHrefs = (r: RoleFlags, flags: object) => areaHrefs("education", r, flags);
 
   it("is hidden everywhere while the flag is off", () => {
     expect(pinnedNavItems(NEW, {}).map((i) => i.href)).toEqual(["/drive"]);
-    expect(labHrefs(NOBODY, {})).not.toContain("/journeys");
+    expect(eduHrefs(NOBODY, {})).not.toContain("/journeys");
     expect(areaForPath("/journeys/fullstack", {}, NOBODY)).toBeUndefined();
   });
 
   it("pins Journeys under Drive for a first-term member", () => {
     expect(pinnedNavItems(NEW, ON).map((i) => i.label)).toEqual(["Drive", "Journeys"]);
-    expect(labHrefs(NEW, ON)).not.toContain("/journeys");
+    expect(eduHrefs(NEW, ON)).not.toContain("/journeys");
   });
 
-  it("lights the pin, not the Lab area, on a first-term member's journey pages", () => {
+  it("lights the pin, not the Education area, on a first-term member's journey pages", () => {
     expect(areaForPath("/journeys/fullstack/j1", ON, NEW)).toBeUndefined();
     expect(isPinnedActive("/journeys/fullstack/j1", "/journeys", ON, NEW)).toBe(true);
   });
 
-  it("puts Journeys in the Lab area for everyone else", () => {
+  it("puts Journeys in the Education area for everyone else", () => {
     expect(pinnedNavItems(NOBODY, ON).map((i) => i.href)).toEqual(["/drive"]);
-    expect(labHrefs(NOBODY, ON)).toContain("/journeys");
-    expect(areaForPath("/journeys/fullstack/j1", ON, NOBODY)?.key).toBe("projects");
+    expect(eduHrefs(NOBODY, ON)).toContain("/journeys");
+    expect(areaHrefs("projects", NOBODY, ON)).not.toContain("/journeys");
+    expect(areaForPath("/journeys/fullstack/j1", ON, NOBODY)?.key).toBe("education");
   });
 
   it("works with the Community flag too", () => {
-    expect(labHrefs(NOBODY, { ...ON, ...COMMUNITY })).toContain("/journeys");
-    expect(labHrefs(NOBODY, { ...ON, ...COMMUNITY })).not.toContain("/community");
+    expect(eduHrefs(NOBODY, { ...ON, ...COMMUNITY })).toContain("/journeys");
+    expect(areaHrefs("projects", NOBODY, { ...ON, ...COMMUNITY })).not.toContain("/community");
   });
 
   it("leaves alumni without it", () => {
