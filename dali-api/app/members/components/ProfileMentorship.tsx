@@ -290,17 +290,11 @@ function Goals({
   hint?: ReactNode;
 }) {
   const { send } = useDetails(pairId);
-  const [adding, setAdding] = useState(false);
   const [text, setText] = useState("");
   return (
     <div className="flex flex-col gap-3.5">
       <div className="flex items-center justify-between gap-3">
         {title}
-        {canAdd && (
-          <button type="button" onClick={() => setAdding(true)} className="text-[13px] font-bold text-os-accent hover:underline">
-            + Add goal
-          </button>
-        )}
       </div>
       {hint}
       <ul className="flex flex-col">
@@ -340,35 +334,28 @@ function Goals({
             </button>
           </li>
         ))}
-        {goals.length === 0 && !adding && <li className="py-2 text-sm italic text-os-muted">No goals yet.</li>}
-        {adding && (
-          <li className="py-2">
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (!text.trim()) return;
-                send({ intent: "add-goal", text });
-                setText("");
-                setAdding(false);
+        {canAdd && (
+          <li className="flex items-center gap-3 py-3">
+            <span aria-hidden className="size-[22px] shrink-0 rounded-md border-2 border-dashed !border-os-container-hi" />
+            <input
+              aria-label="New goal"
+              value={text}
+              maxLength={200}
+              onChange={(e) => setText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && text.trim()) {
+                  e.preventDefault();
+                  send({ intent: "add-goal", text });
+                  setText("");
+                }
+                if (e.key === "Escape") setText("");
               }}
-              className="flex items-center gap-2"
-            >
-              <input
-                autoFocus
-                aria-label="New goal"
-                value={text}
-                maxLength={200}
-                onChange={(e) => setText(e.target.value)}
-                onKeyDown={(e) => e.key === "Escape" && setAdding(false)}
-                placeholder="What do you want to get done?"
-                className="min-w-0 flex-1 rounded-lg border border-os-container bg-os-bg px-3 py-2 text-[15px]"
-              />
-              <button type="submit" className="rounded-full bg-foreground px-3.5 py-1.5 text-[13px] font-bold text-os-bg">
-                Add
-              </button>
-            </form>
+              placeholder={goals.length === 0 ? "Type a goal and press Enter" : "Add a goal"}
+              className="min-w-0 flex-1 !rounded-none !border-0 !bg-transparent !p-0 text-[15px] leading-5 text-foreground !shadow-none !outline-none !ring-0 placeholder:text-os-muted"
+            />
           </li>
         )}
+        {!canAdd && goals.length === 0 && <li className="py-2 text-sm italic text-os-muted">No goals yet.</li>}
       </ul>
     </div>
   );
@@ -405,6 +392,7 @@ function Notepad({
     <DocEditor
       key={id}
       features="notes"
+      density="compact"
       collab={{ documentName: pageDocName(id), token: collabToken, userName }}
       placeholder="Type a note…"
       className="min-h-[160px] text-[15px] [&_.bn-editor]:!px-0"
@@ -490,11 +478,6 @@ function SelfMentee({
 
 // ─── Self: as mentor (boards 27b, 27c) ───────────────────────────────────────
 
-function dueWeek(row: GridMenteeRow | null): number | null {
-  const missing = row?.cells.filter(isUnfilled) ?? [];
-  return missing.length ? missing[missing.length - 1].week : null;
-}
-
 function SelfMentor({
   data,
   term,
@@ -512,71 +495,62 @@ function SelfMentor({
   return (
     <div className="flex flex-col gap-4">
       {overlay}
-      <section className={cn(CARD, "flex flex-col gap-1.5 px-6 py-4")}>
-        <div className="flex items-baseline justify-between pb-1.5">
-          <span className={EYEBROW}>Your mentees · {term} check-ins</span>
+      <section className={cn(CARD, "flex flex-col px-6 pt-4")}>
+        <div className="flex items-baseline justify-between pb-2">
+          <span className={EYEBROW}>Your mentees</span>
           {data.currentWeek != null && data.weekCount > 0 && (
             <span className="text-xs text-os-muted">
               Week <b className="font-extrabold text-foreground">{data.currentWeek} of {data.weekCount}</b>
             </span>
           )}
         </div>
-        {data.mentees.map((m, i) => {
-          const due = dueWeek(m.row);
-          const written = m.row?.cells.filter((c) => c.state === "submitted").length ?? 0;
-          return (
-            <div
-              key={m.pairId}
-              className={cn("flex items-center gap-4 py-2.5", i < data.mentees.length - 1 && "border-b border-os-container/60")}
-            >
-              <div className="flex w-[180px] shrink-0 items-center gap-3 2xl:w-[220px]">
-                <Avatar name={m.person.name} photoUrl={m.person.photoUrl} size="md" />
-                <div className="flex min-w-0 flex-col">
-                  <Link to={`/members/${m.person.id}`} className="truncate text-base font-extrabold leading-5 text-foreground">
-                    {m.person.name}
-                  </Link>
-                  <span className="text-[13px] leading-4 text-os-grey">{m.person.role}</span>
+        <div role="tablist" aria-label="Mentees" className="flex flex-col gap-1 pb-4">
+          {data.mentees.map((m) => {
+            const selected = m.pairId === active.pairId;
+            return (
+              <div
+                key={m.pairId}
+                className={cn(
+                  "-mx-3 flex items-center gap-4 rounded-2xl px-3 py-2 transition-colors",
+                  selected ? "bg-os-card" : "hover:bg-os-card/50",
+                )}
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  onClick={() => setActiveId(m.pairId)}
+                  className="flex w-[180px] shrink-0 items-center gap-3 text-left 2xl:w-[220px]"
+                >
+                  <Avatar name={m.person.name} photoUrl={m.person.photoUrl} size="md" />
+                  <span className="flex min-w-0 flex-col">
+                    <span className="truncate text-base font-extrabold leading-5 text-foreground">{m.person.name}</span>
+                    <span className="text-[13px] leading-4 text-os-grey">{m.person.role}</span>
+                  </span>
+                </button>
+                <div className="flex min-w-0 flex-1 items-center justify-between gap-1.5">
+                  {m.row?.cells.map((c) => (
+                    <GridCellView
+                      key={c.week}
+                      cell={c}
+                      row={m.row!}
+                      termId={data.termId!}
+                      highlightMissing={false}
+                      isCurrent={c.week === data.currentWeek}
+                      onOpenNote={open}
+                    />
+                  ))}
                 </div>
               </div>
-              <div className="flex min-w-0 flex-1 items-center gap-1.5 2xl:gap-2">
-                {m.row?.cells.map((c) => (
-                  <GridCellView
-                    key={c.week}
-                    cell={c}
-                    row={m.row!}
-                    termId={data.termId!}
-                    highlightMissing={false}
-                    isCurrent={c.week === data.currentWeek}
-                    onOpenNote={open}
-                  />
-                ))}
-              </div>
-              <div className="flex w-[104px] shrink-0 justify-end 2xl:w-[110px]">
-                {due ? (
-                  <span className="rounded-full bg-os-red px-2.5 py-0.5 text-xs font-extrabold leading-4 text-os-bg">
-                    Wk {due} note due
-                  </span>
-                ) : (
-                  <span className="text-[13px] text-os-grey">
-                    {written} of {data.weekCount} weeks
-                  </span>
-                )}
-              </div>
-            </div>
-          );
-        })}
-      </section>
-
-      <section className={cn(CARD, "flex flex-col px-6 pt-5")}>
-        <div className="pb-[18px]">
-          <MenteeToggle mentees={data.mentees} activeId={active.pairId} onChange={setActiveId} />
+            );
+          })}
         </div>
         <div className="flex flex-col border-t border-os-container/60 lg:flex-row lg:gap-7">
           <div className="flex flex-col pb-5 pt-4 lg:w-[280px] lg:shrink-0 lg:border-r lg:border-os-container/60 lg:pr-7">
             <Goals
               pairId={active.pairId}
               goals={active.goals}
-              canAdd={false}
+              canAdd
               title={
                 <div className="flex w-full items-baseline justify-between">
                   <span className={EYEBROW}>{active.person.firstName}&apos;s goals</span>
@@ -587,7 +561,7 @@ function SelfMentor({
               }
             />
             <p className="pt-2 text-xs leading-4 text-os-muted">
-              Set by {active.person.firstName} · you can check these off together
+              Shared with {active.person.firstName} · either of you can add and check these off
             </p>
           </div>
           <div className="flex min-w-0 flex-1 flex-col gap-2.5 pb-5 pt-4">

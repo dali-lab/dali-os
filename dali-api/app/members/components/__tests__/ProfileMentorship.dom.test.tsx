@@ -52,8 +52,18 @@ afterEach(() => {
   container.remove();
 });
 
+const posted: Array<Record<string, unknown>> = [];
+
 async function mount(data: ProfileMentorship) {
+  posted.length = 0;
   const Stub = createRoutesStub([
+    {
+      path: "/api/mentorship/pairs/:id/details",
+      action: async ({ request }) => {
+        posted.push(await request.json());
+        return {};
+      },
+    },
     {
       path: "/",
       Component: () => createElement(ProfileMentorshipTab, { data, memberFirstName: "Mira", collabToken: "tok", userName: "Mira" }),
@@ -68,6 +78,21 @@ async function mount(data: ProfileMentorship) {
 const text = () => container.textContent ?? "";
 
 describe("ProfileMentorshipTab", () => {
+  it("adds a goal by typing in the checklist and pressing Enter", async () => {
+    await mount(base("self", { mentees: [pairing("p2", "Sam")] }));
+    const input = container.querySelector<HTMLInputElement>('input[aria-label="New goal"]')!;
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+    await act(async () => {
+      setter.call(input, "Ship the profile page");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => {
+      input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    });
+    expect(posted).toEqual([{ intent: "add-goal", text: "Ship the profile page" }]);
+    expect(input.value).toBe("");
+  });
+
   it("shows a mentee their mentor, 1:1, goals and shared notepad (board 27)", async () => {
     await mount(base("self", { mentor: pairing("p1", "Jonah") }));
     expect(text()).toContain("Your mentor");
@@ -84,8 +109,11 @@ describe("ProfileMentorshipTab", () => {
     await mount(
       base("self", { mentees: [pairing("p2", "Sam", [cell(1, "submitted", "Good"), cell(2, "missing"), cell(3, "future")]), pairing("p3", "Riya")] }),
     );
-    expect(text()).toContain("Your mentees · 26S check-ins");
-    expect(text()).toContain("Wk 2 note due");
+    expect(text()).toContain("Your mentees");
+    expect(text()).not.toContain("check-ins");
+    expect(text()).not.toContain("note due");
+    expect(text()).not.toContain("No goals yet");
+    expect(container.querySelector('input[aria-label="New goal"]')).not.toBeNull();
     const tabs = [...container.querySelectorAll('[role="tab"]')];
     expect(tabs.map((t) => t.getAttribute("aria-selected"))).toEqual(["true", "false"]);
     expect(text()).toContain("Sam's goals");

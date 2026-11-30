@@ -73,11 +73,14 @@ function ResponseButton({ form }: { form: StaffingForm }) {
         View
       </button>
       <Modal open={open} onClose={() => setOpen(false)} labelledBy={titleId} containerClassName={modalCardClass("max-w-[480px]")}>
-        <ModalHeader titleId={titleId} title={form.slotLabel} onClose={() => setOpen(false)} />
+        <ModalHeader
+          titleId={titleId}
+          title={form.slotLabel}
+          subtitle={form.submittedAt ? `Submitted ${shortDate(form.submittedAt)}` : undefined}
+          className="!mb-3"
+          onClose={() => setOpen(false)}
+        />
         <div className="flex flex-col gap-4">
-          {form.submittedAt && (
-            <span className="text-[13px] text-os-grey">Submitted {shortDate(form.submittedAt)}</span>
-          )}
           <dl className="flex flex-col">
             {response.answers.map((a, i) => (
               <div key={i} className="flex flex-col gap-1 border-b border-os-container/60 py-3 last:border-b-0">
