@@ -37,20 +37,20 @@ export function ProfileMentorshipTab({
   const term = data.termCode ?? "This term";
   if (data.mode === "self") {
     return (
-      <>
-        {data.mentor && <SelfMentee pairing={data.mentor} term={term} collabToken={collabToken} userName={userName} />}
-        {data.mentees.length > 0 && (
-          <SelfMentor data={data} term={term} collabToken={collabToken} userName={userName} />
-        )}
-      </>
+      data.mentees.length > 0 ? (
+        <SelfMentor data={data} term={term} collabToken={collabToken} userName={userName} />
+      ) : data.mentor ? (
+        <SelfMentee pairing={data.mentor} term={term} collabToken={collabToken} userName={userName} />
+      ) : null
     );
   }
   if (data.mode === "admin") {
     return (
-      <>
-        {data.mentor && <AdminMentee data={data} pairing={data.mentor} term={term} />}
-        {data.mentees.length > 0 && <AdminMentor data={data} term={term} />}
-      </>
+      data.mentees.length > 0 ? (
+        <AdminMentor data={data} term={term} />
+      ) : data.mentor ? (
+        <AdminMentee data={data} pairing={data.mentor} term={term} />
+      ) : null
     );
   }
   return (

@@ -155,3 +155,11 @@ describe("notesForCells", () => {
     ]);
   });
 });
+
+describe("ProfileMentorshipTab with mentees", () => {
+  it("shows only the mentor view, never the mentee view alongside it", async () => {
+    await mount(base("self", { mentor: pairing("p1", "Noor"), mentees: [pairing("p2", "Sam")] }));
+    expect(text()).toContain("Your mentees");
+    expect(text()).not.toContain("Your mentor");
+  });
+});
