@@ -111,11 +111,16 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   if (!form) return redirect("/drive?type=form");
   // Terms for term-scoped reference questions (e.g. projects active in a
   // chosen term). Newest first so the most likely choices are at the top.
-  const [terms, usages, hiringLinks, driveCrumbs] =
+  const [terms, projects, usages, hiringLinks, driveCrumbs] =
     await Promise.all([
       prisma.term.findMany({
         orderBy: { sortKey: "desc" },
         select: { id: true, code: true },
+      }),
+      prisma.project.findMany({
+        where: { isPrivate: false, status: { not: "Archived" } },
+        orderBy: { name: "asc" },
+        select: { id: true, name: true },
       }),
       formUsages(params.formId),
       loadFormHiringLinks(params.formId),
@@ -164,6 +169,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     tracker,
     form,
     terms,
+    projects,
     mappedQuestions: Object.fromEntries(await mappedQuestionFeatures(params.formId)),
     fillers: await formFillers(params.formId),
     usages,
