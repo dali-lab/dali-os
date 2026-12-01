@@ -2,12 +2,13 @@ import { redirect } from "react-router";
 import { prisma } from "~/lib/db.server";
 import { listAllGroups } from "~/lib/groups.server";
 import { orderGroupsForPicker } from "~/lib/group-kind";
+import { parsePageParam } from "~/lib/pagination";
 import type { CardOption, CategoryOption, ChargeRow, ExpenseRow, ExpenseView, GroupRow, PersonRow } from "../components/types";
 import { toExpenseRow, toExpenseView } from "../components/view";
 import { canFileOnCard, isCardHolderGroup, type ExpenseViewer } from "../lib/access";
 import { CARD_HOLDER_WHERE } from "../lib/cards.server";
 import { ExpenseError } from "../lib/errors";
-import { getExpense, listCards, listCategories, listCharges, listExpenses, type ChargeState } from "../lib/expenses.server";
+import { countExpenses, getExpense, listCards, listCategories, listCharges, listExpenses, type ChargeState } from "../lib/expenses.server";
 import { getChargeForFiling } from "../lib/charge-filing.server";
 import { parseExpenseFilters } from "../lib/filters";
 import { memberRedirect, pickTab, reviewRedirect, surfaceTabs, type ExpenseSurface, type ExpensesTab } from "../lib/surface";
@@ -105,6 +106,8 @@ async function loadCardsTab(viewer: ExpenseViewer, params: URLSearchParams, card
   return { cards: visible, selectedCardId: selected?.id ?? null, chargeFilter, charges, candidates, members, staff, groups };
 }
 
+export const ALL_PAGE_SIZE = 50;
+
 export async function loadExpensesPage(request: Request, surface: ExpenseSurface) {
   const guard = await guardExpenses(request, { write: false, page: true });
   if (!guard.ok) throw guard.response;
@@ -131,7 +134,12 @@ export async function loadExpensesPage(request: Request, surface: ExpenseSurface
 
   const scope = tab === "approvals" ? "approvals" : tab === "all" ? "all" : "mine";
   const filters = tab === "all" ? parseExpenseFilters(params) : {};
-  const rows = tab === "cards" ? [] : (await listExpenses(viewer, scope, filters)).map(toExpenseRow);
+  const page = parsePageParam(params.get("page"));
+  const [listed, total] = await Promise.all([
+    tab === "cards" ? [] : listExpenses(viewer, scope, tab === "all" ? { ...filters, limit: ALL_PAGE_SIZE, offset: (page - 1) * ALL_PAGE_SIZE } : filters),
+    tab === "all" ? countExpenses(viewer, scope, filters) : null,
+  ]);
+  const rows = listed.map(toExpenseRow);
 
   const chargeId = params.get("charge");
   const [expense, charge] = await Promise.all([
@@ -156,6 +164,7 @@ export async function loadExpensesPage(request: Request, surface: ExpenseSurface
     allCards: tab === "all" ? allCards : [],
     categories,
     terms,
+    allPage: total === null ? null : { page, pageSize: ALL_PAGE_SIZE, total },
     cardsTab: tab === "cards" ? await loadCardsTab(viewer, params, allCards, request) : null,
   };
 }

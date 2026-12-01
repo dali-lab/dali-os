@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { cardLabel, dayInputValue, formatDay, paidWithLabel, statusPill } from "../format";
-import { TAB_LABELS, expenseStats, filterRows, nextInQueue } from "../page-model";
+import { TAB_LABELS, allPageSummary, expenseStats, filterRows, nextInQueue, pageHref } from "../page-model";
 import { exportHref } from "../export-link";
 import { row } from "./fixtures";
 
@@ -61,6 +61,23 @@ describe("page model", () => {
       row({ status: "PAID", paidWith: "OWN_CARD", totalCents: 5000 }),
     ]);
     expect(stats).toEqual({ waiting: 1, owedCents: 1250 });
+  });
+});
+
+describe("all expenses paging", () => {
+  it("says which expenses are on the page out of the total", () => {
+    expect(allPageSummary({ page: 1, pageSize: 50, total: 136 }, 50)).toBe("1-50 of 136 expenses");
+    expect(allPageSummary({ page: 3, pageSize: 50, total: 136 }, 36)).toBe("101-136 of 136 expenses");
+    expect(allPageSummary({ page: 1, pageSize: 50, total: 1 }, 1)).toBe("1-1 of 1 expense");
+  });
+  it("falls back to the total past the last page, and says nothing with no matches", () => {
+    expect(allPageSummary({ page: 9, pageSize: 50, total: 136 }, 0)).toBe("136 expenses");
+    expect(allPageSummary({ page: 1, pageSize: 50, total: 0 }, 0)).toBe("");
+  });
+  it("keeps the filters, drops the open expense, and leaves page 1 out of the URL", () => {
+    const params = new URLSearchParams("tab=all&status=PAID&expense=e1&page=2");
+    expect(pageHref(params, 3)).toBe("?tab=all&status=PAID&page=3");
+    expect(pageHref(params, 1)).toBe("?tab=all&status=PAID");
   });
 });
 

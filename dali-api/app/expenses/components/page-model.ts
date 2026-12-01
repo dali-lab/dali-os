@@ -21,3 +21,21 @@ export function expenseStats(rows: ExpenseRow[]): { waiting: number; owedCents: 
   };
 }
 
+
+export type AllPage = { page: number; pageSize: number; total: number };
+
+export function allPageSummary({ page, pageSize, total }: AllPage, shown: number): string {
+  if (total === 0) return "";
+  const first = (page - 1) * pageSize + 1;
+  const noun = total === 1 ? "expense" : "expenses";
+  if (shown === 0) return `${total.toLocaleString()} ${noun}`;
+  return `${first.toLocaleString()}-${(first + shown - 1).toLocaleString()} of ${total.toLocaleString()} ${noun}`;
+}
+
+export function pageHref(params: URLSearchParams, page: number): string {
+  const next = new URLSearchParams(params);
+  next.delete("expense");
+  if (page > 1) next.set("page", String(page));
+  else next.delete("page");
+  return `?${next.toString()}`;
+}
