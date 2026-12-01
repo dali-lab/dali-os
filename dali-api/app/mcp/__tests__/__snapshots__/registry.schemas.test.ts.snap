@@ -11075,5 +11075,212 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
     "additionalProperties": false
   },
   "requiredScope": "mcp:read"
+}
+{
+  "name": "list_outreach_alumni",
+  "description": "List alumni outreach cards (one alum on one role of an initiative). Core only. Each card has id, alum (id, name, classYear), initiative, role, status (Not asked, Asked, Replied, Confirmed, Declined), owner, lastContactedAt and daysSinceEmail. Filter by initiativeId, status, ownerId or alumId. Archived cards are left out unless includeArchived is true. Email addresses are never returned.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "initiativeId": {
+        "type": "string",
+        "minLength": 1
+      },
+      "status": {
+        "type": "string",
+        "enum": [
+          "not_asked",
+          "asked",
+          "replied",
+          "confirmed",
+          "declined"
+        ]
+      },
+      "ownerId": {
+        "type": "string",
+        "minLength": 1
+      },
+      "alumId": {
+        "type": "string",
+        "minLength": 1
+      },
+      "includeArchived": {
+        "type": "boolean",
+        "description": "Add archived cards. Default false."
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 500,
+        "description": "Page size (default 100, max 500)."
+      },
+      "cursor": {
+        "type": "string",
+        "description": "Pass page.nextCursor from the previous response to get the next page."
+      }
+    },
+    "additionalProperties": false
+  },
+  "requiredScope": "mcp:read"
+}
+{
+  "name": "manage_outreach_alum",
+  "description": "Add alumni to outreach roles and track them. Core only. No email is sent. Pass \`action\`:\\n- \`create\`: add an alum to a role as a Not asked card. Requires alumId, roleId (from manage_alumni_initiative list). ownerId defaults to the caller; pass null for no owner. Fails when the alum already has an open card for the role.\\n- \`set_status\`: move a card to not_asked, asked, replied, confirmed or declined. Requires cardId, status. Moving to asked assigns the caller when the card has no owner.\\n- \`set_owner\`: set the card's owner. Requires cardId and ownerId (a user id, or null to clear).\\n- \`add_note\`: add a note to the card's activity. Requires cardId, body.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "action": {
+        "type": "string",
+        "enum": [
+          "create",
+          "set_status",
+          "set_owner",
+          "add_note"
+        ]
+      },
+      "alumId": {
+        "type": "string",
+        "minLength": 1,
+        "description": "create: the alum's user id."
+      },
+      "roleId": {
+        "type": "string",
+        "minLength": 1,
+        "description": "create: the role (UserStory) id."
+      },
+      "cardId": {
+        "type": "string",
+        "minLength": 1,
+        "description": "set_status, set_owner, add_note: the outreach card id."
+      },
+      "status": {
+        "type": "string",
+        "enum": [
+          "not_asked",
+          "asked",
+          "replied",
+          "confirmed",
+          "declined"
+        ]
+      },
+      "ownerId": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "minLength": 1,
+        "description": "create, set_owner: the Core owner's user id, or null."
+      },
+      "body": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 10000,
+        "description": "add_note: the note text."
+      }
+    },
+    "required": [
+      "action"
+    ],
+    "additionalProperties": false
+  },
+  "requiredScope": "mcp:write"
+}
+{
+  "name": "manage_alumni_initiative",
+  "description": "Read and edit alumni outreach initiatives and their roles. Core only. Pass \`action\`:\\n- \`list\`: every initiative with dates, owner, linked event or meeting, and roles. Each role has slots, filled (Confirmed cards) and openSlots.\\n- \`create\`: Requires title. Optional startsAt, endsAt (ISO dates), ownerId, communityEventId or scheduledMeetingId (not both), and roles [{title, slots}]. A role with no slots counts as 1.\\n- \`update\`: Requires initiativeId and title. Fields you omit are cleared, so send the whole initiative, with every role you want to keep and its id. A role left out is removed only when it has no cards.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "action": {
+        "type": "string",
+        "enum": [
+          "list",
+          "create",
+          "update"
+        ]
+      },
+      "initiativeId": {
+        "type": "string",
+        "minLength": 1,
+        "description": "update: the initiative to edit."
+      },
+      "title": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 120
+      },
+      "startsAt": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "ISO date or datetime."
+      },
+      "endsAt": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "ISO date or datetime."
+      },
+      "ownerId": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "minLength": 1
+      },
+      "communityEventId": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "minLength": 1
+      },
+      "scheduledMeetingId": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "minLength": 1
+      },
+      "roles": {
+        "type": "array",
+        "maxItems": 30,
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "description": "An existing role's id, to rename or resize it."
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "slots": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 1,
+              "maximum": 500
+            }
+          },
+          "required": [
+            "title"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "required": [
+      "action"
+    ],
+    "additionalProperties": false
+  },
+  "requiredScope": "mcp:write"
 }"
 `;
