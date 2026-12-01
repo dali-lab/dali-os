@@ -4,7 +4,6 @@ import {
   Award,
   Check,
   ClipboardPen,
-  CreditCard,
   FileCheck,
   FileSignature,
   GraduationCap,
@@ -28,7 +27,6 @@ const WAITING_ICONS: Record<WaitingItem["kind"], LucideIcon> = { expense: Receip
 const TERM_ICONS: Record<TermRow["kind"], LucideIcon> = { form: ClipboardPen, classes: GraduationCap, application: Shield };
 const TILE_ICONS: Record<AnytimeTile["id"], LucideIcon> = {
   expense: Receipt,
-  cards: CreditCard,
   refer: Handshake,
   feedback: MessageSquare,
   certificates: Award,
