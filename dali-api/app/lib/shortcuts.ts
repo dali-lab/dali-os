@@ -55,6 +55,19 @@ export function isFavoriteShortcut(e: KeyEventLike): boolean {
   return modOnly(e) && (e.key === 'd' || e.key === 'D')
 }
 
+export function isNewTaskShortcut(e: KeyEventLike & { repeat?: boolean }): boolean {
+  return (
+    !e.defaultPrevented &&
+    !e.repeat &&
+    !e.metaKey &&
+    !e.ctrlKey &&
+    !e.altKey &&
+    !e.shiftKey &&
+    (e.key === 'c' || e.key === 'C') &&
+    !isEditingTarget(e.target)
+  )
+}
+
 export function isFindShortcut(e: KeyEventLike): boolean {
   return modKey(e) && e.key === 'f'
 }
@@ -135,6 +148,7 @@ export const SHORTCUT_SECTIONS: ShortcutSection[] = [
       { keys: TOGGLE_SIDEBAR_SHORTCUT, action: 'Show or hide the sidebar' },
       { keys: FAVORITE_SHORTCUT, action: 'Favorite the page' },
       { keys: COPY_LINK_SHORTCUT, action: 'Copy a link to the page' },
+      { keys: 'C', action: 'New task, choosing a project first when not on a board' },
     ],
   },
   {

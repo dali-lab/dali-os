@@ -338,7 +338,7 @@ describe("GET /api/tasks/:id", () => {
       status: "InProgress",
       dueAt: new Date("2026-11-01T00:00:00.000Z"),
       projectId: PROJECT_ID,
-      project: { name: "Campus Compost" },
+      project: { name: "Campus Compost", kind: "Standard" },
       assignees: [{ user: { id: "u1", firstName: "Ada", lastName: "Lovelace" } }],
       ...overrides,
     };
@@ -355,6 +355,8 @@ describe("GET /api/tasks/:id", () => {
       assignee: { name: "Ada Lovelace" },
       assignees: [{ id: "u1", name: "Ada Lovelace" }],
       projectName: "Campus Compost",
+      projectId: PROJECT_ID,
+      projectKind: "Standard",
       dueAt: "2026-11-01T00:00:00.000Z",
     });
   });

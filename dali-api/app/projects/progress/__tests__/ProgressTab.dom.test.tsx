@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { RouterProvider, createMemoryRouter } from "react-router";
+import { DialogProvider } from "~/components/ui/dialog";
 import { ToastProvider } from "~/components/ui/toast";
 import { ProgressTab } from "../ProgressTab";
 import type { BoardKind, ProgressBoardData } from "../types";
-import type { TaskBoardOptions, TaskCardModel } from "~/projects/lib/task-board";
+import { defaultOptions, task } from "./harness";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -39,8 +40,8 @@ function data(kind: BoardKind): ProgressBoardData {
   };
 }
 
-const tasks = [{ id: "t1", title: "Wire the thing", status: "Todo", assignees: [], storyId: null }] as unknown as TaskCardModel[];
-const options = { members: [], stories: [{ id: "s1", title: "Login story", epicId: "e1" }], epics: [] } as unknown as TaskBoardOptions;
+const tasks = [task({ id: "t1", title: "Wire the thing" })];
+const options = defaultOptions;
 
 let container: HTMLDivElement;
 let root: Root;
@@ -52,15 +53,17 @@ async function render(kind: BoardKind, url = "/", canEdit = true) {
         path: "/",
         element: (
           <ToastProvider>
-            <ProgressTab
-              data={data(kind)}
-              tasks={tasks}
-              options={options}
-              canEdit={canEdit}
-              currentUserId="u1"
-              currentUserName="Ada"
-              timeline={{ epics: [], terms: [] }}
-            />
+            <DialogProvider>
+              <ProgressTab
+                data={data(kind)}
+                tasks={tasks}
+                options={options}
+                canEdit={canEdit}
+                currentUserId="u1"
+                currentUserName="Ada"
+                timeline={{ epics: [], terms: [] }}
+              />
+            </DialogProvider>
           </ToastProvider>
         ),
       },
@@ -76,9 +79,14 @@ async function render(kind: BoardKind, url = "/", canEdit = true) {
   return router;
 }
 
+beforeEach(() => {
+  vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ comments: [] }) }) as Response));
+});
+
 afterEach(() => {
   act(() => root.unmount());
   container.remove();
+  vi.unstubAllGlobals();
 });
 
 const radios = () => [...container.querySelectorAll("[role=radio]")].map((r) => r.textContent);
@@ -122,11 +130,11 @@ describe("ProgressTab", () => {
 
   it("opens the task panel from ?task= and from ?side=", async () => {
     await render("Standard", "/?task=t1");
-    expect(container.querySelector("[data-side-panel=task]")!.textContent).toContain("Wire the thing");
+    expect(container.querySelector<HTMLInputElement>("[data-side-panel=task] [aria-label=Title]")!.value).toBe("Wire the thing");
     act(() => root.unmount());
     container.remove();
     await render("Standard", "/?side=story:s1");
-    expect(container.querySelector("[data-side-panel=story]")!.textContent).toContain("Login story");
+    expect(container.querySelector<HTMLInputElement>("[data-side-panel=story] [aria-label=Title]")!.value).toBe("Login story");
   });
 
   it("closes the panel by clearing the URL", async () => {

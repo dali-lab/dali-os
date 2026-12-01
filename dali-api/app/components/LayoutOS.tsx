@@ -57,6 +57,7 @@ import { useUpcomingMeetings } from '~/components/shell/RailUpcoming'
 import { RailEdgeHandle } from '~/components/shell/RailEdgeHandle'
 import { userMenuEntries } from '~/components/shell/rail-model'
 import { PageBar } from '~/components/shell/PageBar'
+import { NewTaskAnywhere } from '~/projects/progress/new-task/NewTaskAnywhere'
 import { DockedNavigationProgress } from '~/components/NavigationProgress'
 import { PageBarSlotProvider, useShellHeaderHeight } from '~/components/shell/page-bar-slot'
 
@@ -228,6 +229,7 @@ export function LayoutOS({
     expenses: useFeatureFlag('expenses'),
     paperwork: useFeatureFlag('paperwork'),
     'education-taskboard': useFeatureFlag('education-taskboard'),
+    'product-tracking': useFeatureFlag('product-tracking'),
   }
   const releaseNotesEnabled = useFeatureFlag('release-notes')
   const askEnabled = useFeatureFlag('ask-dali')
@@ -565,6 +567,7 @@ export function LayoutOS({
         onAsk={askEnabled ? openAsk : undefined}
       />
       <OpenInDesktopRedirect />
+      <NewTaskAnywhere />
     </div>
   )
 }
