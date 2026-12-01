@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { RouterProvider, createMemoryRouter, type Router } from "react-router";
+import { RouterProvider, createMemoryRouter } from "react-router";
 import { AlumniOnboarding, type OnboardingView } from "./AlumniOnboarding";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -57,7 +57,7 @@ const data: OnboardingView = {
 let container: HTMLDivElement;
 let root: Root;
 const posts: Record<string, string>[] = [];
-let router: Router;
+let router: ReturnType<typeof createMemoryRouter>;
 
 type Reply = unknown | ((fields: Record<string, string>) => unknown);
 
