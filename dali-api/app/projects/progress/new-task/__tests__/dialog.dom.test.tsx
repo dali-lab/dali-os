@@ -62,7 +62,31 @@ describe("New task dialog", () => {
   it("shows the project name in the crumb", async () => {
     await render({});
     await openDialog();
-    expect(dialog()!.textContent).toContain("Dalimap · New task");
+    const crumb = q("#new-task-crumb")!;
+    expect(crumb.textContent).toBe("DalimapNew task");
+    expect(crumb.firstElementChild!.textContent).toBe("Dalimap");
+  });
+
+  it("marks the title as required until one is typed", async () => {
+    await render({});
+    await openDialog();
+    expect(title().getAttribute("aria-required")).toBe("true");
+    expect(q("[data-testid=title-required]")!.textContent).toBe("*");
+    await type(title(), "Ship it");
+    expect(q("[data-testid=title-required]")).toBeNull();
+  });
+
+  it("renders every property chip in the design's shape", async () => {
+    await render({});
+    await openDialog();
+    expect(byLabel("Status")!.textContent).toBe("To do");
+    expect(byLabel("Status")!.querySelector("svg")).toBeNull();
+    expect(q("[role=dialog] [aria-label=Sprint]")!.textContent).toMatch(/^Sprint \d+$/);
+    expect(byLabel("Assignee")!.textContent).toBe("AL" + "Ada (you)");
+    expect(byLabel("Parent")!.textContent).toBe("No parent");
+    expect(byLabel("Parent")!.querySelector("svg")).toBeNull();
+    expect(dialog()!.textContent).toContain("Create task");
+    expect(dialog()!.textContent).toMatch(/⌘↵|Ctrl\+Enter/);
   });
 
   it("claims the shortcut on a board so the project picker stays closed", async () => {

@@ -34,6 +34,10 @@ function isMac(): boolean {
   return typeof navigator !== 'undefined' && /Mac/.test(navigator.platform)
 }
 
+export function submitShortcutLabel(): string {
+  return isMac() ? '⌘↵' : 'Ctrl+Enter'
+}
+
 /** ⌘ on a Mac, where Ctrl belongs to the system's text editing keys (⌃K, ⌃D); Ctrl elsewhere. */
 export function modKey(e: Pick<KeyEventLike, 'metaKey' | 'ctrlKey'>): boolean {
   return e.metaKey || (e.ctrlKey && !isMac())
