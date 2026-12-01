@@ -145,17 +145,14 @@ function anytimeTiles(input: PaperworkInput): AnytimeTile[] {
     tiles.push({
       id: "expense",
       title: "File an expense",
-      detail: input.unpaidExpenseCount > 0 ? `${input.unpaidExpenseCount} not paid back yet` : "Receipts for lab purchases",
+      detail:
+        input.unpaidExpenseCount > 0
+          ? `${input.unpaidExpenseCount} not paid back yet`
+          : input.fileableCards.length > 0
+            ? input.fileableCards.map((c) => `${c.nickname} ··${c.last4}`).join(", ")
+            : "Receipts for lab purchases",
       href: "/expenses",
     });
-    if (input.fileableCards.length > 0) {
-      tiles.push({
-        id: "cards",
-        title: "Staff cards you can use",
-        detail: input.fileableCards.map((c) => `${c.nickname} ··${c.last4}`).join(", "),
-        href: "/expenses",
-      });
-    }
   }
   if (input.referEnabled) {
     tiles.push({
