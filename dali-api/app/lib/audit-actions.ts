@@ -346,6 +346,7 @@ export const AUDIT_ACTIONS = [
   "banner.delete",
   "expense.create",
   "expense.update",
+  "expense.add_receipts",
   "expense.submit",
   "expense.withdraw",
   "expense.delete",

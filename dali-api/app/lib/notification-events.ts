@@ -738,11 +738,18 @@ export const EVENT_TYPES = {
     description: "When an approver returns your expense with a note.",
     defaults: { inApp: true, desktop: true, slackDm: false, email: "Daily" },
   },
+  "expense.resubmitted": {
+    kind: "General",
+    area: "Expenses",
+    label: "Expenses resubmitted to you",
+    description: "When someone resubmits an expense you returned.",
+    defaults: { inApp: true, desktop: true, slackDm: false, email: "Daily" },
+  },
   "expense.approved": {
     kind: "General",
     area: "Expenses",
-    label: "Expense approved or reviewed",
-    description: "When your expense is approved, or reviewed if it was on a staff card.",
+    label: "Expense approved",
+    description: "When your personal card expense is approved and will be paid back.",
     defaults: { inApp: true, desktop: false, slackDm: false, email: "Daily" },
   },
   "expense.paid": {

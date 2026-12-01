@@ -2,11 +2,11 @@
 title: Expenses
 summary: File a receipt for a staff card or a personal card, file without a receipt, and see how approvals, card statements and exports work.
 flag: expenses
-paths: [/expenses]
+paths: [/expenses, /core/expenses]
 keywords: [expense, receipt, reimbursement, staff card, personal card, chart string, approval, statement, export]
 ---
 
-Expenses is where spending on DALI's behalf is filed and tracked. It replaces the old reimbursement steps: there is no need to message anyone first or pick a chart string. Find it under **Lab** in the sidebar, or press ⌘K and search for **New expense**.
+Expenses is where spending on DALI's behalf is filed and tracked. It replaces the old reimbursement steps: there is no need to message anyone first or pick a chart string. Find it under **Lab** in the sidebar (on **Paperwork** when that page is on), or press ⌘K and search for **New expense**. Reviewing, cards and exports are in **Core** under **Expense review**.
 
 ## File a receipt
 
@@ -38,16 +38,22 @@ If a receipt is lost, select **No receipt?** on the drop zone. Enter the merchan
 Your expenses show their status: **Draft**, **Waiting on approval**, **Returned**, **Approved** and **Paid**. Staff card expenses show **Waiting on review** and **Reviewed** instead, then **Matched** once the charge appears on the statement.
 
 - Select **Withdraw** on a submitted expense to edit it again.
-- A returned expense comes back with a note. Fix it and submit again.
+- A returned expense comes back with a note, on **Paperwork** and as a notification. Open it, fix what the note asks, and select **Resubmit**. To add a missing receipt, select **Add receipt** next to the receipts, or drop the file on it. It goes back to the person who returned it.
 - Drafts can be deleted. Approved and paid expenses are read-only.
 
-## Approvals
+## Expense review
 
-The **Approvals** tab is for card owners and staff. Pick an expense in the queue, review the receipts, and select **Approve** (or **Mark reviewed** for a staff card) or **Return with note**. A note is required to return one. Before deciding, you can change the category and purpose.
+Expense review is in **Core** in the sidebar. The count next to it is how many expenses are waiting on you. **Approvals** is for staff and card owners, and **All expenses** and **Cards** are for everyone in Core. Your own expenses always open on Expenses, not here.
+
+In **Approvals**, pick an expense in the queue, review the receipts, and select **Approve** (or **Mark reviewed** for a staff card) or **Return with note**. A note is required to return one and can be several lines. Before deciding, you can change the category and purpose. After you return one it stays open so you can check the note, and **Next expense** moves to the next one in the queue.
+
+When the filer resubmits, you get a notification, the expense shows **Resubmitted** in the queue, and your earlier note shows above its details.
+
+The filer is told when a personal card expense is approved. Reviewing a staff card expense sends no notification, since there is nothing left for them to do.
 
 ## Cards and statements
 
-The **Cards** tab is for Core and card owners. Core adds, edits and archives cards and manages categories. Under **Who can file on it**, Core picks groups, people or both. Only current lab members and staff can be picked, and groups are limited to active lab groups, so alumni and education offering groups are not offered. When people join or leave a group, who can file on the card changes with it. Archiving a card with expenses waiting on review asks you to confirm, and those expenses then go to staff.
+The **Cards** tab in Expense review is for Core. Core adds, edits and archives cards and manages categories. Under **Who can file on it**, Core picks groups, people or both. Only current lab members and staff can be picked, and groups are limited to active lab groups, so alumni and education offering groups are not offered. When people join or leave a group, who can file on the card changes with it. Archiving a card with expenses waiting on review asks you to confirm, and those expenses then go to staff.
 
 To match charges, export the card's transactions from the bank as a CSV and select **Upload statement**. Choose which columns hold the date, merchant and amount each time. Turn on **Amounts are negative for charges** if the bank lists charges as negative numbers. Uploading an overlapping period is safe: charges already imported are skipped.
 
@@ -55,4 +61,4 @@ Charges with no expense show **Needs a receipt**. Select **Ask card holders** to
 
 ## Export
 
-Core and staff see **All expenses**, with filters for status, card, category, term, date range and no receipt. Use **Export CSV** for a spreadsheet, or **Receipts PDF** for a summary page and the receipt images for each expense. Exports follow the filters you have set.
+Everyone in Core sees **All expenses** in Expense review, with filters for status, card, category, term, date range and no receipt. Use **Export CSV** for a spreadsheet, or **Receipts PDF** for a summary page and the receipt images for each expense. Exports follow the filters you have set.

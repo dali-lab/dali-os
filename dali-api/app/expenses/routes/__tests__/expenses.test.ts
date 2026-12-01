@@ -19,7 +19,7 @@ const m = vi.hoisted(() => {
       archiveCard: fn(), archiveCategory: fn(), createCard: fn(), createCategory: fn(), createFromReceipts: fn(),
       createNoReceipt: fn(), decideExpense: fn(), deleteDraft: fn(), getExpense: fn(), importStatement: fn(),
       listCards: fn(), listCategories: fn(), listCharges: fn(), listExpenses: fn(), markPaid: fn(), matchCharge: fn(),
-      submitExpense: fn(), unmatchCharge: fn(), updateCard: fn(), updateCategory: fn(), updateExpense: fn(), withdrawExpense: fn(),
+      submitExpense: fn(), addReceipts: fn(), countAwaitingReview: fn(), unmatchCharge: fn(), updateCard: fn(), updateCategory: fn(), updateExpense: fn(), withdrawExpense: fn(),
     },
     getChargeForFiling: fn(),
     requestReceipt: fn(),
@@ -43,17 +43,25 @@ vi.mock("../../lib/charge-filing.server", () => ({ getChargeForFiling: m.getChar
 vi.mock("../../lib/reminders.server", () => ({ requestReceipt: m.requestReceipt }));
 vi.mock("~/lib/groups.server", () => ({ listAllGroups: m.listAllGroups }));
 vi.mock("../../components/ExpensesPage", () => ({ ExpensesPage: () => null }));
+vi.mock("~/core/coreNav", () => ({ coreHandle: () => ({}) }));
 
 import { ExpenseError } from "../../lib/errors";
 import { action, loader, toUpdateInput } from "../expenses";
+import { loader as reviewLoader } from "../core.expenses";
 
 const viewer = (over = {}) => ({ userId: "u1", isCore: false, isStaff: false, ownedCardIds: [] as string[], ...over });
 
 const run = (url: string) => loader({ request: new Request(`https://os.example${url}`) } as never);
+const review = (url: string) => reviewLoader({ request: new Request(`https://os.example${url}`) } as never);
 const post = (fields: Record<string, string>) =>
   action({ request: new Request("https://os.example/expenses", { method: "POST", body: new URLSearchParams(fields) }) } as never) as Promise<Response>;
 const body = async (r: Response) => (await r.json()) as Record<string, unknown>;
 const thrown = async (p: Promise<unknown>) => p.then(() => null, (e) => e as Response);
+
+const detail = (over: Record<string, unknown> = {}) => ({
+  id: "e1", status: "SUBMITTED", submitterId: "filer", receipts: [], checks: [], totalCents: 1, matched: false,
+  submitter: { firstName: "A", lastName: "B" }, approver: null, statementCharge: null, card: null, extraction: null, ...over,
+});
 
 const listRow = (over = {}) => ({
   id: "e1", merchant: "Gnomon", purpose: null, status: "DRAFT", paidWith: "OWN_CARD", cardId: null, card: null,
@@ -98,12 +106,67 @@ describe("loader gating", () => {
     m.getUserRoles.mockResolvedValue({ isAlumni: true });
     expect((await thrown(run("/expenses")))!.status).toBe(404);
   });
-  it.each(["approvals", "all", "cards"])("404s the %s tab for a plain member", async (tab) => {
-    expect((await thrown(run(`/expenses?tab=${tab}`)))!.status).toBe(404);
+  it.each(["approvals", "all", "cards"])("shows a plain member their own expenses for an old %s link", async (tab) => {
+    const data = await run(`/expenses?tab=${tab}`);
+    expect(data.tab).toBe("yours");
+    expect(m.lib.listExpenses).toHaveBeenCalledWith(expect.anything(), "mine", {});
+  });
+  it.each(["approvals", "all", "cards"])("sends Core's old %s link to Expense review", async (tab) => {
+    m.loadExpenseViewer.mockResolvedValue(viewer({ isCore: true }));
+    const r = await thrown(run(`/expenses?tab=${tab}&card=k1`));
+    expect(r!.status).toBe(302);
+    expect(r!.headers.get("Location")).toBe(`/core/expenses?tab=${tab}&card=k1`);
+  });
+  it("sends a reviewer opening someone else's expense to Expense review", async () => {
+    m.loadExpenseViewer.mockResolvedValue(viewer({ isCore: true, isStaff: true }));
+    m.lib.getExpense.mockResolvedValue(detail({ id: "e9", submitterId: "filer" }));
+    const r = await thrown(run("/expenses?expense=e9"));
+    expect(r!.headers.get("Location")).toBe("/core/expenses?expense=e9");
+  });
+  it("keeps a reviewer's own expense on Expenses", async () => {
+    m.loadExpenseViewer.mockResolvedValue(viewer({ isCore: true, isStaff: true }));
+    m.lib.getExpense.mockResolvedValue(detail({ id: "e9", submitterId: "u1" }));
+    const data = await run("/expenses?expense=e9");
+    expect(data.expense?.id).toBe("e9");
+    expect(data.tab).toBe("yours");
   });
   it("falls back to your expenses for an unknown tab", async () => {
     const data = await run("/expenses?tab=nope");
     expect(data.tab).toBe("yours");
+  });
+});
+
+describe("Expense review gating", () => {
+  it("404s for anyone outside Core", async () => {
+    m.loadExpenseViewer.mockResolvedValue(viewer({ ownedCardIds: ["k1"] }));
+    expect((await thrown(review("/core/expenses")))!.status).toBe(404);
+  });
+  it("404s when the flag is off", async () => {
+    m.isFeatureEnabled.mockResolvedValue(false);
+    m.loadExpenseViewer.mockResolvedValue(viewer({ isCore: true }));
+    expect((await thrown(review("/core/expenses")))!.status).toBe(404);
+  });
+  it("opens every expense for Core who approve nothing, and 404s their approvals tab", async () => {
+    m.loadExpenseViewer.mockResolvedValue(viewer({ isCore: true }));
+    const data = await review("/core/expenses");
+    expect(data.surface).toBe("review");
+    expect(data.tab).toBe("all");
+    expect(data.tabs).toEqual({ yours: false, approvals: false, all: true, cards: true });
+    expect((await thrown(review("/core/expenses?tab=approvals")))!.status).toBe(404);
+  });
+  it("sends a reviewer's own expense back to Expenses", async () => {
+    m.loadExpenseViewer.mockResolvedValue(viewer({ isCore: true, isStaff: true }));
+    m.lib.getExpense.mockResolvedValue(detail({ id: "mine", submitterId: "u1" }));
+    const r = await thrown(review("/core/expenses?expense=mine"));
+    expect(r!.headers.get("Location")).toBe("/expenses?expense=mine");
+  });
+  it("opens someone else's expense from a notification link in the approvals pane", async () => {
+    m.loadExpenseViewer.mockResolvedValue(viewer({ isCore: true, isStaff: true }));
+    m.lib.getExpense.mockResolvedValue(detail({ id: "e9", status: "RETURNED", submitterId: "filer" }));
+    const data = await review("/core/expenses?expense=e9");
+    expect(data.tab).toBe("approvals");
+    expect(data.expense?.id).toBe("e9");
+    expect(m.lib.getExpense).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -126,10 +189,10 @@ describe("loader data", () => {
   });
 
   it("opens the first approval when none is chosen", async () => {
-    m.loadExpenseViewer.mockResolvedValue(viewer({ isStaff: true }));
+    m.loadExpenseViewer.mockResolvedValue(viewer({ isCore: true, isStaff: true }));
     m.lib.listExpenses.mockResolvedValue([listRow({ id: "first", status: "SUBMITTED" })]);
     m.lib.getExpense.mockResolvedValue({ id: "first", status: "SUBMITTED", receipts: [], checks: [], totalCents: 1, matched: false, submitter: { firstName: "A", lastName: "B" }, approver: null, statementCharge: null, card: null, extraction: null });
-    const data = await run("/expenses?tab=approvals");
+    const data = await review("/core/expenses");
     expect(m.lib.listExpenses).toHaveBeenCalledWith(expect.anything(), "approvals", {});
     expect(m.lib.getExpense).toHaveBeenCalledWith(expect.anything(), "first");
     expect(data.expense?.id).toBe("first");
@@ -143,7 +206,7 @@ describe("loader data", () => {
 
   it("passes the all-tab filters to the list", async () => {
     m.loadExpenseViewer.mockResolvedValue(viewer({ isCore: true }));
-    await run("/expenses?tab=all&status=APPROVED,PAID&cardId=k1&from=2026-01-01&noReceipt=1");
+    await review("/core/expenses?tab=all&status=APPROVED,PAID&cardId=k1&from=2026-01-01&noReceipt=1");
     expect(m.lib.listExpenses).toHaveBeenCalledWith(expect.anything(), "all", {
       status: ["APPROVED", "PAID"], cardId: "k1", from: new Date("2026-01-01T00:00:00Z"), noReceipt: true,
     });
@@ -156,20 +219,20 @@ describe("loader data", () => {
     expect((await thrown(run("/expenses?charge=nope")))!.status).toBe(404);
   });
 
-  it("gives a card owner the cards tab with their cards and charges", async () => {
-    m.loadExpenseViewer.mockResolvedValue(viewer({ ownedCardIds: ["k1"] }));
+  it("gives Core the cards tab with the chosen card's charges", async () => {
+    m.loadExpenseViewer.mockResolvedValue(viewer({ isCore: true, isStaff: true, ownedCardIds: ["k1"] }));
+    m.prisma.user.findMany.mockResolvedValue([]);
+    m.listAllGroups.mockResolvedValue([]);
     const card = (id: string) => ({ id, nickname: id, last4: "1", ownerId: "u1", holderIds: [], holderGroupIds: [], defaultCategoryId: null, archivedAt: null, owner: { firstName: "G", lastName: "H" } });
     m.lib.listCards.mockResolvedValue([card("k1"), card("k2")]);
     m.lib.listCharges.mockResolvedValue([
       { id: "ch1", postedAt: new Date("2026-11-17T00:00:00Z"), merchant: "GNOMON", amountCents: 100, state: "needs_receipt", expense: null },
     ]);
-    const data = await run("/expenses?tab=cards&charges=needs");
-    expect(data.cardsTab?.cards.map((c) => c.id)).toEqual(["k1"]);
+    const data = await review("/core/expenses?tab=cards&charges=needs");
+    expect(data.cardsTab?.cards.map((c) => c.id)).toEqual(["k1", "k2"]);
     expect(data.cardsTab?.selectedCardId).toBe("k1");
     expect(m.lib.listCharges).toHaveBeenCalledWith(expect.anything(), "k1", { state: "needs_receipt" });
     expect(data.cardsTab?.charges[0]).toMatchObject({ id: "ch1", postedAt: "2026-11-17" });
-    expect(m.prisma.user.findMany).not.toHaveBeenCalled();
-    expect(m.listAllGroups).not.toHaveBeenCalled();
   });
 
   it("offers Core only current lab members and active lab groups as card holders", async () => {
@@ -190,7 +253,7 @@ describe("loader data", () => {
       group("Empty project", "project:p1", { memberIds: [] }),
       group("Designers", null, { memberIds: ["m1", "s1"] }),
     ]);
-    const data = await run("/expenses?tab=cards");
+    const data = await review("/core/expenses?tab=cards");
     expect(m.prisma.user.findMany.mock.calls[0][0].where).toEqual({
       OR: [{ daliMember: { isNot: null }, membershipStatus: "Active" }, { adminMembership: { is: { isStaff: true } } }],
     });
@@ -338,6 +401,20 @@ describe("edit, submit and decide", () => {
     });
     await post({ intent: "submit", id: "e1", patch: '{"purpose":"Posters"}' });
     expect(order).toEqual(["update", "submit"]);
+  });
+  it("says Resubmitted for a returned expense", async () => {
+    const r = await post({ intent: "submit", id: "e1", resubmit: "1" });
+    expect(await body(r)).toMatchObject({ ok: true, expenseId: "e1", message: "Resubmitted." });
+  });
+  it("adds uploaded receipts to an expense", async () => {
+    const r = await post({ intent: "add-receipts", id: "e1", keys: '["uploads/expense-receipts/u1/a", 3]' });
+    expect(m.lib.addReceipts).toHaveBeenCalledWith(expect.anything(), "e1", ["uploads/expense-receipts/u1/a"]);
+    expect(await body(r)).toMatchObject({ ok: true, expenseId: "e1", message: "Receipt added." });
+  });
+  it("passes an add-receipts rejection through", async () => {
+    m.lib.addReceipts.mockRejectedValue(new ExpenseError("invalid_status", "Can't update an expense that is submitted."));
+    const r = await post({ intent: "add-receipts", id: "e1", keys: "[]" });
+    expect(r.status).toBe(409);
   });
   it("reports submit blockers from the library", async () => {
     m.lib.submitExpense.mockRejectedValue(new ExpenseError("incomplete", "Pick a category."));

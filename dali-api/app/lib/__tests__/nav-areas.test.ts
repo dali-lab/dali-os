@@ -840,3 +840,23 @@ describe("education taskboard tab", () => {
     expect(tabsFor({}, CORE)).toEqual(["/education", "/education/offerings", "/education/compliance"]);
   });
 });
+
+describe("Expense review", () => {
+  const coreHrefs = (flags: object) =>
+    visibleSubtabs(visibleAreas(CORE, flags).find((a) => a.key === "core")!, CORE).map((t) => t.href);
+
+  it("sits after Partners in Core while expenses are on", () => {
+    const hrefs = coreHrefs({ expenses: true });
+    expect(hrefs.indexOf("/core/expenses")).toBe(hrefs.indexOf("/core/partners") + 1);
+  });
+
+  it("is hidden while expenses are off", () => {
+    expect(coreHrefs({})).not.toContain("/core/expenses");
+  });
+
+  it("lights up in Core, not under Paperwork", () => {
+    const flags = { expenses: true, paperwork: true };
+    expect(areaForPath("/core/expenses", flags, CORE)?.key).toBe("core");
+    expect(activeSubtabHref(visibleAreas(CORE, flags).find((a) => a.key === "core")!, "/core/expenses?tab=cards")).toBe("/core/expenses");
+  });
+});
