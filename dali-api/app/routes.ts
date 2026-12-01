@@ -373,6 +373,9 @@ export default [
   route("api/forms/fill/:token", "routes/api.forms.fill.$token.ts"),
   route("api/forms/fill/:token/upload", "routes/api.forms.fill.$token.upload.ts"),
 
+  route("book/manage/:token", "booking/routes/book.manage.$token.tsx"),
+  route("book/:handle", "booking/routes/book.$handle.tsx"),
+  route("book/:handle/:slug", "booking/routes/book.$handle.$slug.tsx"),
   route("api/booking-links", "booking/routes/api.booking-links.ts"),
   route("api/booking-links/bookings", "booking/routes/api.booking-links.bookings.ts"),
   route("api/booking-links/bookings/:bookingId/cancel", "booking/routes/api.booking-links.bookings.$bookingId.cancel.ts"),

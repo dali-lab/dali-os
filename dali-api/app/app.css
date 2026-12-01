@@ -2407,3 +2407,11 @@ html:root .font-heading.text-\[32px\] {
 @media (prefers-reduced-motion: reduce) {
   .opp-block-drop { animation: none; }
 }
+
+/* Guest booking pages sit outside the member shell and keep the DALI brand
+   look in both color schemes, so brand ink is pinned here. */
+.guest-page {
+  --color-navy: #1E5779;
+  --color-dark-blue: #1E5779;
+  color-scheme: light;
+}
