@@ -1,0 +1,586 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { RouterProvider, createMemoryRouter } from "react-router";
+import { ToastProvider } from "~/components/ui/toast";
+import type { KanbanBoardProps } from "~/components/board/KanbanBoard";
+import { ProgressProvider } from "../../context";
+import { useBoardFilters, useDisplayPrefs, useSidePanel, useSprintSelection } from "../../hooks";
+import { displayStorageKey, type DisplayPrefs } from "../../state";
+import type { BoardKind, ProgressBoardData, ProgressTask } from "../../types";
+import type { TaskBoardOptions } from "~/projects/lib/task-board";
+import { BoardView } from "../../views/BoardView";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const captured: { props: KanbanBoardProps<unknown> | null } = { props: null };
+
+vi.mock("~/components/board/KanbanBoard", async () => {
+  const React = await import("react");
+  return {
+    KanbanBoard: (props: KanbanBoardProps<{ key: string }>) => {
+      captured.props = props as KanbanBoardProps<unknown>;
+      return React.createElement(
+        "div",
+        null,
+        props.error ? React.createElement("p", { role: "alert" }, props.error) : null,
+        props.columns.map((c) =>
+          React.createElement(
+            "section",
+            { key: c.id, "data-column": c.id },
+            React.createElement("h3", null, c.title),
+            React.createElement("div", { "data-extra": true }, c.headerExtra),
+            c.cards.map((card) =>
+              React.createElement("div", { key: card.key }, props.renderCard(card, { isDragging: false, dragHandleProps: {} })),
+            ),
+            c.cards.length === 0 ? c.renderEmpty?.() : null,
+            c.listFooter,
+          ),
+        ),
+      );
+    },
+  };
+});
+
+const DAY = 86_400_000;
+const start = Date.UTC(2026, 9, 26);
+const sprint = (i: number) => start + i * 7 * DAY;
+const iso = (ms: number) => new Date(ms).toISOString();
+
+const members = [
+  { id: "u1", name: "Ada Lovelace", photoUrl: null },
+  { id: "u2", name: "Grace Hopper", photoUrl: null },
+  { id: "u3", name: "Linus Torvalds", photoUrl: null },
+];
+
+function task(over: Partial<ProgressTask> & { id: string }): ProgressTask {
+  return {
+    title: `Task ${over.id}`,
+    description: null,
+    status: "Todo",
+    priority: "Normal",
+    position: 0,
+    dueAt: iso(sprint(1) + 6 * DAY),
+    startsAt: null,
+    epicId: null,
+    storyId: null,
+    dependsOn: [],
+    checklist: null,
+    assignees: [],
+    domain: null,
+    githubIssueUrl: null,
+    githubIssueNumber: null,
+    files: [],
+    commentCount: 0,
+    createdBy: { id: "u1", name: "Ada Lovelace" },
+    createdAt: "",
+    activityAt: "",
+    hasUnread: false,
+    sprintStartsOn: sprint(1),
+    carryCount: 0,
+    carriedAt: null,
+    completedAt: null,
+    dueAtDefault: true,
+    offeringId: null,
+    ...over,
+  } as ProgressTask;
+}
+
+const ada = { id: "u1", name: "Ada Lovelace" };
+const grace = { id: "u2", name: "Grace Hopper" };
+
+const baseTasks = (): ProgressTask[] => [
+  task({ id: "a", status: "Todo", storyId: "s1", assignees: [ada] }),
+  task({ id: "b", status: "InProgress", storyId: "s2" }),
+  task({ id: "c", status: "Done", assignees: [ada, grace], completedAt: iso(sprint(1)) }),
+  task({ id: "d", status: "Cancelled" }),
+  task({ id: "e", status: "Backlog", sprintStartsOn: null }),
+  task({
+    id: "f",
+    status: "Todo",
+    storyId: "s1",
+    assignees: [grace],
+    carryCount: 3,
+    carriedAt: iso(sprint(1) + 3600_000),
+  }),
+  task({ id: "g", status: "Done", sprintStartsOn: sprint(0), completedAt: iso(sprint(0) + 2 * DAY) }),
+  task({ id: "h", status: "Todo", sprintStartsOn: sprint(2) }),
+];
+
+const options = {
+  members: [],
+  stories: [
+    { id: "s1", title: "Login story", epicId: "e1" },
+    { id: "s2", title: "Billing story", epicId: "e1" },
+  ],
+  epics: [],
+} as unknown as TaskBoardOptions;
+
+function data(kind: BoardKind, over: Partial<ProgressBoardData> = {}): ProgressBoardData {
+  const sprints = [0, 1, 2].map((i) => ({
+    number: i + 5,
+    startsOn: sprint(i),
+    endsOn: sprint(i) + 6 * DAY,
+    dueDefault: sprint(i) + 6 * DAY,
+  }));
+  return {
+    boardKind: kind,
+    projectId: "p1",
+    anchor: "Monday",
+    weekday: null,
+    meetingId: null,
+    todayMs: sprint(1) + DAY,
+    terms: [{ id: "t1", code: "26F", startMs: start - 30 * DAY, endMs: start + 40 * DAY, runs: true, sprints }],
+    currentTermId: "t1",
+    currentSprintStart: sprint(1),
+    canEditSettings: true,
+    meetingOptions: [],
+    labMilestones: [],
+    members,
+    rollups: { stories: {}, epics: {} },
+    taskFields: {},
+    ...over,
+  };
+}
+
+function Harness({ openTask }: { openTask: (id: string) => void }) {
+  const sprintSel = useSprintSelection();
+  const { filters } = useBoardFilters();
+  const { prefs } = useDisplayPrefs();
+  const { openTask: open } = useSidePanel();
+  return (
+    <BoardView
+      tasks={[]}
+      allTasks={useProgressTasks()}
+      sprint={sprintSel}
+      filters={filters}
+      display={prefs}
+      openTask={(id) => {
+        openTask(id);
+        open(id);
+      }}
+    />
+  );
+}
+
+import { useProgress } from "../../context";
+function useProgressTasks() {
+  return useProgress().tasks;
+}
+
+let container: HTMLDivElement;
+let root: Root;
+let fetchMock: ReturnType<typeof vi.fn>;
+let responses: Record<string, unknown>;
+
+async function mount(
+  opts: {
+    kind?: BoardKind;
+    url?: string;
+    stored?: Partial<DisplayPrefs>;
+    tasks?: ProgressTask[];
+    boardData?: Partial<ProgressBoardData>;
+    canEdit?: boolean;
+    openTask?: (id: string) => void;
+  } = {},
+) {
+  const kind = opts.kind ?? "Standard";
+  if (opts.stored) {
+    localStorage.setItem(
+      displayStorageKey("p1"),
+      JSON.stringify({ cardFields: { parent: true, owner: true, deadline: true, carry: true }, showEmptyGroups: false, showDone: true, columns: {}, ...opts.stored }),
+    );
+  }
+  const tasks = opts.tasks ?? baseTasks();
+  const taskFields = Object.fromEntries(
+    tasks.map((t) => [
+      t.id,
+      {
+        sprintStartsOn: t.sprintStartsOn,
+        carryCount: t.carryCount,
+        carriedAt: t.carriedAt,
+        completedAt: t.completedAt,
+        dueAtDefault: t.dueAtDefault,
+        offeringId: t.offeringId,
+      },
+    ]),
+  );
+  const boardData = data(kind, { taskFields, ...opts.boardData });
+  const router = createMemoryRouter(
+    [
+      {
+        path: "/",
+        element: (
+          <ToastProvider>
+            <ProgressProvider
+              value={{
+                data: boardData,
+                tasks,
+                options,
+                canEdit: opts.canEdit ?? true,
+                currentUserId: "u1",
+                currentUserName: "Ada Lovelace",
+                timeline: null,
+              }}
+            >
+              <Harness openTask={opts.openTask ?? (() => {})} />
+            </ProgressProvider>
+          </ToastProvider>
+        ),
+      },
+    ],
+    { initialEntries: [opts.url ?? "/"] },
+  );
+  container = document.createElement("div");
+  document.body.appendChild(container);
+  root = createRoot(container);
+  await act(async () => {
+    root.render(<RouterProvider router={router} />);
+  });
+}
+
+const columnIds = () => [...container.querySelectorAll("[data-column]")].map((c) => c.getAttribute("data-column"));
+const column = (id: string) => container.querySelector(`[data-column="${id}"]`) as HTMLElement;
+const cardsIn = (id: string) => [...column(id).querySelectorAll('[data-testid="progress-card"]')].map((c) => c.textContent ?? "");
+
+async function drag(taskId: string, fromKey: string, toKey: string) {
+  await act(async () => {
+    captured.props!.onDragEnd({
+      active: { id: `${fromKey}|${taskId}`, data: { current: { taskId, fromKey } } },
+      over: { id: toKey },
+    } as never);
+  });
+}
+
+function calls(match: string, method?: string) {
+  return fetchMock.mock.calls.filter(
+    ([url, init]) => String(url).includes(match) && (!method || (init as RequestInit).method === method),
+  );
+}
+const bodyOf = (call: unknown[]) => JSON.parse((call[1] as RequestInit).body as string);
+
+async function type(el: HTMLInputElement, value: string) {
+  await act(async () => {
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+    setter.call(el, value);
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
+async function enter(el: HTMLElement) {
+  await act(async () => {
+    el.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  });
+}
+async function click(el: Element | null) {
+  await act(async () => {
+    (el as HTMLElement).dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  });
+}
+const button = (text: string, scope: ParentNode = document.body) =>
+  [...scope.querySelectorAll("button")].find((b) => b.textContent?.trim() === text || b.getAttribute("aria-label") === text) ?? null;
+
+beforeEach(() => {
+  localStorage.clear();
+  captured.props = null;
+  responses = {};
+  fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+    const key = `${init?.method ?? "GET"} ${url}`;
+    const body = Object.entries(responses).find(([k]) => key.includes(k))?.[1] ?? {};
+    return new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+  });
+  vi.stubGlobal("fetch", fetchMock);
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  container.remove();
+  document.body.innerHTML = "";
+  vi.unstubAllGlobals();
+});
+
+describe("BoardView grouping", () => {
+  it("groups by status by default and scopes to the selected sprint", async () => {
+    await mount();
+    expect(columnIds()).toEqual(["rail:backlog", "Todo", "InProgress", "InReview", "Done", "Cancelled"]);
+    expect(cardsIn("Todo").join(" ")).toContain("Task a");
+    expect(cardsIn("Todo").join(" ")).not.toContain("Task h");
+    expect(cardsIn("Done").join(" ")).not.toContain("Task g");
+  });
+
+  it("hides Done and Cancelled when Show done is off", async () => {
+    await mount({ stored: { showDone: false } });
+    expect(columnIds()).toEqual(["rail:backlog", "Todo", "InProgress", "InReview"]);
+  });
+
+  it("lets the URL group override the stored group", async () => {
+    await mount({ stored: { group: "owner" }, url: "/?group=story" });
+    expect(columnIds().slice(1)).toEqual(["story:s1", "story:s2", "story:none"]);
+  });
+
+  it("uses the stored group when the URL has none", async () => {
+    await mount({ stored: { group: "owner" } });
+    expect(columnIds().slice(1)).toEqual(["owner:u1", "owner:u2", "owner:none"]);
+  });
+
+  it("shows empty owner columns only when asked", async () => {
+    await mount({ stored: { group: "owner", showEmptyGroups: true } });
+    expect(columnIds().slice(1)).toContain("owner:u3");
+  });
+
+  it("shows a multi-assignee task in each owner's column", async () => {
+    await mount({ stored: { group: "owner" } });
+    expect(cardsIn("owner:u1").join(" ")).toContain("Task c");
+    expect(cardsIn("owner:u2").join(" ")).toContain("Task c");
+  });
+
+  it("shows the status instead of the story name on story-grouped cards", async () => {
+    await mount({ url: "/?group=story" });
+    const first = cardsIn("story:s1")[0]!;
+    expect(first).toContain("To do");
+    expect(first).not.toContain("Login story");
+  });
+
+  it("shows the story name on status-grouped cards and the carry chip", async () => {
+    await mount();
+    expect(cardsIn("Todo").join(" ")).toContain("Login story");
+    expect(cardsIn("Todo").join(" ")).toContain("From sprint 3 · 3×");
+  });
+
+  it("hides card fields turned off", async () => {
+    await mount({ stored: { cardFields: { parent: false, owner: true, deadline: true, carry: false } } });
+    expect(cardsIn("Todo").join(" ")).not.toContain("Login story");
+    expect(cardsIn("Todo").join(" ")).not.toContain("From sprint");
+  });
+
+  it("offers only status and owner grouping on the Core board and shows no parent", async () => {
+    await mount({ kind: "CoreBoard", stored: { group: "story" } });
+    expect(columnIds()).toEqual(["rail:backlog", "Todo", "InProgress", "InReview", "Done", "Cancelled"]);
+    expect(cardsIn("Todo").join(" ")).not.toContain("Login story");
+  });
+
+  it("counts the backlog on a collapsed rail and expands it", async () => {
+    await mount();
+    expect(container.querySelector('[data-testid="backlog-count"]')?.textContent).toBe("1");
+    await click(button("Expand backlog"));
+    expect(cardsIn("rail:backlog").join(" ")).toContain("Task e");
+  });
+
+  it("opens the task from a card", async () => {
+    const openTask = vi.fn();
+    await mount({ openTask });
+    await click(column("Todo").querySelector('[data-testid="progress-card"] [role="button"]'));
+    expect(openTask).toHaveBeenCalledWith("a");
+  });
+});
+
+describe("BoardView banners", () => {
+  it("shows the lab milestone banner for the sprint on project boards only", async () => {
+    const labMilestones = [
+      { id: "m1", termId: "t1", week: 3, kind: "Milestone", title: "Bug hunt week", notes: "Every team logs and triages bugs.", startsOn: sprint(1) + DAY, endsOn: sprint(1) + 5 * DAY },
+    ];
+    await mount({ boardData: { labMilestones } });
+    const banner = container.querySelector('[data-testid="milestone-banner"]')!;
+    expect(banner.textContent).toContain("Bug hunt week");
+    expect(banner.textContent).toContain("Lab milestone · set by Core");
+    act(() => root.unmount());
+    container.remove();
+    await mount({ kind: "CoreBoard", boardData: { labMilestones } });
+    expect(container.querySelector('[data-testid="milestone-banner"]')).toBeNull();
+  });
+
+  it("does not show a milestone outside the selected sprint", async () => {
+    const labMilestones = [
+      { id: "m1", termId: "t1", week: 6, kind: "Milestone", title: "Demo day", notes: null, startsOn: sprint(2) + DAY, endsOn: sprint(2) + 2 * DAY },
+    ];
+    await mount({ boardData: { labMilestones } });
+    expect(container.querySelector('[data-testid="milestone-banner"]')).toBeNull();
+  });
+
+  it("shows the wrap-up with counts and dismisses it per sprint", async () => {
+    await mount();
+    const wrap = container.querySelector('[data-testid="wrap-up"]')!;
+    expect(wrap.textContent).toContain("Sprint 5 wrapped up");
+    expect(wrap.textContent).toContain("Unfinished tasks moved into sprint 6 after the week boundary.");
+    expect(wrap.textContent).toContain("1 done");
+    expect(wrap.textContent).toContain("1 moved");
+    expect(wrap.textContent).toContain("1 moved 3 sprints running");
+    await click(button("Dismiss sprint summary"));
+    expect(container.querySelector('[data-testid="wrap-up"]')).toBeNull();
+    expect(localStorage.getItem(`dali.progress.wrapup.p1.${sprint(1)}`)).toBe("true");
+  });
+
+  it("stays hidden after a remount once dismissed", async () => {
+    localStorage.setItem(`dali.progress.wrapup.p1.${sprint(1)}`, "true");
+    await mount();
+    expect(container.querySelector('[data-testid="wrap-up"]')).toBeNull();
+  });
+
+  it("names the meeting boundary for meeting boards", async () => {
+    await mount({ boardData: { anchor: "Meeting" } });
+    expect(container.querySelector('[data-testid="wrap-up"]')!.textContent).toContain("after the meeting");
+  });
+
+  it("is hidden after the first days of the sprint and on other sprints", async () => {
+    await mount({ boardData: { todayMs: sprint(1) + 4 * DAY } });
+    expect(container.querySelector('[data-testid="wrap-up"]')).toBeNull();
+  });
+
+  it("lists moved tasks with To backlog, which moves them to Backlog", async () => {
+    await mount();
+    await click(button("Review moved tasks"));
+    const list = document.body.querySelector('[data-testid="wrap-up-list"]')!;
+    expect(list.textContent).toContain("Task f");
+    await click(button("To backlog", list));
+    expect(bodyOf(calls("/api/tasks/f/move", "POST")[0]!)).toMatchObject({ status: "Backlog" });
+  });
+
+  it("splits a moved task into a continued copy and finishes the original", async () => {
+    responses["POST /api/projects/p1/tasks"] = { id: "new1" };
+    await mount();
+    await click(button("Review moved tasks"));
+    const list = document.body.querySelector('[data-testid="wrap-up-list"]')!;
+    await click(button("Split", list));
+    expect(bodyOf(calls("/api/projects/p1/tasks", "POST")[0]!)).toMatchObject({ title: "Task f (continued)", status: "Todo", storyId: "s1" });
+    expect(bodyOf(calls("/api/tasks/new1", "PATCH")[0]!)).toEqual({ assigneeIds: ["u2"] });
+    expect(bodyOf(calls("/api/tasks/f/move", "POST")[0]!)).toEqual({ status: "Done" });
+  });
+});
+
+describe("BoardView drops", () => {
+  it("writes status through move with the target column order", async () => {
+    await mount();
+    await drag("a", "Todo", "InReview");
+    const [call] = calls("/api/tasks/a/move", "POST");
+    expect(bodyOf(call!)).toEqual({ status: "InReview", orderedIds: ["a"] });
+    expect(calls("/api/tasks/a", "PATCH")).toHaveLength(0);
+  });
+
+  it("toasts the auto-assignment and undoes it", async () => {
+    responses["/api/tasks/e/move"] = { ok: true, autoAssignedUserId: "u1" };
+    await mount();
+    await drag("e", "rail:backlog", "InProgress");
+    expect(document.body.textContent).toContain("Task e is now assigned to you.");
+    expect(cardsIn("InProgress").join(" ")).toContain("Task e");
+    await click(button("Undo"));
+    expect(bodyOf(calls("/api/tasks/e", "PATCH").at(-1)!)).toEqual({ assigneeIds: [] });
+  });
+
+  it("sets the sprint when a backlog card lands in a column", async () => {
+    await mount();
+    await drag("e", "rail:backlog", "Todo");
+    expect(bodyOf(calls("/api/tasks/e", "PATCH")[0]!)).toEqual({ sprintStartsOn: iso(sprint(1)) });
+    expect(bodyOf(calls("/api/tasks/e/move", "POST")[0]!)).toMatchObject({ status: "Todo" });
+  });
+
+  it("writes only the story in story grouping and never calls move or toasts", async () => {
+    await mount({ url: "/?group=story" });
+    await drag("a", "story:s1", "story:s2");
+    expect(bodyOf(calls("/api/tasks/a", "PATCH")[0]!)).toEqual({ storyId: "s2" });
+    expect(calls("/move")).toHaveLength(0);
+    expect(document.body.textContent).not.toContain("is now assigned to you");
+  });
+
+  it("clears the story when dropped on No story", async () => {
+    await mount({ url: "/?group=story" });
+    await drag("a", "story:s1", "story:none");
+    expect(bodyOf(calls("/api/tasks/a", "PATCH")[0]!)).toEqual({ storyId: null });
+  });
+
+  it("replaces only the source and target owners in owner grouping", async () => {
+    await mount({ stored: { group: "owner", showEmptyGroups: true } });
+    await drag("c", "owner:u1", "owner:u3");
+    expect(bodyOf(calls("/api/tasks/c", "PATCH")[0]!)).toEqual({ assigneeIds: ["u2", "u3"] });
+    expect(calls("/move")).toHaveLength(0);
+  });
+
+  it("removes the source owner when dropped on Unassigned", async () => {
+    await mount({ stored: { group: "owner" } });
+    await drag("a", "owner:u1", "owner:none");
+    expect(bodyOf(calls("/api/tasks/a", "PATCH")[0]!)).toEqual({ assigneeIds: [] });
+  });
+
+  it("ignores drops when the user cannot edit", async () => {
+    await mount({ canEdit: false });
+    await drag("a", "Todo", "InReview");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("rolls back and shows the error when the save fails", async () => {
+    fetchMock.mockImplementation(async () => new Response(JSON.stringify({ error: "Nope" }), { status: 400 }));
+    await mount();
+    await drag("a", "Todo", "InReview");
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe("Nope");
+    expect(cardsIn("Todo").join(" ")).toContain("Task a");
+  });
+
+  it("changes status from the card chip in story grouping", async () => {
+    await mount({ url: "/?group=story" });
+    await click(container.querySelector('button[aria-label="Status: To do"]'));
+    const item = [...document.body.querySelectorAll("[role=menuitem], [role=menuitemradio], [role=menuitemcheckbox]")].find((i) => i.textContent === "In review")!;
+    await click(item);
+    expect(bodyOf(calls("/api/tasks/a/move", "POST")[0]!)).toMatchObject({ status: "InReview" });
+  });
+});
+
+describe("BoardView inline add", () => {
+  async function add(columnId: string, title: string) {
+    await click(button("Add task", column(columnId)));
+    const input = column(columnId).querySelector("input") as HTMLInputElement;
+    await type(input, title);
+    await enter(input);
+  }
+
+  it("inherits status, sprint and creator in status grouping", async () => {
+    responses["POST /api/projects/p1/tasks"] = { id: "n1", dueAt: iso(sprint(1) + 6 * DAY), dueAtDefault: true };
+    await mount();
+    await click(button("Add task", column("InProgress")));
+    const chips = column("InProgress").querySelector('[data-testid="inline-add"]')!.textContent!;
+    expect(chips).toContain("Sprint 6");
+    expect(chips).toContain("In progress");
+    expect(chips).toContain("You");
+    expect(chips).toContain("Enter adds the task");
+    const input = column("InProgress").querySelector("input") as HTMLInputElement;
+    await type(input, "Wire it");
+    await enter(input);
+    expect(bodyOf(calls("/api/projects/p1/tasks", "POST")[0]!)).toEqual({
+      title: "Wire it",
+      status: "InProgress",
+      sprintStartsOn: iso(sprint(1)),
+    });
+    expect(bodyOf(calls("/api/tasks/n1", "PATCH")[0]!)).toEqual({ assigneeIds: ["u1"] });
+    expect(cardsIn("InProgress").join(" ")).toContain("Wire it");
+    expect(input.value).toBe("");
+  });
+
+  it("inherits the story in story grouping", async () => {
+    responses["POST /api/projects/p1/tasks"] = { id: "n2" };
+    await mount({ url: "/?group=story" });
+    await add("story:s2", "Bill it");
+    expect(bodyOf(calls("/api/projects/p1/tasks", "POST")[0]!)).toMatchObject({ title: "Bill it", status: "Todo", storyId: "s2" });
+  });
+
+  it("assigns the column's owner in owner grouping", async () => {
+    responses["POST /api/projects/p1/tasks"] = { id: "n3" };
+    await mount({ stored: { group: "owner" } });
+    await add("owner:u2", "Hers");
+    expect(bodyOf(calls("/api/tasks/n3", "PATCH")[0]!)).toEqual({ assigneeIds: ["u2"] });
+  });
+
+  it("leaves a task unassigned from the Unassigned column", async () => {
+    responses["POST /api/projects/p1/tasks"] = { id: "n4" };
+    await mount({ stored: { group: "owner" } });
+    await add("owner:none", "Nobody's");
+    expect(calls("/api/tasks/n4", "PATCH")).toHaveLength(0);
+  });
+
+  it("does not add an empty title and hides the add row when read-only", async () => {
+    await mount();
+    await add("Todo", "   ");
+    expect(calls("/api/projects/p1/tasks")).toHaveLength(0);
+    act(() => root.unmount());
+    container.remove();
+    await mount({ canEdit: false });
+    expect(button("Add task")).toBeNull();
+  });
+});
