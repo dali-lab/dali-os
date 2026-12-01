@@ -43,7 +43,7 @@ export function AlumniProfileCard({ profile }: { profile: AlumniProfileState }) 
           </div>
         ))}
         {FILLED.map((id) => (
-          <div key={id} data-empty className="size-[30px] p-[3px]">
+          <div key={`empty-${id}`} data-empty className="size-[30px] p-[3px]">
             <div className="h-full w-full rounded-sm border-[1.5px] border-dashed border-os-container-hi" />
           </div>
         ))}
