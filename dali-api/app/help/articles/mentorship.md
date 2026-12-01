@@ -21,6 +21,8 @@ Open [Mentorship](/mentorship). The page shows **My mentees** for the current te
 - Click a week to open that week's note, or to create it if it doesn't exist yet. One note exists per mentor, mentee and week.
 - Core also sees a form icon per mentee, the Week 5 check-in. Each half fills in when the mentor or the mentee has submitted it. Core sets which forms are linked.
 
+The number beside **Mentorship** in the sidebar counts your overdue notes: weeks before the current one that have no note, or a note without a vibe check. The current week doesn't count until it ends.
+
 If you have no pairings, the page says you aren't currently paired with any mentees this term. Pairings are created when staffing is finalized. Only Core can reassign or remove a pairing.
 
 ## Write a note
