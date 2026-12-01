@@ -4,7 +4,7 @@ import { createRoot } from "react-dom/client";
 import { RouterProvider, createMemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FeatureFlagsProvider } from "~/components/FeatureFlags";
-import { byLabel, click, cleanup, flush, mockFetch, pick, q, render, type, type FetchCall } from "../../__tests__/harness";
+import { boardData, byLabel, click, cleanup, flush, mockFetch, pick, q, render, type, type FetchCall } from "../../__tests__/harness";
 import { NEW_TASK_ANYWHERE_EVENT, requestNewTask } from "../events";
 import { CREATE_MORE_KEY } from "../NewTaskDialog";
 import { NewTaskAnywhere, hrefForChoice, pickerOptions } from "../NewTaskAnywhere";
@@ -87,6 +87,41 @@ describe("New task dialog", () => {
     expect(byLabel("Parent")!.querySelector("svg")).toBeNull();
     expect(dialog()!.textContent).toContain("Create task");
     expect(dialog()!.textContent).toMatch(/⌘↵|Ctrl\+Enter/);
+  });
+
+  it("shows each status's color dot in the Status menu", async () => {
+    await render({});
+    await openDialog();
+    await click(byLabel("Status"));
+    const options = [...document.querySelectorAll("[role=option]")];
+    expect(options.map((o) => o.textContent)).toEqual(["Backlog", "To do", "In progress", "In review", "Done", "Cancelled"]);
+    for (const o of options) expect(o.querySelector("span.rounded-full")).not.toBeNull();
+  });
+
+  it("shows member photos on the assignee chip and in its menu", async () => {
+    const data = boardData();
+    data.members = [{ id: "u1", name: "Ada Lovelace", photoUrl: "https://example.edu/ada.png" }];
+    await render({ data });
+    await openDialog();
+    expect(byLabel("Assignee")!.querySelector("img")!.getAttribute("src")).toBe("https://example.edu/ada.png");
+    await click(byLabel("Assignee"));
+    const option = [...document.querySelectorAll("[role=option]")].find((o) => o.textContent?.includes("Ada Lovelace (you)"));
+    expect(option!.querySelector("img")!.getAttribute("src")).toBe("https://example.edu/ada.png");
+  });
+
+  it("falls back to initials in the assignee menu without a photo", async () => {
+    await render({});
+    await openDialog();
+    await click(byLabel("Assignee"));
+    const option = [...document.querySelectorAll("[role=option]")].find((o) => o.textContent?.includes("Ada Lovelace (you)"));
+    expect(option!.querySelector("[aria-label='Ada Lovelace']")!.textContent).toBe("AL");
+  });
+
+  it("keeps the title and description free of the global field background", async () => {
+    await render({});
+    await openDialog();
+    expect(title().className).toContain("!bg-transparent");
+    expect(byLabel("Description")!.className).toContain("!bg-transparent");
   });
 
   it("claims the shortcut on a board so the project picker stays closed", async () => {
