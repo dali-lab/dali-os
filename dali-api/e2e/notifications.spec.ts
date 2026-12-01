@@ -33,14 +33,13 @@ async function createTask(page: Page, title: string): Promise<string> {
     data: {
       title,
       status: 'Todo',
-      dueAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
     },
   });
   expect(res.ok()).toBe(true);
   return ((await res.json()) as { id: string }).id;
 }
 
-/** Post a comment through the task modal, as a person would. */
+/** Post a comment through the task panel, as a person would. */
 async function comment(page: Page, taskId: string, text: string) {
   await page.goto(`/projects/${PROJECT_ID}?tab=board&task=${taskId}`);
   const box = page.getByPlaceholder(/Write a comment/);

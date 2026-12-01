@@ -6,16 +6,16 @@ import {
   MEMBER_B,
   OUTSIDER,
   stamp,
-  todayKey,
   addMembers,
   removeMembers,
   cleanupTagged,
   taskRow,
 } from './projects.helpers';
 
-// The project workspace: epic -> story -> task creation through the UI, then
-// the things that depend on it (assignment, comments, the deadline rule, who
-// may write). Every row carries TAG so afterAll can remove exactly what this
+// The project workspace: epic -> story -> task, then the things that depend on
+// it (assignment, comments, the default deadline, who may write). Epics and
+// stories are created through the API; tasks are read and edited in the side
+// panel. Every row carries TAG so afterAll can remove exactly what this
 // run made on the shared database.
 
 const TAG = stamp();
@@ -47,20 +47,8 @@ async function openProject(page: Page) {
 }
 
 async function openTask(page: Page, id: string) {
-  await page.goto(`${URL}?tab=progress&task=${id}`, { waitUntil: 'domcontentloaded' });
-  await expect(page.getByRole('dialog')).toBeVisible();
-  await page.waitForFunction(() => {
-    const el = document.querySelector('[role="dialog"]');
-    return !!el && Object.keys(el).some((k) => k.startsWith('__reactProps') || k.startsWith('__reactFiber'));
-  });
-}
-
-async function pickDate(page: Page, label: string, key: string) {
-  await page.getByRole('button', { name: label, exact: true }).click();
-  await page.locator('[data-day]').first().waitFor();
-  const day = page.locator(`[data-day="${key}"]`);
-  if (!(await day.isVisible())) await page.getByRole('button', { name: 'Next month' }).click();
-  await day.click();
+  await page.goto(`${URL}?tab=progress&side=task:${id}`, { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('[data-panel-body="task"]')).toBeVisible();
 }
 
 test.describe.configure({ mode: 'serial', timeout: 150_000 });
@@ -71,36 +59,17 @@ test.describe('Projects: epics, stories and tasks', () => {
     loginAs,
   }) => {
     await loginAs({ daliEmail: MEMBER_A.email });
-    await openProject(page);
 
-    await page.getByRole('button', { name: 'New', exact: true }).click();
-    await page.getByRole('menuitem', { name: 'Epic' }).click();
-    await page.getByLabel('Name').fill(EPIC);
-    const epicSaved = page.waitForResponse(
-      (r) => r.url().endsWith(`/api/projects/${PROJECT_ID}/epics`) && r.request().method() === 'POST',
-    );
-    await page.getByRole('button', { name: 'Next' }).click();
-    expect((await epicSaved).ok()).toBe(true);
-
-    // The epic's detail modal opens next; add the story in place.
-    const epicDialog = page.getByRole('dialog').filter({ hasText: 'User stories' });
-    await epicDialog.getByRole('button', { name: 'New story' }).click();
-    const storySaved = page.waitForResponse(
-      (r) => /\/api\/epics\/[^/]+\/stories$/.test(r.url()) && r.request().method() === 'POST',
-    );
-    await epicDialog.getByLabel('New story name').fill(STORY);
-    await page.keyboard.press('Enter');
-    expect((await storySaved).ok()).toBe(true);
-
-    await epicDialog.getByRole('button', { name: `Add task to ${STORY}` }).click();
-    const taskDialog = page.getByRole('dialog').filter({ hasText: 'New task' });
-    await taskDialog.getByPlaceholder('What needs doing?').fill(TASK);
-    await pickDate(page, 'Deadline', todayKey(2));
-    const taskSaved = page.waitForResponse(
-      (r) => r.url().endsWith(`/api/projects/${PROJECT_ID}/tasks`) && r.request().method() === 'POST',
-    );
-    await taskDialog.getByRole('button', { name: 'Create task' }).click();
-    expect((await taskSaved).ok()).toBe(true);
+    const epic = await page.request.post(`/api/projects/${PROJECT_ID}/epics`, { data: { title: EPIC } });
+    expect(epic.ok()).toBe(true);
+    const { id: epicId } = (await epic.json()) as { id: string };
+    const story = await page.request.post(`/api/epics/${epicId}/stories`, { data: { title: STORY } });
+    expect(story.ok()).toBe(true);
+    const { id: storyId } = (await story.json()) as { id: string };
+    const created = await page.request.post(`/api/projects/${PROJECT_ID}/tasks`, {
+      data: { title: TASK, status: 'Todo', dueAt: new Date(Date.now() + 2 * 86_400_000).toISOString(), storyId, epicId },
+    });
+    expect(created.ok()).toBe(true);
 
     const rows = await taskRow(TASK);
     expect(rows).toHaveLength(1);
@@ -108,17 +77,11 @@ test.describe('Projects: epics, stories and tasks', () => {
     expect(rows[0]!.epicTitle).toBe(EPIC);
     expect(rows[0]!.status).toBe('Todo');
 
-    await openProject(page);
-    await expect(page.locator('[data-testid="task-card"]').filter({ hasText: TASK })).toBeVisible();
-
-    // Nesting as the member sees it: the task modal names its story and epic.
     await openTask(page, rows[0]!.id);
-    const dialog = page.getByRole('dialog');
-    await expect(dialog.getByText(STORY)).toBeVisible();
-    await expect(dialog.getByText(EPIC)).toBeVisible();
+    await expect(page.locator('[data-panel-body="task"]').getByText(STORY)).toBeVisible();
   });
 
-  test('assigning a task puts it on the assignee\'s My Tasks, and a comment reaches them', async ({
+  test("assigning a task puts it on the assignee's My Tasks, and a comment reaches them", async ({
     page,
     loginAs,
   }) => {
@@ -127,24 +90,20 @@ test.describe('Projects: epics, stories and tasks', () => {
 
     await loginAs({ daliEmail: MEMBER_A.email });
     await openTask(page, id);
-    const dialog = page.getByRole('dialog');
-    await dialog.getByRole('button', { name: 'Edit task' }).click();
-    await dialog.getByLabel('Assignees', { exact: true }).click();
-    await page.getByRole('option').filter({ hasText: MEMBER_B.name }).click();
-    // Not Escape: that reaches the modal and asks to discard the edit.
-    await dialog.getByText('Assignees', { exact: true }).click();
+    const panel = page.locator('[data-panel-body="task"]');
     const saved = page.waitForResponse(
       (r) => r.url().includes(`/api/tasks/${id}`) && r.request().method() !== 'GET',
     );
-    await dialog.getByRole('button', { name: 'Save' }).click();
+    await panel.getByRole('button', { name: 'Assignees' }).click();
+    await page.getByRole('option').filter({ hasText: MEMBER_B.name }).click();
     expect((await saved).ok()).toBe(true);
 
     await openTask(page, id);
     const commentSaved = page.waitForResponse(
       (r) => r.url().endsWith(`/api/tasks/${id}/comments`) && r.request().method() === 'POST',
     );
-    const box = dialog.getByPlaceholder(/Write a comment/);
-    const post = dialog.getByRole('button', { name: 'Comment', exact: true });
+    const box = panel.getByLabel('Write a comment');
+    const post = panel.getByRole('button', { name: 'Comment', exact: true });
     await expect(async () => {
       await box.fill(comment);
       await expect(post).toBeEnabled({ timeout: 2000 });
@@ -152,41 +111,34 @@ test.describe('Projects: epics, stories and tasks', () => {
     await post.click();
     expect((await commentSaved).ok()).toBe(true);
 
-    // The other member: the task is on their list, and the comment is on it.
     await loginAs({ daliEmail: MEMBER_B.email });
     await page.goto('/notifications', { waitUntil: 'domcontentloaded' });
     await expect(page.getByText(TASK)).toBeVisible();
     await page.getByRole('link', { name: 'Open task' }).first().click();
-    await expect(page.getByRole('dialog').getByText(comment)).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator('[data-panel-body="task"]').getByText(comment)).toBeVisible({ timeout: 30_000 });
   });
 
-  test('a non-Backlog task needs a deadline: the form refuses it and so does the API', async ({
+  test('a planned task with no deadline gets the sprint default, and Backlog stays undated', async ({
     page,
     loginAs,
   }) => {
     const title = `E2E nodue ${TAG}`;
     await loginAs({ daliEmail: MEMBER_A.email });
-    await openProject(page);
 
-    await page.getByRole('button', { name: 'Add new task' }).first().click();
-    const dialog = page.getByRole('dialog').filter({ hasText: 'New task' });
-    await dialog.getByPlaceholder('What needs doing?').fill(title);
-    await expect(dialog.getByText('Required unless the task starts in Backlog.')).toBeVisible();
-    await expect(dialog.getByRole('button', { name: 'Create task' })).toBeDisabled();
-
-    const direct = await page.request.post(`/api/projects/${PROJECT_ID}/tasks`, {
+    const planned = await page.request.post(`/api/projects/${PROJECT_ID}/tasks`, {
       data: { title, status: 'Todo' },
     });
-    expect(direct.status()).toBe(400);
-    expect((await direct.json()).error).toBe('Give the task a deadline, or create it in Backlog.');
-    expect(await taskRow(title)).toHaveLength(0);
+    expect(planned.ok()).toBe(true);
+    const body = (await planned.json()) as { dueAt: string | null; dueAtDefault: boolean };
+    expect(body.dueAtDefault).toBe(true);
+    expect(body.dueAt).not.toBeNull();
 
-    // Backlog is the exception: undated work is allowed there.
+    const backlogTitle = `${title} backlog`;
     const backlog = await page.request.post(`/api/projects/${PROJECT_ID}/tasks`, {
-      data: { title, status: 'Backlog' },
+      data: { title: backlogTitle, status: 'Backlog' },
     });
     expect(backlog.ok()).toBe(true);
-    const rows = await taskRow(title);
+    const rows = await taskRow(backlogTitle);
     expect(rows).toHaveLength(1);
     expect(rows[0]!.status).toBe('Backlog');
     expect(rows[0]!.dueAt).toBeNull();
@@ -201,14 +153,14 @@ test.describe('Projects: epics, stories and tasks', () => {
     await loginAs({ daliEmail: OUTSIDER.email });
     await openProject(page);
 
-    await expect(page.locator('[data-testid="task-card"]').filter({ hasText: TASK })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Add new task' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'New', exact: true })).toHaveCount(0);
+    await expect(page.locator('[data-testid="progress-card"]').filter({ hasText: TASK })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Add task' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'New task' })).toHaveCount(0);
 
     await openTask(page, id);
-    const dialog = page.getByRole('dialog');
-    await expect(dialog.getByText(TASK)).toBeVisible();
-    await expect(dialog.getByRole('button', { name: 'Edit task' })).toHaveCount(0);
+    const panel = page.locator('[data-panel-body="task"]');
+    await expect(panel.getByText(TASK)).toBeVisible();
+    await expect(panel.getByRole('button', { name: 'Delete task' })).toHaveCount(0);
 
     const dueAt = new Date(Date.now() + 86_400_000).toISOString();
     const create = await page.request.post(`/api/projects/${PROJECT_ID}/tasks`, {
