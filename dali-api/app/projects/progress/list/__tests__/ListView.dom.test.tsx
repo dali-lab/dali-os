@@ -22,7 +22,7 @@ const sprints = [0, 1, 2].map((i) => ({
 }));
 
 function fields(sprintStartsOn: number | null, carryCount = 0) {
-  return { sprintStartsOn, carryCount, carriedAt: null, completedAt: null, dueAtDefault: false, offeringId: null };
+  return { sprintStartsOn, carryCount, carriedAt: null, completedAt: null, dueAtDefault: false, offeringId: null, outreach: null };
 }
 
 const data: ProgressBoardData = {
