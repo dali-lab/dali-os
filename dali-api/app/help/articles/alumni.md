@@ -29,7 +29,7 @@ Set **Based in** on your profile to appear on the map. Others see **Active today
 Alumni get one flat list in the sidebar, with no section switcher:
 
 - **Currently at DALI**, with links to projects, stories and the gallery
-- **Community**
+- **Map**
 - **Opportunities**, when your workspace has the Community area
 - **Refer a partner**: see [Refer a partner](/help/articles/refer-a-partner).
 

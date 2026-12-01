@@ -251,7 +251,7 @@ const REGROUPED_AREAS: NavArea[] = [
       { label: "Projects", href: "/projects", icon: FolderKanban },
       { label: "People", href: "/members", icon: UsersRound },
       { label: "Groups", href: "/members/groups", icon: Users, gate: (r) => r.canViewForms },
-      { label: "Community", href: "/community", icon: MapPinned },
+      { label: "Map", href: "/community", icon: MapPinned },
       { label: "Mentorship", href: "/mentorship", icon: Heart, gate: (r) => !r.isAlumni && (r.isLabMentor || r.isCore) },
       // Lab-wide Attendance: every meeting/event you're invited to, with each
       // event's roster (invited-scoped, see app/routes/attendance.tsx).
@@ -269,7 +269,7 @@ const REGROUPED_AREAS: NavArea[] = [
     hubPath: "/community",
     description: "Alumni map, gallery, events",
     subtabs: [
-      { label: "Community", href: "/community", icon: MapPinned },
+      { label: "Map", href: "/community", icon: MapPinned },
       { label: "Opportunities", href: "/community/opportunities", icon: Lightbulb },
       { label: "Gallery", href: "/community/gallery", icon: Images },
       { label: "Stories", href: "/stories", icon: Newspaper },
@@ -420,7 +420,7 @@ export function pinnedNavItems(
 /** Where the wordmark and the workspace's first tab land. */
 export const HOME_NAV_ITEM: SubTab = { label: "Home", href: "/", icon: Home };
 
-const ALUMNI_COMMUNITY_NAV_ITEM: SubTab = { label: "Community", href: "/community", icon: MapPinned, owns: "/members" };
+const ALUMNI_COMMUNITY_NAV_ITEM: SubTab = { label: "Map", href: "/community", icon: MapPinned, owns: "/members" };
 
 // The pixel lab game. Its route blocks play until an avatar exists (the lab
 // loader bounces avatar-less visitors to the creator at /alumni/welcome).
