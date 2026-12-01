@@ -77,19 +77,19 @@ body { margin:0; padding:0; width:100% !important; }
 img { border:0; outline:none; text-decoration:none; }
 a { color:${C.accent}; }
 @media (prefers-color-scheme: dark) {
-  .mf-page:not([class^="x_"]) { background:#111113 !important; }
-  .mf-card:not([class^="x_"]) { background:#1c1c1f !important; border-color:#3f3f48 !important; }
+  .mf-page:not([class^="x_"]) { background:#24242a !important; }
+  .mf-card:not([class^="x_"]) { background:#2b2b36 !important; border-color:#3f3f48 !important; }
   .mf-tint:not([class^="x_"]) { background:#26262f !important; }
   .mf-fg:not([class^="x_"]), .mf-fg:not([class^="x_"]) * { color:#f4f4f5 !important; }
-  .mf-grey:not([class^="x_"]), .mf-grey:not([class^="x_"]) * { color:#c4c4cc !important; }
+  .mf-grey:not([class^="x_"]), .mf-grey:not([class^="x_"]) * { color:#bababa !important; }
   .mf-muted:not([class^="x_"]), .mf-muted:not([class^="x_"]) * { color:#a1a1aa !important; }
   .mf-outline:not([class^="x_"]) { border-color:#3f3f48 !important; }
 }
-[data-ogsc] .mf-page { background:#111113 !important; }
-[data-ogsc] .mf-card { background:#1c1c1f !important; }
+[data-ogsc] .mf-page { background:#24242a !important; }
+[data-ogsc] .mf-card { background:#2b2b36 !important; }
 [data-ogsc] .mf-tint { background:#26262f !important; }
 [data-ogsc] .mf-fg, [data-ogsc] .mf-fg * { color:#f4f4f5 !important; }
-[data-ogsc] .mf-grey, [data-ogsc] .mf-grey * { color:#c4c4cc !important; }
+[data-ogsc] .mf-grey, [data-ogsc] .mf-grey * { color:#bababa !important; }
 [data-ogsc] .mf-muted, [data-ogsc] .mf-muted * { color:#a1a1aa !important; }
 @media only screen and (max-width: 620px) {
   .mf-pad { padding-left:20px !important; padding-right:20px !important; }
