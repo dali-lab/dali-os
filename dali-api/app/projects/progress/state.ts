@@ -11,6 +11,8 @@ export const PARAMS = {
   owner: "owner",
   story: "story",
   offering: "offering",
+  initiative: "initiative",
+  query: "q",
   overdue: "overdue",
   due: "due",
   side: "side",
@@ -81,12 +83,14 @@ export type BoardFilters = {
   owners: string[];
   story: string | null;
   offering: string | null;
+  initiative: string | null;
+  query: string;
   overdue: boolean;
 };
 
-export const NO_FILTERS: BoardFilters = { owners: [], story: null, offering: null, overdue: false };
+export const NO_FILTERS: BoardFilters = { owners: [], story: null, offering: null, initiative: null, query: "", overdue: false };
 
-export type FilterField = "owner" | "story" | "offering" | "overdue";
+export type FilterField = "owner" | "story" | "offering" | "initiative" | "query" | "overdue";
 
 export function filterFields(kind: BoardKind): FilterField[] {
   switch (kind) {
@@ -94,6 +98,8 @@ export function filterFields(kind: BoardKind): FilterField[] {
       return ["owner", "overdue"];
     case "EducationBoard":
       return ["owner", "offering", "overdue"];
+    case "AlumniOutreach":
+      return ["owner", "initiative", "query"];
     default:
       return ["owner", "story", "overdue"];
   }
@@ -106,6 +112,8 @@ export function parseFilters(params: URLSearchParams, kind: BoardKind): BoardFil
     owners: has("owner") ? (params.get(PARAMS.owner) ?? "").split(",").filter(Boolean) : [],
     story: has("story") ? params.get(PARAMS.story) || null : null,
     offering: has("offering") ? params.get(PARAMS.offering) || null : null,
+    initiative: has("initiative") ? params.get(PARAMS.initiative) || null : null,
+    query: has("query") ? (params.get(PARAMS.query) ?? "").trim() : "",
     overdue: has("overdue") && params.get(PARAMS.overdue) === "1",
   };
 }
@@ -118,6 +126,8 @@ export function applyFiltersToParams(params: URLSearchParams, next: BoardFilters
   set(PARAMS.owner, next.owners.length ? next.owners.join(",") : null);
   set(PARAMS.story, next.story);
   set(PARAMS.offering, next.offering);
+  set(PARAMS.initiative, next.initiative);
+  set(PARAMS.query, next.query.trim() || null);
   set(PARAMS.overdue, next.overdue ? "1" : null);
 }
 
@@ -135,6 +145,8 @@ export function applyFilters(tasks: readonly ProgressTask[], filters: BoardFilte
     if (filters.owners.length && !t.assignees.some((a) => filters.owners.includes(a.id))) return false;
     if (filters.story && t.storyId !== filters.story) return false;
     if (filters.offering && t.offeringId !== filters.offering) return false;
+    if (filters.initiative && t.epicId !== filters.initiative) return false;
+    if (filters.query && !t.title.toLowerCase().includes(filters.query.toLowerCase())) return false;
     if (filters.overdue && !isOverdue(t, todayMs)) return false;
     return true;
   });
@@ -207,7 +219,14 @@ export function applySideToParams(params: URLSearchParams, panel: SidePanelState
   else params.delete(PARAMS.side);
 }
 
-export type CardFields = { parent: boolean; owner: boolean; deadline: boolean; carry: boolean };
+export type CardFields = {
+  parent: boolean;
+  owner: boolean;
+  deadline: boolean;
+  carry: boolean;
+  status: boolean;
+  email: boolean;
+};
 
 export type ListColumn = PolicyListColumn;
 
@@ -243,7 +262,7 @@ export function defaultDisplayPrefs(kind: BoardKind): DisplayPrefs {
   for (const c of listColumns(kind)) columns[c] = c !== "epic";
   return {
     group: "status",
-    cardFields: { parent: true, owner: true, deadline: true, carry: true },
+    cardFields: { parent: true, owner: true, deadline: true, carry: true, status: true, email: true },
     showEmptyGroups: false,
     showDone: true,
     columns,
@@ -266,6 +285,8 @@ export function sanitizeDisplayPrefs(raw: unknown, kind: BoardKind): DisplayPref
       owner: bool(cf.owner, true),
       deadline: bool(cf.deadline, true),
       carry: bool(cf.carry, true),
+      status: bool(cf.status, true),
+      email: bool(cf.email, true),
     },
     showEmptyGroups: bool(r.showEmptyGroups, base.showEmptyGroups),
     showDone: bool(r.showDone, base.showDone),

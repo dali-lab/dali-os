@@ -6,7 +6,7 @@ import { RouterProvider, createMemoryRouter } from "react-router";
 import { DialogProvider } from "~/components/ui/dialog";
 import { ToastProvider } from "~/components/ui/toast";
 import type { RosterRow } from "~/alumni/lib/roster-rows";
-import { AlumniPage } from "../AlumniPage";
+import { AlumniPage, type AlumniOutreachData } from "../AlumniPage";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -14,6 +14,7 @@ const row = (id: string, over: Partial<RosterRow> = {}): RosterRow => ({
   id,
   name: id,
   classYear: 2024,
+  city: null,
   stage: "notInvited",
   contactEmail: `${id.toLowerCase()}@example.edu`,
   dartmouthOnly: false,
@@ -32,6 +33,13 @@ const ROWS = [
   row("Edsger", { stage: "linkExpired", batch: "2026-10", inviteSentAt: "2026-10-01T12:00:00.000Z", inviteExpiresAt: "2026-10-10T12:00:00.000Z" }),
 ];
 
+const OUTREACH: AlumniOutreachData = {
+  board: null,
+  extras: { initiatives: [], declines: [], eventOptions: [], meetingOptions: [] },
+  currentUserId: "u1",
+  owners: [],
+};
+
 let container: HTMLDivElement;
 let root: Root;
 let fetchMock: ReturnType<typeof vi.fn>;
@@ -44,7 +52,7 @@ async function render(url = "/core/alumni?tab=roster") {
         element: (
           <ToastProvider>
             <DialogProvider>
-              <AlumniPage rows={ROWS} />
+              <AlumniPage rows={ROWS} outreach={OUTREACH} />
             </DialogProvider>
           </ToastProvider>
         ),
@@ -81,7 +89,7 @@ afterEach(() => {
 describe("Alumni page", () => {
   it("opens on the Outreach tab by default", async () => {
     await render("/core/alumni");
-    expect(text()).toContain("No outreach yet");
+    expect(text()).toContain("Outreach is not available");
     expect(container.querySelector("table")).toBeNull();
   });
 

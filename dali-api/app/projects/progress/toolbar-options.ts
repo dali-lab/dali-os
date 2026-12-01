@@ -5,9 +5,17 @@ import type { ProgressView } from "./state";
 
 export const VIEW_LABELS: Record<ProgressView, string> = { board: "Board", list: "List", timeline: "Timeline" };
 
-export type CardFieldKey = "parent" | "owner" | "deadline" | "carry";
+export type CardFieldKey = "parent" | "owner" | "deadline" | "carry" | "status" | "email";
 
 export function cardFieldOptions(kind: BoardKind): { key: CardFieldKey; label: string }[] {
+  if (kind === "AlumniOutreach") {
+    return [
+      { key: "status", label: "Status" },
+      { key: "parent", label: "Role" },
+      { key: "owner", label: "Owner" },
+      { key: "email", label: "Days since email" },
+    ];
+  }
   const parent = kind === "EducationBoard" ? "Offering" : kind === "CoreBoard" ? null : "Story";
   const fields: { key: CardFieldKey; label: string }[] = [];
   if (parent) fields.push({ key: "parent", label: parent });

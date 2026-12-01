@@ -12,6 +12,8 @@ import { useToast } from "~/components/ui/toast";
 import { useSearchParamState } from "~/hooks/useSearchParamState";
 import { cn } from "~/lib/cn";
 import { BarButton, BulkBarShell } from "~/projects/progress/list/bulk-bar-parts";
+import { AddAlumDialog } from "./outreach/AddAlumDialog";
+import { useOutreachOptional } from "./outreach/outreach-context";
 import { SendInvitesDialog } from "./SendInvitesDialog";
 import { RosterDisplay } from "./RosterDisplay";
 import { ROSTER_STAGES, ROSTER_STAGE_LABELS, stageCounts, type RosterStage } from "~/alumni/lib/roster-stage";
@@ -65,6 +67,8 @@ export function RosterTab({ rows }: { rows: RosterRow[] }) {
   const [columns, setColumns] = useState<Record<RosterColumn, boolean>>({ stage: true, contact: true, invite: true, lastSignIn: true });
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [inviting, setInviting] = useState<string[] | null>(null);
+  const outreach = useOutreachOptional();
+  const [adding, setAdding] = useState<string[] | null>(null);
   const [busy, setBusy] = useState(false);
 
   const stage = parseRosterStage(stageParam);
@@ -265,10 +269,22 @@ export function RosterTab({ rows }: { rows: RosterRow[] }) {
           {plan.newLink.length > 0 && <BarButton onClick={sendNewLinks}>Send new link</BarButton>}
           <BarButton onClick={setBatch}>Set batch</BarButton>
           <BarButton onClick={copyEmails}>Copy emails</BarButton>
+          {outreach && <BarButton onClick={() => setAdding(selectedRows.map((r) => r.id))}>Add to an initiative</BarButton>}
           {plan.skipped > 0 && (
             <span className="px-2 text-xs text-background/70">{plural(plan.skipped, "row", "rows")} not eligible for a send</span>
           )}
         </BulkBarShell>
+      )}
+
+      {adding && outreach && (
+        <AddAlumDialog
+          seed={{}}
+          fixedAlumIds={adding}
+          ownerOptions={outreach.owners}
+          currentUserId={outreach.currentUserId}
+          onClose={() => setAdding(null)}
+          onDone={clear}
+        />
       )}
 
       {inviting && (

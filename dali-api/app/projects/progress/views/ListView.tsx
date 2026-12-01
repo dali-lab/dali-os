@@ -1,4 +1,7 @@
 import { boardPolicy } from "~/projects/lib/board-policy";
+import { OutreachBulkBar } from "~/alumni/components/outreach/OutreachBulkBar";
+import { useOutreachOptional } from "~/alumni/components/outreach/outreach-context";
+import { alumNameOf, classYearLabel, daysSince } from "~/alumni/lib/outreach-model";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRevalidator } from "react-router";
 import { Avatar } from "~/components/ui/Avatar";
@@ -7,7 +10,7 @@ import { Pill, type PillTone } from "~/components/ui/Pill";
 import { SortableTh } from "~/components/ui/SortableTh";
 import { useToast } from "~/components/ui/toast";
 import { cn } from "~/lib/cn";
-import { TASK_STATUS_LABELS, type TaskStatus } from "~/projects/lib/task-board";
+import { type TaskStatus } from "~/projects/lib/task-board";
 import { useProgress } from "../context";
 import { flattenSprints, formatDay } from "../sprints";
 import { useDueFilter } from "../hooks";
@@ -16,7 +19,7 @@ import type { ProgressTask } from "../types";
 import { BulkBar } from "../list/BulkBar";
 import { postBulk, type BulkRequest } from "../list/bulk-client";
 import {
-  DEFAULT_LIST_SORT,
+  defaultListSort,
   buildListLookups,
   deadlineTone,
   nextListSort,
@@ -40,12 +43,16 @@ const STATUS_TONES: Record<TaskStatus, PillTone> = {
   Cancelled: "neutral",
 };
 
-function Cell({ task, column, lookups, todayMs, memberPhotos }: {
+function Cell({ task, column, lookups, todayMs, memberPhotos, statusLabels, alumName, classYear, onOpen }: {
   task: ProgressTask;
   column: ListColumn;
   lookups: ListLookups;
   todayMs: number;
   memberPhotos: Map<string, string | null>;
+  statusLabels: Record<TaskStatus, string>;
+  alumName: string;
+  classYear: string;
+  onOpen: () => void;
 }) {
   const dash = <span className="text-muted-foreground">—</span>;
   switch (column) {
@@ -58,7 +65,7 @@ function Cell({ task, column, lookups, todayMs, memberPhotos }: {
     case "status":
       return (
         <Pill size="sm" dot={STATUS_TONES[task.status]}>
-          {TASK_STATUS_LABELS[task.status]}
+          {statusLabels[task.status]}
         </Pill>
       );
     case "sprint": {
@@ -88,6 +95,26 @@ function Cell({ task, column, lookups, todayMs, memberPhotos }: {
         </span>
       );
     }
+    case "alum":
+      return (
+        <button
+          type="button"
+          onClick={onOpen}
+          className="block max-w-[20rem] truncate text-left font-medium text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40"
+        >
+          {alumName}
+          {classYear && <span className="ml-1.5 text-xs font-normal text-muted-foreground">{classYear}</span>}
+        </button>
+      );
+    case "initiative":
+      return task.epicId ? <span className="block max-w-[14rem] truncate">{lookups.epics.get(task.epicId) ?? dash}</span> : dash;
+    case "role":
+      return task.storyId ? <span className="block max-w-[14rem] truncate">{lookups.stories.get(task.storyId) ?? dash}</span> : dash;
+    case "lastEmail": {
+      const days = daysSince(task.outreach?.lastContactedAt, todayMs);
+      if (days === null) return dash;
+      return <span className="whitespace-nowrap tabular-nums">{days === 0 ? "Today" : `${days}d ago`}</span>;
+    }
     case "moved":
       return task.carryCount > 0 ? (
         <Pill size="xs">Moved {task.carryCount}×</Pill>
@@ -101,12 +128,19 @@ export function ListView({ tasks, sprint, display, openTask }: ListViewProps) {
   const { data, options, boardKind, projectId, canEdit } = useProgress();
   const toast = useToast();
   const revalidator = useRevalidator();
-  const [sort, setSort] = useState<ListSort>(DEFAULT_LIST_SORT);
+  const outreach = useOutreachOptional();
+  const isOutreach = boardKind === "AlumniOutreach";
+  const statusLabels = boardPolicy(boardKind).statusLabels;
+  const [sort, setSort] = useState<ListSort>(() => defaultListSort(boardKind));
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
 
   const sprints = useMemo(() => flattenSprints(data.terms), [data.terms]);
-  const lookups = useMemo(() => buildListLookups(options, sprints), [options, sprints]);
+  const alumNames = useMemo(
+    () => new Map([...(outreach?.alumni ?? new Map()).entries()].map(([id, r]) => [id, r.name] as [string, string])),
+    [outreach?.alumni],
+  );
+  const lookups = useMemo(() => buildListLookups(options, sprints, alumNames), [options, sprints, alumNames]);
   const memberPhotos = useMemo(() => new Map(data.members.map((m) => [m.id, m.photoUrl])), [data.members]);
   const columns = visibleListColumns(boardKind, display);
   const { scope: scopeByDue } = useDueFilter();
@@ -197,7 +231,7 @@ export function ListView({ tasks, sprint, display, openTask }: ListViewProps) {
                   />
                 </th>
               )}
-              <SortableTh className={TH} label="Task" sortKey="task" sort={sort} onSort={onSort} />
+              {!isOutreach && <SortableTh className={TH} label="Task" sortKey="task" sort={sort} onSort={onSort} />}
               {columns.map((c) => (
                 <SortableTh key={c} className={TH} label={LIST_COLUMN_LABELS[c]} sortKey={c} sort={sort} onSort={onSort} />
               ))}
@@ -207,7 +241,7 @@ export function ListView({ tasks, sprint, display, openTask }: ListViewProps) {
             {rows.length === 0 && (
               <tr>
                 <td colSpan={columns.length + (canEdit ? 2 : 1)} className="px-4 py-8 text-center text-sm text-muted-foreground">
-                  No tasks to show.
+                  {isOutreach ? "No alumni to show." : "No tasks to show."}
                 </td>
               </tr>
             )}
@@ -221,10 +255,10 @@ export function ListView({ tasks, sprint, display, openTask }: ListViewProps) {
                 >
                   {canEdit && (
                     <td className={cn(TD, "w-10")}>
-                      <Checkbox tone="os" aria-label={`Select ${t.title}`} checked={isSelected} onChange={() => toggle(t.id)} />
+                      <Checkbox tone="os" aria-label={`Select ${isOutreach ? alumNameOf(t, outreach?.alumni ?? new Map()) : t.title}`} checked={isSelected} onChange={() => toggle(t.id)} />
                     </td>
                   )}
-                  <td className={cn(TD, "min-w-[14rem]")}>
+                  {!isOutreach && <td className={cn(TD, "min-w-[14rem]")}>
                     <button
                       type="button"
                       onClick={() => openTask(t.id)}
@@ -232,10 +266,20 @@ export function ListView({ tasks, sprint, display, openTask }: ListViewProps) {
                     >
                       {t.title}
                     </button>
-                  </td>
+                  </td>}
                   {columns.map((c) => (
                     <td key={c} className={TD}>
-                      <Cell task={t} column={c} lookups={lookups} todayMs={data.todayMs} memberPhotos={memberPhotos} />
+                      <Cell
+                        task={t}
+                        column={c}
+                        lookups={lookups}
+                        todayMs={data.todayMs}
+                        memberPhotos={memberPhotos}
+                        statusLabels={statusLabels}
+                        alumName={isOutreach ? alumNameOf(t, outreach?.alumni ?? new Map()) : t.title}
+                        classYear={classYearLabel(t.outreach?.alumId ? outreach?.alumni.get(t.outreach.alumId)?.classYear : null)}
+                        onOpen={() => openTask(t.id)}
+                      />
                     </td>
                   ))}
                 </tr>
@@ -245,7 +289,11 @@ export function ListView({ tasks, sprint, display, openTask }: ListViewProps) {
         </table>
       </div>
       {canEdit && selectedIds.length > 0 && (
-        <BulkBar count={selectedIds.length} busy={busy} onApply={apply} onClear={clear} />
+        isOutreach ? (
+          <OutreachBulkBar count={selectedIds.length} busy={busy} taskIds={selectedIds} onApply={apply} onClear={clear} />
+        ) : (
+          <BulkBar count={selectedIds.length} busy={busy} onApply={apply} onClear={clear} />
+        )
       )}
     </div>
   );

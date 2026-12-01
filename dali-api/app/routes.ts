@@ -609,6 +609,7 @@ export default [
   route("api/room-bookings/:id", "rooms/routes/api.room-bookings.$id.ts"),
   route("api/room-bookings/:id/cancel", "rooms/routes/api.room-bookings.$id.cancel.ts"),
   route("api/alumni-roster", "alumni/routes/api.alumni-roster.ts"),
+  route("api/alumni-outreach", "alumni/routes/api.alumni-outreach.ts"),
   route("api/room-display/activate", "rooms/routes/api.room-display.activate.ts"),
   route("api/room-display/schedule", "rooms/routes/api.room-display.schedule.ts"),
   route("api/room-display/book", "rooms/routes/api.room-display.book.ts"),
