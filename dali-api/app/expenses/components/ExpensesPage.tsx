@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router";
 import { Modal } from "~/components/Modal";
 import { modalCardClass, useOsChrome } from "~/components/os-chrome";
 import { IconButton } from "~/components/ui/IconButton";
+import { PagerLinks } from "~/components/ui/Pager";
 import { Segmented } from "~/components/ui/Segmented";
 import { SegmentedTabButtons, type SegmentedTab } from "~/components/ui/SegmentedTabs";
 import { useToast } from "~/components/ui/toast";
@@ -18,7 +19,7 @@ import { ExpenseList } from "./ExpenseList";
 import { NoReceiptForm, type NoReceiptCharge } from "./NoReceiptForm";
 import { formatCents } from "../lib/money";
 import { formatDay } from "./format";
-import { TAB_LABELS, expenseStats, filterRows, nextInQueue, type PaidFilter } from "./page-model";
+import { TAB_LABELS, allPageSummary, expenseStats, filterRows, nextInQueue, pageHref, type PaidFilter } from "./page-model";
 import { useExpenseActions } from "./useExpenseActions";
 import { useReceiptIntake } from "./useReceiptIntake";
 
@@ -173,7 +174,7 @@ export function ExpensesPage({ data }: { data: ExpensesLoaderData }) {
         <>
           <AllExpensesFilters
             params={params}
-            onChange={(changes) => patchParams({ ...changes, expense: null })}
+            onChange={(changes) => patchParams({ ...changes, expense: null, page: null })}
             cards={data.allCards}
             categories={data.categories}
             terms={data.terms}
@@ -181,6 +182,20 @@ export function ExpensesPage({ data }: { data: ExpensesLoaderData }) {
           <section className={cn(panel, "p-2")}>
             <ExpenseList rows={data.rows} onOpen={open} showFiler empty="No expenses match." />
           </section>
+          {data.allPage && data.allPage.total > 0 && (
+            <div className="flex flex-col gap-2">
+              <p className="text-xs text-os-muted">{allPageSummary(data.allPage, data.rows.length)}</p>
+              {data.allPage.total > data.allPage.pageSize && (
+                <PagerLinks
+                  page={data.allPage.page}
+                  hasNext={data.allPage.page * data.allPage.pageSize < data.allPage.total}
+                  hrefFor={(page) => pageHref(params, page)}
+                  label="All expenses pages"
+                  endLabel="End of expenses"
+                />
+              )}
+            </div>
+          )}
         </>
       )}
 

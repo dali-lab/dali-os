@@ -703,7 +703,7 @@ export async function countAwaitingReview(actor: ExpenseViewer): Promise<number>
   return prisma.expense.count({ where: { AND: [scopeWhere(actor, "approvals"), { status: "SUBMITTED" }] } });
 }
 
-export async function listExpenses(actor: ExpenseViewer, scope: ExpenseScope = "mine", filters: ExpenseFilters = {}) {
+function expensesWhere(actor: ExpenseViewer, scope: ExpenseScope, filters: ExpenseFilters): Prisma.ExpenseWhereInput {
   const and: Prisma.ExpenseWhereInput[] = [scopeWhere(actor, scope)];
   const status = filters.status ?? (scope === "approvals" ? (["SUBMITTED"] as const) : undefined);
   if (status?.length) and.push({ status: { in: [...status] } });
@@ -713,9 +713,16 @@ export async function listExpenses(actor: ExpenseViewer, scope: ExpenseScope = "
   if (filters.from || filters.to) and.push({ purchasedAt: { gte: filters.from, lte: filters.to } });
   if (filters.noReceipt !== undefined) and.push({ noReceipt: filters.noReceipt });
   if (filters.outstanding) and.push({ status: "APPROVED", paidWith: "OWN_CARD" });
+  return { AND: and };
+}
 
+export async function countExpenses(actor: ExpenseViewer, scope: ExpenseScope = "mine", filters: ExpenseFilters = {}): Promise<number> {
+  return prisma.expense.count({ where: expensesWhere(actor, scope, filters) });
+}
+
+export async function listExpenses(actor: ExpenseViewer, scope: ExpenseScope = "mine", filters: ExpenseFilters = {}) {
   const rows = await prisma.expense.findMany({
-    where: { AND: and },
+    where: expensesWhere(actor, scope, filters),
     include: { ...DETAIL_INCLUDE, receipts: { select: { id: true, kind: true } } },
     orderBy: [{ purchasedAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
     take: Math.min(filters.limit ?? 200, 500),

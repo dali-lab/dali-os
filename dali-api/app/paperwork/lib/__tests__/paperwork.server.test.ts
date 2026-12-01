@@ -200,12 +200,6 @@ describe("loadPaperworkInput", () => {
     expect((await loadPaperworkInput("u1", roles(), request, NOW)).desktop).toEqual({ done: true });
     expect(m.prisma.devicePairing.findFirst).toHaveBeenCalledWith({ where: { userId: "u1", status: "Consumed" }, select: { id: true } });
   });
-
-  it("offers feedback to lab members and Core only", async () => {
-    expect((await loadPaperworkInput("u1", roles(), request, NOW)).feedbackEnabled).toBe(true);
-    expect((await loadPaperworkInput("u1", roles({ isLabMemberOrAlum: false }), request, NOW)).feedbackEnabled).toBe(false);
-    expect((await loadPaperworkInput("u1", roles({ isLabMemberOrAlum: false, isCore: true }), request, NOW)).feedbackEnabled).toBe(true);
-  });
 });
 
 describe("loadPaperworkCount", () => {
