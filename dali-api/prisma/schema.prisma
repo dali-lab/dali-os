@@ -317,7 +317,6 @@ model User {
 
   // ─── Education LMS expansion back-relations ───────────────────────────────
   educationDiscussionPosts    EducationDiscussionPost[] @relation("EducationDiscussionAuthor")
-  educationTasksCreated       EducationTask[]           @relation("EducationTaskCreator")
   educationNoteFeedbackAuthor EducationStudentNote[]    @relation("EduNoteFeedbackAuthor")
   educationNoteInternalAuthor EducationStudentNote[]    @relation("EduNoteInternalAuthor")
   ceCredits                   CECredit[]                @relation("CECreditUser")
@@ -3692,7 +3691,6 @@ model Term {
   domainLeadAssignments DomainLeadAssignment[]
   coreAssignments       CoreAssignment[]
   instructorAssignments InstructorAssignment[]
-  educationPeriod       EducationPeriod?
   technigalaAssignments TechnigalaAssignment[]
   staffingCycles        StaffingCycle[]
   projectTermStatuses   ProjectTermStatus[]
@@ -4522,7 +4520,6 @@ model Epic {
   description      String?
   // Description as collab doc — Notion-style rich content.
   descriptionDocId String?
-  status           EpicStatus @default(Open)
   statusOverride   TaskStatus?
   // Explicit timeline span. Nullable: an epic may be created before its
   // dates are known. When null, the timeline falls back to the min/max of
@@ -4563,22 +4560,13 @@ model EpicDependency {
   @@index([dependsOnEpicId])
 }
 
-enum EpicStatus {
-  Backlog
-  Open
-  InProgress
-  Done
-  Cancelled
-}
-
 // User story under an epic. Kept lightweight: a title plus optional
-// acceptance/notes text and a status. Position keeps a stable manual order.
+// acceptance/notes text. Position keeps a stable manual order.
 model UserStory {
   id       String          @id @default(cuid())
   epicId   String
   title    String
   notes    String?
-  status   UserStoryStatus @default(Todo)
   statusOverride TaskStatus?
   position Int             @default(0)
   // JSON shape: [{ "text": "...", "done": false }], same as Task.checklist
@@ -4649,12 +4637,6 @@ enum StoryPriority {
   Should
   Could
   Wont
-}
-
-enum UserStoryStatus {
-  Todo
-  InProgress
-  Done
 }
 
 // Sprints are not stored: a sprint is a computed term-anchored one-week band
@@ -8500,82 +8482,6 @@ model BannerImpression {
   createdAt  DateTime  @default(now())
 
   @@unique([bannerId, userId])
-}
-
-enum EducationPeriodKind {
-  Term
-  Interim
-  Custom
-}
-
-enum EducationTaskStatus {
-  Backlog
-  Todo
-  Doing
-  Done
-}
-
-model EducationPeriod {
-  id        String              @id @default(cuid())
-  createdAt DateTime            @default(now())
-  updatedAt DateTime            @updatedAt
-  name      String
-  shortName String
-  kind      EducationPeriodKind
-  startDate DateTime
-  weekCount Int
-  termId    String?             @unique
-  term      Term?               @relation(fields: [termId], references: [id], onDelete: SetNull)
-
-  milestones EducationMilestone[]
-  tasks      EducationTask[]
-
-  @@index([startDate])
-}
-
-model EducationMilestone {
-  id          String          @id @default(cuid())
-  createdAt   DateTime        @default(now())
-  updatedAt   DateTime        @updatedAt
-  periodId    String
-  period      EducationPeriod @relation(fields: [periodId], references: [id], onDelete: Cascade)
-  name        String
-  description String?
-  startWeek   Int
-  endWeek     Int
-
-  tasks EducationTask[]
-
-  @@index([periodId])
-}
-
-model EducationTask {
-  id          String              @id @default(cuid())
-  createdAt   DateTime            @default(now())
-  updatedAt   DateTime            @updatedAt
-  title       String
-  description String?
-  periodId    String
-  period      EducationPeriod     @relation(fields: [periodId], references: [id], onDelete: Restrict)
-  milestoneId String?
-  milestone   EducationMilestone? @relation(fields: [milestoneId], references: [id], onDelete: SetNull)
-  week        Int
-  weekday     Int
-  status      EducationTaskStatus @default(Backlog)
-  position    Float               @default(0)
-  completedAt DateTime?
-  assigneeIds String[]            @default([])
-  createdById String
-  createdBy   User                @relation("EducationTaskCreator", fields: [createdById], references: [id], onDelete: Restrict)
-
-  @@index([periodId, week])
-  @@index([milestoneId])
-}
-
-model EducationTaskboardSettings {
-  id        String   @id @default("default")
-  termWeeks Int      @default(10)
-  updatedAt DateTime @updatedAt
 }
 
 // Core's free-text status note for a project or partner application, shown

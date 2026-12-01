@@ -8488,7 +8488,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "manage_epic",
-  "description": "Manage project epics. Pass \`action\` to select the operation:\\n- \`create\`: create an epic. Requires: projectId, title. Optional statusOverride.\\n- \`update\`: edit an epic's title, description, dates or statusOverride. Requires: epicId. An epic's status is computed from its stories and loose tasks (returned as status, with computedStatus and statusOverride); set statusOverride to pin it, null to follow the tasks again. The legacy status field no longer changes what is shown.\\n- \`delete\`: delete an epic and all of its stories; their tasks stay but lose the epic and story link. Requires: epicId.\\n- \`provision_description_doc\`: get (creating if needed) the collab doc ID for the epic's rich description, seeded from its plain-text description when empty. Returns { descriptionDocId }. Requires: epicId.",
+  "description": "Manage project epics. Pass \`action\` to select the operation:\\n- \`create\`: create an epic. Requires: projectId, title. Optional statusOverride.\\n- \`update\`: edit an epic's title, description, dates or statusOverride. Requires: epicId. An epic's status is computed from its stories and loose tasks (returned as status, with computedStatus and statusOverride); set statusOverride to pin it, null to follow the tasks again.\\n- \`delete\`: delete an epic and all of its stories; their tasks stay but lose the epic and story link. Requires: epicId.\\n- \`provision_description_doc\`: get (creating if needed) the collab doc ID for the epic's rich description, seeded from its plain-text description when empty. Returns { descriptionDocId }. Requires: epicId.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -8514,17 +8514,6 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
       "description": {
         "type": "string",
         "maxLength": 5000
-      },
-      "status": {
-        "type": "string",
-        "enum": [
-          "Backlog",
-          "Open",
-          "InProgress",
-          "Done",
-          "Cancelled"
-        ],
-        "description": "Legacy status column, kept for the old board. The displayed status is computed from the epic's tasks; use statusOverride to pin it."
       },
       "statusOverride": {
         "type": [
@@ -8564,7 +8553,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "manage_story",
-  "description": "Manage user stories under epics. Pass \`action\` to select the operation:\\n- \`create\`: create a user story. Requires: epicId, title. Optional statusOverride.\\n- \`update\`: edit a story's title, notes, dates, priority, PRD fields, dependencies or statusOverride. Requires: storyId. A story's status is computed from its tasks (returned as status, with computedStatus and statusOverride); set statusOverride to pin it, null to follow the tasks again. The legacy status field no longer changes what is shown.\\n- \`set_checklist\`: replace the story's checklist. Requires: storyId, items (empty array clears).\\n- \`comment\`: add a comment to the story. Requires: storyId, body. Read comments with list_comments (targetType story).\\n- \`delete\`: delete a user story; its tasks stay and lose the story link. Requires: storyId.",
+  "description": "Manage user stories under epics. Pass \`action\` to select the operation:\\n- \`create\`: create a user story. Requires: epicId, title. Optional statusOverride.\\n- \`update\`: edit a story's title, notes, dates, priority, PRD fields, dependencies or statusOverride. Requires: storyId. A story's status is computed from its tasks (returned as status, with computedStatus and statusOverride); set statusOverride to pin it, null to follow the tasks again.\\n- \`set_checklist\`: replace the story's checklist. Requires: storyId, items (empty array clears).\\n- \`comment\`: add a comment to the story. Requires: storyId, body. Read comments with list_comments (targetType story).\\n- \`delete\`: delete a user story; its tasks stay and lose the story link. Requires: storyId.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -8591,15 +8580,6 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
       "notes": {
         "type": "string",
         "maxLength": 5000
-      },
-      "status": {
-        "type": "string",
-        "enum": [
-          "Todo",
-          "InProgress",
-          "Done"
-        ],
-        "description": "Legacy status column, kept for the old board. The displayed status is computed from the story's tasks; use statusOverride to pin it."
       },
       "statusOverride": {
         "type": [

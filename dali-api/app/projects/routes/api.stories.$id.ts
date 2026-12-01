@@ -5,17 +5,11 @@ import { withCors, handlePreflight } from "~/lib/cors";
 import { isTaskStatus, type TaskStatus } from "../lib/task-board";
 import { canReadBoardProject } from "../lib/board-access.server";
 
-// POST   /api/stories/:id  — edit. Body: { title?, notes?, status?, startsAt?,
+// POST   /api/stories/:id  — edit. Body: { title?, notes?, startsAt?,
 //                            endsAt?, dependsOn? }
 // DELETE /api/stories/:id  — delete the story.
 //
 // Same permission model as epic edit (isCore === Admin || Core).
-
-const STORY_STATUSES = ["Todo", "InProgress", "Done"] as const;
-type StoryStatus = (typeof STORY_STATUSES)[number];
-function isStoryStatus(x: unknown): x is StoryStatus {
-  return typeof x === "string" && (STORY_STATUSES as readonly string[]).includes(x);
-}
 
 const STORY_PRIORITIES = ["Must", "Should", "Could", "Wont"] as const;
 type StoryPriority = (typeof STORY_PRIORITIES)[number];
@@ -33,7 +27,6 @@ function normText(v: string | null | undefined): string | null | undefined {
 type EditBody = {
   title?: string;
   notes?: string | null;
-  status?: string;
   // Date-only strings (YYYY-MM-DD) or null to clear. Stored as UTC midnight so
   // the timeline's UTC day math lands on the column the user picked.
   startsAt?: string | null;
@@ -56,7 +49,6 @@ function isEditBody(x: unknown): x is EditBody {
   const o = x as Record<string, unknown>;
   if (o.title !== undefined && typeof o.title !== "string") return false;
   if (o.notes !== undefined && o.notes !== null && typeof o.notes !== "string") return false;
-  if (o.status !== undefined && typeof o.status !== "string") return false;
   if (!isNullableString(o.successMetric)) return false;
   if (!isNullableString(o.acceptanceCriteria)) return false;
   if (!isNullableString(o.category)) return false;
@@ -151,7 +143,6 @@ export async function action({ request, params }: Route.ActionArgs) {
   const data: {
     title?: string;
     notes?: string | null;
-    status?: StoryStatus;
     startsAt?: Date | null;
     endsAt?: Date | null;
     successMetric?: string | null;
@@ -171,12 +162,6 @@ export async function action({ request, params }: Route.ActionArgs) {
   if (body.notes !== undefined) {
     const notes = body.notes?.trim() ?? "";
     data.notes = notes === "" ? null : notes;
-  }
-  if (body.status !== undefined) {
-    if (!isStoryStatus(body.status)) {
-      return withCors(request, Response.json({ error: "Invalid status" }, { status: 400 }));
-    }
-    data.status = body.status;
   }
   if (body.successMetric !== undefined) data.successMetric = normText(body.successMetric);
   if (body.acceptanceCriteria !== undefined)

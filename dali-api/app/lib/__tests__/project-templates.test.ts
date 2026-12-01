@@ -42,7 +42,7 @@ describe("captureProjectBlueprint", () => {
 
   it("assigns epic and story refs and remaps task links", async () => {
     prismaMock.epic.findMany.mockResolvedValue([
-      { id: "epicA", title: "A", description: "da", status: "Open", stories: [{ id: "storyA", title: "S", notes: null, status: "Done", successMetric: null, acceptanceCriteria: null, category: null, priority: null }] },
+      { id: "epicA", title: "A", description: "da", stories: [{ id: "storyA", title: "S", notes: null, successMetric: null, acceptanceCriteria: null, category: null, priority: null }] },
     ]);
     prismaMock.task.findMany.mockResolvedValue([
       { id: "t1", title: "Task", description: null, status: "Done", priority: "Normal", checklist: [{ text: "x", done: false }], epicId: "epicA", storyId: "storyA", domainId: "d1", startsAt: null, dueAt: null },
@@ -54,6 +54,8 @@ describe("captureProjectBlueprint", () => {
     expect(bp.epics[0].ref).toBe("e0");
     expect(bp.epics[0].stories[0].ref).toBe("s0");
     expect(bp).not.toHaveProperty("sprints");
+    expect(bp.epics[0]).not.toHaveProperty("status");
+    expect(bp.epics[0].stories[0]).not.toHaveProperty("status");
     expect(bp.tasks[0]).toMatchObject({ epicRef: "e0", storyRef: "s0", domainId: "d1" });
     expect(bp.tasks[0].checklist).toEqual([{ text: "x", done: false }]);
   });
@@ -85,18 +87,18 @@ describe("instantiateProjectTemplate", () => {
     return created;
   }
 
-  const storyBase = { notes: null, status: "Done" as const, successMetric: null, acceptanceCriteria: null, category: null, priority: null };
+  const storyBase = { notes: null, successMetric: null, acceptanceCriteria: null, category: null, priority: null };
   const taskBase = { description: null, priority: "High" as const, checklist: null, domainId: null };
 
   it("rebuilds epics, stories and tasks, remapping epic and story links", async () => {
     const created = setup({
       version: 2,
-      epics: [{ ref: "e0", title: "Epic", description: null, status: "Open", stories: [{ ref: "s0", title: "Story", ...storyBase }] }],
+      epics: [{ ref: "e0", title: "Epic", description: null, stories: [{ ref: "s0", title: "Story", ...storyBase }] }],
       tasks: [{ ...taskBase, title: "T", status: "Done", checklist: [{ text: "c", done: true }], epicRef: "e0", storyRef: "s0" }],
     });
     const res = await instantiateProjectTemplate({ templateId: "tpl", name: "New", createdBy: "u1" });
     expect(res.id).toBe("newProj");
-    expect(created.story[0]).toMatchObject({ epicId: "epic_1", status: "Todo" });
+    expect(created.story[0]).toMatchObject({ epicId: "epic_1" });
     expect(created.task[0]).toMatchObject({ epicId: "epic_1", storyId: "story_1", createdById: "u1" });
     expect(created.task[0].checklist).toEqual([{ text: "c", done: true }]);
   });
@@ -130,7 +132,7 @@ describe("instantiateProjectTemplate", () => {
   it("still applies a version 1 blueprint, landing every task in Backlog", async () => {
     const created = setup({
       version: 1,
-      epics: [{ ref: "e0", title: "Epic", description: null, status: "Open", stories: [{ title: "Story", ...storyBase }] }],
+      epics: [{ ref: "e0", title: "Epic", description: null, stories: [{ title: "Story", ...storyBase }] }],
       tasks: [{ ...taskBase, title: "Old", status: "Todo", epicRef: "e0" }],
     });
     await instantiateProjectTemplate({ templateId: "tpl", name: "New", createdBy: "u1" });
