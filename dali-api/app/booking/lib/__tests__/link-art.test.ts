@@ -23,7 +23,7 @@ describe("linkArt", () => {
   });
 
   it("only uses the brand accents and never navy", () => {
-    const allowed = new Set(Object.values(ART_COLORS));
+    const allowed = new Set<string>(Object.values(ART_COLORS));
     for (const seed of seeds) {
       const art = linkArt(seed);
       for (const t of [...art.panel, ...art.corner]) expect(allowed.has(t.hex)).toBe(true);

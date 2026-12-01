@@ -9,6 +9,7 @@ import type { BookingLinkKindName, BookingWindow, Slot, SlotsResult } from "~/bo
 
 const DAY_MS = 24 * 60 * 60_000;
 const SCAN_BAND_MS = 7 * DAY_MS;
+const DAY_BAND_MS = 36 * 60 * 60_000;
 
 export const DEFAULT_WORKING_HOURS: WorkingHoursDayInput[] = [1, 2, 3, 4, 5].map((dayOfWeek) => ({
   dayOfWeek,
@@ -47,7 +48,7 @@ export type ComputeSlotsInput = {
   bookings: ActiveBooking[];
 };
 
-export const isActiveBooking = (b: Pick<ActiveBooking, "status" | "heldUntil">, now: Date) =>
+export const isActiveBooking = (b: { status: string; heldUntil: Date | null }, now: Date) =>
   b.status === "Confirmed" || (b.status === "Held" && b.heldUntil !== null && b.heldUntil.getTime() > now.getTime());
 
 const slotKey = (start: Date, durationMinutes: number) => `${start.getTime()}|${durationMinutes}`;
@@ -76,14 +77,12 @@ export function computeSlots(input: ComputeSlotsInput): SlotsResult {
   const blocking: Interval[] = [];
   for (const b of active) {
     const end = new Date(b.start.getTime() + b.durationMinutes * 60_000);
-    const sharesSeats = isOfficeHours && b.linkId === link.id;
-    if (sharesSeats) {
+    blocking.push({ start: b.start, end });
+    if (isOfficeHours && b.linkId === link.id) {
       const key = slotKey(b.start, b.durationMinutes);
       const entry = shared.get(key) ?? { start: b.start, count: 0 };
       entry.count += 1;
       shared.set(key, entry);
-    } else {
-      blocking.push({ start: b.start, end });
     }
   }
 
@@ -243,10 +242,16 @@ export async function loadHostTimezone(ownerId: string): Promise<string> {
   return pickUserTimezone(user?.timeZone, APPLICATION_TZ);
 }
 
-export async function loadActiveBookings(ownerId: string, start: Date, end: Date): Promise<ActiveBooking[]> {
+export async function loadActiveBookings(
+  ownerId: string,
+  start: Date,
+  end: Date,
+  excludeBookingId?: string,
+): Promise<ActiveBooking[]> {
   const rows = await prisma.booking.findMany({
     where: {
       link: { ownerId },
+      ...(excludeBookingId ? { id: { not: excludeBookingId } } : {}),
       status: { in: ["Held", "Confirmed"] },
       startTime: { lt: end },
       OR: [{ status: "Confirmed" }, { heldUntil: { gt: new Date() } }],
@@ -266,14 +271,23 @@ export async function loadActiveBookings(ownerId: string, start: Date, end: Date
 
 export async function loadSlots(
   link: SlotLinkRow,
-  opts: { durationMin: number; rangeStart: Date; rangeEnd: Date; now?: Date },
+  opts: { durationMin: number; rangeStart: Date; rangeEnd: Date; now?: Date; excludeBookingId?: string },
 ): Promise<SlotsResult> {
   const now = opts.now ?? new Date();
   const [hostTimezone, workingHours, busy, bookings] = await Promise.all([
     loadHostTimezone(link.ownerId),
     loadWorkingHours(link),
-    loadHostBusy(link.ownerId, opts.rangeStart, opts.rangeEnd),
-    loadActiveBookings(link.ownerId, opts.rangeStart, opts.rangeEnd),
+    loadHostBusy(
+      link.ownerId,
+      new Date(opts.rangeStart.getTime() - link.bufferMin * 60_000),
+      new Date(opts.rangeEnd.getTime() + link.bufferMin * 60_000),
+    ),
+    loadActiveBookings(
+      link.ownerId,
+      new Date(opts.rangeStart.getTime() - DAY_BAND_MS),
+      new Date(opts.rangeEnd.getTime() + DAY_BAND_MS),
+      opts.excludeBookingId,
+    ),
   ]);
   return computeSlots({
     link,

@@ -370,6 +370,20 @@ export default [
   route("api/forms/fill/:token", "routes/api.forms.fill.$token.ts"),
   route("api/forms/fill/:token/upload", "routes/api.forms.fill.$token.upload.ts"),
 
+  route("api/booking-links", "booking/routes/api.booking-links.ts"),
+  route("api/booking-links/bookings", "booking/routes/api.booking-links.bookings.ts"),
+  route("api/booking-links/bookings/:bookingId/cancel", "booking/routes/api.booking-links.bookings.$bookingId.cancel.ts"),
+  route("api/booking-links/:id", "booking/routes/api.booking-links.$id.ts"),
+  route("api/booking-links/:id/actions", "booking/routes/api.booking-links.$id.actions.ts"),
+  route("api/book/manage/:token", "booking/routes/api.book.manage.$token.ts"),
+  route("api/book/manage/:token/slots", "booking/routes/api.book.manage.$token.slots.ts"),
+  route("api/book/:handle", "booking/routes/api.book.$handle.ts"),
+  route("api/book/:handle/:slug", "booking/routes/api.book.$handle.$slug.ts"),
+  route("api/book/:handle/:slug/slots", "booking/routes/api.book.$handle.$slug.slots.ts"),
+  route("api/book/:handle/:slug/hold", "booking/routes/api.book.$handle.$slug.hold.ts"),
+  route("api/book/:handle/:slug/verify", "booking/routes/api.book.$handle.$slug.verify.ts"),
+  route("api/book/:handle/:slug/resend", "booking/routes/api.book.$handle.$slug.resend.ts"),
+
   // Education certificates (no layout — portal users open these too; the PDF
   // is a resource route that streams a bare body).
   route("education/certificates/:certificateId", "education/routes/certificates.$certificateId.tsx"),

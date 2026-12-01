@@ -55,8 +55,8 @@ export type BookingEmailKind =
   | "host.rescheduled"
   | "host.cancelled";
 
-export function bookingKey(bookingId: string, kind: BookingEmailKind): string {
-  return `booking:${bookingId}:${kind}`;
+export function bookingKey(bookingId: string, kind: BookingEmailKind, revision?: string): string {
+  return revision ? `booking:${bookingId}:${kind}:${revision}` : `booking:${bookingId}:${kind}`;
 }
 
 export function alumniInviteLaunchKey(batch: string, userId: string): string {

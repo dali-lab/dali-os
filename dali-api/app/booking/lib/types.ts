@@ -111,7 +111,7 @@ export type HoldRequest = {
 };
 
 export type HoldResponse =
-  | { ok: true; bookingId: string; heldUntil: string; needsCode: boolean; booking?: ManageView; manageToken?: string }
+  | { ok: true; bookingId: string; heldUntil: string; needsCode: boolean; booking?: ManageView }
   | { ok: false; error: BookingErrorCode };
 
 export type VerifyRequest = { bookingId: string; code: string };
@@ -152,3 +152,20 @@ export type BookingErrorCode =
   | "code_expired"
   | "already_cancelled"
   | "in_the_past";
+
+export type SlotsResponse = SlotsResult & { reason: "no_times" | null };
+
+export type UnavailableResponse = {
+  ok: false;
+  error: BookingErrorCode;
+  host?: { name: string; email: string; bookingPageUrl: string } | null;
+};
+
+export type LinkPageResponse =
+  | {
+      ok: true;
+      link: PublicLinkView;
+      viewer: { signedIn: boolean; isMember: boolean; name: string | null; email: string | null };
+      renamedFrom: string | null;
+    }
+  | UnavailableResponse;

@@ -76,6 +76,7 @@ import { CORE_MILESTONE_TOOLS } from "./tools/core-milestones";
 import { RESOURCES_TOOLS } from "./tools/resources";
 import { EXPENSES_TOOLS } from "./tools/expenses";
 import { EMAIL_TOOLS } from "./tools/email";
+import { BOOKING_TOOLS } from "./tools/booking";
 
 export const REGISTRY_TOOLS: McpTool[] = [
   ...BASE_TOOLS,
@@ -98,6 +99,7 @@ export const REGISTRY_TOOLS: McpTool[] = [
   ...RESOURCES_TOOLS,
   ...EXPENSES_TOOLS,
   ...EMAIL_TOOLS,
+  ...BOOKING_TOOLS,
 ];
 
 const BY_NAME = new Map<string, McpTool>(REGISTRY_TOOLS.map((t) => [t.def.name, t]));

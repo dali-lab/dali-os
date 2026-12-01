@@ -193,6 +193,13 @@ describe("computeSlots office hours", () => {
     expect(starts(r)).not.toContain("16:00");
   });
 
+  it("blocks an overlapping slot at a different start on the same link", () => {
+    const r = computeSlots(input({ link: oh, durationMin: 45, bookings: [{ ...booked(1)[0], durationMinutes: 45 }] }));
+    expect(starts(r)).not.toContain("15:30");
+    expect(starts(r)).toContain("15:00");
+    expect(starts(r)).toContain("16:00");
+  });
+
   it("drops a shared slot inside the notice window", () => {
     const r = computeSlots(input({ link: { ...oh, minNoticeMin: 100_000 }, bookings: booked(1), now: new Date("2026-12-07T14:30:00Z") }));
     expect(r.slots.find((s) => s.start === "2026-12-07T15:00:00.000Z")).toBeUndefined();
