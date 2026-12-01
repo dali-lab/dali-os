@@ -2,9 +2,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn() }));
+vi.mock("~/projects/lib/education-board.server", () => ({ isCurrentTermInstructor: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { isCore } from "~/lib/roles";
+import { isCurrentTermInstructor } from "~/projects/lib/education-board.server";
 import { boardTaskReadFilter, canReadBoardKind, canReadBoardProject, canReadBoardTask } from "../board-access.server";
 
 const db = prisma as unknown as {
@@ -15,6 +17,7 @@ const db = prisma as unknown as {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(isCore).mockResolvedValue(false);
+  vi.mocked(isCurrentTermInstructor).mockResolvedValue(false);
   db.task.findUnique.mockResolvedValue({ projectId: "p1" });
 });
 
@@ -25,6 +28,28 @@ describe("canReadBoardKind", () => {
     expect(await canReadBoardKind("u1", "CoreBoard")).toBe(false);
     vi.mocked(isCore).mockResolvedValue(true);
     expect(await canReadBoardKind("u1", "CoreBoard")).toBe(true);
+  });
+});
+
+describe("canReadBoardKind EducationBoard", () => {
+  it("rejects a member who is neither Core nor a current-term instructor", async () => {
+    expect(await canReadBoardKind("u1", "EducationBoard")).toBe(false);
+  });
+
+  it("opens to a current-term instructor", async () => {
+    vi.mocked(isCurrentTermInstructor).mockResolvedValue(true);
+    expect(await canReadBoardKind("u1", "EducationBoard")).toBe(true);
+  });
+
+  it("opens to Core without asking about instructors", async () => {
+    vi.mocked(isCore).mockResolvedValue(true);
+    expect(await canReadBoardKind("u1", "EducationBoard")).toBe(true);
+    expect(isCurrentTermInstructor).not.toHaveBeenCalled();
+  });
+
+  it("does not let an instructor read the Core board", async () => {
+    vi.mocked(isCurrentTermInstructor).mockResolvedValue(true);
+    expect(await canReadBoardKind("u1", "CoreBoard")).toBe(false);
   });
 });
 
@@ -64,7 +89,11 @@ describe("canReadBoardTask", () => {
 
 describe("boardTaskReadFilter", () => {
   it("filters Core board tasks out for non-Core viewers only", () => {
-    expect(boardTaskReadFilter(false)).toEqual({ project: { kind: { notIn: ["CoreBoard"] } } });
+    expect(boardTaskReadFilter(false)).toEqual({ project: { kind: { notIn: ["CoreBoard", "EducationBoard"] } } });
     expect(boardTaskReadFilter(true)).toEqual({});
+  });
+
+  it("keeps the Education board visible to instructors but not the Core board", () => {
+    expect(boardTaskReadFilter(false, true)).toEqual({ project: { kind: { notIn: ["CoreBoard"] } } });
   });
 });

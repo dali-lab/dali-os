@@ -1,9 +1,10 @@
 import { prisma } from "~/lib/db.server";
 import { currentTerm } from "~/lib/roles";
 import { listActiveCoreMembers } from "~/lib/core-members.server";
+import { currentTermInstructorIds } from "~/projects/lib/education-board.server";
 import { assignableAssignments } from "~/projects/lib/task-board";
 
-export type TeamSource = "term" | "latest-term" | "core" | "none";
+export type TeamSource = "term" | "latest-term" | "core" | "education" | "none";
 
 export type ProjectTeam = {
   kind: string;
@@ -48,6 +49,17 @@ export async function resolveProjectTeam(
     case "CoreBoard": {
       const members = await listActiveCoreMembers(opts.request);
       return { kind, memberIds: new Set(members.map((m) => m.userId)), source: "core" };
+    }
+    case "EducationBoard": {
+      const [instructors, core] = await Promise.all([
+        currentTermInstructorIds(opts.request),
+        listActiveCoreMembers(opts.request),
+      ]);
+      return {
+        kind,
+        memberIds: new Set([...instructors, ...core.map((m) => m.userId)]),
+        source: "education",
+      };
     }
     default:
       return { kind, memberIds: new Set(), source: "none" };

@@ -28,6 +28,7 @@ import { HELP_ARTICLES } from "~/lib/help-articles";
 import { visibleHelpArticles } from "~/help/library.server";
 import { searchResourcesPages } from "~/resources/lib/resources-search.server";
 import { categorize } from "~/lib/file-type";
+import { taskHref } from "~/lib/task-href";
 import { filterViewableFiles } from "~/lib/fileAccess.server";
 
 // Server side of the command-palette search: permission-scoped Prisma queries
@@ -257,7 +258,7 @@ async function searchTasks(
       title: true,
       status: true,
       projectId: true,
-      project: { select: { name: true } },
+      project: { select: { name: true, kind: true } },
     },
     take: b.rawTake,
     orderBy: order(b),
@@ -269,7 +270,7 @@ async function searchTasks(
         id: t.id,
         title: t.title,
         subtitle: `${t.project.name} · ${TASK_STATUS_LABELS[t.status]}`,
-        url: `/projects/${t.projectId}?tab=board&task=${t.id}`,
+        url: taskHref({ id: t.id, projectId: t.projectId, projectKind: t.project.kind }),
       },
       text: [t.title],
     })),

@@ -45,7 +45,7 @@ describe("notifyTaskStatusChanged", () => {
       contextName: "DALI OS",
       statusLabel: "In progress",
     });
-    expect(call.message.link).toBe("/projects/p1?tab=board&task=t1");
+    expect(call.message.link).toBe("/projects/p1?side=task:t1");
     expect(call.recipients).toEqual([{ userId: "u2" }]);
   });
 

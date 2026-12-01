@@ -6,6 +6,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server", () => ({
   prisma: {
+    project: { findUnique: vi.fn() },
     epic: { findUnique: vi.fn(), update: vi.fn() },
   },
 }));

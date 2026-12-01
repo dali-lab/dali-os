@@ -9,10 +9,12 @@ vi.mock("~/lib/db.server", () => ({
 }));
 vi.mock("~/lib/roles", () => ({ currentTerm: vi.fn() }));
 vi.mock("~/lib/core-members.server", () => ({ listActiveCoreMembers: vi.fn() }));
+vi.mock("~/projects/lib/education-board.server", () => ({ currentTermInstructorIds: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { currentTerm } from "~/lib/roles";
 import { listActiveCoreMembers } from "~/lib/core-members.server";
+import { currentTermInstructorIds } from "~/projects/lib/education-board.server";
 import { resolveProjectTeam } from "~/projects/lib/project-team.server";
 
 const db = prisma as unknown as {
@@ -21,6 +23,7 @@ const db = prisma as unknown as {
   externalMentor: { findMany: ReturnType<typeof vi.fn> };
 };
 const mockTerm = currentTerm as unknown as ReturnType<typeof vi.fn>;
+const mockInstructors = currentTermInstructorIds as unknown as ReturnType<typeof vi.fn>;
 const mockCore = listActiveCoreMembers as unknown as ReturnType<typeof vi.fn>;
 
 const assignment = (userId: string, termId: string, sortKey: number) => ({ userId, termId, term: { sortKey } });
@@ -71,10 +74,25 @@ describe("resolveProjectTeam", () => {
     expect(db.projectAssignment.findMany).not.toHaveBeenCalled();
   });
 
-  it("an unknown kind (EducationBoard before it exists) has an empty team", async () => {
+  it("EducationBoard: current-term instructors plus active Core members, deduplicated", async () => {
     db.project.findUnique.mockResolvedValue({ kind: "EducationBoard" });
+    mockInstructors.mockResolvedValue(new Set(["i1", "c1"]));
+    mockCore.mockResolvedValue([{ userId: "c1" }, { userId: "c2" }]);
     const team = await resolveProjectTeam("edu");
-    expect(team).toEqual({ kind: "EducationBoard", memberIds: new Set(), source: "none" });
+    expect(team).toEqual({ kind: "EducationBoard", memberIds: new Set(["i1", "c1", "c2"]), source: "education" });
+    expect(db.projectAssignment.findMany).not.toHaveBeenCalled();
+  });
+
+  it("EducationBoard: excludes past-term instructors (only the resolver's current-term set counts)", async () => {
+    db.project.findUnique.mockResolvedValue({ kind: "EducationBoard" });
+    mockInstructors.mockResolvedValue(new Set());
+    mockCore.mockResolvedValue([{ userId: "c1" }]);
+    expect((await resolveProjectTeam("edu")).memberIds).toEqual(new Set(["c1"]));
+  });
+
+  it("an unknown kind has an empty team", async () => {
+    db.project.findUnique.mockResolvedValue({ kind: "Mystery" });
+    expect(await resolveProjectTeam("x")).toEqual({ kind: "Mystery", memberIds: new Set(), source: "none" });
   });
 
   it("a missing project is treated as Standard with no one on it", async () => {

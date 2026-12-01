@@ -10,6 +10,7 @@ import { listProjectInfraRequests } from "~/lib/infra/requests.server";
 import { requireAuth, redirectNonMemberToPortal } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { coreBoardPathFor } from "~/projects/lib/task-board";
+import { boardPathFor } from "~/lib/task-href";
 import { fullName, UNKNOWN_LABEL } from "~/lib/display";
 import { USER_NAME_SELECT } from "~/lib/prisma-shapes";
 import { resolvePhotoUrl } from "~/lib/photo";
@@ -272,6 +273,7 @@ export async function loadProjectDetail({
 
   if (!project) throw new Response("Not found", { status: 404 });
   if (project.kind === "CoreBoard") return redirect(coreBoardPathFor(request.url));
+  if (project.kind === "EducationBoard") return redirect(boardPathFor(project.kind, request.url));
 
   // A published showcase is the project's public dali.website card. Alumni are
   // sent straight to it; everyone else keeps the internal hub and gets a

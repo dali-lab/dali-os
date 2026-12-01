@@ -10,6 +10,7 @@ import { CORRECT_ASSIGNMENT_LEVEL_TOOL, runCorrectAssignmentLevel } from "./corr
 import { ARCHIVE_DONE_TASKS_TOOL, runArchiveDoneTasks } from "./archive-done-tasks";
 import { LIST_ARCHIVED_TASKS_TOOL, runListArchivedTasks } from "./list-archived-tasks";
 import { MANAGE_PROJECT_FILE_TOOL, runManageProjectFile } from "./manage-project-file";
+import { LIST_BOARD_TASKS_TOOL, runListBoardTasks } from "./list-board-tasks";
 import { GET_PROJECT_FILE_TOOL, runGetProjectFile } from "./get-project-file";
 import {
   CREATE_PROJECT_FILE_UPLOAD_TOOL,
@@ -25,6 +26,10 @@ import {
 } from "./chart-strings";
 
 export const PROJECTS_EXTRA_TOOLS: McpTool[] = [
+  {
+    def: LIST_BOARD_TASKS_TOOL,
+    run: (ctx, args) => runListBoardTasks(ctx.user.id, args as Parameters<typeof runListBoardTasks>[1]),
+  },
   {
     def: LIST_PROJECT_CHART_STRINGS_TOOL,
     run: (ctx, args) => runListProjectChartStrings(ctx.user.id, args as any),

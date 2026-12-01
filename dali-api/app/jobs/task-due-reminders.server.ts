@@ -24,6 +24,7 @@ import {
   zonedDayEndUtc,
 } from "~/lib/timezone";
 import type { JobContext, JobResult } from "~/jobs/registry";
+import { taskHref } from "~/lib/task-href";
 import type { ReminderKind } from "~/generated/prisma/client";
 
 const HOUR_MS = 3_600_000;
@@ -124,6 +125,7 @@ export async function runTaskDueReminders({ now }: JobContext): Promise<JobResul
           dueAtDefault: true,
           status: true,
           projectId: true,
+          project: { select: { kind: true } },
           assignees: { select: { userId: true } },
         },
       },
@@ -163,13 +165,13 @@ export async function runTaskDueReminders({ now }: JobContext): Promise<JobResul
             ? {
                 copyKey: "task.due_tomorrow" as const,
                 vars: { itemTitle: task.title, when },
-                link: `/projects/${task.projectId}?tab=board&task=${reminder.taskId}`,
+                link: taskHref({ id: reminder.taskId, projectId: task.projectId, projectKind: task.project?.kind }),
                 dueAt: task.dueAt,
               }
             : {
                 copyKey: "task.due_now" as const,
                 vars: { itemTitle: task.title, when },
-                link: `/projects/${task.projectId}?tab=board&task=${reminder.taskId}`,
+                link: taskHref({ id: reminder.taskId, projectId: task.projectId, projectKind: task.project?.kind }),
                 dueAt: task.dueAt,
               },
         recipients: [{ userId: reminder.userId }],

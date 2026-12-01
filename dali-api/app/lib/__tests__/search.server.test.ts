@@ -303,7 +303,7 @@ describe("runSearch — tasks", () => {
           archivedAt: null,
           AND: [
             { project: { status: { not: "Archived" } } },
-            { project: { kind: { notIn: ["CoreBoard"] } } },
+            { project: { kind: { notIn: ["CoreBoard", "EducationBoard"] } } },
           ],
         },
       }),
@@ -313,7 +313,7 @@ describe("runSearch — tasks", () => {
       id: "t1",
       title: "Query builder",
       subtitle: "DALI OS · In progress",
-      url: "/projects/p1?tab=board&task=t1",
+      url: "/projects/p1?side=task:t1",
     });
   });
 

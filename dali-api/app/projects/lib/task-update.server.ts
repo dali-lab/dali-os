@@ -1,11 +1,13 @@
 import { prisma, Prisma } from "~/lib/db.server";
 import { logAuditEvent } from "~/lib/audit";
+import { isLinkableOffering } from "./education-board.server";
 import { syncIssueForTask } from "./github-task-sync";
 import { notifyTaskAssigned } from "./task-notifications.server";
 import type { ChecklistItem } from "./task-checklist";
 import {
   currentSprintStart,
   defaultDeadlineForSprint,
+  educationDefaultDeadline,
   isProductTrackingOn,
   loadBoardSprintContext,
   snapToBoardSprint,
@@ -59,6 +61,7 @@ export async function updateTask(a: {
       status: true,
       sprintStartsOn: true,
       dueAtDefault: true,
+      offeringId: true,
     },
   });
   if (!task) throw new TaskUpdateError("Task not found", 404);
@@ -97,7 +100,24 @@ export async function updateTask(a: {
     });
     if (!offering) throw new TaskUpdateError("Offering not found", 400);
   }
+  const touchesEducationFields = has(patch, "offeringId") || (has(patch, "dueAt") && patch.dueAt === null);
+  const onEducationBoard =
+    touchesEducationFields &&
+    (await prisma.project.findUnique({ where: { id: task.projectId }, select: { kind: true } }))?.kind ===
+      "EducationBoard";
+  if (onEducationBoard && patch.offeringId && !(await isLinkableOffering(patch.offeringId))) {
+    throw new TaskUpdateError("Choose a current or upcoming offering", 400);
+  }
   if (has(patch, "offeringId")) data.offeringId = patch.offeringId;
+  const eduDueRefill =
+    onEducationBoard &&
+    task.status !== "Backlog" &&
+    ((has(patch, "dueAt") && patch.dueAt === null) || (has(patch, "offeringId") && task.dueAtDefault && !has(patch, "dueAt"))) &&
+    (await isProductTrackingOn(actorId, a.request));
+  if (eduDueRefill) {
+    data.dueAt = await educationDefaultDeadline(has(patch, "offeringId") ? (patch.offeringId ?? null) : task.offeringId);
+    data.dueAtDefault = true;
+  }
 
   const sprintExplicit = has(patch, "sprintStartsOn");
   const dueCleared = has(patch, "dueAt") && patch.dueAt === null && task.status !== "Backlog";

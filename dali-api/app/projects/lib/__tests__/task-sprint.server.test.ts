@@ -11,6 +11,9 @@ import { loadMeetingDates } from "../sprint-boundaries.server";
 import {
   currentSprintStart,
   defaultDeadlineForSprint,
+  educationDefaultDeadline,
+  endOfLabWeek,
+  resolveTaskDeadline,
   isProductTrackingOn,
   loadBoardSprintContext,
   resnapProjectTasks,
@@ -25,6 +28,7 @@ const db = prisma as unknown as {
   project: { findUnique: Fn };
   term: { findMany: Fn };
   task: { findMany: Fn; updateMany: Fn };
+  educationSession: { findFirst: Fn };
   $transaction: Fn;
 };
 
@@ -185,5 +189,87 @@ describe("resnapProjectTasks", () => {
     db.project.findUnique.mockResolvedValue(null);
     expect(await resnapProjectTasks("p1", now)).toEqual({ resnapped: 0 });
     expect(db.task.findMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("endOfLabWeek", () => {
+  it.each([
+    ["2026-10-05", "2026-10-11"],
+    ["2026-10-09", "2026-10-11"],
+    ["2026-10-11", "2026-10-11"],
+  ])("%s ends on the Sunday %s", (day, sunday) => {
+    expect(endOfLabWeek(ms(day))).toBe(ms(sunday));
+  });
+});
+
+describe("educationDefaultDeadline", () => {
+  const now = new Date("2026-10-07T15:00:00Z");
+
+  it("is the day before the offering's next session, as a date at UTC midnight", async () => {
+    db.educationSession.findFirst.mockResolvedValue({ datetime: new Date("2026-10-15T22:00:00Z") });
+    expect((await educationDefaultDeadline("o1", now)).toISOString()).toBe("2026-10-14T00:00:00.000Z");
+    expect(db.educationSession.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { offeringId: "o1", datetime: { gte: now } }, orderBy: { datetime: "asc" } }),
+    );
+  });
+
+  it("reads the session's day in Eastern time", async () => {
+    db.educationSession.findFirst.mockResolvedValue({ datetime: new Date("2026-10-16T01:00:00Z") });
+    expect((await educationDefaultDeadline("o1", now)).toISOString()).toBe("2026-10-14T00:00:00.000Z");
+  });
+
+  it("never lands before today when the session is tomorrow or later today", async () => {
+    db.educationSession.findFirst.mockResolvedValue({ datetime: new Date("2026-10-08T18:00:00Z") });
+    expect((await educationDefaultDeadline("o1", now)).toISOString()).toBe("2026-10-07T00:00:00.000Z");
+    db.educationSession.findFirst.mockResolvedValue({ datetime: new Date("2026-10-07T21:00:00Z") });
+    expect((await educationDefaultDeadline("o1", now)).toISOString()).toBe("2026-10-07T00:00:00.000Z");
+  });
+
+  it("falls back to the end of the week with no session left or no offering", async () => {
+    db.educationSession.findFirst.mockResolvedValue(null);
+    expect((await educationDefaultDeadline("o1", now)).toISOString()).toBe("2026-10-11T00:00:00.000Z");
+    db.educationSession.findFirst.mockClear();
+    expect((await educationDefaultDeadline(null, now)).toISOString()).toBe("2026-10-11T00:00:00.000Z");
+    expect(db.educationSession.findFirst).not.toHaveBeenCalled();
+  });
+});
+
+describe("resolveTaskDeadline", () => {
+  const now = new Date("2026-10-07T15:00:00Z");
+  const edu = sprintContext({ anchor: "None", kind: "EducationBoard" });
+  const input = { status: "Todo", dueAt: null, sprintStart: null, fill: true };
+
+  it("fills the Education default and marks it as a default", async () => {
+    db.educationSession.findFirst.mockResolvedValue({ datetime: new Date("2026-10-15T22:00:00Z") });
+    expect(await resolveTaskDeadline(edu, { ...input, offeringId: "o1" }, now)).toEqual({
+      dueAt: new Date("2026-10-14T00:00:00Z"),
+      dueAtDefault: true,
+    });
+  });
+
+  it("keeps a hand-picked deadline and leaves Backlog and unfilled tasks without one", async () => {
+    const picked = new Date("2026-10-20T00:00:00Z");
+    expect(await resolveTaskDeadline(edu, { ...input, dueAt: picked }, now)).toEqual({ dueAt: picked, dueAtDefault: false });
+    expect(await resolveTaskDeadline(edu, { ...input, status: "Backlog" }, now)).toEqual({ dueAt: null, dueAtDefault: false });
+    expect(await resolveTaskDeadline(edu, { ...input, fill: false }, now)).toEqual({ dueAt: null, dueAtDefault: false });
+  });
+
+  it("uses the sprint default on every other board", async () => {
+    const std = sprintContext({ anchor: "Monday" });
+    const start = std.terms[0]!.sprints[3]!.startsOn;
+    const out = await resolveTaskDeadline(std, { ...input, sprintStart: start }, now);
+    expect(out).toEqual(resolveDeadline(std, { ...input, sprintStart: start }));
+    expect(db.educationSession.findFirst).not.toHaveBeenCalled();
+  });
+});
+
+describe("anchor None", () => {
+  const edu = sprintContext({ anchor: "None", kind: "EducationBoard" });
+
+  it("never plans a task in a sprint", () => {
+    expect(currentSprintStart(edu)).toBeNull();
+    expect(snapToBoardSprint(edu, ms("2026-10-07"))).toBeNull();
+    expect(resolveSprintStart(edu, { status: "InProgress", dueAt: new Date("2026-10-08") })).toBeNull();
+    expect(resolveSprintStart(edu, { status: "Todo", explicitSprintStart: new Date("2026-10-05") })).toBeNull();
   });
 });

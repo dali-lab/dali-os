@@ -1,8 +1,9 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("../github-task-sync", () => ({ syncIssueForTask: vi.fn().mockResolvedValue(undefined) }));
+vi.mock("../education-board.server", () => ({ isLinkableOffering: vi.fn().mockResolvedValue(true) }));
 vi.mock("../task-notifications.server", () => ({ notifyTaskAssigned: vi.fn().mockResolvedValue(undefined) }));
 
 vi.mock("../task-sprint.server", async (orig) => ({
@@ -17,6 +18,7 @@ import { ms, sprintContext } from "./helpers/sprint-context";
 import { logAuditEvent } from "~/lib/audit";
 import { syncIssueForTask } from "../github-task-sync";
 import { notifyTaskAssigned } from "../task-notifications.server";
+import { isLinkableOffering } from "../education-board.server";
 import { deleteTask, TaskUpdateError, updateTask } from "../task-update.server";
 
 type Fn = ReturnType<typeof vi.fn>;
@@ -26,6 +28,8 @@ const db = prisma as unknown as {
   userStory: { findUnique: Fn };
   epic: { findUnique: Fn };
   educationOffering: { findUnique: Fn };
+  educationSession: { findFirst: Fn };
+  project: { findUnique: Fn };
 };
 
 const tx = {
@@ -220,5 +224,56 @@ describe("updateTask sprint and deadline", () => {
     db.educationOffering.findUnique.mockResolvedValue({ id: "o1" });
     await updateTask({ taskId: "t1", actorId: "u1", patch: { offeringId: "o1" } });
     expect(written()).toMatchObject({ offeringId: "o1" });
+  });
+});
+
+describe("updateTask on the Education board", () => {
+  const written = () => tx.task.update.mock.calls[0]![0].data;
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-10-07T15:00:00Z"));
+    db.project.findUnique.mockResolvedValue({ kind: "EducationBoard" });
+    db.educationOffering.findUnique.mockResolvedValue({ id: "o1" });
+    db.educationSession.findFirst.mockResolvedValue({ datetime: new Date("2026-10-15T22:00:00Z") });
+    vi.mocked(isLinkableOffering).mockResolvedValue(true);
+    vi.mocked(isProductTrackingOn).mockResolvedValue(true);
+    db.task.findUnique.mockResolvedValue(baseTask({ sprintStartsOn: null, offeringId: null }));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("rejects linking an offering that is archived or over", async () => {
+    vi.mocked(isLinkableOffering).mockResolvedValue(false);
+    await expect(
+      updateTask({ taskId: "t1", actorId: "u1", patch: { offeringId: "old" } }),
+    ).rejects.toMatchObject({ status: 400, message: "Choose a current or upcoming offering" });
+    expect(tx.task.update).not.toHaveBeenCalled();
+  });
+
+  it("moves a default deadline to the new offering's next session", async () => {
+    db.task.findUnique.mockResolvedValue(baseTask({ sprintStartsOn: null, dueAtDefault: true }));
+    vi.mocked(loadBoardSprintContext).mockResolvedValue(null);
+    await updateTask({ taskId: "t1", actorId: "u1", patch: { offeringId: "o1" } });
+    expect(written()).toMatchObject({ offeringId: "o1", dueAt: new Date("2026-10-14T00:00:00Z"), dueAtDefault: true });
+  });
+
+  it("keeps a hand-picked deadline when the offering changes", async () => {
+    await updateTask({ taskId: "t1", actorId: "u1", patch: { offeringId: "o1" } });
+    expect(written()).toMatchObject({ offeringId: "o1" });
+    expect(written()).not.toHaveProperty("dueAt");
+  });
+
+  it("refills the default when the deadline is cleared", async () => {
+    await updateTask({ taskId: "t1", actorId: "u1", patch: { dueAt: null } });
+    expect(written()).toMatchObject({ dueAtDefault: true });
+    expect(written().dueAt).toBeInstanceOf(Date);
+  });
+
+  it("does not refill for Backlog tasks", async () => {
+    db.task.findUnique.mockResolvedValue(baseTask({ sprintStartsOn: null, status: "Backlog" }));
+    await updateTask({ taskId: "t1", actorId: "u1", patch: { dueAt: null } });
+    expect(written()).toMatchObject({ dueAt: null, dueAtDefault: false });
   });
 });

@@ -6,7 +6,7 @@ import { notifyTaskStatusChanged } from "./task-notifications.server";
 import {
   isProductTrackingOn,
   loadBoardSprintContext,
-  resolveDeadline,
+  resolveTaskDeadline,
   resolveSprintStart,
 } from "./task-sprint.server";
 
@@ -52,6 +52,7 @@ export async function moveTask(args: MoveTaskArgs): Promise<MoveTaskResult> {
       sprintStartsOn: true,
       dueAt: true,
       dueAtDefault: true,
+      offeringId: true,
       assignees: { select: { userId: true }, take: 1 },
     },
   });
@@ -123,6 +124,7 @@ async function applyPlanningSideEffects(
     sprintStartsOn: Date | null;
     dueAt: Date | null;
     dueAtDefault: boolean;
+    offeringId?: string | null;
     assignees: { userId: string }[];
   },
   status: TaskStatus,
@@ -144,7 +146,13 @@ async function applyPlanningSideEffects(
         task.sprintStartsOn?.getTime() ?? resolveSprintStart(ctx, { status, dueAt: task.dueAt });
       if (task.sprintStartsOn === null && start !== null) data.sprintStartsOn = new Date(start);
       if (!task.dueAt && (await isProductTrackingOn(actorId, request))) {
-        const deadline = resolveDeadline(ctx, { status, dueAt: null, sprintStart: start, fill: true });
+        const deadline = await resolveTaskDeadline(ctx, {
+          status,
+          dueAt: null,
+          sprintStart: start,
+          fill: true,
+          offeringId: task.offeringId,
+        });
         if (deadline.dueAt) {
           data.dueAt = deadline.dueAt;
           data.dueAtDefault = true;

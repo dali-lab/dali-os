@@ -7837,6 +7837,68 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
   "requiredScope": "mcp:admin"
 }
 {
+  "name": "list_board_tasks",
+  "description": "List the tasks on the Core or Education taskboard. Core: Core members only. Education: current-term instructors and Core. Defaults to open work (Backlog, Todo, InProgress, InReview); pass status to include Done or Cancelled. Filter by ownerUserId (assignee), offeringId (the Education offering a task is linked to) and dueBefore (YYYY-MM-DD, inclusive). Soonest deadline first. Excludes archived tasks. Pass page.nextCursor as cursor to read the next page until page.hasMore is false. Read-only.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "board": {
+        "type": "string",
+        "enum": [
+          "core",
+          "education"
+        ],
+        "description": "Which taskboard to read."
+      },
+      "status": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "enum": [
+            "Backlog",
+            "Todo",
+            "InProgress",
+            "InReview",
+            "Done",
+            "Cancelled"
+          ]
+        },
+        "maxItems": 6,
+        "description": "Restrict to these statuses. Default is the open ones."
+      },
+      "ownerUserId": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Only tasks assigned to this user."
+      },
+      "offeringId": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Only tasks linked to this Education offering."
+      },
+      "dueBefore": {
+        "type": "string",
+        "description": "Only tasks due on or before this day (YYYY-MM-DD)."
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100,
+        "description": "Page size (default 50, max 100)."
+      },
+      "cursor": {
+        "type": "string",
+        "description": "Pass page.nextCursor from the previous response to get the next page."
+      }
+    },
+    "required": [
+      "board"
+    ],
+    "additionalProperties": false
+  },
+  "requiredScope": "mcp:read"
+}
+{
   "name": "list_project_chart_strings",
   "description": "Read a project's payroll chart strings for one term or all terms, including superseded history. Returns both the project's own entries and the effective string per term — what payroll charges — which may be inherited from the lab-wide default, or be the lab's built-in projects GL when no default is recorded. Core-only; chart strings are deliberately absent from \`get_project (include settings)\`.",
   "inputSchema": {
@@ -8944,7 +9006,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "manage_task",
-  "description": "Create and edit project or Core tasks. Pass \`action\`:\\n- \`create\`: file a task at the end of its column. Requires title, plus projectId unless core is true. With no status, no dueAt and no sprint it goes to Backlog. Outside Backlog it is planned in sprintStartsOn (or sprintNumber), else the sprint containing its dueAt, else the board's current sprint; with no dueAt it gets that sprint's default deadline (dueAtDefault true). Optional offeringId and mirrorToGithubRepo (one of the project's repoUrls).\\n- \`update\`: edit title, description, priority, startsAt, dueAt, epicId, storyId, domainId, offeringId, assigneeUserIds, or move it with sprintStartsOn (YYYY-MM-DD from list_sprints) or sprintNumber; empty sprintStartsOn sends it to Backlog. Requires taskId. Omit a field to keep it; empty string clears it. A default deadline moves with the task's sprint; a dueAt you set stays. A story pins its epic.\\n- \`set_status\`: move a task to another column, e.g. Done. Requires taskId, status. Assignees can do this too. With product tracking on, moving an unassigned task to InProgress assigns the caller (autoAssigned in the result).\\n- \`set_checklist\`: replace the whole checklist. Requires taskId, items (empty array clears). Assignees can do this too.\\n- \`delete\`: hard-delete a task with its assignees and comments. Requires taskId. Prefer status Cancelled to keep history.\\n- \`link_github\`: mirror a task to a new GitHub issue. Requires taskId, repo (one of the project's repoUrls).\\n- \`unlink_github\`: stop mirroring; the GitHub issue stays. Requires taskId.\\n- \`comment\`: add a comment. Requires taskId, body. Assignees can do this too.\\n- \`link_file\`: attach a project file to the task (idempotent). Requires taskId, fileId.\\n- \`unlink_file\`: detach the file; the file itself stays. Requires taskId, fileId.\\nEverything except set_status, set_checklist and comment needs Core or project-member access.",
+  "description": "Create and edit project or Core tasks. Pass \`action\`:\\n- \`create\`: file a task at the end of its column. Requires title, plus projectId unless board is set. With no status, no dueAt and no sprint it goes to Backlog. Outside Backlog it is planned in sprintStartsOn (or sprintNumber), else the sprint containing its dueAt, else the board's current sprint; with no dueAt it gets that sprint's default deadline (dueAtDefault true). Optional offeringId and mirrorToGithubRepo (one of the project's repoUrls).\\n- \`update\`: edit title, description, priority, startsAt, dueAt, epicId, storyId, domainId, offeringId, assigneeUserIds, or move it with sprintStartsOn (YYYY-MM-DD from list_sprints) or sprintNumber; empty sprintStartsOn sends it to Backlog. Requires taskId. Omit a field to keep it; empty string clears it. A default deadline moves with the task's sprint; a dueAt you set stays. A story pins its epic.\\n- \`set_status\`: move a task to another column, e.g. Done. Requires taskId, status. Assignees can do this too. With product tracking on, moving an unassigned task to InProgress assigns the caller (autoAssigned in the result).\\n- \`set_checklist\`: replace the whole checklist. Requires taskId, items (empty array clears). Assignees can do this too.\\n- \`delete\`: hard-delete a task with its assignees and comments. Requires taskId. Prefer status Cancelled to keep history.\\n- \`link_github\`: mirror a task to a new GitHub issue. Requires taskId, repo (one of the project's repoUrls).\\n- \`unlink_github\`: stop mirroring; the GitHub issue stays. Requires taskId.\\n- \`comment\`: add a comment. Requires taskId, body. Assignees can do this too.\\n- \`link_file\`: attach a project file to the task (idempotent). Requires taskId, fileId.\\n- \`unlink_file\`: detach the file; the file itself stays. Requires taskId, fileId.\\nEverything except set_status, set_checklist and comment needs Core or project-member access.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -8967,11 +9029,15 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
       "projectId": {
         "type": "string",
         "minLength": 1,
-        "description": "Required unless \`core\` is true."
+        "description": "Required unless \`board\` is set."
       },
-      "core": {
-        "type": "boolean",
-        "description": "Set true to file the task on the Core taskboard instead of a project. Core members only; projectId is ignored."
+      "board": {
+        "type": "string",
+        "enum": [
+          "core",
+          "education"
+        ],
+        "description": "File the task on the Core taskboard (Core members only) or the Education taskboard (current-term instructors and Core) instead of a project. projectId is ignored."
       },
       "title": {
         "type": "string",

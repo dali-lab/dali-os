@@ -140,7 +140,7 @@ describe("runTaskDueReminders", () => {
         message: expect.objectContaining({
           copyKey: "task.due_now",
           vars: expect.objectContaining({ itemTitle: "Ship it" }),
-          link: "/projects/p1?tab=board&task=t1",
+          link: "/projects/p1?side=task:t1",
         }),
         recipients: [{ userId: "u1" }],
       }),
