@@ -4,7 +4,7 @@ const h = vi.hoisted(() => ({ loadLinkPage: vi.fn(), loadHostPage: vi.fn(), load
 
 vi.mock("~/booking/lib/guest-page.server", () => h);
 
-import { loader as linkLoader } from "~/booking/routes/book.$handle.$slug";
+import { loader as linkLoader, meta as linkMeta } from "~/booking/routes/book.$handle.$slug";
 import { loader as hostLoader } from "~/booking/routes/book.$handle";
 import { loader as manageLoader } from "~/booking/routes/book.manage.$token";
 
@@ -53,6 +53,21 @@ describe("link page loader", () => {
       link: { audience: "MembersOnly" },
       viewer: { signedIn: false },
     });
+  });
+});
+
+describe("link preview tags", () => {
+  it("points og:image at the link's preview image and asks for a large card", async () => {
+    h.loadLinkPage.mockResolvedValue({
+      kind: "ready",
+      link: { slug: "intro", title: "General meeting", description: null, host: { name: "Ada Lovelace" } },
+      viewer: { signedIn: false, isMember: false, name: null, email: null },
+    });
+    const data = (await run(linkLoader, { handle: "ada", slug: "intro" })) as { imageUrl: string };
+    expect(data.imageUrl).toMatch(/\/book\/ada\/intro\/preview\.png$/);
+    const tags = (linkMeta as (a: unknown) => Record<string, string>[])({ data });
+    expect(tags).toContainEqual({ property: "og:image", content: data.imageUrl });
+    expect(tags).toContainEqual({ name: "twitter:card", content: "summary_large_image" });
   });
 });
 

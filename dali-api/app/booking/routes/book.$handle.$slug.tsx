@@ -1,6 +1,7 @@
 import { redirect, useLoaderData, useLocation } from "react-router";
 import type { Route } from "./+types/book.$handle.$slug";
 import { loadLinkPage } from "~/booking/lib/guest-page.server";
+import { bookingPageUrl } from "~/booking/lib/urls.server";
 import { BookingFlow } from "~/booking/components/guest/BookingFlow";
 import { UnavailablePage } from "~/booking/components/guest/Unavailable";
 import { GuestNotFound } from "~/booking/components/guest/GuestNotFound";
@@ -9,7 +10,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const data = await loadLinkPage(request, params.handle!, params.slug!);
   if (!data) throw new Response("Not found", { status: 404 });
   if (data.kind === "redirect") return redirect(data.to);
-  return { ...data, handle: params.handle! };
+  return { ...data, handle: params.handle!, imageUrl: `${bookingPageUrl(params.handle!, data.link.slug)}/preview.png` };
 }
 
 export const meta: Route.MetaFunction = ({ data }) => {
@@ -23,6 +24,10 @@ export const meta: Route.MetaFunction = ({ data }) => {
     { property: "og:title", content: `${link.title} with ${link.host.name}` },
     { property: "og:description", content: description },
     { property: "og:type", content: "website" },
+    { property: "og:image", content: data.imageUrl },
+    { property: "og:image:width", content: "1200" },
+    { property: "og:image:height", content: "630" },
+    { name: "twitter:card", content: "summary_large_image" },
     { name: "robots", content: "noindex" },
   ];
 };

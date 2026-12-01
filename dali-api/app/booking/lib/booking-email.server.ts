@@ -4,9 +4,10 @@ import { renderEmailTemplate } from "~/email/lib/templates.server";
 import { emailTemplateDef, type EmailTemplateKey } from "~/email/lib/registry";
 import { renderAuthEmail, renderFramedEmail } from "~/email/lib/layout.server";
 import { bookingCodeEmail } from "~/email/lib/auth-email";
+import { escapeAttr } from "~/email/lib/layout";
 import { htmlToPlainText } from "~/lib/email";
 import { notify } from "~/lib/notify.server";
-import { getFrontendUrl } from "~/lib/app-env";
+import { bookingPageUrl, manageUrlFor } from "~/booking/lib/urls.server";
 import { bookingDetail, bookingTimeText } from "~/booking/lib/format";
 import { HOLD_TTL_SECONDS } from "~/booking/lib/types";
 import { freshKey } from "~/lib/outbound-keys.server";
@@ -31,8 +32,6 @@ export type BookingMailContext = {
   where: string | null;
 };
 
-export const bookingPageUrl = (hostPath: string, slug: string) => `${getFrontendUrl()}/book/${hostPath}/${slug}`;
-export const manageUrlFor = (token: string) => `${getFrontendUrl()}/book/manage/${token}`;
 
 const GUEST_TEMPLATE: Record<GuestEmailKind, EmailTemplateKey> = {
   "guest.confirmed": "booking.guest.confirmed",
@@ -40,6 +39,12 @@ const GUEST_TEMPLATE: Record<GuestEmailKind, EmailTemplateKey> = {
   "guest.cancelled": "booking.guest.cancelled",
   "guest.cancelled-by-host": "booking.guest.cancelled-by-host",
 };
+
+// A host cancel can come from deleting the link, after which its image route 404s.
+const SHOWS_ART_STRIP: ReadonlySet<GuestEmailKind> = new Set(["guest.confirmed", "guest.rescheduled", "guest.cancelled"]);
+
+export const artStripHtml = (pageUrl: string) =>
+  `<img src="${escapeAttr(`${pageUrl}/art-strip.png`)}" width="536" height="28" alt="" style="display:block;width:100%;max-width:536px;height:auto;border:0;margin:0 0 24px;">`;
 
 const NO_DETAILS = "The Google Calendar invite has the details.";
 
@@ -69,7 +74,7 @@ export async function sendGuestEmail(args: {
     {
       subject: rendered.subject,
       preheader: rendered.subject,
-      bodyHtml: rendered.html,
+      bodyHtml: SHOWS_ART_STRIP.has(args.kind) ? artStripHtml(bookingPageUrl(ctx.hostPath, ctx.slug)) + rendered.html : rendered.html,
       text: htmlToPlainText(rendered.html),
     },
     { footer: emailTemplateDef(templateKey).footer },

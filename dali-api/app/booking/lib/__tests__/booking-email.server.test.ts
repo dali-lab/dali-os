@@ -101,6 +101,21 @@ describe("guest emails", () => {
     expect(vi.mocked(enqueueOutbound).mock.calls[0][0].dedupKey).toBe("booking:b1:guest.cancelled-by-host");
   });
 
+  it.each(["guest.confirmed", "guest.rescheduled", "guest.cancelled"] as const)(
+    "opens %s with the link's art strip image, kept out of the plain text",
+    async (kind) => {
+      await sendGuestEmail({ kind, ctx, manageToken: TOKEN, previousStart: new Date("2026-12-06T15:00:00Z") });
+      const sent = vi.mocked(enqueueOutbound).mock.calls[0][0];
+      expect(sent.bodyHtml).toMatch(/<img src="[^"]*\/book\/ada\/general\/art-strip\.png" width="536" height="28" alt=""/);
+      expect(sent.bodyText).not.toContain("art-strip");
+    },
+  );
+
+  it("leaves the art strip off a host cancellation, since a deleted link has no image", async () => {
+    await sendGuestEmail({ kind: "guest.cancelled-by-host", ctx, hostNote: "Sorry" });
+    expect(vi.mocked(enqueueOutbound).mock.calls[0][0].bodyHtml).not.toContain("art-strip");
+  });
+
   it("sends nothing when an operator turned the template off", async () => {
     vi.mocked(renderEmailTemplate).mockResolvedValueOnce(null);
     await sendGuestEmail({ kind: "guest.cancelled", ctx });
