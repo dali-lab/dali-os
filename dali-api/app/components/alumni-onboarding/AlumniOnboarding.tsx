@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Link, useFetcher } from "react-router";
+import { Link, useFetcher, useNavigate } from "react-router";
 import { X } from "lucide-react";
 import { AuthShellV2 } from "~/components/auth/v2";
 import { Avatar } from "~/components/ui/Avatar";
@@ -17,8 +17,13 @@ import { ContactEmailPicker } from "~/components/contact-email/ContactEmailPicke
 import {
   ASK_ME_ABOUT_SUGGESTIONS,
   blockById,
+  onboardingExitPath,
   pluralize,
-  wallFilledForStep,
+  screenForStep,
+  wallFilledForScreen,
+  withNext,
+  type OnboardingScreen,
+  type OnboardingStep,
 } from "~/alumni/lib/alumni-onboarding";
 import { OPEN_TO_CHOICES, type OpenToChoices } from "~/members/lib/open-to";
 import {
@@ -30,12 +35,19 @@ import {
 import type { OnboardingData } from "~/alumni/lib/alumni-onboarding.server";
 import type { ContactEmailOptions } from "~/members/lib/contact-email.server";
 
-export type OnboardingView = OnboardingData & { contactEmail: ContactEmailOptions };
+export type OnboardingView = OnboardingData & {
+  contactEmail: ContactEmailOptions;
+  step: OnboardingStep | null;
+  labAnswered: number;
+  labTotal: number;
+  next: string | null;
+  hasAvatar: boolean;
+};
 
 type ActionData = { ok?: boolean; error?: string };
 
 const BRAND: Record<1 | 2 | 3 | 4, { sub: string }> = {
-  1: { sub: "Once DALI, always DALI. Your profile takes about two minutes." },
+  1: { sub: "Your alumni profile starts from what DALI already has on record." },
   2: { sub: "This is what students see when they look you up." },
   3: { sub: "Any mix works, and each choice can change later on your profile." },
   4: { sub: "Your block sits on the corner of your profile photo." },
@@ -293,16 +305,34 @@ function workLine(job: OnboardingView["now"], withYear: boolean): string {
   return withYear && job.year ? `${base}, ${job.year}` : base;
 }
 
-function ContactStep({ data, next }: { data: OnboardingView; next: () => void }) {
+function ContactStep({
+  data,
+  next,
+  saving,
+  onBack,
+}: {
+  data: OnboardingView;
+  next: () => void;
+  saving: boolean;
+  onBack: () => void;
+}) {
   return (
     <>
       <StepHeader
-        eyebrow="First, a quick one"
+        eyebrow="Account"
         title="Your email"
         sub="Sign-in codes and DALI OS updates go to this address. It can be changed later in settings."
       />
       <div className="pb-8">
-        <ContactEmailPicker data={data.contactEmail} onDone={next} />
+        <ContactEmailPicker
+          data={data.contactEmail}
+          onDone={next}
+          secondary={
+            <Button variant="ghost" disabled={saving} onClick={onBack}>
+              Back
+            </Button>
+          }
+        />
       </div>
     </>
   );
@@ -331,7 +361,7 @@ function DaliRecord({ data }: { data: OnboardingView }) {
             onClick={() => setOpen((v) => !v)}
             aria-expanded={open}
           >
-            {open ? "Close" : "Anything off?"}
+            {open ? "Close" : "Report a correction"}
           </button>
         )}
       </div>
@@ -375,7 +405,7 @@ function DaliRecord({ data }: { data: OnboardingView }) {
   );
 }
 
-function DetailsStep({ data, next }: { data: OnboardingView; next: () => void }) {
+function DetailsStep({ data, next, saving }: { data: OnboardingView; next: () => void; saving: boolean }) {
   const place = structuredPlace(data.basedIn);
   return (
     <>
@@ -424,7 +454,7 @@ function DetailsStep({ data, next }: { data: OnboardingView; next: () => void })
         <DaliRecord data={data} />
       </div>
       <div className="flex items-center gap-2.5">
-        <Button onClick={next}>Looks good</Button>
+        <Button disabled={saving} onClick={next}>Continue</Button>
       </div>
     </>
   );
@@ -630,11 +660,12 @@ function DoneStep({ data }: { data: OnboardingView }) {
   const rows: { tileId: string; title: string; detail: string; to: string }[] = [
     { tileId: "t8", title: "Opportunities", detail: "Jobs and internships shared by the DALI community", to: "/community/opportunities" },
     { tileId: "t14", title: connect.title, detail: connect.detail, to: "/community" },
-    { tileId: "t16", title: "People like you", detail: peers.detail, to: "/community" },
+    { tileId: "t16", title: "Similar alumni", detail: peers.detail, to: "/community" },
+    { tileId: "t6", title: "The pixel lab", detail: "A pixel version of the lab that alumni can walk around", to: "/alumni/welcome" },
   ];
   return (
     <>
-      <StepHeader eyebrow="Done" title="Worth a look" sub="Picked from your answers, and all of it is in the sidebar too." />
+      <StepHeader eyebrow="Done" title="Worth a look" sub="These are based on your answers." />
       <div className="flex flex-col pb-8">
         {rows.map((row, i) => (
           <div
@@ -657,7 +688,7 @@ function DoneStep({ data }: { data: OnboardingView }) {
           Go to DALI OS
         </Link>
         <Link to="/profile" className={buttonClasses("ghost", "md")}>
-          Edit my profile
+          Edit profile
         </Link>
       </div>
     </>
@@ -685,61 +716,173 @@ function FinishedBlock({ data }: { data: OnboardingView }) {
   );
 }
 
-function FinishLater() {
+function FinishLater({ next }: { next: string | null }) {
   return (
-    <Link to="/" className={buttonClasses("ghost", "md")}>
+    <Link to={onboardingExitPath(next)} className={buttonClasses("ghost", "md")}>
       Finish later
       <X className="size-4" aria-hidden />
     </Link>
   );
 }
 
+function PathCard({
+  title,
+  description,
+  time,
+  tiles,
+  active,
+  disabled,
+  onClick,
+}: {
+  title: string;
+  description: string;
+  time: string;
+  tiles: [string, string, string];
+  active?: boolean;
+  disabled: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onClick}
+      className={cn(
+        "flex flex-1 flex-col items-start gap-3 rounded-xl border-[1.5px] bg-os-card p-5 text-left transition-colors hover:border-os-accent disabled:opacity-60",
+        active ? "border-os-accent" : "border-os-container",
+      )}
+    >
+      <div className="flex gap-1.5">
+        {tiles.map((id) => (
+          <RowTile key={id} id={id} size={20} />
+        ))}
+      </div>
+      <div className="text-base font-bold text-foreground">{title}</div>
+      <div className="text-sm leading-[19px] text-os-grey">{description}</div>
+      <div className={cn("mt-auto pt-1 text-sm", active ? "text-os-accent" : "text-os-muted")}>{time}</div>
+    </button>
+  );
+}
+
+function StartStep({
+  data,
+  saving,
+  error,
+  onForm,
+  onLab,
+}: {
+  data: OnboardingView;
+  saving: boolean;
+  error?: string;
+  onForm: () => void;
+  onLab: () => void;
+}) {
+  const labStarted = data.step === "lab";
+  return (
+    <>
+      <StepHeader
+        eyebrow="Alumni profile"
+        title="Two ways to finish your profile"
+        sub="Both ask the same few questions, and either one finishes the profile."
+      />
+      <div className="flex flex-col gap-3 pb-8 sm:flex-row">
+        <PathCard
+          title="Form"
+          description="Your details, a few things about you and what you are open to."
+          time="About 3 minutes"
+          tiles={["t4", "t5", "t8"]}
+          disabled={saving}
+          onClick={onForm}
+        />
+        <PathCard
+          title="Pixel lab"
+          description="A pixel avatar, a walk around the lab and Tim's questions."
+          time={labStarted ? `${data.labAnswered} of ${data.labTotal} questions answered` : "About 10 minutes"}
+          tiles={["t9", "t15", "t16"]}
+          active={labStarted}
+          disabled={saving}
+          onClick={onLab}
+        />
+      </div>
+      {error ? (
+        <p role="alert" className="text-sm text-[var(--os-danger-ink)]">
+          {error}
+        </p>
+      ) : null}
+    </>
+  );
+}
+
 export function AlumniOnboarding({ data }: { data: OnboardingView }) {
-  const [step, setStep] = useState<0 | 1 | 2 | 3 | 4>(0);
+  const [screen, setScreen] = useState<OnboardingScreen>(() => screenForStep(data.step));
   const fetcher = useFetcher<ActionData>();
-  const advanceTo = useRef<2 | 3 | 4 | null>(null);
+  const navigate = useNavigate();
+  const onOk = useRef<(() => void) | null>(null);
   const handled = useRef<unknown>(null);
   const saving = fetcher.state !== "idle";
 
   useEffect(() => {
     if (fetcher.state !== "idle" || !fetcher.data || fetcher.data === handled.current) return;
     handled.current = fetcher.data;
-    if (fetcher.data.ok && advanceTo.current) setStep(advanceTo.current);
-    advanceTo.current = null;
+    const done = onOk.current;
+    onOk.current = null;
+    if (fetcher.data.ok) done?.();
   }, [fetcher.state, fetcher.data]);
 
-  const send = (fields: Record<string, string>, to: 3 | 4) => {
-    advanceTo.current = to;
+  const send = (fields: Record<string, string>, then: () => void) => {
+    onOk.current = then;
     handled.current = fetcher.data;
     fetcher.submit(fields, { method: "post" });
   };
 
   const error = fetcher.data?.error;
-  const brandStep = Math.max(step, 1) as 1 | 2 | 3 | 4;
+  const brandStep = (screen === "done" ? 4 : screen === "about" ? 2 : screen === "openTo" ? 3 : 1) as 1 | 2 | 3 | 4;
   const brand = {
     lines: brandLines(brandStep, data.firstName),
     sub: BRAND[brandStep].sub,
-    visual: step === 4 ? <FinishedBlock data={data} /> : <BlockWall filled={wallFilledForStep(step)} />,
+    visual: screen === "done" ? <FinishedBlock data={data} /> : <BlockWall filled={wallFilledForScreen(screen)} />,
   };
 
   return (
     <AuthShellV2
       title="Welcome back"
-      stepKey={`step-${step}`}
+      stepKey={`step-${screen}`}
       brand={brand}
       header={<></>}
-      exit={step < 4 ? <FinishLater /> : undefined}
+      exit={screen !== "done" ? <FinishLater next={data.next} /> : undefined}
       wide
       hideLegal
     >
-      {step === 0 && <ContactStep data={data} next={() => setStep(1)} />}
-      {step === 1 && <DetailsStep data={data} next={() => setStep(2)} />}
-      {step === 2 && (
+      {screen === "start" && (
+        <StartStep
+          data={data}
+          saving={saving}
+          error={error}
+          onForm={() => send({ intent: "choose-path", path: "form" }, () => setScreen("email"))}
+          onLab={() =>
+            send({ intent: "choose-path", path: "lab" }, () =>
+              navigate(withNext(data.hasAvatar ? "/alumni/lab" : "/alumni/welcome", data.next)),
+            )
+          }
+        />
+      )}
+      {screen === "email" && (
+        <ContactStep
+          data={data}
+          saving={saving}
+          next={() => setScreen("details")}
+          onBack={() => send({ intent: "back-to-start" }, () => setScreen("start"))}
+        />
+      )}
+      {screen === "details" && (
+        <DetailsStep data={data} saving={saving} next={() => send({ intent: "advance" }, () => setScreen("about"))} />
+      )}
+      {screen === "about" && (
         <AboutStep
           data={data}
           saving={saving}
           error={error}
-          onBack={() => setStep(1)}
+          onBack={() => setScreen("details")}
           onNext={(draft) =>
             send(
               {
@@ -752,29 +895,29 @@ export function AlumniOnboarding({ data }: { data: OnboardingView }) {
                 birthday: draft.birthday,
                 dietaryRestrictions: draft.dietaryRestrictions,
               },
-              3,
+              () => setScreen("openTo"),
             )
           }
         />
       )}
-      {step === 3 && (
+      {screen === "openTo" && (
         <OpenToStep
           data={data}
           saving={saving}
           error={error}
-          onBack={() => setStep(2)}
+          onBack={() => setScreen("about")}
           onFinish={(c) =>
             send(
               {
                 intent: "finish",
                 ...Object.fromEntries(Object.entries(c).filter(([, v]) => v).map(([k]) => [k, "on"])),
               },
-              4,
+              () => setScreen("done"),
             )
           }
         />
       )}
-      {step === 4 && <DoneStep data={data} />}
+      {screen === "done" && <DoneStep data={data} />}
     </AuthShellV2>
   );
 }

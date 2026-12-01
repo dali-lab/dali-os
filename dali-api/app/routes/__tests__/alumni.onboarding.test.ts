@@ -49,6 +49,7 @@ vi.mock("~/members/lib/profile-update.server", async () => {
 vi.mock("~/components/alumni-onboarding/AlumniOnboarding", () => ({ AlumniOnboarding: () => null }));
 
 import { requireAuth } from "~/lib/auth";
+import { prisma } from "~/lib/db.server";
 import { getUserRoles } from "~/lib/roles";
 import { readOnlyRoles } from "~/lib/read-only-roles.server";
 import { BadRequestError } from "~/lib/http-error";
@@ -111,13 +112,18 @@ describe("loader", () => {
   it("returns the profile data with the contact email options", async () => {
     const contactEmail = { options: [{ address: "ada@example.com", proven: true, current: true }], preselected: "ada@example.com" };
     vi.mocked(listContactEmailOptions).mockResolvedValue(contactEmail);
-    expect(await runLoader()).toEqual({ firstName: "Ada", contactEmail, step: null, labAnswered: 0, labTotal: 18, next: null });
+    expect(await runLoader()).toEqual({ firstName: "Ada", contactEmail, step: null, labAnswered: 0, labTotal: 18, hasAvatar: false, next: null });
     expect(listContactEmailOptions).toHaveBeenCalledWith("u1");
   });
 
   it("returns the saved step and lab progress so the screens can seed from them", async () => {
     vi.mocked(loadOnboardingProgress).mockResolvedValue({ step: "about", labAnswered: 7, labTotal: 18 });
     expect(await runLoader()).toMatchObject({ step: "about", labAnswered: 7, labTotal: 18 });
+  });
+
+  it("says whether an avatar exists so the lab card can skip the avatar maker", async () => {
+    vi.mocked(prisma.pixelAvatar.findUnique).mockResolvedValue({ userId: "u1" } as never);
+    expect(await runLoader()).toMatchObject({ hasAvatar: true });
   });
 
   it("passes a safe next through and drops an unsafe one", async () => {

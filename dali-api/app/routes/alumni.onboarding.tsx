@@ -3,6 +3,7 @@ import type { Route } from "./+types/alumni.onboarding";
 import { requireAuth } from "~/lib/auth";
 import { pickSafeLoginNext, redirectToLogin } from "~/lib/login-next";
 import { getUserRoles } from "~/lib/roles";
+import { prisma } from "~/lib/db.server";
 import { readOnlyRoles } from "~/lib/read-only-roles.server";
 import { BadRequestError } from "~/lib/http-error";
 import {
@@ -33,13 +34,14 @@ export async function loader({ request }: Route.LoaderArgs) {
   const roles = await readOnlyRoles(userId, request);
   if (!roles.isAlumni) return redirect("/");
 
-  const [data, contactEmail, progress] = await Promise.all([
+  const [data, contactEmail, progress, avatar] = await Promise.all([
     loadOnboarding(userId),
     listContactEmailOptions(userId),
     loadOnboardingProgress(userId),
+    prisma.pixelAvatar.findUnique({ where: { userId }, select: { userId: true } }),
   ]);
   const next = pickSafeLoginNext(new URL(request.url).searchParams.get("next"));
-  return { ...data, contactEmail, ...progress, next };
+  return { ...data, contactEmail, ...progress, hasAvatar: Boolean(avatar), next };
 }
 
 const text = (form: FormData, key: string) => String(form.get(key) ?? "");

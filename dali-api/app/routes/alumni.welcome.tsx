@@ -2,7 +2,8 @@ import { useState } from "react";
 import { Link, redirect, useLoaderData, useNavigate } from "react-router";
 import type { Route } from "./+types/alumni.welcome";
 import { requireAuth } from "~/lib/auth";
-import { redirectToLogin } from "~/lib/login-next";
+import { pickSafeLoginNext, redirectToLogin } from "~/lib/login-next";
+import { onboardingExitPath, withNext } from "~/alumni/lib/alumni-onboarding";
 import { prisma } from "~/lib/db.server";
 import { readOnlyRoles } from "~/lib/read-only-roles.server";
 import { AvatarCreator } from "~/components/alumni-game/AvatarCreator";
@@ -24,11 +25,12 @@ export async function loader({ request }: Route.LoaderArgs) {
     where: { userId },
     select: { skinTone: true, eyeColor: true, hairColor: true, hairstyle: true },
   });
-  return { avatar: avatar && isAvatarConfig(avatar) ? avatar : null };
+  const next = pickSafeLoginNext(new URL(request.url).searchParams.get("next"));
+  return { avatar: avatar && isAvatarConfig(avatar) ? avatar : null, next };
 }
 
 export default function AlumniWelcome() {
-  const { avatar } = useLoaderData<typeof loader>();
+  const { avatar, next } = useLoaderData<typeof loader>();
   const navigate = useNavigate();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -47,7 +49,7 @@ export default function AlumniWelcome() {
         setError(data?.error ?? "Couldn't save your avatar. Try again?");
         return;
       }
-      navigate("/alumni/lab");
+      navigate(withNext("/alumni/lab", next));
     } catch {
       setError("Couldn't save your avatar. Try again?");
     } finally {
@@ -59,7 +61,7 @@ export default function AlumniWelcome() {
     <main className="ag-page">
       <DaliTiles corner="tr" />
       <DaliTiles corner="bl" />
-      <Link to="/" className="ag-exit">
+      <Link to={onboardingExitPath(next)} className="ag-exit">
         Finish later <span aria-hidden>✕</span>
       </Link>
       <h1>Make your pixel self</h1>

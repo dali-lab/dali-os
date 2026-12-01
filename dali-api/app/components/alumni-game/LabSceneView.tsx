@@ -5,6 +5,7 @@ import { QuestPhone } from "./QuestPhone";
 import { DialogueBox, type DialogueSpec } from "./DialogueBox";
 import { buildAvatarSprite, type AvatarConfig, type AvatarSprites } from "./pixel-avatar";
 import { ART, AVATAR_ASSETS } from "./assets";
+import { onboardingExitPath } from "~/alumni/lib/alumni-onboarding";
 import { questPercent, type QuestionContext, type QuestProfile } from "~/alumni/lib/quest";
 import { LAB_SERVERS, SERVER_CAPACITY, serverStatus, type LabServerId } from "./servers";
 import "./alumni-game.css";
@@ -23,6 +24,7 @@ export function LabSceneView({
   questCtx,
   questAccepted: initiallyAccepted,
   chatLog,
+  next = null,
 }: {
   avatar: AvatarConfig;
   playerName: string;
@@ -30,6 +32,7 @@ export function LabSceneView({
   questCtx: QuestionContext;
   questAccepted: boolean;
   chatLog: { from: "tim" | "you"; text: string }[];
+  next?: string | null;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<LabScene | null>(null);
@@ -245,7 +248,7 @@ export function LabSceneView({
     <div className="ag-lab">
       <canvas ref={canvasRef} className="ag-lab-canvas" />
       <div className="ag-lab-topbar">
-        <Link to="/" className="ag-lab-exit">
+        <Link to={onboardingExitPath(next)} className="ag-lab-exit">
           ← Leave the lab
         </Link>
       </div>

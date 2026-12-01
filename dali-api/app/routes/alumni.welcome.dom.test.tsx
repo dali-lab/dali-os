@@ -52,6 +52,43 @@ describe("alumni welcome avatar page", () => {
     expect(host.textContent).not.toContain("Back to my avatar");
   });
 
+  it("carries next to the lab and sends Finish later there", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ ok: true }), { status: 200 })));
+    const router = createMemoryRouter(
+      [
+        { path: "/alumni/welcome", Component: AlumniWelcome, loader: () => ({ avatar: null, next: "/projects" }) },
+        { path: "/alumni/lab", Component: () => createElement("p", null, "In the lab") },
+      ],
+      { initialEntries: ["/alumni/welcome?next=%2Fprojects"] },
+    );
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    await act(async () => {
+      root = createRoot(host);
+      root.render(createElement(RouterProvider, { router }));
+    });
+    expect(host.querySelector("a.ag-exit")?.getAttribute("href")).toBe("/projects");
+    await act(async () => {
+      host.querySelector("button")!.click();
+    });
+    expect(router.state.location.pathname).toBe("/alumni/lab");
+    expect(router.state.location.search).toBe("?next=%2Fprojects");
+  });
+
+  it("falls back to the home page for Finish later without a next", async () => {
+    const router = createMemoryRouter(
+      [{ path: "/alumni/welcome", Component: AlumniWelcome, loader: () => ({ avatar: null, next: null }) }],
+      { initialEntries: ["/alumni/welcome"] },
+    );
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    await act(async () => {
+      root = createRoot(host);
+      root.render(createElement(RouterProvider, { router }));
+    });
+    expect(host.querySelector("a.ag-exit")?.getAttribute("href")).toBe("/");
+  });
+
   it("stays on the page and shows the error when the save fails", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ error: "nope" }), { status: 400 })));
     const router = createMemoryRouter(

@@ -31,17 +31,11 @@ export function BlockWall({ filled }: { filled: number }) {
   const count = Math.min(filled, WALL_SIZE);
   return (
     <div className="flex flex-col gap-3.5">
-      <div className="flex items-baseline gap-2.5">
-        <span className="font-os text-[28px] font-extrabold leading-[34px] text-foreground tabular-nums">
-          {count}
-        </span>
-        <span className="text-base text-os-grey">of {WALL_SIZE}</span>
-      </div>
       <div
         className="relative w-full max-w-[544px]"
         style={{ aspectRatio: `${columns} / ${rows}` }}
         role="img"
-        aria-label={`${count} of ${WALL_SIZE} blocks placed`}
+        aria-label="Profile progress"
       >
         {WALL_FILL_ORDER.map((tile, i) => {
           const placed = i < count;

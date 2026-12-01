@@ -13,6 +13,7 @@ import { resolvePhotoUrl } from "~/lib/photo";
 import { fullName } from "~/lib/display";
 import MilestoneHero from "~/components/home/MilestoneHero";
 import BakerHero from "~/components/home/baker/BakerHero";
+import { AlumniProfileCard } from "~/components/home/AlumniProfileCard";
 import Timeline from "~/components/home/timeline/Timeline";
 import type { TimelineEvent, TimelineTerm } from "~/components/home/timeline/term-timeline";
 import { loadHomeEvents, loadTermProjects } from "~/members/lib/home-timeline.server";
@@ -210,7 +211,7 @@ const HOME_TASK_LIMIT = 6;
 export const handle = { fitViewport: true, bleedPane: true };
 
 export default function Home() {
-  const { user, greeting, week, milestoneTitle, background, tasks, birthdays, alumniHome, timeline, tz, now } =
+  const { user, greeting, week, milestoneTitle, background, tasks, birthdays, alumniHome, alumniProfile, timeline, tz, now } =
     useLoaderData<typeof loader>();
   const firstName = user.firstName || user.email.split("@")[0];
 
@@ -227,6 +228,7 @@ export default function Home() {
             </Link>
           }
         />
+        {alumniProfile && <AlumniProfileCard profile={alumniProfile} />}
         {timeline && <Timeline events={timeline.events} term={timeline.term} tz={tz} />}
       </div>
     );
