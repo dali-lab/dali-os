@@ -268,6 +268,65 @@ describe("runDigest", () => {
   });
 });
 
+describe("renderDigestEmailDocument frame", () => {
+  const row = (eventType: string, title: string) => ({
+    eventType,
+    title,
+    body: null,
+    link: null,
+    createdAt: new Date(WED_0901_ET.getTime() - 3_600_000),
+  });
+
+  it("has no greeting, one Open notifications button and the settings footer", () => {
+    const { html, text } = renderDigestEmailDocument({
+      firstName: "Ada",
+      now: WED_0901_ET,
+      rows: [row("meeting.reminder", "Starting soon")],
+    });
+    expect(html).not.toContain("Hi Ada");
+    expect(text).not.toContain("Hi Ada");
+    expect(html).toContain("1 update since yesterday");
+    expect(html.match(/>Open notifications<\/a>/g)).toHaveLength(1);
+    expect(html).toContain("https://os.dali.dartmouth.edu/settings/notifications");
+    expect(html).toContain("DALI Lab at Dartmouth");
+  });
+
+  it("words a weekly digest as since last week", () => {
+    const { html } = renderDigestEmailDocument({
+      firstName: "Ada",
+      now: WED_0901_ET,
+      frequency: "Weekly",
+      rows: [row("meeting.reminder", "A"), row("meeting.reminder", "B")],
+    });
+    expect(html).toContain("2 updates since last week");
+  });
+
+  it("groups rows from the same area into one section", () => {
+    const { html, text } = renderDigestEmailDocument({
+      firstName: "Ada",
+      now: WED_0901_ET,
+      rows: [
+        row("meeting.reminder", "A"),
+        row("education.discussion", "B"),
+        row("meeting.invite", "C"),
+      ],
+    });
+    expect(html.match(/>Meetings</g)).toHaveLength(1);
+    expect(text.indexOf("Meetings")).toBeLessThan(text.indexOf("- C"));
+    expect(text.indexOf("- C")).toBeLessThan(text.indexOf("Education"));
+  });
+
+  it("escapes titles and details", () => {
+    const { html } = renderDigestEmailDocument({
+      firstName: "Ada",
+      now: WED_0901_ET,
+      rows: [{ ...row("meeting.reminder", "<script>x</script>"), body: "<img src=x>" }],
+    });
+    expect(html).not.toContain("<script>x");
+    expect(html).not.toContain("<img");
+  });
+});
+
 describe("renderDigestEmailDocument", () => {
   it("groups rows by registry label and absolutizes links", () => {
     const { subject, html } = renderDigestEmailDocument({
@@ -293,8 +352,9 @@ describe("renderDigestEmailDocument", () => {
     // Colon, not an em dash: house copy style, and it survives every client's
     // subject encoding without being base64'd.
     expect(subject).toBe("Your DALI digest: 2 updates");
-    expect(html).toContain("Discussion replies");
-    expect(html).toContain("Meeting reminders");
+    expect(html).toContain("Education");
+    expect(html).toContain("Meetings");
+    expect(html).toContain("2 updates since yesterday");
     expect(html).toContain("https://os.dali.dartmouth.edu/education/o1/hub");
     expect(html).toContain("2h ago");
   });
