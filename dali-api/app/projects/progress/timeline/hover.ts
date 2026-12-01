@@ -65,7 +65,18 @@ export type WeekHover = {
   hint: string | null;
 };
 
-export type HoverModel = EpicHover | StoryHover | MilestoneHover | WeekHover;
+export type OfferingHover = {
+  kind: "offering";
+  kicker: string;
+  title: string;
+  dates: string | null;
+  sessions: string;
+  openTasks: string;
+  draft: boolean;
+  hint: string | null;
+};
+
+export type HoverModel = EpicHover | StoryHover | MilestoneHover | WeekHover | OfferingHover;
 
 export type Count = { done: number; total: number };
 

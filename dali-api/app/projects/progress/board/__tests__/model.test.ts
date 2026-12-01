@@ -66,11 +66,12 @@ const stories = [
 ];
 
 describe("effectiveGroup", () => {
-  it("only offers story grouping on standard boards", () => {
+  it("only offers story and offering grouping on their own boards", () => {
     expect(effectiveGroup("story", "Standard")).toBe("story");
     expect(effectiveGroup("story", "CoreBoard")).toBe("status");
     expect(effectiveGroup("owner", "CoreBoard")).toBe("owner");
-    expect(effectiveGroup("offering", "EducationBoard")).toBe("status");
+    expect(effectiveGroup("offering", "EducationBoard")).toBe("offering");
+    expect(effectiveGroup("offering", "Standard")).toBe("status");
   });
 });
 

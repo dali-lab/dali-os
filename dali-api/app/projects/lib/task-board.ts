@@ -266,6 +266,21 @@ export type TaskBoardOptions = {
   // The lab's current term when it appears in `terms` — the board's default
   // filter selection. Null (project doesn't run this term) defaults to All.
   currentTermId: string | null;
+  // Education board only: offerings a task can link to.
+  offerings?: OfferingOption[];
+};
+
+export type OfferingOption = {
+  id: string;
+  name: string;
+  type: string;
+  status: string;
+  startsOn: string | null;
+  endsOn: string | null;
+  // Session days (YYYY-MM-DD), earliest first.
+  sessions: string[];
+  // Runs in the lab's current term; only these are offered in the pickers.
+  thisTerm: boolean;
 };
 
 // Minimal Term shape the resolvers need. Callers pass terms sorted

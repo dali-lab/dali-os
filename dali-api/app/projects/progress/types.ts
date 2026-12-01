@@ -1,4 +1,5 @@
 import type { BoardSprint, SprintAnchorKind } from "~/lib/board-sprints.shared";
+import type { YearColumn } from "~/education/lib/taskboard/year-columns";
 import type { TimelineEpic } from "~/projects/components/EpicsTimeline";
 import type { TaskBoardOptions, TaskCardModel, TaskStatus } from "~/projects/lib/task-board";
 
@@ -59,6 +60,7 @@ export type ProgressBoardData = {
   members: ProgressMember[];
   rollups: { stories: Record<string, ProgressRollup>; epics: Record<string, ProgressRollup> };
   taskFields: Record<string, ProgressTaskFields>;
+  educationTerm?: { code: string; startMs: number; endMs: number } | null;
 };
 
 export const EMPTY_TASK_FIELDS: ProgressTaskFields = {
@@ -77,7 +79,23 @@ export function mergeTaskFields(
   return tasks.map((t) => ({ ...t, ...(fields[t.id] ?? EMPTY_TASK_FIELDS) }));
 }
 
+export type EducationTimelineData = {
+  academicYear: number;
+  columns: YearColumn[];
+  offerings: {
+    id: string;
+    title: string;
+    type: string;
+    status: string;
+    iconEmoji: string | null;
+    startsOn: string | null;
+    endsOn: string | null;
+    sessions: { id: string; sequence: number; title: string | null; date: string }[];
+  }[];
+};
+
 export type ProgressTimelineData = {
+  education?: EducationTimelineData;
   epics: TimelineEpic[];
   terms: { code: string; startsAt: string; endsAt: string }[];
   storyPriorities?: Record<string, string | null>;

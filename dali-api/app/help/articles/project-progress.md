@@ -6,7 +6,7 @@ paths: [/projects/:id, /core]
 keywords: [progress, board, list, timeline, sprint, sprints, rollover, carried over, deadline, story, epic, filter, display, new task, bulk edit, sprint settings, wrap up]
 ---
 
-The **Progress** tab is where a project team plans and tracks its work. It has three views, **Board**, **List** and **Timeline**, and the view you pick stays in the page link, so you can share it. The Core taskboard on [Core](/core) uses the same Board and List views.
+The **Progress** tab is where a project team plans and tracks its work. It has three views, **Board**, **List** and **Timeline**, and the view you pick stays in the page link, so you can share it. The Core taskboard on [Core](/core) uses the same Board and List views, and the [Education taskboard](/education/taskboard) uses all three with offerings and due dates in place of sprints.
 
 ## Sprints
 

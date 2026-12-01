@@ -5,6 +5,7 @@ import { Toggle } from "~/components/ui/Toggle";
 import { useProgress } from "./context";
 import { useBoardFilters } from "./hooks";
 import { filterFields } from "./state";
+import { NO_OFFERING, offeringPickerOptions } from "./offerings";
 
 const ANY = "__any__";
 
@@ -50,6 +51,20 @@ export function FilterButton() {
               value={filters.story ?? ANY}
               options={[{ value: ANY, label: "Any story" }, ...options.stories.map((s) => ({ value: s.id, label: s.title }))]}
               onChange={(v) => setFilters({ story: v === ANY ? null : v })}
+            />
+          </label>
+        )}
+        {fields.includes("offering") && (
+          <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">
+            Offering
+            <Select
+              ariaLabel="Offering"
+              value={filters.offering ?? ANY}
+              options={[
+                { value: ANY, label: "Any offering" },
+                ...offeringPickerOptions(options.offerings, filters.offering).filter((o) => o.value !== NO_OFFERING),
+              ]}
+              onChange={(v) => setFilters({ offering: v === ANY ? null : v })}
             />
           </label>
         )}

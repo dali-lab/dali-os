@@ -2,11 +2,15 @@ import { useCallback, useMemo, useSyncExternalStore } from "react";
 import { useSearchParams } from "react-router";
 import { useProgress } from "./context";
 import { flattenSprints, type FlatSprint } from "./sprints";
-import type { BoardKind } from "./types";
+import type { BoardKind, ProgressTask } from "./types";
 import {
   PARAMS,
   activeFilterCount,
+  applyDueToParams,
   applyFiltersToParams,
+  applyDue,
+  parseDue,
+  usesDueFilter,
   applySideToParams,
   availableViews,
   browserStorage,
@@ -26,6 +30,7 @@ import {
   writeStoredDisplayPrefs,
   NO_FILTERS,
   type BoardFilters,
+  type DueFilter,
   type DisplayPrefs,
   type GroupBy,
   type ProgressView,
@@ -125,6 +130,27 @@ export function useSprintSelection(): SprintSelection {
     setAll,
     step,
   };
+}
+
+export function useDueFilter(): {
+  due: DueFilter;
+  active: boolean;
+  setDue: (next: DueFilter) => void;
+  scope: <T extends { dueAt: string | null; status: ProgressTask["status"] }>(tasks: readonly T[]) => T[];
+} {
+  const { boardKind, data } = useProgress();
+  const [params] = useSearchParams();
+  const write = useParamWriter();
+  const due = parseDue(params.get(PARAMS.due));
+  const active = usesDueFilter(boardKind);
+  const setDue = useCallback((next: DueFilter) => write((p) => applyDueToParams(p, next)), [write]);
+  const todayMs = data.todayMs;
+  const scope = useCallback(
+    <T extends { dueAt: string | null; status: ProgressTask["status"] }>(tasks: readonly T[]) =>
+      active ? applyDue(tasks, due, todayMs) : [...tasks],
+    [active, due, todayMs],
+  );
+  return { due, active, setDue, scope };
 }
 
 export function useBoardFilters(): {

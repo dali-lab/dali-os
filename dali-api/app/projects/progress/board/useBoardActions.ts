@@ -12,6 +12,7 @@ export type NewCardInput = {
   title: string;
   status: TaskStatus;
   storyId: string | null;
+  offeringId?: string | null;
   ownerIds: string[];
 };
 
@@ -93,6 +94,15 @@ export function useBoardActions(allTasks: ProgressTask[], sprint: FlatSprint | n
           },
         );
       }
+      if (plan.type === "offering") {
+        return move(
+          (cur) => cur.map((t) => (t.id === task.id ? { ...t, offeringId: plan.offeringId } : t)),
+          async () => {
+            await send(`/api/tasks/${task.id}`, "PATCH", { offeringId: plan.offeringId });
+            refresh();
+          },
+        );
+      }
       move(
         (cur) =>
           cur.map((t) =>
@@ -117,6 +127,7 @@ export function useBoardActions(allTasks: ProgressTask[], sprint: FlatSprint | n
           title: input.title,
           status: input.status,
           ...(input.storyId ? { storyId: input.storyId } : {}),
+          ...(input.offeringId ? { offeringId: input.offeringId } : {}),
           ...(input.ownerIds.length > 0 ? { assigneeIds: input.ownerIds } : {}),
           ...(sprintIso ? { sprintStartsOn: sprintIso } : {}),
         });
@@ -151,7 +162,7 @@ export function useBoardActions(allTasks: ProgressTask[], sprint: FlatSprint | n
           carriedAt: null,
           completedAt: null,
           dueAtDefault: created.dueAtDefault,
-          offeringId: null,
+          offeringId: input.offeringId ?? null,
         };
         setItems((cur) => [...cur, card]);
         refresh();
@@ -177,6 +188,7 @@ export function useBoardActions(allTasks: ProgressTask[], sprint: FlatSprint | n
           title: `${task.title} (continued)`,
           status: "Todo",
           ...(task.storyId ? { storyId: task.storyId } : {}),
+          ...(task.offeringId ? { offeringId: task.offeringId } : {}),
           ...(task.assignees.length > 0 ? { assigneeIds: task.assignees.map((a) => a.id) } : {}),
           ...(sprintIso ? { sprintStartsOn: sprintIso } : {}),
         });

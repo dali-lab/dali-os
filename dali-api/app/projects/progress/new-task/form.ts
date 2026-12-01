@@ -1,4 +1,4 @@
-import { seedTaskLinks, type TaskBoardOptions, type TaskStatus } from "~/projects/lib/task-board";
+import { seedTaskLinks, type OfferingOption, type TaskBoardOptions, type TaskStatus } from "~/projects/lib/task-board";
 import { buildDeadlineContext } from "../DeadlinePicker";
 import { deadlineSuggestions, deadlineValueFor, type DeadlineValue } from "../deadline";
 import type { NewTaskSeed } from "../new-task";
@@ -22,15 +22,27 @@ export type NewTaskForm = {
 
 export type SeedContext = {
   data: ProgressBoardData;
-  options: Pick<TaskBoardOptions, "stories">;
+  options: Pick<TaskBoardOptions, "stories"> & Partial<Pick<TaskBoardOptions, "offerings">>;
   currentUserId: string;
   selectedSprintStart: number | null;
   panelStoryId: string | null;
 };
 
-export function defaultDeadline(data: ProgressBoardData, status: TaskStatus, sprintStartsOn: number | null): DeadlineValue {
+export function offeringById(
+  options: Partial<Pick<TaskBoardOptions, "offerings">>,
+  id: string | null,
+): OfferingOption | null {
+  return id ? ((options.offerings ?? []).find((o) => o.id === id) ?? null) : null;
+}
+
+export function defaultDeadline(
+  data: ProgressBoardData,
+  status: TaskStatus,
+  sprintStartsOn: number | null,
+  offering?: Pick<OfferingOption, "sessions"> | null,
+): DeadlineValue {
   if (status === "Backlog") return { dueAt: null, dueAtDefault: false };
-  const ctx = buildDeadlineContext(data, sprintStartsOn);
+  const ctx = buildDeadlineContext(data, sprintStartsOn, offering);
   if (ctx.sprint && ctx.anchor !== "None") return deadlineValueFor(ctx.sprint.dueDefault, ctx);
   const first = deadlineSuggestions(ctx)[0];
   return first ? deadlineValueFor(first.dateMs, ctx) : { dueAt: null, dueAtDefault: false };
@@ -56,7 +68,7 @@ export function initialForm(seed: NewTaskSeed, ctx: SeedContext): NewTaskForm {
     assigneeIds: owner ? [owner] : [],
     storyId: links.storyId,
     epicId: links.epicId,
-    deadline: defaultDeadline(ctx.data, status, sprintStartsOn),
+    deadline: defaultDeadline(ctx.data, status, sprintStartsOn, offeringById(ctx.options, seed.offeringId ?? null)),
     startsAt: null,
     dependsOn: [],
     domainId: "",
@@ -74,7 +86,20 @@ export function withStatus(form: NewTaskForm, status: TaskStatus, ctx: SeedConte
     ...form,
     status,
     sprintStartsOn,
-    deadline: keepsDeadline ? form.deadline : defaultDeadline(ctx.data, status, sprintStartsOn),
+    deadline: keepsDeadline
+      ? form.deadline
+      : defaultDeadline(ctx.data, status, sprintStartsOn, offeringById(ctx.options, form.offeringId)),
+  };
+}
+
+export function withOffering(form: NewTaskForm, offeringId: string | null, ctx: SeedContext): NewTaskForm {
+  const followsDefault = form.status !== "Backlog" && (form.deadline.dueAtDefault || form.deadline.dueAt === null);
+  return {
+    ...form,
+    offeringId,
+    deadline: followsDefault
+      ? defaultDeadline(ctx.data, form.status, form.sprintStartsOn, offeringById(ctx.options, offeringId))
+      : form.deadline,
   };
 }
 

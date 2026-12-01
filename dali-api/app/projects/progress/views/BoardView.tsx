@@ -9,6 +9,8 @@ import { cn } from "~/lib/cn";
 import { TASK_STATUS_LABELS, type TaskStatus } from "~/projects/lib/task-board";
 import { useProgress } from "../context";
 import { applyFilters } from "../state";
+import { useDueFilter } from "../hooks";
+import { offeringNames } from "../offerings";
 import { InlineAdd } from "../board/InlineAdd";
 import { MilestoneBanner } from "../board/MilestoneBanner";
 import { WrapUpBanner } from "../board/WrapUpBanner";
@@ -41,6 +43,12 @@ export function BoardView({ allTasks, sprint, filters, display, openTask }: Boar
   const { items } = actions;
   const kind = effectiveGroup(display.group, boardKind);
   const selected = sprint.selected;
+  const { scope: scopeByDue } = useDueFilter();
+  const offerings = useMemo(
+    () => (options.offerings ?? []).filter((o) => o.thisTerm).map((o) => ({ id: o.id, name: o.name })),
+    [options.offerings],
+  );
+  const offeringLookup = useMemo(() => offeringNames(options.offerings), [options.offerings]);
 
   const [railOpen, setRailOpen] = usePersistedState(`dali.progress.rail.${projectId}`, false, isBoolean);
   const [wrapDismissed, setWrapDismissed] = usePersistedState(
@@ -50,9 +58,14 @@ export function BoardView({ allTasks, sprint, filters, display, openTask }: Boar
   );
 
   const scoped = useMemo(
-    () => sprintTasks(applyFilters(items, filters, data.todayMs), selected),
-    [items, filters, data.todayMs, selected],
+    () => scopeByDue(sprintTasks(applyFilters(items, filters, data.todayMs), selected)),
+    [items, filters, data.todayMs, selected, scopeByDue],
   );
+  const groupOfferings = useMemo(() => {
+    const linked = new Set(scoped.map((t) => t.offeringId).filter((id): id is string => !!id));
+    const extra = [...linked].filter((id) => !offerings.some((o) => o.id === id) && offeringLookup.has(id));
+    return [...offerings, ...extra.map((id) => ({ id, name: offeringLookup.get(id)! }))];
+  }, [offerings, offeringLookup, scoped]);
   const groups = useMemo(
     () =>
       buildGroups({
@@ -61,9 +74,10 @@ export function BoardView({ allTasks, sprint, filters, display, openTask }: Boar
         showEmpty: display.showEmptyGroups,
         showDone: display.showDone,
         stories: options.stories,
+        offerings: groupOfferings,
         members: data.members,
       }),
-    [scoped, kind, display.showEmptyGroups, display.showDone, options.stories, data.members],
+    [scoped, kind, display.showEmptyGroups, display.showDone, options.stories, groupOfferings, data.members],
   );
   const railTasks = useMemo(
     () => items.filter((t) => t.status === "Backlog").sort((a, b) => a.position - b.position),
@@ -83,8 +97,12 @@ export function BoardView({ allTasks, sprint, filters, display, openTask }: Boar
   const milestones =
     boardKind === "Standard" && selected ? data.labMilestones.filter((m) => overlapsSprint(m, selected)) : [];
 
-  const storyTitle = (t: ProgressTask) =>
-    boardKind === "Standard" ? (options.stories.find((s) => s.id === t.storyId)?.title ?? null) : null;
+  const parentTitle = (t: ProgressTask) =>
+    boardKind === "Standard"
+      ? (options.stories.find((s) => s.id === t.storyId)?.title ?? null)
+      : boardKind === "EducationBoard" && t.offeringId
+        ? (offeringLookup.get(t.offeringId) ?? null)
+        : null;
   const sprintNumber = (t: ProgressTask) =>
     sprint.sprints.find((s) => s.startsOn === t.sprintStartsOn)?.number ?? selected?.number ?? null;
 
@@ -112,7 +130,7 @@ export function BoardView({ allTasks, sprint, filters, display, openTask }: Boar
     const chips: string[] = [];
     if (selected) chips.push(`Sprint ${selected.number}`);
     chips.push(TASK_STATUS_LABELS[addStatus(group)]);
-    if (group.kind === "story" && group.value) chips.push(group.label);
+    if ((group.kind === "story" || group.kind === "offering") && group.value) chips.push(group.label);
     const owners = addOwners(group);
     if (owners[0]) chips.push(owners[0] === currentUserId ? "You" : group.label);
     return chips;
@@ -217,6 +235,7 @@ export function BoardView({ allTasks, sprint, filters, display, openTask }: Boar
               title,
               status: addStatus(group),
               storyId: group.kind === "story" ? group.value : null,
+              offeringId: group.kind === "offering" ? group.value : null,
               ownerIds: addOwners(group),
             })
           }
@@ -259,7 +278,8 @@ export function BoardView({ allTasks, sprint, filters, display, openTask }: Boar
             groupKind={item.groupKey === RAIL_KEY ? "status" : kind}
             fields={display.cardFields}
             todayMs={data.todayMs}
-            storyTitle={storyTitle(item.task)}
+            parentTitle={parentTitle(item.task)}
+            parentIsOffering={boardKind === "EducationBoard"}
             sprintNumber={sprintNumber(item.task)}
             members={data.members}
             editable={canEdit}

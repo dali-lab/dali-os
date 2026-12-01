@@ -9,6 +9,7 @@ import { cn } from "~/lib/cn";
 import { TASK_STATUS_LABELS, type TaskStatus } from "~/projects/lib/task-board";
 import { useProgress } from "../context";
 import { flattenSprints, formatDay } from "../sprints";
+import { useDueFilter } from "../hooks";
 import { LIST_COLUMN_LABELS, type ListColumn } from "../state";
 import type { ProgressTask } from "../types";
 import { BulkBar } from "../list/BulkBar";
@@ -105,9 +106,15 @@ export function ListView({ tasks, sprint, display, openTask }: ListViewProps) {
   const lookups = useMemo(() => buildListLookups(options, sprints), [options, sprints]);
   const memberPhotos = useMemo(() => new Map(data.members.map((m) => [m.id, m.photoUrl])), [data.members]);
   const columns = visibleListColumns(boardKind, display);
+  const { scope: scopeByDue } = useDueFilter();
   const rows = useMemo(
-    () => sortListTasks(scopeListTasks(tasks, sprint.all ? null : (sprint.selected?.startsOn ?? null), display.showDone), sort, lookups),
-    [tasks, sprint.all, sprint.selected, display.showDone, sort, lookups],
+    () =>
+      sortListTasks(
+        scopeByDue(scopeListTasks(tasks, sprint.all ? null : (sprint.selected?.startsOn ?? null), display.showDone)),
+        sort,
+        lookups,
+      ),
+    [tasks, sprint.all, sprint.selected, display.showDone, sort, lookups, scopeByDue],
   );
 
   const visibleIds = useMemo(() => new Set(rows.map((r) => r.id)), [rows]);
