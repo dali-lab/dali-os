@@ -35,6 +35,7 @@ export type SetupItem = {
 };
 
 export type Paperwork = {
+  termHeading: "This term" | "Next term";
   termLabel: string | null;
   waiting: WaitingItem[];
   term: TermRow[];
@@ -44,6 +45,7 @@ export type Paperwork = {
 
 export type PaperworkInput = {
   termLabel: string | null;
+  termIsNext: boolean;
   returnedExpenses: { id: string; merchant: string | null; totalCents: number | null; decisionNote: string | null }[];
   unpaidExpenseCount: number;
   expensesEnabled: boolean;
@@ -215,6 +217,7 @@ function setupItems(input: PaperworkInput): SetupItem[] {
 
 export function buildPaperwork(input: PaperworkInput): Paperwork {
   return {
+    termHeading: input.termIsNext ? "Next term" : "This term",
     termLabel: input.termLabel,
     waiting: waitingItems(input),
     term: termRows(input),

@@ -1,6 +1,6 @@
 import { prisma } from "~/lib/db.server";
 import { isFeatureEnabled } from "~/lib/feature-flags.server";
-import { currentTerm, type UserRoles } from "~/lib/roles";
+import { currentTerm, currentTermPhase, type UserRoles } from "~/lib/roles";
 import { getInternalCycleApplyTasks } from "~/lib/tasks.server";
 import { canFileOnCard } from "~/expenses/lib/access";
 import { listCards } from "~/expenses/lib/cards.server";
@@ -65,17 +65,18 @@ export async function loadPaperworkInput(
   request: Request,
   now = new Date(),
 ): Promise<PaperworkInput> {
-  const [expensesEnabled, referEnabled, term] = await Promise.all([
+  const [expensesEnabled, referEnabled, term, phase] = await Promise.all([
     isFeatureEnabled("expenses", userId, roles, request),
     isFeatureEnabled("refer-a-partner", userId, roles, request),
     currentTerm(request),
+    currentTermPhase(request),
   ]);
   const [expenses, outstanding, signed, staffingForms, classCount, applications, referralCount, certificateCount, account] =
     await Promise.all([
       expenseInputs(userId, request, expensesEnabled),
       listOutstandingBindings(userId, { request }),
       listMySignedDocuments(userId),
-      listMemberStaffingForms(userId),
+      listMemberStaffingForms(userId, request),
       term ? prisma.memberClass.count({ where: { userId, termId: term.id } }) : Promise.resolve(null),
       getInternalCycleApplyTasks(userId, request),
       referEnabled ? prisma.partnerReferral.count({ where: { referredByUserId: userId } }) : Promise.resolve(0),
@@ -84,6 +85,7 @@ export async function loadPaperworkInput(
     ]);
   return {
     termLabel: termLabel(term),
+    termIsNext: phase.state === "break",
     ...expenses,
     expensesEnabled,
     outstandingSignatures: outstanding.map((b) => ({ bindingId: b.bindingId, documentName: b.documentName })),
@@ -108,7 +110,7 @@ export async function loadPaperworkCount(userId: string, roles: UserRoles, reque
   const [returned, outstanding, staffingForms] = await Promise.all([
     expensesEnabled ? prisma.expense.count({ where: { submitterId: userId, status: "RETURNED" } }) : Promise.resolve(0),
     listOutstandingBindings(userId, { request }),
-    listMemberStaffingForms(userId),
+    listMemberStaffingForms(userId, request),
   ]);
   return returned + outstanding.length + staffingForms.filter((f) => !f.submitted).length;
 }

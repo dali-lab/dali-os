@@ -12,9 +12,11 @@ keywords: [paperwork, to do, agreements, sign, intent to work, project bids, cla
 
 Expenses sent back to you and documents that need your signature are listed first, each with a button that opens it. When nothing is waiting, the page says so instead.
 
-## This term
+## This term or Next term
 
 The staffing forms Core has opened for the round, such as intent to work and project bids, show here with whether you have sent each one. Your classes for the term show too, with a link that opens the classes settings in Calendar. Any Core or fellowship application you can apply to right now is listed with its due date. Each row shows **To do**, **Open** or **Done**.
+
+Forms only show for the current term and the one after it, so a form from a round that has ended drops off. Between terms the section is called **Next term** and covers the term about to start.
 
 When Core hasn't opened anything for the term, the section says nothing is open yet.
 
