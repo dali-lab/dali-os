@@ -20,6 +20,7 @@ UPDATE "CollabDocumentVersion" SET "name" = 'resources:' || substr("name", 13) W
 UPDATE "MeetingRecording" SET "documentName" = 'resources:' || substr("documentName", 13) WHERE "documentName" LIKE 'resourceHub:%';
 
 -- Feature flag key
+DELETE FROM "FeatureFlag" WHERE "key" = 'resources';
 UPDATE "FeatureFlag" SET "key" = 'resources' WHERE "key" = 'resource-hub';
 
 -- Stored links. Stories first (/resources...), then the hub (/resource-hub...)
