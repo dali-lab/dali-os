@@ -408,6 +408,7 @@ async function cancelScheduledMeetingImpl(
     scope?: "this" | "following" | "all";
     occurrenceStart?: string;
     occurrenceEventId?: string;
+    sendUpdates?: "all" | "none";
   },
 ): Promise<CancelScheduledMeetingResult> {
   const meeting = await prisma.scheduledMeeting.findUnique({
@@ -469,6 +470,7 @@ async function cancelScheduledMeetingImpl(
             linkId: link.id,
             calendarId: meeting.organizerCalendarId ?? undefined,
             eventId: opts.occurrenceEventId,
+            sendUpdates: opts.sendUpdates,
           });
         }
       } catch {
@@ -519,6 +521,7 @@ async function cancelScheduledMeetingImpl(
               linkId: link.id,
               calendarId: meeting.organizerCalendarId ?? undefined,
               eventId: meeting.externalEventId,
+          sendUpdates: opts?.sendUpdates,
               recurrenceRule: truncatedRule,
             });
           }

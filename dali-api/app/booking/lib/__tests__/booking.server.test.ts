@@ -655,7 +655,7 @@ describe("manage by token", () => {
         where: { id: "b1", status: { in: ["Held", "Confirmed"] } },
         data: expect.objectContaining({ status: "Cancelled", cancelledBy: "Guest", cancelNote: "Cannot make it" }),
       });
-      expect(cancelScheduledMeeting).toHaveBeenCalledWith("m1", "host1");
+      expect(cancelScheduledMeeting).toHaveBeenCalledWith("m1", "host1", { sendUpdates: "all" });
       expect(sendGuestEmail).toHaveBeenCalledWith(expect.objectContaining({ kind: "guest.cancelled" }));
       expect(notifyHost).toHaveBeenCalledWith(expect.objectContaining({ kind: "cancelled", note: "Cannot make it" }));
     });
@@ -705,7 +705,7 @@ describe("manage by token", () => {
       p.booking.findUnique.mockResolvedValueOnce(confirmed({}, oh)).mockResolvedValueOnce(confirmed({ status: "Cancelled" }, oh));
       p.booking.count.mockResolvedValue(0);
       await cancelBookingByGuest({ token: "t", now: NOW });
-      expect(cancelScheduledMeeting).toHaveBeenCalledWith("m1", "host1");
+      expect(cancelScheduledMeeting).toHaveBeenCalledWith("m1", "host1", { sendUpdates: "all" });
     });
 
     it("cancelling an unconfirmed hold sends nothing", async () => {
@@ -734,7 +734,7 @@ describe("cancel by host", () => {
     expect(p.booking.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ cancelledBy: "Host", cancelNote: "Something came up" }) }),
     );
-    expect(cancelScheduledMeeting).toHaveBeenCalledWith("m1", "host1");
+    expect(cancelScheduledMeeting).toHaveBeenCalledWith("m1", "host1", { sendUpdates: "all" });
     expect(sendGuestEmail).toHaveBeenCalledWith(
       expect.objectContaining({ kind: "guest.cancelled-by-host", hostNote: "Something came up" }),
     );

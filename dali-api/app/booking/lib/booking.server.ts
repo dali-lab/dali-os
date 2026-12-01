@@ -528,7 +528,7 @@ async function detachFromMeeting(b: BookingRow): Promise<void> {
       return;
     }
   }
-  await cancelScheduledMeeting(b.scheduledMeetingId, ownerId);
+  await cancelScheduledMeeting(b.scheduledMeetingId, ownerId, { sendUpdates: "all" });
 }
 
 export async function rescheduleBooking(args: {

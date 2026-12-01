@@ -805,13 +805,20 @@ describe("deleteGoogleCalendarEvent", () => {
     });
   }
 
-  it("tells guests about the cancellation by default", async () => {
+  it("leaves Google's notification default alone unless asked", async () => {
     mockValidToken();
     const fetchMock = mockFetchOnce({});
     await deleteGoogleCalendarEvent({ linkId: "link1", eventId: "evt1" });
     const [url, init] = fetchMock.mock.calls[0];
     expect(init.method).toBe("DELETE");
-    expect(String(url)).toContain("sendUpdates=all");
+    expect(String(url)).not.toContain("sendUpdates");
+  });
+
+  it("tells guests about the cancellation when asked", async () => {
+    mockValidToken();
+    const fetchMock = mockFetchOnce({});
+    await deleteGoogleCalendarEvent({ linkId: "link1", eventId: "evt1", sendUpdates: "all" });
+    expect(String(fetchMock.mock.calls[0][0])).toContain("sendUpdates=all");
   });
 
   it("can stay silent when asked", async () => {

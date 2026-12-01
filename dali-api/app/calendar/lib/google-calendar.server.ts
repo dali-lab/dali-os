@@ -1018,7 +1018,7 @@ export async function deleteGoogleCalendarEvent(opts: GoogleCalendarAuth & {
   const token = await tokenFor(opts);
   const calendarId = encodeURIComponent(opts.calendarId ?? "primary");
   const res = await fetch(
-    `https://www.googleapis.com/calendar/v3/calendars/${calendarId}/events/${encodeURIComponent(opts.eventId)}?sendUpdates=${opts.sendUpdates ?? "all"}`,
+    `https://www.googleapis.com/calendar/v3/calendars/${calendarId}/events/${encodeURIComponent(opts.eventId)}${opts.sendUpdates ? `?sendUpdates=${opts.sendUpdates}` : ""}`,
     { method: "DELETE", headers: { Authorization: `Bearer ${token}` } },
   );
   if (!res.ok && res.status !== 404 && res.status !== 410) {
