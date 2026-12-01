@@ -17,6 +17,7 @@ export function nudgeWhere(now: Date, lastContactedAtRef: unknown) {
     project: { kind: "AlumniOutreach" as const },
     status: "InProgress" as const,
     archivedAt: null,
+    alumId: { not: null },
     assignees: { some: {} },
     lastContactedAt: { lte: nudgeCutoff(now) },
     OR: [{ nudgedAt: null }, { nudgedAt: { lt: lastContactedAtRef as Date } }],

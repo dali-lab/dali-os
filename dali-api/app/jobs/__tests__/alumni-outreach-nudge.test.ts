@@ -40,6 +40,7 @@ describe("nudgeWhere", () => {
     expect(where.status).toBe("InProgress");
     expect(where.archivedAt).toBeNull();
     expect(where.assignees).toEqual({ some: {} });
+    expect(where.alumId).toEqual({ not: null });
   });
 
   it("includes a card emailed exactly 10 days ago and excludes one emailed 9 days ago", () => {
