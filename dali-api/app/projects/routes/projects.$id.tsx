@@ -428,7 +428,13 @@ export default function ProjectDetail({ loaderData }: Route.ComponentProps) {
             canEdit={canEdit}
             currentUserId={currentUserId}
             currentUserName={userName}
-            timeline={{ epics, terms: timelineTerms }}
+            timeline={{
+              epics,
+              terms: timelineTerms,
+              storyPriorities: Object.fromEntries(
+                editableEpics.flatMap((e) => e.stories.map((st) => [st.id, st.priority])),
+              ),
+            }}
           />
         )}
         {tab === "progress" && !(productTracking && progress) && (
