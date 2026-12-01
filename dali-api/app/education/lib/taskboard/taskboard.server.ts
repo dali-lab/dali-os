@@ -1,6 +1,6 @@
 import { prisma } from "~/lib/db.server";
 import { fullName } from "~/lib/display";
-import { getActiveCoreCycleTermIds, getAdminUserIdsFromEnv, isCore } from "~/lib/roles";
+import { getCoreAccessTermIds, getAdminUserIdsFromEnv, isCore } from "~/lib/roles";
 import { moveTaskPatch, type TaskStatus } from "./rollover";
 import type { MilestoneInput, PeriodInput, TaskInput } from "./validate";
 import { termPeriodFromDates, type BoardPeriod, type PeriodKind } from "./weeks";
@@ -48,7 +48,7 @@ export async function coreMemberIds(): Promise<string[]> {
   const ids = new Set<string>(getAdminUserIdsFromEnv());
   const admins = await prisma.adminMembership.findMany({ select: { userId: true } });
   admins.forEach((a) => ids.add(a.userId));
-  const cycleTermIds = await getActiveCoreCycleTermIds();
+  const cycleTermIds = await getCoreAccessTermIds();
   if (cycleTermIds.length > 0) {
     const core = await prisma.coreAssignment.findMany({
       where: { termId: { in: cycleTermIds } },

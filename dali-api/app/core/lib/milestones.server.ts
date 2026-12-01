@@ -1,6 +1,5 @@
 import { prisma } from "~/lib/db.server";
 import { logAuditEvent } from "~/lib/audit";
-import { coreCycleTermIds } from "~/lib/core-cycle.server";
 import { personName } from "~/lib/core-members.server";
 import {
   isValidWeek,
@@ -123,9 +122,8 @@ export async function listShowOnProjectsMilestones(termId: string) {
 }
 
 export async function listCoreMembersForTerm(termId: string) {
-  const termIds = await coreCycleTermIds(termId);
   const rows = await prisma.coreAssignment.findMany({
-    where: { termId: { in: [...termIds, termId] } },
+    where: { termId },
     select: { userId: true, user: { select: { firstName: true, lastName: true, daliEmail: true } } },
     distinct: ["userId"],
   });
@@ -137,9 +135,8 @@ export async function listCoreMembersForTerm(termId: string) {
 async function assertOwners(termId: string, ownerIds: string[]): Promise<string[]> {
   const unique = [...new Set(ownerIds)];
   if (unique.length === 0) return [];
-  const termIds = await coreCycleTermIds(termId);
   const rows = await prisma.coreAssignment.findMany({
-    where: { userId: { in: unique }, termId: { in: [...termIds, termId] } },
+    where: { userId: { in: unique }, termId },
     select: { userId: true },
     distinct: ["userId"],
   });
@@ -373,7 +370,7 @@ export async function fillTermFromPreviousTerm(termId: string, actor: Actor) {
   const coreIds = new Set(
     (
       await prisma.coreAssignment.findMany({
-        where: { termId: { in: await coreCycleTermIds(termId) } },
+        where: { termId },
         select: { userId: true },
       })
     ).map((a) => a.userId),
