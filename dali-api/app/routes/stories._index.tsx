@@ -1,10 +1,10 @@
 import { Link, useFetcher, useLoaderData, useOutletContext } from "react-router";
 import { ArrowDown, ArrowUp, Globe, Pin, PinOff } from "lucide-react";
-import type { Route } from "./+types/resources._index";
-import type { ResourcesOutletContext } from "./resources";
+import type { Route } from "./+types/stories._index";
+import type { StoriesOutletContext } from "./stories";
 import { cn } from "~/lib/cn";
 import { DEFAULT_BLOG_COVER } from "~/blog/lib/blog-preview";
-import { requireResourcesViewer } from "~/lib/resources.server";
+import { requireStoriesViewer } from "~/lib/stories.server";
 import {
   loadBlogFrontPage,
   moveBlogPostPin,
@@ -24,7 +24,7 @@ import { isAdmin } from "~/lib/roles";
 // viewer's own drafts sit below, and for an Admin so does everything waiting on
 // their approval.
 export async function loader({ request }: Route.LoaderArgs) {
-  const { user, core } = await requireResourcesViewer(request);
+  const { user, core } = await requireStoriesViewer(request);
   const canApprove = await isAdmin(user.sub);
   return { ...(await loadBlogFrontPage(user.sub, canApprove)), canCurate: core };
 }
@@ -32,7 +32,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 // Core's curation. Each change names one post; the order is worked out
 // server-side (see blog-post.server.ts).
 export async function action({ request }: Route.ActionArgs) {
-  const { core } = await requireResourcesViewer(request);
+  const { core } = await requireStoriesViewer(request);
   if (!core) throw new Response("Forbidden", { status: 403 });
   const form = await request.formData();
   const postId = String(form.get("postId") ?? "");
@@ -124,7 +124,7 @@ function Story({
       {/* Lead: words beside the picture. Side: a headline with a thumbnail.
           More: a small card. The picture never spans the page on its own. */}
       <Link
-        to={`/resources/blog/${post.id}`}
+        to={`/stories/${post.id}`}
         className={cn(
           "group",
           size === "lead" && "grid items-start gap-6 md:grid-cols-5",
@@ -193,7 +193,7 @@ function UnpublishedList({
         {posts.map((p) => (
           <li key={p.id}>
             <Link
-              to={`/resources/${to}/${p.id}`}
+              to={to === "write" ? `/stories/write/${p.id}` : `/stories/${p.id}`}
               className="flex items-center justify-between gap-4 py-3 hover:underline"
             >
               <span className="font-heading text-lg font-semibold text-foreground">{p.title}</span>
@@ -209,16 +209,16 @@ function UnpublishedList({
   );
 }
 
-export default function ResourcesFrontPage() {
+export default function StoriesFrontPage() {
   const { published: firstPage, nextCursor, toReview, drafts, canCurate } = useLoaderData<typeof loader>();
   const { items: published, pager } = useLoadMore<Post>({
     items: firstPage,
     nextCursor,
     idOf: (p) => p.id,
-    fetchPage: (cursor) => fetchCursorPage<Post>(`/api/resources/blog-posts?cursor=${encodeURIComponent(cursor)}`),
+    fetchPage: (cursor) => fetchCursorPage<Post>(`/api/blog-posts?cursor=${encodeURIComponent(cursor)}`),
   });
   const fetcher = useFetcher();
-  const { editing } = useOutletContext<ResourcesOutletContext>();
+  const { editing } = useOutletContext<StoriesOutletContext>();
   const [lead, ...rest] = published;
   const side = rest.slice(0, 3);
   const more = rest.slice(3);

@@ -1,26 +1,26 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
-vi.mock("~/lib/resources.server", () => ({ requireResourcesViewer: vi.fn() }));
+vi.mock("~/lib/stories.server", () => ({ requireStoriesViewer: vi.fn() }));
 vi.mock("~/blog/lib/blog-post.server", () => ({ loadBlogFeedPage: vi.fn() }));
 
-import { requireResourcesViewer } from "~/lib/resources.server";
+import { requireStoriesViewer } from "~/lib/stories.server";
 import { loadBlogFeedPage } from "~/blog/lib/blog-post.server";
-import { loader } from "~/routes/api.resources.blog-posts";
+import { loader } from "~/routes/api.blog-posts";
 
 function call(query = "") {
-  const request = new Request(`http://localhost/api/resources/blog-posts${query}`);
+  const request = new Request(`http://localhost/api/blog-posts${query}`);
   return loader({ request, params: {}, context: {} } as any) as Promise<Response>;
 }
 
-describe("GET /api/resources/blog-posts", () => {
+describe("GET /api/blog-posts", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(requireResourcesViewer).mockResolvedValue({ user: { sub: "u1" }, core: false } as any);
+    vi.mocked(requireStoriesViewer).mockResolvedValue({ user: { sub: "u1" }, core: false } as any);
     vi.mocked(loadBlogFeedPage).mockResolvedValue({ items: [], nextCursor: null });
   });
 
   it("runs the same viewer gate as the front page and loads nothing when it throws", async () => {
-    vi.mocked(requireResourcesViewer).mockRejectedValue(new Response("Not found", { status: 404 }));
+    vi.mocked(requireStoriesViewer).mockRejectedValue(new Response("Not found", { status: 404 }));
     await expect(call()).rejects.toMatchObject({ status: 404 });
     expect(loadBlogFeedPage).not.toHaveBeenCalled();
   });

@@ -24,7 +24,7 @@ export type SearchResultType =
   | "cycle"
   | "guide"
   | "helpArticle"
-  | "resourceHub";
+  | "resources";
 
 /** Types a search can return. `challenge` has a URL but no search source. */
 export const SEARCH_CATEGORIES: SearchResultType[] = [
@@ -44,7 +44,7 @@ export const SEARCH_CATEGORIES: SearchResultType[] = [
   "cycle",
   "guide",
   "helpArticle",
-  "resourceHub",
+  "resources",
 ];
 
 export interface SearchResult {
@@ -145,7 +145,7 @@ export const buildUrl: Record<Exclude<SearchResultType, "task">, (id: string) =>
   },
   // Help-center articles are real pages; the id is the slug (see HELP_ARTICLES).
   helpArticle: (slug) => `/help/${slug}`,
-  resourceHub: (id) => `/resource-hub/${id}`,
+  resources: (id) => `/resources/${id}`,
 };
 
 // Lower is better; null means no match. exact(0) > prefix(1) > word-start(2) >

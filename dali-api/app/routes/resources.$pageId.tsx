@@ -1,28 +1,28 @@
 import { useEffect, useRef, useState } from "react";
 import { redirect, useFetcher, useLoaderData } from "react-router";
 import { Cloud, Eye, EyeOff, Trash2, Upload } from "lucide-react";
-import type { Route } from "./+types/resource-hub.$pageId";
+import type { Route } from "./+types/resources.$pageId";
 import {
   DocEditor,
   type DocEditorInstance,
   type DocSyncState,
 } from "~/components/doc";
 import { prisma } from "~/lib/db.server";
-import { resourceHubRoomName } from "~/collab/roomName";
+import { resourcesRoomName } from "~/collab/roomName";
 import { getCollabToken } from "~/lib/collab-token.server";
 import { isAiEnabled } from "~/lib/ai.server";
-import { loadHubShell } from "~/resource-hub/lib/resource-hub.server";
+import { loadHubShell } from "~/resources/lib/resources.server";
 import { PageRowControls, type PageRowControl } from "~/components/os-page";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 
 export const meta: Route.MetaFunction = ({ data }) => [
-  { title: `${data?.page.title ?? "Resource Hub"} · DALI OS` },
+  { title: `${data?.page.title ?? "Resources"} · DALI OS` },
 ];
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const { viewer, page, canEdit } = await loadHubShell(request, params.pageId!);
-  const content = await prisma.resourceHubPage.findUnique({ where: { id: page.id }, select: { contentJson: true } });
+  const content = await prisma.resourcesPage.findUnique({ where: { id: page.id }, select: { contentJson: true } });
   return {
     page: {
       id: page.id,
@@ -46,17 +46,17 @@ export async function action({ request, params }: Route.ActionArgs) {
 
   switch (form.get("intent")) {
     case "publish":
-      await prisma.resourceHubPage.update({
+      await prisma.resourcesPage.update({
         where,
         data: { publishedAt: form.get("published") === "1" ? new Date() : null },
       });
       return { ok: true };
     case "delete":
       await prisma.$transaction([
-        prisma.collabDocument.deleteMany({ where: { name: resourceHubRoomName(page.id) } }),
-        prisma.resourceHubPage.delete({ where }),
+        prisma.collabDocument.deleteMany({ where: { name: resourcesRoomName(page.id) } }),
+        prisma.resourcesPage.delete({ where }),
       ]);
-      return redirect("/resource-hub");
+      return redirect("/resources");
     default:
       throw new Response("Bad request", { status: 400 });
   }
@@ -68,7 +68,7 @@ const SYNC_LABEL: Record<DocSyncState, string> = {
   offline: "Offline",
 };
 
-export default function ResourceHubPage() {
+export default function ResourcesPage() {
   const { page, canEdit, aiEnabled, collabToken, currentUserId, userName } =
     useLoaderData<typeof loader>();
   const fetcher = useFetcher<{ error?: string; ok?: boolean }>();
@@ -158,7 +158,7 @@ export default function ResourceHubPage() {
           features="resource"
           aiEnabled={aiEnabled}
           collab={{
-            documentName: resourceHubRoomName(page.id),
+            documentName: resourcesRoomName(page.id),
             token: collabToken,
             userName,
             userId: currentUserId,

@@ -1,6 +1,6 @@
 import type { Prisma } from "~/generated/prisma/client";
 import { prisma } from "~/lib/db.server";
-import { ledDomainIds, resourceHubViewer } from "~/resource-hub/lib/resource-hub.server";
+import { ledDomainIds, resourcesViewer } from "~/resources/lib/resources.server";
 import { buildUrl, rankResults, type SearchResult } from "~/lib/search";
 
 type Like = { contains: string; mode: "insensitive" };
@@ -8,8 +8,8 @@ type Budget = { rawTake: number; cap: number; ordered: boolean };
 type Opts = { userId: string; request?: Request };
 
 // Published hubs for everyone; drafts only for Core, their creator and their domain's leads.
-async function visibleHubWhere(opts: Opts): Promise<Prisma.ResourceHubPageWhereInput | null> {
-  const viewer = await resourceHubViewer(opts.userId, opts.request);
+async function visibleHubWhere(opts: Opts): Promise<Prisma.ResourcesPageWhereInput | null> {
+  const viewer = await resourcesViewer(opts.userId, opts.request);
   if (!viewer) return null;
   if (viewer.core) return {};
   const led = await ledDomainIds(opts.userId);
@@ -22,10 +22,10 @@ async function visibleHubWhere(opts: Opts): Promise<Prisma.ResourceHubPageWhereI
   };
 }
 
-export async function searchResourceHubs(opts: Opts, q: string, like: Like, b: Budget): Promise<SearchResult[]> {
+export async function searchResourcesPages(opts: Opts, q: string, like: Like, b: Budget): Promise<SearchResult[]> {
   const visible = await visibleHubWhere(opts);
   if (!visible) return [];
-  const rows = await prisma.resourceHubPage.findMany({
+  const rows = await prisma.resourcesPage.findMany({
     where: { AND: [visible, { OR: [{ title: like }, { domain: { displayName: like } }] }] },
     select: { id: true, title: true, publishedAt: true, domain: { select: { displayName: true } } },
     take: b.rawTake,
@@ -34,11 +34,11 @@ export async function searchResourceHubs(opts: Opts, q: string, like: Like, b: B
   return rankResults(
     rows.map((r) => ({
       result: {
-        type: "resourceHub" as const,
+        type: "resources" as const,
         id: r.id,
         title: r.title,
-        subtitle: [r.domain?.displayName, r.publishedAt ? null : "Draft"].filter(Boolean).join(" · ") || "Resource Hub",
-        url: buildUrl.resourceHub(r.id),
+        subtitle: [r.domain?.displayName, r.publishedAt ? null : "Draft"].filter(Boolean).join(" · ") || "Resources",
+        url: buildUrl.resources(r.id),
       },
       text: [r.title, r.domain?.displayName ?? ""],
     })),

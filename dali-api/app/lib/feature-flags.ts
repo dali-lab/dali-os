@@ -62,10 +62,10 @@ export const FEATURE_FLAGS = [
       "Admin → System → Infrastructure: a cross-project console pulling Fly.io + Neon inventory and usage (no dollar cost — usage only, with links out to each provider's billing) into one place, with scale / limit / provision / cleanup actions. Reads and safe reversible actions are Core; provisioning, quotas, and destructive actions are Admin-only. Ships off.",
   },
   {
-    key: "resource-hub",
-    label: "Resource Hub",
+    key: "resources",
+    label: "Resources",
     description:
-      "A Resource Hub entry beside Calendar, Email and Drive: freely created hub pages, each a blank canvas its owners lay out with the editor's / blocks. Every lab member can read published hubs. Ships off.",
+      "A Resources entry beside Calendar, Email and Drive: freely created hub pages, each a blank canvas its owners lay out with the editor's / blocks. Every lab member can read published hubs. Ships off.",
   },
   {
     key: "email-personal",

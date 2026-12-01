@@ -157,19 +157,19 @@ export default [
       "projects/routes/projects.$id.public-view.tsx",
     ),
 
-    // Resources — a curated front page of member blog posts (Community ▸ Blogs).
-    route("resources", "routes/resources.tsx", [
-      index("routes/resources._index.tsx"),
-      route("blog/:postId", "routes/resources.blog.$postId.tsx"),
+    // Stories: a curated front page of member blog posts (Community).
+    route("stories", "routes/stories.tsx", [
+      index("routes/stories._index.tsx"),
+      route(":postId", "routes/stories.$postId.tsx"),
     ]),
-    // The writing page sits outside the Resources layout: no masthead or
-    // bookmark tabs, just the post and its settings.
-    route("resources/write/:postId", "routes/resources.write.$postId.tsx"),
-    // Resource Hub: a card per domain, each a blank page its leads lay out
+    // The writing page sits outside the Stories layout: no masthead, just the
+    // post and its settings.
+    route("stories/write/:postId", "routes/stories.write.$postId.tsx"),
+    route("api/blog-posts", "routes/api.blog-posts.ts"),
+    // Resources: a card per domain, each a blank page its leads lay out
     // with the editor's "/" blocks.
-    route("resource-hub", "routes/resource-hub.tsx"),
-    route("resource-hub/:pageId", "routes/resource-hub-layout.tsx", [index("routes/resource-hub.$pageId.tsx")]),
-    route("api/resources/blog-posts", "routes/api.resources.blog-posts.ts"),
+    route("resources", "routes/resources.tsx"),
+    route("resources/:pageId", "routes/resources-layout.tsx", [index("routes/resources.$pageId.tsx")]),
     route("api/link-preview", "routes/api.link-preview.ts"),
     // DALI OS feedback: the feature request feed the shell's feedback button posts to.
     route("feedback", "routes/feedback.tsx"),

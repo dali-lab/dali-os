@@ -16,7 +16,6 @@ vi.mock("~/lib/db.server", () => ({
     educationOffering: { findUnique: vi.fn() },
     educationApplication: { findFirst: vi.fn() },
     educationSubmission: { findUnique: vi.fn() },
-    resourceBookmark: { findUnique: vi.fn() },
   },
 }));
 
@@ -50,6 +49,7 @@ import { isDomainLead, isCore, isProjectMember, isLabMemberOrAlum } from "~/lib/
 import { partnerHasProjectAccess } from "~/partners/lib/partner-access";
 import { getCycleConfidentialityState } from "~/hiring/lib/confidentiality";
 import { PAGE_ACCESS_SELECT, getPageAccess } from "~/lib/pageAccess.server";
+import { COLLAB_SOURCES } from "~/collab/sources";
 import { authorizeCollabDoc } from "../collabAuth.server";
 
 const mockPrisma = prisma as any;
@@ -90,32 +90,12 @@ describe("authorizeCollabDoc", () => {
     expect(await authorizeCollabDoc("user1", "unknown:id:field")).toMatchObject(denied());
   });
 
-  describe("resources bookmark docs", () => {
-    beforeEach(() => {
-      mockPrisma.resourceBookmark.findUnique.mockResolvedValue({ id: "lab" });
-    });
-
-    it("lets Core write", async () => {
-      (isCore as any).mockResolvedValue(true);
-      expect(await authorizeCollabDoc("user1", "resources:lab:body")).toEqual(allowed());
-    });
-
-    it("connects a non-Core lab member read-only", async () => {
-      (isLabMemberOrAlum as any).mockResolvedValue(true);
-      expect(await authorizeCollabDoc("user1", "resources:lab:body")).toEqual({
-        allowed: true,
-        readOnly: true,
-      });
-    });
-
-    it("rejects anyone outside the lab", async () => {
-      expect(await authorizeCollabDoc("user1", "resources:lab:body")).toMatchObject(denied());
-    });
-
-    it("rejects a room with no bookmark behind it", async () => {
-      (isCore as any).mockResolvedValue(true);
-      mockPrisma.resourceBookmark.findUnique.mockResolvedValue(null);
-      expect(await authorizeCollabDoc("user1", "resources:gone:body")).toMatchObject(denied());
+  describe("resources docs", () => {
+    it("routes a resources room to the Resources page source", async () => {
+      const authorize = vi.spyOn(COLLAB_SOURCES.resources!, "authorize").mockResolvedValue(true);
+      expect(await authorizeCollabDoc("user1", "resources:p1:body")).toEqual(allowed());
+      expect(authorize).toHaveBeenCalledWith("user1", "p1");
+      authorize.mockRestore();
     });
   });
 

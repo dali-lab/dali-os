@@ -1,9 +1,9 @@
 import { requireLabViewer, labMemberOrCore } from "~/lib/lab-viewer.server";
 import { isCore, isLabMemberOrAlum } from "~/lib/roles";
 
-// Who Resources is for: lab members and Core.
+// Who Stories is for: lab members and Core.
 // Null = no access. Takes a user id, not a session, so the MCP tools share it.
-export async function resourcesAccess(
+export async function storiesAccess(
   userId: string,
   request?: Request,
 ): Promise<{ core: boolean } | null> {
@@ -15,7 +15,7 @@ export async function resourcesAccess(
 }
 
 // Child routes load in parallel with the layout, so each loader and action runs this itself.
-export async function requireResourcesViewer(request: Request) {
+export async function requireStoriesViewer(request: Request) {
   const { user, roles } = await requireLabViewer(request, { allow: labMemberOrCore });
 
   return {
