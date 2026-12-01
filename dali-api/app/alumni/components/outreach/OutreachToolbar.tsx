@@ -23,7 +23,7 @@ export function InitiativeFilter() {
             type="button"
             className="inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-sm font-medium text-foreground transition-colors hover:bg-muted/60"
           >
-            {current ? current.title : "All initiatives"}
+            {current ? current.title : initiatives.length === 0 ? "None yet" : "All initiatives"}
             <ChevronDown className="h-3.5 w-3.5" aria-hidden />
           </button>
         }

@@ -1,5 +1,7 @@
 import { useMemo } from "react";
 import { AddAlumHost } from "~/alumni/components/outreach/AddAlumDialog";
+import { NoInitiatives, NoMatches } from "~/alumni/components/outreach/OutreachEmpty";
+import { useOutreachOptional } from "~/alumni/components/outreach/outreach-context";
 import { OutreachBoardView } from "~/alumni/components/outreach/OutreachBoardView";
 import { ProgressProvider } from "./context";
 import { ProgressToolbar } from "./ProgressToolbar";
@@ -23,19 +25,25 @@ function ProgressBody() {
   const { prefs } = useDisplayPrefs();
   const { openTask } = useSidePanel();
   const filtered = useMemo(() => applyFilters(tasks, filters, data.todayMs), [tasks, filters, data.todayMs]);
+  const outreachData = useOutreachOptional();
+  const listed = view === "board" || view === "list";
+  const noInitiatives = outreach && listed && outreachData?.initiatives.length === 0;
+  const noMatches = outreach && listed && !noInitiatives && tasks.length > 0 && filtered.length === 0;
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <ProgressToolbar />
       <div className="flex min-w-0 flex-col gap-4 lg:flex-row lg:items-start">
         <div className="min-w-0 flex-1">
-          {view === "board" && outreach && (
+          {noInitiatives && <NoInitiatives />}
+          {noMatches && <NoMatches />}
+          {view === "board" && outreach && !noInitiatives && !noMatches && (
             <OutreachBoardView tasks={filtered} allTasks={tasks} sprint={sprint} filters={filters} display={prefs} openTask={openTask} />
           )}
           {view === "board" && !outreach && (
             <BoardView tasks={filtered} allTasks={tasks} sprint={sprint} filters={filters} display={prefs} openTask={openTask} />
           )}
-          {view === "list" && (
+          {view === "list" && !noInitiatives && !noMatches && (
             <ListView tasks={filtered} allTasks={tasks} sprint={sprint} filters={filters} display={prefs} openTask={openTask} />
           )}
           {view === "timeline" && <TimelineView openTask={openTask} />}
