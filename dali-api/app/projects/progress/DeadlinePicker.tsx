@@ -91,7 +91,7 @@ export function DeadlinePicker({
   );
 }
 
-function DeadlineMenu({
+export function DeadlineMenu({
   value,
   context,
   onPick,
