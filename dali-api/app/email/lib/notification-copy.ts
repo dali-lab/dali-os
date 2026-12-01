@@ -20,6 +20,7 @@
 // Call sites pass variables already formatted — see the `notification` section of
 // app/lib/template-variables.ts for why.
 
+import type { MemberEmailDetail, MemberEmailQuote } from "~/email/lib/member-email";
 import type { EmailPurposeKey } from "~/lib/email-identities";
 import type { EventType } from "~/lib/notification-events";
 import type { TemplateVariableName } from "~/lib/template-variables";
@@ -36,6 +37,9 @@ export type NotificationCopyDef = {
   // announcements) — the caller's body passes through untouched.
   body?: string;
   linkLabel?: string;
+  // Email-only blocks; values may use the message's {{tokens}}.
+  details?: readonly MemberEmailDetail[];
+  quote?: MemberEmailQuote;
   // Sender identity. Defaults to General (the lab-notifications account) since
   // notify() mail goes to members; hiring-cycle messages set Hiring so they
   // arrive from applications@ like the rest of the cycle's mail.
