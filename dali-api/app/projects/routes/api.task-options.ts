@@ -4,10 +4,9 @@ import { requireAuth, requireProjectEditAccess } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { fullName } from "~/lib/display";
 import { USER_NAME_SELECT } from "~/lib/prisma-shapes";
-import { currentTerm, isCore } from "~/lib/roles";
-import { listActiveCoreMembers } from "~/lib/core-members.server";
+import { isCore } from "~/lib/roles";
+import { resolveProjectTeam } from "../lib/project-team.server";
 import { getCoreBoardProject } from "~/projects/lib/core-board.server";
-import { assignableAssignments } from "../lib/task-board";
 
 // GET /api/task-options — active projects the caller can add tasks to.
 // GET /api/task-options?projectId= — that project's assignable team.
@@ -20,27 +19,15 @@ export async function loader({ request }: Route.LoaderArgs) {
   if (projectId) {
     const gate = await requireProjectEditAccess(request, projectId);
     if (!gate.ok) return gate.response;
-    const project = await prisma.project.findUnique({ where: { id: projectId }, select: { kind: true } });
-    if (project?.kind === "CoreBoard") {
-      return withCors(request, Response.json({ members: await listActiveCoreMembers(request) }));
-    }
-    const [term, assignments] = await Promise.all([
-      currentTerm(request),
-      prisma.projectAssignment.findMany({
-        where: { projectId },
-        select: {
-          termId: true,
-          term: { select: { sortKey: true } },
-          user: { select: USER_NAME_SELECT },
-        },
-      }),
-    ]);
-    const names = new Map<string, string>();
-    for (const a of assignableAssignments(assignments, term?.id ?? null)) {
-      names.set(a.user.id, fullName(a.user));
-    }
-    const members = [...names.entries()]
-      .map(([userId, name]) => ({ userId, name }))
+    const team = await resolveProjectTeam(projectId, { request });
+    const users = team.memberIds.size
+      ? await prisma.user.findMany({
+          where: { id: { in: [...team.memberIds] } },
+          select: USER_NAME_SELECT,
+        })
+      : [];
+    const members = users
+      .map((u) => ({ userId: u.id, name: fullName(u) }))
       .sort((a, b) => a.name.localeCompare(b.name));
     return withCors(request, Response.json({ members }));
   }

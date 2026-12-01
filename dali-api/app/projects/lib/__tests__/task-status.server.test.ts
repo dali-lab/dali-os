@@ -4,18 +4,37 @@ vi.mock("~/lib/db.server");
 vi.mock("../github-task-sync", () => ({ closeIssueForTask: vi.fn().mockResolvedValue(undefined), syncIssueForTask: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("../task-notifications.server", () => ({ notifyTaskStatusChanged: vi.fn().mockResolvedValue(undefined) }));
 
+vi.mock("../task-sprint.server", async (orig) => ({
+  ...(await orig<typeof import("../task-sprint.server")>()),
+  loadBoardSprintContext: vi.fn().mockResolvedValue(null),
+  isProductTrackingOn: vi.fn().mockResolvedValue(false),
+}));
+
 import { prisma } from "~/lib/db.server";
+import { isProductTrackingOn, loadBoardSprintContext } from "../task-sprint.server";
+import { ms, sprintContext } from "./helpers/sprint-context";
 import { closeIssueForTask, syncIssueForTask } from "../github-task-sync";
 import { notifyTaskStatusChanged } from "../task-notifications.server";
 import { moveTask, TaskMoveError } from "../task-status.server";
 
 const db = prisma as unknown as {
   task: Record<"findUnique" | "findFirst" | "findMany" | "update", ReturnType<typeof vi.fn>>;
+  taskAssignee: Record<"createMany", ReturnType<typeof vi.fn>>;
   $transaction: ReturnType<typeof vi.fn>;
 };
 
 function taskRow(over: Record<string, unknown> = {}) {
-  return { id: "t1", githubIssueNumber: null, projectId: "p1", status: "Todo", ...over };
+  return {
+    id: "t1",
+    githubIssueNumber: null,
+    projectId: "p1",
+    status: "Todo",
+    sprintStartsOn: new Date(ms("2026-10-05")),
+    dueAt: new Date(ms("2026-10-11")),
+    dueAtDefault: false,
+    assignees: [{ userId: "u9" }],
+    ...over,
+  };
 }
 
 beforeEach(() => {
@@ -24,6 +43,9 @@ beforeEach(() => {
   db.task.findFirst.mockResolvedValue({ position: 4 });
   db.task.update.mockResolvedValue({});
   db.$transaction = vi.fn().mockResolvedValue([]);
+  db.taskAssignee.createMany.mockResolvedValue({ count: 1 });
+  vi.mocked(loadBoardSprintContext).mockResolvedValue(null);
+  vi.mocked(isProductTrackingOn).mockResolvedValue(false);
 });
 
 describe("moveTask", () => {
@@ -105,5 +127,61 @@ describe("moveTask", () => {
       moveTask({ taskId: "t1", actorId: "u1", status: "Done", orderedIds: ["a", "t1"] }),
     ).rejects.toBeInstanceOf(TaskMoveError);
     expect(db.task.update).not.toHaveBeenCalled();
+  });
+});
+
+describe("moveTask planning side effects", () => {
+  const sideEffect = () => db.task.update.mock.calls.map((c) => c[0]).find((c) => !("status" in c.data));
+
+  it("assigns the actor when an unassigned task moves to In progress and tracking is on", async () => {
+    vi.mocked(isProductTrackingOn).mockResolvedValue(true);
+    db.task.findUnique.mockResolvedValue(taskRow({ assignees: [] }));
+    const out = await moveTask({ taskId: "t1", actorId: "u1", status: "InProgress" });
+    expect(db.taskAssignee.createMany).toHaveBeenCalledWith({
+      data: [{ taskId: "t1", userId: "u1" }],
+      skipDuplicates: true,
+    });
+    expect(out.autoAssignedUserId).toBe("u1");
+  });
+
+  it("does not assign when tracking is off, the task has an assignee, or the move is not to In progress", async () => {
+    db.task.findUnique.mockResolvedValue(taskRow({ assignees: [] }));
+    expect((await moveTask({ taskId: "t1", actorId: "u1", status: "InProgress" })).autoAssignedUserId).toBeNull();
+    vi.mocked(isProductTrackingOn).mockResolvedValue(true);
+    db.task.findUnique.mockResolvedValue(taskRow({ assignees: [{ userId: "u2" }] }));
+    expect((await moveTask({ taskId: "t1", actorId: "u1", status: "InProgress" })).autoAssignedUserId).toBeNull();
+    db.task.findUnique.mockResolvedValue(taskRow({ assignees: [] }));
+    expect((await moveTask({ taskId: "t1", actorId: "u1", status: "Todo", position: 0 })).autoAssignedUserId).toBeNull();
+    expect((await moveTask({ taskId: "t1", actorId: "u1", status: "InReview" })).autoAssignedUserId).toBeNull();
+    expect(db.taskAssignee.createMany).not.toHaveBeenCalled();
+  });
+
+  it("puts a task leaving Backlog into the current sprint and fills its default deadline", async () => {
+    vi.mocked(isProductTrackingOn).mockResolvedValue(true);
+    vi.mocked(loadBoardSprintContext).mockResolvedValue(sprintContext());
+    db.task.findUnique.mockResolvedValue(taskRow({ status: "Backlog", sprintStartsOn: null, dueAt: null }));
+    await moveTask({ taskId: "t1", actorId: "u1", status: "Todo" });
+    expect(sideEffect()!.data).toEqual({
+      sprintStartsOn: new Date(ms("2026-10-05")),
+      dueAt: new Date(ms("2026-10-11")),
+      dueAtDefault: true,
+    });
+  });
+
+  it("leaves the deadline empty when tracking is off", async () => {
+    vi.mocked(loadBoardSprintContext).mockResolvedValue(sprintContext());
+    db.task.findUnique.mockResolvedValue(taskRow({ status: "Backlog", sprintStartsOn: null, dueAt: null }));
+    await moveTask({ taskId: "t1", actorId: "u1", status: "Todo" });
+    expect(sideEffect()!.data).toEqual({ sprintStartsOn: new Date(ms("2026-10-05")) });
+  });
+
+  it("clears the sprint and a default deadline when a task goes back to Backlog, keeping a hand-set one", async () => {
+    db.task.findUnique.mockResolvedValue(taskRow({ dueAtDefault: true }));
+    await moveTask({ taskId: "t1", actorId: "u1", status: "Backlog" });
+    expect(sideEffect()!.data).toEqual({ sprintStartsOn: null, dueAt: null, dueAtDefault: false });
+    db.task.update.mockClear();
+    db.task.findUnique.mockResolvedValue(taskRow({ dueAtDefault: false }));
+    await moveTask({ taskId: "t1", actorId: "u1", status: "Backlog" });
+    expect(sideEffect()!.data).toEqual({ sprintStartsOn: null });
   });
 });

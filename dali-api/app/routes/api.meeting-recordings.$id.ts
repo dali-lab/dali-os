@@ -14,6 +14,7 @@
 //
 // NEVER log transcript text.
 
+import { isProductTrackingOn } from "~/projects/lib/task-sprint.server";
 import type { Route } from "./+types/api.meeting-recordings.$id";
 import { z } from "zod";
 import type { Prisma } from "~/generated/prisma/client";
@@ -214,8 +215,9 @@ export async function action({ request, params }: Route.ActionArgs) {
 
       const noteProjectId = await projectForRecording(rec.documentName);
       const projectIds = new Map<number, string>();
+      const fillDeadlines = await isProductTrackingOn(auth.user.sub, request);
       for (const item of items) {
-        if (item.status && item.status !== "Backlog" && !item.dueAt) {
+        if (item.status && item.status !== "Backlog" && !item.dueAt && !fillDeadlines) {
           return Response.json({ error: "Give the task a deadline, or create it in Backlog." }, { status: 400 });
         }
         if (noteProjectId) {
@@ -294,6 +296,7 @@ export async function action({ request, params }: Route.ActionArgs) {
             dueAt,
             status: item.status,
             sourceRecordingId: rec.id,
+            request,
           });
         } catch (err) {
           await saveTaskIds();

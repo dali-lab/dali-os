@@ -7,12 +7,19 @@ vi.mock("../github-task-sync", () => ({
 }));
 vi.mock("../task-notifications.server", () => ({ notifyTaskAssigned: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("../task-position.server", () => ({ nextColumnPosition: vi.fn().mockResolvedValue(3) }));
+vi.mock("../task-sprint.server", async (orig) => ({
+  ...(await orig<typeof import("../task-sprint.server")>()),
+  loadBoardSprintContext: vi.fn().mockResolvedValue(null),
+  isProductTrackingOn: vi.fn().mockResolvedValue(false),
+}));
 
 import { mockedPrisma } from "~/test-utils/prisma";
 import { createIssueForTask } from "../github-task-sync";
 import { notifyTaskAssigned } from "../task-notifications.server";
 import { nextColumnPosition } from "../task-position.server";
 import { createTask, TaskCreateError } from "../task-create.server";
+import { isProductTrackingOn, loadBoardSprintContext } from "../task-sprint.server";
+import { ms, sprintContext } from "./helpers/sprint-context";
 
 const db = mockedPrisma();
 const create = vi.fn();
@@ -21,7 +28,10 @@ const base = { projectId: "p1", actorId: "u1", title: "Send scope" };
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(loadBoardSprintContext).mockResolvedValue(null);
+  vi.mocked(isProductTrackingOn).mockResolvedValue(false);
   create.mockResolvedValue({ id: "t1" });
+  db.educationOffering.findUnique.mockResolvedValue({ id: "o1" } as never);
   db.project.findUnique.mockResolvedValue({ id: "p1", repoUrls: ["example/repo"] } as never);
   db.userStory.findUnique.mockResolvedValue(null);
   db.epic.findUnique.mockResolvedValue(null);
@@ -40,7 +50,7 @@ describe("createTask status rule", () => {
     ["explicit InProgress, no dueAt", { status: "InProgress" }, "InProgress"],
   ])("%s lands in %s", async (_n, extra, expected) => {
     const out = await createTask({ ...base, ...extra });
-    expect(out).toEqual({ id: "t1", status: expected, position: 3 });
+    expect(out).toMatchObject({ id: "t1", status: expected, position: 3 });
     expect(nextColumnPosition).toHaveBeenCalledWith("p1", expected);
     expect(data()).toMatchObject({ status: expected, position: 3, createdById: "u1" });
   });
@@ -69,6 +79,8 @@ describe("createTask fields", () => {
       epicId: null,
       storyId: null,
       dueAt: null,
+      dueAtDefault: false,
+      sprintStartsOn: null,
       startsAt: null,
       createdById: "u1",
     });
@@ -136,5 +148,65 @@ describe("createTask GitHub mirror", () => {
   it("does not mirror by default", async () => {
     await createTask(base);
     expect(createIssueForTask).not.toHaveBeenCalled();
+  });
+});
+
+describe("createTask sprint and default deadline", () => {
+  beforeEach(() => {
+    vi.mocked(loadBoardSprintContext).mockResolvedValue(sprintContext());
+  });
+
+  it("files a planned task in the current sprint and fills the default deadline when tracking is on", async () => {
+    vi.mocked(isProductTrackingOn).mockResolvedValue(true);
+    const out = await createTask({ ...base, status: "Todo" });
+    expect(data().sprintStartsOn).toEqual(new Date(ms("2026-10-05")));
+    expect(data().dueAt).toEqual(new Date(ms("2026-10-11")));
+    expect(data().dueAtDefault).toBe(true);
+    expect(out).toMatchObject({ dueAtDefault: true, dueAt: new Date(ms("2026-10-11")) });
+  });
+
+  it("leaves the deadline empty when tracking is off, and never throws for it", async () => {
+    await createTask({ ...base, status: "Todo" });
+    expect(data()).toMatchObject({ dueAt: null, dueAtDefault: false });
+    expect(data().sprintStartsOn).toEqual(new Date(ms("2026-10-05")));
+  });
+
+  it("keeps a hand-set deadline, flags it as not default, and snaps the sprint to it", async () => {
+    vi.mocked(isProductTrackingOn).mockResolvedValue(true);
+    const dueAt = new Date(ms("2026-10-20"));
+    await createTask({ ...base, status: "Todo", dueAt });
+    expect(data()).toMatchObject({ dueAt, dueAtDefault: false });
+    expect(data().sprintStartsOn).toEqual(new Date(ms("2026-10-19")));
+  });
+
+  it("snaps an explicit sprint start and uses that sprint's default deadline", async () => {
+    vi.mocked(isProductTrackingOn).mockResolvedValue(true);
+    await createTask({ ...base, status: "Todo", sprintStartsOn: new Date(ms("2026-10-14")) });
+    expect(data().sprintStartsOn).toEqual(new Date(ms("2026-10-12")));
+    expect(data().dueAt).toEqual(new Date(ms("2026-10-18")));
+  });
+
+  it("keeps Backlog tasks out of any sprint and without a default deadline", async () => {
+    vi.mocked(isProductTrackingOn).mockResolvedValue(true);
+    await createTask({ ...base, status: "Backlog" });
+    expect(data()).toMatchObject({ sprintStartsOn: null, dueAt: null, dueAtDefault: false });
+  });
+
+  it("gives boards with no sprints a null sprint start", async () => {
+    vi.mocked(loadBoardSprintContext).mockResolvedValue(sprintContext({ anchor: "None" }));
+    await createTask({ ...base, status: "Todo", dueAt: new Date(ms("2026-10-20")) });
+    expect(data().sprintStartsOn).toBeNull();
+  });
+});
+
+describe("createTask offering", () => {
+  it("stores a known offering and rejects an unknown one without writing", async () => {
+    await createTask({ ...base, offeringId: "o1" });
+    expect(data()).toMatchObject({ offeringId: "o1" });
+    db.educationOffering.findUnique.mockResolvedValue(null);
+    await expect(createTask({ ...base, offeringId: "nope" })).rejects.toMatchObject({
+      status: 400,
+      message: "Offering not found",
+    });
   });
 });

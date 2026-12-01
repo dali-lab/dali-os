@@ -6,7 +6,7 @@ import {
   nextTermLabel,
   renumber,
   reorder,
-  sameSeasonLastYear,
+  previousTerm,
   termLabel,
   weekRange,
   weekStartMs,
@@ -56,23 +56,20 @@ describe("week dates", () => {
   });
 });
 
-describe("sameSeasonLastYear", () => {
+describe("previousTerm", () => {
   const terms = [
-    { id: "a", year: 2025, season: "F" },
-    { id: "b", year: 2025, season: "X" },
-    { id: "c", year: 2025, season: "W" },
+    { id: "w", sortKey: 261 },
+    { id: "s", sortKey: 262 },
+    { id: "f", sortKey: 264 },
   ];
 
-  it("picks the same season one year back", () => {
-    expect(sameSeasonLastYear({ id: "n", year: 2026, season: "F" }, terms)?.id).toBe("a");
+  it("picks the term immediately before by sort key", () => {
+    expect(previousTerm({ id: "n", sortKey: 264 }, terms)?.id).toBe("s");
+    expect(previousTerm({ id: "n", sortKey: 263 }, terms)?.id).toBe("s");
   });
 
-  it("uses the previous summer for a summer term", () => {
-    expect(sameSeasonLastYear({ id: "n", year: 2026, season: "X" }, terms)?.id).toBe("b");
-  });
-
-  it("returns null when last year's term doesn't exist", () => {
-    expect(sameSeasonLastYear({ id: "n", year: 2026, season: "S" }, terms)).toBeNull();
+  it("returns null when nothing is earlier", () => {
+    expect(previousTerm({ id: "n", sortKey: 261 }, terms)).toBeNull();
   });
 });
 
@@ -109,6 +106,7 @@ describe("labels and summaries", () => {
       title: id,
       notes: null,
       position: 0,
+      showOnProjects: false,
       owners: [],
     });
     const items = [mk("a", "Milestone"), mk("b", "Milestone"), mk("c", "Milestone"), mk("p", "Plan")];
