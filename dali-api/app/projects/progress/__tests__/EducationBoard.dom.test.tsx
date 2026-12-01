@@ -251,7 +251,7 @@ describe("Education new task", () => {
   it("offers an Offering chip with this term's offerings and no sprint or story", async () => {
     await mount();
     await openDialog();
-    expect(dialog().textContent).toContain("Education taskboard · New task");
+    expect(q("#new-task-crumb")!.textContent).toBe("Education taskboardNew task");
     expect(byLabel("Sprint")).toBeNull();
     expect(byLabel("Parent")).toBeNull();
     await click(byLabel("Offering"));

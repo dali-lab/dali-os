@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
+import { taskIdFromParams } from "~/lib/task-href";
 import { Menu, MenuItem, Popover, InfoTip } from "~/components/ui/floating";
 import { Archive, ChevronDown, MoreHorizontal, SlidersHorizontal, X } from "lucide-react";
 import { Confetti } from "~/components/Confetti";
@@ -110,7 +111,7 @@ export function TaskBoard({
   // and other external links can deep-link straight to a task. The sprint
   // filter lives in `?sprint=` for the same reason (shareable board slices).
   const [searchParams, setSearchParams] = useSearchParams();
-  const openTaskId = searchParams.get("task");
+  const openTaskId = taskIdFromParams(searchParams);
   const {
     tasks,
     error,
@@ -275,8 +276,18 @@ export function TaskBoard({
     [setSearchParams],
   );
   const setOpenTaskId = useCallback(
-    (id: string | null) => setParam("task", id),
-    [setParam],
+    (id: string | null) =>
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          if (next.get("side")?.startsWith("task:")) next.delete("side");
+          if (id) next.set("task", id);
+          else next.delete("task");
+          return next;
+        },
+        { replace: true, preventScrollReset: true },
+      ),
+    [setSearchParams],
   );
 
   // An outside Add task opens the create form here. Placed below the filter

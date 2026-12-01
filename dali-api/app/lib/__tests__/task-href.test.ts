@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { boardPathFor, taskHref, taskIdFromLink } from "../task-href";
+import { boardPathFor, taskHref, taskIdFromLink, taskIdFromParams } from "../task-href";
 
 describe("taskHref", () => {
   it("opens a project task beside its board", () => {
@@ -37,5 +37,22 @@ describe("boardPathFor", () => {
     );
     expect(boardPathFor("CoreBoard", "https://os.test/projects/core?task=t1")).toBe("/core?task=t1");
     expect(boardPathFor("EducationBoard", "https://os.test/projects/edu")).toBe("/education/taskboard");
+  });
+
+  it("carries a side panel task link through the redirect", () => {
+    expect(boardPathFor("CoreBoard", "https://os.test/projects/core?side=task:t1")).toBe("/core?task=t1");
+  });
+});
+
+describe("taskIdFromParams", () => {
+  it.each([
+    ["side=task:t1", "t1"],
+    ["task=t2", "t2"],
+    ["side=task:t1&task=t2", "t1"],
+    ["side=story:s1", null],
+    ["side=task:", null],
+    ["", null],
+  ])("%s -> %s", (query, id) => {
+    expect(taskIdFromParams(new URLSearchParams(query))).toBe(id);
   });
 });
