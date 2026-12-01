@@ -95,7 +95,7 @@ describe("POST /api/projects/:id/tasks/bulk access and validation", () => {
     [{ taskIds: ["t1"], op: "deadline", value: { mode: "date", dueAt: "zzz" } }, "bad deadline date"],
     [{ taskIds: ["t1"], op: "owner", value: 5 }, "bad owner"],
     [{ taskIds: Array.from({ length: 201 }, (_, i) => `t${i}`), op: "backlog" }, "too many"],
-  ])("returns 400 for %j (%s) and writes nothing", async (body) => {
+  ])("returns 400 for %j (%s) and writes nothing", async (body, _label) => {
     expect((await post(body)).status).toBe(400);
     expect(moveTask).not.toHaveBeenCalled();
     expect(updateTask).not.toHaveBeenCalled();
