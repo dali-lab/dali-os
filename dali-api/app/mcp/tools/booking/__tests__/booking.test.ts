@@ -1,5 +1,6 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 
+vi.mock("~/lib/db.server");
 vi.mock("~/booking/lib/links.server", () => ({ listHostLinks: vi.fn() }));
 
 import { listHostLinks } from "~/booking/lib/links.server";

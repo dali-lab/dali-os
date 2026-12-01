@@ -8,6 +8,7 @@ import { htmlToPlainText } from "~/lib/email";
 import { notify } from "~/lib/notify.server";
 import { getFrontendUrl } from "~/lib/app-env";
 import { bookingDetail, bookingTimeText } from "~/booking/lib/format";
+import { HOLD_TTL_SECONDS } from "~/booking/lib/types";
 import { freshKey } from "~/lib/outbound-keys.server";
 
 export type GuestEmailKind = Extract<
@@ -93,7 +94,7 @@ export async function sendBookingCode(args: {
   code: string;
   hostName: string;
 }): Promise<void> {
-  const mail = renderAuthEmail(bookingCodeEmail({ code: args.code, hostName: args.hostName }));
+  const mail = renderAuthEmail(bookingCodeEmail({ code: args.code, hostName: args.hostName, holdSeconds: HOLD_TTL_SECONDS }));
   const { id } = await enqueueOutbound({
     channel: "email",
     purpose: "General",

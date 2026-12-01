@@ -16,7 +16,6 @@
 // and the copy stays testable on its own.
 
 import { escapeAttr } from "~/email/lib/layout";
-import { HOLD_TTL_SECONDS } from "~/booking/lib/types";
 
 // Declared here and passed to BetterAuth in betterauth.server.ts, so the real
 // TTL and the sentence describing it come from one place. Previously these were
@@ -153,8 +152,8 @@ export function verifyEmailEmail(args: { url: string }): AuthEmailParts {
   };
 }
 
-export function bookingCodeEmail(args: { code: string; hostName: string }): AuthEmailParts {
-  const expiry = humanDuration(HOLD_TTL_SECONDS);
+export function bookingCodeEmail(args: { code: string; hostName: string; holdSeconds: number }): AuthEmailParts {
+  const expiry = humanDuration(args.holdSeconds);
   const lead = `Your DALI booking code for time with ${args.hostName} is:`;
   const ignore = "If you didn't ask to book a time, you can ignore this email.";
   return {
