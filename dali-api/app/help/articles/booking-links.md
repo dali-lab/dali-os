@@ -24,6 +24,8 @@ Open times come from your working hours, or from custom weekly windows that appl
 
 To change your working hours, choose **Edit hours** next to them.
 
+For custom hours, choose **Custom hours for this link**. It starts from your working hours on a week grid. Dragging down a day adds open time, dragging an edge changes it, and choosing a window lets you copy it to other days or remove it. Your busy times for next week show behind the grid. Guests can't book over anything already on your calendar, even inside open windows. **List** shows the same windows as rows of times, **Copy working hours** starts over from your working hours and **Clear** empties the grid.
+
 ## Who can book
 
 Choose **Anyone with the link** or **DALI members only**. **Show on your booking page** adds the link to your page at `/book/` followed by your handle. When it is off, the link works only for people who already have it.

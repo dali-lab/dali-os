@@ -1,10 +1,10 @@
 import { requireAuth } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
-import { zoneLabel } from "~/lib/timezone";
+import { zoneLabel, zonedDayStartUtc } from "~/lib/timezone";
 import { resolvePhotoUrl } from "~/lib/photo";
 import { ownerName, ownerPath } from "~/booking/lib/links.server";
-import { calendarCoverage, loadHostTimezone, loadWorkingHours } from "~/booking/lib/slots.server";
-import { summarizeWindows } from "~/booking/lib/host-ui";
+import { calendarCoverage, loadHostBusy, loadHostTimezone, loadWorkingHours } from "~/booking/lib/slots.server";
+import { nextWeekStartIso, summarizeWindows } from "~/booking/lib/host-ui";
 import type { LinkEditorProps } from "~/booking/components/LinkEditor";
 import { redirectToLogin } from "~/lib/login-next";
 import { bookingFlagOn } from "~/booking/lib/route-helpers.server";
@@ -32,12 +32,24 @@ export async function loadEditorContext(userId: string): Promise<Omit<LinkEditor
       select: { externalEmail: true },
     }),
   ]);
+  const weekStartIso = nextWeekStartIso(now, timezone);
+  const weekStart = new Date(weekStartIso);
+  const busyStart = zonedDayStartUtc(weekStart.getUTCFullYear(), weekStart.getUTCMonth() + 1, weekStart.getUTCDate(), timezone);
+  const busyEnd = zonedDayStartUtc(weekStart.getUTCFullYear(), weekStart.getUTCMonth() + 1, weekStart.getUTCDate() + 7, timezone);
+  const busy = await loadHostBusy(userId, busyStart, busyEnd);
   return {
     hostName: ownerName(owner),
     hostPhotoUrl: await resolvePhotoUrl(owner.photoUrl),
     handle: ownerPath(owner),
     hoursSummary: summarizeWindows(hours, zoneLabel(now, timezone)),
     workingDays: hours.filter((h) => h.enabled).map((h) => h.dayOfWeek),
+    workingWindows: hours
+      .filter((h) => h.enabled && h.endMinute > h.startMinute)
+      .map(({ dayOfWeek, startMinute, endMinute }) => ({ dayOfWeek, startMinute, endMinute })),
+    busyWeek: {
+      startIso: weekStartIso,
+      busy: busy.map((b) => ({ start: b.start.toISOString(), end: b.end.toISOString() })),
+    },
     calendarNames: googleLinks.map((l) => l.externalEmail).filter((e): e is string => Boolean(e)),
     calendar,
     today: new Intl.DateTimeFormat("en-CA", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit" }).format(now),

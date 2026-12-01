@@ -17,6 +17,7 @@ import { cn } from "~/lib/cn";
 import { formatInTimeZone } from "~/lib/timezone";
 import { BOOKING_LINKS_PATH, editLinkPath, useLinkActions } from "~/booking/components/use-link-actions";
 import { createLinkRequest, updateLinkRequest } from "~/booking/lib/host-client";
+import { WindowsWeekGrid, type BusyWeek } from "~/booking/components/WindowsWeekGrid";
 import {
   AHEAD_OPTIONS,
   BUFFER_OPTIONS,
@@ -59,6 +60,8 @@ export type LinkEditorProps = {
   handle: string;
   hoursSummary: string;
   workingDays: number[];
+  workingWindows: BookingWindow[];
+  busyWeek: BusyWeek;
   calendarNames: string[];
   calendar: { connected: boolean; syncError: boolean };
   today: string;
@@ -131,7 +134,7 @@ function WindowsEditor({
   const update = (i: number, patch: Partial<BookingWindow>) =>
     onChange(windows.map((w, j) => (j === i ? { ...w, ...patch } : w)));
   return (
-    <div className="flex flex-col gap-2 pl-6">
+    <div className="flex flex-col gap-2">
       {windows.map((w, i) => (
         <div key={i} className="flex flex-wrap items-center gap-2">
           <Select
@@ -272,6 +275,7 @@ export function LinkEditor(props: LinkEditorProps) {
     setDraft((d) => ({ ...d, [key]: value }));
   };
 
+  const [hoursView, setHoursView] = useState<"week" | "list">("week");
   const [customOpen, setCustomOpen] = useState(false);
   const [customText, setCustomText] = useState("");
   const [customError, setCustomError] = useState<string | null>(null);
@@ -529,10 +533,51 @@ export function LinkEditor(props: LinkEditorProps) {
           <Radio
             name="when"
             checked={!draft.useWorkingHours}
-            onChange={() => set("useWorkingHours", false)}
+            onChange={() => {
+              set("useWorkingHours", false);
+              if (draft.windows.length === 0) set("windows", props.workingWindows);
+            }}
             label="Custom hours for this link"
           />
-          {!draft.useWorkingHours && <WindowsEditor windows={draft.windows} onChange={(w) => set("windows", w)} />}
+          {!draft.useWorkingHours && (
+            <div className="flex flex-col gap-3 pl-6">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Segmented
+                  ariaLabel="Hours view"
+                  value={hoursView}
+                  onChange={setHoursView}
+                  options={[
+                    { value: "week", label: "Week" },
+                    { value: "list", label: "List" },
+                  ]}
+                />
+                <div className="flex gap-4 text-sm font-semibold">
+                  <button type="button" className="text-os-accent hover:underline" onClick={() => set("windows", props.workingWindows)}>
+                    Copy working hours
+                  </button>
+                  <button type="button" className="text-os-grey hover:underline" onClick={() => set("windows", [])}>
+                    Clear
+                  </button>
+                </div>
+              </div>
+              {hoursView === "week" ? (
+                <>
+                  <WindowsWeekGrid
+                    windows={draft.windows}
+                    onChange={(w) => set("windows", w)}
+                    busyWeek={props.busyWeek}
+                    timezone={props.timezone}
+                  />
+                  <p className="text-sm text-os-muted">
+                    Dragging down a day adds open time, and dragging an edge changes it. Guests can't book over anything
+                    already on your calendar, even inside open windows.
+                  </p>
+                </>
+              ) : (
+                <WindowsEditor windows={draft.windows} onChange={(w) => set("windows", w)} />
+              )}
+            </div>
+          )}
           {errorFor("windows") && <FieldError>{errorFor("windows")}</FieldError>}
           <Notice>{props.calendar.syncError ? `${busyNote} Calendar sync has a problem, so some busy time may be missing.` : busyNote}</Notice>
         </Section>

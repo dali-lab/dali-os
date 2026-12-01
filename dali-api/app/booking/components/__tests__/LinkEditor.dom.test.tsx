@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
 import { LinkEditor, type LinkEditorProps } from "~/booking/components/LinkEditor";
 import type { HostLinkView } from "~/booking/lib/types";
@@ -41,6 +41,8 @@ const props = (over: Partial<LinkEditorProps> = {}): LinkEditorProps => ({
   handle: "ada",
   hoursSummary: "Mon to Fri, 9 AM to 5 PM ET",
   workingDays: [1, 2, 3, 4, 5],
+  workingWindows: [1, 2, 3, 4, 5].map((dayOfWeek) => ({ dayOfWeek, startMinute: 540, endMinute: 1020 })),
+  busyWeek: { startIso: "2026-12-06T00:00:00.000Z", busy: [] },
   calendarNames: ["ada@example.edu"],
   calendar: { connected: true, syncError: false },
   today: "2026-12-01",
@@ -69,6 +71,17 @@ const type = async (label: string, value: string) => {
   await flush();
 };
 const saveButton = () => [...document.body.querySelectorAll("button")].find((b) => b.textContent === "Save changes")!;
+
+beforeEach(() => {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+});
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -208,19 +221,62 @@ describe("fields", () => {
     expect(document.body.querySelector("a[href='/calendar?settings=hours']")?.textContent).toBe("Edit hours");
   });
 
-  it("shows a weekly windows editor for custom hours and lets one be added", async () => {
-    await mount(props({ link: null }));
-    expect(document.body.querySelector("[aria-label='Day']")).toBeNull();
-    const custom = [...document.body.querySelectorAll<HTMLInputElement>("input[name='when']")][1];
-    act(() => custom.click());
+  const chooseCustom = async () => {
+    act(() => [...document.body.querySelectorAll<HTMLInputElement>("input[name='when']")][1].click());
     await flush();
-    await clickText(document.body, "Add a window");
-    expect(document.body.querySelectorAll("[aria-label='Start time']")).toHaveLength(1);
-    await clickText(document.body, "Add a window");
-    expect(document.body.querySelectorAll("[aria-label='Start time']")).toHaveLength(2);
+  };
+  const weekWindows = () => document.body.querySelectorAll("[data-testid='windows-week-grid'] button[aria-label*=' to ']");
+
+  it("opens custom hours on the week grid, filled from working hours", async () => {
+    await mount(props({ link: null }));
+    expect(document.body.querySelector("[data-testid='windows-week-grid']")).toBeNull();
+    await chooseCustom();
+    expect(weekWindows()).toHaveLength(5);
+    expect(document.body.querySelector("button[aria-label='Monday, 9:00 AM to 5:00 PM']")).not.toBeNull();
+    expect(bodyText()).toContain("even inside open windows");
+  });
+
+  it("keeps a link's own custom windows instead of copying working hours", async () => {
+    await mount(props({ link: link({ useWorkingHours: false, windows: [{ dayOfWeek: 2, startMinute: 780, endMinute: 960 }] }) }));
+    expect(weekWindows()).toHaveLength(1);
+    expect(document.body.querySelector("button[aria-label='Tuesday, 1:00 PM to 4:00 PM']")).not.toBeNull();
+  });
+
+  it("clears the grid and copies working hours back in", async () => {
+    await mount(props({ link: null }));
+    await chooseCustom();
+    await clickText(document.body, "Clear");
+    expect(weekWindows()).toHaveLength(0);
+    await clickText(document.body, "Copy working hours");
+    expect(weekWindows()).toHaveLength(5);
+  });
+
+  it("edits the same windows in the list view", async () => {
+    await mount(props({ link: null }));
+    await chooseCustom();
+    await clickText(document.body, "List");
+    expect(document.body.querySelector("[data-testid='windows-week-grid']")).toBeNull();
+    expect(document.body.querySelectorAll("[aria-label='Start time']")).toHaveLength(5);
     act(() => document.body.querySelector<HTMLElement>("button[aria-label='Remove window']")!.click());
     await flush();
-    expect(document.body.querySelectorAll("[aria-label='Start time']")).toHaveLength(1);
+    await clickText(document.body, "Add a window");
+    await clickText(document.body, "Week");
+    expect(weekWindows()).toHaveLength(5);
+  });
+
+  it("saves the painted windows", async () => {
+    const fetchMock = mockFetch();
+    fetchMock.reply(201, { ok: true, link: link({ id: "l9" }) });
+    await mount(props({ link: null }));
+    await type("Title", "Studio hours");
+    await chooseCustom();
+    await clickText(document.body, "Clear");
+    await clickText(document.body, "Copy working hours");
+    await clickText(document.body, "Create link");
+    expect(fetchMock.last().body).toMatchObject({
+      useWorkingHours: false,
+      windows: [1, 2, 3, 4, 5].map((dayOfWeek) => ({ dayOfWeek, startMinute: 540, endMinute: 1020 })),
+    });
   });
 
   it("reports missing windows from the server under the hours", async () => {
@@ -228,8 +284,8 @@ describe("fields", () => {
     fetchMock.reply(400, { ok: false, field: "windows", error: "invalid" });
     await mount(props({ link: null }));
     await type("Title", "Studio hours");
-    act(() => [...document.body.querySelectorAll<HTMLInputElement>("input[name='when']")][1].click());
-    await flush();
+    await chooseCustom();
+    await clickText(document.body, "Clear");
     await clickText(document.body, "Create link");
     expect(document.body.querySelector("[role='alert']")?.textContent).toContain("weekly window");
   });

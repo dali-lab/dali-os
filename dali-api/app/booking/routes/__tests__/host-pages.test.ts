@@ -32,6 +32,7 @@ vi.mock("~/booking/lib/slots.server", () => ({
   loadHostTimezone: h.loadHostTimezone,
   loadWorkingHours: h.loadWorkingHours,
   calendarCoverage: h.calendarCoverage,
+  loadHostBusy: async () => [],
 }));
 
 import { loader as listLoader } from "~/booking/routes/calendar.booking-links";

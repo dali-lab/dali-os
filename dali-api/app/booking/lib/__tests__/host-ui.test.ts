@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  mergeWindows,
+  nextWeekStartIso,
   parseCustomDuration,
   DAILY_CAP_OPTIONS,
   EMPTY_DRAFT,
@@ -152,6 +154,41 @@ describe("draft", () => {
   it("toggles lengths and keeps them sorted", () => {
     expect(toggleDuration([30], 15)).toEqual([15, 30]);
     expect(toggleDuration([15, 30], 15)).toEqual([30]);
+  });
+});
+
+describe("mergeWindows", () => {
+  const w = (dayOfWeek: number, start: number, end: number) => ({ dayOfWeek, startMinute: start, endMinute: end });
+
+  it("joins overlapping and touching windows on the same day and sorts by day and time", () => {
+    expect(mergeWindows([w(2, 900, 960), w(1, 600, 720), w(2, 780, 900), w(2, 840, 870)])).toEqual([
+      w(1, 600, 720),
+      w(2, 780, 960),
+    ]);
+  });
+
+  it("keeps the same hours on different days apart and drops empty windows", () => {
+    expect(mergeWindows([w(3, 600, 720), w(4, 600, 720), w(5, 600, 600)])).toEqual([w(3, 600, 720), w(4, 600, 720)]);
+  });
+
+  it("does not change the windows it was given", () => {
+    const input = [w(2, 780, 900), w(2, 840, 960)];
+    mergeWindows(input);
+    expect(input).toEqual([w(2, 780, 900), w(2, 840, 960)]);
+  });
+});
+
+describe("nextWeekStartIso", () => {
+  it("is the coming Sunday in the host's zone", () => {
+    expect(nextWeekStartIso(new Date("2026-12-01T15:00:00Z"), "America/New_York")).toBe("2026-12-06T00:00:00.000Z");
+  });
+
+  it("skips to the following Sunday when today is Sunday", () => {
+    expect(nextWeekStartIso(new Date("2026-12-06T15:00:00Z"), "America/New_York")).toBe("2026-12-13T00:00:00.000Z");
+  });
+
+  it("uses the host's date, not UTC's, late in the evening", () => {
+    expect(nextWeekStartIso(new Date("2026-12-06T03:00:00Z"), "America/New_York")).toBe("2026-12-06T00:00:00.000Z");
   });
 });
 
