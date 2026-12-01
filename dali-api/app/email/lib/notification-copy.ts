@@ -104,6 +104,33 @@ export const NOTIFICATION_COPY = {
     subject: "Removed from meeting: {{itemTitle}}",
     body: "",
   },
+  "booking.created": {
+    eventType: "booking.created",
+    label: "New booking",
+    description: "Sent to the host when someone books time through a booking link.",
+    variables: ["personName", "itemTitle", "itemDetail"],
+    subject: "{{personName}} booked {{itemTitle}}",
+    body: "{{itemDetail}}",
+    linkLabel: "Open in calendar",
+  },
+  "booking.rescheduled": {
+    eventType: "booking.rescheduled",
+    label: "Booking rescheduled",
+    description: "Sent to the host when a guest moves a booking to another time.",
+    variables: ["personName", "itemTitle", "itemDetail"],
+    subject: "{{personName}} rescheduled {{itemTitle}}",
+    body: "{{itemDetail}}",
+    linkLabel: "Open in calendar",
+  },
+  "booking.cancelled": {
+    eventType: "booking.cancelled",
+    label: "Booking cancelled",
+    description: "Sent to the host when a guest cancels a booking.",
+    variables: ["personName", "itemTitle", "itemDetail"],
+    subject: "{{personName}} cancelled {{itemTitle}}",
+    body: "{{itemDetail}}",
+    linkLabel: "Open in calendar",
+  },
   "meeting.record_prompt": {
     eventType: "meeting.record_prompt",
     label: "Record this meeting?",
@@ -1015,6 +1042,14 @@ export const NOTIFICATION_SAMPLES: Record<TemplateVariableName, string> = {
   // Built indirectly so secret scanners don't read the sample as a real one.
   tempPassword: ["kite", "Mango", "42", "river"].join("-"),
   inviteLink: "https://os.dali.dartmouth.edu/alumni/invite/example",
+  guestName: "Grace Hopper",
+  hostName: "Ada Lovelace",
+  linkTitle: "General meeting",
+  bookingTime: "Tuesday, April 8 at 2:00 PM ET",
+  previousTime: "Monday, April 7 at 10:00 AM ET",
+  manageUrl: "https://os.dali.dartmouth.edu/book/manage/example",
+  bookingPageUrl: "https://os.dali.dartmouth.edu/book/ada/general",
+  hostNote: "Something came up. Sorry about that.",
 };
 
 export function notificationSample(

@@ -130,6 +130,27 @@ export const EVENT_TYPES = {
     staleAfterMs: 7 * 24 * 3_600_000,
     defaults: { inApp: true, desktop: true, slackDm: false, email: "Off" },
   },
+  "booking.created": {
+    kind: "General",
+    area: "Meetings",
+    label: "New bookings",
+    description: "When someone books time with you through a booking link.",
+    defaults: { inApp: true, desktop: true, slackDm: false, email: "Instant" },
+  },
+  "booking.rescheduled": {
+    kind: "General",
+    area: "Meetings",
+    label: "Rescheduled bookings",
+    description: "When someone moves a booking they made through your booking link.",
+    defaults: { inApp: true, desktop: true, slackDm: false, email: "Instant" },
+  },
+  "booking.cancelled": {
+    kind: "General",
+    area: "Meetings",
+    label: "Cancelled bookings",
+    description: "When someone cancels a booking they made through your booking link.",
+    defaults: { inApp: true, desktop: true, slackDm: false, email: "Instant" },
+  },
   "meeting.record_prompt": {
     kind: "General",
     area: "Meetings",
