@@ -44,8 +44,8 @@ export type MilestonesPageData = {
   members?: Member[];
   currentWeek?: number | null;
   selectedWeek?: number;
-  lastYear?: { code: string; label: string } | null;
-  lastYearItems?: MilestoneItem[];
+  previousTerm?: { code: string; label: string } | null;
+  previousTermItems?: MilestoneItem[];
   missingLabel: string | null;
   isAdmin: boolean;
 };
@@ -194,9 +194,9 @@ function TermBody({ page }: { page: MilestonesPageData }) {
             <EmptyState
               actions={
                 <>
-                  {page.lastYear && (
+                  {page.previousTerm && (
                     <Button size="sm" onClick={() => send({ intent: "fill", termId: term.id })}>
-                      Fill from last year
+                      Fill from last term
                     </Button>
                   )}
                   <Button size="sm" variant="secondary" onClick={() => setBlank(true)}>
@@ -254,7 +254,7 @@ function WeekCard({
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: weekId(week) });
   const summary = weekSummary(items, week);
-  const { startMs } = weekRange(term.startMs, week);
+  const { startMs } = weekRange(term, week);
   return (
     <button
       ref={setNodeRef}
@@ -298,7 +298,7 @@ function WeekDetail({
   members: Member[];
   send: Send;
 }) {
-  const range = weekRange(term.startMs, week);
+  const range = weekRange(term, week);
   return (
     <section className={"rounded-os-card bg-os-card flex flex-col gap-6 p-5"}>
       <header>
@@ -490,6 +490,15 @@ function ItemRow({ item, members, send }: { item: MilestoneItem; members: Member
         >
           <MenuItem onSelect={moveToWeek}>Move to week…</MenuItem>
           <MenuItem onSelect={() => setShowNotes(true)}>Add notes</MenuItem>
+          {!isPlan && (
+            <MenuItem
+              onSelect={() =>
+                send({ intent: "update", id: item.id, showOnProjects: item.showOnProjects ? "false" : "true" })
+              }
+            >
+              {item.showOnProjects ? "Hide from projects" : "Show on projects"}
+            </MenuItem>
+          )}
           <MenuItem onSelect={() => send({ intent: "update", id: item.id, kind: isPlan ? "Milestone" : "Plan" })}>
             {isPlan ? "Make it a milestone" : "Make it a plan item"}
           </MenuItem>
@@ -514,18 +523,18 @@ function ItemRow({ item, members, send }: { item: MilestoneItem; members: Member
 
 function SideCards({ page, week, items }: { page: MilestonesPageData; week: number; items: MilestoneItem[] }) {
   const card = "rounded-os-card bg-os-card flex flex-col gap-2 p-4";
-  const lastYearItems = (page.lastYearItems ?? []).filter((i) => i.week === week);
+  const previousItems = (page.previousTermItems ?? []).filter((i) => i.week === week);
   const next = [week + 1, week + 2].filter((w) => w <= 10);
   return (
     <aside className="flex flex-col gap-4">
       <div className={card}>
         <h3 className="text-xs font-semibold uppercase tracking-wide text-os-grey">
-          Same week last year{page.lastYear ? ` · ${page.lastYear.label}` : ""}
+          Same week last term{page.previousTerm ? ` · ${page.previousTerm.label}` : ""}
         </h3>
-        {!page.lastYear && <p className="text-sm text-os-muted">No term from last year.</p>}
-        {page.lastYear && lastYearItems.length === 0 && <p className="text-sm text-os-muted">Nothing planned.</p>}
+        {!page.previousTerm && <p className="text-sm text-os-muted">No earlier term.</p>}
+        {page.previousTerm && previousItems.length === 0 && <p className="text-sm text-os-muted">Nothing planned.</p>}
         {(["Milestone", "Plan"] as const).map((kind) =>
-          lastYearItems
+          previousItems
             .filter((i) => i.kind === kind)
             .map((i) => (
               <p key={i.id} className={cn("text-sm", kind === "Plan" ? "text-os-grey" : "text-os-fg")}>

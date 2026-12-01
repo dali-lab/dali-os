@@ -63,11 +63,12 @@ function windowContains(kind: ReminderKind, now: Date, dueAt: Date): boolean {
 
 export function computeDueReminders(
   now: Date,
-  tasks: { id: string; dueAt: Date; assigneeIds: string[] }[],
+  tasks: { id: string; dueAt: Date; assigneeIds: string[]; dueAtDefault?: boolean }[],
 ): DueTuple[] {
   const tuples: DueTuple[] = [];
   for (const task of tasks) {
     for (const kind of ["DayBefore", "AtDeadline"] as const) {
+      if (kind === "AtDeadline" && task.dueAtDefault) continue;
       if (!windowContains(kind, now, task.dueAt)) continue;
       for (const userId of task.assigneeIds) {
         tuples.push({ taskId: task.id, userId, kind, dueAtSnapshot: task.dueAt });
@@ -90,7 +91,7 @@ export async function runTaskDueReminders({ now }: JobContext): Promise<JobResul
       },
       status: { in: [...OPEN_STATUSES] },
     },
-    select: { id: true, dueAt: true, assignees: { select: { userId: true } } },
+    select: { id: true, dueAt: true, dueAtDefault: true, assignees: { select: { userId: true } } },
   });
   const tuples = computeDueReminders(
     now,
@@ -98,6 +99,7 @@ export async function runTaskDueReminders({ now }: JobContext): Promise<JobResul
       id: t.id,
       dueAt: t.dueAt!,
       assigneeIds: t.assignees.map((a) => a.userId),
+      dueAtDefault: t.dueAtDefault,
     })),
   ).slice(0, CAP);
   if (tuples.length > 0) {
@@ -119,6 +121,7 @@ export async function runTaskDueReminders({ now }: JobContext): Promise<JobResul
         select: {
           title: true,
           dueAt: true,
+          dueAtDefault: true,
           status: true,
           projectId: true,
           assignees: { select: { userId: true } },
@@ -141,6 +144,7 @@ export async function runTaskDueReminders({ now }: JobContext): Promise<JobResul
     const task = reminder.task;
     const stillValid =
       task.dueAt !== null &&
+      !(reminder.kind === "AtDeadline" && task.dueAtDefault) &&
       task.dueAt.getTime() === reminder.dueAtSnapshot.getTime() &&
       (OPEN_STATUSES as readonly string[]).includes(task.status) &&
       task.assignees.some((a) => a.userId === reminder.userId) &&

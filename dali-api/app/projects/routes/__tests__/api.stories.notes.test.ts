@@ -1,0 +1,137 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("~/lib/auth", () => ({
+  requireProjectEditAccess: vi.fn(),
+  forbidden: () => Response.json({ error: "Forbidden" }, { status: 403 }),
+}));
+vi.mock("~/lib/db.server");
+vi.mock("~/lib/cors", () => ({ withCors: (_r: Request, res: Response) => res, handlePreflight: () => null }));
+vi.mock("~/lib/photo", () => ({ resolvePhotoUrl: vi.fn(async () => null) }));
+
+import { requireProjectEditAccess } from "~/lib/auth";
+import { prisma } from "~/lib/db.server";
+import { action as checklistAction, loader as checklistLoader } from "~/projects/routes/api.stories.$id.checklist";
+import { action as commentsAction, loader as commentsLoader } from "~/projects/routes/api.stories.$id.comments";
+import { action as commentAction } from "~/projects/routes/api.story-comments.$id";
+
+type Fn = ReturnType<typeof vi.fn>;
+const db = prisma as unknown as {
+  userStory: { findUnique: Fn; update: Fn };
+  storyComment: { findMany: Fn; findUnique: Fn; create: Fn; update: Fn; delete: Fn };
+};
+
+const req = (method: string, body?: unknown) =>
+  new Request("http://localhost/x", { method, body: body === undefined ? undefined : JSON.stringify(body) });
+const call = (fn: unknown, request: Request, id = "s1") =>
+  (fn as (a: unknown) => Promise<Response>)({ request, params: { id } });
+
+const author = { id: "u1", firstName: "Ada", lastName: "Park", photoUrl: null };
+const commentRow = { id: "c1", body: "hello", createdAt: new Date("2026-10-07T12:00:00Z"), author };
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.mocked(requireProjectEditAccess).mockResolvedValue({ ok: true, auth: { user: { sub: "u1" } } } as never);
+  db.userStory.findUnique.mockResolvedValue({ id: "s1", epic: { projectId: "p1" }, checklist: [{ text: "a", done: true }] });
+  db.userStory.update.mockResolvedValue({});
+});
+
+describe("story access", () => {
+  it("404s a missing story and returns the project gate's response when denied", async () => {
+    db.userStory.findUnique.mockResolvedValue(null);
+    expect((await call(checklistLoader, req("GET"))).status).toBe(404);
+    db.userStory.findUnique.mockResolvedValue({ id: "s1", epic: { projectId: "p1" } });
+    const denied = new Response("no", { status: 403 });
+    vi.mocked(requireProjectEditAccess).mockResolvedValue({ ok: false, response: denied } as never);
+    expect(await call(commentsLoader, req("GET"))).toBe(denied);
+    expect(await call(checklistAction, req("PUT", { checklist: [] }))).toBe(denied);
+    expect(requireProjectEditAccess).toHaveBeenCalledWith(expect.any(Request), "p1");
+    expect(db.userStory.update).not.toHaveBeenCalled();
+  });
+});
+
+describe("story checklist", () => {
+  it("reads the checklist, defaulting to empty", async () => {
+    expect(await (await call(checklistLoader, req("GET"))).json()).toEqual({ checklist: [{ text: "a", done: true }] });
+    db.userStory.findUnique.mockResolvedValue({ id: "s1", epic: { projectId: "p1" }, checklist: null });
+    expect(await (await call(checklistLoader, req("GET"))).json()).toEqual({ checklist: [] });
+  });
+
+  it("replaces the checklist with normalized items", async () => {
+    const res = await call(checklistAction, req("PUT", { checklist: [{ text: " one ", done: false }, { text: "  " }] }));
+    expect(await res.json()).toEqual({ checklist: [{ text: "one", done: false }] });
+    expect(db.userStory.update).toHaveBeenCalledWith({
+      where: { id: "s1" },
+      data: { checklist: [{ text: "one", done: false }] },
+    });
+  });
+
+  it("clears on null or empty, and rejects bad shapes and methods", async () => {
+    await call(checklistAction, req("PUT", { checklist: null }));
+    expect(db.userStory.update.mock.calls[0]![0].data.checklist).toBeDefined();
+    expect((await call(checklistAction, req("PUT", { checklist: "x" }))).status).toBe(400);
+    expect((await call(checklistAction, req("PUT", { checklist: [{ text: 4 }] }))).status).toBe(400);
+    expect((await call(checklistAction, req("PUT", {}))).status).toBe(400);
+    expect((await call(checklistAction, req("POST", { checklist: [] }))).status).toBe(405);
+  });
+});
+
+describe("story comments", () => {
+  it("lists comments oldest first", async () => {
+    db.storyComment.findMany.mockResolvedValue([commentRow]);
+    const res = await call(commentsLoader, req("GET"));
+    expect(await res.json()).toEqual({
+      comments: [
+        { id: "c1", body: "hello", createdAt: "2026-10-07T12:00:00.000Z", author: { id: "u1", name: "Ada Park", photoUrl: null } },
+      ],
+    });
+    expect(db.storyComment.findMany.mock.calls[0]![0]).toMatchObject({
+      where: { storyId: "s1" },
+      orderBy: { createdAt: "asc" },
+    });
+  });
+
+  it("creates a trimmed comment as the caller and rejects blank or oversized bodies", async () => {
+    db.storyComment.create.mockResolvedValue(commentRow);
+    expect((await call(commentsAction, req("POST", { body: "  hello " }))).status).toBe(200);
+    expect(db.storyComment.create.mock.calls[0]![0].data).toEqual({ storyId: "s1", authorId: "u1", body: "hello" });
+    db.storyComment.create.mockClear();
+    expect((await call(commentsAction, req("POST", { body: "   " }))).status).toBe(400);
+    expect((await call(commentsAction, req("POST", { body: "x".repeat(10_001) }))).status).toBe(400);
+    expect((await call(commentsAction, req("DELETE"))).status).toBe(405);
+    expect(db.storyComment.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("story comment edit and delete", () => {
+  beforeEach(() => {
+    db.storyComment.findUnique.mockResolvedValue({ id: "c1", storyId: "s1", authorId: "u1" });
+  });
+
+  it("lets the author edit and delete", async () => {
+    db.storyComment.update.mockResolvedValue({ ...commentRow, body: "edited" });
+    const edited = await call(commentAction, req("PATCH", { body: "edited" }), "c1");
+    expect((await edited.json()).body).toBe("edited");
+    expect(db.storyComment.update.mock.calls[0]![0]).toMatchObject({ where: { id: "c1" }, data: { body: "edited" } });
+    expect(await (await call(commentAction, req("DELETE"), "c1")).json()).toEqual({ ok: true });
+    expect(db.storyComment.delete).toHaveBeenCalledWith({ where: { id: "c1" } });
+  });
+
+  it("refuses anyone but the author, even with project access", async () => {
+    db.storyComment.findUnique.mockResolvedValue({ id: "c1", storyId: "s1", authorId: "someone-else" });
+    expect((await call(commentAction, req("PATCH", { body: "x" }), "c1")).status).toBe(403);
+    expect((await call(commentAction, req("DELETE"), "c1")).status).toBe(403);
+    expect(db.storyComment.update).not.toHaveBeenCalled();
+    expect(db.storyComment.delete).not.toHaveBeenCalled();
+  });
+
+  it("404s an unknown comment, requires story access, validates the body and method", async () => {
+    db.storyComment.findUnique.mockResolvedValue(null);
+    expect((await call(commentAction, req("PATCH", { body: "x" }), "c1")).status).toBe(404);
+    db.storyComment.findUnique.mockResolvedValue({ id: "c1", storyId: "s1", authorId: "u1" });
+    expect((await call(commentAction, req("PATCH", { body: " " }), "c1")).status).toBe(400);
+    expect((await call(commentAction, req("POST", { body: "x" }), "c1")).status).toBe(405);
+    const denied = new Response("no", { status: 403 });
+    vi.mocked(requireProjectEditAccess).mockResolvedValue({ ok: false, response: denied } as never);
+    expect(await call(commentAction, req("DELETE"), "c1")).toBe(denied);
+  });
+});

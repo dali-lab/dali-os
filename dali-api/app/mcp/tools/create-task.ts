@@ -4,6 +4,7 @@ import { isCore } from "~/lib/roles";
 import { getCoreBoardProject } from "~/projects/lib/core-board.server";
 import { TASK_STATUSES } from "~/projects/lib/task-board";
 import { createTask, TaskCreateError } from "~/projects/lib/task-create.server";
+import { isoDay, loadBoardGrid, resolveSprintInput, sprintByStart } from "./_board-sprints";
 
 const PRIORITIES = ["Low", "Normal", "High", "Urgent"] as const;
 type Priority = (typeof PRIORITIES)[number];
@@ -27,7 +28,8 @@ export const CREATE_TASK_PROPERTIES = {
   status: {
     type: "string",
     enum: TASK_STATUSES as unknown as string[],
-    description: "Defaults to 'Todo' when dueAt is set, otherwise 'Backlog'.",
+    description:
+      "Defaults to 'Todo' when dueAt or a sprint is set, otherwise 'Backlog'. A task outside Backlog with no dueAt gets its sprint's default deadline.",
   },
   priority: { type: "string", enum: PRIORITIES as unknown as string[] },
   epicId: { type: "string", description: "Optional epic linkage." },
@@ -45,6 +47,20 @@ export const CREATE_TASK_PROPERTIES = {
   dueAt: {
     type: "string",
     description: "ISO timestamp. Empty string or omitted = no deadline.",
+  },
+  sprintStartsOn: {
+    type: "string",
+    description:
+      "Plan the task in the board's sprint that starts on this date (YYYY-MM-DD, as returned by list_sprints). Empty string = Backlog, no sprint. Omitted: outside Backlog the task lands in the sprint containing its dueAt, else the current sprint.",
+  },
+  sprintNumber: {
+    type: "integer",
+    minimum: 0,
+    description: "Alternative to sprintStartsOn: the sprint number within the board's current term.",
+  },
+  offeringId: {
+    type: "string",
+    description: "Optional EducationOffering this task belongs to.",
   },
   assigneeUserIds: {
     type: "array",
@@ -70,6 +86,9 @@ type Input = {
   domainId?: string;
   startsAt?: string;
   dueAt?: string;
+  sprintStartsOn?: string;
+  sprintNumber?: number;
+  offeringId?: string;
   assigneeUserIds?: string[];
   mirrorToGithubRepo?: string;
   /** Meeting notes model (specs/meeting-notes-model.md §4): set only by the
@@ -98,13 +117,22 @@ export async function runCreateTask(callerId: string, rawInput: Input) {
 
   const startsAt = parseDate(rawInput.startsAt, "startsAt");
   const dueAt = parseDate(rawInput.dueAt, "dueAt");
+
+  const sprintGiven = rawInput.sprintStartsOn !== undefined || rawInput.sprintNumber != null;
+  const status =
+    rawInput.status ?? (dueAt || (sprintGiven && rawInput.sprintStartsOn !== "") ? "Todo" : "Backlog");
+  const inputGrid = sprintGiven ? await loadBoardGrid(projectId) : null;
+  const explicit = inputGrid
+    ? resolveSprintInput(inputGrid, { sprintStartsOn: rawInput.sprintStartsOn, sprintNumber: rawInput.sprintNumber })
+    : undefined;
+
   try {
-    return await createTask({
+    const created = await createTask({
       projectId,
       actorId: callerId,
       title: rawInput.title,
       description: rawInput.description,
-      status: rawInput.status,
+      status,
       priority: rawInput.priority,
       startsAt,
       dueAt,
@@ -114,7 +142,17 @@ export async function runCreateTask(callerId: string, rawInput: Input) {
       assigneeUserIds: rawInput.assigneeUserIds,
       mirrorToGithubRepo: rawInput.mirrorToGithubRepo,
       sourceRecordingId: rawInput.sourceRecordingId,
+      sprintStartsOn: explicit ? new Date(explicit.startsOn) : null,
+      offeringId: rawInput.offeringId || null,
     });
+    const grid = created.sprintStartsOn ? await loadBoardGrid(projectId) : null;
+    const sprint = grid ? sprintByStart(grid, created.sprintStartsOn) : null;
+    return {
+      ...created,
+      sprintStartsOn: sprint ? isoDay(sprint.startsOn) : null,
+      sprintNumber: sprint?.number ?? null,
+      dueAt: created.dueAt?.toISOString() ?? null,
+    };
   } catch (err) {
     if (err instanceof TaskCreateError) throw new CreateTaskError(err.message, err.status);
     throw err;

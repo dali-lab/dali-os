@@ -1,5 +1,5 @@
 // Auto-archive job: sweeps tasks that have sat in a terminal status
-// (Done / Cancelled) untouched past the configured threshold and stamps
+// (Done / Cancelled) past the configured threshold and stamps
 // Task.archivedAt so they drop off the project board (the loader filters
 // archivedAt: null). Rows are preserved, not deleted.
 //
@@ -18,26 +18,61 @@ import { ARCHIVABLE_STATUSES } from "~/projects/lib/task-archive.server";
 
 const DEFAULT_ARCHIVE_AFTER_DAYS = 7;
 
+const FALLBACK_PAGE = 500;
+const FALLBACK_MAX_PAGES = 20;
+
 export async function archiveIdleTasks(opts: {
   now: Date;
   archiveAfterDays: number;
   projectId?: string;
 }): Promise<number> {
-  const days = opts.archiveAfterDays;
-  const cutoff = new Date(opts.now.getTime() - days * 24 * 60 * 60 * 1000);
+  const cutoff = new Date(opts.now.getTime() - opts.archiveAfterDays * 24 * 60 * 60 * 1000);
+  const scope = opts.projectId ? { projectId: opts.projectId } : {};
 
   const { count } = await prisma.task.updateMany({
-    where: {
-      archivedAt: null,
-      status: { in: [...ARCHIVABLE_STATUSES] },
-      // updatedAt is bumped on any field edit, so this is "no activity since".
-      updatedAt: { lt: cutoff },
-      ...(opts.projectId ? { projectId: opts.projectId } : {}),
-    },
+    where: { archivedAt: null, status: "Done", completedAt: { lt: cutoff }, ...scope },
     data: { archivedAt: opts.now },
   });
 
-  return count;
+  // Cancelled tasks and Done rows without completedAt: age from the latest
+  // terminal status change, else updatedAt.
+  let archived = count;
+  let cursor: string | undefined;
+  for (let page = 0; page < FALLBACK_MAX_PAGES; page++) {
+    const candidates = await prisma.task.findMany({
+      where: {
+        archivedAt: null,
+        OR: [{ status: "Cancelled" }, { status: "Done", completedAt: null }],
+        ...scope,
+      },
+      select: { id: true, updatedAt: true },
+      orderBy: { id: "asc" },
+      take: FALLBACK_PAGE,
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+    });
+    if (candidates.length === 0) break;
+    cursor = candidates[candidates.length - 1]!.id;
+
+    const changes = await prisma.taskStatusChange.groupBy({
+      by: ["taskId"],
+      where: { taskId: { in: candidates.map((c) => c.id) }, toStatus: { in: [...ARCHIVABLE_STATUSES] } },
+      _max: { changedAt: true },
+    });
+    const lastChange = new Map(changes.map((c) => [c.taskId, c._max.changedAt]));
+    const ids = candidates
+      .filter((c) => (lastChange.get(c.id) ?? c.updatedAt).getTime() < cutoff.getTime())
+      .map((c) => c.id);
+    if (ids.length > 0) {
+      const res = await prisma.task.updateMany({
+        where: { id: { in: ids }, archivedAt: null },
+        data: { archivedAt: opts.now },
+      });
+      archived += res.count;
+    }
+    if (candidates.length < FALLBACK_PAGE) break;
+  }
+
+  return archived;
 }
 
 /** Resolve the operator-editable threshold (Admin → Jobs), falling back to default. */

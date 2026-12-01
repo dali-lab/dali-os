@@ -5,6 +5,8 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 
 // ─── Stub the underlying tool modules ────────────────────────────────────────
 
+vi.mock("~/lib/db.server", () => ({ prisma: {}, Prisma: { JsonNull: null } }));
+
 vi.mock("../../create-epic", () => ({
   CREATE_EPIC_PROPERTIES: {},
   CREATE_EPIC_REQUIRED: ["projectId", "title"],

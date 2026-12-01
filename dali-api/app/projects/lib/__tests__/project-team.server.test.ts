@@ -1,0 +1,85 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("~/lib/db.server", () => ({
+  prisma: {
+    project: { findUnique: vi.fn() },
+    projectAssignment: { findMany: vi.fn() },
+    externalMentor: { findMany: vi.fn() },
+  },
+}));
+vi.mock("~/lib/roles", () => ({ currentTerm: vi.fn() }));
+vi.mock("~/lib/core-members.server", () => ({ listActiveCoreMembers: vi.fn() }));
+
+import { prisma } from "~/lib/db.server";
+import { currentTerm } from "~/lib/roles";
+import { listActiveCoreMembers } from "~/lib/core-members.server";
+import { resolveProjectTeam } from "~/projects/lib/project-team.server";
+
+const db = prisma as unknown as {
+  project: { findUnique: ReturnType<typeof vi.fn> };
+  projectAssignment: { findMany: ReturnType<typeof vi.fn> };
+  externalMentor: { findMany: ReturnType<typeof vi.fn> };
+};
+const mockTerm = currentTerm as unknown as ReturnType<typeof vi.fn>;
+const mockCore = listActiveCoreMembers as unknown as ReturnType<typeof vi.fn>;
+
+const assignment = (userId: string, termId: string, sortKey: number) => ({ userId, termId, term: { sortKey } });
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  db.project.findUnique.mockResolvedValue({ kind: "Standard" });
+  db.externalMentor.findMany.mockResolvedValue([]);
+  mockTerm.mockResolvedValue({ id: "t2" });
+});
+
+describe("resolveProjectTeam", () => {
+  it("Standard: the current term's staffing", async () => {
+    db.projectAssignment.findMany.mockResolvedValue([assignment("u1", "t2", 2), assignment("u2", "t1", 1)]);
+    const team = await resolveProjectTeam("p1");
+    expect(team).toEqual({ kind: "Standard", memberIds: new Set(["u1"]), source: "term" });
+  });
+
+  it("Standard: falls back to the most recently staffed term when the current one is empty", async () => {
+    db.projectAssignment.findMany.mockResolvedValue([assignment("u2", "t1", 1), assignment("u3", "t0", 0)]);
+    const team = await resolveProjectTeam("p1");
+    expect(team).toEqual({ kind: "Standard", memberIds: new Set(["u2"]), source: "latest-term" });
+  });
+
+  it("Standard: includes external mentors of the staffed term", async () => {
+    db.projectAssignment.findMany.mockResolvedValue([assignment("u1", "t2", 2)]);
+    db.externalMentor.findMany.mockResolvedValue([{ userId: "m1" }]);
+    const team = await resolveProjectTeam("p1");
+    expect(team.memberIds).toEqual(new Set(["u1", "m1"]));
+    expect(db.externalMentor.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { projectId: "p1", staffingCycle: { termId: "t2" } } }),
+    );
+  });
+
+  it("Standard: an unstaffed project has an empty team", async () => {
+    db.projectAssignment.findMany.mockResolvedValue([]);
+    const team = await resolveProjectTeam("p1");
+    expect(team.memberIds.size).toBe(0);
+  });
+
+  it("CoreBoard: the active Core members", async () => {
+    db.project.findUnique.mockResolvedValue({ kind: "CoreBoard" });
+    mockCore.mockResolvedValue([{ userId: "c1", name: "A" }, { userId: "c2", name: "B" }]);
+    const request = new Request("https://example.test");
+    const team = await resolveProjectTeam("core", { request });
+    expect(team).toEqual({ kind: "CoreBoard", memberIds: new Set(["c1", "c2"]), source: "core" });
+    expect(mockCore).toHaveBeenCalledWith(request);
+    expect(db.projectAssignment.findMany).not.toHaveBeenCalled();
+  });
+
+  it("an unknown kind (EducationBoard before it exists) has an empty team", async () => {
+    db.project.findUnique.mockResolvedValue({ kind: "EducationBoard" });
+    const team = await resolveProjectTeam("edu");
+    expect(team).toEqual({ kind: "EducationBoard", memberIds: new Set(), source: "none" });
+  });
+
+  it("a missing project is treated as Standard with no one on it", async () => {
+    db.project.findUnique.mockResolvedValue(null);
+    db.projectAssignment.findMany.mockResolvedValue([]);
+    expect((await resolveProjectTeam("nope")).memberIds.size).toBe(0);
+  });
+});

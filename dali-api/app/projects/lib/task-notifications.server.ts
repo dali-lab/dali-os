@@ -8,7 +8,7 @@ import { prisma } from "~/lib/db.server";
 import { notify } from "~/lib/notify.server";
 import { extractHandlesFromText, notifyMentions, resolveHandles } from "~/lib/mentions.server";
 import { TASK_STATUS_LABELS } from "./task-board";
-import { currentProjectParticipantIds } from "./project-members.server";
+import { resolveProjectTeam } from "./project-team.server";
 
 function taskLink(projectId: string, taskId: string): string {
   return `/projects/${projectId}?tab=board&task=${taskId}`;
@@ -21,8 +21,8 @@ async function onProject(
   userIds: string[],
 ): Promise<string[]> {
   if (userIds.length === 0) return userIds;
-  const members = await currentProjectParticipantIds(projectId);
-  return userIds.filter((id) => members.has(id));
+  const { memberIds } = await resolveProjectTeam(projectId);
+  return userIds.filter((id) => memberIds.has(id));
 }
 
 const COMMENT_PREVIEW_MAX = 200;

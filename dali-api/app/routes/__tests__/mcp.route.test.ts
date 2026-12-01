@@ -20,6 +20,7 @@ const h = vi.hoisted(() => {
     enterAgentContext: vi.fn(),
     readMe: vi.fn(),
     readBoard: vi.fn(),
+    readBacklog: vi.fn(),
     registryRun: vi.fn(),
     isFeatureEnabled: vi.fn(),
     readRun: vi.fn(),
@@ -96,6 +97,22 @@ vi.mock("~/mcp/resources/project-board", () => ({
   },
   readProjectBoardResource: h.readBoard,
   ProjectBoardNotFoundError: h.NotFound,
+}));
+
+vi.mock("~/mcp/resources/project-backlog", () => ({
+  PROJECT_BACKLOG_RESOURCE: {
+    uriTemplate: "dali://projects/{projectId}/backlog",
+    name: "backlog",
+    description: "backlog",
+    mimeType: "application/json",
+    requiredScope: "mcp:read",
+  },
+  matchProjectBacklogUri: (uri: string) => {
+    const mt = /^dali:\/\/projects\/([^/]+)\/backlog$/.exec(uri);
+    return mt ? { projectId: mt[1] } : null;
+  },
+  readProjectBacklogResource: h.readBacklog,
+  ProjectBacklogNotFoundError: class extends Error {},
 }));
 
 import { action, loader } from "../mcp";
@@ -412,11 +429,18 @@ describe("resources", () => {
     h.readBoard.mockResolvedValue("board-text");
     const uri = "dali://projects/p42/board";
     const json = await (await rpc("resources/read", { uri })).json();
-    expect(h.readBoard).toHaveBeenCalledWith("p42");
+    expect(h.readBoard).toHaveBeenCalledWith("p42", "u1");
     expect(json.result.contents[0]).toEqual({ uri, mimeType: "application/json", text: "board-text" });
     expect(h.logAuditEvent).toHaveBeenCalledWith(
       expect.objectContaining({ action: "mcp.resource_read", metadata: expect.objectContaining({ uri }) }),
     );
+  });
+
+  it("passes the caller to the backlog resource so hidden boards are gated", async () => {
+    h.readBacklog.mockResolvedValue("backlog-text");
+    const json = await (await rpc("resources/read", { uri: "dali://projects/p42/backlog" })).json();
+    expect(h.readBacklog).toHaveBeenCalledWith("p42", "u1");
+    expect(json.result.contents[0].text).toBe("backlog-text");
   });
 
   it("enforces scope and maps not-found on templated resources", async () => {
