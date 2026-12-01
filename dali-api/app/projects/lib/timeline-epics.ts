@@ -1,10 +1,5 @@
 import { fullName } from "~/lib/display";
-import type {
-  EpicStatus,
-  TimelineEpic,
-  TimelineStory,
-  TimelineTask,
-} from "../components/EpicsTimeline";
+import type { TimelineEpic, TimelineStory, TimelineTask } from "./timeline-types";
 
 // The rows the builder reads, written structurally so a Prisma select that
 // carries at least these fields satisfies them.
@@ -13,14 +8,12 @@ export type TimelineEpicRow = {
   id: string;
   title: string;
   description: string | null;
-  status: string;
   startsAt: Date | null;
   endsAt: Date | null;
   stories: {
     id: string;
     title: string;
     notes: string | null;
-    status: string;
     startsAt: Date | null;
     endsAt: Date | null;
   }[];
@@ -129,9 +122,7 @@ export function buildTimelineEpics({
         id: st.id,
         title: st.title,
         description: st.notes,
-        // Mirrors isStoryIncomplete in EpicSprintManager: title only.
         incomplete: !st.notes && !st.startsAt && !st.endsAt,
-        status: st.status as TimelineStory["status"],
         startsAt: new Date(sStart).toISOString(),
         endsAt: new Date(sEnd).toISOString(),
         tasks: includeTasks
@@ -199,7 +190,6 @@ export function buildTimelineEpics({
       id: e.id,
       title: e.title,
       description: e.description,
-      status: e.status as EpicStatus,
       startsAt: startMs != null ? new Date(startMs).toISOString() : null,
       endsAt: endMs != null ? new Date(endMs).toISOString() : null,
       stories,

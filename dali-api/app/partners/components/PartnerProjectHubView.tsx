@@ -12,9 +12,8 @@ import { RequestMeetingModal } from "~/partners/components/RequestMeetingModal";
 import { PartnerMeetingsSection } from "~/partners/components/PartnerMeetingsSection";
 import { ProjectCoverImage } from "~/projects/components/ProjectCoverImage";
 import { ProjectIcon } from "~/components/ProjectIcon";
-import { EpicsTimeline } from "~/projects/components/EpicsTimeline";
 import { PartnerRoadmap } from "~/projects/progress/timeline/PartnerRoadmap";
-import { EpicDetail } from "~/projects/components/EpicSprintManager";
+import { PartnerEpicModal } from "~/partners/components/PartnerEpicModal";
 import type {
   PartnerDriveDoc,
   PartnerDriveFile,
@@ -258,7 +257,7 @@ export function PartnerProjectHubView({
     timelineEpics,
     timelineTerms,
     progress,
-    editableEpics,
+    epicDetails,
     drive,
     meetings,
     pendingMeetingRequests,
@@ -271,7 +270,7 @@ export function PartnerProjectHubView({
   // bar opens its epic, same as the hub — the story's detail lives inside that
   // modal, so there is no second dialog to route to.
   const [openEpicId, setOpenEpicId] = useState<string | null>(null);
-  const openEpic = editableEpics.find((e) => e.id === openEpicId) ?? null;
+  const openEpic = epicDetails.find((e) => e.id === openEpicId) ?? null;
 
   // Shared-file inline preview (mirrors the internal file view): clicking a
   // file opens it in a modal — image/PDF inline, everything else a download.
@@ -361,24 +360,12 @@ export function PartnerProjectHubView({
             plans it.
           </div>
         ) : (
-          // `compact` because this is a read-only roadmap sitting among the
-          // portal's own os cards, not the planning surface: the grid
-          // sizes to its bars rather than holding the planning floor.
-          progress ? (
+          progress && (
             <PartnerRoadmap
               epics={timelineEpics}
               terms={timelineTerms}
               progress={progress}
               onOpenEpic={setOpenEpicId}
-            />
-          ) : (
-            <EpicsTimeline
-              epics={timelineEpics}
-              terms={timelineTerms}
-              hiddenLevels={["task"]}
-              compact
-              onEpicClick={setOpenEpicId}
-              onStoryClick={(epicId) => setOpenEpicId(epicId)}
             />
           )
         )}
@@ -463,36 +450,7 @@ export function PartnerProjectHubView({
         />
       )}
 
-      {/* The project hub's epic modal, in its read-only state. `canManage`
-          false is what makes it read-only — every control it gates is an
-          editor — so the write paths below can never fire; they satisfy the
-          props rather than doing anything. No collab token either: the epic
-          description's room isn't shared with partners, so the modal falls
-          back to the plain-text description. */}
-      <Modal
-        open={openEpic != null}
-        onClose={() => setOpenEpicId(null)}
-        labelledBy="epic-detail-title"
-        containerClassName="w-full max-w-[560px] my-auto os-modal-card"
-      >
-        {openEpic && (
-          <EpicDetail
-            projectId={project.id}
-            epic={openEpic}
-            storyOptions={[]}
-            epicOptions={[]}
-            timelineTerms={timelineTerms}
-            canManage={false}
-            busy={false}
-            run={() => {}}
-            api={async () => {}}
-            collabToken={null}
-            userName=""
-            onClose={() => setOpenEpicId(null)}
-            onDeleted={() => setOpenEpicId(null)}
-          />
-        )}
-      </Modal>
+      <PartnerEpicModal epic={openEpic} onClose={() => setOpenEpicId(null)} />
         </div>
       </div>
     </div>

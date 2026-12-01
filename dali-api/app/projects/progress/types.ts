@@ -1,6 +1,6 @@
 import type { BoardSprint, SprintAnchorKind } from "~/lib/board-sprints.shared";
 import type { YearColumn } from "~/education/lib/taskboard/year-columns";
-import type { TimelineEpic } from "~/projects/components/EpicsTimeline";
+import type { TimelineEpic } from "~/projects/lib/timeline-types";
 import type { TaskBoardOptions, TaskCardModel, TaskStatus } from "~/projects/lib/task-board";
 
 export type BoardKind = "Standard" | "CoreBoard" | "EducationBoard";

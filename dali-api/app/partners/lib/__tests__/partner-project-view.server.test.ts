@@ -23,7 +23,12 @@ vi.mock("~/partners/lib/partner-meetings.server", () => ({
   listPartnerMeetingRequests: vi.fn(),
 }));
 
+vi.mock("~/projects/lib/rollup-status.server", () => ({ loadProjectRollups: vi.fn() }));
+vi.mock("~/partners/lib/partner-progress.server", () => ({ loadPartnerProgress: vi.fn() }));
+
 import { prisma } from "~/lib/db.server";
+import { loadProjectRollups } from "~/projects/lib/rollup-status.server";
+import { loadPartnerProgress } from "~/partners/lib/partner-progress.server";
 import { currentTerm } from "~/lib/roles";
 import { listPartnerMeetingsForContact, listPartnerMeetingRequests } from "~/partners/lib/partner-meetings.server";
 import { loadPartnerProjectView, resolvePartnerProjectOrgId } from "../partner-project-view.server";
@@ -73,6 +78,8 @@ beforeEach(() => {
   db.projectPartner.findFirst.mockResolvedValue(null);
   db.projectAssignment.findMany.mockResolvedValue([]);
   db.epic.findMany.mockResolvedValue([]);
+  vi.mocked(loadProjectRollups).mockResolvedValue({ epics: new Map(), stories: new Map() });
+  vi.mocked(loadPartnerProgress).mockResolvedValue(null);
   db.task.findMany.mockResolvedValue([]);
   db.page.findMany.mockResolvedValue([]);
   db.projectFile.findMany.mockResolvedValue([]);
@@ -113,7 +120,7 @@ describe("loadPartnerProjectView", () => {
     await loadPartnerProjectView("p1", "org-a");
     expect(db.projectPartner.findFirst.mock.calls[0][0].where).toEqual({ projectId: "p1", partnerOrgId: "org-a" });
     expect(db.projectAssignment.findMany.mock.calls[0][0].where).toEqual({ projectId: "p1", termId: "t26s" });
-    expect(db.epic.findMany.mock.calls[0][0].where).toEqual({ projectId: "p1", status: { not: "Cancelled" } });
+    expect(db.epic.findMany.mock.calls[0][0].where).toEqual({ projectId: "p1" });
     expect(db.task.findMany.mock.calls[0][0].where).toEqual({ projectId: "p1", archivedAt: null, storyId: { not: null } });
     expect(db.page.findMany.mock.calls[0][0].where).toMatchObject({
       workspaceType: "Project",
@@ -174,35 +181,25 @@ describe("loadPartnerProjectView", () => {
     ]);
   });
 
-  it("strips planning internals from the epics a partner receives", async () => {
+  const rollup = (effective: string) => ({ computed: effective, override: null, effective }) as never;
+
+  it("sends a partner only an epic's status, dates, description and story names", async () => {
     db.epic.findMany.mockResolvedValue([
       {
         id: "e1",
         title: "Epic",
         description: "Why",
-        status: "InProgress",
         startsAt: new Date("2026-04-01T00:00:00Z"),
         endsAt: null,
-        descriptionDocId: "doc-secret",
-        dependsOn: [{ id: "e0" }],
-        stories: [
-          {
-            id: "s1",
-            title: "Story",
-            notes: "n",
-            status: "Open",
-            startsAt: null,
-            endsAt: null,
-            successMetric: "secret metric",
-            acceptanceCriteria: "secret criteria",
-            category: "X",
-            priority: "High",
-          },
-        ],
+        stories: [{ id: "s1", title: "Story", notes: "n", startsAt: null, endsAt: null }],
       },
     ]);
+    vi.mocked(loadProjectRollups).mockResolvedValue({
+      epics: new Map([["e1", rollup("InProgress")]]),
+      stories: new Map([["s1", rollup("Todo")]]),
+    });
     const view = await loadPartnerProjectView("p1", "org-a");
-    expect(view!.editableEpics).toEqual([
+    expect(view!.epicDetails).toEqual([
       {
         id: "e1",
         title: "Epic",
@@ -210,25 +207,28 @@ describe("loadPartnerProjectView", () => {
         status: "InProgress",
         startsAt: "2026-04-01T00:00:00.000Z",
         endsAt: null,
-        descriptionDocId: null,
-        dependsOn: [],
-        stories: [
-          {
-            id: "s1",
-            title: "Story",
-            notes: "n",
-            status: "Open",
-            startsAt: null,
-            endsAt: null,
-            dependsOn: [],
-            successMetric: null,
-            acceptanceCriteria: null,
-            category: null,
-            priority: null,
-          },
-        ],
+        stories: [{ id: "s1", title: "Story", status: "Todo" }],
       },
     ]);
+  });
+
+  it("drops cancelled epics, whether pinned or worked out from their tasks", async () => {
+    db.epic.findMany.mockResolvedValue([
+      { id: "e1", title: "Live", description: null, startsAt: null, endsAt: null, stories: [] },
+      { id: "e2", title: "Dropped", description: null, startsAt: null, endsAt: null, stories: [] },
+    ]);
+    vi.mocked(loadProjectRollups).mockResolvedValue({
+      epics: new Map([["e1", rollup("Todo")], ["e2", rollup("Cancelled")]]),
+      stories: new Map(),
+    });
+    const view = await loadPartnerProjectView("p1", "org-a");
+    expect(view!.epicDetails.map((e) => e.id)).toEqual(["e1"]);
+    expect(view!.timelineEpics.map((e) => e.id)).toEqual(["e1"]);
+  });
+
+  it("loads the roadmap progress with no feature flag involved", async () => {
+    await loadPartnerProjectView("p1", null, null);
+    expect(loadPartnerProgress).toHaveBeenCalledWith("p1", [], expect.objectContaining({ epics: expect.any(Map) }));
   });
 
   it("places stories by their tasks' dates but never sends tasks to the partner", async () => {
@@ -237,10 +237,9 @@ describe("loadPartnerProjectView", () => {
         id: "e1",
         title: "Epic",
         description: null,
-        status: "Open",
         startsAt: null,
         endsAt: null,
-        stories: [{ id: "s1", title: "Story", notes: null, status: "Open", startsAt: null, endsAt: null }],
+        stories: [{ id: "s1", title: "Story", notes: null, startsAt: null, endsAt: null }],
       },
     ]);
     db.task.findMany.mockResolvedValue([

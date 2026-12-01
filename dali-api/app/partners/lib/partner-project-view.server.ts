@@ -14,11 +14,19 @@ import {
   type PartnerMeetingSummary,
   type PartnerMeetingRequestSummary,
 } from "~/partners/lib/partner-meetings.server";
-import type {
-  TimelineEpic,
-  TimelineTerm,
-} from "~/projects/components/EpicsTimeline";
-import type { EditableEpic } from "~/projects/components/EpicSprintManager";
+import { loadProjectRollups } from "~/projects/lib/rollup-status.server";
+import type { TimelineEpic, TimelineTerm } from "~/projects/lib/timeline-types";
+import type { TaskStatus } from "~/projects/lib/task-board";
+
+export type PartnerEpicDetail = {
+  id: string;
+  title: string;
+  description: string | null;
+  status: TaskStatus;
+  startsAt: string | null;
+  endsAt: string | null;
+  stories: { id: string; title: string; status: TaskStatus }[];
+};
 
 // Which of the account's orgs holds the active partnership with this project —
 // used to surface the correct partnerSince date. Lives here (a .server helper)
@@ -96,7 +104,7 @@ export type PartnerProjectViewData = {
   // The same epics again, in the shape the project hub's detail modal reads —
   // clicking a bar opens that modal here too, read-only. Deliberately thinner
   // than the hub's copy: see toEditableEpic.
-  editableEpics: EditableEpic[];
+  epicDetails: PartnerEpicDetail[];
   drive: PartnerDrive;
   // Scheduling (specs/partner-crm.md §6): upcoming real meetings the contact
   // is invited to, plus this project's pending/declined meeting requests.
@@ -104,9 +112,7 @@ export type PartnerProjectViewData = {
   meetings: PartnerMeetingSummary[];
   pendingMeetingRequests: PartnerMeetingRequestSummary[];
   declinedMeetingRequests: PartnerMeetingRequestSummary[];
-  // Counts, rollups and the this-week summary behind the product-tracking
-  // roadmap. Null with the flag off, so the payload gains one field and nothing
-  // else changes.
+  // Counts, rollups and the this-week summary behind the roadmap.
   progress: PartnerProgress | null;
 };
 
@@ -122,7 +128,6 @@ export async function loadPartnerProjectView(
   /** The signed-in partner's contact (for the Meetings section). Null for the
    *  in-app member preview, which has no contact of its own. */
   contact: { email: string } | null = null,
-  options: { productTracking?: boolean } = {},
 ): Promise<PartnerProjectViewData | null> {
   // Every select below is deliberately minimal — this is the whole partner
   // read-surface for a project. No assignees on tasks, no levels on the
@@ -152,7 +157,7 @@ export async function loadPartnerProjectView(
   const [
     partnership,
     assignments,
-    epicsRaw,
+    allEpicsRaw,
     storyTaskRows,
     pageRows,
     sharedFileRows,
@@ -181,16 +186,15 @@ export async function loadPartnerProjectView(
             },
           })
         : Promise.resolve([]),
-      // Cancelled epics are dropped work — partners never see them. Stories
-      // come along because they're the timeline's second level of bars.
+      // Stories come along because they're the timeline's second level of
+      // bars. Cancelled epics are dropped below, once their status is known.
       prisma.epic.findMany({
-        where: { projectId: project.id, status: { not: "Cancelled" } },
+        where: { projectId: project.id },
         orderBy: { position: "asc" },
         select: {
           id: true,
           title: true,
           description: true,
-          status: true,
           startsAt: true,
           endsAt: true,
           stories: {
@@ -199,7 +203,6 @@ export async function loadPartnerProjectView(
               id: true,
               title: true,
               notes: true,
-              status: true,
               startsAt: true,
               endsAt: true,
             },
@@ -254,6 +257,10 @@ export async function loadPartnerProjectView(
       listPartnerMeetingRequests({ projectId: project.id }),
     ]);
 
+  // Cancelled epics are dropped work — partners never see them.
+  const rollups = await loadProjectRollups(project.id);
+  const epicsRaw = allEpicsRaw.filter((e) => rollups.epics.get(e.id)?.effective !== "Cancelled");
+
   // The same span resolution the project hub runs, with the task level left
   // empty: partners see what's being built and when, not who is on which card.
   const timelineEpics = buildTimelineEpics({
@@ -262,38 +269,20 @@ export async function loadPartnerProjectView(
     includeTasks: false,
   });
 
-  // What the read-only detail modal actually renders, and nothing else. The
-  // modal shows an epic's status, dates, plain-text description and the *names*
-  // of its stories; it never renders a story's success metric, acceptance
-  // criteria, category, priority or dependency edges, so those don't travel to
-  // a partner's browser just to satisfy the shape. `notes` does, because the
-  // "still needs its details" dot is derived from it.
-  //
-  // descriptionDocId is dropped for the same reason: the collab room behind an
-  // epic description isn't shared with partners, and passing the id would only
-  // buy them a "Sign in again to see the description" they can never satisfy.
-  const editableEpics: EditableEpic[] = epicsRaw.map((e) => ({
+  // The detail modal shows an epic's status, dates, plain-text description and
+  // the names and status of its stories. Story notes, priority, success metric
+  // and dependencies never travel to a partner's browser.
+  const epicDetails: PartnerEpicDetail[] = epicsRaw.map((e) => ({
     id: e.id,
     title: e.title,
     description: e.description,
-    status: e.status,
+    status: rollups.epics.get(e.id)?.effective ?? "Backlog",
     startsAt: e.startsAt?.toISOString() ?? null,
     endsAt: e.endsAt?.toISOString() ?? null,
-    descriptionDocId: null,
-    // The hub shows the shape of the work, not its planning edges.
-    dependsOn: [],
     stories: e.stories.map((st) => ({
       id: st.id,
       title: st.title,
-      notes: st.notes,
-      status: st.status,
-      startsAt: st.startsAt?.toISOString() ?? null,
-      endsAt: st.endsAt?.toISOString() ?? null,
-      dependsOn: [],
-      successMetric: null,
-      acceptanceCriteria: null,
-      category: null,
-      priority: null,
+      status: rollups.stories.get(st.id)?.effective ?? "Backlog",
     })),
   }));
 
@@ -404,11 +393,11 @@ export async function loadPartnerProjectView(
     team,
     timelineEpics,
     timelineTerms,
-    editableEpics,
+    epicDetails,
     drive,
     meetings,
     pendingMeetingRequests: meetingRequests.pending,
     declinedMeetingRequests: meetingRequests.declined,
-    progress: options.productTracking ? await loadPartnerProgress(project.id, timelineEpics) : null,
+    progress: await loadPartnerProgress(project.id, timelineEpics, rollups),
   };
 }
