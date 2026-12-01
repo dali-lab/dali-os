@@ -27,12 +27,12 @@ vi.mock("~/lib/db.server", () => {
 });
 vi.mock("~/lib/roles", () => ({
   isCore: vi.fn(),
-  getActiveCoreCycleTermIds: vi.fn(),
+  getCoreAccessTermIds: vi.fn(),
   getAdminUserIdsFromEnv: vi.fn(),
 }));
 
 import { prisma } from "~/lib/db.server";
-import { getActiveCoreCycleTermIds, getAdminUserIdsFromEnv, isCore } from "~/lib/roles";
+import { getCoreAccessTermIds, getAdminUserIdsFromEnv, isCore } from "~/lib/roles";
 import {
   coreMemberIds,
   createMilestone,
@@ -67,7 +67,7 @@ const periodInput = {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(getAdminUserIdsFromEnv).mockReturnValue([]);
-  vi.mocked(getActiveCoreCycleTermIds).mockResolvedValue([]);
+  vi.mocked(getCoreAccessTermIds).mockResolvedValue([]);
   vi.mocked(isCore).mockResolvedValue(true);
 });
 
@@ -103,7 +103,7 @@ describe("core members", () => {
   it("unions env admins, admin memberships and active core assignments", async () => {
     vi.mocked(getAdminUserIdsFromEnv).mockReturnValue(["env"]);
     m.adminMembership.findMany.mockResolvedValue([{ userId: "admin" }, { userId: "env" }]);
-    vi.mocked(getActiveCoreCycleTermIds).mockResolvedValue(["t"]);
+    vi.mocked(getCoreAccessTermIds).mockResolvedValue(["t"]);
     m.coreAssignment.findMany.mockResolvedValue([{ userId: "core" }]);
     expect((await coreMemberIds()).sort()).toEqual(["admin", "core", "env"]);
     expect(m.coreAssignment.findMany.mock.calls[0][0].where).toEqual({ termId: { in: ["t"] } });
