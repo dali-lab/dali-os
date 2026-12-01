@@ -10,7 +10,7 @@ export function ConfirmBurst() {
       <div className="absolute left-3.5 top-[14px] h-2.5 w-3 rotate-[20deg] bg-accent-yellow-light" />
       <div className="absolute left-[66px] top-2.5 h-2 w-2 rounded-full bg-accent-teal-light" />
       <div className="absolute left-0 top-11 h-11 w-11 bg-accent-teal" />
-      <div className="absolute left-11 top-11 flex h-11 w-11 items-center justify-center rounded-tr-[22px] bg-navy text-white">
+      <div className="absolute left-11 top-11 flex h-11 w-11 items-center justify-center rounded-tr-[22px] bg-guest-pick text-guest-on-pick">
         <Check className="h-4 w-4" strokeWidth={3} />
       </div>
       <div className="absolute left-[88px] top-11 h-11 w-11 rounded-b-[22px] bg-accent-yellow" />
@@ -43,7 +43,7 @@ export function ConfirmedStep({
     <>
       <div className="flex flex-col gap-6 md:pt-6">
         <ConfirmBurst />
-        <h2 className="font-heading text-[40px] font-bold leading-[44px] tracking-[-0.01em] text-navy">
+        <h2 className="font-heading text-[40px] font-bold leading-[44px] tracking-[-0.01em] text-guest-ink">
           You&apos;re booked with {hostFirstName}
         </h2>
         <p className="max-w-[520px] font-os text-base leading-[26px] text-os-grey">
@@ -57,7 +57,7 @@ export function ConfirmedStep({
             href={calendarUrl}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex h-[42px] items-center rounded-lg bg-navy px-[18px] font-os text-sm font-bold text-white"
+            className="inline-flex h-[42px] items-center rounded-lg bg-guest-pick px-[18px] font-os text-sm font-bold text-guest-on-pick"
           >
             Add to calendar
           </a>
@@ -65,7 +65,7 @@ export function ConfirmedStep({
             <>
               <Link
                 to={`/book/manage/${manageToken}`}
-                className="inline-flex h-[42px] items-center rounded-lg border border-os-container px-[18px] font-os text-sm font-bold text-navy"
+                className="inline-flex h-[42px] items-center rounded-lg border border-os-container px-[18px] font-os text-sm font-bold text-guest-ink"
               >
                 Reschedule
               </Link>

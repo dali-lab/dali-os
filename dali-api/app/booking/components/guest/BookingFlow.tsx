@@ -191,14 +191,14 @@ export function BookingFlow({
               <button
                 type="button"
                 onClick={() => setMonthOpen((v) => !v)}
-                className="w-fit font-os text-sm font-bold text-navy md:hidden"
+                className="w-fit font-os text-sm font-bold text-guest-link md:hidden"
               >
                 {monthOpen ? "Days" : "Month"}
               </button>
             </div>
             <div className="flex flex-col gap-2.5 md:w-[340px] md:shrink-0">
               {availability.activeDay ? (
-                <h3 className="font-heading text-[22px] font-bold leading-7 text-navy">{dayHeading(availability.activeDay)}</h3>
+                <h3 className="font-heading text-[22px] font-bold leading-7 text-guest-ink">{dayHeading(availability.activeDay)}</h3>
               ) : null}
               <TimezoneBar timezone={timezone} onChange={setTimezone} />
               {!availability.ready ? (
@@ -211,7 +211,7 @@ export function BookingFlow({
                   Open times could not be loaded. Reloading the page usually fixes this.
                 </p>
               ) : null}
-              <ul className="flex flex-col gap-2.5">
+              <ul data-testid="slot-list" className="flex flex-col gap-2.5 md:max-h-[308px] md:overflow-y-auto md:pr-1">
                 {daySlots.map((slot: Slot) => (
                   <li key={slot.start}>
                     <SlotRow
@@ -237,7 +237,7 @@ export function BookingFlow({
               ) : viewer.signedIn ? null : (
                 <>
                   DALI members who{" "}
-                  <a href={signInHref} className="font-bold text-navy">
+                  <a href={signInHref} className="font-bold text-guest-link">
                     sign in
                   </a>{" "}
                   can book without an email code.
@@ -246,9 +246,9 @@ export function BookingFlow({
             }
           />
           {selected ? (
-            <div className="fixed inset-x-0 bottom-0 z-20 flex items-center justify-between gap-3 border-t border-os-well bg-white px-5 py-3.5 md:hidden">
+            <div className="fixed inset-x-0 bottom-0 z-20 flex items-center justify-between gap-3 border-t border-os-well bg-guest-bg px-5 py-3.5 md:hidden">
               <div className="flex flex-col">
-                <span className="font-os text-sm font-bold text-navy">{formatShort(selected.start, timezone)}</span>
+                <span className="font-os text-sm font-bold text-guest-ink">{formatShort(selected.start, timezone)}</span>
                 <span className="font-os text-xs text-os-grey">
                   {duration} min, {zone}
                 </span>

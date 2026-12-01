@@ -109,7 +109,7 @@ export function ManageBooking({ token, initial }: { token: string; initial: Mana
               : `The ${booking.link.title} booking with ${host} is no longer on the calendar.`
           }
         />
-        <a href={`/book/${booking.link.host.handle ?? booking.link.host.id}`} className="w-fit font-os text-sm font-bold text-navy">
+        <a href={`/book/${booking.link.host.handle ?? booking.link.host.id}`} className="w-fit font-os text-sm font-bold text-guest-link">
           {host}&apos;s booking page
         </a>
       </div>,
@@ -129,7 +129,7 @@ export function ManageBooking({ token, initial }: { token: string; initial: Mana
         sub={`${when}. Moving or cancelling it updates the calendar invite for you and ${host}.`}
       />
       {outcome === "moved" ? (
-        <p role="status" className="rounded-xl bg-accent-teal-light/40 px-4 py-3 font-os text-sm font-bold text-dali-teal-dark">
+        <p role="status" className="rounded-xl bg-guest-open px-4 py-3 font-os text-sm font-bold text-guest-open-ink">
           The booking moved. A new calendar invite was sent to you and {host}.
         </p>
       ) : null}
@@ -166,7 +166,7 @@ export function ManageBooking({ token, initial }: { token: string; initial: Mana
                 <button
                   type="button"
                   onClick={() => setMonthOpen(true)}
-                  className="flex h-[60px] shrink-0 items-center rounded-lg border border-os-container px-4 font-os text-[13px] font-bold text-navy"
+                  className="flex h-[60px] shrink-0 items-center rounded-lg border border-os-container px-4 font-os text-[13px] font-bold text-guest-ink"
                 >
                   Month
                 </button>
@@ -186,8 +186,8 @@ export function ManageBooking({ token, initial }: { token: string; initial: Mana
                     chip.current
                       ? "border-dashed border-os-container font-normal text-os-muted"
                       : chip.start === picked
-                        ? "border-navy bg-navy text-white"
-                        : "border-os-container text-navy hover:border-os-container-hi",
+                        ? "border-guest-pick bg-guest-pick text-guest-on-pick"
+                        : "border-os-container text-guest-ink hover:border-os-container-hi",
                   )}
                 >
                   {formatTime(chip.start, timezone)}
@@ -217,7 +217,7 @@ export function ManageBooking({ token, initial }: { token: string; initial: Mana
             value={note}
             maxLength={500}
             onChange={(e) => setNote(e.target.value)}
-            className="h-11 rounded-lg border border-os-container bg-white px-3.5 font-os text-sm outline-none placeholder:text-os-muted focus:border-navy"
+            className="h-11 rounded-lg border border-os-container bg-guest-bg px-3.5 font-os text-sm text-os-fg outline-none placeholder:text-os-muted focus:border-guest-pick"
           />
           <button
             type="button"

@@ -9,16 +9,11 @@ import { ArtTiles } from "./ArtTiles";
 export type TimeCard = { primary: string; secondary: string };
 
 export function HostAvatar({ name, photoUrl }: { name: string; photoUrl: string | null }) {
-  return (
-    <div className="relative h-12 w-12 shrink-0">
-      <div className="absolute left-1.5 top-1.5 h-11 w-11 rounded-br-[22px] bg-accent-yellow" />
-      {photoUrl ? (
-        <img src={photoUrl} alt="" className="absolute left-0 top-0 h-11 w-11 rounded-full object-cover" />
-      ) : (
-        <div className="absolute left-0 top-0 flex h-11 w-11 items-center justify-center rounded-full bg-accent-coral-light font-heading text-[17px] font-bold text-navy-deep">
-          {initials(name)}
-        </div>
-      )}
+  return photoUrl ? (
+    <img src={photoUrl} alt="" className="h-11 w-11 shrink-0 rounded-full object-cover" />
+  ) : (
+    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent-coral-light font-heading text-[17px] font-bold text-navy-deep">
+      {initials(name)}
     </div>
   );
 }
@@ -45,7 +40,7 @@ export function HostPanel({
   const art = linkArt(link.id, link.artSalt);
   return (
     <aside
-      className="relative overflow-hidden bg-navy px-5 pb-16 pt-6 text-white md:sticky md:top-0 md:flex md:h-screen md:w-[420px] md:shrink-0 md:flex-col md:justify-between md:px-14 md:pb-0 md:pt-14"
+      className="relative overflow-hidden bg-navy px-5 [--color-border:rgb(255_255_255/35%)] pb-16 pt-6 text-white md:sticky md:top-0 md:flex md:h-screen md:w-[420px] md:shrink-0 md:flex-col md:justify-between md:px-14 md:pb-0 md:pt-14"
       data-testid="host-panel"
     >
       <div className="flex flex-col gap-5 md:gap-8">
@@ -142,7 +137,7 @@ export function GuestShell({
 }) {
   const art = linkArt(link.id, link.artSalt);
   return (
-    <div className="guest-page light relative min-h-screen bg-white font-os text-os-fg md:flex">
+    <div className="guest-page relative min-h-screen bg-guest-bg font-os text-os-fg md:flex">
       <HostPanel link={link} chips={chips} timeCard={timeCard} hideWhere={hideWhere} />
       <ArtTiles
         tiles={art.corner}
@@ -150,7 +145,7 @@ export function GuestShell({
         rows={CORNER_SIZE}
         className="!absolute right-0 top-0 hidden md:block"
       />
-      <main className="relative z-10 -mt-6 flex min-h-[60vh] flex-1 flex-col rounded-t-[28px] bg-white px-5 pb-28 pt-6 md:mt-0 md:min-h-screen md:rounded-none md:px-[88px] md:pb-10 md:pt-[72px]">
+      <main className="relative z-10 -mt-6 flex min-h-[60vh] flex-1 flex-col rounded-t-[28px] bg-guest-bg px-5 pb-28 pt-6 md:mt-0 md:min-h-screen md:rounded-none md:px-[88px] md:pb-10 md:pt-[72px]">
         {children}
       </main>
     </div>
@@ -169,7 +164,7 @@ export function GuestFooter({ left, right }: { left?: ReactNode; right?: ReactNo
 export function GuestHeading({ title, sub }: { title: string; sub?: ReactNode }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <h2 className="font-heading text-[28px] font-bold leading-[34px] text-navy">{title}</h2>
+      <h2 className="font-heading text-[28px] font-bold leading-[34px] text-guest-ink">{title}</h2>
       {sub ? <p className="font-os text-sm leading-5 text-os-grey">{sub}</p> : null}
     </div>
   );

@@ -69,7 +69,7 @@ export function CodeBoxes({
           onPaste={onPaste}
           onFocus={(e) => e.target.select()}
           className={cn(
-            "h-[52px] w-11 rounded-lg border bg-white text-center font-os text-[22px] font-bold text-navy outline-none focus:border-2 focus:border-navy",
+            "h-[52px] w-11 rounded-lg border bg-guest-bg text-center font-os text-[22px] font-bold text-guest-ink outline-none focus:border-2 focus:border-guest-pick",
             invalid ? "border-os-red" : "border-os-container",
           )}
         />
