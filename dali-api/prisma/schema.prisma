@@ -168,6 +168,7 @@ model User {
   outsideOfWork       String?
   // Set when an alumnus finishes the first-login profile flow (alumni-onboarding).
   alumniOnboardedAt   DateTime?
+  alumniOnboardingStep String?
   linkedinUrl         String?
   // The member's current resume (PDF). Private: the member and admins only,
   // served through /api/members/:id/resume, never api/upload/url.
@@ -2411,6 +2412,7 @@ model PixelAvatar {
   // Quest steps that confirm existing data (name, email, DALI history, the
   // open-to toggles) rather than filling a column; the step keys land here.
   confirmedFields  String[]  @default([])
+  skippedFields    String[]  @default([])
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 }

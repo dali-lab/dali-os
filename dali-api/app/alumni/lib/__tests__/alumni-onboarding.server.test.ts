@@ -1,13 +1,30 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/roles", () => ({ getUserRoles: (...a: unknown[]) => mockRoles(...a) }));
+vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: (...a: unknown[]) => mockFlag(...a) }));
+vi.mock("~/lib/auth", () => ({
+  requireAuth: (...a: unknown[]) => mockRequireAuth(...a),
+  isImpersonating: (...a: unknown[]) => mockImpersonating(...a),
+  impersonationAllowsWrites: () => mockWrites(),
+}));
+const mockQuestState = vi.hoisted(() => vi.fn());
+vi.mock("~/alumni/lib/alumni-game.server", async (orig) => ({
+  ...(await orig<typeof import("~/alumni/lib/alumni-game.server")>()),
+  loadQuestState: (...a: unknown[]) => mockQuestState(...a),
+}));
 vi.mock("~/lib/photo", () => ({ resolvePhotoUrl: vi.fn(async (v: string | null) => v) }));
 vi.mock("~/members/lib/profile-update.server", () => ({ updateProfileFields: vi.fn() }));
 
 import { mockedPrisma } from "~/test-utils/prisma";
 import { updateProfileFields } from "~/members/lib/profile-update.server";
 import {
-  alumniInviteFor,
+  advanceOnboardingStep,
+  alumniLandingFor,
+  backToStart,
+  choosePath,
+  loadOnboardingProgress,
+  markLabStepIfUnset,
   finishOnboarding,
   loadOnboarding,
   saveAbout,
@@ -23,25 +40,127 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-describe("alumniInviteFor", () => {
-  it("never invites someone who is not an alumnus", async () => {
-    expect(await alumniInviteFor("u1", false)).toBeNull();
+const mockRoles = vi.hoisted(() => vi.fn());
+const mockFlag = vi.hoisted(() => vi.fn());
+const mockRequireAuth = vi.hoisted(() => vi.fn());
+const mockImpersonating = vi.hoisted(() => vi.fn());
+const mockWrites = vi.hoisted(() => vi.fn());
+
+const requestFor = () => new Request("https://os.example/login");
+
+describe("alumniLandingFor", () => {
+  beforeEach(() => {
+    mockRoles.mockResolvedValue({ isAlumni: true });
+    mockFlag.mockResolvedValue(true);
+    mockRequireAuth.mockResolvedValue({ ok: false });
+    mockImpersonating.mockReturnValue(false);
+    mockWrites.mockReturnValue(false);
+    db.user.findUnique.mockResolvedValue({ alumniOnboardedAt: null } as never);
+  });
+
+  it("sends an un-onboarded alum to onboarding with the requested page as next", async () => {
+    expect(await alumniLandingFor("u1", "/projects?x=1", requestFor())).toBe(
+      "/alumni/onboarding?next=%2Fprojects%3Fx%3D1",
+    );
+    expect(mockFlag).toHaveBeenCalledWith("alumni-onboarding-v5", "u1", { isAlumni: true }, expect.any(Request));
+  });
+
+  it("reads onboarding state fresh from the user row", async () => {
+    await alumniLandingFor("u1", "/", requestFor());
+    expect(db.user.findUnique).toHaveBeenCalledWith({ where: { id: "u1" }, select: { alumniOnboardedAt: true } });
+  });
+
+  it("lands on the requested page when the flag is off", async () => {
+    mockFlag.mockResolvedValue(false);
+    expect(await alumniLandingFor("u1", "/projects", requestFor())).toBe("/projects");
+  });
+
+  it("lands on the requested page for someone who is not an alum, including Core and Admin alumni", async () => {
+    mockRoles.mockResolvedValue({ isAlumni: false });
+    expect(await alumniLandingFor("u1", "/projects", requestFor())).toBe("/projects");
     expect(db.user.findUnique).not.toHaveBeenCalled();
   });
 
-  it("offers both paths to an alumnus who has not onboarded", async () => {
-    db.user.findUnique.mockResolvedValue({ alumniOnboardedAt: null } as never);
-    expect(await alumniInviteFor("u1", true)).toBe("choice");
-  });
-
-  it("stops inviting once they have finished", async () => {
+  it("lands on the requested page once onboarded", async () => {
     db.user.findUnique.mockResolvedValue({ alumniOnboardedAt: new Date() } as never);
-    expect(await alumniInviteFor("u1", true)).toBeNull();
+    expect(await alumniLandingFor("u1", "/projects", requestFor())).toBe("/projects");
   });
 
-  it("does not invite a user with no row", async () => {
+  it("lands on the requested page when the user row is missing", async () => {
     db.user.findUnique.mockResolvedValue(null);
-    expect(await alumniInviteFor("u1", true)).toBeNull();
+    expect(await alumniLandingFor("u1", "/projects", requestFor())).toBe("/projects");
+  });
+
+  it("skips onboarding while impersonating without write access", async () => {
+    mockRequireAuth.mockResolvedValue({ ok: true });
+    mockImpersonating.mockReturnValue(true);
+    expect(await alumniLandingFor("u1", "/projects", requestFor())).toBe("/projects");
+  });
+
+  it("still opens onboarding when impersonating with write access", async () => {
+    mockRequireAuth.mockResolvedValue({ ok: true });
+    mockImpersonating.mockReturnValue(true);
+    mockWrites.mockReturnValue(true);
+    expect(await alumniLandingFor("u1", "/projects", requestFor())).toBe("/alumni/onboarding?next=%2Fprojects");
+  });
+
+  it("replaces an unsafe requested path with home", async () => {
+    expect(await alumniLandingFor("u1", "//evil.example", requestFor())).toBe("/alumni/onboarding?next=%2F");
+    expect(await alumniLandingFor("u1", "https://evil.example", requestFor())).toBe("/alumni/onboarding?next=%2F");
+  });
+
+  it("does not nest onboarding inside itself", async () => {
+    expect(await alumniLandingFor("u1", "/alumni/onboarding?next=%2F", requestFor())).toBe("/alumni/onboarding?next=%2F");
+  });
+});
+
+describe("step tracking", () => {
+  it("advances only forward from the earlier steps, a saved lab step or nothing", async () => {
+    await advanceOnboardingStep("u1", "about");
+    expect(db.user.updateMany).toHaveBeenCalledWith({
+      where: {
+        id: "u1",
+        OR: [{ alumniOnboardingStep: null }, { alumniOnboardingStep: { in: ["lab", "email", "details"] } }],
+      },
+      data: { alumniOnboardingStep: "about" },
+    });
+  });
+
+  it("never matches a later step when advancing to details", async () => {
+    await advanceOnboardingStep("u1", "details");
+    const where = db.user.updateMany.mock.calls[0]![0]!.where as { OR: { alumniOnboardingStep: unknown }[] };
+    expect(where.OR[1]).toEqual({ alumniOnboardingStep: { in: ["lab", "email"] } });
+  });
+
+  it("choosing the form advances to email, and choosing the lab overwrites", async () => {
+    await choosePath("u1", "form");
+    expect(db.user.updateMany.mock.calls[0]![0]!.data).toEqual({ alumniOnboardingStep: "email" });
+    await choosePath("u1", "lab");
+    expect(db.user.updateMany).toHaveBeenLastCalledWith({
+      where: { id: "u1", alumniOnboardedAt: null },
+      data: { alumniOnboardingStep: "lab" },
+    });
+  });
+
+  it("clears the step on back to start", async () => {
+    await backToStart("u1");
+    expect(db.user.updateMany).toHaveBeenCalledWith({ where: { id: "u1" }, data: { alumniOnboardingStep: null } });
+  });
+
+  it("marks the lab step only when nothing is saved", async () => {
+    await markLabStepIfUnset("u1");
+    expect(db.user.updateMany).toHaveBeenCalledWith({
+      where: { id: "u1", alumniOnboardingStep: null, alumniOnboardedAt: null },
+      data: { alumniOnboardingStep: "lab" },
+    });
+  });
+
+  it("returns the saved step and quest progress, dropping unknown steps", async () => {
+    mockQuestState.mockResolvedValue({ profile: { name: "Ada", email: null } });
+    db.user.findUnique.mockResolvedValue({ alumniOnboardingStep: "about" } as never);
+    expect(await loadOnboardingProgress("u1")).toEqual({ step: "about", labAnswered: 1, labTotal: 18 });
+    db.user.findUnique.mockResolvedValue({ alumniOnboardingStep: "bogus" } as never);
+    expect((await loadOnboardingProgress("u1")).step).toBeNull();
   });
 });
 

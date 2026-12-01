@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { Link, redirect, useLoaderData } from "react-router";
+import { Link, redirect, useLoaderData, useNavigate } from "react-router";
 import type { Route } from "./+types/alumni.welcome";
 import { requireAuth } from "~/lib/auth";
-import { redirectToLogin } from "~/lib/login-next";
+import { pickSafeLoginNext, redirectToLogin } from "~/lib/login-next";
+import { onboardingExitPath, withNext } from "~/alumni/lib/alumni-onboarding";
 import { prisma } from "~/lib/db.server";
 import { readOnlyRoles } from "~/lib/read-only-roles.server";
 import { AvatarCreator } from "~/components/alumni-game/AvatarCreator";
@@ -24,37 +25,13 @@ export async function loader({ request }: Route.LoaderArgs) {
     where: { userId },
     select: { skinTone: true, eyeColor: true, hairColor: true, hairstyle: true },
   });
-  return {
-    avatar: avatar && isAvatarConfig(avatar) ? avatar : null,
-    formPath: "/alumni/onboarding",
-  };
-}
-
-function PixelArrow({ color, delay }: { color: string; delay: number }) {
-  return (
-    <svg
-      className="ag-arrow"
-      style={{ animationDelay: `${delay}ms` }}
-      viewBox="0 0 7 7"
-      width="26"
-      height="26"
-      shapeRendering="crispEdges"
-    >
-      <g fill={color}>
-        <rect x="2" y="0" width="3" height="3" />
-        <rect x="0" y="3" width="7" height="1" />
-        <rect x="1" y="4" width="5" height="1" />
-        <rect x="2" y="5" width="3" height="1" />
-        <rect x="3" y="6" width="1" height="1" />
-      </g>
-    </svg>
-  );
+  const next = pickSafeLoginNext(new URL(request.url).searchParams.get("next"));
+  return { avatar: avatar && isAvatarConfig(avatar) ? avatar : null, next };
 }
 
 export default function AlumniWelcome() {
-  const { avatar, formPath } = useLoaderData<typeof loader>();
-  const [step, setStep] = useState<"create" | "choice">(avatar ? "choice" : "create");
-  const [saved, setSaved] = useState<AvatarConfig | null>(avatar);
+  const { avatar, next } = useLoaderData<typeof loader>();
+  const navigate = useNavigate();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -72,8 +49,7 @@ export default function AlumniWelcome() {
         setError(data?.error ?? "Couldn't save your avatar. Try again?");
         return;
       }
-      setSaved(config);
-      setStep("choice");
+      navigate(withNext("/alumni/lab", next));
     } catch {
       setError("Couldn't save your avatar. Try again?");
     } finally {
@@ -85,45 +61,11 @@ export default function AlumniWelcome() {
     <main className="ag-page">
       <DaliTiles corner="tr" />
       <DaliTiles corner="bl" />
-      <Link to="/" className="ag-exit">
+      <Link to={onboardingExitPath(next)} className="ag-exit">
         Finish later <span aria-hidden>✕</span>
       </Link>
-      {step === "create" ? (
-        <>
-          <h1>Make your pixel self</h1>
-          <AvatarCreator initial={saved} assets={AVATAR_ASSETS} saving={saving} error={error} onSave={save} />
-        </>
-      ) : (
-        <>
-          <h1>Next up: your profile</h1>
-          <p className="ag-page-sub">
-            The form is the quick way. The lab quest takes a little longer, but it's a lot more
-            fun, and Tim is waiting for you.
-          </p>
-          <div className="ag-door-row">
-            <div className="ag-door-wrap">
-              <div className="ag-arrow-row" aria-hidden>
-                <PixelArrow color="#E45768" delay={0} />
-                <PixelArrow color="#FFCF88" delay={160} />
-                <PixelArrow color="#0C4876" delay={320} />
-              </div>
-              <Link to="/alumni/lab" className="ag-door ag-door--teal ag-door--lab">
-                <strong>Enter the lab</strong>
-                <span>Walk around a pixel DALI lab and take Tim's onboarding quest</span>
-                <em className="ag-door-time">~5 min</em>
-              </Link>
-            </div>
-            <Link to={formPath} className="ag-door ag-door--muted">
-              <strong>Fill in my profile</strong>
-              <span>The classic way, three short steps</span>
-              <em className="ag-door-time">&lt;2 min</em>
-            </Link>
-          </div>
-          <button type="button" className="ag-door ag-door--ghost" onClick={() => setStep("create")}>
-            <span>← Back to my avatar</span>
-          </button>
-        </>
-      )}
+      <h1>Make your pixel self</h1>
+      <AvatarCreator initial={avatar} assets={AVATAR_ASSETS} saving={saving} error={error} onSave={save} />
     </main>
   );
 }

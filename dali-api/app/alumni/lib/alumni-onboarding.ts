@@ -1,10 +1,39 @@
 import { AUTH_TILES, type AuthTile } from "~/components/auth/auth-tiles";
 
-export type AlumniInvite = "choice";
+export const FORM_STEPS = ["email", "details", "about", "openTo"] as const;
+export type FormStep = (typeof FORM_STEPS)[number];
+export type OnboardingStep = FormStep | "lab";
+
+export function isOnboardingStep(value: unknown): value is OnboardingStep {
+  return value === "lab" || (FORM_STEPS as readonly unknown[]).includes(value);
+}
 
 export const ONBOARDING_STEPS = 3;
 export const WALL_SIZE = 18;
-export const WALL_FILLED_BY_STEP = [8, 13, 18] as const;
+
+export const ONBOARDING_SCREENS = ["start", "email", "details", "about", "openTo", "done"] as const;
+export type OnboardingScreen = (typeof ONBOARDING_SCREENS)[number];
+
+export const WALL_FILLED_BY_SCREEN: Record<OnboardingScreen, number> = {
+  start: 0,
+  email: 0,
+  details: 6,
+  about: 12,
+  openTo: 15,
+  done: WALL_SIZE,
+};
+
+export function screenForStep(step: OnboardingStep | null): OnboardingScreen {
+  return step === null || step === "lab" ? "start" : step;
+}
+
+export function onboardingExitPath(next: string | null | undefined): string {
+  return next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\") ? next : "/";
+}
+
+export function withNext(path: string, next: string | null | undefined): string {
+  return next ? `${path}?next=${encodeURIComponent(next)}` : path;
+}
 
 const WALL_EXCLUDED = new Set(["t1", "t3", "t18"]);
 
@@ -17,8 +46,8 @@ const WALL_ORDER = [
 
 export const WALL_FILL_ORDER: AuthTile[] = WALL_ORDER.map((id) => WALL_TILES.find((t) => t.id === id)!);
 
-export function wallFilledForStep(step: number): number {
-  return WALL_FILLED_BY_STEP[Math.min(Math.max(step, 1), ONBOARDING_STEPS) - 1];
+export function wallFilledForScreen(screen: OnboardingScreen): number {
+  return WALL_FILLED_BY_SCREEN[screen];
 }
 
 const BLOCK_CHOICES = AUTH_TILES.filter((t) => t.motif !== "solid" && t.motif !== "loose");

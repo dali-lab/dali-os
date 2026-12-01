@@ -111,3 +111,11 @@ describe("login next cookie", () => {
     expect(cookie).toContain("Max-Age=0");
   });
 });
+
+describe("loginLandingUrl", () => {
+  it("routes through /login so the server picks the landing, keeping next", async () => {
+    const { loginLandingUrl } = await import("../login-next");
+    expect(loginLandingUrl(null)).toBe("/login");
+    expect(loginLandingUrl("/projects?x=1")).toBe("/login?next=%2Fprojects%3Fx%3D1");
+  });
+});
