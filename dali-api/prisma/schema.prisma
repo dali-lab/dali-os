@@ -294,6 +294,7 @@ model User {
   createdTasks               Task[]               @relation("TaskCreatedBy")
   taskAssignees              TaskAssignee[]
   taskComments               TaskComment[]
+  storyComments              StoryComment[]        @relation("StoryCommentAuthor")
   taskViews                  TaskView[]
   projectDomainScopesUpdated ProjectDomainScope[] @relation("ProjectDomainScopeUpdatedBy")
 
@@ -3074,6 +3075,7 @@ model ScheduledMeeting {
   meetingTypeLabel String?
   projectId        String?
   project          Project?     @relation(fields: [projectId], references: [id])
+  sprintBoards     Project[]    @relation("ProjectSprintMeeting")
   // One note doc per occurrence (keyed by Page.meetingOccurrenceStart), so a
   // recurring series gets a fresh doc each week rather than one shared doc.
   notePages        Page[]       @relation("MeetingNotePage")
@@ -4005,6 +4007,7 @@ model CoreMilestone {
   notes     String?
   // Order within its week and kind; ties fall back to createdAt.
   position  Int               @default(0)
+  showOnProjects Boolean       @default(false)
   createdAt DateTime          @default(now())
   updatedAt DateTime          @updatedAt
 
@@ -4139,6 +4142,9 @@ model Project {
   termCount      Int           @default(1)
   status         ProjectStatus @default(Active)
   kind           ProjectKind   @default(Standard)
+  sprintAnchor    SprintAnchor @default(Monday)
+  sprintWeekday   Int?
+  sprintMeetingId String?
 
   // Core-only opt-out: hides the Record button and all three "Record this
   // meeting?" prompts for this project's meetings.
@@ -4267,6 +4273,7 @@ model Project {
   budgetNotes       BudgetNote[]
   chartStrings      ProjectChartString[]
   scheduledMeetings ScheduledMeeting[]
+  sprintMeeting     ScheduledMeeting?  @relation("ProjectSprintMeeting", fields: [sprintMeetingId], references: [id], onDelete: SetNull)
   timeEntries       TimeEntry[]
   // The curated public face of this project, if it has one. Absent until
   // someone opens the project's Public view.
@@ -4439,6 +4446,14 @@ model ProjectDomainScope {
 enum ProjectKind {
   Standard
   CoreBoard
+  EducationBoard
+}
+
+enum SprintAnchor {
+  Monday
+  Weekday
+  Meeting
+  None
 }
 
 enum ProjectStatus {
@@ -4511,6 +4526,7 @@ model Epic {
   // Description as collab doc — Notion-style rich content.
   descriptionDocId String?
   status           EpicStatus @default(Open)
+  statusOverride   TaskStatus?
   // Explicit timeline span. Nullable: an epic may be created before its
   // dates are known. When null, the timeline falls back to the min/max of
   // its stories' (and their tasks') dates (see buildTimelineEpics).
@@ -4566,7 +4582,10 @@ model UserStory {
   title    String
   notes    String?
   status   UserStoryStatus @default(Todo)
+  statusOverride TaskStatus?
   position Int             @default(0)
+  // JSON shape: [{ "text": "...", "done": false }], same as Task.checklist
+  checklist Json?
 
   // Timeline span. Nullable: stories predate the timeline and are created
   // before their dates are known. The timeline falls back to the min/max of
@@ -4582,8 +4601,9 @@ model UserStory {
   category           String?
   priority           StoryPriority?
 
-  epic  Epic   @relation(fields: [epicId], references: [id])
-  tasks Task[]
+  epic     Epic           @relation(fields: [epicId], references: [id])
+  tasks    Task[]
+  comments StoryComment[]
 
   // Timeline dependency edges (a two-sided "must finish before" shape).
   // `dependencies` are rows where this story is the dependent (stories it
@@ -4595,6 +4615,19 @@ model UserStory {
   updatedAt DateTime @updatedAt
 
   @@index([epicId])
+}
+
+model StoryComment {
+  id        String   @id @default(cuid())
+  storyId   String
+  authorId  String
+  body      String
+  createdAt DateTime @default(now())
+
+  story  UserStory @relation(fields: [storyId], references: [id], onDelete: Cascade)
+  author User      @relation("StoryCommentAuthor", fields: [authorId], references: [id])
+
+  @@index([storyId, createdAt])
 }
 
 // Directed edge: `story` waits on `dependsOnStory`. Both sides are same-epic's
@@ -4658,6 +4691,16 @@ model Task {
   // moment (channels per their preferences; TaskReminder is the idempotency
   // ledger). Null = no reminders fire.
   dueAt            DateTime?
+  // First day of the board sprint the task is planned in. Null = Backlog or
+  // unplanned. Boards can have irregular sprints, so this is a date, not an index.
+  sprintStartsOn   DateTime? @db.Date
+  carryCount       Int       @default(0)
+  carriedAt        DateTime?
+  // Set by the Task_completed_at trigger when status becomes Done.
+  completedAt      DateTime?
+  // True when dueAt came from the sprint default and moves with the task.
+  dueAtDefault     Boolean   @default(false)
+  offeringId       String?
 
   // Optional domain label (Design, Dev, etc.) — shown as a chip on the card
   // and editable in the task modal. Independent of who's assigned so the
@@ -4703,6 +4746,7 @@ model Task {
   story           UserStory?        @relation(fields: [storyId], references: [id])
   domain          Domain?           @relation(fields: [domainId], references: [id])
   sourceRecording MeetingRecording? @relation(fields: [sourceRecordingId], references: [id], onDelete: SetNull)
+  offering        EducationOffering? @relation(fields: [offeringId], references: [id], onDelete: SetNull)
   assignees       TaskAssignee[]
   comments        TaskComment[]
   reminders       TaskReminder[]
@@ -4725,6 +4769,8 @@ model Task {
   @@index([epicId])
   @@index([storyId])
   @@index([sourceRecordingId])
+  @@index([projectId, status, sprintStartsOn])
+  @@index([offeringId])
 }
 
 // Directed edge: `task` waits on `dependsOnTask`. Both sides belong to the
@@ -4920,6 +4966,7 @@ model EducationOffering {
   discussionPosts      EducationDiscussionPost[]
   formBindings         EducationFormBinding[]
   formSubmissions      FormSubmission[]
+  tasks                Task[]
 
   createdAt DateTime @default(now())
 }

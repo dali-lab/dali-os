@@ -19,7 +19,7 @@ const m = vi.hoisted(() => {
     updateMilestone: vi.fn(),
     moveMilestone: vi.fn(),
     deleteMilestone: vi.fn(),
-    fillTermFromLastYear: vi.fn(),
+    fillTermFromPreviousTerm: vi.fn(),
   };
 });
 vi.mock("~/lib/auth", () => ({ requireAuth: m.requireAuth }));
@@ -34,7 +34,7 @@ vi.mock("~/core/lib/milestones.server", () => ({
   updateMilestone: m.updateMilestone,
   moveMilestone: m.moveMilestone,
   deleteMilestone: m.deleteMilestone,
-  fillTermFromLastYear: m.fillTermFromLastYear,
+  fillTermFromPreviousTerm: m.fillTermFromPreviousTerm,
 }));
 vi.mock("~/core/components/milestones/MilestonesPage", () => ({ MilestonesPage: () => null }));
 
@@ -119,6 +119,6 @@ describe("milestones action", () => {
     await runAction({ intent: "fill", termId: "t1" });
     expect(m.deleteMilestone).toHaveBeenCalledWith("a", expect.anything());
     expect(m.moveMilestone).toHaveBeenCalledWith({ intent: "move", id: "a", toWeek: 4, toPosition: 1 }, expect.anything());
-    expect(m.fillTermFromLastYear).toHaveBeenCalledWith("t1", expect.anything());
+    expect(m.fillTermFromPreviousTerm).toHaveBeenCalledWith("t1", expect.anything());
   });
 });

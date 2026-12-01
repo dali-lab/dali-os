@@ -8,13 +8,14 @@ type Row = {
   title: string;
   notes: string | null;
   position: number;
+  showOnProjects?: boolean;
   createdAt: number;
   owners: string[];
 };
 
 const s = vi.hoisted(() => ({
   rows: [] as Row[],
-  terms: [] as { id: string; code: string; year: number; season: string }[],
+  terms: [] as { id: string; code: string; year: number; season: string; sortKey: number }[],
   coreIds: new Set<string>(),
   seq: 0,
   audit: vi.fn(),
@@ -55,6 +56,7 @@ const coreMilestone = {
       title: data.title,
       notes: data.notes ?? null,
       position: data.position,
+      showOnProjects: data.showOnProjects ?? false,
       createdAt: s.seq,
       owners: (data.owners?.create ?? []).map((o: { userId: string }) => o.userId),
     };
@@ -63,7 +65,7 @@ const coreMilestone = {
   }),
   update: vi.fn(async ({ where, data }: { where: { id: string }; data: Record<string, any> }) => {
     const r = s.rows.find((x) => x.id === where.id)!;
-    for (const k of ["title", "notes", "position", "week", "kind"]) if (k in data) (r as any)[k] = data[k];
+    for (const k of ["title", "notes", "position", "week", "kind", "showOnProjects"]) if (k in data) (r as any)[k] = data[k];
     if (data.owners?.create) r.owners = data.owners.create.map((o: { userId: string }) => o.userId);
     return present(r);
   }),
@@ -82,8 +84,8 @@ const prisma = {
   },
   term: {
     findUnique: vi.fn(async ({ where }: { where: { id: string } }) => s.terms.find((t) => t.id === where.id) ?? null),
-    findMany: vi.fn(async ({ where }: { where: { season: string; year: number } }) =>
-      s.terms.filter((t) => t.season === where.season && t.year === where.year),
+    findMany: vi.fn(async ({ where }: { where: { sortKey: { lt: number } } }) =>
+      s.terms.filter((t) => t.sortKey < where.sortKey.lt),
     ),
   },
   coreAssignment: {
@@ -106,7 +108,9 @@ import {
   MilestoneError,
   createMilestone,
   deleteMilestone,
-  fillTermFromLastYear,
+  fillTermFromPreviousTerm,
+  getTermMilestones,
+  listShowOnProjectsMilestones,
   moveMilestone,
   updateMilestone,
 } from "~/core/lib/milestones.server";
@@ -140,9 +144,10 @@ beforeEach(() => {
   s.seq = 0;
   s.coreIds = new Set(["ada", "bo"]);
   s.terms = [
-    { id: "t26F", code: "26F", year: 2026, season: "F" },
-    { id: "t25F", code: "25F", year: 2025, season: "F" },
-    { id: "t26X", code: "26X", year: 2026, season: "X" },
+    { id: "t26F", code: "26F", year: 2026, season: "F", sortKey: 264 },
+    { id: "t26X", code: "26X", year: 2026, season: "X", sortKey: 263 },
+    { id: "t25F", code: "25F", year: 2025, season: "F", sortKey: 254 },
+    { id: "t25W", code: "25W", year: 2025, season: "W", sortKey: 251 },
   ];
   s.audit.mockClear();
 });
@@ -253,13 +258,14 @@ describe("deleteMilestone", () => {
   });
 });
 
-describe("fillTermFromLastYear", () => {
-  it("copies both kinds into empty weeks only, in order, with empty notes", async () => {
-    seed("t25F", 1, "Milestone", ["m1", "m2"], ["ada"]);
-    seed("t25F", 1, "Plan", ["p1"]);
-    seed("t25F", 2, "Milestone", ["skip"]);
+describe("fillTermFromPreviousTerm", () => {
+  it("copies both kinds from the previous term into empty weeks only, in order, with empty notes", async () => {
+    seed("t26X", 1, "Milestone", ["m1", "m2"], ["ada"]);
+    seed("t26X", 1, "Plan", ["p1"]);
+    seed("t26X", 2, "Milestone", ["skip"]);
     seed("t26F", 2, "Milestone", ["existing"]);
-    const result = await fillTermFromLastYear("t26F", actor);
+    seed("t25F", 1, "Milestone", ["older"]);
+    const result = await fillTermFromPreviousTerm("t26F", actor);
     expect(result).toEqual({ copied: 3 });
     expect(section("t26F", 1, "Milestone")).toEqual(["m1", "m2"]);
     expect(section("t26F", 1, "Plan")).toEqual(["p1"]);
@@ -269,22 +275,64 @@ describe("fillTermFromLastYear", () => {
     expect(copied.find((r) => r.title === "m1")!.owners).toEqual(["ada"]);
   });
 
+  it("carries the show on projects flag across", async () => {
+    seed("t26X", 1, "Milestone", ["m1"]);
+    s.rows[0]!.showOnProjects = true;
+    await fillTermFromPreviousTerm("t26F", actor);
+    expect(s.rows.find((r) => r.termId === "t26F")!.showOnProjects).toBe(true);
+  });
+
   it("adds nothing when run again", async () => {
-    seed("t25F", 1, "Milestone", ["m1"]);
-    await fillTermFromLastYear("t26F", actor);
+    seed("t26X", 1, "Milestone", ["m1"]);
+    await fillTermFromPreviousTerm("t26F", actor);
     const before = s.rows.length;
-    expect(await fillTermFromLastYear("t26F", actor)).toEqual({ copied: 0 });
+    expect(await fillTermFromPreviousTerm("t26F", actor)).toEqual({ copied: 0 });
     expect(s.rows).toHaveLength(before);
   });
 
   it("drops owners who aren't Core this term", async () => {
-    seed("t25F", 1, "Milestone", ["m1"], ["ada", "gone"]);
-    await fillTermFromLastYear("t26F", actor);
+    seed("t26X", 1, "Milestone", ["m1"], ["ada", "gone"]);
+    await fillTermFromPreviousTerm("t26F", actor);
     expect(s.rows.find((r) => r.termId === "t26F")!.owners).toEqual(["ada"]);
   });
 
-  it("uses last summer for a summer term and rejects when there is none", async () => {
-    await expect(fillTermFromLastYear("t26X", actor)).rejects.toThrow("no term from last year");
-    await expect(fillTermFromLastYear("missing", actor)).rejects.toMatchObject({ status: 404 });
+  it("rejects when there is no earlier term or the term is unknown", async () => {
+    await expect(fillTermFromPreviousTerm("t25W", actor)).rejects.toThrow("no earlier term");
+    await expect(fillTermFromPreviousTerm("missing", actor)).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe("getTermMilestones", () => {
+  it("returns the previous term's items beside the term's own", async () => {
+    seed("t26X", 3, "Milestone", ["last"]);
+    seed("t26F", 3, "Milestone", ["now"]);
+    const out = await getTermMilestones("t26F");
+    expect(out.previousTerm).toEqual({ id: "t26X", code: "26X" });
+    expect(out.previousTermItems.map((i) => i.title)).toEqual(["last"]);
+    expect(out.items.map((i) => i.title)).toEqual(["now"]);
+  });
+});
+
+describe("updateMilestone showOnProjects", () => {
+  it("toggles the flag and reports it on the item", async () => {
+    seed("t26F", 2, "Milestone", ["a"]);
+    const out = await updateMilestone({ id: "t26F-2-Milestone-a", showOnProjects: true }, actor);
+    expect(out).toMatchObject({ deleted: false, item: { showOnProjects: true } });
+    expect(s.rows[0]!.showOnProjects).toBe(true);
+  });
+});
+
+describe("listShowOnProjectsMilestones", () => {
+  it("returns only flagged items with their lab week dates", async () => {
+    prisma.term.findUnique = vi.fn(async () => ({
+      startDate: new Date("2026-09-14T00:00:00Z"),
+      endDate: new Date("2026-11-27T00:00:00Z"),
+    })) as never;
+    seed("t26F", 2, "Milestone", ["shown", "hidden"]);
+    s.rows.find((r) => r.title === "shown")!.showOnProjects = true;
+    const out = await listShowOnProjectsMilestones("t26F");
+    expect(out.map((o) => o.title)).toEqual(["shown"]);
+    expect(out[0]!.startsOn).toEqual(new Date("2026-09-21T00:00:00Z"));
+    expect(out[0]!.endsOn).toEqual(new Date("2026-09-27T00:00:00Z"));
   });
 });

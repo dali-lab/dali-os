@@ -21,7 +21,7 @@ import { BirthdayLine, type BirthdayPerson } from "~/components/home/BirthdayLin
 import SearchIcon from "~/components/home/landing/SearchIcon";
 import { isLandingBackgroundId, landingWeek } from "~/components/home/landing/backgrounds/schedule";
 import { currentTermStrict } from "~/lib/roles";
-import { termWeekNumber } from "~/lib/terms.shared";
+import { labWeekNumber, labWeekOf, easternToday } from "~/lib/lab-weeks.shared";
 import { resultIcon } from "~/components/CommandPalette";
 import { MIN_QUERY_LENGTH, type SearchResult } from "~/lib/search";
 import { Avatar } from "~/components/ui/Avatar";
@@ -92,9 +92,9 @@ async function loadTimeline(
   request: Request,
 ): Promise<{ events: TimelineEvent[]; term: TimelineTerm | null }> {
   const term = await currentTermStrict(request);
-  const today = Date.now();
   const startMs = term ? Date.UTC(term.startDate.getUTCFullYear(), term.startDate.getUTCMonth(), term.startDate.getUTCDate()) : 0;
-  const index = term ? termWeekNumber(today, startMs) : 0;
+  const endMs = term ? Date.UTC(term.endDate.getUTCFullYear(), term.endDate.getUTCMonth(), term.endDate.getUTCDate()) : 0;
+  const index = term ? labWeekNumber(easternToday(), { startMs, endMs }) : 0;
   const [events, projects] = await Promise.all([
     loadHomeEvents({ id: userId, isAlumni: true }),
     term && index >= 1 ? loadTermProjects(userId, term.id) : null,
@@ -174,10 +174,12 @@ async function loadTermWeek(day: string, request: Request) {
     term.startDate.getUTCMonth(),
     term.startDate.getUTCDate(),
   );
+  const end = Date.UTC(term.endDate.getUTCFullYear(), term.endDate.getUTCMonth(), term.endDate.getUTCDate());
   const [y, m, d] = day.split("-").map(Number);
-  const number = termWeekNumber(Date.UTC(y, m - 1, d), start);
-  if (number < 1) return null;
-  const first = new Date(start + (number - 1) * 7 * DAY_MS);
+  const week = labWeekOf(Date.UTC(y, m - 1, d), { startMs: start, endMs: end });
+  if (!week || week.week < 1) return null;
+  const number = week.week;
+  const first = new Date(week.startMs);
   const last = new Date(first.getTime() + 4 * DAY_MS);
   const month = (d: Date) => d.toLocaleString("en-US", { month: "short", timeZone: "UTC" });
   const dates =

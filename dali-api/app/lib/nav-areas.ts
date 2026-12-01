@@ -397,8 +397,18 @@ export function areasFor(flags: Partial<FeatureFlagMap> = {}): NavArea[] {
   if (flags.paperwork) hidden.add(REFER_NAV_ITEM.href);
   else hidden.add(PAPERWORK_NAV_ITEM.href);
   if (!flags["education-taskboard"]) hidden.add(EDUCATION_TASKBOARD_HREF);
+  const instructorBoard = !!flags["product-tracking"];
   return REGROUPED_AREAS.map((a) =>
-    a.key === "projects" || a.key === "core" || a.key === "education" ? { ...a, subtabs: a.subtabs.filter((t) => !hidden.has(t.href)) } : a,
+    a.key === "projects" || a.key === "core" || a.key === "education"
+      ? {
+          ...a,
+          subtabs: a.subtabs
+            .filter((t) => !hidden.has(t.href))
+            .map((t) =>
+              instructorBoard && t.href === EDUCATION_TASKBOARD_HREF ? { ...t, gate: (r: RoleFlags) => r.isCore || r.isInstructor } : t,
+            ),
+        }
+      : a,
   );
 }
 

@@ -797,6 +797,18 @@ describe("education taskboard tab", () => {
     expect(tabsFor({ "education-taskboard": true }, NOBODY)).not.toContain("/education/taskboard");
   });
 
+  it("shows to instructors only while product tracking is on", () => {
+    const instructor = { ...NOBODY, isInstructor: true };
+    expect(tabsFor({ "education-taskboard": true }, instructor)).not.toContain("/education/taskboard");
+    expect(tabsFor({ "education-taskboard": true, "product-tracking": true }, instructor)).toContain("/education/taskboard");
+    expect(tabsFor({ "education-taskboard": true, "product-tracking": true }, NOBODY)).not.toContain("/education/taskboard");
+    expect(tabsFor({ "education-taskboard": true, "product-tracking": true }, CORE)).toContain("/education/taskboard");
+  });
+
+  it("stays hidden from instructors when the board flag is off", () => {
+    expect(tabsFor({ "product-tracking": true }, { ...NOBODY, isInstructor: true })).not.toContain("/education/taskboard");
+  });
+
   it("leaves the existing education tabs alone", () => {
     expect(tabsFor({}, CORE)).toEqual(["/education", "/education/offerings", "/education/compliance"]);
   });

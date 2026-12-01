@@ -6,6 +6,7 @@ const m = vi.hoisted(() => ({
   getOpenCycles: vi.fn(),
   isCoreCycleEligible: vi.fn(),
   loadCoreTaskboard: vi.fn(),
+  loadProgressBoardData: vi.fn(),
 }));
 vi.mock("~/lib/auth", () => ({ requireAuth: m.requireAuth }));
 vi.mock("~/lib/login-next", () => ({ redirectToLogin: () => new Response(null, { status: 302, headers: { Location: "/login" } }) }));
@@ -13,6 +14,8 @@ vi.mock("~/lib/roles", () => ({ isCore: m.isCore }));
 vi.mock("~/hiring/lib/cycles", () => ({ getOpenCycles: m.getOpenCycles }));
 vi.mock("~/hiring/lib/core-hiring.server", () => ({ isCoreCycleEligible: m.isCoreCycleEligible }));
 vi.mock("~/core/lib/taskboard.server", () => ({ loadCoreTaskboard: m.loadCoreTaskboard }));
+vi.mock("~/projects/lib/progress-board.server", () => ({ loadProgressBoardData: m.loadProgressBoardData }));
+vi.mock("~/projects/progress/ProgressTab", () => ({ ProgressTab: () => null }));
 vi.mock("~/core/components/taskboard/CoreTaskBoard", () => ({ CoreTaskBoard: () => null }));
 
 import { loader, shouldRevalidate } from "~/core/routes/core.hub";
@@ -24,6 +27,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   m.requireAuth.mockResolvedValue({ ok: true, user: { sub: "u1", firstName: "Ada", lastName: "Lovelace", email: "ada@example.edu" } });
   m.getOpenCycles.mockResolvedValue([]);
+  m.loadProgressBoardData.mockResolvedValue(null);
 });
 
 describe("core hub loader", () => {
@@ -47,9 +51,23 @@ describe("core hub loader", () => {
       projectId: "core1",
       tasks: [],
       options: {},
+      progress: null,
       currentUserId: "u1",
       currentUserName: "Ada Lovelace",
     });
+  });
+});
+
+describe("core hub progress data", () => {
+  it("passes the board, the Core team and edit rights to the progress loader", async () => {
+    m.isCore.mockResolvedValue(true);
+    m.loadCoreTaskboard.mockResolvedValue({ projectId: "core1", tasks: [], options: { members: [{ id: "u1" }] } });
+    m.loadProgressBoardData.mockResolvedValue({ boardKind: "CoreBoard" });
+    const data = await run();
+    expect(data.progress).toEqual({ boardKind: "CoreBoard" });
+    expect(m.loadProgressBoardData).toHaveBeenCalledWith(
+      expect.objectContaining({ projectId: "core1", userId: "u1", canEditSettings: true, memberDirectory: [{ id: "u1" }] }),
+    );
   });
 });
 

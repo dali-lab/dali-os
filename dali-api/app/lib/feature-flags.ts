@@ -149,6 +149,12 @@ export const FEATURE_FLAGS = [
     description:
       "Shareable pages where anyone, with or without an account, can book time on a member's calendar. Members make and manage them under Calendar, and guests book from /book. Ships off.",
   },
+  {
+    key: "product-tracking",
+    label: "Product tracking",
+    description:
+      "Board sprints with weekly rollover, story and epic status computed from tasks, default deadlines, and lab milestones on project boards. Ships off.",
+  },
 ] as const satisfies readonly FeatureFlagDef[];
 
 export type FeatureFlagKey = (typeof FEATURE_FLAGS)[number]["key"];

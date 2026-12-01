@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server", () => ({
   prisma: {
+    project: { findUnique: vi.fn() },
     task: { findUnique: vi.fn(), update: vi.fn() },
     projectFile: { findUnique: vi.fn() },
     taskFileLink: {

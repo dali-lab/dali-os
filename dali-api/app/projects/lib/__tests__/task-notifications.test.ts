@@ -2,13 +2,13 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/notify.server", () => ({ notify: vi.fn() }));
-vi.mock("~/projects/lib/project-members.server", () => ({
-  currentProjectParticipantIds: vi.fn(),
+vi.mock("~/projects/lib/project-team.server", () => ({
+  resolveProjectTeam: vi.fn(),
 }));
 
 import { prisma } from "~/lib/db.server";
 import { notify } from "~/lib/notify.server";
-import { currentProjectParticipantIds } from "~/projects/lib/project-members.server";
+import { resolveProjectTeam } from "~/projects/lib/project-team.server";
 import {
   notifyTaskAssigned,
   notifyTaskComment,
@@ -21,7 +21,7 @@ const mockPrisma = prisma as unknown as {
   user: { findMany: ReturnType<typeof vi.fn> };
 };
 const mockNotify = notify as unknown as ReturnType<typeof vi.fn>;
-const mockMembers = currentProjectParticipantIds as unknown as ReturnType<
+const mockMembers = resolveProjectTeam as unknown as ReturnType<
   typeof vi.fn
 >;
 
@@ -29,7 +29,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   // Default: everyone referenced in these tests is currently on the project.
   // Individual tests override this to exercise the roll-off gate.
-  mockMembers.mockResolvedValue(new Set(["u1", "u2"]));
+  mockMembers.mockResolvedValue({ memberIds: new Set(["u1", "u2"]) });
   // Default: no handle resolves. Mention tests override.
   mockPrisma.user.findMany.mockResolvedValue([]);
 });
@@ -58,7 +58,7 @@ describe("notifyTaskAssigned", () => {
       itemTitle: "Ship it",
       contextName: "DALI OS",
     });
-    expect(call.message.link).toBe("/projects/p1?tab=board&task=t1");
+    expect(call.message.link).toBe("/projects/p1?side=task:t1");
     expect(call.recipients).toEqual([{ userId: "u2" }]);
   });
 
@@ -122,11 +122,11 @@ describe("notifyTaskComment", () => {
       assignees: [{ userId: "u1" }, { userId: "u2" }, { userId: "gone" }],
     });
     // "gone" is a historical assignee but no longer on the project.
-    mockMembers.mockResolvedValue(new Set(["u1", "u2"]));
+    mockMembers.mockResolvedValue({ memberIds: new Set(["u1", "u2"]) });
 
     await notifyTaskComment({ taskId: "t1", authorId: "u1", body: "hi" });
 
-    expect(currentProjectParticipantIds).toHaveBeenCalledWith("p1");
+    expect(resolveProjectTeam).toHaveBeenCalledWith("p1");
     expect(mockNotify).toHaveBeenCalledTimes(1);
     expect(mockNotify.mock.calls[0][0].recipients).toEqual([{ userId: "u2" }]);
   });
@@ -138,7 +138,7 @@ describe("notifyTaskComment", () => {
       projectId: "p1",
       assignees: [{ userId: "u2" }],
     });
-    mockMembers.mockResolvedValue(new Set(["u1"]));
+    mockMembers.mockResolvedValue({ memberIds: new Set(["u1"]) });
 
     await notifyTaskComment({ taskId: "t1", authorId: "u1", body: "hi" });
 
@@ -171,7 +171,7 @@ describe("notifyTaskComment", () => {
     expect(byEvent["pagedoc.mention"].message.copyKey).toBe("mention.task");
     expect(byEvent["pagedoc.mention"].message.vars.itemTitle).toBe("Ship it");
     expect(byEvent["pagedoc.mention"].message.link).toBe(
-      "/projects/p1?tab=board&task=t1",
+      "/projects/p1?side=task:t1",
     );
   });
 

@@ -23,6 +23,7 @@ export const milestoneIntent = z.discriminatedUnion("intent", [
     notes: z.string().optional(),
     ownerIds: owners,
     kind: kind.optional(),
+    showOnProjects: z.enum(["true", "false"]).transform((v) => v === "true").optional(),
   }),
   z.object({
     intent: z.literal("move"),

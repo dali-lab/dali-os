@@ -290,7 +290,7 @@ export async function action({ request }: Route.ActionArgs) {
           );
         }
         try {
-          const text = await readProjectBoardResource(boardMatch.projectId);
+          const text = await readProjectBoardResource(boardMatch.projectId, auth.user.id);
           await logAuditEvent({
             action: "mcp.resource_read",
             userId: auth.user.id,
@@ -324,7 +324,7 @@ export async function action({ request }: Route.ActionArgs) {
           );
         }
         try {
-          const text = await readProjectBacklogResource(backlogMatch.projectId);
+          const text = await readProjectBacklogResource(backlogMatch.projectId, auth.user.id);
           await logAuditEvent({
             action: "mcp.resource_read",
             userId: auth.user.id,

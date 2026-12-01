@@ -679,8 +679,10 @@ export default [
   ),
 
   // Project task board
+  route("api/new-task/projects", "projects/routes/api.new-task.projects.ts"),
   route("api/projects/:id", "projects/routes/api.projects.$id.ts"),
   route("api/projects/:id/tasks", "projects/routes/api.projects.$id.tasks.ts"),
+  route("api/projects/:id/tasks/bulk", "projects/routes/api.projects.$id.tasks.bulk.ts"),
   route(
     "api/projects/:id/tasks/archive",
     "projects/routes/api.projects.$id.tasks.archive.ts",
@@ -702,7 +704,11 @@ export default [
     "projects/routes/api.epics.$id.description-doc.ts",
   ),
   route("api/epics/:id/stories", "projects/routes/api.epics.$id.stories.ts"),
+  route("api/stories/:id/checklist", "projects/routes/api.stories.$id.checklist.ts"),
+  route("api/stories/:id/comments", "projects/routes/api.stories.$id.comments.ts"),
   route("api/stories/:id", "projects/routes/api.stories.$id.ts"),
+  route("api/story-comments/:id", "projects/routes/api.story-comments.$id.ts"),
+  route("api/projects/:id/sprint-settings", "projects/routes/api.projects.$id.sprint-settings.ts"),
 
   // Project documents (collab Pages scoped to the project)
   route("api/projects/:id/documents", "projects/routes/api.projects.$id.documents.ts"),

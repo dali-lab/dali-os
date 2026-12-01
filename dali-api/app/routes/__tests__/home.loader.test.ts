@@ -43,6 +43,7 @@ describe("home loader", () => {
       id: "t1",
       code: "26F",
       startDate: new Date(Date.UTC(2026, 8, 14)),
+      endDate: new Date(Date.UTC(2026, 10, 25)),
     } as never);
     const on = await loader({ request: new Request("http://localhost/"), params: {}, context: {} } as never);
     expect(on).toMatchObject({
@@ -64,13 +65,20 @@ describe("home loader", () => {
     vi.mocked(currentTermStrict).mockResolvedValueOnce({
       code: "26F",
       startDate: new Date(Date.UTC(2026, 8, 14)),
+      endDate: new Date(Date.UTC(2026, 10, 25)),
     } as never);
-    const res = await loader({ request: new Request("http://localhost/"), params: {}, context: {} } as never);
-    expect(res).toMatchObject({ week: { term: "26F" } });
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-10T15:00:00Z"));
+    try {
+      const res = await loader({ request: new Request("http://localhost/"), params: {}, context: {} } as never);
+      expect(res).toMatchObject({ week: { term: "26F" } });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   describe("week badge", () => {
-    const fall = { code: "26F", startDate: new Date(Date.UTC(2026, 8, 14)) };
+    const fall = { code: "26F", startDate: new Date(Date.UTC(2026, 8, 14)), endDate: new Date(Date.UTC(2026, 10, 25)) };
     const load = (url: string) =>
       loader({ request: new Request(url), params: {}, context: {} } as never);
 

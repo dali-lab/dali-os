@@ -3,7 +3,14 @@ import type { Priority } from "~/generated/prisma/client";
 import { isTaskStatus, type TaskStatus } from "./task-board";
 import { createIssueForTask, normalizeRepo } from "./github-task-sync";
 import { notifyTaskAssigned } from "./task-notifications.server";
+import { isLinkableOffering } from "./education-board.server";
 import { nextColumnPosition } from "./task-position.server";
+import {
+  isProductTrackingOn,
+  loadBoardSprintContext,
+  resolveSprintStart,
+  resolveTaskDeadline,
+} from "./task-sprint.server";
 
 export class TaskCreateError extends Error {
   constructor(
@@ -30,11 +37,19 @@ export type CreateTaskArgs = {
   assigneeUserIds?: string[];
   mirrorToGithubRepo?: string | null;
   sourceRecordingId?: string | null;
+  sprintStartsOn?: Date | null;
+  offeringId?: string | null;
+  request?: Request;
 };
 
-export async function createTask(
-  a: CreateTaskArgs,
-): Promise<{ id: string; status: TaskStatus; position: number }> {
+export async function createTask(a: CreateTaskArgs): Promise<{
+  id: string;
+  status: TaskStatus;
+  position: number;
+  dueAt: Date | null;
+  dueAtDefault: boolean;
+  sprintStartsOn: Date | null;
+}> {
   const title = a.title.trim();
   if (!title) throw new TaskCreateError("Title is required", 400);
 
@@ -43,7 +58,7 @@ export async function createTask(
 
   const project = await prisma.project.findUnique({
     where: { id: a.projectId },
-    select: { id: true, repoUrls: true },
+    select: { id: true, repoUrls: true, kind: true },
   });
   if (!project) throw new TaskCreateError("Project not found", 404);
 
@@ -65,6 +80,37 @@ export async function createTask(
       throw new TaskCreateError("Epic is not part of this project", 400);
     }
   }
+
+  if (a.offeringId) {
+    const offering = await prisma.educationOffering.findUnique({
+      where: { id: a.offeringId },
+      select: { id: true },
+    });
+    if (!offering) throw new TaskCreateError("Offering not found", 400);
+    if (project.kind === "EducationBoard" && !(await isLinkableOffering(a.offeringId))) {
+      throw new TaskCreateError("Choose a current or upcoming offering", 400);
+    }
+  }
+
+  const sprintCtx = await loadBoardSprintContext(a.projectId);
+  const sprintStart = sprintCtx
+    ? resolveSprintStart(sprintCtx, {
+        status,
+        explicitSprintStart: a.sprintStartsOn,
+        dueAt: a.dueAt,
+        startsAt: a.startsAt,
+      })
+    : null;
+  const deadline = sprintCtx
+    ? await resolveTaskDeadline(sprintCtx, {
+        status,
+        dueAt: a.dueAt ?? null,
+        sprintStart,
+        offeringId: a.offeringId,
+        fill: !a.dueAt && status !== "Backlog" ? await isProductTrackingOn(a.actorId, a.request) : false,
+      })
+    : { dueAt: a.dueAt ?? null, dueAtDefault: false };
+  const sprintStartsOn = sprintStart === null ? null : new Date(sprintStart);
 
   let githubRepo: string | null = null;
   if (a.mirrorToGithubRepo) {
@@ -91,11 +137,14 @@ export async function createTask(
         position,
         epicId,
         storyId,
-        dueAt: a.dueAt ?? null,
+        dueAt: deadline.dueAt,
+        dueAtDefault: deadline.dueAtDefault,
+        sprintStartsOn,
         startsAt: a.startsAt ?? null,
         createdById: a.actorId,
         ...(a.priority ? { priority: a.priority } : {}),
         ...(a.domainId ? { domainId: a.domainId } : {}),
+        ...(a.offeringId ? { offeringId: a.offeringId } : {}),
         ...(a.sourceRecordingId ? { sourceRecordingId: a.sourceRecordingId } : {}),
       },
       select: { id: true },
@@ -122,5 +171,12 @@ export async function createTask(
     }).catch((err) => console.error(`task ${task.id}: assignment notify failed`, err));
   }
 
-  return { id: task.id, status, position };
+  return {
+    id: task.id,
+    status,
+    position,
+    dueAt: deadline.dueAt,
+    dueAtDefault: deadline.dueAtDefault,
+    sprintStartsOn,
+  };
 }

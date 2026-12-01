@@ -2,26 +2,26 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/notify.server", () => ({ notify: vi.fn() }));
-vi.mock("~/projects/lib/project-members.server", () => ({
-  currentProjectParticipantIds: vi.fn(),
+vi.mock("~/projects/lib/project-team.server", () => ({
+  resolveProjectTeam: vi.fn(),
 }));
 
 import { prisma } from "~/lib/db.server";
 import { notify } from "~/lib/notify.server";
-import { currentProjectParticipantIds } from "~/projects/lib/project-members.server";
+import { resolveProjectTeam } from "~/projects/lib/project-team.server";
 import { notifyTaskStatusChanged } from "~/projects/lib/task-notifications.server";
 
 const mockPrisma = prisma as unknown as {
   task: { findUnique: ReturnType<typeof vi.fn> };
 };
 const mockNotify = notify as unknown as ReturnType<typeof vi.fn>;
-const mockMembers = currentProjectParticipantIds as unknown as ReturnType<
+const mockMembers = resolveProjectTeam as unknown as ReturnType<
   typeof vi.fn
 >;
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mockMembers.mockResolvedValue(new Set(["u1", "u2"]));
+  mockMembers.mockResolvedValue({ memberIds: new Set(["u1", "u2"]) });
 });
 
 describe("notifyTaskStatusChanged", () => {
@@ -45,7 +45,7 @@ describe("notifyTaskStatusChanged", () => {
       contextName: "DALI OS",
       statusLabel: "In progress",
     });
-    expect(call.message.link).toBe("/projects/p1?tab=board&task=t1");
+    expect(call.message.link).toBe("/projects/p1?side=task:t1");
     expect(call.recipients).toEqual([{ userId: "u2" }]);
   });
 

@@ -9,14 +9,13 @@ import {
 } from "~/components/board/board-order";
 import {
   DAY,
-  SPRINT_DAYS,
+  termLabWeeks,
   utcDayOf,
   utcDayStart,
-  localTodayUtcDay,
   type SprintBand,
   type TimelineTermSpan,
 } from "./timeline-days";
-import { termWeekNumber } from "~/lib/terms.shared";
+import { easternToday } from "~/lib/lab-weeks.shared";
 
 export const TASK_STATUSES = [
   "Backlog",
@@ -116,38 +115,31 @@ export type TaskCardModel = {
 // the three literals in autocomplete while still admitting any band key.
 export type SprintScope = "all" | "current" | "backlog" | (string & {});
 
-const SPRINT_STEP = SPRINT_DAYS * DAY;
-
-/** The UTC-day window [start, end] of the term containing `day`, or null. */
-function termWindowContaining(
-  terms: TimelineTermSpan[],
-  day: number,
-): { start: number; end: number } | null {
+/** The band (lab week) of a term that starts on `key`, or null. */
+function bandStartingAt(terms: TimelineTermSpan[], key: number): SprintBand | null {
   for (const t of terms) {
-    const start = utcDayOf(t.startsAt);
-    const end = utcDayOf(t.endsAt);
-    if (day >= start && day <= end) return { start, end };
+    const week = termLabWeeks(t).find((w) => w.startMs === key);
+    if (week) return { key: week.startMs, end: week.endMs, label: `Sprint ${week.week}` };
   }
   return null;
 }
 
 /**
- * The sprint band containing `now`: the term-anchored 7-day band, numbered from
- * 1 off its term's start (a ten-week term gives Sprint 1..10). Null when today
- * falls outside every term (a break week) — the board then has no "current"
- * sprint rather than surfacing an out-of-term band.
+ * The sprint band containing `now`: the lab week of the term holding today in
+ * America/New_York (week 0 before the first Monday, the short final stub folded
+ * into the last week). Null when today falls outside every term (a break week)
+ * — the board then has no "current" sprint rather than surfacing an out-of-term band.
  */
 export function currentSprintBand(
   terms: TimelineTermSpan[],
   now: Date,
 ): SprintBand | null {
-  const today = localTodayUtcDay(now);
-  const term = termWindowContaining(terms, today);
-  if (!term) return null;
-  const number = termWeekNumber(today, term.start);
-  const key = term.start + (number - 1) * SPRINT_STEP;
-  const end = Math.min(key + SPRINT_STEP - DAY, term.end);
-  return { key, end, label: `Sprint ${number}` };
+  const today = easternToday(now);
+  for (const t of terms) {
+    const week = termLabWeeks(t).find((w) => today >= w.startMs && today <= w.endMs);
+    if (week) return { key: week.startMs, end: week.endMs, label: `Sprint ${week.week}` };
+  }
+  return null;
 }
 
 /** The [start, end] UTC days a task's dates cover, or null when undated. */
@@ -182,8 +174,7 @@ export function resolveSprintScope(
   }
   const key = Number(param);
   if (!Number.isFinite(key)) return fallback;
-  const term = termWindowContaining(terms, key);
-  return term && (key - term.start) % SPRINT_STEP === 0 ? param : fallback;
+  return bandStartingAt(terms, key) ? param : fallback;
 }
 
 /**
@@ -205,7 +196,8 @@ export function taskInSprintScope(
   const key =
     scope === "current" ? currentSprintBand(terms, now)?.key ?? null : Number(scope);
   if (key === null || !Number.isFinite(key)) return false;
-  return span.start <= key + SPRINT_STEP - DAY && span.end >= key;
+  const bandEnd = bandStartingAt(terms, key)?.end ?? key + 6 * DAY;
+  return span.start <= bandEnd && span.end >= key;
 }
 
 /**
@@ -223,17 +215,13 @@ export function sprintPickerOptions(
   if (!selectedTermCode) return [];
   const term = terms.find((t) => t.code === selectedTermCode);
   if (!term) return [];
-  const start = utcDayOf(term.startsAt);
-  const end = utcDayOf(term.endsAt);
-  const today = localTodayUtcDay(now);
+  const today = easternToday(now);
   const bands: { key: number; label: string; phase: string; rank: number }[] = [];
-  let n = 0;
-  for (let key = start; key <= end; key += SPRINT_STEP, n++) {
-    const bandEnd = Math.min(key + SPRINT_STEP - DAY, end);
+  for (const week of termLabWeeks(term)) {
     const phase =
-      today >= key && today <= bandEnd ? "Current" : today > bandEnd ? "Past" : "Upcoming";
+      today >= week.startMs && today <= week.endMs ? "Current" : today > week.endMs ? "Past" : "Upcoming";
     const rank = phase === "Current" ? 0 : phase === "Upcoming" ? 1 : 2;
-    bands.push({ key, label: `Sprint ${n + 1}`, phase, rank });
+    bands.push({ key: week.startMs, label: `Sprint ${week.week}`, phase, rank });
   }
   bands.sort((a, z) =>
     a.rank !== z.rank ? a.rank - z.rank : a.rank === 2 ? z.key - a.key : a.key - z.key,
@@ -278,6 +266,21 @@ export type TaskBoardOptions = {
   // The lab's current term when it appears in `terms` — the board's default
   // filter selection. Null (project doesn't run this term) defaults to All.
   currentTermId: string | null;
+  // Education board only: offerings a task can link to.
+  offerings?: OfferingOption[];
+};
+
+export type OfferingOption = {
+  id: string;
+  name: string;
+  type: string;
+  status: string;
+  startsOn: string | null;
+  endsOn: string | null;
+  // Session days (YYYY-MM-DD), earliest first.
+  sessions: string[];
+  // Runs in the lab's current term; only these are offered in the pickers.
+  thisTerm: boolean;
 };
 
 // Minimal Term shape the resolvers need. Callers pass terms sorted
