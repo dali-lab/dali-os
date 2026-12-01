@@ -58,6 +58,7 @@ vi.mock("~/forms/lib/form-tracker.server", () => ({
 }));
 vi.mock("~/forms/lib/version-summary.server", () => ({ loadVersionSummary: vi.fn() }));
 vi.mock("~/forms/lib/version-responses.server", () => ({ versionResponsesWhere: vi.fn() }));
+vi.mock("~/collab/write", () => ({ replaceFormDraftRoom: vi.fn() }));
 
 import { canSeeForm, canBuildForm, canCreateForm } from "~/forms/lib/form-access.server";
 import { loadFormForEdit, runFormsAction, type FormDetail } from "~/forms/lib/forms-data";
@@ -68,6 +69,7 @@ import { loadTrackerList, sendFormReminder } from "~/forms/lib/form-tracker.serv
 import { loadVersionSummary } from "~/forms/lib/version-summary.server";
 import { versionResponsesWhere } from "~/forms/lib/version-responses.server";
 import { prisma } from "~/lib/db.server";
+import { replaceFormDraftRoom } from "~/collab/write";
 
 import { LIST_FORMS_TOOL, runListForms } from "../list-forms";
 import { GET_FORM_TOOL, runGetForm } from "../get-form";
@@ -761,7 +763,29 @@ describe("set_form_questions", () => {
     await expect(
       runSetFormQuestions(ctx(), { action: "save_version", formId: "fm1", questions: "[]" }),
     ).rejects.toMatchObject({ name: "McpInvalidError" });
+    expect(replaceFormDraftRoom).not.toHaveBeenCalled();
   });
+
+  it.each(["save_draft", "save_version"])(
+    "%s puts the saved questions in the live editor room, exclusions included",
+    async (action) => {
+      const questions = [
+        {
+          key: "p1",
+          type: "reference",
+          required: true,
+          data: {
+            label: "Project Pref #1",
+            referenceSource: "projects:active-in-term",
+            referenceTermId: "t1",
+            referenceExcludedProjectIds: ["proj-x"],
+          },
+        },
+      ];
+      await runSetFormQuestions(ctx(), { action, formId: "fm1", questions: JSON.stringify(questions) });
+      expect(replaceFormDraftRoom).toHaveBeenCalledWith("fm1", questions, "u1");
+    },
+  );
 });
 
 describe("remind_form_respondents", () => {

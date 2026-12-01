@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/roles", async (orig) => {
   const real = await orig<typeof import("~/lib/roles")>();
-  return { ...real, isCore: vi.fn(), isProjectMember: vi.fn() };
+  return { ...real, isCore: vi.fn(), isProjectMember: vi.fn(), isLabMemberOrAlum: vi.fn() };
 });
 vi.mock("~/collab/read", () => ({
   readDocAsBlocks: vi.fn(),
@@ -16,7 +16,7 @@ vi.mock("~/lib/collabAuth.server", () => ({
 }));
 
 import { prisma } from "~/lib/db.server";
-import { isCore, isProjectMember } from "~/lib/roles";
+import { isCore, isProjectMember, isLabMemberOrAlum } from "~/lib/roles";
 import { readDocAsBlocks } from "~/collab/read";
 import { authorizeCollabDoc } from "~/lib/collabAuth.server";
 import { replaceCollabDocContent } from "~/collab/write";
@@ -359,6 +359,46 @@ describe("pages + files tools", () => {
     });
     await expect(loadEditablePage("u1", "pg1")).rejects.toMatchObject({ status: 403 });
     expect(isProjectMember).toHaveBeenCalledWith("u1", "p1", undefined);
+  });
+
+  describe("loadEditablePage on education material pages", () => {
+    const materialPage = {
+      id: "mat1",
+      kind: "FreeForm",
+      workspaceType: "EducationOffering",
+      workspaceId: "off1",
+      contentDocId: null,
+      archivedAt: null,
+    };
+    const instructorLookup = () =>
+      (prisma as unknown as { instructorAssignment: { findFirst: ReturnType<typeof vi.fn> } })
+        .instructorAssignment.findFirst;
+
+    it("lets Core (and so Admins) edit", async () => {
+      vi.mocked(isCore).mockResolvedValue(true);
+      mockPrisma.page.findUnique.mockResolvedValue(materialPage);
+      const page = await loadEditablePage("u1", "mat1");
+      expect(page.id).toBe("mat1");
+    });
+
+    it("lets an instructor assigned to the offering edit", async () => {
+      vi.mocked(isCore).mockResolvedValue(false);
+      instructorLookup().mockResolvedValue({ id: "ia1" });
+      mockPrisma.page.findUnique.mockResolvedValue(materialPage);
+      const page = await loadEditablePage("u1", "mat1");
+      expect(page.id).toBe("mat1");
+      expect(instructorLookup()).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { userId: "u1", offeringId: "off1" } }),
+      );
+    });
+
+    it("refuses a member who is not an instructor on the offering", async () => {
+      vi.mocked(isCore).mockResolvedValue(false);
+      instructorLookup().mockResolvedValue(null);
+      vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+      mockPrisma.page.findUnique.mockResolvedValue(materialPage);
+      await expect(loadEditablePage("u1", "mat1")).rejects.toMatchObject({ status: 403 });
+    });
   });
 
   it("loadEditablePage allows non-Core members staffed on the project (web parity)", async () => {

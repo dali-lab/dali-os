@@ -227,6 +227,7 @@ export function LayoutOS({
     'refer-a-partner': useFeatureFlag('refer-a-partner'),
     expenses: useFeatureFlag('expenses'),
     paperwork: useFeatureFlag('paperwork'),
+    'education-taskboard': useFeatureFlag('education-taskboard'),
   }
   const releaseNotesEnabled = useFeatureFlag('release-notes')
   const askEnabled = useFeatureFlag('ask-dali')

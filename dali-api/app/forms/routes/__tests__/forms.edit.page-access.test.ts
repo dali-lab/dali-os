@@ -3,6 +3,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 vi.mock("~/lib/db.server", () => ({
   prisma: {
     term: { findMany: vi.fn() },
+    project: { findMany: vi.fn() },
     form: { findUnique: vi.fn(), update: vi.fn() },
     formVersion: { findMany: vi.fn() },
   },
@@ -68,11 +69,25 @@ beforeEach(() => {
     workspaceType: "Project",
   } as never);
   (prisma as any).term.findMany.mockResolvedValue([]);
+  (prisma as any).project.findMany.mockResolvedValue([]);
   vi.mocked(formUsages).mockResolvedValue([]);
   vi.mocked(managingUsage).mockReturnValue(null as never);
   vi.mocked(loadFormHiringLinks).mockResolvedValue([] as never);
   vi.mocked(driveFolderCrumbs).mockResolvedValue(null as never);
   vi.mocked(getCollabToken).mockResolvedValue("tok" as never);
+});
+
+describe("forms.edit loader projects for leaving out of a Database list", () => {
+  it("offers only non-private, non-archived projects", async () => {
+    (prisma as any).project.findMany.mockResolvedValue([{ id: "p1", name: "Alpha" }]);
+    const data = await run();
+    expect(data.projects).toEqual([{ id: "p1", name: "Alpha" }]);
+    expect((prisma as any).project.findMany).toHaveBeenCalledWith({
+      where: { isPrivate: false, status: { not: "Archived" } },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true },
+    });
+  });
 });
 
 describe("forms.edit loader results paging", () => {

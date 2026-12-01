@@ -13,7 +13,12 @@ import { prisma, Prisma } from "~/lib/db.server";
 import { createForm, deleteForm, moveForm, renameForm, setFormAudience, setFormIcon } from "./form-page.server";
 import { ensureBlocks } from "~/collab/legacy/pm-to-blocknote";
 import type { Question } from "~/types";
-import { isReferenceSourceKey, referenceSourceNeedsTerm } from "./reference-sources.shared";
+import {
+  isReferenceSourceKey,
+  normalizeExcludedIds,
+  referenceSourceAllowsExclusions,
+  referenceSourceNeedsTerm,
+} from "./reference-sources.shared";
 import { isPrefillFieldKey, prefillFieldFits } from "./prefill-fields";
 import { formDeletionBlockers, formUsages, managingUsage } from "./form-usages.server";
 import { newPublicToken, setFormPublished } from "./form-publish.server";
@@ -147,6 +152,19 @@ export function validateVersionQuestions(
         error: `"${q.data.label}" needs a term selected for its data source.`,
         status: 400,
       };
+    if (q.data.referenceExcludedProjectIds !== undefined) {
+      const ids = q.data.referenceExcludedProjectIds;
+      if (
+        q.type !== "reference" ||
+        !referenceSourceAllowsExclusions(q.data.referenceSource) ||
+        !Array.isArray(ids) ||
+        normalizeExcludedIds(ids).length !== ids.length
+      )
+        return {
+          error: `"${q.data.label}" can only leave out projects from a projects data source.`,
+          status: 400,
+        };
+    }
     if (!prefillFits(q))
       return {
         error: `"${q.data.label}" can't fill in from that record.`,
