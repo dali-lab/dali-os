@@ -76,17 +76,17 @@ describe("TaskBlockView", () => {
     expect(host.textContent).toContain("Nov 7");
   });
 
-  it("names the project and its sprint in the task's own project doc", async () => {
+  it("names only the sprint in the task's own project doc", async () => {
     stubFetch(200, { id: "x", ...card });
     await view({ docProjectId: "p1" });
-    expect(host.textContent).toContain("Campus Compost · Sprint 6");
+    expect(host.textContent).toContain("Sprint 6");
+    expect(host.textContent).not.toContain("Campus Compost");
   });
 
-  it("names only the project in any other doc", async () => {
+  it("names the project and its sprint in any other doc", async () => {
     stubFetch(200, { id: "x", ...card });
     await view({ docProjectId: null });
-    expect(host.textContent).toContain("Campus Compost");
-    expect(host.textContent).not.toContain("Sprint 6");
+    expect(host.textContent).toContain("Campus Compost · Sprint 6");
   });
 
   it("links a Core task to the Core taskboard and names its sprint", async () => {

@@ -2,6 +2,7 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { FeatureFlagsProvider } from "~/components/FeatureFlags";
 import { ToastProvider } from "~/components/ui/toast";
 import { byLabel, click, flush, pick, q, type } from "~/projects/progress/__tests__/harness";
 import { TaskComposer } from "./TaskComposer";
@@ -112,16 +113,20 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-async function open(config: TaskBlockConfig | null) {
+async function open(config: TaskBlockConfig | null, flags: { "product-tracking"?: boolean } = {}) {
   host = document.createElement("div");
   document.body.appendChild(host);
   root = createRoot(host);
   await act(async () => {
     root!.render(
       createElement(
-        ToastProvider,
-        null,
-        createElement(TaskComposer, { editor: editor as never, anchorId: "b1", config: config!, onClose: vi.fn() }),
+        FeatureFlagsProvider,
+        { flags },
+        createElement(
+          ToastProvider,
+          null,
+          createElement(TaskComposer, { editor: editor as never, anchorId: "b1", config: config!, onClose: vi.fn() }),
+        ),
       ),
     );
   });
@@ -168,6 +173,24 @@ describe("TaskComposer in a project's own doc", () => {
     });
     expect(calls.find((c) => c.method === "PATCH")).toMatchObject({ url: "/api/tasks/new-task", body: { domainId: "design" } });
     expect(placeTaskBlock).toHaveBeenCalledWith(editor, "b1", { taskId: "new-task", projectId: "std1", label: "Send the SOW" });
+  });
+
+  it("leaves the suggested deadline to the server with product tracking on, so it stays a default", async () => {
+    await open(taskBlockConfig(PROJECTS, "std1"), { "product-tracking": true });
+    expect(dueChip().textContent).toBe("Due Sun, Dec 6");
+    await type(chip("Task title") as HTMLInputElement, "Send the SOW");
+    await click(add());
+    expect(posted().body).toMatchObject({ status: "Todo", dueAt: null, sprintStartsOn: "2026-11-30T00:00:00.000Z" });
+  });
+
+  it("still sends a date the author picked with product tracking on", async () => {
+    await open(taskBlockConfig(PROJECTS, "std1"), { "product-tracking": true });
+    await click(dueChip());
+    const day = [...document.querySelectorAll<HTMLElement>("[role=dialog] button")].find((b) => b.textContent === "10");
+    await click(day!);
+    await type(chip("Task title") as HTMLInputElement, "Send the SOW");
+    await click(add());
+    expect(String(posted().body!.dueAt)).toMatch(/-10T00:00:00.000Z$/);
   });
 
   it("files the task under the picked parent story", async () => {

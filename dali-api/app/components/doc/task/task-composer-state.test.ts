@@ -153,8 +153,9 @@ describe("taskPlaceLabel", () => {
   const base = { projectName: "Campus Compost", projectKind: "Standard", sprintNumber: 6 };
 
   it("adds the sprint in the task's own project doc only", () => {
-    expect(taskPlaceLabel(base, true)).toBe("Campus Compost · Sprint 6");
-    expect(taskPlaceLabel(base, false)).toBe("Campus Compost");
+    expect(taskPlaceLabel(base, true)).toBe("Sprint 6");
+    expect(taskPlaceLabel(base, false)).toBe("Campus Compost · Sprint 6");
+    expect(taskPlaceLabel({ ...base, sprintNumber: null }, false)).toBe("Campus Compost");
   });
 
   it("names the Core taskboard with its sprint", () => {

@@ -106,7 +106,7 @@ export function taskPlaceLabel(task: {
   if (task.projectKind === "EducationBoard") return task.offeringName || "Education taskboard";
   const sprint = task.sprintNumber ? `Sprint ${task.sprintNumber}` : "";
   if (task.projectKind === "CoreBoard") return ["Core taskboard", sprint].filter(Boolean).join(" · ");
-  return [task.projectName, inOwnProjectDoc ? sprint : ""].filter(Boolean).join(" · ");
+  return inOwnProjectDoc ? sprint : [task.projectName, sprint].filter(Boolean).join(" · ");
 }
 
 export function composerCanSubmit(draft: { title: string; projectId: string | null }): boolean {
