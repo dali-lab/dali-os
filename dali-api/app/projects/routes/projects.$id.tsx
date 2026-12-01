@@ -36,6 +36,7 @@ import { DeleteProjectSection, SaveAsTemplateSection, ScopeTab } from "~/project
 import { OverviewTab } from "~/projects/components/detail/OverviewTab";
 import { ProjectDriveTab } from "~/projects/components/detail/ProjectDriveTab";
 import { PlanningTab } from "~/projects/components/detail/PlanningTab";
+import { ProgressTab } from "~/projects/progress/ProgressTab";
 
 export const meta: Route.MetaFunction = ({ data }) => {
   const p = (data as { project?: { name: string } } | undefined)?.project;
@@ -120,6 +121,7 @@ export async function action({ request, params }: Route.ActionArgs) {
 
 export default function ProjectDetail({ loaderData }: Route.ComponentProps) {
   const {
+    progress,
     project,
     teams,
     upcomingMeetings,
@@ -161,6 +163,7 @@ export default function ProjectDetail({ loaderData }: Route.ComponentProps) {
   // returns { ok }), so narrow to the error-bearing shape for the page banner.
   const actionError = actionData && "error" in actionData ? actionData.error : undefined;
   const bandHeader = useFeatureFlag("project-band-header");
+  const productTracking = useFeatureFlag("product-tracking");
   const [searchParams, setSearchParams] = useSearchParams();
   const partnerNames = project.partners.map((p) => p.org.name);
   // Add ▸ Task on the timeline toolbar, and a story row's own Add task, open the
@@ -417,7 +420,18 @@ export default function ProjectDetail({ loaderData }: Route.ComponentProps) {
         {/* Progress (os): the timeline and the board are one surface — the plan
             above, the work under it — rather than two tabs you flip between to
             answer one question. */}
-        {tab === "progress" && (
+        {tab === "progress" && productTracking && progress && (
+          <ProgressTab
+            data={progress}
+            tasks={tasks}
+            options={boardOptions}
+            canEdit={canEdit}
+            currentUserId={currentUserId}
+            currentUserName={userName}
+            timeline={{ epics, terms: timelineTerms }}
+          />
+        )}
+        {tab === "progress" && !(productTracking && progress) && (
           // Wider than the page's own gap-6: the timeline and the board are two
           // surfaces sharing one tab, and at the page rhythm the board's
           // toolbar read as another row of the timeline card.

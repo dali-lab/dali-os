@@ -1,0 +1,152 @@
+import { prisma } from "~/lib/db.server";
+import { fullName } from "~/lib/display";
+import { USER_NAME_SELECT } from "~/lib/prisma-shapes";
+import { currentSprint } from "~/lib/board-sprints.shared";
+import { listShowOnProjectsMilestones } from "~/core/lib/milestones.server";
+import { loadBoardSprintContext, isProductTrackingOn } from "./task-sprint.server";
+import { resolveProjectTeam } from "./project-team.server";
+import { loadProjectRollups } from "./rollup-status.server";
+import { selectBoardTerms } from "~/projects/progress/terms";
+import type {
+  BoardKind,
+  LabMilestone,
+  MeetingOption,
+  ProgressBoardData,
+  ProgressMember,
+  ProgressRollup,
+  ProgressTaskFields,
+} from "~/projects/progress/types";
+
+const TASK_FIELDS_LIMIT = 1000;
+const BOARD_KINDS: readonly BoardKind[] = ["Standard", "CoreBoard", "EducationBoard"];
+
+function rollupRecord(map: Map<string, ProgressRollup>): Record<string, ProgressRollup> {
+  return Object.fromEntries(map);
+}
+
+async function loadMeetingOptions(projectId: string, kind: string): Promise<MeetingOption[]> {
+  const rows = await prisma.scheduledMeeting.findMany({
+    where: {
+      recurrenceRule: { not: null },
+      status: { not: "Cancelled" },
+      ...(kind === "CoreBoard" ? { isCoreMeeting: true } : { projectId }),
+    },
+    orderBy: { title: "asc" },
+    take: 50,
+    select: { id: true, title: true },
+  });
+  return rows;
+}
+
+async function loadMembers(
+  teamIds: Set<string>,
+  directory: readonly ProgressMember[],
+): Promise<ProgressMember[]> {
+  const known = new Map(directory.map((m) => [m.id, m]));
+  const missing = [...teamIds].filter((id) => !known.has(id));
+  const extra = missing.length
+    ? await prisma.user.findMany({ where: { id: { in: missing } }, select: USER_NAME_SELECT })
+    : [];
+  const members = [
+    ...[...teamIds].flatMap((id) => (known.has(id) ? [known.get(id)!] : [])),
+    ...extra.map((u) => ({ id: u.id, name: fullName(u), photoUrl: null })),
+  ];
+  return members.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export async function loadProgressBoardData(args: {
+  projectId: string;
+  userId: string;
+  request: Request;
+  canEditSettings: boolean;
+  memberDirectory: readonly ProgressMember[];
+}): Promise<ProgressBoardData | null> {
+  const { projectId, request } = args;
+  if (!(await isProductTrackingOn(args.userId, request))) return null;
+  const ctx = await loadBoardSprintContext(projectId);
+  if (!ctx) return null;
+  const boardKind: BoardKind = BOARD_KINDS.includes(ctx.kind as BoardKind) ? (ctx.kind as BoardKind) : "Standard";
+
+  const terms = selectBoardTerms(
+    ctx.terms.map((t) => ({
+      id: t.id,
+      code: t.code,
+      startMs: t.startMs,
+      endMs: t.endMs,
+      runs: t.runs,
+      sprints: t.sprints,
+    })),
+    ctx.todayMs,
+    boardKind,
+  );
+  const current = currentSprint(ctx.todayMs, ctx.terms);
+  const hasStories = boardKind === "Standard";
+  const showMilestones = boardKind === "Standard";
+
+  const [team, meetingOptions, milestoneRows, rollups, taskRows] = await Promise.all([
+    resolveProjectTeam(projectId, { request }),
+    loadMeetingOptions(projectId, ctx.kind),
+    showMilestones ? Promise.all(terms.map((t) => listShowOnProjectsMilestones(t.id))) : Promise.resolve([]),
+    hasStories ? loadProjectRollups(projectId) : Promise.resolve(null),
+    prisma.task.findMany({
+      where: { projectId, archivedAt: null },
+      orderBy: { createdAt: "asc" },
+      take: TASK_FIELDS_LIMIT,
+      select: {
+        id: true,
+        sprintStartsOn: true,
+        carryCount: true,
+        carriedAt: true,
+        completedAt: true,
+        dueAtDefault: true,
+        offeringId: true,
+      },
+    }),
+  ]);
+
+  const labMilestones: LabMilestone[] = milestoneRows.flatMap((rows, i) =>
+    rows.map((m) => ({
+      id: m.id,
+      termId: terms[i]!.id,
+      week: m.week,
+      kind: m.kind,
+      title: m.title,
+      notes: m.notes,
+      startsOn: m.startsOn.getTime(),
+      endsOn: m.endsOn.getTime(),
+    })),
+  );
+
+  const taskFields: Record<string, ProgressTaskFields> = {};
+  for (const t of taskRows) {
+    taskFields[t.id] = {
+      sprintStartsOn: t.sprintStartsOn ? t.sprintStartsOn.getTime() : null,
+      carryCount: t.carryCount,
+      carriedAt: t.carriedAt ? t.carriedAt.toISOString() : null,
+      completedAt: t.completedAt ? t.completedAt.toISOString() : null,
+      dueAtDefault: t.dueAtDefault,
+      offeringId: t.offeringId,
+    };
+  }
+
+  return {
+    boardKind,
+    projectId,
+    anchor: ctx.anchor,
+    weekday: ctx.weekday,
+    meetingId: ctx.meetingId,
+    todayMs: ctx.todayMs,
+    terms,
+    currentTermId: current?.termId ?? null,
+    currentSprintStart: current?.sprint.startsOn ?? null,
+    canEditSettings: args.canEditSettings,
+    meetingOptions,
+    labMilestones,
+    members: await loadMembers(team.memberIds, args.memberDirectory),
+    rollups: {
+      stories: rollups ? rollupRecord(rollups.stories) : {},
+      epics: rollups ? rollupRecord(rollups.epics) : {},
+    },
+    taskFields,
+  };
+}

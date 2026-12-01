@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi } from "vitest";
 import { MemoryRouter } from "react-router";
+import { FeatureFlagsProvider } from "~/components/FeatureFlags";
 import type { ReactNode } from "react";
 
 vi.mock("~/lib/db.server");
@@ -43,6 +44,7 @@ vi.mock("~/projects/components/detail/ProjectDriveTab", async () => {
     ),
   };
 });
+vi.mock("~/projects/progress/ProgressTab", () => ({ ProgressTab: () => <div data-testid="progress-tab" /> }));
 vi.mock("~/projects/components/detail/PlanningTab", async () => {
   const { PageRowControls } = await import("~/components/os-page");
   const { Plus } = await import("lucide-react");
@@ -72,12 +74,14 @@ function loaderData(over: Record<string, unknown> = {}) {
   };
 }
 
-function mount(search: string, over: Record<string, unknown> = {}) {
+function mount(search: string, over: Record<string, unknown> = {}, flags: Record<string, boolean> = {}) {
   const Page = ProjectDetail as unknown as (p: { loaderData: unknown }) => ReactNode;
   return renderDom(
-    <MemoryRouter initialEntries={[`/projects/p1${search}`]}>
-      <Page loaderData={loaderData(over)} />
-    </MemoryRouter>,
+    <FeatureFlagsProvider flags={flags}>
+      <MemoryRouter initialEntries={[`/projects/p1${search}`]}>
+        <Page loaderData={loaderData(over)} />
+      </MemoryRouter>
+    </FeatureFlagsProvider>,
   );
 }
 
@@ -103,6 +107,26 @@ describe("project page tabs", () => {
     const { container } = mount("");
     expect(selected(container)).toEqual(["Progress"]);
     expect(container.querySelector('[data-testid="planning"]')).not.toBeNull();
+  });
+
+  it("keeps today's timeline and board when product tracking is off", () => {
+    const { container } = mount("", { progress: { boardKind: "Standard" } });
+    expect(container.querySelector('[data-testid="planning"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="board"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="progress-tab"]')).toBeNull();
+  });
+
+  it("keeps today's UI when the flag is on but the server sent no progress data", () => {
+    const { container } = mount("", { progress: null }, { "product-tracking": true });
+    expect(container.querySelector('[data-testid="planning"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="progress-tab"]')).toBeNull();
+  });
+
+  it("replaces the timeline and board with the progress tab when product tracking is on", () => {
+    const { container } = mount("", { progress: { boardKind: "Standard" } }, { "product-tracking": true });
+    expect(container.querySelector('[data-testid="progress-tab"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="planning"]')).toBeNull();
+    expect(container.querySelector('[data-testid="board"]')).toBeNull();
   });
 
   it.each([

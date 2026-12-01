@@ -1,0 +1,50 @@
+import { useMemo } from "react";
+import { ProgressProvider } from "./context";
+import { ProgressToolbar } from "./ProgressToolbar";
+import { SidePanelHost } from "./SidePanelHost";
+import { NewTaskProvider } from "./new-task";
+import { useBoardFilters, useDisplayPrefs, useProgressView, useSidePanel, useSprintSelection } from "./hooks";
+import { useProgress } from "./context";
+import { applyFilters } from "./state";
+import type { ProgressShellProps } from "./types";
+import { BoardView } from "./views/BoardView";
+import { ListView } from "./views/ListView";
+import { TimelineView } from "./views/TimelineView";
+
+function ProgressBody() {
+  const { tasks, data } = useProgress();
+  const { view } = useProgressView();
+  const sprint = useSprintSelection();
+  const { filters } = useBoardFilters();
+  const { prefs } = useDisplayPrefs();
+  const { openTask } = useSidePanel();
+  const filtered = useMemo(() => applyFilters(tasks, filters, data.todayMs), [tasks, filters, data.todayMs]);
+
+  return (
+    <div className="flex min-w-0 flex-col gap-4">
+      <ProgressToolbar />
+      <div className="flex min-w-0 flex-col gap-4 lg:flex-row lg:items-start">
+        <div className="min-w-0 flex-1">
+          {view === "board" && (
+            <BoardView tasks={filtered} allTasks={tasks} sprint={sprint} filters={filters} display={prefs} openTask={openTask} />
+          )}
+          {view === "list" && (
+            <ListView tasks={filtered} allTasks={tasks} sprint={sprint} filters={filters} display={prefs} openTask={openTask} />
+          )}
+          {view === "timeline" && <TimelineView openTask={openTask} />}
+        </div>
+        <SidePanelHost />
+      </div>
+    </div>
+  );
+}
+
+export function ProgressTab(props: ProgressShellProps) {
+  return (
+    <ProgressProvider value={props}>
+      <NewTaskProvider>
+        <ProgressBody />
+      </NewTaskProvider>
+    </ProgressProvider>
+  );
+}
