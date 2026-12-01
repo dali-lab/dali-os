@@ -9,7 +9,6 @@ import {
   GraduationCap,
   Handshake,
   Mail,
-  MessageSquare,
   Monitor,
   Receipt,
   Shield,
@@ -28,7 +27,6 @@ const TERM_ICONS: Record<TermRow["kind"], LucideIcon> = { form: ClipboardPen, cl
 const TILE_ICONS: Record<AnytimeTile["id"], LucideIcon> = {
   expense: Receipt,
   refer: Handshake,
-  feedback: MessageSquare,
   certificates: Award,
   signed: FileCheck,
 };
