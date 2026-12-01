@@ -232,6 +232,8 @@ const CORE_TASKBOARD_NAV_ITEM: SubTab = { label: "Taskboard", href: "/core", ico
 const EDUCATION_TASKBOARD_HREF = "/education/taskboard";
 const CORE_ALUMNI_NAV_ITEM: SubTab = { label: "Alumni", href: "/core/alumni", icon: GraduationCap };
 const CORE_MILESTONES_NAV_ITEM: SubTab = { label: "Milestones", href: "/core/milestones", icon: Flag };
+export const CORE_EXPENSE_REVIEW_HREF = "/core/expenses";
+const CORE_EXPENSE_REVIEW_NAV_ITEM: SubTab = { label: "Expense review", href: CORE_EXPENSE_REVIEW_HREF, icon: Receipt };
 const EXPENSES_NAV_ITEM: SubTab = { label: "Expenses", href: "/expenses", icon: Receipt, gate: (r) => !r.isAlumni };
 const PAPERWORK_NAV_ITEM: SubTab = {
   label: "Paperwork",
@@ -301,6 +303,7 @@ const REGROUPED_AREAS: NavArea[] = [
       CORE_MILESTONES_NAV_ITEM,
       { label: "Staffing", href: "/core/staffing", icon: Kanban },
       { label: "Partners", href: "/core/partners", icon: Handshake },
+      CORE_EXPENSE_REVIEW_NAV_ITEM,
       CORE_ALUMNI_NAV_ITEM,
       { label: "Intent to Work", href: "/core/intent-to-work", icon: ClipboardPen },
       { label: "Project Bids", href: "/core/project-bids", icon: Gavel },
@@ -396,6 +399,7 @@ export function areasFor(flags: Partial<FeatureFlagMap> = {}): NavArea[] {
   if (!flags["onboarding-journeys"]) hidden.add(ONBOARDING_NAV_ITEM.href);
   if (!flags["refer-a-partner"]) hidden.add(REFER_NAV_ITEM.href);
   if (!flags.expenses || flags.paperwork) hidden.add(EXPENSES_NAV_ITEM.href);
+  if (!flags.expenses) hidden.add(CORE_EXPENSE_REVIEW_HREF);
   if (flags.paperwork) hidden.add(REFER_NAV_ITEM.href);
   else hidden.add(PAPERWORK_NAV_ITEM.href);
   if (!flags["education-taskboard"]) hidden.add(EDUCATION_TASKBOARD_HREF);

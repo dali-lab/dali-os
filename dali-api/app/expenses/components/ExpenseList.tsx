@@ -40,7 +40,7 @@ export function ExpenseList({
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="truncate text-sm font-medium text-foreground">{r.merchant ?? "Untitled expense"}</span>
                 <span className="truncate text-xs text-os-grey">
-                  {[r.purpose, showFiler ? r.submitterName : null, formatDay(r.purchasedAt)].filter(Boolean).join(" · ")}
+                  {[r.purpose, showFiler ? r.submitterName : null, r.resubmitted ? "Resubmitted" : null, formatDay(r.purchasedAt)].filter(Boolean).join(" · ")}
                 </span>
               </span>
               <span className="hidden w-32 shrink-0 truncate text-xs text-os-grey sm:block">{r.categoryLabel ?? "No category"}</span>

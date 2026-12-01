@@ -5,7 +5,8 @@ const m = vi.hoisted(() => {
   return {
     prisma: {
       expense: { findUnique: fn(), findMany: fn(), create: fn(), updateMany: fn(), deleteMany: fn(), count: fn() },
-      expenseReceipt: { findUnique: fn() },
+      expenseReceipt: { findUnique: fn(), createMany: fn() },
+      $transaction: fn(),
       adminMembership: { findMany: fn(), findFirst: fn() },
       expenseCard: { findUnique: fn(), findMany: fn() },
       expenseCategory: { findMany: fn(), findFirst: fn() },
@@ -44,6 +45,8 @@ import type { ExpenseViewer } from "../access";
 import { emptyExtraction } from "../extract.server";
 import {
   ExpenseError,
+  addReceipts,
+  countAwaitingReview,
   createFromReceipts,
   createNoReceipt,
   decideExpense,
@@ -329,6 +332,27 @@ describe("updateExpense", () => {
 });
 
 describe("submitExpense", () => {
+  it("sends a resubmitted expense back to the person who returned it, keeping their note", async () => {
+    setRecord({ status: "RETURNED", approverId: "owner", decisionNote: "Need the whole slip" });
+    await submitExpense(filer, "e1");
+    expect(m.prisma.expense.updateMany).toHaveBeenCalledWith({
+      where: { id: "e1", status: "RETURNED" },
+      data: expect.objectContaining({ status: "SUBMITTED", approverId: null, decisionNote: "Need the whole slip" }),
+    });
+    expect(m.notify).toHaveBeenCalledTimes(1);
+    expect(m.notify.mock.calls[0][0]).toMatchObject({
+      eventType: "expense.resubmitted",
+      recipients: [{ userId: "owner" }],
+      message: { title: "Resubmitted: Gnomon Copy $36.87", body: "Ada Lovelace sent back the expense you returned.", link: "/expenses?expense=e1" },
+    });
+  });
+  it("sends a resubmitted expense to every approver when the person who returned it can't approve any more", async () => {
+    setRecord({ status: "RETURNED", approverId: "left-the-lab", decisionNote: "Need the whole slip" });
+    await submitExpense(filer, "e1");
+    const call = m.notify.mock.calls[0][0];
+    expect(call.eventType).toBe("expense.submitted");
+    expect(call.recipients.map((r: { userId: string }) => r.userId).sort()).toEqual(["owner", "staff1"]);
+  });
   it("submits and notifies the card owner and staff, never the filer", async () => {
     setRecord();
     await submitExpense(filer, "e1");
@@ -409,22 +433,27 @@ describe("withdrawExpense and deleteDraft", () => {
 });
 
 describe("decideExpense", () => {
-  it("approves, snapshots the chart string and tells the filer", async () => {
+  it("approves and snapshots the chart string", async () => {
     setRecord({ status: "SUBMITTED" });
     await decideExpense(owner, "e1", { decision: "approve" });
     expect(m.prisma.expense.updateMany).toHaveBeenCalledWith({
       where: { id: "e1", status: "SUBMITTED" },
       data: expect.objectContaining({ status: "APPROVED", approverId: "owner", chartString: "20.330.161028.128512.3200" }),
     });
-    expect(m.notify.mock.calls[0][0]).toMatchObject({ eventType: "expense.approved", recipients: [{ userId: "filer" }] });
   });
-  it("tells the filer a staff-card expense was reviewed and a personal-card one approved", async () => {
+  it("tells the filer a personal-card expense was approved, and stays quiet on a staff-card review", async () => {
     setRecord({ status: "SUBMITTED" });
     await decideExpense(owner, "e1", { decision: "approve" });
-    expect(m.notify.mock.calls[0][0].message.title).toMatch(/^Expense reviewed: /);
+    expect(m.notify).not.toHaveBeenCalled();
     setRecord({ status: "SUBMITTED", paidWith: "OWN_CARD", cardId: null, card: null });
     await decideExpense(staff, "e1", { decision: "approve" });
-    expect(m.notify.mock.calls[1][0].message.title).toMatch(/^Expense approved: /);
+    expect(m.notify.mock.calls[0][0]).toMatchObject({ eventType: "expense.approved", recipients: [{ userId: "filer" }] });
+    expect(m.notify.mock.calls[0][0].message.title).toMatch(/^Expense approved: /);
+  });
+  it("still tells the filer when a staff-card expense is returned", async () => {
+    setRecord({ status: "SUBMITTED" });
+    await decideExpense(owner, "e1", { decision: "return", note: "Need the slip" });
+    expect(m.notify.mock.calls[0][0]).toMatchObject({ eventType: "expense.returned", recipients: [{ userId: "filer" }] });
   });
   it("returns with a note and sends the note to the filer", async () => {
     setRecord({ status: "SUBMITTED" });
@@ -711,5 +740,62 @@ describe("audit trail", () => {
     await code(deleteDraft(filer, "e1"));
     await code(markPaid(filer, "e1"));
     expect(audit).not.toHaveBeenCalled();
+  });
+});
+
+describe("addReceipts", () => {
+  const ownKey = "uploads/expense-receipts/filer/new";
+  beforeEach(() => {
+    m.headObject.mockResolvedValue({ sizeBytes: 3, contentType: "image/jpeg" });
+    m.getObjectBytes.mockResolvedValue({ body: Buffer.from("abc") });
+    const ex = emptyExtraction(1);
+    ex.receipts[0] = { ...ex.receipts[0], kind: "PAYMENT_PROOF" };
+    m.extractReceipts.mockResolvedValue(ex);
+    m.prisma.$transaction.mockResolvedValue([]);
+  });
+
+  it("adds a receipt to a returned expense and drops the no-receipt flag", async () => {
+    setRecord({ status: "RETURNED", noReceipt: true, receipts: [{ id: "r1" }] });
+    await addReceipts(filer, "e1", [ownKey]);
+    expect(m.prisma.expenseReceipt.createMany).toHaveBeenCalledWith({
+      data: [expect.objectContaining({ expenseId: "e1", s3Key: ownKey, contentType: "image/jpeg", kind: "PAYMENT_PROOF" })],
+    });
+    expect(m.prisma.expense.updateMany).toHaveBeenCalledWith({ where: { id: "e1", status: "RETURNED" }, data: { noReceipt: false } });
+    expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: "expense.add_receipts", userId: "filer", targetId: "e1", metadata: { receipts: 1 } }));
+  });
+  it("adds to a draft too", async () => {
+    setRecord({ status: "DRAFT" });
+    expect(await code(addReceipts(filer, "e1", [ownKey]))).toBe("ok");
+  });
+  it("only lets the filer add, and only while the expense can be edited", async () => {
+    setRecord({ status: "RETURNED" });
+    expect(await code(addReceipts(staff, "e1", [ownKey]))).toBe("forbidden");
+    setRecord({ status: "SUBMITTED" });
+    expect(await code(addReceipts(filer, "e1", [ownKey]))).toBe("invalid_status");
+    expect(m.prisma.expenseReceipt.createMany).not.toHaveBeenCalled();
+  });
+  it("rejects another person's upload and going past the receipt limit", async () => {
+    setRecord({ status: "RETURNED" });
+    expect(await code(addReceipts(filer, "e1", ["uploads/expense-receipts/victim/x"]))).toBe("forbidden");
+    setRecord({ status: "RETURNED", receipts: Array.from({ length: 12 }, (_, i) => ({ id: `r${i}` })) });
+    expect(await code(addReceipts(filer, "e1", [ownKey]))).toBe("invalid");
+    expect(m.headObject).not.toHaveBeenCalled();
+  });
+  it("turns a receipt that is already on an expense into a conflict", async () => {
+    setRecord({ status: "RETURNED" });
+    m.prisma.$transaction.mockRejectedValue(Object.assign(new Error("dup"), { code: "P2002" }));
+    expect(await code(addReceipts(filer, "e1", [ownKey]))).toBe("conflict");
+  });
+});
+
+describe("countAwaitingReview", () => {
+  it("counts what is waiting on a staff member", async () => {
+    m.prisma.expense.count.mockResolvedValue(3);
+    expect(await countAwaitingReview(staff)).toBe(3);
+    expect(m.prisma.expense.count).toHaveBeenCalledWith({ where: { AND: [{ submitterId: { not: "staff1" } }, { status: "SUBMITTED" }] } });
+  });
+  it("is zero without a query for someone who approves nothing", async () => {
+    expect(await countAwaitingReview(core)).toBe(0);
+    expect(m.prisma.expense.count).not.toHaveBeenCalled();
   });
 });

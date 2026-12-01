@@ -2,8 +2,8 @@ import type { ExpenseRow } from "./types";
 
 export const TAB_LABELS = { yours: "Your expenses", approvals: "Approvals", all: "All expenses", cards: "Cards" } as const;
 
-export function tabHref(tab: keyof typeof TAB_LABELS): string {
-  return tab === "yours" ? "/expenses" : `/expenses?tab=${tab}`;
+export function nextInQueue(rows: ExpenseRow[], currentId: string): string | null {
+  return rows.find((r) => r.id !== currentId && r.status === "SUBMITTED")?.id ?? null;
 }
 
 export type PaidFilter = "all" | "STAFF_CARD" | "OWN_CARD";

@@ -141,6 +141,7 @@ export default [
       route("core/partners/reports", "partners/routes/core.partners.reports.tsx"),
     ]),
     route("core/alumni", "alumni/routes/core.alumni.tsx"),
+    route("core/expenses", "expenses/routes/core.expenses.tsx"),
     route("core/partners/referrals/:id", "partners/routes/core.partners.referrals.$id.tsx"),
     route("core/partners/settings", "partners/routes/core.partners.settings.tsx"),
     // Literal segments above the param routes (repo route-ordering convention).
@@ -551,6 +552,7 @@ export default [
   route("api/jobs/:name", "admin/routes/api.jobs.$name.ts"),
   route("api/admin/attention", "admin/routes/api.admin.attention.ts"),
   route("api/paperwork/count", "paperwork/routes/api.paperwork.count.ts"),
+  route("api/expenses/review-count", "expenses/routes/api.expenses.review-count.ts"),
   route("api/feature-flags/:key", "admin/routes/api.feature-flags.$key.ts"),
   route("api/infra/action", "admin/routes/api.infra.action.ts"),
   route("api/infra/config", "admin/routes/api.infra.config.ts"),

@@ -8,7 +8,8 @@ import { SegmentedTabButtons, type SegmentedTab } from "~/components/ui/Segmente
 import { useToast } from "~/components/ui/toast";
 import { X } from "lucide-react";
 import { cn } from "~/lib/cn";
-import type { ExpensesLoaderData } from "../routes/expenses";
+import type { ExpensesLoaderData } from "../routes/page.server";
+import { tabHref } from "../lib/surface";
 import { AllExpensesFilters } from "./AllExpensesFilters";
 import { CardsTab } from "./CardsTab";
 import { DropZone } from "./DropZone";
@@ -17,7 +18,7 @@ import { ExpenseList } from "./ExpenseList";
 import { NoReceiptForm, type NoReceiptCharge } from "./NoReceiptForm";
 import { formatCents } from "../lib/money";
 import { formatDay } from "./format";
-import { TAB_LABELS, expenseStats, filterRows, tabHref, type PaidFilter } from "./page-model";
+import { TAB_LABELS, expenseStats, filterRows, nextInQueue, type PaidFilter } from "./page-model";
 import { useExpenseActions } from "./useExpenseActions";
 import { useReceiptIntake } from "./useReceiptIntake";
 
@@ -73,11 +74,13 @@ export function ExpensesPage({ data }: { data: ExpensesLoaderData }) {
 
   const tabs: SegmentedTab[] = (Object.keys(TAB_LABELS) as (keyof typeof TAB_LABELS)[])
     .filter((t) => data.tabs[t])
-    .map((t) => ({ label: TAB_LABELS[t], href: tabHref(t), active: data.tab === t }));
+    .map((t) => ({ label: TAB_LABELS[t], href: tabHref(data.surface, t, data.tabs), active: data.tab === t }));
 
   const open = (id: string) => patchParams({ expense: id });
   const close = () => patchParams({ expense: null });
   const inline = data.tab === "approvals";
+  const review = data.surface === "review";
+  const nextId = inline && data.expense ? nextInQueue(data.rows, data.expense.id) : null;
   const modalOpen = Boolean(data.expense) && !inline;
 
   const card = data.expense && (
@@ -89,6 +92,7 @@ export function ExpensesPage({ data }: { data: ExpensesLoaderData }) {
       categories={data.categories}
       actions={actions}
       onClose={close}
+      onNext={nextId ? () => open(nextId) : undefined}
     />
   );
 
@@ -102,8 +106,12 @@ export function ExpensesPage({ data }: { data: ExpensesLoaderData }) {
   return (
     <div className="flex flex-col gap-5">
       <header className="flex flex-col gap-1">
-        <h1 className={pageTitle}>Expenses</h1>
-        <p className="text-sm text-os-grey">Drop a receipt and the details fill in automatically.</p>
+        <h1 className={pageTitle}>{review ? "Expense review" : "Expenses"}</h1>
+        <p className="text-sm text-os-grey">
+          {review
+            ? "Approve what members filed, see every expense, and manage staff cards."
+            : "Drop a receipt and the details fill in automatically."}
+        </p>
       </header>
 
       {tabs.length > 1 && <SegmentedTabButtons items={tabs} label="Expenses sections" />}
@@ -184,7 +192,7 @@ export function ExpensesPage({ data }: { data: ExpensesLoaderData }) {
           fileableCards={data.fileableCards}
           params={params}
           patchParams={patchParams}
-          onOpenExpense={(id) => patchParams({ tab: "yours", expense: id })}
+          onOpenExpense={(id) => patchParams({ tab: review ? "all" : "yours", expense: id })}
         />
       )}
 
