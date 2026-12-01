@@ -32,4 +32,28 @@ describe("EmptyState", () => {
   it("renders no text block with neither title nor message", () => {
     expect(renderToStaticMarkup(<EmptyState />)).not.toContain("<p");
   });
+
+  it("keeps the default art unmarked by a variant", () => {
+    const html = renderToStaticMarkup(<EmptyState>Empty</EmptyState>);
+    expect(html).toContain("data-empty-state-art");
+    expect(html).not.toContain('data-empty-state-art="columns"');
+    expect(html).not.toContain('data-empty-state-art="search"');
+    expect(renderToStaticMarkup(<EmptyState art="default">Empty</EmptyState>)).toBe(html);
+  });
+
+  it("draws three status columns for the columns art", () => {
+    const html = renderToStaticMarkup(<EmptyState art="columns" title="None" />);
+    expect(html).toContain('data-empty-state-art="columns"');
+    expect(html).toContain("--os-status-todo-edge");
+    expect(html).toContain("--os-status-progress-edge");
+    expect(html).toContain("--os-status-done-edge");
+    expect(html).toContain("aria-hidden");
+  });
+
+  it("draws a card and magnifier for the search art", () => {
+    const html = renderToStaticMarkup(<EmptyState art="search" title="None" />);
+    expect(html).toContain('data-empty-state-art="search"');
+    expect(html).toContain("border-os-accent");
+    expect(html).toContain("-rotate-45");
+  });
 });
