@@ -43,6 +43,22 @@ describe("picking a time", () => {
     expect(el.textContent).toContain("10:00 AM for Ada");
   });
 
+  it("caps the slot list at the calendar's height on desktop so long days scroll in place", async () => {
+    const el = open();
+    await flush();
+    const list = el.querySelector('[data-testid="slot-list"]')!;
+    expect(list.className).toContain("md:max-h-[308px]");
+    expect(list.className).toContain("md:overflow-y-auto");
+  });
+
+  it("shows the host photo as a plain circle with no backing shape", async () => {
+    const el = open({ link: { ...link, host: { ...link.host, photoUrl: "/ada.jpg" } } });
+    await flush();
+    const photo = el.querySelector('[data-testid="host-panel"] img[src="/ada.jpg"]')!;
+    expect(photo.className).toContain("rounded-full");
+    expect(photo.parentElement!.querySelector(".bg-accent-yellow")).toBeNull();
+  });
+
   it("shows Next only for the selected slot and moves to details on click", async () => {
     const el = open();
     await flush();
