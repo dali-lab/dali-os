@@ -6636,7 +6636,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "get_form",
-  "description": "Read a form's definition. Pass exactly one of formId or token. formId needs edit access and returns everything an editor sees: settings, the window, audience, the draft, and every version with its questions, for example before a save_version, which replaces the whole question list. token is audience-gated like submit_form and returns the latest published version as a respondent sees it: versionId, questions with their keys, and live options for reference questions. Use that to build a submit_form call.",
+  "description": "Read a form's definition. Pass exactly one of formId or token. formId needs edit access and returns everything an editor sees: settings, the window, audience, the draft, every version with its questions, and usedBy (the features using the form, such as a staffing round's slot, with termCode and slot for manage_staffing), for example before a save_version, which replaces the whole question list. token is audience-gated like submit_form and returns the latest published version as a respondent sees it: versionId, questions with their keys, and live options for reference questions. Use that to build a submit_form call.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -8009,7 +8009,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "manage_staffing",
-  "description": "Manage staffing. Actions: assign (propose a member's placement on a project; Proposed rows only, Confirmed/Declined stay as the audit trail), set_eligibility (a member's level ceiling in a domain), set_mentor_role (mark a user as mentor/non-mentor), add_external_mentor / remove_external_mentor (external mentor entries on a project), add_board_member / remove_board_member (who appears on the board). Staffing managers only.",
+  "description": "Manage staffing. Actions: assign (propose a member's placement on a project; Proposed rows only, Confirmed/Declined stay as the audit trail), set_eligibility (a member's level ceiling in a domain), set_mentor_role (mark a user as mentor/non-mentor), add_external_mentor / remove_external_mentor (external mentor entries on a project), add_board_member / remove_board_member (who appears on the board), set_slot_form (connect a form to a round's Intent to Work, Project Bids or Level Up slot, or disconnect it), set_slot_published (open or close a slot's form; Forms can't publish a form staffing manages), set_slot_gate (lock the app to a slot's form for an audience). get_form's usedBy shows which rounds and slots a form is connected to. Staffing managers only.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -8022,13 +8022,55 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
           "add_external_mentor",
           "remove_external_mentor",
           "add_board_member",
-          "remove_board_member"
+          "remove_board_member",
+          "set_slot_form",
+          "set_slot_published",
+          "set_slot_gate"
         ]
       },
       "cycleId": {
         "type": "string",
         "minLength": 1,
-        "description": "StaffingCycle.id. Every action except set_eligibility."
+        "description": "StaffingCycle.id. Every action except set_eligibility; the set_slot_* actions take this or termCode."
+      },
+      "termCode": {
+        "type": "string",
+        "minLength": 1,
+        "description": "set_slot_*: the round's term code, like 26F, in place of cycleId."
+      },
+      "slot": {
+        "type": "string",
+        "enum": [
+          "intent-to-work",
+          "project-bids",
+          "level-up"
+        ],
+        "description": "set_slot_*: which staffing form slot."
+      },
+      "formId": {
+        "type": "string",
+        "description": "set_slot_form: the Form.id to connect, or an empty string to disconnect the slot."
+      },
+      "allowMove": {
+        "type": "boolean",
+        "description": "set_slot_form: confirm taking the form off the round that holds it now. Without it, a form already collecting elsewhere is refused."
+      },
+      "published": {
+        "type": "boolean",
+        "description": "set_slot_published: true opens the form, false closes it."
+      },
+      "gateAudience": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "enum": [
+          "NewMembers",
+          "Members",
+          "Mentors",
+          null
+        ],
+        "description": "set_slot_gate: who must fill the form before using the app, or null to turn the lock off."
       },
       "userId": {
         "type": "string",

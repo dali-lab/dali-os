@@ -31,6 +31,14 @@ vi.mock("~/projects/lib/staffing-assign.server", async (orig) => ({
   setDomainEligibility: vi.fn(),
 }));
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn().mockResolvedValue(undefined) }));
+vi.mock("~/projects/lib/form-slots", () => ({
+  GATE_AUDIENCES: ["NewMembers", "Members", "Mentors", "Group"],
+  SLOTS: { "intent-to-work": "Intent to Work", "project-bids": "Project Bids", "level-up": "Level Up" },
+  setSlotBinding: vi.fn(),
+  setSlotGate: vi.fn(),
+  setSlotPublished: vi.fn(),
+}));
+vi.mock("~/mcp/tools/term-codes", () => ({ resolveTermCodes: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { canManageStaffing } from "~/lib/roles";
@@ -38,6 +46,8 @@ import { logAuditEvent } from "~/lib/audit";
 import { assignStaffing, setDomainEligibility } from "~/projects/lib/staffing-assign.server";
 import { validateInput, type JsonSchema } from "~/lib/mcp-input";
 import { runManageStaffing, MANAGE_STAFFING_TOOL } from "~/mcp/tools/projects-extra/manage-staffing";
+import { setSlotBinding, setSlotGate, setSlotPublished } from "~/projects/lib/form-slots";
+import { resolveTermCodes } from "~/mcp/tools/term-codes";
 
 const mockPrisma = prisma as unknown as {
   staffingCycle: { findUnique: ReturnType<typeof vi.fn> };
@@ -211,5 +221,122 @@ describe("manage_staffing assign and set_eligibility", () => {
     await expect(runManageStaffing("u1", { action, ...args } as never)).rejects.toMatchObject({ status: 403 });
     expect(assignStaffing).not.toHaveBeenCalled();
     expect(setDomainEligibility).not.toHaveBeenCalled();
+  });
+});
+
+describe("manage_staffing slot forms", () => {
+  beforeEach(() => {
+    vi.mocked(canManageStaffing).mockResolvedValue(true);
+    vi.mocked(setSlotBinding).mockResolvedValue({ ok: true });
+    vi.mocked(setSlotPublished).mockResolvedValue({ ok: true });
+    vi.mocked(setSlotGate).mockResolvedValue({ ok: true });
+    vi.mocked(resolveTermCodes).mockResolvedValue([{ id: "t26f", code: "26F", sortKey: 20264 }]);
+  });
+
+  const validate = (args: Record<string, unknown>) =>
+    validateInput(args, MANAGE_STAFFING_TOOL.inputSchema as unknown as JsonSchema).ok;
+
+  it("accepts the slot actions in the schema and rejects an unknown slot", () => {
+    expect(validate({ action: "set_slot_published", termCode: "26F", slot: "project-bids", published: false })).toBe(true);
+    expect(validate({ action: "set_slot_gate", cycleId: "c1", slot: "intent-to-work", gateAudience: null })).toBe(true);
+    expect(validate({ action: "set_slot_published", slot: "staffing-vibes", published: true })).toBe(false);
+  });
+
+  it.each([
+    ["set_slot_form", { formId: "f1" }],
+    ["set_slot_published", { published: false }],
+    ["set_slot_gate", { gateAudience: null }],
+  ])("refuses %s to a non-staffing-manager", async (action, args) => {
+    vi.mocked(canManageStaffing).mockResolvedValue(false);
+    await expect(
+      runManageStaffing("u1", { action, cycleId: "c1", slot: "project-bids", ...args } as never),
+    ).rejects.toMatchObject({ name: "McpForbiddenError" });
+    expect(setSlotBinding).not.toHaveBeenCalled();
+    expect(setSlotPublished).not.toHaveBeenCalled();
+    expect(setSlotGate).not.toHaveBeenCalled();
+  });
+
+  it("set_slot_published closes the round's form found by term code", async () => {
+    mockPrisma.staffingCycle.findUnique.mockResolvedValue({ id: "cycle-26f" });
+    const out = await runManageStaffing("u1", {
+      action: "set_slot_published",
+      termCode: "26F",
+      slot: "project-bids",
+      published: false,
+    } as never);
+    expect(out).toEqual({ ok: true });
+    expect(resolveTermCodes).toHaveBeenCalledWith(["26F"]);
+    expect(mockPrisma.staffingCycle.findUnique).toHaveBeenCalledWith({ where: { termId: "t26f" }, select: { id: true } });
+    expect(setSlotPublished).toHaveBeenCalledWith("cycle-26f", "project-bids", false);
+  });
+
+  it("404s a term code with no staffing round", async () => {
+    mockPrisma.staffingCycle.findUnique.mockResolvedValue(null);
+    await expect(
+      runManageStaffing("u1", { action: "set_slot_published", termCode: "26F", slot: "level-up", published: true } as never),
+    ).rejects.toMatchObject({ name: "McpNotFoundError", message: "No staffing round exists for 26F." });
+    expect(setSlotPublished).not.toHaveBeenCalled();
+  });
+
+  it("404s an unknown cycleId", async () => {
+    mockPrisma.staffingCycle.findUnique.mockResolvedValue(null);
+    await expect(
+      runManageStaffing("u1", { action: "set_slot_published", cycleId: "gone", slot: "level-up", published: true } as never),
+    ).rejects.toMatchObject({ name: "McpNotFoundError" });
+  });
+
+  it("needs a cycleId or termCode", async () => {
+    await expect(
+      runManageStaffing("u1", { action: "set_slot_published", slot: "level-up", published: true } as never),
+    ).rejects.toMatchObject({ name: "McpInvalidError", message: expect.stringContaining("cycleId or termCode") });
+  });
+
+  it("needs the slot and the action's own field", async () => {
+    await expect(
+      runManageStaffing("u1", { action: "set_slot_form", cycleId: "c1", formId: "f1" } as never),
+    ).rejects.toMatchObject({ name: "McpInvalidError", message: expect.stringContaining("slot") });
+    await expect(
+      runManageStaffing("u1", { action: "set_slot_published", cycleId: "c1", slot: "level-up" } as never),
+    ).rejects.toMatchObject({ name: "McpInvalidError", message: expect.stringContaining("published") });
+    await expect(
+      runManageStaffing("u1", { action: "set_slot_gate", cycleId: "c1", slot: "level-up" } as never),
+    ).rejects.toMatchObject({ name: "McpInvalidError", message: expect.stringContaining("gateAudience") });
+  });
+
+  it("set_slot_form connects a form as the caller without moving it by default", async () => {
+    await runManageStaffing("u1", { action: "set_slot_form", cycleId: "c1", slot: "project-bids", formId: "f1" } as never);
+    expect(setSlotBinding).toHaveBeenCalledWith("c1", "project-bids", "f1", "u1", { allowMove: false });
+  });
+
+  it("set_slot_form passes allowMove and reports where the form moved from", async () => {
+    vi.mocked(setSlotBinding).mockResolvedValue({ ok: true, movedFrom: "26F Staffing" });
+    const out = await runManageStaffing("u1", {
+      action: "set_slot_form",
+      cycleId: "c1",
+      slot: "project-bids",
+      formId: "f1",
+      allowMove: true,
+    } as never);
+    expect(out).toEqual({ ok: true, movedFrom: "26F Staffing" });
+    expect(setSlotBinding).toHaveBeenCalledWith("c1", "project-bids", "f1", "u1", { allowMove: true });
+  });
+
+  it("set_slot_form with an empty formId disconnects the slot", async () => {
+    await runManageStaffing("u1", { action: "set_slot_form", cycleId: "c1", slot: "level-up", formId: "" } as never);
+    expect(setSlotBinding).toHaveBeenCalledWith("c1", "level-up", "", "u1", { allowMove: false });
+  });
+
+  it("surfaces a refused move as invalid", async () => {
+    vi.mocked(setSlotBinding).mockResolvedValue({ ok: false, error: "This form is already collecting for 26F Staffing." });
+    await expect(
+      runManageStaffing("u1", { action: "set_slot_form", cycleId: "c1", slot: "project-bids", formId: "f1" } as never),
+    ).rejects.toMatchObject({ name: "McpInvalidError", message: "This form is already collecting for 26F Staffing." });
+  });
+
+  it("set_slot_gate locks to an audience, and null turns the lock off", async () => {
+    await runManageStaffing("u1", { action: "set_slot_gate", cycleId: "c1", slot: "intent-to-work", gateAudience: "Members" } as never);
+    expect(setSlotGate).toHaveBeenCalledWith("c1", "intent-to-work", "Members", null, "u1");
+    await runManageStaffing("u1", { action: "set_slot_gate", cycleId: "c1", slot: "intent-to-work", gateAudience: null } as never);
+    expect(setSlotGate).toHaveBeenLastCalledWith("c1", "intent-to-work", null, null, "u1");
   });
 });

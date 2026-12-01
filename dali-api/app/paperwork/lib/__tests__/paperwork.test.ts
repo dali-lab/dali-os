@@ -10,6 +10,7 @@ import {
 
 const base = (over: Partial<PaperworkInput> = {}): PaperworkInput => ({
   termLabel: "Fall 2026",
+  termIsNext: false,
   returnedExpenses: [],
   unpaidExpenseCount: 0,
   expensesEnabled: true,
@@ -123,6 +124,18 @@ describe("this term", () => {
       }),
     );
     expect(term.map((r) => [r.id, r.detail])).toEqual([["apply-c1", "Fellows 27W"]]);
+  });
+});
+
+describe("term heading", () => {
+  it("calls the section this term while a term is running", () => {
+    expect(buildPaperwork(base()).termHeading).toBe("This term");
+  });
+
+  it("calls the section next term during a break", () => {
+    const paperwork = buildPaperwork(base({ termIsNext: true, termLabel: "Winter 2027" }));
+    expect(paperwork.termHeading).toBe("Next term");
+    expect(paperwork.termLabel).toBe("Winter 2027");
   });
 });
 
