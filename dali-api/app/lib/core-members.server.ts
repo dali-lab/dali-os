@@ -9,7 +9,7 @@ export function personName(user: PersonNameFields): string {
   return [user.firstName, user.lastName].filter(Boolean).join(" ") || user.daliEmail || "Unknown";
 }
 
-export async function listActiveCoreMembers(request: Request): Promise<CoreMemberOption[]> {
+export async function listActiveCoreMembers(request?: Request): Promise<CoreMemberOption[]> {
   const termIds = await getActiveCoreCycleTermIds(request);
   if (termIds.length === 0) return [];
   const assignments = await prisma.coreAssignment.findMany({

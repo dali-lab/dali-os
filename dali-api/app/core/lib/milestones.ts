@@ -1,28 +1,32 @@
-import { termWeekNumber } from "~/lib/terms.shared";
+import { DAY_MS, WEEK_MS, firstWeekdayOnOrAfter, labWeeks, utcDayMs, type LabTermSpan } from "~/lib/lab-weeks.shared";
 
 export const MILESTONE_WEEKS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
 export const MILESTONE_KINDS = ["Milestone", "Plan"] as const;
 export type MilestoneKind = (typeof MILESTONE_KINDS)[number];
 
-const DAY_MS = 86_400_000;
-const WEEK_MS = 7 * DAY_MS;
-
 export function isValidWeek(week: unknown): week is number {
   return typeof week === "number" && Number.isInteger(week) && week >= 0 && week <= 10;
 }
 
-export function weekStartMs(termStartMs: number, week: number): number {
-  return termStartMs + (week - 1) * WEEK_MS;
-}
-
-export function weekRange(termStartMs: number, week: number): { startMs: number; endMs: number } {
-  const startMs = weekStartMs(termStartMs, week);
+export function weekRange(term: LabTermSpan, week: number): { startMs: number; endMs: number } {
+  const firstMonday = firstWeekdayOnOrAfter(utcDayMs(term.startMs), 1);
+  if (week <= 0) return { startMs: firstMonday - WEEK_MS, endMs: firstMonday - DAY_MS };
+  const found = labWeeks(term).find((w) => w.week === week);
+  if (found) return { startMs: found.startMs, endMs: found.endMs };
+  const startMs = firstMonday + (week - 1) * WEEK_MS;
   return { startMs, endMs: startMs + 6 * DAY_MS };
 }
 
-export function currentTermWeek(todayUtcMs: number, termStartMs: number): number | null {
-  const week = termWeekNumber(todayUtcMs, termStartMs);
-  if (week === 0 || (week >= 1 && week <= 10)) return week;
+export function weekStartMs(term: LabTermSpan, week: number): number {
+  return weekRange(term, week).startMs;
+}
+
+export function currentTermWeek(todayUtcMs: number, term: LabTermSpan): number | null {
+  const today = utcDayMs(todayUtcMs);
+  for (let week = 0; week <= 10; week++) {
+    const { startMs, endMs } = weekRange(term, week);
+    if (today >= startMs && today <= endMs) return week;
+  }
   return null;
 }
 

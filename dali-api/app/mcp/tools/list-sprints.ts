@@ -6,9 +6,9 @@
 // tool computes that grid so callers can see the sprint calendar.
 
 import { prisma } from "~/lib/db.server";
-import { DAY, SPRINT_DAYS, utcDayOf, localTodayUtcDay } from "~/projects/lib/timeline-days";
+import { DAY, termLabWeeks } from "~/projects/lib/timeline-days";
+import { easternToday } from "~/lib/lab-weeks.shared";
 
-const SPRINT_STEP = SPRINT_DAYS * DAY;
 
 export const LIST_SPRINTS_TOOL = {
   name: "list_sprints",
@@ -42,7 +42,7 @@ export async function runListSprints(_callerId: string, input: Input) {
     .map((pt) => pt.term)
     .sort((a, b) => a.sortKey - b.sortKey);
 
-  const today = localTodayUtcDay(new Date());
+  const today = easternToday(new Date());
   const sprints: {
     term: string;
     number: number;
@@ -52,19 +52,15 @@ export async function runListSprints(_callerId: string, input: Input) {
     phase: "past" | "current" | "upcoming";
   }[] = [];
   for (const t of terms) {
-    const start = utcDayOf(t.startDate.toISOString());
-    const end = utcDayOf(t.endDate.toISOString());
-    let n = 0;
-    for (let key = start; key <= end; key += SPRINT_STEP, n++) {
-      const bandEnd = Math.min(key + SPRINT_STEP - DAY, end);
+    for (const week of termLabWeeks({ startsAt: t.startDate.toISOString(), endsAt: t.endDate.toISOString() })) {
       const phase =
-        today >= key && today <= bandEnd ? "current" : today > bandEnd ? "past" : "upcoming";
+        today >= week.startMs && today <= week.endMs ? "current" : today > week.endMs ? "past" : "upcoming";
       sprints.push({
         term: t.code,
-        number: n + 1,
-        label: `Sprint ${n + 1}`,
-        startsAt: new Date(key).toISOString(),
-        endsAt: new Date(bandEnd + DAY).toISOString(),
+        number: week.week,
+        label: `Sprint ${week.week}`,
+        startsAt: new Date(week.startMs).toISOString(),
+        endsAt: new Date(week.endMs + DAY).toISOString(),
         phase,
       });
     }

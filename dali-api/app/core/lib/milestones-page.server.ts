@@ -58,7 +58,7 @@ export async function loadMilestonesPage(request: Request, todayUtcMs: number) {
     getTermMilestones(term.id),
     listCoreMembersForTerm(term.id),
   ]);
-  const currentWeek = currentTermWeek(todayUtcMs, startMs);
+  const currentWeek = currentTermWeek(todayUtcMs, { startMs, endMs: utcDay(term.endDate.getTime()) });
   const weekParam = parseWeekParam(url.searchParams.get("week"));
   const lastYearTerm = lastYear ? terms.find((t) => t.id === lastYear.id) : null;
   return {

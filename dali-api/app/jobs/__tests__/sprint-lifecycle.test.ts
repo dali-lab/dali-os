@@ -34,12 +34,12 @@ const mockNotify = notify as unknown as ReturnType<typeof vi.fn>;
 const mockParticipants =
   currentProjectParticipantIds as unknown as ReturnType<typeof vi.fn>;
 
-// Term: Jul 1 → Sep 1. Sprint 1 = Jul 1–7, Sprint 2 = Jul 8–14, Sprint 3 = Jul 15…
-// NOW = Jul 15 → yesterday Jul 14 = the last day of Sprint 2, so Sprint 2 just
-// closed. The band key is the UTC midnight of Jul 8.
-const NOW = new Date("2026-07-15T12:00:00Z");
-const MID = new Date("2026-07-17T12:00:00Z"); // yesterday (Jul 16) is mid-sprint
-const SPRINT2_KEY = Date.UTC(2026, 6, 8);
+// Term: Mon Jun 29 → Sep 1. Sprint 1 = Jun 29–Jul 5, Sprint 2 = Jul 6–12, Sprint 3 = Jul 13…
+// NOW = Mon Jul 13 → yesterday Jul 12 = the last day of Sprint 2, so Sprint 2 just
+// closed. The band key is the UTC midnight of Jul 6.
+const NOW = new Date("2026-07-13T12:00:00Z");
+const MID = new Date("2026-07-15T12:00:00Z"); // yesterday (Jul 14) is mid-sprint
+const SPRINT2_KEY = Date.UTC(2026, 6, 6);
 
 function activeProject(overrides: Record<string, unknown> = {}) {
   return {
@@ -49,7 +49,7 @@ function activeProject(overrides: Record<string, unknown> = {}) {
     projectTerms: [
       {
         term: {
-          startDate: new Date("2026-07-01T00:00:00Z"),
+          startDate: new Date("2026-06-29T00:00:00Z"),
           endDate: new Date("2026-09-01T00:00:00Z"),
         },
       },
@@ -72,6 +72,13 @@ afterEach(() => {
 });
 
 describe("sprint-lifecycle (per-sprint wrap-up)", () => {
+  it("uses the Eastern calendar date, so Sunday evening ET is not Monday", async () => {
+    const sundayEveningEt = new Date("2026-07-13T02:00:00Z");
+    const result = await runSprintLifecycle({ now: sundayEveningEt, lastSuccessAt: null, settings: {} });
+    expect(result.items).toBe(0);
+    expect(mockNotify).not.toHaveBeenCalled();
+  });
+
   it("notifies members and posts to Slack the day after a sprint ends", async () => {
     const result = await runSprintLifecycle({ now: NOW, lastSuccessAt: null, settings: {} });
 

@@ -1,0 +1,55 @@
+import { prisma } from "~/lib/db.server";
+import { currentTerm } from "~/lib/roles";
+import { listActiveCoreMembers } from "~/lib/core-members.server";
+import { assignableAssignments } from "~/projects/lib/task-board";
+
+export type TeamSource = "term" | "latest-term" | "core" | "none";
+
+export type ProjectTeam = {
+  kind: string;
+  memberIds: Set<string>;
+  source: TeamSource;
+};
+
+async function standardTeam(projectId: string, request?: Request): Promise<ProjectTeam> {
+  const [term, assignments] = await Promise.all([
+    currentTerm(request),
+    prisma.projectAssignment.findMany({
+      where: { projectId },
+      select: { userId: true, termId: true, term: { select: { sortKey: true } } },
+    }),
+  ]);
+  const staffed = assignableAssignments(assignments, term?.id ?? null);
+  const usedTermId = staffed[0]?.termId ?? null;
+  const mentorTermId = usedTermId ?? term?.id ?? null;
+  const mentors = mentorTermId
+    ? await prisma.externalMentor.findMany({
+        where: { projectId, staffingCycle: { termId: mentorTermId } },
+        select: { userId: true },
+      })
+    : [];
+  const memberIds = new Set<string>([...staffed.map((a) => a.userId), ...mentors.map((m) => m.userId)]);
+  return {
+    kind: "Standard",
+    memberIds,
+    source: usedTermId && usedTermId !== term?.id ? "latest-term" : "term",
+  };
+}
+
+export async function resolveProjectTeam(
+  projectId: string,
+  opts: { request?: Request } = {},
+): Promise<ProjectTeam> {
+  const project = await prisma.project.findUnique({ where: { id: projectId }, select: { kind: true } });
+  const kind: string = project?.kind ?? "Standard";
+  switch (kind) {
+    case "Standard":
+      return standardTeam(projectId, opts.request);
+    case "CoreBoard": {
+      const members = await listActiveCoreMembers(opts.request);
+      return { kind, memberIds: new Set(members.map((m) => m.userId)), source: "core" };
+    }
+    default:
+      return { kind, memberIds: new Set(), source: "none" };
+  }
+}

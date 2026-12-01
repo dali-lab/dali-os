@@ -254,7 +254,7 @@ function WeekCard({
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: weekId(week) });
   const summary = weekSummary(items, week);
-  const { startMs } = weekRange(term.startMs, week);
+  const { startMs } = weekRange(term, week);
   return (
     <button
       ref={setNodeRef}
@@ -298,7 +298,7 @@ function WeekDetail({
   members: Member[];
   send: Send;
 }) {
-  const range = weekRange(term.startMs, week);
+  const range = weekRange(term, week);
   return (
     <section className={"rounded-os-card bg-os-card flex flex-col gap-6 p-5"}>
       <header>

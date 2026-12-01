@@ -33,7 +33,7 @@ describe("list_sprints", () => {
     expect(await runListSprints("u1", { projectId: "p1" })).toEqual({ sprints: [] });
   });
 
-  it("cuts each term into one-week sprints, clipping the last at the term end", async () => {
+  it("cuts each term into Monday weeks and folds a short final stub into the last week", async () => {
     mockPrisma.project.findUnique.mockResolvedValue({
       projectTerms: [term("26W", 1, "2026-01-05T00:00:00Z", "2026-01-20T00:00:00Z")],
     });
@@ -52,17 +52,20 @@ describe("list_sprints", () => {
         number: 2,
         label: "Sprint 2",
         startsAt: "2026-01-12T00:00:00.000Z",
-        endsAt: "2026-01-19T00:00:00.000Z",
+        endsAt: "2026-01-21T00:00:00.000Z",
         phase: "current",
       },
-      {
-        term: "26W",
-        number: 3,
-        label: "Sprint 3",
-        startsAt: "2026-01-19T00:00:00.000Z",
-        endsAt: "2026-01-21T00:00:00.000Z",
-        phase: "upcoming",
-      },
+    ]);
+  });
+
+  it("numbers the days before the first Monday as Sprint 0", async () => {
+    mockPrisma.project.findUnique.mockResolvedValue({
+      projectTerms: [term("27W", 1, "2027-01-05T00:00:00Z", "2027-01-17T00:00:00Z")],
+    });
+    const { sprints } = await runListSprints("u1", { projectId: "p1" });
+    expect(sprints.map((s) => [s.number, s.startsAt, s.endsAt])).toEqual([
+      [0, "2027-01-05T00:00:00.000Z", "2027-01-11T00:00:00.000Z"],
+      [1, "2027-01-11T00:00:00.000Z", "2027-01-18T00:00:00.000Z"],
     ]);
   });
 

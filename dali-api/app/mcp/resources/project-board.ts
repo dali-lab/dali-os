@@ -7,10 +7,10 @@
 
 import { prisma } from "~/lib/db.server";
 import { TASK_STATUSES, type TaskStatus } from "~/projects/lib/task-board";
-import { DAY, SPRINT_DAYS, utcDayOf, localTodayUtcDay } from "~/projects/lib/timeline-days";
+import { DAY, termLabWeeks, utcDayOf } from "~/projects/lib/timeline-days";
+import { easternToday } from "~/lib/lab-weeks.shared";
 import { fullName } from "~/lib/display";
 
-const SPRINT_STEP = SPRINT_DAYS * DAY;
 
 export const PROJECT_BOARD_RESOURCE = {
   uriTemplate: "dali://projects/{projectId}/board",
@@ -98,7 +98,7 @@ export async function readProjectBoardResource(projectId: string): Promise<strin
   }
 
   // The term-anchored sprint bands (Sprint 1..N per term), oldest term first.
-  const today = localTodayUtcDay(new Date());
+  const today = easternToday(new Date());
   const bands: {
     key: number;
     end: number;
@@ -109,14 +109,10 @@ export async function readProjectBoardResource(projectId: string): Promise<strin
   for (const { term: t } of project.projectTerms.sort(
     (a, b) => a.term.sortKey - b.term.sortKey,
   )) {
-    const start = utcDayOf(t.startDate.toISOString());
-    const end = utcDayOf(t.endDate.toISOString());
-    let n = 0;
-    for (let key = start; key <= end; key += SPRINT_STEP, n++) {
-      const bandEnd = Math.min(key + SPRINT_STEP - DAY, end);
+    for (const week of termLabWeeks({ startsAt: t.startDate.toISOString(), endsAt: t.endDate.toISOString() })) {
       const phase =
-        today >= key && today <= bandEnd ? "current" : today > bandEnd ? "past" : "upcoming";
-      bands.push({ key, end: bandEnd, term: t.code, label: `Sprint ${n + 1}`, phase });
+        today >= week.startMs && today <= week.endMs ? "current" : today > week.endMs ? "past" : "upcoming";
+      bands.push({ key: week.startMs, end: week.endMs, term: t.code, label: `Sprint ${week.week}`, phase });
     }
   }
 
