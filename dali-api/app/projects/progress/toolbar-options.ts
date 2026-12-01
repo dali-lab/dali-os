@@ -1,3 +1,4 @@
+import { boardPolicy } from "~/projects/lib/board-policy";
 import type { BoardKind } from "./types";
 import { GROUP_LABELS, LIST_COLUMN_LABELS, groupOptions, listColumns, type GroupBy, type ListColumn } from "./state";
 import type { ProgressView } from "./state";
@@ -40,4 +41,6 @@ export function displayControls(kind: BoardKind, view: ProgressView): DisplayCon
   };
 }
 
-export const TOGGLE_LABELS = { showEmptyGroups: "Show empty groups", showDone: "Show done" } as const;
+export function toggleLabel(kind: BoardKind, toggle: "showEmptyGroups" | "showDone"): string {
+  return toggle === "showDone" ? boardPolicy(kind).display.showDoneLabel : "Show empty groups";
+}

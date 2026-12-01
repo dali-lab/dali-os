@@ -29,6 +29,7 @@ describe("archiveTerminalTasks", () => {
     const arg = mockPrisma.task.updateMany.mock.calls[0][0];
     expect(arg.where).toEqual({
       projectId: "proj-1",
+      project: { kind: { not: "AlumniOutreach" } },
       archivedAt: null,
       status: { in: ["Done", "Cancelled"] },
     });

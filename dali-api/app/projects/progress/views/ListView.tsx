@@ -1,3 +1,4 @@
+import { boardPolicy } from "~/projects/lib/board-policy";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRevalidator } from "react-router";
 import { Avatar } from "~/components/ui/Avatar";
@@ -91,6 +92,8 @@ function Cell({ task, column, lookups, todayMs, memberPhotos }: {
       return task.carryCount > 0 ? (
         <Pill size="xs">Moved {task.carryCount}×</Pill>
       ) : null;
+    default:
+      return dash;
   }
 }
 
@@ -110,11 +113,18 @@ export function ListView({ tasks, sprint, display, openTask }: ListViewProps) {
   const rows = useMemo(
     () =>
       sortListTasks(
-        scopeByDue(scopeListTasks(tasks, sprint.all ? null : (sprint.selected?.startsOn ?? null), display.showDone)),
+        scopeByDue(
+          scopeListTasks(
+            tasks,
+            sprint.all ? null : (sprint.selected?.startsOn ?? null),
+            display.showDone,
+            boardPolicy(boardKind).display.hiddenWhenOff,
+          ),
+        ),
         sort,
         lookups,
       ),
-    [tasks, sprint.all, sprint.selected, display.showDone, sort, lookups, scopeByDue],
+    [tasks, sprint.all, sprint.selected, display.showDone, boardKind, sort, lookups, scopeByDue],
   );
 
   const visibleIds = useMemo(() => new Set(rows.map((r) => r.id)), [rows]);

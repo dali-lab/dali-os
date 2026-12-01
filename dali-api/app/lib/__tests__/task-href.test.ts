@@ -12,6 +12,7 @@ describe("taskHref", () => {
     expect(taskHref({ id: "t1", projectId: "edu", projectKind: "EducationBoard" })).toBe(
       "/education/taskboard?side=task:t1",
     );
+    expect(taskHref({ id: "t1", projectId: "a1", projectKind: "AlumniOutreach" })).toBe("/core/alumni?side=task:t1");
   });
 });
 
@@ -37,6 +38,7 @@ describe("boardPathFor", () => {
     );
     expect(boardPathFor("CoreBoard", "https://os.test/projects/core?task=t1")).toBe("/core?task=t1");
     expect(boardPathFor("EducationBoard", "https://os.test/projects/edu")).toBe("/education/taskboard");
+    expect(boardPathFor("AlumniOutreach", "https://os.test/projects/a1?task=t1")).toBe("/core/alumni?task=t1");
   });
 
   it("carries a side panel task link through the redirect", () => {

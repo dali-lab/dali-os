@@ -2,6 +2,7 @@ import type { BoardKind, ProgressTask } from "./types";
 import type { FlatSprint } from "./sprints";
 import { DAY_MS, firstWeekdayOnOrAfter, utcDayMs } from "~/lib/lab-weeks.shared";
 import { isTaskFinished } from "~/projects/lib/task-board";
+import { boardPolicy, type PolicyGroup, type PolicyListColumn } from "~/projects/lib/board-policy";
 
 export const PARAMS = {
   view: "view",
@@ -19,7 +20,7 @@ export const PARAMS = {
 export type ProgressView = "board" | "list" | "timeline";
 
 export function availableViews(kind: BoardKind): ProgressView[] {
-  return kind === "CoreBoard" ? ["board", "list"] : ["board", "list", "timeline"];
+  return [...boardPolicy(kind).views];
 }
 
 export function parseView(value: string | null | undefined, kind: BoardKind): ProgressView {
@@ -58,24 +59,18 @@ export function resolveSelectedSprint(
   return current ?? sprints[sprints.length - 1] ?? null;
 }
 
-export type GroupBy = "status" | "story" | "owner" | "offering";
+export type GroupBy = PolicyGroup;
 
 export const GROUP_LABELS: Record<GroupBy, string> = {
   status: "Status",
   story: "Story",
   owner: "Owner",
   offering: "Offering",
+  initiative: "Initiative",
 };
 
 export function groupOptions(kind: BoardKind): GroupBy[] {
-  switch (kind) {
-    case "CoreBoard":
-      return ["status", "owner"];
-    case "EducationBoard":
-      return ["status", "offering", "owner"];
-    default:
-      return ["status", "story", "owner"];
-  }
+  return [...boardPolicy(kind).display.groupBy];
 }
 
 export function parseGroup(value: string | null | undefined, kind: BoardKind): GroupBy | null {
@@ -214,7 +209,7 @@ export function applySideToParams(params: URLSearchParams, panel: SidePanelState
 
 export type CardFields = { parent: boolean; owner: boolean; deadline: boolean; carry: boolean };
 
-export type ListColumn = "story" | "epic" | "offering" | "status" | "sprint" | "deadline" | "owner" | "moved";
+export type ListColumn = PolicyListColumn;
 
 export const LIST_COLUMN_LABELS: Record<ListColumn, string> = {
   story: "Story",
@@ -225,17 +220,14 @@ export const LIST_COLUMN_LABELS: Record<ListColumn, string> = {
   deadline: "Deadline",
   owner: "Owner",
   moved: "Moved count",
+  alum: "Alum",
+  initiative: "Initiative",
+  role: "Role",
+  lastEmail: "Last email",
 };
 
 export function listColumns(kind: BoardKind): ListColumn[] {
-  switch (kind) {
-    case "CoreBoard":
-      return ["status", "sprint", "deadline", "owner", "moved"];
-    case "EducationBoard":
-      return ["offering", "status", "deadline", "owner"];
-    default:
-      return ["story", "epic", "status", "sprint", "deadline", "owner", "moved"];
-  }
+  return [...boardPolicy(kind).display.listColumns];
 }
 
 export type DisplayPrefs = {

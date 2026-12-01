@@ -230,6 +230,7 @@ export function LayoutOS({
     paperwork: useFeatureFlag('paperwork'),
     'education-taskboard': useFeatureFlag('education-taskboard'),
     'product-tracking': useFeatureFlag('product-tracking'),
+    'alumni-outreach': useFeatureFlag('alumni-outreach'),
   }
   const releaseNotesEnabled = useFeatureFlag('release-notes')
   const askEnabled = useFeatureFlag('ask-dali')

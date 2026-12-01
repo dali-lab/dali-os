@@ -3,7 +3,7 @@ import type { YearColumn } from "~/education/lib/taskboard/year-columns";
 import type { TimelineEpic } from "~/projects/components/EpicsTimeline";
 import type { TaskBoardOptions, TaskCardModel, TaskStatus } from "~/projects/lib/task-board";
 
-export type BoardKind = "Standard" | "CoreBoard" | "EducationBoard";
+export type BoardKind = "Standard" | "CoreBoard" | "EducationBoard" | "AlumniOutreach";
 
 export type ProgressTerm = {
   id: string;

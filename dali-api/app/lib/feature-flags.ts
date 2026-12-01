@@ -155,6 +155,12 @@ export const FEATURE_FLAGS = [
     description:
       "Board sprints with weekly rollover, story and epic status computed from tasks, default deadlines, and lab milestones on project boards. Ships off.",
   },
+  {
+    key: "alumni-outreach",
+    label: "Alumni roster and outreach",
+    description:
+      "Core and Admin get an Alumni tab under Core: a roster of every alum with how far they have got onto DALI OS, invites sent from there, and outreach to alumni for roles on initiatives. Ships off.",
+  },
 ] as const satisfies readonly FeatureFlagDef[];
 
 export type FeatureFlagKey = (typeof FEATURE_FLAGS)[number]["key"];

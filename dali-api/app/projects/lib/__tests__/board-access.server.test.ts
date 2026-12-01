@@ -53,6 +53,21 @@ describe("canReadBoardKind EducationBoard", () => {
   });
 });
 
+describe("canReadBoardKind for the alumni outreach board", () => {
+  it("is Core only", async () => {
+    expect(await canReadBoardKind("u1", "AlumniOutreach")).toBe(false);
+    vi.mocked(isCore).mockResolvedValue(true);
+    expect(await canReadBoardKind("u1", "AlumniOutreach")).toBe(true);
+  });
+
+  it("hides a card by id from non-Core members", async () => {
+    db.project.findUnique.mockResolvedValue({ kind: "AlumniOutreach" });
+    expect(await canReadBoardTask("u1", "t1")).toBe(false);
+    vi.mocked(isCore).mockResolvedValue(true);
+    expect(await canReadBoardTask("u1", "t1")).toBe(true);
+  });
+});
+
 describe("canReadBoardProject", () => {
   it("lets any member read a standard project", async () => {
     db.project.findUnique.mockResolvedValue({ kind: "Standard" });
@@ -89,11 +104,11 @@ describe("canReadBoardTask", () => {
 
 describe("boardTaskReadFilter", () => {
   it("filters Core board tasks out for non-Core viewers only", () => {
-    expect(boardTaskReadFilter(false)).toEqual({ project: { kind: { notIn: ["CoreBoard", "EducationBoard"] } } });
+    expect(boardTaskReadFilter(false)).toEqual({ project: { kind: { notIn: ["CoreBoard", "EducationBoard", "AlumniOutreach"] } } });
     expect(boardTaskReadFilter(true)).toEqual({});
   });
 
   it("keeps the Education board visible to instructors but not the Core board", () => {
-    expect(boardTaskReadFilter(false, true)).toEqual({ project: { kind: { notIn: ["CoreBoard"] } } });
+    expect(boardTaskReadFilter(false, true)).toEqual({ project: { kind: { notIn: ["CoreBoard", "AlumniOutreach"] } } });
   });
 });

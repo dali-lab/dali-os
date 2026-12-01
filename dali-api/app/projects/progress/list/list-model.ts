@@ -1,5 +1,6 @@
 import { DAY_MS, utcDayMs } from "~/lib/lab-weeks.shared";
-import { TASK_STATUSES, isTaskFinished, type TaskBoardOptions } from "~/projects/lib/task-board";
+import { TASK_STATUSES, isTaskFinished, type TaskBoardOptions, type TaskStatus } from "~/projects/lib/task-board";
+import { DEFAULT_HIDDEN_WHEN_OFF } from "~/projects/lib/board-policy";
 import { listColumns, type DisplayPrefs, type ListColumn } from "../state";
 import type { FlatSprint } from "../sprints";
 import type { BoardKind, ProgressTask } from "../types";
@@ -42,9 +43,10 @@ export function scopeListTasks(
   tasks: readonly ProgressTask[],
   selectedSprintStart: number | null,
   showDone: boolean,
+  hiddenWhenOff: readonly TaskStatus[] = DEFAULT_HIDDEN_WHEN_OFF,
 ): ProgressTask[] {
   return tasks.filter((t) => {
-    if (!showDone && isTaskFinished(t)) return false;
+    if (!showDone && hiddenWhenOff.includes(t.status)) return false;
     if (selectedSprintStart !== null && t.sprintStartsOn !== selectedSprintStart) return false;
     return true;
   });
@@ -70,6 +72,8 @@ function sortValue(t: ProgressTask, key: ListSortKey, lookups: ListLookups): str
       return t.assignees[0]?.name.toLowerCase() ?? null;
     case "moved":
       return t.carryCount;
+    default:
+      return null;
   }
 }
 

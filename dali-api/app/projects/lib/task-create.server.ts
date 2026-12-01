@@ -1,6 +1,7 @@
 import { prisma } from "~/lib/db.server";
 import type { Priority } from "~/generated/prisma/client";
 import { isTaskStatus, type TaskStatus } from "./task-board";
+import { boardPolicy, rejectedStatusMessage } from "./board-policy";
 import { createIssueForTask, normalizeRepo } from "./github-task-sync";
 import { notifyTaskAssigned } from "./task-notifications.server";
 import { isLinkableOffering } from "./education-board.server";
@@ -53,14 +54,17 @@ export async function createTask(a: CreateTaskArgs): Promise<{
   const title = a.title.trim();
   if (!title) throw new TaskCreateError("Title is required", 400);
 
-  const status = a.status ?? (a.dueAt ? "Todo" : "Backlog");
-  if (!isTaskStatus(status)) throw new TaskCreateError("Invalid status", 400);
-
   const project = await prisma.project.findUnique({
     where: { id: a.projectId },
     select: { id: true, repoUrls: true, kind: true },
   });
   if (!project) throw new TaskCreateError("Project not found", 404);
+  const policy = boardPolicy(project.kind);
+
+  const status = a.status ?? policy.createStatus ?? (a.dueAt ? "Todo" : "Backlog");
+  if (!isTaskStatus(status)) throw new TaskCreateError("Invalid status", 400);
+  const rejected = rejectedStatusMessage(project.kind, status);
+  if (rejected) throw new TaskCreateError(rejected, 400);
 
   // A story pins its epic, so a task never carries an independent epic and story.
   let epicId = a.epicId || null;
@@ -107,7 +111,7 @@ export async function createTask(a: CreateTaskArgs): Promise<{
         dueAt: a.dueAt ?? null,
         sprintStart,
         offeringId: a.offeringId,
-        fill: !a.dueAt && status !== "Backlog" ? await isProductTrackingOn(a.actorId, a.request) : false,
+        fill: policy.deadlineRequired && !a.dueAt && status !== "Backlog" ? await isProductTrackingOn(a.actorId, a.request) : false,
       })
     : { dueAt: a.dueAt ?? null, dueAtDefault: false };
   const sprintStartsOn = sprintStart === null ? null : new Date(sprintStart);

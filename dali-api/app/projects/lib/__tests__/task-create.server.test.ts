@@ -270,3 +270,42 @@ describe("createTask on the Education board", () => {
     expect(data()).toMatchObject({ offeringId: "o1" });
   });
 });
+
+describe("createTask on the alumni outreach board", () => {
+  beforeEach(() => {
+    db.project.findUnique.mockResolvedValue({ id: "p1", repoUrls: [], kind: "AlumniOutreach" } as never);
+  });
+
+  it("defaults to Todo, never Backlog, when no status or deadline is given", async () => {
+    const out = await createTask(base);
+    expect(out.status).toBe("Todo");
+    expect(data()).toMatchObject({ status: "Todo", dueAt: null });
+  });
+
+  it("rejects Backlog without writing", async () => {
+    await expect(createTask({ ...base, status: "Backlog" })).rejects.toMatchObject({ status: 400 });
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("skips the default deadline fill even with product tracking on", async () => {
+    vi.mocked(isProductTrackingOn).mockResolvedValue(true);
+    vi.mocked(loadBoardSprintContext).mockResolvedValue(sprintContext({ anchor: "Monday", kind: "AlumniOutreach" }));
+    await createTask({ ...base, status: "Todo" });
+    expect(data()).toMatchObject({ dueAt: null, dueAtDefault: false });
+  });
+
+  it("keeps an explicit deadline", async () => {
+    const dueAt = new Date("2026-12-01");
+    await createTask({ ...base, dueAt });
+    expect(data()).toMatchObject({ status: "Todo", dueAt });
+  });
+});
+
+describe("createTask on a standard board", () => {
+  it("still fills the default deadline with product tracking on", async () => {
+    vi.mocked(isProductTrackingOn).mockResolvedValue(true);
+    vi.mocked(loadBoardSprintContext).mockResolvedValue(sprintContext());
+    await createTask({ ...base, status: "Todo" });
+    expect(data().dueAtDefault).toBe(true);
+  });
+});

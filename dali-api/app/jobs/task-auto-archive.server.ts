@@ -27,7 +27,10 @@ export async function archiveIdleTasks(opts: {
   projectId?: string;
 }): Promise<number> {
   const cutoff = new Date(opts.now.getTime() - opts.archiveAfterDays * 24 * 60 * 60 * 1000);
-  const scope = opts.projectId ? { projectId: opts.projectId } : {};
+  const scope = {
+    ...(opts.projectId ? { projectId: opts.projectId } : {}),
+    project: { kind: { not: "AlumniOutreach" as const } },
+  };
 
   const { count } = await prisma.task.updateMany({
     where: { archivedAt: null, status: "Done", completedAt: { lt: cutoff }, ...scope },
@@ -75,6 +78,53 @@ export async function archiveIdleTasks(opts: {
   return archived;
 }
 
+export const OUTREACH_ARCHIVE_GRACE_DAYS = 14;
+const OUTREACH_ARCHIVE_PAGE = 500;
+
+export function initiativeEndsAt(epic: {
+  endsAt: Date | null;
+  communityEvent: { endsAt: Date } | null;
+  scheduledMeeting: { selectedAt: Date | null } | null;
+} | null): Date | null {
+  return epic?.endsAt ?? epic?.communityEvent?.endsAt ?? epic?.scheduledMeeting?.selectedAt ?? null;
+}
+
+export async function archiveOutreachAfterInitiativeEnd(now: Date): Promise<number> {
+  const cutoff = now.getTime() - OUTREACH_ARCHIVE_GRACE_DAYS * 24 * 60 * 60 * 1000;
+  const candidates = await prisma.task.findMany({
+    where: {
+      archivedAt: null,
+      status: { in: [...ARCHIVABLE_STATUSES] },
+      project: { kind: "AlumniOutreach" },
+      epicId: { not: null },
+    },
+    select: {
+      id: true,
+      epic: {
+        select: {
+          endsAt: true,
+          communityEvent: { select: { endsAt: true } },
+          scheduledMeeting: { select: { selectedAt: true } },
+        },
+      },
+    },
+    orderBy: { id: "asc" },
+    take: OUTREACH_ARCHIVE_PAGE,
+  });
+  const ids = candidates
+    .filter((c) => {
+      const end = initiativeEndsAt(c.epic);
+      return end !== null && end.getTime() < cutoff;
+    })
+    .map((c) => c.id);
+  if (ids.length === 0) return 0;
+  const { count } = await prisma.task.updateMany({
+    where: { id: { in: ids }, archivedAt: null },
+    data: { archivedAt: now },
+  });
+  return count;
+}
+
 /** Resolve the operator-editable threshold (Admin → Jobs), falling back to default. */
 export async function resolveArchiveAfterDays(): Promise<number> {
   const def = jobByName("task-auto-archive");
@@ -92,7 +142,8 @@ export async function runTaskAutoArchive({
   settings,
 }: JobContext): Promise<JobResult> {
   const days = settings.archiveAfterDays ?? DEFAULT_ARCHIVE_AFTER_DAYS;
-  const count = await archiveIdleTasks({ now, archiveAfterDays: days });
+  const count =
+    (await archiveIdleTasks({ now, archiveAfterDays: days })) + (await archiveOutreachAfterInitiativeEnd(now));
 
   return {
     items: count,

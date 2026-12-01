@@ -7,6 +7,7 @@ export type TaskLinkTarget = {
 export function boardBasePath(projectId: string, kind?: string | null): string {
   if (kind === "CoreBoard") return "/core";
   if (kind === "EducationBoard") return "/education/taskboard";
+  if (kind === "AlumniOutreach") return "/core/alumni";
   return `/projects/${projectId}`;
 }
 
