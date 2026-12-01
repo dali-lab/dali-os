@@ -20,7 +20,7 @@ export type TermRow = {
 };
 
 export type AnytimeTile = {
-  id: "expense" | "cards" | "refer" | "feedback" | "certificates" | "signed";
+  id: "expense" | "refer" | "feedback" | "certificates" | "signed";
   title: string;
   detail: string;
   href: string;
