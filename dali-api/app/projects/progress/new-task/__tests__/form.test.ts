@@ -26,6 +26,8 @@ function data(kind: ProgressBoardData["boardKind"] = "Standard"): ProgressBoardD
   return {
     boardKind: kind,
     projectId: "p1",
+    projectName: "Dalimap",
+    teamSizes: {},
     anchor: "Monday",
     weekday: null,
     meetingId: null,
@@ -143,6 +145,7 @@ describe("createBody and follow-up", () => {
       status: "Todo",
       epicId: "e1",
       storyId: "s1",
+      assigneeIds: ["u1"],
       sprintStartsOn: new Date(sprints[2]!.startsOn).toISOString(),
     });
   });
@@ -168,12 +171,18 @@ describe("createBody and follow-up", () => {
     expect(createBody({ ...initialForm({ status: "Backlog" }, c), title: "T" })).toMatchObject({ status: "Backlog", sprintStartsOn: null });
   });
 
-  it("patches assignees, domain and blockers after create, and skips the call when empty", () => {
+  it("sends assignees in the create body and omits them when empty", () => {
+    const form = { ...initialForm({ ownerId: null }, c), title: "T" };
+    expect(createBody(form)).not.toHaveProperty("assigneeIds");
+    expect(createBody({ ...form, assigneeIds: ["u1", "u2"] })).toMatchObject({ assigneeIds: ["u1", "u2"] });
+  });
+
+  it("patches domain and blockers after create, and skips the call when empty", () => {
     const form = { ...initialForm({ ownerId: null }, c), title: "T" };
     expect(followUpPatch(form, { hasDomain: true })).toBeNull();
     const full = { ...form, assigneeIds: ["u1"], domainId: "d1", dependsOn: ["t9"] };
-    expect(followUpPatch(full, { hasDomain: true })).toEqual({ assigneeIds: ["u1"], domainId: "d1", dependsOn: ["t9"] });
-    expect(followUpPatch(full, { hasDomain: false })).toEqual({ assigneeIds: ["u1"], dependsOn: ["t9"] });
+    expect(followUpPatch(full, { hasDomain: true })).toEqual({ domainId: "d1", dependsOn: ["t9"] });
+    expect(followUpPatch(full, { hasDomain: false })).toEqual({ dependsOn: ["t9"] });
   });
 
   it("requires only a title", () => {

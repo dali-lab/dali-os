@@ -1,7 +1,7 @@
 import { DAY_MS, WEEK_MS, firstWeekdayOnOrAfter, utcDayMs } from "~/lib/lab-weeks.shared";
 import type { SprintAnchorKind } from "~/lib/board-sprints.shared";
 import type { FlatSprint } from "./sprints";
-import { formatDay } from "./sprints";
+import { formatDay, formatWeekdayDay } from "./sprints";
 import type { LabMilestone } from "./types";
 
 export type DeadlineContext = {
@@ -162,4 +162,8 @@ export function parseTypedDate(input: string, todayMs: number): number | null {
 
 export function formatDueLabel(dueAt: string | null): string {
   return dueAt ? formatDay(new Date(dueAt).getTime()) : "No deadline";
+}
+
+export function dueChipLabel(dueAt: string | null): string {
+  return dueAt ? `Due ${formatWeekdayDay(new Date(dueAt).getTime())}` : "No deadline";
 }

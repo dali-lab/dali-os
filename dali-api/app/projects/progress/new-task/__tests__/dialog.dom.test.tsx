@@ -49,6 +49,22 @@ describe("New task dialog", () => {
     expect(byLabel("Status")).not.toBeNull();
   });
 
+  it("labels the deadline chip with the due date and no Deadline prefix", async () => {
+    await render({});
+    await openDialog();
+    const chip = [...document.querySelectorAll<HTMLElement>("[role=dialog] button")].find((b) => /^Due /.test(b.textContent ?? ""));
+    expect(chip).toBeDefined();
+    expect(chip!.textContent).toMatch(/^Due [A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}$/);
+    expect(chip!.getAttribute("aria-label")).toBe(chip!.textContent);
+    expect(dialog()!.textContent).not.toContain("Deadline:");
+  });
+
+  it("shows the project name in the crumb", async () => {
+    await render({});
+    await openDialog();
+    expect(dialog()!.textContent).toContain("Dalimap · New task");
+  });
+
   it("claims the shortcut on a board so the project picker stays closed", async () => {
     await render({});
     const anywhere = vi.fn();
@@ -91,7 +107,8 @@ describe("New task dialog", () => {
     expect(creates()).toHaveLength(1);
     expect(creates()[0]!.body).toMatchObject({ title: "Ship it", status: "Todo" });
     expect(creates()[0]!.body).not.toHaveProperty("dueAt");
-    expect(calls.find((c) => c.method === "PATCH")).toEqual({ url: "/api/tasks/new1", method: "PATCH", body: { assigneeIds: ["u1"], domainId: "d1" } });
+    expect(creates()[0]!.body).toMatchObject({ assigneeIds: ["u1"] });
+    expect(calls.find((c) => c.method === "PATCH")).toEqual({ url: "/api/tasks/new1", method: "PATCH", body: { domainId: "d1" } });
     expect(dialog()).toBeNull();
   });
 
@@ -150,7 +167,7 @@ describe("New task dialog", () => {
     await render({});
     await openDialog();
     await pick(byLabel("Status"), "Backlog");
-    expect(q("[role=dialog] [aria-label^='Deadline:']")).toBeNull();
+    expect(q("[role=dialog] [aria-label^='Due ']")).toBeNull();
     await type(title(), "Someday");
     await press(title(), { key: "Enter" });
     expect(creates()[0]!.body).toMatchObject({ status: "Backlog", sprintStartsOn: null });
@@ -173,7 +190,8 @@ describe("New task dialog", () => {
     expect(dialog()!.textContent).toContain("Core taskboard");
     await type(title(), "Core work");
     await press(title(), { key: "Enter" });
-    expect(calls.find((c) => c.method === "PATCH")!.body).toEqual({ assigneeIds: ["u1"] });
+    expect(creates()[0]!.body).toMatchObject({ title: "Core work", assigneeIds: ["u1"] });
+    expect(calls.find((c) => c.method === "PATCH")).toBeUndefined();
   });
 
   it("seeds the epic from the epic panel's Add task", async () => {

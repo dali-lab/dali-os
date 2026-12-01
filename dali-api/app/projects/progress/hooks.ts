@@ -13,6 +13,9 @@ import {
   defaultDisplayPrefs,
   displayStorageKey,
   formatSprintParam,
+  SPRINT_ALL,
+  allSprintsAvailable,
+  isAllSprintsParam,
   parseFilters,
   parseSide,
   parseSprintParam,
@@ -70,16 +73,20 @@ export type SprintSelection = {
   selected: FlatSprint | null;
   current: FlatSprint | null;
   isCurrent: boolean;
+  all: boolean;
   canPrev: boolean;
   canNext: boolean;
   setSprint: (startsOn: number | null) => void;
+  setAll: () => void;
   step: (delta: -1 | 1) => void;
 };
 
 export function useSprintSelection(): SprintSelection {
   const { data } = useProgress();
+  const { view } = useProgressView();
   const [params] = useSearchParams();
   const write = useParamWriter();
+  const all = allSprintsAvailable(view) && isAllSprintsParam(params.get(PARAMS.sprint));
   const sprints = useMemo(() => flattenSprints(data.terms), [data.terms]);
   const current = useMemo(
     () => sprints.find((s) => s.startsOn === data.currentSprintStart) ?? null,
@@ -96,22 +103,26 @@ export function useSprintSelection(): SprintSelection {
       }),
     [write, data.currentSprintStart],
   );
+  const setAll = useCallback(() => write((p) => p.set(PARAMS.sprint, SPRINT_ALL)), [write]);
   const step = useCallback(
     (delta: -1 | 1) => {
+      if (all) return;
       const target = sprints[index + delta];
       if (target) setSprint(target.startsOn);
     },
-    [sprints, index, setSprint],
+    [sprints, index, setSprint, all],
   );
 
   return {
     sprints,
     selected,
     current,
-    isCurrent: !!selected && selected.startsOn === data.currentSprintStart,
-    canPrev: index > 0,
-    canNext: index >= 0 && index < sprints.length - 1,
+    isCurrent: !all && !!selected && selected.startsOn === data.currentSprintStart,
+    all,
+    canPrev: !all && index > 0,
+    canNext: !all && index >= 0 && index < sprints.length - 1,
     setSprint,
+    setAll,
     step,
   };
 }

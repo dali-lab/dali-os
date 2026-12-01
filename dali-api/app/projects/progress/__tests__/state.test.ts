@@ -19,6 +19,8 @@ import {
   readStoredDisplayPrefs,
   resolveDisplayPrefs,
   resolveSelectedSprint,
+  allSprintsAvailable,
+  isAllSprintsParam,
   sanitizeDisplayPrefs,
   writeStoredDisplayPrefs,
 } from "../state";
@@ -74,6 +76,21 @@ describe("sprint param", () => {
     expect(resolveSelectedSprint(123, sprints, sprints[1]!.startsOn)?.number).toBe(2);
     expect(resolveSelectedSprint(null, sprints, null)?.number).toBe(3);
     expect(resolveSelectedSprint(null, [], null)).toBeNull();
+  });
+});
+
+describe("all sprints", () => {
+  it("recognises the all value and ignores it as a date", () => {
+    expect(isAllSprintsParam("all")).toBe(true);
+    expect(isAllSprintsParam("2026-11-02")).toBe(false);
+    expect(isAllSprintsParam(null)).toBe(false);
+    expect(parseSprintParam("all")).toBeNull();
+  });
+
+  it("is offered on the list only", () => {
+    expect(allSprintsAvailable("list")).toBe(true);
+    expect(allSprintsAvailable("board")).toBe(false);
+    expect(allSprintsAvailable("timeline")).toBe(false);
   });
 });
 

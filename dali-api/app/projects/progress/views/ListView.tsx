@@ -106,8 +106,8 @@ export function ListView({ tasks, sprint, display, openTask }: ListViewProps) {
   const memberPhotos = useMemo(() => new Map(data.members.map((m) => [m.id, m.photoUrl])), [data.members]);
   const columns = visibleListColumns(boardKind, display);
   const rows = useMemo(
-    () => sortListTasks(scopeListTasks(tasks, sprint.selected?.startsOn ?? null, display.showDone), sort, lookups),
-    [tasks, sprint.selected, display.showDone, sort, lookups],
+    () => sortListTasks(scopeListTasks(tasks, sprint.all ? null : (sprint.selected?.startsOn ?? null), display.showDone), sort, lookups),
+    [tasks, sprint.all, sprint.selected, display.showDone, sort, lookups],
   );
 
   const visibleIds = useMemo(() => new Set(rows.map((r) => r.id)), [rows]);

@@ -28,6 +28,8 @@ function fields(sprintStartsOn: number | null, carryCount = 0) {
 const data: ProgressBoardData = {
   boardKind: "Standard",
   projectId: "p1",
+  projectName: "Dalimap",
+  teamSizes: {},
   anchor: "Monday",
   weekday: null,
   meetingId: null,

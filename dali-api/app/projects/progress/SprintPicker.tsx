@@ -4,13 +4,15 @@ import { IconButton } from "~/components/ui/IconButton";
 import { Button } from "~/components/ui/Button";
 import { cn } from "~/lib/cn";
 import { useProgress } from "./context";
-import { useSprintSelection } from "./hooks";
+import { useProgressView, useSprintSelection } from "./hooks";
 import { SprintSettingsPopover } from "./SprintSettingsPopover";
+import { allSprintsAvailable } from "./state";
 import { sprintCaption } from "./sprints";
 
 export function SprintPicker() {
   const { data } = useProgress();
-  const { sprints, selected, current, isCurrent, canPrev, canNext, step, setSprint } = useSprintSelection();
+  const { sprints, selected, current, isCurrent, all, canPrev, canNext, step, setSprint, setAll } = useSprintSelection();
+  const { view } = useProgressView();
   if (data.anchor === "None") return null;
 
   return (
@@ -28,12 +30,24 @@ export function SprintPicker() {
               open && "bg-muted/60",
             )}
           >
-            {selected ? sprintCaption(selected, data.currentSprintStart) : "No sprints"}
+            {all ? "All sprints" : selected ? sprintCaption(selected, data.currentSprintStart) : "No sprints"}
           </button>
         )}
       >
         {(close) => (
           <div className="flex flex-col gap-2">
+            {allSprintsAvailable(view) && !all && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setAll();
+                  close();
+                }}
+              >
+                All sprints
+              </Button>
+            )}
             {!isCurrent && current && (
               <Button
                 variant="ghost"

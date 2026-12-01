@@ -1,3 +1,4 @@
+import { sendOrThrow } from "../task-client";
 import type { Span } from "./layout";
 
 export function epicDatesBody(span: Span): { startsAt: string; endsAt: string } {
@@ -5,16 +6,7 @@ export function epicDatesBody(span: Span): { startsAt: string; endsAt: string } 
 }
 
 async function post(url: string, body: unknown): Promise<void> {
-  const res = await fetch(url, {
-    method: "POST",
-    credentials: "include",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  if (!res.ok) {
-    const json = (await res.json().catch(() => null)) as { error?: string } | null;
-    throw new Error(json?.error ?? `Request failed: ${res.status}`);
-  }
+  await sendOrThrow(url, "POST", body);
 }
 
 export function rescheduleEpic(id: string, span: Span): Promise<void> {

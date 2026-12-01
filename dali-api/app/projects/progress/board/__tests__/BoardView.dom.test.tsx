@@ -127,6 +127,8 @@ function data(kind: BoardKind, over: Partial<ProgressBoardData> = {}): ProgressB
   return {
     boardKind: kind,
     projectId: "p1",
+    projectName: "Dalimap",
+    teamSizes: {},
     anchor: "Monday",
     weekday: null,
     meetingId: null,
@@ -442,7 +444,8 @@ describe("BoardView banners", () => {
     const list = document.body.querySelector('[data-testid="wrap-up-list"]')!;
     await click(button("Split", list));
     expect(bodyOf(calls("/api/projects/p1/tasks", "POST")[0]!)).toMatchObject({ title: "Task f (continued)", status: "Todo", storyId: "s1" });
-    expect(bodyOf(calls("/api/tasks/new1", "PATCH")[0]!)).toEqual({ assigneeIds: ["u2"] });
+    expect(bodyOf(calls("/api/projects/p1/tasks", "POST")[0]!)).toMatchObject({ assigneeIds: ["u2"] });
+    expect(calls("/api/tasks/new1", "PATCH")).toHaveLength(0);
     expect(bodyOf(calls("/api/tasks/f/move", "POST")[0]!)).toEqual({ status: "Done" });
   });
 });
@@ -546,9 +549,10 @@ describe("BoardView inline add", () => {
     expect(bodyOf(calls("/api/projects/p1/tasks", "POST")[0]!)).toEqual({
       title: "Wire it",
       status: "InProgress",
+      assigneeIds: ["u1"],
       sprintStartsOn: iso(sprint(1)),
     });
-    expect(bodyOf(calls("/api/tasks/n1", "PATCH")[0]!)).toEqual({ assigneeIds: ["u1"] });
+    expect(calls("/api/tasks/n1", "PATCH")).toHaveLength(0);
     expect(cardsIn("InProgress").join(" ")).toContain("Wire it");
     expect(input.value).toBe("");
   });
@@ -564,7 +568,8 @@ describe("BoardView inline add", () => {
     responses["POST /api/projects/p1/tasks"] = { id: "n3" };
     await mount({ stored: { group: "owner" } });
     await add("owner:u2", "Hers");
-    expect(bodyOf(calls("/api/tasks/n3", "PATCH")[0]!)).toEqual({ assigneeIds: ["u2"] });
+    expect(bodyOf(calls("/api/projects/p1/tasks", "POST")[0]!)).toMatchObject({ assigneeIds: ["u2"] });
+    expect(calls("/api/tasks/n3", "PATCH")).toHaveLength(0);
   });
 
   it("leaves a task unassigned from the Unassigned column", async () => {

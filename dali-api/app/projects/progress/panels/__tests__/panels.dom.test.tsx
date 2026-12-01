@@ -95,6 +95,21 @@ describe("TaskPanel autosave", () => {
     expect(writes()).toEqual([{ url: "/api/tasks/t1/move", method: "POST", body: { status: "InReview" } }]);
   });
 
+  it("toasts the auto-assignment from a status change and undoes it", async () => {
+    calls = mockFetch({
+      "POST /api/tasks/t1/move": { ok: true, autoAssignedUserId: "u1" },
+      "GET /api/stories/s1": storyDetail,
+    });
+    await render({ url: "/?side=task:t1" });
+    await pick(byLabel("Status"), "In review");
+    await flush();
+    expect(document.body.textContent).toContain("is now assigned to you.");
+    const undo = [...document.querySelectorAll<HTMLElement>("button")].find((b) => b.textContent === "Undo")!;
+    await click(undo);
+    await flush();
+    expect(writes().at(-1)).toEqual({ url: "/api/tasks/t1", method: "PATCH", body: { assigneeIds: [] } });
+  });
+
   it("writes the sprint as a day and clears it with No sprint", async () => {
     await render({ url: "/?side=task:t1" });
     await pick(q("[data-panel-body=task] [aria-label=Sprint]"), "No sprint");
@@ -120,7 +135,8 @@ describe("TaskPanel autosave", () => {
     await click(suggestion);
     const call = writes()[0]!;
     expect(call.url).toBe("/api/tasks/t1");
-    expect(Object.keys(call.body as object)).toEqual(["dueAt"]);
+    expect(Object.keys(call.body as object)).toEqual(["dueAt", "dueAtDefault"]);
+    expect((call.body as { dueAtDefault: boolean }).dueAtDefault).toBe(true);
   });
 
   it("shows the start date, blocked by and files under More", async () => {

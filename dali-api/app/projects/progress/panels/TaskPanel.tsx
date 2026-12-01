@@ -9,6 +9,8 @@ import { uploadFileToS3 } from "~/lib/upload-client";
 import { summarizeFailures, uploadAll } from "~/lib/upload-batch";
 import { DependencyLinks } from "~/projects/components/DependencyLinks";
 import { TASK_STATUSES, TASK_STATUS_LABELS, type TaskStatus } from "~/projects/lib/task-board";
+import { useToast } from "~/components/ui/toast";
+import { useMoveTaskStatus } from "../task-client";
 import { useProgress } from "../context";
 import { DeadlinePicker, useDeadlineContext } from "../DeadlinePicker";
 import { useSidePanel } from "../hooks";
@@ -62,6 +64,9 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
   const { tasks, options, data, canEdit, boardKind } = useProgress();
   const task = tasks.find((t) => t.id === id)!;
   const save = useSave();
+  const toast = useToast();
+  const { revalidate } = useRevalidator();
+  const moveStatus = useMoveTaskStatus();
   const dialog = useDialog();
   const { openTask } = useSidePanel();
   const patch = (body: Record<string, unknown>) => save(`/api/tasks/${id}`, "PATCH", body);
@@ -110,7 +115,9 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
             disabled={!canEdit}
             onChange={(next) => {
               setStatus(next);
-              void save(`/api/tasks/${id}/move`, "POST", { status: next });
+              moveStatus(task, { status: next }, { onUndone: revalidate })
+                .then(revalidate)
+                .catch((e) => toast.error(e instanceof Error ? e.message : "Could not change the status."));
             }}
           />
         </PanelRow>
@@ -133,7 +140,7 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
             value={task.dueAt}
             context={deadlineContext}
             disabled={!canEdit}
-            onChange={(next) => void patch({ dueAt: next.dueAt })}
+            onChange={(next) => void patch({ dueAt: next.dueAt, dueAtDefault: next.dueAtDefault })}
           />
         </PanelRow>
         <PanelRow label="Assignees">

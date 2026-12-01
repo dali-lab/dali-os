@@ -32,12 +32,13 @@ export function TimelineView(_props: TimelineViewProps) {
   const sprints = useMemo(() => flattenSprints(data.terms), [data.terms]);
   const terms = timeline?.terms ?? [];
   const term = pickTerm(terms, data.todayMs, termParam);
+  const teamSizes = timeline?.teamSizes ?? data.teamSizes;
 
   const columns = useMemo(() => {
-    if (zoom === "all") return columnsForAllTerms(terms, data.todayMs, timeline?.teamSizes);
+    if (zoom === "all") return columnsForAllTerms(terms, data.todayMs, teamSizes);
     return term ? columnsForTerm(term, data.todayMs) : [];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [zoom, terms.length, term?.code, data.todayMs, timeline?.teamSizes]);
+  }, [zoom, terms.length, term?.code, data.todayMs, teamSizes]);
 
   const rows = useMemo(() => {
     const epics = timeline?.epics ?? [];

@@ -49,6 +49,7 @@ export function DeadlinePicker({
   disabled = false,
   ariaLabel = "Deadline",
   buttonClassName,
+  triggerLabel,
 }: {
   value: string | null;
   onChange: (next: DeadlineValue) => void;
@@ -56,6 +57,7 @@ export function DeadlinePicker({
   disabled?: boolean;
   ariaLabel?: string;
   buttonClassName?: string;
+  triggerLabel?: string;
 }) {
   const overdue = value !== null && utcDayMs(new Date(value).getTime()) < utcDayMs(context.todayMs);
   return (
@@ -65,7 +67,7 @@ export function DeadlinePicker({
         <button
           type="button"
           disabled={disabled}
-          aria-label={`${ariaLabel}: ${formatDueLabel(value)}`}
+          aria-label={triggerLabel ?? `${ariaLabel}: ${formatDueLabel(value)}`}
           className={cn(
             "inline-flex h-8 items-center gap-2 rounded-md border border-border bg-background px-2.5 text-sm transition-colors hover:bg-muted/40 disabled:opacity-60",
             overdue ? "text-destructive" : "text-foreground",
@@ -73,7 +75,7 @@ export function DeadlinePicker({
           )}
         >
           <Calendar className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
-          {formatDueLabel(value)}
+          {triggerLabel ?? formatDueLabel(value)}
         </button>
       }
     >

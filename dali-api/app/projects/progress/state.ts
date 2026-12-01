@@ -26,6 +26,16 @@ export function parseView(value: string | null | undefined, kind: BoardKind): Pr
   return views.find((v) => v === value) ?? "board";
 }
 
+export const SPRINT_ALL = "all";
+
+export function isAllSprintsParam(value: string | null | undefined): boolean {
+  return value === SPRINT_ALL;
+}
+
+export function allSprintsAvailable(view: ProgressView): boolean {
+  return view === "list";
+}
+
 export function parseSprintParam(value: string | null | undefined): number | null {
   if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
   const ms = Date.parse(`${value}T00:00:00Z`);

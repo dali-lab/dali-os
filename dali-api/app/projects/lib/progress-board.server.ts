@@ -83,7 +83,7 @@ export async function loadProgressBoardData(args: {
   const hasStories = boardKind === "Standard";
   const showMilestones = boardKind === "Standard";
 
-  const [team, meetingOptions, milestoneRows, rollups, taskRows] = await Promise.all([
+  const [team, meetingOptions, milestoneRows, rollups, taskRows, projectRow, assignmentRows] = await Promise.all([
     resolveProjectTeam(projectId, { request }),
     loadMeetingOptions(projectId, ctx.kind),
     showMilestones ? Promise.all(terms.map((t) => listShowOnProjectsMilestones(t.id))) : Promise.resolve([]),
@@ -102,7 +102,20 @@ export async function loadProgressBoardData(args: {
         offeringId: true,
       },
     }),
+    prisma.project.findUnique({ where: { id: projectId }, select: { name: true } }),
+    prisma.projectAssignment.findMany({ where: { projectId }, select: { termId: true, userId: true } }),
   ]);
+
+  const staffByTerm = new Map<string, Set<string>>();
+  for (const a of assignmentRows) {
+    if (!staffByTerm.has(a.termId)) staffByTerm.set(a.termId, new Set());
+    staffByTerm.get(a.termId)!.add(a.userId);
+  }
+  const teamSizes: Record<string, number> = {};
+  for (const t of terms) {
+    const size = staffByTerm.get(t.id)?.size ?? 0;
+    if (size > 0) teamSizes[t.code] = size;
+  }
 
   const labMilestones: LabMilestone[] = milestoneRows.flatMap((rows, i) =>
     rows.map((m) => ({
@@ -132,6 +145,8 @@ export async function loadProgressBoardData(args: {
   return {
     boardKind,
     projectId,
+    projectName: projectRow?.name ?? "",
+    teamSizes,
     anchor: ctx.anchor,
     weekday: ctx.weekday,
     meetingId: ctx.meetingId,

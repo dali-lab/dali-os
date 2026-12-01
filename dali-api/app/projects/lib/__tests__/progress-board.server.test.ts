@@ -9,12 +9,16 @@ const m = vi.hoisted(() => ({
   taskFindMany: vi.fn(),
   meetingFindMany: vi.fn(),
   userFindMany: vi.fn(),
+  projectFindUnique: vi.fn(),
+  assignmentFindMany: vi.fn(),
 }));
 vi.mock("~/lib/db.server", () => ({
   prisma: {
     task: { findMany: m.taskFindMany },
     scheduledMeeting: { findMany: m.meetingFindMany },
     user: { findMany: m.userFindMany },
+    project: { findUnique: m.projectFindUnique },
+    projectAssignment: { findMany: m.assignmentFindMany },
   },
 }));
 vi.mock("../task-sprint.server", () => ({
@@ -60,6 +64,13 @@ beforeEach(() => {
     { id: "ms1", week: 4, kind: "Milestone", title: "Demo", notes: null, startsOn: new Date(termStart), endsOn: new Date(termStart + 6 * DAY) },
   ]);
   m.meetingFindMany.mockResolvedValue([{ id: "mt1", title: "Partner sync" }]);
+  m.projectFindUnique.mockResolvedValue({ name: "Dalimap" });
+  m.assignmentFindMany.mockResolvedValue([
+    { termId: "t1", userId: "u1" },
+    { termId: "t1", userId: "u2" },
+    { termId: "t1", userId: "u2" },
+    { termId: "other", userId: "u3" },
+  ]);
   m.userFindMany.mockResolvedValue([{ id: "u2", firstName: "Bo", lastName: "Chen" }]);
   m.taskFindMany.mockResolvedValue([
     { id: "t1", sprintStartsOn: new Date(sprint(2).startsOn), carryCount: 1, carriedAt: null, completedAt: null, dueAtDefault: true, offeringId: null },
@@ -90,6 +101,17 @@ describe("loadProgressBoardData", () => {
     expect(data.meetingOptions).toEqual([{ id: "mt1", title: "Partner sync" }]);
     expect(data.taskFields.t1).toMatchObject({ sprintStartsOn: sprint(2).startsOn, carryCount: 1, dueAtDefault: true });
     expect(data.canEditSettings).toBe(true);
+  });
+
+  it("returns the project name and the distinct team size per shown term code", async () => {
+    const data = (await loadProgressBoardData(args))!;
+    expect(data.projectName).toBe("Dalimap");
+    expect(data.teamSizes).toEqual({ "26F": 2 });
+  });
+
+  it("leaves terms without staffing out of teamSizes", async () => {
+    m.assignmentFindMany.mockResolvedValue([]);
+    expect((await loadProgressBoardData(args))!.teamSizes).toEqual({});
   });
 
   it("scopes the task query to live tasks on this board and bounds it", async () => {

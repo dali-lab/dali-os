@@ -21,6 +21,8 @@ export function boardData(kind: BoardKind = "Standard"): ProgressBoardData {
   return {
     boardKind: kind,
     projectId: "p1",
+    projectName: "Dalimap",
+    teamSizes: {},
     anchor: "Monday",
     weekday: null,
     meetingId: null,

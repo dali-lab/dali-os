@@ -113,6 +113,25 @@ describe("PATCH /api/tasks/:id epic", () => {
   });
 });
 
+describe("PATCH /api/tasks/:id dueAtDefault", () => {
+  it("writes dueAtDefault true when the date is flagged as the sprint default", async () => {
+    const res = await call("PATCH", { dueAt: "2026-11-06T00:00:00.000Z", dueAtDefault: true });
+    expect(res.status).toBe(200);
+    expect(mockPrisma.task.update.mock.calls[0]![0].data).toMatchObject({ dueAtDefault: true });
+  });
+
+  it("writes dueAtDefault false for a dueAt sent without the flag", async () => {
+    await call("PATCH", { dueAt: "2026-11-06T00:00:00.000Z" });
+    expect(mockPrisma.task.update.mock.calls[0]![0].data).toMatchObject({ dueAtDefault: false });
+  });
+
+  it("rejects a non-boolean dueAtDefault", async () => {
+    const res = await call("PATCH", { dueAt: "2026-11-06T00:00:00.000Z", dueAtDefault: "yes" });
+    expect(res.status).toBe(400);
+    expect(mockPrisma.task.update).not.toHaveBeenCalled();
+  });
+});
+
 describe("PATCH /api/tasks/:id story", () => {
   it("rejects a story that belongs to another project", async () => {
     mockPrisma.userStory.findUnique.mockResolvedValue({

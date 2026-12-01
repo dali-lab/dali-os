@@ -24,6 +24,8 @@ function data(kind: BoardKind): ProgressBoardData {
   return {
     boardKind: kind,
     projectId: "p1",
+    projectName: "Dalimap",
+    teamSizes: {},
     anchor: "Monday",
     weekday: null,
     meetingId: null,
@@ -112,6 +114,26 @@ describe("ProgressTab", () => {
     await act(async () => list.click());
     expect(router.state.location.search).toBe("?view=list");
     expect(container.querySelector("[data-view=list]")).not.toBeNull();
+  });
+
+  it("shows All sprints in the list picker and lists tasks from every sprint", async () => {
+    await render("Standard", "/?view=list&sprint=all");
+    expect(container.querySelector("[aria-label=Sprint]")!.textContent).toContain("All sprints");
+    expect(container.querySelector("[data-view=list]")!.textContent).toContain("Wire the thing");
+  });
+
+  it("ignores All sprints on the board and keeps the current sprint", async () => {
+    await render("Standard", "/?sprint=all");
+    const picker = container.querySelector("[aria-label=Sprint]")!.textContent!;
+    expect(picker).toContain("Sprint 6");
+    expect(picker).not.toContain("All sprints");
+  });
+
+  it("offers All sprints only from the list picker menu", async () => {
+    await render("Standard", "/?view=list");
+    const trigger = container.querySelector<HTMLElement>("[aria-label=Sprint] button[aria-haspopup=dialog]")!;
+    await act(async () => trigger.click());
+    expect(document.body.textContent).toContain("All sprints");
   });
 
   it("hides sprint, filter and display controls on the timeline", async () => {

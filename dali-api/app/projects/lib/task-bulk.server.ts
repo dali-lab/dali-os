@@ -1,3 +1,4 @@
+import { utcDayMs } from "~/lib/lab-weeks.shared";
 import { prisma } from "~/lib/db.server";
 import { isTaskStatus, type TaskStatus } from "./task-board";
 import { moveTask, TaskMoveError } from "./task-status.server";
@@ -102,10 +103,13 @@ async function applyOne(
         const start = task.sprintStartsOn?.getTime() ?? null;
         const due = ctx.sprintCtx && start !== null ? defaultDeadlineForSprint(ctx.sprintCtx, start) : null;
         if (!due) throw new TaskUpdateError("Task has no sprint", 400);
-        await patch({ dueAt: due });
+        await patch({ dueAt: due, dueAtDefault: true });
         return;
       }
-      await patch({ dueAt: op.dueAt });
+      const start = task.sprintStartsOn?.getTime() ?? null;
+      const sprintDue = op.dueAt && ctx.sprintCtx && start !== null ? defaultDeadlineForSprint(ctx.sprintCtx, start) : null;
+      const isDefault = !!op.dueAt && !!sprintDue && utcDayMs(sprintDue.getTime()) === utcDayMs(op.dueAt.getTime());
+      await patch({ dueAt: op.dueAt, dueAtDefault: isDefault });
       return;
     }
   }
@@ -143,7 +147,7 @@ export async function bulkEditTasks(args: {
     }
   }
 
-  const needsSprintCtx = op.op === "deadline" && "sprintEnd" in op;
+  const needsSprintCtx = op.op === "deadline";
   const sprintCtx = needsSprintCtx ? await loadBoardSprintContext(projectId) : null;
 
   const byId = new Map(rows.map((r) => [r.id, r]));

@@ -160,15 +160,29 @@ describe("POST /api/projects/:id/tasks/bulk operations", () => {
 
   it("deadline date sets and clears dueAt", async () => {
     await post({ taskIds: ["t1"], op: "deadline", value: { mode: "date", dueAt: "2026-11-20T00:00:00.000Z" } });
-    expect(vi.mocked(updateTask).mock.calls[0]![0].patch).toEqual({ dueAt: new Date("2026-11-20T00:00:00.000Z") });
+    expect(vi.mocked(updateTask).mock.calls[0]![0].patch).toEqual({
+      dueAt: new Date("2026-11-20T00:00:00.000Z"),
+      dueAtDefault: false,
+    });
     await post({ taskIds: ["t1"], op: "deadline", value: null });
-    expect(vi.mocked(updateTask).mock.calls[1]![0].patch).toEqual({ dueAt: null });
+    expect(vi.mocked(updateTask).mock.calls[1]![0].patch).toEqual({ dueAt: null, dueAtDefault: false });
+  });
+
+  it("deadline date flags a date equal to the task's own sprint default", async () => {
+    await post({
+      taskIds: ["t1", "t2"],
+      op: "deadline",
+      value: { mode: "date", dueAt: new Date(SPRINT_A + 6 * 86400000).toISOString() },
+    });
+    const flags = vi.mocked(updateTask).mock.calls.map((c) => c[0].patch.dueAtDefault);
+    expect(flags).toEqual([true, false]);
   });
 
   it("End of their sprint gives each task its own sprint default", async () => {
     await post({ taskIds: ["t1", "t2"], op: "deadline", value: { mode: "sprintEnd" } });
     const patches = vi.mocked(updateTask).mock.calls.map((c) => c[0].patch.dueAt);
     expect(patches).toEqual([new Date(SPRINT_A + 6 * 86400000), new Date(SPRINT_B + 5 * 86400000)]);
+    expect(vi.mocked(updateTask).mock.calls.map((c) => c[0].patch.dueAtDefault)).toEqual([true, true]);
   });
 
   it("End of their sprint fails only the tasks without a sprint", async () => {

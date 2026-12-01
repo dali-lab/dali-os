@@ -44,6 +44,8 @@ export type MeetingOption = { id: string; title: string };
 export type ProgressBoardData = {
   boardKind: BoardKind;
   projectId: string;
+  projectName: string;
+  teamSizes: Record<string, number>;
   anchor: SprintAnchorKind;
   weekday: number | null;
   meetingId: string | null;

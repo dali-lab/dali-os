@@ -107,12 +107,12 @@ export function createBody(form: NewTaskForm): Record<string, unknown> {
     sprintStartsOn: form.sprintStartsOn === null ? null : new Date(form.sprintStartsOn).toISOString(),
     ...(form.githubRepo ? { github: { repo: form.githubRepo } } : {}),
     ...(form.offeringId ? { offeringId: form.offeringId } : {}),
+    ...(form.assigneeIds.length > 0 ? { assigneeIds: form.assigneeIds } : {}),
   };
 }
 
 export function followUpPatch(form: NewTaskForm, opts: { hasDomain: boolean }): Record<string, unknown> | null {
   const patch: Record<string, unknown> = {};
-  if (form.assigneeIds.length > 0) patch.assigneeIds = form.assigneeIds;
   if (opts.hasDomain && form.domainId) patch.domainId = form.domainId;
   if (form.dependsOn.length > 0) patch.dependsOn = form.dependsOn;
   return Object.keys(patch).length > 0 ? patch : null;

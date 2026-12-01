@@ -15,6 +15,8 @@ import { useProgress } from "../context";
 import { DeadlinePicker, buildDeadlineContext } from "../DeadlinePicker";
 import { useSidePanel, useSprintSelection } from "../hooks";
 import { useNewTask } from "../new-task";
+import { dueChipLabel } from "../deadline";
+import { createProjectTask } from "../task-client";
 import { dayOf, sendJson, toDayIso } from "../panels/autosave";
 import { parentIds, parentOptions, parentValue } from "../panels/parent";
 import { flattenSprints, sprintCaption } from "../sprints";
@@ -56,10 +58,8 @@ function writeCreateMore(on: boolean) {
   }
 }
 
-function crumbName(boardKind: string): string {
-  if (boardKind === "CoreBoard") return "Core taskboard";
-  const page = typeof document !== "undefined" ? (document.title.split(" · ")[0] ?? "") : "";
-  return page || "Project";
+export function crumbName(boardKind: string, projectName: string): string {
+  return boardKind === "CoreBoard" ? "Core taskboard" : projectName || "Project";
 }
 
 export function NewTaskDialog() {
@@ -135,7 +135,7 @@ function NewTaskForm() {
 
   const sprints = useMemo(() => flattenSprints(data.terms), [data.terms]);
   const deadlineContext = useMemo(() => buildDeadlineContext(data, form.sprintStartsOn), [data, form.sprintStartsOn]);
-  const crumb = useMemo(() => crumbName(boardKind), [boardKind]);
+  const crumb = useMemo(() => crumbName(boardKind, data.projectName), [boardKind, data.projectName]);
 
   const sprintOptions = useMemo(
     () => [
@@ -158,13 +158,14 @@ function NewTaskForm() {
   async function submit() {
     if (!canSubmit(form) || busy) return;
     setBusy(true);
-    const created = await sendJson(`/api/projects/${data.projectId}/tasks`, "POST", createBody(form));
-    if (!created.ok) {
-      toast.error(created.error);
+    let id: string;
+    try {
+      id = (await createProjectTask(data.projectId, createBody(form))).id;
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not create the task.");
       setBusy(false);
       return;
     }
-    const id = (created.data as { id?: string }).id;
     const follow = followUpPatch(form, { hasDomain });
     if (id && follow) {
       const patched = await sendJson(`/api/tasks/${id}`, "PATCH", follow);
@@ -280,6 +281,7 @@ function NewTaskForm() {
               value={form.deadline.dueAt}
               context={deadlineContext}
               ariaLabel="Deadline"
+              triggerLabel={dueChipLabel(form.deadline.dueAt)}
               onChange={(deadline) => patchForm({ deadline })}
             />
           )}

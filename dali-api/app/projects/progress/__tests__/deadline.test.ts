@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deadlineSuggestions, deadlineValueFor, parseTypedDate, type DeadlineContext } from "../deadline";
+import { deadlineSuggestions, deadlineValueFor, dueChipLabel, parseTypedDate, type DeadlineContext } from "../deadline";
 import type { FlatSprint } from "../sprints";
 
 const DAY = 86_400_000;
@@ -107,5 +107,12 @@ describe("parseTypedDate", () => {
     expect(parseTypedDate("someday", wednesday)).toBeNull();
     expect(parseTypedDate("2026-02-30", wednesday)).toBeNull();
     expect(parseTypedDate("13/40", wednesday)).toBeNull();
+  });
+});
+
+describe("dueChipLabel", () => {
+  it("reads Due with the weekday and day, or No deadline", () => {
+    expect(dueChipLabel("2026-11-05T00:00:00.000Z")).toBe("Due Thu, Nov 5");
+    expect(dueChipLabel(null)).toBe("No deadline");
   });
 });
