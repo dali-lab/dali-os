@@ -263,6 +263,17 @@ describe("Education new task", () => {
     expect(labels.some((l) => l.includes("Winter fellowship"))).toBe(false);
   });
 
+  it("shows the offering icon on the chip and on every offering in the menu", async () => {
+    await mount();
+    await openDialog();
+    expect(byLabel("Offering")!.querySelector("svg")).not.toBeNull();
+    await click(byLabel("Offering"));
+    const options = [...document.querySelectorAll("[role=option]")];
+    expect(options[0]!.textContent).toBe("No offering");
+    expect(options[0]!.querySelector("svg.lucide-graduation-cap")).toBeNull();
+    for (const o of options.slice(1)) expect(o.querySelector("svg.lucide-graduation-cap")).not.toBeNull();
+  });
+
   it("labels the deadline as before the next session once an offering is chosen", async () => {
     await mount();
     await openDialog();

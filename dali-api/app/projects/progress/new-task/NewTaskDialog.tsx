@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRevalidator, useSearchParams } from "react-router";
-import { Calendar, ChevronDown, ChevronRight, User, X } from "lucide-react";
+import { Calendar, ChevronDown, ChevronRight, GraduationCap, User, X } from "lucide-react";
 import { Modal } from "~/components/Modal";
 import { MentionTextInput } from "~/components/MentionTextInput";
 import { Button } from "~/components/ui/Button";
@@ -14,7 +14,7 @@ import { cn } from "~/lib/cn";
 import { TASK_STATUSES, TASK_STATUS_LABELS, type TaskStatus } from "~/projects/lib/task-board";
 import { useProgress } from "../context";
 import { DeadlinePicker, buildDeadlineContext } from "../DeadlinePicker";
-import { PROPERTY_CHIP, ParentChipLabel, StatusChipLabel } from "../PropertyChip";
+import { PROPERTY_CHIP, ParentChipLabel, StatusChipLabel, StatusDot } from "../PropertyChip";
 import { useBoardFilters, useSidePanel, useSprintSelection } from "../hooks";
 import { NO_OFFERING, offeringPickerOptions, thisTermOfferings } from "../offerings";
 import { useNewTask } from "../new-task";
@@ -45,7 +45,8 @@ import {
 
 const MORE_BUTTON = "inline-flex h-7 items-center gap-1 px-1 text-[13px] font-semibold text-os-grey hover:text-os-fg";
 const NO_SPRINT = "none";
-const STATUS_OPTIONS = TASK_STATUSES.map((value) => ({ value, label: TASK_STATUS_LABELS[value] }));
+const STATUS_OPTIONS = TASK_STATUSES.map((value) => ({ value, label: TASK_STATUS_LABELS[value], icon: <StatusDot status={value} /> }));
+const OFFERING_ICON = <GraduationCap className="h-[13px] w-[13px] shrink-0 text-os-grey" aria-hidden />;
 export const CREATE_MORE_KEY = "dali:new-task:create-more";
 
 function readCreateMore(): boolean {
@@ -163,9 +164,15 @@ function NewTaskForm() {
     ],
     [sprints, data.currentSprintStart],
   );
+  const memberPhotos = useMemo(() => new Map(data.members.map((m) => [m.id, m.photoUrl])), [data.members]);
   const memberOptions = useMemo(
-    () => options.members.map((m) => ({ value: m.id, label: m.id === currentUserId ? `${m.name} (you)` : m.name })),
-    [options.members, currentUserId],
+    () =>
+      options.members.map((m) => ({
+        value: m.id,
+        label: m.id === currentUserId ? `${m.name} (you)` : m.name,
+        icon: <Avatar name={m.name} photoUrl={memberPhotos.get(m.id) ?? null} size="xs" className="!h-[18px] !w-[18px]" />,
+      })),
+    [options.members, currentUserId, memberPhotos],
   );
 
   const requestClose = useCallback(async () => {
@@ -247,7 +254,7 @@ function NewTaskForm() {
                 void submit();
               }
             }}
-            className="min-w-0 flex-1 border-0 bg-transparent p-0 text-[22px] font-bold leading-7 text-os-fg outline-none placeholder:text-os-muted"
+            className="min-w-0 flex-1 border-0 !bg-transparent p-0 text-[22px] font-bold leading-7 text-os-fg outline-none placeholder:text-os-muted"
           />
           {titleMissing && (
             <span aria-hidden data-testid="title-required" className="text-[22px] font-bold leading-7 text-[var(--os-danger-ink)]">
@@ -264,7 +271,7 @@ function NewTaskForm() {
             placeholder="Description"
             value={form.description}
             onChange={(description) => patchForm({ description })}
-            className="block w-full resize-none border-0 bg-transparent p-0 text-[15px] leading-[18px] text-os-fg outline-none placeholder:text-os-muted"
+            className="block w-full resize-none border-0 !bg-transparent p-0 text-[15px] leading-[18px] text-os-fg outline-none placeholder:text-os-muted"
           />
         </div>
 
@@ -302,7 +309,7 @@ function NewTaskForm() {
             renderTrigger={() => (
               <>
                 {firstAssignee ? (
-                  <Avatar name={firstAssignee.name} photoUrl={data.members.find((m) => m.id === firstAssignee.id)?.photoUrl ?? null} size="xs" className="!h-[18px] !w-[18px]" />
+                  <Avatar name={firstAssignee.name} photoUrl={memberPhotos.get(firstAssignee.id) ?? null} size="xs" className="!h-[18px] !w-[18px]" />
                 ) : (
                   <User className="h-3.5 w-3.5 text-os-grey" aria-hidden />
                 )}
@@ -321,9 +328,14 @@ function NewTaskForm() {
             <Select
               ariaLabel="Offering"
               value={form.offeringId ?? NO_OFFERING}
-              options={offeringPickerOptions(options.offerings, form.offeringId)}
+              options={offeringPickerOptions(options.offerings, form.offeringId).map((o) => (o.value === NO_OFFERING ? o : { ...o, icon: OFFERING_ICON }))}
               buttonClassName={PROPERTY_CHIP}
-              trigger={offeringPickerOptions(options.offerings, form.offeringId).find((o) => o.value === (form.offeringId ?? NO_OFFERING))?.label}
+              trigger={
+                <>
+                  {OFFERING_ICON}
+                  {offeringPickerOptions(options.offerings, form.offeringId).find((o) => o.value === (form.offeringId ?? NO_OFFERING))?.label}
+                </>
+              }
               onChange={(next) => setForm((f) => withOffering(f, next === NO_OFFERING ? null : next, seedCtx))}
             />
           )}

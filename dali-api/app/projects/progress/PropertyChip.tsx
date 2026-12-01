@@ -13,10 +13,14 @@ const STATUS_DOT: Record<TaskStatus, string> = {
   Cancelled: "bg-[var(--os-status-cancelled-edge)]",
 };
 
+export function StatusDot({ status }: { status: TaskStatus }) {
+  return <span aria-hidden className={cn("h-2 w-2 shrink-0 rounded-full", STATUS_DOT[status])} />;
+}
+
 export function StatusChipLabel({ status }: { status: TaskStatus }) {
   return (
     <>
-      <span aria-hidden className={cn("h-2 w-2 shrink-0 rounded-full", STATUS_DOT[status])} />
+      <StatusDot status={status} />
       {TASK_STATUS_LABELS[status]}
     </>
   );
