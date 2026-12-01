@@ -2,7 +2,6 @@
 title: Education taskboard
 summary: Track Education's own tasks on a board, list or timeline, tie them to offerings, and see the year of offerings at a glance.
 audience: [core, instructor]
-flag: product-tracking
 paths: [/education/taskboard]
 keywords: [education, taskboard, offering, offerings, instructors, session, workshop, miniseries, fellowship, due, overdue, timeline, year, term, interim]
 ---

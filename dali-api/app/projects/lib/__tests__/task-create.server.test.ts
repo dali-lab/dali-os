@@ -11,7 +11,6 @@ vi.mock("../education-board.server", () => ({ isLinkableOffering: vi.fn().mockRe
 vi.mock("../task-sprint.server", async (orig) => ({
   ...(await orig<typeof import("../task-sprint.server")>()),
   loadBoardSprintContext: vi.fn().mockResolvedValue(null),
-  isProductTrackingOn: vi.fn().mockResolvedValue(false),
 }));
 
 import { mockedPrisma } from "~/test-utils/prisma";
@@ -20,7 +19,7 @@ import { notifyTaskAssigned } from "../task-notifications.server";
 import { isLinkableOffering } from "../education-board.server";
 import { nextColumnPosition } from "../task-position.server";
 import { createTask, TaskCreateError } from "../task-create.server";
-import { isProductTrackingOn, loadBoardSprintContext } from "../task-sprint.server";
+import { loadBoardSprintContext } from "../task-sprint.server";
 import { ms, sprintContext } from "./helpers/sprint-context";
 
 const db = mockedPrisma();
@@ -31,7 +30,6 @@ const base = { projectId: "p1", actorId: "u1", title: "Send scope" };
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(loadBoardSprintContext).mockResolvedValue(null);
-  vi.mocked(isProductTrackingOn).mockResolvedValue(false);
   create.mockResolvedValue({ id: "t1" });
   db.educationOffering.findUnique.mockResolvedValue({ id: "o1" } as never);
   db.project.findUnique.mockResolvedValue({ id: "p1", repoUrls: ["example/repo"] } as never);
@@ -158,8 +156,7 @@ describe("createTask sprint and default deadline", () => {
     vi.mocked(loadBoardSprintContext).mockResolvedValue(sprintContext());
   });
 
-  it("files a planned task in the current sprint and fills the default deadline when tracking is on", async () => {
-    vi.mocked(isProductTrackingOn).mockResolvedValue(true);
+  it("files a planned task in the current sprint and fills the default deadline with no feature flag involved", async () => {
     const out = await createTask({ ...base, status: "Todo" });
     expect(data().sprintStartsOn).toEqual(new Date(ms("2026-10-05")));
     expect(data().dueAt).toEqual(new Date(ms("2026-10-11")));
@@ -167,14 +164,7 @@ describe("createTask sprint and default deadline", () => {
     expect(out).toMatchObject({ dueAtDefault: true, dueAt: new Date(ms("2026-10-11")) });
   });
 
-  it("leaves the deadline empty when tracking is off, and never throws for it", async () => {
-    await createTask({ ...base, status: "Todo" });
-    expect(data()).toMatchObject({ dueAt: null, dueAtDefault: false });
-    expect(data().sprintStartsOn).toEqual(new Date(ms("2026-10-05")));
-  });
-
   it("keeps a hand-set deadline, flags it as not default, and snaps the sprint to it", async () => {
-    vi.mocked(isProductTrackingOn).mockResolvedValue(true);
     const dueAt = new Date(ms("2026-10-20"));
     await createTask({ ...base, status: "Todo", dueAt });
     expect(data()).toMatchObject({ dueAt, dueAtDefault: false });
@@ -182,14 +172,12 @@ describe("createTask sprint and default deadline", () => {
   });
 
   it("snaps an explicit sprint start and uses that sprint's default deadline", async () => {
-    vi.mocked(isProductTrackingOn).mockResolvedValue(true);
     await createTask({ ...base, status: "Todo", sprintStartsOn: new Date(ms("2026-10-14")) });
     expect(data().sprintStartsOn).toEqual(new Date(ms("2026-10-12")));
     expect(data().dueAt).toEqual(new Date(ms("2026-10-18")));
   });
 
   it("keeps Backlog tasks out of any sprint and without a default deadline", async () => {
-    vi.mocked(isProductTrackingOn).mockResolvedValue(true);
     await createTask({ ...base, status: "Backlog" });
     expect(data()).toMatchObject({ sprintStartsOn: null, dueAt: null, dueAtDefault: false });
   });
@@ -221,7 +209,6 @@ describe("createTask on the Education board", () => {
     db.project.findUnique.mockResolvedValue({ id: "edu", repoUrls: [], kind: "EducationBoard" } as never);
     vi.mocked(loadBoardSprintContext).mockResolvedValue(sprintContext({ anchor: "None", kind: "EducationBoard", today: "2026-10-07" }));
     vi.mocked(isLinkableOffering).mockResolvedValue(true);
-    vi.mocked(isProductTrackingOn).mockResolvedValue(true);
     (db as unknown as { educationSession: { findFirst: ReturnType<typeof vi.fn> } }).educationSession.findFirst.mockResolvedValue({
       datetime: new Date("2026-10-15T22:00:00Z"),
     });

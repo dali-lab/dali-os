@@ -1,0 +1,23 @@
+import { describe, expect, it, vi } from "vitest";
+
+const load = vi.fn();
+
+vi.mock("~/partners/lib/partner-auth.server", () => ({
+  requirePartnerAccount: vi.fn(async () => ({ auth: { user: { sub: "u" } }, memberships: [{ orgId: "o1" }], contact: { email: "a@example.edu" } })),
+}));
+vi.mock("~/partners/lib/partner-access", () => ({ partnerHasProjectAccess: vi.fn(async () => true) }));
+vi.mock("~/partners/lib/partner-project-view.server", () => ({
+  loadPartnerProjectView: (...a: unknown[]) => load(...a),
+  resolvePartnerProjectOrgId: vi.fn(async () => "o1"),
+}));
+vi.mock("~/partners/components/PartnerProjectHubView", () => ({ PartnerProjectHubView: () => null }));
+
+import { loader } from "~/partners/routes/partner.projects.$id";
+
+describe("partner project route", () => {
+  it("loads the partner view with no feature flag involved", async () => {
+    load.mockResolvedValue({ project: { id: "p1" } });
+    await loader({ request: new Request("http://x/partner/projects/p1"), params: { id: "p1" } } as never);
+    expect(load).toHaveBeenCalledWith("p1", "o1", { email: "a@example.edu" });
+  });
+});

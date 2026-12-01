@@ -1,7 +1,6 @@
 ---
 title: Project progress, sprints and the board
 summary: Plan and track work on the Progress tab with the Board, List and Timeline views, sprints, deadlines and the story panel.
-flag: product-tracking
 paths: [/projects/:id, /core]
 keywords: [progress, board, list, timeline, sprint, sprints, rollover, carried over, deadline, story, epic, filter, display, new task, bulk edit, sprint settings, wrap up]
 ---

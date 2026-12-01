@@ -7,11 +7,10 @@ vi.mock("../task-notifications.server", () => ({ notifyTaskStatusChanged: vi.fn(
 vi.mock("../task-sprint.server", async (orig) => ({
   ...(await orig<typeof import("../task-sprint.server")>()),
   loadBoardSprintContext: vi.fn().mockResolvedValue(null),
-  isProductTrackingOn: vi.fn().mockResolvedValue(false),
 }));
 
 import { prisma } from "~/lib/db.server";
-import { isProductTrackingOn, loadBoardSprintContext } from "../task-sprint.server";
+import { loadBoardSprintContext } from "../task-sprint.server";
 import { ms, sprintContext } from "./helpers/sprint-context";
 import { closeIssueForTask, syncIssueForTask } from "../github-task-sync";
 import { notifyTaskStatusChanged } from "../task-notifications.server";
@@ -45,7 +44,6 @@ beforeEach(() => {
   db.$transaction = vi.fn().mockResolvedValue([]);
   db.taskAssignee.createMany.mockResolvedValue({ count: 1 });
   vi.mocked(loadBoardSprintContext).mockResolvedValue(null);
-  vi.mocked(isProductTrackingOn).mockResolvedValue(false);
 });
 
 describe("moveTask", () => {
@@ -133,8 +131,7 @@ describe("moveTask", () => {
 describe("moveTask planning side effects", () => {
   const sideEffect = () => db.task.update.mock.calls.map((c) => c[0]).find((c) => !("status" in c.data));
 
-  it("assigns the actor when an unassigned task moves to In progress and tracking is on", async () => {
-    vi.mocked(isProductTrackingOn).mockResolvedValue(true);
+  it("assigns the actor when an unassigned task moves to In progress, with no feature flag involved", async () => {
     db.task.findUnique.mockResolvedValue(taskRow({ assignees: [] }));
     const out = await moveTask({ taskId: "t1", actorId: "u1", status: "InProgress" });
     expect(db.taskAssignee.createMany).toHaveBeenCalledWith({
@@ -144,10 +141,7 @@ describe("moveTask planning side effects", () => {
     expect(out.autoAssignedUserId).toBe("u1");
   });
 
-  it("does not assign when tracking is off, the task has an assignee, or the move is not to In progress", async () => {
-    db.task.findUnique.mockResolvedValue(taskRow({ assignees: [] }));
-    expect((await moveTask({ taskId: "t1", actorId: "u1", status: "InProgress" })).autoAssignedUserId).toBeNull();
-    vi.mocked(isProductTrackingOn).mockResolvedValue(true);
+  it("does not assign when the task has an assignee, or the move is not to In progress", async () => {
     db.task.findUnique.mockResolvedValue(taskRow({ assignees: [{ userId: "u2" }] }));
     expect((await moveTask({ taskId: "t1", actorId: "u1", status: "InProgress" })).autoAssignedUserId).toBeNull();
     db.task.findUnique.mockResolvedValue(taskRow({ assignees: [] }));
@@ -157,7 +151,6 @@ describe("moveTask planning side effects", () => {
   });
 
   it("puts a task leaving Backlog into the current sprint and fills its default deadline", async () => {
-    vi.mocked(isProductTrackingOn).mockResolvedValue(true);
     vi.mocked(loadBoardSprintContext).mockResolvedValue(sprintContext());
     db.task.findUnique.mockResolvedValue(taskRow({ status: "Backlog", sprintStartsOn: null, dueAt: null }));
     await moveTask({ taskId: "t1", actorId: "u1", status: "Todo" });
@@ -166,13 +159,6 @@ describe("moveTask planning side effects", () => {
       dueAt: new Date(ms("2026-10-11")),
       dueAtDefault: true,
     });
-  });
-
-  it("leaves the deadline empty when tracking is off", async () => {
-    vi.mocked(loadBoardSprintContext).mockResolvedValue(sprintContext());
-    db.task.findUnique.mockResolvedValue(taskRow({ status: "Backlog", sprintStartsOn: null, dueAt: null }));
-    await moveTask({ taskId: "t1", actorId: "u1", status: "Todo" });
-    expect(sideEffect()!.data).toEqual({ sprintStartsOn: new Date(ms("2026-10-05")) });
   });
 
   it("clears the sprint and a default deadline when a task goes back to Backlog, keeping a hand-set one", async () => {

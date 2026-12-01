@@ -6,7 +6,6 @@ import { notifyTaskAssigned } from "./task-notifications.server";
 import { isLinkableOffering } from "./education-board.server";
 import { nextColumnPosition } from "./task-position.server";
 import {
-  isProductTrackingOn,
   loadBoardSprintContext,
   resolveSprintStart,
   resolveTaskDeadline,
@@ -107,7 +106,6 @@ export async function createTask(a: CreateTaskArgs): Promise<{
         dueAt: a.dueAt ?? null,
         sprintStart,
         offeringId: a.offeringId,
-        fill: !a.dueAt && status !== "Backlog" ? await isProductTrackingOn(a.actorId, a.request) : false,
       })
     : { dueAt: a.dueAt ?? null, dueAtDefault: false };
   const sprintStartsOn = sprintStart === null ? null : new Date(sprintStart);

@@ -1,12 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
-vi.mock("~/lib/roles", () => ({ getUserRoles: vi.fn().mockResolvedValue({}) }));
-vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: vi.fn() }));
 vi.mock("../sprint-boundaries.server", () => ({ loadMeetingDates: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
-import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { loadMeetingDates } from "../sprint-boundaries.server";
 import {
   currentSprintStart,
@@ -14,7 +11,6 @@ import {
   educationDefaultDeadline,
   endOfLabWeek,
   resolveTaskDeadline,
-  isProductTrackingOn,
   loadBoardSprintContext,
   resnapProjectTasks,
   resolveDeadline,
@@ -123,22 +119,13 @@ describe("resolveDeadline", () => {
 
   it("keeps a hand-set deadline as not default", () => {
     const due = new Date(ms("2026-10-20"));
-    expect(resolveDeadline(ctx, { status: "Todo", dueAt: due, sprintStart, fill: true })).toEqual({ dueAt: due, dueAtDefault: false });
+    expect(resolveDeadline(ctx, { status: "Todo", dueAt: due, sprintStart })).toEqual({ dueAt: due, dueAtDefault: false });
   });
 
-  it("fills only when asked and outside Backlog", () => {
-    expect(resolveDeadline(ctx, { status: "Todo", dueAt: null, sprintStart, fill: true })).toEqual({ dueAt: new Date(ms("2026-10-11")), dueAtDefault: true });
-    expect(resolveDeadline(ctx, { status: "Todo", dueAt: null, sprintStart, fill: false })).toEqual({ dueAt: null, dueAtDefault: false });
-    expect(resolveDeadline(ctx, { status: "Backlog", dueAt: null, sprintStart, fill: true })).toEqual({ dueAt: null, dueAtDefault: false });
-    expect(resolveDeadline(ctx, { status: "Todo", dueAt: null, sprintStart: null, fill: true })).toEqual({ dueAt: null, dueAtDefault: false });
-  });
-});
-
-describe("isProductTrackingOn", () => {
-  it("evaluates the product-tracking flag for the user", async () => {
-    vi.mocked(isFeatureEnabled).mockResolvedValue(true);
-    expect(await isProductTrackingOn("u1")).toBe(true);
-    expect(isFeatureEnabled).toHaveBeenCalledWith("product-tracking", "u1", {}, undefined);
+  it("fills outside Backlog and only when a sprint is known", () => {
+    expect(resolveDeadline(ctx, { status: "Todo", dueAt: null, sprintStart })).toEqual({ dueAt: new Date(ms("2026-10-11")), dueAtDefault: true });
+    expect(resolveDeadline(ctx, { status: "Backlog", dueAt: null, sprintStart })).toEqual({ dueAt: null, dueAtDefault: false });
+    expect(resolveDeadline(ctx, { status: "Todo", dueAt: null, sprintStart: null })).toEqual({ dueAt: null, dueAtDefault: false });
   });
 });
 
@@ -237,7 +224,7 @@ describe("educationDefaultDeadline", () => {
 describe("resolveTaskDeadline", () => {
   const now = new Date("2026-10-07T15:00:00Z");
   const edu = sprintContext({ anchor: "None", kind: "EducationBoard" });
-  const input = { status: "Todo", dueAt: null, sprintStart: null, fill: true };
+  const input = { status: "Todo", dueAt: null, sprintStart: null };
 
   it("fills the Education default and marks it as a default", async () => {
     db.educationSession.findFirst.mockResolvedValue({ datetime: new Date("2026-10-15T22:00:00Z") });
@@ -247,11 +234,10 @@ describe("resolveTaskDeadline", () => {
     });
   });
 
-  it("keeps a hand-picked deadline and leaves Backlog and unfilled tasks without one", async () => {
+  it("keeps a hand-picked deadline and leaves Backlog tasks without one", async () => {
     const picked = new Date("2026-10-20T00:00:00Z");
     expect(await resolveTaskDeadline(edu, { ...input, dueAt: picked }, now)).toEqual({ dueAt: picked, dueAtDefault: false });
     expect(await resolveTaskDeadline(edu, { ...input, status: "Backlog" }, now)).toEqual({ dueAt: null, dueAtDefault: false });
-    expect(await resolveTaskDeadline(edu, { ...input, fill: false }, now)).toEqual({ dueAt: null, dueAtDefault: false });
   });
 
   it("uses the sprint default on every other board", async () => {

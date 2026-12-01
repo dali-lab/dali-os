@@ -6,7 +6,6 @@ import {
   loadPartnerProjectView,
   resolvePartnerProjectOrgId,
 } from "~/partners/lib/partner-project-view.server";
-import { isFeatureEnabledForEveryone } from "~/lib/feature-flags.server";
 import { PartnerProjectHubView } from "~/partners/components/PartnerProjectHubView";
 
 export const meta: Route.MetaFunction = ({ data }) => {
@@ -28,12 +27,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     ctx.memberships.map((m) => m.orgId),
   );
 
-  const data = await loadPartnerProjectView(
-    params.id!,
-    partnerOrgId,
-    { email: ctx.contact.email },
-    { productTracking: await isFeatureEnabledForEveryone("product-tracking", request) },
-  );
+  const data = await loadPartnerProjectView(params.id!, partnerOrgId, { email: ctx.contact.email });
   if (!data) throw new Response("Not found", { status: 404 });
   return data;
 }

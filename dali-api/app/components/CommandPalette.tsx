@@ -313,7 +313,7 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
         icon: Compass,
         action: { kind: "run", run: () => window.dispatchEvent(new Event("dali:start-tour")) },
       },
-      ...(flags["product-tracking"] && !roles.isAlumni
+      ...(!roles.isAlumni
         ? [
             {
               id: "cmd-new-task",

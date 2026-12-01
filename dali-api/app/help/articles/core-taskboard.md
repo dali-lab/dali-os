@@ -10,7 +10,7 @@ The Core area has two tabs for Core's own work. **Taskboard** is a board of Core
 
 ## Taskboard
 
-Open **Taskboard** at [/core](/core). It shows Core's tasks in five columns: Backlog, To do, In progress, In review and Done. Drag a card to change its status. Select a card to open the task, where you can add comments, a checklist, files, assignees and a due date. Use **New task** to add one, and the filters above the board to narrow it by assignee or search.
+Open **Taskboard** at [/core](/core). It has a Board and a List of Core's tasks, with weekly sprints that start the day after the Core meeting by default. Select a card to open the task in a panel, where you can add comments, a checklist, files, assignees and a due date. Press **C** or use **New task** to add one, and use **Filter** to narrow by owner or search. [Project progress, sprints and the board](/help/articles/project-progress) explains the views, sprints and deadlines.
 
 You can also add a Core task from a doc that isn't in a project. Type **/task** and pick **Core** as the project. The owner list shows this term's Core members.
 

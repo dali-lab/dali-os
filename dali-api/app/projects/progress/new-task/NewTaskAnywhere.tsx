@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { Modal } from "~/components/Modal";
 import { Combobox } from "~/components/ui/floating";
-import { useFeatureFlag } from "~/components/FeatureFlags";
 import { NEW_TASK_ANYWHERE_EVENT, boardNewTaskHref } from "./events";
 
 type Choice = { id: string; name: string };
@@ -22,18 +21,16 @@ export function hrefForChoice(value: string): string {
 }
 
 export function NewTaskAnywhere() {
-  const enabled = useFeatureFlag("product-tracking");
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    if (!enabled) return;
     const onEvent = () => setOpen(true);
     window.addEventListener(NEW_TASK_ANYWHERE_EVENT, onEvent);
     return () => window.removeEventListener(NEW_TASK_ANYWHERE_EVENT, onEvent);
-  }, [enabled]);
+  }, []);
 
   useEffect(() => {
     if (!open || loaded) return;
@@ -53,7 +50,7 @@ export function NewTaskAnywhere() {
     };
   }, [open, loaded]);
 
-  if (!enabled || !open) return null;
+  if (!open) return null;
   const options = loaded ? pickerOptions(loaded) : [];
   return (
     <Modal open onClose={() => setOpen(false)} labelledBy="new-task-anywhere-title" placement="top">

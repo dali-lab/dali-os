@@ -4,7 +4,6 @@ import { closeIssueForTask, syncIssueForTask } from "./github-task-sync";
 import { nextColumnPosition } from "./task-position.server";
 import { notifyTaskStatusChanged } from "./task-notifications.server";
 import {
-  isProductTrackingOn,
   loadBoardSprintContext,
   resolveTaskDeadline,
   resolveSprintStart,
@@ -91,7 +90,7 @@ export async function moveTask(args: MoveTaskArgs): Promise<MoveTaskResult> {
 
   let autoAssignedUserId: string | null = null;
   if (changed) {
-    autoAssignedUserId = await applyPlanningSideEffects(task, status, actorId, args.request);
+    autoAssignedUserId = await applyPlanningSideEffects(task, status, actorId);
     void notifyTaskStatusChanged(taskId, actorId, status).catch((err) =>
       console.error(`task ${taskId}: status notify failed`, err),
     );
@@ -129,7 +128,6 @@ async function applyPlanningSideEffects(
   },
   status: TaskStatus,
   actorId: string,
-  request?: Request,
 ): Promise<string | null> {
   const data: { sprintStartsOn?: Date | null; dueAt?: Date | null; dueAtDefault?: boolean } = {};
 
@@ -145,12 +143,11 @@ async function applyPlanningSideEffects(
       const start =
         task.sprintStartsOn?.getTime() ?? resolveSprintStart(ctx, { status, dueAt: task.dueAt });
       if (task.sprintStartsOn === null && start !== null) data.sprintStartsOn = new Date(start);
-      if (!task.dueAt && (await isProductTrackingOn(actorId, request))) {
+      if (!task.dueAt) {
         const deadline = await resolveTaskDeadline(ctx, {
           status,
           dueAt: null,
           sprintStart: start,
-          fill: true,
           offeringId: task.offeringId,
         });
         if (deadline.dueAt) {
@@ -162,7 +159,7 @@ async function applyPlanningSideEffects(
   }
   if (Object.keys(data).length > 0) await prisma.task.update({ where: { id: task.id }, data });
 
-  if (status === "InProgress" && task.assignees.length === 0 && (await isProductTrackingOn(actorId, request))) {
+  if (status === "InProgress" && task.assignees.length === 0) {
     await prisma.taskAssignee.createMany({
       data: [{ taskId: task.id, userId: actorId }],
       skipDuplicates: true,

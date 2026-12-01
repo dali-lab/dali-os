@@ -137,18 +137,6 @@ export const FEATURE_FLAGS = [
     description:
       "A Paperwork page under Lab that gathers a member's occasional lab tasks: sent-back expenses and documents to sign, this term's staffing forms, classes and applications, expenses and partner referrals, and one-time setup. Replaces the separate Expenses and Refer a partner items in Lab. Ships off.",
   },
-  {
-    key: "education-taskboard",
-    label: "Education taskboard",
-    description:
-      "The Taskboard tab under Education for Core: plan tasks and milestones by year, term and week, with unfinished tasks rolling into the current week. Ships off.",
-  },
-  {
-    key: "product-tracking",
-    label: "Product tracking",
-    description:
-      "Board sprints with weekly rollover, story and epic status computed from tasks, default deadlines, and lab milestones on project boards. Ships off.",
-  },
 ] as const satisfies readonly FeatureFlagDef[];
 
 export type FeatureFlagKey = (typeof FEATURE_FLAGS)[number]["key"];

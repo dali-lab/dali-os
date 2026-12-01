@@ -785,31 +785,16 @@ describe("education taskboard tab", () => {
   const tabsFor = (flags: Parameters<typeof areasFor>[0], roles: RoleFlags) =>
     visibleSubtabs(areasFor(flags).find((a) => a.key === "education")!, roles).map((t) => t.href);
 
-  it("is hidden while the flag is off, even for Core", () => {
-    expect(tabsFor({}, CORE)).not.toContain("/education/taskboard");
+  it("shows for Core and instructors with no flag involved", () => {
+    expect(tabsFor({}, CORE)).toContain("/education/taskboard");
+    expect(tabsFor({}, { ...NOBODY, isInstructor: true })).toContain("/education/taskboard");
   });
 
-  it("shows for Core once the flag is on", () => {
-    expect(tabsFor({ "education-taskboard": true }, CORE)).toContain("/education/taskboard");
-  });
-
-  it("stays hidden from non-Core members with the flag on", () => {
-    expect(tabsFor({ "education-taskboard": true }, NOBODY)).not.toContain("/education/taskboard");
-  });
-
-  it("shows to instructors only while product tracking is on", () => {
-    const instructor = { ...NOBODY, isInstructor: true };
-    expect(tabsFor({ "education-taskboard": true }, instructor)).not.toContain("/education/taskboard");
-    expect(tabsFor({ "education-taskboard": true, "product-tracking": true }, instructor)).toContain("/education/taskboard");
-    expect(tabsFor({ "education-taskboard": true, "product-tracking": true }, NOBODY)).not.toContain("/education/taskboard");
-    expect(tabsFor({ "education-taskboard": true, "product-tracking": true }, CORE)).toContain("/education/taskboard");
-  });
-
-  it("stays hidden from instructors when the board flag is off", () => {
-    expect(tabsFor({ "product-tracking": true }, { ...NOBODY, isInstructor: true })).not.toContain("/education/taskboard");
+  it("stays hidden from other members", () => {
+    expect(tabsFor({}, NOBODY)).not.toContain("/education/taskboard");
   });
 
   it("leaves the existing education tabs alone", () => {
-    expect(tabsFor({}, CORE)).toEqual(["/education", "/education/offerings", "/education/compliance"]);
+    expect(tabsFor({}, CORE)).toEqual(["/education", "/education/offerings", "/education/compliance", "/education/taskboard"]);
   });
 });
