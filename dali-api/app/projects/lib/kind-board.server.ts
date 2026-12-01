@@ -1,9 +1,9 @@
 import { prisma } from "~/lib/db.server";
-import type { Prisma } from "~/generated/prisma/client";
+import type { ProjectKind, SprintAnchor } from "~/generated/prisma/client";
 
 const BOARD_SELECT = { id: true, name: true } as const;
 
-export type KindBoardData = Pick<Prisma.ProjectUncheckedCreateInput, "name" | "kind" | "sprintAnchor">;
+export type KindBoardData = { name: string; kind: ProjectKind; sprintAnchor?: SprintAnchor };
 
 export async function getOrCreateKindBoard(data: KindBoardData): Promise<{ id: string; name: string }> {
   const kind = data.kind;

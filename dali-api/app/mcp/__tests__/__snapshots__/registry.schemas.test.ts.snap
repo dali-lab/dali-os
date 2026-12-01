@@ -11031,5 +11031,49 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
     "additionalProperties": false
   },
   "requiredScope": "mcp:read"
+}
+{
+  "name": "list_alumni_roster",
+  "description": "List alumni and how far each has got onto DALI OS. Core only. Each row has name, classYear, stage (notInvited, invited, linkExpired, signedIn, onboarded), the latest invite's batch, sent, used and expiry dates, and lastSignIn. Filter by stage, classYear or invite batch. stageCounts covers the whole roster. Email addresses are left out unless includeEmails is true.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "stage": {
+        "type": "string",
+        "enum": [
+          "notInvited",
+          "invited",
+          "linkExpired",
+          "signedIn",
+          "onboarded"
+        ]
+      },
+      "classYear": {
+        "type": "integer",
+        "minimum": 1900,
+        "maximum": 2200
+      },
+      "batch": {
+        "type": "string",
+        "minLength": 1
+      },
+      "includeEmails": {
+        "type": "boolean",
+        "description": "Add each alum's contact address. Default false."
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 500,
+        "description": "Page size (default 100, max 500)."
+      },
+      "cursor": {
+        "type": "string",
+        "description": "Pass page.nextCursor from the previous response to get the next page."
+      }
+    },
+    "additionalProperties": false
+  },
+  "requiredScope": "mcp:read"
 }"
 `;

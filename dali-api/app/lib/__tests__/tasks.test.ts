@@ -686,6 +686,12 @@ describe("project tasks", () => {
     expect((await listMyProjectTasksPage("user-1", { limit: 2 })).nextCursor).toBeNull();
   });
 
+  it("links an outreach card to the Alumni page", async () => {
+    mockPrisma.task.findMany.mockResolvedValue([{ ...projectRow(1), project: { name: "Alumni outreach", kind: "AlumniOutreach" } }]);
+    const page = await listMyProjectTasksPage("user-1");
+    expect(page.items[0]!.link).toBe("/core/alumni?side=task:p1");
+  });
+
   it("reads a bad offset cursor as the first page", () => {
     expect(parseOffsetCursor("12")).toBe(12);
     for (const bad of [null, undefined, "", "abc", "-5", "1.5", "0"]) expect(parseOffsetCursor(bad)).toBe(0);

@@ -74,6 +74,13 @@ describe("GET /api/task-options", () => {
     expect(mockPrisma.project.findMany.mock.calls[0]![0].where).toEqual({ status: "Active", kind: "Standard" });
   });
 
+  it("never lists the alumni outreach board, for Core or anyone else", async () => {
+    vi.mocked(isCore).mockResolvedValue(true);
+    await get();
+    expect(mockPrisma.project.findMany.mock.calls[0]![0].where.kind).toBe("Standard");
+    expect(JSON.stringify(await (await get()).json())).not.toContain("Alumni");
+  });
+
   it("requires a session", async () => {
     vi.mocked(requireAuth).mockResolvedValue({ ok: false, response: new Response(null, { status: 401 }) } as never);
     expect((await get()).status).toBe(401);

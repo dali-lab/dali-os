@@ -140,6 +140,7 @@ export default [
       route("core/partners/referrals", "partners/routes/core.partners.referrals.tsx"),
       route("core/partners/reports", "partners/routes/core.partners.reports.tsx"),
     ]),
+    route("core/alumni", "alumni/routes/core.alumni.tsx"),
     route("core/partners/referrals/:id", "partners/routes/core.partners.referrals.$id.tsx"),
     route("core/partners/settings", "partners/routes/core.partners.settings.tsx"),
     // Literal segments above the param routes (repo route-ordering convention).
@@ -607,6 +608,7 @@ export default [
   route("api/rooms/:id/bookings", "rooms/routes/api.rooms.$id.bookings.ts"),
   route("api/room-bookings/:id", "rooms/routes/api.room-bookings.$id.ts"),
   route("api/room-bookings/:id/cancel", "rooms/routes/api.room-bookings.$id.cancel.ts"),
+  route("api/alumni-roster", "alumni/routes/api.alumni-roster.ts"),
   route("api/room-display/activate", "rooms/routes/api.room-display.activate.ts"),
   route("api/room-display/schedule", "rooms/routes/api.room-display.schedule.ts"),
   route("api/room-display/book", "rooms/routes/api.room-display.book.ts"),

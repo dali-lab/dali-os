@@ -53,6 +53,11 @@ describe("views", () => {
     expect(parseView("timeline", "Standard")).toBe("timeline");
   });
 
+  it("has no timeline on the alumni outreach board", () => {
+    expect(availableViews("AlumniOutreach")).toEqual(["board", "list"]);
+    expect(parseView("timeline", "AlumniOutreach")).toBe("board");
+  });
+
   it("has no timeline on the Core board", () => {
     expect(availableViews("CoreBoard")).toEqual(["board", "list"]);
     expect(parseView("timeline", "CoreBoard")).toBe("board");

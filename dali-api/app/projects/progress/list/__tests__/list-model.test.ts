@@ -96,6 +96,12 @@ describe("list scoping", () => {
     expect(ids(scopeListTasks(rows, today, false))).toEqual(["in"]);
   });
 
+  it("hides only the policy's statuses when the toggle is off", () => {
+    const mixed = [task({ id: "ok", status: "Done" }), task({ id: "no", status: "Cancelled" }), task({ id: "todo" })];
+    expect(ids(scopeListTasks(mixed, null, false, ["Cancelled"]))).toEqual(["ok", "todo"]);
+    expect(ids(scopeListTasks(mixed, null, false))).toEqual(["todo"]);
+  });
+
   it("shows every task when no sprint is selected", () => {
     expect(ids(scopeListTasks(rows, null, true))).toHaveLength(4);
   });

@@ -781,6 +781,33 @@ describe("paperwork flag", () => {
   });
 });
 
+describe("alumni tab", () => {
+  const coreArea = (flags: Parameters<typeof areasFor>[0]) => areasFor(flags).find((a) => a.key === "core")!;
+  const hrefs = (flags: Parameters<typeof areasFor>[0], roles: RoleFlags) =>
+    visibleSubtabs(coreArea(flags), roles).map((t) => t.href);
+
+  it("is hidden while the flag is off, even for Core", () => {
+    expect(hrefs({}, CORE)).not.toContain("/core/alumni");
+  });
+
+  it("sits right after Partners for Core once the flag is on", () => {
+    const all = hrefs({ "alumni-outreach": true }, CORE);
+    expect(all[all.indexOf("/core/partners") + 1]).toBe("/core/alumni");
+  });
+
+  it("is labelled Alumni", () => {
+    expect(coreArea({ "alumni-outreach": true }).subtabs.find((t) => t.href === "/core/alumni")?.label).toBe("Alumni");
+  });
+
+  it("never shows in the Core area to a member who is not Core", () => {
+    expect(visibleAreas(NOBODY, { "alumni-outreach": true }).map((a) => a.key)).not.toContain("core");
+  });
+
+  it("lights up on its own path", () => {
+    expect(areaForPath("/core/alumni", { "alumni-outreach": true })?.key).toBe("core");
+  });
+});
+
 describe("education taskboard tab", () => {
   const tabsFor = (flags: Parameters<typeof areasFor>[0], roles: RoleFlags) =>
     visibleSubtabs(areasFor(flags).find((a) => a.key === "education")!, roles).map((t) => t.href);
