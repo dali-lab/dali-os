@@ -36,7 +36,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       status: true,
       dueAt: true,
       projectId: true,
-      project: { select: { name: true } },
+      project: { select: { name: true, kind: true } },
       assignees: {
         select: { user: { select: { id: true, firstName: true, lastName: true } } },
       },
@@ -58,6 +58,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       assignee: assignees[0] ? { name: assignees[0].name } : null,
       assignees,
       projectName: task.project.name,
+      projectId: task.projectId,
+      projectKind: task.project.kind,
       dueAt: task.dueAt ? task.dueAt.toISOString() : null,
     }),
   );
@@ -69,6 +71,8 @@ type Priority = (typeof PRIORITIES)[number];
 type Body = {
   // ISO timestamp to set, or null to clear the deadline. Absent = no change.
   dueAt?: string | null;
+  // With dueAt: true when the date is the sprint's default deadline.
+  dueAtDefault?: boolean;
   // Timeline start (planning only — fires no reminders), or null to clear.
   startsAt?: string | null;
   // Empty string / null clears the title — rejected (title is required).
@@ -105,6 +109,7 @@ function isBody(x: unknown): x is Body {
   if (o.dueAt !== undefined && o.dueAt !== null && typeof o.dueAt !== "string") {
     return false;
   }
+  if (o.dueAtDefault !== undefined && typeof o.dueAtDefault !== "boolean") return false;
   if (o.startsAt !== undefined && o.startsAt !== null && typeof o.startsAt !== "string") {
     return false;
   }
@@ -191,6 +196,7 @@ export async function action({ request, params }: Route.ActionArgs) {
       return withCors(request, Response.json({ error: "Invalid dueAt" }, { status: 400 }));
     }
     patch.dueAt = parsed;
+    if (body.dueAtDefault !== undefined) patch.dueAtDefault = body.dueAtDefault;
   }
   if ("startsAt" in body) {
     const parsed = parseDueAt(body.startsAt);

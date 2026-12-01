@@ -1,0 +1,281 @@
+import { useMemo, type ReactNode } from "react";
+import type { DragEndEvent } from "@dnd-kit/core";
+import { ChevronsLeft, ChevronsRight } from "lucide-react";
+import { KanbanBoard, type KanbanColumn } from "~/components/board/KanbanBoard";
+import { BOARD_TITLE_CLASS, boardTitleStyle } from "~/components/board/status-accent";
+import { Tooltip } from "~/components/ui/floating";
+import { usePersistedState } from "~/hooks/usePersistedState";
+import { cn } from "~/lib/cn";
+import { TASK_STATUS_LABELS, type TaskStatus } from "~/projects/lib/task-board";
+import { useProgress } from "../context";
+import { applyFilters } from "../state";
+import { InlineAdd } from "../board/InlineAdd";
+import { MilestoneBanner } from "../board/MilestoneBanner";
+import { WrapUpBanner } from "../board/WrapUpBanner";
+import { BoardTaskCard, statusAccentFor } from "../board/BoardTaskCard";
+import { useBoardActions } from "../board/useBoardActions";
+import {
+  RAIL_KEY,
+  buildGroups,
+  effectiveGroup,
+  overlapsSprint,
+  planDrop,
+  sprintTasks,
+  wrapUpDismissKey,
+  wrapUpFor,
+  type BoardGroup,
+} from "../board/model";
+import type { ProgressTask } from "../types";
+import type { BoardViewProps } from "./props";
+
+type Item = { key: string; task: ProgressTask; groupKey: string };
+
+const isBoolean = (v: unknown): v is boolean => typeof v === "boolean";
+
+const SHELL = "flex-shrink-0 border border-transparent rounded-os-item bg-os-card flex flex-col";
+const LIST = "flex flex-col gap-2 p-2 min-h-[240px] max-h-[calc(100vh-18rem)] overflow-y-auto";
+
+export function BoardView({ allTasks, sprint, filters, display, openTask }: BoardViewProps) {
+  const { data, boardKind, options, canEdit, currentUserId, projectId } = useProgress();
+  const actions = useBoardActions(allTasks, sprint.selected);
+  const { items } = actions;
+  const kind = effectiveGroup(display.group, boardKind);
+  const selected = sprint.selected;
+
+  const [railOpen, setRailOpen] = usePersistedState(`dali.progress.rail.${projectId}`, false, isBoolean);
+  const [wrapDismissed, setWrapDismissed] = usePersistedState(
+    wrapUpDismissKey(projectId, selected?.startsOn ?? 0),
+    false,
+    isBoolean,
+  );
+
+  const scoped = useMemo(
+    () => sprintTasks(applyFilters(items, filters, data.todayMs), selected),
+    [items, filters, data.todayMs, selected],
+  );
+  const groups = useMemo(
+    () =>
+      buildGroups({
+        tasks: scoped,
+        kind,
+        showEmpty: display.showEmptyGroups,
+        showDone: display.showDone,
+        stories: options.stories,
+        members: data.members,
+      }),
+    [scoped, kind, display.showEmptyGroups, display.showDone, options.stories, data.members],
+  );
+  const railTasks = useMemo(
+    () => items.filter((t) => t.status === "Backlog").sort((a, b) => a.position - b.position),
+    [items],
+  );
+  const wrapUp = useMemo(
+    () =>
+      wrapUpFor({
+        tasks: items,
+        sprints: sprint.sprints,
+        selected,
+        isCurrent: sprint.isCurrent,
+        todayMs: data.todayMs,
+      }),
+    [items, sprint.sprints, selected, sprint.isCurrent, data.todayMs],
+  );
+  const milestones =
+    boardKind === "Standard" && selected ? data.labMilestones.filter((m) => overlapsSprint(m, selected)) : [];
+
+  const storyTitle = (t: ProgressTask) =>
+    boardKind === "Standard" ? (options.stories.find((s) => s.id === t.storyId)?.title ?? null) : null;
+  const sprintNumber = (t: ProgressTask) =>
+    sprint.sprints.find((s) => s.startsOn === t.sprintStartsOn)?.number ?? selected?.number ?? null;
+
+  const toItems = (tasks: ProgressTask[], groupKey: string): Item[] =>
+    tasks.map((task) => ({ key: `${groupKey}|${task.id}`, task, groupKey }));
+
+  function idsFor(groupKey: string): string[] {
+    if (groupKey === RAIL_KEY) return railTasks.map((t) => t.id);
+    return groups.find((g) => g.key === groupKey)?.cards.map((t) => t.id) ?? [];
+  }
+
+  function handleDragEnd(event: DragEndEvent) {
+    if (!canEdit || !event.over) return;
+    const drag = event.active.data.current as { taskId?: string; fromKey?: string } | undefined;
+    const toKey = String(event.over.id);
+    if (!drag?.taskId || !drag.fromKey) return;
+    if (toKey !== RAIL_KEY && !groups.some((g) => g.key === toKey)) return;
+    const task = items.find((t) => t.id === drag.taskId);
+    if (!task) return;
+    const plan = planDrop({ kind, task, fromKey: drag.fromKey, toKey });
+    if (plan) actions.drop(task, plan, idsFor(toKey));
+  }
+
+  function addChips(group: BoardGroup): string[] {
+    const chips: string[] = [];
+    if (selected) chips.push(`Sprint ${selected.number}`);
+    chips.push(TASK_STATUS_LABELS[addStatus(group)]);
+    if (group.kind === "story" && group.value) chips.push(group.label);
+    const owners = addOwners(group);
+    if (owners[0]) chips.push(owners[0] === currentUserId ? "You" : group.label);
+    return chips;
+  }
+  function addStatus(group: BoardGroup): TaskStatus {
+    return group.status ?? "Todo";
+  }
+  function addOwners(group: BoardGroup): string[] {
+    if (group.kind === "owner") return group.value ? [group.value] : [];
+    return [currentUserId];
+  }
+
+  const columns: KanbanColumn<Item>[] = [];
+
+  const railCount = railTasks.length;
+  columns.push(
+    railOpen
+      ? {
+          id: RAIL_KEY,
+          title: "Backlog",
+          className: cn(SHELL, "w-full md:w-64"),
+          cards: toItems(railTasks, RAIL_KEY),
+          count: railCount,
+          headerExtra: (
+            <div className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
+              <span>{railCount}</span>
+              <Tooltip content="Collapse backlog">
+                <button
+                  type="button"
+                  aria-label="Collapse backlog"
+                  onClick={() => setRailOpen(false)}
+                  className="rounded p-0.5 hover:bg-os-container"
+                >
+                  <ChevronsLeft className="h-4 w-4" aria-hidden />
+                </button>
+              </Tooltip>
+            </div>
+          ),
+          listClassName: LIST,
+        }
+      : {
+          id: RAIL_KEY,
+          title: null,
+          className: cn(SHELL, "w-full md:w-11"),
+          headerClassName: "flex items-center justify-center px-1 py-2",
+          headerExtra: (
+            <Tooltip content="Expand backlog">
+              <button
+                type="button"
+                aria-label="Expand backlog"
+                onClick={() => setRailOpen(true)}
+                className="rounded p-0.5 text-muted-foreground hover:bg-os-container"
+              >
+                <ChevronsRight className="h-4 w-4" aria-hidden />
+              </button>
+            </Tooltip>
+          ),
+          cards: [],
+          listClassName: "flex flex-1 flex-row items-center gap-2 p-2 md:flex-col md:py-3",
+          renderEmpty: () => (
+            <button
+              type="button"
+              onClick={() => setRailOpen(true)}
+              className="flex items-center gap-2 text-muted-foreground hover:text-foreground md:flex-col"
+            >
+              <span className="text-xs font-medium tabular-nums" data-testid="backlog-count">
+                {railCount}
+              </span>
+              <span className="whitespace-nowrap text-sm md:[writing-mode:vertical-rl]">Backlog</span>
+            </button>
+          ),
+        },
+  );
+
+  for (const group of groups) {
+    const accent = group.status ? statusAccentFor(group.status) : null;
+    const addable = canEdit && group.status !== "Cancelled";
+    columns.push({
+      id: group.key,
+      title: accent ? (
+        <span className={BOARD_TITLE_CLASS} style={boardTitleStyle(accent)}>
+          {group.label}
+        </span>
+      ) : (
+        group.label
+      ),
+      className: cn(SHELL, "w-full md:w-64"),
+      headerClassName: "flex items-center justify-between gap-2 px-3 py-2 rounded-t-os-item",
+      headerStyle: accent ? { background: accent.fill, color: accent.ink } : undefined,
+      headerExtra: (
+        <span className="shrink-0 rounded-full bg-os-bg px-2 py-0.5 text-xs font-medium tabular-nums text-foreground">
+          {group.cards.length}
+        </span>
+      ),
+      cards: toItems(group.cards, group.key),
+      listClassName: LIST,
+      listFooter: addable ? (
+        <InlineAdd
+          chips={addChips(group)}
+          onAdd={(title) =>
+            actions.addTask({
+              title,
+              status: addStatus(group),
+              storyId: group.kind === "story" ? group.value : null,
+              ownerIds: addOwners(group),
+            })
+          }
+        />
+      ) : null,
+    });
+  }
+
+  const banners: ReactNode[] = [];
+  if (wrapUp && !wrapDismissed) {
+    banners.push(
+      <WrapUpBanner
+        key="wrap-up"
+        wrapUp={wrapUp}
+        anchor={data.anchor}
+        editable={canEdit}
+        onDismiss={() => setWrapDismissed(true)}
+        onToBacklog={actions.toBacklog}
+        onSplit={actions.split}
+      />,
+    );
+  }
+  for (const m of milestones) banners.push(<MilestoneBanner key={m.id} milestone={m} />);
+
+  return (
+    <div data-view="board" className="flex min-w-0 flex-col gap-3">
+      {banners}
+      <KanbanBoard<Item>
+        id="progress-board"
+        columns={columns}
+        getCardId={(item) => item.key}
+        getCardData={(item) => ({ taskId: item.task.id, fromKey: item.groupKey })}
+        draggable={canEdit}
+        onDragEnd={handleDragEnd}
+        error={actions.error}
+        emptyLabel="No tasks"
+        renderCard={(item, { isDragging, dragHandleProps }) => (
+          <BoardTaskCard
+            task={item.task}
+            groupKind={item.groupKey === RAIL_KEY ? "status" : kind}
+            fields={display.cardFields}
+            todayMs={data.todayMs}
+            storyTitle={storyTitle(item.task)}
+            sprintNumber={sprintNumber(item.task)}
+            members={data.members}
+            editable={canEdit}
+            isDragging={isDragging}
+            dragHandleProps={dragHandleProps}
+            onOpen={() => openTask(item.task.id)}
+            onStatusChange={(status) =>
+              actions.moveToStatus(
+                item.task,
+                status,
+                scoped.filter((t) => t.status === status && t.id !== item.task.id).map((t) => t.id),
+              )
+            }
+          />
+        )}
+      />
+    </div>
+  );
+}

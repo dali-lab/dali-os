@@ -3,6 +3,7 @@ import { prisma } from "~/lib/db.server";
 import { requireProjectEditAccess } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { createTask, TaskCreateError } from "../lib/task-create.server";
+import { resolveProjectTeam } from "../lib/project-team.server";
 import { isProductTrackingOn } from "../lib/task-sprint.server";
 import { USER_NAME_SELECT } from "~/lib/prisma-shapes";
 import { fullName } from "~/lib/display";
@@ -23,6 +24,7 @@ type Body = {
   github?: { repo: string };
   offeringId?: string | null;
   sprintStartsOn?: string | null;
+  assigneeIds?: string[];
 };
 
 function isBody(x: unknown): x is Body {
@@ -37,6 +39,9 @@ function isBody(x: unknown): x is Body {
   if (o.dueAt != null && typeof o.dueAt !== "string") return false;
   if (o.offeringId != null && typeof o.offeringId !== "string") return false;
   if (o.sprintStartsOn != null && typeof o.sprintStartsOn !== "string") return false;
+  if (o.assigneeIds !== undefined) {
+    if (!Array.isArray(o.assigneeIds) || o.assigneeIds.some((id) => typeof id !== "string" || !id)) return false;
+  }
   if (o.github !== undefined) {
     if (!o.github || typeof o.github !== "object") return false;
     const g = o.github as Record<string, unknown>;
@@ -137,6 +142,17 @@ export async function action({ request, params }: Route.ActionArgs) {
     return withCors(request, Response.json({ error: "Invalid sprintStartsOn" }, { status: 400 }));
   }
 
+  const assigneeUserIds = [...new Set(body.assigneeIds ?? [])];
+  if (assigneeUserIds.length > 0) {
+    const team = await resolveProjectTeam(params.id!, { request });
+    if (team.source !== "none" && assigneeUserIds.some((id) => !team.memberIds.has(id))) {
+      return withCors(
+        request,
+        Response.json({ error: "Assignees must be on the project team." }, { status: 400 }),
+      );
+    }
+  }
+
   const status = body.status ?? "Todo";
   if (status !== "Backlog" && dueAt == null && !(await isProductTrackingOn(auth.user.sub, request))) {
     return withCors(
@@ -160,6 +176,7 @@ export async function action({ request, params }: Route.ActionArgs) {
       mirrorToGithubRepo: body.github?.repo,
       offeringId: body.offeringId,
       sprintStartsOn,
+      assigneeUserIds,
       request,
     });
   } catch (err) {

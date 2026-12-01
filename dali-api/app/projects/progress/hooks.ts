@@ -1,0 +1,266 @@
+import { useCallback, useMemo, useSyncExternalStore } from "react";
+import { useSearchParams } from "react-router";
+import { useProgress } from "./context";
+import { flattenSprints, type FlatSprint } from "./sprints";
+import type { BoardKind } from "./types";
+import {
+  PARAMS,
+  activeFilterCount,
+  applyFiltersToParams,
+  applySideToParams,
+  availableViews,
+  browserStorage,
+  defaultDisplayPrefs,
+  displayStorageKey,
+  formatSprintParam,
+  SPRINT_ALL,
+  allSprintsAvailable,
+  isAllSprintsParam,
+  parseFilters,
+  parseSide,
+  parseSprintParam,
+  parseView,
+  readStoredDisplayPrefs,
+  resolveDisplayPrefs,
+  resolveSelectedSprint,
+  writeStoredDisplayPrefs,
+  NO_FILTERS,
+  type BoardFilters,
+  type DisplayPrefs,
+  type GroupBy,
+  type ProgressView,
+  type SideKind,
+  type SidePanelState,
+} from "./state";
+
+const URL_WRITE = { replace: true, preventScrollReset: true } as const;
+
+function useParamWriter() {
+  const [, setSearchParams] = useSearchParams();
+  return useCallback(
+    (mutate: (params: URLSearchParams) => void) =>
+      setSearchParams((prev) => {
+        const next = new URLSearchParams(prev);
+        mutate(next);
+        return next;
+      }, URL_WRITE),
+    [setSearchParams],
+  );
+}
+
+export function useProgressView(): {
+  view: ProgressView;
+  views: ProgressView[];
+  setView: (next: ProgressView) => void;
+} {
+  const { boardKind } = useProgress();
+  const [params] = useSearchParams();
+  const write = useParamWriter();
+  const view = parseView(params.get(PARAMS.view), boardKind);
+  const setView = useCallback(
+    (next: ProgressView) =>
+      write((p) => {
+        if (next === "board") p.delete(PARAMS.view);
+        else p.set(PARAMS.view, next);
+      }),
+    [write],
+  );
+  return { view, views: availableViews(boardKind), setView };
+}
+
+export type SprintSelection = {
+  sprints: FlatSprint[];
+  selected: FlatSprint | null;
+  current: FlatSprint | null;
+  isCurrent: boolean;
+  all: boolean;
+  canPrev: boolean;
+  canNext: boolean;
+  setSprint: (startsOn: number | null) => void;
+  setAll: () => void;
+  step: (delta: -1 | 1) => void;
+};
+
+export function useSprintSelection(): SprintSelection {
+  const { data } = useProgress();
+  const { view } = useProgressView();
+  const [params] = useSearchParams();
+  const write = useParamWriter();
+  const all = allSprintsAvailable(view) && isAllSprintsParam(params.get(PARAMS.sprint));
+  const sprints = useMemo(() => flattenSprints(data.terms), [data.terms]);
+  const current = useMemo(
+    () => sprints.find((s) => s.startsOn === data.currentSprintStart) ?? null,
+    [sprints, data.currentSprintStart],
+  );
+  const selected = resolveSelectedSprint(parseSprintParam(params.get(PARAMS.sprint)), sprints, data.currentSprintStart);
+  const index = selected ? sprints.findIndex((s) => s.startsOn === selected.startsOn) : -1;
+
+  const setSprint = useCallback(
+    (startsOn: number | null) =>
+      write((p) => {
+        if (startsOn === null || startsOn === data.currentSprintStart) p.delete(PARAMS.sprint);
+        else p.set(PARAMS.sprint, formatSprintParam(startsOn));
+      }),
+    [write, data.currentSprintStart],
+  );
+  const setAll = useCallback(() => write((p) => p.set(PARAMS.sprint, SPRINT_ALL)), [write]);
+  const step = useCallback(
+    (delta: -1 | 1) => {
+      if (all) return;
+      const target = sprints[index + delta];
+      if (target) setSprint(target.startsOn);
+    },
+    [sprints, index, setSprint, all],
+  );
+
+  return {
+    sprints,
+    selected,
+    current,
+    isCurrent: !all && !!selected && selected.startsOn === data.currentSprintStart,
+    all,
+    canPrev: !all && index > 0,
+    canNext: !all && index >= 0 && index < sprints.length - 1,
+    setSprint,
+    setAll,
+    step,
+  };
+}
+
+export function useBoardFilters(): {
+  filters: BoardFilters;
+  count: number;
+  setFilters: (patch: Partial<BoardFilters>) => void;
+  clear: () => void;
+} {
+  const { boardKind } = useProgress();
+  const [params] = useSearchParams();
+  const write = useParamWriter();
+  const paramString = params.toString();
+  const filters = useMemo(() => parseFilters(new URLSearchParams(paramString), boardKind), [paramString, boardKind]);
+  const setFilters = useCallback(
+    (patch: Partial<BoardFilters>) => write((p) => applyFiltersToParams(p, { ...parseFilters(p, boardKind), ...patch })),
+    [write, boardKind],
+  );
+  const clear = useCallback(() => write((p) => applyFiltersToParams(p, NO_FILTERS)), [write]);
+  return { filters, count: activeFilterCount(filters), setFilters, clear };
+}
+
+const displayListeners = new Set<() => void>();
+const displayCache = new Map<string, { raw: string | null; value: DisplayPrefs }>();
+const serverDefaults = new Map<BoardKind, DisplayPrefs>();
+
+function rawStored(key: string): string | null {
+  try {
+    return browserStorage()?.getItem(key) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function displaySnapshot(boardId: string, kind: BoardKind): DisplayPrefs {
+  const key = displayStorageKey(boardId);
+  const raw = rawStored(key);
+  const hit = displayCache.get(key);
+  if (hit && hit.raw === raw) return hit.value;
+  const value = readStoredDisplayPrefs(boardId, kind);
+  displayCache.set(key, { raw, value });
+  return value;
+}
+
+function serverDisplaySnapshot(kind: BoardKind): DisplayPrefs {
+  let value = serverDefaults.get(kind);
+  if (!value) {
+    value = defaultDisplayPrefs(kind);
+    serverDefaults.set(kind, value);
+  }
+  return value;
+}
+
+function subscribeDisplay(cb: () => void) {
+  displayListeners.add(cb);
+  if (typeof window !== "undefined") window.addEventListener("storage", cb);
+  return () => {
+    displayListeners.delete(cb);
+    if (typeof window !== "undefined") window.removeEventListener("storage", cb);
+  };
+}
+
+export function useDisplayPrefs(boardKind?: BoardKind): {
+  prefs: DisplayPrefs;
+  setPrefs: (patch: Partial<DisplayPrefs>) => void;
+  setGroup: (group: GroupBy) => void;
+  reset: () => void;
+} {
+  const ctx = useProgress();
+  const kind = boardKind ?? ctx.boardKind;
+  const boardId = ctx.projectId;
+  const [params] = useSearchParams();
+  const write = useParamWriter();
+  const stored = useSyncExternalStore(
+    subscribeDisplay,
+    () => displaySnapshot(boardId, kind),
+    () => serverDisplaySnapshot(kind),
+  );
+  const groupParam = params.get(PARAMS.group);
+  const prefs = useMemo(
+    () => resolveDisplayPrefs(stored, new URLSearchParams(groupParam ? { group: groupParam } : {}), kind),
+    [stored, groupParam, kind],
+  );
+
+  const commit = useCallback(
+    (next: DisplayPrefs) => {
+      writeStoredDisplayPrefs(boardId, next);
+      displayCache.set(displayStorageKey(boardId), { raw: rawStored(displayStorageKey(boardId)), value: next });
+      displayListeners.forEach((l) => l());
+    },
+    [boardId],
+  );
+  const setPrefs = useCallback(
+    (patch: Partial<DisplayPrefs>) => commit({ ...displaySnapshot(boardId, kind), ...patch }),
+    [commit, boardId, kind],
+  );
+  const setGroup = useCallback(
+    (group: GroupBy) => {
+      commit({ ...displaySnapshot(boardId, kind), group });
+      write((p) => {
+        if (group === "status") p.delete(PARAMS.group);
+        else p.set(PARAMS.group, group);
+      });
+    },
+    [commit, write, boardId, kind],
+  );
+  const reset = useCallback(() => {
+    commit(defaultDisplayPrefs(kind));
+    write((p) => p.delete(PARAMS.group));
+  }, [commit, write, kind]);
+
+  return { prefs, setPrefs, setGroup, reset };
+}
+
+export function useSidePanel(): {
+  panel: SidePanelState;
+  open: (type: SideKind, id: string) => void;
+  openTask: (id: string) => void;
+  openStory: (id: string) => void;
+  openEpic: (id: string) => void;
+  close: () => void;
+} {
+  const [params] = useSearchParams();
+  const write = useParamWriter();
+  const side = params.get(PARAMS.side);
+  const alias = params.get(PARAMS.taskAlias);
+  const panel = useMemo(
+    () => parseSide(new URLSearchParams({ ...(side ? { side } : {}), ...(alias ? { task: alias } : {}) })),
+    [side, alias],
+  );
+  const open = useCallback((type: SideKind, id: string) => write((p) => applySideToParams(p, { type, id })), [write]);
+  return {
+    panel,
+    open,
+    openTask: useCallback((id: string) => open("task", id), [open]),
+    openStory: useCallback((id: string) => open("story", id), [open]),
+    openEpic: useCallback((id: string) => open("epic", id), [open]),
+    close: useCallback(() => write((p) => applySideToParams(p, null)), [write]),
+  };
+}

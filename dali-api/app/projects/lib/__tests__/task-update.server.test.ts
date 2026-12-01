@@ -179,6 +179,21 @@ describe("updateTask sprint and deadline", () => {
     expect(written()).not.toHaveProperty("sprintStartsOn");
   });
 
+  it("keeps a deadline flagged as the sprint default as default", async () => {
+    await updateTask({
+      taskId: "t1",
+      actorId: "u1",
+      patch: { dueAt: new Date(ms("2026-10-18")), dueAtDefault: true },
+    });
+    expect(written()).toMatchObject({ dueAt: new Date(ms("2026-10-18")), dueAtDefault: true });
+  });
+
+  it("never marks a cleared deadline as default from the flag alone", async () => {
+    db.task.findUnique.mockResolvedValue(baseTask({ status: "Backlog" }));
+    await updateTask({ taskId: "t1", actorId: "u1", patch: { dueAt: null, dueAtDefault: true } });
+    expect(written()).toMatchObject({ dueAt: null, dueAtDefault: false });
+  });
+
   it("plans an unplanned non-Backlog task in the sprint of its new deadline", async () => {
     db.task.findUnique.mockResolvedValue(baseTask({ sprintStartsOn: null }));
     await updateTask({ taskId: "t1", actorId: "u1", patch: { dueAt: new Date(ms("2026-10-20")) } });

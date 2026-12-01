@@ -31,6 +31,7 @@ export type TaskPatch = Partial<{
   priority: Priority;
   startsAt: Date | null;
   dueAt: Date | null;
+  dueAtDefault: boolean;
   epicId: string | null;
   storyId: string | null;
   domainId: string | null;
@@ -86,7 +87,7 @@ export async function updateTask(a: {
   if (has(patch, "startsAt")) data.startsAt = patch.startsAt;
   if (has(patch, "dueAt")) {
     data.dueAt = patch.dueAt;
-    data.dueAtDefault = false;
+    data.dueAtDefault = !!patch.dueAt && patch.dueAtDefault === true;
   }
   if (has(patch, "domainId")) data.domainId = patch.domainId;
   if (has(patch, "checklist")) {

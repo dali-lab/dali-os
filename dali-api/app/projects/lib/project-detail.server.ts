@@ -43,6 +43,7 @@ import {
   computeStatusBreakdown,
   type ProjectWorkStatus,
 } from "~/projects/lib/project-status";
+import { loadProgressBoardData } from "~/projects/lib/progress-board.server";
 import { loadProjectDriveScope } from "~/drive/lib/drive-scopes.server";
 import { PROJECT_PAGE_SELECT, PROJECT_FILE_SELECT } from "~/drive/lib/drive.server";
 
@@ -926,7 +927,16 @@ export async function loadProjectDetail({
     statusNow,
   );
 
+  const progress = await loadProgressBoardData({
+    projectId: project.id,
+    userId: auth.user.sub,
+    request,
+    canEditSettings: canEdit,
+    memberDirectory: boardOptions.members,
+  });
+
   return {
+    progress,
     infra,
     showcasePublished: publishedShowcase !== null,
     // Core-only fields are redacted server-side, not just hidden in JSX: this
