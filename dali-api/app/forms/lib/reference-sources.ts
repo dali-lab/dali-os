@@ -232,7 +232,7 @@ const LOADERS = {
   "domains:my-eligibility": async (ctx?: ReferenceContext) => {
     if (!ctx?.userId) return [];
     const rows = await prisma.domainEligibility.findMany({
-      where: { userId: ctx.userId },
+      where: { userId: ctx.userId, domain: { isSystem: false } },
       select: { domainId: true, domain: { select: { displayName: true } } },
     });
     return rows
