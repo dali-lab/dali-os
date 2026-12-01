@@ -5,7 +5,7 @@ paths: [/community/gallery, /community/gallery/:postId, /community/opportunities
 keywords: [community, gallery, photos, post, story, stories, blog, write, comments, reactions, publish, opportunities, report]
 ---
 
-The Community area groups the places where members and alumni share things: Community, Opportunities, Gallery and Stories.
+The Community area groups the places where members and alumni share things: Map, Opportunities, Gallery and Stories.
 
 ## Gallery
 

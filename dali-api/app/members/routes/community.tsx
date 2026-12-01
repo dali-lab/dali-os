@@ -9,10 +9,10 @@ import { loadCommunity } from "~/members/lib/community.server";
 import { cancelEvent, createEvent, setRsvp, updateEvent } from "~/members/lib/community-events.server";
 import { eventInputFromForm } from "~/members/lib/community-view";
 
-export const meta: Route.MetaFunction = () => [{ title: "Community · DALI OS" }];
+export const meta: Route.MetaFunction = () => [{ title: "Map · DALI OS" }];
 
 export const handle = {
-  breadcrumb: () => "Community",
+  breadcrumb: () => "Map",
   fitViewport: true,
   bleedPane: true,
 };

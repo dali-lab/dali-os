@@ -187,11 +187,11 @@ export function CommunityView({ data }: { data: CommunityViewData }) {
   return (
     <div className="flex min-h-[480px] flex-1 flex-col lg:flex-row">
       <aside
-        aria-label="Community"
+        aria-label="Map"
         className="flex max-h-[55%] min-h-0 shrink-0 flex-col bg-os-card lg:max-h-none lg:w-[400px]"
       >
         <CommunityColumn
-          title="Community"
+          title="Map"
           canHost={viewer.canHost}
           onHost={() => setHosting({ event: null })}
           tab={tab}
