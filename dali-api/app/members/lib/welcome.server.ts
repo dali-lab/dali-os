@@ -216,7 +216,7 @@ export async function sendOnboardingReminders(args: {
       continue;
     }
     const mail = renderMemberEmail({
-      firstName: u.firstName,
+      area: "Onboarding",
       title: copy.subject ?? "",
       body: copy.body,
       link: absLink,
