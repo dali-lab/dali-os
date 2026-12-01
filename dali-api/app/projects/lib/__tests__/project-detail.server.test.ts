@@ -125,7 +125,7 @@ describe("loadProjectDetail", () => {
       params: { id: "p1" },
     }).catch((r: Response) => r);
     expect(res).toBeInstanceOf(Response);
-    expect((res as Response).headers.get("Location")).toBe("/core/alumni?tab=outreach&side=task%3At1");
+    expect((res as Response).headers.get("Location")).toBe("/core/alumni?task=t1");
   });
 
   it("throws a 404 for an unknown project", async () => {
