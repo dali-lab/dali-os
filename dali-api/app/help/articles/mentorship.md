@@ -60,7 +60,9 @@ Click **Templates** to open **Note templates**. Every new mentor note starts fro
 
 ### Remind mentors who are behind
 
-On [Mentorship](/mentorship), Core sees how many mentors are missing a note this week while a term is running.
+On [Mentorship](/mentorship), Core sees how many mentors are behind on notes while a term is running. The arrow beside it opens the notes page filtered to **Not filled in**.
+
+A week counts as unfilled once it has ended without a note, or with a note that has no vibe check. The current week never counts, so reminders and **Not filled in** don't flag mentors who still have time to write this week's note.
 
 On the notes page, click **Message unfilled** to open **Message mentors who haven't filled in**. It lists each mentor with unfilled notes.
 
