@@ -115,6 +115,10 @@ const options = {
     { id: "s2", title: "Billing story", epicId: "e1" },
   ],
   epics: [],
+  offerings: [
+    { id: "o1", name: "Intro to Design", type: "Miniseries", status: "Published", startsOn: null, endsOn: null, sessions: [], thisTerm: true },
+    { id: "o2", name: "Figma workshop", type: "Workshop", status: "Published", startsOn: null, endsOn: null, sessions: [], thisTerm: true },
+  ],
 } as unknown as TaskBoardOptions;
 
 function data(kind: BoardKind, over: Partial<ProgressBoardData> = {}): ProgressBoardData {
@@ -488,6 +492,32 @@ describe("BoardView drops", () => {
     await mount({ url: "/?group=story" });
     await drag("a", "story:s1", "story:none");
     expect(bodyOf(calls("/api/tasks/a", "PATCH")[0]!)).toEqual({ storyId: null });
+  });
+
+  it("writes only the offering in offering grouping and never calls move", async () => {
+    const edu = { kind: "EducationBoard" as const, url: "/?group=offering", boardData: { anchor: "None" as const, terms: [], currentSprintStart: null } };
+    await mount({
+      ...edu,
+      tasks: [task({ id: "a", offeringId: "o1", sprintStartsOn: null }), task({ id: "b", sprintStartsOn: null })],
+    });
+    expect(columnIds()).toEqual(["rail:backlog", "offering:o1", "offering:none"]);
+    await drag("a", "offering:o1", "offering:o2");
+    expect(calls("/api/tasks/a", "PATCH")).toHaveLength(0);
+    await drag("b", "offering:none", "offering:o1");
+    expect(bodyOf(calls("/api/tasks/b", "PATCH")[0]!)).toEqual({ offeringId: "o1" });
+    expect(calls("/move")).toHaveLength(0);
+    expect(document.body.textContent).not.toContain("is now assigned to you");
+  });
+
+  it("clears the offering when dropped on No offering", async () => {
+    await mount({
+      kind: "EducationBoard",
+      url: "/?group=offering",
+      boardData: { anchor: "None", terms: [], currentSprintStart: null },
+      tasks: [task({ id: "a", offeringId: "o1", sprintStartsOn: null })],
+    });
+    await drag("a", "offering:o1", "offering:none");
+    expect(bodyOf(calls("/api/tasks/a", "PATCH")[0]!)).toEqual({ offeringId: null });
   });
 
   it("replaces only the source and target owners in owner grouping", async () => {

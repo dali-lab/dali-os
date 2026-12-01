@@ -86,6 +86,18 @@ export function HoverBody({ model }: { model: HoverModel }) {
           <p className="text-[11px] text-muted-foreground">{model.footer}</p>
         </div>
       );
+    case "offering":
+      return (
+        <div className="flex flex-col gap-1.5">
+          <Kicker>{model.kicker}</Kicker>
+          <p className="font-heading text-sm font-semibold text-foreground">{model.title}</p>
+          {model.dates && <p className="text-xs text-muted-foreground">{model.dates}</p>}
+          <p className="text-xs text-foreground">{model.sessions}</p>
+          <p className="text-xs text-foreground">{model.openTasks}</p>
+          {model.draft && <p className="text-xs text-muted-foreground">Draft, not published yet.</p>}
+          {model.hint && <p className="text-[11px] text-muted-foreground">{model.hint}</p>}
+        </div>
+      );
     case "week":
       return (
         <div className="flex flex-col gap-1.5">

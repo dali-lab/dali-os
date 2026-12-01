@@ -69,7 +69,8 @@ export function BoardTaskCard({
   groupKind,
   fields,
   todayMs,
-  storyTitle,
+  parentTitle,
+  parentIsOffering = false,
   sprintNumber,
   members,
   editable,
@@ -82,7 +83,8 @@ export function BoardTaskCard({
   groupKind: BoardGroupKind;
   fields: CardFields;
   todayMs: number;
-  storyTitle: string | null;
+  parentTitle: string | null;
+  parentIsOffering?: boolean;
   sprintNumber: number | null;
   members: readonly ProgressMember[];
   editable: boolean;
@@ -92,9 +94,11 @@ export function BoardTaskCard({
   onStatusChange: (status: TaskStatus) => void;
 }) {
   const chip = <StatusChip status={task.status} editable={editable} onChange={onStatusChange} />;
-  const statusInParent = groupKind === "story" && fields.parent;
+  const parentGrouped = groupKind === "story" || groupKind === "offering";
+  const statusInParent = parentGrouped && fields.parent;
   const showStatusChip = groupKind !== "status";
-  const parent = statusInParent ? chip : fields.parent && groupKind !== "story" ? storyTitle : null;
+  const offeringParent = parentIsOffering && !statusInParent;
+  const parent = statusInParent ? chip : fields.parent && !parentGrouped ? parentTitle : null;
   const deadline = fields.deadline ? deadlineChip(task, todayMs) : null;
   const carry = fields.carry ? carryLabel(task, sprintNumber) : null;
 
@@ -106,7 +110,17 @@ export function BoardTaskCard({
       onOpen={onOpen}
       testId="progress-card"
     >
-      {parent && <div className="mb-1 truncate text-xs text-muted-foreground">{parent}</div>}
+      {parent && (
+        <div
+          data-parent={offeringParent ? "offering" : undefined}
+          className={cn(
+            "mb-1 truncate text-xs",
+            offeringParent ? "font-medium text-[var(--area,var(--color-os-accent))]" : "text-muted-foreground",
+          )}
+        >
+          {parent}
+        </div>
+      )}
       <div className="text-foreground">{task.title}</div>
       <BoardCardMetaRow>
         {showStatusChip && !statusInParent && chip}

@@ -4443,6 +4443,7 @@ model ProjectDomainScope {
 enum ProjectKind {
   Standard
   CoreBoard
+  EducationBoard
 }
 
 enum SprintAnchor {

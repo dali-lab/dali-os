@@ -19,9 +19,15 @@ import {
   sprintForColumn,
   weekHover,
 } from "../timeline/sources";
+import { EducationTimelineView } from "./EducationTimelineView";
 import type { TimelineViewProps } from "./props";
 
-export function TimelineView(_props: TimelineViewProps) {
+export function TimelineView(props: TimelineViewProps) {
+  const { boardKind } = useProgress();
+  return boardKind === "EducationBoard" ? <EducationTimelineView /> : <PlanTimelineView {...props} />;
+}
+
+function PlanTimelineView(_props: TimelineViewProps) {
   const { timeline, data, tasks, canEdit } = useProgress();
   const { panel, openEpic, openStory } = useSidePanel();
   const { zoom, termParam, write } = useTimelineParams();

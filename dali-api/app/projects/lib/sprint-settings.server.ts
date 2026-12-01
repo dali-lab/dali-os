@@ -18,7 +18,7 @@ export type SprintSettingsInput = {
   meetingId?: unknown;
 };
 
-const SETTABLE_ANCHORS = ["Monday", "Weekday", "Meeting"] as const satisfies readonly SprintAnchor[];
+const SETTABLE_ANCHORS = ["Monday", "Weekday", "Meeting", "None"] as const satisfies readonly SprintAnchor[];
 type SettableAnchor = (typeof SETTABLE_ANCHORS)[number];
 
 export type SprintSettings = {

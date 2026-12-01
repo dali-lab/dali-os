@@ -7,6 +7,7 @@ import { applyTermToParams, applyZoomToParams, parseZoom, stepTerm, TIMELINE_PAR
 import { pickTerm } from "./sources";
 
 export function useTimelineParams() {
+  const { boardKind } = useProgress();
   const [params, setParams] = useSearchParams();
   const write = (mutate: (p: URLSearchParams) => void) =>
     setParams(
@@ -18,7 +19,7 @@ export function useTimelineParams() {
       { replace: true, preventScrollReset: true },
     );
   return {
-    zoom: parseZoom(params.get(TIMELINE_PARAMS.zoom)),
+    zoom: parseZoom(params.get(TIMELINE_PARAMS.zoom), boardKind),
     termParam: params.get(TIMELINE_PARAMS.term),
     setZoom: (zoom: TimelineZoom) => write((p) => applyZoomToParams(p, zoom)),
     setTerm: (code: string | null) => write((p) => applyTermToParams(p, code)),
@@ -27,7 +28,7 @@ export function useTimelineParams() {
 }
 
 export function TimelineControls() {
-  const { timeline, data } = useProgress();
+  const { timeline, data, boardKind } = useProgress();
   const { zoom, termParam, setZoom, setTerm } = useTimelineParams();
   const terms = timeline?.terms ?? [];
   if (terms.length === 0) return null;
@@ -43,7 +44,7 @@ export function TimelineControls() {
         onChange={setZoom}
         options={[
           { value: "term", label: "Term" },
-          { value: "all", label: "All terms" },
+          boardKind === "EducationBoard" ? { value: "year", label: "Year" } : { value: "all", label: "All terms" },
         ]}
       />
       {zoom === "term" && shown && (

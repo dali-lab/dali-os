@@ -6,7 +6,7 @@ import { DialogProvider } from "~/components/ui/dialog";
 import { ToastProvider } from "~/components/ui/toast";
 import type { TaskBoardOptions, TaskCardModel } from "~/projects/lib/task-board";
 import { ProgressTab } from "../ProgressTab";
-import type { BoardKind, ProgressBoardData } from "../types";
+import type { BoardKind, ProgressBoardData, ProgressTimelineData } from "../types";
 
 export const DAY = 86_400_000;
 export const start = Date.UTC(2026, 9, 26);
@@ -122,6 +122,7 @@ export async function render(opts: {
   tasks?: TaskCardModel[];
   options?: TaskBoardOptions;
   data?: ProgressBoardData;
+  timeline?: ProgressTimelineData | null;
 }) {
   const router = createMemoryRouter(
     [
@@ -137,7 +138,7 @@ export async function render(opts: {
                 canEdit={opts.canEdit ?? true}
                 currentUserId="u1"
                 currentUserName="Ada"
-                timeline={{ epics: [], terms: [] }}
+                timeline={opts.timeline === undefined ? { epics: [], terms: [] } : opts.timeline}
               />
             </DialogProvider>
           </ToastProvider>

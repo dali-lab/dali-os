@@ -38,7 +38,7 @@ describe("manage_task", () => {
   });
 
   it("carries the fields every action needs", () => {
-    for (const field of ["projectId", "core", "title", "taskId", "status", "priority", "assigneeUserIds", "mirrorToGithubRepo", "items", "repo", "body", "fileId"]) {
+    for (const field of ["projectId", "board", "title", "taskId", "status", "priority", "assigneeUserIds", "mirrorToGithubRepo", "items", "repo", "body", "fileId"]) {
       expect(props).toHaveProperty(field);
     }
     expect(props.status.enum).toContain("Done");
@@ -73,8 +73,8 @@ describe("manage_task", () => {
     expect(runUpdateTask).toHaveBeenCalledWith("u1", { taskId: "t1", title: "x" });
     await run({ action: "set_status", taskId: "t1", status: "Done", title: "ignored" });
     expect(runUpdateTaskStatus).toHaveBeenCalledWith("u1", { taskId: "t1", status: "Done" });
-    await run({ action: "create", title: "T", core: true, taskId: "t1", repo: "o/r" });
-    expect(runCreateTask).toHaveBeenCalledWith("u1", { title: "T", core: true });
+    await run({ action: "create", title: "T", board: "core", taskId: "t1", repo: "o/r" });
+    expect(runCreateTask).toHaveBeenCalledWith("u1", { title: "T", board: "core" });
   });
 
   it.each([

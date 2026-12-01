@@ -5,6 +5,7 @@ import { Button } from "~/components/ui/Button";
 import { DateField } from "~/components/ui/DateField";
 import { useDialog } from "~/components/ui/dialog";
 import { Combobox, MultiSelect, Select } from "~/components/ui/floating";
+import { boardBasePath } from "~/lib/task-href";
 import { uploadFileToS3 } from "~/lib/upload-client";
 import { summarizeFailures, uploadAll } from "~/lib/upload-batch";
 import { DependencyLinks } from "~/projects/components/DependencyLinks";
@@ -14,6 +15,7 @@ import { useMoveTaskStatus } from "../task-client";
 import { useProgress } from "../context";
 import { DeadlinePicker, useDeadlineContext } from "../DeadlinePicker";
 import { useSidePanel } from "../hooks";
+import { NO_OFFERING, offeringPickerOptions } from "../offerings";
 import { flattenSprints, sprintCaption } from "../sprints";
 import { dayOf, sendJson, toDayIso, useDraft, useSave } from "./autosave";
 import { ChecklistField, CommentThread, PanelRow, PanelSection, TextAreaField, TitleField } from "./fields";
@@ -40,8 +42,9 @@ function MissingTask({ id }: { id: string }) {
         const j = (await res.json().catch(() => ({}))) as { projectId?: string; projectKind?: string };
         if (!alive) return;
         if (res.ok && j.projectId) {
-          const base = j.projectKind === "CoreBoard" ? "/core" : `/projects/${j.projectId}`;
-          navigate(`${base}?${j.projectKind === "CoreBoard" ? "" : "tab=progress&"}side=task:${id}`, { replace: true });
+          const base = boardBasePath(j.projectId, j.projectKind);
+          const standard = j.projectKind !== "CoreBoard" && j.projectKind !== "EducationBoard";
+          navigate(`${base}?${standard ? "tab=progress&" : ""}side=task:${id}`, { replace: true });
           return;
         }
         setState("missing");
@@ -73,13 +76,16 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
   const [moreOpen, setMoreOpen] = useState(false);
 
   const sprints = useMemo(() => flattenSprints(data.terms), [data.terms]);
-  const deadlineContext = useDeadlineContext(task.sprintStartsOn);
+  const linkedOffering = (options.offerings ?? []).find((o) => o.id === task.offeringId) ?? null;
+  const deadlineContext = useDeadlineContext(task.sprintStartsOn, linkedOffering);
+  const hasOffering = boardKind === "EducationBoard";
   const hasParent = boardKind === "Standard";
   const hasDomain = boardKind !== "CoreBoard";
 
   const [status, setStatus] = useDraft<TaskStatus>(task.status);
   const [sprint, setSprint] = useDraft(task.sprintStartsOn === null ? NO_SPRINT : String(task.sprintStartsOn));
   const [assignees, setAssignees] = useDraft(task.assignees.map((a) => a.id));
+  const [offering, setOffering] = useDraft(task.offeringId ?? NO_OFFERING);
   const [parent, setParent] = useDraft(parentValue({ storyId: task.storyId ?? "", epicId: task.epicId ?? "" }));
   const [blockedBy, setBlockedBy] = useDraft(task.dependsOn);
   const [domain, setDomain] = useDraft(task.domain?.id ?? "");
@@ -156,6 +162,20 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
             }}
           />
         </PanelRow>
+        {hasOffering && (
+          <PanelRow label="Offering">
+            <Select
+              ariaLabel="Offering"
+              value={offering}
+              options={offeringPickerOptions(options.offerings, task.offeringId)}
+              disabled={!canEdit}
+              onChange={(next) => {
+                setOffering(next);
+                void patch({ offeringId: next === NO_OFFERING ? null : next });
+              }}
+            />
+          </PanelRow>
+        )}
         {hasParent && (
           <PanelRow label="Parent">
             <Combobox

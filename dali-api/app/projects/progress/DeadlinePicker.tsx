@@ -6,7 +6,9 @@ import { Button } from "~/components/ui/Button";
 import { cn } from "~/lib/cn";
 import { labWeekOf, utcDayMs } from "~/lib/lab-weeks.shared";
 import { useProgress } from "./context";
+import { ymdToMs } from "./offerings";
 import {
+  educationDefaultMs,
   deadlineSuggestions,
   deadlineValueFor,
   formatDueLabel,
@@ -22,7 +24,12 @@ const MONTHS = [
   "July", "August", "September", "October", "November", "December",
 ];
 
-export function buildDeadlineContext(data: ProgressBoardData, sprintStartsOn: number | null): DeadlineContext {
+export function buildDeadlineContext(
+  data: ProgressBoardData,
+  sprintStartsOn: number | null,
+  offering?: { sessions: readonly string[] } | null,
+): DeadlineContext {
+  if (data.boardKind === "EducationBoard") return buildEducationDeadlineContext(data, offering ?? null);
   const sprints = flattenSprints(data.terms);
   const sprint =
     sprints.find((s) => s.startsOn === (sprintStartsOn ?? data.currentSprintStart)) ?? null;
@@ -37,9 +44,29 @@ export function buildDeadlineContext(data: ProgressBoardData, sprintStartsOn: nu
   };
 }
 
-export function useDeadlineContext(sprintStartsOn: number | null): DeadlineContext {
+function buildEducationDeadlineContext(
+  data: ProgressBoardData,
+  offering: { sessions: readonly string[] } | null,
+): DeadlineContext {
+  const sessions = (offering?.sessions ?? []).map(ymdToMs);
+  return {
+    anchor: "None",
+    todayMs: data.todayMs,
+    sprint: null,
+    nextSprint: null,
+    milestones: [],
+    termEndMs: data.educationTerm?.endMs ?? null,
+    sessions,
+    defaultMs: educationDefaultMs(sessions, data.todayMs),
+  };
+}
+
+export function useDeadlineContext(
+  sprintStartsOn: number | null,
+  offering?: { sessions: readonly string[] } | null,
+): DeadlineContext {
   const { data } = useProgress();
-  return useMemo(() => buildDeadlineContext(data, sprintStartsOn), [data, sprintStartsOn]);
+  return useMemo(() => buildDeadlineContext(data, sprintStartsOn, offering), [data, sprintStartsOn, offering]);
 }
 
 export function DeadlinePicker({

@@ -13,9 +13,10 @@ import { cn } from "~/lib/cn";
 import { TASK_STATUSES, TASK_STATUS_LABELS, type TaskStatus } from "~/projects/lib/task-board";
 import { useProgress } from "../context";
 import { DeadlinePicker, buildDeadlineContext } from "../DeadlinePicker";
-import { useSidePanel, useSprintSelection } from "../hooks";
+import { useBoardFilters, useSidePanel, useSprintSelection } from "../hooks";
+import { NO_OFFERING, offeringPickerOptions, thisTermOfferings } from "../offerings";
 import { useNewTask } from "../new-task";
-import { dueChipLabel } from "../deadline";
+import { dueChipLabel, nextSessionCaption } from "../deadline";
 import { createProjectTask } from "../task-client";
 import { dayOf, sendJson, toDayIso } from "../panels/autosave";
 import { parentIds, parentOptions, parentValue } from "../panels/parent";
@@ -27,9 +28,11 @@ import {
   createBody,
   followUpPatch,
   initialForm,
+  offeringById,
   isDirty,
   keepChips,
   ownerLabel,
+  withOffering,
   withParent,
   withSprint,
   withStatus,
@@ -59,6 +62,7 @@ function writeCreateMore(on: boolean) {
 }
 
 export function crumbName(boardKind: string, projectName: string): string {
+  if (boardKind === "EducationBoard") return "Education taskboard";
   return boardKind === "CoreBoard" ? "Core taskboard" : projectName || "Project";
 }
 
@@ -102,6 +106,7 @@ function NewTaskForm() {
   const progress = useProgress();
   const { data, options, tasks, boardKind, currentUserId } = progress;
   const sprintSel = useSprintSelection();
+  const { filters } = useBoardFilters();
   const { panel } = useSidePanel();
   const toast = useToast();
   const dialog = useDialog();
@@ -124,8 +129,11 @@ function NewTaskForm() {
   );
   const hasParent = boardKind === "Standard";
   const hasDomain = boardKind !== "CoreBoard";
+  const hasOffering = boardKind === "EducationBoard";
   const [form, setForm] = useState<NewTaskForm>(() => {
-    const base = initialForm(state.seed, seedCtx);
+    const filterOffering = filters.offering && thisTermOfferings(options.offerings).some((o) => o.id === filters.offering) ? filters.offering : null;
+    const seed = hasOffering && state.seed.offeringId === undefined && filterOffering ? { ...state.seed, offeringId: filterOffering } : state.seed;
+    const base = initialForm(seed, seedCtx);
     return hasDomain ? { ...base, domainId: autoDomain(base.assigneeIds, options.members) } : base;
   });
   const [more, setMore] = useState(false);
@@ -134,7 +142,15 @@ function NewTaskForm() {
   const patchForm = (patch: Partial<NewTaskForm>) => setForm((f) => ({ ...f, ...patch }));
 
   const sprints = useMemo(() => flattenSprints(data.terms), [data.terms]);
-  const deadlineContext = useMemo(() => buildDeadlineContext(data, form.sprintStartsOn), [data, form.sprintStartsOn]);
+  const offering = offeringById(options, form.offeringId);
+  const deadlineContext = useMemo(
+    () => buildDeadlineContext(data, form.sprintStartsOn, offering),
+    [data, form.sprintStartsOn, offering],
+  );
+  const sessionDays = useMemo(() => deadlineContext.sessions ?? [], [deadlineContext]);
+  const deadlineLabel = [dueChipLabel(form.deadline.dueAt), nextSessionCaption(form.deadline.dueAt, sessionDays, data.todayMs)]
+    .filter(Boolean)
+    .join(" · ");
   const crumb = useMemo(() => crumbName(boardKind, data.projectName), [boardKind, data.projectName]);
 
   const sprintOptions = useMemo(
@@ -235,7 +251,7 @@ function NewTaskForm() {
             buttonClassName="h-8"
             onChange={(next: TaskStatus) => setForm((f) => withStatus(f, next, seedCtx))}
           />
-          {sprints.length > 0 && form.status !== "Backlog" && (
+          {!hasOffering && sprints.length > 0 && form.status !== "Backlog" && (
             <Select
               ariaLabel="Sprint"
               value={form.sprintStartsOn === null ? NO_SPRINT : String(form.sprintStartsOn)}
@@ -265,6 +281,15 @@ function NewTaskForm() {
               }))
             }
           />
+          {hasOffering && (
+            <Select
+              ariaLabel="Offering"
+              value={form.offeringId ?? NO_OFFERING}
+              options={offeringPickerOptions(options.offerings, form.offeringId)}
+              buttonClassName="h-8"
+              onChange={(next) => setForm((f) => withOffering(f, next === NO_OFFERING ? null : next, seedCtx))}
+            />
+          )}
           {hasParent && (
             <span className="inline-flex items-center gap-1.5">
               <Combobox
@@ -281,7 +306,7 @@ function NewTaskForm() {
               value={form.deadline.dueAt}
               context={deadlineContext}
               ariaLabel="Deadline"
-              triggerLabel={dueChipLabel(form.deadline.dueAt)}
+              triggerLabel={deadlineLabel}
               onChange={(deadline) => patchForm({ deadline })}
             />
           )}

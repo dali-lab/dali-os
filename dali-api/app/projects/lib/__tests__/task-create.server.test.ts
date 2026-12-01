@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
 vi.mock("../github-task-sync", () => ({
@@ -7,6 +7,7 @@ vi.mock("../github-task-sync", () => ({
 }));
 vi.mock("../task-notifications.server", () => ({ notifyTaskAssigned: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("../task-position.server", () => ({ nextColumnPosition: vi.fn().mockResolvedValue(3) }));
+vi.mock("../education-board.server", () => ({ isLinkableOffering: vi.fn().mockResolvedValue(true) }));
 vi.mock("../task-sprint.server", async (orig) => ({
   ...(await orig<typeof import("../task-sprint.server")>()),
   loadBoardSprintContext: vi.fn().mockResolvedValue(null),
@@ -16,6 +17,7 @@ vi.mock("../task-sprint.server", async (orig) => ({
 import { mockedPrisma } from "~/test-utils/prisma";
 import { createIssueForTask } from "../github-task-sync";
 import { notifyTaskAssigned } from "../task-notifications.server";
+import { isLinkableOffering } from "../education-board.server";
 import { nextColumnPosition } from "../task-position.server";
 import { createTask, TaskCreateError } from "../task-create.server";
 import { isProductTrackingOn, loadBoardSprintContext } from "../task-sprint.server";
@@ -208,5 +210,63 @@ describe("createTask offering", () => {
       status: 400,
       message: "Offering not found",
     });
+  });
+});
+
+describe("createTask on the Education board", () => {
+  const edu = { ...base, projectId: "edu" };
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-10-07T15:00:00Z"));
+    db.project.findUnique.mockResolvedValue({ id: "edu", repoUrls: [], kind: "EducationBoard" } as never);
+    vi.mocked(loadBoardSprintContext).mockResolvedValue(sprintContext({ anchor: "None", kind: "EducationBoard", today: "2026-10-07" }));
+    vi.mocked(isLinkableOffering).mockResolvedValue(true);
+    vi.mocked(isProductTrackingOn).mockResolvedValue(true);
+    (db as unknown as { educationSession: { findFirst: ReturnType<typeof vi.fn> } }).educationSession.findFirst.mockResolvedValue({
+      datetime: new Date("2026-10-15T22:00:00Z"),
+    });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("defaults the deadline to the day before the offering's next session", async () => {
+    await createTask({ ...edu, status: "Todo", offeringId: "o1" });
+    expect(data()).toMatchObject({
+      dueAt: new Date("2026-10-14T00:00:00Z"),
+      dueAtDefault: true,
+      sprintStartsOn: null,
+      offeringId: "o1",
+    });
+  });
+
+  it("defaults to the end of the week with no offering", async () => {
+    await createTask({ ...edu, status: "Todo" });
+    expect(data()).toMatchObject({ dueAt: new Date("2026-10-11T00:00:00Z"), dueAtDefault: true, sprintStartsOn: null });
+  });
+
+  it("leaves Backlog tasks undated and keeps a hand-picked deadline", async () => {
+    await createTask({ ...edu, offeringId: "o1" });
+    expect(data()).toMatchObject({ dueAt: null, dueAtDefault: false });
+    create.mockClear();
+    await createTask({ ...edu, status: "Todo", dueAt: new Date("2026-10-30T00:00:00Z") });
+    expect(data()).toMatchObject({ dueAt: new Date("2026-10-30T00:00:00Z"), dueAtDefault: false });
+  });
+
+  it("rejects an offering that is archived or over", async () => {
+    vi.mocked(isLinkableOffering).mockResolvedValue(false);
+    await expect(createTask({ ...edu, offeringId: "old" })).rejects.toMatchObject({
+      status: 400,
+      message: "Choose a current or upcoming offering",
+    });
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("does not apply the offering check to other boards", async () => {
+    vi.mocked(isLinkableOffering).mockResolvedValue(false);
+    db.project.findUnique.mockResolvedValue({ id: "p1", repoUrls: [], kind: "Standard" } as never);
+    await createTask({ ...base, offeringId: "o1" });
+    expect(data()).toMatchObject({ offeringId: "o1" });
   });
 });

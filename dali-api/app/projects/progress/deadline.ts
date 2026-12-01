@@ -11,10 +11,12 @@ export type DeadlineContext = {
   nextSprint: FlatSprint | null;
   milestones: readonly Pick<LabMilestone, "id" | "title" | "startsOn">[];
   termEndMs: number | null;
+  sessions?: readonly number[];
+  defaultMs?: number | null;
 };
 
 export type DeadlineSuggestion = {
-  id: "sprint-end" | "next-sprint-end" | "milestone" | "term-end";
+  id: "sprint-end" | "next-sprint-end" | "milestone" | "term-end" | "next-session" | "last-session";
   label: string;
   dateMs: number;
   isSprintDefault: boolean;
@@ -35,6 +37,18 @@ export function deadlineSuggestions(ctx: DeadlineContext): DeadlineSuggestion[] 
   const thisEnd = ctx.sprint ? ctx.sprint.dueDefault : weekEnd;
   const nextEnd = ctx.nextSprint ? ctx.nextSprint.dueDefault : thisEnd + WEEK_MS;
   const noSprints = ctx.anchor === "None";
+
+  const sessions = [...(ctx.sessions ?? [])].map(utcDayMs).sort((a, b) => a - b);
+  const nextSession = sessions.find((d) => d >= today);
+  const lastSession = sessions[sessions.length - 1];
+  if (nextSession !== undefined) {
+    out.push({
+      id: "next-session",
+      label: "Before next session",
+      dateMs: Math.max(today, nextSession - DAY_MS),
+      isSprintDefault: false,
+    });
+  }
 
   out.push({
     id: "sprint-end",
@@ -60,6 +74,9 @@ export function deadlineSuggestions(ctx: DeadlineContext): DeadlineSuggestion[] 
       isSprintDefault: false,
     });
   }
+  if (lastSession !== undefined && lastSession + DAY_MS >= today) {
+    out.push({ id: "last-session", label: "After the last session", dateMs: lastSession + DAY_MS, isSprintDefault: false });
+  }
   if (ctx.termEndMs !== null) {
     out.push({ id: "term-end", label: "End of term", dateMs: utcDayMs(ctx.termEndMs), isSprintDefault: false });
   }
@@ -78,7 +95,9 @@ export function suggestionHint(s: DeadlineSuggestion): string {
 
 export function deadlineValueFor(dayMs: number, ctx: DeadlineContext): DeadlineValue {
   const day = utcDayMs(dayMs);
-  const isDefault = ctx.anchor !== "None" && ctx.sprint !== null && ctx.sprint.dueDefault === day;
+  const isDefault =
+    (ctx.anchor !== "None" && ctx.sprint !== null && ctx.sprint.dueDefault === day) ||
+    (ctx.defaultMs !== undefined && ctx.defaultMs !== null && utcDayMs(ctx.defaultMs) === day);
   return { dueAt: toDueAt(day), dueAtDefault: isDefault };
 }
 
@@ -166,4 +185,18 @@ export function formatDueLabel(dueAt: string | null): string {
 
 export function dueChipLabel(dueAt: string | null): string {
   return dueAt ? `Due ${formatWeekdayDay(new Date(dueAt).getTime())}` : "No deadline";
+}
+
+export function educationDefaultMs(sessions: readonly number[], todayMs: number): number {
+  const today = utcDayMs(todayMs);
+  const next = sessions.map(utcDayMs).sort((a, b) => a - b).find((d) => d >= today);
+  return next !== undefined ? Math.max(today, next - DAY_MS) : firstWeekdayOnOrAfter(today, 0);
+}
+
+export function nextSessionCaption(dueAt: string | null, sessions: readonly number[], todayMs: number): string | null {
+  if (!dueAt) return null;
+  const today = utcDayMs(todayMs);
+  const next = sessions.map(utcDayMs).sort((a, b) => a - b).find((d) => d >= today);
+  if (next === undefined) return null;
+  return utcDayMs(new Date(dueAt).getTime()) === Math.max(today, next - DAY_MS) ? "before next session" : null;
 }

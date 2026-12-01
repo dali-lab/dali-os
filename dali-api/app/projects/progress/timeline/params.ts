@@ -1,16 +1,18 @@
 import { PARAMS, formatSprintParam } from "../state";
+import type { BoardKind } from "../types";
 
 export const TIMELINE_PARAMS = { zoom: "zoom", term: "term" } as const;
 
-export type TimelineZoom = "term" | "all";
+export type TimelineZoom = "term" | "all" | "year";
 
-export function parseZoom(value: string | null | undefined): TimelineZoom {
+export function parseZoom(value: string | null | undefined, kind?: BoardKind): TimelineZoom {
+  if (kind === "EducationBoard") return value === "year" ? "year" : "term";
   return value === "all" ? "all" : "term";
 }
 
 export function applyZoomToParams(params: URLSearchParams, zoom: TimelineZoom): void {
-  if (zoom === "all") params.set(TIMELINE_PARAMS.zoom, "all");
-  else params.delete(TIMELINE_PARAMS.zoom);
+  if (zoom === "term") params.delete(TIMELINE_PARAMS.zoom);
+  else params.set(TIMELINE_PARAMS.zoom, zoom);
 }
 
 export function applyTermToParams(params: URLSearchParams, code: string | null): void {
@@ -32,4 +34,9 @@ export function stepTerm(codes: readonly string[], current: string | null, delta
   const i = current ? codes.indexOf(current) : -1;
   const next = codes[i + delta];
   return i >= 0 && next ? next : null;
+}
+
+export function applyOfferingToBoardParams(params: URLSearchParams, offeringId: string): void {
+  params.delete(PARAMS.view);
+  params.set(PARAMS.offering, offeringId);
 }

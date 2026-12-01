@@ -58,7 +58,7 @@ describe("notifyTaskAssigned", () => {
       itemTitle: "Ship it",
       contextName: "DALI OS",
     });
-    expect(call.message.link).toBe("/projects/p1?tab=board&task=t1");
+    expect(call.message.link).toBe("/projects/p1?side=task:t1");
     expect(call.recipients).toEqual([{ userId: "u2" }]);
   });
 
@@ -171,7 +171,7 @@ describe("notifyTaskComment", () => {
     expect(byEvent["pagedoc.mention"].message.copyKey).toBe("mention.task");
     expect(byEvent["pagedoc.mention"].message.vars.itemTitle).toBe("Ship it");
     expect(byEvent["pagedoc.mention"].message.link).toBe(
-      "/projects/p1?tab=board&task=t1",
+      "/projects/p1?side=task:t1",
     );
   });
 

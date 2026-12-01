@@ -1,7 +1,7 @@
 import { prisma } from "~/lib/db.server";
 import { getUserRoles } from "~/lib/roles";
 import { isFeatureEnabled } from "~/lib/feature-flags.server";
-import { easternToday, utcDayMs } from "~/lib/lab-weeks.shared";
+import { DAY_MS, easternToday, utcDayMs } from "~/lib/lab-weeks.shared";
 import {
   boardSprints,
   currentSprint,
@@ -139,6 +139,35 @@ export function resolveDeadline(
   if (!input.fill || input.status === "Backlog") return { dueAt: null, dueAtDefault: false };
   const dueAt = defaultDeadlineForSprint(ctx, input.sprintStart);
   return { dueAt, dueAtDefault: dueAt !== null };
+}
+
+export function endOfLabWeek(todayMs: number): number {
+  const dow = new Date(todayMs).getUTCDay();
+  return todayMs + ((7 - dow) % 7) * DAY_MS;
+}
+
+export async function educationDefaultDeadline(offeringId: string | null, now: Date = new Date()): Promise<Date> {
+  const today = easternToday(now);
+  if (offeringId) {
+    const next = await prisma.educationSession.findFirst({
+      where: { offeringId, datetime: { gte: now } },
+      orderBy: { datetime: "asc" },
+      select: { datetime: true },
+    });
+    if (next) return new Date(Math.max(today, easternToday(next.datetime) - DAY_MS));
+  }
+  return new Date(endOfLabWeek(today));
+}
+
+export async function resolveTaskDeadline(
+  ctx: BoardSprintContext,
+  input: { status: string; dueAt: Date | null; sprintStart: number | null; fill: boolean; offeringId?: string | null },
+  now: Date = new Date(),
+): Promise<DeadlineFill> {
+  if (ctx.kind !== "EducationBoard") return resolveDeadline(ctx, input);
+  if (input.dueAt) return { dueAt: input.dueAt, dueAtDefault: false };
+  if (!input.fill || input.status === "Backlog") return { dueAt: null, dueAtDefault: false };
+  return { dueAt: await educationDefaultDeadline(input.offeringId ?? null, now), dueAtDefault: true };
 }
 
 export async function resnapProjectTasks(

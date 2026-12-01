@@ -1,7 +1,8 @@
 
 import { canEditProject } from "./access";
-import { isCore } from "~/lib/roles";
+import { canReadBoardKind } from "~/projects/lib/board-access.server";
 import { getCoreBoardProject } from "~/projects/lib/core-board.server";
+import { getEducationBoardProject } from "~/projects/lib/education-board.server";
 import { TASK_STATUSES } from "~/projects/lib/task-board";
 import { createTask, TaskCreateError } from "~/projects/lib/task-create.server";
 import { isoDay, loadBoardGrid, resolveSprintInput, sprintByStart } from "./_board-sprints";
@@ -13,12 +14,13 @@ export const CREATE_TASK_PROPERTIES = {
   projectId: {
     type: "string",
     minLength: 1,
-    description: "Required unless `core` is true.",
+    description: "Required unless `board` is set.",
   },
-  core: {
-    type: "boolean",
+  board: {
+    type: "string",
+    enum: ["core", "education"],
     description:
-      "Set true to file the task on the Core taskboard instead of a project. Core members only; projectId is ignored.",
+      "File the task on the Core taskboard (Core members only) or the Education taskboard (current-term instructors and Core) instead of a project. projectId is ignored.",
   },
   title: { type: "string", minLength: 1, maxLength: 500 },
   description: {
@@ -76,7 +78,7 @@ export const CREATE_TASK_PROPERTIES = {
 
 type Input = {
   projectId?: string;
-  core?: boolean;
+  board?: "core" | "education";
   title: string;
   description?: string;
   status?: string;
@@ -106,11 +108,12 @@ export class CreateTaskError extends Error {
 
 export async function runCreateTask(callerId: string, rawInput: Input) {
   let projectId = rawInput.projectId ?? "";
-  if (rawInput.core) {
-    if (!(await isCore(callerId))) throw new CreateTaskError("Forbidden", 403);
-    projectId = (await getCoreBoardProject()).id;
+  if (rawInput.board) {
+    const kind = rawInput.board === "core" ? "CoreBoard" : "EducationBoard";
+    if (!(await canReadBoardKind(callerId, kind))) throw new CreateTaskError("Forbidden", 403);
+    projectId = (await (rawInput.board === "core" ? getCoreBoardProject() : getEducationBoardProject())).id;
   } else if (!projectId) {
-    throw new CreateTaskError("projectId or core is required", 400);
+    throw new CreateTaskError("projectId or board is required", 400);
   } else if (!(await canEditProject(callerId, projectId))) {
     throw new CreateTaskError("Forbidden", 403);
   }

@@ -8,7 +8,7 @@ export const RAIL_KEY = "rail:backlog";
 export const BOARD_STATUSES: TaskStatus[] = ["Todo", "InProgress", "InReview", "Done"];
 export const NONE = "none";
 
-export type BoardGroupKind = "status" | "story" | "owner";
+export type BoardGroupKind = "status" | "story" | "owner" | "offering";
 
 export type BoardGroup = {
   key: string;
@@ -22,6 +22,7 @@ export type BoardGroup = {
 export function effectiveGroup(group: GroupBy, boardKind: BoardKind): BoardGroupKind {
   if (group === "owner") return "owner";
   if (group === "story" && boardKind === "Standard") return "story";
+  if (group === "offering" && boardKind === "EducationBoard") return "offering";
   return "status";
 }
 
@@ -42,10 +43,11 @@ export type BuildGroupsInput = {
   showEmpty: boolean;
   showDone: boolean;
   stories: readonly { id: string; title: string }[];
+  offerings?: readonly { id: string; name: string }[];
   members: readonly { id: string; name: string }[];
 };
 
-export function buildGroups({ tasks, kind, showEmpty, showDone, stories, members }: BuildGroupsInput): BoardGroup[] {
+export function buildGroups({ tasks, kind, showEmpty, showDone, stories, offerings = [], members }: BuildGroupsInput): BoardGroup[] {
   const visible = showDone ? [...tasks] : tasks.filter((t) => !isFinishedStatus(t.status));
 
   if (kind === "status") {
@@ -84,6 +86,30 @@ export function buildGroups({ tasks, kind, showEmpty, showDone, stories, members
     return groups;
   }
 
+  if (kind === "offering") {
+    const known = new Set(offerings.map((o) => o.id));
+    const used = new Set(visible.map((t) => t.offeringId).filter((id): id is string => !!id));
+    const groups: BoardGroup[] = offerings
+      .filter((o) => showEmpty || used.has(o.id))
+      .map((o) => ({
+        key: groupKey(kind, o.id),
+        kind,
+        label: o.name,
+        status: null,
+        value: o.id,
+        cards: visible.filter((t) => t.offeringId === o.id).sort(byPosition),
+      }));
+    groups.push({
+      key: groupKey(kind, null),
+      kind,
+      label: "No offering",
+      status: null,
+      value: null,
+      cards: visible.filter((t) => !t.offeringId || !known.has(t.offeringId)).sort(byPosition),
+    });
+    return groups;
+  }
+
   const names = new Map<string, string>();
   for (const m of members) names.set(m.id, m.name);
   for (const t of visible) for (const a of t.assignees) if (!names.has(a.id)) names.set(a.id, a.name);
@@ -113,11 +139,12 @@ export function buildGroups({ tasks, kind, showEmpty, showDone, stories, members
 export type DropPlan =
   | { type: "status"; status: TaskStatus }
   | { type: "story"; storyId: string | null }
+  | { type: "offering"; offeringId: string | null }
   | { type: "owner"; assigneeIds: string[] };
 
 export function planDrop(input: {
   kind: BoardGroupKind;
-  task: Pick<ProgressTask, "status" | "storyId" | "assignees">;
+  task: Pick<ProgressTask, "status" | "storyId" | "assignees" | "offeringId">;
   fromKey: string;
   toKey: string;
 }): DropPlan | null {
@@ -132,6 +159,10 @@ export function planDrop(input: {
 
   if (kind === "story") {
     return (task.storyId ?? null) === targetId ? null : { type: "story", storyId: targetId };
+  }
+
+  if (kind === "offering") {
+    return (task.offeringId ?? null) === targetId ? null : { type: "offering", offeringId: targetId };
   }
 
   const source = fromKey.startsWith("owner:") ? fromKey.slice("owner:".length) : null;

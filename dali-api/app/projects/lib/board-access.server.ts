@@ -1,9 +1,13 @@
 import type { Prisma } from "~/generated/prisma/client";
+import type { ProjectKind } from "~/generated/prisma/enums";
 import { prisma } from "~/lib/db.server";
 import { isCore } from "~/lib/roles";
+import { isCurrentTermInstructor } from "~/projects/lib/education-board.server";
 
-export function boardTaskReadFilter(viewerIsCore: boolean): Prisma.TaskWhereInput {
-  return viewerIsCore ? {} : { project: { kind: { notIn: ["CoreBoard"] } } };
+export function boardTaskReadFilter(viewerIsCore: boolean, viewerIsInstructor = false): Prisma.TaskWhereInput {
+  if (viewerIsCore) return {};
+  const hidden: ProjectKind[] = viewerIsInstructor ? ["CoreBoard"] : ["CoreBoard", "EducationBoard"];
+  return { project: { kind: { notIn: hidden } } };
 }
 
 export async function canReadBoardKind(
@@ -14,6 +18,8 @@ export async function canReadBoardKind(
   switch (kind) {
     case "CoreBoard":
       return isCore(userId, request);
+    case "EducationBoard":
+      return (await isCore(userId, request)) || isCurrentTermInstructor(userId, request);
     default:
       return true;
   }

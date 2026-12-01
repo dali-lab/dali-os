@@ -1,6 +1,6 @@
 import type { BoardKind, ProgressTask } from "./types";
 import type { FlatSprint } from "./sprints";
-import { utcDayMs } from "~/lib/lab-weeks.shared";
+import { DAY_MS, firstWeekdayOnOrAfter, utcDayMs } from "~/lib/lab-weeks.shared";
 import { isTaskFinished } from "~/projects/lib/task-board";
 
 export const PARAMS = {
@@ -11,6 +11,7 @@ export const PARAMS = {
   story: "story",
   offering: "offering",
   overdue: "overdue",
+  due: "due",
   side: "side",
   taskAlias: "task",
 } as const;
@@ -141,6 +142,45 @@ export function applyFilters(tasks: readonly ProgressTask[], filters: BoardFilte
     if (filters.offering && t.offeringId !== filters.offering) return false;
     if (filters.overdue && !isOverdue(t, todayMs)) return false;
     return true;
+  });
+}
+
+export type DueFilter = "week" | "two-weeks" | "all";
+
+export const DUE_OPTIONS: { value: DueFilter; label: string }[] = [
+  { value: "week", label: "This week and overdue" },
+  { value: "two-weeks", label: "Next two weeks" },
+  { value: "all", label: "All open" },
+];
+
+export const DEFAULT_DUE: DueFilter = "week";
+
+export function usesDueFilter(kind: BoardKind): boolean {
+  return kind === "EducationBoard";
+}
+
+export function parseDue(value: string | null | undefined): DueFilter {
+  return DUE_OPTIONS.find((o) => o.value === value)?.value ?? DEFAULT_DUE;
+}
+
+export function applyDueToParams(params: URLSearchParams, due: DueFilter): void {
+  if (due === DEFAULT_DUE) params.delete(PARAMS.due);
+  else params.set(PARAMS.due, due);
+}
+
+export function applyDue<T extends Pick<ProgressTask, "dueAt" | "status">>(
+  tasks: readonly T[],
+  due: DueFilter,
+  todayMs: number,
+): T[] {
+  const today = utcDayMs(todayMs);
+  const weekEnd = firstWeekdayOnOrAfter(today, 0);
+  return tasks.filter((t) => {
+    if (due === "all") return !isTaskFinished(t);
+    if (!t.dueAt) return true;
+    const day = utcDayMs(new Date(t.dueAt).getTime());
+    if (due === "week") return day <= weekEnd;
+    return day >= today && day <= today + 14 * DAY_MS;
   });
 }
 

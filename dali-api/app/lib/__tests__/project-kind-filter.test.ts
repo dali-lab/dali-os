@@ -18,6 +18,11 @@ describe("withStandardProjectsOnly", () => {
     expect(withStandardProjectsOnly({ where: null })).toEqual({ where: { kind: "Standard" } });
   });
 
+  it("keeps the Core and Education boards out of project lists", () => {
+    expect(withStandardProjectsOnly({ where: { status: "Active" } }).where).toMatchObject({ kind: "Standard" });
+    expect(isProjectListOperation("Project", "findMany")).toBe(true);
+  });
+
   it("respects an explicit kind", () => {
     const args = { where: { kind: "CoreBoard" }, select: { id: true } };
     expect(withStandardProjectsOnly(args)).toEqual(args);

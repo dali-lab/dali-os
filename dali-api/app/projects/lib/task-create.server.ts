@@ -3,12 +3,13 @@ import type { Priority } from "~/generated/prisma/client";
 import { isTaskStatus, type TaskStatus } from "./task-board";
 import { createIssueForTask, normalizeRepo } from "./github-task-sync";
 import { notifyTaskAssigned } from "./task-notifications.server";
+import { isLinkableOffering } from "./education-board.server";
 import { nextColumnPosition } from "./task-position.server";
 import {
   isProductTrackingOn,
   loadBoardSprintContext,
-  resolveDeadline,
   resolveSprintStart,
+  resolveTaskDeadline,
 } from "./task-sprint.server";
 
 export class TaskCreateError extends Error {
@@ -57,7 +58,7 @@ export async function createTask(a: CreateTaskArgs): Promise<{
 
   const project = await prisma.project.findUnique({
     where: { id: a.projectId },
-    select: { id: true, repoUrls: true },
+    select: { id: true, repoUrls: true, kind: true },
   });
   if (!project) throw new TaskCreateError("Project not found", 404);
 
@@ -86,6 +87,9 @@ export async function createTask(a: CreateTaskArgs): Promise<{
       select: { id: true },
     });
     if (!offering) throw new TaskCreateError("Offering not found", 400);
+    if (project.kind === "EducationBoard" && !(await isLinkableOffering(a.offeringId))) {
+      throw new TaskCreateError("Choose a current or upcoming offering", 400);
+    }
   }
 
   const sprintCtx = await loadBoardSprintContext(a.projectId);
@@ -98,10 +102,11 @@ export async function createTask(a: CreateTaskArgs): Promise<{
       })
     : null;
   const deadline = sprintCtx
-    ? resolveDeadline(sprintCtx, {
+    ? await resolveTaskDeadline(sprintCtx, {
         status,
         dueAt: a.dueAt ?? null,
         sprintStart,
+        offeringId: a.offeringId,
         fill: !a.dueAt && status !== "Backlog" ? await isProductTrackingOn(a.actorId, a.request) : false,
       })
     : { dueAt: a.dueAt ?? null, dueAtDefault: false };

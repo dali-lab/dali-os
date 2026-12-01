@@ -680,7 +680,7 @@ describe("project tasks", () => {
     const page = await listMyProjectTasksPage("user-1", { cursor: "4", limit: 2 });
     expect(page.items.map((t) => t.id)).toEqual(["p1", "p2"]);
     expect(page.nextCursor).toBe("6");
-    expect(page.items[0]).toMatchObject({ projectName: "Atlas", link: "/projects/proj-1?tab=board&task=p1" });
+    expect(page.items[0]).toMatchObject({ projectName: "Atlas", link: "/projects/proj-1?side=task:p1" });
 
     mockPrisma.task.findMany.mockResolvedValue([projectRow(1)]);
     expect((await listMyProjectTasksPage("user-1", { limit: 2 })).nextCursor).toBeNull();

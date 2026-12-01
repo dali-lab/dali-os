@@ -50,9 +50,19 @@ describe("updateSprintSettings", () => {
     expect(resnapProjectTasks).not.toHaveBeenCalled();
   });
 
-  it.each([["None"], ["Fortnightly"], [3], [undefined]])("rejects anchor %s", async (anchor) => {
+  it.each([["Fortnightly"], [3], [undefined]])("rejects anchor %s", async (anchor) => {
     await expect(updateSprintSettings("p1", { anchor })).rejects.toBeInstanceOf(SprintSettingsError);
     expect(db.project.update).not.toHaveBeenCalled();
+  });
+
+  it("saves None with no weekday or meeting and re-snaps open tasks off their sprints", async () => {
+    const out = await updateSprintSettings("p1", { anchor: "None", weekday: 3, meetingId: "m1" });
+    expect(db.project.update).toHaveBeenCalledWith({
+      where: { id: "p1" },
+      data: { sprintAnchor: "None", sprintWeekday: null, sprintMeetingId: null },
+    });
+    expect(resnapProjectTasks).toHaveBeenCalledWith("p1");
+    expect(out).toMatchObject({ anchor: "None", weekday: null, meetingId: null });
   });
 
   it("404s a missing project", async () => {
