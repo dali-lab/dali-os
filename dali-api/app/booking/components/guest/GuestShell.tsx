@@ -9,16 +9,11 @@ import { ArtTiles } from "./ArtTiles";
 export type TimeCard = { primary: string; secondary: string };
 
 export function HostAvatar({ name, photoUrl }: { name: string; photoUrl: string | null }) {
-  return (
-    <div className="relative h-12 w-12 shrink-0">
-      <div className="absolute left-1.5 top-1.5 h-11 w-11 rounded-br-[22px] bg-accent-yellow" />
-      {photoUrl ? (
-        <img src={photoUrl} alt="" className="absolute left-0 top-0 h-11 w-11 rounded-full object-cover" />
-      ) : (
-        <div className="absolute left-0 top-0 flex h-11 w-11 items-center justify-center rounded-full bg-accent-coral-light font-heading text-[17px] font-bold text-navy-deep">
-          {initials(name)}
-        </div>
-      )}
+  return photoUrl ? (
+    <img src={photoUrl} alt="" className="h-11 w-11 shrink-0 rounded-full object-cover" />
+  ) : (
+    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent-coral-light font-heading text-[17px] font-bold text-navy-deep">
+      {initials(name)}
     </div>
   );
 }

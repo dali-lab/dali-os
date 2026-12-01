@@ -211,7 +211,7 @@ export function BookingFlow({
                   Open times could not be loaded. Reloading the page usually fixes this.
                 </p>
               ) : null}
-              <ul className="flex flex-col gap-2.5">
+              <ul data-testid="slot-list" className="flex flex-col gap-2.5 md:max-h-[308px] md:overflow-y-auto md:pr-1">
                 {daySlots.map((slot: Slot) => (
                   <li key={slot.start}>
                     <SlotRow
