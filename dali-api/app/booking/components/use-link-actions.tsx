@@ -1,4 +1,4 @@
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useRef, useState, type ReactNode } from "react";
 import { useNavigate, useRevalidator } from "react-router";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
@@ -52,10 +52,20 @@ export function useLinkActions({ afterDelete }: { afterDelete?: () => void } = {
     [toast, navigate],
   );
 
+  const creatingRef = useRef(false);
+  const [creating, setCreating] = useState(false);
   const createGeneral = useCallback(async () => {
-    const result = await createLinkRequest(DEFAULT_GENERAL_LINK);
-    if (!result.ok) return toast.error("Couldn't create the link. Try again.");
-    navigate(editLinkPath(result.link.id));
+    if (creatingRef.current) return;
+    creatingRef.current = true;
+    setCreating(true);
+    try {
+      const result = await createLinkRequest(DEFAULT_GENERAL_LINK);
+      if (!result.ok) return toast.error("Couldn't create the link. Try again.");
+      await navigate(editLinkPath(result.link.id));
+    } finally {
+      creatingRef.current = false;
+      setCreating(false);
+    }
   }, [toast, navigate]);
 
   const finishDelete = useCallback(
@@ -105,5 +115,5 @@ export function useLinkActions({ afterDelete }: { afterDelete?: () => void } = {
     />
   ) : null;
 
-  return { copyLink, setPaused, duplicate, createGeneral, requestDelete, dialogNode };
+  return { copyLink, setPaused, duplicate, createGeneral, creating, requestDelete, dialogNode };
 }

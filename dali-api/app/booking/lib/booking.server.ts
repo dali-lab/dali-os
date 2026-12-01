@@ -23,6 +23,7 @@ import {
   ownerReplyEmail,
   toPublicLinkView,
   unavailableReason,
+  withDisplayPhoto,
   type LinkOwner,
   type LinkWithOwner,
 } from "~/booking/lib/links.server";
@@ -169,7 +170,8 @@ export function toManageView(b: BookingRow, now = new Date()): ManageView {
 }
 
 async function loadBooking(where: { id: string } | { manageTokenHash: string }): Promise<BookingRow | null> {
-  return (await prisma.booking.findUnique({ where, include: BOOKING_INCLUDE })) as BookingRow | null;
+  const row = (await prisma.booking.findUnique({ where, include: BOOKING_INCLUDE })) as BookingRow | null;
+  return row && { ...row, link: { ...row.link, owner: await withDisplayPhoto(row.link.owner) } };
 }
 
 export async function getManageView(token: string, now = new Date()): Promise<ManageView | null> {

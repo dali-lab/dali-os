@@ -56,9 +56,16 @@ describe("request schemas", () => {
     expect(parsed.slug).toBe("intro-call");
   });
 
+  it("accepts custom lengths in steps of 5 up to 8 hours", () => {
+    expect(hostLinkInputSchema.parse({ title: "x", durations: [5, 20, 120, 480] }).durations).toEqual([5, 20, 120, 480]);
+  });
+
   it.each([
     [{ title: "" }],
-    [{ title: "x", durations: [20] }],
+    [{ title: "x", durations: [22] }],
+    [{ title: "x", durations: [0] }],
+    [{ title: "x", durations: [485] }],
+    [{ title: "x", durations: [5, 10, 15, 20, 25, 30, 35, 40, 45] }],
     [{ title: "x", durations: [] }],
     [{ title: "x", seats: 0 }],
     [{ title: "x", windows: [{ dayOfWeek: 1, startMinute: 600, endMinute: 600 }] }],

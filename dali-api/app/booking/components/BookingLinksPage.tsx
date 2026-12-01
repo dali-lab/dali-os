@@ -177,9 +177,11 @@ export function BookedList({
 function FirstVisit({
   hoursSummary,
   onCreateGeneral,
+  creating,
 }: {
   hoursSummary: string;
   onCreateGeneral: () => void;
+  creating: boolean;
 }) {
   const chrome = useOsChrome();
   return (
@@ -198,7 +200,9 @@ function FirstVisit({
           </Link>
         </p>
         <div className="flex flex-wrap gap-2">
-          <Button onClick={onCreateGeneral}>Create a General meeting link</Button>
+          <Button onClick={onCreateGeneral} disabled={creating}>
+            Create a General meeting link
+          </Button>
           <Link to={NEW_LINK_PATH} className={buttonClasses("secondary", "md")}>
             Start from scratch
           </Link>
@@ -218,7 +222,7 @@ export function BookingLinksPage({ data }: { data: BookingLinksPageData }) {
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-8 px-4 py-6 md:px-6">
       <BookingPageBar url={data.bookingPageUrl} onCopy={() => actions.copyLink(data.bookingPageUrl)} />
       {data.links.length === 0 ? (
-        <FirstVisit hoursSummary={data.hoursSummary} onCreateGeneral={actions.createGeneral} />
+        <FirstVisit hoursSummary={data.hoursSummary} onCreateGeneral={actions.createGeneral} creating={actions.creating} />
       ) : (
         <>
           <section className={chrome.sectionShell}>

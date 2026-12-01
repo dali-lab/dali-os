@@ -2,6 +2,7 @@ import { prisma } from "~/lib/db.server";
 import { isUniqueViolation } from "~/lib/prisma-errors";
 import { linkUrl, ownerPath } from "~/lib/booking-urls.server";
 import { APPLICATION_TZ, pickUserTimezone } from "~/lib/timezone";
+import { resolvePhotoUrl } from "~/lib/photo";
 import type { BookingLink } from "~/generated/prisma/client";
 import { nextFreeSlug, slugify, validateSlug, type SlugError } from "~/booking/lib/slug";
 import type {
@@ -336,11 +337,16 @@ export type ResolvedLink =
   | { found: true; link: LinkWithOwner; renamedFrom: string | null }
   | { found: false };
 
+export async function withDisplayPhoto<T extends { photoUrl: string | null }>(owner: T): Promise<T> {
+  return { ...owner, photoUrl: await resolvePhotoUrl(owner.photoUrl) };
+}
+
 export async function findOwnerByHandle(handle: string): Promise<LinkOwner | null> {
-  return prisma.user.findFirst({
+  const owner = await prisma.user.findFirst({
     where: { OR: [{ handle: { equals: handle, mode: "insensitive" } }, { id: handle }] },
     select: OWNER_SELECT,
   });
+  return owner && withDisplayPhoto(owner);
 }
 
 export async function resolveLink(handle: string, slug: string): Promise<ResolvedLink> {

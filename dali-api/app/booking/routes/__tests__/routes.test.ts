@@ -215,7 +215,7 @@ describe("host routes: writes", () => {
 
   it("rejects bad input without touching the database", async () => {
     expect((await call(links.action, post("/api/booking-links", { title: "" }))).status).toBe(400);
-    expect((await call(links.action, post("/api/booking-links", { title: "x", durations: [20] }))).status).toBe(400);
+    expect((await call(links.action, post("/api/booking-links", { title: "x", durations: [22] }))).status).toBe(400);
     expect((await call(linkActions.action, post("/x", { action: "explode" }), { id: "l1" })).status).toBe(400);
     expect(h.createLink).not.toHaveBeenCalled();
   });

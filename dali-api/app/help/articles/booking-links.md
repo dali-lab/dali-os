@@ -13,7 +13,7 @@ A booking link is a page where anyone, in DALI or not, can pick a time from your
 
 1. Open [Booking links](/calendar/booking-links) from **Manage** in the Calendar sidebar.
 2. Choose **New link**. On your first visit, **Create a General meeting link** makes a one on one link with 15 and 30 minute lengths, and **Start from scratch** opens a blank one.
-3. Set the title, the address, the lengths guests can pick and where the meeting happens.
+3. Set the title, the address, the lengths guests can pick and where the meeting happens. Besides the listed lengths, **Custom** adds any length from 5 to 480 minutes in steps of 5, up to 8 lengths per link.
 4. Choose **Create link**.
 
 The preview beside the form shows what guests see. Highlighted days have open times under the hours and limits you set.

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  parseCustomDuration,
   DAILY_CAP_OPTIONS,
   EMPTY_DRAFT,
   changedCount,
@@ -151,6 +152,23 @@ describe("draft", () => {
   it("toggles lengths and keeps them sorted", () => {
     expect(toggleDuration([30], 15)).toEqual([15, 30]);
     expect(toggleDuration([15, 30], 15)).toEqual([30]);
+  });
+});
+
+describe("parseCustomDuration", () => {
+  it.each([
+    ["20", 20],
+    [" 120 ", 120],
+    ["5", 5],
+    ["480", 480],
+    ["7", null],
+    ["0", null],
+    ["485", null],
+    ["1.5", null],
+    ["-10", null],
+    ["", null],
+  ])("reads %j as %j", (text, minutes) => {
+    expect(parseCustomDuration(text)).toBe(minutes);
   });
 });
 

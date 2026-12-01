@@ -1,6 +1,7 @@
 import { requireAuth } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
 import { zoneLabel } from "~/lib/timezone";
+import { resolvePhotoUrl } from "~/lib/photo";
 import { ownerName, ownerPath } from "~/booking/lib/links.server";
 import { calendarCoverage, loadHostTimezone, loadWorkingHours } from "~/booking/lib/slots.server";
 import { summarizeWindows } from "~/booking/lib/host-ui";
@@ -33,7 +34,7 @@ export async function loadEditorContext(userId: string): Promise<Omit<LinkEditor
   ]);
   return {
     hostName: ownerName(owner),
-    hostPhotoUrl: owner.photoUrl,
+    hostPhotoUrl: await resolvePhotoUrl(owner.photoUrl),
     handle: ownerPath(owner),
     hoursSummary: summarizeWindows(hours, zoneLabel(now, timezone)),
     workingDays: hours.filter((h) => h.enabled).map((h) => h.dayOfWeek),

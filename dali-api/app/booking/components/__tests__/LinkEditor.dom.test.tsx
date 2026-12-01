@@ -153,6 +153,45 @@ describe("fields", () => {
     expect(bodyText()).toContain("Seats");
   });
 
+  it("adds a custom length as its own chip and saves it", async () => {
+    const fetchMock = mockFetch();
+    fetchMock.reply(200, { ok: true, link: link({ durations: [30, 120] }) });
+    await mount(props());
+    expect(bodyText()).not.toContain("Minutes");
+    await clickText(document.body, "Custom");
+    await type("Minutes", "120");
+    await clickText(document.body, "Add");
+    expect(bodyText()).toContain("120 min");
+    expect(bodyText()).not.toContain("Minutes");
+    await clickText(document.body, "Save changes");
+    expect(fetchMock.last().body).toMatchObject({ durations: [30, 120] });
+  });
+
+  it("removes a custom length when its chip is turned off", async () => {
+    await mount(props({ link: link({ durations: [30, 120] }) }));
+    expect(bodyText()).toContain("120 min");
+    await clickText(document.body, "120 min");
+    expect(bodyText()).not.toContain("120 min");
+  });
+
+  it.each(["7", "0", "500", "abc"])("explains the limits instead of adding %s minutes", async (value) => {
+    await mount(props());
+    await clickText(document.body, "Custom");
+    await type("Minutes", value);
+    await clickText(document.body, "Add");
+    expect(bodyText()).toContain("Lengths can be 5 to 480 minutes, in steps of 5.");
+    expect(saveButton().disabled).toBe(true);
+  });
+
+  it("stops at eight lengths", async () => {
+    await mount(props({ link: link({ durations: [15, 30, 45, 60, 90, 100, 110, 120] }) }));
+    await clickText(document.body, "Custom");
+    await type("Minutes", "150");
+    await clickText(document.body, "Add");
+    expect(bodyText()).toContain("A link can offer up to 8 lengths.");
+    expect(bodyText()).not.toContain("150 min");
+  });
+
   it("names the calendars that count as busy", async () => {
     await mount(props());
     expect(bodyText()).toContain("anything busy on ada@example.edu, your DALI meetings and your classes");
