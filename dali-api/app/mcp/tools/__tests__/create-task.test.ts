@@ -176,7 +176,7 @@ describe("create_task deadline rule", () => {
   it("files a task with no status and no dueAt in Backlog", async () => {
     const create = stub();
     const out = await runCreateTask("u1", { projectId: "p1", title: "x" });
-    expect(out).toEqual({ id: "t-new", status: "Backlog", position: 0 });
+    expect(out).toMatchObject({ id: "t-new", status: "Backlog", position: 0, sprintStartsOn: null, dueAtDefault: false });
     expect(create.mock.calls[0][0].data).toMatchObject({ status: "Backlog", dueAt: null });
   });
 

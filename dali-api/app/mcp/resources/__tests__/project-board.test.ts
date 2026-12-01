@@ -1,8 +1,13 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/roles", async (orig) => {
+  const real = await orig<typeof import("~/lib/roles")>();
+  return { ...real, isCore: vi.fn() };
+});
 
 import { prisma } from "~/lib/db.server";
+import { isCore } from "~/lib/roles";
 import {
   matchProjectBoardUri,
   readProjectBoardResource,
@@ -12,6 +17,7 @@ import {
 
 const mockPrisma = prisma as unknown as {
   project: { findUnique: ReturnType<typeof vi.fn> };
+  term: { findMany: ReturnType<typeof vi.fn> };
   task: {
     findMany: ReturnType<typeof vi.fn>;
     count: ReturnType<typeof vi.fn>;
@@ -39,16 +45,36 @@ describe("project-board resource", () => {
     );
   });
 
-  it("groups tasks into sprint boards + backlog by their dates", async () => {
-    // Term Jun 1 → Aug 1. Sprint 1 = Jun 1–7; a task due Jun 3 lands there.
-    // Grouping is by task date vs band range, independent of "today".
+  const task = (over: Record<string, unknown>) => ({
+    id: "t",
+    title: "T",
+    status: "Todo",
+    priority: "Normal",
+    startsAt: null,
+    dueAt: null,
+    dueAtDefault: false,
+    sprintStartsOn: null,
+    carryCount: 0,
+    completedAt: null,
+    epicId: null,
+    position: 0,
+    assignees: [],
+    ...over,
+  });
+
+  function board(over: Record<string, unknown> = {}) {
     mockPrisma.project.findUnique.mockResolvedValue({
       id: "p1",
       name: "Alpha",
       status: "Active",
+      kind: "Standard",
+      sprintAnchor: "Monday",
+      sprintWeekday: null,
+      sprintMeetingId: null,
       projectTerms: [
         {
           term: {
+            id: "tm1",
             code: "26X",
             startDate: new Date("2026-06-01T00:00:00Z"),
             endDate: new Date("2026-08-01T00:00:00Z"),
@@ -56,51 +82,73 @@ describe("project-board resource", () => {
           },
         },
       ],
+      ...over,
     });
-    mockPrisma.task.findMany.mockResolvedValue([
-      {
-        id: "t1",
-        title: "A",
-        status: "Todo",
-        priority: "Normal",
-        startsAt: null,
-        dueAt: new Date("2026-06-03T00:00:00Z"), // Sprint 1
-        epicId: null,
-        position: 0,
-        assignees: [{ user: { id: "u1", firstName: "A", lastName: "B" } }],
-      },
-      {
-        id: "t2",
-        title: "B",
-        status: "Todo",
-        priority: "Normal",
-        startsAt: null,
-        dueAt: null, // undated → backlog
-        epicId: null,
-        position: 0,
-        assignees: [],
-      },
-    ]);
-    mockPrisma.task.count.mockResolvedValue(1);
+  }
 
-    const text = await readProjectBoardResource("p1");
-    const data = JSON.parse(text);
-    // Sprint 1 is the first band (Jun 1–7); the Jun 3 task lands in it.
-    expect(data.sprints[0].label).toBe("Sprint 1");
-    expect(data.sprints[0].tasks.Todo.map((c: { id: string }) => c.id)).toEqual(["t1"]);
-    expect(data.backlog.openCount).toBe(1);
-    expect(data.backlog.tasks.Todo.map((c: { id: string }) => c.id)).toEqual(["t2"]);
+  it("groups tasks by their stored sprint, falls back to dates for legacy rows, and the rest is backlog", async () => {
+    board();
+    mockPrisma.task.findMany.mockResolvedValue([
+      task({ id: "stored", sprintStartsOn: new Date("2026-06-08T00:00:00Z"), dueAt: new Date("2026-06-03T00:00:00Z"), carryCount: 2, dueAtDefault: true }),
+      task({ id: "legacy", dueAt: new Date("2026-06-03T00:00:00Z") }),
+      task({ id: "undated" }),
+      task({ id: "parked", status: "Backlog", dueAt: new Date("2026-06-03T00:00:00Z") }),
+      task({ id: "done-undated", status: "Done", completedAt: new Date("2026-06-02T10:00:00Z") }),
+    ]);
+    const data = JSON.parse(await readProjectBoardResource("p1"));
+    expect(data.anchor).toBe("Monday");
+    expect(data.sprints[0]).toMatchObject({ label: "Sprint 1", startsOn: "2026-06-01", endsOn: "2026-06-07", dueDefault: "2026-06-07" });
+    expect(data.sprints[0].tasks.Todo.map((c: { id: string }) => c.id)).toEqual(["legacy"]);
+    expect(data.sprints[1].startsOn).toBe("2026-06-08");
+    expect(data.sprints[1].tasks.Todo[0]).toMatchObject({
+      id: "stored",
+      sprintStartsOn: "2026-06-08",
+      carryCount: 2,
+      dueAtDefault: true,
+    });
+    expect(data.backlog.tasks.Todo.map((c: { id: string }) => c.id)).toEqual(["undated"]);
+    expect(data.backlog.tasks.Backlog.map((c: { id: string }) => c.id)).toEqual(["parked"]);
+    expect(data.backlog.tasks.Done[0].completedAt).toBe("2026-06-02T10:00:00.000Z");
+    expect(data.backlog.openCount).toBe(2);
+  });
+
+  it("flags exactly one sprint as current", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-06-10T16:00:00Z"));
+    try {
+      board();
+      mockPrisma.task.findMany.mockResolvedValue([]);
+      const data = JSON.parse(await readProjectBoardResource("p1"));
+      expect(data.sprints.filter((s: { current: boolean }) => s.current).map((s: { number: number }) => s.number)).toEqual([2]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("puts every task in the backlog list when the board has no sprints", async () => {
+    board({ sprintAnchor: "None" });
+    mockPrisma.task.findMany.mockResolvedValue([
+      task({ id: "a", sprintStartsOn: new Date("2026-06-08T00:00:00Z") }),
+      task({ id: "b", dueAt: new Date("2026-06-03T00:00:00Z") }),
+    ]);
+    const data = JSON.parse(await readProjectBoardResource("p1"));
+    expect(data.sprints).toEqual([]);
+    expect(data.backlog.tasks.Todo.map((c: { id: string }) => c.id)).toEqual(["a", "b"]);
+  });
+
+  it("keeps the Core board from callers who are not Core", async () => {
+    board({ kind: "CoreBoard", projectTerms: [] });
+    mockPrisma.term.findMany.mockResolvedValue([]);
+    mockPrisma.task.findMany.mockResolvedValue([]);
+    vi.mocked(isCore).mockResolvedValue(false);
+    await expect(readProjectBoardResource("p1", "u1")).rejects.toMatchObject({ status: 403 });
+    vi.mocked(isCore).mockResolvedValue(true);
+    await expect(readProjectBoardResource("p1", "u1")).resolves.toContain("Alpha");
   });
 
   it("leaves archived tasks off the board", async () => {
-    mockPrisma.project.findUnique.mockResolvedValue({
-      id: "p1",
-      name: "Alpha",
-      status: "Active",
-      projectTerms: [],
-    });
+    board({ projectTerms: [] });
     mockPrisma.task.findMany.mockResolvedValue([]);
-    mockPrisma.task.count.mockResolvedValue(0);
     await readProjectBoardResource("p1");
     expect(mockPrisma.task.findMany.mock.calls[0][0].where).toEqual({
       projectId: "p1",
