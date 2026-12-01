@@ -22,8 +22,7 @@ When Core hasn't opened anything for the term, the section says nothing is open 
 
 Tiles for things you can do at any point:
 
-- **File an expense** opens [Expenses](/expenses), and notes how many approved expenses are not paid back yet.
-- **Staff cards you can use** lists the cards you can file on. It only shows if you can use one.
+- **File an expense** opens [Expenses](/expenses). It notes how many approved expenses are not paid back yet, or, when none are waiting, the staff cards you can file on.
 - **Refer a partner** opens [Refer a partner](/refer).
 - **Send feedback** opens the DALI OS feedback page.
 - **Your certificates** and **Signed documents** show once you have at least one.

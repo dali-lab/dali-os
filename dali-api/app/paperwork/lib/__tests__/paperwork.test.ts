@@ -146,12 +146,18 @@ describe("anytime", () => {
     ]);
   });
 
-  it("lists the staff cards a member can file on, right after expenses", () => {
+  it("lists the staff cards a member can file on in the expense tile, not a tile of their own", () => {
     const tiles = buildPaperwork(base({ fileableCards: [{ nickname: "Design", last4: "4242" }, { nickname: "Events", last4: "1111" }] })).anytime;
-    expect(tiles[1]).toEqual({ id: "cards", title: "Staff cards you can use", detail: "Design ··4242, Events ··1111", href: "/expenses" });
+    expect(tiles.map((t) => t.id)).toEqual(["expense", "refer", "feedback"]);
+    expect(tiles[0]).toEqual({ id: "expense", title: "File an expense", detail: "Design ··4242, Events ··1111", href: "/expenses" });
   });
 
-  it("hides expense tiles, staff cards included, while expenses are off", () => {
+  it("shows the unpaid count over the staff cards", () => {
+    const tiles = buildPaperwork(base({ unpaidExpenseCount: 1, fileableCards: [{ nickname: "Design", last4: "4242" }] })).anytime;
+    expect(tiles[0].detail).toBe("1 not paid back yet");
+  });
+
+  it("hides the expense tile while expenses are off, even with staff cards", () => {
     const tiles = buildPaperwork(base({ expensesEnabled: false, fileableCards: [{ nickname: "Design", last4: "4242" }] })).anytime;
     expect(tiles.map((t) => t.id)).toEqual(["refer", "feedback"]);
   });
