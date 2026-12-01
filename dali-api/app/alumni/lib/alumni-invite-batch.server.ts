@@ -96,6 +96,7 @@ export type AlumInviteRow = { createdAt: Date; usedAt: Date | null; expiresAt: D
 export type AlumRecord = LaunchCandidate & {
   lastName: string;
   classYear: number | null;
+  currentLocationCity?: string | null;
   alumniOnboardedAt: Date | null;
   lastActiveAt: Date | null;
   invites: AlumInviteRow[];
@@ -114,6 +115,7 @@ export async function loadAlumni(opts: { userIds?: readonly string[]; now?: Date
       daliEmail: true,
       personalEmail: true,
       classYear: true,
+      currentLocationCity: true,
       alumniOnboardedAt: true,
       lastActiveAt: true,
       alumniInvites: {

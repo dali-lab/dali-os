@@ -272,32 +272,72 @@ describe("createTask on the Education board", () => {
 });
 
 describe("createTask on the alumni outreach board", () => {
+  const card = { ...base, title: "", storyId: "s1", alumId: "a1" };
+
   beforeEach(() => {
     db.project.findUnique.mockResolvedValue({ id: "p1", repoUrls: [], kind: "AlumniOutreach" } as never);
+    db.userStory.findUnique.mockResolvedValue({ title: "Panelist", epicId: "e1", epic: { projectId: "p1" } } as never);
+    db.user.findUnique.mockResolvedValue({ firstName: "Ada", lastName: "Lovelace", membershipStatus: "Alumni" } as never);
   });
 
   it("defaults to Todo, never Backlog, when no status or deadline is given", async () => {
-    const out = await createTask(base);
+    const out = await createTask(card);
     expect(out.status).toBe("Todo");
     expect(data()).toMatchObject({ status: "Todo", dueAt: null });
   });
 
+  it("titles the card with the alum name and role and stores alumId", async () => {
+    await createTask(card);
+    expect(data()).toMatchObject({ title: "Ada Lovelace · Panelist", alumId: "a1", storyId: "s1", epicId: "e1" });
+  });
+
+  it("requires an alum and a role", async () => {
+    await expect(createTask({ ...card, alumId: null })).rejects.toMatchObject({ status: 400, message: "Choose an alum" });
+    await expect(createTask({ ...card, storyId: null })).rejects.toMatchObject({ status: 400, message: "Choose a role" });
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("rejects a user who is not an alum", async () => {
+    db.user.findUnique.mockResolvedValue({ firstName: "Grace", lastName: "Hopper", membershipStatus: "Member" } as never);
+    await expect(createTask(card)).rejects.toMatchObject({ status: 400, message: "Alum not found" });
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("explains a duplicate open card for the same alum and role", async () => {
+    db.$transaction.mockRejectedValue(Object.assign(new Error("unique"), { code: "P2002" }));
+    await expect(createTask(card)).rejects.toMatchObject({
+      status: 400,
+      message: "That alum already has an open card for this role",
+    });
+  });
+
   it("rejects Backlog without writing", async () => {
-    await expect(createTask({ ...base, status: "Backlog" })).rejects.toMatchObject({ status: 400 });
+    await expect(createTask({ ...card, status: "Backlog" })).rejects.toMatchObject({ status: 400 });
     expect(create).not.toHaveBeenCalled();
   });
 
   it("skips the default deadline fill even with product tracking on", async () => {
     vi.mocked(isProductTrackingOn).mockResolvedValue(true);
     vi.mocked(loadBoardSprintContext).mockResolvedValue(sprintContext({ anchor: "Monday", kind: "AlumniOutreach" }));
-    await createTask({ ...base, status: "Todo" });
+    await createTask({ ...card, status: "Todo" });
     expect(data()).toMatchObject({ dueAt: null, dueAtDefault: false });
   });
 
   it("keeps an explicit deadline", async () => {
     const dueAt = new Date("2026-12-01");
-    await createTask({ ...base, dueAt });
+    await createTask({ ...card, dueAt });
     expect(data()).toMatchObject({ status: "Todo", dueAt });
+  });
+});
+
+describe("createTask alumId outside the outreach board", () => {
+  it("rejects an alum on a standard board", async () => {
+    await expect(createTask({ ...base, alumId: "a1" })).rejects.toMatchObject({ status: 400 });
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("still requires a title", async () => {
+    await expect(createTask({ ...base, title: "  " })).rejects.toMatchObject({ status: 400, message: "Title is required" });
   });
 });
 

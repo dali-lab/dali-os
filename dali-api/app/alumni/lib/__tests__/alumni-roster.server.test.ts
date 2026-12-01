@@ -55,6 +55,11 @@ describe("buildRosterRow", () => {
     });
   });
 
+  it("carries the alum's current city", () => {
+    expect(buildRosterRow(alum({ currentLocationCity: "Boston" })).city).toBe("Boston");
+    expect(buildRosterRow(alum()).city).toBeNull();
+  });
+
   it("flags an alum whose only address is a Dartmouth one", () => {
     const row = buildRosterRow(alum({ personalEmail: null }));
     expect(row.contactEmail).toBe("ada@dali.dartmouth.edu");

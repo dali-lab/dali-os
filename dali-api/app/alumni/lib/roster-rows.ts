@@ -4,6 +4,7 @@ export type RosterRow = {
   id: string;
   name: string;
   classYear: number | null;
+  city: string | null;
   stage: RosterStage;
   contactEmail: string | null;
   dartmouthOnly: boolean;

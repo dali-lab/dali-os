@@ -1,4 +1,6 @@
 import { prisma } from "~/lib/db.server";
+import { fullName } from "~/lib/display";
+import { outreachTitle } from "~/alumni/lib/outreach-model";
 import type { Priority } from "~/generated/prisma/client";
 import { isTaskStatus, type TaskStatus } from "./task-board";
 import { boardPolicy, rejectedStatusMessage } from "./board-policy";
@@ -40,6 +42,7 @@ export type CreateTaskArgs = {
   sourceRecordingId?: string | null;
   sprintStartsOn?: Date | null;
   offeringId?: string | null;
+  alumId?: string | null;
   request?: Request;
 };
 
@@ -51,8 +54,7 @@ export async function createTask(a: CreateTaskArgs): Promise<{
   dueAtDefault: boolean;
   sprintStartsOn: Date | null;
 }> {
-  const title = a.title.trim();
-  if (!title) throw new TaskCreateError("Title is required", 400);
+  let title = a.title.trim();
 
   const project = await prisma.project.findUnique({
     where: { id: a.projectId },
@@ -60,6 +62,8 @@ export async function createTask(a: CreateTaskArgs): Promise<{
   });
   if (!project) throw new TaskCreateError("Project not found", 404);
   const policy = boardPolicy(project.kind);
+  if (!policy.requiresAlum && !title) throw new TaskCreateError("Title is required", 400);
+  if (!policy.requiresAlum && a.alumId) throw new TaskCreateError("Alumni can only be added on the outreach board", 400);
 
   const status = a.status ?? policy.createStatus ?? (a.dueAt ? "Todo" : "Backlog");
   if (!isTaskStatus(status)) throw new TaskCreateError("Invalid status", 400);
@@ -83,6 +87,20 @@ export async function createTask(a: CreateTaskArgs): Promise<{
     if (!epic || epic.projectId !== a.projectId) {
       throw new TaskCreateError("Epic is not part of this project", 400);
     }
+  }
+
+  if (policy.requiresAlum) {
+    if (!a.alumId) throw new TaskCreateError("Choose an alum", 400);
+    if (!storyId) throw new TaskCreateError("Choose a role", 400);
+    const [alum, role] = await Promise.all([
+      prisma.user.findUnique({
+        where: { id: a.alumId },
+        select: { firstName: true, lastName: true, membershipStatus: true },
+      }),
+      prisma.userStory.findUnique({ where: { id: storyId }, select: { title: true } }),
+    ]);
+    if (!alum || alum.membershipStatus !== "Alumni") throw new TaskCreateError("Alum not found", 400);
+    title = outreachTitle(fullName(alum), role?.title ?? "");
   }
 
   if (a.offeringId) {
@@ -131,7 +149,8 @@ export async function createTask(a: CreateTaskArgs): Promise<{
   const description = a.description?.trim() || null;
   const assigneeUserIds = a.assigneeUserIds ?? [];
 
-  const task = await prisma.$transaction(async (tx) => {
+  const task = await prisma
+    .$transaction(async (tx) => {
     const created = await tx.task.create({
       data: {
         projectId: a.projectId,
@@ -150,6 +169,7 @@ export async function createTask(a: CreateTaskArgs): Promise<{
         ...(a.domainId ? { domainId: a.domainId } : {}),
         ...(a.offeringId ? { offeringId: a.offeringId } : {}),
         ...(a.sourceRecordingId ? { sourceRecordingId: a.sourceRecordingId } : {}),
+        ...(a.alumId ? { alumId: a.alumId } : {}),
       },
       select: { id: true },
     });
@@ -160,7 +180,13 @@ export async function createTask(a: CreateTaskArgs): Promise<{
       });
     }
     return created;
-  });
+    })
+    .catch((err: unknown) => {
+      if ((err as { code?: string } | null)?.code === "P2002" && a.alumId) {
+        throw new TaskCreateError("That alum already has an open card for this role", 400);
+      }
+      throw err;
+    });
 
   if (githubRepo) {
     void createIssueForTask(task.id, githubRepo).catch((err) =>

@@ -28,6 +28,7 @@ export type BoardPolicy = {
   sprints: boolean;
   autoArchive: "after-terminal" | "after-initiative-end";
   allowToBacklog: boolean;
+  requiresAlum: boolean;
   views: readonly PolicyView[];
   milestoneBanner: boolean;
   githubMirror: boolean;
@@ -50,6 +51,7 @@ const STANDARD: Omit<BoardPolicy, "kind" | "statusLabels"> = {
   sprints: true,
   autoArchive: "after-terminal",
   allowToBacklog: true,
+  requiresAlum: false,
   views: ["board", "list", "timeline"],
   milestoneBanner: true,
   githubMirror: true,
@@ -93,6 +95,7 @@ const OVERRIDES: Record<PolicyKind, Partial<Omit<BoardPolicy, "kind" | "statusLa
     sprints: false,
     autoArchive: "after-initiative-end",
     allowToBacklog: false,
+    requiresAlum: true,
     views: ["board", "list"],
     milestoneBanner: false,
     githubMirror: false,

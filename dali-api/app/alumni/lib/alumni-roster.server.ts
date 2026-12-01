@@ -17,6 +17,7 @@ export function buildRosterRow(a: AlumRecord): RosterRow {
     id: a.id,
     name: fullName(a),
     classYear: a.classYear,
+    city: a.currentLocationCity ?? null,
     stage: a.stage,
     contactEmail,
     dartmouthOnly: isDartmouthAddress(contactEmail),

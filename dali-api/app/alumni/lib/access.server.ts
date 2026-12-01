@@ -5,7 +5,7 @@ import { getUserRoles } from "~/lib/roles";
 import { isFeatureEnabled } from "~/lib/feature-flags.server";
 
 export type AlumniGate =
-  | { ok: true; userId: string; isAdmin: boolean }
+  | { ok: true; userId: string; userName: string; isAdmin: boolean }
   | { ok: false; kind: "login" | "forbidden" };
 
 export async function gateAlumniOutreach(request: Request): Promise<AlumniGate> {
@@ -15,7 +15,12 @@ export async function gateAlumniOutreach(request: Request): Promise<AlumniGate> 
   if (!roles.isCore || !(await isFeatureEnabled("alumni-outreach", auth.user.sub, roles, request))) {
     return { ok: false, kind: "forbidden" };
   }
-  return { ok: true, userId: auth.user.sub, isAdmin: roles.isAdmin };
+  return {
+    ok: true,
+    userId: auth.user.sub,
+    userName: [auth.user.firstName, auth.user.lastName].filter(Boolean).join(" ") || auth.user.email,
+    isAdmin: roles.isAdmin,
+  };
 }
 
 export function gateResponse(request: Request, gate: Extract<AlumniGate, { ok: false }>): Response {
