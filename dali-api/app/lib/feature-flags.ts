@@ -143,6 +143,12 @@ export const FEATURE_FLAGS = [
     description:
       "The Taskboard tab under Education for Core: plan tasks and milestones by year, term and week, with unfinished tasks rolling into the current week. Ships off.",
   },
+  {
+    key: "booking-links",
+    label: "Booking links",
+    description:
+      "Shareable pages where anyone, with or without an account, can book time on a member's calendar. Members make and manage them under Calendar, and guests book from /book. Ships off.",
+  },
 ] as const satisfies readonly FeatureFlagDef[];
 
 export type FeatureFlagKey = (typeof FEATURE_FLAGS)[number]["key"];
