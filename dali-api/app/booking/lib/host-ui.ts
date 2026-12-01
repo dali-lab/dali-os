@@ -1,4 +1,5 @@
 import { slugify, SLUG_MIN } from "~/booking/lib/slug";
+import { getZonedYMD } from "~/lib/timezone";
 import { DURATION_STEP, MAX_DURATION } from "~/booking/lib/types";
 import type {
   BookingAudienceName,
@@ -73,10 +74,35 @@ export function joinList(items: string[]): string {
 
 const DAY_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const DAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
+export const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
 export const DAY_OPTIONS = DAY_ORDER.map((d) => ({
   value: String(d),
-  label: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][d],
+  label: DAY_NAMES[d],
 }));
+
+export function mergeWindows(windows: BookingWindow[]): BookingWindow[] {
+  const sorted = windows
+    .filter((w) => w.endMinute > w.startMinute)
+    .sort((a, b) => a.dayOfWeek - b.dayOfWeek || a.startMinute - b.startMinute);
+  const out: BookingWindow[] = [];
+  for (const w of sorted) {
+    const last = out[out.length - 1];
+    if (last && last.dayOfWeek === w.dayOfWeek && w.startMinute <= last.endMinute) {
+      last.endMinute = Math.max(last.endMinute, w.endMinute);
+    } else {
+      out.push({ ...w });
+    }
+  }
+  return out;
+}
+
+export function nextWeekStartIso(now: Date, timezone: string): string {
+  const { year, month, day } = getZonedYMD(now, timezone);
+  const today = Date.UTC(year, month - 1, day);
+  const daysToSunday = 7 - new Date(today).getUTCDay();
+  return new Date(today + daysToSunday * 86_400_000).toISOString();
+}
 
 export function minuteLabel(minute: number): string {
   const h = Math.floor(minute / 60) % 24;
