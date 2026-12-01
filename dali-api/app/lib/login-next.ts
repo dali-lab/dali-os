@@ -20,6 +20,10 @@ export function pickSafeLoginNext(
   return isSafeLoginNext(raw) ? raw : null;
 }
 
+export function loginLandingUrl(next: string | null): string {
+  return next ? `/login?next=${encodeURIComponent(next)}` : "/login";
+}
+
 /** Redirect unauthenticated visitors to /login, preserving the current URL. */
 export function redirectToLogin(request: Request): Response {
   const url = new URL(request.url);

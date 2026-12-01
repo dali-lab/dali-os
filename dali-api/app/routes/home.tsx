@@ -4,6 +4,7 @@ import { Bell, SquareCheck } from "lucide-react";
 import { requireLabViewer } from "~/lib/lab-viewer.server";
 import { listMyProjectTasks, listOpenTasks } from "~/lib/tasks.server";
 import { loadShellUser } from "~/lib/shell-user.server";
+import { loadLabProgress, savedOnboardingStep } from "~/alumni/lib/alumni-onboarding.server";
 import { isBirthdayToday } from "~/members/lib/warmth";
 import { timed } from "~/lib/server-timing";
 import { prisma } from "~/lib/db.server";
@@ -57,6 +58,8 @@ export async function loader({ request }: Route.LoaderArgs) {
     ),
   ]);
 
+  const alumniProfile = alumniHome && me && !me.alumniOnboardedAt ? await loadAlumniProfile(auth.user.sub, me.alumniOnboardingStep) : null;
+
   const __loaderTotal = performance.now() - __loaderStart;
   if (__loaderTotal >= 400) console.log(`[perf-total] home loader ${__loaderTotal.toFixed(0)}ms`);
 
@@ -81,6 +84,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     tasks,
     birthdays,
     alumniHome,
+    alumniProfile,
     timeline,
     tz,
     now: Date.now(),
@@ -111,6 +115,12 @@ async function loadTimeline(
           }
         : null,
   };
+}
+
+async function loadAlumniProfile(userId: string, rawStep: string | null) {
+  const step = savedOnboardingStep(rawStep);
+  if (step !== "lab") return { step };
+  return { step, ...(await loadLabProgress(userId)) };
 }
 
 async function showsAlumniHome(userId: string, request: Request): Promise<boolean> {

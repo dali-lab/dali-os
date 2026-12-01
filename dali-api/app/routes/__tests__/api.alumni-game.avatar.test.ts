@@ -70,4 +70,18 @@ describe("POST /api/alumni-game/avatar", () => {
       update: config,
     });
   });
+
+  it("puts someone with no saved step on the lab path, and leaves a saved step alone", async () => {
+    db.user.updateMany.mockResolvedValue({ count: 1 } as never);
+    await post(config);
+    expect(db.user.updateMany).toHaveBeenCalledWith({
+      where: { id: "u1", alumniOnboardingStep: null, alumniOnboardedAt: null },
+      data: { alumniOnboardingStep: "lab" },
+    });
+  });
+
+  it("does not touch the step when the avatar is invalid", async () => {
+    await post({ ...config, hairstyle: "mohawk" });
+    expect(db.user.updateMany).not.toHaveBeenCalled();
+  });
 });

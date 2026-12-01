@@ -1,6 +1,7 @@
 import type { Route } from "./+types/api.alumni-game.avatar";
 import { prisma } from "~/lib/db.server";
 import { requireMemberSession } from "~/lib/auth";
+import { markLabStepIfUnset } from "~/alumni/lib/alumni-onboarding.server";
 import { isAvatarConfig } from "~/components/alumni-game/pixel-avatar";
 
 export async function action({ request }: Route.ActionArgs) {
@@ -27,5 +28,6 @@ export async function action({ request }: Route.ActionArgs) {
     create: { userId, ...data },
     update: data,
   });
+  await markLabStepIfUnset(userId);
   return Response.json({ ok: true });
 }

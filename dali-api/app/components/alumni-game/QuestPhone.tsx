@@ -53,7 +53,6 @@ export function QuestPhone({
   onClose: () => void;
 }) {
   const [profile, setProfile] = useState(initialProfile);
-  const [skipped, setSkipped] = useState<QuestFieldKey[]>([]);
   const [asking, setAsking] = useState<QuestFieldKey | null>(null);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
@@ -63,8 +62,8 @@ export function QuestPhone({
   const percent = questPercent(profile);
   const tim = (text: string) => appendMessages([{ from: "tim", text }]);
 
-  const askNext = (p: QuestProfile, skip: QuestFieldKey[], silent = false) => {
-    const next = nextQuestField(p, skip);
+  const askNext = (p: QuestProfile, silent = false) => {
+    const next = nextQuestField(p);
     setAsking(next?.key ?? null);
     if (silent) return;
     if (next) {
@@ -81,7 +80,7 @@ export function QuestPhone({
     started.current = true;
     if (messages.length > 0) {
       // Picking up where we left off: the transcript already says it all.
-      setAsking(nextQuestField(initialProfile, [])?.key ?? null);
+      setAsking(nextQuestField(initialProfile)?.key ?? null);
       return;
     }
     // Accepted before transcripts existed: greet locally.
@@ -90,7 +89,7 @@ export function QuestPhone({
       return;
     }
     tim("so glad we're catching up!  let's get your profile filled in");
-    askNext(initialProfile, []);
+    askNext(initialProfile);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [accepted]);
 
@@ -107,7 +106,7 @@ export function QuestPhone({
       return;
     }
     if (res.messages) appendMessages(res.messages);
-    if (res.profile) setAsking(nextQuestField(res.profile, [])?.key ?? null);
+    if (res.profile) setAsking(nextQuestField(res.profile)?.key ?? null);
     started.current = true;
     onAccepted();
   }
@@ -123,7 +122,6 @@ export function QuestPhone({
       intent: "answer",
       field: field.key,
       value,
-      skipped,
       history: [...messages.slice(-10), { from: "you", text: value }],
     });
     setBusy(false);
@@ -135,21 +133,27 @@ export function QuestPhone({
     onProfileChange(res.profile);
     if (res.say) {
       tim(res.say);
-      askNext(res.profile, skipped, true);
+      askNext(res.profile, true);
     } else {
-      askNext(res.profile, skipped);
+      askNext(res.profile);
     }
   }
 
-  function skip() {
+  async function skip() {
     if (!asking || busy) return;
     if (QUEST_FIELDS.find((f) => f.key === asking)?.required) return;
-    const nextSkipped = [...skipped, asking];
-    setSkipped(nextSkipped);
     appendMessages([{ from: "you", text: "Skip that one" }]);
-    tim("no worries!");
-    askNext(profile, nextSkipped);
-    if (!nextQuestField(profile, nextSkipped)) void postQuest({ intent: "finish", skipped: nextSkipped });
+    setBusy(true);
+    const res = await postQuest({ intent: "skip", field: asking });
+    setBusy(false);
+    if (res.error || !res.profile) {
+      tim(res.error ?? "hmm that didn't go through, try again?");
+      return;
+    }
+    setProfile(res.profile);
+    onProfileChange(res.profile);
+    if (res.say) tim(res.say);
+    askNext(res.profile, true);
   }
 
   return (

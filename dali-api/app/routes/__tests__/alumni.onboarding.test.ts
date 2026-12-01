@@ -2,11 +2,18 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
-vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn(() => new Response(null, { status: 302 })) }));
+vi.mock("~/lib/login-next", async (orig) => ({
+  ...(await orig<typeof import("~/lib/login-next")>()),
+  redirectToLogin: vi.fn(() => new Response(null, { status: 302 })),
+}));
 vi.mock("~/lib/roles", () => ({ getUserRoles: vi.fn() }));
 vi.mock("~/lib/read-only-roles.server", () => ({ readOnlyRoles: vi.fn() }));
 vi.mock("~/alumni/lib/alumni-onboarding.server", () => ({
   loadOnboarding: vi.fn(),
+  loadOnboardingProgress: vi.fn(),
+  advanceOnboardingStep: vi.fn(),
+  choosePath: vi.fn(),
+  backToStart: vi.fn(),
   finishOnboarding: vi.fn(),
   saveAbout: vi.fn(),
   saveBasedIn: vi.fn(),
@@ -47,8 +54,12 @@ import { readOnlyRoles } from "~/lib/read-only-roles.server";
 import { BadRequestError } from "~/lib/http-error";
 import { listContactEmailOptions, runContactEmailIntent } from "~/members/lib/contact-email.server";
 import {
+  advanceOnboardingStep,
+  backToStart,
+  choosePath,
   finishOnboarding,
   loadOnboarding,
+  loadOnboardingProgress,
   saveAbout,
   saveBasedIn,
   saveHometown,
@@ -60,7 +71,8 @@ import { ProfileValidationError } from "~/members/lib/profile-update.server";
 import { action, loader } from "../alumni.onboarding";
 
 const request = () => new Request("https://os.example/alumni/onboarding");
-const runLoader = () => loader({ request: request() } as never) as Promise<Response | Record<string, unknown>>;
+const runLoader = (url = "https://os.example/alumni/onboarding") =>
+  loader({ request: new Request(url) } as never) as Promise<Response | Record<string, unknown>>;
 
 const post = (fields: Record<string, string>) =>
   action({
@@ -78,6 +90,7 @@ beforeEach(() => {
   vi.mocked(loadOnboarding).mockResolvedValue({ firstName: "Ada" } as never);
   vi.mocked(listContactEmailOptions).mockResolvedValue({ options: [], preselected: null });
   vi.mocked(runContactEmailIntent).mockResolvedValue(null);
+  vi.mocked(loadOnboardingProgress).mockResolvedValue({ step: null, labAnswered: 0, labTotal: 18 });
 });
 
 describe("loader", () => {
@@ -98,8 +111,19 @@ describe("loader", () => {
   it("returns the profile data with the contact email options", async () => {
     const contactEmail = { options: [{ address: "ada@example.com", proven: true, current: true }], preselected: "ada@example.com" };
     vi.mocked(listContactEmailOptions).mockResolvedValue(contactEmail);
-    expect(await runLoader()).toEqual({ firstName: "Ada", contactEmail });
+    expect(await runLoader()).toEqual({ firstName: "Ada", contactEmail, step: null, labAnswered: 0, labTotal: 18, next: null });
     expect(listContactEmailOptions).toHaveBeenCalledWith("u1");
+  });
+
+  it("returns the saved step and lab progress so the screens can seed from them", async () => {
+    vi.mocked(loadOnboardingProgress).mockResolvedValue({ step: "about", labAnswered: 7, labTotal: 18 });
+    expect(await runLoader()).toMatchObject({ step: "about", labAnswered: 7, labTotal: 18 });
+  });
+
+  it("passes a safe next through and drops an unsafe one", async () => {
+    expect(await runLoader("https://os.example/alumni/onboarding?next=%2Fprojects")).toMatchObject({ next: "/projects" });
+    expect(await runLoader("https://os.example/alumni/onboarding?next=%2F%2Fevil.example")).toMatchObject({ next: null });
+    expect(await runLoader("https://os.example/alumni/onboarding?next=https%3A%2F%2Fevil.example")).toMatchObject({ next: null });
   });
 });
 
@@ -125,6 +149,61 @@ describe("action", () => {
     expect(bad.status).toBe(400);
     expect(await bad.json()).toEqual({ error: "That code didn't match." });
     expect(finishOnboarding).not.toHaveBeenCalled();
+  });
+
+  it("advances to details when the email is switched or unchanged, and holds at email on code_sent", async () => {
+    vi.mocked(runContactEmailIntent).mockResolvedValue({ ok: true, status: "code_sent", address: "ada@example.com" });
+    await post({ intent: "choose-contact-email", address: "ada@example.com" });
+    expect(advanceOnboardingStep).not.toHaveBeenCalled();
+
+    vi.mocked(runContactEmailIntent).mockResolvedValue({ ok: true, status: "unchanged" });
+    await post({ intent: "choose-contact-email", address: "ada@example.com" });
+    expect(advanceOnboardingStep).toHaveBeenLastCalledWith("u1", "details");
+
+    vi.mocked(advanceOnboardingStep).mockClear();
+    vi.mocked(runContactEmailIntent).mockResolvedValue({ ok: true, status: "switched" });
+    await post({ intent: "confirm-contact-email", address: "ada@example.com", code: "123456" });
+    expect(advanceOnboardingStep).toHaveBeenCalledWith("u1", "details");
+  });
+
+  it("does not advance when the email intent fails", async () => {
+    vi.mocked(runContactEmailIntent).mockResolvedValue({ error: "That code didn't match." });
+    await post({ intent: "confirm-contact-email", address: "a@b.co", code: "1" });
+    expect(advanceOnboardingStep).not.toHaveBeenCalled();
+  });
+
+  it("records the path chosen on Two ways in and rejects anything else", async () => {
+    await post({ intent: "choose-path", path: "form" });
+    expect(choosePath).toHaveBeenLastCalledWith("u1", "form");
+    await post({ intent: "choose-path", path: "lab" });
+    expect(choosePath).toHaveBeenLastCalledWith("u1", "lab");
+    expect((await post({ intent: "choose-path", path: "other" })).status).toBe(400);
+    expect(choosePath).toHaveBeenCalledTimes(2);
+  });
+
+  it("clears the saved step on back-to-start", async () => {
+    await post({ intent: "back-to-start" });
+    expect(backToStart).toHaveBeenCalledWith("u1");
+  });
+
+  it("advance saves step 1 as reached, and save-about saves step 2 only on success", async () => {
+    await post({ intent: "advance" });
+    expect(advanceOnboardingStep).toHaveBeenLastCalledWith("u1", "about");
+    vi.mocked(advanceOnboardingStep).mockClear();
+
+    await post({ intent: "save-about" });
+    expect(advanceOnboardingStep).toHaveBeenCalledWith("u1", "openTo");
+
+    vi.mocked(advanceOnboardingStep).mockClear();
+    vi.mocked(saveAbout).mockRejectedValue(new ProfileValidationError("askMeAbout", "Pick up to 10 topics."));
+    await post({ intent: "save-about" });
+    expect(advanceOnboardingStep).not.toHaveBeenCalled();
+  });
+
+  it("finish never touches the saved step", async () => {
+    await post({ intent: "finish" });
+    expect(advanceOnboardingStep).not.toHaveBeenCalled();
+    expect(backToStart).not.toHaveBeenCalled();
   });
 
   it("rejects an unknown intent", async () => {

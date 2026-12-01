@@ -1,6 +1,12 @@
 import { AUTH_TILES, type AuthTile } from "~/components/auth/auth-tiles";
 
-export type AlumniInvite = "choice";
+export const FORM_STEPS = ["email", "details", "about", "openTo"] as const;
+export type FormStep = (typeof FORM_STEPS)[number];
+export type OnboardingStep = FormStep | "lab";
+
+export function isOnboardingStep(value: unknown): value is OnboardingStep {
+  return value === "lab" || (FORM_STEPS as readonly unknown[]).includes(value);
+}
 
 export const ONBOARDING_STEPS = 3;
 export const WALL_SIZE = 18;
