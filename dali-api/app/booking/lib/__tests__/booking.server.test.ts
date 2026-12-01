@@ -22,6 +22,10 @@ const p = vi.hoisted(() => {
 });
 vi.mock("~/lib/db.server", () => ({ prisma: p, Prisma: {} }));
 vi.mock("~/calendar/lib/google-calendar.server", () => ({ fetchBusyEvents: vi.fn() }));
+vi.mock("~/lib/s3.server", () => ({
+  isS3Configured: () => true,
+  getDownloadUrl: vi.fn(async (key: string) => `https://s3.example.com/${key}?signed`),
+}));
 vi.mock("~/calendar/lib/scheduled-meeting.server", () => ({
   createScheduledMeeting: vi.fn(),
   updateScheduledMeeting: vi.fn(),
@@ -556,6 +560,15 @@ describe("manage by token", () => {
     expect(await getManageView("raw-token", NOW)).toBeNull();
     p.booking.findUnique.mockResolvedValueOnce(null);
     expect(await getManageView("nope", NOW)).toBeNull();
+  });
+
+  it("shows the guest a signed host photo URL, not the stored key", async () => {
+    p.booking.findUnique.mockResolvedValueOnce(
+      confirmed({}, { owner: { ...owner, photoUrl: "uploads/avatars/u1/a.webp" } }),
+    );
+    expect((await getManageView("t", NOW))?.link.host.photoUrl).toBe(
+      "https://s3.example.com/uploads/avatars/u1/a.webp?signed",
+    );
   });
 
   it("stops reschedule on a paused link but keeps the view", async () => {

@@ -251,6 +251,38 @@ describe("first visit", () => {
     expect(bodyText()).toContain("link editor");
   });
 
+  it("sends one create however many times the button is clicked while it is in flight", async () => {
+    const fetchMock = mockFetch();
+    let respond!: (r: Response) => void;
+    fetchMock.fn.mockReturnValueOnce(new Promise<Response>((r) => (respond = r)));
+    await mount(data({ links: [] }));
+    const button = [...document.body.querySelectorAll<HTMLButtonElement>("button")].find(
+      (b) => b.textContent?.trim() === "Create a General meeting link",
+    )!;
+    act(() => {
+      button.click();
+      button.click();
+    });
+    await flush();
+    expect(button.disabled).toBe(true);
+    act(() => button.click());
+    expect(fetchMock.fn).toHaveBeenCalledTimes(1);
+    respond(new Response(JSON.stringify({ ok: true, link: link({ id: "l7" }) }), { status: 201 }));
+    await flush();
+    expect(bodyText()).toContain("link editor");
+  });
+
+  it("lets the member try again after a failed create", async () => {
+    const fetchMock = mockFetch();
+    fetchMock.reply(500, { error: "boom" });
+    fetchMock.reply(201, { ok: true, link: link({ id: "l7" }) });
+    await mount(data({ links: [] }));
+    await clickText(document.body, "Create a General meeting link");
+    await clickText(document.body, "Create a General meeting link");
+    expect(fetchMock.fn).toHaveBeenCalledTimes(2);
+    expect(bodyText()).toContain("link editor");
+  });
+
   it("stays on the page and says so when the link cannot be created", async () => {
     const fetchMock = mockFetch();
     fetchMock.reply(500, { error: "boom" });

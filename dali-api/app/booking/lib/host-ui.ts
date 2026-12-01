@@ -1,4 +1,5 @@
 import { slugify, SLUG_MIN } from "~/booking/lib/slug";
+import { DURATION_STEP, MAX_DURATION } from "~/booking/lib/types";
 import type {
   BookingAudienceName,
   BookingLinkKindName,
@@ -289,6 +290,12 @@ export function failureMessage(failure: FieldFailure): string {
   if (failure.field === "durations") return "Pick at least one length.";
   if (failure.field === "seats") return "Seats can be from 1 to 50.";
   return "Something in this link is not valid.";
+}
+
+export function parseCustomDuration(text: string): number | null {
+  if (!/^\d+$/.test(text.trim())) return null;
+  const n = Number(text.trim());
+  return n >= DURATION_STEP && n <= MAX_DURATION && n % DURATION_STEP === 0 ? n : null;
 }
 
 export function toggleDuration(durations: number[], value: number): number[] {

@@ -1,4 +1,7 @@
 export const BOOKING_DURATIONS = [15, 30, 45, 60, 90] as const;
+export const DURATION_STEP = 5;
+export const MAX_DURATION = 480;
+export const MAX_DURATIONS = 8;
 export const HOLD_TTL_MINUTES = 10;
 export const HOLD_TTL_SECONDS = HOLD_TTL_MINUTES * 60;
 export const CODE_LENGTH = 6;

@@ -1,9 +1,11 @@
 import { z } from "zod";
 import {
   AUDIENCES,
-  BOOKING_DURATIONS,
+  DURATION_STEP,
   LINK_KINDS,
   LOCATION_KINDS,
+  MAX_DURATION,
+  MAX_DURATIONS,
   MAX_NOTE_LENGTH,
   MAX_SEATS,
 } from "~/booking/lib/types";
@@ -21,14 +23,16 @@ const windowSchema = z
 const duration = z
   .number()
   .int()
-  .refine((n) => (BOOKING_DURATIONS as readonly number[]).includes(n), { message: "Pick a listed length." });
+  .min(DURATION_STEP)
+  .max(MAX_DURATION)
+  .refine((n) => n % DURATION_STEP === 0);
 
 export const hostLinkInputSchema = z.object({
   title: z.string().trim().min(1).max(120),
   slug: z.string().trim().toLowerCase().max(60).optional(),
   description: z.string().trim().max(2000).nullish(),
   kind: z.enum(LINK_KINDS).optional(),
-  durations: z.array(duration).min(1).max(BOOKING_DURATIONS.length).optional(),
+  durations: z.array(duration).min(1).max(MAX_DURATIONS).optional(),
   seats: z.number().int().min(1).max(MAX_SEATS).optional(),
   locationKind: z.enum(LOCATION_KINDS).optional(),
   locationText: z.string().trim().max(200).nullish(),

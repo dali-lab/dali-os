@@ -34,6 +34,7 @@ import {
   failureMessage,
   minuteToTime,
   openWeekdaysOf,
+  parseCustomDuration,
   previewMonth,
   timeToMinute,
   toggleDuration,
@@ -43,7 +44,10 @@ import {
 } from "~/booking/lib/host-ui";
 import {
   BOOKING_DURATIONS,
+  DURATION_STEP,
   LOCATION_KINDS,
+  MAX_DURATION,
+  MAX_DURATIONS,
   type BookingWindow,
   type HostLinkView,
 } from "~/booking/lib/types";
@@ -268,6 +272,22 @@ export function LinkEditor(props: LinkEditorProps) {
     setDraft((d) => ({ ...d, [key]: value }));
   };
 
+  const [customOpen, setCustomOpen] = useState(false);
+  const [customText, setCustomText] = useState("");
+  const [customError, setCustomError] = useState<string | null>(null);
+  const lengthChoices = [...new Set([...BOOKING_DURATIONS, ...draft.durations])].sort((a, b) => a - b);
+
+  function addCustomLength() {
+    const minutes = parseCustomDuration(customText);
+    if (minutes === null) return setCustomError(`Lengths can be ${DURATION_STEP} to ${MAX_DURATION} minutes, in steps of ${DURATION_STEP}.`);
+    if (!draft.durations.includes(minutes) && draft.durations.length >= MAX_DURATIONS) {
+      return setCustomError(`A link can offer up to ${MAX_DURATIONS} lengths.`);
+    }
+    if (!draft.durations.includes(minutes)) set("durations", toggleDuration(draft.durations, minutes));
+    setCustomText("");
+    setCustomOpen(false);
+  }
+
   const changes = link ? changedCount(draft, base) : 0;
   const upcoming = link?.upcomingCount ?? 0;
   const slug = effectiveSlug(draft);
@@ -428,12 +448,41 @@ export function LinkEditor(props: LinkEditorProps) {
           <div className="os-field-group">
             <span className="os-field-label">Lengths guests can pick</span>
             <div className="flex flex-wrap gap-2" role="group" aria-label="Lengths guests can pick">
-              {BOOKING_DURATIONS.map((m) => (
+              {lengthChoices.map((m) => (
                 <ToggleChip key={m} on={draft.durations.includes(m)} onToggle={() => set("durations", toggleDuration(draft.durations, m))}>
                   {m} min
                 </ToggleChip>
               ))}
+              <ToggleChip on={customOpen} onToggle={() => setCustomOpen((o) => !o)}>
+                Custom
+              </ToggleChip>
             </div>
+            {customOpen && (
+              <div className="flex items-end gap-2">
+                <div className="max-w-40">
+                  <FormField
+                    label="Minutes"
+                    inputMode="text"
+                    value={customText}
+                    onChange={(v) => {
+                      setCustomError(null);
+                      setCustomText(v);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        addCustomLength();
+                      }
+                    }}
+                    invalid={customError !== null}
+                  />
+                </div>
+                <Button variant="secondary" onClick={addCustomLength}>
+                  Add
+                </Button>
+              </div>
+            )}
+            {customError && <FieldError>{customError}</FieldError>}
             {errorFor("durations") && <FieldError>{errorFor("durations")}</FieldError>}
           </div>
           <div className="os-field-group">

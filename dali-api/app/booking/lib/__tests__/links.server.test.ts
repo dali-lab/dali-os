@@ -12,6 +12,10 @@ const p = vi.hoisted(() => ({
   user: { findUniqueOrThrow: vi.fn(), findFirst: vi.fn() },
 }));
 vi.mock("~/lib/db.server", () => ({ prisma: p, Prisma: {} }));
+vi.mock("~/lib/s3.server", () => ({
+  isS3Configured: () => true,
+  getDownloadUrl: vi.fn(async (key: string) => `https://s3.example.com/${key}?signed`),
+}));
 
 import {
   createLink,
@@ -287,6 +291,29 @@ describe("resolveLink", () => {
       expect.objectContaining({ where: { ownerId: "u1", listed: true, deletedAt: null, pausedAt: null } }),
     );
     expect(page?.links[0].host.name).toBe("Ada Lovelace");
+  });
+});
+
+describe("host photo", () => {
+  const uploaded = { ...owner, photoUrl: "uploads/avatars/u1/a.webp" };
+
+  it("gives guest pages a signed photo URL, not the stored key", async () => {
+    p.user.findFirst.mockResolvedValue(uploaded);
+    p.bookingLink.findFirst.mockResolvedValueOnce(row());
+    const r = await resolveLink("ada", "general");
+    expect(r.found && r.link.owner.photoUrl).toBe("https://s3.example.com/uploads/avatars/u1/a.webp?signed");
+    p.bookingLink.findMany.mockResolvedValue([row({ listed: true })]);
+    const page = await listPublicLinks("ada");
+    expect(page?.host.photoUrl).toBe("https://s3.example.com/uploads/avatars/u1/a.webp?signed");
+    expect(page?.links[0].host.photoUrl).toBe("https://s3.example.com/uploads/avatars/u1/a.webp?signed");
+  });
+
+  it("passes a pasted full URL through and leaves no photo as none", async () => {
+    p.user.findFirst.mockResolvedValue({ ...owner, photoUrl: "https://example.com/ada.png" });
+    p.bookingLink.findMany.mockResolvedValue([]);
+    expect((await listPublicLinks("ada"))?.host.photoUrl).toBe("https://example.com/ada.png");
+    p.user.findFirst.mockResolvedValue(owner);
+    expect((await listPublicLinks("ada"))?.host.photoUrl).toBeNull();
   });
 });
 
