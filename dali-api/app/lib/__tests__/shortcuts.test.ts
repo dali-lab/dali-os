@@ -9,6 +9,7 @@ import {
   isFavoriteShortcut,
   isAskShortcut,
   isFindShortcut,
+  isNewTaskShortcut,
   isToggleSidebarShortcut,
   isVersionHistoryShortcut,
   modKey,
@@ -254,5 +255,29 @@ describe("isAskShortcut", () => {
     ["an already handled press", { metaKey: true, defaultPrevented: true }],
   ])("ignores %s", (_label, over) => {
     expect(isAskShortcut({ ...key, ...over })).toBe(false);
+  });
+});
+
+describe("isNewTaskShortcut", () => {
+  const c = { ...base, key: "c" };
+  it("fires on a bare C outside editable surfaces", () => {
+    expect(isNewTaskShortcut(c)).toBe(true);
+    expect(isNewTaskShortcut({ ...c, key: "C" })).toBe(true);
+    expect(isNewTaskShortcut({ ...c, target: editable("<button></button>") })).toBe(true);
+  });
+  it("is ignored while typing in an input, textarea or editor", () => {
+    expect(isNewTaskShortcut({ ...c, target: editable("<input />") })).toBe(false);
+    expect(isNewTaskShortcut({ ...c, target: editable("<textarea></textarea>") })).toBe(false);
+    expect(isNewTaskShortcut({ ...c, target: editable('<div class="bn-editor"><p>x</p></div>').firstElementChild })).toBe(false);
+    expect(isNewTaskShortcut({ ...c, target: editable('<div contenteditable="true"></div>') })).toBe(false);
+  });
+  it("leaves copy, find and held keys alone", () => {
+    expect(isNewTaskShortcut({ ...c, metaKey: true })).toBe(false);
+    expect(isNewTaskShortcut({ ...c, ctrlKey: true })).toBe(false);
+    expect(isNewTaskShortcut({ ...c, altKey: true })).toBe(false);
+    expect(isNewTaskShortcut({ ...c, shiftKey: true })).toBe(false);
+    expect(isNewTaskShortcut({ ...c, repeat: true })).toBe(false);
+    expect(isNewTaskShortcut({ ...c, defaultPrevented: true })).toBe(false);
+    expect(isNewTaskShortcut({ ...base, key: "x" })).toBe(false);
   });
 });

@@ -658,6 +658,7 @@ export default [
   ),
 
   // Project task board
+  route("api/new-task/projects", "projects/routes/api.new-task.projects.ts"),
   route("api/projects/:id", "projects/routes/api.projects.$id.ts"),
   route("api/projects/:id/tasks", "projects/routes/api.projects.$id.tasks.ts"),
   route(

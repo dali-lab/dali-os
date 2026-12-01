@@ -3,6 +3,7 @@ import { ProgressProvider } from "./context";
 import { ProgressToolbar } from "./ProgressToolbar";
 import { SidePanelHost } from "./SidePanelHost";
 import { NewTaskProvider } from "./new-task";
+import { NewTaskDialog } from "./new-task/NewTaskDialog";
 import { useBoardFilters, useDisplayPrefs, useProgressView, useSidePanel, useSprintSelection } from "./hooks";
 import { useProgress } from "./context";
 import { applyFilters } from "./state";
@@ -34,6 +35,7 @@ function ProgressBody() {
           {view === "timeline" && <TimelineView openTask={openTask} />}
         </div>
         <SidePanelHost />
+        <NewTaskDialog />
       </div>
     </div>
   );

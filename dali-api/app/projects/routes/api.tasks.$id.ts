@@ -36,7 +36,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       status: true,
       dueAt: true,
       projectId: true,
-      project: { select: { name: true } },
+      project: { select: { name: true, kind: true } },
       assignees: {
         select: { user: { select: { id: true, firstName: true, lastName: true } } },
       },
@@ -58,6 +58,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       assignee: assignees[0] ? { name: assignees[0].name } : null,
       assignees,
       projectName: task.project.name,
+      projectId: task.projectId,
+      projectKind: task.project.kind,
       dueAt: task.dueAt ? task.dueAt.toISOString() : null,
     }),
   );
