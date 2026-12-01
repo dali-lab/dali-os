@@ -1,4 +1,4 @@
-import { linkArt, type ArtTile } from "~/booking/lib/link-art";
+import { linkArt, type ArtTile } from "~/lib/link-art";
 
 const PATHS = {
   square: (s: number) => <rect width={s} height={s} />,

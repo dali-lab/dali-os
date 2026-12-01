@@ -7,7 +7,7 @@ import { bookingCodeEmail } from "~/email/lib/auth-email";
 import { escapeAttr } from "~/email/lib/layout";
 import { htmlToPlainText } from "~/lib/email";
 import { notify } from "~/lib/notify.server";
-import { bookingPageUrl, manageUrlFor } from "~/booking/lib/urls.server";
+import { bookingPageUrl, manageUrlFor } from "~/lib/booking-urls.server";
 import { bookingDetail, bookingTimeText } from "~/booking/lib/format";
 import { HOLD_TTL_SECONDS } from "~/booking/lib/types";
 import { freshKey } from "~/lib/outbound-keys.server";

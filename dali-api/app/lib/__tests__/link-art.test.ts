@@ -7,7 +7,7 @@ import {
   hasAdjacentMatch,
   linkArt,
   tilesToSvg,
-} from "~/booking/lib/link-art";
+} from "~/lib/link-art";
 
 const seeds = Array.from({ length: 400 }, (_, i) => `link-${i}`);
 

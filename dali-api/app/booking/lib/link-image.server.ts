@@ -1,6 +1,6 @@
 import { renderHtmlToPng } from "~/lib/pdf/render.server";
 import { escapeAttr } from "~/email/lib/layout";
-import { ART_CELL, PANEL_ROWS, linkArt, tilesToSvg, type ArtTile } from "~/booking/lib/link-art";
+import { ART_CELL, PANEL_ROWS, linkArt, tilesToSvg, type ArtTile } from "~/lib/link-art";
 
 export type LinkImageKind = "preview" | "strip";
 

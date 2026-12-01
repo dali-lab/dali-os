@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
-import { BookingPopoverInfo } from "~/booking/components/BookingPopoverInfo";
+import { BookingPopoverInfo } from "~/calendar/components/BookingPopoverInfo";
 import type { EventBookingDTO } from "~/calendar/lib/types";
-import { bodyText, clickText, flush, mockFetch, mountPage } from "./harness";
+import { bodyText, clickText, flush, mockFetch, mountPage } from "~/booking/components/__tests__/harness";
 
 const booking: EventBookingDTO = {
   id: "b1",

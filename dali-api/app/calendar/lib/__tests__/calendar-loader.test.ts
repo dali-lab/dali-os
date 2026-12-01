@@ -26,7 +26,7 @@ vi.mock("~/lib/roles", () => ({
 }));
 vi.mock("~/lib/terms", () => ({ resolveTermFilter: vi.fn() }));
 vi.mock("~/lib/read-only-roles.server", () => ({ readOnlyRoles: vi.fn() }));
-vi.mock("~/booking/lib/sidebar.server", () => ({ loadSidebarBookingLinks: vi.fn(async () => undefined) }));
+vi.mock("~/calendar/lib/booking-links-sidebar.server", () => ({ loadSidebarBookingLinks: vi.fn(async () => undefined) }));
 vi.mock("~/calendar/lib/meeting-link.server", () => ({ meetingLinkRedirect: vi.fn(async () => null) }));
 vi.mock("~/calendar/lib/google-calendar.server", () => ({
   fetchCalendarEvents: vi.fn(),
@@ -41,7 +41,7 @@ import { resolveTermFilter } from "~/lib/terms";
 import { fetchCalendarEvents, getValidAccessTokenForLink, listCalendarsForLink } from "~/calendar/lib/google-calendar.server";
 import { invalidateExternalCache } from "~/calendar/lib/external-cache.server";
 import { loadCalendarData } from "~/calendar/lib/calendar-loader.server";
-import { loadSidebarBookingLinks } from "~/booking/lib/sidebar.server";
+import { loadSidebarBookingLinks } from "~/calendar/lib/booking-links-sidebar.server";
 
 const USER = "u1";
 const LINK = {

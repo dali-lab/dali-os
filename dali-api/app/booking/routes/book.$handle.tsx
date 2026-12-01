@@ -4,7 +4,7 @@ import { loadHostPage } from "~/booking/lib/guest-page.server";
 import { GuestNotFound } from "~/booking/components/guest/GuestNotFound";
 import { ArtTiles } from "~/booking/components/guest/ArtTiles";
 import { HostAvatar } from "~/booking/components/guest/GuestShell";
-import { linkArt } from "~/booking/lib/link-art";
+import { linkArt } from "~/lib/link-art";
 import { linkSummary } from "~/booking/lib/guest-time";
 
 export async function loader({ request, params }: Route.LoaderArgs) {

@@ -8,7 +8,7 @@ import {
   deleteLinkRequest,
   linkActionRequest,
 } from "~/booking/lib/host-client";
-import { copyText } from "~/booking/lib/clipboard";
+import { copyText } from "~/lib/clipboard";
 import { DEFAULT_GENERAL_LINK } from "~/booking/lib/host-ui";
 import type { HostLinkView } from "~/booking/lib/types";
 

@@ -7,7 +7,7 @@ import { Menu, MenuLinkItem, MenuSeparator } from "~/components/ui/floating";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import { formatInTimeZone } from "~/lib/timezone";
-import { LinkArtIcon, LinkArtPanel } from "~/booking/components/LinkArt";
+import { LinkArtIcon, LinkArtPanel } from "~/components/LinkArt";
 import { BOOKING_LINKS_PATH, editLinkPath, useLinkActions } from "~/booking/components/use-link-actions";
 import {
   AUDIENCE_LABEL,

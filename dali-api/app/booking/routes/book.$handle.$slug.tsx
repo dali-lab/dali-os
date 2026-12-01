@@ -1,7 +1,7 @@
 import { redirect, useLoaderData, useLocation } from "react-router";
 import type { Route } from "./+types/book.$handle.$slug";
 import { loadLinkPage } from "~/booking/lib/guest-page.server";
-import { bookingPageUrl } from "~/booking/lib/urls.server";
+import { bookingPageUrl } from "~/lib/booking-urls.server";
 import { BookingFlow } from "~/booking/components/guest/BookingFlow";
 import { UnavailablePage } from "~/booking/components/guest/Unavailable";
 import { GuestNotFound } from "~/booking/components/guest/GuestNotFound";

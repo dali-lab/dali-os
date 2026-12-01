@@ -1,5 +1,5 @@
 import { ChevronRight, Mail } from "lucide-react";
-import { linkArt } from "~/booking/lib/link-art";
+import { linkArt } from "~/lib/link-art";
 import type { HostContact } from "~/booking/lib/guest-types";
 import type { PublicLinkView } from "~/booking/lib/types";
 import { ArtTiles } from "./ArtTiles";

@@ -1,3 +1,4 @@
+import type { GuestViewer } from "~/booking/lib/guest-types";
 import type { ManageView, PublicLinkView, Slot } from "~/booking/lib/types";
 
 export const link: PublicLinkView = {
@@ -51,5 +52,5 @@ export function manageView(overrides: Partial<ManageView> = {}): ManageView {
   };
 }
 
-export const anonymous = { signedIn: false, isMember: false, name: null, email: null };
-export const member = { signedIn: true, isMember: true, name: "Katherine Johnson", email: "kj@example.edu" };
+export const anonymous: GuestViewer = { signedIn: false, isMember: false, name: null, email: null };
+export const member: GuestViewer = { signedIn: true, isMember: true, name: "Katherine Johnson", email: "kj@example.edu" };

@@ -1,6 +1,6 @@
 import { ArtTiles } from "./ArtTiles";
-import { linkArt } from "~/booking/lib/link-art";
-import { CORNER_SIZE } from "~/booking/lib/link-art";
+import { linkArt } from "~/lib/link-art";
+import { CORNER_SIZE } from "~/lib/link-art";
 
 export function GuestNotFound() {
   const art = linkArt("not-found");

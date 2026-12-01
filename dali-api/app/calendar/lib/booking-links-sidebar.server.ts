@@ -1,7 +1,7 @@
 import { prisma } from "~/lib/db.server";
 import { getUserRoles } from "~/lib/roles";
 import { isFeatureEnabled } from "~/lib/feature-flags.server";
-import { linkUrl } from "~/booking/lib/links.server";
+import { linkUrl } from "~/lib/booking-urls.server";
 
 export type SidebarBookingLink = {
   id: string;

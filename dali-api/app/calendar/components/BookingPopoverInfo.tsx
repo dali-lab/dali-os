@@ -2,9 +2,7 @@ import { Link, useRevalidator } from "react-router";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import { useFeatureFlag } from "~/components/FeatureFlags";
-import { LinkArtIcon } from "~/booking/components/LinkArt";
-import { editLinkPath } from "~/booking/components/use-link-actions";
-import { cancelBookingRequest } from "~/booking/lib/host-client";
+import { LinkArtIcon } from "~/components/LinkArt";
 import type { EventBookingDTO } from "~/calendar/lib/types";
 
 const eyebrow = "text-[11px] font-semibold uppercase tracking-widest text-os-grey";
@@ -54,7 +52,12 @@ export function BookingPopoverInfo({ bookings }: { bookings: EventBookingDTO[] |
       tone: "destructive",
     });
     if (note === null) return;
-    const result = await cancelBookingRequest(booking.id, note.trim() || null);
+    const result = await fetch(`/api/booking-links/bookings/${booking.id}/cancel`, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ note: note.trim() || null }),
+    });
     if (!result.ok) return toast.error("Couldn't cancel the booking. Try again.");
     toast.success("Booking cancelled.");
     revalidator.revalidate();
@@ -66,7 +69,7 @@ export function BookingPopoverInfo({ bookings }: { bookings: EventBookingDTO[] |
         <LinkArtIcon linkId={first.linkId} artSalt={first.artSalt} size={20} />
         <span>
           Booked through your{" "}
-          <Link to={editLinkPath(first.linkId)} className="font-semibold text-os-accent hover:underline">
+          <Link to={`/calendar/booking-links/${first.linkId}`} className="font-semibold text-os-accent hover:underline">
             {first.linkTitle}
           </Link>{" "}
           link

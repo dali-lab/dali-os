@@ -1,6 +1,6 @@
 import { prisma } from "~/lib/db.server";
 import { isUniqueViolation } from "~/lib/prisma-errors";
-import { getFrontendUrl } from "~/lib/app-env";
+import { linkUrl, ownerPath } from "~/lib/booking-urls.server";
 import { APPLICATION_TZ, pickUserTimezone } from "~/lib/timezone";
 import type { BookingLink } from "~/generated/prisma/client";
 import { nextFreeSlug, slugify, validateSlug, type SlugError } from "~/booking/lib/slug";
@@ -45,11 +45,9 @@ export type LinkWriteError =
 export type LinkWriteResult = { ok: true; link: HostLinkView } | { ok: false; failure: LinkWriteError };
 
 export const ownerName = (o: Pick<LinkOwner, "firstName" | "lastName">) => `${o.firstName} ${o.lastName}`.trim();
-export const ownerPath = (o: Pick<LinkOwner, "id" | "handle">) => o.handle ?? o.id;
 export const ownerReplyEmail = (o: Pick<LinkOwner, "email" | "daliEmail" | "dartmouthEmail">) =>
   o.daliEmail ?? o.dartmouthEmail ?? o.email ?? "";
-export const linkUrl = (owner: Pick<LinkOwner, "id" | "handle">, slug: string) =>
-  `${getFrontendUrl()}/book/${ownerPath(owner)}/${slug}`;
+export { linkUrl, ownerPath };
 
 export function toPublicLinkView(link: BookingLink, owner: LinkOwner): PublicLinkView {
   return {

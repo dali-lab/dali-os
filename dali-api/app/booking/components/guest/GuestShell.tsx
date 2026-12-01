@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Video, MapPin, Phone, CalendarDays } from "lucide-react";
 import { cn } from "~/lib/cn";
-import { CORNER_SIZE, PANEL_COLS, PANEL_ROWS, linkArt } from "~/booking/lib/link-art";
+import { CORNER_SIZE, PANEL_COLS, PANEL_ROWS, linkArt } from "~/lib/link-art";
 import { initials, whereText } from "~/booking/lib/guest-time";
 import type { PublicLinkView } from "~/booking/lib/types";
 import { ArtTiles } from "./ArtTiles";

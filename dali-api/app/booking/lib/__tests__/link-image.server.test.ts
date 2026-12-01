@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("~/lib/pdf/render.server", () => ({ renderHtmlToPng: vi.fn() }));
 
 import { renderHtmlToPng } from "~/lib/pdf/render.server";
-import { PANEL_ROWS, linkArt } from "~/booking/lib/link-art";
+import { PANEL_ROWS, linkArt } from "~/lib/link-art";
 import {
   PREVIEW_SIZE,
   STRIP_SIZE,

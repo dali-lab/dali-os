@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { ART_CELL, type ArtTile } from "~/booking/lib/link-art";
+import { ART_CELL, type ArtTile } from "~/lib/link-art";
 
 const QUARTER_RADIUS: Record<number, keyof CSSProperties> = {
   0: "borderBottomRightRadius",

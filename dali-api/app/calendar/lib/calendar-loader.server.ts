@@ -17,7 +17,7 @@ import type { ClassDestinationDTO, ExternalEventDTO, LoaderData, MemberClassDTO 
 import { DEFAULT_BUFFER_MIN, DEFAULT_EVENT_DURATION_MIN, EVENT_DURATION_OPTIONS, assembleWorkingHours } from "~/calendar/lib/calendar-defaults";
 import { GOOGLE_RSVP_LABEL, externalAttendees, externalLinks, fetchCachedCalendarList, meetingsForExternalEvents, viewerOnEvent } from "~/calendar/lib/calendar-external.server";
 import { buildCalendarLinkDTO } from "~/calendar/lib/calendar-participants.server";
-import { loadSidebarBookingLinks } from "~/booking/lib/sidebar.server";
+import { loadSidebarBookingLinks } from "~/calendar/lib/booking-links-sidebar.server";
 
 /** Read a single cookie value from the request's Cookie header. */
 function readCookie(request: Request, name: string): string | null {

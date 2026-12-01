@@ -15,7 +15,7 @@ vi.mock("~/lib/app-env", async (importOriginal) => ({
   getFrontendUrl: () => "https://os.example.edu",
 }));
 
-import { loadSidebarBookingLinks } from "~/booking/lib/sidebar.server";
+import { loadSidebarBookingLinks } from "~/calendar/lib/booking-links-sidebar.server";
 
 const request = new Request("http://localhost/calendar");
 
