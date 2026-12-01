@@ -91,7 +91,7 @@ export type ResolvedGuestLink =
   | { ok: true; link: LinkWithOwner; renamedFrom: string | null }
   | { ok: false; response: Response };
 
-function contact(link: Pick<LinkWithOwner, "owner">): UnavailableResponse["host"] {
+export function hostContact(link: Pick<LinkWithOwner, "owner">): NonNullable<UnavailableResponse["host"]> {
   const owner = link.owner;
   return {
     name: ownerName(owner),
@@ -114,7 +114,7 @@ export async function resolveGuestLink(
   }
   const unavailable = unavailableReason(link);
   if (unavailable && !(opts.allowPaused && unavailable === "paused")) {
-    return { ok: false, response: replyError(request, unavailable, { host: contact(link) }) };
+    return { ok: false, response: replyError(request, unavailable, { host: hostContact(link) }) };
   }
   return { ok: true, link, renamedFrom: resolved.renamedFrom };
 }
