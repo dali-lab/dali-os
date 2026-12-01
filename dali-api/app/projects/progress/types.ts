@@ -1,4 +1,5 @@
 import type { BoardSprint, SprintAnchorKind } from "~/lib/board-sprints.shared";
+import type { TimelineEpic } from "~/projects/components/EpicsTimeline";
 import type { TaskBoardOptions, TaskCardModel, TaskStatus } from "~/projects/lib/task-board";
 
 export type BoardKind = "Standard" | "CoreBoard" | "EducationBoard";
@@ -75,8 +76,10 @@ export function mergeTaskFields(
 }
 
 export type ProgressTimelineData = {
-  epics: unknown[];
+  epics: TimelineEpic[];
   terms: { code: string; startsAt: string; endsAt: string }[];
+  storyPriorities?: Record<string, string | null>;
+  teamSizes?: Record<string, number>;
 };
 
 export type ProgressShellProps = {

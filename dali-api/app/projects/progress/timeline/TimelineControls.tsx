@@ -1,0 +1,58 @@
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useSearchParams } from "react-router";
+import { IconButton } from "~/components/ui/IconButton";
+import { Segmented } from "~/components/ui/Segmented";
+import { useProgress } from "../context";
+import { applyTermToParams, applyZoomToParams, parseZoom, stepTerm, TIMELINE_PARAMS, type TimelineZoom } from "./params";
+import { pickTerm } from "./sources";
+
+export function useTimelineParams() {
+  const [params, setParams] = useSearchParams();
+  const write = (mutate: (p: URLSearchParams) => void) =>
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        mutate(next);
+        return next;
+      },
+      { replace: true, preventScrollReset: true },
+    );
+  return {
+    zoom: parseZoom(params.get(TIMELINE_PARAMS.zoom)),
+    termParam: params.get(TIMELINE_PARAMS.term),
+    setZoom: (zoom: TimelineZoom) => write((p) => applyZoomToParams(p, zoom)),
+    setTerm: (code: string | null) => write((p) => applyTermToParams(p, code)),
+    write,
+  };
+}
+
+export function TimelineControls() {
+  const { timeline, data } = useProgress();
+  const { zoom, termParam, setZoom, setTerm } = useTimelineParams();
+  const terms = timeline?.terms ?? [];
+  if (terms.length === 0) return null;
+  const codes = [...terms].sort((a, b) => a.startsAt.localeCompare(b.startsAt)).map((t) => t.code);
+  const shown = pickTerm(terms, data.todayMs, termParam)?.code ?? null;
+  const prev = stepTerm(codes, shown, -1);
+  const next = stepTerm(codes, shown, 1);
+  return (
+    <div className="flex items-center gap-2" data-timeline-controls>
+      <Segmented
+        ariaLabel="Timeline zoom"
+        value={zoom}
+        onChange={setZoom}
+        options={[
+          { value: "term", label: "Term" },
+          { value: "all", label: "All terms" },
+        ]}
+      />
+      {zoom === "term" && shown && (
+        <div className="flex items-center gap-1">
+          <IconButton label="Previous term" icon={ChevronLeft} disabled={!prev} onClick={() => setTerm(prev)} />
+          <span className="min-w-12 text-center text-sm font-medium text-foreground">{shown}</span>
+          <IconButton label="Next term" icon={ChevronRight} disabled={!next} onClick={() => setTerm(next)} />
+        </div>
+      )}
+    </div>
+  );
+}

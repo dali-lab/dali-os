@@ -4,6 +4,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { RouterProvider, createMemoryRouter } from "react-router";
 import { ToastProvider } from "~/components/ui/toast";
+import { DialogProvider } from "~/components/ui/dialog";
 import { ProgressTab } from "../ProgressTab";
 import type { BoardKind, ProgressBoardData } from "../types";
 import type { TaskBoardOptions, TaskCardModel } from "~/projects/lib/task-board";
@@ -52,6 +53,7 @@ async function render(kind: BoardKind, url = "/", canEdit = true) {
         path: "/",
         element: (
           <ToastProvider>
+            <DialogProvider>
             <ProgressTab
               data={data(kind)}
               tasks={tasks}
@@ -61,6 +63,7 @@ async function render(kind: BoardKind, url = "/", canEdit = true) {
               currentUserName="Ada"
               timeline={{ epics: [], terms: [] }}
             />
+            </DialogProvider>
           </ToastProvider>
         ),
       },

@@ -4,6 +4,7 @@ import { NewTaskButton } from "./NewTaskButton";
 import { SprintPicker } from "./SprintPicker";
 import { ViewSwitch } from "./ViewSwitch";
 import { useProgressView } from "./hooks";
+import { TimelineControls } from "./timeline/TimelineControls";
 
 export function ProgressToolbar() {
   const { view } = useProgressView();
@@ -12,6 +13,7 @@ export function ProgressToolbar() {
     <div className="flex flex-wrap items-center gap-2" role="toolbar" aria-label="Progress toolbar">
       <ViewSwitch />
       {scoped && <SprintPicker />}
+      {!scoped && <TimelineControls />}
       <div className="ml-auto flex items-center gap-2">
         {scoped && <FilterButton />}
         {scoped && <DisplayButton />}
