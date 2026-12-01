@@ -13,6 +13,9 @@ const card = {
   assignee: { name: "Ada Park" },
   assignees: [{ id: "u1", name: "Ada Park" }],
   projectName: "Campus Compost",
+  projectKind: "Standard",
+  sprintNumber: 6,
+  offeringName: null,
   dueAt: "2026-11-07T00:00:00.000Z",
 };
 
@@ -68,28 +71,48 @@ describe("TaskBlockView", () => {
   it("shows live status, title, owner and date, and links the title to the task", async () => {
     stubFetch(200, { id: "x", ...card });
     const taskId = await view();
-    expect(link("Send the SOW")?.getAttribute("href")).toBe(`/projects/p1?tab=progress&task=${taskId}`);
+    expect(link("Send the SOW")?.getAttribute("href")).toBe(`/projects/p1?side=task:${taskId}`);
     expect(host.textContent).toContain("In progress");
     expect(host.textContent).toContain("Nov 7");
   });
 
-  it("hides the project name in the task's own project", async () => {
+  it("names the project and its sprint in the task's own project doc", async () => {
     stubFetch(200, { id: "x", ...card });
     await view({ docProjectId: "p1" });
-    expect(link("Send the SOW")).toBeTruthy();
-    expect(host.textContent).not.toContain("Campus Compost");
+    expect(host.textContent).toContain("Campus Compost · Sprint 6");
   });
 
-  it("names the project in any other doc", async () => {
+  it("names only the project in any other doc", async () => {
     stubFetch(200, { id: "x", ...card });
     await view({ docProjectId: null });
     expect(host.textContent).toContain("Campus Compost");
+    expect(host.textContent).not.toContain("Sprint 6");
+  });
+
+  it("links a Core task to the Core taskboard and names its sprint", async () => {
+    stubFetch(200, { id: "x", ...card, projectName: "Core", projectKind: "CoreBoard" });
+    const taskId = await view({ docProjectId: null });
+    expect(link("Send the SOW")?.getAttribute("href")).toBe(`/core?side=task:${taskId}`);
+    expect(host.textContent).toContain("Core taskboard · Sprint 6");
+  });
+
+  it("links an Education task to the Education taskboard and names its offering", async () => {
+    stubFetch(200, { id: "x", ...card, projectName: "Education", projectKind: "EducationBoard", sprintNumber: null, offeringName: "Intro to Web" });
+    const taskId = await view({ docProjectId: null });
+    expect(link("Send the SOW")?.getAttribute("href")).toBe(`/education/taskboard?side=task:${taskId}`);
+    expect(host.textContent).toContain("Intro to Web");
+  });
+
+  it("names the Education taskboard for a task with no offering", async () => {
+    stubFetch(200, { id: "x", ...card, projectName: "Education", projectKind: "EducationBoard", sprintNumber: null, offeringName: null });
+    await view({ docProjectId: null });
+    expect(host.textContent).toContain("Education taskboard");
   });
 
   it("collapses co-owners to +N and links out instead of offering an edit", async () => {
     stubFetch(200, { id: "x", ...card, members: [], assignees: [...card.assignees, { id: "u2", name: "Grace Hall" }] });
     await view({ editable: true, docProjectId: "p1" });
-    expect(link("Ada Park +1")?.getAttribute("href")).toContain("task=");
+    expect(link("Ada Park +1")?.getAttribute("href")).toContain("side=task:");
     expect(host.querySelector('[aria-label="Owner of Send the SOW"]')).toBeNull();
   });
 

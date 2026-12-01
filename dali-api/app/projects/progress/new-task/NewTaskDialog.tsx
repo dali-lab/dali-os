@@ -254,7 +254,7 @@ function NewTaskForm() {
                 void submit();
               }
             }}
-            className="min-w-0 flex-1 border-0 !bg-transparent p-0 text-[22px] font-bold leading-7 text-os-fg outline-none placeholder:text-os-muted"
+            className="min-w-0 flex-1 border-0 bg-transparent p-0 text-[22px] font-bold leading-7 text-os-fg outline-none placeholder:text-os-muted"
           />
           {titleMissing && (
             <span aria-hidden data-testid="title-required" className="text-[22px] font-bold leading-7 text-[var(--os-danger-ink)]">
@@ -271,7 +271,7 @@ function NewTaskForm() {
             placeholder="Description"
             value={form.description}
             onChange={(description) => patchForm({ description })}
-            className="block w-full resize-none border-0 !bg-transparent p-0 text-[15px] leading-[18px] text-os-fg outline-none placeholder:text-os-muted"
+            className="block w-full resize-none border-0 bg-transparent p-0 text-[15px] leading-[18px] text-os-fg outline-none placeholder:text-os-muted"
           />
         </div>
 

@@ -4,6 +4,7 @@ import { requireProjectEditAccess } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { fullName } from "~/lib/display";
 import { parseChecklistInput } from "../lib/task-checklist";
+import { loadBoardSprintContext, sprintAt } from "../lib/task-sprint.server";
 import { deleteTask, TaskUpdateError, updateTask, type TaskPatch } from "../lib/task-update.server";
 
 // GET    /api/tasks/:id — minimal task card for the doc editor's taskMention
@@ -24,6 +25,12 @@ import { deleteTask, TaskUpdateError, updateTask, type TaskPatch } from "../lib/
 // Permission model mirrors task creation (isCore === Admin || Core, or a
 // project member).
 
+async function cardSprintNumber(projectId: string, kind: string, startsOn: Date | null): Promise<number | null> {
+  if (!startsOn || kind === "EducationBoard") return null;
+  const ctx = await loadBoardSprintContext(projectId);
+  return ctx ? (sprintAt(ctx, startsOn.getTime())?.number ?? null) : null;
+}
+
 export async function loader({ request, params }: Route.LoaderArgs) {
   const preflight = handlePreflight(request);
   if (preflight) return preflight;
@@ -36,6 +43,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       status: true,
       dueAt: true,
       projectId: true,
+      sprintStartsOn: true,
+      offeringId: true,
       project: { select: { name: true, kind: true } },
       assignees: {
         select: { user: { select: { id: true, firstName: true, lastName: true } } },
@@ -49,9 +58,19 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   if (!gate.ok) return gate.response;
 
   const assignees = task.assignees.map((a) => ({ id: a.user.id, name: fullName(a.user) }));
+  const [sprintNumber, offeringName] = await Promise.all([
+    cardSprintNumber(task.projectId, task.project.kind, task.sprintStartsOn),
+    task.offeringId
+      ? prisma.educationOffering
+          .findUnique({ where: { id: task.offeringId }, select: { title: true } })
+          .then((o) => o?.title ?? null)
+      : null,
+  ]);
   return withCors(
     request,
     Response.json({
+      sprintNumber,
+      offeringName,
       id: task.id,
       title: task.title,
       status: task.status,
