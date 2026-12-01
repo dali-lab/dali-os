@@ -46,6 +46,19 @@ export function opportunityReferralShippedKey(referralId: string): string {
   return `opportunities.referral_shipped:${referralId}`;
 }
 
+export type BookingEmailKind =
+  | "guest.confirmed"
+  | "guest.rescheduled"
+  | "guest.cancelled"
+  | "guest.cancelled-by-host"
+  | "host.created"
+  | "host.rescheduled"
+  | "host.cancelled";
+
+export function bookingKey(bookingId: string, kind: BookingEmailKind, revision?: string): string {
+  return revision ? `booking:${bookingId}:${kind}:${revision}` : `booking:${bookingId}:${kind}`;
+}
+
 export function alumniInviteLaunchKey(batch: string, userId: string): string {
   return `alumni.invite.launch:${batch}:${userId}`;
 }

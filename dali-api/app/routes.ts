@@ -8,6 +8,9 @@ export default [
     route("profile", "routes/profile.tsx"),
     route("onboarding", "routes/onboarding.tsx"),
     route("calendar", "calendar/routes/calendar.tsx"),
+    route("calendar/booking-links", "booking/routes/calendar.booking-links.tsx"),
+    route("calendar/booking-links/new", "booking/routes/calendar.booking-links.new.tsx"),
+    route("calendar/booking-links/:id", "booking/routes/calendar.booking-links.$id.tsx"),
     route("email", "email/routes/email.tsx"),
     // One meeting surface: details, note link, and attendance (roster + self
     // check-in QR + wallet scan) in one place.
@@ -369,6 +372,24 @@ export default [
   route("forms/fill/:token", "routes/forms.fill.$token.tsx"),
   route("api/forms/fill/:token", "routes/api.forms.fill.$token.ts"),
   route("api/forms/fill/:token/upload", "routes/api.forms.fill.$token.upload.ts"),
+
+  route("book/manage/:token", "booking/routes/book.manage.$token.tsx"),
+  route("book/:handle", "booking/routes/book.$handle.tsx"),
+  route("book/:handle/:slug", "booking/routes/book.$handle.$slug.tsx"),
+  route("book/:handle/:slug/:image", "booking/routes/book.$handle.$slug.$image.ts"),
+  route("api/booking-links", "booking/routes/api.booking-links.ts"),
+  route("api/booking-links/bookings", "booking/routes/api.booking-links.bookings.ts"),
+  route("api/booking-links/bookings/:bookingId/cancel", "booking/routes/api.booking-links.bookings.$bookingId.cancel.ts"),
+  route("api/booking-links/:id", "booking/routes/api.booking-links.$id.ts"),
+  route("api/booking-links/:id/actions", "booking/routes/api.booking-links.$id.actions.ts"),
+  route("api/book/manage/:token", "booking/routes/api.book.manage.$token.ts"),
+  route("api/book/manage/:token/slots", "booking/routes/api.book.manage.$token.slots.ts"),
+  route("api/book/:handle", "booking/routes/api.book.$handle.ts"),
+  route("api/book/:handle/:slug", "booking/routes/api.book.$handle.$slug.ts"),
+  route("api/book/:handle/:slug/slots", "booking/routes/api.book.$handle.$slug.slots.ts"),
+  route("api/book/:handle/:slug/hold", "booking/routes/api.book.$handle.$slug.hold.ts"),
+  route("api/book/:handle/:slug/verify", "booking/routes/api.book.$handle.$slug.verify.ts"),
+  route("api/book/:handle/:slug/resend", "booking/routes/api.book.$handle.$slug.resend.ts"),
 
   // Education certificates (no layout — portal users open these too; the PDF
   // is a resource route that streams a bare body).

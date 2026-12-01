@@ -11021,5 +11021,15 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
     "additionalProperties": false
   },
   "requiredScope": "mcp:write"
+}
+{
+  "name": "list_my_booking_links",
+  "description": "List the booking links the signed-in member owns: title, URL, kind, lengths, whether each is listed or paused, and how many bookings are coming up. Other members' links are never returned.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "requiredScope": "mcp:read"
 }"
 `;

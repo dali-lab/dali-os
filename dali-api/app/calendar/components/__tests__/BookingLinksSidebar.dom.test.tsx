@@ -1,0 +1,127 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { act } from "react";
+import { CalendarSidebar, BookingLinksSection } from "~/calendar/components/CalendarSidebar";
+import { DEFAULT_LAYER_VISIBILITY } from "~/calendar/lib/layers";
+import type { LoaderData } from "~/calendar/lib/types";
+import { bodyText, mockClipboard, mountPage } from "~/booking/components/__tests__/harness";
+
+const links: NonNullable<LoaderData["bookingLinks"]> = [
+  { id: "l1", title: "General meeting", artSalt: null, paused: false, url: "https://os.example.edu/book/ada/chat" },
+  { id: "l2", title: "Design office hours", artSalt: null, paused: false, url: "https://os.example.edu/book/ada/oh" },
+  { id: "l3", title: "Partner intro", artSalt: null, paused: true, url: "https://os.example.edu/book/ada/partner" },
+];
+
+const mountSection = (value: LoaderData["bookingLinks"], flags?: Record<string, boolean>) =>
+  mountPage(<BookingLinksSection links={value} />, { flags });
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+describe("BookingLinksSection", () => {
+  it("lists each link with a copy button and a Manage link", async () => {
+    await mountSection(links);
+    expect(document.body.querySelector("h2")?.textContent).toBe("Booking links");
+    expect(document.body.querySelector("a[href='/calendar/booking-links']")?.textContent).toBe("Manage");
+    expect(bodyText()).toContain("General meeting");
+    expect(bodyText()).toContain("Design office hours");
+    expect(document.body.querySelectorAll("button[aria-label^='Copy link for']")).toHaveLength(2);
+    expect(document.body.querySelectorAll("[data-link-art]")).toHaveLength(3);
+  });
+
+  it("shows paused links muted, marked Paused, with no copy button", async () => {
+    await mountSection(links);
+    expect(bodyText()).toContain("Paused");
+    expect(document.body.querySelector("button[aria-label='Copy link for Partner intro']")).toBeNull();
+  });
+
+  it("copies the link's address and flips to Copied for about two seconds", async () => {
+    const clip = mockClipboard();
+    await mountSection(links);
+    vi.useFakeTimers();
+    const copy = document.body.querySelector<HTMLElement>("button[aria-label='Copy link for Design office hours']")!;
+    await act(async () => {
+      copy.click();
+    });
+    expect(clip).toHaveBeenCalledWith("https://os.example.edu/book/ada/oh");
+    expect(bodyText()).toContain("Copied");
+    expect(document.body.querySelector("button[aria-label='Copy link for Design office hours']")).toBeNull();
+    await act(async () => {
+      vi.advanceTimersByTime(2100);
+    });
+    expect(bodyText()).not.toContain("Copied");
+    expect(document.body.querySelector("button[aria-label='Copy link for Design office hours']")).not.toBeNull();
+  });
+
+  it("says so when there are no links yet", async () => {
+    await mountSection([]);
+    expect(bodyText()).toContain("No booking links yet.");
+    expect(document.body.querySelector("a[href='/calendar/booking-links']")).not.toBeNull();
+  });
+
+  it("renders nothing when the flag is off", async () => {
+    await mountSection(links, { "booking-links": false });
+    expect(bodyText()).not.toContain("Booking links");
+  });
+
+  it("renders nothing when the loader sent no links", async () => {
+    await mountSection(undefined);
+    expect(bodyText()).not.toContain("Booking links");
+  });
+});
+
+describe("CalendarSidebar", () => {
+  const data = {
+    timezone: "America/New_York",
+    calendarLinks: [],
+    generalCalendar: "ok",
+    hasDirectory: true,
+    bookingLinks: links,
+  } as unknown as LoaderData;
+
+  const sidebar = (logged: boolean) => (
+    <CalendarSidebar
+      data={data}
+      focusDate={new Date("2026-12-01T12:00:00Z")}
+      onPickDate={() => {}}
+      hiddenCals={new Set()}
+      toggleHiddenCal={() => {}}
+      layers={{ ...DEFAULT_LAYER_VISIBILITY, logged }}
+      view="week"
+      onChangeView={() => {}}
+      myRoles={[]}
+      roleColors={{}}
+      roleHours={{}}
+      hoursScope="week"
+      onChangeHoursScope={() => {}}
+      hoursRangeLabel=""
+      setRoleColor={() => {}}
+      onHoverRole={() => {}}
+      users={[]}
+      groups={[]}
+      onMeetWith={() => {}}
+      onMeetWithGroup={() => {}}
+    />
+  );
+
+  it("shows the section under Meet with in calendar mode", async () => {
+    await mountPage(sidebar(false));
+    const headings = [...document.body.querySelectorAll("aside h2")].map((h) => h.textContent);
+    expect(headings).toEqual(["Meet with", "Booking links", "My calendars"]);
+  });
+
+  it("hides it in timesheet mode, like Meet with", async () => {
+    await mountPage(sidebar(true));
+    expect(bodyText()).not.toContain("Booking links");
+    expect(bodyText()).not.toContain("Meet with");
+  });
+
+  it("hides it when the flag is off", async () => {
+    await mountPage(sidebar(false), { flags: { "booking-links": false } });
+    expect(bodyText()).not.toContain("Booking links");
+    expect(bodyText()).toContain("My calendars");
+  });
+});
+
