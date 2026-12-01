@@ -29,6 +29,7 @@ const {
   buildEncryptedTokens,
   createGoogleCalendarEvent,
   patchGoogleCalendarEvent,
+  deleteGoogleCalendarEvent,
   respondToGoogleEventAsSelf,
   NotAGuestError,
 } = await import("~/calendar/lib/google-calendar.server");
@@ -790,6 +791,56 @@ describe("patchGoogleCalendarEvent", () => {
     expect(String(url)).not.toContain("conferenceDataVersion");
     expect(String(url)).not.toContain("?");
     expect(JSON.parse(init.body as string).conferenceData).toBeUndefined();
+  });
+});
+
+describe("deleteGoogleCalendarEvent", () => {
+  function mockValidToken() {
+    prismaMock.userCalendarLink.findUnique.mockResolvedValueOnce({
+      oauthTokens: encryptedTokens({
+        accessToken: "good",
+        refreshToken: "r1",
+        expiresAt: new Date(Date.now() + 10 * 60_000).toISOString(),
+      }),
+    });
+  }
+
+  it("tells guests about the cancellation by default", async () => {
+    mockValidToken();
+    const fetchMock = mockFetchOnce({});
+    await deleteGoogleCalendarEvent({ linkId: "link1", eventId: "evt1" });
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(init.method).toBe("DELETE");
+    expect(String(url)).toContain("sendUpdates=all");
+  });
+
+  it("can stay silent when asked", async () => {
+    mockValidToken();
+    const fetchMock = mockFetchOnce({});
+    await deleteGoogleCalendarEvent({ linkId: "link1", eventId: "evt1", sendUpdates: "none" });
+    expect(String(fetchMock.mock.calls[0][0])).toContain("sendUpdates=none");
+  });
+});
+
+describe("createGoogleCalendarEvent guest visibility", () => {
+  it("hides the guest list when guestsCanSeeOtherGuests is false", async () => {
+    prismaMock.userCalendarLink.findUnique.mockResolvedValueOnce({
+      oauthTokens: encryptedTokens({
+        accessToken: "good",
+        refreshToken: "r1",
+        expiresAt: new Date(Date.now() + 10 * 60_000).toISOString(),
+      }),
+    });
+    const fetchMock = mockFetchOnce({ id: "evt9" });
+    await createGoogleCalendarEvent({
+      linkId: "link1",
+      summary: "Office hours",
+      startIso: "2026-08-12T18:00:00.000Z",
+      endIso: "2026-08-12T18:30:00.000Z",
+      attendees: [{ email: "a@example.edu" }],
+      guestsCanSeeOtherGuests: false,
+    });
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body as string).guestsCanSeeOtherGuests).toBe(false);
   });
 });
 

@@ -845,6 +845,8 @@ export type CreateGoogleEventInput = GoogleCalendarAuth & {
   // owns invite delivery itself (interviews send their own templated emails and
   // create the event only to host the Meet link).
   sendUpdates?: "all" | "none";
+  // false hides the guest list from the guests themselves (office hours).
+  guestsCanSeeOtherGuests?: boolean;
 };
 
 export async function createGoogleCalendarEvent(
@@ -871,6 +873,7 @@ export async function createGoogleCalendarEvent(
     body.recurrence = [rule];
   }
   if (input.attendees.length > 0) body.attendees = input.attendees;
+  if (input.guestsCanSeeOtherGuests !== undefined) body.guestsCanSeeOtherGuests = input.guestsCanSeeOtherGuests;
   if (input.addMeet) {
     body.conferenceData = {
       createRequest: {
@@ -1010,11 +1013,12 @@ export async function patchGoogleCalendarEvent(input: GoogleCalendarAuth & {
 export async function deleteGoogleCalendarEvent(opts: GoogleCalendarAuth & {
   calendarId?: string;
   eventId: string;
+  sendUpdates?: "all" | "none";
 }): Promise<void> {
   const token = await tokenFor(opts);
   const calendarId = encodeURIComponent(opts.calendarId ?? "primary");
   const res = await fetch(
-    `https://www.googleapis.com/calendar/v3/calendars/${calendarId}/events/${encodeURIComponent(opts.eventId)}`,
+    `https://www.googleapis.com/calendar/v3/calendars/${calendarId}/events/${encodeURIComponent(opts.eventId)}?sendUpdates=${opts.sendUpdates ?? "all"}`,
     { method: "DELETE", headers: { Authorization: `Bearer ${token}` } },
   );
   if (!res.ok && res.status !== 404 && res.status !== 410) {

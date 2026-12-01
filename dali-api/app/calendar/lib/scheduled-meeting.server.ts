@@ -117,6 +117,7 @@ export type CreateScheduledMeetingInput = {
   // reach the meeting only through the Google event, so they need a linked
   // organizer calendar and a start time to be invited.
   guestEmails?: string[];
+  guestsCanSeeOtherGuests?: boolean;
 };
 
 export type CreateScheduledMeetingResult =
@@ -276,6 +277,7 @@ async function createScheduledMeetingImpl(
           timeZone: resolveUserTimeZone(organizerUser),
           attendees,
           addMeet: input.addMeet ?? false,
+          guestsCanSeeOtherGuests: input.guestsCanSeeOtherGuests,
           // Google refuses an insert into a calendar the account can't write,
           // so an unusable id here fails the invite rather than silently
           // filing it somewhere else — the picker only offers writable ones.

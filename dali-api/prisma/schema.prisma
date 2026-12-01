@@ -21,6 +21,8 @@ enum MembershipStatus {
 model User {
   // unique identifier
   id String @id @default(cuid())
+  bookingLinks BookingLink[]
+  bookingsAsGuest Booking[] @relation("BookingGuest")
   slidePresentations SlidePresentation[]
   hostedCommunityEvents CommunityEvent[]     @relation("CommunityEventHost")
   communityEventRsvps   CommunityEventRsvp[]
@@ -2990,6 +2992,7 @@ model MailMessageIndex {
 
 model ScheduledMeeting {
   id              String @id @default(cuid())
+  bookings        Booking[]
   organizerId     String
   organizer       User   @relation(fields: [organizerId], references: [id])
   title           String
@@ -7097,6 +7100,9 @@ model OutboundMessage {
   createdByUserId String?
   createdAt       DateTime @default(now())
 
+  // Email only: Reply-To header, so a reply to guest mail reaches the host.
+  replyTo String?
+
   @@unique([channel, dedupKey])
   @@index([status, nextAttemptAt])
   @@index([recipientUserId])
@@ -8737,4 +8743,123 @@ model CardStatementCharge {
 
   @@unique([cardId, fingerprint])
   @@index([cardId, postedAt])
+}
+
+enum BookingLinkKind {
+  OneOnOne
+  OfficeHours
+}
+
+enum BookingAudience {
+  AnyoneWithLink
+  MembersOnly
+}
+
+enum BookingLocationKind {
+  Meet
+  InPerson
+  Phone
+}
+
+enum BookingStatus {
+  Held
+  Confirmed
+  Cancelled
+}
+
+enum BookingCanceller {
+  Guest
+  Host
+}
+
+// A member's shareable page for booking time with them. Personal links only:
+// one host (the owner). Edits apply to new bookings; existing Booking rows keep
+// their own time, length and place.
+model BookingLink {
+  id            String          @id @default(cuid())
+  ownerId       String
+  owner         User            @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  slug          String
+  // Slugs this link used to have; lookups resolve them to the current one.
+  previousSlugs String[]        @default([])
+  title         String
+  description   String?
+  kind          BookingLinkKind @default(OneOnOne)
+  durations     Int[]
+  // Office hours: seats per slot. One on one is always 1.
+  seats         Int             @default(1)
+
+  locationKind BookingLocationKind @default(Meet)
+  locationText String?
+  roomId       String?
+
+  useWorkingHours Boolean @default(true)
+  // Custom weekly windows when useWorkingHours is false: [{ dayOfWeek, startMinute, endMinute }].
+  windows         Json    @default("[]")
+
+  minNoticeMin Int  @default(1440)
+  maxDaysAhead Int  @default(60)
+  bufferMin    Int  @default(15)
+  dailyCap     Int?
+
+  audience BookingAudience @default(AnyoneWithLink)
+  listed   Boolean         @default(false)
+  artSalt  String?
+
+  pausedAt  DateTime?
+  deletedAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  bookings Booking[]
+
+  @@unique([ownerId, slug])
+  @@index([ownerId, deletedAt])
+}
+
+model Booking {
+  id     String      @id @default(cuid())
+  linkId String
+  link   BookingLink @relation(fields: [linkId], references: [id], onDelete: Cascade)
+
+  scheduledMeetingId String?
+  scheduledMeeting   ScheduledMeeting? @relation(fields: [scheduledMeetingId], references: [id], onDelete: SetNull)
+
+  startTime       DateTime
+  durationMinutes Int
+
+  guestName   String
+  guestEmail  String
+  guestUserId String?
+  guestUser   User?   @relation("BookingGuest", fields: [guestUserId], references: [id], onDelete: SetNull)
+  note        String?
+  timezone    String
+  ip          String?
+
+  status    BookingStatus @default(Held)
+  heldUntil DateTime?
+
+  // Emailed 6-digit code for anonymous guests, stored hashed with its own
+  // expiry and attempt counter (OneTimeToken needs a userId, guests have none).
+  codeHash      String?
+  codeExpiresAt DateTime?
+  codeAttempts  Int       @default(0)
+  codeSends     Int       @default(0)
+  verifiedAt    DateTime?
+
+  // sha256 of the manage token; the raw token only ever lives in the email and URL.
+  manageTokenHash String? @unique
+
+  cancelledBy BookingCanceller?
+  cancelNote  String?
+  cancelledAt DateTime?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  @@index([linkId, startTime])
+  @@index([guestEmail, linkId, status])
+  @@index([ip, createdAt])
+  @@index([status, heldUntil])
+  @@index([scheduledMeetingId])
+  @@index([guestUserId])
 }
