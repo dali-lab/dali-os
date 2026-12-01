@@ -38,7 +38,7 @@ export function MonthGrid({
     <div className="flex w-full flex-col gap-4 md:w-[332px] md:shrink-0">
       <div className={eyebrow}>Available days</div>
       <div className="flex items-center justify-between">
-        <div className="font-heading text-[22px] font-bold leading-7 text-navy" aria-live="polite">
+        <div className="font-heading text-[22px] font-bold leading-7 text-guest-ink" aria-live="polite">
           {monthTitle(month)}
         </div>
         <div className="flex gap-1">
@@ -87,9 +87,9 @@ export function MonthGrid({
                     className={cn(
                       "flex h-11 w-11 items-center justify-center font-os text-[15px] leading-5",
                       isSelected
-                        ? "rounded-[6px] rounded-br-[22px] bg-navy font-extrabold text-white"
+                        ? "rounded-[6px] rounded-br-[22px] bg-guest-pick font-extrabold text-guest-on-pick"
                         : open
-                          ? "rounded-[6px] bg-accent-teal-light/40 font-extrabold text-dali-teal-dark hover:bg-accent-teal-light/60"
+                          ? "rounded-[6px] bg-guest-open font-extrabold text-guest-open-ink hover:bg-guest-open-hover"
                           : "rounded-full text-os-muted",
                     )}
                   >
@@ -129,7 +129,7 @@ export function DayStrip({
             onClick={() => onSelect(ymd)}
             className={cn(
               "flex h-[60px] w-[68px] shrink-0 flex-col items-center justify-center rounded-lg font-os",
-              isSelected ? "rounded-br-[22px] bg-navy text-white" : "bg-accent-teal-light/40 text-dali-teal-dark",
+              isSelected ? "rounded-br-[22px] bg-guest-pick text-guest-on-pick" : "bg-guest-open text-guest-open-ink",
             )}
           >
             <span className="text-[11px] font-extrabold leading-[14px] tracking-[0.04em]">{weekday}</span>
@@ -169,7 +169,7 @@ export function TimezoneBar({
             }}
           />
         </div>
-        <button type="button" onClick={() => setEditing(false)} className="font-os text-[13px] font-bold text-navy">
+        <button type="button" onClick={() => setEditing(false)} className="font-os text-[13px] font-bold text-guest-link">
           Done
         </button>
       </div>
@@ -179,7 +179,7 @@ export function TimezoneBar({
     return (
       <div className="font-os text-[13px] text-os-grey">
         {now ? zoneName(now, timezone) : ""} ·{" "}
-        <button type="button" onClick={() => setEditing(true)} className="font-bold text-navy">
+        <button type="button" onClick={() => setEditing(true)} className="font-bold text-guest-link">
           Change
         </button>
       </div>
@@ -187,9 +187,9 @@ export function TimezoneBar({
   }
   return (
     <div className="flex h-[38px] items-center gap-2 rounded-lg bg-os-card px-3">
-      <Globe className="h-4 w-4 shrink-0 text-navy" aria-hidden="true" />
+      <Globe className="h-4 w-4 shrink-0 text-guest-link" aria-hidden="true" />
       <span className="flex-1 font-os text-[13px] leading-4 text-os-fg">{label}</span>
-      <button type="button" onClick={() => setEditing(true)} className="font-os text-[13px] font-bold leading-4 text-navy">
+      <button type="button" onClick={() => setEditing(true)} className="font-os text-[13px] font-bold leading-4 text-guest-link">
         Change
       </button>
     </div>
@@ -238,12 +238,12 @@ export function SlotRow({
         onClick={() => onSelect(slot)}
         className={cn(
           "flex h-[46px] min-w-0 flex-1 items-center justify-between rounded-lg border px-4 font-os",
-          selected ? "border-navy bg-navy text-white" : "border-os-container text-navy hover:border-os-container-hi",
+          selected ? "border-guest-pick bg-guest-pick text-guest-on-pick" : "border-os-container text-guest-ink hover:border-os-container-hi",
         )}
       >
         <span className="text-[15px] font-bold leading-5">{guestTime}</span>
         {selected ? (
-          <span className="text-[13px] leading-4 text-accent-teal-light md:hidden">{hostLine}</span>
+          <span className="text-[13px] leading-4 text-guest-on-pick/75 md:hidden">{hostLine}</span>
         ) : (
           <span className="text-[13px] leading-4 text-os-grey">{hostLine + seats}</span>
         )}

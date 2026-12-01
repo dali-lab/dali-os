@@ -22,12 +22,13 @@ export const meta: Route.MetaFunction = ({ data }) => [
 export default function HostBookingPage() {
   const { host, links, handle } = useLoaderData<typeof loader>();
   return (
-    <div className="guest-page light min-h-screen bg-white font-os text-os-fg">
+    <div className="guest-page min-h-screen bg-guest-bg font-os text-os-fg">
       <div className="mx-auto flex max-w-[640px] flex-col gap-8 px-5 py-14">
-        <img src="/logo-blue.svg" alt="DALI Lab" className="h-[42px] w-[112px] object-contain object-left" />
+        <img src="/logo-blue.svg" alt="DALI Lab" className="h-[42px] w-[112px] object-contain object-left dark:hidden" />
+        <img src="/logo-white.svg" alt="DALI Lab" className="hidden h-[42px] w-[112px] object-contain object-left dark:block" />
         <div className="flex items-center gap-3">
           <HostAvatar name={host.name} photoUrl={host.photoUrl} />
-          <h1 className="font-heading text-[32px] font-bold leading-9 text-navy">{host.name}</h1>
+          <h1 className="font-heading text-[32px] font-bold leading-9 text-guest-ink">{host.name}</h1>
         </div>
         {links.length === 0 ? (
           <p className="text-sm text-os-grey">{host.name.split(" ")[0]} has no open booking links right now.</p>
@@ -41,7 +42,7 @@ export default function HostBookingPage() {
                 >
                   <ArtTiles tiles={linkArt(link.id, link.artSalt).icon} cols={2} rows={2} cell={18} className="rounded-lg" />
                   <span className="flex min-w-0 flex-col">
-                    <span className="text-[15px] font-bold leading-5 text-navy">{link.title}</span>
+                    <span className="text-[15px] font-bold leading-5 text-guest-ink">{link.title}</span>
                     <span className="text-[13px] leading-[18px] text-os-grey">{linkSummary(link)}</span>
                   </span>
                 </Link>

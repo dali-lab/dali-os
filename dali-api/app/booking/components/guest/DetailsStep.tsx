@@ -10,7 +10,7 @@ import { GuestFooter, GuestHeading } from "./GuestShell";
 import { eyebrow, yellowButton } from "./pickers";
 
 const field =
-  "h-[44px] w-full rounded-lg border border-os-container bg-white px-3.5 font-os text-[15px] text-os-fg outline-none placeholder:text-os-muted focus:border-navy read-only:bg-os-card read-only:text-os-grey";
+  "h-[44px] w-full rounded-lg border border-os-container bg-guest-bg px-3.5 font-os text-[15px] text-os-fg outline-none placeholder:text-os-muted focus:border-guest-pick read-only:bg-os-card read-only:text-os-grey";
 
 export type BookedResult = { booking: ManageView; email: string; note: string; manageToken?: string };
 
@@ -118,7 +118,7 @@ export function DetailsStep({
   return (
     <>
       <div className="flex flex-col gap-1.5">
-        <button type="button" onClick={onBack} className="flex w-fit items-center gap-1 font-os text-[13px] font-bold text-navy">
+        <button type="button" onClick={onBack} className="flex w-fit items-center gap-1 font-os text-[13px] font-bold text-guest-link">
           <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
           Back to times
         </button>
@@ -180,7 +180,7 @@ export function DetailsStep({
             </p>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <CodeBoxes value={code} onChange={setCode} invalid={codeInvalid} disabled={busy} />
-              <button type="button" onClick={resend} className="font-os text-[13px] font-bold text-navy">
+              <button type="button" onClick={resend} className="font-os text-[13px] font-bold text-guest-link">
                 Send a new code
               </button>
             </div>
@@ -208,7 +208,7 @@ export function DetailsStep({
           locked ? null : (
             <>
               DALI members who{" "}
-              <a href={signInHref} className="font-bold text-navy">
+              <a href={signInHref} className="font-bold text-guest-link">
                 sign in
               </a>{" "}
               can book without an email code.
