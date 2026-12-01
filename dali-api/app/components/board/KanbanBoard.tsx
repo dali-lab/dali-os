@@ -43,6 +43,8 @@ export type KanbanColumn<TCard> = {
   headerExtra?: ReactNode;
   /** Rendered inside the card list, above the cards (TaskBoard's per-column Add task). */
   listHeader?: ReactNode;
+  /** Rendered inside the card list, below the cards (an inline add row). */
+  listFooter?: ReactNode;
   /** Per-column count badge content. Defaults to the card count. */
   count?: ReactNode;
   /** Custom empty-state markup (delibs dashed box, staffing tall drop target). */
@@ -379,6 +381,7 @@ function BoardColumn<TCard>({
         ) : (
           list
         )}
+        {column.listFooter}
       </div>
     </div>
   );
