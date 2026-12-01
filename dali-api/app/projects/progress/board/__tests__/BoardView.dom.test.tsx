@@ -209,6 +209,7 @@ async function mount(
         completedAt: t.completedAt,
         dueAtDefault: t.dueAtDefault,
         offeringId: t.offeringId,
+        outreach: null,
       },
     ]),
   );
@@ -354,7 +355,7 @@ describe("BoardView grouping", () => {
   });
 
   it("hides card fields turned off", async () => {
-    await mount({ stored: { cardFields: { parent: false, owner: true, deadline: true, carry: false } } });
+    await mount({ stored: { cardFields: { parent: false, owner: true, deadline: true, carry: false, status: true, email: true } } });
     expect(cardsIn("Todo").join(" ")).not.toContain("Login story");
     expect(cardsIn("Todo").join(" ")).not.toContain("From sprint");
   });

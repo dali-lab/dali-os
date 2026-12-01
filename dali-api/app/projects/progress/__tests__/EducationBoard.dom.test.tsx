@@ -53,6 +53,7 @@ const fields = (offeringId: string | null) => ({
   completedAt: null,
   dueAtDefault: false,
   offeringId,
+  outreach: null,
 });
 
 const cards = [

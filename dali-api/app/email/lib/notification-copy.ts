@@ -1009,6 +1009,9 @@ export function notificationCopyDef(key: NotificationCopyKey): NotificationCopyD
 // generic by design, so one plausible value per token is enough to see the shape.
 export const NOTIFICATION_SAMPLES: Record<TemplateVariableName, string> = {
   firstName: "Alex",
+  role: "Panelist",
+  initiative: "Boston weekend",
+  senderName: "Ada Lovelace",
   itemTitle: "Weekly Core sync",
   itemDetail: "Tuesday, April 8 at 2:00 PM ET · Pod Appa",
   contextName: "Course Scheduler",
