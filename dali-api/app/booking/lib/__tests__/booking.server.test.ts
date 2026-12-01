@@ -282,6 +282,7 @@ describe("holdSlot success", () => {
     p.booking.findUnique.mockResolvedValueOnce(held).mockResolvedValueOnce(confirmed);
     const result = await holdSlot({ link: link(), request, viewer: member, ip: "1.2.3.4", now: NOW });
     expect(result).toMatchObject({ ok: true, needsCode: false, booking: { status: "Confirmed" } });
+    expect(result).toHaveProperty("manageToken", expect.any(String));
     const data = p.booking.create.mock.calls[0][0].data;
     expect(data).toMatchObject({ guestUserId: "g1", guestEmail: "grace@dali.example.edu", verifiedAt: NOW });
     expect("codeHash" in data).toBe(false);

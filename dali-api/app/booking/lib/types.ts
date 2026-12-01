@@ -111,13 +111,13 @@ export type HoldRequest = {
 };
 
 export type HoldResponse =
-  | { ok: true; bookingId: string; heldUntil: string; needsCode: boolean; booking?: ManageView }
+  | { ok: true; bookingId: string; heldUntil: string; needsCode: boolean; booking?: ManageView; manageToken?: string }
   | { ok: false; error: BookingErrorCode };
 
 export type VerifyRequest = { bookingId: string; code: string };
 
 export type VerifyResponse =
-  | { ok: true; booking: ManageView }
+  | { ok: true; booking: ManageView; manageToken?: string }
   | { ok: false; error: BookingErrorCode; attemptsLeft?: number };
 
 export type ManageView = {

@@ -16,5 +16,5 @@ export async function action({ request, params }: Route.ActionArgs) {
   if (!result.ok) {
     return replyError(request, result.error, result.attemptsLeft !== undefined ? { attemptsLeft: result.attemptsLeft } : {});
   }
-  return reply(request, { ok: true, booking: result.booking });
+  return reply(request, { ok: true, booking: result.booking, manageToken: result.manageToken });
 }

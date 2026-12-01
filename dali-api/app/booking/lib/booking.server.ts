@@ -284,6 +284,7 @@ export async function holdSlot(args: HoldArgs): Promise<HoldResponse> {
     heldUntil: heldUntil.toISOString(),
     needsCode: false,
     booking: confirmed.booking,
+    manageToken: confirmed.manageToken,
   };
 }
 

@@ -377,11 +377,10 @@ describe("hold, verify and resend", () => {
     expect(h.holdSlot).not.toHaveBeenCalled();
   });
 
-  it("verifies a code, returns the booking view and never the manage token", async () => {
+  it("verifies a code and returns the booking view with its manage token for the confirmed page", async () => {
     h.verifyAndConfirm.mockResolvedValue({ ok: true, booking: { bookingId: "b1" }, manageToken: "SECRET" });
     const res = await call(verifyRoute.action, post("/x", { bookingId: "b1", code: "123456" }), params);
-    expect(res).toEqual({ status: 200, body: { ok: true, booking: { bookingId: "b1" } } });
-    expect(JSON.stringify(res.body)).not.toContain("SECRET");
+    expect(res).toEqual({ status: 200, body: { ok: true, booking: { bookingId: "b1" }, manageToken: "SECRET" } });
   });
 
   it("reports a wrong code with the attempts left, and rejects a malformed code outright", async () => {
