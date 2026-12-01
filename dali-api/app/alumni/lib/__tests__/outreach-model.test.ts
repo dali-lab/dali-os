@@ -17,6 +17,7 @@ import {
   planOutreachDrop,
   sortInitiatives,
   alumNameOf,
+  noMatchTitle,
   type OutreachInitiative,
   type OutreachRole,
 } from "../outreach-model";
@@ -190,6 +191,21 @@ describe("board groups", () => {
     ).toHaveLength(2);
   });
 
+  it("by status keeps all four columns when there are no cards and Show empty groups is off", () => {
+    for (const showEmpty of [false, true]) {
+      const groups = buildOutreachGroups({ ...base, tasks: [], kind: "status", showEmpty, showDeclined: false });
+      expect(groups.map((g) => g.label)).toEqual(["Not asked", "Asked", "Replied", "Confirmed"]);
+    }
+  });
+
+  it("by owner and initiative still hide empty groups when Show empty groups is off", () => {
+    expect(buildOutreachGroups({ ...base, tasks: [], kind: "initiative", showEmpty: false })).toHaveLength(2);
+    expect(
+      buildOutreachGroups({ ...base, initiatives: [initiative("e1", { roles: [role("r1", { done: 1 })] })], tasks: [], kind: "initiative", showEmpty: false }),
+    ).toEqual([]);
+    expect(buildOutreachGroups({ ...base, tasks: [], kind: "owner", showEmpty: false, members: [{ id: "u1", name: "Ada" }] })).toEqual([]);
+  });
+
   it("scopes open roles to the chosen initiative", () => {
     const groups = buildOutreachGroups({ ...base, tasks: [], kind: "status", initiativeId: "e2" });
     expect(groups[0]!.openRoles.map((r) => r.role.id)).toEqual(["r2"]);
@@ -252,5 +268,12 @@ describe("person picker", () => {
   it("lists class year and city with the warning and leaves taken alumni out", () => {
     const options = pickerOptions([row("ada"), row("grace")], declines, { storyId: "r1", epicId: "e1" }, new Set(["grace"]));
     expect(options).toEqual([{ value: "ada", label: "ada", detail: "'24 · Boston", warning: "Declined Panelist · Winter meetup" }]);
+  });
+});
+
+describe("noMatchTitle", () => {
+  it("quotes the query, or names the filters when there is none", () => {
+    expect(noMatchTitle("sri")).toBe("No alumni match “sri”");
+    expect(noMatchTitle("")).toBe("No alumni match these filters");
   });
 });

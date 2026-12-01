@@ -267,3 +267,7 @@ export type OtherInitiativeEntry = {
   archived: boolean;
 };
 export type AlumHistory = { statusChanges: StatusHistoryEntry[]; others: OtherInitiativeEntry[] };
+
+export function noMatchTitle(query: string): string {
+  return query ? `No alumni match “${query}”` : "No alumni match these filters";
+}

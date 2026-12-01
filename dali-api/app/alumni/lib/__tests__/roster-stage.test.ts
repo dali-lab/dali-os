@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   ROSTER_STAGES,
   deriveRosterStage,
+  rosterNoMatchTitle,
   stageCanBeInvited,
   stageCounts,
   stageNeedsNewLink,
@@ -83,5 +84,25 @@ describe("stage helpers", () => {
       signedIn: 0,
       onboarded: 1,
     });
+  });
+});
+
+describe("rosterNoMatchTitle", () => {
+  const cases: [Parameters<typeof rosterNoMatchTitle>[0], string, string][] = [
+    ["notInvited", "No alumni who haven't been invited", "No alumni who haven't been invited match “sri”"],
+    ["invited", "No invited alumni", "No invited alumni match “sri”"],
+    ["linkExpired", "No alumni with expired links", "No alumni with expired links match “sri”"],
+    ["signedIn", "No alumni who signed in", "No alumni who signed in match “sri”"],
+    ["onboarded", "No onboarded alumni", "No onboarded alumni match “sri”"],
+  ];
+
+  it.each(cases)("words %s with and without a query", (stage, bare, withQuery) => {
+    expect(rosterNoMatchTitle(stage, "")).toBe(bare);
+    expect(rosterNoMatchTitle(stage, " sri ")).toBe(withQuery);
+  });
+
+  it("names only the query without a stage, and the filters with neither", () => {
+    expect(rosterNoMatchTitle(null, "sri")).toBe("No alumni match “sri”");
+    expect(rosterNoMatchTitle(null, "")).toBe("No alumni match these filters");
   });
 });

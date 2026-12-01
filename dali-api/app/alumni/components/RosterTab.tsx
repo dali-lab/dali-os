@@ -3,7 +3,9 @@ import { useRevalidator } from "react-router";
 import { ListFilter, Send, SlidersHorizontal } from "lucide-react";
 import { PageRowControls } from "~/components/os-page";
 import { useOsChrome } from "~/components/os-chrome";
+import { Button } from "~/components/ui/Button";
 import { Checkbox } from "~/components/ui/Checkbox";
+import { EmptyState } from "~/components/ui/EmptyState";
 import { Pill, type PillTone } from "~/components/ui/Pill";
 import { SortableTh } from "~/components/ui/SortableTh";
 import { Select } from "~/components/ui/floating";
@@ -16,7 +18,7 @@ import { AddAlumDialog } from "./outreach/AddAlumDialog";
 import { useOutreachOptional } from "./outreach/outreach-context";
 import { SendInvitesDialog } from "./SendInvitesDialog";
 import { RosterDisplay } from "./RosterDisplay";
-import { ROSTER_STAGES, ROSTER_STAGE_LABELS, stageCounts, type RosterStage } from "~/alumni/lib/roster-stage";
+import { ROSTER_STAGES, ROSTER_STAGE_LABELS, rosterNoMatchTitle, stageCounts, type RosterStage } from "~/alumni/lib/roster-stage";
 import {
   DEFAULT_ROSTER_SORT,
   ROSTER_COLUMNS,
@@ -219,8 +221,25 @@ export function RosterTab({ rows }: { rows: RosterRow[] }) {
           <tbody>
             {shown.length === 0 && (
               <tr>
-                <td colSpan={visibleColumns.length + 2} className="px-4 py-8 text-center text-sm text-muted-foreground">
-                  No alumni match.
+                <td colSpan={visibleColumns.length + 2}>
+                  <EmptyState
+                    art="search"
+                    title={rosterNoMatchTitle(stage, query)}
+                    actions={
+                      <>
+                        {query.trim() && (
+                          <Button size="sm" variant="secondary" onClick={() => setQuery("")}>
+                            Clear search
+                          </Button>
+                        )}
+                        {stage && (
+                          <Button size="sm" variant="ghost" onClick={() => setStageParam("")}>
+                            Show every stage
+                          </Button>
+                        )}
+                      </>
+                    }
+                  />
                 </td>
               </tr>
             )}

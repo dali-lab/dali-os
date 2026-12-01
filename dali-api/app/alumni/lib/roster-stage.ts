@@ -45,3 +45,18 @@ export function stageCounts(stages: readonly RosterStage[]): Record<RosterStage,
   for (const s of stages) counts[s] += 1;
   return counts;
 }
+
+const STAGE_EMPTY_PHRASES: Record<RosterStage, string> = {
+  notInvited: "No alumni who haven't been invited",
+  invited: "No invited alumni",
+  linkExpired: "No alumni with expired links",
+  signedIn: "No alumni who signed in",
+  onboarded: "No onboarded alumni",
+};
+
+export function rosterNoMatchTitle(stage: RosterStage | null, query: string): string {
+  const q = query.trim();
+  if (!stage) return q ? `No alumni match “${q}”` : "No alumni match these filters";
+  const base = STAGE_EMPTY_PHRASES[stage];
+  return q ? `${base} match “${q}”` : base;
+}
