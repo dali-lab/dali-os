@@ -50,7 +50,7 @@ import {
 import { useOpenAsk } from '~/ask/components/use-ask'
 import { useFeatureFlag } from '~/components/FeatureFlags'
 import { useAdminAttention } from '~/admin/useAdminAttention'
-import { usePaperworkCount } from '~/paperwork/usePaperworkCount'
+import { useNavCount } from '~/components/shell/useNavCount'
 import { useEmailUnread } from '~/email/lib/use-email-unread'
 import { Rail } from '~/components/shell/Rail'
 import { useUpcomingMeetings } from '~/components/shell/RailUpcoming'
@@ -246,7 +246,8 @@ export function LayoutOS({
   const adminAttention = useAdminAttention(activeArea?.key === 'admin', path)
   const activeSubtabs = activeArea ? visibleSubtabs(activeArea, roleFlags) : []
   const activeHref = activeArea ? activeSubtabHref(activeArea, path) : undefined
-  const paperworkCount = usePaperworkCount(activeSubtabs.some((t) => t.href === '/paperwork'), path)
+  const paperworkCount = useNavCount('/api/paperwork/count', activeSubtabs.some((t) => t.href === '/paperwork'), path)
+  const mentorshipCount = useNavCount('/api/mentorship/count', activeSubtabs.some((t) => t.href === '/mentorship'), path)
   // Nothing to switch to, so the area's sub-tabs join the pinned list.
   const singleArea = areas.length === 1
 
@@ -378,7 +379,7 @@ export function LayoutOS({
       activeArea={activeArea}
       activeSubtabs={activeSubtabs}
       activeHref={activeHref}
-      subtabCounts={{ '/paperwork': paperworkCount }}
+      subtabCounts={{ '/paperwork': paperworkCount, '/mentorship': mentorshipCount }}
       onSelectArea={selectArea}
       userMenuItems={userMenuItems}
       showWhatsNewDot={showWhatsNewDot}

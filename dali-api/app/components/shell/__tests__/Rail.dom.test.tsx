@@ -428,6 +428,18 @@ describe("Rail sub-tab counts", () => {
     expect(row("Paperwork").textContent).toBe("Paperwork");
   });
 
+  it("shows counts on more than one sub-tab", async () => {
+    const withMentorship = [...subtabs, { label: "Mentorship", href: "/mentorship", icon: Settings }];
+    await mount({
+      areas: [lab, area("core")],
+      activeArea: lab,
+      activeSubtabs: withMentorship,
+      subtabCounts: { "/paperwork": 2, "/mentorship": 3 },
+    });
+    expect(row("Mentorship").textContent).toBe("Mentorship3");
+    expect(row("Paperwork").textContent).toBe("Paperwork2");
+  });
+
   it("caps a large count", async () => {
     await mount({ areas: [lab, area("core")], activeArea: lab, activeSubtabs: subtabs, subtabCounts: { "/paperwork": 140 } });
     expect(row("Paperwork").textContent).toBe("Paperwork99+");
