@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("~/lib/db.server", () => ({
   prisma: {
-    resourceHubPage: { findUnique: vi.fn(), findFirst: vi.fn(), update: vi.fn() },
+    resourcesPage: { findUnique: vi.fn(), findFirst: vi.fn(), update: vi.fn() },
     domainLeadAssignment: { findFirst: vi.fn() },
   },
 }));
@@ -16,7 +16,7 @@ import { prisma } from "~/lib/db.server";
 import { currentTerm, getUserRoles, isCore, isLabMember } from "~/lib/roles";
 import { isNonMember, redirectPartnerToPortal, requireAuth } from "~/lib/auth";
 import { isFeatureEnabled } from "~/lib/feature-flags.server";
-import { action, loader } from "../resource-hub-layout";
+import { action, loader } from "../resources-layout";
 
 const db = vi.mocked(prisma, true);
 const params = { pageId: "p1" };
@@ -30,11 +30,11 @@ const page = (over: Record<string, unknown> = {}) => ({
   domain: { displayName: "Design" },
   ...over,
 });
-const get = () => loader({ request: new Request("http://localhost/resource-hub/p1"), params, context: {} } as never) as Promise<any>;
+const get = () => loader({ request: new Request("http://localhost/resources/p1"), params, context: {} } as never) as Promise<any>;
 const post = (fields: Record<string, string>) => {
   const body = new FormData();
   Object.entries(fields).forEach(([k, v]) => body.set(k, v));
-  return action({ request: new Request("http://localhost/resource-hub/p1", { method: "POST", body }), params, context: {} } as never) as Promise<any>;
+  return action({ request: new Request("http://localhost/resources/p1", { method: "POST", body }), params, context: {} } as never) as Promise<any>;
 };
 
 beforeEach(() => {
@@ -48,8 +48,8 @@ beforeEach(() => {
   vi.mocked(isCore).mockResolvedValue(false);
   vi.mocked(currentTerm).mockResolvedValue({ id: "t1" } as never);
   db.domainLeadAssignment.findFirst.mockResolvedValue(null);
-  db.resourceHubPage.findUnique.mockResolvedValue(page() as never);
-  db.resourceHubPage.update.mockResolvedValue({} as never);
+  db.resourcesPage.findUnique.mockResolvedValue(page() as never);
+  db.resourcesPage.update.mockResolvedValue({} as never);
 });
 
 describe("loader", () => {
@@ -66,37 +66,37 @@ describe("loader", () => {
   });
 
   it("404s a draft for someone who can't edit it and shows it to its creator", async () => {
-    db.resourceHubPage.findUnique.mockResolvedValue(page({ publishedAt: null }) as never);
+    db.resourcesPage.findUnique.mockResolvedValue(page({ publishedAt: null }) as never);
     await expect(get()).rejects.toMatchObject({ status: 404 });
-    db.resourceHubPage.findUnique.mockResolvedValue(page({ publishedAt: null, createdById: "u1" }) as never);
+    db.resourcesPage.findUnique.mockResolvedValue(page({ publishedAt: null, createdById: "u1" }) as never);
     expect(await get()).toMatchObject({ hub: { published: false }, canEdit: true });
   });
 
   it("404s a hub that doesn't exist", async () => {
-    db.resourceHubPage.findUnique.mockResolvedValue(null);
+    db.resourcesPage.findUnique.mockResolvedValue(null);
     await expect(get()).rejects.toMatchObject({ status: 404 });
-    expect(db.resourceHubPage.findFirst).not.toHaveBeenCalled();
+    expect(db.resourcesPage.findFirst).not.toHaveBeenCalled();
   });
 });
 
 describe("banner action", () => {
-  beforeEach(() => db.resourceHubPage.findUnique.mockResolvedValue(page({ createdById: "u1" }) as never));
+  beforeEach(() => db.resourcesPage.findUnique.mockResolvedValue(page({ createdById: "u1" }) as never));
 
   it("saves the title and cover for an editor", async () => {
     expect(await post({ intent: "banner", title: "  Design   studio ", url: "pattern:orbit-field" })).toEqual({ ok: true });
-    expect(db.resourceHubPage.update).toHaveBeenCalledWith({ where: { id: "p1" }, data: { title: "Design studio", coverUrl: "pattern:orbit-field" } });
+    expect(db.resourcesPage.update).toHaveBeenCalledWith({ where: { id: "p1" }, data: { title: "Design studio", coverUrl: "pattern:orbit-field" } });
   });
 
   it("keeps a stored legacy cover with a decor query valid", async () => {
     await post({ intent: "banner", title: "Design", url: "pattern:petal-ledger?d=frame,seal&c=plum" });
-    expect(db.resourceHubPage.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ coverUrl: "pattern:petal-ledger?d=frame,seal&c=plum" }) }));
+    expect(db.resourcesPage.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ coverUrl: "pattern:petal-ledger?d=frame,seal&c=plum" }) }));
   });
 
   it("accepts an uploaded image and clears the cover on an empty url", async () => {
     await post({ intent: "banner", title: "Design", url: "/api/upload/raw?key=uploads%2Fa.webp" });
-    expect(db.resourceHubPage.update).toHaveBeenLastCalledWith(expect.objectContaining({ data: { title: "Design", coverUrl: "/api/upload/raw?key=uploads%2Fa.webp" } }));
+    expect(db.resourcesPage.update).toHaveBeenLastCalledWith(expect.objectContaining({ data: { title: "Design", coverUrl: "/api/upload/raw?key=uploads%2Fa.webp" } }));
     await post({ intent: "banner", title: "Design", url: "" });
-    expect(db.resourceHubPage.update).toHaveBeenLastCalledWith(expect.objectContaining({ data: { title: "Design", coverUrl: null } }));
+    expect(db.resourcesPage.update).toHaveBeenLastCalledWith(expect.objectContaining({ data: { title: "Design", coverUrl: null } }));
   });
 
   it("rejects a blank title and an arbitrary image url", async () => {
@@ -104,13 +104,13 @@ describe("banner action", () => {
     expect(blank.status).toBe(400);
     const bad = await post({ intent: "banner", title: "Design", url: "https://example.com/a.png" });
     expect(bad.status).toBe(400);
-    expect(db.resourceHubPage.update).not.toHaveBeenCalled();
+    expect(db.resourcesPage.update).not.toHaveBeenCalled();
   });
 
   it("refuses anyone who can't edit the hub", async () => {
-    db.resourceHubPage.findUnique.mockResolvedValue(page() as never);
+    db.resourcesPage.findUnique.mockResolvedValue(page() as never);
     await expect(post({ intent: "banner", title: "Hacked", url: "" })).rejects.toMatchObject({ status: 403 });
-    expect(db.resourceHubPage.update).not.toHaveBeenCalled();
+    expect(db.resourcesPage.update).not.toHaveBeenCalled();
   });
 
   it("rejects an unknown intent", async () => {

@@ -1,6 +1,6 @@
 import { Link, useFetcher, useLoaderData } from "react-router";
 import { ArrowLeft, Check, Pencil, Trash2 } from "lucide-react";
-import type { Route } from "./+types/resources.blog.$postId";
+import type { Route } from "./+types/stories.$postId";
 import { DocEditor } from "~/components/doc";
 import { fullName, formatDateShort } from "~/lib/display";
 import { blogStatus, loadBlogPost } from "~/blog/lib/blog-post.server";
@@ -17,9 +17,9 @@ import {
   loadBlogEngagement,
   type BlogEngagement,
 } from "~/blog/lib/blog-engagement.server";
-import { requireResourcesViewer } from "~/lib/resources.server";
+import { requireStoriesViewer } from "~/lib/stories.server";
 
-function reader(viewer: Awaited<ReturnType<typeof requireResourcesViewer>>) {
+function reader(viewer: Awaited<ReturnType<typeof requireStoriesViewer>>) {
   return { id: viewer.user.sub, core: viewer.core, name: viewer.userName };
 }
 
@@ -27,7 +27,7 @@ export const handle = {
   breadcrumb: (data: unknown) => (data as { post?: { title?: string } }).post?.title || "Untitled",
 };
 
-// The reading page. Editing happens on /resources/write/:postId.
+// The reading page. Editing happens on /stories/write/:postId.
 export async function loader({ request, params }: Route.LoaderArgs) {
   const { viewer, post, canEdit, canApprove } = await loadBlogPost(request, params.postId!);
   return {
@@ -48,7 +48,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 }
 
 export async function action({ request, params }: Route.ActionArgs) {
-  return blogEngagementAction(request, reader(await requireResourcesViewer(request)), params.postId!);
+  return blogEngagementAction(request, reader(await requireStoriesViewer(request)), params.postId!);
 }
 
 export default function BlogPostPage() {
@@ -56,7 +56,7 @@ export default function BlogPostPage() {
   const fetcher = useFetcher();
   const chrome = useOsChrome();
   const dialog = useDialog();
-  const writePath = `/resources/write/${post.id}`;
+  const writePath = `/stories/write/${post.id}`;
 
   async function remove() {
     const ok = await dialog.confirm({
@@ -73,7 +73,7 @@ export default function BlogPostPage() {
     <article className="pt-4">
       <div className="flex items-center gap-3 py-4">
         <Link
-          to="/resources"
+          to="/stories"
           className="mr-auto inline-flex items-center gap-1.5 text-sm text-os-grey hover:text-foreground"
         >
           <ArrowLeft className="h-4 w-4" />

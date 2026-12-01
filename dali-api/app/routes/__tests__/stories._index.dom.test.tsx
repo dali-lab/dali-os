@@ -10,10 +10,10 @@ vi.mock("~/blog/lib/blog-post.server", () => ({
   pinBlogPostToTop: vi.fn(),
   unpinBlogPost: vi.fn(),
 }));
-vi.mock("~/lib/resources.server", () => ({ requireResourcesViewer: vi.fn() }));
+vi.mock("~/lib/stories.server", () => ({ requireStoriesViewer: vi.fn() }));
 vi.mock("~/lib/roles", () => ({ isAdmin: vi.fn() }));
 
-import ResourcesFrontPage from "~/routes/resources._index";
+import StoriesFrontPage from "~/routes/stories._index";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -45,7 +45,7 @@ async function mount(data: Record<string, unknown>) {
     {
       path: "/",
       Component: () => createElement(Outlet, { context: { editing: false } }),
-      children: [{ index: true, Component: ResourcesFrontPage as never, loader: () => data }],
+      children: [{ index: true, Component: StoriesFrontPage as never, loader: () => data }],
     },
   ]);
   container = document.createElement("div");
@@ -60,7 +60,7 @@ const titles = () => [...container.querySelectorAll("h2")].map((h) => h.textCont
 const loadMore = () =>
   [...container.querySelectorAll("button")].find((b) => b.textContent === "Load more") as HTMLButtonElement | undefined;
 
-describe("Resources front page", () => {
+describe("Stories front page", () => {
   it("keeps the pinned post as lead and appends older posts to the grid with Load more", async () => {
     const fetchMock = vi.fn(async () => ({
       ok: true,
@@ -77,7 +77,7 @@ describe("Resources front page", () => {
     expect(titles()).toEqual(["Post pin", "Post a", "Post b", "Post c", "Post d", "Post e"]);
     await act(async () => loadMore()!.click());
     expect(fetchMock).toHaveBeenCalledWith(
-      "/api/resources/blog-posts?cursor=2026-10-01T00%3A00%3A00.000Z%7Ce",
+      "/api/blog-posts?cursor=2026-10-01T00%3A00%3A00.000Z%7Ce",
       expect.anything(),
     );
     expect(titles()).toEqual(["Post pin", "Post a", "Post b", "Post c", "Post d", "Post e", "Post old1", "Post old2"]);

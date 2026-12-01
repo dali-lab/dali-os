@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
 import { Outlet, useFetcher, useLoaderData } from "react-router";
-import type { Route } from "./+types/resource-hub-layout";
+import type { Route } from "./+types/resources-layout";
 import { uploadEditorImage } from "~/components/doc";
 import { PageRowControlsScope, PageTabRow } from "~/components/os-page";
 import { isPatternCover } from "~/components/cover/CoverPattern";
-import { HubHeader } from "~/components/resource-hub/HubHeader";
-import { HubCoverStudio } from "~/components/resource-hub/HubCoverStudio";
+import { HubHeader } from "~/components/resources/HubHeader";
+import { HubCoverStudio } from "~/components/resources/HubCoverStudio";
 import { prisma } from "~/lib/db.server";
-import { loadHubShell } from "~/resource-hub/lib/resource-hub.server";
+import { loadHubShell } from "~/resources/lib/resources.server";
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const { page, canEdit } = await loadHubShell(request, params.pageId!);
@@ -36,11 +36,11 @@ export async function action({ request, params }: Route.ActionArgs) {
   if (url && !isPatternCover(url) && !url.startsWith(UPLOAD_PREFIX)) {
     return Response.json({ error: "Invalid image" }, { status: 400 });
   }
-  await prisma.resourceHubPage.update({ where: { id: page.id }, data: { title, coverUrl: url || null } });
+  await prisma.resourcesPage.update({ where: { id: page.id }, data: { title, coverUrl: url || null } });
   return { ok: true };
 }
 
-export default function ResourceHubLayout() {
+export default function ResourcesLayout() {
   const { hub, canEdit } = useLoaderData<typeof loader>();
   const fetcher = useFetcher<{ error?: string; ok?: boolean }>();
   const [editing, setEditing] = useState(false);

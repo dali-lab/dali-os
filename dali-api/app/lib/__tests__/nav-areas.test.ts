@@ -400,7 +400,7 @@ describe("isPinnedActive", () => {
 
   it("keeps the Drive pin lit behind the community flag", () => {
     expect(isPinnedActive("/drive", "/drive", COMMUNITY)).toBe(true);
-    expect(isPinnedActive("/resources", "/drive", COMMUNITY)).toBe(false);
+    expect(isPinnedActive("/stories", "/drive", COMMUNITY)).toBe(false);
   });
 });
 
@@ -416,15 +416,15 @@ describe("Community area", () => {
     ]);
   });
 
-  it("owns its four pages, with Connect as its hub and Stories opening Resources", () => {
+  it("owns its four pages, with Connect as its hub and Stories at /stories", () => {
     expect(community().hubPath).toBe("/community");
     expect(visibleSubtabs(community(), NOBODY).map((t) => t.href)).toEqual([
       "/community",
       "/community/opportunities",
       "/community/gallery",
-      "/resources",
+      "/stories",
     ]);
-    expect(community().subtabs.find((t) => t.href === "/resources")?.label).toBe("Stories");
+    expect(community().subtabs.find((t) => t.href === "/stories")?.label).toBe("Stories");
   });
 
   it("keeps the alumni map out of Lab", () => {
@@ -434,9 +434,9 @@ describe("Community area", () => {
 
   it("owns and highlights its pages, including the story pages under Stories", () => {
     expect(areaForPath("/community/gallery", COMMUNITY)?.key).toBe("community");
-    expect(areaForPath("/resources", COMMUNITY)?.key).toBe("community");
-    expect(areaForPath("/resources/blog/abc", COMMUNITY)?.key).toBe("community");
-    expect(activeSubtabHref(community(), "/resources/blog/abc")).toBe("/resources");
+    expect(areaForPath("/stories", COMMUNITY)?.key).toBe("community");
+    expect(areaForPath("/stories/abc", COMMUNITY)?.key).toBe("community");
+    expect(activeSubtabHref(community(), "/stories/abc")).toBe("/stories");
   });
 
   it("points every sub-tab at a path the area claims", () => {
@@ -449,7 +449,7 @@ describe("Community area", () => {
 
   it("recognises its sub-tabs as pinnable", () => {
     expect(isAreaSubtabPath("/community/opportunities")).toBe(true);
-    expect(isAreaSubtabPath("/resources")).toBe(true);
+    expect(isAreaSubtabPath("/stories")).toBe(true);
   });
 });
 
@@ -511,7 +511,7 @@ describe("alumni nav", () => {
   it("keeps Projects, Stories and the Gallery off the alumni sidebar; they open from the Currently page", () => {
     const lab = visibleAreas(ALUM, { ...COMMUNITY, ...REFER })[0];
     const hrefs = visibleSubtabs(lab, ALUM).map((t) => t.href);
-    for (const href of ["/projects", "/community/gallery", "/resources"]) {
+    for (const href of ["/projects", "/community/gallery", "/stories"]) {
       expect(hrefs).not.toContain(href);
     }
   });
@@ -557,6 +557,16 @@ describe("pinnedNavItems", () => {
     for (const flags of [REGROUP, COMMUNITY]) {
       expect(areasFor(flags).flatMap((a) => a.subtabs.map((t) => t.href))).not.toContain("/drive");
     }
+  });
+
+  it("pins Resources at /resources behind its flag, apart from Stories in Community", () => {
+    const pinned = pinnedNavItems(NOBODY, { resources: true });
+    expect(pinned.map((i) => [i.label, i.href])).toEqual([
+      ["Drive", "/drive"],
+      ["Resources", "/resources"],
+    ]);
+    expect(areaForPath("/resources", COMMUNITY)?.key).not.toBe("community");
+    expect(areaForPath("/stories", COMMUNITY)?.key).toBe("community");
   });
 
   it("puts Room booking in the calendar header, not the pinned rail", () => {

@@ -1,16 +1,16 @@
 ---
-title: Resource Hub
+title: Resources
 summary: Find your domain's hub, read or edit it, and change its title and cover.
-flag: resource-hub
-paths: [/resource-hub, /resource-hub/:pageId]
-keywords: [resource hub, hub, domain, guides, publish, draft, cover]
+flag: resources
+paths: [/resources, /resources/:pageId]
+keywords: [resources, hub, domain, guides, publish, draft, cover]
 ---
 
-The Resource Hub gives each domain one page for its guides and resources.
+Resources gives each domain one page for its guides and resources.
 
 ## Find a domain's hub
 
-Open [Resource Hub](/resource-hub) in the sidebar. Each card is one domain's hub. Select a card to open it. Everyone sees published hubs. A card marked **Draft** is still being written, and only the people who can edit it see it.
+Open [Resources](/resources) in the sidebar. Each card is one domain's hub. Select a card to open it. Everyone sees published hubs. A card marked **Draft** is still being written, and only the people who can edit it see it.
 
 ## Read and edit a hub
 
@@ -27,4 +27,4 @@ If you can edit the hub, the gear at the end of the page row opens **Edit title 
 
 ## Add a hub
 
-There is one hub per domain. Core can add a hub for any domain, and a domain lead can add one for a domain they lead. On the [Resource Hub](/resource-hub) page, select **Add**, name the hub, pick a cover and choose the domain. A domain that already has a hub is not available to pick.
+There is one hub per domain. Core can add a hub for any domain, and a domain lead can add one for a domain they lead. On the [Resources](/resources) page, select **Add**, name the hub, pick a cover and choose the domain. A domain that already has a hub is not available to pick.

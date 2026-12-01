@@ -26,11 +26,11 @@ export function HubHeader({
       <div className="flex min-w-0 flex-1 flex-col justify-between gap-4">
         <div className="flex flex-col gap-1.5">
           <Link
-            to="/resource-hub"
+            to="/resources"
             className="inline-flex w-fit items-center gap-1.5 rounded-full border border-os-band-line bg-os-band-chip px-2.5 py-1 text-xs font-medium text-os-on-band"
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
-            Resource Hub
+            Resources
           </Link>
           <h1 className="font-heading text-[32px] font-semibold tracking-[-0.02em] text-os-on-band [overflow-wrap:anywhere]">{title}</h1>
           {domainName && <p className="text-sm text-os-on-band-meta">{domainName}</p>}

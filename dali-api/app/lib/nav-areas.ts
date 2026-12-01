@@ -271,7 +271,7 @@ const REGROUPED_AREAS: NavArea[] = [
       { label: "Community", href: "/community", icon: MapPinned },
       { label: "Opportunities", href: "/community/opportunities", icon: Lightbulb },
       { label: "Gallery", href: "/community/gallery", icon: Images },
-      { label: "Stories", href: "/resources", icon: Newspaper },
+      { label: "Stories", href: "/stories", icon: Newspaper },
     ],
   },
   {
@@ -399,7 +399,7 @@ export function areasFor(flags: Partial<FeatureFlagMap> = {}): NavArea[] {
   );
 }
 
-const RESOURCE_HUB_NAV_ITEM: SubTab = { label: "Resource Hub", href: "/resource-hub", icon: Library };
+const RESOURCES_NAV_ITEM: SubTab = { label: "Resources", href: "/resources", icon: Library };
 
 /** The nav items pinned above the area dropdown, after Home / My Tasks / Calendar. */
 export function pinnedNavItems(
@@ -408,7 +408,7 @@ export function pinnedNavItems(
 ): SubTab[] {
   if (r.isAlumni) return [];
   const drive: SubTab = { label: "Drive", href: "/drive", icon: HardDrive };
-  const hub: SubTab[] = flags["resource-hub"] ? [RESOURCE_HUB_NAV_ITEM] : [];
+  const hub: SubTab[] = flags["resources"] ? [RESOURCES_NAV_ITEM] : [];
   return r.isNewMember && flags["onboarding-journeys"]
     ? [drive, ...hub, ONBOARDING_NAV_ITEM]
     : [drive, ...hub];

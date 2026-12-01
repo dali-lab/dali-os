@@ -402,7 +402,7 @@ model User {
   blogComments       BlogComment[]
   pageDocsCreated    PageDoc[]  @relation("PageDocCreatedBy")
   pageDocsLastEdited PageDoc[]  @relation("PageDocLastEditedBy")
-  resourceHubPages   ResourceHubPage[]
+  resourcesPages     ResourcesPage[]
 
   // ─── Payroll: Reconcile back-relation ─────────────────────────────────────
   timesheetImports     TimesheetImport[]
@@ -901,7 +901,7 @@ model Domain {
 
   applicationCycles     DomainApplicationCycle[]
   domainLeadAssignments DomainLeadAssignment[]
-  resourceHubPage       ResourceHubPage?
+  resourcesPage         ResourcesPage?
   cycleReviewers        CycleReviewer[]
   cycleInterviewers     CycleInterviewer[]
   delibsSessions        DelibsSession[]
@@ -8038,28 +8038,14 @@ model DisplayScanSession {
   @@index([scheduledMeetingId])
 }
 
-// ─── Resources ───────────────────────────────────────────────────────────────
-
-// One tab on /resources. Each bookmark is a reference page whose body is the
-// collab room `resources:{id}:body` (Core/Admin write, lab members read). The
-// row with id "lab" carries the pre-bookmarks singleton document.
-model ResourceBookmark {
-  id       String @id @default(cuid())
-  title    String
-  position Int    @default(0)
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@index([position])
-}
+// ─── Stories ─────────────────────────────────────────────────────────────────
 
 enum BlogVisibility {
   Internal
   Public
 }
 
-// A member-written post on the /resources front page. Internal posts stay in
+// A member-written post on the /stories front page. Internal posts stay in
 // the app; Public ones are also served to dali.website (api/public/blogs).
 // The body is the collab room `blogPost:{id}:body`, synced back to contentJson
 // (see COLLAB_SOURCES) along with the excerpt and cover derived from it.
@@ -8097,12 +8083,12 @@ model BlogPost {
   @@index([authorId])
 }
 
-// A Resource Hub page: a card on /resource-hub that opens a blank canvas its
+// A Resources page: a card on /resources that opens a blank canvas its
 // owners lay out with the editor's "/" blocks. Created from the hub's Add
 // button; a draft until published. Owned by the creator and, when set, the
-// leads of `domainId`. The body is the collab room `resourceHub:{id}:body`,
+// leads of `domainId`. The body is the collab room `resources:{id}:body`,
 // synced back to contentJson (see COLLAB_SOURCES).
-model ResourceHubPage {
+model ResourcesPage {
   id          String    @id @default(cuid())
   title       String    @default("Untitled hub")
   coverUrl    String?

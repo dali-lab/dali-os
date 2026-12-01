@@ -200,7 +200,7 @@ export default function Currently() {
           title="Stories"
           meta={stories.length > 0 ? `${storiesTotal} published` : null}
           cta="See all stories"
-          to="/resources"
+          to="/stories"
         />
         {stories.length > 0 ? (
           <Row>
@@ -430,7 +430,7 @@ function SectionHeader({
 function StoryCard({ post }: { post: Story }) {
   return (
     <Link
-      to={`/resources/blog/${post.id}`}
+      to={`/stories/${post.id}`}
       className="group flex w-72 shrink-0 snap-start flex-col gap-3 md:h-full"
     >
       <img

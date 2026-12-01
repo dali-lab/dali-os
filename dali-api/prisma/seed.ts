@@ -11,7 +11,7 @@ import { syncDefaultGroups } from "../app/lib/groups.server.js";
 import { ensureAllRoots } from "../app/drive/lib/drive-roots.server.js";
 import { parseChartString } from "../app/lib/chart-string.js";
 import { seedEducationDemo } from "./seeds/education-demo.js";
-import { seedResourcesDemo } from "./seeds/resources-demo.js";
+import { seedStoriesDemo } from "./seeds/stories-demo.js";
 import { seedJourneysDemo } from "./seeds/journeys-demo.js";
 import { seedPartnerCrmDemo } from "./seeds/partner-crm-demo.js";
 import {
@@ -5096,9 +5096,9 @@ async function main() {
         termId: term26S.id,
       });
 
-      // Blog posts on The Scoop and two bookmark pages. See
-      // prisma/seeds/resources-demo.ts.
-      await seedResourcesDemo(prisma, { adminId: admin.id });
+      // Blog posts on The Scoop. See
+      // prisma/seeds/stories-demo.ts.
+      await seedStoriesDemo(prisma, { adminId: admin.id });
 
       // Sample onboarding journeys. See prisma/seeds/journeys-demo.ts.
       await seedJourneysDemo(prisma, { ownerId: admin.id });

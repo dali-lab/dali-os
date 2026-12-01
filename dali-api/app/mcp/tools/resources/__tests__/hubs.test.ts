@@ -1,22 +1,22 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const db = vi.hoisted(() => ({
-  resourceHubPage: { findMany: vi.fn() },
+  resourcesPage: { findMany: vi.fn() },
 }));
 const hub = vi.hoisted(() => ({
-  resourceHubViewer: vi.fn(),
+  resourcesViewer: vi.fn(),
   loadHubAccess: vi.fn(),
   ledDomainIds: vi.fn(),
 }));
 const read = vi.hoisted(() => ({ readDocAsBlocks: vi.fn() }));
 
 vi.mock("~/lib/db.server", () => ({ prisma: db }));
-vi.mock("~/resource-hub/lib/resource-hub.server", () => hub);
+vi.mock("~/resources/lib/resources.server", () => hub);
 vi.mock("~/collab/read", () => read);
 vi.mock("~/collab/blocknote-server", () => ({ blocksToMarkdown: vi.fn(async () => "# Welcome\n\nBody text") }));
 
-import { runGetResourceHub, runListResourceHubs } from "../hubs";
-import { RESOURCE_HUB_TOOLS } from "..";
+import { runGetResourcesPage, runListResourcesPages } from "../hubs";
+import { RESOURCES_TOOLS } from "..";
 import type { McpCtx } from "~/mcp/registry";
 
 const ctx = (id = "me"): McpCtx => ({
@@ -45,28 +45,28 @@ const access = (over: Partial<{ canEdit: boolean; core: boolean; viewerId: strin
 
 beforeEach(() => {
   vi.resetAllMocks();
-  hub.resourceHubViewer.mockResolvedValue({ core: false });
+  hub.resourcesViewer.mockResolvedValue({ core: false });
   hub.loadHubAccess.mockResolvedValue(access());
   hub.ledDomainIds.mockResolvedValue([]);
   read.readDocAsBlocks.mockResolvedValue([{ id: "b", type: "paragraph" }]);
 });
 
 describe("registration", () => {
-  it("lists two read-only tools behind the resource-hub flag", () => {
-    expect(RESOURCE_HUB_TOOLS.map((t) => t.def.name)).toEqual([
-      "list_resource_hubs",
-      "get_resource_hub",
+  it("lists two read-only tools behind the resources flag", () => {
+    expect(RESOURCES_TOOLS.map((t) => t.def.name)).toEqual([
+      "list_resources_pages",
+      "get_resources_page",
     ]);
-    expect(RESOURCE_HUB_TOOLS.every((t) => t.featureFlag === "resource-hub")).toBe(true);
-    const scopes = Object.fromEntries(RESOURCE_HUB_TOOLS.map((t) => [t.def.name, t.def.requiredScope]));
+    expect(RESOURCES_TOOLS.every((t) => t.featureFlag === "resources")).toBe(true);
+    const scopes = Object.fromEntries(RESOURCES_TOOLS.map((t) => [t.def.name, t.def.requiredScope]));
     expect(scopes).toEqual({
-      list_resource_hubs: "mcp:read",
-      get_resource_hub: "mcp:read",
+      list_resources_pages: "mcp:read",
+      get_resources_page: "mcp:read",
     });
   });
 });
 
-describe("list_resource_hubs", () => {
+describe("list_resources_pages", () => {
   const row = (id: string, publishedAt: Date | null, domainId: string | null, createdById: string | null) => ({
     id,
     title: `Hub ${id}`,
@@ -77,68 +77,68 @@ describe("list_resource_hubs", () => {
   });
 
   it("is not found when the flag is off or the caller is not a member", async () => {
-    hub.resourceHubViewer.mockResolvedValue(null);
-    await expect(runListResourceHubs(ctx())).rejects.toMatchObject({ status: 404 });
-    expect(db.resourceHubPage.findMany).not.toHaveBeenCalled();
+    hub.resourcesViewer.mockResolvedValue(null);
+    await expect(runListResourcesPages(ctx())).rejects.toMatchObject({ status: 404 });
+    expect(db.resourcesPage.findMany).not.toHaveBeenCalled();
   });
 
   it("limits a member to published hubs, their own drafts and the drafts of domains they lead", async () => {
     hub.ledDomainIds.mockResolvedValue(["d2"]);
-    db.resourceHubPage.findMany.mockResolvedValue([
+    db.resourcesPage.findMany.mockResolvedValue([
       row("h1", new Date(0), "d1", "x"),
       row("h2", null, "d2", "x"),
       row("h3", null, "d3", "me"),
     ]);
-    const { hubs } = await runListResourceHubs(ctx());
-    expect(db.resourceHubPage.findMany.mock.calls[0][0].where).toEqual({
+    const { hubs } = await runListResourcesPages(ctx());
+    expect(db.resourcesPage.findMany.mock.calls[0][0].where).toEqual({
       OR: [{ publishedAt: { not: null } }, { createdById: "me" }, { domainId: { in: ["d2"] } }],
     });
     expect(hubs).toEqual([
-      { id: "h1", domainId: "d1", domain: "Domain d1", title: "Hub h1", published: true, canEdit: false, url: "/resource-hub/h1" },
-      { id: "h2", domainId: "d2", domain: "Domain d2", title: "Hub h2", published: false, canEdit: true, url: "/resource-hub/h2" },
-      { id: "h3", domainId: "d3", domain: "Domain d3", title: "Hub h3", published: false, canEdit: true, url: "/resource-hub/h3" },
+      { id: "h1", domainId: "d1", domain: "Domain d1", title: "Hub h1", published: true, canEdit: false, url: "/resources/h1" },
+      { id: "h2", domainId: "d2", domain: "Domain d2", title: "Hub h2", published: false, canEdit: true, url: "/resources/h2" },
+      { id: "h3", domainId: "d3", domain: "Domain d3", title: "Hub h3", published: false, canEdit: true, url: "/resources/h3" },
     ]);
   });
 
   it("shows Core every hub and marks all editable", async () => {
-    hub.resourceHubViewer.mockResolvedValue({ core: true });
-    db.resourceHubPage.findMany.mockResolvedValue([row("h2", null, "d2", "x")]);
-    const { hubs } = await runListResourceHubs(ctx("core"));
-    expect(db.resourceHubPage.findMany.mock.calls[0][0].where).toEqual({});
+    hub.resourcesViewer.mockResolvedValue({ core: true });
+    db.resourcesPage.findMany.mockResolvedValue([row("h2", null, "d2", "x")]);
+    const { hubs } = await runListResourcesPages(ctx("core"));
+    expect(db.resourcesPage.findMany.mock.calls[0][0].where).toEqual({});
     expect(hub.ledDomainIds).not.toHaveBeenCalled();
     expect(hubs[0]).toMatchObject({ published: false, canEdit: true });
   });
 });
 
-describe("get_resource_hub", () => {
+describe("get_resources_page", () => {
   it("asks for a hubId or domainId", async () => {
-    await expect(runGetResourceHub(ctx(), {})).rejects.toMatchObject({ status: 400 });
+    await expect(runGetResourcesPage(ctx(), {})).rejects.toMatchObject({ status: 400 });
     expect(hub.loadHubAccess).not.toHaveBeenCalled();
   });
 
   it("is not found when the hub is hidden from the caller (flag off, non-member or draft)", async () => {
     hub.loadHubAccess.mockResolvedValue(null);
-    await expect(runGetResourceHub(ctx(), { hubId: "hub1" })).rejects.toMatchObject({ status: 404 });
+    await expect(runGetResourcesPage(ctx(), { hubId: "hub1" })).rejects.toMatchObject({ status: 404 });
     expect(read.readDocAsBlocks).not.toHaveBeenCalled();
   });
 
   it("returns the page as Markdown", async () => {
-    const out = await runGetResourceHub(ctx(), { domainId: "d1" });
+    const out = await runGetResourcesPage(ctx(), { domainId: "d1" });
     expect(hub.loadHubAccess).toHaveBeenCalledWith("me", { domainId: "d1" }, expect.any(Request));
-    expect(read.readDocAsBlocks).toHaveBeenCalledWith("resourceHub:hub1:body");
+    expect(read.readDocAsBlocks).toHaveBeenCalledWith("resources:hub1:body");
     expect(out).toMatchObject({
       id: "hub1",
       title: "Design",
       domain: "Design",
       published: true,
       canEdit: false,
-      url: "/resource-hub/hub1",
+      url: "/resources/hub1",
       markdown: "# Welcome\n\nBody text",
     });
   });
 
   it("returns an empty page for a hub nobody has written in yet", async () => {
     read.readDocAsBlocks.mockResolvedValue([]);
-    expect((await runGetResourceHub(ctx(), { hubId: "hub1" })).markdown).toBe("");
+    expect((await runGetResourcesPage(ctx(), { hubId: "hub1" })).markdown).toBe("");
   });
 });
