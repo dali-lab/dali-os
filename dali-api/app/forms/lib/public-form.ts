@@ -9,7 +9,7 @@ import { logAuditEvent } from "~/lib/audit";
 import type { Question } from "~/types";
 import { ensureBlocks } from "~/collab/legacy/pm-to-blocknote";
 import { normalizeQuestionBodies } from "~/lib/question-blocks.server";
-import { resolveReferenceOptions } from "./reference-sources";
+import { resolveQuestionReferenceOptions } from "./question-reference-options";
 import { dropHiddenAnswers } from "~/forms/lib/form-logic";
 import { safeParseJsonString } from "./forms-data";
 import { requireMember } from "~/lib/roles";
@@ -175,10 +175,7 @@ export async function buildPublicForm(
   const resolved = await Promise.all(
     questions.map(async (q) => {
       if (q.type !== "reference") return q;
-      const options = await resolveReferenceOptions(q.data.referenceSource, {
-        userId,
-        termId: q.data.referenceTermId,
-      });
+      const options = await resolveQuestionReferenceOptions(q, userId);
       return { ...q, data: { ...q.data, referenceOptions: options } };
     }),
   );
@@ -295,10 +292,7 @@ export async function validateAnswers(
       (typeof v === "object" && !Array.isArray(v) && Object.keys(v as object).length === 0);
     if (!empty) continue;
     if (q.type === "reference") {
-      const options = await resolveReferenceOptions(q.data.referenceSource, {
-        userId,
-        termId: q.data.referenceTermId,
-      });
+      const options = await resolveQuestionReferenceOptions(q, userId);
       if (options.length === 0) continue;
     }
     return { error: `"${q.data.label}" is required.`, status: 400 };
@@ -312,10 +306,7 @@ export async function validateAnswers(
     const answer = answers[q.key];
     if (answer == null || answer === "") continue; // required-ness handled above
     if (stored && answer === stored[q.key]) continue;
-    const options = await resolveReferenceOptions(q.data.referenceSource, {
-      userId,
-      termId: q.data.referenceTermId,
-    });
+    const options = await resolveQuestionReferenceOptions(q, userId);
     if (!options.some((o) => o.value === answer)) {
       return {
         error: `"${q.data.label}": that choice is no longer available.`,
