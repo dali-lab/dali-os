@@ -127,12 +127,12 @@ test.describe.serial('Mention notifications', () => {
     await expect(card).toBeVisible();
     await expect(card.getByRole('link', { name: 'Open' })).toHaveAttribute(
       'href',
-      new RegExp(`task=${taskId}`),
+      new RegExp(`task[=:]${taskId}`),
     );
 
     const [row] = await notificationsFor(memberId, `${STAMP}-one`);
     expect(row.readAt).toBeNull();
-    expect(row.link).toContain(`task=${taskId}`);
+    expect(row.link).toMatch(new RegExp(`task[=:]${taskId}`));
 
     const read = member.page.waitForResponse(
       (r) => r.url().includes(`/api/notifications/${row.id}/read`) && r.request().method() === 'POST',
