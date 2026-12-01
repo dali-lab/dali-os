@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useFetcher, useRevalidator } from "react-router";
 import { CalendarDays, Frown, Lock, Meh, Smile, X } from "lucide-react";
 import { Avatar } from "~/components/ui/Avatar";
+import { Checkbox } from "~/components/ui/Checkbox";
 import { Popover, Select } from "~/components/ui/floating";
 import { DocEditor } from "~/components/doc/DocEditor";
 import { pageDocName } from "~/collab/roomName";
@@ -244,16 +245,18 @@ function MenteeToggle({
   mentees,
   activeId,
   onChange,
+  showDue = true,
 }: {
   mentees: CurrentPairing[];
   activeId: string;
   onChange: (pairId: string) => void;
+  showDue?: boolean;
 }) {
   return (
     <div role="tablist" aria-label="Mentees" className="flex w-fit gap-0.5 rounded-full bg-os-card p-1">
       {mentees.map((m) => {
         const active = m.pairId === activeId;
-        const due = m.row?.cells.some(isUnfilled);
+        const due = showDue && m.row?.cells.some(isUnfilled);
         return (
           <button
             key={m.pairId}
@@ -303,23 +306,13 @@ function Goals({
             key={g.id}
             className={cn("group flex items-center gap-3 py-3", i < goals.length - 1 && "border-b border-os-container/60")}
           >
-            <button
-              type="button"
-              role="checkbox"
-              aria-checked={!!g.doneAt}
+            <Checkbox
+              tone="os"
               aria-label={g.text}
-              onClick={() => send({ intent: "set-goal-done", goalId: g.id, done: !g.doneAt })}
-              className={cn(
-                "flex size-[22px] shrink-0 items-center justify-center rounded-md",
-                g.doneAt ? "bg-os-green text-os-bg" : "border-2 !border-os-container-hi",
-              )}
-            >
-              {g.doneAt && (
-                <svg viewBox="0 0 24 24" className="size-3" aria-hidden>
-                  <path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" strokeWidth="3" />
-                </svg>
-              )}
-            </button>
+              checked={!!g.doneAt}
+              onChange={() => send({ intent: "set-goal-done", goalId: g.id, done: !g.doneAt })}
+              className="shrink-0 [&>span]:mt-0 [&_.dali-check]:!rounded-[3px]"
+            />
             <span className={cn("min-w-0 flex-1 text-[15px] leading-5", g.doneAt ? "text-os-grey line-through" : "text-foreground")}>
               {g.text}
             </span>
@@ -336,7 +329,7 @@ function Goals({
         ))}
         {canAdd && (
           <li className="flex items-center gap-3 py-3">
-            <span aria-hidden className="size-[22px] shrink-0 rounded-md border-2 border-dashed !border-os-container-hi" />
+            <span aria-hidden className="size-4 shrink-0 rounded-[3px] border border-border bg-background" />
             <input
               aria-label="New goal"
               value={text}
@@ -504,49 +497,42 @@ function SelfMentor({
             </span>
           )}
         </div>
-        <div role="tablist" aria-label="Mentees" className="flex flex-col gap-1 pb-4">
-          {data.mentees.map((m) => {
-            const selected = m.pairId === active.pairId;
-            return (
-              <div
-                key={m.pairId}
-                className={cn(
-                  "-mx-3 flex items-center gap-4 rounded-2xl px-3 py-2 transition-colors",
-                  selected ? "bg-os-card" : "hover:bg-os-card/50",
-                )}
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={selected}
-                  onClick={() => setActiveId(m.pairId)}
-                  className="flex w-[180px] shrink-0 items-center gap-3 text-left 2xl:w-[220px]"
-                >
-                  <Avatar name={m.person.name} photoUrl={m.person.photoUrl} size="md" />
-                  <span className="flex min-w-0 flex-col">
-                    <span className="truncate text-base font-extrabold leading-5 text-foreground">{m.person.name}</span>
-                    <span className="text-[13px] leading-4 text-os-grey">{m.person.role}</span>
-                  </span>
-                </button>
-                <div className="flex min-w-0 flex-1 items-center justify-between gap-1.5">
-                  {m.row?.cells.map((c) => (
-                    <GridCellView
-                      key={c.week}
-                      cell={c}
-                      row={m.row!}
-                      termId={data.termId!}
-                      highlightMissing={false}
-                      isCurrent={c.week === data.currentWeek}
-                      onOpenNote={open}
-                    />
-                  ))}
+        <div className="flex flex-col">
+          {data.mentees.map((m, i) => (
+            <div
+              key={m.pairId}
+              className={cn("flex items-center gap-4 py-2.5", i < data.mentees.length - 1 && "border-b border-os-container/60")}
+            >
+              <div className="flex w-[180px] shrink-0 items-center gap-3 2xl:w-[220px]">
+                <Avatar name={m.person.name} photoUrl={m.person.photoUrl} size="md" />
+                <div className="flex min-w-0 flex-col">
+                  <Link to={`/members/${m.person.id}`} className="truncate text-base font-extrabold leading-5 text-foreground">
+                    {m.person.name}
+                  </Link>
+                  <span className="text-[13px] leading-4 text-os-grey">{m.person.role}</span>
                 </div>
               </div>
-            );
-          })}
+              <div className="flex min-w-0 flex-1 items-center justify-between gap-1.5">
+                {m.row?.cells.map((c) => (
+                  <GridCellView
+                    key={c.week}
+                    cell={c}
+                    row={m.row!}
+                    termId={data.termId!}
+                    highlightMissing={false}
+                    isCurrent={c.week === data.currentWeek}
+                    onOpenNote={open}
+                  />
+                ))}
+              </div>
+            </div>
+          ))}
         </div>
-        <div className="flex flex-col border-t border-os-container/60 lg:flex-row lg:gap-7">
-          <div className="flex flex-col pb-5 pt-4 lg:w-[280px] lg:shrink-0 lg:border-r lg:border-os-container/60 lg:pr-7">
+        <div className="border-t border-os-container/60 pb-4 pt-4">
+          <MenteeToggle mentees={data.mentees} activeId={active.pairId} onChange={setActiveId} showDue={false} />
+        </div>
+        <div className="flex flex-col gap-3 pb-6 lg:flex-row">
+          <div className="flex flex-col rounded-2xl bg-os-card px-5 py-4 lg:w-[300px] lg:shrink-0">
             <Goals
               pairId={active.pairId}
               goals={active.goals}
@@ -564,7 +550,7 @@ function SelfMentor({
               Shared with {active.person.firstName} · either of you can add and check these off
             </p>
           </div>
-          <div className="flex min-w-0 flex-1 flex-col gap-2.5 pb-5 pt-4">
+          <div className="flex min-w-0 flex-1 flex-col gap-2.5 rounded-2xl bg-os-card px-5 py-4">
             <div className="flex items-baseline justify-between">
               <span className={EYEBROW}>Notes</span>
               <span className="text-xs text-os-muted">Shared with {active.person.firstName}</span>

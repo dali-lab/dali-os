@@ -100,7 +100,7 @@ describe("ProfileMentorshipTab", () => {
     expect(text()).toContain("Next 1:1 · Thu, 4:00 PM");
     expect(text()).toContain("Your 26S goals");
     expect(text()).toContain("Only you and Jonah can see these.");
-    expect(container.querySelector('[role="checkbox"]')?.getAttribute("aria-checked")).toBe("true");
+    expect(container.querySelector<HTMLInputElement>('input[type="checkbox"]')?.checked).toBe(true);
     expect(container.querySelector('[data-testid="notepad"]')).not.toBeNull();
     expect(text()).toContain("Notes from your 1:1s are shared between Jonah and Core only.");
   });
@@ -116,6 +116,8 @@ describe("ProfileMentorshipTab", () => {
     expect(container.querySelector('input[aria-label="New goal"]')).not.toBeNull();
     const tabs = [...container.querySelectorAll('[role="tab"]')];
     expect(tabs.map((t) => t.getAttribute("aria-selected"))).toEqual(["true", "false"]);
+    expect(tabs.map((t) => t.textContent)).toEqual(["SDSam", "RDRiya"]);
+    expect([...container.querySelectorAll('a[href^="/members/"]')].map((a) => a.textContent)).toEqual(["Sam Doe", "Riya Doe"]);
     expect(text()).toContain("Sam's goals");
     await act(async () => (tabs[1] as HTMLButtonElement).click());
     expect(text()).toContain("Riya's goals");
