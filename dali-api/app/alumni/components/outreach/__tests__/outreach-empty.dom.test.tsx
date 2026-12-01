@@ -157,3 +157,37 @@ describe("search and filters match nobody", () => {
     expect(container.querySelector("[data-view=board]")).not.toBeNull();
   });
 });
+
+describe("grouped by initiative or owner with no alumni yet", () => {
+  const open: OutreachInitiative = { ...initiative, id: "e2", title: "Mentors 27W", roles: [{ id: "r2", epicId: "e2", title: "Mentor", slots: 6, done: 0, checklist: null }] };
+  const bare: OutreachInitiative = { ...initiative, id: "e3", title: "Boston weekend", roles: [] };
+  const columns = () => [...container.querySelectorAll("[data-testid=board-column]")];
+
+  it("keeps a column per initiative, with open roles, placeholders and No roles yet", async () => {
+    await mount("/?group=initiative", [initiative, open, bare], []);
+    expect(columns()).toHaveLength(3);
+    expect(container.textContent).toContain("Mentor · 6 open");
+    expect(container.querySelectorAll("[data-empty-column]")).toHaveLength(2);
+    expect(container.querySelectorAll("[data-no-roles]")).toHaveLength(1);
+    expect(columns().find((c) => c.textContent?.includes("Boston weekend"))!.textContent).toContain("No roles yet");
+  });
+
+  it("opens the initiative dialog from Add role", async () => {
+    await mount("/?group=initiative", [bare], []);
+    await click(buttonByText("Add role")!);
+    expect(document.body.querySelector("[role=dialog]")).not.toBeNull();
+  });
+
+  it("shows No owner with the open roles when grouped by owner", async () => {
+    await mount("/?group=owner", [initiative, open], []);
+    expect(columns()).toHaveLength(1);
+    expect(columns()[0]!.textContent).toContain("No owner");
+    expect(columns()[0]!.textContent).toContain("Mentor · 6 open");
+  });
+
+  it("shows No owner as a placeholder when every role is filled", async () => {
+    await mount("/?group=owner", [initiative], []);
+    expect(columns()).toHaveLength(1);
+    expect(container.querySelectorAll("[data-empty-column]")).toHaveLength(1);
+  });
+});

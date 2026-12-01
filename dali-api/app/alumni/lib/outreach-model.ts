@@ -162,7 +162,7 @@ export function buildOutreachGroups(input: {
           openRoles: own,
         };
       })
-      .filter((g) => showEmpty || g.cards.length > 0 || g.openRoles.length > 0);
+      .filter((g) => !initiativeId || g.value === initiativeId);
   }
 
   const base = buildGroups({
@@ -174,14 +174,15 @@ export function buildOutreachGroups(input: {
     stories: [],
     members,
   });
+  const unowned = kind === "owner" ? roles : [];
   return base
-    .filter((g) => !(kind === "owner" && g.value === null && g.cards.length === 0))
+    .filter((g) => !(kind === "owner" && g.value === null && g.cards.length === 0 && unowned.length === 0 && base.length > 1))
     .map((g) => ({
       ...g,
       kind,
-      label: g.status ? policy.statusLabels[g.status] : g.label,
+      label: g.status ? policy.statusLabels[g.status] : kind === "owner" && g.value === null ? "No owner" : g.label,
       initiative: null,
-      openRoles: kind === "status" && g.status === "Todo" ? roles : [],
+      openRoles: kind === "status" && g.status === "Todo" ? roles : kind === "owner" && g.value === null ? unowned : [],
     }));
 }
 
