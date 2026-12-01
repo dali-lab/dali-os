@@ -90,6 +90,9 @@ type Body = {
   // Full replacement set of tasks this one waits on. Each must be another task
   // in the same project. Empty array clears.
   dependsOn?: string[];
+  // First day of the sprint to plan the task in; null moves it out of any sprint.
+  sprintStartsOn?: string | null;
+  offeringId?: string | null;
 };
 
 function isPriority(x: unknown): x is Priority {
@@ -108,6 +111,9 @@ function isBody(x: unknown): x is Body {
   if (o.storyId !== undefined && o.storyId !== null && typeof o.storyId !== "string") {
     return false;
   }
+  if (o.sprintStartsOn !== undefined && o.sprintStartsOn !== null && typeof o.sprintStartsOn !== "string")
+    return false;
+  if (o.offeringId !== undefined && o.offeringId !== null && typeof o.offeringId !== "string") return false;
   if (o.title !== undefined && typeof o.title !== "string") return false;
   if (o.description !== undefined && o.description !== null && typeof o.description !== "string")
     return false;
@@ -193,6 +199,14 @@ export async function action({ request, params }: Route.ActionArgs) {
     }
     patch.startsAt = parsed;
   }
+  if ("sprintStartsOn" in body) {
+    const parsed = parseDueAt(body.sprintStartsOn);
+    if (parsed === "invalid") {
+      return withCors(request, Response.json({ error: "Invalid sprintStartsOn" }, { status: 400 }));
+    }
+    patch.sprintStartsOn = parsed;
+  }
+  if ("offeringId" in body) patch.offeringId = body.offeringId ?? null;
   if ("title" in body) {
     const trimmed = (body.title ?? "").trim();
     if (!trimmed) {
@@ -223,7 +237,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   if (body.dependsOn !== undefined) patch.dependsOnTaskIds = body.dependsOn;
 
   try {
-    await updateTask({ taskId: task.id, actorId: gate.auth.user.sub, patch });
+    await updateTask({ taskId: task.id, actorId: gate.auth.user.sub, patch, request });
   } catch (err) {
     if (err instanceof TaskUpdateError) {
       return withCors(request, Response.json({ error: err.message }, { status: err.status }));

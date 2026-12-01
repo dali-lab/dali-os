@@ -426,6 +426,13 @@ export const prisma = {
     create: vi.fn(),
     deleteMany: vi.fn(),
   },
+  storyComment: {
+    findMany: vi.fn(),
+    findUnique: vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
+    delete: vi.fn(),
+  },
   meetingShareGrant: {
     findMany: vi.fn().mockResolvedValue([]),
     findFirst: vi.fn().mockResolvedValue(null),

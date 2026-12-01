@@ -10,7 +10,7 @@ import {
   MilestoneError,
   createMilestone,
   deleteMilestone,
-  fillTermFromLastYear,
+  fillTermFromPreviousTerm,
   moveMilestone,
   updateMilestone,
 } from "~/core/lib/milestones.server";
@@ -56,7 +56,7 @@ export async function action({ request }: Route.ActionArgs) {
         await deleteMilestone(input.id, actor);
         break;
       case "fill":
-        await fillTermFromLastYear(input.termId, actor);
+        await fillTermFromPreviousTerm(input.termId, actor);
         break;
     }
   } catch (err) {

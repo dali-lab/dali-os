@@ -30,10 +30,14 @@ export function currentTermWeek(todayUtcMs: number, term: LabTermSpan): number |
   return null;
 }
 
-export type SeasonTerm = { id: string; year: number; season: string };
+export type SortedTerm = { id: string; sortKey: number };
 
-export function sameSeasonLastYear<T extends SeasonTerm>(term: SeasonTerm, terms: T[]): T | null {
-  return terms.find((t) => t.season === term.season && t.year === term.year - 1) ?? null;
+export function previousTerm<T extends SortedTerm>(term: SortedTerm, terms: T[]): T | null {
+  let best: T | null = null;
+  for (const t of terms) {
+    if (t.sortKey < term.sortKey && (!best || t.sortKey > best.sortKey)) best = t;
+  }
+  return best;
 }
 
 export type PositionedItem = { id: string };
@@ -71,6 +75,7 @@ export type MilestoneItem = {
   title: string;
   notes: string | null;
   position: number;
+  showOnProjects: boolean;
   owners: { id: string; name: string }[];
 };
 
