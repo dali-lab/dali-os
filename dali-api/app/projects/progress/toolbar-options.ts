@@ -1,12 +1,21 @@
+import { boardPolicy } from "~/projects/lib/board-policy";
 import type { BoardKind } from "./types";
 import { GROUP_LABELS, LIST_COLUMN_LABELS, groupOptions, listColumns, type GroupBy, type ListColumn } from "./state";
 import type { ProgressView } from "./state";
 
 export const VIEW_LABELS: Record<ProgressView, string> = { board: "Board", list: "List", timeline: "Timeline" };
 
-export type CardFieldKey = "parent" | "owner" | "deadline" | "carry";
+export type CardFieldKey = "parent" | "owner" | "deadline" | "carry" | "status" | "email";
 
 export function cardFieldOptions(kind: BoardKind): { key: CardFieldKey; label: string }[] {
+  if (kind === "AlumniOutreach") {
+    return [
+      { key: "status", label: "Status" },
+      { key: "parent", label: "Role" },
+      { key: "owner", label: "Owner" },
+      { key: "email", label: "Days since email" },
+    ];
+  }
   const parent = kind === "EducationBoard" ? "Offering" : kind === "CoreBoard" ? null : "Story";
   const fields: { key: CardFieldKey; label: string }[] = [];
   if (parent) fields.push({ key: "parent", label: parent });
@@ -40,4 +49,6 @@ export function displayControls(kind: BoardKind, view: ProgressView): DisplayCon
   };
 }
 
-export const TOGGLE_LABELS = { showEmptyGroups: "Show empty groups", showDone: "Show done" } as const;
+export function toggleLabel(kind: BoardKind, toggle: "showEmptyGroups" | "showDone"): string {
+  return toggle === "showDone" ? boardPolicy(kind).display.showDoneLabel : "Show empty groups";
+}

@@ -8,6 +8,7 @@ import {
   defaultDisplayPrefs,
   displayStorageKey,
   filterFields,
+  NO_FILTERS,
   formatSprintParam,
   groupOptions,
   listColumns,
@@ -51,6 +52,11 @@ describe("views", () => {
     expect(parseView(null, "Standard")).toBe("board");
     expect(parseView("nope", "Standard")).toBe("board");
     expect(parseView("timeline", "Standard")).toBe("timeline");
+  });
+
+  it("has no timeline on the alumni outreach board", () => {
+    expect(availableViews("AlumniOutreach")).toEqual(["board", "list"]);
+    expect(parseView("timeline", "AlumniOutreach")).toBe("board");
   });
 
   it("has no timeline on the Core board", () => {
@@ -110,19 +116,19 @@ describe("group by", () => {
 describe("filters", () => {
   it("parses owners, story and overdue", () => {
     const f = parseFilters(params("owner=a,b&story=s1&overdue=1"), "Standard");
-    expect(f).toEqual({ owners: ["a", "b"], story: "s1", offering: null, overdue: true });
+    expect(f).toEqual({ owners: ["a", "b"], story: "s1", offering: null, initiative: null, query: "", overdue: true });
     expect(activeFilterCount(f)).toBe(3);
   });
 
   it("drops fields the board kind does not have", () => {
     const f = parseFilters(params("owner=a&story=s1&offering=o1"), "CoreBoard");
-    expect(f).toEqual({ owners: ["a"], story: null, offering: null, overdue: false });
+    expect(f).toEqual({ owners: ["a"], story: null, offering: null, initiative: null, query: "", overdue: false });
     expect(filterFields("EducationBoard")).toEqual(["owner", "offering", "overdue"]);
   });
 
   it("writes and clears params", () => {
     const p = params("view=list&owner=a");
-    applyFiltersToParams(p, { owners: [], story: "s2", offering: null, overdue: false });
+    applyFiltersToParams(p, { ...NO_FILTERS, story: "s2" });
     expect(p.get("owner")).toBeNull();
     expect(p.get("story")).toBe("s2");
     expect(p.get("view")).toBe("list");
@@ -135,7 +141,7 @@ describe("filters", () => {
       task({ id: "b", assignees: [{ id: "u2", name: "Bo" }], dueAt: new Date(today - DAY).toISOString(), status: "Done" }),
       task({ id: "c", assignees: [], dueAt: new Date(today + DAY).toISOString() }),
     ];
-    const none = { owners: [], story: null, offering: null, overdue: false };
+    const none = NO_FILTERS;
     expect(applyFilters(tasks, none, today)).toHaveLength(3);
     expect(applyFilters(tasks, { ...none, owners: ["u1"] }, today).map((t) => t.id)).toEqual(["a"]);
     expect(applyFilters(tasks, { ...none, story: "s1" }, today).map((t) => t.id)).toEqual(["a"]);
@@ -179,7 +185,7 @@ describe("display prefs", () => {
   it("defaults per spec", () => {
     const d = defaultDisplayPrefs("Standard");
     expect(d.group).toBe("status");
-    expect(d.cardFields).toEqual({ parent: true, owner: true, deadline: true, carry: true });
+    expect(d.cardFields).toEqual({ parent: true, owner: true, deadline: true, carry: true, status: true, email: true });
     expect(d.showEmptyGroups).toBe(false);
     expect(d.showDone).toBe(true);
     expect(d.columns.epic).toBe(false);
@@ -239,5 +245,33 @@ describe("display prefs", () => {
     const junk = { getItem: () => "{not json", setItem: () => undefined };
     expect(readStoredDisplayPrefs("p1", "Standard", junk)).toEqual(defaultDisplayPrefs("Standard"));
     expect(readStoredDisplayPrefs("p1", "Standard", null)).toEqual(defaultDisplayPrefs("Standard"));
+  });
+});
+
+describe("outreach filters", () => {
+  it("reads initiative and search only on the outreach board", () => {
+    const p = params("initiative=e1&q=%20ada%20&owner=a");
+    expect(parseFilters(p, "AlumniOutreach")).toMatchObject({ initiative: "e1", query: "ada", owners: ["a"] });
+    expect(parseFilters(p, "Standard")).toMatchObject({ initiative: null, query: "" });
+  });
+
+  it("writes and clears the initiative and search params", () => {
+    const p = params("initiative=e1&q=ada");
+    applyFiltersToParams(p, { ...NO_FILTERS, initiative: "e2", query: "grace" });
+    expect(p.get("initiative")).toBe("e2");
+    expect(p.get("q")).toBe("grace");
+    applyFiltersToParams(p, NO_FILTERS);
+    expect(p.has("initiative")).toBe(false);
+    expect(p.has("q")).toBe(false);
+  });
+
+  it("narrows tasks to one initiative and to a title search", () => {
+    const tasks = [
+      task({ id: "a", epicId: "e1", title: "Ada Lovelace · Panelist" }),
+      task({ id: "b", epicId: "e2", title: "Grace Hopper · Panelist" }),
+    ];
+    const today = Date.UTC(2026, 10, 10);
+    expect(applyFilters(tasks, { ...NO_FILTERS, initiative: "e2" }, today).map((t) => t.id)).toEqual(["b"]);
+    expect(applyFilters(tasks, { ...NO_FILTERS, query: "LOVE" }, today).map((t) => t.id)).toEqual(["a"]);
   });
 });

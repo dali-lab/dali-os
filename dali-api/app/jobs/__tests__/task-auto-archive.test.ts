@@ -3,7 +3,12 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 vi.mock("~/lib/db.server");
 
 import { prisma } from "~/lib/db.server";
-import { runTaskAutoArchive, archiveIdleTasks } from "~/jobs/task-auto-archive.server";
+import {
+  runTaskAutoArchive,
+  archiveIdleTasks,
+  archiveOutreachAfterInitiativeEnd,
+  initiativeEndsAt,
+} from "~/jobs/task-auto-archive.server";
 
 const mockPrisma = prisma as unknown as Record<string, Record<string, ReturnType<typeof vi.fn>>>;
 
@@ -87,5 +92,76 @@ describe("archiveIdleTasks", () => {
     await archiveIdleTasks({ now: NOW, archiveAfterDays: 7 });
     expect(mockPrisma.task.findMany).toHaveBeenCalledTimes(2);
     expect(mockPrisma.task.findMany.mock.calls[1][0].cursor).toEqual({ id: "t499" });
+  });
+});
+
+describe("alumni outreach exclusion", () => {
+  it("keeps the idle sweep off the outreach board in both queries", async () => {
+    await archiveIdleTasks({ now: NOW, archiveAfterDays: 7 });
+    const excluded = { kind: { not: "AlumniOutreach" } };
+    expect(mockPrisma.task.updateMany.mock.calls[0][0].where.project).toEqual(excluded);
+    expect(mockPrisma.task.findMany.mock.calls[0][0].where.project).toEqual(excluded);
+  });
+});
+
+describe("initiativeEndsAt", () => {
+  const day = (d: string) => new Date(`${d}T00:00:00Z`);
+
+  it("prefers the initiative's own end, then the linked event, then the linked meeting", () => {
+    const epic = {
+      endsAt: day("2026-12-01"),
+      communityEvent: { endsAt: day("2026-12-05") },
+      scheduledMeeting: { selectedAt: day("2026-12-09") },
+    };
+    expect(initiativeEndsAt(epic)).toEqual(day("2026-12-01"));
+    expect(initiativeEndsAt({ ...epic, endsAt: null })).toEqual(day("2026-12-05"));
+    expect(initiativeEndsAt({ ...epic, endsAt: null, communityEvent: null })).toEqual(day("2026-12-09"));
+  });
+
+  it("is null with no end date and no link", () => {
+    expect(initiativeEndsAt({ endsAt: null, communityEvent: null, scheduledMeeting: { selectedAt: null } })).toBeNull();
+    expect(initiativeEndsAt(null)).toBeNull();
+  });
+});
+
+describe("archiveOutreachAfterInitiativeEnd", () => {
+  const ended = (daysAgo: number) => ({ endsAt: new Date(NOW.getTime() - daysAgo * DAY), communityEvent: null, scheduledMeeting: null });
+
+  it("archives terminal cards only once the initiative ended more than 14 days ago", async () => {
+    mockPrisma.task.findMany.mockResolvedValue([
+      { id: "old", epic: ended(15) },
+      { id: "edge", epic: ended(14) },
+      { id: "recent", epic: ended(13) },
+      { id: "open-ended", epic: { endsAt: null, communityEvent: null, scheduledMeeting: null } },
+    ]);
+    mockPrisma.task.updateMany.mockResolvedValue({ count: 1 });
+    expect(await archiveOutreachAfterInitiativeEnd(NOW)).toBe(1);
+    expect(mockPrisma.task.updateMany).toHaveBeenCalledWith({
+      where: { id: { in: ["old"] }, archivedAt: null },
+      data: { archivedAt: NOW },
+    });
+  });
+
+  it("only looks at terminal, unarchived cards on the outreach board", async () => {
+    await archiveOutreachAfterInitiativeEnd(NOW);
+    expect(mockPrisma.task.findMany.mock.calls[0][0].where).toMatchObject({
+      archivedAt: null,
+      status: { in: ["Done", "Cancelled"] },
+      project: { kind: "AlumniOutreach" },
+    });
+  });
+
+  it("writes nothing when no card qualifies", async () => {
+    expect(await archiveOutreachAfterInitiativeEnd(NOW)).toBe(0);
+    expect(mockPrisma.task.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("runs as part of the job and counts toward its total", async () => {
+    mockPrisma.task.findMany
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ id: "old", epic: ended(30) }]);
+    mockPrisma.task.updateMany.mockResolvedValue({ count: 2 });
+    const result = await runTaskAutoArchive({ now: NOW, lastSuccessAt: null, settings: { archiveAfterDays: 7 } });
+    expect(result.items).toBe(4);
   });
 });

@@ -85,6 +85,7 @@ const STANDALONE_LABELS: Record<string, string> = {
   agreements: "Agreements",
   "drive-folders": "Drive folders",
   partners: "Partners",
+  alumni: "Alumni",
   milestones: "Milestones",
 };
 

@@ -213,6 +213,14 @@ export const NOTIFICATION_COPY = {
     subject: "Task due tomorrow: {{itemTitle}}",
     body: "Due {{when}}.",
   },
+  "alumni.outreach_no_reply": {
+    eventType: "alumni.outreach_no_reply",
+    label: "Alumni outreach with no reply",
+    description: "Sent to a card's owners when an alum hasn't replied 10 days after being emailed.",
+    variables: ["itemTitle", "contextName"],
+    subject: "{{itemTitle}} hasn't replied about {{contextName}} in 10 days.",
+    body: "The card is still marked Asked.",
+  },
   "task.due_now": {
     eventType: "task.due_reminder",
     label: "Task due now",

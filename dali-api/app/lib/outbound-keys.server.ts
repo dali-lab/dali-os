@@ -66,3 +66,7 @@ export function alumniInviteLaunchKey(batch: string, userId: string): string {
 export function alumniInviteFreshKey(inviteId: string): string {
   return `alumni.invite.fresh:${inviteId}`;
 }
+
+export function alumniOutreachEmailKey(taskId: string, composeId: string): string {
+  return `alumni.outreach.email:${taskId}:${composeId}`;
+}

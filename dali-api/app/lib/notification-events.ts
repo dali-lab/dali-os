@@ -199,6 +199,13 @@ export const EVENT_TYPES = {
     description: "A day before and at the moment a task you're assigned is due.",
     defaults: { inApp: true, desktop: true, slackDm: true, email: "Off" },
   },
+  "alumni.outreach_no_reply": {
+    kind: "General",
+    area: "Tasks",
+    label: "Alumni outreach with no reply",
+    description: "When an alum you emailed hasn't replied after 10 days.",
+    defaults: { inApp: true, desktop: false, slackDm: false, email: "Daily" },
+  },
   "task.assigned": {
     kind: "General",
     area: "Tasks",

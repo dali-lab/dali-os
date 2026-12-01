@@ -58,6 +58,18 @@ export const TEMPLATE_VARIABLES_REGISTRY = {
     description: "The alumnus's personal one-time sign-in link. Only offered on the alumni invite email.",
     contexts: ["email"],
   },
+  initiative: {
+    description: "The initiative an alum is being asked to help with. Only offered on the alumni outreach email.",
+    contexts: ["email"],
+  },
+  role: {
+    description: "The role on the initiative. Only offered on the alumni outreach email.",
+    contexts: ["email"],
+  },
+  senderName: {
+    description: "The name of the Core member sending the email. Only offered on the alumni outreach email.",
+    contexts: ["email"],
+  },
   loginUrl: {
     description: "Link to the DALI OS login page.",
     contexts: ["email"],

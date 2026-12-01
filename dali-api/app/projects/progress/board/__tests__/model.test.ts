@@ -86,6 +86,15 @@ describe("buildGroups", () => {
     expect(withCancelled.map((g) => g.key)).toContain("Cancelled");
   });
 
+  it("with the outreach hidden set, Show declined hides only Cancelled and Confirmed stays", () => {
+    const tasks = [task({ id: "a", status: "Done" }), task({ id: "b", status: "Cancelled" })];
+    const off = { ...base, tasks, showDone: false, hiddenWhenOff: ["Cancelled"] as const };
+    const groups = buildGroups({ ...off, kind: "status" });
+    expect(groups.map((g) => g.key)).toContain("Done");
+    expect(groups.flatMap((g) => g.cards.map((c) => c.id))).toEqual(["a"]);
+    expect(groups.map((g) => g.key)).not.toContain("Cancelled");
+  });
+
   it("hides Done and Cancelled in every grouping when Show done is off", () => {
     const tasks = [
       task({ id: "a", storyId: "s1", assignees: [ada] }),

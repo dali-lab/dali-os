@@ -292,3 +292,38 @@ describe("updateTask on the Education board", () => {
     expect(written()).toMatchObject({ dueAt: null, dueAtDefault: false });
   });
 });
+
+describe("updateTask on the alumni outreach board", () => {
+  const user = (db as unknown as { user: { findUnique: Fn } }).user;
+  const outreach = (over: Record<string, unknown> = {}) =>
+    baseTask({ alumId: "a1", storyId: "r1", epicId: "e1", project: { kind: "AlumniOutreach" }, ...over });
+
+  beforeEach(() => {
+    db.task.findUnique.mockResolvedValue(outreach());
+    user.findUnique = vi.fn().mockResolvedValue({ firstName: "Ada", lastName: "Lovelace", membershipStatus: "Alumni" });
+    db.userStory.findUnique.mockResolvedValue({ title: "Speaker", epicId: "e2", epic: { projectId: "p1" } });
+  });
+
+  it("re-syncs the title when the role changes", async () => {
+    await updateTask({ taskId: "t1", actorId: "u1", patch: { storyId: "r2" } });
+    expect(tx.task.update.mock.calls[0]![0].data).toMatchObject({ storyId: "r2", title: "Ada Lovelace · Speaker" });
+  });
+
+  it("re-syncs the title and stores the alum when the alum changes", async () => {
+    await updateTask({ taskId: "t1", actorId: "u1", patch: { alumId: "a2" } });
+    expect(tx.task.update.mock.calls[0]![0].data).toMatchObject({ alumId: "a2", title: "Ada Lovelace · Speaker" });
+  });
+
+  it("rejects a user who is not an alum", async () => {
+    user.findUnique.mockResolvedValue({ firstName: "Grace", lastName: "Hopper", membershipStatus: "Member" });
+    await expect(updateTask({ taskId: "t1", actorId: "u1", patch: { alumId: "a2" } })).rejects.toMatchObject({ status: 400 });
+    expect(tx.task.update).not.toHaveBeenCalled();
+  });
+
+  it("leaves the title alone for other edits and refuses an alum on another board", async () => {
+    await updateTask({ taskId: "t1", actorId: "u1", patch: { priority: "High" } });
+    expect(tx.task.update.mock.calls[0]![0].data).not.toHaveProperty("title");
+    db.task.findUnique.mockResolvedValue(baseTask({ project: { kind: "Standard" } }));
+    await expect(updateTask({ taskId: "t1", actorId: "u1", patch: { alumId: "a2" } })).rejects.toMatchObject({ status: 400 });
+  });
+});

@@ -4,7 +4,7 @@ import { Button } from "~/components/ui/Button";
 import { Toggle } from "~/components/ui/Toggle";
 import { useProgress } from "./context";
 import { useDisplayPrefs, useProgressView } from "./hooks";
-import { TOGGLE_LABELS, displayControls } from "./toolbar-options";
+import { displayControls, toggleLabel } from "./toolbar-options";
 import type { GroupBy } from "./state";
 
 export function DisplayButton() {
@@ -68,7 +68,7 @@ export function DisplayButton() {
           <Toggle
             key={key}
             tone="os"
-            label={TOGGLE_LABELS[key]}
+            label={toggleLabel(boardKind, key)}
             checked={prefs[key]}
             onChange={(e) => setPrefs({ [key]: e.target.checked })}
           />
