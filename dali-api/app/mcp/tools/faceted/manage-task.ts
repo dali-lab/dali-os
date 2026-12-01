@@ -8,6 +8,7 @@ import { SET_TASK_CHECKLIST_PROPERTIES, runSetTaskChecklist } from "../set-task-
 import { LINK_TASK_TO_GITHUB_PROPERTIES, runLinkTaskToGithub } from "../link-task-to-github";
 import { runUnlinkTaskFromGithub } from "../unlink-task-from-github";
 import { runAddTaskComment } from "../add-task-comment";
+import { refuseOutreachBoard } from "../outreach-guard";
 import { runManageTaskFiles } from "../projects-extra/manage-task-files";
 
 const ACTIONS = ["create", "update", "set_status", "set_checklist", "delete", "link_github", "unlink_github", "comment", "link_file", "unlink_file"] as const;
@@ -74,6 +75,7 @@ const UPDATE_KEYS = Object.keys(UPDATE_TASK_PROPERTIES);
 async function run(ctx: McpCtx, args: Record<string, unknown>) {
   const action = args.action as string;
   requireForAction(action, args, ACTION_REQUIRED);
+  await refuseOutreachBoard(args);
   const id = ctx.user.id;
   switch (action) {
     case "create":

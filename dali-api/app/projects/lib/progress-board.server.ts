@@ -18,7 +18,7 @@ import type {
 } from "~/projects/progress/types";
 
 const TASK_FIELDS_LIMIT = 1000;
-const BOARD_KINDS: readonly BoardKind[] = ["Standard", "CoreBoard", "EducationBoard"];
+const BOARD_KINDS: readonly BoardKind[] = ["Standard", "CoreBoard", "EducationBoard", "AlumniOutreach"];
 
 function rollupRecord(map: Map<string, ProgressRollup>): Record<string, ProgressRollup> {
   return Object.fromEntries(map);

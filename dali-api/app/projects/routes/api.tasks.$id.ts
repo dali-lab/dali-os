@@ -97,6 +97,7 @@ type Body = {
   // First day of the sprint to plan the task in; null moves it out of any sprint.
   sprintStartsOn?: string | null;
   offeringId?: string | null;
+  alumId?: string;
 };
 
 function isPriority(x: unknown): x is Priority {
@@ -119,6 +120,7 @@ function isBody(x: unknown): x is Body {
   if (o.sprintStartsOn !== undefined && o.sprintStartsOn !== null && typeof o.sprintStartsOn !== "string")
     return false;
   if (o.offeringId !== undefined && o.offeringId !== null && typeof o.offeringId !== "string") return false;
+  if (o.alumId !== undefined && (typeof o.alumId !== "string" || !o.alumId)) return false;
   if (o.title !== undefined && typeof o.title !== "string") return false;
   if (o.description !== undefined && o.description !== null && typeof o.description !== "string")
     return false;
@@ -213,6 +215,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     patch.sprintStartsOn = parsed;
   }
   if ("offeringId" in body) patch.offeringId = body.offeringId ?? null;
+  if (body.alumId) patch.alumId = body.alumId;
   if ("title" in body) {
     const trimmed = (body.title ?? "").trim();
     if (!trimmed) {

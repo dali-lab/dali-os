@@ -7,8 +7,9 @@
 import { prisma } from "~/lib/db.server";
 import { notify } from "~/lib/notify.server";
 import { extractHandlesFromText, notifyMentions, resolveHandles } from "~/lib/mentions.server";
-import { TASK_STATUS_LABELS } from "./task-board";
 import { taskHref } from "~/lib/task-href";
+import { statusLabelFor } from "~/lib/task-status-labels";
+import { isTaskStatus } from "./task-board";
 import { resolveProjectTeam } from "./project-team.server";
 
 type LinkedTask = { id: string; projectId: string; project?: { kind?: string | null } | null };
@@ -75,6 +76,7 @@ export async function notifyTaskComment(args: {
       id: true,
       title: true,
       projectId: true,
+      project: { select: { kind: true } },
       assignees: { select: { userId: true } },
       project: { select: { kind: true } },
     },
@@ -147,8 +149,7 @@ export async function notifyTaskStatusChanged(
     task.assignees.map((a) => a.userId).filter((id) => id !== actorUserId),
   );
   if (recipients.length === 0) return;
-  const label =
-    (TASK_STATUS_LABELS as Record<string, string>)[newStatus] ?? newStatus;
+  const label = isTaskStatus(newStatus) ? statusLabelFor(task.project.kind, newStatus) : newStatus;
   await notify({
     eventType: "task.status_changed",
     createdByUserId: actorUserId,
@@ -175,6 +176,7 @@ export async function notifyTaskGithubUpdate(args: {
       id: true,
       title: true,
       projectId: true,
+      project: { select: { kind: true } },
       assignees: { select: { userId: true } },
       project: { select: { kind: true } },
     },

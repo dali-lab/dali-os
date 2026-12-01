@@ -292,6 +292,8 @@ model User {
 
   // ─── Phase 1: project workspace back-relations ────────────────────────────
   createdTasks               Task[]               @relation("TaskCreatedBy")
+  alumTasks                  Task[]               @relation("TaskAlum")
+  ownedEpics                 Epic[]               @relation("EpicOwner")
   taskAssignees              TaskAssignee[]
   taskComments               TaskComment[]
   storyComments              StoryComment[]        @relation("StoryCommentAuthor")
@@ -2996,6 +2998,7 @@ model ScheduledMeeting {
   bookings        Booking[]
   organizerId     String
   organizer       User   @relation(fields: [organizerId], references: [id])
+  epics           Epic[]
   title           String
   durationMinutes Int
 
@@ -4447,6 +4450,7 @@ enum ProjectKind {
   Standard
   CoreBoard
   EducationBoard
+  AlumniOutreach
 }
 
 enum SprintAnchor {
@@ -4533,10 +4537,16 @@ model Epic {
   startsAt         DateTime?
   endsAt           DateTime?
   position         Int        @default(0)
+  communityEventId   String?
+  scheduledMeetingId String?
+  ownerId            String?
 
-  project Project     @relation(fields: [projectId], references: [id])
-  tasks   Task[]
-  stories UserStory[]
+  project          Project           @relation(fields: [projectId], references: [id])
+  tasks            Task[]
+  stories          UserStory[]
+  communityEvent   CommunityEvent?   @relation(fields: [communityEventId], references: [id], onDelete: SetNull)
+  scheduledMeeting ScheduledMeeting? @relation(fields: [scheduledMeetingId], references: [id], onDelete: SetNull)
+  owner            User?             @relation("EpicOwner", fields: [ownerId], references: [id], onDelete: SetNull)
 
   // Timeline dependency edges, the same two-sided shape user stories carry.
   // `dependencies` are rows where this epic is the dependent (epics it waits
@@ -4547,6 +4557,9 @@ model Epic {
   createdAt DateTime @default(now())
 
   @@index([projectId])
+  @@index([communityEventId])
+  @@index([scheduledMeetingId])
+  @@index([ownerId])
 }
 
 // Directed edge: `epic` waits on `dependsOnEpic`. Both sides belong to the
@@ -4586,6 +4599,7 @@ model UserStory {
   position Int             @default(0)
   // JSON shape: [{ "text": "...", "done": false }], same as Task.checklist
   checklist Json?
+  slots     Int?
 
   // Timeline span. Nullable: stories predate the timeline and are created
   // before their dates are known. The timeline falls back to the min/max of
@@ -4701,6 +4715,9 @@ model Task {
   // True when dueAt came from the sprint default and moves with the task.
   dueAtDefault     Boolean   @default(false)
   offeringId       String?
+  alumId           String?
+  lastContactedAt  DateTime?
+  nudgedAt         DateTime?
 
   // Optional domain label (Design, Dev, etc.) — shown as a chip on the card
   // and editable in the task modal. Independent of who's assigned so the
@@ -4747,6 +4764,7 @@ model Task {
   domain          Domain?           @relation(fields: [domainId], references: [id])
   sourceRecording MeetingRecording? @relation(fields: [sourceRecordingId], references: [id], onDelete: SetNull)
   offering        EducationOffering? @relation(fields: [offeringId], references: [id], onDelete: SetNull)
+  alum            User?             @relation("TaskAlum", fields: [alumId], references: [id], onDelete: SetNull)
   assignees       TaskAssignee[]
   comments        TaskComment[]
   reminders       TaskReminder[]
@@ -4771,6 +4789,7 @@ model Task {
   @@index([sourceRecordingId])
   @@index([projectId, status, sprintStartsOn])
   @@index([offeringId])
+  @@index([alumId])
 }
 
 // Directed edge: `task` waits on `dependsOnTask`. Both sides belong to the
@@ -8623,6 +8642,7 @@ model CommunityEvent {
 
   host  User                 @relation("CommunityEventHost", fields: [hostId], references: [id], onDelete: Cascade)
   rsvps CommunityEventRsvp[]
+  epics Epic[]
 
   @@index([startsAt])
   @@index([hostId])

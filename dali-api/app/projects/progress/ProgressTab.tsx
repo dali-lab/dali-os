@@ -1,4 +1,6 @@
 import { useMemo } from "react";
+import { AddAlumHost } from "~/alumni/components/outreach/AddAlumDialog";
+import { OutreachBoardView } from "~/alumni/components/outreach/OutreachBoardView";
 import { ProgressProvider } from "./context";
 import { ProgressToolbar } from "./ProgressToolbar";
 import { SidePanelHost } from "./SidePanelHost";
@@ -13,7 +15,8 @@ import { ListView } from "./views/ListView";
 import { TimelineView } from "./views/TimelineView";
 
 function ProgressBody() {
-  const { tasks, data } = useProgress();
+  const { tasks, data, boardKind } = useProgress();
+  const outreach = boardKind === "AlumniOutreach";
   const { view } = useProgressView();
   const sprint = useSprintSelection();
   const { filters } = useBoardFilters();
@@ -26,7 +29,10 @@ function ProgressBody() {
       <ProgressToolbar />
       <div className="flex min-w-0 flex-col gap-4 lg:flex-row lg:items-start">
         <div className="min-w-0 flex-1">
-          {view === "board" && (
+          {view === "board" && outreach && (
+            <OutreachBoardView tasks={filtered} allTasks={tasks} sprint={sprint} filters={filters} display={prefs} openTask={openTask} />
+          )}
+          {view === "board" && !outreach && (
             <BoardView tasks={filtered} allTasks={tasks} sprint={sprint} filters={filters} display={prefs} openTask={openTask} />
           )}
           {view === "list" && (
@@ -35,7 +41,7 @@ function ProgressBody() {
           {view === "timeline" && <TimelineView openTask={openTask} />}
         </div>
         <SidePanelHost />
-        <NewTaskDialog />
+        {outreach ? <AddAlumHost /> : <NewTaskDialog />}
       </div>
     </div>
   );

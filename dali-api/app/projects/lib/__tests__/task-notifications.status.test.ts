@@ -87,3 +87,21 @@ describe("notifyTaskStatusChanged", () => {
     expect(mockNotify.mock.calls[0][0].message.vars.statusLabel).toBe("SomethingNew");
   });
 });
+
+describe("notifications for an alumni outreach card", () => {
+  const card = {
+    id: "t1",
+    title: "Ada Lovelace · Venue scout",
+    projectId: "a1",
+    assignees: [{ userId: "u1" }, { userId: "u2" }],
+    project: { name: "Alumni outreach", kind: "AlumniOutreach" },
+  };
+
+  it("links to the Alumni page and uses the outreach status word", async () => {
+    mockPrisma.task.findUnique.mockResolvedValue(card);
+    await notifyTaskStatusChanged("t1", "u1", "InReview");
+    const call = mockNotify.mock.calls[0][0];
+    expect(call.message.link).toBe("/core/alumni?side=task:t1");
+    expect(call.message.vars.statusLabel).toBe("Replied");
+  });
+});

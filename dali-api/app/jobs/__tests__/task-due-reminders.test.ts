@@ -122,6 +122,11 @@ describe("runTaskDueReminders", () => {
     mockNotify.mockResolvedValue({ inApp: 1, emailed: 0, slackDmed: 1 });
   });
 
+  it("never scans cards on the alumni outreach board", async () => {
+    await runTaskDueReminders({ now: NOW, lastSuccessAt: null, settings: {} });
+    expect(mockPrisma.task.findMany.mock.calls[0]![0].where.project).toEqual({ kind: { not: "AlumniOutreach" } });
+  });
+
   it("claims tuples with skipDuplicates and sends pending rows", async () => {
     mockPrisma.task.findMany.mockResolvedValue([
       { id: "t1", dueAt: DUE_DAY, assignees: [{ userId: "u1" }] },
