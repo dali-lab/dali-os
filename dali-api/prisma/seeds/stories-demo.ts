@@ -1,21 +1,18 @@
 /**
- * Demo content for Resources (/resources): a handful of blog posts on The
+ * Demo content for Stories (/stories): a handful of blog posts on The
  * Scoop in every state the page has to draw (pinned lead, public, internal,
- * with and without a cover, a draft), plus two bookmark pages, one of them
- * built from the component library.
+ * with and without a cover, a draft).
  *
  * Idempotent — every row is upserted on a stable id, so re-seeding is safe.
  * Runs as part of `prisma db seed`, or alone against an existing database:
  *
- *   npm run db:seed:resources-demo
+ *   npm run db:seed:stories-demo
  */
 import { PrismaPg } from "@prisma/adapter-pg";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { PrismaClient } from "../../app/generated/prisma/client.js";
 import type { DocBlock } from "../../app/collab/blocknote-server.js";
-import { resourcesRoomName } from "../../app/collab/roomName.js";
-import { replaceCollabDocContent } from "../../app/collab/write.js";
 import { COMPONENT_KINDS } from "../../app/components/doc/components/kinds.js";
 import { deriveBlogPreview } from "../../app/blog/lib/blog-preview.js";
 
@@ -168,60 +165,7 @@ const POSTS: DemoPost[] = [
   },
 ];
 
-const BOOKMARKS: { id: string; title: string; body: DocBlock[] }[] = [
-  {
-    id: "bookmark-demo-design-hub",
-    title: "Design Hub",
-    body: [
-      h("Design Hub", 1),
-      p("Everything DALI designers need this term: crit prep, testing kits and craft resources."),
-      component("chips", {
-        fields: { label: "Quick start" },
-        items: [
-          { label: "New to DALI", href: "/help" },
-          { label: "Prepping for crit", href: "" },
-          { label: "Running user testing", href: "" },
-        ],
-      }),
-      component("cards"),
-      component("timeline", {
-        fields: { title: "Term timeline", note: "Now: test round 1", current: "4" },
-        items: [
-          { label: "Kickoff" },
-          { label: "Research" },
-          { label: "Crit 1" },
-          { label: "Test round 1" },
-          { label: "E2E prototype" },
-          { label: "Crit 2" },
-          { label: "Demo Day" },
-        ],
-      }),
-      component("links", {
-        fields: { title: "Crits", subtitle: "Format, decks and feedback norms" },
-        items: [
-          { title: "How DALI crits work", description: "Format, timing and what mentors look for.", meta: "Sep 12", href: "" },
-          { title: "Crit deck template", description: "Keeps crits to 12 minutes.", meta: "Sep 12", href: "" },
-        ],
-      }),
-      component("gallery"),
-    ],
-  },
-  {
-    id: "bookmark-demo-handbook",
-    title: "Member handbook",
-    body: [
-      h("Member handbook", 1),
-      p("How the lab runs, in one page."),
-      h("Hours"),
-      li("Log hours weekly in Timesheets."),
-      li("Lab hours are Monday to Thursday, 4pm to 10pm."),
-      h("Getting help"),
-      p("Ask your mentor first, then post in the lab channel."),
-    ],
-  },
-];
-
-export async function seedResourcesDemo(prisma: PrismaClient, opts: { adminId: string }) {
+export async function seedStoriesDemo(prisma: PrismaClient, opts: { adminId: string }) {
   // Spread the bylines across a few members so the page isn't one name.
   const others = await prisma.user.findMany({
     where: { id: { not: opts.adminId } },
@@ -246,16 +190,7 @@ export async function seedResourcesDemo(prisma: PrismaClient, opts: { adminId: s
     await prisma.blogPost.upsert({ where: { id: post.id }, update: data, create: { id: post.id, ...data } });
   }
 
-  for (const [position, bookmark] of BOOKMARKS.entries()) {
-    await prisma.resourceBookmark.upsert({
-      where: { id: bookmark.id },
-      update: { title: bookmark.title },
-      create: { id: bookmark.id, title: bookmark.title, position: position + 1 },
-    });
-    await replaceCollabDocContent(resourcesRoomName(bookmark.id), bookmark.body, opts.adminId);
-  }
-
-  return { posts: POSTS.length, bookmarks: BOOKMARKS.length };
+  return { posts: POSTS.length };
 }
 
 // Standalone run against an existing database (no reset).
@@ -267,8 +202,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const admin =
       (await prisma.user.findFirst({ where: { adminMembership: { isNot: null } }, select: { id: true } })) ??
       (await prisma.user.findFirstOrThrow({ select: { id: true } }));
-    const out = await seedResourcesDemo(prisma, { adminId: admin.id });
-    console.log(`✓ Seeded ${out.posts} blog posts and ${out.bookmarks} bookmarks.`);
+    const out = await seedStoriesDemo(prisma, { adminId: admin.id });
+    console.log(`✓ Seeded ${out.posts} blog posts.`);
   })()
     .catch((err) => {
       console.error(err);

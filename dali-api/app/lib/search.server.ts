@@ -25,7 +25,7 @@ import { blocksToPlainText } from "~/components/doc/schema/configs";
 import { PAGE_ACCESS_SELECT, getPageAccessBulk } from "~/lib/pageAccess.server";
 import { HELP_ARTICLES } from "~/lib/help-articles";
 import { visibleHelpArticles } from "~/help/library.server";
-import { searchResourceHubs } from "~/resource-hub/lib/resource-hub-search.server";
+import { searchResourcesPages } from "~/resources/lib/resources-search.server";
 import { categorize } from "~/lib/file-type";
 import { filterViewableFiles } from "~/lib/fileAccess.server";
 
@@ -65,7 +65,7 @@ function searchSources(opts: SearchOpts, q: string): SearchSource[] {
     { type: "document", enabled: true, run: (b) => searchDocuments(opts.userId, q, like, b, opts.request) },
     { type: "guide", enabled: true, run: (b) => searchGuides(q, b) },
     { type: "helpArticle", enabled: true, run: (b) => searchHelpArticles(opts, q, b) },
-    { type: "resourceHub", enabled: true, run: (b) => searchResourceHubs(opts, q, like, b) },
+    { type: "resources", enabled: true, run: (b) => searchResourcesPages(opts, q, like, b) },
     { type: "document", enabled: true, run: (b) => searchProjectFiles(opts.userId, q, like, b, opts.request) },
     { type: "application", enabled: true, run: (b) => searchApplications(opts.userId, roles, q, b) },
     { type: "group", enabled: roles.canViewForms, run: (b) => searchGroups(q, like, b) },

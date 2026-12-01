@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Link, redirect, useFetcher, useLoaderData } from "react-router";
 import { ArrowLeft, ImagePlus, SlidersHorizontal, Trash2, X } from "lucide-react";
-import type { Route } from "./+types/resources.write.$postId";
+import type { Route } from "./+types/stories.write.$postId";
 import {
   DocEditor,
   IMAGE_UPLOAD_ACCEPT,
@@ -114,7 +114,7 @@ export async function action({ request, params }: Route.ActionArgs) {
         prisma.collabDocument.deleteMany({ where: { name: blogPostRoomName(post.id) } }),
         prisma.blogPost.delete({ where }),
       ]);
-      return redirect("/resources");
+      return redirect("/stories");
     default:
       throw new Response("Bad request", { status: 400 });
   }
@@ -256,7 +256,7 @@ export default function BlogWritePage() {
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center gap-3">
         <Link
-          to="/resources"
+          to="/stories"
           className="mr-auto inline-flex items-center gap-1.5 text-sm text-os-grey hover:text-foreground"
         >
           <ArrowLeft className="h-4 w-4" />

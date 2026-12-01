@@ -12,7 +12,7 @@ vi.mock("~/lib/db.server", () => ({
     $transaction: vi.fn(),
   },
 }));
-vi.mock("~/lib/resources.server", () => ({ requireResourcesViewer: vi.fn() }));
+vi.mock("~/lib/stories.server", () => ({ requireStoriesViewer: vi.fn() }));
 vi.mock("~/lib/roles", () => ({ isAdmin: vi.fn() }));
 vi.mock("~/lib/notify.server", () => ({ notify: vi.fn() }));
 vi.mock("~/lib/promotion-notify.server", () => ({ adminRecipientIds: vi.fn() }));
@@ -107,7 +107,7 @@ describe("review", () => {
         eventType: "blog.submitted",
         message: {
           vars: { personName: "Ada Lovelace", itemTitle: "Demo night" },
-          link: "/resources/blog/p1",
+          link: "/stories/p1",
         },
         recipients: [{ userId: "admin1" }, { userId: "admin2" }],
       }),

@@ -3030,7 +3030,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
           "cycle",
           "guide",
           "helpArticle",
-          "resourceHub"
+          "resources"
         ],
         "description": "Return only this category and page through it with limit and cursor."
       },
@@ -4839,7 +4839,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "list_blog_posts",
-  "description": "List stories (blog posts) on the Resources front page: every published post, the caller's own drafts, and (for an Admin) posts waiting for approval. Returns metadata and an excerpt; use read_blog_post for the body. status is 'draft', 'review' (submitted, waiting on an Admin) or 'published'. visibility 'Public' posts also appear on the DALI website once published. Pass page.nextCursor as cursor to read the next page until page.hasMore is false.",
+  "description": "List stories (blog posts) on the Stories front page: every published post, the caller's own drafts, and (for an Admin) posts waiting for approval. Returns metadata and an excerpt; use read_blog_post for the body. status is 'draft', 'review' (submitted, waiting on an Admin) or 'published'. visibility 'Public' posts also appear on the DALI website once published. Pass page.nextCursor as cursor to read the next page until page.hasMore is false.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -10085,8 +10085,8 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
   "requiredScope": "mcp:write"
 }
 {
-  "name": "list_resource_hubs",
-  "description": "List the Resource Hubs you can open, one per domain: id, domain, title, whether it is published, whether you can edit it, and its URL. Everyone sees published hubs; drafts show only to Core, the hub's creator and the leads of its domain.",
+  "name": "list_resources_pages",
+  "description": "List the Resources pages you can open, one per domain: id, domain, title, whether it is published, whether you can edit it, and its URL. Everyone sees published hubs; drafts show only to Core, the hub's creator and the leads of its domain.",
   "inputSchema": {
     "type": "object",
     "properties": {},
@@ -10095,15 +10095,15 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
   "requiredScope": "mcp:read"
 }
 {
-  "name": "get_resource_hub",
-  "description": "One Resource Hub: title, domain, published state and its page as Markdown. Pass hubId or domainId. A draft hub is not found unless you can edit it. Long pages come back in chunks of limit characters: pass page.nextCursor as cursor until page.hasMore is false.",
+  "name": "get_resources_page",
+  "description": "One Resources page: title, domain, published state and its page as Markdown. Pass hubId or domainId. A draft hub is not found unless you can edit it. Long pages come back in chunks of limit characters: pass page.nextCursor as cursor until page.hasMore is false.",
   "inputSchema": {
     "type": "object",
     "properties": {
       "hubId": {
         "type": "string",
         "minLength": 1,
-        "description": "A hub id from list_resource_hubs."
+        "description": "A hub id from list_resources_pages."
       },
       "domainId": {
         "type": "string",

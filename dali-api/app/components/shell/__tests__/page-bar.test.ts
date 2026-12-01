@@ -119,8 +119,8 @@ describe("pageBarCrumbs for alumni", () => {
   });
 
   it("files a story under Stories by its title, off the Lab trail", () => {
-    expect(crumbsAt(`/resources/blog/${ID}`, leaf(`/resources/blog/${ID}`, "Demo day"), "Demo day", ALUM)).toEqual([
-      "Stories → /resources",
+    expect(crumbsAt(`/stories/${ID}`, leaf(`/stories/${ID}`, "Demo day"), "Demo day", ALUM)).toEqual([
+      "Stories → /stories",
       "Demo day",
     ]);
   });
@@ -143,9 +143,9 @@ describe("pageBarCrumbs for alumni", () => {
     expect(
       crumbsAt(`/community/gallery/${ID}`, [...leaf("/community/gallery", "Gallery"), ...leaf(`/community/gallery/${ID}`, "Spring demo")], "Spring demo"),
     ).toEqual(["Community → /community", "Gallery → /community/gallery", "Spring demo"]);
-    expect(crumbsAt(`/resources/blog/${ID}`, leaf(`/resources/blog/${ID}`, "Demo day"), "Demo day")).toEqual([
+    expect(crumbsAt(`/stories/${ID}`, leaf(`/stories/${ID}`, "Demo day"), "Demo day")).toEqual([
       "Community → /community",
-      "Stories → /resources",
+      "Stories → /stories",
       "Demo day",
     ]);
   });
@@ -155,8 +155,8 @@ describe("pageBarCrumbs for alumni", () => {
       "Coffee Chats",
       "Coffee chat with Ada",
     ]);
-    expect(crumbsAt(`/resources/write/${ID}`, [], "Draft", ALUM)).toEqual([
-      "Stories → /resources",
+    expect(crumbsAt(`/stories/write/${ID}`, [], "Draft", ALUM)).toEqual([
+      "Stories → /stories",
       "Write",
       "Details",
     ]);

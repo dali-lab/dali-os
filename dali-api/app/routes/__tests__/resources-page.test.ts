@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("~/lib/db.server", () => ({
   prisma: {
-    resourceHubPage: { findUnique: vi.fn(), findFirst: vi.fn(), update: vi.fn(), delete: vi.fn() },
+    resourcesPage: { findUnique: vi.fn(), findFirst: vi.fn(), update: vi.fn(), delete: vi.fn() },
     collabDocument: { deleteMany: vi.fn() },
     domainLeadAssignment: { findFirst: vi.fn() },
     $transaction: vi.fn(),
@@ -22,7 +22,7 @@ import { isNonMember, redirectPartnerToPortal, requireAuth } from "~/lib/auth";
 import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { getCollabToken } from "~/lib/collab-token.server";
 import { isAiEnabled } from "~/lib/ai.server";
-import { action, loader } from "../resource-hub.$pageId";
+import { action, loader } from "../resources.$pageId";
 
 const db = vi.mocked(prisma, true);
 const params = { pageId: "p1" };
@@ -36,11 +36,11 @@ const page = (over: Record<string, unknown> = {}) => ({
   domain: { displayName: "Design" },
   ...over,
 });
-const get = () => loader({ request: new Request("http://localhost/resource-hub/p1"), params, context: {} } as never) as Promise<any>;
+const get = () => loader({ request: new Request("http://localhost/resources/p1"), params, context: {} } as never) as Promise<any>;
 const post = (fields: Record<string, string>) => {
   const body = new FormData();
   Object.entries(fields).forEach(([k, v]) => body.set(k, v));
-  return action({ request: new Request("http://localhost/resource-hub/p1", { method: "POST", body }), params, context: {} } as never) as Promise<any>;
+  return action({ request: new Request("http://localhost/resources/p1", { method: "POST", body }), params, context: {} } as never) as Promise<any>;
 };
 const asEditor = () => vi.mocked(isCore).mockResolvedValue(true);
 
@@ -57,14 +57,14 @@ beforeEach(() => {
   vi.mocked(getCollabToken).mockResolvedValue("tok" as never);
   vi.mocked(isAiEnabled).mockReturnValue(false);
   db.domainLeadAssignment.findFirst.mockResolvedValue(null);
-  db.resourceHubPage.findUnique.mockResolvedValue(page() as never);
-  db.resourceHubPage.update.mockResolvedValue({} as never);
+  db.resourcesPage.findUnique.mockResolvedValue(page() as never);
+  db.resourcesPage.update.mockResolvedValue({} as never);
   db.$transaction.mockResolvedValue([] as never);
 });
 
 describe("loader", () => {
   it("gives a published hub to a member without a collab token", async () => {
-    db.resourceHubPage.findUnique.mockResolvedValueOnce(page() as never).mockResolvedValueOnce({ contentJson: [{ id: "b" }] } as never);
+    db.resourcesPage.findUnique.mockResolvedValueOnce(page() as never).mockResolvedValueOnce({ contentJson: [{ id: "b" }] } as never);
     const data = await get();
     expect(data.canEdit).toBe(false);
     expect(data.collabToken).toBeNull();
@@ -77,12 +77,12 @@ describe("loader", () => {
   });
 
   it("404s a draft for someone who can't edit it", async () => {
-    db.resourceHubPage.findUnique.mockResolvedValue(page({ publishedAt: null }) as never);
+    db.resourcesPage.findUnique.mockResolvedValue(page({ publishedAt: null }) as never);
     await expect(get()).rejects.toMatchObject({ status: 404 });
   });
 
   it("opens a draft for its creator", async () => {
-    db.resourceHubPage.findUnique.mockResolvedValue(page({ publishedAt: null, createdById: "u1" }) as never);
+    db.resourcesPage.findUnique.mockResolvedValue(page({ publishedAt: null, createdById: "u1" }) as never);
     const data = await get();
     expect(data.canEdit).toBe(true);
     expect(data.page.published).toBe(false);
@@ -93,31 +93,31 @@ describe("action", () => {
   it("refuses anyone who can't edit the hub", async () => {
     await expect(post({ intent: "publish", published: "1" })).rejects.toMatchObject({ status: 403 });
     await expect(post({ intent: "delete" })).rejects.toMatchObject({ status: 403 });
-    expect(db.resourceHubPage.update).not.toHaveBeenCalled();
+    expect(db.resourcesPage.update).not.toHaveBeenCalled();
     expect(db.$transaction).not.toHaveBeenCalled();
   });
 
   it("publishes", async () => {
     asEditor();
     expect(await post({ intent: "publish", published: "1" })).toEqual({ ok: true });
-    const data = db.resourceHubPage.update.mock.calls[0]![0].data as { publishedAt: Date };
-    expect(db.resourceHubPage.update.mock.calls[0]![0].where).toEqual({ id: "p1" });
+    const data = db.resourcesPage.update.mock.calls[0]![0].data as { publishedAt: Date };
+    expect(db.resourcesPage.update.mock.calls[0]![0].where).toEqual({ id: "p1" });
     expect(data.publishedAt).toBeInstanceOf(Date);
   });
 
   it("unpublishes", async () => {
     asEditor();
     expect(await post({ intent: "publish", published: "0" })).toEqual({ ok: true });
-    expect(db.resourceHubPage.update.mock.calls[0]![0].data).toEqual({ publishedAt: null });
+    expect(db.resourcesPage.update.mock.calls[0]![0].data).toEqual({ publishedAt: null });
   });
 
   it("deletes the page and its collab document, then goes back to the list", async () => {
     asEditor();
     const res = await post({ intent: "delete" });
-    expect(db.collabDocument.deleteMany).toHaveBeenCalledWith({ where: { name: "resourceHub:p1:body" } });
-    expect(db.resourceHubPage.delete).toHaveBeenCalledWith({ where: { id: "p1" } });
+    expect(db.collabDocument.deleteMany).toHaveBeenCalledWith({ where: { name: "resources:p1:body" } });
+    expect(db.resourcesPage.delete).toHaveBeenCalledWith({ where: { id: "p1" } });
     expect(res.status).toBe(302);
-    expect(res.headers.get("Location")).toBe("/resource-hub");
+    expect(res.headers.get("Location")).toBe("/resources");
   });
 
   it("rejects an unknown intent", async () => {

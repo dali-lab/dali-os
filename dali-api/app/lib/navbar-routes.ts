@@ -8,7 +8,7 @@ const NAVBAR_PATHS = new Set([
   "/projects",
   "/core",
   "/drive",
-  "/resources",
+  "/stories",
   "/currently",
   "/members",
   "/members/groups",

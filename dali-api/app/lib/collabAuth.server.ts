@@ -1,5 +1,5 @@
 import { prisma } from "~/lib/db.server";
-import { isCore, isDomainLead, isProjectMember, isLabMemberOrAlum } from "~/lib/roles";
+import { isCore, isDomainLead, isProjectMember } from "~/lib/roles";
 import { confidentialityCleared, getCycleConfidentialityState } from "~/hiring/lib/confidentiality";
 import { partnerHasProjectAccess } from "~/partners/lib/partner-access";
 import { resolvePhotoUrl } from "~/lib/photo";
@@ -137,23 +137,6 @@ export async function authorizeCollabDoc(
     if (assignment) return allow;
     if (await isCore(userSub)) return allow;
     return deny;
-  }
-
-  // resources:{bookmarkId}:body — a Resources bookmark page. Core/Admin write
-  // it; every other lab member connects read-only so they see edits land live.
-  // Not a Page, so there is no share list to consult — the role IS the gate.
-  // The bookmark must exist, so a deleted or invented room can't be opened.
-  if (entity === "resources") {
-    if (field !== "body") return deny;
-    const bookmark = await prisma.resourceBookmark.findUnique({
-      where: { id },
-      select: { id: true },
-    });
-    if (!bookmark) return deny;
-    if (await isCore(userSub)) return allow;
-    return (await isLabMemberOrAlum(userSub))
-      ? { allowed: true, readOnly: true }
-      : deny;
   }
 
   // doc:{pageId}:body — delegates to getPageAccess so viewer-only users

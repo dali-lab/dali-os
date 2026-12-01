@@ -29,7 +29,7 @@ import {
 import { ensureBlocks } from "./legacy/pm-to-blocknote";
 import { ydocToBlocks } from "./read";
 import { deriveBlogPreview } from "~/blog/lib/blog-preview";
-import { canEditResourceHub } from "~/resource-hub/lib/resource-hub.server";
+import { canEditResourcesPage } from "~/resources/lib/resources.server";
 
 export interface CollabSource {
   // Initial content for a brand-new room (no CollabDocument row yet). Returns
@@ -98,28 +98,28 @@ export const COLLAB_SOURCES: Record<string, CollabSource> = {
     },
   },
 
-  // Resource Hub page. Its creator, the domain's leads and Core edit; every lab
+  // Resources page. Its creator, the domain's leads and Core edit; every lab
   // member reads the synced contentJson.
-  resourceHub: {
+  resources: {
     async seed(id) {
-      const page = await prisma.resourceHubPage.findUnique({
+      const page = await prisma.resourcesPage.findUnique({
         where: { id },
         select: { contentJson: true },
       });
       return page?.contentJson ?? null;
     },
     async syncBack(id, blocks) {
-      await prisma.resourceHubPage.updateMany({
+      await prisma.resourcesPage.updateMany({
         where: { id },
         data: { contentJson: blocks as unknown as object },
       });
     },
     async authorize(userSub, id) {
-      const page = await prisma.resourceHubPage.findUnique({
+      const page = await prisma.resourcesPage.findUnique({
         where: { id },
         select: { domainId: true, createdById: true },
       });
-      return page ? canEditResourceHub(userSub, page) : false;
+      return page ? canEditResourcesPage(userSub, page) : false;
     },
   },
 

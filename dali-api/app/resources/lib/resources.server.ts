@@ -6,7 +6,7 @@ import { currentTerm, getUserRoles, isCore, isLabMember } from "~/lib/roles";
 import { isFeatureEnabled } from "~/lib/feature-flags.server";
 
 // Core, the page's creator, or a lead of its domain this term lays it out.
-export async function canEditResourceHub(
+export async function canEditResourcesPage(
   userId: string,
   page: { createdById: string | null; domainId: string | null },
 ): Promise<boolean> {
@@ -44,17 +44,17 @@ export async function hubDomainOptions(userId: string, core: boolean): Promise<H
   if (led && led.length === 0) return [];
   const rows = await prisma.domain.findMany({
     where: { active: true, isSystem: false, ...(led ? { id: { in: led } } : {}) },
-    select: { id: true, displayName: true, resourceHubPage: { select: { id: true } } },
+    select: { id: true, displayName: true, resourcesPage: { select: { id: true } } },
     orderBy: { displayName: "asc" },
   });
-  return rows.map((d) => ({ id: d.id, name: d.displayName, taken: d.resourceHubPage !== null }));
+  return rows.map((d) => ({ id: d.id, name: d.displayName, taken: d.resourcesPage !== null }));
 }
 
-/** Flag on and a lab member (or Core): who may open the Resource Hub at all. Null otherwise. */
-export async function resourceHubViewer(userId: string, request?: Request): Promise<{ core: boolean } | null> {
+/** Flag on and a lab member (or Core): who may open Resources at all. Null otherwise. */
+export async function resourcesViewer(userId: string, request?: Request): Promise<{ core: boolean } | null> {
   const roles = await getUserRoles(userId);
   const [enabled, labMember, core] = await Promise.all([
-    isFeatureEnabled("resource-hub", userId, roles, request),
+    isFeatureEnabled("resources", userId, roles, request),
     isLabMember(userId, request),
     isCore(userId, request),
   ]);
@@ -82,11 +82,11 @@ export async function loadHubAccess(
   ref: { hubId?: string; domainId?: string },
   request?: Request,
 ): Promise<HubAccess | null> {
-  const viewer = await resourceHubViewer(userId, request);
+  const viewer = await resourcesViewer(userId, request);
   if (!viewer) return null;
   const where = ref.hubId ? { id: ref.hubId } : ref.domainId ? { domainId: ref.domainId } : null;
   if (!where) return null;
-  const hub = await prisma.resourceHubPage.findFirst({
+  const hub = await prisma.resourcesPage.findFirst({
     where,
     select: {
       id: true,
@@ -99,21 +99,21 @@ export async function loadHubAccess(
     },
   });
   if (!hub) return null;
-  const canEdit = await canEditResourceHub(userId, hub);
+  const canEdit = await canEditResourcesPage(userId, hub);
   if (!hub.publishedAt && !canEdit) return null;
   return { hub, viewerId: userId, core: viewer.core, canEdit };
 }
 
-// Behind the `resource-hub` flag, open to every lab member. 404 (not a
+// Behind the `resources` flag, open to every lab member. 404 (not a
 // redirect) when off so the feature's existence isn't leaked.
-export async function requireResourceHubViewer(request: Request) {
+export async function requireResourcesViewer(request: Request) {
   const auth = await requireAuth(request);
   if (!auth.ok) throw redirectToLogin(request);
   if (await isNonMember(auth, request)) throw redirect("/portal");
   const partnerRedirect = await redirectPartnerToPortal(auth);
   if (partnerRedirect) throw partnerRedirect;
 
-  const viewer = await resourceHubViewer(auth.user.sub, request);
+  const viewer = await resourcesViewer(auth.user.sub, request);
   if (!viewer) throw new Response("Not found", { status: 404 });
   const { core } = viewer;
 
@@ -127,8 +127,8 @@ export async function requireResourceHubViewer(request: Request) {
 
 /** The hub every tab shares; a draft is a 404 to anyone who can't edit it. */
 export async function loadHubShell(request: Request, pageId: string) {
-  const viewer = await requireResourceHubViewer(request);
-  const page = await prisma.resourceHubPage.findUnique({
+  const viewer = await requireResourcesViewer(request);
+  const page = await prisma.resourcesPage.findUnique({
     where: { id: pageId },
     select: {
       id: true,
@@ -141,7 +141,7 @@ export async function loadHubShell(request: Request, pageId: string) {
     },
   });
   if (!page) throw new Response("Not found", { status: 404 });
-  const canEdit = await canEditResourceHub(viewer.user.sub, page);
+  const canEdit = await canEditResourcesPage(viewer.user.sub, page);
   if (!page.publishedAt && !canEdit) throw new Response("Not found", { status: 404 });
   return { viewer, page, canEdit };
 }
