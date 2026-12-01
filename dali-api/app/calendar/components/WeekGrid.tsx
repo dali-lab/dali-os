@@ -22,6 +22,8 @@ import { isTrackedMeeting, STOP_TRACKING_DESCRIPTION, STOP_TRACKING_LABEL } from
 import { AddMeetingWhiteboardButton } from "~/calendar/components/AddMeetingWhiteboardModal";
 import { TrackEventButton } from "~/calendar/components/TrackEventButton";
 import { IssueIcon } from "~/calendar/components/IssueIcon";
+import { BookingPopoverInfo } from "~/booking/components/BookingPopoverInfo";
+import { LinkArtIcon } from "~/booking/components/LinkArt";
 import { RSVP_STATUS_FROM_RESPONSE } from "~/calendar/lib/optimistic-layer";
 import type {
   EventBlock, EventAttendeeDTO, EventLinkDTO, EventRsvpTarget, RsvpStatus, WhDay,
@@ -1069,6 +1071,13 @@ export function WeekGridEvent({
             {e.issue && (
               <IssueIcon className="mt-px" />
             )}
+            {e.meeting?.bookings?.[0] && (
+              <LinkArtIcon
+                linkId={e.meeting.bookings[0].linkId}
+                artSalt={e.meeting.bookings[0].artSalt}
+                size={12}
+              />
+            )}
             <span className="truncate block">{e.label}</span>
           </span>
         )}
@@ -1111,6 +1120,7 @@ export function WeekGridEvent({
           onClose={() => setDetailOpen(false)}
           footer={
             <>
+              <BookingPopoverInfo bookings={e.meeting?.bookings} />
               {e.meeting && (
                 <div
                   className="mt-3.5 border-t border-os-container pt-3"

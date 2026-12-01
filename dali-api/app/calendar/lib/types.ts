@@ -194,8 +194,20 @@ export type RsvpStatus = "Accepted" | "Declined" | "Tentative" | "Pending";
  *  .externalEventId. Carries what the detail popover offers beyond the Google
  *  event itself: the meeting page, its notes doc, and the two per-viewer
  *  toggles — all for the one occurrence this event is. */
+export type EventBookingDTO = {
+  id: string;
+  linkId: string;
+  linkTitle: string;
+  artSalt: string | null;
+  guestName: string;
+  guestEmail: string;
+  note: string | null;
+};
+
 export type EventMeetingDTO = {
   meetingId: string;
+  /** Confirmed bookings (from a booking link) the viewer hosts on this meeting. */
+  bookings?: EventBookingDTO[];
   /** Which occurrence of the meeting this event is (its original start, ISO).
    *  Notes, attendance and logged hours are all kept per occurrence. */
   occurrenceStart: string;
@@ -371,6 +383,8 @@ export type LoaderData = {
   /** New-event default length in minutes (dali_event_duration cookie; 60 when
    *  unset). Used by quick-create and a single click on the grid. */
   defaultEventDurationMin: number;
+  /** The viewer's booking links for the sidebar; absent when the booking-links flag is off. */
+  bookingLinks?: { id: string; title: string; artSalt: string | null; paused: boolean; url: string }[];
 };
 
 /** A positioned block on the week/day grid. Every layer builder emits these. */
