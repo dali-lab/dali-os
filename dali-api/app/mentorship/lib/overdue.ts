@@ -28,8 +28,8 @@ export function countOverdueNotes({
     for (let week = 1; week <= lastOverdueWeek; week++) {
       const key = `${p.menteeUserId}|${p.projectId}|${p.domainId}|${week}`;
       const cell = vibeByKey.has(key)
-        ? { state: "submitted" as const, vibe: vibeByKey.get(key) ?? null }
-        : { state: "missing" as const, vibe: null };
+        ? { state: "submitted" as const, vibe: vibeByKey.get(key) ?? null, due: true }
+        : { state: "missing" as const, vibe: null, due: true };
       if (isUnfilled(cell)) count++;
     }
   }

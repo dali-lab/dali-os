@@ -7,16 +7,14 @@ import {
 import type { Route } from "./+types/mentorship";
 import { requireAuth, isNonMember } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
-import { prisma } from "~/lib/db.server";
 import { isCore, currentTermPhase } from "~/lib/roles";
 import { interimLabel } from "~/lib/terms.shared";
 import { canViewMentorship } from "../lib/visibility";
-import { weekNumberInTerm, weekStartForNumber } from "../lib/week";
 import {
   buildGrid,
-  termWeekCount,
   type MentorGridResult,
 } from "../lib/mentor-grid.server";
+import { mentorsBehindCount } from "../lib/overdue.server";
 import { MentorGrid } from "../components/MentorGrid";
 import type { TermForms } from "../lib/term-forms";
 import { loadTermForms } from "../lib/term-forms.server";
@@ -43,8 +41,6 @@ type LoaderData = {
   grid: MentorGridResult;
   // Core only, like the notes browser: mentees' answers may be about their mentor.
   termForms: TermForms | null;
-  // Core-only oversight: mentors missing a note for the current week. Only
-  // meaningful (and only computed) while in-term — 0 during a break.
   behindCount: number;
   // Break context (phase === "break"). Named after the upcoming term's season;
   // null when there's no upcoming term to name the interim after.
@@ -85,11 +81,9 @@ export async function loader({ request }: Route.LoaderArgs) {
       })
     : { weeks: [], currentWeek: null, mentors: [], termSelected: false };
 
-  // Core extras: how many mentors owe a note for the current week. Suppressed
-  // between terms — no note is due when no term is running.
   const behindCount =
     userIsCore && phase.state === "in-term"
-      ? await behindOnNotesCount(phase.term)
+      ? await mentorsBehindCount(phase.term)
       : 0;
 
   const nextTerm = phase.state === "break" ? phase.next : null;
@@ -115,57 +109,6 @@ export async function loader({ request }: Route.LoaderArgs) {
     nextTermStartIso: nextTerm?.startDate.toISOString() ?? null,
   };
   return data;
-}
-
-// Counts mentees this term who don't have a note for the current week. One
-// MentorshipPair = one expected weekly note. Distinct mentees are not
-// special-cased — if two mentors share a mentee, each owes their own note.
-//
-// The "current week" is the term-week containing today, clamped to the term's
-// numbered weeks (1..N): before the term's first week nothing is due (returns
-// 0), and a tail beyond the last numbered week reports against that last week —
-// matching the grid's own week axis (see buildGrid / termWeekCount).
-async function behindOnNotesCount(term: {
-  id: string;
-  startDate: Date;
-  endDate: Date;
-}): Promise<number> {
-  const weekCount = termWeekCount(term.startDate, term.endDate);
-  const raw = weekNumberInTerm(new Date(), term.startDate);
-  if (raw < 1) return 0;
-  const week = Math.min(raw, weekCount);
-  const weekOf = weekStartForNumber(term.startDate, week);
-
-  const pairs = await prisma.mentorshipPair.findMany({
-    where: { termId: term.id },
-    select: {
-      mentorUserId: true,
-      menteeUserId: true,
-      projectId: true,
-      domainId: true,
-    },
-  });
-  if (pairs.length === 0) return 0;
-  const notes = await prisma.mentorNote.findMany({
-    where: { termId: term.id, weekOf },
-    select: {
-      mentorId: true,
-      menteeId: true,
-      projectId: true,
-      domainId: true,
-    },
-  });
-  const haveKey = new Set(
-    notes.map(
-      (n) => `${n.mentorId}|${n.menteeId}|${n.projectId}|${n.domainId}`,
-    ),
-  );
-  let behind = 0;
-  for (const p of pairs) {
-    const key = `${p.mentorUserId}|${p.menteeUserId}|${p.projectId}|${p.domainId}`;
-    if (!haveKey.has(key)) behind++;
-  }
-  return behind;
 }
 
 function formatDate(iso: string): string {
@@ -254,8 +197,7 @@ export default function MentorshipHub() {
                 <AlertCircle className="w-4 h-4 text-os-accent shrink-0" />
                 <span>
                   <strong>{data.behindCount}</strong> mentor
-                  {data.behindCount === 1 ? " is" : "s are"} missing a note this
-                  week.
+                  {data.behindCount === 1 ? " is" : "s are"} behind on notes.
                 </span>
               </>
             ) : data.termId ? (
@@ -271,7 +213,7 @@ export default function MentorshipHub() {
           </div>
           {data.termId && (data.phase === "break" || behind) && (
             <Link
-              to={`/mentorship/browse?term=${data.termId}`}
+              to={`/mentorship/browse?term=${data.termId}${behind ? "&status=unfilled" : ""}`}
               className={cn(
                 "text-sm hover:underline inline-flex items-center gap-1 shrink-0",
                 behind ? "text-os-accent" : "text-muted-foreground",
