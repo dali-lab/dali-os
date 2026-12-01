@@ -438,6 +438,28 @@ export const EMAIL_TEMPLATES = {
     },
   },
 
+  "alumni.outreach": {
+    area: "Alumni",
+    label: "Alumni outreach",
+    description:
+      "The starting text for an email Core sends to an alum from the Outreach tab. Core can edit the subject and body before sending.",
+    purpose: "General",
+    variables: ["firstName", "initiative", "role", "senderName"],
+    requiredVariables: [],
+    sample: { firstName: "Ada", initiative: "Winter meetup", role: "Panelist", senderName: "Grace" },
+    footer: "transactional",
+    whenMissing: "default",
+    defaults: {
+      subject: "{{initiative}}: {{role}}",
+      body: [
+        "Hi {{firstName}},",
+        "DALI is putting together {{initiative}} and is looking for a {{role}}. Would you be open to helping?",
+        "Reply to this email with any questions.",
+        "{{senderName}}",
+      ].join("\n\n"),
+    },
+  },
+
   // ── Forms: receipts ──────────────────────────────────────────────────────
   // Two keys because the copy differs in kind, not wording: the public one has
   // no {{answers}} on purpose (anyone can type any address into a public form),
