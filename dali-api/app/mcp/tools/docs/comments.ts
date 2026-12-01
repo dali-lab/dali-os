@@ -5,7 +5,7 @@ import { prisma } from "~/lib/db.server";
 import { isCore, isLabMemberOrAlum, isProjectMember } from "~/lib/roles";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { hydrateAuthors } from "~/lib/collabAuth.server";
-import { requireBoardRead } from "../_board-access";
+import { requireBoardRead } from "../access";
 import { keysetPage, keysetWindow, pageProps, type PageArgs } from "../../pagination";
 
 const PAGE_LIMITS = { defaultLimit: 50, maxLimit: 200 };

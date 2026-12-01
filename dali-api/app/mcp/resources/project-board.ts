@@ -10,7 +10,7 @@ import { prisma } from "~/lib/db.server";
 import { TASK_STATUSES, type TaskStatus } from "~/projects/lib/task-board";
 import { fullName } from "~/lib/display";
 import { easternToday } from "~/lib/lab-weeks.shared";
-import { requireBoardRead } from "../tools/_board-access";
+import { requireBoardRead } from "../tools/access";
 import {
   currentGridSprint,
   gridSprints,

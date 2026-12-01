@@ -4,7 +4,7 @@
 
 import { prisma } from "~/lib/db.server";
 import { DAY_MS, easternToday } from "~/lib/lab-weeks.shared";
-import { requireBoardRead } from "./_board-access";
+import { requireBoardRead } from "./access";
 import {
   currentGridSprint,
   gridSprints,

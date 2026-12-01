@@ -1,8 +1,6 @@
 import { loadMeetingDates } from "~/projects/lib/sprint-boundaries.server";
 import {
   boardSprints,
-  sprintContaining,
-  type BoardSprint,
   type SprintAnchorKind,
   type TermSprints,
 } from "~/lib/board-sprints.shared";
@@ -52,14 +50,4 @@ export async function boardTermSprints(board: BoardGridRow): Promise<TermSprints
     });
   }
   return out;
-}
-
-export function snapToBoardSprint(dayMs: number, terms: readonly TermSprints[]): number | null {
-  const all: BoardSprint[] = terms.flatMap((t) => t.sprints).sort((a, b) => a.startsOn - b.startsOn);
-  if (all.length === 0) return null;
-  const day = utcDayMs(dayMs);
-  const hit = sprintContaining(day, all);
-  if (hit) return hit.startsOn;
-  const next = all.find((s) => s.startsOn > day);
-  return next ? next.startsOn : all[all.length - 1]!.startsOn;
 }

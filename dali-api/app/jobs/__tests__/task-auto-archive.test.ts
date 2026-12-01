@@ -12,7 +12,7 @@ const DAY = 24 * 60 * 60 * 1000;
 
 beforeEach(() => {
   vi.resetAllMocks();
-  mockPrisma.taskStatusChange = { groupBy: vi.fn().mockResolvedValue([]) };
+  mockPrisma.taskStatusChange.groupBy.mockResolvedValue([]);
   mockPrisma.task.findMany.mockResolvedValue([]);
   mockPrisma.task.updateMany.mockResolvedValue({ count: 0 });
 });

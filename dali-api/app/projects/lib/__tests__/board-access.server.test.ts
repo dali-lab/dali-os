@@ -5,7 +5,7 @@ vi.mock("~/lib/roles", () => ({ isCore: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { isCore } from "~/lib/roles";
-import { boardTaskReadFilter, canReadBoardProject, canReadBoardTask } from "../board-access.server";
+import { boardTaskReadFilter, canReadBoardKind, canReadBoardProject, canReadBoardTask } from "../board-access.server";
 
 const db = prisma as unknown as {
   project: { findUnique: ReturnType<typeof vi.fn> };
@@ -16,6 +16,16 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(isCore).mockResolvedValue(false);
   db.task.findUnique.mockResolvedValue({ projectId: "p1" });
+});
+
+describe("canReadBoardKind", () => {
+  it("opens unknown and missing kinds, gates CoreBoard on Core", async () => {
+    expect(await canReadBoardKind("u1", "Standard")).toBe(true);
+    expect(await canReadBoardKind("u1", null)).toBe(true);
+    expect(await canReadBoardKind("u1", "CoreBoard")).toBe(false);
+    vi.mocked(isCore).mockResolvedValue(true);
+    expect(await canReadBoardKind("u1", "CoreBoard")).toBe(true);
+  });
 });
 
 describe("canReadBoardProject", () => {

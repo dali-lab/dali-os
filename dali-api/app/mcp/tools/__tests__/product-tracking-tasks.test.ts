@@ -57,8 +57,16 @@ import { runListMyTasks } from "~/mcp/tools/list-my-tasks";
 
 const db = prisma as unknown as {
   project: { findUnique: ReturnType<typeof vi.fn> };
+  term: { findMany: ReturnType<typeof vi.fn> };
   task: { findUnique: ReturnType<typeof vi.fn>; findMany: ReturnType<typeof vi.fn> };
   educationOffering: { findUnique: ReturnType<typeof vi.fn> };
+};
+
+const TERM = {
+  id: "tm",
+  code: "26W",
+  startDate: new Date("2026-01-05T00:00:00Z"),
+  endDate: new Date("2026-01-20T00:00:00Z"),
 };
 
 function board(over: Record<string, unknown> = {}) {
@@ -68,23 +76,11 @@ function board(over: Record<string, unknown> = {}) {
     sprintAnchor: "Monday",
     sprintWeekday: null,
     sprintMeetingId: null,
-    projectTerms: [
-      {
-        term: {
-          id: "tm",
-          code: "26W",
-          sortKey: 1,
-          startDate: new Date("2026-01-05T00:00:00Z"),
-          endDate: new Date("2026-01-20T00:00:00Z"),
-        },
-      },
-    ],
+    projectTerms: [{ termId: "tm" }],
     ...over,
   });
+  db.term.findMany.mockResolvedValue([TERM]);
 }
-
-const SPRINT_1_DUE = "2026-01-12T04:59:59.000Z";
-const SPRINT_2_DUE = "2026-01-21T04:59:59.000Z";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -93,7 +89,14 @@ beforeEach(() => {
   vi.mocked(isCore).mockResolvedValue(false);
   vi.mocked(isProjectMember).mockResolvedValue(true);
   vi.mocked(isFeatureEnabled).mockResolvedValue(false);
-  vi.mocked(createTask).mockResolvedValue({ id: "t-new", status: "Todo", position: 0 });
+  vi.mocked(createTask).mockResolvedValue({
+    id: "t-new",
+    status: "Todo",
+    position: 0,
+    dueAt: null,
+    dueAtDefault: false,
+    sprintStartsOn: null,
+  });
   vi.mocked(updateTask).mockResolvedValue({ noop: false });
   vi.mocked(moveTask).mockResolvedValue({} as never);
   board();
@@ -104,25 +107,39 @@ afterEach(() => vi.useRealTimers());
 const created = () => vi.mocked(createTask).mock.calls[0][0] as Record<string, any>;
 const patched = () => vi.mocked(updateTask).mock.calls[0][0].patch as Record<string, any>;
 
-describe("create_task sprints and default deadline", () => {
-  it("files a task with nothing set in Backlog with no sprint or deadline", async () => {
+describe("create_task sprints", () => {
+  const filed = (sprintStartsOn: string | null, dueAt: string | null = null, dueAtDefault = false) =>
+    vi.mocked(createTask).mockResolvedValue({
+      id: "t-new",
+      status: "Todo",
+      position: 0,
+      dueAt: dueAt ? new Date(dueAt) : null,
+      dueAtDefault,
+      sprintStartsOn: sprintStartsOn ? new Date(sprintStartsOn) : null,
+    });
+
+  it("files a task with nothing set in Backlog and leaves sprint and deadline to createTask", async () => {
     const out = await runCreateTask("u1", { projectId: "p1", title: "x" });
-    expect(created()).toMatchObject({ status: "Backlog", sprintStartsOn: null, dueAtDefault: false, dueAt: null });
+    expect(created()).toMatchObject({ status: "Backlog", sprintStartsOn: null, dueAt: null });
+    expect(created()).not.toHaveProperty("dueAtDefault");
     expect(out).toMatchObject({ sprintStartsOn: null, dueAt: null, dueAtDefault: false });
   });
 
-  it("puts a task outside Backlog in the current sprint with its default deadline", async () => {
+  it("does not pick a sprint or deadline for a task outside Backlog", async () => {
+    filed("2026-01-12T00:00:00Z", "2026-01-18T00:00:00Z", true);
     const out = await runCreateTask("u1", { projectId: "p1", title: "x", status: "Todo" });
-    expect(created().sprintStartsOn).toEqual(new Date("2026-01-12T00:00:00Z"));
-    expect(created().dueAt.toISOString()).toBe(SPRINT_2_DUE);
-    expect(created().dueAtDefault).toBe(true);
-    expect(out).toMatchObject({ sprintStartsOn: "2026-01-12", sprintNumber: 2, dueAtDefault: true, dueAt: SPRINT_2_DUE });
+    expect(created()).toMatchObject({ status: "Todo", sprintStartsOn: null, dueAt: null });
+    expect(out).toMatchObject({
+      sprintStartsOn: "2026-01-12",
+      sprintNumber: 2,
+      dueAtDefault: true,
+      dueAt: "2026-01-18T00:00:00.000Z",
+    });
   });
 
-  it("plans into the requested sprint, defaulting the status to Todo and the deadline to that sprint's last day", async () => {
+  it("passes the requested sprint and defaults the status to Todo", async () => {
     await runCreateTask("u1", { projectId: "p1", title: "x", sprintStartsOn: "2026-01-05" });
-    expect(created()).toMatchObject({ status: "Todo", sprintStartsOn: new Date("2026-01-05T00:00:00Z"), dueAtDefault: true });
-    expect(created().dueAt.toISOString()).toBe(SPRINT_1_DUE);
+    expect(created()).toMatchObject({ status: "Todo", sprintStartsOn: new Date("2026-01-05T00:00:00Z"), dueAt: null });
   });
 
   it("resolves sprintNumber against the board's current term", async () => {
@@ -130,16 +147,15 @@ describe("create_task sprints and default deadline", () => {
     expect(created().sprintStartsOn).toEqual(new Date("2026-01-05T00:00:00Z"));
   });
 
-  it("keeps an explicit deadline and derives the sprint from it", async () => {
+  it("passes an explicit deadline through untouched", async () => {
     await runCreateTask("u1", { projectId: "p1", title: "x", dueAt: "2026-01-08T17:00:00Z" });
-    expect(created().sprintStartsOn).toEqual(new Date("2026-01-05T00:00:00Z"));
     expect(created().dueAt).toEqual(new Date("2026-01-08T17:00:00Z"));
-    expect(created().dueAtDefault).toBe(false);
+    expect(created().sprintStartsOn).toBeNull();
   });
 
-  it("leaves a task with an empty sprintStartsOn unplanned and without a default deadline", async () => {
+  it("sends an empty sprintStartsOn as no sprint", async () => {
     await runCreateTask("u1", { projectId: "p1", title: "x", status: "Todo", sprintStartsOn: "" });
-    expect(created()).toMatchObject({ status: "Todo", sprintStartsOn: null, dueAt: null, dueAtDefault: false });
+    expect(created()).toMatchObject({ status: "Todo", sprintStartsOn: null, dueAt: null });
   });
 
   it("rejects a date that does not start a sprint on this board", async () => {
@@ -153,19 +169,14 @@ describe("create_task sprints and default deadline", () => {
     await expect(runCreateTask("u1", { projectId: "p1", title: "x", sprintNumber: 9 })).rejects.toMatchObject({ status: 400 });
   });
 
-  it("gives a board with no sprints no sprint and no default deadline, and rejects asking for one", async () => {
+  it("rejects asking for a sprint on a board with none", async () => {
     board({ sprintAnchor: "None" });
-    await runCreateTask("u1", { projectId: "p1", title: "x", status: "Todo" });
-    expect(created()).toMatchObject({ sprintStartsOn: null, dueAt: null, dueAtDefault: false });
     await expect(runCreateTask("u1", { projectId: "p1", title: "x", sprintStartsOn: "2026-01-12" })).rejects.toMatchObject({
       status: 400,
     });
   });
 
-  it("checks the offering exists and passes it through", async () => {
-    db.educationOffering.findUnique.mockResolvedValueOnce(null);
-    await expect(runCreateTask("u1", { projectId: "p1", title: "x", offeringId: "o9" })).rejects.toMatchObject({ status: 400 });
-    db.educationOffering.findUnique.mockResolvedValueOnce({ id: "o1" });
+  it("passes the offering through for createTask to validate", async () => {
     await runCreateTask("u1", { projectId: "p1", title: "x", offeringId: "o1" });
     expect(created().offeringId).toBe("o1");
   });
@@ -177,63 +188,33 @@ describe("create_task sprints and default deadline", () => {
 });
 
 describe("update_task sprints", () => {
-  const existing = (over: Record<string, unknown> = {}) =>
-    db.task.findUnique.mockResolvedValue({
-      id: "t1",
-      projectId: "p1",
-      status: "Todo",
-      dueAt: new Date("2026-01-12T04:59:59Z"),
-      dueAtDefault: true,
-      ...over,
-    });
+  const existing = () => db.task.findUnique.mockResolvedValue({ id: "t1", projectId: "p1" });
 
-  it("moves a default deadline with the task to the new sprint", async () => {
+  it("passes the resolved sprint and leaves deadline handling to updateTask", async () => {
     existing();
     await runUpdateTask("u1", { taskId: "t1", sprintStartsOn: "2026-01-12" });
-    expect(patched().sprintStartsOn).toEqual(new Date("2026-01-12T00:00:00Z"));
-    expect(patched().dueAt.toISOString()).toBe(SPRINT_2_DUE);
-    expect(patched().dueAtDefault).toBe(true);
-  });
-
-  it("leaves a deadline the member set alone", async () => {
-    existing({ dueAtDefault: false });
-    await runUpdateTask("u1", { taskId: "t1", sprintNumber: 2 });
     expect(patched().sprintStartsOn).toEqual(new Date("2026-01-12T00:00:00Z"));
     expect(patched()).not.toHaveProperty("dueAt");
     expect(patched()).not.toHaveProperty("dueAtDefault");
   });
 
-  it("marks an explicit dueAt as not a default", async () => {
+  it("resolves sprintNumber", async () => {
+    existing();
+    await runUpdateTask("u1", { taskId: "t1", sprintNumber: 2 });
+    expect(patched().sprintStartsOn).toEqual(new Date("2026-01-12T00:00:00Z"));
+  });
+
+  it("passes an explicit dueAt alongside a sprint", async () => {
     existing();
     await runUpdateTask("u1", { taskId: "t1", dueAt: "2026-01-09T12:00:00Z", sprintStartsOn: "2026-01-05" });
     expect(patched().dueAt).toEqual(new Date("2026-01-09T12:00:00Z"));
-    expect(patched().dueAtDefault).toBe(false);
+    expect(patched()).not.toHaveProperty("dueAtDefault");
   });
 
-  it("sends the task to Backlog and drops a default deadline", async () => {
+  it("sends an empty sprintStartsOn as no sprint", async () => {
     existing();
     await runUpdateTask("u1", { taskId: "t1", sprintStartsOn: "" });
-    expect(patched()).toMatchObject({ sprintStartsOn: null, dueAt: null, dueAtDefault: false });
-  });
-
-  it("keeps a member's own deadline when the task goes to Backlog", async () => {
-    existing({ dueAtDefault: false });
-    await runUpdateTask("u1", { taskId: "t1", sprintStartsOn: "" });
     expect(patched().sprintStartsOn).toBeNull();
-    expect(patched()).not.toHaveProperty("dueAt");
-  });
-
-  it("fills a default deadline for an open task that has none", async () => {
-    existing({ dueAt: null, dueAtDefault: false });
-    await runUpdateTask("u1", { taskId: "t1", sprintStartsOn: "2026-01-05" });
-    expect(patched().dueAt.toISOString()).toBe(SPRINT_1_DUE);
-    expect(patched().dueAtDefault).toBe(true);
-  });
-
-  it("does not fill a deadline for a Backlog-status task", async () => {
-    existing({ dueAt: null, dueAtDefault: false, status: "Backlog" });
-    await runUpdateTask("u1", { taskId: "t1", sprintStartsOn: "2026-01-05" });
-    expect(patched()).not.toHaveProperty("dueAt");
   });
 
   it("rejects a date that is not a sprint start and a caller without access", async () => {
@@ -243,53 +224,42 @@ describe("update_task sprints", () => {
     await expect(runUpdateTask("u1", { taskId: "t1", sprintStartsOn: "2026-01-12" })).rejects.toMatchObject({ status: 403 });
   });
 
-  it("sets, clears and validates offeringId", async () => {
+  it("sets and clears offeringId", async () => {
     existing();
-    db.educationOffering.findUnique.mockResolvedValueOnce({ id: "o1" });
     await runUpdateTask("u1", { taskId: "t1", offeringId: "o1" });
     expect(patched().offeringId).toBe("o1");
     vi.mocked(updateTask).mockClear();
     await runUpdateTask("u1", { taskId: "t1", offeringId: "" });
     expect(patched().offeringId).toBeNull();
-    db.educationOffering.findUnique.mockResolvedValueOnce(null);
-    await expect(runUpdateTask("u1", { taskId: "t1", offeringId: "nope" })).rejects.toMatchObject({ status: 400 });
   });
 });
 
 describe("update_task_status auto-assign", () => {
-  const task = (over: Record<string, unknown> = {}) =>
-    db.task.findUnique.mockResolvedValue({ id: "t1", status: "Todo", projectId: "p1", assignees: [], ...over });
+  const task = () =>
+    db.task.findUnique.mockResolvedValue({ id: "t1", status: "Todo", projectId: "p1", assignees: [] });
+  const moved = (autoAssignedUserId: string | null) =>
+    vi.mocked(moveTask).mockResolvedValue({ autoAssignedUserId } as never);
 
-  it("asks moveTask to assign the caller when an unassigned task goes to InProgress with the flag on", async () => {
+  it("reports autoAssigned when moveTask assigned the caller", async () => {
     task();
-    vi.mocked(isFeatureEnabled).mockResolvedValue(true);
-    vi.mocked(moveTask).mockResolvedValue({ autoAssigned: true } as never);
+    moved("u1");
     const out = await runUpdateTaskStatus("u1", { taskId: "t1", status: "InProgress" });
-    expect(moveTask).toHaveBeenCalledWith(expect.objectContaining({ status: "InProgress", autoAssign: true }));
-    expect(isFeatureEnabled).toHaveBeenCalledWith("product-tracking", "u1", expect.anything());
+    expect(moveTask).toHaveBeenCalledWith({ taskId: "t1", actorId: "u1", status: "InProgress" });
     expect(out.autoAssigned).toBe(true);
   });
 
-  it("does nothing extra with the flag off", async () => {
+  it("reports not auto-assigned when moveTask did not assign anyone", async () => {
     task();
+    moved(null);
     const out = await runUpdateTaskStatus("u1", { taskId: "t1", status: "InProgress" });
-    expect(vi.mocked(moveTask).mock.calls[0][0]).not.toHaveProperty("autoAssign");
     expect(out.autoAssigned).toBe(false);
   });
 
-  it.each(["Todo", "InReview", "Done", "Backlog"])("never auto-assigns a move to %s", async (status) => {
+  it("does not consult the feature flag itself", async () => {
     task();
-    vi.mocked(isFeatureEnabled).mockResolvedValue(true);
-    await runUpdateTaskStatus("u1", { taskId: "t1", status });
-    expect(vi.mocked(moveTask).mock.calls[0][0]).not.toHaveProperty("autoAssign");
-    expect(isFeatureEnabled).not.toHaveBeenCalled();
-  });
-
-  it("does not auto-assign a task that already has an assignee", async () => {
-    task({ assignees: [{ userId: "u2" }] });
-    vi.mocked(isFeatureEnabled).mockResolvedValue(true);
+    moved(null);
     await runUpdateTaskStatus("u1", { taskId: "t1", status: "InProgress" });
-    expect(vi.mocked(moveTask).mock.calls[0][0]).not.toHaveProperty("autoAssign");
+    expect(isFeatureEnabled).not.toHaveBeenCalled();
   });
 });
 

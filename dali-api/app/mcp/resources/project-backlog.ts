@@ -6,7 +6,7 @@
 
 import { prisma } from "~/lib/db.server";
 import { fullName } from "~/lib/display";
-import { requireBoardRead } from "../tools/_board-access";
+import { requireBoardRead } from "../tools/access";
 
 export const PROJECT_BACKLOG_RESOURCE = {
   uriTemplate: "dali://projects/{projectId}/backlog",

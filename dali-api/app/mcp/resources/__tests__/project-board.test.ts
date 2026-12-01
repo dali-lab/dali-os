@@ -71,19 +71,17 @@ describe("project-board resource", () => {
       sprintAnchor: "Monday",
       sprintWeekday: null,
       sprintMeetingId: null,
-      projectTerms: [
-        {
-          term: {
-            id: "tm1",
-            code: "26X",
-            startDate: new Date("2026-06-01T00:00:00Z"),
-            endDate: new Date("2026-08-01T00:00:00Z"),
-            sortKey: 1,
-          },
-        },
-      ],
+      projectTerms: [{ termId: "tm1" }],
       ...over,
     });
+    mockPrisma.term.findMany.mockResolvedValue([
+      {
+        id: "tm1",
+        code: "26X",
+        startDate: new Date("2026-06-01T00:00:00Z"),
+        endDate: new Date("2026-08-01T00:00:00Z"),
+      },
+    ]);
   }
 
   it("groups tasks by their stored sprint, falls back to dates for legacy rows, and the rest is backlog", async () => {

@@ -7,7 +7,7 @@ export const STATUS_OVERRIDE_PROPERTY = {
   enum: [...TASK_STATUSES, null],
   description:
     "Pin the displayed status to a task status (Backlog, Todo, InProgress, InReview, Done, Cancelled). Null clears the pin so the status follows the tasks again.",
-} as const;
+};
 
 export function parseStatusOverride(value: unknown): TaskStatus | null | undefined {
   if (value === undefined) return undefined;

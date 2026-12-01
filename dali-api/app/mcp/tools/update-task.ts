@@ -3,7 +3,7 @@
 
 import { prisma } from "~/lib/db.server";
 import { canEditProject } from "./access";
-import { loadBoardGrid, resolveSprintInput, sprintDueAt } from "./_board-sprints";
+import { loadBoardGrid, resolveSprintInput } from "./_board-sprints";
 import { TaskUpdateError, updateTask, type TaskPatch } from "~/projects/lib/task-update.server";
 
 const PRIORITIES = ["Low", "Normal", "High", "Urgent"] as const;
@@ -87,7 +87,7 @@ export class UpdateTaskError extends Error {
 export async function runUpdateTask(callerId: string, input: Input) {
   const task = await prisma.task.findUnique({
     where: { id: input.taskId },
-    select: { id: true, projectId: true, status: true, dueAt: true, dueAtDefault: true },
+    select: { id: true, projectId: true },
   });
   if (!task) throw new UpdateTaskError("Task not found", 404);
 
@@ -112,35 +112,13 @@ export async function runUpdateTask(callerId: string, input: Input) {
   if (input.storyId !== undefined) patch.storyId = input.storyId === "" ? null : input.storyId;
   if (input.domainId !== undefined) patch.domainId = input.domainId === "" ? null : input.domainId;
   if (Array.isArray(input.assigneeUserIds)) patch.assigneeUserIds = input.assigneeUserIds;
-  if (input.dueAt !== undefined) patch.dueAtDefault = false;
 
-  if (input.offeringId !== undefined) {
-    if (input.offeringId === "") patch.offeringId = null;
-    else {
-      const offering = await prisma.educationOffering.findUnique({
-        where: { id: input.offeringId },
-        select: { id: true },
-      });
-      if (!offering) throw new UpdateTaskError("Offering not found", 400);
-      patch.offeringId = input.offeringId;
-    }
-  }
+  if (input.offeringId !== undefined) patch.offeringId = input.offeringId === "" ? null : input.offeringId;
 
   if (input.sprintStartsOn !== undefined || input.sprintNumber !== undefined) {
     const grid = await loadBoardGrid(task.projectId);
     const sprint = grid ? resolveSprintInput(grid, input) : undefined;
-    if (sprint !== undefined) {
-      patch.sprintStartsOn = sprint ? new Date(sprint.startsOn) : null;
-      if (input.dueAt === undefined) {
-        if (sprint && (task.dueAtDefault || (!task.dueAt && task.status !== "Backlog"))) {
-          patch.dueAt = sprintDueAt(sprint);
-          patch.dueAtDefault = true;
-        } else if (!sprint && task.dueAtDefault) {
-          patch.dueAt = null;
-          patch.dueAtDefault = false;
-        }
-      }
-    }
+    if (sprint !== undefined) patch.sprintStartsOn = sprint ? new Date(sprint.startsOn) : null;
   }
 
   try {

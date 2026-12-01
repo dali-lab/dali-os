@@ -8,8 +8,6 @@
 import { prisma } from "~/lib/db.server";
 import { moveTask, TaskMoveError } from "~/projects/lib/task-status.server";
 import { canEditProject } from "./access";
-import { isFeatureEnabled } from "~/lib/feature-flags.server";
-import { getUserRoles } from "~/lib/roles";
 import {
   TASK_STATUSES,
   type TaskStatus,
@@ -62,19 +60,9 @@ export async function runUpdateTaskStatus(callerId: string, input: Input) {
     throw new UpdateTaskStatusError("Forbidden", 403);
   }
 
-  const autoAssign =
-    newStatus === "InProgress" &&
-    task.assignees.length === 0 &&
-    (await isFeatureEnabled("product-tracking", callerId, await getUserRoles(callerId)));
-
-  let moved: { autoAssigned?: boolean } | undefined;
+  let moved;
   try {
-    moved = await moveTask({
-      taskId: input.taskId,
-      actorId: callerId,
-      status: newStatus,
-      ...(autoAssign ? { autoAssign: true } : {}),
-    });
+    moved = await moveTask({ taskId: input.taskId, actorId: callerId, status: newStatus });
   } catch (err) {
     if (err instanceof TaskMoveError) throw new UpdateTaskStatusError(err.message, err.status);
     throw err;
@@ -85,6 +73,6 @@ export async function runUpdateTaskStatus(callerId: string, input: Input) {
     taskId: input.taskId,
     previousStatus: task.status,
     newStatus,
-    autoAssigned: autoAssign && moved?.autoAssigned === true,
+    autoAssigned: moved.autoAssignedUserId !== null,
   };
 }

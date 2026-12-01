@@ -10,6 +10,8 @@ vi.mock("~/lib/roles", async (orig) => {
 import { prisma } from "~/lib/db.server";
 import { isCore, isProjectMember } from "~/lib/roles";
 import { loadProjectRollups } from "~/projects/lib/rollup-status.server";
+import type { Rollup } from "~/projects/lib/rollup-status";
+import type { TaskStatus } from "~/projects/lib/task-board";
 import { runListEpics, LIST_EPICS_TOOL } from "~/mcp/tools/list-epics";
 import {
   runCreateEpic,
@@ -54,7 +56,7 @@ describe("epic + story tools", () => {
     expect(LIST_EPICS_TOOL.requiredScope).toBe("mcp:read");
   });
 
-  const rollup = (computed: string, override: string | null = null) => ({
+  const rollup = (computed: TaskStatus, override: TaskStatus | null = null): Rollup => ({
     computed,
     override,
     effective: override ?? computed,

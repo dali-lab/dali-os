@@ -18,6 +18,7 @@ export function sprintContext(
     terms: [
       {
         id: "t26f",
+        code: "26F",
         ...span,
         runs: overrides.runs ?? true,
         sprints: boardSprints(span, { anchor }),

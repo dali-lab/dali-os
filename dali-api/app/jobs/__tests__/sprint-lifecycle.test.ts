@@ -51,7 +51,7 @@ function counts(c: { done: number; moved: number; cancelled: number }) {
   mockPrisma.task.count.mockImplementation(async (arg: { where: { status: unknown } }) =>
     arg.where.status === "Done" ? c.done : c.moved,
   );
-  mockPrisma.taskStatusChange = { count: vi.fn().mockResolvedValue(c.cancelled) };
+  mockPrisma.taskStatusChange.count.mockResolvedValue(c.cancelled);
 }
 
 function activeProject(overrides: Record<string, unknown> = {}) {

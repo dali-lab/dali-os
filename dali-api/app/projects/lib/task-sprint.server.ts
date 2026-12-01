@@ -17,7 +17,7 @@ export type BoardSprintContext = {
   anchor: SprintAnchorKind;
   weekday: number | null;
   meetingId: string | null;
-  terms: TermSprints[];
+  terms: (TermSprints & { code: string })[];
   todayMs: number;
 };
 
@@ -43,7 +43,7 @@ export async function loadBoardSprintContext(
     }),
     prisma.term.findMany({
       orderBy: { sortKey: "asc" },
-      select: { id: true, startDate: true, endDate: true },
+      select: { id: true, code: true, startDate: true, endDate: true },
     }),
   ]);
   if (!project) return null;
@@ -51,6 +51,7 @@ export async function loadBoardSprintContext(
   const anchor = project.sprintAnchor as SprintAnchorKind;
   const spans = terms.map((t) => ({
     id: t.id,
+    code: t.code,
     startMs: utcDayMs(t.startDate.getTime()),
     endMs: utcDayMs(t.endDate.getTime()),
   }));
@@ -91,15 +92,19 @@ export function currentSprintStart(ctx: BoardSprintContext): number | null {
   return currentSprint(ctx.todayMs, ctx.terms)?.sprint.startsOn ?? null;
 }
 
+export function snapToSprints(sprints: readonly BoardSprint[], dayMs: number): number | null {
+  if (sprints.length === 0) return null;
+  const ordered = [...sprints].sort((a, b) => a.startsOn - b.startsOn);
+  const day = utcDayMs(dayMs);
+  const hit = ordered.find((s) => day >= s.startsOn && day <= s.endsOn);
+  if (hit) return hit.startsOn;
+  const next = ordered.find((s) => s.startsOn > day);
+  return (next ?? ordered[ordered.length - 1]!).startsOn;
+}
+
 export function snapToBoardSprint(ctx: BoardSprintContext, dayMs: number): number | null {
   if (ctx.anchor === "None") return null;
-  const sprints = allSprints(ctx);
-  if (sprints.length === 0) return null;
-  const day = utcDayMs(dayMs);
-  const hit = sprints.find((s) => day >= s.startsOn && day <= s.endsOn);
-  if (hit) return hit.startsOn;
-  const next = sprints.find((s) => s.startsOn > day);
-  return (next ?? sprints[sprints.length - 1]!).startsOn;
+  return snapToSprints(allSprints(ctx), dayMs);
 }
 
 export function defaultDeadlineForSprint(ctx: BoardSprintContext, sprintStartMs: number | null): Date | null {

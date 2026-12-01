@@ -4,16 +4,7 @@ import { isCore } from "~/lib/roles";
 import { getCoreBoardProject } from "~/projects/lib/core-board.server";
 import { TASK_STATUSES } from "~/projects/lib/task-board";
 import { createTask, TaskCreateError } from "~/projects/lib/task-create.server";
-import { prisma } from "~/lib/db.server";
-import {
-  currentGridSprint,
-  isoDay,
-  loadBoardGrid,
-  resolveSprintInput,
-  sprintDueAt,
-  sprintForDay,
-  type GridSprint,
-} from "./_board-sprints";
+import { isoDay, loadBoardGrid, resolveSprintInput, sprintByStart } from "./_board-sprints";
 
 const PRIORITIES = ["Low", "Normal", "High", "Urgent"] as const;
 type Priority = (typeof PRIORITIES)[number];
@@ -125,34 +116,15 @@ export async function runCreateTask(callerId: string, rawInput: Input) {
   }
 
   const startsAt = parseDate(rawInput.startsAt, "startsAt");
-  let dueAt = parseDate(rawInput.dueAt, "dueAt");
+  const dueAt = parseDate(rawInput.dueAt, "dueAt");
 
   const sprintGiven = rawInput.sprintStartsOn !== undefined || rawInput.sprintNumber != null;
   const status =
     rawInput.status ?? (dueAt || (sprintGiven && rawInput.sprintStartsOn !== "") ? "Todo" : "Backlog");
-  const grid = sprintGiven || status !== "Backlog" ? await loadBoardGrid(projectId) : null;
-  const explicit =
-    grid && sprintGiven
-      ? resolveSprintInput(grid, { sprintStartsOn: rawInput.sprintStartsOn, sprintNumber: rawInput.sprintNumber })
-      : undefined;
-  let sprint: GridSprint | null = null;
-  if (explicit !== undefined) sprint = explicit;
-  else if (grid && status !== "Backlog") {
-    sprint = dueAt ? sprintForDay(grid, dueAt) : currentGridSprint(grid);
-  }
-  let dueAtDefault = false;
-  if (!dueAt && sprint && status !== "Backlog") {
-    dueAt = sprintDueAt(sprint);
-    dueAtDefault = true;
-  }
-
-  if (rawInput.offeringId) {
-    const offering = await prisma.educationOffering.findUnique({
-      where: { id: rawInput.offeringId },
-      select: { id: true },
-    });
-    if (!offering) throw new CreateTaskError("Offering not found", 400);
-  }
+  const inputGrid = sprintGiven ? await loadBoardGrid(projectId) : null;
+  const explicit = inputGrid
+    ? resolveSprintInput(inputGrid, { sprintStartsOn: rawInput.sprintStartsOn, sprintNumber: rawInput.sprintNumber })
+    : undefined;
 
   try {
     const created = await createTask({
@@ -170,16 +142,16 @@ export async function runCreateTask(callerId: string, rawInput: Input) {
       assigneeUserIds: rawInput.assigneeUserIds,
       mirrorToGithubRepo: rawInput.mirrorToGithubRepo,
       sourceRecordingId: rawInput.sourceRecordingId,
-      sprintStartsOn: sprint ? new Date(sprint.startsOn) : null,
-      dueAtDefault,
+      sprintStartsOn: explicit ? new Date(explicit.startsOn) : null,
       offeringId: rawInput.offeringId || null,
     });
+    const grid = created.sprintStartsOn ? await loadBoardGrid(projectId) : null;
+    const sprint = grid ? sprintByStart(grid, created.sprintStartsOn) : null;
     return {
       ...created,
       sprintStartsOn: sprint ? isoDay(sprint.startsOn) : null,
       sprintNumber: sprint?.number ?? null,
-      dueAt: dueAt?.toISOString() ?? null,
-      dueAtDefault,
+      dueAt: created.dueAt?.toISOString() ?? null,
     };
   } catch (err) {
     if (err instanceof TaskCreateError) throw new CreateTaskError(err.message, err.status);

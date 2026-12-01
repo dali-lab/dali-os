@@ -8,6 +8,11 @@ vi.mock("~/lib/roles", async (orig) => {
 vi.mock("~/projects/lib/core-board.server", () => ({
   getCoreBoardProject: vi.fn().mockResolvedValue({ id: "core1", name: "Core" }),
 }));
+vi.mock("~/projects/lib/task-sprint.server", async (orig) => ({
+  ...(await orig<typeof import("~/projects/lib/task-sprint.server")>()),
+  loadBoardSprintContext: vi.fn().mockResolvedValue(null),
+  isProductTrackingOn: vi.fn().mockResolvedValue(false),
+}));
 vi.mock("~/projects/lib/task-notifications.server", () => ({
   notifyTaskAssigned: vi.fn().mockResolvedValue(undefined),
 }));

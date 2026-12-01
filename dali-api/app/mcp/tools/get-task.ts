@@ -6,7 +6,7 @@
 
 import { prisma } from "~/lib/db.server";
 import { fullName } from "~/lib/display";
-import { requireBoardRead } from "./_board-access";
+import { requireBoardRead } from "./access";
 import { isoDay, loadBoardGrid, sprintByStart } from "./_board-sprints";
 import { keysetPage, keysetWindow, pageProps, type PageArgs } from "../pagination";
 

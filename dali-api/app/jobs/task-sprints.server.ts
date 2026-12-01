@@ -6,9 +6,9 @@ import {
   BOARD_GRID_SELECT,
   BOARD_KINDS,
   boardTermSprints,
-  snapToBoardSprint,
   type BoardGridRow,
 } from "~/jobs/board-sprint-grid.server";
+import { snapToSprints } from "~/projects/lib/task-sprint.server";
 import type { JobContext, JobResult } from "~/jobs/registry";
 
 export const BACKFILL_BATCH = 500;
@@ -49,7 +49,7 @@ async function backfill(): Promise<number> {
     for (const task of tasks) {
       const date = task.dueAt ?? task.startsAt;
       const grid = gridByProject.get(task.projectId);
-      const start = date && grid ? snapToBoardSprint(date.getTime(), grid) : null;
+      const start = date && grid ? snapToSprints(grid.flatMap((t) => t.sprints), date.getTime()) : null;
       if (start === null) {
         if (!unresolved.includes(task.projectId)) unresolved.push(task.projectId);
         continue;

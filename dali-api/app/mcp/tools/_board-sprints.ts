@@ -1,80 +1,28 @@
-import { prisma } from "~/lib/db.server";
 import {
-  boardSprints,
   currentSprint,
   sprintContaining,
   type BoardSprint,
-  type SprintAnchorKind,
-  type TermSprints,
 } from "~/lib/board-sprints.shared";
 import { DAY_MS, easternToday, labWeeks, utcDayMs } from "~/lib/lab-weeks.shared";
-import { APPLICATION_TZ, zonedDayEndUtc } from "~/lib/timezone";
-import { loadMeetingDates } from "~/projects/lib/sprint-boundaries.server";
+import { loadBoardSprintContext, type BoardSprintContext } from "~/projects/lib/task-sprint.server";
 import { McpInvalidError } from "../errors";
 
-export type GridTerm = TermSprints & { code: string };
-
-export type BoardGrid = {
-  projectId: string;
-  kind: string;
-  anchor: SprintAnchorKind;
-  terms: GridTerm[];
-};
-
+export type BoardGrid = BoardSprintContext;
+export type GridTerm = BoardGrid["terms"][number];
 export type GridSprint = BoardSprint & { term: string; termId: string };
 
-const TERM_SELECT = { id: true, code: true, startDate: true, endDate: true, sortKey: true } as const;
-
-export async function loadBoardGrid(projectId: string): Promise<BoardGrid | null> {
-  const project = await prisma.project.findUnique({
-    where: { id: projectId },
-    select: {
-      id: true,
-      kind: true,
-      sprintAnchor: true,
-      sprintWeekday: true,
-      sprintMeetingId: true,
-      projectTerms: { select: { term: { select: TERM_SELECT } } },
-    },
-  });
-  if (!project) return null;
-  const rawTerms =
-    project.kind === "CoreBoard"
-      ? await prisma.term.findMany({ select: TERM_SELECT, orderBy: { sortKey: "asc" } })
-      : (project.projectTerms ?? []).map((pt) => pt.term);
-  const ordered = [...rawTerms].sort((a, b) => a.sortKey - b.sortKey);
-
-  const anchor = (project.sprintAnchor ?? "Monday") as SprintAnchorKind;
-  let meetingDates: number[] = [];
-  if (anchor === "Meeting" && project.sprintMeetingId && ordered.length > 0) {
-    meetingDates = await loadMeetingDates(
-      project.sprintMeetingId,
-      Math.min(...ordered.map((t) => t.startDate.getTime())),
-      Math.max(...ordered.map((t) => t.endDate.getTime())),
-    );
-  }
-
-  const terms: GridTerm[] = ordered.map((t) => {
-    const span = { startMs: t.startDate.getTime(), endMs: t.endDate.getTime() };
-    const inTerm = meetingDates.filter((d) => d >= utcDayMs(span.startMs) && d <= utcDayMs(span.endMs));
-    return {
-      id: t.id,
-      code: t.code,
-      ...span,
-      runs: true,
-      sprints: boardSprints(span, { anchor, weekday: project.sprintWeekday, meetingDates: inTerm }),
-    };
-  });
-  return { projectId: project.id, kind: project.kind, anchor, terms };
+export async function loadBoardGrid(projectId: string, now: Date = new Date()): Promise<BoardGrid | null> {
+  const ctx = await loadBoardSprintContext(projectId, now);
+  return ctx ? { ...ctx, terms: ctx.terms.filter((t) => t.runs) } : null;
 }
 
 export function gridSprints(grid: BoardGrid): GridSprint[] {
   return grid.terms.flatMap((t) => t.sprints.map((s) => ({ ...s, term: t.code, termId: t.id })));
 }
 
-export function currentGridSprint(grid: BoardGrid, now: Date = new Date()): GridSprint | null {
+export function currentGridSprint(grid: BoardGrid, now?: Date): GridSprint | null {
   if (grid.anchor === "None") return null;
-  const hit = currentSprint(easternToday(now), grid.terms);
+  const hit = currentSprint(now ? easternToday(now) : grid.todayMs, grid.terms);
   if (!hit) return null;
   const term = grid.terms.find((t) => t.id === hit.termId);
   return { ...hit.sprint, term: term?.code ?? "", termId: hit.termId };
@@ -100,7 +48,7 @@ export type SprintInput = { sprintStartsOn?: string | null; sprintNumber?: numbe
 export function resolveSprintInput(
   grid: BoardGrid,
   input: SprintInput,
-  now: Date = new Date(),
+  now?: Date,
 ): GridSprint | null | undefined {
   const date = input.sprintStartsOn;
   const number = input.sprintNumber;
@@ -124,11 +72,6 @@ export function resolveSprintInput(
   const hit = term?.sprints.find((s) => s.number === number);
   if (!term || !hit) throw new McpInvalidError(`No sprint ${number} in the board's current term; call list_sprints`);
   return { ...hit, term: term.code, termId: term.id };
-}
-
-export function sprintDueAt(sprint: BoardSprint): Date {
-  const d = new Date(sprint.dueDefault);
-  return zonedDayEndUtc(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate(), APPLICATION_TZ);
 }
 
 export function isoDay(ms: number | Date | null | undefined): string | null {

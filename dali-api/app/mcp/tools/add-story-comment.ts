@@ -3,6 +3,7 @@
 
 import { prisma } from "~/lib/db.server";
 import { McpForbiddenError, McpInvalidError, McpNotFoundError } from "../errors";
+import { parseCommentBody } from "~/projects/lib/story-comments.server";
 import { canEditProject } from "./access";
 
 export const ADD_STORY_COMMENT_PROPERTIES = {
@@ -11,8 +12,9 @@ export const ADD_STORY_COMMENT_PROPERTIES = {
 };
 
 export async function runAddStoryComment(callerId: string, input: { storyId: string; body: string }) {
-  const body = input.body.trim();
-  if (!body) throw new McpInvalidError("Body is required");
+  const parsed = parseCommentBody({ body: input.body });
+  if (!parsed.ok) throw new McpInvalidError(parsed.error);
+  const body = parsed.body;
 
   const story = await prisma.userStory.findUnique({
     where: { id: input.storyId },

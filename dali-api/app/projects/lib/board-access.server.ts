@@ -1,12 +1,22 @@
 import type { Prisma } from "~/generated/prisma/client";
-import type { ProjectKind } from "~/generated/prisma/enums";
 import { prisma } from "~/lib/db.server";
 import { isCore } from "~/lib/roles";
 
-const HIDDEN_KINDS: ProjectKind[] = ["CoreBoard"];
-
 export function boardTaskReadFilter(viewerIsCore: boolean): Prisma.TaskWhereInput {
-  return viewerIsCore ? {} : { project: { kind: { notIn: HIDDEN_KINDS } } };
+  return viewerIsCore ? {} : { project: { kind: { notIn: ["CoreBoard"] } } };
+}
+
+export async function canReadBoardKind(
+  userId: string,
+  kind: string | null | undefined,
+  request?: Request,
+): Promise<boolean> {
+  switch (kind) {
+    case "CoreBoard":
+      return isCore(userId, request);
+    default:
+      return true;
+  }
 }
 
 export async function canReadBoardProject(
@@ -16,8 +26,7 @@ export async function canReadBoardProject(
 ): Promise<boolean> {
   const project = await prisma.project.findUnique({ where: { id: projectId }, select: { kind: true } });
   if (!project) return false;
-  if (!HIDDEN_KINDS.includes(project.kind)) return true;
-  return isCore(userId, request);
+  return canReadBoardKind(userId, project.kind, request);
 }
 
 export async function canReadBoardTask(

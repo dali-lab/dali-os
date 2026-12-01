@@ -33,9 +33,10 @@ function board(over: Record<string, unknown> = {}, terms = [term("26W", 1, "2026
     sprintAnchor: "Monday",
     sprintWeekday: null,
     sprintMeetingId: null,
-    projectTerms: terms.map((t) => ({ term: t })),
+    projectTerms: terms.map((t) => ({ termId: t.id })),
     ...over,
   });
+  mockPrisma.term.findMany.mockResolvedValue([...terms].sort((a, b) => a.sortKey - b.sortKey));
 }
 
 const day = (iso: string) => Date.parse(`${iso}T00:00:00Z`);
@@ -109,7 +110,7 @@ describe("list_sprints", () => {
     expect(out.sprints).toEqual([]);
     expect(out.anchor).toBe("None");
     expect(out.note).toMatch(/no sprints/);
-    expect(out.labWeeks[0].term).toBe("26W");
+    expect(out.labWeeks![0].term).toBe("26W");
     expect(mockPrisma.task.findMany).not.toHaveBeenCalled();
   });
 
