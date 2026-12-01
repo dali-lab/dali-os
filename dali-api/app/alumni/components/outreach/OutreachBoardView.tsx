@@ -24,7 +24,7 @@ import {
   type OutreachGroupKind,
   type OutreachInitiative,
 } from "~/alumni/lib/outreach-model";
-import { EmptyColumnCard } from "./OutreachEmpty";
+import { EmptyColumnCard, EmptyInitiativeColumn } from "./OutreachEmpty";
 import { OpenRoleCard } from "./OpenRoleCard";
 import { OutreachCard } from "./OutreachCard";
 import { useOutreach } from "./outreach-context";
@@ -162,7 +162,11 @@ export function OutreachBoardView({ allTasks, filters, display, openTask }: Prog
         </span>
       ),
       cards: cardItems(group),
-      renderEmpty: group.status ? () => <EmptyColumnCard /> : undefined,
+      renderEmpty: group.initiative
+        ? () => <EmptyInitiativeColumn initiative={group.initiative!} />
+        : group.status || group.value === null
+          ? () => <EmptyColumnCard />
+          : undefined,
       listClassName: LIST,
     };
   });
