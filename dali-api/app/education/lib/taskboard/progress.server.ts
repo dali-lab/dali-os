@@ -1,6 +1,7 @@
 import { prisma } from "~/lib/db.server";
 import { fullName } from "~/lib/display";
-import { USER_NAME_SELECT } from "~/lib/prisma-shapes";
+import { USER_NAME_PHOTO_SELECT } from "~/lib/prisma-shapes";
+import { resolvePhotoUrl } from "~/lib/photo";
 import { currentTerm } from "~/lib/roles";
 import { loadBoardTaskCards } from "~/projects/lib/board-task-cards.server";
 import { currentTermInstructorIds, getEducationBoardProject } from "~/projects/lib/education-board.server";
@@ -52,10 +53,13 @@ export async function loadEducationProgress(args: { userId: string; request: Req
   }
 
   const users = team.memberIds.size
-    ? await prisma.user.findMany({ where: { id: { in: [...team.memberIds] } }, select: USER_NAME_SELECT })
+    ? await prisma.user.findMany({ where: { id: { in: [...team.memberIds] } }, select: USER_NAME_PHOTO_SELECT })
     : [];
-  const members = users
-    .map((u) => ({ id: u.id, name: fullName(u), photoUrl: null, domainId: null }))
+  const members = (
+    await Promise.all(
+      users.map(async (u) => ({ id: u.id, name: fullName(u), photoUrl: await resolvePhotoUrl(u.photoUrl), domainId: null })),
+    )
+  )
     .sort((a, b) => a.name.localeCompare(b.name));
 
   const options: TaskBoardOptions = {

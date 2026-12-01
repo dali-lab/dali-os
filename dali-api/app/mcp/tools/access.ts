@@ -1,4 +1,4 @@
-export { canEditProject } from "~/lib/project-access";
+export { canEditProject } from "~/lib/project-access.server";
 
 import { canReadBoardKind } from "~/projects/lib/board-access.server";
 import { McpForbiddenError } from "../errors";

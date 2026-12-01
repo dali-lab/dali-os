@@ -25,6 +25,7 @@ vi.mock("../task-sprint.server", () => ({
   isProductTrackingOn: m.isProductTrackingOn,
   loadBoardSprintContext: m.loadBoardSprintContext,
 }));
+vi.mock("~/lib/photo", () => ({ resolvePhotoUrl: async (v: string | null) => (v ? `signed:${v}` : null) }));
 vi.mock("../project-team.server", () => ({ resolveProjectTeam: m.resolveProjectTeam }));
 vi.mock("../rollup-status.server", () => ({ loadProjectRollups: m.loadProjectRollups }));
 vi.mock("~/core/lib/milestones.server", () => ({ listShowOnProjectsMilestones: m.listShowOnProjectsMilestones }));
@@ -71,7 +72,7 @@ beforeEach(() => {
     { termId: "t1", userId: "u2" },
     { termId: "other", userId: "u3" },
   ]);
-  m.userFindMany.mockResolvedValue([{ id: "u2", firstName: "Bo", lastName: "Chen" }]);
+  m.userFindMany.mockResolvedValue([{ id: "u2", firstName: "Bo", lastName: "Chen", photoUrl: "uploads/bo.png" }]);
   m.taskFindMany.mockResolvedValue([
     { id: "t1", sprintStartsOn: new Date(sprint(2).startsOn), carryCount: 1, carriedAt: null, completedAt: null, dueAtDefault: true, offeringId: null },
   ]);
@@ -101,6 +102,15 @@ describe("loadProgressBoardData", () => {
     expect(data.meetingOptions).toEqual([{ id: "mt1", title: "Partner sync" }]);
     expect(data.taskFields.t1).toMatchObject({ sprintStartsOn: sprint(2).startsOn, carryCount: 1, dueAtDefault: true });
     expect(data.canEditSettings).toBe(true);
+  });
+
+  it("loads photos for team members outside the directory", async () => {
+    const data = (await loadProgressBoardData(args))!;
+    expect(data.members).toEqual([
+      { id: "u1", name: "Ada Lovelace", photoUrl: null },
+      { id: "u2", name: "Bo Chen", photoUrl: "signed:uploads/bo.png" },
+    ]);
+    expect(m.userFindMany).toHaveBeenCalledWith(expect.objectContaining({ select: expect.objectContaining({ photoUrl: true }) }));
   });
 
   it("returns the project name and the distinct team size per shown term code", async () => {

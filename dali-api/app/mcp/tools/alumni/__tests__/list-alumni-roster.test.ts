@@ -18,6 +18,7 @@ const row = (id: string, over: Partial<RosterRow> = {}): RosterRow => ({
   id,
   name: `Alum ${id}`,
   classYear: 2024,
+  city: null,
   stage: "notInvited",
   contactEmail: `${id}@example.edu`,
   dartmouthOnly: false,

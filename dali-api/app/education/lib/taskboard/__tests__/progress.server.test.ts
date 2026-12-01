@@ -6,6 +6,7 @@ const db = vi.hoisted(() => ({
   user: { findMany: vi.fn() },
 }));
 vi.mock("~/lib/db.server", () => ({ prisma: db }));
+vi.mock("~/lib/photo", () => ({ resolvePhotoUrl: async (v: string | null) => (v ? `signed:${v}` : null) }));
 vi.mock("~/lib/roles", () => ({ currentTerm: vi.fn() }));
 vi.mock("~/projects/lib/board-task-cards.server", () => ({ loadBoardTaskCards: vi.fn() }));
 vi.mock("~/projects/lib/education-board.server", () => ({
@@ -66,8 +67,8 @@ beforeEach(() => {
   );
   db.task.findMany.mockResolvedValue([{ offeringId: "past" }, { offeringId: "now" }]);
   db.user.findMany.mockResolvedValue([
-    { id: "i1", firstName: "Ada", lastName: "Lovelace", daliEmail: null },
-    { id: "c1", firstName: "Grace", lastName: "Hopper", daliEmail: null },
+    { id: "i1", firstName: "Ada", lastName: "Lovelace", photoUrl: "uploads/ada.png" },
+    { id: "c1", firstName: "Grace", lastName: "Hopper", photoUrl: null },
   ]);
 });
 
@@ -87,7 +88,8 @@ describe("loadEducationProgress", () => {
     const page = (await load())!;
     expect(page.options.members.map((m) => m.name)).toEqual(["Ada Lovelace", "Grace Hopper"]);
     expect(page.options.domains).toEqual([]);
-    expect(page.header).toEqual({ termCode: "26F", instructors: [{ id: "i1", name: "Ada Lovelace", photoUrl: null }] });
+    expect(page.header).toEqual({ termCode: "26F", instructors: [{ id: "i1", name: "Ada Lovelace", photoUrl: "signed:uploads/ada.png" }] });
+    expect(page.options.members.map((m) => m.photoUrl)).toEqual(["signed:uploads/ada.png", null]);
   });
 
   it("supplies Year columns and the term list for the timeline", async () => {
