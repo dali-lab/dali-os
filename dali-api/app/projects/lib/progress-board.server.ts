@@ -138,6 +138,7 @@ export async function loadProgressBoardData(args: {
       carriedAt: t.carriedAt ? t.carriedAt.toISOString() : null,
       completedAt: t.completedAt ? t.completedAt.toISOString() : null,
       dueAtDefault: t.dueAtDefault,
+      outreach: null,
       offeringId: t.offeringId,
     };
   }

@@ -38,7 +38,7 @@ function data(kind: BoardKind): ProgressBoardData {
     labMilestones: [],
     members: [{ id: "u1", name: "Ada Lovelace", photoUrl: null }],
     rollups: { stories: {}, epics: {} },
-    taskFields: { t1: { sprintStartsOn: sprints[1]!.startsOn, carryCount: 1, carriedAt: null, completedAt: null, dueAtDefault: true, offeringId: null } },
+    taskFields: { t1: { sprintStartsOn: sprints[1]!.startsOn, carryCount: 1, carriedAt: null, completedAt: null, dueAtDefault: true, offeringId: null, outreach: null } },
   };
 }
 

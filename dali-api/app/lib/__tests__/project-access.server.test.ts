@@ -7,7 +7,7 @@ vi.mock("~/projects/lib/education-board.server", () => ({ isCurrentTermInstructo
 import { prisma } from "~/lib/db.server";
 import { isCore, isProjectMember } from "~/lib/roles";
 import { isCurrentTermInstructor } from "~/projects/lib/education-board.server";
-import { canEditProject } from "../project-access";
+import { canEditProject } from "../project-access.server";
 
 beforeEach(() => {
   vi.resetAllMocks();

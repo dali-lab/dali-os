@@ -8,7 +8,7 @@ const m = vi.hoisted(() => ({
 }));
 
 vi.mock("~/lib/pageAccess.server", () => ({ getPageAccess: m.getPageAccess }));
-vi.mock("~/lib/project-access", () => ({ canEditProject: m.canEditProject }));
+vi.mock("~/lib/project-access.server", () => ({ canEditProject: m.canEditProject }));
 vi.mock("~/drive/lib/page-names.server", () => ({ findNameConflict: m.findNameConflict }));
 vi.mock("~/drive/lib/notebook-access.server", () => ({ loadManageableNotebook: m.loadManageableNotebook }));
 
