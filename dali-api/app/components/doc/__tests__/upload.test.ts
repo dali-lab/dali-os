@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { scaledGalleryCopy } from "~/community/lib/gallery";
 import { MAX_UPLOAD_BYTES } from "~/lib/file-validation";
-import { uploadFileToS3 } from "~/lib/upload-client";
-import { uploadEditorImage, withUploadErrorToast } from "../upload";
+import { uploadFileToS3AtKey } from "~/lib/upload-client";
+import { editorThumbSrc, uploadEditorImage, withUploadErrorToast } from "../upload";
 
 vi.mock("~/lib/upload-client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/lib/upload-client")>()),
-  uploadFileToS3: vi.fn(),
+  newUploadKey: (prefix: string, name: string) => `${prefix}/u1-${name}`,
+  uploadFileToS3AtKey: vi.fn(),
 }));
 vi.mock("~/community/lib/gallery", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/community/lib/gallery")>()),
@@ -26,38 +27,100 @@ describe("uploadEditorImage", () => {
   const close = vi.fn();
   const decode = vi.fn();
   const notify = vi.fn();
+  const display = fileOfSize(2 * 1024 * 1024, "display.webp", "image/webp");
+  const thumb = fileOfSize(80 * 1024, "thumb.webp", "image/webp");
 
+  function uploads() {
+    return vi.mocked(uploadFileToS3AtKey).mock.calls.map(([f, key]) => ({ file: f, key }));
+  }
   function uploaded() {
-    return vi.mocked(uploadFileToS3).mock.calls[0][0];
+    return uploads()[0].file;
   }
 
   beforeEach(() => {
     vi.clearAllMocks();
     decode.mockResolvedValue({ width: 4096, height: 2048, close });
     vi.stubGlobal("createImageBitmap", decode);
-    vi.mocked(uploadFileToS3).mockResolvedValue({
-      s3Key: "uploads/doc-images/a b",
-      fileName: "x",
-      contentType: "image/webp",
-      sizeBytes: 1,
-    });
-    vi.mocked(scaledGalleryCopy).mockResolvedValue(
-      fileOfSize(2 * 1024 * 1024, "display.webp", "image/webp"),
+    vi.mocked(uploadFileToS3AtKey).mockImplementation(async (f, key) => ({
+      s3Key: `uploads/${key}`,
+      fileName: f.name,
+      contentType: f.type,
+      sizeBytes: f.size,
+    }));
+    vi.mocked(scaledGalleryCopy).mockImplementation(async (_b, _w, _h, kind) =>
+      kind === "thumb" ? thumb : display,
     );
   });
 
   afterEach(() => vi.unstubAllGlobals());
 
-  it("uploads an image at the cap untouched, without a notice", async () => {
-    const atCap = fileOfSize(MAX_UPLOAD_BYTES, "photo.png", "image/png");
+  it("stores a small image as it came, with no small copy and no notice", async () => {
+    decode.mockResolvedValue({ width: 600, height: 400, close });
+    const small = fileOfSize(200 * 1024, "photo b.png", "image/png");
 
-    await expect(uploadEditorImage(atCap, notify)).resolves.toBe(
-      "/api/upload/raw?key=uploads%2Fdoc-images%2Fa%20b",
+    await expect(uploadEditorImage(small, notify)).resolves.toBe(
+      "/api/upload/raw?key=uploads%2Fdoc-images%2Fu1-photo%20b.png",
     );
 
-    expect(uploaded()).toBe(atCap);
-    expect(decode).not.toHaveBeenCalled();
+    expect(uploads()).toEqual([{ file: small, key: "doc-images/u1-photo b.png" }]);
+    expect(scaledGalleryCopy).not.toHaveBeenCalled();
     expect(notify).not.toHaveBeenCalled();
+    expect(close).toHaveBeenCalledOnce();
+  });
+
+  it("stores a long image under the cap at display size, quietly", async () => {
+    const photo = fileOfSize(6 * 1024 * 1024, "IMG_0695.jpeg", "image/jpeg");
+
+    await uploadEditorImage(photo, notify);
+
+    expect(scaledGalleryCopy).toHaveBeenCalledWith(expect.anything(), 2048, 1024, "display");
+    expect(uploaded().name).toBe("IMG_0695.webp");
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it("keeps the original when the display copy would be bigger", async () => {
+    const tiny = fileOfSize(1024 * 1024, "flat.png", "image/png");
+
+    await uploadEditorImage(tiny, notify);
+
+    expect(uploaded()).toBe(tiny);
+  });
+
+  it("saves a 640px copy next to a wide image, at a key cards can work out", async () => {
+    decode.mockResolvedValue({ width: 1600, height: 900, close });
+    const photo = fileOfSize(900 * 1024, "head.jpeg", "image/jpeg");
+
+    const src = await uploadEditorImage(photo, notify);
+
+    expect(scaledGalleryCopy).toHaveBeenCalledWith(expect.anything(), 640, 360, "thumb");
+    expect(uploads()).toEqual([
+      { file: photo, key: "doc-images/u1-head.jpeg" },
+      { file: thumb, key: "doc-images/thumbs/u1-head.jpeg" },
+    ]);
+    expect(editorThumbSrc(src)).toBe(
+      "/api/upload/raw?key=uploads%2Fdoc-images%2Fthumbs%2Fu1-head.jpeg",
+    );
+  });
+
+  it("still returns the image when the small copy fails to upload", async () => {
+    vi.mocked(uploadFileToS3AtKey).mockImplementation(async (f, key) => {
+      if (key.includes("/thumbs/")) throw new Error("Upload to storage failed");
+      return { s3Key: `uploads/${key}`, fileName: f.name, contentType: f.type, sizeBytes: f.size };
+    });
+
+    await expect(uploadEditorImage(fileOfSize(1024, "a.png", "image/png"))).resolves.toBe(
+      "/api/upload/raw?key=uploads%2Fdoc-images%2Fu1-a.png",
+    );
+  });
+
+  it("skips the small copy when encoding it fails", async () => {
+    vi.mocked(scaledGalleryCopy).mockImplementation(async (_b, _w, _h, kind) =>
+      kind === "thumb" ? null : display,
+    );
+
+    await uploadEditorImage(fileOfSize(OVER_CAP, "a.png", "image/png"));
+
+    expect(uploads()).toHaveLength(1);
   });
 
   it("uploads a smaller copy of an over-cap image and says what happened", async () => {
@@ -96,7 +159,7 @@ describe("uploadEditorImage", () => {
 
     await uploadEditorImage(big, notify);
 
-    expect(uploaded()).toBe(big);
+    expect(uploads()).toEqual([{ file: big, key: `doc-images/u1-${name}` }]);
     expect(decode).not.toHaveBeenCalled();
     expect(notify).not.toHaveBeenCalled();
   });
@@ -107,7 +170,7 @@ describe("uploadEditorImage", () => {
 
     await uploadEditorImage(heic, notify);
 
-    expect(uploaded()).toBe(heic);
+    expect(uploads()).toEqual([{ file: heic, key: "doc-images/u1-photo.heic" }]);
     expect(notify).not.toHaveBeenCalled();
   });
 
@@ -115,7 +178,9 @@ describe("uploadEditorImage", () => {
     ["encoding fails", null],
     ["the copy is still over the cap", fileOfSize(OVER_CAP, "display.webp", "image/webp")],
   ])("keeps the original when %s", async (_label, copy) => {
-    vi.mocked(scaledGalleryCopy).mockResolvedValue(copy);
+    vi.mocked(scaledGalleryCopy).mockImplementation(async (_b, _w, _h, kind) =>
+      kind === "thumb" ? thumb : copy,
+    );
     const big = fileOfSize(OVER_CAP, "photo.png", "image/png");
 
     await uploadEditorImage(big, notify);
@@ -123,6 +188,25 @@ describe("uploadEditorImage", () => {
     expect(uploaded()).toBe(big);
     expect(notify).not.toHaveBeenCalled();
     expect(close).toHaveBeenCalledOnce();
+  });
+});
+
+describe("editorThumbSrc", () => {
+  it.each([
+    ["/api/upload/raw?key=uploads%2Fdoc-images%2Fa-b.png", "/api/upload/raw?key=uploads%2Fdoc-images%2Fthumbs%2Fa-b.png"],
+    ["/api/upload/raw?key=uploads/doc-images/a-b.png", "/api/upload/raw?key=uploads%2Fdoc-images%2Fthumbs%2Fa-b.png"],
+  ])("points %s at its small copy", (src, thumbSrc) => {
+    expect(editorThumbSrc(src)).toBe(thumbSrc);
+  });
+
+  it.each([
+    "https://example.com/a.png",
+    "/blog-default-cover.svg",
+    "/api/upload/raw?key=uploads%2Fbanners%2Fa.png",
+    "/api/upload/raw?key=uploads%2Fdoc-images%2Fthumbs%2Fa.png",
+    "/api/upload/raw?nokey=1",
+  ])("has no small copy for %s", (src) => {
+    expect(editorThumbSrc(src)).toBeNull();
   });
 });
 

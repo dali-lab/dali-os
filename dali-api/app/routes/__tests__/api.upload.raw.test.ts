@@ -24,6 +24,19 @@ describe("GET /api/upload/raw", () => {
     expect(res.headers.get("Location")).toBe("https://signed.example/x");
   });
 
+  it("signs a link that stays the same for the hour and lets the browser reuse the redirect", async () => {
+    const res = await call("uploads/doc-images/a.png");
+    expect(getDownloadUrl).toHaveBeenCalledWith("uploads/doc-images/a.png", { cacheFor: 3600 });
+    expect(res.headers.get("Cache-Control")).toBe("private, max-age=3600");
+  });
+
+  it.each(["secrets/a.png", "uploads/resumes/u2/a.pdf"])(
+    "does not cache the error for %s",
+    async (key) => {
+      expect((await call(key)).headers.get("Cache-Control")).toBeNull();
+    },
+  );
+
   it("rejects keys outside uploads/ with 400", async () => {
     expect((await call("secrets/a.png")).status).toBe(400);
   });
