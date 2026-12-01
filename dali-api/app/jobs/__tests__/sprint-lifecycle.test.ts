@@ -12,6 +12,10 @@ vi.mock("~/lib/outbound.server", () => ({
 vi.mock("~/lib/notify.server", () => ({
   notify: vi.fn().mockResolvedValue({ inApp: 2, emailed: 0, slackDmed: 0 }),
 }));
+vi.mock("~/projects/lib/project-team.server", () => ({
+  resolveProjectTeam: vi.fn().mockResolvedValue({ kind: "CoreBoard", memberIds: new Set(["c1"]), source: "core" }),
+}));
+vi.mock("~/projects/lib/sprint-boundaries.server", () => ({ loadMeetingDates: vi.fn().mockResolvedValue([]) }));
 vi.mock("~/projects/lib/project-members.server", () => ({
   currentProjectParticipantIds: vi.fn().mockResolvedValue(new Set(["u1", "u2"])),
 }));
@@ -21,6 +25,8 @@ import { postMessage } from "~/slack/lib/slack-client";
 import { notify } from "~/lib/notify.server";
 import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
 import { currentProjectParticipantIds } from "~/projects/lib/project-members.server";
+import { loadMeetingDates } from "~/projects/lib/sprint-boundaries.server";
+import { resolveProjectTeam } from "~/projects/lib/project-team.server";
 import { runSprintLifecycle } from "~/jobs/sprint-lifecycle.server";
 
 const mockPrisma = prisma as unknown as Record<
@@ -41,14 +47,26 @@ const NOW = new Date("2026-07-13T12:00:00Z");
 const MID = new Date("2026-07-15T12:00:00Z"); // yesterday (Jul 14) is mid-sprint
 const SPRINT2_KEY = Date.UTC(2026, 6, 6);
 
+function counts(c: { done: number; moved: number; cancelled: number }) {
+  mockPrisma.task.count.mockImplementation(async (arg: { where: { status: unknown } }) =>
+    arg.where.status === "Done" ? c.done : c.moved,
+  );
+  mockPrisma.taskStatusChange = { count: vi.fn().mockResolvedValue(c.cancelled) };
+}
+
 function activeProject(overrides: Record<string, unknown> = {}) {
   return {
     id: "p1",
     name: "DALI OS",
+    kind: "Standard",
+    sprintAnchor: "Monday",
+    sprintWeekday: null,
+    sprintMeetingId: null,
     slackChannelId: "C123",
     projectTerms: [
       {
         term: {
+          id: "term1",
           startDate: new Date("2026-06-29T00:00:00Z"),
           endDate: new Date("2026-09-01T00:00:00Z"),
         },
@@ -62,7 +80,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   process.env.NOTIFY_SLACK_DM_OVERRIDE = "1"; // non-prod test env
   mockPrisma.project.findMany.mockResolvedValue([activeProject()]);
-  mockPrisma.task.findMany.mockResolvedValue([{ status: "Done" }, { status: "Todo" }]);
+  counts({ done: 1, moved: 1, cancelled: 0 });
   mockParticipants.mockResolvedValue(new Set(["u1", "u2"]));
   mockNotify.mockResolvedValue({ inApp: 2, emailed: 0, slackDmed: 0 });
 });
@@ -130,7 +148,7 @@ describe("sprint-lifecycle (per-sprint wrap-up)", () => {
   });
 
   it("skips an empty sprint (no tasks due in it)", async () => {
-    mockPrisma.task.findMany.mockResolvedValue([]);
+    counts({ done: 0, moved: 0, cancelled: 0 });
     const result = await runSprintLifecycle({ now: NOW, lastSuccessAt: null, settings: {} });
     expect(mockNotify).not.toHaveBeenCalled();
     expect(result.items).toBe(0);
@@ -157,9 +175,7 @@ describe("sprint-lifecycle (per-sprint wrap-up)", () => {
       activeProject(),
       activeProject({ id: "p2" }),
     ]);
-    mockPrisma.task.findMany
-      .mockRejectedValueOnce(new Error("boom"))
-      .mockResolvedValue([{ status: "Done" }]);
+    mockPrisma.task.count.mockRejectedValueOnce(new Error("boom"));
     const result = await runSprintLifecycle({ now: NOW, lastSuccessAt: null, settings: {} });
     expect(result.items).toBe(1);
     expect(result.note).toContain("1 wrap-up(s) failed");
@@ -177,5 +193,69 @@ describe("sprint-lifecycle (per-sprint wrap-up)", () => {
     expect(mockEnqueue).toHaveBeenCalledTimes(2);
     expect(mockDrain).toHaveBeenCalledWith(["ob2"]);
     expect(result.note).toContain("1 wrap-up(s) failed");
+  });
+
+  it("counts done and cancelled by completedAt and status change, and names moved tasks", async () => {
+    counts({ done: 3, moved: 2, cancelled: 1 });
+    await runSprintLifecycle({ now: NOW, lastSuccessAt: null, settings: {} });
+    const detail = mockNotify.mock.calls[0][0].message.vars.itemDetail;
+    expect(detail).toBe("3 of 5 tasks done. 2 moved to the next sprint. 1 cancelled.");
+
+    const doneQuery = mockPrisma.task.count.mock.calls.find((c) => c[0].where.status === "Done")![0];
+    expect(doneQuery.where.completedAt).toEqual({ gte: new Date(SPRINT2_KEY), lt: new Date(SPRINT2_KEY + 7 * 86_400_000) });
+    const movedQuery = mockPrisma.task.count.mock.calls.find((c) => c[0].where.status !== "Done")![0];
+    expect(movedQuery.where.OR[1].carriedAt.gte).toEqual(new Date(SPRINT2_KEY + 7 * 86_400_000));
+  });
+
+  it("wraps up a cancelled-only sprint", async () => {
+    counts({ done: 0, moved: 0, cancelled: 2 });
+    await runSprintLifecycle({ now: NOW, lastSuccessAt: null, settings: {} });
+    expect(mockNotify.mock.calls[0][0].message.vars.itemDetail).toBe("0 of 0 tasks done. 2 cancelled.");
+  });
+
+  it("covers every board past the first page", async () => {
+    const page = Array.from({ length: 100 }, (_, i) => activeProject({ id: `a${i}` }));
+    mockPrisma.project.findMany.mockResolvedValueOnce(page).mockResolvedValueOnce([activeProject({ id: "z" })]);
+    await runSprintLifecycle({ now: NOW, lastSuccessAt: null, settings: {} });
+    expect(mockPrisma.project.findMany).toHaveBeenCalledTimes(2);
+    expect(mockPrisma.project.findMany.mock.calls[1][0].cursor).toEqual({ id: "a99" });
+    expect(mockNotify).toHaveBeenCalledTimes(101);
+  });
+
+  it("queries both board kinds explicitly and skips anchor None", async () => {
+    await runSprintLifecycle({ now: NOW, lastSuccessAt: null, settings: {} });
+    const where = mockPrisma.project.findMany.mock.calls[0][0].where;
+    expect(where.kind).toEqual({ in: ["Standard", "CoreBoard"] });
+    expect(where.sprintAnchor).toEqual({ not: "None" });
+  });
+
+  it("uses the board's own weekday anchor: a Wednesday board closes the day before Wednesday", async () => {
+    mockPrisma.project.findMany.mockResolvedValue([activeProject({ sprintAnchor: "Weekday", sprintWeekday: 3 })]);
+    const tuesday = new Date("2026-07-14T12:00:00Z");
+    const result = await runSprintLifecycle({ now: tuesday, lastSuccessAt: null, settings: {} });
+    expect(result.items).toBe(0);
+    const wednesday = new Date("2026-07-15T12:00:00Z");
+    const hit = await runSprintLifecycle({ now: wednesday, lastSuccessAt: null, settings: {} });
+    expect(hit.items).toBe(1);
+    expect(mockNotify.mock.calls[0][0].message.vars.itemTitle).toBe("Sprint 2");
+  });
+
+  it("follows a meeting anchor, so a cancelled meeting extends the sprint", async () => {
+    mockPrisma.project.findMany.mockResolvedValue([activeProject({ sprintAnchor: "Meeting", sprintMeetingId: "m1" })]);
+    // Meetings Jul 1 and Jul 15 (Jul 8 cancelled): sprint 2 spans Jul 2-15.
+    vi.mocked(loadMeetingDates).mockResolvedValue([Date.UTC(2026, 6, 1), Date.UTC(2026, 6, 15)]);
+    const jul13 = await runSprintLifecycle({ now: new Date("2026-07-13T12:00:00Z"), lastSuccessAt: null, settings: {} });
+    expect(jul13.items).toBe(0);
+    const jul16 = await runSprintLifecycle({ now: new Date("2026-07-16T12:00:00Z"), lastSuccessAt: null, settings: {} });
+    expect(jul16.items).toBe(1);
+    expect(mockNotify.mock.calls[0][0].message.vars.itemTitle).toBe("Sprint 2");
+    expect(mockNotify.mock.calls[0][0].message.dedupKey).toBe(`sprint-closed:p1:${Date.UTC(2026, 6, 2)}`);
+  });
+
+  it("notifies the Core team for a CoreBoard", async () => {
+    mockPrisma.project.findMany.mockResolvedValue([activeProject({ kind: "CoreBoard" })]);
+    await runSprintLifecycle({ now: NOW, lastSuccessAt: null, settings: {} });
+    expect(resolveProjectTeam).toHaveBeenCalledWith("p1");
+    expect(mockNotify.mock.calls[0][0].recipients).toEqual([{ userId: "c1" }]);
   });
 });

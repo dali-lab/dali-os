@@ -87,6 +87,7 @@ import { runInterviewReminders } from "~/jobs/interview-reminders.server";
 import { runStandupPrompts } from "~/jobs/standup-prompts.server";
 import { runTimesheetDueReminders } from "~/jobs/timesheet-due-reminders.server";
 import { runTaskAutoArchive } from "~/jobs/task-auto-archive.server";
+import { runTaskSprints } from "~/jobs/task-sprints.server";
 import { runMembershipStatusSync } from "~/jobs/membership-status-sync.server";
 import { runSigningIssuance } from "~/jobs/signing-issuance.server";
 import { runSlackIdentitySync } from "~/jobs/slack-identity-sync.server";
@@ -352,9 +353,17 @@ export const JOBS: JobDefinition[] = [
     handler: runRetentionJanitor,
   },
   {
+    name: "task-sprints",
+    description:
+      "Places dated tasks in their board's sprint, then rolls unfinished tasks into the current sprint when a sprint ends, adding to their carry count and moving only default deadlines. Does nothing until the product-tracking flag is on for everyone. Boards with no sprints are skipped.",
+    intervalMinutes: 60,
+    enabledByDefault: false,
+    handler: runTaskSprints,
+  },
+  {
     name: "task-auto-archive",
     description:
-      "Archives Done/Cancelled tasks left untouched past the threshold so they drop off the project board.",
+      "Archives Done tasks (from when they were completed) and Cancelled tasks (from when they were cancelled) past the threshold so they drop off the project board.",
     // Weekly cadence; the board's Archive button can run the same sweep early.
     intervalMinutes: 10080,
     settings: [
