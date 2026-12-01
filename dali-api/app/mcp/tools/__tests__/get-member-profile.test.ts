@@ -117,6 +117,18 @@ describe("get_member_profile", () => {
 
   // ── Public fields ─────────────────────────────────────────────────────────
 
+  it("lists Core among a member's hired domains", async () => {
+    mockPrisma.user.findUnique.mockResolvedValue({
+      ...BASE_USER,
+      domainEligibilities: [
+        { level: "P2", domain: { id: "d1", displayName: "Fullstack Dev" } },
+        { level: "P3", domain: { id: "domain_core_system", displayName: "Core" } },
+      ],
+    });
+    const out = await runGetMemberProfile("u-other", { memberId: "u-target" });
+    expect(out.domains.map((d: { name: string }) => d.name)).toEqual(["Fullstack Dev", "Core"]);
+  });
+
   it("returns public profile fields for any authenticated caller", async () => {
     mockPrisma.user.findUnique.mockResolvedValue(BASE_USER);
     const out = await runGetMemberProfile("u-other", { memberId: "u-target" });

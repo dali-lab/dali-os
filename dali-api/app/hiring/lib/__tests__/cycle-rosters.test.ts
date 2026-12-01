@@ -29,6 +29,16 @@ describe("domainMentorIds", () => {
   });
 });
 
+describe("domainMentorIds for Core", () => {
+  it("draws a Core cycle's mentors from P3 Core hires, with no system-domain filter", async () => {
+    await domainMentorIds("domain_core_system");
+    expect(mockPrisma.user.findMany.mock.calls[0][0].where).toEqual({
+      active: true,
+      domainEligibilities: { some: { domainId: "domain_core_system", level: "P3" } },
+    });
+  });
+});
+
 describe("addDomainMentors audit", () => {
   const request = new Request("http://localhost/hiring");
 

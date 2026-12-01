@@ -68,6 +68,7 @@ export const STAFFING_MEMBER_SELECT = {
   adminMembership: { select: { id: true } },
   coreAssignments: { select: { leadTitle: true } },
   domainEligibilities: {
+    where: { domain: { isSystem: false } },
     select: {
       level: true,
       domain: { select: { id: true, displayName: true } },
