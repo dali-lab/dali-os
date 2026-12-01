@@ -622,6 +622,7 @@ describe("countOpenGeneralTasks", () => {
     const { where } = mockPrisma.notification.count.mock.calls[0][0];
     expect(where.AND[0]).toEqual(expectedWhere("user-1"));
     expect([...where.AND[1].eventType.notIn].sort()).toEqual([
+      "alumni.outreach_no_reply",
       "project.sprint_closed",
       "task.assigned",
       "task.comment",

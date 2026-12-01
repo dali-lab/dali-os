@@ -16,7 +16,7 @@ type Row = {
 const s = vi.hoisted(() => ({
   rows: [] as Row[],
   terms: [] as { id: string; code: string; year: number; season: string; sortKey: number }[],
-  coreIds: new Set<string>(),
+  core: [] as { userId: string; termId: string }[],
   seq: 0,
   audit: vi.fn(),
 }));
@@ -89,17 +89,17 @@ const prisma = {
     ),
   },
   coreAssignment: {
-    findMany: vi.fn(async ({ where }: { where: { userId?: { in: string[] } } }) => {
-      const ids = where.userId?.in ?? [...s.coreIds];
-      return ids.filter((id) => s.coreIds.has(id)).map((userId) => ({ userId }));
-    }),
+    findMany: vi.fn(async ({ where }: { where: { termId: string; userId?: { in: string[] } } }) =>
+      s.core
+        .filter((c) => c.termId === where.termId && (!where.userId || where.userId.in.includes(c.userId)))
+        .map(({ userId }) => ({ userId })),
+    ),
   },
   $transaction: vi.fn(async (fn: (tx: unknown) => unknown) => fn(prisma)),
 };
 
 vi.mock("~/lib/db.server", () => ({ get prisma() { return prisma; } }));
 vi.mock("~/lib/audit", () => ({ logAuditEvent: s.audit }));
-vi.mock("~/lib/core-cycle.server", () => ({ coreCycleTermIds: vi.fn(async (id: string) => [id]) }));
 vi.mock("~/lib/core-members.server", () => ({
   personName: (u: { firstName: string | null }) => u.firstName ?? "Unknown",
 }));
@@ -142,7 +142,7 @@ const section = (termId: string, week: number, kind: string) =>
 beforeEach(() => {
   s.rows = [];
   s.seq = 0;
-  s.coreIds = new Set(["ada", "bo"]);
+  s.core = ["t26F", "t26X"].flatMap((termId) => [{ userId: "ada", termId }, { userId: "bo", termId }]);
   s.terms = [
     { id: "t26F", code: "26F", year: 2026, season: "F", sortKey: 264 },
     { id: "t26X", code: "26X", year: 2026, season: "X", sortKey: 263 },
@@ -179,6 +179,13 @@ describe("createMilestone", () => {
       createMilestone({ termId: "t26F", week: 1, title: "x", ownerIds: ["ada", "stranger"] }, actor),
     ).rejects.toThrow("Owners must be current Core members");
     expect(s.rows).toHaveLength(0);
+  });
+
+  it("rejects an owner who was Core in an earlier term but not this one", async () => {
+    s.core.push({ userId: "cy", termId: "t26X" });
+    await expect(
+      createMilestone({ termId: "t26F", week: 1, title: "x", ownerIds: ["cy"] }, actor),
+    ).rejects.toThrow("Owners must be current Core members");
   });
 
   it("stores Core owners", async () => {

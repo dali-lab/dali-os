@@ -3,7 +3,7 @@ import { Button } from "~/components/ui/Button";
 import { EmptyState } from "~/components/ui/EmptyState";
 import { useProgress } from "~/projects/progress/context";
 import { useBoardFilters } from "~/projects/progress/hooks";
-import { noMatchTitle } from "~/alumni/lib/outreach-model";
+import { noMatchTitle, type OutreachInitiative } from "~/alumni/lib/outreach-model";
 import { InitiativeDialog } from "./InitiativeDialog";
 
 function Panel({ children }: { children: ReactNode }) {
@@ -68,6 +68,27 @@ export function EmptyColumnCard() {
         <div className="h-1.5 w-3/4 rounded-full bg-os-container" />
         <div className="h-1.5 w-1/2 rounded-full bg-os-container" />
       </div>
+    </div>
+  );
+}
+
+export function EmptyInitiativeColumn({ initiative }: { initiative: OutreachInitiative }) {
+  const { data, canEdit } = useProgress();
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="flex flex-col gap-2">
+      <EmptyColumnCard />
+      {initiative.roles.length === 0 && (
+        <div data-no-roles className="flex items-center justify-between gap-2 px-1 text-sm text-muted-foreground">
+          <span>No roles yet</span>
+          {canEdit && (
+            <Button size="sm" variant="ghost" onClick={() => setOpen(true)}>
+              Add role
+            </Button>
+          )}
+        </div>
+      )}
+      {open && <InitiativeDialog initiative={initiative} owners={data.members} onClose={() => setOpen(false)} />}
     </div>
   );
 }

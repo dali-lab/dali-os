@@ -11,7 +11,7 @@ import type {
   ActivityScoring,
   ActivityStatus,
 } from "~/generated/prisma/client";
-import { getActiveCoreCycleTermIds, getAdminUserIdsFromEnv, type UserRoles } from "~/lib/roles";
+import { getCoreAccessTermIds, getAdminUserIdsFromEnv, type UserRoles } from "~/lib/roles";
 import { resolveGroupMembers } from "~/lib/groups.server";
 import { fullName } from "~/lib/display";
 import { LAB_MEMBER_WHERE, MEMBER_LIST_ORDER_BY } from "~/lib/prisma-shapes";
@@ -86,7 +86,7 @@ async function resolveRoleTargetMembers(roleKeys: string[]): Promise<string[]> {
   }
   if (wanted.has("isCore")) {
     // Core tracks the active election cycle, same window as computeIsCore.
-    const cycleTermIds = await getActiveCoreCycleTermIds();
+    const cycleTermIds = await getCoreAccessTermIds();
     if (cycleTermIds.length > 0) {
       add(
         await prisma.coreAssignment.findMany({

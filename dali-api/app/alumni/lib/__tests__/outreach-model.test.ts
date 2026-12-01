@@ -175,20 +175,25 @@ describe("board groups", () => {
     expect(groups[1]!.openRoles.map((r) => r.role.id)).toEqual(["r2"]);
   });
 
-  it("by initiative drops empty initiatives unless asked and hides declined when off", () => {
+  it("by initiative keeps every initiative column, even empty ones, and hides declined when off", () => {
     const filled = [initiative("e1", { roles: [role("r1", { done: 1 })] }), initiative("e2")];
-    const groups = buildOutreachGroups({
-      tasks: [card("a", { status: "Cancelled" })],
-      kind: "initiative",
-      showDeclined: false,
-      showEmpty: false,
-      initiatives: filled,
-      members: [],
-    });
-    expect(groups).toEqual([]);
-    expect(
-      buildOutreachGroups({ tasks: [], kind: "initiative", showDeclined: true, showEmpty: true, initiatives: filled, members: [] }),
-    ).toHaveLength(2);
+    for (const showEmpty of [false, true]) {
+      const groups = buildOutreachGroups({
+        tasks: [card("a", { status: "Cancelled" })],
+        kind: "initiative",
+        showDeclined: false,
+        showEmpty,
+        initiatives: filled,
+        members: [],
+      });
+      expect(groups.map((g) => g.key)).toEqual(["initiative:e1", "initiative:e2"]);
+      expect(groups.every((g) => g.cards.length === 0 && g.openRoles.length === 0)).toBe(true);
+    }
+  });
+
+  it("by initiative shows only the chosen initiative", () => {
+    const groups = buildOutreachGroups({ ...base, tasks: [], kind: "initiative", initiativeId: "e2" });
+    expect(groups.map((g) => g.key)).toEqual(["initiative:e2"]);
   });
 
   it("by status keeps all four columns when there are no cards and Show empty groups is off", () => {
@@ -198,12 +203,17 @@ describe("board groups", () => {
     }
   });
 
-  it("by owner and initiative still hide empty groups when Show empty groups is off", () => {
-    expect(buildOutreachGroups({ ...base, tasks: [], kind: "initiative", showEmpty: false })).toHaveLength(2);
-    expect(
-      buildOutreachGroups({ ...base, initiatives: [initiative("e1", { roles: [role("r1", { done: 1 })] })], tasks: [], kind: "initiative", showEmpty: false }),
-    ).toEqual([]);
-    expect(buildOutreachGroups({ ...base, tasks: [], kind: "owner", showEmpty: false, members: [{ id: "u1", name: "Ada" }] })).toEqual([]);
+  it("by owner with no cards shows No owner holding the open roles", () => {
+    const groups = buildOutreachGroups({ ...base, tasks: [], kind: "owner", showEmpty: false, members: [{ id: "u1", name: "Ada" }] });
+    expect(groups.map((g) => g.label)).toEqual(["No owner"]);
+    expect(groups[0]!.openRoles.map((r) => r.role.id)).toEqual(["r1", "r2"]);
+  });
+
+  it("by owner keeps No owner on an empty board with every role filled", () => {
+    const filled = [initiative("e1", { roles: [role("r1", { done: 1 })] })];
+    const groups = buildOutreachGroups({ ...base, initiatives: filled, tasks: [], kind: "owner", showEmpty: false });
+    expect(groups.map((g) => g.label)).toEqual(["No owner"]);
+    expect(groups[0]!.openRoles).toEqual([]);
   });
 
   it("scopes open roles to the chosen initiative", () => {
@@ -211,11 +221,15 @@ describe("board groups", () => {
     expect(groups[0]!.openRoles.map((r) => r.role.id)).toEqual(["r2"]);
   });
 
-  it("by owner puts no open roles anywhere", () => {
+  it("by owner puts open roles under No owner and drops an empty No owner once others have cards", () => {
+    const members = [{ id: "u1", name: "Ada Lovelace" }];
     const tasks = [card("a", { assignees: [{ id: "u1", name: "Ada Lovelace" }] })];
-    const groups = buildOutreachGroups({ ...base, tasks, kind: "owner", members: [{ id: "u1", name: "Ada Lovelace" }] });
-    expect(groups.map((g) => g.label)).toEqual(["Ada Lovelace"]);
-    expect(groups.every((g) => g.openRoles.length === 0)).toBe(true);
+    const groups = buildOutreachGroups({ ...base, tasks, kind: "owner", members });
+    expect(groups.map((g) => g.label)).toEqual(["Ada Lovelace", "No owner"]);
+    expect(groups[0]!.openRoles).toEqual([]);
+    expect(groups[1]!.openRoles.map((r) => r.role.id)).toEqual(["r1", "r2"]);
+    const filled = [initiative("e1", { roles: [role("r1", { done: 1 })] })];
+    expect(buildOutreachGroups({ ...base, initiatives: filled, tasks, kind: "owner", members }).map((g) => g.label)).toEqual(["Ada Lovelace"]);
   });
 });
 

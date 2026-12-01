@@ -22,7 +22,7 @@ import { requireAuth } from "~/lib/auth";
 import { logAuditEvent } from "~/lib/audit";
 import { prisma } from "~/lib/db.server";
 import { isCore } from "~/lib/roles";
-import { canEditProject } from "~/lib/project-access";
+import { canEditProject } from "~/lib/project-access.server";
 import { deletePrefix } from "~/lib/transcription/chunks.server";
 import { parseCaptureReport } from "~/lib/transcription/capture-report";
 import {

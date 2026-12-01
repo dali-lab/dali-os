@@ -8,7 +8,7 @@ vi.mock("~/partners/lib/application-form.server", () => ({
   getApplicationFormBinding: vi.fn(),
 }));
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
-vi.mock("~/lib/roles", () => ({ isCore: vi.fn(), getActiveCoreCycleTermIds: vi.fn() }));
+vi.mock("~/lib/roles", () => ({ isCore: vi.fn(), getCoreAccessTermIds: vi.fn() }));
 vi.mock("~/partners/lib/partner-survey.server", () => ({
   setSurveyFormBinding: vi.fn(),
   clearSurveyFormBinding: vi.fn(),

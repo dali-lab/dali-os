@@ -1,5 +1,5 @@
 import { prisma } from "~/lib/db.server";
-import { getActiveCoreCycleTermIds } from "~/lib/roles";
+import { getCoreAccessTermIds } from "~/lib/roles";
 
 export type CoreMemberOption = { userId: string; name: string };
 
@@ -10,7 +10,7 @@ export function personName(user: PersonNameFields): string {
 }
 
 export async function listActiveCoreMembers(request?: Request): Promise<CoreMemberOption[]> {
-  const termIds = await getActiveCoreCycleTermIds(request);
+  const termIds = await getCoreAccessTermIds(request);
   if (termIds.length === 0) return [];
   const assignments = await prisma.coreAssignment.findMany({
     where: { termId: { in: termIds } },

@@ -1,6 +1,7 @@
 import { prisma } from "~/lib/db.server";
 import { fullName } from "~/lib/display";
-import { USER_NAME_SELECT } from "~/lib/prisma-shapes";
+import { USER_NAME_PHOTO_SELECT } from "~/lib/prisma-shapes";
+import { resolvePhotoUrl } from "~/lib/photo";
 import { currentSprint } from "~/lib/board-sprints.shared";
 import { listShowOnProjectsMilestones } from "~/core/lib/milestones.server";
 import { loadBoardSprintContext, isProductTrackingOn } from "./task-sprint.server";
@@ -45,11 +46,11 @@ async function loadMembers(
   const known = new Map(directory.map((m) => [m.id, m]));
   const missing = [...teamIds].filter((id) => !known.has(id));
   const extra = missing.length
-    ? await prisma.user.findMany({ where: { id: { in: missing } }, select: USER_NAME_SELECT })
+    ? await prisma.user.findMany({ where: { id: { in: missing } }, select: USER_NAME_PHOTO_SELECT })
     : [];
   const members = [
     ...[...teamIds].flatMap((id) => (known.has(id) ? [known.get(id)!] : [])),
-    ...extra.map((u) => ({ id: u.id, name: fullName(u), photoUrl: null })),
+    ...(await Promise.all(extra.map(async (u) => ({ id: u.id, name: fullName(u), photoUrl: await resolvePhotoUrl(u.photoUrl) })))),
   ];
   return members.sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -138,6 +139,7 @@ export async function loadProgressBoardData(args: {
       carriedAt: t.carriedAt ? t.carriedAt.toISOString() : null,
       completedAt: t.completedAt ? t.completedAt.toISOString() : null,
       dueAtDefault: t.dueAtDefault,
+      outreach: null,
       offeringId: t.offeringId,
     };
   }

@@ -78,7 +78,6 @@ export async function notifyTaskComment(args: {
       projectId: true,
       project: { select: { kind: true } },
       assignees: { select: { userId: true } },
-      project: { select: { kind: true } },
     },
   });
   if (!task) return;
@@ -178,7 +177,6 @@ export async function notifyTaskGithubUpdate(args: {
       projectId: true,
       project: { select: { kind: true } },
       assignees: { select: { userId: true } },
-      project: { select: { kind: true } },
     },
   });
   if (!task || task.assignees.length === 0) return;

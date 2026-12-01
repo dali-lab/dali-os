@@ -1,3 +1,5 @@
+import { prisma } from "~/lib/db.server";
+import { resolvePhotoUrl } from "~/lib/photo";
 import { activeDomainOptions } from "~/lib/reference-cache.server";
 import { listActiveCoreMembers } from "~/lib/core-members.server";
 import { getCoreBoardProject } from "~/projects/lib/core-board.server";
@@ -10,10 +12,14 @@ export async function loadCoreTaskboard(userId: string, request: Request) {
     listActiveCoreMembers(request),
     activeDomainOptions(),
   ]);
-  const tasks = await loadBoardTaskCards(project.id, userId);
+  const [tasks, photoRows] = await Promise.all([
+    loadBoardTaskCards(project.id, userId),
+    prisma.user.findMany({ where: { id: { in: members.map((m) => m.userId) } }, select: { id: true, photoUrl: true } }),
+  ]);
+  const photos = new Map(await Promise.all(photoRows.map(async (u) => [u.id, await resolvePhotoUrl(u.photoUrl)] as const)));
 
   const options: TaskBoardOptions = {
-    members: members.map((m) => ({ id: m.userId, name: m.name, photoUrl: null, domainId: null })),
+    members: members.map((m) => ({ id: m.userId, name: m.name, photoUrl: photos.get(m.userId) ?? null, domainId: null })),
     domains: domains.map((d) => ({ id: d.id, name: d.displayName })),
     repoUrls: [],
     termSpans: [],

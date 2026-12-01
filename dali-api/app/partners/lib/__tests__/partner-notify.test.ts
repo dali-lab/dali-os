@@ -4,12 +4,12 @@ vi.mock("~/lib/db.server");
 vi.mock("~/lib/notify.server", () => ({ notify: vi.fn() }));
 vi.mock("~/lib/roles", () => ({
   getAdminUserIdsFromEnv: vi.fn(() => []),
-  getActiveCoreCycleTermIds: vi.fn(async () => []),
+  getCoreAccessTermIds: vi.fn(async () => []),
 }));
 
 import { prisma } from "~/lib/db.server";
 import { notify } from "~/lib/notify.server";
-import { getAdminUserIdsFromEnv, getActiveCoreCycleTermIds } from "~/lib/roles";
+import { getAdminUserIdsFromEnv, getCoreAccessTermIds } from "~/lib/roles";
 import { partnerNotifyRecipients, notifyPartners } from "~/partners/lib/partner-notify.server";
 
 const mockPrisma = prisma as unknown as Record<
@@ -18,7 +18,7 @@ const mockPrisma = prisma as unknown as Record<
 >;
 const mockNotify = notify as unknown as ReturnType<typeof vi.fn>;
 const mockEnvIds = getAdminUserIdsFromEnv as unknown as ReturnType<typeof vi.fn>;
-const mockCycleTermIds = getActiveCoreCycleTermIds as unknown as ReturnType<typeof vi.fn>;
+const mockCycleTermIds = getCoreAccessTermIds as unknown as ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
   vi.clearAllMocks();
