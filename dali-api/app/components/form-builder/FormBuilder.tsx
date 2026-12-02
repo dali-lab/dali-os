@@ -1,5 +1,5 @@
 import { Fragment, useState, useEffect, useRef, type CSSProperties, type MutableRefObject, type ReactNode } from 'react'
-import { Menu, MenuItem, MenuSeparator, Select, Tooltip, InfoTip } from "~/components/ui/floating";
+import { Menu, MenuItem, MenuSeparator, MultiSelect, Select, Tooltip, InfoTip } from "~/components/ui/floating";
 import { extractPlaceholders, placeholder } from "~/lib/template-variables";
 import { lintFormText } from "~/forms/lib/form-variables";
 import {
@@ -48,9 +48,13 @@ import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-
 import { CSS } from '@dnd-kit/utilities'
 import type { Question } from '~/types'
 import { DocEditor } from '~/components/doc'
-import { referenceSourceChoices, referenceSourceNeedsTerm } from '~/forms/lib/reference-sources.shared'
+import {
+  normalizeExcludedIds,
+  referenceSourceAllowsExclusions,
+  referenceSourceChoices,
+  referenceSourceNeedsTerm,
+} from '~/forms/lib/reference-sources.shared'
 import { isPrefillFieldKey, prefillFieldFits, type FillerKind } from '~/forms/lib/prefill-fields'
-import { useFeatureFlag } from '~/components/FeatureFlags'
 import { PrefillPicker } from './PrefillPicker'
 import { QuestionSourceNote } from './QuestionSourceNote'
 import { Checkbox } from '~/components/ui/Checkbox'
@@ -201,9 +205,23 @@ export interface BuildQuestionInput {
   maxWordsValue?: number | string
   referenceSource?: string
   referenceTermId?: string
+  referenceExcludedProjectIds?: string[]
   prefill?: string
   body?: unknown
   showIf?: ShowIf
+}
+
+export function excludableProjectOptions(
+  projects: { id: string; name: string }[],
+  excludedIds: string[],
+): { value: string; label: string }[] {
+  const known = new Set(projects.map((p) => p.id))
+  return [
+    ...projects.map((p) => ({ value: p.id, label: p.name })),
+    ...excludedIds
+      .filter((id) => !known.has(id))
+      .map((id) => ({ value: id, label: 'Removed project' })),
+  ]
 }
 
 function parseBound(raw: number | string | undefined): number | undefined {
@@ -234,10 +252,15 @@ export function buildQuestion(input: BuildQuestionInput): Question {
     maxWordsValue,
     referenceSource,
     referenceTermId,
+    referenceExcludedProjectIds,
     prefill,
     body,
     showIf,
   } = input
+  const excludedIds =
+    type === 'reference' && referenceSourceAllowsExclusions(referenceSource)
+      ? normalizeExcludedIds(referenceExcludedProjectIds)
+      : []
 
   let maxWords: number | undefined
   if (type === 'textarea' && maxWordsEnabled) {
@@ -275,6 +298,7 @@ export function buildQuestion(input: BuildQuestionInput): Question {
         type === 'reference' && referenceSourceNeedsTerm(referenceSource)
           ? referenceTermId || undefined
           : undefined,
+      referenceExcludedProjectIds: excludedIds.length > 0 ? excludedIds : undefined,
       prefill: undefined,
       body: type === 'info' ? body : undefined,
       showIf,
@@ -309,6 +333,7 @@ interface FormBuilderTabProps {
   // Terms offered for term-scoped reference sources (e.g. projects active in a
   // chosen term). Empty/omitted when no term picker is needed.
   terms?: { id: string; code: string }[]
+  projects?: { id: string; name: string }[]
   // The staffing slot this form collects for, when it drives one. {{term}} in
   // question text resolves from it, so the editor can show an author what the
   // token reads as — and warn when the form is bound to nothing and the token
@@ -355,6 +380,7 @@ export function FormBuilderTab({
   isGeneralForm = false,
   allowCheckbox = false,
   terms = [],
+  projects = [],
   snapshotRef,
   formId,
   collabToken,
@@ -432,7 +458,6 @@ export function FormBuilderTab({
     type !== 'checkbox' || allowCheckbox || editForm.type === 'checkbox'
   const [description, setDescription] = useState<unknown>(initialDescription ?? null)
   const { formTrigger } = useOsChrome()
-  const prefillEnabled = useFeatureFlag('form-prefill')
   if (snapshotRef) snapshotRef.current = () => ({ questions, description })
   const onChangeRef = useRef(onChange)
   onChangeRef.current = onChange
@@ -591,6 +616,7 @@ export function FormBuilderTab({
       maxWordsValue,
       referenceSource: editForm.data?.referenceSource,
       referenceTermId: editForm.data?.referenceTermId,
+      referenceExcludedProjectIds: editForm.data?.referenceExcludedProjectIds,
       prefill: editForm.data?.prefill,
       body: editForm.data?.body,
       showIf: editForm.data?.showIf,
@@ -970,6 +996,39 @@ export function FormBuilderTab({
                   </p>
                 </div>
               )}
+
+              {referenceSourceAllowsExclusions(editForm.data?.referenceSource) && (
+                <div className="mt-3">
+                  <label className="block text-sm font-medium text-foreground/80 mb-1">
+                    Leave out projects
+                  </label>
+                  <MultiSelect
+                    ariaLabel="Leave out projects"
+                    values={editForm.data?.referenceExcludedProjectIds ?? []}
+                    options={excludableProjectOptions(
+                      projects,
+                      editForm.data?.referenceExcludedProjectIds ?? [],
+                    )}
+                    onChange={(next) =>
+                      setEditForm({
+                        ...editForm,
+                        data: {
+                          ...editForm.data!,
+                          referenceExcludedProjectIds: next.length > 0 ? next : undefined,
+                        },
+                      })
+                    }
+                    searchable
+                    searchPlaceholder="Search projects"
+                    placeholder="None"
+                    emptyLabel="No projects"
+                    buttonClassName={formTrigger}
+                  />
+                  <p className="text-xs text-muted-foreground mt-1">
+                    These projects won't show up as choices for this question.
+                  </p>
+                </div>
+              )}
             </div>
           )}
 
@@ -1059,7 +1118,7 @@ export function FormBuilderTab({
           )}
         </div>
 
-        {prefillEnabled && fillers && editForm.type !== undefined && editForm.data && (
+        {fillers && editForm.type !== undefined && editForm.data && (
           <PrefillPicker
             question={{ type: editForm.type, data: editForm.data }}
             fillers={fillers}

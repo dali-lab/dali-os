@@ -302,6 +302,26 @@ describe("assignments step", () => {
     expect(out.results.assignments.message).toBe("1 confirmed · 1 need a domain: Grace Hopper");
   });
 
+  it("skips rows on a system domain like Core the same way", async () => {
+    prismaMock.domain.findMany.mockResolvedValue([
+      ...DOMAINS,
+      { id: "domain_core_system", name: "Core", displayName: "Core", isSystem: true },
+    ]);
+    prismaMock.staffingAssignment.findMany.mockResolvedValue([
+      row({ id: "sa-ok", userId: "u-ada" }),
+      row({ id: "sa-core", userId: "u-ada", domainId: "domain_core_system", level: "P3" }),
+    ]);
+    prismaMock.user.findMany.mockResolvedValue([{ firstName: "Ada", lastName: "Lovelace" }]);
+    const out = (await run()) as { results: Record<string, { status: string; message: string }> };
+
+    expect(txMock.projectAssignment.upsert).toHaveBeenCalledTimes(1);
+    expect(txMock.projectAssignment.upsert.mock.calls[0][0].create.domainId).toBe("dom-a");
+    expect(txMock.domainEligibility.upsert).not.toHaveBeenCalledWith(
+      expect.objectContaining({ create: expect.objectContaining({ domainId: "domain_core_system" }) }),
+    );
+    expect(out.results.assignments.message).toBe("1 confirmed · 1 need a domain: Ada Lovelace");
+  });
+
   it("turns a transaction failure into an assignments error result and still audits", async () => {
     prismaMock.staffingAssignment.findMany.mockResolvedValue([row({})]);
     prismaMock.$transaction.mockRejectedValue(new Error("fk violation"));

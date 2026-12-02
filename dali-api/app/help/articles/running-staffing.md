@@ -26,6 +26,8 @@ Intent to Work, Project Bids and Level Up each read from a form you connect for 
    - Any slot can also add automatic columns that fill themselves from the member's record: **Project history** (every project and the terms they worked on it), **Terms in lab** (the count and each term) and **Current role** (each domain and level, plus any Core title, from their latest term).
 6. Optionally use **Lock the app** to require an audience to fill the form before they can use the rest of the app. The choices are everyone active this term, returning members, new members or mentors. A member fills a locked form once.
 
+An AI assistant connected to DALI OS can do steps 2, 3 and 6 for any term. Ask it to connect a form, open or close one, or lock the app, and name the term, such as "close the 26F Project Bids form". It can also tell you which terms a form is connected to. Mapping columns stays on the page.
+
 A banner on a page warns you if the mapping has a problem. Submissions are still recorded, but the affected columns won't feed staffing until you fix it. The Staffing board shows a warning when no Project Bids form is connected.
 
 ## Review submissions

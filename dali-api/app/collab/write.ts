@@ -106,6 +106,24 @@ export async function transactCollabDoc<T>(
   }
 }
 
+export async function replaceFormDraftRoom(
+  formId: string,
+  questions: object[],
+  authorId: string,
+): Promise<void> {
+  await transactCollabDoc(formDraftName(formId), authorId, (live) => {
+    const items = live.getArray<Y.Map<unknown>>("items");
+    items.delete(0, items.length);
+    items.push(
+      questions.map((q) => {
+        const m = new Y.Map<unknown>();
+        for (const [k, v] of Object.entries(q)) m.set(k, v);
+        return m;
+      }),
+    );
+  });
+}
+
 export async function clearFormDraftRoom(formId: string): Promise<void> {
   const name = formDraftName(formId);
   const server = getCollabServer();

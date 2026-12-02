@@ -7,18 +7,17 @@ import { GET_EDUCATION_OFFERING } from "./get-education-offering";
 import { LIST_MY_EDUCATION_APPLICATIONS } from "./list-my-education-applications";
 import { GET_EDUCATION_ASSIGNMENT } from "./get-education-assignment";
 import { GET_CE_CREDIT_STANDING } from "./get-ce-credit-standing";
-import { SUBMIT_EDUCATION_APPLICATION } from "./submit-education-application";
-import { WITHDRAW_EDUCATION_APPLICATION } from "./withdraw-education-application";
+import { MANAGE_MY_EDUCATION_APPLICATION } from "./manage-my-education-application";
 import { DECIDE_EDUCATION_APPLICATION } from "./decide-education-application";
 import { SAVE_EDUCATION_ATTENDANCE } from "./save-education-attendance";
 import { MANAGE_EDUCATION_OFFERING } from "./manage-education-offering";
+import { MANAGE_OFFERING_INSTRUCTORS } from "./manage-offering-instructors";
 import { MANAGE_EDUCATION_SESSION } from "./manage-education-session";
 import { MANAGE_EDUCATION_ASSIGNMENT } from "./manage-education-assignment";
 import { UPSERT_EDUCATION_STUDENT_NOTE } from "./upsert-education-student-note";
 import { CLOSE_OUT_EDUCATION_OFFERING } from "./close-out-education-offering";
 // New tools added for UI parity
 import { SUBMIT_ASSIGNMENT } from "./submit-assignment";
-import { CHECK_IN_TO_SESSION } from "./check-in-to-session";
 import { GRADE_SUBMISSION } from "./grade-submission";
 import { GET_CERTIFICATE } from "./get-certificate";
 import { MANAGE_OFFERING_MATERIALS } from "./manage-offering-materials";
@@ -35,18 +34,17 @@ export const EDUCATION_TOOLS: McpTool[] = [
   LIST_MY_EDUCATION_APPLICATIONS,
   GET_EDUCATION_ASSIGNMENT,
   GET_CE_CREDIT_STANDING,
-  SUBMIT_EDUCATION_APPLICATION,
-  WITHDRAW_EDUCATION_APPLICATION,
+  MANAGE_MY_EDUCATION_APPLICATION,
   DECIDE_EDUCATION_APPLICATION,
   SAVE_EDUCATION_ATTENDANCE,
   MANAGE_EDUCATION_OFFERING,
+  MANAGE_OFFERING_INSTRUCTORS,
   MANAGE_EDUCATION_SESSION,
   MANAGE_EDUCATION_ASSIGNMENT,
   UPSERT_EDUCATION_STUDENT_NOTE,
   CLOSE_OUT_EDUCATION_OFFERING,
   // New tools
   SUBMIT_ASSIGNMENT,
-  CHECK_IN_TO_SESSION,
   GRADE_SUBMISSION,
   GET_CERTIFICATE,
   MANAGE_OFFERING_MATERIALS,

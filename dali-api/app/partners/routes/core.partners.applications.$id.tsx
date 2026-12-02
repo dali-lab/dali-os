@@ -5,6 +5,7 @@ import {
   redirect,
   useActionData,
   useLoaderData,
+  useNavigate,
   useRevalidator,
   useSearchParams,
 } from "react-router";
@@ -19,6 +20,8 @@ import {
 } from "lucide-react";
 import { SegmentedTabButtons } from "~/components/ui/SegmentedTabs";
 import { IconButton } from "~/components/ui/IconButton";
+import { deletePartnerApplication } from "../lib/partner-application-delete.server";
+import { DeleteApplicationButton } from "../components/application/DeleteApplicationButton";
 import { Pill } from "~/components/ui/Pill";
 import { buttonClasses } from "~/components/ui/Button";
 import type { Route } from "./+types/core.partners.applications.$id";
@@ -362,6 +365,12 @@ export async function action({ request, params }: Route.ActionArgs) {
   const form = await request.formData();
   const intent = (form.get("intent") as string | null) ?? "details";
 
+  if (intent === "delete") {
+    const result = await deletePartnerApplication(params.id, auth.user.sub, request);
+    if (!result.ok) return { error: result.message };
+    return redirect("/core/partners");
+  }
+
   if (intent === "title") {
     const title = (form.get("title") as string | null)?.trim() ?? "";
     if (!title) return { error: "Title is required." };
@@ -492,13 +501,8 @@ export async function action({ request, params }: Route.ActionArgs) {
           applicant.applicantContact.name,
           when,
           details,
+          { applicationId: params.id, actorUserId: auth.user.sub },
         );
-        await logPartnerActivity(prisma, {
-          applicationId: params.id,
-          actorUserId: auth.user.sub,
-          type: "EmailSent",
-          metadata: { kind: "meeting-invite" },
-        });
       }
 
     } else if (intent === "send-application") {
@@ -516,13 +520,8 @@ export async function action({ request, params }: Route.ActionArgs) {
           applicant.applicantContact.email,
           applicant.applicantContact.name,
           nextSteps + `\n\nApply here: ${getFrontendUrl()}/partner/apply`,
+          { applicationId: params.id, actorUserId: auth.user.sub },
         );
-        await logPartnerActivity(prisma, {
-          applicationId: params.id,
-          actorUserId: auth.user.sub,
-          type: "EmailSent",
-          metadata: { kind: "next-steps" },
-        });
       }
 
     } else if (intent === "reject") {
@@ -548,13 +547,8 @@ export async function action({ request, params }: Route.ActionArgs) {
           applicant.applicantContact.email,
           applicant.applicantContact.name,
           reason,
+          { applicationId: params.id, actorUserId: auth.user.sub },
         );
-        await logPartnerActivity(prisma, {
-          applicationId: params.id,
-          actorUserId: auth.user.sub,
-          type: "EmailSent",
-          metadata: { kind: "rejected" },
-        });
       }
 
     } else if (intent === "learn-more") {
@@ -574,13 +568,8 @@ export async function action({ request, params }: Route.ActionArgs) {
           applicant.applicantContact.email,
           applicant.applicantContact.name,
           whatWeNeed,
+          { applicationId: params.id, actorUserId: auth.user.sub },
         );
-        await logPartnerActivity(prisma, {
-          applicationId: params.id,
-          actorUserId: auth.user.sub,
-          type: "EmailSent",
-          metadata: { kind: "learn-more" },
-        });
       }
 
     } else if (intent === "accept") {
@@ -602,13 +591,8 @@ export async function action({ request, params }: Route.ActionArgs) {
           app.applicantContact.email,
           app.applicantContact.name,
           app.title,
+          { applicationId: params.id, actorUserId: auth.user.sub },
         );
-        await logPartnerActivity(prisma, {
-          applicationId: params.id,
-          actorUserId: auth.user.sub,
-          type: "EmailSent",
-          metadata: { kind: "accepted" },
-        });
       }
 
     } else if (intent === "eval") {
@@ -706,13 +690,8 @@ export async function action({ request, params }: Route.ActionArgs) {
           app.applicantContact.name,
           when,
           notes,
+          { applicationId: params.id, actorUserId: auth.user.sub },
         );
-        await logPartnerActivity(prisma, {
-          applicationId: params.id,
-          actorUserId: auth.user.sub,
-          type: "EmailSent",
-          metadata: { kind: "meeting-invite" },
-        });
       }
 
     } else if (intent === "meeting-debrief") {
@@ -1052,6 +1031,7 @@ function Header({
   canEdit: boolean;
 }) {
   const revalidator = useRevalidator();
+  const navigate = useNavigate();
   const [editing, setEditing] = useState(false);
 
   return (
@@ -1098,6 +1078,13 @@ function Header({
             <h1 className="font-heading text-4xl text-foreground">{application.title}</h1>
             {canEdit && (
               <IconButton label="Edit title" icon={Pencil} onClick={() => setEditing(true)} />
+            )}
+            {canEdit && !application.resultingProjectId && (
+              <DeleteApplicationButton
+                applicationId={application.id}
+                title={application.title}
+                onDeleted={() => navigate("/core/partners")}
+              />
             )}
           </>
         )}

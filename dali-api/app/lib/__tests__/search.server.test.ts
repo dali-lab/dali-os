@@ -11,6 +11,7 @@ vi.mock("~/hiring/lib/confidentiality", () => ({
 // can't stand in for — its own behavior is covered in doc-search.test.ts.
 vi.mock("~/lib/doc-search.server", () => ({ searchPageContent: vi.fn() }));
 vi.mock("~/help/library.server", () => ({ visibleHelpArticles: vi.fn().mockResolvedValue([]) }));
+vi.mock("~/resources/lib/resources-search.server", () => ({ searchResourcesPages: vi.fn().mockResolvedValue([]) }));
 vi.mock("~/lib/fileAccess.server", () => ({ filterViewableFiles: vi.fn() }));
 vi.mock("~/lib/pageAccess.server", () => ({
   PAGE_ACCESS_SELECT: { id: true, accessMarker: true },
@@ -23,6 +24,7 @@ import { getPageAccessBulk } from "~/lib/pageAccess.server";
 import { filterViewableFiles } from "~/lib/fileAccess.server";
 import { visibleHelpArticles } from "~/help/library.server";
 import { parseHelpArticle } from "~/help/article-format";
+import { searchResourcesPages } from "~/resources/lib/resources-search.server";
 import { CATEGORY_RAW_TAKE, runCategorySearch, runSearch, runSearchWithOverflow } from "~/lib/search.server";
 import type { UserRoles } from "~/lib/roles";
 
@@ -35,6 +37,7 @@ const mockPrisma = prisma as unknown as Record<
 
 // Plain lab member — no elevated flags, so only the ungated categories run.
 const MEMBER: UserRoles = {
+  isLabMemberOrAlum: true,
   isLabMember: true,
   isCore: false,
   isAdmin: false,
@@ -68,7 +71,7 @@ describe("runSearch gating", () => {
   it("returns nothing for a non-member session without querying", async () => {
     const results = await runSearch({
       userId: "u1",
-      roles: { ...MEMBER, isLabMember: false },
+      roles: { ...MEMBER, isLabMemberOrAlum: false },
       q: "query",
     });
     expect(results).toEqual([]);
@@ -117,7 +120,7 @@ describe("runSearchWithOverflow", () => {
   });
 
   it("returns nothing for a non-member", async () => {
-    expect(await runSearchWithOverflow({ userId: "u1", roles: { ...MEMBER, isLabMember: false }, q: "atlas" })).toEqual({
+    expect(await runSearchWithOverflow({ userId: "u1", roles: { ...MEMBER, isLabMemberOrAlum: false }, q: "atlas" })).toEqual({
       results: [],
       categoriesWithMore: [],
     });
@@ -239,7 +242,7 @@ describe("runCategorySearch", () => {
   it("returns nothing for a non-member", async () => {
     const rows = await runCategorySearch({
       userId: "u1",
-      roles: { ...MEMBER, isLabMember: false },
+      roles: { ...MEMBER, isLabMemberOrAlum: false },
       q: "ada",
       category: "person",
       skip: 0,
@@ -298,7 +301,10 @@ describe("runSearch — tasks", () => {
         where: {
           title: like("query"),
           archivedAt: null,
-          project: { status: { not: "Archived" } },
+          AND: [
+            { project: { status: { not: "Archived" } } },
+            { project: { kind: { notIn: ["CoreBoard", "EducationBoard", "AlumniOutreach"] } } },
+          ],
         },
       }),
     );
@@ -307,8 +313,27 @@ describe("runSearch — tasks", () => {
       id: "t1",
       title: "Query builder",
       subtitle: "DALI OS · In progress",
-      url: "/projects/p1?tab=board&task=t1",
+      url: "/projects/p1?side=task:t1",
     });
+  });
+
+  it("labels and links an outreach card with the Alumni page's words", async () => {
+    mockPrisma.task.findMany.mockResolvedValue([
+      { id: "t9", title: "Ada Lovelace · Venue scout", status: "InReview", projectId: "a1", project: { name: "Alumni outreach", kind: "AlumniOutreach" } },
+    ]);
+    const results = await runSearch({ userId: "u1", roles: { ...MEMBER, isCore: true }, q: "venue" });
+    expect(results).toContainEqual(
+      expect.objectContaining({ id: "t9", subtitle: "Alumni outreach · Replied", url: "/core/alumni?side=task:t9" }),
+    );
+  });
+
+  it("leaves Core board tasks in the results for Core members only", async () => {
+    mockPrisma.task.findMany.mockResolvedValue([]);
+    await runSearch({ userId: "u1", roles: { ...MEMBER, isCore: true }, q: "query" });
+    expect(mockPrisma.task.findMany.mock.calls[0]![0].where.AND).toEqual([
+      { project: { status: { not: "Archived" } } },
+      {},
+    ]);
   });
 });
 
@@ -657,7 +682,7 @@ describe("runSearch — guides", () => {
   it("does not run for a non-member session", async () => {
     const results = await runSearch({
       userId: "u1",
-      roles: { ...MEMBER, isLabMember: false },
+      roles: { ...MEMBER, isLabMemberOrAlum: false },
       q: "calendar",
     });
     expect(results).toEqual([]);
@@ -760,5 +785,33 @@ describe("runSearch — forms", () => {
         where: { archivedAt: null, kind: { not: "Form" }, title: like("query") },
       }),
     );
+  });
+});
+
+describe("Resources categories", () => {
+  const hubResult = { type: "resources" as const, id: "h1", title: "Design", url: "/resources/h1" };
+
+  beforeEach(() => {
+    vi.mocked(searchResourcesPages).mockResolvedValue([hubResult]);
+  });
+
+  it("joins the default search with the caller and query handed through", async () => {
+    const results = await runSearch({ userId: "u1", roles: MEMBER, q: " design " });
+    expect(results).toEqual(expect.arrayContaining([hubResult]));
+    expect(vi.mocked(searchResourcesPages).mock.calls[0][0]).toMatchObject({ userId: "u1" });
+    expect(vi.mocked(searchResourcesPages).mock.calls[0][1]).toBe("design");
+  });
+
+  it("pages a single category", async () => {
+    const { results } = (await runSearchWithOverflow({ userId: "u1", roles: MEMBER, q: "design" })) as { results: unknown[] };
+    expect(results).toEqual(expect.arrayContaining([hubResult]));
+    expect(await runCategorySearch({ userId: "u1", roles: MEMBER, q: "design", category: "resources", skip: 0, limit: 5 })).toEqual([hubResult]);
+    expect(vi.mocked(searchResourcesPages).mock.calls.length).toBe(2);
+  });
+
+  it("returns nothing for a non-member session", async () => {
+    const results = await runSearch({ userId: "u1", roles: { ...MEMBER, isLabMemberOrAlum: false }, q: "design" });
+    expect(results).toEqual([]);
+    expect(searchResourcesPages).not.toHaveBeenCalled();
   });
 });

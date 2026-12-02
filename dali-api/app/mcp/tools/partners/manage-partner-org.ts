@@ -210,7 +210,7 @@ export async function runManagePartnerOrg(
         legalEntityName: (input.legalEntityName as string | undefined)?.trim() || null,
         tags: (input.tags as string[] | undefined) ?? [],
         notes: (input.notes as string | undefined)?.trim() || null,
-        showcaseConsent: (input.showcaseConsent as boolean | undefined) ?? false,
+        ...(typeof input.showcaseConsent === "boolean" && { showcaseConsent: input.showcaseConsent }),
         referredByContactId,
       },
     });

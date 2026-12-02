@@ -415,6 +415,51 @@ export const EMAIL_TEMPLATES = {
     whenMissing: "skip",
   },
 
+  // ── Alumni ───────────────────────────────────────────────────────────────
+  "alumni.invite": {
+    area: "Alumni",
+    label: "Alumni invite",
+    description:
+      "The launch email that gives each alumnus a personal one-time sign-in link. Sent by the invite script; {{inviteLink}} must stay in the body.",
+    purpose: "General",
+    variables: ["firstName", "inviteLink"],
+    requiredVariables: ["inviteLink"],
+    sample: { firstName: "Alex", inviteLink: "https://os.dali.dartmouth.edu/alumni/invite/example" },
+    footer: "transactional",
+    whenMissing: "default",
+    defaults: {
+      subject: "DALI OS is open to alumni",
+      body: [
+        "Hi {{firstName}},",
+        "DALI OS is now open to alumni. The link below signs you in to your account and works once.",
+        '<a href="{{inviteLink}}">Sign in to DALI OS</a>',
+        "The link works once and expires in 60 days. If it has expired, open it and ask for a new one.",
+      ].join("\n\n"),
+    },
+  },
+
+  "alumni.outreach": {
+    area: "Alumni",
+    label: "Alumni outreach",
+    description:
+      "The starting text for an email Core sends to an alum from the Outreach tab. Core can edit the subject and body before sending.",
+    purpose: "General",
+    variables: ["firstName", "initiative", "role", "senderName"],
+    requiredVariables: [],
+    sample: { firstName: "Ada", initiative: "Winter meetup", role: "Panelist", senderName: "Grace" },
+    footer: "transactional",
+    whenMissing: "default",
+    defaults: {
+      subject: "{{initiative}}: {{role}}",
+      body: [
+        "Hi {{firstName}},",
+        "DALI is putting together {{initiative}} and is looking for a {{role}}. Would you be open to helping?",
+        "Reply to this email with any questions.",
+        "{{senderName}}",
+      ].join("\n\n"),
+    },
+  },
+
   // ── Forms: receipts ──────────────────────────────────────────────────────
   // Two keys because the copy differs in kind, not wording: the public one has
   // no {{answers}} on purpose (anyone can type any address into a public form),
@@ -454,6 +499,92 @@ export const EMAIL_TEMPLATES = {
     defaults: {
       subject: "We got your response to {{formName}}",
       body: "Thanks for filling out {{formName}}. We received your response on {{submittedAt}}.",
+    },
+  },
+  "booking.guest.confirmed": {
+    area: "Calendar",
+    label: "Booking confirmed (guest)",
+    description:
+      "Sent to the person who booked a time through a booking link. It restates the time and carries their private link to reschedule or cancel. It never includes their note.",
+    purpose: "General",
+    variables: ["guestName", "hostName", "linkTitle", "bookingTime", "meetingUrl", "manageUrl", "bookingPageUrl"],
+    sample: {
+      guestName: "Grace Hopper",
+      hostName: "Ada Lovelace",
+      linkTitle: "General meeting",
+      bookingTime: "Tuesday, April 8 at 2:00 PM ET",
+      meetingUrl: "https://meet.google.com/abc-defg-hij",
+      manageUrl: "https://os.dali.dartmouth.edu/book/manage/example",
+      bookingPageUrl: "https://os.dali.dartmouth.edu/book/ada/general",
+    },
+    footer: "transactional",
+    whenMissing: "default",
+    defaults: {
+      subject: "You are booked with {{hostName}}: {{linkTitle}}",
+      body: "Hi {{guestName}},\n\nYou are booked with {{hostName}} for {{linkTitle}} on {{bookingTime}}.\n\nJoin: {{meetingUrl}}\n\nNeed a different time? Reschedule or cancel at {{manageUrl}}.",
+    },
+  },
+  "booking.guest.rescheduled": {
+    area: "Calendar",
+    label: "Booking rescheduled (guest)",
+    description: "Sent to the person who booked when their booking moves to a new time.",
+    purpose: "General",
+    variables: ["guestName", "hostName", "linkTitle", "bookingTime", "previousTime", "meetingUrl", "manageUrl"],
+    sample: {
+      guestName: "Grace Hopper",
+      hostName: "Ada Lovelace",
+      linkTitle: "General meeting",
+      bookingTime: "Wednesday, April 9 at 3:00 PM ET",
+      previousTime: "Tuesday, April 8 at 2:00 PM ET",
+      meetingUrl: "https://meet.google.com/abc-defg-hij",
+      manageUrl: "https://os.dali.dartmouth.edu/book/manage/example",
+    },
+    footer: "transactional",
+    whenMissing: "default",
+    defaults: {
+      subject: "Your time with {{hostName}} moved: {{linkTitle}}",
+      body: "Hi {{guestName}},\n\nYour booking with {{hostName}} for {{linkTitle}} is now {{bookingTime}}. It was {{previousTime}}.\n\nJoin: {{meetingUrl}}\n\nReschedule or cancel at {{manageUrl}}.",
+    },
+  },
+  "booking.guest.cancelled": {
+    area: "Calendar",
+    label: "Booking cancelled by the guest",
+    description: "Sent to the person who cancelled their own booking, to confirm it.",
+    purpose: "General",
+    variables: ["guestName", "hostName", "linkTitle", "bookingTime", "bookingPageUrl"],
+    sample: {
+      guestName: "Grace Hopper",
+      hostName: "Ada Lovelace",
+      linkTitle: "General meeting",
+      bookingTime: "Tuesday, April 8 at 2:00 PM ET",
+      bookingPageUrl: "https://os.dali.dartmouth.edu/book/ada/general",
+    },
+    footer: "transactional",
+    whenMissing: "default",
+    defaults: {
+      subject: "Your booking with {{hostName}} is cancelled",
+      body: "Hi {{guestName}},\n\nYour booking with {{hostName}} for {{linkTitle}} on {{bookingTime}} is cancelled.\n\nTo book another time, go to {{bookingPageUrl}}.",
+    },
+  },
+  "booking.guest.cancelled-by-host": {
+    area: "Calendar",
+    label: "Booking cancelled by the host",
+    description: "Sent to the person who booked when the host cancels, or deletes the link and cancels its bookings.",
+    purpose: "General",
+    variables: ["guestName", "hostName", "linkTitle", "bookingTime", "hostNote", "bookingPageUrl"],
+    sample: {
+      guestName: "Grace Hopper",
+      hostName: "Ada Lovelace",
+      linkTitle: "General meeting",
+      bookingTime: "Tuesday, April 8 at 2:00 PM ET",
+      hostNote: "Something came up. Sorry about that.",
+      bookingPageUrl: "https://os.dali.dartmouth.edu/book/ada/general",
+    },
+    footer: "transactional",
+    whenMissing: "default",
+    defaults: {
+      subject: "{{hostName}} cancelled {{linkTitle}}",
+      body: "Hi {{guestName}},\n\n{{hostName}} cancelled your booking for {{linkTitle}} on {{bookingTime}}.\n\n{{hostNote}}\n\nTo book another time, go to {{bookingPageUrl}}.",
     },
   },
 } as const satisfies Record<string, EmailTemplateDef>;
@@ -551,4 +682,16 @@ export function educationKey(slot: string): EmailTemplateKey {
   const key = `education:${slot}`;
   if (!isEmailTemplateKey(key)) throw new Error(`unknown education email slot: ${slot}`);
   return key;
+}
+
+export function sampleWith(key: EmailTemplateKey, overrides: unknown): Record<string, string> {
+  const def = emailTemplateDef(key);
+  const out = { ...def.sample };
+  if (!overrides || typeof overrides !== "object") return out;
+  for (const [name, value] of Object.entries(overrides)) {
+    if ((def.variables as readonly string[]).includes(name) && typeof value === "string" && value.length <= 200) {
+      out[name] = value;
+    }
+  }
+  return out;
 }

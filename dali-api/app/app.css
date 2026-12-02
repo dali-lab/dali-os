@@ -174,6 +174,11 @@
   --color-os-nav:          #24242a;  /* sidebar + top bar */
   --color-os-card:         #2b2b36;  /* cards, wells, menus */
   --color-os-card-hover:   #323240;
+  --color-os-band:         #2f4d7d;  /* project band header: navy lifted so it reads against os-bg */
+  --color-os-on-band:      #ffffff;  /* band title and chip text */
+  --color-os-on-band-meta: rgba(255, 255, 255, 0.78);  /* band meta line */
+  --color-os-band-line:    rgba(255, 255, 255, 0.28);  /* chip borders */
+  --color-os-band-chip:    rgba(20, 24, 34, 0.5);  /* chip fill over the band */
   --color-os-well:         #26262f;  /* inputs, nested rows */
   --color-os-container:    #3f3f48;  /* borders, chips, active fill */
   --color-os-container-hi: #54545f;  /* hover border */
@@ -230,6 +235,16 @@
   /* The week 5 build scene's arcade chrome. Without the pixel face the Press Start button
      silently falls back to a text font and loses the whole look. */
   --font-arcade: "Press Start 2P", ui-monospace, "Courier New", monospace;
+
+  /* Guest booking pages. Light values here; dark ones under html.dark .guest-page. */
+  --color-guest-bg:         #ffffff;
+  --color-guest-ink:        #1E5779;
+  --color-guest-link:       #1E5779;
+  --color-guest-pick:       #1E5779;
+  --color-guest-on-pick:    #ffffff;
+  --color-guest-open:       rgb(128 213 205 / 40%);
+  --color-guest-open-hover: rgb(128 213 205 / 60%);
+  --color-guest-open-ink:   #00807F;
 }
 
 /* Dark mode overrides — toggled via html.dark (see lib/theme.ts + settings Appearance). */
@@ -315,14 +330,16 @@ html.dark,
   border-color: var(--color-border);
 }
 
-input, textarea, select {
-  background-color: var(--color-card);
-  color: var(--color-foreground);
-  border-color: var(--color-border);
-}
+@layer base {
+  input, textarea, select {
+    background-color: var(--color-card);
+    color: var(--color-foreground);
+    border-color: var(--color-border);
+  }
 
-input::placeholder, textarea::placeholder {
-  color: var(--color-muted-foreground);
+  input::placeholder, textarea::placeholder {
+    color: var(--color-muted-foreground);
+  }
 }
 
 /* Number inputs: drop the browser's up/down spinner arrows (they clash with the
@@ -945,6 +962,7 @@ select:not(:disabled) {
  * dark palette instead of this one, while the shell div — where `.os-shell` is
  * the nearest ancestor — rendered correctly. Matching the arms ties the
  * specificity, and later wins. */
+
 /* The three record levels, as one set of variables rather than three sets of
    literals. Epic / story / task are named in CSS (the badge, the timeline bar)
    *and* in JS (the level filter chips, the inline row borders in
@@ -1191,6 +1209,11 @@ html.light .os-shell,
   --color-os-nav:          #eef1f5;  /* sidebar + top bar — the recessed frame */
   --color-os-card:         #f3f6f9;  /* cards, menus — a cool step darker than the page */
   --color-os-card-hover:   #eaf3f8;  /* a wash toward the accent, not toward grey */
+  --color-os-band:         #1b2a47;  /* project band header: navy */
+  --color-os-on-band:      #ffffff;
+  --color-os-on-band-meta: rgba(255, 255, 255, 0.78);
+  --color-os-band-line:    rgba(255, 255, 255, 0.28);
+  --color-os-band-chip:    rgba(20, 24, 34, 0.5);
   --color-os-well:         #eaeff5;  /* inputs, nested rows */
   --color-os-container:    #ccd7e2;  /* borders, chips, active fill */
   --color-os-container-hi: #a9b9c9;  /* hover border */
@@ -1582,6 +1605,10 @@ html.os-shell > body::-webkit-scrollbar-track {
 .os-shell .os-form textarea:focus {
   outline: none;
   border-color: var(--color-os-accent);
+}
+.os-shell .os-form input[aria-invalid="true"],
+.os-shell .os-form textarea[aria-invalid="true"] {
+  border-color: var(--color-destructive);
 }
 .os-shell .os-form input::placeholder,
 .os-shell .os-form textarea::placeholder {
@@ -2344,4 +2371,80 @@ html:root .font-heading.text-\[32px\] {
   font-size: 18px;
   font-weight: 700;
   line-height: 1;
+}
+
+/* Cover art (project and hub covers). Illustration, not chrome: the same value in light and
+   dark. Hues the brand palette already has (--color-accent-pink, -coral-light,
+   --color-navy, -teal-light) are used from there, not repeated here. */
+:root {
+  --art-coral:    #d45f6a;
+  --art-apricot:  #f1c885;
+  --art-butter:   #fcf3c2;
+  --art-sage:     #7ab39a;
+  --art-teal:     #5fb8b4;
+  --art-orchid:   #bd64a8;
+  --art-mist:     #d3dae0;
+  --art-ground-lilac: #f3effa;
+  --art-ground-mint:  #e8f4f1;
+  --art-ground-blush: #fbeef2;
+  --art-ground-sky:   #e9f2fb;
+  --art-ground-peach: #fff1e6;
+  --art-ground-sage:  #eef6ea;
+  --art-ink:      #1b2a47;
+  --art-charcoal: #1c1f24;
+  --art-plum:     #3b2a4f;
+  --art-forest:   #1f3b34;
+  --art-wine:     #4a2430;
+  --art-slate:    #2d3948;
+  --art-navy:     #214b76;
+  --os-on-art-ink:        #ffffff;
+  --os-on-art-line:       rgba(255, 255, 255, 0.4);
+  --os-on-art-chip:       rgba(20, 24, 34, 0.5);
+  --os-on-art-chip-hover: rgba(20, 24, 34, 0.72);
+}
+
+@keyframes opp-block-drop {
+  0% { transform: translateY(-90%); animation-timing-function: steps(1, end); }
+  25% { transform: translateY(-60%); animation-timing-function: steps(1, end); }
+  50% { transform: translateY(-30%); animation-timing-function: steps(1, end); }
+  75% { transform: translateY(0) scale(1.2, 0.75); animation-timing-function: ease-out; }
+  100% { transform: translateY(0) scale(1, 1); }
+}
+
+.opp-block-drop {
+  transform-origin: 50% 100%;
+  animation: opp-block-drop 360ms 1 both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .opp-block-drop { animation: none; }
+}
+
+/* Guest booking pages sit outside the member shell. The host panel keeps brand navy in
+   both schemes; dark mode swaps the page to a night-navy ground (Paper G1d-G3d). */
+.guest-page {
+  --color-navy: #1E5779;
+  --color-dark-blue: #1E5779;
+  color-scheme: light;
+}
+
+html.dark .guest-page {
+  --color-guest-bg:         #0d1a23;
+  --color-guest-ink:        #eef3f6;
+  --color-guest-link:       #80d5cd;
+  --color-guest-pick:       #80d5cd;
+  --color-guest-on-pick:    #082330;
+  --color-guest-open:       rgb(128 213 205 / 16%);
+  --color-guest-open-hover: rgb(128 213 205 / 26%);
+  --color-guest-open-ink:   #80d5cd;
+  --color-os-fg:            #eef3f6;
+  --color-os-grey:          #a7b6c1;
+  --color-os-muted:         #7d8e9c;
+  --color-os-card:          #16283a;
+  --color-os-well:          #1f3240;
+  --color-os-container:     #2a3f4d;
+  --color-os-container-hi:  #3d5566;
+  --color-brand-off:        #16283a;
+  --color-border:           #2a3f4d;
+  color-scheme: dark;
 }

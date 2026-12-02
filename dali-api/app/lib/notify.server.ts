@@ -27,8 +27,15 @@ import {
 import { notificationSettingsPath } from "~/lib/notification-audience";
 import {
   isNotificationCopyKey,
+  notificationCopyDef,
   type NotificationCopyKey,
 } from "~/email/lib/notification-copy";
+import type {
+  MemberEmailDetail,
+  MemberEmailLink,
+  MemberEmailQuote,
+} from "~/email/lib/member-email";
+import { interpolateVars } from "~/lib/template-variables";
 import {
   renderNotificationCopy,
   resolveNotificationCopy,
@@ -52,6 +59,10 @@ export type NotifyMessage = {
   bodyHtml?: string | null; // sanitized rich HTML for the email channel only
   link?: string | null; // app-relative; email/Slack renderers absolutize
   linkLabel?: string | null; // overrides the email CTA button label
+  // Email-only blocks of the member frame; each renders only when set.
+  details?: readonly MemberEmailDetail[] | null;
+  quote?: MemberEmailQuote | null;
+  secondaryLink?: MemberEmailLink | null;
   isTodo?: boolean;
   dueAt?: Date | null;
   formId?: string | null;
@@ -136,6 +147,7 @@ export async function notify(args: {
       select: {
         id: true,
         firstName: true,
+        email: true,
         daliEmail: true,
         dartmouthEmail: true,
         personalEmail: true,
@@ -228,6 +240,26 @@ export async function notify(args: {
   // to the Notification row.
   const bodyHtmlFor = (r: NotifyRecipient) => r.bodyHtml ?? args.message.bodyHtml ?? null;
   const linkLabelFor = (r: NotifyRecipient) => r.linkLabel ?? args.message.linkLabel ?? null;
+  const frameBlocksFor = (r: NotifyRecipient) => {
+    const key = copyKeyFor(r);
+    const copyDef = key ? notificationCopyDef(key) : null;
+    const vars = { ...(args.message.vars ?? {}), ...(r.vars ?? {}) };
+    const fill = (text: string) => interpolateVars(text, vars);
+    return {
+      details:
+        r.details ??
+        args.message.details ??
+        copyDef?.details?.map((d) => ({ label: d.label, value: fill(d.value) })) ??
+        null,
+      quote:
+        r.quote ??
+        args.message.quote ??
+        (copyDef?.quote
+          ? { ...copyDef.quote, text: fill(copyDef.quote.text), by: copyDef.quote.by && fill(copyDef.quote.by) }
+          : null),
+      secondaryLink: r.secondaryLink ?? args.message.secondaryLink ?? null,
+    };
+  };
   const ccDartmouthFor = (r: NotifyRecipient) => r.ccDartmouth ?? args.message.ccDartmouth ?? false;
   const dedupKeyFor = (r: NotifyRecipient) => r.dedupKey ?? args.message.dedupKey ?? null;
   // The title is always the email subject; for announcements that carry a body
@@ -355,14 +387,15 @@ export async function notify(args: {
   let emailed = 0;
   for (const r of resolved.filter((x) => x.instantEmail)) {
     if (dedupedInApp.has(r.user.id)) continue;
-    // Same chain as education's recipientEmail(): the netId fallback only fires
-    // for portal students (members always have daliEmail). ccDartmouth delivers
+    // User.email is the address the member chose to be reached at; the rest is
+    // education's recipientEmail() chain, whose netId fallback only fires for portal students. ccDartmouth delivers
     // to both work addresses in one comma-joined To:.
     const dartmouth =
       r.user.dartmouthEmail ?? (r.user.netId ? `${r.user.netId}@dartmouth.edu` : null);
     const to = ccDartmouthFor(r.recipient)
       ? Array.from(new Set([r.user.daliEmail, dartmouth].filter(Boolean))).join(", ") || null
-      : (r.user.daliEmail ??
+      : (r.user.email ??
+        r.user.daliEmail ??
         r.user.dartmouthEmail ??
         r.user.personalEmail ??
         (r.user.netId ? `${r.user.netId}@dartmouth.edu` : null));
@@ -370,13 +403,15 @@ export async function notify(args: {
     const m = merged(r.recipient);
     const bodyHtml = bodyHtmlFor(r.recipient);
     const key = dedupKeyFor(r.recipient);
+    const { secondaryLink, ...frameBlocks } = frameBlocksFor(r.recipient);
     const rendered = await renderMemberEmail({
-      firstName: r.user.firstName,
       title: m.title,
       body: m.body,
       bodyHtml,
       link: absoluteLink(m.link),
       linkLabel: linkLabelFor(r.recipient),
+      ...frameBlocks,
+      secondaryLink: secondaryLink && { ...secondaryLink, href: absoluteLink(secondaryLink.href) ?? secondaryLink.href },
       titleInBody: !(isAnnouncement && (bodyHtml || m.body)),
       settingsPath: notificationSettingsPath(r.audience),
     });

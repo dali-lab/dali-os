@@ -134,7 +134,7 @@ export function buildMockMentorship(): { grid: MentorGridResult; termForms: Term
       if (x.menteeForm) forms.mentee.responses[x.id] = menteeResponse(name);
       const cells: GridCell[] = [...x.weeks].map((ch, i) => {
         const week = i + 1;
-        const base = { week, weekOfIso: new Date(Date.UTC(2026, 8, 7 + i * 7)).toISOString(), canCreate: false };
+        const base = { week, weekOfIso: new Date(Date.UTC(2026, 8, 7 + i * 7)).toISOString(), due: ch !== "f", canCreate: false };
         if (ch === "f") return { ...base, state: "future", noteId: null, vibe: null };
         if (ch === "m") return { ...base, state: "missing", noteId: null, vibe: null };
         return { ...base, state: "submitted", noteId: `mock-${x.id}-${week}`, vibe: VIBE_BY_CHAR[ch] ?? null };

@@ -4,15 +4,28 @@ import { requireAuth, requireProjectEditAccess } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { fullName } from "~/lib/display";
 import { USER_NAME_SELECT } from "~/lib/prisma-shapes";
-import { currentTerm, getUserRoles, isCore } from "~/lib/roles";
-import { isFeatureEnabled } from "~/lib/feature-flags.server";
-import { listActiveCoreMembers } from "~/lib/core-members.server";
+import { isCore } from "~/lib/roles";
+import { resolveProjectTeam } from "../lib/project-team.server";
 import { getCoreBoardProject } from "~/projects/lib/core-board.server";
-import { assignableAssignments } from "../lib/task-board";
+import { getEducationBoardProject, isCurrentTermInstructor } from "~/projects/lib/education-board.server";
+import { isProductTrackingOn } from "~/projects/lib/task-sprint.server";
+import { loadComposerBoardOptions } from "~/projects/lib/task-composer-options.server";
 
-// GET /api/task-options — active projects the caller can add tasks to.
-// GET /api/task-options?projectId= — that project's assignable team.
-// Both feed the doc editor's /task composer and task block.
+export type TaskOptionProject = {
+  id: string;
+  name: string;
+  kind: "Standard" | "CoreBoard" | "EducationBoard";
+  section: "lab" | "yours" | "all";
+};
+
+export const CORE_BOARD_NAME = "Core taskboard";
+export const EDUCATION_BOARD_NAME = "Education taskboard";
+
+// GET /api/task-options — the boards and projects the caller can add tasks to,
+//   each tagged with a section (lab boards, the caller's projects, the rest).
+// GET /api/task-options?projectId= — that board's assignable team, plus what the
+//   composer needs to default its fields: sprint, suggested deadline, stories
+//   or offerings. Both feed the doc editor's /task composer and task block.
 export async function loader({ request }: Route.LoaderArgs) {
   const preflight = handlePreflight(request);
   if (preflight) return preflight;
@@ -21,36 +34,26 @@ export async function loader({ request }: Route.LoaderArgs) {
   if (projectId) {
     const gate = await requireProjectEditAccess(request, projectId);
     if (!gate.ok) return gate.response;
-    const project = await prisma.project.findUnique({ where: { id: projectId }, select: { kind: true } });
-    if (project?.kind === "CoreBoard") {
-      return withCors(request, Response.json({ members: await listActiveCoreMembers(request) }));
-    }
-    const [term, assignments] = await Promise.all([
-      currentTerm(request),
-      prisma.projectAssignment.findMany({
-        where: { projectId },
-        select: {
-          termId: true,
-          term: { select: { sortKey: true } },
-          user: { select: USER_NAME_SELECT },
-        },
-      }),
-    ]);
-    const names = new Map<string, string>();
-    for (const a of assignableAssignments(assignments, term?.id ?? null)) {
-      names.set(a.user.id, fullName(a.user));
-    }
-    const members = [...names.entries()]
-      .map(([userId, name]) => ({ userId, name }))
+    const team = await resolveProjectTeam(projectId, { request });
+    const users = team.memberIds.size
+      ? await prisma.user.findMany({
+          where: { id: { in: [...team.memberIds] } },
+          select: USER_NAME_SELECT,
+        })
+      : [];
+    const members = users
+      .map((u) => ({ userId: u.id, name: fullName(u), domainId: team.domainByUserId?.get(u.id) ?? null }))
       .sort((a, b) => a.name.localeCompare(b.name));
-    return withCors(request, Response.json({ members }));
+    const board = await loadComposerBoardOptions(projectId, team.kind, request);
+    return withCors(request, Response.json({ members, viewerId: gate.auth.user.sub, ...board }));
   }
 
   const auth = await requireAuth(request);
   if (!auth.ok) return auth.response;
   const userId = auth.user.sub;
   const core = await isCore(userId);
-  const [projects, coreBoard] = await Promise.all([
+  const instructor = !core && (await isCurrentTermInstructor(userId, request)) && (await isProductTrackingOn(userId, request));
+  const [projects, coreBoard, educationBoard] = await Promise.all([
     prisma.project.findMany({
       where: {
         status: "Active",
@@ -60,9 +63,31 @@ export async function loader({ request }: Route.LoaderArgs) {
       orderBy: { name: "asc" },
       select: { id: true, name: true },
     }),
-    core && (await isFeatureEnabled("core-taskboard", userId, await getUserRoles(userId, request)))
-      ? getCoreBoardProject()
-      : null,
+    core ? getCoreBoardProject() : null,
+    core || instructor ? getEducationBoardProject() : null,
   ]);
-  return withCors(request, Response.json({ projects: coreBoard ? [coreBoard, ...projects] : projects }));
+  const yours = core
+    ? new Set(
+        (
+          await prisma.project.findMany({
+            where: { status: "Active", kind: "Standard", assignments: { some: { userId } } },
+            select: { id: true },
+          })
+        ).map((p) => p.id),
+      )
+    : new Set(projects.map((p) => p.id));
+
+  const options: TaskOptionProject[] = [
+    ...(coreBoard ? [{ id: coreBoard.id, name: CORE_BOARD_NAME, kind: "CoreBoard" as const, section: "lab" as const }] : []),
+    ...(educationBoard
+      ? [{ id: educationBoard.id, name: EDUCATION_BOARD_NAME, kind: "EducationBoard" as const, section: "lab" as const }]
+      : []),
+    ...projects.map((p) => ({
+      id: p.id,
+      name: p.name,
+      kind: "Standard" as const,
+      section: yours.has(p.id) ? ("yours" as const) : ("all" as const),
+    })),
+  ];
+  return withCors(request, Response.json({ projects: options }));
 }

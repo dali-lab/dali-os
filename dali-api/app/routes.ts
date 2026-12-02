@@ -8,6 +8,9 @@ export default [
     route("profile", "routes/profile.tsx"),
     route("onboarding", "routes/onboarding.tsx"),
     route("calendar", "calendar/routes/calendar.tsx"),
+    route("calendar/booking-links", "booking/routes/calendar.booking-links.tsx"),
+    route("calendar/booking-links/new", "booking/routes/calendar.booking-links.new.tsx"),
+    route("calendar/booking-links/:id", "booking/routes/calendar.booking-links.$id.tsx"),
     route("email", "email/routes/email.tsx"),
     // One meeting surface: details, note link, and attendance (roster + self
     // check-in QR + wallet scan) in one place.
@@ -22,6 +25,8 @@ export default [
     // Lab-wide attendance: every meeting/event the viewer is invited to, with its
     // roster. Lives under General; replaced the retired Core-only overview.
     route("attendance", "routes/attendance.tsx"),
+    route("expenses", "expenses/routes/expenses.tsx"),
+    route("paperwork", "paperwork/routes/paperwork.tsx"),
     // Document signing: the member "documents to sign" inbox + per-agreement
     // fill/sign page. The app gate (layout loader) redirects here when a
     // required agreement is unsigned.
@@ -63,7 +68,7 @@ export default [
     route("hiring/drive-folders", "hiring/routes/hiring.drive-folders.tsx"),
     route("hiring/rubrics/:id", "hiring/routes/rubrics.$id.tsx"),
     route("hiring/confidentiality-agreements/:id", "hiring/routes/confidentiality-agreements.$id.tsx"),
-    route("hiring/cycles/:cycleId/confidentiality", "hiring/routes/cycles.$cycleId.confidentiality.tsx"),
+    route("hiring/cycles/:cycleId/confidentiality", "signing/routes/hiring.cycles.$cycleId.confidentiality.tsx"),
     route("hiring/interviews/:interviewId", "hiring/routes/interviews.$interviewId.tsx"),
 
     // Admin: an Overview plus one section per tool family, each with its tools
@@ -127,13 +132,17 @@ export default [
     // Partner CRM — the internal partner pipeline (board, directory, org and
     // application records), Core-only. The external portal at /partner/*
     // (singular) is a separate surface and does not move.
-    route("core/partners", "partners/routes/core.partners.tsx"),
-    route("core/partners/renewals", "partners/routes/core.partners.renewals.tsx"),
-    route("core/partners/planning", "partners/routes/core.partners.planning.tsx"),
-    route("core/partners/directory", "partners/routes/core.partners.directory.tsx"),
-    route("core/partners/referrals", "partners/routes/core.partners.referrals.tsx"),
+    layout("partners/routes/partners-crm-layout.tsx", [
+      route("core/partners", "partners/routes/core.partners.tsx"),
+      route("core/partners/renewals", "partners/routes/core.partners.renewals.tsx"),
+      route("core/partners/planning", "partners/routes/core.partners.planning.tsx"),
+      route("core/partners/directory", "partners/routes/core.partners.directory.tsx"),
+      route("core/partners/referrals", "partners/routes/core.partners.referrals.tsx"),
+      route("core/partners/reports", "partners/routes/core.partners.reports.tsx"),
+    ]),
+    route("core/alumni", "alumni/routes/core.alumni.tsx"),
+    route("core/expenses", "expenses/routes/core.expenses.tsx"),
     route("core/partners/referrals/:id", "partners/routes/core.partners.referrals.$id.tsx"),
-    route("core/partners/reports", "partners/routes/core.partners.reports.tsx"),
     route("core/partners/settings", "partners/routes/core.partners.settings.tsx"),
     // Literal segments above the param routes (repo route-ordering convention).
     route("core/partners/applications/:id", "partners/routes/core.partners.applications.$id.tsx"),
@@ -143,6 +152,7 @@ export default [
     // Projects. The bare /projects route is the area hub (the project list).
     route("projects", "projects/routes/projects.hub.tsx"),
     route("projects/:id", "projects/routes/projects.$id.tsx"),
+    route("projects/:id/showcase", "projects/routes/projects.$id.showcase.tsx"),
     route(
       "projects/:id/partner-view",
       "projects/routes/projects.$id.partner-view.tsx",
@@ -152,15 +162,20 @@ export default [
       "projects/routes/projects.$id.public-view.tsx",
     ),
 
-    // Resources — a curated front page of member blog posts (Community ▸ Blogs).
-    route("resources", "routes/resources.tsx", [
-      index("routes/resources._index.tsx"),
-      route("blog/:postId", "routes/resources.blog.$postId.tsx"),
+    // Stories: a curated front page of member blog posts (Community).
+    route("stories", "routes/stories.tsx", [
+      index("routes/stories._index.tsx"),
+      route(":postId", "routes/stories.$postId.tsx"),
     ]),
-    // The writing page sits outside the Resources layout: no masthead or
-    // bookmark tabs, just the post and its settings.
-    route("resources/write/:postId", "routes/resources.write.$postId.tsx"),
-    route("api/resources/blog-posts", "routes/api.resources.blog-posts.ts"),
+    // The writing page sits outside the Stories layout: no masthead, just the
+    // post and its settings.
+    route("stories/write/:postId", "routes/stories.write.$postId.tsx"),
+    route("api/blog-posts", "routes/api.blog-posts.ts"),
+    // Resources: a card per domain, each a blank page its leads lay out
+    // with the editor's "/" blocks.
+    route("resources", "routes/resources.tsx"),
+    route("resources/:pageId", "routes/resources-layout.tsx", [index("routes/resources.$pageId.tsx")]),
+    route("api/link-preview", "routes/api.link-preview.ts"),
     // DALI OS feedback: the feature request feed the shell's feedback button posts to.
     route("feedback", "routes/feedback.tsx"),
 
@@ -210,6 +225,7 @@ export default [
     // Community: map of where alumni are based (members + alumni).
     route("community", "members/routes/community.tsx"),
     route("community/events/:id/calendar.ics", "members/routes/community.events.$id.calendar.ts"),
+    route("currently", "routes/currently.tsx"),
     // Community: the alumni map lives here in the sidebar, alongside these.
     route("community/opportunities", "community/routes/community.opportunities.tsx"),
     route("community/gallery", "community/routes/community.gallery.tsx"),
@@ -244,6 +260,7 @@ export default [
     // Before education/:offeringId so the literal path isn't read as an offering id.
     route("education/certificate-templates", "education/routes/education.certificate-templates.tsx"),
     route("education/certificate-templates/:templateId", "education/routes/education.certificate-templates.$templateId.tsx"),
+    route("education/taskboard", "education/routes/education.taskboard.tsx"),
     route("education/:offeringId", "education/routes/education.$offeringId.tsx"),
     route("education/:offeringId/apply", "education/routes/education.$offeringId.apply.tsx"),
     route("education/:offeringId/hub", "education/routes/education.$offeringId.hub.tsx"),
@@ -334,10 +351,12 @@ export default [
     route("partner", "partners/routes/partner.home.tsx"),
     route("partner/apply", "partners/routes/partner.apply.tsx"),
     route("partner/applications/:id", "partners/routes/partner.applications.$id.tsx"),
+    route("partner/applications/:id/sow", "partners/routes/partner.applications.$id.sow.tsx"),
     route(
       "partner/applications/:id/sign-contract",
       "partners/routes/partner.applications.$id.sign-contract.tsx",
     ),
+    route("partner/documents", "partners/routes/partner.documents.tsx"),
     route("partner/settings", "partners/routes/partner.settings.tsx"),
     route("partner/projects/:id", "partners/routes/partner.projects.$id.tsx"),
     route("partner/projects/:id/pages/:pageId", "partners/routes/partner.projects.$id.pages.$pageId.tsx"),
@@ -357,6 +376,24 @@ export default [
   route("forms/fill/:token", "routes/forms.fill.$token.tsx"),
   route("api/forms/fill/:token", "routes/api.forms.fill.$token.ts"),
   route("api/forms/fill/:token/upload", "routes/api.forms.fill.$token.upload.ts"),
+
+  route("book/manage/:token", "booking/routes/book.manage.$token.tsx"),
+  route("book/:handle", "booking/routes/book.$handle.tsx"),
+  route("book/:handle/:slug", "booking/routes/book.$handle.$slug.tsx"),
+  route("book/:handle/:slug/:image", "booking/routes/book.$handle.$slug.$image.ts"),
+  route("api/booking-links", "booking/routes/api.booking-links.ts"),
+  route("api/booking-links/bookings", "booking/routes/api.booking-links.bookings.ts"),
+  route("api/booking-links/bookings/:bookingId/cancel", "booking/routes/api.booking-links.bookings.$bookingId.cancel.ts"),
+  route("api/booking-links/:id", "booking/routes/api.booking-links.$id.ts"),
+  route("api/booking-links/:id/actions", "booking/routes/api.booking-links.$id.actions.ts"),
+  route("api/book/manage/:token", "booking/routes/api.book.manage.$token.ts"),
+  route("api/book/manage/:token/slots", "booking/routes/api.book.manage.$token.slots.ts"),
+  route("api/book/:handle", "booking/routes/api.book.$handle.ts"),
+  route("api/book/:handle/:slug", "booking/routes/api.book.$handle.$slug.ts"),
+  route("api/book/:handle/:slug/slots", "booking/routes/api.book.$handle.$slug.slots.ts"),
+  route("api/book/:handle/:slug/hold", "booking/routes/api.book.$handle.$slug.hold.ts"),
+  route("api/book/:handle/:slug/verify", "booking/routes/api.book.$handle.$slug.verify.ts"),
+  route("api/book/:handle/:slug/resend", "booking/routes/api.book.$handle.$slug.resend.ts"),
 
   // Education certificates (no layout — portal users open these too; the PDF
   // is a resource route that streams a bare body).
@@ -385,6 +422,13 @@ export default [
   // Public, shareable desktop download page (OS auto-detect). Not linked from
   // anywhere yet — reachable by direct URL.
   route("download", "routes/download.tsx"),
+
+  // Alumni onboarding game (no layout — full-screen pixel lab). Flag-gated
+  // in each loader; see specs via app/components/alumni-game/.
+  route("alumni/welcome", "routes/alumni.welcome.tsx"),
+  route("alumni/lab", "routes/alumni.lab.tsx"),
+  route("alumni/onboarding", "routes/alumni.onboarding.tsx"),
+  route("alumni/invite/:token", "routes/alumni.invite.$token.tsx"),
 
   // Login / signup / onboarding (no layout)
   route("login", "routes/login.tsx"),
@@ -417,6 +461,10 @@ export default [
   route("api/mobile/notes/:id", "routes/api.mobile.notes.$id.ts"),
   route("api/mobile/webview", "routes/api.mobile.webview.ts"),
   route("api/mobile/people", "routes/api.mobile.people.ts"),
+  route("api/mobile/expenses/options", "routes/api.mobile.expenses.options.ts"),
+  route("api/mobile/expenses/uploads", "routes/api.mobile.expenses.uploads.ts"),
+  route("api/mobile/expenses", "routes/api.mobile.expenses.ts"),
+  route("api/mobile/expenses/:id", "routes/api.mobile.expenses.$id.ts"),
 
   // OAuth endpoints (no layout)
   route("oauth/authorize", "routes/oauth.authorize.ts"),
@@ -458,6 +506,10 @@ export default [
   route("api/landing/tunnel-scores", "routes/api.landing.tunnel-scores.ts"),
   // High scores for the runner game on the error screens.
   route("api/dino-scores", "routes/api.dino-scores.ts"),
+  // Alumni onboarding game: pixel avatar save + Tim's profile quest chat.
+  route("api/alumni-game/avatar", "routes/api.alumni-game.avatar.ts"),
+  route("api/alumni-game/quest", "routes/api.alumni-game.quest.ts"),
+  route("api/alumni-game/presence", "routes/api.alumni-game.presence.ts"),
 
   // Activities (specs/archive/activities.md): the time-boxed "mode" layer — the
   // onboarding scavenger hunt is mechanic #1. This endpoint feeds the shell's
@@ -482,6 +534,8 @@ export default [
   route("api/tour/complete", "routes/api.tour.complete.ts"),
   route("api/timezone/update", "routes/api.timezone.update.ts"),
   route("api/feedback/posts", "routes/api.feedback.posts.ts"),
+  route("api/opportunities/posts", "community/routes/api.opportunities.posts.ts"),
+  route("api/opportunities/resolve-link", "community/routes/api.opportunities.resolve-link.ts"),
   route("api/custom-emoji", "routes/api.custom-emoji.ts"),
   route("api/release-notes", "routes/api.release-notes.ts"),
   route("api/announcements/sent", "routes/api.announcements.sent.ts"),
@@ -499,6 +553,8 @@ export default [
   // or admin session; the in-process 60s interval is the primary driver).
   route("api/jobs/:name", "admin/routes/api.jobs.$name.ts"),
   route("api/admin/attention", "admin/routes/api.admin.attention.ts"),
+  route("api/paperwork/count", "paperwork/routes/api.paperwork.count.ts"),
+  route("api/expenses/review-count", "expenses/routes/api.expenses.review-count.ts"),
   route("api/feature-flags/:key", "admin/routes/api.feature-flags.$key.ts"),
   route("api/infra/action", "admin/routes/api.infra.action.ts"),
   route("api/infra/config", "admin/routes/api.infra.config.ts"),
@@ -521,7 +577,15 @@ export default [
   route("api/public/media", "public-api/routes/api.public.media.ts"),
   route("api/public/blogs", "public-api/routes/api.public.blogs.ts"),
   route("api/public/blogs/:id", "public-api/routes/api.public.blogs.$id.ts"),
+  // The one write: the website's support plan finder asks to email partners@.
+  route(
+    "api/public/partner-meeting-requests",
+    "public-api/routes/api.public.partner-meeting-requests.ts",
+  ),
 
+  route("expenses/upload", "expenses/routes/expenses.upload.ts"),
+  route("expenses/export", "expenses/routes/expenses.export.ts"),
+  route("expenses/receipts/:receiptId", "expenses/routes/expenses.receipt.ts"),
   route("api/attendance/feed", "routes/api.attendance.feed.ts"),
 
   // Scheduled meetings
@@ -548,6 +612,8 @@ export default [
   route("api/rooms/:id/bookings", "rooms/routes/api.rooms.$id.bookings.ts"),
   route("api/room-bookings/:id", "rooms/routes/api.room-bookings.$id.ts"),
   route("api/room-bookings/:id/cancel", "rooms/routes/api.room-bookings.$id.cancel.ts"),
+  route("api/alumni-roster", "alumni/routes/api.alumni-roster.ts"),
+  route("api/alumni-outreach", "alumni/routes/api.alumni-outreach.ts"),
   route("api/room-display/activate", "rooms/routes/api.room-display.activate.ts"),
   route("api/room-display/schedule", "rooms/routes/api.room-display.schedule.ts"),
   route("api/room-display/book", "rooms/routes/api.room-display.book.ts"),
@@ -620,8 +686,10 @@ export default [
   ),
 
   // Project task board
+  route("api/new-task/projects", "projects/routes/api.new-task.projects.ts"),
   route("api/projects/:id", "projects/routes/api.projects.$id.ts"),
   route("api/projects/:id/tasks", "projects/routes/api.projects.$id.tasks.ts"),
+  route("api/projects/:id/tasks/bulk", "projects/routes/api.projects.$id.tasks.bulk.ts"),
   route(
     "api/projects/:id/tasks/archive",
     "projects/routes/api.projects.$id.tasks.archive.ts",
@@ -643,7 +711,11 @@ export default [
     "projects/routes/api.epics.$id.description-doc.ts",
   ),
   route("api/epics/:id/stories", "projects/routes/api.epics.$id.stories.ts"),
+  route("api/stories/:id/checklist", "projects/routes/api.stories.$id.checklist.ts"),
+  route("api/stories/:id/comments", "projects/routes/api.stories.$id.comments.ts"),
   route("api/stories/:id", "projects/routes/api.stories.$id.ts"),
+  route("api/story-comments/:id", "projects/routes/api.story-comments.$id.ts"),
+  route("api/projects/:id/sprint-settings", "projects/routes/api.projects.$id.sprint-settings.ts"),
 
   // Project documents (collab Pages scoped to the project)
   route("api/projects/:id/documents", "projects/routes/api.projects.$id.documents.ts"),
@@ -803,7 +875,7 @@ export default [
   route("api/hiring/cycles/:cycleId/delibs", "hiring/routes/api.cycles.$cycleId.delibs.ts"),
   route("api/hiring/cycles/:cycleId/delibs/events", "hiring/routes/api.cycles.$cycleId.delibs.events.ts"),
   route("api/hiring/cycles/:cycleId/domains/:domainId/auto-assign", "hiring/routes/api.cycles.$cycleId.domains.$domainId.auto-assign.ts"),
-  route("api/hiring/cycles/:cycleId/confidentiality/sign", "hiring/routes/api.cycles.$cycleId.confidentiality.sign.ts"),
+  route("api/hiring/cycles/:cycleId/confidentiality/sign", "signing/routes/api.hiring.cycles.$cycleId.confidentiality.sign.ts"),
 
   // Application events (help hours, socials, info sessions).
   route("api/hiring/cycles/:cycleId/events", "hiring/routes/api.cycles.$cycleId.events.ts"),
@@ -830,6 +902,7 @@ export default [
 
   route("api/hiring/decisions/:id/finalize", "hiring/routes/api.decisions.$id.finalize.ts"),
   route("api/hiring/decisions/:id/release", "hiring/routes/api.decisions.$id.release.ts"),
+  route("api/hiring/decisions/:id/start-term", "hiring/routes/api.decisions.$id.start-term.ts"),
 
   route("api/hiring/waitlist", "hiring/routes/api.waitlist.ts"),
   route("api/hiring/waitlist/reorder", "hiring/routes/api.waitlist.reorder.ts"),
@@ -886,6 +959,7 @@ export default [
   // Mentorship API — weekly notes, templates, mentor↔mentee pairs.
   route("api/mentorship/notes", "mentorship/routes/api.mentorship.notes.ts"),
   route("api/mentorship/notes/:id", "mentorship/routes/api.mentorship.notes.$id.ts"),
+  route("api/mentorship/count", "mentorship/routes/api.mentorship.count.ts"),
   route("api/mentorship/nudge", "mentorship/routes/api.mentorship.nudge.ts"),
   route("api/mentorship/templates", "mentorship/routes/api.mentorship.templates.ts"),
   route("api/mentorship/templates/:id", "mentorship/routes/api.mentorship.templates.$id.ts"),
@@ -896,9 +970,6 @@ export default [
   // (ANTHROPIC_API_KEY, or DARTMOUTH_CHAT_API_KEY for the Dartmouth Chat gateway).
   route("api/ai/doc", "routes/api.ai.doc.ts"),
   route("api/ask", "routes/api.ask.ts"),
-  // AI project TL;DR — cached work-status summary for the Progress-tab status
-  // bar. Same provider gating as api/ai/doc, plus the `project-tldr-ai` flag.
-  route("api/ai/project-tldr", "routes/api.ai.project-tldr.ts"),
   // Email tab AI tools (draft, rephrase, proofread, translate, search).
   route("api/ai/email", "routes/api.ai.email.ts"),
   route("api/email/contacts", "routes/api.email.contacts.ts"),
@@ -907,6 +978,7 @@ export default [
   route("api/email/attachment", "routes/api.email.attachment.ts"),
   // Core/Admin member search — manual applicant-email link in the Email tab.
   route("api/users/search", "routes/api.users.search.ts"),
+  route("api/places/search", "routes/api.places.search.ts"),
 
   // BetterAuth catch-all: all /api/auth/* requests (sign-in, sign-up, session,
   // callback, etc.) are forwarded to the BetterAuth handler. Phase 0 scaffolding

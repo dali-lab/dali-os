@@ -20,6 +20,10 @@ export type CardTask = {
   assignee: { name: string } | null;
   assignees: { id: string; name: string }[];
   projectName: string;
+  projectId?: string;
+  projectKind?: string;
+  sprintNumber?: number | null;
+  offeringName?: string | null;
   dueAt: string | null;
 };
 

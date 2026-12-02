@@ -24,7 +24,7 @@ vi.mock("~/lib/groups.server", () => ({ listVisibleGroupIdsForUser: vi.fn() }));
 
 import { listVisibleGroupIdsForUser } from "~/lib/groups.server";
 import { requireFeedbackViewer } from "../feedback.server";
-import { requireResourcesViewer } from "../resources.server";
+import { requireStoriesViewer } from "../stories.server";
 import { requireReleaseNoteViewer } from "../release-notes.server";
 import { requireCommunityViewer } from "~/community/lib/community.server";
 import { requireJourneyViewer } from "~/journeys/lib/journeys.server";
@@ -32,7 +32,7 @@ import { requireJourneyViewer } from "~/journeys/lib/journeys.server";
 const user = { sub: "u1", email: "ada@example.edu", firstName: "Ada", lastName: "L" };
 const req = new Request("http://localhost/x");
 const roles = (over: Record<string, boolean> = {}) => ({
-  isLabMember: true,
+  isLabMemberOrAlum: true,
   isCore: false,
   isDomainLead: false,
   isAlumni: false,
@@ -41,7 +41,7 @@ const roles = (over: Record<string, boolean> = {}) => ({
 
 const gates: [string, (r: Request) => Promise<unknown>][] = [
   ["feedback", requireFeedbackViewer],
-  ["resources", requireResourcesViewer],
+  ["stories", requireStoriesViewer],
   ["release notes", requireReleaseNoteViewer],
   ["community", requireCommunityViewer],
   ["journeys", requireJourneyViewer],

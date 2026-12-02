@@ -40,7 +40,7 @@ const USER_PUBLIC_SELECT = {
   firstName: true,
   lastName: true,
   classYear: true,
-  major: true,
+  majors: true,
   photoUrl: true,
   linkedinUrl: true,
   projectAssignments: {
@@ -73,16 +73,16 @@ export async function listPublicTeam(): Promise<PublicTeamMember[]> {
   });
 
   return users.map((u) => {
-    // Domains worked, most-recent term first — the site prints the first as
-    // the headline role and the rest as secondary badges.
-    const byRecency = [...u.projectAssignments].sort(
-      (a, b) => b.term.sortKey - a.term.sortKey,
-    );
     const roles = [
       ...new Set(
-        byRecency
-          .filter((a) => a.domainId !== LEGACY_DOMAIN_ID)
-          .map((a) => a.domain.displayName),
+        [
+          ...u.projectAssignments
+            .filter((a) => a.domainId !== LEGACY_DOMAIN_ID)
+            .map((a) => ({ name: a.domain.displayName, sortKey: a.term.sortKey })),
+          ...u.coreAssignments.map((c) => ({ name: "Core", sortKey: c.term.sortKey })),
+        ]
+          .sort((a, b) => b.sortKey - a.sortKey)
+          .map((r) => r.name),
       ),
     ];
     const coreRoleNames = [
@@ -113,7 +113,7 @@ export async function listPublicTeam(): Promise<PublicTeamMember[]> {
       // DALI OS has only the assignment record, so the two collapse.
       hiredRoles: roles,
       year: u.classYear ? String(u.classYear) : "",
-      majorMinor: u.major ?? "",
+      majorMinor: u.majors.join(", "),
       currentRole,
       termsInDali,
       coreRoleNames,

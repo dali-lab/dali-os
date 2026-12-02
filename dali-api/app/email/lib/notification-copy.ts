@@ -20,6 +20,7 @@
 // Call sites pass variables already formatted — see the `notification` section of
 // app/lib/template-variables.ts for why.
 
+import type { MemberEmailDetail, MemberEmailQuote } from "~/email/lib/member-email";
 import type { EmailPurposeKey } from "~/lib/email-identities";
 import type { EventType } from "~/lib/notification-events";
 import type { TemplateVariableName } from "~/lib/template-variables";
@@ -36,6 +37,9 @@ export type NotificationCopyDef = {
   // announcements) — the caller's body passes through untouched.
   body?: string;
   linkLabel?: string;
+  // Email-only blocks; values may use the message's {{tokens}}.
+  details?: readonly MemberEmailDetail[];
+  quote?: MemberEmailQuote;
   // Sender identity. Defaults to General (the lab-notifications account) since
   // notify() mail goes to members; hiring-cycle messages set Hiring so they
   // arrive from applications@ like the rest of the cycle's mail.
@@ -99,6 +103,33 @@ export const NOTIFICATION_COPY = {
     variables: ["itemTitle"],
     subject: "Removed from meeting: {{itemTitle}}",
     body: "",
+  },
+  "booking.created": {
+    eventType: "booking.created",
+    label: "New booking",
+    description: "Sent to the host when someone books time through a booking link.",
+    variables: ["personName", "itemTitle", "itemDetail"],
+    subject: "{{personName}} booked {{itemTitle}}",
+    body: "{{itemDetail}}",
+    linkLabel: "Open in calendar",
+  },
+  "booking.rescheduled": {
+    eventType: "booking.rescheduled",
+    label: "Booking rescheduled",
+    description: "Sent to the host when a guest moves a booking to another time.",
+    variables: ["personName", "itemTitle", "itemDetail"],
+    subject: "{{personName}} rescheduled {{itemTitle}}",
+    body: "{{itemDetail}}",
+    linkLabel: "Open in calendar",
+  },
+  "booking.cancelled": {
+    eventType: "booking.cancelled",
+    label: "Booking cancelled",
+    description: "Sent to the host when a guest cancels a booking.",
+    variables: ["personName", "itemTitle", "itemDetail"],
+    subject: "{{personName}} cancelled {{itemTitle}}",
+    body: "{{itemDetail}}",
+    linkLabel: "Open in calendar",
   },
   "meeting.record_prompt": {
     eventType: "meeting.record_prompt",
@@ -181,6 +212,14 @@ export const NOTIFICATION_COPY = {
     variables: ["itemTitle", "when"],
     subject: "Task due tomorrow: {{itemTitle}}",
     body: "Due {{when}}.",
+  },
+  "alumni.outreach_no_reply": {
+    eventType: "alumni.outreach_no_reply",
+    label: "Alumni outreach with no reply",
+    description: "Sent to a card's owners when an alum hasn't replied 10 days after being emailed.",
+    variables: ["itemTitle", "contextName"],
+    subject: "{{itemTitle}} hasn't replied about {{contextName}} in 10 days.",
+    body: "The card is still marked Asked.",
   },
   "task.due_now": {
     eventType: "task.due_reminder",
@@ -415,6 +454,15 @@ export const NOTIFICATION_COPY = {
   },
 
   // ── People ───────────────────────────────────────────────────────────────
+  "alumni.history_correction": {
+    eventType: "alumni.history_correction",
+    label: "Alumni history correction",
+    description: "Sent to Core when an alum reports that their DALI projects or roles are wrong or missing.",
+    variables: ["itemTitle", "itemDetail"],
+    subject: "{{itemTitle}}",
+    body: "{{itemDetail}}",
+    linkLabel: "Open their profile",
+  },
   // Deliberately carries no personName: the invite is anonymous until accepted.
   "coffee_chat.invite": {
     eventType: "coffee_chat.invite",
@@ -497,6 +545,51 @@ export const NOTIFICATION_COPY = {
     subject: "{{personName}} is hosting an event near you",
     body: "{{itemDetail}}",
     linkLabel: "See event",
+  },
+  "opportunities.interest": {
+    eventType: "opportunities.interest",
+    label: "Interest in a job",
+    description: "Sent to whoever shared a job when someone says they're interested.",
+    variables: ["personName", "itemDetail"],
+    subject: "{{personName}} is interested in a job you shared",
+    body: "{{itemDetail}}",
+    linkLabel: "See their profile",
+  },
+  "opportunities.chat_offered": {
+    eventType: "opportunities.chat_offered",
+    label: "Coffee chat offered",
+    description: "Sent to whoever asked for a coffee chat when someone offers one. The email introduces the two of them.",
+    variables: ["personName", "itemDetail"],
+    subject: "{{personName}} offered to chat",
+    body: "{{itemDetail}}",
+    linkLabel: "Open the ask",
+  },
+  "opportunities.chat_ask_match": {
+    eventType: "opportunities.chat_ask_match",
+    label: "Coffee chat ask for you",
+    description: "Sent to opted-in people when someone asks to chat about a topic they listed.",
+    variables: ["personName", "itemDetail"],
+    subject: "{{personName}} wants to chat about something you know",
+    body: "{{itemDetail}}",
+    linkLabel: "Open the ask",
+  },
+  "opportunities.still_open": {
+    eventType: "opportunities.still_open",
+    label: "Is your job still open?",
+    description: "Sent a month after someone shares a job. The post closes if they don't answer.",
+    variables: ["itemDetail"],
+    subject: "Is this job still open?",
+    body: "{{itemDetail}}",
+    linkLabel: "Keep it open or close it",
+  },
+  "opportunities.referral_shipped": {
+    eventType: "opportunities.referral_shipped",
+    label: "Referral became a project",
+    description: "Sent to whoever referred a partner when that partner becomes a DALI project.",
+    variables: ["itemDetail"],
+    subject: "Your referral is now a DALI project",
+    body: "{{itemDetail}}",
+    linkLabel: "See the post",
   },
 
   // ── Onboarding ───────────────────────────────────────────────────────────
@@ -637,6 +730,70 @@ export const NOTIFICATION_COPY = {
     subject: "{{itemTitle}} signed the contract",
     body: "",
   },
+  "partner.sow_approved": {
+    eventType: "partner.sow_approved",
+    label: "Partner approved the statement of work",
+    description: "Sent to the PI when a partner approves the statement of work.",
+    variables: ["itemTitle"],
+    subject: "A partner approved the statement of work",
+    body: "{{itemTitle}}",
+  },
+  "partner.sow_shared": {
+    eventType: "partner.sow_shared",
+    label: "Statement of work shared",
+    description: "Sent to a partner's account when the DALI team shares a statement of work.",
+    variables: [],
+    subject: "Your statement of work is ready to review",
+    body: "Review it from your application and approve it when it looks right.",
+  },
+  "partner.contract_sent": {
+    eventType: "partner.contract_sent",
+    label: "Contract ready to sign",
+    description: "Sent to a partner's account when their contract is ready.",
+    variables: [],
+    subject: "Your contract is ready to sign",
+    body: "Review and sign it from your application.",
+  },
+  "partner.decision": {
+    eventType: "partner.decision",
+    label: "Decision on your project",
+    description: "Sent to a partner's account when the DALI team decides on their inquiry.",
+    variables: [],
+    subject: "An update on your project inquiry",
+    body: "Check your email for details.",
+  },
+  "partner.more_info_requested": {
+    eventType: "partner.more_info_requested",
+    label: "More information requested",
+    description: "Sent to a partner's account when the DALI team asks for more information.",
+    variables: [],
+    subject: "The DALI team has questions about your project",
+    body: "Check your email for what the team needs to move forward.",
+  },
+  "partner.meeting_request_accepted": {
+    eventType: "partner.meeting_request_accepted",
+    label: "Meeting request accepted",
+    description: "Sent to a partner's account when their meeting request is accepted.",
+    variables: [],
+    subject: "Your meeting request was accepted",
+    body: "The meeting is on your calendar. Check your email for the invite.",
+  },
+  "partner.meeting_request_declined": {
+    eventType: "partner.meeting_request_declined",
+    label: "Meeting request declined",
+    description: "Sent to a partner's account when their meeting request is declined.",
+    variables: [],
+    subject: "About your meeting request",
+    body: "The DALI team can't make that time. You can request another time.",
+  },
+  "partner.survey_invite": {
+    eventType: "partner.survey_invite",
+    label: "Feedback survey",
+    description: "Sent to a partner's account when their project wraps and the survey is ready.",
+    variables: [],
+    subject: "How did your project go?",
+    body: "Share feedback now that your project has wrapped up.",
+  },
   "partner.survey_received": {
     eventType: "partner.survey_received",
     label: "Partner feedback received",
@@ -651,6 +808,64 @@ export const NOTIFICATION_COPY = {
     description: "Sent to Core when a member refers a potential partner through the bounty program.",
     variables: ["itemTitle", "itemDetail"],
     subject: "New partner referral: {{itemTitle}}",
+    body: "{{itemDetail}}",
+  },
+
+  // ── Expenses ─────────────────────────────────────────────────────────────
+  "expense.submitted": {
+    eventType: "expense.submitted",
+    label: "Expense to approve",
+    description: "Sent to approvers when an expense is filed.",
+    variables: ["itemTitle", "itemDetail"],
+    subject: "Expense to approve: {{itemTitle}}",
+    body: "{{itemDetail}}",
+  },
+  "expense.resubmitted": {
+    eventType: "expense.resubmitted",
+    label: "Expense resubmitted",
+    description: "Sent to the approver who returned an expense when it comes back.",
+    variables: ["itemTitle", "itemDetail"],
+    subject: "Resubmitted: {{itemTitle}}",
+    body: "{{itemDetail}}",
+  },
+  "expense.returned": {
+    eventType: "expense.returned",
+    label: "Expense returned",
+    description: "Sent to the filer when an approver returns an expense.",
+    variables: ["itemTitle", "itemDetail"],
+    subject: "Expense returned: {{itemTitle}}",
+    body: "{{itemDetail}}",
+  },
+  "expense.approved": {
+    eventType: "expense.approved",
+    label: "Expense approved",
+    description: "Sent to the filer when an expense is approved.",
+    variables: ["itemTitle", "itemDetail"],
+    subject: "Expense approved: {{itemTitle}}",
+    body: "{{itemDetail}}",
+  },
+  "expense.paid": {
+    eventType: "expense.paid",
+    label: "Expense paid",
+    description: "Sent to the filer when an expense is marked as paid back.",
+    variables: ["itemTitle", "itemDetail"],
+    subject: "Expense paid: {{itemTitle}}",
+    body: "{{itemDetail}}",
+  },
+  "expense.needs_receipt": {
+    eventType: "expense.needs_receipt",
+    label: "Receipt needed",
+    description: "Sent when a card charge has no receipt.",
+    variables: ["itemTitle", "itemDetail"],
+    subject: "Receipt needed: {{itemTitle}}",
+    body: "{{itemDetail}}",
+  },
+  "expense.unpaid_reminder": {
+    eventType: "expense.unpaid_reminder",
+    label: "Unpaid reimbursements",
+    description: "Sent to staff about approved expenses not yet paid back.",
+    variables: ["itemTitle", "itemDetail"],
+    subject: "Unpaid reimbursements: {{itemTitle}}",
     body: "{{itemDetail}}",
   },
 
@@ -866,6 +1081,9 @@ export function notificationCopyDef(key: NotificationCopyKey): NotificationCopyD
 // generic by design, so one plausible value per token is enough to see the shape.
 export const NOTIFICATION_SAMPLES: Record<TemplateVariableName, string> = {
   firstName: "Alex",
+  role: "Panelist",
+  initiative: "Boston weekend",
+  senderName: "Ada Lovelace",
   itemTitle: "Weekly Core sync",
   itemDetail: "Tuesday, April 8 at 2:00 PM ET · Pod Appa",
   contextName: "Course Scheduler",
@@ -906,6 +1124,15 @@ export const NOTIFICATION_SAMPLES: Record<TemplateVariableName, string> = {
   daliEmail: "alex.chen.28@dali.dartmouth.edu",
   // Built indirectly so secret scanners don't read the sample as a real one.
   tempPassword: ["kite", "Mango", "42", "river"].join("-"),
+  inviteLink: "https://os.dali.dartmouth.edu/alumni/invite/example",
+  guestName: "Grace Hopper",
+  hostName: "Ada Lovelace",
+  linkTitle: "General meeting",
+  bookingTime: "Tuesday, April 8 at 2:00 PM ET",
+  previousTime: "Monday, April 7 at 10:00 AM ET",
+  manageUrl: "https://os.dali.dartmouth.edu/book/manage/example",
+  bookingPageUrl: "https://os.dali.dartmouth.edu/book/ada/general",
+  hostNote: "Something came up. Sorry about that.",
 };
 
 export function notificationSample(

@@ -46,7 +46,19 @@ The result appears in the document first. Click **Accept** to keep it or **Rever
 
 ## Add a task
 
-Type `/task` to add a task from inside the document. You need a title and a project. In a project's document the task files on that project. A task without a deadline starts in Backlog, and any other status needs a deadline. The option only appears if you can edit the document and can file tasks on at least one project.
+Type `/task` to add a task from inside the document. You need a title and a board. In a project's document the task files on that project and the board isn't shown. In any other document, pick a board from the list. The list starts with the lab boards, then your projects, then all projects, and the search box above it narrows every group.
+
+- **Lab boards**: the **Core taskboard**, for Core, and the **Education taskboard**, for Core and this term's instructors.
+- **Your projects**: active projects you're staffed on.
+- **All projects**: every other active project. Only Core can add to these.
+
+A new task starts in **To do** and has an owner, which is you if you're on that board's team. You can change the status, the owner and the due date before you add it. The due date is never required. It starts as the board's suggestion, and a line under the fields says where it comes from.
+
+- **Projects**: Status, Sprint, Owner, Parent story and Due. The task goes in the current sprint and is due on its last day.
+- **Core taskboard**: Status, Sprint, Owner and Due, with the same sprint and due date.
+- **Education taskboard**: Status, Owner, Offering and Due. There's no sprint. The task is due the day before the offering's next session, or on Sunday of this week with no offering. In an offering's own document the offering is already filled in.
+
+Choosing **Backlog** hides the sprint and the due date. Once added, the task shows in the document with its status, owner and date, and its title opens the task on its board. Next to the title it names where the task lives: the project, **Core taskboard**, or the offering. The option only appears if you can edit the document and can add tasks to at least one board.
 
 ## Menu actions
 

@@ -155,6 +155,16 @@ export async function meetingsForExternalEvents(
       notePages: { select: { id: true, meetingOccurrenceStart: true } },
       whiteboardPage: { select: { id: true } },
       timeEntries: { where: { userId }, select: { occurrenceStart: true } },
+      bookings: {
+        where: { status: "Confirmed", link: { ownerId: userId } },
+        select: {
+          id: true,
+          guestName: true,
+          guestEmail: true,
+          note: true,
+          link: { select: { id: true, title: true, artSalt: true } },
+        },
+      },
     },
   });
   // Stable-key + fallback indexes. iCalUID is shared across every attendee copy
@@ -202,7 +212,17 @@ export async function meetingsForExternalEvents(
     const occurrence = resolveOccurrence(m, m.exceptions, at);
     const key = occurrence.originalStart.getTime();
     const isOrganizer = m.organizerId === userId;
+    const bookings = (m.bookings ?? []).map((b) => ({
+      id: b.id,
+      linkId: b.link.id,
+      linkTitle: b.link.title,
+      artSalt: b.link.artSalt,
+      guestName: b.guestName,
+      guestEmail: b.guestEmail,
+      note: b.note,
+    }));
     byEventId.set(e.eventId, {
+      ...(bookings.length > 0 ? { bookings } : {}),
       meetingId: m.id,
       occurrenceStart: occurrence.originalStart.toISOString(),
       notePageId: noteForOccurrence(m.notePages, occurrence.originalStart)?.id ?? null,

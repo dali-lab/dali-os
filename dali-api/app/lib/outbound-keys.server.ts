@@ -36,3 +36,37 @@ export function sprintClosedSlackKey(projectId: string, bandKey: number): string
 export function staffingFinalizeWelcomeKey(cycleId: string, projectId: string): string {
   return `staffing.finalize_welcome:${cycleId}:${projectId}`;
 }
+
+// notify() appends the recipient id, so one key per offer is one intro per person.
+export function opportunityChatIntroKey(responseId: string): string {
+  return `opportunities.chat_intro:${responseId}`;
+}
+
+export function opportunityReferralShippedKey(referralId: string): string {
+  return `opportunities.referral_shipped:${referralId}`;
+}
+
+export type BookingEmailKind =
+  | "guest.confirmed"
+  | "guest.rescheduled"
+  | "guest.cancelled"
+  | "guest.cancelled-by-host"
+  | "host.created"
+  | "host.rescheduled"
+  | "host.cancelled";
+
+export function bookingKey(bookingId: string, kind: BookingEmailKind, revision?: string): string {
+  return revision ? `booking:${bookingId}:${kind}:${revision}` : `booking:${bookingId}:${kind}`;
+}
+
+export function alumniInviteLaunchKey(batch: string, userId: string): string {
+  return `alumni.invite.launch:${batch}:${userId}`;
+}
+
+export function alumniInviteFreshKey(inviteId: string): string {
+  return `alumni.invite.fresh:${inviteId}`;
+}
+
+export function alumniOutreachEmailKey(taskId: string, composeId: string): string {
+  return `alumni.outreach.email:${taskId}:${composeId}`;
+}

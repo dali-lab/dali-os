@@ -21,15 +21,42 @@ export function activeProjectPartnerWhere(
   };
 }
 
-// Projects a partner org may currently see in the portal.
+// Portal visibility: a partnership counts once it has started and keeps read
+// access after it ends; archiving the project is what ends access.
+export function visibleProjectPartnerWhere(
+  now = new Date(),
+): Prisma.ProjectPartnerWhereInput {
+  return { OR: [{ startedAt: null }, { startedAt: { lte: now } }] };
+}
+
 export function partnerProjectsWhere(
   partnerOrgId: string,
   now = new Date(),
 ): Prisma.ProjectWhereInput {
   return {
     status: { not: "Archived" },
-    partners: { some: { partnerOrgId, ...activeProjectPartnerWhere(now) } },
+    partners: { some: { partnerOrgId, ...visibleProjectPartnerWhere(now) } },
   };
+}
+
+// Applications a partner account may see: its own, those filed under one of its
+// orgs, and those from a contact who currently shares one of its orgs.
+export function partnerApplicationsWhere(
+  contactId: string,
+  orgIds: string[],
+): Prisma.PartnerApplicationWhereInput {
+  const or: Prisma.PartnerApplicationWhereInput[] = [{ applicantContactId: contactId }];
+  if (orgIds.length > 0) {
+    or.push(
+      { partnerOrgId: { in: orgIds } },
+      {
+        applicantContact: {
+          memberships: { some: { orgId: { in: orgIds }, endedAt: null } },
+        },
+      },
+    );
+  }
+  return { OR: or };
 }
 
 // True iff `userSub` is a partner-portal account (has a PartnerContact row).
@@ -43,7 +70,6 @@ export async function isPartnerUser(userSub: string): Promise<boolean> {
   return row !== null;
 }
 
-// Projects any of the account's orgs may currently see in the portal.
 export function partnerProjectsWhereForOrgs(
   orgIds: string[],
   now = new Date(),
@@ -51,14 +77,12 @@ export function partnerProjectsWhereForOrgs(
   return {
     status: { not: "Archived" },
     partners: {
-      some: { partnerOrgId: { in: orgIds }, ...activeProjectPartnerWhere(now) },
+      some: { partnerOrgId: { in: orgIds }, ...visibleProjectPartnerWhere(now) },
     },
   };
 }
 
-// True iff `userSub`'s account holds a membership whose org has an active
-// ProjectPartner link to a non-archived `projectId`. Used by route loaders and
-// by authorizeCollabDoc, so this module must stay prisma-only.
+// Used by route loaders and authorizeCollabDoc, so this module stays prisma-only.
 export async function partnerHasProjectAccess(
   userSub: string,
   projectId: string,
@@ -69,7 +93,7 @@ export async function partnerHasProjectAccess(
     where: {
       projectId,
       partnerOrgId: { in: orgIds },
-      ...activeProjectPartnerWhere(),
+      ...visibleProjectPartnerWhere(),
       project: { status: { not: "Archived" } },
     },
     select: { id: true },

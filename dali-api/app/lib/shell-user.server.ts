@@ -15,6 +15,8 @@ const SHELL_USER_SELECT = {
   timeZone: true,
   birthday: true,
   desktopHintDismissedAt: true,
+  alumniOnboardedAt: true,
+  alumniOnboardingStep: true,
   calendarLinks: {
     where: { provider: "Google", enabled: true },
     select: { id: true },
@@ -28,6 +30,8 @@ export type ShellUser = {
   timeZone: string | null;
   birthday: Date | null;
   desktopHintDismissedAt: Date | null;
+  alumniOnboardedAt: Date | null;
+  alumniOnboardingStep: string | null;
   calendarLinks: { id: string }[];
   daliMember: { onboardedAt: Date | null; tourCompletedAt: Date | null } | null;
 };

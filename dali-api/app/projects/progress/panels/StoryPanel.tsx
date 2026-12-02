@@ -1,0 +1,174 @@
+import { useEffect, useMemo, useState } from "react";
+import { Plus } from "lucide-react";
+import { Button } from "~/components/ui/Button";
+import { Select } from "~/components/ui/floating";
+import { TASK_STATUS_LABELS, type TaskStatus } from "~/projects/lib/task-board";
+import type { ChecklistItem } from "~/projects/lib/task-checklist";
+import { useProgress } from "../context";
+import { useSidePanel } from "../hooks";
+import { useNewTask } from "../new-task";
+import { flattenSprints } from "../sprints";
+import { useSave } from "./autosave";
+import { ChecklistField, CommentThread, PanelEyebrow, PanelRow, PanelSection, TextAreaField, TitleField } from "./fields";
+import { PRIORITY_LABELS, STORY_PRIORITIES, STORY_TEMPLATE, notesToSave, sprintSpan, taskProgress, type StoryPriority } from "./model";
+import type { StoryPanelProps } from "./props";
+import { StatusOverride } from "./StatusOverride";
+
+type StoryDetail = {
+  title: string;
+  notes: string | null;
+  priority: StoryPriority | null;
+  checklist: ChecklistItem[];
+  statusOverride: TaskStatus | null;
+  epicId: string;
+  epicTitle: string;
+};
+
+const NO_PRIORITY = "none";
+
+export function StoryPanel({ id }: StoryPanelProps) {
+  const { options, data, tasks, canEdit } = useProgress();
+  const story = options.stories.find((s) => s.id === id);
+  const { openTask } = useSidePanel();
+  const newTask = useNewTask();
+  const save = useSave();
+  const [detail, setDetail] = useState<StoryDetail | null>(null);
+  const [missing, setMissing] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    setDetail(null);
+    (async () => {
+      try {
+        const res = await fetch(`/api/stories/${id}`, { credentials: "include" });
+        if (!alive) return;
+        if (!res.ok) {
+          setMissing(true);
+          return;
+        }
+        const body = (await res.json()) as StoryDetail;
+        setDetail({ ...body, checklist: body.checklist ?? [] });
+      } catch {
+        if (alive) setMissing(true);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [id]);
+
+  const own = useMemo(() => tasks.filter((t) => t.storyId === id), [tasks, id]);
+  const sprints = useMemo(() => flattenSprints(data.terms), [data.terms]);
+  const rollup = data.rollups.stories[id];
+
+  if (!story) return <p className="text-sm text-muted-foreground">This story is not on this board.</p>;
+  if (missing) return <p className="text-sm text-muted-foreground">This story could not be loaded.</p>;
+
+  const patch = async (body: Record<string, unknown>, local: Partial<StoryDetail>) => {
+    setDetail((d) => (d ? { ...d, ...local } : d));
+    await save(`/api/stories/${id}`, "POST", body);
+  };
+  const progress = taskProgress(own);
+  const span = sprintSpan(own, sprints);
+
+  return (
+    <div className="flex min-w-0 flex-col gap-4" data-panel-body="story">
+      <div className="flex flex-col gap-1">
+        <PanelEyebrow tone="story">User story</PanelEyebrow>
+        <TitleField value={story.title} disabled={!canEdit} onCommit={(title) => void patch({ title }, { title })} />
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <PanelRow label="Status">
+          <StatusOverride
+            rollup={rollup}
+            disabled={!canEdit}
+            onSet={(next) => void patch({ statusOverride: next }, { statusOverride: next })}
+          />
+        </PanelRow>
+        <PanelRow label="Sprints">
+          <span className="text-sm text-foreground">{span ?? "Not planned"}</span>
+        </PanelRow>
+        <PanelRow label="Priority">
+          <Select
+            ariaLabel="Priority"
+            value={detail?.priority ?? NO_PRIORITY}
+            disabled={!canEdit || !detail}
+            options={[
+              { value: NO_PRIORITY, label: "No priority" },
+              ...STORY_PRIORITIES.map((p) => ({ value: p, label: PRIORITY_LABELS[p] })),
+            ]}
+            onChange={(next) => {
+              const priority = next === NO_PRIORITY ? null : (next as StoryPriority);
+              void patch({ priority }, { priority });
+            }}
+          />
+        </PanelRow>
+        <PanelRow label="Progress">
+          <span className="text-sm text-foreground">{progress.label}</span>
+        </PanelRow>
+      </div>
+
+      <PanelSection title="Description">
+        {detail ? (
+          <TextAreaField
+            ariaLabel="Description"
+            value={detail.notes ?? ""}
+            disabled={!canEdit}
+            markdown
+            rows={4}
+            placeholder={canEdit ? STORY_TEMPLATE : "No description."}
+            onCommit={(draft) => {
+              const next = notesToSave(draft, detail.notes);
+              if (next !== undefined) void patch({ notes: next }, { notes: next });
+            }}
+          />
+        ) : (
+          <p className="text-xs text-muted-foreground">Loading</p>
+        )}
+      </PanelSection>
+
+      <PanelSection title="Done when">
+        {detail && (
+          <ChecklistField
+            items={detail.checklist}
+            disabled={!canEdit}
+            onChange={async (next) => {
+              setDetail({ ...detail, checklist: next });
+              await save(`/api/stories/${id}/checklist`, "PUT", { checklist: next });
+            }}
+          />
+        )}
+      </PanelSection>
+
+      <PanelSection title="Tasks">
+        <ul className="flex flex-col gap-1">
+          {own.map((t) => (
+            <li key={t.id}>
+              <button
+                type="button"
+                onClick={() => openTask(t.id)}
+                className="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1 text-left text-sm hover:bg-muted/40"
+              >
+                <span className="min-w-0 truncate text-foreground">{t.title}</span>
+                <span className="shrink-0 text-xs text-muted-foreground">{TASK_STATUS_LABELS[t.status]}</span>
+              </button>
+            </li>
+          ))}
+          {own.length === 0 && <li className="text-xs text-muted-foreground">No tasks yet.</li>}
+        </ul>
+        {canEdit && (
+          <Button variant="secondary" size="sm" className="self-start" onClick={() => newTask.open({ storyId: id })}>
+            <Plus className="h-3.5 w-3.5" aria-hidden />
+            Add task
+          </Button>
+        )}
+      </PanelSection>
+
+      <PanelSection title="Activity">
+        <CommentThread url={`/api/stories/${id}/comments`} canPost={canEdit} />
+      </PanelSection>
+    </div>
+  );
+}
+

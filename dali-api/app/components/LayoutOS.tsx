@@ -44,18 +44,21 @@ import {
   activeSubtabHref,
   visibleAreas,
   visibleSubtabs,
+  CORE_EXPENSE_REVIEW_HREF,
   type NavArea,
   type RoleFlags,
 } from '~/lib/nav-areas'
 import { useOpenAsk } from '~/ask/components/use-ask'
 import { useFeatureFlag } from '~/components/FeatureFlags'
 import { useAdminAttention } from '~/admin/useAdminAttention'
+import { useNavCount } from '~/components/shell/useNavCount'
 import { useEmailUnread } from '~/email/lib/use-email-unread'
 import { Rail } from '~/components/shell/Rail'
 import { useUpcomingMeetings } from '~/components/shell/RailUpcoming'
 import { RailEdgeHandle } from '~/components/shell/RailEdgeHandle'
 import { userMenuEntries } from '~/components/shell/rail-model'
 import { PageBar } from '~/components/shell/PageBar'
+import { NewTaskAnywhere } from '~/projects/progress/new-task/NewTaskAnywhere'
 import { DockedNavigationProgress } from '~/components/NavigationProgress'
 import { PageBarSlotProvider, useShellHeaderHeight } from '~/components/shell/page-bar-slot'
 
@@ -219,13 +222,16 @@ export function LayoutOS({
     isAlumni,
     isNewMember,
   }
-  // The `community` flag adds the Community area and moves Community into it, so
-  // every nav matcher below has to be handed the same map.
+  // Every nav matcher below has to be handed the same map.
   const navFlags = {
-    community: useFeatureFlag('community'),
     'onboarding-journeys': useFeatureFlag('onboarding-journeys'),
+    resources: useFeatureFlag('resources'),
     'refer-a-partner': useFeatureFlag('refer-a-partner'),
-    'core-taskboard': useFeatureFlag('core-taskboard'),
+    expenses: useFeatureFlag('expenses'),
+    paperwork: useFeatureFlag('paperwork'),
+    'education-taskboard': useFeatureFlag('education-taskboard'),
+    'product-tracking': useFeatureFlag('product-tracking'),
+    'alumni-outreach': useFeatureFlag('alumni-outreach'),
   }
   const releaseNotesEnabled = useFeatureFlag('release-notes')
   const askEnabled = useFeatureFlag('ask-dali')
@@ -240,10 +246,13 @@ export function LayoutOS({
   // follows the rail's selected mode (home keeps the default accent).
   const accentArea =
     routeArea ??
-    (['/calendar', '/email', '/drive'].some((p) => path.startsWith(p)) ? activeArea : undefined)
+    (['/calendar', '/email', '/drive', '/resources'].some((p) => path.startsWith(p)) ? activeArea : undefined)
   const adminAttention = useAdminAttention(activeArea?.key === 'admin', path)
   const activeSubtabs = activeArea ? visibleSubtabs(activeArea, roleFlags) : []
   const activeHref = activeArea ? activeSubtabHref(activeArea, path) : undefined
+  const paperworkCount = useNavCount('/api/paperwork/count', activeSubtabs.some((t) => t.href === '/paperwork'), path)
+  const mentorshipCount = useNavCount('/api/mentorship/count', activeSubtabs.some((t) => t.href === '/mentorship'), path)
+  const expenseReviewCount = useNavCount('/api/expenses/review-count', activeSubtabs.some((t) => t.href === CORE_EXPENSE_REVIEW_HREF), path)
   // Nothing to switch to, so the area's sub-tabs join the pinned list.
   const singleArea = areas.length === 1
 
@@ -375,6 +384,7 @@ export function LayoutOS({
       activeArea={activeArea}
       activeSubtabs={activeSubtabs}
       activeHref={activeHref}
+      subtabCounts={{ '/paperwork': paperworkCount, '/mentorship': mentorshipCount, [CORE_EXPENSE_REVIEW_HREF]: expenseReviewCount }}
       onSelectArea={selectArea}
       userMenuItems={userMenuItems}
       showWhatsNewDot={showWhatsNewDot}
@@ -560,6 +570,7 @@ export function LayoutOS({
         onAsk={askEnabled ? openAsk : undefined}
       />
       <OpenInDesktopRedirect />
+      <NewTaskAnywhere />
     </div>
   )
 }

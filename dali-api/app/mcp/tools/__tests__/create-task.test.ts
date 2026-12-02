@@ -5,9 +5,18 @@ vi.mock("~/lib/roles", async (orig) => {
   const real = await orig<typeof import("~/lib/roles")>();
   return { ...real, isCore: vi.fn(), isProjectMember: vi.fn() };
 });
-vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: vi.fn().mockResolvedValue(true) }));
 vi.mock("~/projects/lib/core-board.server", () => ({
   getCoreBoardProject: vi.fn().mockResolvedValue({ id: "core1", name: "Core" }),
+}));
+vi.mock("~/projects/lib/education-board.server", () => ({
+  getEducationBoardProject: vi.fn().mockResolvedValue({ id: "edu1", name: "Education" }),
+  isCurrentTermInstructor: vi.fn().mockResolvedValue(false),
+  isLinkableOffering: vi.fn().mockResolvedValue(true),
+}));
+vi.mock("~/projects/lib/task-sprint.server", async (orig) => ({
+  ...(await orig<typeof import("~/projects/lib/task-sprint.server")>()),
+  loadBoardSprintContext: vi.fn().mockResolvedValue(null),
+  isProductTrackingOn: vi.fn().mockResolvedValue(false),
 }));
 vi.mock("~/projects/lib/task-notifications.server", () => ({
   notifyTaskAssigned: vi.fn().mockResolvedValue(undefined),
@@ -19,9 +28,9 @@ vi.mock("~/projects/lib/github-task-sync", () => ({
 
 import { prisma } from "~/lib/db.server";
 import { isCore, isProjectMember } from "~/lib/roles";
-import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { createIssueForTask } from "~/projects/lib/github-task-sync";
 import { getCoreBoardProject } from "~/projects/lib/core-board.server";
+import { getEducationBoardProject, isCurrentTermInstructor } from "~/projects/lib/education-board.server";
 import {
   runCreateTask,
   CREATE_TASK_PROPERTIES,
@@ -178,7 +187,7 @@ describe("create_task deadline rule", () => {
   it("files a task with no status and no dueAt in Backlog", async () => {
     const create = stub();
     const out = await runCreateTask("u1", { projectId: "p1", title: "x" });
-    expect(out).toEqual({ id: "t-new", status: "Backlog", position: 0 });
+    expect(out).toMatchObject({ id: "t-new", status: "Backlog", position: 0, sprintStartsOn: null, dueAtDefault: false });
     expect(create.mock.calls[0][0].data).toMatchObject({ status: "Backlog", dueAt: null });
   });
 
@@ -206,10 +215,14 @@ describe("create_task deadline rule", () => {
   });
 });
 
-describe("create_task core: true", () => {
+describe("create_task board", () => {
   function stubCreate() {
-    const create = vi.fn().mockResolvedValue({ id: "t-core" });
-    mockPrisma.project.findUnique.mockResolvedValue({ id: "core1", repoUrls: [] });
+    const create = vi.fn().mockResolvedValue({ id: "t-board" });
+    mockPrisma.project.findUnique.mockImplementation(async (args: { where: { id: string } }) => ({
+      id: args.where.id,
+      repoUrls: [],
+      kind: args.where.id === "edu1" ? "EducationBoard" : "CoreBoard",
+    }));
     mockPrisma.task.findFirst.mockResolvedValue(null);
     mockPrisma.$transaction.mockImplementation(async (fn: unknown) =>
       (fn as (tx: typeof prisma) => Promise<unknown>)({
@@ -220,34 +233,51 @@ describe("create_task core: true", () => {
     return create;
   }
 
-  it("makes projectId optional in the input schema and adds core", () => {
-    expect(CREATE_TASK_PROPERTIES.core.type).toBe("boolean");
+  beforeEach(() => {
+    vi.mocked(isCurrentTermInstructor).mockResolvedValue(false);
   });
 
-  it("rejects a non-Core caller", async () => {
+  it("offers core and education in the input schema", () => {
+    expect(CREATE_TASK_PROPERTIES.board.enum).toEqual(["core", "education"]);
+    expect("core" in CREATE_TASK_PROPERTIES).toBe(false);
+  });
+
+  it("rejects a non-Core caller on the Core board", async () => {
     vi.mocked(isCore).mockResolvedValue(false);
-    await expect(runCreateTask("u1", { core: true, title: "x" })).rejects.toMatchObject({ status: 403 });
+    await expect(runCreateTask("u1", { board: "core", title: "x" })).rejects.toMatchObject({ status: 403 });
     expect(getCoreBoardProject).not.toHaveBeenCalled();
   });
 
-  it("rejects a Core caller when the core-taskboard flag is off", async () => {
-    vi.mocked(isCore).mockResolvedValue(true);
-    vi.mocked(isFeatureEnabled).mockResolvedValueOnce(false);
-    await expect(runCreateTask("u1", { core: true, title: "x" })).rejects.toMatchObject({ status: 403 });
-    expect(getCoreBoardProject).not.toHaveBeenCalled();
+  it("rejects a member who is neither Core nor a current-term instructor on the Education board", async () => {
+    vi.mocked(isCore).mockResolvedValue(false);
+    await expect(runCreateTask("u1", { board: "education", title: "x" })).rejects.toMatchObject({ status: 403 });
+    expect(getEducationBoardProject).not.toHaveBeenCalled();
   });
 
-  it("files the task on the Core board project, ignoring a passed projectId", async () => {
+  it("files on the Core board project, ignoring a passed projectId", async () => {
     vi.mocked(isCore).mockResolvedValue(true);
     const create = stubCreate();
-    const out = await runCreateTask("u1", { core: true, projectId: "other", title: "Plan retreat" });
-    expect(out).toMatchObject({ id: "t-core" });
-    expect(getCoreBoardProject).toHaveBeenCalled();
-    expect(mockPrisma.project.findUnique).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "core1" } }));
+    const out = await runCreateTask("u1", { board: "core", projectId: "other", title: "Plan retreat" });
+    expect(out).toMatchObject({ id: "t-board" });
     expect(create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ projectId: "core1" }) }));
   });
 
-  it("requires a projectId when core is not set", async () => {
+  it("lets a current-term instructor file on the Education board", async () => {
+    vi.mocked(isCore).mockResolvedValue(false);
+    vi.mocked(isCurrentTermInstructor).mockResolvedValue(true);
+    const create = stubCreate();
+    await runCreateTask("u1", { board: "education", projectId: "other", title: "Prep slides" });
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ projectId: "edu1" }) }));
+  });
+
+  it("lets Core file on the Education board", async () => {
+    vi.mocked(isCore).mockResolvedValue(true);
+    const create = stubCreate();
+    await runCreateTask("u1", { board: "education", title: "Prep slides" });
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ projectId: "edu1" }) }));
+  });
+
+  it("requires a projectId or board", async () => {
     await expect(runCreateTask("u1", { title: "x" })).rejects.toMatchObject({ status: 400 });
   });
 });

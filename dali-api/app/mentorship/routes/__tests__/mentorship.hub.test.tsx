@@ -70,7 +70,7 @@ describe("mentorship hub notes link", () => {
     expect(notesLink()?.getAttribute("href")).toBe(
       "/mentorship/browse?term=t1",
     );
-    expect(container.textContent).not.toContain("missing a note this week");
+    expect(container.textContent).not.toContain("behind on notes");
   });
 
   it("keeps the warning for Core when mentors are behind", async () => {
@@ -78,10 +78,10 @@ describe("mentorship hub notes link", () => {
     await act(async () => {});
 
     expect(notesLink()?.getAttribute("href")).toBe(
-      "/mentorship/browse?term=t1",
+      "/mentorship/browse?term=t1&status=unfilled",
     );
     expect(container.textContent).toContain("31");
-    expect(container.textContent).toContain("missing a note this week");
+    expect(container.textContent).toContain("behind on notes");
   });
 
   // Core with everyone caught up gets the same plain link as any other mentor.
@@ -90,7 +90,7 @@ describe("mentorship hub notes link", () => {
     await act(async () => {});
 
     expect(notesLink()).not.toBeNull();
-    expect(container.textContent).not.toContain("missing a note this week");
+    expect(container.textContent).not.toContain("behind on notes");
   });
 
   it("offers no link when there is no term to browse", async () => {

@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { termWeekNumber } from "~/lib/terms.shared";
+import { labWeekNumber } from "~/lib/lab-weeks.shared";
 import {
   currentTermWeek,
   isValidWeek,
   nextTermLabel,
   renumber,
   reorder,
-  sameSeasonLastYear,
+  previousTerm,
   termLabel,
   weekRange,
   weekStartMs,
@@ -16,26 +16,38 @@ import {
 
 const DAY = 86_400_000;
 const start = Date.UTC(2026, 8, 21);
+const term = { startMs: start, endMs: start + 10 * 7 * DAY - DAY };
+const tuesdayTerm = { startMs: Date.UTC(2027, 0, 5), endMs: Date.UTC(2027, 2, 16) };
 
 describe("week dates", () => {
-  it("makes week 0 the 7 days before the term starts", () => {
-    expect(weekStartMs(start, 0)).toBe(start - 7 * DAY);
-    expect(weekRange(start, 0)).toEqual({ startMs: start - 7 * DAY, endMs: start - DAY });
+  it("makes week 0 the 7 days before week 1", () => {
+    expect(weekStartMs(term, 0)).toBe(start - 7 * DAY);
+    expect(weekRange(term, 0)).toEqual({ startMs: start - 7 * DAY, endMs: start - DAY });
   });
 
-  it("matches termWeekNumber for weeks 1 to 10", () => {
+  it("starts week 1 on the first Monday on or after a mid-week term start", () => {
+    expect(weekRange(tuesdayTerm, 1).startMs).toBe(Date.UTC(2027, 0, 11));
+    expect(weekRange(tuesdayTerm, 0)).toEqual({ startMs: Date.UTC(2027, 0, 4), endMs: Date.UTC(2027, 0, 10) });
+  });
+
+  it("matches the lab week grid for weeks 1 to 10", () => {
     for (let w = 1; w <= 10; w++) {
-      const { startMs, endMs } = weekRange(start, w);
-      expect(termWeekNumber(startMs, start)).toBe(w);
-      expect(termWeekNumber(endMs, start)).toBe(w);
+      const { startMs, endMs } = weekRange(term, w);
+      expect(labWeekNumber(startMs, term)).toBe(w);
+      expect(labWeekNumber(endMs, term)).toBe(w);
     }
   });
 
+  it("stretches the last week over the short final stub", () => {
+    const fall = { startMs: Date.UTC(2026, 8, 14), endMs: Date.UTC(2026, 10, 25) };
+    expect(weekRange(fall, 10)).toEqual({ startMs: Date.UTC(2026, 10, 16), endMs: Date.UTC(2026, 10, 25) });
+  });
+
   it("finds the current week, including the lead-up, and none outside the plan", () => {
-    expect(currentTermWeek(start - 3 * DAY, start)).toBe(0);
-    expect(currentTermWeek(start + 8 * DAY, start)).toBe(2);
-    expect(currentTermWeek(start - 8 * DAY, start)).toBeNull();
-    expect(currentTermWeek(start + 80 * DAY, start)).toBeNull();
+    expect(currentTermWeek(start - 3 * DAY, term)).toBe(0);
+    expect(currentTermWeek(start + 8 * DAY, term)).toBe(2);
+    expect(currentTermWeek(start - 8 * DAY, term)).toBeNull();
+    expect(currentTermWeek(start + 80 * DAY, term)).toBeNull();
   });
 
   it("accepts only weeks 0 to 10", () => {
@@ -44,23 +56,20 @@ describe("week dates", () => {
   });
 });
 
-describe("sameSeasonLastYear", () => {
+describe("previousTerm", () => {
   const terms = [
-    { id: "a", year: 2025, season: "F" },
-    { id: "b", year: 2025, season: "X" },
-    { id: "c", year: 2025, season: "W" },
+    { id: "w", sortKey: 261 },
+    { id: "s", sortKey: 262 },
+    { id: "f", sortKey: 264 },
   ];
 
-  it("picks the same season one year back", () => {
-    expect(sameSeasonLastYear({ id: "n", year: 2026, season: "F" }, terms)?.id).toBe("a");
+  it("picks the term immediately before by sort key", () => {
+    expect(previousTerm({ id: "n", sortKey: 264 }, terms)?.id).toBe("s");
+    expect(previousTerm({ id: "n", sortKey: 263 }, terms)?.id).toBe("s");
   });
 
-  it("uses the previous summer for a summer term", () => {
-    expect(sameSeasonLastYear({ id: "n", year: 2026, season: "X" }, terms)?.id).toBe("b");
-  });
-
-  it("returns null when last year's term doesn't exist", () => {
-    expect(sameSeasonLastYear({ id: "n", year: 2026, season: "S" }, terms)).toBeNull();
+  it("returns null when nothing is earlier", () => {
+    expect(previousTerm({ id: "n", sortKey: 261 }, terms)).toBeNull();
   });
 });
 
@@ -97,6 +106,7 @@ describe("labels and summaries", () => {
       title: id,
       notes: null,
       position: 0,
+      showOnProjects: false,
       owners: [],
     });
     const items = [mk("a", "Milestone"), mk("b", "Milestone"), mk("c", "Milestone"), mk("p", "Plan")];

@@ -319,6 +319,38 @@ describe("notify", () => {
     expect(emailCalls()).toHaveLength(0);
   });
 
+  it("emails the address the member chose (User.email) before any work address", async () => {
+    mockPrisma.user.findMany.mockResolvedValue([
+      user("u1", { email: "ada@example.com", personalEmail: "old@example.com" }),
+    ]);
+    await notify({ eventType: "education.announcement", message: { title: "T" }, recipients: [{ userId: "u1" }] });
+    expect(emailCalls()[0].target).toBe("ada@example.com");
+  });
+
+  it("falls back to the old address chain when User.email is empty", async () => {
+    mockPrisma.user.findMany.mockResolvedValue([user("u1", { email: null })]);
+    await notify({ eventType: "education.announcement", message: { title: "T" }, recipients: [{ userId: "u1" }] });
+    expect(emailCalls()[0].target).toBe("u1@dali.dartmouth.edu");
+  });
+
+  it("selects User.email so the chosen address is available", async () => {
+    mockPrisma.user.findMany.mockResolvedValue([user("u1")]);
+    await notify({ eventType: "education.announcement", message: { title: "T" }, recipients: [{ userId: "u1" }] });
+    expect(mockPrisma.user.findMany.mock.calls[0][0].select).toMatchObject({ email: true });
+  });
+
+  it("ccDartmouth ignores User.email and keeps both work addresses", async () => {
+    mockPrisma.user.findMany.mockResolvedValue([
+      user("u1", { email: "ada@example.com", dartmouthEmail: "ada@dartmouth.edu" }),
+    ]);
+    await notify({
+      eventType: "education.announcement",
+      message: { title: "T", ccDartmouth: true },
+      recipients: [{ userId: "u1" }],
+    });
+    expect(emailCalls()[0].target).toBe("u1@dali.dartmouth.edu, ada@dartmouth.edu");
+  });
+
   it("ccDartmouth: emails both the DALI and Dartmouth addresses in one message", async () => {
     mockPrisma.user.findMany.mockResolvedValue([
       user("u1", { dartmouthEmail: "ada@dartmouth.edu" }),
@@ -501,6 +533,61 @@ describe("notify", () => {
     expect(html).toContain("Open the form");
     // Body present → the duplicate title heading is suppressed.
     expect(html).not.toContain("Please sign</h1>");
+  });
+
+  it("carries no greeting and no area label", async () => {
+    mockPrisma.user.findMany.mockResolvedValue([user("u1")]);
+    await notify({
+      eventType: "education.announcement",
+      message: { title: "Announcement", body: "Hello" },
+      recipients: [{ userId: "u1" }],
+    });
+    const { bodyHtml, bodyText } = emailCalls()[0];
+    expect(bodyHtml).not.toContain(`>${EVENT_TYPES["education.announcement"].area}</td>`);
+    expect(bodyHtml).not.toContain("Hi u1");
+    expect(bodyText).not.toContain("Hi u1");
+  });
+
+  it("plumbs details, quote and secondary link into the email, absolutizing the link", async () => {
+    mockPrisma.user.findMany.mockResolvedValue([user("u1")]);
+    await notify({
+      eventType: "education.announcement",
+      message: {
+        title: "Announcement",
+        details: [{ label: "When", value: "Mon 3pm" }],
+        quote: { text: "See you there", by: "Bo" },
+        secondaryLink: { href: "/rsvp/no", label: "Not going" },
+      },
+      recipients: [{ userId: "u1" }],
+    });
+    const { bodyHtml, bodyText } = emailCalls()[0];
+    expect(bodyHtml).toContain("Mon 3pm");
+    expect(bodyHtml).toContain("See you there");
+    expect(bodyHtml).toContain('href="https://os.dali.dartmouth.edu/rsvp/no"');
+    expect(bodyText).toContain("When: Mon 3pm");
+  });
+
+  it("lets a per-recipient block beat the message-wide one", async () => {
+    mockPrisma.user.findMany.mockResolvedValue([user("u1")]);
+    await notify({
+      eventType: "education.announcement",
+      message: { title: "Announcement", details: [{ label: "When", value: "Mon" }] },
+      recipients: [{ userId: "u1", details: [{ label: "When", value: "Tue" }] }],
+    });
+    const { bodyHtml } = emailCalls()[0];
+    expect(bodyHtml).toContain("Tue");
+    expect(bodyHtml).not.toContain("Mon");
+  });
+
+  it("renders no opt-in blocks when none are set", async () => {
+    mockPrisma.user.findMany.mockResolvedValue([user("u1")]);
+    await notify({
+      eventType: "education.announcement",
+      message: { title: "Announcement", body: "Hello" },
+      recipients: [{ userId: "u1" }],
+    });
+    expect(emailCalls()[0].bodyHtml).not.toContain('width="56"');
+    expect(emailCalls()[0].bodyHtml).not.toContain("#00adab");
   });
 });
 

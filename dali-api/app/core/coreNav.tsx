@@ -49,7 +49,6 @@ export const CORE_CLUSTERS: NavCluster[] = [
         to: "/core/communications/banners",
         icon: GalleryHorizontal,
         description: "Full-screen banners shown when members open DALI OS or visit a page.",
-        flag: "banners",
       },
       {
         key: "release-notes",
@@ -86,7 +85,9 @@ const STANDALONE_LABELS: Record<string, string> = {
   agreements: "Agreements",
   "drive-folders": "Drive folders",
   partners: "Partners",
+  alumni: "Alumni",
   milestones: "Milestones",
+  expenses: "Expense review",
 };
 
 export const CORE_ATTENDANCE_ICON = ClipboardCheck;

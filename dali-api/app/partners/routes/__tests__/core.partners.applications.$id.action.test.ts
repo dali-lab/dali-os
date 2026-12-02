@@ -5,6 +5,7 @@ vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), isNonMember: vi.fn(async ()
 vi.mock("~/lib/roles");
 vi.mock("~/lib/feature-flags.server");
 vi.mock("~/partners/lib/partner-emails.server");
+vi.mock("~/partners/lib/partner-application-delete.server", () => ({ deletePartnerApplication: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
@@ -17,6 +18,7 @@ import {
   sendLearnMoreRequestEmail,
   sendDecisionAcceptedEmail,
 } from "~/partners/lib/partner-emails.server";
+import { deletePartnerApplication } from "~/partners/lib/partner-application-delete.server";
 import { action } from "~/partners/routes/core.partners.applications.$id";
 
 const db = prisma as unknown as Record<string, any>;
@@ -76,7 +78,7 @@ describe("triage / decision intents", () => {
     expect(db.partnerApplication.update).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ stage: "Interview" }) }),
     );
-    expect(sendMeetingInviteEmail).toHaveBeenCalledWith("ada@acme.com", "Ada", "Tue 3pm", "Zoom");
+    expect(sendMeetingInviteEmail).toHaveBeenCalledWith("ada@acme.com", "Ada", "Tue 3pm", "Zoom", { applicationId: APP_ID, actorUserId: "core-1" });
   });
 
   it("offer-meeting requires a time", async () => {
@@ -88,7 +90,12 @@ describe("triage / decision intents", () => {
   it("send-application emails next steps without changing stage", async () => {
     await callAction({ intent: "send-application" });
     expect(db.partnerApplication.update).not.toHaveBeenCalled();
-    expect(sendTriageNextStepsEmail).toHaveBeenCalled();
+    expect(sendTriageNextStepsEmail).toHaveBeenCalledWith(
+      "ada@acme.com",
+      "Ada",
+      expect.any(String),
+      { applicationId: APP_ID, actorUserId: "core-1" },
+    );
   });
 
   it("reject requires a rejection reason", async () => {
@@ -108,7 +115,7 @@ describe("triage / decision intents", () => {
         }),
       }),
     );
-    expect(sendDecisionRejectedEmail).toHaveBeenCalledWith("ada@acme.com", "Ada", "Out of scope");
+    expect(sendDecisionRejectedEmail).toHaveBeenCalledWith("ada@acme.com", "Ada", "Out of scope", { applicationId: APP_ID, actorUserId: "core-1" });
   });
 
   it("learn-more requires what-we-need and stores it without changing stage", async () => {
@@ -120,7 +127,7 @@ describe("triage / decision intents", () => {
     expect(db.partnerApplication.update).toHaveBeenCalledWith(
       expect.objectContaining({ data: { decisionReason: "Share user research" } }),
     );
-    expect(sendLearnMoreRequestEmail).toHaveBeenCalledWith("ada@acme.com", "Ada", "Share user research");
+    expect(sendLearnMoreRequestEmail).toHaveBeenCalledWith("ada@acme.com", "Ada", "Share user research", { applicationId: APP_ID, actorUserId: "core-1" });
   });
 
   it("accept sets stage Accepted and emails with the project title", async () => {
@@ -128,7 +135,19 @@ describe("triage / decision intents", () => {
     expect(db.partnerApplication.update).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ stage: "Accepted" }) }),
     );
-    expect(sendDecisionAcceptedEmail).toHaveBeenCalledWith("ada@acme.com", "Ada", "Gallery Kiosk");
+    expect(sendDecisionAcceptedEmail).toHaveBeenCalledWith("ada@acme.com", "Ada", "Gallery Kiosk", { applicationId: APP_ID, actorUserId: "core-1" });
+  });
+});
+
+describe("email logging", () => {
+  it("leaves EmailSent logging to the email helper, so each email is logged once", async () => {
+    await callAction({ intent: "offer-meeting", when: "Tue 3pm" });
+    await callAction({ intent: "send-application" });
+    await callAction({ intent: "reject", rejectReason: "NotAFit" });
+    await callAction({ intent: "learn-more", whatWeNeed: "x" });
+    await callAction({ intent: "accept" });
+    const types = db.partnerActivity.create.mock.calls.map((c: any[]) => c[0].data.type);
+    expect(types).not.toContain("EmailSent");
   });
 });
 
@@ -374,5 +393,33 @@ describe("promote intent for a returning project", () => {
       error: "Pick at least one target term before reopening the project.",
     });
     expect(db.$transaction).not.toHaveBeenCalled();
+  });
+});
+
+describe("delete intent", () => {
+  it("deletes the application as the caller and sends them back to the board", async () => {
+    vi.mocked(deletePartnerApplication).mockResolvedValue({ ok: true, id: APP_ID, title: "Gallery Kiosk" });
+    const res = await callAction({ intent: "delete" });
+    expect(res).toBeInstanceOf(Response);
+    expect((res as Response).headers.get("Location")).toBe("/core/partners");
+    expect(deletePartnerApplication).toHaveBeenCalledWith(APP_ID, "core-1", expect.any(Request));
+    expect(db.partnerApplication.update).not.toHaveBeenCalled();
+  });
+
+  it("returns the refusal for an application that became a project", async () => {
+    vi.mocked(deletePartnerApplication).mockResolvedValue({
+      ok: false,
+      reason: "promoted",
+      message: "This application became a project, so it can't be deleted.",
+    });
+    expect(await callAction({ intent: "delete" })).toEqual({
+      error: "This application became a project, so it can't be deleted.",
+    });
+  });
+
+  it("is refused for a non-Core caller before anything is deleted", async () => {
+    (isCore as any).mockResolvedValue(false);
+    expect(await callAction({ intent: "delete" })).toMatchObject({ error: expect.stringContaining("permission") });
+    expect(deletePartnerApplication).not.toHaveBeenCalled();
   });
 });

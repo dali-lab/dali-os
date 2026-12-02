@@ -1,5 +1,5 @@
 import pg from 'pg';
-import { expect, setFeatureFlag, test } from './lib/demo';
+import { expect, test } from './lib/demo';
 
 const DATABASE_URL = process.env.DATABASE_URL || 'postgresql://dali:dali@localhost:5432/dali';
 const POST_ID = 'demo-story-responses';
@@ -27,13 +27,12 @@ async function seedStory() {
 }
 
 test('stories: react and comment on a post', async ({ page, stage, loginAs }) => {
-  await setFeatureFlag('community', true);
   await seedStory();
   await loginAs({ daliEmail: 'jordan.taylor@dali.dartmouth.edu' });
 
   // Flag rows are cached for 15s server-side.
   await expect(async () => {
-    await page.goto(`/resources/blog/${POST_ID}`);
+    await page.goto(`/stories/${POST_ID}`);
     await expect(page.getByRole('heading', { name: 'Demo day recap' })).toBeVisible({ timeout: 3_000 });
   }).toPass({ timeout: 30_000 });
   await expect(page.getByRole('link', { name: 'Everything DALI' })).toBeVisible();

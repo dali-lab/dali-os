@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { paletteMatches } from "~/components/command-palette-match";
 import type { LucideIcon } from "lucide-react";
 import {
   Search,
@@ -35,7 +36,11 @@ import {
   AppWindow,
   Download,
   Sparkles,
+  Library,
+  Receipt,
+  Plus,
 } from "lucide-react";
+import { requestNewTask } from "~/projects/progress/new-task/events";
 import { Modal } from "~/components/Modal";
 import { Avatar } from "~/components/ui/Avatar";
 import { createSearchCache } from "~/lib/search-cache";
@@ -82,6 +87,7 @@ type PaletteAction =
 interface PaletteItem {
   id: string;
   title: string;
+  keywords?: string[];
   subtitle?: string;
   icon: LucideIcon;
   /** Present for entity results; drives the avatar-vs-icon leading slot. */
@@ -114,6 +120,7 @@ export const TYPE_META: Record<SearchResultType, { icon: LucideIcon; section: st
   partnerApplication: { icon: Handshake, section: "Partner applications" },
   guide: { icon: BookOpen, section: "Guides" },
   helpArticle: { icon: HelpCircle, section: "Help" },
+  resources: { icon: Library, section: "Resources" },
 };
 
 const PAGE_KIND_ICON = { Folder, Whiteboard: Shapes, Notebook: NotebookPen, Slides: Presentation } as const;
@@ -137,6 +144,7 @@ const SECTION_ORDER = [
   "Hiring library",
   "Hiring cycles",
   "Partner applications",
+  "Resources",
   "Guides",
   "Help",
 ];
@@ -244,7 +252,7 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
     // "Admin" section below, so here we emit only its hub.
     if (portalNav) {
       const q = query.trim().toLowerCase();
-      const match = (i: PaletteItem) => !q || i.title.toLowerCase().includes(q);
+      const match = (i: PaletteItem) => paletteMatches(i, q);
       return {
         nav: portalNav.map((i) => navItem(i.label, i.href, i.icon)).filter(match),
         core: [],
@@ -265,8 +273,9 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
     const nav: PaletteItem[] = [
       navItem(home.label, home.href, home.icon),
       navItem("My Tasks", "/notifications", ListTodo),
-      navItem("Calendar", "/calendar", Calendar),
-      ...(roles.isAlumni ? [] : [navItem("Email", "/email", Mail)]),
+      ...(roles.isAlumni
+        ? []
+        : [navItem("Calendar", "/calendar", Calendar), navItem("Email", "/email", Mail)]),
       // The pinned tail (Drive) sits outside every area, so it reaches the
       // palette from the same registry the sidebar rail reads.
       ...[...pinnedNavItems(roles, flags), ROOM_BOOKING_NAV_ITEM].map((i) => navItem(i.label, i.href, i.icon)),
@@ -304,6 +313,42 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
         icon: Compass,
         action: { kind: "run", run: () => window.dispatchEvent(new Event("dali:start-tour")) },
       },
+      ...(flags["product-tracking"] && !roles.isAlumni
+        ? [
+            {
+              id: "cmd-new-task",
+              title: "New task",
+              keywords: ["create", "add", "todo"],
+              subtitle: "Command",
+              icon: Plus,
+              action: { kind: "run", run: () => window.setTimeout(requestNewTask, 0) },
+            } satisfies PaletteItem,
+          ]
+        : []),
+      ...(flags.expenses && !roles.isAlumni
+        ? [
+            {
+              id: "cmd-add-receipt",
+              title: "New expense",
+              keywords: ["receipt", "reimburse"],
+              subtitle: "Command",
+              icon: Receipt,
+              action: { kind: "navigate", url: "/expenses", label: "Expenses" },
+            } satisfies PaletteItem,
+          ]
+        : []),
+      ...(flags.paperwork && flags["refer-a-partner"] && !roles.isAlumni
+        ? [
+            {
+              id: "cmd-refer-partner",
+              title: "Refer a partner",
+              keywords: ["referral", "lead"],
+              subtitle: "Command",
+              icon: Handshake,
+              action: { kind: "navigate", url: "/refer", label: "Refer a partner" },
+            } satisfies PaletteItem,
+          ]
+        : []),
       {
         id: "copy-page-link",
         title: "Copy link to this page",
@@ -365,7 +410,7 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
       : [];
 
     const q = query.trim().toLowerCase();
-    const match = (i: PaletteItem) => !q || i.title.toLowerCase().includes(q);
+    const match = (i: PaletteItem) => paletteMatches(i, q);
     return {
       nav: nav.filter(match),
       core: core.filter(match),

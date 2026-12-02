@@ -5,10 +5,9 @@ const db = vi.hoisted(() => ({
   galleryComment: { findFirst: vi.fn() },
 }));
 const roles = vi.hoisted(() => ({
-  isLabMember: vi.fn(async () => true),
+  isLabMemberOrAlum: vi.fn(async () => true),
   getUserRoles: vi.fn(async () => ({ isCore: false })),
 }));
-const flags = vi.hoisted(() => ({ isFeatureEnabled: vi.fn(async () => true) }));
 const s3 = vi.hoisted(() => ({
   isS3Configured: vi.fn(() => true),
   headObject: vi.fn(
@@ -35,7 +34,6 @@ const gallery = vi.hoisted(() => ({
 
 vi.mock("~/lib/db.server", () => ({ prisma: db }));
 vi.mock("~/lib/roles", () => roles);
-vi.mock("~/lib/feature-flags.server", () => flags);
 vi.mock("~/lib/s3.server", () => s3);
 vi.mock("~/community/lib/gallery.server", () => gallery);
 
@@ -44,10 +42,12 @@ import {
   GET_GALLERY_POST_DEF,
   LIST_GALLERY_POSTS_DEF,
   MANAGE_GALLERY_POST_DEF,
+  MODERATE_GALLERY_POST_DEF,
   runCreateGalleryUpload,
   runGetGalleryPost,
   runListGalleryPosts,
   runManageGalleryPost,
+  runModerateGalleryPost,
 } from "../gallery";
 import { COMMUNITY_TOOLS } from "..";
 import type { McpCtx } from "~/mcp/registry";
@@ -88,9 +88,8 @@ const tile = {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  roles.isLabMember.mockResolvedValue(true);
+  roles.isLabMemberOrAlum.mockResolvedValue(true);
   roles.getUserRoles.mockResolvedValue({ isCore: false });
-  flags.isFeatureEnabled.mockResolvedValue(true);
   s3.isS3Configured.mockReturnValue(true);
   s3.headObject.mockResolvedValue({ sizeBytes: 1, contentType: "image/jpeg" });
   gallery.applyGalleryIntent.mockResolvedValue({ ok: true });
@@ -98,39 +97,32 @@ beforeEach(() => {
 });
 
 describe("registration", () => {
-  it("lists all four tools with read for reads and write for writes", () => {
+  it("lists all five tools with read for reads and write for writes", () => {
     expect(COMMUNITY_TOOLS.map((t) => t.def.name)).toEqual([
       "list_gallery_posts",
       "get_gallery_post",
       "create_gallery_upload",
       "manage_gallery_post",
+      "moderate_gallery_post",
     ]);
     expect(LIST_GALLERY_POSTS_DEF.requiredScope).toBe("mcp:read");
     expect(GET_GALLERY_POST_DEF.requiredScope).toBe("mcp:read");
     expect(CREATE_GALLERY_UPLOAD_DEF.requiredScope).toBe("mcp:write");
     expect(MANAGE_GALLERY_POST_DEF.requiredScope).toBe("mcp:write");
+    expect(MODERATE_GALLERY_POST_DEF.requiredScope).toBe("mcp:write");
   });
 });
 
 describe("access", () => {
   it("refuses people who aren't members or alumni", async () => {
-    roles.isLabMember.mockResolvedValue(false);
+    roles.isLabMemberOrAlum.mockResolvedValue(false);
     await expect(runListGalleryPosts(ctx, {})).rejects.toMatchObject({ status: 403 });
     expect(gallery.loadGalleryPage).not.toHaveBeenCalled();
   });
 
-  it("refuses everyone while the community flag is off for them", async () => {
-    flags.isFeatureEnabled.mockResolvedValue(false);
-    await expect(runManageGalleryPost(ctx, { action: "react", postId: "p1", emoji: "🎉" })).rejects.toMatchObject({
-      status: 403,
-    });
-    expect(flags.isFeatureEnabled).toHaveBeenCalledWith("community", "me", { isCore: false }, ctx.request);
-    expect(gallery.applyGalleryIntent).not.toHaveBeenCalled();
-  });
-
   it("acts as Core for Core members", async () => {
     roles.getUserRoles.mockResolvedValue({ isCore: true });
-    await runManageGalleryPost(ctx, { action: "hide", postId: "p1" });
+    await runModerateGalleryPost(ctx, { action: "hide", postId: "p1" });
     expect(gallery.applyGalleryIntent.mock.calls[0][1]).toEqual({ ...viewer, core: true });
   });
 });
@@ -353,11 +345,32 @@ describe("manage_gallery_post", () => {
     });
   });
 
-  it("reports the web's Core-only refusal for hide", async () => {
-    gallery.applyGalleryIntent.mockResolvedValue({ ok: false, status: 403 });
-    await expect(runManageGalleryPost(ctx, { action: "hide", postId: "p1" })).rejects.toMatchObject({
-      status: 403,
-      message: "Forbidden",
-    });
+  it("no longer routes hide or restore", () => {
+    expect(MANAGE_GALLERY_POST_DEF.inputSchema.properties.action.enum).not.toContain("hide");
+    expect(MANAGE_GALLERY_POST_DEF.inputSchema.properties.action.enum).not.toContain("restore");
+  });
+});
+
+describe("moderate_gallery_post", () => {
+  it("refuses non-Core callers before touching anything", async () => {
+    await expect(runModerateGalleryPost(ctx, { action: "hide", postId: "p1" })).rejects.toMatchObject({ status: 403 });
+    expect(gallery.applyGalleryIntent).not.toHaveBeenCalled();
+  });
+
+  it.each(["hide", "restore"] as const)("%ss a post for Core", async (action) => {
+    roles.getUserRoles.mockResolvedValue({ isCore: true });
+    await expect(runModerateGalleryPost(ctx, { action, postId: "p1" })).resolves.toEqual({ ok: true });
+    expect(gallery.applyGalleryIntent.mock.calls[0][2]).toEqual({ intent: action, postId: "p1" });
+  });
+
+  it("is not found for a post the caller cannot see", async () => {
+    roles.getUserRoles.mockResolvedValue({ isCore: true });
+    db.galleryPost.findFirst.mockResolvedValue(null);
+    await expect(runModerateGalleryPost(ctx, { action: "hide", postId: "p1" })).rejects.toMatchObject({ status: 404 });
+  });
+
+  it("requires a postId", async () => {
+    roles.getUserRoles.mockResolvedValue({ isCore: true });
+    await expect(runModerateGalleryPost(ctx, { action: "hide" } as never)).rejects.toMatchObject({ status: 400 });
   });
 });

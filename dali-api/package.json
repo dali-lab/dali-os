@@ -22,7 +22,7 @@
     "db:fetch:members": "tsx --env-file .env prisma/fetch-members.ts",
     "db:seed:members": "tsx prisma/seed-members.ts",
     "db:seed:v0-reference": "tsx --env-file .env prisma/seeds/v0-reference.ts",
-    "db:seed:resources-demo": "tsx --env-file .env prisma/seeds/resources-demo.ts",
+    "db:seed:stories-demo": "tsx --env-file .env prisma/seeds/stories-demo.ts",
     "db:seed:journeys-demo": "tsx --env-file .env prisma/seeds/journeys-demo.ts",
     "lint": "eslint app --quiet"
   },
@@ -120,7 +120,7 @@
     "tailwindcss": "^4.2.2",
     "tsx": "^4.19.4",
     "typescript": "^5.9.3",
-    "typescript-eslint": "^8.46.0",
+    "typescript-eslint": "^8.74.0",
     "vite": "^8.1.6",
     "vitest": "^4.1.12"
   },

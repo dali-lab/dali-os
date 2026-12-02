@@ -79,7 +79,7 @@ describe("MentorGrid cards", () => {
   });
   const week5 = (menteeId: string): GridMenteeRow => ({
     ...row(menteeId, menteeId === "a" ? "Ada" : "Zed", "dev", "DEV"),
-    cells: [5].map((week) => ({ week, weekOfIso: "2026-10-05T00:00:00Z", state: "future" as const, noteId: null, vibe: null, canCreate: false })),
+    cells: [5].map((week) => ({ week, weekOfIso: "2026-10-05T00:00:00Z", state: "future" as const, noteId: null, vibe: null, due: false, canCreate: false })),
   });
   const formPills = () =>
     [...container.querySelectorAll("button")].filter((b) => b.getAttribute("aria-label")?.startsWith("Open Week 5 forms"));

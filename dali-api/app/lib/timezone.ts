@@ -62,6 +62,17 @@ export function getZonedYMD(
   };
 }
 
+export function ymdFromDate(date: Date, timeZone: string): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(date);
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
+  return `${get("year")}-${get("month")}-${get("day")}`;
+}
+
 const wallFormatters = new Map<string, Intl.DateTimeFormat>();
 
 // Building a formatter costs ten times what using one does, and interview slot
@@ -223,6 +234,16 @@ export function zonedDayStartUtc(
   timezone: string,
 ): Date {
   return zonedWallTimeUtc(year, month, day, 0, 0, timezone);
+}
+
+export function ymdDayStartUtc(ymd: string, timezone: string): Date | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd);
+  if (!match) return null;
+  const instant = zonedDayStartUtc(Number(match[1]), Number(match[2]), Number(match[3]), timezone);
+  if (Number.isNaN(instant.getTime())) return null;
+  const { year, month, day } = getZonedYMD(instant, timezone);
+  const roundTrip = `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+  return roundTrip === ymd ? instant : null;
 }
 
 /**

@@ -135,4 +135,22 @@ describe("securityHeaders / contentSecurityPolicy", () => {
     expect(h["Permissions-Policy"]).toContain("microphone=(self)");
     expect(h["Permissions-Policy"]).toContain("display-capture=(self)");
   });
+
+  it.each(["dev", "staging"])("tells crawlers not to index %s", async (env) => {
+    const { securityHeaders } = await loadHeaders({ DALI_APP_ENV: env });
+    expect(securityHeaders()["X-Robots-Tag"]).toBe("noindex, nofollow");
+  });
+
+  it("tells crawlers not to index preview apps", async () => {
+    const { securityHeaders } = await loadHeaders({
+      DALI_APP_ENV: undefined,
+      FLY_APP_NAME: "dali-api-pr-123",
+    });
+    expect(securityHeaders()["X-Robots-Tag"]).toBe("noindex, nofollow");
+  });
+
+  it("lets crawlers index prod", async () => {
+    const { securityHeaders } = await loadHeaders({ DALI_APP_ENV: "prod" });
+    expect(securityHeaders()["X-Robots-Tag"]).toBeUndefined();
+  });
 });

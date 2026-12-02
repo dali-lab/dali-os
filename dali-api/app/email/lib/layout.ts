@@ -126,11 +126,13 @@ a { color:${COLORS.link}; }
   .dali-card:not([class^="x_"]) { background:#1c1c1f !important; }
   .dali-text:not([class^="x_"]), .dali-text:not([class^="x_"]) * { color:#f4f4f5 !important; }
   .dali-muted:not([class^="x_"]), .dali-muted:not([class^="x_"]) * { color:#a1a1aa !important; }
+  .dali-code:not([class^="x_"]) { background:#26262f !important; }
 }
 [data-ogsc] .dali-page { background:#111113 !important; }
 [data-ogsc] .dali-card { background:#1c1c1f !important; }
 [data-ogsc] .dali-text, [data-ogsc] .dali-text * { color:#f4f4f5 !important; }
 [data-ogsc] .dali-muted, [data-ogsc] .dali-muted * { color:#a1a1aa !important; }
+[data-ogsc] .dali-code { background:#26262f !important; }
 @media only screen and (max-width: 620px) {
   .dali-pad { padding-left:20px !important; padding-right:20px !important; }
 }

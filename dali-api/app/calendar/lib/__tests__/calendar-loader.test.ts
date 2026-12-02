@@ -17,7 +17,7 @@ vi.mock("~/lib/auth", () => ({
   isImpersonating: vi.fn(() => false),
 }));
 vi.mock("~/lib/roles", () => ({
-  isLabMember: vi.fn(),
+  isLabMemberOrAlum: vi.fn(),
   currentTerm: vi.fn(),
   getUserRoleInstances: vi.fn(),
   canViewForms: vi.fn(),
@@ -25,6 +25,8 @@ vi.mock("~/lib/roles", () => ({
   getUserRoles: vi.fn(),
 }));
 vi.mock("~/lib/terms", () => ({ resolveTermFilter: vi.fn() }));
+vi.mock("~/lib/read-only-roles.server", () => ({ readOnlyRoles: vi.fn() }));
+vi.mock("~/calendar/lib/booking-links-sidebar.server", () => ({ loadSidebarBookingLinks: vi.fn(async () => undefined) }));
 vi.mock("~/calendar/lib/meeting-link.server", () => ({ meetingLinkRedirect: vi.fn(async () => null) }));
 vi.mock("~/calendar/lib/google-calendar.server", () => ({
   fetchCalendarEvents: vi.fn(),
@@ -33,11 +35,13 @@ vi.mock("~/calendar/lib/google-calendar.server", () => ({
 }));
 
 import { requireAuth, redirectNonMemberToPortal, isImpersonating } from "~/lib/auth";
-import { isLabMember, currentTerm, getUserRoleInstances, canViewForms, isCore, getUserRoles } from "~/lib/roles";
+import { readOnlyRoles } from "~/lib/read-only-roles.server";
+import { isLabMemberOrAlum, currentTerm, getUserRoleInstances, canViewForms, isCore, getUserRoles } from "~/lib/roles";
 import { resolveTermFilter } from "~/lib/terms";
 import { fetchCalendarEvents, getValidAccessTokenForLink, listCalendarsForLink } from "~/calendar/lib/google-calendar.server";
 import { invalidateExternalCache } from "~/calendar/lib/external-cache.server";
 import { loadCalendarData } from "~/calendar/lib/calendar-loader.server";
+import { loadSidebarBookingLinks } from "~/calendar/lib/booking-links-sidebar.server";
 
 const USER = "u1";
 const LINK = {
@@ -69,12 +73,14 @@ beforeEach(() => {
   invalidateExternalCache(USER);
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: USER } } as never);
   vi.mocked(redirectNonMemberToPortal).mockResolvedValue(null as never);
+  vi.mocked(readOnlyRoles).mockResolvedValue({ isAlumni: false } as never);
   vi.mocked(isImpersonating).mockReturnValue(false);
-  vi.mocked(isLabMember).mockResolvedValue(true);
+  vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
   vi.mocked(currentTerm).mockResolvedValue({ id: "t1", code: "26F" } as never);
   vi.mocked(getUserRoleInstances).mockResolvedValue([] as never);
   vi.mocked(canViewForms).mockResolvedValue(false);
   vi.mocked(isCore).mockResolvedValue(false);
+  vi.mocked(loadSidebarBookingLinks).mockResolvedValue(undefined);
   vi.mocked(resolveTermFilter).mockResolvedValue({ terms: [], termIds: [] } as never);
   vi.mocked(getValidAccessTokenForLink).mockResolvedValue("tok");
   vi.mocked(listCalendarsForLink).mockResolvedValue([
@@ -95,6 +101,15 @@ beforeEach(() => {
 });
 
 describe("loadCalendarData", () => {
+  it("sends an alumni viewer to Community before reading anything", async () => {
+    vi.mocked(readOnlyRoles).mockResolvedValue({ isAlumni: true } as never);
+    const res = await run();
+    expect(res).toBeInstanceOf(Response);
+    expect(res.headers.get("Location")).toBe("/community");
+    expect(prisma.user.findUnique).not.toHaveBeenCalled();
+    expect(getValidAccessTokenForLink).not.toHaveBeenCalled();
+  });
+
   it("sends a lab member on the portal mount to /calendar before reading anything", async () => {
     const res = await run({ portal: true });
     expect(res).toBeInstanceOf(Response);
@@ -104,7 +119,7 @@ describe("loadCalendarData", () => {
   });
 
   it("serves a non-member on the portal mount without the directory", async () => {
-    vi.mocked(isLabMember).mockResolvedValue(false);
+    vi.mocked(isLabMemberOrAlum).mockResolvedValue(false);
     const data = await run({ portal: true });
     expect(data.hasDirectory).toBe(false);
   });
@@ -264,5 +279,34 @@ describe("loadCalendarData window and cookies", () => {
 
     expect(d.defaultEventDurationMin).toBe(60);
     expect(d.defaultEventDest).toBeNull();
+  });
+});
+
+describe("loadCalendarData booking links", () => {
+  const links = [{ id: "l1", title: "General meeting", artSalt: null, paused: false, url: "https://os.example.edu/book/ada/chat" }];
+
+  it("passes the member's booking links to the sidebar", async () => {
+    vi.mocked(loadSidebarBookingLinks).mockResolvedValue(links);
+    const data = await run();
+    expect(loadSidebarBookingLinks).toHaveBeenCalledWith(USER, request);
+    expect(data.bookingLinks).toEqual(links);
+  });
+
+  it("leaves the field off when the flag is off for the viewer", async () => {
+    const data = await run();
+    expect(data).not.toHaveProperty("bookingLinks");
+  });
+
+  it("still serves the calendar when the booking links read fails", async () => {
+    vi.mocked(loadSidebarBookingLinks).mockRejectedValue(new Error("db down"));
+    const data = await run();
+    expect(data).not.toHaveProperty("bookingLinks");
+    expect(data.timezone).toBe("America/New_York");
+  });
+
+  it("does not read booking links on the portal mount", async () => {
+    vi.mocked(isLabMemberOrAlum).mockResolvedValue(false);
+    await run({ portal: true });
+    expect(loadSidebarBookingLinks).not.toHaveBeenCalled();
   });
 });

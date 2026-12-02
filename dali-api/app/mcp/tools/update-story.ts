@@ -2,6 +2,9 @@
 
 import { prisma, Prisma } from "~/lib/db.server";
 import { canEditProject } from "./access";
+import { loadProjectRollups } from "~/projects/lib/rollup-status.server";
+import type { TaskStatus } from "~/projects/lib/task-board";
+import { STATUS_OVERRIDE_PROPERTY, parseStatusOverride, rollupFields } from "./_status-override";
 
 const STORY_STATUSES = ["Todo", "InProgress", "Done"] as const;
 type StoryStatus = (typeof STORY_STATUSES)[number];
@@ -37,7 +40,10 @@ export const UPDATE_STORY_PROPERTIES = {
   status: {
     type: "string",
     enum: STORY_STATUSES as unknown as string[],
+    description:
+      "Legacy status column, kept for the old board. The displayed status is computed from the story's tasks; use statusOverride to pin it.",
   },
+  statusOverride: STATUS_OVERRIDE_PROPERTY,
   startsAt: {
     type: "string",
     description:
@@ -80,6 +86,7 @@ type Input = {
   title?: string;
   notes?: string;
   status?: StoryStatus;
+  statusOverride?: string | null;
   startsAt?: string;
   endsAt?: string;
   priority?: string;
@@ -111,6 +118,7 @@ export async function runUpdateStory(callerId: string, input: Input) {
     title?: string;
     notes?: string | null;
     status?: StoryStatus;
+    statusOverride?: TaskStatus | null;
     startsAt?: Date | null;
     endsAt?: Date | null;
     priority?: StoryPriority | null;
@@ -134,6 +142,8 @@ export async function runUpdateStory(callerId: string, input: Input) {
     }
     data.status = input.status;
   }
+  const statusOverride = parseStatusOverride(input.statusOverride);
+  if (statusOverride !== undefined) data.statusOverride = statusOverride;
   if (input.successMetric !== undefined) data.successMetric = normText(input.successMetric) ?? null;
   if (input.acceptanceCriteria !== undefined)
     data.acceptanceCriteria = normText(input.acceptanceCriteria) ?? null;
@@ -196,5 +206,6 @@ export async function runUpdateStory(callerId: string, input: Input) {
   }
 
   await prisma.$transaction(ops);
-  return { ok: true, storyId: input.storyId };
+  const rollup = (await loadProjectRollups(story.epic.projectId)).stories.get(input.storyId);
+  return { ok: true, storyId: input.storyId, ...(rollup ? rollupFields(rollup) : {}) };
 }

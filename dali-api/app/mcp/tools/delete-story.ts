@@ -29,6 +29,9 @@ export async function runDeleteStory(callerId: string, input: Input) {
     throw new DeleteStoryError("Forbidden", 403);
   }
 
-  await prisma.userStory.delete({ where: { id: input.storyId } });
+  await prisma.$transaction([
+    prisma.task.updateMany({ where: { storyId: input.storyId }, data: { storyId: null } }),
+    prisma.userStory.delete({ where: { id: input.storyId } }),
+  ]);
   return { ok: true, storyId: input.storyId };
 }

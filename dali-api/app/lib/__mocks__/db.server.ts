@@ -11,12 +11,23 @@ export const Prisma = {
 export const prisma = {
   user: {
     findUnique: vi.fn(),
+    findUniqueOrThrow: vi.fn(),
     findFirst: vi.fn(),
     findMany: vi.fn(),
     update: vi.fn(),
     updateMany: vi.fn(),
     upsert: vi.fn(),
     delete: vi.fn(),
+    count: vi.fn(),
+  },
+  pixelAvatar: {
+    findUnique: vi.fn(),
+    upsert: vi.fn(),
+    updateMany: vi.fn(),
+  },
+  alumniChatMessage: {
+    createMany: vi.fn(),
+    findMany: vi.fn(),
   },
   userEmail: {
     findUnique: vi.fn().mockResolvedValue(null),
@@ -414,6 +425,19 @@ export const prisma = {
   taskComment: {
     create: vi.fn(),
     deleteMany: vi.fn(),
+  },
+  taskStatusChange: {
+    count: vi.fn().mockResolvedValue(0),
+    groupBy: vi.fn().mockResolvedValue([]),
+    create: vi.fn(),
+    createMany: vi.fn(),
+  },
+  storyComment: {
+    findMany: vi.fn(),
+    findUnique: vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
+    delete: vi.fn(),
   },
   meetingShareGrant: {
     findMany: vi.fn().mockResolvedValue([]),
@@ -904,8 +928,10 @@ export const prisma = {
     updateMany: vi.fn(),
   },
   workExperience: {
+    findFirst: vi.fn(),
     createMany: vi.fn(),
     create: vi.fn(),
+    count: vi.fn(),
     updateMany: vi.fn(),
     deleteMany: vi.fn(),
   },

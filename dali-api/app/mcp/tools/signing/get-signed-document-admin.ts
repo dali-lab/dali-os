@@ -1,7 +1,7 @@
 // MCP tool: get_signed_document_admin — mcp:admin (Core). Read another member's
 // full signed copy: the frozen archival body (field values baked in), plus
 // signing metadata (IP, user-agent, typed name, version). Mirrors the
-// core.agreements.$id.signature.$sigId.tsx loader. The existing get_signed_document
+// core.agreements.$id.signature.$sigId.tsx loader. The caller-scoped get_my_agreement
 // is member-self only; this extends access to Core reviewers.
 
 import { prisma } from "~/lib/db.server";
@@ -9,16 +9,8 @@ import { isCore } from "~/lib/roles";
 import { fullName } from "~/lib/display";
 import { ensureBlocks } from "~/collab/legacy/pm-to-blocknote";
 
-// Inline helper — same logic as looksLikeProseMirrorDoc in components/doc but
-// avoids pulling the React component barrel into this server-only MCP tool.
-function isLegacyBody(value: unknown): boolean {
-  return (
-    !!value &&
-    typeof value === "object" &&
-    "type" in (value as object) &&
-    (value as { type: unknown }).type === "doc"
-  );
-}
+import { looksLikeProseMirrorDoc } from "~/components/doc/blocks-util";
+import { getSignedCopyBodyForSignature } from "~/signing/lib/state.server";
 import {
   McpNotFoundError,
   McpForbiddenError,
@@ -31,7 +23,7 @@ import {
 export const GET_SIGNED_DOCUMENT_ADMIN_TOOL = {
   name: "get_signed_document_admin",
   description:
-    "Core-only. Read another member's full signed copy of an agreement: frozen archival body (with field values baked in), signing metadata (IP, user agent, typed name, role, version number), and whether the body was pre-migration legacy ProseMirror JSON. The existing get_signed_document only returns the caller's own copy; this tool is for Core reviewers auditing compliance.",
+    "Core-only. Read another member's full signed copy of an agreement: frozen archival body (with field values baked in), signing metadata (IP, user agent, typed name, role, version number), and whether the body was pre-migration legacy ProseMirror JSON. The caller-scoped get_my_agreement only returns the caller's own copy; this tool is for Core reviewers auditing compliance.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -64,9 +56,11 @@ export async function runGetSignedDocumentAdmin(ctx: McpCtx, args: Args) {
       userAgent: true,
       signedAt: true,
       frozenBody: true,
+      bindingId: true,
+      versionId: true,
       signerUserId: true,
       signer: { select: { firstName: true, lastName: true } },
-      binding: { select: { documentId: true } },
+      binding: { select: { documentId: true, termId: true } },
       version: {
         select: {
           versionNumber: true,
@@ -78,11 +72,8 @@ export async function runGetSignedDocumentAdmin(ctx: McpCtx, args: Args) {
   });
   if (!sig) throw new McpNotFoundError("Signature not found.");
 
-  // Exact same body-format logic as the web route loader: frozenBody if present,
-  // otherwise fall back to version body. Never transcode — just flag the format.
-  const rawBody = sig.frozenBody ?? sig.version.body;
-  const isLegacy = isLegacyBody(rawBody);
-  // Always return block JSON (convert legacy on read; the DB row is never touched).
+  const rawBody = await getSignedCopyBodyForSignature(sig);
+  const isLegacy = looksLikeProseMirrorDoc(rawBody);
   const body = ensureBlocks(rawBody);
 
   return {

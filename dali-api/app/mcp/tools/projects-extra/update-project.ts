@@ -16,7 +16,7 @@ export class UpdateProjectError extends Error {
 export const UPDATE_PROJECT_TOOL = {
   name: "update_project",
   description:
-    "Edit a project's settings. Writable fields: name, status (Active/Paused/Archived), iconEmoji, description, imageUrl, isPrivate, calendarEmail, repoUrls, deploymentUrl, termCount, githubTeamSlug, slackChannelName. Requires Core or project-member access; status and isPrivate are Core only. Pairs with `get_project_settings` which reads these same fields.",
+    "Edit a project's settings. Writable fields: name, status (Active/Paused/Archived), iconEmoji, description, imageUrl, isPrivate, calendarEmail, repoUrls, deploymentUrl, termCount, githubTeamSlug, slackChannelName. Requires Core or project-member access; status and isPrivate are Core only. Pairs with `get_project (include settings)` which reads these same fields.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -56,6 +56,10 @@ export const UPDATE_PROJECT_TOOL = {
         type: "string",
         description: "Live deployment URL. Pass an empty string to clear.",
       },
+      deploymentUrlPartnerVisible: {
+        type: "boolean",
+        description: "When true, partners linked to the project can open the deployment URL from the partner portal.",
+      },
       termCount: {
         type: "integer",
         minimum: 1,
@@ -87,6 +91,7 @@ type UpdateProjectInput = {
   calendarEmail?: string;
   repoUrls?: string[];
   deploymentUrl?: string;
+  deploymentUrlPartnerVisible?: boolean;
   termCount?: number;
   githubTeamSlug?: string;
   slackChannelName?: string;

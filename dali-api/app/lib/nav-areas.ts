@@ -3,6 +3,7 @@ import {
   Award,
   Bell,
   BookOpen,
+  Library,
   Calendar,
   Briefcase,
   ClipboardCheck,
@@ -15,6 +16,7 @@ import {
   FileText,
   FolderCog,
   FolderKanban,
+  Gamepad2,
   Gavel,
   Globe,
   GraduationCap,
@@ -33,6 +35,7 @@ import {
   Mail,
   MapPinned,
   Newspaper,
+  Receipt,
   RotateCw,
   Megaphone,
   Settings,
@@ -88,6 +91,8 @@ export type SubTab = {
   alert?: AdminAlertKey;
   // Pages under another section's path that this tab claims for its viewer.
   owns?: string;
+  // Pages with no rail row of their own that light this tab up.
+  claims?: string[];
 };
 
 export type NavArea = {
@@ -224,7 +229,19 @@ const coreClusterSubtabs: SubTab[] = CORE_CLUSTERS.map((c) => ({
 const ONBOARDING_NAV_ITEM: SubTab = { label: "Journeys", href: "/journeys", icon: MapIcon };
 const REFER_NAV_ITEM: SubTab = { label: "Refer a partner", href: "/refer", icon: Handshake };
 const CORE_TASKBOARD_NAV_ITEM: SubTab = { label: "Taskboard", href: "/core", icon: ListTodo };
+const EDUCATION_TASKBOARD_HREF = "/education/taskboard";
+const CORE_ALUMNI_NAV_ITEM: SubTab = { label: "Alumni", href: "/core/alumni", icon: GraduationCap };
 const CORE_MILESTONES_NAV_ITEM: SubTab = { label: "Milestones", href: "/core/milestones", icon: Flag };
+export const CORE_EXPENSE_REVIEW_HREF = "/core/expenses";
+const CORE_EXPENSE_REVIEW_NAV_ITEM: SubTab = { label: "Expense review", href: CORE_EXPENSE_REVIEW_HREF, icon: Receipt };
+const EXPENSES_NAV_ITEM: SubTab = { label: "Expenses", href: "/expenses", icon: Receipt, gate: (r) => !r.isAlumni };
+const PAPERWORK_NAV_ITEM: SubTab = {
+  label: "Paperwork",
+  href: "/paperwork",
+  icon: FileText,
+  gate: (r) => !r.isAlumni,
+  claims: [EXPENSES_NAV_ITEM.href, REFER_NAV_ITEM.href],
+};
 
 const REGROUPED_AREAS: NavArea[] = [
   {
@@ -237,13 +254,15 @@ const REGROUPED_AREAS: NavArea[] = [
       { label: "Projects", href: "/projects", icon: FolderKanban },
       { label: "People", href: "/members", icon: UsersRound },
       { label: "Groups", href: "/members/groups", icon: Users, gate: (r) => r.canViewForms },
-      { label: "Community", href: "/community", icon: MapPinned },
+      { label: "Map", href: "/community", icon: MapPinned },
       { label: "Mentorship", href: "/mentorship", icon: Heart, gate: (r) => !r.isAlumni && (r.isLabMentor || r.isCore) },
       // Lab-wide Attendance: every meeting/event you're invited to, with each
       // event's roster (invited-scoped, see app/routes/attendance.tsx).
       { label: "Attendance", href: "/attendance", icon: ClipboardCheck, gate: (r) => !r.isAlumni },
+      EXPENSES_NAV_ITEM,
       REFER_NAV_ITEM,
       ONBOARDING_NAV_ITEM,
+      PAPERWORK_NAV_ITEM,
     ],
   },
   {
@@ -253,10 +272,10 @@ const REGROUPED_AREAS: NavArea[] = [
     hubPath: "/community",
     description: "Alumni map, gallery, events",
     subtabs: [
-      { label: "Community", href: "/community", icon: MapPinned },
+      { label: "Map", href: "/community", icon: MapPinned },
       { label: "Opportunities", href: "/community/opportunities", icon: Lightbulb },
       { label: "Gallery", href: "/community/gallery", icon: Images },
-      { label: "Stories", href: "/resources", icon: Newspaper },
+      { label: "Stories", href: "/stories", icon: Newspaper },
     ],
   },
   {
@@ -269,6 +288,7 @@ const REGROUPED_AREAS: NavArea[] = [
       { label: "Hub", href: "/education", icon: LayoutGrid },
       { label: "Offerings", href: "/education/offerings", icon: BookOpen },
       { label: "CE Compliance", href: "/education/compliance", icon: Award, gate: (r) => r.isCore },
+      { label: "Taskboard", href: EDUCATION_TASKBOARD_HREF, icon: Kanban, gate: (r) => r.isCore },
     ],
   },
   {
@@ -283,6 +303,8 @@ const REGROUPED_AREAS: NavArea[] = [
       CORE_MILESTONES_NAV_ITEM,
       { label: "Staffing", href: "/core/staffing", icon: Kanban },
       { label: "Partners", href: "/core/partners", icon: Handshake },
+      CORE_EXPENSE_REVIEW_NAV_ITEM,
+      CORE_ALUMNI_NAV_ITEM,
       { label: "Intent to Work", href: "/core/intent-to-work", icon: ClipboardPen },
       { label: "Project Bids", href: "/core/project-bids", icon: Gavel },
       { label: "Level Up", href: "/core/level-up", icon: ArrowUpCircle },
@@ -373,17 +395,31 @@ export function areaIconFor(key: string): LucideIcon | undefined {
  */
 export function areasFor(flags: Partial<FeatureFlagMap> = {}): NavArea[] {
   const hidden = new Set<string>();
-  if (flags.community) hidden.add("/community");
+  hidden.add("/community");
   if (!flags["onboarding-journeys"]) hidden.add(ONBOARDING_NAV_ITEM.href);
   if (!flags["refer-a-partner"]) hidden.add(REFER_NAV_ITEM.href);
-  if (!flags["core-taskboard"]) {
-    hidden.add(CORE_TASKBOARD_NAV_ITEM.href);
-    hidden.add(CORE_MILESTONES_NAV_ITEM.href);
-  }
-  return REGROUPED_AREAS.filter((a) => flags.community || a.key !== "community").map((a) =>
-    a.key === "projects" || a.key === "core" ? { ...a, subtabs: a.subtabs.filter((t) => !hidden.has(t.href)) } : a,
+  if (!flags.expenses || flags.paperwork) hidden.add(EXPENSES_NAV_ITEM.href);
+  if (!flags.expenses) hidden.add(CORE_EXPENSE_REVIEW_HREF);
+  if (flags.paperwork) hidden.add(REFER_NAV_ITEM.href);
+  else hidden.add(PAPERWORK_NAV_ITEM.href);
+  if (!flags["education-taskboard"]) hidden.add(EDUCATION_TASKBOARD_HREF);
+  if (!flags["alumni-outreach"]) hidden.add(CORE_ALUMNI_NAV_ITEM.href);
+  const instructorBoard = !!flags["product-tracking"];
+  return REGROUPED_AREAS.map((a) =>
+    a.key === "projects" || a.key === "core" || a.key === "education"
+      ? {
+          ...a,
+          subtabs: a.subtabs
+            .filter((t) => !hidden.has(t.href))
+            .map((t) =>
+              instructorBoard && t.href === EDUCATION_TASKBOARD_HREF ? { ...t, gate: (r: RoleFlags) => r.isCore || r.isInstructor } : t,
+            ),
+        }
+      : a,
   );
 }
+
+const RESOURCES_NAV_ITEM: SubTab = { label: "Resources", href: "/resources", icon: Library };
 
 /** The nav items pinned above the area dropdown, after Home / My Tasks / Calendar. */
 export function pinnedNavItems(
@@ -392,13 +428,20 @@ export function pinnedNavItems(
 ): SubTab[] {
   if (r.isAlumni) return [];
   const drive: SubTab = { label: "Drive", href: "/drive", icon: HardDrive };
-  return r.isNewMember && flags["onboarding-journeys"] ? [drive, ONBOARDING_NAV_ITEM] : [drive];
+  const hub: SubTab[] = flags["resources"] ? [RESOURCES_NAV_ITEM] : [];
+  return r.isNewMember && flags["onboarding-journeys"]
+    ? [drive, ...hub, ONBOARDING_NAV_ITEM]
+    : [drive, ...hub];
 }
 
 /** Where the wordmark and the workspace's first tab land. */
 export const HOME_NAV_ITEM: SubTab = { label: "Home", href: "/", icon: Home };
 
-const ALUMNI_COMMUNITY_NAV_ITEM: SubTab = { label: "Community", href: "/community", icon: MapPinned, owns: "/members" };
+const ALUMNI_COMMUNITY_NAV_ITEM: SubTab = { label: "Map", href: "/community", icon: MapPinned, owns: "/members" };
+
+// The pixel lab game. Its route blocks play until an avatar exists (the lab
+// loader bounces avatar-less visitors to the creator at /alumni/welcome).
+const ALUMNI_GAME_NAV_ITEM: SubTab = { label: "Pixel lab", href: "/alumni/lab", icon: Gamepad2, owns: "/alumni" };
 
 // Alumni get one area, so the sidebar shows no section switcher for them.
 const ALUMNI_AREAS: NavArea[] = [
@@ -406,20 +449,24 @@ const ALUMNI_AREAS: NavArea[] = [
     key: "projects",
     label: "Lab",
     icon: FolderKanban,
-    hubPath: "/projects",
+    hubPath: "/currently",
     subtabs: [
-      { label: "Projects", href: "/projects", icon: FolderKanban },
+      // Projects, Stories and the Gallery are reached from this page's links.
+      { label: "Currently at DALI", href: "/currently", icon: Sparkles },
+      ALUMNI_GAME_NAV_ITEM,
       ALUMNI_COMMUNITY_NAV_ITEM,
       { label: "Opportunities", href: "/community/opportunities", icon: Lightbulb },
-      { label: "Gallery", href: "/community/gallery", icon: Images },
-      { label: "Stories", href: "/resources", icon: Newspaper },
       REFER_NAV_ITEM,
     ],
   },
 ];
 
 function ownedLen(pathname: string, t: SubTab): number {
-  return t.owns && pathname.startsWith(t.owns + "/") ? t.owns.length : -1;
+  let best = t.owns && pathname.startsWith(t.owns + "/") ? t.owns.length : -1;
+  for (const c of t.claims ?? []) {
+    if (pathname === c || pathname.startsWith(c + "/")) best = Math.max(best, c.length);
+  }
+  return best;
 }
 
 /** The sub-tab that claims a path from another section (an alumnus's Community owns /members/:id). */
@@ -434,6 +481,17 @@ export function owningSubtab(
     .find((t) => t.owns && (p === t.owns || ownedLen(p, t) >= 0));
 }
 
+export function claimingSubtab(
+  path: string,
+  flags: Partial<FeatureFlagMap> = {},
+  r?: Pick<RoleFlags, "isAlumni" | "isNewMember">,
+): SubTab | undefined {
+  const p = pathnameOf(path);
+  return areasForViewer(r, flags)
+    .flatMap((a) => a.subtabs)
+    .find((t) => t.claims?.some((c) => p === c || p.startsWith(c + "/")));
+}
+
 export function areasForViewer(
   r: Pick<RoleFlags, "isAlumni" | "isNewMember"> | undefined,
   flags: Partial<FeatureFlagMap>,
@@ -446,13 +504,7 @@ export function areasForViewer(
     }));
   }
   if (!r?.isAlumni) return areasFor(flags);
-  const hidden = new Set<string>(
-    flags.community
-      ? []
-      : REGROUPED_AREAS.find((a) => a.key === "community")!
-          .subtabs.map((t) => t.href)
-          .filter((href) => href !== ALUMNI_COMMUNITY_NAV_ITEM.href),
-  );
+  const hidden = new Set<string>();
   if (!flags["refer-a-partner"]) hidden.add(REFER_NAV_ITEM.href);
   return ALUMNI_AREAS.map((a) => ({
     ...a,
@@ -470,7 +522,7 @@ export const ROOM_BOOKING_NAV_ITEM: SubTab = { label: "Room booking", href: "/ro
 // favorite saved under the old nav still resolves its area and icon.
 const ALL_AREAS: NavArea[] = [
   ...NAV_AREAS,
-  ...areasFor({ community: true, "onboarding-journeys": true, "refer-a-partner": true, "core-taskboard": true }),
+  ...areasFor({ "onboarding-journeys": true, "refer-a-partner": true }),
 ];
 
 // These matchers are handed a live URL, not a bare pathname: the sidebar

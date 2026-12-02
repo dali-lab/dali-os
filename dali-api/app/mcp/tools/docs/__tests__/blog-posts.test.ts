@@ -9,7 +9,7 @@ vi.mock("~/lib/db.server", () => ({
   },
 }));
 vi.mock("~/lib/roles", () => ({ isAdmin: vi.fn() }));
-vi.mock("~/lib/resources.server", () => ({ resourcesAccess: vi.fn() }));
+vi.mock("~/lib/stories.server", () => ({ storiesAccess: vi.fn() }));
 vi.mock("~/blog/lib/blog-post.server", async (orig) => {
   const real = await orig<typeof import("~/blog/lib/blog-post.server")>();
   return {
@@ -26,11 +26,11 @@ vi.mock("~/collab/blocknote-server", () => ({
   markdownToBlocks: vi.fn(),
 }));
 vi.mock("~/collab/write", () => ({ replaceCollabDocContent: vi.fn() }));
-vi.mock("../../set-page-content", () => ({ MAX_MARKDOWN_LENGTH: 300_000 }));
+vi.mock("../../editable-page", () => ({ MAX_MARKDOWN_LENGTH: 300_000 }));
 
 import { prisma } from "~/lib/db.server";
 import { isAdmin } from "~/lib/roles";
-import { resourcesAccess } from "~/lib/resources.server";
+import { storiesAccess } from "~/lib/stories.server";
 import { findBlogPost, publishBlogPost, unpublishBlogPost } from "~/blog/lib/blog-post.server";
 import { blocksToMarkdown, markdownToBlocks } from "~/collab/blocknote-server";
 import { replaceCollabDocContent } from "~/collab/write";
@@ -75,7 +75,7 @@ function found(over: Record<string, unknown> = {}, access: Record<string, unknow
 
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.mocked(resourcesAccess).mockResolvedValue({ core: false });
+  vi.mocked(storiesAccess).mockResolvedValue({ core: false });
   vi.mocked(isAdmin).mockResolvedValue(false);
   vi.mocked(markdownToBlocks).mockResolvedValue(BLOCKS as any);
   vi.mocked(blocksToMarkdown).mockResolvedValue("Hi");
@@ -89,9 +89,9 @@ describe("scopes", () => {
   });
 });
 
-describe("the Resources gate", () => {
-  it("refuses every tool to a caller without Resources access", async () => {
-    vi.mocked(resourcesAccess).mockResolvedValue(null);
+describe("the Stories gate", () => {
+  it("refuses every tool to a caller without Stories access", async () => {
+    vi.mocked(storiesAccess).mockResolvedValue(null);
     await expect(runListBlogPosts("me", {})).rejects.toMatchObject({ status: 403 });
     await expect(runReadBlogPost("me", { postId: "p1" })).rejects.toMatchObject({ status: 403 });
     await expect(

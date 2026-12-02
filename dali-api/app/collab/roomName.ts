@@ -9,8 +9,8 @@
  *   interview:{interviewId}:notes
  *   interview:{interviewId}:recommendation
  *   doc:{pageId}:body                  FreeForm Page bodies (DocumentEditor)
- *   resources:{bookmarkId}:body        a Resources bookmark page
  *   blogPost:{postId}:body             a blog post body (synced to contentJson)
+ *   resources:{pageId}:body            a Resources domain page (synced to contentJson)
  *   presence:{pageId}                  ephemeral, no persistence
  *   signing:{documentId}:draft         SigningDocument body — prose (BlockNote)
  *   form:{formId}:draft                Form question list — structured Y.Array
@@ -23,15 +23,6 @@ export const PRESENCE_ROOM_PREFIX = "presence:";
 /** An interview's notes, shared by its interviewers (and recorded into). */
 export function interviewNotesRoomName(interviewId: string): string {
   return `interview:${interviewId}:notes`;
-}
-
-/**
- * A Resources bookmark page (route /resources/b/:bookmarkId). Not a Drive Page:
- * its gate is a role (Core/Admin write, every lab member reads) rather than a
- * per-page share list. The pre-bookmarks singleton lives on as bookmark "lab".
- */
-export function resourcesRoomName(bookmarkId: string): string {
-  return `resources:${bookmarkId}:body`;
 }
 
 /** A blog post body. Registry-backed (COLLAB_SOURCES.blogPost). */
@@ -76,6 +67,11 @@ export function rubricDraftName(rubricId: string): string {
  *  from the Page id (no contentDocId override). */
 export function whiteboardRoomName(pageId: string): string {
   return `whiteboard:${pageId}:canvas`;
+}
+
+/** A Resources domain page body. Registry-backed (COLLAB_SOURCES.resources). */
+export function resourcesRoomName(pageId: string): string {
+  return `resources:${pageId}:body`;
 }
 
 /** Collaborative deck room for a Slides Page. A Y.Doc of keyed maps (see

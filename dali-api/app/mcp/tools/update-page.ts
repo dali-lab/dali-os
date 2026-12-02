@@ -1,13 +1,5 @@
-// manage_page `update`: rename / re-icon / move / archive a project workspace
-// page. Mirrors the app's rules (api.documents.$id.ts + api.projects.$id
-// .documents.ts): pages (documents and folders alike) nest inside any Folder up
-// to MAX_PAGE_DEPTH, and archiving a Folder requires it to be empty. Archive is the Page model's soft delete, so this
-// doubles as the delete tool — idempotent re-syncs unarchive/rename instead of
-// duplicating. Gate mirrors web project-edit access: Core, or staffed on the
-// page's project.
-
 import { prisma } from "~/lib/db.server";
-import { canEditProject } from "./access";
+import { canEditPageMetadata, isRenamableWorkspace, resolveRenameTitle } from "~/drive/lib/page-rename.server";
 import { pageDepth, MAX_PAGE_DEPTH, isAncestorOf } from "~/lib/pages.server";
 import { announceAgent, pagePresenceRoom } from "~/collab/agent-presence.server";
 
@@ -16,7 +8,6 @@ type Input = {
   title?: string;
   iconEmoji?: string;
   parentPageId?: string;
-  archived?: boolean;
 };
 
 export class UpdatePageError extends Error {
@@ -38,11 +29,15 @@ export async function runUpdatePage(callerId: string, input: Input) {
       archivedAt: true,
     },
   });
-  if (!page || page.workspaceType !== "Project" || !page.workspaceId) {
+  if (!page || !isRenamableWorkspace(page)) {
     throw new UpdatePageError("Page not found", 404);
   }
-  if (!(await canEditProject(callerId, page.workspaceId))) {
-    throw new UpdatePageError("Forbidden", 403);
+  const isProject = page.workspaceType === "Project";
+  if (!(await canEditPageMetadata(callerId, page))) {
+    throw isProject ? new UpdatePageError("Forbidden", 403) : new UpdatePageError("Page not found", 404);
+  }
+  if (!isProject && input.parentPageId !== undefined) {
+    throw new UpdatePageError("Only project pages can be moved here", 400);
   }
 
   const data: {
@@ -50,14 +45,11 @@ export async function runUpdatePage(callerId: string, input: Input) {
     iconEmoji?: string | null;
     parentPageId?: string | null;
     position?: number;
-    archivedAt?: Date | null;
     lastEditedById?: string;
   } = {};
 
   if (input.title !== undefined) {
-    const title = input.title.trim();
-    if (!title) throw new UpdatePageError("Title is required", 400);
-    data.title = title;
+    data.title = await resolveRenameTitle(page, input.title, callerId);
     data.lastEditedById = callerId;
   }
 
@@ -114,25 +106,6 @@ export async function runUpdatePage(callerId: string, input: Input) {
     data.position = last ? last.position + 1 : 0;
   }
 
-  if (input.archived !== undefined) {
-    if (input.archived && !page.archivedAt) {
-      if (page.kind === "Folder") {
-        const childCount = await prisma.page.count({
-          where: { parentPageId: page.id, archivedAt: null },
-        });
-        if (childCount > 0) {
-          throw new UpdatePageError(
-            "Move or archive the documents inside this folder first",
-            400,
-          );
-        }
-      }
-      data.archivedAt = new Date();
-    } else if (!input.archived && page.archivedAt) {
-      data.archivedAt = null;
-    }
-  }
-
   if (Object.keys(data).length === 0) {
     throw new UpdatePageError("Nothing to update", 400);
   }
@@ -140,7 +113,7 @@ export async function runUpdatePage(callerId: string, input: Input) {
   const updated = await prisma.page.update({
     where: { id: page.id },
     data,
-    select: { id: true, title: true, iconEmoji: true, parentPageId: true, archivedAt: true },
+    select: { id: true, title: true, iconEmoji: true, parentPageId: true },
   });
   void announceAgent({ action: "editing", presenceRoom: pagePresenceRoom(page.id) });
 
@@ -149,6 +122,5 @@ export async function runUpdatePage(callerId: string, input: Input) {
     title: updated.title,
     iconEmoji: updated.iconEmoji,
     parentPageId: updated.parentPageId,
-    archivedAt: updated.archivedAt?.toISOString() ?? null,
   };
 }

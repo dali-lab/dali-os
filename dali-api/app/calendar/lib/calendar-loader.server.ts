@@ -3,7 +3,8 @@ import { prisma } from "~/lib/db.server";
 import { cachedExternalRead } from "~/calendar/lib/external-cache.server";
 import { isImpersonating, redirectNonMemberToPortal, requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
-import { canViewForms, currentTerm, getUserRoleInstances, isCore, isLabMember } from "~/lib/roles";
+import { readOnlyRoles } from "~/lib/read-only-roles.server";
+import { canViewForms, currentTerm, getUserRoleInstances, isCore, isLabMemberOrAlum } from "~/lib/roles";
 import { resolveTermFilter } from "~/lib/terms";
 import { buildClassDestinations, toMemberClassDTO } from "~/lib/member-class.server";
 import { type CalendarEvent, fetchCalendarEvents, getValidAccessTokenForLink } from "~/calendar/lib/google-calendar.server";
@@ -16,6 +17,7 @@ import type { ClassDestinationDTO, ExternalEventDTO, LoaderData, MemberClassDTO 
 import { DEFAULT_BUFFER_MIN, DEFAULT_EVENT_DURATION_MIN, EVENT_DURATION_OPTIONS, assembleWorkingHours } from "~/calendar/lib/calendar-defaults";
 import { GOOGLE_RSVP_LABEL, externalAttendees, externalLinks, fetchCachedCalendarList, meetingsForExternalEvents, viewerOnEvent } from "~/calendar/lib/calendar-external.server";
 import { buildCalendarLinkDTO } from "~/calendar/lib/calendar-participants.server";
+import { loadSidebarBookingLinks } from "~/calendar/lib/booking-links-sidebar.server";
 
 /** Read a single cookie value from the request's Cookie header. */
 function readCookie(request: Request, name: string): string | null {
@@ -118,6 +120,7 @@ export async function loadCalendarData(
   if (!opts.portal) {
     const portalRedirect = await redirectNonMemberToPortal(auth, request);
     if (portalRedirect) return portalRedirect;
+    if ((await readOnlyRoles(auth.user.sub, request)).isAlumni) return redirect("/community");
     const meetingPage = await meetingLinkRedirect(new URL(request.url));
     if (meetingPage) return meetingPage;
   }
@@ -129,7 +132,7 @@ export async function loadCalendarData(
   // as a "member" account and still belongs on the portal copy. On the portal
   // mount nothing else starts until this answers, so a redirected member never
   // triggers the Google token reads below.
-  const labMemberP = isLabMember(userId, request);
+  const labMemberP = isLabMemberOrAlum(userId, request);
   if (opts.portal && (await labMemberP)) return redirect("/calendar");
 
   // Every read starts here, before any Google call, so the Postgres round-trips
@@ -168,6 +171,7 @@ export async function loadCalendarData(
       orderBy: { linkedAt: "asc" },
     }),
   );
+  const bookingLinksP = opts.portal ? Promise.resolve(undefined) : loadSidebarBookingLinks(userId, request).catch(() => undefined);
   const myRolesP = termP.then((term) => getUserRoleInstances(userId, term?.id, request));
   // Same gate as Forms: Core, Admin, or Instructor.
   const canSetSelfCheckInP = canViewForms(userId, request);
@@ -290,6 +294,7 @@ export async function loadCalendarData(
     externalP,
   ]);
   const userRow = await userRowP;
+  const bookingLinks = await bookingLinksP;
   const timezone = resolveUserTimeZone(userRow);
   const bufferMin = settings?.defaultEventBufferMin ?? DEFAULT_BUFFER_MIN;
 
@@ -391,6 +396,7 @@ export async function loadCalendarData(
     timesheetGoogleSync: settings?.timesheetGoogleSync ?? false,
     defaultEventDest: readCookie(request, "dali_event_dest"),
     defaultEventDurationMin: parseDurationCookie(readCookie(request, "dali_event_duration")),
+    ...(bookingLinks ? { bookingLinks } : {}),
   };
   return data;
 }

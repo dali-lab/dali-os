@@ -7,7 +7,7 @@
 // plus classYear and birthday):
 //   firstName, lastName, pronouns, handle, timezone, photoUrl,
 //   classYear, linkedinUrl, githubUsername, personalSite,
-//   major, hometown, birthday, dietaryRestrictions, phoneNumber, personalEmail
+//   majors, minors, hometown, birthday, dietaryRestrictions, phoneNumber, personalEmail
 //
 // Excluded:
 //   bio — lives in a Yjs/BlockNote collab doc; edit via the collab layer.
@@ -19,6 +19,7 @@ import {
   ProfileValidationError,
   type ProfileField,
 } from "~/members/lib/profile-update.server";
+import { prisma } from "~/lib/db.server";
 import { McpInvalidError } from "../../errors";
 
 export const UPDATE_PROFILE_DEF = {
@@ -28,6 +29,7 @@ export const UPDATE_PROFILE_DEF = {
     "firstName and lastName must both be non-empty if either is provided. " +
     "birthday must be YYYY-MM-DD. classYear must be 1900–2100. " +
     "personalEmail must contain @. Empty string clears a nullable field. " +
+    "hideActivity true hides your online presence from other members. " +
     "bio is a collaborative document and cannot be changed here.",
   inputSchema: {
     type: "object" as const,
@@ -42,12 +44,14 @@ export const UPDATE_PROFILE_DEF = {
       linkedinUrl: { type: "string", description: "LinkedIn profile URL. Empty string clears." },
       githubUsername: { type: "string", description: "GitHub username. Empty string clears." },
       personalSite: { type: "string", description: "Personal website URL. Empty string clears." },
-      major: { type: "string", description: "Field of study / major. Empty string clears." },
+      majors: { type: "array", items: { type: "string" }, maxItems: 4, description: "Majors, replacing the current list. Empty array clears." },
+      minors: { type: "array", items: { type: "string" }, maxItems: 4, description: "Minors, replacing the current list. Empty array clears." },
       hometown: { type: "string", description: "Hometown. Empty string clears." },
       birthday: { type: "string", description: "Birthday in YYYY-MM-DD format. Empty string clears." },
       dietaryRestrictions: { type: "string", description: "Dietary restrictions / allergies. Empty string clears." },
       phoneNumber: { type: "string", description: "Phone number. Empty string clears." },
       personalEmail: { type: "string", description: "Personal (non-Dartmouth) email. Must contain @. Empty string clears." },
+      hideActivity: { type: "boolean", description: "True to hide your activity from other members, false to show it." },
     },
     additionalProperties: false,
   },
@@ -65,12 +69,14 @@ type Input = {
   linkedinUrl?: string;
   githubUsername?: string;
   personalSite?: string;
-  major?: string;
+  majors?: string[];
+  minors?: string[];
   hometown?: string;
   birthday?: string;
   dietaryRestrictions?: string;
   phoneNumber?: string;
   personalEmail?: string;
+  hideActivity?: boolean;
 };
 
 const MESSAGES: Record<ProfileField, string> = {
@@ -81,19 +87,34 @@ const MESSAGES: Record<ProfileField, string> = {
   birthday: "birthday must be a valid date in YYYY-MM-DD format",
   handle: "That handle is already taken",
   netId: "A unique constraint was violated",
+  askMeAbout: "askMeAbout takes up to 10 topics of 40 characters each",
+  study: "majors and minors take up to 4 entries of 60 characters each",
+  textLength: "Text must be 300 characters or fewer",
   unique: "A unique constraint was violated",
 };
 
-export async function runUpdateProfile(userId: string, input: Input) {
-  const { timezone, ...rest } = input;
+type Updated = Awaited<ReturnType<typeof updateProfileFields>>["updated"];
+
+export async function runUpdateProfile(userId: string, input: Input): Promise<{ ok: true; updated: Updated }> {
+  const { timezone, hideActivity, ...rest } = input;
   try {
-    const { updated } = await updateProfileFields(
-      userId,
-      { ...rest, ...(timezone !== undefined ? { timeZone: timezone } : {}) },
-      { allowNetId: false },
-    );
+    const fields = { ...rest, ...(timezone !== undefined ? { timeZone: timezone } : {}) };
+    const { updated } =
+      Object.keys(fields).length > 0 || hideActivity === undefined
+        ? await updateProfileFields(userId, fields, { allowNetId: false })
+        : { updated: {} as Updated };
+    if (hideActivity !== undefined) {
+      await prisma.user.update({ where: { id: userId }, data: { hideActivity } });
+    }
     const { timeZone, ...others } = updated;
-    return { ok: true, updated: timeZone !== undefined ? { ...others, timezone: timeZone } : others };
+    return {
+      ok: true,
+      updated: {
+        ...others,
+        ...(timeZone !== undefined ? { timezone: timeZone } : {}),
+        ...(hideActivity !== undefined ? { hideActivity } : {}),
+      },
+    };
   } catch (e) {
     if (e instanceof ProfileValidationError || e instanceof ProfileConflictError) {
       throw new McpInvalidError(MESSAGES[e.field]);

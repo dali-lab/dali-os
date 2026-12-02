@@ -10,6 +10,7 @@ import { listProjectInfraRequests } from "~/lib/infra/requests.server";
 import { requireAuth, redirectNonMemberToPortal } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { coreBoardPathFor } from "~/projects/lib/task-board";
+import { boardPathFor } from "~/lib/task-href";
 import { fullName, UNKNOWN_LABEL } from "~/lib/display";
 import { USER_NAME_SELECT } from "~/lib/prisma-shapes";
 import { resolvePhotoUrl } from "~/lib/photo";
@@ -40,11 +41,9 @@ import {
 import {
   computeProjectStatus,
   computeStatusBreakdown,
-  factsFingerprint,
   type ProjectWorkStatus,
 } from "~/projects/lib/project-status";
-import { isFeatureEnabled } from "~/lib/feature-flags.server";
-import { isAiEnabled } from "~/lib/ai.server";
+import { loadProgressBoardData } from "~/projects/lib/progress-board.server";
 import { loadProjectDriveScope } from "~/drive/lib/drive-scopes.server";
 import { PROJECT_PAGE_SELECT, PROJECT_FILE_SELECT } from "~/drive/lib/drive.server";
 
@@ -89,9 +88,6 @@ export async function loadProjectDetail({
       description: true,
       status: true,
       maintenancePlans: { where: { endedAt: null }, take: 1, select: { plan: true } },
-      aiTldr: true,
-      aiTldrGeneratedAt: true,
-      aiTldrInputHash: true,
       calendarEmail: true,
       teamGroupEmail: true,
       imageUrl: true,
@@ -99,6 +95,7 @@ export async function loadProjectDetail({
       repoUrls: true,
       figmaUrls: true,
       deploymentUrl: true,
+      deploymentUrlPartnerVisible: true,
       githubTeamSlug: true,
       slackChannelName: true,
       slackChannelId: true,
@@ -278,6 +275,18 @@ export async function loadProjectDetail({
 
   if (!project) throw new Response("Not found", { status: 404 });
   if (project.kind === "CoreBoard") return redirect(coreBoardPathFor(request.url));
+  if (project.kind === "EducationBoard" || project.kind === "AlumniOutreach") return redirect(boardPathFor(project.kind, request.url));
+
+  // A published showcase is the project's public dali.website card. Alumni are
+  // sent straight to it; everyone else keeps the internal hub and gets a
+  // "Website card" link in the view switch instead.
+  const publishedShowcase = await prisma.projectShowcase.findFirst({
+    where: { projectId: project.id, status: "Published" },
+    select: { projectId: true },
+  });
+  if (roles.isAlumni && publishedShowcase) {
+    return redirect(`/projects/${project.id}/showcase`);
+  }
 
   // After the gate, so a 404 never lands in someone's recents. Detached —
   // a failed bookkeeping write must not cost the reader their project.
@@ -810,7 +819,7 @@ export async function loadProjectDetail({
   // renders. Deadlines reuse `epics`, already built for the timeline.
   const tabParam = new URL(request.url).searchParams.get("tab");
   // projectCalendar/projectDriveScope/projectInfra/infraConfigRow/
-  // infraRequests/aiLineEnabled/chartStrings are all independent of each
+  // infraRequests/chartStrings are all independent of each
   // other and need nothing beyond project/epics/roles from Stage 1 (plus
   // pageRows/fileRows from Stage 2 for the Drive scope below) — merged into
   // one wave instead of four separate round trips.
@@ -821,7 +830,6 @@ export async function loadProjectDetail({
     infraConfigRow,
     infraRequests,
     knownOrgs,
-    aiLineEnabled,
     chartStrings,
   ] = await Promise.all([
     tabParam === "meetings"
@@ -864,10 +872,6 @@ export async function loadProjectDetail({
     }),
     canEdit ? listProjectInfraRequests(params.id) : Promise.resolve([]),
     canEdit ? listKnownOrgs() : Promise.resolve({ fly: [], neon: [] }),
-    // Progress tab's AI-line flag — independent of the status facts below.
-    (async () =>
-      isAiEnabled() &&
-      (await isFeatureEnabled("project-tldr-ai", auth.user.sub, roles, request)))(),
     // Core-only: the project's chart string history, for the Payroll panel.
     // Everyone else gets an empty list rather than a filtered one — the rows
     // never reach the payload, the same reasoning as redactCoreOnlyProjectFields.
@@ -890,12 +894,9 @@ export async function loadProjectDetail({
       ? (new URL(request.url).searchParams.get("infraErrors") ?? "").split("\n").filter(Boolean)
       : [],
   };
-  // ── Progress-tab status bar: deterministic work-status facts + the cached
-  // AI summary's freshness. Facts come from the same task rows the board
-  // already loaded (the current sprint is derived from term spans), so the bar
-  // costs no extra query. aiTldrStale compares the current facts fingerprint
-  // against the one the cached summary was written from; the client regenerates
-  // when it differs.
+  // ── Progress-tab status bar: deterministic work-status facts. They come from
+  // the same task rows the board already loaded (the current sprint is derived
+  // from term spans), so the bar costs no extra query.
   const statusNow = new Date();
   const statusFacts = computeProjectStatus(
     {
@@ -926,12 +927,19 @@ export async function loadProjectDetail({
     })),
     statusNow,
   );
-  const aiTldrStale =
-    !project.aiTldrInputHash ||
-    project.aiTldrInputHash !== factsFingerprint(statusFacts);
+
+  const progress = await loadProgressBoardData({
+    projectId: project.id,
+    userId: auth.user.sub,
+    request,
+    canEditSettings: canEdit,
+    memberDirectory: boardOptions.members,
+  });
 
   return {
+    progress,
     infra,
+    showcasePublished: publishedShowcase !== null,
     // Core-only fields are redacted server-side, not just hidden in JSX: this
     // payload goes to every viewer who can open the project, so gating only
     // the edit form would still ship the value to any lab member.
@@ -949,6 +957,7 @@ export async function loadProjectDetail({
         repoUrls: project.repoUrls,
         figmaUrls: project.figmaUrls,
         deploymentUrl: project.deploymentUrl,
+        deploymentUrlPartnerVisible: project.deploymentUrlPartnerVisible,
         githubTeamSlug: project.githubTeamSlug,
         slackChannelName: project.slackChannelName,
         slackChannelId: project.slackChannelId,
@@ -1003,12 +1012,6 @@ export async function loadProjectDetail({
     boardOptions,
     statusFacts,
     statusBreakdown,
-    aiTldr: project.aiTldr,
-    aiTldrGeneratedAt: project.aiTldrGeneratedAt
-      ? project.aiTldrGeneratedAt.toISOString()
-      : null,
-    aiTldrStale,
-    aiLineEnabled,
     canEdit,
     canEditScope,
     canEditAssignmentLevel: core,
