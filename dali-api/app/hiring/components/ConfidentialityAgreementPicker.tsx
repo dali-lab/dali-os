@@ -1,17 +1,14 @@
 import { useState } from "react";
-import { Form } from "react-router";
+import { Form, useSearchParams } from "react-router";
 import { CheckCircle, ChevronRight } from "lucide-react";
 import { Select, type SelectOption } from "~/components/ui/floating";
 import { buttonClasses } from "~/components/ui/Button";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
+import { fullName } from "~/lib/display";
 import { Pill } from "~/components/ui/Pill";
 import { SetupCard, rowTrigger } from "~/hiring/components/cycle-setup/SetupCard";
 
-// Binds a Confidentiality-kind SigningDocument version to a hiring cycle. The
-// enclosing route's action handles the `set-confidentiality-agreement` intent
-// (create/update/delete the SigningBinding), so this component is
-// the same for every cycle.
 export function ConfidentialityAgreementPicker({
   currentBinding,
   agreementOptions,
@@ -28,6 +25,8 @@ export function ConfidentialityAgreementPicker({
   const currentVersion =
     currentBinding?.confidentialityAgreementVersion?.versionNumber ?? null;
   const signatureCount = signatures.length;
+  const [searchParams] = useSearchParams();
+  const removeBlocked = searchParams.get("notice") === "confidentiality-signed";
   const { fieldLabel, formTrigger } = useOsChrome();
 
   return (
@@ -64,7 +63,7 @@ export function ConfidentialityAgreementPicker({
               ) : (
                 signatures.map((sig, i) => (
                   <li key={i} className="text-foreground">
-                    {`${sig.user.firstName ?? ""} ${sig.user.lastName ?? ""}`.trim() || "Unknown"}
+                    {fullName(sig.user) || "Unknown"}
                   </li>
                 ))
               )}
@@ -81,7 +80,7 @@ export function ConfidentialityAgreementPicker({
               defaultValue={currentBinding?.confidentialityAgreementVersion?.id ?? ""}
               placeholder="No agreement"
               options={[
-                { value: "", label: "No agreement" },
+                ...(signatureCount > 0 ? [] : [{ value: "", label: "No agreement" }]),
                 ...agreementOptions.flatMap((a: any) =>
                   (a.versions ?? []).map((v: any): SelectOption => ({
                     value: v.id,
@@ -103,6 +102,9 @@ export function ConfidentialityAgreementPicker({
         </Form>
       )}
       {!currentBinding && !editing && <Pill tone="warning">No agreement, cycle data is hidden</Pill>}
+      {removeBlocked && (
+        <Pill tone="warning">People have signed this agreement, so it can only be changed to another version.</Pill>
+      )}
     </SetupCard>
   );
 }

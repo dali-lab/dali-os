@@ -25,7 +25,7 @@ The cycle page has a tab per phase: Setup, Review, any Interviews and delib roun
 - **Continued interest** (Students): a form returning waitlisters fill out to reuse their application.
 - **Application events**: hiring events applicants can attend, with check-in.
 - **Blind review**: switch it **On** or **Off**. When on, everyone sees "Applicant N" until a domain sends interviews or closes its first delib.
-- **Confidentiality agreement**: bind an agreement so reviewers must sign before seeing applicants.
+- **Confidentiality agreement**: bind an agreement so reviewers must sign before seeing applicants. Once anyone has signed, you can switch to another version but can't remove the agreement.
 - **Decision emails** and **Notification emails**: the email each decision or notice sends. A decision can't be released until its email is written.
 
 When the close date is set, every domain is ready and the application form is added, click **Open applications** at the top. To stop taking submissions, click **Close applications**, which moves the cycle to Under Review. Extend the close date later with **Deadline extension** on the Setup tab.

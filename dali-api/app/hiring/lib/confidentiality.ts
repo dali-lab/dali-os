@@ -51,6 +51,7 @@ export async function getCycleConfidentialityState(
         roleKey: "member",
         binding: { cycleId, document: { gateScope: "HiringCycle" } },
       },
+      orderBy: { signedAt: "desc" },
       select: { versionId: true },
     }),
     isCore(userId),

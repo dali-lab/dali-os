@@ -17,12 +17,7 @@ export interface RecordSignatureArgs {
   signerUserId: string;
   fieldValues: Record<string, unknown>;
   request: Request;
-  // Which party's slot this signature fills. "member" is the primary signer
-  // (a member / mentor); "mentee" is a mentee countersigning a mentorship
-  // agreement. Validation + the sig field lookup key off this role, and the
-  // row is written under it — the @@unique([bindingId, signerUserId, roleKey])
-  // keeps one signature per (binding, signer, role). Defaults to "member" so
-  // every existing caller is unchanged.
+  // "member" (a member or mentor) or "mentee" (a mentee countersigning). Only this role's fields are kept.
   roleKey?: string;
   // Whether to email the signer their thank-you receipt now. Defaults true.
   // The co-signed mentorship flow passes false so the route can defer the
@@ -63,12 +58,18 @@ export async function recordSignature(
   // NEW frozen snapshot is block JSON. Existing frozenBody rows are never
   // touched — they render via the legacy PM walker forever.
   const body = ensureBlocks(binding.version.body);
-  const fields = collectSigningFields(body);
+  const fields = collectSigningFields(body).filter(
+    (f) => f.role === roleKey && f.type !== "adminSignatureField",
+  );
+  const ownFieldIds = new Set(fields.map((f) => f.fieldId));
+  const fieldValues = Object.fromEntries(
+    Object.entries(args.fieldValues).filter(([id]) => ownFieldIds.has(id)),
+  );
 
   // Validate every required field for the acting role is filled.
   for (const f of fields) {
-    if (f.role !== roleKey || !f.required) continue;
-    const v = args.fieldValues[f.fieldId];
+    if (!f.required) continue;
+    const v = fieldValues[f.fieldId];
     const filled =
       f.type === "checkboxField" ? v === true || v === "true" : v != null && String(v).trim() !== "";
     if (!filled) return { ok: false, error: "Please complete all required fields before signing." };
@@ -76,10 +77,8 @@ export async function recordSignature(
 
   // The typed-name affirmation is the signer's signature/initial field value;
   // fall back to their known name so the record is never blank.
-  const sigField = fields.find(
-    (f) => f.role === roleKey && (f.type === "signatureField" || f.type === "initialField"),
-  );
-  let typedName = sigField ? String(args.fieldValues[sigField.fieldId] ?? "").trim() : "";
+  const sigField = fields.find((f) => f.type === "signatureField" || f.type === "initialField");
+  let typedName = sigField ? String(fieldValues[sigField.fieldId] ?? "").trim() : "";
   if (!typedName) {
     const u = await prisma.user.findUnique({
       where: { id: args.signerUserId },
@@ -95,16 +94,17 @@ export async function recordSignature(
   });
   const variables = { ...resolvedVariables, ...(args.variables ?? {}) };
   const frozenBody = bakeSigningBody(body, {
-    fieldValues: args.fieldValues,
+    fieldValues,
     variables,
   });
 
   await prisma.signingSignature.upsert({
     where: {
-      bindingId_signerUserId_roleKey: {
+      bindingId_signerUserId_roleKey_versionId: {
         bindingId: args.bindingId,
         signerUserId: args.signerUserId,
         roleKey,
+        versionId: binding.versionId,
       },
     },
     create: {
@@ -115,16 +115,15 @@ export async function recordSignature(
       typedName,
       ip: getClientIp(args.request) ?? null,
       userAgent: args.request.headers.get("user-agent") || null,
-      fieldValues: args.fieldValues as object,
+      fieldValues: fieldValues as object,
       frozenBody: frozenBody as object,
     },
     update: {
-      versionId: binding.versionId,
       signedAt: new Date(),
       typedName,
       ip: getClientIp(args.request) ?? null,
       userAgent: args.request.headers.get("user-agent") || null,
-      fieldValues: args.fieldValues as object,
+      fieldValues: fieldValues as object,
       frozenBody: frozenBody as object,
     },
   });
