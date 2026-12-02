@@ -839,7 +839,12 @@ describe("education taskboard tab", () => {
   });
 
   it("leaves the existing education tabs alone", () => {
-    expect(tabsFor({}, CORE)).toEqual(["/education", "/education/offerings", "/education/compliance"]);
+    expect(tabsFor({}, CORE)).toEqual([
+      "/education",
+      "/education/offerings",
+      "/education/teaching",
+      "/education/compliance",
+    ]);
   });
 });
 
