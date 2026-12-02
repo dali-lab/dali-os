@@ -217,7 +217,7 @@ export function BoardView({ allTasks, sprint, filters, display, openTask }: Boar
       ) : (
         group.label
       ),
-      className: cn(SHELL, "w-full md:w-64"),
+      className: cn(SHELL, "w-full md:w-auto md:min-w-64 md:flex-1"),
       headerClassName: "flex items-center justify-between gap-2 px-3 py-2 rounded-t-os-item",
       headerStyle: accent ? { background: accent.fill, color: accent.ink } : undefined,
       headerExtra: (
