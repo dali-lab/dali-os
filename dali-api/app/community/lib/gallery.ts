@@ -234,15 +234,165 @@ export function galleryFeedHref({
   mine = false,
   by = null,
   q = "",
+  album = null,
+  view = "feed",
 }: {
   mine?: boolean;
   by?: string | null;
   q?: string;
+  album?: string | null;
+  view?: FeedView;
 }): string {
   const params = new URLSearchParams();
-  if (by) params.set("by", by);
+  if (view === "albums") params.set("view", "albums");
+  if (album) params.set("album", album);
+  else if (by) params.set("by", by);
   else if (mine) params.set("show", "mine");
   if (q.trim()) params.set("q", q.trim());
   const qs = params.toString();
   return qs ? `${GALLERY_FEED}?${qs}` : GALLERY_FEED;
 }
+
+export const GALLERY_ALBUM_FOLD = 6;
+export const GALLERY_ALBUM_TITLE_MAX = 80;
+export const GALLERY_ALBUMS_PAGE_SIZE = 24;
+export const GALLERY_ALBUM_SEARCH_LIMIT = 8;
+export const GALLERY_YEAR_AGO_PHOTOS = 6;
+export const GALLERY_YEAR_AGO_DAYS = 3;
+export const GALLERY_ZIP_ORIGINALS_LIMIT = 3.5 * 1024 ** 3;
+
+/** An album with more visible photos than this shows as one tile in the feed. */
+export const shouldFoldAlbum = (visibleCount: number) => visibleCount > GALLERY_ALBUM_FOLD;
+
+/** The title trimmed and whitespace-collapsed, or null when it isn't 1 to 80 characters. */
+export function parseAlbumTitle(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const title = raw.replace(/\s+/g, " ").trim();
+  return title.length >= 1 && title.length <= GALLERY_ALBUM_TITLE_MAX ? title : null;
+}
+
+export type FeedKey = { feedAt: string; createdAt: string; id: string };
+
+/** Newest first: feedAt, then createdAt, then id, all descending. Negative when a sorts above b. */
+export function compareFeedKeys(a: FeedKey, b: FeedKey): number {
+  const by = (x: string, y: string) => (x === y ? 0 : x > y ? -1 : 1);
+  return by(a.feedAt, b.feedAt) || by(a.createdAt, b.createdAt) || by(a.id, b.id);
+}
+
+export function encodeFeedCursor(key: FeedKey): string {
+  const json = JSON.stringify([key.feedAt, key.createdAt, key.id]);
+  return btoa(String.fromCharCode(...new TextEncoder().encode(json)))
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
+}
+
+export function decodeFeedCursor(cursor: string): FeedKey | null {
+  try {
+    const b64 = cursor.replace(/-/g, "+").replace(/_/g, "/");
+    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+    const parsed: unknown = JSON.parse(new TextDecoder().decode(bytes));
+    if (!Array.isArray(parsed) || parsed.length !== 3) return null;
+    const [feedAt, createdAt, id] = parsed;
+    if (typeof feedAt !== "string" || typeof createdAt !== "string" || typeof id !== "string") return null;
+    if (Number.isNaN(Date.parse(feedAt)) || Number.isNaN(Date.parse(createdAt))) return null;
+    return { feedAt, createdAt, id };
+  } catch {
+    return null;
+  }
+}
+
+/** Merges a page of posts with the folded album tiles below the cursor, keeping the first `limit`. */
+export function mergeFeedTiles<P extends FeedKey, A extends FeedKey>(
+  posts: P[],
+  albums: A[],
+  cursor: FeedKey | null,
+  limit: number,
+): { tiles: (P | A)[]; nextCursor: string | null } {
+  const below = <T extends FeedKey>(items: T[]) =>
+    cursor ? items.filter((t) => compareFeedKeys(cursor, t) < 0) : items;
+  const merged = [...below(posts), ...below(albums)].sort(compareFeedKeys);
+  const tiles = merged.slice(0, limit);
+  const nextCursor = merged.length > limit ? encodeFeedCursor(tiles[tiles.length - 1]) : null;
+  return { tiles, nextCursor };
+}
+
+const MS_PER_DAY = 86_400_000;
+
+function easternDay(date: Date): { year: number; month: number; day: number } {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/New_York",
+    year: "numeric",
+    month: "numeric",
+    day: "numeric",
+  }).formatToParts(date);
+  const get = (type: string) => Number(parts.find((p) => p.type === type)?.value);
+  return { year: get("year"), month: get("month"), day: get("day") };
+}
+
+// A fixed non-leap year, so Feb 29 sits on Feb 28 and the circle is always 365 days.
+const dayOfCircle = ({ month, day }: { month: number; day: number }) =>
+  Math.floor((Date.UTC(2001, month - 1, month === 2 ? Math.min(day, 28) : day) - Date.UTC(2001, 0, 1)) / MS_PER_DAY);
+
+export type PastYearCandidate = { id: string; date: Date; count: number };
+
+/** The album from an earlier year whose date is within `days` of today's month and day, wrapping at year-end. */
+export function pickPastYearAlbum<T extends PastYearCandidate>(
+  albums: T[],
+  now: Date,
+  days = GALLERY_YEAR_AGO_DAYS,
+): T | null {
+  const today = easternDay(now);
+  const todayCircle = dayOfCircle(today);
+  let best: { album: T; year: number } | null = null;
+  for (const album of albums) {
+    const day = easternDay(album.date);
+    if (day.year >= today.year) continue;
+    const gap = Math.abs(dayOfCircle(day) - todayCircle);
+    if (Math.min(gap, 365 - gap) > days) continue;
+    const better =
+      !best ||
+      day.year > best.year ||
+      (day.year === best.year &&
+        (album.count > best.album.count ||
+          (album.count === best.album.count && album.date > best.album.date)));
+    if (better) best = { album, year: day.year };
+  }
+  return best?.album ?? null;
+}
+
+/** The calendar year of a date in Eastern time. */
+export const albumYear = (date: Date) => easternDay(date).year;
+
+export type ZipSource = "originals" | "display";
+
+/** Originals while they fit under jszip's 4 GB ceiling with room to spare; display copies past that. */
+export const chooseZipSource = (originalBytes: number): ZipSource =>
+  originalBytes <= GALLERY_ZIP_ORIGINALS_LIMIT ? "originals" : "display";
+
+/** Adds " (2)", " (3)" before the extension to names that repeat. */
+export function dedupeNames(names: string[]): string[] {
+  const seen = new Map<string, number>();
+  const taken = new Set(names);
+  return names.map((name) => {
+    const n = (seen.get(name) ?? 0) + 1;
+    seen.set(name, n);
+    if (n === 1) return name;
+    const dot = name.lastIndexOf(".");
+    const stem = dot > 0 ? name.slice(0, dot) : name;
+    const ext = dot > 0 ? name.slice(dot) : "";
+    let k = n;
+    let candidate = `${stem} (${k})${ext}`;
+    while (taken.has(candidate)) candidate = `${stem} (${++k})${ext}`;
+    taken.add(candidate);
+    return candidate;
+  });
+}
+
+/** "Technigala 26F.zip", or "Technigala 26F (smaller copies).zip" when display copies stand in. */
+export function albumZipName(title: string, source: ZipSource): string {
+  const safe = title.replace(/[\\/:*?"<>|\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim() || "Album";
+  return `${safe}${source === "display" ? " (smaller copies)" : ""}.zip`;
+}
+
+export type FeedView = "feed" | "albums";

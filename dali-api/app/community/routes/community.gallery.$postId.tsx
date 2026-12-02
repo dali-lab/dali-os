@@ -17,6 +17,7 @@ import {
 import {
   GALLERY_COMMENT_MAX,
   GALLERY_EMOJI,
+  GALLERY_PAGE_SIZE,
   GALLERY_REPORTS_TO_HIDE,
   galleryByline,
   galleryFeedHref,
@@ -45,17 +46,19 @@ const TAKEN_DATE = new Intl.DateTimeFormat("en-US", { month: "short", day: "nume
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const viewer = await requireGalleryViewer(request);
-  const [post, more] = await Promise.all([
-    loadGalleryPost(viewer, params.postId),
-    loadGalleryPage(viewer, {
-      mine: false,
-      by: null,
-      q: "",
-      cursor: null,
-      excludeId: params.postId,
-    }),
-  ]);
+  const post = await loadGalleryPost(viewer, params.postId);
   if (!post) throw new Response("Not found", { status: 404 });
+  const feed = { mine: false, by: null, q: "", cursor: null, excludeId: params.postId };
+  const fromAlbum = post.albumId ? await loadGalleryPage(viewer, { ...feed, album: post.albumId }) : null;
+  const rest =
+    fromAlbum && fromAlbum.posts.length >= GALLERY_PAGE_SIZE ? null : await loadGalleryPage(viewer, feed);
+  const seen = new Set(fromAlbum?.posts.map((p) => p.id));
+  const more = {
+    posts: [...(fromAlbum?.posts ?? []), ...(rest?.posts ?? []).filter((p) => !seen.has(p.id))].slice(
+      0,
+      GALLERY_PAGE_SIZE,
+    ),
+  };
   return { post, more: more.posts, userId: viewer.id };
 }
 

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useFetcher, useLoaderData, useRevalidator } from "react-router";
+import { redirect, useFetcher, useLoaderData, useRevalidator } from "react-router";
 import { ArrowUp, Loader2 } from "lucide-react";
 import type { Route } from "./+types/community.gallery";
 import {
@@ -10,12 +10,18 @@ import {
   searchGalleryPeople,
   parseFeedQuery,
   requireGalleryViewer,
+  type FeedTile,
   type GalleryTileData,
 } from "~/community/lib/gallery.server";
+import {
+  loadAlbumHeader,
+  loadAlbumsGrid,
+  loadYearAgo,
+} from "~/community/lib/gallery-albums.server";
 import { GalleryMasonry } from "~/community/components/GalleryMasonry";
 import { GalleryNavRow, GalleryPostButton } from "~/community/components/GalleryNavRow";
 import { NewGalleryPostsDialog } from "~/community/components/NewGalleryPostsDialog";
-import { galleryByline, galleryFeedHref } from "~/community/lib/gallery";
+import { GALLERY_FEED, galleryByline, galleryFeedHref, type FeedView } from "~/community/lib/gallery";
 import { EmptyState } from "~/components/ui/EmptyState";
 import { useOsChrome } from "~/components/os-chrome";
 
@@ -27,16 +33,60 @@ export const handle = {
 
 export async function loader({ request }: Route.LoaderArgs) {
   const viewer = await requireGalleryViewer(request);
-  const query = parseFeedQuery(new URL(request.url));
-  const firstPage = !query.cursor;
-  const [page, since, people, person] = await Promise.all([
-    loadGalleryPage(viewer, query),
+  const url = new URL(request.url);
+  const parsed = parseFeedQuery(url);
+  const view: FeedView = url.searchParams.get("view") === "albums" ? "albums" : "feed";
+  const firstPage = !parsed.cursor;
+
+  if (view === "albums") {
+    const grid = await loadAlbumsGrid(viewer, parsed.cursor);
+    return {
+      ...EMPTY_FEED,
+      query: parsed,
+      view,
+      albums: grid.albums,
+      albumsNextCursor: grid.nextCursor,
+      userId: viewer.id,
+    };
+  }
+
+  const album = parsed.album ? await loadAlbumHeader(viewer, parsed.album) : null;
+  if (parsed.album && !album) throw redirect(GALLERY_FEED);
+  const query = album ? { ...parsed, mine: false, by: null } : parsed;
+  const unfiltered = !query.mine && !query.by && !query.q && !album;
+
+  const [page, since, people, person, yearAgo] = await Promise.all([
+    loadGalleryPage(viewer, query, { fold: unfiltered }),
     firstPage ? firstPostAt(viewer) : null,
     firstPage && query.q ? searchGalleryPeople(viewer, query.q) : [],
     query.by ? loadGalleryPerson(viewer, query.by) : null,
+    firstPage && unfiltered ? loadYearAgo(viewer) : null,
   ]);
-  return { ...page, query, firstPostAt: since, people, person, userId: viewer.id };
+  return {
+    ...page,
+    query,
+    firstPostAt: since,
+    people,
+    person,
+    userId: viewer.id,
+    view,
+    album,
+    yearAgo,
+    albums: null,
+    albumsNextCursor: null,
+  };
 }
+
+const EMPTY_FEED = {
+  posts: [] as GalleryTileData[],
+  tiles: [] as FeedTile[],
+  nextCursor: null as string | null,
+  firstPostAt: null as string | null,
+  people: [] as Awaited<ReturnType<typeof searchGalleryPeople>>,
+  person: null as Awaited<ReturnType<typeof loadGalleryPerson>>,
+  album: null as Awaited<ReturnType<typeof loadAlbumHeader>>,
+  yearAgo: null as Awaited<ReturnType<typeof loadYearAgo>>,
+};
 
 export async function action({ request }: Route.ActionArgs) {
   return galleryAction(request, await requireGalleryViewer(request));
