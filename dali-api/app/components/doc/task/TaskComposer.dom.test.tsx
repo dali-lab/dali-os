@@ -145,7 +145,7 @@ describe("TaskComposer in a project's own doc", () => {
     expect(chip("Status")!.textContent).toBe("To do");
     expect(q("[data-chip=sprint]")!.textContent).toBe("Sprint 6");
     expect((chip("Owner") as HTMLInputElement).value).toBe("Ada Park (you)");
-    expect(chip("Parent")!.textContent).toBe("No parent");
+    expect(chip("Parent")!.textContent).toBe("Part of");
     expect(chip("Offering")).toBeNull();
     expect(dueChip().textContent).toBe("Due Sun, Dec 6");
     expect(text()).toContain("Due date is the end of Sprint 6.");

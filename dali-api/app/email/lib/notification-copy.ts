@@ -820,6 +820,14 @@ export const NOTIFICATION_COPY = {
     subject: "Expense to approve: {{itemTitle}}",
     body: "{{itemDetail}}",
   },
+  "expense.resubmitted": {
+    eventType: "expense.resubmitted",
+    label: "Expense resubmitted",
+    description: "Sent to the approver who returned an expense when it comes back.",
+    variables: ["itemTitle", "itemDetail"],
+    subject: "Resubmitted: {{itemTitle}}",
+    body: "{{itemDetail}}",
+  },
   "expense.returned": {
     eventType: "expense.returned",
     label: "Expense returned",
