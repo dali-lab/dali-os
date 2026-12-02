@@ -199,6 +199,8 @@ export const AUDIT_ACTIONS = [
   "signing.sign",
   "signing.publish",
   "signing.bind",
+  "signing.unbind",
+  "signing.rename",
   "signing.configure",
   "signing.version.update",
   "signing.version.delete",

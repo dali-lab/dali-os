@@ -1,10 +1,11 @@
 import { Form, Link, redirect, useLoaderData } from "react-router";
 import { ShieldCheck, AlertTriangle } from "lucide-react";
-import type { Route } from "./+types/cycles.$cycleId.confidentiality";
+import type { Route } from "./+types/hiring.cycles.$cycleId.confidentiality";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { logAuditEvent } from "~/lib/audit";
+import { recordSignature } from "~/signing/lib/sign.server";
 import { getCycleConfidentialityState } from "~/hiring/lib/confidentiality";
 import { DocEditor } from "~/components/doc";
 import { ensureBlocks } from "~/collab/legacy/pm-to-blocknote";
@@ -84,30 +85,16 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
 
   const versionId = binding.versionId;
-  const signer = await prisma.user.findUnique({
-    where: { id: auth.user.sub },
-    select: { firstName: true, lastName: true },
+  const result = await recordSignature({
+    bindingId: binding.id,
+    signerUserId: auth.user.sub,
+    fieldValues: {},
+    request,
+    sendReceipt: false,
   });
-  await prisma.signingSignature.upsert({
-    where: {
-      bindingId_signerUserId_roleKey: {
-        bindingId: binding.id,
-        signerUserId: auth.user.sub,
-        roleKey: "member",
-      },
-    },
-    create: {
-      bindingId: binding.id,
-      versionId,
-      signerUserId: auth.user.sub,
-      roleKey: "member",
-      typedName: signer ? `${signer.firstName} ${signer.lastName}`.trim() : "",
-      ip: request.headers.get("fly-client-ip") || request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || null,
-      userAgent: request.headers.get("user-agent") || null,
-      fieldValues: {},
-    },
-    update: { versionId, signedAt: new Date() },
-  });
+  if (!result.ok) {
+    return { error: result.error };
+  }
 
   await logAuditEvent({
     action: "confidentiality.sign",
