@@ -303,8 +303,7 @@ describe("createTask on the alumni outreach board", () => {
     expect(create).not.toHaveBeenCalled();
   });
 
-  it("skips the default deadline fill even with product tracking on", async () => {
-    vi.mocked(isProductTrackingOn).mockResolvedValue(true);
+  it("skips the default deadline fill", async () => {
     vi.mocked(loadBoardSprintContext).mockResolvedValue(sprintContext({ anchor: "Monday", kind: "AlumniOutreach" }));
     await createTask({ ...card, status: "Todo" });
     expect(data()).toMatchObject({ dueAt: null, dueAtDefault: false });
@@ -329,8 +328,7 @@ describe("createTask alumId outside the outreach board", () => {
 });
 
 describe("createTask on a standard board", () => {
-  it("still fills the default deadline with product tracking on", async () => {
-    vi.mocked(isProductTrackingOn).mockResolvedValue(true);
+  it("still fills the default deadline", async () => {
     vi.mocked(loadBoardSprintContext).mockResolvedValue(sprintContext());
     await createTask({ ...base, status: "Todo" });
     expect(data().dueAtDefault).toBe(true);

@@ -183,14 +183,12 @@ describe("moveTask on the alumni outreach board", () => {
     expect(db.task.update).not.toHaveBeenCalled();
   });
 
-  it("assigns the mover on Asked even with product tracking off", async () => {
-    vi.mocked(isProductTrackingOn).mockResolvedValue(false);
+  it("assigns the mover on Asked", async () => {
     const out = await moveTask({ taskId: "t1", actorId: "u1", status: "InProgress" });
     expect(out.autoAssignedUserId).toBe("u1");
   });
 
   it("never fills a default deadline", async () => {
-    vi.mocked(isProductTrackingOn).mockResolvedValue(true);
     vi.mocked(loadBoardSprintContext).mockResolvedValue(sprintContext({ kind: "AlumniOutreach" }));
     db.task.findUnique.mockResolvedValue(
       taskRow({ status: "Backlog", sprintStartsOn: null, dueAt: null, assignees: [{ userId: "u2" }], project: { kind: "AlumniOutreach" } }),
