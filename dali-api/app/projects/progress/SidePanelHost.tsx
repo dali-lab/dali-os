@@ -16,7 +16,7 @@ export function SidePanelHost() {
     <aside
       aria-label={outreach ? "Alum" : SIDE_PANEL_TITLES[panel.type]}
       data-side-panel={panel.type}
-      className="flex w-full min-w-0 shrink-0 flex-col gap-3 rounded-lg border border-border bg-card p-4 lg:w-[45%]"
+      className="flex w-full min-w-0 shrink-0 flex-col gap-3 rounded-lg border border-border bg-card p-4 motion-safe:animate-detail-panel lg:w-[45%]"
     >
       <div className="flex items-center justify-between">
         <h2 className="font-heading text-sm font-semibold text-foreground">{outreach ? "Alum" : SIDE_PANEL_TITLES[panel.type]}</h2>

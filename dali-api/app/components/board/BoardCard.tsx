@@ -31,8 +31,10 @@ export function BoardCard({
       data-testid={testId}
       style={{ borderLeftColor: accentEdge }}
       className={cn(
-        "relative flex rounded-os-item border border-l-4 border-transparent bg-os-bg text-[15px] focus-within:ring-2 focus-within:ring-os-accent/40",
-        isDragging ? "opacity-40" : "hover:bg-os-container/60",
+        "relative flex rounded-os-item border border-l-4 border-transparent bg-os-bg text-[15px] transition-[background-color,box-shadow,transform,opacity] duration-150 focus-within:ring-2 focus-within:ring-os-accent/40",
+        isDragging
+          ? "opacity-40"
+          : "hover:bg-os-container/60 motion-safe:hover:-translate-y-px motion-safe:hover:shadow-[0_6px_16px_var(--color-os-shadow)]",
       )}
     >
       <div

@@ -13,7 +13,7 @@ import { sendJson, useDraft } from "./autosave";
 export function PanelRow({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-2">
-      <span className="text-xs text-muted-foreground">{label}</span>
+      <span className="os-field-label">{label}</span>
       <div className="min-w-0">{children}</div>
     </div>
   );
@@ -142,7 +142,11 @@ export function ChecklistField({
               checked={item.done}
               disabled={disabled}
               onChange={(e) => onChange(items.map((x, j) => (j === i ? { ...x, done: e.target.checked } : x)))}
-              label={<span className={cn("text-sm", item.done && "text-muted-foreground line-through")}>{item.text}</span>}
+              label={
+                <span className={cn("text-sm transition-[color,opacity] duration-200", item.done && "text-muted-foreground line-through opacity-70")}>
+                  {item.text}
+                </span>
+              }
               className="min-w-0 flex-1"
             />
             {!disabled && (
@@ -167,7 +171,7 @@ export function ChecklistField({
             placeholder="Add an item"
             className="h-8 min-w-0 flex-1 rounded-md border border-border bg-background px-2.5 text-sm text-foreground"
           />
-          <Button variant="secondary" size="sm" onClick={add} disabled={!draft.trim()}>
+          <Button size="sm" onClick={add} disabled={!draft.trim()}>
             <Plus className="h-3.5 w-3.5" aria-hidden />
             Add
           </Button>

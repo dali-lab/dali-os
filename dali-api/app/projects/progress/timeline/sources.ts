@@ -93,6 +93,31 @@ export function pickTerm(terms: readonly TermInput[], todayMs: number, requested
   return upcoming ?? sorted[sorted.length - 1]!;
 }
 
+type EpicSpanInput = {
+  startsAt: string | null;
+  endsAt: string | null;
+  stories: readonly { startsAt: string; endsAt: string }[];
+};
+
+/**
+ * The epics whose span touches the term. An epic without dates falls back to
+ * the min/max of its stories; one with no dates anywhere stays visible, since
+ * "unscheduled" belongs to every term until someone places it.
+ */
+export function epicsInTerm<E extends EpicSpanInput>(epics: readonly E[], term: TermInput | null): E[] {
+  if (!term) return [...epics];
+  const termStart = Date.parse(term.startsAt);
+  const termEnd = Date.parse(term.endsAt);
+  return epics.filter((e) => {
+    const starts = [e.startsAt, ...e.stories.map((s) => s.startsAt)].filter((d): d is string => !!d).map(Date.parse);
+    const ends = [e.endsAt, ...e.stories.map((s) => s.endsAt)].filter((d): d is string => !!d).map(Date.parse);
+    if (starts.length === 0 && ends.length === 0) return true;
+    const start = Math.min(...(starts.length ? starts : ends));
+    const end = Math.max(...(ends.length ? ends : starts));
+    return end >= termStart && start <= termEnd;
+  });
+}
+
 export type TimelineMilestone = {
   id: string;
   title: string;

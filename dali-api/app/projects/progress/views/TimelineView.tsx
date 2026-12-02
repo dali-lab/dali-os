@@ -14,6 +14,7 @@ import {
   columnsForAllTerms,
   columnsForTerm,
   countTasks,
+  epicsInTerm,
   milestonesForColumns,
   pickTerm,
   sprintForColumn,
@@ -30,7 +31,7 @@ export function TimelineView(props: TimelineViewProps) {
 function PlanTimelineView(_props: TimelineViewProps) {
   const { timeline, data, tasks, canEdit } = useProgress();
   const { panel, openEpic, openStory } = useSidePanel();
-  const { zoom, termParam, write } = useTimelineParams();
+  const { zoom, termParam, epicScope, write } = useTimelineParams();
   const revalidator = useRevalidator();
   const dialog = useDialog();
   const toast = useToast();
@@ -47,7 +48,10 @@ function PlanTimelineView(_props: TimelineViewProps) {
   }, [zoom, terms.length, term?.code, data.todayMs, teamSizes]);
 
   const rows = useMemo(() => {
-    const epics = timeline?.epics ?? [];
+    const epics =
+      zoom === "term" && epicScope === "term"
+        ? epicsInTerm(timeline?.epics ?? [], term)
+        : (timeline?.epics ?? []);
     const mutedBeforeMs = zoom === "all" ? (columns.find((c) => c.current)?.startMs ?? null) : null;
     return buildEpicRows({
       epics,
@@ -69,7 +73,7 @@ function PlanTimelineView(_props: TimelineViewProps) {
       canEdit,
       mutedBeforeMs,
     });
-  }, [timeline, tasks, data.rollups, sprints, canEdit, zoom, columns]);
+  }, [timeline, tasks, data.rollups, sprints, canEdit, zoom, columns, epicScope, term]);
 
   const termCodeById = useMemo(() => Object.fromEntries(data.terms.map((t) => [t.id, t.code])), [data.terms]);
   const milestones = useMemo(

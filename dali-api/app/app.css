@@ -93,6 +93,15 @@
   /* Toast time bar: the duration is set per toast inline; only the curve lives here. */
   --animate-toast-timer: toast-timer linear forwards;
 
+  /* The bulk-selection bar pops up from the bottom edge when rows get selected. */
+  --animate-bar-pop: bar-pop 220ms cubic-bezier(0.2, 0.8, 0.3, 1) both;
+  /* Floating menus and popovers fade in. Opacity only: their position lives in
+     an inline transform from the floating-ui middleware, which a transform
+     keyframe would override mid-flight. */
+  --animate-panel-in: panel-in 120ms ease-out both;
+  /* Small content swaps (a sprint caption, a panel body) rise in place. */
+  --animate-fade-rise: fade-rise 200ms cubic-bezier(0.2, 0.8, 0.3, 1) both;
+
   /* ── Brand gradients (guide §3.3) ── */
   --grad-teal:        linear-gradient(180deg, #00ADAB 0%, #80D5CD 100%);
   --grad-yellow:      linear-gradient(180deg, #FFD461 0%, #FFE7A5 100%);
@@ -679,6 +688,34 @@ select:not(:disabled) {
 }
 
 /* Education catalog: the offering detail pane slides in from the right. */
+@keyframes bar-pop {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 10px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+@keyframes panel-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes fade-rise {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 @keyframes detail-panel {
   from {
     opacity: 0;

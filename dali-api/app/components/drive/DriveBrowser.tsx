@@ -94,6 +94,12 @@ export type DriveBrowserProps = {
   newMenu?: ReactNode;
   /** With a page row above, the controls to hand it, built around the browser's own search and view toggle; those leave the listing header. Without one, the standalone toolbar stays. */
   rowControls?: (own: { search: PageSearchControl; view: PageToggleControl | null }) => PageRowControl[];
+  /** Puts search, the view toggle and the caller's actions on the filter row instead of the page row above. */
+  controlsInFilterRow?: boolean;
+  /** Caller's buttons on the filter row, left of the view toggle (needs controlsInFilterRow). */
+  filterRowActions?: ReactNode;
+  /** Caller's primary action on the filter row, right of the view toggle (needs controlsInFilterRow). */
+  filterRowTrailing?: ReactNode;
   /** Overflow ("…") menu for the toolbar's occasional destinations. Owned by
    *  the hub; sits at the end of the row, right of the search field. */
   overflowMenu?: ReactNode;
@@ -161,6 +167,9 @@ export function DriveBrowser({
   filterControl,
   newMenu,
   rowControls,
+  controlsInFilterRow = false,
+  filterRowActions,
+  filterRowTrailing,
   overflowMenu,
   tagChips,
   tagFilter,
@@ -368,7 +377,7 @@ export function DriveBrowser({
   const searching = search.trim().length > 0 || !!tagFilter;
   const columnsActive = viewMode === "columns" && !searching;
   const searchExpanded = searchFocused || search.length > 0;
-  const inRow = usePageRowScoped() && !!rowControls;
+  const inRow = usePageRowScoped() && !!rowControls && !controlsInFilterRow;
   const allHits = useMemo(
     () => (searching ? searchAll(scopes, search, typeFilter, tagFilter) : []),
     [searching, scopes, search, typeFilter, tagFilter],
@@ -735,7 +744,7 @@ export function DriveBrowser({
         "relative shrink-0 transition-[width] duration-200 ease-out",
         // Collapsed, it is a circle the size of the header's other controls, so
         // the row reads as one set.
-        searchExpanded ? "w-52" : "w-8",
+        searchExpanded ? "w-52" : controlsInFilterRow ? "w-9" : "w-8",
       )}
     >
       <Search
@@ -763,7 +772,8 @@ export function DriveBrowser({
         }}
         onChange={(e) => onSearchChange(e.target.value)}
         className={cn(
-          "h-8 w-full rounded-full border border-border bg-card text-sm text-foreground",
+          controlsInFilterRow ? "h-9" : "h-8",
+          "w-full rounded-full border border-border bg-card text-sm text-foreground",
           "placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-os-accent/40",
           "pl-8 transition-all duration-200",
           searchExpanded ? "pr-8 cursor-text" : "pr-0 cursor-pointer",
@@ -866,8 +876,16 @@ export function DriveBrowser({
             instead — they act on the table, so they belong to it. ── */}
         <div className="flex items-center gap-3 flex-wrap">
           {filterControl}
+          {controlsInFilterRow && searchField}
 
           <div className="ml-auto flex shrink-0 items-center gap-2">
+            {controlsInFilterRow && (
+              <>
+                {filterRowActions}
+                {!searching && viewToggle}
+                {filterRowTrailing}
+              </>
+            )}
             {newMenu}
             {overflowMenu}
           </div>
@@ -894,7 +912,7 @@ export function DriveBrowser({
                 dragging={!!activeDrag}
                 showRoot={!embeddedScopeId}
               />
-              {!inRow && (
+              {!inRow && !controlsInFilterRow && (
                 <div className="ml-auto flex shrink-0 items-center gap-2">
                   {!searching && viewToggle}
                   {searchField}

@@ -251,7 +251,10 @@ export function ListView({ tasks, sprint, display, openTask }: ListViewProps) {
                 <tr
                   key={t.id}
                   data-selected={isSelected || undefined}
-                  className={cn("border-b border-border last:border-b-0 hover:bg-muted/40", isSelected && "bg-os-accent/10")}
+                  className={cn(
+                    "border-b border-border transition-colors duration-150 last:border-b-0 hover:bg-muted/40",
+                    isSelected && "bg-os-accent/10",
+                  )}
                 >
                   {canEdit && (
                     <td className={cn(TD, "w-10")}>

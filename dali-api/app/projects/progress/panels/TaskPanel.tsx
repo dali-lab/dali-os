@@ -5,6 +5,7 @@ import { Button } from "~/components/ui/Button";
 import { DateField } from "~/components/ui/DateField";
 import { useDialog } from "~/components/ui/dialog";
 import { Combobox, MultiSelect, Select } from "~/components/ui/floating";
+import { cn } from "~/lib/cn";
 import { boardBasePath } from "~/lib/task-href";
 import { uploadFileToS3 } from "~/lib/upload-client";
 import { summarizeFailures, uploadAll } from "~/lib/upload-batch";
@@ -24,6 +25,10 @@ import type { TaskPanelProps } from "./props";
 
 const NO_SPRINT = "none";
 const STATUS_OPTIONS = TASK_STATUSES.map((value) => ({ value, label: TASK_STATUS_LABELS[value] }));
+// Every picker in the panel wears the DeadlinePicker's dress, so the row of
+// fields reads as one form at rest and on hover.
+const FIELD_TRIGGER =
+  "inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-background px-2.5 text-sm text-foreground transition-colors hover:bg-muted/40 disabled:opacity-60 disabled:hover:bg-transparent";
 
 export function TaskPanel({ id, onClose }: TaskPanelProps) {
   const { tasks } = useProgress();
@@ -116,6 +121,7 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
         <PanelRow label="Status">
           <Select
             ariaLabel="Status"
+            buttonClassName={FIELD_TRIGGER}
             value={status}
             options={STATUS_OPTIONS}
             disabled={!canEdit}
@@ -131,6 +137,7 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
           <PanelRow label="Sprint">
             <Select
               ariaLabel="Sprint"
+              buttonClassName={FIELD_TRIGGER}
               value={sprint}
               options={sprintOptions}
               disabled={!canEdit}
@@ -152,6 +159,7 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
         <PanelRow label="Assignees">
           <MultiSelect
             ariaLabel="Assignees"
+            buttonClassName={cn(FIELD_TRIGGER, "w-full justify-between")}
             values={assignees}
             options={memberOptions}
             disabled={!canEdit}
@@ -166,6 +174,7 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
           <PanelRow label="Offering">
             <Select
               ariaLabel="Offering"
+              buttonClassName={FIELD_TRIGGER}
               value={offering}
               options={offeringPickerOptions(options.offerings, task.offeringId)}
               disabled={!canEdit}
@@ -182,6 +191,7 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
               ariaLabel="Parent"
               value={parent}
               options={parentOptions(options)}
+              className={FIELD_TRIGGER}
               disabled={!canEdit}
               onChange={(next) => {
                 setParent(next);

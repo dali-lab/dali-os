@@ -31,21 +31,26 @@ export function SprintPicker() {
               open && "bg-muted/60",
             )}
           >
-            {all ? (
-              <span className="font-semibold text-foreground">All sprints</span>
-            ) : selected ? (
-              <>
-                <span className="font-semibold text-foreground">{sprintTitle(selected)}</span>
-                <span className="text-xs text-os-grey">{formatRange(selected.startsOn, selected.endsOn)}</span>
-                {isCurrent && (
-                  <Pill dot="success" size="xs">
-                    Current
-                  </Pill>
-                )}
-              </>
-            ) : (
-              <span className="font-semibold text-foreground">No sprints</span>
-            )}
+            <span
+              key={all ? "all" : (selected?.startsOn ?? "none")}
+              className="inline-flex items-center gap-2 motion-safe:animate-fade-rise"
+            >
+              {all ? (
+                <span className="font-semibold text-foreground">All sprints</span>
+              ) : selected ? (
+                <>
+                  <span className="font-semibold text-foreground">{sprintTitle(selected)}</span>
+                  <span className="text-xs text-os-grey">{formatRange(selected.startsOn, selected.endsOn)}</span>
+                  {isCurrent && (
+                    <Pill dot="success" size="xs">
+                      Current
+                    </Pill>
+                  )}
+                </>
+              ) : (
+                <span className="font-semibold text-foreground">No sprints</span>
+              )}
+            </span>
           </button>
         )}
       >

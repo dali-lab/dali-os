@@ -7,6 +7,7 @@ import {
   carryLabel,
   columnsForAllTerms,
   columnsForTerm,
+  epicsInTerm,
   countTasks,
   milestonesForColumns,
   pickTerm,
@@ -346,5 +347,31 @@ describe("params and this week", () => {
       inProgress: 0,
       nextMilestone: null,
     });
+  });
+});
+
+describe("epicsInTerm", () => {
+  const term = { code: "26F", startsAt: "2026-09-14", endsAt: "2026-11-24" };
+  const epic = (startsAt: string | null, endsAt: string | null, stories: { startsAt: string; endsAt: string }[] = []) =>
+    ({ startsAt, endsAt, stories }) as never;
+
+  it("keeps epics whose span touches the term and drops the rest", () => {
+    const inTerm = epic("2026-11-01", "2026-12-05");
+    const past = epic("2026-06-01", "2026-08-01");
+    const future = epic("2027-01-05", "2027-02-01");
+    expect(epicsInTerm([inTerm, past, future], term)).toEqual([inTerm]);
+  });
+
+  it("falls back to story dates when the epic has none", () => {
+    const viaStories = epic(null, null, [{ startsAt: "2026-10-01", endsAt: "2026-10-20" }]);
+    const outside = epic(null, null, [{ startsAt: "2027-01-01", endsAt: "2027-01-20" }]);
+    expect(epicsInTerm([viaStories, outside], term)).toEqual([viaStories]);
+  });
+
+  it("keeps fully unscheduled epics and everything when no term is picked", () => {
+    const unscheduled = epic(null, null);
+    const past = epic("2026-06-01", "2026-08-01");
+    expect(epicsInTerm([unscheduled, past], term)).toEqual([unscheduled]);
+    expect(epicsInTerm([unscheduled, past], null)).toEqual([unscheduled, past]);
   });
 });

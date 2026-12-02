@@ -239,6 +239,7 @@ export default function ProjectDetail({ loaderData }: Route.ComponentProps) {
       )}
 
       {!settingsOpen && (tab === "overview" || tab === "details") && (
+        <div className="motion-safe:animate-fade-rise">
         <OverviewTab
           // Under the os tabs the timeline is the Progress tab's own content,
           // so Project details renders without it.
@@ -263,10 +264,11 @@ export default function ProjectDetail({ loaderData }: Route.ComponentProps) {
           allTermOptions={allTermOptions}
           infra={infra}
         />
+        </div>
       )}
 
       {settingsOpen && (
-        <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-6 motion-safe:animate-fade-rise">
           <h2 className="font-heading text-base font-semibold text-foreground">Project settings</h2>
           <ScopeTab
             project={project}
@@ -298,7 +300,7 @@ export default function ProjectDetail({ loaderData }: Route.ComponentProps) {
           viewport is enough to keep the scroll range alive without the page
           ending in a void. */}
       {!settingsOpen && (
-      <div className={cn("flex flex-col", "gap-6 min-h-[25vh]")}>
+      <div key={tab} className={cn("flex flex-col", "gap-6 min-h-[25vh]", "motion-safe:animate-fade-rise")}>
         {/* Progress (os): the timeline and the board are one surface — the plan
             above, the work under it — rather than two tabs you flip between to
             answer one question. */}
