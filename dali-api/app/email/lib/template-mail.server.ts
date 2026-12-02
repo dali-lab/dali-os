@@ -1,11 +1,9 @@
 import { htmlToPlainText } from "~/lib/email";
 
-import { renderForSlot, type TemplateSlot } from "~/hiring/lib/email-variables";
-
 import { renderFramedEmail, renderMemberEmail } from "~/email/lib/layout.server";
 import { MEMBER_COLORS as C, MEMBER_FONT, primaryButton, secondaryButton } from "~/email/lib/member-frame";
 import { notificationCopyDef, type NotificationCopyKey } from "~/email/lib/notification-copy";
-import { NOTIFY_KEY_PREFIX, emailTemplateDef, hiringKey, type EmailTemplateKey } from "~/email/lib/registry";
+import { NOTIFY_KEY_PREFIX, emailTemplateDef, type EmailTemplateKey } from "~/email/lib/registry";
 
 const ENTITIES: Record<string, string> = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'" };
 const decode = (s: string) => s.replace(/&(amp|lt|gt|quot|#39);/g, (e) => ENTITIES[e]);
@@ -92,12 +90,4 @@ export function renderTemplateMail(
     },
     { footer: emailTemplateDef(key).footer, blocksSeed: key, headline: rendered.subject },
   );
-}
-
-export function renderSlotMail(
-  slot: TemplateSlot,
-  template: { subject: string; body: string },
-  vars: Parameters<typeof renderForSlot>[2],
-): { subject: string; html: string; text: string } {
-  return renderTemplateMail(hiringKey(slot), renderForSlot(slot, template, vars));
 }

@@ -15,7 +15,7 @@
 //      and we count them as alreadySent. (Replaced the CycleNotificationSend
 //      ledger.)
 
-import { renderSlotMail } from "~/email/lib/template-mail.server";
+import { renderSlotMail } from "~/hiring/lib/slot-mail.server";
 import { prisma } from "~/lib/db.server";
 import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
 import { getApplicationsGmailRefreshToken } from "~/lib/gmail-integration.server";

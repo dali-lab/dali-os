@@ -1,5 +1,14 @@
-import { LOOSE_TILES, SOLID_TILES, type StripTile } from "~/forms/lib/tile-strip";
+import { AUTH_TILES, type AuthTileMotif } from "~/components/auth/auth-tiles";
 import { hashSeed, mulberry32 } from "~/lib/seeded-random";
+
+type StripTile = { bg: string; fg: string; motif: AuthTileMotif };
+
+const uniquePairs = (tiles: StripTile[]) => [
+  ...new Map(tiles.map((t) => [`${t.bg}|${t.fg}|${t.motif}`, t])).values(),
+];
+const toTile = ({ bg, fg, motif }: StripTile): StripTile => ({ bg, fg, motif });
+const SOLID_TILES = uniquePairs(AUTH_TILES.filter((t) => t.bg !== "transparent").map(toTile));
+const LOOSE_TILES = uniquePairs(AUTH_TILES.filter((t) => t.bg === "transparent").map(toTile));
 
 export const FOOTER_BLOCK_VARIANTS = 16;
 export const FOOTER_BLOCK_SIZE = 39;

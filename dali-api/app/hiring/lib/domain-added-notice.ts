@@ -5,7 +5,7 @@
 // per-recipient outbox dedupKey is still the idempotency guard: a resend after
 // a partial failure no-ops for anyone already sent.
 
-import { renderSlotMail } from "~/email/lib/template-mail.server";
+import { renderSlotMail } from "~/hiring/lib/slot-mail.server";
 import { prisma } from "~/lib/db.server";
 import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
 import { getFrontendUrl } from "~/lib/app-env";

@@ -1,5 +1,5 @@
 import { redirect } from "react-router";
-import { renderSlotMail } from "~/email/lib/template-mail.server";
+import { renderSlotMail } from "~/hiring/lib/slot-mail.server";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { logAuditEvent } from "~/lib/audit";
