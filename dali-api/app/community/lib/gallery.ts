@@ -484,6 +484,7 @@ export function mmr<T extends SimilarCandidate>(
 ): T[] {
   const picked: T[] = [];
   const pool = [...candidates];
+  const maxRedundancy = pool.map(() => -Infinity);
   const authors = new Map<string, number>();
   const albums = new Map<string, number>();
   while (picked.length < limit && pool.length > 0) {
@@ -493,7 +494,7 @@ export function mmr<T extends SimilarCandidate>(
       const c = pool[i];
       if ((authors.get(c.authorId) ?? 0) >= perGroup) continue;
       if (c.albumId && (albums.get(c.albumId) ?? 0) >= perGroup) continue;
-      const redundancy = picked.reduce((max, p) => Math.max(max, dot(c.vec, p.vec)), picked.length ? -Infinity : 0);
+      const redundancy = picked.length ? maxRedundancy[i] : 0;
       const score = lambda * c.sim - (1 - lambda) * redundancy;
       if (score > bestScore) {
         best = i;
@@ -502,9 +503,11 @@ export function mmr<T extends SimilarCandidate>(
     }
     if (best < 0) break;
     const [chosen] = pool.splice(best, 1);
+    maxRedundancy.splice(best, 1);
     picked.push(chosen);
     authors.set(chosen.authorId, (authors.get(chosen.authorId) ?? 0) + 1);
     if (chosen.albumId) albums.set(chosen.albumId, (albums.get(chosen.albumId) ?? 0) + 1);
+    for (let i = 0; i < pool.length; i++) maxRedundancy[i] = Math.max(maxRedundancy[i], dot(pool[i].vec, chosen.vec));
   }
   return picked;
 }

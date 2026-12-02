@@ -2,8 +2,9 @@ import { GALLERY_VECTOR_MIN_SIM_DEFAULT } from "~/community/lib/gallery";
 
 export const GALLERY_EMBED_DIMS = 768;
 export const DEFAULT_EMBED_MODEL = "siglip2-base-p16-224@1";
-export const IMAGE_TIMEOUT_MS = 60_000;
+export const IMAGE_TIMEOUT_MS = 240_000;
 export const TEXT_TIMEOUT_MS = 800;
+export const TEXT_PAGED_TIMEOUT_MS = 3_000;
 export const TEXT_CACHE_SIZE = 500;
 export const TEXT_CACHE_TTL_MS = 10 * 60_000;
 

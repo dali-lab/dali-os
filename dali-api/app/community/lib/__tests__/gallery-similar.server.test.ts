@@ -11,6 +11,8 @@ const embed = vi.hoisted(() => ({
   currentEmbedModel: vi.fn(() => "m@1"),
   galleryVectorMinSim: vi.fn(() => 0.06),
   embedText: vi.fn(),
+  TEXT_TIMEOUT_MS: 800,
+  TEXT_PAGED_TIMEOUT_MS: 3000,
   vectorLiteral: (v: number[]) => `[${v.join(",")}]`,
 }));
 const albums = vi.hoisted(() => ({ loadAlbumHeader: vi.fn() }));
@@ -318,6 +320,14 @@ describe("search with embeddings", () => {
     expect(embed.embedText).not.toHaveBeenCalled();
     expect(page.total).toBeNull();
     expect(db.galleryPost.findMany.mock.calls[1][0].take).toBe(GALLERY_PAGE_SIZE + 1);
+  });
+
+  it("waits 800ms for the text embed on the first page and 3s on later pages", async () => {
+    textMatches(["n1"]);
+    await loadGalleryPage(member, query());
+    expect(embed.embedText).toHaveBeenLastCalledWith("group photo", { timeoutMs: 800 });
+    await loadGalleryPage(member, query({ cursor: "40" }));
+    expect(embed.embedText).toHaveBeenLastCalledWith("group photo", { timeoutMs: 3000 });
   });
 
   it("pages the fused list by offset and caps it at 120", async () => {

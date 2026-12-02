@@ -1,5 +1,6 @@
 import type { JobContext, JobResult } from "~/jobs/registry";
 import { prisma } from "~/lib/db.server";
+import { isS3Configured } from "~/lib/s3.server";
 import { galleryImageUrl } from "~/community/lib/gallery-base.server";
 import {
   currentEmbedModel,
@@ -10,24 +11,29 @@ import {
 } from "~/lib/gallery-embed.server";
 
 const MAX_BATCH = 100;
-const RETRY_AFTER_MS = 60 * 60_000;
+export const UNREADABLE_RETRY_MS = 60 * 60_000;
+export const BATCH_FAILURE_RETRY_MS = 10 * 60_000;
 
-// Photos the service couldn't read are set aside for an hour on this machine,
-// so a few unreadable ones don't hold up the batch every tick.
+// Photos the service couldn't read, or a whole batch it failed on, are set
+// aside on this machine so they don't hold up the next batch; a failed batch
+// also halves the next one, and any success restores the full size.
 const setAside = new Map<string, number>();
+let batchCap = MAX_BATCH;
 
 export function resetGalleryEmbedFailures() {
   setAside.clear();
+  batchCap = MAX_BATCH;
 }
 
 type Row = { id: string; imageKey: string; displayKey: string | null; thumbKey: string | null };
 
 export async function runGalleryEmbed(ctx: JobContext): Promise<JobResult> {
   if (!isImageEmbedConfigured()) return { items: 0, note: "embedding not configured" };
+  if (!isS3Configured()) return { items: 0, note: "storage not configured" };
   const model = currentEmbedModel();
-  const batchSize = Math.min(MAX_BATCH, Math.max(1, Math.floor(ctx.settings.batchSize)));
+  const batchSize = Math.min(batchCap, MAX_BATCH, Math.max(1, Math.floor(ctx.settings.batchSize)));
   const now = ctx.now.getTime();
-  for (const [id, at] of setAside) if (now - at >= RETRY_AFTER_MS) setAside.delete(id);
+  for (const [id, until] of setAside) if (now >= until) setAside.delete(id);
 
   const rows = await prisma.$queryRaw<Row[]>`
     SELECT "id", "imageKey", "displayKey", "thumbKey"
@@ -40,7 +46,12 @@ export async function runGalleryEmbed(ctx: JobContext): Promise<JobResult> {
 
   const urls = await Promise.all(rows.map((r) => galleryImageUrl(r.thumbKey ?? r.displayKey ?? r.imageKey)));
   const result = await embedImages(urls);
-  if (!result) return { items: 0, note: "embedding service unavailable, will retry" };
+  if (!result) {
+    for (const row of rows) setAside.set(row.id, now + BATCH_FAILURE_RETRY_MS);
+    batchCap = Math.max(1, Math.floor(rows.length / 2));
+    return { items: 0, note: `embedding service unavailable, ${rows.length} photos set aside, next batch ${batchCap}` };
+  }
+  batchCap = MAX_BATCH;
   if (result.model !== model) {
     return { items: 0, note: `service model ${result.model} differs from GALLERY_EMBED_MODEL ${model}` };
   }
@@ -49,7 +60,7 @@ export async function runGalleryEmbed(ctx: JobContext): Promise<JobResult> {
   for (const [i, row] of rows.entries()) {
     const vector = result.vectors[i];
     if (!isEmbedding(vector)) {
-      setAside.set(row.id, now);
+      setAside.set(row.id, now + UNREADABLE_RETRY_MS);
       continue;
     }
     await prisma.$executeRaw`

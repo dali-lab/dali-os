@@ -39,7 +39,7 @@ An album is a named group of photos, such as an event. Anyone can start an album
 
 - **All** and **Mine** switch between everyone's posts and your own.
 - The search box finds posts by caption, album name and people by name. Pick a person to see only their posts, and clear the chip to go back.
-- Search also finds photos by what is in them, so "whiteboard" or "group photo outside" works even when nobody wrote a caption. This applies to searches of 4 or more characters. The count above the results says how many photos matched. New photos can take a few minutes before search sees what is in them.
+- Search also finds photos by what is in them, so "whiteboard" or "group photo outside" works even when nobody wrote a caption. This applies to searches of 4 or more characters. New photos can take a few minutes before search sees what is in them.
 - On an album page, search stays inside that album.
 - The feed is ordered by when photos were taken, so an old photo posted today sits with others from its time. Posts with no taken date go by when they were posted.
 - The feed loads more as you scroll. A **new posts** button appears at the top when others post.

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  IMAGE_TIMEOUT_MS,
   TEXT_CACHE_SIZE,
   TEXT_CACHE_TTL_MS,
   currentEmbedModel,
@@ -63,6 +64,10 @@ describe("embedImages", () => {
     expect(JSON.parse(init.body)).toEqual({ urls: ["https://a", "https://b"] });
   });
 
+  it("gives an image batch 240s, inside the 5 minute job lease", () => {
+    expect(IMAGE_TIMEOUT_MS).toBe(240_000);
+  });
+
   it("treats a wrong-length vector as unreadable", async () => {
     fetchMock.mockResolvedValue(ok({ model: "m@1", vectors: [[1, 2, 3]] }));
     expect((await embedImages(["https://a"]))?.vectors).toEqual([null]);
@@ -98,6 +103,24 @@ describe("embedText", () => {
   it("returns null when the call fails or times out", async () => {
     fetchMock.mockRejectedValue(new DOMException("timed out", "TimeoutError"));
     expect(await embedText("pizza")).toBeNull();
+  });
+
+  it("aborts at its timeout and falls back to null", async () => {
+    vi.useFakeTimers();
+    try {
+      fetchMock.mockImplementation(
+        (_url: string, init: { signal: AbortSignal }) =>
+          new Promise((_resolve, reject) => init.signal.addEventListener("abort", () => reject(init.signal.reason))),
+      );
+      const pending = embedText("slow query", { timeoutMs: 800 });
+      await vi.advanceTimersByTimeAsync(799);
+      expect(fetchMock.mock.calls[0][1].signal.aborted).toBe(false);
+      await vi.advanceTimersByTimeAsync(2);
+      expect(await pending).toBeNull();
+      expect(fetchMock.mock.calls[0][1].signal.aborted).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("returns null when unconfigured", async () => {

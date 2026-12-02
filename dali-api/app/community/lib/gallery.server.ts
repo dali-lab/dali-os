@@ -7,6 +7,8 @@ import { getDownloadUrl, isS3Configured } from "~/lib/s3.server";
 import {
   currentEmbedModel,
   embedText,
+  TEXT_PAGED_TIMEOUT_MS,
+  TEXT_TIMEOUT_MS,
   galleryVectorMinSim,
   isImageEmbedConfigured,
   isTextEmbedConfigured,
@@ -236,7 +238,9 @@ async function loadFoldedPage(viewer: GalleryViewer, query: FeedQuery) {
 
 async function vectorHits(viewer: GalleryViewer, query: FeedQuery) {
   if (query.q.length < GALLERY_VECTOR_MIN_QUERY || !isTextEmbedConfigured()) return [];
-  const embedded = await embedText(query.q);
+  const embedded = await embedText(query.q, {
+    timeoutMs: isOffsetCursor(query.cursor) ? TEXT_PAGED_TIMEOUT_MS : TEXT_TIMEOUT_MS,
+  });
   if (!embedded || embedded.model !== currentEmbedModel()) return [];
   try {
     const hits = await nearestToQuery(viewer, embedded.vector, embedded.model, {

@@ -120,3 +120,55 @@ describe("isOffsetCursor", () => {
     expect(isOffsetCursor(null)).toBe(false);
   });
 });
+
+describe("mmr matches the reference implementation", () => {
+  const dot = (a: number[], b: number[]) => a.reduce((sum, x, i) => sum + x * b[i], 0);
+  function reference<T extends SimilarCandidate>(candidates: T[], limit: number, lambda = 0.7, perGroup = 3): T[] {
+    const picked: T[] = [];
+    const pool = [...candidates];
+    const authors = new Map<string, number>();
+    const albums = new Map<string, number>();
+    while (picked.length < limit && pool.length > 0) {
+      let best = -1;
+      let bestScore = -Infinity;
+      for (let i = 0; i < pool.length; i++) {
+        const c = pool[i];
+        if ((authors.get(c.authorId) ?? 0) >= perGroup) continue;
+        if (c.albumId && (albums.get(c.albumId) ?? 0) >= perGroup) continue;
+        const redundancy = picked.reduce((max, p) => Math.max(max, dot(c.vec, p.vec)), picked.length ? -Infinity : 0);
+        const score = lambda * c.sim - (1 - lambda) * redundancy;
+        if (score > bestScore) {
+          best = i;
+          bestScore = score;
+        }
+      }
+      if (best < 0) break;
+      const [chosen] = pool.splice(best, 1);
+      picked.push(chosen);
+      authors.set(chosen.authorId, (authors.get(chosen.authorId) ?? 0) + 1);
+      if (chosen.albumId) albums.set(chosen.albumId, (albums.get(chosen.albumId) ?? 0) + 1);
+    }
+    return picked;
+  }
+
+  const rng = (seed: number) => () => {
+    seed = (seed * 1664525 + 1013904223) % 4294967296;
+    return seed / 4294967296;
+  };
+
+  it("picks the same photos in the same order on seeded random vectors, including ties and group caps", () => {
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const rand = rng(seed);
+      const pool: SimilarCandidate[] = Array.from({ length: 60 }, (_, i) => ({
+        id: `p${i}`,
+        authorId: `a${Math.floor(rand() * 5)}`,
+        albumId: rand() < 0.5 ? `al${Math.floor(rand() * 4)}` : null,
+        sim: i % 7 === 0 ? 0.5 : Math.round(rand() * 100) / 100,
+        vec: Array.from({ length: 8 }, () => (i % 11 === 0 ? 1 : Math.round(rand() * 4) / 4)),
+      }));
+      for (const limit of [1, 10, 24, 100]) {
+        expect(mmr(pool, limit).map((c) => c.id)).toEqual(reference(pool, limit).map((c) => c.id));
+      }
+    }
+  });
+});
