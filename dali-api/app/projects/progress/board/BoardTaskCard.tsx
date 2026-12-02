@@ -6,6 +6,7 @@ import { osStatusAccent, type OsStatusToken } from "~/components/board/status-ac
 import { TASK_STATUS_LABELS, type TaskStatus } from "~/projects/lib/task-board";
 import { cn } from "~/lib/cn";
 import type { CardFields } from "../state";
+import type { FlatSprint } from "../sprints";
 import type { ProgressMember, ProgressTask } from "../types";
 import { carryLabel, deadlineChip, type BoardGroupKind } from "./model";
 
@@ -73,7 +74,8 @@ export function BoardTaskCard({
   parentIsOffering = false,
   emptyParentLabel = null,
   selected = false,
-  sprintNumber,
+  sprintStart,
+  sprints,
   members,
   editable,
   isDragging,
@@ -89,7 +91,8 @@ export function BoardTaskCard({
   parentIsOffering?: boolean;
   emptyParentLabel?: string | null;
   selected?: boolean;
-  sprintNumber: number | null;
+  sprintStart: number | null;
+  sprints: readonly FlatSprint[];
   members: readonly ProgressMember[];
   editable: boolean;
   isDragging: boolean;
@@ -105,7 +108,7 @@ export function BoardTaskCard({
   const parent = statusInParent ? chip : fields.parent && !parentGrouped ? (parentTitle ?? emptyParentLabel) : null;
   const parentEmpty = !statusInParent && !parentTitle;
   const deadline = fields.deadline ? deadlineChip(task, todayMs) : null;
-  const carry = fields.carry ? carryLabel(task, sprintNumber) : null;
+  const carry = fields.carry ? carryLabel(task, sprintStart, sprints) : null;
 
   return (
     <BoardCard

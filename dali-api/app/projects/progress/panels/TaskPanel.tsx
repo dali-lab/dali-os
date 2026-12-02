@@ -115,8 +115,7 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
   const blocks = tasks.filter((t) => t.dependsOn.includes(id));
   const blockedByLinks = tasks.filter((t) => task.dependsOn.includes(t.id));
 
-  const sprintNumber = sprints.find((s) => s.startsOn === task.sprintStartsOn)?.number ?? null;
-  const carry = carryLabel(task, sprintNumber);
+  const carry = carryLabel(task, task.sprintStartsOn, sprints);
   const selectedSprint = sprints.find((s) => String(s.startsOn) === sprint) ?? null;
   const storyTitle = options.stories.find((s) => s.id === task.storyId)?.title ?? null;
   const parentEpicId = options.stories.find((s) => s.id === task.storyId)?.epicId ?? task.epicId;

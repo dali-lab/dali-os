@@ -351,7 +351,7 @@ describe("BoardView grouping", () => {
   it("shows the story name on status-grouped cards and the carry chip", async () => {
     await mount();
     expect(cardsIn("Todo").join(" ")).toContain("Login story");
-    expect(cardsIn("Todo").join(" ")).toContain("From sprint 3 · 3×");
+    expect(cardsIn("Todo").join(" ")).toContain("From sprint 5 · 3×");
   });
 
   it("hides card fields turned off", async () => {

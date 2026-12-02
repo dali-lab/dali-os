@@ -108,8 +108,6 @@ export function BoardView({ allTasks, sprint, filters, display, openTask }: Boar
       : boardKind === "EducationBoard" && t.offeringId
         ? (offeringLookup.get(t.offeringId) ?? null)
         : null;
-  const sprintNumber = (t: ProgressTask) =>
-    sprint.sprints.find((s) => s.startsOn === t.sprintStartsOn)?.number ?? selected?.number ?? null;
 
   const toItems = (tasks: ProgressTask[], groupKey: string): Item[] =>
     tasks.map((task) => ({ key: `${groupKey}|${task.id}`, task, groupKey }));
@@ -286,7 +284,8 @@ export function BoardView({ allTasks, sprint, filters, display, openTask }: Boar
             parentIsOffering={boardKind === "EducationBoard"}
             emptyParentLabel={boardKind === "Standard" ? "No story" : null}
             selected={item.task.id === openTaskId}
-            sprintNumber={sprintNumber(item.task)}
+            sprintStart={item.task.sprintStartsOn ?? selected?.startsOn ?? null}
+            sprints={sprint.sprints}
             members={data.members}
             editable={canEdit}
             isDragging={isDragging}
