@@ -63,8 +63,6 @@ export type NotifyMessage = {
   details?: readonly MemberEmailDetail[] | null;
   quote?: MemberEmailQuote | null;
   secondaryLink?: MemberEmailLink | null;
-  eyebrowIcon?: string | null;
-  eyebrowContext?: string | null;
   isTodo?: boolean;
   dueAt?: Date | null;
   formId?: string | null;
@@ -260,8 +258,6 @@ export async function notify(args: {
           ? { ...copyDef.quote, text: fill(copyDef.quote.text), by: copyDef.quote.by && fill(copyDef.quote.by) }
           : null),
       secondaryLink: r.secondaryLink ?? args.message.secondaryLink ?? null,
-      eyebrowIcon: r.eyebrowIcon ?? args.message.eyebrowIcon ?? null,
-      eyebrowContext: r.eyebrowContext ?? args.message.eyebrowContext ?? null,
     };
   };
   const ccDartmouthFor = (r: NotifyRecipient) => r.ccDartmouth ?? args.message.ccDartmouth ?? false;
@@ -414,7 +410,6 @@ export async function notify(args: {
       bodyHtml,
       link: absoluteLink(m.link),
       linkLabel: linkLabelFor(r.recipient),
-      area: def.area,
       ...frameBlocks,
       secondaryLink: secondaryLink && { ...secondaryLink, href: absoluteLink(secondaryLink.href) ?? secondaryLink.href },
       titleInBody: !(isAnnouncement && (bodyHtml || m.body)),

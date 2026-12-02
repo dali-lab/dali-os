@@ -535,7 +535,7 @@ describe("notify", () => {
     expect(html).not.toContain("Please sign</h1>");
   });
 
-  it("labels the email with the event's area and carries no greeting", async () => {
+  it("carries no greeting and no area label", async () => {
     mockPrisma.user.findMany.mockResolvedValue([user("u1")]);
     await notify({
       eventType: "education.announcement",
@@ -543,12 +543,12 @@ describe("notify", () => {
       recipients: [{ userId: "u1" }],
     });
     const { bodyHtml, bodyText } = emailCalls()[0];
-    expect(bodyHtml).toContain(`>${EVENT_TYPES["education.announcement"].area}</td>`);
+    expect(bodyHtml).not.toContain(`>${EVENT_TYPES["education.announcement"].area}</td>`);
     expect(bodyHtml).not.toContain("Hi u1");
     expect(bodyText).not.toContain("Hi u1");
   });
 
-  it("plumbs details, quote, secondary link and eyebrow context into the email, absolutizing the link", async () => {
+  it("plumbs details, quote and secondary link into the email, absolutizing the link", async () => {
     mockPrisma.user.findMany.mockResolvedValue([user("u1")]);
     await notify({
       eventType: "education.announcement",
@@ -557,14 +557,12 @@ describe("notify", () => {
         details: [{ label: "When", value: "Mon 3pm" }],
         quote: { text: "See you there", by: "Bo" },
         secondaryLink: { href: "/rsvp/no", label: "Not going" },
-        eyebrowContext: "Project Atlas",
       },
       recipients: [{ userId: "u1" }],
     });
     const { bodyHtml, bodyText } = emailCalls()[0];
     expect(bodyHtml).toContain("Mon 3pm");
     expect(bodyHtml).toContain("See you there");
-    expect(bodyHtml).toContain("Project Atlas");
     expect(bodyHtml).toContain('href="https://os.dali.dartmouth.edu/rsvp/no"');
     expect(bodyText).toContain("When: Mon 3pm");
   });
