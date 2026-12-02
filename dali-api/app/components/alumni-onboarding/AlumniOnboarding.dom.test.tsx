@@ -27,6 +27,8 @@ const data: OnboardingView = {
   birthday: "",
   dietaryRestrictions: "",
   dali: { projectCount: 3, termCount: 6, projectNames: ["Habitat Map", "Hood Museum AR"], rolesLine: "Developer, then design lead" },
+  legacyProjects: [],
+  roleOptions: [],
   now: { id: "w1", position: "Product designer", company: "Spotify", location: "New York", year: null },
   before: { id: "w2", position: "Design intern", company: "Etsy", location: null, year: 2023 },
   funFact: "",
@@ -411,5 +413,54 @@ describe("finish later and the done screen", () => {
     expect(text).not.toContain("Looks good");
     expect(text).not.toContain("Anything off?");
     expect(text).toContain("Report a correction");
+  });
+});
+
+describe("roles missing on record", () => {
+  const legacy = {
+    legacyProjects: [
+      { projectId: "p9", name: "Rauner Archive", terms: ["20F", "21W"] },
+      { projectId: "p8", name: "Hood AR", terms: ["21S"] },
+    ],
+    roleOptions: [
+      { id: "d1", label: "Design" },
+      { id: "d2", label: "Development" },
+    ],
+  };
+
+  it("shows no role prompt when every project has a role", () => {
+    mount({ ...data, step: "details" });
+    expect(container.textContent).not.toContain("What did you do on each?");
+    expect(container.textContent).toContain("Developer, then design lead");
+  });
+
+  it("asks what they did on each project, with its terms and a picker", () => {
+    mount({ ...data, step: "details", ...legacy });
+    const text = container.textContent ?? "";
+    expect(text).toContain("Not on record yet. What did you do on each?");
+    expect(text).toContain("Rauner Archive");
+    expect(text).toContain("20F, 21W");
+    expect(text).toContain("Hood AR");
+    expect(container.querySelectorAll('[aria-label="Your role on Rauner Archive"]').length).toBeGreaterThan(0);
+    expect((text.match(/Pick a role/g) ?? []).length).toBe(2);
+  });
+
+  it("drops the no-roles line when every role is missing", () => {
+    mount({ ...data, step: "details", ...legacy, dali: { ...data.dali, rolesLine: "" } });
+    expect(container.textContent).not.toContain("No roles on record");
+  });
+
+  it("saves a pick right away with the set-role intent and never blocks Continue", async () => {
+    mount({ ...data, step: "details", ...legacy });
+    const trigger = container.querySelector('[aria-label="Your role on Rauner Archive"]') as HTMLElement;
+    await act(async () => {
+      trigger.click();
+    });
+    const option = [...document.querySelectorAll('[role="option"]')].find((o) => o.textContent?.includes("Design")) as HTMLElement;
+    await act(async () => {
+      option.click();
+    });
+    expect(posts).toContainEqual({ intent: "set-role", projectId: "p9", domainId: "d1" });
+    expect(button("Continue").disabled).toBe(false);
   });
 });

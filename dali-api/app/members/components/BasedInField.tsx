@@ -1,13 +1,11 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { MapPin, Plus, X } from "lucide-react";
 import { Combobox, type SelectOption } from "~/components/ui/floating";
 import { IconButton } from "~/components/ui/IconButton";
-
-type Place = { geonameId: number; name: string; region: string; country: string; label: string };
+import { usePlaceSearch } from "~/members/lib/use-place-search";
 
 const FREE_PREFIX = "free:";
 const CITY_PREFIX = "city:";
-const DEBOUNCE_MS = 200;
 
 export type BasedInValue = {
   currentLocation: string | null;
@@ -60,43 +58,7 @@ function BoldPrefix({ text, query }: { text: string; query: string }) {
 export function BasedInField({ value }: { value: BasedInValue }) {
   const [text, setText] = useState(value.currentLocation ?? "");
   const [geonameId, setGeonameId] = useState(value.currentLocationGeonameId?.toString() ?? "");
-  const [places, setPlaces] = useState<Place[]>([]);
-  const [query, setQuery] = useState("");
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const controller = useRef<AbortController | null>(null);
-
-  useEffect(
-    () => () => {
-      if (timer.current) clearTimeout(timer.current);
-      controller.current?.abort();
-    },
-    [],
-  );
-
-  function search(next: string) {
-    setQuery(next);
-    if (timer.current) clearTimeout(timer.current);
-    controller.current?.abort();
-    const q = next.trim();
-    if (q.length < 2) {
-      setPlaces([]);
-      return;
-    }
-    timer.current = setTimeout(async () => {
-      const ctl = new AbortController();
-      controller.current = ctl;
-      try {
-        const res = await fetch(`/api/places/search?q=${encodeURIComponent(q)}`, {
-          signal: ctl.signal,
-        });
-        if (!res.ok) return;
-        const body = (await res.json()) as { places: Place[] };
-        setPlaces(body.places);
-      } catch {
-        // an aborted or failed lookup leaves the last results in place
-      }
-    }, DEBOUNCE_MS);
-  }
+  const { places, query, search } = usePlaceSearch();
 
   const options: SelectOption<string>[] = places.map((p) => ({
     value: `${CITY_PREFIX}${p.geonameId}`,
