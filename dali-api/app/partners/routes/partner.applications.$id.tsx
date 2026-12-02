@@ -167,7 +167,7 @@ function StageTimeline({ stage, resultingProjectId }: { stage: PartnerStage; res
   );
 }
 
-const shortDate = (iso: string) =>
+const shortDate = (iso: string | Date) =>
   new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/New_York" });
 
 export default function PartnerApplicationDetail({ actionData }: Route.ComponentProps) {

@@ -80,7 +80,7 @@ export function applicationByline(input: {
 
 export type CardTerm = { code: string; startMs: number; endMs: number };
 
-export function currentCardTerm(terms: CardTerm[], now: Date): CardTerm | null {
+export function currentCardTerm<T extends CardTerm>(terms: T[], now: Date): T | null {
   const today = utcDayMs(now.getTime());
   return terms.find((t) => utcDayMs(t.startMs) <= today && today <= utcDayMs(t.endMs)) ?? null;
 }

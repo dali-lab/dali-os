@@ -30,7 +30,7 @@ export function PartnerSurveyForm({
 }: {
   surveyForm: PartnerSurveyFormData;
   submitting: boolean;
-  serverError: string | null;
+  serverError?: string | null;
   renderForm: FormShell;
   /** Asks the survey action to answer in place instead of redirecting to the thank-you page. */
   inline?: boolean;
