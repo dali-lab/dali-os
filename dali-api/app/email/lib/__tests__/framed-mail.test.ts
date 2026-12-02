@@ -5,7 +5,8 @@ vi.mock("~/lib/db.server", () => ({ prisma: {} }));
 
 import { renderAuthEmail, renderFramedEmail } from "~/email/lib/layout.server";
 import { bookingCodeEmail, otpEmail, signInLinkEmail, verifyEmailEmail } from "~/email/lib/auth-email";
-import { letterBody, renderTemplateMail } from "~/email/lib/template-mail.server";
+import { renderTemplateMail } from "~/email/lib/template-mail.server";
+import { letterBody } from "~/email/lib/template-mail";
 import { renderSlotMail } from "~/hiring/lib/slot-mail.server";
 import { EMAIL_TEMPLATE_KEYS } from "~/email/lib/registry";
 import type { TemplateSlot } from "~/hiring/lib/email-variables";
