@@ -9913,7 +9913,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "list_gallery_posts",
-  "description": "Page through the Community gallery feed as the web feed shows it, most recently taken first (takenAt, else when posted): 40 posts a page with a nextCursor for the next one. Filter to your own posts (show 'mine'), to one person's (byUserId), or by words in the caption or the poster's name (query). imageUrl is the feed-sized copy; use get_gallery_post for the full-size image, the original and comments.",
+  "description": "Page through the Community gallery feed as the web feed shows it, most recently taken first (takenAt, else when posted): 40 posts a page with a nextCursor for the next one. Filter to your own posts (show 'mine'), to one person's (byUserId), or by words in the caption or the poster's name, or by what is in the photo (query, when search by content is on). imageUrl is the feed-sized copy; use get_gallery_post for the full-size image, the original and comments.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -9938,6 +9938,24 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
         "description": "nextCursor from the previous page."
       }
     },
+    "additionalProperties": false
+  },
+  "requiredScope": "mcp:read"
+}
+{
+  "name": "find_similar_gallery_posts",
+  "description": "Photos that look like one Community gallery post, as the post page's \\"More like this\\" shows them, plus the strip of other photos from its album or upload set. Returns up to 40 similar posts; before the photo has been processed they are the newest posts instead (matched is false). imageUrl is the feed-sized copy.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "postId": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "required": [
+      "postId"
+    ],
     "additionalProperties": false
   },
   "requiredScope": "mcp:read"

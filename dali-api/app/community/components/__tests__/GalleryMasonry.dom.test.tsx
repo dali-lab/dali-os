@@ -12,7 +12,9 @@ vi.mock("react-router", () => ({
   useFetcher: () => ({ submit: vi.fn(), state: "idle" }),
 }));
 vi.mock("~/components/ReactionBar", () => ({ ReactionPicker: () => null }));
-vi.mock("~/community/components/GalleryPostMenu", () => ({ GalleryPostMenu: () => null }));
+vi.mock("~/community/components/GalleryPostMenu", () => ({
+  GalleryPostMenu: ({ similar }: { similar?: boolean }) => <i data-menu-similar={String(Boolean(similar))} />,
+}));
 vi.mock("~/components/ui/Avatar", () => ({ Avatar: () => null }));
 
 import { GalleryMasonry } from "../GalleryMasonry";
@@ -106,5 +108,14 @@ describe("GalleryMasonry image loading", () => {
       "/img/c": ["lazy", "auto"],
       "/img/d": ["lazy", "auto"],
     });
+  });
+});
+
+describe("GalleryMasonry tile menu", () => {
+  it("offers More like this on every photo tile", () => {
+    act(() => root.render(<GalleryMasonry posts={[post("a"), post("b")]} />));
+    const menus = [...container.querySelectorAll("[data-menu-similar]")];
+    expect(menus).toHaveLength(2);
+    expect(menus.every((m) => m.getAttribute("data-menu-similar") === "true")).toBe(true);
   });
 });

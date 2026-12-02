@@ -9,15 +9,14 @@ import { EyeOff, Layers } from "lucide-react";
 import type { Route } from "./+types/community.gallery.$postId";
 import {
   galleryAction,
-  loadGalleryPage,
   loadGalleryPost,
+  loadSimilarPosts,
   requireGalleryViewer,
   type GalleryPostDetail,
 } from "~/community/lib/gallery.server";
 import {
   GALLERY_COMMENT_MAX,
   GALLERY_EMOJI,
-  GALLERY_PAGE_SIZE,
   GALLERY_REPORTS_TO_HIDE,
   galleryByline,
   galleryFeedHref,
@@ -28,6 +27,7 @@ import { Avatar } from "~/components/ui/Avatar";
 import { PostComments } from "~/components/PostComments";
 import { ReactionBar, useReactionToggle } from "~/components/ReactionBar";
 import { GalleryMasonry } from "~/community/components/GalleryMasonry";
+import { GallerySimilarStrip } from "~/community/components/GallerySimilarStrip";
 import { GalleryNavRow } from "~/community/components/GalleryNavRow";
 import { GalleryPostMenu } from "~/community/components/GalleryPostMenu";
 import { NewGalleryPostsDialog } from "~/community/components/NewGalleryPostsDialog";
@@ -48,18 +48,14 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const viewer = await requireGalleryViewer(request);
   const post = await loadGalleryPost(viewer, params.postId);
   if (!post) throw new Response("Not found", { status: 404 });
-  const feed = { mine: false, by: null, q: "", cursor: null, excludeId: params.postId };
-  const fromAlbum = post.albumId ? await loadGalleryPage(viewer, { ...feed, album: post.albumId }) : null;
-  const rest =
-    fromAlbum && fromAlbum.posts.length >= GALLERY_PAGE_SIZE ? null : await loadGalleryPage(viewer, feed);
-  const seen = new Set(fromAlbum?.posts.map((p) => p.id));
-  const more = {
-    posts: [...(fromAlbum?.posts ?? []), ...(rest?.posts ?? []).filter((p) => !seen.has(p.id))].slice(
-      0,
-      GALLERY_PAGE_SIZE,
-    ),
+  const similar = await loadSimilarPosts(viewer, params.postId);
+  return {
+    post,
+    strip: similar?.strip ?? null,
+    similar: similar?.similar ?? [],
+    matched: similar?.matched ?? false,
+    userId: viewer.id,
   };
-  return { post, more: more.posts, userId: viewer.id };
 }
 
 export async function action({ request }: Route.ActionArgs) {
@@ -78,7 +74,7 @@ export function shouldRevalidate({
 }
 
 export default function GalleryPostPage() {
-  const { post, more, userId } = useLoaderData<typeof loader>();
+  const { post, strip, similar, matched, userId } = useLoaderData<typeof loader>();
   const [composing, setComposing] = useState(false);
   const chrome = useOsChrome();
 
@@ -89,10 +85,12 @@ export default function GalleryPostPage() {
 
         <PostCloseup key={post.id} post={post} />
 
-        {more.length > 0 && (
-          <div className={`${chrome.sectionShell} pt-4`}>
-            <h2 className={chrome.sectionTitle}>More to explore</h2>
-            <GalleryMasonry posts={more} />
+        {strip && <GallerySimilarStrip strip={strip} />}
+
+        {similar.length > 0 && (
+          <div id="similar" className={`${chrome.sectionShell} scroll-mt-4`}>
+            <h2 className={chrome.sectionTitle}>{matched ? "More like this" : "More to explore"}</h2>
+            <GalleryMasonry posts={similar} />
           </div>
         )}
       </section>

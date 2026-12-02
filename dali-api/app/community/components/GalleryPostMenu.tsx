@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useFetcher, useNavigate } from "react-router";
-import { MoreHorizontal } from "lucide-react";
+import { LayoutGrid, MoreHorizontal } from "lucide-react";
 import { Modal, ModalHeader } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
 import { Menu } from "~/components/ui/floating";
@@ -18,10 +18,13 @@ type MenuPost = Pick<GalleryTileData, "id" | "mine" | "hidden" | "canModerate"> 
 export function GalleryPostMenu({
   post,
   leaveOnDelete = false,
+  similar = false,
 }: {
   post: MenuPost;
   /** On the post page, deleting goes back to the feed. */
   leaveOnDelete?: boolean;
+  /** On tiles, a way to the post page's similar photos. */
+  similar?: boolean;
 }) {
   const fetcher = useFetcher<{ ok: boolean }>();
   const dialog = useDialog();
@@ -81,6 +84,11 @@ export function GalleryPostMenu({
       ariaLabel="Post actions"
       trigger={<IconButton label="More" icon={MoreHorizontal} className="h-8 w-8 rounded-full" />}
     >
+      {similar && (
+        <Menu.LinkItem to={`${href}#similar`} icon={<LayoutGrid className="h-4 w-4" aria-hidden />}>
+          More like this
+        </Menu.LinkItem>
+      )}
       <Menu.Item onSelect={copyLink}>Copy link</Menu.Item>
       {/* A document navigation, not a client one: the route redirects to a
           link S3 serves as an attachment, so the browser saves the file. */}

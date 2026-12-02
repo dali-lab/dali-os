@@ -41,7 +41,7 @@ Project conventions for Claude working on this repo, locally or in the `claude.y
 
 ## Local dev
 
-- Postgres: `docker compose up db` from the repo root (Postgres 16, `dali:dali@localhost:5432/dali`, the URL `db:reset:local` uses). `docker compose up` also runs the API in a container on 3001 with collab on 3002.
+- Postgres: `docker compose up db` from the repo root (Postgres 16 with pgvector, image `pgvector/pgvector:pg16`; an old `postgres:16-alpine` volume may need `docker compose down -v` and a reseed, `dali:dali@localhost:5432/dali`, the URL `db:reset:local` uses). `docker compose up` also runs the API in a container on 3001 with collab on 3002.
 - In a fresh checkout or worktree, run `npx prisma generate` before anything else; tests, typecheck and the dev server all import `app/generated/`.
 - No Redis locally is normal: collab and SSE run single-process (see Stack). Set `REDIS_URL` only to test cross-machine fan-out.
 - Use Node 22. Newer local Node (25) differs from CI and Fly in ICU/`Intl` output and breaks jsdom's `localStorage` (run with `NODE_OPTIONS=--no-experimental-webstorage`).
