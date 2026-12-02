@@ -68,7 +68,7 @@ export default [
     route("hiring/drive-folders", "hiring/routes/hiring.drive-folders.tsx"),
     route("hiring/rubrics/:id", "hiring/routes/rubrics.$id.tsx"),
     route("hiring/confidentiality-agreements/:id", "hiring/routes/confidentiality-agreements.$id.tsx"),
-    route("hiring/cycles/:cycleId/confidentiality", "hiring/routes/cycles.$cycleId.confidentiality.tsx"),
+    route("hiring/cycles/:cycleId/confidentiality", "signing/routes/hiring.cycles.$cycleId.confidentiality.tsx"),
     route("hiring/interviews/:interviewId", "hiring/routes/interviews.$interviewId.tsx"),
 
     // Admin: an Overview plus one section per tool family, each with its tools
@@ -875,7 +875,7 @@ export default [
   route("api/hiring/cycles/:cycleId/delibs", "hiring/routes/api.cycles.$cycleId.delibs.ts"),
   route("api/hiring/cycles/:cycleId/delibs/events", "hiring/routes/api.cycles.$cycleId.delibs.events.ts"),
   route("api/hiring/cycles/:cycleId/domains/:domainId/auto-assign", "hiring/routes/api.cycles.$cycleId.domains.$domainId.auto-assign.ts"),
-  route("api/hiring/cycles/:cycleId/confidentiality/sign", "hiring/routes/api.cycles.$cycleId.confidentiality.sign.ts"),
+  route("api/hiring/cycles/:cycleId/confidentiality/sign", "signing/routes/api.hiring.cycles.$cycleId.confidentiality.sign.ts"),
 
   // Application events (help hours, socials, info sessions).
   route("api/hiring/cycles/:cycleId/events", "hiring/routes/api.cycles.$cycleId.events.ts"),
