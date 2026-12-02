@@ -340,6 +340,9 @@ icon-only `IconButton`s in the card's top right. Choices the user must make
 - Use the shared `SearchInput`, `Select`, `Combobox`, `MultiSelect`,
   `DateField`, `TimeField`, `Checkbox`, `Radio`, `Toggle`. No native `<select>`
   or `window.confirm` in new UI.
+- A checked `Checkbox` fills with the page accent. For a status box in a table
+  (done, overridden) pass `tone="success"` or `tone="warning"` to fill it with
+  `os-green` or `os-amber` instead, and `shape="square"` for a 4px corner.
 
 ### 6.3 Dialogs
 

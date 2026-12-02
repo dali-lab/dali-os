@@ -1,13 +1,28 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/roles", () => ({
+  currentTerm: vi.fn(),
+  currentTermMemberWhere: vi.fn(),
+  getUserRoles: vi.fn(),
+}));
+vi.mock("~/lib/notify.server", () => ({ notify: vi.fn() }));
+vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
+import { currentTerm, currentTermMemberWhere } from "~/lib/roles";
+import { notify } from "~/lib/notify.server";
 import {
   syncCreditForAttendance,
   termForDate,
   revokeManualCredit,
   grantManualCredit,
+  complianceForTerm,
+  myCeStatus,
+  submitReflection,
+  remindNonCompliant,
+  saveCeEdit,
+  ceSessionsForTerm,
 } from "~/education/lib/ce-credits.server";
 
 const mockPrisma = prisma as unknown as Record<
@@ -20,6 +35,10 @@ const tx = prisma as never;
 
 beforeEach(() => {
   vi.resetAllMocks();
+  mockPrisma.cECredit.findMany.mockResolvedValue([]);
+  mockPrisma.cEReflection.findMany.mockResolvedValue([]);
+  mockPrisma.cETermOverride.findMany.mockResolvedValue([]);
+  mockPrisma.educationSession.findMany.mockResolvedValue([]);
 });
 
 describe("syncCreditForAttendance", () => {
@@ -121,5 +140,377 @@ describe("manual grants", () => {
     expect(mockPrisma.cECredit.delete).toHaveBeenCalledWith({
       where: { id: "credit-1" },
     });
+  });
+});
+
+const users = [
+  { id: "u-none", firstName: "Ann", lastName: "None", photoUrl: null },
+  { id: "u-attend", firstName: "Ben", lastName: "Attend", photoUrl: null },
+  { id: "u-done", firstName: "Cat", lastName: "Done", photoUrl: null },
+  { id: "u-fellow", firstName: "Dan", lastName: "Fellow", photoUrl: null },
+  { id: "u-grant", firstName: "Eve", lastName: "Grant", photoUrl: null },
+  { id: "u-forced", firstName: "Fay", lastName: "Forced", photoUrl: null },
+  { id: "u-blocked", firstName: "Gus", lastName: "Blocked", photoUrl: null },
+];
+
+const sessionCredit = (
+  userId: string,
+  sessionId: string,
+  type: string,
+  title = "Portfolio",
+  grantedById: string | null = null,
+) => ({
+  id: `c-${userId}-${sessionId}`,
+  userId,
+  reason: null,
+  sessionId,
+  grantedById,
+  session: { datetime: new Date("2026-11-04"), sequence: 2, offering: { title, type } },
+  grantedBy: null,
+});
+
+const grantCredit = (userId: string, reason = "Async CEC check-in") => ({
+  id: `g-${userId}`,
+  userId,
+  reason,
+  sessionId: null,
+  grantedById: "core-1",
+  session: null,
+  grantedBy: { firstName: "Core", lastName: "Lead" },
+});
+
+const reflection = (userId: string, sessionId: string | null) => ({
+  id: `r-${userId}`,
+  userId,
+  sessionId,
+  body: "Learned a lot",
+  createdAt: new Date(),
+  updatedAt: new Date(),
+});
+
+function seedTerm() {
+  mockPrisma.user.findMany.mockResolvedValue(users);
+  mockPrisma.cECredit.findMany.mockResolvedValue([
+    sessionCredit("u-attend", "s1", "Workshop"),
+    sessionCredit("u-done", "s2", "Miniseries", "Product Design"),
+    sessionCredit("u-fellow", "s3", "Fellowship"),
+    grantCredit("u-grant"),
+    sessionCredit("u-blocked", "s1", "Workshop"),
+  ]);
+  mockPrisma.cEReflection.findMany.mockResolvedValue([
+    reflection("u-done", "s2"),
+    reflection("u-blocked", "s1"),
+  ]);
+  mockPrisma.cETermOverride.findMany.mockResolvedValue([
+    { userId: "u-forced", completion: "Complete", note: "Ran a session" },
+    { userId: "u-blocked", completion: "NotComplete", note: "Reflection was blank" },
+  ]);
+}
+
+const stateOf = (rows: { userId: string; state: string }[]) =>
+  Object.fromEntries(rows.map((r) => [r.userId, r.state]));
+
+describe("complianceForTerm", () => {
+  beforeEach(() => {
+    vi.mocked(currentTerm).mockResolvedValue({ id: "term-26F" } as never);
+    vi.mocked(currentTermMemberWhere).mockResolvedValue({ membershipStatus: "Active" } as never);
+    seedTerm();
+  });
+
+  it("works out each member's state from credits, reflections and Core's call", async () => {
+    const rows = await complianceForTerm("term-26F");
+    expect(stateOf(rows)).toEqual({
+      "u-none": "credit_due",
+      "u-attend": "reflection_due",
+      "u-done": "auto",
+      "u-fellow": "credit_due",
+      "u-grant": "reflection_due",
+      "u-forced": "override",
+      "u-blocked": "marked_incomplete",
+    });
+  });
+
+  it("returns the credit source, reflection and note for each row", async () => {
+    const rows = await complianceForTerm("term-26F");
+    const byId = Object.fromEntries(rows.map((r) => [r.userId, r]));
+    expect(byId["u-done"]).toMatchObject({
+      compliant: true,
+      earnedFrom: "s2",
+      reflection: { sessionId: "s2", body: "Learned a lot" },
+      attended: [{ sessionId: "s2", offeringTitle: "Product Design", offeringType: "Miniseries", addedByAdmin: false }],
+    });
+    expect(byId["u-grant"]).toMatchObject({
+      earnedFrom: "admin",
+      grants: [{ creditId: "g-u-grant", reason: "Async CEC check-in", grantedByName: "Core Lead" }],
+    });
+    expect(byId["u-none"].earnedFrom).toBe("none");
+    expect(byId["u-fellow"]).toMatchObject({ attended: [], earnedFrom: "none" });
+    expect(byId["u-blocked"]).toMatchObject({ completion: "NotComplete", note: "Reflection was blank", compliant: false });
+  });
+
+  it("uses the current roster for the current term, excluding staff", async () => {
+    await complianceForTerm("term-26F");
+    expect(mockPrisma.user.findMany.mock.calls[0][0].where).toEqual({
+      membershipStatus: "Active",
+      NOT: { adminMembership: { isStaff: true } },
+    });
+  });
+
+  it("uses the selected term's assignments for another term", async () => {
+    await complianceForTerm("term-26S");
+    expect(mockPrisma.user.findMany.mock.calls[0][0].where).toEqual({
+      daliMember: { isNot: null },
+      OR: [
+        { coreAssignments: { some: { termId: "term-26S" } } },
+        { projectAssignments: { some: { termId: "term-26S" } } },
+      ],
+      NOT: { adminMembership: { isStaff: true } },
+    });
+    expect(currentTermMemberWhere).not.toHaveBeenCalled();
+  });
+});
+
+describe("myCeStatus", () => {
+  it("returns null for full-time staff", async () => {
+    mockPrisma.user.findUnique.mockResolvedValue({ ...users[0], adminMembership: { isStaff: true } });
+    expect(await myCeStatus("u-none", "term-26F")).toBeNull();
+  });
+
+  it("returns the member's own row", async () => {
+    mockPrisma.user.findUnique.mockResolvedValue({ ...users[1], adminMembership: null });
+    mockPrisma.cECredit.findMany.mockResolvedValue([sessionCredit("u-attend", "s1", "Workshop")]);
+    const row = await myCeStatus("u-attend", "term-26F");
+    expect(row).toMatchObject({ userId: "u-attend", state: "reflection_due" });
+  });
+});
+
+describe("ceSessionsForTerm", () => {
+  it("lists workshop and miniseries sessions inside the term's dates", async () => {
+    const start = new Date("2026-09-14");
+    const end = new Date("2026-12-12");
+    mockPrisma.term.findUnique.mockResolvedValue({ startDate: start, endDate: end });
+    mockPrisma.educationSession.findMany.mockResolvedValue([
+      { id: "s1", sequence: 1, datetime: new Date("2026-11-04"), offering: { title: "Portfolio", type: "Workshop" } },
+    ]);
+    expect(await ceSessionsForTerm("term-26F")).toEqual([
+      { sessionId: "s1", sequence: 1, offeringTitle: "Portfolio", offeringType: "Workshop", date: new Date("2026-11-04") },
+    ]);
+    expect(mockPrisma.educationSession.findMany.mock.calls[0][0].where).toEqual({
+      datetime: { gte: start, lte: end },
+      offering: { type: { in: ["Workshop", "Miniseries"] } },
+    });
+  });
+
+  it("is empty for an unknown term", async () => {
+    mockPrisma.term.findUnique.mockResolvedValue(null);
+    expect(await ceSessionsForTerm("nope")).toEqual([]);
+  });
+});
+
+describe("submitReflection", () => {
+  const now = new Date("2026-11-10");
+  const base = { userId: "u-1", termId: "term-26F", sessionId: "s1", body: "  Learned a lot  ", now };
+
+  beforeEach(() => {
+    mockPrisma.term.findUnique.mockResolvedValue({ id: "term-26F", endDate: new Date("2026-12-12") });
+    mockPrisma.cECredit.findFirst.mockResolvedValue({ id: "c1" });
+  });
+
+  it("rejects an empty body", async () => {
+    expect(await submitReflection({ ...base, body: "   " })).toMatchObject({ status: 400 });
+    expect(mockPrisma.cEReflection.upsert).not.toHaveBeenCalled();
+  });
+
+  it("rejects an overly long body", async () => {
+    expect(await submitReflection({ ...base, body: "x".repeat(5001) })).toMatchObject({ status: 400 });
+  });
+
+  it("rejects a term that doesn't exist", async () => {
+    mockPrisma.term.findUnique.mockResolvedValue(null);
+    expect(await submitReflection(base)).toMatchObject({ status: 404 });
+  });
+
+  it("rejects once the term has ended", async () => {
+    mockPrisma.term.findUnique.mockResolvedValue({ id: "term-26F", endDate: new Date("2026-11-01") });
+    expect(await submitReflection(base)).toMatchObject({ status: 400 });
+    expect(mockPrisma.cEReflection.upsert).not.toHaveBeenCalled();
+  });
+
+  it("rejects a session the member has no workshop or miniseries credit for that term", async () => {
+    mockPrisma.cECredit.findFirst.mockResolvedValue(null);
+    expect(await submitReflection(base)).toMatchObject({ status: 400 });
+    expect(mockPrisma.cECredit.findFirst).toHaveBeenCalledWith({
+      where: {
+        userId: "u-1",
+        termId: "term-26F",
+        sessionId: "s1",
+        session: { offering: { type: { in: ["Workshop", "Miniseries"] } } },
+      },
+      select: { id: true },
+    });
+    expect(mockPrisma.cEReflection.upsert).not.toHaveBeenCalled();
+  });
+
+  it("upserts one trimmed reflection per member per term", async () => {
+    expect(await submitReflection(base)).toEqual({ ok: true });
+    expect(mockPrisma.cEReflection.upsert).toHaveBeenCalledWith({
+      where: { userId_termId: { userId: "u-1", termId: "term-26F" } },
+      create: { userId: "u-1", termId: "term-26F", sessionId: "s1", body: "Learned a lot" },
+      update: { sessionId: "s1", body: "Learned a lot" },
+    });
+  });
+
+  it("accepts a reflection on an admin-granted credit with no session", async () => {
+    expect(await submitReflection({ ...base, sessionId: null })).toEqual({ ok: true });
+    expect(mockPrisma.cECredit.findFirst).toHaveBeenCalledWith({
+      where: { userId: "u-1", termId: "term-26F", sessionId: null },
+      select: { id: true },
+    });
+    expect(mockPrisma.cEReflection.upsert.mock.calls[0][0].create.sessionId).toBeNull();
+  });
+
+  it("rejects a session-less reflection without an admin grant", async () => {
+    mockPrisma.cECredit.findFirst.mockResolvedValue(null);
+    expect(await submitReflection({ ...base, sessionId: null })).toMatchObject({ status: 400 });
+  });
+});
+
+describe("saveCeEdit", () => {
+  const tx = prisma;
+  const edit = (over: Partial<Parameters<typeof saveCeEdit>[0]> = {}) =>
+    saveCeEdit({
+      userId: "u-1",
+      termId: "term-26F",
+      earnedFrom: "none",
+      completion: "auto",
+      note: "",
+      actorId: "core-1",
+      ...over,
+    });
+
+  function seedMember(credits: unknown[], adminAdded: { id: string; sessionId: string | null }[] = []) {
+    mockPrisma.user.findUnique.mockResolvedValue({ ...users[0], id: "u-1", adminMembership: null });
+    mockPrisma.term.findUnique.mockImplementation(async (a: { select: Record<string, boolean> }) =>
+      a.select.startDate
+        ? { startDate: new Date("2026-09-14"), endDate: new Date("2026-12-12") }
+        : { id: "term-26F" },
+    );
+    mockPrisma.educationSession.findMany.mockResolvedValue([
+      { id: "s1", sequence: 1, datetime: new Date("2026-11-04"), offering: { title: "Portfolio", type: "Workshop" } },
+      { id: "s2", sequence: 6, datetime: new Date("2026-11-05"), offering: { title: "Product", type: "Miniseries" } },
+    ]);
+    mockPrisma.cECredit.findMany.mockImplementation(async (a: { where: { grantedById?: unknown } }) =>
+      a.where.grantedById ? adminAdded : credits,
+    );
+    (prisma.$transaction as unknown as ReturnType<typeof vi.fn>).mockImplementation(
+      async (fn: (t: typeof tx) => Promise<unknown>) => fn(tx),
+    );
+  }
+
+  it("rejects an unknown completion choice", async () => {
+    expect(await edit({ completion: "Maybe" as never })).toMatchObject({ status: 400 });
+  });
+
+  it("404s for an unknown member", async () => {
+    seedMember([]);
+    mockPrisma.user.findUnique.mockResolvedValue(null);
+    expect(await edit()).toMatchObject({ status: 404 });
+  });
+
+  it("records an admin-picked session as a credit with the note as its reason", async () => {
+    seedMember([]);
+    expect(await edit({ earnedFrom: "s2", note: "Signed in on paper" })).toEqual({ ok: true });
+    expect(mockPrisma.cECredit.create).toHaveBeenCalledWith({
+      data: { userId: "u-1", termId: "term-26F", sessionId: "s2", grantedById: "core-1", reason: "Signed in on paper" },
+    });
+    expect(mockPrisma.cETermOverride.upsert).toHaveBeenCalledWith({
+      where: { userId_termId: { userId: "u-1", termId: "term-26F" } },
+      create: { userId: "u-1", termId: "term-26F", completion: null, note: "Signed in on paper", setById: "core-1" },
+      update: { completion: null, note: "Signed in on paper", setById: "core-1" },
+    });
+  });
+
+  it("rejects a session outside the term's workshops and miniseries", async () => {
+    seedMember([]);
+    expect(await edit({ earnedFrom: "s-other" })).toMatchObject({ status: 400 });
+    expect(mockPrisma.cECredit.create).not.toHaveBeenCalled();
+  });
+
+  it("swaps an admin-added session for an admin grant", async () => {
+    seedMember([sessionCredit("u-1", "s1", "Workshop", "Portfolio", "core-1")], [{ id: "c-u-1-s1", sessionId: "s1" }]);
+    expect(await edit({ earnedFrom: "admin" })).toEqual({ ok: true });
+    expect(mockPrisma.cECredit.deleteMany).toHaveBeenCalledWith({ where: { id: { in: ["c-u-1-s1"] } } });
+    expect(mockPrisma.cECredit.create).toHaveBeenCalledWith({
+      data: { userId: "u-1", termId: "term-26F", grantedById: "core-1", reason: "Granted by admin" },
+    });
+  });
+
+  it("clears admin-added credits on No credit yet", async () => {
+    seedMember([grantCredit("u-1")], [{ id: "g-u-1", sessionId: null }]);
+    expect(await edit({ earnedFrom: "none" })).toEqual({ ok: true });
+    expect(mockPrisma.cECredit.deleteMany).toHaveBeenCalledWith({ where: { id: { in: ["g-u-1"] } } });
+    expect(mockPrisma.cECredit.create).not.toHaveBeenCalled();
+  });
+
+  it("won't clear a real check-in", async () => {
+    seedMember([sessionCredit("u-1", "s1", "Workshop")]);
+    expect(await edit({ earnedFrom: "none" })).toMatchObject({ status: 400 });
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("leaves credits alone when the source didn't change", async () => {
+    seedMember([sessionCredit("u-1", "s1", "Workshop"), grantCredit("u-1")]);
+    expect(await edit({ earnedFrom: "s1", completion: "Complete" })).toEqual({ ok: true });
+    expect(mockPrisma.cECredit.deleteMany).not.toHaveBeenCalled();
+    expect(mockPrisma.cECredit.create).not.toHaveBeenCalled();
+    expect(mockPrisma.cETermOverride.upsert.mock.calls[0][0].create).toMatchObject({ completion: "Complete", note: null });
+  });
+
+  it("stores Mark not complete", async () => {
+    seedMember([]);
+    await edit({ completion: "NotComplete", note: "Blank reflection" });
+    expect(mockPrisma.cETermOverride.upsert.mock.calls[0][0].update).toEqual({
+      completion: "NotComplete",
+      note: "Blank reflection",
+      setById: "core-1",
+    });
+  });
+
+  it("drops the override row when set back to Automatic with no note", async () => {
+    seedMember([]);
+    await edit({ completion: "auto", note: "  " });
+    expect(mockPrisma.cETermOverride.deleteMany).toHaveBeenCalledWith({
+      where: { userId: "u-1", termId: "term-26F" },
+    });
+    expect(mockPrisma.cETermOverride.upsert).not.toHaveBeenCalled();
+  });
+});
+
+describe("remindNonCompliant", () => {
+  beforeEach(() => {
+    vi.mocked(currentTerm).mockResolvedValue({ id: "term-26F" } as never);
+    vi.mocked(currentTermMemberWhere).mockResolvedValue({} as never);
+    mockPrisma.term.findUnique.mockResolvedValue({ code: "26F" });
+    seedTerm();
+  });
+
+  it("tells each member the step they're missing and skips complete and marked members", async () => {
+    const res = await remindNonCompliant({ termId: "term-26F", actorId: "core-1" });
+    expect(res).toEqual({ reminded: 4, needSession: 2, needReflection: 2 });
+    const call = vi.mocked(notify).mock.calls[0][0];
+    expect(call.eventType).toBe("education.ce_reminder");
+    expect(call.message.vars).toEqual({ itemTitle: "26F" });
+    const byUser = Object.fromEntries(call.recipients.map((r) => [r.userId, r]));
+    expect(Object.keys(byUser).sort()).toEqual(["u-attend", "u-fellow", "u-grant", "u-none"]);
+    expect(byUser["u-attend"].vars?.itemDetail).toMatch(/reflection/);
+    expect(byUser["u-none"].vars?.itemDetail).toMatch(/Attend a workshop or miniseries/);
+    expect(byUser["u-none"].link).toBe("/education/ce-credit?term=term-26F");
+  });
+
+  it("sends nothing when everyone is complete", async () => {
+    mockPrisma.user.findMany.mockResolvedValue([users[2]]);
+    const res = await remindNonCompliant({ termId: "term-26F", actorId: "core-1" });
+    expect(res.reminded).toBe(0);
+    expect(notify).not.toHaveBeenCalled();
   });
 });

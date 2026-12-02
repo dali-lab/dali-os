@@ -327,6 +327,9 @@ model User {
   educationNoteInternalAuthor EducationStudentNote[]    @relation("EduNoteInternalAuthor")
   ceCredits                   CECredit[]                @relation("CECreditUser")
   ceCreditsGranted            CECredit[]                @relation("CECreditGrantor")
+  ceReflections               CEReflection[]            @relation("CEReflectionUser")
+  ceTermOverrides             CETermOverride[]          @relation("CETermOverrideUser")
+  ceTermOverridesSet          CETermOverride[]          @relation("CETermOverrideSetBy")
   educationCertificatesIssued EducationCertificate[]    @relation("EducationCertificateIssuer")
   educationFormBindingsSet    EducationFormBinding[]    @relation("EducationFormBindingUpdater")
   educationOfferingsClosedOut EducationOffering[]       @relation("EducationOfferingClosedOutBy")
@@ -3737,6 +3740,8 @@ model Term {
   intentToWork          IntentToWork[]
   projectDomainScopes   ProjectDomainScope[]
   ceCredits             CECredit[]
+  ceReflections         CEReflection[]
+  ceTermOverrides       CETermOverride[]
   payPeriods            PayPeriod[]
   budgetEntries         BudgetEntry[]
   budgetNotes           BudgetNote[]
@@ -5069,6 +5074,7 @@ model EducationSession {
   attendances     EducationAttendance[]
   assignments     EducationAssignment[]
   ceCredits       CECredit[]
+  ceReflections   CEReflection[]
   formSubmissions FormSubmission[]
 
   @@index([offeringId, sequence])
@@ -5338,6 +5344,51 @@ model CECredit {
   @@unique([userId, sessionId])
   @@index([termId])
   @@index([userId, termId])
+}
+
+// One reflection per member per term. sessionId is the Workshop or Miniseries
+// session it's about; null when the member's credit was granted by an admin.
+model CEReflection {
+  id        String   @id @default(cuid())
+  userId    String
+  termId    String
+  sessionId String?
+  body      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user    User              @relation("CEReflectionUser", fields: [userId], references: [id], onDelete: Cascade)
+  term    Term              @relation(fields: [termId], references: [id])
+  session EducationSession? @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, termId])
+  @@index([termId])
+  @@index([sessionId])
+}
+
+enum CECompletion {
+  Complete
+  NotComplete
+}
+
+// Core's per-term call on a member's CE. completion null = Automatic (worked
+// out from attendance and the reflection).
+model CETermOverride {
+  id         String        @id @default(cuid())
+  userId     String
+  termId     String
+  completion CECompletion?
+  note       String?
+  setById    String
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+
+  user  User @relation("CETermOverrideUser", fields: [userId], references: [id], onDelete: Cascade)
+  term  Term @relation(fields: [termId], references: [id])
+  setBy User @relation("CETermOverrideSetBy", fields: [setById], references: [id])
+
+  @@unique([userId, termId])
+  @@index([termId])
 }
 
 // Completion certificate. Pure derived data (name, offering, term, dates) —

@@ -277,6 +277,7 @@ export const AUDIT_ACTIONS = [
   "education.certificate.issue",
   "education.cecredit.grant",
   "education.cecredit.revoke",
+  "education.cecredit.edit",
   "education.decision-email.bind",
   "education.form-binding.set",
   // Drive unified tree (Wave 3): placement move for files and forms.

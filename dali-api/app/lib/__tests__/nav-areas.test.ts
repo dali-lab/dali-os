@@ -839,6 +839,21 @@ describe("education taskboard tab", () => {
   it("leaves the existing education tabs alone", () => {
     expect(tabsFor({}, CORE)).toEqual(["/education", "/education/offerings", "/education/compliance"]);
   });
+
+  it("puts Taskboard first, ahead of the Hub", () => {
+    expect(tabsFor({ "education-taskboard": true }, CORE)).toEqual([
+      "/education/taskboard",
+      "/education",
+      "/education/offerings",
+      "/education/compliance",
+    ]);
+  });
+
+  it("uses the same icon as the Core taskboard", () => {
+    const edu = areasFor({ "education-taskboard": true }).find((a) => a.key === "education")!;
+    const board = edu.subtabs.find((t) => t.href === "/education/taskboard");
+    expect(board?.icon).toBe(iconForHref("/core"));
+  });
 });
 
 describe("Expense review", () => {

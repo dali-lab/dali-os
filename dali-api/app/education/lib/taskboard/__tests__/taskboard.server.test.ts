@@ -25,6 +25,9 @@ vi.mock("~/lib/db.server", () => {
     },
   };
 });
+vi.mock("~/lib/photo", () => ({
+  resolvePhotoUrl: vi.fn(async (v: string | null) => (v?.startsWith("uploads/") ? `https://signed.example/${v}` : v)),
+}));
 vi.mock("~/lib/roles", () => ({
   isCore: vi.fn(),
   getCoreAccessTermIds: vi.fn(),
@@ -120,6 +123,14 @@ describe("core members", () => {
     m.user.findMany.mockResolvedValue([{ id: "a", firstName: "Ada", lastName: "Lovelace", photoUrl: null }]);
     expect(await listCoreMembers()).toEqual([{ id: "a", name: "Ada Lovelace", photoUrl: null }]);
     expect(m.user.findMany.mock.calls[0][0].where).toEqual({ id: { in: ["a"] } });
+  });
+
+  it("resolves stored photo keys into loadable urls", async () => {
+    m.adminMembership.findMany.mockResolvedValue([{ userId: "a" }]);
+    m.user.findMany.mockResolvedValue([{ id: "a", firstName: "Ada", lastName: "Lovelace", photoUrl: "uploads/ada.png" }]);
+    expect(await listCoreMembers()).toEqual([
+      { id: "a", name: "Ada Lovelace", photoUrl: "https://signed.example/uploads/ada.png" },
+    ]);
   });
 
   it("returns nothing and skips the user query with no core members", async () => {

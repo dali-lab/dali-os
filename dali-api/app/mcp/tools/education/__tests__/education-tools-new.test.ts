@@ -785,14 +785,25 @@ describe("list_ce_compliance", () => {
     vi.mocked(isCore).mockResolvedValue(true);
     mockPrisma.term.findUnique.mockResolvedValue({ id: "t1", code: "26S" });
     vi.mocked(complianceForTerm).mockResolvedValue([
-      { userId: "u1", name: "Alice Smith", credits: 1, compliant: true },
-      { userId: "u2", name: "Bob Jones", credits: 0, compliant: false },
+      { userId: "u1", name: "Alice Smith", credits: 1, compliant: true, photoUrl: null, attended: [{ sessionId: 's', sequence: 1, offeringTitle: 'Portfolio', offeringType: 'Workshop' as const, date: new Date(), addedByAdmin: false }], grants: [], reflection: null, completion: null, note: null, earnedFrom: "none", state: "auto" },
+      { userId: "u2", name: "Bob Jones", credits: 0, compliant: false, photoUrl: null, attended: [], grants: [], reflection: null, completion: null, note: null, earnedFrom: "none", state: "credit_due" },
     ]);
     const result = await runListCeCompliance(ctx(), { termId: "t1" });
     expect(result.termCode).toBe("26S");
     expect(result.compliantCount).toBe(1);
     expect(result.nonCompliantCount).toBe(1);
     expect(result.members).toHaveLength(2);
+    expect(result.members[0]).toEqual({
+      userId: "u1",
+      name: "Alice Smith",
+      credits: 1,
+      compliant: true,
+      attended: true,
+      earnedFrom: "Portfolio",
+      reflectionSubmitted: false,
+      state: "auto",
+    });
+    expect(complianceForTerm).toHaveBeenCalledWith("t1");
     expect(result.page).toMatchObject({ hasMore: false, nextCursor: null, total: 2 });
   });
 
@@ -800,9 +811,9 @@ describe("list_ce_compliance", () => {
     vi.mocked(isCore).mockResolvedValue(true);
     mockPrisma.term.findUnique.mockResolvedValue({ id: "t1", code: "26S" });
     vi.mocked(complianceForTerm).mockResolvedValue([
-      { userId: "u1", name: "Ada Lovelace", credits: 1, compliant: true },
-      { userId: "u2", name: "Grace Hopper", credits: 0, compliant: false },
-      { userId: "u3", name: "Alan Turing", credits: 0, compliant: false },
+      { userId: "u1", name: "Ada Lovelace", credits: 1, compliant: true, photoUrl: null, attended: [{ sessionId: 's', sequence: 1, offeringTitle: 'Portfolio', offeringType: 'Workshop' as const, date: new Date(), addedByAdmin: false }], grants: [], reflection: null, completion: null, note: null, earnedFrom: "none", state: "auto" },
+      { userId: "u2", name: "Grace Hopper", credits: 0, compliant: false, photoUrl: null, attended: [], grants: [], reflection: null, completion: null, note: null, earnedFrom: "none", state: "credit_due" },
+      { userId: "u3", name: "Alan Turing", credits: 0, compliant: false, photoUrl: null, attended: [], grants: [], reflection: null, completion: null, note: null, earnedFrom: "none", state: "credit_due" },
     ]);
     const first = await runListCeCompliance(ctx(), { termId: "t1", limit: 2 });
     expect(first.members.map((m) => m.userId)).toEqual(["u1", "u2"]);
@@ -884,8 +895,9 @@ describe("remind_ce_noncompliant", () => {
   it("sends reminders and returns count", async () => {
     vi.mocked(isCore).mockResolvedValue(true);
     mockPrisma.term.findUnique.mockResolvedValue({ id: "t1" });
-    vi.mocked(remindNonCompliant).mockResolvedValue({ reminded: 5 });
+    vi.mocked(remindNonCompliant).mockResolvedValue({ reminded: 5, needSession: 3, needReflection: 2 });
     const result = await runRemindCeNoncompliant(ctx(), { termId: "t1" });
+    expect(remindNonCompliant).toHaveBeenCalledWith({ termId: "t1", actorId: "u1" });
     expect(result).toEqual({ ok: true, reminded: 5 });
   });
 

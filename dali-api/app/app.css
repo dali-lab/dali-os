@@ -2062,7 +2062,7 @@ html.os-shell > body::-webkit-scrollbar-track {
    accent, so the shell takes the checked state over here, keyed off the role
    markers the components write. The check sits on the accent, which is pale in
    dark mode, so it takes the page colour rather than white. */
-.os-shell input:checked + .dali-check {
+.os-shell input:checked + .dali-check:not([data-tone]) {
   background-color: var(--color-os-accent);
   border-color: var(--color-os-accent);
 }

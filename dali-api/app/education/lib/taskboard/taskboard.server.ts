@@ -1,5 +1,6 @@
 import { prisma } from "~/lib/db.server";
 import { fullName } from "~/lib/display";
+import { resolvePhotoUrl } from "~/lib/photo";
 import { getCoreAccessTermIds, getAdminUserIdsFromEnv, isCore } from "~/lib/roles";
 import { moveTaskPatch, type TaskStatus } from "./rollover";
 import type { MilestoneInput, PeriodInput, TaskInput } from "./validate";
@@ -69,7 +70,7 @@ export async function listCoreMembers(): Promise<BoardMember[]> {
     select: { id: true, firstName: true, lastName: true, photoUrl: true },
     orderBy: [{ firstName: "asc" }, { lastName: "asc" }],
   });
-  return users.map((u) => ({ id: u.id, name: fullName(u), photoUrl: u.photoUrl }));
+  return Promise.all(users.map(async (u) => ({ id: u.id, name: fullName(u), photoUrl: await resolvePhotoUrl(u.photoUrl) })));
 }
 
 export type BoardMilestone = {
