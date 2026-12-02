@@ -241,15 +241,26 @@ describe("TaskPanel autosave", () => {
 });
 
 describe("StoryPanel", () => {
-  it("shows the kicker, computed status, sprint range, progress and the description template", async () => {
+  it("shows the kicker, computed status, sprint range, progress and the description prompt", async () => {
     await render({ url: "/?side=story:s1" });
     const panel = q("[data-panel-body=story]")!;
     expect(panel.textContent).toContain("User story");
     expect(panel.textContent).toContain("From its tasks. A PM can set it by hand.");
     expect(panel.textContent).toContain("Sprint 6 to 7");
     expect(panel.textContent).toContain("1 of 2 tasks done");
-    expect(byLabel<HTMLTextAreaElement>("Description")!.value).toBe("As a \nI want to \nso that ");
+    const desc = byLabel<HTMLTextAreaElement>("Description")!;
+    expect(desc.value).toBe("");
+    expect(desc.placeholder).toBe("As a \nI want to \nso that ");
     expect(panel.textContent).toContain("Works offline");
+  });
+
+  it("does not write the prompt into an empty story when the description is focused and left", async () => {
+    await render({ url: "/?side=story:s1" });
+    const desc = byLabel<HTMLTextAreaElement>("Description")!;
+    desc.focus();
+    await blur(desc);
+    expect(desc.value).toBe("");
+    expect(writes()).toEqual([]);
   });
 
   it("sets and clears the status override", async () => {
