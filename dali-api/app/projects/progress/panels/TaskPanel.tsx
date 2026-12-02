@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useRevalidator } from "react-router";
-import { Trash2 } from "lucide-react";
+import { ChevronDown, Plus, Trash2 } from "lucide-react";
+import { Avatar } from "~/components/ui/Avatar";
+import { BoardCardChip } from "~/components/board/BoardCard";
+import { cn } from "~/lib/cn";
 import { Button } from "~/components/ui/Button";
 import { DateField } from "~/components/ui/DateField";
 import { useDialog } from "~/components/ui/dialog";
@@ -16,13 +19,16 @@ import { useProgress } from "../context";
 import { DeadlinePicker, useDeadlineContext } from "../DeadlinePicker";
 import { useSidePanel } from "../hooks";
 import { NO_OFFERING, offeringPickerOptions } from "../offerings";
-import { flattenSprints, sprintCaption } from "../sprints";
+import { flattenSprints, formatRange, sprintCaption, sprintTitle } from "../sprints";
+import { carryLabel } from "../board/model";
+import { ParentChipLabel, StatusChipLabel } from "../PropertyChip";
 import { dayOf, sendJson, toDayIso, useDraft, useSave } from "./autosave";
-import { ChecklistField, CommentThread, PanelRow, PanelSection, TextAreaField, TitleField } from "./fields";
+import { ChecklistField, CommentThread, PANEL_VALUE, PanelEyebrow, PanelRow, PanelSection, TextAreaField, TitleField } from "./fields";
 import { parentIds, parentOptions, parentValue } from "./parent";
 import type { TaskPanelProps } from "./props";
 
 const NO_SPRINT = "none";
+type OptionalField = "starts" | "blocked" | "domain" | "github" | "files";
 const STATUS_OPTIONS = TASK_STATUSES.map((value) => ({ value, label: TASK_STATUS_LABELS[value] }));
 
 export function TaskPanel({ id, onClose }: TaskPanelProps) {
@@ -73,7 +79,7 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
   const dialog = useDialog();
   const { openTask } = useSidePanel();
   const patch = (body: Record<string, unknown>) => save(`/api/tasks/${id}`, "PATCH", body);
-  const [moreOpen, setMoreOpen] = useState(false);
+  const [added, setAdded] = useState<OptionalField[]>([]);
 
   const sprints = useMemo(() => flattenSprints(data.terms), [data.terms]);
   const linkedOffering = (options.offerings ?? []).find((o) => o.id === task.offeringId) ?? null;
@@ -94,6 +100,7 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
     () => options.members.map((m) => ({ value: m.id, label: m.name })),
     [options.members],
   );
+  const memberPhotos = useMemo(() => new Map(data.members.map((m) => [m.id, m.photoUrl])), [data.members]);
   const sprintOptions = useMemo(
     () => [
       { value: NO_SPRINT, label: "No sprint" },
@@ -108,17 +115,45 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
   const blocks = tasks.filter((t) => t.dependsOn.includes(id));
   const blockedByLinks = tasks.filter((t) => task.dependsOn.includes(t.id));
 
+  const sprintNumber = sprints.find((s) => s.startsOn === task.sprintStartsOn)?.number ?? null;
+  const carry = carryLabel(task, sprintNumber);
+  const selectedSprint = sprints.find((s) => String(s.startsOn) === sprint) ?? null;
+  const storyTitle = options.stories.find((s) => s.id === task.storyId)?.title ?? null;
+  const parentEpicId = options.stories.find((s) => s.id === task.storyId)?.epicId ?? task.epicId;
+  const parentEpic = options.epics.find((e) => e.id === parentEpicId)?.title ?? null;
+  const chosen = memberOptions.filter((m) => assignees.includes(m.value));
+  const domainOn = hasDomain && options.domains.length > 0;
+  const optional: { key: OptionalField; label: string; set: boolean; shown: boolean }[] = [
+    { key: "starts", label: "Start date", set: !!task.startsAt, shown: true },
+    { key: "blocked", label: "Blocked by", set: task.dependsOn.length > 0, shown: true },
+    { key: "domain", label: "Domain", set: !!task.domain, shown: domainOn },
+    { key: "github", label: "GitHub", set: task.githubIssueNumber !== null, shown: true },
+    { key: "files", label: "Files", set: task.files.length > 0, shown: true },
+  ];
+  const visible = (key: OptionalField) => optional.some((o) => o.key === key && o.shown && (o.set || added.includes(key)));
+  const addable = canEdit ? optional.filter((o) => o.shown && !o.set && !added.includes(o.key)) : [];
+
   return (
     <div className="flex min-w-0 flex-col gap-4" data-panel-body="task">
-      <TitleField value={task.title} disabled={!canEdit} onCommit={(title) => void patch({ title })} />
+      <div className="flex flex-col gap-1.5">
+        <PanelEyebrow tone="task">Task</PanelEyebrow>
+        <TitleField value={task.title} disabled={!canEdit} onCommit={(title) => void patch({ title })} />
+      </div>
 
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-0.5">
         <PanelRow label="Status">
           <Select
             ariaLabel="Status"
             value={status}
             options={STATUS_OPTIONS}
             disabled={!canEdit}
+            buttonClassName={cn(PANEL_VALUE, "mx-0 bg-os-card hover:bg-os-well")}
+            trigger={
+              <>
+                <StatusChipLabel status={status} />
+                {canEdit && <ChevronDown className="h-3 w-3 text-os-grey" aria-hidden />}
+              </>
+            }
             onChange={(next) => {
               setStatus(next);
               moveStatus(task, { status: next }, { onUndone: revalidate })
@@ -134,11 +169,31 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
               value={sprint}
               options={sprintOptions}
               disabled={!canEdit}
+              buttonClassName={PANEL_VALUE}
+              trigger={
+                selectedSprint ? (
+                  <span className="truncate">
+                    {sprintTitle(selectedSprint)}{" "}
+                    <span className="font-normal text-muted-foreground">
+                      {formatRange(selectedSprint.startsOn, selectedSprint.endsOn)}
+                    </span>
+                  </span>
+                ) : (
+                  <span className="font-normal text-muted-foreground">No sprint</span>
+                )
+              }
               onChange={(next) => {
                 setSprint(next);
                 void patch({ sprintStartsOn: next === NO_SPRINT ? null : new Date(Number(next)).toISOString() });
               }}
             />
+            {carry && (
+              <span className="shrink-0 text-[11px] font-bold">
+                <BoardCardChip tone={carry.heavy ? "bad" : "warn"} title="Moved from an earlier sprint">
+                  {carry.label}
+                </BoardCardChip>
+              </span>
+            )}
           </PanelRow>
         )}
         <PanelRow label="Deadline">
@@ -146,21 +201,40 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
             value={task.dueAt}
             context={deadlineContext}
             disabled={!canEdit}
+            buttonClassName={cn(PANEL_VALUE, "border-0 bg-transparent")}
             onChange={(next) => void patch({ dueAt: next.dueAt, dueAtDefault: next.dueAtDefault })}
           />
         </PanelRow>
         <PanelRow label="Assignees">
+          <div className="min-w-0 flex-1">
           <MultiSelect
             ariaLabel="Assignees"
             values={assignees}
             options={memberOptions}
             disabled={!canEdit}
+            chips={false}
             placeholder="Unassigned"
+            buttonClassName={PANEL_VALUE}
+            renderTrigger={() =>
+              chosen.length === 0 ? (
+                <span className="font-normal text-muted-foreground">Unassigned</span>
+              ) : (
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <span className="inline-flex shrink-0 -space-x-1">
+                    {chosen.slice(0, 3).map((m) => (
+                      <Avatar key={m.value} name={m.label} photoUrl={memberPhotos.get(m.value) ?? null} size="xs" />
+                    ))}
+                  </span>
+                  <span className="truncate">{chosen.length === 1 ? chosen[0]!.label : `${chosen[0]!.label} and ${chosen.length - 1} more`}</span>
+                </span>
+              )
+            }
             onChange={(next) => {
               setAssignees(next);
               void patch({ assigneeIds: next });
             }}
           />
+          </div>
         </PanelRow>
         {hasOffering && (
           <PanelRow label="Offering">
@@ -169,6 +243,7 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
               value={offering}
               options={offeringPickerOptions(options.offerings, task.offeringId)}
               disabled={!canEdit}
+              buttonClassName={PANEL_VALUE}
               onChange={(next) => {
                 setOffering(next);
                 void patch({ offeringId: next === NO_OFFERING ? null : next });
@@ -177,12 +252,20 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
           </PanelRow>
         )}
         {hasParent && (
-          <PanelRow label="Parent">
-            <Combobox
-              ariaLabel="Parent"
+          <PanelRow label="Part of">
+            <Select
+              ariaLabel="Part of"
               value={parent}
               options={parentOptions(options)}
               disabled={!canEdit}
+              buttonClassName={PANEL_VALUE}
+              trigger={
+                storyTitle || parentEpic ? (
+                  <ParentChipLabel story={storyTitle} epic={parentEpic} />
+                ) : (
+                  <span className="font-normal text-muted-foreground">None</span>
+                )
+              }
               onChange={(next) => {
                 setParent(next);
                 const ids = parentIds(next, options.stories);
@@ -191,97 +274,110 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
             />
           </PanelRow>
         )}
+        {visible("starts") && (
+          <PanelRow label="Starts">
+            <DateField
+              mode="date"
+              ariaLabel="Starts"
+              value={dayOf(task.startsAt)}
+              disabled={!canEdit}
+              onChange={(next) => void patch({ startsAt: toDayIso(next) })}
+            />
+          </PanelRow>
+        )}
+        {visible("blocked") && (
+          <PanelRow label="Blocked by">
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <MultiSelect
+                ariaLabel="Blocked by"
+                values={blockedBy}
+                options={blockOptions}
+                disabled={!canEdit}
+                placeholder="Nothing"
+                chips={false}
+                buttonClassName={PANEL_VALUE}
+                onChange={(next) => {
+                  setBlockedBy(next);
+                  void patch({ dependsOn: next });
+                }}
+              />
+              <DependencyLinks
+                items={blockedByLinks.map((t) => ({ id: t.id, label: t.title, open: t.status !== "Done" && t.status !== "Cancelled" }))}
+                onSelect={openTask}
+                empty="Not blocked"
+              />
+            </div>
+          </PanelRow>
+        )}
+        {blocks.length > 0 && (
+          <PanelRow label="Blocks">
+            <DependencyLinks
+              items={blocks.map((t) => ({ id: t.id, label: t.title, open: t.status !== "Done" && t.status !== "Cancelled" }))}
+              onSelect={openTask}
+            />
+          </PanelRow>
+        )}
+        {visible("domain") && (
+          <PanelRow label="Domain">
+            <Select
+              ariaLabel="Domain"
+              value={domain}
+              options={[{ value: "", label: "No domain" }, ...options.domains.map((d) => ({ value: d.id, label: d.name }))]}
+              disabled={!canEdit}
+              buttonClassName={PANEL_VALUE}
+              onChange={(next) => {
+                setDomain(next);
+                void patch({ domainId: next || null });
+              }}
+            />
+          </PanelRow>
+        )}
+        {visible("github") && (
+          <PanelRow label="GitHub">
+            <GithubField taskId={id} task={task} repos={options.repoUrls} canEdit={canEdit} />
+          </PanelRow>
+        )}
+        {visible("files") && (
+          <PanelRow label="Files">
+            <FilesField taskId={id} projectId={data.projectId} files={task.files} projectFiles={options.projectFiles} canEdit={canEdit} />
+          </PanelRow>
+        )}
       </div>
 
-      <PanelSection title="Description">
+      {addable.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5" aria-label="Add a field" role="group">
+          {addable.map((o) => (
+            <button
+              key={o.key}
+              type="button"
+              onClick={() => setAdded((cur) => [...cur, o.key])}
+              className="inline-flex h-[26px] items-center gap-1 rounded-md border border-os-well px-2 text-xs font-semibold text-os-grey transition-colors hover:bg-os-hover hover:text-foreground"
+            >
+              <Plus className="h-3 w-3 text-muted-foreground" aria-hidden />
+              {o.label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      <div className="flex flex-col gap-3 rounded-[10px] bg-os-card px-4 py-3.5">
         <TextAreaField
           ariaLabel="Description"
           value={task.description ?? ""}
           disabled={!canEdit}
           markdown
-          placeholder="No description."
+          rows={2}
+          placeholder="Add a description"
+          className="w-full resize-none bg-transparent text-[15px] leading-[22px] text-foreground outline-none placeholder:text-muted-foreground"
           onCommit={(next) => void patch({ description: next.trim() ? next : null })}
         />
-      </PanelSection>
-
-      <PanelSection title="Checklist">
         <ChecklistField
+          title="Checklist"
           items={task.checklist ?? []}
           disabled={!canEdit}
           onChange={(next) => void patch({ checklist: next.length > 0 ? next : null })}
         />
-      </PanelSection>
-
-      <PanelSection title="More">
-        <button
-          type="button"
-          aria-expanded={moreOpen}
-          onClick={() => setMoreOpen((v) => !v)}
-          className="self-start text-sm text-muted-foreground hover:text-foreground"
-        >
-          {moreOpen ? "Hide details" : "Start date, blocked by, GitHub, files"}
-        </button>
-        {moreOpen && (
-          <div className="flex flex-col gap-2">
-            <PanelRow label="Starts">
-              <DateField
-                mode="date"
-                ariaLabel="Starts"
-                value={dayOf(task.startsAt)}
-                disabled={!canEdit}
-                onChange={(next) => void patch({ startsAt: toDayIso(next) })}
-              />
-            </PanelRow>
-            <PanelRow label="Blocked by">
-              <div className="flex flex-col gap-1.5">
-                <MultiSelect
-                  ariaLabel="Blocked by"
-                  values={blockedBy}
-                  options={blockOptions}
-                  disabled={!canEdit}
-                  placeholder="Nothing"
-                  chips={false}
-                  onChange={(next) => {
-                    setBlockedBy(next);
-                    void patch({ dependsOn: next });
-                  }}
-                />
-                <DependencyLinks
-                  items={blockedByLinks.map((t) => ({ id: t.id, label: t.title, open: t.status !== "Done" && t.status !== "Cancelled" }))}
-                  onSelect={openTask}
-                  empty="Not blocked"
-                />
-              </div>
-            </PanelRow>
-            <PanelRow label="Blocks">
-              <DependencyLinks
-                items={blocks.map((t) => ({ id: t.id, label: t.title, open: t.status !== "Done" && t.status !== "Cancelled" }))}
-                onSelect={openTask}
-              />
-            </PanelRow>
-            {hasDomain && options.domains.length > 0 && (
-              <PanelRow label="Domain">
-                <Select
-                  ariaLabel="Domain"
-                  value={domain}
-                  options={[{ value: "", label: "No domain" }, ...options.domains.map((d) => ({ value: d.id, label: d.name }))]}
-                  disabled={!canEdit}
-                  onChange={(next) => {
-                    setDomain(next);
-                    void patch({ domainId: next || null });
-                  }}
-                />
-              </PanelRow>
-            )}
-            <PanelRow label="GitHub">
-              <GithubField taskId={id} task={task} repos={options.repoUrls} canEdit={canEdit} />
-            </PanelRow>
-            <PanelRow label="Files">
-              <FilesField taskId={id} projectId={data.projectId} files={task.files} projectFiles={options.projectFiles} canEdit={canEdit} />
-            </PanelRow>
-          </div>
-        )}
-      </PanelSection>
+      </div>
 
       <PanelSection title="Activity">
         <p className="text-xs text-muted-foreground">

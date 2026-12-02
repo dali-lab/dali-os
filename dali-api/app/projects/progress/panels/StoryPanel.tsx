@@ -9,7 +9,7 @@ import { useSidePanel } from "../hooks";
 import { useNewTask } from "../new-task";
 import { flattenSprints } from "../sprints";
 import { useSave } from "./autosave";
-import { ChecklistField, CommentThread, PanelRow, PanelSection, TextAreaField, TitleField } from "./fields";
+import { ChecklistField, CommentThread, PanelEyebrow, PanelRow, PanelSection, TextAreaField, TitleField } from "./fields";
 import { PRIORITY_LABELS, STORY_PRIORITIES, notesToSave, seededNotes, sprintSpan, taskProgress, type StoryPriority } from "./model";
 import type { StoryPanelProps } from "./props";
 import { StatusOverride } from "./StatusOverride";
@@ -74,9 +74,8 @@ export function StoryPanel({ id }: StoryPanelProps) {
   return (
     <div className="flex min-w-0 flex-col gap-4" data-panel-body="story">
       <div className="flex flex-col gap-1">
-        <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">User story</span>
+        <PanelEyebrow tone="story">User story</PanelEyebrow>
         <TitleField value={story.title} disabled={!canEdit} onCommit={(title) => void patch({ title }, { title })} />
-        {detail && <p className="px-1 text-xs text-muted-foreground">in {detail.epicTitle}</p>}
       </div>
 
       <div className="flex flex-col gap-2">

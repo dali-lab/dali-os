@@ -341,7 +341,7 @@ function NewTaskForm() {
           )}
           {hasParent && (
             <Select
-              ariaLabel="Parent"
+              ariaLabel="Part of"
               value={parentValue(form)}
               options={parentOptions(options)}
               buttonClassName={cn(PROPERTY_CHIP, "max-w-full")}
