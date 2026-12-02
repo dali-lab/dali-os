@@ -6,6 +6,7 @@ import { osStatusAccent, type OsStatusToken } from "~/components/board/status-ac
 import { TASK_STATUS_LABELS, type TaskStatus } from "~/projects/lib/task-board";
 import { cn } from "~/lib/cn";
 import type { CardFields } from "../state";
+import type { FlatSprint } from "../sprints";
 import type { ProgressMember, ProgressTask } from "../types";
 import { carryLabel, deadlineChip, type BoardGroupKind } from "./model";
 
@@ -71,7 +72,10 @@ export function BoardTaskCard({
   todayMs,
   parentTitle,
   parentIsOffering = false,
-  sprintNumber,
+  emptyParentLabel = null,
+  selected = false,
+  sprintStart,
+  sprints,
   members,
   editable,
   isDragging,
@@ -85,7 +89,10 @@ export function BoardTaskCard({
   todayMs: number;
   parentTitle: string | null;
   parentIsOffering?: boolean;
-  sprintNumber: number | null;
+  emptyParentLabel?: string | null;
+  selected?: boolean;
+  sprintStart: number | null;
+  sprints: readonly FlatSprint[];
   members: readonly ProgressMember[];
   editable: boolean;
   isDragging: boolean;
@@ -98,31 +105,38 @@ export function BoardTaskCard({
   const statusInParent = parentGrouped && fields.parent;
   const showStatusChip = groupKind !== "status";
   const offeringParent = parentIsOffering && !statusInParent;
-  const parent = statusInParent ? chip : fields.parent && !parentGrouped ? parentTitle : null;
+  const parent = statusInParent ? chip : fields.parent && !parentGrouped ? (parentTitle ?? emptyParentLabel) : null;
+  const parentEmpty = !statusInParent && !parentTitle;
   const deadline = fields.deadline ? deadlineChip(task, todayMs) : null;
-  const carry = fields.carry ? carryLabel(task, sprintNumber) : null;
+  const carry = fields.carry ? carryLabel(task, sprintStart, sprints) : null;
 
   return (
     <BoardCard
-      accentEdge={statusAccentFor(task.status).edge}
+      selected={selected}
       dragHandleProps={dragHandleProps}
       isDragging={isDragging}
       onOpen={onOpen}
       testId="progress-card"
     >
-      {parent && (
-        <div
-          data-parent={offeringParent ? "offering" : undefined}
-          className={cn(
-            "mb-1 truncate text-xs",
-            offeringParent ? "font-medium text-[var(--area,var(--color-os-accent))]" : "text-muted-foreground",
-          )}
-        >
-          {parent}
-        </div>
-      )}
-      <div className="text-foreground">{task.title}</div>
+      <div className={cn("text-foreground", task.status === "Done" && "text-os-grey")}>{task.title}</div>
       <BoardCardMetaRow>
+        {parent && (
+          <span
+            data-parent={offeringParent ? "offering" : parentEmpty ? "none" : "story"}
+            className={cn(
+              "min-w-0 truncate",
+              statusInParent
+                ? ""
+                : parentEmpty
+                  ? "text-muted-foreground"
+                  : offeringParent
+                    ? "font-semibold text-[var(--area,var(--color-os-accent))]"
+                    : "font-semibold text-[var(--os-story-title)]",
+            )}
+          >
+            {parent}
+          </span>
+        )}
         {showStatusChip && !statusInParent && chip}
         {carry && (
           <BoardCardChip tone={carry.heavy ? "warn" : "neutral"} title="Moved from an earlier sprint">

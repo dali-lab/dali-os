@@ -34,7 +34,12 @@ describe("sprint settings", () => {
 
   it("captions the sprint with its dates and marks the current one", () => {
     const sprint = s(6, Date.UTC(2026, 9, 30));
-    expect(sprintCaption(sprint, sprint.startsOn)).toBe("Sprint 6 · Oct 30 – Nov 5 · Current");
-    expect(sprintCaption(sprint, null)).toBe("Sprint 6 · Oct 30 – Nov 5");
+    expect(sprintCaption(sprint, sprint.startsOn, sprint.startsOn + 2 * DAY)).toBe("Sprint 6 · Oct 30 – Nov 5 · Current");
+    expect(sprintCaption(sprint, null, sprint.startsOn)).toBe("Sprint 6 · Oct 30 – Nov 5");
+  });
+
+  it("says when the next sprint starts instead of Current between terms", () => {
+    const sprint = s(1, Date.UTC(2027, 0, 5));
+    expect(sprintCaption(sprint, sprint.startsOn, Date.UTC(2026, 11, 2))).toBe("Sprint 1 · Jan 5 – Jan 11 · Starts Jan 5");
   });
 });
