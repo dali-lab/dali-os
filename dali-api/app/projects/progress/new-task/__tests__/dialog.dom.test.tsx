@@ -83,8 +83,8 @@ describe("New task dialog", () => {
     expect(byLabel("Status")!.querySelector("svg")).toBeNull();
     expect(q("[role=dialog] [aria-label=Sprint]")!.textContent).toMatch(/^Sprint \d+$/);
     expect(byLabel("Assignee")!.textContent).toBe("AL" + "Ada (you)");
-    expect(byLabel("Parent")!.textContent).toBe("No parent");
-    expect(byLabel("Parent")!.querySelector("svg")).toBeNull();
+    expect(byLabel("Part of")!.textContent).toBe("Part of");
+    expect(byLabel("Part of")!.querySelector("svg")).toBeNull();
     expect(dialog()!.textContent).toContain("Create task");
     expect(dialog()!.textContent).toMatch(/⌘↵|Ctrl\+Enter/);
   });
@@ -120,8 +120,9 @@ describe("New task dialog", () => {
   it("keeps the title and description free of the global field background", async () => {
     await render({});
     await openDialog();
-    expect(title().className).toContain("!bg-transparent");
-    expect(byLabel("Description")!.className).toContain("!bg-transparent");
+    expect(title().className).toContain("bg-transparent");
+    expect(title().className).not.toContain("!bg-transparent");
+    expect(byLabel("Description")!.className).toContain("bg-transparent");
   });
 
   it("claims the shortcut on a board so the project picker stays closed", async () => {
@@ -235,7 +236,7 @@ describe("New task dialog", () => {
   it("shows the parent and domain on a project board and hides them on the Core board", async () => {
     await render({});
     await openDialog();
-    expect(byLabel("Parent")).not.toBeNull();
+    expect(byLabel("Part of")).not.toBeNull();
     const more = [...document.querySelectorAll<HTMLElement>("[role=dialog] button")].find((b) => b.textContent?.trim() === "More")!;
     await click(more);
     expect(byLabel("Domain")).not.toBeNull();
@@ -243,7 +244,7 @@ describe("New task dialog", () => {
 
     await render({ kind: "CoreBoard" });
     await openDialog();
-    expect(byLabel("Parent")).toBeNull();
+    expect(byLabel("Part of")).toBeNull();
     await click([...document.querySelectorAll<HTMLElement>("[role=dialog] button")].find((b) => b.textContent?.trim() === "More")!);
     expect(byLabel("Domain")).toBeNull();
     expect(dialog()!.textContent).toContain("Core taskboard");
@@ -256,7 +257,7 @@ describe("New task dialog", () => {
   it("seeds the epic from the epic panel's Add task", async () => {
     await render({ url: "/?side=epic:e1" });
     await click([...document.querySelectorAll<HTMLElement>("[data-panel-body=epic] button")].find((b) => b.textContent?.includes("Add task"))!);
-    const parent = q<HTMLInputElement>("[role=dialog] [aria-label='Parent']")!;
+    const parent = q<HTMLInputElement>("[role=dialog] [aria-label='Part of']")!;
     expect((parent.value ?? "") + parent.textContent).toContain("Accounts");
   });
 

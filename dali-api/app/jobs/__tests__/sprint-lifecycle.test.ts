@@ -237,7 +237,7 @@ describe("sprint-lifecycle (per-sprint wrap-up)", () => {
     const wednesday = new Date("2026-07-15T12:00:00Z");
     const hit = await runSprintLifecycle({ now: wednesday, lastSuccessAt: null, settings: {} });
     expect(hit.items).toBe(1);
-    expect(mockNotify.mock.calls[0][0].message.vars.itemTitle).toBe("Sprint 2");
+    expect(mockNotify.mock.calls[0][0].message.vars.itemTitle).toBe("Sprint 3");
   });
 
   it("follows a meeting anchor, so a cancelled meeting extends the sprint", async () => {

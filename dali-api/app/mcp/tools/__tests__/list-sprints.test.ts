@@ -73,22 +73,30 @@ describe("list_sprints", () => {
     expect(out.sprints[1]).toMatchObject({ label: "Sprint 2", term: "26W", startsAt: "2026-01-12T00:00:00.000Z", endsAt: "2026-01-21T00:00:00.000Z" });
   });
 
-  it("numbers the days before the first Monday as Sprint 0", async () => {
+  it("numbers the days before the first Monday as Sprint 1", async () => {
     board({}, [term("27W", 1, "2027-01-05T00:00:00Z", "2027-01-17T00:00:00Z")]);
     const out = await runListSprints("u1", { projectId: "p1" });
     expect(out.sprints.map((s) => [s.number, s.startsOn, s.endsOn])).toEqual([
-      [0, "2027-01-05", "2027-01-10"],
-      [1, "2027-01-11", "2027-01-17"],
+      [1, "2027-01-05", "2027-01-10"],
+      [2, "2027-01-11", "2027-01-17"],
     ]);
+  });
+
+  it("flags no sprint as current between terms", async () => {
+    vi.setSystemTime(new Date(2026, 11, 2, 12));
+    board({}, [term("26F", 1, "2026-09-14T00:00:00Z", "2026-11-25T00:00:00Z"), term("27W", 2, "2027-01-05T00:00:00Z", "2027-03-16T00:00:00Z")]);
+    const out = await runListSprints("u1", { projectId: "p1" });
+    expect(out.sprints.some((s) => s.current)).toBe(false);
+    expect(out.sprints.find((s) => s.term === "27W")).toMatchObject({ number: 1, startsOn: "2027-01-05", phase: "upcoming" });
   });
 
   it("starts a Weekday board's sprints on the chosen weekday", async () => {
     board({ sprintAnchor: "Weekday", sprintWeekday: 3 });
     const out = await runListSprints("u1", { projectId: "p1" });
     expect(out.sprints.map((s) => [s.number, s.startsOn, s.endsOn, s.dueDefault])).toEqual([
-      [0, "2026-01-05", "2026-01-06", "2026-01-06"],
-      [1, "2026-01-07", "2026-01-13", "2026-01-13"],
-      [2, "2026-01-14", "2026-01-20", "2026-01-20"],
+      [1, "2026-01-05", "2026-01-06", "2026-01-06"],
+      [2, "2026-01-07", "2026-01-13", "2026-01-13"],
+      [3, "2026-01-14", "2026-01-20", "2026-01-20"],
     ]);
     expect(out.sprints[2].current).toBe(true);
   });

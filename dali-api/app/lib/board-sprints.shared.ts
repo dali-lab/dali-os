@@ -30,13 +30,13 @@ function weekdayBoundaries(term: SprintTermSpan, weekday: number): BoardSprint[]
   const end = utcDayMs(term.endMs);
   const first = firstWeekdayOnOrAfter(start, weekday);
   const raw: { number: number; startsOn: number; endsOn: number }[] = [];
-  if (first > start) raw.push({ number: 0, startsOn: start, endsOn: Math.min(first - DAY_MS, end) });
-  for (let s = first, n = 1; s <= end; s += WEEK_MS, n++) {
+  if (first > start) raw.push({ number: 1, startsOn: start, endsOn: Math.min(first - DAY_MS, end) });
+  for (let s = first, n = raw.length + 1; s <= end; s += WEEK_MS, n++) {
     raw.push({ number: n, startsOn: s, endsOn: Math.min(s + WEEK_MS - DAY_MS, end) });
   }
   const last = raw[raw.length - 1];
   const previous = raw[raw.length - 2];
-  if (last && previous && previous.number >= 1 && last.endsOn - last.startsOn < WEEK_MS - DAY_MS) {
+  if (last && previous && last.endsOn - last.startsOn < WEEK_MS - DAY_MS) {
     previous.endsOn = last.endsOn;
     raw.pop();
   }
@@ -104,8 +104,7 @@ export function currentSprint(todayMs: number, terms: readonly TermSprints[]): C
   }
   const next = ordered.find((t) => utcDayMs(t.startMs) > today);
   if (next?.runs && next.sprints.length > 0) {
-    const first = next.sprints.find((s) => s.number === 1) ?? next.sprints[0]!;
-    return { termId: next.id, sprint: first };
+    return { termId: next.id, sprint: next.sprints[0]! };
   }
   const past = ordered.filter((t) => t.runs && t.sprints.length > 0 && utcDayMs(t.endMs) < today);
   const lastTerm = past[past.length - 1];

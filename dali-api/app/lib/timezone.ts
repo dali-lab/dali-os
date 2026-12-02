@@ -62,6 +62,17 @@ export function getZonedYMD(
   };
 }
 
+export function ymdFromDate(date: Date, timeZone: string): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(date);
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
+  return `${get("year")}-${get("month")}-${get("day")}`;
+}
+
 const wallFormatters = new Map<string, Intl.DateTimeFormat>();
 
 // Building a formatter costs ten times what using one does, and interview slot

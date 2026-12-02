@@ -26,7 +26,12 @@ const mockTerm = currentTerm as unknown as ReturnType<typeof vi.fn>;
 const mockInstructors = currentTermInstructorIds as unknown as ReturnType<typeof vi.fn>;
 const mockCore = listActiveCoreMembers as unknown as ReturnType<typeof vi.fn>;
 
-const assignment = (userId: string, termId: string, sortKey: number) => ({ userId, termId, term: { sortKey } });
+const assignment = (userId: string, termId: string, sortKey: number, domainId = `d-${userId}`) => ({
+  userId,
+  domainId,
+  termId,
+  term: { sortKey },
+});
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -39,13 +44,28 @@ describe("resolveProjectTeam", () => {
   it("Standard: the current term's staffing", async () => {
     db.projectAssignment.findMany.mockResolvedValue([assignment("u1", "t2", 2), assignment("u2", "t1", 1)]);
     const team = await resolveProjectTeam("p1");
-    expect(team).toEqual({ kind: "Standard", memberIds: new Set(["u1"]), source: "term" });
+    expect(team).toEqual({
+      kind: "Standard",
+      memberIds: new Set(["u1"]),
+      domainByUserId: new Map([["u1", "d-u1"]]),
+      source: "term",
+    });
+  });
+
+  it("Standard: a member's first staffed domain wins", async () => {
+    db.projectAssignment.findMany.mockResolvedValue([assignment("u1", "t2", 2, "design"), assignment("u1", "t2", 2, "dev")]);
+    expect((await resolveProjectTeam("p1")).domainByUserId?.get("u1")).toBe("design");
   });
 
   it("Standard: falls back to the most recently staffed term when the current one is empty", async () => {
     db.projectAssignment.findMany.mockResolvedValue([assignment("u2", "t1", 1), assignment("u3", "t0", 0)]);
     const team = await resolveProjectTeam("p1");
-    expect(team).toEqual({ kind: "Standard", memberIds: new Set(["u2"]), source: "latest-term" });
+    expect(team).toEqual({
+      kind: "Standard",
+      memberIds: new Set(["u2"]),
+      domainByUserId: new Map([["u2", "d-u2"]]),
+      source: "latest-term",
+    });
   });
 
   it("Standard: includes external mentors of the staffed term", async () => {

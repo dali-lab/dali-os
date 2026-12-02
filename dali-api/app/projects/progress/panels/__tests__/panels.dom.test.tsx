@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   blur,
+  boardData,
   byLabel,
   click,
   cleanup,
@@ -41,6 +42,9 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
 });
+
+const fieldButton = (label: string) =>
+  [...document.querySelectorAll<HTMLElement>("[aria-label='Add a field'] button")].find((b) => b.textContent === label);
 
 const writes = () => calls.filter((c) => c.method !== "GET" && !c.url.endsWith("/view"));
 
@@ -116,9 +120,10 @@ describe("TaskPanel autosave", () => {
     expect(writes()).toEqual([{ url: "/api/tasks/t1", method: "PATCH", body: { sprintStartsOn: null } }]);
   });
 
-  it("sets story and epic together from the one parent picker", async () => {
+  it("sets story and epic together from the Part of picker", async () => {
     await render({ url: "/?side=task:t2", tasks: [task({ id: "t2", title: "Loose" }), ...defaultTasks.slice(0, 1)] });
-    await pick(byLabel("Parent"), "Login story");
+    expect(byLabel("Part of")!.textContent).toBe("None");
+    await pick(byLabel("Part of"), "Login story");
     expect(writes()).toEqual([{ url: "/api/tasks/t2", method: "PATCH", body: { storyId: "s1", epicId: "e1" } }]);
   });
 
@@ -139,13 +144,58 @@ describe("TaskPanel autosave", () => {
     expect((call.body as { dueAtDefault: boolean }).dueAtDefault).toBe(true);
   });
 
-  it("shows the start date, blocked by and files under More", async () => {
+  it("opens the story from the breadcrumb", async () => {
+    const { router } = await render({ url: "/?side=task:t1" });
+    const crumbs = [...document.querySelectorAll<HTMLElement>("[data-side-panel=task] nav[aria-label=Breadcrumb] button")];
+    expect(crumbs.map((c) => c.textContent)).toEqual(["Accounts", "Login story"]);
+    await click(crumbs[1]!);
+    expect(new URLSearchParams(router.state.location.search).get("side")).toBe("story:s1");
+  });
+
+  it("shows the story with its epic under Part of", async () => {
+    await render({ url: "/?side=task:t1" });
+    expect(byLabel("Part of")!.textContent).toBe("Login storyin Accounts");
+  });
+
+  it("shows an epic-only task's epic under Part of", async () => {
+    await render({ url: "/?side=task:t3", tasks: [task({ id: "t3", title: "Epic only", epicId: "e1" })] });
+    expect(byLabel("Part of")!.textContent).toBe("Accounts");
+  });
+
+  it("adds an unset field from its button and drops the button", async () => {
     await render({ url: "/?side=task:t1" });
     expect(byLabel("Starts")).toBeNull();
-    await click([...document.querySelectorAll<HTMLElement>("[data-panel-body=task] button")].find((b) => b.textContent?.includes("Start date"))!);
+    expect(byLabel("Blocked by")).toBeNull();
+    expect(byLabel("Domain")).toBeNull();
+    await click(fieldButton("Start date")!);
+    expect(byLabel("Starts")).not.toBeNull();
+    expect(fieldButton("Start date")).toBeUndefined();
+    expect(byLabel("Blocked by")).toBeNull();
+    await click(fieldButton("Blocked by")!);
+    expect(byLabel("Blocked by")).not.toBeNull();
+    await click(fieldButton("Domain")!);
+    expect(byLabel("Domain")).not.toBeNull();
+  });
+
+  it("shows fields that are already set without their add button", async () => {
+    await render({
+      url: "/?side=task:t4",
+      tasks: [task({ id: "t4", title: "Set up", startsAt: "2026-10-01T00:00:00.000Z", dependsOn: ["t1"], domain: { id: "d1", name: "Design" } }), ...defaultTasks.slice(0, 1)],
+    });
     expect(byLabel("Starts")).not.toBeNull();
     expect(byLabel("Blocked by")).not.toBeNull();
     expect(byLabel("Domain")).not.toBeNull();
+    expect(fieldButton("Start date")).toBeUndefined();
+    expect(fieldButton("Blocked by")).toBeUndefined();
+    expect(fieldButton("GitHub")).toBeDefined();
+  });
+
+  it("shows the sprint with its dates and the carried-over chip", async () => {
+    const data = boardData();
+    data.taskFields.t1 = { ...data.taskFields.t1!, carryCount: 1 };
+    await render({ url: "/?side=task:t1", data });
+    expect(q("[data-panel-body=task] [aria-label=Sprint]")!.textContent).toMatch(/^Sprint 6 \w+ \d+ – \w+ \d+$/);
+    expect(q("[data-panel-body=task]")!.textContent).toContain("From sprint 5");
   });
 
   it("posts a comment to the task thread", async () => {
@@ -160,6 +210,7 @@ describe("TaskPanel autosave", () => {
   it("is read-only for viewers", async () => {
     await render({ url: "/?side=task:t1", canEdit: false });
     expect(byLabel<HTMLInputElement>("Title")!.disabled).toBe(true);
+    expect(q("[data-panel-body=task] [role=group][aria-label='Add a field']")).toBeNull();
     expect(byLabel("Add checklist item")).toBeNull();
     expect(byLabel("Write a comment")).toBeNull();
     expect([...document.querySelectorAll("button")].some((b) => b.textContent === "Delete task")).toBe(false);
@@ -167,9 +218,9 @@ describe("TaskPanel autosave", () => {
 
   it("hides parent and domain on the Core board", async () => {
     await render({ url: "/?side=task:t1", kind: "CoreBoard" });
-    expect(byLabel("Parent")).toBeNull();
-    await click([...document.querySelectorAll<HTMLElement>("[data-panel-body=task] button")].find((b) => b.textContent?.includes("Start date"))!);
-    expect(byLabel("Domain")).toBeNull();
+    expect(byLabel("Part of")).toBeNull();
+    expect(fieldButton("Domain")).toBeUndefined();
+    await click(fieldButton("Start date")!);
     expect(byLabel("Starts")).not.toBeNull();
   });
 
@@ -240,7 +291,7 @@ describe("StoryPanel", () => {
     await render({ url: "/?side=story:s1" });
     await click([...document.querySelectorAll<HTMLElement>("[data-panel-body=story] button")].find((b) => b.textContent?.includes("Add task"))!);
     expect(q("[role=dialog]")!.textContent).toContain("New task");
-    const parent = q<HTMLInputElement>("[role=dialog] [aria-label='Parent']")!;
+    const parent = q<HTMLInputElement>("[role=dialog] [aria-label='Part of']")!;
     expect((parent.value ?? "") + parent.textContent).toContain("Login story");
   });
 

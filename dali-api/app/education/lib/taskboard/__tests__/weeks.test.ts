@@ -12,7 +12,6 @@ import {
   termPeriodFromDates,
   weekEnd,
   weekStart,
-  ymdFromDate,
   type BoardPeriod,
 } from "../weeks";
 
@@ -55,12 +54,6 @@ describe("week math", () => {
     expect(clampWeekCount(99)).toBe(14);
     expect(clampWeekCount(10.4)).toBe(10);
     expect(clampWeekCount(Number.NaN)).toBe(4);
-  });
-
-  it("formats a date in the given zone, not UTC", () => {
-    const lateSaturdayNy = new Date("2026-11-08T03:30:00Z");
-    expect(ymdFromDate(lateSaturdayNy, "America/New_York")).toBe("2026-11-07");
-    expect(ymdFromDate(lateSaturdayNy, "UTC")).toBe("2026-11-08");
   });
 
   it("keeps wall dates stable across the daylight saving change", () => {

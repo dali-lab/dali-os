@@ -8,7 +8,7 @@ import { useSidePanel } from "../hooks";
 import { useNewTask } from "../new-task";
 import { flattenSprints } from "../sprints";
 import { useSave } from "./autosave";
-import { PanelRow, PanelSection, TextAreaField, TitleField } from "./fields";
+import { PanelEyebrow, PanelRow, PanelSection, TextAreaField, TitleField } from "./fields";
 import { sprintSpan, taskProgress } from "./model";
 import type { EpicPanelProps } from "./props";
 import { StatusOverride } from "./StatusOverride";
@@ -62,7 +62,7 @@ export function EpicPanel({ id }: EpicPanelProps) {
   return (
     <div className="flex min-w-0 flex-col gap-4" data-panel-body="epic">
       <div className="flex flex-col gap-1">
-        <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Epic</span>
+        <PanelEyebrow tone="epic">Epic</PanelEyebrow>
         <TitleField value={epic.title} disabled={!canEdit} onCommit={(title) => void patch({ title }, {})} />
       </div>
 
