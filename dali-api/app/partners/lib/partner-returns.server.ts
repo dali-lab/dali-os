@@ -1,4 +1,5 @@
 import { prisma } from "~/lib/db.server";
+import { currentTerm } from "~/lib/roles";
 import type { Prisma } from "~/generated/prisma/client";
 import { logPartnerActivity, setApplicationStage } from "./partner-activity.server";
 import { notifyPartners } from "./partner-notify.server";
@@ -26,6 +27,24 @@ export async function listReturnableProjects(termSortKey: number): Promise<Retur
     const last = p.projectTerms.map((pt) => pt.term).sort((a, b) => b.sortKey - a.sortKey)[0];
     return { id: p.id, name: p.name, lastTermCode: last?.code ?? null };
   });
+}
+
+// The term Core's planning view opens on: the one after the current term, else the current or latest.
+export async function defaultReturnTerm(): Promise<{ id: string; code: string } | null> {
+  const [terms, current] = await Promise.all([
+    prisma.term.findMany({ orderBy: { sortKey: "asc" }, select: { id: true, code: true } }),
+    currentTerm(),
+  ]);
+  const idx = terms.findIndex((t) => t.id === current?.id);
+  return terms[idx + 1] ?? terms[idx] ?? terms[terms.length - 1] ?? null;
+}
+
+export async function hasOpenReturn(projectId: string): Promise<boolean> {
+  const open = await prisma.partnerApplication.findFirst({
+    where: { continuesProjectId: projectId, resultingProjectId: null, stage: { not: "Rejected" } },
+    select: { id: true },
+  });
+  return open !== null;
 }
 
 export type StartReturnResult =
@@ -70,11 +89,7 @@ export async function startProjectReturn(input: {
   });
   if (!project) return { ok: false, error: "not-found" };
 
-  const open = await prisma.partnerApplication.findFirst({
-    where: { continuesProjectId: project.id, resultingProjectId: null, stage: { not: "Rejected" } },
-    select: { id: true },
-  });
-  if (open) return { ok: false, error: "already-open" };
+  if (await hasOpenReturn(project.id)) return { ok: false, error: "already-open" };
 
   const applicant = await returnApplicant(project.id, project.partners.map((l) => l.partnerOrg));
   if (!applicant) return { ok: false, error: "no-contact" };

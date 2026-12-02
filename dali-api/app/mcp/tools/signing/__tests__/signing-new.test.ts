@@ -70,6 +70,7 @@ vi.mock("~/lib/db.server", () => ({
   prisma: {
     signingSignature: {
       findUnique: vi.fn(),
+      findFirst: vi.fn(),
       findMany: vi.fn(),
       upsert: vi.fn(),
     },
@@ -107,7 +108,8 @@ vi.mock("~/signing/lib/state.server", () => ({
   listMySignedDocuments: vi.fn(),
   listOutstandingBindings: vi.fn(),
   getBindingStateForUser: vi.fn(),
-  getSignerCohortsForBinding: vi.fn(),
+  isInMemberAudience: vi.fn(),
+  getSignedCopyBodyForSignature: vi.fn(),
 }));
 
 vi.mock("~/signing/lib/variables.server", () => ({
@@ -170,7 +172,8 @@ import {
   listMySignedDocuments,
   listOutstandingBindings,
   getBindingStateForUser,
-  getSignerCohortsForBinding,
+  isInMemberAudience,
+  getSignedCopyBodyForSignature,
 } from "~/signing/lib/state.server";
 import { getAgreementsOverview } from "~/signing/lib/console.server";
 import { previewTermIssue, issueTermAgreements } from "~/signing/lib/issue.server";
@@ -207,6 +210,7 @@ import { MANAGE_AGREEMENT_TOOL, runManageAgreement } from "../manage-agreement";
 const mockPrisma = prisma as unknown as {
   signingSignature: {
     findUnique: ReturnType<typeof vi.fn>;
+    findFirst: ReturnType<typeof vi.fn>;
     findMany: ReturnType<typeof vi.fn>;
     upsert: ReturnType<typeof vi.fn>;
   };
@@ -294,14 +298,7 @@ describe("get_my_agreement / to_sign", () => {
       signatures: [],
     });
     vi.mocked(getBindingStateForUser).mockResolvedValue({ status: "unsigned" });
-    vi.mocked(getSignerCohortsForBinding).mockResolvedValue({
-      isMember: true,
-      isStaffedThisTerm: true,
-      isNewStaffed: false,
-      isMentor: false,
-      isActiveThisTerm: false,
-    });
-    // Mentors resolver returns false (non-mentor).
+    vi.mocked(isInMemberAudience).mockResolvedValue(false);
     await expect(
       runGetMyAgreement(ctx(), { bindingId: "b1" }),
     ).rejects.toMatchObject({ name: "McpForbiddenError" });
@@ -318,13 +315,7 @@ describe("get_my_agreement / to_sign", () => {
       signatures: [],
     });
     vi.mocked(getBindingStateForUser).mockResolvedValue({ status: "unsigned" });
-    vi.mocked(getSignerCohortsForBinding).mockResolvedValue({
-      isMember: true,
-      isStaffedThisTerm: true,
-      isNewStaffed: false,
-      isMentor: false,
-      isActiveThisTerm: true,
-    });
+    vi.mocked(isInMemberAudience).mockResolvedValue(true);
 
     const result = await runGetMyAgreement(ctx(), { bindingId: "b1" });
     expect(result.bindingId).toBe("b1");
@@ -346,15 +337,8 @@ describe("get_my_agreement / to_sign", () => {
       signatures: [],
     });
     vi.mocked(getBindingStateForUser).mockResolvedValue({ status: "signed" });
-    vi.mocked(getSignerCohortsForBinding).mockResolvedValue({
-      isMember: false,
-      isStaffedThisTerm: false,
-      isNewStaffed: false,
-      isMentor: false,
-      isActiveThisTerm: false,
-    });
+    vi.mocked(isInMemberAudience).mockResolvedValue(false);
 
-    // Even though Manual.includes returns false, the signed state bypasses the gate.
     const result = await runGetMyAgreement(ctx(), { bindingId: "b2" });
     expect(result.status).toBe("signed");
   });
@@ -371,13 +355,7 @@ describe("get_my_agreement / to_sign", () => {
       signatures: [],
     });
     vi.mocked(getBindingStateForUser).mockResolvedValue({ status: "unsigned" });
-    vi.mocked(getSignerCohortsForBinding).mockResolvedValue({
-      isMember: true,
-      isStaffedThisTerm: true,
-      isNewStaffed: false,
-      isMentor: false,
-      isActiveThisTerm: true,
-    });
+    vi.mocked(isInMemberAudience).mockResolvedValue(true);
 
     const result = await runGetMyAgreement(ctx(), { bindingId: "b3" });
     expect(result.bodyWasLegacy).toBe(true);
@@ -594,13 +572,14 @@ describe("get_signed_document_admin", () => {
       frozenBody: [{ type: "paragraph" }],
       signerUserId: "u2",
       signer: { firstName: "Alice", lastName: "Smith" },
-      binding: { documentId: "d1" },
+      binding: { documentId: "d1", termId: null },
       version: {
         versionNumber: 2,
         body: [{ type: "paragraph" }],
         document: { name: "Member Agreement" },
       },
     });
+    vi.mocked(getSignedCopyBodyForSignature).mockResolvedValue([{ type: "paragraph" }]);
 
     const result = await runGetSignedDocumentAdmin(ctx(), { signatureId: "sig1" });
     expect(result.signatureId).toBe("sig1");
@@ -630,13 +609,14 @@ describe("get_signed_document_admin", () => {
       frozenBody: legacyBody,
       signerUserId: "u3",
       signer: { firstName: "Bob", lastName: "Jones" },
-      binding: { documentId: "d2" },
+      binding: { documentId: "d2", termId: null },
       version: {
         versionNumber: 1,
         body: legacyBody,
         document: { name: "Old Agreement" },
       },
     });
+    vi.mocked(getSignedCopyBodyForSignature).mockResolvedValue(legacyBody);
 
     const result = await runGetSignedDocumentAdmin(ctx(), { signatureId: "sig2" });
     expect(result.frozenBodyIsLegacy).toBe(true);
@@ -953,11 +933,11 @@ describe("agreement tool consolidation", () => {
 
   it("get_my_agreement reads the caller's signature for the signed view", async () => {
     mockPrisma.signingBinding.findUnique.mockClear();
-    mockPrisma.signingSignature.findUnique.mockResolvedValue(null);
+    mockPrisma.signingSignature.findFirst.mockResolvedValue(null);
     await expect(
       runGetMyAgreement(ctx(), { bindingId: "b1", view: "signed" }),
     ).rejects.toMatchObject({ name: "McpNotFoundError" });
-    expect(mockPrisma.signingSignature.findUnique).toHaveBeenCalled();
+    expect(mockPrisma.signingSignature.findFirst).toHaveBeenCalled();
     expect(mockPrisma.signingBinding.findUnique).not.toHaveBeenCalled();
   });
 
