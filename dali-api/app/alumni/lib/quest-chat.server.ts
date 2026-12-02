@@ -211,7 +211,7 @@ async function applyExtraction(
   userId: string,
   ex: Extraction,
   request: Request,
-  outcome: { notice?: string },
+  outcome: { notice?: string; awaitingCode?: string },
 ): Promise<QuestFieldKey | null> {
   switch (ex.do) {
     case "none":
@@ -257,7 +257,10 @@ async function applyExtraction(
     case "email": {
       if (ex.email) {
         if ((await setPreferredEmail(userId, ex.email, request)) === "code_sent") {
-          outcome.notice = `a code is on its way to ${ex.email.trim().toLowerCase()}, so check your inbox!  enter it under Settings, then Security to make it your contact email.`;
+          const address = ex.email.trim().toLowerCase();
+          outcome.awaitingCode = address;
+          outcome.notice = `a code is on its way to ${address}, so check your inbox!  type the 6 digits below`;
+          return null;
         }
       }
       await confirmQuestField(userId, "email");
@@ -475,7 +478,14 @@ export async function answerQuest(opts: {
   value: string;
   history: unknown;
 }): Promise<
-  | { ok: true; profile: QuestProfile; percent: number; say: string; savedField: QuestFieldKey | null }
+  | {
+      ok: true;
+      profile: QuestProfile;
+      percent: number;
+      say: string;
+      savedField: QuestFieldKey | null;
+      awaitingCode?: string;
+    }
   | { ok: false; error: string }
 > {
   const { request, userId } = opts;
@@ -498,7 +508,7 @@ export async function answerQuest(opts: {
 
   const understood = interpreted ? interpreted.extraction : scriptedExtraction(asked, value);
   let savedField: QuestFieldKey | null = null;
-  const outcome: { notice?: string } = {};
+  const outcome: { notice?: string; awaitingCode?: string } = {};
   try {
     savedField = await applyExtraction(userId, understood ?? { do: "none" }, request, outcome);
   } catch (e) {
@@ -513,14 +523,14 @@ export async function answerQuest(opts: {
       ? "got it, I've flagged that for the team to fix!"
       : undefined;
   const say = outcome.notice
-    ? scriptedSay(asked, profile, ctx, outcome.notice)
+    ? outcome.notice
     : (interpreted?.reply ??
       (savedField ? scriptedSay(asked, profile, ctx, flagged) : scriptedProbe(asked)));
   await saveMessages(userId, [
     { from: "you", text: value },
     { from: "tim", text: say },
   ]);
-  return { ok: true, profile, percent, say, savedField };
+  return { ok: true, profile, percent, say, savedField, ...(outcome.awaitingCode ? { awaitingCode: outcome.awaitingCode } : {}) };
 }
 
 export async function skipQuest(userId: string, field: QuestFieldKey) {

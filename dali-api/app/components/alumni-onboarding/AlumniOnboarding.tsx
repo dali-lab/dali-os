@@ -8,6 +8,7 @@ import { DateField } from "~/components/ui/DateField";
 import { FormField } from "~/components/ui/FormField";
 import { Toggle } from "~/components/ui/Toggle";
 import { ToggleChip } from "~/components/ui/ToggleChip";
+import { Select } from "~/components/ui/floating";
 import { useOsChrome } from "~/components/os-chrome";
 import { BasedInField, structuredPlace } from "~/members/components/BasedInField";
 import { cn } from "~/lib/cn";
@@ -344,6 +345,33 @@ function studyLine(data: OnboardingView): string | null {
   return [majors, minors].filter(Boolean).join(", ") || null;
 }
 
+function LegacyRoleRow({ project, options }: { project: OnboardingView["legacyProjects"][number]; options: OnboardingView["roleOptions"] }) {
+  const fetcher = useFetcher<ActionData>();
+  const [picked, setPicked] = useState("");
+  return (
+    <div className="flex flex-col gap-1.5 py-2">
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <div className="truncate text-[15px] font-semibold leading-[18px] text-foreground">{project.name}</div>
+          <div className="text-sm text-os-grey">{project.terms.join(", ")}</div>
+        </div>
+        <Select
+          value={picked}
+          options={options.map((o) => ({ value: o.id, label: o.label }))}
+          placeholder="Pick a role"
+          ariaLabel={`Your role on ${project.name}`}
+          disabled={fetcher.state !== "idle"}
+          onChange={(domainId) => {
+            setPicked(domainId);
+            fetcher.submit({ intent: "set-role", projectId: project.projectId, domainId }, { method: "post" });
+          }}
+        />
+      </div>
+      <EditorError error={fetcher.data?.error} />
+    </div>
+  );
+}
+
 function DaliRecord({ data }: { data: OnboardingView }) {
   const { dali } = data;
   const [open, setOpen] = useState(false);
@@ -376,7 +404,21 @@ function DaliRecord({ data }: { data: OnboardingView }) {
         }
         detail={dali.projectNames.join(", ") || null}
       />
-      <DetailRow tileId="t9" label="Roles" labelWidth="w-[94px]" value={dali.rolesLine || "No roles on record"} last />
+      <DetailRow
+        tileId="t9"
+        label="Roles"
+        labelWidth="w-[94px]"
+        value={dali.rolesLine || "No roles on record"}
+        last={data.legacyProjects.length === 0}
+      />
+      {data.legacyProjects.length > 0 ? (
+        <div className="flex flex-col pl-[42px] pt-1">
+          <p className="pb-1 text-sm text-os-grey">Not on record yet. What did you do on each?</p>
+          {data.legacyProjects.map((p) => (
+            <LegacyRoleRow key={p.projectId} project={p} options={data.roleOptions} />
+          ))}
+        </div>
+      ) : null}
       {sent ? (
         <p role="status" className="border-t border-os-well pt-2.5 text-sm text-os-grey">
           Sent to DALI staff, who update the record.

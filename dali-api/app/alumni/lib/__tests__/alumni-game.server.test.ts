@@ -33,4 +33,31 @@ describe("loadQuestState", () => {
     const { ctx } = await loadQuestState("u1");
     expect(ctx.emails).toEqual(["ada@example.com", "ada.lovelace@dali.dartmouth.edu"]);
   });
+
+  it("lists one email choice per address with the current contact email first", async () => {
+    vi.mocked(prisma.user.findUniqueOrThrow).mockResolvedValue({
+      firstName: "Ada",
+      lastName: "Lovelace",
+      email: "Ada.Lovelace@dali.dartmouth.edu",
+      personalEmail: "ada@example.com",
+      daliEmail: "ada.lovelace@dali.dartmouth.edu",
+      dartmouthEmail: "ada.lovelace.22@dartmouth.edu",
+      birthday: null,
+      majors: [],
+      minors: [],
+      askMeAbout: [],
+    } as never);
+    const { ctx } = await loadQuestState("u1");
+    expect(ctx.emailOptions).toEqual([
+      { address: "ada.lovelace@dali.dartmouth.edu", current: true },
+      { address: "ada@example.com", current: false },
+    ]);
+  });
+
+  it("leaves Legacy roles out of Tim's history lines", async () => {
+    await loadQuestState("u1");
+    expect(prisma.projectAssignment.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { userId: "u1", domainId: { not: "domain_legacy" } } }),
+    );
+  });
 });

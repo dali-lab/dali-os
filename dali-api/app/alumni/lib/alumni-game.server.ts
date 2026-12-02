@@ -8,6 +8,7 @@ import {
   type QuestionContext,
 } from "~/alumni/lib/quest";
 import { isStudentAddress } from "~/alumni/lib/alumni-onboarding";
+import { LEGACY_DOMAIN_ID } from "~/lib/prisma-shapes";
 
 export type QuestState = { profile: QuestProfile; ctx: QuestionContext };
 
@@ -18,6 +19,7 @@ export async function loadQuestState(userId: string): Promise<QuestState> {
       select: {
         firstName: true,
         lastName: true,
+        email: true,
         daliEmail: true,
         dartmouthEmail: true,
         personalEmail: true,
@@ -53,11 +55,17 @@ export async function loadQuestState(userId: string): Promise<QuestState> {
     skipped: avatar?.skippedFields ?? [],
     workCount,
   });
+  const emails = [user.personalEmail, user.daliEmail].filter(
+    (e): e is string => typeof e === "string" && e !== "" && !isStudentAddress(e),
+  );
+  const current = typeof user.email === "string" ? normalizeEmailAddress(user.email) : null;
+  const emailOptions = emails
+    .map((address) => ({ address, current: current !== null && normalizeEmailAddress(address) === current }))
+    .sort((a, b) => Number(b.current) - Number(a.current));
   const ctx: QuestionContext = {
     fullName: `${user.firstName} ${user.lastName}`.trim(),
-    emails: [user.personalEmail, user.daliEmail].filter(
-      (e): e is string => typeof e === "string" && e !== "" && !isStudentAddress(e),
-    ),
+    emails,
+    emailOptions,
     historyLines,
   };
   return { profile, ctx };
@@ -66,7 +74,7 @@ export async function loadQuestState(userId: string): Promise<QuestState> {
 export async function loadDaliHistoryLines(userId: string): Promise<string[]> {
   const [assignments, coreRows, leadRows] = await Promise.all([
     prisma.projectAssignment.findMany({
-      where: { userId },
+      where: { userId, domainId: { not: LEGACY_DOMAIN_ID } },
       select: {
         level: true,
         project: { select: { name: true } },

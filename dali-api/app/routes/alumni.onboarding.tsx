@@ -20,6 +20,7 @@ import {
   saveWorkSlot,
 } from "~/alumni/lib/alumni-onboarding.server";
 import { reportHistoryCorrection } from "~/alumni/lib/alumni-history.server";
+import { setLegacyRole } from "~/alumni/lib/legacy-roles.server";
 import { withoutStudentAddresses } from "~/alumni/lib/alumni-onboarding";
 import { listContactEmailOptions, runContactEmailIntent } from "~/members/lib/contact-email.server";
 import { parseJsonList } from "~/members/lib/open-to";
@@ -93,6 +94,9 @@ export async function action({ request }: Route.ActionArgs) {
       case "report-history":
         if (text(form, "note").trim() === "") throw new BadRequestError("The note is empty.");
         await reportHistoryCorrection(userId, text(form, "note"));
+        break;
+      case "set-role":
+        await setLegacyRole(userId, text(form, "projectId"), text(form, "domainId"));
         break;
       case "save-hometown":
         await saveHometown(userId, text(form, "hometown"));

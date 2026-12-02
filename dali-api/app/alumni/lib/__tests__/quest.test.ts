@@ -9,6 +9,11 @@ import {
   renderQuestion,
   toQuestProfile,
   splitAnswerList,
+  CHOICE_FIELD_KEYS,
+  birthdayFromParts,
+  choiceLabel,
+  classYearChoices,
+  isChoiceFieldKey,
   type QuestProfile,
 } from "../quest";
 
@@ -254,5 +259,63 @@ describe("toQuestProfile", () => {
     expect(
       toQuestProfile({ user: baseUser, confirmed: [], workCount: 0 }).classYear,
     ).toBeNull();
+  });
+});
+
+describe("choice fields", () => {
+  it("covers the structured fields and leaves free text alone", () => {
+    expect([...CHOICE_FIELD_KEYS]).toEqual([
+      "name",
+      "email",
+      "classYear",
+      "currentLocation",
+      "history",
+      "askMeAbout",
+      "birthday",
+      "dietaryRestrictions",
+      "openTo",
+    ]);
+    for (const key of ["work", "pastWork", "funFact", "outsideOfWork", "majors", "minors", "hometown", "linkedinUrl", "personalSite"]) {
+      expect(isChoiceFieldKey(key)).toBe(false);
+    }
+  });
+
+  it("builds the reply bubble for each choice", () => {
+    expect(choiceLabel("name", { confirmed: true })).toBe("yep");
+    expect(choiceLabel("email", { address: "ada@example.com" })).toBe("ada@example.com");
+    expect(choiceLabel("classYear", { year: 2022 })).toBe("2022");
+    expect(choiceLabel("currentLocation", { label: "Brooklyn, New York" })).toBe("Brooklyn, New York");
+    expect(choiceLabel("history", { action: "looks-right" })).toBe("looks right");
+    expect(choiceLabel("history", { action: "role" }, "Design")).toBe("Design");
+    expect(choiceLabel("history", { action: "role-skip" })).toBe("not sure, skip");
+    expect(choiceLabel("askMeAbout", { items: ["Startups", "Grad school"] })).toBe("Startups, Grad school");
+    expect(choiceLabel("birthday", { month: 6, day: 5 })).toBe("June 5");
+    expect(choiceLabel("dietaryRestrictions", { option: "Vegan" })).toBe("Vegan");
+    expect(choiceLabel("openTo", { coffeeChats: true, mentoring: true })).toBe("coffee chats, mentoring");
+    expect(choiceLabel("openTo", {})).toBe("none right now");
+  });
+
+  it("offers class years from next year back to 1990", () => {
+    const years = classYearChoices(new Date(Date.UTC(2026, 5, 1)));
+    expect(years[0]).toBe(2027);
+    expect(years.at(-1)).toBe(1990);
+    expect(new Set(years).size).toBe(years.length);
+  });
+
+  it("turns month, day and an optional year into a date, rejecting impossible ones", () => {
+    expect(birthdayFromParts(6, 5, 2001)).toBe("2001-06-05");
+    expect(birthdayFromParts(2, 29)).toBe("2000-02-29");
+    expect(birthdayFromParts(2, 29, 2001)).toBeNull();
+    expect(birthdayFromParts(4, 31)).toBeNull();
+    expect(birthdayFromParts(0, 1)).toBeNull();
+    expect(birthdayFromParts(6, 5, 1850)).toBeNull();
+    expect(birthdayFromParts(Number.NaN, 5)).toBeNull();
+  });
+
+  it("counts a confirmed None as answered for dietary restrictions", () => {
+    const user = { ...baseUser, dietaryRestrictions: "" };
+    expect(toQuestProfile({ user, confirmed: [], workCount: 0 }).dietaryRestrictions).toBeNull();
+    expect(toQuestProfile({ user, confirmed: ["dietaryRestrictions"], workCount: 0 }).dietaryRestrictions).toBe("None");
+    expect(toQuestProfile({ user: { ...user, dietaryRestrictions: "Vegan" }, confirmed: [], workCount: 0 }).dietaryRestrictions).toBe("Vegan");
   });
 });

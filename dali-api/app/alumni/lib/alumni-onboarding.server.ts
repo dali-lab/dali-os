@@ -22,6 +22,7 @@ import {
   type OnboardingStep,
 } from "~/alumni/lib/alumni-onboarding";
 import { openToPatch, type OpenToChoices } from "~/members/lib/open-to";
+import { listLegacyProjects, listRoleOptions, type LegacyProject, type RoleOption } from "~/alumni/lib/legacy-roles.server";
 
 export async function advanceOnboardingStep(userId: string, step: FormStep) {
   const earlier = FORM_STEPS.slice(0, FORM_STEPS.indexOf(step));
@@ -108,6 +109,8 @@ export type OnboardingData = {
   birthday: string;
   dietaryRestrictions: string;
   dali: { projectCount: number; termCount: number; projectNames: string[]; rolesLine: string };
+  legacyProjects: LegacyProject[];
+  roleOptions: RoleOption[];
   now: WorkSlot | null;
   before: WorkSlot | null;
   funFact: string;
@@ -171,7 +174,7 @@ export async function loadOnboarding(userId: string): Promise<OnboardingData> {
         select: {
           project: { select: { id: true, name: true } },
           term: { select: { id: true, sortKey: true } },
-          domain: { select: { displayName: true } },
+          domain: { select: { id: true, displayName: true } },
         },
       },
     },
@@ -182,8 +185,10 @@ export async function loadOnboarding(userId: string): Promise<OnboardingData> {
   const projectIds = [...new Set(user.projectAssignments.map((a) => a.project.id))];
   const city = user.currentLocationCity;
 
-  const [photoUrl, nearby, peers] = await Promise.all([
+  const [photoUrl, legacyProjects, roleOptions, nearby, peers] = await Promise.all([
     resolvePhotoUrl(user.photoUrl),
+    listLegacyProjects(userId),
+    listRoleOptions(),
     city
       ? prisma.user.count({ where: { ...LAB_MEMBER_WHERE, id: { not: userId }, currentLocationCity: city } })
       : Promise.resolve(0),
@@ -226,6 +231,8 @@ export async function loadOnboarding(userId: string): Promise<OnboardingData> {
       projectNames: dali.projectNames.slice(0, 3),
       rolesLine: joinRoles(dali.roles),
     },
+    legacyProjects,
+    roleOptions,
     now: nowSlot,
     before: toSlot(before),
     funFact: user.funFact ?? "",

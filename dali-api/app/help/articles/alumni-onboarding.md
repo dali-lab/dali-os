@@ -38,6 +38,8 @@ If an address is already on another DALI OS account, DALI OS tells you to ask DA
 
 Your DALI projects and roles sit in the **On record at DALI** card and come from lab records, so you can't edit them here. If something is wrong or missing, choose **Report a correction**, describe it and choose **Send**. Core gets a notification and fixes the record.
 
+If a project has no role on record, the card says **Not on record yet. What did you do on each?** and shows the project with the terms you were on it. Pick a role from the list and it is saved right away, so it shows on your profile and on the DALI website. You can leave any of them blank and choose **Continue**.
+
 Choose **Continue** to move on.
 
 ## Step 2: A bit more about you
