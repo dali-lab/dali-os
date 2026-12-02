@@ -137,7 +137,7 @@ function GalleryTile({
             </Tooltip>
           </div>
           <div className="rounded-full bg-os-card/95 p-0.5 shadow-sm">
-            <GalleryPostMenu post={post} />
+            <GalleryPostMenu post={post} similar />
           </div>
         </div>
       </div>
