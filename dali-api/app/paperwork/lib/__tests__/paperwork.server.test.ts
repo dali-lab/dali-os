@@ -66,6 +66,7 @@ beforeEach(() => {
     classYear: 2028,
     graduatedAt: null,
     googleWalletSavedAt: null,
+    membershipStatus: "Active",
     daliMember: { onboardedAt: new Date() },
   });
   m.prisma.walletPassRegistration.findFirst.mockResolvedValue(null);
@@ -192,6 +193,11 @@ describe("loadPaperworkInput", () => {
   it("skips onboarding for staff and checks it for members", async () => {
     expect((await loadPaperworkInput("u1", roles(), request, NOW)).onboarding).toEqual({ done: true });
     expect((await loadPaperworkInput("u1", roles({ isStaff: true }), request, NOW)).onboarding).toBeNull();
+  });
+
+  it("leaves onboarding out for alumni who never finished it", async () => {
+    m.prisma.user.findUnique.mockResolvedValue({ email: null, classYear: 2018, graduatedAt: new Date(), googleWalletSavedAt: null, membershipStatus: "Alumni", daliMember: { onboardedAt: null } });
+    expect((await loadPaperworkInput("u1", roles(), request, NOW)).onboarding).toBeNull();
   });
 
   it("marks the desktop app done once a pairing has been used", async () => {
