@@ -1,5 +1,5 @@
 import { prisma } from "~/lib/db.server";
-import { currentTerm, getActiveCoreCycleTermIds } from "~/lib/roles";
+import { currentTerm, getCoreAccessTermIds } from "~/lib/roles";
 import { coreCycleTermIds } from "~/lib/core-cycle.server";
 import { commencementDate } from "~/lib/membership-status.server";
 import { notifyAdminsOfPromotion } from "~/lib/promotion-notify.server";
@@ -36,7 +36,7 @@ export async function currentCoreCycleTermIds(): Promise<string[]> {
 // next ~12 months) and are still Active. Editable afterward — this is only the
 // seed. Returns [] when there's no active Core cycle.
 export async function defaultCoreReviewerIds(): Promise<string[]> {
-  const termIds = await getActiveCoreCycleTermIds();
+  const termIds = await getCoreAccessTermIds();
   if (termIds.length === 0) return [];
 
   const users = await prisma.user.findMany({

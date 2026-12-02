@@ -4,13 +4,11 @@ import {
   Award,
   Check,
   ClipboardPen,
-  CreditCard,
   FileCheck,
   FileSignature,
   GraduationCap,
   Handshake,
   Mail,
-  MessageSquare,
   Monitor,
   Receipt,
   Shield,
@@ -28,9 +26,7 @@ const WAITING_ICONS: Record<WaitingItem["kind"], LucideIcon> = { expense: Receip
 const TERM_ICONS: Record<TermRow["kind"], LucideIcon> = { form: ClipboardPen, classes: GraduationCap, application: Shield };
 const TILE_ICONS: Record<AnytimeTile["id"], LucideIcon> = {
   expense: Receipt,
-  cards: CreditCard,
   refer: Handshake,
-  feedback: MessageSquare,
   certificates: Award,
   signed: FileCheck,
 };
@@ -84,15 +80,15 @@ function Waiting({ items }: { items: WaitingItem[] }) {
   );
 }
 
-function ThisTerm({ label, rows }: { label: string | null; rows: TermRow[] }) {
+function ThisTerm({ heading, label, rows }: { heading: Paperwork["termHeading"]; label: string | null; rows: TermRow[] }) {
   const { panel } = useOsChrome();
   const done = rows.filter((r) => r.status === "done").length;
   const meta = [label, rows.length ? `${done} of ${rows.length} done` : null].filter(Boolean).join(" · ");
   return (
-    <Section title="This term" meta={meta || undefined}>
+    <Section title={heading} meta={meta || undefined}>
       {rows.length === 0 ? (
         <div className="rounded-os-card border border-dashed border-os-container-hi p-5">
-          <p className="text-sm font-semibold text-foreground">Nothing open for this term yet</p>
+          <p className="text-sm font-semibold text-foreground">Nothing open for {heading.toLowerCase()} yet</p>
           <p className="text-sm text-os-grey">Staffing forms and applications appear here once Core opens them.</p>
         </div>
       ) : (
@@ -202,7 +198,7 @@ export function PaperworkPage({ data }: { data: Paperwork }) {
         )}
       </header>
       {data.waiting.length > 0 && <Waiting items={data.waiting} />}
-      <ThisTerm label={data.termLabel} rows={data.term} />
+      <ThisTerm heading={data.termHeading} label={data.termLabel} rows={data.term} />
       {data.anytime.length > 0 && <Anytime tiles={data.anytime} />}
       {data.setup.length > 0 && <SetUpOnce items={data.setup} />}
     </div>

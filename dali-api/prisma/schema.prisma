@@ -21,6 +21,8 @@ enum MembershipStatus {
 model User {
   // unique identifier
   id String @id @default(cuid())
+  bookingLinks BookingLink[]
+  bookingsAsGuest Booking[] @relation("BookingGuest")
   slidePresentations SlidePresentation[]
   hostedCommunityEvents CommunityEvent[]     @relation("CommunityEventHost")
   communityEventRsvps   CommunityEventRsvp[]
@@ -166,6 +168,7 @@ model User {
   outsideOfWork       String?
   // Set when an alumnus finishes the first-login profile flow (alumni-onboarding).
   alumniOnboardedAt   DateTime?
+  alumniOnboardingStep String?
   linkedinUrl         String?
   // The member's current resume (PDF). Private: the member and admins only,
   // served through /api/members/:id/resume, never api/upload/url.
@@ -290,8 +293,11 @@ model User {
 
   // ─── Phase 1: project workspace back-relations ────────────────────────────
   createdTasks               Task[]               @relation("TaskCreatedBy")
+  alumTasks                  Task[]               @relation("TaskAlum")
+  ownedEpics                 Epic[]               @relation("EpicOwner")
   taskAssignees              TaskAssignee[]
   taskComments               TaskComment[]
+  storyComments              StoryComment[]        @relation("StoryCommentAuthor")
   taskViews                  TaskView[]
   projectDomainScopesUpdated ProjectDomainScope[] @relation("ProjectDomainScopeUpdatedBy")
 
@@ -2406,6 +2412,7 @@ model PixelAvatar {
   // Quest steps that confirm existing data (name, email, DALI history, the
   // open-to toggles) rather than filling a column; the step keys land here.
   confirmedFields  String[]  @default([])
+  skippedFields    String[]  @default([])
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 }
@@ -2990,8 +2997,10 @@ model MailMessageIndex {
 
 model ScheduledMeeting {
   id              String @id @default(cuid())
+  bookings        Booking[]
   organizerId     String
   organizer       User   @relation(fields: [organizerId], references: [id])
+  epics           Epic[]
   title           String
   durationMinutes Int
 
@@ -3071,6 +3080,7 @@ model ScheduledMeeting {
   meetingTypeLabel String?
   projectId        String?
   project          Project?     @relation(fields: [projectId], references: [id])
+  sprintBoards     Project[]    @relation("ProjectSprintMeeting")
   // One note doc per occurrence (keyed by Page.meetingOccurrenceStart), so a
   // recurring series gets a fresh doc each week rather than one shared doc.
   notePages        Page[]       @relation("MeetingNotePage")
@@ -4002,6 +4012,7 @@ model CoreMilestone {
   notes     String?
   // Order within its week and kind; ties fall back to createdAt.
   position  Int               @default(0)
+  showOnProjects Boolean       @default(false)
   createdAt DateTime          @default(now())
   updatedAt DateTime          @updatedAt
 
@@ -4136,6 +4147,9 @@ model Project {
   termCount      Int           @default(1)
   status         ProjectStatus @default(Active)
   kind           ProjectKind   @default(Standard)
+  sprintAnchor    SprintAnchor @default(Monday)
+  sprintWeekday   Int?
+  sprintMeetingId String?
 
   // Core-only opt-out: hides the Record button and all three "Record this
   // meeting?" prompts for this project's meetings.
@@ -4264,6 +4278,7 @@ model Project {
   budgetNotes       BudgetNote[]
   chartStrings      ProjectChartString[]
   scheduledMeetings ScheduledMeeting[]
+  sprintMeeting     ScheduledMeeting?  @relation("ProjectSprintMeeting", fields: [sprintMeetingId], references: [id], onDelete: SetNull)
   timeEntries       TimeEntry[]
   // The curated public face of this project, if it has one. Absent until
   // someone opens the project's Public view.
@@ -4436,6 +4451,15 @@ model ProjectDomainScope {
 enum ProjectKind {
   Standard
   CoreBoard
+  EducationBoard
+  AlumniOutreach
+}
+
+enum SprintAnchor {
+  Monday
+  Weekday
+  Meeting
+  None
 }
 
 enum ProjectStatus {
@@ -4508,16 +4532,23 @@ model Epic {
   // Description as collab doc — Notion-style rich content.
   descriptionDocId String?
   status           EpicStatus @default(Open)
+  statusOverride   TaskStatus?
   // Explicit timeline span. Nullable: an epic may be created before its
   // dates are known. When null, the timeline falls back to the min/max of
   // its stories' (and their tasks') dates (see buildTimelineEpics).
   startsAt         DateTime?
   endsAt           DateTime?
   position         Int        @default(0)
+  communityEventId   String?
+  scheduledMeetingId String?
+  ownerId            String?
 
-  project Project     @relation(fields: [projectId], references: [id])
-  tasks   Task[]
-  stories UserStory[]
+  project          Project           @relation(fields: [projectId], references: [id])
+  tasks            Task[]
+  stories          UserStory[]
+  communityEvent   CommunityEvent?   @relation(fields: [communityEventId], references: [id], onDelete: SetNull)
+  scheduledMeeting ScheduledMeeting? @relation(fields: [scheduledMeetingId], references: [id], onDelete: SetNull)
+  owner            User?             @relation("EpicOwner", fields: [ownerId], references: [id], onDelete: SetNull)
 
   // Timeline dependency edges, the same two-sided shape user stories carry.
   // `dependencies` are rows where this epic is the dependent (epics it waits
@@ -4528,6 +4559,9 @@ model Epic {
   createdAt DateTime @default(now())
 
   @@index([projectId])
+  @@index([communityEventId])
+  @@index([scheduledMeetingId])
+  @@index([ownerId])
 }
 
 // Directed edge: `epic` waits on `dependsOnEpic`. Both sides belong to the
@@ -4563,7 +4597,11 @@ model UserStory {
   title    String
   notes    String?
   status   UserStoryStatus @default(Todo)
+  statusOverride TaskStatus?
   position Int             @default(0)
+  // JSON shape: [{ "text": "...", "done": false }], same as Task.checklist
+  checklist Json?
+  slots     Int?
 
   // Timeline span. Nullable: stories predate the timeline and are created
   // before their dates are known. The timeline falls back to the min/max of
@@ -4579,8 +4617,9 @@ model UserStory {
   category           String?
   priority           StoryPriority?
 
-  epic  Epic   @relation(fields: [epicId], references: [id])
-  tasks Task[]
+  epic     Epic           @relation(fields: [epicId], references: [id])
+  tasks    Task[]
+  comments StoryComment[]
 
   // Timeline dependency edges (a two-sided "must finish before" shape).
   // `dependencies` are rows where this story is the dependent (stories it
@@ -4592,6 +4631,19 @@ model UserStory {
   updatedAt DateTime @updatedAt
 
   @@index([epicId])
+}
+
+model StoryComment {
+  id        String   @id @default(cuid())
+  storyId   String
+  authorId  String
+  body      String
+  createdAt DateTime @default(now())
+
+  story  UserStory @relation(fields: [storyId], references: [id], onDelete: Cascade)
+  author User      @relation("StoryCommentAuthor", fields: [authorId], references: [id])
+
+  @@index([storyId, createdAt])
 }
 
 // Directed edge: `story` waits on `dependsOnStory`. Both sides are same-epic's
@@ -4655,6 +4707,19 @@ model Task {
   // moment (channels per their preferences; TaskReminder is the idempotency
   // ledger). Null = no reminders fire.
   dueAt            DateTime?
+  // First day of the board sprint the task is planned in. Null = Backlog or
+  // unplanned. Boards can have irregular sprints, so this is a date, not an index.
+  sprintStartsOn   DateTime? @db.Date
+  carryCount       Int       @default(0)
+  carriedAt        DateTime?
+  // Set by the Task_completed_at trigger when status becomes Done.
+  completedAt      DateTime?
+  // True when dueAt came from the sprint default and moves with the task.
+  dueAtDefault     Boolean   @default(false)
+  offeringId       String?
+  alumId           String?
+  lastContactedAt  DateTime?
+  nudgedAt         DateTime?
 
   // Optional domain label (Design, Dev, etc.) — shown as a chip on the card
   // and editable in the task modal. Independent of who's assigned so the
@@ -4700,6 +4765,8 @@ model Task {
   story           UserStory?        @relation(fields: [storyId], references: [id])
   domain          Domain?           @relation(fields: [domainId], references: [id])
   sourceRecording MeetingRecording? @relation(fields: [sourceRecordingId], references: [id], onDelete: SetNull)
+  offering        EducationOffering? @relation(fields: [offeringId], references: [id], onDelete: SetNull)
+  alum            User?             @relation("TaskAlum", fields: [alumId], references: [id], onDelete: SetNull)
   assignees       TaskAssignee[]
   comments        TaskComment[]
   reminders       TaskReminder[]
@@ -4722,6 +4789,9 @@ model Task {
   @@index([epicId])
   @@index([storyId])
   @@index([sourceRecordingId])
+  @@index([projectId, status, sprintStartsOn])
+  @@index([offeringId])
+  @@index([alumId])
 }
 
 // Directed edge: `task` waits on `dependsOnTask`. Both sides belong to the
@@ -4917,6 +4987,7 @@ model EducationOffering {
   discussionPosts      EducationDiscussionPost[]
   formBindings         EducationFormBinding[]
   formSubmissions      FormSubmission[]
+  tasks                Task[]
 
   createdAt DateTime @default(now())
 }
@@ -7097,6 +7168,9 @@ model OutboundMessage {
   createdByUserId String?
   createdAt       DateTime @default(now())
 
+  // Email only: Reply-To header, so a reply to guest mail reaches the host.
+  replyTo String?
+
   @@unique([channel, dedupKey])
   @@index([status, nextAttemptAt])
   @@index([recipientUserId])
@@ -8570,6 +8644,7 @@ model CommunityEvent {
 
   host  User                 @relation("CommunityEventHost", fields: [hostId], references: [id], onDelete: Cascade)
   rsvps CommunityEventRsvp[]
+  epics Epic[]
 
   @@index([startsAt])
   @@index([hostId])
@@ -8737,4 +8812,123 @@ model CardStatementCharge {
 
   @@unique([cardId, fingerprint])
   @@index([cardId, postedAt])
+}
+
+enum BookingLinkKind {
+  OneOnOne
+  OfficeHours
+}
+
+enum BookingAudience {
+  AnyoneWithLink
+  MembersOnly
+}
+
+enum BookingLocationKind {
+  Meet
+  InPerson
+  Phone
+}
+
+enum BookingStatus {
+  Held
+  Confirmed
+  Cancelled
+}
+
+enum BookingCanceller {
+  Guest
+  Host
+}
+
+// A member's shareable page for booking time with them. Personal links only:
+// one host (the owner). Edits apply to new bookings; existing Booking rows keep
+// their own time, length and place.
+model BookingLink {
+  id            String          @id @default(cuid())
+  ownerId       String
+  owner         User            @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  slug          String
+  // Slugs this link used to have; lookups resolve them to the current one.
+  previousSlugs String[]        @default([])
+  title         String
+  description   String?
+  kind          BookingLinkKind @default(OneOnOne)
+  durations     Int[]
+  // Office hours: seats per slot. One on one is always 1.
+  seats         Int             @default(1)
+
+  locationKind BookingLocationKind @default(Meet)
+  locationText String?
+  roomId       String?
+
+  useWorkingHours Boolean @default(true)
+  // Custom weekly windows when useWorkingHours is false: [{ dayOfWeek, startMinute, endMinute }].
+  windows         Json    @default("[]")
+
+  minNoticeMin Int  @default(1440)
+  maxDaysAhead Int  @default(60)
+  bufferMin    Int  @default(15)
+  dailyCap     Int?
+
+  audience BookingAudience @default(AnyoneWithLink)
+  listed   Boolean         @default(false)
+  artSalt  String?
+
+  pausedAt  DateTime?
+  deletedAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  bookings Booking[]
+
+  @@unique([ownerId, slug])
+  @@index([ownerId, deletedAt])
+}
+
+model Booking {
+  id     String      @id @default(cuid())
+  linkId String
+  link   BookingLink @relation(fields: [linkId], references: [id], onDelete: Cascade)
+
+  scheduledMeetingId String?
+  scheduledMeeting   ScheduledMeeting? @relation(fields: [scheduledMeetingId], references: [id], onDelete: SetNull)
+
+  startTime       DateTime
+  durationMinutes Int
+
+  guestName   String
+  guestEmail  String
+  guestUserId String?
+  guestUser   User?   @relation("BookingGuest", fields: [guestUserId], references: [id], onDelete: SetNull)
+  note        String?
+  timezone    String
+  ip          String?
+
+  status    BookingStatus @default(Held)
+  heldUntil DateTime?
+
+  // Emailed 6-digit code for anonymous guests, stored hashed with its own
+  // expiry and attempt counter (OneTimeToken needs a userId, guests have none).
+  codeHash      String?
+  codeExpiresAt DateTime?
+  codeAttempts  Int       @default(0)
+  codeSends     Int       @default(0)
+  verifiedAt    DateTime?
+
+  // sha256 of the manage token; the raw token only ever lives in the email and URL.
+  manageTokenHash String? @unique
+
+  cancelledBy BookingCanceller?
+  cancelNote  String?
+  cancelledAt DateTime?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  @@index([linkId, startTime])
+  @@index([guestEmail, linkId, status])
+  @@index([ip, createdAt])
+  @@index([status, heldUntil])
+  @@index([scheduledMeetingId])
+  @@index([guestUserId])
 }

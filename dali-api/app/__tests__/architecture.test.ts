@@ -133,7 +133,9 @@ const SERVER_ONLY_LIB_ALLOWLIST: string[] = [
 ];
 
 const TWO_WAY_DOMAIN_ALLOWLIST: string[] = [
+  "alumni <-> projects", // outreach slots in the progress shell; split or redirect-table follow-up
   "calendar <-> rooms", // split or redirect-table follow-up
+  "core <-> projects", // board loader reads Core milestones; split or redirect-table follow-up
   "forms <-> projects", // split or redirect-table follow-up
   "mentorship <-> projects", // split or redirect-table follow-up
   "partners <-> projects", // split or redirect-table follow-up

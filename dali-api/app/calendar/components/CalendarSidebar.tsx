@@ -1,11 +1,15 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { useRevalidator } from "react-router";
-import { CalendarDays, Check, ChevronDown, ChevronRight, UsersRound, X } from "lucide-react";
+import { Link, useRevalidator } from "react-router";
+import { CalendarDays, Check, ChevronDown, ChevronRight, Link2, UsersRound, X } from "lucide-react";
 import { cn } from "~/lib/cn";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
+import { IconButton } from "~/components/ui/IconButton";
+import { useFeatureFlag } from "~/components/FeatureFlags";
+import { LinkArtIcon } from "~/components/LinkArt";
+import { copyText } from "~/lib/clipboard";
 import { MiniMonth } from "~/calendar/components/MiniMonth";
 import { roleColor } from "~/calendar/lib/event-block";
 import { CustomHiresManager, archiveCustomHire } from "~/calendar/components/CustomHiresManager";
@@ -195,6 +199,65 @@ export function MeetWith({
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+type SidebarBookingLink = NonNullable<LoaderData["bookingLinks"]>[number];
+
+function BookingLinkRow({ link }: { link: SidebarBookingLink }) {
+  const toast = useToast();
+  const [copied, setCopied] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => void (timer.current && clearTimeout(timer.current)), []);
+
+  async function copy() {
+    if (!(await copyText(link.url))) return toast.error("Couldn't copy the link. Open Manage to copy it from there.");
+    setCopied(true);
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => setCopied(false), 2000);
+  }
+
+  return (
+    <li className="flex items-center gap-2.5 rounded-md px-1 py-1 hover:bg-muted/50">
+      <LinkArtIcon linkId={link.id} artSalt={link.artSalt} size={20} muted={link.paused} />
+      <span className={cn("min-w-0 flex-1 truncate text-sm", link.paused ? "text-muted-foreground" : "text-foreground")}>
+        {link.title}
+      </span>
+      {link.paused ? (
+        <span className="shrink-0 text-xs text-muted-foreground">Paused</span>
+      ) : copied ? (
+        <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-os-green" role="status">
+          <Check className="h-3.5 w-3.5" aria-hidden /> Copied
+        </span>
+      ) : (
+        <IconButton label={`Copy link for ${link.title}`} icon={Link2} onClick={copy} className="shrink-0" />
+      )}
+    </li>
+  );
+}
+
+/** The sidebar's booking links: one row per link with a copy button, and a link to the manage page. */
+export function BookingLinksSection({ links }: { links: LoaderData["bookingLinks"] }) {
+  const flagOn = useFeatureFlag("booking-links");
+  if (!flagOn || !links) return null;
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="flex items-baseline justify-between px-1">
+        <h2 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Booking links</h2>
+        <Link to="/calendar/booking-links" className="text-xs font-semibold text-os-accent hover:underline">
+          Manage
+        </Link>
+      </div>
+      {links.length === 0 ? (
+        <p className="px-1 text-xs text-muted-foreground">No booking links yet.</p>
+      ) : (
+        <ul className="flex flex-col">
+          {links.map((link) => (
+            <BookingLinkRow key={link.id} link={link} />
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
@@ -419,6 +482,8 @@ function CalendarSidebarContent({
       {!layers.logged && data.hasDirectory && (
         <MeetWith users={users} groups={groups} onPick={onMeetWith} onPickGroup={onMeetWithGroup} />
       )}
+
+      {!layers.logged && <BookingLinksSection links={data.bookingLinks} />}
 
       {/* Which calendars to draw is a question about events. In timesheet
           mode the grid draws logged hours, so the whole group goes with

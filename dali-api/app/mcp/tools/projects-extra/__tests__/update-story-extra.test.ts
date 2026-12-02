@@ -23,6 +23,9 @@ vi.mock("~/lib/db.server", () => ({
     JsonNull: Symbol.for("Prisma.JsonNull"),
   },
 }));
+vi.mock("~/projects/lib/rollup-status.server", () => ({
+  loadProjectRollups: vi.fn().mockResolvedValue({ stories: new Map(), epics: new Map() }),
+}));
 vi.mock("~/lib/roles", async (orig) => {
   const real = await orig<typeof import("~/lib/roles")>();
   return { ...real, isCore: vi.fn(), isProjectMember: vi.fn() };

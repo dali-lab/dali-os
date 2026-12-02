@@ -1,7 +1,7 @@
 import { HttpError } from "~/lib/http-error";
 import type { PageKind, WorkspaceType } from "~/generated/prisma/client";
 import { getPageAccess } from "~/lib/pageAccess.server";
-import { canEditProject } from "~/lib/project-access";
+import { canEditProject } from "~/lib/project-access.server";
 import { findNameConflict } from "~/drive/lib/page-names.server";
 import { loadManageableNotebook } from "~/drive/lib/notebook-access.server";
 

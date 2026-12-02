@@ -4,6 +4,7 @@ import { Bell, SquareCheck } from "lucide-react";
 import { requireLabViewer } from "~/lib/lab-viewer.server";
 import { listMyProjectTasks, listOpenTasks } from "~/lib/tasks.server";
 import { loadShellUser } from "~/lib/shell-user.server";
+import { loadLabProgress, savedOnboardingStep } from "~/alumni/lib/alumni-onboarding.server";
 import { isBirthdayToday } from "~/members/lib/warmth";
 import { timed } from "~/lib/server-timing";
 import { prisma } from "~/lib/db.server";
@@ -12,6 +13,7 @@ import { resolvePhotoUrl } from "~/lib/photo";
 import { fullName } from "~/lib/display";
 import MilestoneHero from "~/components/home/MilestoneHero";
 import BakerHero from "~/components/home/baker/BakerHero";
+import { AlumniProfileCard } from "~/components/home/AlumniProfileCard";
 import Timeline from "~/components/home/timeline/Timeline";
 import type { TimelineEvent, TimelineTerm } from "~/components/home/timeline/term-timeline";
 import { loadHomeEvents, loadTermProjects } from "~/members/lib/home-timeline.server";
@@ -21,7 +23,7 @@ import { BirthdayLine, type BirthdayPerson } from "~/components/home/BirthdayLin
 import SearchIcon from "~/components/home/landing/SearchIcon";
 import { isLandingBackgroundId, landingWeek } from "~/components/home/landing/backgrounds/schedule";
 import { currentTermStrict } from "~/lib/roles";
-import { termWeekNumber } from "~/lib/terms.shared";
+import { labWeekNumber, labWeekOf, easternToday } from "~/lib/lab-weeks.shared";
 import { resultIcon } from "~/components/CommandPalette";
 import { MIN_QUERY_LENGTH, type SearchResult } from "~/lib/search";
 import { Avatar } from "~/components/ui/Avatar";
@@ -57,6 +59,8 @@ export async function loader({ request }: Route.LoaderArgs) {
     ),
   ]);
 
+  const alumniProfile = alumniHome && me && !me.alumniOnboardedAt ? await loadAlumniProfile(auth.user.sub, me.alumniOnboardingStep) : null;
+
   const __loaderTotal = performance.now() - __loaderStart;
   if (__loaderTotal >= 400) console.log(`[perf-total] home loader ${__loaderTotal.toFixed(0)}ms`);
 
@@ -81,6 +85,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     tasks,
     birthdays,
     alumniHome,
+    alumniProfile,
     timeline,
     tz,
     now: Date.now(),
@@ -92,9 +97,9 @@ async function loadTimeline(
   request: Request,
 ): Promise<{ events: TimelineEvent[]; term: TimelineTerm | null }> {
   const term = await currentTermStrict(request);
-  const today = Date.now();
   const startMs = term ? Date.UTC(term.startDate.getUTCFullYear(), term.startDate.getUTCMonth(), term.startDate.getUTCDate()) : 0;
-  const index = term ? termWeekNumber(today, startMs) : 0;
+  const endMs = term ? Date.UTC(term.endDate.getUTCFullYear(), term.endDate.getUTCMonth(), term.endDate.getUTCDate()) : 0;
+  const index = term ? labWeekNumber(easternToday(), { startMs, endMs }) : 0;
   const [events, projects] = await Promise.all([
     loadHomeEvents({ id: userId, isAlumni: true }),
     term && index >= 1 ? loadTermProjects(userId, term.id) : null,
@@ -111,6 +116,12 @@ async function loadTimeline(
           }
         : null,
   };
+}
+
+async function loadAlumniProfile(userId: string, rawStep: string | null) {
+  const step = savedOnboardingStep(rawStep);
+  if (step !== "lab") return { step };
+  return { step, ...(await loadLabProgress(userId)) };
 }
 
 async function showsAlumniHome(userId: string, request: Request): Promise<boolean> {
@@ -174,10 +185,12 @@ async function loadTermWeek(day: string, request: Request) {
     term.startDate.getUTCMonth(),
     term.startDate.getUTCDate(),
   );
+  const end = Date.UTC(term.endDate.getUTCFullYear(), term.endDate.getUTCMonth(), term.endDate.getUTCDate());
   const [y, m, d] = day.split("-").map(Number);
-  const number = termWeekNumber(Date.UTC(y, m - 1, d), start);
-  if (number < 1) return null;
-  const first = new Date(start + (number - 1) * 7 * DAY_MS);
+  const week = labWeekOf(Date.UTC(y, m - 1, d), { startMs: start, endMs: end });
+  if (!week || week.week < 1) return null;
+  const number = week.week;
+  const first = new Date(week.startMs);
   const last = new Date(first.getTime() + 4 * DAY_MS);
   const month = (d: Date) => d.toLocaleString("en-US", { month: "short", timeZone: "UTC" });
   const dates =
@@ -198,7 +211,7 @@ const HOME_TASK_LIMIT = 6;
 export const handle = { fitViewport: true, bleedPane: true };
 
 export default function Home() {
-  const { user, greeting, week, milestoneTitle, background, tasks, birthdays, alumniHome, timeline, tz, now } =
+  const { user, greeting, week, milestoneTitle, background, tasks, birthdays, alumniHome, alumniProfile, timeline, tz, now } =
     useLoaderData<typeof loader>();
   const firstName = user.firstName || user.email.split("@")[0];
 
@@ -215,6 +228,7 @@ export default function Home() {
             </Link>
           }
         />
+        {alumniProfile && <AlumniProfileCard profile={alumniProfile} />}
         {timeline && <Timeline events={timeline.events} term={timeline.term} tz={tz} />}
       </div>
     );

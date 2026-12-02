@@ -13,6 +13,9 @@ vi.mock("~/education/lib/taskboard/actions.server", () => ({
   resultId: (r: { ok: boolean; value?: { id?: string } }) => (r.ok ? r.value?.id : undefined),
 }));
 vi.mock("~/education/components/taskboard/TaskboardPage", () => ({ TaskboardPage: () => null }));
+vi.mock("~/projects/lib/task-sprint.server", () => ({ isProductTrackingOn: vi.fn() }));
+vi.mock("~/projects/lib/education-board.server", () => ({ isCurrentTermInstructor: vi.fn() }));
+vi.mock("~/education/lib/taskboard/progress.server", () => ({ loadEducationProgress: vi.fn() }));
 
 import { requireAuth } from "~/lib/auth";
 import { getUserRoles } from "~/lib/roles";
@@ -20,6 +23,9 @@ import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { redirectDartmouthToPortal } from "~/education/lib/access.server";
 import { loadBoard } from "~/education/lib/taskboard/taskboard.server";
 import { handleTaskboardAction } from "~/education/lib/taskboard/actions.server";
+import { isProductTrackingOn } from "~/projects/lib/task-sprint.server";
+import { isCurrentTermInstructor } from "~/projects/lib/education-board.server";
+import { loadEducationProgress } from "~/education/lib/taskboard/progress.server";
 import { action, loader } from "../education.taskboard";
 
 const board = {
@@ -47,6 +53,9 @@ beforeEach(() => {
   vi.mocked(isFeatureEnabled).mockResolvedValue(true);
   vi.mocked(redirectDartmouthToPortal).mockReturnValue(null as never);
   vi.mocked(loadBoard).mockResolvedValue(board as never);
+  vi.mocked(isProductTrackingOn).mockResolvedValue(false);
+  vi.mocked(isCurrentTermInstructor).mockResolvedValue(false);
+  vi.mocked(loadEducationProgress).mockResolvedValue({ projectId: "edu", tasks: [] } as never);
 });
 
 describe("loader", () => {
@@ -91,6 +100,51 @@ describe("loader", () => {
   it("ignores an invalid week in the URL", async () => {
     const data = (await asLoader("http://localhost/education/taskboard?period=f&week=99")) as { viewed: { week: number } | null };
     expect(data.viewed?.week).not.toBe(99);
+  });
+});
+
+describe("loader with product tracking", () => {
+  beforeEach(() => {
+    vi.mocked(isProductTrackingOn).mockResolvedValue(true);
+  });
+
+  it("serves the shared board to Core", async () => {
+    const data = (await asLoader()) as { mode: string; projectId: string };
+    expect(data.mode).toBe("progress");
+    expect(data.projectId).toBe("edu");
+    expect(loadBoard).not.toHaveBeenCalled();
+  });
+
+  it("serves the shared board to current-term instructors who are not Core", async () => {
+    vi.mocked(getUserRoles).mockResolvedValue({ isCore: false } as never);
+    vi.mocked(isCurrentTermInstructor).mockResolvedValue(true);
+    expect(((await asLoader()) as { mode: string }).mode).toBe("progress");
+  });
+
+  it("sends members who are neither Core nor current-term instructors back to Education", async () => {
+    vi.mocked(getUserRoles).mockResolvedValue({ isCore: false } as never);
+    expect(location(await asLoader())).toBe("/education");
+    expect(loadEducationProgress).not.toHaveBeenCalled();
+  });
+
+  it("still honors the education-taskboard flag", async () => {
+    vi.mocked(isFeatureEnabled).mockResolvedValue(false);
+    expect(location(await asLoader())).toBe("/education");
+  });
+
+  it("falls back to the old board when the shared board has no data", async () => {
+    vi.mocked(loadEducationProgress).mockResolvedValue(null);
+    expect(((await asLoader()) as { mode: string }).mode).toBe("legacy");
+  });
+});
+
+describe("loader with product tracking off", () => {
+  it("keeps the old board, Core only", async () => {
+    expect(((await asLoader()) as { mode: string }).mode).toBe("legacy");
+    expect(loadEducationProgress).not.toHaveBeenCalled();
+    vi.mocked(getUserRoles).mockResolvedValue({ isCore: false } as never);
+    vi.mocked(isCurrentTermInstructor).mockResolvedValue(true);
+    expect(location(await asLoader())).toBe("/education");
   });
 });
 

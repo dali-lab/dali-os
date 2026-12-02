@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { prisma } from "~/lib/db.server";
-import { getActiveCoreCycleTermIds, currentTerm } from "~/lib/roles";
+import { getCoreAccessTermIds, currentTerm } from "~/lib/roles";
 import { coreCycleTermIds } from "~/lib/core-cycle.server";
 import { notifyAdminsOfPromotion } from "~/lib/promotion-notify.server";
 import {
@@ -17,7 +17,7 @@ vi.mock("~/lib/db.server", () => ({
   },
 }));
 vi.mock("~/lib/roles", () => ({
-  getActiveCoreCycleTermIds: vi.fn(),
+  getCoreAccessTermIds: vi.fn(),
   currentTerm: vi.fn(),
 }));
 vi.mock("~/lib/core-cycle.server", () => ({ coreCycleTermIds: vi.fn() }));
@@ -59,7 +59,7 @@ describe("defaultCoreReviewerIds", () => {
   afterEach(() => vi.useRealTimers());
 
   it("returns [] with no active Core cycle (and never queries users)", async () => {
-    vi.mocked(getActiveCoreCycleTermIds).mockResolvedValue([]);
+    vi.mocked(getCoreAccessTermIds).mockResolvedValue([]);
     await expect(defaultCoreReviewerIds()).resolves.toEqual([]);
     expect(mockPrisma.user.findMany).not.toHaveBeenCalled();
   });
@@ -69,7 +69,7 @@ describe("defaultCoreReviewerIds", () => {
     // is June 15 of the class year: 2027 lands inside; 2026/2028 don't.
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-08-14T12:00:00Z"));
-    vi.mocked(getActiveCoreCycleTermIds).mockResolvedValue(["term-1"]);
+    vi.mocked(getCoreAccessTermIds).mockResolvedValue(["term-1"]);
     mockPrisma.user.findMany.mockResolvedValue([
       { id: "already-grad", classYear: 2026 },
       { id: "senior", classYear: 2027 },

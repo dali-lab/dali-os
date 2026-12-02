@@ -152,7 +152,9 @@ export async function loader({ request }: Route.LoaderArgs) {
       // githubTeamSlug pre-fills the Finalize modal's editable GitHub field.
       select: PROJECT_COLUMN_SELECT,
     }),
-    cachedDomains().then((rows) => rows.map(({ id, displayName }) => ({ id, displayName }))),
+    cachedDomains().then((rows) =>
+      rows.filter((d) => !d.isSystem).map(({ id, displayName }) => ({ id, displayName })),
+    ),
     // Read only to union in projects being staffed this term that have no
     // ProjectTerm row (see stagedProjectIds) — the board shows what is assigned,
     // not what was asked for.

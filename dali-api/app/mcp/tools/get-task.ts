@@ -1,10 +1,13 @@
 // MCP `get_task` — full drill-down on a single task: description, checklist,
 // comment thread, assignees, GitHub mirror, linked project files. The list
 // tools/resources intentionally return summary rows; this is the detail read.
-// Read access is any authenticated member (mirrors get_project).
+// Read access is any authenticated member, except tasks on a hidden board
+// (the Core board), which only Core members can read.
 
 import { prisma } from "~/lib/db.server";
 import { fullName } from "~/lib/display";
+import { requireBoardRead } from "./access";
+import { isoDay, loadBoardGrid, sprintByStart } from "./_board-sprints";
 import { keysetPage, keysetWindow, pageProps, type PageArgs } from "../pagination";
 
 const COMMENT_PAGE_LIMITS = { defaultLimit: 50, maxLimit: 200 };
@@ -12,7 +15,7 @@ const COMMENT_PAGE_LIMITS = { defaultLimit: 50, maxLimit: 200 };
 export const GET_TASK_TOOL = {
   name: "get_task",
   description:
-    "Get a task's full detail: description, checklist, comments, assignees, GitHub link, linked files. Read-only. Comments are the newest page, shown oldest first, with commentCount as the total. When commentsPage.hasMore is true, pass commentsPage.nextCursor as cursor (with the same limit) to read the next older comments.",
+    "Get a task's full detail: description, checklist, comments, assignees, GitHub link, linked files, and its sprint fields (sprintStartsOn, sprintNumber, carryCount, completedAt, dueAtDefault, offeringId). Core board tasks are readable by Core members only. Read-only. Comments are the newest page, shown oldest first, with commentCount as the total. When commentsPage.hasMore is true, pass commentsPage.nextCursor as cursor (with the same limit) to read the next older comments.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -38,7 +41,7 @@ export class GetTaskError extends Error {
   }
 }
 
-export async function runGetTask(_callerId: string, input: Input) {
+export async function runGetTask(callerId: string, input: Input) {
   const window = keysetWindow(input, COMMENT_PAGE_LIMITS, [
     { field: "createdAt", direction: "desc", type: "date" },
   ]);
@@ -51,6 +54,13 @@ export async function runGetTask(_callerId: string, input: Input) {
       status: true,
       priority: true,
       dueAt: true,
+      startsAt: true,
+      storyId: true,
+      sprintStartsOn: true,
+      carryCount: true,
+      completedAt: true,
+      dueAtDefault: true,
+      offeringId: true,
       archivedAt: true,
       checklist: true,
       githubRepo: true,
@@ -58,7 +68,7 @@ export async function runGetTask(_callerId: string, input: Input) {
       githubIssueUrl: true,
       createdAt: true,
       updatedAt: true,
-      project: { select: { id: true, name: true } },
+      project: { select: { id: true, name: true, kind: true } },
       epic: { select: { id: true, title: true } },
       domain: { select: { name: true } },
       createdBy: { select: { id: true, firstName: true, lastName: true } },
@@ -81,6 +91,12 @@ export async function runGetTask(_callerId: string, input: Input) {
     },
   });
   if (!task) throw new GetTaskError(`Task ${input.taskId} not found`, 404);
+  await requireBoardRead(callerId, task.project.kind);
+  if (task.project.kind === "AlumniOutreach") {
+    throw new GetTaskError("Alumni outreach cards are not read with the task tools", 400);
+  }
+  const grid = task.sprintStartsOn ? await loadBoardGrid(task.project.id) : null;
+  const sprint = grid ? sprintByStart(grid, task.sprintStartsOn) : null;
   const { rows: newestComments, page: commentsPage } = keysetPage(
     task.comments,
     window,
@@ -94,9 +110,17 @@ export async function runGetTask(_callerId: string, input: Input) {
     status: task.status,
     priority: task.priority,
     dueAt: task.dueAt?.toISOString() ?? null,
+    startsAt: task.startsAt?.toISOString() ?? null,
+    storyId: task.storyId ?? null,
+    sprintStartsOn: isoDay(task.sprintStartsOn),
+    sprintNumber: sprint?.number ?? null,
+    carryCount: task.carryCount ?? 0,
+    completedAt: task.completedAt?.toISOString() ?? null,
+    dueAtDefault: task.dueAtDefault ?? false,
+    offeringId: task.offeringId ?? null,
     archivedAt: task.archivedAt?.toISOString() ?? null,
     checklist: task.checklist ?? [],
-    project: task.project,
+    project: { id: task.project.id, name: task.project.name },
     epic: task.epic,
     domainName: task.domain?.name ?? null,
     assignees: task.assignees.map((a) => ({ id: a.user.id, name: fullName(a.user) })),

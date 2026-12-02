@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("~/lib/db.server", () => ({ prisma: { activity: { findMany: vi.fn() } } }));
 vi.mock("~/lib/roles", () => ({
-  getActiveCoreCycleTermIds: vi.fn(),
+  getCoreAccessTermIds: vi.fn(),
   getAdminUserIdsFromEnv: () => [],
 }));
 vi.mock("~/lib/groups.server", () => ({ resolveGroupMembers: vi.fn() }));

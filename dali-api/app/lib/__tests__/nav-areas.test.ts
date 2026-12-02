@@ -781,6 +781,33 @@ describe("paperwork flag", () => {
   });
 });
 
+describe("alumni tab", () => {
+  const coreArea = (flags: Parameters<typeof areasFor>[0]) => areasFor(flags).find((a) => a.key === "core")!;
+  const hrefs = (flags: Parameters<typeof areasFor>[0], roles: RoleFlags) =>
+    visibleSubtabs(coreArea(flags), roles).map((t) => t.href);
+
+  it("is hidden while the flag is off, even for Core", () => {
+    expect(hrefs({}, CORE)).not.toContain("/core/alumni");
+  });
+
+  it("sits right after Partners for Core once the flag is on", () => {
+    const all = hrefs({ "alumni-outreach": true }, CORE);
+    expect(all[all.indexOf("/core/partners") + 1]).toBe("/core/alumni");
+  });
+
+  it("is labelled Alumni", () => {
+    expect(coreArea({ "alumni-outreach": true }).subtabs.find((t) => t.href === "/core/alumni")?.label).toBe("Alumni");
+  });
+
+  it("never shows in the Core area to a member who is not Core", () => {
+    expect(visibleAreas(NOBODY, { "alumni-outreach": true }).map((a) => a.key)).not.toContain("core");
+  });
+
+  it("lights up on its own path", () => {
+    expect(areaForPath("/core/alumni", { "alumni-outreach": true })?.key).toBe("core");
+  });
+});
+
 describe("education taskboard tab", () => {
   const tabsFor = (flags: Parameters<typeof areasFor>[0], roles: RoleFlags) =>
     visibleSubtabs(areasFor(flags).find((a) => a.key === "education")!, roles).map((t) => t.href);
@@ -797,7 +824,39 @@ describe("education taskboard tab", () => {
     expect(tabsFor({ "education-taskboard": true }, NOBODY)).not.toContain("/education/taskboard");
   });
 
+  it("shows to instructors only while product tracking is on", () => {
+    const instructor = { ...NOBODY, isInstructor: true };
+    expect(tabsFor({ "education-taskboard": true }, instructor)).not.toContain("/education/taskboard");
+    expect(tabsFor({ "education-taskboard": true, "product-tracking": true }, instructor)).toContain("/education/taskboard");
+    expect(tabsFor({ "education-taskboard": true, "product-tracking": true }, NOBODY)).not.toContain("/education/taskboard");
+    expect(tabsFor({ "education-taskboard": true, "product-tracking": true }, CORE)).toContain("/education/taskboard");
+  });
+
+  it("stays hidden from instructors when the board flag is off", () => {
+    expect(tabsFor({ "product-tracking": true }, { ...NOBODY, isInstructor: true })).not.toContain("/education/taskboard");
+  });
+
   it("leaves the existing education tabs alone", () => {
     expect(tabsFor({}, CORE)).toEqual(["/education", "/education/offerings", "/education/compliance"]);
+  });
+});
+
+describe("Expense review", () => {
+  const coreHrefs = (flags: object) =>
+    visibleSubtabs(visibleAreas(CORE, flags).find((a) => a.key === "core")!, CORE).map((t) => t.href);
+
+  it("sits after Partners in Core while expenses are on", () => {
+    const hrefs = coreHrefs({ expenses: true });
+    expect(hrefs.indexOf("/core/expenses")).toBe(hrefs.indexOf("/core/partners") + 1);
+  });
+
+  it("is hidden while expenses are off", () => {
+    expect(coreHrefs({})).not.toContain("/core/expenses");
+  });
+
+  it("lights up in Core, not under Paperwork", () => {
+    const flags = { expenses: true, paperwork: true };
+    expect(areaForPath("/core/expenses", flags, CORE)?.key).toBe("core");
+    expect(activeSubtabHref(visibleAreas(CORE, flags).find((a) => a.key === "core")!, "/core/expenses?tab=cards")).toBe("/core/expenses");
   });
 });

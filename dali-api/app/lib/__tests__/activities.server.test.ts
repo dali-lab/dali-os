@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { prismaMock, resolveGroupMembers, getActiveCoreCycleTermIds, adminEnv, mech } = vi.hoisted(() => {
+const { prismaMock, resolveGroupMembers, getCoreAccessTermIds, adminEnv, mech } = vi.hoisted(() => {
   const model = () => ({
     findMany: vi.fn(), findUnique: vi.fn(), create: vi.fn(), update: vi.fn(),
     delete: vi.fn(), deleteMany: vi.fn(), upsert: vi.fn(),
@@ -21,7 +21,7 @@ const { prismaMock, resolveGroupMembers, getActiveCoreCycleTermIds, adminEnv, me
   return {
     prismaMock,
     resolveGroupMembers: vi.fn(),
-    getActiveCoreCycleTermIds: vi.fn(),
+    getCoreAccessTermIds: vi.fn(),
     adminEnv: vi.fn(),
     mech: { current: null as null | Record<string, unknown> },
   };
@@ -29,7 +29,7 @@ const { prismaMock, resolveGroupMembers, getActiveCoreCycleTermIds, adminEnv, me
 
 vi.mock("~/lib/db.server", () => ({ prisma: prismaMock }));
 vi.mock("~/lib/roles", () => ({
-  getActiveCoreCycleTermIds,
+  getCoreAccessTermIds,
   getAdminUserIdsFromEnv: adminEnv,
 }));
 vi.mock("~/lib/groups.server", () => ({ resolveGroupMembers }));
@@ -69,7 +69,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   mech.current = null;
   adminEnv.mockReturnValue([]);
-  getActiveCoreCycleTermIds.mockResolvedValue([]);
+  getCoreAccessTermIds.mockResolvedValue([]);
   resolveGroupMembers.mockResolvedValue([]);
   prismaMock.activityParticipant.findUnique.mockResolvedValue(null);
   prismaMock.activityParticipant.findMany.mockResolvedValue([]);
@@ -168,7 +168,7 @@ describe("resolveActivityRoster", () => {
     });
 
     it("isCore adds assignments in the active cycle terms, and skips the query with no active cycle", async () => {
-      getActiveCoreCycleTermIds.mockResolvedValue(["t1"]);
+      getCoreAccessTermIds.mockResolvedValue(["t1"]);
       prismaMock.coreAssignment.findMany.mockResolvedValue([{ userId: "core1" }]);
       expect(await idsFor(["isCore"])).toEqual(["admin1", "core1", "staff1"]);
       expect(prismaMock.coreAssignment.findMany).toHaveBeenCalledWith({
@@ -176,7 +176,7 @@ describe("resolveActivityRoster", () => {
         select: { userId: true },
       });
       prismaMock.coreAssignment.findMany.mockClear();
-      getActiveCoreCycleTermIds.mockResolvedValue([]);
+      getCoreAccessTermIds.mockResolvedValue([]);
       expect(await idsFor(["isCore"])).toEqual(["admin1", "staff1"]);
       expect(prismaMock.coreAssignment.findMany).not.toHaveBeenCalled();
     });

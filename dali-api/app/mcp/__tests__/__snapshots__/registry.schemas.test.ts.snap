@@ -528,7 +528,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "list_my_tasks",
-  "description": "List project tasks the authenticated DALI OS member is assigned to. Defaults to open work (excludes Done and Cancelled). Filter by status or projectId. Pass page.nextCursor as cursor to read the next page until page.hasMore is false.",
+  "description": "List project tasks the authenticated DALI OS member is assigned to. Defaults to open work (excludes Done and Cancelled). Each task carries its sprint fields (sprintStartsOn, carryCount, completedAt, dueAtDefault, offeringId). Excludes archived tasks and archived projects. Filter by status or projectId. Pass page.nextCursor as cursor to read the next page until page.hasMore is false.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -570,7 +570,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "get_task",
-  "description": "Get a task's full detail: description, checklist, comments, assignees, GitHub link, linked files. Read-only. Comments are the newest page, shown oldest first, with commentCount as the total. When commentsPage.hasMore is true, pass commentsPage.nextCursor as cursor (with the same limit) to read the next older comments.",
+  "description": "Get a task's full detail: description, checklist, comments, assignees, GitHub link, linked files, and its sprint fields (sprintStartsOn, sprintNumber, carryCount, completedAt, dueAtDefault, offeringId). Core board tasks are readable by Core members only. Read-only. Comments are the newest page, shown oldest first, with commentCount as the total. When commentsPage.hasMore is true, pass commentsPage.nextCursor as cursor (with the same limit) to read the next older comments.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -685,7 +685,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "list_sprints",
-  "description": "List a project's sprints. Sprints are fixed one-week bands anchored to each term the project runs (Sprint 1..N per term); a task belongs to a sprint by its dates rather than an assignment. Read-only.",
+  "description": "List a board's sprints. Each board sets when its week starts (Monday, a chosen weekday, the day after a recurring meeting, or None), so sprints are real date ranges that can differ in length: number, startsOn, endsOn (inclusive), dueDefault (the default deadline for tasks planned in it), phase, current (false for every sprint between terms), and task counts (taskCount, doneCount, carriedCount). A task is planned in a sprint through its sprintStartsOn. Boards with anchor None have no sprints and return an empty list with a note. Also returns labWeeks per term (the lab-wide Monday weeks). Pass the project id of the Core board to read Core's sprints (Core members only). Read-only.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -703,7 +703,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "list_epics",
-  "description": "List a project's epics with their user stories. Ordered by position. Pass page.nextCursor as cursor to read the next page of epics until page.hasMore is false. Each epic carries all of its stories.",
+  "description": "List a project's epics with their user stories. Ordered by position. Each epic and story carries status (the effective status: the pinned statusOverride if set, else computedStatus rolled up from its tasks), computedStatus and statusOverride. The status filter matches the effective status. Stories also carry their checklist and commentCount. Pass page.nextCursor as cursor to read the next page of epics until page.hasMore is false. Each epic carries all of its stories.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -717,13 +717,14 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
           "type": "string",
           "enum": [
             "Backlog",
-            "Open",
+            "Todo",
             "InProgress",
+            "InReview",
             "Done",
             "Cancelled"
           ]
         },
-        "maxItems": 5
+        "maxItems": 6
       },
       "limit": {
         "type": "integer",
@@ -3054,7 +3055,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "list_comments",
-  "description": "List comment threads on a document (Page), project file, or page-doc FAQ. Pages by root comment, oldest first, and each root is followed by all of its replies. limit counts root comments. Pass page.nextCursor as cursor to read the next page until page.hasMore is false. Permissions: docs require view access; files require Core or project membership; page-docs require lab membership.",
+  "description": "List comment threads on a document (Page), project file, or page-doc FAQ. With targetType story, lists a user story's comments (flat, oldest first; same read access as the story's board). Pages by root comment, oldest first, and each root is followed by all of its replies. limit counts root comments. Pass page.nextCursor as cursor to read the next page until page.hasMore is false. Permissions: docs require view access; files require Core or project membership; page-docs require lab membership.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -3063,9 +3064,10 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
         "enum": [
           "doc",
           "file",
-          "pagedoc"
+          "pagedoc",
+          "story"
         ],
-        "description": "The kind of target: 'doc' (Page), 'file' (ProjectFile), or 'pagedoc' (page-doc FAQ)."
+        "description": "The kind of target: 'doc' (Page), 'file' (ProjectFile), 'pagedoc' (page-doc FAQ), or 'story' (UserStory)."
       },
       "targetId": {
         "type": "string",
@@ -6636,7 +6638,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "get_form",
-  "description": "Read a form's definition. Pass exactly one of formId or token. formId needs edit access and returns everything an editor sees: settings, the window, audience, the draft, and every version with its questions, for example before a save_version, which replaces the whole question list. token is audience-gated like submit_form and returns the latest published version as a respondent sees it: versionId, questions with their keys, and live options for reference questions. Use that to build a submit_form call.",
+  "description": "Read a form's definition. Pass exactly one of formId or token. formId needs edit access and returns everything an editor sees: settings, the window, audience, the draft, every version with its questions, and usedBy (the features using the form, such as a staffing round's slot, with termCode and slot for manage_staffing), for example before a save_version, which replaces the whole question list. token is audience-gated like submit_form and returns the latest published version as a respondent sees it: versionId, questions with their keys, and live options for reference questions. Use that to build a submit_form call.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -7835,6 +7837,68 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
   "requiredScope": "mcp:admin"
 }
 {
+  "name": "list_board_tasks",
+  "description": "List the tasks on the Core or Education taskboard. Core: Core members only. Education: current-term instructors and Core. Defaults to open work (Backlog, Todo, InProgress, InReview); pass status to include Done or Cancelled. Filter by ownerUserId (assignee), offeringId (the Education offering a task is linked to) and dueBefore (YYYY-MM-DD, inclusive). Soonest deadline first. Excludes archived tasks. Pass page.nextCursor as cursor to read the next page until page.hasMore is false. Read-only.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "board": {
+        "type": "string",
+        "enum": [
+          "core",
+          "education"
+        ],
+        "description": "Which taskboard to read."
+      },
+      "status": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "enum": [
+            "Backlog",
+            "Todo",
+            "InProgress",
+            "InReview",
+            "Done",
+            "Cancelled"
+          ]
+        },
+        "maxItems": 6,
+        "description": "Restrict to these statuses. Default is the open ones."
+      },
+      "ownerUserId": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Only tasks assigned to this user."
+      },
+      "offeringId": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Only tasks linked to this Education offering."
+      },
+      "dueBefore": {
+        "type": "string",
+        "description": "Only tasks due on or before this day (YYYY-MM-DD)."
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100,
+        "description": "Page size (default 50, max 100)."
+      },
+      "cursor": {
+        "type": "string",
+        "description": "Pass page.nextCursor from the previous response to get the next page."
+      }
+    },
+    "required": [
+      "board"
+    ],
+    "additionalProperties": false
+  },
+  "requiredScope": "mcp:read"
+}
+{
   "name": "list_project_chart_strings",
   "description": "Read a project's payroll chart strings for one term or all terms, including superseded history. Returns both the project's own entries and the effective string per term — what payroll charges — which may be inherited from the lab-wide default, or be the lab's built-in projects GL when no default is recorded. Core-only; chart strings are deliberately absent from \`get_project (include settings)\`.",
   "inputSchema": {
@@ -8009,7 +8073,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "manage_staffing",
-  "description": "Manage staffing. Actions: assign (propose a member's placement on a project; Proposed rows only, Confirmed/Declined stay as the audit trail), set_eligibility (a member's level ceiling in a domain), set_mentor_role (mark a user as mentor/non-mentor), add_external_mentor / remove_external_mentor (external mentor entries on a project), add_board_member / remove_board_member (who appears on the board). Staffing managers only.",
+  "description": "Manage staffing. Actions: assign (propose a member's placement on a project; Proposed rows only, Confirmed/Declined stay as the audit trail), set_eligibility (a member's level ceiling in a domain), set_mentor_role (mark a user as mentor/non-mentor), add_external_mentor / remove_external_mentor (external mentor entries on a project), add_board_member / remove_board_member (who appears on the board), set_slot_form (connect a form to a round's Intent to Work, Project Bids or Level Up slot, or disconnect it), set_slot_published (open or close a slot's form; Forms can't publish a form staffing manages), set_slot_gate (lock the app to a slot's form for an audience). get_form's usedBy shows which rounds and slots a form is connected to. Staffing managers only.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -8022,13 +8086,55 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
           "add_external_mentor",
           "remove_external_mentor",
           "add_board_member",
-          "remove_board_member"
+          "remove_board_member",
+          "set_slot_form",
+          "set_slot_published",
+          "set_slot_gate"
         ]
       },
       "cycleId": {
         "type": "string",
         "minLength": 1,
-        "description": "StaffingCycle.id. Every action except set_eligibility."
+        "description": "StaffingCycle.id. Every action except set_eligibility; the set_slot_* actions take this or termCode."
+      },
+      "termCode": {
+        "type": "string",
+        "minLength": 1,
+        "description": "set_slot_*: the round's term code, like 26F, in place of cycleId."
+      },
+      "slot": {
+        "type": "string",
+        "enum": [
+          "intent-to-work",
+          "project-bids",
+          "level-up"
+        ],
+        "description": "set_slot_*: which staffing form slot."
+      },
+      "formId": {
+        "type": "string",
+        "description": "set_slot_form: the Form.id to connect, or an empty string to disconnect the slot."
+      },
+      "allowMove": {
+        "type": "boolean",
+        "description": "set_slot_form: confirm taking the form off the round that holds it now. Without it, a form already collecting elsewhere is refused."
+      },
+      "published": {
+        "type": "boolean",
+        "description": "set_slot_published: true opens the form, false closes it."
+      },
+      "gateAudience": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "enum": [
+          "NewMembers",
+          "Members",
+          "Mentors",
+          null
+        ],
+        "description": "set_slot_gate: who must fill the form before using the app, or null to turn the lock off."
       },
       "userId": {
         "type": "string",
@@ -8382,7 +8488,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "manage_epic",
-  "description": "Manage project epics. Pass \`action\` to select the operation:\\n- \`create\`: create an epic. Requires: projectId, title.\\n- \`update\`: edit an epic's fields (title, description, status, dates, target term). Requires: epicId.\\n- \`delete\`: delete an epic; sprints and tasks have their epicId nulled. Requires: epicId.\\n- \`provision_description_doc\`: get (creating if needed) the collab doc ID for the epic's rich description, seeded from its plain-text description when empty. Returns { descriptionDocId }. Requires: epicId.",
+  "description": "Manage project epics. Pass \`action\` to select the operation:\\n- \`create\`: create an epic. Requires: projectId, title. Optional statusOverride.\\n- \`update\`: edit an epic's title, description, dates or statusOverride. Requires: epicId. An epic's status is computed from its stories and loose tasks (returned as status, with computedStatus and statusOverride); set statusOverride to pin it, null to follow the tasks again. The legacy status field no longer changes what is shown.\\n- \`delete\`: delete an epic and all of its stories; their tasks stay but lose the epic and story link. Requires: epicId.\\n- \`provision_description_doc\`: get (creating if needed) the collab doc ID for the epic's rich description, seeded from its plain-text description when empty. Returns { descriptionDocId }. Requires: epicId.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -8417,7 +8523,24 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
           "InProgress",
           "Done",
           "Cancelled"
-        ]
+        ],
+        "description": "Legacy status column, kept for the old board. The displayed status is computed from the epic's tasks; use statusOverride to pin it."
+      },
+      "statusOverride": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "enum": [
+          "Backlog",
+          "Todo",
+          "InProgress",
+          "InReview",
+          "Done",
+          "Cancelled",
+          null
+        ],
+        "description": "Pin the displayed status to a task status (Backlog, Todo, InProgress, InReview, Done, Cancelled). Null clears the pin so the status follows the tasks again."
       },
       "startsAt": {
         "type": "string",
@@ -8441,7 +8564,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "manage_story",
-  "description": "Manage user stories under epics. Pass \`action\` to select the operation:\\n- \`create\`: create a user story. Requires: epicId, title.\\n- \`update\`: edit a story's title, notes, or status. Requires: storyId.\\n- \`delete\`: delete a user story. Requires: storyId.",
+  "description": "Manage user stories under epics. Pass \`action\` to select the operation:\\n- \`create\`: create a user story. Requires: epicId, title. Optional statusOverride.\\n- \`update\`: edit a story's title, notes, dates, priority, PRD fields, dependencies or statusOverride. Requires: storyId. A story's status is computed from its tasks (returned as status, with computedStatus and statusOverride); set statusOverride to pin it, null to follow the tasks again. The legacy status field no longer changes what is shown.\\n- \`set_checklist\`: replace the story's checklist. Requires: storyId, items (empty array clears).\\n- \`comment\`: add a comment to the story. Requires: storyId, body. Read comments with list_comments (targetType story).\\n- \`delete\`: delete a user story; its tasks stay and lose the story link. Requires: storyId.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -8450,7 +8573,9 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
         "enum": [
           "create",
           "update",
-          "delete"
+          "delete",
+          "set_checklist",
+          "comment"
         ],
         "description": "Operation to perform."
       },
@@ -8473,7 +8598,24 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
           "Todo",
           "InProgress",
           "Done"
-        ]
+        ],
+        "description": "Legacy status column, kept for the old board. The displayed status is computed from the story's tasks; use statusOverride to pin it."
+      },
+      "statusOverride": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "enum": [
+          "Backlog",
+          "Todo",
+          "InProgress",
+          "InReview",
+          "Done",
+          "Cancelled",
+          null
+        ],
+        "description": "Pin the displayed status to a task status (Backlog, Todo, InProgress, InReview, Done, Cancelled). Null clears the pin so the status follows the tasks again."
       },
       "storyId": {
         "type": "string",
@@ -8516,6 +8658,34 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
           "type": "string"
         },
         "description": "Full replacement set of story ids this story depends on (waits for). Omit to leave unchanged; empty array clears all dependencies."
+      },
+      "items": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            },
+            "done": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "additionalProperties": false
+        },
+        "maxItems": 100,
+        "description": "set_checklist: the whole checklist."
+      },
+      "body": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 10000,
+        "description": "comment: the comment text."
       }
     },
     "required": [
@@ -8836,7 +9006,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "manage_task",
-  "description": "Create and edit project or Core tasks. Pass \`action\`:\\n- \`create\`: file a task at the end of its column. Requires title, plus projectId unless core is true. With no status and no dueAt it goes to Backlog. Optional mirrorToGithubRepo (one of the project's repoUrls) mirrors it to a GitHub issue.\\n- \`update\`: edit title, description, priority, startsAt, dueAt, epicId, storyId, domainId, assigneeUserIds. Requires taskId. Omit a field to keep it; empty string clears it. A task's sprint follows its dates. A story pins its epic.\\n- \`set_status\`: move a task to another column, e.g. Done. Requires taskId, status. Assignees can do this too.\\n- \`set_checklist\`: replace the whole checklist. Requires taskId, items (empty array clears). Assignees can do this too.\\n- \`delete\`: hard-delete a task with its assignees and comments. Requires taskId. Prefer status Cancelled to keep history.\\n- \`link_github\`: mirror a task to a new GitHub issue. Requires taskId, repo (one of the project's repoUrls).\\n- \`unlink_github\`: stop mirroring; the GitHub issue stays. Requires taskId.\\n- \`comment\`: add a comment. Requires taskId, body. Assignees can do this too.\\n- \`link_file\`: attach a project file to the task (idempotent). Requires taskId, fileId.\\n- \`unlink_file\`: detach the file; the file itself stays. Requires taskId, fileId.\\nEverything except set_status, set_checklist and comment needs Core or project-member access.",
+  "description": "Create and edit project or Core tasks. Pass \`action\`:\\n- \`create\`: file a task at the end of its column. Requires title, plus projectId unless board is set. With no status, no dueAt and no sprint it goes to Backlog. Outside Backlog it is planned in sprintStartsOn (or sprintNumber), else the sprint containing its dueAt, else the board's current sprint; with no dueAt it gets that sprint's default deadline (dueAtDefault true). Optional offeringId and mirrorToGithubRepo (one of the project's repoUrls).\\n- \`update\`: edit title, description, priority, startsAt, dueAt, epicId, storyId, domainId, offeringId, assigneeUserIds, or move it with sprintStartsOn (YYYY-MM-DD from list_sprints) or sprintNumber; empty sprintStartsOn sends it to Backlog. Requires taskId. Omit a field to keep it; empty string clears it. A default deadline moves with the task's sprint; a dueAt you set stays. A story pins its epic.\\n- \`set_status\`: move a task to another column, e.g. Done. Requires taskId, status. Assignees can do this too. With product tracking on, moving an unassigned task to InProgress assigns the caller (autoAssigned in the result).\\n- \`set_checklist\`: replace the whole checklist. Requires taskId, items (empty array clears). Assignees can do this too.\\n- \`delete\`: hard-delete a task with its assignees and comments. Requires taskId. Prefer status Cancelled to keep history.\\n- \`link_github\`: mirror a task to a new GitHub issue. Requires taskId, repo (one of the project's repoUrls).\\n- \`unlink_github\`: stop mirroring; the GitHub issue stays. Requires taskId.\\n- \`comment\`: add a comment. Requires taskId, body. Assignees can do this too.\\n- \`link_file\`: attach a project file to the task (idempotent). Requires taskId, fileId.\\n- \`unlink_file\`: detach the file; the file itself stays. Requires taskId, fileId.\\nEverything except set_status, set_checklist and comment needs Core or project-member access.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -8859,11 +9029,15 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
       "projectId": {
         "type": "string",
         "minLength": 1,
-        "description": "Required unless \`core\` is true."
+        "description": "Required unless \`board\` is set."
       },
-      "core": {
-        "type": "boolean",
-        "description": "Set true to file the task on the Core taskboard instead of a project. Core members only; projectId is ignored."
+      "board": {
+        "type": "string",
+        "enum": [
+          "core",
+          "education"
+        ],
+        "description": "File the task on the Core taskboard (Core members only) or the Education taskboard (current-term instructors and Core) instead of a project. projectId is ignored."
       },
       "title": {
         "type": "string",
@@ -8914,6 +9088,19 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
       "dueAt": {
         "type": "string",
         "description": "ISO timestamp. Empty string clears."
+      },
+      "sprintStartsOn": {
+        "type": "string",
+        "description": "Move the task to the board's sprint that starts on this date (YYYY-MM-DD, from list_sprints). Empty string = Backlog (no sprint). A default deadline moves with the task; a deadline you set yourself stays."
+      },
+      "sprintNumber": {
+        "type": "integer",
+        "minimum": 0,
+        "description": "Alternative to sprintStartsOn: the sprint number within the board's current term."
+      },
+      "offeringId": {
+        "type": "string",
+        "description": "EducationOffering this task belongs to. Empty string = none."
       },
       "assigneeUserIds": {
         "type": "array",
@@ -10830,6 +11017,267 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
       "accountId",
       "to",
       "body"
+    ],
+    "additionalProperties": false
+  },
+  "requiredScope": "mcp:write"
+}
+{
+  "name": "list_my_booking_links",
+  "description": "List the booking links the signed-in member owns: title, URL, kind, lengths, whether each is listed or paused, and how many bookings are coming up. Other members' links are never returned.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "requiredScope": "mcp:read"
+}
+{
+  "name": "list_alumni_roster",
+  "description": "List alumni and how far each has got onto DALI OS. Core only. Each row has name, classYear, stage (notInvited, invited, linkExpired, signedIn, onboarded), the latest invite's batch, sent, used and expiry dates, and lastSignIn. Filter by stage, classYear or invite batch. stageCounts covers the whole roster. Email addresses are left out unless includeEmails is true.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "stage": {
+        "type": "string",
+        "enum": [
+          "notInvited",
+          "invited",
+          "linkExpired",
+          "signedIn",
+          "onboarded"
+        ]
+      },
+      "classYear": {
+        "type": "integer",
+        "minimum": 1900,
+        "maximum": 2200
+      },
+      "batch": {
+        "type": "string",
+        "minLength": 1
+      },
+      "includeEmails": {
+        "type": "boolean",
+        "description": "Add each alum's contact address. Default false."
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 500,
+        "description": "Page size (default 100, max 500)."
+      },
+      "cursor": {
+        "type": "string",
+        "description": "Pass page.nextCursor from the previous response to get the next page."
+      }
+    },
+    "additionalProperties": false
+  },
+  "requiredScope": "mcp:read"
+}
+{
+  "name": "list_outreach_alumni",
+  "description": "List alumni outreach cards (one alum on one role of an initiative). Core only. Each card has id, alum (id, name, classYear), initiative, role, status (Not asked, Asked, Replied, Confirmed, Declined), owner, lastContactedAt and daysSinceEmail. Filter by initiativeId, status, ownerId or alumId. Archived cards are left out unless includeArchived is true. Email addresses are never returned.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "initiativeId": {
+        "type": "string",
+        "minLength": 1
+      },
+      "status": {
+        "type": "string",
+        "enum": [
+          "not_asked",
+          "asked",
+          "replied",
+          "confirmed",
+          "declined"
+        ]
+      },
+      "ownerId": {
+        "type": "string",
+        "minLength": 1
+      },
+      "alumId": {
+        "type": "string",
+        "minLength": 1
+      },
+      "includeArchived": {
+        "type": "boolean",
+        "description": "Add archived cards. Default false."
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 500,
+        "description": "Page size (default 100, max 500)."
+      },
+      "cursor": {
+        "type": "string",
+        "description": "Pass page.nextCursor from the previous response to get the next page."
+      }
+    },
+    "additionalProperties": false
+  },
+  "requiredScope": "mcp:read"
+}
+{
+  "name": "manage_outreach_alum",
+  "description": "Add alumni to outreach roles and track them. Core only. No email is sent. Pass \`action\`:\\n- \`create\`: add an alum to a role as a Not asked card. Requires alumId, roleId (from manage_alumni_initiative list). ownerId defaults to the caller; pass null for no owner. Fails when the alum already has an open card for the role.\\n- \`set_status\`: move a card to not_asked, asked, replied, confirmed or declined. Requires cardId, status. Moving to asked assigns the caller when the card has no owner.\\n- \`set_owner\`: set the card's owner. Requires cardId and ownerId (a user id, or null to clear).\\n- \`add_note\`: add a note to the card's activity. Requires cardId, body.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "action": {
+        "type": "string",
+        "enum": [
+          "create",
+          "set_status",
+          "set_owner",
+          "add_note"
+        ]
+      },
+      "alumId": {
+        "type": "string",
+        "minLength": 1,
+        "description": "create: the alum's user id."
+      },
+      "roleId": {
+        "type": "string",
+        "minLength": 1,
+        "description": "create: the role (UserStory) id."
+      },
+      "cardId": {
+        "type": "string",
+        "minLength": 1,
+        "description": "set_status, set_owner, add_note: the outreach card id."
+      },
+      "status": {
+        "type": "string",
+        "enum": [
+          "not_asked",
+          "asked",
+          "replied",
+          "confirmed",
+          "declined"
+        ]
+      },
+      "ownerId": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "minLength": 1,
+        "description": "create, set_owner: the Core owner's user id, or null."
+      },
+      "body": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 10000,
+        "description": "add_note: the note text."
+      }
+    },
+    "required": [
+      "action"
+    ],
+    "additionalProperties": false
+  },
+  "requiredScope": "mcp:write"
+}
+{
+  "name": "manage_alumni_initiative",
+  "description": "Read and edit alumni outreach initiatives and their roles. Core only. Pass \`action\`:\\n- \`list\`: every initiative with dates, owner, linked event or meeting, and roles. Each role has slots, filled (Confirmed cards) and openSlots.\\n- \`create\`: Requires title. Optional startsAt, endsAt (ISO dates), ownerId, communityEventId or scheduledMeetingId (not both), and roles [{title, slots}]. A role with no slots counts as 1.\\n- \`update\`: Requires initiativeId and title. Fields you omit are cleared, so send the whole initiative, with every role you want to keep and its id. A role left out is removed only when it has no cards.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "action": {
+        "type": "string",
+        "enum": [
+          "list",
+          "create",
+          "update"
+        ]
+      },
+      "initiativeId": {
+        "type": "string",
+        "minLength": 1,
+        "description": "update: the initiative to edit."
+      },
+      "title": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 120
+      },
+      "startsAt": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "ISO date or datetime."
+      },
+      "endsAt": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "ISO date or datetime."
+      },
+      "ownerId": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "minLength": 1
+      },
+      "communityEventId": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "minLength": 1
+      },
+      "scheduledMeetingId": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "minLength": 1
+      },
+      "roles": {
+        "type": "array",
+        "maxItems": 30,
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "description": "An existing role's id, to rename or resize it."
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "slots": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 1,
+              "maximum": 500
+            }
+          },
+          "required": [
+            "title"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "required": [
+      "action"
     ],
     "additionalProperties": false
   },

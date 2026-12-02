@@ -11,14 +11,15 @@ const BOARD_META_TEXT = "text-xs";
 
 export function BoardCard({
   accentEdge,
+  selected = false,
   dragHandleProps = {},
   isDragging,
   onOpen,
   testId,
   children,
 }: {
-  // CSS colour value for the left border (see status-accent.ts).
-  accentEdge: string;
+  accentEdge?: string;
+  selected?: boolean;
   dragHandleProps?: Record<string, unknown>;
   isDragging: boolean;
   onOpen: () => void;
@@ -29,9 +30,12 @@ export function BoardCard({
     <div
       {...dragHandleProps}
       data-testid={testId}
-      style={{ borderLeftColor: accentEdge }}
+      data-selected={selected || undefined}
+      style={selected ? { borderColor: "var(--color-os-accent)" } : accentEdge ? { borderLeftColor: accentEdge } : undefined}
       className={cn(
-        "relative flex rounded-os-item border border-l-4 border-transparent bg-os-bg text-[15px] focus-within:ring-2 focus-within:ring-os-accent/40",
+        "relative flex rounded-os-item border border-transparent bg-os-bg text-[15px] focus-within:ring-2 focus-within:ring-os-accent/40",
+        accentEdge && !selected && "border-l-4",
+        !accentEdge && "shadow-[0_1px_2px_var(--color-os-shadow)]",
         isDragging ? "opacity-40" : "hover:bg-os-container/60",
       )}
     >

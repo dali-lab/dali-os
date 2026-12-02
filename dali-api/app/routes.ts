@@ -8,6 +8,9 @@ export default [
     route("profile", "routes/profile.tsx"),
     route("onboarding", "routes/onboarding.tsx"),
     route("calendar", "calendar/routes/calendar.tsx"),
+    route("calendar/booking-links", "booking/routes/calendar.booking-links.tsx"),
+    route("calendar/booking-links/new", "booking/routes/calendar.booking-links.new.tsx"),
+    route("calendar/booking-links/:id", "booking/routes/calendar.booking-links.$id.tsx"),
     route("email", "email/routes/email.tsx"),
     // One meeting surface: details, note link, and attendance (roster + self
     // check-in QR + wallet scan) in one place.
@@ -137,6 +140,8 @@ export default [
       route("core/partners/referrals", "partners/routes/core.partners.referrals.tsx"),
       route("core/partners/reports", "partners/routes/core.partners.reports.tsx"),
     ]),
+    route("core/alumni", "alumni/routes/core.alumni.tsx"),
+    route("core/expenses", "expenses/routes/core.expenses.tsx"),
     route("core/partners/referrals/:id", "partners/routes/core.partners.referrals.$id.tsx"),
     route("core/partners/settings", "partners/routes/core.partners.settings.tsx"),
     // Literal segments above the param routes (repo route-ordering convention).
@@ -370,6 +375,24 @@ export default [
   route("api/forms/fill/:token", "routes/api.forms.fill.$token.ts"),
   route("api/forms/fill/:token/upload", "routes/api.forms.fill.$token.upload.ts"),
 
+  route("book/manage/:token", "booking/routes/book.manage.$token.tsx"),
+  route("book/:handle", "booking/routes/book.$handle.tsx"),
+  route("book/:handle/:slug", "booking/routes/book.$handle.$slug.tsx"),
+  route("book/:handle/:slug/:image", "booking/routes/book.$handle.$slug.$image.ts"),
+  route("api/booking-links", "booking/routes/api.booking-links.ts"),
+  route("api/booking-links/bookings", "booking/routes/api.booking-links.bookings.ts"),
+  route("api/booking-links/bookings/:bookingId/cancel", "booking/routes/api.booking-links.bookings.$bookingId.cancel.ts"),
+  route("api/booking-links/:id", "booking/routes/api.booking-links.$id.ts"),
+  route("api/booking-links/:id/actions", "booking/routes/api.booking-links.$id.actions.ts"),
+  route("api/book/manage/:token", "booking/routes/api.book.manage.$token.ts"),
+  route("api/book/manage/:token/slots", "booking/routes/api.book.manage.$token.slots.ts"),
+  route("api/book/:handle", "booking/routes/api.book.$handle.ts"),
+  route("api/book/:handle/:slug", "booking/routes/api.book.$handle.$slug.ts"),
+  route("api/book/:handle/:slug/slots", "booking/routes/api.book.$handle.$slug.slots.ts"),
+  route("api/book/:handle/:slug/hold", "booking/routes/api.book.$handle.$slug.hold.ts"),
+  route("api/book/:handle/:slug/verify", "booking/routes/api.book.$handle.$slug.verify.ts"),
+  route("api/book/:handle/:slug/resend", "booking/routes/api.book.$handle.$slug.resend.ts"),
+
   // Education certificates (no layout — portal users open these too; the PDF
   // is a resource route that streams a bare body).
   route("education/certificates/:certificateId", "education/routes/certificates.$certificateId.tsx"),
@@ -529,6 +552,7 @@ export default [
   route("api/jobs/:name", "admin/routes/api.jobs.$name.ts"),
   route("api/admin/attention", "admin/routes/api.admin.attention.ts"),
   route("api/paperwork/count", "paperwork/routes/api.paperwork.count.ts"),
+  route("api/expenses/review-count", "expenses/routes/api.expenses.review-count.ts"),
   route("api/feature-flags/:key", "admin/routes/api.feature-flags.$key.ts"),
   route("api/infra/action", "admin/routes/api.infra.action.ts"),
   route("api/infra/config", "admin/routes/api.infra.config.ts"),
@@ -586,6 +610,8 @@ export default [
   route("api/rooms/:id/bookings", "rooms/routes/api.rooms.$id.bookings.ts"),
   route("api/room-bookings/:id", "rooms/routes/api.room-bookings.$id.ts"),
   route("api/room-bookings/:id/cancel", "rooms/routes/api.room-bookings.$id.cancel.ts"),
+  route("api/alumni-roster", "alumni/routes/api.alumni-roster.ts"),
+  route("api/alumni-outreach", "alumni/routes/api.alumni-outreach.ts"),
   route("api/room-display/activate", "rooms/routes/api.room-display.activate.ts"),
   route("api/room-display/schedule", "rooms/routes/api.room-display.schedule.ts"),
   route("api/room-display/book", "rooms/routes/api.room-display.book.ts"),
@@ -658,8 +684,10 @@ export default [
   ),
 
   // Project task board
+  route("api/new-task/projects", "projects/routes/api.new-task.projects.ts"),
   route("api/projects/:id", "projects/routes/api.projects.$id.ts"),
   route("api/projects/:id/tasks", "projects/routes/api.projects.$id.tasks.ts"),
+  route("api/projects/:id/tasks/bulk", "projects/routes/api.projects.$id.tasks.bulk.ts"),
   route(
     "api/projects/:id/tasks/archive",
     "projects/routes/api.projects.$id.tasks.archive.ts",
@@ -681,7 +709,11 @@ export default [
     "projects/routes/api.epics.$id.description-doc.ts",
   ),
   route("api/epics/:id/stories", "projects/routes/api.epics.$id.stories.ts"),
+  route("api/stories/:id/checklist", "projects/routes/api.stories.$id.checklist.ts"),
+  route("api/stories/:id/comments", "projects/routes/api.stories.$id.comments.ts"),
   route("api/stories/:id", "projects/routes/api.stories.$id.ts"),
+  route("api/story-comments/:id", "projects/routes/api.story-comments.$id.ts"),
+  route("api/projects/:id/sprint-settings", "projects/routes/api.projects.$id.sprint-settings.ts"),
 
   // Project documents (collab Pages scoped to the project)
   route("api/projects/:id/documents", "projects/routes/api.projects.$id.documents.ts"),
@@ -925,6 +957,7 @@ export default [
   // Mentorship API — weekly notes, templates, mentor↔mentee pairs.
   route("api/mentorship/notes", "mentorship/routes/api.mentorship.notes.ts"),
   route("api/mentorship/notes/:id", "mentorship/routes/api.mentorship.notes.$id.ts"),
+  route("api/mentorship/count", "mentorship/routes/api.mentorship.count.ts"),
   route("api/mentorship/nudge", "mentorship/routes/api.mentorship.nudge.ts"),
   route("api/mentorship/templates", "mentorship/routes/api.mentorship.templates.ts"),
   route("api/mentorship/templates/:id", "mentorship/routes/api.mentorship.templates.$id.ts"),

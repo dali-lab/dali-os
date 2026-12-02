@@ -16,7 +16,7 @@ import {
   loadQuestState,
   confirmQuestField,
   addQuestWorkExperience,
-  markAlumniOnboarded,
+  skipQuestField,
   setPreferredEmail,
 } from "~/alumni/lib/alumni-game.server";
 import { saveWorkSlot } from "~/alumni/lib/alumni-onboarding.server";
@@ -87,11 +87,6 @@ function parseHistory(raw: unknown): ChatHistory {
     )
     .slice(-10)
     .map((m) => ({ from: m.from, text: m.text.slice(0, 400) }));
-}
-
-function parseSkipped(raw: unknown): QuestFieldKey[] {
-  if (!Array.isArray(raw)) return [];
-  return raw.filter(isQuestFieldKey);
 }
 
 async function saveMessages(userId: string, messages: { from: "tim" | "you"; text: string }[]) {
@@ -293,19 +288,12 @@ function scriptedSay(
   asked: QuestField,
   profile: QuestProfile,
   ctx: QuestionContext,
-  skipped: QuestFieldKey[],
   doneOverride?: string,
 ): string {
   const doneLine = doneOverride ?? asked.done;
-  const next = nextQuestField(profile, skipped);
+  const next = nextQuestField(profile);
   if (next) return `${doneLine}  ${renderQuestion(next, ctx)}`;
-  const done = QUEST_FIELDS.every((f) => {
-    const v = profile[f.key];
-    return typeof v === "string" && v.trim() !== "";
-  });
-  return done
-    ? "that's a complete profile!  you're officially settled in, welcome back to the lab!!"
-    : "that's all my questions for now!  you can finish the rest on your profile page anytime";
+  return "that's a complete profile!  you're officially settled in, welcome back to the lab!!";
 }
 
 type Interpreted = { extraction: Extraction; reply: string } | null;
@@ -385,7 +373,6 @@ async function interpret(opts: {
   value: string;
   profile: QuestProfile;
   ctx: QuestionContext;
-  skipped: QuestFieldKey[];
   history: ChatHistory;
 }): Promise<Interpreted> {
   if (!isAiEnabled()) return null;
@@ -471,7 +458,7 @@ export async function acceptQuest(userId: string) {
     data: { questAcceptedAt: new Date() },
   });
   const { profile, ctx, percent } = await questProgress(userId);
-  const first = nextQuestField(profile, []);
+  const first = nextQuestField(profile);
   const messages: ChatMessage[] = [
     { from: "tim", text: GREETING },
     ...(first ? [{ from: "tim" as const, text: renderQuestion(first, ctx) }] : []),
@@ -486,7 +473,6 @@ export async function answerQuest(opts: {
   firstName: string;
   field: QuestFieldKey;
   value: string;
-  skipped: unknown;
   history: unknown;
 }): Promise<
   | { ok: true; profile: QuestProfile; percent: number; say: string; savedField: QuestFieldKey | null }
@@ -496,7 +482,6 @@ export async function answerQuest(opts: {
   const value = opts.value.trim().slice(0, MAX_ANSWER_LENGTH);
   if (value === "") return { ok: false, error: "that answer looks empty, try again?" };
   const asked = QUEST_FIELDS.find((f) => f.key === opts.field)!;
-  const skipped = parseSkipped(opts.skipped);
   const history = parseHistory(opts.history);
   const state = await loadQuestState(userId);
 
@@ -508,7 +493,6 @@ export async function answerQuest(opts: {
     value,
     profile: state.profile,
     ctx: state.ctx,
-    skipped,
     history,
   });
 
@@ -524,15 +508,14 @@ export async function answerQuest(opts: {
     throw e;
   }
   const { profile, ctx, percent } = await questProgress(userId);
-  if (!nextQuestField(profile, skipped)) await markAlumniOnboarded(userId);
   const flagged =
     understood?.do === "history" && understood.note
       ? "got it, I've flagged that for the team to fix!"
       : undefined;
   const say = outcome.notice
-    ? scriptedSay(asked, profile, ctx, skipped, outcome.notice)
+    ? scriptedSay(asked, profile, ctx, outcome.notice)
     : (interpreted?.reply ??
-      (savedField ? scriptedSay(asked, profile, ctx, skipped, flagged) : scriptedProbe(asked)));
+      (savedField ? scriptedSay(asked, profile, ctx, flagged) : scriptedProbe(asked)));
   await saveMessages(userId, [
     { from: "you", text: value },
     { from: "tim", text: say },
@@ -540,9 +523,15 @@ export async function answerQuest(opts: {
   return { ok: true, profile, percent, say, savedField };
 }
 
-export async function finishQuest(userId: string, skipped: unknown) {
-  const { profile } = await loadQuestState(userId);
-  if (nextQuestField(profile, parseSkipped(skipped))) return false;
-  await markAlumniOnboarded(userId);
-  return true;
+export async function skipQuest(userId: string, field: QuestFieldKey) {
+  const asked = QUEST_FIELDS.find((f) => f.key === field)!;
+  if (asked.required) return { ok: false as const, error: "that one can't be skipped" };
+  if (!(await skipQuestField(userId, field))) return { ok: false as const, error: "Create your avatar first" };
+  const { profile, ctx, percent } = await questProgress(userId);
+  const say = scriptedSay(asked, profile, ctx, "no worries!");
+  await saveMessages(userId, [
+    { from: "you", text: "Skip that one" },
+    { from: "tim", text: say },
+  ]);
+  return { ok: true as const, profile, percent, say };
 }

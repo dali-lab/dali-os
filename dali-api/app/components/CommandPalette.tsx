@@ -38,7 +38,9 @@ import {
   Sparkles,
   Library,
   Receipt,
+  Plus,
 } from "lucide-react";
+import { requestNewTask } from "~/projects/progress/new-task/events";
 import { Modal } from "~/components/Modal";
 import { Avatar } from "~/components/ui/Avatar";
 import { createSearchCache } from "~/lib/search-cache";
@@ -311,6 +313,18 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
         icon: Compass,
         action: { kind: "run", run: () => window.dispatchEvent(new Event("dali:start-tour")) },
       },
+      ...(flags["product-tracking"] && !roles.isAlumni
+        ? [
+            {
+              id: "cmd-new-task",
+              title: "New task",
+              keywords: ["create", "add", "todo"],
+              subtitle: "Command",
+              icon: Plus,
+              action: { kind: "run", run: () => window.setTimeout(requestNewTask, 0) },
+            } satisfies PaletteItem,
+          ]
+        : []),
       ...(flags.expenses && !roles.isAlumni
         ? [
             {

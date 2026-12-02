@@ -115,7 +115,29 @@ describe("ExpenseCard as the filer", () => {
   it("shows the returned note", () => {
     mount({ actions: makeActions(), expense: view({ status: "RETURNED", decisionNote: "Add the invoice.", approverName: "Grace Hopper" }) });
     expect(text()).toContain("Returned by Grace Hopper: Add the invoice.");
-    expect(button("Submit")).toBeTruthy();
+    expect(button("Submit")).toBeUndefined();
+    expect(text()).toContain("Goes back to Grace Hopper.");
+  });
+
+  it("resubmits a returned expense", () => {
+    const actions = makeActions();
+    mount({ actions, expense: view({ status: "RETURNED", decisionNote: "Add the invoice.", approverName: "Grace Hopper" }) });
+    click("Resubmit");
+    expect(actions.submit).toHaveBeenCalledWith("submit", { id: "e1", resubmit: "1" });
+  });
+
+  it("lets the filer add a receipt while they can edit, and not after", () => {
+    mount({ actions: makeActions(), expense: view({ status: "RETURNED" }) });
+    expect(button("Add receipt")).toBeTruthy();
+    act(() => root.unmount());
+    container.remove();
+    mount({ actions: makeActions(), expense: view({ status: "SUBMITTED" }) });
+    expect(button("Add receipt")).toBeUndefined();
+  });
+
+  it("offers Add receipt on a no-receipt expense", () => {
+    mount({ actions: makeActions(), expense: view({ status: "RETURNED", noReceipt: true, noReceiptReason: "Lost it" }) });
+    expect(button("Add receipt")).toBeTruthy();
   });
 
   it("confirms before deleting a draft", async () => {
@@ -186,6 +208,31 @@ describe("ExpenseCard as an approver", () => {
     expect(button("Approve")).toBeUndefined();
     click("Mark reviewed");
     expect(actions.submit).toHaveBeenCalledWith("decide", { id: "e1", decision: "approve" });
+  });
+
+  it("shows a reviewer the note an expense was resubmitted after", () => {
+    mount({ actions: makeActions(), viewer: staff, expense: view({ status: "SUBMITTED", decisionNote: "Add the whole slip." }) });
+    expect(text()).toContain("Resubmitted after this note: Add the whole slip.");
+  });
+
+  it("asks for the return note in a multi-line box naming the filer", async () => {
+    dialog.prompt.mockResolvedValue(null);
+    mount({ actions: makeActions(), viewer: staff, expense: submitted() });
+    await act(async () => button("Return with note")!.click());
+    expect(dialog.prompt).toHaveBeenCalledWith(expect.objectContaining({ multiline: true, description: expect.stringContaining(view().submitterName) }));
+  });
+
+  it("offers the next expense once this one is decided", () => {
+    const onNext = vi.fn();
+    mount({ actions: makeActions(), viewer: staff, expense: view({ status: "RETURNED", decisionNote: "Add the slip." }), onNext });
+    click("Next expense");
+    expect(onNext).toHaveBeenCalled();
+    expect(button("Close")).toBeUndefined();
+  });
+
+  it("keeps Next expense away while the expense still needs a decision", () => {
+    mount({ actions: makeActions(), viewer: staff, expense: submitted(), onNext: vi.fn() });
+    expect(button("Next expense")).toBeUndefined();
   });
 
   it("returns with the note typed in the prompt", async () => {

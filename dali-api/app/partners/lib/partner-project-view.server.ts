@@ -6,6 +6,8 @@ import { getDownloadUrl } from "~/lib/s3.server";
 import { downloadFileName } from "~/lib/file-download-name";
 import { fullName } from "~/lib/display";
 import { buildTimelineEpics } from "~/projects/lib/timeline-epics";
+import { loadPartnerProgress } from "~/partners/lib/partner-progress.server";
+import type { PartnerProgress } from "~/projects/progress/timeline/this-week";
 import {
   listPartnerMeetingsForContact,
   listPartnerMeetingRequests,
@@ -102,6 +104,10 @@ export type PartnerProjectViewData = {
   meetings: PartnerMeetingSummary[];
   pendingMeetingRequests: PartnerMeetingRequestSummary[];
   declinedMeetingRequests: PartnerMeetingRequestSummary[];
+  // Counts, rollups and the this-week summary behind the product-tracking
+  // roadmap. Null with the flag off, so the payload gains one field and nothing
+  // else changes.
+  progress: PartnerProgress | null;
 };
 
 // The whole partner read-surface for a project: the planning timeline, roster,
@@ -116,6 +122,7 @@ export async function loadPartnerProjectView(
   /** The signed-in partner's contact (for the Meetings section). Null for the
    *  in-app member preview, which has no contact of its own. */
   contact: { email: string } | null = null,
+  options: { productTracking?: boolean } = {},
 ): Promise<PartnerProjectViewData | null> {
   // Every select below is deliberately minimal — this is the whole partner
   // read-surface for a project. No assignees on tasks, no levels on the
@@ -402,5 +409,6 @@ export async function loadPartnerProjectView(
     meetings,
     pendingMeetingRequests: meetingRequests.pending,
     declinedMeetingRequests: meetingRequests.declined,
+    progress: options.productTracking ? await loadPartnerProgress(project.id, timelineEpics) : null,
   };
 }

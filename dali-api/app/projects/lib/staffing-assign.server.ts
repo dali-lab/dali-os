@@ -46,10 +46,10 @@ export async function assignStaffing(a: {
     });
     if (!project) throw new StaffingWriteError("Project not found", 404);
     const found = await prisma.domain.count({
-      where: { id: { in: domains.map((d) => d.domainId) } },
+      where: { id: { in: domains.map((d) => d.domainId) }, isSystem: false },
     });
     if (found !== new Set(domains.map((d) => d.domainId)).size) {
-      throw new StaffingWriteError("One or more domainIds do not exist", 400);
+      throw new StaffingWriteError("One or more domainIds do not exist or can't be staffed", 400);
     }
   }
 

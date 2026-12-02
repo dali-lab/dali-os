@@ -1,3 +1,4 @@
+import { boardTaskReadFilter } from "~/projects/lib/board-access.server";
 import type { Prisma } from "~/generated/prisma/client";
 import { prisma } from "~/lib/db.server";
 import { LAB_MEMBER_WHERE } from "~/lib/prisma-shapes";
@@ -5,7 +6,7 @@ import { userTextWhere } from "~/lib/person-search";
 import { resolvePhotoUrl } from "~/lib/photo";
 import type { UserRoles } from "~/lib/roles";
 import { confidentialityCleared, getCycleConfidentialityState } from "~/hiring/lib/confidentiality";
-import { TASK_STATUS_LABELS } from "~/projects/lib/task-board";
+import { statusLabelFor } from "~/lib/task-status-labels";
 import {
   buildUrl,
   computeHiringVisibility,
@@ -27,6 +28,7 @@ import { HELP_ARTICLES } from "~/lib/help-articles";
 import { visibleHelpArticles } from "~/help/library.server";
 import { searchResourcesPages } from "~/resources/lib/resources-search.server";
 import { categorize } from "~/lib/file-type";
+import { taskHref } from "~/lib/task-href";
 import { filterViewableFiles } from "~/lib/fileAccess.server";
 
 // Server side of the command-palette search: permission-scoped Prisma queries
@@ -60,7 +62,7 @@ function searchSources(opts: SearchOpts, q: string): SearchSource[] {
   return [
     { type: "person", enabled: true, run: (b) => searchPeople(q, b) },
     { type: "project", enabled: true, run: (b) => searchProjects(q, like, b) },
-    { type: "task", enabled: true, run: (b) => searchTasks(q, like, b) },
+    { type: "task", enabled: true, run: (b) => searchTasks(q, like, b, roles.isCore) },
     { type: "education", enabled: true, run: (b) => searchOfferings(q, like, b) },
     { type: "document", enabled: true, run: (b) => searchDocuments(opts.userId, q, like, b, opts.request) },
     { type: "guide", enabled: true, run: (b) => searchGuides(q, b) },
@@ -235,19 +237,28 @@ async function searchProjects(q: string, like: Like, b: SearchBudget): Promise<S
   );
 }
 
-async function searchTasks(q: string, like: Like, b: SearchBudget): Promise<SearchResult[]> {
+async function searchTasks(
+  q: string,
+  like: Like,
+  b: SearchBudget,
+  viewerIsCore: boolean,
+): Promise<SearchResult[]> {
   // Every member can open every project's board, so tasks get the same
   // scoping as projects: members-only auth, Archived projects excluded.
   const rows = await prisma.task.findMany({
     // archivedAt: auto-archived Done/Cancelled tasks are off the board, so
     // they shouldn't surface here either.
-    where: { title: like, archivedAt: null, project: { status: { not: "Archived" } } },
+    where: {
+      title: like,
+      archivedAt: null,
+      AND: [{ project: { status: { not: "Archived" } } }, boardTaskReadFilter(viewerIsCore)],
+    },
     select: {
       id: true,
       title: true,
       status: true,
       projectId: true,
-      project: { select: { name: true } },
+      project: { select: { name: true, kind: true } },
     },
     take: b.rawTake,
     orderBy: order(b),
@@ -258,8 +269,8 @@ async function searchTasks(q: string, like: Like, b: SearchBudget): Promise<Sear
         type: "task" as const,
         id: t.id,
         title: t.title,
-        subtitle: `${t.project.name} · ${TASK_STATUS_LABELS[t.status]}`,
-        url: `/projects/${t.projectId}?tab=board&task=${t.id}`,
+        subtitle: `${t.project.name} · ${statusLabelFor(t.project.kind, t.status)}`,
+        url: taskHref({ id: t.id, projectId: t.projectId, projectKind: t.project.kind }),
       },
       text: [t.title],
     })),

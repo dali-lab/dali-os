@@ -20,6 +20,7 @@
 // Call sites pass variables already formatted — see the `notification` section of
 // app/lib/template-variables.ts for why.
 
+import type { MemberEmailDetail, MemberEmailQuote } from "~/email/lib/member-email";
 import type { EmailPurposeKey } from "~/lib/email-identities";
 import type { EventType } from "~/lib/notification-events";
 import type { TemplateVariableName } from "~/lib/template-variables";
@@ -36,6 +37,9 @@ export type NotificationCopyDef = {
   // announcements) — the caller's body passes through untouched.
   body?: string;
   linkLabel?: string;
+  // Email-only blocks; values may use the message's {{tokens}}.
+  details?: readonly MemberEmailDetail[];
+  quote?: MemberEmailQuote;
   // Sender identity. Defaults to General (the lab-notifications account) since
   // notify() mail goes to members; hiring-cycle messages set Hiring so they
   // arrive from applications@ like the rest of the cycle's mail.
@@ -99,6 +103,33 @@ export const NOTIFICATION_COPY = {
     variables: ["itemTitle"],
     subject: "Removed from meeting: {{itemTitle}}",
     body: "",
+  },
+  "booking.created": {
+    eventType: "booking.created",
+    label: "New booking",
+    description: "Sent to the host when someone books time through a booking link.",
+    variables: ["personName", "itemTitle", "itemDetail"],
+    subject: "{{personName}} booked {{itemTitle}}",
+    body: "{{itemDetail}}",
+    linkLabel: "Open in calendar",
+  },
+  "booking.rescheduled": {
+    eventType: "booking.rescheduled",
+    label: "Booking rescheduled",
+    description: "Sent to the host when a guest moves a booking to another time.",
+    variables: ["personName", "itemTitle", "itemDetail"],
+    subject: "{{personName}} rescheduled {{itemTitle}}",
+    body: "{{itemDetail}}",
+    linkLabel: "Open in calendar",
+  },
+  "booking.cancelled": {
+    eventType: "booking.cancelled",
+    label: "Booking cancelled",
+    description: "Sent to the host when a guest cancels a booking.",
+    variables: ["personName", "itemTitle", "itemDetail"],
+    subject: "{{personName}} cancelled {{itemTitle}}",
+    body: "{{itemDetail}}",
+    linkLabel: "Open in calendar",
   },
   "meeting.record_prompt": {
     eventType: "meeting.record_prompt",
@@ -181,6 +212,14 @@ export const NOTIFICATION_COPY = {
     variables: ["itemTitle", "when"],
     subject: "Task due tomorrow: {{itemTitle}}",
     body: "Due {{when}}.",
+  },
+  "alumni.outreach_no_reply": {
+    eventType: "alumni.outreach_no_reply",
+    label: "Alumni outreach with no reply",
+    description: "Sent to a card's owners when an alum hasn't replied 10 days after being emailed.",
+    variables: ["itemTitle", "contextName"],
+    subject: "{{itemTitle}} hasn't replied about {{contextName}} in 10 days.",
+    body: "The card is still marked Asked.",
   },
   "task.due_now": {
     eventType: "task.due_reminder",
@@ -970,6 +1009,9 @@ export function notificationCopyDef(key: NotificationCopyKey): NotificationCopyD
 // generic by design, so one plausible value per token is enough to see the shape.
 export const NOTIFICATION_SAMPLES: Record<TemplateVariableName, string> = {
   firstName: "Alex",
+  role: "Panelist",
+  initiative: "Boston weekend",
+  senderName: "Ada Lovelace",
   itemTitle: "Weekly Core sync",
   itemDetail: "Tuesday, April 8 at 2:00 PM ET · Pod Appa",
   contextName: "Course Scheduler",
@@ -1011,6 +1053,14 @@ export const NOTIFICATION_SAMPLES: Record<TemplateVariableName, string> = {
   // Built indirectly so secret scanners don't read the sample as a real one.
   tempPassword: ["kite", "Mango", "42", "river"].join("-"),
   inviteLink: "https://os.dali.dartmouth.edu/alumni/invite/example",
+  guestName: "Grace Hopper",
+  hostName: "Ada Lovelace",
+  linkTitle: "General meeting",
+  bookingTime: "Tuesday, April 8 at 2:00 PM ET",
+  previousTime: "Monday, April 7 at 10:00 AM ET",
+  manageUrl: "https://os.dali.dartmouth.edu/book/manage/example",
+  bookingPageUrl: "https://os.dali.dartmouth.edu/book/ada/general",
+  hostNote: "Something came up. Sorry about that.",
 };
 
 export function notificationSample(

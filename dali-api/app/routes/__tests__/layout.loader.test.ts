@@ -27,7 +27,6 @@ vi.mock("~/lib/layout-reads.server", () => ({
   layoutRoles: vi.fn(),
 }));
 vi.mock("~/lib/feature-flags.server", () => ({ resolveFeatureFlags: vi.fn() }));
-vi.mock("~/alumni/lib/alumni-onboarding.server", () => ({ alumniInviteFor: vi.fn() }));
 vi.mock("~/lib/activities.server", () => ({ resolveActiveActivitiesForUser: vi.fn() }));
 vi.mock("~/lib/server-timing", () => ({
   timed: (_request: Request, _name: string, run: () => unknown) => run(),
@@ -40,7 +39,6 @@ import { getActiveCycles } from "~/hiring/lib/cycles";
 import { layoutAppGate, layoutFavorites, layoutFormGate, layoutRoles } from "~/lib/layout-reads.server";
 import { loadShellUser } from "~/lib/shell-user.server";
 import { resolveFeatureFlags } from "~/lib/feature-flags.server";
-import { alumniInviteFor } from "~/alumni/lib/alumni-onboarding.server";
 import { resolveActiveActivitiesForUser } from "~/lib/activities.server";
 import { publicDocRedirectForPath } from "~/lib/public-doc.server";
 import { redirectToLogin } from "~/lib/login-next";
@@ -159,24 +157,14 @@ describe("layout loader gate order", () => {
     expect(layoutFormGate).not.toHaveBeenCalled();
   });
 
-  describe("alumni first-login invite", () => {
-    const loadAs = async (flags: Record<string, boolean>, isAlumni = true) => {
-      vi.mocked(layoutRoles).mockResolvedValue({ isLabMemberOrAlum: true, isLabMember: false, isAlumni } as never);
+  describe("alumni", () => {
+    it("returns no invite popup data and does no onboarding lookup", async () => {
+      vi.mocked(layoutRoles).mockResolvedValue({ isLabMemberOrAlum: true, isLabMember: false, isAlumni: true } as never);
       vi.mocked(loadShellUser).mockResolvedValue({ photoUrl: null, calendarLinks: [] } as never);
-      vi.mocked(resolveFeatureFlags).mockResolvedValue(flags as never);
+      vi.mocked(resolveFeatureFlags).mockResolvedValue({} as never);
       vi.mocked(resolveActiveActivitiesForUser).mockResolvedValue([] as never);
-      return (await run().result) as unknown as { alumniInvite: string | null };
-    };
-
-    it("asks which invite to show for an alumnus", async () => {
-      vi.mocked(alumniInviteFor).mockResolvedValue("choice");
-      expect((await loadAs({})).alumniInvite).toBe("choice");
-      expect(alumniInviteFor).toHaveBeenCalledWith("ada", true);
-    });
-
-    it("shows no invite when the member is not an alumnus", async () => {
-      expect((await loadAs({}, false)).alumniInvite).toBeNull();
-      expect(alumniInviteFor).not.toHaveBeenCalled();
+      const result = (await run().result) as unknown as Record<string, unknown>;
+      expect(result).not.toHaveProperty("alumniInvite");
     });
   });
 

@@ -18,7 +18,7 @@ Open **Roles & domains** at [/core/access](/core/access) to see who can do what.
 
 In a person's panel you can:
 
-- **Core**: add a Core title, or leave it empty for plain Core. Core lasts the whole Core cycle. Adding a title tells admins, since it affects pay. Remove a title with its small x.
+- **Core**: add a Core title, or leave it empty for plain Core. Core lasts the whole Core cycle, through the next Spring for the handoff. Adding a title tells admins, since it affects pay. Remove a title with its small x.
 - **Domains**: set the person's level in each domain, from **P1 · Learner** to **P2 · Doer** to **P3 · Mentor**, or choose **Remove from domain**. The level decides staffing and notifies them.
 - **Lead**: check **Lead** next to a domain to make them that domain's lead for the current term. Leads from other terms are listed so you can remove them.
 

@@ -534,6 +534,63 @@ describe("notify", () => {
     // Body present → the duplicate title heading is suppressed.
     expect(html).not.toContain("Please sign</h1>");
   });
+
+  it("labels the email with the event's area and carries no greeting", async () => {
+    mockPrisma.user.findMany.mockResolvedValue([user("u1")]);
+    await notify({
+      eventType: "education.announcement",
+      message: { title: "Announcement", body: "Hello" },
+      recipients: [{ userId: "u1" }],
+    });
+    const { bodyHtml, bodyText } = emailCalls()[0];
+    expect(bodyHtml).toContain(`>${EVENT_TYPES["education.announcement"].area}</td>`);
+    expect(bodyHtml).not.toContain("Hi u1");
+    expect(bodyText).not.toContain("Hi u1");
+  });
+
+  it("plumbs details, quote, secondary link and eyebrow context into the email, absolutizing the link", async () => {
+    mockPrisma.user.findMany.mockResolvedValue([user("u1")]);
+    await notify({
+      eventType: "education.announcement",
+      message: {
+        title: "Announcement",
+        details: [{ label: "When", value: "Mon 3pm" }],
+        quote: { text: "See you there", by: "Bo" },
+        secondaryLink: { href: "/rsvp/no", label: "Not going" },
+        eyebrowContext: "Project Atlas",
+      },
+      recipients: [{ userId: "u1" }],
+    });
+    const { bodyHtml, bodyText } = emailCalls()[0];
+    expect(bodyHtml).toContain("Mon 3pm");
+    expect(bodyHtml).toContain("See you there");
+    expect(bodyHtml).toContain("Project Atlas");
+    expect(bodyHtml).toContain('href="https://os.dali.dartmouth.edu/rsvp/no"');
+    expect(bodyText).toContain("When: Mon 3pm");
+  });
+
+  it("lets a per-recipient block beat the message-wide one", async () => {
+    mockPrisma.user.findMany.mockResolvedValue([user("u1")]);
+    await notify({
+      eventType: "education.announcement",
+      message: { title: "Announcement", details: [{ label: "When", value: "Mon" }] },
+      recipients: [{ userId: "u1", details: [{ label: "When", value: "Tue" }] }],
+    });
+    const { bodyHtml } = emailCalls()[0];
+    expect(bodyHtml).toContain("Tue");
+    expect(bodyHtml).not.toContain("Mon");
+  });
+
+  it("renders no opt-in blocks when none are set", async () => {
+    mockPrisma.user.findMany.mockResolvedValue([user("u1")]);
+    await notify({
+      eventType: "education.announcement",
+      message: { title: "Announcement", body: "Hello" },
+      recipients: [{ userId: "u1" }],
+    });
+    expect(emailCalls()[0].bodyHtml).not.toContain('width="56"');
+    expect(emailCalls()[0].bodyHtml).not.toContain("#00adab");
+  });
 });
 
 describe("notify — coalescing / merge", () => {

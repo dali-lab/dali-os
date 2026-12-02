@@ -70,7 +70,7 @@ describe("route handle", () => {
   it("fills the viewport for everyone", () => {
     expect(handle.fitViewport).toBe(true);
     expect(handle.bleedPane).toBe(true);
-    expect(handle.breadcrumb()).toBe("Community");
+    expect(handle.breadcrumb()).toBe("Map");
   });
 });
 

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), requireProjectEditAccess: vi.fn() }));
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/roles", () => ({ currentTerm: vi.fn(), isCore: vi.fn() }));
-vi.mock("~/lib/core-members.server", () => ({ listActiveCoreMembers: vi.fn() }));
+vi.mock("~/projects/lib/project-team.server", () => ({ resolveProjectTeam: vi.fn() }));
 vi.mock("~/projects/lib/core-board.server", () => ({ getCoreBoardProject: vi.fn() }));
 vi.mock("~/lib/cors", () => ({
   withCors: (_req: Request, res: Response) => res,
@@ -13,13 +13,14 @@ vi.mock("~/lib/cors", () => ({
 import { requireAuth, requireProjectEditAccess } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
 import { currentTerm, isCore } from "~/lib/roles";
-import { listActiveCoreMembers } from "~/lib/core-members.server";
+import { resolveProjectTeam } from "~/projects/lib/project-team.server";
 import { getCoreBoardProject } from "~/projects/lib/core-board.server";
 import { loader } from "~/projects/routes/api.task-options";
 
 const mockPrisma = prisma as unknown as {
   project: { findMany: ReturnType<typeof vi.fn>; findUnique: ReturnType<typeof vi.fn> };
   projectAssignment: { findMany: ReturnType<typeof vi.fn> };
+  user: { findMany: ReturnType<typeof vi.fn> };
 };
 
 function get(query = "") {
@@ -43,7 +44,6 @@ beforeEach(() => {
   mockPrisma.project.findUnique = vi.fn().mockResolvedValue({ kind: "Standard" });
   mockPrisma.projectAssignment.findMany = vi.fn().mockResolvedValue([]);
   vi.mocked(getCoreBoardProject).mockResolvedValue({ id: "core", name: "Core" });
-  vi.mocked(listActiveCoreMembers).mockResolvedValue([]);
 });
 
 describe("GET /api/task-options", () => {
@@ -74,6 +74,13 @@ describe("GET /api/task-options", () => {
     expect(mockPrisma.project.findMany.mock.calls[0]![0].where).toEqual({ status: "Active", kind: "Standard" });
   });
 
+  it("never lists the alumni outreach board, for Core or anyone else", async () => {
+    vi.mocked(isCore).mockResolvedValue(true);
+    await get();
+    expect(mockPrisma.project.findMany.mock.calls[0]![0].where.kind).toBe("Standard");
+    expect(JSON.stringify(await (await get()).json())).not.toContain("Alumni");
+  });
+
   it("requires a session", async () => {
     vi.mocked(requireAuth).mockResolvedValue({ ok: false, response: new Response(null, { status: 401 }) } as never);
     expect((await get()).status).toBe(401);
@@ -81,13 +88,18 @@ describe("GET /api/task-options", () => {
 });
 
 describe("GET /api/task-options?projectId=", () => {
-  it("lists the current term's team once each, sorted", async () => {
-    mockPrisma.projectAssignment.findMany = vi.fn().mockResolvedValue([
-      person("u2", "Grace", "t2", 2),
-      person("u1", "Ada", "t2", 2),
-      person("u1", "Ada", "t2", 2),
-      person("u3", "Old", "t1", 1),
-    ]);
+  it("lists the resolved team once each, sorted by name", async () => {
+    vi.mocked(resolveProjectTeam).mockResolvedValue({
+      kind: "Standard",
+      memberIds: new Set(["u2", "u1"]),
+      source: "term",
+    });
+    mockPrisma.user = {
+      findMany: vi.fn().mockResolvedValue([
+        { id: "u2", firstName: "Grace", lastName: "Park" },
+        { id: "u1", firstName: "Ada", lastName: "Park" },
+      ]),
+    };
     const res = await get("?projectId=p1");
     expect(await res.json()).toEqual({
       members: [
@@ -95,26 +107,21 @@ describe("GET /api/task-options?projectId=", () => {
         { userId: "u2", name: "Grace Park" },
       ],
     });
+    expect(mockPrisma.user.findMany.mock.calls[0]![0].where).toEqual({ id: { in: ["u2", "u1"] } });
+    expect(resolveProjectTeam).toHaveBeenCalledWith("p1", expect.objectContaining({ request: expect.any(Request) }));
   });
 
-  it("falls back to the latest staffed term", async () => {
-    mockPrisma.projectAssignment.findMany = vi.fn().mockResolvedValue([person("u3", "Old", "t1", 1)]);
-    const res = await get("?projectId=p1");
-    expect(await res.json()).toEqual({ members: [{ userId: "u3", name: "Old Park" }] });
+  it("returns an empty list without querying users when the team is empty", async () => {
+    vi.mocked(resolveProjectTeam).mockResolvedValue({ kind: "Standard", memberIds: new Set(), source: "none" });
+    mockPrisma.user = { findMany: vi.fn() };
+    expect(await (await get("?projectId=p1")).json()).toEqual({ members: [] });
+    expect(mockPrisma.user.findMany).not.toHaveBeenCalled();
   });
 
   it("refuses anyone who can't edit the project", async () => {
     vi.mocked(requireProjectEditAccess).mockResolvedValue({ ok: false, response: new Response(null, { status: 403 }) } as never);
     const res = await get("?projectId=p1");
     expect(res.status).toBe(403);
-    expect(mockPrisma.projectAssignment.findMany).not.toHaveBeenCalled();
-  });
-
-  it("offers active Core members on the Core board", async () => {
-    mockPrisma.project.findUnique = vi.fn().mockResolvedValue({ kind: "CoreBoard" });
-    vi.mocked(listActiveCoreMembers).mockResolvedValue([{ userId: "u1", name: "Ada Park" }]);
-    const res = await get("?projectId=core");
-    expect(await res.json()).toEqual({ members: [{ userId: "u1", name: "Ada Park" }] });
-    expect(mockPrisma.projectAssignment.findMany).not.toHaveBeenCalled();
+    expect(resolveProjectTeam).not.toHaveBeenCalled();
   });
 });

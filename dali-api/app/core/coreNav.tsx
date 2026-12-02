@@ -85,7 +85,9 @@ const STANDALONE_LABELS: Record<string, string> = {
   agreements: "Agreements",
   "drive-folders": "Drive folders",
   partners: "Partners",
+  alumni: "Alumni",
   milestones: "Milestones",
+  expenses: "Expense review",
 };
 
 export const CORE_ATTENDANCE_ICON = ClipboardCheck;

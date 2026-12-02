@@ -4,7 +4,7 @@ vi.mock("~/lib/db.server");
 
 vi.mock("~/lib/roles", async (orig) => {
   const real = await orig<typeof import("~/lib/roles")>();
-  return { ...real, currentTerm: vi.fn(), getActiveCoreCycleTermIds: vi.fn().mockResolvedValue([]) };
+  return { ...real, currentTerm: vi.fn(), getCoreAccessTermIds: vi.fn().mockResolvedValue([]) };
 });
 
 vi.mock("~/calendar/lib/scheduled-meeting.server", () => ({

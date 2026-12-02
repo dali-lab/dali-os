@@ -13,6 +13,7 @@ import { PartnerMeetingsSection } from "~/partners/components/PartnerMeetingsSec
 import { ProjectCoverImage } from "~/projects/components/ProjectCoverImage";
 import { ProjectIcon } from "~/components/ProjectIcon";
 import { EpicsTimeline } from "~/projects/components/EpicsTimeline";
+import { PartnerRoadmap } from "~/projects/progress/timeline/PartnerRoadmap";
 import { EpicDetail } from "~/projects/components/EpicSprintManager";
 import type {
   PartnerDriveDoc,
@@ -256,6 +257,7 @@ export function PartnerProjectHubView({
     team,
     timelineEpics,
     timelineTerms,
+    progress,
     editableEpics,
     drive,
     meetings,
@@ -362,14 +364,23 @@ export function PartnerProjectHubView({
           // `compact` because this is a read-only roadmap sitting among the
           // portal's own os cards, not the planning surface: the grid
           // sizes to its bars rather than holding the planning floor.
-          <EpicsTimeline
-            epics={timelineEpics}
-            terms={timelineTerms}
-            hiddenLevels={["task"]}
-            compact
-            onEpicClick={setOpenEpicId}
-            onStoryClick={(epicId) => setOpenEpicId(epicId)}
-          />
+          progress ? (
+            <PartnerRoadmap
+              epics={timelineEpics}
+              terms={timelineTerms}
+              progress={progress}
+              onOpenEpic={setOpenEpicId}
+            />
+          ) : (
+            <EpicsTimeline
+              epics={timelineEpics}
+              terms={timelineTerms}
+              hiddenLevels={["task"]}
+              compact
+              onEpicClick={setOpenEpicId}
+              onStoryClick={(epicId) => setOpenEpicId(epicId)}
+            />
+          )
         )}
       </section>
 

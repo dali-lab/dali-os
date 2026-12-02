@@ -1,5 +1,5 @@
-// MCP `delete_epic` — Core or project member. Tasks pointing at the epic have
-// their epicId nulled (mirrors api.epics.$id DELETE).
+// MCP `delete_epic` — Core or project member. Deletes the epic's stories; its
+// tasks stay and lose the epic and story link.
 
 import { prisma } from "~/lib/db.server";
 import { canEditProject } from "./access";
@@ -33,7 +33,7 @@ export async function runDeleteEpic(callerId: string, input: Input) {
   await prisma.$transaction([
     prisma.task.updateMany({
       where: { epicId: input.epicId },
-      data: { epicId: null },
+      data: { epicId: null, storyId: null },
     }),
     prisma.userStory.deleteMany({ where: { epicId: input.epicId } }),
     prisma.epic.delete({ where: { id: input.epicId } }),

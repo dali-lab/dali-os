@@ -301,7 +301,10 @@ describe("runSearch — tasks", () => {
         where: {
           title: like("query"),
           archivedAt: null,
-          project: { status: { not: "Archived" } },
+          AND: [
+            { project: { status: { not: "Archived" } } },
+            { project: { kind: { notIn: ["CoreBoard", "EducationBoard", "AlumniOutreach"] } } },
+          ],
         },
       }),
     );
@@ -310,8 +313,27 @@ describe("runSearch — tasks", () => {
       id: "t1",
       title: "Query builder",
       subtitle: "DALI OS · In progress",
-      url: "/projects/p1?tab=board&task=t1",
+      url: "/projects/p1?side=task:t1",
     });
+  });
+
+  it("labels and links an outreach card with the Alumni page's words", async () => {
+    mockPrisma.task.findMany.mockResolvedValue([
+      { id: "t9", title: "Ada Lovelace · Venue scout", status: "InReview", projectId: "a1", project: { name: "Alumni outreach", kind: "AlumniOutreach" } },
+    ]);
+    const results = await runSearch({ userId: "u1", roles: { ...MEMBER, isCore: true }, q: "venue" });
+    expect(results).toContainEqual(
+      expect.objectContaining({ id: "t9", subtitle: "Alumni outreach · Replied", url: "/core/alumni?side=task:t9" }),
+    );
+  });
+
+  it("leaves Core board tasks in the results for Core members only", async () => {
+    mockPrisma.task.findMany.mockResolvedValue([]);
+    await runSearch({ userId: "u1", roles: { ...MEMBER, isCore: true }, q: "query" });
+    expect(mockPrisma.task.findMany.mock.calls[0]![0].where.AND).toEqual([
+      { project: { status: { not: "Archived" } } },
+      {},
+    ]);
   });
 });
 

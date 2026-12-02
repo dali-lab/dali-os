@@ -96,9 +96,9 @@ const fullUser = {
 
 const ALL_CONFIRMED = ["name", "email", "work", "pastWork", "history", "openTo"];
 
-function mockState(user: object, confirmed: string[], workCount = 0) {
+function mockState(user: object, confirmed: string[], workCount = 0, skipped: string[] = []) {
   db.user.findUniqueOrThrow.mockResolvedValue(user as never);
-  db.pixelAvatar.findUnique.mockResolvedValue({ userId: "u1", confirmedFields: confirmed } as never);
+  db.pixelAvatar.findUnique.mockResolvedValue({ userId: "u1", confirmedFields: confirmed, skippedFields: skipped } as never);
   db.workExperience.count.mockResolvedValue(workCount as never);
   db.projectAssignment.findMany.mockResolvedValue([] as never);
   db.coreAssignment.findMany.mockResolvedValue([] as never);
@@ -451,20 +451,26 @@ describe("POST /api/alumni-game/quest", () => {
       expect(db.workExperience.create).not.toHaveBeenCalled();
     });
 
-    it("marks onboarding done once no unskipped questions are left", async () => {
-      mockState(emptyUser, ["name", "email"]);
-      const skipped = QUEST_FIELDS.map((f) => f.key).filter((k) => k !== "hometown");
-      await post({ intent: "answer", field: "hometown", value: "Austin", skipped });
+    it("marks onboarding done when the last answer leaves nothing to ask", async () => {
+      const skipped = QUEST_FIELDS.map((f) => f.key).filter((k) => k !== "hometown" && k !== "name" && k !== "email");
+      mockState(emptyUser, ["name", "email"], 0, skipped);
+      await post({ intent: "answer", field: "hometown", value: "Austin" });
       expect(db.user.updateMany).not.toHaveBeenCalled();
       vi.mocked(updateProfileFields).mockImplementation(async () => {
-        mockState({ ...emptyUser, hometown: "Austin" }, ["name", "email"]);
+        mockState({ ...emptyUser, hometown: "Austin" }, ["name", "email"], 0, skipped);
         return { updated: {} };
       });
-      await post({ intent: "answer", field: "hometown", value: "Austin", skipped });
+      await post({ intent: "answer", field: "hometown", value: "Austin" });
       expect(db.user.updateMany).toHaveBeenCalledWith({
         where: { id: "u1", alumniOnboardedAt: null },
         data: { alumniOnboardedAt: expect.any(Date) },
       });
+    });
+
+    it("ignores a skipped list sent by the client", async () => {
+      mockState(emptyUser, ["name", "email"]);
+      await post({ intent: "answer", field: "hometown", value: "Austin", skipped: QUEST_FIELDS.map((f) => f.key) });
+      expect(db.user.updateMany).not.toHaveBeenCalled();
     });
 
     it("stamps questCompletedAt once every field is filled", async () => {
@@ -595,21 +601,80 @@ describe("POST /api/alumni-game/quest", () => {
     });
   });
 
-  describe("finish", () => {
-    it("refuses while a required question is unanswered", async () => {
-      const res = await post({ intent: "finish", skipped: QUEST_FIELDS.map((f) => f.key) });
-      expect(res.status).toBe(400);
-      expect(db.user.updateMany).not.toHaveBeenCalled();
+  describe("skip", () => {
+    it("stores the skip on the avatar and moves on to the next question", async () => {
+      mockState(emptyUser, ["name", "email"]);
+      const res = await post({ intent: "skip", field: "classYear" });
+      expect(res.status).toBe(200);
+      expect(db.pixelAvatar.updateMany).toHaveBeenCalledWith({
+        where: { userId: "u1", NOT: { skippedFields: { has: "classYear" } } },
+        data: { skippedFields: { push: "classYear" } },
+      });
+      const body = await res.json();
+      expect(body.say).toContain("no worries!");
+      expect(db.alumniChatMessage.createMany).toHaveBeenCalledWith({
+        data: [
+          { userId: "u1", from: "you", text: "Skip that one" },
+          { userId: "u1", from: "tim", text: body.say },
+        ],
+      });
     });
 
-    it("marks onboarding done when every remaining question was skipped", async () => {
-      mockState(emptyUser, ["name", "email"]);
-      const res = await post({ intent: "finish", skipped: QUEST_FIELDS.map((f) => f.key) });
-      expect(res.status).toBe(200);
+    it.each(["name", "email"])("rejects skipping the required %s question", async (field) => {
+      const res = await post({ intent: "skip", field });
+      expect(res.status).toBe(400);
+      expect(db.pixelAvatar.updateMany).not.toHaveBeenCalled();
+    });
+
+    it("rejects an unknown field", async () => {
+      expect((await post({ intent: "skip", field: "bogus" })).status).toBe(400);
+    });
+
+    it("refuses without an avatar", async () => {
+      db.pixelAvatar.findUnique.mockResolvedValue(null);
+      const res = await post({ intent: "skip", field: "classYear" });
+      expect(res.status).toBe(400);
+      expect(db.pixelAvatar.updateMany).not.toHaveBeenCalled();
+    });
+
+    it("does not ask a stored skip again and counts it toward completion", async () => {
+      mockState(emptyUser, ["name", "email"], 0, ["classYear", "currentLocation"]);
+      const res = await post({ intent: "skip", field: "currentLocation" });
+      const body = await res.json();
+      expect(body.profile.classYear).toBe("skipped");
+      expect(body.profile.currentLocation).toBe("skipped");
+      expect(body.say).not.toContain("class year");
+      expect(body.percent).toBe(Math.round((4 / QUEST_FIELDS.length) * 100));
+    });
+
+    it("marks onboarding finished and the quest complete when the skip leaves nothing to ask", async () => {
+      const rest = QUEST_FIELDS.map((f) => f.key).filter((k) => !["name", "email", "hometown"].includes(k));
+      mockState(emptyUser, ["name", "email"], 0, [...rest, "hometown"]);
+      const res = await post({ intent: "skip", field: "hometown" });
+      expect((await res.json()).percent).toBe(100);
       expect(db.user.updateMany).toHaveBeenCalledWith({
         where: { id: "u1", alumniOnboardedAt: null },
         data: { alumniOnboardedAt: expect.any(Date) },
       });
+      expect(db.pixelAvatar.updateMany).toHaveBeenCalledWith({
+        where: { userId: "u1", questCompletedAt: null },
+        data: { questCompletedAt: expect.any(Date) },
+      });
+    });
+
+    it("keeps onboarding open while a question is left", async () => {
+      mockState(emptyUser, ["name", "email"]);
+      await post({ intent: "skip", field: "classYear" });
+      expect(db.user.updateMany).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("finish", () => {
+    it("is no longer an intent", async () => {
+      mockState(emptyUser, ["name", "email"], 0, QUEST_FIELDS.map((f) => f.key));
+      const res = await post({ intent: "finish", skipped: QUEST_FIELDS.map((f) => f.key) });
+      expect(res.status).toBe(400);
+      expect(db.user.updateMany).not.toHaveBeenCalled();
     });
   });
 });

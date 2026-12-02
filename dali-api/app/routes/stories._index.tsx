@@ -3,7 +3,7 @@ import { ArrowDown, ArrowUp, Globe, Pin, PinOff } from "lucide-react";
 import type { Route } from "./+types/stories._index";
 import type { StoriesOutletContext } from "./stories";
 import { cn } from "~/lib/cn";
-import { DEFAULT_BLOG_COVER } from "~/blog/lib/blog-preview";
+import { StoryCover } from "~/components/blog/StoryCover";
 import { requireStoriesViewer } from "~/lib/stories.server";
 import {
   loadBlogFrontPage,
@@ -160,9 +160,9 @@ function Story({
           )}
           <Byline post={post} showPin={showPin} />
         </div>
-        <img
-          src={post.coverImageUrl ?? DEFAULT_BLOG_COVER}
-          alt=""
+        <StoryCover
+          src={post.coverImageUrl}
+          small={size !== "lead"}
           className={cn(
             "rounded-lg object-cover",
             size === "lead" && "aspect-[3/2] w-full md:col-span-3",

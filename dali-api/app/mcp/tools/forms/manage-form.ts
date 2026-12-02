@@ -1,4 +1,5 @@
 import { runFormsAction } from "~/forms/lib/forms-data";
+import { formUsages, staffingUsage } from "~/forms/lib/form-usages.server";
 import { canBuildForm, canCreateForm } from "~/forms/lib/form-access.server";
 import { deleteFormResponse } from "~/forms/lib/form-response.server";
 import { unwrapFormResult } from "./shared";
@@ -153,6 +154,8 @@ type Args = {
   submissionId?: string;
 };
 
+const DISTRIBUTION_ACTIONS = new Set(["publish", "unpublish", "set_audience", "set_settings"]);
+
 export async function runManageForm(ctx: McpCtx, args: Args) {
   requireForAction(args.action, args, ACTION_REQUIRED);
 
@@ -184,6 +187,15 @@ export async function runManageForm(ctx: McpCtx, args: Args) {
       args.listed,
     ].some((v) => v !== undefined);
     if (!anySetting) throw new McpInvalidError("action 'set_settings' needs at least one setting");
+  }
+
+  if (DISTRIBUTION_ACTIONS.has(args.action)) {
+    const staffing = staffingUsage(await formUsages(args.formId!));
+    if (staffing) {
+      throw new McpInvalidError(
+        `This form is connected to ${staffing.label}, so staffing controls who can fill it and when. To open or close it, use manage_staffing set_slot_published with termCode ${staffing.termCode} and slot ${staffing.slot}.`,
+      );
+    }
   }
 
   const intent = ACTION_INTENT[args.action];
