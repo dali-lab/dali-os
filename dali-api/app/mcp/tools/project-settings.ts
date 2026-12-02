@@ -22,6 +22,7 @@ export type ProjectSettings = {
   repoUrls: string[];
   figmaUrls: string[];
   deploymentUrl: string | null;
+  deploymentUrlPartnerVisible: boolean;
   slackChannelName: string | null;
   slackChannelId: string | null;
   githubTeamSlug: string | null;
@@ -50,6 +51,7 @@ export async function runGetProjectSettings(
       repoUrls: true,
       figmaUrls: true,
       deploymentUrl: true,
+      deploymentUrlPartnerVisible: true,
       slackChannelName: true,
       slackChannelId: true,
       githubTeamSlug: true,
@@ -87,6 +89,7 @@ export async function runGetProjectSettings(
     repoUrls: project.repoUrls,
     figmaUrls: project.figmaUrls,
     deploymentUrl: project.deploymentUrl,
+    deploymentUrlPartnerVisible: project.deploymentUrlPartnerVisible,
     slackChannelName: project.slackChannelName,
     slackChannelId: project.slackChannelId,
     githubTeamSlug: project.githubTeamSlug,

@@ -1,7 +1,10 @@
 // SOW state transitions and org-level finance (chart strings, deal terms,
 // invoices) for the Partner CRM. See specs/partner-crm.md §10.
 
+import { createHash } from "node:crypto";
 import { prisma } from "~/lib/db.server";
+import { notify } from "~/lib/notify.server";
+import { partnerNotifyRecipients } from "./partner-notify.server";
 import type { PartnerSowState, PartnerInvoiceStatus, ProjectFundingType } from "~/generated/prisma/enums";
 import { logPartnerActivity } from "./partner-activity.server";
 import { sendSowSharedEmail } from "./partner-emails.server";
@@ -11,19 +14,22 @@ import { sendSowSharedEmail } from "./partner-emails.server";
 const SOW_TRANSITIONS: Record<PartnerSowState, PartnerSowState[]> = {
   Draft: ["Shared"],
   Shared: ["Accepted"],
-  // Accepted is terminal except for Core reverting back to Draft.
-  Accepted: ["Draft"],
+  Accepted: ["Accepted", "Draft"],
 };
 
-// Labels the most recent CollabDocumentVersion snapshot of the SOW doc — the
-// same write the name_collab_version MCP tool performs. Snapshots themselves
-// come from the Hocuspocus auto-snapshot machinery (app/collab/persistence.ts
-// maybeSnapshot), not from this call; a never-edited SOW has none to label,
-// which is a silent no-op.
+const sowDocName = (applicationId: string) => `partnersow:${applicationId}:body`;
+
+async function currentSowStateHash(applicationId: string): Promise<string | null> {
+  const doc = await prisma.collabDocument.findUnique({
+    where: { name: sowDocName(applicationId) },
+    select: { state: true },
+  });
+  return doc ? createHash("sha256").update(doc.state).digest("base64url") : null;
+}
+
 async function nameLatestSowSnapshot(applicationId: string, label: string): Promise<void> {
-  const docName = `partnersow:${applicationId}:body`;
   const latest = await prisma.collabDocumentVersion.findFirst({
-    where: { name: docName },
+    where: { name: sowDocName(applicationId) },
     orderBy: { createdAt: "desc" },
     select: { id: true },
   });
@@ -32,13 +38,43 @@ async function nameLatestSowSnapshot(applicationId: string, label: string): Prom
   }
 }
 
+export type SowApprovalStatus = {
+  approvedAt: Date | null;
+  approvedByName: string | null;
+  editedSinceApproval: boolean;
+};
+
+export async function sowApprovalStatus(applicationId: string): Promise<SowApprovalStatus> {
+  const app = await prisma.partnerApplication.findUnique({
+    where: { id: applicationId },
+    select: { sowApprovedAt: true, sowApprovedByUserId: true, sowApprovedStateHash: true },
+  });
+  if (!app?.sowApprovedAt) return { approvedAt: null, approvedByName: null, editedSinceApproval: false };
+
+  const [user, hash] = await Promise.all([
+    app.sowApprovedByUserId
+      ? prisma.user.findUnique({
+          where: { id: app.sowApprovedByUserId },
+          select: { firstName: true, lastName: true },
+        })
+      : null,
+    currentSowStateHash(applicationId),
+  ]);
+  const name = user ? [user.firstName, user.lastName].filter(Boolean).join(" ") : "";
+  return {
+    approvedAt: app.sowApprovedAt,
+    approvedByName: name || null,
+    editedSinceApproval: hash !== app.sowApprovedStateHash,
+  };
+}
+
 export type SetSowStateResult = { ok: true } | { error: string };
 
 /**
- * Move an application's SOW state. Draft→Shared emails the partner and logs;
- * Shared→Accepted snapshots a named version and logs; Accepted→Draft (Core
- * reverting) just logs. Any other transition is rejected. actorUserId is null
- * for the portal's own "sow-accept" action (the partner has no Core user id).
+ * Move an application's SOW state. Draft→Shared emails the partner; Shared→Accepted
+ * and Accepted→Accepted (re-approve after edits) record the approver and the doc
+ * hash, name a snapshot and tell the PI; Accepted→Draft (Core reverting) clears the
+ * approval. Any other transition is rejected.
  */
 export async function setSowState(args: {
   applicationId: string;
@@ -49,25 +85,42 @@ export async function setSowState(args: {
     where: { id: args.applicationId },
     select: {
       sowState: true,
+      title: true,
+      piUserId: true,
       applicantContact: { select: { name: true, email: true } },
     },
   });
   if (!app) return { error: "Application not found." };
 
   const from = app.sowState;
-  if (from === args.to) return { ok: true };
+  if (from === args.to && from !== "Accepted") return { ok: true };
   if (!SOW_TRANSITIONS[from].includes(args.to)) {
     return { error: `Can't move the statement of work from ${from} to ${args.to}.` };
   }
 
+  const approving = args.to === "Accepted";
+  const stateHash = approving ? await currentSowStateHash(args.applicationId) : null;
   await prisma.partnerApplication.update({
     where: { id: args.applicationId },
-    data: { sowState: args.to },
+    data: {
+      sowState: args.to,
+      ...(approving
+        ? { sowApprovedAt: new Date(), sowApprovedByUserId: args.actorUserId, sowApprovedStateHash: stateHash }
+        : {}),
+      ...(args.to === "Draft"
+        ? { sowApprovedAt: null, sowApprovedByUserId: null, sowApprovedStateHash: null }
+        : {}),
+    },
   });
 
   if (from === "Draft" && args.to === "Shared") {
     if (app.applicantContact?.email) {
-      await sendSowSharedEmail(app.applicantContact.email, app.applicantContact.name, args.applicationId);
+      await sendSowSharedEmail(
+        app.applicantContact.email,
+        app.applicantContact.name,
+        args.applicationId,
+        args.actorUserId,
+      );
     }
     await logPartnerActivity(prisma, {
       applicationId: args.applicationId,
@@ -75,20 +128,27 @@ export async function setSowState(args: {
       type: "Note",
       body: "Shared the statement of work with the partner.",
     });
-  } else if (from === "Shared" && args.to === "Accepted") {
+  } else if (approving) {
     const today = new Date().toLocaleDateString("en-US", {
       timeZone: "America/New_York",
       year: "numeric",
       month: "long",
       day: "numeric",
     });
-    await nameLatestSowSnapshot(args.applicationId, `Accepted ${today}`);
+    await nameLatestSowSnapshot(args.applicationId, `Approved ${today}`);
     await logPartnerActivity(prisma, {
       applicationId: args.applicationId,
       actorUserId: args.actorUserId,
       type: "Note",
-      body: "The partner accepted the statement of work.",
+      body: from === "Accepted" ? "Approved the statement of work again after changes." : "Approved the statement of work.",
     });
+    if (args.actorUserId) {
+      const partner = await prisma.partnerContact.findUnique({
+        where: { userId: args.actorUserId },
+        select: { id: true },
+      });
+      if (partner) await notifyPiOfSowApproval(args.applicationId, app);
+    }
   } else if (from === "Accepted" && args.to === "Draft") {
     await logPartnerActivity(prisma, {
       applicationId: args.applicationId,
@@ -99,6 +159,23 @@ export async function setSowState(args: {
   }
 
   return { ok: true };
+}
+
+async function notifyPiOfSowApproval(
+  applicationId: string,
+  app: { title: string; piUserId: string | null },
+): Promise<void> {
+  const recipients = app.piUserId ? [app.piUserId] : await partnerNotifyRecipients();
+  if (recipients.length === 0) return;
+  await notify({
+    eventType: "partner.sow_approved",
+    message: {
+      title: "A partner approved the statement of work",
+      body: app.title,
+      link: `/core/partners/applications/${applicationId}`,
+    },
+    recipients: recipients.map((userId) => ({ userId })),
+  });
 }
 
 /** Intent name: "sow-state". Fields: to (Draft|Shared|Accepted). */
