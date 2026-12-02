@@ -1,7 +1,7 @@
 import { prisma } from "~/lib/db.server";
 import { currentTerm } from "~/lib/roles";
 import { utcDayMs } from "~/lib/lab-weeks.shared";
-import { OFFERING_SELECT, toOfferingOption } from "~/education/lib/taskboard/progress-offerings";
+import { OFFERING_SELECT, toOfferingOption } from "./offering-options";
 import { educationDefaultMs } from "~/projects/progress/deadline";
 import { ymdToMs } from "~/projects/progress/offerings";
 import type { OfferingOption } from "./task-board";

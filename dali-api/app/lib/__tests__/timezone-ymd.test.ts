@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { ymdDayStartUtc } from "../timezone";
+import { ymdDayStartUtc, ymdFromDate } from "../timezone";
 
 describe("ymdDayStartUtc", () => {
   it.each([
@@ -27,5 +27,13 @@ describe("ymdDayStartUtc", () => {
     "",
   ])("returns null for %j", (ymd) => {
     expect(ymdDayStartUtc(ymd, "America/New_York")).toBeNull();
+  });
+});
+
+describe("ymdFromDate", () => {
+  it("formats a date in the given zone, not UTC", () => {
+    const lateSaturdayNy = new Date("2026-11-08T03:30:00Z");
+    expect(ymdFromDate(lateSaturdayNy, "America/New_York")).toBe("2026-11-07");
+    expect(ymdFromDate(lateSaturdayNy, "UTC")).toBe("2026-11-08");
   });
 });

@@ -9,7 +9,7 @@ import { loadProgressBoardData } from "~/projects/lib/progress-board.server";
 import { resolveProjectTeam } from "~/projects/lib/project-team.server";
 import type { TaskBoardOptions } from "~/projects/lib/task-board";
 import type { ProgressTimelineData } from "~/projects/progress/types";
-import { OFFERING_SELECT, toOfferingOption } from "./progress-offerings";
+import { OFFERING_SELECT, toOfferingOption } from "~/projects/lib/offering-options";
 import { loadEducationYearView } from "./year-view.server";
 
 export async function loadEducationProgress(args: { userId: string; request: Request; currentUserName: string }) {

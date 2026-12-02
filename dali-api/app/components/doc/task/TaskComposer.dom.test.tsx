@@ -119,15 +119,14 @@ async function open(config: TaskBlockConfig | null, flags: { "product-tracking"?
   root = createRoot(host);
   await act(async () => {
     root!.render(
-      createElement(
-        FeatureFlagsProvider,
-        { flags },
-        createElement(
+      createElement(FeatureFlagsProvider, {
+        flags,
+        children: createElement(
           ToastProvider,
           null,
           createElement(TaskComposer, { editor: editor as never, anchorId: "b1", config: config!, onClose: vi.fn() }),
         ),
-      ),
+      }),
     );
   });
   await flush();

@@ -1,6 +1,5 @@
-import { APPLICATION_TZ } from "~/lib/timezone";
-import type { OfferingOption } from "~/projects/lib/task-board";
-import { ymdFromDate } from "./weeks";
+import { APPLICATION_TZ, ymdFromDate } from "~/lib/timezone";
+import type { OfferingOption } from "./task-board";
 
 export const OFFERING_SELECT = {
   id: true,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { overlapsTerm, toOfferingOption } from "../progress-offerings";
+import { overlapsTerm, toOfferingOption } from "../offering-options";
 
 const term = { startDate: new Date("2026-09-14T04:00:00Z"), endDate: new Date("2026-12-04T05:00:00Z") };
 const at = (iso: string) => new Date(iso);
