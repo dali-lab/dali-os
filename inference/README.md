@@ -70,3 +70,60 @@ start and round trip.
 - pyannote 4: the pipeline returns a `DiarizeOutput`; `speaker_diarization`
   is the `Annotation` with `itertracks(yield_label=True)`. Adjacent
   same-speaker turns are merged in `pipeline.merge_adjacent_segments`.
+
+## dali-gallery-embed
+
+Second Modal app in this project (`embed_app.py`, CPU only, 2 cores and
+4 GB, `scaledown_window=600`, no always-on container). It turns gallery
+photos and search text into L2-normalized vectors so the gallery can
+find photos by what is in them. Pure logic (validation, normalizing,
+response shape, model lookup) is in `embed_pipeline.py`; tests are
+`tests/test_embed_*.py` and need no model.
+
+Endpoints, both `POST` with `Authorization: Bearer <EMBED_SECRET>`:
+
+- `embed-image` takes `{"urls": [...]}` (1 to 100 URLs, 30 second fetch
+  timeout each) and returns `{"model", "vectors"}`. A URL that fails to
+  fetch or decode gives `null` at its index and does not fail the batch.
+- `embed-text` takes `{"text": "..."}` (1 to 200 characters) and returns
+  `{"model", "vector"}`.
+
+`model` is `<spec name>@1`, so changing models changes the string.
+
+### Setup
+
+1. Modal Secret `dali-gallery-embed` per environment with key
+   `EMBED_SECRET`.
+2. After the first deploy, copy the two endpoint URLs Modal prints. On
+   the matching `dali-api` Fly app set `GALLERY_EMBED_URL` (the base the
+   client appends to) and `GALLERY_EMBED_SECRET` (the same value as
+   `EMBED_SECRET`). `dali-api` reads these in a later change.
+
+### Choosing the model
+
+`EMBED_MODEL` selects a spec from `embed_pipeline.MODEL_SPECS`. It is
+read when the image is built, so set it in the shell that runs
+`modal deploy`. Both models' weights are baked into the image; only the
+selected one loads at container start.
+
+| `EMBED_MODEL` | Hugging Face repo | Licence | Dims |
+|---|---|---|---|
+| `siglip2-base-p16-224` (default) | `google/siglip2-base-patch16-224` | Apache-2.0 | 768 |
+| `pe-core-b16-224` | `timm/PE-Core-B-16` (open_clip) | Apache-2.0 | 1024 |
+
+Vectors from different models are not comparable, so switching models
+means re-embedding every photo.
+
+### Example
+
+```sh
+curl -X POST "$GALLERY_EMBED_URL_IMAGE" \
+  -H "Authorization: Bearer $EMBED_SECRET" \
+  -H "Content-Type: application/json" \
+  -d '{"urls": ["https://example.com/photo.jpg"]}'
+
+curl -X POST "$GALLERY_EMBED_URL_TEXT" \
+  -H "Authorization: Bearer $EMBED_SECRET" \
+  -H "Content-Type: application/json" \
+  -d '{"text": "group photo"}'
+```
