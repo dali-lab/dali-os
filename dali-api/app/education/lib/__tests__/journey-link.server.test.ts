@@ -97,6 +97,8 @@ describe("listPairableJourneys", () => {
       { id: "a", title: "Draft A", domainName: "Web" },
       { id: "b", title: "Live B", domainName: "Design" },
     ]);
-    expect(db.onboardingJourney.findMany.mock.calls[0][0].where).toEqual({ offering: null });
+    expect(db.onboardingJourney.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { offering: null } }),
+    );
   });
 });
