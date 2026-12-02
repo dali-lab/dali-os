@@ -442,6 +442,27 @@ export function usePageTrail(): ResolvedTrail | null {
   return resolvePageBarTrail(matches as MatchLike[], pathname, search)
 }
 
+/** The trail a route declares through `handle.breadcrumbTrail` alone (deepest match wins), with no URL-derived fallback. */
+export function resolveHandleTrail(matches: MatchLike[]): Crumb[] | null {
+  let trail: Crumb[] | null = null
+  for (const m of matches as { handle?: Handle; data?: unknown }[]) {
+    if (m.handle?.breadcrumbTrail && m.data != null) {
+      const t = m.handle.breadcrumbTrail(m.data)
+      if (t && t.length > 0) trail = t
+    }
+  }
+  if (!trail) return null
+  return trail.map((c, i) => (i === trail.length - 1 ? { ...c, to: undefined } : c))
+}
+
+export function useHandleTrail(): Crumb[] | null {
+  return resolveHandleTrail(useMatches() as MatchLike[])
+}
+
+function CrumbGlyph({ crumb }: { crumb: Crumb }) {
+  return crumb.emoji ? <span aria-hidden>{crumb.emoji}</span> : <>{crumb.icon}</>
+}
+
 export function PageBarTrail({ crumbs }: { crumbs: Crumb[] }) {
   const title = usePageBarTitle()
   if (crumbs.length === 0) return null
@@ -468,7 +489,7 @@ export function PageBarTrail({ crumbs }: { crumbs: Crumb[] }) {
         return (
           <span key={i} className={cn('flex items-center gap-1.5', leaf ? 'min-w-0' : 'shrink-0')}>
             {separator}
-            {leaf && title ? <TitleCrumbIcon title={title} fallback={c.icon} /> : c.icon}
+            {leaf && title ? <TitleCrumbIcon title={title} fallback={<CrumbGlyph crumb={c} />} /> : <CrumbGlyph crumb={c} />}
             {leaf && title?.onRename && !c.to ? (
               <RenameCrumb title={title.title || c.label} onRename={title.onRename} />
             ) : c.siblings ? (

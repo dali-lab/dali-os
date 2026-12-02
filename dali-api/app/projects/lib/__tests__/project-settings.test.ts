@@ -45,6 +45,16 @@ describe("normalizers", () => {
 });
 
 describe("updateProjectSettings", () => {
+  it.each([true, false])("writes deploymentUrlPartnerVisible=%s for a non-Core project member", async (visible) => {
+    await save({ deploymentUrlPartnerVisible: visible }, false);
+    expect(update).toHaveBeenCalledWith({ where: { id: "p1" }, data: { deploymentUrlPartnerVisible: visible } });
+  });
+
+  it("leaves deploymentUrlPartnerVisible alone when the patch omits it", async () => {
+    await save({ deploymentUrl: "https://x.fly.dev" });
+    expect(update.mock.calls[0][0].data).not.toHaveProperty("deploymentUrlPartnerVisible");
+  });
+
   it.each([
     { status: "Archived" },
     { isPrivate: true },

@@ -12,6 +12,8 @@ vi.mock("~/partners/lib/partner-project-view.server", () => ({
   loadPartnerProjectView: (...a: unknown[]) => load(...a),
   resolvePartnerProjectOrgId: vi.fn(async () => "o1"),
 }));
+vi.mock("~/lib/db.server", () => ({ prisma: {} }));
+vi.mock("~/partners/lib/partner-returns.server", () => ({ defaultReturnTerm: vi.fn(), startProjectReturn: vi.fn() }));
 vi.mock("~/partners/components/PartnerProjectHubView", () => ({ PartnerProjectHubView: () => null }));
 
 import { loader } from "~/partners/routes/partner.projects.$id";
@@ -23,6 +25,6 @@ describe("partner project route", () => {
     const request = new Request("http://x/partner/projects/p1");
     await loader({ request, params: { id: "p1" } } as never);
     expect(everyone).toHaveBeenCalledWith("product-tracking", request);
-    expect(load).toHaveBeenCalledWith("p1", "o1", { email: "a@example.edu" }, { productTracking: on });
+    expect(load).toHaveBeenCalledWith("p1", "o1", { email: "a@example.edu" }, { productTracking: on, viewerUserId: "u" });
   });
 });

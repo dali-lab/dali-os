@@ -7,9 +7,8 @@
 import { prisma } from "~/lib/db.server";
 import { isCore } from "~/lib/roles";
 import { logAuditEvent } from "~/lib/audit";
-import { resolveAdminScope } from "~/signing/lib/scope.server";
-import { applyAdminSignatures } from "~/signing/lib/presign.server";
-import { notifySignRequest } from "~/signing/lib/notify.server";
+import { activateVersion, publishVersion } from "~/signing/lib/activate.server";
+import { renameAgreement, uniqueAgreementSlug } from "~/signing/lib/document.server";
 import { SCOPES, AUDIENCES, CADENCES } from "~/signing/lib/document-config";
 import { resolveFilingFolder, singletonSlot } from "~/drive/lib/drive-receivers.server";
 import {
@@ -25,29 +24,6 @@ import type {
   SigningAudience,
   SigningCadence,
 } from "~/generated/prisma/enums";
-
-function slugify(s: string): string {
-  return (
-    s
-      .toLowerCase()
-      .trim()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "")
-      .slice(0, 60) || "agreement"
-  );
-}
-
-async function uniqueSlug(base: string): Promise<string> {
-  let slug = base;
-  let n = 1;
-  while (
-    await prisma.signingDocument.findUnique({ where: { slug }, select: { id: true } })
-  ) {
-    n += 1;
-    slug = `${base}-${n}`;
-  }
-  return slug;
-}
 
 // ─── Tool definition ──────────────────────────────────────────────────────────
 
@@ -95,6 +71,10 @@ export const MANAGE_AGREEMENT_TOOL = {
         enum: ["Once", "PerTerm", "PerCycle"],
         description: "Signing cadence. Set on create (defaults to Once) or update.",
       },
+      termId: {
+        type: "string",
+        description: "Optional for activate on a per-term agreement: the term to issue it for, such as an upcoming term. Defaults to the current term.",
+      },
     },
     required: ["action"],
     additionalProperties: false,
@@ -111,6 +91,7 @@ type Args = {
   audience?: string;
   audienceGroupId?: string;
   cadence?: string;
+  termId?: string;
 };
 
 // Group targeting for a create/update: an explicit id pins a fixed group; its
@@ -158,7 +139,7 @@ export async function runManageAgreement(ctx: McpCtx, args: Args) {
     const doc = await prisma.signingDocument.create({
       data: {
         name,
-        slug: await uniqueSlug(slugify(name)),
+        slug: await uniqueAgreementSlug(name),
         gateScope: SCOPES.includes(gateScope) ? gateScope : "None",
         audience: resolvedAudience,
         audienceGroupId: resolveAudienceGroupId(resolvedAudience, args.audienceGroupId) ?? null,
@@ -173,88 +154,44 @@ export async function runManageAgreement(ctx: McpCtx, args: Args) {
   // ─── rename ───────────────────────────────────────────────────────────────
 
   if (args.action === "rename") {
-    const name = args.name!.trim();
-    if (!name) throw new McpInvalidError("Name is required.");
-    await prisma.signingDocument.update({
-      where: { id: args.documentId! },
-      data: { name },
+    const result = await renameAgreement({
+      documentId: args.documentId!,
+      name: args.name!,
+      userId: ctx.user.id,
+      request: ctx.request,
     });
+    if ("error" in result) throw new McpInvalidError(result.error);
     return { ok: true };
   }
 
   // ─── publish ──────────────────────────────────────────────────────────────
 
   if (args.action === "publish") {
-    await prisma.signingDocumentVersion.update({
-      where: { id: args.versionId! },
-      data: { publishedAt: new Date() },
-    });
-    await logAuditEvent({
-      action: "signing.publish",
+    const result = await publishVersion({
+      documentId: args.documentId!,
+      versionId: args.versionId!,
       userId: ctx.user.id,
-      targetId: args.documentId!,
-      metadata: { versionId: args.versionId },
       request: ctx.request,
     });
+    if ("error" in result) throw new McpNotFoundError(result.error);
     return { ok: true };
   }
 
   // ─── activate ─────────────────────────────────────────────────────────────
 
   if (args.action === "activate") {
-    const version = await prisma.signingDocumentVersion.findUnique({
-      where: { id: args.versionId! },
-      select: { publishedAt: true, body: true },
-    });
-    if (!version) throw new McpNotFoundError("Version not found.");
-    if (!version.publishedAt) {
-      throw new McpInvalidError("Publish the version before putting it in force.");
-    }
-
-    const doc = await prisma.signingDocument.findUnique({
-      where: { id: args.documentId! },
-      select: { cadence: true },
-    });
-    if (!doc) throw new McpNotFoundError("Document not found.");
-
-    const scope = await resolveAdminScope(doc);
-    if ("error" in scope) throw new McpInvalidError(scope.error);
-
-    const bound = await prisma.signingBinding.upsert({
-      where: {
-        documentId_scopeKey: {
-          documentId: args.documentId!,
-          scopeKey: scope.scopeKey,
-        },
-      },
-      create: {
-        documentId: args.documentId!,
-        versionId: args.versionId!,
-        scopeKey: scope.scopeKey,
-        termId: scope.termId ?? null,
-        cycleId: scope.cycleId ?? null,
-      },
-      update: { versionId: args.versionId! },
-      select: { id: true },
-    });
-
-    // Record the pre-signed staff counter-signatures configured in the body.
-    await applyAdminSignatures({
-      bindingId: bound.id,
+    const result = await activateVersion({
+      documentId: args.documentId!,
       versionId: args.versionId!,
-      body: version.body,
-    });
-
-    await logAuditEvent({
-      action: "signing.bind",
       userId: ctx.user.id,
-      targetId: args.documentId!,
-      metadata: { versionId: args.versionId, scopeKey: scope.scopeKey },
+      termId: args.termId,
       request: ctx.request,
     });
-    await notifySignRequest(bound.id);
-
-    return { ok: true, bindingId: bound.id };
+    if ("error" in result) {
+      if (result.error === "Version not found.") throw new McpNotFoundError(result.error);
+      throw new McpInvalidError(result.error);
+    }
+    return { ok: true, bindingId: result.bindingId };
   }
 
   // ─── update ───────────────────────────────────────────────────────────────

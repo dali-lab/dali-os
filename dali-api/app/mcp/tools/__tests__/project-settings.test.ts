@@ -24,6 +24,7 @@ const PROJECT = {
   repoUrls: ["https://github.com/example/harbor"],
   figmaUrls: [],
   deploymentUrl: null,
+  deploymentUrlPartnerVisible: true,
   slackChannelName: "harbor",
   slackChannelId: "C1",
   githubTeamSlug: "harbor",
@@ -68,6 +69,11 @@ describe("project settings", () => {
     expect(out.imageUrl).toBe("https://cdn.example/photo.jpg");
     expect(resolvePhotoUrl).toHaveBeenCalledWith("s3://key");
     expect(out.showcaseStatus).toBe("Draft");
+  });
+
+  it("returns whether partners can open the deployment link", async () => {
+    mockPrisma.project.findUnique.mockResolvedValue(PROJECT);
+    expect((await runGetProjectSettings("u1", { projectId: "p1" })).deploymentUrlPartnerVisible).toBe(true);
   });
 
   it("returns a null showcase status when there is no showcase", async () => {
