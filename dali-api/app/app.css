@@ -1516,7 +1516,11 @@ html.os-shell > body::-webkit-scrollbar-track {
    a hardcoded blue-black read as a foreign colour sitting on the app. */
 .cal-surface {
   border: none;
-  background: var(--color-card);
+  background-color: var(--color-card);
+  /* A faint navy wash (same hue as the shadows) composited over the card, so
+     the panel reads as its own plane on a white page; the dark rule below
+     replaces it with the white lift. */
+  background-image: linear-gradient(rgba(8, 35, 48, 0.04), rgba(8, 35, 48, 0.04));
   box-shadow:
     0 1px 2px rgba(8, 35, 48, 0.12),
     0 8px 16px -6px rgba(8, 35, 48, 0.16),

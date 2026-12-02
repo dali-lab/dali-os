@@ -496,6 +496,28 @@ function CalendarScreen({ data }: { data: LoaderData }) {
   const rangeStartIso = rangeStart.toISOString();
   const rangeEndIso = rangeEnd.toISOString();
 
+  // Slide the grid toward the direction of travel when the visible range
+  // changes. Animated with the Web Animations API on the existing node (no
+  // keyed remount), so the week grid's scroll position survives the hop.
+  const gridSectionRef = useRef<HTMLElement | null>(null);
+  const prevRangeRef = useRef<string | null>(null);
+  useEffect(() => {
+    const prev = prevRangeRef.current;
+    prevRangeRef.current = rangeStartIso;
+    if (prev == null || prev === rangeStartIso) return;
+    const el = gridSectionRef.current;
+    if (!el || typeof el.animate !== "function") return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const dir = rangeStartIso > prev ? 1 : -1;
+    el.animate(
+      [
+        { transform: `translateX(${dir * 28}px)`, opacity: 0.35 },
+        { transform: "translateX(0)", opacity: 1 },
+      ],
+      { duration: 240, easing: "cubic-bezier(0.2, 0, 0, 1)" },
+    );
+  }, [rangeStartIso]);
+
   // On mobile, default to "day" view so the single-column layout is usable
   // without horizontal scrolling through a compressed 7-day week grid.
   const isMobile = useIsMobile();
@@ -906,6 +928,7 @@ function CalendarScreen({ data }: { data: LoaderData }) {
               overflow-x-auto lets the min-w-[640px] WeekGrid scroll rather
               than compress on narrow viewports. */}
           <section
+            ref={gridSectionRef}
             aria-busy={rangeLoading}
             className={cn(
               "flex min-w-0 flex-1 flex-col transition-opacity md:min-h-0 overflow-x-auto",
