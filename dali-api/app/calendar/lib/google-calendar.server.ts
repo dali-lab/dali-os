@@ -4,7 +4,7 @@ import { decrypt, encrypt } from "~/calendar/lib/calendar-crypto.server";
 import { GoogleOAuthError, refreshGoogleToken } from "~/lib/google-oauth";
 import { APPLICATION_TZ } from "~/lib/timezone";
 import { getEnv } from "~/lib/env.server";
-import { FAKE_GCAL_TOKEN, fakeCalendarList, fakeEventPages, fakeGcalEnabled } from "~/calendar/lib/fake-gcal.server";
+import { FAKE_GCAL_TOKEN, fakeCalendarList, fakeEventPages, fakeGcalEnabled, setFakeCalendarColor } from "~/calendar/lib/fake-gcal.server";
 
 interface BusyEvent {
   start: string; // ISO
@@ -1094,6 +1094,10 @@ export async function patchCalendar(opts: {
   summary?: string;
   color?: string;
 }): Promise<void> {
+  if (fakeGcalEnabled()) {
+    if (opts.color !== undefined) setFakeCalendarColor(opts.calendarId, opts.color);
+    return;
+  }
   const token = await getValidAccessTokenForLink(opts.linkId);
   const encodedId = encodeURIComponent(opts.calendarId);
 

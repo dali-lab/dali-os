@@ -770,6 +770,18 @@ describe("cal-* (linked Google calendars)", () => {
     expect(deleteCalendar).toHaveBeenCalledWith("l1", "c1");
   });
 
+  it("recolors a calendar", async () => {
+    expect(await post({ intent: "cal-recolor", linkId: "l1", calendarId: "c1", color: "#d50000" })).toBeNull();
+    expect(patchCalendar).toHaveBeenCalledWith({ linkId: "l1", calendarId: "c1", color: "#d50000" });
+  });
+
+  it("requires a calendar id and a hex color to recolor", async () => {
+    expect((await post({ intent: "cal-recolor", linkId: "l1", color: "#d50000" }))!.status).toBe(400);
+    expect((await post({ intent: "cal-recolor", linkId: "l1", calendarId: "c1", color: "red" }))!.status).toBe(400);
+    expect((await post({ intent: "cal-recolor", linkId: "l1", calendarId: "c1" }))!.status).toBe(400);
+    expect(patchCalendar).not.toHaveBeenCalled();
+  });
+
   it("requires a calendar id to delete", async () => {
     expect((await post({ intent: "cal-delete", linkId: "l1" }))!.status).toBe(400);
     expect(deleteCalendar).not.toHaveBeenCalled();

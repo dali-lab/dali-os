@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fakeCalendarList, fakeEventPages, fakeGcalEnabled } from "~/calendar/lib/fake-gcal.server";
+import { fakeCalendarList, fakeEventPages, fakeGcalEnabled, setFakeCalendarColor } from "~/calendar/lib/fake-gcal.server";
 
 const WEEK = new URLSearchParams({
   timeMin: "2026-12-07T00:00:00.000Z",
@@ -38,6 +38,15 @@ describe("fakeCalendarList", () => {
     });
     expect(list[1].id).toBe("projects.ada.fake@example.com");
     for (const c of list) expect(c.backgroundColor).toMatch(/^#/);
+  });
+
+  it("applies a color override set through setFakeCalendarColor", () => {
+    const before = fakeCalendarList("recolor.fake@example.com");
+    expect(before[0].backgroundColor).not.toBe("#d50000");
+    setFakeCalendarColor("recolor.fake@example.com", "#d50000");
+    const after = fakeCalendarList("recolor.fake@example.com");
+    expect(after[0].backgroundColor).toBe("#d50000");
+    expect(after[1].backgroundColor).toBe(before[1].backgroundColor);
   });
 });
 

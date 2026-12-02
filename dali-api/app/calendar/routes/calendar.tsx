@@ -20,7 +20,6 @@ import { getZonedYMD, zonedWallTimeUtc } from "~/lib/timezone";
 import { EventComposer, type ComposerState } from "~/calendar/components/composer";
 import { CalendarSearchBar } from "~/calendar/components/CalendarSearchBar";
 import { WorkingHoursPopover } from "~/calendar/components/WorkingHoursPopover";
-import { CalendarManagerModal } from "~/calendar/components/CalendarManagerModal";
 import { ClassesManagerModal } from "~/calendar/components/ClassesManager";
 import { formatDayRange, formatPayPeriod, payPeriodFor } from "~/lib/pay-period";
 import { useToast } from "~/components/ui/toast";
@@ -360,7 +359,6 @@ function CalendarScreen({ data }: { data: LoaderData }) {
   // (from the layer row). Null anchor = closed.
   const [hoursAnchor, setHoursAnchor] = useState<DOMRect | null>(null);
   const [classesOpen, setClassesOpen] = useState(false);
-  const [calMgrOpen, setCalMgrOpen] = useState(false);
   const [composer, setComposer] = useState<ComposerState | null>(null);
   // A DALI meeting handed off from the edit popover to the full editor.
   const [editMeetingId, setEditMeetingId] = useState<string | null>(null);
@@ -516,7 +514,6 @@ function CalendarScreen({ data }: { data: LoaderData }) {
     Boolean(timesheetSel) ||
     Boolean(logHours) ||
     classesOpen ||
-    calMgrOpen ||
     createModalOpen ||
     Boolean(searchAnchor) ||
     Boolean(hoursAnchor);
@@ -1045,9 +1042,6 @@ function CalendarScreen({ data }: { data: LoaderData }) {
       )}
       {editMeetingId && (
         <EditMeetingModal meetingId={editMeetingId} onClose={() => setEditMeetingId(null)} />
-      )}
-      {calMgrOpen && (
-        <CalendarManagerModal data={data} onClose={() => setCalMgrOpen(false)} />
       )}
       {searchAnchor && (
         <CalendarSearchBar

@@ -56,6 +56,14 @@ function makeRng(seed: number): () => number {
   };
 }
 
+// Survives Vite dev-server module reloads; FAKE_GCAL data is per-process anyway.
+const colorOverrides: Map<string, string> = ((globalThis as Record<string, unknown>).__fakeGcalColorOverrides ??=
+  new Map<string, string>()) as Map<string, string>;
+
+export function setFakeCalendarColor(calendarId: string, color: string): void {
+  colorOverrides.set(calendarId, color);
+}
+
 const GOOGLE_CALENDAR_COLORS = [
   "#7986cb",
   "#33b679",
@@ -76,13 +84,16 @@ export function fakeCalendarList(externalEmail: string): FakeCalendarListEntry[]
       id: externalEmail,
       summary: externalEmail,
       primary: true,
-      backgroundColor: GOOGLE_CALENDAR_COLORS[h % GOOGLE_CALENDAR_COLORS.length],
+      backgroundColor:
+        colorOverrides.get(externalEmail) ?? GOOGLE_CALENDAR_COLORS[h % GOOGLE_CALENDAR_COLORS.length],
       accessRole: "owner",
     },
     {
       id: `projects.${externalEmail}`,
       summary: "Projects",
-      backgroundColor: GOOGLE_CALENDAR_COLORS[(h + 3) % GOOGLE_CALENDAR_COLORS.length],
+      backgroundColor:
+        colorOverrides.get(`projects.${externalEmail}`) ??
+        GOOGLE_CALENDAR_COLORS[(h + 3) % GOOGLE_CALENDAR_COLORS.length],
       accessRole: "writer",
     },
   ];
