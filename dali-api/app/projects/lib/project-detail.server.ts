@@ -262,7 +262,7 @@ export async function loadProjectDetail({
 
   if (!project) throw new Response("Not found", { status: 404 });
   if (project.kind === "CoreBoard") return redirect(coreBoardPathFor(request.url));
-  if (project.kind === "EducationBoard") return redirect(boardPathFor(project.kind, request.url));
+  if (project.kind === "EducationBoard" || project.kind === "AlumniOutreach") return redirect(boardPathFor(project.kind, request.url));
 
   // A published showcase is the project's public dali.website card. Alumni are
   // sent straight to it; everyone else keeps the internal hub and gets a

@@ -31,6 +31,7 @@ function taskRow(over: Record<string, unknown> = {}) {
     sprintStartsOn: new Date(ms("2026-10-05")),
     dueAt: new Date(ms("2026-10-11")),
     dueAtDefault: false,
+    project: { kind: "Standard" },
     assignees: [{ userId: "u9" }],
     ...over,
   };
@@ -169,5 +170,33 @@ describe("moveTask planning side effects", () => {
     db.task.findUnique.mockResolvedValue(taskRow({ dueAtDefault: false }));
     await moveTask({ taskId: "t1", actorId: "u1", status: "Backlog" });
     expect(sideEffect()!.data).toEqual({ sprintStartsOn: null });
+  });
+});
+
+describe("moveTask on the alumni outreach board", () => {
+  beforeEach(() => {
+    db.task.findUnique.mockResolvedValue(taskRow({ assignees: [], project: { kind: "AlumniOutreach" } }));
+  });
+
+  it("rejects a move to Backlog without writing", async () => {
+    await expect(moveTask({ taskId: "t1", actorId: "u1", status: "Backlog" })).rejects.toMatchObject({ status: 400 });
+    expect(db.task.update).not.toHaveBeenCalled();
+  });
+
+  it("assigns the mover on Asked even with product tracking off", async () => {
+    vi.mocked(isProductTrackingOn).mockResolvedValue(false);
+    const out = await moveTask({ taskId: "t1", actorId: "u1", status: "InProgress" });
+    expect(out.autoAssignedUserId).toBe("u1");
+  });
+
+  it("never fills a default deadline", async () => {
+    vi.mocked(isProductTrackingOn).mockResolvedValue(true);
+    vi.mocked(loadBoardSprintContext).mockResolvedValue(sprintContext({ kind: "AlumniOutreach" }));
+    db.task.findUnique.mockResolvedValue(
+      taskRow({ status: "Backlog", sprintStartsOn: null, dueAt: null, assignees: [{ userId: "u2" }], project: { kind: "AlumniOutreach" } }),
+    );
+    await moveTask({ taskId: "t1", actorId: "u1", status: "Todo" });
+    const written = db.task.update.mock.calls.map((c) => c[0].data);
+    expect(written.some((d: Record<string, unknown>) => "dueAt" in d)).toBe(false);
   });
 });

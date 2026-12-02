@@ -39,8 +39,8 @@ export function boardData(kind: BoardKind = "Standard"): ProgressBoardData {
       epics: { e1: { computed: "InProgress", override: "Done", effective: "Done" } },
     },
     taskFields: {
-      t1: { sprintStartsOn: sprints[1]!.startsOn, carryCount: 0, carriedAt: null, completedAt: null, dueAtDefault: true, offeringId: null },
-      t2: { sprintStartsOn: sprints[2]!.startsOn, carryCount: 0, carriedAt: null, completedAt: null, dueAtDefault: true, offeringId: null },
+      t1: { sprintStartsOn: sprints[1]!.startsOn, carryCount: 0, carriedAt: null, completedAt: null, dueAtDefault: true, offeringId: null, outreach: null },
+      t2: { sprintStartsOn: sprints[2]!.startsOn, carryCount: 0, carriedAt: null, completedAt: null, dueAtDefault: true, offeringId: null, outreach: null },
     },
   };
 }

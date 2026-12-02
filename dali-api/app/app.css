@@ -235,6 +235,16 @@
   /* The week 5 build scene's arcade chrome. Without the pixel face the Press Start button
      silently falls back to a text font and loses the whole look. */
   --font-arcade: "Press Start 2P", ui-monospace, "Courier New", monospace;
+
+  /* Guest booking pages. Light values here; dark ones under html.dark .guest-page. */
+  --color-guest-bg:         #ffffff;
+  --color-guest-ink:        #1E5779;
+  --color-guest-link:       #1E5779;
+  --color-guest-pick:       #1E5779;
+  --color-guest-on-pick:    #ffffff;
+  --color-guest-open:       rgb(128 213 205 / 40%);
+  --color-guest-open-hover: rgb(128 213 205 / 60%);
+  --color-guest-open-ink:   #00807F;
 }
 
 /* Dark mode overrides — toggled via html.dark (see lib/theme.ts + settings Appearance). */
@@ -2406,4 +2416,33 @@ html:root .font-heading.text-\[32px\] {
 
 @media (prefers-reduced-motion: reduce) {
   .opp-block-drop { animation: none; }
+}
+
+/* Guest booking pages sit outside the member shell. The host panel keeps brand navy in
+   both schemes; dark mode swaps the page to a night-navy ground (Paper G1d-G3d). */
+.guest-page {
+  --color-navy: #1E5779;
+  --color-dark-blue: #1E5779;
+  color-scheme: light;
+}
+
+html.dark .guest-page {
+  --color-guest-bg:         #0d1a23;
+  --color-guest-ink:        #eef3f6;
+  --color-guest-link:       #80d5cd;
+  --color-guest-pick:       #80d5cd;
+  --color-guest-on-pick:    #082330;
+  --color-guest-open:       rgb(128 213 205 / 16%);
+  --color-guest-open-hover: rgb(128 213 205 / 26%);
+  --color-guest-open-ink:   #80d5cd;
+  --color-os-fg:            #eef3f6;
+  --color-os-grey:          #a7b6c1;
+  --color-os-muted:         #7d8e9c;
+  --color-os-card:          #16283a;
+  --color-os-well:          #1f3240;
+  --color-os-container:     #2a3f4d;
+  --color-os-container-hi:  #3d5566;
+  --color-brand-off:        #16283a;
+  --color-border:           #2a3f4d;
+  color-scheme: dark;
 }

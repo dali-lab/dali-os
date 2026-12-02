@@ -6,7 +6,7 @@ import { userTextWhere } from "~/lib/person-search";
 import { resolvePhotoUrl } from "~/lib/photo";
 import type { UserRoles } from "~/lib/roles";
 import { confidentialityCleared, getCycleConfidentialityState } from "~/hiring/lib/confidentiality";
-import { TASK_STATUS_LABELS } from "~/projects/lib/task-board";
+import { statusLabelFor } from "~/lib/task-status-labels";
 import {
   buildUrl,
   computeHiringVisibility,
@@ -269,7 +269,7 @@ async function searchTasks(
         type: "task" as const,
         id: t.id,
         title: t.title,
-        subtitle: `${t.project.name} · ${TASK_STATUS_LABELS[t.status]}`,
+        subtitle: `${t.project.name} · ${statusLabelFor(t.project.kind, t.status)}`,
         url: taskHref({ id: t.id, projectId: t.projectId, projectKind: t.project.kind }),
       },
       text: [t.title],

@@ -91,6 +91,7 @@ export async function runTaskDueReminders({ now }: JobContext): Promise<JobResul
         lte: new Date(now.getTime() + 4 * HOUR_MS),
       },
       status: { in: [...OPEN_STATUSES] },
+      project: { kind: { not: "AlumniOutreach" } },
     },
     select: { id: true, dueAt: true, dueAtDefault: true, assignees: { select: { userId: true } } },
   });

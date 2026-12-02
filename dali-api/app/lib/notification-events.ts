@@ -130,6 +130,27 @@ export const EVENT_TYPES = {
     staleAfterMs: 7 * 24 * 3_600_000,
     defaults: { inApp: true, desktop: true, slackDm: false, email: "Off" },
   },
+  "booking.created": {
+    kind: "General",
+    area: "Meetings",
+    label: "New bookings",
+    description: "When someone books time with you through a booking link.",
+    defaults: { inApp: true, desktop: true, slackDm: false, email: "Instant" },
+  },
+  "booking.rescheduled": {
+    kind: "General",
+    area: "Meetings",
+    label: "Rescheduled bookings",
+    description: "When someone moves a booking they made through your booking link.",
+    defaults: { inApp: true, desktop: true, slackDm: false, email: "Instant" },
+  },
+  "booking.cancelled": {
+    kind: "General",
+    area: "Meetings",
+    label: "Cancelled bookings",
+    description: "When someone cancels a booking they made through your booking link.",
+    defaults: { inApp: true, desktop: true, slackDm: false, email: "Instant" },
+  },
   "meeting.record_prompt": {
     kind: "General",
     area: "Meetings",
@@ -177,6 +198,13 @@ export const EVENT_TYPES = {
     label: "Task deadline reminders",
     description: "A day before and at the moment a task you're assigned is due.",
     defaults: { inApp: true, desktop: true, slackDm: true, email: "Off" },
+  },
+  "alumni.outreach_no_reply": {
+    kind: "General",
+    area: "Tasks",
+    label: "Alumni outreach with no reply",
+    description: "When an alum you emailed hasn't replied after 10 days.",
+    defaults: { inApp: true, desktop: false, slackDm: false, email: "Daily" },
   },
   "task.assigned": {
     kind: "General",
@@ -710,11 +738,18 @@ export const EVENT_TYPES = {
     description: "When an approver returns your expense with a note.",
     defaults: { inApp: true, desktop: true, slackDm: false, email: "Daily" },
   },
+  "expense.resubmitted": {
+    kind: "General",
+    area: "Expenses",
+    label: "Expenses resubmitted to you",
+    description: "When someone resubmits an expense you returned.",
+    defaults: { inApp: true, desktop: true, slackDm: false, email: "Daily" },
+  },
   "expense.approved": {
     kind: "General",
     area: "Expenses",
-    label: "Expense approved or reviewed",
-    description: "When your expense is approved, or reviewed if it was on a staff card.",
+    label: "Expense approved",
+    description: "When your personal card expense is approved and will be paid back.",
     defaults: { inApp: true, desktop: false, slackDm: false, email: "Daily" },
   },
   "expense.paid": {

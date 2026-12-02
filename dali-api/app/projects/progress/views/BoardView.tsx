@@ -1,4 +1,5 @@
 import { useMemo, type ReactNode } from "react";
+import { boardPolicy } from "~/projects/lib/board-policy";
 import type { DragEndEvent } from "@dnd-kit/core";
 import { ChevronsLeft, ChevronsRight } from "lucide-react";
 import { KanbanBoard, type KanbanColumn } from "~/components/board/KanbanBoard";
@@ -73,11 +74,12 @@ export function BoardView({ allTasks, sprint, filters, display, openTask }: Boar
         kind,
         showEmpty: display.showEmptyGroups,
         showDone: display.showDone,
+        hiddenWhenOff: boardPolicy(boardKind).display.hiddenWhenOff,
         stories: options.stories,
         offerings: groupOfferings,
         members: data.members,
       }),
-    [scoped, kind, display.showEmptyGroups, display.showDone, options.stories, groupOfferings, data.members],
+    [scoped, kind, boardKind, display.showEmptyGroups, display.showDone, options.stories, groupOfferings, data.members],
   );
   const railTasks = useMemo(
     () => items.filter((t) => t.status === "Backlog").sort((a, b) => a.position - b.position),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cardFieldOptions, displayControls } from "../toolbar-options";
+import { cardFieldOptions, displayControls, toggleLabel } from "../toolbar-options";
 
 describe("display controls", () => {
   it("offers Status, Story, Owner on standard boards", () => {
@@ -20,6 +20,26 @@ describe("display controls", () => {
     expect(c.groupBy.map((g) => g.value)).toEqual(["status", "offering", "owner"]);
     expect(cardFieldOptions("EducationBoard")[0]).toEqual({ key: "parent", label: "Offering" });
     expect(c.cardFields.map((f) => f.key)).not.toContain("carry");
+  });
+
+  it("offers Status, Initiative, Owner on the outreach board and calls Show done Show declined", () => {
+    const c = displayControls("AlumniOutreach", "board")!;
+    expect(c.groupBy.map((g) => g.value)).toEqual(["status", "initiative", "owner"]);
+    expect(c.toggles).toEqual(["showEmptyGroups", "showDone"]);
+    expect(toggleLabel("AlumniOutreach", "showDone")).toBe("Show declined");
+    expect(toggleLabel("Standard", "showDone")).toBe("Show done");
+    expect(toggleLabel("AlumniOutreach", "showEmptyGroups")).toBe("Show empty groups");
+  });
+
+  it("offers the outreach list columns in order", () => {
+    expect(displayControls("AlumniOutreach", "list")!.columns.map((x) => x.label)).toEqual([
+      "Alum",
+      "Initiative",
+      "Role",
+      "Status",
+      "Last email",
+      "Owner",
+    ]);
   });
 
   it("offers column toggles and Show done on the list, with Epic and Moved count on standard boards", () => {

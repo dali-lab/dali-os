@@ -92,6 +92,9 @@ export async function runGetTask(callerId: string, input: Input) {
   });
   if (!task) throw new GetTaskError(`Task ${input.taskId} not found`, 404);
   await requireBoardRead(callerId, task.project.kind);
+  if (task.project.kind === "AlumniOutreach") {
+    throw new GetTaskError("Alumni outreach cards are not read with the task tools", 400);
+  }
   const grid = task.sprintStartsOn ? await loadBoardGrid(task.project.id) : null;
   const sprint = grid ? sprintByStart(grid, task.sprintStartsOn) : null;
   const { rows: newestComments, page: commentsPage } = keysetPage(

@@ -225,6 +225,8 @@ export function splitAnswerList(value: string): string[] {
     .filter(Boolean);
 }
 
+export const SKIPPED_ANSWER = "skipped";
+
 // Maps the data the server gathers onto the quest's filled/value view. A text
 // field is filled when its column is; every other kind is filled once its key
 // was confirmed (work also counts an existing WorkExperience row).
@@ -248,9 +250,10 @@ export function toQuestProfile(input: {
     personalSite: string | null;
   };
   confirmed: readonly string[];
+  skipped?: readonly string[];
   workCount: number;
 }): QuestProfile {
-  const { user, confirmed, workCount } = input;
+  const { user, confirmed, workCount, skipped = [] } = input;
   const has = (key: QuestFieldKey) => confirmed.includes(key);
   const profile = {} as QuestProfile;
   for (const f of QUEST_FIELDS) {
@@ -286,6 +289,7 @@ export function toQuestProfile(input: {
       default:
         profile[f.key] = user[f.key] ?? null;
     }
+    if (profile[f.key] === null && !f.required && skipped.includes(f.key)) profile[f.key] = SKIPPED_ANSWER;
   }
   return profile;
 }
@@ -301,17 +305,13 @@ export function questPercent(profile: QuestProfile): number {
   return Math.round((filledCount(profile) / QUEST_FIELDS.length) * 100);
 }
 
-// The next question Tim should ask: the first unfilled field that the player
-// hasn't skipped this session. Required fields can't be skipped.
-export function nextQuestField(
-  profile: QuestProfile,
-  skipped: readonly QuestFieldKey[] = [],
-): QuestField | null {
+// The next question Tim should ask: the first unfilled field. Stored skips
+// already read as filled.
+export function nextQuestField(profile: QuestProfile): QuestField | null {
   return (
     QUEST_FIELDS.find((f) => {
       const v = profile[f.key];
-      const empty = !(typeof v === "string" && v.trim() !== "");
-      return empty && (f.required || !skipped.includes(f.key));
+      return !(typeof v === "string" && v.trim() !== "");
     }) ?? null
   );
 }

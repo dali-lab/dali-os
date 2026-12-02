@@ -4,6 +4,7 @@ const WINDOWS = {
   Standard: { before: 5, after: 2 },
   CoreBoard: { before: 2, after: 1 },
   EducationBoard: { before: 2, after: 1 },
+  AlumniOutreach: { before: 2, after: 1 },
 } as const;
 
 export function selectBoardTerms<T extends Pick<ProgressTerm, "startMs" | "endMs" | "runs">>(

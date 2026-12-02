@@ -37,7 +37,7 @@ export async function loadQuestState(userId: string): Promise<QuestState> {
     }),
     prisma.pixelAvatar.findUnique({
       where: { userId },
-      select: { confirmedFields: true },
+      select: { confirmedFields: true, skippedFields: true },
     }),
     prisma.workExperience.count({ where: { userId } }),
     loadDaliHistoryLines(userId),
@@ -49,6 +49,7 @@ export async function loadQuestState(userId: string): Promise<QuestState> {
       birthday: user.birthday ? user.birthday.toISOString().slice(0, 10) : null,
     },
     confirmed,
+    skipped: avatar?.skippedFields ?? [],
     workCount,
   });
   const ctx: QuestionContext = {
@@ -112,6 +113,16 @@ export async function confirmQuestField(userId: string, key: string) {
   });
 }
 
+export async function skipQuestField(userId: string, key: string): Promise<boolean> {
+  const avatar = await prisma.pixelAvatar.findUnique({ where: { userId }, select: { userId: true } });
+  if (!avatar) return false;
+  await prisma.pixelAvatar.updateMany({
+    where: { userId, NOT: { skippedFields: { has: key } } },
+    data: { skippedFields: { push: key } },
+  });
+  return true;
+}
+
 export type PreferredEmailOutcome = "saved" | "code_sent";
 
 export async function setPreferredEmail(userId: string, email: string, request?: Request): Promise<PreferredEmailOutcome> {
@@ -152,8 +163,8 @@ export async function markAlumniOnboarded(userId: string, at = new Date()) {
   });
 }
 
-// Stamps questCompletedAt the first time the profile reaches 100%, and marks
-// alumni onboarding done so the first-login invite stops showing.
+// Stamps questCompletedAt the first time every question is answered or
+// skipped, and marks alumni onboarding done.
 export async function questProgress(userId: string) {
   const { profile, ctx } = await loadQuestState(userId);
   const percent = questPercent(profile);

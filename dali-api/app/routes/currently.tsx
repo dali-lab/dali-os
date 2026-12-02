@@ -17,7 +17,8 @@ import { prisma } from "~/lib/db.server";
 import { getUserRoles, currentTerm, currentTermMemberWhere } from "~/lib/roles";
 import { loadGalleryHighlights, type GalleryTileData } from "~/community/lib/gallery.server";
 import { BLOG_LISTING_ORDER } from "~/blog/lib/blog-post.server";
-import { blogListing, DEFAULT_BLOG_COVER } from "~/blog/lib/blog-preview";
+import { blogListing } from "~/blog/lib/blog-preview";
+import { StoryCover } from "~/components/blog/StoryCover";
 import { resolvePhotoUrl } from "~/lib/photo";
 import { formatDateShort, fullName } from "~/lib/display";
 import { cn } from "~/lib/cn";
@@ -433,9 +434,9 @@ function StoryCard({ post }: { post: Story }) {
       to={`/stories/${post.id}`}
       className="group flex w-72 shrink-0 snap-start flex-col gap-3 md:h-full"
     >
-      <img
-        src={post.coverImageUrl ?? DEFAULT_BLOG_COVER}
-        alt=""
+      <StoryCover
+        src={post.coverImageUrl}
+        small
         className="aspect-[3/2] w-full rounded-lg object-cover md:aspect-auto md:min-h-0 md:flex-1"
       />
       <div className="flex min-w-0 flex-col gap-1.5">

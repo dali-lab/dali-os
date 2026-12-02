@@ -242,3 +242,22 @@ describe("notifyTaskGithubUpdate", () => {
     expect(mockNotify).not.toHaveBeenCalled();
   });
 });
+
+describe("task links for an alumni outreach card", () => {
+  it("point at the Alumni page for assignment and comment notices", async () => {
+    mockPrisma.task.findUnique.mockResolvedValue({
+      id: "t1",
+      title: "Ada Lovelace · Venue scout",
+      projectId: "a1",
+      dueAt: null,
+      assignees: [{ userId: "u2" }],
+      project: { name: "Alumni outreach", kind: "AlumniOutreach" },
+    });
+    await notifyTaskAssigned({ taskId: "t1", addedUserIds: ["u2"], actorUserId: "u1" });
+    await notifyTaskComment({ taskId: "t1", authorId: "u1", body: "Replied by email" });
+    expect(mockNotify.mock.calls.map((c) => c[0].message.link)).toEqual([
+      "/core/alumni?side=task:t1",
+      "/core/alumni?side=task:t1",
+    ]);
+  });
+});

@@ -47,5 +47,6 @@ export const row = (over: Partial<ExpenseRow> = {}): ExpenseRow => ({
   submitterId: "filer",
   submitterName: "Ada Lovelace",
   receiptCount: 1,
+  resubmitted: false,
   ...over,
 });

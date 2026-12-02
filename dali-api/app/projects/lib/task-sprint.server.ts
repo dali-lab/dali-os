@@ -126,10 +126,10 @@ export type DeadlineFill = { dueAt: Date | null; dueAtDefault: boolean };
 
 export function resolveDeadline(
   ctx: BoardSprintContext,
-  input: { status: string; dueAt: Date | null; sprintStart: number | null },
+  input: { status: string; dueAt: Date | null; sprintStart: number | null; fill: boolean },
 ): DeadlineFill {
   if (input.dueAt) return { dueAt: input.dueAt, dueAtDefault: false };
-  if (input.status === "Backlog") return { dueAt: null, dueAtDefault: false };
+  if (!input.fill || input.status === "Backlog") return { dueAt: null, dueAtDefault: false };
   const dueAt = defaultDeadlineForSprint(ctx, input.sprintStart);
   return { dueAt, dueAtDefault: dueAt !== null };
 }
@@ -154,12 +154,12 @@ export async function educationDefaultDeadline(offeringId: string | null, now: D
 
 export async function resolveTaskDeadline(
   ctx: BoardSprintContext,
-  input: { status: string; dueAt: Date | null; sprintStart: number | null; offeringId?: string | null },
+  input: { status: string; dueAt: Date | null; sprintStart: number | null; fill: boolean; offeringId?: string | null },
   now: Date = new Date(),
 ): Promise<DeadlineFill> {
   if (ctx.kind !== "EducationBoard") return resolveDeadline(ctx, input);
   if (input.dueAt) return { dueAt: input.dueAt, dueAtDefault: false };
-  if (input.status === "Backlog") return { dueAt: null, dueAtDefault: false };
+  if (!input.fill || input.status === "Backlog") return { dueAt: null, dueAtDefault: false };
   return { dueAt: await educationDefaultDeadline(input.offeringId ?? null, now), dueAtDefault: true };
 }
 

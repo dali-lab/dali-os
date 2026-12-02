@@ -6,7 +6,9 @@ import { isCurrentTermInstructor } from "~/projects/lib/education-board.server";
 
 export function boardTaskReadFilter(viewerIsCore: boolean, viewerIsInstructor = false): Prisma.TaskWhereInput {
   if (viewerIsCore) return {};
-  const hidden: ProjectKind[] = viewerIsInstructor ? ["CoreBoard"] : ["CoreBoard", "EducationBoard"];
+  const hidden: ProjectKind[] = viewerIsInstructor
+    ? ["CoreBoard", "AlumniOutreach"]
+    : ["CoreBoard", "EducationBoard", "AlumniOutreach"];
   return { project: { kind: { notIn: hidden } } };
 }
 
@@ -17,6 +19,7 @@ export async function canReadBoardKind(
 ): Promise<boolean> {
   switch (kind) {
     case "CoreBoard":
+    case "AlumniOutreach":
       return isCore(userId, request);
     case "EducationBoard":
       return (await isCore(userId, request)) || isCurrentTermInstructor(userId, request);

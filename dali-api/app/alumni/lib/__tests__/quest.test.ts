@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   QUEST_FIELDS,
+  SKIPPED_ANSWER,
   questPercent,
   filledCount,
   nextQuestField,
@@ -145,14 +146,10 @@ describe("nextQuestField", () => {
     expect(nextQuestField(p)?.key).toBe("email");
   });
 
-  it("never skips a required field, and runs out once optionals are skipped", () => {
+  it("runs out once every optional field is filled or stored as skipped", () => {
     const p = empty();
-    const skippedAll = QUEST_FIELDS.map((f) => f.key);
-    expect(nextQuestField(p, skippedAll)?.key).toBe("name");
-    p.name = "Ada Lovelace";
-    expect(nextQuestField(p, skippedAll)?.key).toBe("email");
-    p.email = "ada@x.com";
-    expect(nextQuestField(p, skippedAll)).toBeNull();
+    for (const f of QUEST_FIELDS) p[f.key] = f.required ? "x" : SKIPPED_ANSWER;
+    expect(nextQuestField(p)).toBeNull();
   });
 });
 
@@ -184,6 +181,26 @@ describe("toQuestProfile", () => {
     expect(after.email).toBe("ada@x.com");
     expect(after.history).toBe("confirmed");
     expect(after.openTo).toBe("confirmed");
+  });
+
+  it("reads stored skips as done, counts them, and never skips a required field", () => {
+    const keys = QUEST_FIELDS.map((f) => f.key);
+    const profile = toQuestProfile({ user: baseUser, confirmed: [], skipped: keys, workCount: 0 });
+    expect(profile.classYear).toBe(SKIPPED_ANSWER);
+    expect(profile.name).toBeNull();
+    expect(profile.email).toBeNull();
+    expect(nextQuestField(profile)?.key).toBe("name");
+    expect(filledCount(profile)).toBe(QUEST_FIELDS.filter((f) => !f.required).length);
+  });
+
+  it("keeps a real answer over a stored skip", () => {
+    const profile = toQuestProfile({
+      user: { ...baseUser, classYear: 2019 },
+      confirmed: [],
+      skipped: ["classYear"],
+      workCount: 0,
+    });
+    expect(profile.classYear).toBe("2019");
   });
 
   it("shows the preferred email over the personal one once confirmed", () => {

@@ -6,6 +6,7 @@ import { Button } from "~/components/ui/Button";
 import { cn } from "~/lib/cn";
 import { labWeekOf, utcDayMs } from "~/lib/lab-weeks.shared";
 import { useProgress } from "./context";
+import { PROPERTY_CHIP } from "./PropertyChip";
 import { ymdToMs } from "./offerings";
 import {
   educationDefaultMs,
@@ -77,6 +78,7 @@ export function DeadlinePicker({
   ariaLabel = "Deadline",
   buttonClassName,
   triggerLabel,
+  chip = false,
 }: {
   value: string | null;
   onChange: (next: DeadlineValue) => void;
@@ -85,6 +87,7 @@ export function DeadlinePicker({
   ariaLabel?: string;
   buttonClassName?: string;
   triggerLabel?: string;
+  chip?: boolean;
 }) {
   const overdue = value !== null && utcDayMs(new Date(value).getTime()) < utcDayMs(context.todayMs);
   return (
@@ -96,12 +99,14 @@ export function DeadlinePicker({
           disabled={disabled}
           aria-label={triggerLabel ?? `${ariaLabel}: ${formatDueLabel(value)}`}
           className={cn(
-            "inline-flex h-8 items-center gap-2 rounded-md border border-border bg-background px-2.5 text-sm transition-colors hover:bg-muted/40 disabled:opacity-60",
-            overdue ? "text-destructive" : "text-foreground",
+            chip
+              ? PROPERTY_CHIP
+              : "inline-flex h-8 items-center gap-2 rounded-md border border-border bg-background px-2.5 text-sm transition-colors hover:bg-muted/40 disabled:opacity-60",
+            overdue ? "text-destructive" : chip ? "" : "text-foreground",
             buttonClassName,
           )}
         >
-          <Calendar className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
+          {!chip && <Calendar className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />}
           {triggerLabel ?? formatDueLabel(value)}
         </button>
       }

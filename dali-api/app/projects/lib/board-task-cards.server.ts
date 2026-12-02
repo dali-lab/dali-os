@@ -5,9 +5,13 @@ import type { Priority, TaskCardModel, TaskStatus } from "~/projects/lib/task-bo
 
 const TASK_LIMIT = 1000;
 
-export async function loadBoardTaskCards(projectId: string, userId: string): Promise<TaskCardModel[]> {
+export async function loadBoardTaskCards(
+  projectId: string,
+  userId: string,
+  extraWhere: Record<string, unknown> = {},
+): Promise<TaskCardModel[]> {
   const rows = await prisma.task.findMany({
-    where: { projectId, archivedAt: null },
+    where: { projectId, archivedAt: null, ...extraWhere },
     orderBy: { createdAt: "asc" },
     take: TASK_LIMIT,
     select: {

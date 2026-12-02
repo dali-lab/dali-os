@@ -21,6 +21,9 @@ vi.mock("~/lib/betterauth.server", () => ({
   },
 }));
 
+const mockAlumniLandingFor = vi.hoisted(() => vi.fn());
+vi.mock("~/alumni/lib/alumni-onboarding.server", () => ({ alumniLandingFor: mockAlumniLandingFor }));
+
 const mockRedirectRestoringAdmin = vi.hoisted(() => vi.fn());
 vi.mock("~/lib/impersonation-restore.server", () => ({ redirectRestoringAdmin: mockRedirectRestoringAdmin }));
 
@@ -60,8 +63,9 @@ function makeFlagOnRequest(ip: string, body: Record<string, string>) {
 beforeEach(() => {
   _resetForTests();
   vi.clearAllMocks();
+  mockAlumniLandingFor.mockImplementation(async (_id: string, path: string) => path);
   mockSendVerificationOTP.mockResolvedValue({ success: true });
-  mockSignInEmailOTP.mockResolvedValue({ headers: new Headers() });
+  mockSignInEmailOTP.mockResolvedValue({ headers: new Headers(), response: { user: { id: "u1" } } });
 });
 
 describe("POST /login legacy providers", () => {
@@ -218,6 +222,48 @@ describe("GET /login loader routing", () => {
   });
 });
 
+describe("alumni landing", () => {
+  const ONBOARDING = "/alumni/onboarding?next=%2Fprojects";
+
+  it("lands a signed-in member on what the landing check returns", async () => {
+    authedAs("alum-1");
+    mockMemberFind.mockResolvedValue({ onboardedAt: new Date(), user: { adminMembership: null } } as any);
+    mockAlumniLandingFor.mockResolvedValue(ONBOARDING);
+    const request = new Request("http://localhost/login?next=%2Fprojects");
+    const res = (await loader({ request } as any)) as Response;
+    expect(res.headers.get("Location")).toBe(ONBOARDING);
+    expect(mockAlumniLandingFor).toHaveBeenCalledWith("alum-1", "/projects", request);
+  });
+
+  it("does not run the landing check for applicants or partners", async () => {
+    authedAs("applicant-1");
+    mockMemberFind.mockResolvedValue(null);
+    await loader({ request: loaderRequest() } as any);
+    expect(mockAlumniLandingFor).not.toHaveBeenCalled();
+  });
+
+  it("sends a verified email code through the landing check before the passkey offer", async () => {
+    mockAlumniLandingFor.mockResolvedValue(ONBOARDING);
+    const request = makeFlagOnRequest("8.8.8.8", {
+      provider: "verify-code",
+      identifier: "ada@example.edu",
+      otp: "123456",
+      next: "/projects",
+    });
+    const res = (await action({ request } as any)) as Response;
+    expect(mockAlumniLandingFor).toHaveBeenCalledWith("u1", "/projects", request);
+    expect(res.headers.get("Location")).toBe(`/welcome?step=passkey&next=${encodeURIComponent(ONBOARDING)}`);
+  });
+
+  it("does not run the landing check when the code is wrong", async () => {
+    mockSignInEmailOTP.mockRejectedValue({ status: "BAD_REQUEST" });
+    await action({
+      request: makeFlagOnRequest("8.8.8.9", { provider: "verify-code", identifier: "ada@example.edu", otp: "000000" }),
+    } as any);
+    expect(mockAlumniLandingFor).not.toHaveBeenCalled();
+  });
+});
+
 describe("POST /login next cookie", () => {
   function verifyWithNext(next: string) {
     return makeFlagOnRequest("9.9.9.9", {
@@ -310,7 +356,7 @@ describe("POST /login email-code", () => {
 describe("POST /login verify-code", () => {
   it("verifies the OTP, forwards the session cookie, and routes through the passkey offer", async () => {
     const baHeaders = new Headers({ "Set-Cookie": "dali.session_token=abc; Path=/" });
-    mockSignInEmailOTP.mockResolvedValue({ headers: baHeaders });
+    mockSignInEmailOTP.mockResolvedValue({ headers: baHeaders, response: { user: { id: "u1" } } });
     const res = (await action({
       request: makeFlagOnRequest("1.2.3.4", {
         provider: "verify-code",

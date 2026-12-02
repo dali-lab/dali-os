@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { cardLabel, dayInputValue, formatDay, paidWithLabel, statusPill } from "../format";
-import { TAB_LABELS, expenseStats, filterRows, tabHref } from "../page-model";
+import { TAB_LABELS, expenseStats, filterRows, nextInQueue } from "../page-model";
 import { exportHref } from "../export-link";
 import { row } from "./fixtures";
 
@@ -39,10 +39,13 @@ describe("dates and labels", () => {
 });
 
 describe("page model", () => {
-  it("links the first tab to the bare page", () => {
-    expect(tabHref("yours")).toBe("/expenses");
-    expect(tabHref("approvals")).toBe("/expenses?tab=approvals");
+  it("labels the tabs in order", () => {
     expect(Object.keys(TAB_LABELS)).toEqual(["yours", "approvals", "all", "cards"]);
+  });
+  it("picks the next expense still waiting, skipping the open one", () => {
+    const rows = [row({ id: "open", status: "SUBMITTED" }), row({ id: "done", status: "RETURNED" }), row({ id: "next", status: "SUBMITTED" })];
+    expect(nextInQueue(rows, "open")).toBe("next");
+    expect(nextInQueue([row({ id: "open", status: "SUBMITTED" })], "open")).toBeNull();
   });
   it("filters by how it was paid", () => {
     const rows = [row({ id: "a", paidWith: "OWN_CARD" }), row({ id: "b", paidWith: "STAFF_CARD" })];

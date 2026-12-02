@@ -4,6 +4,7 @@ import { Bell, SquareCheck } from "lucide-react";
 import { requireLabViewer } from "~/lib/lab-viewer.server";
 import { listMyProjectTasks, listOpenTasks } from "~/lib/tasks.server";
 import { loadShellUser } from "~/lib/shell-user.server";
+import { loadLabProgress, savedOnboardingStep } from "~/alumni/lib/alumni-onboarding.server";
 import { isBirthdayToday } from "~/members/lib/warmth";
 import { timed } from "~/lib/server-timing";
 import { prisma } from "~/lib/db.server";
@@ -12,6 +13,7 @@ import { resolvePhotoUrl } from "~/lib/photo";
 import { fullName } from "~/lib/display";
 import MilestoneHero from "~/components/home/MilestoneHero";
 import BakerHero from "~/components/home/baker/BakerHero";
+import { AlumniProfileCard } from "~/components/home/AlumniProfileCard";
 import Timeline from "~/components/home/timeline/Timeline";
 import type { TimelineEvent, TimelineTerm } from "~/components/home/timeline/term-timeline";
 import { loadHomeEvents, loadTermProjects } from "~/members/lib/home-timeline.server";
@@ -57,6 +59,8 @@ export async function loader({ request }: Route.LoaderArgs) {
     ),
   ]);
 
+  const alumniProfile = alumniHome && me && !me.alumniOnboardedAt ? await loadAlumniProfile(auth.user.sub, me.alumniOnboardingStep) : null;
+
   const __loaderTotal = performance.now() - __loaderStart;
   if (__loaderTotal >= 400) console.log(`[perf-total] home loader ${__loaderTotal.toFixed(0)}ms`);
 
@@ -81,6 +85,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     tasks,
     birthdays,
     alumniHome,
+    alumniProfile,
     timeline,
     tz,
     now: Date.now(),
@@ -111,6 +116,12 @@ async function loadTimeline(
           }
         : null,
   };
+}
+
+async function loadAlumniProfile(userId: string, rawStep: string | null) {
+  const step = savedOnboardingStep(rawStep);
+  if (step !== "lab") return { step };
+  return { step, ...(await loadLabProgress(userId)) };
 }
 
 async function showsAlumniHome(userId: string, request: Request): Promise<boolean> {
@@ -200,7 +211,7 @@ const HOME_TASK_LIMIT = 6;
 export const handle = { fitViewport: true, bleedPane: true };
 
 export default function Home() {
-  const { user, greeting, week, milestoneTitle, background, tasks, birthdays, alumniHome, timeline, tz, now } =
+  const { user, greeting, week, milestoneTitle, background, tasks, birthdays, alumniHome, alumniProfile, timeline, tz, now } =
     useLoaderData<typeof loader>();
   const firstName = user.firstName || user.email.split("@")[0];
 
@@ -217,6 +228,7 @@ export default function Home() {
             </Link>
           }
         />
+        {alumniProfile && <AlumniProfileCard profile={alumniProfile} />}
         {timeline && <Timeline events={timeline.events} term={timeline.term} tz={tz} />}
       </div>
     );

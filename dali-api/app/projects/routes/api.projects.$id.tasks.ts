@@ -24,6 +24,7 @@ type Body = {
   offeringId?: string | null;
   sprintStartsOn?: string | null;
   assigneeIds?: string[];
+  alumId?: string | null;
 };
 
 function isBody(x: unknown): x is Body {
@@ -38,6 +39,7 @@ function isBody(x: unknown): x is Body {
   if (o.dueAt != null && typeof o.dueAt !== "string") return false;
   if (o.offeringId != null && typeof o.offeringId !== "string") return false;
   if (o.sprintStartsOn != null && typeof o.sprintStartsOn !== "string") return false;
+  if (o.alumId != null && typeof o.alumId !== "string") return false;
   if (o.assigneeIds !== undefined) {
     if (!Array.isArray(o.assigneeIds) || o.assigneeIds.some((id) => typeof id !== "string" || !id)) return false;
   }
@@ -168,6 +170,7 @@ export async function action({ request, params }: Route.ActionArgs) {
       storyId: body.storyId,
       mirrorToGithubRepo: body.github?.repo,
       offeringId: body.offeringId,
+      alumId: body.alumId,
       sprintStartsOn,
       assigneeUserIds,
       request,

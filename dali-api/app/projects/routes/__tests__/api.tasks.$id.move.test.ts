@@ -45,6 +45,7 @@ beforeEach(() => {
     sprintStartsOn: new Date("2026-10-05"),
     dueAt: new Date("2026-10-11"),
     dueAtDefault: false,
+    project: { kind: "Standard" },
     assignees: [{ userId: "u9" }],
   });
   mockTask.findFirst = vi.fn().mockResolvedValue({ position: 4 });
@@ -121,6 +122,7 @@ describe("POST /api/tasks/:id/move access and auto-assign", () => {
       sprintStartsOn: new Date("2026-10-05"),
       dueAt: new Date("2026-10-11"),
       dueAtDefault: false,
+      project: { kind: "Standard" },
       assignees: [],
     });
     const body = await (await move({ status: "InProgress" })).json();

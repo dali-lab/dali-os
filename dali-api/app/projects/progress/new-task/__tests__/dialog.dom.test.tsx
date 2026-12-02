@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { RouterProvider, createMemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { byLabel, click, cleanup, flush, mockFetch, pick, q, render, type, type FetchCall } from "../../__tests__/harness";
+import { boardData, byLabel, click, cleanup, flush, mockFetch, pick, q, render, type, type FetchCall } from "../../__tests__/harness";
 import { NEW_TASK_ANYWHERE_EVENT, requestNewTask } from "../events";
 import { CREATE_MORE_KEY } from "../NewTaskDialog";
 import { NewTaskAnywhere, hrefForChoice, pickerOptions } from "../NewTaskAnywhere";
@@ -61,7 +61,66 @@ describe("New task dialog", () => {
   it("shows the project name in the crumb", async () => {
     await render({});
     await openDialog();
-    expect(dialog()!.textContent).toContain("Dalimap · New task");
+    const crumb = q("#new-task-crumb")!;
+    expect(crumb.textContent).toBe("DalimapNew task");
+    expect(crumb.firstElementChild!.textContent).toBe("Dalimap");
+  });
+
+  it("marks the title as required until one is typed", async () => {
+    await render({});
+    await openDialog();
+    expect(title().getAttribute("aria-required")).toBe("true");
+    expect(q("[data-testid=title-required]")!.textContent).toBe("*");
+    await type(title(), "Ship it");
+    expect(q("[data-testid=title-required]")).toBeNull();
+  });
+
+  it("renders every property chip in the design's shape", async () => {
+    await render({});
+    await openDialog();
+    expect(byLabel("Status")!.textContent).toBe("To do");
+    expect(byLabel("Status")!.querySelector("svg")).toBeNull();
+    expect(q("[role=dialog] [aria-label=Sprint]")!.textContent).toMatch(/^Sprint \d+$/);
+    expect(byLabel("Assignee")!.textContent).toBe("AL" + "Ada (you)");
+    expect(byLabel("Parent")!.textContent).toBe("No parent");
+    expect(byLabel("Parent")!.querySelector("svg")).toBeNull();
+    expect(dialog()!.textContent).toContain("Create task");
+    expect(dialog()!.textContent).toMatch(/⌘↵|Ctrl\+Enter/);
+  });
+
+  it("shows each status's color dot in the Status menu", async () => {
+    await render({});
+    await openDialog();
+    await click(byLabel("Status"));
+    const options = [...document.querySelectorAll("[role=option]")];
+    expect(options.map((o) => o.textContent)).toEqual(["Backlog", "To do", "In progress", "In review", "Done", "Cancelled"]);
+    for (const o of options) expect(o.querySelector("span.rounded-full")).not.toBeNull();
+  });
+
+  it("shows member photos on the assignee chip and in its menu", async () => {
+    const data = boardData();
+    data.members = [{ id: "u1", name: "Ada Lovelace", photoUrl: "https://example.edu/ada.png" }];
+    await render({ data });
+    await openDialog();
+    expect(byLabel("Assignee")!.querySelector("img")!.getAttribute("src")).toBe("https://example.edu/ada.png");
+    await click(byLabel("Assignee"));
+    const option = [...document.querySelectorAll("[role=option]")].find((o) => o.textContent?.includes("Ada Lovelace (you)"));
+    expect(option!.querySelector("img")!.getAttribute("src")).toBe("https://example.edu/ada.png");
+  });
+
+  it("falls back to initials in the assignee menu without a photo", async () => {
+    await render({});
+    await openDialog();
+    await click(byLabel("Assignee"));
+    const option = [...document.querySelectorAll("[role=option]")].find((o) => o.textContent?.includes("Ada Lovelace (you)"));
+    expect(option!.querySelector("[aria-label='Ada Lovelace']")!.textContent).toBe("AL");
+  });
+
+  it("keeps the title and description free of the global field background", async () => {
+    await render({});
+    await openDialog();
+    expect(title().className).toContain("!bg-transparent");
+    expect(byLabel("Description")!.className).toContain("!bg-transparent");
   });
 
   it("claims the shortcut on a board so the project picker stays closed", async () => {

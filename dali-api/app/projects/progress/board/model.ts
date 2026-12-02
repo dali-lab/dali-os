@@ -1,5 +1,6 @@
 import { DAY_MS, utcDayMs } from "~/lib/lab-weeks.shared";
 import { TASK_STATUS_LABELS, isTaskFinished, type TaskStatus } from "~/projects/lib/task-board";
+import { DEFAULT_HIDDEN_WHEN_OFF } from "~/projects/lib/board-policy";
 import type { GroupBy } from "../state";
 import { formatDay, type FlatSprint } from "../sprints";
 import type { BoardKind, ProgressTask } from "../types";
@@ -42,16 +43,26 @@ export type BuildGroupsInput = {
   kind: BoardGroupKind;
   showEmpty: boolean;
   showDone: boolean;
+  hiddenWhenOff?: readonly TaskStatus[];
   stories: readonly { id: string; title: string }[];
   offerings?: readonly { id: string; name: string }[];
   members: readonly { id: string; name: string }[];
 };
 
-export function buildGroups({ tasks, kind, showEmpty, showDone, stories, offerings = [], members }: BuildGroupsInput): BoardGroup[] {
-  const visible = showDone ? [...tasks] : tasks.filter((t) => !isFinishedStatus(t.status));
+export function buildGroups({
+  tasks,
+  kind,
+  showEmpty,
+  showDone,
+  hiddenWhenOff = DEFAULT_HIDDEN_WHEN_OFF,
+  stories,
+  offerings = [],
+  members,
+}: BuildGroupsInput): BoardGroup[] {
+  const visible = showDone ? [...tasks] : tasks.filter((t) => !hiddenWhenOff.includes(t.status));
 
   if (kind === "status") {
-    const statuses: TaskStatus[] = [...BOARD_STATUSES.filter((s) => showDone || s !== "Done")];
+    const statuses: TaskStatus[] = [...BOARD_STATUSES.filter((s) => showDone || !hiddenWhenOff.includes(s))];
     if (showDone && visible.some((t) => t.status === "Cancelled")) statuses.push("Cancelled");
     return statuses.map((status) => ({
       key: status,

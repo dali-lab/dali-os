@@ -162,6 +162,7 @@ export function useBoardActions(allTasks: ProgressTask[], sprint: FlatSprint | n
           carriedAt: null,
           completedAt: null,
           dueAtDefault: created.dueAtDefault,
+          outreach: null,
           offeringId: input.offeringId ?? null,
         };
         setItems((cur) => [...cur, card]);

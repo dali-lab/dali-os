@@ -40,6 +40,11 @@ const data: OnboardingView = {
     connect: { title: "Alumni in New York", detail: "31 nearby on Connect" },
     peers: { detail: "4 people who also worked on Habitat Map" },
   },
+  step: "email",
+  labAnswered: 0,
+  labTotal: 18,
+  next: null,
+  hasAvatar: false,
   contactEmail: {
     options: [
       { address: "ada@dali.dartmouth.edu", proven: true, current: true },
@@ -52,12 +57,13 @@ const data: OnboardingView = {
 let container: HTMLDivElement;
 let root: Root;
 const posts: Record<string, string>[] = [];
+let router: ReturnType<typeof createMemoryRouter>;
 
 type Reply = unknown | ((fields: Record<string, string>) => unknown);
 
 function mount(view: OnboardingView, reply: Reply = { ok: true }) {
   posts.length = 0;
-  const router = createMemoryRouter(
+  router = createMemoryRouter(
     [
       {
         path: "/",
@@ -68,6 +74,8 @@ function mount(view: OnboardingView, reply: Reply = { ok: true }) {
           return Response.json(typeof reply === "function" ? reply(fields) : reply);
         },
       },
+      { path: "/alumni/welcome", element: createElement("p", null, "Avatar maker") },
+      { path: "/alumni/lab", element: createElement("p", null, "In the lab") },
     ],
     { initialEntries: ["/"] },
   );
@@ -154,7 +162,7 @@ describe("contact email step", () => {
 });
 
 describe("onboarding flow", () => {
-  it("opens on the details step with the prefilled rows and 8 of 18 blocks", async () => {
+  it("shows the prefilled rows on step 1", async () => {
     mount(data);
     await toDetails();
     const text = container.textContent ?? "";
@@ -168,21 +176,22 @@ describe("onboarding flow", () => {
     expect(text).toContain("Developer, then design lead");
     expect(text).toContain("Product designer at Spotify");
     expect(text).toContain("Design intern at Etsy, 2023");
-    expect(text).toContain("8");
-    expect(text).toContain("of 18");
+    expect(text).toContain("Your alumni profile starts from what DALI already has on record.");
+    expect(text).not.toContain("Once DALI, always DALI");
+    expect(text).not.toContain("of 18");
   });
 
   it("walks through interests and open-to, saving each step, then shows the finish", async () => {
     mount(data);
     await toDetails();
     posts.length = 0;
-    await click("Looks good");
+    await click("Continue");
+    expect(posts[0]).toEqual({ intent: "advance" });
     expect(container.textContent).toContain("Step 2 of 3");
-    expect(container.textContent).toContain("13");
 
     await click("Grad school");
     await click("Next");
-    expect(posts[0]).toMatchObject({ intent: "save-about", askMeAbout: '["Grad school"]' });
+    expect(posts[1]).toMatchObject({ intent: "save-about", askMeAbout: '["Grad school"]' });
     expect(container.textContent).toContain("What are you open to?");
 
     const partner = container.querySelector('input[aria-label="Partner referrals"]') as HTMLInputElement;
@@ -190,7 +199,7 @@ describe("onboarding flow", () => {
       partner.click();
     });
     await click("Finish");
-    expect(posts[1]).toEqual({ intent: "finish", coffeeChats: "on", partnerReferrals: "on" });
+    expect(posts[2]).toEqual({ intent: "finish", coffeeChats: "on", partnerReferrals: "on" });
     expect(container.textContent).toContain("You're all set,");
     expect(container.textContent).toContain("Worth a look");
     expect(container.textContent).toContain("Ada Lovelace '24");
@@ -199,7 +208,7 @@ describe("onboarding flow", () => {
   it("stays on the step and shows the error when a save is rejected", async () => {
     mount(data, (f: Record<string, string>) => (f.intent === "save-about" ? { error: "Pick up to 10 topics, 40 characters each." } : { ok: true }));
     await toDetails();
-    await click("Looks good");
+    await click("Continue");
     await click("Next");
     expect(container.textContent).toContain("Step 2 of 3");
     expect(container.textContent).toContain("Pick up to 10 topics, 40 characters each.");
@@ -208,8 +217,8 @@ describe("onboarding flow", () => {
   it("goes back a step without saving", async () => {
     mount(data);
     await toDetails();
+    await click("Continue");
     posts.length = 0;
-    await click("Looks good");
     await click("Back");
     expect(container.textContent).toContain("Check your details");
     expect(posts).toHaveLength(0);
@@ -221,23 +230,23 @@ describe("onboarding flow", () => {
     expect(exit()?.getAttribute("href")).toBe("/");
     await toDetails();
     expect(exit()).toBeTruthy();
-    await click("Looks good");
+    await click("Continue");
     expect(exit()).toBeTruthy();
     await click("Next");
     expect(exit()).toBeTruthy();
     await click("Finish");
     expect(exit()).toBeUndefined();
-    expect(container.textContent).not.toContain("pixel lab");
+    expect(container.textContent).toContain("The pixel lab");
   });
 
   it("shows the DALI record read-only and sends a correction from it", async () => {
     mount(data);
     await toDetails();
     posts.length = 0;
-    const card = button("Anything off?").closest("div.rounded-os-card") as HTMLElement;
-    expect([...card.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Anything off?"]);
+    const card = button("Report a correction").closest("div.rounded-os-card") as HTMLElement;
+    expect([...card.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Report a correction"]);
     expect(card.textContent).toContain("3 projects, 6 terms");
-    await click("Anything off?");
+    await click("Report a correction");
     const note = container.querySelector('textarea[name="note"]') as HTMLTextAreaElement;
     await act(async () => {
       note.value = "Also on Rauner Archive in 24W";
@@ -245,7 +254,7 @@ describe("onboarding flow", () => {
     });
     expect(posts[0]).toEqual({ intent: "report-history", note: "Also on Rauner Archive in 24W" });
     expect(container.textContent).toContain("Sent to DALI staff");
-    expect(button("Anything off?")).toBeUndefined();
+    expect(button("Report a correction")).toBeUndefined();
   });
 
   it("edits majors and minors as lists in the class row", async () => {
@@ -265,5 +274,142 @@ describe("onboarding flow", () => {
       majors: '["Computer Science","Studio Art"]',
       minors: "[]",
     });
+  });
+});
+
+const link = (label: string) =>
+  [...container.querySelectorAll("a")].find((a) => a.textContent?.includes(label)) as HTMLAnchorElement | undefined;
+
+describe("two ways in", () => {
+  it.each([null, "lab"] as const)("opens for saved step %s", (step) => {
+    mount({ ...data, step });
+    const text = container.textContent ?? "";
+    expect(text).toContain("Alumni profile");
+    expect(text).toContain("Two ways to finish your profile");
+    expect(text).toContain("Both ask the same few questions, and either one finishes the profile.");
+    expect(text).toContain("Your details, a few things about you and what you are open to.");
+    expect(text).toContain("A pixel avatar, a walk around the lab and Tim's questions.");
+    expect(text).toContain("About 3 minutes");
+    expect(text).not.toContain("Your email");
+  });
+
+  it("shows the lab time estimate before the lab is started and progress after", () => {
+    mount({ ...data, step: null });
+    expect(container.textContent).toContain("About 10 minutes");
+    act(() => root.unmount());
+    container.remove();
+    mount({ ...data, step: "lab", labAnswered: 7 });
+    expect(container.textContent).toContain("7 of 18 questions answered");
+    expect(container.textContent).not.toContain("About 10 minutes");
+  });
+
+  it("submits choose-path=form and moves to Your email", async () => {
+    mount({ ...data, step: null });
+    await click("FormYour details, a few things about you and what you are open to.About 3 minutes");
+    expect(posts[0]).toEqual({ intent: "choose-path", path: "form" });
+    expect(container.textContent).toContain("Account");
+    expect(container.textContent).toContain("Your email");
+  });
+
+  it.each([
+    [false, "/alumni/welcome"],
+    [true, "/alumni/lab"],
+  ])("submits choose-path=lab and opens the lab path (avatar %s)", async (hasAvatar, path) => {
+    mount({ ...data, step: null, hasAvatar, next: "/projects" });
+    const card = [...container.querySelectorAll("button")].find((b) => b.textContent?.startsWith("Pixel lab"))!;
+    await act(async () => {
+      card.click();
+    });
+    expect(posts[0]).toEqual({ intent: "choose-path", path: "lab" });
+    expect(router.state.location.pathname).toBe(path);
+    expect(router.state.location.search).toBe("?next=%2Fprojects");
+  });
+
+  it("stays put and shows the error when the choice is refused", async () => {
+    mount({ ...data, step: null }, { error: "Unknown path." });
+    const card = [...container.querySelectorAll("button")].find((b) => b.textContent?.startsWith("Form"))!;
+    await act(async () => {
+      card.click();
+    });
+    expect(container.textContent).toContain("Unknown path.");
+    expect(container.textContent).toContain("Two ways to finish your profile");
+  });
+
+  it("Back on Your email submits back-to-start and returns to Two ways in", async () => {
+    mount(data);
+    expect(container.textContent).toContain("Account");
+    await click("Back");
+    expect(posts[0]).toEqual({ intent: "back-to-start" });
+    expect(container.textContent).toContain("Two ways to finish your profile");
+  });
+});
+
+describe("seeding from the saved step", () => {
+  it.each([
+    ["email", "Your email"],
+    ["details", "Check your details"],
+    ["about", "A bit more about you"],
+    ["openTo", "What are you open to?"],
+  ] as const)("opens %s on the matching screen", (step, title) => {
+    mount({ ...data, step });
+    expect(container.textContent).toContain(title);
+    expect(container.textContent).not.toContain("Two ways to finish your profile");
+  });
+});
+
+describe("wall", () => {
+  const placed = () => container.querySelectorAll('[data-placed="true"]').length;
+
+  it("places 0, 0, 6, 12 and 15 blocks per screen and shows no count", () => {
+    const counts: Record<string, number> = {};
+    for (const step of [null, "email", "details", "about", "openTo"] as const) {
+      mount({ ...data, step });
+      counts[String(step)] = placed();
+      expect(container.textContent).not.toMatch(/of 18|\b\d+ of \d+ blocks/);
+      expect(container.querySelector('[aria-label="Profile progress"]')).toBeTruthy();
+      act(() => root.unmount());
+      container.remove();
+    }
+    expect(counts).toEqual({ null: 0, email: 0, details: 6, about: 12, openTo: 15 });
+    mount(data);
+  });
+});
+
+describe("finish later and the done screen", () => {
+  it("goes to next when it is a safe path and to the home page otherwise", () => {
+    mount({ ...data, next: "/projects?tab=1" });
+    expect(link("Finish later")?.getAttribute("href")).toBe("/projects?tab=1");
+    act(() => root.unmount());
+    container.remove();
+    for (const bad of ["https://evil.example", "//evil.example", null]) {
+      mount({ ...data, next: bad });
+      expect(link("Finish later")?.getAttribute("href")).toBe("/");
+      act(() => root.unmount());
+      container.remove();
+    }
+    mount(data);
+  });
+
+  it("ends on Worth a look with the new copy and a pixel lab row", async () => {
+    mount({ ...data, step: "openTo" });
+    await click("Finish");
+    const text = container.textContent ?? "";
+    expect(text).toContain("These are based on your answers.");
+    expect(text).toContain("Similar alumni");
+    expect(text).not.toContain("People like you");
+    expect(text).toContain("The pixel lab");
+    expect(text).toContain("A pixel version of the lab that alumni can walk around");
+    expect(link("Edit profile")).toBeTruthy();
+    expect(text).not.toContain("Edit my profile");
+    const opens = [...container.querySelectorAll("a")].filter((a) => a.textContent === "Open");
+    expect(opens.map((a) => a.getAttribute("href"))).toContain("/alumni/welcome");
+  });
+
+  it("has dropped the old labels", async () => {
+    mount({ ...data, step: "details" });
+    const text = container.textContent ?? "";
+    expect(text).not.toContain("Looks good");
+    expect(text).not.toContain("Anything off?");
+    expect(text).toContain("Report a correction");
   });
 });

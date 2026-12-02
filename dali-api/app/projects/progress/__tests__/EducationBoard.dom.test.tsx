@@ -53,6 +53,7 @@ const fields = (offeringId: string | null) => ({
   completedAt: null,
   dueAtDefault: false,
   offeringId,
+  outreach: null,
 });
 
 const cards = [
@@ -251,7 +252,7 @@ describe("Education new task", () => {
   it("offers an Offering chip with this term's offerings and no sprint or story", async () => {
     await mount();
     await openDialog();
-    expect(dialog().textContent).toContain("Education taskboard · New task");
+    expect(q("#new-task-crumb")!.textContent).toBe("Education taskboardNew task");
     expect(byLabel("Sprint")).toBeNull();
     expect(byLabel("Parent")).toBeNull();
     await click(byLabel("Offering"));
@@ -260,6 +261,17 @@ describe("Education new task", () => {
     expect(labels.some((l) => l.includes("Intro to Design"))).toBe(true);
     expect(labels.some((l) => l.includes("Figma workshop"))).toBe(true);
     expect(labels.some((l) => l.includes("Winter fellowship"))).toBe(false);
+  });
+
+  it("shows the offering icon on the chip and on every offering in the menu", async () => {
+    await mount();
+    await openDialog();
+    expect(byLabel("Offering")!.querySelector("svg")).not.toBeNull();
+    await click(byLabel("Offering"));
+    const options = [...document.querySelectorAll("[role=option]")];
+    expect(options[0]!.textContent).toBe("No offering");
+    expect(options[0]!.querySelector("svg.lucide-graduation-cap")).toBeNull();
+    for (const o of options.slice(1)) expect(o.querySelector("svg.lucide-graduation-cap")).not.toBeNull();
   });
 
   it("labels the deadline as before the next session once an offering is chosen", async () => {

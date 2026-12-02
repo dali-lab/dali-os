@@ -46,7 +46,8 @@ export async function resolveProjectTeam(
   switch (kind) {
     case "Standard":
       return standardTeam(projectId, opts.request);
-    case "CoreBoard": {
+    case "CoreBoard":
+    case "AlumniOutreach": {
       const members = await listActiveCoreMembers(opts.request);
       return { kind, memberIds: new Set(members.map((m) => m.userId)), source: "core" };
     }

@@ -4,7 +4,7 @@ import { requireAuth, isNonMember } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { prisma } from "~/lib/db.server";
 import { logAuditEvent } from "~/lib/audit";
-import { isCore, getActiveCoreCycleTermIds } from "~/lib/roles";
+import { isCore, getCoreAccessTermIds } from "~/lib/roles";
 import { listSelectableForms } from "~/projects/lib/form-slots";
 import { setFormPublished } from "~/forms/lib/form-publish.server";
 import {
@@ -43,7 +43,7 @@ export async function loader({ request }: Route.LoaderArgs) {
         maintenanceMediumCents: true,
       },
     }),
-    getActiveCoreCycleTermIds(request),
+    getCoreAccessTermIds(request),
     getApplicationFormBinding(),
     getSurveyFormBinding(),
     listSelectableForms(),

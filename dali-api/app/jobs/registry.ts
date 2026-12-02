@@ -107,6 +107,7 @@ import { runRecordingFinalizer } from "~/jobs/recording-finalizer.server";
 import { runMeetingRecordPrompts } from "~/jobs/meeting-record-prompts.server";
 import { runMeetingNotesNudge } from "~/jobs/meeting-notes-nudge.server";
 import { runOpportunitiesFreshness } from "~/jobs/opportunities-freshness.server";
+import { runAlumniOutreachNudge } from "~/jobs/alumni-outreach-nudge.server";
 import { runUnpaidExpenseReminders } from "~/expenses/lib/reminders.server";
 
 export const JOBS: JobDefinition[] = [
@@ -676,6 +677,14 @@ export const JOBS: JobDefinition[] = [
       { key: "chatAskDays", label: "Close coffee chat asks after", unit: "days", min: 7, max: 120, default: 30 },
     ],
     handler: runOpportunitiesFreshness,
+  },
+  {
+    name: "alumni-outreach-nudge",
+    description:
+      "Reminds a card's owners when an alum emailed from Core > Alumni hasn't replied after 10 days. One reminder per email.",
+    intervalMinutes: 24 * 60,
+    enabledByDefault: false,
+    handler: runAlumniOutreachNudge,
   },
 ];
 

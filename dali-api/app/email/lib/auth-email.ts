@@ -151,3 +151,23 @@ export function verifyEmailEmail(args: { url: string }): AuthEmailParts {
     ].join("\n\n"),
   };
 }
+
+export function bookingCodeEmail(args: { code: string; hostName: string; holdSeconds: number }): AuthEmailParts {
+  const expiry = humanDuration(args.holdSeconds);
+  const lead = `Your DALI booking code for time with ${args.hostName} is:`;
+  const ignore = "If you didn't ask to book a time, you can ignore this email.";
+  return {
+    subject: "Your DALI booking code",
+    preheader: `${lead} ${args.code}`,
+    bodyHtml: [
+      `<p style="margin:0 0 8px;">${escapeAttr(lead)}</p>`,
+      `<p style="margin:0 0 16px;font-size:32px;font-weight:700;letter-spacing:6px;font-family:'SFMono-Regular',Menlo,Consolas,monospace;">${escapeAttr(args.code)}</p>`,
+      `<p style="margin:0;color:#52525b;font-size:14px;">Enter it on the booking page to confirm your time. Your time is held for ${expiry}. ${ignore}</p>`,
+    ].join("\n"),
+    text: [
+      lead,
+      args.code,
+      `Enter it on the booking page to confirm your time. Your time is held for ${expiry}. ${ignore}`,
+    ].join("\n\n"),
+  };
+}

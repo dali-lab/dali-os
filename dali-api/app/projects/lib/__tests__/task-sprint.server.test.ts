@@ -119,13 +119,17 @@ describe("resolveDeadline", () => {
 
   it("keeps a hand-set deadline as not default", () => {
     const due = new Date(ms("2026-10-20"));
-    expect(resolveDeadline(ctx, { status: "Todo", dueAt: due, sprintStart })).toEqual({ dueAt: due, dueAtDefault: false });
+    expect(resolveDeadline(ctx, { status: "Todo", dueAt: due, sprintStart, fill: true })).toEqual({ dueAt: due, dueAtDefault: false });
+  });
+
+  it("leaves the deadline empty when the board doesn't require one", () => {
+    expect(resolveDeadline(ctx, { status: "Todo", dueAt: null, sprintStart, fill: false })).toEqual({ dueAt: null, dueAtDefault: false });
   });
 
   it("fills outside Backlog and only when a sprint is known", () => {
-    expect(resolveDeadline(ctx, { status: "Todo", dueAt: null, sprintStart })).toEqual({ dueAt: new Date(ms("2026-10-11")), dueAtDefault: true });
-    expect(resolveDeadline(ctx, { status: "Backlog", dueAt: null, sprintStart })).toEqual({ dueAt: null, dueAtDefault: false });
-    expect(resolveDeadline(ctx, { status: "Todo", dueAt: null, sprintStart: null })).toEqual({ dueAt: null, dueAtDefault: false });
+    expect(resolveDeadline(ctx, { status: "Todo", dueAt: null, sprintStart, fill: true })).toEqual({ dueAt: new Date(ms("2026-10-11")), dueAtDefault: true });
+    expect(resolveDeadline(ctx, { status: "Backlog", dueAt: null, sprintStart, fill: true })).toEqual({ dueAt: null, dueAtDefault: false });
+    expect(resolveDeadline(ctx, { status: "Todo", dueAt: null, sprintStart: null, fill: true })).toEqual({ dueAt: null, dueAtDefault: false });
   });
 });
 
@@ -224,7 +228,7 @@ describe("educationDefaultDeadline", () => {
 describe("resolveTaskDeadline", () => {
   const now = new Date("2026-10-07T15:00:00Z");
   const edu = sprintContext({ anchor: "None", kind: "EducationBoard" });
-  const input = { status: "Todo", dueAt: null, sprintStart: null };
+  const input = { status: "Todo", dueAt: null, sprintStart: null, fill: true };
 
   it("fills the Education default and marks it as a default", async () => {
     db.educationSession.findFirst.mockResolvedValue({ datetime: new Date("2026-10-15T22:00:00Z") });

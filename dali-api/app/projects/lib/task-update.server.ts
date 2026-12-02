@@ -1,4 +1,6 @@
 import { prisma, Prisma } from "~/lib/db.server";
+import { fullName } from "~/lib/display";
+import { outreachTitle } from "~/alumni/lib/outreach-model";
 import { logAuditEvent } from "~/lib/audit";
 import { isLinkableOffering } from "./education-board.server";
 import { syncIssueForTask } from "./github-task-sync";
@@ -39,6 +41,7 @@ export type TaskPatch = Partial<{
   dependsOnTaskIds: string[];
   sprintStartsOn: Date | null;
   offeringId: string | null;
+  alumId: string;
 }>;
 
 const has = (patch: TaskPatch, key: keyof TaskPatch) => patch[key] !== undefined;
@@ -62,6 +65,8 @@ export async function updateTask(a: {
       sprintStartsOn: true,
       dueAtDefault: true,
       offeringId: true,
+      alumId: true,
+      project: { select: { kind: true } },
     },
   });
   if (!task) throw new TaskUpdateError("Task not found", 404);
@@ -79,6 +84,7 @@ export async function updateTask(a: {
     dueAtDefault?: boolean;
     sprintStartsOn?: Date | null;
     offeringId?: string | null;
+    alumId?: string | null;
   } = {};
   if (has(patch, "title")) data.title = patch.title;
   if (has(patch, "description")) data.description = patch.description;
@@ -185,6 +191,26 @@ export async function updateTask(a: {
 
     if (nextEpicId !== currentEpicId) data.epicId = nextEpicId;
     if (nextStoryId !== currentStoryId) data.storyId = nextStoryId;
+  }
+
+  const onOutreach = task.project?.kind === "AlumniOutreach";
+  if (has(patch, "alumId") && !onOutreach) throw new TaskUpdateError("Alumni can only be set on the outreach board", 400);
+  if (onOutreach && (has(patch, "alumId") || "storyId" in data)) {
+    const nextAlumId = has(patch, "alumId") ? patch.alumId! : task.alumId;
+    const nextStoryId = "storyId" in data ? data.storyId : task.storyId;
+    const [alum, role] = await Promise.all([
+      nextAlumId
+        ? prisma.user.findUnique({
+            where: { id: nextAlumId },
+            select: { firstName: true, lastName: true, membershipStatus: true },
+          })
+        : null,
+      nextStoryId ? prisma.userStory.findUnique({ where: { id: nextStoryId }, select: { title: true } }) : null,
+    ]);
+    if (!alum || alum.membershipStatus !== "Alumni") throw new TaskUpdateError("Alum not found", 400);
+    if (!role) throw new TaskUpdateError("Choose a role", 400);
+    if (has(patch, "alumId")) data.alumId = nextAlumId;
+    data.title = outreachTitle(fullName(alum), role.title);
   }
 
   const assigneeIds = patch.assigneeUserIds;

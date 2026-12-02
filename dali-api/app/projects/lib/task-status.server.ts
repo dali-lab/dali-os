@@ -1,6 +1,7 @@
 import { prisma } from "~/lib/db.server";
 import type { TaskStatus } from "./task-board";
 import { closeIssueForTask, syncIssueForTask } from "./github-task-sync";
+import { boardPolicy, rejectedStatusMessage } from "./board-policy";
 import { nextColumnPosition } from "./task-position.server";
 import { notifyTaskStatusChanged } from "./task-notifications.server";
 import {
@@ -52,10 +53,13 @@ export async function moveTask(args: MoveTaskArgs): Promise<MoveTaskResult> {
       dueAt: true,
       dueAtDefault: true,
       offeringId: true,
+      project: { select: { kind: true } },
       assignees: { select: { userId: true }, take: 1 },
     },
   });
   if (!task) throw new TaskMoveError("Task not found", 404);
+  const rejected = rejectedStatusMessage(task.project.kind, status);
+  if (rejected) throw new TaskMoveError(rejected, 400);
   const changed = status !== task.status;
 
   let position: number;
@@ -90,7 +94,7 @@ export async function moveTask(args: MoveTaskArgs): Promise<MoveTaskResult> {
 
   let autoAssignedUserId: string | null = null;
   if (changed) {
-    autoAssignedUserId = await applyPlanningSideEffects(task, status, actorId);
+    autoAssignedUserId = await applyPlanningSideEffects(task, task.project.kind, status, actorId);
     void notifyTaskStatusChanged(taskId, actorId, status).catch((err) =>
       console.error(`task ${taskId}: status notify failed`, err),
     );
@@ -126,9 +130,11 @@ async function applyPlanningSideEffects(
     offeringId?: string | null;
     assignees: { userId: string }[];
   },
+  boardKind: string,
   status: TaskStatus,
   actorId: string,
 ): Promise<string | null> {
+  const policy = boardPolicy(boardKind);
   const data: { sprintStartsOn?: Date | null; dueAt?: Date | null; dueAtDefault?: boolean } = {};
 
   if (status === "Backlog") {
@@ -143,11 +149,12 @@ async function applyPlanningSideEffects(
       const start =
         task.sprintStartsOn?.getTime() ?? resolveSprintStart(ctx, { status, dueAt: task.dueAt });
       if (task.sprintStartsOn === null && start !== null) data.sprintStartsOn = new Date(start);
-      if (!task.dueAt) {
+      if (!task.dueAt && policy.deadlineRequired) {
         const deadline = await resolveTaskDeadline(ctx, {
           status,
           dueAt: null,
           sprintStart: start,
+          fill: true,
           offeringId: task.offeringId,
         });
         if (deadline.dueAt) {

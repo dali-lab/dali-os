@@ -85,6 +85,14 @@ describe("enqueueOutbound", () => {
     expect(r).toEqual({ id: null, deduped: true });
   });
 
+  it("stores replyTo on the row", async () => {
+    p.outboundMessage.create.mockResolvedValue({ id: "om1" });
+    await enqueueOutbound({ channel: "email", target: "a@b.com", replyTo: "host@x.edu" });
+    expect(p.outboundMessage.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ replyTo: "host@x.edu" }) }),
+    );
+  });
+
   it("rethrows a non-unique error", async () => {
     p.outboundMessage.create.mockRejectedValue(new Error("db down"));
     await expect(
@@ -112,6 +120,12 @@ describe("runOutboundDrain — email", () => {
         data: expect.objectContaining({ emailedAt: expect.any(Date) }),
       }),
     );
+  });
+
+  it("passes replyTo to the sender", async () => {
+    p.outboundMessage.findUnique.mockResolvedValue({ ...emailRow(), replyTo: "host@x.edu" });
+    await runOutboundDrain(ctx());
+    expect(sendEmail).toHaveBeenCalledWith(expect.objectContaining({ replyTo: "host@x.edu" }));
   });
 
   it("defers over-cap sends to the next UTC day without sending", async () => {

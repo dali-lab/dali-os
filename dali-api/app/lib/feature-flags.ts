@@ -137,6 +137,24 @@ export const FEATURE_FLAGS = [
     description:
       "A Paperwork page under Lab that gathers a member's occasional lab tasks: sent-back expenses and documents to sign, this term's staffing forms, classes and applications, expenses and partner referrals, and one-time setup. Replaces the separate Expenses and Refer a partner items in Lab. Ships off.",
   },
+  {
+    key: "booking-links",
+    label: "Booking links",
+    description:
+      "Shareable pages where anyone, with or without an account, can book time on a member's calendar. Members make and manage them under Calendar, and guests book from /book. Ships off.",
+  },
+  {
+    key: "alumni-outreach",
+    label: "Alumni roster and outreach",
+    description:
+      "Core and Admin get an Alumni tab under Core: a roster of every alum with how far they have got onto DALI OS, invites sent from there, and outreach to alumni for roles on initiatives. Ships off.",
+  },
+  {
+    key: "alumni-onboarding-v5",
+    label: "Alumni onboarding on sign-in",
+    description:
+      "Alumni who have not finished onboarding land on the onboarding start screen, or the step they saved, right after signing in, with their requested page kept for Finish later. Ships off.",
+  },
 ] as const satisfies readonly FeatureFlagDef[];
 
 export type FeatureFlagKey = (typeof FEATURE_FLAGS)[number]["key"];

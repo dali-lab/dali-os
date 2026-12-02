@@ -74,6 +74,14 @@ describe("resolveProjectTeam", () => {
     expect(db.projectAssignment.findMany).not.toHaveBeenCalled();
   });
 
+  it("AlumniOutreach: the active Core members, like the Core board", async () => {
+    db.project.findUnique.mockResolvedValue({ kind: "AlumniOutreach" });
+    mockCore.mockResolvedValue([{ userId: "c1", name: "A" }]);
+    const team = await resolveProjectTeam("alumni");
+    expect(team).toEqual({ kind: "AlumniOutreach", memberIds: new Set(["c1"]), source: "core" });
+    expect(db.projectAssignment.findMany).not.toHaveBeenCalled();
+  });
+
   it("EducationBoard: current-term instructors plus active Core members, deduplicated", async () => {
     db.project.findUnique.mockResolvedValue({ kind: "EducationBoard" });
     mockInstructors.mockResolvedValue(new Set(["i1", "c1"]));

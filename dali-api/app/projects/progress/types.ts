@@ -3,7 +3,7 @@ import type { YearColumn } from "~/education/lib/taskboard/year-columns";
 import type { TimelineEpic } from "~/projects/lib/timeline-types";
 import type { TaskBoardOptions, TaskCardModel, TaskStatus } from "~/projects/lib/task-board";
 
-export type BoardKind = "Standard" | "CoreBoard" | "EducationBoard";
+export type BoardKind = "Standard" | "CoreBoard" | "EducationBoard" | "AlumniOutreach";
 
 export type ProgressTerm = {
   id: string;
@@ -34,6 +34,7 @@ export type ProgressTaskFields = {
   completedAt: string | null;
   dueAtDefault: boolean;
   offeringId: string | null;
+  outreach: { alumId: string | null; lastContactedAt: string | null } | null;
 };
 
 export type ProgressTask = TaskCardModel & ProgressTaskFields;
@@ -70,6 +71,7 @@ export const EMPTY_TASK_FIELDS: ProgressTaskFields = {
   completedAt: null,
   dueAtDefault: false,
   offeringId: null,
+  outreach: null,
 };
 
 export function mergeTaskFields(
