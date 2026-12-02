@@ -4,6 +4,7 @@ import { decrypt, encrypt } from "~/calendar/lib/calendar-crypto.server";
 import { GoogleOAuthError, refreshGoogleToken } from "~/lib/google-oauth";
 import { APPLICATION_TZ } from "~/lib/timezone";
 import { getEnv } from "~/lib/env.server";
+import { FAKE_GCAL_TOKEN, fakeCalendarList, fakeEventPages, fakeGcalEnabled } from "~/calendar/lib/fake-gcal.server";
 
 interface BusyEvent {
   start: string; // ISO
@@ -101,6 +102,7 @@ async function refreshAndPersist(linkId: string, refreshToken: string): Promise<
 }
 
 export async function getValidAccessTokenForLink(linkId: string): Promise<string> {
+  if (fakeGcalEnabled()) return FAKE_GCAL_TOKEN;
   const link = await prisma.userCalendarLink.findUnique({
     where: { id: linkId },
     select: { oauthTokens: true },
@@ -135,6 +137,13 @@ export async function listCalendarsForLink(
   linkId: string,
   prefetchedToken?: string,
 ): Promise<GoogleCalendarListEntry[]> {
+  if (fakeGcalEnabled()) {
+    const link = await prisma.userCalendarLink.findUnique({
+      where: { id: linkId },
+      select: { externalEmail: true },
+    });
+    return fakeCalendarList(link?.externalEmail ?? "fake@example.com");
+  }
   const token = prefetchedToken ?? await getValidAccessTokenForLink(linkId);
   const res = await fetch("https://www.googleapis.com/calendar/v3/users/me/calendarList", {
     headers: { Authorization: `Bearer ${token}` },
@@ -364,6 +373,9 @@ async function listEventPages<E>(
   params: URLSearchParams,
   report?: EventReadReport,
 ): Promise<E[]> {
+  if (token === FAKE_GCAL_TOKEN && fakeGcalEnabled()) {
+    return fakeEventPages(calendarId, params) as E[];
+  }
   const items: E[] = [];
   let pageToken: string | undefined;
   for (let page = 0; page < MAX_EVENT_PAGES; page++) {
