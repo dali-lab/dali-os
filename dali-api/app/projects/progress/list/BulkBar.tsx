@@ -37,7 +37,7 @@ export function BulkBar({
         <BarMenu label="Sprint">
           {sprints.map((s) => (
             <MenuItem key={s.startsOn} onSelect={() => onApply({ op: "sprint", value: new Date(s.startsOn).toISOString() })}>
-              {sprintCaption(s, data.currentSprintStart)}
+              {sprintCaption(s, data.currentSprintStart, data.todayMs)}
             </MenuItem>
           ))}
           <MenuSeparator />

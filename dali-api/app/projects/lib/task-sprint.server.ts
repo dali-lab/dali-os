@@ -85,6 +85,11 @@ export function currentSprintStart(ctx: BoardSprintContext): number | null {
   return currentSprint(ctx.todayMs, ctx.terms)?.sprint.startsOn ?? null;
 }
 
+export function sprintAt(ctx: BoardSprintContext, startMs: number | null): BoardSprint | null {
+  if (startMs === null) return null;
+  return allSprints(ctx).find((s) => s.startsOn === startMs) ?? null;
+}
+
 export function snapToSprints(sprints: readonly BoardSprint[], dayMs: number): number | null {
   if (sprints.length === 0) return null;
   const ordered = [...sprints].sort((a, b) => a.startsOn - b.startsOn);

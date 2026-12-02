@@ -121,6 +121,14 @@ describe("renderEmailDocument content", () => {
   });
 });
 
+describe("renderEmailDocument dark mode", () => {
+  it("darkens the code box in clients that honour dark mode and in Outlook.com", () => {
+    const html = render();
+    expect(html).toContain('.dali-code:not([class^="x_"]) { background:#26262f !important; }');
+    expect(html).toContain("[data-ogsc] .dali-code { background:#26262f !important; }");
+  });
+});
+
 describe("renderEmailDocument footers", () => {
   it("offers notification settings on notification mail", () => {
     const html = render({ footer: "notifications" });

@@ -16,6 +16,7 @@ import {
   resolveDeadline,
   resolveSprintStart,
   snapToBoardSprint,
+  sprintAt,
 } from "../task-sprint.server";
 import { ms, sprintContext } from "./helpers/sprint-context";
 
@@ -86,6 +87,13 @@ describe("snapping and defaults", () => {
     expect(snapToBoardSprint(ctx, ms("2026-10-08"))).toBe(ms("2026-10-05"));
     expect(snapToBoardSprint(ctx, ms("2026-08-01"))).toBe(ms("2026-09-14"));
     expect(snapToBoardSprint(ctx, ms("2027-01-01"))).toBe(ctx.terms[0]!.sprints.at(-1)!.startsOn);
+  });
+
+  it("finds the sprint that starts on a day, or none", () => {
+    const first = ctx.terms[0]!.sprints[0]!;
+    expect(sprintAt(ctx, first.startsOn)).toEqual(first);
+    expect(sprintAt(ctx, first.startsOn + 1)).toBeNull();
+    expect(sprintAt(ctx, null)).toBeNull();
   });
 
   it("returns null for boards with no sprints", () => {

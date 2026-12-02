@@ -10,6 +10,7 @@ export type ProjectTeam = {
   kind: string;
   memberIds: Set<string>;
   source: TeamSource;
+  domainByUserId?: Map<string, string>;
 };
 
 async function standardTeam(projectId: string, request?: Request): Promise<ProjectTeam> {
@@ -17,7 +18,7 @@ async function standardTeam(projectId: string, request?: Request): Promise<Proje
     currentTerm(request),
     prisma.projectAssignment.findMany({
       where: { projectId },
-      select: { userId: true, termId: true, term: { select: { sortKey: true } } },
+      select: { userId: true, domainId: true, termId: true, term: { select: { sortKey: true } } },
     }),
   ]);
   const staffed = assignableAssignments(assignments, term?.id ?? null);
@@ -33,6 +34,7 @@ async function standardTeam(projectId: string, request?: Request): Promise<Proje
   return {
     kind: "Standard",
     memberIds,
+    domainByUserId: new Map(staffed.map((a) => [a.userId, a.domainId] as const).reverse()),
     source: usedTermId && usedTermId !== term?.id ? "latest-term" : "term",
   };
 }

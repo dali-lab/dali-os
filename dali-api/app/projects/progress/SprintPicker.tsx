@@ -7,8 +7,7 @@ import { useProgress } from "./context";
 import { useProgressView, useSprintSelection } from "./hooks";
 import { SprintSettingsPopover } from "./SprintSettingsPopover";
 import { allSprintsAvailable } from "./state";
-import { Pill } from "~/components/ui/Pill";
-import { formatRange, sprintTitle } from "./sprints";
+import { sprintCaption } from "./sprints";
 
 export function SprintPicker() {
   const { data } = useProgress();
@@ -27,29 +26,12 @@ export function SprintPicker() {
             aria-haspopup="dialog"
             aria-expanded={open}
             className={cn(
-              "inline-flex h-8 items-center gap-2 rounded-md px-2.5 text-sm tabular-nums transition-colors hover:bg-muted/60",
+              "inline-flex h-8 items-center rounded-md px-2.5 text-sm font-medium tabular-nums text-foreground transition-colors hover:bg-muted/60",
               open && "bg-muted/60",
             )}
           >
-            <span
-              key={all ? "all" : (selected?.startsOn ?? "none")}
-              className="inline-flex items-center gap-2 motion-safe:animate-fade-rise"
-            >
-              {all ? (
-                <span className="font-semibold text-foreground">All sprints</span>
-              ) : selected ? (
-                <>
-                  <span className="font-semibold text-foreground">{sprintTitle(selected)}</span>
-                  <span className="text-xs text-os-grey">{formatRange(selected.startsOn, selected.endsOn)}</span>
-                  {isCurrent && (
-                    <Pill dot="success" size="xs">
-                      Current
-                    </Pill>
-                  )}
-                </>
-              ) : (
-                <span className="font-semibold text-foreground">No sprints</span>
-              )}
+            <span key={all ? "all" : (selected?.startsOn ?? "none")} className="motion-safe:animate-fade-rise">
+              {all ? "All sprints" : selected ? sprintCaption(selected, data.currentSprintStart, data.todayMs) : "No sprints"}
             </span>
           </button>
         )}

@@ -43,3 +43,5 @@ Use **Term** to see one term week by week, and the arrows to move between terms.
 ## Add a task
 
 Press **C** or choose **New task**. Only the title is required. The **Offering** chip lists this term's offerings and **No offering**. If the board is filtered to an offering, the dialog starts with it.
+
+You can also add an Education task from any document. Type `/task` and pick **Education taskboard**, or type it in an offering's own document, which starts on this board with that offering filled in. See [Writing in documents](/help/articles/documents).

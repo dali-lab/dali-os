@@ -95,7 +95,6 @@ export async function loadPaperworkInput(
     applications,
     referEnabled,
     referralCount,
-    feedbackEnabled: roles.isLabMemberOrAlum || roles.isCore,
     certificateCount,
     ...account,
   };

@@ -15,6 +15,7 @@ export type ProjectSettingsPatch = {
   repoUrls?: string[];
   figmaUrls?: string[];
   deploymentUrl?: string;
+  deploymentUrlPartnerVisible?: boolean;
   termCount?: number;
   githubTeamSlug?: string;
   slackChannelName?: string;
@@ -90,6 +91,9 @@ export async function updateProjectSettings(opts: {
   if (patch.repoUrls !== undefined) data.repoUrls = cleanList(patch.repoUrls);
   if (patch.figmaUrls !== undefined) data.figmaUrls = cleanList(patch.figmaUrls);
   if (patch.deploymentUrl !== undefined) data.deploymentUrl = blankToNull(patch.deploymentUrl);
+  if (patch.deploymentUrlPartnerVisible !== undefined) {
+    data.deploymentUrlPartnerVisible = patch.deploymentUrlPartnerVisible;
+  }
   if (patch.termCount !== undefined) data.termCount = normalizeTermCount(patch.termCount);
   if (patch.githubTeamSlug !== undefined) data.githubTeamSlug = normalizeGithubTeamSlug(patch.githubTeamSlug);
   if (patch.slackChannelName !== undefined) {

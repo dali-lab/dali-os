@@ -685,7 +685,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "list_sprints",
-  "description": "List a board's sprints. Each board sets when its week starts (Monday, a chosen weekday, the day after a recurring meeting, or None), so sprints are real date ranges that can differ in length: number, startsOn, endsOn (inclusive), dueDefault (the default deadline for tasks planned in it), phase, current, and task counts (taskCount, doneCount, carriedCount). A task is planned in a sprint through its sprintStartsOn. Boards with anchor None have no sprints and return an empty list with a note. Also returns labWeeks per term (the lab-wide Monday weeks). Pass the project id of the Core board to read Core's sprints (Core members only). Read-only.",
+  "description": "List a board's sprints. Each board sets when its week starts (Monday, a chosen weekday, the day after a recurring meeting, or None), so sprints are real date ranges that can differ in length: number, startsOn, endsOn (inclusive), dueDefault (the default deadline for tasks planned in it), phase, current (false for every sprint between terms), and task counts (taskCount, doneCount, carriedCount). A task is planned in a sprint through its sprintStartsOn. Boards with anchor None have no sprints and return an empty list with a note. Also returns labWeeks per term (the lab-wide Monday weeks). Pass the project id of the Core board to read Core's sprints (Core members only). Read-only.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -6558,6 +6558,10 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
           "PerCycle"
         ],
         "description": "Signing cadence. Set on create (defaults to Once) or update."
+      },
+      "termId": {
+        "type": "string",
+        "description": "Optional for activate on a per-term agreement: the term to issue it for, such as an upcoming term. Defaults to the current term."
       }
     },
     "required": [
@@ -8049,6 +8053,10 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
       "deploymentUrl": {
         "type": "string",
         "description": "Live deployment URL. Pass an empty string to clear."
+      },
+      "deploymentUrlPartnerVisible": {
+        "type": "boolean",
+        "description": "When true, partners linked to the project can open the deployment URL from the partner portal."
       },
       "termCount": {
         "type": "integer",

@@ -35,9 +35,6 @@ export function secondaryButton(cta: { href: string; label: string }): string {
 }
 
 export type MemberFrameArgs = {
-  areaLabel: string;
-  eyebrow?: string | null;
-  eyebrowIcon?: string | null;
   headline: string;
   contentHtml: string;
   preheader?: string | null;
@@ -45,18 +42,9 @@ export type MemberFrameArgs = {
   settingsPath?: string;
 };
 
-function safeImageUrl(url: string | null | undefined): string | null {
-  return url && /^https:\/\//i.test(url) ? url : null;
-}
-
 export function renderMemberFrame(args: MemberFrameArgs): string {
   const base = args.baseUrl.replace(/\/$/, "");
   const settings = escapeAttr(`${base}${args.settingsPath ?? DEFAULT_SETTINGS_PATH}`);
-  const icon = safeImageUrl(args.eyebrowIcon);
-  const eyebrowText = args.eyebrow ? smallCaps(args.eyebrow) : "";
-  const eyebrow = icon
-    ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td style="padding-right:8px;"><img src="${escapeAttr(icon)}" width="20" height="20" alt="" style="display:block;border-radius:5px;"></td><td>${eyebrowText}</td></tr></table>`
-    : eyebrowText;
   const preheader = args.preheader
     ? `<div style="display:none;font-size:1px;color:${C.card};line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;">${args.preheader}${"&zwnj;&nbsp;".repeat(30)}</div>`
     : "";
@@ -102,14 +90,8 @@ ${preheader}
 <tr><td align="center" style="padding:24px 12px;">
 <!--[if mso]><table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" width="${WIDTH}"><tr><td><![endif]-->
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" class="mf-card" style="max-width:${WIDTH}px;background:${C.card};border:1px solid ${C.border};border-radius:12px;">
-<tr><td class="mf-pad" style="padding:16px 28px;border-bottom:1px solid ${C.well};">
-<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"><tr>
-<td style="font-family:${WORDMARK_FONT};font-size:20px;line-height:26px;font-weight:600;color:${C.accent};">dali.os</td>
-<td align="right" class="mf-muted" style="font-family:${MEMBER_FONT};font-size:13px;line-height:18px;color:${C.muted};">${escapeAttr(args.areaLabel)}</td>
-</tr></table>
-</td></tr>
-<tr><td class="mf-pad" style="padding:28px;font-family:${MEMBER_FONT};font-size:15px;line-height:23px;color:${C.grey};">
-${eyebrow ? `<div style="margin:0 0 8px;">${eyebrow}</div>` : ""}
+<tr><td class="mf-pad" style="padding:28px 28px 0;font-family:${WORDMARK_FONT};font-size:18px;line-height:24px;font-weight:600;color:${C.accent};">dali.os</td></tr>
+<tr><td class="mf-pad" style="padding:20px 28px 28px;font-family:${MEMBER_FONT};font-size:15px;line-height:23px;color:${C.grey};">
 ${args.headline ? `<h1 class="mf-fg" style="margin:0 0 16px;font-family:${MEMBER_FONT};font-size:24px;line-height:30px;font-weight:800;color:${C.fg};">${escapeAttr(args.headline)}</h1>` : ""}
 ${args.contentHtml}
 </td></tr>

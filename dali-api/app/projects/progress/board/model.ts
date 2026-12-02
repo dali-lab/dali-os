@@ -204,12 +204,16 @@ export function deadlineChip(
 
 export function carryLabel(
   task: Pick<ProgressTask, "carryCount">,
-  sprintNumber: number | null,
+  sprintStart: number | null,
+  sprints: readonly Pick<FlatSprint, "number" | "startsOn" | "termCode">[],
 ): { label: string; heavy: boolean } | null {
-  if (task.carryCount < 1 || sprintNumber === null) return null;
-  const origin = sprintNumber - task.carryCount;
-  const label = task.carryCount === 1 ? `From sprint ${origin}` : `From sprint ${origin} · ${task.carryCount}×`;
-  return { label, heavy: task.carryCount >= 3 };
+  if (task.carryCount < 1 || sprintStart === null) return null;
+  const at = sprints.findIndex((s) => s.startsOn === sprintStart);
+  if (at < 0) return null;
+  const here = sprints[at]!;
+  const origin = sprints[Math.max(0, at - task.carryCount)]!;
+  const from = origin.termCode === here.termCode ? `From sprint ${origin.number}` : `From ${origin.termCode} sprint ${origin.number}`;
+  return { label: task.carryCount === 1 ? from : `${from} · ${task.carryCount}×`, heavy: task.carryCount >= 3 };
 }
 
 export type WrapUp = {

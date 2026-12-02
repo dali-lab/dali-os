@@ -18,7 +18,7 @@ const m = vi.hoisted(() => {
     lib: {
       archiveCard: fn(), archiveCategory: fn(), createCard: fn(), createCategory: fn(), createFromReceipts: fn(),
       createNoReceipt: fn(), decideExpense: fn(), deleteDraft: fn(), getExpense: fn(), importStatement: fn(),
-      listCards: fn(), listCategories: fn(), listCharges: fn(), listExpenses: fn(), markPaid: fn(), matchCharge: fn(),
+      countExpenses: fn(), listCards: fn(), listCategories: fn(), listCharges: fn(), listExpenses: fn(), markPaid: fn(), matchCharge: fn(),
       submitExpense: fn(), addReceipts: fn(), countAwaitingReview: fn(), unmatchCharge: fn(), updateCard: fn(), updateCategory: fn(), updateExpense: fn(), withdrawExpense: fn(),
     },
     getChargeForFiling: fn(),
@@ -81,6 +81,7 @@ beforeEach(() => {
   m.lib.listCards.mockResolvedValue([]);
   m.lib.listCategories.mockResolvedValue([]);
   m.lib.listExpenses.mockResolvedValue([]);
+  m.lib.countExpenses.mockResolvedValue(0);
   m.lib.submitExpense.mockResolvedValue({ paidWith: "OWN_CARD" });
   m.lib.decideExpense.mockResolvedValue({ paidWith: "OWN_CARD" });
   m.prisma.term.findMany.mockResolvedValue([]);
@@ -207,9 +208,30 @@ describe("loader data", () => {
   it("passes the all-tab filters to the list", async () => {
     m.loadExpenseViewer.mockResolvedValue(viewer({ isCore: true }));
     await review("/core/expenses?tab=all&status=APPROVED,PAID&cardId=k1&from=2026-01-01&noReceipt=1");
-    expect(m.lib.listExpenses).toHaveBeenCalledWith(expect.anything(), "all", {
-      status: ["APPROVED", "PAID"], cardId: "k1", from: new Date("2026-01-01T00:00:00Z"), noReceipt: true,
-    });
+    const filters = { status: ["APPROVED", "PAID"], cardId: "k1", from: new Date("2026-01-01T00:00:00Z"), noReceipt: true };
+    expect(m.lib.listExpenses).toHaveBeenCalledWith(expect.anything(), "all", { ...filters, limit: 50, offset: 0 });
+    expect(m.lib.countExpenses).toHaveBeenCalledWith(expect.anything(), "all", filters);
+  });
+
+  it("pages the all tab and counts every match", async () => {
+    m.loadExpenseViewer.mockResolvedValue(viewer({ isCore: true }));
+    m.lib.countExpenses.mockResolvedValue(136);
+    const data = await review("/core/expenses?tab=all&page=3");
+    expect(m.lib.listExpenses).toHaveBeenCalledWith(expect.anything(), "all", { limit: 50, offset: 100 });
+    expect(data.allPage).toEqual({ page: 3, pageSize: 50, total: 136 });
+  });
+
+  it("reads a junk page as the first page", async () => {
+    m.loadExpenseViewer.mockResolvedValue(viewer({ isCore: true }));
+    await review("/core/expenses?tab=all&page=-2");
+    expect(m.lib.listExpenses).toHaveBeenCalledWith(expect.anything(), "all", { limit: 50, offset: 0 });
+  });
+
+  it("doesn't page or count your expenses", async () => {
+    const data = await run("/expenses?page=2");
+    expect(m.lib.listExpenses).toHaveBeenCalledWith(expect.anything(), "mine", {});
+    expect(m.lib.countExpenses).not.toHaveBeenCalled();
+    expect(data.allPage).toBeNull();
   });
 
   it("loads the charge for a needs-receipt link, and 404s when it can't be filed", async () => {

@@ -212,15 +212,28 @@ describe("deadlineChip", () => {
 });
 
 describe("carryLabel", () => {
+  const run = [
+    ...[8, 9, 10].map((n) => ({ number: n, startsOn: n * 7 * DAY, termCode: "26F" })),
+    ...[1, 2, 3, 4, 5, 6, 7].map((n) => ({ number: n, startsOn: (20 + n) * 7 * DAY, termCode: "27W" })),
+  ];
+  const at = (term: string, n: number) => run.find((s) => s.termCode === term && s.number === n)!.startsOn;
   it("labels one move with the origin sprint only", () => {
-    expect(carryLabel({ carryCount: 1 }, 6)).toEqual({ label: "From sprint 5", heavy: false });
+    expect(carryLabel({ carryCount: 1 }, at("27W", 6), run)).toEqual({ label: "From sprint 5", heavy: false });
   });
   it("adds the count for repeated moves and flags three", () => {
-    expect(carryLabel({ carryCount: 2 }, 6)).toEqual({ label: "From sprint 4 · 2×", heavy: false });
-    expect(carryLabel({ carryCount: 3 }, 7)?.heavy).toBe(true);
+    expect(carryLabel({ carryCount: 2 }, at("27W", 6), run)).toEqual({ label: "From sprint 4 · 2×", heavy: false });
+    expect(carryLabel({ carryCount: 3 }, at("27W", 7), run)?.heavy).toBe(true);
   });
-  it("is empty for tasks that never moved", () => {
-    expect(carryLabel({ carryCount: 0 }, 6)).toBeNull();
+  it("names the earlier term when the move crossed a break", () => {
+    expect(carryLabel({ carryCount: 1 }, at("27W", 1), run)).toEqual({ label: "From 26F sprint 10", heavy: false });
+    expect(carryLabel({ carryCount: 2 }, at("27W", 1), run)).toEqual({ label: "From 26F sprint 9 · 2×", heavy: false });
+  });
+  it("stops at the board's first sprint", () => {
+    expect(carryLabel({ carryCount: 5 }, at("26F", 9), run)?.label).toBe("From sprint 8 · 5×");
+  });
+  it("is empty for tasks that never moved or have no sprint", () => {
+    expect(carryLabel({ carryCount: 0 }, at("27W", 6), run)).toBeNull();
+    expect(carryLabel({ carryCount: 1 }, null, run)).toBeNull();
   });
 });
 

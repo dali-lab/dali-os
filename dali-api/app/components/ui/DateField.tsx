@@ -41,6 +41,8 @@ export interface DateFieldProps {
   /** Replaces the trigger's look (e.g. a form's field dress), like Select's
    *  buttonClassName. Layout, icon and behaviour stay the same. */
   buttonClassName?: string;
+  /** Turns the selected value into the trigger's label, in place of the default. */
+  formatValue?: (value: string) => string;
   ariaLabel?: string;
 }
 
@@ -170,6 +172,7 @@ export function DateField({
   placeholder,
   className,
   buttonClassName,
+  formatValue,
   ariaLabel,
 }: DateFieldProps) {
   const isControlled = value !== undefined;
@@ -307,7 +310,7 @@ export function DateField({
   const maxKey = max && parts(mode, max) ? max.slice(0, 10) : null;
   const outOfRange = (k: string) => (minKey && k < minKey) || (maxKey && k > maxKey);
 
-  const display = formatDisplay(mode, current);
+  const display = current && formatValue && parts(mode, current) ? formatValue(current) : formatDisplay(mode, current);
   const showCalendar = mode !== "time";
   const showTime = mode !== "date";
 

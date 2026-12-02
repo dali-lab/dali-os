@@ -47,6 +47,7 @@ import {
   ExpenseError,
   addReceipts,
   countAwaitingReview,
+  countExpenses,
   createFromReceipts,
   createNoReceipt,
   decideExpense,
@@ -561,6 +562,18 @@ describe("matchCharge and unmatchCharge", () => {
   it("rejects unmatching an unmatched expense", async () => {
     setRecord(approved);
     expect(await code(unmatchCharge(core, "e1"))).toBe("charge_state");
+  });
+});
+
+describe("countExpenses", () => {
+  it("counts with the same scope and filters as the list", async () => {
+    m.prisma.expense.count.mockResolvedValue(7);
+    expect(await countExpenses(core, "all", { cardId: "c1", limit: 50, offset: 100 })).toBe(7);
+    expect(m.prisma.expense.count).toHaveBeenCalledWith({ where: { AND: [{}, { cardId: "c1" }] } });
+  });
+  it("keeps the all scope away from plain members", async () => {
+    expect(await code(countExpenses(filer, "all"))).toBe("forbidden");
+    expect(m.prisma.expense.count).not.toHaveBeenCalled();
   });
 });
 

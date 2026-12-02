@@ -339,14 +339,16 @@ html.dark,
   border-color: var(--color-border);
 }
 
-input, textarea, select {
-  background-color: var(--color-card);
-  color: var(--color-foreground);
-  border-color: var(--color-border);
-}
+@layer base {
+  input, textarea, select {
+    background-color: var(--color-card);
+    color: var(--color-foreground);
+    border-color: var(--color-border);
+  }
 
-input::placeholder, textarea::placeholder {
-  color: var(--color-muted-foreground);
+  input::placeholder, textarea::placeholder {
+    color: var(--color-muted-foreground);
+  }
 }
 
 /* Number inputs: drop the browser's up/down spinner arrows (they clash with the

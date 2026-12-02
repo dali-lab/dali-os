@@ -2,6 +2,7 @@ import { redirect } from "react-router";
 import { setDomainRubric } from "~/hiring/lib/domain-rubric.server";
 import { addMentorsToCycleDomain } from "~/hiring/lib/domain-mentors.server";
 import { prisma } from "~/lib/db.server";
+import { logAuditEvent } from "~/lib/audit";
 import { isAdmin } from "~/lib/roles";
 import { sendDomainAddedNotice } from "~/hiring/lib/domain-added-notice";
 import { changeApplicants } from "~/hiring/lib/cycle-applicants.server";
@@ -434,37 +435,54 @@ const setAnonymizeReviewAction: LeadCycleActionHandler = async ({ request, formD
   return cycleRedirect(request, cycleId);
 };
 
-const setConfidentialityAgreementAction: LeadCycleActionHandler = async ({ request, formData, cycleId }) => {
+const setConfidentialityAgreementAction: LeadCycleActionHandler = async ({ request, formData, cycleId, actorId }) => {
   const versionId =
     (formData.get("confidentialityAgreementVersionId") as string) || null;
   const scopeKey = `cycle:${cycleId}`;
   const existing = await prisma.signingBinding.findFirst({
     where: { cycleId, document: { gateScope: "HiringCycle" } },
-    select: { id: true },
+    select: { id: true, documentId: true, _count: { select: { signatures: true } } },
   });
   if (versionId) {
-    const version = await prisma.signingDocumentVersion.findUnique({
-      where: { id: versionId },
+    const version = await prisma.signingDocumentVersion.findFirst({
+      where: {
+        id: versionId,
+        publishedAt: { not: null },
+        document: { gateScope: "HiringCycle", archivedAt: null },
+      },
       select: { documentId: true },
     });
-    if (version) {
-      if (existing) {
-        // Update in place so existing signatures survive the version bump
-        // (they no longer match the new version → members re-sign).
-        await prisma.signingBinding.update({
+    if (!version) return cycleRedirect(request, cycleId);
+    // Updated in place so earlier signatures stay on record; members re-sign the new version.
+    const bound = existing
+      ? await prisma.signingBinding.update({
           where: { id: existing.id },
           data: { versionId, documentId: version.documentId, scopeKey },
-        });
-      } else {
-        await prisma.signingBinding.create({
+          select: { id: true },
+        })
+      : await prisma.signingBinding.create({
           data: { documentId: version.documentId, versionId, scopeKey, cycleId },
+          select: { id: true },
         });
-      }
-    }
+    await logAuditEvent({
+      action: "signing.bind",
+      userId: actorId,
+      targetId: version.documentId,
+      metadata: { versionId, scopeKey, bindingId: bound.id },
+      request,
+    });
   } else if (existing) {
-    // Unbind: removing the binding returns the cycle to the no_agreement
-    // state (cascades away its signatures).
+    if (existing._count.signatures > 0) {
+      return cycleRedirect(request, cycleId, { notice: "confidentiality-signed" });
+    }
     await prisma.signingBinding.delete({ where: { id: existing.id } });
+    await logAuditEvent({
+      action: "signing.unbind",
+      userId: actorId,
+      targetId: existing.documentId,
+      metadata: { scopeKey, bindingId: existing.id },
+      request,
+    });
   }
   return cycleRedirect(request, cycleId);
 };

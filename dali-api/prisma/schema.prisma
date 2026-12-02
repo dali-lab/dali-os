@@ -2688,7 +2688,7 @@ model SigningSignature {
   signedAt DateTime @default(now())
 
   bindingId String
-  binding   SigningBinding @relation(fields: [bindingId], references: [id], onDelete: Cascade)
+  binding   SigningBinding @relation(fields: [bindingId], references: [id], onDelete: Restrict)
 
   versionId String // pinned version at sign time
   version   SigningDocumentVersion @relation(fields: [versionId], references: [id])
@@ -2703,7 +2703,7 @@ model SigningSignature {
   fieldValues Json // { [fieldId]: value }
   frozenBody  Json? // archival snapshot: body w/ baked values + resolved vars
 
-  @@unique([bindingId, signerUserId, roleKey])
+  @@unique([bindingId, signerUserId, roleKey, versionId])
   @@index([signerUserId])
   @@index([versionId])
 }
@@ -4207,6 +4207,8 @@ model Project {
   // Single link, shown on the project detail page next to the repos. Null
   // until a lead sets it.
   deploymentUrl String?
+  // Partners on this project can open the deployment link from the portal.
+  deploymentUrlPartnerVisible Boolean @default(false)
 
   // GitHub team slug for this project's org team, persistent across terms.
   // Set on the project detail page. When present, the staffing "Set up GitHub
@@ -6725,7 +6727,7 @@ model PartnerOrg {
   tags                String[]        @default([])
   notes               String?
   // The partner agreed to be named on the public showcase.
-  showcaseConsent     Boolean         @default(false)
+  showcaseConsent     Boolean         @default(true)
   // Loose ref to PartnerContact.id: who introduced this org.
   referredByContactId String?
 
@@ -7276,6 +7278,10 @@ model PartnerApplication {
   legalEntityAddress String?
   paymentSchedule    String?
   sowState           PartnerSowState          @default(Draft)
+  // Set when someone approves the statement of work; the hash is of the SOW doc state at that moment.
+  sowApprovedAt        DateTime?
+  sowApprovedByUserId  String?
+  sowApprovedStateHash String?
   // Loose ref to SigningBinding.id (scopeKey `partner-app:<id>`); the partner
   // contract once sent. No relation: the signing engine stays partner-agnostic.
   contractBindingId  String?                  @unique

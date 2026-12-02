@@ -2222,10 +2222,11 @@ async function main() {
   ] as [string, string][]) {
     await prisma.signingSignature.upsert({
       where: {
-        bindingId_signerUserId_roleKey: {
+        bindingId_signerUserId_roleKey_versionId: {
           bindingId: "sb-fall-2026",
           signerUserId: userId,
           roleKey: "member",
+          versionId: "cav-fall-2026-v1",
         },
       },
       update: {},
@@ -2365,10 +2366,11 @@ async function main() {
     if (r.signed) {
       await prisma.signingSignature.upsert({
         where: {
-          bindingId_signerUserId_roleKey: {
+          bindingId_signerUserId_roleKey_versionId: {
             bindingId: "sb-fall-2026",
             signerUserId: user.id,
             roleKey: "member",
+            versionId: "cav-fall-2026-v1",
           },
         },
         update: {},

@@ -70,7 +70,7 @@ async function backfill(): Promise<number> {
 
 async function rolloverBoard(board: BoardGridRow, today: number, now: Date): Promise<number> {
   const current = currentSprint(today, await boardTermSprints(board));
-  if (!current) return 0;
+  if (!current || today < current.sprint.startsOn) return 0;
   const start = new Date(current.sprint.startsOn);
   const dueAt = new Date(utcDayMs(defaultDeadline(current.sprint)));
   const where = {
