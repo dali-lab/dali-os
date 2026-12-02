@@ -430,3 +430,98 @@ export type AlbumChoice = { id: string } | { title: string } | null;
 
 export const SLIDESHOW_INTERVAL_MS = 5000;
 export const SLIDESHOW_IDLE_MS = 2000;
+
+export const GALLERY_VECTOR_CANDIDATES = 120;
+export const GALLERY_SEARCH_CAP = 120;
+export const GALLERY_SIMILAR_STRIP = 6;
+export const GALLERY_SIMILAR_MMR = 30;
+export const GALLERY_MMR_LAMBDA = 0.7;
+export const GALLERY_MMR_PER_GROUP = 3;
+export const GALLERY_BATCH_WINDOW_MS = 2000;
+export const GALLERY_VECTOR_MIN_SIM_DEFAULT = 0.06;
+export const GALLERY_VECTOR_MIN_QUERY = 4;
+
+export const isOffsetCursor = (cursor: string | null): cursor is string => cursor !== null && /^\d+$/.test(cursor);
+
+/** Reciprocal rank fusion over ranked id lists. Ties keep the order ids first appeared in. */
+export function rrf(lists: string[][], k = 60): string[] {
+  const scores = new Map<string, number>();
+  for (const list of lists) {
+    const seen = new Set<string>();
+    list.forEach((id, rank) => {
+      if (seen.has(id)) return;
+      seen.add(id);
+      scores.set(id, (scores.get(id) ?? 0) + 1 / (k + rank + 1));
+    });
+  }
+  const order = [...scores.keys()];
+  return order
+    .map((id, i) => ({ id, i, score: scores.get(id)! }))
+    .sort((a, b) => b.score - a.score || a.i - b.i)
+    .map((s) => s.id);
+}
+
+export type SimilarCandidate = {
+  id: string;
+  authorId: string;
+  albumId: string | null;
+  /** Cosine similarity to the photo being matched. */
+  sim: number;
+  vec: number[];
+};
+
+const dot = (a: number[], b: number[]) => {
+  let sum = 0;
+  for (let i = 0; i < a.length; i++) sum += a[i] * b[i];
+  return sum;
+};
+
+/** Maximal marginal relevance: relevance traded against closeness to what is already picked, capped per author and per album. */
+export function mmr<T extends SimilarCandidate>(
+  candidates: T[],
+  limit: number,
+  { lambda = GALLERY_MMR_LAMBDA, perGroup = GALLERY_MMR_PER_GROUP } = {},
+): T[] {
+  const picked: T[] = [];
+  const pool = [...candidates];
+  const authors = new Map<string, number>();
+  const albums = new Map<string, number>();
+  while (picked.length < limit && pool.length > 0) {
+    let best = -1;
+    let bestScore = -Infinity;
+    for (let i = 0; i < pool.length; i++) {
+      const c = pool[i];
+      if ((authors.get(c.authorId) ?? 0) >= perGroup) continue;
+      if (c.albumId && (albums.get(c.albumId) ?? 0) >= perGroup) continue;
+      const redundancy = picked.reduce((max, p) => Math.max(max, dot(c.vec, p.vec)), picked.length ? -Infinity : 0);
+      const score = lambda * c.sim - (1 - lambda) * redundancy;
+      if (score > bestScore) {
+        best = i;
+        bestScore = score;
+      }
+    }
+    if (best < 0) break;
+    const [chosen] = pool.splice(best, 1);
+    picked.push(chosen);
+    authors.set(chosen.authorId, (authors.get(chosen.authorId) ?? 0) + 1);
+    if (chosen.albumId) albums.set(chosen.albumId, (albums.get(chosen.albumId) ?? 0) + 1);
+  }
+  return picked;
+}
+
+type Batchable = { id: string; authorId: string; createdAt: Date | string | number };
+
+/** Posts by the same author within 2s of the target: the composer stamps one upload 1ms apart. */
+export function batchOf<T extends Batchable>(target: Batchable, others: T[]): T[] {
+  const at = new Date(target.createdAt).getTime();
+  return others.filter(
+    (o) =>
+      o.id !== target.id &&
+      o.authorId === target.authorId &&
+      Math.abs(new Date(o.createdAt).getTime() - at) < GALLERY_BATCH_WINDOW_MS,
+  );
+}
+
+export function applySimilarityCutoff<T extends { sim: number }>(hits: T[], minSim: number): T[] {
+  return hits.filter((h) => h.sim >= minSim);
+}
