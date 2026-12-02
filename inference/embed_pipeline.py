@@ -96,6 +96,12 @@ def parse_text_request(body: object) -> str:
     return text
 
 
+def pooled_features(output):
+    # Newer transformers return a model output from get_*_features instead of a tensor.
+    pooled = getattr(output, "pooler_output", None)
+    return output if pooled is None else pooled
+
+
 def l2_normalize(vector: Sequence[float]) -> list[float]:
     norm = math.sqrt(sum(x * x for x in vector))
     if norm == 0 or not math.isfinite(norm):

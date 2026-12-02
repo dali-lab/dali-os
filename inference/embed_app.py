@@ -73,15 +73,19 @@ class SiglipAdapter:
 
     def embed_images(self, pil_list: list) -> list:
         inputs = self._processor(images=pil_list, return_tensors="pt")
+        import embed_pipeline as ep
+
         with self._torch.inference_mode():
-            return self._model.get_image_features(**inputs).tolist()
+            return ep.pooled_features(self._model.get_image_features(**inputs)).tolist()
 
     def embed_text(self, text: str) -> list:
         inputs = self._processor(
             text=[text.lower()], padding="max_length", max_length=SIGLIP2_TEXT_LENGTH, return_tensors="pt"
         )
+        import embed_pipeline as ep
+
         with self._torch.inference_mode():
-            return self._model.get_text_features(**inputs)[0].tolist()
+            return ep.pooled_features(self._model.get_text_features(**inputs))[0].tolist()
 
 
 class OpenClipAdapter:

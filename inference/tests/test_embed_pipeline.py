@@ -128,3 +128,20 @@ def test_auth_failure_covers_both_endpoints_via_shared_check():
     assert auth_failure("Basic s3", "s3") == (401, "unauthorized")
     assert auth_failure("Bearer s3", None)[0] == 503
     assert auth_failure("Bearer ", "")[0] == 503
+
+
+def test_pooled_features_unwraps_model_output():
+    from inference.embed_pipeline import pooled_features
+
+    class Output:
+        pooler_output = "pooled"
+        last_hidden_state = "hidden"
+
+    assert pooled_features(Output()) == "pooled"
+
+
+def test_pooled_features_passes_tensors_through():
+    from inference.embed_pipeline import pooled_features
+
+    tensor = [[0.1, 0.2]]
+    assert pooled_features(tensor) is tensor
