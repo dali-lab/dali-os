@@ -56,6 +56,10 @@ export const UPDATE_PROJECT_TOOL = {
         type: "string",
         description: "Live deployment URL. Pass an empty string to clear.",
       },
+      deploymentUrlPartnerVisible: {
+        type: "boolean",
+        description: "When true, partners linked to the project can open the deployment URL from the partner portal.",
+      },
       termCount: {
         type: "integer",
         minimum: 1,
@@ -87,6 +91,7 @@ type UpdateProjectInput = {
   calendarEmail?: string;
   repoUrls?: string[];
   deploymentUrl?: string;
+  deploymentUrlPartnerVisible?: boolean;
   termCount?: number;
   githubTeamSlug?: string;
   slackChannelName?: string;

@@ -128,6 +128,7 @@ describe("sendPartnerContract", () => {
       "ada@acme.com",
       "Ada Lovelace",
       expect.stringContaining(`/partner/applications/${APP_ID}/sign-contract`),
+      { applicationId: APP_ID, actorUserId: expect.any(String) },
     );
   });
 

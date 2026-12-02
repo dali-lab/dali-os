@@ -17,7 +17,7 @@ import { createScheduledMeeting } from "~/calendar/lib/scheduled-meeting.server"
 import { computeUserFreeBusy } from "~/calendar/lib/availability.server";
 import { slotStatus } from "~/calendar/lib/slot-availability";
 import { logPartnerActivity } from "~/partners/lib/partner-activity.server";
-import { notifyPartners, partnerNotifyRecipients } from "~/partners/lib/partner-notify.server";
+import { notifyPartners, notifyPartnerContact, partnerNotifyRecipients } from "~/partners/lib/partner-notify.server";
 import { sendMeetingRequestDeclinedEmail } from "~/partners/lib/partner-emails.server";
 
 export type PartnerMeetingSummary = {
@@ -227,7 +227,7 @@ export async function respondToMeetingRequest(input: {
 }): Promise<RespondToMeetingRequestResult> {
   const request = await prisma.partnerMeetingRequest.findUnique({
     where: { id: input.requestId },
-    include: { contact: { select: { id: true, name: true, email: true } } },
+    include: { contact: { select: { id: true, name: true, email: true, userId: true } } },
   });
   if (!request) return { ok: false, error: "Meeting request not found" };
   if (request.status !== "Pending") {
@@ -254,7 +254,10 @@ export async function respondToMeetingRequest(input: {
         metadata: { requestId: request.id, note: responseNote },
       });
     });
-    await sendMeetingRequestDeclinedEmail(request.contact.email, request.contact.name, responseNote);
+    await sendMeetingRequestDeclinedEmail(request.contact.email, request.contact.name, responseNote, {
+      applicationId: request.applicationId,
+      actorUserId: input.actorUserId,
+    });
     return { ok: true };
   }
 
@@ -333,6 +336,14 @@ export async function respondToMeetingRequest(input: {
       });
     });
   }
+
+  await notifyPartnerContact({
+    eventType: "partner.meeting_request_accepted",
+    contact: request.contact,
+    title: "Your meeting request was accepted",
+    body: "The meeting is on your calendar. Check your email for the invite.",
+    link: request.applicationId ? `/partner/applications/${request.applicationId}` : "/partner",
+  });
 
   return {
     ok: true,

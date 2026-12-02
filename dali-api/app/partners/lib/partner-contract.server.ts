@@ -180,7 +180,10 @@ export async function sendPartnerContract(args: {
 
   if (app.applicantContact?.email) {
     const signUrl = `${getFrontendUrl()}/partner/applications/${args.applicationId}/sign-contract`;
-    await sendContractSentEmail(app.applicantContact.email, app.applicantContact.name, signUrl);
+    await sendContractSentEmail(app.applicantContact.email, app.applicantContact.name, signUrl, {
+      applicationId: args.applicationId,
+      actorUserId: args.actorUserId,
+    });
   }
 
   return { ok: true, bindingId: binding.id };

@@ -124,7 +124,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   const intent = (form.get("intent") as string | null) ?? "title";
 
   if (intent === "sow-accept") {
-    const result = await setSowState({ applicationId: application.id, to: "Accepted", actorUserId: null });
+    const result = await setSowState({ applicationId: application.id, to: "Accepted", actorUserId: ctx.auth.user.sub });
     if ("error" in result) return { error: result.error };
     return { ok: true };
   }
