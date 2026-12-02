@@ -1,14 +1,18 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useFetcher, useNavigate } from "react-router";
 import { MoreHorizontal } from "lucide-react";
+import { Modal, ModalHeader } from "~/components/Modal";
+import { modalCardClass } from "~/components/os-chrome";
 import { Menu } from "~/components/ui/floating";
 import { IconButton } from "~/components/ui/IconButton";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import type { GalleryTileData } from "~/community/lib/gallery.server";
 import { GALLERY_REPORTS_TO_HIDE } from "~/community/lib/gallery";
+import { AlbumCombobox, type AlbumSelection } from "./AlbumCombobox";
 
-type MenuPost = Pick<GalleryTileData, "id" | "mine" | "hidden" | "canModerate">;
+type MenuPost = Pick<GalleryTileData, "id" | "mine" | "hidden" | "canModerate"> &
+  Partial<Pick<GalleryTileData, "albumId" | "albumTitle" | "canRemoveFromAlbum">>;
 
 /** Copy link for everyone; Report for others' posts; Delete for your own; Hide or Restore for Core. */
 export function GalleryPostMenu({
@@ -23,6 +27,7 @@ export function GalleryPostMenu({
   const dialog = useDialog();
   const toast = useToast();
   const navigate = useNavigate();
+  const [moving, setMoving] = useState(false);
   const href = `/community/gallery/${post.id}`;
   const submit = (fields: Record<string, string>) =>
     fetcher.submit({ postId: post.id, ...fields }, { method: "post", action: href });
@@ -70,6 +75,7 @@ export function GalleryPostMenu({
   }
 
   return (
+    <>
     <Menu
       align="right"
       ariaLabel="Post actions"
@@ -79,6 +85,10 @@ export function GalleryPostMenu({
       {/* A document navigation, not a client one: the route redirects to a
           link S3 serves as an attachment, so the browser saves the file. */}
       <Menu.Item onSelect={() => window.location.assign(`${href}/download`)}>Download</Menu.Item>
+      {post.mine && <Menu.Item onSelect={() => setMoving(true)}>Move to album</Menu.Item>}
+      {post.canRemoveFromAlbum && post.albumId && (
+        <Menu.Item onSelect={() => submit({ intent: "move-to-album" })}>Remove from album</Menu.Item>
+      )}
       {!post.mine && <Menu.Item onSelect={report}>Report</Menu.Item>}
       {post.canModerate &&
         (post.hidden ? (
@@ -92,5 +102,54 @@ export function GalleryPostMenu({
         </Menu.Item>
       )}
     </Menu>
+    {moving && (
+      <MoveToAlbumDialog
+        current={post.albumId && post.albumTitle ? { id: post.albumId, title: post.albumTitle } : null}
+        onMove={(album) => {
+          setMoving(false);
+          submit({
+            intent: "move-to-album",
+            ...(album.id ? { albumId: album.id } : { albumTitle: album.title }),
+          });
+        }}
+        onClose={() => setMoving(false)}
+      />
+    )}
+    </>
+  );
+}
+
+export function MoveToAlbumDialog({
+  current,
+  onMove,
+  onClose,
+}: {
+  current: AlbumSelection | null;
+  onMove: (album: AlbumSelection) => void;
+  onClose: () => void;
+}) {
+  const titleId = useId();
+  const [album, setAlbum] = useState<AlbumSelection | null>(current);
+  const changed = album !== null && (album.id ?? album.title) !== (current?.id ?? current?.title);
+  return (
+    <Modal open onClose={onClose} labelledBy={titleId} containerClassName={modalCardClass("max-w-[420px]")}>
+      <ModalHeader titleId={titleId} title="Move to album" onClose={onClose} />
+      <div className="os-form flex flex-col gap-1.5">
+        <AlbumCombobox value={album} onChange={setAlbum} autoFocus />
+      </div>
+      <div className="mt-6 flex items-center justify-end gap-2">
+        <button type="button" onClick={onClose} className="os-btn-ghost">
+          Cancel
+        </button>
+        <button
+          type="button"
+          disabled={!changed}
+          onClick={() => album && onMove(album)}
+          className="os-btn-primary disabled:opacity-50"
+        >
+          Move
+        </button>
+      </div>
+    </Modal>
   );
 }

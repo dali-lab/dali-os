@@ -10,6 +10,7 @@ import { fullName } from "~/lib/display";
 import { getUserRoles, isLabMemberOrAlum } from "~/lib/roles";
 import { getUploadPost, headObject, isS3Configured } from "~/lib/s3.server";
 import { fileMatchesAccept, uploadCapForKey } from "~/lib/file-validation";
+import { loadAlbumsGrid } from "~/community/lib/gallery-albums.server";
 import {
   applyGalleryIntent,
   galleryDownloadUrl,
@@ -21,6 +22,7 @@ import {
 } from "~/community/lib/gallery.server";
 import {
   GALLERY_ACCEPT,
+  GALLERY_ALBUM_TITLE_MAX,
   GALLERY_CAPTION_MAX,
   GALLERY_COMMENT_MAX,
   GALLERY_DISPLAY_MAX,
@@ -54,6 +56,20 @@ export const LIST_GALLERY_POSTS_DEF = {
       show: { type: "string", enum: ["all", "mine"] },
       byUserId: { type: "string", minLength: 1 },
       query: { type: "string", maxLength: 100 },
+      cursor: { type: "string", minLength: 1, description: "nextCursor from the previous page." },
+    },
+    additionalProperties: false,
+  },
+  requiredScope: "mcp:read" as const,
+};
+
+export const LIST_GALLERY_ALBUMS_DEF = {
+  name: "list_gallery_albums",
+  description:
+    "Page through Community gallery albums, newest first (by the date of their first photo), 24 a page with a nextCursor for the next one. Each album has its title, how many photos you can see, its date and a cover imageUrl. Pass an album's id as albumId to manage_gallery_post create, or to manage_gallery_album.",
+  inputSchema: {
+    type: "object" as const,
+    properties: {
       cursor: { type: "string", minLength: 1, description: "nextCursor from the previous page." },
     },
     additionalProperties: false,
@@ -113,12 +129,13 @@ type GalleryAction = (typeof GALLERY_ACTIONS)[number];
 
 export const MANAGE_GALLERY_POST_DEF = {
   name: "manage_gallery_post",
-  description: `Write to the Community gallery, as the web does. Actions: 'create' (posts: up to ${GALLERY_MAX_PHOTOS}, one per photo, with the keys create_gallery_upload returned); 'delete' (your own post); 'react' (toggle one of ${GALLERY_EMOJI.join(" ")}, notifies the poster); 'comment' (body, @handles mention people); 'delete_comment' (yours, or any as Core); 'report' (someone else's post; two reports hide it). Hiding and restoring are in moderate_gallery_post.`,
+  description: `Write to the Community gallery, as the web does. Actions: 'create' (posts: up to ${GALLERY_MAX_PHOTOS}, one per photo, with the keys create_gallery_upload returned; albumId puts them in an album); 'delete' (your own post); 'react' (toggle one of ${GALLERY_EMOJI.join(" ")}, notifies the poster); 'comment' (body, @handles mention people); 'delete_comment' (yours, or any as Core); 'report' (someone else's post; two reports hide it). Hiding and restoring are in moderate_gallery_post.`,
   inputSchema: {
     type: "object" as const,
     properties: {
       action: { type: "string", enum: [...GALLERY_ACTIONS] },
       postId: { type: "string", minLength: 1 },
+      albumId: { type: "string", minLength: 1, description: "With action 'create': put the new posts in this album." },
       posts: {
         type: "array",
         minItems: 1,
@@ -150,6 +167,26 @@ export const MANAGE_GALLERY_POST_DEF = {
       body: { type: "string", minLength: 1, maxLength: GALLERY_COMMENT_MAX },
       commentId: { type: "string", minLength: 1 },
       reason: { type: "string", maxLength: 500 },
+    },
+    required: ["action"],
+    additionalProperties: false,
+  },
+  requiredScope: "mcp:write" as const,
+};
+
+const ALBUM_ACTIONS = ["create", "rename", "set_cover", "delete", "add_post", "remove_post"] as const;
+type AlbumAction = (typeof ALBUM_ACTIONS)[number];
+
+export const MANAGE_GALLERY_ALBUM_DEF = {
+  name: "manage_gallery_album",
+  description: `Manage Community gallery albums, as the web does. Actions: 'create' (title, 1 to ${GALLERY_ALBUM_TITLE_MAX} characters; an existing album with the same title is reused; anyone); 'rename' (albumId, title) and 'set_cover' (albumId, postId from the album) and 'delete' (albumId; the photos stay in the gallery), for the album's creator or Core; 'add_post' (albumId, postId, your own post) and 'remove_post' (postId; your own post, or any as the album's creator or Core).`,
+  inputSchema: {
+    type: "object" as const,
+    properties: {
+      action: { type: "string", enum: [...ALBUM_ACTIONS] },
+      albumId: { type: "string", minLength: 1 },
+      postId: { type: "string", minLength: 1 },
+      title: { type: "string", minLength: 1, maxLength: GALLERY_ALBUM_TITLE_MAX },
     },
     required: ["action"],
     additionalProperties: false,
@@ -195,6 +232,8 @@ function tile(t: GalleryTileData) {
     author: author(t.author),
     reactions: t.reactions,
     commentCount: t.commentCount,
+    albumId: t.albumId,
+    albumTitle: t.albumTitle,
     hidden: t.hidden,
     mine: t.mine,
     createdAt: t.createdAt,
@@ -214,6 +253,21 @@ export async function runListGalleryPosts(
     cursor: args.cursor ?? null,
   });
   return { posts: page.posts.map(tile), nextCursor: page.nextCursor };
+}
+
+export async function runListGalleryAlbums(ctx: McpCtx, args: { cursor?: string }) {
+  const viewer = await galleryViewerFor(ctx);
+  const page = await loadAlbumsGrid(viewer, args.cursor ?? null);
+  return {
+    albums: page.albums.map((a) => ({
+      id: a.id,
+      title: a.title,
+      count: a.count,
+      date: a.date,
+      imageUrl: a.imageUrl,
+    })),
+    nextCursor: page.nextCursor,
+  };
 }
 
 export async function runGetGalleryPost(ctx: McpCtx, args: { postId: string }) {
@@ -300,6 +354,7 @@ type ModerateArgs = { action: "hide" | "restore"; postId: string };
 type ManageArgs = {
   action: GalleryAction;
   postId?: string;
+  albumId?: string;
   posts?: NewPostArg[];
   emoji?: string;
   body?: string;
@@ -366,6 +421,7 @@ export async function runManageGalleryPost(ctx: McpCtx, args: ManageArgs) {
     body: args.body ?? "",
     commentId: args.commentId ?? "",
     reason: args.reason ?? "",
+    albumId: args.action === "create" ? (args.albumId ?? "") : "",
   };
   if (args.posts) {
     for (const p of args.posts) {
@@ -412,4 +468,42 @@ export async function runModerateGalleryPost(ctx: McpCtx, args: ModerateArgs) {
     throw new McpError(result.error ?? "That change could not be made", result.status);
   }
   return { ok: true };
+}
+
+type ManageAlbumArgs = { action: AlbumAction; albumId?: string; postId?: string; title?: string };
+
+const ALBUM_REQUIRED: Record<AlbumAction, string[]> = {
+  create: ["title"],
+  rename: ["albumId", "title"],
+  set_cover: ["albumId", "postId"],
+  delete: ["albumId"],
+  add_post: ["albumId", "postId"],
+  remove_post: ["postId"],
+};
+
+const ALBUM_INTENT: Record<AlbumAction, string> = {
+  create: "album-create",
+  rename: "album-rename",
+  set_cover: "album-cover",
+  delete: "album-delete",
+  add_post: "move-to-album",
+  remove_post: "move-to-album",
+};
+
+export async function runManageGalleryAlbum(ctx: McpCtx, args: ManageAlbumArgs) {
+  requireForAction(args.action, args as Record<string, unknown>, ALBUM_REQUIRED);
+  const viewer = await galleryViewerFor(ctx);
+  const result = await applyGalleryIntent(ctx.request, viewer, {
+    intent: ALBUM_INTENT[args.action],
+    albumId: args.action === "remove_post" ? "" : (args.albumId ?? ""),
+    postId: args.postId ?? "",
+    title: args.title ?? "",
+  });
+  if (!result.ok) {
+    const fallback = result.status === 403 ? "You can't change this album" : "That change could not be made";
+    throw result.status === 404
+      ? new McpNotFoundError(result.error ?? "Album or post not found")
+      : new McpError(result.error ?? fallback, result.status);
+  }
+  return { ok: true, ...(result.albumId ? { albumId: result.albumId } : {}) };
 }
