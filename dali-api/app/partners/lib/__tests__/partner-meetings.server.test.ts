@@ -42,6 +42,8 @@ import {
   createMeetingRequest,
   respondToMeetingRequest,
   listPartnerMeetingsForContact,
+  listPartnerProjectMeetings,
+  listPartnerApplicationMeetings,
   listPartnerMeetingRequests,
   logPartnerMeeting,
   debriefPartnerMeeting,
@@ -728,5 +730,65 @@ describe("debriefPartnerMeeting", () => {
     expect(mockPrisma.partnerMeeting.updateMany.mock.calls[0][0].data).toEqual({ outcome: "Hold" });
     await debriefPartnerMeeting({ applicationId: "a1", meetingId: "m1", debrief: null, actorUserId: "u1" });
     expect(mockPrisma.partnerMeeting.updateMany.mock.calls[1][0].data).toEqual({ debrief: null });
+  });
+});
+
+
+describe("listPartnerProjectMeetings", () => {
+  const row = (id: string, at: string) => ({ id, title: id, selectedAt: new Date(at), durationMinutes: 30, meetingUrl: null });
+
+  it("scopes to this project, the contact as guest, and skips cancelled meetings", async () => {
+    mockPrisma.scheduledMeeting.findMany.mockResolvedValue([]);
+    await listPartnerProjectMeetings({ projectId: "p1", contactEmail: "Pat@Example.com" });
+    const calls = mockPrisma.scheduledMeeting.findMany.mock.calls.map((c) => c[0].where);
+    expect(calls).toHaveLength(2);
+    for (const where of calls) {
+      expect(where).toMatchObject({
+        scopeType: "Project",
+        scopeId: "p1",
+        guestEmails: { has: "pat@example.com" },
+        status: { not: "Cancelled" },
+      });
+    }
+    expect(calls[0].selectedAt).toHaveProperty("gte");
+    expect(calls[1].selectedAt).toHaveProperty("lt");
+  });
+
+  it("returns upcoming and past groups mapped to summaries", async () => {
+    mockPrisma.scheduledMeeting.findMany
+      .mockResolvedValueOnce([row("next", "2099-01-01T15:00:00Z")])
+      .mockResolvedValueOnce([row("last", "2020-01-01T15:00:00Z")]);
+    const res = await listPartnerProjectMeetings({ projectId: "p1", contactEmail: "pat@example.com" });
+    expect(res.upcoming.map((m) => m.id)).toEqual(["next"]);
+    expect(res.past.map((m) => m.id)).toEqual(["last"]);
+    expect(res.upcoming[0]).toMatchObject({ startTime: "2099-01-01T15:00:00.000Z", durationMinutes: 30 });
+  });
+});
+
+describe("listPartnerApplicationMeetings", () => {
+  const link = (id: string, at: string | null) => ({
+    scheduledMeeting: { id, title: id, selectedAt: at ? new Date(at) : null, durationMinutes: 45, meetingUrl: "https://meet.example.com/x" },
+  });
+
+  it("reads meetings linked to this application only, excluding cancelled ones", async () => {
+    mockPrisma.partnerMeeting.findMany.mockResolvedValue([]);
+    await listPartnerApplicationMeetings("app-1");
+    const where = mockPrisma.partnerMeeting.findMany.mock.calls[0][0].where;
+    expect(where.applicationId).toBe("app-1");
+    expect(JSON.stringify(where)).toContain("Cancelled");
+  });
+
+  it("splits past and upcoming, upcoming soonest first and past most recent first", async () => {
+    mockPrisma.partnerMeeting.findMany.mockResolvedValue([
+      link("far", "2099-03-01T00:00:00Z"),
+      link("near", "2099-01-01T00:00:00Z"),
+      link("old", "2020-01-01T00:00:00Z"),
+      link("older", "2019-01-01T00:00:00Z"),
+      { scheduledMeeting: null },
+      link("unscheduled", null),
+    ]);
+    const res = await listPartnerApplicationMeetings("app-1");
+    expect(res.upcoming.map((m) => m.id)).toEqual(["near", "far"]);
+    expect(res.past.map((m) => m.id)).toEqual(["old", "older"]);
   });
 });

@@ -23,6 +23,6 @@ describe("partner project route", () => {
     const request = new Request("http://x/partner/projects/p1");
     await loader({ request, params: { id: "p1" } } as never);
     expect(everyone).toHaveBeenCalledWith("product-tracking", request);
-    expect(load).toHaveBeenCalledWith("p1", "o1", { email: "a@example.edu" }, { productTracking: on });
+    expect(load).toHaveBeenCalledWith("p1", "o1", { email: "a@example.edu" }, { productTracking: on, viewerUserId: "u" });
   });
 });

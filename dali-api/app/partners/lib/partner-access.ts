@@ -32,6 +32,26 @@ export function partnerProjectsWhere(
   };
 }
 
+// Applications a partner account may see: its own, those filed under one of its
+// orgs, and those from a contact who currently shares one of its orgs.
+export function partnerApplicationsWhere(
+  contactId: string,
+  orgIds: string[],
+): Prisma.PartnerApplicationWhereInput {
+  const or: Prisma.PartnerApplicationWhereInput[] = [{ applicantContactId: contactId }];
+  if (orgIds.length > 0) {
+    or.push(
+      { partnerOrgId: { in: orgIds } },
+      {
+        applicantContact: {
+          memberships: { some: { orgId: { in: orgIds }, endedAt: null } },
+        },
+      },
+    );
+  }
+  return { OR: or };
+}
+
 // True iff `userSub` is a partner-portal account (has a PartnerContact row).
 // Used to mark a partner's collab connection to a shared document read-only —
 // they may view and comment, but the body is the team's to edit.

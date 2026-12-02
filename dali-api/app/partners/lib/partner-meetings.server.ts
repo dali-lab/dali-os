@@ -379,6 +379,88 @@ export async function listPartnerMeetingsForContact(
     }));
 }
 
+export type PartnerMeetingGroups = {
+  upcoming: PartnerMeetingSummary[];
+  past: PartnerMeetingSummary[];
+};
+
+const MEETING_SELECT = {
+  id: true,
+  title: true,
+  selectedAt: true,
+  durationMinutes: true,
+  meetingUrl: true,
+} as const;
+
+type MeetingRow = {
+  id: string;
+  title: string;
+  selectedAt: Date | null;
+  durationMinutes: number;
+  meetingUrl: string | null;
+};
+
+function toMeetingSummaries(rows: MeetingRow[]): PartnerMeetingSummary[] {
+  return rows
+    .filter((r): r is MeetingRow & { selectedAt: Date } => r.selectedAt !== null)
+    .map((r) => ({
+      id: r.id,
+      title: r.title,
+      startTime: r.selectedAt.toISOString(),
+      durationMinutes: r.durationMinutes,
+      meetingUrl: r.meetingUrl,
+    }));
+}
+
+const PAST_MEETINGS_LIMIT = 20;
+
+/** Meetings scoped to one project that the contact is a guest on. */
+export async function listPartnerProjectMeetings(input: {
+  projectId: string;
+  contactEmail: string;
+}): Promise<PartnerMeetingGroups> {
+  const where = {
+    scopeType: "Project" as const,
+    scopeId: input.projectId,
+    guestEmails: { has: input.contactEmail.toLowerCase() },
+    status: { not: "Cancelled" as const },
+  };
+  const now = new Date();
+  const [upcoming, past] = await Promise.all([
+    prisma.scheduledMeeting.findMany({
+      where: { ...where, selectedAt: { gte: now } },
+      orderBy: { selectedAt: "asc" },
+      select: MEETING_SELECT,
+    }),
+    prisma.scheduledMeeting.findMany({
+      where: { ...where, selectedAt: { lt: now } },
+      orderBy: { selectedAt: "desc" },
+      take: PAST_MEETINGS_LIMIT,
+      select: MEETING_SELECT,
+    }),
+  ]);
+  return { upcoming: toMeetingSummaries(upcoming), past: toMeetingSummaries(past) };
+}
+
+/** Meetings linked to one application through its PartnerMeeting rows. */
+export async function listPartnerApplicationMeetings(applicationId: string): Promise<PartnerMeetingGroups> {
+  const rows = await prisma.partnerMeeting.findMany({
+    where: {
+      applicationId,
+      scheduledMeeting: { is: { status: { not: "Cancelled" }, selectedAt: { not: null } } },
+    },
+    select: { scheduledMeeting: { select: MEETING_SELECT } },
+  });
+  const meetings = toMeetingSummaries(
+    rows.map((r) => r.scheduledMeeting).filter((m): m is MeetingRow => m !== null),
+  );
+  const now = Date.now();
+  return {
+    upcoming: meetings.filter((m) => Date.parse(m.startTime) >= now).sort((a, b) => a.startTime.localeCompare(b.startTime)),
+    past: meetings.filter((m) => Date.parse(m.startTime) < now).sort((a, b) => b.startTime.localeCompare(a.startTime)),
+  };
+}
+
 /** Pending and declined requests for one application or project, for the
  *  portal's Meetings section (and Core's modal Meetings tab). */
 export async function listPartnerMeetingRequests(scope: {

@@ -10,6 +10,7 @@ vi.mock("~/lib/db.server", () => ({
 import { prisma } from "~/lib/db.server";
 import {
   activeProjectPartnerWhere,
+  partnerApplicationsWhere,
   partnerHasProjectAccess,
 } from "../partner-access";
 
@@ -68,5 +69,21 @@ describe("partnerHasProjectAccess", () => {
     });
     mockPrisma.projectPartner.findFirst.mockResolvedValue(null);
     expect(await partnerHasProjectAccess("user1", "proj1")).toBe(false);
+  });
+});
+
+describe("partnerApplicationsWhere", () => {
+  it("is just the viewer's own applications when they belong to no org", () => {
+    expect(partnerApplicationsWhere("c1", [])).toEqual({ OR: [{ applicantContactId: "c1" }] });
+  });
+
+  it("adds applications filed under the viewer's orgs and from current co-members only", () => {
+    expect(partnerApplicationsWhere("c1", ["o1", "o2"])).toEqual({
+      OR: [
+        { applicantContactId: "c1" },
+        { partnerOrgId: { in: ["o1", "o2"] } },
+        { applicantContact: { memberships: { some: { orgId: { in: ["o1", "o2"] }, endedAt: null } } } },
+      ],
+    });
   });
 });

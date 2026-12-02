@@ -61,6 +61,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   db.$transaction.mockResolvedValue([]);
   db.partnerMembership.findFirst.mockResolvedValue({ id: "m2" });
+  db.partnerOrg.findMany.mockResolvedValue([]);
   signIn([membership("m1", "org1")]);
 });
 
@@ -120,12 +121,19 @@ describe("partner settings: organization", () => {
     expect(res).toEqual({ ok: true, intent: "org" });
     expect(db.partnerOrg.update).toHaveBeenCalledWith({
       where: { id: "org2" },
-      data: { name: "Beta Labs", website: "https://beta.org", logoUrl: null },
+      data: { name: "Beta Labs", website: "https://beta.org", logoUrl: null, showcaseConsent: false },
     });
     expect(db.partnerMembership.update).toHaveBeenCalledWith({ where: { id: "m9" }, data: { role: "CTO" } });
     expect(logAuditEvent).toHaveBeenCalledWith(
       expect.objectContaining({ action: "partner.org.update", targetId: "org2" }),
     );
+  });
+
+  it("records showcase consent when the toggle is on and clears it when off", async () => {
+    await post({ intent: "org", orgId: "org1", name: "Acme", showcaseConsent: "on" });
+    expect(db.partnerOrg.update.mock.calls[0][0].data.showcaseConsent).toBe(true);
+    await post({ intent: "org", orgId: "org1", name: "Acme" });
+    expect(db.partnerOrg.update.mock.calls[1][0].data.showcaseConsent).toBe(false);
   });
 
   it("lets any member edit, not only the primary contact", async () => {
@@ -300,6 +308,15 @@ describe("partner settings loader", () => {
     const data = await load();
     expect(data.orgs.map((o) => o.id)).toEqual(["org1", "org2"]);
     expect(data.orgs[1].myMembershipId).toBe("m9");
+  });
+
+  it("reports each org's showcase consent", async () => {
+    signIn([membership("m1", "org1"), membership("m9", "org2", { name: "Beta" })]);
+    db.user.findUnique.mockResolvedValue({ firstName: "Ada", lastName: "", photoUrl: null, pronouns: null, timeZone: null });
+    db.partnerMembership.findMany.mockResolvedValue([]);
+    db.partnerOrg.findMany.mockResolvedValue([{ id: "org2", showcaseConsent: true }]);
+    const data = await load();
+    expect(data.orgs.map((o) => o.showcaseConsent)).toEqual([false, true]);
   });
 
   it("reports reply emails on by default for partners", async () => {
