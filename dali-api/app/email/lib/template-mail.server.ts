@@ -1,4 +1,4 @@
-import { htmlToPlainText } from "~/lib/email";
+import { decodeEntities, htmlToPlainText, stripTags } from "~/lib/email";
 
 import { renderFramedEmail, renderMemberEmail } from "~/email/lib/layout.server";
 import { MEMBER_COLORS as C, MEMBER_FONT, primaryButton, secondaryButton } from "~/email/lib/member-frame";
@@ -7,7 +7,7 @@ import { NOTIFY_KEY_PREFIX, emailTemplateDef, type EmailTemplateKey } from "~/em
 
 const ENTITIES: Record<string, string> = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'" };
 const decode = (s: string) => s.replace(/&(amp|lt|gt|quot|#39);/g, (e) => ENTITIES[e]);
-const plain = (s: string) => decode(s.replace(/<[^>]+>/g, "")).trim();
+const plain = (s: string) => decodeEntities(stripTags(s)).trim();
 
 const MONO = "'SFMono-Regular',Menlo,Consolas,monospace";
 const LINK = /<a\b[^>]*\bhref="([^"]+)"[^>]*>([^<]+)<\/a>/;
