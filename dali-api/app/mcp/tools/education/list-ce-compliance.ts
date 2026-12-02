@@ -19,7 +19,7 @@ const PAGE_LIMITS = { defaultLimit: 50, maxLimit: 200 };
 export const LIST_CE_COMPLIANCE_TOOL = {
   name: "list_ce_compliance",
   description:
-    "List per-member CE credit compliance for a term. Returns every current lab member with their credit count and whether they meet the ≥1 credit minimum. Full-time staff are excluded (they are exempt). Core only. Pass page.nextCursor as cursor to read the next page of members until page.hasMore is false. compliantCount and nonCompliantCount cover the whole roster, not just the page.",
+    "List per-member CE credit compliance for a term. Returns every lab member on that term's roster with their credit count, whether they have a credit (a workshop or miniseries session, or an admin grant), whether they submitted a reflection, and their state (auto, override, marked_incomplete, reflection_due, credit_due). compliant means CE is complete. Full-time staff are excluded (they are exempt). Core only. Pass page.nextCursor as cursor to read the next page of members until page.hasMore is false. compliantCount and nonCompliantCount cover the whole roster, not just the page.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -46,7 +46,16 @@ export async function runListCeCompliance(ctx: McpCtx, args: Args) {
   });
   if (!term) throw new McpNotFoundError("Term not found");
 
-  const rows = await complianceForTerm(args.termId);
+  const rows = (await complianceForTerm(args.termId)).map((r) => ({
+    userId: r.userId,
+    name: r.name,
+    credits: r.credits,
+    compliant: r.compliant,
+    attended: r.attended.length > 0 || r.grants.length > 0,
+    earnedFrom: r.attended[0]?.offeringTitle ?? (r.grants.length > 0 ? "Granted by admin" : null),
+    reflectionSubmitted: r.reflection !== null,
+    state: r.state,
+  }));
 
   const { rows: members, page } = pageArray(rows, args, PAGE_LIMITS);
 

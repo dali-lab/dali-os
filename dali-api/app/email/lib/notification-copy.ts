@@ -1051,10 +1051,10 @@ export const NOTIFICATION_COPY = {
   "education.ce_reminder": {
     eventType: "education.ce_reminder",
     label: "CE credit reminder",
-    description: "Sent to members who still owe a continuing-education credit.",
-    variables: ["itemTitle"],
-    subject: "You still owe a CE credit for {{itemTitle}}",
-    body: "Attend a workshop or miniseries session to earn it, or complete the async CEC check-in.",
+    description: "Sent to members who haven't finished CE credit for the term.",
+    variables: ["itemTitle", "itemDetail"],
+    subject: "Finish your CE credit for {{itemTitle}}",
+    body: "{{itemDetail}}",
   },
 } as const satisfies Record<string, NotificationCopyDef>;
 

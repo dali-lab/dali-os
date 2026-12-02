@@ -1,6 +1,7 @@
 import {
   ArrowUpCircle,
   Award,
+  BadgeCheck,
   Bell,
   BookOpen,
   Library,
@@ -173,6 +174,7 @@ export const NAV_AREAS: NavArea[] = [
     subtabs: [
       { label: "Hub", href: "/education", icon: LayoutGrid },
       { label: "Offerings", href: "/education/offerings", icon: BookOpen },
+      { label: "CE credit", href: "/education/ce-credit", icon: BadgeCheck, gate: (r) => !r.isCore && !r.isAdmin && !r.isAlumni },
       { label: "CE Compliance", href: "/education/compliance", icon: Award, gate: (r) => r.isCore },
     ],
   },
@@ -285,10 +287,11 @@ const REGROUPED_AREAS: NavArea[] = [
     hubPath: "/education",
     description: "Courses and sessions",
     subtabs: [
+      { label: "Taskboard", href: EDUCATION_TASKBOARD_HREF, icon: CORE_TASKBOARD_NAV_ITEM.icon, gate: (r) => r.isCore },
       { label: "Hub", href: "/education", icon: LayoutGrid },
       { label: "Offerings", href: "/education/offerings", icon: BookOpen },
+      { label: "CE credit", href: "/education/ce-credit", icon: BadgeCheck, gate: (r) => !r.isCore && !r.isAdmin && !r.isAlumni },
       { label: "CE Compliance", href: "/education/compliance", icon: Award, gate: (r) => r.isCore },
-      { label: "Taskboard", href: EDUCATION_TASKBOARD_HREF, icon: Kanban, gate: (r) => r.isCore },
     ],
   },
   {

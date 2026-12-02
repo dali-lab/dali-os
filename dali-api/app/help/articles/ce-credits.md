@@ -1,31 +1,49 @@
 ---
 title: Continuing education credits
-summary: How CE credits work, how you earn one each term by attending a session, and how to see where you stand.
-keywords: [CE, CEC, continuing education, credit, term requirement, compliance, attendance]
-paths: [/education]
+summary: How you complete CE credit each term by attending a workshop or miniseries session and writing a short reflection.
+keywords: [CE, CEC, continuing education, credit, reflection, term requirement, compliance, attendance]
+paths: [/education, /education/ce-credit]
 ---
 
-Every lab member is expected to earn at least one continuing education (CE) credit per term. You earn it by attending a session of an education offering. Nothing is blocked if you miss it. It is tracked so Core can follow up.
+Every lab member is expected to complete continuing education (CE) credit each term. Nothing is blocked if you miss it. It is tracked so Core can follow up.
 
-## How you earn a credit
+## Two steps
 
-- An instructor marks you **Present** at a session of any workshop, miniseries or fellowship. That grants one credit for the term the session falls in.
-- If your mark is changed to **Absent**, **Excused** or cleared, the credit from that session goes away. Excused does not earn a credit.
-- Instructors get a credit for the term when the offering they teach is closed out.
-- Core can also grant a credit by hand, with a reason, for cases like completing the async CEC check-in.
+1. **Attend a session.** Get marked present at a workshop or miniseries session, by an instructor or by scanning the check-in code. Fellowship sessions don't count. Core can also add the credit for you, for example for the async CEC check-in.
+2. **Write a short reflection.** Pick the session you attended and say what you learned from it.
 
-One credit is enough for the term. Attending more sessions adds more credits but does not change your standing.
+When both are done, your CE credit is complete for the term. You don't need to do anything else.
 
-## Check your standing
+If your attendance mark changes to **Absent**, **Excused** or is cleared, the credit from that session goes away.
 
-Open [Education](/education). The **CE credit** line under the title says either how many credits you have earned for the term, or that you have 0 of 1 and should attend a session to earn one.
+## Your CE credit page
 
-The line does not appear if there is no current term, or if you are full-time staff. Staff are exempt from the requirement.
+Open [Education](/education). The **CE credit** line under the title says whether you are done for the current term or what's left. Click it to open [CE credit](/education/ce-credit).
 
-## If you are short
+The page opens on the current term. Use the term picker at the top right to look at a past or future term. The card at the top shows each step as **Done** or **To do**, and the date the term ends.
 
-Sign up for an offering, or attend a session of one you are already in. See [Education](/help/articles/education) for how to find and join an offering. If you did a different qualifying activity, ask Core to grant the credit. When you are still missing a credit, Core can send you a reminder as an in-app notification, and an email depending on your notification settings.
+The CE credit line and page don't apply to full-time staff, who are exempt.
+
+## Write your reflection
+
+1. Under **Reflection**, pick the session from the list. Only workshop and miniseries sessions you were marked present at that term are listed. If Core added your credit, pick **Granted by admin**.
+2. Write what you learned from it.
+3. Click **Submit reflection**.
+
+Once it's in, the page shows your progress across three steps: attend a session, write a reflection, credit earned. Below that, **Your reflection** says which session it's about and when you submitted it. Click **View** to read it.
+
+You write one reflection per term. You can change it until the term ends: click **Edit response**, change the text or pick another session, then click **Update reflection**. After the term ends it is read only.
+
+Only education leads in Core can read your reflection.
+
+## If Core changes your status
+
+Core can mark your CE credit complete, or not complete, for a term. The page tells you when they have. If it says not complete, reach out to the education leads.
+
+## Reminders
+
+If you haven't finished, Core may send you a reminder. It says your next step: attend a session, or write your reflection. It arrives in-app, and by email depending on your notification settings.
 
 ## Who sees compliance across the lab
 
-Only Core can see the lab-wide compliance list. See [CE compliance](/help/articles/ce-compliance).
+Only Core can see the lab-wide list. See [CE compliance](/help/articles/ce-compliance).
