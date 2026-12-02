@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { NO_PARENT, panelCrumbs, parentIds, parentLabel, parentOptions, parentValue } from "../parent";
-import { STORY_TEMPLATE, notesToSave, seededNotes, sprintSpan, statusCaption, taskProgress } from "../model";
+import { notesToSave, sprintSpan, statusCaption, taskProgress } from "../model";
 
 const sprints = [5, 6, 7].map((n, i) => ({
   number: n,
@@ -28,11 +28,10 @@ describe("sprintSpan", () => {
   });
 });
 
-describe("story description template", () => {
-  it("seeds an empty story with the template and does not save it untouched", () => {
-    expect(seededNotes(null)).toBe(STORY_TEMPLATE);
-    expect(seededNotes("As a pm")).toBe("As a pm");
-    expect(notesToSave(STORY_TEMPLATE, null)).toBeUndefined();
+describe("story description", () => {
+  it("does not save an empty description over an empty story", () => {
+    expect(notesToSave("", null)).toBeUndefined();
+    expect(notesToSave("  \n ", null)).toBeUndefined();
   });
   it("saves edits, clears back to null, and skips unchanged text", () => {
     expect(notesToSave("As a pm\nI want to ship", null)).toBe("As a pm\nI want to ship");

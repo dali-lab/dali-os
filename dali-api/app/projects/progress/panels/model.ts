@@ -42,11 +42,7 @@ export function overrideOptions(): { value: TaskStatus; label: string }[] {
   return (Object.keys(TASK_STATUS_LABELS) as TaskStatus[]).map((value) => ({ value, label: TASK_STATUS_LABELS[value] }));
 }
 
-export function seededNotes(notes: string | null): string {
-  return notes && notes.trim() ? notes : STORY_TEMPLATE;
-}
-
 export function notesToSave(draft: string, saved: string | null): string | null | undefined {
-  const next = draft.trim() === STORY_TEMPLATE.trim() ? null : draft.trim() || null;
+  const next = draft.trim() || null;
   return next === ((saved ?? "").trim() || null) ? undefined : next;
 }
