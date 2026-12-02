@@ -76,7 +76,20 @@ type ShowcaseRow = {
   project: { id: string; name: string; imageUrl: string | null };
 };
 
-function toPublicProject(row: ShowcaseRow, teamMembers: string[]): PublicProject {
+async function projectsWithoutConsent(projectIds: string[]): Promise<Set<string>> {
+  if (projectIds.length === 0) return new Set();
+  const links = await prisma.projectPartner.findMany({
+    where: { projectId: { in: projectIds }, partnerOrg: { showcaseConsent: false } },
+    select: { projectId: true },
+  });
+  return new Set(links.map((l) => l.projectId));
+}
+
+function toPublicProject(
+  row: ShowcaseRow,
+  teamMembers: string[],
+  hidePartners = false,
+): PublicProject {
   const projectUrls: { label: string; url: string }[] = [];
   if (row.websiteUrl) projectUrls.push({ label: "Website", url: row.websiteUrl });
   if (row.appUrl) projectUrls.push({ label: "App", url: row.appUrl });
@@ -99,7 +112,7 @@ function toPublicProject(row: ShowcaseRow, teamMembers: string[]): PublicProject
     product: row.products,
     techStack: row.techStack,
     term: row.year ? String(row.year) : "",
-    partners: row.partners,
+    partners: hidePartners ? [] : row.partners,
     teamMembers,
     // Falls back to the internal hub banner when no public hero is set, so a
     // freshly curated project isn't imageless.
@@ -114,8 +127,9 @@ export async function listPublicProjects(): Promise<PublicProject[]> {
     orderBy: [{ year: "desc" }, { tagline: "asc" }],
     select: SHOWCASE_SELECT,
   });
-  const teams = await teamMembersByProject(rows.map((r) => r.projectId));
-  return rows.map((r) => toPublicProject(r, teams.get(r.projectId) ?? []));
+  const ids = rows.map((r) => r.projectId);
+  const [teams, hidden] = await Promise.all([teamMembersByProject(ids), projectsWithoutConsent(ids)]);
+  return rows.map((r) => toPublicProject(r, teams.get(r.projectId) ?? [], hidden.has(r.projectId)));
 }
 
 export async function getPublicProject(
@@ -133,7 +147,10 @@ export async function getPublicProject(
   });
   if (!row) return null;
 
-  const teams = await teamMembersByProject([projectId]);
+  const [teams, hidden] = await Promise.all([
+    teamMembersByProject([projectId]),
+    projectsWithoutConsent([projectId]),
+  ]);
 
   // Resolve each media src to a public URL; drop anything that can't be made
   // reachable (an unresolvable key) rather than ship a broken tag to the site.
@@ -148,7 +165,7 @@ export async function getPublicProject(
     .filter((m): m is PublicProjectMedia => m !== null);
 
   return {
-    project: toPublicProject(row, teams.get(projectId) ?? []),
+    project: toPublicProject(row, teams.get(projectId) ?? [], hidden.has(projectId)),
     details: parseDetails(row.details),
     media,
   };

@@ -65,6 +65,7 @@ vi.mock("~/lib/db.server", () => ({
   prisma: {
     signingSignature: {
       findUnique: vi.fn(),
+      findFirst: vi.fn(),
       findMany: vi.fn(),
       count: vi.fn(),
       upsert: vi.fn(),
@@ -98,25 +99,22 @@ vi.mock("~/signing/lib/state.server", () => ({
   listOutstandingBindings: vi.fn(),
   listMySignedDocuments: vi.fn(),
   getBindingStateForUser: vi.fn(),
-  getSignerCohorts: vi.fn(),
+  isInMemberAudience: vi.fn(),
+  getSignedCopyBodyForSignature: vi.fn(),
 }));
 
 vi.mock("~/signing/lib/sign.server", () => ({
   recordSignature: vi.fn(),
 }));
 
-vi.mock("~/signing/lib/audiences", () => ({
-  AUDIENCE_RESOLVERS: {
-    NewMembers: { includes: vi.fn().mockReturnValue(false) },
-    Members: { includes: vi.fn().mockReturnValue(true) },
-    Mentors: { includes: vi.fn().mockReturnValue(false) },
-    Manual: { includes: vi.fn().mockReturnValue(false) },
-    HiringParticipants: { includes: vi.fn().mockReturnValue(false) },
-  },
+vi.mock("~/signing/lib/activate.server", () => ({
+  publishVersion: vi.fn(),
+  activateVersion: vi.fn(),
 }));
 
-vi.mock("~/signing/lib/scope.server", () => ({
-  resolveAdminScope: vi.fn(),
+vi.mock("~/signing/lib/document.server", () => ({
+  renameAgreement: vi.fn(),
+  uniqueAgreementSlug: vi.fn().mockResolvedValue("slug"),
 }));
 
 vi.mock("~/signing/lib/notify.server", () => ({
@@ -137,12 +135,12 @@ import { isCore } from "~/lib/roles";
 import { prisma } from "~/lib/db.server";
 import {
   listOutstandingBindings,
-  getSignerCohorts,
+  isInMemberAudience,
+  getSignedCopyBodyForSignature,
 } from "~/signing/lib/state.server";
 import { recordSignature } from "~/signing/lib/sign.server";
-import { AUDIENCE_RESOLVERS } from "~/signing/lib/audiences";
-import { resolveAdminScope } from "~/signing/lib/scope.server";
-import { notifySignRequest } from "~/signing/lib/notify.server";
+import { activateVersion, publishVersion } from "~/signing/lib/activate.server";
+import { renameAgreement } from "~/signing/lib/document.server";
 
 import {
   LIST_MY_AGREEMENTS_TOOL,
@@ -163,6 +161,7 @@ import { MANAGE_AGREEMENT_TOOL, runManageAgreement } from "../manage-agreement";
 const mockPrisma = prisma as unknown as {
   signingSignature: {
     findUnique: ReturnType<typeof vi.fn>;
+    findFirst: ReturnType<typeof vi.fn>;
     findMany: ReturnType<typeof vi.fn>;
     count: ReturnType<typeof vi.fn>;
     upsert: ReturnType<typeof vi.fn>;
@@ -258,7 +257,7 @@ describe("list_my_agreements / to_sign", () => {
 
 describe("get_my_agreement / signed", () => {
   it("throws not-found when no signature exists", async () => {
-    mockPrisma.signingSignature.findUnique.mockResolvedValue(null);
+    mockPrisma.signingSignature.findFirst.mockResolvedValue(null);
     await expect(
       runGetMyAgreement(ctx(), { view: "signed", bindingId: "b1" }),
     ).rejects.toMatchObject({ name: "McpNotFoundError" });
@@ -266,40 +265,43 @@ describe("get_my_agreement / signed", () => {
 
   it("returns signed document metadata with serialized date", async () => {
     const signedAt = new Date("2026-08-01T12:00:00.000Z");
-    mockPrisma.signingSignature.findUnique.mockResolvedValue({
+    mockPrisma.signingSignature.findFirst.mockResolvedValue({
       id: "sig1",
       signedAt,
       typedName: "Alice Smith",
       frozenBody: null,
       bindingId: "b1",
-      binding: {
-        document: { name: "Member Agreement", kind: "MemberAgreement" },
-        version: { versionNumber: 2, body: { type: "doc", content: [] } },
-      },
+      version: { versionNumber: 2, body: { type: "doc", content: [] } },
+      binding: { termId: null, document: { name: "Member Agreement" } },
     });
+    vi.mocked(getSignedCopyBodyForSignature).mockResolvedValue({ type: "doc", content: [] });
     const result = await runGetMyAgreement(ctx(), { view: "signed", bindingId: "b1" });
+    expect(mockPrisma.signingSignature.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { bindingId: "b1", signerUserId: "u1", roleKey: "member" },
+        orderBy: { signedAt: "desc" },
+      }),
+    );
     expect(result.signatureId).toBe("sig1");
     expect(result.documentName).toBe("Member Agreement");
     expect(result.versionNumber).toBe(2);
     expect(result.signedAt).toBe("2026-08-01T12:00:00.000Z");
     expect(result.typedName).toBe("Alice Smith");
-    // Legacy body (type: "doc") → frozenBodyIsLegacy = true
     expect(result.frozenBodyIsLegacy).toBe(true);
   });
 
   it("detects non-legacy block JSON body", async () => {
     const signedAt = new Date("2026-08-01T12:00:00.000Z");
-    mockPrisma.signingSignature.findUnique.mockResolvedValue({
+    mockPrisma.signingSignature.findFirst.mockResolvedValue({
       id: "sig2",
       signedAt,
       typedName: "Bob Jones",
       frozenBody: [{ type: "paragraph", content: [] }],
       bindingId: "b2",
-      binding: {
-        document: { name: "General Agreement", kind: "General" },
-        version: { versionNumber: 1, body: [{ type: "paragraph" }] },
-      },
+      version: { versionNumber: 1, body: [{ type: "paragraph" }] },
+      binding: { termId: null, document: { name: "General Agreement" } },
     });
+    vi.mocked(getSignedCopyBodyForSignature).mockResolvedValue([{ type: "paragraph", content: [] }]);
     const result = await runGetMyAgreement(ctx(), { view: "signed", bindingId: "b2" });
     expect(result.frozenBodyIsLegacy).toBe(false);
   });
@@ -403,35 +405,22 @@ describe("sign_document", () => {
   });
 
   it("throws forbidden when caller is not in the audience", async () => {
-    mockPrisma.signingBinding.findUnique.mockResolvedValue({
-      document: { audience: "Mentors" },
-    });
-    vi.mocked(getSignerCohorts).mockResolvedValue({
-      isMember: true,
-      isStaffedThisTerm: true,
-      isNewStaffed: false,
-      isMentor: false,
-      isActiveThisTerm: false,
-    });
-    // Mentors resolver returns false for non-mentors.
-    vi.mocked(AUDIENCE_RESOLVERS.Mentors.includes).mockReturnValue(false);
+    const binding = { termId: "t1", document: { audience: "Mentors", audienceGroupId: null } };
+    mockPrisma.signingBinding.findUnique.mockResolvedValue(binding);
+    vi.mocked(isInMemberAudience).mockResolvedValue(false);
     await expect(
       runSignDocument(ctx(), { bindingId: "b1" }),
     ).rejects.toMatchObject({ name: "McpForbiddenError" });
+    expect(isInMemberAudience).toHaveBeenCalledWith("u1", binding);
+    expect(recordSignature).not.toHaveBeenCalled();
   });
 
   it("signs the document and returns ok", async () => {
     mockPrisma.signingBinding.findUnique.mockResolvedValue({
-      document: { audience: "Members" },
+      termId: null,
+      document: { audience: "Members", audienceGroupId: null },
     });
-    vi.mocked(getSignerCohorts).mockResolvedValue({
-      isMember: true,
-      isStaffedThisTerm: true,
-      isNewStaffed: false,
-      isMentor: false,
-      isActiveThisTerm: false,
-    });
-    vi.mocked(AUDIENCE_RESOLVERS.Members.includes).mockReturnValue(true);
+    vi.mocked(isInMemberAudience).mockResolvedValue(true);
     vi.mocked(recordSignature).mockResolvedValue({ ok: true });
 
     const result = await runSignDocument(ctx(), {
@@ -450,16 +439,10 @@ describe("sign_document", () => {
 
   it("throws invalid when recordSignature returns an error", async () => {
     mockPrisma.signingBinding.findUnique.mockResolvedValue({
-      document: { audience: "Members" },
+      termId: null,
+      document: { audience: "Members", audienceGroupId: null },
     });
-    vi.mocked(getSignerCohorts).mockResolvedValue({
-      isMember: true,
-      isStaffedThisTerm: true,
-      isNewStaffed: false,
-      isMentor: false,
-      isActiveThisTerm: false,
-    });
-    vi.mocked(AUDIENCE_RESOLVERS.Members.includes).mockReturnValue(true);
+    vi.mocked(isInMemberAudience).mockResolvedValue(true);
     vi.mocked(recordSignature).mockResolvedValue({
       ok: false,
       error: "Please complete all required fields before signing.",
@@ -536,136 +519,96 @@ describe("manage_agreement", () => {
 
   it("renames a document", async () => {
     vi.mocked(isCore).mockResolvedValue(true);
-    mockPrisma.signingDocument.update.mockResolvedValue({ id: "d1" });
+    vi.mocked(renameAgreement).mockResolvedValue({ ok: true } as never);
 
     const result = await runManageAgreement(ctx(), {
       action: "rename",
       documentId: "d1",
       name: "Updated Name",
     });
-    expect(mockPrisma.signingDocument.update).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { id: "d1" },
-        data: { name: "Updated Name" },
-      }),
+    expect(renameAgreement).toHaveBeenCalledWith(
+      expect.objectContaining({ documentId: "d1", name: "Updated Name", userId: "u1" }),
     );
     expect(result).toEqual({ ok: true });
   });
 
+  it("throws invalid when rename returns an error", async () => {
+    vi.mocked(isCore).mockResolvedValue(true);
+    vi.mocked(renameAgreement).mockResolvedValue({ error: "Name is required." } as never);
+    await expect(
+      runManageAgreement(ctx(), { action: "rename", documentId: "d1", name: " " }),
+    ).rejects.toMatchObject({ name: "McpInvalidError" });
+  });
+
   it("publishes a version", async () => {
     vi.mocked(isCore).mockResolvedValue(true);
-    mockPrisma.signingDocumentVersion.update.mockResolvedValue({ id: "v1" });
+    vi.mocked(publishVersion).mockResolvedValue({ ok: true } as never);
 
     const result = await runManageAgreement(ctx(), {
       action: "publish",
       documentId: "d1",
       versionId: "v1",
     });
-    expect(mockPrisma.signingDocumentVersion.update).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { id: "v1" },
-        data: { publishedAt: expect.any(Date) },
-      }),
+    expect(publishVersion).toHaveBeenCalledWith(
+      expect.objectContaining({ documentId: "d1", versionId: "v1", userId: "u1" }),
     );
     expect(result).toEqual({ ok: true });
   });
 
+  it("throws not-found when publish returns an error", async () => {
+    vi.mocked(isCore).mockResolvedValue(true);
+    vi.mocked(publishVersion).mockResolvedValue({ error: "Version not found." } as never);
+    await expect(
+      runManageAgreement(ctx(), { action: "publish", documentId: "d1", versionId: "v1" }),
+    ).rejects.toMatchObject({ name: "McpNotFoundError" });
+  });
+
   it("throws invalid when activating an unpublished version", async () => {
     vi.mocked(isCore).mockResolvedValue(true);
-    mockPrisma.signingDocumentVersion.findUnique.mockResolvedValue({
-      publishedAt: null,
-    });
+    vi.mocked(activateVersion).mockResolvedValue({ error: "Publish this version first." } as never);
     await expect(
-      runManageAgreement(ctx(), {
-        action: "activate",
-        documentId: "d1",
-        versionId: "v1",
-      }),
+      runManageAgreement(ctx(), { action: "activate", documentId: "d1", versionId: "v1" }),
     ).rejects.toMatchObject({ name: "McpInvalidError" });
   });
 
-  it("activates a published version and sends notifications", async () => {
+  it("throws not-found when activating a missing version", async () => {
     vi.mocked(isCore).mockResolvedValue(true);
-    mockPrisma.signingDocumentVersion.findUnique.mockResolvedValue({
-      publishedAt: new Date("2026-08-01"),
-      body: [],
-    });
-    mockPrisma.signingDocument.findUnique.mockResolvedValue({ cadence: "Once" });
-    vi.mocked(resolveAdminScope).mockResolvedValue({ scopeKey: "app" });
-    mockPrisma.signingBinding.upsert.mockResolvedValue({ id: "b-new" });
+    vi.mocked(activateVersion).mockResolvedValue({ error: "Version not found." } as never);
+    await expect(
+      runManageAgreement(ctx(), { action: "activate", documentId: "d1", versionId: "v1" }),
+    ).rejects.toMatchObject({ name: "McpNotFoundError" });
+  });
 
-    const result = await runManageAgreement(ctx(), {
+  it("activates a version and returns the binding id", async () => {
+    vi.mocked(isCore).mockResolvedValue(true);
+    vi.mocked(activateVersion).mockResolvedValue({ ok: true, bindingId: "b-new" } as never);
+
+    const request = ctx().request;
+    const result = await runManageAgreement({ ...ctx(), request }, {
       action: "activate",
       documentId: "d1",
       versionId: "v1",
     });
-    expect(mockPrisma.signingBinding.upsert).toHaveBeenCalled();
-    expect(notifySignRequest).toHaveBeenCalledWith("b-new");
+    expect(activateVersion).toHaveBeenCalledWith({
+      documentId: "d1",
+      versionId: "v1",
+      userId: "u1",
+      termId: undefined,
+      request,
+    });
     expect(result).toEqual({ ok: true, bindingId: "b-new" });
   });
 
-  it("records pre-signed admin signatures placed in the body at activation", async () => {
+  it("passes termId through on activate", async () => {
     vi.mocked(isCore).mockResolvedValue(true);
-    mockPrisma.signingDocumentVersion.findUnique.mockResolvedValue({
-      publishedAt: new Date("2026-08-01"),
-      body: [
-        {
-          id: "p1",
-          type: "paragraph",
-          props: {},
-          content: [
-            {
-              type: "adminSignatureField",
-              props: { fieldId: "a1", role: "supervisor", value: "Dean Staff", signerUserId: "sup-1" },
-            },
-          ],
-          children: [],
-        },
-      ],
-    });
-    mockPrisma.signingDocument.findUnique.mockResolvedValue({ cadence: "Once" });
-    vi.mocked(resolveAdminScope).mockResolvedValue({ scopeKey: "app" });
-    mockPrisma.signingBinding.upsert.mockResolvedValue({ id: "b-new" });
-    mockPrisma.signingSignature.upsert.mockResolvedValue({ id: "sup-sig1" });
-
+    vi.mocked(activateVersion).mockResolvedValue({ ok: true, bindingId: "b-new" } as never);
     await runManageAgreement(ctx(), {
       action: "activate",
       documentId: "d1",
       versionId: "v1",
+      termId: "t-next",
     });
-    expect(mockPrisma.signingSignature.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: {
-          bindingId_signerUserId_roleKey: {
-            bindingId: "b-new",
-            signerUserId: "sup-1",
-            roleKey: "supervisor",
-          },
-        },
-        create: expect.objectContaining({
-          roleKey: "supervisor",
-          typedName: "Dean Staff",
-        }),
-      }),
-    );
-  });
-
-  it("throws invalid when resolveAdminScope returns error", async () => {
-    vi.mocked(isCore).mockResolvedValue(true);
-    mockPrisma.signingDocumentVersion.findUnique.mockResolvedValue({
-      publishedAt: new Date("2026-08-01"),
-    });
-    mockPrisma.signingDocument.findUnique.mockResolvedValue({ cadence: "PerCycle" });
-    vi.mocked(resolveAdminScope).mockResolvedValue({
-      error: "Per-cycle agreements are bound to a cycle from the hiring lead's cycle setup.",
-    });
-    await expect(
-      runManageAgreement(ctx(), {
-        action: "activate",
-        documentId: "d1",
-        versionId: "v1",
-      }),
-    ).rejects.toMatchObject({ name: "McpInvalidError" });
+    expect(activateVersion).toHaveBeenCalledWith(expect.objectContaining({ termId: "t-next" }));
   });
 
   it("updates config facets on an existing document", async () => {

@@ -9,11 +9,17 @@ import { buildTimelineEpics } from "~/projects/lib/timeline-epics";
 import { loadPartnerProgress } from "~/partners/lib/partner-progress.server";
 import type { PartnerProgress } from "~/projects/progress/timeline/this-week";
 import {
-  listPartnerMeetingsForContact,
+  listPartnerProjectMeetings,
   listPartnerMeetingRequests,
-  type PartnerMeetingSummary,
+  type PartnerMeetingGroups,
   type PartnerMeetingRequestSummary,
 } from "~/partners/lib/partner-meetings.server";
+import { listShowOnProjectsMilestones } from "~/core/lib/milestones.server";
+import { defaultReturnTerm, hasOpenReturn } from "~/partners/lib/partner-returns.server";
+import { loadSurveyForm } from "~/partners/lib/partner-survey.server";
+import { projectContextLine } from "~/partners/lib/partner-project-status";
+import { currentCardTerm } from "~/partners/lib/partner-home";
+import type { Question } from "~/types";
 import type {
   TimelineEpic,
   TimelineTerm,
@@ -76,6 +82,17 @@ export type PartnerDrive = {
   files: PartnerDriveFile[];
 };
 
+export type PartnerPerson = { name: string; email: string | null; photoUrl: string | null };
+
+// Present only on the partner portal page of a project that has wrapped up.
+export type PartnerWrapUp = {
+  projectPartnerId: string;
+  returnTerm: { id: string; code: string } | null;
+  returnOpen: boolean;
+  // Set while the survey was sent and not yet answered.
+  survey: { questions: Question[]; description: unknown; versionUpdatedAt: string } | null;
+};
+
 export type PartnerProjectViewData = {
   project: {
     id: string;
@@ -85,6 +102,14 @@ export type PartnerProjectViewData = {
     imageUrl: string | null;
     terms: string[];
   };
+  contextLine: string | null;
+  wrappedUp: boolean;
+  // Null unless the team marked the build link as visible to partners.
+  deploymentUrl: string | null;
+  // Current-term assignments in the PM domain; the PI stands in when there are none.
+  managers: PartnerPerson[];
+  daliContact: PartnerPerson | null;
+  wrapUp: PartnerWrapUp | null;
   partnerSince: string | null;
   currentTermCode: string | null;
   team: { name: string; domains: string[]; photoUrl: string | null }[];
@@ -98,10 +123,10 @@ export type PartnerProjectViewData = {
   // than the hub's copy: see toEditableEpic.
   editableEpics: EditableEpic[];
   drive: PartnerDrive;
-  // Scheduling (specs/partner-crm.md §6): upcoming real meetings the contact
-  // is invited to, plus this project's pending/declined meeting requests.
+  // Scheduling (specs/partner-crm.md §6): this project's meetings the contact
+  // is invited to, plus its pending/declined meeting requests.
   // Empty when the caller has no contact (the in-app member preview).
-  meetings: PartnerMeetingSummary[];
+  meetings: PartnerMeetingGroups;
   pendingMeetingRequests: PartnerMeetingRequestSummary[];
   declinedMeetingRequests: PartnerMeetingRequestSummary[];
   // Counts, rollups and the this-week summary behind the product-tracking
@@ -122,7 +147,7 @@ export async function loadPartnerProjectView(
   /** The signed-in partner's contact (for the Meetings section). Null for the
    *  in-app member preview, which has no contact of its own. */
   contact: { email: string } | null = null,
-  options: { productTracking?: boolean } = {},
+  options: { productTracking?: boolean; viewerUserId?: string } = {},
 ): Promise<PartnerProjectViewData | null> {
   // Every select below is deliberately minimal — this is the whole partner
   // read-surface for a project. No assignees on tasks, no levels on the
@@ -136,8 +161,12 @@ export async function loadPartnerProjectView(
       description: true,
       status: true,
       imageUrl: true,
+      deploymentUrl: true,
+      deploymentUrlPartnerVisible: true,
       projectTerms: {
         select: {
+          termId: true,
+          pi: { select: { firstName: true, lastName: true, daliEmail: true, photoUrl: true } },
           term: {
             select: { code: true, sortKey: true, startDate: true, endDate: true },
           },
@@ -162,7 +191,7 @@ export async function loadPartnerProjectView(
       partnerOrgId
         ? prisma.projectPartner.findFirst({
             where: { projectId: project.id, partnerOrgId },
-            select: { startedAt: true },
+            select: { id: true, startedAt: true, endedAt: true, surveySentAt: true, surveySubmissionId: true },
           })
         : Promise.resolve(null),
       current
@@ -175,9 +204,10 @@ export async function loadPartnerProjectView(
                   firstName: true,
                   lastName: true,
                   photoUrl: true,
+                  daliEmail: true,
                 },
               },
-              domain: { select: { name: true } },
+              domain: { select: { name: true, code: true } },
             },
           })
         : Promise.resolve([]),
@@ -250,7 +280,9 @@ export async function loadPartnerProjectView(
           },
         },
       }),
-      contact ? listPartnerMeetingsForContact(contact.email) : Promise.resolve([]),
+      contact
+        ? listPartnerProjectMeetings({ projectId: project.id, contactEmail: contact.email })
+        : Promise.resolve<PartnerMeetingGroups>({ upcoming: [], past: [] }),
       listPartnerMeetingRequests({ projectId: project.id }),
     ]);
 
@@ -328,6 +360,72 @@ export async function loadPartnerProjectView(
     })),
   );
 
+  const toPerson = async (u: {
+    firstName: string | null;
+    lastName: string | null;
+    daliEmail: string | null;
+    photoUrl: string | null;
+  }): Promise<PartnerPerson> => ({
+    name: fullName(u),
+    email: u.daliEmail,
+    photoUrl: await resolvePhotoUrl(u.photoUrl),
+  });
+  const managerUsers = new Map<string, (typeof assignments)[number]["user"]>();
+  for (const a of assignments) {
+    if (a.domain.code === "PM") managerUsers.set(a.user.id, a.user);
+  }
+  const managers = await Promise.all([...managerUsers.values()].map(toPerson));
+  const currentPi = current ? project.projectTerms.find((pt) => pt.termId === current.id)?.pi : null;
+  const daliContact = managers.length === 0 && currentPi ? await toPerson(currentPi) : null;
+
+  const now = new Date();
+  const sortedTerms = [...project.projectTerms].sort((a, b) => a.term.sortKey - b.term.sortKey);
+  const endedAt = partnership?.endedAt && partnership.endedAt <= now ? partnership.endedAt : null;
+  let contextLine: string | null;
+  if (endedAt) {
+    contextLine = projectContextLine({ kind: "ended", termCodes: sortedTerms.map((pt) => pt.term.code), endedAt });
+  } else {
+    const cardTerms = sortedTerms.map((pt) => ({
+      id: pt.termId,
+      code: pt.term.code,
+      startMs: pt.term.startDate.getTime(),
+      endMs: pt.term.endDate.getTime(),
+    }));
+    const term = currentCardTerm(cardTerms, now);
+    const upcoming = term ?? cardTerms.find((t) => t.endMs >= now.getTime()) ?? cardTerms[cardTerms.length - 1];
+    const termId = cardTerms.find((t) => t.code === term?.code)?.id;
+    const milestones = termId ? await listShowOnProjectsMilestones(termId) : [];
+    contextLine = projectContextLine({
+      kind: "live",
+      now,
+      term,
+      fallbackTermCode: upcoming?.code ?? null,
+      milestones: milestones.map((m) => ({
+        title: m.title,
+        startsOn: m.startsOn.getTime(),
+        endsOn: m.endsOn.getTime(),
+      })),
+    });
+  }
+
+  let wrapUp: PartnerWrapUp | null = null;
+  if (endedAt && partnership && options.viewerUserId) {
+    const surveyPending = partnership.surveySentAt !== null && partnership.surveySubmissionId === null;
+    const [returnTerm, returnOpen, survey] = await Promise.all([
+      defaultReturnTerm(),
+      hasOpenReturn(project.id),
+      surveyPending ? loadSurveyForm(options.viewerUserId) : Promise.resolve(null),
+    ]);
+    wrapUp = {
+      projectPartnerId: partnership.id,
+      returnTerm,
+      returnOpen,
+      survey: survey
+        ? { questions: survey.questions, description: survey.description, versionUpdatedAt: survey.versionUpdatedAt }
+        : null,
+    };
+  }
+
   const toDriveFile = async (
     f: (typeof sharedFileRows)[number],
   ): Promise<PartnerDriveFile> => ({
@@ -399,6 +497,12 @@ export async function loadPartnerProjectView(
         .sort((a, b) => a.term.sortKey - b.term.sortKey)
         .map((t) => t.term.code),
     },
+    contextLine,
+    wrappedUp: endedAt !== null,
+    deploymentUrl: project.deploymentUrlPartnerVisible ? project.deploymentUrl : null,
+    managers,
+    daliContact,
+    wrapUp,
     partnerSince: partnership?.startedAt?.toISOString() ?? null,
     currentTermCode: current?.code ?? null,
     team,
