@@ -1,5 +1,5 @@
-import { useEffect, useId, useRef, useState } from "react";
-import { useFetcher, useNavigate } from "react-router";
+import { useEffect, useId, useState } from "react";
+import { useFetcher } from "react-router";
 import { Check, Download, MoreHorizontal, Play } from "lucide-react";
 import { cn } from "~/lib/cn";
 import { Modal, ModalHeader } from "~/components/Modal";
@@ -13,7 +13,6 @@ import type { AlbumHeader } from "~/community/lib/gallery-albums.server";
 import {
   GALLERY_ALBUM_TITLE_MAX,
   albumMetaLine,
-  galleryFeedHref,
   parseAlbumTitle,
   photoCount,
 } from "~/community/lib/gallery";
@@ -23,7 +22,6 @@ type CoverChoice = { id: string; imageUrl: string; color: string; caption: strin
 export const validAlbumTitle = (value: string) =>
   parseAlbumTitle(value) ? null : `Use 1 to ${GALLERY_ALBUM_TITLE_MAX} characters.`;
 
-/** The album page's title line: name and meta on the left; Slideshow, Download all and the manage menu on the right. */
 export function GalleryAlbumHeader({
   album,
   photos,
@@ -37,9 +35,7 @@ export function GalleryAlbumHeader({
   const fetcher = useFetcher<{ ok: boolean; error?: string }>();
   const dialog = useDialog();
   const toast = useToast();
-  const navigate = useNavigate();
   const [choosingCover, setChoosingCover] = useState(false);
-  const leaving = useRef(false);
 
   const submit = (fields: Record<string, string>) =>
     fetcher.submit({ albumId: album.id, ...fields }, { method: "post", action: "/community/gallery" });
@@ -47,7 +43,6 @@ export function GalleryAlbumHeader({
   useEffect(() => {
     if (fetcher.state !== "idle" || !fetcher.data) return;
     if (!fetcher.data.ok) toast.error(fetcher.data.error ?? "Couldn't update the album. Try again.");
-    else if (leaving.current) navigate(galleryFeedHref({ view: "albums" }), { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fetcher.state, fetcher.data]);
 
@@ -71,7 +66,6 @@ export function GalleryAlbumHeader({
       tone: "destructive",
     });
     if (!ok) return;
-    leaving.current = true;
     submit({ intent: "album-delete" });
   }
 
@@ -88,14 +82,17 @@ export function GalleryAlbumHeader({
           <Play className="h-4 w-4" aria-hidden />
           Slideshow
         </Button>
-        <a
-          href={`/community/gallery/albums/${album.id}/download`}
-          className={buttonClasses("secondary")}
-          aria-disabled={album.count === 0}
-        >
-          <Download className="h-4 w-4" aria-hidden />
-          Download all
-        </a>
+        {album.count === 0 ? (
+          <Button variant="secondary" disabled>
+            <Download className="h-4 w-4" aria-hidden />
+            Download all
+          </Button>
+        ) : (
+          <a href={`/community/gallery/albums/${album.id}/download`} className={buttonClasses("secondary")}>
+            <Download className="h-4 w-4" aria-hidden />
+            Download all
+          </a>
+        )}
         {album.canManage && (
           <Menu
             align="right"

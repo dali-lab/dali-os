@@ -16,7 +16,6 @@ export type SlideshowPhoto = {
 
 const CONTROL = "h-10 w-10 rounded-os-item bg-os-card";
 
-/** Plays an album full screen, oldest first. Uses the display copies, and asks for more pages as it nears the end. */
 export function GallerySlideshow({
   title,
   total,
@@ -74,8 +73,11 @@ export function GallerySlideshow({
     if (atEnd) setPlaying(false);
   }, [atEnd]);
 
+  const requestedAt = useRef(-1);
   useEffect(() => {
-    if (hasMore && !loadingMore && index >= photos.length - 3) onNeedMore();
+    if (!hasMore || loadingMore || index < photos.length - 3 || requestedAt.current === photos.length) return;
+    requestedAt.current = photos.length;
+    onNeedMore();
   }, [hasMore, loadingMore, index, photos.length, onNeedMore]);
 
   useEffect(() => {

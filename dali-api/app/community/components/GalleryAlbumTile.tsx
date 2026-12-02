@@ -9,12 +9,11 @@ type AlbumCoverProps = {
   imageUrl: string | null;
   width: number;
   height: number;
-  color: string;
+  color: string | null;
   subtitle: string;
   firstRow?: boolean;
 };
 
-/** A cover with two offset cards behind it, a count chip, the title and one line of detail. */
 export function AlbumCover({
   albumId,
   title,
@@ -37,8 +36,8 @@ export function AlbumCover({
         <span aria-hidden className="absolute inset-x-6 top-0 h-6 rounded-os-item bg-os-container-hi/60" />
         <span aria-hidden className="absolute inset-x-3 top-1.5 h-6 rounded-os-item bg-os-container" />
         <span
-          className="relative block overflow-hidden rounded-os-item group-focus-visible/tile:ring-2 group-focus-visible/tile:ring-os-accent"
-          style={{ aspectRatio: `${width} / ${height}`, backgroundColor: color }}
+          className="relative block overflow-hidden rounded-os-item bg-os-container group-focus-visible/tile:ring-2 group-focus-visible/tile:ring-os-accent"
+          style={{ aspectRatio: `${width} / ${height}`, backgroundColor: color ?? undefined }}
         >
           {imageUrl && (
             <img
@@ -76,7 +75,7 @@ export function AlbumFeedTile({
     imageUrl: string | null;
     width: number;
     height: number;
-    color: string;
+    color: string | null;
     contributors: { id: string; name: string }[];
     contributorCount: number;
   };

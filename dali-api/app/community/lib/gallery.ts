@@ -261,10 +261,8 @@ export const GALLERY_YEAR_AGO_PHOTOS = 6;
 export const GALLERY_YEAR_AGO_DAYS = 3;
 export const GALLERY_ZIP_ORIGINALS_LIMIT = 3.5 * 1024 ** 3;
 
-/** An album with more visible photos than this shows as one tile in the feed. */
 export const shouldFoldAlbum = (visibleCount: number) => visibleCount > GALLERY_ALBUM_FOLD;
 
-/** The title trimmed and whitespace-collapsed, or null when it isn't 1 to 80 characters. */
 export function parseAlbumTitle(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
   const title = raw.replace(/\s+/g, " ").trim();
@@ -273,7 +271,6 @@ export function parseAlbumTitle(raw: unknown): string | null {
 
 export type FeedKey = { feedAt: string; createdAt: string; id: string };
 
-/** Newest first: feedAt, then createdAt, then id, all descending. Negative when a sorts above b. */
 export function compareFeedKeys(a: FeedKey, b: FeedKey): number {
   const by = (x: string, y: string) => (x === y ? 0 : x > y ? -1 : 1);
   return by(a.feedAt, b.feedAt) || by(a.createdAt, b.createdAt) || by(a.id, b.id);
@@ -302,7 +299,6 @@ export function decodeFeedCursor(cursor: string): FeedKey | null {
   }
 }
 
-/** Merges a page of posts with the folded album tiles below the cursor, keeping the first `limit`. */
 export function mergeFeedTiles<P extends FeedKey, A extends FeedKey>(
   posts: P[],
   albums: A[],
@@ -336,7 +332,6 @@ const dayOfCircle = ({ month, day }: { month: number; day: number }) =>
 
 export type PastYearCandidate = { id: string; date: Date; count: number };
 
-/** The album from an earlier year whose date is within `days` of today's month and day, wrapping at year-end. */
 export function pickPastYearAlbum<T extends PastYearCandidate>(
   albums: T[],
   now: Date,
@@ -361,16 +356,13 @@ export function pickPastYearAlbum<T extends PastYearCandidate>(
   return best?.album ?? null;
 }
 
-/** The calendar year of a date in Eastern time. */
 export const albumYear = (date: Date) => easternDay(date).year;
 
 export type ZipSource = "originals" | "display";
 
-/** Originals while they fit under jszip's 4 GB ceiling with room to spare; display copies past that. */
 export const chooseZipSource = (originalBytes: number): ZipSource =>
   originalBytes <= GALLERY_ZIP_ORIGINALS_LIMIT ? "originals" : "display";
 
-/** Adds " (2)", " (3)" before the extension to names that repeat. */
 export function dedupeNames(names: string[]): string[] {
   const seen = new Map<string, number>();
   const taken = new Set(names);
@@ -389,7 +381,6 @@ export function dedupeNames(names: string[]): string[] {
   });
 }
 
-/** "Technigala 26F.zip", or "Technigala 26F (smaller copies).zip" when display copies stand in. */
 export function albumZipName(title: string, source: ZipSource): string {
   const safe = title.replace(/[\\/:*?"<>|\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim() || "Album";
   return `${safe}${source === "display" ? " (smaller copies)" : ""}.zip`;
@@ -399,7 +390,6 @@ export type FeedView = "feed" | "albums";
 
 export type AlbumPerson = { id: string; name: string };
 
-/** "Ada", "Ada and Grace", or "Ada, Grace and 3 others". */
 export function albumContributorsLabel(contributors: AlbumPerson[], total: number): string {
   const names = contributors.slice(0, total > 2 ? 2 : total).map((c) => c.name).filter(Boolean);
   const rest = total - names.length;
@@ -412,7 +402,6 @@ export const photoCount = (n: number) => `${n} ${n === 1 ? "photo" : "photos"}`;
 
 const ALBUM_DAY = { month: "short", day: "numeric", timeZone: "America/New_York" } as const;
 
-/** "Nov 17", with the year when it isn't the current one. */
 export function albumDateLabel(iso: string, now = new Date()): string {
   const date = new Date(iso);
   const year = (d: Date) => new Intl.DateTimeFormat("en-US", { year: "numeric", timeZone: "America/New_York" }).format(d);
@@ -420,7 +409,6 @@ export function albumDateLabel(iso: string, now = new Date()): string {
   return year(date) === year(now) ? day : `${day}, ${year(date)}`;
 }
 
-/** The album page's line under the title: "117 photos · 2 hidden · Nov 17 · Sean Hughes". */
 export function albumMetaLine(album: {
   count: number;
   hiddenCount: number;

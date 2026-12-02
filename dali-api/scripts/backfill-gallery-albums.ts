@@ -1,21 +1,7 @@
 /**
- * Group existing hashtag-captioned gallery photos into albums:
- *   1. each event hashtag (not #dali-archive or a bare year) becomes one album;
- *   2. #dali-archive photos become one album per run of consecutive New York
- *      days, when the run has more than 6 photos;
- *   3. untagged same-day runs of more than 6 photos from one uploader are
- *      listed only, for Core to group by hand.
- * Captions that are only hashtags are cleared once the photo is in an album.
- * That can't be undone, so the dry run lists every one.
- *
- * Idempotent: photos that already have an album are skipped and an album with
- * the same title is reused, so a second --commit changes nothing.
- *
- * Dry-run by default. Uses DATABASE_URL, or PROD_DATABASE_URL with --prod.
- *
- * Usage:
- *   npx tsx --env-file .env scripts/backfill-gallery-albums.ts --prod
- *   npx tsx --env-file .env scripts/backfill-gallery-albums.ts --prod --commit
+ * Groups hashtag-captioned gallery photos into albums. Idempotent; dry run unless --commit.
+ * Clearing hashtag-only captions can't be undone, so the dry run lists every one.
+ * Usage: npx tsx --env-file .env scripts/backfill-gallery-albums.ts [--prod] [--commit]
  */
 import { PrismaClient } from "../app/generated/prisma/client.js";
 import { PrismaPg } from "@prisma/adapter-pg";

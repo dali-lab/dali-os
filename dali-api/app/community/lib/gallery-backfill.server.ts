@@ -12,7 +12,6 @@ export async function planFromDb(db: Pick<PrismaClient, "galleryPost">): Promise
   return planAlbumBackfill(posts);
 }
 
-/** Writes each planned album, reusing one with the same title, and clears the hashtag-only captions. */
 export async function applyBackfillPlan(db: Db, plan: BackfillPlan, onAlbum?: (title: string) => void) {
   for (const album of plan.albums) {
     await db.$transaction(async (tx) => {

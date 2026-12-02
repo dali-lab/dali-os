@@ -4,8 +4,6 @@ import { requireGalleryViewer } from "~/community/lib/gallery.server";
 import { checkRateLimit } from "~/lib/rate-limit";
 import { isS3Configured } from "~/lib/s3.server";
 
-// GET /community/gallery/albums/:albumId/download — streams the photos the
-// viewer can see as one zip.
 export async function loader({ request, params }: Route.LoaderArgs) {
   const viewer = await requireGalleryViewer(request);
   const limited = checkRateLimit(request, { max: 3, windowMs: 3_600_000 }, `gallery-zip:${viewer.id}`);

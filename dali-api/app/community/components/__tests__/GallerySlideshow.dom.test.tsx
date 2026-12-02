@@ -126,6 +126,19 @@ describe("GallerySlideshow", () => {
     expect(document.body.textContent).not.toContain("Play again");
   });
 
+  it("asks for a page once however often it re-renders or moves, and again after the page arrives", () => {
+    show({ hasMore: true, total: 10 });
+    show({ hasMore: true, total: 10, onNeedMore: () => onNeedMore() });
+    key("ArrowRight");
+    key("ArrowLeft");
+    expect(onNeedMore).toHaveBeenCalledTimes(1);
+    show({ hasMore: true, total: 10, photos: [...photos, ...photos.map((p) => ({ ...p, id: `${p.id}2` }))] });
+    key("ArrowRight");
+    key("ArrowRight");
+    key("ArrowRight");
+    expect(onNeedMore).toHaveBeenCalledTimes(2);
+  });
+
   it("hides its controls after 2 seconds idle and brings them back on mouse move", () => {
     show();
     const top = () => label("Close")!.closest("div.flex.items-center.gap-3")!;

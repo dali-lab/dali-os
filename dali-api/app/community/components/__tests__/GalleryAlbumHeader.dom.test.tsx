@@ -63,6 +63,14 @@ describe("GalleryAlbumHeader", () => {
     expect(onSlideshow).toHaveBeenCalledOnce();
   });
 
+  it("disables Download all rather than linking to a 404 when no photo is visible", () => {
+    render({ count: 0 });
+    expect(container.querySelector("a")).toBeNull();
+    const button = text("Download all") as HTMLButtonElement;
+    expect(button.tagName).toBe("BUTTON");
+    expect(button.disabled).toBe(true);
+  });
+
   it("shows the hidden count when there is one", () => {
     render({ hiddenCount: 2 });
     expect(container.textContent).toContain("117 photos · 2 hidden");

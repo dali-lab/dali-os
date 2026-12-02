@@ -32,11 +32,14 @@ const COVER_SELECT = {
 } satisfies Prisma.GalleryPostSelect;
 type CoverRow = Prisma.GalleryPostGetPayload<{ select: typeof COVER_SELECT }>;
 
-const FEED_DESC = [{ feedAt: "desc" }, { createdAt: "desc" }, { id: "desc" }] as const;
 const FEED_ASC = [{ feedAt: "asc" }, { createdAt: "asc" }, { id: "asc" }] as const;
 
+async function coverImage(row: CoverRow): Promise<{ imageUrl: string | null; width: number; height: number; color: string }>;
+async function coverImage(
+  row: CoverRow | undefined,
+): Promise<{ imageUrl: string | null; width: number; height: number; color: string | null }>;
 async function coverImage(row: CoverRow | undefined) {
-  if (!row) return { imageUrl: null, width: 4, height: 3, color: "#808080" };
+  if (!row) return { imageUrl: null, width: 4, height: 3, color: null };
   return {
     imageUrl: await galleryImageUrl(row.thumbKey ?? row.displayKey ?? row.imageKey),
     width: row.width,
@@ -45,7 +48,6 @@ async function coverImage(row: CoverRow | undefined) {
   };
 }
 
-// The pinned cover when the viewer can still see it, else the album's first photo.
 async function coversFor(
   viewer: GalleryViewer,
   albums: { id: string; coverPostId: string | null }[],
@@ -60,12 +62,11 @@ async function coversFor(
           select: { ...COVER_SELECT, albumId: true },
         })
       : [],
-    prisma.galleryPost.findMany({
-      where: { AND: [{ albumId: { in: ids } }, visibleTo(viewer)] },
-      orderBy: [...FEED_ASC],
-      distinct: ["albumId"],
-      select: { ...COVER_SELECT, albumId: true },
-    }),
+    prisma.$queryRaw<(CoverRow & { albumId: string })[]>`
+      SELECT DISTINCT ON ("albumId") "id", "albumId", "imageKey", "displayKey", "thumbKey", "width", "height", "color"
+      FROM "GalleryPost"
+      WHERE "albumId" = ANY(${ids}::text[]) AND (${viewer.core}::boolean OR "hiddenAt" IS NULL OR "authorId" = ${viewer.id})
+      ORDER BY "albumId", "feedAt" ASC, "createdAt" ASC, "id" ASC`,
   ]);
   const covers = new Map<string, CoverRow>();
   for (const r of firstRows) if (r.albumId) covers.set(r.albumId, r);
@@ -116,14 +117,13 @@ export type AlbumTile = {
   imageUrl: string | null;
   width: number;
   height: number;
-  color: string;
+  color: string | null;
   contributorCount: number;
   contributors: { id: string; name: string }[];
 };
 
 type RawFoldedAlbum = Omit<AlbumTile, "imageUrl" | "width" | "height" | "color"> & { cover: CoverRow | undefined };
 
-/** Albums with more photos than the fold threshold that the viewer can see, each keyed like its newest photo. */
 export async function loadFoldedAlbums(viewer: GalleryViewer): Promise<RawFoldedAlbum[]> {
   const groups = await prisma.galleryPost.groupBy({
     by: ["albumId"],
@@ -137,12 +137,11 @@ export async function loadFoldedAlbums(viewer: GalleryViewer): Promise<RawFolded
   const ids = [...counts.keys()];
   const [albums, newest, contributorsOf] = await Promise.all([
     prisma.galleryAlbum.findMany({ where: { id: { in: ids } }, select: { id: true, title: true, coverPostId: true } }),
-    prisma.galleryPost.findMany({
-      where: { AND: [visibleTo(viewer), { albumId: { in: ids } }] },
-      orderBy: [...FEED_DESC],
-      distinct: ["albumId"],
-      select: { id: true, albumId: true, feedAt: true, createdAt: true },
-    }),
+    prisma.$queryRaw<{ id: string; albumId: string; feedAt: Date; createdAt: Date }[]>`
+      SELECT DISTINCT ON ("albumId") "id", "albumId", "feedAt", "createdAt"
+      FROM "GalleryPost"
+      WHERE "albumId" = ANY(${ids}::text[]) AND (${viewer.core}::boolean OR "hiddenAt" IS NULL OR "authorId" = ${viewer.id})
+      ORDER BY "albumId", "feedAt" DESC, "createdAt" DESC, "id" DESC`,
     contributorsFor(viewer, ids),
   ]);
   const covers = await coversFor(viewer, albums);
@@ -181,10 +180,9 @@ export type AlbumCard = {
   imageUrl: string | null;
   width: number;
   height: number;
-  color: string;
+  color: string | null;
 };
 
-/** Albums with a photo the viewer can see, newest date first, one aggregate query per page. */
 export async function loadAlbumsGrid(viewer: GalleryViewer, cursor: string | null) {
   const offset = Math.max(0, Number.parseInt(cursor ?? "0", 10) || 0);
   const groups = await prisma.galleryPost.groupBy({
@@ -229,7 +227,10 @@ export async function loadAlbumsGrid(viewer: GalleryViewer, cursor: string | nul
 export async function searchAlbums(viewer: GalleryViewer, q: string) {
   const term = q.trim().slice(0, 100);
   const rows = await prisma.galleryAlbum.findMany({
-    where: term ? { title: { contains: term, mode: "insensitive" } } : {},
+    where: {
+      OR: [{ posts: { some: visibleTo(viewer) } }, { createdById: viewer.id }],
+      ...(term ? { title: { contains: term, mode: "insensitive" } } : {}),
+    },
     orderBy: { createdAt: "desc" },
     take: GALLERY_ALBUM_SEARCH_LIMIT,
     select: { id: true, title: true, _count: { select: { posts: { where: visibleTo(viewer) } } } },
@@ -250,7 +251,6 @@ export type AlbumHeader = {
   contributors: { id: string; name: string }[];
 };
 
-/** The album page's header, or null when the album doesn't exist. */
 export async function loadAlbumHeader(viewer: GalleryViewer, albumId: string): Promise<AlbumHeader | null> {
   const album = await prisma.galleryAlbum.findUnique({
     where: { id: albumId },
@@ -287,7 +287,6 @@ export type YearAgo = {
   photos: { id: string; imageUrl: string | null; width: number; height: number; color: string }[];
 };
 
-/** The "This week in <year>" strip: the biggest album dated within a few days of today in an earlier year. */
 export async function loadYearAgo(viewer: GalleryViewer, now = new Date()): Promise<YearAgo | null> {
   const groups = await prisma.galleryPost.groupBy({
     by: ["albumId"],
@@ -316,7 +315,6 @@ export async function loadYearAgo(viewer: GalleryViewer, now = new Date()): Prom
 
 type AlbumDb = Pick<Prisma.TransactionClient, "galleryAlbum" | "$executeRaw">;
 
-/** The album a post goes into: an existing one by id, or one found or made by title (exact, case-insensitive). */
 export async function resolveAlbum(
   db: AlbumDb,
   viewer: GalleryViewer,
@@ -380,7 +378,6 @@ export async function deleteAlbum(viewer: GalleryViewer, albumId: string) {
   await prisma.galleryAlbum.delete({ where: { id: albumId } });
 }
 
-/** Puts a post in an album, or takes it out when `ref` names none. Adding is for the author; removing also for the album's creator and Core. */
 export async function movePostToAlbum(
   viewer: GalleryViewer,
   post: { id: string; authorId: string; albumId: string | null },
@@ -406,7 +403,6 @@ export async function movePostToAlbum(
   });
 }
 
-/** The visible photos of an album in page order, for the zip. */
 export async function albumZipPosts(viewer: GalleryViewer, albumId: string) {
   const album = await prisma.galleryAlbum.findUnique({ where: { id: albumId }, select: { id: true, title: true } });
   if (!album) return null;

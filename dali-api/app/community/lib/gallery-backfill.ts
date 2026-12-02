@@ -36,7 +36,6 @@ export const isOnlyHashtags = (caption: string | null) => {
   return all.length > 0 && all.every((t) => t.startsWith("#") && t.length > 1);
 };
 
-/** "#technigala-26F" becomes "Technigala 26F". */
 export function titleFromTag(tag: string): string {
   const words = tag.replace(/^#/, "").split(/[-_\s]+/).filter(Boolean);
   const title = words
@@ -45,7 +44,6 @@ export function titleFromTag(tag: string): string {
   return title.slice(0, GALLERY_ALBUM_TITLE_MAX);
 }
 
-/** The calendar day in America/New_York, as YYYY-MM-DD. */
 export function easternDayKey(date: Date): string {
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone: "America/New_York",
@@ -64,7 +62,6 @@ function dayLabel(key: string) {
   return `${MONTHS[m - 1]} ${d}`;
 }
 
-/** "Archive, Mar 23 2024", "Archive, Mar 23 and 24 2024", "Archive, Mar 30 to Apr 2 2024". */
 export function archiveTitle(firstDay: string, lastDay: string): string {
   const [fy] = firstDay.split("-");
   const [ly] = lastDay.split("-");
@@ -81,7 +78,6 @@ const byFeed = (a: BackfillPost, b: BackfillPost) =>
   a.createdAt.getTime() - b.createdAt.getTime() ||
   (a.id < b.id ? -1 : 1);
 
-/** Which hashtag-captioned photos become albums, and what to leave for Core to group by hand. */
 export function planAlbumBackfill(allPosts: BackfillPost[]): BackfillPlan {
   const posts = allPosts.filter((p) => p.albumId === null).sort(byFeed);
   const events = new Map<string, { title: string; posts: BackfillPost[] }>();

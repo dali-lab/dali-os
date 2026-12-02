@@ -18,7 +18,6 @@ export function GalleryNavRow({
   onPost,
 }: {
   mine?: boolean;
-  /** The Albums grid, or one album's page. */
   albums?: boolean;
   postLabel?: string;
   /** Set when the feed is filtered to one person's posts. */

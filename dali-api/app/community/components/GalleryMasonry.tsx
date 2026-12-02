@@ -28,7 +28,6 @@ export function GalleryMasonry({
   hideAlbum = false,
 }: {
   posts: FeedTile[];
-  /** On an album's own page every tile would name the same album. */
   hideAlbum?: boolean;
   /** On one person's posts, every byline would be the same name. */
   hideBylines?: boolean;

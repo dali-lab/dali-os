@@ -12,7 +12,7 @@ import { GALLERY_REPORTS_TO_HIDE } from "~/community/lib/gallery";
 import { AlbumCombobox, type AlbumSelection } from "./AlbumCombobox";
 
 type MenuPost = Pick<GalleryTileData, "id" | "mine" | "hidden" | "canModerate"> &
-  Partial<Pick<GalleryTileData, "albumId" | "albumTitle">>;
+  Partial<Pick<GalleryTileData, "albumId" | "albumTitle" | "canRemoveFromAlbum">>;
 
 /** Copy link for everyone; Report for others' posts; Delete for your own; Hide or Restore for Core. */
 export function GalleryPostMenu({
@@ -86,7 +86,7 @@ export function GalleryPostMenu({
           link S3 serves as an attachment, so the browser saves the file. */}
       <Menu.Item onSelect={() => window.location.assign(`${href}/download`)}>Download</Menu.Item>
       {post.mine && <Menu.Item onSelect={() => setMoving(true)}>Move to album</Menu.Item>}
-      {post.mine && post.albumId && (
+      {post.canRemoveFromAlbum && post.albumId && (
         <Menu.Item onSelect={() => submit({ intent: "move-to-album" })}>Remove from album</Menu.Item>
       )}
       {!post.mine && <Menu.Item onSelect={report}>Report</Menu.Item>}
@@ -119,7 +119,7 @@ export function GalleryPostMenu({
   );
 }
 
-function MoveToAlbumDialog({
+export function MoveToAlbumDialog({
   current,
   onMove,
   onClose,
@@ -130,7 +130,7 @@ function MoveToAlbumDialog({
 }) {
   const titleId = useId();
   const [album, setAlbum] = useState<AlbumSelection | null>(current);
-  const changed = album !== null && album.id !== current?.id;
+  const changed = album !== null && (album.id ?? album.title) !== (current?.id ?? current?.title);
   return (
     <Modal open onClose={onClose} labelledBy={titleId} containerClassName={modalCardClass("max-w-[420px]")}>
       <ModalHeader titleId={titleId} title="Move to album" onClose={onClose} />

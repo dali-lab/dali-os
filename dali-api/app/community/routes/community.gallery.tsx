@@ -255,7 +255,7 @@ export default function CommunityGallery() {
           total={album.count}
           photos={photos.map((p) => ({
             id: p.id,
-            displayUrl: p.displayUrl,
+            displayUrl: p.displayUrl ?? p.imageUrl,
             caption: p.caption,
             author: p.author,
           }))}

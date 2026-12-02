@@ -1,4 +1,4 @@
-import { data } from "react-router";
+import { data, redirect } from "react-router";
 import type { Prisma } from "~/generated/prisma/client";
 import { prisma } from "~/lib/db.server";
 import { fullName } from "~/lib/display";
@@ -17,6 +17,7 @@ import {
   GALLERY_REPORTS_TO_HIDE,
   decodeFeedCursor,
   galleryDownloadName,
+  galleryFeedHref,
   mergeFeedTiles,
   parseNewPosts,
   type FeedKey,
@@ -63,7 +64,7 @@ const TILE_SELECT = {
   createdAt: true,
   takenAt: true,
   feedAt: true,
-  album: { select: { id: true, title: true } },
+  album: { select: { id: true, title: true, createdById: true } },
   author: { select: AUTHOR_SELECT },
   reactions: { select: { emoji: true, userId: true, createdAt: true } },
   _count: { select: { comments: true } },
@@ -86,14 +87,14 @@ function personResolver() {
   };
 }
 
-async function toTiles(rows: TileRow[], viewer: GalleryViewer) {
+async function toTiles(rows: TileRow[], viewer: GalleryViewer, { display = false }: { display?: boolean } = {}) {
   const person = personResolver();
   const tiles = await Promise.all(
     rows.map(async (r) => ({
       kind: "post" as const,
       id: r.id,
       imageUrl: await galleryImageUrl(r.thumbKey ?? r.displayKey ?? r.imageKey),
-      displayUrl: await galleryImageUrl(r.displayKey ?? r.imageKey),
+      displayUrl: display ? await galleryImageUrl(r.displayKey ?? r.imageKey) : null,
       width: r.width,
       height: r.height,
       color: r.color,
@@ -109,6 +110,8 @@ async function toTiles(rows: TileRow[], viewer: GalleryViewer) {
       commentCount: r._count.comments,
       mine: r.author.id === viewer.id,
       canModerate: viewer.core,
+      canRemoveFromAlbum:
+        Boolean(r.album) && (r.author.id === viewer.id || viewer.core || r.album?.createdById === viewer.id),
     })),
   );
   return withEmojiImages(tiles);
@@ -211,11 +214,7 @@ async function loadFoldedPage(viewer: GalleryViewer, query: FeedQuery) {
   };
 }
 
-/**
- * One page of the feed, most recently taken first, plus the cursor for the next page.
- * With `fold`, albums over the fold threshold come back as one album tile each in `tiles`
- * and the cursor is opaque; `posts` is always the post tiles alone.
- */
+/** One page of the feed, most recently taken first, plus the cursor for the next page. */
 export async function loadGalleryPage(
   viewer: GalleryViewer,
   query: FeedQuery,
@@ -232,7 +231,7 @@ export async function loadGalleryPage(
   });
   const more = rows.length > GALLERY_PAGE_SIZE;
   const page = more ? rows.slice(0, GALLERY_PAGE_SIZE) : rows;
-  const posts = await toTiles(page, viewer);
+  const posts = await toTiles(page, viewer, { display: Boolean(query.album) });
   return { posts, tiles: posts as FeedTile[], nextCursor: more ? page[page.length - 1].id : null };
 }
 
@@ -405,7 +404,7 @@ export async function galleryAction(request: Request, viewer: GalleryViewer) {
   const fields: Record<string, string> = {};
   for (const [name, value] of form) if (typeof value === "string") fields[name] = value;
   const result = await applyGalleryIntent(request, viewer, fields);
-  if (result.ok) return result;
+  if (result.ok) return fields.intent === "album-delete" ? redirect(galleryFeedHref({ view: "albums" })) : result;
   return data({ ok: false as const, error: result.error }, { status: result.status });
 }
 

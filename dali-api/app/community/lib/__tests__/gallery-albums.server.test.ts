@@ -25,6 +25,7 @@ const db = vi.hoisted(() => {
       delete: vi.fn(),
     },
     $executeRaw: vi.fn(),
+    $queryRaw: vi.fn(async () => []),
   };
   client.$transaction = vi.fn(async (fn: unknown) => (typeof fn === "function" ? fn(client) : Promise.all(fn as unknown[])));
   return client as any;
@@ -42,7 +43,7 @@ vi.mock("~/lib/mentions.server", () => ({
 vi.mock("~/lib/rate-limit", () => ({ checkRateLimit: vi.fn(() => null) }));
 vi.mock("~/community/lib/community.server", () => ({ requireCommunityViewer: vi.fn() }));
 
-import { applyGalleryIntent, loadGalleryPage, visibleTo, type GalleryViewer } from "../gallery.server";
+import { applyGalleryIntent, galleryAction, loadGalleryPage, visibleTo, type GalleryViewer } from "../gallery.server";
 import {
   albumZipPosts,
   loadAlbumHeader,
@@ -278,16 +279,14 @@ describe("loadGalleryPage fold", () => {
     db.galleryAlbum.findMany.mockResolvedValue([{ id: "big", title: "Technigala 26F", coverPostId: null }]);
     db.user.findMany.mockResolvedValue([{ id: "a", firstName: "Ann", lastName: "Lee" }]);
     const coverRow = { id: "c1", albumId: "big", imageKey: key, displayKey: null, thumbKey: null, width: 4, height: 3, color: "#111111" };
-    db.galleryPost.findMany.mockImplementation(async (args: { distinct?: string[]; select: Record<string, boolean> }) => {
-      if (args.distinct) {
-        return args.select.createdAt
-          ? [{ id: "newest", albumId: "big", feedAt: new Date("2026-11-17T12:00:00Z"), createdAt: new Date("2026-11-17T12:00:00Z") }]
-          : [coverRow];
-      }
-      return [postRow("p-new", "2026-11-18T00:00:00Z"), postRow("p-small", "2026-11-16T00:00:00Z", "small")];
-    });
+    db.$queryRaw.mockImplementation(async (strings: TemplateStringsArray) =>
+      strings.join("").includes('"imageKey"')
+        ? [coverRow]
+        : [{ id: "newest", albumId: "big", feedAt: new Date("2026-11-17T12:00:00Z"), createdAt: new Date("2026-11-17T12:00:00Z") }],
+    );
+    db.galleryPost.findMany.mockResolvedValue([postRow("p-new", "2026-11-18T00:00:00Z"), postRow("p-small", "2026-11-16T00:00:00Z", "small")]);
     const page = await loadGalleryPage(member, query, { fold: true });
-    const feed = db.galleryPost.findMany.mock.calls.map((c: unknown[]) => c[0]).find((a: any) => !a.distinct);
+    const feed = db.galleryPost.findMany.mock.calls[0][0];
     expect(feed.where.AND).toContainEqual({ OR: [{ albumId: null }, { albumId: { notIn: ["big"] } }] });
     expect(page.tiles.map((t) => [t.kind, t.id])).toEqual([["post", "p-new"], ["album", "newest"], ["post", "p-small"]]);
     expect(page.tiles[1]).toMatchObject({ albumId: "big", title: "Technigala 26F", count: 7, width: 4, height: 3, contributorCount: 1 });
@@ -337,9 +336,16 @@ describe("album queries", () => {
     db.galleryAlbum.findMany.mockResolvedValue([{ id: "al1", title: "Technigala 26F", _count: { posts: 117 } }]);
     expect(await searchAlbums(member, " techni ")).toEqual([{ id: "al1", title: "Technigala 26F", count: 117 }]);
     const args = db.galleryAlbum.findMany.mock.calls[0][0];
-    expect(args.where).toEqual({ title: { contains: "techni", mode: "insensitive" } });
+    expect(args.where.title).toEqual({ contains: "techni", mode: "insensitive" });
     expect(args.take).toBe(8);
     expect(args.select._count.select.posts.where).toEqual(visibleTo(member));
+  });
+
+  it("only lists albums with a post the viewer can see, plus the ones they made", async () => {
+    await searchAlbums(member, "");
+    expect(db.galleryAlbum.findMany.mock.calls[0][0].where).toEqual({
+      OR: [{ posts: { some: visibleTo(member) } }, { createdById: "me" }],
+    });
   });
 
   it("zips only the posts the viewer can see, oldest first", async () => {
@@ -396,5 +402,70 @@ describe("album queries", () => {
     expect(db.galleryPost.findMany.mock.calls[0][0].take).toBe(6);
     db.galleryPost.groupBy.mockResolvedValue([]);
     expect(await loadYearAgo(member, new Date("2026-12-02T15:00:00Z"))).toBeNull();
+  });
+});
+
+describe("album delete response", () => {
+  const form = (fields: Record<string, string>) => {
+    const body = new FormData();
+    for (const [k, v] of Object.entries(fields)) body.set(k, v);
+    return new Request("http://x/community/gallery", { method: "POST", body });
+  };
+
+  it("redirects to the albums view so the page isn't reloaded on a deleted album", async () => {
+    const res = (await galleryAction(form({ intent: "album-delete", albumId: "al1" }), member)) as Response;
+    expect(res).toBeInstanceOf(Response);
+    expect(res.status).toBe(302);
+    expect(res.headers.get("Location")).toBe("/community/gallery?view=albums");
+  });
+
+  it("answers a refused delete with the error and no redirect", async () => {
+    const res = (await galleryAction(form({ intent: "album-delete", albumId: "al1" }), other)) as { init: { status: number } };
+    expect(res.init.status).toBe(403);
+  });
+
+  it("doesn't redirect other album writes", async () => {
+    expect(await galleryAction(form({ intent: "album-rename", albumId: "al1", title: "New" }), member)).toEqual({ ok: true });
+  });
+});
+
+describe("tile fields", () => {
+  const row = (albumCreatorId: string, authorId = "someone") => ({
+    id: "p1",
+    imageKey: `uploads/gallery/a/${UUID}-x.jpg`,
+    displayKey: `uploads/gallery/a/${UUID}-d.jpg`,
+    thumbKey: null,
+    width: 4,
+    height: 3,
+    color: "#000000",
+    caption: null,
+    hiddenAt: null,
+    createdAt: new Date("2026-11-01T00:00:00Z"),
+    takenAt: null,
+    feedAt: new Date("2026-11-01T00:00:00Z"),
+    album: { id: "al1", title: "T", createdById: albumCreatorId },
+    author: { id: authorId, firstName: "Ann", lastName: "Lee", photoUrl: null, classYear: 2027 },
+    reactions: [],
+    _count: { comments: 0 },
+  });
+  const query = { mine: false, by: null, q: "", cursor: null };
+
+  it("presigns the display copy only for an album page", async () => {
+    db.galleryPost.findMany.mockResolvedValue([row("x")]);
+    expect((await loadGalleryPage(member, query)).posts[0].displayUrl).toBeNull();
+    expect((await loadGalleryPage(member, { ...query, album: "al1" })).posts[0].displayUrl).toContain("-d.jpg");
+  });
+
+  it("lets the poster, Core and the album's creator remove a post from its album, and nobody else", async () => {
+    const can = async (viewer: GalleryViewer, r: ReturnType<typeof row>) => {
+      db.galleryPost.findMany.mockResolvedValue([r]);
+      return (await loadGalleryPage(viewer, query)).posts[0].canRemoveFromAlbum;
+    };
+    expect(await can(member, row("x", "me"))).toBe(true);
+    expect(await can(core, row("x"))).toBe(true);
+    expect(await can(member, row("me"))).toBe(true);
+    expect(await can(other, row("me"))).toBe(false);
+    db.galleryPost.findMany.mockResolvedValue([{ ...row("me"), album: null }]);
+    expect((await loadGalleryPage(member, query)).posts[0].canRemoveFromAlbum).toBe(false);
   });
 });

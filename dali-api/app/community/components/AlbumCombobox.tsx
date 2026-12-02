@@ -15,7 +15,6 @@ const optionFor = (a: AlbumHit): SelectOption => ({
   description: photoCount(a.count),
 });
 
-/** What the list shows for a typed query: an exact title match stands alone, with no create row. */
 export function albumOptionsFor(hits: AlbumHit[], query: string, selected: AlbumSelection | null): SelectOption[] {
   const typed = query.trim();
   const exact = typed ? hits.find((h) => h.title.toLowerCase() === typed.toLowerCase()) : undefined;
@@ -30,7 +29,6 @@ export function newAlbumOption(query: string, hits: AlbumHit[]): SelectOption | 
   return { value: `new:${title}`, label: `New album "${title}"`, icon: <Plus className="h-3.5 w-3.5" aria-hidden /> };
 }
 
-/** Search albums by title, or type a new name. Empty value means no album. */
 export function AlbumCombobox({
   value,
   onChange,
@@ -55,7 +53,6 @@ export function AlbumCombobox({
         });
         if (res.ok) setHits(((await res.json()) as { albums: AlbumHit[] }).albums);
       } catch {
-        // A failed search leaves the last results in place.
       }
     }, query ? SEARCH_DEBOUNCE_MS : 0);
     return () => {

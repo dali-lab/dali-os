@@ -8,7 +8,6 @@ import type { GalleryViewer } from "./gallery-base.server";
 const HEAD_BATCH = 10;
 
 // The S3 request goes out on the first read, not when the entry is added:
-// JSZip adds every entry up front and only resumes one at a time.
 export function lazyObject(key: string): Readable {
   return Readable.from(
     (async function* () {
@@ -28,7 +27,6 @@ async function totalOriginalBytes(keys: string[]) {
   return total;
 }
 
-/** A streaming zip of the album's photos the viewer can see, or null when there are none. */
 export async function albumZipResponse(viewer: GalleryViewer, albumId: string): Promise<Response | null> {
   const found = await albumZipPosts(viewer, albumId);
   if (!found || found.posts.length === 0) return null;

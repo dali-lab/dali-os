@@ -95,7 +95,6 @@ export function NewGalleryPostsDialog({
   onClose,
 }: {
   userId: string;
-  /** Opened from an album page, so the photos start in that album. */
   album?: AlbumSelection | null;
   onClose: () => void;
 }) {

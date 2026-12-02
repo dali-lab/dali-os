@@ -9,7 +9,7 @@ vi.mock("~/community/lib/community.server", () => ({ requireCommunityViewer: vi.
 import { prisma } from "~/lib/db.server";
 import { makeUser } from "../../../../integration/factories-misc";
 import { applyGalleryIntent, loadGalleryPage, type GalleryViewer } from "../gallery.server";
-import { loadAlbumHeader, loadAlbumsGrid } from "../gallery-albums.server";
+import { loadAlbumHeader, loadAlbumsGrid, searchAlbums } from "../gallery-albums.server";
 import { applyBackfillPlan, planFromDb } from "../gallery-backfill.server";
 
 const UUID = "0b8f4a52-6a51-4c3e-9d5b-2f1a7c9e8d10";
@@ -129,6 +129,22 @@ describe("hidden posts and album covers", () => {
     const album = await prisma.galleryAlbum.create({ data: { title: "Gone", createdById: user.id } });
     await makePost(user.id, { albumId: album.id, hiddenAt: new Date() });
     expect((await loadAlbumsGrid(await viewerFor(member.id), null)).albums).toEqual([]);
+  });
+});
+
+describe("album title search", () => {
+  it("hides an album with no visible post from everyone but its creator", async () => {
+    const creator = await makeUser();
+    const member = await makeUser();
+    const hiddenOnly = await prisma.galleryAlbum.create({ data: { title: "Secret plan", createdById: creator.id } });
+    await makePost(creator.id, { albumId: hiddenOnly.id, hiddenAt: new Date() });
+    await prisma.galleryAlbum.create({ data: { title: "Secret empty", createdById: creator.id } });
+    const shown = await prisma.galleryAlbum.create({ data: { title: "Secret party", createdById: creator.id } });
+    await makePost(creator.id, { albumId: shown.id });
+
+    expect((await searchAlbums(await viewerFor(member.id), "secret")).map((a) => a.title)).toEqual(["Secret party"]);
+    const own = await searchAlbums(await viewerFor(creator.id), "secret");
+    expect(own.map((a) => a.title).sort()).toEqual(["Secret empty", "Secret party", "Secret plan"]);
   });
 });
 
