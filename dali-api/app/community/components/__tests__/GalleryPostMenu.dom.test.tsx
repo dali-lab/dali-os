@@ -1,0 +1,120 @@
+// @vitest-environment jsdom
+import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+
+const submit = vi.fn();
+vi.mock("react-router", () => ({
+  useFetcher: () => ({ submit, state: "idle", data: undefined }),
+  useNavigate: () => vi.fn(),
+}));
+vi.mock("~/components/ui/dialog", () => ({ useDialog: () => ({ prompt: vi.fn(), confirm: vi.fn() }) }));
+vi.mock("~/components/ui/toast", () => ({ useToast: () => ({ success: vi.fn(), error: vi.fn() }) }));
+vi.mock("~/components/Modal", () => ({
+  Modal: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  ModalHeader: ({ title }: { title: string }) => <h2>{title}</h2>,
+}));
+vi.mock("~/components/ui/floating", () => {
+  const Menu = ({ children }: { children: React.ReactNode }) => <div>{children}</div>;
+  Menu.Item = ({ children, onSelect }: { children: React.ReactNode; onSelect: () => void }) => (
+    <button type="button" onClick={onSelect}>
+      {children}
+    </button>
+  );
+  return { Menu };
+});
+vi.mock("../AlbumCombobox", () => ({
+  AlbumCombobox: ({ onChange }: { onChange: (v: { id?: string; title: string }) => void }) => (
+    <div>
+      <button type="button" onClick={() => onChange({ title: "Brand new" })}>
+        pick new
+      </button>
+      <button type="button" onClick={() => onChange({ id: "a2", title: "Other" })}>
+        pick other
+      </button>
+      <button type="button" onClick={() => onChange({ id: "a1", title: "Current" })}>
+        pick current
+      </button>
+    </div>
+  ),
+}));
+
+import { GalleryPostMenu, MoveToAlbumDialog } from "../GalleryPostMenu";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+let container: HTMLDivElement;
+let root: Root;
+beforeEach(() => {
+  submit.mockReset();
+  container = document.createElement("div");
+  document.body.appendChild(container);
+  root = createRoot(container);
+});
+afterEach(() => {
+  act(() => root.unmount());
+  container.remove();
+});
+
+const button = (t: string) => [...container.querySelectorAll("button")].find((b) => b.textContent?.trim() === t) as HTMLButtonElement | undefined;
+const click = (t: string) => act(() => button(t)!.click());
+
+describe("MoveToAlbumDialog", () => {
+  const onMove = vi.fn();
+  const mount = (current: { id: string; title: string } | null) => {
+    onMove.mockReset();
+    act(() => root.render(<MoveToAlbumDialog current={current} onMove={onMove} onClose={() => {}} />));
+  };
+
+  it("enables Move for a new album name on a post that has no album", () => {
+    mount(null);
+    expect(button("Move")!.disabled).toBe(true);
+    click("pick new");
+    expect(button("Move")!.disabled).toBe(false);
+    click("Move");
+    expect(onMove).toHaveBeenCalledWith({ title: "Brand new" });
+  });
+
+  it("enables Move for a different existing album and not for the current one", () => {
+    mount({ id: "a1", title: "Current" });
+    expect(button("Move")!.disabled).toBe(true);
+    click("pick other");
+    expect(button("Move")!.disabled).toBe(false);
+    click("pick current");
+    expect(button("Move")!.disabled).toBe(true);
+    click("pick other");
+    click("Move");
+    expect(onMove).toHaveBeenCalledWith({ id: "a2", title: "Other" });
+  });
+
+  it("enables Move for a new name on a post that already has an album", () => {
+    mount({ id: "a1", title: "Current" });
+    click("pick new");
+    expect(button("Move")!.disabled).toBe(false);
+  });
+});
+
+describe("GalleryPostMenu remove from album", () => {
+  const base = { id: "p1", mine: false, hidden: false, canModerate: false, albumId: "a1", albumTitle: "Current" };
+  const render = (over: object) => act(() => root.render(<GalleryPostMenu post={{ ...base, ...over }} />));
+
+  it("shows it when the server says the viewer can remove the post, and submits the remove", () => {
+    render({ canRemoveFromAlbum: true });
+    click("Remove from album");
+    expect(submit).toHaveBeenCalledWith({ postId: "p1", intent: "move-to-album" }, expect.anything());
+  });
+
+  it("hides it from someone who can't, and when the post has no album", () => {
+    render({ canRemoveFromAlbum: false });
+    expect(button("Remove from album")).toBeUndefined();
+    render({ canRemoveFromAlbum: true, albumId: null, albumTitle: null });
+    expect(button("Remove from album")).toBeUndefined();
+  });
+
+  it("keeps Move to album for the poster only", () => {
+    render({ mine: false, canRemoveFromAlbum: true });
+    expect(button("Move to album")).toBeUndefined();
+    render({ mine: true, canRemoveFromAlbum: true });
+    expect(button("Move to album")).toBeDefined();
+  });
+});

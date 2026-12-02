@@ -95,13 +95,16 @@ describe("parseFeedQuery", () => {
       by: null,
       q: "demo",
       cursor: "c1",
+      album: null,
     });
     expect(parseFeedQuery(new URL("http://x/g?by=u7"))).toEqual({
       mine: false,
       by: "u7",
       q: "",
       cursor: null,
+      album: null,
     });
+    expect(parseFeedQuery(new URL("http://x/g?album=a1")).album).toBe("a1");
   });
 });
 
@@ -136,6 +139,7 @@ describe("loadGalleryPage", () => {
           { caption: { contains: word, mode: "insensitive" } },
           { author: { firstName: { contains: word, mode: "insensitive" } } },
           { author: { lastName: { contains: word, mode: "insensitive" } } },
+          { album: { title: { contains: word, mode: "insensitive" } } },
         ],
       })),
     ]);

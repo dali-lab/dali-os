@@ -2,7 +2,7 @@
 title: Gallery and stories
 summary: Share photos in the gallery and read or write member stories in Everything DALI.
 paths: [/community/gallery, /community/gallery/:postId, /community/opportunities, /stories, /stories/:postId, /stories/write/:postId]
-keywords: [community, gallery, photos, post, story, stories, blog, write, comments, reactions, publish, opportunities, report]
+keywords: [community, gallery, photos, album, albums, slideshow, download, zip, post, story, stories, blog, write, comments, reactions, publish, opportunities, report]
 ---
 
 The Community area groups the places where members and alumni share things: Map, Opportunities, Gallery and Stories.
@@ -17,7 +17,23 @@ The Community area groups the places where members and alumni share things: Map,
 2. Choose photos or drop them into the window. You can add up to 10 at a time. PNG, JPEG, WebP and GIF work.
 3. Add an optional caption to each photo, up to 500 characters.
 4. Check the **Taken** date. It fills in from the photo when the file has one. Set or change it for older photos, such as scans or pictures saved from chat apps that dropped the date.
-5. Click **Post**, or **Post 3** if you picked three photos. Each photo becomes its own post.
+5. Optionally pick an **Album**. Type to search existing albums, or type a new name to start one. The album applies to every photo in the batch. If an album with that exact name already exists, your photos go into it.
+6. Click **Post**, or **Post 3** if you picked three photos. Each photo becomes its own post.
+
+### Albums
+
+An album is a named group of photos, such as an event. Anyone can start an album, and you can add your own photos to any album.
+
+- Open **Albums** to see every album, newest first. Open one to see its photos in the order they were taken.
+- Albums with more than 6 photos show as a single tile in the main feed, with the cover, the photo count and who contributed. Smaller albums show their photos as usual, with the album name under each.
+- **Add photos** on an album page opens the composer with that album already set.
+- To move a photo you posted, open it, choose **More**, then **Move to album**. You can also take it out of an album there.
+- Searching the gallery also matches album names.
+- **Slideshow** plays the album full screen, 5 seconds per photo. Press Space to pause, the arrow keys to step, and Esc to close.
+- **Download all** saves the album as one zip. It has the photos you can see, at full size. Very large albums download as smaller copies, and the file name says so. You can download 3 albums an hour. Use **Download** on a photo to get one original.
+- The album's creator and Core can rename it, change its cover, or delete it from the album menu. Deleting an album keeps its photos in the gallery. They can also remove anyone's photo from the album.
+- The main feed can show **This week in** a past year when an album from around this date exists.
+- Core sees how many photos in an album are hidden.
 
 ### Browse and search
 

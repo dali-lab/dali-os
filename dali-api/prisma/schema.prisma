@@ -396,6 +396,7 @@ model User {
 
   // ─── Community gallery ────────────────────────────────────────────────────
   galleryPosts     GalleryPost[]     @relation("GalleryPostAuthor")
+  galleryAlbums    GalleryAlbum[]    @relation("GalleryAlbumCreator")
   galleryHidden    GalleryPost[]     @relation("GalleryPostHider")
   galleryReactions GalleryReaction[]
   galleryComments  GalleryComment[]
@@ -1829,8 +1830,11 @@ model GalleryPost {
   takenAt    DateTime?
   // takenAt, else createdAt: what the feed sorts on.
   feedAt     DateTime  @default(now())
+  albumId    String?
 
   author    User              @relation("GalleryPostAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  album     GalleryAlbum?     @relation("GalleryAlbumPosts", fields: [albumId], references: [id], onDelete: SetNull)
+  coverOf   GalleryAlbum?     @relation("GalleryAlbumCover")
   hiddenBy  User?             @relation("GalleryPostHider", fields: [hiddenById], references: [id], onDelete: SetNull)
   reactions GalleryReaction[]
   comments  GalleryComment[]
@@ -1839,6 +1843,21 @@ model GalleryPost {
   @@index([createdAt])
   @@index([authorId, createdAt])
   @@index([feedAt])
+  @@index([albumId, feedAt])
+}
+
+model GalleryAlbum {
+  id          String   @id @default(cuid())
+  title       String   @db.VarChar(80)
+  createdById String?
+  coverPostId String?  @unique
+  createdAt   DateTime @default(now())
+
+  createdBy User?         @relation("GalleryAlbumCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  cover     GalleryPost?  @relation("GalleryAlbumCover", fields: [coverPostId], references: [id], onDelete: SetNull)
+  posts     GalleryPost[] @relation("GalleryAlbumPosts")
+
+  @@index([createdAt])
 }
 
 model GalleryReaction {
