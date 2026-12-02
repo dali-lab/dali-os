@@ -1,6 +1,6 @@
 import json
 
-from asr.pipeline import build_callback_body, build_error_callback, redact_request
+from inference.pipeline import build_callback_body, build_error_callback, redact_request
 
 
 def test_callback_body_shape():

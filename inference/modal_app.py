@@ -5,8 +5,8 @@ See specs/meeting-transcription.md ("dali-asr (Modal, T4)", "Security",
 
 Deploy per environment:
 
-    modal deploy asr/modal_app.py --env staging
-    modal deploy asr/modal_app.py --env prod
+    modal deploy inference/modal_app.py --env staging
+    modal deploy inference/modal_app.py --env prod
 
 Model choice: the spec's primary suggestion is `nemo_toolkit[asr]` for
 Parakeet. This app uses `onnx-asr` instead (see the image definition
@@ -17,7 +17,7 @@ fraction of nemo_toolkit's dependency and image-build weight.
 Pure logic (PCM assembly, request validation, response shaping, HMAC
 signing) lives in pipeline.py so it's unit-testable without a GPU,
 torch, or the Modal SDK. This module is the Modal wiring plus the
-actual model calls — asr/tests exercises pipeline.process_channel with
+actual model calls — inference/tests exercises pipeline.process_channel with
 fake transcribe/diarize callables instead of calling these for real.
 """
 
@@ -77,8 +77,8 @@ def _bake_model_weights():
 #   nemo_toolkit pulls in pytorch-lightning, hydra-core, omegaconf,
 #   sentencepiece, braceexpand, editdistance, lhotse, webdataset, and more —
 #   a large, fast-moving dependency tree that regularly breaks Docker builds
-#   and adds minutes to every image build. deploy-asr.yml runs `modal deploy`
-#   on every push to asr/**, so a heavy, fragile build directly slows and
+#   and adds minutes to every image build. deploy-inference.yml runs `modal deploy`
+#   on every push to inference/**, so a heavy, fragile build directly slows and
 #   risks every deploy. onnx-asr supports the same nvidia/parakeet-tdt-0.6b-v3
 #   checkpoint (exported to ONNX) with word-level timestamps, via
 #   onnxruntime-gpu instead of the NeMo/Lightning stack — torch is still
@@ -122,10 +122,10 @@ def _diarize_secret() -> str:
 
 # --- model calls (not unit-tested directly; GPU/weights required) ----------
 #
-# asr/tests mocks these out by injecting fake transcribe/diarize callables
+# inference/tests mocks these out by injecting fake transcribe/diarize callables
 # into pipeline.process_channel instead. The exact onnx-asr / pyannote call
 # shapes below should be confirmed against the installed package versions
-# (asr/bench.py is how the lead does that against a real deploy) before the
+# (inference/bench.py is how the lead does that against a real deploy) before the
 # first production recording.
 
 _asr_model = None

@@ -1,7 +1,7 @@
 import hashlib
 import hmac
 
-from asr.pipeline import check_bearer_token, sign_callback
+from inference.pipeline import check_bearer_token, sign_callback
 
 
 def test_signature_matches_independently_computed_reference():

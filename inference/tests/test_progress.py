@@ -1,7 +1,7 @@
 import threading
 import time
 
-from asr.pipeline import (
+from inference.pipeline import (
     CHUNK_SECONDS,
     Channel,
     Chunk,
@@ -12,7 +12,7 @@ from asr.pipeline import (
     process_channel,
     transcribe_windowed,
 )
-from asr.tests.fixtures import silence_pcm, sine_pcm
+from inference.tests.fixtures import silence_pcm, sine_pcm
 
 
 class Clock:

@@ -1,8 +1,8 @@
 """ASR windowing: long segments are split for Parakeet, whose ONNX export
 fails past ~400 s, and word times are offset back onto the segment clock."""
 
-from asr.pipeline import Channel, Chunk, Segment, process_channel, split_pcm_windows
-from asr.tests.fixtures import silence_pcm, sine_pcm
+from inference.pipeline import Channel, Chunk, Segment, process_channel, split_pcm_windows
+from inference.tests.fixtures import silence_pcm, sine_pcm
 
 
 def test_short_pcm_is_one_window():
@@ -35,7 +35,7 @@ def test_cut_lands_in_the_quiet_gap_before_the_target():
 
 
 def test_process_channel_offsets_words_by_window_start(monkeypatch):
-    import asr.pipeline as pipeline
+    import inference.pipeline as pipeline
 
     original = pipeline.split_pcm_windows
     monkeypatch.setattr(pipeline, "split_pcm_windows", lambda pcm: original(pcm, 10, 2))
