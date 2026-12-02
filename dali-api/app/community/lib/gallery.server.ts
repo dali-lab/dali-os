@@ -93,6 +93,7 @@ async function toTiles(rows: TileRow[], viewer: GalleryViewer) {
       kind: "post" as const,
       id: r.id,
       imageUrl: await galleryImageUrl(r.thumbKey ?? r.displayKey ?? r.imageKey),
+      displayUrl: await galleryImageUrl(r.displayKey ?? r.imageKey),
       width: r.width,
       height: r.height,
       color: r.color,

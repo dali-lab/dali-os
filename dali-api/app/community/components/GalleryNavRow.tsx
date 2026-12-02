@@ -11,11 +11,16 @@ import { GallerySearch, type GallerySearchResults } from "./GallerySearch";
 /** The gallery's one nav row: All · Mine (or a person), search, and Post. Same on the feed and a post page. */
 export function GalleryNavRow({
   mine = false,
+  albums = false,
+  postLabel = "Post",
   person = null,
   results = null,
   onPost,
 }: {
   mine?: boolean;
+  /** The Albums grid, or one album's page. */
+  albums?: boolean;
+  postLabel?: string;
   /** Set when the feed is filtered to one person's posts. */
   person?: GalleryPerson | null;
   results?: GallerySearchResults | null;
@@ -27,15 +32,22 @@ export function GalleryNavRow({
   return (
     <div className="flex flex-wrap items-center gap-3">
       <div className="flex items-center gap-2">
-        <Segmented<"all" | "mine">
-          value={mine && !person ? "mine" : "all"}
+        <Segmented<"all" | "albums" | "mine">
+          value={albums ? "albums" : mine && !person ? "mine" : "all"}
           onChange={(next) =>
-            navigate(galleryFeedHref(next === "mine" ? { mine: true, q } : { q }))
+            navigate(
+              next === "mine"
+                ? galleryFeedHref({ mine: true, q })
+                : next === "albums"
+                  ? galleryFeedHref({ view: "albums" })
+                  : galleryFeedHref({ q }),
+            )
           }
           ariaLabel="Show"
           size="md"
           options={[
             { value: "all", label: "All" },
+            { value: "albums", label: "Albums" },
             { value: "mine", label: "Mine" },
           ]}
         />
@@ -53,7 +65,7 @@ export function GalleryNavRow({
         )}
       </div>
       <GallerySearch mine={mine} results={results} />
-      <GalleryPostButton onClick={onPost} className="ml-auto" />
+      <GalleryPostButton onClick={onPost} label={postLabel} className="ml-auto" />
     </div>
   );
 }

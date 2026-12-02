@@ -396,3 +396,49 @@ export function albumZipName(title: string, source: ZipSource): string {
 }
 
 export type FeedView = "feed" | "albums";
+
+export type AlbumPerson = { id: string; name: string };
+
+/** "Ada", "Ada and Grace", or "Ada, Grace and 3 others". */
+export function albumContributorsLabel(contributors: AlbumPerson[], total: number): string {
+  const names = contributors.slice(0, total > 2 ? 2 : total).map((c) => c.name).filter(Boolean);
+  const rest = total - names.length;
+  if (names.length === 0) return "";
+  if (rest > 0) return `${names.join(", ")} and ${rest} ${rest === 1 ? "other" : "others"}`;
+  return names.length === 2 ? `${names[0]} and ${names[1]}` : names[0];
+}
+
+export const photoCount = (n: number) => `${n} ${n === 1 ? "photo" : "photos"}`;
+
+const ALBUM_DAY = { month: "short", day: "numeric", timeZone: "America/New_York" } as const;
+
+/** "Nov 17", with the year when it isn't the current one. */
+export function albumDateLabel(iso: string, now = new Date()): string {
+  const date = new Date(iso);
+  const year = (d: Date) => new Intl.DateTimeFormat("en-US", { year: "numeric", timeZone: "America/New_York" }).format(d);
+  const day = new Intl.DateTimeFormat("en-US", ALBUM_DAY).format(date);
+  return year(date) === year(now) ? day : `${day}, ${year(date)}`;
+}
+
+/** The album page's line under the title: "117 photos · 2 hidden · Nov 17 · Sean Hughes". */
+export function albumMetaLine(album: {
+  count: number;
+  hiddenCount: number;
+  date: string | null;
+  contributors: AlbumPerson[];
+  contributorCount: number;
+}): string {
+  return [
+    photoCount(album.count),
+    album.hiddenCount > 0 ? `${album.hiddenCount} hidden` : null,
+    album.date ? albumDateLabel(album.date) : null,
+    albumContributorsLabel(album.contributors, album.contributorCount) || null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+export type AlbumChoice = { id: string } | { title: string } | null;
+
+export const SLIDESHOW_INTERVAL_MS = 5000;
+export const SLIDESHOW_IDLE_MS = 2000;

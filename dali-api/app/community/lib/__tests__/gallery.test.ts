@@ -1,6 +1,10 @@
 import { afterEach, describe, it, expect, vi } from "vitest";
 import {
   GALLERY_CAPTION_MAX,
+  albumContributorsLabel,
+  albumDateLabel,
+  albumMetaLine,
+  photoCount,
   GALLERY_MAX_PHOTOS,
   galleryByline,
   galleryColumnCount,
@@ -383,5 +387,36 @@ describe("taken date picker", () => {
 
   it("clears the date when the picker is emptied", () => {
     expect(takenAtFromDate("", "2018-07-01T12:00:00.000Z")).toBeNull();
+  });
+});
+
+describe("album meta", () => {
+  const people = [
+    { id: "a", name: "Ada" },
+    { id: "b", name: "Grace" },
+  ];
+
+  it("names one, two, or two and a count of the rest", () => {
+    expect(albumContributorsLabel(people.slice(0, 1), 1)).toBe("Ada");
+    expect(albumContributorsLabel(people, 2)).toBe("Ada and Grace");
+    expect(albumContributorsLabel(people, 3)).toBe("Ada, Grace and 1 other");
+    expect(albumContributorsLabel(people, 5)).toBe("Ada, Grace and 3 others");
+    expect(albumContributorsLabel([], 0)).toBe("");
+  });
+
+  it("drops the year for the current one and adds it otherwise", () => {
+    const now = new Date("2026-12-02T12:00:00Z");
+    expect(albumDateLabel("2026-11-17T15:00:00Z", now)).toBe("Nov 17");
+    expect(albumDateLabel("2024-05-30T15:00:00Z", now)).toBe("May 30, 2024");
+  });
+
+  it("adds the hidden count only when there is one", () => {
+    const base = { count: 117, hiddenCount: 0, date: "2026-11-17T15:00:00Z", contributors: [people[0]], contributorCount: 1 };
+    expect(albumMetaLine(base)).toBe(`117 photos · ${albumDateLabel(base.date)} · Ada`);
+    expect(albumMetaLine({ ...base, hiddenCount: 2 })).toContain("117 photos · 2 hidden · ");
+  });
+
+  it("uses the singular for one photo", () => {
+    expect(photoCount(1)).toBe("1 photo");
   });
 });
