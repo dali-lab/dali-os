@@ -103,7 +103,7 @@ export function SessionMaterials({
           key={m.id}
           className="inline-flex items-center gap-1.5 rounded-full bg-os-container px-3 py-1"
         >
-          <a href={m.href} className="text-foreground hover:text-os-accent hover:underline">
+          <a href={m.href} className="text-foreground hover:text-[color:var(--area,var(--color-os-accent))] hover:underline">
             {m.title}
           </a>
           <button

@@ -248,6 +248,7 @@ export default [
     route("education/compliance", "education/routes/education.compliance.tsx"),
     // Browse-and-manage card list. Literal, so it must precede education/:offeringId.
     route("education/offerings", "education/routes/education.offerings.tsx"),
+    route("education/teaching", "education/routes/education.teaching.tsx"),
     route("education/manage/new", "education/routes/education.manage.new.tsx"),
     route("education/manage/assignments/:assignmentId", "education/routes/education.manage.assignments.$assignmentId.tsx"),
     route("education/manage/:offeringId", "education/routes/education.manage.$offeringId.tsx"),

@@ -249,7 +249,7 @@ export function SessionsTab({ data }: { data: ManageOfferingLoaderData }) {
                           <a
                             key={a.id}
                             href={`/education/manage/assignments/${a.id}`}
-                            className="text-foreground hover:text-os-accent hover:underline"
+                            className="text-foreground hover:text-[color:var(--area,var(--color-os-accent))] hover:underline"
                           >
                             {a.title}
                           </a>

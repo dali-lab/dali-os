@@ -23,7 +23,7 @@ describe("getOfferingJourney", () => {
       journey: {
         id: "j1",
         draft: { title: "Draft title" },
-        published: { title: "Live title" },
+        published: { title: "Live title", modules: [{ id: "a" }, { id: "b" }] },
         publicizedAt: null,
         domain: { code: "WEB", displayName: "Web" },
       },
@@ -35,6 +35,7 @@ describe("getOfferingJourney", () => {
       publicized: false,
       domainSlug: "web",
       domainName: "Web",
+      moduleCount: 2,
     });
   });
 

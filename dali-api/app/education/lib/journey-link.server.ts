@@ -14,6 +14,7 @@ export interface OfferingJourney {
   publicized: boolean;
   domainSlug: string;
   domainName: string;
+  moduleCount: number;
 }
 
 /** The journey paired with an offering, for its manage page and hub. */
@@ -34,6 +35,7 @@ export async function getOfferingJourney(offeringId: string): Promise<OfferingJo
   });
   const j = row?.journey;
   if (!j) return null;
+  const modules = ((j.published ?? j.draft) as { modules?: unknown[] } | null)?.modules;
   return {
     id: j.id,
     title: titleOf(j),
@@ -41,6 +43,7 @@ export async function getOfferingJourney(offeringId: string): Promise<OfferingJo
     publicized: j.publicizedAt !== null,
     domainSlug: j.domain.code.toLowerCase(),
     domainName: j.domain.displayName,
+    moduleCount: Array.isArray(modules) ? modules.length : 0,
   };
 }
 

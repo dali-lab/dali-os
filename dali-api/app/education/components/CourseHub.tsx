@@ -321,7 +321,7 @@ function ResourceCard({ r, basePath }: { r: TimelineResource; basePath: string }
       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-os-item bg-os-accent/10 text-os-accent">
         <Icon className="h-4 w-4" aria-hidden />
       </span>
-      <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground group-hover:text-os-accent">
+      <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground group-hover:text-[color:var(--area,var(--color-os-accent))]">
         {r.title}
       </span>
       {r.kind === "shared" && (
@@ -330,7 +330,7 @@ function ResourceCard({ r, basePath }: { r: TimelineResource; basePath: string }
         </span>
       )}
       <ChevronRight
-        className="h-4 w-4 shrink-0 text-os-grey/60 group-hover:text-os-accent"
+        className="h-4 w-4 shrink-0 text-os-grey/60 group-hover:text-[color:var(--area,var(--color-os-accent))]"
         aria-hidden
       />
     </>
@@ -815,7 +815,7 @@ function AssignmentRow({
       <span className="text-os-grey">Assignment:</span>
       <Link
         to={`${basePath}/assignments/${a.id}`}
-        className="font-medium text-foreground hover:text-os-accent"
+        className="font-medium text-foreground hover:text-[color:var(--area,var(--color-os-accent))]"
       >
         {a.title}
       </Link>
