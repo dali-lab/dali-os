@@ -196,7 +196,7 @@ function scriptedProbe(asked: QuestField): string {
     case "email":
       return "hmm I didn't catch an email in there, can you paste the address?";
     case "work":
-      return "haha gotcha — try something like 'designer at google', or tell me if you're between things!";
+      return "haha gotcha, try something like 'designer at google', or tell me if you're between things!";
     case "pastWork":
       return "haha gotcha, try something like 'design intern at etsy, 2023', or tell me if there wasn't one!";
     case "openTo":

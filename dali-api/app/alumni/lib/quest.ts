@@ -354,15 +354,13 @@ export const MONTH_NAMES = [
   "December",
 ] as const;
 
-export const BIRTHDAY_FALLBACK_YEAR = 2000;
 
 export function classYearChoices(now: Date = new Date()): number[] {
   const last = now.getUTCFullYear() + 1;
   return Array.from({ length: last - 1990 + 1 }, (_, i) => last - i);
 }
 
-export function birthdayFromParts(month: number, day: number, year?: number | null): string | null {
-  const y = year ?? BIRTHDAY_FALLBACK_YEAR;
+export function birthdayFromParts(month: number, day: number, y: number): string | null {
   if (![month, day, y].every(Number.isInteger) || y < 1900 || y > 2100) return null;
   const d = new Date(Date.UTC(y, month - 1, day));
   if (d.getUTCFullYear() !== y || d.getUTCMonth() !== month - 1 || d.getUTCDate() !== day) return null;

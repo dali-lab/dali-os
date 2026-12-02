@@ -826,14 +826,14 @@ describe("POST /api/alumni-game/quest", () => {
       expect(outbox().data[0].text).toBe("June 5 2001");
     });
 
-    it("saves a birthday without a year on a leap-safe placeholder year", async () => {
-      await choose("birthday", { month: 2, day: 29 });
-      expect(updateProfileFields).toHaveBeenCalledWith("u1", { birthday: "2000-02-29" }, { allowNetId: false });
+    it("rejects a birthday without a year", async () => {
+      expect((await choose("birthday", { month: 2, day: 29 })).status).toBe(400);
+      expect(updateProfileFields).not.toHaveBeenCalled();
     });
 
     it("rejects dates that do not exist", async () => {
-      expect((await choose("birthday", { month: 2, day: 30 })).status).toBe(400);
-      expect((await choose("birthday", { month: 13, day: 1 })).status).toBe(400);
+      expect((await choose("birthday", { month: 2, day: 30, year: 2001 })).status).toBe(400);
+      expect((await choose("birthday", { month: 13, day: 1, year: 2001 })).status).toBe(400);
       expect((await choose("birthday", { month: 6, day: 5, year: 1850 })).status).toBe(400);
       expect((await choose("birthday", { day: 5 })).status).toBe(400);
       expect(updateProfileFields).not.toHaveBeenCalled();

@@ -256,21 +256,16 @@ describe("QuestPhone reply UI", () => {
     ]);
   });
 
-  it("walks month, day and an optional year for the birthday", async () => {
+  it("walks month, day and year for the birthday, and waits for a full year", async () => {
     reply = () => okProfile();
     mount("birthday");
     await click("June");
     await click("5");
-    await click("No year");
-    expect(posts).toEqual([{ intent: "choose", field: "birthday", value: { month: 6, day: 5 } }]);
-  });
-
-  it("sends the birth year when one is typed", async () => {
-    reply = () => okProfile();
-    mount("birthday");
-    await click("June");
-    await click("5");
-    await type(container.querySelector('input[aria-label="Birth year, optional"]') as HTMLInputElement, "2001");
+    const yearInput = container.querySelector('input[aria-label="Birth year"]') as HTMLInputElement;
+    expect(buttons()).not.toContain("No year");
+    await type(yearInput, "200");
+    expect((container.querySelector('button[type="submit"]') as HTMLButtonElement).disabled).toBe(true);
+    await type(yearInput, "2001");
     await click("Send");
     expect(posts).toEqual([{ intent: "choose", field: "birthday", value: { month: 6, day: 5, year: 2001 } }]);
   });

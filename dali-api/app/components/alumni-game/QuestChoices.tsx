@@ -213,29 +213,24 @@ function BirthdayPicker({ busy, onDone }: { busy: boolean; onDone: (v: ChoiceVal
       </>
     );
   }
-  const send = (withYear: boolean) =>
-    onDone({ month, day, ...(withYear && year.trim() !== "" ? { year: Number(year) } : {}) });
   return (
     <form
       className="ag-phone-input"
       onSubmit={(e) => {
         e.preventDefault();
-        send(true);
+        onDone({ month, day, year: Number(year) });
       }}
     >
       <input
         value={year}
         onChange={(e) => setYear(e.target.value.replace(/\D/g, "").slice(0, 4))}
         inputMode="numeric"
-        placeholder="Year (optional)"
-        aria-label="Birth year, optional"
+        placeholder="Year"
+        aria-label="Birth year"
         autoFocus
       />
-      <button type="submit" disabled={busy || (year !== "" && year.length !== 4)}>
+      <button type="submit" disabled={busy || year.length !== 4}>
         Send
-      </button>
-      <button type="button" disabled={busy} onClick={() => send(false)}>
-        No year
       </button>
     </form>
   );

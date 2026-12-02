@@ -170,12 +170,11 @@ async function runChoice(
       return { label: choiceLabel(field, { items }), saved: "askMeAbout" };
     }
     case "birthday": {
-      const year = value.year === undefined || value.year === null ? null : Number(value.year);
-      const date = birthdayFromParts(Number(value.month), Number(value.day), year);
+      const date = birthdayFromParts(Number(value.month), Number(value.day), Number(value.year));
       if (!date) throw new BadRequestError("That isn't a real date.");
       await updateProfileFields(userId, { birthday: date }, { allowNetId: false });
       return {
-        label: choiceLabel(field, { month: value.month, day: value.day, year: year ?? undefined }),
+        label: choiceLabel(field, { month: value.month, day: value.day, year: value.year }),
         saved: "birthday",
       };
     }

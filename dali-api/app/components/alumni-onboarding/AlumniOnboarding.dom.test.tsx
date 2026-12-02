@@ -445,6 +445,11 @@ describe("roles missing on record", () => {
     expect((text.match(/Pick a role/g) ?? []).length).toBe(2);
   });
 
+  it("drops the no-roles line when every role is missing", () => {
+    mount({ ...data, step: "details", ...legacy, dali: { ...data.dali, rolesLine: "" } });
+    expect(container.textContent).not.toContain("No roles on record");
+  });
+
   it("saves a pick right away with the set-role intent and never blocks Continue", async () => {
     mount({ ...data, step: "details", ...legacy });
     const trigger = container.querySelector('[aria-label="Your role on Rauner Archive"]') as HTMLElement;

@@ -408,7 +408,7 @@ function DaliRecord({ data }: { data: OnboardingView }) {
         tileId="t9"
         label="Roles"
         labelWidth="w-[94px]"
-        value={dali.rolesLine || "No roles on record"}
+        value={dali.rolesLine || (data.legacyProjects.length > 0 ? "" : "No roles on record")}
         last={data.legacyProjects.length === 0}
       />
       {data.legacyProjects.length > 0 ? (

@@ -302,14 +302,15 @@ describe("choice fields", () => {
     expect(new Set(years).size).toBe(years.length);
   });
 
-  it("turns month, day and an optional year into a date, rejecting impossible ones", () => {
+  it("turns month, day and year into a date, rejecting impossible ones", () => {
     expect(birthdayFromParts(6, 5, 2001)).toBe("2001-06-05");
-    expect(birthdayFromParts(2, 29)).toBe("2000-02-29");
+    expect(birthdayFromParts(2, 29, 2000)).toBe("2000-02-29");
     expect(birthdayFromParts(2, 29, 2001)).toBeNull();
-    expect(birthdayFromParts(4, 31)).toBeNull();
-    expect(birthdayFromParts(0, 1)).toBeNull();
+    expect(birthdayFromParts(4, 31, 2001)).toBeNull();
+    expect(birthdayFromParts(0, 1, 2001)).toBeNull();
     expect(birthdayFromParts(6, 5, 1850)).toBeNull();
-    expect(birthdayFromParts(Number.NaN, 5)).toBeNull();
+    expect(birthdayFromParts(Number.NaN, 5, 2001)).toBeNull();
+    expect(birthdayFromParts(6, 5, Number.NaN)).toBeNull();
   });
 
   it("counts a confirmed None as answered for dietary restrictions", () => {
