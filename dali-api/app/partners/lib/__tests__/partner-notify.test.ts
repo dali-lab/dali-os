@@ -10,7 +10,7 @@ vi.mock("~/lib/roles", () => ({
 import { prisma } from "~/lib/db.server";
 import { notify } from "~/lib/notify.server";
 import { getAdminUserIdsFromEnv, getCoreAccessTermIds } from "~/lib/roles";
-import { partnerNotifyRecipients, notifyPartners } from "~/partners/lib/partner-notify.server";
+import { partnerNotifyRecipients, notifyPartners, notifyPartnerContact } from "~/partners/lib/partner-notify.server";
 
 const mockPrisma = prisma as unknown as Record<
   string,
@@ -83,5 +83,42 @@ describe("notifyPartners", () => {
     const result = await notifyPartners({ eventType: "partner.stale", title: "x" });
     expect(mockNotify).not.toHaveBeenCalled();
     expect(result).toEqual({ inApp: 0, emailed: 0, slackDmed: 0 });
+  });
+});
+
+describe("notifyPartnerContact", () => {
+  const base = { eventType: "partner.sow_shared" as const, title: "T", body: "B", link: "/partner/applications/a1" };
+
+  it("notifies the contact's account by userId", async () => {
+    await notifyPartnerContact({ ...base, contact: { userId: "u9" } });
+    expect(mockNotify).toHaveBeenCalledWith({
+      eventType: "partner.sow_shared",
+      message: { title: "T", body: "B", link: "/partner/applications/a1" },
+      recipients: [{ userId: "u9" }],
+    });
+    expect(mockPrisma.partnerContact.findUnique).not.toHaveBeenCalled();
+  });
+
+  it("looks the account up by lowercased email when no userId is given", async () => {
+    mockPrisma.partnerContact.findUnique.mockResolvedValue({ userId: "u3" });
+    await notifyPartnerContact({ ...base, contact: { email: "Ada@Acme.com" } });
+    expect(mockPrisma.partnerContact.findUnique).toHaveBeenCalledWith({
+      where: { email: "ada@acme.com" },
+      select: { userId: true },
+    });
+    expect(mockNotify).toHaveBeenCalledWith(expect.objectContaining({ recipients: [{ userId: "u3" }] }));
+  });
+
+  it("skips when the contact has no account", async () => {
+    mockPrisma.partnerContact.findUnique.mockResolvedValue({ userId: null });
+    const result = await notifyPartnerContact({ ...base, contact: { email: "ada@acme.com" } });
+    expect(mockNotify).not.toHaveBeenCalled();
+    expect(result).toEqual({ inApp: 0, emailed: 0, slackDmed: 0 });
+  });
+
+  it("skips when the contact is unknown", async () => {
+    mockPrisma.partnerContact.findUnique.mockResolvedValue(null);
+    await notifyPartnerContact({ ...base, contact: { email: "x@y.com" } });
+    expect(mockNotify).not.toHaveBeenCalled();
   });
 });

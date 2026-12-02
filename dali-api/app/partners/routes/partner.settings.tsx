@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useFetcher, useLoaderData } from "react-router";
-import { MoreHorizontal } from "lucide-react";
+import { Home, MoreHorizontal } from "lucide-react";
 import type { Route } from "./+types/partner.settings";
 import { prisma } from "~/lib/db.server";
 import { logAuditEvent } from "~/lib/audit";
@@ -32,6 +32,13 @@ import {
 
 export const meta: Route.MetaFunction = () => [{ title: "Settings · DALI OS" }];
 
+export const handle = {
+  breadcrumbTrail: () => [
+    { label: "Home", to: "/partner", icon: <Home className="h-3.5 w-3.5" /> },
+    { label: "Settings" },
+  ],
+};
+
 type ActionResult = { ok: true; intent: string } | { ok: false; error: string };
 
 const REPLY_EVENT = "collab.comment_reply";
@@ -50,6 +57,12 @@ export async function loader({ request }: Route.LoaderArgs) {
   ]);
   const [contactFirst = "", ...contactRest] = ctx.contact.name.split(" ");
   const dateZone = user?.timeZone ?? "America/New_York";
+
+  const consentRows = await prisma.partnerOrg.findMany({
+    where: { id: { in: ctx.memberships.map((m) => m.orgId) } },
+    select: { id: true, showcaseConsent: true },
+  });
+  const consentByOrg = new Map(consentRows.map((r) => [r.id, r.showcaseConsent]));
 
   const orgs = await Promise.all(
     ctx.memberships
@@ -71,6 +84,7 @@ export async function loader({ request }: Route.LoaderArgs) {
           logoUrl: m.org.logoUrl,
           logoPreviewUrl,
           primaryContactId: m.org.primaryContactId,
+          showcaseConsent: consentByOrg.get(m.orgId) ?? false,
           myMembershipId: m.id,
           myRole: m.role,
           members,
@@ -182,7 +196,12 @@ export async function action({ request }: Route.ActionArgs): Promise<ActionResul
     await prisma.$transaction([
       prisma.partnerOrg.update({
         where: { id: org.id },
-        data: { name, website: website.url, logoUrl: text(form, "logoUrl") || null },
+        data: {
+          name,
+          website: website.url,
+          logoUrl: text(form, "logoUrl") || null,
+          showcaseConsent: form.get("showcaseConsent") === "on",
+        },
       }),
       prisma.partnerMembership.update({
         where: { id: membership.id },
@@ -359,6 +378,12 @@ function OrganizationSection({ org, userId }: { org: OrgData; userId: string }) 
           initialKey={org.logoUrl}
           initialPreviewUrl={org.logoPreviewUrl}
           readOnly={false}
+        />
+        <Toggle
+          tone="os"
+          name="showcaseConsent"
+          defaultChecked={org.showcaseConsent}
+          label={`The lab can name ${org.name} and show its projects on the DALI website`}
         />
         <FormError error={error} />
         <Button type="submit" disabled={busy} className="self-start">

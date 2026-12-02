@@ -244,6 +244,7 @@ const details: ProjectActionHandler = async ({ projectId, core, form }) => {
       repoUrls: linesToList(text("repoUrls")),
       figmaUrls: linesToList(text("figmaUrls")),
       deploymentUrl: text("deploymentUrl"),
+      deploymentUrlPartnerVisible: form.get("deploymentUrlPartnerVisible") === "on",
       termCount: Number(text("termCount")),
       githubTeamSlug: text("githubTeamSlug"),
       slackChannelName: text("slackChannelName"),

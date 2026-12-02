@@ -8054,6 +8054,10 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
         "type": "string",
         "description": "Live deployment URL. Pass an empty string to clear."
       },
+      "deploymentUrlPartnerVisible": {
+        "type": "boolean",
+        "description": "When true, partners linked to the project can open the deployment URL from the partner portal."
+      },
       "termCount": {
         "type": "integer",
         "minimum": 1,

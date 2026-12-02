@@ -4209,6 +4209,8 @@ model Project {
   // Single link, shown on the project detail page next to the repos. Null
   // until a lead sets it.
   deploymentUrl String?
+  // Partners on this project can open the deployment link from the portal.
+  deploymentUrlPartnerVisible Boolean @default(false)
 
   // GitHub team slug for this project's org team, persistent across terms.
   // Set on the project detail page. When present, the staffing "Set up GitHub
@@ -6743,7 +6745,7 @@ model PartnerOrg {
   tags                String[]        @default([])
   notes               String?
   // The partner agreed to be named on the public showcase.
-  showcaseConsent     Boolean         @default(false)
+  showcaseConsent     Boolean         @default(true)
   // Loose ref to PartnerContact.id: who introduced this org.
   referredByContactId String?
 
@@ -7294,6 +7296,10 @@ model PartnerApplication {
   legalEntityAddress String?
   paymentSchedule    String?
   sowState           PartnerSowState          @default(Draft)
+  // Set when someone approves the statement of work; the hash is of the SOW doc state at that moment.
+  sowApprovedAt        DateTime?
+  sowApprovedByUserId  String?
+  sowApprovedStateHash String?
   // Loose ref to SigningBinding.id (scopeKey `partner-app:<id>`); the partner
   // contract once sent. No relation: the signing engine stays partner-agnostic.
   contractBindingId  String?                  @unique
