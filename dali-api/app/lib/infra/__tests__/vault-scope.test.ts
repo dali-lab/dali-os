@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   collectionLabel,
+  isOrgManager,
+  pickableVaultGroups,
   projectVault,
   syncedEmails,
   vaultGroupExternalId,
+  vaultForViewer,
   vaultGroupOptions,
   type RosterPerson,
 } from "../vault-scope";
@@ -85,7 +88,13 @@ describe("syncedEmails", () => {
   });
 
   it("drops people explicitly removed, case-insensitively", () => {
-    expect(syncedEmails(v, ["Alan@Example.edu"])).not.toContain("alan@example.edu");
+    expect(syncedEmails(v, { remove: ["Alan@Example.edu"] })).not.toContain("alan@example.edu");
+  });
+
+  it("adds nobody when addMissing is off", () => {
+    expect(syncedEmails(v, { remove: ["alan@example.edu"], addMissing: false }).sort()).toEqual(
+      ["ada@example.edu", "grace@example.edu"],
+    );
   });
 
   it("never drops a not-staffed member on its own", () => {
@@ -103,11 +112,52 @@ describe("labels and ids", () => {
     expect(vaultGroupExternalId("p1")).toBe("dali-project:p1");
   });
 
-  it("offers every group", () => {
-    expect(vaultGroupOptions(inv)).toEqual([
-      { id: "g1", name: "Ultrasound" },
-      { id: "g2", name: "Other" },
+  it("offers every group, marking which project links each", () => {
+    expect(vaultGroupOptions(inv, [{ projectId: "p2", vaultwardenGroupId: "g2" }, { projectId: "p3", vaultwardenGroupId: null }])).toEqual([
+      { id: "g1", name: "Ultrasound", linkedProjectId: null },
+      { id: "g2", name: "Other", linkedProjectId: "p2" },
     ]);
     expect(vaultGroupOptions(null)).toEqual([]);
+  });
+});
+
+describe("pickableVaultGroups", () => {
+  const groups = [
+    { id: "g1", name: "Free", linkedProjectId: null },
+    { id: "g2", name: "Theirs", linkedProjectId: "p2" },
+    { id: "g3", name: "Ours", linkedProjectId: "p1" },
+  ];
+
+  it("hides groups another project links but keeps the current one", () => {
+    expect(pickableVaultGroups(groups, "g3").map((g) => g.id)).toEqual(["g1", "g3"]);
+    expect(pickableVaultGroups(groups, null).map((g) => g.id)).toEqual(["g1"]);
+  });
+});
+
+describe("vaultForViewer", () => {
+  const v = projectVault(inv, "g1", roster)!;
+
+  it("passes the full view through for editors", () => {
+    expect(vaultForViewer(v, true)).toBe(v);
+  });
+
+  it("gives other viewers counts with no emails, statuses, or 2FA", () => {
+    const out = vaultForViewer(v, false)!;
+    expect(out.members).toEqual([]);
+    expect(out.missing).toEqual([]);
+    expect(out.noEmail).toEqual([]);
+    expect(out.hidden).toEqual({ members: 3, notStaffed: 1, missing: 1, noEmail: 1 });
+    expect(JSON.stringify(out)).not.toContain("@example.edu");
+    expect(out.awaitingConfirm).toBe(v.awaitingConfirm);
+  });
+
+  it("stays null without a vault", () => {
+    expect(vaultForViewer(null, false)).toBeNull();
+  });
+});
+
+describe("isOrgManager", () => {
+  it("is true for owners and admins only", () => {
+    expect([0, 1, 2, 3].map((type) => isOrgManager({ type }))).toEqual([true, true, false, false]);
   });
 });

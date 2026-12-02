@@ -14,6 +14,8 @@
 // Responses never carry secrets we keep; item contents are encrypted and only
 // ids are read.
 
+import { getEnv } from "~/lib/env.server";
+import { logError } from "~/lib/log.server";
 import type { VaultCollection, VaultGroup, VaultInventory, VaultMember, VaultMemberStatus } from "./types";
 
 export class VaultwardenError extends Error {
@@ -27,20 +29,20 @@ export class VaultwardenError extends Error {
 }
 
 export function vaultwardenConfigured(): boolean {
-  const e = process.env;
+  const e = getEnv();
   return !!(e.VAULTWARDEN_URL && e.VAULTWARDEN_ORG_ID && e.VAULTWARDEN_CLIENT_ID && e.VAULTWARDEN_CLIENT_SECRET);
 }
 
 export function vaultwardenSyncConfigured(): boolean {
-  return vaultwardenConfigured() && !!(process.env.VAULTWARDEN_ORG_CLIENT_ID && process.env.VAULTWARDEN_ORG_CLIENT_SECRET);
+  return vaultwardenConfigured() && !!(getEnv().VAULTWARDEN_ORG_CLIENT_ID && getEnv().VAULTWARDEN_ORG_CLIENT_SECRET);
 }
 
 export function vaultwardenUrl(): string {
-  return (process.env.VAULTWARDEN_URL ?? "").replace(/\/+$/, "");
+  return (getEnv().VAULTWARDEN_URL ?? "").replace(/\/+$/, "");
 }
 
 export function vaultwardenOrgId(): string {
-  const id = process.env.VAULTWARDEN_ORG_ID;
+  const id = getEnv().VAULTWARDEN_ORG_ID;
   if (!id) throw new VaultwardenError("VAULTWARDEN_ORG_ID is not set");
   return id;
 }
@@ -56,7 +58,7 @@ type Scope = "api" | "api.organization";
 const tokens = new Map<Scope, { token: string; expiresAt: number }>();
 
 function credentials(scope: Scope): { id: string; secret: string } {
-  const e = process.env;
+  const e = getEnv();
   const id = scope === "api" ? e.VAULTWARDEN_CLIENT_ID : e.VAULTWARDEN_ORG_CLIENT_ID;
   const secret = scope === "api" ? e.VAULTWARDEN_CLIENT_SECRET : e.VAULTWARDEN_ORG_CLIENT_SECRET;
   if (!id || !secret) throw new VaultwardenError(`Vaultwarden ${scope} credentials are not set`);
@@ -172,11 +174,13 @@ async function itemCollections(): Promise<Map<string, string[]>> {
 const USE_EVENTS = new Set([1107, 1108, 1109, 1110, 1111, 1112, 1113, 1114, 1117]);
 const MAX_EVENT_PAGES = 40;
 
-/** Item views and copies per item since `from`, or null when org events are off. */
-async function recentItemUses(from: Date, to: Date): Promise<Map<string, number> | null> {
+export function vaultwardenEventsEnabled(): boolean {
+  return ["1", "true"].includes((getEnv().VAULTWARDEN_EVENTS_ENABLED ?? "").toLowerCase());
+}
+
+async function recentItemUses(from: Date, to: Date): Promise<Map<string, number>> {
   const counts = new Map<string, number>();
   let end = to.toISOString();
-  let sawAny = false;
   for (let page = 0; page < MAX_EVENT_PAGES; page++) {
     const qs = `start=${encodeURIComponent(from.toISOString())}&end=${encodeURIComponent(end)}`;
     const res = await vwFetch<List<{ type?: number; cipherId?: string | null }>>(
@@ -184,15 +188,13 @@ async function recentItemUses(from: Date, to: Date): Promise<Map<string, number>
       "GET",
       `/organizations/${vaultwardenOrgId()}/events?${qs}`,
     );
-    const events = res.data ?? [];
-    if (events.length) sawAny = true;
-    for (const e of events) {
+    for (const e of res.data ?? []) {
       if (e.cipherId && e.type != null && USE_EVENTS.has(e.type)) counts.set(e.cipherId, (counts.get(e.cipherId) ?? 0) + 1);
     }
     if (!res.continuationToken) break;
     end = res.continuationToken;
   }
-  return sawAny ? counts : null;
+  return counts;
 }
 
 export async function getVaultInventory(now = new Date()): Promise<VaultInventory> {
@@ -202,7 +204,12 @@ export async function getVaultInventory(now = new Date()): Promise<VaultInventor
     listCollections(),
     itemCollections(),
   ]);
-  const uses = await recentItemUses(new Date(now.getTime() - 30 * 86_400_000), now).catch(() => null);
+  const uses = vaultwardenEventsEnabled()
+    ? await recentItemUses(new Date(now.getTime() - 30 * 86_400_000), now).catch((err) => {
+        logError("infra.vault.events", err);
+        return null;
+      })
+    : null;
   return { orgId: vaultwardenOrgId(), members, groups, collections: collectionStats(collections, items, uses) };
 }
 
@@ -253,15 +260,49 @@ export async function findGroupByExternalId(externalId: string): Promise<{ id: s
   return g ? { id: g.id, name: g.name } : null;
 }
 
-/** Replace which collections a group can open, keeping its name and members. */
-export async function setGroupCollections(group: VaultGroup, collectionIds: string[]): Promise<void> {
-  await vwFetch<void>("api", "PUT", `/organizations/${vaultwardenOrgId()}/groups/${group.id}`, {
-    name: group.name,
-    externalId: group.externalId,
-    accessAll: false,
-    collections: collectionIds.map((id) => ({ id, readOnly: false, hidePasswords: false, manage: false })),
-    users: group.memberIds,
+type GroupCollectionAccess = { id: string; readOnly: boolean; hidePasswords: boolean; manage: boolean };
+
+async function putGroup(groupId: string, change: { externalId?: string; collectionIds?: string[] }): Promise<void> {
+  const org = vaultwardenOrgId();
+  const [details, users] = await Promise.all([
+    vwFetch<{
+      name: string;
+      externalId?: string | null;
+      accessAll?: boolean;
+      collections?: Partial<GroupCollectionAccess>[];
+    }>("api", "GET", `/organizations/${org}/groups/${groupId}/details`),
+    vwFetch<(string | { id: string })[]>("api", "GET", `/organizations/${org}/groups/${groupId}/users`),
+  ]);
+  const existing = new Map(
+    (details.collections ?? []).flatMap((c) =>
+      c.id
+        ? [
+            [
+              c.id,
+              { id: c.id, readOnly: c.readOnly === true, hidePasswords: c.hidePasswords === true, manage: c.manage === true },
+            ] as const,
+          ]
+        : [],
+    ),
+  );
+  const collections = (change.collectionIds ?? [...existing.keys()]).map(
+    (id) => existing.get(id) ?? { id, readOnly: false, hidePasswords: false, manage: false },
+  );
+  await vwFetch<void>("api", "PUT", `/organizations/${org}/groups/${groupId}`, {
+    name: details.name,
+    externalId: change.externalId ?? details.externalId ?? null,
+    accessAll: details.accessAll === true,
+    collections,
+    users: (users ?? []).map((u) => (typeof u === "string" ? u : u.id)),
   });
+}
+
+export async function setGroupCollections(groupId: string, collectionIds: string[]): Promise<void> {
+  await putGroup(groupId, { collectionIds });
+}
+
+export async function setGroupExternalId(groupId: string, externalId: string): Promise<void> {
+  await putGroup(groupId, { externalId });
 }
 
 export type VaultMemberAction = "revoke" | "restore" | "reinvite";

@@ -70,8 +70,8 @@ const pi: ProjectActionHandler = async ({ request, projectId, core, form }) => {
   return back(projectId);
 };
 
-const infraConfig: ProjectActionHandler = ({ request, projectId, userId, form }) =>
-  saveInfraConfig({ userId, projectId, form, request });
+const infraConfig: ProjectActionHandler = ({ request, projectId, userId, core, form }) =>
+  saveInfraConfig({ userId, projectId, form, request, canLinkVault: core });
 
 const PARTNER_INTENTS = ["partner-link", "partner-end", "partner-unlink"];
 

@@ -6,11 +6,15 @@ import {
   listMembers,
   memberAction,
   setGroupCollections,
+  setGroupExternalId,
   syncGroup,
   vaultOrgUrl,
   vaultwardenConfigured,
   vaultwardenSyncConfigured,
 } from "../vaultwarden.server";
+
+const { logError } = vi.hoisted(() => ({ logError: vi.fn() }));
+vi.mock("~/lib/log.server", () => ({ logError }));
 
 const fetchMock = vi.fn();
 const ENV = {
@@ -133,19 +137,56 @@ describe("syncGroup", () => {
   });
 });
 
-describe("setGroupCollections", () => {
-  it("replaces collections while keeping the group's name, external id, and members", async () => {
-    serve(() => new Response(null, { status: 200 }));
-    await setGroupCollections({ id: "g1", name: "U", externalId: "dali-project:p1", memberIds: ["m1"], collectionIds: [] }, ["c1"]);
-    const call = apiCalls()[0];
-    expect(call.init.method).toBe("PUT");
+describe("group updates", () => {
+  function group(details: unknown, users: unknown = ["m1", "m2"]) {
+    serve((url, init) => {
+      if (init.method === "PUT") return new Response(null, { status: 200 });
+      if (url.pathname.endsWith("/groups/g1/details")) return json(details);
+      if (url.pathname.endsWith("/groups/g1/users")) return json(users);
+      return new Response("not found", { status: 404 });
+    });
+  }
+  const put = () => {
+    const call = apiCalls().find((c) => c.init.method === "PUT")!;
     expect(call.url.pathname).toBe("/api/organizations/org-1/groups/g1");
-    expect(JSON.parse(String(call.init.body))).toEqual({
+    return JSON.parse(String(call.init.body));
+  };
+  const details = {
+    name: "U",
+    externalId: "dali-project:p1",
+    accessAll: false,
+    collections: [
+      { id: "c1", readOnly: true, hidePasswords: true, manage: false },
+      { id: "c2", readOnly: false, hidePasswords: false, manage: true },
+    ],
+  };
+
+  it("keeps each kept collection's permissions and grants new ones full access", async () => {
+    group(details);
+    await setGroupCollections("g1", ["c1", "c3"]);
+    expect(put().collections).toEqual([
+      { id: "c1", readOnly: true, hidePasswords: true, manage: false },
+      { id: "c3", readOnly: false, hidePasswords: false, manage: false },
+    ]);
+  });
+
+  it("sends the members read just before the update, not a cached list", async () => {
+    group(details, ["m1", "m2", "m3"]);
+    await setGroupCollections("g1", ["c1"]);
+    expect(put()).toMatchObject({ name: "U", externalId: "dali-project:p1", accessAll: false, users: ["m1", "m2", "m3"] });
+    const reads = apiCalls().filter((c) => c.init.method === "GET").map((c) => c.url.pathname);
+    expect(reads).toEqual(expect.arrayContaining(["/api/organizations/org-1/groups/g1/users"]));
+  });
+
+  it("stamps an external id without touching collections, members, or access-all", async () => {
+    group({ ...details, externalId: null, accessAll: true });
+    await setGroupExternalId("g1", "dali-project:p1");
+    expect(put()).toEqual({
       name: "U",
       externalId: "dali-project:p1",
-      accessAll: false,
-      collections: [{ id: "c1", readOnly: false, hidePasswords: false, manage: false }],
-      users: ["m1"],
+      accessAll: true,
+      collections: details.collections,
+      users: ["m1", "m2"],
     });
   });
 });
@@ -184,6 +225,13 @@ describe("collectionStats", () => {
 });
 
 describe("getVaultInventory", () => {
+  beforeEach(() => {
+    process.env.VAULTWARDEN_EVENTS_ENABLED = "true";
+  });
+  afterEach(() => {
+    delete process.env.VAULTWARDEN_EVENTS_ENABLED;
+  });
+
   function org(events: (url: URL) => Response) {
     serve((url) => {
       const p = url.pathname;
@@ -216,13 +264,21 @@ describe("getVaultInventory", () => {
     expect(inv.collections[0].recentUses).toBe(2);
   });
 
-  it("treats an empty event log as events off", async () => {
+  it("counts zero uses when events are on but nothing happened", async () => {
     org(() => json({ data: [] }));
-    expect((await getVaultInventory()).collections[0].recentUses).toBeNull();
+    expect((await getVaultInventory()).collections[0].recentUses).toBe(0);
   });
 
-  it("still returns the inventory when events fail", async () => {
+  it("skips the event log and reports events off when VAULTWARDEN_EVENTS_ENABLED isn't set", async () => {
+    delete process.env.VAULTWARDEN_EVENTS_ENABLED;
+    org(() => json({ data: [{ type: 1107, cipherId: "i1" }] }));
+    expect((await getVaultInventory()).collections[0].recentUses).toBeNull();
+    expect(apiCalls().some((c) => c.url.pathname.endsWith("/events"))).toBe(false);
+  });
+
+  it("still returns the inventory when events fail, and logs it", async () => {
     org(() => new Response("", { status: 500 }));
     expect((await getVaultInventory()).collections[0].recentUses).toBeNull();
+    expect(logError).toHaveBeenCalledWith("infra.vault.events", expect.any(Error));
   });
 });

@@ -35,6 +35,11 @@ describe("audienceAllows", () => {
     expect(audienceAllows("list_partner_orgs", roles({ isCore: true }))).toBe(true);
   });
 
+  it("lists infrastructure only for Core", () => {
+    expect(audienceAllows("list_infrastructure", roles())).toBe(false);
+    expect(audienceAllows("list_infrastructure", roles({ isCore: true }))).toBe(true);
+  });
+
   it("hides a Core tool from a domain lead who isn't Core", () => {
     expect(audienceAllows("list_domains", roles({ isDomainLead: true }))).toBe(false);
   });

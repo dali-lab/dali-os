@@ -9,7 +9,7 @@ import { Combobox, MultiSelect, Select } from "~/components/ui/floating";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import { keepLinkedInOrg, orgResourceOptions, type KnownOrg } from "~/lib/infra/infra-scope";
-import { NEW_VAULT_GROUP } from "~/lib/infra/vault-scope";
+import { NEW_VAULT_GROUP, pickableVaultGroups, type VaultGroupOption } from "~/lib/infra/vault-scope";
 
 export type InfraConfigValues = {
   flyOrgSlug: string | null;
@@ -39,7 +39,7 @@ export function InfraConfigFields({
   knownOrgs,
 }: {
   config: InfraConfigValues;
-  knownOrgs: { fly: KnownOrg[]; neon: KnownOrg[]; vaultGroups?: { id: string; name: string }[] | null };
+  knownOrgs: { fly: KnownOrg[]; neon: KnownOrg[]; vaultGroups?: VaultGroupOption[] | null };
 }) {
   const { fieldLabel } = useOsChrome();
   const [flyOrg, setFlyOrg] = useState(config.flyOrgSlug ?? "");
@@ -93,7 +93,7 @@ export function InfraConfigFields({
             options={[
               { value: "", label: "None" },
               ...(config.vaultwardenGroupId ? [] : [{ value: NEW_VAULT_GROUP, label: "Create a group for this project" }]),
-              ...knownOrgs.vaultGroups.map((g) => ({ value: g.id, label: g.name })),
+              ...pickableVaultGroups(knownOrgs.vaultGroups, config.vaultwardenGroupId).map((g) => ({ value: g.id, label: g.name })),
             ]}
           />
         </label>

@@ -1,12 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("~/lib/db.server", () => ({ prisma: {} }));
+const { prismaMock } = vi.hoisted(() => ({
+  prismaMock: { project: { findMany: vi.fn() }, infraSnapshot: { findMany: vi.fn() } },
+}));
+vi.mock("~/lib/db.server", () => ({ prisma: prismaMock }));
 vi.mock("../vaultwarden.server", () => ({
   vaultwardenConfigured: () => process.env.TEST_VW === "1",
   vaultOrgUrl: () => "https://vault.example.edu/#/organizations/org",
 }));
 
-import { buildProjectFleet, buildUnlinkedFleet, unlinkedVaultGroups } from "../dashboard.server";
+import { buildProjectFleet, buildUnlinkedFleet, listKnownOrgs, unlinkedVaultGroups } from "../dashboard.server";
 import type { VaultInventory } from "../types";
 import type { InfraProjectInfo } from "../project-infra.server";
 import type { NeonInventory } from "../types";
@@ -222,5 +225,34 @@ describe("unlinkedVaultGroups", () => {
 
   it("is empty before the first sweep", () => {
     expect(unlinkedVaultGroups(null, [])).toEqual([]);
+  });
+});
+
+describe("listKnownOrgs vault groups", () => {
+  const row = (id: string, vaultwardenGroupId: string | null) => ({
+    id,
+    name: id,
+    flyOrgSlug: null,
+    flyAppNames: [],
+    neonOrgId: null,
+    neonProjectIds: [],
+    vaultwardenGroupId,
+    flyReadTokenEnc: null,
+    flyWriteTokenEnc: null,
+    infraEnabled: true,
+  });
+
+  it("marks which project links each group", async () => {
+    process.env.TEST_VW = "1";
+    prismaMock.project.findMany.mockResolvedValue([row("p2", "g1")]);
+    prismaMock.infraSnapshot.findMany.mockResolvedValue([
+      { projectId: "vaultwarden-org", provider: "vaultwarden", payload: vaultInv, fetchedAt: new Date() },
+    ]);
+    const orgs = await listKnownOrgs();
+    delete process.env.TEST_VW;
+    expect(orgs.vaultGroups).toEqual([
+      { id: "g1", name: "Work Health", linkedProjectId: "p2" },
+      { id: "g2", name: "Lonely", linkedProjectId: null },
+    ]);
   });
 });

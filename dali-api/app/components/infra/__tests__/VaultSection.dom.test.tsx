@@ -116,4 +116,33 @@ describe("VaultSection", () => {
     render({ busy: false, sync: vi.fn(), remove: vi.fn(), member: vi.fn() }, { ...vault, missing: [] });
     expect(button("Add 0 staffed people").disabled).toBe(true);
   });
+
+  it("offers no revoke, restore, or re-invite on org owners and admins", () => {
+    const actions = { busy: false, sync: vi.fn(), remove: vi.fn(), member: vi.fn() };
+    render(actions, {
+      ...vault,
+      members: [
+        { id: "o1", email: "owner@example.edu", name: null, status: 0, type: 0, twoFactorEnabled: true, staffed: true },
+        { id: "a1", email: "admin@example.edu", name: null, status: -1, type: 1, twoFactorEnabled: true, staffed: true },
+      ],
+    });
+    for (const row of ["owner@", "admin@"]) {
+      for (const label of ["Revoke", "Restore", "Re-invite"]) expect(button(label, row)).toBeUndefined();
+      expect(button("Remove", row)).toBeDefined();
+    }
+  });
+
+  it("shows counts only when the viewer can't see members", () => {
+    render(undefined, {
+      ...vault,
+      members: [],
+      missing: [],
+      noEmail: [],
+      hidden: { members: 3, notStaffed: 1, missing: 1, noEmail: 1 },
+    });
+    expect(text()).toContain("3 members · 1 not staffed · 1 staffed person not in the group · 1 waiting to be confirmed");
+    expect(container.querySelector("table tbody tr td")?.textContent).not.toContain("@");
+    expect(text()).not.toContain("Nobody is in this group yet");
+    expect(text()).not.toContain("2FA");
+  });
 });

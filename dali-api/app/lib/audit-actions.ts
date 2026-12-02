@@ -311,6 +311,7 @@ export const AUDIT_ACTIONS = [
   "infra.neon.project.create",
   "infra.fly.app.create",
   "infra.vault.sync",
+  "infra.vault.remove",
   "infra.vault.member",
   "infra.vault.collections",
   "infra.neon.destroy",

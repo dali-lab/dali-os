@@ -32,6 +32,7 @@ import { ensureProjectGroup } from "~/lib/groups.server";
 import { setTermPi } from "~/partners/lib/partner-renewals.server";
 import { linkProjectPartner } from "~/partners/lib/partner-access";
 import { replaceProjectTerms } from "../project-terms.server";
+import { saveInfraConfig } from "~/lib/infra/config-save.server";
 import { runProjectDetailAction } from "../project-detail-actions.server";
 
 const prisma = realPrisma as unknown as Record<string, Record<string, ReturnType<typeof vi.fn>>> & {
@@ -114,6 +115,17 @@ describe("pi", () => {
     expect(await run({ intent: "pi", termId: "t1" }, true)).toEqual({
       error: "That project is not active in that term.",
     });
+  });
+});
+
+describe("infra-config intent", () => {
+  it.each([
+    [true, true],
+    [false, false],
+  ])("lets only Core link a Vaultwarden group (core %s)", async (core, canLinkVault) => {
+    vi.mocked(saveInfraConfig).mockResolvedValue({ ok: true });
+    await run({ intent: "infra-config", vaultwardenGroupId: "g1" }, core);
+    expect(vi.mocked(saveInfraConfig).mock.calls[0][0]).toMatchObject({ projectId: "p1", userId: "u1", canLinkVault });
   });
 });
 

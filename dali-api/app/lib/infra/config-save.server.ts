@@ -1,6 +1,3 @@
-// The one save path for a project's infra config, shared by the project hub's
-// Infrastructure section and the Admin console. Callers check permission.
-
 import { prisma } from "~/lib/db.server";
 import { logAuditEvent } from "~/lib/audit";
 import { refreshProjectInfra } from "~/jobs/infra-snapshot.server";
@@ -13,8 +10,17 @@ export async function saveInfraConfig(opts: {
   projectId: string;
   form: FormData;
   request: Request;
+  canLinkVault: boolean;
 }): Promise<{ ok: true } | { ok: false; error: string }> {
   const typed = buildInfraConfigUpdate(infraConfigFromForm(opts.form));
+  if (!opts.canLinkVault) delete typed.vaultwardenGroupId;
+  if (typed.vaultwardenGroupId && typed.vaultwardenGroupId !== NEW_VAULT_GROUP) {
+    const taken = await prisma.project.findFirst({
+      where: { vaultwardenGroupId: typed.vaultwardenGroupId, id: { not: opts.projectId } },
+      select: { name: true },
+    });
+    if (taken) return { ok: false, error: `That Vaultwarden group is already linked to ${taken.name}.` };
+  }
   const wantsNewGroup = typed.vaultwardenGroupId === NEW_VAULT_GROUP;
   if (wantsNewGroup) delete typed.vaultwardenGroupId;
   const data = await inheritFlyTokens(opts.projectId, typed);

@@ -46,6 +46,7 @@ import {
   VAULT_ORG_SNAPSHOT,
   type ProjectVault,
   type RosterPerson,
+  type VaultGroupOption,
 } from "./vault-scope";
 import { latestVaultInventory, loadVaultRosters } from "./vault-read.server";
 import { vaultOrgUrl, vaultwardenConfigured } from "./vaultwarden.server";
@@ -190,14 +191,19 @@ function latestByProviderKey(snapshots: Snapshot[]): {
 export type KnownOrgs = {
   fly: KnownOrg[];
   neon: KnownOrg[];
-  /** Groups in the Vaultwarden org; null when Vaultwarden isn't configured. */
-  vaultGroups: { id: string; name: string }[] | null;
+  /** Null when Vaultwarden isn't configured. */
+  vaultGroups: VaultGroupOption[] | null;
   /** Collections in the Vaultwarden org, labeled by external id or short id. */
   vaultCollections: { id: string; name: string }[];
 };
 
 function knownOrgsFrom(
-  projects: { flyOrgSlug: string | null; neonOrgId: string | null }[],
+  projects: {
+    projectId: string;
+    flyOrgSlug: string | null;
+    neonOrgId: string | null;
+    vaultwardenGroupId: string | null;
+  }[],
   snapshotsNewestFirst: Snapshot[],
 ): KnownOrgs {
   const vault = snapshotsNewestFirst.find((s) => s.provider === "vaultwarden")?.payload as VaultInventory | undefined;
@@ -216,7 +222,7 @@ function knownOrgsFrom(
       (inv) => inv.orgId,
       (inv) => neonProjectOptions(inv),
     ),
-    vaultGroups: vaultwardenConfigured() ? vaultGroupOptions(vault ?? null) : null,
+    vaultGroups: vaultwardenConfigured() ? vaultGroupOptions(vault ?? null, projects) : null,
     vaultCollections: (vault?.collections ?? []).map((c) => ({ id: c.id, name: collectionLabel(c) })),
   };
 }

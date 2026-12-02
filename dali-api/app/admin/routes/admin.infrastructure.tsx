@@ -498,7 +498,7 @@ function VaultAdmin({
               confirmLabel: "Remove",
               tone: "destructive",
             });
-            if (ok) post({ intent: "vault.sync", remove: [email] });
+            if (ok) post({ intent: "vault.remove", emails: [email] });
           },
           member: async (memberId, action) => {
             if (action === "revoke") {

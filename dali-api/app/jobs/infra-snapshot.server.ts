@@ -229,7 +229,7 @@ export async function runInfraSnapshot(ctx: JobContext): Promise<JobResult> {
   const vault = await refreshVaultSnapshot().then(
     (ok) => (ok ? 1 : 0),
     (err) => {
-      console.error("infra-snapshot vaultwarden sweep failed", err instanceof Error ? err.message : err);
+      logError("infra.vault.sweep", err);
       return 0;
     },
   );
@@ -239,8 +239,6 @@ export async function runInfraSnapshot(ctx: JobContext): Promise<JobResult> {
   return { ...result, items: (result.items ?? 0) + vault };
 }
 
-// The Vaultwarden org is one shared org from env, so it's cached once under a
-// fixed id rather than per project; each project reads its group out of it.
 export async function refreshVaultSnapshot(): Promise<boolean> {
   if (!vaultwardenConfigured()) return false;
   await writeSnapshot(VAULT_ORG_SNAPSHOT, "vaultwarden", await getVaultInventory());

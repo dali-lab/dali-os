@@ -16,15 +16,18 @@ vi.mock("~/lib/infra/vaultwarden.server", () => ({
   memberAction: vi.fn(),
   setGroupCollections: vi.fn(),
 }));
-vi.mock("~/lib/infra/vault-sync.server", () => ({ syncProjectVault: vi.fn() }));
+vi.mock("~/lib/infra/vault-sync.server", () => ({ syncProjectVault: vi.fn(), removeFromProjectVault: vi.fn() }));
 vi.mock("~/jobs/infra-snapshot.server", () => ({ refreshVaultSnapshot: vi.fn(async () => true) }));
+vi.mock("~/lib/log.server", () => ({ logError: vi.fn() }));
 
 import { requireAuth } from "~/lib/auth";
 import { isAdmin, isCore } from "~/lib/roles";
 import { logAuditEvent } from "~/lib/audit";
 import { getProjectInfraCreds } from "~/lib/infra/project-infra.server";
 import * as vw from "~/lib/infra/vaultwarden.server";
-import { syncProjectVault } from "~/lib/infra/vault-sync.server";
+import { removeFromProjectVault, syncProjectVault } from "~/lib/infra/vault-sync.server";
+import { refreshVaultSnapshot } from "~/jobs/infra-snapshot.server";
+import { logError } from "~/lib/log.server";
 import { action } from "~/admin/routes/api.infra.action";
 
 const post = (body: Record<string, unknown>) =>
@@ -38,7 +41,13 @@ const post = (body: Record<string, unknown>) =>
     context: {},
   } as never) as Promise<Response>;
 
-const group = { id: "g1", name: "Ultrasound", externalId: "dali-project:p1", memberIds: ["m1"], collectionIds: [] };
+const group = {
+  id: "g1",
+  name: "Ultrasound",
+  externalId: "dali-project:p1",
+  memberIds: ["m1", "m-owner", "m-admin"],
+  collectionIds: [],
+};
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -49,28 +58,24 @@ beforeEach(() => {
   vi.mocked(vw.getVaultInventory).mockResolvedValue({
     orgId: "org",
     groups: [group, { ...group, id: "g2", memberIds: ["m9"] }],
-    members: [],
+    members: [
+      { id: "m1", email: "ada@example.edu", name: null, status: 2, type: 2, twoFactorEnabled: true },
+      { id: "m-owner", email: "owner@example.edu", name: null, status: 2, type: 0, twoFactorEnabled: true },
+      { id: "m-admin", email: "admin@example.edu", name: null, status: 2, type: 1, twoFactorEnabled: true },
+    ],
     collections: [{ id: "c1", externalId: null, itemCount: 0, recentUses: null }],
   });
   vi.mocked(syncProjectVault).mockResolvedValue({ added: 1, removed: 0, noEmail: 0 });
+  vi.mocked(removeFromProjectVault).mockResolvedValue({ added: 0, removed: 1, noEmail: 0 });
 });
 
 describe("vault.sync", () => {
   it("syncs for Core and audits the result", async () => {
     const res = await post({ intent: "vault.sync", projectId: "p1" });
     expect(await res.json()).toEqual({ ok: true, added: 1, removed: 0, noEmail: 0 });
-    expect(syncProjectVault).toHaveBeenCalledWith("p1", { remove: undefined });
+    expect(syncProjectVault).toHaveBeenCalledWith("p1");
+    expect(removeFromProjectVault).not.toHaveBeenCalled();
     expect(vi.mocked(logAuditEvent).mock.calls[0][0]).toMatchObject({ action: "infra.vault.sync", targetId: "g1" });
-  });
-
-  it("passes removals through", async () => {
-    await post({ intent: "vault.sync", projectId: "p1", remove: ["alan@example.edu"] });
-    expect(syncProjectVault).toHaveBeenCalledWith("p1", { remove: ["alan@example.edu"] });
-  });
-
-  it("rejects a removal that isn't an email", async () => {
-    expect((await post({ intent: "vault.sync", projectId: "p1", remove: ["nope"] })).status).toBe(400);
-    expect(syncProjectVault).not.toHaveBeenCalled();
   });
 
   it("refuses non-Core", async () => {
@@ -86,6 +91,30 @@ describe("vault.sync", () => {
   });
 });
 
+describe("vault.remove", () => {
+  it("removes without adding anyone and audits who", async () => {
+    const res = await post({ intent: "vault.remove", projectId: "p1", emails: ["alan@example.edu"] });
+    expect(await res.json()).toEqual({ ok: true, added: 0, removed: 1, noEmail: 0 });
+    expect(removeFromProjectVault).toHaveBeenCalledWith("p1", ["alan@example.edu"]);
+    expect(syncProjectVault).not.toHaveBeenCalled();
+    expect(vi.mocked(logAuditEvent).mock.calls[0][0]).toMatchObject({
+      action: "infra.vault.remove",
+      targetId: "g1",
+      metadata: expect.objectContaining({ removedEmails: ["alan@example.edu"] }),
+    });
+  });
+
+  it.each([[["nope"]], [[]]])("rejects %j", async (emails) => {
+    expect((await post({ intent: "vault.remove", projectId: "p1", emails })).status).toBe(400);
+    expect(removeFromProjectVault).not.toHaveBeenCalled();
+  });
+
+  it("refuses non-Core", async () => {
+    vi.mocked(isCore).mockResolvedValue(false);
+    expect((await post({ intent: "vault.remove", projectId: "p1", emails: ["alan@example.edu"] })).status).toBe(403);
+  });
+});
+
 describe("vault.member", () => {
   it("acts on a member of the project's group", async () => {
     const res = await post({ intent: "vault.member", projectId: "p1", memberId: "m1", action: "revoke" });
@@ -98,6 +127,22 @@ describe("vault.member", () => {
     expect(vw.memberAction).not.toHaveBeenCalled();
   });
 
+  it.each(["revoke", "restore", "reinvite"])("refuses to %s an org owner or admin", async (action) => {
+    for (const memberId of ["m-owner", "m-admin"]) {
+      const res = await post({ intent: "vault.member", projectId: "p1", memberId, action });
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ error: "Owners and admins are managed in Vaultwarden." });
+    }
+    expect(vw.memberAction).not.toHaveBeenCalled();
+  });
+
+  it("logs a failed snapshot refresh but still succeeds", async () => {
+    vi.mocked(refreshVaultSnapshot).mockRejectedValue(new Error("db down"));
+    const res = await post({ intent: "vault.member", projectId: "p1", memberId: "m1", action: "reinvite" });
+    expect(await res.json()).toEqual({ ok: true });
+    expect(logError).toHaveBeenCalledWith("infra.vault.refresh", expect.any(Error), { projectId: "p1" });
+  });
+
   it("refuses a project with no linked group", async () => {
     vi.mocked(getProjectInfraCreds).mockResolvedValue({ projectId: "p1", vaultwardenGroupId: null } as never);
     expect((await post({ intent: "vault.member", projectId: "p1", memberId: "m1", action: "restore" })).status).toBe(400);
@@ -107,7 +152,7 @@ describe("vault.member", () => {
 describe("vault.collections", () => {
   it("sets the group's collections", async () => {
     await post({ intent: "vault.collections", projectId: "p1", collectionIds: ["c1"] });
-    expect(vw.setGroupCollections).toHaveBeenCalledWith(group, ["c1"]);
+    expect(vw.setGroupCollections).toHaveBeenCalledWith("g1", ["c1"]);
   });
 
   it("refuses an unknown collection", async () => {

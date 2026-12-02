@@ -427,6 +427,7 @@ describe("Vaultwarden sweep", () => {
     listCreds.mockResolvedValue([creds("p1", ["np-a"])]);
     await runInfraSnapshot(ctx);
     expect(neonMock.getNeonInventory).toHaveBeenCalled();
+    expect(logError).toHaveBeenCalledWith("infra.vault.sweep", expect.any(Error));
   });
 });
 

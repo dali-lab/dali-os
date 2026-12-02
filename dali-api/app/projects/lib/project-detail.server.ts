@@ -6,6 +6,7 @@ import { buildProjectCalendar } from "~/projects/lib/project-calendar.server";
 import { prisma } from "~/lib/db.server";
 import { activeDomainOptions } from "~/lib/reference-cache.server";
 import { listKnownOrgs, loadProjectInfra } from "~/lib/infra/dashboard.server";
+import { vaultForViewer } from "~/lib/infra/vault-scope";
 import { listProjectInfraRequests } from "~/lib/infra/requests.server";
 import { requireAuth, redirectNonMemberToPortal } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
@@ -888,9 +889,9 @@ export async function loadProjectDetail({
       hasFlyReadToken: !!infraConfigRow?.flyReadTokenEnc,
       hasFlyWriteToken: !!infraConfigRow?.flyWriteTokenEnc,
     },
-    view: projectInfra,
+    view: projectInfra && { ...projectInfra, vault: vaultForViewer(projectInfra.vault, canEdit) },
     requests: infraRequests,
-    knownOrgs,
+    knownOrgs: core ? knownOrgs : { ...knownOrgs, vaultGroups: null },
     setupErrors: canEdit
       ? (new URL(request.url).searchParams.get("infraErrors") ?? "").split("\n").filter(Boolean)
       : [],

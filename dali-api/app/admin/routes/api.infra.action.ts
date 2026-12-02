@@ -15,7 +15,9 @@ import {
 import * as fly from "~/lib/infra/fly.server";
 import * as neon from "~/lib/infra/neon.server";
 import * as vw from "~/lib/infra/vaultwarden.server";
-import { syncProjectVault } from "~/lib/infra/vault-sync.server";
+import { removeFromProjectVault, syncProjectVault } from "~/lib/infra/vault-sync.server";
+import { isOrgManager } from "~/lib/infra/vault-scope";
+import { logError } from "~/lib/log.server";
 import { refreshVaultSnapshot } from "~/jobs/infra-snapshot.server";
 
 const Body = z.discriminatedUnion("intent", [
@@ -92,7 +94,11 @@ const Body = z.discriminatedUnion("intent", [
   z.object({
     intent: z.literal("vault.sync"),
     projectId: z.string(),
-    remove: z.array(z.string().email()).max(200).optional(),
+  }),
+  z.object({
+    intent: z.literal("vault.remove"),
+    projectId: z.string(),
+    emails: z.array(z.string().email()).min(1).max(200),
   }),
   z.object({
     intent: z.literal("vault.member"),
@@ -295,10 +301,18 @@ export async function action({ request }: Route.ActionArgs) {
         return Response.json({ ok: true });
       }
       case "vault.sync": {
-        const result = await syncProjectVault(parsed.projectId, { remove: parsed.remove });
+        const result = await syncProjectVault(parsed.projectId);
         await audit(auth.user.sub, "infra.vault.sync", creds.vaultwardenGroupId, request, {
           projectId: parsed.projectId,
-          removedEmails: parsed.remove ?? [],
+          ...result,
+        });
+        return Response.json({ ok: true, ...result });
+      }
+      case "vault.remove": {
+        const result = await removeFromProjectVault(parsed.projectId, parsed.emails);
+        await audit(auth.user.sub, "infra.vault.remove", creds.vaultwardenGroupId, request, {
+          projectId: parsed.projectId,
+          removedEmails: parsed.emails,
           ...result,
         });
         return Response.json({ ok: true, ...result });
@@ -309,8 +323,9 @@ export async function action({ request }: Route.ActionArgs) {
         const group = inv.groups.find((g) => g.id === creds.vaultwardenGroupId);
         if (!group) return badReq("No Vaultwarden group is linked to this project");
         if (parsed.intent === "vault.member") {
-          // Only members of this project's group, so a project row can't act org-wide.
           if (!group.memberIds.includes(parsed.memberId)) return badReq("Not a member of this project's group");
+          const member = inv.members.find((m) => m.id === parsed.memberId);
+          if (!member || isOrgManager(member)) return badReq("Owners and admins are managed in Vaultwarden.");
           await vw.memberAction(parsed.memberId, parsed.action);
           await audit(auth.user.sub, "infra.vault.member", parsed.memberId, request, {
             projectId: parsed.projectId,
@@ -319,13 +334,15 @@ export async function action({ request }: Route.ActionArgs) {
         } else {
           const known = new Set(inv.collections.map((c) => c.id));
           if (parsed.collectionIds.some((id) => !known.has(id))) return badReq("Unknown collection");
-          await vw.setGroupCollections(group, parsed.collectionIds);
+          await vw.setGroupCollections(group.id, parsed.collectionIds);
           await audit(auth.user.sub, "infra.vault.collections", group.id, request, {
             projectId: parsed.projectId,
             collectionIds: parsed.collectionIds,
           });
         }
-        await refreshVaultSnapshot().catch(() => {});
+        await refreshVaultSnapshot().catch((err) =>
+          logError("infra.vault.refresh", err, { projectId: parsed.projectId }),
+        );
         return Response.json({ ok: true });
       }
       case "reap": {

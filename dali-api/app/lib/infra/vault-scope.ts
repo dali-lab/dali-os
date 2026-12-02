@@ -30,6 +30,8 @@ export type ProjectVault = {
   noEmail: RosterPerson[];
   /** Accepted invites waiting for a human to confirm in the web vault. */
   awaitingConfirm: number;
+  /** Set when the viewer gets counts only; members, missing and noEmail are then empty. */
+  hidden?: { members: number; notStaffed: number; missing: number; noEmail: number };
 };
 
 export function projectVault(
@@ -58,18 +60,47 @@ export function projectVault(
   };
 }
 
-/**
- * Emails the group should hold after a sync: everyone already in it (removal
- * is a separate, explicit step) plus staffed people not in it yet.
- */
-export function syncedEmails(vault: ProjectVault, remove: string[] = []): string[] {
-  const drop = new Set(remove.map((e) => e.toLowerCase()));
-  const emails = [...vault.members.map((m) => m.email), ...vault.missing.map((p) => p.email!.toLowerCase())];
-  return [...new Set(emails)].filter((e) => !drop.has(e));
+export function syncedEmails(
+  vault: ProjectVault,
+  opts: { remove?: string[]; addMissing?: boolean } = {},
+): string[] {
+  const drop = new Set((opts.remove ?? []).map((e) => e.toLowerCase()));
+  const added = opts.addMissing === false ? [] : vault.missing.map((p) => p.email!.toLowerCase());
+  return [...new Set([...vault.members.map((m) => m.email), ...added])].filter((e) => !drop.has(e));
 }
 
-export function vaultGroupOptions(inv: VaultInventory | null): { id: string; name: string }[] {
-  return (inv?.groups ?? []).map((g) => ({ id: g.id, name: g.name }));
+export type VaultGroupOption = { id: string; name: string; linkedProjectId: string | null };
+
+export function vaultGroupOptions(
+  inv: VaultInventory | null,
+  linked: { projectId: string; vaultwardenGroupId: string | null }[] = [],
+): VaultGroupOption[] {
+  const owner = new Map(linked.flatMap((p) => (p.vaultwardenGroupId ? [[p.vaultwardenGroupId, p.projectId] as const] : [])));
+  return (inv?.groups ?? []).map((g) => ({ id: g.id, name: g.name, linkedProjectId: owner.get(g.id) ?? null }));
+}
+
+export function pickableVaultGroups(groups: VaultGroupOption[], currentGroupId: string | null): VaultGroupOption[] {
+  return groups.filter((g) => !g.linkedProjectId || g.id === currentGroupId);
+}
+
+export function vaultForViewer(vault: ProjectVault | null, full: boolean): ProjectVault | null {
+  if (!vault || full) return vault;
+  return {
+    ...vault,
+    members: [],
+    missing: [],
+    noEmail: [],
+    hidden: {
+      members: vault.members.length,
+      notStaffed: vault.members.filter((m) => !m.staffed).length,
+      missing: vault.missing.length,
+      noEmail: vault.noEmail.length,
+    },
+  };
+}
+
+export function isOrgManager(member: Pick<VaultMember, "type">): boolean {
+  return member.type === 0 || member.type === 1;
 }
 
 export function collectionLabel(c: Pick<VaultCollection, "id" | "externalId">): string {

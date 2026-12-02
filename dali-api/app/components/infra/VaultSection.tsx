@@ -1,12 +1,9 @@
-// A project's Vaultwarden group: who's in it and in what state, how it compares
-// with staffing, and which collections it opens. Read-only in the project hub;
-// the Admin console passes `actions` for sync, removal, and member fixes.
-
 import type { ReactNode } from "react";
 import { ExternalLink } from "lucide-react";
 import { cn } from "~/lib/cn";
 import {
   collectionLabel,
+  isOrgManager,
   VAULT_STATUS_LABEL,
   type ProjectVault,
   type VaultMemberRow,
@@ -60,9 +57,13 @@ export function VaultSection({
         )}
       </div>
 
-      <VaultNotes vault={vault} notStaffed={notStaffed.length} orgUrl={orgUrl} />
+      {vault.hidden ? (
+        <HiddenSummary hidden={vault.hidden} awaitingConfirm={vault.awaitingConfirm} />
+      ) : (
+        <VaultNotes vault={vault} notStaffed={notStaffed.length} orgUrl={orgUrl} />
+      )}
 
-      {vault.members.length === 0 ? (
+      {vault.hidden ? null : vault.members.length === 0 ? (
         <p className="text-xs text-muted-foreground">Nobody is in this group yet.</p>
       ) : (
         <div className="rounded-md border border-border">
@@ -117,6 +118,20 @@ export function VaultSection({
       )}
     </div>
   );
+}
+
+function HiddenSummary({
+  hidden,
+  awaitingConfirm,
+}: {
+  hidden: NonNullable<ProjectVault["hidden"]>;
+  awaitingConfirm: number;
+}) {
+  const parts = [plural(hidden.members, "member")];
+  if (hidden.notStaffed > 0) parts.push(`${hidden.notStaffed} not staffed`);
+  if (hidden.missing > 0) parts.push(`${plural(hidden.missing, "staffed person", "staffed people")} not in the group`);
+  if (awaitingConfirm > 0) parts.push(`${awaitingConfirm} waiting to be confirmed`);
+  return <p className="text-xs text-muted-foreground">{parts.join(" · ")}</p>;
 }
 
 function VaultNotes({ vault, notStaffed, orgUrl }: { vault: ProjectVault; notStaffed: number; orgUrl: string | null }) {
@@ -177,10 +192,10 @@ function MemberRow({ m, actions }: { m: VaultMemberRow; actions?: VaultActions }
       <td className="px-3 py-1.5 text-right">
         {actions && (
           <span className="inline-flex justify-end gap-2">
-            {m.status === 0 && (
+            {!isOrgManager(m) && m.status === 0 && (
               <MemberButton label="Re-invite" onClick={() => actions.member(m.id, "reinvite")} busy={actions.busy} />
             )}
-            {m.status === -1 ? (
+            {isOrgManager(m) ? null : m.status === -1 ? (
               <MemberButton label="Restore" onClick={() => actions.member(m.id, "restore")} busy={actions.busy} />
             ) : (
               <MemberButton label="Revoke" onClick={() => actions.member(m.id, "revoke")} busy={actions.busy} />
