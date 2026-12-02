@@ -2,7 +2,8 @@ import { drainNow, enqueueOutbound } from "~/lib/outbound.server";
 import { bookingKey, type BookingEmailKind } from "~/lib/outbound-keys.server";
 import { renderEmailTemplate } from "~/email/lib/templates.server";
 import { emailTemplateDef, type EmailTemplateKey } from "~/email/lib/registry";
-import { renderAuthEmail, renderFramedEmail } from "~/email/lib/layout.server";
+import { renderAuthEmail } from "~/email/lib/layout.server";
+import { renderTemplateMail } from "~/email/lib/template-mail.server";
 import { bookingCodeEmail } from "~/email/lib/auth-email";
 import { escapeAttr } from "~/email/lib/layout";
 import { htmlToPlainText } from "~/lib/email";
@@ -70,14 +71,13 @@ export async function sendGuestEmail(args: {
     hostNote: args.hostNote?.trim() ?? "",
   });
   if (!rendered) return;
-  const mail = renderFramedEmail(
+  const mail = renderTemplateMail(
+    templateKey,
     {
       subject: rendered.subject,
-      preheader: rendered.subject,
-      bodyHtml: SHOWS_ART_STRIP.has(args.kind) ? artStripHtml(bookingPageUrl(ctx.hostPath, ctx.slug)) + rendered.html : rendered.html,
-      text: htmlToPlainText(rendered.html),
+      html: SHOWS_ART_STRIP.has(args.kind) ? artStripHtml(bookingPageUrl(ctx.hostPath, ctx.slug)) + rendered.html : rendered.html,
     },
-    { footer: emailTemplateDef(templateKey).footer },
+    { text: htmlToPlainText(rendered.html) },
   );
   const { id } = await enqueueOutbound({
     channel: "email",

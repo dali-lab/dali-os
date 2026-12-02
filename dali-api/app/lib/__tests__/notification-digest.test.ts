@@ -288,7 +288,7 @@ describe("renderDigestEmailDocument frame", () => {
     expect(html).toContain("1 update since yesterday");
     expect(html.match(/>Open notifications<\/a>/g)).toHaveLength(1);
     expect(html).toContain("https://os.dali.dartmouth.edu/settings/notifications");
-    expect(html).toContain("DALI Lab at Dartmouth");
+    expect(html).toContain("Dartmouth College &middot; Hanover, NH");
   });
 
   it("words a weekly digest as since last week", () => {
@@ -323,7 +323,7 @@ describe("renderDigestEmailDocument frame", () => {
       rows: [{ ...row("meeting.reminder", "<script>x</script>"), body: "<img src=x>" }],
     });
     expect(html).not.toContain("<script>x");
-    expect(html).not.toContain("<img");
+    expect(html).not.toContain("<img src=x");
   });
 });
 

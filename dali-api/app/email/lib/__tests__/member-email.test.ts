@@ -144,7 +144,7 @@ describe("renderMemberEmailDocument frame", () => {
 
   it("ends with the footer and a settings link honouring settingsPath", () => {
     const { html } = renderMemberEmailDocument({ ...ARGS, settingsPath: "/portal/settings" });
-    expect(html).toContain("DALI OS &middot; DALI Lab at Dartmouth");
+    expect(html).toContain("Dartmouth College &middot; Hanover, NH");
     expect(html).toContain(`<a href="${BASE}/portal/settings"`);
     expect(words(html)).toContain("Notification settings");
   });
@@ -157,7 +157,7 @@ describe("renderMemberEmailDocument frame", () => {
     const { html, text } = renderMemberEmailDocument(ARGS);
     expect(html).not.toContain("#00adab");
     expect(html).not.toContain("width=\"56\"");
-    expect(html).not.toContain("<img");
+    expect(html.match(/<img\b/g)).toHaveLength(1);
     expect(links(html)).toHaveLength(2);
     expect(text).not.toContain("wrote");
   });

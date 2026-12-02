@@ -89,7 +89,7 @@ describe("otpEmail labels each purpose", () => {
 describe("codes sit in their own section", () => {
   it("boxes the code in a dark-mode-aware cell", () => {
     const html = codeBlock("424242");
-    expect(html).toMatch(/<td class="dali-code"[^>]*>424242<\/td>/);
+    expect(html).toMatch(/<td class="mf-tint mf-fg"[^>]*>424242<\/td>/);
     expect(html).toContain('bgcolor="#f3f6f9"');
   });
 
