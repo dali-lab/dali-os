@@ -5,7 +5,7 @@ import {
   useLoaderData,
   type ShouldRevalidateFunctionArgs,
 } from "react-router";
-import { EyeOff } from "lucide-react";
+import { EyeOff, Layers } from "lucide-react";
 import type { Route } from "./+types/community.gallery.$postId";
 import {
   galleryAction,
@@ -169,6 +169,16 @@ function PostCloseup({ post }: { post: GalleryPostDetail }) {
 
         {post.caption && (
           <p className="whitespace-pre-wrap break-words text-[15px] text-foreground">{post.caption}</p>
+        )}
+
+        {post.albumId && post.albumTitle && (
+          <Link
+            to={galleryFeedHref({ album: post.albumId })}
+            className="inline-flex items-center gap-1.5 self-start text-sm text-os-accent hover:underline"
+          >
+            <Layers className="h-4 w-4" aria-hidden />
+            {post.albumTitle}
+          </Link>
         )}
 
         <ReactionBar reactions={reactions} palette={GALLERY_EMOJI} onReact={react} />
