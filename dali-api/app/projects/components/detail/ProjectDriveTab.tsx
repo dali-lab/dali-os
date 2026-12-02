@@ -6,15 +6,18 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { usePageRowScoped, type PageRowControl } from "~/components/os-page";
+import type { DriveBrowserProps } from "~/components/drive/DriveBrowser";
 import { useOpenBeside } from "~/components/side-panel/use-side-panel";
 import { useNavigate, useRevalidator } from "react-router";
-import { Select } from "~/components/ui/floating";
-import { Button } from "~/components/ui/Button";
+import { Select, Menu } from "~/components/ui/floating";
 import {
   Folder,
   FolderPlus,
+  ChevronDown,
   FileText,
   Paperclip,
+  Plus,
   Upload,
   NotebookPen,
   Presentation,
@@ -29,6 +32,7 @@ import type { DriveTreeScope } from "~/drive/lib/drive-scopes.server";
 import type { DriveItem } from "~/drive/lib/drive.server";
 import { DriveBrowser } from "~/components/drive/DriveBrowser";
 import type { RowActions } from "~/components/drive/DriveBrowser";
+import { DRIVE_TOOLBAR_BTN } from "~/components/drive/toolbar";
 import { FolderPicker } from "~/components/drive/FolderPicker";
 import type { PickerDrive, PickerFolder, Destination } from "~/components/drive/FolderPicker";
 import { moveDriveItem, driveErrorFrom } from "~/components/drive/move-item";
@@ -447,38 +451,76 @@ export function ProjectDriveTab({
         ariaLabel="Filter by type"
         align="right"
         options={PROJECT_TYPE_FILTERS.map((f) => ({ value: f.value, label: f.label, icon: f.icon }))}
-        buttonClassName={cn(filterPillClass(), "h-9 w-full sm:w-40")}
+        buttonClassName={cn(filterPillClass(), "w-full sm:w-40")}
       />
     </div>
   );
 
-  // Search, the view toggle and the actions sit on the filter row with the
-  // type filter, so the page row above keeps only the tabs and the gear.
-  const filterRowBtn =
-    "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-sm text-foreground transition-[background-color,transform] duration-150 hover:bg-muted/40 active:scale-[0.98] disabled:opacity-50";
-  const filterRowActions = canEdit ? (
-    <>
-      <button type="button" data-testid={`drive-new-doc-${scopeId}`} onClick={() => void createDoc()} className={filterRowBtn}>
-        <FileText className="h-3.5 w-3.5" aria-hidden />
-        New document
-      </button>
-      <button type="button" data-testid={`drive-new-folder-${scopeId}`} onClick={() => void createFolder()} className={filterRowBtn}>
-        <FolderPlus className="h-3.5 w-3.5" aria-hidden />
-        New folder
-      </button>
-    </>
-  ) : null;
-  const filterRowTrailing = canEdit ? (
-    <Button
-      size="sm"
-      className="h-9 transition-transform active:scale-[0.98]"
-      disabled={uploading}
-      onClick={() => inputRef.current?.click()}
+  // The same New control the unified Drive wears — this tab is the same
+  // browser, and a different button here read as a different app's control
+  // sitting in Drive's toolbar. Without edit rights it greys out in place
+  // rather than leaving a hole for the controls beside it to slide into.
+  const newMenu = !canEdit ? (
+    <button
+      type="button"
+      disabled
+      data-testid={`drive-new-menu-${scopeId}-disabled`}
+      title="You don't have edit access to this project"
+      className={cn(DRIVE_TOOLBAR_BTN, "cursor-not-allowed opacity-40")}
     >
-      <Upload className="h-3.5 w-3.5" aria-hidden />
-      {uploading ? "Uploading…" : "Upload"}
-    </Button>
-  ) : null;
+      <Plus className="h-[18px] w-[18px]" strokeWidth={1.5} /> New
+      <ChevronDown className="w-3.5 h-3.5 opacity-80" />
+    </button>
+  ) : (
+    <Menu
+      align="right"
+      ariaLabel="New in this project"
+      trigger={
+        <button
+          type="button"
+          data-testid={`drive-new-menu-${scopeId}`}
+          className={DRIVE_TOOLBAR_BTN}
+        >
+          <Plus className="h-[18px] w-[18px]" strokeWidth={1.5} /> New
+          <ChevronDown className="w-3.5 h-3.5 opacity-80" />
+        </button>
+      }
+    >
+      <Menu.Item icon={<FileText className="w-3.5 h-3.5" />} onSelect={() => void createDoc()}>
+        <span data-testid={`drive-new-doc-${scopeId}`}>New document</span>
+      </Menu.Item>
+      <Menu.Item icon={<FolderPlus className="w-3.5 h-3.5" />} onSelect={() => void createFolder()}>
+        <span data-testid={`drive-new-folder-${scopeId}`}>New folder</span>
+      </Menu.Item>
+      <Menu.Separator />
+      <Menu.Item icon={<Upload className="w-3.5 h-3.5" />} disabled={uploading} onSelect={() => inputRef.current?.click()}>
+        <span data-testid={`drive-new-upload-${scopeId}`}>{uploading ? "Uploading…" : "Upload files"}</span>
+      </Menu.Item>
+    </Menu>
+  );
+
+  const scoped = usePageRowScoped();
+  const rowControls: NonNullable<DriveBrowserProps["rowControls"]> = ({ search, view }) => {
+    const controls: PageRowControl[] = [search];
+    if (canEdit) {
+      controls.push(
+        { key: "new-doc", label: "New document", icon: FileText, onClick: () => void createDoc() },
+        { key: "new-folder", label: "New folder", icon: FolderPlus, onClick: () => void createFolder() },
+      );
+    }
+    if (view) controls.push(view);
+    if (canEdit) {
+      controls.push({
+        key: "upload",
+        label: uploading ? "Uploading…" : "Upload",
+        icon: Upload,
+        primary: true,
+        disabled: uploading,
+        onClick: () => inputRef.current?.click(),
+      });
+    }
+    return controls;
+  };
 
   return (
     <DriveHistoryContext.Provider value={history}>
@@ -509,9 +551,8 @@ export function ProjectDriveTab({
             : undefined
         }
         filterControl={filterControl}
-        controlsInFilterRow
-        filterRowActions={filterRowActions}
-        filterRowTrailing={filterRowTrailing}
+        newMenu={scoped ? undefined : newMenu}
+        rowControls={rowControls}
         embeddedScopeId={scopeId}
         onTogglePartnerVisible={canEdit ? togglePagePartnerVisible : undefined}
         hasActivePartner={hasActivePartner}
