@@ -12,6 +12,8 @@ vi.mock("~/partners/lib/partner-project-view.server", () => ({
   loadPartnerProjectView: (...a: unknown[]) => load(...a),
   resolvePartnerProjectOrgId: vi.fn(async () => "o1"),
 }));
+vi.mock("~/lib/db.server", () => ({ prisma: {} }));
+vi.mock("~/partners/lib/partner-returns.server", () => ({ defaultReturnTerm: vi.fn(), startProjectReturn: vi.fn() }));
 vi.mock("~/partners/components/PartnerProjectHubView", () => ({ PartnerProjectHubView: () => null }));
 
 import { loader } from "~/partners/routes/partner.projects.$id";
