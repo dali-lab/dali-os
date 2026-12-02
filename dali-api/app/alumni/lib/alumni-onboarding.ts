@@ -8,6 +8,18 @@ export function isOnboardingStep(value: unknown): value is OnboardingStep {
   return value === "lab" || (FORM_STEPS as readonly unknown[]).includes(value);
 }
 
+export function isStudentAddress(address: string): boolean {
+  return address.trim().toLowerCase().endsWith("@dartmouth.edu");
+}
+
+export function withoutStudentAddresses<T extends { options: { address: string }[]; preselected: string | null }>(
+  data: T,
+): T {
+  const options = data.options.filter((o) => !isStudentAddress(o.address));
+  const preselected = data.preselected && !isStudentAddress(data.preselected) ? data.preselected : null;
+  return { ...data, options, preselected };
+}
+
 export const ONBOARDING_STEPS = 3;
 export const WALL_SIZE = 18;
 

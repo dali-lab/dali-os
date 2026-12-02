@@ -62,11 +62,11 @@ describe("Timeline", () => {
     expect(el.querySelector('a[href="/calendar/meeting/m1"]')).not.toBeNull();
   });
 
-  it("explains an empty list and links to hosting in Connect", async () => {
+  it("explains an empty list and links to hosting in Map", async () => {
     const el = mount([]);
     await act(async () => {});
     expect(el.textContent).toContain("Nothing is coming up yet.");
-    expect(el.textContent).toContain("Host an event in Connect");
+    expect(el.textContent).toContain("Host an event in Map");
   });
 
   it("draws ten term weeks with the current one marked", async () => {
