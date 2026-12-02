@@ -1,11 +1,10 @@
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { SLOTS, isSlot } from "~/projects/lib/form-slots";
-import { NEW_MEMBER_PROFILE_FORM_NAME } from "~/members/lib/profile-form-interpreter";
-import { applicantPortalPath } from "~/hiring/lib/applicant-groups";
+import { applicantPortalPath } from "~/lib/applicant-portal-path";
 
 // Central answer to "where is this form used?". Each surface keeps its own
 // binding (StaffingCycleFormBinding, PartnerApplicationFormBinding,
-// Notification.formId, the onboarding profile form's reserved name); this
+// Notification.formId, OnboardingProfileFormBinding); this
 // registry unions them so the forms admin can show usage and refuse
 // destructive actions instead of silently breaking a live surface.
 
@@ -16,6 +15,7 @@ export type FormUsageKind =
   | "hiring"
   | "education"
   | "notification"
+  | "banner"
   | "onboarding-profile";
 
 export type FormUsage = {
@@ -28,6 +28,8 @@ export type FormUsage = {
    *  which is what {{term}} in the form's question text resolves to. Lets the
    *  builder show an author the real value instead of the token. */
   termCode?: string;
+  /** Staffing usages only: the slot key (intent-to-work, project-bids, level-up). */
+  slot?: string;
 };
 
 // A form is "managed" by a feature when that feature owns who fills it and
@@ -58,7 +60,7 @@ export function staffingUsage(usages: FormUsage[]): FormUsage | null {
 
 export async function formUsages(formId: string): Promise<FormUsage[]> {
   const [
-    form,
+    onboardingBinding,
     staffingBindings,
     partnerBinding,
     partnerSurveyBinding,
@@ -69,16 +71,17 @@ export async function formUsages(formId: string): Promise<FormUsage[]> {
     educationBindings,
     attachedCount,
     openTodoCount,
+    banners,
   ] = await Promise.all([
-    prisma.form.findUnique({
-      where: { id: formId },
-      select: { name: true },
+    prisma.onboardingProfileFormBinding.findFirst({
+      where: { formId },
+      select: { id: true },
     }),
     prisma.staffingCycleFormBinding.findMany({
       where: { formId },
       select: {
         slot: true,
-        staffingCycle: { select: { term: { select: { code: true } } } },
+        staffingCycle: { select: { term: { select: { id: true, code: true } } } },
       },
     }),
     prisma.partnerApplicationFormBinding.findFirst({
@@ -118,6 +121,10 @@ export async function formUsages(formId: string): Promise<FormUsage[]> {
     prisma.notification.count({
       where: { formId, isTodo: true, readAt: null },
     }),
+    prisma.banner.findMany({
+      where: { untilFormId: formId },
+      select: { id: true, name: true },
+    }),
   ]);
 
   const usages: FormUsage[] = [];
@@ -126,22 +133,25 @@ export async function formUsages(formId: string): Promise<FormUsage[]> {
     usages.push({
       kind: "staffing",
       label: `${b.staffingCycle.term.code} ${slotName}`,
-      href: "/core/staffing",
+      href: isSlot(b.slot)
+        ? `/core/${b.slot}?term=${encodeURIComponent(b.staffingCycle.term.id)}&settings=1`
+        : "/core/staffing",
       termCode: b.staffingCycle.term.code,
+      slot: b.slot,
     });
   }
   if (partnerBinding) {
     usages.push({
       kind: "partner-application",
       label: "Partner application (/partner/apply)",
-      href: "/core/partners",
+      href: "/core/partners?settings=1",
     });
   }
   if (partnerSurveyBinding) {
     usages.push({
       kind: "partner-survey",
       label: "Post-project survey (/partner/survey)",
-      href: "/core/partners/settings",
+      href: "/core/partners?settings=1",
     });
   }
   for (const c of hiringCycles) {
@@ -179,11 +189,11 @@ export async function formUsages(formId: string): Promise<FormUsage[]> {
       href: `/education/manage/${b.offering.id}`,
     });
   }
-  if (form?.name === NEW_MEMBER_PROFILE_FORM_NAME) {
+  if (onboardingBinding) {
     usages.push({
       kind: "onboarding-profile",
       label: "New-member onboarding profile",
-      href: "/onboarding",
+      href: "/hiring/onboarding",
     });
   }
   if (attachedCount > 0) {
@@ -197,6 +207,13 @@ export async function formUsages(formId: string): Promise<FormUsage[]> {
       href: "/core/communications/announcements",
     });
   }
+  for (const b of banners) {
+    usages.push({
+      kind: "banner",
+      label: `Banner: ${b.name}`,
+      href: `/core/communications/banners/${b.id}`,
+    });
+  }
   return usages;
 }
 
@@ -208,7 +225,8 @@ export async function formUsages(formId: string): Promise<FormUsage[]> {
 // open to-dos, which would become unclearable (closeFormTodos matches on
 // formId, which deletion nulls out).
 export async function formDeletionBlockers(formId: string): Promise<string[]> {
-  const [usages, partnerAnswerCount, staffingSubmissionCount, openTodoCount] =
+  const now = new Date();
+  const [usages, partnerAnswerCount, staffingSubmissionCount, openTodoCount, liveBanners] =
     await Promise.all([
       formUsages(formId),
       prisma.partnerApplication.count({
@@ -220,10 +238,13 @@ export async function formDeletionBlockers(formId: string): Promise<string[]> {
       prisma.notification.count({
         where: { formId, isTodo: true, readAt: null },
       }),
+      prisma.banner.count({
+        where: { untilFormId: formId, published: true, endsAt: { gt: now } },
+      }),
     ]);
 
   const blockers = usages
-    .filter((u) => u.kind !== "notification")
+    .filter((u) => u.kind !== "notification" && u.kind !== "banner")
     .map((u) => `bound to ${u.label}`);
   if (staffingSubmissionCount > 0) {
     blockers.push(
@@ -238,6 +259,11 @@ export async function formDeletionBlockers(formId: string): Promise<string[]> {
   if (openTodoCount > 0) {
     blockers.push(
       `${openTodoCount} open announcement to-do${openTodoCount === 1 ? "" : "s"} point${openTodoCount === 1 ? "s" : ""} at it`,
+    );
+  }
+  if (liveBanners > 0) {
+    blockers.push(
+      `${liveBanners} live banner${liveBanners === 1 ? "" : "s"} point${liveBanners === 1 ? "s" : ""} at it`,
     );
   }
   return blockers;

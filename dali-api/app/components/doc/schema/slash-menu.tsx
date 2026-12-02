@@ -22,6 +22,9 @@ import {
   Images,
   LayoutGrid,
   List,
+  ListChecks,
+  ListFilter,
+  Scissors,
   Milestone,
   SeparatorHorizontal,
   Sparkles,
@@ -30,8 +33,9 @@ import {
 } from "lucide-react";
 import type { DefaultReactSuggestionItem } from "@blocknote/react";
 import { insertItemIntoGroup } from "../blocks-util";
-import { COMPONENT_KINDS } from "../components/kinds";
+import { COMPONENT_KINDS, blankComponentData } from "../components/kinds";
 import type { Features } from "../features";
+import { markFreshComponent } from "./fresh-components";
 import type { DocEditorInstance } from "./build";
 
 // DefaultReactSuggestionItem's type omits `key`, but the runtime objects carry
@@ -112,12 +116,25 @@ function embedItem(editor: DocEditorInstance): KeyedItem {
   };
 }
 
+function taskItem(editor: DocEditorInstance, onOpen: () => void): KeyedItem {
+  return {
+    key: "task",
+    title: "Task",
+    subtext: "Add a task to the project board",
+    aliases: ["task", "todo", "action", "assign"],
+    group: (editor.dictionary.slash_menu.paragraph as { group: string }).group,
+    icon: <ListChecks size={18} aria-hidden />,
+    onItemClick: onOpen,
+  };
+}
+
 const COMPONENT_ICONS: Record<string, LucideIcon> = {
   chips: Tags,
   cards: LayoutGrid,
   timeline: Milestone,
   links: List,
   stats: Hash,
+  collection: ListFilter,
   bars: BarChart3,
   gallery: Images,
   feature: Sparkles,
@@ -137,10 +154,11 @@ function componentItems(editor: DocEditorInstance): KeyedItem[] {
       group: "Components",
       icon: <Icon size={18} aria-hidden />,
       onItemClick: () => {
-        insertOrUpdateBlockForSlashMenu(editor, {
+        const block = insertOrUpdateBlockForSlashMenu(editor, {
           type: "component",
-          props: { kind: def.kind, data: JSON.stringify(def.defaults) },
+          props: { kind: def.kind, data: JSON.stringify(blankComponentData(def)) },
         });
+        markFreshComponent(block.id);
       },
     };
   });
@@ -151,6 +169,7 @@ export function getDocSlashMenuItems(
   editor: DocEditorInstance,
   features: Features,
   aiItems: DefaultReactSuggestionItem[] = [],
+  onOpenTask?: () => void,
 ): DefaultReactSuggestionItem[] {
   const defaults = (getDefaultReactSlashMenuItems(editor) as KeyedItem[]).filter(
     (item) => item.key !== undefined && ALLOWED_KEYS.has(item.key),
@@ -163,13 +182,15 @@ export function getDocSlashMenuItems(
     items = insertItemIntoGroup(items, calloutItem(editor));
     items = insertItemIntoGroup(items, embedItem(editor));
   }
+  if (features.tasks && onOpenTask) items = insertItemIntoGroup(items, taskItem(editor, onOpenTask));
   if (features.pageBreak) {
     // getPageBreakSlashMenuItems returns [] when the block isn't in the schema.
     // Cast via unknown: the core item type is compatible but the BlockNote
     // generic parameters don't overlap with DocEditorInstance's narrow schema.
     const pbItems = getPageBreakSlashMenuItems(editor as unknown as Parameters<typeof getPageBreakSlashMenuItems>[0]);
     for (const pb of pbItems) {
-      items = [...items, pb as unknown as DefaultReactSuggestionItem];
+      const withIcon = { ...(pb as unknown as DefaultReactSuggestionItem), icon: <Scissors size={18} aria-hidden /> };
+      items = insertItemIntoGroup(items, withIcon);
     }
   }
   if (features.components) items = [...items, ...componentItems(editor)];
@@ -183,6 +204,7 @@ export async function getFilteredDocSlashMenuItems(
   features: Features,
   query: string,
   aiItems: DefaultReactSuggestionItem[] = [],
+  onOpenTask?: () => void,
 ): Promise<DefaultReactSuggestionItem[]> {
-  return filterSuggestionItems(getDocSlashMenuItems(editor, features, aiItems), query);
+  return filterSuggestionItems(getDocSlashMenuItems(editor, features, aiItems, onOpenTask), query);
 }

@@ -1,0 +1,42 @@
+import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
+import { cn } from "~/lib/cn";
+
+export type SortDir = "asc" | "desc";
+
+export function SortableTh<K extends string>({
+  label,
+  sortKey,
+  sort,
+  onSort,
+  className,
+}: {
+  label: string;
+  sortKey: K;
+  sort: { key: K; dir: SortDir };
+  onSort: (key: K) => void;
+  className?: string;
+}) {
+  const active = sort.key === sortKey;
+  const Icon = active ? (sort.dir === "asc" ? ArrowUp : ArrowDown) : ArrowUpDown;
+  return (
+    <th className={className} aria-sort={active ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}>
+      <button
+        type="button"
+        onClick={() => onSort(sortKey)}
+        className={cn(
+          "group/sort inline-flex items-center gap-1 font-semibold transition-colors",
+          active ? "text-foreground" : "hover:text-foreground",
+        )}
+      >
+        {label}
+        <Icon
+          className={cn(
+            "h-3 w-3",
+            active ? "text-os-accent" : "opacity-0 group-hover/sort:opacity-60 focus-visible:opacity-60",
+          )}
+          aria-hidden
+        />
+      </button>
+    </th>
+  );
+}

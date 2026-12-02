@@ -5,7 +5,7 @@ import { useDialog } from "~/components/ui/dialog";
 import { Select } from "~/components/ui/floating";
 import { Calendar, Globe, Plus, Users, X } from "lucide-react";
 import type { Route } from "./+types/projects.$id.public-view";
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { requireAuth, redirectNonMemberToPortal } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { isCore, isProjectMember } from "~/lib/roles";
@@ -48,9 +48,17 @@ export const handle = {
     ];
   },
   headerAction: (data: unknown) => {
-    const d = data as { project?: { id: string } } | undefined;
+    const d = data as
+      | { project?: { id: string }; showcase?: { status: string } | null }
+      | undefined;
     if (!d?.project) return null;
-    return <ProjectViewSwitch projectId={d.project.id} current="public" />;
+    return (
+      <ProjectViewSwitch
+        projectId={d.project.id}
+        current="public"
+        showcasePublished={d.showcase?.status === "Published"}
+      />
+    );
   },
 };
 
@@ -322,6 +330,7 @@ export default function ProjectPublicView() {
     project,
     showcase: s,
     heroPreviewUrl,
+    heroPattern,
     teamMembers,
     canEdit,
     canPublish,
@@ -406,6 +415,7 @@ export default function ProjectPublicView() {
               projectId={project.id}
               projectName={s?.displayName || project.name}
               initialPreviewUrl={heroPreviewUrl}
+              fallbackCover={heroPattern}
               canEdit={canEdit}
               intent="showcase-image"
               fieldName="heroImageUrl"

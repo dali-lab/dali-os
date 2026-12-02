@@ -1,27 +1,37 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
-vi.mock("~/lib/db");
+vi.mock("~/lib/db.server");
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
 }));
 vi.mock("~/lib/roles");
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
 vi.mock("~/hiring/lib/application-view-audit.server", () => ({ logApplicationView: vi.fn() }));
-vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: vi.fn(async () => false) }));
+vi.mock("~/hiring/lib/anonymization.server", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~/hiring/lib/anonymization.server")>()),
+  applicationBlindLabel: vi.fn(),
+}));
 vi.mock("~/hiring/lib/email-engagement.server", () => ({
   getApplicantEmailEngagement: vi.fn(async () => null),
 }));
 vi.mock("~/hiring/lib/hiring-events.server", () => ({
   getHiringEventEngagement: vi.fn(async () => []),
 }));
+vi.mock("~/hiring/lib/confidentiality", () => ({
+  requirePageSignedOrRedirect: vi.fn(async () => null),
+}));
+vi.mock("~/lib/user-pages.server", () => ({ recordRouteVisit: vi.fn() }));
 
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
-import { hasCycleAccess, getUserRoles } from "~/lib/roles";
-import { isFeatureEnabled } from "~/lib/feature-flags.server";
+import { hasCycleAccess } from "~/lib/roles";
 import { getHiringEventEngagement } from "~/hiring/lib/hiring-events.server";
 import { logAuditEvent } from "~/lib/audit";
 import { logApplicationView } from "~/hiring/lib/application-view-audit.server";
+import { requirePageSignedOrRedirect } from "~/hiring/lib/confidentiality";
+import { recordRouteVisit } from "~/lib/user-pages.server";
+import { getApplicantEmailEngagement } from "~/hiring/lib/email-engagement.server";
+import { applicationBlindLabel } from "~/hiring/lib/anonymization.server";
 import { loader, action } from "~/hiring/routes/reviewer.application.$id";
 
 const mockPrisma = prisma as unknown as Record<string, any>;
@@ -90,6 +100,7 @@ function setupApplicationBase() {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(applicationBlindLabel).mockResolvedValue(null);
   setupApplicationBase();
   mockPrisma.cycleReviewer = { findMany: vi.fn() };
   mockPrisma.user.findUniqueOrThrow = vi.fn().mockResolvedValue({
@@ -111,12 +122,7 @@ beforeEach(() => {
     user: { sub: USER_ID, email: "rev@x.com", type: "user" },
   } as any);
   vi.mocked(hasCycleAccess).mockResolvedValue(true);
-  vi.mocked(getUserRoles).mockResolvedValue({
-    isCore: false,
-    isAdmin: false,
-    isDomainLead: false,
-    isInterviewer: false,
-  } as any);
+  vi.mocked(requirePageSignedOrRedirect).mockResolvedValue(null);
 });
 
 describe("reviewer.application.$id loader — domain scoping", () => {
@@ -235,6 +241,107 @@ describe("reviewer.application.$id loader — domain scoping", () => {
   });
 });
 
+describe("reviewer.application.$id loader — gates and query fan-out", () => {
+  function deferred<T>() {
+    let resolve!: (v: T) => void;
+    const promise = new Promise<T>((r) => (resolve = r));
+    return { promise, resolve };
+  }
+  const flush = () => new Promise((r) => setTimeout(r, 0));
+
+  it("returns the confidentiality redirect without reading or recording anything", async () => {
+    const signRedirect = new Response(null, { status: 302, headers: { location: "/sign" } });
+    vi.mocked(requirePageSignedOrRedirect).mockResolvedValue(signRedirect);
+    mockPrisma.cycleReviewer.findMany.mockResolvedValue([]);
+    mockPrisma.domainApplication.findMany.mockResolvedValue([]);
+
+    const result = await callLoader();
+
+    expect(result).toBe(signRedirect);
+    expect(mockPrisma.cycleReviewer.findMany).not.toHaveBeenCalled();
+    expect(mockPrisma.domainApplication.findMany).not.toHaveBeenCalled();
+    expect(mockPrisma.applicationReview.findFirst).not.toHaveBeenCalled();
+    expect(mockPrisma.applicationReview.upsert).not.toHaveBeenCalled();
+    expect(getApplicantEmailEngagement).not.toHaveBeenCalled();
+    expect(logApplicationView).not.toHaveBeenCalled();
+    expect(recordRouteVisit).not.toHaveBeenCalled();
+  });
+
+  it("redirects to login, not the agreement, when access is denied and unsigned", async () => {
+    vi.mocked(hasCycleAccess).mockResolvedValue(false);
+    vi.mocked(requirePageSignedOrRedirect).mockResolvedValue(
+      new Response(null, { status: 302, headers: { location: "/sign" } }),
+    );
+
+    const thrown: any = await callLoader().catch((e) => e);
+
+    expect(thrown.headers.get("location")).toMatch(/^\/login\?next=/);
+    expect(mockPrisma.applicationReview.findFirst).not.toHaveBeenCalled();
+  });
+
+  it("checks access and confidentiality together, after the application loads", async () => {
+    const access = deferred<boolean>();
+    vi.mocked(hasCycleAccess).mockReturnValue(access.promise);
+    mockPrisma.cycleReviewer.findMany.mockResolvedValue([]);
+    mockPrisma.domainApplication.findMany.mockResolvedValue([]);
+
+    const pending = callLoader();
+    await flush();
+
+    expect(hasCycleAccess).toHaveBeenCalledWith(USER_ID, CYCLE_ID);
+    expect(requirePageSignedOrRedirect).toHaveBeenCalledWith(USER_ID, CYCLE_ID, expect.any(Request));
+    expect(mockPrisma.cycleReviewer.findMany).not.toHaveBeenCalled();
+
+    access.resolve(true);
+    await pending;
+    expect(mockPrisma.cycleReviewer.findMany).toHaveBeenCalled();
+  });
+
+  it("starts the independent reads without waiting on the reviewer's domains", async () => {
+    const crs = deferred<unknown[]>();
+    mockPrisma.cycleReviewer.findMany.mockReturnValue(crs.promise);
+    mockPrisma.domainApplication.findMany.mockResolvedValue([makeDA(DESIGN_DA_ID, DESIGN_DOMAIN_ID)]);
+
+    const pending = callLoader();
+    await flush();
+
+    expect(mockPrisma.applicationReview.findFirst).toHaveBeenCalled();
+    expect(mockPrisma.domainApplication.findMany).not.toHaveBeenCalled();
+
+    crs.resolve([{ id: DESIGN_REVIEWER_ID, domainId: DESIGN_DOMAIN_ID }]);
+    const result: any = await pending;
+    expect(applicationBlindLabel).toHaveBeenCalledWith({
+      cycleId: expect.any(String),
+      applicationId: expect.any(String),
+      domainIds: [DESIGN_DOMAIN_ID],
+    });
+    expect(getApplicantEmailEngagement).toHaveBeenCalledWith("u-1", { blinded: false });
+    expect(mockPrisma.domainApplication.findMany.mock.calls[0][0].where.domainId.in).toEqual([
+      DESIGN_DOMAIN_ID,
+    ]);
+    expect(result.application.domainApplications.map((da: any) => da.id)).toEqual([DESIGN_DA_ID]);
+  });
+
+  it("presigns each domain application's answers alongside its continued-interest lookup", async () => {
+    mockPrisma.cycleReviewer.findMany.mockResolvedValue([
+      { id: DESIGN_REVIEWER_ID, domainId: DESIGN_DOMAIN_ID },
+      { id: WEB_REVIEWER_ID, domainId: WEB_DOMAIN_ID },
+    ]);
+    mockPrisma.domainApplication.findMany.mockResolvedValue([
+      makeDA(DESIGN_DA_ID, DESIGN_DOMAIN_ID),
+      makeDA(WEB_DA_ID, WEB_DOMAIN_ID),
+    ]);
+
+    const result: any = await callLoader();
+
+    for (const da of result.application.domainApplications) {
+      expect(da).toHaveProperty("answers");
+      expect(da).toHaveProperty("continuedInterest");
+      expect(da.challengeVersion.challenge.name).toBe("Challenge");
+    }
+  });
+});
+
 describe("reviewer.application.$id loader — auto-create review row", () => {
   it("does not call upsert when an ApplicationReview already exists", async () => {
     mockPrisma.cycleReviewer.findMany.mockResolvedValue([
@@ -294,6 +401,7 @@ describe("reviewer.application.$id loader — auto-create review row", () => {
 
 describe("reviewer.application.$id loader — prior applications", () => {
   function setApplicationBaseAnonymize(anonymizeReview: boolean) {
+    vi.mocked(applicationBlindLabel).mockResolvedValue(anonymizeReview ? "Applicant 1" : null);
     mockPrisma.application.findUniqueOrThrow = vi.fn().mockResolvedValue({
       id: APPLICATION_ID,
       applicationCycleId: CYCLE_ID,
@@ -316,9 +424,7 @@ describe("reviewer.application.$id loader — prior applications", () => {
 
   function mockHistoryQuery() {
     mockPrisma.application.findMany = vi.fn().mockImplementation(({ where }: any) => {
-      // anonLabelMapForCycle (inside reviewerBlindLabel) queries by cycle id;
       // listMyHiringApplications (inside listPriorApplications) queries by user id.
-      if (where?.applicationCycleId) return Promise.resolve([{ id: APPLICATION_ID }]);
       if (where?.userId) {
         return Promise.resolve([
           {
@@ -410,15 +516,7 @@ describe("reviewer.application.$id loader — application events engagement", ()
     ]);
   });
 
-  it("defaults to an empty list and skips the lookup when the flag is off", async () => {
-    const result: any = await callLoader();
-
-    expect(getHiringEventEngagement).not.toHaveBeenCalled();
-    expect(result.hiringEventEngagement).toEqual([]);
-  });
-
-  it("fetches the applicant's event attendance when the flag is on", async () => {
-    vi.mocked(isFeatureEnabled).mockResolvedValue(true);
+  it("fetches the applicant's event attendance", async () => {
     vi.mocked(getHiringEventEngagement).mockResolvedValue([
       {
         eventId: "evt-1",

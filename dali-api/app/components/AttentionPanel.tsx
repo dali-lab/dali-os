@@ -1,3 +1,4 @@
+import { taskIdFromLink } from "~/lib/task-href";
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { useFetcher, useRevalidator } from "react-router";
 import {
@@ -17,14 +18,16 @@ import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import { Truncated } from "~/components/ui/Truncated";
 import { Drawer } from "~/components/ui/Drawer";
-import { SegmentedTabButtons } from "~/components/AreaPillNav";
+import { IconButton } from "~/components/ui/IconButton";
+import { Tooltip } from "~/components/ui/floating";
+import { SegmentedTabButtons } from "~/components/ui/SegmentedTabs";
 import { RsvpButtons, notifyTasksChanged } from "~/components/RsvpButtons";
 import { buttonClasses } from "~/components/ui/Button";
-import { requestOpenTabIfEmbedded } from "~/components/workspace-link";
+import { LoadMore, type LoadMoreProps } from "~/components/ui/Pager";
 import { cn } from "~/lib/cn";
 import { projectWorkMeta, type ProjectWorkItem } from "~/lib/project-work";
-import { EVENT_TYPES, isEventType } from "~/lib/notification-events";
-// The client mirror of ~/lib/tasks' `Task`, so the shell's panel pulls in no
+import { isProjectWorkEvent } from "~/lib/notification-events";
+// The client mirror of ~/lib/tasks.server' `Task`, so the shell's panel pulls in no
 // server code (see NotificationBell).
 import type { OpenTask } from "~/components/NotificationBell";
 import { ANSWER_TO_CLEAR_EVENTS } from "~/members/lib/coffee-chat";
@@ -33,8 +36,8 @@ import { ANSWER_TO_CLEAR_EVENTS } from "~/members/lib/coffee-chat";
 /* The attention stack: open tasks, notifications (incl. meeting-invite */
 /* RSVP) still waiting on the user and their assigned project tasks.     */
 /* Rendered by the shell's bell                                         */
-/* drawer and the My Tasks page, split into Project work and Meetings & */
-/* events tabs.                                                         */
+/* drawer and the My Tasks page, split into Project work and General    */
+/* tabs.                                                                */
 /*                                                                      */
 /* The drawer is poll-driven, not loader-driven: the shell feeds it     */
 /* from the same /api/notifications poll that backs the bell's count    */
@@ -58,8 +61,7 @@ export type AttentionNotification = {
 };
 
 // How the panel opens a link. The shell passes its workspace opener so a task
-// lands in a real tab; omitted, the link navigates (or asks the parent shell
-// for a tab when rendered inside a TabWorkspace iframe).
+// lands in a real tab; omitted, the link navigates.
 export type OpenLink = (url: string, label: string) => void;
 
 function openTarget(
@@ -68,14 +70,9 @@ function openTarget(
   label: string,
   onOpen?: OpenLink,
 ) {
-  if (onOpen) {
-    e.preventDefault();
-    onOpen(link, label);
-    return;
-  }
-  if (link.startsWith("/") && requestOpenTabIfEmbedded(link, label)) {
-    e.preventDefault();
-  }
+  if (!onOpen) return;
+  e.preventDefault();
+  onOpen(link, label);
 }
 
 function formatDeadline(iso: string): string {
@@ -132,20 +129,71 @@ export function hasAttentionContent(
   return tasks.length > 0 || extraNotifications(tasks, notifications).length > 0;
 }
 
+/** Server totals behind the first pages: General-tab tasks and project tasks. */
+export type FeedTotals = { generalTasks?: number; projectTasks?: number };
+
+/** Open tasks that land on the General tab. */
+export function generalTaskCount(tasks: { eventType?: string | null }[]): number {
+  return tasks.filter((t) => !isProjectWorkEvent(t.eventType)).length;
+}
+
 /**
- * Count for the bell badge and the drawer header: every card the drawer shows,
- * less read invites kept only for their RSVP. Pings folded into their project
- * task's card don't count twice.
+ * Cards past the loaded pages, per tab. `tasks` and `projectTasks` are every row
+ * loaded so far, cleared ones included, so clearing a card doesn't also shrink
+ * the unloaded remainder. Task pings past the first page aren't counted: most
+ * fold into a project card once loaded.
  */
+export function unloadedCounts(
+  tasks: { eventType?: string | null }[],
+  projectTasks: unknown[],
+  totals: FeedTotals = {},
+): Record<FeedTab, number> {
+  const general = generalTaskCount(tasks);
+  return {
+    work: Math.max(0, (totals.projectTasks ?? projectTasks.length) - projectTasks.length),
+    admin: Math.max(0, (totals.generalTasks ?? general) - general),
+  };
+}
+
+/**
+ * Per-tab counts: the tab's cards, less read invites kept only for their RSVP,
+ * plus what that tab holds beyond the loaded pages. Pings folded into their
+ * project task's card don't count twice.
+ */
+export function feedTabCounts(
+  feed: Record<FeedTab, FeedCard[]>,
+  unloaded: Partial<Record<FeedTab, number>> = {},
+): Record<FeedTab, number> {
+  const counted = (cards: FeedCard[]) =>
+    cards.filter((c) => c.type !== "notification" || !c.notification.readAt).length;
+  return {
+    work: counted(feed.work) + (unloaded.work ?? 0),
+    admin: counted(feed.admin) + (unloaded.admin ?? 0),
+  };
+}
+
+/** Count of the loaded cards across both tabs (the drawer's "Showing N"). */
 export function attentionCount(
   tasks: OpenTask[],
   notifications: AttentionNotification[],
   projectTasks: ProjectWorkItem[] = [],
 ): number {
-  const { work, admin } = splitFeed(tasks, notifications, projectTasks);
-  return [...work, ...admin].filter(
-    (c) => c.type !== "notification" || !c.notification.readAt,
-  ).length;
+  const counts = feedTabCounts(splitFeed(tasks, notifications, projectTasks));
+  return counts.work + counts.admin;
+}
+
+/** The bell badge and titles: both tab counts, unloaded pages included. */
+export function attentionTotal(
+  tasks: OpenTask[],
+  notifications: AttentionNotification[],
+  projectTasks: ProjectWorkItem[],
+  totals: FeedTotals = {},
+): number {
+  const counts = feedTabCounts(
+    splitFeed(tasks, notifications, projectTasks),
+    unloadedCounts(tasks, projectTasks, totals),
+  );
+  return counts.work + counts.admin;
 }
 
 /* ------------------------------------------------------------------ */
@@ -162,26 +210,19 @@ export type FeedCard =
 
 export type FeedTab = "work" | "admin";
 
+/** A card the viewer finished, so the page can drop it from pages it loaded. */
+export type ClearedKind = "task" | "project" | "notification";
+export type OnCleared = (id: string, kind: ClearedKind) => void;
+
 export const FEED_TAB_LABELS: Record<FeedTab, string> = {
   work: "Project work",
-  admin: "Meetings & events",
+  admin: "General",
 };
 
-// The registry's "Tasks" area is the project-work events: task.* and sprint
-// wrap-ups. Everything else (meetings, forms, announcements, hiring…) is admin.
-function isProjectWorkEvent(eventType: string | null | undefined): boolean {
-  return isEventType(eventType) && EVENT_TYPES[eventType].area === "Tasks";
-}
-
 // Which project task a ping is about: task.* events link to the board with
-// `?task=<id>`.
+// `?side=task:<id>` (older ones `?task=<id>`).
 function pingTaskId(link: string | null): string | null {
-  if (!link) return null;
-  try {
-    return new URL(link, "http://x").searchParams.get("task");
-  } catch {
-    return null;
-  }
+  return taskIdFromLink(link);
 }
 
 export function splitFeed(
@@ -252,6 +293,9 @@ export function TasksDrawer({
   onOpen,
   seeAll,
   singleFeed = false,
+  totals,
+  allTasksLink = true,
+  title = "Tasks",
 }: {
   open: boolean;
   onClose: () => void;
@@ -261,16 +305,22 @@ export function TasksDrawer({
   onOpen?: OpenLink;
   seeAll?: ReactNode;
   singleFeed?: boolean;
+  totals?: FeedTotals;
+  // False where /notifications is not reachable (the partner portal).
+  allTasksLink?: boolean;
+  title?: string;
 }) {
   const [tab, setTab] = useState<FeedTab>("work");
   const feed = splitFeed(tasks, notifications, projectTasks);
-  const count = attentionCount(tasks, notifications, projectTasks);
+  const shown = attentionCount(tasks, notifications, projectTasks);
+  const counts = feedTabCounts(feed, unloadedCounts(tasks, projectTasks, totals));
+  const count = counts.work + counts.admin;
 
   return (
-    <Drawer open={open} onClose={onClose} title={`Tasks (${count})`} headerActions={seeAll} width={480}>
+    <Drawer open={open} onClose={onClose} title={`${title} (${count})`} headerActions={seeAll} width={480}>
       {!singleFeed && (
         <div className="px-5 pb-3.5">
-          <FeedTabs tab={tab} onChange={setTab} feed={feed} stretch />
+          <FeedTabs tab={tab} onChange={setTab} counts={counts} stretch />
         </div>
       )}
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 pb-6">
@@ -278,7 +328,29 @@ export function TasksDrawer({
           cards={singleFeed ? mergedFeed(feed) : feed[tab]}
           tab={singleFeed ? undefined : tab}
           onOpen={onOpen}
+          emptyText={singleFeed ? `New ${title.toLowerCase()} will show up here.` : undefined}
         />
+        {count > shown && (
+          <p className="text-center text-xs text-os-muted">
+            Showing {shown.toLocaleString()} of {count.toLocaleString()}
+            {allTasksLink && (
+              <>
+                {" "}
+                <a
+                  href="/notifications"
+                  className="underline"
+                  onClick={(e) => {
+                    if (!onOpen) return;
+                    e.preventDefault();
+                    onOpen("/notifications", "My Tasks");
+                  }}
+                >
+                  See all in My Tasks
+                </a>
+              </>
+            )}
+          </p>
+        )}
       </div>
     </Drawer>
   );
@@ -287,12 +359,12 @@ export function TasksDrawer({
 export function FeedTabs({
   tab,
   onChange,
-  feed,
+  counts,
   stretch,
 }: {
   tab: FeedTab;
   onChange: (tab: FeedTab) => void;
-  feed: Record<FeedTab, FeedCard[]>;
+  counts: Record<FeedTab, number>;
   stretch?: boolean;
 }) {
   return (
@@ -301,7 +373,7 @@ export function FeedTabs({
       stretch={stretch}
       items={(["work", "admin"] as const).map((key) => ({
         label: FEED_TAB_LABELS[key],
-        count: feed[key].length,
+        count: counts[key],
         active: tab === key,
         onClick: () => onChange(key),
       }))}
@@ -315,37 +387,47 @@ export function TaskFeed({
   tab,
   onOpen,
   grid = false,
+  pager,
+  onCleared,
+  emptyText,
 }: {
   cards: FeedCard[];
   tab?: FeedTab;
   onOpen?: OpenLink;
   grid?: boolean;
+  pager?: LoadMoreProps;
+  onCleared?: OnCleared;
+  emptyText?: string;
 }) {
-  if (cards.length === 0) {
+  if (cards.length === 0 && !pager?.hasMore) {
     return (
       <div className="m-auto flex flex-col items-center gap-2.5 py-10 text-center text-os-grey">
-        <CheckCircle2 className="h-5 w-5" aria-hidden />
+        <CheckCircle2 strokeWidth={1.5} className="h-5 w-5" aria-hidden />
         <strong className="text-base text-foreground">You&apos;re all caught up</strong>
         <span className="text-sm">
-          {tab === "work"
-            ? "New project tasks will show up here."
-            : tab === "admin"
-              ? "New invites and events will show up here."
-              : "New tasks will show up here."}
+          {emptyText ??
+            (tab === "work"
+              ? "New project tasks will show up here."
+              : tab === "admin"
+                ? "Invites, mentions and requests will show up here."
+                : "New tasks will show up here.")}
         </span>
       </div>
     );
   }
   return (
-    <div
-      className={cn(
-        grid ? "grid grid-cols-1 gap-3.5 lg:grid-cols-2" : "flex flex-col gap-3",
-      )}
-    >
-      {cards.map((card) => (
-        <FeedCardView key={cardKey(card)} card={card} onOpen={onOpen} filled={grid} />
-      ))}
-    </div>
+    <>
+      <div
+        className={cn(
+          grid ? "grid grid-cols-1 gap-3.5 lg:grid-cols-2 xl:grid-cols-3" : "flex flex-col gap-3",
+        )}
+      >
+        {cards.map((card) => (
+          <FeedCardView key={cardKey(card)} card={card} onOpen={onOpen} filled={grid} onCleared={onCleared} />
+        ))}
+      </div>
+      {pager && <LoadMore {...pager} />}
+    </>
   );
 }
 
@@ -353,17 +435,23 @@ function FeedCardView({
   card,
   onOpen,
   filled,
+  onCleared,
 }: {
   card: FeedCard;
   onOpen?: OpenLink;
   filled: boolean;
+  onCleared?: OnCleared;
 }) {
-  if (card.type === "task") return <TaskCard task={card.task} onOpen={onOpen} filled={filled} />;
+  if (card.type === "task") {
+    return <TaskCard task={card.task} onOpen={onOpen} filled={filled} onCleared={onCleared} />;
+  }
   if (card.type === "notification") {
-    return <NotificationCard notification={card.notification} onOpen={onOpen} filled={filled} />;
+    return (
+      <NotificationCard notification={card.notification} onOpen={onOpen} filled={filled} onCleared={onCleared} />
+    );
   }
   return (
-    <ProjectTaskCard item={card.item} pings={card.pings} onOpen={onOpen} filled={filled} />
+    <ProjectTaskCard item={card.item} pings={card.pings} onOpen={onOpen} filled={filled} onCleared={onCleared} />
   );
 }
 
@@ -376,12 +464,16 @@ function FeedCardView({
 // actions. So the buttons sit at the same place on every card, and `h-full` +
 // `mt-auto` keeps them bottom-aligned across a grid row. Drawer cards are
 // outlined on the drawer's card fill; page cards take the fill themselves.
+// Secondary actions (dismiss, mark done, a bare open link) ride in the
+// top-right `corner` as icon-only buttons; the bottom row keeps only the
+// card's primary choice.
 export function CardShell({
   filled,
   project,
   title,
   body,
   meta,
+  corner,
   children,
 }: {
   filled: boolean;
@@ -389,18 +481,23 @@ export function CardShell({
   title: string;
   body?: string | null;
   meta: ReactNode;
+  /** Icon-only secondary actions, pinned to the card's top-right corner. */
+  corner?: ReactNode;
   children?: ReactNode;
 }) {
   return (
     <article
       className={cn(
-        "flex h-full min-w-0 flex-col rounded-os-card border border-os-container px-[18px] py-4",
+        "relative flex h-full min-w-0 flex-col rounded-os-card border border-os-container px-[14px] py-[12px]",
         filled && "bg-os-card",
       )}
     >
-      <div className="flex min-h-[76px] flex-col gap-1.5">
+      {corner != null && (
+        <div className="absolute right-2.5 top-2.5 flex items-center gap-0.5">{corner}</div>
+      )}
+      <div className={cn("flex min-h-[4.75rem] flex-col gap-1.5", corner != null && "pr-8")}>
         {project && (
-          <span className="flex min-w-0 items-center gap-1.5 text-xs font-bold leading-5 text-os-muted">
+          <span className="flex min-w-0 items-center gap-1.5 text-xs font-semibold leading-5 text-os-muted">
             <i className="h-[7px] w-[7px] shrink-0 rounded-full bg-os-accent" aria-hidden />
             <Truncated text={project} />
           </span>
@@ -408,7 +505,7 @@ export function CardShell({
         <Truncated
           as="h3"
           text={title}
-          className="text-[15.5px] font-bold leading-6 text-foreground"
+          className="text-[15px] font-semibold leading-6 text-foreground"
         />
         {body && (
           <Truncated as="p" text={body} className="text-[13px] leading-5 text-os-grey" />
@@ -439,7 +536,7 @@ export function Meta({
         warn ? "text-os-amber" : "text-os-grey",
       )}
     >
-      {Icon && <Icon className="h-[15px] w-[15px] shrink-0" aria-hidden />}
+      {Icon && <Icon strokeWidth={1.5} className="h-[15px] w-[15px] shrink-0" aria-hidden />}
       {lead}
       <Truncated text={text} />
     </div>
@@ -447,8 +544,8 @@ export function Meta({
 }
 
 export const ctaClass = (primary: boolean) =>
-  buttonClasses(primary ? "primary" : "secondary", "md", "min-h-10");
-export const ctaIcon = "h-[15px] w-[15px]";
+  buttonClasses(primary ? "primary" : "secondary", "sm", "os-cta");
+export const ctaIcon = "h-[15px] w-[15px] [stroke-width:1.5]";
 
 export function CtaLink({
   href,
@@ -482,6 +579,35 @@ export function CtaLink({
   );
 }
 
+/** Icon-only corner link (the anchor twin of `IconButton`). */
+function CornerLink({
+  href,
+  label,
+  onOpen,
+  onBeforeOpen,
+}: {
+  href: string;
+  label: string;
+  onOpen?: OpenLink;
+  onBeforeOpen?: () => void;
+}) {
+  return (
+    <Tooltip content={label} placement="bottom">
+      <a
+        href={href}
+        aria-label={label}
+        onClick={(e) => {
+          onBeforeOpen?.();
+          openTarget(e, href, label, onOpen);
+        }}
+        className="inline-flex items-center justify-center rounded-md p-1.5 text-os-grey transition-colors hover:bg-os-hover hover:text-foreground"
+      >
+        <ExternalLink strokeWidth={1.5} className="h-4 w-4" aria-hidden />
+      </a>
+    </Tooltip>
+  );
+}
+
 /* ------------------------------------------------------------------ */
 /* Task card. Three shapes, by how the task clears:                     */
 /*   - meeting invite  → RSVP buttons (Accept/Maybe/Decline)             */
@@ -496,10 +622,12 @@ function TaskCard({
   task: t,
   onOpen,
   filled,
+  onCleared,
 }: {
   task: OpenTask;
   onOpen?: OpenLink;
   filled: boolean;
+  onCleared?: OnCleared;
 }) {
   const revalidator = useRevalidator();
   const { confirm: confirmDialog } = useDialog();
@@ -511,8 +639,8 @@ function TaskCard({
   ) : (
     <Meta text={t.source === "meeting" ? "Awaiting your response" : "Action needed"} />
   );
-  const shell = (children?: ReactNode) => (
-    <CardShell filled={filled} title={t.title} meta={meta}>
+  const shell = (children?: ReactNode, corner?: ReactNode) => (
+    <CardShell filled={filled} title={t.title} meta={meta} corner={corner}>
       {children}
     </CardShell>
   );
@@ -520,7 +648,7 @@ function TaskCard({
   // Meeting invites clear only on RSVP, never on a click — Accept/Maybe/Decline
   // inline. The RSVP revalidates, dropping the answered invite.
   if (t.source === "meeting") {
-    return shell(<RsvpButtons notificationId={t.id} size="md" className="gap-2" />);
+    return shell(<RsvpButtons notificationId={t.id} onSaved={() => onCleared?.(t.id, "task")} size="sm" className="gap-2" />);
   }
 
   // A form todo self-clears on submit, so the card links to the form. But a
@@ -543,6 +671,7 @@ function TaskCard({
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ intent: "dismiss" }),
       });
+      onCleared?.(t.id, "task");
       revalidator.revalidate();
       notifyTasksChanged();
     } catch {
@@ -552,15 +681,10 @@ function TaskCard({
 
   if (t.formTodo && t.link) {
     return shell(
-      <>
-        <CtaLink href={t.link} label={t.title} onOpen={onOpen} icon={ArrowRight} primary>
-          Open form
-        </CtaLink>
-        <button type="button" onClick={dismissForm} disabled={dismissing} className={ctaClass(false)}>
-          <X className={ctaIcon} aria-hidden />
-          {dismissing ? "Dismissing…" : "Dismiss"}
-        </button>
-      </>,
+      <CtaLink href={t.link} label={t.title} onOpen={onOpen} icon={ArrowRight} primary>
+        Open form
+      </CtaLink>,
+      <IconButton label="Dismiss" icon={X} onClick={dismissForm} disabled={dismissing} />,
     );
   }
 
@@ -584,6 +708,7 @@ function TaskCard({
         method: "POST",
         credentials: "include",
       });
+      onCleared?.(t.id, "task");
       revalidator.revalidate();
       notifyTasksChanged();
     } catch {
@@ -592,17 +717,11 @@ function TaskCard({
   }
 
   return shell(
-    <>
-      <button type="button" onClick={confirm} disabled={confirming} className={ctaClass(true)}>
-        <Check className={ctaIcon} aria-hidden />
-        {confirming ? "Confirming…" : "Confirm"}
-      </button>
-      {t.link && (
-        <CtaLink href={t.link} label={t.title} onOpen={onOpen} icon={ExternalLink}>
-          Open
-        </CtaLink>
-      )}
-    </>,
+    <button type="button" onClick={confirm} disabled={confirming} className={ctaClass(true)}>
+      <Check className={ctaIcon} aria-hidden />
+      {confirming ? "Confirming…" : "Confirm"}
+    </button>,
+    t.link ? <CornerLink href={t.link} label="Open" onOpen={onOpen} /> : undefined,
   );
 }
 
@@ -614,10 +733,12 @@ function NotificationCard({
   notification,
   onOpen,
   filled,
+  onCleared,
 }: {
   notification: AttentionNotification;
   onOpen?: OpenLink;
   filled: boolean;
+  onCleared?: OnCleared;
 }) {
   const revalidator = useRevalidator();
   const isInvite =
@@ -635,6 +756,7 @@ function NotificationCard({
         method: "POST",
         credentials: "include",
       });
+      onCleared?.(notification.id, "notification");
       revalidator.revalidate();
       notifyTasksChanged();
     } catch {
@@ -649,23 +771,36 @@ function NotificationCard({
     />
   );
 
+  const isCoffeeChatAnswer =
+    !!notification.eventType &&
+    ANSWER_TO_CLEAR_EVENTS.includes(notification.eventType) &&
+    !!notification.link;
+  const awaitingRsvp = isInvite && !rsvp;
+  // Dismiss rides the corner when the card keeps a primary Open; without a
+  // link it stays the card's one visible (text) action.
+  const cornerDismiss =
+    !isInvite && !isCoffeeChatAnswer && !!notification.link ? (
+      <IconButton label="Dismiss" icon={Check} onClick={dismiss} disabled={dismissing} />
+    ) : undefined;
+
   return (
     <CardShell
       filled={filled}
       title={notification.title}
       body={notification.body}
       meta={meta}
+      corner={cornerDismiss}
     >
-      {isInvite && !rsvp ? (
+      {awaitingRsvp ? (
         <RsvpButtons
           notificationId={notification.id}
           onResponded={setRsvp}
           onFailed={() => setRsvp(notification.rsvp)}
-          size="md"
+          size="sm"
           className="gap-2"
         />
-      ) : notification.eventType && ANSWER_TO_CLEAR_EVENTS.includes(notification.eventType) && notification.link ? (
-        <CoffeeChatAnswer action={notification.link} />
+      ) : isCoffeeChatAnswer ? (
+        <CoffeeChatAnswer action={notification.link!} />
       ) : (
         <>
           {notification.link && (
@@ -689,12 +824,12 @@ function NotificationCard({
               Open
             </CtaLink>
           )}
-          {!isInvite && (
+          {!isInvite && !notification.link && (
             <button
               type="button"
               onClick={dismiss}
               disabled={dismissing}
-              className={ctaClass(!notification.link)}
+              className={ctaClass(true)}
             >
               <Check className={ctaIcon} aria-hidden />
               {dismissing ? "Dismissing…" : "Dismiss"}
@@ -755,11 +890,13 @@ function ProjectTaskCard({
   pings,
   onOpen,
   filled,
+  onCleared,
 }: {
   item: ProjectWorkItem;
   pings: string[];
   onOpen?: OpenLink;
   filled: boolean;
+  onCleared?: OnCleared;
 }) {
   const revalidator = useRevalidator();
   const toast = useToast();
@@ -796,6 +933,7 @@ function ProjectTaskCard({
       // surface as its own card.
       await clearPings();
       setState("done");
+      onCleared?.(item.id, "project");
       toast.success("Marked done");
       revalidator.revalidate();
       notifyTasksChanged();
@@ -815,6 +953,14 @@ function ProjectTaskCard({
       meta={
         <Meta icon={WORK_META_ICON[meta.kind]} warn={meta.warn} text={meta.text} />
       }
+      corner={
+        <IconButton
+          label="Mark done"
+          icon={Check}
+          onClick={markDone}
+          disabled={state === "saving"}
+        />
+      }
     >
       <CtaLink
         href={item.link}
@@ -828,15 +974,6 @@ function ProjectTaskCard({
       >
         Open task
       </CtaLink>
-      <button
-        type="button"
-        onClick={markDone}
-        disabled={state === "saving"}
-        className={ctaClass(false)}
-      >
-        <Check className={ctaIcon} aria-hidden />
-        {state === "saving" ? "Saving…" : "Mark done"}
-      </button>
     </CardShell>
   );
 }

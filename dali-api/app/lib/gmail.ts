@@ -11,17 +11,32 @@ import {
   STAGING_REDIRECT_EMAIL as STAGING_REDIRECT,
 } from './app-env'
 import { refreshGoogleToken } from '~/lib/google-oauth'
+import { cachedForTtl, clearTtlCache } from '~/lib/ttl-cache'
 import { htmlToPlainText } from '~/lib/email'
+import { getEnv } from "~/lib/env.server";
 
-const CLIENT_ID = process.env.GMAIL_CLIENT_ID ?? process.env.GOOGLE_CLIENT_ID!
-const CLIENT_SECRET = process.env.GMAIL_CLIENT_SECRET ?? process.env.GOOGLE_CLIENT_SECRET!
+const CLIENT_ID = getEnv().GMAIL_CLIENT_ID ?? getEnv().GOOGLE_CLIENT_ID!
+const CLIENT_SECRET = getEnv().GMAIL_CLIENT_SECRET ?? getEnv().GOOGLE_CLIENT_SECRET!
 
-async function getAccessToken(refreshToken: string): Promise<string> {
-  const tokens = await refreshGoogleToken({
-    refreshToken,
-    clientId: CLIENT_ID,
-    clientSecret: CLIENT_SECRET,
-  })
+const TOKEN_TTL_MS = 50 * 60_000
+const MIN_CACHEABLE_EXPIRES_IN_S = 55 * 60
+
+function tokenCacheKey(refreshToken: string): string {
+  return `gmail:token:${refreshToken}`
+}
+
+export async function getGmailAccessToken(refreshToken: string): Promise<string> {
+  const tokens = await cachedForTtl(
+    tokenCacheKey(refreshToken),
+    TOKEN_TTL_MS,
+    () =>
+      refreshGoogleToken({
+        refreshToken,
+        clientId: CLIENT_ID,
+        clientSecret: CLIENT_SECRET,
+      }),
+    (t) => (t.expires_in ?? 0) >= MIN_CACHEABLE_EXPIRES_IN_S,
+  )
   return tokens.access_token
 }
 
@@ -85,10 +100,12 @@ export function makeRawEmail(
   ics?: string,
   attachments?: EmailAttachment[],
   textBody?: string,
+  replyTo?: string,
 ): string {
   const headers = [
     `From: ${encodeHeader(APPLICATIONS_FROM_NAME)} <${sanitizeHeader(from)}>`,
     `To: ${sanitizeHeader(to)}`,
+    ...(replyTo ? [`Reply-To: ${sanitizeHeader(replyTo)}`] : []),
     `Subject: ${encodeHeader(subject)}`,
     'MIME-Version: 1.0',
   ]
@@ -230,6 +247,7 @@ export async function sendEmail({
   ics,
   attachments,
   from = GMAIL_USER,
+  replyTo,
 }: {
   refreshToken: string
   to: string
@@ -246,6 +264,7 @@ export async function sendEmail({
   // refreshToken authenticates as, or Gmail rejects the send. Defaults to the
   // applications@ identity for callers that pass its token.
   from?: string
+  replyTo?: string
 }) {
   const env = getAppEnv()
 
@@ -268,7 +287,7 @@ export async function sendEmail({
     }
   }
 
-  const accessToken = await getAccessToken(refreshToken)
+  const accessToken = await getGmailAccessToken(refreshToken)
   const actualText =
     text && env === 'staging' ? `[STAGING] would have gone to ${to}\n\n${text}` : text
   const raw = makeRawEmail(
@@ -279,6 +298,7 @@ export async function sendEmail({
     actualIcs,
     attachments,
     actualText,
+    replyTo,
   )
 
   // `me` = the account the token authenticates as. Using the sender's own
@@ -295,6 +315,7 @@ export async function sendEmail({
       body: JSON.stringify({ raw }),
     },
   )
+  if (res.status === 401) clearTtlCache(tokenCacheKey(refreshToken))
   if (!res.ok) throw new Error(`Gmail send failed: ${await res.text()}`)
   return res.json()
 }

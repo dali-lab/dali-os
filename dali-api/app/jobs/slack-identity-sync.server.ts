@@ -19,8 +19,8 @@
 // Only fills nulls — it never clears a stored id, so a member who leaves the
 // workspace keeps their stale mapping until someone clears it by hand.
 
-import { prisma } from "~/lib/db";
-import { syncSlackUserId } from "~/members/lib/slack-sync.server";
+import { prisma } from "~/lib/db.server";
+import { syncSlackUserId } from "~/slack/lib/slack-sync.server";
 import { slackConfigured } from "~/slack/lib/slack-client";
 import type { JobContext, JobResult } from "~/jobs/registry";
 

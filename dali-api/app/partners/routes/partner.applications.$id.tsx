@@ -5,9 +5,9 @@ import { PartnerBackLink } from "~/partners/components/PartnerBackLink";
 import { RequestMeetingModal } from "~/partners/components/RequestMeetingModal";
 import { PartnerMeetingsSection } from "~/partners/components/PartnerMeetingsSection";
 import type { Route } from "./+types/partner.applications.$id";
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { getCollabToken } from "~/lib/collab-token.server";
-import { getPresenceUser } from "~/lib/presence-user";
+import { getPresenceUser } from "~/lib/presence-user.server";
 import { termCodeLabel } from "~/lib/display";
 import { requirePartnerAccount } from "~/partners/lib/partner-auth.server";
 import {
@@ -102,7 +102,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     // Interview stage is the real target (scheduling the meeting the stage is
     // named for); New is allowed too so a partner isn't stuck waiting for
     // Core to move the card before they can ask for time.
-    canRequestMeeting: application.stage === "New" || application.stage === "Interview",
+    canRequestMeeting: application.stage === "New" || application.stage === "Interview" || application.stage === "Deciding",
     meetings,
     pendingMeetingRequests: meetingRequests.pending,
     declinedMeetingRequests: meetingRequests.declined,
@@ -243,7 +243,7 @@ export default function PartnerApplicationDetail({
         <p className="text-sm text-destructive bg-destructive/10 rounded-lg px-4 py-3">{error}</p>
       )}
 
-      <section className="rounded-os-card bg-os-card p-6">
+      <section className="rounded-os-card bg-os-card p-5">
         <h2 className="font-heading text-[19px] font-semibold text-foreground mb-3">Pitch</h2>
         {canEditDetails && (
           <Form method="post" className="os-form flex flex-col gap-4">
@@ -295,7 +295,7 @@ export default function PartnerApplicationDetail({
       </section>
 
       {formAnswers.length > 0 && (
-        <section className="rounded-os-card bg-os-card p-6">
+        <section className="rounded-os-card bg-os-card p-5">
           <h2 className="font-heading text-[19px] font-semibold text-foreground mb-3">
             Application answers
           </h2>
@@ -314,7 +314,7 @@ export default function PartnerApplicationDetail({
         </section>
       )}
 
-      <section className="rounded-os-card bg-os-card p-6">
+      <section className="rounded-os-card bg-os-card p-5">
         <h2 className="font-heading text-[19px] font-semibold text-foreground">
           Statement of Work
         </h2>

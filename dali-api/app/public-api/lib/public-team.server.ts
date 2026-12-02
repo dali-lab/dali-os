@@ -1,4 +1,5 @@
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
+import { LEGACY_DOMAIN_ID } from "~/lib/prisma-shapes";
 import { publicMediaUrl } from "./public-media";
 
 // The public team directory on dali.website.
@@ -39,11 +40,12 @@ const USER_PUBLIC_SELECT = {
   firstName: true,
   lastName: true,
   classYear: true,
-  major: true,
+  majors: true,
   photoUrl: true,
   linkedinUrl: true,
   projectAssignments: {
     select: {
+      domainId: true,
       domain: { select: { displayName: true } },
       term: { select: { code: true, sortKey: true } },
     },
@@ -62,8 +64,8 @@ export async function listPublicTeam(): Promise<PublicTeamMember[]> {
     // someone "on the team", and it keeps applicants (no assignments) out.
     where: {
       OR: [
-        { projectAssignments: { some: {} } },
-        { coreAssignments: { some: {} } },
+        { projectAssignments: { some: { domainId: { not: LEGACY_DOMAIN_ID } } } },
+        { coreAssignments: { some: { backfilled: false } } },
       ],
     },
     orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
@@ -71,12 +73,18 @@ export async function listPublicTeam(): Promise<PublicTeamMember[]> {
   });
 
   return users.map((u) => {
-    // Domains worked, most-recent term first — the site prints the first as
-    // the headline role and the rest as secondary badges.
-    const byRecency = [...u.projectAssignments].sort(
-      (a, b) => b.term.sortKey - a.term.sortKey,
-    );
-    const roles = [...new Set(byRecency.map((a) => a.domain.displayName))];
+    const roles = [
+      ...new Set(
+        [
+          ...u.projectAssignments
+            .filter((a) => a.domainId !== LEGACY_DOMAIN_ID)
+            .map((a) => ({ name: a.domain.displayName, sortKey: a.term.sortKey })),
+          ...u.coreAssignments.map((c) => ({ name: "Core", sortKey: c.term.sortKey })),
+        ]
+          .sort((a, b) => b.sortKey - a.sortKey)
+          .map((r) => r.name),
+      ),
+    ];
     const coreRoleNames = [
       ...new Set(
         u.coreAssignments
@@ -105,7 +113,7 @@ export async function listPublicTeam(): Promise<PublicTeamMember[]> {
       // DALI OS has only the assignment record, so the two collapse.
       hiredRoles: roles,
       year: u.classYear ? String(u.classYear) : "",
-      majorMinor: u.major ?? "",
+      majorMinor: u.majors.join(", "),
       currentRole,
       termsInDali,
       coreRoleNames,

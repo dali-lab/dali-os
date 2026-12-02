@@ -4,7 +4,7 @@ vi.mock("~/lib/auth", () => ({
   requireMemberSession: vi.fn(),
   requireProjectEditAccess: vi.fn(),
 }));
-vi.mock("~/lib/db");
+vi.mock("~/lib/db.server");
 vi.mock("~/lib/cors", () => ({
   withCors: (_req: Request, res: Response) => res,
   handlePreflight: () => null,
@@ -13,8 +13,11 @@ vi.mock("~/projects/lib/task-notifications.server", () => ({
   notifyTaskComment: vi.fn().mockResolvedValue(undefined),
 }));
 
+vi.mock("~/projects/lib/board-access.server", () => ({ canReadBoardProject: vi.fn() }));
+
+import { canReadBoardProject } from "~/projects/lib/board-access.server";
 import { requireMemberSession, requireProjectEditAccess } from "~/lib/auth";
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { notifyTaskComment } from "~/projects/lib/task-notifications.server";
 import { loader, action } from "~/projects/routes/api.tasks.$id.comments";
 
@@ -47,6 +50,7 @@ function post(body: unknown) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(canReadBoardProject).mockResolvedValue(true);
   vi.mocked(requireMemberSession).mockResolvedValue({
     ok: true,
     auth: { user: { sub: CALLER } },
@@ -107,6 +111,14 @@ describe("GET /api/tasks/:id/comments", () => {
     mockPrisma.task.findUnique.mockResolvedValue(null);
     const res = await get();
     expect(res.status).toBe(404);
+  });
+
+  it("hides comments on a board the caller cannot read, without querying them", async () => {
+    vi.mocked(canReadBoardProject).mockResolvedValue(false);
+    const res = await get();
+    expect(res.status).toBe(404);
+    expect(canReadBoardProject).toHaveBeenCalledWith(CALLER, PROJECT_ID, expect.any(Request));
+    expect(mockPrisma.taskComment.findMany).not.toHaveBeenCalled();
   });
 });
 

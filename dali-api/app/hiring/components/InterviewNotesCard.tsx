@@ -2,7 +2,7 @@ import type React from "react";
 import { Link } from "react-router";
 import { Calendar, MapPin, Users } from "lucide-react";
 import { INTERVIEW_STATUS_TONES, INTERVIEW_STATUS_LABELS, RECOMMENDATION_TONES } from "~/hiring/lib/labels";
-import { Pill } from "~/hiring/components/cycle-setup/SetupCard";
+import { Pill } from "~/components/ui/Pill";
 import { DocEditor } from "~/components/doc";
 import { isEmptyBlocks } from "~/lib/blocks";
 
@@ -28,6 +28,8 @@ export interface InterviewNotesData {
   jointNotes?: { blocks: unknown[]; updatedAt: string | Date | null } | null;
   interviewers?: InterviewNotesInterviewer[];
   openInInterviewerHref?: string; // omit to hide the link
+  /** Rendered after the interviewers in the meta row (full variant only). */
+  interviewersAction?: React.ReactNode;
 }
 
 function JointNotesBody({ interviewId, blocks }: { interviewId: string; blocks: unknown[] }) {
@@ -166,6 +168,7 @@ export function InterviewNotesCard({
           {interviewers.length === 0
             ? "No interviewers assigned"
             : interviewers.map((a) => `${a.name} (${interviewerMetaLabel(a)})`).join(", ")}
+          {interview.interviewersAction}
         </span>
       </div>
       <div className="rounded-os-item bg-os-card p-3">

@@ -1,0 +1,197 @@
+import { describe, it, expect, beforeEach, vi } from "vitest";
+
+const h = vi.hoisted(() => {
+  const runs: Record<string, ReturnType<typeof vi.fn>> = {};
+  const def = (name: string) => ({
+    name,
+    description: name,
+    requiredScope: "mcp:read" as const,
+    inputSchema: { type: "object" },
+  });
+  const run = (fn: string) => (runs[fn] ??= vi.fn());
+  return { runs, def, run };
+});
+
+vi.mock("../whoami", () => ({ WHOAMI_TOOL: h.def("whoami"), runWhoami: h.run("runWhoami") }));
+vi.mock("../list-my-notifications", () => ({
+  LIST_MY_NOTIFICATIONS_TOOL: h.def("list_my_notifications"),
+  runListMyNotifications: h.run("runListMyNotifications"),
+}));
+vi.mock("../list-my-upcoming-meetings", () => ({
+  LIST_MY_UPCOMING_MEETINGS_TOOL: h.def("list_my_upcoming_meetings"),
+  runListMyUpcomingMeetings: h.run("runListMyUpcomingMeetings"),
+}));
+vi.mock("../get-member-profile", () => ({
+  GET_MEMBER_PROFILE_TOOL: h.def("get_member_profile"),
+  runGetMemberProfile: h.run("runGetMemberProfile"),
+}));
+vi.mock("../schedule-meeting", () => ({
+  SCHEDULE_MEETING_TOOL: h.def("schedule_meeting"),
+  runScheduleMeeting: h.run("runScheduleMeeting"),
+}));
+vi.mock("../list-my-calendar-links", () => ({
+  LIST_MY_CALENDAR_LINKS_TOOL: h.def("list_my_calendar_links"),
+  runListMyCalendarLinks: h.run("runListMyCalendarLinks"),
+}));
+vi.mock("../mark-notification-read", () => ({
+  MARK_NOTIFICATION_READ_TOOL: h.def("mark_notification_read"),
+  runMarkNotificationRead: h.run("runMarkNotificationRead"),
+}));
+vi.mock("../rsvp-to-notification", () => ({
+  RSVP_TO_NOTIFICATION_TOOL: h.def("rsvp_to_notification"),
+  runRsvpToNotification: h.run("runRsvpToNotification"),
+}));
+vi.mock("../notification-preferences", () => ({
+  LIST_NOTIFICATION_PREFERENCES_TOOL: h.def("list_notification_preferences"),
+  runListNotificationPreferences: h.run("runListNotificationPreferences"),
+  SET_NOTIFICATION_PREFERENCE_TOOL: h.def("set_notification_preference"),
+  runSetNotificationPreference: h.run("runSetNotificationPreference"),
+}));
+vi.mock("../cancel-meeting", () => ({
+  CANCEL_MEETING_TOOL: h.def("cancel_meeting"),
+  runCancelMeeting: h.run("runCancelMeeting"),
+}));
+vi.mock("../list-groups", () => ({ LIST_GROUPS_TOOL: h.def("list_groups"), runListGroups: h.run("runListGroups") }));
+vi.mock("../list-projects", () => ({
+  LIST_PROJECTS_TOOL: h.def("list_projects"),
+  runListProjects: h.run("runListProjects"),
+}));
+vi.mock("../get-project", () => ({
+  GET_PROJECT_TOOL: h.def("get_project"),
+  runGetProject: h.run("runGetProject"),
+}));
+vi.mock("../list-terms", () => ({ LIST_TERMS_TOOL: h.def("list_terms"), runListTerms: h.run("runListTerms") }));
+vi.mock("../list-my-tasks", () => ({
+  LIST_MY_TASKS_TOOL: h.def("list_my_tasks"),
+  runListMyTasks: h.run("runListMyTasks"),
+}));
+vi.mock("../get-task", () => ({ GET_TASK_TOOL: h.def("get_task"), runGetTask: h.run("runGetTask") }));
+vi.mock("../create-project", () => ({
+  CREATE_PROJECT_TOOL: h.def("create_project"),
+  runCreateProject: h.run("runCreateProject"),
+}));
+vi.mock("../list-sprints", () => ({ LIST_SPRINTS_TOOL: h.def("list_sprints"), runListSprints: h.run("runListSprints") }));
+vi.mock("../list-epics", () => ({ LIST_EPICS_TOOL: h.def("list_epics"), runListEpics: h.run("runListEpics") }));
+vi.mock("../list-project-pages", () => ({
+  LIST_PROJECT_PAGES_TOOL: h.def("list_project_pages"),
+  runListProjectPages: h.run("runListProjectPages"),
+}));
+vi.mock("../read-page", () => ({ READ_PAGE_TOOL: h.def("read_page"), runReadPage: h.run("runReadPage") }));
+vi.mock("../create-page", () => ({ CREATE_PAGE_TOOL: h.def("create_page"), runCreatePage: h.run("runCreatePage") }));
+vi.mock("../list-project-files", () => ({
+  LIST_PROJECT_FILES_TOOL: h.def("list_project_files"),
+  runListProjectFiles: h.run("runListProjectFiles"),
+}));
+vi.mock("../upload-project-file", () => ({
+  UPLOAD_PROJECT_FILE_TOOL: h.def("upload_project_file"),
+  runUploadProjectFile: h.run("runUploadProjectFile"),
+}));
+vi.mock("../time-entries", () => ({
+  LIST_MY_TIME_ENTRIES_TOOL: h.def("list_my_time_entries"),
+  runListMyTimeEntries: h.run("runListMyTimeEntries"),
+}));
+vi.mock("../project-showcase", () => ({
+  UPDATE_PROJECT_SHOWCASE_TOOL: h.def("update_project_showcase"),
+  runUpdateProjectShowcase: h.run("runUpdateProjectShowcase"),
+}));
+vi.mock("../staffing", () => ({
+  GET_STAFFING_BOARD_TOOL: h.def("get_staffing_board"),
+  runGetStaffingBoard: h.run("runGetStaffingBoard"),
+}));
+vi.mock("../document-curation", () => ({
+  LIST_DOCUMENT_SHARING_TOOL: h.def("list_document_sharing"),
+  runListDocumentSharing: h.run("runListDocumentSharing"),
+}));
+vi.mock("../get-sharing", () => ({
+  GET_SHARING_TOOL: h.def("get_sharing"),
+  runGetSharing: h.run("runGetSharing"),
+}));
+
+import { BASE_TOOLS } from "../base";
+import type { McpCtx } from "../../registry";
+
+const CTX: McpCtx = {
+  user: {
+    id: "u1",
+    daliEmail: "ada@dali.example.edu",
+    dartmouthEmail: "ada@example.edu",
+    netId: "f00001",
+    firstName: "Ada",
+    lastName: "Lovelace",
+  },
+  scopes: ["mcp:read", "mcp:write"],
+  request: new Request("http://x/mcp"),
+};
+const ARGS = { id: "x1" };
+
+type Shape = "caller" | "callerArgs" | "user" | "args" | "callerOnly" | "userOnly" | "none";
+
+const EXPECTED: [string, string, Shape][] = [
+  ["whoami", "runWhoami", "user"],
+  ["list_my_notifications", "runListMyNotifications", "callerArgs"],
+  ["list_my_upcoming_meetings", "runListMyUpcomingMeetings", "callerArgs"],
+  ["get_member_profile", "runGetMemberProfile", "caller"],
+  ["schedule_meeting", "runScheduleMeeting", "user"],
+  ["list_my_calendar_links", "runListMyCalendarLinks", "callerOnly"],
+  ["mark_notification_read", "runMarkNotificationRead", "caller"],
+  ["rsvp_to_notification", "runRsvpToNotification", "user"],
+  ["list_notification_preferences", "runListNotificationPreferences", "callerOnly"],
+  ["set_notification_preference", "runSetNotificationPreference", "caller"],
+  ["cancel_meeting", "runCancelMeeting", "caller"],
+  ["list_groups", "runListGroups", "caller"],
+  ["list_projects", "runListProjects", "caller"],
+  ["get_project", "runGetProject", "caller"],
+  ["list_terms", "runListTerms", "none"],
+  ["list_my_tasks", "runListMyTasks", "caller"],
+  ["get_task", "runGetTask", "caller"],
+  ["create_project", "runCreateProject", "caller"],
+  ["list_sprints", "runListSprints", "caller"],
+  ["list_epics", "runListEpics", "caller"],
+  ["list_project_pages", "runListProjectPages", "caller"],
+  ["read_page", "runReadPage", "caller"],
+  ["create_page", "runCreatePage", "caller"],
+  ["list_project_files", "runListProjectFiles", "caller"],
+  ["upload_project_file", "runUploadProjectFile", "caller"],
+  ["list_my_time_entries", "runListMyTimeEntries", "caller"],
+  ["update_project_showcase", "runUpdateProjectShowcase", "caller"],
+  ["get_staffing_board", "runGetStaffingBoard", "caller"],
+  ["list_document_sharing", "runListDocumentSharing", "caller"],
+  ["get_sharing", "runGetSharing", "caller"],
+];
+
+const EXPECTED_CALL: Record<Shape, unknown[]> = {
+  caller: ["u1", ARGS, CTX],
+  callerArgs: ["u1", ARGS],
+  user: [CTX.user, ARGS],
+  args: [ARGS],
+  callerOnly: ["u1"],
+  userOnly: [CTX.user],
+  none: [],
+};
+
+beforeEach(() => vi.clearAllMocks());
+
+describe("BASE_TOOLS", () => {
+  it("serves every original tool once, in the order tools/list has always listed them", () => {
+    expect(BASE_TOOLS.map((t) => t.def.name)).toEqual(EXPECTED.map(([name]) => name));
+  });
+
+  it("keeps each tool's definition as its module declares it", () => {
+    for (const t of BASE_TOOLS) expect(t.def).toEqual(h.def(t.def.name));
+  });
+
+  it.each(EXPECTED)("%s calls %s with the %s arguments and returns its result", async (name, fn, shape) => {
+    h.runs[fn].mockResolvedValue({ from: fn });
+    const tool = BASE_TOOLS.find((t) => t.def.name === name)!;
+    await expect(tool.run(CTX, ARGS)).resolves.toEqual({ from: fn });
+    expect(h.runs[fn]).toHaveBeenCalledTimes(1);
+    expect(h.runs[fn]).toHaveBeenCalledWith(...EXPECTED_CALL[shape]);
+  });
+
+  it("lets a runner's error reach the dispatcher unchanged", async () => {
+    const err = Object.assign(new Error("Task t1 not found"), { status: 404 });
+    h.runs.runGetTask.mockRejectedValue(err);
+    const tool = BASE_TOOLS.find((t) => t.def.name === "get_task")!;
+    await expect(tool.run(CTX, ARGS)).rejects.toBe(err);
+  });
+});

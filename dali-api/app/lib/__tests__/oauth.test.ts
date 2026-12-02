@@ -3,14 +3,14 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 const mockVerifyIdToken = vi.hoisted(() => vi.fn());
 const mockGetPayload = vi.hoisted(() => vi.fn());
 
-vi.mock("~/lib/db");
+vi.mock("~/lib/db.server");
 vi.mock("google-auth-library", () => ({
   OAuth2Client: vi.fn().mockImplementation(function () {
     return { verifyIdToken: mockVerifyIdToken };
   }),
 }));
 
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import {
   authorizationResponseUrl,
   verifyPKCE,
@@ -18,7 +18,7 @@ import {
   isAllowedRedirectUri,
   exchangeAuthorizationCode,
   buildUserInfo,
-} from "~/lib/oauth";
+} from "~/lib/oauth.server";
 
 const mockPrisma = prisma as unknown as {
   oAuthSession: {
@@ -268,7 +268,7 @@ describe("exchangeAuthorizationCode", () => {
     );
   });
 
-  it("succeeds and returns userId/provider/accountType", async () => {
+  it("succeeds and returns the user, scopes and client", async () => {
     const { createHash } = await import("node:crypto");
     const challenge = createHash("sha256")
       .update(baseParams.codeVerifier)
@@ -282,15 +282,11 @@ describe("exchangeAuthorizationCode", () => {
       codeChallenge: challenge,
       codeChallengeMethod: "S256",
       userId: "user-abc",
-      provider: "cas",
-      accountType: "dartmouth",
     });
 
     const result = await exchangeAuthorizationCode(baseParams);
     expect(result).toEqual({
       userId: "user-abc",
-      provider: "cas",
-      accountType: "dartmouth",
       scopes: [],
       clientId: baseParams.clientId,
     });

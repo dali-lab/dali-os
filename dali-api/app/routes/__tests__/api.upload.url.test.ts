@@ -1,10 +1,10 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
-vi.mock("~/lib/s3", () => ({ getDownloadUrl: vi.fn() }));
+vi.mock("~/lib/s3.server", () => ({ getDownloadUrl: vi.fn() }));
 
 import { requireAuth } from "~/lib/auth";
-import { getDownloadUrl } from "~/lib/s3";
+import { getDownloadUrl } from "~/lib/s3.server";
 import { loader } from "~/routes/api.upload.url";
 
 function call(key: string) {
@@ -24,7 +24,7 @@ describe("GET /api/upload/url", () => {
     expect(await res.json()).toEqual({ url: "https://signed.example/x" });
   });
 
-  it.each(["uploads/resumes/u2/a.pdf", "resumes/u2/a.pdf", "/uploads/payroll-imports/x.csv"])(
+  it.each(["uploads/resumes/u2/a.pdf", "resumes/u2/a.pdf", "/uploads/payroll-imports/x.csv", "uploads/../uploads/resumes/u2/a.pdf", "uploads//resumes/u2/a.pdf"])(
     "returns 404 for the reserved key %s without signing",
     async (key) => {
       const res = await call(key);

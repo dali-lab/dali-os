@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
 import {
   fileMatchesAccept,
+  formUploadKeyPrefix,
+  isFormUploadKeyFor,
   isReservedUploadKey,
   MAX_FILE_STORE_BYTES,
   MAX_FORM_UPLOAD_BYTES,
@@ -82,7 +84,9 @@ describe("uploadCapForKey", () => {
     "uploads/applications/portfolio/uuid-portfolio.pdf",
     "release-notes/uploads/uuid-demo.mp4",
     "uploads/release-notes/uploads/uuid-demo.mp4",
-  ])("gives form file-upload answers and release note videos 50 MB: %s", (key) => {
+    "gallery-originals/u1/uuid-IMG_0001.jpg",
+    "uploads/gallery-originals/u1/uuid-IMG_0001.jpg",
+  ])("gives form file-upload answers, release note videos and gallery originals 50 MB: %s", (key) => {
     const cap = uploadCapForKey(key);
     expect(cap.maxBytes).toBe(MAX_FORM_UPLOAD_BYTES);
     expect(cap.maxBytes).toBe(50 * 1024 * 1024);
@@ -98,6 +102,8 @@ describe("uploadCapForKey", () => {
     "whiteboard-images/uuid.png",
     // A look-alike segment deeper in the key doesn't count.
     "avatars/project-files/uuid.png",
+    // Display copies and tiles stay small.
+    "uploads/gallery/u1/uuid-display.webp",
   ])("keeps everything else at 10 MB: %s", (key) => {
     const cap = uploadCapForKey(key);
     expect(cap.maxBytes).toBe(MAX_UPLOAD_BYTES);
@@ -114,14 +120,42 @@ describe("isReservedUploadKey", () => {
     "//uploads/resumes/u1/a.pdf",
     "resumes/u1/a.pdf",
     "uploads/resumes/u1/a.pdf",
+    "drive-downloads/x.zip",
+    "uploads/drive-downloads/x.zip",
+    "uploads/../uploads/resumes/x.pdf",
+    "uploads//resumes/x.pdf",
+    "uploads/./resumes/x.pdf",
+    "uploads/avatars/../resumes/x.pdf",
+    "uploads/avatars/../../uploads/payroll-imports/x.csv",
   ])("reserves %s", (key) => {
     expect(isReservedUploadKey(key)).toBe(true);
   });
 
-  it.each(["avatars/me.png", "uploads/avatars/me.png", "resumes-old/a.pdf", "applications/resumes/a.pdf", "uploads/uploads/resumes/a.pdf"])(
+  it.each(["avatars/me.png", "uploads/avatars/me.png", "resumes-old/a.pdf", "applications/resumes/a.pdf", "uploads/uploads/resumes/a.pdf", "uploads/avatars/../me.png", "uploads//avatars/me.png"])(
     "allows %s",
     (key) => {
       expect(isReservedUploadKey(key)).toBe(false);
     },
   );
+});
+
+describe("isFormUploadKeyFor", () => {
+  it("accepts a key under the question's prefix, scoped or not", () => {
+    expect(formUploadKeyPrefix("shots")).toBe("applications/shots/");
+    expect(isFormUploadKeyFor("uploads/applications/shots/abc-a.png", "shots")).toBe(true);
+    expect(isFormUploadKeyFor("applications/shots/abc-a.png", "shots")).toBe(true);
+  });
+
+  it("rejects another question's key, other prefixes and nested or empty names", () => {
+    expect(isFormUploadKeyFor("uploads/applications/cv/abc-a.png", "shots")).toBe(false);
+    expect(isFormUploadKeyFor("uploads/avatars/abc-a.png", "shots")).toBe(false);
+    expect(isFormUploadKeyFor("uploads/applications/shots/", "shots")).toBe(false);
+    expect(isFormUploadKeyFor("uploads/applications/shots/x/a.png", "shots")).toBe(false);
+  });
+
+  it("rejects path tricks", () => {
+    expect(isFormUploadKeyFor("uploads/applications/shots/../../resumes/a.pdf", "shots")).toBe(false);
+    expect(isFormUploadKeyFor("uploads/applications/shots/./a.png", "shots")).toBe(false);
+    expect(isFormUploadKeyFor("uploads/applications/x/y/a.png", "x/y")).toBe(false);
+  });
 });

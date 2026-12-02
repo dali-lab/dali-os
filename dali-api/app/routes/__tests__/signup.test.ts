@@ -6,7 +6,7 @@ const mockSignInMagicLink = vi.hoisted(() => vi.fn());
 const mockClassifyPartnerEmail = vi.hoisted(() => vi.fn());
 const mockSendMemberEmailConflictEmail = vi.hoisted(() => vi.fn());
 
-vi.mock("~/lib/db");
+vi.mock("~/lib/db.server");
 
 vi.mock("~/lib/betterauth.server", () => ({
   auth: {
@@ -28,7 +28,7 @@ vi.mock("~/partners/lib/partner-emails.server", () => ({
 }));
 
 import { loader, action } from "~/routes/signup";
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 
 const mockUserFindFirst = vi.mocked(prisma.user.findFirst);
 
@@ -154,7 +154,7 @@ describe("POST /signup duplicate guard (member/dartmouth)", () => {
     // The link goes to the canonical email (sign-in), not a new /welcome signup.
     expect(mockSignInMagicLink).toHaveBeenCalledWith(
       expect.objectContaining({
-        body: expect.objectContaining({ email: "ada@dali.dartmouth.edu", callbackURL: "/" }),
+        body: expect.objectContaining({ email: "ada@dali.dartmouth.edu", callbackURL: "/login" }),
       }),
     );
   });
@@ -257,7 +257,7 @@ describe("POST /signup action — next threading", () => {
 
     expect(mockSignInMagicLink).toHaveBeenCalledWith(
       expect.objectContaining({
-        body: expect.objectContaining({ callbackURL: "/education/check-in/abc" }),
+        body: expect.objectContaining({ callbackURL: "/login?next=%2Feducation%2Fcheck-in%2Fabc" }),
       }),
     );
   });

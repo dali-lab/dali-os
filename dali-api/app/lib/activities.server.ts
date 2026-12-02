@@ -1,18 +1,18 @@
-// Server-side Activities resolution + authoring (specs/activities.md §7). The
+// Server-side Activities resolution + authoring (specs/archive/activities.md §7). The
 // layout loader calls resolveActiveActivitiesForUser once per navigation and
 // plumbs the result to the client; the surface
 // route uses getActivityForMember + the mechanic registry; the admin routes use
 // the CRUD helpers. `kind` is validated against the registry, never a DB enum.
 
-import { prisma } from "~/lib/db";
-import {
+import { prisma } from "~/lib/db.server";
+import type {
   Prisma,
-  type Activity,
-  type ActivityScoring,
-  type ActivityStatus,
+  Activity,
+  ActivityScoring,
+  ActivityStatus,
 } from "~/generated/prisma/client";
-import { getActiveCoreCycleTermIds, getAdminUserIdsFromEnv, type UserRoles } from "~/lib/roles";
-import { resolveGroupMembers } from "~/lib/groups";
+import { getCoreAccessTermIds, getAdminUserIdsFromEnv, type UserRoles } from "~/lib/roles";
+import { resolveGroupMembers } from "~/lib/groups.server";
 import { fullName } from "~/lib/display";
 import { LAB_MEMBER_WHERE, MEMBER_LIST_ORDER_BY } from "~/lib/prisma-shapes";
 import { ROLE_TARGETS } from "~/lib/feature-flags";
@@ -27,6 +27,7 @@ import {
   type RosterMember,
 } from "~/lib/activities";
 import { mechanicServer } from "~/activities/mechanics/registry.server";
+import { cachedForLayout, LAB_SCOPE } from "~/lib/layout-cache.server";
 
 // ─── Audience ────────────────────────────────────────────────────────────────
 // everyone ∪ role ∪ assigned group ∪ explicit participant. The role half is the
@@ -85,7 +86,7 @@ async function resolveRoleTargetMembers(roleKeys: string[]): Promise<string[]> {
   }
   if (wanted.has("isCore")) {
     // Core tracks the active election cycle, same window as computeIsCore.
-    const cycleTermIds = await getActiveCoreCycleTermIds();
+    const cycleTermIds = await getCoreAccessTermIds();
     if (cycleTermIds.length > 0) {
       add(
         await prisma.coreAssignment.findMany({
@@ -265,10 +266,15 @@ export async function resolveActiveActivitiesForUser(
   now: Date,
   pathname: string,
 ): Promise<ActiveActivity[]> {
-  const rows = await prisma.activity.findMany({
-    where: { status: "Published", startsAt: { lte: now }, endsAt: { gte: now } },
-    orderBy: { startsAt: "asc" },
-  });
+  // Not-yet-ended rows are cached lab-wide and narrowed to the live window per
+  // call, so a cached read still starts and ends an activity on time.
+  const upcoming = await cachedForLayout(LAB_SCOPE, "activities", () =>
+    prisma.activity.findMany({
+      where: { status: "Published", endsAt: { gte: now } },
+      orderBy: { startsAt: "asc" },
+    }),
+  );
+  const rows = upcoming.filter((a) => a.startsAt <= now && a.endsAt >= now);
 
   const out: ActiveActivity[] = [];
   for (const a of rows) {

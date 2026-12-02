@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 const updateMany = vi.hoisted(() => vi.fn());
-vi.mock("~/lib/db", () => ({ prisma: { devicePairing: { updateMany } } }));
+vi.mock("~/lib/db.server", () => ({ prisma: { devicePairing: { updateMany } } }));
 const requireMobileUser = vi.fn();
 vi.mock("~/lib/mobile-auth.server", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/lib/mobile-auth.server")>()),
@@ -12,7 +12,7 @@ vi.mock("~/lib/app-env", async (importOriginal) => ({
   getApiBaseUrl: () => "https://os.example",
 }));
 
-import { hashCode, HANDOFF_TTL_MS } from "~/lib/pairing";
+import { hashCode, HANDOFF_TTL_MS } from "~/lib/pairing.server";
 import { action } from "../api.mobile.webview";
 
 const post = (body: unknown, method = "POST") =>

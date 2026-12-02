@@ -1,5 +1,5 @@
 // Auto-archive job: sweeps tasks that have sat in a terminal status
-// (Done / Cancelled) untouched past the configured threshold and stamps
+// (Done / Cancelled) past the configured threshold and stamps
 // Task.archivedAt so they drop off the project board (the loader filters
 // archivedAt: null). Rows are preserved, not deleted.
 //
@@ -11,49 +11,117 @@
 // threshold) so managers clear Done/Cancelled off the board immediately;
 // the weekly job keeps the age-gated sweep via `archiveIdleTasks`.
 
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { jobByName, resolveJobSettings } from "~/jobs/registry";
 import type { JobContext, JobResult } from "~/jobs/registry";
+import { ARCHIVABLE_STATUSES } from "~/projects/lib/task-archive.server";
 
-const ARCHIVABLE_STATUSES = ["Done", "Cancelled"] as const;
 const DEFAULT_ARCHIVE_AFTER_DAYS = 7;
+
+const FALLBACK_PAGE = 500;
+const FALLBACK_MAX_PAGES = 20;
 
 export async function archiveIdleTasks(opts: {
   now: Date;
   archiveAfterDays: number;
   projectId?: string;
 }): Promise<number> {
-  const days = opts.archiveAfterDays;
-  const cutoff = new Date(opts.now.getTime() - days * 24 * 60 * 60 * 1000);
+  const cutoff = new Date(opts.now.getTime() - opts.archiveAfterDays * 24 * 60 * 60 * 1000);
+  const scope = {
+    ...(opts.projectId ? { projectId: opts.projectId } : {}),
+    project: { kind: { not: "AlumniOutreach" as const } },
+  };
 
   const { count } = await prisma.task.updateMany({
-    where: {
-      archivedAt: null,
-      status: { in: [...ARCHIVABLE_STATUSES] },
-      // updatedAt is bumped on any field edit, so this is "no activity since".
-      updatedAt: { lt: cutoff },
-      ...(opts.projectId ? { projectId: opts.projectId } : {}),
-    },
+    where: { archivedAt: null, status: "Done", completedAt: { lt: cutoff }, ...scope },
     data: { archivedAt: opts.now },
   });
 
-  return count;
+  // Cancelled tasks and Done rows without completedAt: age from the latest
+  // terminal status change, else updatedAt.
+  let archived = count;
+  let cursor: string | undefined;
+  for (let page = 0; page < FALLBACK_MAX_PAGES; page++) {
+    const candidates = await prisma.task.findMany({
+      where: {
+        archivedAt: null,
+        OR: [{ status: "Cancelled" }, { status: "Done", completedAt: null }],
+        ...scope,
+      },
+      select: { id: true, updatedAt: true },
+      orderBy: { id: "asc" },
+      take: FALLBACK_PAGE,
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+    });
+    if (candidates.length === 0) break;
+    cursor = candidates[candidates.length - 1]!.id;
+
+    const changes = await prisma.taskStatusChange.groupBy({
+      by: ["taskId"],
+      where: { taskId: { in: candidates.map((c) => c.id) }, toStatus: { in: [...ARCHIVABLE_STATUSES] } },
+      _max: { changedAt: true },
+    });
+    const lastChange = new Map(changes.map((c) => [c.taskId, c._max.changedAt]));
+    const ids = candidates
+      .filter((c) => (lastChange.get(c.id) ?? c.updatedAt).getTime() < cutoff.getTime())
+      .map((c) => c.id);
+    if (ids.length > 0) {
+      const res = await prisma.task.updateMany({
+        where: { id: { in: ids }, archivedAt: null },
+        data: { archivedAt: opts.now },
+      });
+      archived += res.count;
+    }
+    if (candidates.length < FALLBACK_PAGE) break;
+  }
+
+  return archived;
 }
 
-/** Archive every live Done/Cancelled task on a project, regardless of idle age. */
-export async function archiveTerminalTasks(opts: {
-  now: Date;
-  projectId: string;
-}): Promise<number> {
-  const { count } = await prisma.task.updateMany({
+export const OUTREACH_ARCHIVE_GRACE_DAYS = 14;
+const OUTREACH_ARCHIVE_PAGE = 500;
+
+export function initiativeEndsAt(epic: {
+  endsAt: Date | null;
+  communityEvent: { endsAt: Date } | null;
+  scheduledMeeting: { selectedAt: Date | null } | null;
+} | null): Date | null {
+  return epic?.endsAt ?? epic?.communityEvent?.endsAt ?? epic?.scheduledMeeting?.selectedAt ?? null;
+}
+
+export async function archiveOutreachAfterInitiativeEnd(now: Date): Promise<number> {
+  const cutoff = now.getTime() - OUTREACH_ARCHIVE_GRACE_DAYS * 24 * 60 * 60 * 1000;
+  const candidates = await prisma.task.findMany({
     where: {
-      projectId: opts.projectId,
       archivedAt: null,
       status: { in: [...ARCHIVABLE_STATUSES] },
+      project: { kind: "AlumniOutreach" },
+      epicId: { not: null },
     },
-    data: { archivedAt: opts.now },
+    select: {
+      id: true,
+      epic: {
+        select: {
+          endsAt: true,
+          communityEvent: { select: { endsAt: true } },
+          scheduledMeeting: { select: { selectedAt: true } },
+        },
+      },
+    },
+    orderBy: { id: "asc" },
+    take: OUTREACH_ARCHIVE_PAGE,
   });
-
+  const ids = candidates
+    .filter((c) => {
+      const end = initiativeEndsAt(c.epic);
+      return end !== null && end.getTime() < cutoff;
+    })
+    .map((c) => c.id);
+  if (ids.length === 0) return 0;
+  const { count } = await prisma.task.updateMany({
+    where: { id: { in: ids }, archivedAt: null },
+    data: { archivedAt: now },
+  });
   return count;
 }
 
@@ -74,7 +142,8 @@ export async function runTaskAutoArchive({
   settings,
 }: JobContext): Promise<JobResult> {
   const days = settings.archiveAfterDays ?? DEFAULT_ARCHIVE_AFTER_DAYS;
-  const count = await archiveIdleTasks({ now, archiveAfterDays: days });
+  const count =
+    (await archiveIdleTasks({ now, archiveAfterDays: days })) + (await archiveOutreachAfterInitiativeEnd(now));
 
   return {
     items: count,

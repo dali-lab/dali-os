@@ -1,17 +1,17 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
-vi.mock("~/lib/db", () => ({ prisma: { gmailIntegration: { update: vi.fn() } } }));
+vi.mock("~/lib/db.server", () => ({ prisma: { gmailIntegration: { update: vi.fn() } } }));
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn(), isAdmin: vi.fn() }));
 vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn() }));
-vi.mock("~/lib/gmail-integration", () => ({ listSenderIntegrations: vi.fn() }));
+vi.mock("~/lib/gmail-integration.server", () => ({ listSenderIntegrations: vi.fn() }));
 vi.mock("~/email/lib/categories.server", () => ({
   CATEGORY_INTENTS: ["save-category", "delete-category"],
   handleInboxCategoryAction: vi.fn(async () => Response.json({ ok: true })),
   loadInboxCategories: vi.fn(),
 }));
 
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { isAdmin, isCore } from "~/lib/roles";
 import { handleInboxCategoryAction } from "~/email/lib/categories.server";

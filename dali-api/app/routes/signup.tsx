@@ -1,20 +1,23 @@
-import type { ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { Form, Link, redirect, useActionData, useLoaderData, useNavigation, useSearchParams } from "react-router";
+import { ArrowLeft, Briefcase, ChevronRight, GraduationCap, Mail, UsersRound, type LucideIcon } from "lucide-react";
 import type { Route } from "./+types/signup";
 import {
   humanDuration,
   MAGIC_LINK_TTL_SECONDS,
 } from "~/email/lib/auth-email";
-import { pickSafeLoginNext } from "~/lib/login-next";
+import { loginLandingUrl, pickSafeLoginNext } from "~/lib/login-next";
 import { requireAuth } from "~/lib/auth";
 import { auth } from "~/lib/betterauth.server";
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import {
   classifyPartnerEmail,
   normalizeEmail,
 } from "~/partners/lib/magic-link.server";
 import { sendMemberEmailConflictEmail } from "~/partners/lib/partner-emails.server";
-import AuthShell from "~/components/auth/AuthShell";
+import { AuthButton } from "~/components/auth/AuthButton";
+import { AuthInput, AuthNotice, AuthShellV2 } from "~/components/auth/v2";
+import { cn } from "~/lib/cn";
 
 export const meta: Route.MetaFunction = () => [{ title: "DALI OS · Create account" }];
 
@@ -29,6 +32,13 @@ const DOOR_LABELS: Record<Door, string> = {
   member: "DALI Lab member",
   dartmouth: "Dartmouth student",
   partner: "Partner",
+};
+
+// The door-card subline on the picker.
+const DOOR_DESCRIPTIONS: Record<Door, string> = {
+  member: "Current lab members",
+  dartmouth: "Lab applications, workshops, and more",
+  partner: "Working with the lab on a project",
 };
 
 // One short line shown on each door's own sign-up page.
@@ -56,7 +66,10 @@ export async function loader({ request }: Route.LoaderArgs) {
   // usually. Without this a scan that leads to account creation ends on the
   // welcome screen and the destination is lost.
   const next = pickSafeLoginNext(url.searchParams.get("next"));
-  return { door: isValidDoor(door) ? door : null, next };
+  return {
+    door: isValidDoor(door) ? door : null,
+    next,
+  };
 }
 
 export async function action({ request }: Route.ActionArgs) {
@@ -119,7 +132,7 @@ export async function action({ request }: Route.ActionArgs) {
           await auth.api.signInMagicLink({
             body: {
               email: existing.email ?? normalized,
-              callbackURL: next ?? "/",
+              callbackURL: loginLandingUrl(next),
             },
             headers: request.headers,
           });
@@ -148,87 +161,46 @@ export async function action({ request }: Route.ActionArgs) {
 
 // ── Door picker ───────────────────────────────────────────────────────────────
 
-function DoorPicker({ next }: { next: string | null }) {
-  // Door icon badges — matched to the login door cards so "create account" and
-  // "sign in" present the same three doors identically.
-  const doors: { door: Door; label: string; description: string; icon: ReactNode }[] = [
-    {
-      door: "member",
-      label: "DALI Lab member",
-      description: "Current lab members",
-      icon: (
-        <div className="w-10 h-10 rounded-full bg-accent-coral/10 flex items-center justify-center flex-shrink-0">
-          <svg className="w-5 h-5 text-accent-coral" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z" />
-          </svg>
-        </div>
-      ),
-    },
-    {
-      door: "dartmouth",
-      label: "Dartmouth student",
-      description: "Lab applications, workshops, and more",
-      icon: (
-        <div className="w-10 h-10 rounded-full bg-card flex items-center justify-center flex-shrink-0 shadow-sm">
-          <svg className="w-5 h-5 text-dark-blue" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 14l9-5-9-5-9 5 9 5z" />
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z" />
-          </svg>
-        </div>
-      ),
-    },
-    {
-      door: "partner",
-      label: "Partner",
-      description: "Working with the lab on a project",
-      icon: (
-        <div className="w-10 h-10 rounded-full bg-card flex items-center justify-center flex-shrink-0 shadow-sm">
-          <svg className="w-5 h-5 text-dark-blue" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-          </svg>
-        </div>
-      ),
-    },
-  ];
+// dali.os door badges: tinted icon squares, matching the prototype's pairs.
+const DOOR_ICONS: Record<Door, { icon: LucideIcon; className: string }> = {
+  member: { icon: UsersRound, className: "bg-[#2f6f7a] text-[#d3f3f7]" },
+  dartmouth: { icon: GraduationCap, className: "bg-[#5d4a7d] text-[#ece0ff]" },
+  partner: { icon: Briefcase, className: "bg-[#7a5a2f] text-[#fbe6c5]" },
+};
 
+const LINK = "font-semibold text-os-accent transition-colors duration-150 hover:text-os-accent-hover";
+
+function DoorPicker({ next }: { next: string | null }) {
   return (
     <>
-      <div className="flex flex-col gap-4">
-        {doors.map(({ door, label, description, icon }) => (
-          <Link
-            key={door}
-            to={`/signup?door=${door}${next ? `&next=${encodeURIComponent(next)}` : ""}`}
-            className="w-full flex items-center gap-4 p-5 rounded-2xl border-2 border-transparent bg-brand-tint hover:border-accent-coral transition group text-left"
-          >
-            {icon}
-            <div className="flex-1 min-w-0">
-              <span className="font-heading font-semibold text-dark-blue group-hover:text-accent-coral transition block">
-                {label}
-              </span>
-              <span className="text-xs text-muted-foreground mt-0.5 block">
-                {description}
-              </span>
-            </div>
-            <svg
-              className="w-4 h-4 text-muted-foreground group-hover:text-accent-coral transition flex-shrink-0"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
+      <div className="flex flex-col gap-2">
+        {VALID_DOORS.map((door, i) => {
+          const { icon: Icon, className } = DOOR_ICONS[door];
+          return (
+            <Link
+              key={door}
+              to={`/signup?door=${door}${next ? `&next=${encodeURIComponent(next)}` : ""}`}
+              style={{ animationDelay: `${60 * i}ms` }}
+              className="group flex w-full items-center gap-3 rounded-xl border border-os-container bg-os-card p-3.5 text-left transition-colors duration-150 hover:border-os-container-hi hover:bg-os-card-hover active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40 motion-safe:animate-auth-rise"
             >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M9 5l7 7-7 7"
+              <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-lg", className)}>
+                <Icon className="h-[18px] w-[18px]" aria-hidden />
+              </span>
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="text-sm font-semibold text-foreground">{DOOR_LABELS[door]}</span>
+                <span className="truncate text-xs text-os-grey">{DOOR_DESCRIPTIONS[door]}</span>
+              </span>
+              <ChevronRight
+                className="h-4 w-4 shrink-0 text-os-muted transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-foreground"
+                aria-hidden
               />
-            </svg>
-          </Link>
-        ))}
+            </Link>
+          );
+        })}
       </div>
-
-      <p className="mt-6 text-center text-sm text-muted-foreground">
+      <p className="mt-6 text-sm text-os-grey">
         Already have an account?{" "}
-        <Link to="/login" className="underline hover:text-foreground">
+        <Link to="/login" className={LINK}>
           Sign in
         </Link>
       </p>
@@ -249,74 +221,84 @@ function DoorSignup({ door, next, actionData }: {
   const sent = actionData && "sent" in actionData && actionData.sent ? actionData : null;
   const formError = actionData && "error" in actionData ? actionData.error : null;
 
+  const [email, setEmail] = useState("");
+
+  // Each rejected submit re-keys the field, re-running the shake animation.
+  const [shakeCount, setShakeCount] = useState(0);
+  useEffect(() => {
+    if (actionData && "error" in actionData && actionData.error) setShakeCount((n) => n + 1);
+  }, [actionData]);
+
   return (
     <>
-      <p className="text-muted-foreground mb-6 -mt-2">
-        {DOOR_BLURBS[door]}
-      </p>
+      <p className="mb-6 -mt-2 text-sm text-os-grey">{DOOR_BLURBS[door]}</p>
 
       {sent ? (
-        <div className="rounded-2xl bg-brand-tint p-6">
-          <p className="font-heading font-semibold text-dark-blue mb-1">
-            Check your email
-          </p>
-          <p className="text-sm text-muted-foreground">
-            We sent an email to{" "}
-            <span className="font-medium text-dark-blue">{sent.email}</span>.
+        <div
+          key="step-sent"
+          className="rounded-xl border border-os-container bg-os-card p-5 motion-safe:animate-auth-step"
+        >
+          <p className="mb-1 font-semibold text-foreground">Check your email</p>
+          <p className="text-sm leading-relaxed text-os-grey">
+            We sent an email to <span className="font-medium text-foreground">{sent.email}</span>.
             Open it and follow the link to continue. Sign-in links expire in{" "}
             {humanDuration(MAGIC_LINK_TTL_SECONDS)}.
           </p>
           <div className="mt-4">
             <Link
               to={`/signup?door=${door}${next ? `&next=${encodeURIComponent(next)}` : ""}`}
-              className="text-sm text-muted-foreground hover:text-foreground"
+              className={cn("group inline-flex items-center gap-1.5 text-sm", LINK)}
             >
+              <ArrowLeft className="h-4 w-4 transition-transform duration-150 ease-out group-hover:-translate-x-0.5" aria-hidden />
               Use a different email
             </Link>
           </div>
         </div>
       ) : (
-        <>
-          {formError && (
-            <p className="mb-4 text-sm text-red-600 bg-red-50 rounded-lg px-4 py-3">
-              {formError}
-            </p>
-          )}
+        <div key="step-email" className="motion-safe:animate-auth-step">
+          {formError && <AuthNotice message={formError} />}
 
           {/* Magic-link signup — one method for every door. We email a sign-in
               link to the verified address; the click lands on /welcome to
-              finish setup. */}
+              finish setup. The field is controlled so the shake remount can't
+              clear what was typed. */}
           <Form method="post" className="flex flex-col gap-3">
             <input type="hidden" name="door" value={door} />
             <input type="hidden" name="provider" value="email-link" />
             {next && <input type="hidden" name="next" value={next} />}
-            <input
-              type="email"
-              name="email"
-              required
-              placeholder={EMAIL_PLACEHOLDERS[door]}
-              className="w-full rounded-xl border border-border bg-card px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-accent-coral"
-            />
-            <button
+            <div key={`email-${shakeCount}`} className={shakeCount > 0 ? "motion-safe:animate-auth-shake" : undefined}>
+              <AuthInput
+                label="Email"
+                type="email"
+                name="email"
+                required
+                placeholder={EMAIL_PLACEHOLDERS[door]}
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                aria-invalid={Boolean(formError)}
+              />
+            </div>
+            <AuthButton
               type="submit"
-              disabled={submitting}
-              className="w-full rounded-xl bg-dark-blue text-white font-heading font-semibold py-3 hover:opacity-90 transition disabled:opacity-50"
+              icon={Mail}
+              loading={submitting}
+              loadingLabel="Sending…"
             >
-              {submitting ? "Sending…" : "Continue with email"}
-            </button>
+              Continue with email
+            </AuthButton>
           </Form>
-        </>
+        </div>
       )}
 
-      <div className="mt-6 text-center text-sm text-muted-foreground space-y-1.5">
+      <div className="mt-6 space-y-1.5 text-sm text-os-grey">
         <p>
-          <Link to="/signup" className="underline hover:text-foreground">
+          <Link to="/signup" className={LINK}>
             Choose a different account type
           </Link>
         </p>
         <p>
           Already have an account?{" "}
-          <Link to="/login" className="underline hover:text-foreground">
+          <Link to="/login" className={LINK}>
             Sign in
           </Link>
         </p>
@@ -332,14 +314,11 @@ export default function Signup() {
   const activeDoor = door ?? (isValidDoor(searchParams.get("door")) ? (searchParams.get("door") as Door) : null);
 
   return (
-    <AuthShell
-      heading={activeDoor ? DOOR_LABELS[activeDoor] : "Create your account"}
+    <AuthShellV2
+      title={activeDoor ? DOOR_LABELS[activeDoor] : "Create your account"}
+      stepKey={activeDoor ?? "doors"}
     >
-      {activeDoor ? (
-        <DoorSignup door={activeDoor} next={next} actionData={actionData} />
-      ) : (
-        <DoorPicker next={next} />
-      )}
-    </AuthShell>
+      {activeDoor ? <DoorSignup door={activeDoor} next={next} actionData={actionData} /> : <DoorPicker next={next} />}
+    </AuthShellV2>
   );
 }

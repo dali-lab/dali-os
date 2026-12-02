@@ -1,7 +1,8 @@
 import { Form, useLoaderData, useNavigation } from "react-router";
 import type { Route } from "./+types/portal.settings";
-import { prisma } from "~/lib/db";
-import { requireAuth } from "~/lib/auth";
+import { prisma } from "~/lib/db.server";
+import { splitList } from "~/members/lib/list-input";
+import { requireAuth, forbidden } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { isValidTimezone } from "~/lib/timezone";
 import { resolvePhotoUrl } from "~/lib/photo";
@@ -9,6 +10,14 @@ import { buttonClasses } from "~/components/ui/Button";
 import { PhotoUploadField } from "~/components/PhotoUploadField";
 import { AppearanceSettingsBlock } from "~/components/settings/AppearanceSettingsBlock";
 import { PasskeysSettingsBlock } from "~/components/settings/PasskeysSettingsBlock";
+import { TimeZoneField } from "~/components/settings/TimeZoneField";
+import { InfoTip } from "~/components/ui/floating";
+import { NotificationsSettingsBlock } from "~/components/settings/NotificationsSettingsBlock";
+import {
+  loadOutsideNotificationSettings,
+  notificationAudience,
+  saveNotificationSettings,
+} from "~/lib/notification-settings.server";
 
 export const meta: Route.MetaFunction = () => [{ title: "Settings · DALI OS" }];
 
@@ -26,16 +35,21 @@ export async function loader({ request }: Route.LoaderArgs) {
       pronouns: true,
       phoneNumber: true,
       classYear: true,
-      major: true,
+      majors: true,
       timeZone: true,
       photoUrl: true,
     },
   });
   if (!me) return redirectToLogin(request);
+  const audience = await notificationAudience(auth, request);
   return {
     me,
     userId: auth.user.sub,
     photoPreviewUrl: await resolvePhotoUrl(me.photoUrl),
+    notifications:
+      audience === "portal"
+        ? await loadOutsideNotificationSettings(auth.user.sub, audience, "/portal/settings")
+        : null,
   };
 }
 
@@ -44,6 +58,14 @@ export async function action({ request }: Route.ActionArgs) {
   if (!auth.ok) return redirectToLogin(request);
 
   const form = await request.formData();
+  if (form.get("intent") === "notifications") {
+    if ((await notificationAudience(auth, request)) !== "portal") return forbidden(request);
+    return saveNotificationSettings(auth.user.sub, form, {
+      audience: "portal",
+      isAdmin: false,
+      isCore: false,
+    });
+  }
   const firstName = (form.get("firstName") as string | null)?.trim() ?? "";
   const lastName = (form.get("lastName") as string | null)?.trim() ?? "";
   if (!firstName || !lastName) {
@@ -56,6 +78,7 @@ export async function action({ request }: Route.ActionArgs) {
   }
   const tzRaw = (form.get("timeZone") as string | null)?.trim() || null;
   const timeZone = tzRaw && isValidTimezone(tzRaw) ? tzRaw : null;
+  const majors = splitList((form.get("major") as string | null) ?? "");
   await prisma.user.update({
     where: { id: auth.user.sub },
     data: {
@@ -64,7 +87,8 @@ export async function action({ request }: Route.ActionArgs) {
       pronouns: (form.get("pronouns") as string | null)?.trim() || null,
       phoneNumber: (form.get("phoneNumber") as string | null)?.trim() || null,
       classYear,
-      major: (form.get("major") as string | null)?.trim() || null,
+      majors,
+      major: majors.length > 0 ? majors.join(", ") : null,
       timeZone,
       photoUrl: (form.get("photoUrl") as string | null)?.trim() || null,
     },
@@ -73,7 +97,7 @@ export async function action({ request }: Route.ActionArgs) {
 }
 
 export default function PortalSettings({ actionData }: Route.ComponentProps) {
-  const { me, userId, photoPreviewUrl } = useLoaderData<typeof loader>();
+  const { me, userId, photoPreviewUrl, notifications } = useLoaderData<typeof loader>();
   const navigation = useNavigation();
   const submitting = navigation.state === "submitting";
   const error = actionData && "error" in actionData ? actionData.error : null;
@@ -91,7 +115,7 @@ export default function PortalSettings({ actionData }: Route.ComponentProps) {
         <p className="text-sm text-destructive bg-destructive/10 rounded-lg px-4 py-3">{error}</p>
       )}
 
-      <section className="rounded-os-card bg-os-card p-6">
+      <section className="rounded-os-card bg-os-card p-5">
         <h2 className="font-heading text-[19px] font-semibold text-foreground mb-4">Profile</h2>
         <Form method="post" className="os-form flex flex-col gap-4">
           <PhotoUploadField
@@ -180,30 +204,17 @@ export default function PortalSettings({ actionData }: Route.ComponentProps) {
                 id="major"
                 name="major"
                 placeholder="e.g. Computer Science"
-                defaultValue={me.major ?? ""}
+                defaultValue={me.majors.join(", ")}
                 className={inputClass}
               />
             </div>
           </div>
           <div>
-            <label htmlFor="timeZone" className={labelClass}>
+            <span className={`${labelClass} flex items-center gap-1.5`}>
               Time zone
-            </label>
-            <select
-              id="timeZone"
-              name="timeZone"
-              defaultValue={me.timeZone ?? "America/New_York"}
-              className={inputClass}
-            >
-              {Intl.supportedValuesOf("timeZone").map((tz) => (
-                <option key={tz} value={tz}>
-                  {tz.replace(/_/g, " ")}
-                </option>
-              ))}
-            </select>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Session times across the portal show in this zone.
-            </p>
+              <InfoTip content="Session times across the portal show in this zone." />
+            </span>
+            <TimeZoneField defaultValue={me.timeZone} />
           </div>
           <button type="submit" disabled={submitting} className={saveClass}>
             Save profile
@@ -211,12 +222,19 @@ export default function PortalSettings({ actionData }: Route.ComponentProps) {
         </Form>
       </section>
 
-      <section className="rounded-os-card bg-os-card p-6">
+      <section className="rounded-os-card bg-os-card p-5">
         <h2 className="font-heading text-[19px] font-semibold text-foreground mb-4">Appearance</h2>
         <AppearanceSettingsBlock />
       </section>
 
-      <section className="rounded-os-card bg-os-card p-6">
+      {notifications && (
+        <section id="notifications" className="flex scroll-mt-6 flex-col gap-4">
+          <h2 className="font-heading text-[19px] font-semibold text-foreground">Notifications</h2>
+          <NotificationsSettingsBlock {...notifications} />
+        </section>
+      )}
+
+      <section className="rounded-os-card bg-os-card p-5">
         <h2 className="font-heading text-[19px] font-semibold text-foreground mb-4">Passkeys</h2>
         <PasskeysSettingsBlock />
       </section>

@@ -17,7 +17,7 @@ describe("tab strip cookie", () => {
     expect(parseTabStripCookie("a=b; dali_tabstrip=1")).toBe("1");
     expect(parseTabStripCookie("dali_tabstrip=0")).toBe("0");
     expect(parseTabStripCookie("dali_tabstrip=yes")).toBeNull();
-    expect(parseTabStripCookie("dali_tabless=1")).toBeNull();
+    expect(parseTabStripCookie("theme=dark")).toBeNull();
     expect(parseTabStripCookie("")).toBeNull();
   });
 
@@ -69,6 +69,15 @@ describe("tabs snapshot cookie", () => {
       ["c", "/p/c", "Tab c", false, false],
     ]);
     expect(parsed.tabs[0]!.backStack).toEqual([]);
+  });
+
+  it("keeps a tab's emoji, and reads rows written before tabs had one", () => {
+    const state = { tabs: [tab("a", { emoji: "🌲" }), tab("b")], activeId: "a", closed: [] };
+    const parsed = parseTabsSnapshot(cookieFor(state))!;
+    expect(parsed.tabs[0]!.emoji).toBe("🌲");
+    expect(parsed.tabs[1]).not.toHaveProperty("emoji");
+    const old = encodeURIComponent(JSON.stringify({ a: "a", t: [["a", "/p/a", "Tab a", 0]] }));
+    expect(parseTabsSnapshot(`dali_tabs=${old}`)!.tabs[0]).not.toHaveProperty("emoji");
   });
 
   it("stays under the cookie budget by dropping tabs from the end", () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Settings } from "lucide-react";
-import { activeQuickItem, badgeLabel, orderRailAreas, splitFavorites, userMenuEntries } from "~/components/shell/rail-model";
-import { homeNavItem, pinnedNavItems } from "~/lib/nav-areas";
+import { activeQuickItem, badgeLabel, orderRailAreas, splitFavorites, upcomingWhen, userMenuEntries } from "~/components/shell/rail-model";
+import { HOME_NAV_ITEM, pinnedNavItems } from "~/lib/nav-areas";
 
 const member = { isAlumni: false, isNewMember: false };
 const pinned = pinnedNavItems(member);
@@ -31,12 +31,12 @@ describe("activeQuickItem", () => {
     expect(activeQuickItem("/journeys", { pinned: newMemberPinned, flags, roles })).toBe("/journeys");
   });
 
-  it("treats Connect as Home for alumni and pins nothing", () => {
+  it("gives alumni Home at / with Community off the quick row, and pins nothing", () => {
     const roles = { isAlumni: true, isNewMember: false };
-    const home = homeNavItem(roles).href;
-    expect(activeQuickItem("/connect", { home, pinned: pinnedNavItems(roles), roles })).toBe("home");
-    expect(activeQuickItem("/", { home, pinned: pinnedNavItems(roles), roles })).toBeNull();
-    expect(activeQuickItem("/drive", { home, pinned: pinnedNavItems(roles), roles })).toBeNull();
+    const opts = { home: HOME_NAV_ITEM.href, pinned: pinnedNavItems(roles), roles };
+    expect(activeQuickItem("/", opts)).toBe("home");
+    expect(activeQuickItem("/community", opts)).toBeNull();
+    expect(activeQuickItem("/drive", opts)).toBeNull();
   });
 
   it("matches nothing on a plain area page", () => {
@@ -95,14 +95,14 @@ describe("userMenuEntries", () => {
 describe("orderRailAreas", () => {
   const mk = (key: string) => ({ key, label: key, icon: Settings, hubPath: `/${key}`, subtabs: [] });
 
-  it("orders Lab, Community, Education, Hiring, Core, Admin without mutating the input", () => {
-    const input = ["admin", "core", "hiring", "education", "community", "projects"].map(mk);
+  it("orders Lab, Community, Core, Education, Hiring, Admin without mutating the input", () => {
+    const input = ["admin", "hiring", "education", "core", "community", "projects"].map(mk);
     expect(orderRailAreas(input).map((a) => a.key)).toEqual([
       "projects",
       "community",
+      "core",
       "education",
       "hiring",
-      "core",
       "admin",
     ]);
     expect(input[0].key).toBe("admin");
@@ -110,5 +110,44 @@ describe("orderRailAreas", () => {
 
   it("puts unknown areas last", () => {
     expect(orderRailAreas([mk("zzz"), mk("core")]).map((a) => a.key)).toEqual(["core", "zzz"]);
+  });
+});
+
+describe("upcomingWhen", () => {
+  const NY = "America/New_York";
+  const now = new Date("2026-10-13T16:00:00Z"); // Tue Oct 13, noon in New York
+  const FAR = "2026-12-31T00:00:00Z";
+
+  it("says Now from a meeting's start up to its end", () => {
+    expect(upcomingWhen("2026-10-13T16:00:00Z", "2026-10-13T16:30:00Z", now, NY)).toBe("Now");
+    expect(upcomingWhen("2026-10-13T15:30:00Z", "2026-10-13T16:00:01Z", now, NY)).toBe("Now");
+  });
+
+  it("stops saying Now once the meeting ends", () => {
+    expect(upcomingWhen("2026-10-13T15:30:00Z", "2026-10-13T16:00:00Z", now, NY)).toBe("11:30 AM");
+  });
+
+  it("says Now for a meeting that started yesterday and is still running", () => {
+    expect(upcomingWhen("2026-10-13T03:30:00Z", "2026-10-13T17:00:00Z", now, NY)).toBe("Now");
+  });
+
+  it("shows the time for a meeting later today", () => {
+    expect(upcomingWhen("2026-10-13T18:00:00Z", FAR, now, NY)).toBe("2:00 PM");
+    expect(upcomingWhen("2026-10-13T19:30:00Z", FAR, now, NY)).toBe("3:30 PM");
+  });
+
+  it("shows the weekday for a meeting on a later day", () => {
+    expect(upcomingWhen("2026-10-14T14:00:00Z", FAR, now, NY)).toBe("Wed");
+    expect(upcomingWhen("2026-10-19T14:00:00Z", FAR, now, NY)).toBe("Mon");
+  });
+
+  it("decides today by the viewer's zone, not UTC", () => {
+    // 11:30 PM Tuesday in New York is already Wednesday in UTC.
+    expect(upcomingWhen("2026-10-14T03:30:00Z", FAR, now, NY)).toBe("11:30 PM");
+    expect(upcomingWhen("2026-10-14T03:30:00Z", FAR, now, "UTC")).toBe("Wed");
+  });
+
+  it("uses a plain space before AM/PM", () => {
+    expect(upcomingWhen("2026-10-13T18:00:00Z", FAR, now, NY)).not.toMatch(/ /);
   });
 });

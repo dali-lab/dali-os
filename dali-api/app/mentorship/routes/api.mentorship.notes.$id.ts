@@ -1,5 +1,5 @@
 import type { Route } from "./+types/api.mentorship.notes.$id";
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { isCore } from "~/lib/roles";
 import { withCors, handlePreflight } from "~/lib/cors";
@@ -43,7 +43,6 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       termId: true,
       domainId: true,
       weekOf: true,
-      contentJson: true,
       pageId: true,
       vibe: true,
       updatedAt: true,

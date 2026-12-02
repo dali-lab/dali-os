@@ -3,14 +3,21 @@
 // two routes stay byte-for-byte equivalent except for which user id they
 // resolve.
 
+import {
+  updateProfileFields,
+  ProfileConflictError,
+  ProfileValidationError,
+  type ProfileField,
+} from "./profile-update.server";
 import { redirect } from "react-router";
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
+import { splitList } from "~/members/lib/list-input";
 import { requireAuth, redirectNonMemberToPortal, isImpersonating } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { resolvePhotoUrl } from "~/lib/photo";
 import { graduateProgramLabel } from "~/lib/dartmouth-people";
 import { getCollabToken } from "~/lib/collab-token.server";
-import { getPresenceUser } from "~/lib/presence-user";
+import { getPresenceUser } from "~/lib/presence-user.server";
 import {
   listProfileNotes,
   listSharedWithMe,
@@ -21,6 +28,7 @@ import {
   achievementsForMember,
   type Achievement,
 } from "~/members/lib/achievements.server";
+import { openToPatch, parseJsonList, type OpenToChoices } from "~/members/lib/open-to";
 import { groupAssignmentsByTerm, type TermGroup } from "./project-history";
 import { listMemberStaffingForms, type MemberStaffingForm } from "~/projects/lib/member-staffing.server";
 import { listMySignedDocuments } from "~/signing/lib/state.server";
@@ -33,7 +41,7 @@ import {
   isCore,
   isLabMentor,
 } from "~/lib/roles";
-import { listAllGroups } from "~/lib/groups";
+import { listActiveGroupsForUser } from "~/lib/groups.server";
 import { groupKind, orderGroupsForPicker, type GroupKind } from "~/lib/group-kind";
 import {
   ALLOWED_LEVELS,
@@ -44,21 +52,17 @@ import {
   applyEligibilityWithNotify,
   removeEligibility,
 } from "~/admin/lib/eligibility.server";
-import { NEW_MEMBER_PROFILE_FORM_NAME } from "~/members/lib/profile-form-interpreter";
-import { normalizeHandle } from "~/lib/handle";
-import { rotateWalletSecret } from "~/lib/wallet-token";
-import { pushWalletPassUpdate } from "~/lib/wallet-apns.server";
-import { walletAppleConfigured } from "~/lib/wallet-apple.server";
-import { walletGoogleConfigured } from "~/lib/wallet-google.server";
-import { isValidTimezone } from "~/lib/timezone";
-import { geocodePlace } from "~/lib/geocode.server";
+import { getOnboardingFormBinding } from "~/members/lib/onboarding-form.server";
+import { rotateWalletSecret } from "~/wallet/lib/wallet-token.server";
+import { pushWalletPassUpdate } from "~/wallet/lib/wallet-apns.server";
+import { walletAppleConfigured } from "~/wallet/lib/wallet-apple.server";
+import { walletGoogleConfigured } from "~/wallet/lib/wallet-google.server";
 import { hasOutgoingCoffeeChat, sendCoffeeChatInvite } from "~/members/lib/coffee-chat.server";
 import {
   dateToMonth,
   parseWorkExperience,
   type WorkExperienceItem,
 } from "~/members/lib/work-experience";
-import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { MAX_IMPORTED_JOBS, type SavePayload } from "~/members/lib/work-history-import";
 import { getEducationProfile } from "~/education/lib/engagement.server";
 import type { AttendanceSummary } from "~/education/lib/session-time";
@@ -75,15 +79,23 @@ export type ProfileMember = {
   daliEmail: string | null;
   dartmouthEmail: string | null;
   personalEmail: string | null;
+  /** The address this member prefers to be reached at ("Primary"). */
+  preferredEmail: string | null;
   pronouns: string | null;
   classYear: number | null;
   /** Grad/professional school label ("Thayer" | "Guarini" | "Geisel" | "Tuck")
    *  for enrolled grad students; null for undergrads and employees. */
   gradProgram: string | null;
-  major: string | null;
+  majors: string[];
+  minors: string[];
   hometown: string | null;
-  /** Where they live now ("Based in"); pins them on the Connect map. */
+  /** Where they live now ("Based in"); pins them on the Community map. */
   currentLocation: string | null;
+  currentLocationCity: string | null;
+  currentLocationRegion: string | null;
+  currentLocationCountry: string | null;
+  currentLocationGeonameId: number | null;
+  currentLocationLat: number | null;
   workExperiences: WorkExperienceItem[];
   linkedinUrl: string | null;
   githubUsername: string | null;
@@ -97,6 +109,9 @@ export type ProfileMember = {
   createdAt: string;
   onboardedAt: string | null;
   dietaryRestrictions: string | null;
+  funFact: string | null;
+  outsideOfWork: string | null;
+  askMeAbout: string[];
   domainEligibilities: Array<{
     id: string;
     level: Level;
@@ -143,8 +158,8 @@ export type ProfilePageData = {
    *  Never reflects invites this member sent. */
   coffeeChatSent: boolean;
   resumeReviewSent: boolean;
-  /** Which request buttons this member takes (their "I'm open to"). */
-  openTo: { coffeeChats: boolean; resumeReviews: boolean };
+  /** Their "I'm open to" toggles; the first two also gate the request buttons. */
+  openTo: OpenToChoices & { portfolioReviews: boolean };
   canEdit: boolean;
   canManageEligibility: boolean;
   /** Personal notes shown in the profile's right-hand rail. On someone else's
@@ -239,11 +254,26 @@ export type ProfilePageData = {
   canSeeGroups: boolean;
 };
 
+const PROFILE_ERRORS: Record<ProfileField, string> = {
+  name: "First and last name are required.",
+  personalEmail: "Personal email looks malformed.",
+  timeZone: "That timezone isn't a recognized IANA zone.",
+  classYear: "Class year must be a 4-digit year.",
+  birthday: "Birthday must be a valid date.",
+  handle: "That handle is already taken — pick another.",
+  netId:
+    "That NetID is already on another account — contact ops to merge or correct the duplicate.",
+  unique:
+    "That NetID is already on another account — contact ops to merge or correct the duplicate.",
+  askMeAbout: "Pick up to 10 topics, 40 characters each.",
+  study: "Add up to 4 majors or minors, 60 characters each.",
+  textLength: "Keep it under 300 characters.",
+};
+
 const TEXT_FIELDS = [
   "firstName",
   "lastName",
   "pronouns",
-  "major",
   "hometown",
   "currentLocation",
   "linkedinUrl",
@@ -255,7 +285,200 @@ const TEXT_FIELDS = [
   "netId",
   "handle",
   "personalEmail",
+  "preferredEmail",
 ] as const;
+
+async function loadProjectAssignments(
+  targetId: string,
+  canManageEligibility: boolean,
+  term: { id: string } | null,
+) {
+  const projectAssignmentRows = await prisma.projectAssignment.findMany({
+    where: { userId: targetId },
+    select: {
+      id: true,
+      level: true,
+      domainId: true,
+      projectId: true,
+      project: { select: { id: true, name: true, iconEmoji: true } },
+      domain: { select: { name: true } },
+      term: { select: { id: true, code: true, sortKey: true } },
+    },
+    orderBy: { project: { name: "asc" } },
+  });
+  // Inline level editing is Core-only; the demotion guard needs the mentee
+  // counts, so they are only fetched when the editor will render.
+  const menteeCountByProjectDomain = new Map<string, number>();
+  if (
+    canManageEligibility &&
+    term &&
+    projectAssignmentRows.some((a) => a.term.id === term.id)
+  ) {
+    const grouped = await prisma.mentorshipPair.groupBy({
+      by: ["projectId", "domainId"],
+      where: { mentorUserId: targetId, termId: term.id },
+      _count: { _all: true },
+    });
+    for (const g of grouped) {
+      menteeCountByProjectDomain.set(`${g.projectId}:${g.domainId}`, g._count._all);
+    }
+  }
+  return { projectAssignmentRows, menteeCountByProjectDomain };
+}
+
+// Admin is an access grant and "Lab Member" is what everyone on the page is,
+// so neither counts as a hired role.
+async function loadHiredRoles(targetId: string, term: { id: string } | null) {
+  if (!term) return [[], [], [], []] as const;
+  return Promise.all([
+    prisma.coreAssignment.findMany({
+      where: { userId: targetId, termId: term.id },
+      select: { leadTitle: true },
+    }),
+    prisma.domainLeadAssignment.findMany({
+      where: { userId: targetId, termId: term.id },
+      select: { domain: { select: { displayName: true } } },
+    }),
+    prisma.instructorAssignment.findMany({
+      where: { userId: targetId, termId: term.id },
+      select: { offering: { select: { title: true, type: true } } },
+    }),
+    prisma.technigalaAssignment.findMany({
+      where: { userId: targetId, termId: term.id },
+      select: { id: true },
+    }),
+  ]);
+}
+
+async function loadCompliance(
+  targetId: string,
+  term: { id: string; code: string } | null,
+  isStaff: boolean,
+): Promise<NonNullable<ProfilePageData["compliance"]>> {
+  const [staffedThisTerm, signed, staffingForms] = await Promise.all([
+    term
+      ? prisma.projectAssignment.findFirst({
+          where: { userId: targetId, termId: term.id },
+          select: { id: true },
+        })
+      : Promise.resolve(null),
+    listMySignedDocuments(targetId),
+    listMemberStaffingForms(targetId),
+  ]);
+  // Full-time staff are exempt from the student checklist, so they get no CE
+  // line even when staffed.
+  const ce =
+    term && staffedThisTerm && !isStaff
+      ? await (async () => {
+          const credits = await prisma.cECredit.count({
+            where: { userId: targetId, termId: term.id },
+          });
+          return { termCode: term.code, credits, compliant: credits >= 1 };
+        })()
+      : null;
+  return {
+    ce,
+    staffingForms,
+    agreements: signed.map((d) => ({
+      signatureId: d.signatureId,
+      bindingId: d.bindingId,
+      documentName: d.documentName,
+      context: d.context,
+      signedAt: d.signedAt.toISOString(),
+    })),
+  };
+}
+
+// Any lab mentor sees every pair and note here; the scope helpers only narrow
+// a non-mentor caller.
+async function loadMentorshipPanel(
+  viewerId: string,
+  targetId: string,
+): Promise<NonNullable<ProfilePageData["mentorshipPanel"]>> {
+  const [pairScope, noteScope] = await Promise.all([
+    mentorshipPairWhere(viewerId),
+    mentorNoteWhere(viewerId),
+  ]);
+  const [asMentor, asMentee, noteCount] = await Promise.all([
+    prisma.mentorshipPair.findMany({
+      where: { AND: [pairScope, { mentorUserId: targetId }] },
+      select: {
+        id: true,
+        mentee: { select: { id: true, firstName: true, lastName: true, photoUrl: true } },
+        project: { select: { name: true } },
+        domain: { select: { code: true } },
+        term: { select: { code: true } },
+      },
+    }),
+    prisma.mentorshipPair.findMany({
+      where: { AND: [pairScope, { menteeUserId: targetId }] },
+      select: {
+        id: true,
+        mentor: { select: { id: true, firstName: true, lastName: true, photoUrl: true } },
+        project: { select: { name: true } },
+        domain: { select: { code: true } },
+        term: { select: { code: true } },
+      },
+    }),
+    prisma.mentorNote.count({
+      where: {
+        AND: [noteScope, { OR: [{ mentorId: targetId }, { menteeId: targetId }] }],
+      },
+    }),
+  ]);
+  const rawPairs = [
+    ...asMentor.map((p) => ({
+      id: p.id,
+      role: "mentor" as const,
+      counterpart: p.mentee,
+      projectName: p.project.name,
+      domainCode: p.domain.code,
+      termCode: p.term.code,
+    })),
+    ...asMentee.map((p) => ({
+      id: p.id,
+      role: "mentee" as const,
+      counterpart: p.mentor,
+      projectName: p.project.name,
+      domainCode: p.domain.code,
+      termCode: p.term.code,
+    })),
+  ];
+  // A member can appear in more than one pair; resolve each avatar once.
+  const counterpartPhotos = new Map(
+    await Promise.all(
+      [...new Map(rawPairs.map((p) => [p.counterpart.id, p.counterpart.photoUrl]))].map(
+        async ([id, raw]) => [id, await resolvePhotoUrl(raw)] as const,
+      ),
+    ),
+  );
+  return {
+    pairs: rawPairs.map((p) => ({
+      ...p,
+      counterpart: {
+        id: p.counterpart.id,
+        firstName: p.counterpart.firstName,
+        lastName: p.counterpart.lastName,
+        photoUrl: counterpartPhotos.get(p.counterpart.id) ?? null,
+      },
+    })),
+    recentNoteCount: noteCount,
+  };
+}
+
+async function redirectIfPendingOnboarding(userId: string): Promise<void> {
+  const membership = await prisma.dALIMember.findUnique({
+    where: { userId },
+    select: { onboardedAt: true },
+  });
+  if (!membership || membership.onboardedAt !== null) return;
+  const profileForm = await getOnboardingFormBinding();
+  if (!profileForm?.published || !profileForm.publicToken) return;
+  const submitted = await prisma.formSubmission.count({
+    where: { userId, formId: profileForm.formId },
+  });
+  if (submitted === 0) throw redirect(`/forms/fill/${profileForm.publicToken}`);
+}
 
 export async function loadProfilePage({
   request,
@@ -271,34 +494,11 @@ export async function loadProfilePage({
 
   const isSelf = auth.user.sub === targetId;
 
-  // Onboarding gate: a member viewing their OWN profile while still pending
-  // the New Member Profile form gets bounced to the form. Other members
-  // viewing this profile do not trigger the gate.
-  if (isSelf) {
-    const membership = await prisma.dALIMember.findUnique({
-      where: { userId: targetId },
-      select: { onboardedAt: true },
-    });
-    if (membership && membership.onboardedAt === null) {
-      const profileForm = await prisma.form.findFirst({
-        where: { name: NEW_MEMBER_PROFILE_FORM_NAME, published: true },
-        select: { publicToken: true },
-      });
-      if (profileForm?.publicToken) {
-        const submitted = await prisma.formSubmission.count({
-          where: {
-            userId: targetId,
-            form: { name: NEW_MEMBER_PROFILE_FORM_NAME },
-          },
-        });
-        if (submitted === 0) {
-          throw redirect(`/forms/fill/${profileForm.publicToken}`);
-        }
-      }
-    }
-  }
+  const viewerId = auth.user.sub;
 
-  const member = await prisma.user.findUnique({
+  const [member, canManageEligibility, adminViewer, viewerIsLabMentor, term, roles, collabToken] =
+    await Promise.all([
+    prisma.user.findUnique({
     where: { id: targetId },
     select: {
       id: true,
@@ -307,14 +507,28 @@ export async function loadProfilePage({
       daliEmail: true,
       dartmouthEmail: true,
       personalEmail: true,
+      preferredEmail: true,
       pronouns: true,
       classYear: true,
       dartmouthDepartmentClass: true,
-      major: true,
+      majors: true,
+      minors: true,
       hometown: true,
       currentLocation: true,
+      currentLocationCity: true,
+      currentLocationRegion: true,
+      currentLocationCountry: true,
+      currentLocationGeonameId: true,
+      currentLocationLat: true,
       openToCoffeeChats: true,
       openToResumeReviews: true,
+      openToPortfolioReviews: true,
+      openToPartnerReferrals: true,
+      openToMentoring: true,
+      openToSpeaking: true,
+      funFact: true,
+      outsideOfWork: true,
+      askMeAbout: true,
       workExperiences: {
         // Current jobs first, then most recent.
         orderBy: [{ endDate: { sort: "desc", nulls: "first" } }, { startDate: "desc" }],
@@ -354,85 +568,88 @@ export async function loadProfilePage({
         orderBy: { domain: { displayName: "asc" } },
       },
     },
-  });
+  }),
+      isCore(viewerId, request),
+      isAdmin(viewerId),
+      isSelf ? false : isLabMentor(viewerId, undefined, request),
+      currentTerm(request),
+      getUserRoles(targetId, request),
+      getCollabToken(request),
+      isSelf ? redirectIfPendingOnboarding(targetId) : undefined,
+    ]);
   if (!member) throw new Response("Not found", { status: 404 });
 
-  const [roles, term, allDomains, photoUrlResolved, presenceUser, canSeeGroups, allGroups] =
-    await Promise.all([
-      getUserRoles(targetId),
-      currentTerm(),
-      prisma.domain.findMany({
-        where: { active: true },
-        select: { id: true, displayName: true },
-        orderBy: { displayName: "asc" },
-      }),
-      resolvePhotoUrl(member.photoUrl),
-      getPresenceUser(auth.user.sub),
-      canViewForms(auth.user.sub, request),
-      listAllGroups(),
-    ]);
+  const canEdit = adminViewer || isSelf;
+  const canSeeCompliance = isSelf || canManageEligibility;
+  const viewerCanSeeMentorshipPanel = !isSelf && (canManageEligibility || viewerIsLabMentor);
+  // Education engagement is for the member themself and Core, not peer browsing.
+  const canSeeEducation = isSelf || canManageEligibility;
+  const hideNotes = isImpersonating(auth);
 
-  const groups = orderGroupsForPicker(
-    allGroups.filter((g) => {
-      if (g.archived || !g.memberIds.includes(targetId)) return false;
-      const kind = groupKind(g);
-      return kind === "custom" || kind === "lab";
+  const [
+    allDomains,
+    photoUrlResolved,
+    presenceUser,
+    canSeeGroups,
+    memberGroups,
+    { projectAssignmentRows, menteeCountByProjectDomain },
+    pendingReviews,
+    [coreTitles, domainLeadRows, instructorRows, technigalaRows],
+    notes,
+    sharedWithMe,
+    achievements,
+    favoriteIds,
+    compliance,
+    education,
+    coffeeChatSent,
+    resumeReviewSent,
+    mentorshipPanel,
+  ] = await Promise.all([
+    prisma.domain.findMany({
+      where: { active: true },
+      select: { id: true, displayName: true },
+      orderBy: { displayName: "asc" },
     }),
-  ).map((g) => ({ id: g.id, name: g.name, kind: groupKind(g) }));
-
-  const [projectAssignmentRows, pendingReviews] = await Promise.all([
-    prisma.projectAssignment.findMany({
-      where: { userId: targetId },
-      select: {
-        id: true,
-        level: true,
-        domainId: true,
-        projectId: true,
-        project: { select: { id: true, name: true, iconEmoji: true } },
-        domain: { select: { name: true } },
-        term: { select: { id: true, code: true, sortKey: true } },
-      },
-      orderBy: { project: { name: "asc" } },
-    }),
+    resolvePhotoUrl(member.photoUrl),
+    getPresenceUser(viewerId),
+    canViewForms(viewerId, request),
+    listActiveGroupsForUser(targetId, request),
+    loadProjectAssignments(targetId, canManageEligibility, term),
     prisma.applicationReview.count({
       where: { cycleReviewer: { userId: targetId }, submittedAt: null },
     }),
+    loadHiredRoles(targetId, term),
+    // An impersonating admin gets neither private notes on the profile they
+    // are wearing nor that member's "shared with me" inbox.
+    hideNotes ? Promise.resolve([]) : listProfileNotes(targetId, viewerId),
+    isSelf && !hideNotes ? listSharedWithMe(viewerId) : Promise.resolve([]),
+    achievementsForMember(targetId),
+    favoritePageIds(viewerId),
+    canSeeCompliance ? loadCompliance(targetId, term, roles.isStaff) : null,
+    canSeeEducation ? getEducationProfile(targetId) : null,
+    isSelf ? false : hasOutgoingCoffeeChat(viewerId, targetId),
+    isSelf ? false : hasOutgoingCoffeeChat(viewerId, targetId, "ResumeReview"),
+    viewerCanSeeMentorshipPanel ? loadMentorshipPanel(viewerId, targetId) : null,
   ]);
 
-  const canManageEligibility = await isCore(auth.user.sub);
-  const adminViewer = await isAdmin(auth.user.sub);
-  const canEdit = adminViewer || isSelf;
+  const profileGroups = memberGroups.filter((g) => {
+    const kind = groupKind(g);
+    return kind === "custom" || kind === "lab";
+  });
+  const groups = orderGroupsForPicker(profileGroups, profileGroups.map((g) => g.id)).map((g) => ({
+    id: g.id,
+    name: g.name,
+    kind: groupKind(g),
+  }));
 
-  // Wallet membership pass — only on your own profile. Core can also reset a
-  // member's pass.
   const wallet = isSelf
     ? { apple: walletAppleConfigured(), google: walletGoogleConfigured() }
     : null;
   const canRevokeWalletPass = isSelf || canManageEligibility;
 
-  // Inline level editing on the profile is Core-only and reuses the project-hub
-  // guards: a target level can't exceed the member's DomainEligibility ceiling
-  // for the domain, and a demotion is blocked while they still mentor someone
-  // on that (project, term, domain). The guard inputs are only fetched when the
-  // editor will actually render.
   const eligibilityByDomain = new Map(
     member.domainEligibilities.map((e) => [e.domain.id, e.level as string]),
   );
-  const menteeCountByProjectDomain = new Map<string, number>();
-  if (
-    canManageEligibility &&
-    term &&
-    projectAssignmentRows.some((a) => a.term.id === term.id)
-  ) {
-    const grouped = await prisma.mentorshipPair.groupBy({
-      by: ["projectId", "domainId"],
-      where: { mentorUserId: targetId, termId: term.id },
-      _count: { _all: true },
-    });
-    for (const g of grouped) {
-      menteeCountByProjectDomain.set(`${g.projectId}:${g.domainId}`, g._count._all);
-    }
-  }
   const projectHistory = groupAssignmentsByTerm(
     projectAssignmentRows,
     term?.id ?? null,
@@ -455,188 +672,14 @@ export async function loadProfilePage({
     ),
   }));
 
-  // Education engagement is for the member themself and Core — not peer
-  // browsing. Teaching history is public credit, but keeping one gate for the
-  // whole card is simpler until someone needs the split.
-  const education =
-    isSelf || canManageEligibility
-      ? await getEducationProfile(targetId)
-      : null;
-
-  // Mentorship panel: visible only when the viewer is a lab mentor (or Core)
-  // AND they are NOT looking at their own profile. Mentees never see
-  // anything about notes written about them. Any lab mentor sees every pair
-  // and note here — the scope helpers only narrow a non-mentor caller.
-  const viewerCanSeeMentorshipPanel = !isSelf
-    ? canManageEligibility || (await isLabMentor(auth.user.sub))
-    : false;
-  let mentorshipPanel: ProfilePageData["mentorshipPanel"] = null;
-  if (viewerCanSeeMentorshipPanel) {
-    const [pairScope, noteScope] = await Promise.all([
-      mentorshipPairWhere(auth.user.sub),
-      mentorNoteWhere(auth.user.sub),
-    ]);
-    const [asMentor, asMentee, noteCount] = await Promise.all([
-      prisma.mentorshipPair.findMany({
-        where: { AND: [pairScope, { mentorUserId: targetId }] },
-        select: {
-          id: true,
-          mentee: { select: { id: true, firstName: true, lastName: true, photoUrl: true } },
-          project: { select: { name: true } },
-          domain: { select: { code: true } },
-          term: { select: { code: true } },
-        },
-      }),
-      prisma.mentorshipPair.findMany({
-        where: { AND: [pairScope, { menteeUserId: targetId }] },
-        select: {
-          id: true,
-          mentor: { select: { id: true, firstName: true, lastName: true, photoUrl: true } },
-          project: { select: { name: true } },
-          domain: { select: { code: true } },
-          term: { select: { code: true } },
-        },
-      }),
-      prisma.mentorNote.count({
-        where: {
-          AND: [
-            noteScope,
-            { OR: [{ mentorId: targetId }, { menteeId: targetId }] },
-          ],
-        },
-      }),
-    ]);
-    const rawPairs = [
-      ...asMentor.map((p) => ({
-        id: p.id,
-        role: "mentor" as const,
-        counterpart: p.mentee,
-        projectName: p.project.name,
-        domainCode: p.domain.code,
-        termCode: p.term.code,
-      })),
-      ...asMentee.map((p) => ({
-        id: p.id,
-        role: "mentee" as const,
-        counterpart: p.mentor,
-        projectName: p.project.name,
-        domainCode: p.domain.code,
-        termCode: p.term.code,
-      })),
-    ];
-    // Resolve each distinct counterpart avatar once (a member can appear in
-    // more than one pair).
-    const counterpartPhotos = new Map(
-      await Promise.all(
-        [...new Map(rawPairs.map((p) => [p.counterpart.id, p.counterpart.photoUrl]))].map(
-          async ([id, raw]) => [id, await resolvePhotoUrl(raw)] as const,
-        ),
-      ),
-    );
-    mentorshipPanel = {
-      pairs: rawPairs.map((p) => ({
-        ...p,
-        counterpart: {
-          id: p.counterpart.id,
-          firstName: p.counterpart.firstName,
-          lastName: p.counterpart.lastName,
-          photoUrl: counterpartPhotos.get(p.counterpart.id) ?? null,
-        },
-      })),
-      recentNoteCount: noteCount,
-    };
-  }
-
-  // Hired roles: the positions this member actually holds this term. Admin is
-  // an access grant rather than a post, and "Lab Member" is what everyone on
-  // this page already is — neither is something you're hired into, so neither
-  // belongs here. Core titles and Domain Lead posts do, and they're listed by
-  // their real names rather than a generic label.
-  const [coreTitles, domainLeadRows, instructorRows, technigalaRows] = term
-    ? await Promise.all([
-        prisma.coreAssignment.findMany({
-          where: { userId: targetId, termId: term.id },
-          select: { leadTitle: true },
-        }),
-        prisma.domainLeadAssignment.findMany({
-          where: { userId: targetId, termId: term.id },
-          select: { domain: { select: { displayName: true } } },
-        }),
-        prisma.instructorAssignment.findMany({
-          where: { userId: targetId, termId: term.id },
-          select: { offering: { select: { title: true, type: true } } },
-        }),
-        prisma.technigalaAssignment.findMany({
-          where: { userId: targetId, termId: term.id },
-          select: { id: true },
-        }),
-      ])
-    : [[], [], [], []];
-
   const roleLabels = [
     ...coreTitles.map((c) => (c.leadTitle ? `Core — ${c.leadTitle}` : "Core")),
     ...domainLeadRows.map((d) => `${d.domain.displayName} Lead`),
     // Named by what they teach: "Instructor" alone doesn't identify a post, and
     // a member can hold several in one term.
     ...instructorRows.map((i) => instructorRoleLabel(i.offering.type, i.offering.title)),
-    // A termly Technigala-support hire (one row per member per term).
     ...(technigalaRows.length > 0 ? ["Technigala Support"] : []),
   ];
-
-  const collabToken = await getCollabToken(request);
-
-  // Personal notes for the rail. "Shared with me" is an inbox of your own, so
-  // it's only fetched when you're looking at your own profile.
-  // An impersonating admin gets neither: private notes on the profile they are
-  // wearing, nor that member's "shared with me" inbox.
-  const hideNotes = isImpersonating(auth);
-  const [notes, sharedWithMe, achievements, favoriteIds] = await Promise.all([
-    hideNotes ? Promise.resolve([]) : listProfileNotes(targetId, auth.user.sub),
-    isSelf && !hideNotes ? listSharedWithMe(auth.user.sub) : Promise.resolve([]),
-    achievementsForMember(targetId),
-    favoritePageIds(auth.user.sub),
-  ]);
-
-  // Own profile, or Core/Admin who need the compliance view. A peer has no
-  // business reading which agreements someone signed.
-  const canSeeCompliance = isSelf || canManageEligibility;
-  const compliance = canSeeCompliance
-    ? await (async () => {
-        const [staffedThisTerm, signed, staffingForms] = await Promise.all([
-          term
-            ? prisma.projectAssignment.findFirst({
-                where: { userId: targetId, termId: term.id },
-                select: { id: true },
-              })
-            : Promise.resolve(null),
-          listMySignedDocuments(targetId),
-          listMemberStaffingForms(targetId),
-        ]);
-        // Full-time staff are exempt from the student checklist, so they get no
-        // CE line even when staffed.
-        const exempt = roles.isStaff;
-        const ce =
-          term && staffedThisTerm && !exempt
-            ? await (async () => {
-                const credits = await prisma.cECredit.count({
-                  where: { userId: targetId, termId: term.id },
-                });
-                return { termCode: term.code, credits, compliant: credits >= 1 };
-              })()
-            : null;
-        return {
-          ce,
-          staffingForms,
-          agreements: signed.map((d) => ({
-            signatureId: d.signatureId,
-            bindingId: d.bindingId,
-            documentName: d.documentName,
-            context: d.context,
-            signedAt: d.signedAt.toISOString(),
-          })),
-        };
-      })()
-    : null;
 
   // Convert the raw People-API code to a label server-side; only the label
   // (gradProgram) crosses the wire, not the underlying department_class.
@@ -650,6 +693,10 @@ export async function loadProfilePage({
     resumeUploadedAt,
     openToCoffeeChats,
     openToResumeReviews,
+    openToPortfolioReviews,
+    openToPartnerReferrals,
+    openToMentoring,
+    openToSpeaking,
     ...memberFields
   } = member;
 
@@ -685,9 +732,16 @@ export async function loadProfilePage({
       resumeKey && resumeFileName && resumeUploadedAt && (isSelf || adminViewer)
         ? { fileName: resumeFileName, uploadedAt: resumeUploadedAt.toISOString(), sizeBytes: resumeSizeBytes }
         : null,
-    coffeeChatSent: isSelf ? false : await hasOutgoingCoffeeChat(auth.user.sub, targetId),
-    resumeReviewSent: isSelf ? false : await hasOutgoingCoffeeChat(auth.user.sub, targetId, "ResumeReview"),
-    openTo: { coffeeChats: openToCoffeeChats, resumeReviews: openToResumeReviews },
+    coffeeChatSent,
+    resumeReviewSent,
+    openTo: {
+      coffeeChats: openToCoffeeChats,
+      resumeReviews: openToResumeReviews,
+      portfolioReviews: openToPortfolioReviews,
+      partnerReferrals: openToPartnerReferrals,
+      mentoring: openToMentoring,
+      speaking: openToSpeaking,
+    },
     canEdit,
     canManageEligibility,
     notes,
@@ -719,13 +773,11 @@ export type ProfileActionResult =
   | null;
 
 async function importExperiences(
-  request: Request,
   form: FormData,
   viewerId: string,
   targetId: string,
 ): Promise<ProfileActionResult> {
-  const roles = await getUserRoles(viewerId, request);
-  if (viewerId !== targetId || !(await isFeatureEnabled("work-history-import", viewerId, roles, request))) {
+  if (viewerId !== targetId) {
     return { error: "You can only import your own work history." };
   }
 
@@ -829,7 +881,7 @@ export async function runProfileAction({
   }
 
   if (intent === "import-experiences") {
-    return importExperiences(request, form, auth.user.sub, targetId);
+    return importExperiences(form, auth.user.sub, targetId);
   }
 
   // Default: profile field update. Editable by admins or the member themself.
@@ -854,6 +906,40 @@ export async function runProfileAction({
     return null;
   }
 
+  if (intent === "update-alumni-details") {
+    try {
+      await updateProfileFields(
+        targetId,
+        {
+          funFact: String(form.get("funFact") ?? ""),
+          outsideOfWork: String(form.get("outsideOfWork") ?? ""),
+          askMeAbout: parseJsonList(String(form.get("askMeAbout") ?? "")),
+        },
+        { allowNetId: false },
+      );
+      const on = (key: string) => form.get(key) === "on";
+      await updateProfileFields(
+        targetId,
+        {
+          openTo: openToPatch({
+            coffeeChats: on("coffeeChats"),
+            resumeReviews: on("resumeReviews"),
+            partnerReferrals: on("partnerReferrals"),
+            mentoring: on("mentoring"),
+            speaking: on("speaking"),
+          }),
+        },
+        { allowNetId: false },
+      );
+    } catch (e) {
+      if (e instanceof ProfileValidationError || e instanceof ProfileConflictError) {
+        return { error: PROFILE_ERRORS[e.field] };
+      }
+      throw e;
+    }
+    return null;
+  }
+
   if (intent === "delete-experience") {
     await prisma.workExperience.deleteMany({
       where: { id: String(form.get("experienceId") ?? ""), userId: targetId },
@@ -861,94 +947,23 @@ export async function runProfileAction({
     return null;
   }
 
-  const firstName = (form.get("firstName") as string | null)?.trim() ?? "";
-  const lastName = (form.get("lastName") as string | null)?.trim() ?? "";
-  if (!firstName || !lastName) {
-    return { error: "First and last name are required." };
-  }
-
-  const data: Record<string, string | number | Date | null> = {};
-  for (const field of TEXT_FIELDS) {
-    const raw = (form.get(field) as string | null)?.trim() ?? "";
-    if (field === "firstName" || field === "lastName") {
-      data[field] = raw;
-    } else if (field === "netId") {
-      // NetID is case-normalized to lowercase — the CAS handler writes it the
-      // same way, and the column has a unique index. Storing mixed case would
-      // produce false "duplicates" against CAS-written rows.
-      data[field] = raw === "" ? null : raw.toLowerCase();
-    } else if (field === "handle") {
-      // Handle is lowercased and stripped to [a-z0-9_] (same normalization the
-      // seeder uses), unique-indexed. Empty clears it.
-      const normalized = normalizeHandle(raw);
-      data[field] = normalized === "" ? null : normalized;
-    } else {
-      data[field] = raw === "" ? null : raw;
-    }
-  }
-
-  const personalEmail = data.personalEmail;
-  if (typeof personalEmail === "string" && !personalEmail.includes("@")) {
-    return { error: "Personal email looks malformed." };
-  }
-
-  if (typeof data.timeZone === "string" && !isValidTimezone(data.timeZone)) {
-    return { error: "That timezone isn't a recognized IANA zone." };
-  }
-
-  const classYearRaw = (form.get("classYear") as string | null)?.trim() ?? "";
-  if (classYearRaw === "") {
-    data.classYear = null;
-  } else {
-    const n = Number(classYearRaw);
-    if (!Number.isInteger(n) || n < 1900 || n > 2100) {
-      return { error: "Class year must be a 4-digit year." };
-    }
-    data.classYear = n;
-  }
-
-  const birthdayRaw = (form.get("birthday") as string | null)?.trim() ?? "";
-  if (birthdayRaw === "") {
-    data.birthday = null;
-  } else {
-    // <input type="date"> sends YYYY-MM-DD. Anchor at UTC midnight so the
-    // stored Date renders to the same calendar day for every viewer.
-    const d = new Date(`${birthdayRaw}T00:00:00Z`);
-    if (Number.isNaN(d.getTime())) {
-      return { error: "Birthday must be a valid date." };
-    }
-    data.birthday = d;
-  }
-
-  // Re-place the Connect map pin only when the location text actually changed,
-  // so an unrelated save never costs a geocoding lookup.
-  const before = await prisma.user.findUnique({
-    where: { id: targetId },
-    select: { currentLocation: true },
-  });
-  if ((before?.currentLocation ?? null) !== data.currentLocation) {
-    const point =
-      typeof data.currentLocation === "string" ? await geocodePlace(data.currentLocation) : null;
-    data.currentLocationLat = point?.lat ?? null;
-    data.currentLocationLng = point?.lng ?? null;
-  }
-
+  const text = (field: string) => (form.get(field) as string | null) ?? "";
   try {
-    await prisma.user.update({ where: { id: targetId }, data });
+    await updateProfileFields(
+      targetId,
+      {
+        ...Object.fromEntries(TEXT_FIELDS.map((f) => [f, text(f)])),
+        majors: splitList(text("majors")),
+        minors: splitList(text("minors")),
+        classYear: text("classYear"),
+        birthday: text("birthday"),
+        currentLocationGeonameId: text("currentLocationGeonameId"),
+      },
+      { allowNetId: true },
+    );
   } catch (e) {
-    // P2002 = Prisma unique-constraint violation. Two unique text fields are
-    // saved here (netId, handle); use meta.target to name the right one.
-    const err = e as { code?: string; meta?: { target?: string[] | string } } | null;
-    if (err?.code === "P2002") {
-      const target = err.meta?.target;
-      const fields = Array.isArray(target) ? target : target ? [target] : [];
-      if (fields.some((f) => f.includes("handle"))) {
-        return { error: "That handle is already taken — pick another." };
-      }
-      return {
-        error:
-          "That NetID is already on another account — contact ops to merge or correct the duplicate.",
-      };
+    if (e instanceof ProfileValidationError || e instanceof ProfileConflictError) {
+      return { error: PROFILE_ERRORS[e.field] };
     }
     throw e;
   }

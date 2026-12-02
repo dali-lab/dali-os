@@ -1,5 +1,5 @@
 import type { Route } from "./+types/api.cycles.$cycleId.my-interviews";
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { requireApiSignedOrForbidden } from "~/hiring/lib/confidentiality";
@@ -64,10 +64,6 @@ export async function loader({ request, params }: Route.LoaderArgs) {
             },
           },
         },
-      },
-      noteVersions: {
-        orderBy: { createdAt: "desc" },
-        take: 1,
       },
     },
     orderBy: { interview: { startTime: "asc" } },

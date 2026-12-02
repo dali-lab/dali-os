@@ -1,23 +1,14 @@
-// MCP `delete_epic` — Core or project member. Tasks pointing at the epic have
-// their epicId nulled (mirrors api.epics.$id DELETE).
+// MCP `delete_epic` — Core or project member. Deletes the epic's stories; its
+// tasks stay and lose the epic and story link.
 
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { canEditProject } from "./access";
 
-export const DELETE_EPIC_TOOL = {
-  name: "delete_epic",
-  description:
-    "Delete an epic. Tasks pointing at it have their epicId nulled (no cascade). Requires Core or project-member access.",
-  inputSchema: {
-    type: "object" as const,
-    properties: {
-      epicId: { type: "string", minLength: 1 },
-    },
-    required: ["epicId"],
-    additionalProperties: false,
-  },
-  requiredScope: "mcp:write" as const,
+export const DELETE_EPIC_PROPERTIES = {
+  epicId: { type: "string", minLength: 1 },
 };
+
+export const DELETE_EPIC_REQUIRED = ["epicId"];
 
 type Input = { epicId: string };
 
@@ -42,7 +33,7 @@ export async function runDeleteEpic(callerId: string, input: Input) {
   await prisma.$transaction([
     prisma.task.updateMany({
       where: { epicId: input.epicId },
-      data: { epicId: null },
+      data: { epicId: null, storyId: null },
     }),
     prisma.userStory.deleteMany({ where: { epicId: input.epicId } }),
     prisma.epic.delete({ where: { id: input.epicId } }),

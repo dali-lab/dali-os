@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import {
   GALLERY_CAPTION_MAX,
   GALLERY_MAX_PHOTOS,
@@ -7,16 +7,24 @@ import {
   galleryDownloadName,
   galleryFeedHref,
   galleryKeyPrefix,
-  isGalleryEmoji,
   isGalleryImageKey,
   layoutMasonry,
   parseNewPosts,
-  toggleReaction,
-  encodeGalleryThumb,
+  parseTakenAt,
+  takenAtFromDate,
+  takenDateValue,
+  scaledGalleryCopy,
+  encodeGalleryImage,
+  galleryDisplaySize,
+  galleryOriginalKeyPrefix,
+  isGalleryOriginalKey,
+  GALLERY_DISPLAY_MAX,
 } from "../gallery";
 
 const UUID = "0b8f4a52-6a51-4c3e-9d5b-2f1a7c9e8d10";
 const key = (userId = "u1", name = "photo.jpg") => `uploads/gallery/${userId}/${UUID}-${name}`;
+const originalKey = (userId = "u1", name = "photo.jpg") =>
+  `uploads/gallery-originals/${userId}/${UUID}-${name}`;
 const row = (over: Record<string, unknown> = {}) => ({
   imageKey: key(),
   width: 1200,
@@ -44,18 +52,43 @@ describe("isGalleryImageKey", () => {
   });
 });
 
+describe("isGalleryOriginalKey", () => {
+  it("accepts the poster's originals prefix", () => {
+    expect(galleryOriginalKeyPrefix("u1")).toBe("gallery-originals/u1");
+    expect(isGalleryOriginalKey(originalKey(), "u1")).toBe(true);
+  });
+
+  it("still accepts an original under the gallery prefix, from a composer loaded before the split", () => {
+    expect(isGalleryOriginalKey(key(), "u1")).toBe(true);
+  });
+
+  it("rejects someone else's original and path tricks", () => {
+    expect(isGalleryOriginalKey(originalKey("u2"), "u1")).toBe(false);
+    expect(isGalleryOriginalKey(`uploads/gallery-originals/u1/../x/${UUID}-a.png`, "u1")).toBe(false);
+  });
+
+  it("keeps originals out of the display and tile keys", () => {
+    expect(isGalleryImageKey(originalKey(), "u1")).toBe(false);
+  });
+});
+
 describe("parseNewPosts", () => {
   it("trims captions, lowercases colours and keeps composer order", () => {
     const posts = parseNewPosts(JSON.stringify([row(), row({ caption: "", width: 10 })]), "u1");
+    const base = { imageKey: key(), displayKey: null, thumbKey: null, height: 800, color: "#aabbcc", takenAt: null };
     expect(posts).toEqual([
-      { imageKey: key(), thumbKey: null, width: 1200, height: 800, color: "#aabbcc", caption: "Demo day" },
-      { imageKey: key(), thumbKey: null, width: 10, height: 800, color: "#aabbcc", caption: null },
+      { ...base, width: 1200, caption: "Demo day" },
+      { ...base, width: 10, caption: null },
     ]);
   });
 
-  it("keeps the poster's own thumbnail key", () => {
-    const thumb = key("u1", "thumb.webp");
-    expect(parseNewPosts(JSON.stringify([row({ thumbKey: thumb })]), "u1")?.[0].thumbKey).toBe(thumb);
+  it("keeps the poster's own original, display and thumbnail keys", () => {
+    const keys = {
+      imageKey: originalKey(),
+      displayKey: key("u1", "display.webp"),
+      thumbKey: key("u1", "thumb.webp"),
+    };
+    expect(parseNewPosts(JSON.stringify([row(keys)]), "u1")?.[0]).toMatchObject(keys);
   });
 
   it("treats a missing caption as none", () => {
@@ -69,12 +102,19 @@ describe("parseNewPosts", () => {
     ["a foreign key", JSON.stringify([row({ imageKey: key("u2") })])],
     ["a foreign thumbnail", JSON.stringify([row({ thumbKey: key("u2", "thumb.webp") })])],
     ["a numeric thumbnail", JSON.stringify([row({ thumbKey: 7 })])],
+    ["a foreign display copy", JSON.stringify([row({ displayKey: key("u2", "display.webp") })])],
+    ["a display copy under originals", JSON.stringify([row({ displayKey: originalKey() })])],
+    ["a numeric display copy", JSON.stringify([row({ displayKey: 7 })])],
+    ["a foreign original", JSON.stringify([row({ imageKey: originalKey("u2") })])],
     ["a zero width", JSON.stringify([row({ width: 0 })])],
     ["a fractional height", JSON.stringify([row({ height: 1.5 })])],
     ["a huge side", JSON.stringify([row({ width: 20_001 })])],
     ["a named colour", JSON.stringify([row({ color: "red" })])],
     ["a numeric caption", JSON.stringify([row({ caption: 5 })])],
     ["a long caption", JSON.stringify([row({ caption: "x".repeat(GALLERY_CAPTION_MAX + 1) })])],
+    ["an unreadable taken date", JSON.stringify([row({ takenAt: "last spring" })])],
+    ["a numeric taken date", JSON.stringify([row({ takenAt: 1551741725000 })])],
+    ["a future taken date", JSON.stringify([row({ takenAt: "2999-01-01T00:00:00Z" })])],
     ["too many photos", JSON.stringify(Array.from({ length: GALLERY_MAX_PHOTOS + 1 }, () => row()))],
   ])("rejects %s", (_, raw) => {
     expect(parseNewPosts(raw, "u1")).toBeNull();
@@ -82,6 +122,11 @@ describe("parseNewPosts", () => {
 
   it("rejects the whole batch when one row is bad", () => {
     expect(parseNewPosts(JSON.stringify([row(), row({ color: "#12" })]), "u1")).toBeNull();
+  });
+
+  it("keeps the date a photo was taken as ISO", () => {
+    const [post] = parseNewPosts(JSON.stringify([row({ takenAt: "2019-03-04T18:22:05-05:00" })]), "u1")!;
+    expect(post.takenAt).toBe("2019-03-04T23:22:05.000Z");
   });
 
   it("accepts the maximum batch", () => {
@@ -136,29 +181,6 @@ describe("layoutMasonry", () => {
   });
 });
 
-describe("toggleReaction", () => {
-  it("adds a new emoji in palette order", () => {
-    expect(isGalleryEmoji("❤️")).toBe(true);
-    expect(toggleReaction([{ emoji: "🎉", count: 2, mine: false }], "❤️")).toEqual([
-      { emoji: "❤️", count: 1, mine: true },
-      { emoji: "🎉", count: 2, mine: false },
-    ]);
-  });
-
-  it("joins someone else's reaction", () => {
-    expect(toggleReaction([{ emoji: "🔥", count: 2, mine: false }], "🔥")).toEqual([
-      { emoji: "🔥", count: 3, mine: true },
-    ]);
-  });
-
-  it("takes the viewer's back and drops an emptied chip", () => {
-    expect(toggleReaction([{ emoji: "🔥", count: 3, mine: true }], "🔥")).toEqual([
-      { emoji: "🔥", count: 2, mine: false },
-    ]);
-    expect(toggleReaction([{ emoji: "🔥", count: 1, mine: true }], "🔥")).toEqual([]);
-  });
-});
-
 describe("galleryFeedHref", () => {
   it("is the bare feed with no filter", () => {
     expect(galleryFeedHref({})).toBe("/community/gallery");
@@ -209,7 +231,7 @@ describe("galleryDownloadName", () => {
   });
 });
 
-describe("encodeGalleryThumb", () => {
+describe("encodeGalleryImage", () => {
   // A canvas that encodes the listed types and falls back to PNG for anything else, as browsers do.
   const canvas = (supported: string[]) => {
     const calls: Array<[string, number]> = [];
@@ -222,29 +244,144 @@ describe("encodeGalleryThumb", () => {
 
   it("uses WebP where the browser can encode it", async () => {
     const { calls, toBlob } = canvas(["image/webp", "image/jpeg"]);
-    const file = await encodeGalleryThumb(toBlob);
+    const file = await encodeGalleryImage(toBlob, "thumb");
     expect(file?.type).toBe("image/webp");
     expect(file?.name).toBe("thumb.webp");
     expect(calls).toEqual([["image/webp", 0.82]]);
   });
 
+  it("encodes the display copy at a higher quality, named for what it is", async () => {
+    const { calls, toBlob } = canvas(["image/webp"]);
+    const file = await encodeGalleryImage(toBlob, "display");
+    expect(file?.name).toBe("display.webp");
+    expect(calls).toEqual([["image/webp", 0.85]]);
+  });
+
   it("falls back to JPEG when WebP comes back as PNG (Safari, the macOS desktop app)", async () => {
     const { calls, toBlob } = canvas(["image/jpeg"]);
-    const file = await encodeGalleryThumb(toBlob);
+    const file = await encodeGalleryImage(toBlob, "display");
     expect(file?.type).toBe("image/jpeg");
-    expect(file?.name).toBe("thumb.jpg");
+    expect(file?.name).toBe("display.jpg");
     expect(calls.map(([type]) => type)).toEqual(["image/webp", "image/jpeg"]);
   });
 
-  it("names the thumbnail so it passes the gallery accept list and key check", async () => {
-    for (const supported of [["image/webp"], ["image/jpeg"]]) {
-      const file = await encodeGalleryThumb(canvas(supported).toBlob);
-      expect(isGalleryImageKey(key("u1", file!.name), "u1")).toBe(true);
+  it("names both copies so they pass the gallery accept list and key check", async () => {
+    for (const kind of ["thumb", "display"] as const) {
+      for (const supported of [["image/webp"], ["image/jpeg"]]) {
+        const file = await encodeGalleryImage(canvas(supported).toBlob, kind);
+        expect(isGalleryImageKey(key("u1", file!.name), "u1")).toBe(true);
+      }
     }
   });
 
-  it("gives up when neither format encodes, so the tile uses the original", async () => {
-    expect(await encodeGalleryThumb(canvas([]).toBlob)).toBeNull();
-    expect(await encodeGalleryThumb(async () => null)).toBeNull();
+  it("gives up when neither format encodes, so the page uses the original", async () => {
+    expect(await encodeGalleryImage(canvas([]).toBlob, "thumb")).toBeNull();
+    expect(await encodeGalleryImage(async () => null, "display")).toBeNull();
+  });
+});
+
+describe("galleryDisplaySize", () => {
+  it("skips the copy when the long side already fits", () => {
+    expect(galleryDisplaySize(GALLERY_DISPLAY_MAX, 1000)).toBeNull();
+    expect(galleryDisplaySize(640, 480)).toBeNull();
+  });
+
+  it("scales a landscape photo to the cap on its width", () => {
+    expect(galleryDisplaySize(4032, 3024)).toEqual({ width: 2048, height: 1536 });
+  });
+
+  it("scales a portrait photo to the cap on its height", () => {
+    expect(galleryDisplaySize(3024, 4032)).toEqual({ width: 1536, height: 2048 });
+  });
+
+  it("never rounds a thin side down to nothing", () => {
+    expect(galleryDisplaySize(20_000, 2)).toEqual({ width: 2048, height: 1 });
+  });
+});
+
+describe("scaledGalleryCopy", () => {
+  function stubCanvas(supported: string[]) {
+    const ctx = {
+      drawImage: vi.fn(),
+      fillRect: vi.fn(),
+      globalCompositeOperation: "source-over",
+      fillStyle: "",
+    };
+    const canvas = {
+      width: 0,
+      height: 0,
+      getContext: () => ctx,
+      toBlob: (done: (blob: Blob | null) => void, type: string) =>
+        done(new Blob(["x"], { type: supported.includes(type) ? type : "image/png" })),
+    };
+    vi.stubGlobal("document", { createElement: () => canvas });
+    return { ctx, canvas };
+  }
+  const bitmap = {} as ImageBitmap;
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("keeps transparency when the browser can encode WebP", async () => {
+    const { ctx, canvas } = stubCanvas(["image/webp", "image/jpeg"]);
+
+    const copy = await scaledGalleryCopy(bitmap, 300, 200, "display");
+
+    expect(copy?.type).toBe("image/webp");
+    expect([canvas.width, canvas.height]).toEqual([300, 200]);
+    expect(ctx.drawImage).toHaveBeenCalledWith(bitmap, 0, 0, 300, 200);
+    expect(ctx.fillRect).not.toHaveBeenCalled();
+  });
+
+  it("paints white behind the image for the WebKit JPEG fallback", async () => {
+    const { ctx } = stubCanvas(["image/jpeg"]);
+
+    const copy = await scaledGalleryCopy(bitmap, 300, 200, "display");
+
+    expect(copy?.type).toBe("image/jpeg");
+    expect(ctx.globalCompositeOperation).toBe("destination-over");
+    expect(ctx.fillStyle).toBe("#fff");
+    expect(ctx.fillRect).toHaveBeenCalledWith(0, 0, 300, 200);
+  });
+});
+
+describe("parseTakenAt", () => {
+  const now = Date.parse("2026-11-11T12:00:00Z");
+
+  it("treats a missing date as none", () => {
+    expect(parseTakenAt(undefined, now)).toBeNull();
+    expect(parseTakenAt(null, now)).toBeNull();
+    expect(parseTakenAt("", now)).toBeNull();
+  });
+
+  it("allows a day of clock skew but nothing later", () => {
+    expect(parseTakenAt("2026-11-12T11:00:00Z", now)).toBe("2026-11-12T11:00:00.000Z");
+    expect(parseTakenAt("2026-11-12T13:00:00Z", now)).toBeUndefined();
+  });
+
+  it("refuses dates before 1900", () => {
+    expect(parseTakenAt("1899-12-31T00:00:00Z", now)).toBeUndefined();
+    expect(parseTakenAt("1900-01-01T00:00:00Z", now)).toBe("1900-01-01T00:00:00.000Z");
+  });
+});
+
+describe("taken date picker", () => {
+  it("shows the poster's own day and is blank without a date", () => {
+    expect(takenDateValue(new Date(2019, 2, 4, 23, 30).toISOString())).toBe("2019-03-04");
+    expect(takenDateValue(null)).toBe("");
+  });
+
+  it("keeps the photo's own time when the day doesn't change", () => {
+    const exif = new Date(2019, 2, 4, 18, 22, 5).toISOString();
+    expect(takenAtFromDate("2019-03-04", exif)).toBe(exif);
+  });
+
+  it("puts a newly picked day at noon UTC", () => {
+    const exif = new Date(2019, 2, 4, 18, 22, 5).toISOString();
+    expect(takenAtFromDate("2018-07-01", exif)).toBe("2018-07-01T12:00:00.000Z");
+    expect(takenAtFromDate("2018-07-01", null)).toBe("2018-07-01T12:00:00.000Z");
+  });
+
+  it("clears the date when the picker is emptied", () => {
+    expect(takenAtFromDate("", "2018-07-01T12:00:00.000Z")).toBeNull();
   });
 });

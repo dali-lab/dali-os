@@ -4,6 +4,8 @@ import { Calendar, ChevronLeft, ChevronRight, Clock } from "lucide-react";
 import { cn } from "~/lib/cn";
 import { OS_SURFACE_CLASS } from "~/components/ui/floating/styles";
 import { Button } from "~/components/ui/Button";
+import { Z } from "~/components/ui/z";
+import { MonthGrid, dateKey, daysInMonth, shiftDay } from "~/components/ui/MonthGrid";
 
 // Custom date / datetime / time picker — a drop-in for the native inputs of the
 // same `type`, styled to match the app (trigger + portal calendar popover, like
@@ -43,7 +45,6 @@ export interface DateFieldProps {
 }
 
 const pad = (n: number) => String(n).padStart(2, "0");
-const WEEKDAYS = ["S", "M", "T", "W", "T", "F", "S"];
 const MONTHS = [
   "January", "February", "March", "April", "May", "June",
   "July", "August", "September", "October", "November", "December",
@@ -85,18 +86,9 @@ function formatDisplay(mode: DateFieldMode, v: string | undefined): string | nul
   return mode === "date" ? label : `${label} · ${time}`;
 }
 
-const daysInMonth = (y: number, m: number) => new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
-const firstWeekday = (y: number, m: number) => new Date(Date.UTC(y, m, 1)).getUTCDay();
-const dateKey = (y: number, m: number, d: number) => `${y}-${pad(m + 1)}-${pad(d)}`;
 // 24h ↔ 12h + meridiem. Storage stays 24h; the US-style UI shows 1-12 + AM/PM.
 const to12 = (hh24: number) => (hh24 % 12 === 0 ? 12 : hh24 % 12);
 const from12 = (h12: number, pm: boolean) => (h12 % 12) + (pm ? 12 : 0);
-
-/** Step a calendar day by `delta` days, crossing month/year boundaries. */
-function shiftDay(y: number, m: number, d: number, delta: number) {
-  const t = new Date(Date.UTC(y, m, d + delta));
-  return { y: t.getUTCFullYear(), m: t.getUTCMonth(), d: t.getUTCDate() };
-}
 
 // A single time segment (hour or minute) that types like a native time field:
 // focus selects the segment so you overtype, valid digits commit live, arrow
@@ -319,9 +311,6 @@ export function DateField({
   const showCalendar = mode !== "time";
   const showTime = mode !== "date";
 
-  const leadingBlanks = showCalendar && pane === "days" ? firstWeekday(viewY, viewM) : 0;
-  const dayCount = showCalendar && pane === "days" ? daysInMonth(viewY, viewM) : 0;
-
   // Honour min/max when they bound the years, so a "no past dates" field doesn't
   // offer 1926 and a birthday field doesn't offer 2036. Always wide enough to
   // hold the value being edited, however far out of range it already is.
@@ -380,13 +369,7 @@ export function DateField({
       ?.focus({ preventScroll: true });
   }, [open, pane, focusKey, viewY, viewM]);
 
-  function onGridKeyDown(e: React.KeyboardEvent) {
-    const deltas: Record<string, number> = {
-      ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7, PageUp: -28, PageDown: 28,
-    };
-    const delta = deltas[e.key];
-    if (delta === undefined) return;
-    e.preventDefault();
+  function onGridNavigate(delta: number) {
     const from = parts("date", focusKey ?? undefined) ?? cur ?? {
       y: viewY, m: viewM, d: Math.min(today.getDate(), daysInMonth(viewY, viewM)),
     };
@@ -458,7 +441,7 @@ export function DateField({
               width: POPOVER_WIDTH,
               visibility: pos ? "visible" : "hidden",
             }}
-            className={cn("z-[60] p-3", OS_SURFACE_CLASS)}
+            className={cn(`${Z.popover} p-3`, OS_SURFACE_CLASS)}
           >
             {showCalendar && (
               <>
@@ -553,50 +536,17 @@ export function DateField({
                 )}
 
                 {pane === "days" && (
-                  <div
-                    className="grid grid-cols-7 gap-0.5 text-center"
-                    onKeyDown={onGridKeyDown}
-                  >
-                    {WEEKDAYS.map((w, i) => (
-                      <span key={i} className="py-1 text-[11px] font-medium text-muted-foreground">
-                        {w}
-                      </span>
-                    ))}
-                    {Array.from({ length: leadingBlanks }, (_, i) => (
-                      <span key={`b${i}`} />
-                    ))}
-                    {Array.from({ length: dayCount }, (_, i) => {
-                      const d = i + 1;
-                      const k = dateKey(viewY, viewM, d);
-                      const selected = cur && cur.y === viewY && cur.m === viewM && cur.d === d;
-                      const isToday =
-                        today.getFullYear() === viewY && today.getMonth() === viewM && today.getDate() === d;
-                      const disabledDay = !!outOfRange(k);
-                      return (
-                        <button
-                          key={d}
-                          type="button"
-                          data-day={k}
-                          disabled={disabledDay}
-                          tabIndex={k === tabStopKey ? 0 : -1}
-                          onFocus={() => setFocusKey(k)}
-                          onClick={() => pickDay(viewY, viewM, d)}
-                          aria-current={isToday ? "date" : undefined}
-                          className={cn(
-                            "aspect-square rounded text-sm transition-colors",
-                            selected
-                              ? "bg-os-accent text-os-bg"
-                              : isToday
-                                ? "font-semibold text-os-accent ring-1 ring-inset ring-os-accent/60 hover:bg-muted"
-                                : "text-foreground hover:bg-muted",
-                            disabledDay && "cursor-not-allowed opacity-30 hover:bg-transparent",
-                          )}
-                        >
-                          {d}
-                        </button>
-                      );
-                    })}
-                  </div>
+                  <MonthGrid
+                    year={viewY}
+                    month={viewM}
+                    selected={cur && cur.y === viewY && cur.m === viewM ? { y: cur.y, m: cur.m, d: cur.d } : null}
+                    today={{ y: today.getFullYear(), m: today.getMonth(), d: today.getDate() }}
+                    tabStopKey={tabStopKey}
+                    isDisabled={(k) => !!outOfRange(k)}
+                    onFocusKey={setFocusKey}
+                    onPick={pickDay}
+                    onNavigate={onGridNavigate}
+                  />
                 )}
               </>
             )}

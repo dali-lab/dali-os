@@ -1,19 +1,19 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-vi.mock("~/lib/db", () => ({
+vi.mock("~/lib/db.server", () => ({
   prisma: {
     groupDefinition: { findMany: vi.fn(), findUnique: vi.fn() },
     pageShare: { findMany: vi.fn(), findUnique: vi.fn(), create: vi.fn(), update: vi.fn() },
     user: { findUnique: vi.fn() },
   },
 }));
-vi.mock("~/lib/groups", () => ({
+vi.mock("~/lib/groups.server", () => ({
   listVisibleGroupIdsForUser: vi.fn().mockResolvedValue([]),
   resolveGroupMembers: vi.fn().mockResolvedValue([]),
 }));
 
-import { prisma } from "~/lib/db";
-import { listVisibleGroupIdsForUser } from "~/lib/groups";
+import { prisma } from "~/lib/db.server";
+import { listVisibleGroupIdsForUser } from "~/lib/groups.server";
 import {
   permissionAtLeast,
   sharePermissionFor,

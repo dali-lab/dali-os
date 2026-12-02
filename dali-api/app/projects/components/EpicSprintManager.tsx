@@ -16,6 +16,7 @@ import {
   Minimize2,
 } from "lucide-react";
 import { cn } from "~/lib/cn";
+import { PageRowControls, usePageRowScoped, type PageMenuItem, type PageRowControl } from "~/components/os-page";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { Modal } from "~/components/Modal";
 import { sprintBandsForSpan } from "../lib/timeline-days";
@@ -27,6 +28,8 @@ import { PresenceProvider } from "~/components/collab/PresenceProvider";
 import {
   EpicsTimeline,
   LEVEL_COLOR,
+  EPIC_STATUS_LABEL,
+  STORY_STATUS_LABEL,
   type TimelineEpic,
   type TimelineTerm,
   type StoryDependencyEdge,
@@ -416,7 +419,7 @@ export function EpicSprintManager({
       {canManage && view === "timeline" && (
         <button
           type="button"
-          className="os-edit-btn"
+          className="os-edit-btn os-edit-btn--sm"
           aria-pressed={editMode}
           onClick={() => setEditMode((v) => !v)}
           title={
@@ -433,7 +436,7 @@ export function EpicSprintManager({
       {view === "timeline" && (
         <button
           type="button"
-          className="os-edit-btn"
+          className="os-edit-btn os-edit-btn--sm"
           aria-pressed={fullscreen}
           onClick={() => setFullscreen((v) => !v)}
           title={
@@ -455,7 +458,7 @@ export function EpicSprintManager({
         <div ref={addMenuRef} className="relative">
           <button
             type="button"
-            className="os-add-btn"
+            className="os-add-btn os-add-btn--sm"
             aria-haspopup="menu"
             aria-expanded={addMenuOpen}
             onClick={() => {
@@ -463,7 +466,7 @@ export function EpicSprintManager({
               setAddStoryPicking(false);
             }}
           >
-            <Plus className="h-[17px] w-[17px]" strokeWidth={3} aria-hidden />
+            <Plus className="h-[15px] w-[15px]" strokeWidth={3} aria-hidden />
             New
           </button>
           {addMenuOpen && (
@@ -543,8 +546,55 @@ export function EpicSprintManager({
     </div>
   );
 
+  const inRow = usePageRowScoped() && !fullscreen;
+  const newItems: PageMenuItem[] = [
+    ...(onAddTask ? [{ key: "task", label: "Task", icon: CheckSquare, onSelect: () => onAddTask() }] : []),
+    {
+      key: "story",
+      label: "User story",
+      icon: FileText,
+      disabled: epics.length === 0,
+      items: epics.map((e) => ({
+        key: e.id,
+        label: e.title,
+        onSelect: () => {
+          setAutoNewStoryEpicId(e.id);
+          openEpic(e.id);
+        },
+      })),
+    },
+    { key: "epic", label: "Epic", icon: Zap, onSelect: () => setNewEpicOpen(true) },
+    {
+      key: "meeting",
+      label: "Meeting",
+      icon: Calendar,
+      onSelect: () => navigate(`/calendar?compose=meeting&project=${projectId}`),
+    },
+  ];
+  const rowControls: PageRowControl[] = [
+    ...(canManage && view === "timeline"
+      ? [{ key: "edit", label: editMode ? "Done" : "Edit", icon: Pencil, pressed: editMode, onClick: () => setEditMode((v) => !v) }]
+      : []),
+    ...(view === "timeline"
+      ? [{ key: "fullscreen", label: "Fullscreen", icon: Maximize2, onClick: () => setFullscreen(true) }]
+      : []),
+    {
+      kind: "toggle" as const,
+      key: "view",
+      label: "Plan view",
+      value: view,
+      onChange: (v) => setView(v as EpicView),
+      options: [
+        { value: "timeline", label: "Timeline view", icon: GanttChart },
+        { value: "list", label: "List view", icon: List },
+      ],
+    },
+    ...(canManage ? [{ kind: "menu" as const, key: "new", label: "New", icon: Plus, primary: true, items: newItems }] : []),
+  ];
+
   return (
     <div className="flex flex-col gap-4">
+      {inRow && <PageRowControls controls={rowControls} />}
       {errorBanner}
 
       {/* New epic. On save we immediately reopen as the real detail modal for
@@ -559,10 +609,8 @@ export function EpicSprintManager({
         containerClassName="w-full max-w-[560px] my-auto os-modal-card os-form"
       >
         {/* Eyebrow rather than a heading: the form's own name field is the
-            prominent title, exactly as in the detail modal. Under os the
-            level moves onto the design's type badge and the heading names the
-            dialog, so the epic's own name can be a field with a required mark
-            on it. */}
+            prominent title, exactly as in the detail modal. The level sits
+            on the type badge and the heading names the dialog. */}
         <div className="flex items-center justify-between gap-2 mb-3">
           <div className="flex min-w-0 items-center gap-2">
               <span className="os-type-badge os-type-badge--epic flex-shrink-0">Epic</span>
@@ -651,8 +699,8 @@ export function EpicSprintManager({
 
       {/* Clicking an epic or story bar opens the detail/edit modal; a task bar
           defers to the caller, which opens the board's task modal via ?task=.
-          The Edit/New controls (os) and the classic "+ Add epic" button ride in
-          the timeline's own header row, right of the level legend. */}
+          The Edit/New controls ride in the timeline's own header row, right of
+          the level legend. */}
       {view === "timeline" ? (
         // Fullscreen keeps the same timeline mounted inside a fixed shell, so
         // the legend toggles, scroll position and any drag in flight survive
@@ -669,7 +717,7 @@ export function EpicSprintManager({
             storyDependencies={storyDependencies}
             epicDependencies={epicDependencies}
             taskDependencies={taskDependencies}
-            actions={progressActions}
+            actions={inRow ? undefined : progressActions}
             editMode={editMode}
             fillHeight={fullscreen}
             onReschedule={canManage ? reschedule : undefined}
@@ -687,13 +735,36 @@ export function EpicSprintManager({
           epicDependencies={epicDependencies}
           storyDependencies={storyDependencies}
           taskDependencies={taskDependencies}
-          actions={progressActions}
+          actions={inRow ? undefined : progressActions}
           onEpicClick={canManage ? (id) => openEpic(id) : undefined}
           onStoryClick={canManage ? (epicId) => openEpic(epicId) : undefined}
           onTaskClick={onTaskClick}
           onAddTask={
             canManage && onAddTask
               ? (epicId, storyId) => onAddTask({ epicId, storyId })
+              : undefined
+          }
+          onAddStory={
+            canManage
+              ? (epicId) => {
+                  // Same handoff as the add menu's "Add story to": open the
+                  // epic's detail with a fresh story form primed.
+                  setAutoNewStoryEpicId(epicId);
+                  openEpic(epicId);
+                }
+              : undefined
+          }
+          onStatusChange={
+            canManage
+              ? (kind, id, status) =>
+                  void run(async () => {
+                    if (kind === "epic") await api(`/api/epics/${id}`, "POST", { status });
+                    else if (kind === "story") await api(`/api/stories/${id}`, "POST", { status });
+                    // The board's move endpoint is the status writer for tasks
+                    // (GitHub sync + assignee notify ride on it); the legacy
+                    // position shape appends to the target column.
+                    else await api(`/api/tasks/${id}/move`, "POST", { status, position: 999999 });
+                  }).catch(() => {})
               : undefined
           }
         />
@@ -894,13 +965,13 @@ export function EpicDetail({
                 }}
                 aria-label="Epic name"
                 className={cn(
-                  "os-record-name w-full font-heading text-lg font-bold text-foreground bg-transparent rounded px-1 -mx-1 py-0.5 hover:bg-muted/40 focus:bg-transparent focus:outline-none focus:ring-2 focus:ring-os-accent/30",
+                  "w-full font-heading text-lg font-bold text-foreground bg-transparent rounded px-1 -mx-1 py-0.5 hover:bg-muted/40 focus:bg-transparent focus:outline-none focus:ring-2 focus:ring-os-accent/30",
                 )}
               />
             ) : (
               <h2
                 id="epic-detail-title"
-                className="os-record-name font-heading text-lg font-bold text-foreground truncate"
+                className="font-heading text-lg font-bold text-foreground truncate"
               >
                 {epic.title}
               </h2>
@@ -959,11 +1030,11 @@ export function EpicDetail({
             <Select
               value={epic.status}
               onChange={(value) => void saveEpic({ status: value })}
-              options={EPIC_STATUSES.map((st) => ({ value: st, label: st }))}
+              options={EPIC_STATUSES.map((st) => ({ value: st, label: EPIC_STATUS_LABEL[st] }))}
               buttonClassName={EPIC_FIELD}
             />
           ) : (
-            <span className="text-sm text-foreground">{epic.status}</span>
+            <span className="text-sm text-foreground">{EPIC_STATUS_LABEL[epic.status]}</span>
           )}
           </div>
         </div>
@@ -1319,7 +1390,7 @@ function EpicForm({
     <Select
       value={status}
       onChange={(value) => setStatus(value as EditableEpic["status"])}
-      options={EPIC_STATUSES.map((st) => ({ value: st, label: st }))}
+      options={EPIC_STATUSES.map((st) => ({ value: st, label: EPIC_STATUS_LABEL[st] }))}
       buttonClassName={EPIC_FIELD}
     />
   );
@@ -1476,7 +1547,7 @@ function StoryForm({
     <Select
       value={status}
       onChange={(value) => setStatus(value as EditableStory["status"])}
-      options={STORY_STATUSES.map((st) => ({ value: st, label: st }))}
+      options={STORY_STATUSES.map((st) => ({ value: st, label: STORY_STATUS_LABEL[st] }))}
       buttonClassName="w-full"
     />
   );
@@ -1671,7 +1742,7 @@ function ViewToggleButton({
       aria-label={label}
       title={label}
       className={cn(
-        "px-3.5 py-2.5 transition-colors",
+        "px-2.5 py-1.5 transition-colors",
         active ? "bg-os-container text-foreground" : "text-os-grey hover:bg-os-hover",
       )}
     >

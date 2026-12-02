@@ -50,6 +50,26 @@ type DomainApplicationWithStatusRelations = DomainApplicationGetPayload<{
   include: typeof domainApplicationStatusInclude;
 }>;
 
+type StatusInput = Pick<DomainApplicationWithStatusRelations, "closureReason" | "submittedAt"> & {
+  application: { statusUpdates: { newStatus: string }[] };
+  decisions: Pick<DomainApplicationWithStatusRelations["decisions"][number], "stage" | "type" | "interviewRoundId">[];
+  interviews: { status: string; interviewRoundId: string }[];
+};
+
+// ─── applicantCancelledInterview ─────────────────────────────────────────────
+
+/** The applicant's own cancellation with nothing rebooked: a withdrawal from this round. */
+export function applicantCancelledInterview(
+  interviews: { status: string; interviewRoundId: string }[],
+  roundId: string,
+): boolean {
+  const inRound = interviews.filter((i) => i.interviewRoundId === roundId);
+  return (
+    inRound.some((i) => i.status === "CancelledByApplicant") &&
+    !inRound.some((i) => i.status === "Scheduled" || i.status === "Completed")
+  );
+}
+
 // ─── inferDomainApplicationStatus ────────────────────────────────────────────
 
 /**
@@ -82,7 +102,7 @@ type DomainApplicationWithStatusRelations = DomainApplicationGetPayload<{
  *  10. Latest Released decision type == Waitlisted              → Waitlisted
  */
 export function inferDomainApplicationStatus(
-  domainApplication: DomainApplicationWithStatusRelations,
+  domainApplication: StatusInput,
   cycleStatus: ApplicationCycleStatus,
 ): DomainApplicationStatus {
   const { application, decisions, interviews } = domainApplication;
@@ -135,7 +155,6 @@ export function inferDomainApplicationStatus(
     const inRound = interviews.filter((i) => i.interviewRoundId === round);
     const scheduled = inRound.find((i) => i.status === "Scheduled");
     const completed = inRound.find((i) => i.status === "Completed");
-    const cancelledByApplicant = inRound.find((i) => i.status === "CancelledByApplicant");
 
     if (scheduled) {
       // Step 5: a future interview is on the calendar
@@ -145,7 +164,7 @@ export function inferDomainApplicationStatus(
       // Step 6: interview happened, decision hasn't advanced
       return "PostInterviewPending";
     }
-    if (cancelledByApplicant) {
+    if (applicantCancelledInterview(interviews, round)) {
       // Step 6b: applicant cancelled — treat as withdrawal
       return "Withdrawn";
     }

@@ -1,12 +1,12 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
-vi.mock("~/lib/db");
+vi.mock("~/lib/db.server");
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
 vi.mock("~/lib/cors", () => ({ handlePreflight: () => null, withCors: (_req: Request, res: Response) => res }));
 vi.mock("~/hiring/lib/confidentiality", () => ({ requireApiSignedOrForbidden: vi.fn().mockResolvedValue(null) }));
 vi.mock("~/hiring/lib/email-engagement.server", () => ({ getEngagementSummaries: vi.fn() }));
 
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { getEngagementSummaries } from "~/hiring/lib/email-engagement.server";
 import { loader } from "~/hiring/routes/api.cycles.$cycleId.my-interviews";
@@ -48,6 +48,11 @@ describe("GET my-interviews", () => {
       ["a2", null],
     ]);
     expect(body[0].interview.id).toBe("i-a1");
+  });
+
+  it("does not include note versions in the query", async () => {
+    await callLoader();
+    expect(mockPrisma.interviewAssignment.findMany.mock.calls[0][0].include).not.toHaveProperty("noteVersions");
   });
 
   it("returns an empty list without looking up engagement when the user interviews on nothing", async () => {

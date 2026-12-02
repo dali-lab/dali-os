@@ -14,6 +14,13 @@ import type { DefaultReactSuggestionItem } from "@blocknote/react";
 // imports MentionSpec as a value).
 import type { DocEditorInstance } from "./build";
 import { mentionConfig, pageMentionConfig, taskMentionConfig } from "./configs";
+import {
+  cachedPageSearch,
+  cachedUserSearch,
+  type MentionPage,
+  type MentionSearch,
+  type MentionUser,
+} from "~/lib/mention-search";
 import { MentionHoverCard } from "./MentionHoverCard";
 import { Tooltip } from "~/components/ui/floating";
 import { TaskStatusDot, taskMentionHoverContent, useTaskMentionCard } from "./TaskMentionHoverCard";
@@ -26,18 +33,13 @@ import {
   useState,
 } from "react";
 
-export type MentionUser = {
-  id: string;
-  name: string;
-  handle: string;
-  photoUrl?: string | null;
-};
-
-export type MentionPage = {
-  id: string;
-  title: string;
-  iconEmoji?: string | null;
-};
+export type { MentionUser, MentionPage } from "~/lib/mention-search";
+export {
+  mentionUserCache,
+  mentionPageCache,
+  searchMentionableUsers,
+  searchMentionablePages,
+} from "~/lib/mention-search";
 
 // Same chip styling as the legacy MENTION_CLASS.
 const MENTION_CLASS =
@@ -186,101 +188,78 @@ export const MentionSpec = createReactInlineContentSpec(mentionConfig, {
   ),
 });
 
+function PageMentionChip({ pageId, storedLabel }: { pageId: string; storedLabel: string }) {
+  const label = usePageMentionTitle(pageId, storedLabel);
+  return (
+    <span
+      className={PAGE_MENTION_CLASS}
+      data-page-mention-id={pageId}
+      onClick={(e) => {
+        e.preventDefault();
+        if (pageId) window.location.href = `/documents/${pageId}`;
+      }}
+      title={`Open page: ${label}`}
+    >
+      📄 {label}
+    </span>
+  );
+}
+
 export const PageMentionSpec = createReactInlineContentSpec(pageMentionConfig, {
-  render: ({ inlineContent }) => {
-    const pageId = inlineContent.props.pageId;
-    const storedLabel = inlineContent.props.label || "Untitled";
-    // usePageMentionTitle registers the pageId with the nearest
-    // PageMentionTitleProvider and returns the live title once resolved.
-    // Falls back to the stored snapshot gracefully (no-op outside provider).
-    const label = usePageMentionTitle(pageId, storedLabel);
-    return (
+  render: ({ inlineContent }) => (
+    <PageMentionChip pageId={inlineContent.props.pageId} storedLabel={inlineContent.props.label || "Untitled"} />
+  ),
+});
+
+function TaskMentionChip({ taskId, projectId, label }: { taskId: string; projectId: string; label: string }) {
+  const task = useTaskMentionCard(taskId);
+  const status = task === "loading" || !task ? null : task.status;
+  return (
+    <Tooltip variant="rich" content={taskMentionHoverContent(task, label)}>
       <span
-        className={PAGE_MENTION_CLASS}
-        data-page-mention-id={pageId}
+        className={TASK_MENTION_CLASS}
+        data-task-mention-id={taskId}
         onClick={(e) => {
           e.preventDefault();
-          if (pageId) window.location.href = `/documents/${pageId}`;
+          if (taskId && projectId) {
+            window.location.href = `/projects/${projectId}?tab=progress&task=${taskId}`;
+          }
         }}
-        title={`Open page: ${label}`}
       >
-        📄 {label}
+        <TaskStatusDot status={status} />
+        {label}
       </span>
-    );
-  },
-});
+    </Tooltip>
+  );
+}
 
 export const TaskMentionSpec = createReactInlineContentSpec(taskMentionConfig, {
-  render: ({ inlineContent }) => {
-    const { taskId, projectId } = inlineContent.props;
-    const label = inlineContent.props.label || "Untitled task";
-    // One fetch per chip (cached per taskId) feeds both the status dot and
-    // the hover card — see TaskMentionHoverCard.tsx.
-    const task = useTaskMentionCard(taskId);
-    const status = task === "loading" || !task ? null : task.status;
-    return (
-      <Tooltip variant="rich" content={taskMentionHoverContent(task, label)}>
-        <span
-          className={TASK_MENTION_CLASS}
-          data-task-mention-id={taskId}
-          onClick={(e) => {
-            e.preventDefault();
-            if (taskId && projectId) {
-              window.location.href = `/projects/${projectId}?tab=progress&task=${taskId}`;
-            }
-          }}
-        >
-          <TaskStatusDot status={status} />
-          {label}
-        </span>
-      </Tooltip>
-    );
-  },
+  render: ({ inlineContent }) => (
+    <TaskMentionChip
+      taskId={inlineContent.props.taskId}
+      projectId={inlineContent.props.projectId}
+      label={inlineContent.props.label || "Untitled task"}
+    />
+  ),
 });
-
-/** Thin wrapper over the member-search endpoint (session-authed). */
-export async function searchMentionableUsers(q: string): Promise<MentionUser[]> {
-  try {
-    const res = await fetch(`/api/mentions/search?q=${encodeURIComponent(q)}`, {
-      credentials: "include",
-    });
-    if (!res.ok) return [];
-    const data = (await res.json()) as { members?: MentionUser[] };
-    return data.members ?? [];
-  } catch {
-    return [];
-  }
-}
-
-/** Thin wrapper over the page-mention search endpoint (session-authed, permission-scoped). */
-export async function searchMentionablePages(q: string): Promise<MentionPage[]> {
-  try {
-    const res = await fetch(
-      `/api/mentions/pages?q=${encodeURIComponent(q)}`,
-      { credentials: "include" },
-    );
-    if (!res.ok) return [];
-    const data = (await res.json()) as { pages?: MentionPage[] };
-    return data.pages ?? [];
-  } catch {
-    return [];
-  }
-}
 
 /**
  * Async "@" suggestion items for SuggestionMenuController. Returns People
  * first (group: "People"), then Pages (group: "Pages"). Both are filtered
- * server-side so BlockNote's local filterSuggestionItems is skipped.
+ * server-side so BlockNote's local filterSuggestionItems is skipped. Results
+ * come from the session cache first; `onFresh` fires when a background
+ * refresh changes what was shown.
  */
 export async function getMentionMenuItems(
   editor: DocEditorInstance,
   query: string,
-  searchUsers: (q: string) => Promise<MentionUser[]> = searchMentionableUsers,
-  searchPages: (q: string) => Promise<MentionPage[]> = searchMentionablePages,
+  searchUsers: MentionSearch<MentionUser> = cachedUserSearch,
+  searchPages: MentionSearch<MentionPage> = cachedPageSearch,
+  onFresh?: () => void,
 ): Promise<DefaultReactSuggestionItem[]> {
   const [users, pages] = await Promise.all([
-    searchUsers(query),
-    searchPages(query),
+    searchUsers(query, onFresh),
+    searchPages(query, onFresh),
   ]);
 
   const userItems: DefaultReactSuggestionItem[] = users.map((user) => ({
@@ -311,4 +290,20 @@ export async function getMentionMenuItems(
   }));
 
   return [...userItems, ...pageItems];
+}
+
+// SuggestionMenuController refetches whenever getItems changes identity, so an
+// inline arrow refetches on every host render while the menu is open. The
+// identity changes deliberately (via `rev`) when a background refresh brings
+// results different from the cached ones the menu is showing.
+export function useMentionMenuItems(
+  editor: DocEditorInstance,
+  searchPages: MentionSearch<MentionPage> = cachedPageSearch,
+): (query: string) => Promise<DefaultReactSuggestionItem[]> {
+  const [rev, setRev] = useState(0);
+  const onFresh = useCallback(() => setRev((r) => r + 1), []);
+  return useCallback(
+    (query: string) => getMentionMenuItems(editor, query, cachedUserSearch, searchPages, onFresh),
+    [editor, searchPages, onFresh, rev],
+  );
 }

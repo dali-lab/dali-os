@@ -7,7 +7,7 @@
 // into the client bundle).
 
 import type { RoleInstance } from "~/lib/roles";
-import type { GeneralCalendarState } from "~/lib/general-calendar";
+import type { GeneralCalendarState } from "~/calendar/lib/general-calendar";
 
 /** The unified calendar's three views. */
 export type CalendarView = "day" | "week" | "month" | "agenda";
@@ -194,8 +194,20 @@ export type RsvpStatus = "Accepted" | "Declined" | "Tentative" | "Pending";
  *  .externalEventId. Carries what the detail popover offers beyond the Google
  *  event itself: the meeting page, its notes doc, and the two per-viewer
  *  toggles — all for the one occurrence this event is. */
+export type EventBookingDTO = {
+  id: string;
+  linkId: string;
+  linkTitle: string;
+  artSalt: string | null;
+  guestName: string;
+  guestEmail: string;
+  note: string | null;
+};
+
 export type EventMeetingDTO = {
   meetingId: string;
+  /** Confirmed bookings (from a booking link) the viewer hosts on this meeting. */
+  bookings?: EventBookingDTO[];
   /** Which occurrence of the meeting this event is (its original start, ISO).
    *  Notes, attendance and logged hours are all kept per occurrence. */
   occurrenceStart: string;
@@ -308,6 +320,13 @@ export type ExternalEventDTO = {
   pending?: boolean;
 };
 
+/** The lab directory for participant pickers (GET /api/calendar/participants). */
+export type ParticipantOptions = {
+  groups: GroupOption[];
+  users: UserOption[];
+  mentorPairs: MentorPairOption[];
+};
+
 export type LoaderData = {
   timezone: string;
   defaultEventBufferMin: number;
@@ -338,9 +357,8 @@ export type LoaderData = {
    *  against their account), so the grid says so rather than implying an empty
    *  calendar. Lab-native layers are unaffected. */
   googleHidden: boolean;
-  groups: GroupOption[];
-  mentorPairs: MentorPairOption[];
-  users: UserOption[];
+  /** False on the portal calendar, which withholds the lab's member directory. */
+  hasDirectory: boolean;
   currentUserId: string;
   myRoles: RoleInstance[];
   timeEntries: TimeEntryDTO[];
@@ -365,6 +383,8 @@ export type LoaderData = {
   /** New-event default length in minutes (dali_event_duration cookie; 60 when
    *  unset). Used by quick-create and a single click on the grid. */
   defaultEventDurationMin: number;
+  /** The viewer's booking links for the sidebar; absent when the booking-links flag is off. */
+  bookingLinks?: { id: string; title: string; artSalt: string | null; paused: boolean; url: string }[];
 };
 
 /** A positioned block on the week/day grid. Every layer builder emits these. */
@@ -494,13 +514,10 @@ export type GroupAvailResponse = { days: GroupAvailDay[]; perUser?: PerUserFree[
 
 // The subset of LoaderData that CreateEventModal needs to run in
 // `mode="meeting-only"` outside the calendar route (e.g. the partner CRM's
-// interview scheduler, mounted from /api/scheduling-data). LoaderData is a
-// structural superset, so the calendar route's existing loader output
-// satisfies this type unchanged — see loadSchedulingData.
-export type SchedulingData = Pick<
+// interview scheduler, mounted from /api/scheduling-data). The calendar route
+// adds the participant lists it fetches after load.
+export type SchedulingData = ParticipantOptions & Pick<
   LoaderData,
-  | "users"
-  | "groups"
   | "workingHours"
   | "hasPersistedWorkingHours"
   | "calendarLinks"
@@ -509,7 +526,6 @@ export type SchedulingData = Pick<
   | "defaultEventBufferMin"
   | "canSetSelfCheckIn"
   | "canMarkCoreMeeting"
-  | "mentorPairs"
   | "myRoles"
   | "weekStartIso"
   | "defaultEventDest"

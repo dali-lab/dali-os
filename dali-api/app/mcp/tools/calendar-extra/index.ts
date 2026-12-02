@@ -11,22 +11,12 @@ import {
   GET_MEETING_ATTENDANCE_DEF,
   runGetMeetingAttendance,
 } from "./get-meeting-attendance";
-import {
-  GET_GROUP_AVAILABILITY_DEF,
-  runGetGroupAvailability,
-} from "./get-group-availability";
+import { FIND_FREE_TIMES_DEF, runFindFreeTimes } from "./find-free-times";
+import { CHECK_IN_DEF, runCheckIn } from "./check-in";
 import {
   OPTIMIZE_GROUP_MEETINGS_DEF,
   runOptimizeGroupMeetings,
 } from "./optimize-group-meetings";
-import {
-  GET_GOOGLE_CALENDAR_BUSY_DEF,
-  runGetGoogleCalendarBusy,
-} from "./get-google-calendar-busy";
-import {
-  CHECK_IN_TO_MEETING_DEF,
-  runCheckInToMeeting,
-} from "./check-in-to-meeting";
 import {
   UPDATE_PROFILE_DEF,
   runUpdateProfile,
@@ -60,19 +50,25 @@ import {
   runSearchTimetableCourses,
 } from "./search-timetable-courses";
 import {
-  SCAN_ATTENDEE_DEF,
-  runScanAttendee,
-} from "./scan-attendee";
-import {
   MANAGE_CALENDAR_LINK_DEF,
   runManageCalendarLink,
 } from "./manage-calendar-link";
+import {
+  LIST_ROOMS_DEF,
+  GET_ROOM_SCHEDULE_DEF,
+  BOOK_ROOM_DEF,
+  CANCEL_ROOM_BOOKING_DEF,
+  runListRooms,
+  runGetRoomSchedule,
+  runBookRoom,
+  runCancelRoomBooking,
+} from "./rooms";
 
 export const CALENDAR_TOOLS: McpTool[] = [
   {
     def: LIST_SCHEDULED_MEETINGS_DEF,
     run: (ctx, args) =>
-      runListScheduledMeetings(ctx.user.id, args as { status?: "Searching" | "Confirmed" | "Cancelled"; role?: "organizer" | "participant" | "any"; limit?: number }),
+      runListScheduledMeetings(ctx.user.id, args as { status?: "Searching" | "Confirmed" | "Cancelled"; role?: "organizer" | "participant" | "any"; limit?: number; cursor?: string }),
   },
   {
     def: GET_MEETING_ATTENDANCE_DEF,
@@ -80,9 +76,8 @@ export const CALENDAR_TOOLS: McpTool[] = [
       runGetMeetingAttendance(ctx.user.id, args as { meetingId: string }),
   },
   {
-    def: GET_GROUP_AVAILABILITY_DEF,
-    run: (_ctx, args) =>
-      runGetGroupAvailability(args as { userIds: string[]; weekStartIso: string; weekEndIso: string; durationMinutes: number; timezone: string }),
+    def: FIND_FREE_TIMES_DEF,
+    run: (ctx, args) => runFindFreeTimes(ctx.user.id, args as Parameters<typeof runFindFreeTimes>[1]),
   },
   {
     def: OPTIMIZE_GROUP_MEETINGS_DEF,
@@ -90,29 +85,23 @@ export const CALENDAR_TOOLS: McpTool[] = [
       runOptimizeGroupMeetings(args as Parameters<typeof runOptimizeGroupMeetings>[0]),
   },
   {
-    def: GET_GOOGLE_CALENDAR_BUSY_DEF,
-    run: (ctx, args) =>
-      runGetGoogleCalendarBusy(ctx.user.id, args as { start: string; end: string }),
-  },
-  {
-    def: CHECK_IN_TO_MEETING_DEF,
-    run: (ctx, args) =>
-      runCheckInToMeeting(ctx.user.id, args as { meetingId: string }),
+    def: CHECK_IN_DEF,
+    run: (ctx, args) => runCheckIn(ctx, args as Parameters<typeof runCheckIn>[1]),
   },
   {
     def: UPDATE_PROFILE_DEF,
     run: (ctx, args) =>
-      runUpdateProfile(ctx.user.id, args as { firstName?: string; lastName?: string; pronouns?: string; handle?: string; timezone?: string; photoUrl?: string }),
+      runUpdateProfile(ctx.user.id, args as Parameters<typeof runUpdateProfile>[1]),
   },
   {
     def: MARK_MEETING_ATTENDANCE_DEF,
     run: (ctx, args) =>
-      runMarkMeetingAttendance(ctx.user.id, args as { meetingId: string; userId: string; present: boolean }),
+      runMarkMeetingAttendance(ctx.user.id, args as Parameters<typeof runMarkMeetingAttendance>[1]),
   },
   {
     def: GET_MEETING_DEF,
     run: (ctx, args) =>
-      runGetMeeting(ctx.user.id, args as { meetingId: string; occurrenceStart?: string }),
+      runGetMeeting(ctx.user.id, args as Parameters<typeof runGetMeeting>[1]),
   },
   {
     def: GET_MEETING_TRANSCRIPT_DEF,
@@ -126,7 +115,7 @@ export const CALENDAR_TOOLS: McpTool[] = [
   {
     def: SEARCH_CALENDAR_DEF,
     run: (ctx, args) =>
-      runSearchCalendar(ctx.user.id, args as { q: string; scope?: "near" | "all"; rangeStart?: string; rangeEnd?: string }),
+      runSearchCalendar(ctx.user.id, args as Parameters<typeof runSearchCalendar>[1]),
   },
   {
     def: MANAGE_CLASS_DEF,
@@ -136,16 +125,31 @@ export const CALENDAR_TOOLS: McpTool[] = [
   {
     def: SEARCH_TIMETABLE_COURSES_DEF,
     run: (ctx, args) =>
-      runSearchTimetableCourses(ctx.user.id, args as { termId: string; q: string }),
-  },
-  {
-    def: SCAN_ATTENDEE_DEF,
-    run: (ctx, args) =>
-      runScanAttendee(ctx.user.id, args as { meetingId: string; memberToken: string }),
+      runSearchTimetableCourses(ctx.user.id, args as Parameters<typeof runSearchTimetableCourses>[1]),
   },
   {
     def: MANAGE_CALENDAR_LINK_DEF,
     run: (ctx, args) =>
       runManageCalendarLink(ctx.user.id, args as Parameters<typeof runManageCalendarLink>[1]),
+  },
+  {
+    def: LIST_ROOMS_DEF,
+    run: (ctx, args) =>
+      runListRooms(ctx.user.id, args as Parameters<typeof runListRooms>[1]),
+  },
+  {
+    def: GET_ROOM_SCHEDULE_DEF,
+    run: (ctx, args) =>
+      runGetRoomSchedule(ctx.user.id, args as Parameters<typeof runGetRoomSchedule>[1]),
+  },
+  {
+    def: BOOK_ROOM_DEF,
+    run: (ctx, args) =>
+      runBookRoom(ctx.user.id, args as Parameters<typeof runBookRoom>[1]),
+  },
+  {
+    def: CANCEL_ROOM_BOOKING_DEF,
+    run: (ctx, args) =>
+      runCancelRoomBooking(ctx.user.id, args as Parameters<typeof runCancelRoomBooking>[1]),
   },
 ];

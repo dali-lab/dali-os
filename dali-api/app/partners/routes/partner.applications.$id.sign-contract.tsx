@@ -9,7 +9,7 @@
 import { redirect, Link, useLoaderData, useActionData } from "react-router";
 import { ShieldCheck, Download } from "lucide-react";
 import type { Route } from "./+types/partner.applications.$id.sign-contract";
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { requirePartnerAccount } from "~/partners/lib/partner-auth.server";
 import { ensureBlocks } from "~/collab/legacy/pm-to-blocknote";
 import { collectSigningFields } from "~/lib/signing-fields";
@@ -108,10 +108,8 @@ export async function action({ request, params }: Route.ActionArgs) {
   return redirect(`/partner/applications/${application.id}/sign-contract`);
 }
 
-type LoaderData = Awaited<ReturnType<typeof loader>>;
-
 export default function SignPartnerContract() {
-  const data = useLoaderData() as LoaderData;
+  const data = useLoaderData<typeof loader>();
   const actionData = useActionData<typeof action>();
   const error = actionData && "error" in actionData ? actionData.error : null;
 

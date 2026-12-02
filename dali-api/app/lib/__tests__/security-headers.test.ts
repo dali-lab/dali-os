@@ -41,6 +41,22 @@ describe("securityHeaders / contentSecurityPolicy", () => {
     expect(csp).toContain("frame-ancestors 'self'");
   });
 
+  it("allows the video player origins in frames", async () => {
+    const { contentSecurityPolicy } = await loadHeaders({ DALI_APP_ENV: "dev" });
+    expect(contentSecurityPolicy()).toContain("frame-src 'self' https://www.youtube-nocookie.com");
+  });
+
+  it("allows uploaded video from the S3 bucket", async () => {
+    const { contentSecurityPolicy } = await loadHeaders({
+      DALI_APP_ENV: "dev",
+      AWS_S3_BUCKET: "dali-uploads",
+      AWS_REGION: "us-east-1",
+    });
+    expect(contentSecurityPolicy()).toContain(
+      "media-src 'self' blob: https://dali-uploads.s3.us-east-1.amazonaws.com",
+    );
+  });
+
   it("preserves single-quoted CSP keywords like 'self' and 'none'", async () => {
     const { contentSecurityPolicy } = await loadHeaders({ DALI_APP_ENV: "dev" });
     const csp = contentSecurityPolicy();
@@ -90,6 +106,14 @@ describe("securityHeaders / contentSecurityPolicy", () => {
     expect(csp).not.toMatch(/connect-src[^;]* wss: /);
   });
 
+  it("lets the community map load its tiles in every environment", async () => {
+    for (const env of ["dev", "prod"]) {
+      const { contentSecurityPolicy } = await loadHeaders({ DALI_APP_ENV: env });
+      expect(contentSecurityPolicy()).toMatch(/connect-src[^;]* https:\/\/tiles\.openfreemap\.org/);
+      vi.resetModules();
+    }
+  });
+
   it("falls back to 'self' only in production when COLLAB_URL is unset", async () => {
     const { contentSecurityPolicy } = await loadHeaders({
       DALI_APP_ENV: "prod",
@@ -110,5 +134,23 @@ describe("securityHeaders / contentSecurityPolicy", () => {
     expect(h["Permissions-Policy"]).toContain("camera=(self)");
     expect(h["Permissions-Policy"]).toContain("microphone=(self)");
     expect(h["Permissions-Policy"]).toContain("display-capture=(self)");
+  });
+
+  it.each(["dev", "staging"])("tells crawlers not to index %s", async (env) => {
+    const { securityHeaders } = await loadHeaders({ DALI_APP_ENV: env });
+    expect(securityHeaders()["X-Robots-Tag"]).toBe("noindex, nofollow");
+  });
+
+  it("tells crawlers not to index preview apps", async () => {
+    const { securityHeaders } = await loadHeaders({
+      DALI_APP_ENV: undefined,
+      FLY_APP_NAME: "dali-api-pr-123",
+    });
+    expect(securityHeaders()["X-Robots-Tag"]).toBe("noindex, nofollow");
+  });
+
+  it("lets crawlers index prod", async () => {
+    const { securityHeaders } = await loadHeaders({ DALI_APP_ENV: "prod" });
+    expect(securityHeaders()["X-Robots-Tag"]).toBeUndefined();
   });
 });

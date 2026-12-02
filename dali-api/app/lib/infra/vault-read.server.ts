@@ -1,7 +1,7 @@
 // Vaultwarden reads for the infra read model: the cached org snapshot and each
 // project's staffing roster to compare its group against.
 
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { currentTerm } from "~/lib/roles";
 import { VAULT_ORG_SNAPSHOT, type RosterPerson } from "./vault-scope";
 import type { VaultInventory } from "./types";

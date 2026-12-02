@@ -1,10 +1,11 @@
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import {
   Form,
   Link,
   redirect,
   useActionData,
   useLoaderData,
+  useNavigate,
   useRevalidator,
   useSearchParams,
 } from "react-router";
@@ -17,26 +18,24 @@ import {
   FileText,
   Mail,
 } from "lucide-react";
-import { SegmentedTabButtons } from "~/components/AreaPillNav";
+import { SegmentedTabButtons } from "~/components/ui/SegmentedTabs";
 import { IconButton } from "~/components/ui/IconButton";
-import { Pill } from "~/hiring/components/cycle-setup/SetupCard";
+import { deletePartnerApplication } from "../lib/partner-application-delete.server";
+import { DeleteApplicationButton } from "../components/application/DeleteApplicationButton";
+import { Pill } from "~/components/ui/Pill";
 import { buttonClasses } from "~/components/ui/Button";
 import type { Route } from "./+types/core.partners.applications.$id";
-import { prisma } from "~/lib/db";
-import { githubTeamSlug } from "~/lib/github-slug";
+import { prisma } from "~/lib/db.server";
+import { BadRequestError, NotFoundError } from "~/lib/http-error";
+import { promotePartnerApplication } from "../lib/partner-promote.server";
+import { debriefPartnerMeeting, logPartnerMeeting } from "../lib/partner-meetings.server";
 import { requireAuth, isNonMember } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { getCollabToken } from "~/lib/collab-token.server";
-import { isCore, getActiveCoreCycleTermIds } from "~/lib/roles";
+import { isCore } from "~/lib/roles";
 import { coreHandle } from "~/core/coreNav";
-import {
-  PARTNER_STAGE_LABELS as STAGE_LABEL,
-  PARTNER_REJECT_REASONS,
-  PARTNER_REJECT_REASON_LABELS,
-  isPartnerStage,
-  isPartnerRejectReason,
-} from "../lib/partner-application";
-import { PROJECT_FUNDING_TYPES, PROJECT_FUNDING_TYPE_LABELS } from "~/lib/chart-string";
+import { PARTNER_STAGE_LABELS as STAGE_LABEL, isPartnerStage, isPartnerRejectReason } from "../lib/partner-application";
+import { PROJECT_FUNDING_TYPES } from "~/lib/chart-string";
 import { formAnswerRows } from "~/forms/lib/answer-rows.server";
 import type { Question } from "~/types";
 import { DocEditor } from "~/components/doc";
@@ -56,8 +55,6 @@ import {
 } from "../lib/partner-activity.server";
 import { getFrontendUrl } from "~/lib/app-env";
 import type { PartnerMeetingOutcome } from "~/generated/prisma/enums";
-import { getUserRoles } from "~/lib/roles";
-import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { getPartnerContactEmailThreads } from "../lib/partner-email.server";
 import {
   partnerContractStatus,
@@ -66,6 +63,10 @@ import {
 } from "../lib/partner-contract.server";
 import { handleSowIntent } from "../lib/partner-finance.server";
 import { PropertyRail } from "../components/application/PropertyRail";
+import { ProjectIcon } from "~/components/ProjectIcon";
+import { postPartnerApplicationIntent } from "../lib/partner-detail-fetch";
+import { ProjectIconPicker } from "~/projects/components/ProjectIconPicker";
+import { listActiveCoreMembers, resolveApplicationIcon } from "~/lib/core-members.server";
 import { DetailsLayout, RailGroup, STAGE_TONE } from "../components/application/rail";
 import { initialRecordTab, type RecordTab } from "../lib/record-tab";
 import { EvaluationTab } from "../components/application/EvaluationTab";
@@ -106,11 +107,14 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     select: {
       id: true,
       title: true,
+      iconEmoji: true,
+      piUserId: true,
       summary: true,
       stage: true,
       sowDocId: true,
       sowState: true,
       resultingProjectId: true,
+      continuesProject: { select: { id: true, name: true } },
       source: true,
       evalRubric: true,
       interviewRating: true,
@@ -209,26 +213,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     auth.user.email;
 
   // Core member list for the meeter / attendee pickers.
-  let coreMembers: { userId: string; name: string }[] = [];
-  const cycleTermIds = await getActiveCoreCycleTermIds(request);
-  if (cycleTermIds.length > 0) {
-    const assignments = await prisma.coreAssignment.findMany({
-      where: { termId: { in: cycleTermIds } },
-      select: {
-        userId: true,
-        user: { select: { firstName: true, lastName: true, daliEmail: true } },
-      },
-      distinct: ["userId"],
-    });
-    coreMembers = assignments.map((a) => ({
-      userId: a.userId,
-      name:
-        [a.user.firstName, a.user.lastName].filter(Boolean).join(" ") ||
-        a.user.daliEmail ||
-        a.userId,
-    }));
-    coreMembers.sort((a, b) => a.name.localeCompare(b.name));
-  }
+  const coreMembers = await listActiveCoreMembers(request);
+  const iconEmoji = await resolveApplicationIcon(application);
 
   // Activity timeline (newest first) + a name map for the acting Core members.
   let activities: {
@@ -281,12 +267,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     );
   }
 
-  const roles = await getUserRoles(auth.user.sub, request);
-  const partnerEmailOn = await isFeatureEnabled("partner-email", auth.user.sub, roles, request);
-  const financeOn = await isFeatureEnabled("partner-finance", auth.user.sub, roles, request);
-  const emailThreads = partnerEmailOn
-    ? await getPartnerContactEmailThreads(application.applicantContact.id)
-    : [];
+  const emailThreads = await getPartnerContactEmailThreads(application.applicantContact.id);
   const contract = await partnerContractStatus(application.id);
   const contractDocuments = canEdit ? await listPartnerContractDocuments() : [];
 
@@ -294,11 +275,14 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     application: {
       id: application.id,
       title: application.title,
+      iconEmoji,
+      piUserId: application.piUserId,
       summary: application.summary,
       stage: application.stage,
       sowDocId: application.sowDocId,
       sowState: application.sowState,
       resultingProjectId: application.resultingProjectId,
+      continuesProject: application.continuesProject,
       targetTerms: application.targetTerms.map((t) => ({
         termId: t.termId,
         code: t.term.code,
@@ -364,8 +348,6 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     activities,
     actorNames,
     emailThreads,
-    partnerEmailOn,
-    financeOn,
     contract,
     contractDocuments,
     trailLabel: application.title,
@@ -383,6 +365,12 @@ export async function action({ request, params }: Route.ActionArgs) {
   const form = await request.formData();
   const intent = (form.get("intent") as string | null) ?? "details";
 
+  if (intent === "delete") {
+    const result = await deletePartnerApplication(params.id, auth.user.sub, request);
+    if (!result.ok) return { error: result.message };
+    return redirect("/core/partners");
+  }
+
   if (intent === "title") {
     const title = (form.get("title") as string | null)?.trim() ?? "";
     if (!title) return { error: "Title is required." };
@@ -390,6 +378,22 @@ export async function action({ request, params }: Route.ActionArgs) {
       where: { id: params.id },
       data: { title },
     });
+  } else if (intent === "icon") {
+    const iconEmoji = (form.get("iconEmoji") as string | null)?.trim() || null;
+    const app = await prisma.partnerApplication.findUnique({
+      where: { id: params.id },
+      select: { resultingProjectId: true },
+    });
+    if (!app) return { error: "That application no longer exists." };
+    if (app.resultingProjectId) {
+      await prisma.project.update({ where: { id: app.resultingProjectId }, data: { iconEmoji } });
+    } else {
+      await prisma.partnerApplication.update({ where: { id: params.id }, data: { iconEmoji } });
+    }
+  } else if (intent === "pi") {
+    const piUserId = (form.get("piUserId") as string | null) || null;
+    if (piUserId && !(await isCore(piUserId))) return { error: "A PI must be a Core member." };
+    await prisma.partnerApplication.update({ where: { id: params.id }, data: { piUserId } });
   } else if (intent === "stage") {
     const stage = form.get("stage");
     if (!isPartnerStage(stage)) {
@@ -422,145 +426,40 @@ export async function action({ request, params }: Route.ActionArgs) {
         return { error: "One of those terms no longer exists." };
       }
     }
-    // Replace the whole target-term set in one transaction: scalar fields,
-    // then drop and recreate the join rows.
+    // Keep retained join rows: they now own term-specific planning metadata.
     await prisma.$transaction([
       prisma.partnerApplication.update({
         where: { id: params.id },
         data: { summary: summaryRaw === "" ? null : summaryRaw },
       }),
       prisma.partnerApplicationTargetTerm.deleteMany({
-        where: { applicationId: params.id },
+        where: { applicationId: params.id, termId: { notIn: termIds } },
       }),
       prisma.partnerApplicationTargetTerm.createMany({
         data: termIds.map((termId) => ({
           applicationId: params.id,
           termId,
         })),
+        skipDuplicates: true,
       }),
     ]);
   } else if (intent === "promote") {
-    // Spin up a Project from this application and link the two so they share
-    // partner + scope data. Idempotent on resultingProjectId so a double
-    // submit can't create two projects.
-    const app = await prisma.partnerApplication.findUnique({
-      where: { id: params.id },
-      select: {
-        id: true,
-        title: true,
-        summary: true,
-        resultingProjectId: true,
-        partnerOrgId: true,
-        applicantContactId: true,
-        applicantContact: { select: { name: true } },
-        targetTerms: {
-          orderBy: { term: { sortKey: "asc" } },
-          select: { termId: true },
-        },
-        domains: {
-          select: { domainId: true, expectedMembers: true },
-        },
-      },
-    });
-    if (!app) return { error: "That application no longer exists." };
-    const promoteOrgName =
-      typeof form.get("orgName") === "string"
-        ? (form.get("orgName") as string).trim()
-        : "";
-    if (app.resultingProjectId) {
-      return redirect(`/projects/${app.resultingProjectId}`);
-    }
-
-    // Earliest target term (targetTerms is sorted by sortKey asc) seeds the
-    // project's term set and scopes the per-domain role requests. Without a
-    // target term we still create the project, just with no terms and no role
-    // requests (ProjectRoleRequest requires a termId).
-    const firstTermId = app.targetTerms[0]?.termId ?? null;
-    // PartnerApplicationDomain carries headcount but no level; new role
-    // requests default to P1 (Learner) — the staffing board can refine.
-    const roleRequestRows = firstTermId
-      ? app.domains
-          .filter((d) => d.expectedMembers > 0)
-          .map((d) => ({
-            termId: firstTermId,
-            domainId: d.domainId,
-            level: "P1" as const,
-            slots: d.expectedMembers,
-          }))
-      : [];
-    // The project's declared domains are INHERITED from the role requests: the
-    // distinct domains the project needs people in. No role requests → no
-    // domains inherited. After promotion these stay editable the usual way
-    // (the `domains` intent on the project page), so this is just the initial
-    // seed, not a binding.
-    const inheritedDomainIds = Array.from(
-      new Set(roleRequestRows.map((r) => r.domainId)),
-    );
-
-    const project = await prisma.$transaction(async (tx) => {
-      // Account-first: the PartnerOrg is created HERE (org-at-promotion).
-      // Legacy applications already carry a partnerOrgId; account-first ones
-      // spin up the org from the applicant contact, who becomes its first
-      // member. Core can name the org on the promote form; otherwise it's an
-      // individual partner named after the applicant.
-      let orgId = app.partnerOrgId;
-      if (!orgId) {
-        const org = await tx.partnerOrg.create({
-          data: {
-            name: promoteOrgName || app.applicantContact?.name || app.title,
-            isIndividual: !promoteOrgName,
-          },
-          select: { id: true },
-        });
-        const membership = await tx.partnerMembership.create({
-          data: { contactId: app.applicantContactId, orgId: org.id },
-          select: { id: true },
-        });
-        await tx.partnerOrg.update({
-          where: { id: org.id },
-          data: { primaryContactId: membership.id },
-        });
-        orgId = org.id;
-      }
-
-      const created = await tx.project.create({
-        data: {
-          name: app.title,
-          // Auto-derive the GitHub team slug from the title (editable later).
-          githubTeamSlug: githubTeamSlug(app.title) || null,
-          description: app.summary,
-          ...(firstTermId
-            ? { projectTerms: { create: { termId: firstTermId } } }
-            : {}),
-          partners: { create: { partnerOrgId: orgId } },
-          ...(roleRequestRows.length > 0
-            ? { roleRequests: { create: roleRequestRows } }
-            : {}),
-          ...(inheritedDomainIds.length > 0
-            ? {
-                domains: {
-                  create: inheritedDomainIds.map((domainId) => ({ domainId })),
-                },
-              }
-            : {}),
-        },
-        select: { id: true },
-      });
-      // "Promoted" is derived (stage Accepted + resultingProjectId), not a
-      // stage of its own — the move here is a no-op if already Accepted, but
-      // still worth routing through setApplicationStage for the resultingProjectId
-      // write and so a reject-then-promote edge case can't skip the activity log.
-      await setApplicationStage(tx, {
-        applicationId: app.id,
-        to: "Accepted",
+    const orgName = form.get("orgName");
+    try {
+      const result = await promotePartnerApplication({
+        applicationId: params.id,
+        orgName: typeof orgName === "string" ? orgName : undefined,
         actorUserId: auth.user.sub,
         request,
-        data: { resultingProjectId: created.id, partnerOrgId: orgId },
-        meta: { projectId: created.id },
       });
-      return created;
-    });
-    return redirect(`/projects/${project.id}`);
+      return redirect(`/projects/${result.projectId}`);
+    } catch (err) {
+      if (err instanceof NotFoundError) return { error: "That application no longer exists." };
+      if (err instanceof BadRequestError) {
+        return { error: "Pick at least one target term before reopening the project." };
+      }
+      throw err;
+    }
 
   // ─── CRM intents ────────────────────────────────────────────────────────
 
@@ -788,28 +687,22 @@ export async function action({ request, params }: Route.ActionArgs) {
         .filter(Boolean);
       const notes = (form.get("meetingNotes") as string | null)?.trim() || undefined;
 
-      // Fetch the applicant contact id
       const app = await prisma.partnerApplication.findUnique({
         where: { id: params.id },
-        select: { applicantContactId: true, applicantContact: { select: { name: true, email: true } } },
+        select: { applicantContact: { select: { name: true, email: true } } },
       });
-
-      const meeting = await prisma.partnerMeeting.create({
-        data: {
+      try {
+        await logPartnerMeeting({
           applicationId: params.id,
           scheduledAt,
           attendeeUserIds,
           notes: notes ?? null,
-          contactId: app?.applicantContactId ?? null,
-        },
-        select: { id: true },
-      });
-      await logPartnerActivity(prisma, {
-        applicationId: params.id,
-        actorUserId: auth.user.sub,
-        type: "MeetingScheduled",
-        metadata: { meetingId: meeting.id, scheduledAt: scheduledAt.toISOString() },
-      });
+          actorUserId: auth.user.sub,
+        });
+      } catch (err) {
+        if (err instanceof NotFoundError) return { error: "That application no longer exists." };
+        throw err;
+      }
 
       const notifyPartner = form.get("notifyPartner") === "on";
       if (notifyPartner && app?.applicantContact?.email) {
@@ -840,19 +733,18 @@ export async function action({ request, params }: Route.ActionArgs) {
       const outcome = validOutcomes.includes(outcomeRaw as PartnerMeetingOutcome)
         ? (outcomeRaw as PartnerMeetingOutcome)
         : null;
-      await prisma.partnerMeeting.update({
-        where: { id: meetingId },
-        data: {
+      try {
+        await debriefPartnerMeeting({
+          applicationId: params.id,
+          meetingId,
           debrief,
-          ...(outcome ? { outcome } : {}),
-        },
-      });
-      await logPartnerActivity(prisma, {
-        applicationId: params.id,
-        actorUserId: auth.user.sub,
-        type: "MeetingDebriefed",
-        metadata: { meetingId, ...(outcome ? { outcome } : {}) },
-      });
+          outcome,
+          actorUserId: auth.user.sub,
+        });
+      } catch (err) {
+        if (err instanceof NotFoundError) return { error: "That meeting no longer exists." };
+        throw err;
+      }
 
     } else if (intent === "note") {
       const body = (form.get("body") as string | null)?.trim() ?? "";
@@ -952,11 +844,9 @@ export default function PartnerApplicationDetail() {
     activities,
     actorNames,
     emailThreads,
-    partnerEmailOn,
-    financeOn,
     contract,
     contractDocuments,
-  } = useLoaderData() as LoaderData;
+  } = useLoaderData<typeof loader>();
   // Always-inline editing (gated only by permission), matching the rest of the
   // site — no view/edit mode toggle.
   const canEdit = canEditPerm;
@@ -1043,7 +933,7 @@ export default function PartnerApplicationDetail() {
       applicationId={application.id}
       activities={activities}
       actorNames={actorNames}
-      emailThreads={partnerEmailOn ? emailThreads : []}
+      emailThreads={emailThreads}
       canEdit={canEdit}
       onChanged={refresh}
     />
@@ -1057,6 +947,7 @@ export default function PartnerApplicationDetail() {
         applicant: application.applicant,
         partner: application.partner,
         resultingProjectId: application.resultingProjectId,
+        piUserId: application.piUserId,
         source: application.source,
         nextStep: application.nextStep,
         nextStepDueAt: application.nextStepDueAt,
@@ -1078,13 +969,13 @@ export default function PartnerApplicationDetail() {
       termOptions={terms.map((t) => ({ id: t.id, code: t.code }))}
       contract={contract}
       contractDocuments={contractDocuments}
-      financeOn={financeOn}
+      coreMembers={coreMembers}
       onChanged={refresh}
     />
   );
 
   const emailTab = (
-    <EmailTab contactId={application.applicant?.id ?? ""} threads={emailThreads} partnerEmailOn={partnerEmailOn} />
+    <EmailTab contactId={application.applicant?.id ?? ""} threads={emailThreads} />
   );
 
   const TABS = [
@@ -1131,7 +1022,7 @@ export default function PartnerApplicationDetail() {
           </p>
         ))}
       {tab === "details" && (
-        <div className="rounded-os-card bg-os-card p-6">
+        <div className="rounded-os-card bg-os-card p-5">
           <DetailsLayout>
             {propertyRail}
             {details}
@@ -1169,6 +1060,8 @@ function Header({
   application: LoaderData["application"];
   canEdit: boolean;
 }) {
+  const revalidator = useRevalidator();
+  const navigate = useNavigate();
   const [editing, setEditing] = useState(false);
 
   return (
@@ -1201,9 +1094,27 @@ function Header({
           </Form>
         ) : (
           <>
+            {canEdit ? (
+              <ProjectIconPicker
+                iconEmoji={application.iconEmoji}
+                editing
+                onChange={(emoji) => {
+                  void postPartnerApplicationIntent(application.id, "icon", { iconEmoji: emoji }).then(() => revalidator.revalidate());
+                }}
+              />
+            ) : (
+              application.iconEmoji && <ProjectIcon iconEmoji={application.iconEmoji} size="lg" />
+            )}
             <h1 className="font-heading text-4xl text-foreground">{application.title}</h1>
             {canEdit && (
               <IconButton label="Edit title" icon={Pencil} onClick={() => setEditing(true)} />
+            )}
+            {canEdit && !application.resultingProjectId && (
+              <DeleteApplicationButton
+                applicationId={application.id}
+                title={application.title}
+                onDeleted={() => navigate("/core/partners")}
+              />
             )}
           </>
         )}

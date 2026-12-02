@@ -12,7 +12,7 @@ const { prismaMock, vw, refresh, rosters } = vi.hoisted(() => ({
   refresh: vi.fn(),
   rosters: vi.fn(),
 }));
-vi.mock("~/lib/db", () => ({ prisma: prismaMock }));
+vi.mock("~/lib/db.server", () => ({ prisma: prismaMock }));
 vi.mock("~/jobs/infra-snapshot.server", () => ({ refreshVaultSnapshot: refresh }));
 vi.mock("../vaultwarden.server", () => vw);
 vi.mock("../vault-read.server", () => ({ loadVaultRosters: rosters }));

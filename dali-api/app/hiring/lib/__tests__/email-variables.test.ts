@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { emailTemplateDef } from "~/email/lib/registry";
 import {
   ALL_TEMPLATE_VARIABLES,
   TEMPLATE_VARIABLES,
@@ -97,6 +98,7 @@ describe("TEMPLATE_VARIABLES registry shape", () => {
         "notification:InterviewCancelledByTeamApplicant",
         "notification:InterviewCancelledInterviewer",
         "notification:InterviewConfirmedApplicant",
+        "notification:InterviewInterviewerChanged",
         "notification:InterviewInviteMentor",
         "notification:InterviewInviteReminder",
         "notification:InterviewLocationChanged",
@@ -138,8 +140,18 @@ describe("registry/call-site drift guard", () => {
     "decision:Rejected": ["firstName", "domain"],
     "decision:InvitedToInterview": ["firstName", "domain"],
     "decision:InvitedToLaterInterview": ["firstName", "domain"],
-    "decision:Accepted": ["firstName", "domain"],
-    "decision:Waitlisted": ["firstName", "domain"],
+    // Accepted + Waitlisted add decisionEmailVars; waitlist.server's acceptFromWaitlist matches.
+    "decision:Accepted": [
+      "firstName",
+      "domain",
+      "startTerm",
+      "respondBy",
+      "loginUrl",
+      "slackUrl",
+      "daliEmail",
+      "tempPassword",
+    ],
+    "decision:Waitlisted": ["firstName", "domain", "respondBy"],
     // api.my-application.ts
     "notification:ApplicationReceived": ["firstName"],
     // extension-notice.ts
@@ -150,6 +162,7 @@ describe("registry/call-site drift guard", () => {
     "notification:DomainAddedNotice": ["firstName", "domain", "closeDate", "applyUrl"],
     // interview-emails.ts — intersection across cancel, invite, reassignment, location-change
     "notification:InterviewInviteMentor": ["firstName", "domain", "time", "location", "meetingUrl"],
+    "notification:InterviewInterviewerChanged": ["firstName", "domain", "time", "location", "meetingUrl"],
     // api.domain-applications.$id.resend-invite.ts
     "notification:InterviewInviteReminder": ["firstName", "domain"],
     "notification:InterviewConfirmedApplicant": ["firstName", "domain", "time", "location", "meetingUrl"],
@@ -168,6 +181,28 @@ describe("registry/call-site drift guard", () => {
       expect([...registered].sort()).toEqual([...expected].sort());
     },
   );
+});
+
+describe("admin editor registry offers what the decision sends fill", () => {
+  it.each([
+    ["hiring:decision:Accepted", "decision:Accepted"],
+    ["hiring:decision:Waitlisted", "decision:Waitlisted"],
+  ] as const)("%s lists the same variables as %s", (key, slot) => {
+    expect([...emailTemplateDef(key).variables].sort()).toEqual([...TEMPLATE_VARIABLES[slot]].sort());
+  });
+
+  it("offers the credential and onboarding variables on the Accepted letter, with samples for the preview", () => {
+    const def = emailTemplateDef("hiring:decision:Accepted");
+    expect(def.variables).toEqual(
+      expect.arrayContaining(["loginUrl", "slackUrl", "daliEmail", "tempPassword", "startTerm", "respondBy"]),
+    );
+    expect(def.sample).toMatchObject({
+      daliEmail: expect.any(String),
+      tempPassword: expect.any(String),
+      startTerm: expect.any(String),
+      respondBy: expect.any(String),
+    });
+  });
 });
 
 describe("renderForSlot", () => {

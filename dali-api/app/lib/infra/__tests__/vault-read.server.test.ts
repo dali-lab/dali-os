@@ -4,7 +4,7 @@ const { prismaMock, currentTerm } = vi.hoisted(() => ({
   prismaMock: { projectAssignment: { findMany: vi.fn() }, infraSnapshot: { findFirst: vi.fn() } },
   currentTerm: vi.fn(),
 }));
-vi.mock("~/lib/db", () => ({ prisma: prismaMock }));
+vi.mock("~/lib/db.server", () => ({ prisma: prismaMock }));
 vi.mock("~/lib/roles", () => ({ currentTerm }));
 
 import { latestVaultInventory, loadVaultRosters } from "../vault-read.server";

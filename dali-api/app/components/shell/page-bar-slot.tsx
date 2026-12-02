@@ -1,7 +1,7 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useId, useMemo, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 
-export type PageBarSlotName = 'actions' | 'presence'
+export type PageBarSlotName = 'status' | 'actions' | 'presence'
 
 /** A labelled action sitting in the page bar (a page's header action, the doc toolbar). */
 export function pageBarTextButton(active = false): string {
@@ -17,22 +17,127 @@ type PageBarContextValue = {
 
 const PageBarContext = createContext<PageBarContextValue | null>(null)
 
+type MenuItemsRegistry = {
+  register: (id: string, items: ReactNode) => void
+  unregister: (id: string) => void
+}
+
+const MenuItemsRegistryContext = createContext<MenuItemsRegistry | null>(null)
+const MenuItemsContext = createContext<ReactNode[]>([])
+export type PageBarTitleValue = {
+  title: string
+  onRename?: (name: string) => void | Promise<void>
+  emoji?: string | null
+}
+
+const TitleContext = createContext<PageBarTitleValue | null>(null)
+const TitleRegistryContext = createContext<((id: string, value: PageBarTitleValue | null) => void) | null>(null)
+
 export function PageBarSlotProvider({ children }: { children: ReactNode }) {
+  const [status, setStatus] = useState<HTMLElement | null>(null)
   const [actions, setActions] = useState<HTMLElement | null>(null)
   const [presence, setPresence] = useState<HTMLElement | null>(null)
-  const setTarget = useCallback(
-    (slot: PageBarSlotName, el: HTMLElement | null) => (slot === 'actions' ? setActions(el) : setPresence(el)),
+  const setTarget = useCallback((slot: PageBarSlotName, el: HTMLElement | null) => {
+    if (slot === 'status') setStatus(el)
+    else if (slot === 'actions') setActions(el)
+    else setPresence(el)
+  }, [])
+  const [titleEntry, setTitleEntry] = useState<{ id: string; value: PageBarTitleValue } | null>(null)
+  const registerTitle = useCallback((id: string, value: PageBarTitleValue | null) => {
+    setTitleEntry((prev) => {
+      if (value) return { id, value }
+      return prev?.id === id ? null : prev
+    })
+  }, [])
+  const [menuItems, setMenuItems] = useState<ReadonlyMap<string, ReactNode>>(() => new Map())
+  const registry = useMemo<MenuItemsRegistry>(
+    () => ({
+      register: (id, items) => setMenuItems((prev) => new Map(prev).set(id, items)),
+      unregister: (id) =>
+        setMenuItems((prev) => {
+          if (!prev.has(id)) return prev
+          const next = new Map(prev)
+          next.delete(id)
+          return next
+        }),
+    }),
     [],
   )
+  const ordered = useMemo(() => [...menuItems.values()], [menuItems])
   const value = useMemo<PageBarContextValue>(
-    () => ({ targets: { actions, presence }, setTarget }),
-    [actions, presence, setTarget],
+    () => ({ targets: { status, actions, presence }, setTarget }),
+    [status, actions, presence, setTarget],
   )
-  return <PageBarContext.Provider value={value}>{children}</PageBarContext.Provider>
+  return (
+    <PageBarContext.Provider value={value}>
+      <MenuItemsRegistryContext.Provider value={registry}>
+        <MenuItemsContext.Provider value={ordered}>
+          <TitleRegistryContext.Provider value={registerTitle}>
+            <TitleContext.Provider value={titleEntry?.value ?? null}>{children}</TitleContext.Provider>
+          </TitleRegistryContext.Provider>
+        </MenuItemsContext.Provider>
+      </MenuItemsRegistryContext.Provider>
+    </PageBarContext.Provider>
+  )
 }
 
 export function NoPageBar({ children }: { children: ReactNode }) {
-  return <PageBarContext.Provider value={null}>{children}</PageBarContext.Provider>
+  return (
+    <PageBarContext.Provider value={null}>
+      <MenuItemsRegistryContext.Provider value={null}>
+        <TitleRegistryContext.Provider value={null}>{children}</TitleRegistryContext.Provider>
+      </MenuItemsRegistryContext.Provider>
+    </PageBarContext.Provider>
+  )
+}
+
+/** Keeps a hidden (kept-alive) page's buttons and menu entries out of the shared page bar. */
+export function PageBarVisibility({ hidden, children }: { hidden: boolean; children: ReactNode }) {
+  const bar = useContext(PageBarContext)
+  const registry = useContext(MenuItemsRegistryContext)
+  const titleRegistry = useContext(TitleRegistryContext)
+  return (
+    <PageBarContext.Provider value={hidden ? null : bar}>
+      <MenuItemsRegistryContext.Provider value={hidden ? null : registry}>
+        <TitleRegistryContext.Provider value={hidden ? null : titleRegistry}>{children}</TitleRegistryContext.Provider>
+      </MenuItemsRegistryContext.Provider>
+    </PageBarContext.Provider>
+  )
+}
+
+/**
+ * Entries a page adds to the page bar's single overflow menu. They render
+ * inside the bar's own Menu, so they must be Menu.Item / Menu.LinkItem; state
+ * a chosen item opens (a dialog) belongs in the page, not in the item.
+ */
+export function PageBarMenuItems({ children }: { children: ReactNode }) {
+  const registry = useContext(MenuItemsRegistryContext)
+  const id = useId()
+  useEffect(() => {
+    registry?.register(id, children)
+  })
+  useEffect(() => () => registry?.unregister(id), [registry, id])
+  return null
+}
+
+/** Makes the page bar's last crumb the page's title: editable when `onRename` is given. */
+export function PageBarTitle(value: PageBarTitleValue) {
+  const registry = useContext(TitleRegistryContext)
+  const id = useId()
+  useEffect(() => {
+    registry?.(id, value)
+  })
+  useEffect(() => () => registry?.(id, null), [registry, id])
+  return null
+}
+
+export function usePageBarTitle(): PageBarTitleValue | null {
+  return useContext(TitleContext)
+}
+
+/** The page's registered overflow-menu entries, in registration order. */
+export function usePageBarMenuItems(): ReactNode[] {
+  return useContext(MenuItemsContext)
 }
 
 export function usePageBarSlot(): boolean {
@@ -41,9 +146,10 @@ export function usePageBarSlot(): boolean {
 
 export function usePageBarTargetSetters() {
   const setTarget = useContext(PageBarContext)?.setTarget
+  const statusRef = useCallback((el: HTMLElement | null) => setTarget?.('status', el), [setTarget])
   const actionsRef = useCallback((el: HTMLElement | null) => setTarget?.('actions', el), [setTarget])
   const presenceRef = useCallback((el: HTMLElement | null) => setTarget?.('presence', el), [setTarget])
-  return { actionsRef, presenceRef }
+  return { statusRef, actionsRef, presenceRef }
 }
 
 export function PageBarPortal({ slot, children }: { slot: PageBarSlotName; children: ReactNode }) {

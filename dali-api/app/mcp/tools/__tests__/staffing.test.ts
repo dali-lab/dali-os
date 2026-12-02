@@ -1,10 +1,18 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
-vi.mock("~/lib/db");
+vi.mock("~/lib/db.server");
 vi.mock("~/lib/roles", () => ({ canManageStaffing: vi.fn() }));
+vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
+vi.mock("~/projects/lib/staffing-events.server", () => ({ publishCycleChange: vi.fn() }));
+vi.mock("~/admin/lib/eligibility.server", () => ({ addOrUpdateEligibility: vi.fn() }));
 
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { canManageStaffing } from "~/lib/roles";
+import { logAuditEvent } from "~/lib/audit";
+import { publishCycleChange } from "~/projects/lib/staffing-events.server";
+import { addOrUpdateEligibility } from "~/admin/lib/eligibility.server";
+import { validateInput } from "~/lib/mcp-input";
+import { MANAGE_STAFFING_TOOL } from "~/mcp/tools/projects-extra/manage-staffing";
 import {
   runGetStaffingBoard,
   runSetStaffingAssignment,
@@ -98,6 +106,30 @@ describe("get_staffing_board", () => {
     expect(out.columns.every((c) => c.projectId !== null)).toBe(true);
   });
 
+  it("filters to one project and leaves out the unassigned column", async () => {
+    mockPrisma.staffingAssignment.findMany.mockResolvedValue([
+      {
+        userId: "u1",
+        projectId: "p1",
+        domainId: "d1",
+        level: "P2",
+        status: "Proposed",
+        user: { firstName: "Ada", lastName: "Lovelace" },
+      },
+    ]);
+    mockPrisma.project.findMany.mockResolvedValue([{ id: "p1", name: "DALI OS" }]);
+    mockPrisma.domain.findMany.mockResolvedValue([{ id: "d1", displayName: "Fullstack Dev" }]);
+    mockPrisma.staffingBoardMember.findMany.mockClear();
+
+    const out = await runGetStaffingBoard(ME, { projectId: "p1" });
+    expect(mockPrisma.staffingAssignment.findMany.mock.calls.at(-1)![0].where).toMatchObject({
+      projectId: "p1",
+      status: { not: "Declined" },
+    });
+    expect(mockPrisma.staffingBoardMember.findMany).not.toHaveBeenCalled();
+    expect(out.columns.map((c) => c.projectId)).toEqual(["p1"]);
+  });
+
   it("404s when no cycle exists at all", async () => {
     mockPrisma.staffingCycle.findFirst.mockResolvedValue(null);
     await expect(runGetStaffingBoard(ME, {})).rejects.toThrow(StaffingNotFoundError);
@@ -105,6 +137,14 @@ describe("get_staffing_board", () => {
 });
 
 describe("set_staffing_assignment", () => {
+  it("accepts a project id or null for projectId at the input gate", () => {
+    const schema = MANAGE_STAFFING_TOOL.inputSchema;
+    const base = { action: "assign", cycleId: "cyc-1", userId: "u" };
+    expect(validateInput({ ...base, projectId: "p1" }, schema).ok).toBe(true);
+    expect(validateInput({ ...base, projectId: null }, schema).ok).toBe(true);
+    expect(validateInput({ ...base, projectId: 1 }, schema).ok).toBe(false);
+  });
+
   beforeEach(() => {
     mockPrisma.project.findUnique.mockResolvedValue({ id: "p1" });
     mockPrisma.domain.count.mockResolvedValue(1);
@@ -127,6 +167,19 @@ describe("set_staffing_assignment", () => {
       termId: "term-1",
       assignedById: ME,
     });
+  });
+
+  it("audits the assignment and publishes the cycle change", async () => {
+    await runSetStaffingAssignment(ME, {
+      cycleId: "cyc-1",
+      userId: "u1",
+      projectId: "p1",
+      domains: [{ domainId: "d1", level: "P2" }],
+    });
+    expect(logAuditEvent).toHaveBeenCalledWith(
+      expect.objectContaining({ action: "staffing.assign", userId: ME, targetId: "u1" }),
+    );
+    expect(publishCycleChange).toHaveBeenCalledWith("cyc-1");
   });
 
   it("creates one row per domain", async () => {
@@ -232,7 +285,20 @@ describe("set_domain_eligibility", () => {
       level: "P3",
     });
     expect(res).toEqual({ ok: true, created: true });
-    expect(mockPrisma.domainEligibility.create).toHaveBeenCalled();
+    expect(addOrUpdateEligibility).toHaveBeenCalledWith({
+      userId: "u1",
+      domainId: "d1",
+      level: "P3",
+      actorId: ME,
+    });
+  });
+
+  it("audits the change", async () => {
+    mockPrisma.domainEligibility.findFirst.mockResolvedValue(null);
+    await runSetDomainEligibility(ME, { userId: "u1", domainId: "d1", level: "P3" });
+    expect(logAuditEvent).toHaveBeenCalledWith(
+      expect.objectContaining({ action: "staffing.eligibility.set", userId: ME, targetId: "u1" }),
+    );
   });
 
   it("updates when present, rather than duplicating", async () => {
@@ -243,8 +309,7 @@ describe("set_domain_eligibility", () => {
       level: "P1",
     });
     expect(res).toEqual({ ok: true, created: false });
-    expect(mockPrisma.domainEligibility.update.mock.calls[0][0].data).toEqual({ level: "P1" });
-    expect(mockPrisma.domainEligibility.create).not.toHaveBeenCalled();
+    expect(addOrUpdateEligibility).toHaveBeenCalledWith(expect.objectContaining({ level: "P1", actorId: ME }));
   });
 
   it("404s on an unknown member or domain", async () => {

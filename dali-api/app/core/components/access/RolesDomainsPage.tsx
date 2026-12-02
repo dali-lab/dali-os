@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 import { ChevronRight, Plus, Settings2, Trash2, X } from "lucide-react";
-import { SegmentedTabButtons } from "~/components/AreaPillNav";
+import { SegmentedTabButtons } from "~/components/ui/SegmentedTabs";
 import { OsPageHeader } from "~/components/os-section";
 import { Avatar } from "~/components/ui/Avatar";
 import { Drawer } from "~/components/ui/Drawer";
@@ -14,7 +14,9 @@ import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import { Modal, ModalHeader } from "~/components/Modal";
 import { modalCardClass, useOsChrome } from "~/components/os-chrome";
-import { Pill } from "~/hiring/components/cycle-setup/SetupCard";
+import { LoadMore } from "~/components/ui/Pager";
+import { useClientSlice } from "~/hooks/useClientSlice";
+import { Pill } from "~/components/ui/Pill";
 import { cn } from "~/lib/cn";
 import type { Level } from "~/lib/level";
 import {
@@ -78,6 +80,9 @@ export function RolesDomainsPage({ data }: { data: Data }) {
       ),
     [data.members, query, role, domainId],
   );
+  const { visible: shown, pager } = useClientSlice(visible, {
+    resetKey: JSON.stringify([query, role, domainId]),
+  });
   const count = (f: RoleFilter) => data.members.filter(ROLE_FILTERS[f]).length;
 
   return (
@@ -155,6 +160,7 @@ export function RolesDomainsPage({ data }: { data: Data }) {
         />
         <SegmentedTabButtons
           label="Role"
+          className="no-scrollbar max-w-full overflow-x-auto"
           items={(
             [
               ["all", "Everyone"],
@@ -189,7 +195,7 @@ export function RolesDomainsPage({ data }: { data: Data }) {
             </tr>
           </thead>
           <tbody>
-            {visible.map((m) => (
+            {shown.map((m) => (
               <tr
                 key={m.id}
                 className="cursor-pointer border-t border-os-container/70 transition-colors hover:bg-os-card-hover"
@@ -199,7 +205,16 @@ export function RolesDomainsPage({ data }: { data: Data }) {
                   <div className="flex items-center gap-3">
                     <Avatar photoUrl={m.photoUrl} name={m.name} size="sm" userId={m.id} />
                     <div className="min-w-0">
-                      <p className="font-semibold text-foreground">{m.name}</p>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedId(m.id);
+                        }}
+                        className="text-left font-semibold text-foreground hover:underline"
+                      >
+                        {m.name}
+                      </button>
                       <p className="truncate text-xs text-os-muted">
                         {m.email ?? "No DALI email"}
                         {m.isAlumni && " · Alumni"}
@@ -261,6 +276,7 @@ export function RolesDomainsPage({ data }: { data: Data }) {
           </tbody>
         </table>
       </div>
+      <LoadMore {...pager} />
 
       <MemberAccessDrawer
         member={selected}
@@ -368,7 +384,7 @@ function MemberAccessDrawer({
 
   return (
     <Drawer open onClose={onClose} title={m.name}>
-      <div className="flex flex-col gap-8">
+      <div className="flex min-h-0 flex-col gap-8 overflow-y-auto px-6 pb-6">
         <p className="-mt-2 text-sm text-os-muted">{m.email ?? "No DALI email"} · changes save as you make them</p>
 
         <section className="flex flex-col gap-3" aria-labelledby="lab-access-title">

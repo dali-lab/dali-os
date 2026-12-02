@@ -22,7 +22,7 @@ async function flush() {
   });
 }
 
-async function mount(opts: { enabled?: boolean; desktop?: boolean; at?: string } = {}) {
+async function mount(opts: { enabled?: boolean; desktop?: boolean; at?: string; emojiAt?: Record<string, string> } = {}) {
   vi.resetModules();
   mod = {
     hook: await import("~/components/DesktopTabs"),
@@ -41,7 +41,16 @@ async function mount(opts: { enabled?: boolean; desktop?: boolean; at?: string }
       createElement(Link, { to: "/a/deeper", id: "deeper" }, "deeper"),
     );
   }
-  const Stub = createRoutesStub([{ path: "*", Component: Shell }]);
+  const Stub = createRoutesStub([
+    {
+      path: "*",
+      Component: Shell,
+      loader: ({ request }: { request: Request }) => ({ emoji: opts.emojiAt?.[new URL(request.url).pathname] ?? null }),
+      handle: {
+        breadcrumb: (data: { emoji: string | null }) => (data.emoji ? [{ label: "Page", emoji: data.emoji }] : null),
+      },
+    },
+  ]);
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -142,6 +151,18 @@ describe("useDesktopTabs", () => {
     expect(send("bogus")).toBe(true);
   });
 
+  it("gives the tab the page's emoji and drops it on a page without one", async () => {
+    await mount({ emojiAt: { "/a": "🌲" } });
+    const active = () => mod.store.getTabsSnapshot().tabs.find((t) => t.id === mod.store.getTabsSnapshot().activeId);
+    expect(active()?.emoji).toBe("🌲");
+    await act(async () => {
+      container.querySelector<HTMLAnchorElement>("#deeper")!.click();
+    });
+    await flush();
+    expect(location).toBe("/a/deeper");
+    expect(active()?.emoji).toBeUndefined();
+  });
+
   it("switches tabs by number and closes with ⌘⇧K", async () => {
     await mount();
     await act(async () => {
@@ -160,6 +181,46 @@ describe("useDesktopTabs", () => {
     });
     await flush();
     expect(tabs()).toEqual(["/b"]);
+    expect(location).toBe("/b");
+  });
+
+  it("cycles tabs with ⌘⇧[ ⌘⇧] and ⌃Tab ⌃⇧Tab, wrapping at the ends, and claims the key", async () => {
+    await mount();
+    await act(async () => {
+      mod.store.tabActions.open({ url: "/b", label: "B" });
+    });
+    await flush();
+    expect(location).toBe("/b");
+    const press = async (init: KeyboardEventInit) => {
+      const e = new KeyboardEvent("keydown", { cancelable: true, ...init });
+      await act(async () => {
+        window.dispatchEvent(e);
+      });
+      await flush();
+      return e;
+    };
+    expect((await press({ metaKey: true, shiftKey: true, key: "}" })).defaultPrevented).toBe(true);
+    expect(location).toBe("/a");
+    await press({ metaKey: true, shiftKey: true, key: "{" });
+    expect(location).toBe("/b");
+    await press({ ctrlKey: true, key: "Tab" });
+    expect(location).toBe("/a");
+    await press({ ctrlKey: true, shiftKey: true, key: "Tab" });
+    expect(location).toBe("/b");
+  });
+
+  it("leaves Tab for focus movement", async () => {
+    await mount();
+    await act(async () => {
+      mod.store.tabActions.open({ url: "/b", label: "B" });
+    });
+    await flush();
+    const e = new KeyboardEvent("keydown", { cancelable: true, key: "Tab" });
+    await act(async () => {
+      window.dispatchEvent(e);
+    });
+    await flush();
+    expect(e.defaultPrevented).toBe(false);
     expect(location).toBe("/b");
   });
 });
@@ -191,11 +252,36 @@ describe("DesktopTabStrip", () => {
   const strip = () => container.querySelector("nav[aria-label='Open tabs']") as HTMLElement;
   const tabButtons = () => Array.from(strip().querySelectorAll("button[aria-current], button[type='button'][style]"));
 
-  it("is a 40px row on the nav surface with a hairline under it", async () => {
+  it("opens the tab menu on right-click instead of the system menu", async () => {
+    await mountStrip();
+    const tab = tabButtons()[0] as HTMLElement;
+    let unhandled = true;
+    await act(async () => {
+      unhandled = tab.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }));
+    });
+    expect(unhandled).toBe(false);
+    const items = [...document.body.querySelectorAll("[role='menuitem']")].map((el) => el.textContent);
+    expect(items).toEqual(["Pin tab", "Copy link", "Close tab", "Close other tabs"]);
+  });
+
+  it("pins a tab from its menu", async () => {
+    await mountStrip();
+    await act(async () => {
+      tabButtons()[0].dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+    });
+    const pin = [...document.body.querySelectorAll<HTMLElement>("[role='menuitem']")].find((el) => el.textContent === "Pin tab")!;
+    await act(async () => pin.click());
+    await flush();
+    expect(mod.store.getTabsSnapshot().tabs[0].pinned).toBe(true);
+  });
+
+  it("is a 40px row on the nav surface with no hairline under it", async () => {
     await mountStrip();
     expect(strip().className).toContain("h-10");
     expect(strip().className).toContain("bg-os-nav");
-    expect(strip().className).toContain("border-b");
+    // The active tab connects straight into the page bar below, so the strip
+    // draws no bottom border of its own.
+    expect(strip().className).not.toContain("border-b");
   });
 
   it("renders the leading control before the tabs", async () => {
@@ -203,12 +289,24 @@ describe("DesktopTabStrip", () => {
     expect(strip().firstElementChild?.getAttribute("data-testid")).toBe("leading");
   });
 
-  it("marks the active tab with the card plate and shows its close button", async () => {
+  it("connects the active tab to the page bar and shows its close button", async () => {
     await mountStrip();
     const active = strip().querySelector("button[aria-current='page']") as HTMLElement;
-    expect(active.className).toContain("bg-os-card");
-    expect(active.className).toContain("shadow-[0_1px_1px_var(--color-os-hover)]");
+    // The page bar's ground, square along the bottom edge: the tab runs into
+    // the bar below with no seam.
+    expect(active.className).toContain("bg-os-bg");
+    expect(active.className).toContain("rounded-t-lg");
+    expect(active.className).not.toContain("rounded-md");
+    expect(active.className).not.toContain("border-os-container");
     expect(active.querySelector("[aria-label^='Close']")?.className).toContain("opacity-100");
+  });
+
+  it("tells the loading bar the strip is on screen, and stands it down on unmount", async () => {
+    expect(mod.store.tabStripShowing()).toBe(false);
+    await mountStrip();
+    expect(mod.store.tabStripShowing()).toBe(true);
+    await act(async () => root.render(null));
+    expect(mod.store.tabStripShowing()).toBe(false);
   });
 
   it("hides an inactive tab's close button until hover", async () => {
@@ -250,6 +348,145 @@ describe("DesktopTabStrip", () => {
     await mountStrip();
     expect(strip().querySelector("button[aria-current='page'] svg")).not.toBeNull();
     expect(strip().querySelector("button[aria-label='New tab']")).not.toBeNull();
+  });
+
+  it("shows a tab's emoji in place of the section glyph", async () => {
+    const withEmoji = {
+      tabs: [{ ...snapshot.tabs[0], emoji: "🌲" }, snapshot.tabs[1]],
+      activeId: "s1",
+      closed: [],
+    };
+    await mountStrip({ enabled: false, initial: withEmoji });
+    const [first, second] = tabButtons();
+    expect(first.textContent).toContain("🌲");
+    expect(first.querySelector("svg.h-4")).toBeNull();
+    expect(second.querySelector("svg.h-4")).not.toBeNull();
+  });
+
+  describe("the tab of a note being recorded", () => {
+    const withNotes = {
+      tabs: [
+        { ...snapshot.tabs[0], url: "/documents/a?tab=1", origin: "/documents/a", label: "Note A", emoji: "🌲" },
+        { ...snapshot.tabs[1], url: "/documents/b", origin: "/documents/b", label: "Note B" },
+      ],
+      activeId: "s2",
+      closed: [],
+    };
+    const dots = () => strip().querySelectorAll("[data-testid='tab-recording-dot']");
+
+    async function record(status: "Pending" | "Recording" | "Stopped") {
+      const live = await import("~/components/meeting-recorder/live-session");
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () =>
+          Response.json({
+            recording: { id: "r1", documentName: "doc:a:body", status, title: "Note A", href: "/documents/a", sessionSeconds: null },
+          }),
+        ),
+      );
+      await act(async () => {
+        live.adoptDesktopSession({ recordingId: "r1", documentName: "doc:a:body", status: "recording", startedAt: 1 });
+        await new Promise((r) => setTimeout(r, 0));
+      });
+    }
+
+    afterEach(async () => {
+      const live = await import("~/components/meeting-recorder/live-session");
+      live.resetLiveSession();
+      vi.unstubAllGlobals();
+    });
+
+    it("replaces that tab's emoji with a red dot and leaves the other tab alone", async () => {
+      await mountStrip({ enabled: false, initial: withNotes });
+      expect(dots()).toHaveLength(0);
+      await record("Recording");
+      expect(dots()).toHaveLength(1);
+      const [first, second] = tabButtons();
+      expect(first.querySelector("[data-testid='tab-recording-dot']")).not.toBeNull();
+      expect(first.textContent).not.toContain("🌲");
+      expect(second.querySelector("[data-testid='tab-recording-dot']")).toBeNull();
+    });
+
+    it("shows the dot while the recording is starting", async () => {
+      await mountStrip({ enabled: false, initial: withNotes });
+      await record("Pending");
+      expect(dots()).toHaveLength(1);
+    });
+
+    it("drops the dot once the recording has stopped", async () => {
+      await mountStrip({ enabled: false, initial: withNotes });
+      await record("Stopped");
+      expect(dots()).toHaveLength(0);
+      expect(tabButtons()[0].textContent).toContain("🌲");
+    });
+  });
+
+  describe("looking up a background document's emoji", () => {
+    let fetchMock: ReturnType<typeof vi.fn>;
+    beforeEach(() => {
+      fetchMock = vi.fn(async () => Response.json({ emojis: { d1: "🌲" } }));
+      vi.stubGlobal("fetch", fetchMock);
+    });
+    afterEach(() => vi.unstubAllGlobals());
+
+    const docTab = () => mod.store.getTabsSnapshot().tabs.find((t) => t.url === "/documents/d1");
+
+    it("fills it in without the tab being clicked", async () => {
+      await mountStrip();
+      await act(async () => mod.store.tabActions.open({ url: "/documents/d1", label: "Doc" }, { background: true }));
+      await flush();
+      expect(fetchMock).toHaveBeenCalledWith("/api/documents/emojis?ids=d1");
+      expect(docTab()?.emoji).toBe("🌲");
+      expect(strip().textContent).toContain("🌲");
+    });
+
+    it("asks for several tabs in one request", async () => {
+      fetchMock.mockImplementation(async () => Response.json({ emojis: { d1: "🌲", d2: "🍂" } }));
+      await mountStrip();
+      await act(async () => {
+        mod.store.tabActions.open({ url: "/documents/d1", label: "Doc" }, { background: true });
+        mod.store.tabActions.open({ url: "/documents/d2", label: "Doc 2" }, { background: true });
+      });
+      await flush();
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      const ids = new URL(fetchMock.mock.calls[0][0], "http://localhost").searchParams.get("ids");
+      expect(ids?.split(",").sort()).toEqual(["d1", "d2"]);
+      expect(docTab()?.emoji).toBe("🌲");
+      expect(mod.store.getTabsSnapshot().tabs.find((t) => t.url === "/documents/d2")?.emoji).toBe("🍂");
+    });
+
+    it("skips a tab that already has one, the active tab, and pages that aren't documents", async () => {
+      await mountStrip();
+      await act(async () => {
+        mod.store.tabActions.open({ url: "/documents/d1", label: "Doc", emoji: "🍂" }, { background: true });
+        mod.store.tabActions.open({ url: "/projects/p1", label: "Project" }, { background: true });
+      });
+      await flush();
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(docTab()?.emoji).toBe("🍂");
+    });
+
+    it("asks once for a page with no emoji", async () => {
+      fetchMock.mockImplementation(async () => Response.json({ emojis: { d1: null, d2: null } }));
+      await mountStrip();
+      await act(async () => mod.store.tabActions.open({ url: "/documents/d1", label: "Doc" }, { background: true }));
+      await flush();
+      await act(async () => mod.store.tabActions.open({ url: "/documents/d2", label: "Doc 2" }, { background: true }));
+      await flush();
+      expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+        "/api/documents/emojis?ids=d1",
+        "/api/documents/emojis?ids=d2",
+      ]);
+      expect(docTab()).not.toHaveProperty("emoji");
+    });
+
+    it("leaves the tab alone when the lookup fails", async () => {
+      fetchMock.mockImplementation(async () => new Response(null, { status: 404 }));
+      await mountStrip();
+      await act(async () => mod.store.tabActions.open({ url: "/documents/d1", label: "Doc" }, { background: true }));
+      await flush();
+      expect(docTab()).not.toHaveProperty("emoji");
+    });
   });
 
   const snapshot = {

@@ -2,25 +2,43 @@ import { redirect } from "react-router";
 import type { Route } from "./+types/forms.edit.$formId";
 import { requireAuth, forbidden, redirectNonMemberToPortal } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
-import { canBuildForm, canSeeForm, formsUsePageAccess } from "~/forms/lib/form-access.server";
-import type { DriveNoticeKey } from "~/lib/drive-notices";
-import { prisma } from "~/lib/db";
+import { canBuildForm, canCreateForm, canSeeForm } from "~/forms/lib/form-access.server";
+import type { DriveNoticeKey } from "~/drive/lib/drive-notices";
+import { prisma } from "~/lib/db.server";
 import {
   loadFormForEdit,
   runFormsAction,
 } from "~/forms/lib/forms-data";
-import { driveFolderCrumbs } from "~/lib/drive-crumbs.server";
+import { driveFolderCrumbs } from "~/drive/lib/drive-crumbs.server";
 import { PageIcon } from "~/components/PageIcon";
 import { formUsages, managingUsage } from "~/forms/lib/form-usages.server";
+import { mappedQuestionFeatures } from "~/forms/lib/mapped-questions.server";
+import { formFillers } from "~/forms/lib/prefill.server";
 import {
   loadFormHiringLinks,
   unlinkHiringForm,
-} from "~/hiring/lib/form-links.server";
-import { listAllGroups } from "~/lib/groups";
+} from "~/forms/lib/form-links.server";
 import { FormDetail } from "~/forms/components/FormDetail";
+import { parsePageParam } from "~/lib/pagination";
 import { loadVersionResponses } from "~/forms/lib/version-responses.server";
-import { driveRootCrumbs } from "~/lib/drive-crumbs";
+import {
+  applyResultColumnOp,
+  parseResultColumns,
+} from "~/forms/lib/response-columns";
+import { parseColumnOp } from "~/forms/lib/column-ops";
+import { unionResponseColumns } from "~/forms/lib/answer-rows.server";
+import type { Question } from "~/types";
+import { parseFormDataJson } from "~/lib/safe-json";
+import { loadVersionSummary } from "~/forms/lib/version-summary.server";
+import { parseAnswerFilters } from "~/forms/lib/answer-filters";
+import { driveRootCrumbs } from "~/drive/lib/drive-crumbs";
 import { getCollabToken } from "~/lib/collab-token.server";
+import { deleteFormResponse } from "~/forms/lib/form-response.server";
+import {
+  loadTrackerCounts,
+  loadTrackerList,
+  sendFormReminder,
+} from "~/forms/lib/form-tracker.server";
 
 export const meta: Route.MetaFunction = ({ data }) => [
   { title: `${(data as any)?.form?.name ?? "Form"} · Forms · DALI OS` },
@@ -36,7 +54,7 @@ export const handle = {
   docTitle: "Forms",
   breadcrumbTrail: (data: unknown) => {
     const d = data as {
-      form?: { name: string };
+      form?: { name: string; iconEmoji: string | null };
       driveCrumbs?: { scope: string; folders: { id: string; title: string; iconEmoji: string | null }[] } | null;
     } | undefined;
     if (!d?.form) return null;
@@ -48,7 +66,11 @@ export const handle = {
         to: `/drive?scope=${scope}&folder=${f.id}`,
         icon: <PageIcon iconEmoji={f.iconEmoji} />,
       })),
-      { label: d.form.name },
+      {
+        label: d.form.name,
+        emoji: d.form.iconEmoji,
+        icon: d.form.iconEmoji ? <PageIcon iconEmoji={d.form.iconEmoji} /> : undefined,
+      },
     ];
   },
 };
@@ -80,20 +102,27 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     return viewerRedirect(auth.user.sub, params.formId, request);
   }
 
+  const url = new URL(request.url);
+  if (url.searchParams.get("tracker") === "list") {
+    return Response.json({ list: await loadTrackerList(params.formId) });
+  }
+
   const form = await loadFormForEdit(params.formId);
   if (!form) return redirect("/drive?type=form");
   // Terms for term-scoped reference questions (e.g. projects active in a
   // chosen term). Newest first so the most likely choices are at the top.
-  const [terms, usages, allGroups, hiringLinks, driveCrumbs] =
+  const [terms, projects, usages, hiringLinks, driveCrumbs] =
     await Promise.all([
       prisma.term.findMany({
         orderBy: { sortKey: "desc" },
         select: { id: true, code: true },
       }),
+      prisma.project.findMany({
+        where: { isPrivate: false, status: { not: "Archived" } },
+        orderBy: { name: "asc" },
+        select: { id: true, name: true },
+      }),
       formUsages(params.formId),
-      // Audience picker choices. listAllGroups (not the per-user visibility
-      // helper): a Core author must be able to target groups they aren't in.
-      listAllGroups(),
       loadFormHiringLinks(params.formId),
       driveFolderCrumbs(form.folderPageId, auth.user.sub, request),
     ]);
@@ -104,36 +133,50 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
   // Results are per version: `?view=results&version=N` loads that version's
   // responses (the latest when N is omitted).
-  const url = new URL(request.url);
   const resultsVersion =
     url.searchParams.get("view") === "results"
       ? (form.versions.find(
           (v) => String(v.versionNumber) === url.searchParams.get("version"),
         ) ?? form.versions[form.versions.length - 1])
       : undefined;
-  const results = resultsVersion
-    ? await loadVersionResponses(form.id, resultsVersion.id)
+  const summaryActive =
+    resultsVersion != null && url.searchParams.get("show") !== "responses";
+  const answers = resultsVersion
+    ? parseAnswerFilters(url.searchParams, resultsVersion.questions)
+    : [];
+  const summary =
+    summaryActive && resultsVersion
+      ? await loadVersionSummary(form.id, resultsVersion, {
+          slot: url.searchParams.get("slot") ?? "",
+          answers,
+        })
+      : null;
+  const results = resultsVersion && !summaryActive
+    ? await loadVersionResponses(form.id, resultsVersion.id, {
+        page: parsePageParam(url.searchParams.get("page")),
+        q: url.searchParams.get("q") ?? "",
+        slot: url.searchParams.get("slot") ?? "",
+        answers,
+        questions: resultsVersion.questions,
+        columns: form.responseColumns,
+      })
     : null;
+  const tracker = resultsVersion ? await loadTrackerCounts(params.formId) : null;
 
   return {
     results,
+    summary,
+    tracker,
     form,
     terms,
+    projects,
+    mappedQuestions: Object.fromEntries(await mappedQuestionFeatures(params.formId)),
+    fillers: await formFillers(params.formId),
     usages,
     managing,
     hiringLinks,
     driveCrumbs,
     page: { workspaceType: form.workspaceType },
-    pageAccess: await formsUsePageAccess(request),
-    groups: allGroups
-      .filter((g) => !g.archived)
-      .map((g) => ({
-        id: g.id,
-        name: g.name,
-        type: g.type,
-        systemKey: g.systemKey,
-        memberCount: g.memberIds.length,
-      })),
     // Session cookie forwarded to the client so FormBuilderTab can authenticate
     // its Hocuspocus connection for the form's structured collab room.
     collabToken: await getCollabToken(request),
@@ -150,11 +193,23 @@ export async function action({ request, params }: Route.ActionArgs) {
   const formData = await request.formData();
   const intent = formData.get("intent") as string | null;
 
-  // The gate above is for this route's form; with page access a builder of one
-  // form must not reach another through a crafted id.
-  const targetId = formData.get("id");
-  if (typeof targetId === "string" && targetId && targetId !== params.formId && (await formsUsePageAccess(request)))
+  // The gate above is for this route's form; a builder of one form must not
+  // reach another through a crafted id. Check EVERY id value — the action
+  // parser keeps the last one, get() would only vet the first.
+  if (
+    formData
+      .getAll("id")
+      .some((v) => typeof v !== "string" || (v !== "" && v !== params.formId))
+  )
     return forbidden(request);
+
+  // Creating lands in a folder, not in this form — gate on the destination
+  // like /api/forms does (the id guard above can't cover an id-less intent).
+  if (intent === "create-form") {
+    const folder = (formData.get("folderPageId") as string | null) || null;
+    if (!(await canCreateForm(auth.user.sub, folder, request)))
+      return forbidden(request);
+  }
 
   if (intent === "unlink-hiring-form") {
     const linkType = formData.get("linkType") as "application" | "challenge";
@@ -162,10 +217,70 @@ export async function action({ request, params }: Route.ActionArgs) {
     const cycleDomainFormId =
       (formData.get("cycleDomainFormId") as string) || undefined;
     const result = await unlinkHiringForm(
-      { linkType, cycleId, cycleDomainFormId },
+      { formId: params.formId, linkType, cycleId, cycleDomainFormId },
       auth.user.sub,
     );
     return Response.json(result, { status: "error" in result ? 400 : 200 });
+  }
+
+  if (intent === "delete-form-response") {
+    const submissionId = formData.get("submissionId");
+    if (typeof submissionId !== "string" || !submissionId) {
+      return Response.json({ error: "Invalid input" }, { status: 400 });
+    }
+    const deleted = await deleteFormResponse({
+      formId: params.formId,
+      submissionId,
+      actorId: auth.user.sub,
+      request,
+    });
+    if ("error" in deleted)
+      return Response.json({ error: deleted.error }, { status: deleted.status });
+    return deleted;
+  }
+
+  if (intent === "response-column") {
+    const op = parseColumnOp(parseFormDataJson(formData.get("op")));
+    if (!op) return Response.json({ error: "Invalid input" }, { status: 400 });
+    const [form, versions] = await Promise.all([
+      prisma.form.findUnique({ where: { id: params.formId }, select: { responseColumns: true } }),
+      prisma.formVersion.findMany({
+        where: { formId: params.formId },
+        select: { versionNumber: true, questions: true },
+      }),
+    ]);
+    if (!form) return Response.json({ error: "Not found" }, { status: 404 });
+    const next = applyResultColumnOp(
+      parseResultColumns(form.responseColumns),
+      op,
+      unionResponseColumns(
+        versions.map((v) => ({
+          versionNumber: v.versionNumber,
+          questions: (v.questions as unknown as Question[]) ?? [],
+        })),
+      ),
+    );
+    if (!next) return Response.json({ error: "Unknown column" }, { status: 400 });
+    await prisma.form.update({
+      where: { id: params.formId },
+      data: { responseColumns: next },
+    });
+    return { ok: true };
+  }
+
+  if (intent === "send-form-reminder") {
+    const message = formData.get("message");
+    if (typeof message !== "string") {
+      return Response.json({ error: "Invalid input" }, { status: 400 });
+    }
+    const sent = await sendFormReminder({
+      formId: params.formId,
+      actorId: auth.user.sub,
+      message,
+      request,
+    });
+    if ("error" in sent) return Response.json({ error: sent.error }, { status: sent.status });
+    return sent;
   }
 
   const result = await runFormsAction(formData, auth.user.sub);

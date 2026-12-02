@@ -21,25 +21,29 @@ vi.mock("~/mcp/registry", () => {
   return { McpError, McpNotFoundError, McpForbiddenError, McpInvalidError };
 });
 
-vi.mock("~/lib/db");
+vi.mock("~/lib/db.server");
 vi.mock("~/lib/roles", async (orig) => {
   const real = await orig<typeof import("~/lib/roles")>();
   return { ...real, getUserRoles: vi.fn(), hasCycleAccess: vi.fn() };
 });
 
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { getUserRoles, hasCycleAccess } from "~/lib/roles";
 import { LIST_APPLICATIONS_TOOL, runListApplications } from "../list-applications";
 
 const mockPrisma = prisma as unknown as {
   domainApplication: { findMany: ReturnType<typeof vi.fn> };
-  applicationCycle: { findUnique: ReturnType<typeof vi.fn> };
+  applicationCycle: { findUnique: ReturnType<typeof vi.fn>; findUniqueOrThrow: ReturnType<typeof vi.fn> };
   cycleReviewer: { findMany: ReturnType<typeof vi.fn> };
+  application: { findMany: ReturnType<typeof vi.fn> };
 };
+
+const namedCycle = { anonymizeReview: false, closeDate: null, timeline: null, domains: [], statusUpdates: [] };
 
 const coreRoles = {
   isCore: true,
   isDomainLead: false,
+  isLabMemberOrAlum: true,
   isLabMember: true,
   isAdmin: false,
   isInstructor: false,
@@ -72,7 +76,61 @@ const fakeApp = {
   _count: { reviews: 2 },
 };
 
-beforeEach(() => vi.clearAllMocks());
+function makeApp(opts: { daId: string; appId: string; first: string; last: string; domainId?: string; domain?: string }) {
+  return {
+    id: opts.daId,
+    domainId: opts.domainId ?? "dom1",
+    domain: { displayName: opts.domain ?? "Design", name: "design" },
+    application: {
+      id: opts.appId,
+      user: { firstName: opts.first, lastName: opts.last },
+      statusUpdates: [{ newStatus: "Submitted", createdAt: new Date("2026-09-15") }],
+    },
+    _count: { reviews: 0 },
+  };
+}
+
+type Row = { applicationId: string; applicantName: string | null; domain: string | null };
+
+function setupBlindCycle(opts: {
+  listed: ReturnType<typeof makeApp>[];
+  creationOrder: string[];
+  anonymizeReview?: boolean;
+  status?: string;
+  releasedDomains?: string[];
+}) {
+  mockPrisma.applicationCycle.findUnique.mockResolvedValue({ id: "cy1" });
+  mockPrisma.applicationCycle.findUniqueOrThrow.mockResolvedValue({
+    ...namedCycle,
+    anonymizeReview: opts.anonymizeReview ?? true,
+    statusUpdates: [{ newStatus: opts.status ?? "Open" }],
+  });
+  vi.mocked(hasCycleAccess).mockResolvedValue(true);
+  vi.mocked(getUserRoles).mockResolvedValue(coreRoles);
+  mockPrisma.domainApplication.findMany.mockImplementation(async ({ where }: any) => {
+    if (where.decisions) return (opts.releasedDomains ?? []).map((domainId) => ({ domainId }));
+    if (where.id) {
+      return opts.listed.map((da) => ({
+        id: da.id,
+        domainId: da.domainId,
+        applicationId: da.application.id,
+      }));
+    }
+    return opts.listed;
+  });
+  mockPrisma.application.findMany.mockResolvedValue(opts.creationOrder.map((id) => ({ id })));
+}
+
+async function list(input: Parameters<typeof runListApplications>[1] = { cycleId: "cy1" }) {
+  return ((await runListApplications("u1", input)) as { applications: Row[] }).applications;
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  mockPrisma.domainApplication.findMany.mockReset().mockResolvedValue([]);
+  mockPrisma.applicationCycle.findUniqueOrThrow.mockReset().mockResolvedValue(namedCycle);
+  mockPrisma.application.findMany.mockReset().mockResolvedValue([]);
+});
 
 describe("list_applications", () => {
   it("requires mcp:read scope", () => {
@@ -135,8 +193,36 @@ describe("list_applications", () => {
     mockPrisma.cycleReviewer.findMany.mockResolvedValue([]);
 
     const result = await runListApplications("u2", { cycleId: "cy1" });
-    expect(result).toEqual({ applications: [] });
+    expect(result).toEqual({
+      applications: [],
+      page: { nextCursor: null, hasMore: false, limit: 50, total: 0 },
+    });
     expect(mockPrisma.domainApplication.findMany).not.toHaveBeenCalled();
+  });
+
+  it("returns empty without querying when a reviewer asks for a domain outside their scope", async () => {
+    mockPrisma.applicationCycle.findUnique.mockResolvedValue({ id: "cy1" });
+    vi.mocked(hasCycleAccess).mockResolvedValue(true);
+    vi.mocked(getUserRoles).mockResolvedValue(reviewerRoles);
+    mockPrisma.cycleReviewer.findMany.mockResolvedValue([{ domainId: "dom1" }]);
+
+    const result = await runListApplications("u2", { cycleId: "cy1", domainId: "dom2" });
+    expect(result).toEqual({
+      applications: [],
+      page: { nextCursor: null, hasMore: false, limit: 50, total: 0 },
+    });
+    expect(mockPrisma.domainApplication.findMany).not.toHaveBeenCalled();
+  });
+
+  it("lets a domain lead see every domain without reviewer scoping", async () => {
+    mockPrisma.applicationCycle.findUnique.mockResolvedValue({ id: "cy1" });
+    vi.mocked(hasCycleAccess).mockResolvedValue(true);
+    vi.mocked(getUserRoles).mockResolvedValue({ ...reviewerRoles, isDomainLead: true });
+    mockPrisma.domainApplication.findMany.mockResolvedValue([fakeApp]);
+
+    await runListApplications("u3", { cycleId: "cy1" });
+    expect(mockPrisma.cycleReviewer.findMany).not.toHaveBeenCalled();
+    expect(mockPrisma.domainApplication.findMany.mock.calls[0][0].where).not.toHaveProperty("OR");
   });
 
   it("filters by status when provided", async () => {
@@ -156,5 +242,160 @@ describe("list_applications", () => {
     const { applications } = await runListApplications("u1", { cycleId: "cy1", status: "Submitted" }) as { applications: any[] };
     expect(applications).toHaveLength(1);
     expect(applications[0].status).toBe("Submitted");
+  });
+});
+
+describe("list_applications blind review", () => {
+  it("replaces names with Applicant N labels in creation order while review is blind", async () => {
+    setupBlindCycle({
+      listed: [
+        makeApp({ daId: "da1", appId: "app1", first: "Ada", last: "Lovelace" }),
+        makeApp({ daId: "da2", appId: "app2", first: "Grace", last: "Hopper" }),
+      ],
+      creationOrder: ["app2", "app1"],
+    });
+
+    const rows = await list();
+    expect(rows.map((r) => [r.applicationId, r.applicantName])).toEqual([
+      ["app2", "Applicant 1"],
+      ["app1", "Applicant 2"],
+    ]);
+    expect(JSON.stringify(rows)).not.toMatch(/Lovelace|Hopper|Ada|Grace/);
+  });
+
+  it("shows the real name when blind review is off", async () => {
+    setupBlindCycle({
+      listed: [makeApp({ daId: "da1", appId: "app1", first: "Ada", last: "Lovelace" })],
+      creationOrder: ["app1"],
+      anonymizeReview: false,
+    });
+
+    expect((await list())[0].applicantName).toBe("Ada Lovelace");
+  });
+
+  it("orders blinded rows by label so row order doesn't reveal surnames", async () => {
+    setupBlindCycle({
+      listed: [
+        makeApp({ daId: "da1", appId: "app1", first: "Ada", last: "Adams" }),
+        makeApp({ daId: "da2", appId: "app2", first: "Zed", last: "Zimmer" }),
+      ],
+      creationOrder: ["app2", "app1"],
+    });
+
+    expect((await list()).map((r) => r.applicationId)).toEqual(["app2", "app1"]);
+  });
+
+  it("orders labels numerically so Applicant 10 follows Applicant 9", async () => {
+    const ids = Array.from({ length: 10 }, (_, i) => `app${i + 1}`);
+    setupBlindCycle({
+      listed: ids.map((id, i) => makeApp({ daId: `da${i + 1}`, appId: id, first: "X", last: "Y" })),
+      creationOrder: ids,
+    });
+
+    const names = (await list()).map((r) => r.applicantName);
+    expect(names.slice(-2)).toEqual(["Applicant 9", "Applicant 10"]);
+  });
+
+  it("orders one applicant's rows by domain", async () => {
+    setupBlindCycle({
+      listed: [
+        makeApp({ daId: "da1", appId: "app1", first: "Ada", last: "L", domainId: "dom2", domain: "Engineering" }),
+        makeApp({ daId: "da2", appId: "app1", first: "Ada", last: "L", domainId: "dom1", domain: "Design" }),
+      ],
+      creationOrder: ["app1"],
+    });
+
+    expect((await list()).map((r) => r.domain)).toEqual(["Design", "Engineering"]);
+  });
+
+  it("shows real names, sorted by name, and skips the blind lookup when the cycle isn't blind", async () => {
+    setupBlindCycle({
+      anonymizeReview: false,
+      listed: [
+        makeApp({ daId: "da2", appId: "app2", first: "Grace", last: "Hopper" }),
+        makeApp({ daId: "da1", appId: "app1", first: "Ada", last: "Lovelace" }),
+      ],
+      creationOrder: [],
+    });
+
+    expect((await list()).map((r) => r.applicantName)).toEqual(["Ada Lovelace", "Grace Hopper"]);
+    expect(mockPrisma.domainApplication.findMany).toHaveBeenCalledTimes(1);
+    expect(mockPrisma.application.findMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("list_applications per-domain blinding", () => {
+  it("names a two-domain applicant in the domain that released and blinds them in the other", async () => {
+    setupBlindCycle({
+      status: "UnderReview",
+      releasedDomains: ["eng"],
+      listed: [
+        makeApp({ daId: "da1", appId: "app1", first: "Ada", last: "Lovelace", domainId: "eng", domain: "Eng" }),
+        makeApp({ daId: "da2", appId: "app1", first: "Ada", last: "Lovelace", domainId: "design", domain: "Design" }),
+      ],
+      creationOrder: ["app1"],
+    });
+
+    expect((await list()).map((r) => [r.domain, r.applicantName])).toEqual([
+      ["Eng", "Ada Lovelace"],
+      ["Design", "Applicant 1"],
+    ]);
+  });
+});
+
+describe("list_applications paging", () => {
+  const names = ["Ada", "Bea", "Cy", "Di", "Eve"];
+  function setupPaged() {
+    setupBlindCycle({
+      anonymizeReview: false,
+      listed: names.map((n, i) => makeApp({ daId: `da${i}`, appId: `app${i}`, first: n, last: "Test" })),
+      creationOrder: [],
+    });
+  }
+  const run = (input: object) =>
+    runListApplications("u1", { cycleId: "cy1", ...input }) as Promise<{
+      applications: Row[];
+      page: { nextCursor: string | null; hasMore: boolean; total: number };
+    }>;
+
+  it("walks pages in sorted order and ends with a null cursor", async () => {
+    setupPaged();
+    const first = await run({ limit: 2 });
+    expect(first.applications.map((r) => r.applicantName)).toEqual(["Ada Test", "Bea Test"]);
+    expect(first.page).toMatchObject({ hasMore: true, total: 5 });
+    const second = await run({ limit: 2, cursor: first.page.nextCursor! });
+    expect(second.applications.map((r) => r.applicantName)).toEqual(["Cy Test", "Di Test"]);
+    const third = await run({ limit: 2, cursor: second.page.nextCursor! });
+    expect(third.applications.map((r) => r.applicantName)).toEqual(["Eve Test"]);
+    expect(third.page).toMatchObject({ hasMore: false, nextCursor: null });
+  });
+
+  it("pages blinded rows in label order, not name order", async () => {
+    setupBlindCycle({
+      listed: [
+        makeApp({ daId: "da1", appId: "app1", first: "Ada", last: "Adams" }),
+        makeApp({ daId: "da2", appId: "app2", first: "Zed", last: "Zimmer" }),
+      ],
+      creationOrder: ["app2", "app1"],
+    });
+    const first = await run({ limit: 1 });
+    expect(first.applications.map((r) => r.applicantName)).toEqual(["Applicant 1"]);
+    const second = await run({ limit: 1, cursor: first.page.nextCursor! });
+    expect(second.applications.map((r) => r.applicantName)).toEqual(["Applicant 2"]);
+  });
+
+  it("counts only the reviewer's scoped and status-filtered rows in total", async () => {
+    vi.mocked(getUserRoles).mockResolvedValue(reviewerRoles);
+    mockPrisma.applicationCycle.findUnique.mockResolvedValue({ id: "cy1", anonymizeReview: false });
+    vi.mocked(hasCycleAccess).mockResolvedValue(true);
+    mockPrisma.cycleReviewer.findMany.mockResolvedValue([{ domainId: "dom1" }]);
+    const draft = { ...makeApp({ daId: "da9", appId: "app9", first: "Zoe", last: "Test" }) };
+    draft.application.statusUpdates = [{ newStatus: "Draft", createdAt: new Date("2026-09-10") }];
+    mockPrisma.domainApplication.findMany.mockResolvedValue([
+      makeApp({ daId: "da1", appId: "app1", first: "Ada", last: "Test" }),
+      draft,
+    ]);
+    const out = await run({ status: "Submitted" });
+    expect(out.page.total).toBe(1);
   });
 });

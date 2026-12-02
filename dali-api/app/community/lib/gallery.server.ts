@@ -1,21 +1,20 @@
 import { data } from "react-router";
 import type { Prisma } from "~/generated/prisma/client";
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { fullName } from "~/lib/display";
 import { resolvePhotoUrl } from "~/lib/photo";
-import { getDownloadUrl, isS3Configured } from "~/lib/s3";
+import { getDownloadUrl, isS3Configured } from "~/lib/s3.server";
 import { checkRateLimit } from "~/lib/rate-limit";
-import { summarizeReactions } from "~/lib/feedback";
+import { summarizeReactions } from "~/lib/reactions";
+import { toggleReaction, withEmojiImages } from "~/lib/reactions.server";
 import { notify } from "~/lib/notify.server";
-import { extractHandlesFromText, notifyMentions, resolveHandles } from "~/lib/mentions";
+import { extractHandlesFromText, notifyMentions, resolveHandles } from "~/lib/mentions.server";
 import { requireCommunityViewer } from "~/community/lib/community.server";
 import {
   GALLERY_COMMENT_MAX,
-  GALLERY_EMOJI,
   GALLERY_PAGE_SIZE,
   GALLERY_REPORTS_TO_HIDE,
   galleryDownloadName,
-  isGalleryEmoji,
   parseNewPosts,
 } from "~/community/lib/gallery";
 
@@ -37,6 +36,7 @@ const AUTHOR_SELECT = {
 const TILE_SELECT = {
   id: true,
   imageKey: true,
+  displayKey: true,
   thumbKey: true,
   width: true,
   height: true,
@@ -44,8 +44,10 @@ const TILE_SELECT = {
   caption: true,
   hiddenAt: true,
   createdAt: true,
+  takenAt: true,
+  feedAt: true,
   author: { select: AUTHOR_SELECT },
-  reactions: { select: { emoji: true, userId: true } },
+  reactions: { select: { emoji: true, userId: true, createdAt: true } },
   _count: { select: { comments: true } },
 } satisfies Prisma.GalleryPostSelect;
 
@@ -59,6 +61,7 @@ const IMAGE_URL_WINDOW_S = 3600;
 // the browser loads a photo once rather than on every visit. Without S3 (local
 // dev) the session-authed redirect route still works.
 export async function galleryImageUrl(key: string) {
+  if (/^https?:\/\//.test(key)) return key;
   if (!isS3Configured()) return `/api/upload/raw?key=${encodeURIComponent(key)}`;
   return getDownloadUrl(key, { cacheFor: IMAGE_URL_WINDOW_S });
 }
@@ -84,23 +87,26 @@ function personResolver() {
 
 async function toTiles(rows: TileRow[], viewer: GalleryViewer) {
   const person = personResolver();
-  return Promise.all(
+  const tiles = await Promise.all(
     rows.map(async (r) => ({
       id: r.id,
-      imageUrl: await galleryImageUrl(r.thumbKey ?? r.imageKey),
+      imageUrl: await galleryImageUrl(r.thumbKey ?? r.displayKey ?? r.imageKey),
       width: r.width,
       height: r.height,
       color: r.color,
       caption: r.caption,
       hidden: r.hiddenAt !== null,
       createdAt: r.createdAt.toISOString(),
+      takenAt: r.takenAt?.toISOString() ?? null,
+      feedAt: r.feedAt.toISOString(),
       author: await person(r.author),
-      reactions: summarizeReactions(r.reactions, viewer.id, GALLERY_EMOJI),
+      reactions: summarizeReactions(r.reactions, viewer.id),
       commentCount: r._count.comments,
       mine: r.author.id === viewer.id,
       canModerate: viewer.core,
     })),
   );
+  return withEmojiImages(tiles);
 }
 
 export type GalleryTileData = Awaited<ReturnType<typeof toTiles>>[number];
@@ -143,11 +149,11 @@ function feedWhere(viewer: GalleryViewer, query: FeedQuery): Prisma.GalleryPostW
   return { AND: and };
 }
 
-/** One page of the feed, newest first, plus the cursor for the next page. */
+/** One page of the feed, most recently taken first, plus the cursor for the next page. */
 export async function loadGalleryPage(viewer: GalleryViewer, query: FeedQuery) {
   const rows = await prisma.galleryPost.findMany({
     where: feedWhere(viewer, query),
-    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    orderBy: [{ feedAt: "desc" }, { createdAt: "desc" }, { id: "desc" }],
     take: GALLERY_PAGE_SIZE + 1,
     ...(query.cursor ? { cursor: { id: query.cursor }, skip: 1 } : {}),
     select: TILE_SELECT,
@@ -158,6 +164,17 @@ export async function loadGalleryPage(viewer: GalleryViewer, query: FeedQuery) {
     posts: await toTiles(page, viewer),
     nextCursor: more ? page[page.length - 1].id : null,
   };
+}
+
+/** The newest photos for a highlights surface; hidden posts stay off it for everyone. */
+export async function loadGalleryHighlights(viewer: GalleryViewer, count: number) {
+  const rows = await prisma.galleryPost.findMany({
+    where: { ...visibleTo(viewer), hiddenAt: null },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    take: count,
+    select: TILE_SELECT,
+  });
+  return toTiles(rows, viewer);
 }
 
 const PEOPLE_LIMIT = 5;
@@ -226,10 +243,10 @@ export async function firstPostAt(viewer: GalleryViewer) {
   return first?.createdAt.toISOString() ?? null;
 }
 
-/** Visible posts newer than `since`, for the "N new posts" pill. */
+/** Visible posts that would sort above `since`, for the "N new posts" pill. */
 export async function countNewerPosts(viewer: GalleryViewer, since: Date) {
   return prisma.galleryPost.count({
-    where: { AND: [visibleTo(viewer), { createdAt: { gt: since } }] },
+    where: { AND: [visibleTo(viewer), { feedAt: { gt: since } }] },
   });
 }
 
@@ -238,6 +255,14 @@ export async function loadGalleryPost(viewer: GalleryViewer, postId: string) {
     where: { AND: [{ id: postId }, visibleTo(viewer)] },
     select: {
       ...TILE_SELECT,
+      reactions: {
+        select: {
+          emoji: true,
+          userId: true,
+          createdAt: true,
+          user: { select: { firstName: true, lastName: true } },
+        },
+      },
       comments: {
         orderBy: { createdAt: "asc" },
         select: { id: true, body: true, createdAt: true, author: { select: AUTHOR_SELECT } },
@@ -249,7 +274,7 @@ export async function loadGalleryPost(viewer: GalleryViewer, postId: string) {
   const person = personResolver();
   const [[tile], fullImageUrl] = await Promise.all([
     toTiles([row], viewer),
-    galleryImageUrl(row.imageKey),
+    galleryImageUrl(row.displayKey ?? row.imageKey),
   ]);
   return {
     ...tile,
@@ -270,9 +295,11 @@ export async function loadGalleryPost(viewer: GalleryViewer, postId: string) {
 
 export type GalleryPostDetail = NonNullable<Awaited<ReturnType<typeof loadGalleryPost>>>;
 
-// Returned, not thrown: every intent posts through a fetcher, and a thrown
-// response would replace the feed with the error boundary.
-const fail = (status: number, error?: string) => data({ ok: false as const, error }, { status });
+export type GalleryIntentResult =
+  | { ok: true; created?: number }
+  | { ok: false; status: number; error?: string };
+
+const fail = (status: number, error?: string): GalleryIntentResult => ({ ok: false, status, error });
 
 async function visiblePost(viewer: GalleryViewer, id: string) {
   return prisma.galleryPost.findFirst({
@@ -285,13 +312,28 @@ function captionPreview(caption: string | null) {
   return caption ? `"${caption.length > 80 ? `${caption.slice(0, 79)}…` : caption}"` : "Your photo";
 }
 
+// Returned, not thrown: every intent posts through a fetcher, and a thrown
+// response would replace the feed with the error boundary.
 export async function galleryAction(request: Request, viewer: GalleryViewer) {
   const form = await request.formData();
-  const text = (name: string) => String(form.get(name) ?? "").trim();
+  const fields: Record<string, string> = {};
+  for (const [name, value] of form) if (typeof value === "string") fields[name] = value;
+  const result = await applyGalleryIntent(request, viewer, fields);
+  if (result.ok) return result;
+  return data({ ok: false as const, error: result.error }, { status: result.status });
+}
+
+/** One gallery write, shared by the feed and post page actions and MCP. `fields.intent` names it. */
+export async function applyGalleryIntent(
+  request: Request,
+  viewer: GalleryViewer,
+  fields: Record<string, string>,
+): Promise<GalleryIntentResult> {
+  const text = (name: string) => (fields[name] ?? "").trim();
   const postId = text("postId");
   const link = `/community/gallery/${postId}`;
 
-  switch (form.get("intent")) {
+  switch (fields.intent) {
     case "create": {
       const limited = checkRateLimit(request, { max: 10, windowMs: 60_000 }, `gallery:${viewer.id}`);
       if (limited) return fail(429, "Too many uploads. Try again in a minute.");
@@ -301,38 +343,52 @@ export async function galleryAction(request: Request, viewer: GalleryViewer) {
       // first photo in the composer stays first in the feed.
       const now = Date.now();
       await prisma.galleryPost.createMany({
-        data: posts.map((p, i) => ({
-          ...p,
-          authorId: viewer.id,
-          createdAt: new Date(now + (posts.length - 1 - i)),
-        })),
+        data: posts.map((p, i) => {
+          const createdAt = new Date(now + (posts.length - 1 - i));
+          const takenAt = p.takenAt ? new Date(p.takenAt) : null;
+          return { ...p, takenAt, feedAt: takenAt ?? createdAt, authorId: viewer.id, createdAt };
+        }),
       });
-      return { ok: true as const, created: posts.length };
+      return { ok: true, created: posts.length };
     }
     case "react": {
+      const limited = checkRateLimit(request, { max: 60, windowMs: 60_000 }, `gallery-react:${viewer.id}`);
+      if (limited) return fail(429);
       const emoji = text("emoji");
-      if (!isGalleryEmoji(emoji)) return fail(400);
       const post = await visiblePost(viewer, postId);
       if (!post) return fail(404);
       const mine = { postId, userId: viewer.id, emoji };
-      const { count } = await prisma.galleryReaction.deleteMany({ where: mine });
-      if (count === 0) {
-        await prisma.galleryReaction.upsert({
-          where: { postId_userId_emoji: mine },
-          create: mine,
-          update: {},
+      const result = await toggleReaction(
+        {
+          remove: async () => (await prisma.galleryReaction.deleteMany({ where: mine })).count,
+          usedEmoji: async () =>
+            (
+              await prisma.galleryReaction.findMany({
+                where: { postId },
+                select: { emoji: true },
+                distinct: ["emoji"],
+              })
+            ).map((r) => r.emoji),
+          add: () =>
+            prisma.galleryReaction.upsert({
+              where: { postId_userId_emoji: mine },
+              create: mine,
+              update: {},
+            }),
+        },
+        emoji,
+      );
+      if (typeof result === "number") return fail(result);
+      if (result === "added" && post.authorId !== viewer.id) {
+        await notify({
+          eventType: "gallery.reaction",
+          createdByUserId: viewer.id,
+          message: {
+            vars: { personName: viewer.name, itemDetail: `${emoji} ${captionPreview(post.caption)}` },
+            link,
+          },
+          recipients: [{ userId: post.authorId }],
         });
-        if (post.authorId !== viewer.id) {
-          await notify({
-            eventType: "gallery.reaction",
-            createdByUserId: viewer.id,
-            message: {
-              vars: { personName: viewer.name, itemDetail: `${emoji} ${captionPreview(post.caption)}` },
-              link,
-            },
-            recipients: [{ userId: post.authorId }],
-          });
-        }
       }
       break;
     }
@@ -411,5 +467,5 @@ export async function galleryAction(request: Request, viewer: GalleryViewer) {
     default:
       return fail(400);
   }
-  return { ok: true as const };
+  return { ok: true };
 }

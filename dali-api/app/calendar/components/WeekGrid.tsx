@@ -22,6 +22,8 @@ import { isTrackedMeeting, STOP_TRACKING_DESCRIPTION, STOP_TRACKING_LABEL } from
 import { AddMeetingWhiteboardButton } from "~/calendar/components/AddMeetingWhiteboardModal";
 import { TrackEventButton } from "~/calendar/components/TrackEventButton";
 import { IssueIcon } from "~/calendar/components/IssueIcon";
+import { BookingPopoverInfo } from "~/calendar/components/BookingPopoverInfo";
+import { LinkArtIcon } from "~/components/LinkArt";
 import { RSVP_STATUS_FROM_RESPONSE } from "~/calendar/lib/optimistic-layer";
 import type {
   EventBlock, EventAttendeeDTO, EventLinkDTO, EventRsvpTarget, RsvpStatus, WhDay,
@@ -66,7 +68,7 @@ export function useNow(intervalMs = 60_000): Date | null {
 const RSVP_CHOICES = [
   { response: "accepted", status: "Accepted", label: "Going", icon: Check },
   { response: "tentative", status: "Tentative", label: "Maybe", icon: HelpCircle },
-  { response: "declined", status: "Declined", label: "Can't go", icon: X },
+  { response: "declined", status: "Declined", label: "Can't make it", icon: X },
 ] as const satisfies readonly {
   response: RsvpResponse;
   status: RsvpStatus;
@@ -148,7 +150,7 @@ export function EventGuestList({ attendees }: { attendees: EventAttendeeDTO[] })
 }
 
 /**
- * Going / Maybe / Can't go. Both routes end at Google: a Google event is
+ * Going / Maybe / Can't make it. Both routes end at Google: a Google event is
  * patched on the viewer's own copy through the calendar action, and a DALI
  * meeting goes through its invite endpoint, which pushes the answer on with
  * the organizer's link. Either way the next read shows what Google holds.
@@ -291,7 +293,7 @@ export function EventRsvpControl({
         <p className="mt-1.5 text-[12px] text-os-grey">You haven&rsquo;t replied yet.</p>
       )}
       {(error ?? fetcher.data?.error) && (
-        <p className="mt-1.5 text-[12px] text-red-600">{error ?? fetcher.data?.error}</p>
+        <p className="mt-1.5 text-[12px] text-os-red">{error ?? fetcher.data?.error}</p>
       )}
       {showPropose && (
         <button
@@ -586,7 +588,7 @@ export function CalendarEventDetailPopover({
 /** Actions in the event detail popover. A bare outline reads as text rather
  *  than a control on the popover's raised dark surface, so these carry a filled
  *  ground of their own in both themes. */
-const popoverActionBtn =
+export const popoverActionBtn =
   "inline-flex items-center gap-1.5 rounded-full border border-os-container bg-os-well px-3 py-1.5 text-[13px] font-medium text-foreground transition-colors hover:border-os-container-hi";
 
 // Per-meeting controls in the event detail popover: log the meeting on your own
@@ -620,7 +622,7 @@ export function MeetingDetailToggles({ meeting }: { meeting: NonNullable<EventBl
         label="Add to timesheet"
       />
       {timesheetFetcher.data?.error && (
-        <p className="text-[12px] text-red-600">{timesheetFetcher.data.error}</p>
+        <p className="text-[12px] text-os-red">{timesheetFetcher.data.error}</p>
       )}
     </div>
   );
@@ -1069,6 +1071,13 @@ export function WeekGridEvent({
             {e.issue && (
               <IssueIcon className="mt-px" />
             )}
+            {e.meeting?.bookings?.[0] && (
+              <LinkArtIcon
+                linkId={e.meeting.bookings[0].linkId}
+                artSalt={e.meeting.bookings[0].artSalt}
+                size={12}
+              />
+            )}
             <span className="truncate block">{e.label}</span>
           </span>
         )}
@@ -1111,6 +1120,7 @@ export function WeekGridEvent({
           onClose={() => setDetailOpen(false)}
           footer={
             <>
+              <BookingPopoverInfo bookings={e.meeting?.bookings} />
               {e.meeting && (
                 <div
                   className="mt-3.5 border-t border-os-container pt-3"
@@ -1275,6 +1285,7 @@ export function WeekGrid({
   stickyHeader = false,
   allDayByDay,
   clickDurationHours,
+  fitWidth = false,
 }: {
   days: { dayOfWeek: number; num: number; dateUtc: Date }[];
   eventsByDay: Record<number, EventBlock[]>;
@@ -1321,6 +1332,8 @@ export function WeekGrid({
   // Optional all-day events band. Keyed by day-column index (matching
   // eventsByDay). Only rendered when at least one day has events.
   allDayByDay?: Record<number, AllDayBlock[]>;
+  // Shrink to the container instead of holding the 640px minimum, for grids set inside a form column.
+  fitWidth?: boolean;
 }) {
   // Current time, in this timezone, for the today-highlight + now-line. Both are
   // skipped until `now` is set (post-mount) and when no timezone is provided.
@@ -1584,7 +1597,7 @@ export function WeekGrid({
     Object.values(allDayByDay).some((blocks) => blocks.length > 0);
 
   return (
-    <div className={`relative min-w-[640px] ${fillAndScroll ? "md:flex md:flex-col md:flex-1 md:min-h-0" : ""}`}>
+    <div className={`relative ${fitWidth ? "min-w-0" : "min-w-[640px]"} ${fillAndScroll ? "md:flex md:flex-col md:flex-1 md:min-h-0" : ""}`}>
     {/* Weekday header. Its own row above the grid (and above the all-day band,
         which is what puts the band under the dates the way Google's week view
         reads). Sitting outside the scroll container is also what keeps it in
@@ -1697,7 +1710,7 @@ export function WeekGrid({
                     type="button"
                     onClick={block.onClick}
                     className={cn(
-                      "w-full text-left truncate rounded px-1.5 py-0.5 text-[11px] font-medium leading-tight",
+                      "w-full text-left truncate rounded-[3px] px-1.5 py-0.5 text-[11px] font-medium leading-tight",
                       block.onClick ? "cursor-pointer" : "cursor-default",
                       outlined
                         ? cn("border bg-transparent text-foreground", !hasColor && "border-border")
@@ -1982,7 +1995,7 @@ export function SelectionPopoverPortal({
       // cardRef — picking a role, a date or a time counted as an outside click
       // and closed the whole form. Anything in a floating layer belongs to the
       // card; one shared predicate so this list can't drift from the one
-      // AnchoredPopover uses.
+      // AnchoredCard uses.
       if (isInFloatingLayer(target)) return;
       onDismiss();
     };

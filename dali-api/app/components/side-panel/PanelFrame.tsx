@@ -1,44 +1,120 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
-import { Maximize2, X } from "lucide-react";
-import { IconButton } from "~/components/ui/IconButton";
+import { ChevronsRight, Maximize2 } from "lucide-react";
+import { isInFloatingLayer, Tooltip } from "~/components/ui/floating";
+import { OverflowMenu } from "~/components/shell/OverflowMenu";
+import { PageBarSlotProvider, usePageBarTargetSetters } from "~/components/shell/page-bar-slot";
 import { cn } from "~/lib/cn";
 import { sidePanelHref, type SidePanel } from "~/lib/side-panel";
 
-const WIDTH_KEY = "dali:side-panel:width";
-const DEFAULT_WIDTH = 520;
+export const SIDE_PANEL_WIDTH_VAR = "--side-panel-w";
+const SHARE_KEY = "dali:side-panel:share";
+const PRE_MEASURE_WIDTH = 520;
 const MIN_WIDTH = 360;
+const MIN_PAGE_WIDTH = 480;
+const DEFAULT_SHARE = 0.45;
+const MAX_SHARE = 0.6;
 
 export function clampPanelWidth(width: number, viewport: number): number {
-  return Math.round(Math.max(MIN_WIDTH, Math.min(width, viewport * 0.6)));
+  return Math.round(Math.max(MIN_WIDTH, Math.min(width, viewport * MAX_SHARE)));
 }
 
-function readWidth(): number {
+/** The width before anyone drags: a share of the window that leaves the page a usable column beside it. */
+export function defaultPanelWidth(viewport: number, rowWidth: number): number {
+  return clampPanelWidth(Math.min(viewport * DEFAULT_SHARE, rowWidth - MIN_PAGE_WIDTH), viewport);
+}
+
+export function parsePanelShare(saved: string | null): number | null {
+  const share = Number(saved);
+  return saved && Number.isFinite(share) && share > 0 && share <= 1 ? share : null;
+}
+
+function readShare(): number | null {
   try {
-    const saved = Number(window.localStorage.getItem(WIDTH_KEY));
-    return Number.isFinite(saved) && saved > 0 ? saved : DEFAULT_WIDTH;
+    return parsePanelShare(window.localStorage.getItem(SHARE_KEY));
   } catch {
-    return DEFAULT_WIDTH;
+    return null;
   }
 }
 
-export function PanelFrame({
+function editingElement(el: Element | null): HTMLElement | null {
+  if (!(el instanceof HTMLElement)) return null;
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return el;
+  return el.closest<HTMLElement>('[contenteditable=""], [contenteditable="true"]');
+}
+
+const HEADER_BUTTON =
+  "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-os-grey transition-colors hover:bg-os-hover hover:text-foreground";
+
+export function PanelFrame(props: {
+  panel: SidePanel;
+  title: string;
+  icon?: string | null;
+  onClose: () => void;
+  children: ReactNode;
+  footer?: ReactNode;
+}) {
+  return (
+    <PageBarSlotProvider>
+      <PanelFrameInner {...props} />
+    </PageBarSlotProvider>
+  );
+}
+
+function PanelFrameInner({
   panel,
   title,
+  icon = null,
   onClose,
   children,
+  footer,
 }: {
   panel: SidePanel;
   title: string;
+  icon?: string | null;
   onClose: () => void;
   children: ReactNode;
+  footer?: ReactNode;
 }) {
-  const [width, setWidth] = useState(DEFAULT_WIDTH);
+  const { actionsRef } = usePageBarTargetSetters();
+  const fullPage = sidePanelHref(panel);
+  const [width, setWidth] = useState(PRE_MEASURE_WIDTH);
+  const asideRef = useRef<HTMLElement>(null);
   const dragRef = useRef<{ startX: number; startW: number } | null>(null);
 
   useEffect(() => {
-    setWidth(clampPanelWidth(readWidth(), window.innerWidth));
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented || isInFloatingLayer(document.activeElement)) return;
+      const editing = editingElement(document.activeElement);
+      if (editing) {
+        editing.blur();
+        return;
+      }
+      onClose();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [onClose]);
+
+  useLayoutEffect(() => {
+    const fit = () => {
+      const viewport = window.innerWidth;
+      const share = readShare();
+      const rowWidth = asideRef.current?.parentElement?.clientWidth ?? viewport;
+      setWidth(share ? clampPanelWidth(share * viewport, viewport) : defaultPanelWidth(viewport, rowWidth));
+    };
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
   }, []);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    root.style.setProperty(SIDE_PANEL_WIDTH_VAR, `${width}px`);
+    return () => {
+      root.style.removeProperty(SIDE_PANEL_WIDTH_VAR);
+    };
+  }, [width]);
 
   const onPointerDown = (e: React.PointerEvent) => {
     dragRef.current = { startX: e.clientX, startW: width };
@@ -53,7 +129,7 @@ export function PanelFrame({
     if (!dragRef.current) return;
     dragRef.current = null;
     try {
-      window.localStorage.setItem(WIDTH_KEY, String(width));
+      window.localStorage.setItem(SHARE_KEY, String(width / window.innerWidth));
     } catch {
       // the width just won't be remembered
     }
@@ -61,11 +137,12 @@ export function PanelFrame({
 
   return (
     <aside
+      ref={asideRef}
       aria-label={title || "Side panel"}
       style={{ "--side-panel-w": `${width}px` } as React.CSSProperties}
       className={cn(
         "fixed inset-0 z-40 flex flex-col bg-os-bg",
-        "md:sticky md:inset-auto md:top-0 md:z-auto md:h-dvh md:w-[var(--side-panel-w)] md:shrink-0 md:border-l md:border-border",
+        "md:sticky md:inset-auto md:top-[var(--os-shell-header-h,0px)] md:z-auto md:h-[calc(100dvh-var(--os-shell-header-h,0px))] md:w-[var(--side-panel-w)] md:shrink-0 md:border-l md:border-border md:shadow-[-8px_0_24px_var(--color-os-hover)]",
       )}
     >
       <div
@@ -77,19 +154,37 @@ export function PanelFrame({
         onPointerUp={onPointerUp}
         className="absolute inset-y-0 -left-1 z-10 hidden w-2 cursor-col-resize md:block"
       />
-      <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-3">
-        <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">{title}</span>
-        <Link
-          to={sidePanelHref(panel)}
-          aria-label="Open as page"
-          title="Open as page"
-          className="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted/50 hover:text-foreground"
+      <div className="flex h-11 shrink-0 items-center gap-1 px-2">
+        <Tooltip
+          content={
+            <>
+              Close <span className="ml-1 opacity-70">Esc</span>
+            </>
+          }
         >
-          <Maximize2 className="h-4 w-4" />
-        </Link>
-        <IconButton label="Close panel" icon={X} onClick={onClose} />
+          <button type="button" aria-label="Close panel" onClick={onClose} className={HEADER_BUTTON}>
+            <ChevronsRight className="h-[18px] w-[18px]" aria-hidden />
+          </button>
+        </Tooltip>
+        {fullPage && (
+          <Tooltip content="Open full page">
+            <Link to={fullPage} aria-label="Open full page" className={HEADER_BUTTON}>
+              <Maximize2 className="h-4 w-4" aria-hidden />
+            </Link>
+          </Tooltip>
+        )}
+        {(icon || title) && (
+          <span className="ml-1 flex min-w-0 items-center gap-1.5 text-[13px] text-os-grey">
+            {icon && <span aria-hidden className="shrink-0">{icon}</span>}
+            <span className="truncate">{title}</span>
+          </span>
+        )}
+        <div className="flex-1" />
+        <div ref={actionsRef} className="flex items-center gap-1 empty:hidden" />
+        <OverflowMenu />
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">{children}</div>
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pb-4">{children}</div>
+      {footer && <div className="shrink-0 px-4">{footer}</div>}
     </aside>
   );
 }

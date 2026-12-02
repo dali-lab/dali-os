@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
-vi.mock("~/lib/db");
+vi.mock("~/lib/db.server");
+vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("~/lib/roles", async (orig) => {
   const real = await orig<typeof import("~/lib/roles")>();
   return { ...real, isCore: vi.fn(), isLabMentor: vi.fn() };
@@ -47,8 +48,9 @@ vi.mock("~/mcp/registry", () => {
   return { McpError, McpForbiddenError, McpNotFoundError, McpInvalidError, requireForAction, REGISTRY_TOOLS: [], findRegistryTool: () => undefined, registryToolDefs: () => [] };
 });
 
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { isCore, isLabMentor } from "~/lib/roles";
+import { logAuditEvent } from "~/lib/audit";
 
 import {
   runListMentorNotes,
@@ -111,7 +113,6 @@ const BASE_NOTE = {
   termId: "term-1",
   domainId: "dom-1",
   weekOf: new Date("2026-08-04"),
-  contentJson: {},
   vibe: null,
   updatedAt: new Date("2026-08-04"),
   mentor: { id: ME, firstName: "Alice", lastName: "Mentor" },
@@ -211,6 +212,36 @@ describe("list_mentor_notes", () => {
       domain: { displayName: "Fullstack" },
     });
   });
+
+  it("orders on (weekOf, id) desc, never updatedAt, and walks pages with the cursor", async () => {
+    const note = (id: string, weekOf: string) => ({ ...BASE_NOTE, id, weekOf: new Date(weekOf) });
+    mockPrisma.mentorNote.findMany.mockResolvedValueOnce([
+      note("n3", "2026-08-11"),
+      note("n2", "2026-08-04"),
+      note("n1", "2026-08-04"),
+    ]);
+    const first = (await runListMentorNotes(ME, { limit: 2 })) as any;
+    expect(mockPrisma.mentorNote.findMany.mock.calls[0][0].orderBy).toEqual([
+      { weekOf: "desc" },
+      { id: "desc" },
+    ]);
+    expect(first.notes.map((n: any) => n.id)).toEqual(["n3", "n2"]);
+    expect(first.page.hasMore).toBe(true);
+
+    mockPrisma.mentorNote.findMany.mockResolvedValueOnce([note("n1", "2026-08-04")]);
+    const second = (await runListMentorNotes(ME, { limit: 2, cursor: first.page.nextCursor })) as any;
+    const where = mockPrisma.mentorNote.findMany.mock.calls[1][0].where.AND[2];
+    expect(JSON.stringify(where)).toContain("n2");
+    expect(mockPrisma.mentorNote.findMany.mock.calls[1][0].take).toBe(3);
+    expect(second.notes.map((n: any) => n.id)).toEqual(["n1"]);
+    expect(second.page).toMatchObject({ hasMore: false, nextCursor: null });
+  });
+
+  it("no longer caps silently at 200", async () => {
+    mockPrisma.mentorNote.findMany.mockResolvedValue([]);
+    await runListMentorNotes(ME, { limit: 200 });
+    expect(mockPrisma.mentorNote.findMany.mock.calls[0][0].take).toBe(201);
+  });
 });
 
 // ─── get_mentor_note happy path ───────────────────────────────────────────────
@@ -256,12 +287,11 @@ describe("get_mentor_note", () => {
     await expect(runGetMentorNote(ME, { id: "nope" })).rejects.toMatchObject({ status: 404 });
   });
 
-  it("reads the body from the page's room, not contentJson, once the note has a page", async () => {
+  it("reads the body from the page's room", async () => {
     const roomBlocks = [{ type: "paragraph", content: "from the room" }];
     mockPrisma.mentorNote.findUnique.mockResolvedValue({
       ...BASE_NOTE,
       pageId: "page-1",
-      contentJson: [{ type: "paragraph", content: "stale" }],
     });
     vi.mocked(getPageAccess).mockResolvedValue({ canView: true, canEdit: false, canComment: false });
     vi.mocked(readDocAsBlocks).mockResolvedValue(roomBlocks as never);
@@ -272,14 +302,14 @@ describe("get_mentor_note", () => {
     expect(out.contentJson).toEqual(roomBlocks);
   });
 
-  it("falls back to contentJson while the note has no page", async () => {
-    const blocks = [{ type: "paragraph", content: "column" }];
-    mockPrisma.mentorNote.findUnique.mockResolvedValue({ ...BASE_NOTE, pageId: null, contentJson: blocks });
+  it("reads an empty body while the note has no page, never selecting contentJson", async () => {
+    mockPrisma.mentorNote.findUnique.mockResolvedValue({ ...BASE_NOTE, pageId: null });
 
     const out = (await runGetMentorNote(ME, { id: NOTE_ID })) as Record<string, unknown>;
 
     expect(readDocAsBlocks).not.toHaveBeenCalled();
-    expect(out.contentJson).toEqual(blocks);
+    expect(out.contentJson).toEqual([]);
+    expect(mockPrisma.mentorNote.findUnique.mock.calls[0][0].select).not.toHaveProperty("contentJson");
   });
 
   it("forbids a caller the note's page does not admit", async () => {
@@ -315,6 +345,34 @@ describe("list_mentorship_pairs", () => {
     expect(out.pairs).toHaveLength(1);
     expect(out.pairs[0]).toMatchObject({ id: PAIR_ID, mentor: { id: ME } });
   });
+
+  it("orders on (termId, id) and walks pages with the cursor instead of a silent 500 cap", async () => {
+    const pair = (id: string, termId: string) => ({
+      id,
+      projectId: "proj-1",
+      termId,
+      domainId: "dom-1",
+      mentor: { id: ME, firstName: "Alice", lastName: "Mentor" },
+      mentee: { id: MENTEE, firstName: "Bob", lastName: "Mentee" },
+    });
+    mockPrisma.mentorshipPair.findMany.mockResolvedValueOnce([
+      pair("p1", "t1"),
+      pair("p2", "t1"),
+      pair("p3", "t2"),
+    ]);
+    const first = (await runListMentorshipPairs(ME, { limit: 2 })) as any;
+    const call = mockPrisma.mentorshipPair.findMany.mock.calls[0][0];
+    expect(call.orderBy).toEqual([{ termId: "asc" }, { id: "asc" }]);
+    expect(call.take).toBe(3);
+    expect(first.pairs.map((p: any) => p.id)).toEqual(["p1", "p2"]);
+    expect(first.page.hasMore).toBe(true);
+
+    mockPrisma.mentorshipPair.findMany.mockResolvedValueOnce([pair("p3", "t2")]);
+    const second = (await runListMentorshipPairs(ME, { limit: 2, cursor: first.page.nextCursor })) as any;
+    expect(JSON.stringify(mockPrisma.mentorshipPair.findMany.mock.calls[1][0].where.AND[2])).toContain("p2");
+    expect(second.pairs.map((p: any) => p.id)).toEqual(["p3"]);
+    expect(second.page).toMatchObject({ hasMore: false, nextCursor: null });
+  });
 });
 
 // ─── manage_mentor_note ───────────────────────────────────────────────────────
@@ -347,15 +405,18 @@ describe("manage_mentor_note", () => {
       weekOf: "2026-08-04",
     });
     expect(out).toMatchObject({ id: "note-new", created: true });
-    expect(mockPrisma.mentorNote.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({ contentJson: { blocks: [] } }),
-      }),
+    const call = mockPrisma.mentorNote.create.mock.calls[0][0];
+    expect(call.data).not.toHaveProperty("contentJson");
+    expect(call.select).not.toHaveProperty("contentJson");
+    expect(ensureMentorNotePage).toHaveBeenCalledWith(
+      { id: "note-new", mentorId: ME },
+      ME,
+      { seed: { blocks: [] } },
     );
   });
 
   it("upsert gives a newly created note its notebook tab, as the caller", async () => {
-    const created = { id: "note-new", mentorId: ME, pageId: null, contentJson: { blocks: [] } };
+    const created = { id: "note-new", mentorId: ME, pageId: null };
     mockPrisma.mentorNote.findUnique.mockResolvedValue(null);
     mockPrisma.mentorNoteTemplate.findFirst.mockResolvedValue(null);
     mockPrisma.mentorNote.create.mockResolvedValue(created);
@@ -369,7 +430,7 @@ describe("manage_mentor_note", () => {
       weekOf: "2026-08-04",
     });
 
-    expect(ensureMentorNotePage).toHaveBeenCalledWith(created, ME);
+    expect(ensureMentorNotePage).toHaveBeenCalledWith(created, ME, { seed: undefined });
   });
 
   it("upsert of an existing note creates no second tab", async () => {
@@ -499,10 +560,44 @@ describe("manage_mentorship_pair", () => {
   it("Core can delete an existing pair", async () => {
     vi.mocked(isCore).mockResolvedValue(true);
     mockPrisma.mentorshipPair.findUnique.mockResolvedValue({ id: PAIR_ID });
-    mockPrisma.mentorshipPair.delete.mockResolvedValue({});
+    mockPrisma.mentorshipPair.deleteMany.mockResolvedValue({ count: 1 });
 
     const out = await runManageMentorshipPair(ME, { action: "delete", id: PAIR_ID });
     expect(out).toMatchObject({ ok: true });
+  });
+
+  it("create writes a mentorship.pair.create audit event with the request", async () => {
+    vi.mocked(isCore).mockResolvedValue(true);
+    mockPrisma.mentorshipPair.findMany.mockResolvedValue([]);
+    mockPrisma.mentorshipPair.create.mockResolvedValue({ id: PAIR_ID });
+    const request = new Request("http://localhost/mcp");
+    await runManageMentorshipPair(
+      ME,
+      { action: "create", menteeUserId: MENTEE, mentorUserId: ME, projectId: "p", termId: "t", domainId: "d" },
+      { request },
+    );
+    expect(logAuditEvent).toHaveBeenCalledWith({
+      action: "mentorship.pair.create",
+      userId: ME,
+      targetId: PAIR_ID,
+      metadata: { menteeUserId: MENTEE, mentorUserId: ME, projectId: "p", termId: "t", domainId: "d" },
+      request,
+    });
+  });
+
+  it("delete writes a mentorship.pair.delete audit event", async () => {
+    vi.mocked(isCore).mockResolvedValue(true);
+    mockPrisma.mentorshipPair.findUnique.mockResolvedValue({ id: PAIR_ID });
+    mockPrisma.mentorshipPair.deleteMany.mockResolvedValue({ count: 1 });
+    await runManageMentorshipPair(ME, { action: "delete", id: PAIR_ID });
+    expect(logAuditEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "mentorship.pair.delete",
+        userId: ME,
+        targetId: PAIR_ID,
+        metadata: { ids: [PAIR_ID], deleted: 1 },
+      }),
+    );
   });
 
   it("delete 404s on missing pair", async () => {
@@ -559,7 +654,7 @@ describe("manage_mentor_note_template", () => {
     });
 
     expect(out).toMatchObject({ id: TEMPLATE_ID });
-    expect(markdownToBlocks).toHaveBeenCalledWith("# Weekly check-in");
+    expect(markdownToBlocks).toHaveBeenCalledWith("# Weekly check-in", { inlineRefs: true });
     expect(replaceCollabDocContent).toHaveBeenCalledWith(
       `mentorNoteTemplate:${TEMPLATE_ID}:body`,
       [{ type: "paragraph" }],
@@ -572,6 +667,34 @@ describe("manage_mentor_note_template", () => {
         data: expect.objectContaining({ contentJson: [{ type: "paragraph" }] }),
       }),
     );
+  });
+
+  it("create with an inline image moves it to its own block and returns the warning", async () => {
+    vi.mocked(isCore).mockResolvedValue(true);
+    mockPrisma.$transaction.mockImplementation(async (fn: (tx: unknown) => Promise<unknown>) =>
+      fn({
+        mentorNoteTemplate: {
+          updateMany: vi.fn().mockResolvedValue({}),
+          create: vi.fn().mockResolvedValue({ id: TEMPLATE_ID }),
+        },
+      }),
+    );
+    mockPrisma.mentorNoteTemplate.update.mockResolvedValue({});
+
+    const out = await runManageMentorNoteTemplate(ME, {
+      action: "create",
+      name: "Week Template",
+      content: "See ![q](/api/upload/raw?key=uploads/q.png) now",
+    });
+
+    expect(markdownToBlocks).toHaveBeenCalledWith(
+      "See  now\n\n![q](/api/upload/raw?key=uploads/q.png)",
+      { inlineRefs: true },
+    );
+    expect(out).toEqual({
+      id: TEMPLATE_ID,
+      warnings: ['Image "q" was inside a paragraph and was moved to its own block after it'],
+    });
   });
 
   it("Core can set isDefault on create (clears others in tx)", async () => {

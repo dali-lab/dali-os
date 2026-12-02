@@ -13,7 +13,7 @@ import type { UseMeetingRecording } from "./meeting-recorder/use-meeting-recordi
 
 /**
  * The top-bar Record/status button, and the one modal the Recording rail
- * keeps — the start sheet (specs/meeting-recording-rail.md). The rail
+ * keeps — the start sheet (specs/archive/meeting-recording-rail.md). The rail
  * itself renders in DocumentEditor's `rail` slot, built by the route from
  * the same `rec` this component mirrors; this component owns only the
  * trigger and, on a narrow canvas while live, a small Popover with the
@@ -53,6 +53,12 @@ export function MeetingRecorder({
 
   const triggerLabel = recorderTriggerLabel(rec, live, processing?.pillLabel ?? null);
 
+  // Settled states (Enhanced / Transcript / Show recording) are status entry
+  // points, not calls to action: they wear the bordered edit button with a
+  // full-ink label, which stays readable on any mode accent. Record, live and
+  // processing keep the primary fill.
+  const settled = !live && !processing && rec.phase !== "idle";
+
   const button = (
     <button
       type="button"
@@ -61,7 +67,7 @@ export function MeetingRecorder({
       aria-pressed={rec.phase !== "idle" ? rec.open : undefined}
       data-recording={live || undefined}
       className={cn(
-        actionBtnPrimary,
+        settled ? "os-edit-btn os-edit-btn--strong h-8" : actionBtnPrimary,
         live && "border-os-accent bg-os-accent text-navy-deep hover:border-accent-coral-light hover:bg-accent-coral-light",
       )}
     >
@@ -77,6 +83,8 @@ export function MeetingRecorder({
         <Popover trigger={button} ariaLabel="Recording">
           <LivePopoverBody rec={rec} />
         </Popover>
+      ) : settled ? (
+        button
       ) : (
         <Tooltip content={status ?? triggerLabel}>{button}</Tooltip>
       )}

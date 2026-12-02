@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
-vi.mock("~/lib/db");
+vi.mock("~/lib/db.server");
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
@@ -23,7 +23,7 @@ vi.mock("~/hiring/lib/domain-added-notice", () => ({
   countDomainAddedRecipients: vi.fn(),
 }));
 
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { logAuditEvent } from "~/lib/audit";
 import { isAdmin, isCycleAdmin } from "~/lib/roles";
@@ -34,7 +34,8 @@ import { saveCycleTimeline } from "~/hiring/lib/cycle-timeline.server";
 import { sendDomainAddedNotice } from "~/hiring/lib/domain-added-notice";
 import { STANDARD_TIMELINE, defaultTimeline } from "~/hiring/lib/cycle-timeline";
 import { defaultTimelineFor } from "~/hiring/lib/applicant-groups";
-import { action, DECISION_SLICES } from "~/hiring/routes/lead.cycle.$id";
+import { action } from "~/hiring/routes/lead.cycle.$id";
+import { DECISION_SLICES } from "~/hiring/lib/decision-slices";
 
 const HIRING_LEAD_ID = "hiring-lead-1";
 const CYCLE_ID = "cycle-1";
@@ -56,6 +57,7 @@ beforeEach(() => {
   mockPrisma.applicationReview = { count: vi.fn() };
   mockPrisma.domainApplicationCycle = {
     upsert: vi.fn().mockResolvedValue({}),
+    update: vi.fn().mockResolvedValue({}),
     findUnique: vi.fn().mockResolvedValue(null),
   };
   // The action reads the cycle's applicant group before dispatching intents.
@@ -113,17 +115,31 @@ describe("lead.cycle.$id action — hiring lead overrides", () => {
   });
 
   describe("hl-set-domain-rubric", () => {
-    it("upserts rubric when no reviews are assigned", async () => {
+    it("updates the domain's link when no reviews are assigned", async () => {
       mockPrisma.applicationReview.count.mockResolvedValue(0);
       mockPrisma.rubricVersion.findUnique.mockResolvedValue({ id: RV_ID });
+      mockPrisma.domainApplicationCycle.findUnique.mockResolvedValue({ rubricVersionId: null });
 
       await callAction({ intent: "hl-set-domain-rubric", domainId: DOMAIN_ID, rubricVersionId: RV_ID });
 
-      expect(mockPrisma.domainApplicationCycle.upsert).toHaveBeenCalledWith({
+      expect(mockPrisma.domainApplicationCycle.update).toHaveBeenCalledWith({
         where: { domainId_applicationCycleId: { domainId: DOMAIN_ID, applicationCycleId: CYCLE_ID } },
-        update: { rubricVersionId: RV_ID },
-        create: { domainId: DOMAIN_ID, applicationCycleId: CYCLE_ID, rubricVersionId: RV_ID },
+        data: { rubricVersionId: RV_ID },
       });
+    });
+
+    it("returns 409 and creates no link for a domain that isn't in the cycle", async () => {
+      mockPrisma.applicationReview.count.mockResolvedValue(0);
+      mockPrisma.rubricVersion.findUnique.mockResolvedValue({ id: RV_ID });
+      mockPrisma.domainApplicationCycle.findUnique.mockResolvedValue(null);
+
+      const res = (await callAction({ intent: "hl-set-domain-rubric", domainId: DOMAIN_ID, rubricVersionId: RV_ID })) as Response;
+
+      expect(res.status).toBe(409);
+      expect(await res.json()).toEqual({ error: "This domain isn't part of this cycle" });
+      expect(mockPrisma.domainApplicationCycle.upsert).not.toHaveBeenCalled();
+      expect(mockPrisma.domainApplicationCycle.update).not.toHaveBeenCalled();
+      expect(logAuditEvent).not.toHaveBeenCalled();
     });
 
     it("logs the rubric change with the version before and after", async () => {
@@ -907,6 +923,52 @@ describe("lead.cycle.$id action — save-term-dates (one Save for the card)", ()
     const datas = mockPrisma.applicationCycle.update.mock.calls.map((c: any) => c[0].data);
     expect(datas).toEqual([{ termId: "term-26f" }]);
   });
+
+  function respondByWrites() {
+    return mockPrisma.applicationCycle.update.mock.calls
+      .map((c: any) => c[0].data)
+      .filter((d: any) => "offerRespondBy" in d || "waitlistRespondBy" in d);
+  }
+
+  it("saves both respond-by dates as 11:59 PM Eastern on the chosen day", async () => {
+    mockPrisma.applicationCycle.findUniqueOrThrow = vi.fn().mockResolvedValue(before("UnderReview"));
+    await callAction({
+      intent: "save-term-dates",
+      termId: "term-26f",
+      openDate: "2026-10-05",
+      closeDate: "2026-10-18",
+      offerRespondBy: "2026-11-06",
+      waitlistRespondBy: "2027-01-15",
+    });
+    expect(respondByWrites()).toEqual([
+      {
+        // EST on both days (DST ended Nov 1).
+        offerRespondBy: new Date("2026-11-07T04:59:59.000Z"),
+        waitlistRespondBy: new Date("2027-01-16T04:59:59.000Z"),
+      },
+    ]);
+  });
+
+  it("clears a respond-by date posted empty", async () => {
+    mockPrisma.applicationCycle.findUniqueOrThrow = vi.fn().mockResolvedValue(before("UnderReview"));
+    await callAction({
+      intent: "save-term-dates",
+      termId: "term-26f",
+      openDate: "2026-10-05",
+      closeDate: "2026-10-18",
+      offerRespondBy: "",
+      waitlistRespondBy: "2027-01-15",
+    });
+    expect(respondByWrites()).toEqual([
+      { offerRespondBy: null, waitlistRespondBy: new Date("2027-01-16T04:59:59.000Z") },
+    ]);
+  });
+
+  it("leaves the respond-by dates alone when the card didn't render them", async () => {
+    mockPrisma.applicationCycle.findUniqueOrThrow = vi.fn().mockResolvedValue(before("UnderReview"));
+    await callAction({ intent: "save-term-dates", termId: "term-26f", openDate: "2026-10-05", closeDate: "2026-10-18" });
+    expect(respondByWrites()).toEqual([]);
+  });
 });
 
 // The picker posts a JSON array alongside the term and dates, so one Save
@@ -920,6 +982,8 @@ describe("lead.cycle.$id action — save-term-dates start terms", () => {
     originalCloseDate: null,
     statusUpdates: [{ newStatus: status }],
   });
+
+  const HIRES_EXCLUDED = { none: { decisions: { some: { type: "Accepted", stage: "Released" } } } };
 
   function startTermWrites() {
     return mockPrisma.applicationCycle.update.mock.calls
@@ -1014,6 +1078,41 @@ describe("lead.cycle.$id action — save-term-dates start terms", () => {
         applicationCycleId: CYCLE_ID,
         startTermId: { not: null },
         NOT: { startTermId: { in: ["t-26f"] } },
+        domainApplications: HIRES_EXCLUDED,
+      },
+      data: { startTermId: null },
+    });
+  });
+
+  it("clears picks a lead removed from the offered terms, leaving hires alone", async () => {
+    await callAction({
+      intent: "save-term-dates",
+      termId: "t-26s",
+      startTermIds: JSON.stringify(["t-26f"]),
+    });
+    expect(startTermWrites()).toEqual([{ startTermIds: ["t-26f"] }]);
+    expect(mockPrisma.application.updateMany).toHaveBeenCalledWith({
+      where: {
+        applicationCycleId: CYCLE_ID,
+        startTermId: { not: null },
+        NOT: { startTermId: { in: ["t-26f"] } },
+        domainApplications: HIRES_EXCLUDED,
+      },
+      data: { startTermId: null },
+    });
+  });
+
+  it("clears every unhired pick when a lead empties the offered terms", async () => {
+    await callAction({
+      intent: "save-term-dates",
+      termId: "t-26s",
+      startTermIds: JSON.stringify([]),
+    });
+    expect(mockPrisma.application.updateMany).toHaveBeenCalledWith({
+      where: {
+        applicationCycleId: CYCLE_ID,
+        startTermId: { not: null },
+        domainApplications: HIRES_EXCLUDED,
       },
       data: { startTermId: null },
     });

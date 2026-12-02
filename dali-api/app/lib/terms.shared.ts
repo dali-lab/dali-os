@@ -30,7 +30,7 @@ export type TermOption = { id: string; code: string; isCurrent?: boolean };
  * rather than jumping the current term: a future cycle that exists in the DB
  * shouldn't outrank the term you're actually in.
  *
- * The current term is labelled `26S · current` so a glance at the dropdown (or
+ * The current term is labelled `26S (current)` so a glance at the dropdown (or
  * the trigger, when it's the selection) shows which term "now" is.
  *
  * - `includeAll` (default true): show the "All terms" row. Mandatory single-term
@@ -48,7 +48,7 @@ export function termFilterOrder(
   return [
     ...(includeUpcoming ? [{ value: UPCOMING, label: "Current & upcoming" }] : []),
     ...(includeAll ? [{ value: ALL_TERMS, label: "All terms" }] : []),
-    ...(current ? [{ value: current.id, label: `${current.code} · current` }] : []),
+    ...(current ? [{ value: current.id, label: `${current.code} (current)` }] : []),
     ...terms
       .filter((t) => t.id !== current?.id)
       .map((t) => ({ value: t.id, label: t.code })),
@@ -120,20 +120,6 @@ export function daliTermCodeFromDartmouth(oracle: string): string {
   const [, yy, month] = match;
   const season = DARTMOUTH_MONTH_SEASON[month];
   return season ? `${yy}${season}` : "";
-}
-
-// A "term week" is a fixed 7-day block anchored on the term's start date — the
-// start date itself falls in Week 1 (NOT Monday-aligned, unlike the mentorship
-// ISO-week grid). The home hero labels these blocks "Week N"; the project board
-// labels the very same blocks "Sprint N". Both call this so the numbering — and
-// its 1-indexing — is defined once. Callers that also need to position a block
-// (its first day) derive the 0-based offset as `termWeekNumber(...) - 1`.
-// Inputs are UTC-midnight day timestamps (e.g. localTodayUtcDay(), or Date.UTC
-// of a resolved Y-M-D); both must share that convention or the block edges skew.
-const TERM_WEEK_MS = 7 * 86_400_000;
-
-export function termWeekNumber(dayUtcMs: number, termStartUtcMs: number): number {
-  return Math.floor((dayUtcMs - termStartUtcMs) / TERM_WEEK_MS) + 1;
 }
 
 // The Dartmouth break/interim leading INTO a term of the given season — how the

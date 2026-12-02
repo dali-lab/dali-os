@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
+import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEventHandler, type ReactNode } from 'react'
 import { useLocation, useNavigate, useNavigationType } from 'react-router'
 import {
   DndContext,
@@ -16,17 +16,24 @@ import { desktopVersion } from '~/lib/desktop'
 import { readTabStripCookie, tabsPreferred, writeTabStripCookie } from '~/lib/desktop-tabs-pref'
 import {
   getTabsSnapshot,
+  markTabStripMounted,
   startTabs,
   tabsActive,
   subscribeTabs,
   tabActions,
 } from '~/lib/desktop-tabs-store'
 import type { DesktopTab, DesktopTabsState } from '~/lib/desktop-tabs'
-import { buildPageLink, writePageLink } from '~/lib/page-link'
+import { buildPageLink, writePageLink } from '~/drive/lib/page-link'
+import { modKey, tabCycleShortcut } from '~/lib/shortcuts'
 import { cn } from '~/lib/cn'
-import { stripAppTitle } from '~/lib/page-title'
+import { scrollPageTo } from '~/drive/lib/page-scroll'
+import { stripAppTitle } from '~/drive/lib/page-title'
 import { fallbackPageLabel } from '~/components/shell/page-bar-model'
+import { usePageTrail } from '~/components/Breadcrumbs'
 import { tabIcon } from '~/lib/tab-icon'
+import { useVisibleSidePanel } from '~/components/side-panel/use-side-panel'
+import { sidePanelForUrl, tabUrlWithSidePanel } from '~/lib/side-panel'
+import { useLiveSession } from '~/components/meeting-recorder/live-session'
 
 /** Fired by the desktop app's File menu (desktop/src-tauri/src/menu.rs), which
  *  owns ⌘T / ⌘W / ⌘⇧T so the native Close Window shortcut can't win. */
@@ -48,7 +55,7 @@ function pageTitle(): string {
  * the first paint already has the strip's space; the client corrects it once
  * it knows whether it is inside the desktop app.
  */
-export function useDesktopTabs(enabled: boolean, hint: boolean): boolean {
+export function useDesktopTabs(enabled: boolean, hint: boolean, impersonating = false): boolean {
   const [show, setShow] = useState(enabled && hint)
   useEffect(() => {
     if (!enabled || desktopVersion() === null) {
@@ -65,28 +72,39 @@ export function useDesktopTabs(enabled: boolean, hint: boolean): boolean {
   const navigate = useNavigate()
   const navigateRef = useRef(navigate)
   navigateRef.current = navigate
-  const url = location.pathname + location.search
+  const sidePanel = useVisibleSidePanel()
+  const url = tabUrlWithSidePanel(location.pathname + location.search, sidePanel)
+  const recordedKey = useRef(location.key)
   const arrivalRef = useRef(url)
   arrivalRef.current = url
 
   useEffect(() => {
     if (!show) return
-    return startTabs({ url: arrivalRef.current, label: pageTitle() || fallbackPageLabel(arrivalRef.current) || 'Home' }, (to) =>
-      navigateRef.current(to, { replace: true }),
+    return startTabs(
+      { url: arrivalRef.current, label: pageTitle() || fallbackPageLabel(arrivalRef.current) || 'Home' },
+      (to, opts) => navigateRef.current(to, { replace: true, state: opts }),
+      { impersonating },
     )
-  }, [show])
+  }, [show, impersonating])
 
   useEffect(() => {
     if (!show) return
-    const restoreY = tabActions.record(url, navigationType)
+    // Same router location means only the panel changed, which isn't a page visit.
+    const restoreY = tabActions.record(url, recordedKey.current === location.key ? 'REPLACE' : navigationType)
+    recordedKey.current = location.key
     let raf = 0
-    if (restoreY !== null) raf = window.requestAnimationFrame(() => window.scrollTo(0, restoreY))
+    if (restoreY !== null) raf = window.requestAnimationFrame(() => scrollPageTo(restoreY))
     const labelTimer = window.setTimeout(() => tabActions.label(url, pageTitle() || fallbackPageLabel(url)), 50)
     return () => {
       window.cancelAnimationFrame(raf)
       window.clearTimeout(labelTimer)
     }
   }, [show, url, navigationType])
+
+  const emoji = usePageTrail()?.crumbs.at(-1)?.emoji ?? null
+  useEffect(() => {
+    if (show) tabActions.emoji(url, emoji)
+  }, [show, url, emoji])
 
   useEffect(() => {
     if (!show) return
@@ -100,15 +118,16 @@ export function useDesktopTabs(enabled: boolean, hint: boolean): boolean {
       e.preventDefault()
     }
     const onKey = (e: KeyboardEvent) => {
-      if (!(e.metaKey || e.ctrlKey)) return
+      const delta = tabCycleShortcut(e)
+      if (delta !== null) {
+        e.preventDefault()
+        tabActions.cycle(delta)
+        return
+      }
+      if (!modKey(e)) return
       if (e.shiftKey && !e.altKey && (e.key === 'k' || e.key === 'K')) {
         e.preventDefault()
         tabActions.closeActive()
-        return
-      }
-      if (e.altKey && !e.shiftKey && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
-        e.preventDefault()
-        tabActions.cycle(e.key === 'ArrowRight' ? 1 : -1)
         return
       }
       if (!e.altKey && !e.shiftKey && e.key >= '1' && e.key <= '9') {
@@ -129,11 +148,24 @@ export function useDesktopTabs(enabled: boolean, hint: boolean): boolean {
 
 const TAB_W = 168
 
-function SortableTab({ tab, active }: { tab: DesktopTab; active: boolean }) {
+function SortableTab({
+  tab,
+  active,
+  onContextMenu,
+}: {
+  tab: DesktopTab
+  active: boolean
+  onContextMenu?: MouseEventHandler<HTMLButtonElement>
+}) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: tab.id,
   })
   const Icon = tabIcon(tab.url)
+  const session = useLiveSession()
+  const recording =
+    session?.href != null &&
+    session.status !== 'stopped' &&
+    tab.url.split(/[?#]/)[0] === session.href
   const style: CSSProperties = {
     transform: CSS.Transform.toString(transform),
     transition,
@@ -149,6 +181,7 @@ function SortableTab({ tab, active }: { tab: DesktopTab; active: boolean }) {
       type="button"
       onClick={() => tabActions.activate(tab.id)}
       onDoubleClick={() => tabActions.promote(tab.id)}
+      onContextMenu={onContextMenu}
       onAuxClick={(e) => {
         if (e.button !== 1) return
         e.preventDefault()
@@ -157,25 +190,42 @@ function SortableTab({ tab, active }: { tab: DesktopTab; active: boolean }) {
       aria-current={active ? 'page' : undefined}
       aria-label={tab.pinned ? tab.label : undefined}
       className={cn(
-        'group flex h-7 items-center rounded-md border text-[13px] font-medium whitespace-nowrap transition-colors',
+        // Bottom-anchored and square along the bottom edge: the active tab
+        // shares the page bar's ground and runs into it with no seam, so the
+        // tab reads as part of the page rather than a floating block.
+        'group flex h-8 items-center rounded-t-lg text-[13px] font-medium whitespace-nowrap transition-colors',
         tab.pinned ? 'w-[34px] shrink-0 justify-center' : 'min-w-[72px] shrink grow-0 gap-2 pl-3',
         !tab.pinned && (active ? 'pr-2' : 'pr-3'),
-        active
-          ? 'border-os-container bg-os-card text-foreground shadow-[0_1px_1px_var(--color-os-hover)]'
-          : 'border-transparent text-os-grey hover:bg-os-hover',
+        active ? 'bg-os-bg text-foreground' : 'text-os-grey hover:bg-os-hover',
       )}
     >
-      <Icon className={cn('pointer-events-none h-4 w-4 shrink-0', active ? 'text-foreground' : 'text-os-grey')} />
+      {recording ? (
+        <span
+          data-testid="tab-recording-dot"
+          aria-hidden
+          className="pointer-events-none flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-os-red/[0.18]"
+        >
+          <span className="h-2 w-2 rounded-full bg-os-red" />
+        </span>
+      ) : tab.emoji ? (
+        <span aria-hidden className="pointer-events-none w-4 shrink-0 text-center text-[14px] leading-none">
+          {tab.emoji}
+        </span>
+      ) : (
+        <Icon className={cn('pointer-events-none h-4 w-4 shrink-0', active ? 'text-foreground' : 'text-os-grey')} />
+      )}
       {!tab.pinned && (
         <>
           <span
             className={cn(
               'pointer-events-none flex-1 truncate text-left',
               active ? 'font-semibold text-foreground' : 'text-os-grey',
-              tab.ephemeral && 'italic',
+              (tab.ephemeral || !tab.label) && 'italic',
             )}
           >
-            {tab.label}
+            {/* A tab labels itself once its route's meta resolves; until then
+                an empty span left the icon floating in a bare block. */}
+            {tab.label || 'Untitled'}
           </span>
           <span
             role="button"
@@ -200,6 +250,28 @@ function SortableTab({ tab, active }: { tab: DesktopTab; active: boolean }) {
   return tab.pinned ? <Tooltip content={tab.label}>{button}</Tooltip> : button
 }
 
+// Each url once per window: a page with no emoji answers null and would
+// otherwise be asked again on every strip update.
+function useBackgroundTabEmoji(tabs: DesktopTab[], activeId: string | null) {
+  const asked = useRef(new Set<string>())
+  useEffect(() => {
+    const wanted = tabs.flatMap((tab) => {
+      if (tab.id === activeId || tab.emoji || asked.current.has(tab.url)) return []
+      const docId = sidePanelForUrl(tab.url)?.id
+      return docId ? [{ tab, docId }] : []
+    })
+    if (wanted.length === 0) return
+    for (const { tab } of wanted) asked.current.add(tab.url)
+    const ids = [...new Set(wanted.map((w) => w.docId))]
+    fetch(`/api/documents/emojis?ids=${ids.join(',')}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { emojis: Record<string, string | null> } | null) => {
+        for (const { tab, docId } of wanted) tabActions.fillEmoji(tab.id, tab.url, data?.emojis[docId] ?? null)
+      })
+      .catch(() => {})
+  }, [tabs, activeId])
+}
+
 export function DesktopTabStrip({
   leading,
   initial = null,
@@ -210,8 +282,10 @@ export function DesktopTabStrip({
   const live = useDesktopTabsState()
   const { tabs, activeId } = tabsActive() || !initial ? live : initial
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }))
+  useBackgroundTabEmoji(live.tabs, live.activeId)
 
   const lastPinned = tabs.reduce((last, t, i) => (t.pinned ? i : last), -1)
+  const activeIndex = tabs.findIndex((t) => t.id === activeId)
 
   const onDragEnd = (e: DragEndEvent) => {
     if (!e.over || e.active.id === e.over.id) return
@@ -219,17 +293,36 @@ export function DesktopTabStrip({
     if (to >= 0) tabActions.move(String(e.active.id), to)
   }
 
+  // The loading bar docks under the strip while it is on screen (see
+  // NavigationProgress), so navigation reads as the strip loading the page.
+  useEffect(() => markTabStripMounted(), [])
+
   return (
+    // No hairline under the strip: the active tab shares the page bar's
+    // ground and connects straight into it; the nav/bg color edge is the
+    // separation everywhere else.
     <nav
       aria-label="Open tabs"
-      className="flex h-10 shrink-0 items-center gap-1 border-b border-os-container bg-os-nav pl-2 pr-3"
+      className="flex h-10 shrink-0 items-center gap-1 bg-os-nav pl-2 pr-3"
     >
       {leading}
       <DndContext id="desktop-tabs" sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
         <SortableContext items={tabs.map((t) => t.id)} strategy={horizontalListSortingStrategy}>
-          <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
+          <div className="flex min-w-0 flex-1 items-end gap-0.5 self-stretch overflow-x-auto">
             {tabs.map((tab, index) => (
               <Fragment key={tab.id}>
+              {/* Tabs sit flush as one connected strip; a hairline separates
+                  neighbours except beside the active tab, which reads as its
+                  own raised card. */}
+              {index > 0 && index - 1 !== lastPinned && (
+                <span
+                  aria-hidden
+                  className={cn(
+                    'h-4 w-px shrink-0 self-center bg-os-container transition-opacity',
+                    (index === activeIndex || index - 1 === activeIndex) && 'opacity-0',
+                  )}
+                />
+              )}
               <ContextMenu
                 ariaLabel="Tab actions"
                 items={
@@ -262,7 +355,7 @@ export function DesktopTabStrip({
               >
                 <SortableTab tab={tab} active={tab.id === activeId} />
               </ContextMenu>
-              {index === lastPinned && <span aria-hidden className="mx-1 h-4 w-px shrink-0 bg-os-container-hi" />}
+              {index === lastPinned && <span aria-hidden className="mx-1 h-4 w-px shrink-0 self-center bg-os-container-hi" />}
               </Fragment>
             ))}
           </div>

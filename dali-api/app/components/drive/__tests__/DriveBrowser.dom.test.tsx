@@ -4,11 +4,12 @@ import { act, createElement, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { createRoutesStub } from "react-router";
 import { DndContext, MouseSensor, useDraggable, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
-import { DriveBrowser, ScopeList } from "~/components/drive/DriveBrowser";
+import { DriveBrowser } from "~/components/drive/DriveBrowser";
+import { ScopeList } from "~/components/drive/ScopeList";
 import { DialogProvider } from "~/components/ui/dialog";
 import { ToastProvider } from "~/components/ui/toast";
-import type { DriveTreeScope } from "~/lib/drive-scopes.server";
-import type { DriveItem } from "~/lib/drive.server";
+import type { DriveTreeScope } from "~/drive/lib/drive-scopes.server";
+import type { DriveItem } from "~/drive/lib/drive.server";
 import type { DriveTypeFilter } from "~/components/drive/type-filter";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -36,6 +37,7 @@ const actions = { onRename: vi.fn(), onRequestMove: vi.fn(), onDelete: vi.fn() }
 let container: HTMLDivElement;
 let root: Root;
 const onOpenItem = vi.fn();
+const onOpenBeside = vi.fn();
 const onToggleFavorite = vi.fn();
 const onBulkMove = vi.fn();
 const onBulkDelete = vi.fn();
@@ -46,6 +48,7 @@ const onMoveToScope = vi.fn();
 const onUploadFiles = vi.fn();
 
 let swapScopes: (scopes: DriveTreeScope[]) => void = () => {};
+let swapSearch: (search: string) => void = () => {};
 
 type MountOptions = {
   view?: "columns" | "list" | "grid";
@@ -59,6 +62,8 @@ type MountOptions = {
   scopes?: DriveTreeScope[];
   canUpload?: boolean;
   receiverViewer?: { isCore: boolean; isProjectMember: boolean };
+  beside?: boolean;
+  entry?: string;
 };
 
 /** The browser at a location, with `onNavigate` moving it the way the hub's URL does. */
@@ -67,13 +72,15 @@ async function mount(opts: MountOptions = {}) {
   function Harness() {
     const [scopesState, setScopesState] = useState(opts.scopes ?? [lab, mine]);
     swapScopes = setScopesState;
+    const [searchState, setSearchState] = useState(opts.search ?? "");
+    swapSearch = setSearchState;
     const [loc, setLoc] = useState({ scopeId: opts.scopeId === undefined ? "lab" : opts.scopeId, folderId: opts.folderId ?? null });
     return createElement(ToastProvider, null, createElement(DialogProvider, null, createElement(DriveBrowser, {
       scopes: scopesState,
       currentScopeId: loc.scopeId,
       currentFolderId: loc.folderId,
       typeFilter: opts.typeFilter ?? "all",
-      search: opts.search ?? "",
+      search: searchState,
       onSearchChange: vi.fn(),
       onNavigate: (scopeId: string | null, folderId: string | null) => {
         onNavigate(scopeId, folderId);
@@ -85,6 +92,7 @@ async function mount(opts: MountOptions = {}) {
       onMove,
       onMoveToScope,
       onOpenItem,
+      onOpenBeside: opts.beside ? onOpenBeside : undefined,
       onToggleFavorite,
       getScopeActions: () => actions,
       onBulkMove,
@@ -98,7 +106,7 @@ async function mount(opts: MountOptions = {}) {
   document.body.appendChild(container);
   root = createRoot(container);
   await act(async () => {
-    root.render(createElement(Stub, { initialEntries: ["/"] }));
+    root.render(createElement(Stub, { initialEntries: [opts.entry ?? "/"] }));
   });
   await act(async () => {
     await new Promise((r) => setTimeout(r, 0));
@@ -159,6 +167,19 @@ afterEach(() => {
   act(() => root.unmount());
   container.remove();
   document.body.innerHTML = "";
+});
+
+describe("DriveBrowser: visible text", () => {
+  it.each([
+    ["columns", {}],
+    ["list", {}],
+    ["grid", {}],
+    ["search", { search: "Doc" }],
+  ] as const)("renders no source comment as text in the %s view", async (view, opts) => {
+    await mount({ view: view === "search" ? "list" : view, ...opts });
+    expect(container.textContent).toContain("Doc d1");
+    expect(container.textContent).not.toContain("/*");
+  });
 });
 
 describe.each(["columns", "list"] as const)("DriveBrowser %s: click selects, double-click opens", (view) => {
@@ -404,8 +425,16 @@ describe.each(["columns", "list"] as const)("DriveBrowser %s: keyboard", (view) 
   it("deletes the single selected item through the item path", async () => {
     await mount({ view });
     await click(row("doc", "d3"));
-    await key(pane(view), "#");
+    await key(pane(view), "Backspace", { metaKey: true });
     expect(actions.onDelete).toHaveBeenCalledWith(expect.objectContaining({ id: "d3" }));
+    expect(onBulkDelete).not.toHaveBeenCalled();
+  });
+
+  it("leaves the selection alone on a bare # key", async () => {
+    await mount({ view });
+    await click(row("doc", "d3"));
+    await key(pane(view), "#");
+    expect(actions.onDelete).not.toHaveBeenCalled();
     expect(onBulkDelete).not.toHaveBeenCalled();
   });
 
@@ -501,30 +530,6 @@ describe("DriveBrowser columns: layout follows the URL", () => {
     expect(onNavigate).toHaveBeenCalledTimes(1);
   });
 
-  it("labels a notebook in the details rail with its tab count", async () => {
-    const notebook = (id: string, tabCount: number) => ({ ...doc(id), isNotebook: true, tabCount }) as DriveItem;
-    await mount({ scopes: [{ ...lab, items: [notebook("n1", 1), notebook("n3", 3), doc("d1")] }, mine] });
-    await click(byTestId("drive-details-toggle"));
-    await click(row("doc", "n1"), { metaKey: true });
-    expect(byTestId("drive-details-pane").textContent).toContain("Notebook · 1 tab");
-    expect(byTestId("drive-details-pane").textContent).not.toContain("Notebook · 1 tabs");
-    await click(row("doc", "n1"), { metaKey: true });
-    await click(row("doc", "n3"), { metaKey: true });
-    expect(byTestId("drive-details-pane").textContent).toContain("Notebook · 3 tabs");
-    await click(row("doc", "n3"), { metaKey: true });
-    await click(row("doc", "d1"), { metaKey: true });
-    expect(byTestId("drive-details-pane").textContent).toContain("Document");
-  });
-
-  it("shows the focused item in the details rail", async () => {
-    await mount();
-    await click(byTestId("drive-details-toggle"));
-    expect(byTestId("drive-details-pane").textContent).toContain("Select an item");
-    await click(row("doc", "d2"), { metaKey: true });
-    expect(byTestId("drive-details-pane").textContent).toContain("Doc d2");
-    await click(row("doc", "d1"), { metaKey: true });
-    expect(byTestId("drive-details-pane").textContent).toContain("Select an item");
-  });
 });
 
 describe("DriveBrowser: drag past the threshold selects (marquee)", () => {
@@ -753,6 +758,66 @@ describe("DriveBrowser bulk bar", () => {
     expect(onBulkMove.mock.calls[0][0].map((i: DriveItem) => i.id).sort()).toEqual(["d1", "d2"]);
     await click(container.querySelector('[data-testid="drive-bulk-delete"]')!);
     expect(onBulkDelete.mock.calls[0][0].map((i: DriveItem) => i.id).sort()).toEqual(["d1", "d2"]);
+  });
+
+  describe("download", () => {
+    const fileItem = (id: string) =>
+      ({ type: "file", id, title: id, parentFolderId: null, iconEmoji: null, updatedAt: new Date(), href: "/x", sizeBytes: 1 }) as unknown as DriveItem;
+    const withFiles: DriveTreeScope = { ...lab, items: [...lab.items, fileItem("x1"), fileItem("x2")] };
+    const button = () => container.querySelector<HTMLElement>('[data-testid="drive-bulk-download"]');
+
+    async function selectFiles() {
+      await mount({ scopes: [withFiles, mine] });
+      await click(row("file", "x1"), { metaKey: true });
+      await click(row("file", "x2"), { metaKey: true });
+    }
+
+    it("is absent when the selection holds no files", async () => {
+      await selectTwo();
+      expect(bar()).not.toBeNull();
+      expect(button()).toBeNull();
+    });
+
+    it("asks the server for a ZIP of the selected files", async () => {
+      const fetchMock = vi.fn().mockResolvedValue(Response.json({ error: "No" }, { status: 413 }));
+      vi.stubGlobal("fetch", fetchMock);
+      await selectFiles();
+      await click(button()!);
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, 0));
+      });
+
+      const [url, init] = fetchMock.mock.calls[0];
+      expect(url).toBe("/api/drive/download");
+      expect(JSON.parse(init.body).fileIds.sort()).toEqual(["x1", "x2"]);
+      vi.unstubAllGlobals();
+    });
+
+    it("can't be pressed twice while a ZIP is being prepared", async () => {
+      let finish = (_r: Response) => {};
+      const fetchMock = vi.fn(() => new Promise<Response>((resolve) => (finish = resolve)));
+      vi.stubGlobal("fetch", fetchMock);
+      await selectFiles();
+      await click(button()!);
+
+      expect((button() as HTMLButtonElement).disabled).toBe(true);
+      expect(button()!.textContent).toContain("Preparing");
+      await act(async () => {
+        finish(Response.json({ error: "No" }, { status: 413 }));
+        await new Promise((r) => setTimeout(r, 0));
+      });
+      expect((button() as HTMLButtonElement).disabled).toBe(false);
+      vi.unstubAllGlobals();
+    });
+
+    it("offers Download in a file's menu and not a doc's", async () => {
+      await mount({ scopes: [withFiles, mine] });
+      await contextMenu(row("file", "x1"));
+      expect(menuLabels()).toContain("Download");
+      await key(document.body, "Escape");
+      await contextMenu(row("doc", "d1"));
+      expect(menuLabels()).not.toContain("Download");
+    });
   });
 
   it("clears the selection", async () => {
@@ -1197,9 +1262,10 @@ describe("DriveBrowser drag: dropping on a drive", () => {
       ["education", "lucide-graduation-cap"],
     ])("draws the %s drive with its own icon", async (id, iconClass) => {
       await mountScopeList();
-      const icon = byTestId(`drive-scope-${id}`).querySelector("svg");
+      const tile = byTestId(`drive-scope-${id}`).querySelector("[data-area-tile]");
+      expect(tile).not.toBeNull();
+      const icon = tile?.querySelector("svg");
       expect(icon?.getAttribute("class")).toContain(iconClass);
-      expect(icon?.getAttribute("class")).toContain("text-accent-coral/80");
       expect(icon?.getAttribute("class")).not.toContain("lucide-folder ");
     });
 
@@ -1523,12 +1589,10 @@ describe.each(["columns", "list"] as const)("DriveBrowser %s: a plain click sele
     expect(bar()).toBeNull();
   });
 
-  it("deletes, renames and details the clicked row", async () => {
+  it("deletes and renames the clicked row", async () => {
     await mount({ view });
-    await click(byTestId("drive-details-toggle"));
     await click(row("doc", "d2"));
     expect(selectedCount()).toBe(1);
-    expect(byTestId("drive-details-pane").textContent).toContain("Doc d2");
     await key(pane(view), "F2");
     expect(actions.onRename).toHaveBeenCalledWith(expect.objectContaining({ id: "d2" }));
     await key(pane(view), "Delete");
@@ -1810,5 +1874,152 @@ describe("DriveBrowser: Folder settings", () => {
 
   it("is not offered while the receivers flag is off", async () => {
     expect(await menuFor([lab], "lab", "f1")).not.toContain("Folder settings…");
+  });
+});
+
+describe("DriveBrowser open to the side", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    onOpenItem.mockClear();
+    onOpenBeside.mockClear();
+  });
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+    window.localStorage.clear();
+  });
+
+  const hoverButton = (id: string) => container.querySelector(`[data-testid="drive-item-beside-${id}"]`);
+
+  it("offers the hover button on document rows only when the host can open beside", async () => {
+    await mount({ view: "list" });
+    expect(hoverButton("d1")).toBeNull();
+    act(() => root.unmount());
+    container.remove();
+    await mount({ view: "list", beside: true });
+    expect(hoverButton("d1")?.getAttribute("aria-label")).toBe("Open to the side");
+    expect(hoverButton("f1")).toBeNull();
+  });
+
+  it("opens the document beside from the hover button without opening it as a page", async () => {
+    await mount({ view: "list", beside: true });
+    await click(hoverButton("d2")!);
+    expect(onOpenBeside).toHaveBeenCalledWith(expect.objectContaining({ id: "d2" }));
+    expect(onOpenItem).not.toHaveBeenCalled();
+  });
+
+  it("adds Open to the side to the right-click menu of a document, not a folder", async () => {
+    await mount({ view: "list", beside: true });
+    await contextMenu(row("doc", "d1"));
+    const item = [...document.body.querySelectorAll<HTMLElement>("[role='menuitem']")].find((el) =>
+      el.textContent?.includes("Open to the side"),
+    );
+    expect(item?.textContent).toContain("⌥ click");
+    await click(item!);
+    expect(onOpenBeside).toHaveBeenCalledWith(expect.objectContaining({ id: "d1" }));
+  });
+
+  it("leaves the menu without it for a folder and when the host cannot open beside", async () => {
+    await mount({ view: "list", beside: true });
+    await contextMenu(row("folder", "f1"));
+    expect(document.body.textContent).not.toContain("Open to the side");
+  });
+
+  it("opens beside on an option click and selects on a plain click", async () => {
+    await mount({ view: "list", beside: true });
+    await click(row("doc", "d1"), { altKey: true });
+    expect(onOpenBeside).toHaveBeenCalledWith(expect.objectContaining({ id: "d1" }));
+    expect(onOpenItem).not.toHaveBeenCalled();
+    onOpenBeside.mockClear();
+    await click(row("doc", "d2"));
+    await dblClick(row("doc", "d2"));
+    expect(onOpenBeside).not.toHaveBeenCalled();
+    expect(onOpenItem).toHaveBeenCalledWith(expect.objectContaining({ id: "d2" }));
+  });
+
+  it("ignores an option click when the host cannot open beside", async () => {
+    await mount({ view: "list" });
+    await click(row("doc", "d1"), { altKey: true });
+    expect(onOpenBeside).not.toHaveBeenCalled();
+  });
+
+  it("marks the row whose document is open in the side panel", async () => {
+    await mount({ view: "list", beside: true, entry: "/?side=doc:d2" });
+    expect(row("doc", "d2").textContent).toContain("Open beside");
+    expect(row("doc", "d1").textContent).not.toContain("Open beside");
+  });
+});
+
+describe("DriveBrowser columns: empty folder", () => {
+  it("pictures an empty folder's column", async () => {
+    await mount({ folderId: "f2" });
+    const empty = container.querySelector("[data-empty-state-art]");
+    expect(empty).not.toBeNull();
+    expect(empty!.getAttribute("aria-hidden")).toBe("true");
+    expect(empty!.parentElement!.textContent).toBe("This folder is empty.");
+  });
+
+  it("keeps a full folder's column free of the empty art", async () => {
+    await mount({ folderId: "f1" });
+    expect(container.querySelector("[data-empty-state-art]")).toBeNull();
+  });
+});
+
+describe("DriveBrowser: search results are sliced", { timeout: 30000 }, () => {
+  const manyDocs = (count: number): DriveTreeScope => ({
+    id: "big",
+    label: "Big drive",
+    iconEmoji: null,
+    items: Array.from({ length: count }, (_, i) => ({ ...doc(`b${String(i).padStart(3, "0")}`), title: `Doc ${String(i).padStart(3, "0")}` })),
+  });
+  const hitRows = () => container.querySelectorAll('[data-testid^="drive-search-hit-"]');
+  const loadMore = () =>
+    [...container.querySelectorAll("button")].find((b) => b.textContent === "Load more") as HTMLButtonElement | undefined;
+
+  it("renders 50 hits and reveals the next 50 with Load more", async () => {
+    await mount({ scopes: [manyDocs(110)], search: "Doc" });
+    expect(hitRows()).toHaveLength(50);
+    expect(container.textContent).toContain("Showing 50 of 110");
+    await click(loadMore()!);
+    expect(hitRows()).toHaveLength(100);
+    await click(loadMore()!);
+    expect(hitRows()).toHaveLength(110);
+    expect(loadMore()).toBeUndefined();
+  });
+
+  it("selects only the rendered hits with select-all, then more after Load more", async () => {
+    await mount({ scopes: [manyDocs(110)], search: "Doc" });
+    await key(byTestId("drive-list-pane"), "a", { metaKey: true });
+    expect(selectedCount()).toBe(50);
+    expect(bar()?.textContent).toContain("50 selected");
+    await click(loadMore()!);
+    expect(selectedCount()).toBe(50);
+    await key(byTestId("drive-list-pane"), "a", { metaKey: true });
+    expect(bar()?.textContent).toContain("100 selected");
+  });
+
+  it("stops arrow-down at the last rendered hit and continues after Load more", async () => {
+    await mount({ scopes: [manyDocs(110)], search: "Doc" });
+    const pane = byTestId("drive-list-pane");
+    await click(byTestId("drive-search-hit-b049"));
+    await key(pane, "ArrowDown");
+    expect(isSelected("b049")).toBe(true);
+    await click(loadMore()!);
+    await key(pane, "ArrowDown");
+    expect(isSelected("b050")).toBe(true);
+  });
+
+  it("returns to the first slice when the query changes", async () => {
+    await mount({ scopes: [manyDocs(110)], search: "Doc" });
+    await click(loadMore()!);
+    expect(hitRows()).toHaveLength(100);
+    await act(async () => swapSearch("Doc 0"));
+    expect(hitRows()).toHaveLength(50);
+    expect(container.textContent).toContain("Showing 50 of 100");
+  });
+
+  it("keeps the Load more button out of the pane so Enter on it does not open a row", async () => {
+    await mount({ scopes: [manyDocs(60)], search: "Doc" });
+    expect(byTestId("drive-list-pane").contains(loadMore()!)).toBe(false);
   });
 });

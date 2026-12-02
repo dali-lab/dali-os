@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useRevalidator } from "react-router";
-import type { AttentionNotification } from "~/components/AttentionPanel";
+import type { AttentionNotification, FeedTotals } from "~/components/AttentionPanel";
 import type { ProjectWorkItem } from "~/lib/project-work";
 
 // Same-window event that forces an immediate poll, so an action that changes
@@ -33,6 +33,8 @@ export type OpenTask = {
 
 type Polled = {
   taskCount: number;
+  // Open tasks on the General tab; undefined from a server that predates it.
+  generalTaskCount?: number;
   tasks: OpenTask[];
   // The notification feed itself. The bell's panel renders these alongside the
   // tasks (meeting invites awaiting an RSVP, anything unread that isn't a
@@ -40,6 +42,8 @@ type Polled = {
   items: AttentionNotification[];
   // Assigned project tasks (the Project work tab); empty while its flag is off.
   projectTasks: ProjectWorkItem[];
+  // The true count behind projectTasks, which carries only the first page.
+  projectTaskCount: number;
 };
 
 // Polls /api/notifications once and returns the open-task count and the
@@ -51,6 +55,7 @@ function usePolledCounts(): Polled {
     tasks: [],
     items: [],
     projectTasks: [],
+    projectTaskCount: 0,
   });
   const { revalidate } = useRevalidator();
   // Stable ref so the once-mounted SSE listener always calls the latest
@@ -66,18 +71,25 @@ function usePolledCounts(): Polled {
         if (!res.ok) return;
         const json = (await res.json()) as {
           taskCount?: number;
+          generalTaskCount?: number;
           tasks?: OpenTask[];
           items?: AttentionNotification[];
           projectTasks?: ProjectWorkItem[];
+          projectTaskCount?: number;
         };
         if (cancelled) return;
         const tasks = Array.isArray(json.tasks) ? json.tasks : [];
+        const projectTasks = Array.isArray(json.projectTasks) ? json.projectTasks : [];
         setState({
           taskCount:
             typeof json.taskCount === "number" ? json.taskCount : tasks.length,
+          generalTaskCount:
+            typeof json.generalTaskCount === "number" ? json.generalTaskCount : undefined,
           tasks,
           items: Array.isArray(json.items) ? json.items : [],
-          projectTasks: Array.isArray(json.projectTasks) ? json.projectTasks : [],
+          projectTasks,
+          projectTaskCount:
+            typeof json.projectTaskCount === "number" ? json.projectTaskCount : projectTasks.length,
         });
       } catch {
         // Polling errors are benign; we'll try again next tick.
@@ -86,9 +98,8 @@ function usePolledCounts(): Polled {
     refresh();
     window.addEventListener(TASKS_CHANGED_EVENT, refresh);
 
-    // SSE stream for sub-second delivery on the same machine; `sync` every
-    // 60s is the cross-instance backstop when prod runs multiple servers and
-    // doubles as the poll cadence (no separate client interval). Only a real
+    // `sync` (every 60s) doubles as the poll cadence; there is no separate
+    // client interval. Only a real
     // `change` revalidates the page's loaders: a `sync` carries no signal, and
     // re-running every open page's loader once a minute per client was most
     // of the server's steady-state load.
@@ -131,7 +142,13 @@ export function useAttentionFeed(): {
   tasks: OpenTask[];
   items: AttentionNotification[];
   projectTasks: ProjectWorkItem[];
+  totals: FeedTotals;
 } {
-  const { tasks, items, projectTasks } = usePolledCounts();
-  return { tasks, items, projectTasks };
+  const { tasks, items, projectTasks, generalTaskCount, projectTaskCount } = usePolledCounts();
+  return {
+    tasks,
+    items,
+    projectTasks,
+    totals: { generalTasks: generalTaskCount, projectTasks: projectTaskCount },
+  };
 }

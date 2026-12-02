@@ -2,15 +2,17 @@ import { Navigate, redirect, useSearchParams } from "react-router";
 import type { Route } from "./+types/core.partners.settings";
 import { requireAuth, isNonMember } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { logAuditEvent } from "~/lib/audit";
-import { isCore, getActiveCoreCycleTermIds } from "~/lib/roles";
+import { isCore, getCoreAccessTermIds } from "~/lib/roles";
 import { listSelectableForms } from "~/projects/lib/form-slots";
+import { setFormPublished } from "~/forms/lib/form-publish.server";
 import {
   clearApplicationFormBinding,
   getApplicationFormBinding,
   setApplicationFormBinding,
 } from "../lib/application-form.server";
+import { dollarsToCents, MAINTENANCE_PLANS, type MaintenancePrices } from "../lib/partner-renewals";
 import {
   clearSurveyFormBinding,
   getSurveyFormBinding,
@@ -33,9 +35,15 @@ export async function loader({ request }: Route.LoaderArgs) {
     await Promise.all([
     prisma.partnerCrmSettings.findUnique({
       where: { id: "default" },
-      select: { interviewPanelUserIds: true, staleDays: true },
+      select: {
+        interviewPanelUserIds: true,
+        staleDays: true,
+        maintenanceHostingCents: true,
+        maintenanceMildCents: true,
+        maintenanceMediumCents: true,
+      },
     }),
-    getActiveCoreCycleTermIds(request),
+    getCoreAccessTermIds(request),
     getApplicationFormBinding(),
     getSurveyFormBinding(),
     listSelectableForms(),
@@ -57,6 +65,11 @@ export async function loader({ request }: Route.LoaderArgs) {
     settings: {
       interviewPanelUserIds: settings?.interviewPanelUserIds ?? [],
       staleDays: settings?.staleDays ?? DEFAULT_STALE_DAYS,
+      maintenancePrices: {
+        Hosting: settings?.maintenanceHostingCents ?? null,
+        Mild: settings?.maintenanceMildCents ?? null,
+        Medium: settings?.maintenanceMediumCents ?? null,
+      } satisfies MaintenancePrices,
     },
     coreMembers: coreMembers
       .map((a) => ({
@@ -112,6 +125,34 @@ export async function action({ request }: Route.ActionArgs) {
     return { ok: true };
   }
 
+  if (intent === "maintenance-prices") {
+    const prices: Record<string, number | null> = {};
+    for (const plan of MAINTENANCE_PLANS) {
+      const raw = String(form.get(plan) ?? "").trim();
+      const cents = raw === "" ? null : dollarsToCents(raw);
+      if (raw !== "" && cents == null) return { error: `${plan} price is not a valid amount.` };
+      prices[plan] = cents;
+    }
+    const data = {
+      maintenanceHostingCents: prices.Hosting,
+      maintenanceMildCents: prices.Mild,
+      maintenanceMediumCents: prices.Medium,
+    };
+    await prisma.partnerCrmSettings.upsert({
+      where: { id: "default" },
+      create: { id: "default", ...data },
+      update: data,
+    });
+    await logAuditEvent({
+      action: "partner.settings.save",
+      userId: auth.user.sub,
+      targetId: "default",
+      metadata: { maintenancePrices: prices },
+      request,
+    });
+    return { ok: true };
+  }
+
   const logBinding = (action: "partner.form-binding.set" | "partner.form-binding.clear", slot: string, formId?: string) =>
     logAuditEvent({
       action,
@@ -146,6 +187,22 @@ export async function action({ request }: Route.ActionArgs) {
   if (intent === "clear-survey-form") {
     await clearSurveyFormBinding();
     await logBinding("partner.form-binding.clear", "survey");
+    return { ok: true };
+  }
+
+  if (intent === "set-form-published") {
+    const slot = form.get("slot");
+    const binding =
+      slot === "application"
+        ? await getApplicationFormBinding()
+        : slot === "survey"
+          ? await getSurveyFormBinding()
+          : null;
+    if (!binding) return { error: "Choose a form first." };
+    const result = await setFormPublished(binding.formId, form.get("published") === "1", {
+      clearWindow: true,
+    });
+    if ("error" in result) return { error: result.error };
     return { ok: true };
   }
 

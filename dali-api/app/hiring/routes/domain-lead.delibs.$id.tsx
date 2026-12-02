@@ -2,7 +2,7 @@ import { useState, useCallback, useRef, useEffect, useMemo } from "react";
 import { Link, redirect, useLoaderData, useNavigate, useRevalidator } from "react-router";
 import type { Route } from "./+types/domain-lead.delibs.$id";
 import type { DragEndEvent } from "@dnd-kit/core";
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { recordRouteVisit } from "~/lib/user-pages.server";
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
@@ -10,18 +10,19 @@ import { getCollabToken } from "~/lib/collab-token.server";
 import { isCycleAdmin } from "~/lib/roles";
 import { requirePageSignedOrRedirect } from "~/hiring/lib/confidentiality";
 import { GripVertical } from "lucide-react";
+import { useEventStream } from "~/hooks/useEventStream";
 import { KanbanBoard, type KanbanColumn } from "~/components/board/KanbanBoard";
 import { buildColumnOrder, dropCard, missingReviewsLabel } from "~/hiring/lib/delibs";
-import { findRound, parseTimeline } from "~/hiring/lib/cycle-timeline";
+import { closeSummary, findRound, parseTimeline } from "~/hiring/lib/cycle-timeline";
 import { delibsQualifier } from "~/hiring/lib/cycle-stages.server";
 import { inReviewPipelineFilter } from "~/hiring/lib/application-pipeline-filter";
 import { ApplicantContextModal } from "~/hiring/components/delibs/ApplicantContextModal";
 import { buttonClasses } from "~/components/ui/Button";
-import { Pill } from "~/hiring/components/cycle-setup/SetupCard";
+import { Pill } from "~/components/ui/Pill";
 import { RECOMMENDATION_TONES } from "~/hiring/lib/labels";
 import { useOsChrome } from "~/components/os-chrome";
 import { useDialog } from "~/components/ui/dialog";
-import { anonLabelMapForCycle, releasedDaIds, blindUser } from "~/hiring/lib/anonymization.server";
+import { domainApplicationBlindLabels, blindUser } from "~/hiring/lib/anonymization.server";
 import { getEngagementSummaries } from "~/hiring/lib/email-engagement.server";
 import { ApplicantEngagementChip } from "~/hiring/components/ApplicantEmailPanel";
 
@@ -85,7 +86,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
   const cycle = await prisma.applicationCycle.findUniqueOrThrow({
     where: { id: session.applicationCycleId },
-    select: { id: true, timeline: true, anonymizeReview: true },
+    select: { id: true, timeline: true },
   });
   // The board's round sets its columns and who qualifies. A round removed from
   // the timeline leaves its board behind with nothing to show.
@@ -143,16 +144,13 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       })
     : [];
 
-  // Blind review: with anonymizeReview on, cards read "Applicant N" until that
-  // applicant's decision is released.
-  if (cycle.anonymizeReview) {
-    const released = await releasedDaIds(domainApplications.map((d) => d.id));
-    const labelMap = await anonLabelMapForCycle(session.applicationCycleId);
-    for (const da of domainApplications) {
-      if (released.has(da.id)) continue;
-      const label = labelMap.get(da.application.id);
-      if (label) da.application.user = blindUser(da.application.user, label);
-    }
+  const blindLabels = await domainApplicationBlindLabels({
+    cycleId: session.applicationCycleId,
+    domainApplicationIds: domainApplications.map((da) => da.id),
+  });
+  for (const da of domainApplications) {
+    const label = blindLabels.get(da.id);
+    if (label) da.application.user = blindUser(da.application.user, label);
   }
 
   const [collabToken, engagement] = await Promise.all([
@@ -184,7 +182,7 @@ const COLUMN_TOKENS: Record<string, string> = {
 
 export default function DelibsKanban() {
   const { session, domainApplications, collabToken, userName, round, columns } =
-    useLoaderData<typeof loader>() as any;
+    useLoaderData<typeof loader>();
   const navigate = useNavigate();
   const os = useOsChrome();
   const dialog = useDialog();
@@ -235,17 +233,24 @@ export default function DelibsKanban() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [JSON.stringify(initialOrder)]);
 
-  // Poll the loader every 5s while the session is active so other leads' moves
-  // and newly qualifying applications surface without a manual refresh.
+  // A push that lands mid-drag or mid-save is held until both settle, so the
+  // optimistic order isn't overwritten under the user's hand.
   const revalidator = useRevalidator();
+  const pendingPush = useRef(false);
+  useEventStream(
+    session.status === "Active"
+      ? [`/api/hiring/cycles/${session.applicationCycleId}/delibs/events`]
+      : [],
+    () => {
+      if (dragItemRef.current || savingRef.current) pendingPush.current = true;
+      else revalidator.revalidate();
+    },
+  );
   useEffect(() => {
-    if (session.status !== "Active") return;
-    const t = setInterval(() => {
-      if (dragItemRef.current || savingRef.current) return;
-      if (revalidator.state === "idle") revalidator.revalidate();
-    }, 5000);
-    return () => clearInterval(t);
-  }, [session.status, revalidator]);
+    if (dragItem || saving || !pendingPush.current) return;
+    pendingPush.current = false;
+    revalidator.revalidate();
+  }, [dragItem, saving, revalidator]);
 
   const sendMove = useCallback(
     async (cardId: string, toColumn: string, order: string[]) => {
@@ -338,14 +343,11 @@ export default function DelibsKanban() {
   }
 
   async function confirmClose() {
-    const counts = (columns as string[])
-      .filter((c) => c !== defaultColumn)
-      .map((c) => `${(columnOrder[c] ?? []).length} ${c.toLowerCase()}`)
-      .join(", ");
+    if (!round) return;
     if (
       await dialog.confirm({
         title: "Close delibs and create draft decisions?",
-        description: `${counts}. Anyone left in "${defaultColumn}" gets no decision.`,
+        description: closeSummary(round, columnOrder),
         confirmLabel: "Close delibs",
         tone: "destructive",
       })

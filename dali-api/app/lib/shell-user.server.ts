@@ -7,7 +7,7 @@
 // other awaits it, turning what used to be two separate lookups (one of them a
 // serial hop before Home's parallel block) into one shared read.
 
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { cachedForRequest } from "~/lib/request-cache";
 
 const SHELL_USER_SELECT = {
@@ -15,6 +15,8 @@ const SHELL_USER_SELECT = {
   timeZone: true,
   birthday: true,
   desktopHintDismissedAt: true,
+  alumniOnboardedAt: true,
+  alumniOnboardingStep: true,
   calendarLinks: {
     where: { provider: "Google", enabled: true },
     select: { id: true },
@@ -28,6 +30,8 @@ export type ShellUser = {
   timeZone: string | null;
   birthday: Date | null;
   desktopHintDismissedAt: Date | null;
+  alumniOnboardedAt: Date | null;
+  alumniOnboardingStep: string | null;
   calendarLinks: { id: string }[];
   daliMember: { onboardedAt: Date | null; tourCompletedAt: Date | null } | null;
 };

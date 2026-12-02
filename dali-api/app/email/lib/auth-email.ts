@@ -69,6 +69,27 @@ export function signInLinkEmail(args: { url: string }): AuthEmailParts {
   };
 }
 
+export const ALUMNI_INVITE_TTL_SECONDS = 60 * 86_400;
+
+export function alumniInviteEmail(args: { url: string }): AuthEmailParts {
+  const expiry = humanDuration(ALUMNI_INVITE_TTL_SECONDS);
+  const ignore = "If you didn't expect this, you can ignore this email.";
+  return {
+    subject: "Your new DALI OS link",
+    preheader: "Here is a new link to sign in to DALI OS.",
+    cta: { href: args.url, label: "Sign in to DALI OS" },
+    bodyHtml: [
+      `<p style="margin:0 0 16px;">Here is a new link to sign in to DALI OS.</p>`,
+      `<p style="margin:0;color:#52525b;font-size:14px;">The link works once and expires in ${expiry}. ${ignore}</p>`,
+    ].join("\n"),
+    text: [
+      "Here is a new link to sign in to DALI OS.",
+      args.url,
+      `The link works once and expires in ${expiry}. ${ignore}`,
+    ].join("\n\n"),
+  };
+}
+
 // One callback serves four BetterAuth OTP types. Labelling them all "sign-in
 // code" meant a password-reset or email-change code arrived describing itself as
 // something it wasn't.
@@ -127,6 +148,26 @@ export function verifyEmailEmail(args: { url: string }): AuthEmailParts {
       "Confirm your email address to finish setting up your DALI OS account.",
       args.url,
       `This link expires in ${expiry}. ${ignore}`,
+    ].join("\n\n"),
+  };
+}
+
+export function bookingCodeEmail(args: { code: string; hostName: string; holdSeconds: number }): AuthEmailParts {
+  const expiry = humanDuration(args.holdSeconds);
+  const lead = `Your DALI booking code for time with ${args.hostName} is:`;
+  const ignore = "If you didn't ask to book a time, you can ignore this email.";
+  return {
+    subject: "Your DALI booking code",
+    preheader: `${lead} ${args.code}`,
+    bodyHtml: [
+      `<p style="margin:0 0 8px;">${escapeAttr(lead)}</p>`,
+      `<p style="margin:0 0 16px;font-size:32px;font-weight:700;letter-spacing:6px;font-family:'SFMono-Regular',Menlo,Consolas,monospace;">${escapeAttr(args.code)}</p>`,
+      `<p style="margin:0;color:#52525b;font-size:14px;">Enter it on the booking page to confirm your time. Your time is held for ${expiry}. ${ignore}</p>`,
+    ].join("\n"),
+    text: [
+      lead,
+      args.code,
+      `Enter it on the booking page to confirm your time. Your time is held for ${expiry}. ${ignore}`,
     ].join("\n\n"),
   };
 }

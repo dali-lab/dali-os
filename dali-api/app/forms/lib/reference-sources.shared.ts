@@ -12,6 +12,7 @@ export const REFERENCE_SOURCE_LABELS = {
   // `open-this-term`, the term is fixed at authoring time rather than
   // resolved to the current term at fill time.
   "projects:active-in-term": "Projects — active in a chosen term",
+  "projects:my-organization": "Projects of my organization (partners)",
   "domains:active": "Domains — active",
   // Member-scoped: only the domains THIS member is eligible in. Resolved per
   // filling member, so it's empty on the public (unauthenticated) fill path.
@@ -65,6 +66,19 @@ export function referenceSourceNeedsTerm(
   key: string | undefined | null,
 ): boolean {
   return isReferenceSourceKey(key) && TERM_SCOPED_SOURCES.has(key);
+}
+
+export function referenceSourceAllowsExclusions(
+  key: string | undefined | null,
+): boolean {
+  return isReferenceSourceKey(key) && key.startsWith("projects:");
+}
+
+export function normalizeExcludedIds(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  return [
+    ...new Set(raw.filter((v): v is string => typeof v === "string" && v.trim() !== "")),
+  ];
 }
 
 // For the editor's source dropdown: [{ key, label }] in declaration order.

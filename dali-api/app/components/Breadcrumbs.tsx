@@ -1,19 +1,21 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useMatches, useLocation } from 'react-router'
-import { Check, ChevronDown, ChevronRight } from 'lucide-react'
+import { Check, ChevronDown, MoreHorizontal } from 'lucide-react'
 import { cn } from '~/lib/cn'
+import { collapseMiddle } from '~/lib/collapse-middle'
 import { Menu } from "~/components/ui/floating";
 import { OS_MENU_ITEM_CLASS } from "~/components/ui/floating/styles";
-import { FavoriteRouteButton } from '~/components/FavoriteRouteButton'
 import { isNavbarRoute } from '~/lib/navbar-routes'
 import { isAreaSubtabPath } from '~/lib/nav-areas'
-import { useFeatureFlag } from '~/components/FeatureFlags'
-import { stripAppTitle } from '~/lib/page-title'
+import { stripAppTitle } from '~/drive/lib/page-title'
+import { usePageBarTitle } from '~/components/shell/page-bar-slot'
+import { RenameCrumb, TitleCrumbIcon } from '~/components/shell/PageBarTitleCrumb'
 
 export type Crumb = {
   label: string
   to?: string
   icon?: ReactNode
+  emoji?: string | null
   // When set, the crumb renders as a dropdown "switcher" listing sibling
   // destinations (nested areas like Admin use this for lateral navigation).
   // `current` marks the active sibling. Purely additive — crumbs without
@@ -27,7 +29,7 @@ export type Crumb = {
 // crumb (e.g. an applicant's name in place of a raw id). Returning a Crumb[]
 // instead expands the segment into a sub-trail — for hierarchy the flat URL
 // can't express, like nested folder ancestry (/forms/:folderId).
-// A route that renders an AreaPillNav row instead exports
+// A route that renders a SegmentedTabs row instead exports
 //   export const handle = { areaPills: true }
 // which suppresses the trail entirely — see the wayfinding contract below.
 // A route can also render a page-specific action at the far right of this
@@ -116,6 +118,7 @@ const SEGMENT_LABELS: Record<string, string> = {
 
   partners: 'Partners',
   education: 'Education',
+  stories: 'Stories',
 
   'internal-processes': 'Lab Processes',
   core: 'Core',
@@ -136,7 +139,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   forms: 'Forms',
   calendar: 'Calendar',
   mentorship: 'Mentorship',
-  connect: 'Connect',
+  community: 'Community',
   profile: 'Profile',
   settings: 'Settings',
   help: 'Help',
@@ -163,6 +166,8 @@ const UNROUTED_SEGMENTS = new Set([
   'assignments', // /education/manage/assignments/:assignmentId
   'page',
   'certificates',
+  'coffee-chats',
+  'write', // /stories/write/:postId
 ])
 
 // Structural URL segments that carry no location of their own — the sibling
@@ -241,6 +246,42 @@ export function CrumbSwitcher({
   )
 }
 
+/** A trail's crumbs with the middle run folded into one entry (an array). */
+export function trailEntries(crumbs: Crumb[]): (Crumb | Crumb[])[] {
+  const { head, hidden, tail } = collapseMiddle(crumbs, 1, 2)
+  return hidden.length > 0 ? [...head, hidden, ...tail] : head
+}
+
+export function CrumbOverflow({ crumbs }: { crumbs: Crumb[] }) {
+  return (
+    <Menu
+      align="left"
+      ariaLabel="Hidden path segments"
+      trigger={
+        <button
+          type="button"
+          aria-label="Show hidden path segments"
+          className="inline-flex items-center rounded px-1 py-0.5 text-muted-foreground transition hover:bg-muted/50 hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-os-accent"
+        >
+          <MoreHorizontal className="h-4 w-4" aria-hidden />
+        </button>
+      }
+    >
+      {crumbs.map((c, i) =>
+        c.to ? (
+          <Menu.LinkItem key={i} to={c.to} icon={c.icon}>
+            {c.label}
+          </Menu.LinkItem>
+        ) : (
+          <Menu.Item key={i} icon={c.icon} disabled>
+            {c.label}
+          </Menu.Item>
+        ),
+      )}
+    </Menu>
+  )
+}
+
 export type ResolvedTrail = {
   crumbs: Crumb[]
   action: ReactNode
@@ -305,7 +346,7 @@ export function resolveTrail(
   if (fullTrail) {
     fullTrail.forEach((c, i) => {
       const leaf = i === fullTrail!.length - 1
-      crumbs.push({ label: c.label, to: leaf ? undefined : c.to, icon: c.icon, siblings: c.siblings })
+      crumbs.push({ label: c.label, to: leaf ? undefined : c.to, icon: c.icon, emoji: c.emoji, siblings: c.siblings })
     })
   }
   let afterDroppedId = false
@@ -326,7 +367,7 @@ export function resolveTrail(
         // must never end on a link.
         dynamicLabel.forEach((c, j) => {
           const leaf = isLast && j === dynamicLabel.length - 1
-          crumbs.push({ label: c.label, to: leaf ? undefined : c.to, icon: c.icon, siblings: c.siblings })
+          crumbs.push({ label: c.label, to: leaf ? undefined : c.to, icon: c.icon, emoji: c.emoji, siblings: c.siblings })
         })
       } else {
         crumbs.push({ label: dynamicLabel, to: linkable ? to : undefined })
@@ -361,52 +402,6 @@ export function resolveTrail(
   if (favoriteRoute && isNavbarRoute(`${pathname}${search}`)) favoriteRoute = false
 
   return { crumbs, action, favoriteRoute }
-}
-
-export function Breadcrumbs() {
-  const matches = useMatches()
-  const { pathname, search } = useLocation()
-  const favoritesBar = useFeatureFlag('favorites-bar')
-  const trail = resolveTrail(matches as MatchLike[], pathname, search)
-  if (!trail) return null
-  const { crumbs, action, favoriteRoute } = trail
-
-  // Home / single-segment pages get no trail (but still show a page action).
-  if (crumbs.length <= 1) {
-    return action ? <div className="flex justify-end w-full">{action}</div> : null
-  }
-
-  return (
-    <div className="flex items-center justify-between gap-3 flex-wrap w-full min-w-0 flex-1">
-      <div className="flex min-w-0 items-center gap-1.5">
-        <nav
-          aria-label="Breadcrumb"
-          className="flex flex-wrap items-center gap-1 text-sm text-muted-foreground"
-        >
-          {crumbs.map((c, i) => {
-            const leaf = i === crumbs.length - 1
-            return (
-              <span key={i} className="flex items-center gap-1">
-                {i > 0 && <ChevronRight className="w-3.5 h-3.5 opacity-50" />}
-                {c.icon}
-                {c.siblings ? (
-                  <CrumbSwitcher label={c.label} siblings={c.siblings} />
-                ) : c.to ? (
-                  <Link to={c.to} className="hover:text-foreground transition-colors">
-                    {c.label}
-                  </Link>
-                ) : (
-                  <span className="text-foreground font-medium">{c.label}</span>
-                )}
-                {favoriteRoute && leaf && !favoritesBar && <FavoriteRouteButton inline />}
-              </span>
-            )
-          })}
-        </nav>
-      </div>
-      {action}
-    </div>
-  )
 }
 
 export function useDocumentTitle(): string {
@@ -448,23 +443,35 @@ export function usePageTrail(): ResolvedTrail | null {
 }
 
 export function PageBarTrail({ crumbs }: { crumbs: Crumb[] }) {
+  const title = usePageBarTitle()
   if (crumbs.length === 0) return null
   return (
     <nav
       aria-label="Breadcrumb"
       className="flex min-w-0 items-center gap-1.5 whitespace-nowrap text-[13px] text-os-muted"
     >
-      {crumbs.map((c, i) => {
-        const leaf = i === crumbs.length - 1
+      {trailEntries(crumbs).map((c, i, entries) => {
+        const leaf = i === entries.length - 1
+        const separator = i > 0 && (
+          <span aria-hidden className="text-os-container-hi">
+            /
+          </span>
+        )
+        if (Array.isArray(c)) {
+          return (
+            <span key={i} className="flex shrink-0 items-center gap-1.5">
+              {separator}
+              <CrumbOverflow crumbs={c} />
+            </span>
+          )
+        }
         return (
           <span key={i} className={cn('flex items-center gap-1.5', leaf ? 'min-w-0' : 'shrink-0')}>
-            {i > 0 && (
-              <span aria-hidden className="text-os-container-hi">
-                /
-              </span>
-            )}
-            {c.icon}
-            {c.siblings ? (
+            {separator}
+            {leaf && title ? <TitleCrumbIcon title={title} fallback={c.icon} /> : c.icon}
+            {leaf && title?.onRename && !c.to ? (
+              <RenameCrumb title={title.title || c.label} onRename={title.onRename} />
+            ) : c.siblings ? (
               <CrumbSwitcher label={c.label} siblings={c.siblings} />
             ) : c.to ? (
               <Link to={c.to} className="transition-colors hover:text-foreground">

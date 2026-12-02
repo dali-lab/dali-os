@@ -38,8 +38,8 @@ export async function assertNoHorizontalOverflow(
     `[${routeLabel}] outer document scrollWidth (${outerScrollWidth}px) exceeds viewport (${viewportWidth}px)`,
   );
 
-  // Check child frames defensively — mobile is tabless (no iframes) but a
-  // route might embed one (e.g. a video or third-party widget).
+  // Check child frames defensively: a route might embed one (e.g. a video or
+  // third-party widget).
   for (const frame of page.frames()) {
     if (frame === page.mainFrame()) continue;
     const frameScrollWidth = await frame
@@ -130,6 +130,15 @@ export async function resetEducationApplications(offeringId: string) {
  * @param page - Playwright Page instance
  * @param confirmLabel - The dialog's `confirmLabel` (the verb alone, e.g. 'Delete')
  */
+// A click before React hydrates is dropped, so retry until the dialog opens.
+export async function openDialog(page: Page, buttonName: string) {
+  const dialog = page.getByRole('dialog');
+  await expect(async () => {
+    if (!(await dialog.isVisible())) await page.getByRole('button', { name: buttonName }).click();
+    await expect(dialog).toBeVisible({ timeout: 3000 });
+  }).toPass({ timeout: 60_000 });
+}
+
 export async function confirmDialog(page: Page, confirmLabel: string) {
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
@@ -163,6 +172,40 @@ export async function deleteWorkExperiences(userEmail: string, companies: string
        WHERE company = ANY($2) AND "userId" IN (SELECT id FROM "User" WHERE "daliEmail" = $1)`,
       [userEmail, companies],
     );
+  } finally {
+    await client.end();
+  }
+}
+
+export async function resetTaskboard() {
+  const client = new pg.Client(DATABASE_URL);
+  await client.connect();
+  try {
+    await client.query(`DELETE FROM "EducationTask" WHERE "periodId" IN (SELECT id FROM "EducationPeriod" WHERE name LIKE 'E2E %')`);
+    await client.query(`DELETE FROM "EducationMilestone" WHERE "periodId" IN (SELECT id FROM "EducationPeriod" WHERE name LIKE 'E2E %')`);
+    await client.query(`DELETE FROM "EducationPeriod" WHERE name LIKE 'E2E %'`);
+  } finally {
+    await client.end();
+  }
+}
+
+export async function seedTaskboard(): Promise<string> {
+  await resetTaskboard();
+  const client = new pg.Client(DATABASE_URL);
+  await client.connect();
+  try {
+    const { rows } = await client.query<{ id: string }>(
+      `INSERT INTO "EducationPeriod" (id, "updatedAt", name, "shortName", kind, "startDate", "weekCount")
+       VALUES (gen_random_uuid()::text, now(), 'E2E term', 'E2E', 'Term',
+               date_trunc('week', now() + interval '1 day')::date - interval '1 day' - interval '14 days', 10)
+       RETURNING id`,
+    );
+    await client.query(
+      `INSERT INTO "EducationMilestone" (id, "updatedAt", "periodId", name, "startWeek", "endWeek")
+       VALUES (gen_random_uuid()::text, now(), $1, 'E2E milestone', 1, 10)`,
+      [rows[0].id],
+    );
+    return rows[0].id;
   } finally {
     await client.end();
   }

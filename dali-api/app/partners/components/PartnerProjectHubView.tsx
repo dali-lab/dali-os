@@ -13,6 +13,7 @@ import { PartnerMeetingsSection } from "~/partners/components/PartnerMeetingsSec
 import { ProjectCoverImage } from "~/projects/components/ProjectCoverImage";
 import { ProjectIcon } from "~/components/ProjectIcon";
 import { EpicsTimeline } from "~/projects/components/EpicsTimeline";
+import { PartnerRoadmap } from "~/projects/progress/timeline/PartnerRoadmap";
 import { EpicDetail } from "~/projects/components/EpicSprintManager";
 import type {
   PartnerDriveDoc,
@@ -256,6 +257,7 @@ export function PartnerProjectHubView({
     team,
     timelineEpics,
     timelineTerms,
+    progress,
     editableEpics,
     drive,
     meetings,
@@ -354,7 +356,7 @@ export function PartnerProjectHubView({
           Roadmap
         </h2>
         {timelineEpics.length === 0 ? (
-          <div className="rounded-os-card bg-os-card p-6 text-sm text-os-grey">
+          <div className="rounded-os-card bg-os-card p-5 text-sm text-os-grey">
             Nothing on the roadmap yet. Work will appear here once the team
             plans it.
           </div>
@@ -362,14 +364,23 @@ export function PartnerProjectHubView({
           // `compact` because this is a read-only roadmap sitting among the
           // portal's own os cards, not the planning surface: the grid
           // sizes to its bars rather than holding the planning floor.
-          <EpicsTimeline
-            epics={timelineEpics}
-            terms={timelineTerms}
-            hiddenLevels={["task"]}
-            compact
-            onEpicClick={setOpenEpicId}
-            onStoryClick={(epicId) => setOpenEpicId(epicId)}
-          />
+          progress ? (
+            <PartnerRoadmap
+              epics={timelineEpics}
+              terms={timelineTerms}
+              progress={progress}
+              onOpenEpic={setOpenEpicId}
+            />
+          ) : (
+            <EpicsTimeline
+              epics={timelineEpics}
+              terms={timelineTerms}
+              hiddenLevels={["task"]}
+              compact
+              onEpicClick={setOpenEpicId}
+              onStoryClick={(epicId) => setOpenEpicId(epicId)}
+            />
+          )
         )}
       </section>
 
@@ -381,7 +392,7 @@ export function PartnerProjectHubView({
           <Folder className="h-4 w-4" /> Drive
         </h2>
         {isDriveEmpty ? (
-          <div className="rounded-os-card bg-os-card p-6 text-sm text-os-grey">
+          <div className="rounded-os-card bg-os-card p-5 text-sm text-os-grey">
             The team hasn't shared any documents or files yet.
           </div>
         ) : (
@@ -410,7 +421,7 @@ export function PartnerProjectHubView({
           <h2 className="font-heading text-[19px] font-semibold text-foreground mb-3">
             Your DALI team{currentTermCode ? ` · ${termCodeLabel(currentTermCode)}` : ""}
           </h2>
-          <div className="rounded-os-card bg-os-card p-6 grid gap-x-6 gap-y-4 sm:grid-cols-2">
+          <div className="rounded-os-card bg-os-card p-5 grid gap-x-6 gap-y-4 sm:grid-cols-2">
             {team.map((m) => (
               <div key={m.name} className="flex items-center gap-3 min-w-0">
                 <Avatar photoUrl={m.photoUrl} name={m.name} size="md" />
@@ -499,6 +510,7 @@ function SharedFilePreviewModal({
   onClose: () => void;
 }) {
   const url = file.downloadUrl ?? undefined;
+  const saveUrl = file.saveUrl ?? undefined;
   const cat = categorize({
     fileName: file.fileName ?? file.title ?? "",
     contentType: file.contentType,
@@ -521,10 +533,9 @@ function SharedFilePreviewModal({
           {file.title}
         </h2>
         <div className="flex items-center gap-3 flex-shrink-0">
-          {url && (
+          {saveUrl && (
             <a
-              href={url}
-              download={file.fileName ?? undefined}
+              href={saveUrl}
               className="inline-flex items-center gap-1 text-sm font-medium text-os-accent hover:underline"
             >
               <Download className="w-4 h-4" />
@@ -561,10 +572,9 @@ function SharedFilePreviewModal({
               No inline preview for this file type
               {file.contentType ? ` (${file.contentType})` : ""}.
             </p>
-            {url && (
+            {saveUrl && (
               <a
-                href={url}
-                download={file.fileName ?? undefined}
+                href={saveUrl}
                 className="mt-3 inline-flex items-center gap-1 text-os-accent hover:underline"
               >
                 <Download className="w-3.5 h-3.5" />

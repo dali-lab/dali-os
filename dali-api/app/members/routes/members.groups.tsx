@@ -1,21 +1,20 @@
 import { useMemo, useState } from "react";
 import { Link, redirect, useLoaderData, useFetcher } from "react-router";
-import { Tooltip } from "~/components/ui/floating";
+import { MultiSelect, Tooltip } from "~/components/ui/floating";
 import type { Route } from "./+types/members.groups";
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { logAuditEvent } from "~/lib/audit";
-import { listAllGroups } from "~/lib/groups";
+import { listAllGroups } from "~/lib/groups.server";
 import { requireAuth, forbidden } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { canViewForms, currentTermMemberWhere } from "~/lib/roles";
 import { MEMBER_LIST_ORDER_BY } from "~/lib/prisma-shapes";
 import { resolvePhotoUrl } from "~/lib/photo";
-import { Avatar } from "~/components/ui/Avatar";
-import { RolePills } from "~/components/ui/RolePills";
 import { deriveCoreTitles } from "~/lib/core-titles";
 import { Modal, ModalHeader } from "~/components/Modal";
 import { useConfirmSubmit } from "~/components/ui/dialog";
 import { cn } from "~/lib/cn";
+import { GroupRoster, type MemberCardData } from "~/members/components/GroupRoster";
 import {
   Users,
   Plus,
@@ -25,11 +24,11 @@ import {
   ChevronDown,
   Archive,
   ArchiveRestore,
-  ArrowLeft,
   ExternalLink,
 } from "lucide-react";
 import { Radio } from "~/components/ui/Radio";
 import { SearchInput } from "~/components/ui/SearchInput";
+import { Segmented } from "~/components/ui/Segmented";
 import { Toggle } from "~/components/ui/Toggle";
 import {
   GROUP_KIND_ORDER,
@@ -61,16 +60,6 @@ type GroupRow = {
 // card (photo, name, role pills) and link to the member's page. `isCurrentMember`
 // distinguishes pickable users (current-term lab members) from alumni who only
 // appear here because they're still listed in an existing group.
-type MemberCardData = {
-  id: string;
-  firstName: string;
-  lastName: string;
-  daliEmail: string | null;
-  photoUrl: string | null;
-  coreTitles: string[];
-  domainRoles: { domainName: string; level: string }[];
-  isCurrentMember: boolean;
-};
 
 type TermOption = { id: string; code: string };
 
@@ -333,50 +322,18 @@ export default function AdminConsoleGroups() {
     return true;
   });
 
-  const activeCount = groups.filter((g: GroupRow) => !g.archived).length;
-
   return (
     <div className="space-y-6">
-      <Link
-        to="/members"
-        className="text-sm text-muted-foreground hover:text-foreground inline-flex items-center gap-1"
-      >
-        <ArrowLeft className="h-4 w-4" aria-hidden />
-        People
-      </Link>
-
       {/* Same header shape as the People directory this sits beside: title
-          left, add control right. The design's title carries the page on its
-          own, so the decorative Users glyph goes with the smaller heading. */}
+          left, add control right. */}
       <header className="flex items-start justify-between gap-3 flex-wrap">
-        <div className="flex items-center gap-3">
-          <h1
-            className={cn(
-              "font-heading text-foreground",
-              "text-4xl font-medium",
-            )}
-          >
-            Groups
-          </h1>
-          <span
-            className={cn(
-              "rounded-full font-medium",
-              "bg-os-container px-3 py-1 text-xs text-foreground",
-            )}
-          >
-            {activeCount}
-          </span>
-        </div>
+        <h1 className="text-2xl font-bold text-foreground">Groups</h1>
         <button
           type="button"
           onClick={() => setCreating(true)}
           className="os-add-btn"
         >
-          <Plus
-            className="h-[17px] w-[17px]"
-            strokeWidth={3}
-            aria-hidden
-          />
+          <Plus className="h-4 w-4" strokeWidth={3} aria-hidden />
           New group
         </button>
       </header>
@@ -403,11 +360,11 @@ export default function AdminConsoleGroups() {
         </div>
       )}
 
-      <div className="space-y-3">
+      <div className="space-y-5">
         {groups.length === 0 && (
           <div
             className={cn(
-              "text-sm text-muted-foreground/70 px-4 py-8 text-center bg-card border border-border",
+              "text-sm text-muted-foreground/70 px-4 py-8 text-center bg-os-well",
               "rounded-os-card",
             )}
           >
@@ -417,7 +374,7 @@ export default function AdminConsoleGroups() {
         {groups.length > 0 && visibleGroups.length === 0 && (
           <div
             className={cn(
-              "text-sm text-muted-foreground/70 px-4 py-8 text-center bg-card border border-border",
+              "text-sm text-muted-foreground/70 px-4 py-8 text-center bg-os-well",
               "rounded-os-card",
             )}
           >
@@ -430,8 +387,8 @@ export default function AdminConsoleGroups() {
           const kindGroups = visibleGroups.filter((g) => groupKind(g) === kind);
           if (kindGroups.length === 0) return null;
           return (
-            <div key={kind} className="space-y-3">
-              <h2 className="text-xs font-semibold uppercase tracking-widest text-os-grey">
+            <div key={kind} className="space-y-1.5">
+              <h2 className="font-heading text-base font-semibold text-foreground">
                 {GROUP_KIND_LABELS[kind]}
               </h2>
               {kindGroups.map((g) => (
@@ -465,37 +422,26 @@ function StatusTabs({
   status: StatusFilter;
   onChange: (s: StatusFilter) => void;
 }) {
-  const tabs: { value: StatusFilter; label: string }[] = [
-    { value: "active", label: "Active" },
-    { value: "archived", label: "Archived" },
-    { value: "all", label: "All" },
-  ];
   return (
-    <div
-      className={cn(
-        "inline-flex border border-border",
-        "rounded-full bg-os-card p-1",
-      )}
-    >
-      {tabs.map((t) => (
-        <button
-          key={t.value}
-          type="button"
-          onClick={() => onChange(t.value)}
-          className={cn(
-            "text-sm transition-colors",
-            "rounded-full px-4 py-1.5",
-            status === t.value
-              ? "bg-os-container font-medium text-foreground"
-              : "text-muted-foreground hover:text-foreground",
-          )}
-          aria-pressed={status === t.value}
-        >
-          {t.label}
-        </button>
-      ))}
-    </div>
+    <Segmented<StatusFilter>
+      value={status}
+      onChange={onChange}
+      ariaLabel="Group status"
+      size="md"
+      pill
+      options={[
+        { value: "active", label: "Active" },
+        { value: "archived", label: "Archived" },
+        { value: "all", label: "All" },
+      ]}
+    />
   );
+}
+
+export function groupMemberOptions(members: MemberCardData[]) {
+  return members
+    .filter((m) => m.isCurrentMember)
+    .map((m) => ({ value: m.id, label: memberLabel(m), description: m.daliEmail ?? undefined }));
 }
 
 function CreateGroupForm({
@@ -510,20 +456,9 @@ function CreateGroupForm({
   const fetcher = useFetcher();
   const [name, setName] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
-  const [query, setQuery] = useState("");
   // "always" = never term-bound; "terms" = archive after the chosen term(s) end.
   const [scope, setScope] = useState<"always" | "terms">("always");
   const [boundTerms, setBoundTerms] = useState<string[]>([]);
-
-  const filtered = members.filter((m) => {
-    if (!m.isCurrentMember) return false;
-    if (!query) return true;
-    const ql = query.toLowerCase();
-    return (
-      `${m.firstName} ${m.lastName}`.toLowerCase().includes(ql) ||
-      (m.daliEmail ?? "").toLowerCase().includes(ql)
-    );
-  });
 
   const submitting = fetcher.state !== "idle";
   const termsOk = scope === "always" || boundTerms.length > 0;
@@ -605,7 +540,7 @@ function CreateGroupForm({
                       )
                     }
                     aria-pressed={on}
-                    className={`px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${
+                    className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors ${
                       on
                         ? "bg-os-accent text-os-bg border-os-accent"
                         : "bg-background text-foreground border-border hover:bg-muted/50"
@@ -620,72 +555,18 @@ function CreateGroupForm({
         </fieldset>
 
         <div>
-          <label className="block text-sm font-medium text-foreground mb-1">
+          <span className="block text-sm font-medium text-foreground mb-1">
             Members ({selected.length})
-          </label>
-          {selected.length > 0 && (
-            <div className="flex flex-wrap gap-1.5 mb-2">
-              {selected.map((id) => {
-                const m = findMember(members, id);
-                if (!m) return null;
-                return (
-                  <span
-                    key={id}
-                    className={cn(
-                      "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium",
-                      "bg-os-accent/15 text-os-accent",
-                    )}
-                  >
-                    {memberLabel(m)}
-                    <button
-                      type="button"
-                      onClick={() => setSelected(selected.filter((s) => s !== id))}
-                      aria-label={`Remove ${memberLabel(m)}`}
-                      className="hover:text-foreground"
-                    >
-                      <X className="w-3 h-3" />
-                    </button>
-                  </span>
-                );
-              })}
-            </div>
-          )}
-          <SearchInput
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search by name or email…"
-            size="sm"
-            containerClassName="w-full"
+          </span>
+          <MultiSelect
+            values={selected}
+            onChange={setSelected}
+            options={groupMemberOptions(members)}
+            searchable
+            ariaLabel="Members"
+            placeholder="Add members"
+            searchPlaceholder="Search by name or email"
           />
-          <div
-            className={cn(
-              "mt-2 max-h-48 overflow-y-auto border border-border bg-background",
-              "rounded-os-item",
-            )}
-          >
-            {filtered.slice(0, 50).map((m) => {
-              const isSel = selected.includes(m.id);
-              return (
-                <button
-                  key={m.id}
-                  type="button"
-                  onClick={() =>
-                    setSelected(isSel ? selected.filter((s) => s !== m.id) : [...selected, m.id])
-                  }
-                  className={`w-full text-left px-3 py-1.5 text-sm hover:bg-muted/50 flex justify-between items-center ${
-                    isSel ? "bg-muted/30" : ""
-                  }`}
-                >
-                  <span>{memberLabel(m)}</span>
-                  {isSel && (
-                    <span className={cn("text-xs", "text-os-accent")}>
-                      Selected
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
         </div>
 
         <div className="flex items-center justify-end gap-2 pt-1">
@@ -723,11 +604,6 @@ function CreateGroupForm({
   );
 }
 
-// Lookup helper used inside CreateGroupForm where we only have the array.
-function findMember(members: MemberCardData[], id: string): MemberCardData | undefined {
-  return members.find((m) => m.id === id);
-}
-
 function GroupCard({
   group,
   members,
@@ -759,13 +635,17 @@ function GroupCard({
   return (
     <div
       className={cn(
-        "bg-card border border-border transition-colors",
-        "rounded-os-card",
+        "rounded-os-card transition-colors",
+        // Open groups take a faint wash of the area accent (the Lab blue on
+        // this page); closed rows stay flat with a neutral hover.
+        expanded
+          ? "bg-[color-mix(in_srgb,var(--color-os-accent)_7%,var(--color-os-card))]"
+          : "hover:bg-os-hover",
         group.archived && "opacity-75",
       )}
     >
       {/* Collapsed header: metadata only. Clicking the row toggles expansion. */}
-      <div className="flex items-center gap-3 p-4">
+      <div className="flex items-center gap-3 px-3 py-2">
         <button
           type="button"
           onClick={() => setExpanded((v) => !v)}
@@ -773,7 +653,11 @@ function GroupCard({
           aria-label={expanded ? "Collapse group" : "Expand group"}
           className="text-muted-foreground hover:text-foreground flex-shrink-0"
         >
-          {expanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+          {expanded ? (
+            <ChevronDown className="w-4 h-4 text-os-accent" />
+          ) : (
+            <ChevronRight className="w-4 h-4" />
+          )}
         </button>
         <button
           type="button"
@@ -790,8 +674,8 @@ function GroupCard({
             >
               <span
                 className={cn(
-                  "font-medium uppercase tracking-wide",
-                  "rounded-full border border-os-accent/35 px-2.5 py-0.5 text-xs text-os-accent",
+                  "font-semibold uppercase tracking-wide",
+                  "rounded-[6px] bg-os-accent/25 px-2.5 py-0.5 text-xs text-os-accent",
                 )}
               >
                 Auto
@@ -802,7 +686,7 @@ function GroupCard({
             <span
               className={cn(
                 "font-medium uppercase tracking-wide",
-                "rounded-full border border-os-amber/35 px-2.5 py-0.5 text-xs text-os-amber",
+                "rounded-[6px] bg-os-amber/15 px-2.5 py-0.5 text-xs text-os-amber",
               )}
             >
               Archived
@@ -812,7 +696,7 @@ function GroupCard({
             <span
               className={cn(
                 "font-medium",
-                "rounded-full bg-os-container px-3 py-1 text-xs text-foreground",
+                "rounded-[6px] bg-os-container px-3 py-1 text-xs text-foreground",
               )}
             >
               {group.boundTermCodes.join(", ")}
@@ -888,36 +772,16 @@ function GroupCard({
       </div>
 
       {expanded && (
-        <div className="px-4 pb-4 space-y-3 border-t border-border pt-3">
+        <div className="px-3 pb-3 space-y-3">
           {group.memberIds.length === 0 && (
             <p className="text-sm text-muted-foreground/70">No members.</p>
           )}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-            {group.memberIds.map((uid) => {
-              const m = membersById.get(uid);
-              if (!m) {
-                return (
-                  <div
-                    key={uid}
-                    className={cn(
-                      "border border-border p-2 bg-background text-xs text-muted-foreground",
-                      "rounded-os-item",
-                    )}
-                  >
-                    Unknown member
-                  </div>
-                );
-              }
-              return (
-                <ExpandedMemberCard
-                  key={uid}
-                  member={m}
-                  removable={!isSystem}
-                  groupId={group.id}
-                />
-              );
-            })}
-          </div>
+          <GroupRoster
+            memberIds={group.memberIds}
+            membersById={membersById}
+            removable={!isSystem}
+            groupId={group.id}
+          />
 
           {!isSystem && !addingMember && available.length > 0 && (
             <button
@@ -925,7 +789,7 @@ function GroupCard({
               onClick={() => setAddingMember(true)}
               className={cn(
                 "inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium bg-muted text-muted-foreground hover:bg-muted/80",
-                "rounded-full",
+                "rounded-lg",
               )}
             >
               <Plus className="w-3 h-3" /> Add member
@@ -935,7 +799,7 @@ function GroupCard({
           {!isSystem && addingMember && (
             <div
               className={cn(
-                "border border-border bg-background p-2 space-y-2",
+                "bg-os-bg dark:bg-os-card p-2 space-y-2",
                 "rounded-os-item",
               )}
             >
@@ -983,73 +847,6 @@ function GroupCard({
             </div>
           )}
         </div>
-      )}
-    </div>
-  );
-}
-
-function ExpandedMemberCard({
-  member,
-  removable,
-  groupId,
-}: {
-  member: MemberCardData;
-  removable: boolean;
-  groupId: string;
-}) {
-  const fetcher = useFetcher();
-  const confirmSubmit = useConfirmSubmit();
-  const fullName = `${member.firstName} ${member.lastName}`.trim();
-  return (
-    <div
-      className={cn(
-        "relative border border-border p-2 bg-background flex items-start gap-2 hover:bg-muted/10 transition-colors",
-        "rounded-os-item",
-      )}
-    >
-      <Link to={`/members/${member.id}`} className="flex items-start gap-2 min-w-0 flex-1">
-        <Avatar photoUrl={member.photoUrl} name={fullName} size="sm" className="flex-shrink-0" />
-        <div className="min-w-0 flex-1">
-          <div className="text-sm font-medium text-foreground truncate">{fullName}</div>
-          <div className="mt-1">
-            {member.coreTitles.length === 0 && member.domainRoles.length === 0 ? (
-              <span className="text-muted-foreground text-xs">—</span>
-            ) : (
-              <RolePills
-                coreTitles={member.coreTitles}
-                domainRoles={member.domainRoles}
-                size="sm"
-                showLevel
-              />
-            )}
-          </div>
-        </div>
-      </Link>
-      {removable && (
-        <fetcher.Form
-          method="post"
-          className="flex-shrink-0"
-          onSubmit={confirmSubmit({
-            title: `Remove ${fullName} from this group?`,
-            description:
-              "They lose anything shared with the group — document shares and scheduling audiences that name it. You can add them back.",
-            confirmLabel: "Remove",
-            tone: "destructive",
-          })}
-        >
-          <input type="hidden" name="intent" value="remove-member" />
-          <input type="hidden" name="groupId" value={groupId} />
-          <input type="hidden" name="userId" value={member.id} />
-          <Tooltip content={`Remove ${fullName} from group`}>
-            <button
-              type="submit"
-              aria-label={`Remove ${fullName} from group`}
-              className="text-muted-foreground hover:text-destructive p-0.5"
-            >
-              <X className="w-3 h-3" />
-            </button>
-          </Tooltip>
-        </fetcher.Form>
       )}
     </div>
   );

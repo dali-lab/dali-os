@@ -1,6 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { prismaMock, listCreds, getCreds, neonMock, flyMock } = vi.hoisted(() => ({
+const { logError, prismaMock, listCreds, getCreds, neonMock, flyMock } = vi.hoisted(() => ({
+  logError: vi.fn(),
   prismaMock: {
     infraSnapshot: { create: vi.fn(), deleteMany: vi.fn(), findMany: vi.fn() },
     infraUsageSample: { upsert: vi.fn() },
@@ -8,20 +9,21 @@ const { prismaMock, listCreds, getCreds, neonMock, flyMock } = vi.hoisted(() => 
   listCreds: vi.fn(),
   getCreds: vi.fn(),
   neonMock: { getNeonInventory: vi.fn(), getConsumption: vi.fn(), neonConfigured: vi.fn() },
-  flyMock: { getFlyInventory: vi.fn(), getFlyEgressByApp: vi.fn(), getFlyMachineHoursByApp: vi.fn() },
+  flyMock: { getFlyInventory: vi.fn(), getFlyEgressByApp: vi.fn(), getFlyMachineHoursByApp: vi.fn(), getFlyDayByApp: vi.fn() },
 }));
 
-vi.mock("~/lib/db", () => ({ prisma: prismaMock }));
+vi.mock("~/lib/db.server", () => ({ prisma: prismaMock }));
 vi.mock("~/lib/infra/project-infra.server", () => ({
   listEnabledInfraProjectCreds: listCreds,
   getProjectInfraCreds: getCreds,
 }));
+vi.mock("~/lib/log.server", () => ({ logError }));
 vi.mock("~/lib/infra/fly.server", () => flyMock);
 vi.mock("~/lib/infra/neon.server", () => neonMock);
 const { vwMock } = vi.hoisted(() => ({ vwMock: { getVaultInventory: vi.fn(), vaultwardenConfigured: vi.fn() } }));
 vi.mock("~/lib/infra/vaultwarden.server", () => vwMock);
 
-import { adoptOrgSnapshot, refreshProjectInfra, refreshVaultSnapshot, runInfraSnapshot } from "../infra-snapshot.server";
+import { adoptOrgSnapshot, flyDailyDays, refreshProjectInfra, refreshVaultSnapshot, runInfraSnapshot } from "../infra-snapshot.server";
 
 const now = new Date("2026-10-25T12:00:00Z");
 const ctx = { now, lastSuccessAt: new Date("2026-10-25T11:00:00Z"), settings: {} };
@@ -158,6 +160,22 @@ describe("runInfraSnapshot Neon", () => {
     await runInfraSnapshot(ctx);
     expect(upserts().map((u) => u.create.scopeType)).toEqual(["neon-project-month", "neon-branch-month"]);
   });
+
+  it("logs which consumption read failed and why", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    listCreds.mockResolvedValue([creds("p1", ["np-a"])]);
+    neonMock.getConsumption.mockImplementation(async (opts: Opts) => {
+      if (opts.scope === "branches") throw new Error("Neon API 400 on /consumption_history/v2/branches");
+      return consumption(opts);
+    });
+    await runInfraSnapshot(ctx);
+    expect(error).toHaveBeenCalledWith(
+      "infra-snapshot neon branches read failed",
+      "org-dali-1",
+      "Neon API 400 on /consumption_history/v2/branches",
+    );
+    error.mockRestore();
+  });
 });
 
 describe("runInfraSnapshot Fly", () => {
@@ -175,6 +193,7 @@ describe("runInfraSnapshot Fly", () => {
       { appName: "ultrasound", egressBytes: 20 },
     ]);
     flyMock.getFlyMachineHoursByApp.mockResolvedValue([{ appName: "web", machineHours: 48 }]);
+    flyMock.getFlyDayByApp.mockResolvedValue([]);
   });
 
   it("reads a shared org once per run", async () => {
@@ -219,6 +238,41 @@ describe("runInfraSnapshot Fly", () => {
     expect(upserts().map((u) => u.create.metric)).toEqual(["egress_bytes"]);
   });
 
+  it("logs a failed Prometheus read with its status", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    listCreds.mockResolvedValue([flyCreds("p1", ["web"])]);
+    flyMock.getFlyEgressByApp.mockRejectedValue(new Error("Fly Prometheus 401"));
+    await runInfraSnapshot(ctx);
+    expect(error).toHaveBeenCalledWith("infra-snapshot fly egress read failed", "dali-os", "Fly Prometheus 401");
+    error.mockRestore();
+  });
+
+  it("stores one row per app, metric and day for linked apps", async () => {
+    listCreds.mockResolvedValue([flyCreds("p1", ["web"])]);
+    flyMock.getFlyDayByApp.mockImplementation(async (_t: string, _o: string, day: Date) => [
+      { appName: "web", metric: "requests", value: day.getUTCDate() },
+      { appName: "ultrasound", metric: "requests", value: 1 },
+    ]);
+    await runInfraSnapshot(ctx);
+    const daily = upserts().filter((u) => u.create.scopeType === "fly-app-day").map((u) => u.create);
+    expect(daily).toEqual([
+      expect.objectContaining({ scopeId: "web", metric: "requests", value: 24, at: new Date("2026-10-24T00:00:00Z") }),
+      expect.objectContaining({ scopeId: "web", metric: "requests", value: 25, at: new Date("2026-10-25T00:00:00Z") }),
+    ]);
+  });
+
+  it("logs a failed day and keeps the others", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    listCreds.mockResolvedValue([flyCreds("p1", ["web"])]);
+    flyMock.getFlyDayByApp
+      .mockRejectedValueOnce(new Error("Fly Prometheus 429"))
+      .mockResolvedValueOnce([{ appName: "web", metric: "requests", value: 5 }]);
+    await runInfraSnapshot(ctx);
+    expect(error).toHaveBeenCalledWith("infra-snapshot fly daily read failed", "dali-os", "Fly Prometheus 429");
+    expect(upserts().filter((u) => u.create.scopeType === "fly-app-day")).toHaveLength(1);
+    error.mockRestore();
+  });
+
   it("skips a project without a read token", async () => {
     listCreds.mockResolvedValue([{ ...flyCreds("p1", ["web"]), flyReadToken: null }]);
     await runInfraSnapshot(ctx);
@@ -258,7 +312,16 @@ describe("adoptOrgSnapshot", () => {
 });
 
 describe("refreshProjectInfra", () => {
+  afterEach(() => vi.useRealTimers());
+
+  const dailyFrom = async () => {
+    await vi.waitFor(() => expect(calls().some((c) => c.granularity === "daily")).toBe(true));
+    return calls().find((c) => c.granularity === "daily")!.from;
+  };
+
   it("adopts the org's sweep, then sweeps the project with a full daily window", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-15T12:00:00Z"));
     getCreds.mockResolvedValue(creds("p1", ["np-a"]));
     prismaMock.infraSnapshot.findMany.mockResolvedValue([
       { projectId: "p2", payload: inventory("org-dali-1") },
@@ -266,9 +329,16 @@ describe("refreshProjectInfra", () => {
     await refreshProjectInfra("p1");
     expect(prismaMock.infraSnapshot.create.mock.calls[0][0].data.projectId).toBe("p1");
     await vi.waitFor(() => expect(neonMock.getNeonInventory).toHaveBeenCalledWith("org-dali-1"));
-    await vi.waitFor(() => expect(calls().some((c) => c.granularity === "daily")).toBe(true));
-    const daily = calls().find((c) => c.granularity === "daily")!;
-    expect(new Date(daily.from).getUTCDate()).toBe(1);
+    expect(await dailyFrom()).toBe("2026-10-01T00:00:00.000Z");
+  });
+
+  it("starts the daily window at Neon's 60-day limit when last month's 1st is older", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-30T12:00:00Z"));
+    getCreds.mockResolvedValue(creds("p1", ["np-a"]));
+    prismaMock.infraSnapshot.findMany.mockResolvedValue([]);
+    await refreshProjectInfra("p1");
+    expect(await dailyFrom()).toBe("2026-10-02T00:00:00.000Z");
   });
 
   it("does nothing when the sweep is off", async () => {
@@ -282,6 +352,15 @@ describe("refreshProjectInfra", () => {
     getCreds.mockResolvedValue(null);
     await refreshProjectInfra("p404");
     expect(neonMock.getNeonInventory).not.toHaveBeenCalled();
+  });
+
+  it("logs and carries on when adopting an org sweep fails", async () => {
+    getCreds.mockResolvedValue({ ...creds("p1", ["np-a"]), flyOrgSlug: "fly-org" });
+    const boom = new Error("db down");
+    prismaMock.infraSnapshot.findMany.mockRejectedValue(boom);
+    await expect(refreshProjectInfra("p1")).resolves.toBeUndefined();
+    expect(logError).toHaveBeenCalledWith("infra.adopt-snapshot", boom, { projectId: "p1", provider: "fly" });
+    expect(logError).toHaveBeenCalledWith("infra.adopt-snapshot", boom, { projectId: "p1", provider: "neon" });
   });
 
   it("does not throw when the background sweep fails", async () => {
@@ -348,5 +427,25 @@ describe("Vaultwarden sweep", () => {
     listCreds.mockResolvedValue([creds("p1", ["np-a"])]);
     await runInfraSnapshot(ctx);
     expect(neonMock.getNeonInventory).toHaveBeenCalled();
+  });
+});
+
+describe("flyDailyDays", () => {
+  const days = (c: { now: Date; lastSuccessAt: Date | null }) =>
+    flyDailyDays({ ...c, settings: {} }).map((d) => d.toISOString().slice(0, 10));
+
+  it("reads the 12 days Fly keeps on the first run of a UTC day", () => {
+    const out = days({ now, lastSuccessAt: new Date("2026-10-24T23:00:00Z") });
+    expect(out).toHaveLength(12);
+    expect(out[0]).toBe("2026-10-14");
+    expect(out[11]).toBe("2026-10-25");
+  });
+
+  it("reads them all on the very first run", () => {
+    expect(days({ now, lastSuccessAt: null })).toHaveLength(12);
+  });
+
+  it("reads yesterday and today on later runs that day", () => {
+    expect(days({ now, lastSuccessAt: new Date("2026-10-25T11:00:00Z") })).toEqual(["2026-10-24", "2026-10-25"]);
   });
 });

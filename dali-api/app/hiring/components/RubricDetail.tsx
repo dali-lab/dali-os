@@ -29,6 +29,7 @@ import type { RubricCriterion } from '~/types'
 import { formatDateTime } from '~/lib/display'
 import { useUserTimeZone } from '~/hooks/useUserTimeZone'
 import { useSharedArray } from '~/components/collab/useSharedCollection'
+import { useUndoKeys } from '~/hooks/useUndoKeys'
 import { rubricDraftName } from '~/collab/roomName'
 import {
   ManagedEditorShell,
@@ -121,6 +122,7 @@ export function RubricDetail() {
     'items',
     initialCriteria,
   )
+  useUndoKeys({ undo, redo, canUndo, canRedo })
 
   // ── Criterion mutators ───────────────────────────────────────────────────
 
@@ -269,9 +271,9 @@ export function RubricDetail() {
         !isCreatingVersion ? (
           <button
             onClick={handleStartCreate}
-            className={buttonClasses("primary", "md")}
+            className={buttonClasses("primary", "sm")}
           >
-            <Plus className="w-4 h-4 mr-2" />
+            <Plus className="w-4 h-4" />
             New Version
           </button>
         ) : null
@@ -394,8 +396,9 @@ export function RubricDetail() {
                               <Tooltip content="Remove criterion">
                                 <button
                                   type="button"
+                                  aria-label="Remove criterion"
                                   onClick={() => void handleRemoveCriterion(c.key)}
-                                  className="p-1.5 text-red-600 hover:bg-red-50 rounded-md"
+                                  className="p-1.5 text-os-red hover:bg-os-red/10 rounded-md"
                                 >
                                   <Trash2 className="w-4 h-4" />
                                 </button>
@@ -435,6 +438,7 @@ export function RubricDetail() {
                             <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 touch:opacity-100 focus-within:opacity-100 transition-opacity">
                               <button
                                 type="button"
+                                aria-label="Edit criterion"
                                 onClick={() => startEditing(c)}
                                 className="p-1.5 text-muted-foreground/70 hover:text-foreground rounded-md hover:bg-muted"
                               >
@@ -442,8 +446,9 @@ export function RubricDetail() {
                               </button>
                               <button
                                 type="button"
+                                aria-label="Remove criterion"
                                 onClick={() => void handleRemoveCriterion(c.key)}
-                                className="p-1.5 text-muted-foreground/70 hover:text-red-600 rounded-md hover:bg-red-50"
+                                className="p-1.5 text-muted-foreground/70 hover:text-os-red rounded-md hover:bg-os-red/10"
                               >
                                 <Trash2 className="w-4 h-4" />
                               </button>

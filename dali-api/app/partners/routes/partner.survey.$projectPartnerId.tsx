@@ -5,7 +5,7 @@
 import { useMemo, useState } from "react";
 import { Form, redirect, useLoaderData, useNavigation } from "react-router";
 import type { Route } from "./+types/partner.survey.$projectPartnerId";
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { requirePartnerOrgAccess } from "~/partners/lib/partner-auth.server";
 import { loadSurveyForm } from "~/partners/lib/partner-survey.server";
 import { validateAnswers } from "~/forms/lib/public-form";
@@ -17,11 +17,11 @@ import {
   FormPagerNav,
   FormPageHeading,
 } from "~/forms/components/FormPager";
-import { paginateQuestions } from "~/lib/form-pages";
+import { visiblePages, visibleQuestions } from "~/forms/lib/form-logic";
 import { FormQuestionField } from "~/components/form-builder/QuestionField";
 import { DocEditor } from "~/components/doc";
 import { isEmptyBlocks } from "~/lib/blocks";
-import { findMissingRequired } from "~/lib/form-answers";
+import { findMissingRequired } from "~/forms/lib/form-answers";
 
 export const meta: Route.MetaFunction = () => [{ title: "Project survey · DALI OS" }];
 
@@ -137,14 +137,14 @@ export default function PartnerSurvey({ actionData }: Route.ComponentProps) {
   const [formAnswers, setFormAnswers] = useState<Record<string, string>>({});
   const [clientError, setClientError] = useState<string | null>(null);
 
-  const pages = useMemo(() => paginateQuestions(surveyForm?.questions ?? []), [surveyForm]);
+  const pages = useMemo(() => visiblePages(surveyForm?.questions ?? [], formAnswers), [surveyForm, formAnswers]);
   const pager = useFormPager(pages);
 
   const error = clientError ?? (actionData && "error" in actionData ? actionData.error : null);
 
   function checkRequired(e: React.FormEvent<HTMLFormElement>) {
     const missing = surveyForm
-      ? findMissingRequired(surveyForm.questions, (q) => formAnswers[q.key])
+      ? findMissingRequired(visibleQuestions(surveyForm.questions, formAnswers), (q) => formAnswers[q.key])
       : [];
     if (missing.length > 0) {
       e.preventDefault();
@@ -182,7 +182,7 @@ export default function PartnerSurvey({ actionData }: Route.ComponentProps) {
       </p>
 
       {error && (
-        <p className="mb-4 text-sm text-red-600 bg-red-50 rounded-lg px-4 py-3">{error}</p>
+        <p className="mb-4 text-sm text-os-red bg-os-red/10 rounded-lg px-4 py-3">{error}</p>
       )}
 
       <Form method="post" onSubmit={checkRequired} className="flex flex-col gap-6">

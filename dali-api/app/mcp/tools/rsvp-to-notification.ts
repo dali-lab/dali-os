@@ -3,8 +3,8 @@
 // including the best-effort Google Calendar attendee response push. Requires
 // the `mcp:write` scope.
 
-import { prisma } from "~/lib/db";
-import { updateGoogleAttendeeRsvp } from "~/lib/google-calendar";
+import { prisma } from "~/lib/db.server";
+import { updateGoogleAttendeeRsvp } from "~/calendar/lib/google-calendar.server";
 import { markCalendarChanged } from "~/calendar/lib/external-cache.server";
 import { primaryEmail } from "~/lib/display";
 

@@ -1,13 +1,11 @@
-// POST /api/meeting-recordings: flag gate, the scheduledMeetingId resolution
+// POST /api/meeting-recordings: the scheduledMeetingId resolution
 // path (attachMeetingNote + recordingPolicy), and the lab-wide cap.
 
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
-vi.mock("~/lib/roles", () => ({ getUserRoles: vi.fn().mockResolvedValue({}) }));
-vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: vi.fn() }));
-vi.mock("~/lib/scheduled-meeting", () => ({ attachMeetingNote: vi.fn() }));
-vi.mock("~/lib/meeting-recording.server", () => ({
+vi.mock("~/calendar/lib/meeting-artifacts.server", () => ({ attachMeetingNote: vi.fn() }));
+vi.mock("~/calendar/lib/meeting-recording.server", () => ({
   canRecordInto: vi.fn(),
   createRecording: vi.fn(),
   projectRecordingDisabled: vi.fn(),
@@ -19,13 +17,12 @@ vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
 
 import { requireAuth } from "~/lib/auth";
 import { logAuditEvent } from "~/lib/audit";
-import { isFeatureEnabled } from "~/lib/feature-flags.server";
-import { attachMeetingNote } from "~/lib/scheduled-meeting";
+import { attachMeetingNote } from "~/calendar/lib/meeting-artifacts.server";
 import {
   canRecordInto,
   createRecording,
   projectRecordingDisabled,
-} from "~/lib/meeting-recording.server";
+} from "~/calendar/lib/meeting-recording.server";
 import { action } from "~/routes/api.meeting-recordings";
 
 function post(body: unknown): Request {
@@ -46,13 +43,33 @@ beforeEach(() => {
     user: { sub: "u1", email: "u@dali.edu", type: "member" },
     sessionId: "s1",
   } as never);
-  vi.mocked(isFeatureEnabled).mockResolvedValue(true);
   vi.mocked(canRecordInto).mockResolvedValue(true);
   vi.mocked(projectRecordingDisabled).mockResolvedValue(false);
   vi.mocked(createRecording).mockResolvedValue({ id: "rec1" } as never);
 });
 
 describe("POST /api/meeting-recordings", () => {
+  it("stores what the client reports about its capture, ignoring junk", async () => {
+    await run({
+      documentName: "doc:p1:body",
+      captureSource: "desktop",
+      appVersion: "0.1.21",
+      clientPlatform: "MacIntel",
+    });
+    expect(createRecording).toHaveBeenCalledWith("u1", "doc:p1:body", expect.anything(), {
+      captureSource: "desktop",
+      appVersion: "0.1.21",
+      clientPlatform: "MacIntel",
+    });
+
+    await run({ documentName: "doc:p1:body", captureSource: "carrier-pigeon", appVersion: null, clientPlatform: "x".repeat(99) });
+    expect(createRecording).toHaveBeenLastCalledWith("u1", "doc:p1:body", expect.anything(), {
+      captureSource: undefined,
+      appVersion: undefined,
+      clientPlatform: "x".repeat(32),
+    });
+  });
+
   it("creates a recording directly from a documentName", async () => {
     const res = await run({ documentName: "doc:p1:body" });
     expect(res.status).toBe(201);
@@ -62,11 +79,6 @@ describe("POST /api/meeting-recordings", () => {
       transcriptionEnabled: true,
       aiEnabled: true,
     });
-  });
-
-  it("is off without the flag", async () => {
-    vi.mocked(isFeatureEnabled).mockResolvedValue(false);
-    expect((await run({ documentName: "doc:p1:body" })).status).toBe(403);
   });
 
   it("403s recordingDisabled when the meeting's project has recording off", async () => {
@@ -162,12 +174,6 @@ describe("POST /api/meeting-recordings", () => {
     it("does not log when access is refused", async () => {
       vi.mocked(canRecordInto).mockResolvedValue(false);
       expect((await run({ documentName: "doc:p1:body" })).status).toBe(403);
-      expect(logAuditEvent).not.toHaveBeenCalled();
-    });
-
-    it("does not log when the flag is off", async () => {
-      vi.mocked(isFeatureEnabled).mockResolvedValue(false);
-      await run({ documentName: "doc:p1:body" });
       expect(logAuditEvent).not.toHaveBeenCalled();
     });
 

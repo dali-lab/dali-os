@@ -12,8 +12,11 @@
 // Disabled under Vitest so unit tests that mock Prisma keep seeing one query
 // per call; a test of the helper itself opts in via setTtlCacheEnabledForTests.
 
+import { recordCacheRead } from "~/lib/perf-stats";
+
 type Entry = { value: unknown; expiresAt: number };
 
+const SWEEP_AT = 1000;
 const entries = new Map<string, Entry>();
 const inflight = new Map<string, Promise<unknown>>();
 
@@ -26,24 +29,45 @@ function enabled(): boolean {
 
 /**
  * Run `compute` at most once per `ttlMs` for `key`, sharing an in-flight
- * promise with concurrent callers. A rejection is not cached.
+ * promise with concurrent callers. A rejection is not cached, nor is a value
+ * `shouldCache` rejects.
  */
-export function cachedForTtl<T>(key: string, ttlMs: number, compute: () => Promise<T>): Promise<T> {
+export function cachedForTtl<T>(
+  key: string,
+  ttlMs: number,
+  compute: () => Promise<T>,
+  shouldCache: (value: T) => boolean = () => true,
+): Promise<T> {
   if (!enabled()) return compute();
   const now = Date.now();
   const hit = entries.get(key);
-  if (hit && hit.expiresAt > now) return Promise.resolve(hit.value as T);
+  if (hit && hit.expiresAt > now) {
+    recordCacheRead(key, true);
+    return Promise.resolve(hit.value as T);
+  }
   const pending = inflight.get(key);
-  if (pending) return pending as Promise<T>;
+  if (pending) {
+    recordCacheRead(key, true);
+    return pending as Promise<T>;
+  }
+  recordCacheRead(key, false);
 
   const promise = compute().then(
     (value) => {
-      entries.set(key, { value, expiresAt: Date.now() + ttlMs });
-      inflight.delete(key);
+      if (inflight.get(key) === promise) {
+        if (shouldCache(value)) {
+          const at = Date.now();
+          if (entries.size >= SWEEP_AT) {
+            for (const [k, e] of entries) if (e.expiresAt <= at) entries.delete(k);
+          }
+          entries.set(key, { value, expiresAt: at + ttlMs });
+        }
+        inflight.delete(key);
+      }
       return value;
     },
     (err) => {
-      inflight.delete(key);
+      if (inflight.get(key) === promise) inflight.delete(key);
       throw err;
     },
   );
@@ -60,6 +84,10 @@ export function clearTtlCache(prefix?: string): void {
   }
   for (const key of entries.keys()) if (key.startsWith(prefix)) entries.delete(key);
   for (const key of inflight.keys()) if (key.startsWith(prefix)) inflight.delete(key);
+}
+
+export function ttlCacheSizeForTests(): number {
+  return entries.size;
 }
 
 export function setTtlCacheEnabledForTests(value: boolean | null): void {

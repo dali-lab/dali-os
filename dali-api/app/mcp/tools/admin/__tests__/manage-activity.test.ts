@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
-vi.mock("~/lib/db", () => ({
+vi.mock("~/lib/db.server", () => ({
   prisma: {
     activity: { findUnique: vi.fn() },
     activityEvent: { count: vi.fn() },
@@ -9,7 +9,6 @@ vi.mock("~/lib/db", () => ({
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn() }));
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("~/lib/activities.server", () => ({
-  listActivitiesForAdmin: vi.fn(),
   createActivity: vi.fn(),
   updateActivity: vi.fn(),
   setActivityStatus: vi.fn(),
@@ -17,11 +16,10 @@ vi.mock("~/lib/activities.server", () => ({
 }));
 vi.mock("~/lib/activities", () => ({ isActivityKind: vi.fn() }));
 
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { isCore } from "~/lib/roles";
 import { logAuditEvent } from "~/lib/audit";
 import {
-  listActivitiesForAdmin,
   createActivity,
   updateActivity,
   setActivityStatus,
@@ -62,7 +60,6 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(isCore).mockResolvedValue(true);
   vi.mocked(isActivityKind).mockReturnValue(true);
-  vi.mocked(listActivitiesForAdmin).mockResolvedValue([ACTIVITY_ROW]);
   vi.mocked(createActivity).mockResolvedValue({ id: "act-new" } as any);
   vi.mocked(updateActivity).mockResolvedValue({} as any);
   vi.mocked(setActivityStatus).mockResolvedValue({} as any);
@@ -82,29 +79,14 @@ describe("manage_activity", () => {
   it("throws McpForbiddenError when caller is not Core", async () => {
     vi.mocked(isCore).mockResolvedValue(false);
     await expect(
-      runManageActivity(makeCtx("u-nobody"), { action: "list" }),
+      runManageActivity(makeCtx("u-nobody"), { action: "create", name: "x", kind: "scavenger_hunt" }),
     ).rejects.toMatchObject({ name: "McpForbiddenError", status: 403 });
-    expect(listActivitiesForAdmin).not.toHaveBeenCalled();
+    expect(createActivity).not.toHaveBeenCalled();
   });
 
-  describe("action: list", () => {
-    it("returns activities with ISO timestamps", async () => {
-      const out = (await runManageActivity(makeCtx(), { action: "list" })) as {
-        activities: any[];
-      };
-      expect(out).toHaveProperty("activities");
-      expect(out.activities).toHaveLength(1);
-      expect(out.activities[0]).toMatchObject({
-        id: "act-1",
-        kind: "scavenger_hunt",
-        name: "Fall Hunt",
-        status: "Draft",
-        startsAt: "2026-09-01T00:00:00.000Z",
-        endsAt: "2026-09-08T00:00:00.000Z",
-        participantCount: 0,
-        eventCount: 0,
-      });
-    });
+  it("no longer lists", async () => {
+    expect((MANAGE_ACTIVITY_TOOL.inputSchema.properties.action as { enum: string[] }).enum).not.toContain("list");
+    await expect(runManageActivity(makeCtx(), { action: "list" })).rejects.toMatchObject({ name: "McpInvalidError" });
   });
 
   describe("action: create", () => {

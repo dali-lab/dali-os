@@ -16,10 +16,25 @@ export const MAX_FORM_UPLOAD_BYTES = 50 * 1024 * 1024;
 
 export const MAX_FORM_UPLOAD_LABEL = "50 MB";
 
-// The prefix QuestionField builds for every form file-upload answer.
 const FORM_UPLOAD_PREFIX = "applications/";
 
+export function formUploadKeyPrefix(questionKey: string): string {
+  return `${FORM_UPLOAD_PREFIX}${questionKey}/`;
+}
+
+export function isFormUploadKeyFor(key: string, questionKey: string): boolean {
+  if (questionKey.includes("/") || resolveKeySegments(key) !== key.replace(/^\/+/, "")) return false;
+  const unscoped = key.replace(/^\/+/, "").replace(/^uploads\//, "");
+  const prefix = formUploadKeyPrefix(questionKey);
+  if (!unscoped.startsWith(prefix)) return false;
+  const name = unscoped.slice(prefix.length);
+  return name !== "" && !name.includes("/");
+}
+
 const RELEASE_NOTE_PREFIX = "release-notes/";
+
+// Gallery originals are kept untouched for printing; camera files run large.
+const GALLERY_ORIGINAL_PREFIX = "gallery-originals/";
 
 // Key prefixes (under uploads/) that land in the ProjectFile store: the project
 // Files tab and task attachments, a non-project file's new version, and the
@@ -52,12 +67,37 @@ export const FORM_UPLOAD_CAP: UploadCap = {
   expiresIn: 900,
 };
 
+export const CUSTOM_EMOJI_MAX_BYTES = 256 * 1024;
+export const CUSTOM_EMOJI_PREFIX = "custom-emoji/";
+
+// Reactions render at chip size, so an emoji never needs to be larger than this.
+export const CUSTOM_EMOJI_UPLOAD_CAP: UploadCap = {
+  maxBytes: CUSTOM_EMOJI_MAX_BYTES,
+  label: "256 KB",
+  expiresIn: 300,
+};
+
 /** Prefixes minted only by the server. A client-supplied key under one is
  *  refused at presign and never signed for read. */
-export const RESERVED_UPLOAD_PREFIXES = ["uploads/payroll-imports/", "uploads/resumes/"];
+export const DRIVE_DOWNLOAD_PREFIX = "uploads/drive-downloads/";
+export const RESERVED_UPLOAD_PREFIXES = [
+  "uploads/payroll-imports/",
+  "uploads/resumes/",
+  DRIVE_DOWNLOAD_PREFIX,
+];
+
+function resolveKeySegments(key: string): string {
+  const out: string[] = [];
+  for (const seg of key.split("/")) {
+    if (seg === "" || seg === ".") continue;
+    if (seg === "..") out.pop();
+    else out.push(seg);
+  }
+  return out.join("/");
+}
 
 export function isReservedUploadKey(key: string): boolean {
-  const scoped = `uploads/${key.replace(/^\/+/, "").replace(/^uploads\//, "")}`;
+  const scoped = `uploads/${resolveKeySegments(key).replace(/^uploads\//, "")}`;
   return RESERVED_UPLOAD_PREFIXES.some((p) => scoped.startsWith(p));
 }
 
@@ -68,7 +108,12 @@ export function isReservedUploadKey(key: string): boolean {
 export function uploadCapForKey(key: string): UploadCap {
   const unscoped = key.replace(/^\/+/, "").replace(/^uploads\//, "");
   if (FILE_STORE_PREFIXES.some((p) => unscoped.startsWith(p))) return FILE_STORE_UPLOAD_CAP;
-  if (unscoped.startsWith(FORM_UPLOAD_PREFIX) || unscoped.startsWith(RELEASE_NOTE_PREFIX)) {
+  if (unscoped.startsWith(CUSTOM_EMOJI_PREFIX)) return CUSTOM_EMOJI_UPLOAD_CAP;
+  if (
+    unscoped.startsWith(FORM_UPLOAD_PREFIX) ||
+    unscoped.startsWith(RELEASE_NOTE_PREFIX) ||
+    unscoped.startsWith(GALLERY_ORIGINAL_PREFIX)
+  ) {
     return FORM_UPLOAD_CAP;
   }
   return DEFAULT_UPLOAD_CAP;

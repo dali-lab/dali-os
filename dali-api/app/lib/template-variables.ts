@@ -32,8 +32,16 @@ export const TEMPLATE_VARIABLES_REGISTRY = {
     contexts: ["email"],
   },
   location: { description: "Interview or event location.", contexts: ["email"] },
-  meetingUrl: { description: "Zoom join URL for online interviews.", contexts: ["email"] },
+  meetingUrl: { description: "Google Meet link for online interviews. Empty for in-person ones; {{location}} already includes it.", contexts: ["email"] },
   eventTitle: { description: "The application event's title.", contexts: ["email"] },
+  guestName: { description: "The person who booked, as they typed their name.", contexts: ["email"] },
+  hostName: { description: "The member the booking is with.", contexts: ["email"] },
+  linkTitle: { description: "The booking link's title, such as General meeting.", contexts: ["email"] },
+  bookingTime: { description: "When the booking is, written out in the recipient's timezone.", contexts: ["email"] },
+  previousTime: { description: "When the booking was before it moved, in the recipient's timezone.", contexts: ["email"] },
+  manageUrl: { description: "The guest's private link to reschedule or cancel their booking.", contexts: ["email"] },
+  bookingPageUrl: { description: "The host's booking page, where the guest can pick another time.", contexts: ["email"] },
+  hostNote: { description: "The note the host left when cancelling. Empty when there isn't one.", contexts: ["email"] },
   originalCloseDate: {
     description: "The cycle's original close date (pre-extension), formatted in Eastern Time.",
     contexts: ["email"],
@@ -46,12 +54,63 @@ export const TEMPLATE_VARIABLES_REGISTRY = {
     description: "Link to the DALI Slack workspace.",
     contexts: ["email"],
   },
+  inviteLink: {
+    description: "The alumnus's personal one-time sign-in link. Only offered on the alumni invite email.",
+    contexts: ["email"],
+  },
+  initiative: {
+    description: "The initiative an alum is being asked to help with. Only offered on the alumni outreach email.",
+    contexts: ["email"],
+  },
+  role: {
+    description: "The role on the initiative. Only offered on the alumni outreach email.",
+    contexts: ["email"],
+  },
+  senderName: {
+    description: "The name of the Core member sending the email. Only offered on the alumni outreach email.",
+    contexts: ["email"],
+  },
+  loginUrl: {
+    description: "Link to the DALI OS login page.",
+    contexts: ["email"],
+  },
+  daliEmail: {
+    description: "The new member's @dali.dartmouth.edu login address.",
+    contexts: ["email"],
+  },
+  tempPassword: {
+    description:
+      "The account's one-time first password. A live credential: it renders only into the acceptance email and is never logged.",
+    contexts: ["email"],
+  },
   closeDate: {
     description: "A domain or cycle close date, formatted in Eastern Time.",
     contexts: ["email"],
   },
   applyUrl: {
     description: "Link to the cycle's apply page.",
+    contexts: ["email"],
+  },
+  // Not {{term}}: that is the cycle's own term on forms, and a hire can start
+  // in a later term than the one the hiring runs in.
+  startTerm: {
+    description: "The term the hire starts in, e.g. 27W: the applicant's pick, or the cycle's term.",
+    contexts: ["email"],
+  },
+  respondBy: {
+    description:
+      "The cycle's respond-by date for this decision (offer or waitlist), e.g. Monday, June 8, 2026. Set on the cycle's Setup tab.",
+    contexts: ["email"],
+  },
+
+  // ── Form receipts ───────────────────────────────────────────────────────
+  formName: { description: "The name of the form that was submitted.", contexts: ["email"] },
+  submittedAt: {
+    description: "When the response was submitted, written out in Eastern Time.",
+    contexts: ["email"],
+  },
+  answers: {
+    description: "The person's answers, one \"Question: answer\" line each. Left out of the copy sent to people who aren't signed in.",
     contexts: ["email"],
   },
 

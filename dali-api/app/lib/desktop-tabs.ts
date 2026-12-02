@@ -10,6 +10,7 @@ export interface DesktopTab {
   url: string;
   origin: string;
   label: string;
+  emoji?: string;
   pinned: boolean;
   ephemeral: boolean;
   lastActivatedAt: number;
@@ -35,6 +36,7 @@ export interface DesktopTabsState {
 export interface OpenTabRequest {
   url: string;
   label: string;
+  emoji?: string | null;
 }
 
 export const MAX_TABS = 20;
@@ -58,6 +60,7 @@ function newTab(req: OpenTabRequest, id: string, now: number, ephemeral: boolean
     url: req.url,
     origin: req.url,
     label: req.label,
+    ...(req.emoji ? { emoji: req.emoji } : {}),
     pinned: false,
     ephemeral,
     lastActivatedAt: now,
@@ -248,6 +251,19 @@ export function labelTab(state: DesktopTabsState, url: string, title: string): D
   const tab = activeTab(state);
   if (!tab || !title || !sameUrl(tab.url, url) || sameUrl(tab.origin, url)) return state;
   return updateTab(state, tab.id, (t) => (t.label === title ? t : { ...t, label: title }));
+}
+
+export function setTabEmoji(state: DesktopTabsState, url: string, emoji: string | null): DesktopTabsState {
+  const tab = activeTab(state);
+  if (!tab || !sameUrl(tab.url, url) || (tab.emoji ?? null) === emoji) return state;
+  return updateTab(state, tab.id, ({ emoji: _, ...rest }) => (emoji ? { ...rest, emoji } : rest));
+}
+
+/** A looked-up emoji for a tab that hasn't shown its page yet. Dropped if the
+ *  tab has moved on or already has one. */
+export function fillTabEmoji(state: DesktopTabsState, id: string, url: string, emoji: string | null): DesktopTabsState {
+  if (!emoji) return state;
+  return updateTab(state, id, (t) => (t.emoji || !sameUrl(t.url, url) ? t : { ...t, emoji }));
 }
 
 /** Move a tab to `toIndex`, keeping pinned tabs clustered on the left. */

@@ -9,8 +9,8 @@
 // never a teammate's, and may archive an inbox to hide it from their own list.
 
 import type { MailAccountKind } from "~/generated/prisma/enums";
-import { prisma } from "~/lib/db";
-import { resolveGroupMembers } from "~/lib/groups";
+import { prisma } from "~/lib/db.server";
+import { resolveGroupMembers } from "~/lib/groups.server";
 import { currentTerm, getUserRoles } from "~/lib/roles";
 import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { PERSONAL_MAIL_NOTICE_VERSION } from "~/email/lib/personal-notice";

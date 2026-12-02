@@ -49,6 +49,9 @@ export type EmailTemplateDef = {
   // several call sites this is their INTERSECTION, so an operator can rely on
   // every listed variable rendering on every path.
   variables: readonly TemplateVariableName[];
+  // Variables the body may not be saved without, because dropping one breaks
+  // the recipient (e.g. an acceptance with no password to log in with).
+  requiredVariables?: readonly TemplateVariableName[];
   // Shown in the editor preview and the test send.
   sample: Record<string, string>;
   footer: EmailFooterKind;
@@ -57,12 +60,15 @@ export type EmailTemplateDef = {
 };
 
 const APPLICANT_SAMPLE = { firstName: "Alex", domain: "Engineering" };
+const RESPOND_BY_SAMPLE = "Monday, June 8, 2026";
+// Kept off the credential key so secret scanners don't read the sample as a real one.
+const TEMP_PASSWORD_SAMPLE = ["kite", "Mango", "42", "river"].join("-");
 const INTERVIEW_SAMPLE = {
   firstName: "Alex",
   domain: "Engineering",
   time: "Tuesday, April 8 at 2:00 PM ET",
   location: "Pod Appa, DALI Lab",
-  meetingUrl: "https://dartmouth.zoom.us/j/000000",
+  meetingUrl: "https://meet.google.com/abc-defg-hij",
 };
 
 export const EMAIL_TEMPLATES = {
@@ -100,14 +106,41 @@ export const EMAIL_TEMPLATES = {
     footer: "transactional",
     whenMissing: "error",
   },
+  // One letter carries the whole acceptance: greeting, DALI login credentials
+  // and next steps. This is the ONLY surface the one-time password renders
+  // into, so {{daliEmail}} and {{tempPassword}} are requiredVariables — a save
+  // that drops either is refused, because a new member then can't log in. When
+  // the acceptance didn't mint a password (account already existed, Core
+  // cycles, provisioning still running), the call site fills both tokens with
+  // stand-in text instead (acceptanceEmailVars in welcome.server.ts). The DALI
+  // logo stays in code: it is an <img>, which the email sanitizer does not
+  // allow through.
   "hiring:decision:Accepted": {
     area: "Hiring",
     label: "Decision: accepted",
     description:
-      "Sent when a lead releases an Accepted decision, and when an applicant is accepted off the waitlist. The onboarding and credentials block is appended to it.",
+      "Sent when a lead releases an Accepted decision, and when an applicant is accepted off the waitlist. One letter carries the greeting, the DALI login credentials and the next steps; both credential placeholders must stay in the body.",
     purpose: "Hiring",
-    variables: ["firstName", "domain"],
-    sample: APPLICANT_SAMPLE,
+    variables: [
+      "firstName",
+      "domain",
+      "startTerm",
+      "respondBy",
+      "loginUrl",
+      "slackUrl",
+      "daliEmail",
+      "tempPassword",
+    ],
+    requiredVariables: ["daliEmail", "tempPassword"],
+    sample: {
+      ...APPLICANT_SAMPLE,
+      startTerm: "27W",
+      respondBy: RESPOND_BY_SAMPLE,
+      loginUrl: "https://os.dali.dartmouth.edu/login",
+      slackUrl: "https://dali-lab.slack.com",
+      daliEmail: "alex.chen.28@dali.dartmouth.edu",
+      tempPassword: TEMP_PASSWORD_SAMPLE,
+    },
     footer: "transactional",
     whenMissing: "error",
   },
@@ -116,8 +149,8 @@ export const EMAIL_TEMPLATES = {
     label: "Decision: waitlisted",
     description: "Sent when a lead releases a Waitlisted decision.",
     purpose: "Hiring",
-    variables: ["firstName", "domain"],
-    sample: APPLICANT_SAMPLE,
+    variables: ["firstName", "domain", "respondBy"],
+    sample: { ...APPLICANT_SAMPLE, respondBy: RESPOND_BY_SAMPLE },
     footer: "transactional",
     whenMissing: "error",
   },
@@ -142,45 +175,6 @@ export const EMAIL_TEMPLATES = {
         "Thank you for your patience while you were on the {{domain}} waitlist. We weren't able to offer you a spot this time, and the waitlist is now closed.",
         'We would love to hear from you again. When the next hiring cycle opens, start an application and choose "Use waitlisted application". Your previous application carries over, and you only fill out a short continued interest form.',
         "Best,\nDALI Hiring",
-      ].join("\n\n"),
-    },
-  },
-
-  // Appended to the Accepted letter above, so an accepted applicant gets one
-  // email rather than two. It exists as its own template because its content and
-  // the decision letter's have different owners and different lifetimes: the
-  // letter is cycle-specific prose a lead rewrites, this is the standing "here's
-  // what happens next" that changes when the dates change.
-  //
-  // Code keeps two pieces deliberately. The credentials paragraph is conditional
-  // (new account / existing password / still provisioning) and carries a live
-  // password, so an operator deleting the wrong line would ship a member a login
-  // they can't use. The logo is an <img>, which no email sanitizer allows through.
-  // Everything that goes stale — the deadline, the required-event day, the term,
-  // the sign-off — is here.
-  "hiring:onboarding:NextSteps": {
-    area: "Hiring",
-    label: "Accepted: onboarding and next steps",
-    description:
-      "Appended to the Accepted decision email. Holds the acceptance deadline, the required-event date and the sign-off, so they change here rather than in a deploy.",
-    purpose: "Hiring",
-    variables: ["slackUrl"],
-    sample: { slackUrl: "https://dali-lab.slack.com" },
-    footer: "transactional",
-    // Clearing it would strip the next-steps half of every acceptance email, so
-    // it falls back rather than vanishing.
-    whenMissing: "default",
-    defaults: {
-      // Unused: this template is appended to the Accepted letter, which carries
-      // the subject. Kept non-empty because a blank subject reads as a bug.
-      subject: "Next steps",
-      body: [
-        "Once you're in, finish setting up by completing your member profile and onboarding steps.",
-        "<strong>The deadline to accept your offer and complete onboarding is June 8th, 2026.</strong>",
-        'We use Slack day-to-day at <a href="{{slackUrl}}">DALI Studios</a>. A teammate will add you to the workspace shortly.',
-        "We also have a special event planned for all day Sunday, September 13th. This is a required event. If there is any concern with this requirement, please reach out.",
-        "We are very excited to welcome you to DALI soon and look forward to an incredible 26F together. Please reach out with any questions.",
-        "Best,\nSean Noh and DALI Hiring",
       ].join("\n\n"),
     },
   },
@@ -288,6 +282,17 @@ export const EMAIL_TEMPLATES = {
     footer: "transactional",
     whenMissing: "skip",
   },
+  "hiring:notification:InterviewInterviewerChanged": {
+    area: "Hiring",
+    label: "Co-interviewer changed (interviewer)",
+    description:
+      "Sent to the interviewer who stays on an interview when the other interviewer changes. Carries the calendar update. Falls back to the interview booked email if this one isn't written.",
+    purpose: "Hiring",
+    variables: ["firstName", "domain", "time", "location", "meetingUrl"],
+    sample: INTERVIEW_SAMPLE,
+    footer: "transactional",
+    whenMissing: "skip",
+  },
   "hiring:notification:InterviewCancelledApplicant": {
     area: "Hiring",
     label: "Interview cancelled (applicant)",
@@ -333,7 +338,7 @@ export const EMAIL_TEMPLATES = {
   "hiring:notification:InterviewReminderApplicant": {
     area: "Hiring",
     label: "Interview reminder (applicant)",
-    description: "Sent 24 hours and 1 hour before the interview.",
+    description: "Sent 1 hour before the interview.",
     purpose: "Hiring",
     variables: ["firstName", "domain", "time", "location", "meetingUrl"],
     sample: INTERVIEW_SAMPLE,
@@ -343,7 +348,7 @@ export const EMAIL_TEMPLATES = {
   "hiring:notification:InterviewReminderInterviewer": {
     area: "Hiring",
     label: "Interview reminder (interviewer)",
-    description: "Sent 24 hours and 1 hour before the interview.",
+    description: "Sent 1 hour before the interview.",
     purpose: "Hiring",
     variables: ["firstName", "domain", "time", "location", "meetingUrl"],
     sample: INTERVIEW_SAMPLE,
@@ -408,6 +413,179 @@ export const EMAIL_TEMPLATES = {
     sample: { firstName: "Alex", domain: "Intro to UX" },
     footer: "transactional",
     whenMissing: "skip",
+  },
+
+  // ── Alumni ───────────────────────────────────────────────────────────────
+  "alumni.invite": {
+    area: "Alumni",
+    label: "Alumni invite",
+    description:
+      "The launch email that gives each alumnus a personal one-time sign-in link. Sent by the invite script; {{inviteLink}} must stay in the body.",
+    purpose: "General",
+    variables: ["firstName", "inviteLink"],
+    requiredVariables: ["inviteLink"],
+    sample: { firstName: "Alex", inviteLink: "https://os.dali.dartmouth.edu/alumni/invite/example" },
+    footer: "transactional",
+    whenMissing: "default",
+    defaults: {
+      subject: "DALI OS is open to alumni",
+      body: [
+        "Hi {{firstName}},",
+        "DALI OS is now open to alumni. The link below signs you in to your account and works once.",
+        '<a href="{{inviteLink}}">Sign in to DALI OS</a>',
+        "The link works once and expires in 60 days. If it has expired, open it and ask for a new one.",
+      ].join("\n\n"),
+    },
+  },
+
+  "alumni.outreach": {
+    area: "Alumni",
+    label: "Alumni outreach",
+    description:
+      "The starting text for an email Core sends to an alum from the Outreach tab. Core can edit the subject and body before sending.",
+    purpose: "General",
+    variables: ["firstName", "initiative", "role", "senderName"],
+    requiredVariables: [],
+    sample: { firstName: "Ada", initiative: "Winter meetup", role: "Panelist", senderName: "Grace" },
+    footer: "transactional",
+    whenMissing: "default",
+    defaults: {
+      subject: "{{initiative}}: {{role}}",
+      body: [
+        "Hi {{firstName}},",
+        "DALI is putting together {{initiative}} and is looking for a {{role}}. Would you be open to helping?",
+        "Reply to this email with any questions.",
+        "{{senderName}}",
+      ].join("\n\n"),
+    },
+  },
+
+  // ── Forms: receipts ──────────────────────────────────────────────────────
+  // Two keys because the copy differs in kind, not wording: the public one has
+  // no {{answers}} on purpose (anyone can type any address into a public form),
+  // so an operator can't add them back by editing a shared body.
+  "forms.receipt": {
+    area: "Forms",
+    label: "Response receipt",
+    description: "Sent to a signed-in person after they submit a form that emails a copy of the response.",
+    purpose: "General",
+    variables: ["firstName", "formName", "submittedAt", "answers"],
+    sample: {
+      firstName: "Alex",
+      formName: "Spring check-in",
+      submittedAt: "Monday, June 8, 2026 at 2:00 PM ET",
+      answers: "How is your week going?: Busy but good\nAnything blocking you?: No",
+    },
+    footer: "transactional",
+    whenMissing: "default",
+    defaults: {
+      subject: "Your response to {{formName}}",
+      body: "Hi {{firstName}},\n\nHere is a copy of your response to {{formName}}, submitted {{submittedAt}}.\n\n{{answers}}",
+    },
+  },
+  "forms.receipt-public": {
+    area: "Forms",
+    label: "Response receipt (not signed in)",
+    description:
+      "Sent to the address someone typed at a form's Email question when they weren't signed in. It never includes their answers.",
+    purpose: "General",
+    variables: ["formName", "submittedAt"],
+    sample: {
+      formName: "Spring check-in",
+      submittedAt: "Monday, June 8, 2026 at 2:00 PM ET",
+    },
+    footer: "transactional",
+    whenMissing: "default",
+    defaults: {
+      subject: "We got your response to {{formName}}",
+      body: "Thanks for filling out {{formName}}. We received your response on {{submittedAt}}.",
+    },
+  },
+  "booking.guest.confirmed": {
+    area: "Calendar",
+    label: "Booking confirmed (guest)",
+    description:
+      "Sent to the person who booked a time through a booking link. It restates the time and carries their private link to reschedule or cancel. It never includes their note.",
+    purpose: "General",
+    variables: ["guestName", "hostName", "linkTitle", "bookingTime", "meetingUrl", "manageUrl", "bookingPageUrl"],
+    sample: {
+      guestName: "Grace Hopper",
+      hostName: "Ada Lovelace",
+      linkTitle: "General meeting",
+      bookingTime: "Tuesday, April 8 at 2:00 PM ET",
+      meetingUrl: "https://meet.google.com/abc-defg-hij",
+      manageUrl: "https://os.dali.dartmouth.edu/book/manage/example",
+      bookingPageUrl: "https://os.dali.dartmouth.edu/book/ada/general",
+    },
+    footer: "transactional",
+    whenMissing: "default",
+    defaults: {
+      subject: "You are booked with {{hostName}}: {{linkTitle}}",
+      body: "Hi {{guestName}},\n\nYou are booked with {{hostName}} for {{linkTitle}} on {{bookingTime}}.\n\nJoin: {{meetingUrl}}\n\nNeed a different time? Reschedule or cancel at {{manageUrl}}.",
+    },
+  },
+  "booking.guest.rescheduled": {
+    area: "Calendar",
+    label: "Booking rescheduled (guest)",
+    description: "Sent to the person who booked when their booking moves to a new time.",
+    purpose: "General",
+    variables: ["guestName", "hostName", "linkTitle", "bookingTime", "previousTime", "meetingUrl", "manageUrl"],
+    sample: {
+      guestName: "Grace Hopper",
+      hostName: "Ada Lovelace",
+      linkTitle: "General meeting",
+      bookingTime: "Wednesday, April 9 at 3:00 PM ET",
+      previousTime: "Tuesday, April 8 at 2:00 PM ET",
+      meetingUrl: "https://meet.google.com/abc-defg-hij",
+      manageUrl: "https://os.dali.dartmouth.edu/book/manage/example",
+    },
+    footer: "transactional",
+    whenMissing: "default",
+    defaults: {
+      subject: "Your time with {{hostName}} moved: {{linkTitle}}",
+      body: "Hi {{guestName}},\n\nYour booking with {{hostName}} for {{linkTitle}} is now {{bookingTime}}. It was {{previousTime}}.\n\nJoin: {{meetingUrl}}\n\nReschedule or cancel at {{manageUrl}}.",
+    },
+  },
+  "booking.guest.cancelled": {
+    area: "Calendar",
+    label: "Booking cancelled by the guest",
+    description: "Sent to the person who cancelled their own booking, to confirm it.",
+    purpose: "General",
+    variables: ["guestName", "hostName", "linkTitle", "bookingTime", "bookingPageUrl"],
+    sample: {
+      guestName: "Grace Hopper",
+      hostName: "Ada Lovelace",
+      linkTitle: "General meeting",
+      bookingTime: "Tuesday, April 8 at 2:00 PM ET",
+      bookingPageUrl: "https://os.dali.dartmouth.edu/book/ada/general",
+    },
+    footer: "transactional",
+    whenMissing: "default",
+    defaults: {
+      subject: "Your booking with {{hostName}} is cancelled",
+      body: "Hi {{guestName}},\n\nYour booking with {{hostName}} for {{linkTitle}} on {{bookingTime}} is cancelled.\n\nTo book another time, go to {{bookingPageUrl}}.",
+    },
+  },
+  "booking.guest.cancelled-by-host": {
+    area: "Calendar",
+    label: "Booking cancelled by the host",
+    description: "Sent to the person who booked when the host cancels, or deletes the link and cancels its bookings.",
+    purpose: "General",
+    variables: ["guestName", "hostName", "linkTitle", "bookingTime", "hostNote", "bookingPageUrl"],
+    sample: {
+      guestName: "Grace Hopper",
+      hostName: "Ada Lovelace",
+      linkTitle: "General meeting",
+      bookingTime: "Tuesday, April 8 at 2:00 PM ET",
+      hostNote: "Something came up. Sorry about that.",
+      bookingPageUrl: "https://os.dali.dartmouth.edu/book/ada/general",
+    },
+    footer: "transactional",
+    whenMissing: "default",
+    defaults: {
+      subject: "{{hostName}} cancelled {{linkTitle}}",
+      body: "Hi {{guestName}},\n\n{{hostName}} cancelled your booking for {{linkTitle}} on {{bookingTime}}.\n\n{{hostNote}}\n\nTo book another time, go to {{bookingPageUrl}}.",
+    },
   },
 } as const satisfies Record<string, EmailTemplateDef>;
 
@@ -504,4 +682,16 @@ export function educationKey(slot: string): EmailTemplateKey {
   const key = `education:${slot}`;
   if (!isEmailTemplateKey(key)) throw new Error(`unknown education email slot: ${slot}`);
   return key;
+}
+
+export function sampleWith(key: EmailTemplateKey, overrides: unknown): Record<string, string> {
+  const def = emailTemplateDef(key);
+  const out = { ...def.sample };
+  if (!overrides || typeof overrides !== "object") return out;
+  for (const [name, value] of Object.entries(overrides)) {
+    if ((def.variables as readonly string[]).includes(name) && typeof value === "string" && value.length <= 200) {
+      out[name] = value;
+    }
+  }
+  return out;
 }

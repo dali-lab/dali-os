@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { Fragment, useEffect, useId, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, useNavigate, useRevalidator } from "react-router";
 import { EllipsisVertical, FilePlus, FileText, List, MoreHorizontal, PanelLeftClose, Plus } from "lucide-react";
@@ -19,13 +19,23 @@ import {
   removeFromNotebookRequest,
   renameRequest,
   sendJson,
+  setNoteDateRequest,
   type JsonRequest,
 } from "~/components/notebooks/notebook-requests";
+import { DateField } from "~/components/ui/DateField";
 import { useOpenMeetingNote } from "~/calendar/components/AddMeetingNoteModal";
 import { cn } from "~/lib/cn";
 import { formatDateShort } from "~/lib/display";
 
-export type NotebookTab = { id: string; label: string; meeting: string | null; isNote: boolean };
+export type NotebookTab = {
+  id: string;
+  label: string;
+  meeting: string | null;
+  isNote: boolean;
+  week: string | null;
+  /** YYYY-MM-DD in the application timezone, or null when the note has no date. */
+  date: string | null;
+};
 
 export type NotebookView = {
   id: string;
@@ -60,8 +70,20 @@ function useNotebookRequest() {
 type Panel = "add-document" | "merge" | "template" | null;
 
 /** The Add and ⋯ menus plus the dialogs they open; shared by the tab rail and
- *  the single-note line. `iconOnly` draws Add as a bare plus, the rail's header style. */
-function NotebookControls({ notebook, iconOnly = false }: { notebook: NotebookView; iconOnly?: boolean }) {
+ *  the single-note line. `iconOnly` draws Add as a bare plus, the rail's header style.
+ *  `show` renders just one of the two menus — the rail keeps ⋯ beside the title
+ *  and draws Add as its own row (`addRow`) at the foot of the tab list. */
+function NotebookControls({
+  notebook,
+  iconOnly = false,
+  show = "all",
+  addRow = false,
+}: {
+  notebook: NotebookView;
+  iconOnly?: boolean;
+  show?: "all" | "add" | "options";
+  addRow?: boolean;
+}) {
   const dialog = useDialog();
   const toast = useToast();
   const navigate = useNavigate();
@@ -102,11 +124,19 @@ function NotebookControls({ notebook, iconOnly = false }: { notebook: NotebookVi
 
   return (
     <>
-      <div className="flex items-center gap-1">
+      <div className={cn("flex items-center gap-1", addRow && "w-full")}>
+        {show !== "options" && (
         <Menu
           ariaLabel="Add to notebook"
           trigger={
-            iconOnly ? (
+            addRow ? (
+              <button
+                type="button"
+                className="flex w-full items-center gap-2 rounded-os-item px-3 py-2 text-sm text-os-grey transition-colors hover:bg-os-container hover:text-foreground"
+              >
+                <Plus className="h-4 w-4" aria-hidden /> Add
+              </button>
+            ) : iconOnly ? (
               <Tooltip content="Add">
                 <button type="button" className="os-icon-btn">
                   <Plus className="h-4 w-4" aria-hidden />
@@ -144,7 +174,8 @@ function NotebookControls({ notebook, iconOnly = false }: { notebook: NotebookVi
             Existing document…
           </Menu.Item>
         </Menu>
-        {notebook.canManage && (
+        )}
+        {notebook.canManage && show !== "add" && (
           <Menu
             align="right"
             ariaLabel="Notebook options"
@@ -323,6 +354,63 @@ function SetTemplateModal({
   );
 }
 
+function SetNoteDateModal({
+  tab,
+  onClose,
+  onSaved,
+}: {
+  tab: NotebookTab;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const titleId = useId();
+  const run = useNotebookRequest();
+  const [value, setValue] = useState(tab.date ?? "");
+  const [saving, setSaving] = useState(false);
+
+  if (typeof document === "undefined") return null;
+
+  async function save(next: string | null) {
+    setSaving(true);
+    const ok = await run(setNoteDateRequest(tab.id, next), onSaved);
+    if (!ok) setSaving(false);
+  }
+
+  return createPortal(
+    <Modal open onClose={onClose} labelledBy={titleId} containerClassName={modalCardClass("max-w-sm")}>
+      <ModalHeader titleId={titleId} title="When did this note happen?" onClose={onClose} />
+      <p className="mb-3 text-sm text-muted-foreground">
+        Picks the week this note sits under in the rail.
+      </p>
+      <DateField mode="date" value={value} onChange={setValue} ariaLabel="Note date" />
+      <div className="mt-6 flex items-center justify-between gap-2">
+        <button
+          type="button"
+          disabled={saving || !tab.date}
+          onClick={() => void save(null)}
+          className={buttonClasses("ghost", "sm")}
+        >
+          Clear date
+        </button>
+        <div className="flex items-center gap-2">
+          <button type="button" onClick={onClose} className={buttonClasses("ghost", "sm")}>
+            Cancel
+          </button>
+          <button
+            type="button"
+            disabled={saving || !value}
+            className={buttonClasses("primary", "sm")}
+            onClick={() => void save(value)}
+          >
+            Save
+          </button>
+        </div>
+      </div>
+    </Modal>,
+    document.body,
+  );
+}
+
 function NotebookTitle({ notebook }: { notebook: NotebookView }) {
   const revalidator = useRevalidator();
   const run = useNotebookRequest();
@@ -370,6 +458,7 @@ function TabMenu({ notebook, tab, current }: { notebook: NotebookView; tab: Note
   const revalidator = useRevalidator();
   const run = useNotebookRequest();
   const [picking, setPicking] = useState(false);
+  const [dating, setDating] = useState(false);
 
   async function rename() {
     const next = await dialog.prompt({
@@ -406,6 +495,23 @@ function TabMenu({ notebook, tab, current }: { notebook: NotebookView; tab: Note
     }
   }
 
+  async function trashNote() {
+    const ok = await dialog.confirm({
+      title: "Move this note to Trash?",
+      description: `“${tab.label}” goes to Trash. You can restore it from there.`,
+      confirmLabel: "Move to Trash",
+      tone: "destructive",
+    });
+    if (!ok) return;
+    await run(notebookRequest(notebook.id, { intent: "trash-note", pageId: tab.id }), (data) => {
+      toast.success("Note moved to Trash");
+      const next = notebook.tabs.find((t) => t.id !== tab.id);
+      if (data?.notebookTrashed || !next) navigate("/drive");
+      else if (current) navigate(`/documents/${next.id}`);
+      else revalidator.revalidate();
+    });
+  }
+
   return (
     <>
       <Menu
@@ -425,10 +531,31 @@ function TabMenu({ notebook, tab, current }: { notebook: NotebookView; tab: Note
         }
       >
         <Menu.Item onSelect={() => void rename()}>Rename…</Menu.Item>
+        {!tab.isNote && (
+          <Menu.Item onSelect={() => setDating(true)}>{tab.date ? "Change date…" : "Set date…"}</Menu.Item>
+        )}
         {tab.isNote && <Menu.Item onSelect={() => void detach()}>Detach from meeting</Menu.Item>}
         <Menu.Item onSelect={() => setPicking(true)}>Move to notebook…</Menu.Item>
         <Menu.Item onSelect={() => void remove()}>Remove from notebook</Menu.Item>
+        {notebook.canEdit && (
+          <>
+            <Menu.Separator />
+            <Menu.Item destructive onSelect={() => void trashNote()}>
+              Move to Trash
+            </Menu.Item>
+          </>
+        )}
       </Menu>
+      {dating && (
+        <SetNoteDateModal
+          tab={tab}
+          onClose={() => setDating(false)}
+          onSaved={() => {
+            setDating(false);
+            revalidator.revalidate();
+          }}
+        />
+      )}
       {picking && (
         <NotebookPicker
           open
@@ -464,7 +591,10 @@ export function NotebookRail({ notebook, currentId }: { notebook: NotebookView; 
         "flex min-w-0 shrink-0 flex-col gap-3 lg:sticky lg:top-4",
         // Collapsed, the pill stands on the page by itself: a card around it
         // made a third nested surface.
-        collapsed ? cn(card, "p-3 lg:w-auto lg:items-start lg:border-0 lg:bg-transparent lg:p-0") : cn(card, "p-3 lg:w-60"),
+        // Expanded, mt-4 matches the pt-4 DocumentEditor puts above the doc card so the two tops line up.
+        collapsed
+          ? cn(card, "p-3 lg:w-auto lg:items-start lg:border-0 lg:bg-transparent lg:p-0")
+          : cn(card, "p-3 lg:mt-4 lg:w-60"),
       )}
     >
       {/* pt-2 matches the doc top bar's py-2 so the pill centers on that row. */}
@@ -484,9 +614,11 @@ export function NotebookRail({ notebook, currentId }: { notebook: NotebookView; 
         </div>
       )}
       <div className={cn("contents", collapsed && "lg:hidden")}>
+        {/* The name keeps most of the row (only the two quiet icons beside
+            it); Add lives as its own row at the foot of the tab list. */}
         <div className="flex items-center gap-1">
           <NotebookTitle notebook={notebook} />
-          <NotebookControls notebook={notebook} iconOnly />
+          <NotebookControls notebook={notebook} iconOnly show="options" />
           <IconButton
             label="Hide tabs"
             icon={PanelLeftClose}
@@ -495,34 +627,52 @@ export function NotebookRail({ notebook, currentId }: { notebook: NotebookView; 
           />
         </div>
         <ul className="flex gap-1 overflow-x-auto lg:max-h-[70vh] lg:flex-col lg:gap-0.5 lg:overflow-y-auto">
-          {notebook.tabs.map((tab) => {
+          {notebook.tabs.map((tab, i) => {
             const current = tab.id === currentId;
+            const newWeek = tab.week !== null && tab.week !== notebook.tabs[i - 1]?.week;
             return (
-              <li
-                key={tab.id}
-                className={cn(
-                  "group relative flex shrink-0 items-center rounded-full pr-1 transition-colors",
-                  current ? "bg-os-accent/15" : "hover:bg-os-container",
+              <Fragment key={tab.id}>
+                {newWeek && (
+                  <li
+                    role="presentation"
+                    data-testid="notebook-rail-week"
+                    className={cn("hidden items-center gap-2 px-3 pb-1 lg:flex", i > 0 && "pt-3")}
+                  >
+                    <span className="whitespace-nowrap text-xs font-bold uppercase tracking-wider text-os-muted">
+                      {tab.week}
+                    </span>
+                    <span aria-hidden className="h-px flex-1 bg-os-container" />
+                  </li>
                 )}
-              >
-                <Link
-                  to={`/documents/${tab.id}`}
-                  aria-current={current ? "page" : undefined}
+                <li
                   className={cn(
-                    "flex min-w-0 flex-1 items-center gap-3 rounded-full py-2 pl-3 pr-2 text-sm",
-                    current ? "font-medium text-os-accent" : "text-foreground",
+                    "group relative flex shrink-0 items-center rounded-os-item pr-1 transition-colors",
+                    current ? "bg-os-accent/25" : "hover:bg-os-container",
                   )}
                 >
-                  <FileText className={cn("h-4 w-4 shrink-0", current ? "text-os-accent" : "text-os-grey")} aria-hidden />
-                  <span className="min-w-0">
-                    <Truncated text={tab.label} />
-                    {tab.meeting && <span className="block truncate text-xs text-os-grey">{tab.meeting}</span>}
-                  </span>
-                </Link>
-                {notebook.canManage && <TabMenu notebook={notebook} tab={tab} current={current} />}
-              </li>
+                  <Link
+                    to={`/documents/${tab.id}`}
+                    aria-current={current ? "page" : undefined}
+                    className={cn(
+                      "flex min-w-0 flex-1 items-center rounded-os-item py-2 pl-3 pr-2 text-sm",
+                      current ? "font-medium text-os-accent" : "text-foreground",
+                    )}
+                  >
+                    <span className="min-w-0">
+                      <Truncated text={tab.label} />
+                      {tab.meeting && <span className="block truncate text-xs text-os-grey">{tab.meeting}</span>}
+                    </span>
+                  </Link>
+                  {notebook.canManage && <TabMenu notebook={notebook} tab={tab} current={current} />}
+                </li>
+              </Fragment>
             );
           })}
+          {/* The Add entry closes the list itself, shaped like the page rows,
+              so it's right under the last page rather than off in the chrome. */}
+          <li className="shrink-0 lg:w-full">
+            <NotebookControls notebook={notebook} show="add" addRow />
+          </li>
         </ul>
       </div>
     </nav>

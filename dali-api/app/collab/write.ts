@@ -14,9 +14,11 @@
 // then on.
 
 import * as Y from "yjs";
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { getCollabServer } from "./server";
-import { maybeSnapshot, storeDocument } from "./persistence";
+import { formDraftName } from "./roomName";
+import { agentAnnouncer, bodyTexts, changedTextRange } from "./agent-presence.server";
+import { loadDocument, maybeSnapshot, storeDocument } from "./persistence";
 import {
   BLOCKNOTE_FRAGMENT,
   blocksToFragment,
@@ -36,33 +38,106 @@ export async function replaceCollabDocContent(
   authorId: string,
 ): Promise<void> {
   const blocks = ensureBlocks(content);
+  const announcer = agentAnnouncer();
+  await transactCollabDoc(
+    name,
+    authorId,
+    (live) => {
+      const before = bodyTexts(live).map((t) => t.toString());
+      blocksToFragment(blocks, live.getXmlFragment(BLOCKNOTE_FRAGMENT));
+      return changedTextRange(before, live);
+    },
+    {
+      afterLiveChange: (range) =>
+        void announcer.then((announce) => announce({ action: "editing", docRoom: name, range })),
+    },
+  );
+}
 
+export async function loadPersistedDoc(name: string, doc: Y.Doc): Promise<void> {
+  const row = await prisma.collabDocument.findUnique({
+    where: { name },
+    select: { state: true },
+  });
+  if (row) Y.applyUpdate(doc, new Uint8Array(row.state));
+  else await loadDocument(name, doc);
+}
+
+export async function transactCollabDoc<T>(
+  name: string,
+  authorId: string,
+  mutate: (doc: Y.Doc) => T,
+  options: {
+    afterLiveChange?: (result: T) => void;
+    prepare?: (doc: Y.Doc) => Promise<void>;
+  } = {},
+): Promise<T> {
+  const server = getCollabServer();
+  if (server) {
+    const conn = await server.hocuspocus.openDirectConnection(name, { authorId });
+    try {
+      if (options.prepare && conn.document) await options.prepare(conn.document);
+      let outcome: { value: T } | undefined;
+      const stored = conn.transact((live) => {
+        outcome = { value: mutate(live) };
+      });
+      const applied = outcome as { value: T } | undefined;
+      if (applied) options.afterLiveChange?.(applied.value);
+      await stored;
+      return applied!.value;
+    } finally {
+      await conn.disconnect();
+    }
+  }
+
+  const live = new Y.Doc();
+  try {
+    await loadPersistedDoc(name, live);
+    await options.prepare?.(live);
+    let result!: T;
+    live.transact(() => {
+      result = mutate(live);
+    });
+    const stored = await storeDocument(name, live);
+    if (stored) await maybeSnapshot(name, stored, [authorId]);
+    return result;
+  } finally {
+    live.destroy();
+  }
+}
+
+export async function replaceFormDraftRoom(
+  formId: string,
+  questions: object[],
+  authorId: string,
+): Promise<void> {
+  await transactCollabDoc(formDraftName(formId), authorId, (live) => {
+    const items = live.getArray<Y.Map<unknown>>("items");
+    items.delete(0, items.length);
+    items.push(
+      questions.map((q) => {
+        const m = new Y.Map<unknown>();
+        for (const [k, v] of Object.entries(q)) m.set(k, v);
+        return m;
+      }),
+    );
+  });
+}
+
+export async function clearFormDraftRoom(formId: string): Promise<void> {
+  const name = formDraftName(formId);
   const server = getCollabServer();
   if (server) {
     const conn = await server.hocuspocus.openDirectConnection(name);
     try {
       await conn.transact((live) => {
-        blocksToFragment(blocks, live.getXmlFragment(BLOCKNOTE_FRAGMENT));
+        const items = live.getArray("items");
+        items.delete(0, items.length);
       });
     } finally {
       await conn.disconnect();
     }
     return;
   }
-
-  const live = new Y.Doc();
-  try {
-    const row = await prisma.collabDocument.findUnique({
-      where: { name },
-      select: { state: true },
-    });
-    if (row) Y.applyUpdate(live, new Uint8Array(row.state));
-    live.transact(() => {
-      blocksToFragment(blocks, live.getXmlFragment(BLOCKNOTE_FRAGMENT));
-    });
-    const stored = await storeDocument(name, live);
-    if (stored) await maybeSnapshot(name, stored, [authorId]);
-  } finally {
-    live.destroy();
-  }
+  await prisma.collabDocument.deleteMany({ where: { name } });
 }

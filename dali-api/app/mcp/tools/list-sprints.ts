@@ -1,19 +1,23 @@
-// MCP `list_sprints` — a project's sprints. Any authenticated member can read.
-//
-// Sprints are not stored rows: a sprint is a fixed one-week band anchored to
-// each term the project runs (Sprint 1..N per term), the same grid the project
-// timeline and task board draw. A task belongs to a sprint by its dates. This
-// tool computes that grid so callers can see the sprint calendar.
+// MCP `list_sprints` — a board's sprints. Sprints are per board: the board's
+// anchor (Monday, a weekday, a recurring meeting, or None) cuts each term it
+// runs into sprints, the same boundaries the task board and rollover use.
 
-import { prisma } from "~/lib/db";
-import { DAY, SPRINT_DAYS, utcDayOf, localTodayUtcDay } from "~/projects/lib/timeline-days";
-
-const SPRINT_STEP = SPRINT_DAYS * DAY;
+import { prisma } from "~/lib/db.server";
+import { DAY_MS, easternToday } from "~/lib/lab-weeks.shared";
+import { requireBoardRead } from "./access";
+import {
+  currentGridSprint,
+  gridSprints,
+  isoDay,
+  loadBoardGrid,
+  sprintPhase,
+  termLabWeeks,
+} from "./_board-sprints";
 
 export const LIST_SPRINTS_TOOL = {
   name: "list_sprints",
   description:
-    "List a project's sprints. Sprints are fixed one-week bands anchored to each term the project runs (Sprint 1..N per term); a task belongs to a sprint by its dates rather than an assignment. Read-only.",
+    "List a board's sprints. Each board sets when its week starts (Monday, a chosen weekday, the day after a recurring meeting, or None), so sprints are real date ranges that can differ in length: number, startsOn, endsOn (inclusive), dueDefault (the default deadline for tasks planned in it), phase, current, and task counts (taskCount, doneCount, carriedCount). A task is planned in a sprint through its sprintStartsOn. Boards with anchor None have no sprints and return an empty list with a note. Also returns labWeeks per term (the lab-wide Monday weeks). Pass the project id of the Core board to read Core's sprints (Core members only). Read-only.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -27,48 +31,49 @@ export const LIST_SPRINTS_TOOL = {
 
 type Input = { projectId: string };
 
-export async function runListSprints(_callerId: string, input: Input) {
-  const project = await prisma.project.findUnique({
-    where: { id: input.projectId },
-    select: {
-      projectTerms: {
-        select: {
-          term: { select: { code: true, startDate: true, endDate: true, sortKey: true } },
-        },
-      },
-    },
-  });
-  const terms = (project?.projectTerms ?? [])
-    .map((pt) => pt.term)
-    .sort((a, b) => a.sortKey - b.sortKey);
+export async function runListSprints(callerId: string, input: Input) {
+  const grid = await loadBoardGrid(input.projectId);
+  if (!grid) return { sprints: [] };
+  await requireBoardRead(callerId, grid.kind);
 
-  const today = localTodayUtcDay(new Date());
-  const sprints: {
-    term: string;
-    number: number;
-    label: string;
-    startsAt: string;
-    endsAt: string;
-    phase: "past" | "current" | "upcoming";
-  }[] = [];
-  for (const t of terms) {
-    const start = utcDayOf(t.startDate.toISOString());
-    const end = utcDayOf(t.endDate.toISOString());
-    let n = 0;
-    for (let key = start; key <= end; key += SPRINT_STEP, n++) {
-      const bandEnd = Math.min(key + SPRINT_STEP - DAY, end);
-      const phase =
-        today >= key && today <= bandEnd ? "current" : today > bandEnd ? "past" : "upcoming";
-      sprints.push({
-        term: t.code,
-        number: n + 1,
-        label: `Sprint ${n + 1}`,
-        startsAt: new Date(key).toISOString(),
-        endsAt: new Date(bandEnd + DAY).toISOString(),
-        phase,
-      });
-    }
+  if (grid.anchor === "None") {
+    return {
+      anchor: grid.anchor,
+      sprints: [],
+      labWeeks: termLabWeeks(grid),
+      note: "This board has no sprints (anchor None). Tasks use deadlines only.",
+    };
   }
 
-  return { sprints };
+  const today = easternToday(new Date());
+  const current = currentGridSprint(grid);
+  const planned = await prisma.task.findMany({
+    where: { projectId: input.projectId, archivedAt: null, sprintStartsOn: { not: null } },
+    select: { sprintStartsOn: true, status: true, carryCount: true },
+  });
+  const counts = new Map<number, { taskCount: number; doneCount: number; carriedCount: number }>();
+  for (const t of planned) {
+    const key = t.sprintStartsOn!.getTime();
+    const c = counts.get(key) ?? { taskCount: 0, doneCount: 0, carriedCount: 0 };
+    c.taskCount += 1;
+    if (t.status === "Done") c.doneCount += 1;
+    if (t.carryCount > 0) c.carriedCount += 1;
+    counts.set(key, c);
+  }
+
+  const sprints = gridSprints(grid).map((s) => ({
+    term: s.term,
+    number: s.number,
+    label: `Sprint ${s.number}`,
+    startsOn: isoDay(s.startsOn)!,
+    endsOn: isoDay(s.endsOn)!,
+    dueDefault: isoDay(s.dueDefault)!,
+    startsAt: new Date(s.startsOn).toISOString(),
+    endsAt: new Date(s.endsOn + DAY_MS).toISOString(),
+    phase: sprintPhase(s, today),
+    current: !!current && current.termId === s.termId && current.number === s.number,
+    ...(counts.get(s.startsOn) ?? { taskCount: 0, doneCount: 0, carriedCount: 0 }),
+  }));
+
+  return { anchor: grid.anchor, sprints, labWeeks: termLabWeeks(grid) };
 }

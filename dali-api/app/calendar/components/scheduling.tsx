@@ -15,6 +15,7 @@ import {
   FloatingPortal,
 } from "@floating-ui/react";
 import { Tooltip, Combobox, type SelectOption } from "~/components/ui/floating";
+import { PersonLabel } from "~/components/ui/PersonPicker";
 import { usePanelClass } from "~/components/ui/floating/os-styles";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
@@ -490,7 +491,7 @@ export function ParticipantPicker({
                           </span>
                         </>
                       ) : it.kind === "user" ? (
-                        <span className="min-w-0 truncate">{userLabel(it.u)}</span>
+                        <PersonLabel name={userLabel(it.u)} secondary={it.u.daliEmail} />
                       ) : (
                         <span className="inline-flex min-w-0 items-center gap-1.5 truncate">
                           <Mail className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
@@ -529,14 +530,14 @@ export type SlotSuggestions = { slots: RankedSlot[]; knownCount: number };
 // Picked to stay legible over the green availability gradient.
 const SUGGESTION_COLORS = [
   {
-    dot: "bg-violet-600 dark:bg-violet-400",
-    border: "border-violet-500 dark:border-violet-400",
-    fill: "bg-violet-500/20 dark:bg-violet-400/20",
+    dot: "bg-[var(--os-role-violet-ink)]",
+    border: "border-[var(--os-role-violet-ink)]",
+    fill: "bg-[var(--os-role-violet-ink)]/20",
   },
   {
-    dot: "bg-sky-600 dark:bg-sky-400",
-    border: "border-sky-500 dark:border-sky-400",
-    fill: "bg-sky-500/20 dark:bg-sky-400/20",
+    dot: "bg-[var(--os-role-cyan-ink)]",
+    border: "border-[var(--os-role-cyan-ink)]",
+    fill: "bg-[var(--os-role-cyan-ink)]/20",
   },
   {
     dot: "bg-os-amber",
@@ -592,7 +593,7 @@ export function OptimalTimePills({
             >
               <span
                 className={cn(
-                  "flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white",
+                  "flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-os-bg",
                   SUGGESTION_COLORS[i]?.dot,
                 )}
               >
@@ -872,6 +873,11 @@ export function ScheduleWeekGrid({
     return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), h, mins).getTime();
   }
 
+  function wallHour(ms: number): number {
+    const d = new Date(ms);
+    return d.getHours() + d.getMinutes() / 60;
+  }
+
   function freeCountAtCell(cellStartMs: number, cellEndMs: number): number {
     let n = 0;
     for (const intervals of perUserFree) {
@@ -927,7 +933,6 @@ export function ScheduleWeekGrid({
             }))
             .sort((a, b) => a.startMs - b.startMs);
           return days.map((_, colIdx) => {
-            const dayStartMs = cellMs(colIdx, 0);
             const winStartMs = cellMs(colIdx, GRID_START_H);
             const winEndMs = cellMs(colIdx, GRID_END_H);
             const blocks: { startHour: number; durationHours: number }[] = [];
@@ -936,7 +941,7 @@ export function ScheduleWeekGrid({
               const e = Math.min(iv.endMs, winEndMs);
               if (e <= s) continue;
               blocks.push({
-                startHour: (s - dayStartMs) / 3_600_000,
+                startHour: wallHour(s),
                 durationHours: (e - s) / 3_600_000,
               });
             }
@@ -1050,7 +1055,7 @@ export function ScheduleWeekGrid({
   const suggestions: RankedSlot[] =
     enableOptimalTimes && !hideAvailability && !showingSelfOnly && knownCount > 0
       ? findOptimalSlots({
-          dayStartMs: days.map((_, i) => cellMs(i, 0)),
+          dayMinuteMs: days.map((_, i) => (minute: number) => cellMs(i, minute / 60)),
           perUserFree,
           bandStartHour: OPTIMAL_BAND_START_HOUR,
           bandEndHour: OPTIMAL_BAND_END_HOUR,
@@ -1158,13 +1163,13 @@ export function ScheduleWeekGrid({
                     SUGGESTION_COLORS[i]?.fill,
                   )}
                   style={{
-                    top: ((s.startMs - dayStartMs) / 3_600_000 - GRID_START_H) * HOUR_PX,
+                    top: (wallHour(s.startMs) - GRID_START_H) * HOUR_PX,
                     height: ((s.endMs - s.startMs) / 3_600_000) * HOUR_PX,
                   }}
                 >
                   <span
                     className={cn(
-                      "absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full text-[10px] font-bold text-white ring-1 ring-white/70",
+                      "absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full text-[10px] font-bold text-os-bg ring-1 ring-os-bg/70",
                       SUGGESTION_COLORS[i]?.dot,
                     )}
                   >
@@ -1187,7 +1192,7 @@ export function ScheduleWeekGrid({
                 className={cn(
                   "absolute left-0 right-0 z-30 rounded-sm border-2",
                   aggregateSelected.free
-                    ? "border-green-600 bg-green-500/15 dark:border-green-400"
+                    ? "border-os-green bg-os-green/15"
                     : "border-os-accent bg-os-accent/10",
                 )}
                 style={{
@@ -1199,7 +1204,7 @@ export function ScheduleWeekGrid({
                   className={cn(
                     "m-1 inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 text-[11px] font-semibold shadow-sm",
                     aggregateSelected.free
-                      ? "bg-green-600 text-white dark:bg-green-500"
+                      ? "bg-os-green text-os-bg"
                       : "bg-os-accent text-os-bg",
                   )}
                 >

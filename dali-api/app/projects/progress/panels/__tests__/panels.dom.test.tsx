@@ -1,0 +1,280 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  blur,
+  byLabel,
+  click,
+  cleanup,
+  defaultOptions,
+  defaultTasks,
+  flush,
+  mockFetch,
+  pick,
+  q,
+  render,
+  task,
+  type,
+  type FetchCall,
+} from "../../__tests__/harness";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const storyDetail = {
+  id: "s1",
+  title: "Login story",
+  notes: null,
+  priority: null,
+  checklist: [{ text: "Works offline", done: false }],
+  statusOverride: null,
+  epicId: "e1",
+  epicTitle: "Accounts",
+};
+
+let calls: FetchCall[];
+beforeEach(() => {
+  calls = mockFetch({
+    "GET /api/stories/s1": storyDetail,
+    "GET /api/epics/e1": { id: "e1", title: "Accounts", description: "Old epic", statusOverride: "Done" },
+  });
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+const writes = () => calls.filter((c) => c.method !== "GET" && !c.url.endsWith("/view"));
+
+describe("TaskPanel autosave", () => {
+  it("saves the title on blur and skips an unchanged or empty title", async () => {
+    await render({ url: "/?side=task:t1" });
+    const title = byLabel<HTMLInputElement>("Title")!;
+    expect(title.value).toBe("Wire the thing");
+    await type(title, "Renamed");
+    await blur(title);
+    expect(writes()).toEqual([{ url: "/api/tasks/t1", method: "PATCH", body: { title: "Renamed" } }]);
+    calls.length = 0;
+    await type(title, "   ");
+    await blur(title);
+    expect(writes()).toEqual([]);
+    expect(title.value).toBe("Wire the thing");
+  });
+
+  it("saves the description on blur and clears it to null", async () => {
+    await render({ url: "/?side=task:t1" });
+    const desc = byLabel<HTMLTextAreaElement>("Description")!;
+    expect(desc.value).toBe("Old text");
+    await type(desc, "New text");
+    await blur(desc);
+    expect(writes()).toEqual([{ url: "/api/tasks/t1", method: "PATCH", body: { description: "New text" } }]);
+    calls.length = 0;
+    await type(desc, "  ");
+    await blur(desc);
+    expect(writes()).toEqual([{ url: "/api/tasks/t1", method: "PATCH", body: { description: null } }]);
+  });
+
+  it("saves checklist changes immediately", async () => {
+    await render({ url: "/?side=task:t1" });
+    const add = byLabel<HTMLInputElement>("Add checklist item")!;
+    await type(add, "Second");
+    await act2(() => add.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })));
+    expect(writes()).toEqual([
+      {
+        url: "/api/tasks/t1",
+        method: "PATCH",
+        body: { checklist: [{ text: "First", done: false }, { text: "Second", done: false }] },
+      },
+    ]);
+    calls.length = 0;
+    await click(q("[data-panel-body=task] input[type=checkbox]"));
+    expect(writes()[0]!.body).toEqual({ checklist: [{ text: "First", done: true }] });
+  });
+
+  it("moves the task through the move endpoint when the status changes", async () => {
+    await render({ url: "/?side=task:t1" });
+    await pick(byLabel("Status"), "In review");
+    expect(writes()).toEqual([{ url: "/api/tasks/t1/move", method: "POST", body: { status: "InReview" } }]);
+  });
+
+  it("toasts the auto-assignment from a status change and undoes it", async () => {
+    calls = mockFetch({
+      "POST /api/tasks/t1/move": { ok: true, autoAssignedUserId: "u1" },
+      "GET /api/stories/s1": storyDetail,
+    });
+    await render({ url: "/?side=task:t1" });
+    await pick(byLabel("Status"), "In review");
+    await flush();
+    expect(document.body.textContent).toContain("is now assigned to you.");
+    const undo = [...document.querySelectorAll<HTMLElement>("button")].find((b) => b.textContent === "Undo")!;
+    await click(undo);
+    await flush();
+    expect(writes().at(-1)).toEqual({ url: "/api/tasks/t1", method: "PATCH", body: { assigneeIds: [] } });
+  });
+
+  it("writes the sprint as a day and clears it with No sprint", async () => {
+    await render({ url: "/?side=task:t1" });
+    await pick(q("[data-panel-body=task] [aria-label=Sprint]"), "No sprint");
+    expect(writes()).toEqual([{ url: "/api/tasks/t1", method: "PATCH", body: { sprintStartsOn: null } }]);
+  });
+
+  it("sets story and epic together from the one parent picker", async () => {
+    await render({ url: "/?side=task:t2", tasks: [task({ id: "t2", title: "Loose" }), ...defaultTasks.slice(0, 1)] });
+    await pick(byLabel("Parent"), "Login story");
+    expect(writes()).toEqual([{ url: "/api/tasks/t2", method: "PATCH", body: { storyId: "s1", epicId: "e1" } }]);
+  });
+
+  it("saves assignees as a full set", async () => {
+    await render({ url: "/?side=task:t1" });
+    await pick(byLabel("Assignees"), "Ada Lovelace");
+    expect(writes()).toEqual([{ url: "/api/tasks/t1", method: "PATCH", body: { assigneeIds: ["u1"] } }]);
+  });
+
+  it("saves the deadline as a due date", async () => {
+    await render({ url: "/?side=task:t1" });
+    await click(q("[aria-label^='Deadline:']"));
+    const suggestion = [...document.querySelectorAll<HTMLElement>("[aria-label='Deadline suggestions'] button")][0]!;
+    await click(suggestion);
+    const call = writes()[0]!;
+    expect(call.url).toBe("/api/tasks/t1");
+    expect(Object.keys(call.body as object)).toEqual(["dueAt", "dueAtDefault"]);
+    expect((call.body as { dueAtDefault: boolean }).dueAtDefault).toBe(true);
+  });
+
+  it("shows the start date, blocked by and files under More", async () => {
+    await render({ url: "/?side=task:t1" });
+    expect(byLabel("Starts")).toBeNull();
+    await click([...document.querySelectorAll<HTMLElement>("[data-panel-body=task] button")].find((b) => b.textContent?.includes("Start date"))!);
+    expect(byLabel("Starts")).not.toBeNull();
+    expect(byLabel("Blocked by")).not.toBeNull();
+    expect(byLabel("Domain")).not.toBeNull();
+  });
+
+  it("posts a comment to the task thread", async () => {
+    calls = mockFetch({ "POST /api/tasks/t1/comments": { id: "c1", body: "Looks good", createdAt: "2026-10-02T00:00:00.000Z", author: { id: "u1", name: "Ada", photoUrl: null } } });
+    await render({ url: "/?side=task:t1" });
+    await type(byLabel<HTMLTextAreaElement>("Write a comment")!, "Looks good");
+    await click([...document.querySelectorAll<HTMLElement>("button")].find((b) => b.textContent === "Comment")!);
+    expect(writes()).toEqual([{ url: "/api/tasks/t1/comments", method: "POST", body: { body: "Looks good" } }]);
+    expect(q("[data-panel-body=task]")!.textContent).toContain("Looks good");
+  });
+
+  it("is read-only for viewers", async () => {
+    await render({ url: "/?side=task:t1", canEdit: false });
+    expect(byLabel<HTMLInputElement>("Title")!.disabled).toBe(true);
+    expect(byLabel("Add checklist item")).toBeNull();
+    expect(byLabel("Write a comment")).toBeNull();
+    expect([...document.querySelectorAll("button")].some((b) => b.textContent === "Delete task")).toBe(false);
+  });
+
+  it("hides parent and domain on the Core board", async () => {
+    await render({ url: "/?side=task:t1", kind: "CoreBoard" });
+    expect(byLabel("Parent")).toBeNull();
+    await click([...document.querySelectorAll<HTMLElement>("[data-panel-body=task] button")].find((b) => b.textContent?.includes("Start date"))!);
+    expect(byLabel("Domain")).toBeNull();
+    expect(byLabel("Starts")).not.toBeNull();
+  });
+
+  it("opens the task's own board when it is not on this one", async () => {
+    calls = mockFetch({ "GET /api/tasks/zz": { projectId: "p9", projectKind: "Standard" } });
+    const { router } = await render({ url: "/?task=zz" });
+    await flush();
+    expect(router.state.location.pathname).toBe("/projects/p9");
+    expect(router.state.location.search).toBe("?tab=progress&side=task:zz");
+  });
+
+  it("says so when the task cannot be reached", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, status: 403, json: async () => ({}) }) as Response));
+    await render({ url: "/?task=zz" });
+    await flush();
+    expect(q("[data-side-panel=task]")!.textContent).toContain("This task is not on this board.");
+  });
+});
+
+describe("StoryPanel", () => {
+  it("shows the kicker, computed status, sprint range, progress and the description template", async () => {
+    await render({ url: "/?side=story:s1" });
+    const panel = q("[data-panel-body=story]")!;
+    expect(panel.textContent).toContain("User story");
+    expect(panel.textContent).toContain("From its tasks. A PM can set it by hand.");
+    expect(panel.textContent).toContain("Sprint 6 to 7");
+    expect(panel.textContent).toContain("1 of 2 tasks done");
+    expect(byLabel<HTMLTextAreaElement>("Description")!.value).toBe("As a \nI want to \nso that ");
+    expect(panel.textContent).toContain("Works offline");
+  });
+
+  it("sets and clears the status override", async () => {
+    await render({ url: "/?side=story:s1" });
+    await pick(q("[aria-label='Status: In progress']"), "Done");
+    expect(writes()).toEqual([{ url: "/api/stories/s1", method: "POST", body: { statusOverride: "Done" } }]);
+    calls.length = 0;
+    await pick(q("[aria-label='Status: In progress']"), "From its tasks");
+    expect(writes()).toEqual([{ url: "/api/stories/s1", method: "POST", body: { statusOverride: null } }]);
+  });
+
+  it("saves priority, the done-when checklist and the description", async () => {
+    await render({ url: "/?side=story:s1" });
+    await pick(byLabel("Priority"), "Must");
+    expect(writes()).toEqual([{ url: "/api/stories/s1", method: "POST", body: { priority: "Must" } }]);
+    calls.length = 0;
+    const add = byLabel<HTMLInputElement>("Add checklist item")!;
+    await type(add, "Fast");
+    await act2(() => add.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })));
+    expect(writes()).toEqual([
+      { url: "/api/stories/s1/checklist", method: "PUT", body: { checklist: [{ text: "Works offline", done: false }, { text: "Fast", done: false }] } },
+    ]);
+    calls.length = 0;
+    const desc = byLabel<HTMLTextAreaElement>("Description")!;
+    await type(desc, "As a pm\nI want to ship\nso that it works");
+    await blur(desc);
+    expect(writes()).toEqual([{ url: "/api/stories/s1", method: "POST", body: { notes: "As a pm\nI want to ship\nso that it works" } }]);
+  });
+
+  it("lists its tasks and opens the new task dialog seeded with the story", async () => {
+    const { router } = await render({ url: "/?side=story:s1" });
+    const panel = q("[data-panel-body=story]")!;
+    expect(panel.textContent).toContain("Wire the thing");
+    await click([...panel.querySelectorAll<HTMLElement>("button")].find((b) => b.textContent?.startsWith("Wire the thing"))!);
+    expect(new URLSearchParams(router.state.location.search).get("side")).toBe("task:t1");
+  });
+
+  it("opens the new task dialog from Add task with the story already filed", async () => {
+    await render({ url: "/?side=story:s1" });
+    await click([...document.querySelectorAll<HTMLElement>("[data-panel-body=story] button")].find((b) => b.textContent?.includes("Add task"))!);
+    expect(q("[role=dialog]")!.textContent).toContain("New task");
+    const parent = q<HTMLInputElement>("[role=dialog] [aria-label='Parent']")!;
+    expect((parent.value ?? "") + parent.textContent).toContain("Login story");
+  });
+
+  it("comments go to the story thread", async () => {
+    await render({ url: "/?side=story:s1" });
+    expect(calls.some((c) => c.url === "/api/stories/s1/comments" && c.method === "GET")).toBe(true);
+  });
+});
+
+describe("EpicPanel", () => {
+  it("shows a hand-set status and clears it", async () => {
+    await render({ url: "/?side=epic:e1" });
+    const panel = q("[data-panel-body=epic]")!;
+    expect(panel.textContent).toContain("Set by hand.");
+    expect(panel.textContent).toContain("Login story");
+    await pick(q("[aria-label='Status: Done']"), "From its tasks");
+    expect(writes()).toEqual([{ url: "/api/epics/e1", method: "POST", body: { statusOverride: null } }]);
+  });
+
+  it("saves the description and opens a story from the list", async () => {
+    const { router } = await render({ url: "/?side=epic:e1" });
+    const desc = byLabel<HTMLTextAreaElement>("Description")!;
+    expect(desc.value).toBe("Old epic");
+    await type(desc, "Fresh");
+    await blur(desc);
+    expect(writes()).toEqual([{ url: "/api/epics/e1", method: "POST", body: { description: "Fresh" } }]);
+    await click([...document.querySelectorAll<HTMLElement>("[data-panel-body=epic] li button")].find((b) => b.textContent?.includes("Login story"))!);
+    expect(new URLSearchParams(router.state.location.search).get("side")).toBe("story:s1");
+  });
+});
+
+import { act } from "react";
+async function act2(fn: () => void) {
+  await act(async () => fn());
+  await flush();
+}
+void defaultOptions;

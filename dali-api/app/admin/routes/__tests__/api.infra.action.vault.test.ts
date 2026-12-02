@@ -4,9 +4,10 @@ vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
   forbidden: vi.fn(() => new Response(null, { status: 403 })),
 }));
-vi.mock("~/lib/roles", () => ({ isCore: vi.fn(), isAdmin: vi.fn() }));
+vi.mock("~/lib/roles", () => ({ isCore: vi.fn(), isAdmin: vi.fn(), getUserRoles: vi.fn(async () => ({ isCore: true })) }));
+vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: vi.fn(async () => true) }));
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
-vi.mock("~/lib/db", () => ({ prisma: { project: { update: vi.fn() } } }));
+vi.mock("~/lib/db.server", () => ({ prisma: { project: { update: vi.fn() } } }));
 vi.mock("~/lib/infra/project-infra.server", () => ({ getProjectInfraCreds: vi.fn() }));
 vi.mock("~/lib/infra/fly.server", () => ({}));
 vi.mock("~/lib/infra/neon.server", () => ({}));

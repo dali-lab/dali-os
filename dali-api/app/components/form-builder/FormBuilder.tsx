@@ -1,14 +1,11 @@
-import { useState, useEffect, type CSSProperties, type MutableRefObject, type ReactNode } from 'react'
-import { Select, Tooltip, InfoTip } from "~/components/ui/floating";
+import { Fragment, useState, useEffect, useRef, type CSSProperties, type MutableRefObject, type ReactNode } from 'react'
+import { Menu, MenuItem, MenuSeparator, MultiSelect, Select, Tooltip, InfoTip } from "~/components/ui/floating";
 import { extractPlaceholders, placeholder } from "~/lib/template-variables";
 import { lintFormText } from "~/forms/lib/form-variables";
 import {
   GripVertical,
   Pencil,
   Trash2,
-  Save,
-  Check,
-  Loader2,
   Undo2,
   Redo2,
   Type,
@@ -23,6 +20,13 @@ import {
   Database,
   SeparatorHorizontal,
   Text,
+  CircleDot,
+  Gauge,
+  CalendarDays,
+  Hash,
+  Mail,
+  CornerDownRight,
+  Plus,
   type LucideIcon,
 } from 'lucide-react'
 import {
@@ -44,11 +48,30 @@ import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-
 import { CSS } from '@dnd-kit/utilities'
 import type { Question } from '~/types'
 import { DocEditor } from '~/components/doc'
-import { referenceSourceChoices, referenceSourceNeedsTerm } from '~/forms/lib/reference-sources.shared'
+import {
+  normalizeExcludedIds,
+  referenceSourceAllowsExclusions,
+  referenceSourceChoices,
+  referenceSourceNeedsTerm,
+} from '~/forms/lib/reference-sources.shared'
+import { isPrefillFieldKey, prefillFieldFits, type FillerKind } from '~/forms/lib/prefill-fields'
+import { PrefillPicker } from './PrefillPicker'
+import { QuestionSourceNote } from './QuestionSourceNote'
 import { Checkbox } from '~/components/ui/Checkbox'
-import { isLayoutOnly } from '~/lib/form-answers'
+import { Segmented } from '~/components/ui/Segmented'
+import {
+  conditionalKeys,
+  questionNumbers,
+  ruleDepths,
+  showIfProblems,
+  showIfSentence,
+  type ShowIf,
+} from '~/forms/lib/form-logic'
+import { ShowIfEditor } from './ShowIfEditor'
+import { MAX_FILES_PER_QUESTION, isLayoutOnly } from '~/forms/lib/form-answers'
 import { useSharedArray } from '~/components/collab/useSharedCollection'
 import { formDraftName } from '~/collab/roomName'
+import { useUndoKeys } from '~/hooks/useUndoKeys'
 import { SearchInput } from '~/components/ui/SearchInput'
 import { useOsChrome } from '~/components/os-chrome'
 
@@ -66,13 +89,18 @@ const COMPONENT_GROUPS: {
     items: [
       { type: 'text', label: 'Short answer', icon: Type },
       { type: 'textarea', label: 'Long answer', icon: AlignLeft },
+      { type: 'number', label: 'Number', icon: Hash },
+      { type: 'email', label: 'Email', icon: Mail },
+      { type: 'date', label: 'Date', icon: CalendarDays },
     ],
   },
   {
     title: 'Choices',
     items: [
+      { type: 'radio', label: 'Multiple choice', icon: CircleDot },
       { type: 'select', label: 'Dropdown', icon: SquareChevronDown },
       { type: 'checkbox', label: 'Checkboxes', icon: ListChecks },
+      { type: 'scale', label: '1 to 5 scale', icon: Gauge },
       { type: 'skills_rating', label: 'Skills rating', icon: Star },
       { type: 'reference', label: 'Database list', icon: Database },
     ],
@@ -96,6 +124,9 @@ const COMPONENT_GROUPS: {
 ]
 
 const COMPONENTS = COMPONENT_GROUPS.flatMap((g) => g.items)
+
+const OPTION_TYPES: readonly QuestionType[] = ['select', 'radio', 'checkbox', 'skills_rating']
+const OTHER_TYPES: readonly QuestionType[] = ['radio', 'checkbox']
 const componentLabel = (type: QuestionType) =>
   COMPONENTS.find((c) => c.type === type)?.label ?? type
 
@@ -109,12 +140,26 @@ export const BADGE = {
 const PALETTE_PREFIX = 'palette:'
 const CANVAS_ID = 'canvas'
 
-const ACCEPT_PRESETS = [
+export const ACCEPT_PRESETS = [
   { label: 'PDF', value: 'application/pdf' },
+  { label: 'Images', value: 'image/*' },
+  { label: 'Video', value: 'video/*' },
+  { label: 'Audio', value: 'audio/*' },
+  { label: 'Docs', value: '.doc,.docx,.odt,.rtf,.txt' },
+  { label: 'Slides', value: '.ppt,.pptx,.key,.odp' },
+  { label: 'Sheets', value: '.xls,.xlsx,.csv,.numbers,.ods' },
+  { label: 'ZIP', value: '.zip' },
   { label: 'CAD / 3D', value: '.f3z,.f3d' },
 ] as const
 
-function buildAcceptFromPresets(presets: Set<string>, custom: string): string {
+export function fileCountHint(max: number, exact: boolean, required: boolean): string {
+  const n = (k: number) => (k === 1 ? '1 file' : `${k} files`)
+  if (max === 1) return required ? 'People add 1 file.' : 'People can add 1 file or none.'
+  if (exact) return required ? `People add exactly ${n(max)}.` : `People add exactly ${n(max)}, or none.`
+  return required ? `People add 1 to ${max} files.` : `People can add up to ${n(max)}, or none.`
+}
+
+export function buildAcceptFromPresets(presets: Set<string>, custom: string): string {
   const parts: string[] = []
   for (const { value } of ACCEPT_PRESETS) {
     if (presets.has(value)) parts.push(...value.split(',').map((s) => s.trim()))
@@ -125,7 +170,7 @@ function buildAcceptFromPresets(presets: Set<string>, custom: string): string {
   return [...new Set(parts)].join(', ')
 }
 
-function parseAcceptIntoPresets(accept: string): { presets: Set<string>; custom: string } {
+export function parseAcceptIntoPresets(accept: string): { presets: Set<string>; custom: string } {
   const tokens = new Set(accept.split(',').map((s) => s.trim()).filter(Boolean))
   const selected = new Set<string>()
   const remaining = new Set(tokens)
@@ -146,14 +191,43 @@ export interface BuildQuestionInput {
   label: string
   description?: string
   optionsText?: string
+  allowOther?: boolean
+  scaleLow?: string
+  scaleHigh?: string
+  minValue?: number | string
+  maxValue?: number | string
   accept?: string
+  maxFiles?: number
+  exactFiles?: boolean
   afterDomains?: boolean
   isGeneralForm?: boolean
   maxWordsEnabled?: boolean
   maxWordsValue?: number | string
   referenceSource?: string
   referenceTermId?: string
+  referenceExcludedProjectIds?: string[]
+  prefill?: string
   body?: unknown
+  showIf?: ShowIf
+}
+
+export function excludableProjectOptions(
+  projects: { id: string; name: string }[],
+  excludedIds: string[],
+): { value: string; label: string }[] {
+  const known = new Set(projects.map((p) => p.id))
+  return [
+    ...projects.map((p) => ({ value: p.id, label: p.name })),
+    ...excludedIds
+      .filter((id) => !known.has(id))
+      .map((id) => ({ value: id, label: 'Removed project' })),
+  ]
+}
+
+function parseBound(raw: number | string | undefined): number | undefined {
+  if (raw === undefined || (typeof raw === 'string' && raw.trim() === '')) return undefined
+  const n = Number(raw)
+  return Number.isFinite(n) ? n : undefined
 }
 
 export function buildQuestion(input: BuildQuestionInput): Question {
@@ -164,15 +238,29 @@ export function buildQuestion(input: BuildQuestionInput): Question {
     label,
     description,
     optionsText,
+    allowOther,
+    scaleLow,
+    scaleHigh,
+    minValue,
+    maxValue,
     accept,
+    maxFiles,
+    exactFiles,
     afterDomains,
     isGeneralForm,
     maxWordsEnabled,
     maxWordsValue,
     referenceSource,
     referenceTermId,
+    referenceExcludedProjectIds,
+    prefill,
     body,
+    showIf,
   } = input
+  const excludedIds =
+    type === 'reference' && referenceSourceAllowsExclusions(referenceSource)
+      ? normalizeExcludedIds(referenceExcludedProjectIds)
+      : []
 
   let maxWords: number | undefined
   if (type === 'textarea' && maxWordsEnabled) {
@@ -184,18 +272,24 @@ export function buildQuestion(input: BuildQuestionInput): Question {
     }
   }
 
-  return {
+  const question: Question = {
     key,
     type,
     required,
     data: {
       label,
       description: description || undefined,
-      options:
-        type === 'select' || type === 'skills_rating' || type === 'checkbox'
-          ? (optionsText ?? '').split('\n').filter((o) => o.trim() !== '')
-          : undefined,
+      options: OPTION_TYPES.includes(type)
+        ? (optionsText ?? '').split('\n').filter((o) => o.trim() !== '')
+        : undefined,
+      allowOther: OTHER_TYPES.includes(type) && allowOther ? true : undefined,
+      scaleLow: type === 'scale' ? scaleLow?.trim() || undefined : undefined,
+      scaleHigh: type === 'scale' ? scaleHigh?.trim() || undefined : undefined,
+      min: type === 'number' ? parseBound(minValue) : undefined,
+      max: type === 'number' ? parseBound(maxValue) : undefined,
       accept: type === 'file' ? accept || undefined : undefined,
+      maxFiles: type === 'file' && maxFiles && maxFiles > 1 ? maxFiles : undefined,
+      exactFiles: type === 'file' && maxFiles && maxFiles > 1 && exactFiles ? true : undefined,
       afterDomains: isGeneralForm && afterDomains ? true : undefined,
       maxWords,
       referenceSource:
@@ -204,9 +298,15 @@ export function buildQuestion(input: BuildQuestionInput): Question {
         type === 'reference' && referenceSourceNeedsTerm(referenceSource)
           ? referenceTermId || undefined
           : undefined,
+      referenceExcludedProjectIds: excludedIds.length > 0 ? excludedIds : undefined,
+      prefill: undefined,
       body: type === 'info' ? body : undefined,
+      showIf,
     },
   }
+  question.data.prefill =
+    isPrefillFieldKey(prefill) && prefillFieldFits(prefill, question) ? prefill : undefined
+  return question
 }
 
 // Legacy `info` rows stored a plain string; the editor needs blocks.
@@ -220,12 +320,11 @@ function infoBodyToBlocks(body: unknown): unknown {
 interface FormBuilderTabProps {
   initialQuestions?: Question[]
   initialDescription?: unknown
-  // "Save" — persists the in-progress questions. Publishing (freezing them
-  // into a version) is the host's own control, read via snapshotRef.
-  onSave?: (payload: { questions: Question[]; description: unknown }) => void
-  // Live feedback for Save, driven by the host's request state.
-  saveStatus?: 'idle' | 'saving' | 'saved'
-  onCancel?: () => void
+  // Called with the current questions and description whenever they change.
+  // Publishing (freezing them into a version) is the host's own control, read
+  // via snapshotRef.
+  onChange?: (payload: { questions: Question[]; description: unknown }) => void
+  onDiscard?: () => void
   isGeneralForm?: boolean
   // Offer the checkbox (multi-select) question type. Only the Forms feature
   // passes true — the hiring application pipeline isn't array-answer-aware,
@@ -234,6 +333,7 @@ interface FormBuilderTabProps {
   // Terms offered for term-scoped reference sources (e.g. projects active in a
   // chosen term). Empty/omitted when no term picker is needed.
   terms?: { id: string; code: string }[]
+  projects?: { id: string; name: string }[]
   // The staffing slot this form collects for, when it drives one. {{term}} in
   // question text resolves from it, so the editor can show an author what the
   // token reads as — and warn when the form is bound to nothing and the token
@@ -248,29 +348,45 @@ interface FormBuilderTabProps {
   // builder (no structured-collab room for that entity).
   formId?: string
   collabToken?: string | null
+  // Question key -> the staffing feature that reads its answer. Those
+  // questions are always shown, so they can't take a condition.
+  mappedQuestions?: Record<string, string>
+  // Who the form's sharing lets fill it, for the "Fill from" picker. Omitted
+  // where the builder isn't a shared form (hiring challenges): no picker.
+  fillers?: FillerKind[]
 }
-// A draft can hold malformed entries: an earlier collab bug stored empty
-// objects (nothing to keep, so they're dropped) and questions can lack a key
-// (given a fresh one; drafts have no answers keyed to it yet).
-function repairQuestions(questions: Question[]): Question[] {
+// A draft can hold malformed entries from earlier collab bugs: empty objects
+// and repeated keys (dropped; answers are keyed by question, so a repeat is
+// never a real second question) and questions without a key (given a fresh
+// one; drafts have no answers keyed to it yet).
+export function repairQuestions(questions: Question[]): Question[] {
+  const seen = new Set<string>()
   return questions
     .filter((q) => !!q && !!q.data && typeof q.data === 'object')
+    .filter((q) => {
+      if (typeof q.key !== 'string' || !q.key) return true
+      if (seen.has(q.key)) return false
+      seen.add(q.key)
+      return true
+    })
     .map((q, i) => (typeof q.key === 'string' && q.key ? q : { ...q, key: `q-${Date.now()}-${i}` }))
 }
 
 export function FormBuilderTab({
   initialQuestions: rawInitialQuestions = [],
   initialDescription,
-  onSave,
-  saveStatus = 'idle',
-  onCancel,
+  onChange,
+  onDiscard,
   isGeneralForm = false,
   allowCheckbox = false,
   terms = [],
+  projects = [],
   snapshotRef,
   formId,
   collabToken,
   termBinding = null,
+  mappedQuestions = {},
+  fillers,
 }: FormBuilderTabProps) {
   const [initialQuestions] = useState(() => repairQuestions(rawInitialQuestions))
   // Local state used when the collab room is unavailable (hiring challenge
@@ -288,7 +404,7 @@ export function FormBuilderTab({
   const roomName = formId ? formDraftName(formId) : 'noop'
   const {
     items: collabQuestions,
-    setItems: collabSetItems,
+    replace: collabReplace,
     push: collabPush,
     remove: collabRemove,
     move: collabMove,
@@ -301,14 +417,18 @@ export function FormBuilderTab({
     collabActive ? collabToken : null,
     'items',
     initialQuestions,
+    'key',
   )
+  useUndoKeys({ undo, redo, canUndo, canRedo })
 
   // Unified question list + mutators: route to the collab surface when active,
   // else to plain React state so the hiring challenge builder keeps working.
   const questions = collabActive ? collabQuestions : localQuestions
-  const setQuestions = (next: Question[]) => {
-    if (collabActive) collabSetItems(next)
-    else setLocalQuestions(next)
+  const replaceQuestion = (key: string, next: (q: Question) => Question) => {
+    const index = questions.findIndex((q) => q.key === key)
+    if (index === -1) return
+    if (collabActive) collabReplace(index, next(questions[index]))
+    else setLocalQuestions((prev) => prev.map((q) => (q.key === key ? next(q) : q)))
   }
   const pushQuestion = (item: Question) => {
     if (collabActive) collabPush(item)
@@ -334,14 +454,23 @@ export function FormBuilderTab({
     }
   }
 
+  const typeOffered = (type: QuestionType) =>
+    type !== 'checkbox' || allowCheckbox || editForm.type === 'checkbox'
   const [description, setDescription] = useState<unknown>(initialDescription ?? null)
   const { formTrigger } = useOsChrome()
   if (snapshotRef) snapshotRef.current = () => ({ questions, description })
+  const onChangeRef = useRef(onChange)
+  onChangeRef.current = onChange
+  useEffect(() => {
+    onChangeRef.current?.({ questions, description })
+  }, [questions, description])
   const [editingKey, setEditingKey] = useState<string | null>(null)
   const [editForm, setEditForm] = useState<Partial<Question>>({})
   const [optionsText, setOptionsText] = useState('')
   const [maxWordsEnabled, setMaxWordsEnabled] = useState(false)
   const [maxWordsValue, setMaxWordsValue] = useState<string>('')
+  const [minText, setMinText] = useState('')
+  const [maxText, setMaxText] = useState('')
   const [acceptPresets, setAcceptPresets] = useState<Set<string>>(new Set())
   const [acceptCustom, setAcceptCustom] = useState('')
   // Drag-to-reorder via dnd-kit (same idiom as EpicSprintManager / KanbanBoard).
@@ -420,6 +549,8 @@ export function FormBuilderTab({
     setOptionsText('')
     setMaxWordsEnabled(false)
     setMaxWordsValue('')
+    setMinText('')
+    setMaxText('')
     setAcceptPresets(new Set())
     setAcceptCustom('')
   }
@@ -429,6 +560,8 @@ export function FormBuilderTab({
     setOptionsText(q.data.options?.join('\n') || '')
     setMaxWordsEnabled(q.data.maxWords !== undefined)
     setMaxWordsValue(q.data.maxWords !== undefined ? String(q.data.maxWords) : '')
+    setMinText(q.data.min !== undefined ? String(q.data.min) : '')
+    setMaxText(q.data.max !== undefined ? String(q.data.max) : '')
     if (q.type === 'file' && q.data.accept) {
       const { presets, custom } = parseAcceptIntoPresets(q.data.accept)
       setAcceptPresets(presets)
@@ -447,20 +580,12 @@ export function FormBuilderTab({
   // Page breaks are ordinary array items (so dnd reorder + delete already work)
   // but layout-only: edited inline via their own title/subtitle inputs rather
   // than the question edit buffer.
-  const updatePageBreak = (key: string, patch: { label?: string; description?: string }) => {
-    setQuestions(
-      questions.map((q) =>
-        q.key === key ? { ...q, data: { ...q.data, ...patch } } : q,
-      ),
-    )
+  const updatePageBreak = (key: string, patch: { label?: string; description?: string; showIf?: ShowIf }) => {
+    replaceQuestion(key, (q) => ({ ...q, data: { ...q.data, ...patch } }))
   }
   // Text blocks edit inline too; their body is the whole row.
   const updateInfoBody = (key: string, body: unknown) => {
-    setQuestions(
-      questions.map((q) =>
-        q.key === key ? { ...q, data: { ...q.data, body } } : q,
-      ),
-    )
+    replaceQuestion(key, (q) => ({ ...q, data: { ...q.data, body } }))
   }
 
   // Auto-commit: edits to the inline form flow straight into the question list,
@@ -477,20 +602,28 @@ export function FormBuilderTab({
       label: editForm.data?.label || '',
       description: editForm.data?.description,
       optionsText,
+      allowOther: editForm.data?.allowOther,
+      scaleLow: editForm.data?.scaleLow,
+      scaleHigh: editForm.data?.scaleHigh,
+      minValue: minText,
+      maxValue: maxText,
       accept: buildAcceptFromPresets(acceptPresets, acceptCustom),
+      maxFiles: editForm.data?.maxFiles,
+      exactFiles: editForm.data?.exactFiles,
       afterDomains: editForm.data?.afterDomains,
       isGeneralForm,
       maxWordsEnabled,
       maxWordsValue,
       referenceSource: editForm.data?.referenceSource,
       referenceTermId: editForm.data?.referenceTermId,
+      referenceExcludedProjectIds: editForm.data?.referenceExcludedProjectIds,
+      prefill: editForm.data?.prefill,
       body: editForm.data?.body,
+      showIf: editForm.data?.showIf,
     })
-    setQuestions(
-      questions.map((q) => (q.key === editForm.key ? rebuilt : q)),
-    )
+    replaceQuestion(editForm.key, () => rebuilt)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editForm, optionsText, acceptPresets, acceptCustom, maxWordsEnabled, maxWordsValue])
+  }, [editForm, optionsText, acceptPresets, acceptCustom, maxWordsEnabled, maxWordsValue, minText, maxText])
 
   // Collapse the inline editor. The data is already in the list (auto-commit),
   // so this just closes the form — no save needed.
@@ -517,8 +650,23 @@ export function FormBuilderTab({
     setOptionsText('')
     setMaxWordsEnabled(false)
     setMaxWordsValue('')
+    setMinText('')
+    setMaxText('')
     setAcceptPresets(new Set())
     setAcceptCustom('')
+  }
+  const numbers = questionNumbers(questions)
+  const depths = ruleDepths(questions)
+  const problemByKey = new Map(
+    showIfProblems(questions, new Map(Object.entries(mappedQuestions))).map((p) => [p.key, p.message]),
+  )
+  const mappedOnPage = (breakKey: string) => {
+    const start = questions.findIndex((q) => q.key === breakKey)
+    for (const q of questions.slice(start + 1)) {
+      if (q.type === 'pageBreak') return undefined
+      if (mappedQuestions[q.key]) return mappedQuestions[q.key]
+    }
+    return undefined
   }
   const renderEditForm = () => {
     // Soft lint, shared with the email and signing editors: a token this
@@ -600,9 +748,7 @@ export function FormBuilderTab({
                 })
               }
               options={COMPONENTS.filter(
-                (c) =>
-                  !isLayoutOnly(c.type) &&
-                  (c.type !== 'checkbox' || allowCheckbox || editForm.type === 'checkbox'),
+                (c) => !isLayoutOnly(c.type) && typeOffered(c.type),
               ).map((c) => ({ value: c.type, label: c.label }))}
               buttonClassName={formTrigger}
             />
@@ -618,7 +764,7 @@ export function FormBuilderTab({
                     required: e.target.checked,
                   })
                 }
-                label="Required field"
+                label={editForm.key && conditionalKeys(questions).has(editForm.key) ? 'Required when shown' : 'Required field'}
               />
               <InfoTip content="Respondents must answer this question before they can submit. Shown as * in the fill view." />
             </span>
@@ -681,7 +827,7 @@ export function FormBuilderTab({
             </div>
           )}
 
-          {(editForm.type === 'select' || editForm.type === 'checkbox') && (
+          {(editForm.type === 'select' || editForm.type === 'radio' || editForm.type === 'checkbox') && (
             <div className="col-span-2">
               <label className="block text-sm font-medium text-foreground/80 mb-1">
                 Options (One per line)
@@ -693,7 +839,96 @@ export function FormBuilderTab({
                 className="block w-full"
                 placeholder="Option 1&#10;Option 2&#10;Option 3"
               />
+              {editForm.type === 'radio' && (
+                <p className="mt-1 text-xs text-muted-foreground">Add at least two options.</p>
+              )}
             </div>
+          )}
+
+          {editForm.type !== undefined &&
+            OTHER_TYPES.includes(editForm.type) && (
+            <div className="col-span-2">
+              <Checkbox
+                checked={editForm.data?.allowOther || false}
+                onChange={(e) =>
+                  setEditForm({
+                    ...editForm,
+                    data: { ...editForm.data!, allowOther: e.target.checked },
+                  })
+                }
+                label="Add an Other option"
+              />
+            </div>
+          )}
+
+          {editForm.type === 'scale' && (
+            <>
+              <div>
+                <label className="block text-sm font-medium text-foreground/80 mb-1">
+                  1 means (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={editForm.data?.scaleLow || ''}
+                  onChange={(e) =>
+                    setEditForm({
+                      ...editForm,
+                      data: { ...editForm.data!, scaleLow: e.target.value },
+                    })
+                  }
+                  className="block w-full"
+                  placeholder="e.g. Not at all"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-foreground/80 mb-1">
+                  5 means (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={editForm.data?.scaleHigh || ''}
+                  onChange={(e) =>
+                    setEditForm({
+                      ...editForm,
+                      data: { ...editForm.data!, scaleHigh: e.target.value },
+                    })
+                  }
+                  className="block w-full"
+                  placeholder="e.g. Very much"
+                />
+              </div>
+            </>
+          )}
+
+          {editForm.type === 'number' && (
+            <>
+              <div>
+                <label className="block text-sm font-medium text-foreground/80 mb-1">
+                  Minimum (Optional)
+                </label>
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  value={minText}
+                  onChange={(e) => setMinText(e.target.value)}
+                  className="block w-full"
+                  placeholder="e.g. 0"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-foreground/80 mb-1">
+                  Maximum (Optional)
+                </label>
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  value={maxText}
+                  onChange={(e) => setMaxText(e.target.value)}
+                  className="block w-full"
+                  placeholder="e.g. 100"
+                />
+              </div>
+            </>
           )}
 
           {editForm.type === 'skills_rating' && (
@@ -761,6 +996,83 @@ export function FormBuilderTab({
                   </p>
                 </div>
               )}
+
+              {referenceSourceAllowsExclusions(editForm.data?.referenceSource) && (
+                <div className="mt-3">
+                  <label className="block text-sm font-medium text-foreground/80 mb-1">
+                    Leave out projects
+                  </label>
+                  <MultiSelect
+                    ariaLabel="Leave out projects"
+                    values={editForm.data?.referenceExcludedProjectIds ?? []}
+                    options={excludableProjectOptions(
+                      projects,
+                      editForm.data?.referenceExcludedProjectIds ?? [],
+                    )}
+                    onChange={(next) =>
+                      setEditForm({
+                        ...editForm,
+                        data: {
+                          ...editForm.data!,
+                          referenceExcludedProjectIds: next.length > 0 ? next : undefined,
+                        },
+                      })
+                    }
+                    searchable
+                    searchPlaceholder="Search projects"
+                    placeholder="None"
+                    emptyLabel="No projects"
+                    buttonClassName={formTrigger}
+                  />
+                  <p className="text-xs text-muted-foreground mt-1">
+                    These projects won't show up as choices for this question.
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
+
+          {editForm.type === 'file' && (
+            <div className="col-span-2">
+              <label className="block text-sm font-medium text-foreground/80 mb-1">
+                Files per answer
+              </label>
+              <div className="flex items-center gap-3">
+                <Segmented
+                  ariaLabel="Files per answer"
+                  size="md"
+                  value={editForm.data?.exactFiles ? 'exactly' : 'upTo'}
+                  onChange={(next) =>
+                    setEditForm({
+                      ...editForm,
+                      data: { ...editForm.data!, exactFiles: next === 'exactly' },
+                    })
+                  }
+                  options={[
+                    { value: 'upTo', label: 'Up to' },
+                    { value: 'exactly', label: 'Exactly' },
+                  ]}
+                />
+                <div className="flex-1">
+                  <Select
+                    value={String(editForm.data?.maxFiles ?? 1)}
+                    onChange={(v) =>
+                      setEditForm({
+                        ...editForm,
+                        data: { ...editForm.data!, maxFiles: Number(v) },
+                      })
+                    }
+                    options={Array.from({ length: MAX_FILES_PER_QUESTION }, (_, i) => ({
+                      value: String(i + 1),
+                      label: i === 0 ? '1 file' : `${i + 1} files`,
+                    }))}
+                    buttonClassName={formTrigger}
+                  />
+                </div>
+              </div>
+              <p className="text-xs text-muted-foreground mt-1">
+                {fileCountHint(editForm.data?.maxFiles ?? 1, !!editForm.data?.exactFiles, !!editForm.required)}
+              </p>
             </div>
           )}
 
@@ -800,11 +1112,33 @@ export function FormBuilderTab({
                 placeholder="Additional types, e.g. .f3z, text/plain"
               />
               <p className="text-xs text-muted-foreground mt-1">
-                Toggle common presets above, or enter extra MIME types / extensions below (comma-separated).
+                Leave all of these empty to accept any file type. Add other types as extensions or MIME types, separated by commas.
               </p>
             </div>
           )}
         </div>
+
+        {fillers && editForm.type !== undefined && editForm.data && (
+          <PrefillPicker
+            question={{ type: editForm.type, data: editForm.data }}
+            fillers={fillers}
+            onChange={(prefill) => setEditForm({ ...editForm, data: { ...editForm.data!, prefill } })}
+          />
+        )}
+
+        {editForm.type !== undefined && editForm.key && (
+          <ShowIfEditor
+            subject="question"
+            questions={questions}
+            ownKey={editForm.key}
+            showIf={editForm.data?.showIf}
+            onChange={(showIf) => setEditForm({ ...editForm, data: { ...editForm.data!, showIf } })}
+            numbers={numbers}
+            lockedBy={mappedQuestions[editForm.key]}
+            problem={problemByKey.get(editForm.key)}
+            formId={formId}
+          />
+        )}
 
         <div className="flex justify-between items-center gap-3 pt-2">
           <Tooltip content="Remove question">
@@ -827,7 +1161,6 @@ export function FormBuilderTab({
       </div>
     )
   }
-  const busy = saveStatus === 'saving'
   const insertionLine = <div className="h-0.5 rounded-full bg-os-accent" />
   return (
     <DndContext
@@ -865,7 +1198,13 @@ export function FormBuilderTab({
               {questions.map((q, index) => (
                 <SortableQuestionRow key={q.key} id={q.key} disabled={editingKey === q.key}>
                   {(dragHandleProps, isDragging) => (
-                    <div className={`space-y-2 ${isDragging ? 'opacity-40' : ''}`}>
+                    <div
+                      className={`relative space-y-2 ${isDragging ? 'opacity-40' : ''}`}
+                      style={(depths.get(q.key) ?? 0) > 0 ? { marginLeft: (depths.get(q.key) ?? 0) * 32 } : undefined}
+                    >
+                      {(depths.get(q.key) ?? 0) > 0 && (
+                        <CornerDownRight aria-hidden className="absolute -left-7 top-4 w-[18px] h-[18px] text-os-accent" />
+                      )}
                       {dropsAt(q.key, false) && insertionLine}
                       {q.type === 'info' ? (
                         <div
@@ -937,6 +1276,17 @@ export function FormBuilderTab({
                               className="block w-full"
                               placeholder="Subtitle (optional)"
                             />
+                            <ShowIfEditor
+                              subject="page"
+                              questions={questions}
+                              ownKey={q.key}
+                              showIf={q.data.showIf}
+                              onChange={(showIf) => updatePageBreak(q.key, { showIf })}
+                              numbers={numbers}
+                              lockedBy={q.data.showIf ? undefined : mappedOnPage(q.key)}
+                              problem={problemByKey.get(q.key)}
+                              formId={formId}
+                            />
                           </div>
                           <div className="flex items-center gap-2 opacity-0 group-hover:opacity-100 touch:opacity-100 focus-within:opacity-100 transition-opacity">
                             <button
@@ -998,9 +1348,19 @@ export function FormBuilderTab({
                               </p>
                             )}
 
-                            {(q.type === 'select' || q.type === 'skills_rating' || q.type === 'checkbox') && q.data.options && (
+                            {q.data.showIf && (
+                              <p className="text-sm text-os-accent mb-2">
+                                Shown when {showIfSentence(q.data.showIf, numbers, questions)}
+                              </p>
+                            )}
+                            <QuestionSourceNote question={q} />
+                            {problemByKey.get(q.key) && (
+                              <p className="text-sm text-os-amber mb-2">{problemByKey.get(q.key)}</p>
+                            )}
+
+                            {OPTION_TYPES.includes(q.type) && q.data.options && (
                               <div className="mt-2 flex flex-wrap gap-2">
-                                {q.data.options.map((opt) => (
+                                {[...q.data.options, ...(q.data.allowOther ? ['Other'] : [])].map((opt) => (
                                   <span
                                     key={opt}
                                     className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-os-well text-os-grey border border-os-container"
@@ -1058,6 +1418,7 @@ export function FormBuilderTab({
                 Drag a component here, or click one to add it
               </div>
             )}
+            <AddComponentMenu allowCheckbox={allowCheckbox} onAdd={addComponent} />
           </div>
 
           <div className="flex justify-end items-center gap-3 pt-4 border-t border-os-container">
@@ -1089,24 +1450,9 @@ export function FormBuilderTab({
                 </Tooltip>
               </div>
             )}
-            {onCancel && (
-              <button onClick={onCancel} disabled={busy} className="os-btn-ghost disabled:opacity-50">
-                Cancel
-              </button>
-            )}
-            {onSave && (
-              <button
-                onClick={() => onSave({ questions, description })}
-                disabled={busy}
-                className="os-btn-primary disabled:opacity-60"
-              >
-                {saveStatus === 'saving' ? (
-                  <><Loader2 className="w-4 h-4 animate-spin" /> Saving…</>
-                ) : saveStatus === 'saved' ? (
-                  <><Check className="w-4 h-4" /> Saved</>
-                ) : (
-                  <><Save className="w-4 h-4" /> Save</>
-                )}
+            {onDiscard && (
+              <button type="button" onClick={onDiscard} className="os-btn-ghost">
+                Discard draft
               </button>
             )}
           </div>
@@ -1117,6 +1463,56 @@ export function FormBuilderTab({
         {draggingComponent && <ComponentTile type={draggingComponent} overlay />}
       </DragOverlay>
     </DndContext>
+  )
+}
+
+function offeredGroups(allowCheckbox: boolean, query = '') {
+  return COMPONENT_GROUPS.map((g) => ({
+    ...g,
+    items: g.items.filter(
+      (c) =>
+        (c.type !== 'checkbox' || allowCheckbox) &&
+        (!query || c.label.toLowerCase().includes(query)),
+    ),
+  })).filter((g) => g.items.length > 0)
+}
+
+export function AddComponentMenu({
+  allowCheckbox,
+  onAdd,
+}: {
+  allowCheckbox: boolean
+  onAdd: (type: QuestionType) => void
+}) {
+  const groups = offeredGroups(allowCheckbox)
+  return (
+    <Menu
+      ariaLabel="Add a question"
+      trigger={
+        <button
+          type="button"
+          aria-label="Add a question"
+          className="flex w-full items-center justify-center gap-2 p-3 rounded-os-item border border-dashed border-os-container-hi text-sm font-medium text-os-grey transition-colors hover:border-os-accent/60 hover:bg-os-accent/5 hover:text-foreground"
+        >
+          <Plus className="w-4 h-4" />
+          Add question
+        </button>
+      }
+    >
+      {groups.map((g, i) => (
+        <Fragment key={g.title}>
+          {i > 0 && <MenuSeparator />}
+          {g.items.map((c) => (
+            <MenuItem key={c.type} onSelect={() => onAdd(c.type)} label={c.label}>
+              <span className="flex items-center gap-2">
+                <c.icon className="w-4 h-4 text-os-accent" />
+                {c.label}
+              </span>
+            </MenuItem>
+          ))}
+        </Fragment>
+      ))}
+    </Menu>
   )
 }
 
@@ -1131,15 +1527,7 @@ function ComponentLibrary({
 }) {
   const { heading } = useOsChrome()
   const [query, setQuery] = useState('')
-  const q = query.trim().toLowerCase()
-  const groups = COMPONENT_GROUPS.map((g) => ({
-    ...g,
-    items: g.items.filter(
-      (c) =>
-        (c.type !== 'checkbox' || allowCheckbox) &&
-        (!q || c.label.toLowerCase().includes(q)),
-    ),
-  })).filter((g) => g.items.length > 0)
+  const groups = offeredGroups(allowCheckbox, query.trim().toLowerCase())
 
   return (
     <aside className="w-full lg:w-72 flex-shrink-0 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto rounded-os-card bg-os-card p-4 space-y-5">
@@ -1207,7 +1595,7 @@ function ComponentTile({
 function CanvasDropZone({ children }: { children: ReactNode }) {
   const { setNodeRef } = useDroppable({ id: CANVAS_ID })
   return (
-    <div ref={setNodeRef} className="os-form flex-1 min-w-0 w-full rounded-os-card bg-os-card p-6 space-y-4">
+    <div ref={setNodeRef} className="os-form flex-1 min-w-0 w-full rounded-os-card bg-os-card p-5 space-y-4">
       {children}
     </div>
   )

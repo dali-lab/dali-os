@@ -9,7 +9,7 @@ export default defineConfig({
   },
   test: {
     globals: true,
-    exclude: ["node_modules", "e2e"],
+    exclude: ["node_modules", "e2e", "**/*.integration.test.ts"],
     coverage: {
       provider: "v8",
       reportsDirectory: "coverage",
@@ -23,9 +23,9 @@ export default defineConfig({
         "app/**/*.test.{ts,tsx}",
         "app/**/*.d.ts",
         "app/routes.ts",
-        "app/mockData.ts",
         "app/types.ts",
         "app/types/**",
+        "app/test-utils/**",
       ],
     },
   },

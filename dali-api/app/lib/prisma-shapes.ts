@@ -1,5 +1,8 @@
 import type { Prisma } from "~/generated/prisma/client";
 
+// Holds imported pre-domain history; not a role anyone holds.
+export const LEGACY_DOMAIN_ID = "domain_legacy";
+
 // Minimal "name card" — user:{ select:{ id, firstName, lastName }}
 export const USER_NAME_SELECT = {
   id: true,
@@ -65,6 +68,7 @@ export const STAFFING_MEMBER_SELECT = {
   adminMembership: { select: { id: true } },
   coreAssignments: { select: { leadTitle: true } },
   domainEligibilities: {
+    where: { domain: { isSystem: false } },
     select: {
       level: true,
       domain: { select: { id: true, displayName: true } },

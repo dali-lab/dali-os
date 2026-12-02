@@ -1,21 +1,27 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { useRevalidator } from "react-router";
-import { CalendarDays, Check, ChevronDown, ChevronRight, X } from "lucide-react";
+import { Link, useRevalidator } from "react-router";
+import { CalendarDays, Check, ChevronDown, ChevronRight, Link2, UsersRound, X } from "lucide-react";
 import { cn } from "~/lib/cn";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
+import { IconButton } from "~/components/ui/IconButton";
+import { useFeatureFlag } from "~/components/FeatureFlags";
+import { LinkArtIcon } from "~/components/LinkArt";
+import { copyText } from "~/lib/clipboard";
 import { MiniMonth } from "~/calendar/components/MiniMonth";
 import { roleColor } from "~/calendar/lib/event-block";
 import { CustomHiresManager, archiveCustomHire } from "~/calendar/components/CustomHiresManager";
 import { userLabel } from "~/calendar/components/scheduling";
 import { GeneralCalendarPrompt } from "~/calendar/components/settings-cards";
-import { SegmentedTabButtons } from "~/components/AreaPillNav";
+import { SegmentedTabButtons } from "~/components/ui/SegmentedTabs";
 import type {
   CalendarLinkDTO,
   CalendarView,
+  GroupOption,
   LoaderData,
+  UserOption,
   TimesheetHoursScope,
 } from "~/calendar/lib/types";
 import type { LayerVisibility } from "~/calendar/lib/layers";
@@ -115,17 +121,25 @@ function AccountGroup({
   );
 }
 
-/** Google's "Meet with…" box. Picking someone opens the create modal with them
- *  invited rather than filtering the grid, so the next step is scheduling. */
-function MeetWith({
+/** Google's "Meet with…" box. Picking someone — or a whole group — opens the
+ *  create modal with them invited rather than filtering the grid, so the next
+ *  step is scheduling. */
+export function MeetWith({
   users,
+  groups,
   onPick,
+  onPickGroup,
 }: {
-  users: LoaderData["users"];
+  users: UserOption[];
+  groups: GroupOption[];
   onPick: (userId: string) => void;
+  onPickGroup: (groupId: string) => void;
 }) {
   const [query, setQuery] = useState("");
   const q = query.trim().toLowerCase();
+  const groupMatches = q
+    ? groups.filter((g) => g.name.toLowerCase().includes(q)).slice(0, 4)
+    : [];
   const matches = q
     ? users
         .filter(
@@ -146,10 +160,29 @@ function MeetWith({
           size="sm"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search for people"
+          placeholder="Search people or groups"
         />
-        {matches.length > 0 && (
+        {(groupMatches.length > 0 || matches.length > 0) && (
           <div className="absolute left-0 right-0 top-[calc(100%+4px)] z-40 max-h-56 overflow-y-auto rounded-lg cal-surface p-1">
+            {groupMatches.map((g) => (
+              <button
+                key={g.id}
+                type="button"
+                onClick={() => {
+                  onPickGroup(g.id);
+                  setQuery("");
+                }}
+                className="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted/60"
+              >
+                <span className="inline-flex min-w-0 items-center gap-1.5">
+                  <UsersRound className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                  <span className="truncate">{g.name}</span>
+                </span>
+                <span className="shrink-0 text-[11px] text-muted-foreground">
+                  {g.memberIds.length} member{g.memberIds.length === 1 ? "" : "s"}
+                </span>
+              </button>
+            ))}
             {matches.map((u) => (
               <button
                 key={u.id}
@@ -166,6 +199,65 @@ function MeetWith({
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+type SidebarBookingLink = NonNullable<LoaderData["bookingLinks"]>[number];
+
+function BookingLinkRow({ link }: { link: SidebarBookingLink }) {
+  const toast = useToast();
+  const [copied, setCopied] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => void (timer.current && clearTimeout(timer.current)), []);
+
+  async function copy() {
+    if (!(await copyText(link.url))) return toast.error("Couldn't copy the link. Open Manage to copy it from there.");
+    setCopied(true);
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => setCopied(false), 2000);
+  }
+
+  return (
+    <li className="flex items-center gap-2.5 rounded-md px-1 py-1 hover:bg-muted/50">
+      <LinkArtIcon linkId={link.id} artSalt={link.artSalt} size={20} muted={link.paused} />
+      <span className={cn("min-w-0 flex-1 truncate text-sm", link.paused ? "text-muted-foreground" : "text-foreground")}>
+        {link.title}
+      </span>
+      {link.paused ? (
+        <span className="shrink-0 text-xs text-muted-foreground">Paused</span>
+      ) : copied ? (
+        <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-os-green" role="status">
+          <Check className="h-3.5 w-3.5" aria-hidden /> Copied
+        </span>
+      ) : (
+        <IconButton label={`Copy link for ${link.title}`} icon={Link2} onClick={copy} className="shrink-0" />
+      )}
+    </li>
+  );
+}
+
+/** The sidebar's booking links: one row per link with a copy button, and a link to the manage page. */
+export function BookingLinksSection({ links }: { links: LoaderData["bookingLinks"] }) {
+  const flagOn = useFeatureFlag("booking-links");
+  if (!flagOn || !links) return null;
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="flex items-baseline justify-between px-1">
+        <h2 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Booking links</h2>
+        <Link to="/calendar/booking-links" className="text-xs font-semibold text-os-accent hover:underline">
+          Manage
+        </Link>
+      </div>
+      {links.length === 0 ? (
+        <p className="px-1 text-xs text-muted-foreground">No booking links yet.</p>
+      ) : (
+        <ul className="flex flex-col">
+          {links.map((link) => (
+            <BookingLinkRow key={link.id} link={link} />
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
@@ -311,9 +403,14 @@ type CalendarSidebarProps = {
   setRoleColor: (roleKey: string, hex: string) => void;
   /** The role the pointer is over in the rail, or null, so the grid can pick out its hours. */
   onHoverRole: (roleKey: string | null) => void;
-  /** Opens the create modal with this person already invited, on the current
-   *  week, so their availability is on screen immediately. */
+  /** The lab directory for Meet with; fetched after load, so empty at first. */
+  users: UserOption[];
+  groups: GroupOption[];
+  /** Open the create modal with this person (or this whole group) already
+   *  invited, on the current week, so their availability is on screen
+   *  immediately. */
   onMeetWith: (userId: string) => void;
+  onMeetWithGroup: (groupId: string) => void;
 };
 
 /** Inner content shared by the desktop rail and the mobile drawer. */
@@ -334,7 +431,10 @@ function CalendarSidebarContent({
   hoursRangeLabel,
   setRoleColor,
   onHoverRole,
+  users,
+  groups,
   onMeetWith,
+  onMeetWithGroup,
 }: CalendarSidebarProps) {
   const revalidator = useRevalidator();
   const dialog = useDialog();
@@ -379,9 +479,11 @@ function CalendarSidebarContent({
           about hours already worked, so the search box only gets in the way.
           A viewer with nobody to search (the portal calendar withholds the lab
           directory) gets no box at all rather than one that can never answer. */}
-      {!layers.logged && data.users.length > 0 && (
-        <MeetWith users={data.users} onPick={onMeetWith} />
+      {!layers.logged && data.hasDirectory && (
+        <MeetWith users={users} groups={groups} onPick={onMeetWith} onPickGroup={onMeetWithGroup} />
       )}
+
+      {!layers.logged && <BookingLinksSection links={data.bookingLinks} />}
 
       {/* Which calendars to draw is a question about events. In timesheet
           mode the grid draws logged hours, so the whole group goes with

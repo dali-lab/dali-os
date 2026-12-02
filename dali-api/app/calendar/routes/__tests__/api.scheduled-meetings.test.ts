@@ -4,7 +4,7 @@ const mockRequireAuth = vi.hoisted(() => vi.fn());
 const mockCreate = vi.hoisted(() => vi.fn());
 const mockNotePath = vi.hoisted(() => vi.fn());
 
-vi.mock("~/lib/db");
+vi.mock("~/lib/db.server");
 vi.mock("~/lib/auth", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/lib/auth")>()),
   requireAuth: mockRequireAuth,
@@ -18,9 +18,9 @@ vi.mock("~/lib/roles", () => ({
   canViewForms: vi.fn().mockResolvedValue(false),
   isCore: vi.fn().mockResolvedValue(false),
 }));
-vi.mock("~/lib/groups", () => ({ isCoreGroup: vi.fn().mockResolvedValue(false) }));
-vi.mock("~/lib/rooms.server", () => ({ assertMeetingRoomsFree: vi.fn() }));
-vi.mock("~/lib/scheduled-meeting", () => ({ createScheduledMeeting: mockCreate }));
+vi.mock("~/lib/groups.server", () => ({ isCoreGroup: vi.fn().mockResolvedValue(false) }));
+vi.mock("~/rooms/lib/rooms.server", () => ({ assertMeetingRoomsFree: vi.fn() }));
+vi.mock("~/calendar/lib/scheduled-meeting.server", () => ({ createScheduledMeeting: mockCreate }));
 vi.mock("~/lib/note-path.server", () => ({ meetingNotePath: mockNotePath }));
 
 import { action } from "~/calendar/routes/api.scheduled-meetings";

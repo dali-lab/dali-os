@@ -14,14 +14,14 @@
 // see app/lib/linking.ts (Phase 2). We detect the collision via P2002 and
 // retry without the conflicting netId so the door never dead-ends the user.
 
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import {
   findNetIdByAddress,
   peopleByNetId,
   DartmouthPeopleError,
 } from "~/lib/dartmouth-people";
 import { recordUserEmail } from "~/lib/user-email.server";
-import { syncAndRecomputeMembershipStatus } from "~/lib/membership-status";
+import { syncAndRecomputeMembershipStatus } from "~/lib/membership-status.server";
 
 export type CaptureResult = {
   netIdCaptured: boolean;

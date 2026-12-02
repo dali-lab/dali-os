@@ -1,29 +1,66 @@
-// Column filter builder for the form-bound submission boards. Each row is
-// column + operator + value; rows AND together. Presentational: the parent owns
-// the filter list and applies it (see submission-filters.ts).
+// Filter bar for the People directory and the form-bound submission boards.
+// One Filter button opens a two-stage menu (pick a column, then pick values);
+// each filtered column becomes a pill with its own value dropdown and remove
+// control. Values within a column OR together, columns AND. Presentational:
+// the parent owns the filter list and applies it (see submission-filters.ts).
 
-import { useMemo, useState } from "react";
-import { Plus, X } from "lucide-react";
-import { Button } from "~/components/ui/Button";
-import { IconButton } from "~/components/ui/IconButton";
-import { SearchInput } from "~/components/ui/SearchInput";
-import { Select } from "~/components/ui/floating";
+import { useCallback, useMemo, useState } from "react";
+import { useSearchParams } from "react-router";
+import type { LucideIcon } from "lucide-react";
+import { FilterBar, type FilterBarColumn } from "~/components/FilterBar";
+import { MultiSelectList, type MultiSelectOption } from "~/components/ui/floating";
 import {
-  FILTER_OPERATORS,
   applicableFilters,
+  cellValues,
+  clearFilterColumn,
   columnResponses,
+  filterValues,
+  hasFilterParams,
   matchesFilters,
-  operatorNeedsValue,
-  operatorPicksResponse,
+  readFilterParams,
+  toggleFilterValue,
+  writeFilterParams,
   type ColumnFilter,
   type FilterCells,
-  type FilterOperator,
 } from "../lib/submission-filters";
 
+export type FilterColumn = {
+  key: string;
+  label: string;
+  icon?: LucideIcon;
+  // Option order when alphabetical is wrong for the column (terms, newest first).
+  order?: readonly string[];
+  // Display text for an option; the value itself is what rows are matched on.
+  optionLabel?: (value: string) => string;
+};
+
 // Filter state for a board plus the row predicate to hand useFilteredList
-// (put `active` in its `deps`).
-export function useColumnFilters(columns: { key: string }[], initial: ColumnFilter[] = []) {
-  const [filters, setFilters] = useState<ColumnFilter[]>(initial);
+// (put `active` in its `deps`). With inUrl the filters live in `f.*` search
+// params, so the view survives reload and the back button; `initial` applies
+// while the URL says nothing about filters.
+export function useColumnFilters(
+  columns: { key: string }[],
+  initial: ColumnFilter[] = [],
+  { inUrl = false }: { inUrl?: boolean } = {},
+) {
+  const [localFilters, setLocalFilters] = useState<ColumnFilter[]>(initial);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const urlFilters = useMemo(
+    () => (hasFilterParams(searchParams) ? readFilterParams(searchParams) : null),
+    [searchParams],
+  );
+  const filters = inUrl ? (urlFilters ?? initial) : localFilters;
+  const hasDefaults = initial.length > 0;
+  const setFilters = useCallback(
+    (next: ColumnFilter[]) => {
+      if (!inUrl) return setLocalFilters(next);
+      setSearchParams((prev) => writeFilterParams(prev, next, { markEmpty: hasDefaults }), {
+        replace: true,
+        preventScrollReset: true,
+      });
+    },
+    [inUrl, hasDefaults, setSearchParams],
+  );
   const active = useMemo(
     () => applicableFilters(filters, columns.map((c) => c.key)),
     [filters, columns],
@@ -31,9 +68,6 @@ export function useColumnFilters(columns: { key: string }[], initial: ColumnFilt
   const predicate = (row: { cells: FilterCells }) => matchesFilters(row.cells, active);
   return { filters, setFilters, active, predicate };
 }
-
-const CONTROL_CLASS =
-  "inline-flex w-full items-center justify-between gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-sm text-foreground transition-colors hover:bg-muted/40";
 
 export function ColumnFilters({
   columns,
@@ -43,8 +77,8 @@ export function ColumnFilters({
   shownCount,
   noun = ["row", "rows"],
 }: {
-  columns: { key: string; label: string }[];
-  // Unfiltered rows: the value dropdown offers every response in the column.
+  columns: FilterColumn[];
+  // Unfiltered rows: the value picker offers every response in the column.
   rows: readonly { cells: FilterCells }[];
   filters: ColumnFilter[];
   onChange: (next: ColumnFilter[]) => void;
@@ -53,97 +87,65 @@ export function ColumnFilters({
   // What a row is called in the count. Defaults to "row"/"rows".
   noun?: [singular: string, plural: string];
 }) {
+  const columnKeys = columns.map((c) => c.key);
 
-  const update = (id: string, patch: Partial<ColumnFilter>) =>
-    onChange(filters.map((f) => (f.id === id ? { ...f, ...patch } : f)));
+  // How many rows an option would show, given every other column's filter.
+  const countFor = (key: string, option: string) => {
+    const others = applicableFilters(filters, columnKeys).filter((f) => f.columnKey !== key);
+    return rows.filter(
+      (r) => matchesFilters(r.cells, others) && cellValues(r.cells[key]).includes(option),
+    ).length;
+  };
 
-  const add = () =>
-    onChange([
-      ...filters,
-      { id: crypto.randomUUID(), columnKey: columns[0].key, operator: "is", value: "" },
-    ]);
-
-  const columnOptions = columns.map((c) => ({ value: c.key, label: c.label }));
+  const barColumns: FilterBarColumn[] = columns.map((col) => {
+    const selected = filterValues(filters, col.key);
+    const labels = selected.map(col.optionLabel ?? ((v) => v));
+    const onClear = () => onChange(clearFilterColumn(filters, col.key));
+    return {
+      key: col.key,
+      label: col.label,
+      icon: col.icon,
+      count: selected.length,
+      summary: labels.length <= 2 ? labels.join(", ") : `${labels[0]} +${labels.length - 1}`,
+      detail: labels.join(", "),
+      onClear,
+      renderPicker: ({ autoFocus }) => (
+        <MultiSelectList
+          values={selected}
+          options={valueOptions(col, columnResponses(rows, col.key, col.order), countFor)}
+          onToggle={(v) => onChange(toggleFilterValue(filters, col.key, v))}
+          onClear={onClear}
+          clearLabel={`Clear ${col.label.toLowerCase()}`}
+          ariaLabel={col.label}
+          searchPlaceholder={`Search ${col.label.toLowerCase()}`}
+          autoFocus={autoFocus}
+        />
+      ),
+    };
+  });
 
   return (
-    <div className="flex flex-col gap-2">
-      {filters.map((f) => (
-        <div key={f.id} className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <div className="sm:w-56">
-            <Select
-              value={f.columnKey}
-              options={columnOptions}
-              ariaLabel="Column"
-              buttonClassName={CONTROL_CLASS}
-              onChange={(columnKey) => update(f.id, { columnKey, value: "" })}
-            />
-          </div>
-          <div className="sm:w-44">
-            <Select<FilterOperator>
-              value={f.operator}
-              options={[...FILTER_OPERATORS]}
-              ariaLabel="Condition"
-              buttonClassName={CONTROL_CLASS}
-              onChange={(operator) =>
-                update(f.id, {
-                  operator,
-                  // A picked response isn't a sensible search term and vice
-                  // versa, so the value only survives within the same kind.
-                  value:
-                    operatorNeedsValue(operator) &&
-                    operatorPicksResponse(operator) === operatorPicksResponse(f.operator)
-                      ? f.value
-                      : "",
-                })
-              }
-            />
-          </div>
-          {operatorNeedsValue(f.operator) && (
-            <div className="min-w-0 sm:w-64">
-              {operatorPicksResponse(f.operator) ? (
-                <Select
-                  value={f.value}
-                  options={columnResponses(rows, f.columnKey).map((v) => ({ value: v, label: v }))}
-                  ariaLabel="Response"
-                  placeholder="Pick a response"
-                  buttonClassName={CONTROL_CLASS}
-                  onChange={(value) => update(f.id, { value })}
-                />
-              ) : (
-                <SearchInput
-                  value={f.value}
-                  onChange={(e) => update(f.id, { value: e.target.value })}
-                  placeholder="Text"
-                  aria-label="Text"
-                  size="sm"
-                />
-              )}
-            </div>
-          )}
-          <IconButton
-            label="Remove filter"
-            icon={X}
-            onClick={() => onChange(filters.filter((x) => x.id !== f.id))}
-          />
-        </div>
-      ))}
-      <div className="flex items-center gap-2">
-        {columns.length > 0 && (
-          <Button variant="secondary" size="sm" onClick={add}>
-            <Plus className="h-3.5 w-3.5" />
-            Add filter
-          </Button>
-        )}
-        {filters.length > 0 && (
-          <Button variant="ghost" size="sm" onClick={() => onChange([])}>
-            Clear all
-          </Button>
-        )}
-        <span className="ml-auto text-xs text-muted-foreground">
-          {shownCount === rows.length ? rows.length : `${shownCount} of ${rows.length}`}{" "}
-          {rows.length === 1 ? noun[0] : noun[1]}
-        </span>
-      </div>
-    </div>
+    <FilterBar
+      columns={barColumns}
+      onClearAll={() => onChange([])}
+      count={`${shownCount === rows.length ? rows.length : `${shownCount} of ${rows.length}`} ${
+        rows.length === 1 ? noun[0] : noun[1]
+      }`}
+    />
   );
+}
+
+function valueOptions(
+  column: FilterColumn,
+  options: string[],
+  countFor: (key: string, option: string) => number,
+): MultiSelectOption[] {
+  const labelOf = column.optionLabel ?? ((v: string) => v);
+  return options.map((opt) => ({
+    value: opt,
+    label: labelOf(opt),
+    trailing: (
+      <span className="ml-auto pl-2 text-xs tabular-nums text-os-muted">{countFor(column.key, opt)}</span>
+    ),
+  }));
 }

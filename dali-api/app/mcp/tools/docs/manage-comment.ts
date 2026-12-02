@@ -2,11 +2,15 @@
 // Actions: create · edit · react · unreact · delete. Comments carry no
 // open/resolved state, so there is nothing to mark done.
 
-import { prisma } from "~/lib/db";
-import { isCore, isLabMember, isProjectMember } from "~/lib/roles";
+import { prisma } from "~/lib/db.server";
+import { isCore, isLabMemberOrAlum, isProjectMember } from "~/lib/roles";
 import { getPageAccess } from "~/lib/pageAccess.server";
+import { addReaction, commentReactionStore } from "~/lib/reactions.server";
 import { publishCommentChange } from "~/lib/comment-events.server";
 import { requireForAction } from "~/mcp/registry";
+import { commentAnchorSchema } from "~/lib/slide-comments";
+import { createDocComment, CommentCreateError } from "~/lib/doc-comments.server";
+import { keepMentionChips, type BodySegment } from "~/lib/comment-body";
 import type { McpCtx, McpTool } from "~/mcp/registry";
 
 export const MANAGE_COMMENT_TOOL_DEF = {
@@ -31,8 +35,17 @@ export const MANAGE_COMMENT_TOOL_DEF = {
       parentId: { type: "string", description: "For 'create': reply to an existing comment." },
       anchor: {
         type: "object",
-        properties: { from: { type: "string" }, to: { type: "string" } },
-        description: "For 'create' on doc targets: Yjs anchor range.",
+        properties: {
+          from: { type: "string" },
+          to: { type: "string" },
+          kind: { type: "string", enum: ["slide", "blocknote"] },
+          slideId: { type: "string" },
+          elementId: { type: "string" },
+          x: { type: "number", minimum: 0, maximum: 1 },
+          y: { type: "number", minimum: 0, maximum: 1 },
+        },
+        description:
+          "For 'create' on doc targets: an inline marker ({kind: 'blocknote'}), or on a slide deck a pin ({kind: 'slide', slideId, elementId?, x?, y?} with x and y as 0-1 fractions of the slide).",
       },
       versionId: { type: "string", description: "For 'create' on file targets: pin to a file version." },
       // For edit/react/unreact/delete
@@ -68,14 +81,14 @@ type ManageCommentInput = {
   targetId?: string;
   body?: string;
   parentId?: string;
-  anchor?: { from: string; to: string };
+  anchor?: Record<string, unknown>;
   versionId?: string;
   commentId?: string;
   emoji?: string;
 };
 
 async function canCommentOnTarget(callerId: string, targetType: CommentTarget, targetId: string): Promise<boolean> {
-  if (targetType === "pagedoc") return isLabMember(callerId);
+  if (targetType === "pagedoc") return isLabMemberOrAlum(callerId);
   if (targetType === "doc") {
     const access = await getPageAccess(callerId, targetId);
     return access.canComment;
@@ -90,7 +103,7 @@ async function canCommentOnTarget(callerId: string, targetType: CommentTarget, t
 async function requireComment(commentId: string) {
   const comment = await prisma.docComment.findUnique({
     where: { id: commentId },
-    select: { id: true, authorId: true, targetType: true, targetId: true, parentId: true },
+    select: { id: true, authorId: true, targetType: true, targetId: true, parentId: true, bodyJson: true },
   });
   if (!comment) throw new ManageCommentError("Comment not found", 404);
   return comment;
@@ -110,70 +123,23 @@ export async function runManageComment(callerId: string, input: ManageCommentInp
       throw new ManageCommentError("Forbidden", 403);
     }
 
-    // Validate target exists
-    let targetExists = false;
-    if (targetType === "doc") {
-      const page = await prisma.page.findUnique({ where: { id: targetId }, select: { archivedAt: true } });
-      targetExists = !!page && page.archivedAt === null;
-    } else if (targetType === "pagedoc") {
-      const doc = await prisma.pageDoc.findUnique({ where: { id: targetId }, select: { id: true } });
-      targetExists = doc !== null;
-    } else {
-      const file = await prisma.projectFile.findUnique({ where: { id: targetId }, select: { archivedAt: true } });
-      targetExists = !!file && file.archivedAt === null;
-    }
-    if (!targetExists) throw new ManageCommentError("Target not found", 404);
+    const parsedAnchor = commentAnchorSchema.safeParse(targetType === "doc" ? (input.anchor ?? null) : null);
+    if (!parsedAnchor.success) throw new ManageCommentError("Invalid anchor", 400);
 
-    // Validate parentId (replies must point at a root comment on same target)
-    if (input.parentId) {
-      const parent = await prisma.docComment.findUnique({
-        where: { id: input.parentId },
-        select: { targetType: true, targetId: true, parentId: true },
-      });
-      if (!parent || parent.targetType !== targetType || parent.targetId !== targetId || parent.parentId !== null) {
-        throw new ManageCommentError("Invalid parent comment", 400);
-      }
-    }
-
-    const anchor = targetType === "doc" ? (input.anchor ?? null) : null;
-
-    // For file comments, resolve versionId
-    let versionId: string | null = null;
-    if (targetType === "file") {
-      if (input.versionId) {
-        const version = await prisma.projectFileVersion.findFirst({
-          where: { id: input.versionId, fileId: targetId },
-          select: { id: true },
-        });
-        if (!version) throw new ManageCommentError("Invalid version", 400);
-        versionId = version.id;
-      } else {
-        versionId =
-          (
-            await prisma.projectFile.findUnique({
-              where: { id: targetId },
-              select: { currentVersionId: true },
-            })
-          )?.currentVersionId ?? null;
-      }
-    }
-
-    const created = await prisma.docComment.create({
-      data: {
+    try {
+      return await createDocComment({
         targetType,
         targetId,
-        parentId: input.parentId ?? null,
+        parentId: input.parentId,
         authorId: callerId,
         body,
-        ...(anchor !== null ? { anchor } : {}),
-        fileId: targetType === "file" ? targetId : null,
-        versionId,
-      },
-      select: { id: true },
-    });
-
-    if (targetType === "doc") publishCommentChange(targetId);
-    return { id: created.id };
+        anchor: parsedAnchor.data,
+        versionId: input.versionId,
+      });
+    } catch (err) {
+      if (err instanceof CommentCreateError) throw new ManageCommentError(err.message, err.status);
+      throw err;
+    }
   }
 
   const comment = await requireComment(input.commentId!);
@@ -184,7 +150,11 @@ export async function runManageComment(callerId: string, input: ManageCommentInp
     if (!isAuthor) throw new ManageCommentError("Only the comment author can edit it", 403);
     const body = input.body!.trim();
     if (!body) throw new ManageCommentError("Body is required", 400);
-    await prisma.docComment.update({ where: { id: comment.id }, data: { body } });
+    const prevSegments = Array.isArray(comment.bodyJson) ? (comment.bodyJson as BodySegment[]) : [];
+    await prisma.docComment.update({
+      where: { id: comment.id },
+      data: { body, ...(prevSegments.length > 0 ? { bodyJson: keepMentionChips(body, prevSegments) } : {}) },
+    });
     if (comment.targetType === "doc") publishCommentChange(comment.targetId);
     return { ok: true };
   }
@@ -206,16 +176,12 @@ export async function runManageComment(callerId: string, input: ManageCommentInp
       if (!access.canComment) throw new ManageCommentError("Forbidden", 403);
     }
     if (input.action === "react") {
-      await prisma.docCommentReaction.upsert({
-        where: { commentId_userId_emoji: { commentId: comment.id, userId: callerId, emoji } },
-        create: { commentId: comment.id, userId: callerId, emoji },
-        update: {},
-      });
+      const refused = await addReaction(commentReactionStore(comment.id, callerId, emoji), emoji);
+      if (refused) throw new ManageCommentError("Reaction not allowed", refused);
     } else {
-      await prisma.docCommentReaction.deleteMany({
-        where: { commentId: comment.id, userId: callerId, emoji },
-      });
+      await commentReactionStore(comment.id, callerId, emoji).remove();
     }
+    if (comment.targetType === "doc") publishCommentChange(comment.targetId);
     return { ok: true };
   }
 

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-vi.mock("~/lib/db", () => ({
+vi.mock("~/lib/db.server", () => ({
   prisma: {
     page: { findUnique: vi.fn(), update: vi.fn(), count: vi.fn() },
     projectFile: { count: vi.fn() },
@@ -14,7 +14,7 @@ vi.mock("~/lib/auth", () => ({
 }));
 vi.mock("~/lib/pageAccess.server", () => ({ getPageAccess: vi.fn() }));
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
-vi.mock("~/lib/notebooks.server", () => {
+vi.mock("~/calendar/lib/notebooks.server", () => {
   class NotebookError extends Error {
     constructor(
       message: string,
@@ -30,11 +30,11 @@ vi.mock("~/lib/notebooks.server", () => {
       throw err;
     },
     trashNotebook: vi.fn(),
-    loadManageableNotebook: vi.fn(),
   };
 });
-vi.mock("~/lib/page-names.server", async (importActual) => ({
-  ...(await importActual<typeof import("~/lib/page-names.server")>()),
+vi.mock("~/drive/lib/notebook-access.server", () => ({ loadManageableNotebook: vi.fn() }));
+vi.mock("~/drive/lib/page-names.server", async (importActual) => ({
+  ...(await importActual<typeof import("~/drive/lib/page-names.server")>()),
   findNameConflict: vi.fn(),
   assertUniqueName: vi.fn(),
 }));
@@ -43,11 +43,12 @@ vi.mock("~/lib/cors", () => ({
   handlePreflight: () => null,
 }));
 
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { requireMemberSession, requireProjectEditAccess } from "~/lib/auth";
 import { getPageAccess } from "~/lib/pageAccess.server";
-import { NotebookError, loadManageableNotebook, trashNotebook } from "~/lib/notebooks.server";
-import { findNameConflict } from "~/lib/page-names.server";
+import { NotebookError, trashNotebook } from "~/calendar/lib/notebooks.server";
+import { loadManageableNotebook } from "~/drive/lib/notebook-access.server";
+import { findNameConflict } from "~/drive/lib/page-names.server";
 import { action } from "../api.documents.$id";
 
 const m = prisma as any;
@@ -405,3 +406,4 @@ describe("POST /api/documents/:id — names", () => {
     expect(findNameConflict).not.toHaveBeenCalled();
   });
 });
+

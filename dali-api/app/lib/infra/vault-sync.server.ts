@@ -2,7 +2,7 @@
 // import invites anyone not in the org); removing someone is an explicit
 // `remove` from the console, never a side effect of a sweep.
 
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { refreshVaultSnapshot } from "~/jobs/infra-snapshot.server";
 import * as vw from "./vaultwarden.server";
 import { projectVault, syncedEmails, vaultGroupExternalId } from "./vault-scope";

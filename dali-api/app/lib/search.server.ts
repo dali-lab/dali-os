@@ -1,10 +1,12 @@
+import { boardTaskReadFilter } from "~/projects/lib/board-access.server";
 import type { Prisma } from "~/generated/prisma/client";
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { LAB_MEMBER_WHERE } from "~/lib/prisma-shapes";
+import { userTextWhere } from "~/lib/person-search";
 import { resolvePhotoUrl } from "~/lib/photo";
 import type { UserRoles } from "~/lib/roles";
 import { confidentialityCleared, getCycleConfidentialityState } from "~/hiring/lib/confidentiality";
-import { TASK_STATUS_LABELS } from "~/projects/lib/task-board";
+import { statusLabelFor } from "~/lib/task-status-labels";
 import {
   buildUrl,
   computeHiringVisibility,
@@ -18,13 +20,16 @@ import {
   type SearchResultType,
 } from "~/lib/search";
 import { searchPageContent } from "~/lib/doc-search.server";
-import { resolveSections } from "~/lib/page-doc-sections";
+import { parseStoredSections } from "~/drive/lib/page-doc-sections.server";
 import { ensureBlocks } from "~/collab/legacy/pm-to-blocknote";
 import { blocksToPlainText } from "~/components/doc/schema/configs";
-import { formsUsePageAccess } from "~/forms/lib/form-access.server";
 import { PAGE_ACCESS_SELECT, getPageAccessBulk } from "~/lib/pageAccess.server";
 import { HELP_ARTICLES } from "~/lib/help-articles";
+import { visibleHelpArticles } from "~/help/library.server";
+import { searchResourcesPages } from "~/resources/lib/resources-search.server";
 import { categorize } from "~/lib/file-type";
+import { taskHref } from "~/lib/task-href";
+import { filterViewableFiles } from "~/lib/fileAccess.server";
 
 // Server side of the command-palette search: permission-scoped Prisma queries
 // that feed the pure ranking in lib/search.ts. Each category is a small helper
@@ -36,53 +41,107 @@ type Like = { contains: string; mode: "insensitive" };
 const RAW_TAKE = 40; // over-fetch per category, then rank+cap in JS.
 const NONE = Promise.resolve<SearchResult[]>([]);
 
-export async function runSearch(opts: {
-  userId: string;
-  roles: UserRoles;
-  q: string;
-}): Promise<SearchResult[]> {
-  const q = opts.q.trim();
-  if (q.length < MIN_QUERY_LENGTH) return [];
-  // Not a lab member (e.g. an applicant who reached the endpoint directly) —
-  // nothing to surface. The palette itself only mounts in the member shell.
-  if (!opts.roles.isLabMember) return [];
+type SearchBudget = { rawTake: number; cap: number; ordered: boolean };
+const DEFAULT_BUDGET: SearchBudget = { rawTake: RAW_TAKE, cap: PER_CATEGORY_CAP, ordered: false };
+const order = (b: SearchBudget) => (b.ordered ? { id: "asc" as const } : undefined);
 
+/** Most candidates one category can rank when a single category is requested. */
+export const CATEGORY_RAW_TAKE = 500;
+
+type SearchSource = {
+  type: SearchResultType;
+  enabled: boolean;
+  run: (b: SearchBudget) => Promise<SearchResult[]>;
+};
+
+type SearchOpts = { userId: string; roles: UserRoles; q: string; request?: Request };
+
+function searchSources(opts: SearchOpts, q: string): SearchSource[] {
   const roles = opts.roles;
   const like: Like = { contains: q, mode: "insensitive" };
-
-  const formsByPage = await formsUsePageAccess();
-
-  const tasks: Promise<SearchResult[]>[] = [
-    searchPeople(q, like),
-    searchProjects(q, like),
-    searchTasks(q, like),
-    searchOfferings(q, like),
-    searchDocuments(opts.userId, q, like),
-    // Page guides ("Docs") and /help articles — both readable by every lab
-    // member, so ungated like docs.
-    searchGuides(q),
-    searchHelpArticles(q),
-    searchProjectFiles(q, like),
-    searchApplications(opts.userId, roles, q, like),
-    // Groups & forms — Forms area gate. Form folders are Drive Pages, already
-    // surfaced by searchDocuments.
-    roles.canViewForms ? searchGroups(q, like) : NONE,
-    formsByPage ? searchFormPages(opts.userId, q, like) : roles.canViewForms ? searchForms(q, like) : NONE,
+  return [
+    { type: "person", enabled: true, run: (b) => searchPeople(q, b) },
+    { type: "project", enabled: true, run: (b) => searchProjects(q, like, b) },
+    { type: "task", enabled: true, run: (b) => searchTasks(q, like, b, roles.isCore) },
+    { type: "education", enabled: true, run: (b) => searchOfferings(q, like, b) },
+    { type: "document", enabled: true, run: (b) => searchDocuments(opts.userId, q, like, b, opts.request) },
+    { type: "guide", enabled: true, run: (b) => searchGuides(q, b) },
+    { type: "helpArticle", enabled: true, run: (b) => searchHelpArticles(opts, q, b) },
+    { type: "resources", enabled: true, run: (b) => searchResourcesPages(opts, q, like, b) },
+    { type: "document", enabled: true, run: (b) => searchProjectFiles(opts.userId, q, like, b, opts.request) },
+    { type: "application", enabled: true, run: (b) => searchApplications(opts.userId, roles, q, b) },
+    { type: "group", enabled: roles.canViewForms, run: (b) => searchGroups(q, like, b) },
+    { type: "form", enabled: true, run: (b) => searchFormPages(opts.userId, q, like, b, opts.request) },
     // Hiring library (reusable artifacts) — Core or Domain Lead, mirroring the
     // library routes. Names aren't sensitive; the routes already gate.
-    roles.isCore || roles.isDomainLead ? searchRubrics(q, like) : NONE,
-    roles.isCore || roles.isDomainLead ? searchAgreements(q, like) : NONE,
+    { type: "rubric", enabled: roles.isCore || roles.isDomainLead, run: (b) => searchRubrics(q, like, b) },
+    {
+      type: "confidentialityAgreement",
+      enabled: roles.isCore || roles.isDomainLead,
+      run: (b) => searchAgreements(q, like, b),
+    },
     // Core-only artifacts.
-    roles.isCore ? searchCycles(q, like) : NONE,
+    { type: "cycle", enabled: roles.isCore, run: (b) => searchCycles(q, like, b) },
     // Partner orgs/contacts — Core-only, like every /core/partners/orgs and
     // /core/partners/contacts route.
-    roles.isCore ? searchPartnerOrgs(q, like) : NONE,
-    roles.isCore ? searchPartnerContacts(q, like) : NONE,
+    { type: "partner", enabled: roles.isCore, run: (b) => searchPartnerOrgs(q, like, b) },
+    { type: "partnerContact", enabled: roles.isCore, run: (b) => searchPartnerContacts(q, like, b) },
     // Partner applications — Core/Admin (canViewStaffing), like the internal view.
-    roles.canViewStaffing ? searchPartnerApplications(q, like) : NONE,
+    { type: "partnerApplication", enabled: roles.canViewStaffing, run: (b) => searchPartnerApplications(q, like, b) },
   ];
+}
 
+function normalizedQuery(opts: SearchOpts): string | null {
+  const q = opts.q.trim();
+  if (q.length < MIN_QUERY_LENGTH) return null;
+  // Not a lab member (e.g. an applicant who reached the endpoint directly) —
+  // nothing to surface. The palette itself only mounts in the member shell.
+  if (!opts.roles.isLabMemberOrAlum) return null;
+  return q;
+}
+
+export async function runSearch(opts: SearchOpts): Promise<SearchResult[]> {
+  const q = normalizedQuery(opts);
+  if (q === null) return [];
+  const tasks = searchSources(opts, q).map((s) => (s.enabled ? s.run(DEFAULT_BUDGET) : NONE));
   return (await Promise.all(tasks)).flat();
+}
+
+/** Like `runSearch`, but reports which categories had more than the usual cap. */
+export async function runSearchWithOverflow(
+  opts: SearchOpts,
+): Promise<{ results: SearchResult[]; categoriesWithMore: SearchResultType[] }> {
+  const q = normalizedQuery(opts);
+  if (q === null) return { results: [], categoriesWithMore: [] };
+  const budget: SearchBudget = { ...DEFAULT_BUDGET, cap: PER_CATEGORY_CAP + 1 };
+  const sources = searchSources(opts, q);
+  const settled = await Promise.all(sources.map((s) => (s.enabled ? s.run(budget) : NONE)));
+  const more = new Set<SearchResultType>();
+  const results = settled.flatMap((rows, i) => {
+    if (rows.length <= PER_CATEGORY_CAP) return rows;
+    more.add(sources[i].type);
+    return rows.slice(0, PER_CATEGORY_CAP);
+  });
+  return { results, categoriesWithMore: [...more] };
+}
+
+/** One category's window: rows `skip` to `skip + limit` inclusive, so one extra row
+ *  means more. Candidates are fetched in a fixed order and
+ *  ranked in memory, so only the first CATEGORY_RAW_TAKE matches are reachable. */
+export async function runCategorySearch(
+  opts: SearchOpts & { category: SearchResultType; skip: number; limit: number },
+): Promise<SearchResult[]> {
+  const q = normalizedQuery(opts);
+  if (q === null) return [];
+  const end = opts.skip + opts.limit;
+  const budget: SearchBudget = {
+    rawTake: CATEGORY_RAW_TAKE,
+    cap: Math.min(end + 1, CATEGORY_RAW_TAKE),
+    ordered: true,
+  };
+  const sources = searchSources(opts, q).filter((s) => s.type === opts.category && s.enabled);
+  const merged = (await Promise.all(sources.map((s) => s.run(budget)))).flat();
+  return merged.slice(opts.skip, end + 1);
 }
 
 // Map a set of {id, label} rows of a single type to ranked results. Used by the
@@ -92,6 +151,7 @@ function simpleResults(
   subtitle: string,
   rows: { id: string; label: string | null; iconEmoji?: string | null }[],
   q: string,
+  cap: number,
 ): SearchResult[] {
   return rankResults(
     rows.map((r) => ({
@@ -106,14 +166,15 @@ function simpleResults(
       text: [r.label || ""],
     })),
     q,
+    cap,
   );
 }
 
-async function searchPeople(q: string, like: Like): Promise<SearchResult[]> {
+async function searchPeople(q: string, b: SearchBudget): Promise<SearchResult[]> {
   const rows = await prisma.user.findMany({
     where: {
       ...LAB_MEMBER_WHERE,
-      OR: [{ firstName: like }, { lastName: like }, { daliEmail: like }, { dartmouthEmail: like }],
+      ...userTextWhere(q, ["firstName", "lastName", "daliEmail", "dartmouthEmail"]),
     },
     select: {
       id: true,
@@ -123,7 +184,8 @@ async function searchPeople(q: string, like: Like): Promise<SearchResult[]> {
       dartmouthEmail: true,
       photoUrl: true,
     },
-    take: RAW_TAKE,
+    take: b.rawTake,
+    orderBy: order(b),
   });
   const ranked = rankResults(
     rows.map((u) => {
@@ -135,6 +197,7 @@ async function searchPeople(q: string, like: Like): Promise<SearchResult[]> {
       };
     }),
     q,
+    b.cap,
   );
   // Resolve avatars only for the ranked survivors (≤ PER_CATEGORY_CAP), not the
   // full over-fetch — keeps per-keystroke work tiny.
@@ -147,14 +210,15 @@ async function searchPeople(q: string, like: Like): Promise<SearchResult[]> {
   );
 }
 
-async function searchProjects(q: string, like: Like): Promise<SearchResult[]> {
+async function searchProjects(q: string, like: Like, b: SearchBudget): Promise<SearchResult[]> {
   // Archived projects are effectively retired — keep them out of quick-jump.
   // Description matches too (a project is often findable by what it does, not
   // what it's called), so it must feed the ranker as a scored field.
   const rows = await prisma.project.findMany({
     where: { status: { not: "Archived" }, OR: [{ name: like }, { description: like }] },
     select: { id: true, name: true, description: true, iconEmoji: true },
-    take: RAW_TAKE,
+    take: b.rawTake,
+    orderBy: order(b),
   });
   return rankResults(
     rows.map((p) => ({
@@ -169,24 +233,35 @@ async function searchProjects(q: string, like: Like): Promise<SearchResult[]> {
       text: [p.name, p.description ?? ""],
     })),
     q,
+    b.cap,
   );
 }
 
-async function searchTasks(q: string, like: Like): Promise<SearchResult[]> {
+async function searchTasks(
+  q: string,
+  like: Like,
+  b: SearchBudget,
+  viewerIsCore: boolean,
+): Promise<SearchResult[]> {
   // Every member can open every project's board, so tasks get the same
   // scoping as projects: members-only auth, Archived projects excluded.
   const rows = await prisma.task.findMany({
     // archivedAt: auto-archived Done/Cancelled tasks are off the board, so
     // they shouldn't surface here either.
-    where: { title: like, archivedAt: null, project: { status: { not: "Archived" } } },
+    where: {
+      title: like,
+      archivedAt: null,
+      AND: [{ project: { status: { not: "Archived" } } }, boardTaskReadFilter(viewerIsCore)],
+    },
     select: {
       id: true,
       title: true,
       status: true,
       projectId: true,
-      project: { select: { name: true } },
+      project: { select: { name: true, kind: true } },
     },
-    take: RAW_TAKE,
+    take: b.rawTake,
+    orderBy: order(b),
   });
   return rankResults(
     rows.map((t) => ({
@@ -194,16 +269,23 @@ async function searchTasks(q: string, like: Like): Promise<SearchResult[]> {
         type: "task" as const,
         id: t.id,
         title: t.title,
-        subtitle: `${t.project.name} · ${TASK_STATUS_LABELS[t.status]}`,
-        url: `/projects/${t.projectId}?tab=board&task=${t.id}`,
+        subtitle: `${t.project.name} · ${statusLabelFor(t.project.kind, t.status)}`,
+        url: taskHref({ id: t.id, projectId: t.projectId, projectKind: t.project.kind }),
       },
       text: [t.title],
     })),
     q,
+    b.cap,
   );
 }
 
-async function searchProjectFiles(q: string, like: Like): Promise<SearchResult[]> {
+async function searchProjectFiles(
+  userId: string,
+  q: string,
+  like: Like,
+  b: SearchBudget,
+  request?: Request,
+): Promise<SearchResult[]> {
   // Uploaded project files; archived ones are out, mirroring pages. Matches
   // the display title or the current version's original filename (a file is
   // often remembered by what it was uploaded as). Reuses the "document" result
@@ -216,13 +298,21 @@ async function searchProjectFiles(q: string, like: Like): Promise<SearchResult[]
     select: {
       id: true,
       title: true,
+      projectId: true,
+      workspaceType: true,
+      workspaceId: true,
+      folderPageId: true,
+      linkAccess: true,
+      linkPermission: true,
       currentVersion: { select: { fileName: true } },
       project: { select: { name: true } },
     },
-    take: RAW_TAKE,
+    take: b.rawTake,
+    orderBy: order(b),
   });
+  const viewable = await filterViewableFiles(userId, rows, request);
   return rankResults(
-    rows.map((f) => ({
+    viewable.map((f) => ({
       result: {
         type: "document" as const,
         id: f.id,
@@ -234,33 +324,37 @@ async function searchProjectFiles(q: string, like: Like): Promise<SearchResult[]
       text: [f.title, f.currentVersion?.fileName ?? ""],
     })),
     q,
+    b.cap,
   );
 }
 
-async function searchOfferings(q: string, like: Like): Promise<SearchResult[]> {
+async function searchOfferings(q: string, like: Like, b: SearchBudget): Promise<SearchResult[]> {
   // Only Published offerings are member-visible; Draft/Archived stay hidden.
   const rows = await prisma.educationOffering.findMany({
     where: { status: "Published", title: like },
     select: { id: true, title: true },
-    take: RAW_TAKE,
+    take: b.rawTake,
+    orderBy: order(b),
   });
-  return simpleResults("education", "Education", rows.map((r) => ({ id: r.id, label: r.title })), q);
+  return simpleResults("education", "Education", rows.map((r) => ({ id: r.id, label: r.title })), q, b.cap);
 }
 
-async function searchPartnerOrgs(q: string, like: Like): Promise<SearchResult[]> {
+async function searchPartnerOrgs(q: string, like: Like, b: SearchBudget): Promise<SearchResult[]> {
   const rows = await prisma.partnerOrg.findMany({
     where: { name: like },
     select: { id: true, name: true },
-    take: RAW_TAKE,
+    take: b.rawTake,
+    orderBy: order(b),
   });
-  return simpleResults("partner", "Partner", rows.map((r) => ({ id: r.id, label: r.name })), q);
+  return simpleResults("partner", "Partner", rows.map((r) => ({ id: r.id, label: r.name })), q, b.cap);
 }
 
-async function searchPartnerContacts(q: string, like: Like): Promise<SearchResult[]> {
+async function searchPartnerContacts(q: string, like: Like, b: SearchBudget): Promise<SearchResult[]> {
   const rows = await prisma.partnerContact.findMany({
     where: { OR: [{ name: like }, { email: like }] },
     select: { id: true, name: true, email: true },
-    take: RAW_TAKE,
+    take: b.rawTake,
+    orderBy: order(b),
   });
   return rankResults(
     rows.map((c) => ({
@@ -274,10 +368,17 @@ async function searchPartnerContacts(q: string, like: Like): Promise<SearchResul
       text: [c.name, c.email],
     })),
     q,
+    b.cap,
   );
 }
 
-async function searchDocuments(userId: string, q: string, like: Like): Promise<SearchResult[]> {
+async function searchDocuments(
+  userId: string,
+  q: string,
+  like: Like,
+  b: SearchBudget,
+  request?: Request,
+): Promise<SearchResult[]> {
   // Titles and bodies are searched separately and merged rather than scored
   // together: a title match is what someone means the overwhelming majority of
   // the time, so it keeps its place at the top of the category and body
@@ -289,9 +390,10 @@ async function searchDocuments(userId: string, q: string, like: Like): Promise<S
     prisma.page.findMany({
       where: { archivedAt: null, kind: { not: "Form" }, title: like },
       select: { ...PAGE_ACCESS_SELECT, title: true, iconEmoji: true, kind: true },
-      take: RAW_TAKE * 3,
+      take: b.rawTake * 3,
+    orderBy: order(b),
     }),
-    searchPageContent(q, PER_CATEGORY_CAP * 3),
+    searchPageContent(q, b.cap * 3),
   ]);
 
   const contentPages = rawContentHits.length
@@ -300,7 +402,7 @@ async function searchDocuments(userId: string, q: string, like: Like): Promise<S
         select: PAGE_ACCESS_SELECT,
       })
     : [];
-  const access = await getPageAccessBulk(userId, [...titleRows, ...contentPages]);
+  const access = await getPageAccessBulk(userId, [...titleRows, ...contentPages], request);
   const canView = (id: string) => access.get(id)?.canView === true;
 
   const rows = titleRows.filter((r) => canView(r.id));
@@ -312,6 +414,7 @@ async function searchDocuments(userId: string, q: string, like: Like): Promise<S
     "Document",
     rows.map((r) => ({ id: r.id, label: r.title, iconEmoji: r.iconEmoji })),
     q,
+    b.cap,
   ).map((r) => {
     const pageKind = kindById.get(r.id);
     return pageKind ? { ...r, pageKind, subtitle: pageKindLabel(pageKind) } : r;
@@ -335,24 +438,24 @@ async function searchDocuments(userId: string, q: string, like: Like): Promise<S
       };
     });
 
-  return [...titleResults, ...contentResults].slice(0, PER_CATEGORY_CAP);
+  return [...titleResults, ...contentResults].slice(0, b.cap);
 }
 
 // Flatten a guide's authored content into one searchable string: each section's
 // title plus its body text (legacy ProseMirror bodies convert to blocks first).
-function guideContentText(row: { body: unknown; sections: unknown }): string {
-  return resolveSections({ body: row.body, videoKey: null, sections: row.sections })
+function guideContentText(row: { sections: unknown }): string {
+  return parseStoredSections(row.sections)
     .map((s) => `${s.title} ${blocksToPlainText(ensureBlocks(s.body))}`)
     .join(" ");
 }
 
-async function searchGuides(q: string): Promise<SearchResult[]> {
+async function searchGuides(q: string, b: SearchBudget): Promise<SearchResult[]> {
   // The guide set is fixed and tiny (GUIDE_PAGES), so load the authored rows and
   // rank in memory. A guide still ranks on its declared title/keywords before
   // anyone has opened it to create its PageDoc row.
   const rows = await prisma.pageDoc.findMany({
     where: { pageKey: { in: GUIDE_PAGES.map((g) => g.pageKey) } },
-    select: { pageKey: true, title: true, body: true, sections: true },
+    select: { pageKey: true, title: true, sections: true },
   });
   const byKey = new Map(rows.map((r) => [r.pageKey, r]));
 
@@ -372,99 +475,107 @@ async function searchGuides(q: string): Promise<SearchResult[]> {
       };
     }),
     q,
+    b.cap,
   );
 }
 
-// Help-center articles (/help/*). A fully static set (HELP_ARTICLES), so there's
-// no query — just rank its title/summary/keywords in memory.
-async function searchHelpArticles(q: string): Promise<SearchResult[]> {
+async function searchHelpArticles(opts: SearchOpts, q: string, b: SearchBudget): Promise<SearchResult[]> {
+  const articles = await visibleHelpArticles({ userId: opts.userId, roles: opts.roles, request: opts.request });
+  const covered = new Set(articles.map((a) => a.slug));
+  const pages = HELP_ARTICLES.filter((c) => !covered.has(c.slug));
   return rankResults(
-    HELP_ARTICLES.map((a) => ({
+    [...articles, ...pages].map((a) => ({
       result: {
         type: "helpArticle" as const,
         id: a.slug,
         title: a.title,
         subtitle: "Help",
-        url: buildUrl.helpArticle(a.slug),
+        url: "url" in a ? a.url : a.href,
       },
       text: [a.title, a.summary, ...(a.keywords ?? [])],
     })),
     q,
+    b.cap,
   );
 }
 
-async function searchGroups(q: string, like: Like): Promise<SearchResult[]> {
+async function searchGroups(q: string, like: Like, b: SearchBudget): Promise<SearchResult[]> {
   // Member groups (People → Groups). Archived groups are out, mirroring the
   // list's default "active" filter. Gated with the Forms area, like the sub-tab.
   const rows = await prisma.groupDefinition.findMany({
     where: { name: like, archivedAt: null },
     select: { id: true, name: true },
-    take: RAW_TAKE,
+    take: b.rawTake,
+    orderBy: order(b),
   });
-  return simpleResults("group", "Group", rows.map((r) => ({ id: r.id, label: r.name })), q);
+  return simpleResults("group", "Group", rows.map((r) => ({ id: r.id, label: r.name })), q, b.cap);
 }
 
-async function searchForms(q: string, like: Like): Promise<SearchResult[]> {
-  const rows = await prisma.form.findMany({
-    where: { name: like, archivedAt: null },
-    select: { id: true, name: true },
-    take: RAW_TAKE,
-  });
-  return simpleResults("form", "Form", rows.map((r) => ({ id: r.id, label: r.name })), q);
-}
-
-async function searchFormPages(userId: string, q: string, like: Like): Promise<SearchResult[]> {
+async function searchFormPages(
+  userId: string,
+  q: string,
+  like: Like,
+  b: SearchBudget,
+  request?: Request,
+): Promise<SearchResult[]> {
   const pages = await prisma.page.findMany({
     where: { kind: "Form", archivedAt: null, title: like },
     select: { ...PAGE_ACCESS_SELECT, title: true, iconEmoji: true },
-    take: RAW_TAKE,
+    take: b.rawTake,
+    orderBy: order(b),
   });
-  const access = await getPageAccessBulk(userId, pages);
+  const access = await getPageAccessBulk(userId, pages, request);
   return simpleResults(
     "form",
     "Form",
     pages.filter((p) => access.get(p.id)?.canView).map((p) => ({ id: p.id, label: p.title, iconEmoji: p.iconEmoji })),
     q,
+    b.cap,
   );
 }
 
-async function searchRubrics(q: string, like: Like): Promise<SearchResult[]> {
+async function searchRubrics(q: string, like: Like, b: SearchBudget): Promise<SearchResult[]> {
   const rows = await prisma.rubric.findMany({
     where: { name: like },
     select: { id: true, name: true },
-    take: RAW_TAKE,
+    take: b.rawTake,
+    orderBy: order(b),
   });
-  return simpleResults("rubric", "Rubric", rows.map((r) => ({ id: r.id, label: r.name })), q);
+  return simpleResults("rubric", "Rubric", rows.map((r) => ({ id: r.id, label: r.name })), q, b.cap);
 }
 
-async function searchAgreements(q: string, like: Like): Promise<SearchResult[]> {
+async function searchAgreements(q: string, like: Like, b: SearchBudget): Promise<SearchResult[]> {
   const rows = await prisma.signingDocument.findMany({
     where: { name: like, gateScope: "HiringCycle", archivedAt: null },
     select: { id: true, name: true },
-    take: RAW_TAKE,
+    take: b.rawTake,
+    orderBy: order(b),
   });
   return simpleResults(
     "confidentialityAgreement",
     "Confidentiality agreement",
     rows.map((r) => ({ id: r.id, label: r.name })),
     q,
+    b.cap,
   );
 }
 
-async function searchCycles(q: string, like: Like): Promise<SearchResult[]> {
+async function searchCycles(q: string, like: Like, b: SearchBudget): Promise<SearchResult[]> {
   const rows = await prisma.applicationCycle.findMany({
     where: { name: like },
     select: { id: true, name: true },
-    take: RAW_TAKE,
+    take: b.rawTake,
+    orderBy: order(b),
   });
-  return simpleResults("cycle", "Hiring cycle", rows.map((r) => ({ id: r.id, label: r.name })), q);
+  return simpleResults("cycle", "Hiring cycle", rows.map((r) => ({ id: r.id, label: r.name })), q, b.cap);
 }
 
-async function searchPartnerApplications(q: string, like: Like): Promise<SearchResult[]> {
+async function searchPartnerApplications(q: string, like: Like, b: SearchBudget): Promise<SearchResult[]> {
   const rows = await prisma.partnerApplication.findMany({
     where: { title: like },
     select: { id: true, title: true, partnerOrg: { select: { name: true } } },
-    take: RAW_TAKE,
+    take: b.rawTake,
+    orderBy: order(b),
   });
   return rankResults(
     rows.map((r) => ({
@@ -478,6 +589,7 @@ async function searchPartnerApplications(q: string, like: Like): Promise<SearchR
       text: [r.title || ""],
     })),
     q,
+    b.cap,
   );
 }
 
@@ -489,7 +601,7 @@ async function searchApplications(
   userId: string,
   roles: UserRoles,
   q: string,
-  like: Like,
+  b: SearchBudget,
 ): Promise<SearchResult[]> {
   const reviewerRows = await prisma.cycleReviewer.findMany({
     where: { userId },
@@ -518,7 +630,7 @@ async function searchApplications(
       ).filter((id): id is string => id !== null);
   if (signedCycleIds.length === 0) return [];
 
-  const nameMatch = { user: { OR: [{ firstName: like }, { lastName: like }] } };
+  const nameMatch = { user: userTextWhere(q, ["firstName", "lastName"]) };
   let where: Prisma.DomainApplicationWhereInput;
   if (visibility.all) {
     where = {
@@ -546,7 +658,8 @@ async function searchApplications(
       domain: { select: { displayName: true } },
       application: { select: { user: { select: { firstName: true, lastName: true } } } },
     },
-    take: RAW_TAKE,
+    take: b.rawTake,
+    orderBy: order(b),
   });
 
   return rankResults(
@@ -566,5 +679,6 @@ async function searchApplications(
       };
     }),
     q,
+    b.cap,
   );
 }

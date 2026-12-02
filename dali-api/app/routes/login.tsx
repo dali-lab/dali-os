@@ -1,16 +1,23 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Form, Link, redirect, useActionData, useNavigation, useSearchParams } from "react-router";
+import { ArrowLeft, KeyRound, Mail } from "lucide-react";
 import type { Route } from "./+types/login";
 import { humanDuration, EMAIL_OTP_TTL_SECONDS } from "~/email/lib/auth-email";
 import { requireAuth } from "~/lib/auth";
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import {
+  loginLandingUrl,
   pickSafeLoginNext,
   setLoginNextCookie,
 } from "~/lib/login-next";
 import { resolveLoginIdentifier } from "~/lib/user-email.server";
 import { auth } from "~/lib/betterauth.server";
-import AuthShell from "~/components/auth/AuthShell";
+import { redirectRestoringAdmin } from "~/lib/impersonation-restore.server";
+import { alumniLandingFor } from "~/alumni/lib/alumni-onboarding.server";
+import { AuthButton } from "~/components/auth/AuthButton";
+import { CodeInput } from "~/components/auth/CodeInput";
+import { AuthInput, AuthNotice, AuthShellV2 } from "~/components/auth/v2";
+import { cn } from "~/lib/cn";
 
 export const meta: Route.MetaFunction = () => [{ title: "DALI OS · Sign in" }];
 
@@ -39,7 +46,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     if (member) {
       const isStaff = member.user.adminMembership?.isStaff === true;
       if (!(member.onboardedAt || isStaff)) return redirect("/onboarding");
-      return redirect(next ?? "/");
+      return redirect(await alumniLandingFor(auth.user.sub, next ?? "/", request));
     }
     // Signed-in partners land in their portal, not the applicant one.
     const partnerContact = await prisma.partnerContact.findUnique({
@@ -47,12 +54,12 @@ export async function loader({ request }: Route.LoaderArgs) {
       select: { id: true },
     });
     if (partnerContact) {
-      return redirect("/partner");
+      return redirect(next?.startsWith("/partner") ? next : "/partner");
     }
     return redirect("/portal");
   }
 
-  return null;
+  return redirectRestoringAdmin(request, pickSafeLoginNext(new URL(request.url).searchParams.get("next")) ?? "/");
 }
 
 export async function action({ request }: Route.ActionArgs) {
@@ -108,7 +115,7 @@ export async function action({ request }: Route.ActionArgs) {
       String(formData.get("displayEmail") ?? "").trim().toLowerCase() || identifier;
     const otp = String(formData.get("otp") ?? "").trim();
     try {
-      const { headers: baHeaders } = await auth.api.signInEmailOTP({
+      const { headers: baHeaders, response: signedIn } = await auth.api.signInEmailOTP({
         body: { email: identifier, otp },
         headers: request.headers,
         returnHeaders: true,
@@ -123,7 +130,7 @@ export async function action({ request }: Route.ActionArgs) {
       // First-time passkey nudge: route a successful code sign-in through the
       // passkey offer, then on to where they were headed. /welcome gates it —
       // no prompt if they already have a passkey or dismissed the offer.
-      const dest = next ?? "/";
+      const dest = await alumniLandingFor(signedIn.user.id, next ?? "/", request);
       return redirect(
         `/welcome?step=passkey&next=${encodeURIComponent(dest)}`,
         { headers: responseHeaders },
@@ -152,8 +159,10 @@ function LoginBetterAuth({ next, actionData }: {
   next: string | null;
   actionData: Awaited<ReturnType<typeof action>> | undefined;
 }) {
+  const link = "font-semibold text-os-accent transition-colors duration-150 hover:text-os-accent-hover";
   const navigation = useNavigation();
   const submitting = navigation.state === "submitting";
+  const submittingProvider = submitting ? navigation.formData?.get("provider") : null;
 
   const actionError = actionData && "error" in actionData ? actionData.error : null;
   const codeSent =
@@ -161,6 +170,27 @@ function LoginBetterAuth({ next, actionData }: {
 
   const [passkeyError, setPasskeyError] = useState<string | null>(null);
   const [passkeyBusy, setPasskeyBusy] = useState(false);
+  const [email, setEmail] = useState("");
+
+  // Each rejected submit re-keys the fields, re-running the shake animation —
+  // the same error twice still shakes twice.
+  const [shakeCount, setShakeCount] = useState(0);
+  useEffect(() => {
+    if (actionData && "error" in actionData && actionData.error) setShakeCount((n) => n + 1);
+  }, [actionData]);
+
+  // Resend feedback: the link reads "Code sent" for a beat after the round
+  // trip completes, since a resend otherwise lands back on an unchanged screen.
+  const [resent, setResent] = useState(false);
+  const resendInFlight = useRef(false);
+  if (submitting && codeSent && submittingProvider === "email-code") resendInFlight.current = true;
+  useEffect(() => {
+    if (navigation.state !== "idle" || !resendInFlight.current) return;
+    resendInFlight.current = false;
+    setResent(true);
+    const t = window.setTimeout(() => setResent(false), 2400);
+    return () => window.clearTimeout(t);
+  }, [navigation.state]);
 
   async function signInWithPasskey() {
     setPasskeyError(null);
@@ -173,7 +203,7 @@ function LoginBetterAuth({ next, actionData }: {
         return;
       }
       // Session cookie is set; full reload so every loader sees the new session.
-      window.location.href = next ?? "/";
+      window.location.href = loginLandingUrl(next);
     } catch {
       setPasskeyError("Couldn't sign in with a passkey. Try again, or use your email.");
     } finally {
@@ -194,7 +224,7 @@ function LoginBetterAuth({ next, actionData }: {
         if (!available || cancelled) return;
         const { authClient } = await import("~/lib/auth-client");
         const { error } = await authClient.signIn.passkey({ autoFill: true });
-        if (!error && !cancelled) window.location.href = next ?? "/";
+        if (!error && !cancelled) window.location.href = loginLandingUrl(next);
       } catch {
         // No conditional mediation / user dismissed — ignore.
       }
@@ -207,68 +237,61 @@ function LoginBetterAuth({ next, actionData }: {
   // Server sent a code — collect it. A wrong code returns here with an error.
   if (codeSent) {
     return (
-      <div className="flex flex-col gap-4">
-        {actionError && (
-          <p className="text-sm text-red-600 bg-red-50 rounded-lg px-4 py-3">{actionError}</p>
-        )}
+      <div key="step-code" className="flex flex-col gap-4 motion-safe:animate-auth-step">
         {/* Anti-enumeration: we never confirm whether the account exists, so the
             copy is conditional — a real account gets a code, an unknown or
             mistyped address gets nothing but sees the same screen. Honest
             phrasing keeps the no-account case from waiting on a code that will
             never arrive. */}
-        <div className="rounded-2xl bg-brand-tint p-4">
-          <p className="text-sm text-muted-foreground">
-            If there's a DALI OS account for{" "}
-            <span className="font-medium text-dark-blue">{codeSent.email}</span>,
-            we've emailed a 6-digit code. Enter it below. Codes expire in{" "}
-            {humanDuration(EMAIL_OTP_TTL_SECONDS)}.
-          </p>
-        </div>
-        <Form method="post" className="flex flex-col gap-3">
+        <p className="rounded-xl border border-os-container bg-os-card p-4 text-sm leading-relaxed text-muted-foreground">
+          If there's a DALI OS account for{" "}
+          <span className="font-medium text-foreground">{codeSent.email}</span>,
+          we've emailed a 6-digit code. Enter it below. Codes expire in{" "}
+          {humanDuration(EMAIL_OTP_TTL_SECONDS)}.
+        </p>
+        {actionError && <AuthNotice message={actionError} />}
+        <Form method="post" className="flex flex-col gap-4">
           <input type="hidden" name="provider" value="verify-code" />
           <input type="hidden" name="identifier" value={codeSent.identifier} />
           <input type="hidden" name="displayEmail" value={codeSent.email} />
           {next && <input type="hidden" name="next" value={next} />}
-          <input
-            type="text"
-            name="otp"
-            inputMode="numeric"
-            pattern="[0-9]*"
-            autoComplete="one-time-code"
-            maxLength={6}
-            required
-            autoFocus
-            placeholder="123456"
-            className="w-full rounded-xl border border-border bg-card px-4 py-3 text-center text-lg tracking-[0.4em] focus:outline-none focus:ring-2 focus:ring-accent-coral"
-          />
-          <button
+          <div key={`code-${shakeCount}`} className={shakeCount > 0 ? "motion-safe:animate-auth-shake" : undefined}>
+            <CodeInput name="otp" invalid={Boolean(actionError)} disabled={submittingProvider === "verify-code"} />
+          </div>
+          <AuthButton
             type="submit"
+            loading={submittingProvider === "verify-code"}
+            loadingLabel="Verifying…"
             disabled={submitting}
-            className="w-full rounded-xl bg-dark-blue text-white font-heading font-semibold py-3 hover:opacity-90 transition disabled:opacity-50"
           >
-            {submitting ? "Verifying…" : "Verify code"}
-          </button>
+            Verify code
+          </AuthButton>
         </Form>
-        <div className="flex items-center justify-between text-xs text-muted-foreground">
+        <div className="flex items-center justify-between text-sm">
+          <a href="/login" className={cn("group inline-flex items-center gap-1.5", link)}>
+            <ArrowLeft className="h-4 w-4 transition-transform duration-150 ease-out group-hover:-translate-x-0.5" aria-hidden />
+            Use a different email
+          </a>
           <Form method="post">
             <input type="hidden" name="provider" value="email-code" />
             <input type="hidden" name="email" value={codeSent.email} />
             {next && <input type="hidden" name="next" value={next} />}
-            <button type="submit" disabled={submitting} className="hover:text-foreground underline underline-offset-2 disabled:opacity-50">
-              Resend code
+            <button
+              type="submit"
+              disabled={submitting || resent}
+              className={cn(link, "disabled:text-muted-foreground")}
+            >
+              {submittingProvider === "email-code" ? "Sending…" : resent ? "Code sent" : "Resend code"}
             </button>
           </Form>
-          <a href="/login" className="hover:text-foreground">
-            Use a different email
-          </a>
         </div>
         {/* Shown unconditionally (to real and no-account visitors alike), so it
             gives the no-account case a way forward without confirming existence. */}
-        <p className="text-center text-xs text-muted-foreground">
+        <p className="text-left text-sm text-muted-foreground">
           New to DALI OS?{" "}
           <Link
             to={next ? `/signup?next=${encodeURIComponent(next)}` : "/signup"}
-            className="underline hover:text-foreground"
+            className={link}
           >
             Create an account
           </Link>
@@ -278,35 +301,39 @@ function LoginBetterAuth({ next, actionData }: {
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      {(actionError || passkeyError) && (
-        <p className="text-sm text-red-600 bg-red-50 rounded-lg px-4 py-3">
-          {actionError ?? passkeyError}
-        </p>
-      )}
+    <div key="step-email" className="flex flex-col gap-4 motion-safe:animate-auth-step">
+      {(actionError || passkeyError) && <AuthNotice message={actionError ?? passkeyError} />}
 
       {/* Primary path: enter your email, we send a 6-digit sign-in code. The
           `webauthn` autocomplete token lets a saved passkey surface in this
-          field's autofill (the conditional-UI effect above). */}
+          field's autofill (the conditional-UI effect above). The field is
+          controlled so the shake remount can't clear what was typed. */}
       <Form method="post" className="flex flex-col gap-3">
         <input type="hidden" name="provider" value="email-code" />
         {next && <input type="hidden" name="next" value={next} />}
-        <input
-          type="email"
-          name="email"
-          required
-          autoFocus
-          autoComplete="username webauthn"
-          placeholder="you@email.com"
-          className="w-full rounded-xl border border-border bg-card px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-accent-coral"
-        />
-        <button
+        <div key={`email-${shakeCount}`} className={shakeCount > 0 ? "motion-safe:animate-auth-shake" : undefined}>
+          <AuthInput
+            label="Email"
+            type="email"
+            name="email"
+            required
+            autoFocus
+            autoComplete="username webauthn"
+            placeholder="you@email.com"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            aria-invalid={Boolean(actionError)}
+          />
+        </div>
+        <AuthButton
           type="submit"
+          icon={Mail}
+          loading={submittingProvider === "email-code"}
+          loadingLabel="Sending…"
           disabled={submitting}
-          className="w-full rounded-xl bg-dark-blue text-white font-heading font-semibold py-3 hover:opacity-90 transition disabled:opacity-50"
         >
-          {submitting ? "Sending…" : "Email me a 6-digit code"}
-        </button>
+          Email me a 6-digit code
+        </AuthButton>
       </Form>
 
       {/* or divider */}
@@ -318,21 +345,23 @@ function LoginBetterAuth({ next, actionData }: {
 
       {/* Passkey — secondary. A discoverable credential needs no email, so a
           returning user signs in with one tap (Face ID / Touch ID / device). */}
-      <button
-        type="button"
+      <AuthButton
+        variant="secondary"
+        icon={KeyRound}
         onClick={() => void signInWithPasskey()}
+        loading={passkeyBusy}
+        loadingLabel="Waiting for passkey…"
         disabled={submitting || passkeyBusy}
-        className="w-full rounded-xl border border-border bg-card text-dark-blue font-heading font-semibold py-3 hover:border-accent-coral transition disabled:opacity-50"
       >
-        {passkeyBusy ? "Waiting for passkey…" : "Sign in with a passkey"}
-      </button>
+        Sign in with a passkey
+      </AuthButton>
 
       {/* Crossover to signup */}
-      <p className="text-center text-sm text-muted-foreground mt-2">
+      <p className="mt-2 text-left text-sm text-muted-foreground">
         New to DALI OS?{" "}
         <Link
           to={next ? `/signup?next=${encodeURIComponent(next)}` : "/signup"}
-          className="underline hover:text-foreground"
+          className={link}
         >
           Create an account
         </Link>
@@ -340,8 +369,6 @@ function LoginBetterAuth({ next, actionData }: {
     </div>
   );
 }
-
-// ── Flag-OFF: legacy 3-door UI ────────────────────────────────────────────────
 
 export default function Login() {
   const actionData = useActionData<typeof action>();
@@ -359,10 +386,15 @@ export default function Login() {
   };
 
   const urlError = error ? (errorMessages[error] ?? "Sign-in failed. Please try again.") : null;
+  const onCodeStep = Boolean(actionData && "codeSent" in actionData && actionData.codeSent);
 
   return (
-    <AuthShell heading="Sign in to DALI OS" error={urlError}>
+    <AuthShellV2
+      title={onCodeStep ? "Check your email" : "Sign in to DALI OS"}
+      error={urlError}
+      stepKey={onCodeStep ? "code" : "email"}
+    >
       <LoginBetterAuth next={next} actionData={actionData} />
-    </AuthShell>
+    </AuthShellV2>
   );
 }

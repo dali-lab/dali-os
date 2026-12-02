@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
-vi.mock("~/lib/db");
+vi.mock("~/lib/db.server");
 vi.mock("~/lib/gmail", () => ({ sendEmail: vi.fn() }));
-vi.mock("~/lib/gmail-integration", () => ({ getSender: vi.fn(), noteSenderHealth: vi.fn() }));
+vi.mock("~/lib/gmail-integration.server", () => ({ getSender: vi.fn(), noteSenderHealth: vi.fn() }));
 vi.mock("~/slack/lib/slack-client", () => ({
   sendDm: vi.fn(),
   postMessage: vi.fn(),
@@ -10,14 +10,14 @@ vi.mock("~/slack/lib/slack-client", () => ({
   uploadFileToThread: vi.fn(),
   slackConfigured: vi.fn(() => true),
 }));
-vi.mock("~/lib/s3", () => ({ getObjectBytes: vi.fn() }));
+vi.mock("~/lib/s3.server", () => ({ getObjectBytes: vi.fn() }));
 vi.mock("~/lib/app-env", () => ({ getAppEnv: vi.fn(() => "prod") }));
 
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { sendEmail } from "~/lib/gmail";
-import { getSender, noteSenderHealth } from "~/lib/gmail-integration";
+import { getSender, noteSenderHealth } from "~/lib/gmail-integration.server";
 import { sendDm, postMessage, postBlocks, uploadFileToThread } from "~/slack/lib/slack-client";
-import { getObjectBytes } from "~/lib/s3";
+import { getObjectBytes } from "~/lib/s3.server";
 import { getAppEnv } from "~/lib/app-env";
 import { enqueueOutbound, runOutboundDrain } from "~/lib/outbound.server";
 
@@ -85,6 +85,14 @@ describe("enqueueOutbound", () => {
     expect(r).toEqual({ id: null, deduped: true });
   });
 
+  it("stores replyTo on the row", async () => {
+    p.outboundMessage.create.mockResolvedValue({ id: "om1" });
+    await enqueueOutbound({ channel: "email", target: "a@b.com", replyTo: "host@x.edu" });
+    expect(p.outboundMessage.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ replyTo: "host@x.edu" }) }),
+    );
+  });
+
   it("rethrows a non-unique error", async () => {
     p.outboundMessage.create.mockRejectedValue(new Error("db down"));
     await expect(
@@ -112,6 +120,12 @@ describe("runOutboundDrain — email", () => {
         data: expect.objectContaining({ emailedAt: expect.any(Date) }),
       }),
     );
+  });
+
+  it("passes replyTo to the sender", async () => {
+    p.outboundMessage.findUnique.mockResolvedValue({ ...emailRow(), replyTo: "host@x.edu" });
+    await runOutboundDrain(ctx());
+    expect(sendEmail).toHaveBeenCalledWith(expect.objectContaining({ replyTo: "host@x.edu" }));
   });
 
   it("defers over-cap sends to the next UTC day without sending", async () => {

@@ -5,14 +5,17 @@
 // route and the mobile app use, so the Google Timesheet mirror and the
 // cross-machine calendar marker stay in step with every surface.
 //
-// `add` and `update` are gated on `confirmed: true` server-side: an agent
+// `create` and `update` are gated on `confirmed: true` server-side: an agent
 // logging payroll-adjacent hours must show the user the preview first.
 
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { resolveRoleRef, currentTerm, coreRoleLabel } from "~/lib/roles";
-import { validateTimeEntryRange, ASSIGNMENT_TYPES } from "~/lib/calendar-schemas";
-import { addTimeEntry, updateTimeEntry, deleteTimeEntry } from "~/lib/time-entries.server";
+import { validateTimeEntryRange, ASSIGNMENT_TYPES } from "~/calendar/lib/calendar-schemas";
+import { addTimeEntry, updateTimeEntry, deleteTimeEntry } from "~/calendar/lib/time-entries.server";
 import type { AssignmentType } from "~/generated/prisma/client";
+import { keysetPage, keysetWindow, pageProps, type PageArgs, type PageInfo } from "../pagination";
+
+const TIME_ENTRY_PAGE_LIMITS = { defaultLimit: 50, maxLimit: 200 };
 
 const CONFIRM_PROPERTY = {
   confirmed: {
@@ -38,28 +41,7 @@ export class TimeEntryInvalidError extends Error {
   }
 }
 
-// ─── list_my_roles ───────────────────────────────────────────────────────────
-// Attribution needs an (assignmentType, roleRefId) pair, and those ids aren't
-// discoverable anywhere else over MCP, so this is a prerequisite for logging.
-
-export const LIST_MY_ROLES_TOOL = {
-  name: "list_my_roles",
-  description:
-    "List the authenticated member's paid roles for the current term, each with the assignmentType and roleRefId needed to attribute a time entry or a work block. Call this before adding time.",
-  inputSchema: {
-    type: "object" as const,
-    properties: {
-      allTerms: {
-        type: "boolean",
-        description:
-          "Include roles from every term rather than just the current one. Defaults to false.",
-      },
-    },
-    required: [],
-    additionalProperties: false,
-  },
-  requiredScope: "mcp:read" as const,
-};
+// ─── my roles ────────────────────────────────────────────────────────────────
 
 export type MyRole = {
   assignmentType: AssignmentType;
@@ -160,7 +142,7 @@ export async function runListMyRoles(
 export const LIST_MY_TIME_ENTRIES_TOOL = {
   name: "list_my_time_entries",
   description:
-    "List the authenticated member's logged time entries, newest first. Use it to find the id of an entry to update or delete, or to check what is already logged before adding more.",
+    "List the authenticated member's logged time entries, newest first. Use it to find the id of an entry to update or delete, or to check what is already logged before adding more. Pass page.nextCursor as cursor to read older entries until page.hasMore is false.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -169,10 +151,7 @@ export const LIST_MY_TIME_ENTRIES_TOOL = {
         description: "Only entries on or after this date (YYYY-MM-DD).",
       },
       to: { type: "string", description: "Only entries on or before this date (YYYY-MM-DD)." },
-      limit: {
-        type: "number",
-        description: "Maximum entries to return, 1-200. Defaults to 50.",
-      },
+      ...pageProps(TIME_ENTRY_PAGE_LIMITS),
     },
     required: [],
     additionalProperties: false,
@@ -205,21 +184,30 @@ function parseDay(value: string | undefined, label: string): Date | undefined {
 
 export async function runListMyTimeEntries(
   callerId: string,
-  input: { from?: string; to?: string; limit?: number } = {},
-): Promise<{ entries: TimeEntryOut[] }> {
+  input: PageArgs & { from?: string; to?: string } = {},
+): Promise<{ entries: TimeEntryOut[]; page: PageInfo }> {
   const from = parseDay(input.from, "from");
   const to = parseDay(input.to, "to");
-  const limit = Math.min(Math.max(input.limit ?? 50, 1), 200);
+  const window = keysetWindow(input, TIME_ENTRY_PAGE_LIMITS, [
+    { field: "date", direction: "desc", type: "date" },
+    { field: "createdAt", direction: "desc", type: "date" },
+  ]);
 
-  const rows = await prisma.timeEntry.findMany({
+  const fetched = await prisma.timeEntry.findMany({
     where: {
-      userId: callerId,
-      ...(from || to ? { date: { ...(from ? { gte: from } : {}), ...(to ? { lte: to } : {}) } } : {}),
+      AND: [
+        {
+          userId: callerId,
+          ...(from || to ? { date: { ...(from ? { gte: from } : {}), ...(to ? { lte: to } : {}) } } : {}),
+        },
+        window.where,
+      ],
     },
-    orderBy: [{ date: "desc" }, { createdAt: "desc" }],
-    take: limit,
+    orderBy: window.orderBy,
+    take: window.take,
     select: {
       id: true,
+      createdAt: true,
       date: true,
       hours: true,
       note: true,
@@ -232,7 +220,10 @@ export async function runListMyTimeEntries(
     },
   });
 
+  const { rows, page } = keysetPage(fetched, window);
+
   return {
+    page,
     entries: rows.map((r) => ({
       id: r.id,
       date: r.date.toISOString().slice(0, 10),
@@ -257,42 +248,33 @@ function throwWriteError(id: string | undefined, result: { error: string; status
 
 // ─── add_time_entry ──────────────────────────────────────────────────────────
 
-export const ADD_TIME_ENTRY_TOOL = {
-  name: "add_time_entry",
-  description:
-    "Log a manual time entry against one of the member's roles. Derive `hours` and `note` from the work actually done in this session — the note should say what was worked on, not just 'development'. Two-step: call without `confirmed` to get a preview, show it to the user for approval or amendment, then re-call with `confirmed: true`.",
-  inputSchema: {
-    type: "object" as const,
-    properties: {
-      date: { type: "string", description: "Date of the work (YYYY-MM-DD)." },
-      hours: {
-        type: "number",
-        description: "Hours worked, > 0 and ≤ 24. Must match the startTime/endTime span.",
-      },
-      assignmentType: {
-        type: "string",
-        enum: [...ASSIGNMENT_TYPES],
-        description: "Role kind, from `list_my_roles`.",
-      },
-      roleRefId: { type: "string", description: "Role id, from `list_my_roles`." },
-      note: {
-        type: "string",
-        description:
-          "What was worked on. Summarize the session's actual work concretely (e.g. 'Rebased the showcase importer onto staging and fixed the image mapper').",
-      },
-      startTime: {
-        type: "string",
-        description:
-          "ISO start with an explicit offset (e.g. 2026-10-14T13:00:00-04:00). Payroll reads clock times, so every entry needs one.",
-      },
-      endTime: { type: "string", description: "ISO end with an explicit offset." },
-      ...CONFIRM_PROPERTY,
-    },
-    required: ["date", "hours", "assignmentType", "roleRefId", "startTime", "endTime"],
-    additionalProperties: false,
+export const ADD_TIME_ENTRY_PROPERTIES = {
+  date: { type: "string", description: "Date of the work (YYYY-MM-DD)." },
+  hours: {
+    type: "number",
+    description: "Hours worked, > 0 and ≤ 24. Must match the startTime/endTime span.",
   },
-  requiredScope: "mcp:write" as const,
+  assignmentType: {
+    type: "string",
+    enum: [...ASSIGNMENT_TYPES],
+    description: "Role kind, from `whoami` with includeRoles.",
+  },
+  roleRefId: { type: "string", description: "Role id, from `whoami` with includeRoles." },
+  note: {
+    type: "string",
+    description:
+      "What was worked on. Summarize the session's actual work concretely (e.g. 'Rebased the showcase importer onto staging and fixed the image mapper').",
+  },
+  startTime: {
+    type: "string",
+    description:
+      "ISO start with an explicit offset (e.g. 2026-10-14T13:00:00-04:00). Payroll reads clock times, so every entry needs one.",
+  },
+  endTime: { type: "string", description: "ISO end with an explicit offset." },
+  ...CONFIRM_PROPERTY,
 };
+
+export const ADD_TIME_ENTRY_REQUIRED = ["date", "hours", "assignmentType", "roleRefId", "startTime", "endTime"];
 
 type AddInput = {
   date: string;
@@ -337,7 +319,7 @@ export async function runAddTimeEntry(
       ok: false,
       needsConfirmation: true,
       preview: {
-        action: "add",
+        action: "create",
         date: input.date,
         hours: input.hours,
         assignmentType: input.assignmentType,
@@ -365,28 +347,19 @@ export async function runAddTimeEntry(
 
 // ─── update_time_entry ───────────────────────────────────────────────────────
 
-export const UPDATE_TIME_ENTRY_TOOL = {
-  name: "update_time_entry",
-  description:
-    "Change one of the member's time entries: date, hours, role, note, or time range. Works on Manual and Meeting entries alike (a Meeting entry is how attendance lands on the timesheet; give it a role and note here). Same two-step confirmation as `add_time_entry`.",
-  inputSchema: {
-    type: "object" as const,
-    properties: {
-      id: { type: "string", description: "TimeEntry.id from `list_my_time_entries`." },
-      date: { type: "string", description: "New date (YYYY-MM-DD)." },
-      hours: { type: "number", description: "New hours, > 0 and ≤ 24." },
-      assignmentType: { type: "string", enum: [...ASSIGNMENT_TYPES] },
-      roleRefId: { type: "string" },
-      note: { type: "string", description: "New note. Pass an empty string to clear it." },
-      startTime: { type: "string" },
-      endTime: { type: "string" },
-      ...CONFIRM_PROPERTY,
-    },
-    required: ["id"],
-    additionalProperties: false,
-  },
-  requiredScope: "mcp:write" as const,
+export const UPDATE_TIME_ENTRY_PROPERTIES = {
+  id: { type: "string", description: "TimeEntry.id from `list_my_time_entries`." },
+  date: { type: "string", description: "New date (YYYY-MM-DD)." },
+  hours: { type: "number", description: "New hours, > 0 and ≤ 24." },
+  assignmentType: { type: "string", enum: [...ASSIGNMENT_TYPES] },
+  roleRefId: { type: "string" },
+  note: { type: "string", description: "New note. Pass an empty string to clear it." },
+  startTime: { type: "string" },
+  endTime: { type: "string" },
+  ...CONFIRM_PROPERTY,
 };
+
+export const UPDATE_TIME_ENTRY_REQUIRED = ["id"];
 
 type UpdateInput = {
   id: string;
@@ -508,20 +481,11 @@ export async function runUpdateTimeEntry(
 // No confirmation gate: it can't invent hours, the id has to come from a list
 // call the user can see, and the entry can be logged again.
 
-export const DELETE_TIME_ENTRY_TOOL = {
-  name: "delete_time_entry",
-  description:
-    "Delete one of the member's time entries, Manual or Meeting. Deleting a Meeting entry takes the meeting's hours off the timesheet; it does not change attendance.",
-  inputSchema: {
-    type: "object" as const,
-    properties: {
-      id: { type: "string", description: "TimeEntry.id from `list_my_time_entries`." },
-    },
-    required: ["id"],
-    additionalProperties: false,
-  },
-  requiredScope: "mcp:write" as const,
+export const DELETE_TIME_ENTRY_PROPERTIES = {
+  id: { type: "string", description: "TimeEntry.id from `list_my_time_entries`." },
 };
+
+export const DELETE_TIME_ENTRY_REQUIRED = ["id"];
 
 export async function runDeleteTimeEntry(
   callerId: string,

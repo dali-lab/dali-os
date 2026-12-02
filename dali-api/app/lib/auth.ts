@@ -1,19 +1,14 @@
 import { redirect } from "react-router";
-import {
-  clearSessionCookie,
-  parseSessionIdWithSource,
-  looksLikeWellFormedSessionId,
-} from "~/lib/cookies";
+import { clearSessionCookie, parseBearerHeader } from "~/lib/cookies";
 import { logAuditEvent } from "~/lib/audit";
-import { lookupSession, rollSession, hashSessionId } from "~/lib/session";
 import { withCors } from "~/lib/cors";
-import { isCore, isDomainLead, isLabMember, isProjectMember } from "~/lib/roles";
-import { prisma } from "~/lib/db";
-import { displayEmail } from "~/lib/display";
+import { getUserRoles, isCore, isLabMemberOrAlum, isProjectMember } from "~/lib/roles";
+import { prisma } from "~/lib/db.server";
 import { cachedForRequest } from "~/lib/request-cache";
 import { getAppEnv } from "~/lib/app-env";
+import { sampleDuration } from "~/lib/perf-stats";
 
-// Session-backed auth middleware. See SESSION_AUTH_PLAN.md for design.
+// Session-backed auth middleware. See specs/archive/SESSION_AUTH_PLAN.md for design.
 // The `user.sub` shape is preserved from the legacy JWT payload so existing
 // callers (`auth.user.sub` is used across calendar/, collab/, etc.) keep
 // working without per-file edits.
@@ -21,7 +16,7 @@ import { getAppEnv } from "~/lib/app-env";
 // Derived from the User row, never stored: a DALI Workspace address types
 // "member", a NetID without one "dartmouth", neither "partner". It is a hint
 // about how the person signed in, not a role — lab membership is the
-// DALIMember row (isLabMember), and a NetID-native member types "dartmouth".
+// DALIMember row (isLabMemberOrAlum), and a NetID-native member types "dartmouth".
 export type AuthType = "member" | "dartmouth" | "partner";
 
 export type AuthUser = {
@@ -47,8 +42,6 @@ export type AuthSuccess = {
 type AuthFailureReason =
   | "no_session"
   | "not_found"
-  | "revoked"
-  | "expired"
   // A mutating request on an impersonated session. The credential is valid; the
   // session just isn't allowed to write. See requireAuth.
   | "impersonated_write";
@@ -75,33 +68,6 @@ function unauthorizedClearingCookies(): Response {
     status: 401,
     headers,
   });
-}
-
-function deriveAuthType(user: {
-  daliEmail: string | null;
-  netId: string | null;
-}): AuthType {
-  if (user.daliEmail) return "member";
-  if (user.netId) return "dartmouth";
-  return "partner";
-}
-
-function buildAuthUser(user: {
-  id: string;
-  daliEmail: string | null;
-  dartmouthEmail: string | null;
-  personalEmail: string | null;
-  netId: string | null;
-  firstName: string;
-  lastName: string;
-}): AuthUser {
-  return {
-    sub: user.id,
-    email: displayEmail(user),
-    type: deriveAuthType(user),
-    firstName: user.firstName,
-    lastName: user.lastName,
-  };
 }
 
 // Methods that cannot mutate. Everything else counts as a write.
@@ -141,7 +107,9 @@ export async function requireAuth(
   // Resolve (and cache) identity first, independent of the write gate, so a
   // caller passing allowImpersonatedWrite can't poison the memoized result for
   // another caller on the same request.
-  const result = await cachedForRequest(request, "requireAuth", () => computeAuth(request));
+  const result = await cachedForRequest(request, "requireAuth", () =>
+    sampleDuration("requireAuth", () => computeAuth(request)),
+  );
   if (!result.ok || isReadOnlyMethod(request.method)) return result;
   if (opts?.allowImpersonatedWrite || !isImpersonating(result)) return result;
   if (impersonationAllowsWrites()) return result;
@@ -158,24 +126,12 @@ export async function requireAuth(
   };
 }
 
-// Resolve auth for a request: a legacy session first (until the last one expires,
-// see specs/betterauth-legacy-auth-cleanup.md Phase 4), then BetterAuth. The
-// BetterAuth path is lazy-imported to keep its module graph out of unit tests
-// that only exercise the legacy leg, and wrapped so a fault there can't turn a
-// clean legacy failure into a 500.
 async function computeAuth(request: Request): Promise<AuthResult> {
-  const legacy = await computeLegacyAuth(request);
-  if (legacy.ok) return legacy;
   try {
     const { resolveBetterAuthAuth } = await import("~/lib/betterauth-compat.server");
-    const ba = await resolveBetterAuthAuth(request);
+    const ba = await sampleDuration("requireAuth.betterauth", () => resolveBetterAuthAuth(request));
     if (ba) {
-      // Presence heartbeat, same as the legacy leg. Without it the whole
-      // feature goes dark at cutover: a BetterAuth session never touched
-      // lastActiveAt, so every status dot read "away" and Admin's "Live now"
-      // tile read 0 on site. Skipped while impersonating — the acting admin
-      // is on the site, the impersonated member is not, and lastActiveAt is
-      // peer-visible (status dots, profile "last active").
+      // lastActiveAt is peer-visible, so an impersonated session must not bump the member's.
       if (!ba.impersonatedBy) bumpLastActive(ba.user.sub).catch(() => {});
       return {
         ok: true,
@@ -185,73 +141,13 @@ async function computeAuth(request: Request): Promise<AuthResult> {
       };
     }
   } catch {
-    // The BetterAuth fallback must never turn a clean legacy failure into a 500.
+    // A BetterAuth fault reads as unauthenticated, never a 500.
   }
-  // Both backends rejected the request. Only NOW — after the BetterAuth fallback
-  // has also failed — record a credential that never resolved. Logging this in
-  // computeLegacyAuth (the legacy leg) instead fired an auth.token.invalid on
-  // EVERY successful BetterAuth *bearer* request: a BetterAuth token is never a
-  // legacy session id, so it always misses lookupSession first. Post-cutover
-  // that flooded the audit log from desktop notification polling and MCP.
-  if (legacy.reason === "not_found") await logCredentialMiss(request);
-  return legacy;
-}
-
-// Emit the credential-miss audit signal for a request whose credential resolved
-// to no session on any backend. A bearer miss is a real "client should refresh"
-// signal (MCP); a malformed cookie is worth flagging as possible probing. A
-// well-formed cookie that simply isn't in the DB is the benign post-rotation /
-// logout / expiry case and is deliberately NOT logged — it would fire on every
-// loader of every page until the stale cookie clears.
-async function logCredentialMiss(request: Request): Promise<void> {
-  const credential = parseSessionIdWithSource(request);
-  if (!credential) return;
-  if (credential.source === "bearer") {
-    await logAuditEvent({ action: "auth.token.invalid", request });
-  } else if (!looksLikeWellFormedSessionId(credential.raw)) {
-    await logAuditEvent({ action: "auth.token.malformed", request });
-  }
-}
-
-async function computeLegacyAuth(request: Request): Promise<AuthResult> {
-  const credential = parseSessionIdWithSource(request);
-  if (!credential) {
+  if (!parseBearerHeader(request)) {
     return { ok: false, response: unauthorizedJson(), reason: "no_session" };
   }
-
-  const session = await lookupSession(credential.raw);
-  if (!session) {
-    // Credential present but no legacy session. The audit signal for this is
-    // emitted by the caller (computeAuth), AFTER the BetterAuth fallback also
-    // fails — so a BetterAuth bearer that misses the legacy table here but then
-    // validates via getSession never logs a false auth.token.invalid.
-    return { ok: false, response: unauthorizedClearingCookies(), reason: "not_found" };
-  }
-
-  if (session.revokedAt) {
-    return { ok: false, response: unauthorizedClearingCookies(), reason: "revoked" };
-  }
-
-  const now = new Date();
-  if (session.expiresAt < now || session.absoluteExpiresAt < now) {
-    return { ok: false, response: unauthorizedClearingCookies(), reason: "expired" };
-  }
-
-  // Fire-and-forget — a failed roll doesn't break the request.
-  rollSession(session).catch(() => {});
-  bumpLastActive(session.user.id).catch(() => {});
-
-  return {
-    ok: true,
-    user: buildAuthUser(session.user),
-    sessionId: session.id,
-  };
-}
-
-// Convenience used by routes that need to surface the hashed session id
-// without going through the full auth flow.
-export function sessionIdHash(raw: string): string {
-  return hashSessionId(raw);
+  await logAuditEvent({ action: "auth.token.invalid", request });
+  return { ok: false, response: unauthorizedClearingCookies(), reason: "not_found" };
 }
 
 export function unauthorized(request: Request): Response {
@@ -303,7 +199,7 @@ export async function requireCore(
 ): Promise<{ ok: true; auth: AuthSuccess } | { ok: false; response: Response }> {
   const auth = await requireAuth(request);
   if (!auth.ok) return { ok: false, response: auth.response };
-  const core = await isCore(auth.user.sub);
+  const core = await isCore(auth.user.sub, request);
   if (!core) return { ok: false, response: forbidden(request) };
   return { ok: true, auth };
 }
@@ -313,11 +209,8 @@ export async function requireCoreOrDomainLead(
 ): Promise<{ ok: true; auth: AuthSuccess } | { ok: false; response: Response }> {
   const auth = await requireAuth(request);
   if (!auth.ok) return { ok: false, response: auth.response };
-  const [core, domainLead] = await Promise.all([
-    isCore(auth.user.sub),
-    isDomainLead(auth.user.sub),
-  ]);
-  if (!core && !domainLead) return { ok: false, response: forbidden(request) };
+  const roles = await getUserRoles(auth.user.sub, request);
+  if (!roles.isCore && !roles.isDomainLead) return { ok: false, response: forbidden(request) };
   return { ok: true, auth };
 }
 
@@ -366,7 +259,7 @@ export async function requireProjectEditAccess(
 // nothing extra. Actions and API routes call this themselves because the
 // layout loader does not run for them.
 export async function isNonMember(auth: AuthSuccess, request: Request): Promise<boolean> {
-  return !(await isLabMember(auth.user.sub, request));
+  return !(await isLabMemberOrAlum(auth.user.sub, request));
 }
 
 export async function redirectNonMemberToPortal(
@@ -391,7 +284,7 @@ export async function forbidNonMember(
 // consumers don't need a db mock (same pattern as lib/audit.ts).
 export async function isPartnerAccount(auth: AuthSuccess): Promise<boolean> {
   if (auth.user.type !== "partner") return false;
-  const { prisma } = await import("~/lib/db");
+  const { prisma } = await import("~/lib/db.server");
   const contact = await prisma.partnerContact.findUnique({
     where: { userId: auth.user.sub },
     select: { id: true },
@@ -405,15 +298,38 @@ export async function redirectPartnerToPortal(
   return (await isPartnerAccount(auth)) ? redirect("/partner") : null;
 }
 
-// Throttled presence heartbeat. Mirrors rollSession's throttle pattern:
-// a conditional UPDATE so the write is a no-op when the row is already fresh.
-// The 60s guard keeps concurrent Neon connections from hammering the same row
-// on every loader call while the user navigates quickly between pages.
+// Throttled presence heartbeat. The SQL guard keeps concurrent machines from
+// hammering one row; the process-local map skips the round trip entirely when
+// this process already bumped the user inside the window.
+const BUMP_WINDOW_MS = 60_000;
+const BUMP_SWEEP_AT = 1_000;
+const lastBumpAt = new Map<string, number>();
+
+export function resetLastActiveThrottle(): void {
+  lastBumpAt.clear();
+}
+
+export function lastActiveThrottleSize(): number {
+  return lastBumpAt.size;
+}
+
 export async function bumpLastActive(userId: string): Promise<void> {
-  await prisma.$executeRaw`
-    UPDATE "User"
-    SET "lastActiveAt" = now()
-    WHERE id = ${userId}
-      AND ("lastActiveAt" IS NULL OR "lastActiveAt" < now() - interval '60 seconds')
-  `;
+  const now = Date.now();
+  const last = lastBumpAt.get(userId);
+  if (last !== undefined && now - last < BUMP_WINDOW_MS) return;
+  if (lastBumpAt.size >= BUMP_SWEEP_AT) {
+    for (const [id, at] of lastBumpAt) if (now - at >= BUMP_WINDOW_MS) lastBumpAt.delete(id);
+  }
+  lastBumpAt.set(userId, now);
+  try {
+    await prisma.$executeRaw`
+      UPDATE "User"
+      SET "lastActiveAt" = now()
+      WHERE id = ${userId}
+        AND ("lastActiveAt" IS NULL OR "lastActiveAt" < now() - interval '60 seconds')
+    `;
+  } catch (err) {
+    lastBumpAt.delete(userId);
+    throw err;
+  }
 }

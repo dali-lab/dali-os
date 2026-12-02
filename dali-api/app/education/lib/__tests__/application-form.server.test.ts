@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { prisma } from "~/lib/db";
-import { ensureOfferingFormsFolder } from "~/lib/pages";
-import { resolveFilingFolder } from "~/lib/drive-receivers.server";
+import { prisma } from "~/lib/db.server";
+import { ensureOfferingFormsFolder } from "~/lib/pages.server";
+import { resolveFilingFolder } from "~/drive/lib/drive-receivers.server";
 import {
   ensureEducationTemplates,
   createOfferingApplicationForm,
@@ -9,7 +9,7 @@ import {
 
 const mockCreateForm = vi.hoisted(() => vi.fn());
 vi.mock("~/forms/lib/form-page.server", () => ({ createForm: mockCreateForm }));
-vi.mock("~/lib/db", () => ({
+vi.mock("~/lib/db.server", () => ({
   prisma: {
     form: { findFirst: vi.fn(), create: vi.fn(), updateMany: vi.fn(), count: vi.fn() },
     page: { findUnique: vi.fn(), findFirst: vi.fn(), create: vi.fn(), update: vi.fn(), count: vi.fn() },
@@ -17,12 +17,12 @@ vi.mock("~/lib/db", () => ({
     educationOffering: { findUnique: vi.fn(), update: vi.fn() },
   },
 }));
-vi.mock("~/lib/pages", () => ({
+vi.mock("~/lib/pages.server", () => ({
   // Drive placement is a side effect; stub the offering Forms folder so only the
   // form create's folderPageId matters.
   ensureOfferingFormsFolder: vi.fn().mockResolvedValue("offering-forms-folder"),
 }));
-vi.mock("~/lib/drive-receivers.server", () => ({
+vi.mock("~/drive/lib/drive-receivers.server", () => ({
   singletonSlot: (processType: string, folderType: string) => ({ processType, processId: "core", folderType }),
   resolveFilingFolder: vi.fn(async () => ({ folderId: "receiver-folder", viaReceiver: true })),
 }));

@@ -4,6 +4,14 @@ import { Download, HelpCircle, Settings, Sparkles, UserRound, type LucideIcon } 
 
 export type UserMenuEntry = { url: string; label: string; icon: LucideIcon }
 
+export type SidebarSize = 'expanded' | 'compact'
+
+export const RAIL_WIDTH = { expanded: 264, compact: 68, legacy: 276 } as const
+
+export function railWidth(size: SidebarSize, scalable: boolean): number {
+  return scalable ? RAIL_WIDTH[size] : RAIL_WIDTH.legacy
+}
+
 export function userMenuEntries({
   releaseNotes,
   desktopDownload,
@@ -72,4 +80,21 @@ export function orderRailAreas(areas: NavArea[]): NavArea[] {
     return i === -1 ? RAIL_AREA_ORDER.length : i
   }
   return [...areas].sort((a, b) => rank(a.key) - rank(b.key))
+}
+
+function dayKey(at: Date, timeZone: string): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(at)
+}
+
+/** An upcoming meeting's trailing label: Now while it runs, its time today, otherwise its weekday. */
+export function upcomingWhen(startsAt: string, endsAt: string, now: Date, timeZone: string): string {
+  const at = new Date(startsAt)
+  if (at <= now && now < new Date(endsAt)) return 'Now'
+  if (dayKey(at, timeZone) !== dayKey(now, timeZone)) {
+    return new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'short' }).format(at)
+  }
+  // Newer ICU puts a narrow no-break space before AM/PM; keep the label stable across runtimes.
+  return new Intl.DateTimeFormat('en-US', { timeZone, hour: 'numeric', minute: '2-digit' })
+    .format(at)
+    .replace(/\s/g, ' ')
 }

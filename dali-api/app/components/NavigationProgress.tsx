@@ -1,19 +1,60 @@
-import { useEffect, useRef, useState } from "react";
-import { useNavigation } from "react-router";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useLocation, useNavigation } from "react-router";
+import { useDisplayedTab } from "~/components/shell/displayed-tab";
+import { subscribeTabStrip, tabStripShowing } from "~/lib/desktop-tabs-store";
+import { areaForPath, areaInk, areaTint } from "~/lib/nav-areas";
+import { cn } from "~/lib/cn";
+import { Z } from "~/components/ui/z";
 
-// A slim top-of-viewport progress bar shown during client-side route
-// transitions. Mounted once at the document root (root.tsx), so it covers
-// every page — the applicant portal, the main shell, and the pages loaded
-// inside each workspace iframe (each iframe is its own document and runs its
-// own copy of this bar).
+// A slim progress bar shown during client-side route transitions. Mounted once
+// at the document root (root.tsx), so it covers every page — the applicant
+// portal and the main shell.
 //
 // The bar eases toward — but never reaches — 100% while loading (real
 // completion time is unknown), then snaps to full and fades out once the
 // navigation settles. A short entry delay avoids flashing the bar for
 // instant transitions.
 export function NavigationProgress() {
+  // While the desktop tab strip is on screen the shell renders the bar itself
+  // (DockedNavigationProgress, under the page bar's breadcrumb) so it starts
+  // after the sidebar instead of running over it.
+  const underTabStrip = useSyncExternalStore(subscribeTabStrip, tabStripShowing, () => false);
+  if (underTabStrip) return null;
+  return <ProgressBar className={`fixed inset-x-0 top-0 ${Z.top}`} />;
+}
+
+// Mounted by the shell at the bottom edge of its sticky header while the tab
+// strip is showing. The header lives inside the main column, which is padded
+// past the rail, so the bar spans only the page area, just under the
+// breadcrumb bar.
+export function DockedNavigationProgress() {
+  return <ProgressBar className="absolute inset-x-0 bottom-0 z-10" />;
+}
+
+function ProgressBar({ className }: { className: string }) {
   const navigation = useNavigation();
-  const isLoading = navigation.state !== "idle";
+  const location = useLocation();
+  // A switch to a kept tab shows that page instantly, so no loading bar.
+  const showingKeptTab = useDisplayedTab() !== null;
+  const isTabSwitch = (navigation.location?.state as { tabSwitch?: boolean } | null)?.tabSwitch === true;
+  const isLoading = navigation.state !== "idle" && !(isTabSwitch && showingKeptTab);
+
+  // The bar wears the color of the mode being loaded — the destination's area
+  // tint. On pages outside any area (portal, auth, home) it keeps the default
+  // accent. Resolved from the path alone: this mounts at the document root,
+  // above the shell div that carries `--area`, and outside the flag provider.
+  // The tints are picked as ink on the dark shell; light mode takes the
+  // area's ink instead, same as the rail's `--area` resolution in app.css.
+  const light =
+    typeof document !== "undefined" &&
+    document.documentElement.classList.contains("light");
+  const target = navigation.location ?? location;
+  const area = areaForPath(`${target.pathname}${target.search}`);
+  const color = area
+    ? light
+      ? areaInk(area.key)
+      : areaTint(area.key)
+    : "var(--color-os-accent)";
 
   // visible drives mount + fade; progress is the width %.
   const [visible, setVisible] = useState(false);
@@ -75,15 +116,14 @@ export function NavigationProgress() {
   if (!visible && progress === 0) return null;
 
   return (
-    <div
-      aria-hidden
-      className="fixed inset-x-0 top-0 z-[100] h-0.5 pointer-events-none"
-    >
+    <div aria-hidden className={cn("h-0.5 pointer-events-none", className)}>
       <div
-        className="h-full bg-os-accent shadow-[0_0_8px_var(--color-os-accent)] transition-[width,opacity] duration-200 ease-out motion-reduce:transition-none"
+        className="h-full transition-[width,opacity] duration-200 ease-out motion-reduce:transition-none"
         style={{
           width: `${progress}%`,
           opacity: visible ? 1 : 0,
+          backgroundColor: color,
+          boxShadow: `0 0 8px ${color}`,
         }}
       />
     </div>

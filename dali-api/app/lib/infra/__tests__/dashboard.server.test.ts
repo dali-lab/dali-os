@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("~/lib/db", () => ({ prisma: {} }));
+vi.mock("~/lib/db.server", () => ({ prisma: {} }));
 vi.mock("../vaultwarden.server", () => ({
   vaultwardenConfigured: () => process.env.TEST_VW === "1",
   vaultOrgUrl: () => "https://vault.example.edu/#/organizations/org",

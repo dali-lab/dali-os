@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { Clock } from "lucide-react";
 import { cn } from "~/lib/cn";
 import { OS_SURFACE_CLASS } from "~/components/ui/floating/styles";
+import { Z } from "~/components/ui/z";
 
 // A time combobox, Google-Calendar style: type any time (freely, non-15-min
 // included) OR pick from a dropdown of stepped options. The value is the LITERAL
@@ -65,6 +66,7 @@ export function TimeField({
   className,
   ariaLabel,
   placeholder = "Pick a time",
+  disabled = false,
 }: {
   /** 24h "HH:mm" or "". */
   value: string;
@@ -74,6 +76,7 @@ export function TimeField({
   className?: string;
   ariaLabel?: string;
   placeholder?: string;
+  disabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -205,12 +208,16 @@ export function TimeField({
     <div ref={wrapRef} className={cn("relative inline-block", className)}>
       <div
         data-time-field
-        className="flex w-full items-center rounded-md border border-border bg-background focus-within:border-os-accent"
+        className={cn(
+          "flex w-full items-center rounded-md border border-border bg-background focus-within:border-os-accent",
+          disabled && "opacity-60",
+        )}
       >
         <input
           ref={inputRef}
           type="text"
           role="combobox"
+          disabled={disabled}
           aria-expanded={open}
           aria-label={ariaLabel}
           value={text}
@@ -255,6 +262,7 @@ export function TimeField({
         <button
           type="button"
           tabIndex={-1}
+          disabled={disabled}
           aria-label={ariaLabel ? `${ariaLabel} options` : "Time options"}
           onMouseDown={(e) => {
             e.preventDefault();
@@ -280,7 +288,7 @@ export function TimeField({
               width: pos?.width,
               visibility: pos ? "visible" : "hidden",
             }}
-            className={cn("z-[60] max-h-56 overflow-y-auto py-1", OS_SURFACE_CLASS)}
+            className={cn(`${Z.popover} max-h-56 overflow-y-auto py-1`, OS_SURFACE_CLASS)}
             // Keep focus in the input so blur-commit doesn't fire mid-pick.
             onMouseDown={(e) => e.preventDefault()}
           >

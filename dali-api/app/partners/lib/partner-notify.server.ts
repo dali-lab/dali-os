@@ -9,15 +9,15 @@
 // file's own exported helpers, rather than adding a new bulk export there —
 // this change is scoped to the partners/jobs layer only.
 
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { notify, type NotifyResult } from "~/lib/notify.server";
-import { getActiveCoreCycleTermIds, getAdminUserIdsFromEnv } from "~/lib/roles";
+import { getCoreAccessTermIds, getAdminUserIdsFromEnv } from "~/lib/roles";
 import type { EventType } from "~/lib/notification-events";
 
 /** Every active Core member's userId (env admins, AdminMembership, and the active cycle's CoreAssignment rows), deduped. */
 export async function partnerNotifyRecipients(): Promise<string[]> {
   const envIds = getAdminUserIdsFromEnv();
-  const cycleTermIds = await getActiveCoreCycleTermIds();
+  const cycleTermIds = await getCoreAccessTermIds();
   const [admins, coreAssignments] = await Promise.all([
     prisma.adminMembership.findMany({ select: { userId: true } }),
     cycleTermIds.length > 0

@@ -4,14 +4,14 @@
 // session into the webview's cookie jar, then redirects to `next` (same-origin
 // paths only) or /. The 30-day session
 // id is born here via Set-Cookie and never travels in a URL; only the single-use,
-// 60-second handoff code does. See TAURI_DESKTOP_PLAN.md.
+// 60-second handoff code does. See specs/archive/TAURI_DESKTOP_PLAN.md.
 
 import { redirect } from "react-router";
 import type { Route } from "./+types/auth.handoff";
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { getClientIp } from "~/lib/rate-limit";
 import { logAuditEvent } from "~/lib/audit";
-import { hashCode, desktopWebviewUserAgent } from "~/lib/pairing";
+import { hashCode, desktopWebviewUserAgent } from "~/lib/pairing.server";
 import { mintBetterAuthSession } from "~/lib/betterauth-session.server";
 import { appendBetterAuthSessionCookie } from "~/lib/betterauth-cookie.server";
 import { clearSessionCookie } from "~/lib/cookies";
@@ -46,10 +46,6 @@ export async function loader({ request }: Route.LoaderArgs) {
   // requireAuth tries the legacy cookie first; a leftover one would shadow this.
   clearSessionCookie(headers);
 
-  // The desktop shell rides the same tabless-by-default shell as the web app.
-  // Its bare WKWebView has no browser chrome, but tabless mode supplies its own
-  // back/forward arrows in the desktop top bar (TablessHistoryNav), so there's nothing to
-  // force here — a fresh pairing plants no preference and takes the default.
   await logAuditEvent({ action: "pairing.handoff", userId: row.userId, request });
   return redirect(pickSafeLoginNext(url.searchParams.get("next")) ?? "/", { headers });
 }

@@ -1,8 +1,8 @@
 {
   "expo": {
     "name": "DALI OS",
-    "slug": "dali-os-mobile",
-    "version": "1.0.0",
+    "slug": "dali-os",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -21,7 +21,14 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "edu.dartmouth.dali.os.mobile"
+      "package": "edu.dartmouth.dali.os.mobile",
+      "permissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_MICROPHONE"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -47,11 +54,25 @@
           "enableBackgroundPlayback": false
         }
       ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "DALI OS uses the camera to photograph receipts for your expenses.",
+          "photosPermission": "DALI OS reads receipt photos you choose from your library.",
+          "microphonePermission": false
+        }
+      ],
       "expo-asset"
     ],
     "scheme": "dalios-mobile",
     "runtimeVersion": {
       "policy": "appVersion"
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "42b0ee91-3940-483b-8d10-4f47df16bd41"
+      }
+    },
+    "owner": "dali-os"
   }
 }

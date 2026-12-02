@@ -24,6 +24,7 @@ import { DialogProvider } from "~/components/ui/dialog";
 import { ToastProvider } from "~/components/ui/toast";
 import { MeetingNoteOpenWatcher } from "~/calendar/components/MeetingNoteOpenWatcher";
 import { PresenceStatusProvider } from "~/components/presence/PresenceStatusProvider";
+import { useBackspaceNavigationGuard } from "~/hooks/useBackspaceNavigationGuard";
 import { THEME_BOOT_SRC } from "~/lib/theme";
 import { isBuildStale, isChunkLoadError, reloadForNewBuild } from "~/lib/stale-build";
 
@@ -99,7 +100,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           <DialogProvider>
             <MeetingNoteOpenWatcher />
             {/* Mounted at the document root so avatar presence dots work inside
-                every workspace iframe too (each iframe is its own document).
+                every embedded document too.
                 currentUserId is null here — root has no authed user; own-avatar
                 status just resolves "active" via the normal status fetch. */}
             <PresenceStatusProvider currentUserId={null}>
@@ -120,6 +121,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 }
 
 export default function App() {
+  useBackspaceNavigationGuard();
   return <Outlet />
 }
 

@@ -5,6 +5,8 @@ import { cn } from "~/lib/cn";
 import { Modal, ModalHeader } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
 import { IconButton } from "~/components/ui/IconButton";
+import { DateField } from "~/components/ui/DateField";
+import { Button } from "~/components/ui/Button";
 import { useToast } from "~/components/ui/toast";
 import { uploadFileToS3 } from "~/lib/upload-client";
 import { runPool } from "~/lib/run-pool";
@@ -15,23 +17,30 @@ import {
   GALLERY_CAPTION_MAX,
   GALLERY_MAX_PHOTOS,
   GALLERY_THUMB_WIDTH,
-  encodeGalleryThumb,
+  galleryDisplaySize,
+  scaledGalleryCopy,
   galleryKeyPrefix,
+  galleryOriginalKeyPrefix,
+  takenAtFromDate,
+  takenDateValue,
   type NewGalleryPost,
 } from "~/community/lib/gallery";
+import { readTakenAt } from "~/community/lib/exif";
 
 type Row = {
   id: string;
   name: string;
   previewUrl: string;
   caption: string;
+  takenAt: string | null;
   status: "uploading" | "ready" | "failed";
   error?: string;
-  upload?: Omit<NewGalleryPost, "caption">;
+  upload?: Omit<NewGalleryPost, "caption" | "takenAt">;
 };
 
-// Size, average colour and a feed-sized thumbnail, read before upload so the feed
-// can reserve each tile's shape, paint it while it loads, and load the small copy.
+// Size, average colour and the two smaller copies, read before upload so the
+// feed can reserve each tile's shape, paint it while it loads, and load the
+// small copy. A GIF keeps its original on the post page so it still animates.
 async function readImage(file: File) {
   const bitmap = await createImageBitmap(file);
   try {
@@ -42,32 +51,36 @@ async function readImage(file: File) {
     const [r, g, b] = ctx?.getImageData(0, 0, 1, 1).data ?? [128, 128, 128];
     const hex = (n: number) => n.toString(16).padStart(2, "0");
 
-    let thumb: File | null = null;
-    if (bitmap.width > GALLERY_THUMB_WIDTH) {
-      const canvas = document.createElement("canvas");
-      canvas.width = GALLERY_THUMB_WIDTH;
-      canvas.height = Math.round((bitmap.height * GALLERY_THUMB_WIDTH) / bitmap.width);
-      canvas.getContext("2d")?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-      thumb = await encodeGalleryThumb(
-        (type, quality) => new Promise((resolve) => canvas.toBlob(resolve, type, quality)),
-      );
-    }
+    const thumb =
+      bitmap.width > GALLERY_THUMB_WIDTH
+        ? await scaledGalleryCopy(
+            bitmap,
+            GALLERY_THUMB_WIDTH,
+            Math.round((bitmap.height * GALLERY_THUMB_WIDTH) / bitmap.width),
+            "thumb",
+          )
+        : null;
+    const displaySize = file.type === "image/gif" ? null : galleryDisplaySize(bitmap.width, bitmap.height);
+    const display = displaySize
+      ? await scaledGalleryCopy(bitmap, displaySize.width, displaySize.height, "display")
+      : null;
     return {
       width: bitmap.width,
       height: bitmap.height,
       color: `#${hex(r)}${hex(g)}${hex(b)}`,
       thumb,
+      display,
     };
   } finally {
     bitmap.close();
   }
 }
 
-// A failed thumbnail upload shouldn't fail the post; the tile shows the original.
-async function uploadThumb(thumb: File | null, prefix: string): Promise<string | null> {
-  if (!thumb) return null;
+// A failed copy shouldn't fail the post; the page falls back to the original.
+async function uploadCopy(copy: File | null, prefix: string): Promise<string | null> {
+  if (!copy) return null;
   try {
-    return (await uploadFileToS3(thumb, prefix, GALLERY_ACCEPT)).s3Key;
+    return (await uploadFileToS3(copy, prefix, GALLERY_ACCEPT)).s3Key;
   } catch {
     return null;
   }
@@ -123,21 +136,32 @@ export function NewGalleryPostsDialog({
         name: file.name,
         previewUrl: URL.createObjectURL(file),
         caption: "",
+        takenAt: null,
         status: "uploading" as const,
       },
     }));
     setRows((rs) => [...rs, ...added.map((a) => a.row)]);
+    for (const { file, row } of added) {
+      void readTakenAt(file).then((taken) => {
+        if (taken && !rowsRef.current.find((r) => r.id === row.id)?.takenAt) {
+          patch(row.id, { takenAt: taken.toISOString() });
+        }
+      });
+    }
     await runPool(added, MAX_CONCURRENT_UPLOADS, async ({ file, row }) => {
       try {
         const prefix = galleryKeyPrefix(userId);
-        const [{ thumb, ...shape }, uploaded] = await Promise.all([
+        const [{ thumb, display, ...shape }, original] = await Promise.all([
           readImage(file),
-          uploadFileToS3(file, prefix, GALLERY_ACCEPT),
+          uploadFileToS3(file, galleryOriginalKeyPrefix(userId), GALLERY_ACCEPT),
         ]);
-        const thumbKey = await uploadThumb(thumb, prefix);
+        const [displayKey, thumbKey] = await Promise.all([
+          uploadCopy(display, prefix),
+          uploadCopy(thumb, prefix),
+        ]);
         patch(row.id, {
           status: "ready",
-          upload: { imageKey: uploaded.s3Key, thumbKey, ...shape },
+          upload: { imageKey: original.s3Key, displayKey, thumbKey, ...shape },
         });
       } catch (err) {
         patch(row.id, {
@@ -162,7 +186,11 @@ export function NewGalleryPostsDialog({
   const canPost = ready.length > 0 && !busy && !posting;
 
   function post() {
-    const posts: NewGalleryPost[] = ready.map((r) => ({ ...r.upload!, caption: r.caption.trim() || null }));
+    const posts: NewGalleryPost[] = ready.map((r) => ({
+      ...r.upload!,
+      caption: r.caption.trim() || null,
+      takenAt: r.takenAt,
+    }));
     fetcher.submit(
       { intent: "create", posts: JSON.stringify(posts) },
       { method: "post", action: "/community/gallery" },
@@ -229,27 +257,40 @@ export function NewGalleryPostsDialog({
                 <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-os-item bg-os-container">
                   <img src={r.previewUrl} alt="" className="h-full w-full object-cover" />
                   {r.status === "uploading" && (
-                    <div className="absolute inset-0 flex items-center justify-center bg-black/40 text-white">
+                    <div className="absolute inset-0 flex items-center justify-center bg-os-card/70 text-foreground">
                       <Loader2 className="h-5 w-5 animate-spin" aria-label="Uploading" />
                     </div>
                   )}
                 </div>
-                <label className="flex min-w-0 flex-1 flex-col gap-1.5 text-sm text-os-grey">
-                  Caption
-                  <textarea
-                    rows={2}
-                    value={r.caption}
-                    maxLength={GALLERY_CAPTION_MAX}
-                    placeholder="Optional"
-                    onChange={(e) => patch(r.id, { caption: e.target.value })}
-                    className="resize-none"
-                  />
+                <div className="flex min-w-0 flex-1 flex-col gap-3">
+                  <label className="flex flex-col gap-1.5">
+                    <span>Caption</span>
+                    <textarea
+                      rows={2}
+                      value={r.caption}
+                      maxLength={GALLERY_CAPTION_MAX}
+                      placeholder="Optional"
+                      onChange={(e) => patch(r.id, { caption: e.target.value })}
+                      className="resize-none"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1.5">
+                    <span>Taken</span>
+                    <DateField
+                      mode="date"
+                      value={takenDateValue(r.takenAt)}
+                      max={takenDateValue(new Date().toISOString())}
+                      placeholder="Not set"
+                      ariaLabel="Date taken"
+                      onChange={(v) => patch(r.id, { takenAt: takenAtFromDate(v, r.takenAt) })}
+                    />
+                  </label>
                   {r.status === "failed" && (
                     <span className="text-xs text-destructive">
                       {r.name}: {r.error}
                     </span>
                   )}
-                </label>
+                </div>
                 <IconButton
                   label="Remove photo"
                   icon={Trash2}
@@ -265,14 +306,10 @@ export function NewGalleryPostsDialog({
 
         <div className="mt-6 flex items-center gap-2">
           {rows.length > 0 && rows.length < GALLERY_MAX_PHOTOS && (
-            <button
-              type="button"
-              onClick={() => fileRef.current?.click()}
-              className="inline-flex items-center gap-1.5 text-sm font-semibold text-os-grey hover:text-foreground"
-            >
+            <Button variant="ghost" onClick={() => fileRef.current?.click()}>
               <ImagePlus className="h-4 w-4" aria-hidden />
               Add photos
-            </button>
+            </Button>
           )}
           <button type="button" onClick={onClose} className="os-btn-ghost ml-auto">
             Cancel

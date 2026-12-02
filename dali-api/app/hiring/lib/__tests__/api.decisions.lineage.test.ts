@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
-vi.mock("~/lib/db");
+vi.mock("~/lib/db.server");
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
   requireCore: vi.fn(),
@@ -17,7 +17,7 @@ vi.mock("~/lib/auth", () => ({
 vi.mock("~/lib/roles");
 vi.mock("~/lib/gmail");
 
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import {
   requireAuth,
   requireCoreOrDomainLead,
@@ -146,7 +146,7 @@ describe("Decision lineage (parentDecisionId)", () => {
       application: {
         userId: "applicant-user-id",
         applicationCycleId: "cycle-1",
-        applicationCycle: { applicants: "Students" },
+        applicationCycle: { applicants: "Students", startTermIds: [] },
         user: { firstName: "Test", dartmouthEmail: null, netId: null },
       },
     });

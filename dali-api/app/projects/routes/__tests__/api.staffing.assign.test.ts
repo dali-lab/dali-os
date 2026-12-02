@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), forbidden: vi.fn() }));
-vi.mock("~/lib/db");
+vi.mock("~/lib/db.server");
 vi.mock("~/lib/roles", () => ({ canManageStaffing: vi.fn() }));
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
 vi.mock("~/lib/cors", () => ({
@@ -11,7 +11,7 @@ vi.mock("~/lib/cors", () => ({
 vi.mock("../../lib/staffing-events.server", () => ({ publishCycleChange: vi.fn() }));
 
 import { requireAuth } from "~/lib/auth";
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { canManageStaffing } from "~/lib/roles";
 import { action } from "~/projects/routes/api.staffing.assign";
 
@@ -35,6 +35,8 @@ const tx = {
 
 const mockPrisma = prisma as unknown as {
   staffingCycle: { findUnique: ReturnType<typeof vi.fn> };
+  project: { findUnique: ReturnType<typeof vi.fn> };
+  domain: { count: ReturnType<typeof vi.fn> };
   $transaction: ReturnType<typeof vi.fn>;
 };
 
@@ -58,6 +60,9 @@ beforeEach(() => {
   mockPrisma.staffingCycle = {
     findUnique: vi.fn().mockResolvedValue({ id: CYCLE, termId: TERM }),
   };
+  tx.staffingAssignment.deleteMany.mockResolvedValue({ count: 0 });
+  mockPrisma.project = { findUnique: vi.fn().mockResolvedValue({ id: PROJ_B }) };
+  mockPrisma.domain = { count: vi.fn().mockResolvedValue(1) };
   mockPrisma.$transaction = vi.fn(async (cb: (t: typeof tx) => unknown) => cb(tx));
 });
 

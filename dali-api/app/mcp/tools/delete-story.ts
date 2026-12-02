@@ -1,22 +1,13 @@
 // MCP `delete_story` — Core or project member.
 
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { canEditProject } from "./access";
 
-export const DELETE_STORY_TOOL = {
-  name: "delete_story",
-  description:
-    "Delete a user story. Requires Core or project-member access.",
-  inputSchema: {
-    type: "object" as const,
-    properties: {
-      storyId: { type: "string", minLength: 1 },
-    },
-    required: ["storyId"],
-    additionalProperties: false,
-  },
-  requiredScope: "mcp:write" as const,
+export const DELETE_STORY_PROPERTIES = {
+  storyId: { type: "string", minLength: 1 },
 };
+
+export const DELETE_STORY_REQUIRED = ["storyId"];
 
 type Input = { storyId: string };
 
@@ -38,6 +29,9 @@ export async function runDeleteStory(callerId: string, input: Input) {
     throw new DeleteStoryError("Forbidden", 403);
   }
 
-  await prisma.userStory.delete({ where: { id: input.storyId } });
+  await prisma.$transaction([
+    prisma.task.updateMany({ where: { storyId: input.storyId }, data: { storyId: null } }),
+    prisma.userStory.delete({ where: { id: input.storyId } }),
+  ]);
   return { ok: true, storyId: input.storyId };
 }

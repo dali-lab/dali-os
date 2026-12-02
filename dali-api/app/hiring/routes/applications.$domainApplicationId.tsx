@@ -2,7 +2,7 @@ import { redirect, useLoaderData, useSearchParams } from "react-router";
 import { isAdminOnlyCycle } from "~/hiring/lib/applicant-groups";
 import { safeParseJsonString } from "~/forms/lib/forms-data";
 import type { Route } from "./+types/applications.$domainApplicationId";
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { recordRouteVisit } from "~/lib/user-pages.server";
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
@@ -22,12 +22,14 @@ import {
   InterviewNotesCard,
   type InterviewNotesData,
 } from "~/hiring/components/InterviewNotesCard";
+import { ReplaceCoInterviewer } from "~/hiring/components/ReplaceCoInterviewer";
 import {
   ApplicationTimeline,
   FinalizeDraftButton,
   StageMoveControl,
 } from "~/hiring/components/ApplicationTimeline";
-import { Pill, SetupCard } from "~/hiring/components/cycle-setup/SetupCard";
+import { Pill } from "~/components/ui/Pill";
+import { SetupCard } from "~/hiring/components/cycle-setup/SetupCard";
 import { HiringNote } from "~/hiring/components/HiringNote";
 import { canEditHiringNote, normalizeHiringNote } from "~/hiring/lib/hiring-note";
 import { domainCloseDate } from "~/hiring/lib/domain-windows";
@@ -42,10 +44,9 @@ import { getEducationEngagement } from "~/education/lib/engagement.server";
 import { EducationEngagementPanel } from "~/education/components/EducationEngagementPanel";
 import { getHiringEventEngagement } from "~/hiring/lib/hiring-events.server";
 import { ApplicationEventsPanel } from "~/hiring/components/ApplicationEventsPanel";
-import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { listPriorApplications } from "~/hiring/lib/prior-applications.server";
 import { PriorApplicationsPanel } from "~/hiring/components/PriorApplicationsPanel";
-import { applicationBlindLabel, blindUser } from "~/hiring/lib/anonymization.server";
+import { domainApplicationBlindLabel, blindUser } from "~/hiring/lib/anonymization.server";
 import { getApplicantEmailEngagement } from "~/hiring/lib/email-engagement.server";
 import { ApplicantEmailPanel } from "~/hiring/components/ApplicantEmailPanel";
 import type { Question, RubricCriterion } from "~/types";
@@ -100,14 +101,22 @@ export async function loader({ request, params }: Route.LoaderArgs) {
               applicants: true,
               timeline: true,
               hasChallenges: true,
-              anonymizeReview: true,
               closeDate: true,
               generalRubricVersion: { select: { criteria: true } },
               domains: { select: { domainId: true, closeDate: true, rubricVersion: { select: { criteria: true } } } },
             },
           },
           statusUpdates: { select: { newStatus: true, createdAt: true } },
-          user: { select: { id: true, firstName: true, lastName: true } },
+          user: {
+            select: {
+              id: true,
+              firstName: true,
+              lastName: true,
+              dartmouthEmail: true,
+              personalEmail: true,
+              daliEmail: true,
+            },
+          },
         },
       },
     },
@@ -122,7 +131,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   // limited to Core/Admin and assigned reviewers. A plain reviewer (and a
   // domain lead on a Core cycle) sees only the domains they cover for this
   // cycle — hitting a URL outside that bounces back to the list.
-  const roles = await getUserRoles(auth.user.sub);
+  const roles = await getUserRoles(auth.user.sub, request);
   const isCoreCycle = isAdminOnlyCycle(da.application.applicationCycle.applicants);
   // Admin always; Core (hiring lead) only on non-Core cycles. On Core cycles,
   // plain Core membership grants nothing — access is Admin + assigned reviewers.
@@ -144,16 +153,9 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const confRedirect = await requirePageSignedOrRedirect(auth.user.sub, cycleId, request);
   if (confRedirect) return confRedirect;
 
-  // Blind review applies on this page to every viewer alike (Core, Admin,
-  // leads, reviewers) — only a Released decision on every domain the
-  // applicant selected lifts it. Must happen before anything below derives a
-  // display name (recents, meta title, prior-applications outcomes, email
-  // engagement).
-  const blindLabel = await applicationBlindLabel({
-    cycleId,
-    applicationId: da.application.id,
-    anonymizeReview: da.application.applicationCycle.anonymizeReview,
-  });
+  // Must happen before anything below derives a display name (recents, meta
+  // title, prior-applications outcomes, email engagement).
+  const blindLabel = await domainApplicationBlindLabel({ cycleId, domainApplicationId: da.id });
   const blinded = blindLabel != null;
   if (blindLabel) da.application.user = blindUser(da.application.user, blindLabel);
 
@@ -387,6 +389,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
         return {
           id: a.id,
           role: a.role,
+          interviewerUserId: a.cycleInterviewer.userId,
           interviewerName:
             [a.cycleInterviewer.user.firstName, a.cycleInterviewer.user.lastName]
               .filter(Boolean)
@@ -532,10 +535,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   });
   const emailEngagement = await getApplicantEmailEngagement(da.application.user.id, { blinded });
 
-  const applicationEventsEnabled = await isFeatureEnabled("application-events", auth.user.sub, roles, request);
-  const hiringEventEngagement = applicationEventsEnabled
-    ? await getHiringEventEngagement(da.application.user.id)
-    : [];
+  const hiringEventEngagement = await getHiringEventEngagement(da.application.user.id);
 
   return {
     applicantName:
@@ -547,9 +547,16 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     hiringEventEngagement,
     priorApplications,
     emailEngagement,
+    // blindUser nulls every email field, so this stays null under blinding.
+    applicantEmail:
+      da.application.user.dartmouthEmail ??
+      da.application.user.personalEmail ??
+      da.application.user.daliEmail ??
+      null,
     blinded,
     cycleId,
     cycleName: da.application.applicationCycle.name,
+    domainId: effectiveDomainId,
     domainName,
     application,
     applicationId: da.application.id,
@@ -593,7 +600,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   });
   if (!da) return Response.json({ error: "Application not found" }, { status: 404 });
 
-  const roles = await getUserRoles(auth.user.sub);
+  const roles = await getUserRoles(auth.user.sub, request);
   if (!canEditHiringNote(roles, isAdminOnlyCycle(da.application.applicationCycle.applicants))) {
     return Response.json({ error: "You can't edit this note." }, { status: 403 });
   }
@@ -654,6 +661,7 @@ export default function ApplicationReadOnlyDetail() {
             engagement={data.emailEngagement}
             blinded={data.blinded}
             applicationId={data.applicationId}
+            composeTo={data.applicantEmail}
             defaultOpen={false}
           />
         </div>
@@ -681,6 +689,8 @@ export default function ApplicationReadOnlyDetail() {
         interviews={data.interviews}
         rounds={data.interviewRounds}
         interviewPrepNote={data.interviewPrepNote}
+        cycleId={data.cycleId}
+        domainId={data.domainId}
       />
       <DecisionsSection
         timeline={data.timeline}
@@ -700,10 +710,14 @@ function InterviewsSection({
   interviews,
   rounds,
   interviewPrepNote,
+  cycleId,
+  domainId,
 }: {
   interviews: InterviewRow[];
   rounds: { roundId: string; label: string }[];
   interviewPrepNote: string | null;
+  cycleId: string;
+  domainId: string;
 }) {
   // One round reads as before; several get a heading and interviewer line each.
   const showRounds = rounds.length > 1;
@@ -744,7 +758,9 @@ function InterviewsSection({
                 <ul className="flex flex-col gap-3">
                   {inRound.map((iv) => (
                     <li key={iv.id} className="rounded-os-item bg-os-well">
-                      <InterviewNotesCard interview={toInterviewNotesData(iv)} />
+                      <InterviewNotesCard
+                        interview={toInterviewNotesData(iv, { cycleId, domainId })}
+                      />
                     </li>
                   ))}
                 </ul>
@@ -758,7 +774,17 @@ function InterviewsSection({
 }
 
 // Map the rich loader row into the shared InterviewNotesCard prop shape.
-function toInterviewNotesData(iv: InterviewRow): InterviewNotesData {
+function toInterviewNotesData(
+  iv: InterviewRow,
+  ctx?: { cycleId: string; domainId: string },
+): InterviewNotesData {
+  // The viewer can hand off the other seat(s) on their own scheduled
+  // interview — a no-show co-interviewer — but never their own.
+  const viewerSeat = iv.assignments.find((a) => a.canEditNotes);
+  const replaceable =
+    ctx && viewerSeat && iv.status === "Scheduled"
+      ? iv.assignments.filter((a) => a.id !== viewerSeat.id)
+      : [];
   return {
     id: iv.id,
     startTime: iv.startTime,
@@ -773,6 +799,22 @@ function toInterviewNotesData(iv: InterviewRow): InterviewNotesData {
     openInInterviewerHref: iv.assignments.some((a) => a.canEditNotes)
       ? `/hiring/interviews/${iv.id}`
       : undefined,
+    interviewersAction:
+      ctx && replaceable.length > 0 ? (
+        <ReplaceCoInterviewer
+          interviewId={iv.id}
+          cycleId={ctx.cycleId}
+          interviewRoundId={iv.interviewRoundId}
+          applicantDomainId={ctx.domainId}
+          seats={replaceable.map((a) => ({
+            assignmentId: a.id,
+            role: a.role,
+            interviewerName: a.interviewerName,
+            interviewerUserId: a.interviewerUserId,
+          }))}
+          seatedUserIds={iv.assignments.map((a) => a.interviewerUserId)}
+        />
+      ) : undefined,
     interviewers: iv.assignments.map((a) => ({
       id: a.id,
       name: a.interviewerName,

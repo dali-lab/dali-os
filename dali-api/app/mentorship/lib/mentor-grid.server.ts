@@ -1,4 +1,4 @@
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { resolvePhotoUrl } from "~/lib/photo";
 import { weekNumberInTerm, weekStartForNumber, weeksInTerm } from "./week";
 import type { Vibe } from "./vibe";
@@ -27,8 +27,7 @@ export type GridCell = {
   state: "submitted" | "missing" | "future";
   noteId: string | null;
   vibe: Vibe | null;
-  // The viewer is this pair's mentor and the week is due but has no note yet —
-  // clicking the cell opens (creates) the note.
+  due: boolean;
   canCreate: boolean;
 };
 
@@ -205,20 +204,18 @@ export async function buildGrid({
       const note = noteByKey.get(
         `${p.mentorUserId}|${p.menteeUserId}|${p.projectId}|${p.domainId}|${week}`,
       );
+      const due = week < rawCurrent;
       if (note) {
-        return { week, weekOfIso, state: "submitted", noteId: note.id, vibe: note.vibe, canCreate: false };
+        return { week, weekOfIso, state: "submitted", noteId: note.id, vibe: note.vibe, due, canCreate: false };
       }
-      const future = week > currentWeek;
       return {
         week,
         weekOfIso,
-        state: future ? "future" : "missing",
+        state: due ? "missing" : "future",
         noteId: null,
         vibe: null,
-        // The pair's mentor can start a note, but only for a week that's
-        // actually due — future weeks stay inert (and look identical) for
-        // everyone. Others can only open notes that already exist.
-        canCreate: !future && p.mentorUserId === viewerId,
+        due,
+        canCreate: week <= rawCurrent && p.mentorUserId === viewerId,
       };
     });
     group.rows.push({

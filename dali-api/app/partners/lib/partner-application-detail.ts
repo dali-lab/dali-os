@@ -9,11 +9,14 @@ import type { PartnerContractStatus } from "./partner-contract.server";
 export type ApplicationDetail = {
   id: string;
   title: string;
+  iconEmoji: string | null;
+  piUserId: string | null;
   summary: string | null;
   stage: PartnerStage;
   sowDocId: string | null;
   sowState: "Draft" | "Shared" | "Accepted";
   resultingProjectId: string | null;
+  continuesProject?: { id: string; name: string } | null;
   source: string;
   evalRubric: unknown;
   interviewRating: number | null;
@@ -84,12 +87,10 @@ export type ApplicationDetailResponse = {
   activities: ApplicationActivity[];
   actorNames: Record<string, string>;
   emailThreads: ApplicationEmailThread[];
-  partnerEmailOn: boolean;
-  financeOn: boolean;
   contract: PartnerContractStatus;
   /** PartnerContract-kind SigningDocuments with a published version — empty when the viewer can't edit. */
   contractDocuments: { id: string; title: string }[];
-  /** Attendee picker for the Meetings tab's manual "log a meeting" form. */
+  /** Attendee picker for the Meetings tab's manual "log a meeting" form, and the PI picker. */
   coreMembers: { userId: string; name: string }[];
   /** For the Statement of work tab's collab editor; null when no session token could be minted. */
   collabToken: string | null;

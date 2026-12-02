@@ -3,6 +3,7 @@ import type { Route } from "./+types/projects.$id.partner-view";
 import { requireAuth, redirectNonMemberToPortal } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { loadPartnerProjectView } from "~/partners/lib/partner-project-view.server";
+import { isFeatureEnabledForEveryone } from "~/lib/feature-flags.server";
 import { PartnerProjectHubView } from "~/partners/components/PartnerProjectHubView";
 import { ProjectViewSwitch } from "../components/ProjectViewSwitch";
 import { ProjectIcon } from "~/components/ProjectIcon";
@@ -60,7 +61,9 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const portalRedirect = await redirectNonMemberToPortal(auth, request);
   if (portalRedirect) return portalRedirect;
 
-  const data = await loadPartnerProjectView(params.id!, null);
+  const data = await loadPartnerProjectView(params.id!, null, null, {
+    productTracking: await isFeatureEnabledForEveryone("product-tracking", request),
+  });
   if (!data) return redirect("/projects");
   return data;
 }

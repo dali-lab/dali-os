@@ -6,13 +6,13 @@
 // pattern in app/education/lib/application-form.server.ts.
 
 import { randomUUID } from "node:crypto";
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { logAuditEvent } from "~/lib/audit";
 import { createForm } from "~/forms/lib/form-page.server";
 import { canEditDomainSetup } from "~/hiring/lib/domain-windows.server";
-import { resolveFilingFolder, singletonSlot } from "~/lib/drive-receivers.server";
+import { resolveFilingFolder, singletonSlot } from "~/drive/lib/drive-receivers.server";
 import type { Question } from "~/types";
-import { resolveReferenceOptions } from "~/forms/lib/reference-sources";
+import { resolveQuestionReferenceOptions } from "~/forms/lib/question-reference-options";
 import { safeParseJsonString } from "~/forms/lib/forms-data";
 import type { CycleApplicants } from "~/generated/prisma/client";
 
@@ -355,10 +355,7 @@ export async function loadHiringForm(
   const resolved = await Promise.all(
     questions.map(async (q) => {
       if (q.type !== "reference") return q;
-      const options = await resolveReferenceOptions(q.data.referenceSource, {
-        userId,
-        termId: q.data.referenceTermId,
-      });
+      const options = await resolveQuestionReferenceOptions(q, userId);
       return { ...q, data: { ...q.data, referenceOptions: options } };
     }),
   );

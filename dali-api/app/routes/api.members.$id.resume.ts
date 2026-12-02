@@ -7,17 +7,16 @@
 import type { Route } from "./+types/api.members.$id.resume";
 import { randomUUID } from "node:crypto";
 import { requireAuth } from "~/lib/auth";
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
+import { claimAiQuota } from "~/lib/ai-quota.server";
 import { logAuditEvent } from "~/lib/audit";
-import { isFeatureEnabled } from "~/lib/feature-flags.server";
-import { getUserRoles, isAdmin } from "~/lib/roles";
+import { isAdmin } from "~/lib/roles";
 import { isAiEnabled } from "~/lib/ai.server";
 import { recordTokenUsage } from "~/lib/ai-usage.server";
 import { checkRateLimit } from "~/lib/rate-limit";
-import { deleteObject, getDownloadUrl, isS3Configured, putObject } from "~/lib/s3";
+import { deleteObject, getDownloadUrl, isS3Configured, putObject } from "~/lib/s3.server";
 import { extractJobsFromPdf } from "~/members/lib/resume-extract.server";
 import type { ImportedJob } from "~/members/lib/work-history-import";
-import { AI_DAILY_MAX, secondsToUtcMidnight } from "./api.ai.meeting-notes";
 
 export const MAX_RESUME_BYTES = 5 * 1024 * 1024;
 const PDF_MAGIC = [0x25, 0x50, 0x44, 0x46, 0x2d];
@@ -41,15 +40,9 @@ async function deleteQuietly(key: string): Promise<void> {
   }
 }
 
-async function flagOn(userId: string, request: Request): Promise<boolean> {
-  const roles = await getUserRoles(userId, request);
-  return isFeatureEnabled("work-history-import", userId, roles, request);
-}
-
 export async function loader({ request, params }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return auth.response;
-  if (!(await flagOn(auth.user.sub, request))) return notFound();
   if (auth.user.sub !== params.id && !(await isAdmin(auth.user.sub))) return notFound();
 
   const member = await prisma.user.findUnique({
@@ -84,13 +77,9 @@ async function extract(
   if (!isAiEnabled()) return { extractError: "ai_unavailable" };
   if (checkRateLimit(request, EXTRACT_BURST, `ai-work-history:${userId}`)) return { extractError: "rate" };
 
-  const day = new Date().toISOString().slice(0, 10);
-  const usage = await prisma.aiUsage.upsert({
-    where: { userId_day: { userId, day } },
-    create: { userId, day, count: 1 },
-    update: { count: { increment: 1 } },
-  });
-  if (usage.count > AI_DAILY_MAX) return { extractError: "quota" };
+  const quota = await claimAiQuota(userId);
+  if (!quota.ok) return { extractError: "quota" };
+  const { day } = quota;
 
   try {
     const result = await extractJobsFromPdf(bytes);
@@ -174,7 +163,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   if (request.method !== "POST" && request.method !== "DELETE") {
     return Response.json({ error: "Method not allowed" }, { status: 405 });
   }
-  if (auth.user.sub !== params.id || !(await flagOn(auth.user.sub, request))) return notFound();
+  if (auth.user.sub !== params.id) return notFound();
 
   return request.method === "POST" ? upload(request, auth.user.sub) : remove(request, auth.user.sub);
 }

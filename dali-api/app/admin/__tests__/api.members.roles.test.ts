@@ -1,11 +1,11 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
-vi.mock("~/lib/db");
+vi.mock("~/lib/db.server");
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
 }));
 vi.mock("~/lib/roles");
-vi.mock("~/lib/core-cycle", () => ({
+vi.mock("~/lib/core-cycle.server", () => ({
   // Tests only care that the action runs and validates the request body —
   // not the cycle math — so stub to "current term only".
   coreCycleTermIds: vi.fn().mockResolvedValue(["term-1"]),
@@ -17,7 +17,7 @@ vi.mock("~/lib/cors", () => ({
   withCors: (_req: Request, res: Response) => res,
 }));
 
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { isAdmin, currentTerm } from "~/lib/roles";
 import { action } from "~/admin/routes/api.members.$memberId.roles";

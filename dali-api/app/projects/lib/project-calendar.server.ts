@@ -1,11 +1,11 @@
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import type { MonthDayDTO, MonthEvent } from "~/components/MonthCalendarPanel";
 import {
   monthDayIndex,
   resolveMonthWindow,
   toMonthEvent,
 } from "~/lib/week-events";
-import { expandOccurrences, noteForOccurrence } from "~/lib/meeting-occurrences";
+import { expandOccurrences, noteForOccurrence } from "~/calendar/lib/meeting-occurrences";
 import { resolveUserTimeZone } from "~/lib/timezone";
 import type { TimelineEpic } from "~/projects/components/EpicsTimeline";
 

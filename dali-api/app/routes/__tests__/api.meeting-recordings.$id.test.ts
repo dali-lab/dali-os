@@ -7,11 +7,11 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
-vi.mock("~/lib/db");
+vi.mock("~/lib/db.server");
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn().mockResolvedValue(false) }));
 vi.mock("~/lib/transcription/chunks.server", () => ({ deletePrefix: vi.fn() }));
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
-vi.mock("~/lib/meeting-recording.server", () => ({
+vi.mock("~/calendar/lib/meeting-recording.server", () => ({
   canReadRecording: vi.fn(),
   canRecordInto: vi.fn(),
   claimRecording: vi.fn(),
@@ -19,6 +19,7 @@ vi.mock("~/lib/meeting-recording.server", () => ({
   finishRecording: vi.fn(),
   parseSpeakerMap: vi.fn(),
   requestStop: vi.fn(),
+  resolveSpeakerNames: vi.fn().mockResolvedValue({}),
   resumeRecording: vi.fn(),
   setSpeakers: vi.fn(),
   startProcessing: vi.fn(),
@@ -29,9 +30,15 @@ import { requireAuth } from "~/lib/auth";
 import { logAuditEvent } from "~/lib/audit";
 import { isCore } from "~/lib/roles";
 import { deletePrefix } from "~/lib/transcription/chunks.server";
-import { prisma } from "~/lib/db";
-import { canRecordInto, finalizeEmpty, requestStop, startProcessing } from "~/lib/meeting-recording.server";
-import { action } from "~/routes/api.meeting-recordings.$id";
+import { prisma } from "~/lib/db.server";
+import {
+  canReadRecording,
+  canRecordInto,
+  finalizeEmpty,
+  requestStop,
+  startProcessing,
+} from "~/calendar/lib/meeting-recording.server";
+import { action, loader } from "~/routes/api.meeting-recordings.$id";
 
 function post(body: unknown): Request {
   return new Request("http://localhost/api/meeting-recordings/rec1", {
@@ -377,6 +384,37 @@ describe('POST /api/meeting-recordings/:id { action: "stop" }', () => {
   });
 });
 
+describe('POST /api/meeting-recordings/:id { action: "capture" }', () => {
+  const asOwner = () =>
+    vi.mocked(requireAuth).mockResolvedValue({
+      ok: true,
+      user: { sub: "u1", email: "u1@dali.edu", type: "member" },
+      sessionId: "s1",
+    } as never);
+
+  it("stores the owner's device and permission report", async () => {
+    asOwner();
+    const res = await run({ action: "capture", micDevice: "iPhone Microphone", systemAudioAllowed: false });
+    expect(res.status).toBe(200);
+    expect(prisma.meetingRecording.update).toHaveBeenCalledWith({
+      where: { id: "rec1" },
+      data: { micDevice: "iPhone Microphone", systemAudioAllowed: false },
+    });
+  });
+
+  it("stores a silence report without touching the other fields", async () => {
+    asOwner();
+    await run({ action: "capture", micSilent: true });
+    expect(prisma.meetingRecording.update).toHaveBeenCalledWith({ where: { id: "rec1" }, data: { micSilent: true } });
+  });
+
+  it("is owner-only, even for an editor of the note", async () => {
+    const res = await run({ action: "capture", micSilent: true });
+    expect(res.status).toBe(404);
+    expect(prisma.meetingRecording.update).not.toHaveBeenCalled();
+  });
+});
+
 describe("DELETE /api/meeting-recordings/:id", () => {
   const del = () =>
     action({
@@ -431,5 +469,54 @@ describe("DELETE /api/meeting-recordings/:id", () => {
     expect(res.status).toBe(403);
     expect(prisma.meetingRecording.delete).not.toHaveBeenCalled();
     expect(logAuditEvent).not.toHaveBeenCalled();
+  });
+});
+
+describe("GET /api/meeting-recordings/:id sessionSeconds", () => {
+  const NOW = new Date("2026-10-26T15:10:00Z");
+
+  async function get(row: Record<string, unknown>, access: "owner" | "viewer") {
+    vi.mocked(canReadRecording).mockResolvedValue(access as never);
+    vi.mocked(prisma.meetingRecording.findUnique).mockResolvedValue({
+      id: "rec1",
+      userId: "u1",
+      documentName: "doc:p1:body",
+      notes: null,
+      speakers: {},
+      recordedSeconds: 300,
+      ...row,
+    } as never);
+    vi.useFakeTimers({ now: NOW });
+    try {
+      const res = (await loader({
+        request: new Request("http://localhost/api/meeting-recordings/rec1"),
+        params: { id: "rec1" },
+        context: {},
+      } as never)) as Response;
+      return (await res.json()) as { sessionSeconds: number | null; recordedSeconds: number };
+    } finally {
+      vi.useRealTimers();
+    }
+  }
+
+  it.each(["owner", "viewer"] as const)("gives the %s how long the live session has run", async (access) => {
+    const json = await get({ status: "Recording", sessionStartedAt: new Date("2026-10-26T15:00:00Z") }, access);
+    expect(json.sessionSeconds).toBe(600);
+    expect(json.recordedSeconds).toBe(300);
+  });
+
+  it.each(["Pending", "Stopped", "Processing", "Done"])("is null once the row is %s, even with a stale start", async (status) => {
+    const json = await get({ status, sessionStartedAt: new Date("2026-10-26T15:00:00Z") }, "owner");
+    expect(json.sessionSeconds).toBeNull();
+  });
+
+  it("is null for a Recording row from before session starts were stored", async () => {
+    const json = await get({ status: "Recording", sessionStartedAt: null }, "owner");
+    expect(json.sessionSeconds).toBeNull();
+  });
+
+  it("never goes negative when the start is ahead of the server clock", async () => {
+    const json = await get({ status: "Recording", sessionStartedAt: new Date("2026-10-26T15:10:05Z") }, "owner");
+    expect(json.sessionSeconds).toBe(0);
   });
 });

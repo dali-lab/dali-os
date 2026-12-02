@@ -5,7 +5,7 @@
 
 import { redirect } from "react-router";
 import type { Route } from "./+types/core.agreements.$id";
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { getUserRoles, isCore, currentTerm } from "~/lib/roles";
@@ -45,7 +45,7 @@ function parseRoles(raw: string | null): string[] {
 export async function loader({ request, params }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  const roles = await getUserRoles(auth.user.sub);
+  const roles = await getUserRoles(auth.user.sub, request);
   if (!roles.isCore) return redirect("/");
 
   // /core/agreements/:id redirects to the Drive-namespaced route. Path-keyed:
@@ -302,7 +302,11 @@ export async function action({ request, params }: Route.ActionArgs) {
       cadence?: SigningCadence;
       audienceGroupId?: string | null;
       requiresMenteeCountersign?: boolean;
+      kind?: "PartnerContract" | null;
     } = {};
+    const kindValue = formData.get("kind");
+    if (kindValue === "PartnerContract") data.kind = "PartnerContract";
+    else if (kindValue === "General") data.kind = null;
     if (SCOPES.includes(gateScope)) data.gateScope = gateScope;
     if (AUDIENCES.includes(audience)) data.audience = audience;
     if (CADENCES.includes(cadence)) data.cadence = cadence;

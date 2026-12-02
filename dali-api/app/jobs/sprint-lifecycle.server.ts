@@ -1,128 +1,137 @@
 // Sprint lifecycle: a per-sprint wrap-up.
 //
-// Sprints are not stored rows — a sprint is a fixed one-week band anchored to
-// each term a project runs (Sprint 1..N per term), the same grid the board and
-// timeline draw. So there is nothing to "activate" or "close": a sprint simply
-// ends when its last day passes. On the day after a sprint's last day, this job
-// posts a wrap-up (done/total of the tasks that were due in it) to the project's
-// members (in-app + desktop banner, preference-gated) and Slack channel.
-//
-// Idempotency comes from notify()'s dedupKey (sprint-closed:<projectId>:<key>),
-// not a CAS row-claim: a re-fired tick creates no new in-app rows, and the Slack
-// post is gated on that fresh dispatch so it fires exactly once per sprint.
+// Each board's sprints come from its own anchor (Monday, a weekday or a
+// meeting). On the day after a sprint's last day this posts done / moved on /
+// cancelled counts to the board's members and Slack channel.
 
-import { prisma } from "~/lib/db";
-import { postMessage, slackConfigured } from "~/slack/lib/slack-client";
+import { prisma } from "~/lib/db.server";
+import { slackConfigured } from "~/slack/lib/slack-client";
+import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
+import { sprintClosedSlackKey } from "~/lib/outbound-keys.server";
 import { notify } from "~/lib/notify.server";
 import { currentProjectParticipantIds } from "~/projects/lib/project-members.server";
-import { jobChannelPostAllowed } from "~/jobs/job-slack";
-import { DAY, SPRINT_DAYS, utcDayOf, localTodayUtcDay } from "~/projects/lib/timeline-days";
+import { slackSendAllowed } from "~/slack/lib/send-gate";
+import { resolveProjectTeam } from "~/projects/lib/project-team.server";
+import { DAY_MS, easternToday } from "~/lib/lab-weeks.shared";
+import { BOARD_GRID_SELECT, BOARD_KINDS, boardTermSprints, type BoardGridRow } from "~/jobs/board-sprint-grid.server";
 import type { JobContext, JobResult } from "~/jobs/registry";
 
-const SPRINT_STEP = SPRINT_DAYS * DAY;
-const BATCH = 50;
+const PAGE = 100;
+const TIME_BUDGET_MS = 3 * 60 * 1000;
+const OPEN_STATUSES = ["Todo", "InProgress", "InReview"] as const;
 
-type TermWindow = { startsAt: string; endsAt: string };
+type Band = { key: number; label: string; start: number; end: number };
 
-/**
- * The sprint band that ended *yesterday* for a project, given its term windows —
- * the sprint that just closed and is worth a wrap-up today. Numbered from 1 off
- * its term's start (matching the timeline). Null when no band ended yesterday.
- */
-export function sprintClosedYesterday(
-  terms: TermWindow[],
-  todayUtc: number,
-): { key: number; label: string; start: number; end: number } | null {
-  const yesterday = todayUtc - DAY;
-  for (const t of terms) {
-    const start = utcDayOf(t.startsAt);
-    const end = utcDayOf(t.endsAt);
-    if (yesterday < start || yesterday > end) continue;
-    const n = Math.floor((yesterday - start) / SPRINT_STEP);
-    const key = start + n * SPRINT_STEP;
-    const bandEnd = Math.min(key + SPRINT_STEP - DAY, end);
-    if (bandEnd === yesterday) return { key, label: `Sprint ${n + 1}`, start: key, end: bandEnd };
+type WrapUpBoard = BoardGridRow & { name: string; slackChannelId: string | null; kind?: string };
+
+export async function sprintClosedYesterday(board: BoardGridRow, todayUtc: number): Promise<Band | null> {
+  const yesterday = todayUtc - DAY_MS;
+  for (const term of await boardTermSprints(board)) {
+    const sprint = term.sprints.find((s) => s.endsOn === yesterday);
+    if (sprint) return { key: sprint.startsOn, label: `Sprint ${sprint.number}`, start: sprint.startsOn, end: sprint.endsOn };
   }
   return null;
 }
 
-export async function runSprintLifecycle({ now }: JobContext): Promise<JobResult> {
-  const todayUtc = localTodayUtcDay(now);
-  const projects = await prisma.project.findMany({
-    where: { status: "Active" },
-    take: BATCH,
-    select: {
-      id: true,
-      name: true,
-      slackChannelId: true,
-      projectTerms: {
-        select: { term: { select: { startDate: true, endDate: true } } },
+async function wrapUpCounts(projectId: string, band: Band) {
+  const from = new Date(band.start);
+  const to = new Date(band.end + DAY_MS);
+  const carriedUntil = new Date(band.end + 2 * DAY_MS);
+  const [done, moved, cancelled] = await Promise.all([
+    prisma.task.count({ where: { projectId, status: "Done", completedAt: { gte: from, lt: to } } }),
+    prisma.task.count({
+      where: {
+        projectId,
+        archivedAt: null,
+        status: { in: [...OPEN_STATUSES] },
+        OR: [
+          { sprintStartsOn: from },
+          { sprintStartsOn: { gt: from }, carriedAt: { gte: to, lt: carriedUntil } },
+        ],
       },
-    },
-  });
+    }),
+    prisma.taskStatusChange.count({ where: { projectId, toStatus: "Cancelled", changedAt: { gte: from, lt: to } } }),
+  ]);
+  return { done, moved, cancelled };
+}
+
+function wrapUpSummary({ done, moved, cancelled }: { done: number; moved: number; cancelled: number }): string {
+  const total = done + moved;
+  let summary = `${done} of ${total} task${total === 1 ? "" : "s"} done.`;
+  if (moved > 0) summary += ` ${moved} moved to the next sprint.`;
+  if (cancelled > 0) summary += ` ${cancelled} cancelled.`;
+  return summary;
+}
+
+async function participantIds(board: WrapUpBoard): Promise<Set<string>> {
+  if (board.kind === "CoreBoard") return (await resolveProjectTeam(board.id)).memberIds;
+  return currentProjectParticipantIds(board.id);
+}
+
+export async function runSprintLifecycle({ now }: JobContext): Promise<JobResult> {
+  const todayUtc = easternToday(now);
+  const deadline = Date.now() + TIME_BUDGET_MS;
 
   let closed = 0;
   let failed = 0;
-  for (const project of projects) {
-    const terms = project.projectTerms.map((pt) => ({
-      startsAt: pt.term.startDate.toISOString(),
-      endsAt: pt.term.endDate.toISOString(),
-    }));
-    const band = sprintClosedYesterday(terms, todayUtc);
-    if (!band) continue;
+  const slackIds: Array<string | null> = [];
+  let cursor: string | undefined;
+  for (;;) {
+    const boards = (await prisma.project.findMany({
+      where: { status: "Active", kind: { in: [...BOARD_KINDS] }, sprintAnchor: { not: "None" } },
+      orderBy: { id: "asc" },
+      take: PAGE,
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+      select: { ...BOARD_GRID_SELECT, kind: true },
+    })) as unknown as WrapUpBoard[];
+    if (boards.length === 0) break;
+    cursor = boards[boards.length - 1]!.id;
 
-    try {
-      // Tasks whose anchor date (due, else start) fell in the closed sprint —
-      // the same "which sprint is this in" rule the board uses.
-      const from = new Date(band.start);
-      const to = new Date(band.end + DAY);
-      const tasks = await prisma.task.findMany({
-        where: {
-          projectId: project.id,
-          status: { not: "Cancelled" },
-          OR: [
-            { dueAt: { gte: from, lt: to } },
-            { AND: [{ dueAt: null }, { startsAt: { gte: from, lt: to } }] },
-          ],
-        },
-        select: { status: true },
-      });
-      if (tasks.length === 0) continue; // an empty sprint isn't worth a ping
+    for (const project of boards) {
+      try {
+        const band = await sprintClosedYesterday(project, todayUtc);
+        if (!band) continue;
 
-      const doneCount = tasks.filter((t) => t.status === "Done").length;
-      const summary = `${doneCount} of ${tasks.length} task${tasks.length === 1 ? "" : "s"} done.`;
+        const counts = await wrapUpCounts(project.id, band);
+        if (counts.done + counts.moved + counts.cancelled === 0) continue;
+        const summary = wrapUpSummary(counts);
 
-      // In-app + desktop first: its dedupKey is the source of once-only truth.
-      const memberIds = await currentProjectParticipantIds(project.id);
-      let fresh = false;
-      if (memberIds.size > 0) {
-        const res = await notify({
-          eventType: "project.sprint_closed",
-          message: {
-            vars: { itemTitle: band.label, contextName: project.name, itemDetail: summary },
-            link: `/projects/${project.id}?tab=board`,
-            dedupKey: `sprint-closed:${project.id}:${band.key}`,
-          },
-          recipients: [...memberIds].map((userId) => ({ userId })),
-        });
-        fresh = res.inApp > 0;
+        const memberIds = await participantIds(project);
+        let fresh = false;
+        if (memberIds.size > 0) {
+          const res = await notify({
+            eventType: "project.sprint_closed",
+            message: {
+              vars: { itemTitle: band.label, contextName: project.name, itemDetail: summary },
+              link: `/projects/${project.id}?tab=board`,
+              dedupKey: `sprint-closed:${project.id}:${band.key}`,
+            },
+            recipients: [...memberIds].map((userId) => ({ userId })),
+          });
+          fresh = res.inApp > 0;
+        }
+
+        if (memberIds.size > 0 && project.slackChannelId && slackConfigured() && slackSendAllowed()) {
+          const { id } = await enqueueOutbound({
+            channel: "slack_channel",
+            target: project.slackChannelId,
+            slackText: `:checkered_flag: *${band.label}* wrapped up. ${summary}`,
+            dedupKey: sprintClosedSlackKey(project.id, band.key),
+            eventType: "project.sprint_closed",
+          });
+          slackIds.push(id);
+        }
+
+        if (fresh) closed++;
+      } catch (err) {
+        failed++;
+        console.error(`[jobs] project ${project.id}: sprint wrap-up failed`, err);
       }
-
-      // Slack channel post rides the same fresh dispatch, so a re-fired tick
-      // (dedupKey already claimed → no new in-app rows) posts nothing.
-      if (fresh && project.slackChannelId && slackConfigured() && jobChannelPostAllowed()) {
-        const text = `:checkered_flag: *${band.label}* wrapped up. ${summary}`;
-        await postMessage(project.slackChannelId, text).catch((err) =>
-          console.error(`[jobs] project ${project.id}: slack post failed`, err),
-        );
-      }
-
-      if (fresh) closed++;
-    } catch (err) {
-      failed++;
-      console.error(`[jobs] project ${project.id}: sprint wrap-up failed`, err);
     }
+    if (boards.length < PAGE || Date.now() > deadline) break;
   }
+
+  await drainNow(slackIds);
 
   return {
     items: closed,

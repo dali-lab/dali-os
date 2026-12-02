@@ -26,14 +26,14 @@
 // capped per run, per-user sync failures are swallowed, and force-sync of an
 // already-fresh row is harmless.
 
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import type { JobContext, JobResult } from "~/jobs/registry";
 import { currentTerm } from "~/lib/roles";
 import {
   resolveMembershipStatus,
   commencementDate,
   syncAndRecomputeMembershipStatus,
-} from "~/lib/membership-status";
+} from "~/lib/membership-status.server";
 
 // The classYear whose Commencement has passed as of `now` — a member at or
 // below this class has graduated (used to scope the ambiguous set).

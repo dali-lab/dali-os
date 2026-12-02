@@ -5,8 +5,9 @@ import { getBetterAuthUser } from "~/lib/betterauth-compat.server";
 import { captureDartmouthIdentity } from "~/lib/dartmouth-capture.server";
 import { pickSafeLoginNext } from "~/lib/login-next";
 import { shouldOfferPasskey, setPasskeyPromptDismissed } from "~/lib/passkey-prompt.server";
-import { prisma } from "~/lib/db";
-import AuthShell from "~/components/auth/AuthShell";
+import { prisma } from "~/lib/db.server";
+import { AuthButton } from "~/components/auth/AuthButton";
+import { AuthInput, AuthShellV2 } from "~/components/auth/v2";
 
 export const meta: Route.MetaFunction = () => [{ title: "DALI OS · Finish setup" }];
 
@@ -60,6 +61,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     step: "setup" as const,
     email: user.email,
     door,
+    next: pickSafeLoginNext(url.searchParams.get("next")),
     // Magic-link signups arrive without a name (no Google to supply one), so
     // ask for it when the session user has no firstName yet.
     needsName: !user.firstName,
@@ -141,7 +143,9 @@ export async function action({ request }: Route.ActionArgs) {
 
   // Setup only captures the name and runs door provisioning — the credential
   // itself is a passkey, offered on the next step.
-  return redirect(`/welcome?door=${door}&step=passkey`);
+  const next = pickSafeLoginNext(String(formData.get("next") ?? ""));
+  const nextParam = next ? `&next=${encodeURIComponent(next)}` : "";
+  return redirect(`/welcome?door=${door}&step=passkey${nextParam}`);
 }
 
 export default function Welcome() {
@@ -149,16 +153,18 @@ export default function Welcome() {
   if (data.step === "passkey") {
     return <PasskeyStep destination={data.destination} />;
   }
-  return <SetupStep email={data.email} door={data.door} needsName={data.needsName} />;
+  return <SetupStep email={data.email} door={data.door} next={data.next} needsName={data.needsName} />;
 }
 
 function SetupStep({
   email,
   door,
+  next,
   needsName,
 }: {
   email: string;
   door: Door;
+  next: string | null;
   needsName: boolean;
 }) {
   const actionData = useActionData<typeof action>();
@@ -168,61 +174,39 @@ function SetupStep({
   const actionError = actionData && "error" in actionData ? actionData.error : null;
 
   return (
-    <AuthShell heading="One last thing" error={actionError}>
-      <p className="text-muted-foreground mb-6 -mt-2">
-        You're signed in as{" "}
-        <span className="font-medium text-dark-blue">{email}</span>.
+    <AuthShellV2 title="One last thing" error={actionError} stepKey="setup">
+      <p className="mb-6 -mt-2 text-sm text-os-grey">
+        You're signed in as <span className="font-medium text-foreground">{email}</span>.
       </p>
 
       <Form method="post" className="flex flex-col gap-4">
         <input type="hidden" name="door" value={door} />
+        {next && <input type="hidden" name="next" value={next} />}
 
         {/* Verified email — display-only */}
-        <div>
-          <label className="block text-sm font-medium text-dark-blue mb-1">
-            Email
-          </label>
-          <input
-            type="email"
-            value={email}
-            readOnly
-            className="w-full rounded-xl border border-border bg-card/60 px-4 py-3 text-sm text-muted-foreground cursor-not-allowed"
-          />
-        </div>
+        <AuthInput label="Email" type="email" value={email} readOnly disabled />
 
         {needsName && (
-          <div>
-            <label
-              htmlFor="fullName"
-              className="block text-sm font-medium text-dark-blue mb-1"
-            >
-              Full name
-            </label>
-            <input
-              id="fullName"
-              type="text"
-              name="fullName"
-              required
-              autoComplete="name"
-              placeholder="Ada Lovelace"
-              className="w-full rounded-xl border border-border bg-card px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-accent-coral"
-            />
-          </div>
+          <AuthInput
+            label="Full name"
+            id="fullName"
+            type="text"
+            name="fullName"
+            required
+            autoComplete="name"
+            placeholder="Ada Lovelace"
+          />
         )}
 
         {/* Continue → the passkey offer. Passkeys are the only credential; there
             is no password to set here. */}
         <div className="flex flex-col gap-2 mt-2">
-          <button
-            type="submit"
-            disabled={submitting}
-            className="w-full rounded-xl bg-dark-blue text-white font-heading font-semibold py-3 hover:opacity-90 transition disabled:opacity-50"
-          >
-            {submitting ? "Saving…" : "Continue"}
-          </button>
+          <AuthButton type="submit" loading={submitting} loadingLabel="Saving…" disabled={submitting}>
+            Continue
+          </AuthButton>
         </div>
       </Form>
-    </AuthShell>
+    </AuthShellV2>
   );
 }
 
@@ -268,31 +252,23 @@ function PasskeyStep({ destination }: { destination: string }) {
   if (!ready) return null;
 
   return (
-    <AuthShell heading="Sign in faster next time" error={error}>
-      <p className="text-muted-foreground mb-6 -mt-2">
+    <AuthShellV2 title="Sign in faster next time" error={error} stepKey="passkey">
+      <p className="mb-6 -mt-2 text-sm text-os-grey">
         Set up a passkey and next time you can sign in with Face ID, Touch ID, or
         your device — no code or password to type.
       </p>
       <div className="flex flex-col gap-2">
-        <button
-          type="button"
-          onClick={() => void setUpPasskey()}
-          disabled={busy}
-          className="w-full rounded-xl bg-dark-blue text-white font-heading font-semibold py-3 hover:opacity-90 transition disabled:opacity-50"
-        >
-          {busy ? "Waiting for passkey…" : "Set up a passkey"}
-        </button>
+        <AuthButton type="button" onClick={() => void setUpPasskey()} loading={busy} loadingLabel="Waiting for passkey…" disabled={busy}>
+          Set up a passkey
+        </AuthButton>
         <Form method="post">
           <input type="hidden" name="intent" value="dismiss-passkey" />
           <input type="hidden" name="next" value={destination} />
-          <button
-            type="submit"
-            className="w-full rounded-xl border border-border bg-card text-dark-blue font-heading font-semibold py-3 text-center hover:border-accent-coral transition"
-          >
+          <AuthButton type="submit" variant="secondary">
             Not now
-          </button>
+          </AuthButton>
         </Form>
       </div>
-    </AuthShell>
+    </AuthShellV2>
   );
 }

@@ -1,7 +1,10 @@
 import { useMemo, useState } from "react";
+import { useSearchParamChoice } from "~/hooks/useSearchParamState";
 import { useFetcher, useRevalidator, useSearchParams } from "react-router";
-import { Plus, X } from "lucide-react";
-import { SegmentedTabButtons } from "~/components/AreaPillNav";
+import { Clock, Plus, Send, X } from "lucide-react";
+import { PageTabRow } from "~/components/os-page";
+import { LoadMore } from "~/components/ui/Pager";
+import { fetchCursorPage, useLoadMore } from "~/hooks/useLoadMore";
 import { Drawer } from "~/components/ui/Drawer";
 import { Toggle } from "~/components/ui/Toggle";
 import { DateField } from "~/components/ui/DateField";
@@ -12,7 +15,7 @@ import { useConfirmSubmit, useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import { useOsChrome } from "~/components/os-chrome";
 import { DocEditor } from "~/components/doc";
-import { Pill } from "~/hiring/components/cycle-setup/SetupCard";
+import { Pill } from "~/components/ui/Pill";
 import { orderGroupsForPicker } from "~/lib/group-kind";
 import { cn } from "~/lib/cn";
 
@@ -33,10 +36,15 @@ export type AnnouncementsData = {
   groups: { id: string; name: string; systemKey: string | null; memberCount: number }[];
   publishedForms: { id: string; name: string }[];
   scheduled: (Base & { lastError: string | null })[];
-  sent: (Base & { completed: number })[];
+  sent: SentItem[];
+  sentNextCursor: string | null;
+  sentTotal: number;
 };
 
-type View = "scheduled" | "sent";
+export type SentItem = Base & { completed: number };
+
+const VIEWS = ["scheduled", "sent"] as const;
+type View = (typeof VIEWS)[number];
 
 const WHEN: Intl.DateTimeFormatOptions = { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" };
 const DAY: Intl.DateTimeFormatOptions = { month: "short", day: "numeric" };
@@ -53,24 +61,29 @@ export function AnnouncementsPage({ data }: { data: AnnouncementsData }) {
   const seedFormId = data.publishedForms.some((f) => f.id === searchParams.get("formId"))
     ? searchParams.get("formId")!
     : "";
-  const [view, setView] = useState<View>("scheduled");
+  const [view, setView] = useSearchParamChoice<View>("view", VIEWS, "scheduled");
   const [composing, setComposing] = useState(Boolean(seedFormId));
-  const visible = view === "scheduled" ? data.scheduled : data.sent;
+  const { items: sent, pager: sentPager } = useLoadMore<SentItem>({
+    items: data.sent,
+    nextCursor: data.sentNextCursor,
+    fetchPage: (cursor) => fetchCursorPage<SentItem>(`/api/announcements/sent?cursor=${encodeURIComponent(cursor)}`),
+    idOf: (a) => a.id,
+    total: data.sentTotal,
+  });
+  const visible = view === "scheduled" ? data.scheduled : sent;
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <SegmentedTabButtons
-          label="Announcement status"
-          items={[
-            { label: "Scheduled", count: data.scheduled.length, active: view === "scheduled", onClick: () => setView("scheduled") },
-            { label: "Sent", count: data.sent.length, active: view === "sent", onClick: () => setView("sent") },
-          ]}
-        />
-        <button type="button" className="os-add-btn" onClick={() => setComposing(true)}>
-          <Plus className="h-4 w-4" strokeWidth={3} /> New announcement
-        </button>
-      </div>
+      <PageTabRow
+        label="Announcement status"
+        tabs={[
+          { label: "Scheduled", icon: Clock, count: data.scheduled.length, active: view === "scheduled", onClick: () => setView("scheduled") },
+          { label: "Sent", icon: Send, count: data.sentTotal, active: view === "sent", onClick: () => setView("sent") },
+        ]}
+        controls={[
+          { key: "new", label: "New announcement", icon: Plus, primary: true, onClick: () => setComposing(true) },
+        ]}
+      />
 
       <p className={os.bodyText}>
         Announcements reach lab members in the app, by email and Slack DM, and land in their Tasks.
@@ -120,6 +133,7 @@ export function AnnouncementsPage({ data }: { data: AnnouncementsData }) {
           <li className="px-6 py-14 text-center text-sm text-os-muted">Nothing {view} yet.</li>
         )}
       </ul>
+      {view === "sent" && <LoadMore {...sentPager} />}
 
       <Composer
         open={composing}
@@ -317,7 +331,7 @@ function Composer({
         </div>
       }
     >
-      <div className={cn(os.formClass, "flex flex-col gap-6")}>
+      <div className={cn(os.formClass, "flex min-h-0 flex-col gap-6 overflow-y-auto px-6 pb-6")}>
         <label className={os.fieldLabel}>
           Title
           <input

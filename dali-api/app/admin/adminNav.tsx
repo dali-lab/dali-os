@@ -2,7 +2,9 @@ import {
   BarChart3,
   Clock,
   Compass,
+  DoorOpen,
   Flag,
+  Gamepad2,
   Inbox,
   LayoutDashboard,
   Mail,
@@ -84,11 +86,12 @@ export const ADMIN_SECTIONS: AdminSection[] = [
     key: "insights",
     label: "Insights",
     path: "/admin/insights",
-    description: "How the site is used, what AI costs, and who changed what.",
+    description: "How the site is used, what AI costs, how the home screen games are played, and who changed what.",
     icon: BarChart3,
     sections: [
       { key: "analytics", label: "Analytics", to: "/admin/insights/analytics", icon: BarChart3, description: "Site usage, pageview trends and errors." },
       { key: "ai-usage", label: "AI usage", to: "/admin/insights/ai-usage", icon: Sparkles, description: "AI requests, tokens and estimated cost per member." },
+      { key: "games", label: "Games", to: "/admin/insights/games", icon: Gamepad2, description: "How members play the home screen tunnel run." },
       { key: "audit-log", label: "Audit log", to: "/admin/insights/audit-log", icon: ScrollText, description: "Every admin action across the site." },
     ],
   }),
@@ -103,6 +106,16 @@ export const ADMIN_SECTIONS: AdminSection[] = [
       { key: "jobs", label: "Jobs", to: "/admin/platform/jobs", icon: Clock, description: "Background job status and controls." },
       { key: "infrastructure", label: "Infrastructure", to: "/admin/platform/infrastructure", icon: Server, flag: "infra-dashboard", description: "The Fly.io and Neon fleet across lab projects." },
       { key: "flags", label: "Feature flags", to: "/admin/platform/flags", icon: Flag, description: "Roll features out to everyone, roles, or named people." },
+    ],
+  }),
+  section({
+    key: "rooms",
+    label: "Rooms",
+    path: "/admin/rooms",
+    description: "Bookable DALI rooms and the iPad displays outside them.",
+    icon: DoorOpen,
+    sections: [
+      { key: "rooms", label: "Rooms", to: "/admin/rooms", icon: DoorOpen, description: "Bookable DALI rooms and the iPad displays outside them." },
     ],
   }),
   section({
@@ -161,7 +174,6 @@ export function adminTrail(active: string, isAdmin: boolean) {
 // data (`isAdmin`, or `viewerIsAdmin` on the pages that name it that way).
 export function adminHandle(active: string) {
   return {
-    roomyBreadcrumb: true,
     breadcrumbTrail: (data: unknown) => {
       const d = data as { isAdmin?: boolean; viewerIsAdmin?: boolean } | null;
       return adminTrail(active, !!d?.isAdmin || !!d?.viewerIsAdmin);

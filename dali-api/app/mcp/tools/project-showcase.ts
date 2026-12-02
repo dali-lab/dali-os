@@ -11,7 +11,7 @@
 // outside the lab, and an agent drafting a showcase card shouldn't be able to
 // ship it in the same breath.
 
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { isCore, isProjectMember } from "~/lib/roles";
 import { resolvePhotoUrl } from "~/lib/photo";
 import { logAuditEvent } from "~/lib/audit";
@@ -20,6 +20,7 @@ import type { ProjectShowcaseStatus } from "~/generated/prisma/client";
 const STATUSES = ["NotStarted", "InProgress", "NeedsReview", "Published", "Archive"] as const;
 
 export class ShowcaseNotFoundError extends Error {
+  status = 404;
   constructor(id: string) {
     super(`Project ${id} not found`);
     this.name = "ShowcaseNotFoundError";
@@ -27,6 +28,7 @@ export class ShowcaseNotFoundError extends Error {
 }
 
 export class ShowcaseForbiddenError extends Error {
+  status = 403;
   constructor(message: string) {
     super(message);
     this.name = "ShowcaseForbiddenError";
@@ -34,28 +36,14 @@ export class ShowcaseForbiddenError extends Error {
 }
 
 export class ShowcaseInvalidError extends Error {
+  status = 400;
   constructor(message: string) {
     super(message);
     this.name = "ShowcaseInvalidError";
   }
 }
 
-// ─── get_project_showcase ────────────────────────────────────────────────────
-
-export const GET_PROJECT_SHOWCASE_TOOL = {
-  name: "get_project_showcase",
-  description:
-    "Read a project's public showcase card — the statement, tags, links and publication status shown on dali.website — plus which page is its public write-up. Returns nulls when the project has no showcase row yet.",
-  inputSchema: {
-    type: "object" as const,
-    properties: {
-      projectId: { type: "string", minLength: 1, description: "Project.id." },
-    },
-    required: ["projectId"],
-    additionalProperties: false,
-  },
-  requiredScope: "mcp:read" as const,
-};
+// ─── showcase ───────────────────────────────────────────────────────────────
 
 export type ShowcaseOut = {
   projectId: string;

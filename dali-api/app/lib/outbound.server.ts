@@ -11,11 +11,12 @@
 // over-cap sends to the next UTC day, and dead-lettering exhausted messages for
 // an operator to inspect in Admin → Communications.
 //
-// See specs/communication-idempotency.md.
+// See specs/archive/communication-idempotency.md.
 
-import { prisma, Prisma } from "~/lib/db";
+import { isUniqueViolation } from "~/lib/prisma-errors";
+import { prisma, Prisma } from "~/lib/db.server";
 import { sendEmail, type EmailAttachment } from "~/lib/gmail";
-import { getSender, noteSenderHealth } from "~/lib/gmail-integration";
+import { getSender, noteSenderHealth } from "~/lib/gmail-integration.server";
 import {
   slackConfigured,
   sendDm,
@@ -23,9 +24,10 @@ import {
   postBlocks,
   uploadFileToThread,
 } from "~/slack/lib/slack-client";
-import { getObjectBytes } from "~/lib/s3";
+import { getObjectBytes } from "~/lib/s3.server";
 import type { KnownBlock } from "@slack/web-api";
 import { getAppEnv } from "~/lib/app-env";
+import { slackSendAllowed } from "~/slack/lib/send-gate";
 import type { EmailSendPurpose } from "~/generated/prisma/client";
 import type { JobContext, JobResult } from "~/jobs/registry";
 
@@ -57,6 +59,8 @@ export type EnqueueOutboundArgs = {
   slackFileKey?: string | null;
   eventType?: string | null;
   createdByUserId?: string | null;
+  // Email only: Reply-To header.
+  replyTo?: string | null;
 };
 
 export type EnqueueResult = { id: string | null; deduped: boolean };
@@ -82,18 +86,6 @@ const DEFAULT_DRAIN: DrainConfig = {
   lockSeconds: 120,
 };
 
-// Slack is prod-only: the staging DB is a prod snapshot, so real Slack ids live
-// there and a staging send would reach real people. Mirrors notify.server.ts.
-function slackAllowed(): boolean {
-  return getAppEnv() === "prod" || process.env.NOTIFY_SLACK_DM_OVERRIDE === "1";
-}
-
-function isUniqueViolation(err: unknown): boolean {
-  // Duck-type on the Prisma error code rather than instanceof — robust whether
-  // Prisma is the real namespace or a test mock, and avoids a value-import of
-  // the generated client.
-  return typeof err === "object" && err !== null && (err as { code?: unknown }).code === "P2002";
-}
 
 type StoredAttachment = { filename: string; mimeType: string; contentBase64: string };
 
@@ -154,6 +146,7 @@ export async function enqueueOutbound(
         slackFileKey: args.slackFileKey ?? null,
         eventType: args.eventType ?? null,
         createdByUserId: args.createdByUserId ?? null,
+        replyTo: args.replyTo ?? null,
       },
       select: { id: true },
     });
@@ -293,6 +286,7 @@ async function sendOne(
     slackBlocks: Prisma.JsonValue | null;
     slackFileKey: string | null;
     slackTs: string | null;
+    replyTo?: string | null;
   },
   saveSlackTs: (ts: string) => Promise<unknown>,
 ): Promise<SendOutcome> {
@@ -320,6 +314,7 @@ async function sendOne(
         text: row.bodyText ?? undefined,
         ics: row.ics ?? undefined,
         attachments: decodeAttachments(row.attachments),
+        replyTo: row.replyTo ?? undefined,
       });
     } catch (err) {
       await noteSenderHealth(sender.id, err instanceof Error ? err.message : String(err));
@@ -333,7 +328,7 @@ async function sendOne(
   if (row.channel === "slack_dm" || row.channel === "slack_channel") {
     // Defense-in-depth: never reach real Slack ids from dev/staging even if a
     // producer enqueued one. Cancel rather than retry forever.
-    if (!slackConfigured() || !slackAllowed()) {
+    if (!slackConfigured() || !slackSendAllowed()) {
       return { cancel: true, reason: `slack not allowed in ${getAppEnv()}` };
     }
     const text = row.slackText ?? row.bodyText ?? row.subject ?? "";
