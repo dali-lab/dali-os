@@ -101,10 +101,7 @@ export async function loadHomeProjects(orgIds: string[], now = new Date()): Prom
   const rows = await prisma.project.findMany({
     where: {
       partners: { some: { partnerOrgId: { in: orgIds } } },
-      OR: [
-        { status: { not: "Archived" } },
-        { partners: { some: { partnerOrgId: { in: orgIds }, endedAt: { not: null } } } },
-      ],
+      status: { not: "Archived" },
     },
     orderBy: { name: "asc" },
     select: {

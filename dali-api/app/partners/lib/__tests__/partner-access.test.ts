@@ -57,10 +57,19 @@ describe("partnerHasProjectAccess", () => {
     const arg = mockPrisma.projectPartner.findFirst.mock.calls[0][0];
     expect(arg.where.projectId).toBe("proj1");
     expect(arg.where.partnerOrgId).toEqual({ in: ["org1"] });
-    // Archived projects never grant access.
     expect(arg.where.project).toEqual({ status: { not: "Archived" } });
-    // Active-window predicate is part of the query.
-    expect(arg.where.AND).toHaveLength(2);
+    expect(arg.where.OR).toEqual([{ startedAt: null }, { startedAt: { lte: expect.any(Date) } }]);
+  });
+
+  it("keeps access after the partnership ends", async () => {
+    mockPrisma.partnerContact.findUnique.mockResolvedValue({
+      memberships: [{ orgId: "org1" }],
+    });
+    mockPrisma.projectPartner.findFirst.mockResolvedValue({ id: "pp1" });
+    await partnerHasProjectAccess("user1", "proj1");
+
+    const arg = mockPrisma.projectPartner.findFirst.mock.calls[0][0];
+    expect(JSON.stringify(arg.where)).not.toContain("endedAt");
   });
 
   it("rejects partners whose org has no active link", async () => {

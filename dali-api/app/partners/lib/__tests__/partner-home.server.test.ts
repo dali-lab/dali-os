@@ -120,15 +120,12 @@ describe("loadHomeProjects", () => {
     expect(db.project.findMany).not.toHaveBeenCalled();
   });
 
-  it("scopes to the viewer's orgs and keeps archived projects only once the partnership has ended", async () => {
+  it("scopes to the viewer's orgs and leaves out archived projects", async () => {
     db.project.findMany.mockResolvedValue([]);
     await loadHomeProjects(["o1"], now);
     expect(db.project.findMany.mock.calls[0][0].where).toEqual({
       partners: { some: { partnerOrgId: { in: ["o1"] } } },
-      OR: [
-        { status: { not: "Archived" } },
-        { partners: { some: { partnerOrgId: { in: ["o1"] }, endedAt: { not: null } } } },
-      ],
+      status: { not: "Archived" },
     });
   });
 
