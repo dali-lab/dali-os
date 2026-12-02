@@ -79,6 +79,7 @@ import { mentorshipPairWhere } from "~/mentorship/lib/visibility";
 import { loadProfilePage } from "../profile-page.server";
 
 const request = new Request("http://localhost/members/u2");
+const ACTIVE = { membershipStatus: "Active", adminMembership: null };
 const MEMBER = {
   id: "u2",
   firstName: "Ada",
@@ -113,7 +114,7 @@ beforeEach(() => {
   prisma.technigalaAssignment.findMany.mockResolvedValue([]);
   prisma.mentorshipPair.findMany.mockResolvedValue([]);
   prisma.mentorNote.count.mockResolvedValue(0);
-  prisma.dALIMember.findUnique.mockResolvedValue({ onboardedAt: null });
+  prisma.dALIMember.findUnique.mockResolvedValue({ onboardedAt: null, user: ACTIVE });
   prisma.onboardingProfileFormBinding.findFirst.mockResolvedValue({
     form: { id: "f-profile", name: "Welcome", published: true, publicToken: "form-token", _count: { versions: 1 } },
   });
@@ -134,6 +135,16 @@ describe("loadProfilePage", () => {
     expect(err).toBeInstanceOf(Response);
     expect(err.status).toBe(302);
     expect(err.headers.get("Location")).toBe("/forms/fill/form-token");
+  });
+
+  it.each([
+    ["an alum", { membershipStatus: "Alumni", adminMembership: null }],
+    ["staff", { membershipStatus: "Active", adminMembership: { isStaff: true } }],
+  ])("does not send %s to the onboarding form from their own profile", async (_who, user) => {
+    prisma.dALIMember.findUnique.mockResolvedValue({ onboardedAt: null, user });
+    prisma.user.findUnique.mockResolvedValue({ ...MEMBER, id: "u1" });
+    await expect(run("u1")).resolves.toBeDefined();
+    expect(prisma.formSubmission.count).not.toHaveBeenCalled();
   });
 
   it("does not redirect when the onboarding form was already submitted", async () => {
@@ -198,7 +209,7 @@ describe("loadProfilePage", () => {
 
   it("never shows the mentorship panel on the viewer's own profile", async () => {
     prisma.user.findUnique.mockResolvedValue({ ...MEMBER, id: "u1" });
-    prisma.dALIMember.findUnique.mockResolvedValue({ onboardedAt: new Date() });
+    prisma.dALIMember.findUnique.mockResolvedValue({ onboardedAt: new Date(), user: ACTIVE });
     vi.mocked(isCore).mockResolvedValue(true);
     const data = await run("u1");
     expect(data.mentorshipPanel).toBeNull();
@@ -248,7 +259,7 @@ describe("loadProfilePage private data", () => {
 
   it("shows the viewer's 'shared with me' inbox only on their own profile", async () => {
     prisma.user.findUnique.mockResolvedValue({ ...MEMBER, id: "u1" });
-    prisma.dALIMember.findUnique.mockResolvedValue({ onboardedAt: new Date() });
+    prisma.dALIMember.findUnique.mockResolvedValue({ onboardedAt: new Date(), user: ACTIVE });
     await run("u1");
     expect(listSharedWithMe).toHaveBeenCalledWith("u1");
   });
@@ -256,7 +267,7 @@ describe("loadProfilePage private data", () => {
   it("hides every note and the inbox while an admin is impersonating", async () => {
     vi.mocked(isImpersonating).mockReturnValue(true);
     prisma.user.findUnique.mockResolvedValue({ ...MEMBER, id: "u1" });
-    prisma.dALIMember.findUnique.mockResolvedValue({ onboardedAt: new Date() });
+    prisma.dALIMember.findUnique.mockResolvedValue({ onboardedAt: new Date(), user: ACTIVE });
     vi.mocked(listProfileNotes).mockResolvedValue([{ id: "private" }] as never);
     const data = await run("u1");
     expect(data.notes).toEqual([]);
@@ -278,7 +289,7 @@ describe("loadProfilePage private data", () => {
     expect(core.canRevokeWalletPass).toBe(true);
 
     prisma.user.findUnique.mockResolvedValue({ ...MEMBER, id: "u1" });
-    prisma.dALIMember.findUnique.mockResolvedValue({ onboardedAt: new Date() });
+    prisma.dALIMember.findUnique.mockResolvedValue({ onboardedAt: new Date(), user: ACTIVE });
     vi.mocked(isCore).mockResolvedValue(false);
     const self = await run("u1");
     expect(self.wallet).toEqual({ apple: true, google: false });
