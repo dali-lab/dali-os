@@ -414,6 +414,7 @@ export async function notify(args: {
       secondaryLink: secondaryLink && { ...secondaryLink, href: absoluteLink(secondaryLink.href) ?? secondaryLink.href },
       titleInBody: !(isAnnouncement && (bodyHtml || m.body)),
       settingsPath: notificationSettingsPath(r.audience),
+      blocksSeed: args.eventType,
     });
     const enq = await enqueueOutbound({
       channel: "email",

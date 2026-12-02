@@ -1,8 +1,9 @@
 import { bodyToHtml, sanitizeRichEmailHtml, htmlToPlainText } from "~/lib/email";
 
-import { escapeAttr } from "~/email/lib/layout";
+import { escapeAttr } from "~/email/lib/escape";
 import {
   DEFAULT_SETTINGS_PATH,
+  footerText,
   MEMBER_COLORS as C,
   MEMBER_FONT,
   primaryButton,
@@ -28,6 +29,7 @@ export type MemberEmailArgs = {
   // Callers whose body already stands on its own (announcements) leave the headline out.
   titleInBody?: boolean;
   settingsPath?: string;
+  blocksSeed?: string;
   baseUrl: string;
 };
 
@@ -85,6 +87,7 @@ export function renderMemberEmailDocument(args: MemberEmailArgs): {
     preheader: plainPreheader(body),
     baseUrl: args.baseUrl,
     settingsPath: args.settingsPath,
+    blocksSeed: args.blocksSeed,
   });
 
   return { html, text: buildText(args, body, label) };
@@ -108,6 +111,6 @@ function buildText(args: MemberEmailArgs, body: string, label: string): string {
   }
   if (args.link) parts.push(`${label}: ${args.link}`);
   if (args.secondaryLink) parts.push(`${args.secondaryLink.label}: ${args.secondaryLink.href}`);
-  parts.push(`DALI OS · ${args.baseUrl}${args.settingsPath ?? DEFAULT_SETTINGS_PATH}`);
+  parts.push(footerText(`${args.baseUrl}${args.settingsPath ?? DEFAULT_SETTINGS_PATH}`));
   return parts.join("\n\n");
 }

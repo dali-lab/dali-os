@@ -36,7 +36,8 @@ const ctx: BookingMailContext & { slug: string } = {
   hostEmail: "ada@dali.example.edu",
   hostTimezone: "America/New_York",
   hostPath: "ada",
-  where: "https://meet.google.com/abc",
+  where: "Google Meet",
+  joinUrl: "https://meet.google.com/abc",
   slug: "general",
 };
 const TOKEN = "SECRET-manage-token-value";
@@ -76,8 +77,17 @@ describe("guest emails", () => {
   });
 
   it("falls back to a note about the invite when there is no place", async () => {
-    await sendGuestEmail({ kind: "guest.confirmed", ctx: { ...ctx, where: null }, manageToken: TOKEN });
-    expect(vi.mocked(renderEmailTemplate).mock.calls[0][1].meetingUrl).toContain("Google Calendar invite");
+    await sendGuestEmail({ kind: "guest.confirmed", ctx: { ...ctx, where: null, joinUrl: null }, manageToken: TOKEN });
+    const vars = vi.mocked(renderEmailTemplate).mock.calls[0][1];
+    expect(vars.location).toContain("Google Calendar invite");
+    expect(vars.meetingUrl).toBe("");
+  });
+
+  it("passes the place as the location and the Meet link as the join button", async () => {
+    await sendGuestEmail({ kind: "guest.confirmed", ctx, manageToken: TOKEN });
+    const vars = vi.mocked(renderEmailTemplate).mock.calls[0][1];
+    expect(vars.location).toBe("Google Meet");
+    expect(vars.meetingUrl).toBe("https://meet.google.com/abc");
   });
 
   it("keys a reschedule by revision so every move sends, and a retry does not double send", async () => {

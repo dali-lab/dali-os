@@ -73,7 +73,7 @@ beforeEach(() => {
 describe("sendSignatureReceipt", () => {
   it("emails the signer a transactional receipt with the PDF attached, then drains it", async () => {
     await sendSignatureReceipt(receiptArgs());
-    expect(h.renderFramedEmail.mock.calls[0][1]).toEqual({ footer: "transactional" });
+    expect(h.renderFramedEmail.mock.calls[0][1]).toEqual({ footer: "transactional", blocksSeed: "signing.receipt" });
     expect(h.enqueueOutbound).toHaveBeenCalledWith(
       expect.objectContaining({
         channel: "email",

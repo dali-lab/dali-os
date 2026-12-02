@@ -70,7 +70,8 @@ describe("otpEmail labels each purpose", () => {
     it(`describes ${purpose} as a ${phrase}`, () => {
       const mail = otpEmail({ otp: "123456", purpose });
       expect(mail.subject.toLowerCase()).toContain(phrase);
-      expect(mail.bodyHtml.toLowerCase()).toContain(phrase);
+      expect(mail.headline?.toLowerCase()).toContain(phrase);
+      expect(mail.text.toLowerCase()).toContain(phrase);
     });
   }
 
@@ -89,7 +90,7 @@ describe("otpEmail labels each purpose", () => {
 describe("codes sit in their own section", () => {
   it("boxes the code in a dark-mode-aware cell", () => {
     const html = codeBlock("424242");
-    expect(html).toMatch(/<td class="dali-code"[^>]*>424242<\/td>/);
+    expect(html).toMatch(/<td class="mf-tint mf-fg"[^>]*>424242<\/td>/);
     expect(html).toContain('bgcolor="#f3f6f9"');
   });
 
