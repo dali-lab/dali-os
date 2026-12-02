@@ -34,7 +34,9 @@ import {
   photoCount,
   type FeedView,
 } from "~/community/lib/gallery";
+import { NoSearchMatches, SearchCount } from "~/community/components/GallerySearchResults";
 import { EmptyState } from "~/components/ui/EmptyState";
+import { isTextEmbedConfigured } from "~/lib/gallery-embed.server";
 import { useOsChrome } from "~/components/os-chrome";
 
 export const meta: Route.MetaFunction = () => [{ title: "Gallery · DALI OS" }];
@@ -87,12 +89,15 @@ export async function loader({ request }: Route.LoaderArgs) {
     view,
     album,
     yearAgo,
+    contentSearch: isTextEmbedConfigured(),
     albums: null,
     albumsNextCursor: null,
   };
 }
 
 const EMPTY_FEED = {
+  total: null as number | null,
+  contentSearch: false,
   posts: [] as GalleryTileData[],
   tiles: [] as FeedTile[],
   nextCursor: null as string | null,
@@ -198,6 +203,7 @@ export default function CommunityGallery() {
               </span>
             </p>
           )}
+          {query.q && data.total !== null && tiles.length > 0 && <SearchCount total={data.total} />}
         </div>
 
         {view === "albums" ? (
@@ -221,7 +227,7 @@ export default function CommunityGallery() {
                   {query.q ? `No photos in this album match "${query.q}".` : "No photos in this album yet."}
                 </EmptyState>
               ) : (
-                <EmptyFeed mine={query.mine} q={query.q} onPost={() => setComposing(true)} />
+                <EmptyFeed mine={query.mine} q={query.q} contentSearch={data.contentSearch} onPost={() => setComposing(true)} />
               )
             ) : (
               <GalleryMasonry posts={tiles} hideBylines={person !== null} hideAlbum={album !== null} />
@@ -341,10 +347,18 @@ function FeedEnd({ firstPostAt, onPost }: { firstPostAt: string | null; onPost: 
   );
 }
 
-function EmptyFeed({ mine, q, onPost }: { mine: boolean; q: string; onPost: () => void }) {
-  if (q) {
-    return <EmptyState className="py-16">No posts match "{q}".</EmptyState>;
-  }
+function EmptyFeed({
+  mine,
+  q,
+  contentSearch,
+  onPost,
+}: {
+  mine: boolean;
+  q: string;
+  contentSearch: boolean;
+  onPost: () => void;
+}) {
+  if (q) return <NoSearchMatches q={q} contentSearch={contentSearch} />;
   return (
     <EmptyState
       className="py-16"

@@ -28,6 +28,7 @@ const gallery = vi.hoisted(() => ({
   ),
   loadGalleryPage: vi.fn(),
   loadGalleryPost: vi.fn(),
+  loadSimilarPosts: vi.fn(),
   galleryDownloadUrl: vi.fn(async () => "https://s3.test/original"),
   visibleTo: vi.fn(() => ({ visible: true })),
 }));
@@ -42,6 +43,7 @@ vi.mock("~/community/lib/gallery-albums.server", () => albums);
 
 import {
   CREATE_GALLERY_UPLOAD_DEF,
+  FIND_SIMILAR_GALLERY_POSTS_DEF,
   GET_GALLERY_POST_DEF,
   LIST_GALLERY_ALBUMS_DEF,
   LIST_GALLERY_POSTS_DEF,
@@ -49,6 +51,7 @@ import {
   MANAGE_GALLERY_POST_DEF,
   MODERATE_GALLERY_POST_DEF,
   runCreateGalleryUpload,
+  runFindSimilarGalleryPosts,
   runGetGalleryPost,
   runListGalleryAlbums,
   runListGalleryPosts,
@@ -108,6 +111,7 @@ describe("registration", () => {
   it("lists all five tools with read for reads and write for writes", () => {
     expect(COMMUNITY_TOOLS.map((t) => t.def.name)).toEqual([
       "list_gallery_posts",
+      "find_similar_gallery_posts",
       "list_gallery_albums",
       "manage_gallery_album",
       "get_gallery_post",
@@ -136,6 +140,39 @@ describe("access", () => {
     roles.getUserRoles.mockResolvedValue({ isCore: true });
     await runModerateGalleryPost(ctx, { action: "hide", postId: "p1" });
     expect(gallery.applyGalleryIntent.mock.calls[0][1]).toEqual({ ...viewer, core: true });
+  });
+});
+
+describe("find_similar_gallery_posts", () => {
+  it("is read-only", () => {
+    expect(FIND_SIMILAR_GALLERY_POSTS_DEF.requiredScope).toBe("mcp:read");
+    expect(toolAnnotations(FIND_SIMILAR_GALLERY_POSTS_DEF)).toEqual({ readOnlyHint: true });
+  });
+
+  it("shapes the strip and similar posts like list_gallery_posts", async () => {
+    gallery.loadSimilarPosts.mockResolvedValue({
+      matched: true,
+      strip: { kind: "album", albumId: "al1", title: "Technigala 26F", count: 3, date: null, posts: [tile] },
+      similar: [tile],
+    });
+    const out = await runFindSimilarGalleryPosts(ctx, { postId: "p9" });
+    expect(gallery.loadSimilarPosts).toHaveBeenCalledWith(viewer, "p9");
+    expect(out.matched).toBe(true);
+    expect(out.strip).toMatchObject({ kind: "album", albumId: "al1", title: "Technigala 26F" });
+    expect(out.strip?.posts[0].id).toBe("p1");
+    expect(out.posts[0]).not.toHaveProperty("imageKey");
+    expect(out.posts[0].id).toBe("p1");
+  });
+
+  it("reports a missing or hidden post as not found", async () => {
+    gallery.loadSimilarPosts.mockResolvedValue(null);
+    await expect(runFindSimilarGalleryPosts(ctx, { postId: "nope" })).rejects.toMatchObject({ status: 404 });
+  });
+
+  it("refuses people who aren't members or alumni", async () => {
+    roles.isLabMemberOrAlum.mockResolvedValue(false);
+    await expect(runFindSimilarGalleryPosts(ctx, { postId: "p1" })).rejects.toMatchObject({ status: 403 });
+    expect(gallery.loadSimilarPosts).not.toHaveBeenCalled();
   });
 });
 

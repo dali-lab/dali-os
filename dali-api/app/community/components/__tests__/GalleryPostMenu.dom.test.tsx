@@ -21,6 +21,7 @@ vi.mock("~/components/ui/floating", () => {
       {children}
     </button>
   );
+  Menu.LinkItem = ({ children, to }: { children: React.ReactNode; to: string }) => <a href={to}>{children}</a>;
   return { Menu };
 });
 vi.mock("../AlbumCombobox", () => ({
@@ -116,5 +117,22 @@ describe("GalleryPostMenu remove from album", () => {
     expect(button("Move to album")).toBeUndefined();
     render({ mine: true, canRemoveFromAlbum: true });
     expect(button("Move to album")).toBeDefined();
+  });
+});
+
+describe("GalleryPostMenu more like this", () => {
+  const base = { id: "p1", mine: false, hidden: false, canModerate: false };
+  const link = () => [...container.querySelectorAll("a")].find((a) => a.textContent === "More like this");
+
+  it("links a tile to the post page's similar section, ahead of Copy link", () => {
+    act(() => root.render(<GalleryPostMenu post={base} similar />));
+    expect(link()?.getAttribute("href")).toBe("/community/gallery/p1#similar");
+    const labels = [...container.querySelectorAll("a, button")].map((el) => el.textContent?.trim());
+    expect(labels.indexOf("More like this")).toBeLessThan(labels.indexOf("Copy link"));
+  });
+
+  it("leaves it off the post page's own menu", () => {
+    act(() => root.render(<GalleryPostMenu post={base} />));
+    expect(link()).toBeUndefined();
   });
 });

@@ -16,6 +16,7 @@ import {
   galleryDownloadUrl,
   loadGalleryPage,
   loadGalleryPost,
+  loadSimilarPosts,
   visibleTo,
   type GalleryTileData,
   type GalleryViewer,
@@ -49,7 +50,7 @@ const DEFAULT_COLOR = "#808080";
 export const LIST_GALLERY_POSTS_DEF = {
   name: "list_gallery_posts",
   description:
-    "Page through the Community gallery feed as the web feed shows it, most recently taken first (takenAt, else when posted): 40 posts a page with a nextCursor for the next one. Filter to your own posts (show 'mine'), to one person's (byUserId), or by words in the caption or the poster's name (query). imageUrl is the feed-sized copy; use get_gallery_post for the full-size image, the original and comments.",
+    "Page through the Community gallery feed as the web feed shows it, most recently taken first (takenAt, else when posted): 40 posts a page with a nextCursor for the next one. Filter to your own posts (show 'mine'), to one person's (byUserId), or by words in the caption or the poster's name, or by what is in the photo (query, when search by content is on). imageUrl is the feed-sized copy; use get_gallery_post for the full-size image, the original and comments.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -58,6 +59,19 @@ export const LIST_GALLERY_POSTS_DEF = {
       query: { type: "string", maxLength: 100 },
       cursor: { type: "string", minLength: 1, description: "nextCursor from the previous page." },
     },
+    additionalProperties: false,
+  },
+  requiredScope: "mcp:read" as const,
+};
+
+export const FIND_SIMILAR_GALLERY_POSTS_DEF = {
+  name: "find_similar_gallery_posts",
+  description:
+    "Photos that look like one Community gallery post, as the post page's \"More like this\" shows them, plus the strip of other photos from its album or upload set. Returns up to 40 similar posts; before the photo has been processed they are the newest posts instead (matched is false). imageUrl is the feed-sized copy.",
+  inputSchema: {
+    type: "object" as const,
+    properties: { postId: { type: "string", minLength: 1 } },
+    required: ["postId"],
     additionalProperties: false,
   },
   requiredScope: "mcp:read" as const,
@@ -253,6 +267,23 @@ export async function runListGalleryPosts(
     cursor: args.cursor ?? null,
   });
   return { posts: page.posts.map(tile), nextCursor: page.nextCursor };
+}
+
+export async function runFindSimilarGalleryPosts(ctx: McpCtx, args: { postId: string }) {
+  const viewer = await galleryViewerFor(ctx);
+  const result = await loadSimilarPosts(viewer, args.postId);
+  if (!result) throw new McpNotFoundError("Post not found");
+  return {
+    matched: result.matched,
+    strip: result.strip
+      ? {
+          kind: result.strip.kind,
+          ...(result.strip.kind === "album" ? { albumId: result.strip.albumId, title: result.strip.title } : {}),
+          posts: result.strip.posts.map(tile),
+        }
+      : null,
+    posts: result.similar.map(tile),
+  };
 }
 
 export async function runListGalleryAlbums(ctx: McpCtx, args: { cursor?: string }) {

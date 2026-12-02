@@ -54,7 +54,7 @@ jobs:
       DIRECT_URL: postgresql://dali:dali@localhost:5432/dali_integration
     services:
       postgres:
-        image: postgres:16-alpine
+        image: pgvector/pgvector:pg16
         env:
           POSTGRES_USER: dali
           POSTGRES_PASSWORD: dali
@@ -93,7 +93,7 @@ jobs:
       API_BASE_URL: http://localhost:3001
     services:
       postgres:
-        image: postgres:16-alpine
+        image: pgvector/pgvector:pg16
         env:
           POSTGRES_USER: dali
           POSTGRES_PASSWORD: dali
