@@ -1831,6 +1831,11 @@ model GalleryPost {
   // takenAt, else createdAt: what the feed sorts on.
   feedAt     DateTime  @default(now())
   albumId    String?
+  // Image embedding for similar photos and search by content. Written by the
+  // gallery-embed job, never by the upload path.
+  embedding      Unsupported("vector(768)")?
+  // Which model wrote `embedding`, so a model change re-embeds instead of mixing spaces.
+  embeddingModel String?
 
   author    User              @relation("GalleryPostAuthor", fields: [authorId], references: [id], onDelete: Cascade)
   album     GalleryAlbum?     @relation("GalleryAlbumPosts", fields: [albumId], references: [id], onDelete: SetNull)
