@@ -1,4 +1,4 @@
-import type { Route } from "./+types/api.cycles.$cycleId.confidentiality.sign";
+import type { Route } from "./+types/api.hiring.cycles.$cycleId.confidentiality.sign";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { logAuditEvent } from "~/lib/audit";

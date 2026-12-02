@@ -1,6 +1,6 @@
 import { Form, Link, redirect, useLoaderData } from "react-router";
 import { ShieldCheck, AlertTriangle } from "lucide-react";
-import type { Route } from "./+types/cycles.$cycleId.confidentiality";
+import type { Route } from "./+types/hiring.cycles.$cycleId.confidentiality";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
