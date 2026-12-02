@@ -41,7 +41,8 @@ function app(over: Partial<HomeApplication> = {}): HomeApplication {
     submittedBy: "Ada Lovelace",
     termCodes: [],
     nextMeetingAt: null,
-    isOwn: true,
+    isSigner: true,
+    signerName: "Ada Lovelace",
     hasContract: false,
     ...over,
   };
@@ -62,9 +63,12 @@ describe("listVisibleApplications", () => {
         sowState: "Draft",
         createdAt: new Date("2026-10-01T12:00:00Z"),
         resultingProjectId: null,
-        applicantContactId: "c2",
         contractBindingId: "b1",
-        applicantContact: { name: "Sam Second" },
+        applicantContact: { id: "c2", name: "Sam Second", email: "sam@example.edu", userId: "u2" },
+        partnerOrg: {
+          primaryContactId: "m1",
+          memberships: [{ id: "m1", contact: { id: "c1", name: "Ada Lovelace", email: "ada@example.edu", userId: "u1" } }],
+        },
         targetTerms: [
           { term: { code: "27S", sortKey: 20272 } },
           { term: { code: "27W", sortKey: 20271 } },
@@ -93,10 +97,27 @@ describe("listVisibleApplications", () => {
         submittedBy: "Sam Second",
         termCodes: ["27W", "27S"],
         nextMeetingAt: "2026-10-25T18:00:00.000Z",
-        isOwn: false,
+        isSigner: true,
+        signerName: "Ada Lovelace",
         hasContract: true,
       },
     ]);
+  });
+
+  it("makes the applicant the signer when the org has no active primary contact", async () => {
+    const base = {
+      id: "a1", title: "Atlas", iconEmoji: null, stage: "New", sowState: "Draft",
+      createdAt: new Date("2026-10-01T12:00:00Z"), resultingProjectId: null, contractBindingId: "b1",
+      applicantContact: { id: "c2", name: "Sam Second", email: "sam@example.edu", userId: "u2" },
+      targetTerms: [], meetings: [],
+    };
+    db.partnerApplication.findMany.mockResolvedValue([
+      { ...base, partnerOrg: { primaryContactId: "m1", memberships: [] } },
+    ]);
+    const [row] = await listVisibleApplications({ contactId: "c2", orgIds: ["o1"] }, now);
+    expect(row).toMatchObject({ isSigner: true, signerName: "Sam Second" });
+    const [other] = await listVisibleApplications({ contactId: "c1", orgIds: ["o1"] }, now);
+    expect(other).toMatchObject({ isSigner: false, signerName: "Sam Second" });
   });
 
   it("limits a pitcher with no org to their own applications", async () => {
@@ -242,9 +263,9 @@ describe("waitingOnApplications", () => {
     ]);
   });
 
-  it("leaves a teammate's contract off the list, since only its applicant can sign it", async () => {
+  it("leaves a teammate's contract off the list, since only the signer can sign it", async () => {
     vi.mocked(partnerContractStatus).mockResolvedValue({ state: "Sent", bindingId: "b1", signedAt: null });
-    expect(await waitingOnApplications([app({ hasContract: true, isOwn: false })])).toEqual([]);
+    expect(await waitingOnApplications([app({ hasContract: true, isSigner: false })])).toEqual([]);
     expect(partnerContractStatus).not.toHaveBeenCalled();
   });
 
@@ -304,15 +325,15 @@ describe("listPartnerAgreements", () => {
     ]);
   });
 
-  it("links a sent contract to the signing page for its applicant only", async () => {
+  it("links a sent contract to the signing page for its signer only", async () => {
     vi.mocked(partnerContractStatus).mockResolvedValue({ state: "Sent", bindingId: "b1", signedAt: null });
     const rows = await listPartnerAgreements([
       app({ id: "mine", hasContract: true }),
-      app({ id: "theirs", hasContract: true, isOwn: false, submittedBy: "Sam Second" }),
+      app({ id: "theirs", hasContract: true, isSigner: false, signerName: "Pat Primary", submittedBy: "Sam Second" }),
     ]);
     expect(rows.map((r) => [r.statusLabel, r.href])).toEqual([
       ["Ready to sign", "/partner/applications/mine/sign-contract"],
-      ["Waiting for Sam Second to sign", null],
+      ["Waiting for Pat Primary to sign", null],
     ]);
   });
 

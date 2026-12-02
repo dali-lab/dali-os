@@ -12,7 +12,7 @@ The partner portal is where an organization works with the DALI Lab after pitchi
 [Home](/partner) opens with a **Waiting on you** section whenever something needs a partner's action. It lists one row for each of these:
 
 - A statement of work that was shared for review, or one that changed after it was approved.
-- A contract that is ready to sign. Only the person who submitted the application can sign it, so teammates do not see it here.
+- A contract that is ready to sign. Only the organization's primary contact can sign it, or the person who pitched the project when the organization has no primary contact. Teammates see who it is waiting on under Documents.
 - A project survey that was sent when a project ended and has not been answered.
 
 Each row has a link on the right that goes straight to the page where the action happens. The section disappears when nothing is waiting.
@@ -35,7 +35,7 @@ Approval does not lock the document. If anyone edits the statement of work after
 
 ## Contract
 
-When the DALI team sends the contract, it appears under **Waiting on you** and on [Documents](/partner/documents). The person who submitted the application opens it, reviews it and signs it. A signed contract stays on Documents with a PDF link.
+When the DALI team sends the contract, it appears under **Waiting on you** and on [Documents](/partner/documents). The signer opens it, reviews it and signs it. The primary contact is set in [Settings](/partner/settings) under teammates. A signed contract stays on Documents with a PDF link.
 
 ## Meetings
 

@@ -17,6 +17,7 @@ import {
   listPartnerMeetingRequests,
 } from "~/partners/lib/partner-meetings.server";
 import { partnerContractStatus } from "~/partners/lib/partner-contract.server";
+import { CONTRACT_SIGNER_SELECT, pickContractSigner } from "~/partners/lib/partner-contract";
 import { listPartnerVisibleEmails } from "~/partners/lib/partner-emails.server";
 import { partnerApplicationScope } from "~/partners/lib/partner-application-view.server";
 import {
@@ -66,7 +67,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       createdAt: true,
       resultingProjectId: true,
       sowState: true,
-      applicantContact: { select: { name: true } },
+      ...CONTRACT_SIGNER_SELECT,
       pi: { select: { firstName: true, lastName: true, daliEmail: true, photoUrl: true } },
       targetTerms: { orderBy: { term: { sortKey: "asc" } }, select: { term: { select: { code: true } } } },
       domains: { select: { expectedMembers: true, domain: { select: { displayName: true } } } },
@@ -92,7 +93,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     hasSow ? loadSowEditorSession(request, auth.user) : Promise.resolve(null),
   ]);
 
-  const { formSubmission: _f, pi, applicantContact, ...applicationOut } = application;
+  const { formSubmission: _f, pi, applicantContact, partnerOrg, ...applicationOut } = application;
+  const signer = pickContractSigner({ applicantContact, partnerOrg });
   const daliContact = pi
     ? { name: fullName(pi), email: pi.daliEmail, photoUrl: await resolvePhotoUrl(pi.photoUrl) }
     : null;
@@ -101,6 +103,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     application: { ...applicationOut, submittedBy: applicantContact?.name ?? null },
     daliContact,
     contractStatus,
+    isContractSigner: signer?.contactId === ctx.contact.id,
+    contractSignerName: signer?.name ?? null,
     formAnswers,
     canEditDetails: PARTNER_EDITABLE_STAGES.includes(application.stage),
     canRequestMeeting:
@@ -175,6 +179,8 @@ export default function PartnerApplicationDetail({ actionData }: Route.Component
     application,
     daliContact,
     contractStatus,
+    isContractSigner,
+    contractSignerName,
     formAnswers,
     canEditDetails,
     canRequestMeeting,
@@ -310,7 +316,12 @@ export default function PartnerApplicationDetail({ actionData }: Route.Component
           {contractStatus.state !== "NotSent" && (
             <section className="rounded-os-card bg-os-card p-5">
               <h2 className="mb-3 font-heading text-[19px] font-semibold text-foreground">Contract</h2>
-              {contractStatus.state === "Sent" && (
+              {contractStatus.state === "Sent" && !isContractSigner && (
+                <p className="text-sm text-os-grey">
+                  Waiting for {contractSignerName ?? "the primary contact"} to sign
+                </p>
+              )}
+              {contractStatus.state === "Sent" && isContractSigner && (
                 <Link
                   to={`/partner/applications/${application.id}/sign-contract`}
                   className="inline-flex items-center gap-1.5 text-sm font-medium text-os-accent hover:underline"

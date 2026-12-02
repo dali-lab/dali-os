@@ -6745,7 +6745,7 @@ model PartnerOrg {
   tags                String[]        @default([])
   notes               String?
   // The partner agreed to be named on the public showcase.
-  showcaseConsent     Boolean         @default(false)
+  showcaseConsent     Boolean         @default(true)
   // Loose ref to PartnerContact.id: who introduced this org.
   referredByContactId String?
 

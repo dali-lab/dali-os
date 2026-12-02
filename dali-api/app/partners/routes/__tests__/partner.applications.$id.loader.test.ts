@@ -102,6 +102,29 @@ describe("partner application loader", () => {
     expect(data.application.submittedBy).toBe("Pat Example");
   });
 
+  it("flags the viewer as the contract signer when they are the applicant", async () => {
+    db.partnerApplication.findFirst.mockResolvedValue({
+      ...APP,
+      applicantContact: { id: "c1", name: "Pat Example", email: "pat@example.edu", userId: "u1" },
+      partnerOrg: null,
+    });
+    const data = await run();
+    expect(data).toMatchObject({ isContractSigner: true, contractSignerName: "Pat Example" });
+    expect(data.application).not.toHaveProperty("partnerOrg");
+  });
+
+  it("names the org's primary contact as the signer for a teammate", async () => {
+    db.partnerApplication.findFirst.mockResolvedValue({
+      ...APP,
+      applicantContact: { id: "c1", name: "Pat Example", email: "pat@example.edu", userId: "u1" },
+      partnerOrg: {
+        primaryContactId: "m2",
+        memberships: [{ id: "m2", contact: { id: "c2", name: "Sam Second", email: "sam@example.edu", userId: "u2" } }],
+      },
+    });
+    expect(await run()).toMatchObject({ isContractSigner: false, contractSignerName: "Sam Second" });
+  });
+
   it("has no DALI contact without a PI", async () => {
     db.partnerApplication.findFirst.mockResolvedValue({ ...APP, pi: null });
     expect((await run()).daliContact).toBeNull();

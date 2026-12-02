@@ -2,6 +2,7 @@ import { prisma } from "~/lib/db.server";
 import { listShowOnProjectsMilestones } from "~/core/lib/milestones.server";
 import { partnerApplicationsWhere } from "./partner-access";
 import { partnerContractStatus } from "./partner-contract.server";
+import { CONTRACT_SIGNER_SELECT, pickContractSigner } from "./partner-contract";
 import { sowApprovalStatus } from "./partner-finance.server";
 import type { PartnerStage } from "./partner-application";
 import {
@@ -29,7 +30,8 @@ export type HomeApplication = {
   submittedBy: string;
   termCodes: string[];
   nextMeetingAt: string | null;
-  isOwn: boolean;
+  isSigner: boolean;
+  signerName: string | null;
   hasContract: boolean;
 };
 
@@ -45,9 +47,8 @@ export async function listVisibleApplications(viewer: Viewer, now = new Date()):
       sowState: true,
       createdAt: true,
       resultingProjectId: true,
-      applicantContactId: true,
       contractBindingId: true,
-      applicantContact: { select: { name: true } },
+      ...CONTRACT_SIGNER_SELECT,
       targetTerms: { select: { term: { select: { code: true, sortKey: true } } } },
       meetings: {
         where: {
@@ -60,20 +61,24 @@ export async function listVisibleApplications(viewer: Viewer, now = new Date()):
       },
     },
   });
-  return rows.map((r) => ({
-    id: r.id,
-    title: r.title,
-    iconEmoji: r.iconEmoji,
-    stage: r.stage as PartnerStage,
-    sowState: r.sowState,
-    createdAt: r.createdAt.toISOString(),
-    resultingProjectId: r.resultingProjectId,
-    submittedBy: r.applicantContact.name,
-    termCodes: [...r.targetTerms].sort((a, b) => a.term.sortKey - b.term.sortKey).map((t) => t.term.code),
-    nextMeetingAt: r.meetings[0]?.scheduledAt.toISOString() ?? null,
-    isOwn: r.applicantContactId === viewer.contactId,
-    hasContract: r.contractBindingId !== null,
-  }));
+  return rows.map((r) => {
+    const signer = pickContractSigner(r);
+    return {
+      id: r.id,
+      title: r.title,
+      iconEmoji: r.iconEmoji,
+      stage: r.stage as PartnerStage,
+      sowState: r.sowState,
+      createdAt: r.createdAt.toISOString(),
+      resultingProjectId: r.resultingProjectId,
+      submittedBy: r.applicantContact.name,
+      termCodes: [...r.targetTerms].sort((a, b) => a.term.sortKey - b.term.sortKey).map((t) => t.term.code),
+      nextMeetingAt: r.meetings[0]?.scheduledAt.toISOString() ?? null,
+      isSigner: signer?.contactId === viewer.contactId,
+      signerName: signer?.name ?? null,
+      hasContract: r.contractBindingId !== null,
+    };
+  });
 }
 
 export type HomeProjectCard = {
@@ -203,7 +208,7 @@ export async function waitingOnApplications(applications: HomeApplication[]): Pr
         });
       }
     }
-    if (a.hasContract && a.isOwn) {
+    if (a.hasContract && a.isSigner) {
       const contract = await partnerContractStatus(a.id);
       if (contract.state === "Sent") {
         items.push({
@@ -322,10 +327,10 @@ export async function listPartnerAgreements(applications: HomeApplication[]): Pr
           applicationId: a.id,
           title: `Contract · ${a.title}`,
           iconEmoji: a.iconEmoji,
-          statusLabel: a.isOwn ? "Ready to sign" : `Waiting for ${a.submittedBy} to sign`,
+          statusLabel: a.isSigner ? "Ready to sign" : `Waiting for ${a.signerName ?? a.submittedBy} to sign`,
           tone: "action",
-          href: a.isOwn ? `/partner/applications/${a.id}/sign-contract` : null,
-          linkLabel: a.isOwn ? "Sign" : null,
+          href: a.isSigner ? `/partner/applications/${a.id}/sign-contract` : null,
+          linkLabel: a.isSigner ? "Sign" : null,
           pdfUrl: null,
         });
       } else if (c.state === "Signed" && c.bindingId) {

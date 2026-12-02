@@ -8,6 +8,8 @@ import { prisma } from "~/lib/db.server";
 import { sendContractSentEmail } from "~/partners/lib/partner-emails.server";
 import { notifyPartners } from "~/partners/lib/partner-notify.server";
 import {
+  pickContractSigner,
+  resolveContractSigner,
   listPartnerContractDocuments,
   partnerContractStatus,
   resolvePartnerContractVariables,
@@ -18,11 +20,57 @@ import {
 
 const db = prisma as unknown as Record<string, any>;
 const APP_ID = "app-1";
+const contact = (id: string) => ({ id, name: `Name ${id}`, email: `${id}@example.edu`, userId: `u-${id}` });
+const applicant = contact("applicant");
+const primary = contact("primary");
+const orgWith = (primaryContactId: string | null, memberships = [{ id: "m1", contact: primary }]) => ({
+  primaryContactId,
+  memberships,
+});
 
 beforeEach(() => {
   vi.clearAllMocks();
   db.partnerActivity.create.mockResolvedValue({});
   db.partnerApplication.updateMany.mockResolvedValue({ count: 1 });
+});
+
+describe("pickContractSigner", () => {
+  it("is the org's primary contact when they are an active member", () => {
+    expect(pickContractSigner({ applicantContact: applicant, partnerOrg: orgWith("m1") })).toEqual({
+      contactId: "primary",
+      name: "Name primary",
+      email: "primary@example.edu",
+      userId: "u-primary",
+    });
+  });
+
+  it("is the applicant when the primary membership has ended", () => {
+    expect(pickContractSigner({ applicantContact: applicant, partnerOrg: orgWith("m1", []) })?.contactId).toBe("applicant");
+  });
+
+  it("is the applicant when there is no org", () => {
+    expect(pickContractSigner({ applicantContact: applicant, partnerOrg: null })?.contactId).toBe("applicant");
+  });
+
+  it("is the applicant when the org has no primary contact", () => {
+    expect(pickContractSigner({ applicantContact: applicant, partnerOrg: orgWith(null) })?.contactId).toBe("applicant");
+  });
+
+  it("is null with neither a primary nor an applicant", () => {
+    expect(pickContractSigner({ applicantContact: null, partnerOrg: null })).toBeNull();
+  });
+});
+
+describe("resolveContractSigner", () => {
+  it("reads the application and applies the rule", async () => {
+    db.partnerApplication.findUnique.mockResolvedValue({ applicantContact: applicant, partnerOrg: orgWith("m1") });
+    expect((await resolveContractSigner(APP_ID))?.contactId).toBe("primary");
+  });
+
+  it("is null for a missing application", async () => {
+    db.partnerApplication.findUnique.mockResolvedValue(null);
+    expect(await resolveContractSigner(APP_ID)).toBeNull();
+  });
 });
 
 describe("listPartnerContractDocuments", () => {
@@ -52,15 +100,15 @@ describe("resolvePartnerContractVariables", () => {
       feeCents: 500000,
       legalEntityName: "Acme LLC",
       legalEntityAddress: "123 Main St",
-      applicantContact: { name: "Ada Lovelace" },
-      partnerOrg: { name: "Acme" },
+      applicantContact: contact("applicant"),
+      partnerOrg: { name: "Acme", ...orgWith(null) },
       targetTerms: [{ term: { code: "26F" } }],
     });
 
     const vars = await resolvePartnerContractVariables(APP_ID);
 
     expect(vars).toEqual({
-      partnerName: "Ada Lovelace",
+      partnerName: "Name applicant",
       orgName: "Acme",
       legalEntityName: "Acme LLC",
       legalEntityAddress: "123 Main St",
@@ -71,6 +119,21 @@ describe("resolvePartnerContractVariables", () => {
     });
   });
 
+  it("names the primary contact as the signing partner", async () => {
+    db.partnerApplication.findUnique.mockResolvedValue({
+      title: "Gallery Kiosk",
+      fundingType: null,
+      feeCents: null,
+      legalEntityName: null,
+      legalEntityAddress: null,
+      applicantContact: applicant,
+      partnerOrg: { name: "Acme", ...orgWith("m1") },
+      targetTerms: [],
+    });
+    const vars = await resolvePartnerContractVariables(APP_ID);
+    expect(vars.partnerName).toBe("Name primary");
+  });
+
   it("falls back to the applicant's name when there is no org yet", async () => {
     db.partnerApplication.findUnique.mockResolvedValue({
       title: "Gallery Kiosk",
@@ -78,7 +141,7 @@ describe("resolvePartnerContractVariables", () => {
       feeCents: null,
       legalEntityName: null,
       legalEntityAddress: null,
-      applicantContact: { name: "Ada Lovelace" },
+      applicantContact: { ...applicant, name: "Ada Lovelace" },
       partnerOrg: null,
       targetTerms: [],
     });
@@ -95,7 +158,8 @@ describe("sendPartnerContract", () => {
   it("creates the binding, stores contractBindingId, logs, and emails the partner", async () => {
     db.partnerApplication.findUnique.mockResolvedValue({
       id: APP_ID,
-      applicantContact: { name: "Ada Lovelace", email: "ada@acme.com" },
+      applicantContact: { ...applicant, name: "Ada Lovelace", email: "ada@acme.com" },
+      partnerOrg: null,
     });
     db.signingDocumentVersion.findFirst.mockResolvedValue({ id: "ver-1", body: [] });
     db.signingBinding.upsert.mockResolvedValue({ id: "binding-1" });
@@ -132,10 +196,32 @@ describe("sendPartnerContract", () => {
     );
   });
 
+  it("emails the org's primary contact instead of the applicant", async () => {
+    db.partnerApplication.findUnique.mockResolvedValue({
+      id: APP_ID,
+      applicantContact: applicant,
+      partnerOrg: orgWith("m1"),
+    });
+    db.signingDocumentVersion.findFirst.mockResolvedValue({ id: "ver-1", body: [] });
+    db.signingBinding.upsert.mockResolvedValue({ id: "binding-1" });
+    db.partnerApplication.update.mockResolvedValue({});
+
+    await sendPartnerContract({ applicationId: APP_ID, documentId: "doc-1", actorUserId: "core-1" });
+
+    expect(sendContractSentEmail).toHaveBeenCalledTimes(1);
+    expect(sendContractSentEmail).toHaveBeenCalledWith(
+      "primary@example.edu",
+      "Name primary",
+      expect.any(String),
+      expect.any(Object),
+    );
+  });
+
   it("errors when the document has no published version", async () => {
     db.partnerApplication.findUnique.mockResolvedValue({
       id: APP_ID,
-      applicantContact: { name: "Ada", email: "ada@acme.com" },
+      applicantContact: { ...applicant, name: "Ada", email: "ada@acme.com" },
+      partnerOrg: null,
     });
     db.signingDocumentVersion.findFirst.mockResolvedValue(null);
 
@@ -227,7 +313,8 @@ describe("handleContractIntent", () => {
   it("delegates to sendPartnerContract", async () => {
     db.partnerApplication.findUnique.mockResolvedValue({
       id: APP_ID,
-      applicantContact: { name: "Ada", email: "ada@acme.com" },
+      applicantContact: { ...applicant, name: "Ada", email: "ada@acme.com" },
+      partnerOrg: null,
     });
     db.signingDocumentVersion.findFirst.mockResolvedValue({ id: "ver-1", body: [] });
     db.signingBinding.upsert.mockResolvedValue({ id: "binding-1" });
