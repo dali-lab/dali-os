@@ -70,7 +70,8 @@ describe("otpEmail labels each purpose", () => {
     it(`describes ${purpose} as a ${phrase}`, () => {
       const mail = otpEmail({ otp: "123456", purpose });
       expect(mail.subject.toLowerCase()).toContain(phrase);
-      expect(mail.bodyHtml.toLowerCase()).toContain(phrase);
+      expect(mail.headline?.toLowerCase()).toContain(phrase);
+      expect(mail.text.toLowerCase()).toContain(phrase);
     });
   }
 

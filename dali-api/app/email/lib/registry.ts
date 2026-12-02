@@ -521,7 +521,13 @@ export const EMAIL_TEMPLATES = {
     whenMissing: "default",
     defaults: {
       subject: "You are booked with {{hostName}}: {{linkTitle}}",
-      body: "Hi {{guestName}},\n\nYou are booked with {{hostName}} for {{linkTitle}} on {{bookingTime}}.\n\nJoin: {{meetingUrl}}\n\nNeed a different time? Reschedule or cancel at {{manageUrl}}.",
+      body: [
+        "Hi {{guestName}},",
+        "Your time with {{hostName}} is set. A calendar invite with the details is on its way.",
+        "When: {{bookingTime}}\nWhat: {{linkTitle}}\nWhere: {{meetingUrl}}",
+        '<a href="{{manageUrl}}">Reschedule or cancel</a>\nNo sign-in needed',
+        "{{hostName}}",
+      ].join("\n\n"),
     },
   },
   "booking.guest.rescheduled": {

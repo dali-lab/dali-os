@@ -59,6 +59,10 @@ export function mutedNote(text: string): string {
   return `<p class="mf-muted" style="margin:0;color:${C.muted};font-size:14px;">${text}</p>`;
 }
 
+export function codeFootnote(main: string, aside: string): string {
+  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"><tr><td class="mf-outline" style="border-top:1px solid ${C.well};padding:16px 0 0;"><p class="mf-grey" style="margin:0 0 4px;color:${C.grey};font-size:15px;line-height:23px;">${main}</p><p class="mf-muted" style="margin:0;color:${C.muted};font-size:13px;line-height:20px;">${aside}</p></td></tr></table>`;
+}
+
 const IGNORE = "If you didn't request this, you can ignore this email.";
 
 export function signInLinkEmail(args: { url: string }): AuthEmailParts {
@@ -141,11 +145,7 @@ export function otpEmail(args: { otp: string; purpose: OtpPurpose }): AuthEmailP
     subject: copy.subject,
     headline: copy.headline,
     preheader: `${copy.lead} ${args.otp}`,
-    bodyHtml: [
-      `<p style="margin:0 0 8px;">${copy.lead}</p>`,
-      codeBlock(args.otp),
-      mutedNote(`${copy.where} It expires in ${expiry}. ${IGNORE}`),
-    ].join("\n"),
+    bodyHtml: [codeBlock(args.otp), codeFootnote(`${copy.where} It expires in ${expiry}.`, IGNORE)].join("\n"),
     text: [copy.lead, args.otp, `${copy.where} It expires in ${expiry}. ${IGNORE}`].join("\n\n"),
   };
 }
@@ -179,9 +179,9 @@ export function bookingCodeEmail(args: { code: string; hostName: string; holdSec
     headline: "Your booking code",
     preheader: `${lead} ${args.code}`,
     bodyHtml: [
-      `<p style="margin:0 0 8px;">${escapeAttr(lead)}</p>`,
+      `<p style="margin:0 0 12px;">${escapeAttr(`For your time with ${args.hostName}.`)}</p>`,
       codeBlock(args.code),
-      mutedNote(`Enter it on the booking page to confirm your time. Your time is held for ${expiry}. ${ignore}`),
+      codeFootnote(`Enter it on the booking page to confirm your time. Your time is held for ${expiry}.`, ignore),
     ].join("\n"),
     text: [
       lead,

@@ -5,7 +5,7 @@ vi.mock("~/lib/db.server", () => ({ prisma: {} }));
 
 import { renderAuthEmail, renderFramedEmail } from "~/email/lib/layout.server";
 import { bookingCodeEmail, otpEmail, signInLinkEmail, verifyEmailEmail } from "~/email/lib/auth-email";
-import { linkLinesToButtons, renderSlotMail, renderTemplateMail } from "~/email/lib/template-mail.server";
+import { letterBody, renderSlotMail, renderTemplateMail } from "~/email/lib/template-mail.server";
 import { EMAIL_TEMPLATE_KEYS } from "~/email/lib/registry";
 import type { TemplateSlot } from "~/hiring/lib/email-variables";
 
@@ -99,8 +99,9 @@ describe("renderTemplateMail", () => {
   });
 
   it("leaves links inside a sentence alone", () => {
-    const html = '<p>Read <a href="https://x.edu">the guide</a> first.</p>';
-    expect(linkLinesToButtons(html)).toBe(html);
+    expect(letterBody('<p>Read <a href="https://x.edu">the guide</a> first.</p>')).toBe(
+      '<p style="margin:0 0 14px;">Read <a href="https://x.edu">the guide</a> first.</p>',
+    );
   });
 
   it("renders notify templates through the member email, with the settings link", () => {
@@ -108,6 +109,62 @@ describe("renderTemplateMail", () => {
     expect(isFramed(mail.html)).toBe(true);
     expect(h1(mail.html)).toBe("Welcome, Ada");
     expect(mail.html).toContain("Notification settings");
+  });
+});
+
+describe("letterBody", () => {
+  const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+
+  it("sets a greeting line in the heading colour", () => {
+    expect(letterBody("<p>Dear Ada,</p>\n<p>Hello there.</p>")).toMatch(/^<p class="mf-fg"[^>]*>Dear Ada,<\/p>/);
+  });
+
+  it("does not treat a long first sentence as a greeting", () => {
+    expect(letterBody("<p>Hi, thanks for applying to the lab this term and for all the work,</p>")).not.toContain("mf-fg");
+  });
+
+  it("turns a paragraph of Label: value lines into the details block", () => {
+    const html = letterBody("<p>DALI email: <code>ada@example.edu</code><br/>Start: 26W</p>");
+    expect(html).toContain('class="mf-tint"');
+    expect(html).toMatch(/>DALI email<\/td>/);
+    expect(html).toMatch(/>Start<\/td><td[^>]*>26W<\/td>/);
+    expect(html).toContain("<code style=\"font-family:'SFMono-Regular'");
+  });
+
+  it("needs at least two Label: value lines for a details block", () => {
+    expect(letterBody("<p>Note: this stays a sentence.</p>")).not.toContain("mf-tint");
+  });
+
+  it("puts a caption line beside the button", () => {
+    const html = letterBody('<p><a href="https://x.edu">Sign in</a><br/>Link works once</p>');
+    expect(html).toContain('bgcolor="#2f5fb5"');
+    expect(text(html)).toBe("Sign in Link works once");
+  });
+
+  it("makes a second link on the line an outlined button", () => {
+    const html = letterBody('<p><a href="https://a.edu">Join</a> <a href="https://b.edu">Reschedule</a></p>');
+    expect(html).toMatch(/bgcolor="#2f5fb5"[\s\S]*>Join<\/a>/);
+    expect(html).toMatch(/class="mf-outline"[\s\S]*>Reschedule<\/a>/);
+  });
+
+  it("sets a short closing paragraph as the sign-off above a hairline", () => {
+    const html = letterBody("<p>Body.</p>\n<p>Best,<br/>DALI Hiring Team<br/>Questions? Reply to this email.</p>");
+    expect(html).toContain("border-top:1px solid #eaeff5");
+    expect(html).toMatch(/font-weight:700;[^>]*>DALI Hiring Team</);
+    expect(html).toMatch(/font-size:13px;[^>]*>Questions\? Reply to this email\.</);
+  });
+
+  it("signs off with a lone short name", () => {
+    expect(letterBody("<p>Body.</p>\n<p>Ada Lovelace</p>")).toMatch(/border-top[\s\S]*font-weight:700;[^>]*>Ada Lovelace</);
+  });
+
+  it("keeps a closing sentence as body text", () => {
+    expect(letterBody("<p>Body.</p>\n<p>Thanks for being one of our first testers!</p>")).not.toContain("border-top");
+  });
+
+  it("leaves a long closing paragraph as body text", () => {
+    const html = letterBody(`<p>Body.</p>\n<p>${"A long closing sentence that runs on. ".repeat(3)}<br/>Second line</p>`);
+    expect(html).not.toContain("border-top");
   });
 });
 
