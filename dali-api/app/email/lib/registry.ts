@@ -498,7 +498,7 @@ export const EMAIL_TEMPLATES = {
     whenMissing: "default",
     defaults: {
       subject: "We got your response to {{formName}}",
-      body: "Thanks for filling out {{formName}}. We received your response on {{submittedAt}}.\n\nFor your privacy, this email doesn't include your answers.",
+      body: "Thanks for filling out {{formName}}. We received your response on {{submittedAt}}.",
     },
   },
   "booking.guest.confirmed": {
