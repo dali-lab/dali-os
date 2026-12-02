@@ -59,7 +59,7 @@ function ComingUp({ events, tz }: { events: TimelineEvent[]; tz: string }) {
         <p className="border-t border-os-well py-3 text-sm text-os-grey">
           Nothing is coming up yet.{" "}
           <Link to="/community" className="font-semibold text-[var(--area-ink)] hover:underline">
-            Host an event in Connect
+            Host an event in Map
           </Link>
         </p>
       ) : (

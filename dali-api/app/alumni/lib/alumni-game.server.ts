@@ -7,6 +7,7 @@ import {
   type QuestProfile,
   type QuestionContext,
 } from "~/alumni/lib/quest";
+import { isStudentAddress } from "~/alumni/lib/alumni-onboarding";
 
 export type QuestState = { profile: QuestProfile; ctx: QuestionContext };
 
@@ -54,8 +55,8 @@ export async function loadQuestState(userId: string): Promise<QuestState> {
   });
   const ctx: QuestionContext = {
     fullName: `${user.firstName} ${user.lastName}`.trim(),
-    emails: [user.personalEmail, user.daliEmail, user.dartmouthEmail].filter(
-      (e): e is string => typeof e === "string" && e !== "",
+    emails: [user.personalEmail, user.daliEmail].filter(
+      (e): e is string => typeof e === "string" && e !== "" && !isStudentAddress(e),
     ),
     historyLines,
   };

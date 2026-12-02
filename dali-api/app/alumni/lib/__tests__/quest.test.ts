@@ -89,9 +89,7 @@ describe("renderQuestion", () => {
     const name = QUEST_FIELDS.find((f) => f.key === "name")!;
     const email = QUEST_FIELDS.find((f) => f.key === "email")!;
     expect(renderQuestion(name, { fullName: "Ada Lovelace" })).toContain("Ada Lovelace");
-    expect(renderQuestion(email, { emails: ["a@x.com", "b@y.com"] })).toContain(
-      "a@x.com, b@y.com",
-    );
+    expect(renderQuestion(email, { emails: ["a@x.com", "b@y.com"] })).toContain("\n• a@x.com\n• b@y.com");
   });
 
   it("falls back to generic wording without context", () => {

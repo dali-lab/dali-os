@@ -20,6 +20,7 @@ import {
   saveWorkSlot,
 } from "~/alumni/lib/alumni-onboarding.server";
 import { reportHistoryCorrection } from "~/alumni/lib/alumni-history.server";
+import { withoutStudentAddresses } from "~/alumni/lib/alumni-onboarding";
 import { listContactEmailOptions, runContactEmailIntent } from "~/members/lib/contact-email.server";
 import { parseJsonList } from "~/members/lib/open-to";
 import { ProfileConflictError, ProfileValidationError } from "~/members/lib/profile-update.server";
@@ -41,7 +42,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     prisma.pixelAvatar.findUnique({ where: { userId }, select: { userId: true } }),
   ]);
   const next = pickSafeLoginNext(new URL(request.url).searchParams.get("next"));
-  return { ...data, contactEmail, ...progress, hasAvatar: Boolean(avatar), next };
+  return { ...data, contactEmail: withoutStudentAddresses(contactEmail), ...progress, hasAvatar: Boolean(avatar), next };
 }
 
 const text = (form: FormData, key: string) => String(form.get(key) ?? "");

@@ -33,7 +33,7 @@ If an address is already on another DALI OS account, DALI OS tells you to ask DA
 [Welcome back](/alumni/onboarding) fills in what DALI already knows. Choose **Edit** (or **Add**) on a row to change it in place:
 
 - **Class**: your class year, majors and minors. Add more than one major or minor, and select one to remove it.
-- **Hometown** and **Based in**. Pick a city from the list so you show up on the Connect map.
+- **Hometown** and **Based in**. Pick a city from the list so you show up on the Map.
 - **Now** and **Before that**: your current job and the one before it.
 
 Your DALI projects and roles sit in the **On record at DALI** card and come from lab records, so you can't edit them here. If something is wrong or missing, choose **Report a correction**, describe it and choose **Send**. Core gets a notification and fixes the record.

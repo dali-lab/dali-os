@@ -116,6 +116,20 @@ describe("loader", () => {
     expect(listContactEmailOptions).toHaveBeenCalledWith("u1");
   });
 
+  it("leaves the student @dartmouth.edu address out of the email choices", async () => {
+    vi.mocked(listContactEmailOptions).mockResolvedValue({
+      options: [
+        { address: "ada@example.com", proven: false, current: false },
+        { address: "ada.lovelace@dali.dartmouth.edu", proven: false, current: false },
+        { address: "ada.lovelace.22@dartmouth.edu", proven: true, current: true },
+      ],
+      preselected: "ada.lovelace.22@dartmouth.edu",
+    });
+    const { contactEmail } = (await runLoader()) as { contactEmail: { options: { address: string }[]; preselected: string | null } };
+    expect(contactEmail.options.map((o) => o.address)).toEqual(["ada@example.com", "ada.lovelace@dali.dartmouth.edu"]);
+    expect(contactEmail.preselected).toBeNull();
+  });
+
   it("returns the saved step and lab progress so the screens can seed from them", async () => {
     vi.mocked(loadOnboardingProgress).mockResolvedValue({ step: "about", labAnswered: 7, labTotal: 18 });
     expect(await runLoader()).toMatchObject({ step: "about", labAnswered: 7, labTotal: 18 });

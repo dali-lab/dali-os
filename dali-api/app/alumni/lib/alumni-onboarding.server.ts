@@ -249,8 +249,8 @@ export async function loadOnboarding(userId: string): Promise<OnboardingData> {
         title: city ? `Alumni in ${city}` : "Alumni near you",
         detail:
           nearby > 0
-            ? `${nearby} nearby on Connect`
-            : "See who is around on Connect",
+            ? `${nearby} nearby on Map`
+            : "See who is around on Map",
       },
       peers: {
         detail:

@@ -60,7 +60,7 @@ export function AuthShellV2({
             className="max-w-sm text-base leading-relaxed text-os-grey motion-safe:animate-auth-rise"
             style={{ animationDelay: "260ms" }}
           >
-            {brand?.sub ?? "Dartmouth's experiential learning lab — where students build real products for real partners."}
+            {brand?.sub ?? "Dartmouth's experiential learning lab, where students build real products for real partners."}
           </p>
         </div>
         {brand ? (

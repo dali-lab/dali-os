@@ -29,7 +29,7 @@ export const QUEST_FIELDS = [
     required: true,
     label: "Preferred email",
     question:
-      "what's the best email to reach you at these days?  on file I have {emails}",
+      "what's the best email to reach you at these days?  here's what I have:\n{emails}",
     done: "got it, that's where we'll reach you!",
     placeholder: "you@example.com",
   },
@@ -203,7 +203,7 @@ export function renderQuestion(field: QuestField, ctx: QuestionContext = {}): st
     .replace("{name}", ctx.fullName?.trim() || "what we have on file")
     .replace(
       "{emails}",
-      ctx.emails && ctx.emails.length > 0 ? ctx.emails.join(", ") : "a couple of addresses",
+      ctx.emails && ctx.emails.length > 0 ? ctx.emails.map((e) => `• ${e}`).join("\n") : "• nothing on file yet",
     )
     .replace(
       "{history}",

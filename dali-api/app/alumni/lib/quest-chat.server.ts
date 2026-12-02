@@ -194,7 +194,7 @@ function scriptedProbe(asked: QuestField): string {
     case "name":
       return "haha sorry, I need your full name for the profile!  first and last";
     case "email":
-      return "hmm I didn't catch an email in there — can you paste the address?";
+      return "hmm I didn't catch an email in there, can you paste the address?";
     case "work":
       return "haha gotcha — try something like 'designer at google', or tell me if you're between things!";
     case "pastWork":
