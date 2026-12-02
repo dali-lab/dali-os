@@ -2689,7 +2689,7 @@ model SigningSignature {
   signedAt DateTime @default(now())
 
   bindingId String
-  binding   SigningBinding @relation(fields: [bindingId], references: [id], onDelete: Cascade)
+  binding   SigningBinding @relation(fields: [bindingId], references: [id], onDelete: Restrict)
 
   versionId String // pinned version at sign time
   version   SigningDocumentVersion @relation(fields: [versionId], references: [id])
@@ -2704,7 +2704,7 @@ model SigningSignature {
   fieldValues Json // { [fieldId]: value }
   frozenBody  Json? // archival snapshot: body w/ baked values + resolved vars
 
-  @@unique([bindingId, signerUserId, roleKey])
+  @@unique([bindingId, signerUserId, roleKey, versionId])
   @@index([signerUserId])
   @@index([versionId])
 }

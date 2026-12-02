@@ -6558,6 +6558,10 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
           "PerCycle"
         ],
         "description": "Signing cadence. Set on create (defaults to Once) or update."
+      },
+      "termId": {
+        "type": "string",
+        "description": "Optional for activate on a per-term agreement: the term to issue it for, such as an upcoming term. Defaults to the current term."
       }
     },
     "required": [

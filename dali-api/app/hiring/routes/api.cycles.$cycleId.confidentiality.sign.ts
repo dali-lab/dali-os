@@ -2,6 +2,7 @@ import type { Route } from "./+types/api.cycles.$cycleId.confidentiality.sign";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { logAuditEvent } from "~/lib/audit";
+import { recordSignature } from "~/signing/lib/sign.server";
 
 export async function action({ request, params }: Route.ActionArgs) {
   const auth = await requireAuth(request);
@@ -24,36 +25,16 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
 
   const versionId = binding.versionId;
-  const signer = await prisma.user.findUnique({
-    where: { id: auth.user.sub },
-    select: { firstName: true, lastName: true },
+  const result = await recordSignature({
+    bindingId: binding.id,
+    signerUserId: auth.user.sub,
+    fieldValues: {},
+    request,
+    sendReceipt: false,
   });
-
-  // Idempotent: if a row already exists for this user+binding, replace it so the
-  // user is recorded as having signed the currently-bound version.
-  const signature = await prisma.signingSignature.upsert({
-    where: {
-      bindingId_signerUserId_roleKey: {
-        bindingId: binding.id,
-        signerUserId: auth.user.sub,
-        roleKey: "member",
-      },
-    },
-    create: {
-      bindingId: binding.id,
-      versionId,
-      signerUserId: auth.user.sub,
-      roleKey: "member",
-      typedName: signer ? `${signer.firstName} ${signer.lastName}`.trim() : "",
-      ip:
-        request.headers.get("fly-client-ip") ||
-        request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-        null,
-      userAgent: request.headers.get("user-agent") || null,
-      fieldValues: {},
-    },
-    update: { versionId, signedAt: new Date() },
-  });
+  if (!result.ok) {
+    return Response.json({ error: result.error }, { status: 409 });
+  }
 
   await logAuditEvent({
     action: "confidentiality.sign",
@@ -63,5 +44,5 @@ export async function action({ request, params }: Route.ActionArgs) {
     request,
   });
 
-  return Response.json({ ok: true, signatureId: signature.id });
+  return Response.json({ ok: true });
 }

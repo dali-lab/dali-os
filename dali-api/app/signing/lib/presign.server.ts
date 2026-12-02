@@ -23,10 +23,11 @@ export async function applyAdminSignatures(args: {
   for (const s of signatories) {
     await prisma.signingSignature.upsert({
       where: {
-        bindingId_signerUserId_roleKey: {
+        bindingId_signerUserId_roleKey_versionId: {
           bindingId: args.bindingId,
           signerUserId: s.userId,
           roleKey: ADMIN_SIGNATURE_ROLE,
+          versionId: args.versionId,
         },
       },
       create: {
@@ -39,7 +40,7 @@ export async function applyAdminSignatures(args: {
         userAgent: null,
         fieldValues: {},
       },
-      update: { versionId: args.versionId, typedName: s.name },
+      update: { typedName: s.name },
     });
   }
   return signatories.length;

@@ -14,7 +14,6 @@ const FILES = [
   "hiring/routes/waitlists.tsx",
   "hiring/components/ConfidentialityAgreementDetail.tsx",
   "hiring/routes/cycles.$cycleId.confidentiality.tsx",
-  "signing/components/SigningDocumentsPage.tsx",
   "signing/routes/sign._index.tsx",
   "signing/components/SigningFillView.tsx",
   "education/routes/education.manage.assignments.$assignmentId.tsx",
