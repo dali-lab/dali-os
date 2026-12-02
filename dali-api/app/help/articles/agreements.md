@@ -42,7 +42,7 @@ Changing enforcement, audience, cadence or countersigning on an agreement that i
 
 ## Re-send and follow up
 
-Open a version that is already in force. The button says **In force**, and **Re-send to unsigned** sends the request again to people who have not signed. The **In force & signatories** panel under the document shows each context (term, cycle or app-wide), who has signed and who is outstanding. Click a name to open their signed copy, where you can download a PDF. When someone signs a newer version, their copy of the earlier version is kept too.
+Open a version that is already in force. The button says **In force**, and **Re-send to unsigned** sends the request again to people who have not signed. The **In force and signatories** panel under the document shows each context (term, cycle or app-wide), who has signed and who is outstanding. Click a name to open their signed copy, where you can download a PDF. When someone signs a newer version, their copy of the earlier version is kept too.
 
 ## Archive
 

@@ -2028,10 +2028,7 @@ async function main() {
     create: { userId: engLead.id },
   });
 
-  const currentTermForSeed = await prisma.term.findFirst({
-    orderBy: { sortKey: "desc" },
-  });
-  const termIdForSeed = currentTermForSeed?.id;
+  const termIdForSeed = seedTerm.id;
 
   await prisma.domainLeadAssignment.upsert({
     where: { id: "dla-eng-lead" },
