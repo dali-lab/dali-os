@@ -1,6 +1,6 @@
 import pytest
 
-from asr.pipeline import ValidationError, parse_process_request
+from inference.pipeline import ValidationError, parse_process_request
 
 
 def _valid_body(**overrides):

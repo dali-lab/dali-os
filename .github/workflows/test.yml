@@ -181,13 +181,13 @@ jobs:
       - run: npm ci
       - run: npm run lint
 
-  test-asr:
+  test-inference:
     needs: changes
-    if: needs.changes.outputs.asr == 'true'
+    if: needs.changes.outputs.inference == 'true'
     runs-on: blacksmith-2vcpu-ubuntu-2404
     defaults:
       run:
-        working-directory: asr
+        working-directory: inference
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6

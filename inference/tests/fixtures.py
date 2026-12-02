@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from asr.pipeline import SAMPLE_RATE_HZ
+from inference.pipeline import SAMPLE_RATE_HZ
 
 
 def sine_pcm(duration_seconds: float, frequency_hz: float = 440.0) -> bytes:

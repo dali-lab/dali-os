@@ -1,6 +1,6 @@
 """Manual benchmark: run dali-asr's model calls on a local WAV file.
 
-    cd asr && uv run modal run --env staging bench.py --wav-path path/to/meeting.wav [--gpu L4] [--repeat 2]
+    cd inference && uv run modal run --env staging bench.py --wav-path path/to/meeting.wav [--gpu L4] [--repeat 2]
 
 Converts the WAV to 16 kHz mono s16 PCM locally, then runs Parakeet and
 pyannote on a GPU (T4 unless --gpu says otherwise) using the same image as
@@ -77,7 +77,7 @@ def bench_transcribe(pcm: bytes, max_speakers: Optional[int], repeat: int = 1) -
 @app.local_entrypoint()
 def main(wav_path: str, local: bool = True, max_speakers: int = 0, gpu: str = "T4", repeat: int = 1):
     if not local:
-        raise SystemExit("only --local is supported today; see asr/README.md")
+        raise SystemExit("only --local is supported today; see inference/README.md")
 
     pcm = _read_wav_as_pcm16k_mono(Path(wav_path))
     print(f"loaded {len(pcm) / 32000:.1f}s of 16kHz mono PCM from {wav_path}")

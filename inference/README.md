@@ -8,7 +8,7 @@ speaker diarization. See `specs/meeting-transcription.md` ("dali-asr
 
 1. Modal workspace, Starter plan, `staging` and `prod` environments.
 2. `MODAL_TOKEN_ID` / `MODAL_TOKEN_SECRET` as GitHub secrets (used by
-   `.github/workflows/deploy-asr.yml`).
+   `.github/workflows/deploy-inference.yml`).
 3. Accept the gated terms for `pyannote/speaker-diarization-community-1`
    on Hugging Face, create a read token, and store it as Modal Secret
    `huggingface` with key `HF_TOKEN` in both environments. Weights are
@@ -22,18 +22,18 @@ speaker diarization. See `specs/meeting-transcription.md` ("dali-asr
 ## Deploy
 
 ```sh
-cd asr
+cd inference
 uv sync
 uv run modal deploy modal_app.py --env staging
 uv run modal deploy modal_app.py --env prod
 ```
 
 The project is managed with [uv](https://docs.astral.sh/uv/); `uv sync`
-creates `asr/.venv` from `pyproject.toml` + `uv.lock`. Model dependencies
+creates `inference/.venv` from `pyproject.toml` + `uv.lock`. Model dependencies
 (torch, onnx-asr, pyannote) are installed inside the Modal image only.
 
-`deploy-asr.yml` does this automatically on push to `staging`/`prod`
-when `asr/**` changes.
+`deploy-inference.yml` does this automatically on push to `staging`/`prod`
+when `inference/**` changes.
 
 ## Tests
 
@@ -41,7 +41,7 @@ Pure logic only (PCM assembly, request validation, response shaping,
 HMAC signing) — no GPU, no torch, no Modal SDK needed:
 
 ```sh
-cd asr
+cd inference
 uv run pytest
 ```
 
@@ -51,7 +51,7 @@ Run manually against a real T4, with a local WAV file (never uploads to
 S3):
 
 ```sh
-cd asr && uv run modal run --env staging bench.py --wav-path path/to/meeting.wav
+cd inference && uv run modal run --env staging bench.py --wav-path path/to/meeting.wav
 ```
 
 Prints word/segment counts and transcribe/diarize stage timings. `--gpu L4`

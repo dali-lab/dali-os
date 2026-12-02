@@ -19,7 +19,7 @@ Project conventions for Claude working on this repo, locally or in the `claude.y
 - **Styling**: Tailwind CSS 4.
 - **Deploy**: Fly.io. Branches: `staging` → `prod`. Migrations need a non-pooled URL: `prisma.config.ts` derives it from `DATABASE_URL`, and `DIRECT_URL` is an optional override (see `dali-api/prisma/MIGRATIONS.md`).
 - **Package manager**: npm. Node 22.
-- **Other packages**: `asr/` (Modal transcription service, Python + uv, deployed by `deploy-asr.yml`), `ios/` (SwiftUI iPad room display), `mobile/` (Expo React Native member app for iOS and Android; reads `/api/mobile/*` and records meeting notes through `/api/meeting-recordings/*`; runs in Expo Go for most work; background recording needs a dev or store build), `jobx-extension/` (Chrome timesheet extension). Each has its own README.
+- **Other packages**: `inference/` (Modal apps, Python + uv, deployed by `deploy-inference.yml`; today `dali-asr` for meeting transcription), `ios/` (SwiftUI iPad room display), `mobile/` (Expo React Native member app for iOS and Android; reads `/api/mobile/*` and records meeting notes through `/api/meeting-recordings/*`; runs in Expo Go for most work; background recording needs a dev or store build), `jobx-extension/` (Chrome timesheet extension). Each has its own README.
 
 ## Commands (run from `dali-api/`)
 
@@ -74,7 +74,7 @@ These live in `.github/workflows/`. Gating on PRs (treat failures as blocking):
 Deploy and release:
 - `deploy.yml` — Fly deploy on push to `staging` or `prod`.
 - `promote-to-prod.yml` — promotes `staging` to `prod`.
-- `deploy-asr.yml`, `desktop-release.yml`, `mobile-release.yml` — the ASR service, desktop app, and mobile app (EAS build or OTA update on `prod`).
+- `deploy-inference.yml`, `desktop-release.yml`, `mobile-release.yml` — the Modal inference apps, desktop app, and mobile app (EAS build or OTA update on `prod`).
 
 Automation:
 - `sync-lockfiles.yml` — regenerates lockfiles when `dali-api/package.json` changes.
