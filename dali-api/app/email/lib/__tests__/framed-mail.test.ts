@@ -169,6 +169,29 @@ describe("letterBody", () => {
     expect(html).toMatch(/border-top[\s\S]*>Ada Lovelace</);
   });
 
+  it("leaves out a button whose link variable is blank, keeping the one beside it", () => {
+    const html = letterBody('<p><a href="">Join Google Meet</a> <a href="https://b.edu">Reschedule</a><br>No sign-in needed</p>');
+    expect(html).not.toContain("Join Google Meet");
+    expect(html).toMatch(/bgcolor="#2f5fb5"[\s\S]*>Reschedule<\/a>/);
+    expect(text(html)).toBe("Reschedule No sign-in needed");
+  });
+
+  it("drops a paragraph whose only link is blank", () => {
+    expect(letterBody('<p>Body.</p>\n<p><a href="">Join</a></p>').trim()).toBe('<p style="margin:0 0 14px;">Body.</p>');
+  });
+
+  it("leaves out a detail line whose value is blank", () => {
+    const html = letterBody("<p>When: Monday<br>Where: <br>What: Chat</p>");
+    expect(html).toContain('class="mf-tint"');
+    expect(html).not.toContain(">Where<");
+  });
+
+  it("keeps blank buttons and lines out of the plain text too", () => {
+    const mail = renderTemplateMail("alumni.invite", { subject: "S", html: '<p>Hi</p>\n<p><a href="">Join</a></p>\n<p>When: Monday<br>Where: </p>' });
+    expect(mail.text).not.toContain("Join");
+    expect(mail.text).not.toContain("Where");
+  });
+
   it("leaves a long closing paragraph as body text", () => {
     const html = letterBody(`<p>Body.</p>\n<p>${"A long closing sentence that runs on. ".repeat(3)}<br/>Second line</p>`);
     expect(html).not.toContain("border-top");

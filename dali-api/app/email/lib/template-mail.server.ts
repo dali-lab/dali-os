@@ -14,6 +14,9 @@ const LINK = /<a\b[^>]*\bhref="([^"]+)"[^>]*>([^<]+)<\/a>/;
 const BUTTON_LINE = new RegExp(`^\\s*${LINK.source}(?:\\s*(?:&middot;|·|\\|)?\\s*${LINK.source})?\\s*$`);
 const DETAIL_LINE = /^\s*([^<:]{1,24}):\s+(\S[\s\S]*)$/;
 const GREETING = /^(Hi|Hello|Hey|Dear)\b[^<]{0,48},$/;
+const EMPTY_LINK = /<a\b[^>]*\bhref=""[^>]*>[^<]*<\/a>/g;
+const LOOSE_SEPARATOR = /^\s*(?:&middot;|·|\|)\s*|\s*(?:&middot;|·|\|)\s*$/g;
+const EMPTY_DETAIL = /^\s*[^<:]{1,24}:\s*$/;
 
 function buttons(line: string, caption: string | undefined): string {
   const m = line.match(BUTTON_LINE)!;
@@ -50,8 +53,21 @@ const isSignOff = (lines: string[]) =>
     ? plain(lines[0]).length > 0 && plain(lines[0]).length <= 40 && !/[.!?:]$/.test(plain(lines[0]))
     : lines.length <= 3 && lines.every((l) => plain(l).length > 0 && plain(l).length <= 60);
 
+export function dropBlanks(html: string): string {
+  return html
+    .replace(/<p>([\s\S]*?)<\/p>/g, (_, inner: string) => {
+      const lines = inner
+        .replace(EMPTY_LINK, "")
+        .split(/<br\s*\/?>/)
+        .map((l) => l.replace(LOOSE_SEPARATOR, ""))
+        .filter((l) => l.trim() && !EMPTY_DETAIL.test(l));
+      return lines.length ? `<p>${lines.join("<br/>")}</p>` : "";
+    })
+    .replace(/\n{2,}/g, "\n");
+}
+
 export function letterBody(source: string): string {
-  const html = source.replace(/<p>\s*<\/p>\n?/g, "");
+  const html = dropBlanks(source);
   const total = [...html.matchAll(/<p>([\s\S]*?)<\/p>/g)].length;
   let i = -1;
   return html
@@ -71,7 +87,6 @@ export function letterBody(source: string): string {
 export function renderTemplateMail(
   key: EmailTemplateKey,
   rendered: { subject: string; html: string },
-  opts?: { text?: string },
 ): { subject: string; html: string; text: string } {
   if (key.startsWith(NOTIFY_KEY_PREFIX)) {
     const copyKey = key.slice(NOTIFY_KEY_PREFIX.length) as NotificationCopyKey;
@@ -87,7 +102,7 @@ export function renderTemplateMail(
       subject: rendered.subject,
       preheader: rendered.subject,
       bodyHtml: letterBody(rendered.html),
-      text: opts?.text ?? htmlToPlainText(rendered.html),
+      text: htmlToPlainText(dropBlanks(rendered.html)),
     },
     { footer: emailTemplateDef(key).footer, blocksSeed: key, headline: rendered.subject },
   );

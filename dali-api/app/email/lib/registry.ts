@@ -67,7 +67,7 @@ const INTERVIEW_SAMPLE = {
   firstName: "Alex",
   domain: "Engineering",
   time: "Tuesday, April 8 at 2:00 PM ET",
-  location: "Pod Appa, DALI Lab",
+  location: "Online",
   meetingUrl: "https://meet.google.com/abc-defg-hij",
 };
 
@@ -507,12 +507,13 @@ export const EMAIL_TEMPLATES = {
     description:
       "Sent to the person who booked a time through a booking link. It restates the time and carries their private link to reschedule or cancel. It never includes their note.",
     purpose: "General",
-    variables: ["guestName", "hostName", "linkTitle", "bookingTime", "meetingUrl", "manageUrl", "bookingPageUrl"],
+    variables: ["guestName", "hostName", "linkTitle", "bookingTime", "location", "meetingUrl", "manageUrl", "bookingPageUrl"],
     sample: {
       guestName: "Grace Hopper",
       hostName: "Ada Lovelace",
       linkTitle: "General meeting",
       bookingTime: "Tuesday, April 8 at 2:00 PM ET",
+      location: "Google Meet",
       meetingUrl: "https://meet.google.com/abc-defg-hij",
       manageUrl: "https://os.dali.dartmouth.edu/book/manage/example",
       bookingPageUrl: "https://os.dali.dartmouth.edu/book/ada/general",
@@ -524,8 +525,8 @@ export const EMAIL_TEMPLATES = {
       body: [
         "Hi {{guestName}},",
         "Your time with {{hostName}} is set. A calendar invite with the details is on its way.",
-        "When: {{bookingTime}}\nWhat: {{linkTitle}}\nWhere: {{meetingUrl}}",
-        '<a href="{{manageUrl}}">Reschedule or cancel</a>\nNo sign-in needed',
+        "When: {{bookingTime}}\nWhat: {{linkTitle}}\nWhere: {{location}}",
+        '<a href="{{meetingUrl}}">Join Google Meet</a> <a href="{{manageUrl}}">Reschedule or cancel</a>\nNo sign-in needed',
         "{{hostName}}",
       ].join("\n\n"),
     },
@@ -535,13 +536,14 @@ export const EMAIL_TEMPLATES = {
     label: "Booking rescheduled (guest)",
     description: "Sent to the person who booked when their booking moves to a new time.",
     purpose: "General",
-    variables: ["guestName", "hostName", "linkTitle", "bookingTime", "previousTime", "meetingUrl", "manageUrl"],
+    variables: ["guestName", "hostName", "linkTitle", "bookingTime", "previousTime", "location", "meetingUrl", "manageUrl"],
     sample: {
       guestName: "Grace Hopper",
       hostName: "Ada Lovelace",
       linkTitle: "General meeting",
       bookingTime: "Wednesday, April 9 at 3:00 PM ET",
       previousTime: "Tuesday, April 8 at 2:00 PM ET",
+      location: "Google Meet",
       meetingUrl: "https://meet.google.com/abc-defg-hij",
       manageUrl: "https://os.dali.dartmouth.edu/book/manage/example",
     },
@@ -552,8 +554,8 @@ export const EMAIL_TEMPLATES = {
       body: [
         "Hi {{guestName}},",
         "Your booking with {{hostName}} moved to a new time. Your calendar invite is updated.",
-        "When: {{bookingTime}}\nWas: {{previousTime}}\nWhat: {{linkTitle}}\nWhere: {{meetingUrl}}",
-        '<a href="{{manageUrl}}">Reschedule or cancel</a>\nNo sign-in needed',
+        "When: {{bookingTime}}\nWas: {{previousTime}}\nWhat: {{linkTitle}}\nWhere: {{location}}",
+        '<a href="{{meetingUrl}}">Join Google Meet</a> <a href="{{manageUrl}}">Reschedule or cancel</a>\nNo sign-in needed',
         "{{hostName}}",
       ].join("\n\n"),
     },

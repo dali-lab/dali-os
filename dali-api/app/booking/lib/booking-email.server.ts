@@ -6,7 +6,6 @@ import { renderAuthEmail } from "~/email/lib/layout.server";
 import { renderTemplateMail } from "~/email/lib/template-mail.server";
 import { bookingCodeEmail } from "~/email/lib/auth-email";
 import { escapeAttr } from "~/email/lib/layout";
-import { htmlToPlainText } from "~/lib/email";
 import { notify } from "~/lib/notify.server";
 import { bookingPageUrl, manageUrlFor } from "~/lib/booking-urls.server";
 import { bookingDetail, bookingTimeText } from "~/booking/lib/format";
@@ -31,6 +30,7 @@ export type BookingMailContext = {
   hostTimezone: string;
   hostPath: string;
   where: string | null;
+  joinUrl: string | null;
 };
 
 
@@ -65,7 +65,8 @@ export async function sendGuestEmail(args: {
     linkTitle: ctx.linkTitle,
     bookingTime: bookingTimeText(ctx.start, ctx.guestTimezone),
     previousTime: args.previousStart ? bookingTimeText(args.previousStart, ctx.guestTimezone) : "",
-    meetingUrl: ctx.where?.trim() || NO_DETAILS,
+    location: ctx.where?.trim() || NO_DETAILS,
+    meetingUrl: ctx.joinUrl ?? "",
     manageUrl: args.manageToken ? manageUrlFor(args.manageToken) : "",
     bookingPageUrl: bookingPageUrl(ctx.hostPath, ctx.slug),
     hostNote: args.hostNote?.trim() ?? "",
@@ -77,7 +78,6 @@ export async function sendGuestEmail(args: {
       subject: rendered.subject,
       html: SHOWS_ART_STRIP.has(args.kind) ? artStripHtml(bookingPageUrl(ctx.hostPath, ctx.slug)) + rendered.html : rendered.html,
     },
-    { text: htmlToPlainText(rendered.html) },
   );
   const { id } = await enqueueOutbound({
     channel: "email",
