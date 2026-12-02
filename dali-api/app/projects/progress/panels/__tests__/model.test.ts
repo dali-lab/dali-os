@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { NO_PARENT, parentIds, parentLabel, parentOptions, parentValue } from "../parent";
+import { NO_PARENT, panelCrumbs, parentIds, parentLabel, parentOptions, parentValue } from "../parent";
 import { STORY_TEMPLATE, notesToSave, seededNotes, sprintSpan, statusCaption, taskProgress } from "../model";
 
 const sprints = [5, 6, 7].map((n, i) => ({
@@ -55,7 +55,7 @@ describe("parent picker", () => {
   };
   it("offers stories with their epic and epics themselves", () => {
     expect(parentOptions(options)).toEqual([
-      { value: NO_PARENT, label: "No parent" },
+      { value: NO_PARENT, label: "None" },
       { value: "story:s1", label: "Login", description: "in Accounts" },
       { value: "epic:e1", label: "Accounts", description: "Epic" },
     ]);
@@ -69,5 +69,34 @@ describe("parent picker", () => {
     expect(parentValue({ storyId: "s1", epicId: "e1" })).toBe("story:s1");
     expect(parentValue({ storyId: "", epicId: "e1" })).toBe("epic:e1");
     expect(parentLabel({ storyId: "s1", epicId: "e1" }, options)).toBe("Login in Accounts");
+  });
+});
+
+describe("panel breadcrumb", () => {
+  const options = {
+    stories: [{ id: "s1", title: "Login", epicId: "e1" }],
+    epics: [{ id: "e1", title: "Accounts", termIds: [] }],
+  };
+  const tasks = [
+    { id: "t1", storyId: "s1", epicId: "e1" },
+    { id: "t2", storyId: null, epicId: "e1" },
+    { id: "t3", storyId: null, epicId: null },
+  ];
+  it("leads a task with its story's epic and the story", () => {
+    expect(panelCrumbs({ type: "task", id: "t1" }, tasks, options)).toEqual([
+      { kind: "epic", id: "e1", title: "Accounts", current: false },
+      { kind: "story", id: "s1", title: "Login", current: false },
+    ]);
+  });
+  it("shows only the epic for an epic-only task and nothing for a loose one", () => {
+    expect(panelCrumbs({ type: "task", id: "t2" }, tasks, options)).toEqual([{ kind: "epic", id: "e1", title: "Accounts", current: false }]);
+    expect(panelCrumbs({ type: "task", id: "t3" }, tasks, options)).toEqual([]);
+  });
+  it("ends a story or epic trail on itself", () => {
+    expect(panelCrumbs({ type: "story", id: "s1" }, tasks, options)).toEqual([
+      { kind: "epic", id: "e1", title: "Accounts", current: false },
+      { kind: "story", id: "s1", title: "Login", current: true },
+    ]);
+    expect(panelCrumbs({ type: "epic", id: "e1" }, tasks, options)).toEqual([{ kind: "epic", id: "e1", title: "Accounts", current: true }]);
   });
 });

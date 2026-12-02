@@ -25,16 +25,26 @@ describe("boardSprints", () => {
     expect(fmt(sprints[9]!)).toEqual([10, "2026-11-16", "2026-11-25", "2026-11-25"]);
   });
 
-  it("numbers the stub before the first Monday as sprint 0", () => {
+  it("numbers the stub before the first Monday as sprint 1", () => {
     const sprints = boardSprints(winter, { anchor: "Monday" });
-    expect(fmt(sprints[0]!)).toEqual([0, "2027-01-05", "2027-01-10", "2027-01-10"]);
-    expect(fmt(sprints[1]!)).toEqual([1, "2027-01-11", "2027-01-17", "2027-01-17"]);
+    expect(fmt(sprints[0]!)).toEqual([1, "2027-01-05", "2027-01-10", "2027-01-10"]);
+    expect(fmt(sprints[1]!)).toEqual([2, "2027-01-11", "2027-01-17", "2027-01-17"]);
+    expect(sprints.map((s) => s.number)).toEqual(sprints.map((_, i) => i + 1));
+    expect(fmt(sprints[sprints.length - 1]!)).toEqual([10, "2027-03-08", "2027-03-16", "2027-03-16"]);
+  });
+
+  it("folds a short final stub even when the term opens with a stub", () => {
+    const sprints = boardSprints({ startMs: d(2027, 1, 5), endMs: d(2027, 1, 19) }, { anchor: "Monday" });
+    expect(sprints.map(fmt)).toEqual([
+      [1, "2027-01-05", "2027-01-10", "2027-01-10"],
+      [2, "2027-01-11", "2027-01-19", "2027-01-19"],
+    ]);
   });
 
   it("weekday boards start on that weekday and are due the day before it", () => {
     const sprints = boardSprints(fall, { anchor: "Weekday", weekday: 3 });
-    expect(fmt(sprints[0]!)).toEqual([0, "2026-09-14", "2026-09-15", "2026-09-15"]);
-    expect(fmt(sprints[1]!)).toEqual([1, "2026-09-16", "2026-09-22", "2026-09-22"]);
+    expect(fmt(sprints[0]!)).toEqual([1, "2026-09-14", "2026-09-15", "2026-09-15"]);
+    expect(fmt(sprints[1]!)).toEqual([2, "2026-09-16", "2026-09-22", "2026-09-22"]);
     expect(new Date(sprints[2]!.startsOn).getUTCDay()).toBe(3);
   });
 
@@ -130,8 +140,8 @@ describe("currentSprint", () => {
     expect(currentSprint(d(2026, 9, 23), terms)).toMatchObject({ termId: "f", sprint: { number: 2 } });
   });
 
-  it("between terms is sprint 1 of the next term when the project runs it", () => {
-    expect(currentSprint(d(2026, 12, 15), terms)).toMatchObject({ termId: "w", sprint: { number: 1, startsOn: d(2027, 1, 11) } });
+  it("between terms is the next term's first sprint, even a short one, when the project runs it", () => {
+    expect(currentSprint(d(2026, 12, 15), terms)).toMatchObject({ termId: "w", sprint: { number: 1, startsOn: d(2027, 1, 5) } });
   });
 
   it("between terms is the last sprint when the project does not run the next term", () => {

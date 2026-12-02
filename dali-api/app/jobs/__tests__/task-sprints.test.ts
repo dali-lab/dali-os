@@ -216,6 +216,19 @@ describe("rollover", () => {
     expect(mockPrisma.$transaction).toHaveBeenCalledTimes(101);
   });
 
+  it("moves nothing between terms and moves into the next term's first sprint on its first day", async () => {
+    const WINTER = { id: "w", startDate: new Date(Date.UTC(2027, 0, 5)), endDate: new Date(Date.UTC(2027, 2, 16)) };
+    const fall = { id: "f", startDate: new Date(D(9, 14)), endDate: new Date(D(11, 25)) };
+    const twoTerms = () => board({ projectTerms: [{ term: fall }, { term: WINTER }] });
+    mockPrisma.project.findMany.mockResolvedValueOnce([twoTerms()]);
+    await runTaskSprints(ctx(new Date("2026-12-02T15:00:00Z")));
+    expect(mockPrisma.task.updateMany).not.toHaveBeenCalled();
+
+    mockPrisma.project.findMany.mockResolvedValueOnce([twoTerms()]);
+    await runTaskSprints(ctx(new Date("2027-01-05T15:00:00Z")));
+    expect(mockPrisma.task.updateMany.mock.calls[0][0].data.sprintStartsOn).toEqual(new Date(Date.UTC(2027, 0, 5)));
+  });
+
   it("uses the Eastern date: late Sunday ET has not yet reached the new sprint", async () => {
     mockPrisma.project.findMany.mockResolvedValueOnce([board()]);
     await runTaskSprints(ctx(new Date("2026-07-13T02:00:00Z")));

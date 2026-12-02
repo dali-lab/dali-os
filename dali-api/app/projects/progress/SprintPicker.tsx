@@ -30,7 +30,7 @@ export function SprintPicker() {
               open && "bg-muted/60",
             )}
           >
-            {all ? "All sprints" : selected ? sprintCaption(selected, data.currentSprintStart) : "No sprints"}
+            {all ? "All sprints" : selected ? sprintCaption(selected, data.currentSprintStart, data.todayMs) : "No sprints"}
           </button>
         )}
       >

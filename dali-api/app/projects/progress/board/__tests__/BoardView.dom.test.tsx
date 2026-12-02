@@ -351,7 +351,7 @@ describe("BoardView grouping", () => {
   it("shows the story name on status-grouped cards and the carry chip", async () => {
     await mount();
     expect(cardsIn("Todo").join(" ")).toContain("Login story");
-    expect(cardsIn("Todo").join(" ")).toContain("From sprint 3 · 3×");
+    expect(cardsIn("Todo").join(" ")).toContain("From sprint 5 · 3×");
   });
 
   it("hides card fields turned off", async () => {
@@ -618,5 +618,33 @@ describe("BoardView inline add", () => {
     container.remove();
     await mount({ canEdit: false });
     expect(button("Add task")).toBeNull();
+  });
+});
+
+describe("BoardView cards", () => {
+  const card = (id: string) =>
+    [...container.querySelectorAll<HTMLElement>('[data-testid="progress-card"]')].find((c) => c.textContent?.includes(`Task ${id}`))!;
+
+  it("marks only the card whose task panel is open", async () => {
+    await mount({ url: "/?side=task:a" });
+    expect(card("a").hasAttribute("data-selected")).toBe(true);
+    expect(card("b").hasAttribute("data-selected")).toBe(false);
+  });
+
+  it("shows the story under the title and No story when a project task has none", async () => {
+    await mount({ tasks: [...baseTasks(), task({ id: "n", status: "Todo" })] });
+    expect(card("b").querySelector("[data-parent=story]")!.textContent).toBe("Billing story");
+    expect(card("n").querySelector("[data-parent=none]")!.textContent).toBe("No story");
+  });
+
+  it("leaves the parent slot empty on the Core board", async () => {
+    await mount({ kind: "CoreBoard", tasks: [task({ id: "n", status: "Todo" })] });
+    expect(card("n").querySelector("[data-parent]")).toBeNull();
+  });
+
+  it("titles each status column with its count and shows no empty label", async () => {
+    await mount();
+    expect(column("Todo").querySelector("h3")!.textContent).toBe(`To do${cardsIn("Todo").length}`);
+    expect(captured.props!.emptyLabel).toBeNull();
   });
 });

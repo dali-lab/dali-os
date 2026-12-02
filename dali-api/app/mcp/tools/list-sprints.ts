@@ -17,7 +17,7 @@ import {
 export const LIST_SPRINTS_TOOL = {
   name: "list_sprints",
   description:
-    "List a board's sprints. Each board sets when its week starts (Monday, a chosen weekday, the day after a recurring meeting, or None), so sprints are real date ranges that can differ in length: number, startsOn, endsOn (inclusive), dueDefault (the default deadline for tasks planned in it), phase, current, and task counts (taskCount, doneCount, carriedCount). A task is planned in a sprint through its sprintStartsOn. Boards with anchor None have no sprints and return an empty list with a note. Also returns labWeeks per term (the lab-wide Monday weeks). Pass the project id of the Core board to read Core's sprints (Core members only). Read-only.",
+    "List a board's sprints. Each board sets when its week starts (Monday, a chosen weekday, the day after a recurring meeting, or None), so sprints are real date ranges that can differ in length: number, startsOn, endsOn (inclusive), dueDefault (the default deadline for tasks planned in it), phase, current (false for every sprint between terms), and task counts (taskCount, doneCount, carriedCount). A task is planned in a sprint through its sprintStartsOn. Boards with anchor None have no sprints and return an empty list with a note. Also returns labWeeks per term (the lab-wide Monday weeks). Pass the project id of the Core board to read Core's sprints (Core members only). Read-only.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -71,7 +71,7 @@ export async function runListSprints(callerId: string, input: Input) {
     startsAt: new Date(s.startsOn).toISOString(),
     endsAt: new Date(s.endsOn + DAY_MS).toISOString(),
     phase: sprintPhase(s, today),
-    current: !!current && current.termId === s.termId && current.number === s.number,
+    current: sprintPhase(s, today) === "current" && !!current && current.termId === s.termId && current.number === s.number,
     ...(counts.get(s.startsOn) ?? { taskCount: 0, doneCount: 0, carriedCount: 0 }),
   }));
 

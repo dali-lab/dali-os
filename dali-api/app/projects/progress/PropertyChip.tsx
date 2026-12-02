@@ -27,7 +27,7 @@ export function StatusChipLabel({ status }: { status: TaskStatus }) {
 }
 
 export function ParentChipLabel({ story, epic }: { story: string | null; epic: string | null }) {
-  if (!story) return <>{epic ?? "No parent"}</>;
+  if (!story) return epic ? <>{epic}</> : <span className="font-normal text-os-muted">Part of</span>;
   return (
     <>
       <span aria-hidden className="h-[13px] w-[3px] shrink-0 rounded-full bg-[var(--os-story-edge)]" />
