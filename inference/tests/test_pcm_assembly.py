@@ -1,11 +1,11 @@
-from asr.pipeline import (
+from inference.pipeline import (
     CHUNK_BYTES,
     CHUNK_SECONDS,
     assemble_segment_pcm,
     pcm_duration_seconds,
     silence,
 )
-from asr.tests.fixtures import sine_pcm
+from inference.tests.fixtures import sine_pcm
 
 
 def test_full_chunk_is_chunk_seconds_long():

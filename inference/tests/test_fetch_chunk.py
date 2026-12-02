@@ -3,7 +3,7 @@
 import httpx
 import pytest
 
-from asr.pipeline import fetch_chunk
+from inference.pipeline import fetch_chunk
 
 SECRET_URL = "https://bucket.s3.amazonaws.com/recordings/r1/mic/0/0000.pcm?X-Amz-Signature=secret"
 

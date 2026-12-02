@@ -34,7 +34,7 @@ Run these from `dali-api/` before pushing:
 - `npm run typecheck`: always run this; it also regenerates React Router type stubs.
 - `npm run test:e2e`: Playwright against a seeded Postgres and a production build (`npm run build` first). Run it when touching routes, auth, or data flows.
 
-`asr/` changes: `cd asr && uv run pytest`.
+`inference/` changes: `cd inference && uv run pytest`.
 
 CI runs all of these. If `test.yml`, `build-check.yml`, `migration-check.yml`, or `codeql.yml` fail, the PR is blocked.
 
@@ -58,4 +58,4 @@ CI runs all of these. If `test.yml`, `build-check.yml`, `migration-check.yml`, o
 
 - `desktop/` has its own flow; see `desktop/README.md`. Releases cut from a version bump in `src-tauri/tauri.conf.json` once promoted to `prod`. Don't touch `desktop-release.yml` or the signing config (`plugins.updater.pubkey`, `src-tauri/capabilities/`) without flagging it.
 - `ios/` builds in Xcode; see `ios/README.md`. Bump `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in every PR that changes it.
-- `asr/` deploys to Modal on push to `staging` or `prod`; see `asr/README.md`.
+- `inference/` deploys to Modal on push to `staging` or `prod`; see `inference/README.md`.

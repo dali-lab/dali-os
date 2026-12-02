@@ -1,4 +1,4 @@
-name: Deploy dali-asr
+name: Deploy inference (Modal)
 
 on:
   push:
@@ -6,21 +6,21 @@ on:
       - staging
       - prod
     paths:
-      - "asr/**"
+      - "inference/**"
 
 # Serialize deploys per branch/environment, same reasoning as deploy.yml:
 # a cancelled `modal deploy` mid-flight can leave the app half-updated.
 concurrency:
-  group: deploy-asr-${{ github.ref_name }}
+  group: deploy-inference-${{ github.ref_name }}
   cancel-in-progress: false
 
 jobs:
-  deploy-asr:
-    name: Deploy dali-asr (${{ github.ref_name }})
+  deploy-inference:
+    name: Deploy dali-asr to Modal (${{ github.ref_name }})
     runs-on: blacksmith-2vcpu-ubuntu-2404
     defaults:
       run:
-        working-directory: asr
+        working-directory: inference
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6

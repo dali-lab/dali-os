@@ -2,8 +2,8 @@
 (PCM assembly, absolute-time offsets, JSON shaping) with fake transcribe
 and diarize callables, no GPU/Modal/torch involved."""
 
-from asr.pipeline import Channel, Chunk, Segment, channel_audio_seconds, process_channel
-from asr.tests.fixtures import sine_pcm
+from inference.pipeline import Channel, Chunk, Segment, channel_audio_seconds, process_channel
+from inference.tests.fixtures import sine_pcm
 
 
 def _fetch_from_memory(urls_to_bytes):
