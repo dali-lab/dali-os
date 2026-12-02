@@ -119,6 +119,13 @@ describe("renderMemberEmailDocument frame", () => {
     expect(html).toMatch(/<h1[^>]*>Task assigned: ship the thing<\/h1>/);
   });
 
+  it("lightens the wordmark in dark mode", () => {
+    const { html } = renderMemberEmailDocument(ARGS);
+    expect(html).toContain('.mf-accent:not([class^="x_"]) { color:#8fb6f2 !important; }');
+    expect(html).toMatch(/class="mf-pad mf-accent"[^>]*>dali\.os</);
+    expect(html).toContain('.mf-body:not([class^="x_"]) p a, .mf-body:not([class^="x_"]) li a { color:#8fb6f2 !important; }');
+  });
+
   it("has no top bar divider, area label or eyebrow above the headline", () => {
     const { html } = renderMemberEmailDocument(ARGS);
     const card = html.indexOf('class="mf-card"');

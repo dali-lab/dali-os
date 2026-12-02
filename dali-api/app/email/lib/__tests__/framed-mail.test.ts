@@ -5,7 +5,7 @@ vi.mock("~/lib/db.server", () => ({ prisma: {} }));
 
 import { renderAuthEmail, renderFramedEmail } from "~/email/lib/layout.server";
 import { bookingCodeEmail, otpEmail, signInLinkEmail, verifyEmailEmail } from "~/email/lib/auth-email";
-import { renderSlotMail, renderTemplateMail } from "~/email/lib/template-mail.server";
+import { linkLinesToButtons, renderSlotMail, renderTemplateMail } from "~/email/lib/template-mail.server";
 import { EMAIL_TEMPLATE_KEYS } from "~/email/lib/registry";
 import type { TemplateSlot } from "~/hiring/lib/email-variables";
 
@@ -82,6 +82,25 @@ describe("renderTemplateMail", () => {
     expect(mail.html).not.toContain("Notification settings");
     expect(mail.text).toContain("Hello Ada");
     expect(mail.text.endsWith("DALI Lab · Dartmouth College")).toBe(true);
+  });
+
+  it("leads a feature template with its subject as the headline", () => {
+    expect(h1(renderTemplateMail("alumni.invite", rendered).html)).toBe("Welcome, Ada");
+  });
+
+  it("turns a line that is only a link into the accent button", () => {
+    const mail = renderTemplateMail("alumni.invite", {
+      subject: "S",
+      html: '<p>Hi</p>\n<p><a target="_blank" href="https://x.edu/i?a=1&amp;b=2">Sign in to DALI OS</a></p>',
+    });
+    expect(mail.html).toContain('bgcolor="#2f5fb5"');
+    expect(mail.html).toMatch(/<a href="https:\/\/x\.edu\/i\?a=1&amp;b=2"[^>]*>Sign in to DALI OS<\/a>/);
+    expect(mail.html).not.toContain('target="_blank"');
+  });
+
+  it("leaves links inside a sentence alone", () => {
+    const html = '<p>Read <a href="https://x.edu">the guide</a> first.</p>';
+    expect(linkLinesToButtons(html)).toBe(html);
   });
 
   it("renders notify templates through the member email, with the settings link", () => {

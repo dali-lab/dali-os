@@ -3,8 +3,19 @@ import { htmlToPlainText } from "~/lib/email";
 import { renderForSlot, type TemplateSlot } from "~/hiring/lib/email-variables";
 
 import { renderFramedEmail, renderMemberEmail } from "~/email/lib/layout.server";
+import { primaryButton } from "~/email/lib/member-frame";
 import { notificationCopyDef, type NotificationCopyKey } from "~/email/lib/notification-copy";
 import { NOTIFY_KEY_PREFIX, emailTemplateDef, hiringKey, type EmailTemplateKey } from "~/email/lib/registry";
+
+const ENTITIES: Record<string, string> = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'" };
+const decode = (s: string) => s.replace(/&(amp|lt|gt|quot|#39);/g, (e) => ENTITIES[e]);
+
+export function linkLinesToButtons(html: string): string {
+  return html.replace(
+    /<p>\s*<a\b[^>]*\bhref="([^"]+)"[^>]*>([^<]+)<\/a>\s*<\/p>/g,
+    (_, href: string, label: string) => `<div style="margin:4px 0 16px;">${primaryButton({ href: decode(href), label: decode(label.trim()) })}</div>`,
+  );
+}
 
 export function renderTemplateMail(
   key: EmailTemplateKey,
@@ -24,10 +35,10 @@ export function renderTemplateMail(
     {
       subject: rendered.subject,
       preheader: rendered.subject,
-      bodyHtml: rendered.html,
+      bodyHtml: linkLinesToButtons(rendered.html),
       text: opts?.text ?? htmlToPlainText(rendered.html),
     },
-    { footer: emailTemplateDef(key).footer, blocksSeed: key },
+    { footer: emailTemplateDef(key).footer, blocksSeed: key, headline: rendered.subject },
   );
 }
 

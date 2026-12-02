@@ -80,19 +80,23 @@ body { margin:0; padding:0; width:100% !important; }
 img { border:0; outline:none; text-decoration:none; }
 a { color:${C.accent}; }
 @media (prefers-color-scheme: dark) {
+  .mf-accent:not([class^="x_"]) { color:#8fb6f2 !important; }
   .mf-page:not([class^="x_"]) { background:#24242a !important; }
   .mf-card:not([class^="x_"]) { background:#2b2b36 !important; border-color:#3f3f48 !important; }
   .mf-tint:not([class^="x_"]) { background:#26262f !important; border-color:#3f3f48 !important; }
   .mf-body:not([class^="x_"]) { color:#bababa !important; }
+  .mf-body:not([class^="x_"]) p a, .mf-body:not([class^="x_"]) li a { color:#8fb6f2 !important; }
   .mf-fg:not([class^="x_"]), .mf-fg:not([class^="x_"]) * { color:#f4f4f5 !important; }
   .mf-grey:not([class^="x_"]), .mf-grey:not([class^="x_"]) * { color:#bababa !important; }
   .mf-muted:not([class^="x_"]), .mf-muted:not([class^="x_"]) * { color:#a1a1aa !important; }
   .mf-outline:not([class^="x_"]) { border-color:#3f3f48 !important; }
 }
+[data-ogsc] .mf-accent { color:#8fb6f2 !important; }
 [data-ogsc] .mf-page { background:#24242a !important; }
 [data-ogsc] .mf-card { background:#2b2b36 !important; }
 [data-ogsc] .mf-tint { background:#26262f !important; }
 [data-ogsc] .mf-body { color:#bababa !important; }
+[data-ogsc] .mf-body p a, [data-ogsc] .mf-body li a { color:#8fb6f2 !important; }
 [data-ogsc] .mf-fg, [data-ogsc] .mf-fg * { color:#f4f4f5 !important; }
 [data-ogsc] .mf-grey, [data-ogsc] .mf-grey * { color:#bababa !important; }
 [data-ogsc] .mf-muted, [data-ogsc] .mf-muted * { color:#a1a1aa !important; }
@@ -107,7 +111,7 @@ ${args.envNotice ?? ""}${preheader}
 <tr><td align="center" style="padding:24px 12px;">
 <!--[if mso]><table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" width="${WIDTH}"><tr><td><![endif]-->
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" class="mf-card" style="max-width:${WIDTH}px;background:${C.card};border:1px solid ${C.border};border-radius:12px;">
-<tr><td class="mf-pad" style="padding:28px 28px 0;font-family:${WORDMARK_FONT};font-size:18px;line-height:24px;font-weight:600;color:${C.accent};">dali.os</td></tr>
+<tr><td class="mf-pad mf-accent" style="padding:28px 28px 0;font-family:${WORDMARK_FONT};font-size:18px;line-height:24px;font-weight:600;color:${C.accent};">dali.os</td></tr>
 <tr><td class="mf-pad mf-body" style="padding:20px 28px 28px;font-family:${MEMBER_FONT};font-size:15px;line-height:23px;color:${C.grey};">
 ${args.headline ? `<h1 class="mf-fg" style="margin:0 0 16px;font-family:${MEMBER_FONT};font-size:24px;line-height:30px;font-weight:800;color:${C.fg};">${escapeAttr(args.headline)}</h1>` : ""}
 ${args.contentHtml}
