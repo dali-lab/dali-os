@@ -220,8 +220,6 @@ export function renderDigestEmailDocument(args: DigestArgs): {
   return {
     subject: digestSubject(n),
     html: renderMemberFrame({
-      areaLabel: "Digest",
-      eyebrow: "Unread",
       headline: digestHeadline(n, args.frequency),
       contentHtml: `${sectionsHtml(args, base)}\n<div style="margin:8px 0 0;">${primaryButton({ href: `${base}/notifications`, label: "Open notifications" })}</div>`,
       preheader: `${n} update${n === 1 ? "" : "s"} waiting on DALI OS`,

@@ -10,7 +10,7 @@ import { useNewTask } from "../new-task";
 import { flattenSprints } from "../sprints";
 import { useSave } from "./autosave";
 import { ChecklistField, CommentThread, PanelEyebrow, PanelRow, PanelSection, TextAreaField, TitleField } from "./fields";
-import { PRIORITY_LABELS, STORY_PRIORITIES, notesToSave, seededNotes, sprintSpan, taskProgress, type StoryPriority } from "./model";
+import { PRIORITY_LABELS, STORY_PRIORITIES, STORY_TEMPLATE, notesToSave, sprintSpan, taskProgress, type StoryPriority } from "./model";
 import type { StoryPanelProps } from "./props";
 import { StatusOverride } from "./StatusOverride";
 
@@ -113,11 +113,11 @@ export function StoryPanel({ id }: StoryPanelProps) {
         {detail ? (
           <TextAreaField
             ariaLabel="Description"
-            value={seededNotes(detail.notes)}
+            value={detail.notes ?? ""}
             disabled={!canEdit}
             markdown
             rows={4}
-            placeholder="No description."
+            placeholder={canEdit ? STORY_TEMPLATE : "No description."}
             onCommit={(draft) => {
               const next = notesToSave(draft, detail.notes);
               if (next !== undefined) void patch({ notes: next }, { notes: next });
