@@ -1,7 +1,7 @@
 import { prisma } from "~/lib/db.server";
 import { currentTerm } from "~/lib/roles";
 import { APPLICATION_TZ } from "~/lib/timezone";
-import { ymdFromDate } from "./weeks";
+import { ymdFromDate } from "~/lib/timezone";
 import {
   academicYearStartFor,
   academicYearTerms,

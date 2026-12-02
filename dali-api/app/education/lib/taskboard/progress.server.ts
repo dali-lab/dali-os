@@ -9,18 +9,8 @@ import { loadProgressBoardData } from "~/projects/lib/progress-board.server";
 import { resolveProjectTeam } from "~/projects/lib/project-team.server";
 import type { TaskBoardOptions } from "~/projects/lib/task-board";
 import type { ProgressTimelineData } from "~/projects/progress/types";
-import { toOfferingOption } from "./progress-offerings";
+import { OFFERING_SELECT, toOfferingOption } from "~/projects/lib/offering-options";
 import { loadEducationYearView } from "./year-view.server";
-
-const OFFERING_SELECT = {
-  id: true,
-  title: true,
-  type: true,
-  status: true,
-  startsAt: true,
-  endsAt: true,
-  sessions: { orderBy: { datetime: "asc" as const }, select: { datetime: true } },
-} as const;
 
 export async function loadEducationProgress(args: { userId: string; request: Request; currentUserName: string }) {
   const { userId, request } = args;

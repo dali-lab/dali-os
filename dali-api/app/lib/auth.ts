@@ -247,8 +247,17 @@ export async function requireProjectEditAccess(
     isCore(auth.user.sub),
     isProjectMember(auth.user.sub, projectId),
   ]);
-  if (!core && !member) return { ok: false, response: forbidden(request) };
+  if (!core && !member && !(await isEducationBoardInstructor(auth.user.sub, projectId, request))) {
+    return { ok: false, response: forbidden(request) };
+  }
   return { ok: true, auth };
+}
+
+async function isEducationBoardInstructor(userId: string, projectId: string, request: Request): Promise<boolean> {
+  const project = await prisma.project.findUnique({ where: { id: projectId }, select: { kind: true } });
+  if (project?.kind !== "EducationBoard") return false;
+  const { isCurrentTermInstructor } = await import("~/projects/lib/education-board.server");
+  return isCurrentTermInstructor(userId, request);
 }
 
 // Non-members (applicants, Dartmouth students, external instructors, partner
