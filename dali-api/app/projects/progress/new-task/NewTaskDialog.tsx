@@ -160,7 +160,7 @@ function NewTaskForm() {
   const sprintOptions = useMemo(
     () => [
       { value: NO_SPRINT, label: "No sprint" },
-      ...sprints.map((s) => ({ value: String(s.startsOn), label: sprintCaption(s, data.currentSprintStart) })),
+      ...sprints.map((s) => ({ value: String(s.startsOn), label: sprintCaption(s, data.currentSprintStart, data.todayMs) })),
     ],
     [sprints, data.currentSprintStart],
   );
