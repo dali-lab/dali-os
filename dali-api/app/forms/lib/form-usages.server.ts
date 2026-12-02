@@ -28,6 +28,8 @@ export type FormUsage = {
    *  which is what {{term}} in the form's question text resolves to. Lets the
    *  builder show an author the real value instead of the token. */
   termCode?: string;
+  /** Staffing usages only: the slot key (intent-to-work, project-bids, level-up). */
+  slot?: string;
 };
 
 // A form is "managed" by a feature when that feature owns who fills it and
@@ -135,6 +137,7 @@ export async function formUsages(formId: string): Promise<FormUsage[]> {
         ? `/core/${b.slot}?term=${encodeURIComponent(b.staffingCycle.term.id)}&settings=1`
         : "/core/staffing",
       termCode: b.staffingCycle.term.code,
+      slot: b.slot,
     });
   }
   if (partnerBinding) {

@@ -6,6 +6,16 @@ import type { McpCtx } from "../../registry";
 import { LEVELS, runSetDomainEligibility, runSetStaffingAssignment } from "../staffing";
 import { McpForbiddenError, McpNotFoundError, McpInvalidError, requireForAction } from "./errors";
 import { publishCycleChange } from "~/projects/lib/staffing-events.server";
+import {
+  GATE_AUDIENCES,
+  SLOTS,
+  setSlotBinding,
+  setSlotGate,
+  setSlotPublished,
+  type GateAudience,
+  type Slot,
+} from "~/projects/lib/form-slots";
+import { resolveTermCodes } from "../term-codes";
 
 async function requireStaffingManager(callerId: string) {
   if (!(await canManageStaffing(callerId))) {
@@ -16,7 +26,7 @@ async function requireStaffingManager(callerId: string) {
 export const MANAGE_STAFFING_TOOL = {
   name: "manage_staffing",
   description:
-    "Manage staffing. Actions: assign (propose a member's placement on a project; Proposed rows only, Confirmed/Declined stay as the audit trail), set_eligibility (a member's level ceiling in a domain), set_mentor_role (mark a user as mentor/non-mentor), add_external_mentor / remove_external_mentor (external mentor entries on a project), add_board_member / remove_board_member (who appears on the board). Staffing managers only.",
+    "Manage staffing. Actions: assign (propose a member's placement on a project; Proposed rows only, Confirmed/Declined stay as the audit trail), set_eligibility (a member's level ceiling in a domain), set_mentor_role (mark a user as mentor/non-mentor), add_external_mentor / remove_external_mentor (external mentor entries on a project), add_board_member / remove_board_member (who appears on the board), set_slot_form (connect a form to a round's Intent to Work, Project Bids or Level Up slot, or disconnect it), set_slot_published (open or close a slot's form; Forms can't publish a form staffing manages), set_slot_gate (lock the app to a slot's form for an audience). get_form's usedBy shows which rounds and slots a form is connected to. Staffing managers only.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -30,9 +40,37 @@ export const MANAGE_STAFFING_TOOL = {
           "remove_external_mentor",
           "add_board_member",
           "remove_board_member",
+          "set_slot_form",
+          "set_slot_published",
+          "set_slot_gate",
         ],
       },
-      cycleId: { type: "string", minLength: 1, description: "StaffingCycle.id. Every action except set_eligibility." },
+      cycleId: {
+        type: "string",
+        minLength: 1,
+        description: "StaffingCycle.id. Every action except set_eligibility; the set_slot_* actions take this or termCode.",
+      },
+      termCode: {
+        type: "string",
+        minLength: 1,
+        description: "set_slot_*: the round's term code, like 26F, in place of cycleId.",
+      },
+      slot: { type: "string", enum: Object.keys(SLOTS), description: "set_slot_*: which staffing form slot." },
+      formId: {
+        type: "string",
+        description: "set_slot_form: the Form.id to connect, or an empty string to disconnect the slot.",
+      },
+      allowMove: {
+        type: "boolean",
+        description:
+          "set_slot_form: confirm taking the form off the round that holds it now. Without it, a form already collecting elsewhere is refused.",
+      },
+      published: { type: "boolean", description: "set_slot_published: true opens the form, false closes it." },
+      gateAudience: {
+        type: ["string", "null"],
+        enum: [...GATE_AUDIENCES.filter((a) => a !== "Group"), null],
+        description: "set_slot_gate: who must fill the form before using the app, or null to turn the lock off.",
+      },
       userId: { type: "string", minLength: 1, description: "User.id. Every action except remove_external_mentor." },
       isMentor: { type: "boolean", description: "For set_mentor_role: true to mark as mentor, false to override as non-mentor." },
       projectId: {
@@ -79,13 +117,58 @@ type ManageStaffingInput = {
   level?: Level;
   domainId?: string;
   externalMentorId?: string;
+  termCode?: string;
+  slot?: Slot;
+  formId?: string;
+  allowMove?: boolean;
+  published?: boolean;
+  gateAudience?: GateAudience | null;
 };
+
+const SLOT_ACTIONS = new Set(["set_slot_form", "set_slot_published", "set_slot_gate"]);
+
+async function resolveCycleId(input: ManageStaffingInput): Promise<string> {
+  if (input.cycleId) {
+    const cycle = await prisma.staffingCycle.findUnique({ where: { id: input.cycleId }, select: { id: true } });
+    if (!cycle) throw new McpNotFoundError("Staffing cycle not found.");
+    return cycle.id;
+  }
+  if (!input.termCode) throw new McpInvalidError(`action '${input.action}' requires: cycleId or termCode`);
+  const [term] = await resolveTermCodes([input.termCode]);
+  const cycle = await prisma.staffingCycle.findUnique({ where: { termId: term.id }, select: { id: true } });
+  if (!cycle) throw new McpNotFoundError(`No staffing round exists for ${term.code}.`);
+  return cycle.id;
+}
+
+async function runSlotAction(
+  callerId: string,
+  cycleId: string,
+  input: ManageStaffingInput,
+): Promise<{ ok: true; movedFrom?: string }> {
+  const slot = input.slot!;
+  if (input.action === "set_slot_gate" && input.gateAudience === undefined) {
+    throw new McpInvalidError("action 'set_slot_gate' requires: gateAudience (null turns the lock off)");
+  }
+  const result =
+    input.action === "set_slot_form"
+      ? await setSlotBinding(cycleId, slot, input.formId!, callerId, { allowMove: input.allowMove === true })
+      : input.action === "set_slot_published"
+        ? await setSlotPublished(cycleId, slot, input.published!)
+        : await setSlotGate(cycleId, slot, input.gateAudience ?? null, null, callerId);
+  if (!result.ok) throw new McpInvalidError(result.error);
+  const { movedFrom } = result as { movedFrom?: string };
+  return movedFrom ? { ok: true, movedFrom } : { ok: true };
+}
 
 export async function runManageStaffing(
   callerId: string,
   input: ManageStaffingInput,
   ctx?: Pick<McpCtx, "request">,
-): Promise<{ ok: true; id?: string } | { ok: true; proposed: number; clearedProposed: number } | { ok: true; created: boolean }> {
+): Promise<
+  | { ok: true; id?: string; movedFrom?: string }
+  | { ok: true; proposed: number; clearedProposed: number }
+  | { ok: true; created: boolean }
+> {
   requireForAction(input.action, input, {
     assign: ["cycleId", "userId"],
     set_eligibility: ["userId", "domainId", "level"],
@@ -94,6 +177,9 @@ export async function runManageStaffing(
     remove_external_mentor: ["cycleId", "externalMentorId"],
     add_board_member: ["cycleId", "userId"],
     remove_board_member: ["cycleId", "userId"],
+    set_slot_form: ["slot", "formId"],
+    set_slot_published: ["slot", "published"],
+    set_slot_gate: ["slot"],
   });
 
   if (input.action === "assign") {
@@ -122,12 +208,9 @@ export async function runManageStaffing(
 
   await requireStaffingManager(callerId);
 
-  const cycleId = input.cycleId!;
-  const cycle = await prisma.staffingCycle.findUnique({
-    where: { id: cycleId },
-    select: { id: true },
-  });
-  if (!cycle) throw new McpNotFoundError("Staffing cycle not found.");
+  const cycleId = await resolveCycleId(input);
+
+  if (SLOT_ACTIONS.has(input.action)) return runSlotAction(callerId, cycleId, input);
 
   // ── set_mentor_role ──────────────────────────────────────────────────────────
   if (input.action === "set_mentor_role") {

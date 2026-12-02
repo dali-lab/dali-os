@@ -10,6 +10,7 @@ import {
 
 const base = (over: Partial<PaperworkInput> = {}): PaperworkInput => ({
   termLabel: "Fall 2026",
+  termIsNext: false,
   returnedExpenses: [],
   unpaidExpenseCount: 0,
   expensesEnabled: true,
@@ -21,7 +22,6 @@ const base = (over: Partial<PaperworkInput> = {}): PaperworkInput => ({
   applications: [],
   referEnabled: true,
   referralCount: 0,
-  feedbackEnabled: true,
   certificateCount: 0,
   wallet: null,
   graduationEmail: null,
@@ -126,12 +126,23 @@ describe("this term", () => {
   });
 });
 
+describe("term heading", () => {
+  it("calls the section this term while a term is running", () => {
+    expect(buildPaperwork(base()).termHeading).toBe("This term");
+  });
+
+  it("calls the section next term during a break", () => {
+    const paperwork = buildPaperwork(base({ termIsNext: true, termLabel: "Winter 2027" }));
+    expect(paperwork.termHeading).toBe("Next term");
+    expect(paperwork.termLabel).toBe("Winter 2027");
+  });
+});
+
 describe("anytime", () => {
-  it("shows expenses, referrals and feedback with their resting copy", () => {
+  it("shows expenses and referrals with their resting copy, and no feedback tile", () => {
     expect(buildPaperwork(base()).anytime).toEqual([
       { id: "expense", title: "File an expense", detail: "Receipts for lab purchases", href: "/expenses" },
       { id: "refer", title: "Refer a partner", detail: "Leads for new partner projects", href: "/refer" },
-      { id: "feedback", title: "Send feedback", detail: "Bugs and suggestions for DALI OS", href: "/feedback" },
     ]);
   });
 
@@ -140,24 +151,29 @@ describe("anytime", () => {
     expect(tiles.map((t) => [t.id, t.detail])).toEqual([
       ["expense", "2 not paid back yet"],
       ["refer", "1 sent"],
-      ["feedback", "Bugs and suggestions for DALI OS"],
       ["certificates", "2 earned"],
       ["signed", "6 signed"],
     ]);
   });
 
-  it("lists the staff cards a member can file on, right after expenses", () => {
+  it("lists the staff cards a member can file on in the expense tile, not a tile of their own", () => {
     const tiles = buildPaperwork(base({ fileableCards: [{ nickname: "Design", last4: "4242" }, { nickname: "Events", last4: "1111" }] })).anytime;
-    expect(tiles[1]).toEqual({ id: "cards", title: "Staff cards you can use", detail: "Design ··4242, Events ··1111", href: "/expenses" });
+    expect(tiles.map((t) => t.id)).toEqual(["expense", "refer"]);
+    expect(tiles[0]).toEqual({ id: "expense", title: "File an expense", detail: "Design ··4242, Events ··1111", href: "/expenses" });
   });
 
-  it("hides expense tiles, staff cards included, while expenses are off", () => {
+  it("shows the unpaid count over the staff cards", () => {
+    const tiles = buildPaperwork(base({ unpaidExpenseCount: 1, fileableCards: [{ nickname: "Design", last4: "4242" }] })).anytime;
+    expect(tiles[0].detail).toBe("1 not paid back yet");
+  });
+
+  it("hides the expense tile while expenses are off, even with staff cards", () => {
     const tiles = buildPaperwork(base({ expensesEnabled: false, fileableCards: [{ nickname: "Design", last4: "4242" }] })).anytime;
-    expect(tiles.map((t) => t.id)).toEqual(["refer", "feedback"]);
+    expect(tiles.map((t) => t.id)).toEqual(["refer"]);
   });
 
-  it("hides referrals and feedback when the member can't use them", () => {
-    expect(buildPaperwork(base({ referEnabled: false, feedbackEnabled: false })).anytime.map((t) => t.id)).toEqual(["expense"]);
+  it("hides referrals when the member can't use them", () => {
+    expect(buildPaperwork(base({ referEnabled: false })).anytime.map((t) => t.id)).toEqual(["expense"]);
   });
 });
 

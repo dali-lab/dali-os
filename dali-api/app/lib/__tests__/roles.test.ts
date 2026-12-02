@@ -10,7 +10,7 @@ import {
   isStaff,
   canViewForms,
   canViewStaffing,
-  getActiveCoreCycleTermIds,
+  getCoreAccessTermIds,
   isLabMentor,
   isCore,
   isLabMember,
@@ -67,9 +67,6 @@ beforeEach(() => {
     findFirst: vi.fn().mockResolvedValue(null),
     findUnique: vi.fn().mockResolvedValue(null),
   };
-  // Core access scopes to the active election cycle, looked up via
-  // currentTerm (findFirst) → cycle window (findMany). Default to a Spring
-  // term so Core checks resolve a non-empty cycle.
   (mockPrisma as any).term = {
     findFirst: vi.fn().mockResolvedValue({ id: "term-1", sortKey: 262 }),
     findMany: vi.fn().mockResolvedValue([{ id: "term-1" }]),
@@ -275,58 +272,54 @@ describe("canViewForms (Core, Admin, or Instructor)", () => {
   });
 });
 
-describe("getActiveCoreCycleTermIds (Spring-anchored Core cycle)", () => {
-  // sortKey = year*10 + (W=1, S=2, X=3, F=4). A cycle window spans
-  // [Spring N, Spring N+1) — i.e. [Y*10+2, (Y+1)*10+2). During Spring,
-  // the prior cycle [(Y-1)*10+2, Y*10+2) is also active for the handoff.
-
-  function expectWindow(
-    currentSortKey: number,
-    expected: { gte: number; lt: number },
-  ) {
-    mockPrisma.term.findFirst.mockResolvedValue({
-      id: "current",
-      sortKey: currentSortKey,
-    });
-    mockPrisma.term.findMany.mockResolvedValue([]);
-    return getActiveCoreCycleTermIds().then(() => {
-      expect(mockPrisma.term.findMany).toHaveBeenCalledWith({
-        where: { sortKey: { gte: expected.gte, lt: expected.lt } },
-        select: { id: true },
-      });
-    });
-  }
-
-  it("Summer 26X → cycle is [26S, 27S)", async () => {
-    await expectWindow(263, { gte: 262, lt: 272 });
-  });
-
-  it("Fall 26F → cycle is [26S, 27S)", async () => {
-    await expectWindow(264, { gte: 262, lt: 272 });
-  });
-
-  it("Winter 27W rolls back to the prior Spring → cycle is [26S, 27S)", async () => {
-    await expectWindow(271, { gte: 262, lt: 272 });
-  });
-
-  it("Spring 27S includes prior cycle for election handoff → [26S, 28S)", async () => {
-    await expectWindow(272, { gte: 262, lt: 282 });
-  });
-
-  it("returns [] when there is no current term", async () => {
-    mockPrisma.term.findFirst.mockResolvedValue(null);
-    const ids = await getActiveCoreCycleTermIds();
-    expect(ids).toEqual([]);
+describe("getCoreAccessTermIds", () => {
+  it("is the current term only", async () => {
+    mockPrisma.term.findFirst.mockResolvedValue({ id: "t-26f", sortKey: 264 });
+    expect(await getCoreAccessTermIds()).toEqual(["t-26f"]);
     expect(mockPrisma.term.findMany).not.toHaveBeenCalled();
   });
 
-  it("returns the matched term IDs from findMany", async () => {
-    mockPrisma.term.findFirst.mockResolvedValue({ id: "x", sortKey: 263 });
-    mockPrisma.term.findMany.mockResolvedValue([
-      { id: "t-26s" },
-      { id: "t-26x" },
-    ]);
-    expect(await getActiveCoreCycleTermIds()).toEqual(["t-26s", "t-26x"]);
+  it("is empty when there is no current term", async () => {
+    mockPrisma.term.findFirst.mockResolvedValue(null);
+    expect(await getCoreAccessTermIds()).toEqual([]);
+  });
+});
+
+describe("getUserRoles Core access by term", () => {
+  function coreRowsFor(termIds: string[]) {
+    mockPrisma.coreAssignment.findFirst.mockImplementation(
+      async ({ where }: { where: { termId: { in: string[] } } }) =>
+        where.termId.in.some((t) => termIds.includes(t)) ? { id: "ca" } : null,
+    );
+  }
+
+  beforeEach(() => {
+    mockPrisma.dALIMember.findUnique.mockResolvedValue({ id: "m" });
+    mockPrisma.adminMembership.findUnique.mockResolvedValue(null);
+    mockPrisma.term.findMany.mockResolvedValue(["t-26s", "t-26x", "t-26f", "t-27w"].map((id) => ({ id })));
+    mockPrisma.user.findUnique.mockResolvedValue({ membershipStatus: "Alumni" });
+  });
+
+  it("keeps an alum whose last Core row was the Spring handoff out of Core once Summer starts", async () => {
+    coreRowsFor(["t-26s"]);
+    mockPrisma.term.findFirst.mockResolvedValue({ id: "t-26x", sortKey: 263 });
+    const roles = await getUserRoles("ada");
+    expect(roles.isCore).toBe(false);
+    expect(roles.isAlumni).toBe(true);
+  });
+
+  it("gives both the outgoing and incoming cohort Core during the Spring handoff", async () => {
+    coreRowsFor(["t-26s"]);
+    mockPrisma.term.findFirst.mockResolvedValue({ id: "t-26s", sortKey: 262 });
+    mockPrisma.user.findUnique.mockResolvedValue({ membershipStatus: "Active" });
+    expect((await getUserRoles("ada")).isCore).toBe(true);
+  });
+
+  it("gives Core to a member with a row for the current term", async () => {
+    coreRowsFor(["t-26s", "t-26x", "t-26f", "t-27w"]);
+    mockPrisma.term.findFirst.mockResolvedValue({ id: "t-26f", sortKey: 264 });
+    mockPrisma.user.findUnique.mockResolvedValue({ membershipStatus: "Active" });
+    expect((await getUserRoles("bo")).isCore).toBe(true);
   });
 });
 

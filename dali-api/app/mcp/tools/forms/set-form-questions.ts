@@ -57,6 +57,9 @@ export async function runSetFormQuestions(ctx: McpCtx, args: Args) {
     questions: args.questions,
     description: args.description,
   });
+  // An open editor shows the live room, not the saved column, and would autosave it back over this write.
+  const { replaceFormDraftRoom } = await import("~/collab/write");
+  await replaceFormDraftRoom(args.formId, JSON.parse(args.questions) as object[], ctx.user.id);
   return { ok: true };
 }
 

@@ -1,7 +1,7 @@
 import type { Route } from "./+types/api.alumni-game.quest";
 import { requireMemberSession } from "~/lib/auth";
 import { isQuestFieldKey } from "~/alumni/lib/quest";
-import { acceptQuest, answerQuest, finishQuest } from "~/alumni/lib/quest-chat.server";
+import { acceptQuest, answerQuest, skipQuest } from "~/alumni/lib/quest-chat.server";
 
 export async function action({ request }: Route.ActionArgs) {
   const session = await requireMemberSession(request);
@@ -16,7 +16,6 @@ export async function action({ request }: Route.ActionArgs) {
     field?: unknown;
     value?: unknown;
     history?: unknown;
-    skipped?: unknown;
   } | null;
 
   if (body?.intent === "accept") {
@@ -35,7 +34,6 @@ export async function action({ request }: Route.ActionArgs) {
       firstName: session.auth.user.firstName ?? "",
       field: body.field,
       value: body.value,
-      skipped: body.skipped,
       history: body.history,
     });
     if (!result.ok) return Response.json({ error: result.error }, { status: 400 });
@@ -43,11 +41,12 @@ export async function action({ request }: Route.ActionArgs) {
     return Response.json({ ok, profile, percent, say, savedField });
   }
 
-  if (body?.intent === "finish") {
-    if (!(await finishQuest(userId, body.skipped))) {
-      return Response.json({ error: "There are questions left" }, { status: 400 });
-    }
-    return Response.json({ ok: true });
+  if (body?.intent === "skip") {
+    if (!isQuestFieldKey(body.field)) return Response.json({ error: "Invalid skip" }, { status: 400 });
+    const result = await skipQuest(userId, body.field);
+    if (!result.ok) return Response.json({ error: result.error }, { status: 400 });
+    const { ok, profile, percent, say } = result;
+    return Response.json({ ok, profile, percent, say });
   }
 
   return Response.json({ error: "Unknown intent" }, { status: 400 });

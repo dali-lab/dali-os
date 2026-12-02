@@ -52,6 +52,18 @@ describe("update_project", () => {
     ).rejects.toMatchObject({ status: 404 });
   });
 
+  it("lets a project member set deploymentUrlPartnerVisible", async () => {
+    vi.mocked(isCore).mockResolvedValue(false);
+    vi.mocked(isProjectMember).mockResolvedValue(true);
+    mockPrisma.project.findUnique.mockResolvedValue({ id: "p1" });
+    await runUpdateProject("u1", { projectId: "p1", deploymentUrlPartnerVisible: true });
+    expect(mockPrisma.project.update).toHaveBeenCalledWith({
+      where: { id: "p1" },
+      data: { deploymentUrlPartnerVisible: true },
+    });
+    expect(UPDATE_PROJECT_TOOL.inputSchema.properties.deploymentUrlPartnerVisible).toMatchObject({ type: "boolean" });
+  });
+
   it("rejects invalid status", async () => {
     vi.mocked(isCore).mockResolvedValue(true);
     vi.mocked(isProjectMember).mockResolvedValue(false);

@@ -259,10 +259,10 @@ function sumOrNull(values: (number | null)[]): number | null {
   return present.length ? present.reduce((a, b) => a + b, 0) : null;
 }
 
-export async function createFromReceipts(actor: ExpenseViewer, keys: string[], options: CreateFromReceiptsOptions = {}) {
+async function loadReceiptFiles(actor: ExpenseViewer, keys: string[], existing = 0) {
   const unique = [...new Set(keys)];
   if (unique.length === 0) throw new ExpenseError("invalid", "Add at least one receipt.");
-  if (unique.length > MAX_RECEIPTS_PER_EXPENSE) throw new ExpenseError("invalid", `Use up to ${MAX_RECEIPTS_PER_EXPENSE} receipts per expense.`);
+  if (existing + unique.length > MAX_RECEIPTS_PER_EXPENSE) throw new ExpenseError("invalid", `Use up to ${MAX_RECEIPTS_PER_EXPENSE} receipts per expense.`);
   try {
     for (const key of unique) assertOwnReceiptKey(actor.userId, key);
   } catch (e) {
@@ -270,7 +270,7 @@ export async function createFromReceipts(actor: ExpenseViewer, keys: string[], o
     throw e;
   }
 
-  const files = await Promise.all(
+  return Promise.all(
     unique.map(async (key) => {
       const head = await headObject(key);
       if (!head) throw new ExpenseError("invalid", "One of the receipts didn't finish uploading.");
@@ -282,6 +282,37 @@ export async function createFromReceipts(actor: ExpenseViewer, keys: string[], o
       return { key, contentType: contentType as ReceiptContentType, bytes: new Uint8Array(body), sha256: sha256Hex(body) };
     }),
   );
+}
+
+export async function addReceipts(actor: ExpenseViewer, id: string, keys: string[]) {
+  const e = await loadVisible(actor, id);
+  authorize(e, "update", actor);
+  const files = await loadReceiptFiles(actor, keys, e.receipts.length);
+  const extraction = await extractReceipts(actor.userId, files);
+  try {
+    await prisma.$transaction([
+      prisma.expenseReceipt.createMany({
+        data: files.map((f, i) => ({
+          expenseId: id,
+          s3Key: f.key,
+          contentType: f.contentType,
+          sha256: f.sha256,
+          kind: extraction.receipts[i].kind,
+          extracted: extraction.receipts[i] as unknown as Prisma.InputJsonValue,
+        })),
+      }),
+      prisma.expense.updateMany({ where: { id, status: e.status }, data: { noReceipt: false } }),
+    ]);
+  } catch (err) {
+    if (isUniqueViolation(err)) throw new ExpenseError("conflict", "One of those receipts is already on an expense.");
+    throw err;
+  }
+  await auditExpense(actor, "expense.add_receipts", id, { receipts: files.length });
+  return toDetail(await load(id), { urls: false });
+}
+
+export async function createFromReceipts(actor: ExpenseViewer, keys: string[], options: CreateFromReceiptsOptions = {}) {
+  const files = await loadReceiptFiles(actor, keys);
 
   const extraction = await extractReceipts(actor.userId, files);
   const primary = extraction.receipts.find((r) => r.kind === "PAYMENT_PROOF") ?? extraction.receipts[0];
@@ -500,16 +531,26 @@ export async function updateExpense(actor: ExpenseViewer, id: string, patch: Upd
 export async function submitExpense(actor: ExpenseViewer, id: string) {
   const e = await loadVisible(actor, id);
   authorize(e, "submit", actor);
+  const resubmit = e.status === "RETURNED";
   await guardedUpdate(e, {
     status: "SUBMITTED",
     submittedAt: new Date(),
     approverId: null,
     decidedAt: null,
-    decisionNote: null,
+    decisionNote: resubmit ? e.decisionNote : null,
   });
-  await auditExpense(actor, "expense.submit", id, { paidWith: e.paidWith, cardId: e.cardId });
+  await auditExpense(actor, "expense.submit", id, { paidWith: e.paidWith, cardId: e.cardId, resubmit });
   const recipients = await approverUserIds(e);
   const submitter = `${e.submitter.firstName} ${e.submitter.lastName}`.trim();
+  if (resubmit && e.approverId && recipients.includes(e.approverId)) {
+    await notifySafely({
+      eventType: "expense.resubmitted",
+      createdByUserId: actor.userId,
+      message: { title: `Resubmitted: ${titleOf(e)}`, body: `${submitter} sent back the expense you returned.`, link: expenseLink(id) },
+      recipients: [{ userId: e.approverId }],
+    });
+    return toDetail(await load(id), { urls: false });
+  }
   await notifySafely({
     eventType: "expense.submitted",
     createdByUserId: actor.userId,
@@ -570,17 +611,20 @@ export async function decideExpense(actor: ExpenseViewer, id: string, input: Dec
     await guardedUpdate(e, data);
   }
 
-  await auditExpense(actor, "expense.decide", id, { decision: input.decision, reviewOnly: action === "approve" && e.paidWith === "STAFF_CARD", note });
-  await notifySafely({
-    eventType: action === "approve" ? "expense.approved" : "expense.returned",
-    createdByUserId: actor.userId,
-    message: {
-      title: `${action === "return" ? "Expense returned" : e.paidWith === "STAFF_CARD" ? "Expense reviewed" : "Expense approved"}: ${titleOf(e)}`,
-      body: action === "return" ? note : null,
-      link: expenseLink(id),
-    },
-    recipients: [{ userId: e.submitterId }],
-  });
+  const reviewOnly = action === "approve" && e.paidWith === "STAFF_CARD";
+  await auditExpense(actor, "expense.decide", id, { decision: input.decision, reviewOnly, note });
+  if (!reviewOnly) {
+    await notifySafely({
+      eventType: action === "approve" ? "expense.approved" : "expense.returned",
+      createdByUserId: actor.userId,
+      message: {
+        title: `${action === "return" ? "Expense returned" : "Expense approved"}: ${titleOf(e)}`,
+        body: action === "return" ? note : null,
+        link: expenseLink(id),
+      },
+      recipients: [{ userId: e.submitterId }],
+    });
+  }
   return toDetail(await load(id), { urls: false });
 }
 
@@ -654,7 +698,12 @@ export function scopeWhere(actor: ExpenseViewer, scope: ExpenseScope): Prisma.Ex
   };
 }
 
-export async function listExpenses(actor: ExpenseViewer, scope: ExpenseScope = "mine", filters: ExpenseFilters = {}) {
+export async function countAwaitingReview(actor: ExpenseViewer): Promise<number> {
+  if (!expenseTabs(actor).approvals) return 0;
+  return prisma.expense.count({ where: { AND: [scopeWhere(actor, "approvals"), { status: "SUBMITTED" }] } });
+}
+
+function expensesWhere(actor: ExpenseViewer, scope: ExpenseScope, filters: ExpenseFilters): Prisma.ExpenseWhereInput {
   const and: Prisma.ExpenseWhereInput[] = [scopeWhere(actor, scope)];
   const status = filters.status ?? (scope === "approvals" ? (["SUBMITTED"] as const) : undefined);
   if (status?.length) and.push({ status: { in: [...status] } });
@@ -664,9 +713,16 @@ export async function listExpenses(actor: ExpenseViewer, scope: ExpenseScope = "
   if (filters.from || filters.to) and.push({ purchasedAt: { gte: filters.from, lte: filters.to } });
   if (filters.noReceipt !== undefined) and.push({ noReceipt: filters.noReceipt });
   if (filters.outstanding) and.push({ status: "APPROVED", paidWith: "OWN_CARD" });
+  return { AND: and };
+}
 
+export async function countExpenses(actor: ExpenseViewer, scope: ExpenseScope = "mine", filters: ExpenseFilters = {}): Promise<number> {
+  return prisma.expense.count({ where: expensesWhere(actor, scope, filters) });
+}
+
+export async function listExpenses(actor: ExpenseViewer, scope: ExpenseScope = "mine", filters: ExpenseFilters = {}) {
   const rows = await prisma.expense.findMany({
-    where: { AND: and },
+    where: expensesWhere(actor, scope, filters),
     include: { ...DETAIL_INCLUDE, receipts: { select: { id: true, kind: true } } },
     orderBy: [{ purchasedAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
     take: Math.min(filters.limit ?? 200, 500),

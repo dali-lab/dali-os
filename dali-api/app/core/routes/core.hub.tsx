@@ -1,5 +1,6 @@
 import { redirect, useLoaderData } from "react-router";
 import type { Route } from "./+types/core.hub";
+import { useFeatureFlag } from "~/components/FeatureFlags";
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { isCore } from "~/lib/roles";
@@ -7,6 +8,8 @@ import { OsPageHeader } from "~/components/os-section";
 import { getOpenCycles } from "~/hiring/lib/cycles";
 import { isCoreCycleEligible } from "~/hiring/lib/core-hiring.server";
 import { loadCoreTaskboard } from "~/core/lib/taskboard.server";
+import { loadProgressBoardData } from "~/projects/lib/progress-board.server";
+import { ProgressTab } from "~/projects/progress/ProgressTab";
 import { CoreTaskBoard } from "~/core/components/taskboard/CoreTaskBoard";
 
 export async function loader({ request }: Route.LoaderArgs) {
@@ -27,7 +30,14 @@ export async function loader({ request }: Route.LoaderArgs) {
   const board = await loadCoreTaskboard(auth.user.sub, request);
   const currentUserName =
     [auth.user.firstName, auth.user.lastName].filter(Boolean).join(" ") || auth.user.email;
-  return { ...board, currentUserId: auth.user.sub, currentUserName };
+  const progress = await loadProgressBoardData({
+    projectId: board.projectId,
+    userId: auth.user.sub,
+    request,
+    canEditSettings: true,
+    memberDirectory: board.options.members,
+  });
+  return { ...board, progress, currentUserId: auth.user.sub, currentUserName };
 }
 
 // Filters and the open task live in the query string; none of them need the board refetched.
@@ -49,10 +59,22 @@ export function shouldRevalidate({
 }
 
 export default function CoreTaskboardPage() {
-  const { projectId, tasks, options, currentUserId, currentUserName } = useLoaderData<typeof loader>();
+  const { projectId, tasks, options, progress, currentUserId, currentUserName } = useLoaderData<typeof loader>();
+  const productTracking = useFeatureFlag("product-tracking");
   return (
     <div className="flex flex-col gap-6">
       <OsPageHeader title="Taskboard" />
+      {productTracking && progress ? (
+        <ProgressTab
+          data={progress}
+          tasks={tasks}
+          options={options}
+          canEdit
+          currentUserId={currentUserId}
+          currentUserName={currentUserName}
+          timeline={null}
+        />
+      ) : (
       <CoreTaskBoard
         projectId={projectId}
         initialTasks={tasks}
@@ -60,6 +82,7 @@ export default function CoreTaskboardPage() {
         currentUserId={currentUserId}
         currentUserName={currentUserName}
       />
+      )}
     </div>
   );
 }

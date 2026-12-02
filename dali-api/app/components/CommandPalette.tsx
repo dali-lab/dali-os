@@ -38,7 +38,9 @@ import {
   Sparkles,
   Library,
   Receipt,
+  Plus,
 } from "lucide-react";
+import { requestNewTask } from "~/projects/progress/new-task/events";
 import { Modal } from "~/components/Modal";
 import { Avatar } from "~/components/ui/Avatar";
 import { createSearchCache } from "~/lib/search-cache";
@@ -118,7 +120,7 @@ export const TYPE_META: Record<SearchResultType, { icon: LucideIcon; section: st
   partnerApplication: { icon: Handshake, section: "Partner applications" },
   guide: { icon: BookOpen, section: "Guides" },
   helpArticle: { icon: HelpCircle, section: "Help" },
-  resourceHub: { icon: Library, section: "Resource Hub" },
+  resources: { icon: Library, section: "Resources" },
 };
 
 const PAGE_KIND_ICON = { Folder, Whiteboard: Shapes, Notebook: NotebookPen, Slides: Presentation } as const;
@@ -142,7 +144,7 @@ const SECTION_ORDER = [
   "Hiring library",
   "Hiring cycles",
   "Partner applications",
-  "Resource Hub",
+  "Resources",
   "Guides",
   "Help",
 ];
@@ -311,6 +313,18 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
         icon: Compass,
         action: { kind: "run", run: () => window.dispatchEvent(new Event("dali:start-tour")) },
       },
+      ...(flags["product-tracking"] && !roles.isAlumni
+        ? [
+            {
+              id: "cmd-new-task",
+              title: "New task",
+              keywords: ["create", "add", "todo"],
+              subtitle: "Command",
+              icon: Plus,
+              action: { kind: "run", run: () => window.setTimeout(requestNewTask, 0) },
+            } satisfies PaletteItem,
+          ]
+        : []),
       ...(flags.expenses && !roles.isAlumni
         ? [
             {

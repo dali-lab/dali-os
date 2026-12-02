@@ -10,6 +10,7 @@ import { listProjectInfraRequests } from "~/lib/infra/requests.server";
 import { requireAuth, redirectNonMemberToPortal } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { coreBoardPathFor } from "~/projects/lib/task-board";
+import { boardPathFor } from "~/lib/task-href";
 import { fullName, UNKNOWN_LABEL } from "~/lib/display";
 import { USER_NAME_SELECT } from "~/lib/prisma-shapes";
 import { resolvePhotoUrl } from "~/lib/photo";
@@ -42,6 +43,7 @@ import {
   computeStatusBreakdown,
   type ProjectWorkStatus,
 } from "~/projects/lib/project-status";
+import { loadProgressBoardData } from "~/projects/lib/progress-board.server";
 import { loadProjectDriveScope } from "~/drive/lib/drive-scopes.server";
 import { PROJECT_PAGE_SELECT, PROJECT_FILE_SELECT } from "~/drive/lib/drive.server";
 
@@ -93,6 +95,7 @@ export async function loadProjectDetail({
       repoUrls: true,
       figmaUrls: true,
       deploymentUrl: true,
+      deploymentUrlPartnerVisible: true,
       githubTeamSlug: true,
       slackChannelName: true,
       slackChannelId: true,
@@ -272,6 +275,7 @@ export async function loadProjectDetail({
 
   if (!project) throw new Response("Not found", { status: 404 });
   if (project.kind === "CoreBoard") return redirect(coreBoardPathFor(request.url));
+  if (project.kind === "EducationBoard" || project.kind === "AlumniOutreach") return redirect(boardPathFor(project.kind, request.url));
 
   // A published showcase is the project's public dali.website card. Alumni are
   // sent straight to it; everyone else keeps the internal hub and gets a
@@ -924,7 +928,16 @@ export async function loadProjectDetail({
     statusNow,
   );
 
+  const progress = await loadProgressBoardData({
+    projectId: project.id,
+    userId: auth.user.sub,
+    request,
+    canEditSettings: canEdit,
+    memberDirectory: boardOptions.members,
+  });
+
   return {
+    progress,
     infra,
     showcasePublished: publishedShowcase !== null,
     // Core-only fields are redacted server-side, not just hidden in JSX: this
@@ -944,6 +957,7 @@ export async function loadProjectDetail({
         repoUrls: project.repoUrls,
         figmaUrls: project.figmaUrls,
         deploymentUrl: project.deploymentUrl,
+        deploymentUrlPartnerVisible: project.deploymentUrlPartnerVisible,
         githubTeamSlug: project.githubTeamSlug,
         slackChannelName: project.slackChannelName,
         slackChannelId: project.slackChannelId,

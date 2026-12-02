@@ -58,6 +58,11 @@ vi.mock("~/forms/lib/form-tracker.server", () => ({
 }));
 vi.mock("~/forms/lib/version-summary.server", () => ({ loadVersionSummary: vi.fn() }));
 vi.mock("~/forms/lib/version-responses.server", () => ({ versionResponsesWhere: vi.fn() }));
+vi.mock("~/collab/write", () => ({ replaceFormDraftRoom: vi.fn() }));
+vi.mock("~/forms/lib/form-usages.server", () => ({
+  formUsages: vi.fn(),
+  staffingUsage: (usages: { kind: string }[]) => usages.find((u) => u.kind === "staffing") ?? null,
+}));
 
 import { canSeeForm, canBuildForm, canCreateForm } from "~/forms/lib/form-access.server";
 import { loadFormForEdit, runFormsAction, type FormDetail } from "~/forms/lib/forms-data";
@@ -68,6 +73,8 @@ import { loadTrackerList, sendFormReminder } from "~/forms/lib/form-tracker.serv
 import { loadVersionSummary } from "~/forms/lib/version-summary.server";
 import { versionResponsesWhere } from "~/forms/lib/version-responses.server";
 import { prisma } from "~/lib/db.server";
+import { replaceFormDraftRoom } from "~/collab/write";
+import { formUsages } from "~/forms/lib/form-usages.server";
 
 import { LIST_FORMS_TOOL, runListForms } from "../list-forms";
 import { GET_FORM_TOOL, runGetForm } from "../get-form";
@@ -104,8 +111,17 @@ function ctx(id = "u1") {
   };
 }
 
+const BIDS_26F = {
+  kind: "staffing" as const,
+  label: "26F Project Bids",
+  href: "/core/project-bids?term=t26f&settings=1",
+  termCode: "26F",
+  slot: "project-bids",
+};
+
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(formUsages).mockResolvedValue([]);
 });
 
 // ─── Scopes ──────────────────────────────────────────────────────────────────
@@ -146,11 +162,19 @@ describe("get_form", () => {
     expect(loadFormForEdit).not.toHaveBeenCalled();
   });
 
-  it("returns the editor view by formId", async () => {
+  it("returns the editor view by formId, with where the form is used", async () => {
     const form = { id: "fm1", listed: true } as FormDetail;
     vi.mocked(canBuildForm).mockResolvedValue(true);
     vi.mocked(loadFormForEdit).mockResolvedValue(form);
-    await expect(runGetForm(ctx(), { formId: "fm1" })).resolves.toBe(form);
+    vi.mocked(formUsages).mockResolvedValue([BIDS_26F]);
+    await expect(runGetForm(ctx(), { formId: "fm1" })).resolves.toEqual({ ...form, usedBy: [BIDS_26F] });
+    expect(formUsages).toHaveBeenCalledWith("fm1");
+  });
+
+  it("returns an empty usedBy for a form nothing uses", async () => {
+    vi.mocked(canBuildForm).mockResolvedValue(true);
+    vi.mocked(loadFormForEdit).mockResolvedValue({ id: "fm1" } as FormDetail);
+    expect(await runGetForm(ctx(), { formId: "fm1" })).toMatchObject({ usedBy: [] });
   });
 
   it("404s the editor view for a missing form", async () => {
@@ -184,6 +208,7 @@ describe("get_form", () => {
     vi.mocked(loadPublicForm).mockResolvedValue(form);
     await expect(runGetForm(ctx(), { token: "tok" })).resolves.toBe(form);
     expect(loadPublicForm).toHaveBeenCalledWith("tok", "u1");
+    expect(formUsages).not.toHaveBeenCalled();
   });
 });
 
@@ -576,6 +601,36 @@ describe("submit_form", () => {
 // ─── manage_form ──────────────────────────────────────────────────────────────
 
 describe("manage_form", () => {
+  it.each(["publish", "unpublish", "set_settings"])(
+    "points %s on a staffing form at manage_staffing with its round and slot",
+    async (action) => {
+      vi.mocked(canBuildForm).mockResolvedValue(true);
+      vi.mocked(formUsages).mockResolvedValue([BIDS_26F]);
+      await expect(runManageForm(ctx(), { action, formId: "fm1", listed: true })).rejects.toMatchObject({
+        name: "McpInvalidError",
+        message: expect.stringContaining("manage_staffing set_slot_published with termCode 26F and slot project-bids"),
+      });
+      expect(runFormsAction).not.toHaveBeenCalled();
+    },
+  );
+
+  it("leaves non-distribution actions on a staffing form to the forms action", async () => {
+    vi.mocked(canBuildForm).mockResolvedValue(true);
+    vi.mocked(formUsages).mockResolvedValue([BIDS_26F]);
+    vi.mocked(runFormsAction).mockResolvedValue({ ok: true });
+    await expect(runManageForm(ctx(), { action: "rename", formId: "fm1", name: "Bids" })).resolves.toEqual({ ok: true });
+    expect(formUsages).not.toHaveBeenCalled();
+  });
+
+  it("lets the forms action answer for forms other features manage", async () => {
+    vi.mocked(canBuildForm).mockResolvedValue(true);
+    vi.mocked(formUsages).mockResolvedValue([{ kind: "hiring", label: "Hiring" }]);
+    vi.mocked(runFormsAction).mockResolvedValue({ error: "This form is managed by another feature", status: 409 });
+    await expect(runManageForm(ctx(), { action: "unpublish", formId: "fm1" })).rejects.toMatchObject({
+      message: "This form is managed by another feature",
+    });
+  });
+
   it("throws invalid for unknown action", async () => {
     vi.mocked(canBuildForm).mockResolvedValue(true);
     vi.mocked(canCreateForm).mockResolvedValue(true);
@@ -761,7 +816,29 @@ describe("set_form_questions", () => {
     await expect(
       runSetFormQuestions(ctx(), { action: "save_version", formId: "fm1", questions: "[]" }),
     ).rejects.toMatchObject({ name: "McpInvalidError" });
+    expect(replaceFormDraftRoom).not.toHaveBeenCalled();
   });
+
+  it.each(["save_draft", "save_version"])(
+    "%s puts the saved questions in the live editor room, exclusions included",
+    async (action) => {
+      const questions = [
+        {
+          key: "p1",
+          type: "reference",
+          required: true,
+          data: {
+            label: "Project Pref #1",
+            referenceSource: "projects:active-in-term",
+            referenceTermId: "t1",
+            referenceExcludedProjectIds: ["proj-x"],
+          },
+        },
+      ];
+      await runSetFormQuestions(ctx(), { action, formId: "fm1", questions: JSON.stringify(questions) });
+      expect(replaceFormDraftRoom).toHaveBeenCalledWith("fm1", questions, "u1");
+    },
+  );
 });
 
 describe("remind_form_respondents", () => {

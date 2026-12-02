@@ -622,6 +622,7 @@ describe("countOpenGeneralTasks", () => {
     const { where } = mockPrisma.notification.count.mock.calls[0][0];
     expect(where.AND[0]).toEqual(expectedWhere("user-1"));
     expect([...where.AND[1].eventType.notIn].sort()).toEqual([
+      "alumni.outreach_no_reply",
       "project.sprint_closed",
       "task.assigned",
       "task.comment",
@@ -680,10 +681,16 @@ describe("project tasks", () => {
     const page = await listMyProjectTasksPage("user-1", { cursor: "4", limit: 2 });
     expect(page.items.map((t) => t.id)).toEqual(["p1", "p2"]);
     expect(page.nextCursor).toBe("6");
-    expect(page.items[0]).toMatchObject({ projectName: "Atlas", link: "/projects/proj-1?tab=board&task=p1" });
+    expect(page.items[0]).toMatchObject({ projectName: "Atlas", link: "/projects/proj-1?side=task:p1" });
 
     mockPrisma.task.findMany.mockResolvedValue([projectRow(1)]);
     expect((await listMyProjectTasksPage("user-1", { limit: 2 })).nextCursor).toBeNull();
+  });
+
+  it("links an outreach card to the Alumni page", async () => {
+    mockPrisma.task.findMany.mockResolvedValue([{ ...projectRow(1), project: { name: "Alumni outreach", kind: "AlumniOutreach" } }]);
+    const page = await listMyProjectTasksPage("user-1");
+    expect(page.items[0]!.link).toBe("/core/alumni?side=task:p1");
   });
 
   it("reads a bad offset cursor as the first page", () => {

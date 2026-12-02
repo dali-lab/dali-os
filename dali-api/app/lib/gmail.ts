@@ -100,10 +100,12 @@ export function makeRawEmail(
   ics?: string,
   attachments?: EmailAttachment[],
   textBody?: string,
+  replyTo?: string,
 ): string {
   const headers = [
     `From: ${encodeHeader(APPLICATIONS_FROM_NAME)} <${sanitizeHeader(from)}>`,
     `To: ${sanitizeHeader(to)}`,
+    ...(replyTo ? [`Reply-To: ${sanitizeHeader(replyTo)}`] : []),
     `Subject: ${encodeHeader(subject)}`,
     'MIME-Version: 1.0',
   ]
@@ -245,6 +247,7 @@ export async function sendEmail({
   ics,
   attachments,
   from = GMAIL_USER,
+  replyTo,
 }: {
   refreshToken: string
   to: string
@@ -261,6 +264,7 @@ export async function sendEmail({
   // refreshToken authenticates as, or Gmail rejects the send. Defaults to the
   // applications@ identity for callers that pass its token.
   from?: string
+  replyTo?: string
 }) {
   const env = getAppEnv()
 
@@ -294,6 +298,7 @@ export async function sendEmail({
     actualIcs,
     attachments,
     actualText,
+    replyTo,
   )
 
   // `me` = the account the token authenticates as. Using the sender's own

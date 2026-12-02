@@ -20,7 +20,7 @@ export type TermRow = {
 };
 
 export type AnytimeTile = {
-  id: "expense" | "cards" | "refer" | "feedback" | "certificates" | "signed";
+  id: "expense" | "refer" | "certificates" | "signed";
   title: string;
   detail: string;
   href: string;
@@ -35,6 +35,7 @@ export type SetupItem = {
 };
 
 export type Paperwork = {
+  termHeading: "This term" | "Next term";
   termLabel: string | null;
   waiting: WaitingItem[];
   term: TermRow[];
@@ -44,6 +45,7 @@ export type Paperwork = {
 
 export type PaperworkInput = {
   termLabel: string | null;
+  termIsNext: boolean;
   returnedExpenses: { id: string; merchant: string | null; totalCents: number | null; decisionNote: string | null }[];
   unpaidExpenseCount: number;
   expensesEnabled: boolean;
@@ -55,7 +57,6 @@ export type PaperworkInput = {
   applications: { id: string; title: string; body: string | null; link: string | null; dueAt: string | null }[];
   referEnabled: boolean;
   referralCount: number;
-  feedbackEnabled: boolean;
   certificateCount: number;
   wallet: { done: boolean } | null;
   graduationEmail: { done: boolean } | null;
@@ -145,17 +146,14 @@ function anytimeTiles(input: PaperworkInput): AnytimeTile[] {
     tiles.push({
       id: "expense",
       title: "File an expense",
-      detail: input.unpaidExpenseCount > 0 ? `${input.unpaidExpenseCount} not paid back yet` : "Receipts for lab purchases",
+      detail:
+        input.unpaidExpenseCount > 0
+          ? `${input.unpaidExpenseCount} not paid back yet`
+          : input.fileableCards.length > 0
+            ? input.fileableCards.map((c) => `${c.nickname} ··${c.last4}`).join(", ")
+            : "Receipts for lab purchases",
       href: "/expenses",
     });
-    if (input.fileableCards.length > 0) {
-      tiles.push({
-        id: "cards",
-        title: "Staff cards you can use",
-        detail: input.fileableCards.map((c) => `${c.nickname} ··${c.last4}`).join(", "),
-        href: "/expenses",
-      });
-    }
   }
   if (input.referEnabled) {
     tiles.push({
@@ -164,9 +162,6 @@ function anytimeTiles(input: PaperworkInput): AnytimeTile[] {
       detail: input.referralCount > 0 ? `${input.referralCount} sent` : "Leads for new partner projects",
       href: "/refer",
     });
-  }
-  if (input.feedbackEnabled) {
-    tiles.push({ id: "feedback", title: "Send feedback", detail: "Bugs and suggestions for DALI OS", href: "/feedback" });
   }
   if (input.certificateCount > 0) {
     tiles.push({ id: "certificates", title: "Your certificates", detail: `${input.certificateCount} earned`, href: "/education" });
@@ -218,6 +213,7 @@ function setupItems(input: PaperworkInput): SetupItem[] {
 
 export function buildPaperwork(input: PaperworkInput): Paperwork {
   return {
+    termHeading: input.termIsNext ? "Next term" : "This term",
     termLabel: input.termLabel,
     waiting: waitingItems(input),
     term: termRows(input),

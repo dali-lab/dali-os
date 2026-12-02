@@ -1,8 +1,19 @@
 import { prisma, Prisma } from "~/lib/db.server";
+import { fullName } from "~/lib/display";
+import { outreachTitle } from "~/alumni/lib/outreach-model";
 import { logAuditEvent } from "~/lib/audit";
+import { isLinkableOffering } from "./education-board.server";
 import { syncIssueForTask } from "./github-task-sync";
 import { notifyTaskAssigned } from "./task-notifications.server";
 import type { ChecklistItem } from "./task-checklist";
+import {
+  currentSprintStart,
+  defaultDeadlineForSprint,
+  educationDefaultDeadline,
+  isProductTrackingOn,
+  loadBoardSprintContext,
+  snapToBoardSprint,
+} from "./task-sprint.server";
 
 export class TaskUpdateError extends Error {
   constructor(
@@ -22,12 +33,16 @@ export type TaskPatch = Partial<{
   priority: Priority;
   startsAt: Date | null;
   dueAt: Date | null;
+  dueAtDefault: boolean;
   epicId: string | null;
   storyId: string | null;
   domainId: string | null;
   checklist: ChecklistItem[] | null;
   assigneeUserIds: string[];
   dependsOnTaskIds: string[];
+  sprintStartsOn: Date | null;
+  offeringId: string | null;
+  alumId: string;
 }>;
 
 const has = (patch: TaskPatch, key: keyof TaskPatch) => patch[key] !== undefined;
@@ -36,11 +51,24 @@ export async function updateTask(a: {
   taskId: string;
   actorId: string;
   patch: TaskPatch;
+  request?: Request;
 }): Promise<{ noop: boolean }> {
   const { taskId, actorId, patch } = a;
   const task = await prisma.task.findUnique({
     where: { id: taskId },
-    select: { id: true, githubIssueNumber: true, projectId: true, epicId: true, storyId: true },
+    select: {
+      id: true,
+      githubIssueNumber: true,
+      projectId: true,
+      epicId: true,
+      storyId: true,
+      status: true,
+      sprintStartsOn: true,
+      dueAtDefault: true,
+      offeringId: true,
+      alumId: true,
+      project: { select: { kind: true } },
+    },
   });
   if (!task) throw new TaskUpdateError("Task not found", 404);
 
@@ -54,15 +82,80 @@ export async function updateTask(a: {
     epicId?: string | null;
     storyId?: string | null;
     checklist?: ChecklistItem[] | typeof Prisma.JsonNull;
+    dueAtDefault?: boolean;
+    sprintStartsOn?: Date | null;
+    offeringId?: string | null;
+    alumId?: string | null;
   } = {};
   if (has(patch, "title")) data.title = patch.title;
   if (has(patch, "description")) data.description = patch.description;
   if (has(patch, "priority")) data.priority = patch.priority;
   if (has(patch, "startsAt")) data.startsAt = patch.startsAt;
-  if (has(patch, "dueAt")) data.dueAt = patch.dueAt;
+  if (has(patch, "dueAt")) {
+    data.dueAt = patch.dueAt;
+    data.dueAtDefault = !!patch.dueAt && patch.dueAtDefault === true;
+  }
   if (has(patch, "domainId")) data.domainId = patch.domainId;
   if (has(patch, "checklist")) {
     data.checklist = patch.checklist && patch.checklist.length > 0 ? patch.checklist : Prisma.JsonNull;
+  }
+
+  if (has(patch, "offeringId") && patch.offeringId) {
+    const offering = await prisma.educationOffering.findUnique({
+      where: { id: patch.offeringId },
+      select: { id: true },
+    });
+    if (!offering) throw new TaskUpdateError("Offering not found", 400);
+  }
+  const touchesEducationFields = has(patch, "offeringId") || (has(patch, "dueAt") && patch.dueAt === null);
+  const onEducationBoard =
+    touchesEducationFields &&
+    (await prisma.project.findUnique({ where: { id: task.projectId }, select: { kind: true } }))?.kind ===
+      "EducationBoard";
+  if (onEducationBoard && patch.offeringId && !(await isLinkableOffering(patch.offeringId))) {
+    throw new TaskUpdateError("Choose a current or upcoming offering", 400);
+  }
+  if (has(patch, "offeringId")) data.offeringId = patch.offeringId;
+  const eduDueRefill =
+    onEducationBoard &&
+    task.status !== "Backlog" &&
+    ((has(patch, "dueAt") && patch.dueAt === null) || (has(patch, "offeringId") && task.dueAtDefault && !has(patch, "dueAt"))) &&
+    (await isProductTrackingOn(actorId, a.request));
+  if (eduDueRefill) {
+    data.dueAt = await educationDefaultDeadline(has(patch, "offeringId") ? (patch.offeringId ?? null) : task.offeringId);
+    data.dueAtDefault = true;
+  }
+
+  const sprintExplicit = has(patch, "sprintStartsOn");
+  const dueCleared = has(patch, "dueAt") && patch.dueAt === null && task.status !== "Backlog";
+  const dueSetOnUnplanned =
+    !!patch.dueAt && task.sprintStartsOn === null && !sprintExplicit && task.status !== "Backlog";
+  if (sprintExplicit || dueCleared || dueSetOnUnplanned) {
+    const ctx = await loadBoardSprintContext(task.projectId);
+    if (ctx) {
+      let start: number | null = task.sprintStartsOn ? task.sprintStartsOn.getTime() : null;
+      if (sprintExplicit) {
+        start = patch.sprintStartsOn ? snapToBoardSprint(ctx, patch.sprintStartsOn.getTime()) : null;
+        data.sprintStartsOn = start === null ? null : new Date(start);
+        if (task.dueAtDefault && !has(patch, "dueAt")) {
+          const due = defaultDeadlineForSprint(ctx, start);
+          if (due) data.dueAt = due;
+        }
+      } else if (dueSetOnUnplanned) {
+        start = snapToBoardSprint(ctx, patch.dueAt!.getTime());
+        data.sprintStartsOn = start === null ? null : new Date(start);
+      }
+      if (dueCleared && (await isProductTrackingOn(actorId, a.request))) {
+        const due = defaultDeadlineForSprint(ctx, start ?? currentSprintStart(ctx));
+        if (due) {
+          data.dueAt = due;
+          data.dueAtDefault = true;
+          if (start === null && !task.sprintStartsOn) {
+            data.sprintStartsOn = new Date(currentSprintStart(ctx)!);
+          }
+        }
+      }
+    }
   }
 
   const epicInPatch = has(patch, "epicId");
@@ -100,6 +193,26 @@ export async function updateTask(a: {
 
     if (nextEpicId !== currentEpicId) data.epicId = nextEpicId;
     if (nextStoryId !== currentStoryId) data.storyId = nextStoryId;
+  }
+
+  const onOutreach = task.project?.kind === "AlumniOutreach";
+  if (has(patch, "alumId") && !onOutreach) throw new TaskUpdateError("Alumni can only be set on the outreach board", 400);
+  if (onOutreach && (has(patch, "alumId") || "storyId" in data)) {
+    const nextAlumId = has(patch, "alumId") ? patch.alumId! : task.alumId;
+    const nextStoryId = "storyId" in data ? data.storyId : task.storyId;
+    const [alum, role] = await Promise.all([
+      nextAlumId
+        ? prisma.user.findUnique({
+            where: { id: nextAlumId },
+            select: { firstName: true, lastName: true, membershipStatus: true },
+          })
+        : null,
+      nextStoryId ? prisma.userStory.findUnique({ where: { id: nextStoryId }, select: { title: true } }) : null,
+    ]);
+    if (!alum || alum.membershipStatus !== "Alumni") throw new TaskUpdateError("Alum not found", 400);
+    if (!role) throw new TaskUpdateError("Choose a role", 400);
+    if (has(patch, "alumId")) data.alumId = nextAlumId;
+    data.title = outreachTitle(fullName(alum), role.title);
   }
 
   const assigneeIds = patch.assigneeUserIds;

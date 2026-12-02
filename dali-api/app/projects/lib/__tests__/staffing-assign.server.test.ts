@@ -89,6 +89,17 @@ describe("assignStaffing", () => {
     expect(publishCycleChange).not.toHaveBeenCalled();
   });
 
+  it("only counts staffable domains, so a system domain like Core is rejected", async () => {
+    db.domain.count.mockResolvedValue(0);
+    await expect(
+      assignStaffing({ ...base, projectId: "pB", domains: [{ domainId: "domain_core_system", level: "P3" }] }),
+    ).rejects.toMatchObject({ status: 400 });
+    expect(db.domain.count).toHaveBeenCalledWith({
+      where: { id: { in: ["domain_core_system"] }, isSystem: false },
+    });
+    expect(db.staffingAssignment.create).not.toHaveBeenCalled();
+  });
+
   it("requires domains when assigning to a project", async () => {
     await expect(assignStaffing({ ...base, projectId: "pB" })).rejects.toBeInstanceOf(StaffingWriteError);
   });

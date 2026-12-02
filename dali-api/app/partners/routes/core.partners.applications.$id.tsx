@@ -501,13 +501,8 @@ export async function action({ request, params }: Route.ActionArgs) {
           applicant.applicantContact.name,
           when,
           details,
+          { applicationId: params.id, actorUserId: auth.user.sub },
         );
-        await logPartnerActivity(prisma, {
-          applicationId: params.id,
-          actorUserId: auth.user.sub,
-          type: "EmailSent",
-          metadata: { kind: "meeting-invite" },
-        });
       }
 
     } else if (intent === "send-application") {
@@ -525,13 +520,8 @@ export async function action({ request, params }: Route.ActionArgs) {
           applicant.applicantContact.email,
           applicant.applicantContact.name,
           nextSteps + `\n\nApply here: ${getFrontendUrl()}/partner/apply`,
+          { applicationId: params.id, actorUserId: auth.user.sub },
         );
-        await logPartnerActivity(prisma, {
-          applicationId: params.id,
-          actorUserId: auth.user.sub,
-          type: "EmailSent",
-          metadata: { kind: "next-steps" },
-        });
       }
 
     } else if (intent === "reject") {
@@ -557,13 +547,8 @@ export async function action({ request, params }: Route.ActionArgs) {
           applicant.applicantContact.email,
           applicant.applicantContact.name,
           reason,
+          { applicationId: params.id, actorUserId: auth.user.sub },
         );
-        await logPartnerActivity(prisma, {
-          applicationId: params.id,
-          actorUserId: auth.user.sub,
-          type: "EmailSent",
-          metadata: { kind: "rejected" },
-        });
       }
 
     } else if (intent === "learn-more") {
@@ -583,13 +568,8 @@ export async function action({ request, params }: Route.ActionArgs) {
           applicant.applicantContact.email,
           applicant.applicantContact.name,
           whatWeNeed,
+          { applicationId: params.id, actorUserId: auth.user.sub },
         );
-        await logPartnerActivity(prisma, {
-          applicationId: params.id,
-          actorUserId: auth.user.sub,
-          type: "EmailSent",
-          metadata: { kind: "learn-more" },
-        });
       }
 
     } else if (intent === "accept") {
@@ -611,13 +591,8 @@ export async function action({ request, params }: Route.ActionArgs) {
           app.applicantContact.email,
           app.applicantContact.name,
           app.title,
+          { applicationId: params.id, actorUserId: auth.user.sub },
         );
-        await logPartnerActivity(prisma, {
-          applicationId: params.id,
-          actorUserId: auth.user.sub,
-          type: "EmailSent",
-          metadata: { kind: "accepted" },
-        });
       }
 
     } else if (intent === "eval") {
@@ -715,13 +690,8 @@ export async function action({ request, params }: Route.ActionArgs) {
           app.applicantContact.name,
           when,
           notes,
+          { applicationId: params.id, actorUserId: auth.user.sub },
         );
-        await logPartnerActivity(prisma, {
-          applicationId: params.id,
-          actorUserId: auth.user.sub,
-          type: "EmailSent",
-          metadata: { kind: "meeting-invite" },
-        });
       }
 
     } else if (intent === "meeting-debrief") {

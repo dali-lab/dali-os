@@ -4,6 +4,7 @@ import { requireProjectEditAccess } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { fullName } from "~/lib/display";
 import { parseChecklistInput } from "../lib/task-checklist";
+import { loadBoardSprintContext, sprintAt } from "../lib/task-sprint.server";
 import { deleteTask, TaskUpdateError, updateTask, type TaskPatch } from "../lib/task-update.server";
 
 // GET    /api/tasks/:id — minimal task card for the doc editor's taskMention
@@ -24,6 +25,12 @@ import { deleteTask, TaskUpdateError, updateTask, type TaskPatch } from "../lib/
 // Permission model mirrors task creation (isCore === Admin || Core, or a
 // project member).
 
+async function cardSprintNumber(projectId: string, kind: string, startsOn: Date | null): Promise<number | null> {
+  if (!startsOn || kind === "EducationBoard") return null;
+  const ctx = await loadBoardSprintContext(projectId);
+  return ctx ? (sprintAt(ctx, startsOn.getTime())?.number ?? null) : null;
+}
+
 export async function loader({ request, params }: Route.LoaderArgs) {
   const preflight = handlePreflight(request);
   if (preflight) return preflight;
@@ -36,7 +43,9 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       status: true,
       dueAt: true,
       projectId: true,
-      project: { select: { name: true } },
+      sprintStartsOn: true,
+      offeringId: true,
+      project: { select: { name: true, kind: true } },
       assignees: {
         select: { user: { select: { id: true, firstName: true, lastName: true } } },
       },
@@ -49,15 +58,27 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   if (!gate.ok) return gate.response;
 
   const assignees = task.assignees.map((a) => ({ id: a.user.id, name: fullName(a.user) }));
+  const [sprintNumber, offeringName] = await Promise.all([
+    cardSprintNumber(task.projectId, task.project.kind, task.sprintStartsOn),
+    task.offeringId
+      ? prisma.educationOffering
+          .findUnique({ where: { id: task.offeringId }, select: { title: true } })
+          .then((o) => o?.title ?? null)
+      : null,
+  ]);
   return withCors(
     request,
     Response.json({
+      sprintNumber,
+      offeringName,
       id: task.id,
       title: task.title,
       status: task.status,
       assignee: assignees[0] ? { name: assignees[0].name } : null,
       assignees,
       projectName: task.project.name,
+      projectId: task.projectId,
+      projectKind: task.project.kind,
       dueAt: task.dueAt ? task.dueAt.toISOString() : null,
     }),
   );
@@ -69,6 +90,8 @@ type Priority = (typeof PRIORITIES)[number];
 type Body = {
   // ISO timestamp to set, or null to clear the deadline. Absent = no change.
   dueAt?: string | null;
+  // With dueAt: true when the date is the sprint's default deadline.
+  dueAtDefault?: boolean;
   // Timeline start (planning only — fires no reminders), or null to clear.
   startsAt?: string | null;
   // Empty string / null clears the title — rejected (title is required).
@@ -90,6 +113,10 @@ type Body = {
   // Full replacement set of tasks this one waits on. Each must be another task
   // in the same project. Empty array clears.
   dependsOn?: string[];
+  // First day of the sprint to plan the task in; null moves it out of any sprint.
+  sprintStartsOn?: string | null;
+  offeringId?: string | null;
+  alumId?: string;
 };
 
 function isPriority(x: unknown): x is Priority {
@@ -102,12 +129,17 @@ function isBody(x: unknown): x is Body {
   if (o.dueAt !== undefined && o.dueAt !== null && typeof o.dueAt !== "string") {
     return false;
   }
+  if (o.dueAtDefault !== undefined && typeof o.dueAtDefault !== "boolean") return false;
   if (o.startsAt !== undefined && o.startsAt !== null && typeof o.startsAt !== "string") {
     return false;
   }
   if (o.storyId !== undefined && o.storyId !== null && typeof o.storyId !== "string") {
     return false;
   }
+  if (o.sprintStartsOn !== undefined && o.sprintStartsOn !== null && typeof o.sprintStartsOn !== "string")
+    return false;
+  if (o.offeringId !== undefined && o.offeringId !== null && typeof o.offeringId !== "string") return false;
+  if (o.alumId !== undefined && (typeof o.alumId !== "string" || !o.alumId)) return false;
   if (o.title !== undefined && typeof o.title !== "string") return false;
   if (o.description !== undefined && o.description !== null && typeof o.description !== "string")
     return false;
@@ -185,6 +217,7 @@ export async function action({ request, params }: Route.ActionArgs) {
       return withCors(request, Response.json({ error: "Invalid dueAt" }, { status: 400 }));
     }
     patch.dueAt = parsed;
+    if (body.dueAtDefault !== undefined) patch.dueAtDefault = body.dueAtDefault;
   }
   if ("startsAt" in body) {
     const parsed = parseDueAt(body.startsAt);
@@ -193,6 +226,15 @@ export async function action({ request, params }: Route.ActionArgs) {
     }
     patch.startsAt = parsed;
   }
+  if ("sprintStartsOn" in body) {
+    const parsed = parseDueAt(body.sprintStartsOn);
+    if (parsed === "invalid") {
+      return withCors(request, Response.json({ error: "Invalid sprintStartsOn" }, { status: 400 }));
+    }
+    patch.sprintStartsOn = parsed;
+  }
+  if ("offeringId" in body) patch.offeringId = body.offeringId ?? null;
+  if (body.alumId) patch.alumId = body.alumId;
   if ("title" in body) {
     const trimmed = (body.title ?? "").trim();
     if (!trimmed) {
@@ -223,7 +265,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   if (body.dependsOn !== undefined) patch.dependsOnTaskIds = body.dependsOn;
 
   try {
-    await updateTask({ taskId: task.id, actorId: gate.auth.user.sub, patch });
+    await updateTask({ taskId: task.id, actorId: gate.auth.user.sub, patch, request });
   } catch (err) {
     if (err instanceof TaskUpdateError) {
       return withCors(request, Response.json({ error: err.message }, { status: err.status }));

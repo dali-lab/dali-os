@@ -59,6 +59,8 @@ export type EnqueueOutboundArgs = {
   slackFileKey?: string | null;
   eventType?: string | null;
   createdByUserId?: string | null;
+  // Email only: Reply-To header.
+  replyTo?: string | null;
 };
 
 export type EnqueueResult = { id: string | null; deduped: boolean };
@@ -144,6 +146,7 @@ export async function enqueueOutbound(
         slackFileKey: args.slackFileKey ?? null,
         eventType: args.eventType ?? null,
         createdByUserId: args.createdByUserId ?? null,
+        replyTo: args.replyTo ?? null,
       },
       select: { id: true },
     });
@@ -283,6 +286,7 @@ async function sendOne(
     slackBlocks: Prisma.JsonValue | null;
     slackFileKey: string | null;
     slackTs: string | null;
+    replyTo?: string | null;
   },
   saveSlackTs: (ts: string) => Promise<unknown>,
 ): Promise<SendOutcome> {
@@ -310,6 +314,7 @@ async function sendOne(
         text: row.bodyText ?? undefined,
         ics: row.ics ?? undefined,
         attachments: decodeAttachments(row.attachments),
+        replyTo: row.replyTo ?? undefined,
       });
     } catch (err) {
       await noteSenderHealth(sender.id, err instanceof Error ? err.message : String(err));

@@ -20,7 +20,10 @@ vi.mock("~/lib/db.server", () => ({ prisma: h.prisma }));
 vi.mock("~/lib/notify.server", () => ({ notify: h.notify }));
 vi.mock("~/lib/gmail", () => ({}));
 vi.mock("~/lib/app-env", () => ({ getFrontendUrl: () => "https://os.example.edu" }));
-vi.mock("~/lib/pdf/document-pdf.server", () => ({ renderDocumentPdf: h.renderDocumentPdf }));
+vi.mock("~/lib/pdf/document-pdf.server", () => ({
+  renderDocumentPdf: h.renderDocumentPdf,
+  safeFilename: (s: string) => s.replace(/[^a-z0-9]+/gi, "-").replace(/^-+|-+$/g, ""),
+}));
 vi.mock("~/signing/lib/audiences", () => ({
   AUDIENCE_RESOLVERS: { Members: { listMembers: h.listMembers } },
 }));

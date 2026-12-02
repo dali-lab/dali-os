@@ -1,6 +1,6 @@
 import { prisma } from "~/lib/db.server";
 import type { Prisma } from "~/generated/prisma/client";
-import { requireResourcesViewer } from "~/lib/resources.server";
+import { requireStoriesViewer } from "~/lib/stories.server";
 import { isAdmin } from "~/lib/roles";
 import { formatDateShort, fullName } from "~/lib/display";
 import { blogListing } from "~/blog/lib/blog-preview";
@@ -22,7 +22,7 @@ export async function findBlogPost(viewer: { id: string; core: boolean }, postId
 }
 
 export async function loadBlogPost(request: Request, postId: string) {
-  const viewer = await requireResourcesViewer(request);
+  const viewer = await requireStoriesViewer(request);
   const found = await findBlogPost({ id: viewer.user.sub, core: viewer.core }, postId);
   if (!found) throw new Response("Not found", { status: 404 });
   return { viewer, ...found };
@@ -160,7 +160,7 @@ export async function publishBlogPost(
 ): Promise<BlogStatus> {
   if (post.publishedAt) return "published";
   const where = { id: post.id };
-  const link = `/resources/blog/${post.id}`;
+  const link = `/stories/${post.id}`;
 
   if (actor.canApprove) {
     await prisma.blogPost.update({ where, data: { publishedAt: new Date(), submittedAt: null } });

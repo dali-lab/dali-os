@@ -45,6 +45,11 @@ const EMAIL_KIND_LABEL: Record<string, string> = {
   "learn-more": "learn-more",
   accepted: "acceptance",
   rejected: "rejection",
+  "application-received": "application received",
+  "meeting-request-declined": "meeting request declined",
+  "contract-sent": "contract",
+  "sow-shared": "statement of work",
+  "survey-invite": "survey",
 };
 
 function str(v: unknown): string | null {
@@ -108,7 +113,12 @@ function render(a: PartnerActivity): Rendered {
     case "EmailSent": {
       const kind = str(m.kind);
       const label = (kind && EMAIL_KIND_LABEL[kind]) || "an";
-      return { icon: Mail, title: `Sent ${label} email to the partner` };
+      const subject = str(m.subject);
+      return {
+        icon: Mail,
+        title: `Sent ${label} email to the partner`,
+        detail: subject ? <span className="text-muted-foreground">{subject}</span> : undefined,
+      };
     }
     case "MeetingScheduled": {
       const at = str(m.scheduledAt);

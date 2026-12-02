@@ -71,7 +71,7 @@ describe("list_comments on a slide deck", () => {
       .mockResolvedValueOnce([]);
     db.docComment.count.mockResolvedValue(1);
     const out = await runListComments("u1", { targetType: "doc", targetId: "deck" });
-    expect(out.comments[0].anchor).toEqual(anchor);
+    expect((out.comments[0] as { anchor?: unknown }).anchor).toEqual(anchor);
   });
 
   it("still refuses someone without comment access", async () => {

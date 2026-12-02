@@ -8,7 +8,13 @@ vi.mock("~/lib/auth", () => ({
 }));
 vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn(() => new Response(null, { status: 302 })) }));
 vi.mock("~/lib/read-only-roles.server", () => ({ readOnlyRoles: vi.fn(async () => ({ isAlumni: true })) }));
-vi.mock("~/lib/shell-user.server", () => ({ loadShellUser: vi.fn(async () => ({ timeZone: "America/New_York", birthday: null })) }));
+vi.mock("~/lib/shell-user.server", () => ({
+  loadShellUser: vi.fn(async () => ({ timeZone: "America/New_York", birthday: null, alumniOnboardedAt: null, alumniOnboardingStep: null })),
+}));
+vi.mock("~/alumni/lib/alumni-onboarding.server", () => ({
+  loadLabProgress: vi.fn(async () => ({ labAnswered: 5, labTotal: 18 })),
+  savedOnboardingStep: (raw: string | null) => (raw === "lab" || raw === "about" ? raw : null),
+}));
 vi.mock("~/lib/tasks.server", () => ({ listMyProjectTasks: vi.fn(async () => []), listOpenTasks: vi.fn(async () => []) }));
 vi.mock("~/lib/roles", () => ({ currentTermStrict: vi.fn(async () => null), getUserRoles: vi.fn(async () => ({})) }));
 vi.mock("~/components/CommandPalette", () => ({ resultIcon: vi.fn() }));
@@ -20,6 +26,8 @@ vi.mock("~/members/lib/home-timeline.server", () => ({
 import { requireAuth } from "~/lib/auth";
 import { readOnlyRoles } from "~/lib/read-only-roles.server";
 import { currentTermStrict } from "~/lib/roles";
+import { loadShellUser } from "~/lib/shell-user.server";
+import { loadLabProgress } from "~/alumni/lib/alumni-onboarding.server";
 import { loader } from "../home";
 
 beforeEach(() => {
@@ -43,6 +51,7 @@ describe("home loader", () => {
       id: "t1",
       code: "26F",
       startDate: new Date(Date.UTC(2026, 8, 14)),
+      endDate: new Date(Date.UTC(2026, 10, 25)),
     } as never);
     const on = await loader({ request: new Request("http://localhost/"), params: {}, context: {} } as never);
     expect(on).toMatchObject({
@@ -64,13 +73,20 @@ describe("home loader", () => {
     vi.mocked(currentTermStrict).mockResolvedValueOnce({
       code: "26F",
       startDate: new Date(Date.UTC(2026, 8, 14)),
+      endDate: new Date(Date.UTC(2026, 10, 25)),
     } as never);
-    const res = await loader({ request: new Request("http://localhost/"), params: {}, context: {} } as never);
-    expect(res).toMatchObject({ week: { term: "26F" } });
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-10T15:00:00Z"));
+    try {
+      const res = await loader({ request: new Request("http://localhost/"), params: {}, context: {} } as never);
+      expect(res).toMatchObject({ week: { term: "26F" } });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   describe("week badge", () => {
-    const fall = { code: "26F", startDate: new Date(Date.UTC(2026, 8, 14)) };
+    const fall = { code: "26F", startDate: new Date(Date.UTC(2026, 8, 14)), endDate: new Date(Date.UTC(2026, 10, 25)) };
     const load = (url: string) =>
       loader({ request: new Request(url), params: {}, context: {} } as never);
 
@@ -109,5 +125,45 @@ describe("home loader", () => {
         week: { index: 9 },
       });
     });
+  });
+});
+
+describe("home loader alumni profile", () => {
+  const run = () => loader({ request: new Request("http://localhost/"), params: {}, context: {} } as never);
+  const shellUser = (extra: object) =>
+    vi.mocked(loadShellUser).mockResolvedValue({ timeZone: "America/New_York", birthday: null, ...extra } as never);
+
+  beforeEach(() => {
+    vi.mocked(loadLabProgress).mockClear();
+    vi.mocked(readOnlyRoles).mockResolvedValue({ isAlumni: true } as never);
+    shellUser({ alumniOnboardedAt: null, alumniOnboardingStep: null });
+  });
+
+  it("is empty-stepped for an alum with nothing saved", async () => {
+    expect(await run()).toMatchObject({ alumniProfile: { step: null } });
+    expect(loadLabProgress).not.toHaveBeenCalled();
+  });
+
+  it("returns the saved form step without lab progress", async () => {
+    shellUser({ alumniOnboardedAt: null, alumniOnboardingStep: "about" });
+    const res = (await run()) as { alumniProfile: object };
+    expect(res.alumniProfile).toEqual({ step: "about" });
+  });
+
+  it("adds lab progress for the lab step", async () => {
+    shellUser({ alumniOnboardedAt: null, alumniOnboardingStep: "lab" });
+    const res = (await run()) as { alumniProfile: object };
+    expect(res.alumniProfile).toEqual({ step: "lab", labAnswered: 5, labTotal: 18 });
+  });
+
+  it("is null once onboarded", async () => {
+    shellUser({ alumniOnboardedAt: new Date(), alumniOnboardingStep: "openTo" });
+    expect(await run()).toMatchObject({ alumniProfile: null });
+  });
+
+  it("is null for someone who is not an alum", async () => {
+    vi.mocked(readOnlyRoles).mockResolvedValue({ isAlumni: false } as never);
+    shellUser({ alumniOnboardedAt: null, alumniOnboardingStep: null });
+    expect(await run()).toMatchObject({ alumniProfile: null });
   });
 });

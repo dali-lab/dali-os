@@ -23,7 +23,8 @@ export async function loadEditablePage(callerId: string, pageId: string) {
   if (
     page.workspaceType !== "Project" &&
     page.workspaceType !== "Lab" &&
-    page.workspaceType !== "Member"
+    page.workspaceType !== "Member" &&
+    page.workspaceType !== "EducationOffering"
   ) {
     throw new EditablePageError("Page workspace type does not support content editing", 400);
   }

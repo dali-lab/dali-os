@@ -73,9 +73,11 @@ import { JOURNEYS_TOOLS } from "./tools/journeys";
 import { COMMUNITY_TOOLS } from "./tools/community";
 import { HELP_TOOLS } from "./tools/help";
 import { CORE_MILESTONE_TOOLS } from "./tools/core-milestones";
-import { RESOURCE_HUB_TOOLS } from "./tools/resource-hub";
+import { RESOURCES_TOOLS } from "./tools/resources";
 import { EXPENSES_TOOLS } from "./tools/expenses";
 import { EMAIL_TOOLS } from "./tools/email";
+import { BOOKING_TOOLS } from "./tools/booking";
+import { ALUMNI_TOOLS } from "./tools/alumni";
 
 export const REGISTRY_TOOLS: McpTool[] = [
   ...BASE_TOOLS,
@@ -95,9 +97,11 @@ export const REGISTRY_TOOLS: McpTool[] = [
   ...COMMUNITY_TOOLS,
   ...HELP_TOOLS,
   ...CORE_MILESTONE_TOOLS,
-  ...RESOURCE_HUB_TOOLS,
+  ...RESOURCES_TOOLS,
   ...EXPENSES_TOOLS,
   ...EMAIL_TOOLS,
+  ...BOOKING_TOOLS,
+  ...ALUMNI_TOOLS,
 ];
 
 const BY_NAME = new Map<string, McpTool>(REGISTRY_TOOLS.map((t) => [t.def.name, t]));

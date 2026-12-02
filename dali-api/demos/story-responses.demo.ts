@@ -32,7 +32,7 @@ test('stories: react and comment on a post', async ({ page, stage, loginAs }) =>
 
   // Flag rows are cached for 15s server-side.
   await expect(async () => {
-    await page.goto(`/resources/blog/${POST_ID}`);
+    await page.goto(`/stories/${POST_ID}`);
     await expect(page.getByRole('heading', { name: 'Demo day recap' })).toBeVisible({ timeout: 3_000 });
   }).toPass({ timeout: 30_000 });
   await expect(page.getByRole('link', { name: 'Everything DALI' })).toBeVisible();

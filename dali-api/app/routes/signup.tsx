@@ -6,7 +6,7 @@ import {
   humanDuration,
   MAGIC_LINK_TTL_SECONDS,
 } from "~/email/lib/auth-email";
-import { pickSafeLoginNext } from "~/lib/login-next";
+import { loginLandingUrl, pickSafeLoginNext } from "~/lib/login-next";
 import { requireAuth } from "~/lib/auth";
 import { auth } from "~/lib/betterauth.server";
 import { prisma } from "~/lib/db.server";
@@ -132,7 +132,7 @@ export async function action({ request }: Route.ActionArgs) {
           await auth.api.signInMagicLink({
             body: {
               email: existing.email ?? normalized,
-              callbackURL: next ?? "/",
+              callbackURL: loginLandingUrl(next),
             },
             headers: request.headers,
           });

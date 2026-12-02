@@ -5,7 +5,7 @@ import { renderDom } from "~/test-utils/render";
 import type { Paperwork } from "../../lib/paperwork";
 import { PaperworkPage } from "../PaperworkPage";
 
-const EMPTY: Paperwork = { termLabel: "Fall 2026", waiting: [], term: [], anytime: [], setup: [] };
+const EMPTY: Paperwork = { termHeading: "This term", termLabel: "Fall 2026", waiting: [], term: [], anytime: [], setup: [] };
 
 function mount(over: Partial<Paperwork> = {}) {
   const { container } = renderDom(
@@ -58,6 +58,14 @@ describe("PaperworkPage", () => {
     expect(term.textContent).toContain("Nothing open for this term yet");
     expect(term.textContent).toContain("Fall 2026");
     expect(term.textContent).not.toContain("done");
+  });
+
+  it("titles the section next term during a break", () => {
+    const c = mount({ termHeading: "Next term", termLabel: "Winter 2027" });
+    expect(section(c, "This term")).toBeNull();
+    const term = section(c, "Next term")!;
+    expect(term.textContent).toContain("Winter 2027");
+    expect(term.textContent).toContain("Nothing open for next term yet");
   });
 
   it("links each anytime tile to its page", () => {

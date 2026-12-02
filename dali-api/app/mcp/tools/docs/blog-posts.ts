@@ -1,5 +1,5 @@
-// MCP blog tools (Resources → blog). Same gates as the web: the `resources`
-// flag + lab membership, a draft is its author's and Core's alone, and only an
+// MCP blog tools (Stories). Same gates as the web:
+// lab membership, a draft is its author's and Core's alone, and only an
 // Admin publishes.
 //   list_blog_posts   — mcp:read
 //   read_blog_post    — mcp:read
@@ -8,7 +8,7 @@
 import { prisma } from "~/lib/db.server";
 import { fullName } from "~/lib/display";
 import { isAdmin } from "~/lib/roles";
-import { resourcesAccess } from "~/lib/resources.server";
+import { storiesAccess } from "~/lib/stories.server";
 import { blogListing } from "~/blog/lib/blog-preview";
 import {
   BLOG_LISTING_ORDER,
@@ -42,8 +42,8 @@ const STATUS_WHERE = {
 } as const;
 
 export async function requireViewer(callerId: string) {
-  const access = await resourcesAccess(callerId);
-  if (!access) throw new McpForbiddenError("Resources is not available to you");
+  const access = await storiesAccess(callerId);
+  if (!access) throw new McpForbiddenError("Stories is not available to you");
   return { id: callerId, core: access.core };
 }
 
@@ -79,7 +79,7 @@ function describePost(p: PostRow, callerId: string) {
 export const LIST_BLOG_POSTS_TOOL = {
   name: "list_blog_posts",
   description:
-    "List stories (blog posts) on the Resources front page: every published post, the caller's own drafts, and (for an Admin) posts waiting for approval. Returns metadata and an excerpt; use read_blog_post for the body. status is 'draft', 'review' (submitted, waiting on an Admin) or 'published'. visibility 'Public' posts also appear on the DALI website once published. Pass page.nextCursor as cursor to read the next page until page.hasMore is false.",
+    "List stories (blog posts) on the Stories front page: every published post, the caller's own drafts, and (for an Admin) posts waiting for approval. Returns metadata and an excerpt; use read_blog_post for the body. status is 'draft', 'review' (submitted, waiting on an Admin) or 'published'. visibility 'Public' posts also appear on the DALI website once published. Pass page.nextCursor as cursor to read the next page until page.hasMore is false.",
   inputSchema: {
     type: "object" as const,
     properties: {

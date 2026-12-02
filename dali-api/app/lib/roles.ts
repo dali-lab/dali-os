@@ -1,6 +1,5 @@
 import { prisma } from "~/lib/db.server";
 import { isAdminOnlyCycle } from "~/hiring/lib/applicant-groups";
-import { cycleSortKeyRange } from "~/lib/core-cycle.server";
 import { cachedForRequest } from "~/lib/request-cache";
 import { cachedForTtl } from "~/lib/ttl-cache";
 import type { AssignmentType, OfferingType } from "~/generated/prisma/client";
@@ -76,17 +75,14 @@ export async function getUserRoles(userId: string, request?: Request): Promise<U
 async function computeGetUserRoles(userId: string, request?: Request): Promise<UserRoles> {
   const envIds = getAdminUserIdsFromEnv();
 
-  const cycleTermIds = await getActiveCoreCycleTermIds(request);
+  const coreTermIds = await getCoreAccessTermIds(request);
 
   const [member, admin, core, domainLead, instructor, interviewer, userRow] = await Promise.all([
     prisma.dALIMember.findUnique({ where: { userId }, select: { id: true } }),
     prisma.adminMembership.findUnique({ where: { userId }, select: { id: true, isStaff: true } }),
-    // Core access tracks the active election cycle (Spring N → Winter N+1,
-    // with the prior cycle overlapping during Spring elections). An empty
-    // Term table → no rows can match → treated as no Core access.
-    cycleTermIds.length > 0
+    coreTermIds.length > 0
       ? prisma.coreAssignment.findFirst({
-          where: { userId, termId: { in: cycleTermIds } },
+          where: { userId, termId: { in: coreTermIds } },
           select: { id: true },
         })
       : Promise.resolve(null),
@@ -460,10 +456,10 @@ async function computeIsCore(userId: string, request?: Request): Promise<boolean
     select: { id: true },
   });
   if (admin !== null) return true;
-  const cycleTermIds = await getActiveCoreCycleTermIds(request);
-  if (cycleTermIds.length === 0) return false;
+  const coreTermIds = await getCoreAccessTermIds(request);
+  if (coreTermIds.length === 0) return false;
   const core = await prisma.coreAssignment.findFirst({
-    where: { userId, termId: { in: cycleTermIds } },
+    where: { userId, termId: { in: coreTermIds } },
     select: { id: true },
   });
   return core !== null;
@@ -783,44 +779,11 @@ export async function currentTermMemberWhere(request?: Request) {
   };
 }
 
-/**
- * Term IDs that constitute the active Core cycle. Core is elected in
- * Spring and the cycle window spans `[Spring N, Spring N+1)` in sortKey
- * space.
- *
- * During a Spring term, the previous cycle is also active so an outgoing
- * Core keeps access through the election handoff (until the new cycle's
- * assignments take over the following Summer). Outside of Spring, the
- * helper just returns the current cycle's term ids — same set the
- * cycle-aware fan-out writes to CoreAssignment.
- *
- * Cycle math lives in `~/lib/core-cycle.server` and is shared with the
- * add/remove writers so reads + writes can't drift.
- */
-export async function getActiveCoreCycleTermIds(request?: Request): Promise<string[]> {
-  if (!request) return computeGetActiveCoreCycleTermIds(request);
-  return cachedForRequest(request, "getActiveCoreCycleTermIds", () =>
-    computeGetActiveCoreCycleTermIds(request),
-  );
-}
-
-function computeGetActiveCoreCycleTermIds(request?: Request): Promise<string[]> {
-  return cachedForTtl("term:activeCoreCycleIds", TERM_CACHE_TTL_MS, () =>
-    computeGetActiveCoreCycleTermIdsUncached(request),
-  );
-}
-
-async function computeGetActiveCoreCycleTermIdsUncached(request?: Request): Promise<string[]> {
+// Core rows exist for every term served, including the outgoing cohort's Spring
+// handoff term, so access is "holds a row for the current term".
+export async function getCoreAccessTermIds(request?: Request): Promise<string[]> {
   const term = await currentTerm(request);
-  if (!term) return [];
-  const currentRange = cycleSortKeyRange(term.sortKey);
-  // Spring (digit 2) extends the window back one cycle for the handoff.
-  const lowerBound = term.sortKey % 10 === 2 ? currentRange.gte - 10 : currentRange.gte;
-  const terms = await prisma.term.findMany({
-    where: { sortKey: { gte: lowerBound, lt: currentRange.lt } },
-    select: { id: true },
-  });
-  return terms.map((t) => t.id);
+  return term ? [term.id] : [];
 }
 
 // ─── Staffing-board access ───────────────────────────────────────────────────

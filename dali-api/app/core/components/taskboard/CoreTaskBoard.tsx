@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
+import { taskIdFromParams } from "~/lib/task-href";
 import { Plus } from "lucide-react";
 import { Confetti } from "~/components/Confetti";
 import { KanbanBoard } from "~/components/board/KanbanBoard";
@@ -40,7 +41,7 @@ export function CoreTaskBoard({
   currentUserName: string;
 }) {
   const [searchParams, setSearchParams] = useSearchParams();
-  const openTaskId = searchParams.get("task");
+  const openTaskId = taskIdFromParams(searchParams);
   const [query, setQuery] = useSearchParamState("q", { debounceMs: 250 });
   const [assigneeParam, setAssigneeParam] = useSearchParamState("assignee");
   const [mineParam, setMineParam] = useSearchParamState("mine");
@@ -81,6 +82,7 @@ export function CoreTaskBoard({
       setSearchParams(
         (prev) => {
           const next = new URLSearchParams(prev);
+          if (next.get("side")?.startsWith("task:")) next.delete("side");
           if (id) next.set("task", id);
           else next.delete("task");
           return next;

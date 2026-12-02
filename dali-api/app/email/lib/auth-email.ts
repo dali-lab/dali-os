@@ -49,6 +49,10 @@ export type AuthEmailParts = {
   cta?: { href: string; label: string };
 };
 
+export function codeBlock(code: string): string {
+  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 16px;"><tr><td class="dali-code" bgcolor="#f3f6f9" style="background:#f3f6f9;border-radius:12px;padding:18px 22px;font-family:'SFMono-Regular',Menlo,Consolas,monospace;font-size:32px;line-height:40px;font-weight:700;letter-spacing:6px;color:#13293a;">${escapeAttr(code)}</td></tr></table>`;
+}
+
 const IGNORE = "If you didn't request this, you can ignore this email.";
 
 export function signInLinkEmail(args: { url: string }): AuthEmailParts {
@@ -126,7 +130,7 @@ export function otpEmail(args: { otp: string; purpose: OtpPurpose }): AuthEmailP
     preheader: `${copy.lead} ${args.otp}`,
     bodyHtml: [
       `<p style="margin:0 0 8px;">${copy.lead}</p>`,
-      `<p style="margin:0 0 16px;font-size:32px;font-weight:700;letter-spacing:6px;font-family:'SFMono-Regular',Menlo,Consolas,monospace;">${escapeAttr(args.otp)}</p>`,
+      codeBlock(args.otp),
       `<p style="margin:0;color:#52525b;font-size:14px;">${copy.where} It expires in ${expiry}. ${IGNORE}</p>`,
     ].join("\n"),
     text: [copy.lead, args.otp, `${copy.where} It expires in ${expiry}. ${IGNORE}`].join("\n\n"),
@@ -148,6 +152,26 @@ export function verifyEmailEmail(args: { url: string }): AuthEmailParts {
       "Confirm your email address to finish setting up your DALI OS account.",
       args.url,
       `This link expires in ${expiry}. ${ignore}`,
+    ].join("\n\n"),
+  };
+}
+
+export function bookingCodeEmail(args: { code: string; hostName: string; holdSeconds: number }): AuthEmailParts {
+  const expiry = humanDuration(args.holdSeconds);
+  const lead = `Your DALI booking code for time with ${args.hostName} is:`;
+  const ignore = "If you didn't ask to book a time, you can ignore this email.";
+  return {
+    subject: "Your DALI booking code",
+    preheader: `${lead} ${args.code}`,
+    bodyHtml: [
+      `<p style="margin:0 0 8px;">${escapeAttr(lead)}</p>`,
+      codeBlock(args.code),
+      `<p style="margin:0;color:#52525b;font-size:14px;">Enter it on the booking page to confirm your time. Your time is held for ${expiry}. ${ignore}</p>`,
+    ].join("\n"),
+    text: [
+      lead,
+      args.code,
+      `Enter it on the booking page to confirm your time. Your time is held for ${expiry}. ${ignore}`,
     ].join("\n\n"),
   };
 }

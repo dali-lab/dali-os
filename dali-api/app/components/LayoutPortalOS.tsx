@@ -17,6 +17,7 @@ import {
 import { PORTAL_NAV, isPortalNavActive, type PortalNavItem } from '~/lib/portal-nav'
 import { ImpersonationBanner } from '~/components/ImpersonationBanner'
 import { cn } from '~/lib/cn'
+import { PageBarTrail, useHandleTrail } from '~/components/Breadcrumbs'
 import { readStorage, writeStorage } from '~/lib/safe-storage'
 
 /* ------------------------------------------------------------------ */
@@ -50,6 +51,8 @@ interface LayoutPortalOSProps {
   /** A second identity line under the user's name in the rail foot — the
    *  partner's org name. Applicant portal has none. */
   subtitle?: string | null
+  /** Show the route's `handle.breadcrumbTrail` on the left of the top bar. */
+  crumbs?: boolean
   children: React.ReactNode
 }
 
@@ -63,6 +66,7 @@ export function LayoutPortalOS({
   homeHref = '/portal',
   settingsHref = '/portal/settings',
   subtitle = null,
+  crumbs = false,
   children,
 }: LayoutPortalOSProps) {
   const location = useLocation()
@@ -116,6 +120,7 @@ export function LayoutPortalOS({
 
   const initials = userInitials(user)
   const { tasks: openTasks, items: feedItems, projectTasks, totals: feedTotals } = useAttentionFeed()
+  const handleTrail = useHandleTrail()
   const taskCount = attentionTotal(openTasks, feedItems, projectTasks, feedTotals)
 
   /* ---------------- Tasks drawer (bell, top bar) ---------------- */
@@ -201,7 +206,13 @@ export function LayoutPortalOS({
                   {...tabClickProps({ url: item.href, label: item.label })}
                   className={railRowClass(isPortalNavActive(path, item, homeHref), collapsed)}
                 >
-                  <Icon className="h-5 w-5 flex-shrink-0 opacity-85" />
+                  {item.emoji ? (
+                    <span aria-hidden className="flex h-5 w-5 flex-shrink-0 items-center justify-center text-base leading-none">
+                      {item.emoji}
+                    </span>
+                  ) : (
+                    <Icon className="h-5 w-5 flex-shrink-0 opacity-85" />
+                  )}
                   {!collapsed && <span className="truncate">{item.label}</span>}
                 </button>
               </Tooltip>
@@ -267,10 +278,11 @@ export function LayoutPortalOS({
 
   /* ---------------- Top bar ---------------- */
 
-  // Nothing on the left: favourites are a member surface, and an empty strip
-  // where the member shell has one would read as something broken.
   const topBar = (
-    <div className="os-nav-edge-b flex items-center justify-end gap-4 border-l-2 border-os-bg bg-os-nav px-6 py-4">
+    <div className="os-nav-edge-b flex items-center justify-between gap-4 border-l-2 border-os-bg bg-os-nav px-6 py-4">
+      <div className="min-w-0">
+        {crumbs && handleTrail && <PageBarTrail crumbs={handleTrail} />}
+      </div>
       <Tooltip content={`Notifications, ${taskCount} need${taskCount === 1 ? 's' : ''} your attention`}>
         <button
           type="button"

@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import type React from 'react'
 import { useNavigate } from 'react-router'
 import { COPY_PAGE_LINK_EVENT } from '~/drive/lib/page-link'
-import { isCommandKShortcut, isCopyPageLinkShortcut, isFavoriteShortcut } from '~/lib/shortcuts'
+import { isCommandKShortcut, isCopyPageLinkShortcut, isFavoriteShortcut, isNewTaskShortcut } from '~/lib/shortcuts'
+import { requestNewTask } from '~/projects/progress/new-task/events'
 import { tabActions } from '~/lib/desktop-tabs-store'
 import type { OpenTabRequest } from '~/lib/desktop-tabs'
 import { TOGGLE_FAVORITE_EVENT } from '~/components/favorites-live'
@@ -39,6 +40,9 @@ export function useShellNav(opts: { tabs?: boolean; sidePanel?: boolean } = {}) 
       } else if (isFavoriteShortcut(e)) {
         const handled = !window.dispatchEvent(new CustomEvent(TOGGLE_FAVORITE_EVENT, { cancelable: true }))
         if (handled) e.preventDefault()
+      } else if (isNewTaskShortcut(e) && !document.querySelector('[role="dialog"]')) {
+        e.preventDefault()
+        requestNewTask()
       }
     }
     window.addEventListener('keydown', onKey)

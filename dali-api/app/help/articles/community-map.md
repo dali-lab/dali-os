@@ -1,15 +1,15 @@
 ---
-title: Community, events, coffee chats and resume reviews
+title: Map, events, coffee chats and resume reviews
 summary: Find alumni and students on a map, go to and host alumni events, and ask for or answer anonymous coffee chat and resume review requests.
 keywords: [community, connect, alumni map, where alumni are, events, host an event, rsvp, add to calendar, nearby events, active today, coffee chat, resume review, open to, based in]
 paths: [/community, /coffee-chats/:id]
 ---
 
-Community shows where DALI alumni and current students are, and the events they are hosting, on one map. It is open to current members and alumni.
+The map shows where DALI alumni and current students are, and the events they are hosting. It is open to current members and alumni.
 
 ## Where to find it
 
-[Community](/community) is under **Lab** in the sidebar. If your workspace has the Community area, it is the first page there instead. Alumni find it under **Lab** too. See [Alumni](/help/articles/alumni).
+[Map](/community) is under **Lab** in the sidebar. If your workspace has the Community area, it is the first page there instead. Alumni find it under **Lab** too. See [Alumni](/help/articles/alumni).
 
 ## Set where you are based
 

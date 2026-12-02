@@ -39,7 +39,7 @@ const core: BlogReader = { id: "core1", core: true, name: "Grace Hopper" };
 async function run(fields: Record<string, string>, viewer = member) {
   const form = new FormData();
   for (const [k, v] of Object.entries(fields)) form.set(k, v);
-  const request = new Request("http://x/resources/blog/p1", { method: "POST", body: form });
+  const request = new Request("http://x/stories/p1", { method: "POST", body: form });
   const res = await blogEngagementAction(request, viewer, "p1");
   // data() wraps failures; successes are plain objects.
   return "init" in (res as object)
@@ -67,7 +67,7 @@ describe("react", () => {
         recipients: [{ userId: "author" }],
         message: {
           vars: { personName: "Ada Lovelace", itemDetail: '🔥 "Demo day"' },
-          link: "/resources/blog/p1",
+          link: "/stories/p1",
         },
       }),
     );
@@ -128,7 +128,7 @@ describe("comment", () => {
       expect.objectContaining({
         eventType: "blog.comment",
         recipients: [{ userId: "author" }],
-        message: { vars: { personName: "Ada Lovelace", itemDetail: "great read" }, link: "/resources/blog/p1" },
+        message: { vars: { personName: "Ada Lovelace", itemDetail: "great read" }, link: "/stories/p1" },
       }),
     );
   });
@@ -139,7 +139,7 @@ describe("comment", () => {
     expect(mentions.notifyMentions).toHaveBeenCalledWith({
       recipientUserIds: ["leo"],
       actorId: "me",
-      link: "/resources/blog/p1",
+      link: "/stories/p1",
       copyKey: "mention.comment",
       preview: "@leo look, and @ada",
     });

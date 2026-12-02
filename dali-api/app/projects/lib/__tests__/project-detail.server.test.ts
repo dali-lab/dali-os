@@ -118,6 +118,16 @@ describe("loadProjectDetail", () => {
     expect(await load()).toBe(portal);
   });
 
+  it("redirects the alumni outreach board to the Alumni page, carrying the open task", async () => {
+    prisma.project.findUnique.mockResolvedValue({ ...projectRow, kind: "AlumniOutreach" });
+    const res = await loadProjectDetail({
+      request: new Request("https://dali.test/projects/p1?tab=board&task=t1"),
+      params: { id: "p1" },
+    }).catch((r: Response) => r);
+    expect(res).toBeInstanceOf(Response);
+    expect((res as Response).headers.get("Location")).toBe("/core/alumni?task=t1");
+  });
+
   it("throws a 404 for an unknown project", async () => {
     prisma.project.findUnique.mockResolvedValue(null);
     await expect(load()).rejects.toMatchObject({ status: 404 });

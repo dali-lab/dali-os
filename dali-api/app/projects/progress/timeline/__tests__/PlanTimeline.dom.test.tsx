@@ -1,0 +1,216 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { PlanTimeline, type PlanTimelineProps } from "../PlanTimeline";
+import { columnsForTerm, type TimelineRow } from "../sources";
+
+const d = (s: string) => Date.parse(`${s}T00:00:00Z`);
+const TERM = { code: "26S", startsAt: "2026-03-30T00:00:00.000Z", endsAt: "2026-06-10T00:00:00.000Z" };
+
+function row(over: Partial<TimelineRow> = {}): TimelineRow {
+  return {
+    id: "e1",
+    kind: "epic",
+    title: "Onboarding",
+    startMs: d("2026-04-06"),
+    endMs: d("2026-04-19"),
+    tone: "progress",
+    statusLabel: "In progress",
+    done: 6,
+    total: 11,
+    muted: false,
+    children: [
+      {
+        id: "s1",
+        kind: "story",
+        title: "Sign up",
+        startMs: d("2026-04-06"),
+        endMs: d("2026-04-12"),
+        tone: "progress",
+        statusLabel: "In progress",
+        done: 1,
+        total: 4,
+        muted: false,
+        children: [],
+        hover: { kind: "story", kicker: "k", title: "Sign up", line: null, status: { tone: "progress", label: "x" }, meta: "", tasks: [], hint: null },
+      },
+    ],
+    hover: { kind: "epic", kicker: "EPIC", title: "Onboarding", status: { tone: "progress", label: "x" }, summary: "", stories: [], unstoried: null, hint: null },
+    ...over,
+  };
+}
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+let host: HTMLDivElement | null = null;
+let root: Root | null = null;
+
+function cleanup() {
+  act(() => root?.unmount());
+  host?.remove();
+  host = null;
+  root = null;
+}
+
+function find(text: string): HTMLElement | null {
+  const all = Array.from(host!.querySelectorAll<HTMLElement>("*"));
+  return all.find((el) => el.children.length === 0 && el.textContent === text) ?? null;
+}
+
+const screen = {
+  getByText(text: string) {
+    const el = find(text);
+    if (!el) throw new Error(`no text ${text}`);
+    return el;
+  },
+  queryByText: (text: string) => find(text),
+  getByLabelText(label: string) {
+    const el = host!.querySelector<HTMLElement>(`[aria-label="${label}"]`);
+    if (!el) throw new Error(`no label ${label}`);
+    return el;
+  },
+  queryByLabelText: (label: string) => host!.querySelector<HTMLElement>(`[aria-label="${label}"]`),
+  getByRole(_role: string, opts: { name: string }) {
+    return screen.getByLabelText(opts.name);
+  },
+};
+
+const fireEvent = {
+  click(el: Element) {
+    act(() => {
+      el.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+  },
+  pointerDown: (el: Element, init: { clientX: number }) => pointer(el, "pointerdown", init),
+  pointerMove: (el: Element, init: { clientX: number }) => pointer(el, "pointermove", init),
+  pointerUp: (el: Element) => pointer(el, "pointerup", { clientX: 0 }),
+};
+
+function pointer(el: Element, type: string, init: { clientX: number }) {
+  act(() => {
+    el.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX: init.clientX }));
+  });
+}
+
+function setup(over: Partial<PlanTimelineProps> = {}) {
+  const props: PlanTimelineProps = {
+    columns: columnsForTerm(TERM, d("2026-04-22")),
+    rows: [row()],
+    milestones: [],
+    todayMs: d("2026-04-22"),
+    audience: "team",
+    selected: null,
+    panelOpen: false,
+    editable: true,
+    columnHover: (c) => ({ kind: "week", kicker: "W", title: c.label, dates: "", counts: null, hint: null }),
+    emptyText: "Empty",
+    measuredWidth: 1100,
+    ...over,
+  };
+  host = document.createElement("div");
+  document.body.appendChild(host);
+  root = createRoot(host);
+  act(() => root!.render(<PlanTimeline {...props} />));
+  return { props, container: host };
+}
+
+afterEach(cleanup);
+
+describe("PlanTimeline", () => {
+  it("shows week headers, the epic bar label and no inner scroll box", () => {
+    const { container } = setup();
+    expect(screen.getByText("Wk 4").closest("[data-current]")).not.toBeNull();
+    expect(screen.getByLabelText("Onboarding")).toBeTruthy();
+    expect(screen.getByText("In progress  6/11")).toBeTruthy();
+    expect(container.querySelector(".overflow-auto, .overflow-y-auto, .overflow-x-auto")).toBeNull();
+  });
+
+  it("expands an epic into story rows", () => {
+    setup();
+    expect(screen.queryByText("Sign up")).toBeNull();
+    fireEvent.click(screen.getByLabelText("Expand Onboarding"));
+    expect(screen.getByText("Sign up")).toBeTruthy();
+  });
+
+  it("refits compactly when a panel is open and highlights the selection", () => {
+    const { container } = setup({ panelOpen: true, selected: { type: "epic", id: "e1" } });
+    expect(container.querySelector("[data-timeline]")!.getAttribute("data-compact")).toBe("1");
+    expect(screen.getByText("4")).toBeTruthy();
+    expect(screen.queryByText("Wk 4")).toBeNull();
+    expect(screen.queryByText("In progress  6/11")).toBeNull();
+    expect(container.querySelector("[data-bar='e1']")!.className).toContain("ring-2");
+  });
+
+  it("draws milestones as chips and as diamonds only when compact", () => {
+    const milestones = [
+      { id: "m1", title: "Bug hunt", columnKey: "26S:6", hover: { kind: "milestone" as const, kicker: "", title: "Bug hunt", dates: "", notes: null, footer: "" } },
+    ];
+    const wide = setup({ milestones });
+    expect(screen.getByText("Lab milestones")).toBeTruthy();
+    expect(wide.container.querySelector("[data-milestone] .truncate")?.textContent).toBe("Bug hunt");
+    cleanup();
+    const narrow = setup({ milestones, panelOpen: true });
+    expect(narrow.container.querySelector("[data-milestone] .truncate")).toBeNull();
+  });
+
+  it("opens the epic when its bar is clicked", () => {
+    const onOpen = vi.fn();
+    setup({ onOpen });
+    fireEvent.click(screen.getByLabelText("Onboarding"));
+    expect(onOpen).toHaveBeenCalledWith("epic", "e1");
+  });
+
+  it("reports a week click", () => {
+    const onColumnClick = vi.fn();
+    setup({ onColumnClick });
+    fireEvent.click(screen.getByText("Wk 3"));
+    expect(onColumnClick.mock.calls[0]![0].week).toBe(3);
+  });
+
+  it("drags an epic end to a whole week and reports the snapped dates", () => {
+    const onReschedule = vi.fn();
+    const { container } = setup({ onReschedule });
+    const grid = container.querySelector("[data-timeline] > .relative") as HTMLElement;
+    grid.getBoundingClientRect = () => ({ left: 240, width: 860, top: 0, height: 0, right: 1100, bottom: 0, x: 240, y: 0, toJSON() {} });
+    const handle = container.querySelector("[data-bar='e1'] [data-handle='end']") as HTMLElement;
+    fireEvent.pointerDown(handle, { clientX: 500 });
+    fireEvent.pointerMove(handle, { clientX: 240 + 860 * 0.45 });
+    fireEvent.pointerUp(handle);
+    expect(onReschedule).toHaveBeenCalledWith("e1", { startMs: d("2026-04-06"), endMs: d("2026-05-03") });
+  });
+
+  it("does not call reschedule when the edge lands where it started", () => {
+    const onReschedule = vi.fn();
+    const { container } = setup({ onReschedule });
+    const handle = container.querySelector("[data-bar='e1'] [data-handle='start']") as HTMLElement;
+    fireEvent.pointerDown(handle, { clientX: 300 });
+    fireEvent.pointerUp(handle);
+    expect(onReschedule).not.toHaveBeenCalled();
+  });
+
+  it("is read-only for partners: no handles, no row actions", () => {
+    const { container } = setup({ audience: "partner", editable: false, onReschedule: vi.fn() });
+    expect(container.querySelector("[data-handle]")).toBeNull();
+    expect(screen.queryByLabelText("Add story")).toBeNull();
+  });
+
+  it("offers Add story on epic rows for editors only", () => {
+    setup();
+    expect(screen.getByLabelText("Add story")).toBeTruthy();
+    cleanup();
+    setup({ editable: false });
+    expect(screen.queryByLabelText("Add story")).toBeNull();
+  });
+
+  it("marks unscheduled epics and draws backlog epics dashed", () => {
+    setup({ rows: [row({ startMs: null, endMs: null, children: [] }), row({ id: "e2", tone: "backlog", children: [] })] });
+    expect(screen.getByText("Not scheduled")).toBeTruthy();
+    expect(document.querySelector("[data-bar='e2']")!.className).toContain("border-dashed");
+  });
+
+  it("shows the empty text with no rows", () => {
+    setup({ rows: [] });
+    expect(screen.getByText("Empty")).toBeTruthy();
+  });
+});

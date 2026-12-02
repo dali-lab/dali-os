@@ -64,7 +64,7 @@ const fail = (status: number) => data({ ok: false as const }, { status });
 export async function blogEngagementAction(request: Request, viewer: BlogReader, postId: string) {
   const form = await request.formData();
   const text = (name: string) => String(form.get(name) ?? "").trim();
-  const link = `/resources/blog/${postId}`;
+  const link = `/stories/${postId}`;
 
   switch (form.get("intent")) {
     case "react": {

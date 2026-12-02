@@ -11,9 +11,9 @@ import { DELETE_EPIC_PROPERTIES, DELETE_EPIC_REQUIRED, runDeleteEpic } from "../
 const MANAGE_EPIC_DEF = {
   name: "manage_epic",
   description: `Manage project epics. Pass \`action\` to select the operation:
-- \`create\`: create an epic. Requires: projectId, title.
-- \`update\`: edit an epic's fields (title, description, status, dates, target term). Requires: epicId.
-- \`delete\`: delete an epic; sprints and tasks have their epicId nulled. Requires: epicId.
+- \`create\`: create an epic. Requires: projectId, title. Optional statusOverride.
+- \`update\`: edit an epic's title, description, dates or statusOverride. Requires: epicId. An epic's status is computed from its stories and loose tasks (returned as status, with computedStatus and statusOverride); set statusOverride to pin it, null to follow the tasks again. The legacy status field no longer changes what is shown.
+- \`delete\`: delete an epic and all of its stories; their tasks stay but lose the epic and story link. Requires: epicId.
 - \`provision_description_doc\`: get (creating if needed) the collab doc ID for the epic's rich description, seeded from its plain-text description when empty. Returns { descriptionDocId }. Requires: epicId.`,
   inputSchema: {
     type: "object" as const,

@@ -197,6 +197,23 @@ describe("staffing loader", () => {
     expect(data.members[0].bidFields).toEqual([{ label: "Why", value: "Because" }]);
   });
 
+  it("leaves system domains like Core out of the board's domains and member eligibilities", async () => {
+    prisma.domain.findMany.mockResolvedValue([
+      { id: "d1", displayName: "Design", isSystem: false },
+      { id: "domain_core_system", displayName: "Core", isSystem: true },
+    ]);
+    prisma.staffingPreference.findMany.mockResolvedValue([pref("u2", "p1")]);
+    prisma.user.findMany.mockResolvedValue([userRow("u2", "Ada")]);
+    prisma.project.findMany.mockResolvedValue([project("p1", "Alpha")]);
+
+    const data = await run();
+
+    expect(data.domains).toEqual([{ id: "d1", name: "Design" }]);
+    expect(prisma.user.findMany.mock.calls[0][0].select.domainEligibilities.where).toEqual({
+      domain: { isSystem: false },
+    });
+  });
+
   it("treats an unknown domain filter id as all domains", async () => {
     prisma.domain.findMany.mockResolvedValue([{ id: "d1", displayName: "Design" }]);
     prisma.staffingPreference.findMany.mockResolvedValue([pref("u2", "p1")]);

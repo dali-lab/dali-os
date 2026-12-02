@@ -1,14 +1,18 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/roles", () => ({ currentTerm: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
+import { currentTerm } from "~/lib/roles";
 import { listMemberStaffingForms } from "~/projects/lib/member-staffing.server";
 
 const mockPrisma = prisma as unknown as {
   staffingCycleFormBinding: { findFirst: ReturnType<typeof vi.fn> };
   formSubmission: { findFirst: ReturnType<typeof vi.fn> };
+  term: { findFirst: ReturnType<typeof vi.fn> };
 };
+const mockCurrentTerm = currentTerm as unknown as ReturnType<typeof vi.fn>;
 
 function bindingRow(opts: {
   cycleId?: string;
@@ -28,6 +32,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   (mockPrisma as any).staffingCycleFormBinding = { findFirst: vi.fn() };
   (mockPrisma as any).formSubmission = { findFirst: vi.fn() };
+  (mockPrisma as any).term = { findFirst: vi.fn().mockResolvedValue({ id: "t27w" }) };
+  mockCurrentTerm.mockResolvedValue({ id: "t26f", sortKey: 20264 });
 });
 
 describe("listMemberStaffingForms", () => {
@@ -122,6 +128,36 @@ describe("listMemberStaffingForms", () => {
         where: expect.objectContaining({ staffingCycleId: "cycle-26F" }),
       }),
     );
+  });
+
+  it("only reads bindings for the current term's round and the next one", async () => {
+    mockPrisma.staffingCycleFormBinding.findFirst.mockResolvedValue(null);
+    const request = new Request("https://os.example/paperwork");
+    await listMemberStaffingForms("u1", request);
+
+    expect(mockCurrentTerm).toHaveBeenCalledWith(request);
+    expect(mockPrisma.term.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { sortKey: { gt: 20264 } }, orderBy: { sortKey: "asc" } }),
+    );
+    expect(mockPrisma.staffingCycleFormBinding.findFirst).toHaveBeenCalledTimes(3);
+    for (const call of mockPrisma.staffingCycleFormBinding.findFirst.mock.calls) {
+      expect(call[0].where.staffingCycle).toEqual({ termId: { in: ["t26f", "t27w"] } });
+    }
+  });
+
+  it("uses only the current term's round when no later term exists", async () => {
+    mockPrisma.term.findFirst.mockResolvedValue(null);
+    mockPrisma.staffingCycleFormBinding.findFirst.mockResolvedValue(null);
+    await listMemberStaffingForms("u1");
+    for (const call of mockPrisma.staffingCycleFormBinding.findFirst.mock.calls) {
+      expect(call[0].where.staffingCycle).toEqual({ termId: { in: ["t26f"] } });
+    }
+  });
+
+  it("returns [] without reading bindings when there are no terms", async () => {
+    mockCurrentTerm.mockResolvedValue(null);
+    expect(await listMemberStaffingForms("u1")).toEqual([]);
+    expect(mockPrisma.staffingCycleFormBinding.findFirst).not.toHaveBeenCalled();
   });
 
   it("scopes the submission lookup to the requesting user", async () => {

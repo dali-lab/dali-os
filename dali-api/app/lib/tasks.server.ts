@@ -1,3 +1,4 @@
+import { taskHref } from "~/lib/task-href";
 import type { Prisma } from "~/generated/prisma/client";
 import { prisma } from "~/lib/db.server";
 import { getOpenCycles, type ActiveCycle } from "~/hiring/lib/cycles";
@@ -13,7 +14,6 @@ import {
 } from "~/lib/notifications.server";
 import {
   OPEN_WORK_STATUSES,
-  projectTaskLink,
   type ProjectWorkItem,
 } from "~/lib/project-work";
 import { PROJECT_WORK_EVENT_TYPES, isProjectWorkEvent } from "~/lib/notification-events";
@@ -328,7 +328,7 @@ export async function listMyProjectTasksPage(
       dueAt: true,
       activityAt: true,
       projectId: true,
-      project: { select: { name: true } },
+      project: { select: { name: true, kind: true } },
     },
   });
   const items = rows.slice(0, limit).map((t) => ({
@@ -339,7 +339,7 @@ export async function listMyProjectTasksPage(
     status: t.status as ProjectWorkItem["status"],
     dueAt: t.dueAt?.toISOString() ?? null,
     activityAt: t.activityAt.toISOString(),
-    link: projectTaskLink(t.projectId, t.id),
+    link: taskHref({ id: t.id, projectId: t.projectId, projectKind: t.project.kind }),
   }));
   return { items, nextCursor: rows.length > limit ? String(skip + limit) : null };
 }

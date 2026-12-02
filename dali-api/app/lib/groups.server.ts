@@ -1,5 +1,5 @@
 import { prisma } from "~/lib/db.server";
-import { currentTerm, getActiveCoreCycleTermIds, isLabMentor } from "~/lib/roles";
+import { currentTerm, getCoreAccessTermIds, isLabMentor } from "~/lib/roles";
 import { ACTIVE_LAB_MEMBER_WHERE } from "~/lib/prisma-shapes";
 import { cachedGroupDefinitions, cachedTerms } from "~/lib/reference-cache.server";
 
@@ -19,7 +19,7 @@ export async function resolveGroupMembers(groupId: string): Promise<string[]> {
   return resolveDynamicQuery(group.dynamicQuery);
 }
 
-// `request` enables per-request memoization in currentTerm/getActiveCoreCycleTermIds.
+// `request` enables per-request memoization in currentTerm/getCoreAccessTermIds.
 // `coreMembers` is set by resolveDynamicQueries so "core", "hiring" and
 // "mentors" share one read of Core's current members.
 type DynamicQueryContext = {
@@ -205,7 +205,7 @@ async function resolveAlumni(): Promise<string[]> {
 }
 
 async function resolveCoreMembers(request?: Request): Promise<string[]> {
-  const cycleTermIds = await getActiveCoreCycleTermIds(request);
+  const cycleTermIds = await getCoreAccessTermIds(request);
   if (cycleTermIds.length === 0) return [];
   const rows = await prisma.coreAssignment.findMany({
     where: { termId: { in: cycleTermIds } },
@@ -480,7 +480,7 @@ async function deriveUserGroups(userId: string, request?: Request) {
     // Read fresh: staticMemberIds feeds page-share permissions, actions included.
     prisma.groupDefinition.findMany({ orderBy: { name: "asc" }, select: GROUP_ROW_SELECT }),
     cachedTerms(),
-    getActiveCoreCycleTermIds(request),
+    getCoreAccessTermIds(request),
   ]);
 
   const termEndById = new Map(terms.map((t) => [t.id, t.endDate]));

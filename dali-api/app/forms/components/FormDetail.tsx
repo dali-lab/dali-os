@@ -90,7 +90,7 @@ function nestingStyle(questions: Question[], q: Question) {
 // published fills always serve the latest frozen version, never the draft.
 // Publish freezes the draft into an immutable version (save-version).
 export function FormDetail() {
-  const { form, terms, mappedQuestions, fillers, usages, managing, hiringLinks: rawHiringLinks, collabToken, results, summary, tracker, page } = useLoaderData<typeof loader>();
+  const { form, terms, projects, mappedQuestions, fillers, usages, managing, hiringLinks: rawHiringLinks, collabToken, results, summary, tracker, page } = useLoaderData<typeof loader>();
   // The staffing slot binding, if any: {{term}} in this form's questions
   // resolves from it (see FormBuilderTab's termBinding).
   const staffingBinding = usages.find((u) => u.kind === "staffing") ?? null;
@@ -568,6 +568,7 @@ export function FormDetail() {
           initialQuestions={seed.questions}
           initialDescription={seed.description}
           terms={terms}
+          projects={projects}
           mappedQuestions={mappedQuestions}
           fillers={fillers}
           allowCheckbox

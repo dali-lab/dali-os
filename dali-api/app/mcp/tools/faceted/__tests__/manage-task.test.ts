@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server", () => ({ prisma: {} }));
+vi.mock("../../outreach-guard", () => ({ refuseOutreachBoard: vi.fn() }));
 vi.mock("../../create-task", async (orig) => ({ ...(await orig<object>()), runCreateTask: vi.fn() }));
 vi.mock("../../update-task", async (orig) => ({ ...(await orig<object>()), runUpdateTask: vi.fn() }));
 vi.mock("../../update-task-status", async (orig) => ({ ...(await orig<object>()), runUpdateTaskStatus: vi.fn() }));
@@ -22,6 +23,7 @@ import { runUnlinkTaskFromGithub } from "../../unlink-task-from-github";
 import { runAddTaskComment } from "../../add-task-comment";
 import { runManageTaskFiles } from "../../projects-extra/manage-task-files";
 import { McpInvalidError } from "../../../errors";
+import { refuseOutreachBoard } from "../../outreach-guard";
 
 const ctx = { user: { id: "u1" }, scopes: ["mcp:write"], request: new Request("http://x") } as never;
 const run = (args: Record<string, unknown>) => MANAGE_TASK_TOOL.run(ctx, args);
@@ -38,7 +40,7 @@ describe("manage_task", () => {
   });
 
   it("carries the fields every action needs", () => {
-    for (const field of ["projectId", "core", "title", "taskId", "status", "priority", "assigneeUserIds", "mirrorToGithubRepo", "items", "repo", "body", "fileId"]) {
+    for (const field of ["projectId", "board", "title", "taskId", "status", "priority", "assigneeUserIds", "mirrorToGithubRepo", "items", "repo", "body", "fileId"]) {
       expect(props).toHaveProperty(field);
     }
     expect(props.status.enum).toContain("Done");
@@ -73,8 +75,8 @@ describe("manage_task", () => {
     expect(runUpdateTask).toHaveBeenCalledWith("u1", { taskId: "t1", title: "x" });
     await run({ action: "set_status", taskId: "t1", status: "Done", title: "ignored" });
     expect(runUpdateTaskStatus).toHaveBeenCalledWith("u1", { taskId: "t1", status: "Done" });
-    await run({ action: "create", title: "T", core: true, taskId: "t1", repo: "o/r" });
-    expect(runCreateTask).toHaveBeenCalledWith("u1", { title: "T", core: true });
+    await run({ action: "create", title: "T", board: "core", taskId: "t1", repo: "o/r" });
+    expect(runCreateTask).toHaveBeenCalledWith("u1", { title: "T", board: "core" });
   });
 
   it.each([
@@ -105,3 +107,13 @@ describe("manage_task", () => {
     await expect(run({ action: "delete", taskId: "t1" })).rejects.toMatchObject({ status: 403 });
   });
 });
+
+describe("manage_task on the alumni outreach board", () => {
+  it("checks the board before any action runs and stops when it is refused", async () => {
+    vi.mocked(refuseOutreachBoard).mockRejectedValueOnce(new McpInvalidError("not here"));
+    await expect(run({ action: "set_status", taskId: "t1", status: "Done" })).rejects.toBeInstanceOf(McpInvalidError);
+    expect(refuseOutreachBoard).toHaveBeenCalledWith({ action: "set_status", taskId: "t1", status: "Done" });
+    expect(runUpdateTaskStatus).not.toHaveBeenCalled();
+  });
+});
+
