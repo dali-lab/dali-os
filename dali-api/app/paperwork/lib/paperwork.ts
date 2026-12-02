@@ -20,7 +20,7 @@ export type TermRow = {
 };
 
 export type AnytimeTile = {
-  id: "expense" | "refer" | "feedback" | "certificates" | "signed";
+  id: "expense" | "refer" | "certificates" | "signed";
   title: string;
   detail: string;
   href: string;
@@ -57,7 +57,6 @@ export type PaperworkInput = {
   applications: { id: string; title: string; body: string | null; link: string | null; dueAt: string | null }[];
   referEnabled: boolean;
   referralCount: number;
-  feedbackEnabled: boolean;
   certificateCount: number;
   wallet: { done: boolean } | null;
   graduationEmail: { done: boolean } | null;
@@ -163,9 +162,6 @@ function anytimeTiles(input: PaperworkInput): AnytimeTile[] {
       detail: input.referralCount > 0 ? `${input.referralCount} sent` : "Leads for new partner projects",
       href: "/refer",
     });
-  }
-  if (input.feedbackEnabled) {
-    tiles.push({ id: "feedback", title: "Send feedback", detail: "Bugs and suggestions for DALI OS", href: "/feedback" });
   }
   if (input.certificateCount > 0) {
     tiles.push({ id: "certificates", title: "Your certificates", detail: `${input.certificateCount} earned`, href: "/education" });

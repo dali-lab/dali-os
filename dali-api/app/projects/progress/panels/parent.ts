@@ -1,5 +1,6 @@
 import type { SelectOption } from "~/components/ui/floating";
 import type { TaskBoardOptions } from "~/projects/lib/task-board";
+import type { SidePanelState } from "../state";
 
 export const NO_PARENT = "none";
 
@@ -8,7 +9,7 @@ export type ParentIds = { storyId: string; epicId: string };
 export function parentOptions(options: Pick<TaskBoardOptions, "stories" | "epics">): SelectOption[] {
   const epicTitle = new Map(options.epics.map((e) => [e.id, e.title]));
   return [
-    { value: NO_PARENT, label: "No parent" },
+    { value: NO_PARENT, label: "None" },
     ...options.stories.map((s) => ({
       value: `story:${s.id}`,
       label: s.title,
@@ -37,10 +38,34 @@ export function parentIds(value: string, stories: Pick<TaskBoardOptions, "storie
 export function parentLabel(ids: ParentIds, options: Pick<TaskBoardOptions, "stories" | "epics">): string {
   if (ids.storyId) {
     const story = options.stories.find((s) => s.id === ids.storyId);
-    if (!story) return "No parent";
+    if (!story) return "None";
     const epic = options.epics.find((e) => e.id === story.epicId);
     return epic ? `${story.title} in ${epic.title}` : story.title;
   }
-  if (ids.epicId) return options.epics.find((e) => e.id === ids.epicId)?.title ?? "No parent";
-  return "No parent";
+  if (ids.epicId) return options.epics.find((e) => e.id === ids.epicId)?.title ?? "None";
+  return "None";
+}
+
+export type PanelCrumb = { kind: "epic" | "story" | "task"; id: string; title: string; current: boolean };
+
+export function panelCrumbs(
+  panel: NonNullable<SidePanelState>,
+  tasks: readonly { id: string; storyId: string | null; epicId: string | null }[],
+  options: Pick<TaskBoardOptions, "stories" | "epics">,
+): PanelCrumb[] {
+  const epicCrumb = (id: string | null | undefined, current: boolean): PanelCrumb[] => {
+    const epic = id ? options.epics.find((e) => e.id === id) : undefined;
+    return epic ? [{ kind: "epic", id: epic.id, title: epic.title, current }] : [];
+  };
+  if (panel.type === "epic") return epicCrumb(panel.id, true);
+  if (panel.type === "story") {
+    const story = options.stories.find((s) => s.id === panel.id);
+    if (!story) return [];
+    return [...epicCrumb(story.epicId, false), { kind: "story", id: story.id, title: story.title, current: true }];
+  }
+  const task = tasks.find((t) => t.id === panel.id);
+  if (!task) return [];
+  const story = task.storyId ? options.stories.find((s) => s.id === task.storyId) : undefined;
+  if (!story) return epicCrumb(task.epicId, false);
+  return [...epicCrumb(story.epicId, false), { kind: "story", id: story.id, title: story.title, current: false }];
 }
