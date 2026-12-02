@@ -38,7 +38,9 @@ An album is a named group of photos, such as an event. Anyone can start an album
 ### Browse and search
 
 - **All** and **Mine** switch between everyone's posts and your own.
-- The search box finds posts by caption and people by name. Pick a person to see only their posts, and clear the chip to go back.
+- The search box finds posts by caption, album name and people by name. Pick a person to see only their posts, and clear the chip to go back.
+- Search also finds photos by what is in them, so "whiteboard" or "group photo outside" works even when nobody wrote a caption. This applies to searches of 4 or more characters. The count above the results says how many photos matched. New photos can take a few minutes before search sees what is in them.
+- On an album page, search stays inside that album.
 - The feed is ordered by when photos were taken, so an old photo posted today sits with others from its time. Posts with no taken date go by when they were posted.
 - The feed loads more as you scroll. A **new posts** button appears at the top when others post.
 
@@ -51,6 +53,10 @@ Click a photo to open it with its caption, author, the date it was taken, reacti
 - **Report** (on other people's posts). Add a reason if you want. After 2 reports a post is hidden until Core reviews it.
 - **Delete** (on your own posts). The photo, its reactions and its comments are removed for good.
 - **Hide post** and **Restore post**, for Core only.
+
+Below the photo, a row shows more photos from the same album, or from the same upload when it has no album. **More like this** shows photos that look like it. It skips what the row already shows and doesn't let one person or one album fill the page. A new photo shows the newest posts under **More to explore** until it has been processed.
+
+On a photo in the feed, an album or search results, the **More** menu starts with **More like this**. It opens that photo's page at the similar photos.
 
 ## Stories
 
