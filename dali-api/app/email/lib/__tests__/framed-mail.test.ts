@@ -163,6 +163,12 @@ describe("letterBody", () => {
     expect(letterBody("<p>Body.</p>\n<p>Thanks for being one of our first testers!</p>")).not.toContain("border-top");
   });
 
+  it("drops a paragraph left empty by a blank variable, so the sign-off still lands last", () => {
+    const html = letterBody("<p>Body.</p>\n<p></p>\n<p>Ada Lovelace</p>");
+    expect(html).not.toMatch(/<p[^>]*><\/p>/);
+    expect(html).toMatch(/border-top[\s\S]*>Ada Lovelace</);
+  });
+
   it("leaves a long closing paragraph as body text", () => {
     const html = letterBody(`<p>Body.</p>\n<p>${"A long closing sentence that runs on. ".repeat(3)}<br/>Second line</p>`);
     expect(html).not.toContain("border-top");

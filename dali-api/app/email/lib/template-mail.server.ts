@@ -50,7 +50,8 @@ const isSignOff = (lines: string[]) =>
     ? plain(lines[0]).length > 0 && plain(lines[0]).length <= 40 && !/[.!?:]$/.test(plain(lines[0]))
     : lines.length <= 3 && lines.every((l) => plain(l).length > 0 && plain(l).length <= 60);
 
-export function letterBody(html: string): string {
+export function letterBody(source: string): string {
+  const html = source.replace(/<p>\s*<\/p>\n?/g, "");
   const total = [...html.matchAll(/<p>([\s\S]*?)<\/p>/g)].length;
   let i = -1;
   return html
