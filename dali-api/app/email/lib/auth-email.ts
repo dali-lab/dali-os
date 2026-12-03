@@ -111,42 +111,37 @@ export function alumniInviteEmail(args: { url: string }): AuthEmailParts {
 // something it wasn't.
 export type OtpPurpose = "sign-in" | "email-verification" | "forget-password" | "change-email";
 
-const OTP_COPY: Record<OtpPurpose, { subject: string; headline: string; lead: string; where: string }> = {
+const OTP_COPY: Record<OtpPurpose, { subject: string; lead: string }> = {
   "sign-in": {
-    subject: "Your DALI OS sign-in code",
-    headline: "Your sign-in code",
-    lead: "Your DALI OS sign-in code is:",
-    where: "Enter it on the sign-in page.",
+    subject: "Your DALI OS verification code",
+    lead: "The verification code to sign in to DALI OS is:",
   },
   "email-verification": {
     subject: "Your DALI OS verification code",
-    headline: "Your verification code",
-    lead: "Your DALI OS verification code is:",
-    where: "Enter it to confirm this email address.",
+    lead: "The verification code to confirm this email address is:",
   },
   "forget-password": {
     subject: "Your DALI OS password reset code",
-    headline: "Your password reset code",
-    lead: "Your DALI OS password reset code is:",
-    where: "Enter it to choose a new password.",
+    lead: "The verification code to reset your DALI OS password is:",
   },
   "change-email": {
     subject: "Your DALI OS email change code",
-    headline: "Your email change code",
-    lead: "Your DALI OS email change code is:",
-    where: "Enter it to confirm your new email address.",
+    lead: "The verification code to confirm your new email address is:",
   },
 };
 
+export function codeLead(text: string): string {
+  return `<p style="margin:0 0 12px;">${escapeAttr(text)}</p>`;
+}
+
 export function otpEmail(args: { otp: string; purpose: OtpPurpose }): AuthEmailParts {
   const copy = OTP_COPY[args.purpose] ?? OTP_COPY["sign-in"];
-  const expiry = humanDuration(EMAIL_OTP_TTL_SECONDS);
+  const expires = `It expires in ${humanDuration(EMAIL_OTP_TTL_SECONDS)}.`;
   return {
-    subject: copy.subject,
-    headline: copy.headline,
+    subject: `${copy.subject}: ${args.otp}`,
     preheader: `${copy.lead} ${args.otp}`,
-    bodyHtml: [codeBlock(args.otp), codeFootnote(`${copy.where} It expires in ${expiry}.`, IGNORE)].join("\n"),
-    text: [copy.lead, args.otp, `${copy.where} It expires in ${expiry}. ${IGNORE}`].join("\n\n"),
+    bodyHtml: [codeLead(copy.lead), codeBlock(args.otp), codeFootnote(expires, IGNORE)].join("\n"),
+    text: [copy.lead, args.otp, `${expires} ${IGNORE}`].join("\n\n"),
   };
 }
 
@@ -171,22 +166,13 @@ export function verifyEmailEmail(args: { url: string }): AuthEmailParts {
 }
 
 export function bookingCodeEmail(args: { code: string; hostName: string; holdSeconds: number }): AuthEmailParts {
-  const expiry = humanDuration(args.holdSeconds);
-  const lead = `Your DALI booking code for time with ${args.hostName} is:`;
+  const held = `Your time is held for ${humanDuration(args.holdSeconds)}.`;
+  const lead = `The verification code to confirm your time with ${args.hostName} is:`;
   const ignore = "If you didn't ask to book a time, you can ignore this email.";
   return {
-    subject: "Your DALI booking code",
-    headline: "Your booking code",
+    subject: `Your DALI booking code: ${args.code}`,
     preheader: `${lead} ${args.code}`,
-    bodyHtml: [
-      `<p style="margin:0 0 12px;">${escapeAttr(`For your time with ${args.hostName}.`)}</p>`,
-      codeBlock(args.code),
-      codeFootnote(`Enter it on the booking page to confirm your time. Your time is held for ${expiry}.`, ignore),
-    ].join("\n"),
-    text: [
-      lead,
-      args.code,
-      `Enter it on the booking page to confirm your time. Your time is held for ${expiry}. ${ignore}`,
-    ].join("\n\n"),
+    bodyHtml: [codeLead(lead), codeBlock(args.code), codeFootnote(held, ignore)].join("\n"),
+    text: [lead, args.code, `${held} ${ignore}`].join("\n\n"),
   };
 }

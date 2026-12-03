@@ -53,14 +53,14 @@ describe("renderFramedEmail", () => {
 
 describe("auth mail", () => {
   it.each([
-    ["sign-in code", otpEmail({ otp: "123456", purpose: "sign-in" }), "Your sign-in code"],
-    ["verification code", otpEmail({ otp: "123456", purpose: "email-verification" }), "Your verification code"],
-    ["password reset code", otpEmail({ otp: "123456", purpose: "forget-password" }), "Your password reset code"],
-    ["email change code", otpEmail({ otp: "123456", purpose: "change-email" }), "Your email change code"],
-    ["booking code", bookingCodeEmail({ code: "123456", hostName: "Ada", holdSeconds: 600 }), "Your booking code"],
+    ["sign-in code", otpEmail({ otp: "123456", purpose: "sign-in" }), null],
+    ["verification code", otpEmail({ otp: "123456", purpose: "email-verification" }), null],
+    ["password reset code", otpEmail({ otp: "123456", purpose: "forget-password" }), null],
+    ["email change code", otpEmail({ otp: "123456", purpose: "change-email" }), null],
+    ["booking code", bookingCodeEmail({ code: "123456", hostName: "Ada", holdSeconds: 600 }), null],
     ["sign-in link", signInLinkEmail({ url: "https://os.example.edu/x" }), "Sign in to DALI OS"],
     ["verify email", verifyEmailEmail({ url: "https://os.example.edu/x" }), "Verify your email"],
-  ])("frames the %s mail with its headline and no settings link", (_name, parts, headline) => {
+  ])("frames the %s mail with its headline, if any, and no settings link", (_name, parts, headline) => {
     const mail = renderAuthEmail(parts);
     expect(isFramed(mail.html)).toBe(true);
     expect(h1(mail.html)).toBe(headline);
