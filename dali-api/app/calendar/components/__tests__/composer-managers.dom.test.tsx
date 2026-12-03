@@ -100,6 +100,25 @@ describe("calendar rows in the settings panel", () => {
   });
 });
 
+describe("calendar colour swatch", () => {
+  it("opens the palette and submits the picked colour", async () => {
+    const seen: Record<string, FormDataEntryValue>[] = [];
+    await mount(accountSection, async ({ request }) => {
+      seen.push(Object.fromEntries(await request.formData()));
+      return null;
+    });
+    await act(async () => byLabel("Change the color of Work").click());
+    const swatch = document.body.querySelector<HTMLButtonElement>("button[aria-label='#d50000']");
+    expect(swatch).not.toBeNull();
+    await act(async () => swatch!.click());
+    await sleep(20);
+    expect(seen).toContainEqual(
+      expect.objectContaining({ intent: "cal-recolor", linkId: "l1", calendarId: "c1", color: "#d50000" }),
+    );
+    expect(document.body.querySelector("button[aria-label='#d50000']")).toBeNull();
+  });
+});
+
 describe("calendar rows while a write is in flight", () => {
   const modal = accountSection;
 

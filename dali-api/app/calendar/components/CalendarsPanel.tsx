@@ -300,7 +300,6 @@ function CalendarColorSwatch({ linkId, cal }: { linkId: string; cal: SubCalendar
           <ChevronDown className="h-3 w-3 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
         </button>
       }
-      panelClassName="p-2"
     >
       {(close) => (
         <div className="grid grid-cols-4 gap-1.5">
