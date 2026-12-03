@@ -30,6 +30,14 @@ export async function handleCalendarAction(
       await patchCalendar({ linkId, calendarId, summary });
       return null;
     }
+    if (intent === "cal-recolor") {
+      const calendarId = get("calendarId");
+      const color = get("color");
+      if (!calendarId) return Response.json({ error: "Missing calendar." }, { status: 400 });
+      if (!/^#[0-9a-f]{6}$/i.test(color)) return Response.json({ error: "Pick a color." }, { status: 400 });
+      await patchCalendar({ linkId, calendarId, color });
+      return null;
+    }
     if (intent === "cal-delete") {
       const calendarId = get("calendarId");
       if (!calendarId) return Response.json({ error: "Missing calendar." }, { status: 400 });

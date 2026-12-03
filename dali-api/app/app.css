@@ -1514,9 +1514,27 @@ html.os-shell > body::-webkit-scrollbar-track {
    itself*, never a literal. The card token is a different hue in each shell
    (navy under the brand theme, the neutral #2b2b36 plane under `.os-shell`), so
    a hardcoded blue-black read as a foreign colour sitting on the app. */
+/* Pastel event block: the body washes the event colour toward the page, the
+   left strip keeps it at full strength, and the ink darkens it for text. The
+   dark shell flips the wash toward its own plane instead. Values are computed
+   per event in eventSkin (app/calendar/lib/event-block.ts). */
+.event-pastel {
+  background-color: var(--event-pastel-bg);
+  color: var(--event-pastel-ink);
+  border-left: 3px solid var(--event-pastel-edge);
+}
+:where(.dark) .event-pastel {
+  background-color: var(--event-pastel-bg-dark);
+  color: var(--event-pastel-ink-dark);
+}
+
 .cal-surface {
   border: none;
-  background: var(--color-card);
+  background-color: var(--color-card);
+  /* A faint navy wash (same hue as the shadows) composited over the card, so
+     the panel reads as its own plane on a white page; the dark rule below
+     replaces it with the white lift. */
+  background-image: linear-gradient(rgba(8, 35, 48, 0.04), rgba(8, 35, 48, 0.04));
   box-shadow:
     0 1px 2px rgba(8, 35, 48, 0.12),
     0 8px 16px -6px rgba(8, 35, 48, 0.16),
