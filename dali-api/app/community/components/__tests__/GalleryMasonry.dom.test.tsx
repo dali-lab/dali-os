@@ -35,8 +35,10 @@ class FakeResizeObserver {
 
 const post = (id: string) =>
   ({
+    kind: "post",
     id,
     imageUrl: `/img/${id}`,
+    displayUrl: null,
     width: 800,
     height: 800,
     color: "#000000",
@@ -45,11 +47,14 @@ const post = (id: string) =>
     createdAt: "2026-10-23T00:00:00.000Z",
     takenAt: null,
     feedAt: "2026-10-23T00:00:00.000Z",
+    albumId: null,
+    albumTitle: null,
     author: { id: "u1", name: "Maya Chen", classYear: 2026, photoUrl: null },
     reactions: [],
     commentCount: 0,
     mine: false,
     canModerate: false,
+    canRemoveFromAlbum: false,
   }) as GalleryTileData;
 
 let container: HTMLDivElement;

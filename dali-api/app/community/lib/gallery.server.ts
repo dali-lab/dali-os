@@ -74,6 +74,7 @@ const AUTHOR_SELECT = {
 
 const TILE_SELECT = {
   id: true,
+  authorId: true,
   imageKey: true,
   displayKey: true,
   thumbKey: true,

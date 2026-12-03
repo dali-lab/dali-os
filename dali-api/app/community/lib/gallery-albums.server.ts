@@ -38,7 +38,9 @@ async function coverImage(row: CoverRow): Promise<{ imageUrl: string | null; wid
 async function coverImage(
   row: CoverRow | undefined,
 ): Promise<{ imageUrl: string | null; width: number; height: number; color: string | null }>;
-async function coverImage(row: CoverRow | undefined) {
+async function coverImage(
+  row: CoverRow | undefined,
+): Promise<{ imageUrl: string | null; width: number; height: number; color: string | null }> {
   if (!row) return { imageUrl: null, width: 4, height: 3, color: null };
   return {
     imageUrl: await galleryImageUrl(row.thumbKey ?? row.displayKey ?? row.imageKey),
