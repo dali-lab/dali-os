@@ -95,6 +95,7 @@ const shape = {
   GALLERY_EMBED_SECRET: text,
   GALLERY_EMBED_MODEL: text,
   GALLERY_VECTOR_MIN_SIM: text,
+  FAKE_GCAL: text,
 } satisfies Record<string, z.ZodType<string>>;
 
 export type EnvName = keyof typeof shape;
