@@ -30,6 +30,7 @@ import { entriesInHoursScope, timesheetWeekBounds } from "~/calendar/lib/timeshe
 import type { Route } from "./+types/calendar";
 import { Tooltip, InfoTip } from "~/components/ui/floating";
 import { buttonClasses } from "~/components/ui/Button";
+import { SegmentedTabButtons } from "~/components/ui/SegmentedTabs";
 import { Select } from "~/components/ui/floating";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
@@ -851,26 +852,24 @@ function CalendarScreen({ data }: { data: LoaderData }) {
               {/* What the grid *is*, where the view switcher used to sit. The
                   view (month/week/day/agenda) moved to the rail, above the
                   mini-month, since both answer "which dates am I looking at". */}
-              <div className="inline-flex rounded-lg bg-muted p-0.5" role="tablist" aria-label="Grid mode">
-                {([false, true] as const).map((logged) => (
-                  <button
-                    key={String(logged)}
-                    type="button"
-                    role="tab"
-                    aria-selected={layers.logged === logged}
-                    onClick={() => setLayer("logged", logged)}
-                    className={cn(
-                      "inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-sm font-medium transition-colors",
-                      layers.logged === logged
-                        ? "bg-card text-foreground shadow-sm"
-                        : "text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    {logged ? <Clock3 className="h-3.5 w-3.5" /> : <CalendarDays className="h-3.5 w-3.5" />}
-                    {logged ? "Timesheet" : "Calendar"}
-                  </button>
-                ))}
-              </div>
+              <SegmentedTabButtons
+                size="toolbar"
+                label="Grid mode"
+                items={[
+                  {
+                    label: "Calendar",
+                    icon: CalendarDays,
+                    active: !layers.logged,
+                    onClick: () => setLayer("logged", false),
+                  },
+                  {
+                    label: "Timesheet",
+                    icon: Clock3,
+                    active: layers.logged,
+                    onClick: () => setLayer("logged", true),
+                  },
+                ]}
+              />
 
               <Tooltip content={ROOM_BOOKING_NAV_ITEM.label}>
                 <Link
