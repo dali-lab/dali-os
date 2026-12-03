@@ -3,9 +3,13 @@ import { getDownloadUrl, isS3Configured } from "~/lib/s3.server";
 
 export type GalleryViewer = { id: string; core: boolean; name: string };
 
-/** Hidden posts stay visible to Core and to the person who posted them. */
+/** Hidden posts stay visible to Core and to the person who posted them. A post you reported is gone for you. */
 export function visibleTo(viewer: GalleryViewer): Prisma.GalleryPostWhereInput {
-  return viewer.core ? {} : { OR: [{ hiddenAt: null }, { authorId: viewer.id }] };
+  if (viewer.core) return {};
+  return {
+    OR: [{ hiddenAt: null }, { authorId: viewer.id }],
+    reports: { none: { reporterId: viewer.id } },
+  };
 }
 
 const IMAGE_URL_WINDOW_S = 3600;

@@ -179,9 +179,8 @@ describe("find_similar_gallery_posts", () => {
 describe("list_gallery_posts", () => {
   it("maps the filters onto the web feed's query and drops presentation fields", async () => {
     gallery.loadGalleryPage.mockResolvedValue({ posts: [tile], nextCursor: "p1" });
-    const out = await runListGalleryPosts(ctx, { show: "mine", byUserId: "a", query: " demo ", cursor: "c1" });
+    const out = await runListGalleryPosts(ctx, { byUserId: "a", query: " demo ", cursor: "c1" });
     expect(gallery.loadGalleryPage).toHaveBeenCalledWith(viewer, {
-      mine: true,
       by: "a",
       q: "demo",
       cursor: "c1",
@@ -215,7 +214,13 @@ describe("list_gallery_posts", () => {
   it("defaults to the whole feed", async () => {
     gallery.loadGalleryPage.mockResolvedValue({ posts: [], nextCursor: null });
     await runListGalleryPosts(ctx, {});
-    expect(gallery.loadGalleryPage).toHaveBeenCalledWith(viewer, { mine: false, by: null, q: "", cursor: null });
+    expect(gallery.loadGalleryPage).toHaveBeenCalledWith(viewer, { by: null, q: "", cursor: null });
+  });
+
+  it("reads show mine as the caller's own posts, over any byUserId", async () => {
+    gallery.loadGalleryPage.mockResolvedValue({ posts: [], nextCursor: null });
+    await runListGalleryPosts(ctx, { show: "mine", byUserId: "a" });
+    expect(gallery.loadGalleryPage).toHaveBeenCalledWith(viewer, { by: viewer.id, q: "", cursor: null });
   });
 });
 

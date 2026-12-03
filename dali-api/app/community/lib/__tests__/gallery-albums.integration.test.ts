@@ -8,13 +8,13 @@ vi.mock("~/community/lib/community.server", () => ({ requireCommunityViewer: vi.
 
 import { prisma } from "~/lib/db.server";
 import { makeUser } from "../../../../integration/factories-misc";
-import { applyGalleryIntent, loadGalleryPage, type GalleryViewer } from "../gallery.server";
+import { applyGalleryIntent, galleryTermWindow, loadGalleryFilters, loadGalleryPage, type GalleryViewer } from "../gallery.server";
 import { loadAlbumHeader, loadAlbumsGrid, searchAlbums } from "../gallery-albums.server";
 import { applyBackfillPlan, planFromDb } from "../gallery-backfill.server";
 
 const UUID = "0b8f4a52-6a51-4c3e-9d5b-2f1a7c9e8d10";
 const request = new Request("http://x/community/gallery", { method: "POST" });
-const query = { mine: false, by: null, q: "", cursor: null };
+const query = { by: null, q: "", cursor: null };
 
 async function viewerFor(userId: string, core = false): Promise<GalleryViewer> {
   return { id: userId, core, name: "Viewer" };
@@ -272,5 +272,56 @@ describe("album backfill", () => {
     expect(secondPlan.albums).toEqual([]);
     await applyBackfillPlan(prisma, secondPlan);
     expect(await snapshot()).toEqual(afterFirst);
+  });
+});
+
+describe("term filter", () => {
+  async function makeTerms() {
+    const terms = [
+      { code: "24S", year: 2024, season: "S" as const, sortKey: 20242, startDate: new Date("2024-03-25T00:00:00Z"), endDate: new Date("2024-06-05T00:00:00Z") },
+      { code: "24X", year: 2024, season: "X" as const, sortKey: 20243, startDate: new Date("2024-06-20T00:00:00Z"), endDate: new Date("2024-08-25T00:00:00Z") },
+    ];
+    for (const t of terms) await prisma.term.create({ data: t });
+  }
+
+  it("counts photos per term, with a break counting toward the term before it", async () => {
+    await makeTerms();
+    const ann = await makeUser();
+    const bo = await makeUser();
+    await makePost(ann.id, { feedAt: new Date("2024-04-10T12:00:00Z") });
+    await makePost(ann.id, { feedAt: new Date("2024-06-12T12:00:00Z") });
+    await makePost(bo.id, { feedAt: new Date("2024-07-01T12:00:00Z") });
+    await makePost(bo.id, { feedAt: new Date("2023-01-01T12:00:00Z") });
+    const viewer = await viewerFor(ann.id);
+
+    expect((await loadGalleryFilters(viewer, { by: null, term: null })).terms).toEqual([
+      { code: "24X", count: 1 },
+      { code: "24S", count: 2 },
+    ]);
+    expect((await loadGalleryFilters(viewer, { by: bo.id, term: null })).terms).toEqual([{ code: "24X", count: 1 }]);
+
+    const spring = await galleryTermWindow("24S");
+    const narrowed = await loadGalleryFilters(viewer, { by: null, term: spring });
+    expect(narrowed.people.map((p) => [p.id, p.postCount])).toEqual([[ann.id, 2]]);
+
+    const page = await loadGalleryPage(viewer, { ...query, term: spring });
+    expect(page.posts).toHaveLength(2);
+  });
+
+  it("drops a post from the reporter's feed and counts as soon as they report it", async () => {
+    await makeTerms();
+    const author = await makeUser();
+    const reporter = await makeUser();
+    const post = await makePost(author.id, { feedAt: new Date("2024-04-10T12:00:00Z") });
+    await makePost(author.id, { feedAt: new Date("2024-04-11T12:00:00Z") });
+    const viewer = await viewerFor(reporter.id);
+
+    expect((await applyGalleryIntent(request, viewer, { intent: "report", postId: post.id })).ok).toBe(true);
+
+    expect((await loadGalleryPage(viewer, query)).posts.map((p) => p.id)).not.toContain(post.id);
+    expect((await loadGalleryFilters(viewer, { by: null, term: null })).terms).toEqual([{ code: "24S", count: 1 }]);
+    expect((await prisma.galleryPost.findUnique({ where: { id: post.id } }))?.hiddenAt).toBeNull();
+    const forAuthor = await loadGalleryPage(await viewerFor(author.id), query);
+    expect(forAuthor.posts.map((p) => p.id)).toContain(post.id);
   });
 });
