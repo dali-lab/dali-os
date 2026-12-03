@@ -291,9 +291,13 @@ function CalendarColorSwatch({ linkId, cal }: { linkId: string; cal: SubCalendar
           type="button"
           aria-label={`Change the color of ${cal.summary}`}
           title="Change color"
-          className="shrink-0 rounded-[5px] p-1 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40"
+          className="flex shrink-0 items-center gap-0.5 rounded-[5px] p-1 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40"
         >
-          <span className="block h-3 w-3 rounded-[3px]" style={{ backgroundColor: color }} />
+          <span
+            className="block h-3 w-3 rounded-[3px] ring-1 ring-inset ring-black/10"
+            style={{ backgroundColor: color }}
+          />
+          <ChevronDown className="h-3 w-3 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
         </button>
       }
       panelClassName="p-2"

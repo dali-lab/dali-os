@@ -1042,16 +1042,21 @@ export function WeekGridEvent({
           "absolute left-0 right-0 px-1.5 py-1 text-xs font-semibold leading-tight overflow-hidden transition-shadow",
           displayBufferBefore === 0 && "rounded-t-md",
           displayBufferAfter === 0 && "rounded-b-md",
-          // The inset left bar reads as a stray grey stripe on a hollow block,
-          // and a white hover ring is invisible on one — both swap out.
+          // The inset left bar reads as a stray grey stripe on a hollow block
+          // and doubles the pastel skin's own strip, and a white hover ring is
+          // invisible on a hollow or pastel body — all swap out.
           skin.outlined
             ? "border shadow-[0_1px_2px_-1px_rgba(0,0,0,0.15)]"
-            : "shadow-[inset_3px_0_0_0_rgba(0,0,0,0.18),0_1px_2px_-1px_rgba(0,0,0,0.15)]",
+            : skin.pastel
+              ? "shadow-[0_1px_2px_-1px_rgba(0,0,0,0.15)]"
+              : "shadow-[inset_3px_0_0_0_rgba(0,0,0,0.18),0_1px_2px_-1px_rgba(0,0,0,0.15)]",
           skin.className,
           (clickable || movable) &&
             (skin.outlined
               ? "hover:ring-2 hover:ring-inset hover:ring-foreground/20"
-              : "hover:ring-2 hover:ring-inset hover:ring-white/60 hover:shadow-[inset_3px_0_0_0_rgba(0,0,0,0.18),0_2px_5px_-1px_rgba(0,0,0,0.25)]"),
+              : skin.pastel
+                ? "hover:ring-2 hover:ring-inset hover:ring-foreground/15 hover:shadow-[0_2px_5px_-1px_rgba(0,0,0,0.25)]"
+                : "hover:ring-2 hover:ring-inset hover:ring-white/60 hover:shadow-[inset_3px_0_0_0_rgba(0,0,0,0.18),0_2px_5px_-1px_rgba(0,0,0,0.25)]"),
         )}
         style={{
           top: displayBufferBefore * HOUR_PX,
