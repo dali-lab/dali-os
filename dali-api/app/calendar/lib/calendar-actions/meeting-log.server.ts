@@ -8,7 +8,7 @@ import {
   setMeetingProject,
 } from "~/calendar/lib/meeting-artifacts.server";
 import { resolveMeetingOccurrence } from "~/calendar/lib/meeting-roster.server";
-import { parseOccurrenceParam } from "~/calendar/lib/meeting-occurrences";
+import { expandOccurrences, parseOccurrenceParam } from "~/calendar/lib/meeting-occurrences";
 import { meetingNotePath } from "~/lib/note-path.server";
 import type { CalendarActionContext, CalendarIntentInput } from "~/calendar/lib/calendar-actions/shared.server";
 import { canActOnMeeting } from "~/calendar/lib/calendar-external.server";
@@ -109,7 +109,52 @@ export async function handleToggleMeetingTimeEntry(
     },
     update: { projectId: meeting.projectId, date: startTime, hours, startTime, endTime },
   });
+  await logSeriesSiblings(meeting, occurrence, userId);
   return null;
+}
+
+// Logging one instance of a recurring meeting logs the rest of the series too:
+// every occurrence from the series start through now (or through the clicked
+// instance, when that is later). Future occurrences are not fabricated, and
+// `skipDuplicates` leaves any already-logged occurrence untouched so a row the
+// member has edited keeps its role and hours.
+const MAX_SERIES_AUTOLOG = 200;
+
+async function logSeriesSiblings(
+  meeting: {
+    id: string;
+    projectId: string | null;
+    selectedAt: Date | null;
+    durationMinutes: number;
+    recurrenceRule: string | null;
+  },
+  occurrence: { originalStart: Date; end: Date },
+  userId: string,
+): Promise<void> {
+  if (!meeting.recurrenceRule || !meeting.selectedAt) return;
+  const exceptions = await prisma.meetingException.findMany({
+    where: { scheduledMeetingId: meeting.id },
+    select: { originalStart: true, overrideStart: true, overrideDurationMin: true, cancelled: true },
+  });
+  const windowEnd = new Date(Math.max(Date.now(), occurrence.end.getTime()));
+  const siblings = expandOccurrences(meeting, exceptions, meeting.selectedAt, windowEnd)
+    .filter((o) => o.originalStart.getTime() !== occurrence.originalStart.getTime())
+    .slice(0, MAX_SERIES_AUTOLOG);
+  if (siblings.length === 0) return;
+  await prisma.timeEntry.createMany({
+    data: siblings.map((o) => ({
+      scheduledMeetingId: meeting.id,
+      occurrenceStart: o.originalStart,
+      userId,
+      source: "Meeting" as const,
+      projectId: meeting.projectId,
+      date: o.start,
+      hours: (o.end.getTime() - o.start.getTime()) / 3_600_000,
+      startTime: o.start,
+      endTime: o.end,
+    })),
+    skipDuplicates: true,
+  });
 }
 
 export async function handleSetMeetingProject(
