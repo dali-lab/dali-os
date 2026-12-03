@@ -90,6 +90,11 @@ const shape = {
   HIRING_CALENDAR_EMAIL: text,
   FINALIZE_EXTERNAL_OVERRIDE: text,
   CHROMIUM_EXECUTABLE_PATH: text,
+  GALLERY_EMBED_IMAGE_URL: url,
+  GALLERY_EMBED_TEXT_URL: url,
+  GALLERY_EMBED_SECRET: text,
+  GALLERY_EMBED_MODEL: text,
+  GALLERY_VECTOR_MIN_SIM: text,
 } satisfies Record<string, z.ZodType<string>>;
 
 export type EnvName = keyof typeof shape;

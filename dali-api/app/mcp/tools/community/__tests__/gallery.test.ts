@@ -24,7 +24,7 @@ const gallery = vi.hoisted(() => ({
       _request: Request,
       _viewer: { id: string; core: boolean; name: string },
       _fields: Record<string, string>,
-    ): Promise<{ ok: boolean; status?: number; error?: string; created?: number }> => ({ ok: true }),
+    ): Promise<{ ok: boolean; status?: number; error?: string; created?: number; albumId?: string }> => ({ ok: true }),
   ),
   loadGalleryPage: vi.fn(),
   loadGalleryPost: vi.fn(),
