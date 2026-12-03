@@ -27,7 +27,7 @@ test.describe('signing agreements', () => {
     // Core sees the signer as outstanding before they sign.
     await loginAs({ daliEmail: 'admin@dali.dartmouth.edu' });
     await page.goto(`/documents/agreement/${fx.documentId}`, DOM);
-    await expect(page.getByText('In force & signatories')).toBeVisible();
+    await expect(page.getByText('In force and signatories')).toBeVisible();
     await expect(page.getByText('Signed (0)')).toBeVisible();
     await expect(page.getByText(fx.signer.fullName)).toBeVisible();
 

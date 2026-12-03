@@ -52,8 +52,10 @@ export function TaskboardPage(data: TaskboardData) {
   const createdTask = useRef<string | null>(null);
   const [reveal, setReveal] = useState<{ key: string; nonce: number } | null>(null);
 
+  // Wait for the revalidation: navigating mid-load cancels it, and a zoom-only
+  // navigation doesn't reload, so a new task would stay missing.
   useEffect(() => {
-    if (!fetcher.data || handled.current === fetcher.data) return;
+    if (fetcher.state !== "idle" || !fetcher.data || handled.current === fetcher.data) return;
     handled.current = fetcher.data;
     if (fetcher.data.error) {
       toast.error(fetcher.data.error);
@@ -67,7 +69,7 @@ export function TaskboardPage(data: TaskboardData) {
       createdTask.current = null;
       navigate({ zoom: "week" });
     }
-  }, [fetcher.data, toast]);
+  }, [fetcher.data, fetcher.state, toast]);
 
   const submit: Submit = (fields, after) => {
     afterRef.current = after;

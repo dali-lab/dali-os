@@ -8,10 +8,14 @@ vi.mock("~/lib/outbound.server", () => ({
 vi.mock("~/hiring/lib/hiring-emails.server", () => ({
   getHiringEmail: vi.fn(async (slot: string) => ({ subject: slot, body: "b" })),
 }));
+vi.mock("~/email/lib/registry", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~/email/lib/registry")>()),
+  hiringKey: (slot: string) => `hiring:notification:${slot}`,
+}));
 vi.mock("~/hiring/lib/email-variables", () => ({
   notificationSlot: (type: string) => type,
   renderForSlot: vi.fn((slot: string, _email: unknown, vars: Record<string, string>) => ({
-    subject: `${slot}|${vars.firstName}|${vars.location}`,
+    subject: `${slot}|${vars.firstName}|${vars.location}|${vars.meetingUrl}`,
     html: "<p>body</p>",
   })),
 }));
@@ -118,7 +122,18 @@ describe("sendInterviewInviteEmails", () => {
   it("carries the freshly minted Meet link to online interviews", async () => {
     await sendInterviewInviteEmails("iv1", "da1");
 
-    expect(msgTo("Lin@example.edu").subject).toContain("Online: https://meet.example.edu/abc");
+    expect(msgTo("Lin@example.edu").subject).toContain("|Online|https://meet.example.edu/abc");
+  });
+
+  it("frames every interview email as letter mail", async () => {
+    await sendInterviewInviteEmails("iv1", "da1");
+
+    expect(msgs().length).toBeGreaterThan(0);
+    for (const m of msgs()) {
+      expect(m.bodyHtml).toContain('class="mf-card"');
+      expect(m.bodyHtml).not.toContain("Notification settings");
+      expect(m.bodyText).toMatch(/DALI Lab · Dartmouth College$/);
+    }
   });
 
   it("falls back to the applicant's netId address when they have no dartmouth email", async () => {

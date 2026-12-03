@@ -1,6 +1,7 @@
 import type { Route } from "./+types/api.alumni-game.quest";
 import { requireMemberSession } from "~/lib/auth";
-import { isQuestFieldKey } from "~/alumni/lib/quest";
+import { isChoiceFieldKey, isQuestFieldKey } from "~/alumni/lib/quest";
+import { chooseQuest, confirmQuestEmail } from "~/alumni/lib/quest-choose.server";
 import { acceptQuest, answerQuest, skipQuest } from "~/alumni/lib/quest-chat.server";
 
 export async function action({ request }: Route.ActionArgs) {
@@ -15,6 +16,8 @@ export async function action({ request }: Route.ActionArgs) {
     intent?: unknown;
     field?: unknown;
     value?: unknown;
+    address?: unknown;
+    code?: unknown;
     history?: unknown;
   } | null;
 
@@ -37,8 +40,21 @@ export async function action({ request }: Route.ActionArgs) {
       history: body.history,
     });
     if (!result.ok) return Response.json({ error: result.error }, { status: 400 });
-    const { ok, profile, percent, say, savedField } = result;
-    return Response.json({ ok, profile, percent, say, savedField });
+    const { ok, profile, percent, say, savedField, awaitingCode } = result;
+    return Response.json({ ok, profile, percent, say, savedField, awaitingCode });
+  }
+
+  if (body?.intent === "choose") {
+    if (!isChoiceFieldKey(body.field)) return Response.json({ error: "Invalid choice" }, { status: 400 });
+    const result = await chooseQuest({ request, userId, field: body.field, value: body.value });
+    if (!result.ok) return Response.json({ error: result.error }, { status: 400 });
+    return Response.json(result);
+  }
+
+  if (body?.intent === "confirm-email") {
+    const result = await confirmQuestEmail({ request, userId, address: body.address, code: body.code });
+    if (!result.ok) return Response.json({ error: result.error }, { status: 400 });
+    return Response.json(result);
   }
 
   if (body?.intent === "skip") {

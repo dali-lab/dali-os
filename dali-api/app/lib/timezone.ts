@@ -400,6 +400,27 @@ export function zonedDayLabel(
   return formatInTimeZone(d, timezone, fallbackOpts);
 }
 
+export function zonesKeepSameTime(a: string, b: string, from: Date = new Date()): boolean {
+  if (a === b) return true;
+  if (!isValidTimezone(a) || !isValidTimezone(b)) return false;
+  for (let month = 0; month <= 12; month++) {
+    const probe = new Date(from.getTime() + month * 30 * 86_400_000);
+    if (toWallClock(probe, a).getTime() !== toWallClock(probe, b).getTime()) return false;
+  }
+  return true;
+}
+
+export function shouldOfferZoneChange(
+  detected: string | null,
+  current: string,
+  dismissed: string | null,
+  from: Date = new Date(),
+): detected is string {
+  if (detected === null) return false;
+  if (zonesKeepSameTime(detected, current, from)) return false;
+  return dismissed === null || !zonesKeepSameTime(detected, dismissed, from);
+}
+
 /**
  * Friendly, human label for a stored IANA zone, e.g. "Pacific Time · Los Angeles
  * (UTC-7)". For read-only display (the profile). Falls back to the raw zone if

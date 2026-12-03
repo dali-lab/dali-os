@@ -230,6 +230,8 @@ export default [
     route("community/opportunities", "community/routes/community.opportunities.tsx"),
     route("community/gallery", "community/routes/community.gallery.tsx"),
     route("community/gallery/new-count", "community/routes/community.gallery.new-count.ts"),
+    route("community/gallery/albums", "community/routes/community.gallery.albums.ts"),
+    route("community/gallery/albums/:albumId/download", "community/routes/community.gallery.albums.$albumId.download.ts"),
     route("community/gallery/:postId", "community/routes/community.gallery.$postId.tsx"),
     route("community/gallery/:postId/download", "community/routes/community.gallery.$postId.download.ts"),
     // Onboarding journeys (`onboarding-journeys` flag). /onboarding is the

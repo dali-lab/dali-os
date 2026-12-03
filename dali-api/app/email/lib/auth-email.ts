@@ -15,7 +15,8 @@
 // HTML, so the shared layout supplies the frame (see layout.server.ts)
 // and the copy stays testable on its own.
 
-import { escapeAttr } from "~/email/lib/layout";
+import { escapeAttr } from "~/email/lib/escape";
+import { MEMBER_COLORS as C } from "~/email/lib/member-frame";
 
 // Declared here and passed to BetterAuth in betterauth.server.ts, so the real
 // TTL and the sentence describing it come from one place. Previously these were
@@ -46,11 +47,20 @@ export type AuthEmailParts = {
   bodyHtml: string;
   text: string;
   preheader: string;
+  headline?: string;
   cta?: { href: string; label: string };
 };
 
 export function codeBlock(code: string): string {
-  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 16px;"><tr><td class="dali-code" bgcolor="#f3f6f9" style="background:#f3f6f9;border-radius:12px;padding:18px 22px;font-family:'SFMono-Regular',Menlo,Consolas,monospace;font-size:32px;line-height:40px;font-weight:700;letter-spacing:6px;color:#13293a;">${escapeAttr(code)}</td></tr></table>`;
+  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 16px;"><tr><td class="mf-tint mf-fg" bgcolor="${C.tint}" style="background:${C.tint};border-radius:12px;padding:18px 22px;font-family:'SFMono-Regular',Menlo,Consolas,monospace;font-size:32px;line-height:40px;font-weight:700;letter-spacing:6px;color:${C.fg};">${escapeAttr(code)}</td></tr></table>`;
+}
+
+export function mutedNote(text: string): string {
+  return `<p class="mf-muted" style="margin:0;color:${C.muted};font-size:14px;">${text}</p>`;
+}
+
+export function codeFootnote(main: string, aside: string): string {
+  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"><tr><td class="mf-outline" style="border-top:1px solid ${C.well};padding:16px 0 0;"><p class="mf-grey" style="margin:0 0 4px;color:${C.grey};font-size:15px;line-height:23px;">${main}</p><p class="mf-muted" style="margin:0;color:${C.muted};font-size:13px;line-height:20px;">${aside}</p></td></tr></table>`;
 }
 
 const IGNORE = "If you didn't request this, you can ignore this email.";
@@ -60,10 +70,11 @@ export function signInLinkEmail(args: { url: string }): AuthEmailParts {
   return {
     subject: "Your DALI OS sign-in link",
     preheader: `Sign in to DALI OS. Expires in ${expiry}.`,
+    headline: "Sign in to DALI OS",
     cta: { href: args.url, label: "Sign in to DALI OS" },
     bodyHtml: [
       `<p style="margin:0 0 16px;">Use the button below to sign in to DALI OS.</p>`,
-      `<p style="margin:0;color:#52525b;font-size:14px;">The link works once and expires in ${expiry}. ${IGNORE}</p>`,
+      mutedNote(`The link works once and expires in ${expiry}. ${IGNORE}`),
     ].join("\n"),
     text: [
       "Use the link below to sign in to DALI OS.",
@@ -81,10 +92,11 @@ export function alumniInviteEmail(args: { url: string }): AuthEmailParts {
   return {
     subject: "Your new DALI OS link",
     preheader: "Here is a new link to sign in to DALI OS.",
+    headline: "Your new DALI OS link",
     cta: { href: args.url, label: "Sign in to DALI OS" },
     bodyHtml: [
       `<p style="margin:0 0 16px;">Here is a new link to sign in to DALI OS.</p>`,
-      `<p style="margin:0;color:#52525b;font-size:14px;">The link works once and expires in ${expiry}. ${ignore}</p>`,
+      mutedNote(`The link works once and expires in ${expiry}. ${ignore}`),
     ].join("\n"),
     text: [
       "Here is a new link to sign in to DALI OS.",
@@ -99,41 +111,37 @@ export function alumniInviteEmail(args: { url: string }): AuthEmailParts {
 // something it wasn't.
 export type OtpPurpose = "sign-in" | "email-verification" | "forget-password" | "change-email";
 
-const OTP_COPY: Record<OtpPurpose, { subject: string; lead: string; where: string }> = {
+const OTP_COPY: Record<OtpPurpose, { subject: string; lead: string }> = {
   "sign-in": {
-    subject: "Your DALI OS sign-in code",
-    lead: "Your DALI OS sign-in code is:",
-    where: "Enter it on the sign-in page.",
+    subject: "Your DALI OS verification code",
+    lead: "The verification code to sign in to DALI OS is:",
   },
   "email-verification": {
     subject: "Your DALI OS verification code",
-    lead: "Your DALI OS verification code is:",
-    where: "Enter it to confirm this email address.",
+    lead: "The verification code to confirm this email address is:",
   },
   "forget-password": {
     subject: "Your DALI OS password reset code",
-    lead: "Your DALI OS password reset code is:",
-    where: "Enter it to choose a new password.",
+    lead: "The verification code to reset your DALI OS password is:",
   },
   "change-email": {
     subject: "Your DALI OS email change code",
-    lead: "Your DALI OS email change code is:",
-    where: "Enter it to confirm your new email address.",
+    lead: "The verification code to confirm your new email address is:",
   },
 };
 
+export function codeLead(text: string): string {
+  return `<p style="margin:0 0 12px;">${escapeAttr(text)}</p>`;
+}
+
 export function otpEmail(args: { otp: string; purpose: OtpPurpose }): AuthEmailParts {
   const copy = OTP_COPY[args.purpose] ?? OTP_COPY["sign-in"];
-  const expiry = humanDuration(EMAIL_OTP_TTL_SECONDS);
+  const expires = `It expires in ${humanDuration(EMAIL_OTP_TTL_SECONDS)}.`;
   return {
-    subject: copy.subject,
+    subject: `${copy.subject}: ${args.otp}`,
     preheader: `${copy.lead} ${args.otp}`,
-    bodyHtml: [
-      `<p style="margin:0 0 8px;">${copy.lead}</p>`,
-      codeBlock(args.otp),
-      `<p style="margin:0;color:#52525b;font-size:14px;">${copy.where} It expires in ${expiry}. ${IGNORE}</p>`,
-    ].join("\n"),
-    text: [copy.lead, args.otp, `${copy.where} It expires in ${expiry}. ${IGNORE}`].join("\n\n"),
+    bodyHtml: [codeLead(copy.lead), codeBlock(args.otp), codeFootnote(expires, IGNORE)].join("\n"),
+    text: [copy.lead, args.otp, `${expires} ${IGNORE}`].join("\n\n"),
   };
 }
 
@@ -142,11 +150,12 @@ export function verifyEmailEmail(args: { url: string }): AuthEmailParts {
   const ignore = "If you didn't create a DALI OS account, you can ignore this email.";
   return {
     subject: "Verify your email for DALI OS",
+    headline: "Verify your email",
     preheader: `Confirm your email address. Expires in ${expiry}.`,
     cta: { href: args.url, label: "Verify email address" },
     bodyHtml: [
       `<p style="margin:0 0 16px;">Confirm your email address to finish setting up your DALI OS account.</p>`,
-      `<p style="margin:0;color:#52525b;font-size:14px;">This link expires in ${expiry}. ${ignore}</p>`,
+      mutedNote(`This link expires in ${expiry}. ${ignore}`),
     ].join("\n"),
     text: [
       "Confirm your email address to finish setting up your DALI OS account.",
@@ -157,21 +166,13 @@ export function verifyEmailEmail(args: { url: string }): AuthEmailParts {
 }
 
 export function bookingCodeEmail(args: { code: string; hostName: string; holdSeconds: number }): AuthEmailParts {
-  const expiry = humanDuration(args.holdSeconds);
-  const lead = `Your DALI booking code for time with ${args.hostName} is:`;
+  const held = `Your time is held for ${humanDuration(args.holdSeconds)}.`;
+  const lead = `The verification code to confirm your time with ${args.hostName} is:`;
   const ignore = "If you didn't ask to book a time, you can ignore this email.";
   return {
-    subject: "Your DALI booking code",
+    subject: `Your DALI booking code: ${args.code}`,
     preheader: `${lead} ${args.code}`,
-    bodyHtml: [
-      `<p style="margin:0 0 8px;">${escapeAttr(lead)}</p>`,
-      codeBlock(args.code),
-      `<p style="margin:0;color:#52525b;font-size:14px;">Enter it on the booking page to confirm your time. Your time is held for ${expiry}. ${ignore}</p>`,
-    ].join("\n"),
-    text: [
-      lead,
-      args.code,
-      `Enter it on the booking page to confirm your time. Your time is held for ${expiry}. ${ignore}`,
-    ].join("\n\n"),
+    bodyHtml: [codeLead(lead), codeBlock(args.code), codeFootnote(held, ignore)].join("\n"),
+    text: [lead, args.code, `${held} ${ignore}`].join("\n\n"),
   };
 }

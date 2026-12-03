@@ -10,6 +10,8 @@ import { prisma } from "~/lib/db.server";
 import { type InterpolationVars } from "~/lib/email";
 import { APPLICATION_TZ, APPLICATION_TZ_LABEL } from "~/lib/timezone";
 import { renderForSlot, notificationSlot } from "./email-variables";
+import { hiringKey } from "~/email/lib/registry";
+import { renderTemplateMail } from "~/email/lib/template-mail.server";
 import { buildInviteIcs, buildCancelIcs, type IcsAttendee } from "./interview-ics";
 import { getHiringEmail } from "~/hiring/lib/hiring-emails.server";
 import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
@@ -105,10 +107,11 @@ async function bumpIcsSequence(interviewId: string): Promise<number> {
 async function renderSlot(
   notificationType: NotificationType,
   vars: InterpolationVars,
-): Promise<{ subject: string; html: string } | null> {
-  const email = await getHiringEmail(notificationSlot(notificationType));
+): Promise<{ subject: string; html: string; text: string } | null> {
+  const slot = notificationSlot(notificationType);
+  const email = await getHiringEmail(slot);
   if (!email) return null;
-  return renderForSlot(notificationSlot(notificationType), email, vars);
+  return renderTemplateMail(hiringKey(slot), renderForSlot(slot, email, vars));
 }
 
 // ─── Public API ─────────────────────────────────────────────────────────────
@@ -153,6 +156,7 @@ export async function sendInterviewReminderEmails(interviewId: string): Promise<
             target: applicant.email,
             subject: rendered.subject,
             bodyHtml: rendered.html,
+            bodyText: rendered.text,
             eventType: "hiring.interview.reminder",
           }).then((r) => r.id),
         );
@@ -171,6 +175,7 @@ export async function sendInterviewReminderEmails(interviewId: string): Promise<
             target: interviewer.email,
             subject: rendered.subject,
             bodyHtml: rendered.html,
+            bodyText: rendered.text,
             eventType: "hiring.interview.reminder",
           }).then((r) => r.id),
         );
@@ -260,6 +265,7 @@ export async function sendInterviewInviteEmails(
             target: applicant.email,
             subject: rendered.subject,
             bodyHtml: rendered.html,
+            bodyText: rendered.text,
             ics: applicantIcs,
             eventType: "hiring.interview.invite",
           }).then(({ id }) => id),
@@ -283,6 +289,7 @@ export async function sendInterviewInviteEmails(
             target: interviewer.email,
             subject: rendered.subject,
             bodyHtml: rendered.html,
+            bodyText: rendered.text,
             ics: interviewerIcs,
             eventType: "hiring.interview.invite",
           }).then(({ id }) => id),
@@ -369,6 +376,7 @@ export async function sendInterviewCancelEmails(
           target: applicant.email,
           subject: rendered.subject,
           bodyHtml: rendered.html,
+          bodyText: rendered.text,
           ics: applicantIcs,
           eventType: "hiring.interview.cancel",
         }).then((r) => r.id));
@@ -388,6 +396,7 @@ export async function sendInterviewCancelEmails(
           target: interviewer.email,
           subject: rendered.subject,
           bodyHtml: rendered.html,
+          bodyText: rendered.text,
           ics: interviewerIcs,
           eventType: "hiring.interview.cancel",
         }).then((r) => r.id));
@@ -458,6 +467,7 @@ export async function sendReassignmentEmails(
           target: removedCI.user.daliEmail,
           subject: rendered.subject,
           bodyHtml: rendered.html,
+          bodyText: rendered.text,
           ics: cancelIcs,
           eventType: "hiring.interview.reassignment",
         }).then((r) => r.id));
@@ -514,6 +524,7 @@ export async function sendReassignmentEmails(
           target: interviewer.email,
           subject: rendered.subject,
           bodyHtml: rendered.html,
+          bodyText: rendered.text,
           ics: interviewerIcs,
           eventType: "hiring.interview.reassignment",
         }).then((r) => r.id));
@@ -595,6 +606,7 @@ export async function sendLocationChangeEmails(
           target: applicant.email,
           subject: rendered.subject,
           bodyHtml: rendered.html,
+          bodyText: rendered.text,
           ics: applicantIcs,
           eventType: "hiring.interview.location",
         }).then((r) => r.id));
@@ -613,6 +625,7 @@ export async function sendLocationChangeEmails(
           target: interviewer.email,
           subject: rendered.subject,
           bodyHtml: rendered.html,
+          bodyText: rendered.text,
           ics: interviewerIcs,
           eventType: "hiring.interview.location",
         }).then((r) => r.id));

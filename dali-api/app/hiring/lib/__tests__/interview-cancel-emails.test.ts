@@ -8,6 +8,10 @@ vi.mock("~/lib/outbound.server", () => ({
 vi.mock("~/hiring/lib/hiring-emails.server", () => ({
   getHiringEmail: vi.fn().mockResolvedValue({ subject: "s", body: "b" }),
 }));
+vi.mock("~/email/lib/registry", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~/email/lib/registry")>()),
+  hiringKey: (slot: string) => `hiring:notification:${slot}`,
+}));
 vi.mock("~/hiring/lib/email-variables", () => ({
   notificationSlot: (type: string) => type,
   renderForSlot: vi.fn(() => ({ subject: "Cancelled", html: "<p>Cancelled</p>" })),

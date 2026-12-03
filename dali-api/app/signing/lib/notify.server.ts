@@ -84,7 +84,7 @@ export async function sendSignatureReceipt(args: {
       ].join("\n\n"),
     },
     // Transactional: a receipt for something you signed is not suppressible.
-    { footer: "transactional" },
+    { footer: "transactional", blocksSeed: "signing.receipt" },
   );
 
   const { id } = await enqueueOutbound({

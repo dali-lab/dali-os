@@ -8,7 +8,12 @@ vi.mock("~/lib/ai.server", () => ({
   stripJsonFences: (text: string) => text.trim(),
 }));
 vi.mock("~/lib/ai-quota.server", () => ({ claimAiQuota: vi.fn() }));
-vi.mock("~/members/lib/contact-email.server", () => ({ chooseContactEmail: vi.fn() }));
+vi.mock("~/members/lib/contact-email.server", () => ({ chooseContactEmail: vi.fn(), confirmContactEmail: vi.fn() }));
+vi.mock("~/alumni/lib/legacy-roles.server", () => ({
+  listLegacyProjects: vi.fn(),
+  listRoleOptions: vi.fn(),
+  setLegacyRole: vi.fn(),
+}));
 vi.mock("~/alumni/lib/alumni-history.server", () => ({ reportHistoryCorrection: vi.fn() }));
 vi.mock("~/members/lib/profile-update.server", async () => {
   const { BadRequestError, ConflictError } = await import("~/lib/http-error");
@@ -35,7 +40,8 @@ import { mockedPrisma } from "~/test-utils/prisma";
 import { requireMemberSession } from "~/lib/auth";
 import { isAiEnabled, generateShortText } from "~/lib/ai.server";
 import { claimAiQuota } from "~/lib/ai-quota.server";
-import { chooseContactEmail } from "~/members/lib/contact-email.server";
+import { chooseContactEmail, confirmContactEmail } from "~/members/lib/contact-email.server";
+import { listLegacyProjects, listRoleOptions, setLegacyRole } from "~/alumni/lib/legacy-roles.server";
 import { BadRequestError } from "~/lib/http-error";
 import { reportHistoryCorrection } from "~/alumni/lib/alumni-history.server";
 import {
@@ -130,6 +136,11 @@ beforeEach(() => {
   db.user.update.mockResolvedValue({} as never);
   db.alumniChatMessage.createMany.mockResolvedValue({ count: 2 } as never);
   vi.mocked(updateProfileFields).mockResolvedValue({ updated: {} });
+  vi.mocked(listLegacyProjects).mockResolvedValue([]);
+  vi.mocked(listRoleOptions).mockResolvedValue([
+    { id: "d1", label: "Design" },
+    { id: "d2", label: "Development" },
+  ]);
 });
 
 describe("POST /api/alumni-game/quest", () => {
@@ -247,9 +258,11 @@ describe("POST /api/alumni-game/quest", () => {
       const res = await post({ intent: "answer", field: "email", value: "use Ada@New.com please" });
       const body = await res.json();
       expect(chooseContactEmail).toHaveBeenCalledWith(expect.objectContaining({ userId: "u1", address: "ada@new.com" }));
-      expect(body.savedField).toBe("email");
+      expect(body.savedField).toBeNull();
+      expect(body.awaitingCode).toBe("ada@new.com");
       expect(body.say).toContain("ada@new.com");
-      expect(body.say).toContain("check your inbox");
+      expect(body.say).toContain("type the 6 digits");
+      expect(body.say).not.toContain("Settings");
       expect(db.user.update).not.toHaveBeenCalled();
     });
 
@@ -598,6 +611,283 @@ describe("POST /api/alumni-game/quest", () => {
       expect(body.savedField).toBe("majors");
       expect(updateProfileFields).toHaveBeenCalledWith("u1", { majors: ["CS"] }, { allowNetId: false });
       expect(body.say).toContain("aah interesting!");
+    });
+  });
+
+  describe("choose", () => {
+    const choose = (field: string, value: unknown) => post({ intent: "choose", field, value });
+    const outbox = () => db.alumniChatMessage.createMany.mock.calls.at(-1)?.[0] as { data: { from: string; text: string }[] };
+    const confirmedKeys = () => db.pixelAvatar.updateMany.mock.calls.map((c) => (c[0] as { data: { confirmedFields?: { push: string } } }).data.confirmedFields?.push).filter(Boolean);
+
+    it("rejects an unknown field, a field with no choices and a bad body", async () => {
+      expect((await choose("bogus", {})).status).toBe(400);
+      expect((await choose("funFact", {})).status).toBe(400);
+      expect((await choose("name", "yep")).status).toBe(400);
+      expect((await choose("name", null)).status).toBe(400);
+    });
+
+    it("confirms the name without calling the extractor and records the exchange", async () => {
+      const res = await choose("name", { confirmed: true });
+      const body = await res.json();
+      expect(res.status).toBe(200);
+      expect(confirmedKeys()).toContain("name");
+      expect(generateShortText).not.toHaveBeenCalled();
+      expect(body.savedField).toBe("name");
+      expect(outbox().data[0]).toEqual({ userId: "u1", from: "you", text: "yep" });
+    });
+
+    it("rejects a name answer that is not a confirmation", async () => {
+      expect((await choose("name", { confirmed: false })).status).toBe(400);
+      expect(confirmedKeys()).toEqual([]);
+    });
+
+    describe("email", () => {
+      beforeEach(() => {
+        mockState({ ...emptyUser, email: "ada@example.com", personalEmail: "ada@example.com", dartmouthEmail: "ada@dartmouth.edu" }, ["name"]);
+      });
+
+      it("confirms with no code when the picked address is already the contact email", async () => {
+        vi.mocked(chooseContactEmail).mockResolvedValue({ status: "unchanged" });
+        const res = await choose("email", { address: "Ada@Example.com" });
+        expect(chooseContactEmail).toHaveBeenCalledWith(expect.objectContaining({ userId: "u1", address: "ada@example.com" }));
+        expect((await res.json()).savedField).toBe("email");
+        expect(confirmedKeys()).toContain("email");
+      });
+
+      it("returns the code state for an address that needs one and does not confirm yet", async () => {
+        vi.mocked(chooseContactEmail).mockResolvedValue({ status: "code_sent" });
+        const res = await choose("email", { address: "ada@dali.dartmouth.edu" });
+        const body = await res.json();
+        expect(body.awaitingCode).toBe("ada@dali.dartmouth.edu");
+        expect(body.savedField).toBeNull();
+        expect(body.say).toContain("type the 6 digits");
+        expect(body.say).not.toContain("Settings");
+        expect(confirmedKeys()).not.toContain("email");
+      });
+
+      it("rejects an address that is not on file and the student address", async () => {
+        expect((await choose("email", { address: "grace@example.com" })).status).toBe(400);
+        expect((await choose("email", { address: "ada@dartmouth.edu" })).status).toBe(400);
+        expect((await choose("email", {})).status).toBe(400);
+        expect(chooseContactEmail).not.toHaveBeenCalled();
+      });
+
+      it("shows a refusal from the shared chooser as a 400", async () => {
+        vi.mocked(chooseContactEmail).mockRejectedValue(new BadRequestError("Wait a minute before asking for another code."));
+        const res = await choose("email", { address: "ada@example.com" });
+        expect(res.status).toBe(400);
+        expect((await res.json()).error).toContain("Wait a minute");
+      });
+
+      it("confirms the email once the right code is entered", async () => {
+        vi.mocked(confirmContactEmail).mockResolvedValue(undefined);
+        const res = await post({ intent: "confirm-email", address: "ada@dali.dartmouth.edu", code: "123456" });
+        expect(confirmContactEmail).toHaveBeenCalledWith(
+          expect.objectContaining({ userId: "u1", address: "ada@dali.dartmouth.edu", code: "123456" }),
+        );
+        expect((await res.json()).savedField).toBe("email");
+        expect(confirmedKeys()).toContain("email");
+        expect(JSON.stringify(outbox())).not.toContain("123456");
+      });
+
+      it("keeps the email open on a wrong code", async () => {
+        vi.mocked(confirmContactEmail).mockRejectedValue(new BadRequestError("That code didn't match. Check it and try again."));
+        const res = await post({ intent: "confirm-email", address: "ada@dali.dartmouth.edu", code: "000000" });
+        expect(res.status).toBe(400);
+        expect((await res.json()).error).toContain("didn't match");
+        expect(confirmedKeys()).not.toContain("email");
+      });
+
+      it("rejects a confirm-email body without an address and a code", async () => {
+        expect((await post({ intent: "confirm-email", address: "ada@example.com" })).status).toBe(400);
+        expect(confirmContactEmail).not.toHaveBeenCalled();
+      });
+    });
+
+    it("saves a class year through the profile updater and rejects what it rejects", async () => {
+      await choose("classYear", { year: 2022 });
+      expect(updateProfileFields).toHaveBeenCalledWith("u1", { classYear: 2022 }, { allowNetId: false });
+      vi.mocked(updateProfileFields).mockRejectedValueOnce(new ProfileValidationError("classYear", "Class year must be a 4-digit year."));
+      const res = await choose("classYear", { year: 1850 });
+      expect(res.status).toBe(400);
+      expect((await choose("classYear", { year: "2022" })).status).toBe(400);
+      expect((await choose("classYear", { year: 2022.5 })).status).toBe(400);
+    });
+
+    it("saves the city with its geoname id so the alum lands on Map", async () => {
+      await choose("currentLocation", { geonameId: 5110302, label: "Brooklyn, New York, United States" });
+      expect(updateProfileFields).toHaveBeenCalledWith(
+        "u1",
+        { currentLocation: "Brooklyn, New York, United States", currentLocationGeonameId: "5110302" },
+        { allowNetId: false },
+      );
+    });
+
+    it("rejects a city with no geoname id or label", async () => {
+      expect((await choose("currentLocation", { label: "Brooklyn" })).status).toBe(400);
+      expect((await choose("currentLocation", { geonameId: -1, label: "Brooklyn" })).status).toBe(400);
+      expect((await choose("currentLocation", { geonameId: 1, label: " " })).status).toBe(400);
+      expect(updateProfileFields).not.toHaveBeenCalled();
+    });
+
+    describe("history and roles", () => {
+      const legacy = [
+        { projectId: "p1", name: "Habitat Map", terms: ["20F"] },
+        { projectId: "p2", name: "Hood AR", terms: ["21W", "21S"] },
+      ];
+
+      it("confirms the history straight away when no project is missing a role", async () => {
+        const res = await choose("history", { action: "looks-right" });
+        const body = await res.json();
+        expect(body.savedField).toBe("history");
+        expect(body.roles).toBeUndefined();
+        expect(confirmedKeys()).toContain("history");
+      });
+
+      it("asks about the first project missing a role before confirming", async () => {
+        vi.mocked(listLegacyProjects).mockResolvedValue(legacy);
+        const body = await (await choose("history", { action: "looks-right" })).json();
+        expect(body.savedField).toBeNull();
+        expect(body.say).toContain("what did you do on Habitat Map?");
+        expect(body.roles.projects.map((p: { projectId: string }) => p.projectId)).toEqual(["p1", "p2"]);
+        expect(body.roles.options).toEqual([
+          { id: "d1", label: "Design" },
+          { id: "d2", label: "Development" },
+        ]);
+        expect(confirmedKeys()).not.toContain("history");
+      });
+
+      it("saves the pick and moves on to the next project", async () => {
+        vi.mocked(listLegacyProjects).mockResolvedValue([legacy[1]]);
+        const body = await (await choose("history", { action: "role", projectId: "p1", domainId: "d1" })).json();
+        expect(setLegacyRole).toHaveBeenCalledWith("u1", "p1", "d1");
+        expect(body.say).toContain("what did you do on Hood AR?");
+        expect(outbox().data[0].text).toBe("Design");
+      });
+
+      it("confirms the history once the last project has a role", async () => {
+        vi.mocked(listLegacyProjects).mockResolvedValue([]);
+        const body = await (await choose("history", { action: "role", projectId: "p2", domainId: "d2" })).json();
+        expect(body.savedField).toBe("history");
+        expect(confirmedKeys()).toContain("history");
+      });
+
+      it("skips a project without writing anything and does not ask it again", async () => {
+        vi.mocked(listLegacyProjects).mockResolvedValue(legacy);
+        const body = await (await choose("history", { action: "role-skip", projectId: "p1" })).json();
+        expect(setLegacyRole).not.toHaveBeenCalled();
+        expect(body.roles.projects.map((p: { projectId: string }) => p.projectId)).toEqual(["p2"]);
+        expect(outbox().data[0].text).toBe("not sure, skip");
+      });
+
+      it("confirms when every remaining project was skipped", async () => {
+        vi.mocked(listLegacyProjects).mockResolvedValue(legacy);
+        const body = await (
+          await choose("history", { action: "role-skip", projectId: "p2", skipped: ["p1"] })
+        ).json();
+        expect(body.savedField).toBe("history");
+        expect(confirmedKeys()).toContain("history");
+      });
+
+      it("rejects a role the shared setter refuses", async () => {
+        vi.mocked(setLegacyRole).mockRejectedValue(new BadRequestError("Pick one of the listed roles."));
+        const res = await choose("history", { action: "role", projectId: "p1", domainId: "domain_legacy" });
+        expect(res.status).toBe(400);
+        expect(confirmedKeys()).not.toContain("history");
+      });
+
+      it("rejects an unknown action and a role with no project or domain", async () => {
+        expect((await choose("history", { action: "bogus" })).status).toBe(400);
+        expect((await choose("history", { action: "role", domainId: "d1" })).status).toBe(400);
+        expect((await choose("history", { action: "role", projectId: "p1" })).status).toBe(400);
+        expect(setLegacyRole).not.toHaveBeenCalled();
+      });
+    });
+
+    it("saves the picked topics through the profile updater, trimmed and de-duplicated", async () => {
+      await choose("askMeAbout", { items: [" Grad school ", "Grad school", "Startups"] });
+      expect(updateProfileFields).toHaveBeenCalledWith(
+        "u1",
+        { askMeAbout: ["Grad school", "Startups"] },
+        { allowNetId: false },
+      );
+    });
+
+    it("rejects an empty topic list and passes the form's list limits through", async () => {
+      expect((await choose("askMeAbout", { items: [] })).status).toBe(400);
+      expect((await choose("askMeAbout", { items: ["  "] })).status).toBe(400);
+      vi.mocked(updateProfileFields).mockRejectedValueOnce(new ProfileValidationError("askMeAbout", "Pick up to 10 topics, 40 characters each."));
+      expect((await choose("askMeAbout", { items: ["x"] })).status).toBe(400);
+    });
+
+    it("saves a birthday with a year as a date", async () => {
+      await choose("birthday", { month: 6, day: 5, year: 2001 });
+      expect(updateProfileFields).toHaveBeenCalledWith("u1", { birthday: "2001-06-05" }, { allowNetId: false });
+      expect(outbox().data[0].text).toBe("June 5 2001");
+    });
+
+    it("rejects a birthday without a year", async () => {
+      expect((await choose("birthday", { month: 2, day: 29 })).status).toBe(400);
+      expect(updateProfileFields).not.toHaveBeenCalled();
+    });
+
+    it("rejects dates that do not exist", async () => {
+      expect((await choose("birthday", { month: 2, day: 30, year: 2001 })).status).toBe(400);
+      expect((await choose("birthday", { month: 13, day: 1, year: 2001 })).status).toBe(400);
+      expect((await choose("birthday", { month: 6, day: 5, year: 1850 })).status).toBe(400);
+      expect((await choose("birthday", { day: 5 })).status).toBe(400);
+      expect(updateProfileFields).not.toHaveBeenCalled();
+    });
+
+    it("saves a dietary choice as text", async () => {
+      await choose("dietaryRestrictions", { option: "Gluten-free" });
+      expect(updateProfileFields).toHaveBeenCalledWith("u1", { dietaryRestrictions: "Gluten-free" }, { allowNetId: false });
+      expect(confirmedKeys()).not.toContain("dietaryRestrictions");
+    });
+
+    it("saves None as empty and confirms the field so Tim does not ask again", async () => {
+      await choose("dietaryRestrictions", { option: "None" });
+      expect(updateProfileFields).toHaveBeenCalledWith("u1", { dietaryRestrictions: "" }, { allowNetId: false });
+      expect(confirmedKeys()).toContain("dietaryRestrictions");
+    });
+
+    it("rejects a dietary option that is not offered", async () => {
+      expect((await choose("dietaryRestrictions", { option: "Carnivore" })).status).toBe(400);
+      expect(updateProfileFields).not.toHaveBeenCalled();
+    });
+
+    it("saves the five open-to choices the way finishing the form does", async () => {
+      await choose("openTo", { coffeeChats: true, resumeReviews: true, partnerReferrals: false, mentoring: false, speaking: true });
+      expect(updateProfileFields).toHaveBeenCalledWith(
+        "u1",
+        {
+          openTo: {
+            coffeeChats: true,
+            resumeReviews: true,
+            portfolioReviews: true,
+            partnerReferrals: false,
+            mentoring: false,
+            speaking: true,
+          },
+        },
+        { allowNetId: false },
+      );
+      expect(confirmedKeys()).toContain("openTo");
+    });
+
+    it("accepts all five off and rejects a missing or non-boolean choice", async () => {
+      const off = { coffeeChats: false, resumeReviews: false, partnerReferrals: false, mentoring: false, speaking: false };
+      expect((await choose("openTo", off)).status).toBe(200);
+      expect((await choose("openTo", { ...off, speaking: "yes" })).status).toBe(400);
+      expect((await choose("openTo", { coffeeChats: true })).status).toBe(400);
+    });
+
+    it("still lets every optional field be skipped, and the answer intent stays for free text", async () => {
+      mockState(emptyUser, ["name", "email"]);
+      for (const field of ["classYear", "currentLocation", "history", "askMeAbout", "birthday", "dietaryRestrictions", "openTo"]) {
+        expect((await post({ intent: "skip", field })).status).toBe(200);
+      }
+      expect((await post({ intent: "answer", field: "funFact", value: "Builds synths" })).status).toBe(200);
     });
   });
 

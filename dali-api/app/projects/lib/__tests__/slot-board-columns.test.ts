@@ -12,6 +12,7 @@ import {
   validateMapping,
   type ColumnMapping,
 } from "../slot-roles";
+import { interpretBidForm } from "../bid-form-interpreter";
 import type { ColumnOp } from "~/forms/lib/column-ops";
 import type { Question } from "~/types";
 
@@ -304,5 +305,63 @@ describe("boardTableModel", () => {
       role: "intent-status@t27w",
       status: { options: ["Returning", "Maybe"], statusMap: { Maybe: "Off" } },
     });
+  });
+});
+
+describe("setting up a project-bids board from the table alone", () => {
+  const pref = (key: string, label: string): Question =>
+    ({
+      key,
+      type: "reference",
+      required: true,
+      data: {
+        label,
+        referenceSource: "projects:active-in-term",
+        referenceTermId: "t27w",
+        referenceExcludedProjectIds: ["proj-bric"],
+      },
+    }) as Question;
+  const FORM = [pref("p1", "Project Pref #1"), pref("p2", "Project Pref #2"), pref("p3", "Project Pref #3"), q("notes", "Notes")];
+  const run = (ops: ColumnOp[], slot: "project-bids" | "intent-to-work" | "level-up" = "project-bids") =>
+    ops.reduce<ColumnMapping | null>((m, op) => {
+      const r = applyBoardColumnOp(m, op, { slot, questions: FORM, termCodes: TERMS });
+      if (!r.ok) throw new Error(r.reason);
+      return r.mapping;
+    }, null)!;
+
+  it("reaches a complete mapping with the three picks ranked in order", () => {
+    const mapping = run([
+      { op: "show", id: "q:p1" },
+      { op: "role", id: "q:p1", role: "project", termId: null },
+      { op: "show", id: "q:p2" },
+      { op: "role", id: "q:p2", role: "project", termId: null },
+      { op: "show", id: "q:p3" },
+      { op: "role", id: "q:p3", role: "project", termId: null },
+      { op: "show", id: "builtin:hiredRoles" },
+    ]);
+    expect(validateMapping("project-bids", FORM, mapping)).toEqual({ ok: true });
+    expect(interpretBidForm({ p1: "alpha", p2: "beta", p3: "gamma" }, mapping)).toEqual({
+      ok: true,
+      bids: [{ projectId: "alpha" }, { projectId: "beta" }, { projectId: "gamma" }],
+    });
+  });
+
+  it("adds Submitted by once, hidden, behind the board's Member column", () => {
+    const mapping = run([{ op: "show", id: "q:p1" }, { op: "show", id: "q:notes" }]);
+    const submitters = mapping.entries.filter((e) => e.source === "builtin" && e.builtin === "submitter");
+    expect(submitters).toEqual([
+      expect.objectContaining({ role: "submitter", label: "Submitted by", hidden: true }),
+    ]);
+    expect(missingRequirements("project-bids", mapping)).not.toContain("Submitted by");
+  });
+
+  it("keeps a submitter entry the mapping already has", () => {
+    const r = apply({ op: "show", id: "q:pick2" });
+    expect(entriesOf(r).filter((e) => e.role === "submitter")).toEqual([MAPPING.entries[0]]);
+  });
+
+  it("adds Submitted by on level-up too, but not on intent to work, which doesn't need it", () => {
+    expect(run([{ op: "show", id: "q:notes" }], "level-up").entries.some((e) => e.role === "submitter")).toBe(true);
+    expect(run([{ op: "show", id: "q:notes" }], "intent-to-work").entries.some((e) => e.role === "submitter")).toBe(false);
   });
 });

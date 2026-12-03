@@ -6,6 +6,10 @@ vi.mock("~/lib/roles", () => ({ isCore: vi.fn().mockResolvedValue(true) }));
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
 vi.mock("~/hiring/lib/confidentiality", () => ({ requireApiSignedOrForbidden: vi.fn().mockResolvedValue(null) }));
 vi.mock("~/hiring/lib/hiring-emails.server", () => ({ getHiringEmail: vi.fn().mockResolvedValue({ id: "tpl" }) }));
+vi.mock("~/email/lib/registry", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~/email/lib/registry")>()),
+  hiringKey: (slot: string) => `hiring:notification:${slot}`,
+}));
 vi.mock("~/hiring/lib/email-variables", () => ({
   renderForSlot: vi.fn(() => ({ subject: "s", html: "h" })),
   notificationSlot: vi.fn((name: string) => name),
@@ -55,6 +59,9 @@ describe("POST resend-invite", () => {
     mockPrisma.domainApplication.findUnique.mockResolvedValue(row([]));
     expect((await post()).status).toBe(200);
     expect(enqueueOutbound).toHaveBeenCalledOnce();
+    const sent = vi.mocked(enqueueOutbound).mock.calls[0][0] as any;
+    expect(sent.bodyHtml).toContain('class="mf-card"');
+    expect(sent.bodyText).toMatch(/DALI Lab · Dartmouth College$/);
   });
 
   it.each([

@@ -34,7 +34,6 @@ vi.mock("~/members/lib/welcome.server", () => ({
       tempPassword: provision?.daliTempPassword ?? "password-fallback",
     }),
   ),
-  acceptanceLogoHtml: vi.fn(() => "<logo/>"),
 }));
 vi.mock("~/hiring/lib/hiring-emails.server", () => ({ getHiringEmail: vi.fn() }));
 
@@ -130,7 +129,9 @@ describe("acceptFromWaitlist — acceptance email", () => {
     expect(sentEmail().bodyHtml).toContain(
       `Log in with ada.lovelace@dali.dartmouth.edu and ${ONE_TIME}.`,
     );
-    expect(sentEmail().bodyHtml).toContain("<logo/>");
+    expect(sentEmail().bodyHtml).toContain('class="mf-card"');
+    expect(sentEmail().bodyHtml).not.toContain("Notification settings");
+    expect(sentEmail().bodyText).toMatch(/DALI Lab · Dartmouth College$/);
   });
 
   it("refuses before any write when the cycle offers a choice the applicant never made", async () => {
