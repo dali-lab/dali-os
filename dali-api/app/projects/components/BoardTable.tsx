@@ -174,10 +174,7 @@ export function BoardTable<R extends BoardRow>({
 
   return (
     <>
-      {rows.length === 0 ? (
-        <div className="px-4 py-8 text-center text-sm text-muted-foreground">{emptyMessage}</div>
-      ) : (
-        <ResponseTable
+      <ResponseTable
           lead={[
             {
               key: "member",
@@ -203,8 +200,8 @@ export function BoardTable<R extends BoardRow>({
           value={(r, key) => r.cells[key] ?? ""}
           onOpen={(r) => setOpen(r.userId)}
           controls={editable ? controls : null}
+          empty={emptyMessage}
         />
-      )}
       <ResponseDrawer
         open={open !== null}
         onClose={() => setOpen(null)}
