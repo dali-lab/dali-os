@@ -23,12 +23,17 @@ import {
   tabActions,
 } from '~/lib/desktop-tabs-store'
 import type { DesktopTab, DesktopTabsState } from '~/lib/desktop-tabs'
-import { buildPageLink, writePageLink } from '~/lib/page-link'
+import { buildPageLink, writePageLink } from '~/drive/lib/page-link'
+import { modKey, tabCycleShortcut } from '~/lib/shortcuts'
 import { cn } from '~/lib/cn'
-import { stripAppTitle } from '~/lib/page-title'
+import { scrollPageTo } from '~/drive/lib/page-scroll'
+import { stripAppTitle } from '~/drive/lib/page-title'
 import { fallbackPageLabel } from '~/components/shell/page-bar-model'
 import { usePageTrail } from '~/components/Breadcrumbs'
 import { tabIcon } from '~/lib/tab-icon'
+import { useVisibleSidePanel } from '~/components/side-panel/use-side-panel'
+import { sidePanelForUrl, tabUrlWithSidePanel } from '~/lib/side-panel'
+import { useLiveSession } from '~/components/meeting-recorder/live-session'
 
 /** Fired by the desktop app's File menu (desktop/src-tauri/src/menu.rs), which
  *  owns ⌘T / ⌘W / ⌘⇧T so the native Close Window shortcut can't win. */
@@ -50,7 +55,7 @@ function pageTitle(): string {
  * the first paint already has the strip's space; the client corrects it once
  * it knows whether it is inside the desktop app.
  */
-export function useDesktopTabs(enabled: boolean, hint: boolean): boolean {
+export function useDesktopTabs(enabled: boolean, hint: boolean, impersonating = false): boolean {
   const [show, setShow] = useState(enabled && hint)
   useEffect(() => {
     if (!enabled || desktopVersion() === null) {
@@ -67,22 +72,28 @@ export function useDesktopTabs(enabled: boolean, hint: boolean): boolean {
   const navigate = useNavigate()
   const navigateRef = useRef(navigate)
   navigateRef.current = navigate
-  const url = location.pathname + location.search
+  const sidePanel = useVisibleSidePanel()
+  const url = tabUrlWithSidePanel(location.pathname + location.search, sidePanel)
+  const recordedKey = useRef(location.key)
   const arrivalRef = useRef(url)
   arrivalRef.current = url
 
   useEffect(() => {
     if (!show) return
-    return startTabs({ url: arrivalRef.current, label: pageTitle() || fallbackPageLabel(arrivalRef.current) || 'Home' }, (to, opts) =>
-      navigateRef.current(to, { replace: true, state: opts?.tabSwitch ? { tabSwitch: true } : undefined }),
+    return startTabs(
+      { url: arrivalRef.current, label: pageTitle() || fallbackPageLabel(arrivalRef.current) || 'Home' },
+      (to, opts) => navigateRef.current(to, { replace: true, state: opts }),
+      { impersonating },
     )
-  }, [show])
+  }, [show, impersonating])
 
   useEffect(() => {
     if (!show) return
-    const restoreY = tabActions.record(url, navigationType)
+    // Same router location means only the panel changed, which isn't a page visit.
+    const restoreY = tabActions.record(url, recordedKey.current === location.key ? 'REPLACE' : navigationType)
+    recordedKey.current = location.key
     let raf = 0
-    if (restoreY !== null) raf = window.requestAnimationFrame(() => window.scrollTo(0, restoreY))
+    if (restoreY !== null) raf = window.requestAnimationFrame(() => scrollPageTo(restoreY))
     const labelTimer = window.setTimeout(() => tabActions.label(url, pageTitle() || fallbackPageLabel(url)), 50)
     return () => {
       window.cancelAnimationFrame(raf)
@@ -107,15 +118,16 @@ export function useDesktopTabs(enabled: boolean, hint: boolean): boolean {
       e.preventDefault()
     }
     const onKey = (e: KeyboardEvent) => {
-      if (!(e.metaKey || e.ctrlKey)) return
+      const delta = tabCycleShortcut(e)
+      if (delta !== null) {
+        e.preventDefault()
+        tabActions.cycle(delta)
+        return
+      }
+      if (!modKey(e)) return
       if (e.shiftKey && !e.altKey && (e.key === 'k' || e.key === 'K')) {
         e.preventDefault()
         tabActions.closeActive()
-        return
-      }
-      if (e.altKey && !e.shiftKey && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
-        e.preventDefault()
-        tabActions.cycle(e.key === 'ArrowRight' ? 1 : -1)
         return
       }
       if (!e.altKey && !e.shiftKey && e.key >= '1' && e.key <= '9') {
@@ -149,6 +161,11 @@ function SortableTab({
     id: tab.id,
   })
   const Icon = tabIcon(tab.url)
+  const session = useLiveSession()
+  const recording =
+    session?.href != null &&
+    session.status !== 'stopped' &&
+    tab.url.split(/[?#]/)[0] === session.href
   const style: CSSProperties = {
     transform: CSS.Transform.toString(transform),
     transition,
@@ -182,7 +199,15 @@ function SortableTab({
         active ? 'bg-os-bg text-foreground' : 'text-os-grey hover:bg-os-hover',
       )}
     >
-      {tab.emoji ? (
+      {recording ? (
+        <span
+          data-testid="tab-recording-dot"
+          aria-hidden
+          className="pointer-events-none flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-os-red/[0.18]"
+        >
+          <span className="h-2 w-2 rounded-full bg-os-red" />
+        </span>
+      ) : tab.emoji ? (
         <span aria-hidden className="pointer-events-none w-4 shrink-0 text-center text-[14px] leading-none">
           {tab.emoji}
         </span>
@@ -225,6 +250,28 @@ function SortableTab({
   return tab.pinned ? <Tooltip content={tab.label}>{button}</Tooltip> : button
 }
 
+// Each url once per window: a page with no emoji answers null and would
+// otherwise be asked again on every strip update.
+function useBackgroundTabEmoji(tabs: DesktopTab[], activeId: string | null) {
+  const asked = useRef(new Set<string>())
+  useEffect(() => {
+    const wanted = tabs.flatMap((tab) => {
+      if (tab.id === activeId || tab.emoji || asked.current.has(tab.url)) return []
+      const docId = sidePanelForUrl(tab.url)?.id
+      return docId ? [{ tab, docId }] : []
+    })
+    if (wanted.length === 0) return
+    for (const { tab } of wanted) asked.current.add(tab.url)
+    const ids = [...new Set(wanted.map((w) => w.docId))]
+    fetch(`/api/documents/emojis?ids=${ids.join(',')}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { emojis: Record<string, string | null> } | null) => {
+        for (const { tab, docId } of wanted) tabActions.fillEmoji(tab.id, tab.url, data?.emojis[docId] ?? null)
+      })
+      .catch(() => {})
+  }, [tabs, activeId])
+}
+
 export function DesktopTabStrip({
   leading,
   initial = null,
@@ -235,6 +282,7 @@ export function DesktopTabStrip({
   const live = useDesktopTabsState()
   const { tabs, activeId } = tabsActive() || !initial ? live : initial
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }))
+  useBackgroundTabEmoji(live.tabs, live.activeId)
 
   const lastPinned = tabs.reduce((last, t, i) => (t.pinned ? i : last), -1)
   const activeIndex = tabs.findIndex((t) => t.id === activeId)

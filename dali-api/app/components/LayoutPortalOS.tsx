@@ -4,7 +4,7 @@ import { Bell, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Search, Settings, X 
 import { Tooltip } from '~/components/ui/floating'
 import { userInitials } from '~/lib/display'
 import { useAttentionFeed } from '~/components/NotificationBell'
-import { TasksDrawer, attentionCount } from '~/components/AttentionPanel'
+import { TasksDrawer, attentionTotal } from '~/components/AttentionPanel'
 import { CommandPalette } from '~/components/CommandPalette'
 import { useShellNav } from '~/components/shell-nav'
 import { useOsShellRoot } from '~/lib/os-shell'
@@ -17,15 +17,16 @@ import {
 import { PORTAL_NAV, isPortalNavActive, type PortalNavItem } from '~/lib/portal-nav'
 import { ImpersonationBanner } from '~/components/ImpersonationBanner'
 import { cn } from '~/lib/cn'
+import { PageBarTrail, useHandleTrail } from '~/components/Breadcrumbs'
+import { readStorage, writeStorage } from '~/lib/safe-storage'
 
 /* ------------------------------------------------------------------ */
 /* The dali.os shell for non-members. Same rail, same material and the  */
 /* same ⌘K as the member shell — a student is in the same product, not  */
 /* a cut-down copy of it — with the parts that describe lab membership  */
 /* left out rather than shown empty: no area switcher (their four       */
-/* surfaces are all direct rows), no Drive, no favourites strip, no     */
-/* tabbed workspace. The top bar keeps the task bell, which is how an   */
-/* offering reaches them.                                              */
+/* surfaces are all direct rows), no Drive, no favourites strip. The    */
+/* top bar keeps the task bell, which is how an offering reaches them.  */
 /* ------------------------------------------------------------------ */
 
 const SIDEBAR_COLLAPSED_KEY = 'dali:sidebar:collapsed'
@@ -50,6 +51,8 @@ interface LayoutPortalOSProps {
   /** A second identity line under the user's name in the rail foot — the
    *  partner's org name. Applicant portal has none. */
   subtitle?: string | null
+  /** Show the route's `handle.breadcrumbTrail` on the left of the top bar. */
+  crumbs?: boolean
   children: React.ReactNode
 }
 
@@ -63,16 +66,15 @@ export function LayoutPortalOS({
   homeHref = '/portal',
   settingsHref = '/portal/settings',
   subtitle = null,
+  crumbs = false,
   children,
 }: LayoutPortalOSProps) {
   const location = useLocation()
   const path = location.pathname + location.search
   useOsShellRoot(true)
 
-  // The portal never renders the tabbed workspace, so the shell is always in
-  // its tabless mode: rows navigate the top window and ⌘K is listened for here.
   const { paletteOpen, setPaletteOpen, openInWorkspace, openFromPalette, tabClickProps } =
-    useShellNav(true)
+    useShellNav()
 
   const [collapsed, setCollapsed] = useState(false)
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
@@ -81,8 +83,7 @@ export function LayoutPortalOS({
   const userMenuStyle = useAccountMenuStyle(userMenuRef, userMenuOpen)
 
   useEffect(() => {
-    if (typeof window === 'undefined') return
-    setCollapsed(window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === '1')
+    setCollapsed(readStorage(SIDEBAR_COLLAPSED_KEY) === '1')
   }, [])
 
   useEffect(() => {
@@ -112,17 +113,15 @@ export function LayoutPortalOS({
   const toggleCollapsed = () => {
     setCollapsed((prev) => {
       const next = !prev
-      if (typeof window !== 'undefined') {
-        if (next) window.localStorage.setItem(SIDEBAR_COLLAPSED_KEY, '1')
-        else window.localStorage.removeItem(SIDEBAR_COLLAPSED_KEY)
-      }
+      writeStorage(SIDEBAR_COLLAPSED_KEY, next ? '1' : null)
       return next
     })
   }
 
   const initials = userInitials(user)
-  const { tasks: openTasks, items: feedItems, projectTasks } = useAttentionFeed()
-  const taskCount = attentionCount(openTasks, feedItems, projectTasks)
+  const { tasks: openTasks, items: feedItems, projectTasks, totals: feedTotals } = useAttentionFeed()
+  const handleTrail = useHandleTrail()
+  const taskCount = attentionTotal(openTasks, feedItems, projectTasks, feedTotals)
 
   /* ---------------- Tasks drawer (bell, top bar) ---------------- */
   const [bellOpen, setBellOpen] = useState(false)
@@ -207,7 +206,13 @@ export function LayoutPortalOS({
                   {...tabClickProps({ url: item.href, label: item.label })}
                   className={railRowClass(isPortalNavActive(path, item, homeHref), collapsed)}
                 >
-                  <Icon className="h-5 w-5 flex-shrink-0 opacity-85" />
+                  {item.emoji ? (
+                    <span aria-hidden className="flex h-5 w-5 flex-shrink-0 items-center justify-center text-base leading-none">
+                      {item.emoji}
+                    </span>
+                  ) : (
+                    <Icon className="h-5 w-5 flex-shrink-0 opacity-85" />
+                  )}
                   {!collapsed && <span className="truncate">{item.label}</span>}
                 </button>
               </Tooltip>
@@ -273,10 +278,11 @@ export function LayoutPortalOS({
 
   /* ---------------- Top bar ---------------- */
 
-  // Nothing on the left: favourites are a member surface, and an empty strip
-  // where the member shell has one would read as something broken.
   const topBar = (
-    <div className="os-nav-edge-b flex items-center justify-end gap-4 border-l-2 border-os-bg bg-os-nav px-6 py-4">
+    <div className="os-nav-edge-b flex items-center justify-between gap-4 border-l-2 border-os-bg bg-os-nav px-6 py-4">
+      <div className="min-w-0">
+        {crumbs && handleTrail && <PageBarTrail crumbs={handleTrail} />}
+      </div>
       <Tooltip content={`Notifications, ${taskCount} need${taskCount === 1 ? 's' : ''} your attention`}>
         <button
           type="button"
@@ -305,6 +311,10 @@ export function LayoutPortalOS({
         tasks={openTasks}
         notifications={feedItems}
         projectTasks={projectTasks}
+        totals={feedTotals}
+        allTasksLink={false}
+        singleFeed
+        title="Notifications"
         onOpen={(url, label) => {
           closeBellPanel()
           openInWorkspace({ url, label })
@@ -421,7 +431,6 @@ export function LayoutPortalOS({
       <CommandPalette
         open={paletteOpen}
         onClose={() => setPaletteOpen(false)}
-        tabless
         focusMode={false}
         portalNav={nav}
         onOpen={openFromPalette}

@@ -52,6 +52,9 @@ export function Select<T extends string = string>({
   placeholder,
   align = "left",
   buttonClassName,
+  triggerIcon,
+  trigger,
+  insideEditor = false,
 }: {
   /** Controlled value. Omit for uncontrolled/form usage (see `name`). */
   value?: T;
@@ -68,6 +71,14 @@ export function Select<T extends string = string>({
   placeholder?: string;
   align?: "left" | "right";
   buttonClassName?: string;
+  /** Rendered in the trigger, left of the selected label. */
+  triggerIcon?: ReactNode;
+  /** Replaces the whole trigger content (icon, label and chevron). */
+  trigger?: ReactNode;
+  /** For a Select in or over a ProseMirror document. The focus manager stamps
+   *  an attribute on everything outside the panel, and ProseMirror answers that
+   *  mutation by rebuilding the blocks, which unmounts a Select living in one. */
+  insideEditor?: boolean;
 }) {
   const panelClass = usePanelClass();
   const triggerClass = useSelectTriggerClass();
@@ -200,20 +211,25 @@ export function Select<T extends string = string>({
         // Flex layout is structural (value left, chevron right) so a caller's
         // buttonClassName — even one written for a native <select> — still lays
         // out on one compact line.
-        className={`inline-flex items-center justify-between gap-1 ${
+        className={`inline-flex items-center ${trigger ? "" : "justify-between gap-1 "}${
           buttonClassName ?? triggerClass
         }`}
         {...getReferenceProps()}
         aria-haspopup="listbox"
       >
-        <span className={`min-w-0 truncate ${current ? "" : "text-muted-foreground"}`}>
-          {current?.label ?? placeholder ?? ""}
-        </span>
-        <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+        {trigger ?? (
+          <>
+            {triggerIcon}
+            <span className={`min-w-0 truncate ${current ? "" : "text-muted-foreground"}`}>
+              {current?.label ?? placeholder ?? ""}
+            </span>
+            <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+          </>
+        )}
       </button>
       {open && (
         <FloatingPortal>
-          <FloatingFocusManager context={context} modal={false}>
+          <FloatingFocusManager context={context} modal={false} disabled={insideEditor}>
             <ul
               ref={refs.setFloating}
               style={floatingStyles}

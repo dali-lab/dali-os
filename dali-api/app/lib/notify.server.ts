@@ -10,17 +10,32 @@
 // Works identically from a request or a background job — nothing here reads
 // request state (Gmail token comes from the DB, URLs from env).
 
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
 import { getAppEnv, getFrontendUrl } from "~/lib/app-env";
+import { slackSendAllowed } from "~/slack/lib/send-gate";
 import { renderMemberEmail } from "~/email/lib/layout.server";
 import { slackConfigured } from "~/slack/lib/slack-client";
 import { publishNotificationChange } from "~/lib/notify-stream.server";
-import { EVENT_TYPES, type EventDef, type EventType } from "~/lib/notification-events";
+import {
+  EVENT_TYPES,
+  defaultEmailFor,
+  type Audience,
+  type EventDef,
+  type EventType,
+} from "~/lib/notification-events";
+import { notificationSettingsPath } from "~/lib/notification-audience";
 import {
   isNotificationCopyKey,
+  notificationCopyDef,
   type NotificationCopyKey,
 } from "~/email/lib/notification-copy";
+import type {
+  MemberEmailDetail,
+  MemberEmailLink,
+  MemberEmailQuote,
+} from "~/email/lib/member-email";
+import { interpolateVars } from "~/lib/template-variables";
 import {
   renderNotificationCopy,
   resolveNotificationCopy,
@@ -44,6 +59,10 @@ export type NotifyMessage = {
   bodyHtml?: string | null; // sanitized rich HTML for the email channel only
   link?: string | null; // app-relative; email/Slack renderers absolutize
   linkLabel?: string | null; // overrides the email CTA button label
+  // Email-only blocks of the member frame; each renders only when set.
+  details?: readonly MemberEmailDetail[] | null;
+  quote?: MemberEmailQuote | null;
+  secondaryLink?: MemberEmailLink | null;
   isTodo?: boolean;
   dueAt?: Date | null;
   formId?: string | null;
@@ -79,8 +98,12 @@ export type NotifyResult = { inApp: number; emailed: number; slackDmed: number }
 // on every deploy, so real members' Slack ids live there and a staging job
 // would DM real people. (Email needs no gate here — sendEmail() itself skips
 // on dev and redirects on staging.)
-export function slackDmAllowed(): boolean {
-  return getAppEnv() === "prod" || process.env.NOTIFY_SLACK_DM_OVERRIDE === "1";
+function audienceOf(user: {
+  daliMember: { id: string } | null;
+  partnerContact: { id: string } | null;
+}): Audience {
+  if (user.daliMember) return "member";
+  return user.partnerContact ? "partner" : "portal";
 }
 
 export function absoluteLink(link: string | null | undefined): string | null {
@@ -124,11 +147,14 @@ export async function notify(args: {
       select: {
         id: true,
         firstName: true,
+        email: true,
         daliEmail: true,
         dartmouthEmail: true,
         personalEmail: true,
         netId: true,
         slackUserId: true,
+        daliMember: { select: { id: true } },
+        partnerContact: { select: { id: true } },
       },
     }),
   ]);
@@ -138,6 +164,7 @@ export async function notify(args: {
   type Resolved = {
     recipient: NotifyRecipient;
     user: (typeof users)[number];
+    audience: Audience;
     inApp: boolean;
     instantEmail: boolean;
     slackDm: boolean;
@@ -147,7 +174,10 @@ export async function notify(args: {
     const user = userById.get(userId);
     if (!user) continue; // stale id — nothing sensible to deliver
     const pref = prefByUser.get(userId);
-    const email = def.externalEmail ? "Off" : (pref?.digestFrequency ?? def.defaults.email);
+    const audience = audienceOf(user);
+    const email = def.externalEmail
+      ? "Off"
+      : (pref?.digestFrequency ?? defaultEmailFor(def, audience));
     // A digest subscription implies the in-app row: digests are built from
     // unread Notification rows, so "in-app off + daily digest" would
     // otherwise deliver nothing at all.
@@ -155,6 +185,7 @@ export async function notify(args: {
     resolved.push({
       recipient,
       user,
+      audience,
       inApp:
         def.lockedInApp || digestSelected ? true : (pref?.inApp ?? def.defaults.inApp),
       instantEmail: email === "Instant",
@@ -209,6 +240,26 @@ export async function notify(args: {
   // to the Notification row.
   const bodyHtmlFor = (r: NotifyRecipient) => r.bodyHtml ?? args.message.bodyHtml ?? null;
   const linkLabelFor = (r: NotifyRecipient) => r.linkLabel ?? args.message.linkLabel ?? null;
+  const frameBlocksFor = (r: NotifyRecipient) => {
+    const key = copyKeyFor(r);
+    const copyDef = key ? notificationCopyDef(key) : null;
+    const vars = { ...(args.message.vars ?? {}), ...(r.vars ?? {}) };
+    const fill = (text: string) => interpolateVars(text, vars);
+    return {
+      details:
+        r.details ??
+        args.message.details ??
+        copyDef?.details?.map((d) => ({ label: d.label, value: fill(d.value) })) ??
+        null,
+      quote:
+        r.quote ??
+        args.message.quote ??
+        (copyDef?.quote
+          ? { ...copyDef.quote, text: fill(copyDef.quote.text), by: copyDef.quote.by && fill(copyDef.quote.by) }
+          : null),
+      secondaryLink: r.secondaryLink ?? args.message.secondaryLink ?? null,
+    };
+  };
   const ccDartmouthFor = (r: NotifyRecipient) => r.ccDartmouth ?? args.message.ccDartmouth ?? false;
   const dedupKeyFor = (r: NotifyRecipient) => r.dedupKey ?? args.message.dedupKey ?? null;
   // The title is always the email subject; for announcements that carry a body
@@ -216,31 +267,38 @@ export async function notify(args: {
   // announcement still shows it, so the email is never empty).
   const isAnnouncement = args.eventType === "announcement";
 
-  // Coalescing (best-effort, opt-in per event): when a recipient already got a
-  // row for this event+link inside the window, merge the new activity into that
-  // row instead of writing a second one — taming a burst (5 comments → 1 row).
-  // The surviving row is refreshed to the latest preview, re-lit unread, bumped
-  // to the top of the feed (which also slides the window forward), and its
-  // coalesceCount incremented; only the in-app row re-surfaces, so email/Slack
-  // stay suppressed to one-per-window. Best-effort: a rare race just delivers
-  // the burst (the un-coalesced behaviour), so a plain findFirst — not an atomic
-  // claim — is fine, and a merge-write failure must not lose the row already shown.
+  // Coalescing (best-effort, opt-in per event): a recipient with a row for this
+  // event+link inside the window gets the new activity merged into it instead
+  // of a second row. Only the in-app row re-surfaces; email/Slack stay
+  // suppressed to one per window. A merge-write failure must not lose the row already shown.
   if (def.coalesceWindowMs && resolved.length > 0) {
     const since = new Date(Date.now() - def.coalesceWindowMs);
     const kept: Resolved[] = [];
     const mergedInto: string[] = [];
+    const links = [
+      ...new Set(resolved.map((r) => merged(r.recipient).link).filter((l): l is string => !!l)),
+    ];
+    const recentByKey = new Map<string, { id: string; coalesceCount: number }>();
+    if (links.length > 0) {
+      const recentRows = await prisma.notification.findMany({
+        where: {
+          recipientUserId: { in: resolved.map((r) => r.user.id) },
+          eventType: args.eventType,
+          link: { in: links },
+          createdAt: { gte: since },
+        },
+        orderBy: { createdAt: "desc" },
+        select: { id: true, recipientUserId: true, link: true, coalesceCount: true },
+      });
+      for (const row of recentRows) {
+        const key = `${row.recipientUserId}|${row.link}`;
+        if (!recentByKey.has(key)) recentByKey.set(key, row);
+      }
+    }
     for (const r of resolved) {
       const m = merged(r.recipient);
       if (m.link) {
-        const recent = await prisma.notification.findFirst({
-          where: {
-            recipientUserId: r.user.id,
-            eventType: args.eventType,
-            link: m.link,
-            createdAt: { gte: since },
-          },
-          select: { id: true, coalesceCount: true },
-        });
+        const recent = recentByKey.get(`${r.user.id}|${m.link}`);
         if (recent) {
           const count = recent.coalesceCount + 1;
           const summary =
@@ -272,9 +330,8 @@ export async function notify(args: {
     if (mergedInto.length > 0) publishNotificationChange(mergedInto);
   }
 
-  // In-app: unkeyed recipients keep the fast bulk insert; keyed recipients each
-  // claim (recipientUserId, dedupKey) with a per-recipient insert so a re-fire
-  // no-ops on the unique constraint instead of aborting the whole batch.
+  // In-app: keyed recipients claim (recipientUserId, dedupKey) via ON CONFLICT DO NOTHING,
+  // so a re-fire no-ops per recipient instead of aborting the batch.
   const inAppTargets = resolved.filter((r) => r.inApp);
   const rows: { id: string; recipientUserId: string }[] = [];
 
@@ -293,26 +350,19 @@ export async function notify(args: {
   }
 
   const keyed = inAppTargets.filter((r) => dedupKeyFor(r.recipient));
-  for (const r of keyed) {
-    try {
-      const row = await prisma.notification.create({
-        data: {
-          recipientUserId: r.user.id,
-          createdByUserId: args.createdByUserId ?? null,
-          eventType: args.eventType,
-          dedupKey: dedupKeyFor(r.recipient),
-          ...merged(r.recipient),
-        },
-        select: { id: true, recipientUserId: true },
-      });
-      rows.push(row);
-    } catch (err) {
-      // Already claimed by an earlier fire — a duplicate we absorb. Duck-type on
-      // the Prisma error code (no value-import of the generated client needed).
-      if (typeof err === "object" && err !== null && (err as { code?: unknown }).code === "P2002")
-        continue;
-      throw err;
-    }
+  if (keyed.length > 0) {
+    const created = await prisma.notification.createManyAndReturn({
+      data: keyed.map((r) => ({
+        recipientUserId: r.user.id,
+        createdByUserId: args.createdByUserId ?? null,
+        eventType: args.eventType,
+        dedupKey: dedupKeyFor(r.recipient),
+        ...merged(r.recipient),
+      })),
+      skipDuplicates: true,
+      select: { id: true, recipientUserId: true },
+    });
+    rows.push(...created);
   }
 
   const rowIdByUser = new Map(rows.map((row) => [row.recipientUserId, row.id]));
@@ -337,14 +387,15 @@ export async function notify(args: {
   let emailed = 0;
   for (const r of resolved.filter((x) => x.instantEmail)) {
     if (dedupedInApp.has(r.user.id)) continue;
-    // Same chain as education's recipientEmail(): the netId fallback only fires
-    // for portal students (members always have daliEmail). ccDartmouth delivers
+    // User.email is the address the member chose to be reached at; the rest is
+    // education's recipientEmail() chain, whose netId fallback only fires for portal students. ccDartmouth delivers
     // to both work addresses in one comma-joined To:.
     const dartmouth =
       r.user.dartmouthEmail ?? (r.user.netId ? `${r.user.netId}@dartmouth.edu` : null);
     const to = ccDartmouthFor(r.recipient)
       ? Array.from(new Set([r.user.daliEmail, dartmouth].filter(Boolean))).join(", ") || null
-      : (r.user.daliEmail ??
+      : (r.user.email ??
+        r.user.daliEmail ??
         r.user.dartmouthEmail ??
         r.user.personalEmail ??
         (r.user.netId ? `${r.user.netId}@dartmouth.edu` : null));
@@ -352,14 +403,18 @@ export async function notify(args: {
     const m = merged(r.recipient);
     const bodyHtml = bodyHtmlFor(r.recipient);
     const key = dedupKeyFor(r.recipient);
+    const { secondaryLink, ...frameBlocks } = frameBlocksFor(r.recipient);
     const rendered = await renderMemberEmail({
-      firstName: r.user.firstName,
       title: m.title,
       body: m.body,
       bodyHtml,
       link: absoluteLink(m.link),
       linkLabel: linkLabelFor(r.recipient),
+      ...frameBlocks,
+      secondaryLink: secondaryLink && { ...secondaryLink, href: absoluteLink(secondaryLink.href) ?? secondaryLink.href },
       titleInBody: !(isAnnouncement && (bodyHtml || m.body)),
+      settingsPath: notificationSettingsPath(r.audience),
+      blocksSeed: args.eventType,
     });
     const enq = await enqueueOutbound({
       channel: "email",
@@ -385,7 +440,7 @@ export async function notify(args: {
   // drain also refuses to send them, as defense-in-depth).
   let slackDmed = 0;
   const dmTargets = resolved.filter((r) => r.slackDm && r.user.slackUserId);
-  if (slackConfigured() && slackDmAllowed()) {
+  if (slackConfigured() && slackSendAllowed()) {
     for (const r of dmTargets) {
       if (dedupedInApp.has(r.user.id)) continue;
       const m = merged(r.recipient);
@@ -405,7 +460,7 @@ export async function notify(args: {
         slackDmed += 1;
       }
     }
-  } else if (!slackDmAllowed() && dmTargets.length > 0) {
+  } else if (!slackSendAllowed() && dmTargets.length > 0) {
     console.info(
       `[slack-dm:${getAppEnv()}] skipped ${dmTargets.length} DM(s) for ${args.eventType} (prod-only; set NOTIFY_SLACK_DM_OVERRIDE=1 to test)`,
     );

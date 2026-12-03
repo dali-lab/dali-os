@@ -1,12 +1,12 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
-vi.mock("~/lib/db");
+vi.mock("~/lib/db.server");
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
 vi.mock("~/lib/roles", () => ({
   currentTermMemberWhere: vi.fn().mockResolvedValue({ active: true }),
 }));
 
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { logAuditEvent } from "~/lib/audit";
 import { addDomainMentors, domainMentorIds } from "~/hiring/lib/cycle-rosters.server";
 
@@ -25,6 +25,16 @@ describe("domainMentorIds", () => {
     expect(mockPrisma.user.findMany.mock.calls[0][0].where).toEqual({
       active: true,
       domainEligibilities: { some: { domainId: "d1", level: "P3" } },
+    });
+  });
+});
+
+describe("domainMentorIds for Core", () => {
+  it("draws a Core cycle's mentors from P3 Core hires, with no system-domain filter", async () => {
+    await domainMentorIds("domain_core_system");
+    expect(mockPrisma.user.findMany.mock.calls[0][0].where).toEqual({
+      active: true,
+      domainEligibilities: { some: { domainId: "domain_core_system", level: "P3" } },
     });
   });
 });

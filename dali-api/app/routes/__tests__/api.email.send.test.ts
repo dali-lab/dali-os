@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
 }));
-vi.mock("~/lib/db");
+vi.mock("~/lib/db.server");
 vi.mock("~/lib/roles", () => ({
   isCore: vi.fn(async () => true),
 }));
@@ -14,7 +14,7 @@ vi.mock("~/lib/outbound.server", () => ({
 
 import { requireAuth } from "~/lib/auth";
 import { isCore } from "~/lib/roles";
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
 import { _resetForTests } from "~/lib/rate-limit";
 import { action } from "~/routes/api.email.send";
@@ -52,6 +52,18 @@ beforeEach(() => {
     user: { sub: USER_ID, email: "u@x.com", type: "user" },
   } as any);
   vi.mocked(isCore).mockResolvedValue(true);
+});
+
+describe("POST /api/email/send framing", () => {
+  it("sends the composed message inside the member frame with a text part", async () => {
+    await action({ request: makeRequest({ html: "<p>Hello Ada</p>" }) } as any);
+    const sent = mockEnqueue.mock.calls[0][0] as any;
+    expect(sent.bodyHtml).toContain('class="mf-card"');
+    expect(sent.bodyHtml).toContain("Hello Ada");
+    expect(sent.bodyHtml).not.toContain("Notification settings");
+    expect(sent.bodyText).toContain("Hello Ada");
+    expect(sent.bodyText).toMatch(/DALI Lab · Dartmouth College$/);
+  });
 });
 
 describe("POST /api/email/send rate limiting", () => {
@@ -177,7 +189,10 @@ describe("POST /api/email/send body sanitization", () => {
       request: makeRequest({ html: "<p>hi</p><script>alert(1)</script>" }),
     } as any);
     expect(res.status).toBe(200);
-    expect(mockEnqueue.mock.calls[0][0].bodyHtml).toBe("<p>hi</p>");
+    const sent = mockEnqueue.mock.calls[0][0].bodyHtml as string;
+    expect(sent).toContain("<p>hi</p>");
+    expect(sent).not.toContain("<script");
+    expect(sent).not.toContain("alert(1)");
   });
 
   it("neutralizes a javascript: href", async () => {

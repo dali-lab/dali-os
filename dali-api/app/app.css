@@ -20,6 +20,8 @@
 @custom-variant touch (@media (hover: none));
 
 @theme {
+  --default-transition-duration: 75ms;
+
   /* ── DALI brand colors (exact hex, per official style guide §3.1) ── */
   --color-accent-coral:       #FF8B81;  /* "Sunrise" — primary CTA */
   --color-accent-coral-light: #FFA991;  /* hover / soft coral */
@@ -172,6 +174,11 @@
   --color-os-nav:          #24242a;  /* sidebar + top bar */
   --color-os-card:         #2b2b36;  /* cards, wells, menus */
   --color-os-card-hover:   #323240;
+  --color-os-band:         #2f4d7d;  /* project band header: navy lifted so it reads against os-bg */
+  --color-os-on-band:      #ffffff;  /* band title and chip text */
+  --color-os-on-band-meta: rgba(255, 255, 255, 0.78);  /* band meta line */
+  --color-os-band-line:    rgba(255, 255, 255, 0.28);  /* chip borders */
+  --color-os-band-chip:    rgba(20, 24, 34, 0.5);  /* chip fill over the band */
   --color-os-well:         #26262f;  /* inputs, nested rows */
   --color-os-container:    #3f3f48;  /* borders, chips, active fill */
   --color-os-container-hi: #54545f;  /* hover border */
@@ -211,8 +218,8 @@
   /* The scrim behind a dialog or the mobile nav. */
   --color-os-overlay:      rgba(10, 13, 10, 0.6);
 
-  --radius-os-card: 24px;
-  --radius-os-item: 12px;
+  --radius-os-card: 12px;
+  --radius-os-item: 8px;
 
   --font-os: "Mulish", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-os-logo: "Plus Jakarta Sans", "Mulish", ui-sans-serif, system-ui, sans-serif;
@@ -228,6 +235,16 @@
   /* The week 5 build scene's arcade chrome. Without the pixel face the Press Start button
      silently falls back to a text font and loses the whole look. */
   --font-arcade: "Press Start 2P", ui-monospace, "Courier New", monospace;
+
+  /* Guest booking pages. Light values here; dark ones under html.dark .guest-page. */
+  --color-guest-bg:         #ffffff;
+  --color-guest-ink:        #1E5779;
+  --color-guest-link:       #1E5779;
+  --color-guest-pick:       #1E5779;
+  --color-guest-on-pick:    #ffffff;
+  --color-guest-open:       rgb(128 213 205 / 40%);
+  --color-guest-open-hover: rgb(128 213 205 / 60%);
+  --color-guest-open-ink:   #00807F;
 }
 
 /* Dark mode overrides — toggled via html.dark (see lib/theme.ts + settings Appearance). */
@@ -290,242 +307,22 @@ html.dark,
     --color-sidebar-border: hsl(215 25% 20%);
     --color-sidebar-ring: #00ADAB;
 
-  /* Remap light status colors to dark-friendly equivalents */
-
-  /* blue-50/100 backgrounds → subtle dark blue surface */
-  .bg-blue-50  { background-color: hsl(215 40% 16%) !important; }
-  .bg-blue-100 { background-color: hsl(213 75% 32%) !important; }
-  .bg-blue-50\/50 { background-color: hsl(215 40% 16% / 0.5) !important; }
-
-  /* blue text → lighter/brighter for dark bg */
-  .text-blue-600, .text-blue-700 { color: hsl(213 80% 70%) !important; }
-  .text-blue-800, .text-blue-900 { color: hsl(213 80% 80%) !important; }
-  .text-blue-500 { color: hsl(213 80% 65%) !important; }
-
-  /* blue borders → muted */
-  .border-blue-100, .border-blue-200 { border-color: hsl(215 40% 28%) !important; }
-  .border-blue-400, .border-blue-500, .border-blue-600 { border-color: hsl(213 70% 55%) !important; }
-
-  /* blue solid buttons stay blue but slightly muted */
-  .bg-blue-600 { background-color: hsl(213 70% 42%) !important; }
-  .bg-blue-700, .hover\:bg-blue-700:hover { background-color: hsl(213 70% 36%) !important; }
-
-  /* green-50/100 → dark green surface */
-  .bg-green-50  { background-color: hsl(150 30% 14%) !important; }
-  .bg-green-100 { background-color: hsl(150 30% 18%) !important; }
-  .bg-green-50\/50 { background-color: hsl(150 30% 14% / 0.5) !important; }
-  .text-green-500 { color: hsl(145 55% 58%) !important; }
-  .text-green-600, .text-green-700 { color: hsl(145 55% 62%) !important; }
-  .text-green-800, .text-green-900 { color: hsl(145 55% 72%) !important; }
-  .border-green-100 { border-color: hsl(150 30% 22%) !important; }
-  .border-green-200 { border-color: hsl(150 30% 26%) !important; }
-  .bg-green-600, .bg-green-700 { background-color: hsl(145 50% 32%) !important; }
-
-  /* red-50/100 → dark red surface */
-  .bg-red-50  { background-color: hsl(0 45% 18%) !important; }
-  .bg-red-100 { background-color: hsl(0 50% 24%) !important; }
-  .text-red-500, .text-red-600, .text-red-700 { color: hsl(0 80% 70%) !important; }
-  .text-red-800, .text-red-900 { color: hsl(0 80% 78%) !important; }
-  .border-red-200 { border-color: hsl(0 30% 28%) !important; }
-
-  /* yellow-50/100 → dark amber surface */
-  .bg-yellow-50  { background-color: hsl(40 30% 13%) !important; }
-  .bg-yellow-100 { background-color: hsl(40 30% 17%) !important; }
-  .text-yellow-600, .text-yellow-700 { color: hsl(40 90% 65%) !important; }
-  .text-yellow-800, .text-yellow-900 { color: hsl(40 90% 72%) !important; }
-
-  /* indigo-50/100 → dark indigo surface */
-  .bg-indigo-50  { background-color: hsl(240 35% 16%) !important; }
-  .bg-indigo-100 { background-color: hsl(240 35% 20%) !important; }
-  .text-indigo-600, .text-indigo-700 { color: hsl(235 80% 75%) !important; }
-  .text-indigo-800, .text-indigo-900 { color: hsl(235 80% 82%) !important; }
-
-  /* purple-50/100 → dark violet surface (domain lead chips, e.g. Engineering) */
-  .bg-purple-50  { background-color: hsl(270 28% 14%) !important; }
-  .bg-purple-100 { background-color: hsl(270 28% 20%) !important; }
-  .text-purple-600, .text-purple-700 { color: hsl(270 58% 72%) !important; }
-  .text-purple-800, .text-purple-900 { color: hsl(270 55% 82%) !important; }
-  .border-purple-200 { border-color: hsl(270 25% 30%) !important; }
-  .hover\:text-purple-600:hover { color: hsl(270 58% 78%) !important; }
-
   /* gray scale → dark equivalents */
   .bg-white { background-color: hsl(215 32% 15%) !important; }
   .text-black { color: hsl(210 20% 95%) !important; }
-  .bg-gray-50 { background-color: hsl(215 28% 14%) !important; }
-  .bg-gray-100 { background-color: hsl(215 28% 18%) !important; }
-  .bg-gray-200 { background-color: hsl(215 25% 22%) !important; }
-  .bg-gray-300 { background-color: hsl(215 22% 28%) !important; }
-  .bg-gray-700 { background-color: hsl(215 22% 30%) !important; }
-  .bg-gray-800 { background-color: hsl(215 25% 25%) !important; }
-  .bg-gray-900 { background-color: hsl(215 28% 22%) !important; }
-  .text-gray-300, .text-gray-400 { color: hsl(210 15% 70%) !important; }
-  .text-gray-500 { color: hsl(210 15% 65%) !important; }
-  .text-gray-600 { color: hsl(210 15% 72%) !important; }
-  .text-gray-700 { color: hsl(210 18% 82%) !important; }
-  .text-gray-800, .text-gray-900 { color: hsl(210 20% 95%) !important; }
-  .border-gray-100 { border-color: hsl(215 25% 22%) !important; }
-  .border-gray-200 { border-color: hsl(215 25% 25%) !important; }
-  .border-gray-300 { border-color: hsl(215 25% 28%) !important; }
-  .border-gray-400 { border-color: hsl(215 20% 35%) !important; }
-  .border-gray-700 { border-color: hsl(215 20% 30%) !important; }
-  .hover\:bg-gray-50:hover { background-color: hsl(215 28% 16%) !important; }
-  .hover\:bg-gray-100:hover { background-color: hsl(215 28% 20%) !important; }
-  .hover\:bg-gray-200:hover { background-color: hsl(215 25% 24%) !important; }
-  .hover\:bg-gray-700:hover { background-color: hsl(215 22% 32%) !important; }
-  .hover\:text-gray-700:hover { color: hsl(210 18% 82%) !important; }
-  .hover\:text-gray-800:hover { color: hsl(210 20% 95%) !important; }
-
-  /* purple scale */
-  .bg-purple-50 { background-color: hsl(270 30% 16%) !important; }
-  .bg-purple-100 { background-color: hsl(270 30% 22%) !important; }
-  .text-purple-500, .text-purple-600 { color: hsl(270 75% 75%) !important; }
-  .text-purple-700, .text-purple-800 { color: hsl(270 75% 82%) !important; }
-  .text-purple-900 { color: hsl(270 75% 88%) !important; }
-  .border-purple-200 { border-color: hsl(270 30% 30%) !important; }
-  .bg-purple-600 { background-color: hsl(270 50% 45%) !important; }
-  .bg-purple-700 { background-color: hsl(270 50% 38%) !important; }
-
-  /* orange scale */
-  .bg-orange-50 { background-color: hsl(25 35% 14%) !important; }
-  .bg-orange-100 { background-color: hsl(25 35% 18%) !important; }
-  .text-orange-500, .text-orange-600 { color: hsl(25 90% 65%) !important; }
-  .text-orange-700, .text-orange-800 { color: hsl(25 90% 72%) !important; }
-  .border-orange-200 { border-color: hsl(25 35% 28%) !important; }
-  .bg-orange-500 { background-color: hsl(25 75% 50%) !important; }
-  .bg-orange-600 { background-color: hsl(25 75% 42%) !important; }
-
-  /* pink scale */
-  .bg-pink-50 { background-color: hsl(340 35% 16%) !important; }
-  .bg-pink-100 { background-color: hsl(340 35% 20%) !important; }
-  .text-pink-500, .text-pink-600 { color: hsl(340 75% 72%) !important; }
-  .text-pink-700, .text-pink-800 { color: hsl(340 75% 80%) !important; }
-  .border-pink-200 { border-color: hsl(340 35% 30%) !important; }
-  .bg-pink-500 { background-color: hsl(340 65% 55%) !important; }
-  .bg-pink-600 { background-color: hsl(340 65% 48%) !important; }
+  .text-gray-400 { color: hsl(210 15% 70%) !important; }
 
   /* white/light-gray surfaces → card / muted surfaces */
   .bg-white { background-color: var(--color-card) !important; }
-  .bg-white\/50 { background-color: hsl(215 32% 15% / 0.5) !important; }
-  .bg-gray-50 { background-color: var(--color-muted) !important; }
-  .bg-gray-100, .hover\:bg-gray-100:hover { background-color: hsl(215 28% 22%) !important; }
-  .bg-gray-200 { background-color: hsl(215 28% 25%) !important; }
-
-  /* light-gray borders → border token */
-  .border-gray-100, .border-gray-200 { border-color: var(--color-border) !important; }
 
   /* dark gray text → foreground-ish */
-  .text-gray-900 { color: var(--color-foreground) !important; }
-  .text-gray-800, .text-gray-700 { color: hsl(210 18% 88%) !important; }
-  .text-gray-600 { color: hsl(210 15% 75%) !important; }
-  .text-gray-500, .text-gray-400 { color: var(--color-muted-foreground) !important; }
-
-  /* ── Families and shades the remaps above never reached ──────────────
-   * A palette class with no entry here keeps its *light* value in dark
-   * mode. Two ways that shows up: a 50/100 fill glows as a pastel patch
-   * against the dark page, and anything on it that inherits
-   * `text-foreground` renders near-white on near-white. */
-
-  /* amber — the app's de-facto warning tint (CE-credit standing, payroll
-     holds, agreement reminders) and the largest gap of the lot */
-  .bg-amber-50  { background-color: hsl(38 30% 13%) !important; }
-  .bg-amber-50\/40 { background-color: hsl(38 30% 13% / 0.4) !important; }
-  .bg-amber-100 { background-color: hsl(38 30% 17%) !important; }
-  .bg-amber-400 { background-color: hsl(38 65% 42%) !important; }
-  .bg-amber-500 { background-color: hsl(38 70% 44%) !important; }
-  .bg-amber-600 { background-color: hsl(38 70% 38%) !important; }
-  .hover\:bg-amber-50:hover, .hover\:bg-amber-100:hover { background-color: hsl(38 30% 20%) !important; }
-  .hover\:bg-amber-500:hover { background-color: hsl(38 70% 48%) !important; }
-  .hover\:bg-amber-700:hover { background-color: hsl(38 70% 32%) !important; }
-  .text-amber-500, .text-amber-600, .text-amber-700 { color: hsl(38 90% 65%) !important; }
-  .text-amber-700\/70 { color: hsl(38 90% 65% / 0.7) !important; }
-  .text-amber-800, .text-amber-900 { color: hsl(38 90% 74%) !important; }
-  .text-amber-800\/80 { color: hsl(38 90% 74% / 0.8) !important; }
-  .hover\:text-amber-900:hover { color: hsl(38 90% 82%) !important; }
-  .border-amber-200 { border-color: hsl(38 30% 26%) !important; }
-  .border-amber-300 { border-color: hsl(38 35% 32%) !important; }
-  .border-amber-400, .border-amber-500 { border-color: hsl(38 45% 40%) !important; }
-
-  /* zinc → the same dark neutrals as gray. The desktop download page and
-     the admin jobs/email-sender tables are built entirely on zinc, so
-     without this they stayed a white page holding dark-remapped cards. */
-  .bg-zinc-50 { background-color: var(--color-muted) !important; }
-  .bg-zinc-100 { background-color: hsl(215 28% 22%) !important; }
-  .bg-zinc-200 { background-color: hsl(215 28% 25%) !important; }
-  .bg-zinc-300 { background-color: hsl(215 22% 28%) !important; }
-  .bg-zinc-900 { background-color: hsl(215 28% 22%) !important; }
-  .hover\:bg-zinc-50:hover { background-color: hsl(215 28% 16%) !important; }
-  .hover\:bg-zinc-300:hover, .hover\:bg-zinc-700:hover { background-color: hsl(215 22% 32%) !important; }
-  .text-zinc-400 { color: var(--color-muted-foreground) !important; }
-  .text-zinc-500 { color: hsl(210 15% 65%) !important; }
-  .text-zinc-600 { color: hsl(210 15% 75%) !important; }
-  .text-zinc-700 { color: hsl(210 18% 88%) !important; }
-  .text-zinc-900 { color: var(--color-foreground) !important; }
-  .border-zinc-100, .border-zinc-200 { border-color: var(--color-border) !important; }
-  .border-zinc-300 { border-color: hsl(215 25% 28%) !important; }
-
-  /* emerald / teal / lime / violet */
-  .bg-emerald-50  { background-color: hsl(155 30% 14%) !important; }
-  .bg-emerald-100 { background-color: hsl(155 30% 18%) !important; }
-  .bg-emerald-200 { background-color: hsl(155 30% 24%) !important; }
-  .bg-emerald-300 { background-color: hsl(155 32% 30%) !important; }
-  .bg-emerald-500 { background-color: hsl(155 50% 36%) !important; }
-  .text-emerald-600, .text-emerald-700 { color: hsl(152 55% 62%) !important; }
-  .text-emerald-800, .text-emerald-900, .text-emerald-950 { color: hsl(152 55% 74%) !important; }
-  .border-emerald-500 { border-color: hsl(155 45% 42%) !important; }
-  .bg-teal-100 { background-color: hsl(175 30% 18%) !important; }
-  .bg-teal-600 { background-color: hsl(175 55% 32%) !important; }
-  .text-teal-800 { color: hsl(175 50% 70%) !important; }
-  .border-teal-600 { border-color: hsl(175 45% 40%) !important; }
-  .bg-lime-50 { background-color: hsl(80 28% 13%) !important; }
-  .text-lime-700 { color: hsl(80 60% 62%) !important; }
-  .text-violet-500 { color: hsl(258 75% 76%) !important; }
-
-  /* Shades the mapped families skipped. The 200–400 fills matter most —
-     they're the applicant-highlighter swatches and solid status chips,
-     and a pastel fill under inherited `text-foreground` is unreadable. */
-  .bg-blue-200 { background-color: hsl(215 45% 24%) !important; }
-  .bg-blue-300 { background-color: hsl(214 50% 30%) !important; }
-  .bg-blue-500 { background-color: hsl(213 70% 48%) !important; }
-  .text-blue-400 { color: hsl(213 80% 70%) !important; }
-  .border-blue-300 { border-color: hsl(215 40% 32%) !important; }
-  .bg-green-200 { background-color: hsl(150 30% 24%) !important; }
-  .bg-green-300 { background-color: hsl(150 32% 30%) !important; }
-  .bg-green-400 { background-color: hsl(148 40% 34%) !important; }
-  .bg-green-500 { background-color: hsl(145 50% 36%) !important; }
-  .border-green-300 { border-color: hsl(150 30% 30%) !important; }
-  .border-green-400 { border-color: hsl(150 30% 36%) !important; }
-  .hover\:bg-green-700:hover { background-color: hsl(145 50% 26%) !important; }
-  .bg-red-200 { background-color: hsl(0 40% 28%) !important; }
-  .bg-red-300 { background-color: hsl(0 42% 34%) !important; }
-  .bg-red-500 { background-color: hsl(0 60% 45%) !important; }
-  .bg-red-600 { background-color: hsl(0 60% 40%) !important; }
-  .bg-red-50\/50 { background-color: hsl(0 45% 18% / 0.5) !important; }
-  .hover\:bg-red-700:hover { background-color: hsl(0 60% 34%) !important; }
-  .text-red-400 { color: hsl(0 80% 70%) !important; }
-  .border-red-100 { border-color: hsl(0 30% 24%) !important; }
-  .border-red-300 { border-color: hsl(0 32% 34%) !important; }
-  .border-red-400 { border-color: hsl(0 40% 42%) !important; }
-  .border-red-500 { border-color: hsl(0 50% 48%) !important; }
-  .bg-yellow-200 { background-color: hsl(40 30% 22%) !important; }
-  .bg-yellow-300 { background-color: hsl(40 35% 28%) !important; }
-  .bg-yellow-500 { background-color: hsl(40 75% 45%) !important; }
-  .bg-yellow-600 { background-color: hsl(40 75% 40%) !important; }
-  .bg-yellow-50\/50 { background-color: hsl(40 30% 13% / 0.5) !important; }
-  .hover\:bg-yellow-700:hover { background-color: hsl(40 75% 34%) !important; }
-  .border-yellow-200 { border-color: hsl(40 30% 26%) !important; }
-  .border-yellow-300 { border-color: hsl(40 35% 32%) !important; }
-  .border-yellow-400 { border-color: hsl(40 45% 40%) !important; }
-  .border-orange-300 { border-color: hsl(25 35% 32%) !important; }
-  .border-purple-300 { border-color: hsl(270 28% 34%) !important; }
-  .border-gray-50 { border-color: var(--color-border) !important; }
+  .text-gray-400 { color: var(--color-muted-foreground) !important; }
 
   /* `--color-dark-blue` inverts to near-white above so navy *headline
      text* stays readable — but the same token fills ~20 navy buttons,
      and inverting those left white labels on a pale surface. Pin the
      background and border roles back to brand navy (guide §3.1). */
-  .bg-dark-blue, .bg-navy, .hover\:bg-dark-blue:hover { background-color: #1E5779 !important; }
-  .bg-dark-blue\/90 { background-color: hsl(202 60% 30% / 0.9) !important; }
-  .bg-dark-blue\/5  { background-color: hsl(202 60% 30% / 0.05) !important; }
+  .bg-dark-blue { background-color: #1E5779 !important; }
   .border-dark-blue { border-color: #1E5779 !important; }
 }
 
@@ -533,14 +330,16 @@ html.dark,
   border-color: var(--color-border);
 }
 
-input, textarea, select {
-  background-color: var(--color-card);
-  color: var(--color-foreground);
-  border-color: var(--color-border);
-}
+@layer base {
+  input, textarea, select {
+    background-color: var(--color-card);
+    color: var(--color-foreground);
+    border-color: var(--color-border);
+  }
 
-input::placeholder, textarea::placeholder {
-  color: var(--color-muted-foreground);
+  input::placeholder, textarea::placeholder {
+    color: var(--color-muted-foreground);
+  }
 }
 
 /* Number inputs: drop the browser's up/down spinner arrows (they clash with the
@@ -583,6 +382,8 @@ input[type="range"] {
 }
 
 html {
+  /* 15/16 scale: every rem-based utility renders at 15/16 of its nominal size. */
+  font-size: 15px;
   background-color: var(--color-background);
   color-scheme: light dark;
   /* Reserve the scrollbar's width even when the page doesn't scroll, so the
@@ -595,6 +396,12 @@ html {
    a reserved gutter there is just an empty strip beside the workspace. */
 html:has([data-tab-workspace]) {
   scrollbar-gutter: auto;
+}
+
+@media (min-width: 48rem) {
+  html:has([data-side-panel-page]) {
+    scrollbar-gutter: auto;
+  }
 }
 
 /* The sidebar shell is dark navy in both color modes. Force a dark scrollbar
@@ -760,6 +567,36 @@ select:not(:disabled) {
   }
 }
 
+@keyframes slide-reaction-float {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-60vh);
+  }
+}
+
+@keyframes slide-reaction-fade {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+.slide-reaction {
+  animation: slide-reaction-float 3s ease-out forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slide-reaction {
+    animation: slide-reaction-fade 3s ease-out forwards;
+  }
+}
+
 @keyframes auth-rise {
   from {
     opacity: 0;
@@ -922,6 +759,35 @@ select:not(:disabled) {
 @media (max-width: 640px) {
   .prose img[data-align] { float: none; max-width: 100%; margin: 1rem 0; }
 }
+
+/* Server-rendered BlockNote HTML hardcodes colors for white paper as inline
+   styles, and pasted text keeps its source color, so body text can land black
+   on a dark surface. Mixing against the inherited color keeps a named color's
+   hue readable in any theme; a color with no name falls back to plain text. */
+.prose :is([data-style-type="textColor"], [data-text-color]) {
+  color: color-mix(in srgb, var(--prose-text-hue, currentColor) 60%, currentColor) !important;
+}
+.prose :is([data-style-type="backgroundColor"], [data-background-color]) {
+  background-color: color-mix(in srgb, var(--prose-bg-hue, transparent) 25%, transparent) !important;
+}
+.prose :is([data-style-type="textColor"][data-value="gray"], [data-text-color="gray"]) { --prose-text-hue: #9b9a97; }
+.prose :is([data-style-type="textColor"][data-value="brown"], [data-text-color="brown"]) { --prose-text-hue: #64473a; }
+.prose :is([data-style-type="textColor"][data-value="red"], [data-text-color="red"]) { --prose-text-hue: #e03e3e; }
+.prose :is([data-style-type="textColor"][data-value="orange"], [data-text-color="orange"]) { --prose-text-hue: #d9730d; }
+.prose :is([data-style-type="textColor"][data-value="yellow"], [data-text-color="yellow"]) { --prose-text-hue: #dfab01; }
+.prose :is([data-style-type="textColor"][data-value="green"], [data-text-color="green"]) { --prose-text-hue: #4d6461; }
+.prose :is([data-style-type="textColor"][data-value="blue"], [data-text-color="blue"]) { --prose-text-hue: #0b6e99; }
+.prose :is([data-style-type="textColor"][data-value="purple"], [data-text-color="purple"]) { --prose-text-hue: #6940a5; }
+.prose :is([data-style-type="textColor"][data-value="pink"], [data-text-color="pink"]) { --prose-text-hue: #ad1a72; }
+.prose :is([data-style-type="backgroundColor"][data-value="gray"], [data-background-color="gray"]) { --prose-bg-hue: #9b9a97; }
+.prose :is([data-style-type="backgroundColor"][data-value="brown"], [data-background-color="brown"]) { --prose-bg-hue: #64473a; }
+.prose :is([data-style-type="backgroundColor"][data-value="red"], [data-background-color="red"]) { --prose-bg-hue: #e03e3e; }
+.prose :is([data-style-type="backgroundColor"][data-value="orange"], [data-background-color="orange"]) { --prose-bg-hue: #d9730d; }
+.prose :is([data-style-type="backgroundColor"][data-value="yellow"], [data-background-color="yellow"]) { --prose-bg-hue: #dfab01; }
+.prose :is([data-style-type="backgroundColor"][data-value="green"], [data-background-color="green"]) { --prose-bg-hue: #4d6461; }
+.prose :is([data-style-type="backgroundColor"][data-value="blue"], [data-background-color="blue"]) { --prose-bg-hue: #0b6e99; }
+.prose :is([data-style-type="backgroundColor"][data-value="purple"], [data-background-color="purple"]) { --prose-bg-hue: #6940a5; }
+.prose :is([data-style-type="backgroundColor"][data-value="pink"], [data-background-color="pink"]) { --prose-bg-hue: #ad1a72; }
 
 /* ── Signing fields + merge variables ──────────────────────────────────── */
 .signing-field {
@@ -1096,6 +962,7 @@ select:not(:disabled) {
  * dark palette instead of this one, while the shell div — where `.os-shell` is
  * the nearest ancestor — rendered correctly. Matching the arms ties the
  * specificity, and later wins. */
+
 /* The three record levels, as one set of variables rather than three sets of
    literals. Epic / story / task are named in CSS (the badge, the timeline bar)
    *and* in JS (the level filter chips, the inline row borders in
@@ -1254,10 +1121,8 @@ html.os-shell {
   --color-primary-foreground: var(--color-os-bg);
   --color-text-secondary: var(--color-os-grey);
 
-  /* One typeface across the shell — the design's only second face is the
-     wordmark, which asks for font-os-logo explicitly. */
   --font-sans: var(--font-os);
-  --font-heading: var(--font-os);
+  --font-heading: var(--font-os-logo);
 
   --radius: var(--radius-os-item);
 
@@ -1344,12 +1209,15 @@ html.light .os-shell,
   --color-os-nav:          #eef1f5;  /* sidebar + top bar — the recessed frame */
   --color-os-card:         #f3f6f9;  /* cards, menus — a cool step darker than the page */
   --color-os-card-hover:   #eaf3f8;  /* a wash toward the accent, not toward grey */
+  --color-os-band:         #1b2a47;  /* project band header: navy */
+  --color-os-on-band:      #ffffff;
+  --color-os-on-band-meta: rgba(255, 255, 255, 0.78);
+  --color-os-band-line:    rgba(255, 255, 255, 0.28);
+  --color-os-band-chip:    rgba(20, 24, 34, 0.5);
   --color-os-well:         #eaeff5;  /* inputs, nested rows */
   --color-os-container:    #ccd7e2;  /* borders, chips, active fill */
   --color-os-container-hi: #a9b9c9;  /* hover border */
   /* The mode accent again, in each area's on-white ink (see AREA_TONES). */
-  --color-os-accent:       var(--mode-accent-ink, #0f6e7d);
-  --color-os-accent-hover: var(--mode-accent-ink-hover, #0b5964);
   --color-os-grey:         #4d5c69;  /* secondary text */
   --color-os-muted:        #78899a;  /* tertiary text / placeholders */
   --color-os-green:        #0f7a4d;  /* "Active" status */
@@ -1473,6 +1341,71 @@ html.light [data-area-tile],
   --tile: var(--tile-ink);
 }
 
+/* The page accent is the pastel the sidebar mode wears, in both themes; only
+   pages outside the shell keep the deeper on-white accent in light. The ink
+   half carries text, borders and thin washes, where the pastel is too pale. */
+html {
+  --os-accent-ink: #8fb6f2;
+}
+html.light,
+.light {
+  --color-os-accent:       var(--mode-accent-ink, #0f6e7d);
+  --color-os-accent-hover: var(--mode-accent-ink-hover, #0b5964);
+}
+html.light {
+  --os-accent-ink: #2f5fb5;
+}
+.os-shell,
+html.os-shell {
+  --color-os-accent: color-mix(in srgb, var(--mode-accent, #8fb6f2) 70%, white);
+  --color-os-accent-hover: color-mix(in srgb, var(--mode-accent, #8fb6f2) 55%, white);
+  --os-accent-ink: var(--mode-accent, #8fb6f2);
+
+  /* Kanban column headers: a tint of the stage hue, not the 0.8-alpha band,
+     so five solid bands don't compete with the area accent. Read only through
+     osStatusAccent(); the hiring views that share --os-status-* keep bands. */
+  --os-status-backlog-header:   color-mix(in srgb, var(--os-status-backlog-edge) 40%, var(--color-os-card));
+  --os-status-todo-header:      color-mix(in srgb, var(--os-status-todo-edge) 22%, var(--color-os-card));
+  --os-status-progress-header:  color-mix(in srgb, var(--os-status-progress-edge) 22%, var(--color-os-card));
+  --os-status-review-header:    color-mix(in srgb, var(--os-status-review-edge) 22%, var(--color-os-card));
+  --os-status-done-header:      color-mix(in srgb, var(--os-status-done-edge) 22%, var(--color-os-card));
+  --os-status-cancelled-header: color-mix(in srgb, var(--os-status-cancelled-edge) 50%, var(--color-os-card));
+  /* The dark inks are chosen against the band (near-black on amber and
+     green), so on a dark tint the title takes the light tone instead. */
+  --os-status-todo-header-ink:      var(--os-epic-title);
+  --os-status-progress-header-ink:  var(--os-story-title);
+  --os-status-review-header-ink:    var(--os-task-title);
+  --os-status-done-header-ink:      var(--os-status-done-edge);
+  /* The backlog edge is the grey of its own header and vanishes as a dot. */
+  --os-status-backlog-dot:          #9a9aa8;
+}
+html.light .os-shell,
+html.light.os-shell {
+  --os-accent-ink: var(--mode-accent-ink, #2f5fb5);
+  --os-status-backlog-header:   color-mix(in srgb, var(--os-status-backlog-fill) 40%, var(--color-os-card));
+  --os-status-todo-header:      color-mix(in srgb, var(--os-status-todo-fill) 28%, var(--color-os-card));
+  --os-status-progress-header:  color-mix(in srgb, var(--os-status-progress-fill) 28%, var(--color-os-card));
+  --os-status-review-header:    color-mix(in srgb, var(--os-status-review-fill) 30%, var(--color-os-card));
+  --os-status-done-header:      color-mix(in srgb, var(--os-status-done-fill) 30%, var(--color-os-card));
+  --os-status-cancelled-header: color-mix(in srgb, var(--os-status-cancelled-fill) 40%, var(--color-os-card));
+  --os-status-todo-header-ink:      var(--os-status-todo-ink);
+  --os-status-progress-header-ink:  var(--os-status-progress-ink);
+  --os-status-review-header-ink:    var(--os-status-review-ink);
+  --os-status-done-header-ink:      var(--os-status-done-ink);
+  --os-status-backlog-dot:          var(--os-status-backlog-edge);
+}
+
+.os-board-title::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+  border-radius: 9999px;
+  vertical-align: 1px;
+  background: var(--os-board-dot);
+}
+
 /* The nav is a plane, and on paper a plane wants an edge. In dark the tone
    step alone draws it; light needs the hairline to keep the sidebar and top
    bar from bleeding into the page at the seam. */
@@ -1540,12 +1473,12 @@ html.os-shell > body::-webkit-scrollbar-track {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 10px 18px;
-  border-radius: 100px;
+  padding: 6px 14px;
+  border-radius: 8px;
   background: var(--color-os-add-bg);
   border: 1px solid var(--color-os-container);
   color: var(--color-os-fg);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 900;
   transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
 }
@@ -1565,7 +1498,7 @@ html.os-shell > body::-webkit-scrollbar-track {
   border-radius: var(--radius-os-card);
   border: 1px solid var(--color-os-container);
   background: var(--color-os-card);
-  padding: 24px;
+  padding: 20px;
   box-shadow: 0 24px 64px var(--color-os-shadow);
 }
 
@@ -1609,7 +1542,7 @@ html.os-shell > body::-webkit-scrollbar-track {
   align-items: center;
   gap: 6px;
   padding: 6px 12px;
-  border-radius: 100px;
+  border-radius: 6px;
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.24px;
@@ -1661,9 +1594,9 @@ html.os-shell > body::-webkit-scrollbar-track {
 .os-shell .os-form textarea {
   background: var(--color-os-well);
   border: 1px solid var(--color-os-container);
-  border-radius: 10px;
-  padding: 10px 14px;
-  font-size: 14px;
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: 13px;
   color: var(--color-os-fg);
   transition: border-color 0.15s ease;
 }
@@ -1672,6 +1605,10 @@ html.os-shell > body::-webkit-scrollbar-track {
 .os-shell .os-form textarea:focus {
   outline: none;
   border-color: var(--color-os-accent);
+}
+.os-shell .os-form input[aria-invalid="true"],
+.os-shell .os-form textarea[aria-invalid="true"] {
+  border-color: var(--color-destructive);
 }
 .os-shell .os-form input::placeholder,
 .os-shell .os-form textarea::placeholder {
@@ -1685,9 +1622,9 @@ html.os-shell > body::-webkit-scrollbar-track {
 .os-shell .os-form button[aria-haspopup="dialog"] {
   background: var(--color-os-well);
   border: 1px solid var(--color-os-container);
-  border-radius: 10px;
-  padding: 10px 14px;
-  font-size: 14px;
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: 13px;
   color: var(--color-os-fg);
   transition: border-color 0.15s ease;
 }
@@ -1701,7 +1638,7 @@ html.os-shell > body::-webkit-scrollbar-track {
 .os-shell .os-form [data-time-field] {
   background: var(--color-os-well);
   border: 1px solid var(--color-os-container);
-  border-radius: 10px;
+  border-radius: 8px;
   transition: border-color 0.15s ease;
 }
 .os-shell .os-form [data-time-field]:hover {
@@ -1714,10 +1651,10 @@ html.os-shell > body::-webkit-scrollbar-track {
   background: transparent;
   border: 0;
   border-radius: 0;
-  padding: 10px 4px 10px 14px;
+  padding: 8px 4px 8px 12px;
 }
 .os-shell .os-form [data-time-field] button {
-  padding-right: 14px;
+  padding-right: 12px;
 }
 
 /* Some of these forms state their fields as a <dl> two-column grid (label
@@ -1732,10 +1669,8 @@ html.os-shell > body::-webkit-scrollbar-track {
   align-items: start;
 }
 .os-shell .os-form dt {
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 1px;
-  text-transform: uppercase;
+  font-size: 14px;
+  font-weight: 600;
   color: var(--color-os-grey);
 }
 .os-shell .os-form dt ~ dt {
@@ -1746,10 +1681,8 @@ html.os-shell > body::-webkit-scrollbar-track {
    first <span> is the caption, so the design's field label lands on all of
    them at once rather than being retyped onto every field. */
 .os-shell .os-form label > span:first-child {
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 1px;
-  text-transform: uppercase;
+  font-size: 14px;
+  font-weight: 600;
   color: var(--color-os-grey);
 }
 
@@ -1796,11 +1729,9 @@ html.os-shell > body::-webkit-scrollbar-track {
   margin-bottom: 20px;
 }
 .os-field-label {
-  font-size: 11px;
-  font-weight: 700;
+  font-size: 14px;
+  font-weight: 600;
   color: var(--color-os-grey);
-  letter-spacing: 1px;
-  text-transform: uppercase;
 }
 .os-shell .os-field-hint {
   font-size: 12px;
@@ -1848,7 +1779,7 @@ html.os-shell > body::-webkit-scrollbar-track {
   background: var(--color-os-overlay);
 }
 .os-shell .os-modal-title {
-  font-size: 22px;
+  font-size: 20px;
   font-weight: 500;
 }
 .os-shell .os-modal-footer {
@@ -1870,7 +1801,7 @@ html.os-shell > body::-webkit-scrollbar-track {
   gap: 8px;
   background: var(--color-os-well);
   border: 1px solid var(--color-os-container);
-  border-radius: 10px;
+  border-radius: 8px;
   padding: 8px 12px;
   font-size: 13px;
   color: var(--color-os-fg);
@@ -1921,17 +1852,6 @@ html.os-shell > body::-webkit-scrollbar-track {
     box-shadow 0.15s ease;
 }
 
-/* A record's own name is set in caps wherever it's shown as a label or a
-   heading — on a bar, in a hover card, at the top of its modal, in a list of
-   linked records. It's a display treatment, not the stored value: the caps
-   come off the text-transform, so what was typed is what's saved.
-   Deliberately not applied to the name *fields* in a create form — typing
-   into a box that shouts back is a different thing from reading a label. */
-.os-record-name,
-.os-bar-label,
-.os-item-row {
-  text-transform: uppercase;
-}
 .os-bar-label--epic {
   background: var(--os-epic-fill);
   color: var(--os-epic-ink);
@@ -1996,7 +1916,7 @@ html.os-shell > body::-webkit-scrollbar-track {
 }
 .os-sprint-chip {
   padding: 6px 14px;
-  border-radius: 100px;
+  border-radius: 8px;
   font-size: 12px;
   font-weight: 700;
   background: var(--color-os-well);
@@ -2018,7 +1938,7 @@ html.os-shell > body::-webkit-scrollbar-track {
   font-size: 12px;
   font-weight: 600;
   padding: 5px 12px;
-  border-radius: 100px;
+  border-radius: 6px;
 }
 
 /* Read-only mode. The controls stay in the DOM (so switching to edit is a
@@ -2076,8 +1996,8 @@ html.os-shell > body::-webkit-scrollbar-track {
 .os-shell .os-form-readonly .os-live textarea {
   background: var(--color-os-well) !important;
   border: 1px solid var(--color-os-container) !important;
-  border-radius: 10px;
-  padding: 10px 14px !important;
+  border-radius: 8px;
+  padding: 8px 12px !important;
 }
 .os-shell .os-form-readonly .os-live input:focus,
 .os-shell .os-form-readonly .os-live textarea:focus {
@@ -2093,17 +2013,19 @@ html.os-shell > body::-webkit-scrollbar-track {
    pill radius and the palette are the design's; padding stays with the size
    class so dense toolbars don't balloon. */
 .os-shell .dali-btn {
-  border-radius: 100px;
+  border-radius: 8px;
   font-weight: 600;
-  /* The design sets its controls in 14px. The `sm` size compiles to text-xs,
-     which reads as a different family of button next to an os search pill or
-     filter chip — so the shell pulls every button back onto its own scale and
-     lets the size class keep owning the padding. */
-  font-size: 14px;
+  font-size: 13px;
+  height: 32px;
+}
+.os-shell .dali-btn--size-md {
+  height: 36px;
 }
 .os-shell .dali-btn--primary {
   background: var(--color-os-accent);
-  color: var(--color-os-bg);
+  /* The pale accent fill swallows an os-bg label, so it takes a near-black
+     warmed by the area's hue. */
+  color: color-mix(in srgb, var(--mode-accent-ink, #2f5fb5) 55%, black);
 }
 .os-shell .dali-btn--primary:hover {
   background: var(--color-os-accent-hover);
@@ -2115,7 +2037,7 @@ html.os-shell > body::-webkit-scrollbar-track {
 }
 .os-shell .dali-btn--secondary:hover {
   border-color: var(--color-os-container-hi);
-  background: transparent;
+  background: var(--color-os-hover);
   color: var(--color-os-fg);
 }
 .os-shell .dali-btn--ghost {
@@ -2123,11 +2045,16 @@ html.os-shell > body::-webkit-scrollbar-track {
   font-weight: 500;
 }
 .os-shell .dali-btn--ghost:hover {
-  background: var(--color-os-container);
+  background: var(--color-os-hover);
   color: var(--color-os-fg);
 }
 .os-shell .dali-btn:focus-visible {
   box-shadow: 0 0 0 2px var(--color-os-accent);
+}
+.os-shell .os-cta {
+  height: 26px;
+  min-height: 26px;
+  padding-inline: 10px;
 }
 
 /* Checkbox, Radio and Toggle default to brand coral for the surfaces that keep
@@ -2164,12 +2091,12 @@ html.os-shell > body::-webkit-scrollbar-track {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 10px 18px;
-  border-radius: 100px;
+  padding: 6px 14px;
+  border-radius: 8px;
   background: transparent;
   border: 1px solid var(--color-os-container);
   color: var(--color-os-grey);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
   transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
@@ -2209,23 +2136,25 @@ html.os-shell > body::-webkit-scrollbar-track {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 10px 22px;
-  border-radius: 100px;
+  padding: 6px 16px;
+  border-radius: 8px;
   background: var(--color-os-accent);
   color: var(--color-os-bg);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
   transition: background-color 0.15s ease;
 }
 .os-btn-primary:hover {
   background: var(--color-os-accent-hover);
 }
+html.light .os-btn-primary {
+  color: color-mix(in srgb, var(--os-accent-ink) 70%, black);
+}
 
 /* Beside a section heading or inside a card, the full-size pill shouts. Same
    shape and colour, one size down — mirrors .os-add-btn--sm. */
 .os-btn-primary--sm {
-  padding: 6px 14px;
-  font-size: 13px;
+  font-size: 12px;
   gap: 6px;
 }
 
@@ -2249,10 +2178,10 @@ html.os-shell > body::-webkit-scrollbar-track {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 10px 20px;
-  border-radius: 100px;
+  padding: 6px 14px;
+  border-radius: 8px;
   color: var(--color-os-grey);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
   transition: background-color 0.15s ease, color 0.15s ease;
 }
@@ -2328,272 +2257,194 @@ html.light .area-tile-ring,
   box-shadow: none;
 }
 
-/* ── v2 design (desktop-tabs flag) ───────────────────────────────────────────
- * The sidebar redesign's scale and dress, applied only when the layout marks
- * the document with data-v2 on <html> (set server-side from the desktop-tabs
- * flag; see root.tsx). Everything above states the pre-redesign design; this
- * block restates each knob at the v2 values, so a flag-off document renders
- * exactly as before. */
-html[data-v2] {
-  /* 15/16 scale: every rem-based utility (text, padding, gaps, heights)
-     renders at 15/16 of its nominal size. */
-  font-size: 15px;
-  /* Cards and tables at 12px corners, every control at 8px. */
-  --radius-os-card: 12px;
-  --radius-os-item: 8px;
-}
-
-/* dali.os type system under v2: Plus Jakarta Sans headings over Mulish body —
-   the base-layer h1–h6 rule picks this remap up inside the shell. */
-html[data-v2] .os-shell,
-html[data-v2].os-shell {
-  --font-heading: var(--font-os-logo);
-}
-
-/* The page accent is the same pastel the sidebar mode wears — in light too,
-   not the deeper on-white ink: one highlight per mode, identical in both
-   themes. (This sits after the html.light token block, so it wins there.)
-   The shell keys --mode-accent on the page's own area, and calendar, email
-   and drive follow the rail's selected mode; only truly modeless pages (home,
-   a meeting opened from Attendance) fall back to the Lab blue. */
-/* The accent's readable half, for text, borders and selection washes: the v2
-   accent is a pale ground wash, too pale to read as ink. Tint on dark, deep
-   ink on light — the per-mode read --color-os-accent had before v2. Defined
-   on <html> (not just .os-shell) so portaled content resolves it even before
-   the os-shell mirror mounts; the .os-shell forms refine it with the page's
-   own mode tone. */
-html[data-v2] {
-  --os-accent-ink: #8fb6f2;
-}
-html.light[data-v2] {
-  --os-accent-ink: #2f5fb5;
-}
-html[data-v2] .os-shell,
-html[data-v2].os-shell {
-  /* A step lighter than the raw mode tint: 70% tint over white, hover lighter
-     still. */
-  --color-os-accent: color-mix(in srgb, var(--mode-accent, #8fb6f2) 70%, white);
-  --color-os-accent-hover: color-mix(in srgb, var(--mode-accent, #8fb6f2) 55%, white);
-  --os-accent-ink: var(--mode-accent, #8fb6f2);
-}
-html.light[data-v2] .os-shell,
-html.light[data-v2].os-shell {
-  --os-accent-ink: var(--mode-accent-ink, #2f5fb5);
-}
+/* Utility patches. `html:root` lifts these over the base rules and utilities
+   they correct; each goes away when its call sites move to the right class. */
 /* Accent-as-ink utilities all read from the ink half: text (See all, inline
    links, the RSVP chips), borders, and the thin selection washes — at 15% of
    the pale wash a selected chip or today-column tint all but vanished. */
-html[data-v2] .text-os-accent {
+html:root .text-os-accent {
   color: var(--os-accent-ink);
 }
-html[data-v2] .text-os-accent\/80 {
+html:root .text-os-accent\/80 {
   color: color-mix(in srgb, var(--os-accent-ink) 80%, transparent);
 }
-html[data-v2] .border-os-accent {
+html:root .border-os-accent {
   border-color: var(--os-accent-ink);
 }
-html[data-v2] .border-os-accent\/30 {
+html:root .border-os-accent\/30 {
   border-color: color-mix(in srgb, var(--os-accent-ink) 30%, transparent);
 }
-html[data-v2] .border-os-accent\/35 {
+html:root .border-os-accent\/35 {
   border-color: color-mix(in srgb, var(--os-accent-ink) 35%, transparent);
 }
-html[data-v2] .border-os-accent\/40 {
+html:root .border-os-accent\/40 {
   border-color: color-mix(in srgb, var(--os-accent-ink) 40%, transparent);
 }
-html[data-v2] .border-os-accent\/50 {
+html:root .border-os-accent\/50 {
   border-color: color-mix(in srgb, var(--os-accent-ink) 50%, transparent);
 }
-html[data-v2] .border-os-accent\/60 {
+html:root .border-os-accent\/60 {
   border-color: color-mix(in srgb, var(--os-accent-ink) 60%, transparent);
 }
-html[data-v2] .bg-os-accent\/5 {
+html:root .bg-os-accent\/5 {
   background-color: color-mix(in srgb, var(--os-accent-ink) 5%, transparent);
 }
-html[data-v2] .bg-os-accent\/10 {
+html:root .bg-os-accent\/10 {
   background-color: color-mix(in srgb, var(--os-accent-ink) 10%, transparent);
 }
-html[data-v2] .bg-os-accent\/15 {
+html:root .bg-os-accent\/15 {
   background-color: color-mix(in srgb, var(--os-accent-ink) 15%, transparent);
 }
-html[data-v2] .bg-os-accent\/20 {
+html:root .bg-os-accent\/20 {
   background-color: color-mix(in srgb, var(--os-accent-ink) 20%, transparent);
 }
-html[data-v2] .bg-os-accent\/25 {
+html:root .bg-os-accent\/25 {
   background-color: color-mix(in srgb, var(--os-accent-ink) 25%, transparent);
 }
 /* Accent-filled controls written as utilities (Add event, the composer's Save,
-   the mini-month's today pill): on light the v2 accent is a pale wash, and the
+   the mini-month's today pill): on light the accent is a pale wash, and the
    page-background ink that read on the old deep accent disappears into it. The
    label takes a deep shade of the mode ink instead — the .os-btn-tint recipe. */
-html.light[data-v2] .bg-os-accent.text-os-bg {
-  color: color-mix(in srgb, var(--os-accent-ink) 70%, black);
-}
-html.light[data-v2] .os-btn-primary {
+html.light:root .bg-os-accent.text-os-bg {
   color: color-mix(in srgb, var(--os-accent-ink) 70%, black);
 }
 
 /* Page/section titles written as literal classes (the useOsChrome hook gates
-   its own strings): the old 36px heading dress renders as the v2 title — the
+   its own strings): the old 36px heading dress renders as the page title — the
    text-2xl size, bold, in the shell body face. Spared: responsive display
    headings (banners) and the brand-dressed heroes (certificates). */
-html[data-v2] .font-heading.text-4xl:not(.md\:text-5xl):not(.text-dark-blue) {
+html:root .font-heading.text-4xl:not(.md\:text-5xl):not(.text-dark-blue) {
   font-family: var(--font-os);
   font-size: var(--text-2xl);
   line-height: var(--tw-leading, var(--text-2xl--line-height));
   font-weight: 700;
 }
-html[data-v2] .font-heading.text-\[19px\] {
+html:root .font-heading.text-\[19px\] {
   font-size: var(--text-base);
   line-height: var(--tw-leading, var(--text-base--line-height));
 }
 /* Hero titles written at a literal 32px (project, member profile) take the
-   same v2 title dress as the 36px page headings above. */
-html[data-v2] .font-heading.text-\[32px\] {
+   same title dress as the 36px page headings above. */
+html:root .font-heading.text-\[32px\] {
   font-family: var(--font-os);
   font-size: var(--text-2xl);
   line-height: var(--tw-leading, var(--text-2xl--line-height));
   font-weight: 700;
 }
 
-/* Controls, one notch down and squared to the 8px corner. */
-html[data-v2] .os-add-btn {
-  padding: 6px 14px;
-  border-radius: 8px;
-  font-size: 13px;
-}
-html[data-v2] .os-edit-btn {
-  padding: 6px 14px;
-  border-radius: 8px;
-  font-size: 13px;
-}
-html[data-v2] .os-btn-primary {
-  padding: 6px 16px;
-  border-radius: 8px;
-  font-size: 13px;
-}
-html[data-v2] .os-btn-primary--sm {
-  font-size: 12px;
-}
-/* The --sm variants, restated at this layer's specificity so the full-size v2
-   dress above doesn't swallow them. */
-html[data-v2] .os-add-btn--sm,
-html[data-v2] .os-edit-btn--sm {
-  padding: 4px 10px;
-  font-size: 12px;
-}
-html[data-v2] .os-btn-ghost {
-  padding: 6px 14px;
-  border-radius: 8px;
-  font-size: 13px;
-}
-/* The segmented pill's md segments (section tab bars), one notch down. */
-html[data-v2] .os-seg-item-md {
-  padding: 6px 14px;
-  font-size: 13px;
-}
-/* …and the whole switcher squares from a capsule to the control corner, like
-   the sidebar rows. */
-html[data-v2] .os-seg-track {
+/* Community map: event pins drawn as date blocks. Alumni events sit on the
+   yellow accent, DALI events on the pink one. */
+.community-event-pin {
+  display: flex;
+  width: 44px;
+  height: 48px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
   border-radius: 10px;
+  color: var(--color-navy-deep);
+  cursor: pointer;
+  box-shadow: 0 2px 8px var(--color-os-shadow);
+  transition: transform 150ms ease-out;
 }
-html[data-v2] .os-seg-item {
-  border-radius: 8px;
+.community-event-pin:hover,
+.community-event-pin.is-selected {
+  transform: scale(1.12);
 }
-html[data-v2] .os-type-badge {
-  border-radius: 6px;
+.community-event-pin--alumni {
+  background: var(--color-accent-yellow);
 }
-html[data-v2] .os-sprint-chip {
-  border-radius: 8px;
+.community-event-pin--dali {
+  background: var(--color-accent-pink);
 }
-html[data-v2] .os-shell .os-label-chip {
-  border-radius: 6px;
+.community-event-pin.is-selected {
+  outline: 2px solid var(--color-os-fg);
 }
-html[data-v2] .os-item-row {
-  border-radius: 8px;
+.community-event-pin__month {
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.04em;
 }
-html[data-v2] .os-modal-card {
-  padding: 20px;
-}
-html[data-v2] .os-shell .os-modal-title {
-  font-size: 20px;
-}
-html[data-v2] .os-shell .dali-btn {
-  border-radius: 8px;
-  font-size: 13px;
-  /* Fixed control heights (sidebar scale): md buttons 36px, the smaller sizes
-     32px, instead of padding-derived heights. */
-  height: 32px;
-}
-html[data-v2] .os-shell .dali-btn--size-md {
-  height: 36px;
-}
-/* Filled-accent buttons sit on the pale wash in both modes, so the os-bg
-   numeral (white in light) vanishes — the label flips to a near-black ink
-   warmed by the area's own hue. */
-html[data-v2] .os-shell .dali-btn--primary,
-html[data-v2].os-shell .dali-btn--primary {
-  color: color-mix(in srgb, var(--mode-accent-ink, #2f5fb5) 55%, black);
-}
-/* Task/notification card CTAs (Open task, Confirm, RSVP): a small chip, well
-   under the 32px control height — the cards are dense and the CTA is not the
-   page's lead action. */
-html[data-v2] .os-shell .os-cta,
-html[data-v2].os-shell .os-cta {
-  height: 26px;
-  min-height: 26px;
-  padding-inline: 10px;
-}
-/* Task/notification cards, one notch tighter. */
-html[data-v2] .os-shell .os-task-card {
-  padding: 12px 14px;
-}
-/* The sidebar rows' soft white highlight, shared by every hover state. */
-html[data-v2] .os-shell .dali-btn--secondary:hover {
-  background: var(--color-os-hover);
-}
-html[data-v2] .os-shell .dali-btn--ghost:hover {
-  background: var(--color-os-hover);
+.community-event-pin__day {
+  margin-top: 2px;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1;
 }
 
-/* Fields: 8px corner, tighter metrics, 13px type. */
-html[data-v2] .os-shell .os-form input[type="text"],
-html[data-v2] .os-shell .os-form input[type="date"],
-html[data-v2] .os-shell .os-form input[type="email"],
-html[data-v2] .os-shell .os-form input[type="url"],
-html[data-v2] .os-shell .os-form input[type="number"],
-html[data-v2] .os-shell .os-form input[type="tel"],
-html[data-v2] .os-shell .os-form select,
-html[data-v2] .os-shell .os-form textarea,
-html[data-v2] .os-shell .os-form button[aria-haspopup="listbox"],
-html[data-v2] .os-shell .os-form button[aria-haspopup="menu"],
-html[data-v2] .os-shell .os-form button[aria-haspopup="dialog"] {
-  border-radius: 8px;
-  padding: 8px 12px;
-  font-size: 13px;
-}
-html[data-v2] .os-shell .os-form [data-time-field] {
-  border-radius: 8px;
-}
-html[data-v2] .os-shell .os-form [data-time-field] input[type="text"] {
-  border-radius: 0;
-  padding: 8px 4px 8px 12px;
-}
-html[data-v2] .os-shell .os-form [data-time-field] button {
-  padding-right: 12px;
-}
-html[data-v2] .os-shell .os-form-readonly .os-live input[type="text"],
-html[data-v2] .os-shell .os-form-readonly .os-live textarea {
-  border-radius: 8px;
-  padding: 8px 12px !important;
+/* Cover art (project and hub covers). Illustration, not chrome: the same value in light and
+   dark. Hues the brand palette already has (--color-accent-pink, -coral-light,
+   --color-navy, -teal-light) are used from there, not repeated here. */
+:root {
+  --art-coral:    #d45f6a;
+  --art-apricot:  #f1c885;
+  --art-butter:   #fcf3c2;
+  --art-sage:     #7ab39a;
+  --art-teal:     #5fb8b4;
+  --art-orchid:   #bd64a8;
+  --art-mist:     #d3dae0;
+  --art-ground-lilac: #f3effa;
+  --art-ground-mint:  #e8f4f1;
+  --art-ground-blush: #fbeef2;
+  --art-ground-sky:   #e9f2fb;
+  --art-ground-peach: #fff1e6;
+  --art-ground-sage:  #eef6ea;
+  --art-ink:      #1b2a47;
+  --art-charcoal: #1c1f24;
+  --art-plum:     #3b2a4f;
+  --art-forest:   #1f3b34;
+  --art-wine:     #4a2430;
+  --art-slate:    #2d3948;
+  --art-navy:     #214b76;
+  --os-on-art-ink:        #ffffff;
+  --os-on-art-line:       rgba(255, 255, 255, 0.4);
+  --os-on-art-chip:       rgba(20, 24, 34, 0.5);
+  --os-on-art-chip-hover: rgba(20, 24, 34, 0.72);
 }
 
-/* Labels in the sidebar design: 14px semibold, sentence case. */
-html[data-v2] .os-shell .os-form dt,
-html[data-v2] .os-shell .os-form label > span:first-child,
-html[data-v2] .os-field-label {
-  font-size: 14px;
-  font-weight: 600;
-  letter-spacing: normal;
-  text-transform: none;
+@keyframes opp-block-drop {
+  0% { transform: translateY(-90%); animation-timing-function: steps(1, end); }
+  25% { transform: translateY(-60%); animation-timing-function: steps(1, end); }
+  50% { transform: translateY(-30%); animation-timing-function: steps(1, end); }
+  75% { transform: translateY(0) scale(1.2, 0.75); animation-timing-function: ease-out; }
+  100% { transform: translateY(0) scale(1, 1); }
+}
+
+.opp-block-drop {
+  transform-origin: 50% 100%;
+  animation: opp-block-drop 360ms 1 both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .opp-block-drop { animation: none; }
+}
+
+/* Guest booking pages sit outside the member shell. The host panel keeps brand navy in
+   both schemes; dark mode swaps the page to a night-navy ground (Paper G1d-G3d). */
+.guest-page {
+  --color-navy: #1E5779;
+  --color-dark-blue: #1E5779;
+  color-scheme: light;
+}
+
+html.dark .guest-page {
+  --color-guest-bg:         #0d1a23;
+  --color-guest-ink:        #eef3f6;
+  --color-guest-link:       #80d5cd;
+  --color-guest-pick:       #80d5cd;
+  --color-guest-on-pick:    #082330;
+  --color-guest-open:       rgb(128 213 205 / 16%);
+  --color-guest-open-hover: rgb(128 213 205 / 26%);
+  --color-guest-open-ink:   #80d5cd;
+  --color-os-fg:            #eef3f6;
+  --color-os-grey:          #a7b6c1;
+  --color-os-muted:         #7d8e9c;
+  --color-os-card:          #16283a;
+  --color-os-well:          #1f3240;
+  --color-os-container:     #2a3f4d;
+  --color-os-container-hi:  #3d5566;
+  --color-brand-off:        #16283a;
+  --color-border:           #2a3f4d;
+  color-scheme: dark;
 }

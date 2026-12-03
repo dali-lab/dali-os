@@ -5,6 +5,7 @@ import { Checkbox } from "~/components/ui/Checkbox";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import { snoozeOffered, type BannerFrequency, type BannerKind, type BannerTone } from "~/core/lib/banners";
+import { Z } from "~/components/ui/z";
 
 export type BannerView = {
   name: string;
@@ -28,6 +29,17 @@ const TONE_SURFACE: Record<BannerTone, string> = {
 };
 
 export const BANNER_CARD_WIDTH = 880;
+export const POSTER_CARD_WIDTH = 480;
+
+export const BANNER_CROP_ASPECT: Partial<Record<BannerKind, number>> = { Image: 16 / 9, Poster: 3 / 4, Video: 16 / 9 };
+
+function hasBannerText(banner: Pick<BannerView, "headline" | "body" | "ctaLabel">) {
+  return Boolean(banner.headline || banner.body || banner.ctaLabel);
+}
+
+export function bannerCardWidth(banner: BannerView) {
+  return banner.kind === "Poster" ? POSTER_CARD_WIDTH : BANNER_CARD_WIDTH;
+}
 
 /** The banner's own content. `inert` keeps the editor preview from playing or navigating. */
 export function BannerContent({
@@ -41,15 +53,13 @@ export function BannerContent({
 }) {
   const os = useOsChrome();
   const onTone = banner.kind === "Text" && banner.tone !== "Card";
-  const hasText = Boolean(banner.headline || banner.body || banner.ctaLabel);
-
-  const text = hasText && (
+  const text = hasBannerText(banner) && (
     <div className="flex flex-col gap-3">
       {banner.headline && (
         <h2
           className={cn(
             "font-heading font-semibold leading-tight",
-            banner.kind === "Text" ? "text-4xl md:text-5xl" : "text-3xl",
+            banner.kind === "Text" ? "text-4xl md:text-5xl" : banner.kind === "Poster" ? "text-2xl" : "text-3xl",
             onTone ? "text-os-bg" : "text-foreground",
           )}
         >
@@ -99,10 +109,21 @@ export function BannerContent({
     return <div className={cn("px-8 py-12 md:px-14 md:py-16", TONE_SURFACE[banner.tone])}>{text}</div>;
   }
   if (banner.kind === "Poster") {
+    const maxHeight = text ? "max-h-[60vh]" : "max-h-[80vh]";
     return (
-      <div className="grid bg-os-card md:grid-cols-[minmax(0,0.85fr)_minmax(0,1fr)]">
-        <div className="max-h-[70vh] bg-os-well">{media("aspect-[3/4]")}</div>
-        {text && <div className="flex flex-col justify-center p-8 md:p-10">{text}</div>}
+      <div className="bg-os-card">
+        {banner.mediaUrl ? (
+          <div className="flex justify-center bg-os-well">
+            <img
+              src={banner.mediaUrl}
+              alt={banner.headline || banner.name}
+              className={cn("block h-auto w-full object-contain", maxHeight)}
+            />
+          </div>
+        ) : (
+          media(cn("aspect-[3/4]", maxHeight))
+        )}
+        {text && <div className="p-6">{text}</div>}
       </div>
     );
   }
@@ -129,7 +150,7 @@ export function BannerContent({
   }
   return (
     <div className="bg-os-card">
-      <div className="max-h-[50vh] overflow-hidden">{media("aspect-[16/9]")}</div>
+      {media("aspect-[16/9]")}
       {text && <div className="p-8">{text}</div>}
     </div>
   );
@@ -187,8 +208,11 @@ export function BannerOverlay({
       open
       onClose={() => onClose(false)}
       labelledBy={titleId}
-      className="fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto bg-black/70 p-4 md:p-8"
-      containerClassName="relative my-auto w-full max-w-[880px] overflow-hidden rounded-os-card border border-os-container bg-os-card shadow-[0_32px_80px_rgba(0,0,0,0.6)]"
+      className={`fixed inset-0 ${Z.popover} flex items-center justify-center overflow-y-auto bg-black/70 p-4 md:p-8`}
+      containerClassName={cn(
+        "relative my-auto w-full overflow-hidden rounded-os-card border border-os-container bg-os-card shadow-[0_32px_80px_rgba(0,0,0,0.6)]",
+        bannerCardWidth(banner) === POSTER_CARD_WIDTH ? "max-w-[480px]" : "max-w-[880px]",
+      )}
     >
       <span id={titleId} className="sr-only">
         {banner.headline || banner.name}

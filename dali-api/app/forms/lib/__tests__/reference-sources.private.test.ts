@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-vi.mock("~/lib/db");
+vi.mock("~/lib/db.server");
 
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { resolveReferenceOptions } from "~/forms/lib/reference-sources";
 
 const findMany = prisma.project.findMany as ReturnType<typeof vi.fn>;
@@ -173,5 +173,45 @@ describe("projects:* option cards", () => {
     ]);
     const options = await resolveReferenceOptions("domains:active");
     expect(options).toEqual([{ value: "d1", label: "Dev" }]);
+  });
+});
+
+describe("projects:my-organization", () => {
+  const contact = prisma.partnerContact.findUnique as ReturnType<typeof vi.fn>;
+
+  it("is empty for someone not signed in, without a query", async () => {
+    expect(await resolveReferenceOptions("projects:my-organization")).toEqual([]);
+    expect(contact).not.toHaveBeenCalled();
+    expect(findMany).not.toHaveBeenCalled();
+  });
+
+  it("is empty for an account with no current org", async () => {
+    contact.mockResolvedValue({ memberships: [] });
+    expect(await resolveReferenceOptions("projects:my-organization", { userId: "u1" })).toEqual([]);
+    expect(findMany).not.toHaveBeenCalled();
+  });
+
+  it("lists every project the filler's orgs ever partnered on: ended, archived and private included", async () => {
+    contact.mockResolvedValue({ memberships: [{ orgId: "org1" }] });
+    const options = await resolveReferenceOptions("projects:my-organization", { userId: "u1" });
+    expect(options.map((o) => o.value)).toEqual(["p1"]);
+    expect(findMany.mock.calls[0][0].where).toEqual({ partners: { some: { partnerOrgId: { in: ["org1"] } } } });
+  });
+});
+
+describe("domains:my-eligibility", () => {
+  const eligFindMany = prisma.domainEligibility.findMany as ReturnType<typeof vi.fn>;
+
+  it("offers only staffable domains, so a Core hire can't bid under Core", async () => {
+    eligFindMany.mockResolvedValue([{ domainId: "d-ux", domain: { displayName: "UI/UX" } }]);
+    const options = await resolveReferenceOptions("domains:my-eligibility", { userId: "u1" });
+
+    expect(eligFindMany.mock.calls[0][0].where).toEqual({ userId: "u1", domain: { isSystem: false } });
+    expect(options).toEqual([{ value: "d-ux", label: "UI/UX" }]);
+  });
+
+  it("is empty without a filling member and reads nothing", async () => {
+    expect(await resolveReferenceOptions("domains:my-eligibility")).toEqual([]);
+    expect(eligFindMany).not.toHaveBeenCalled();
   });
 });

@@ -1,10 +1,9 @@
 import type { Route } from "./+types/api.tasks.$id.move";
-import { prisma } from "~/lib/db";
-import { requireProjectEditAccess } from "~/lib/auth";
+import { prisma } from "~/lib/db.server";
+import { forbidden, requireAuth, requireProjectEditAccess } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { isTaskStatus } from "../lib/task-board";
-import { closeIssueForTask, syncIssueForTask } from "../lib/github-task-sync";
-import { notifyTaskStatusChanged } from "../lib/task-notifications.server";
+import { moveTask, TaskMoveError } from "../lib/task-status.server";
 
 // POST /api/tasks/:id/move
 //
@@ -14,11 +13,14 @@ import { notifyTaskStatusChanged } from "../lib/task-notifications.server";
 //     renumbered to its index, and :id gets `status`. Handles both cross-
 //     column moves and within-column reordering.
 //   { status, position }   — legacy append-to-end shape.
-// Same permission model as task creation.
+//   { status }             — the server appends to the end of that column.
+// Same permission model as task creation, plus an assignee may mark their own
+// task Done. The response adds autoAssignedUserId (the actor, when an
+// unassigned task moved to In progress).
 
 type Body =
   | { status: string; orderedIds: string[]; position?: undefined }
-  | { status: string; position: number; orderedIds?: undefined };
+  | { status: string; position?: number; orderedIds?: undefined };
 
 function isBody(x: unknown): x is Body {
   if (!x || typeof x !== "object") return false;
@@ -27,7 +29,7 @@ function isBody(x: unknown): x is Body {
   if (Array.isArray(o.orderedIds)) {
     return o.orderedIds.every((id) => typeof id === "string");
   }
-  return typeof o.position === "number";
+  return o.position === undefined || typeof o.position === "number";
 }
 
 export async function action({ request, params }: Route.ActionArgs) {
@@ -39,13 +41,28 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
   const task = await prisma.task.findUnique({
     where: { id: params.id },
-    select: { id: true, githubIssueNumber: true, projectId: true, status: true },
+    select: { projectId: true },
   });
   if (!task) {
     return withCors(request, Response.json({ error: "Task not found" }, { status: 404 }));
   }
   const gate = await requireProjectEditAccess(request, task.projectId);
-  if (!gate.ok) return gate.response;
+  let actorId: string;
+  let assigneeOnly = false;
+  if (gate.ok) {
+    actorId = gate.auth.user.sub;
+  } else {
+    const auth = await requireAuth(request);
+    const assigned = auth.ok
+      ? await prisma.taskAssignee.findFirst({
+          where: { taskId: params.id, userId: auth.user.sub },
+          select: { taskId: true },
+        })
+      : null;
+    if (!auth.ok || !assigned) return gate.response;
+    actorId = auth.user.sub;
+    assigneeOnly = true;
+  }
 
   let body: unknown;
   try {
@@ -60,78 +77,26 @@ export async function action({ request, params }: Route.ActionArgs) {
     return withCors(request, Response.json({ error: "Invalid status" }, { status: 400 }));
   }
 
-  if (body.orderedIds !== undefined) {
-    if (!body.orderedIds.includes(params.id!)) {
-      return withCors(
-        request,
-        Response.json({ error: "orderedIds must include the moved task" }, { status: 400 }),
-      );
-    }
-    // Every listed task must belong to the same project — a foreign id would
-    // let a member of one project renumber another project's board.
-    const listed = await prisma.task.findMany({
-      where: { id: { in: body.orderedIds } },
-      select: { id: true, projectId: true },
+  if (assigneeOnly && (body.status !== "Done" || body.orderedIds !== undefined)) {
+    return forbidden(request);
+  }
+
+  let result;
+  try {
+    result = await moveTask({
+      taskId: params.id!,
+      actorId,
+      request,
+      status: body.status,
+      orderedIds: body.orderedIds,
+      position: body.position,
     });
-    if (
-      listed.length !== body.orderedIds.length ||
-      listed.some((t) => t.projectId !== task.projectId)
-    ) {
-      return withCors(
-        request,
-        Response.json({ error: "orderedIds must be tasks of this project" }, { status: 400 }),
-      );
+  } catch (err) {
+    if (err instanceof TaskMoveError) {
+      return withCors(request, Response.json({ error: err.message }, { status: err.status }));
     }
-    const status = body.status;
-    // Only the dragged task's own status change counts as "activity" — the
-    // other ids in the list are just being renumbered because it landed
-    // among them, not because anything about them changed.
-    const draggedData =
-      status === task.status ? { position: 0 } : { status, position: 0, activityAt: new Date() };
-    await prisma.$transaction(
-      body.orderedIds.map((id, index) =>
-        prisma.task.update({
-          where: { id },
-          data: id === params.id ? { ...draggedData, position: index } : { position: index },
-        }),
-      ),
-    );
-  } else {
-    await prisma.task.update({
-      where: { id: params.id },
-      data: {
-        status: body.status,
-        position: body.position,
-        ...(body.status !== task.status ? { activityAt: new Date() } : {}),
-      },
-    });
+    throw err;
   }
 
-  // Assignees (minus the actor) hear about status changes — the in-app
-  // counterpart of the task.github_update notification. Fire-and-forget.
-  if (body.status !== task.status) {
-    void notifyTaskStatusChanged(params.id!, gate.auth.user.sub, body.status).catch(
-      (err) => console.error(`task ${params.id}: status notify failed`, err),
-    );
-  }
-
-  // Mirror to GitHub: Done/Cancelled close the issue, anything else relabels
-  // (and reopens if it was previously closed). Fire-and-forget.
-  if (task.githubIssueNumber !== null) {
-    if (body.status === "Done") {
-      void closeIssueForTask(params.id, "completed").catch((err) =>
-        console.error(`task ${params.id}: github close failed`, err),
-      );
-    } else if (body.status === "Cancelled") {
-      void closeIssueForTask(params.id, "not_planned").catch((err) =>
-        console.error(`task ${params.id}: github close failed`, err),
-      );
-    } else {
-      void syncIssueForTask(params.id).catch((err) =>
-        console.error(`task ${params.id}: github sync failed`, err),
-      );
-    }
-  }
-
-  return withCors(request, Response.json({ ok: true }));
+  return withCors(request, Response.json({ ok: true, autoAssignedUserId: result.autoAssignedUserId }));
 }

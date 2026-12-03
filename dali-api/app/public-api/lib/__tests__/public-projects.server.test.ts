@@ -1,13 +1,14 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
-vi.mock("~/lib/db", () => ({
+vi.mock("~/lib/db.server", () => ({
   prisma: {
     projectShowcase: { findMany: vi.fn(), findFirst: vi.fn() },
     projectAssignment: { findMany: vi.fn() },
+    projectPartner: { findMany: vi.fn() },
   },
 }));
 
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import {
   listPublicProjects,
   getPublicProject,
@@ -19,6 +20,7 @@ const mockPrisma = prisma as unknown as {
     findFirst: ReturnType<typeof vi.fn>;
   };
   projectAssignment: { findMany: ReturnType<typeof vi.fn> };
+  projectPartner: { findMany: ReturnType<typeof vi.fn> };
 };
 
 const showcaseRow = {
@@ -50,6 +52,7 @@ beforeEach(() => {
   mockPrisma.projectShowcase.findMany.mockResolvedValue([showcaseRow]);
   mockPrisma.projectShowcase.findFirst.mockResolvedValue(showcaseRow);
   mockPrisma.projectAssignment.findMany.mockResolvedValue(assignmentRows);
+  mockPrisma.projectPartner.findMany.mockResolvedValue([]);
 });
 
 // The site renders partners and the student roster as two separate sections.
@@ -78,5 +81,40 @@ describe("partners and team members stay distinct", () => {
   it("keeps partners out of the filter tags", async () => {
     const [project] = await listPublicProjects();
     expect(project.tags).toEqual(["Mobile", "Health", "Flutter"]);
+  });
+});
+
+describe("showcase consent", () => {
+  it("returns partner names when every linked org consents or none are linked", async () => {
+    const [project] = await listPublicProjects();
+    expect(project.partners).toHaveLength(2);
+    expect(mockPrisma.projectPartner.findMany).toHaveBeenCalledWith({
+      where: { projectId: { in: ["p1"] }, partnerOrg: { showcaseConsent: false } },
+      select: { projectId: true },
+    });
+  });
+
+  it("returns no partner names when a linked org has not consented", async () => {
+    mockPrisma.projectPartner.findMany.mockResolvedValue([{ projectId: "p1" }]);
+    const [project] = await listPublicProjects();
+    expect(project.partners).toEqual([]);
+    expect(project.teamMembers).toEqual(["Ali Azam", "Cole Yasuda"]);
+  });
+
+  it("hides partner names on the detail endpoint too", async () => {
+    mockPrisma.projectPartner.findMany.mockResolvedValue([{ projectId: "p1" }]);
+    const result = await getPublicProject("p1");
+    expect(result?.project.partners).toEqual([]);
+  });
+
+  it("checks every project on the page with one query", async () => {
+    mockPrisma.projectShowcase.findMany.mockResolvedValue([
+      showcaseRow,
+      { ...showcaseRow, projectId: "p2", project: { id: "p2", name: "Two", imageUrl: null } },
+    ]);
+    mockPrisma.projectPartner.findMany.mockResolvedValue([{ projectId: "p2" }]);
+    const list = await listPublicProjects();
+    expect(mockPrisma.projectPartner.findMany).toHaveBeenCalledTimes(1);
+    expect(list.map((p) => p.partners.length)).toEqual([2, 0]);
   });
 });

@@ -1,20 +1,13 @@
-// Core ▸ Agreements — the compliance console: signing status across every
-// agreement, reminders to outstanding signers, and term-rollover activation.
-// This is the permanent Core hub for agreements (the old `agreements-console`
-// flag + Drive redirect are retired). Authoring, versioning, and config live in
-// the Drive detail (/documents/agreement/:id); this route only aggregates status
-// and fires reminder/activation actions. The create action is kept because
-// Drive's "New agreement" posts here too.
-
-import { redirect, useLoaderData } from "react-router";
+import { redirect } from "react-router";
 import type { Route } from "./+types/core.agreements";
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { getUserRoles, isCore } from "~/lib/roles";
 import { coreHandle } from "~/core/coreNav";
 import { logAuditEvent } from "~/lib/audit";
-import { resolveFilingFolder, singletonSlot } from "~/lib/drive-receivers.server";
+import { resolveFilingFolder, singletonSlot } from "~/drive/lib/drive-receivers.server";
+import { editableFolderInRoot } from "~/drive/lib/drive-roots.server";
 import type {
   SigningGateScope,
   SigningAudience,
@@ -25,72 +18,30 @@ import { getAgreementsOverview } from "~/signing/lib/console.server";
 import { resolveTermFilter } from "~/lib/terms";
 import { activateVersion } from "~/signing/lib/activate.server";
 import { notifySignRequest } from "~/signing/lib/notify.server";
-import { SigningDocumentsPage } from "~/signing/components/SigningDocumentsPage";
 import { AgreementsConsole } from "~/signing/components/AgreementsConsole";
-import { SCOPES, AUDIENCES, CADENCES } from "~/signing/lib/document-config";
+import { SCOPES, AUDIENCES, CADENCES, REMIND_THROTTLE_MS } from "~/signing/lib/document-config";
+import { uniqueAgreementSlug } from "~/signing/lib/document.server";
 
 export const handle = coreHandle("agreements");
 
 export const meta: Route.MetaFunction = () => [{ title: "Agreements · Core · DALI OS" }];
 
-function slugify(s: string): string {
-  return (
-    s
-      .toLowerCase()
-      .trim()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "")
-      .slice(0, 60) || "agreement"
-  );
-}
-
-async function uniqueSlug(base: string): Promise<string> {
-  let slug = base;
-  let n = 1;
-  // Bounded loop — appends -2, -3, … until free.
-  while (await prisma.signingDocument.findUnique({ where: { slug }, select: { id: true } })) {
-    n += 1;
-    slug = `${base}-${n}`;
-  }
-  return slug;
-}
-
 export async function loader({ request }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  const roles = await getUserRoles(auth.user.sub);
+  const roles = await getUserRoles(auth.user.sub, request);
   if (!roles.isCore) return redirect("/");
 
-  // Path-keyed: only render the console on the Core URL. The documents/agreement
-  // re-export also runs this loader and must fall through to the list data below.
-  const url = new URL(request.url);
-  if (url.pathname.startsWith("/core/agreements")) {
-    // Focus term: ?term=<id> lets Core manage a not-yet-current term (issue an
-    // upcoming term's agreements early, track its completion). Defaults to the
-    // current term. resolveTermFilter feeds the shared TermFilter selector (with
-    // the current term flagged) and its resolved termId scopes the overview.
-    const termFilter = await resolveTermFilter(request);
-    const overview = await getAgreementsOverview({
-      termId: termFilter.termId ?? undefined,
-    });
-    return {
-      mode: "console" as const,
-      ...overview,
-      terms: termFilter.terms,
-      selected: termFilter.selected,
-      isAdmin: roles.isAdmin,
-    };
-  }
-
-  const documents = await prisma.signingDocument.findMany({
-    where: { archivedAt: null },
-    include: {
-      versions: { select: { id: true, versionNumber: true, publishedAt: true } },
-      bindings: { select: { id: true } },
-    },
-    orderBy: { createdAt: "desc" },
+  const termFilter = await resolveTermFilter(request);
+  const overview = await getAgreementsOverview({
+    termId: termFilter.termId ?? undefined,
   });
-  return { mode: "list" as const, documents, isAdmin: roles.isAdmin };
+  return {
+    ...overview,
+    terms: termFilter.terms,
+    selected: termFilter.selected,
+    isAdmin: roles.isAdmin,
+  };
 }
 
 export async function action({ request }: Route.ActionArgs) {
@@ -110,15 +61,16 @@ export async function action({ request }: Route.ActionArgs) {
     const kind: SigningDocumentKind | null =
       formData.get("kind") === "PartnerContract" ? "PartnerContract" : null;
 
-    // File the new agreement into the Core Agreements binding folder up front so
-    // its Drive breadcrumb resolves immediately. Best-effort — never block create.
-    const folderPageId = await resolveFilingFolder(singletonSlot("Core", "Agreements"), auth.user.sub)
-      .then((r) => r.folderId)
-      .catch(() => null);
+    const requestedFolder = (formData.get("folderPageId") as string | null) || null;
+    const folderPageId =
+      (await editableFolderInRoot(auth.user.sub, requestedFolder, "core", request)) ??
+      (await resolveFilingFolder(singletonSlot("Core", "Agreements"), auth.user.sub)
+        .then((r) => r.folderId)
+        .catch(() => null));
     const doc = await prisma.signingDocument.create({
       data: {
         name,
-        slug: await uniqueSlug(slugify(name)),
+        slug: await uniqueAgreementSlug(name),
         gateScope: SCOPES.includes(gateScope) ? gateScope : "None",
         audience: AUDIENCES.includes(audience) ? audience : "Manual",
         cadence: CADENCES.includes(cadence) ? cadence : "Once",
@@ -145,8 +97,7 @@ export async function action({ request }: Route.ActionArgs) {
       },
     });
     if (!binding || binding.document.archivedAt) return { error: "Binding not found." };
-    const DAY_MS = 24 * 60 * 60 * 1000;
-    if (binding.lastRemindedAt && Date.now() - binding.lastRemindedAt.getTime() < DAY_MS) {
+    if (binding.lastRemindedAt && Date.now() - binding.lastRemindedAt.getTime() < REMIND_THROTTLE_MS) {
       return { error: "Already reminded in the last 24 hours." };
     }
     // force: a manual reminder re-nudges everyone still outstanding, bypassing
@@ -187,7 +138,4 @@ export async function action({ request }: Route.ActionArgs) {
   return null;
 }
 
-export default function AgreementsRoute() {
-  const data = useLoaderData<typeof loader>();
-  return data.mode === "console" ? <AgreementsConsole /> : <SigningDocumentsPage />;
-}
+export default AgreementsConsole;

@@ -9,15 +9,15 @@
 // file's own exported helpers, rather than adding a new bulk export there —
 // this change is scoped to the partners/jobs layer only.
 
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { notify, type NotifyResult } from "~/lib/notify.server";
-import { getActiveCoreCycleTermIds, getAdminUserIdsFromEnv } from "~/lib/roles";
+import { getCoreAccessTermIds, getAdminUserIdsFromEnv } from "~/lib/roles";
 import type { EventType } from "~/lib/notification-events";
 
 /** Every active Core member's userId (env admins, AdminMembership, and the active cycle's CoreAssignment rows), deduped. */
 export async function partnerNotifyRecipients(): Promise<string[]> {
   const envIds = getAdminUserIdsFromEnv();
-  const cycleTermIds = await getActiveCoreCycleTermIds();
+  const cycleTermIds = await getCoreAccessTermIds();
   const [admins, coreAssignments] = await Promise.all([
     prisma.adminMembership.findMany({ select: { userId: true } }),
     cycleTermIds.length > 0
@@ -56,5 +56,29 @@ export async function notifyPartners(args: {
       dedupKey: args.dedupKey ?? null,
     },
     recipients: userIds.map((userId) => ({ userId })),
+  });
+}
+
+/** In-app notification to one partner contact's account. Skipped when the contact has no account yet. */
+export async function notifyPartnerContact(args: {
+  eventType: EventType;
+  contact: { userId?: string | null; email?: string | null };
+  title: string;
+  body?: string | null;
+  link: string;
+}): Promise<NotifyResult> {
+  let userId = args.contact.userId ?? null;
+  if (!userId && args.contact.email) {
+    const row = await prisma.partnerContact.findUnique({
+      where: { email: args.contact.email.toLowerCase() },
+      select: { userId: true },
+    });
+    userId = row?.userId ?? null;
+  }
+  if (!userId) return { inApp: 0, emailed: 0, slackDmed: 0 };
+  return notify({
+    eventType: args.eventType,
+    message: { title: args.title, body: args.body ?? null, link: args.link },
+    recipients: [{ userId }],
   });
 }

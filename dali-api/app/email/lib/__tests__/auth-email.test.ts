@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   signInLinkEmail,
   otpEmail,
+  bookingCodeEmail,
+  codeBlock,
   verifyEmailEmail,
   humanDuration,
   MAGIC_LINK_TTL_SECONDS,
@@ -68,7 +70,8 @@ describe("otpEmail labels each purpose", () => {
     it(`describes ${purpose} as a ${phrase}`, () => {
       const mail = otpEmail({ otp: "123456", purpose });
       expect(mail.subject.toLowerCase()).toContain(phrase);
-      expect(mail.bodyHtml.toLowerCase()).toContain(phrase);
+      expect(mail.headline?.toLowerCase()).toContain(phrase);
+      expect(mail.text.toLowerCase()).toContain(phrase);
     });
   }
 
@@ -81,6 +84,29 @@ describe("otpEmail labels each purpose", () => {
     const mail = otpEmail({ otp: "424242", purpose: "sign-in" });
     expect(mail.bodyHtml).toContain("424242");
     expect(mail.text).toContain("424242");
+  });
+});
+
+describe("codes sit in their own section", () => {
+  it("boxes the code in a dark-mode-aware cell", () => {
+    const html = codeBlock("424242");
+    expect(html).toMatch(/<td class="mf-tint mf-fg"[^>]*>424242<\/td>/);
+    expect(html).toContain('bgcolor="#f3f6f9"');
+  });
+
+  it("keeps the digits unbroken so mail apps can recognise the code", () => {
+    expect(codeBlock("424242")).toContain(">424242<");
+  });
+
+  it("escapes the code", () => {
+    expect(codeBlock("<b>1</b>")).not.toContain("<b>1</b>");
+  });
+
+  it("is used by the sign-in and booking code emails", () => {
+    expect(otpEmail({ otp: "424242", purpose: "sign-in" }).bodyHtml).toContain(codeBlock("424242"));
+    expect(
+      bookingCodeEmail({ code: "424242", hostName: "Ada", holdSeconds: 600 }).bodyHtml,
+    ).toContain(codeBlock("424242"));
   });
 });
 

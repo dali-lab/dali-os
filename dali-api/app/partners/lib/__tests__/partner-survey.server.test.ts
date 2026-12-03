@@ -1,11 +1,11 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
-vi.mock("~/lib/db");
+vi.mock("~/lib/db.server");
 vi.mock("~/lib/app-env", () => ({ getFrontendUrl: vi.fn(() => "https://os.dali.dartmouth.edu") }));
 vi.mock("~/partners/lib/partner-emails.server", () => ({ sendPartnerSurveyEmail: vi.fn() }));
 vi.mock("~/forms/lib/public-form", () => ({ loadPublicForm: vi.fn() }));
 
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { loadPublicForm } from "~/forms/lib/public-form";
 import { sendPartnerSurveyEmail } from "~/partners/lib/partner-emails.server";
 import {
@@ -94,6 +94,10 @@ describe("loadSurveyForm", () => {
 });
 
 describe("sendPartnerSurvey", () => {
+  beforeEach(() => {
+    mockPrisma.partnerApplication = { findFirst: vi.fn().mockResolvedValue(null) };
+  });
+
   it("errors when the partnership doesn't exist", async () => {
     mockPrisma.projectPartner = { findUnique: vi.fn().mockResolvedValue(null) };
     const result = await sendPartnerSurvey({ projectPartnerId: "pp-missing" });
@@ -118,6 +122,7 @@ describe("sendPartnerSurvey", () => {
     mockPrisma.projectPartner = {
       findUnique: vi.fn().mockResolvedValue({
         id: "pp1",
+        projectId: "proj1",
         partnerOrg: { id: "org1", name: "Acme", primaryContactId: "m1" },
         project: { name: "Alumni Connect" },
       }),
@@ -137,6 +142,7 @@ describe("sendPartnerSurvey", () => {
       "Alumni Connect",
       "https://os.dali.dartmouth.edu/partner/survey/pp1",
       "pp1",
+      undefined,
     );
     expect(mockPrisma.projectPartner.update).toHaveBeenCalledWith({
       where: { id: "pp1" },
@@ -167,6 +173,66 @@ describe("sendPartnerSurvey", () => {
       "Alumni Connect",
       expect.any(String),
       "pp1",
+      undefined,
     );
+  });
+
+  describe("email record", () => {
+    function setup() {
+      mockPrisma.projectPartner = {
+        findUnique: vi.fn().mockResolvedValue({
+          id: "pp1",
+          projectId: "proj1",
+          partnerOrg: { id: "org1", name: "Acme", primaryContactId: "m1" },
+          project: { name: "Alumni Connect" },
+        }),
+        update: vi.fn(),
+      };
+      mockPrisma.partnerMembership = { findUnique: vi.fn().mockResolvedValue({ contactId: "c1" }) };
+      mockPrisma.partnerContact = {
+        findUnique: vi.fn().mockResolvedValue({ id: "c1", name: "Pat", email: "pat@x.com" }),
+      };
+    }
+
+    it("passes the application that became this project for this org", async () => {
+      setup();
+      mockPrisma.partnerApplication.findFirst.mockResolvedValueOnce({ id: "app1" });
+      await sendPartnerSurvey({ projectPartnerId: "pp1" });
+      expect(mockPrisma.partnerApplication.findFirst).toHaveBeenCalledTimes(1);
+      expect(mockPrisma.partnerApplication.findFirst).toHaveBeenCalledWith({
+        where: { resultingProjectId: "proj1", partnerOrgId: "org1" },
+        orderBy: { createdAt: "desc" },
+        select: { id: true },
+      });
+      expect(mockSendEmail).toHaveBeenCalledWith(
+        "pat@x.com",
+        "Pat",
+        "Alumni Connect",
+        expect.any(String),
+        "pp1",
+        { applicationId: "app1" },
+      );
+    });
+
+    it("falls back to any application that became the project when none matches the org", async () => {
+      setup();
+      mockPrisma.partnerApplication.findFirst
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({ id: "app2" });
+      await sendPartnerSurvey({ projectPartnerId: "pp1" });
+      expect(mockPrisma.partnerApplication.findFirst).toHaveBeenLastCalledWith({
+        where: { resultingProjectId: "proj1" },
+        orderBy: { createdAt: "desc" },
+        select: { id: true },
+      });
+      expect(mockSendEmail.mock.calls[0][5]).toEqual({ applicationId: "app2" });
+    });
+
+    it("sends without a record when no application became the project", async () => {
+      setup();
+      const result = await sendPartnerSurvey({ projectPartnerId: "pp1" });
+      expect(result).toEqual({ ok: true });
+      expect(mockSendEmail).toHaveBeenCalledWith("pat@x.com", "Pat", "Alumni Connect", expect.any(String), "pp1", undefined);
+    });
   });
 });

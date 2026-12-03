@@ -9,13 +9,15 @@
 // listPartnerMeetingsForContact and resolveMeetingParticipantIds are read-only
 // helpers the API routes and portal loaders share.
 
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
+import { NotFoundError } from "~/lib/http-error";
+import type { PartnerMeetingOutcome } from "~/generated/prisma/enums";
 import { currentTerm } from "~/lib/roles";
-import { createScheduledMeeting } from "~/lib/scheduled-meeting";
-import { computeUserFreeBusy } from "~/lib/availability";
+import { createScheduledMeeting } from "~/calendar/lib/scheduled-meeting.server";
+import { computeUserFreeBusy } from "~/calendar/lib/availability.server";
 import { slotStatus } from "~/calendar/lib/slot-availability";
 import { logPartnerActivity } from "~/partners/lib/partner-activity.server";
-import { notifyPartners, partnerNotifyRecipients } from "~/partners/lib/partner-notify.server";
+import { notifyPartners, notifyPartnerContact, partnerNotifyRecipients } from "~/partners/lib/partner-notify.server";
 import { sendMeetingRequestDeclinedEmail } from "~/partners/lib/partner-emails.server";
 
 export type PartnerMeetingSummary = {
@@ -225,7 +227,7 @@ export async function respondToMeetingRequest(input: {
 }): Promise<RespondToMeetingRequestResult> {
   const request = await prisma.partnerMeetingRequest.findUnique({
     where: { id: input.requestId },
-    include: { contact: { select: { id: true, name: true, email: true } } },
+    include: { contact: { select: { id: true, name: true, email: true, userId: true } } },
   });
   if (!request) return { ok: false, error: "Meeting request not found" };
   if (request.status !== "Pending") {
@@ -252,7 +254,10 @@ export async function respondToMeetingRequest(input: {
         metadata: { requestId: request.id, note: responseNote },
       });
     });
-    await sendMeetingRequestDeclinedEmail(request.contact.email, request.contact.name, responseNote);
+    await sendMeetingRequestDeclinedEmail(request.contact.email, request.contact.name, responseNote, {
+      applicationId: request.applicationId,
+      actorUserId: input.actorUserId,
+    });
     return { ok: true };
   }
 
@@ -332,6 +337,14 @@ export async function respondToMeetingRequest(input: {
     });
   }
 
+  await notifyPartnerContact({
+    eventType: "partner.meeting_request_accepted",
+    contact: request.contact,
+    title: "Your meeting request was accepted",
+    body: "The meeting is on your calendar. Check your email for the invite.",
+    link: request.applicationId ? `/partner/applications/${request.applicationId}` : "/partner",
+  });
+
   return {
     ok: true,
     ...(conflict ? { conflict: true as const, busyUserIds, outsideHoursUserIds } : {}),
@@ -364,6 +377,88 @@ export async function listPartnerMeetingsForContact(
       durationMinutes: r.durationMinutes,
       meetingUrl: r.meetingUrl,
     }));
+}
+
+export type PartnerMeetingGroups = {
+  upcoming: PartnerMeetingSummary[];
+  past: PartnerMeetingSummary[];
+};
+
+const MEETING_SELECT = {
+  id: true,
+  title: true,
+  selectedAt: true,
+  durationMinutes: true,
+  meetingUrl: true,
+} as const;
+
+type MeetingRow = {
+  id: string;
+  title: string;
+  selectedAt: Date | null;
+  durationMinutes: number;
+  meetingUrl: string | null;
+};
+
+function toMeetingSummaries(rows: MeetingRow[]): PartnerMeetingSummary[] {
+  return rows
+    .filter((r): r is MeetingRow & { selectedAt: Date } => r.selectedAt !== null)
+    .map((r) => ({
+      id: r.id,
+      title: r.title,
+      startTime: r.selectedAt.toISOString(),
+      durationMinutes: r.durationMinutes,
+      meetingUrl: r.meetingUrl,
+    }));
+}
+
+const PAST_MEETINGS_LIMIT = 20;
+
+/** Meetings scoped to one project that the contact is a guest on. */
+export async function listPartnerProjectMeetings(input: {
+  projectId: string;
+  contactEmail: string;
+}): Promise<PartnerMeetingGroups> {
+  const where = {
+    scopeType: "Project" as const,
+    scopeId: input.projectId,
+    guestEmails: { has: input.contactEmail.toLowerCase() },
+    status: { not: "Cancelled" as const },
+  };
+  const now = new Date();
+  const [upcoming, past] = await Promise.all([
+    prisma.scheduledMeeting.findMany({
+      where: { ...where, selectedAt: { gte: now } },
+      orderBy: { selectedAt: "asc" },
+      select: MEETING_SELECT,
+    }),
+    prisma.scheduledMeeting.findMany({
+      where: { ...where, selectedAt: { lt: now } },
+      orderBy: { selectedAt: "desc" },
+      take: PAST_MEETINGS_LIMIT,
+      select: MEETING_SELECT,
+    }),
+  ]);
+  return { upcoming: toMeetingSummaries(upcoming), past: toMeetingSummaries(past) };
+}
+
+/** Meetings linked to one application through its PartnerMeeting rows. */
+export async function listPartnerApplicationMeetings(applicationId: string): Promise<PartnerMeetingGroups> {
+  const rows = await prisma.partnerMeeting.findMany({
+    where: {
+      applicationId,
+      scheduledMeeting: { is: { status: { not: "Cancelled" }, selectedAt: { not: null } } },
+    },
+    select: { scheduledMeeting: { select: MEETING_SELECT } },
+  });
+  const meetings = toMeetingSummaries(
+    rows.map((r) => r.scheduledMeeting).filter((m): m is MeetingRow => m !== null),
+  );
+  const now = Date.now();
+  return {
+    upcoming: meetings.filter((m) => Date.parse(m.startTime) >= now).sort((a, b) => a.startTime.localeCompare(b.startTime)),
+    past: meetings.filter((m) => Date.parse(m.startTime) < now).sort((a, b) => b.startTime.localeCompare(a.startTime)),
+  };
 }
 
 /** Pending and declined requests for one application or project, for the
@@ -400,4 +495,59 @@ export async function listPartnerMeetingRequests(scope: {
     pending: rows.filter((r) => r.status === "Pending").map(toSummary),
     declined: rows.filter((r) => r.status === "Declined").map(toSummary),
   };
+}
+
+export async function logPartnerMeeting(input: {
+  applicationId: string;
+  scheduledAt: Date;
+  attendeeUserIds: string[];
+  notes: string | null;
+  actorUserId: string;
+}): Promise<{ id: string; scheduledAt: Date }> {
+  const app = await prisma.partnerApplication.findUnique({
+    where: { id: input.applicationId },
+    select: { applicantContactId: true },
+  });
+  if (!app) throw new NotFoundError(`Partner application ${input.applicationId} not found`);
+  const meeting = await prisma.partnerMeeting.create({
+    data: {
+      applicationId: input.applicationId,
+      scheduledAt: input.scheduledAt,
+      attendeeUserIds: input.attendeeUserIds,
+      notes: input.notes,
+      contactId: app.applicantContactId ?? null,
+    },
+    select: { id: true },
+  });
+  await logPartnerActivity(prisma, {
+    applicationId: input.applicationId,
+    actorUserId: input.actorUserId,
+    type: "MeetingScheduled",
+    metadata: { meetingId: meeting.id, scheduledAt: input.scheduledAt.toISOString() },
+  });
+  return { id: meeting.id, scheduledAt: input.scheduledAt };
+}
+
+export async function debriefPartnerMeeting(input: {
+  applicationId: string;
+  meetingId: string;
+  debrief?: string | null;
+  outcome?: PartnerMeetingOutcome | null;
+  actorUserId: string;
+}): Promise<void> {
+  const { applicationId, meetingId, debrief, outcome } = input;
+  const { count } = await prisma.partnerMeeting.updateMany({
+    where: { id: meetingId, applicationId },
+    data: {
+      ...(debrief !== undefined ? { debrief } : {}),
+      ...(outcome ? { outcome } : {}),
+    },
+  });
+  if (count === 0) throw new NotFoundError(`Partner meeting ${meetingId} not found`);
+  await logPartnerActivity(prisma, {
+    applicationId,
+    actorUserId: input.actorUserId,
+    type: "MeetingDebriefed",
+    metadata: { meetingId, ...(outcome ? { outcome } : {}) },
+  });
 }

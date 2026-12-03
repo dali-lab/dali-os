@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { prisma } from "~/lib/db";
-import { resolveFilingFolder } from "~/lib/drive-receivers.server";
+import { prisma } from "~/lib/db.server";
+import { resolveFilingFolder } from "~/drive/lib/drive-receivers.server";
 import { resolveReferenceOptions } from "~/forms/lib/reference-sources";
 import {
   createCycleApplicationForm,
@@ -11,7 +11,7 @@ import {
 
 const mockCreateForm = vi.hoisted(() => vi.fn());
 vi.mock("~/forms/lib/form-page.server", () => ({ createForm: mockCreateForm }));
-vi.mock("~/lib/db", () => ({
+vi.mock("~/lib/db.server", () => ({
   prisma: {
     form: { findFirst: vi.fn(), findUnique: vi.fn(), create: vi.fn(), update: vi.fn(), count: vi.fn() },
     page: { findFirst: vi.fn(), create: vi.fn(), update: vi.fn(), count: vi.fn() },
@@ -21,7 +21,7 @@ vi.mock("~/lib/db", () => ({
     cycleDomainForm: { create: vi.fn() },
   },
 }));
-vi.mock("~/lib/drive-receivers.server", () => ({
+vi.mock("~/drive/lib/drive-receivers.server", () => ({
   singletonSlot: (processType: string, folderType: string) => ({ processType, processId: "hiring", folderType }),
   resolveFilingFolder: vi.fn(async () => ({ folderId: "receiver-folder", viaReceiver: true })),
 }));

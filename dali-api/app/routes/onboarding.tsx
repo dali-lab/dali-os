@@ -1,6 +1,5 @@
-// Onboarding IS the "Welcome to DALI! 👋" profile form, rendered INLINE here —
-// no cross-URL redirect, so the embedded workspace tab's URL (/onboarding)
-// matches its content (avoids the tab-identity race that surfaced other pages).
+// Onboarding IS the profile form bound in Hiring → Onboarding, rendered INLINE here —
+// no cross-URL redirect.
 // Submitting the form writes the member's profile, stamps DALIMember.onboardedAt,
 // and clears the onboarding task (see submitMemberForm in public-form.ts).
 // Everything else happens in earlier provisioning (DALI email, Slack invite) or
@@ -11,13 +10,14 @@ import type { Route } from "./+types/onboarding";
 import { redirect, useLoaderData } from "react-router";
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { loadPublicForm } from "~/forms/lib/public-form";
 import {
   MemberFormFillView,
   MemberFormShell,
 } from "~/forms/components/MemberFormFillView";
-import { NEW_MEMBER_PROFILE_FORM_NAME } from "~/members/lib/profile-form-interpreter";
+import { getOnboardingFormBinding } from "~/members/lib/onboarding-form.server";
+import { needsMemberOnboarding } from "~/members/lib/member-onboarding";
 
 export const meta: Route.MetaFunction = () => [{ title: "Welcome · DALI OS" }];
 
@@ -29,38 +29,37 @@ export async function loader({ request }: Route.LoaderArgs) {
     where: { userId: auth.user.sub },
     select: {
       onboardedAt: true,
-      // Full-time staff skip the student onboarding flow.
-      user: { select: { adminMembership: { select: { isStaff: true } } } },
+      user: { select: { membershipStatus: true, adminMembership: { select: { isStaff: true } } } },
     },
   });
-  // Only un-onboarded members belong here. Non-members go to the portal;
-  // already-onboarded members and staff go home.
   if (!member) return redirect("/portal");
-  if (member.onboardedAt !== null || member.user.adminMembership?.isStaff === true)
-    return redirect("/");
+  const pending = needsMemberOnboarding({
+    onboardedAt: member.onboardedAt,
+    membershipStatus: member.user.membershipStatus,
+    isStaff: member.user.adminMembership?.isStaff === true,
+  });
+  if (!pending) return redirect("/");
 
   // Resolve the onboarding form's token, then load it the same way the fill
   // route does so we render an identical form inline (no redirect).
-  const profileForm = await prisma.form.findFirst({
-    where: { name: NEW_MEMBER_PROFILE_FORM_NAME, published: true },
-    orderBy: { createdAt: "desc" },
-    select: { publicToken: true },
-  });
+  const binding = await getOnboardingFormBinding();
+  const profileForm = binding?.published ? binding : null;
   const form = profileForm?.publicToken
     ? await loadPublicForm(profileForm.publicToken, auth.user.sub)
     : null;
 
   return {
+    userId: auth.user.sub,
     form: form ? { ...form, token: profileForm!.publicToken! } : null,
   };
 }
 
 export default function OnboardingPage({ loaderData }: Route.ComponentProps) {
-  const { form } = useLoaderData<typeof loader>();
+  const { form, userId } = useLoaderData<typeof loader>();
   return (
     <MemberFormShell>
       {form ? (
-        <MemberFormFillView data={form} />
+        <MemberFormFillView data={form} saveProgress progressUserId={userId} />
       ) : (
         <div className="py-10 text-center">
           <h1 className="font-heading text-xl font-bold text-foreground">

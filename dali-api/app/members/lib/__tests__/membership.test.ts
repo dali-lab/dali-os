@@ -1,10 +1,10 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
-vi.mock("~/lib/db");
-vi.mock("~/lib/handle", () => ({ assignHandleIfMissing: vi.fn().mockResolvedValue(undefined) }));
+vi.mock("~/lib/db.server");
+vi.mock("~/lib/handle.server", () => ({ assignHandleIfMissing: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("~/admin/lib/eligibility.server", () => ({ addOrUpdateEligibility: vi.fn() }));
 
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import {
   createOrPromoteMember,
   MemberInputError,
@@ -75,6 +75,7 @@ describe("createOrPromoteMember validation", () => {
 
 const EXISTING = {
   id: "existing",
+  email: "ada@example.com",
   daliEmail: null,
   dartmouthEmail: null,
   personalEmail: "ada@example.com",
@@ -147,6 +148,15 @@ describe("createOrPromoteMember identity backfill", () => {
     ).rejects.toThrow("An email is required.");
   });
 
+  it("allows a missing email only when the caller opts in and gives a netId", async () => {
+    const base = { firstName: "Ada", lastName: "Lovelace" };
+    await expect(
+      createOrPromoteMember(base, "actor", { allowMissingEmail: true }),
+    ).rejects.toThrow("An email is required.");
+    await createOrPromoteMember({ ...base, netId: "f001" }, "actor", { allowMissingEmail: true });
+    expect(mockPrisma.user.create.mock.calls[0][0].data).toMatchObject({ netId: "f001" });
+  });
+
   it.each([
     [{ daliEmail: "ada@gmail.com" }, "The DALI email must be an @dali.dartmouth.edu address."],
     [{ dartmouthEmail: "ada@dali.dartmouth.edu" }, "The Dartmouth email must be an @dartmouth.edu address."],
@@ -166,12 +176,13 @@ describe("createOrPromoteMember identity backfill", () => {
     expect(mockPrisma.user.create.mock.calls[0][0].data.dartmouthEmail).toBe("other@dartmouth.edu");
   });
 
-  it("matches each email against all three email columns and netId only against netId", async () => {
+  it("matches each email against every email column and netId only against netId", async () => {
     await createOrPromoteMember({ ...OK, netId: "F001ABC" }, "actor");
     expect(lookupWhere()).toEqual([
       { daliEmail: "ada@example.com" },
       { dartmouthEmail: "ada@example.com" },
       { personalEmail: "ada@example.com" },
+      { email: "ada@example.com" },
       { netId: "f001abc" },
     ]);
   });
@@ -221,6 +232,7 @@ describe("createOrPromoteMember identity backfill", () => {
       data: {
         netId: "f001abc",
         major: "Math",
+        majors: ["Math"],
         phoneNumber: "555",
         dietaryRestrictions: "none",
         birthday: new Date("2001-02-03T00:00:00.000Z"),
@@ -281,6 +293,7 @@ describe("createOrPromoteMember identity backfill", () => {
     expect(mockPrisma.user.create.mock.calls[0][0].data).toEqual({
       firstName: "Ada",
       lastName: "Lovelace",
+      email: "ada@dali.dartmouth.edu",
       personalEmail: "ada@example.com",
       daliEmail: "ada@dali.dartmouth.edu",
       netId: "f001",
@@ -291,5 +304,55 @@ describe("createOrPromoteMember identity backfill", () => {
       classYear: undefined,
       daliMember: { create: {} },
     });
+  });
+});
+
+describe("createOrPromoteMember login email", () => {
+  it("gives a new member a login email so their first sign-in finds this account", async () => {
+    await createOrPromoteMember(OK, "actor");
+    expect(mockPrisma.user.create.mock.calls[0][0].data.email).toBe("ada@example.com");
+  });
+
+  it("prefers the DALI address, then Dartmouth, then personal", async () => {
+    await createOrPromoteMember(
+      { ...OK, dartmouthEmail: "ada@dartmouth.edu", daliEmail: "ada@dali.dartmouth.edu" },
+      "actor",
+    );
+    expect(mockPrisma.user.create.mock.calls[0][0].data.email).toBe("ada@dali.dartmouth.edu");
+  });
+
+  it("leaves a netId-only member without a login email", async () => {
+    await createOrPromoteMember({ firstName: "Ada", lastName: "Lovelace", netId: "f001" }, "actor", {
+      allowMissingEmail: true,
+    });
+    expect(mockPrisma.user.create.mock.calls[0][0].data).not.toHaveProperty("email");
+  });
+
+  it("fills the login email on an existing user who has none", async () => {
+    mockLookup({ ...EXISTING, email: null, daliMember: { id: "m1" } });
+    await createOrPromoteMember(OK, "actor");
+    expect(mockPrisma.user.update).toHaveBeenCalledWith({
+      where: { id: "existing" },
+      data: { email: "ada@example.com" },
+    });
+  });
+
+  it("never overwrites an existing login email", async () => {
+    mockLookup({ ...EXISTING, email: "old@example.com", daliMember: { id: "m1" } });
+    await createOrPromoteMember(OK, "actor");
+    expect(mockPrisma.user.update).not.toHaveBeenCalled();
+  });
+
+  it("skips the login email when another account already signs in with it", async () => {
+    mockLookup({ ...EXISTING, email: null, daliMember: { id: "m1" } }, ["email"]);
+    await createOrPromoteMember(OK, "actor");
+    expect(mockPrisma.user.update).not.toHaveBeenCalled();
+  });
+
+  it("promotes a user who signed up with only a login email instead of duplicating them", async () => {
+    mockLookup({ ...EXISTING, personalEmail: null });
+    const out = await createOrPromoteMember(OK, "actor");
+    expect(out).toEqual({ id: "existing", created: false });
+    expect(mockPrisma.user.create).not.toHaveBeenCalled();
   });
 });

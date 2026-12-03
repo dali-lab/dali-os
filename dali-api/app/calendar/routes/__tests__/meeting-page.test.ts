@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
-vi.mock("~/lib/db");
+vi.mock("~/lib/db.server");
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
   redirectNonMemberToPortal: vi.fn(async () => null),
@@ -11,7 +11,7 @@ vi.mock("~/lib/roles", async (importOriginal) => ({
   getUserRoles: vi.fn(),
   isProjectMember: vi.fn(),
 }));
-vi.mock("~/lib/wallet-token", () => ({ walletTokensConfigured: () => false }));
+vi.mock("~/wallet/lib/wallet-token.server", () => ({ walletTokensConfigured: () => false }));
 vi.mock("~/lib/display-scan.server", () => ({
   getActiveDisplayScan: vi.fn(),
   startDisplayScan: vi.fn(),
@@ -19,7 +19,7 @@ vi.mock("~/lib/display-scan.server", () => ({
 }));
 vi.mock("qrcode", () => ({ default: { toString: vi.fn().mockResolvedValue("<svg/>") } }));
 
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { getUserRoles, isProjectMember } from "~/lib/roles";
 import { getActiveDisplayScan, startDisplayScan, stopDisplayScan } from "~/lib/display-scan.server";
@@ -67,7 +67,7 @@ function load(query = "") {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mockRoles.mockResolvedValue({ isCore: false, isLabMember: true });
+  mockRoles.mockResolvedValue({ isCore: false, isLabMemberOrAlum: true, isLabMember: true });
   mockIsProjectMember.mockResolvedValue(false);
   mockPrisma.scheduledMeeting.findUnique.mockResolvedValue(meeting());
   mockPrisma.meetingTimeProposal.findMany.mockResolvedValue([]);
@@ -185,7 +185,7 @@ describe("meeting page — adding a note after the fact", () => {
 
   it("offers it to Core", async () => {
     mockAuth.mockResolvedValue({ ok: true, user: { sub: "core-1", type: "member" } });
-    mockRoles.mockResolvedValue({ isCore: true, isLabMember: true });
+    mockRoles.mockResolvedValue({ isCore: true, isLabMemberOrAlum: true, isLabMember: true });
     expect((await load()).canAddNote).toBe(true);
   });
 
@@ -242,13 +242,13 @@ describe("meeting page — turning on self check-in later", () => {
 
   it("offers it to an organizer who may create self check-in events", async () => {
     mockAuth.mockResolvedValue({ ok: true, user: { sub: "organizer-1", type: "member" } });
-    mockRoles.mockResolvedValue({ isCore: false, isLabMember: true, canViewForms: true });
+    mockRoles.mockResolvedValue({ isCore: false, isLabMemberOrAlum: true, isLabMember: true, canViewForms: true });
     expect(((await load()) as unknown as { canEnableSelfCheckIn: boolean }).canEnableSelfCheckIn).toBe(true);
   });
 
   it("switches the mode and backfills the roster", async () => {
     mockAuth.mockResolvedValue({ ok: true, user: { sub: "organizer-1", type: "member" } });
-    mockRoles.mockResolvedValue({ isCore: false, isLabMember: true, canViewForms: true });
+    mockRoles.mockResolvedValue({ isCore: false, isLabMemberOrAlum: true, isLabMember: true, canViewForms: true });
     const res = await enable();
     expect(res.status).toBe(200);
     expect(mockPrisma.scheduledMeeting.update).toHaveBeenCalledWith({
@@ -267,14 +267,14 @@ describe("meeting page — turning on self check-in later", () => {
 
   it("refuses an organizer without the self check-in role", async () => {
     mockAuth.mockResolvedValue({ ok: true, user: { sub: "organizer-1", type: "member" } });
-    mockRoles.mockResolvedValue({ isCore: false, isLabMember: true, canViewForms: false });
+    mockRoles.mockResolvedValue({ isCore: false, isLabMemberOrAlum: true, isLabMember: true, canViewForms: false });
     expect((await enable()).status).toBe(403);
     expect(mockPrisma.scheduledMeeting.update).not.toHaveBeenCalled();
   });
 
   it("refuses a project member who isn't the organizer", async () => {
     mockAuth.mockResolvedValue({ ok: true, user: { sub: "member-1", type: "member" } });
-    mockRoles.mockResolvedValue({ isCore: false, isLabMember: true, canViewForms: true });
+    mockRoles.mockResolvedValue({ isCore: false, isLabMemberOrAlum: true, isLabMember: true, canViewForms: true });
     expect((await enable()).status).toBe(403);
   });
 });
@@ -367,5 +367,79 @@ describe("meeting page — attendance tracking from iPad", () => {
   it("passes through a refusal while another event has the iPads", async () => {
     vi.mocked(startDisplayScan).mockResolvedValue({ ok: false, error: "busy", status: 409 });
     expect((await toggle("start-ipad-scan")).status).toBe(409);
+  });
+});
+
+describe("meeting page — access gate", () => {
+  const status = async () => {
+    const err = await load().catch((e) => e);
+    return err instanceof Response ? err.status : "returned";
+  };
+
+  beforeEach(() => {
+    vi.mocked(getActiveDisplayScan).mockResolvedValue(null);
+  });
+
+  it("404s a missing meeting", async () => {
+    mockAuth.mockResolvedValue({ ok: true, user: { sub: "organizer-1", type: "member" } });
+    mockPrisma.scheduledMeeting.findUnique.mockResolvedValue(null);
+    expect(await status()).toBe(404);
+    expect(mockPrisma.meetingAttendance.findMany).not.toHaveBeenCalled();
+  });
+
+  it("404s a cancelled meeting", async () => {
+    mockAuth.mockResolvedValue({ ok: true, user: { sub: "organizer-1", type: "member" } });
+    mockPrisma.scheduledMeeting.findUnique.mockResolvedValue(meeting({ status: "Cancelled" }));
+    expect(await status()).toBe(404);
+  });
+
+  it("404s a lab member who is not invited, does not manage it, and it is not lab-wide", async () => {
+    mockAuth.mockResolvedValue({ ok: true, user: { sub: "stranger-1", type: "member" } });
+    expect(await status()).toBe(404);
+  });
+
+  it("opens a lab-wide meeting read-only to any lab member", async () => {
+    mockAuth.mockResolvedValue({ ok: true, user: { sub: "stranger-1", type: "member" } });
+    mockPrisma.scheduledMeeting.findUnique.mockResolvedValue(meeting({ scopeType: "None", projectId: null }));
+    const d = (await load()) as unknown as { canManage: boolean };
+    expect(d.canManage).toBe(false);
+  });
+
+  it("keeps an uninvited alum out of a lab-wide meeting", async () => {
+    mockAuth.mockResolvedValue({ ok: true, user: { sub: "stranger-1", type: "member" } });
+    mockRoles.mockResolvedValue({ isCore: false, isLabMemberOrAlum: true, isLabMember: false });
+    mockPrisma.scheduledMeeting.findUnique.mockResolvedValue(meeting({ scopeType: "None", projectId: null }));
+    await expect(load()).rejects.toMatchObject({ status: 404 });
+  });
+
+  it("lets a project member in and manage, checking membership with the request", async () => {
+    mockAuth.mockResolvedValue({ ok: true, user: { sub: "stranger-1", type: "member" } });
+    mockIsProjectMember.mockResolvedValue(true);
+    const d = (await load()) as unknown as { canManage: boolean };
+    expect(d.canManage).toBe(true);
+    expect(mockIsProjectMember).toHaveBeenCalledWith("stranger-1", "p1", expect.any(Request));
+    expect(mockPrisma.meetingTimeProposal.findMany).toHaveBeenCalled();
+  });
+
+  it("does not read proposals or the door-display scan for a plain invitee", async () => {
+    mockAuth.mockResolvedValue({ ok: true, user: { sub: "member-1", type: "member" } });
+    await load();
+    expect(mockPrisma.meetingTimeProposal.findMany).not.toHaveBeenCalled();
+    expect(getActiveDisplayScan).not.toHaveBeenCalled();
+  });
+
+  it("passes the request to getUserRoles", async () => {
+    mockAuth.mockResolvedValue({ ok: true, user: { sub: "member-1", type: "member" } });
+    await load();
+    expect(mockRoles).toHaveBeenCalledWith("member-1", expect.any(Request));
+  });
+
+  it("names whoever is recording right now", async () => {
+    mockAuth.mockResolvedValue({ ok: true, user: { sub: "member-1", type: "member" } });
+    mockPrisma.meetingRecording.findMany.mockResolvedValue([{ id: "rec1", userId: "u9", status: "Recording" }]);
+    mockPrisma.user.findUnique.mockResolvedValue({ firstName: "Ada", lastName: "Lovelace", daliEmail: null });
+    const d = (await load()) as unknown as { liveRecordingName: string | null; activeRecording: { id: string } | null };
+    expect(d.liveRecordingName).toBe("Ada Lovelace");
+    expect(d.activeRecording).toEqual({ id: "rec1", userId: "u9" });
   });
 });

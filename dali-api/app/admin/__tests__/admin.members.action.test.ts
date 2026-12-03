@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
-vi.mock("~/lib/db");
+vi.mock("~/lib/db.server");
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
   requireCore: vi.fn(),
@@ -16,14 +16,14 @@ vi.mock("~/lib/auth", () => ({
 }));
 vi.mock("~/lib/roles");
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
-vi.mock("~/lib/core-cycle", () => ({
+vi.mock("~/lib/core-cycle.server", () => ({
   // Tests treat the cycle as a single term ("term-1"); fan-out behavior is
   // exercised through the count of writes, not the cycle math.
   coreCycleTermIds: vi.fn().mockResolvedValue(["term-1"]),
   cycleSortKeyRange: vi.fn(),
 }));
 
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { logAuditEvent } from "~/lib/audit";
 import { requireAuth } from "~/lib/auth";
 import { isAdmin, isCore, currentTerm } from "~/lib/roles";

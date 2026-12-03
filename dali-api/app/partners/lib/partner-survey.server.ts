@@ -4,7 +4,7 @@
 // refuses destructive edits. `sendPartnerSurvey` is called by the
 // partner-survey-send job once a ProjectPartner's endedAt is set.
 
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { loadPublicForm, type PublicForm } from "~/forms/lib/public-form";
 import { getFrontendUrl } from "~/lib/app-env";
 import { sendPartnerSurveyEmail } from "./partner-emails.server";
@@ -115,6 +115,7 @@ export async function sendPartnerSurvey(params: {
     select: {
       id: true,
       partnerOrg: { select: { id: true, name: true, primaryContactId: true } },
+      projectId: true,
       project: { select: { name: true } },
     },
   });
@@ -123,8 +124,21 @@ export async function sendPartnerSurvey(params: {
   const contact = await resolveOrgContact(link.partnerOrg.id, link.partnerOrg.primaryContactId);
   if (!contact) return { ok: false, error: "This organization has no contact to email." };
 
+  const byOrg = await prisma.partnerApplication.findFirst({
+    where: { resultingProjectId: link.projectId, partnerOrgId: link.partnerOrg.id },
+    orderBy: { createdAt: "desc" },
+    select: { id: true },
+  });
+  const application =
+    byOrg ??
+    (await prisma.partnerApplication.findFirst({
+      where: { resultingProjectId: link.projectId },
+      orderBy: { createdAt: "desc" },
+      select: { id: true },
+    }));
+
   const surveyUrl = `${getFrontendUrl()}/partner/survey/${link.id}`;
-  await sendPartnerSurveyEmail(contact.email, contact.name, link.project.name, surveyUrl, link.id);
+  await sendPartnerSurveyEmail(contact.email, contact.name, link.project.name, surveyUrl, link.id, application ? { applicationId: application.id } : undefined);
 
   await prisma.projectPartner.update({
     where: { id: link.id },

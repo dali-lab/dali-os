@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
-vi.mock("~/lib/db");
+vi.mock("~/lib/db.server");
 
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { achievementsForMember } from "~/members/lib/achievements.server";
 
 const mockPrisma = prisma as unknown as Record<string, Record<string, ReturnType<typeof vi.fn>>>;
@@ -87,6 +87,14 @@ describe("domains", () => {
       { domainId: "design", level: "P1" },
     ]);
     mockPrisma.projectAssignment!.findMany.mockResolvedValue([assignment("t1", PAST)]);
+    expect(await earnedKeys()).toContain("multi-domain");
+  });
+
+  it("counts being hired into Core as a second domain", async () => {
+    mockPrisma.domainEligibility!.findMany.mockResolvedValue([
+      { domainId: "eng", level: "P3" },
+      { domainId: "domain_core_system", level: "P3" },
+    ]);
     expect(await earnedKeys()).toContain("multi-domain");
   });
 

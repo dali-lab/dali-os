@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from "react";
-import { useFetcher, useLoaderData, useRevalidator } from "react-router";
-import { ArrowUp, ImagePlus, Loader2, Plus } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Link, redirect, useFetcher, useLoaderData, useRevalidator } from "react-router";
+import { ArrowUp, Loader2 } from "lucide-react";
 import type { Route } from "./+types/community.gallery";
 import {
   firstPostAt,
@@ -10,31 +10,103 @@ import {
   searchGalleryPeople,
   parseFeedQuery,
   requireGalleryViewer,
+  type FeedTile,
   type GalleryTileData,
 } from "~/community/lib/gallery.server";
+import {
+  type AlbumCard,
+  type YearAgo,
+  loadAlbumHeader,
+  loadAlbumsGrid,
+  loadYearAgo,
+} from "~/community/lib/gallery-albums.server";
 import { GalleryMasonry } from "~/community/components/GalleryMasonry";
-import { GalleryNavRow } from "~/community/components/GalleryNavRow";
+import { AlbumCover } from "~/community/components/GalleryAlbumTile";
+import { GalleryAlbumHeader } from "~/community/components/GalleryAlbumHeader";
+import { GallerySlideshow } from "~/community/components/GallerySlideshow";
+import { GalleryNavRow, GalleryPostButton } from "~/community/components/GalleryNavRow";
 import { NewGalleryPostsDialog } from "~/community/components/NewGalleryPostsDialog";
-import { galleryByline, galleryFeedHref } from "~/community/lib/gallery";
+import {
+  GALLERY_FEED,
+  albumDateLabel,
+  galleryByline,
+  galleryFeedHref,
+  photoCount,
+  type FeedView,
+} from "~/community/lib/gallery";
+import { NoSearchMatches, SearchCount } from "~/community/components/GallerySearchResults";
+import { EmptyState } from "~/components/ui/EmptyState";
+import { isTextEmbedConfigured } from "~/lib/gallery-embed.server";
+import { useOsChrome } from "~/components/os-chrome";
 
 export const meta: Route.MetaFunction = () => [{ title: "Gallery · DALI OS" }];
 
 export const handle = {
-  breadcrumb: () => "Gallery",
+  breadcrumb: (data: unknown) => {
+    const album = (data as { album?: { title: string } | null } | undefined)?.album;
+    return album ? [{ label: "Gallery", to: GALLERY_FEED }, { label: album.title }] : "Gallery";
+  },
 };
 
 export async function loader({ request }: Route.LoaderArgs) {
   const viewer = await requireGalleryViewer(request);
-  const query = parseFeedQuery(new URL(request.url));
-  const firstPage = !query.cursor;
-  const [page, since, people, person] = await Promise.all([
-    loadGalleryPage(viewer, query),
+  const url = new URL(request.url);
+  const parsed = parseFeedQuery(url);
+  const view: FeedView = url.searchParams.get("view") === "albums" ? "albums" : "feed";
+  const firstPage = !parsed.cursor;
+
+  if (view === "albums") {
+    const grid = await loadAlbumsGrid(viewer, parsed.cursor);
+    return {
+      ...EMPTY_FEED,
+      query: parsed,
+      view,
+      albums: grid.albums,
+      albumsNextCursor: grid.nextCursor,
+      userId: viewer.id,
+    };
+  }
+
+  const album = parsed.album ? await loadAlbumHeader(viewer, parsed.album) : null;
+  if (parsed.album && !album) throw redirect(GALLERY_FEED);
+  const query = album ? { ...parsed, mine: false, by: null } : parsed;
+  const unfiltered = !query.mine && !query.by && !query.q && !album;
+
+  const [page, since, people, person, yearAgo] = await Promise.all([
+    loadGalleryPage(viewer, query, { fold: unfiltered }),
     firstPage ? firstPostAt(viewer) : null,
     firstPage && query.q ? searchGalleryPeople(viewer, query.q) : [],
     query.by ? loadGalleryPerson(viewer, query.by) : null,
+    firstPage && unfiltered ? loadYearAgo(viewer) : null,
   ]);
-  return { ...page, query, firstPostAt: since, people, person, userId: viewer.id };
+  return {
+    ...page,
+    query,
+    firstPostAt: since,
+    people,
+    person,
+    userId: viewer.id,
+    view,
+    album,
+    yearAgo,
+    contentSearch: isTextEmbedConfigured(),
+    albums: null,
+    albumsNextCursor: null,
+  };
 }
+
+const EMPTY_FEED = {
+  total: null as number | null,
+  contentSearch: false,
+  posts: [] as GalleryTileData[],
+  tiles: [] as FeedTile[],
+  nextCursor: null as string | null,
+  firstPostAt: null as string | null,
+  people: [] as Awaited<ReturnType<typeof searchGalleryPeople>>,
+  person: null as Awaited<ReturnType<typeof loadGalleryPerson>>,
+  album: null as Awaited<ReturnType<typeof loadAlbumHeader>>,
+  yearAgo: null as Awaited<ReturnType<typeof loadYearAgo>>,
+};
 
 export async function action({ request }: Route.ActionArgs) {
   return galleryAction(request, await requireGalleryViewer(request));
@@ -42,68 +114,88 @@ export async function action({ request }: Route.ActionArgs) {
 
 const NEW_POSTS_POLL_MS = 60_000;
 
+type MoreState = { tiles: FeedTile[]; albums: AlbumCard[]; nextCursor: string | null };
+
+const tileKey = (t: FeedTile) => (t.kind === "album" ? `album:${t.albumId}` : t.id);
+
 export default function CommunityGallery() {
   const data = useLoaderData<typeof loader>();
-  const { query } = data;
+  const { query, view, album } = data;
   const [composing, setComposing] = useState(false);
+  const [playing, setPlaying] = useState(false);
 
-  // Later pages append below the loader's first page; a new filter starts over.
-  const [more, setMore] = useState<{ posts: GalleryTileData[]; nextCursor: string | null }>({
-    posts: [],
-    nextCursor: data.nextCursor,
-  });
-  const queryKey = `${query.mine}|${query.by}|${query.q}`;
-  useEffect(() => setMore({ posts: [], nextCursor: data.nextCursor }), [queryKey]);
+  const firstCursor = view === "albums" ? data.albumsNextCursor : data.nextCursor;
+  const [more, setMore] = useState<MoreState>({ tiles: [], albums: [], nextCursor: firstCursor });
+  const queryKey = `${view}|${query.album}|${query.mine}|${query.by}|${query.q}`;
+  useEffect(() => setMore({ tiles: [], albums: [], nextCursor: firstCursor }), [queryKey]);
 
   const pager = useFetcher<typeof loader>();
   useEffect(() => {
     if (pager.state !== "idle" || !pager.data) return;
     const page = pager.data;
     setMore((m) => ({
-      posts: [...m.posts, ...page.posts.filter((p) => !m.posts.some((x) => x.id === p.id))],
-      nextCursor: page.nextCursor,
+      tiles: [...m.tiles, ...page.tiles.filter((t) => !m.tiles.some((x) => tileKey(x) === tileKey(t)))],
+      albums: [...m.albums, ...(page.albums ?? []).filter((a) => !m.albums.some((x) => x.id === a.id))],
+      nextCursor: page.view === "albums" ? page.albumsNextCursor : page.nextCursor,
     }));
   }, [pager.state, pager.data]);
 
-  // A revalidation can pull a later page's first posts up into page one.
-  const firstIds = new Set(data.posts.map((p) => p.id));
-  const posts = [...data.posts, ...more.posts.filter((p) => !firstIds.has(p.id))];
+  // A revalidation can pull a later page's first tiles up into page one.
+  const firstKeys = new Set(data.tiles.map(tileKey));
+  const tiles = [...data.tiles, ...more.tiles.filter((t) => !firstKeys.has(tileKey(t)))];
+  const photos = tiles.filter((t): t is GalleryTileData => t.kind === "post");
+  const albums = [...(data.albums ?? []), ...more.albums.filter((a) => !data.albums?.some((x) => x.id === a.id))];
   const loading = pager.state !== "idle";
+
+  const pageHref = () => galleryFeedHref({ mine: query.mine, by: query.by, q: query.q, album: query.album, view });
+  const loadMore = () => {
+    if (pager.state !== "idle" || !more.nextCursor) return;
+    const href = pageHref();
+    pager.load(`${href}${href.includes("?") ? "&" : "?"}cursor=${encodeURIComponent(more.nextCursor)}`);
+  };
 
   const sentinel = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     const el = sentinel.current;
     if (!el || !more.nextCursor) return;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry.isIntersecting || pager.state !== "idle") return;
-        const href = galleryFeedHref({ mine: query.mine, by: query.by, q: query.q });
-        pager.load(`${href}${href.includes("?") ? "&" : "?"}cursor=${encodeURIComponent(more.nextCursor!)}`);
-      },
-      { rootMargin: "800px" },
-    );
+    const observer = new IntersectionObserver(([entry]) => entry.isIntersecting && loadMore(), {
+      rootMargin: "800px",
+    });
     observer.observe(el);
     return () => observer.disconnect();
-  }, [more.nextCursor, pager, query.mine, query.by, query.q]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [more.nextCursor, pager.state, queryKey]);
 
-  const filtered = query.mine || query.by !== null || query.q !== "";
+  const filtered = query.mine || query.by !== null || query.q !== "" || album !== null;
   const { person } = data;
+  const chrome = useOsChrome();
+  const closeSlideshow = useCallback(() => setPlaying(false), []);
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="sr-only">Gallery</h1>
-      <NewPostsPill newestAt={data.posts[0]?.createdAt ?? null} enabled={!filtered} />
+      {album ? (
+        <GalleryAlbumHeader
+          album={album}
+          photos={photos.map((p) => ({ id: p.id, imageUrl: p.imageUrl, color: p.color, caption: p.caption }))}
+          onSlideshow={() => setPlaying(true)}
+        />
+      ) : (
+        <h1 className="sr-only">Gallery</h1>
+      )}
+      <NewPostsPill newestAt={data.tiles[0]?.feedAt ?? null} enabled={!filtered && view === "feed"} />
       <section className="flex flex-col gap-6">
         <div className="flex flex-col gap-4">
           <GalleryNavRow
             mine={query.mine}
+            albums={view === "albums" || album !== null}
+            postLabel={album ? "Add photos" : "Post"}
             person={person}
-            results={{ q: query.q, people: data.people, posts: data.posts }}
+            results={{ q: query.q, people: data.people, posts: photos }}
             onPost={() => setComposing(true)}
           />
           {person && (
             <p className="flex items-baseline gap-2">
-              <span className="text-[19px] font-bold text-foreground">
+              <span className={chrome.sectionTitle}>
                 {galleryByline(person.name, person.classYear)}
               </span>
               <span className="text-sm text-os-muted">
@@ -111,33 +203,129 @@ export default function CommunityGallery() {
               </span>
             </p>
           )}
+          {query.q && data.total !== null && tiles.length > 0 && <SearchCount total={data.total} />}
         </div>
 
-        {posts.length === 0 ? (
-          person ? (
-            <p className="py-16 text-center text-sm text-os-grey">
-              {query.q ? `No posts by ${person.name} match "${query.q}".` : `${person.name} hasn't posted yet.`}
-            </p>
+        {view === "albums" ? (
+          albums.length === 0 ? (
+            <EmptyState title="No albums yet" className="py-16">
+              Albums you add photos to show up here.
+            </EmptyState>
           ) : (
-            <EmptyFeed mine={query.mine} q={query.q} onPost={() => setComposing(true)} />
+            <AlbumsGrid albums={albums} />
           )
         ) : (
           <>
-            <GalleryMasonry posts={posts} hideBylines={person !== null} />
+            {data.yearAgo && <YearAgoStrip yearAgo={data.yearAgo} />}
+            {tiles.length === 0 ? (
+              person ? (
+                <EmptyState className="py-16">
+                  {query.q ? `No posts by ${person.name} match "${query.q}".` : `${person.name} hasn't posted yet.`}
+                </EmptyState>
+              ) : album ? (
+                <EmptyState className="py-16" actions={<GalleryPostButton onClick={() => setComposing(true)} label="Add photos" />}>
+                  {query.q ? `No photos in this album match "${query.q}".` : "No photos in this album yet."}
+                </EmptyState>
+              ) : (
+                <EmptyFeed mine={query.mine} q={query.q} contentSearch={data.contentSearch} onPost={() => setComposing(true)} />
+              )
+            ) : (
+              <GalleryMasonry posts={tiles} hideBylines={person !== null} hideAlbum={album !== null} />
+            )}
+          </>
+        )}
+        {(view === "albums" ? albums.length > 0 : tiles.length > 0) && (
+          <>
             <div ref={sentinel} aria-hidden />
             {loading && (
               <div className="flex justify-center py-6 text-os-grey">
                 <Loader2 className="h-5 w-5 animate-spin" aria-label="Loading more" />
               </div>
             )}
-            {!more.nextCursor && !filtered && (
+            {!more.nextCursor && !filtered && view === "feed" && (
               <FeedEnd firstPostAt={data.firstPostAt} onPost={() => setComposing(true)} />
             )}
           </>
         )}
       </section>
-      {composing && <NewGalleryPostsDialog userId={data.userId} onClose={() => setComposing(false)} />}
+      {composing && (
+        <NewGalleryPostsDialog
+          userId={data.userId}
+          album={album ? { id: album.id, title: album.title } : null}
+          onClose={() => setComposing(false)}
+        />
+      )}
+      {playing && album && (
+        <GallerySlideshow
+          title={album.title}
+          total={album.count}
+          photos={photos.map((p) => ({
+            id: p.id,
+            displayUrl: p.displayUrl ?? p.imageUrl,
+            caption: p.caption,
+            author: p.author,
+          }))}
+          hasMore={more.nextCursor !== null}
+          loadingMore={loading}
+          onNeedMore={loadMore}
+          onClose={closeSlideshow}
+        />
+      )}
     </div>
+  );
+}
+
+function AlbumsGrid({ albums }: { albums: AlbumCard[] }) {
+  return (
+    <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+      {albums.map((a, i) => (
+        <AlbumCover
+          key={a.id}
+          albumId={a.id}
+          title={a.title}
+          count={a.count}
+          imageUrl={a.imageUrl}
+          width={a.width}
+          height={a.height}
+          color={a.color}
+          subtitle={`${photoCount(a.count)} · ${albumDateLabel(a.date)}`}
+          firstRow={i < 4}
+        />
+      ))}
+    </div>
+  );
+}
+
+function YearAgoStrip({ yearAgo }: { yearAgo: YearAgo }) {
+  const href = galleryFeedHref({ album: yearAgo.albumId });
+  return (
+    <section aria-label={`This week in ${yearAgo.year}`} className="flex flex-col gap-3 border-b border-os-container pb-6">
+      <h2 className="flex flex-wrap items-baseline gap-x-3">
+        <span className="font-heading text-base font-semibold text-foreground">This week in {yearAgo.year}</span>
+        <span className="text-sm text-os-grey">
+          {yearAgo.title} · {photoCount(yearAgo.count)}
+        </span>
+      </h2>
+      <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+        {yearAgo.photos.map((p) => (
+          <Link
+            key={p.id}
+            to={href}
+            aria-label={`Open ${yearAgo.title}`}
+            className="block h-24 shrink-0 overflow-hidden rounded-os-item focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent"
+            style={{ aspectRatio: `${p.width} / ${p.height}`, backgroundColor: p.color }}
+          >
+            {p.imageUrl && <img src={p.imageUrl} alt="" loading="lazy" className="h-full w-full object-cover" />}
+          </Link>
+        ))}
+        <Link
+          to={href}
+          className="flex h-24 w-24 shrink-0 items-center justify-center rounded-os-item bg-os-container px-2 text-center text-sm font-semibold text-os-accent hover:bg-os-container-hi/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent"
+        >
+          Open album
+        </Link>
+      </div>
+    </section>
   );
 }
 
@@ -154,34 +342,32 @@ function FeedEnd({ firstPostAt, onPost }: { firstPostAt: string | null; onPost: 
         </span>
         <span className="h-px flex-1 bg-os-container" aria-hidden />
       </div>
-      <button type="button" onClick={onPost} className="os-btn-primary os-btn-tint">
-        <Plus className="h-[17px] w-[17px]" strokeWidth={3} aria-hidden />
-        Post
-      </button>
+      <GalleryPostButton onClick={onPost} />
     </div>
   );
 }
 
-function EmptyFeed({ mine, q, onPost }: { mine: boolean; q: string; onPost: () => void }) {
-  if (q) {
-    return <p className="py-16 text-center text-sm text-os-grey">No posts match "{q}".</p>;
-  }
+function EmptyFeed({
+  mine,
+  q,
+  contentSearch,
+  onPost,
+}: {
+  mine: boolean;
+  q: string;
+  contentSearch: boolean;
+  onPost: () => void;
+}) {
+  if (q) return <NoSearchMatches q={q} contentSearch={contentSearch} />;
   return (
-    <div className="flex flex-col items-center gap-3 py-20 text-center">
-      <span className="flex h-14 w-14 items-center justify-center rounded-full bg-os-container text-os-grey">
-        <ImagePlus className="h-6 w-6" aria-hidden />
-      </span>
-      <h2 className="text-lg font-semibold text-foreground">
-        {mine ? "You haven't posted yet" : "Nothing posted yet"}
-      </h2>
-      <p className="max-w-sm text-sm text-os-grey">
-        Share a photo from the lab. Members, staff, and alumni will see it.
-      </p>
-      <button type="button" onClick={onPost} className="os-btn-primary os-btn-tint mt-2">
-        <Plus className="h-[17px] w-[17px]" strokeWidth={3} aria-hidden />
-        {mine ? "Post a photo" : "Post the first one"}
-      </button>
-    </div>
+    <EmptyState
+      className="py-16"
+      actions={<GalleryPostButton onClick={onPost} label={mine ? "Post a photo" : "Post the first one"} />}
+    >
+      {mine
+        ? "You haven't posted yet. Share a photo from the lab."
+        : "Nothing posted yet. Share a photo from the lab. Members, staff, and alumni will see it."}
+    </EmptyState>
   );
 }
 
@@ -217,7 +403,7 @@ function NewPostsPill({ newestAt, enabled }: { newestAt: string | null; enabled:
             anchor.current?.scrollIntoView({ behavior: "smooth", block: "start" });
             revalidator.revalidate();
           }}
-          className="pointer-events-auto inline-flex h-9 animate-gallery-pill items-center gap-1.5 rounded-full bg-os-accent px-4 text-sm font-semibold text-os-bg shadow-lg"
+          className="os-btn-primary pointer-events-auto animate-gallery-pill shadow-[0_16px_40px_var(--color-os-shadow)]"
         >
           <ArrowUp className="h-4 w-4" aria-hidden />
           {count === 1 ? "1 new post" : `${count} new posts`}

@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
-vi.mock("~/lib/db");
+vi.mock("~/lib/db.server");
 vi.mock("~/lib/outbound.server", () => ({
   enqueueOutbound: vi.fn(),
   drainNow: vi.fn(),
@@ -11,11 +11,12 @@ vi.mock("~/lib/app-env", () => ({
   getFrontendUrl: vi.fn(() => "https://os.dali.dartmouth.edu"),
 }));
 
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { enqueueOutbound } from "~/lib/outbound.server";
 import { slackConfigured } from "~/slack/lib/slack-client";
 import { getAppEnv } from "~/lib/app-env";
 import { notify } from "~/lib/notify.server";
+import { EVENT_TYPES } from "~/lib/notification-events";
 
 const mockPrisma = prisma as unknown as Record<
   string,
@@ -42,6 +43,8 @@ function user(id: string, overrides: Record<string, unknown> = {}) {
     personalEmail: null,
     netId: null,
     slackUserId: null,
+    daliMember: { id: `m-${id}` },
+    partnerContact: null,
     ...overrides,
   };
 }
@@ -56,7 +59,7 @@ beforeEach(() => {
   // notification keeps the registry's own wording, which is what these assertions
   // describe.
   mockPrisma.emailTemplate.findMany.mockResolvedValue([]);
-  mockPrisma.notification.findFirst.mockResolvedValue(null); // no coalesce suppression by default
+  mockPrisma.notification.findMany.mockResolvedValue([]); // no coalesce suppression by default
   mockPrisma.notification.update.mockResolvedValue({}); // merge path awaits + .catch()es this
   mockPrisma.notification.createManyAndReturn.mockImplementation(
     ({ data }: { data: { recipientUserId: string }[] }) =>
@@ -110,6 +113,66 @@ describe("notify", () => {
     });
     // Every instant email carries its own off-switch path.
     expect(email.bodyHtml).toContain("https://os.dali.dartmouth.edu/settings/notifications");
+  });
+
+  it("emails portal students by the outside default and links their own settings page", async () => {
+    mockPrisma.user.findMany.mockResolvedValue([
+      user("u1"),
+      user("u2", { daliEmail: null, dartmouthEmail: "u2@dartmouth.edu", daliMember: null }),
+    ]);
+    const res = await notify({
+      eventType: "education.assignment",
+      message: { title: "New assignment" },
+      recipients: [{ userId: "u1" }, { userId: "u2" }],
+    });
+    expect(res).toEqual({ inApp: 2, emailed: 1, slackDmed: 0 });
+    expect(emailCalls()).toHaveLength(1);
+    expect(emailCalls()[0].target).toBe("u2@dartmouth.edu");
+    expect(emailCalls()[0].bodyHtml).toContain(
+      "https://os.dali.dartmouth.edu/portal/settings#notifications",
+    );
+    expect(emailCalls()[0].bodyText).toContain("/portal/settings#notifications");
+  });
+
+  it("points a partner's email footer at the partner settings page", async () => {
+    mockPrisma.user.findMany.mockResolvedValue([
+      user("p1", {
+        daliEmail: null,
+        personalEmail: "p1@example.com",
+        daliMember: null,
+        partnerContact: { id: "c1" },
+      }),
+    ]);
+    await notify({
+      eventType: "collab.comment_reply",
+      message: { title: "New reply" },
+      recipients: [{ userId: "p1" }],
+    });
+    expect(emailCalls()).toHaveLength(1);
+    expect(emailCalls()[0].bodyHtml).toContain(
+      "https://os.dali.dartmouth.edu/partner/settings#notifications",
+    );
+  });
+
+  it("lets an outside user's saved preference beat the outside default", async () => {
+    mockPrisma.user.findMany.mockResolvedValue([
+      user("u2", { daliEmail: null, dartmouthEmail: "u2@dartmouth.edu", daliMember: null }),
+    ]);
+    mockPrisma.notificationPreference.findMany.mockResolvedValue([
+      {
+        userId: "u2",
+        eventType: "education.assignment",
+        inApp: true,
+        slackDm: false,
+        digestFrequency: "Off",
+      },
+    ]);
+    const res = await notify({
+      eventType: "education.assignment",
+      message: { title: "New assignment" },
+      recipients: [{ userId: "u2" }],
+    });
+    expect(res).toEqual({ inApp: 1, emailed: 0, slackDmed: 0 });
   });
 
   it("honors explicit preference rows over defaults in a mixed fan-out", async () => {
@@ -254,6 +317,38 @@ describe("notify", () => {
     });
     expect(res.emailed).toBe(0);
     expect(emailCalls()).toHaveLength(0);
+  });
+
+  it("emails the address the member chose (User.email) before any work address", async () => {
+    mockPrisma.user.findMany.mockResolvedValue([
+      user("u1", { email: "ada@example.com", personalEmail: "old@example.com" }),
+    ]);
+    await notify({ eventType: "education.announcement", message: { title: "T" }, recipients: [{ userId: "u1" }] });
+    expect(emailCalls()[0].target).toBe("ada@example.com");
+  });
+
+  it("falls back to the old address chain when User.email is empty", async () => {
+    mockPrisma.user.findMany.mockResolvedValue([user("u1", { email: null })]);
+    await notify({ eventType: "education.announcement", message: { title: "T" }, recipients: [{ userId: "u1" }] });
+    expect(emailCalls()[0].target).toBe("u1@dali.dartmouth.edu");
+  });
+
+  it("selects User.email so the chosen address is available", async () => {
+    mockPrisma.user.findMany.mockResolvedValue([user("u1")]);
+    await notify({ eventType: "education.announcement", message: { title: "T" }, recipients: [{ userId: "u1" }] });
+    expect(mockPrisma.user.findMany.mock.calls[0][0].select).toMatchObject({ email: true });
+  });
+
+  it("ccDartmouth ignores User.email and keeps both work addresses", async () => {
+    mockPrisma.user.findMany.mockResolvedValue([
+      user("u1", { email: "ada@example.com", dartmouthEmail: "ada@dartmouth.edu" }),
+    ]);
+    await notify({
+      eventType: "education.announcement",
+      message: { title: "T", ccDartmouth: true },
+      recipients: [{ userId: "u1" }],
+    });
+    expect(emailCalls()[0].target).toBe("u1@dali.dartmouth.edu, ada@dartmouth.edu");
   });
 
   it("ccDartmouth: emails both the DALI and Dartmouth addresses in one message", async () => {
@@ -439,6 +534,61 @@ describe("notify", () => {
     // Body present → the duplicate title heading is suppressed.
     expect(html).not.toContain("Please sign</h1>");
   });
+
+  it("carries no greeting and no area label", async () => {
+    mockPrisma.user.findMany.mockResolvedValue([user("u1")]);
+    await notify({
+      eventType: "education.announcement",
+      message: { title: "Announcement", body: "Hello" },
+      recipients: [{ userId: "u1" }],
+    });
+    const { bodyHtml, bodyText } = emailCalls()[0];
+    expect(bodyHtml).not.toContain(`>${EVENT_TYPES["education.announcement"].area}</td>`);
+    expect(bodyHtml).not.toContain("Hi u1");
+    expect(bodyText).not.toContain("Hi u1");
+  });
+
+  it("plumbs details, quote and secondary link into the email, absolutizing the link", async () => {
+    mockPrisma.user.findMany.mockResolvedValue([user("u1")]);
+    await notify({
+      eventType: "education.announcement",
+      message: {
+        title: "Announcement",
+        details: [{ label: "When", value: "Mon 3pm" }],
+        quote: { text: "See you there", by: "Bo" },
+        secondaryLink: { href: "/rsvp/no", label: "Not going" },
+      },
+      recipients: [{ userId: "u1" }],
+    });
+    const { bodyHtml, bodyText } = emailCalls()[0];
+    expect(bodyHtml).toContain("Mon 3pm");
+    expect(bodyHtml).toContain("See you there");
+    expect(bodyHtml).toContain('href="https://os.dali.dartmouth.edu/rsvp/no"');
+    expect(bodyText).toContain("When: Mon 3pm");
+  });
+
+  it("lets a per-recipient block beat the message-wide one", async () => {
+    mockPrisma.user.findMany.mockResolvedValue([user("u1")]);
+    await notify({
+      eventType: "education.announcement",
+      message: { title: "Announcement", details: [{ label: "When", value: "Mon" }] },
+      recipients: [{ userId: "u1", details: [{ label: "When", value: "Tue" }] }],
+    });
+    const { bodyHtml } = emailCalls()[0];
+    expect(bodyHtml).toContain("Tue");
+    expect(bodyHtml).not.toContain("Mon");
+  });
+
+  it("renders no opt-in blocks when none are set", async () => {
+    mockPrisma.user.findMany.mockResolvedValue([user("u1")]);
+    await notify({
+      eventType: "education.announcement",
+      message: { title: "Announcement", body: "Hello" },
+      recipients: [{ userId: "u1" }],
+    });
+    expect(emailCalls()[0].bodyHtml).not.toContain('width="56"');
+    expect(emailCalls()[0].bodyHtml).not.toContain("#00adab");
+  });
 });
 
 describe("notify — coalescing / merge", () => {
@@ -447,7 +597,7 @@ describe("notify — coalescing / merge", () => {
   // it instead of writing a new row.
   it("merges into an existing row instead of writing a new one", async () => {
     mockPrisma.user.findMany.mockResolvedValue([user("u1")]);
-    mockPrisma.notification.findFirst.mockResolvedValue({ id: "existing-1", coalesceCount: 1 });
+    mockPrisma.notification.findMany.mockResolvedValue([{ id: "existing-1", recipientUserId: "u1", link: "/t/1", coalesceCount: 1 }]);
 
     const res = await notify({
       eventType: "task.comment",
@@ -473,7 +623,7 @@ describe("notify — coalescing / merge", () => {
 
   it("writes a fresh row when nothing recent exists (no suppression)", async () => {
     mockPrisma.user.findMany.mockResolvedValue([user("u1")]);
-    mockPrisma.notification.findFirst.mockResolvedValue(null);
+    mockPrisma.notification.findMany.mockResolvedValue([]);
 
     await notify({
       eventType: "task.comment",
@@ -485,9 +635,30 @@ describe("notify — coalescing / merge", () => {
     expect(mockPrisma.notification.createManyAndReturn).toHaveBeenCalledTimes(1);
   });
 
+  it("looks up recent rows once for many recipients and merges into the newest", async () => {
+    mockPrisma.user.findMany.mockResolvedValue([user("u1"), user("u2"), user("u3")]);
+    mockPrisma.notification.findMany.mockResolvedValue([
+      { id: "newest", recipientUserId: "u1", link: "/t/1", coalesceCount: 2 },
+      { id: "older", recipientUserId: "u1", link: "/t/1", coalesceCount: 7 },
+    ]);
+
+    await notify({
+      eventType: "task.comment",
+      message: { title: "New comment on: Task X", body: "again", link: "/t/1" },
+      recipients: [{ userId: "u1" }, { userId: "u2" }, { userId: "u3" }],
+    });
+
+    expect(mockPrisma.notification.findMany).toHaveBeenCalledTimes(1);
+    expect(mockPrisma.notification.findMany.mock.calls[0][0].orderBy).toEqual({ createdAt: "desc" });
+    expect(mockPrisma.notification.update).toHaveBeenCalledTimes(1);
+    expect(mockPrisma.notification.update.mock.calls[0][0].where).toEqual({ id: "newest" });
+    const created = mockPrisma.notification.createManyAndReturn.mock.calls[0][0].data;
+    expect(created.map((d: { recipientUserId: string }) => d.recipientUserId)).toEqual(["u2", "u3"]);
+  });
+
   it("reflects the running count in the merged body", async () => {
     mockPrisma.user.findMany.mockResolvedValue([user("u1")]);
-    mockPrisma.notification.findFirst.mockResolvedValue({ id: "existing-1", coalesceCount: 4 });
+    mockPrisma.notification.findMany.mockResolvedValue([{ id: "existing-1", recipientUserId: "u1", link: "/t/1", coalesceCount: 4 }]);
 
     await notify({
       eventType: "task.comment",
@@ -596,5 +767,71 @@ describe("notify — operator-editable copy", () => {
     expect(byUser.u1.title).toBe("You're on Course Scheduler");
     expect(byUser.u1.body).toBe("Design — P2, 26F.");
     expect(byUser.u2.body).toBe("Engineering — P1, 26F.");
+  });
+});
+
+describe("community.event_nearby opt-in", () => {
+  it("defaults off on every channel", () => {
+    expect(EVENT_TYPES["community.event_nearby"].defaults).toEqual({
+      inApp: false,
+      desktop: false,
+      slackDm: false,
+      email: "Off",
+    });
+  });
+
+  const send = (recipients: string[]) =>
+    notify({
+      eventType: "community.event_nearby",
+      message: { title: "Ada is hosting an event near you", dedupKey: "community.event_nearby:ev1" },
+      recipients: recipients.map((userId) => ({ userId })),
+    });
+
+  it("reaches nobody who has no preference row", async () => {
+    mockPrisma.user.findMany.mockResolvedValue([user("u1"), user("u2")]);
+    const result = await send(["u1", "u2"]);
+    expect(result).toEqual({ inApp: 0, emailed: 0, slackDmed: 0 });
+    expect(mockPrisma.notification.create).not.toHaveBeenCalled();
+    expect(mockPrisma.notification.createManyAndReturn).not.toHaveBeenCalled();
+    expect(mockEnqueue).not.toHaveBeenCalled();
+  });
+
+  it("reaches a member who turned it on, once", async () => {
+    mockPrisma.user.findMany.mockResolvedValue([user("u1"), user("u2")]);
+    mockPrisma.notificationPreference.findMany.mockResolvedValue([
+      { userId: "u1", eventType: "community.event_nearby", inApp: true, slackDm: false, digestFrequency: null },
+    ]);
+    const result = await send(["u1", "u2"]);
+    expect(result.inApp).toBe(1);
+    expect(mockPrisma.notification.createManyAndReturn).toHaveBeenCalledTimes(1);
+    const arg = mockPrisma.notification.createManyAndReturn.mock.calls[0][0];
+    expect(arg.skipDuplicates).toBe(true);
+    expect(arg.data).toHaveLength(1);
+    expect(arg.data[0]).toMatchObject({
+      recipientUserId: "u1",
+      dedupKey: "community.event_nearby:ev1",
+    });
+  });
+
+  it("sends one keyed batch for every recipient and skips outbound for deduped ones", async () => {
+    mockPrisma.user.findMany.mockResolvedValue([user("u1"), user("u2"), user("u3")]);
+    mockPrisma.notificationPreference.findMany.mockResolvedValue(
+      ["u1", "u2", "u3"].map((userId) => ({
+        userId,
+        eventType: "community.event_nearby",
+        inApp: true,
+        slackDm: false,
+        digestFrequency: null,
+      })),
+    );
+    mockPrisma.notification.createManyAndReturn.mockResolvedValue([
+      { id: "n1", recipientUserId: "u1" },
+      { id: "n3", recipientUserId: "u3" },
+    ]);
+    const result = await send(["u1", "u2", "u3"]);
+    expect(mockPrisma.notification.createManyAndReturn).toHaveBeenCalledTimes(1);
+    expect(result.inApp).toBe(2);
+    const enqueuedFor = mockEnqueue.mock.calls.map((c: unknown[]) => (c[0] as { recipientUserId?: string }).recipientUserId);
+    expect(enqueuedFor).not.toContain("u2");
   });
 });

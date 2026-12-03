@@ -4,31 +4,22 @@
 // app-enforced documents are notified proactively; hiring-cycle confidentiality
 // is caught by its own gate (its resolver enumerates no one here).
 
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { notify } from "~/lib/notify.server";
 import { type EmailAttachment } from "~/lib/gmail";
 import { getFrontendUrl } from "~/lib/app-env";
-import { renderDocumentPdf } from "~/lib/pdf/document-pdf.server";
+import { renderDocumentPdf, safeFilename } from "~/lib/pdf/document-pdf.server";
 import type { PMNode } from "~/collab/export-html";
 import type { DocBlock } from "~/collab/blocknote-server";
 import { AUDIENCE_RESOLVERS } from "./audiences";
 import { getSignedCopyBody } from "./state.server";
+import { menteesOf, mentorsOf } from "./mentorship.server";
 import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
 import { renderFramedEmail } from "~/email/lib/layout.server";
-// Was a byte-identical private copy here; app/lib/email.ts owns the one escaper.
 import { escapeHtml } from "~/lib/email";
+import { displayEmail } from "~/lib/display";
 
-function safeFilename(s: string): string {
-  return s.replace(/[^a-z0-9]+/gi, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "agreement";
-}
-
-// Emails the signer a "thank you for signing" receipt with a PDF copy of the
-// completed agreement attached. A signing receipt is transactional — always
-// wanted, and the PDF attachment needs the direct sendEmail path — so it sends
-// directly rather than through notify()/preferences. Best-effort by contract:
-// callers invoke it AFTER the signature is durably recorded and swallow errors,
-// so a mail hiccup never fails the sign. sendEmail itself skips on dev and
-// redirects to the test inbox on staging.
+// Transactional, so it skips notification preferences; it still goes through the outbox.
 export async function sendSignatureReceipt(args: {
   signerUserId: string;
   bindingId: string;
@@ -54,13 +45,7 @@ export async function sendSignatureReceipt(args: {
     },
   });
   if (!user) return;
-  // Same address chain as the notify() email path (netId fallback covers portal
-  // students who have no daliEmail).
-  const to =
-    user.daliEmail ??
-    user.dartmouthEmail ??
-    user.personalEmail ??
-    (user.netId ? `${user.netId}@dartmouth.edu` : null);
+  const to = displayEmail(user) || null;
   if (!to) return;
 
   // Render the frozen archival body to a PDF copy. If it fails, still send the
@@ -72,7 +57,7 @@ export async function sendSignatureReceipt(args: {
       args.frozenBody as PMNode | DocBlock[],
     );
     attachments = [
-      { filename: `${safeFilename(args.documentName)}.pdf`, mimeType: "application/pdf", content: pdf },
+      { filename: `${safeFilename(args.documentName, "agreement")}.pdf`, mimeType: "application/pdf", content: pdf },
     ];
   } catch (err) {
     console.error("[signing] receipt PDF render failed:", err);
@@ -99,7 +84,7 @@ export async function sendSignatureReceipt(args: {
       ].join("\n\n"),
     },
     // Transactional: a receipt for something you signed is not suppressible.
-    { footer: "transactional" },
+    { footer: "transactional", blocksSeed: "signing.receipt" },
   );
 
   const { id } = await enqueueOutbound({
@@ -206,18 +191,15 @@ export async function notifyCountersignRequest(
   if (!binding || !binding.termId) return;
   if (binding.document.gateScope !== "App" || !binding.document.requiresMenteeCountersign) return;
 
-  const [pairs, countersigned] = await Promise.all([
-    prisma.mentorshipPair.findMany({
-      where: { mentorUserId, termId: binding.termId },
-      select: { menteeUserId: true },
-    }),
+  const [pairedMentees, countersigned] = await Promise.all([
+    menteesOf(mentorUserId, binding.termId),
     prisma.signingSignature.findMany({
       where: { bindingId, roleKey: "mentee", versionId: binding.versionId },
       select: { signerUserId: true },
     }),
   ]);
   const done = new Set(countersigned.map((s) => s.signerUserId));
-  const menteeIds = [...new Set(pairs.map((p) => p.menteeUserId))].filter((id) => !done.has(id));
+  const menteeIds = pairedMentees.filter((id) => !done.has(id));
   if (menteeIds.length === 0) return;
 
   await notify({
@@ -285,11 +267,7 @@ export async function sendCoSignedReceipts(
   // than only the first mentee to countersign (one shared binding, so without
   // this the copy overlay + receipt dedup both collapse to the earliest signer).
   if (!binding.termId) return;
-  const pairs = await prisma.mentorshipPair.findMany({
-    where: { menteeUserId, termId: binding.termId },
-    select: { mentorUserId: true },
-  });
-  const mentorIds = [...new Set(pairs.map((p) => p.mentorUserId))];
+  const mentorIds = await mentorsOf(menteeUserId, binding.termId);
   if (mentorIds.length === 0) return;
   const signedMentors = await prisma.signingSignature.findMany({
     where: {

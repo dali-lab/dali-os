@@ -4,13 +4,15 @@
 // document has a published version in force for a context they're in the
 // audience of, and they haven't signed that version.
 
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { currentTerm } from "~/lib/roles";
-import { isUserActiveInTerm, resolveGroupMembers } from "~/lib/groups";
+import { isUserActiveInTerm, resolveGroupMembers } from "~/lib/groups.server";
 import { isNewMemberCohort } from "~/hiring/lib/new-member-cohort.server";
 import { bakeSigningBody } from "~/lib/signing-fields";
 import { isStaffedInTerm, isStaffedMentorInTerm } from "./staffing-audience.server";
 import { AUDIENCE_RESOLVERS } from "./audiences";
+import { menteesOf, mentorsOf } from "./mentorship.server";
+import type { SigningAudience } from "~/generated/prisma/enums";
 
 export interface SignerCohorts {
   isMember: boolean;
@@ -59,17 +61,18 @@ async function cohortsForTerm(
   userId: string,
   isMember: boolean,
   term: { id: string; sortKey: number },
+  isNewHire: Promise<boolean> = isNewMemberCohort(userId),
 ): Promise<SignerCohorts> {
-  const [isStaffedThisTerm, isNewHire, isMentor, isActiveThisTerm] = await Promise.all([
+  const [isStaffedThisTerm, newHire, isMentor, isActiveThisTerm] = await Promise.all([
     isStaffedInTerm(userId, term.id),
-    isNewMemberCohort(userId),
+    isNewHire,
     isStaffedMentorInTerm(userId, term.id),
     isUserActiveInTerm(userId, term.id),
   ]);
   return {
     isMember,
     isStaffedThisTerm,
-    isNewStaffed: isStaffedThisTerm && isNewHire,
+    isNewStaffed: isStaffedThisTerm && newHire,
     isMentor,
     isActiveThisTerm,
   };
@@ -101,6 +104,24 @@ export async function getSignerCohortsForBinding(
   });
   if (!term) return { ...NO_COHORTS, isMember };
   return cohortsForTerm(userId, isMember, term);
+}
+
+export async function isInMemberAudience(
+  userId: string,
+  binding: {
+    termId: string | null;
+    document: { audience: SigningAudience; audienceGroupId: string | null };
+  },
+): Promise<boolean> {
+  const { audience, audienceGroupId } = binding.document;
+  const [cohorts, groupMembers] = await Promise.all([
+    getSignerCohortsForBinding(userId, binding.termId),
+    audience === "Group" && audienceGroupId ? resolveGroupMembers(audienceGroupId) : Promise.resolve([]),
+  ]);
+  return AUDIENCE_RESOLVERS[audience].includes(cohorts, {
+    audienceGroupId,
+    userGroupIds: new Set(audienceGroupId && groupMembers.includes(userId) ? [audienceGroupId] : []),
+  });
 }
 
 export interface OutstandingBinding {
@@ -135,6 +156,9 @@ export async function listOutstandingBindings(
     where: {
       document: { archivedAt: null, gateScope: "App" },
       version: { publishedAt: { not: null } },
+      OR: current
+        ? [{ termId: null }, { term: { sortKey: { gte: current.sortKey } } }]
+        : [{ termId: null }],
     },
     select: {
       id: true,
@@ -169,26 +193,28 @@ export async function listOutstandingBindings(
         .map((b) => b.document.audienceGroupId as string),
     ),
   ];
-  const userGroupIds = new Set<string>();
-  for (const gid of fixedGroupIds) {
-    if ((await resolveGroupMembers(gid)).includes(userId)) userGroupIds.add(gid);
-  }
+  const userGroupIds = new Set<string>(
+    (
+      await Promise.all(
+        fixedGroupIds.map(async (gid) => ((await resolveGroupMembers(gid)).includes(userId) ? gid : null)),
+      )
+    ).filter((gid): gid is string => gid !== null),
+  );
 
   // Cohorts computed per relevant term: current-term cohorts for app-scoped
   // bindings, and one snapshot per distinct current-or-upcoming binding term.
-  const currentCohorts = current
-    ? await cohortsForTerm(userId, isMember, current)
-    : { ...NO_COHORTS, isMember };
-  const cohortsByTerm = new Map<string, SignerCohorts>();
+  const isNewHire = isNewMemberCohort(userId);
+  const terms = new Map<string, { id: string; sortKey: number }>();
   if (current) {
-    const upcomingTerms = new Map<string, { id: string; sortKey: number }>();
-    for (const b of bindings) {
-      if (b.term && b.term.sortKey >= current.sortKey) upcomingTerms.set(b.term.id, b.term);
-    }
-    for (const t of upcomingTerms.values()) {
-      cohortsByTerm.set(t.id, await cohortsForTerm(userId, isMember, t));
-    }
+    for (const b of bindings) if (b.term && b.term.sortKey >= current.sortKey) terms.set(b.term.id, b.term);
   }
+  const [currentCohorts, termCohorts] = await Promise.all([
+    current ? cohortsForTerm(userId, isMember, current, isNewHire) : { ...NO_COHORTS, isMember },
+    Promise.all(
+      [...terms.values()].map(async (t) => [t.id, await cohortsForTerm(userId, isMember, t, isNewHire)] as const),
+    ),
+  ]);
+  const cohortsByTerm = new Map<string, SignerCohorts>(termCohorts);
 
   const out: OutstandingBinding[] = [];
   for (const b of bindings) {
@@ -288,10 +314,6 @@ export async function listOutstandingBindings(
   return out;
 }
 
-export async function countOutstandingBindings(userId: string): Promise<number> {
-  return (await listOutstandingBindings(userId)).length;
-}
-
 export interface SignedDocument {
   signatureId: string;
   bindingId: string;
@@ -367,21 +389,12 @@ export async function getBindingStateForUser(
   return { status: signed ? "signed" : "unsigned" };
 }
 
-// The signed copy to render/download for `userId` in `roleKey`: their own
-// frozen snapshot with the COUNTERPART party's captured signature overlaid, so a
-// co-signed mentorship agreement shows BOTH signatures instead of a party's
-// snapshot (frozen at their own sign time, with the other line still blank). A
-// mentor's copy fills in a mentee's countersignature (paired via
-// MentorshipPair); a mentee's copy fills in their mentor's signature. The
-// counterpart field stays an unfilled placeholder until that party signs (a
-// pending countersignature). Returns null only when the binding is gone.
+// A party's own frozen snapshot with the counterpart's captured signature overlaid,
+// so a co-signed mentorship agreement shows both signatures.
 export async function getSignedCopyBody(
   bindingId: string,
   userId: string,
   roleKey: string,
-  // When set, overlay THIS specific counterpart's captured signature rather than
-  // the earliest. Lets a mentor with several mentees be sent one co-signed copy
-  // per mentee (each showing that mentee) instead of only the first to sign.
   counterpartUserId?: string,
 ): Promise<unknown | null> {
   const binding = await prisma.signingBinding.findUnique({
@@ -390,51 +403,72 @@ export async function getSignedCopyBody(
   });
   if (!binding) return null;
 
-  const mine = await prisma.signingSignature.findUnique({
-    where: { bindingId_signerUserId_roleKey: { bindingId, signerUserId: userId, roleKey } },
-    select: { frozenBody: true },
+  const mine = await prisma.signingSignature.findFirst({
+    where: { bindingId, signerUserId: userId, roleKey },
+    orderBy: { signedAt: "desc" },
+    select: { frozenBody: true, versionId: true },
   });
-  const base = mine?.frozenBody ?? binding.version.body;
+  return overlayCounterpart({
+    base: mine?.frozenBody ?? binding.version.body,
+    bindingId,
+    termId: binding.termId,
+    versionId: mine?.versionId ?? binding.versionId,
+    userId,
+    roleKey,
+    counterpartUserId,
+  });
+}
 
-  // Only the mentorship member/mentee pairing has a counterpart to overlay.
-  if (!binding.termId || (roleKey !== "member" && roleKey !== "mentee")) return base;
+export async function getSignedCopyBodyForSignature(sig: {
+  bindingId: string;
+  signerUserId: string;
+  roleKey: string;
+  versionId: string;
+  frozenBody: unknown;
+  binding: { termId: string | null };
+  version: { body: unknown };
+}): Promise<unknown> {
+  return overlayCounterpart({
+    base: sig.frozenBody ?? sig.version.body,
+    bindingId: sig.bindingId,
+    termId: sig.binding.termId,
+    versionId: sig.versionId,
+    userId: sig.signerUserId,
+    roleKey: sig.roleKey,
+  });
+}
+
+async function overlayCounterpart(opts: {
+  base: unknown;
+  bindingId: string;
+  termId: string | null;
+  versionId: string;
+  userId: string;
+  roleKey: string;
+  counterpartUserId?: string;
+}): Promise<unknown> {
+  const { base, bindingId, termId, versionId, userId, roleKey, counterpartUserId } = opts;
+  if (!termId || (roleKey !== "member" && roleKey !== "mentee")) return base;
 
   let counterpartIds =
-    roleKey === "member"
-      ? (
-          await prisma.mentorshipPair.findMany({
-            where: { mentorUserId: userId, termId: binding.termId },
-            select: { menteeUserId: true },
-          })
-        ).map((p) => p.menteeUserId)
-      : (
-          await prisma.mentorshipPair.findMany({
-            where: { menteeUserId: userId, termId: binding.termId },
-            select: { mentorUserId: true },
-          })
-        ).map((p) => p.mentorUserId);
-  // Narrow to the requested counterpart, dropping it if they aren't actually a
-  // pair — so a bad id can never overlay a stranger's signature.
+    roleKey === "member" ? await menteesOf(userId, termId) : await mentorsOf(userId, termId);
+  // A bad id must never overlay a stranger's signature.
   if (counterpartUserId) {
     counterpartIds = counterpartIds.includes(counterpartUserId) ? [counterpartUserId] : [];
   }
   if (counterpartIds.length === 0) return base;
 
-  // The counterpart's captured signature on the in-force version — earliest
-  // signer when the user has several (deterministic; single line to fill).
   const counterSig = await prisma.signingSignature.findFirst({
     where: {
       bindingId,
       roleKey: roleKey === "member" ? "mentee" : "member",
-      versionId: binding.versionId,
+      versionId,
       signerUserId: { in: counterpartIds },
     },
     orderBy: { signedAt: "asc" },
     select: { fieldValues: true },
   });
   if (!counterSig?.fieldValues || typeof counterSig.fieldValues !== "object") return base;
-  // The counterpart's fieldValues only carry their own role's field ids, so
-  // this fills the counterpart signature without touching the signer's fields.
   return bakeSigningBody(base, {
     fieldValues: counterSig.fieldValues as Record<string, unknown>,
   });
@@ -480,18 +514,15 @@ export async function menteeCountersignState(
   const current = await currentTerm(request);
   if (!current || b.term.sortKey < current.sortKey) return "not_owed";
 
-  const pairs = await prisma.mentorshipPair.findMany({
-    where: { menteeUserId: userId, termId: b.termId },
-    select: { mentorUserId: true },
-  });
-  if (pairs.length === 0) return "not_owed";
+  const mentorIds = await mentorsOf(userId, b.termId);
+  if (mentorIds.length === 0) return "not_owed";
 
   const mentorSigned = await prisma.signingSignature.findFirst({
     where: {
       bindingId,
       roleKey: "member",
       versionId: b.versionId,
-      signerUserId: { in: pairs.map((p) => p.mentorUserId) },
+      signerUserId: { in: mentorIds },
     },
     select: { id: true },
   });

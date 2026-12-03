@@ -1,9 +1,9 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 // `~/routes/login` transitively imports `~/lib/auth`, which now reaches into
-// `~/lib/oauth` for the silent-refresh path; `oauth` imports the real Prisma
-// client. Mocking `~/lib/db` keeps these tests Prisma-free.
-vi.mock("~/lib/db");
+// `~/lib/oauth.server` for the silent-refresh path; `oauth` imports the real Prisma
+// client. Mocking `~/lib/db.server` keeps these tests Prisma-free.
+vi.mock("~/lib/db.server");
 
 // The loader routes by membership, so it calls requireAuth + prisma directly.
 // Mock requireAuth so each test can drive the authenticated user without
@@ -21,9 +21,15 @@ vi.mock("~/lib/betterauth.server", () => ({
   },
 }));
 
+const mockAlumniLandingFor = vi.hoisted(() => vi.fn());
+vi.mock("~/alumni/lib/alumni-onboarding.server", () => ({ alumniLandingFor: mockAlumniLandingFor }));
+
+const mockRedirectRestoringAdmin = vi.hoisted(() => vi.fn());
+vi.mock("~/lib/impersonation-restore.server", () => ({ redirectRestoringAdmin: mockRedirectRestoringAdmin }));
+
 import { _resetForTests } from "~/lib/rate-limit";
 import { requireAuth } from "~/lib/auth";
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { action, loader } from "~/routes/login";
 
 const mockRequireAuth = vi.mocked(requireAuth);
@@ -57,8 +63,9 @@ function makeFlagOnRequest(ip: string, body: Record<string, string>) {
 beforeEach(() => {
   _resetForTests();
   vi.clearAllMocks();
+  mockAlumniLandingFor.mockImplementation(async (_id: string, path: string) => path);
   mockSendVerificationOTP.mockResolvedValue({ success: true });
-  mockSignInEmailOTP.mockResolvedValue({ headers: new Headers() });
+  mockSignInEmailOTP.mockResolvedValue({ headers: new Headers(), response: { user: { id: "u1" } } });
 });
 
 describe("POST /login legacy providers", () => {
@@ -75,13 +82,31 @@ describe("POST /login legacy providers", () => {
 });
 
 describe("GET /login loader routing", () => {
+  beforeEach(() => {
+    mockRedirectRestoringAdmin.mockResolvedValue(null);
+  });
+
   it("renders the login page for an unauthenticated visitor", async () => {
     mockRequireAuth.mockResolvedValue({ ok: false } as any);
     const result = await loader({ request: loaderRequest() } as any);
-    // Signed out, so the v2 auth dress can only follow the flag's everyone
-    // switch — off here, since the test DB has no flag rows.
-    expect(result).toEqual({ authV2: false });
+    expect(result).toBeNull();
     expect(mockMemberFind).not.toHaveBeenCalled();
+  });
+
+  it("restores an admin whose impersonation lapsed and returns them to next", async () => {
+    mockRequireAuth.mockResolvedValue({ ok: false } as any);
+    const restored = new Response(null, { status: 302, headers: { Location: "/projects" } });
+    mockRedirectRestoringAdmin.mockResolvedValue(restored);
+    const request = new Request("http://localhost/login?next=%2Fprojects");
+    expect(await loader({ request } as any)).toBe(restored);
+    expect(mockRedirectRestoringAdmin).toHaveBeenCalledWith(request, "/projects");
+  });
+
+  it("restores to home when next is unsafe", async () => {
+    mockRequireAuth.mockResolvedValue({ ok: false } as any);
+    const request = new Request("http://localhost/login?next=%2F%2Fevil.example");
+    await loader({ request } as any);
+    expect(mockRedirectRestoringAdmin).toHaveBeenCalledWith(request, "/");
   });
 
   it("sends a non-member (applicant) to the portal", async () => {
@@ -98,7 +123,7 @@ describe("GET /login loader routing", () => {
     authedAs("member-unprovisioned");
     mockMemberFind.mockResolvedValue({
       onboardedAt: null,
-      user: { adminMembership: null },
+      user: { membershipStatus: "Active", adminMembership: null },
     } as any);
     const res = (await loader({ request: loaderRequest() } as any)) as Response;
     expect(res.status).toBe(302);
@@ -109,7 +134,7 @@ describe("GET /login loader routing", () => {
     authedAs("member-done");
     mockMemberFind.mockResolvedValue({
       onboardedAt: new Date(),
-      user: { adminMembership: null },
+      user: { membershipStatus: "Active", adminMembership: null },
     } as any);
     const res = (await loader({ request: loaderRequest() } as any)) as Response;
     expect(res.status).toBe(302);
@@ -120,7 +145,7 @@ describe("GET /login loader routing", () => {
     authedAs("member-staff");
     mockMemberFind.mockResolvedValue({
       onboardedAt: null,
-      user: { adminMembership: { isStaff: true } },
+      user: { membershipStatus: "Active", adminMembership: { isStaff: true } },
     } as any);
     const res = (await loader({ request: loaderRequest() } as any)) as Response;
     expect(res.status).toBe(302);
@@ -131,7 +156,7 @@ describe("GET /login loader routing", () => {
     authedAs("member-done");
     mockMemberFind.mockResolvedValue({
       onboardedAt: new Date(),
-      user: { adminMembership: null },
+      user: { membershipStatus: "Active", adminMembership: null },
     } as any);
     const res = (await loader({
       request: new Request(
@@ -146,7 +171,7 @@ describe("GET /login loader routing", () => {
     authedAs("member-done");
     mockMemberFind.mockResolvedValue({
       onboardedAt: new Date(),
-      user: { adminMembership: null },
+      user: { membershipStatus: "Active", adminMembership: null },
     } as any);
     const res = (await loader({
       request: new Request("http://localhost/login?next=//evil.com"),
@@ -159,7 +184,7 @@ describe("GET /login loader routing", () => {
     authedAs("member-unprovisioned");
     mockMemberFind.mockResolvedValue({
       onboardedAt: null,
-      user: { adminMembership: null },
+      user: { membershipStatus: "Active", adminMembership: null },
     } as any);
     const res = (await loader({
       request: new Request(
@@ -174,7 +199,7 @@ describe("GET /login loader routing", () => {
     authedAs("member-staff");
     mockMemberFind.mockResolvedValue({
       onboardedAt: null,
-      user: { adminMembership: { isStaff: true } },
+      user: { membershipStatus: "Active", adminMembership: { isStaff: true } },
     } as any);
     const res = (await loader({
       request: new Request(
@@ -183,6 +208,68 @@ describe("GET /login loader routing", () => {
     } as any)) as Response;
     expect(res.status).toBe(302);
     expect(res.headers.get("Location")).toBe("/calendar/check-in/m1");
+  });
+
+  it("sends a signed-in partner to a /partner next, and to /partner otherwise", async () => {
+    authedAs("partner-1");
+    mockMemberFind.mockResolvedValue(null);
+    vi.mocked(prisma.partnerContact.findUnique).mockResolvedValue({ id: "pc1" } as any);
+    const landing = async (url: string) =>
+      ((await loader({ request: new Request(url) } as any)) as Response).headers.get("Location");
+    expect(await landing("http://localhost/login?next=%2Fpartner%2Fapply")).toBe("/partner/apply");
+    expect(await landing("http://localhost/login?next=%2Fcalendar")).toBe("/partner");
+    expect(await landing("http://localhost/login")).toBe("/partner");
+  });
+});
+
+describe("alumni landing", () => {
+  const ONBOARDING = "/alumni/onboarding?next=%2Fprojects";
+
+  it("lands a signed-in member on what the landing check returns", async () => {
+    authedAs("alum-1");
+    mockMemberFind.mockResolvedValue({ onboardedAt: new Date(), user: { membershipStatus: "Active", adminMembership: null } } as any);
+    mockAlumniLandingFor.mockResolvedValue(ONBOARDING);
+    const request = new Request("http://localhost/login?next=%2Fprojects");
+    const res = (await loader({ request } as any)) as Response;
+    expect(res.headers.get("Location")).toBe(ONBOARDING);
+    expect(mockAlumniLandingFor).toHaveBeenCalledWith("alum-1", "/projects", request);
+  });
+
+  it("lands an alum who never finished the member onboarding on the alumni flow, not /onboarding", async () => {
+    authedAs("alum-1");
+    mockMemberFind.mockResolvedValue({ onboardedAt: null, user: { membershipStatus: "Alumni", adminMembership: null } } as any);
+    mockAlumniLandingFor.mockResolvedValue(ONBOARDING);
+    const request = new Request("http://localhost/login?next=%2Fprojects");
+    const res = (await loader({ request } as any)) as Response;
+    expect(res.headers.get("Location")).toBe(ONBOARDING);
+  });
+
+  it("does not run the landing check for applicants or partners", async () => {
+    authedAs("applicant-1");
+    mockMemberFind.mockResolvedValue(null);
+    await loader({ request: loaderRequest() } as any);
+    expect(mockAlumniLandingFor).not.toHaveBeenCalled();
+  });
+
+  it("sends a verified email code through the landing check before the passkey offer", async () => {
+    mockAlumniLandingFor.mockResolvedValue(ONBOARDING);
+    const request = makeFlagOnRequest("8.8.8.8", {
+      provider: "verify-code",
+      identifier: "ada@example.edu",
+      otp: "123456",
+      next: "/projects",
+    });
+    const res = (await action({ request } as any)) as Response;
+    expect(mockAlumniLandingFor).toHaveBeenCalledWith("u1", "/projects", request);
+    expect(res.headers.get("Location")).toBe(`/welcome?step=passkey&next=${encodeURIComponent(ONBOARDING)}`);
+  });
+
+  it("does not run the landing check when the code is wrong", async () => {
+    mockSignInEmailOTP.mockRejectedValue({ status: "BAD_REQUEST" });
+    await action({
+      request: makeFlagOnRequest("8.8.8.9", { provider: "verify-code", identifier: "ada@example.edu", otp: "000000" }),
+    } as any);
+    expect(mockAlumniLandingFor).not.toHaveBeenCalled();
   });
 });
 
@@ -278,7 +365,7 @@ describe("POST /login email-code", () => {
 describe("POST /login verify-code", () => {
   it("verifies the OTP, forwards the session cookie, and routes through the passkey offer", async () => {
     const baHeaders = new Headers({ "Set-Cookie": "dali.session_token=abc; Path=/" });
-    mockSignInEmailOTP.mockResolvedValue({ headers: baHeaders });
+    mockSignInEmailOTP.mockResolvedValue({ headers: baHeaders, response: { user: { id: "u1" } } });
     const res = (await action({
       request: makeFlagOnRequest("1.2.3.4", {
         provider: "verify-code",

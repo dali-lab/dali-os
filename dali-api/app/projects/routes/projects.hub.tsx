@@ -9,21 +9,25 @@ import {
   useNavigate,
   useSearchParams,
 } from "react-router";
+import { useSearchParamState } from "~/hooks/useSearchParamState";
 import { Select } from "~/components/ui/floating";
 import type { Route } from "./+types/projects.hub";
 import { requireAuth, redirectNonMemberToPortal } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
-import { getUserRoles } from "~/lib/roles";
+import { currentTerm, getUserRoles } from "~/lib/roles";
+import { termFilterOrder } from "~/lib/terms.shared";
 import {
   captureProjectTemplate,
   instantiateProjectTemplate,
 } from "~/lib/project-templates.server";
-import { requestOpenTabIfEmbedded } from "~/components/workspace-link";
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
+import { CoverThumb } from "~/components/cover/CoverThumb";
+import { parseCover } from "~/components/cover/CoverPattern";
+import { resolveProjectCover } from "~/projects/lib/project-cover.server";
 import { resolvePhotoUrl } from "~/lib/photo";
 import { timed } from "~/lib/server-timing";
 import { githubTeamSlug } from "~/lib/github-slug";
-import { ensureProjectGroup } from "~/lib/groups";
+import { ensureProjectGroup } from "~/lib/groups.server";
 import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import {
   listProvisionTargets,
@@ -35,12 +39,14 @@ import { NewProjectInfraFields } from "~/projects/components/NewProjectInfraFiel
 import { ViewToggle, useViewPreference } from "~/components/ViewToggle";
 import { buttonClasses } from "~/components/ui/Button";
 import { ProjectCoverImage } from "~/projects/components/ProjectCoverImage";
+import { OsProjectCard, OsStatusTag, PublicPill } from "~/projects/components/OsProjectCard";
 import { ProjectIcon } from "~/components/ProjectIcon";
 import { ProjectIconPicker } from "~/projects/components/ProjectIconPicker";
 import { CalendarRange, CircleDot, Globe, Handshake, Plus } from "lucide-react";
 import { Modal, ModalFooter, ModalHeader } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
+import { Pill } from "~/components/ui/Pill";
 import { SearchInput } from "~/components/ui/SearchInput";
 import {
   ColumnFilters,
@@ -66,16 +72,30 @@ type ProjectStatus = "Active" | "Paused" | "Archived";
 // up" is the website column's value for a project with no showcase row at all:
 // "which projects has nobody written up yet" is the question that column gets
 // asked most.
-const FILTER_COLUMNS: FilterColumn[] = [
-  { key: "status", label: "Status", icon: CircleDot },
-  // A project matches a term when it's anywhere in the ProjectTerm set — a
-  // project may span several terms. Status is deliberately a separate column:
-  // most of the lab's history is Archived, so folding it into Term made past
-  // terms read as empty.
-  { key: "term", label: "Term", icon: CalendarRange },
-  { key: "website", label: "Website", icon: Globe },
-  { key: "partner", label: "Partner", icon: Handshake },
-];
+function filterColumns(
+  terms: readonly { code: string }[],
+  currentTermCode: string | null,
+): FilterColumn[] {
+  return [
+    { key: "status", label: "Status", icon: CircleDot },
+    // A project matches a term when it's anywhere in the ProjectTerm set — a
+    // project may span several terms. Status is deliberately a separate column:
+    // most of the lab's history is Archived, so folding it into Term made past
+    // terms read as empty.
+    {
+      key: "term",
+      label: "Term",
+      icon: CalendarRange,
+      order: termFilterOrder(
+        terms.map((t) => ({ id: t.code, code: t.code, isCurrent: t.code === currentTermCode })),
+        { includeAll: false },
+      ).map((o) => o.value),
+      optionLabel: (code) => (code === currentTermCode ? `${code} (current)` : code),
+    },
+    { key: "website", label: "Website", icon: Globe },
+    { key: "partner", label: "Partner", icon: Handshake },
+  ];
+}
 
 const NO_SHOWCASE_LABEL = "Not written up";
 
@@ -129,11 +149,14 @@ export async function loader({ request }: Route.LoaderArgs) {
 
   // The create modal's "Start term" picker. Term *filtering* happens client-side
   // in the advanced filter bar, off each row's term set.
-  const terms = await timed(request, 'hub.terms', () =>
-    prisma.term.findMany({
-      orderBy: { sortKey: "desc" },
-      select: { id: true, code: true },
-    }));
+  const [terms, current] = await timed(request, 'hub.terms', () =>
+    Promise.all([
+      prisma.term.findMany({
+        orderBy: { sortKey: "desc" },
+        select: { id: true, code: true },
+      }),
+      currentTerm(request),
+    ]));
 
   const projects = await timed(request, 'hub.projects', () => prisma.project.findMany({
     orderBy: [{ status: "asc" }, { name: "asc" }],
@@ -166,7 +189,7 @@ export async function loader({ request }: Route.LoaderArgs) {
         firstTermCode: p.projectTerms[0]?.term.code ?? null,
         termCodes: p.projectTerms.map((pt) => pt.term.code),
         // Uploaded images are stored as S3 keys; presign for display.
-        imageUrl: await resolvePhotoUrl(p.imageUrl),
+        imageUrl: await resolveProjectCover(p.imageUrl),
         partners: await Promise.all(
           p.partners.map(async (pp) => ({
             name: pp.partnerOrg.name,
@@ -178,8 +201,6 @@ export async function loader({ request }: Route.LoaderArgs) {
     }),
   );
 
-  // getUserRoles(sub, request) resolves isCore and canViewStaffing in one cached
-  // round-trip — no second hit even though canViewStaffing delegates to isCore.
   const [roles, partnerOrgs] =
     await timed(request, 'hub.meta', () => Promise.all([
       getUserRoles(auth.user.sub, request),
@@ -209,6 +230,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   return {
     rows,
     terms,
+    currentTermCode: current?.code ?? null,
     partnerOrgs,
     canEdit,
     canStaff,
@@ -341,6 +363,7 @@ export default function ProjectsListPage() {
   const {
     rows,
     terms,
+    currentTermCode,
     partnerOrgs,
     canEdit,
     canStaff,
@@ -358,7 +381,7 @@ export default function ProjectsListPage() {
     setNewIconEmoji(null);
     setCreating(true);
   };
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useSearchParamState("q", { debounceMs: 300 });
   const [view, setView] = useViewPreference("dali:view:projects", "list");
 
   // An old ?public= link (from the Drive templates gallery era of this filter)
@@ -369,9 +392,11 @@ export default function ProjectsListPage() {
     publicParam === SHOWCASE_FILTER_NONE
       ? NO_SHOWCASE_LABEL
       : (SHOWCASE_LABELS[publicParam as ShowcaseStatusValue] ?? null);
-  const initialFilters: ColumnFilter[] = linkedWebsite
-    ? [{ columnKey: "website", values: [linkedWebsite] }]
-    : [];
+  const initialFilters: ColumnFilter[] = [
+    ...(currentTermCode ? [{ columnKey: "term", values: [currentTermCode] }] : []),
+    ...(linkedWebsite ? [{ columnKey: "website", values: [linkedWebsite] }] : []),
+  ];
+  const columns = useMemo(() => filterColumns(terms, currentTermCode), [terms, currentTermCode]);
 
   const filterRows = useMemo(
     () =>
@@ -387,7 +412,7 @@ export default function ProjectsListPage() {
     [rows],
   );
 
-  const columnFilters = useColumnFilters(FILTER_COLUMNS, initialFilters);
+  const columnFilters = useColumnFilters(columns, initialFilters, { inUrl: true });
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -547,7 +572,7 @@ export default function ProjectsListPage() {
         />
         <div className="min-w-[220px] flex-1">
           <ColumnFilters
-            columns={FILTER_COLUMNS}
+            columns={columns}
             rows={filterRows}
             filters={columnFilters.filters}
             onChange={columnFilters.setFilters}
@@ -587,7 +612,7 @@ function ProjectsTable({ rows }: { rows: ProjectRow[] }) {
   const navigate = useNavigate();
   const open = (p: ProjectRow) => {
     const url = `/projects/${p.id}`;
-    if (!requestOpenTabIfEmbedded(url, p.name)) navigate(url);
+    navigate(url);
   };
   return (
     <div className="overflow-x-auto">
@@ -648,7 +673,7 @@ function ProjectsCards({ rows, onNew }: { rows: ProjectRow[]; onNew?: () => void
   return (
     // auto-fill rather than fixed columns: the design's cards hold their
     // 280px minimum and the row simply fits fewer of them as the pane
-    // narrows, which is what a split-screen workspace tab needs. No width
+    // narrows beside an open side panel. No width
     // cap on the grid — one left the cards short of the pane's right edge on
     // a wide window, with the filter row above still running full width.
     <div className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-6">
@@ -667,95 +692,6 @@ function ProjectsCards({ rows, onNew }: { rows: ProjectRow[]; onNew?: () => void
       )}
     </div>
   );
-}
-
-/* The design's project card: cover-led, with the status riding the image and
-   the term and partner reduced to one line each. Same fields as ProjectCard —
-   status, publication state, term, partners — so nothing the list view can tell
-   you is missing here; only the emphasis changes. */
-function OsProjectCard({ project }: { project: ProjectRow }) {
-  const [first, ...restPartners] = project.partners;
-  return (
-    // Hover: lift and shadow move together so the card reads as rising rather
-    // than sliding, and the cover scales on a slower curve than the frame so
-    // the two don't land on the same beat. Hover-in is quicker (200ms) than
-    // the settle back out (300ms), which is what keeps it from feeling stepped.
-    <Link
-      to={`/projects/${project.id}`}
-      className="group flex flex-col overflow-hidden rounded-os-card bg-os-card transition-[background-color,transform,box-shadow] duration-300 ease-[cubic-bezier(0.2,0.8,0.3,1)] hover:bg-os-card-hover hover:shadow-[0_12px_28px_-10px_var(--color-os-shadow)] hover:duration-200 motion-safe:hover:-translate-y-1"
-    >
-      <div className="relative overflow-hidden">
-        <ProjectCoverImage
-          name={project.name}
-          imageUrl={project.imageUrl}
-          className="h-[183px] w-full object-cover transition-transform duration-500 ease-out motion-safe:group-hover:scale-[1.04]"
-          placeholderClassName="h-[183px] w-full transition-transform duration-500 ease-out motion-safe:group-hover:scale-[1.04]"
-        />
-        <div className="absolute right-3 top-3 flex items-center gap-1.5">
-          <PublicPill status={project.showcaseStatus} />
-          <OsStatusTag status={project.status} />
-        </div>
-      </div>
-      <div className="flex flex-1 flex-col gap-3 p-[17px]">
-        <span className="flex min-w-0 items-center gap-1.5 text-xl text-foreground">
-          <ProjectIcon iconEmoji={project.iconEmoji} size="inherit" />
-          <span className="truncate">{project.name}</span>
-        </span>
-        {project.firstTermCode && (
-          <span className="flex items-center gap-2">
-            <span className="rounded-full bg-os-container px-3 py-1 text-xs font-semibold text-foreground">
-              {project.firstTermCode}
-            </span>
-            <span className="text-xs text-os-grey">Start term</span>
-          </span>
-        )}
-        <span className="mt-auto flex min-w-0 items-center gap-2.5 text-sm text-os-grey">
-          {first ? (
-            <>
-              {first.logoUrl ? (
-                <img
-                  src={first.logoUrl}
-                  alt=""
-                  className="h-5 w-5 flex-shrink-0 rounded-full object-contain"
-                />
-              ) : (
-                <span className="h-5 w-5 flex-shrink-0 rounded-full bg-os-container" />
-              )}
-              <span className="truncate">{first.name}</span>
-              {restPartners.length > 0 && (
-                <span
-                  className="flex-shrink-0 text-xs"
-                  title={restPartners.map((p) => p.name).join(", ")}
-                >
-                  +{restPartners.length}
-                </span>
-              )}
-            </>
-          ) : (
-            <span className="text-os-muted">No partners</span>
-          )}
-        </span>
-      </div>
-    </Link>
-  );
-}
-
-// One plate for every chip a project wears — its status and its publication
-// state alike. They sit side by side in the corner of a card's cover, so a
-// difference between them is visible as a difference: they used to disagree
-// about padding, corner radius and weight all at once.
-const PROJECT_CHIP =
-  "inline-flex items-center gap-1 rounded-full border bg-os-bg/85 px-3 py-[5px] text-xs font-semibold";
-
-// The design's status tag: a translucent plate that reads on any photo, tinted
-// per status.
-function OsStatusTag({ status }: { status: ProjectStatus }) {
-  const palette: Record<ProjectStatus, string> = {
-    Active: "text-os-green border-os-green/35",
-    Archived: "text-os-grey border-os-grey/35",
-    Paused: "text-os-amber border-os-amber/35",
-  };
-  return <span className={`${PROJECT_CHIP} ${palette[status]}`}>{status}</span>;
 }
 
 function ProjectCard({ project }: { project: ProjectRow }) {
@@ -806,6 +742,9 @@ function ProjectThumb({
 }: {
   project: Pick<ProjectRow, "name" | "imageUrl">;
 }) {
+  if (parseCover(project.imageUrl)) {
+    return <CoverThumb url={project.imageUrl!} className="h-8 w-8 flex-shrink-0 rounded" />;
+  }
   if (project.imageUrl) {
     return (
       <img
@@ -833,19 +772,3 @@ function PartnerChip({ partner }: { partner: ProjectPartnerOut }) {
   );
 }
 
-// Marks a project as live on dali.website. Only Published gets a badge: it's
-// the state with consequences outside the lab, and badging all five would put a
-// second pill on every row in a list that is mostly not published. The filter
-// covers the other states.
-function PublicPill({ status }: { status: ShowcaseStatusValue | null }) {
-  if (status !== "Published") return null;
-  return (
-    <span
-      title="Published on dali.website"
-      className={`${PROJECT_CHIP} border-os-accent/35 text-os-accent`}
-    >
-      <Globe className="h-3 w-3" />
-      {SHOWCASE_LABELS.Published}
-    </span>
-  );
-}

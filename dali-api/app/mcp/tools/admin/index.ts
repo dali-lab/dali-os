@@ -26,6 +26,9 @@ import {
   MANAGE_OUTBOUND_MESSAGE_TOOL,
   runManageOutboundMessage,
 } from "./manage-outbound-message";
+import { LIST_ACTIVITIES_TOOL, runListActivities } from "./list-activities";
+import { LIST_FEATURE_FLAGS_TOOL, runListFeatureFlags } from "./list-feature-flags";
+import { LIST_JOBS_TOOL, runListJobs } from "./list-jobs";
 import { MANAGE_ACTIVITY_TOOL, runManageActivity } from "./manage-activity";
 import { LIST_AI_USAGE_TOOL, runListAiUsage } from "./list-ai-usage";
 import {
@@ -41,9 +44,10 @@ import {
 } from "./payroll-import";
 import { CREATE_MEMBER_TOOL, runCreateMember } from "./create-member";
 import {
-  BACKFILL_PROJECT_ASSIGNMENTS_TOOL,
-  runBackfillProjectAssignments,
-} from "./backfill-project-assignments";
+  BACKFILL_HIRING_CYCLE_TOOL,
+  runBackfillHiringCycle,
+} from "./backfill-hiring-cycle";
+import { GET_BACKFILL_STATE_TOOL, runGetBackfillState } from "./get-backfill-state";
 
 export const ADMIN_TOOLS: McpTool[] = [
   {
@@ -58,7 +62,7 @@ export const ADMIN_TOOLS: McpTool[] = [
   },
   {
     def: LIST_DOMAINS_TOOL,
-    run: (ctx) => runListDomains(ctx.user.id),
+    run: (ctx, args) => runListDomains(ctx.user.id, args as Parameters<typeof runListDomains>[1]),
   },
   {
     def: SEND_ANNOUNCEMENT_TOOL,
@@ -105,7 +109,7 @@ export const ADMIN_TOOLS: McpTool[] = [
   },
   {
     def: LIST_ANNOUNCEMENTS_TOOL,
-    run: (ctx) => runListAnnouncements(ctx),
+    run: (ctx, args) => runListAnnouncements(ctx, args as Parameters<typeof runListAnnouncements>[1]),
   },
   {
     def: MANAGE_EMAIL_SENDER_TOOL,
@@ -122,6 +126,9 @@ export const ADMIN_TOOLS: McpTool[] = [
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     run: (ctx, args) => runManageOutboundMessage(ctx, args as any),
   },
+  { def: LIST_ACTIVITIES_TOOL, run: (ctx, args) => runListActivities(ctx, args as Parameters<typeof runListActivities>[1]) },
+  { def: LIST_FEATURE_FLAGS_TOOL, run: (ctx) => runListFeatureFlags(ctx) },
+  { def: LIST_JOBS_TOOL, run: (ctx) => runListJobs(ctx) },
   {
     def: MANAGE_ACTIVITY_TOOL,
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -147,8 +154,12 @@ export const ADMIN_TOOLS: McpTool[] = [
     run: (ctx, args) => runCreateMember(ctx, args as any),
   },
   {
-    def: BACKFILL_PROJECT_ASSIGNMENTS_TOOL,
+    def: BACKFILL_HIRING_CYCLE_TOOL,
+    run: (ctx, args) => runBackfillHiringCycle(ctx, args),
+  },
+  {
+    def: GET_BACKFILL_STATE_TOOL,
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    run: (ctx, args) => runBackfillProjectAssignments(ctx, args as any),
+    run: (ctx, args) => runGetBackfillState(ctx, args as any),
   },
 ];

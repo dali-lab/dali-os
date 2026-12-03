@@ -1,6 +1,6 @@
 import { redirect } from "react-router";
 import type { Route } from "./+types/confidentiality-agreements.$id";
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { logAuditEvent } from "~/lib/audit";
 import { redirectToLogin } from "~/lib/login-next";
@@ -24,8 +24,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   ]);
   if (!hiringLead && !domainLead && !admin) return redirect("/");
 
-  const agreement = await prisma.signingDocument.findUniqueOrThrow({
-    where: { id: params.id },
+  const agreement = await prisma.signingDocument.findFirst({
+    where: { id: params.id, gateScope: "HiringCycle" },
     include: {
       versions: {
         include: { createdBy: true },
@@ -33,6 +33,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       },
     },
   });
+  if (!agreement) return redirect("/hiring");
 
   return {
     agreement: {
@@ -58,6 +59,12 @@ export async function action({ request, params }: Route.ActionArgs) {
     where: { userId: auth.user.sub },
   });
   if (!member) return redirectToLogin(request);
+
+  const hiringAgreement = await prisma.signingDocument.findFirst({
+    where: { id: params.id, gateScope: "HiringCycle" },
+    select: { id: true },
+  });
+  if (!hiringAgreement) return redirect("/hiring");
 
   const formData = await request.formData();
   const intent = formData.get("intent") as string;

@@ -1,17 +1,23 @@
-import { describe, it, expect } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import {
   GALLERY_CAPTION_MAX,
+  albumContributorsLabel,
+  albumDateLabel,
+  albumMetaLine,
+  photoCount,
   GALLERY_MAX_PHOTOS,
   galleryByline,
   galleryColumnCount,
   galleryDownloadName,
   galleryFeedHref,
   galleryKeyPrefix,
-  isGalleryEmoji,
   isGalleryImageKey,
   layoutMasonry,
   parseNewPosts,
-  toggleReaction,
+  parseTakenAt,
+  takenAtFromDate,
+  takenDateValue,
+  scaledGalleryCopy,
   encodeGalleryImage,
   galleryDisplaySize,
   galleryOriginalKeyPrefix,
@@ -73,7 +79,7 @@ describe("isGalleryOriginalKey", () => {
 describe("parseNewPosts", () => {
   it("trims captions, lowercases colours and keeps composer order", () => {
     const posts = parseNewPosts(JSON.stringify([row(), row({ caption: "", width: 10 })]), "u1");
-    const base = { imageKey: key(), displayKey: null, thumbKey: null, height: 800, color: "#aabbcc" };
+    const base = { imageKey: key(), displayKey: null, thumbKey: null, height: 800, color: "#aabbcc", takenAt: null };
     expect(posts).toEqual([
       { ...base, width: 1200, caption: "Demo day" },
       { ...base, width: 10, caption: null },
@@ -110,6 +116,9 @@ describe("parseNewPosts", () => {
     ["a named colour", JSON.stringify([row({ color: "red" })])],
     ["a numeric caption", JSON.stringify([row({ caption: 5 })])],
     ["a long caption", JSON.stringify([row({ caption: "x".repeat(GALLERY_CAPTION_MAX + 1) })])],
+    ["an unreadable taken date", JSON.stringify([row({ takenAt: "last spring" })])],
+    ["a numeric taken date", JSON.stringify([row({ takenAt: 1551741725000 })])],
+    ["a future taken date", JSON.stringify([row({ takenAt: "2999-01-01T00:00:00Z" })])],
     ["too many photos", JSON.stringify(Array.from({ length: GALLERY_MAX_PHOTOS + 1 }, () => row()))],
   ])("rejects %s", (_, raw) => {
     expect(parseNewPosts(raw, "u1")).toBeNull();
@@ -117,6 +126,11 @@ describe("parseNewPosts", () => {
 
   it("rejects the whole batch when one row is bad", () => {
     expect(parseNewPosts(JSON.stringify([row(), row({ color: "#12" })]), "u1")).toBeNull();
+  });
+
+  it("keeps the date a photo was taken as ISO", () => {
+    const [post] = parseNewPosts(JSON.stringify([row({ takenAt: "2019-03-04T18:22:05-05:00" })]), "u1")!;
+    expect(post.takenAt).toBe("2019-03-04T23:22:05.000Z");
   });
 
   it("accepts the maximum batch", () => {
@@ -168,29 +182,6 @@ describe("layoutMasonry", () => {
 
   it("falls back to one column", () => {
     expect(ids(layoutMasonry([tile("a", 1, 1), tile("b", 1, 1)], 0))).toEqual([["a", "b"]]);
-  });
-});
-
-describe("toggleReaction", () => {
-  it("adds a new emoji in palette order", () => {
-    expect(isGalleryEmoji("❤️")).toBe(true);
-    expect(toggleReaction([{ emoji: "🎉", count: 2, mine: false }], "❤️")).toEqual([
-      { emoji: "❤️", count: 1, mine: true },
-      { emoji: "🎉", count: 2, mine: false },
-    ]);
-  });
-
-  it("joins someone else's reaction", () => {
-    expect(toggleReaction([{ emoji: "🔥", count: 2, mine: false }], "🔥")).toEqual([
-      { emoji: "🔥", count: 3, mine: true },
-    ]);
-  });
-
-  it("takes the viewer's back and drops an emptied chip", () => {
-    expect(toggleReaction([{ emoji: "🔥", count: 3, mine: true }], "🔥")).toEqual([
-      { emoji: "🔥", count: 2, mine: false },
-    ]);
-    expect(toggleReaction([{ emoji: "🔥", count: 1, mine: true }], "🔥")).toEqual([]);
   });
 });
 
@@ -309,5 +300,123 @@ describe("galleryDisplaySize", () => {
 
   it("never rounds a thin side down to nothing", () => {
     expect(galleryDisplaySize(20_000, 2)).toEqual({ width: 2048, height: 1 });
+  });
+});
+
+describe("scaledGalleryCopy", () => {
+  function stubCanvas(supported: string[]) {
+    const ctx = {
+      drawImage: vi.fn(),
+      fillRect: vi.fn(),
+      globalCompositeOperation: "source-over",
+      fillStyle: "",
+    };
+    const canvas = {
+      width: 0,
+      height: 0,
+      getContext: () => ctx,
+      toBlob: (done: (blob: Blob | null) => void, type: string) =>
+        done(new Blob(["x"], { type: supported.includes(type) ? type : "image/png" })),
+    };
+    vi.stubGlobal("document", { createElement: () => canvas });
+    return { ctx, canvas };
+  }
+  const bitmap = {} as ImageBitmap;
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("keeps transparency when the browser can encode WebP", async () => {
+    const { ctx, canvas } = stubCanvas(["image/webp", "image/jpeg"]);
+
+    const copy = await scaledGalleryCopy(bitmap, 300, 200, "display");
+
+    expect(copy?.type).toBe("image/webp");
+    expect([canvas.width, canvas.height]).toEqual([300, 200]);
+    expect(ctx.drawImage).toHaveBeenCalledWith(bitmap, 0, 0, 300, 200);
+    expect(ctx.fillRect).not.toHaveBeenCalled();
+  });
+
+  it("paints white behind the image for the WebKit JPEG fallback", async () => {
+    const { ctx } = stubCanvas(["image/jpeg"]);
+
+    const copy = await scaledGalleryCopy(bitmap, 300, 200, "display");
+
+    expect(copy?.type).toBe("image/jpeg");
+    expect(ctx.globalCompositeOperation).toBe("destination-over");
+    expect(ctx.fillStyle).toBe("#fff");
+    expect(ctx.fillRect).toHaveBeenCalledWith(0, 0, 300, 200);
+  });
+});
+
+describe("parseTakenAt", () => {
+  const now = Date.parse("2026-11-11T12:00:00Z");
+
+  it("treats a missing date as none", () => {
+    expect(parseTakenAt(undefined, now)).toBeNull();
+    expect(parseTakenAt(null, now)).toBeNull();
+    expect(parseTakenAt("", now)).toBeNull();
+  });
+
+  it("allows a day of clock skew but nothing later", () => {
+    expect(parseTakenAt("2026-11-12T11:00:00Z", now)).toBe("2026-11-12T11:00:00.000Z");
+    expect(parseTakenAt("2026-11-12T13:00:00Z", now)).toBeUndefined();
+  });
+
+  it("refuses dates before 1900", () => {
+    expect(parseTakenAt("1899-12-31T00:00:00Z", now)).toBeUndefined();
+    expect(parseTakenAt("1900-01-01T00:00:00Z", now)).toBe("1900-01-01T00:00:00.000Z");
+  });
+});
+
+describe("taken date picker", () => {
+  it("shows the poster's own day and is blank without a date", () => {
+    expect(takenDateValue(new Date(2019, 2, 4, 23, 30).toISOString())).toBe("2019-03-04");
+    expect(takenDateValue(null)).toBe("");
+  });
+
+  it("keeps the photo's own time when the day doesn't change", () => {
+    const exif = new Date(2019, 2, 4, 18, 22, 5).toISOString();
+    expect(takenAtFromDate("2019-03-04", exif)).toBe(exif);
+  });
+
+  it("puts a newly picked day at noon UTC", () => {
+    const exif = new Date(2019, 2, 4, 18, 22, 5).toISOString();
+    expect(takenAtFromDate("2018-07-01", exif)).toBe("2018-07-01T12:00:00.000Z");
+    expect(takenAtFromDate("2018-07-01", null)).toBe("2018-07-01T12:00:00.000Z");
+  });
+
+  it("clears the date when the picker is emptied", () => {
+    expect(takenAtFromDate("", "2018-07-01T12:00:00.000Z")).toBeNull();
+  });
+});
+
+describe("album meta", () => {
+  const people = [
+    { id: "a", name: "Ada" },
+    { id: "b", name: "Grace" },
+  ];
+
+  it("names one, two, or two and a count of the rest", () => {
+    expect(albumContributorsLabel(people.slice(0, 1), 1)).toBe("Ada");
+    expect(albumContributorsLabel(people, 2)).toBe("Ada and Grace");
+    expect(albumContributorsLabel(people, 3)).toBe("Ada, Grace and 1 other");
+    expect(albumContributorsLabel(people, 5)).toBe("Ada, Grace and 3 others");
+    expect(albumContributorsLabel([], 0)).toBe("");
+  });
+
+  it("drops the year for the current one and adds it otherwise", () => {
+    const now = new Date("2026-12-02T12:00:00Z");
+    expect(albumDateLabel("2026-11-17T15:00:00Z", now)).toBe("Nov 17");
+    expect(albumDateLabel("2024-05-30T15:00:00Z", now)).toBe("May 30, 2024");
+  });
+
+  it("adds the hidden count only when there is one", () => {
+    const base = { count: 117, hiddenCount: 0, date: "2026-11-17T15:00:00Z", contributors: [people[0]], contributorCount: 1 };
+    expect(albumMetaLine(base)).toBe(`117 photos · ${albumDateLabel(base.date)} · Ada`);
+    expect(albumMetaLine({ ...base, hiddenCount: 2 })).toContain("117 photos · 2 hidden · ");
+  });
+
+  it("uses the singular for one photo", () => {
+    expect(photoCount(1)).toBe("1 photo");
   });
 });

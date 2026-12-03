@@ -1,11 +1,11 @@
 import type { Route } from "./+types/api.scheduled-meetings.$id.proposal";
 import { z } from "zod";
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { requireAuth, forbidden, isNonMember } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { parseJson } from "~/lib/validate";
 import { isCore } from "~/lib/roles";
-import { updateScheduledMeeting, type ScheduledMeetingScope } from "~/lib/scheduled-meeting";
+import { updateScheduledMeeting, type ScheduledMeetingScope } from "~/calendar/lib/scheduled-meeting.server";
 import { notify } from "~/lib/notify.server";
 
 const Schema = z.object({

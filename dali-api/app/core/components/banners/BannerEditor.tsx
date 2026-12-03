@@ -1,6 +1,6 @@
-import { useLayoutEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useActionData, useNavigation, useSubmit } from "react-router";
-import { ChevronLeft, Image as ImageIcon, Maximize2, RectangleVertical, Trash2, Type, Upload, Video, X } from "lucide-react";
+import { ChevronLeft, Image as ImageIcon, Maximize2, RectangleVertical, Trash2, Type, Video, X } from "lucide-react";
 import { Segmented } from "~/components/ui/Segmented";
 import { Toggle } from "~/components/ui/Toggle";
 import { Radio } from "~/components/ui/Radio";
@@ -11,19 +11,20 @@ import { Combobox, Select } from "~/components/ui/floating";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import { useOsChrome } from "~/components/os-chrome";
-import { BANNER_CARD_WIDTH, BannerContent, BannerFooter, BannerOverlay } from "~/components/banners/BannerContent";
-import { Pill } from "~/hiring/components/cycle-setup/SetupCard";
-import { uploadFileToS3 } from "~/lib/upload-client";
-import { rawUploadUrl } from "~/components/doc/upload";
+import { BANNER_CARD_WIDTH, BANNER_CROP_ASPECT, BannerContent, BannerFooter, BannerOverlay, bannerCardWidth } from "~/components/banners/BannerContent";
+import { MediaField } from "./MediaField";
+import { Pill } from "~/components/ui/Pill";
 import { cn } from "~/lib/cn";
 import {
   BANNER_PAGES,
   BANNER_ROLES,
   BANNER_ROLE_LABELS,
-  BANNER_UPLOAD_PREFIX,
+  FORM_AUDIENCE_LABEL,
+  FORM_CTA_LABEL,
   FREQUENCY_HELP,
   STATUS_DOT,
   STATUS_LABEL,
+  UNTIL_FORM_HELP,
   bannerStatus,
   pageLabel,
   snoozeOffered,
@@ -40,6 +41,7 @@ type EditorData = {
   banner: BannerDTO | null;
   author: string;
   groups: { id: string; name: string; memberCount: number }[];
+  forms: { id: string; name: string; audience: string }[];
   recentMedia: string[];
 };
 
@@ -77,6 +79,7 @@ function initialDraft(b: BannerDTO | null): Draft {
     triggerPath: null,
     frequency: "EveryOpen",
     allowSnooze: true,
+    untilFormId: null,
     startsAt: toLocal(start),
     endsAt: toLocal(end),
     published: false,
@@ -123,10 +126,25 @@ export function BannerEditor({ data }: { data: EditorData }) {
   }
 
   const patch = (p: Partial<Draft>) => setDraft((d) => ({ ...d, ...p }));
-  const view = { ...draft, author: existing?.author ?? data.author, name: draft.name || draft.headline || "Untitled banner" };
+  const view = {
+    ...draft,
+    author: existing?.author ?? data.author,
+    name: draft.name || draft.headline || "Untitled banner",
+    ctaLabel: draft.untilFormId ? draft.ctaLabel || FORM_CTA_LABEL : draft.ctaLabel,
+    ctaUrl: draft.untilFormId ? draft.ctaUrl || "/forms" : draft.ctaUrl,
+  };
+  const frequencyOptions: { value: BannerFrequency; label: string }[] = [
+    { value: "EveryOpen", label: "Every time" },
+    { value: "Daily", label: "Once a day" },
+    { value: "Once", label: "Once per person" },
+  ];
   const startsLater = draft.startsAt && new Date(draft.startsAt) > new Date();
 
   const persist = (published: boolean) => {
+    if (draft.untilFormId === "") {
+      toast.error("Pick a form, or choose Always");
+      return;
+    }
     const input = toInput(draft, published);
     const e = published ? validateForPublish(input) : {};
     setErrors(e);
@@ -221,6 +239,7 @@ export function BannerEditor({ data }: { data: EditorData }) {
                   accept="image/*"
                   value={draft.mediaUrl}
                   onChange={(mediaUrl) => patch({ mediaUrl })}
+                  cropAspect={BANNER_CROP_ASPECT[draft.kind]}
                 />
                 {data.recentMedia.length > 0 && (
                   <div className="flex flex-wrap items-center gap-2">
@@ -277,15 +296,20 @@ export function BannerEditor({ data }: { data: EditorData }) {
             <div className="grid gap-3 sm:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
               <label className={os.fieldLabel}>
                 Button label (optional)
-                <input value={draft.ctaLabel} onChange={(e) => patch({ ctaLabel: e.target.value })} maxLength={60} placeholder="Learn more" />
+                <input
+                  value={draft.ctaLabel}
+                  onChange={(e) => patch({ ctaLabel: e.target.value })}
+                  maxLength={60}
+                  placeholder={draft.untilFormId ? FORM_CTA_LABEL : "Learn more"}
+                />
               </label>
               <label className={os.fieldLabel}>
                 Button link
                 <input
                   value={draft.ctaUrl}
                   onChange={(e) => patch({ ctaUrl: e.target.value })}
-                  placeholder="/projects or https://"
-                  disabled={!draft.ctaLabel}
+                  placeholder={draft.untilFormId ? "Leave empty to open the form" : "/projects or https://"}
+                  disabled={!draft.ctaLabel && !draft.untilFormId}
                 />
               </label>
             </div>
@@ -373,11 +397,7 @@ export function BannerEditor({ data }: { data: EditorData }) {
                 size="md"
                 value={draft.frequency}
                 onChange={(frequency) => patch({ frequency })}
-                options={[
-                  { value: "EveryOpen", label: "Every time" },
-                  { value: "Daily", label: "Once a day" },
-                  { value: "Once", label: "Once per person" },
-                ]}
+                options={draft.untilFormId ? frequencyOptions.filter((o) => o.value !== "Once") : frequencyOptions}
               />
               <p className="text-xs text-os-muted">{FREQUENCY_HELP[draft.frequency]}</p>
             </div>
@@ -399,6 +419,45 @@ export function BannerEditor({ data }: { data: EditorData }) {
                 onChange={(e) => patch({ allowSnooze: e.target.checked })}
               />
             </div>
+          </Panel>
+
+          <Panel title="Show until">
+            <Segmented<"always" | "form">
+              ariaLabel="Show until"
+              size="md"
+              value={draft.untilFormId === null ? "always" : "form"}
+              onChange={(v) =>
+                patch(v === "always" ? { untilFormId: null } : { untilFormId: data.forms[0]?.id ?? "" })
+              }
+              options={[
+                { value: "always", label: "Always" },
+                { value: "form", label: "They fill a form" },
+              ]}
+            />
+            {draft.untilFormId !== null && (
+              <div className="flex flex-col gap-2">
+                <div className="sm:w-80">
+                  <Select
+                    value={draft.untilFormId || undefined}
+                    ariaLabel="Form"
+                    placeholder="Pick a form"
+                    buttonClassName={os.formTrigger}
+                    options={data.forms.map((f) => ({
+                      value: f.id,
+                      label: f.name,
+                      description: FORM_AUDIENCE_LABEL[f.audience] ?? f.audience,
+                    }))}
+                    onChange={(untilFormId) =>
+                      patch({
+                        untilFormId,
+                        frequency: draft.frequency === "Once" ? "EveryOpen" : draft.frequency,
+                      })
+                    }
+                  />
+                </div>
+                <p className="text-xs text-os-muted">{UNTIL_FORM_HELP}</p>
+              </div>
+            )}
           </Panel>
 
           <Panel title="Schedule" error={errors.schedule}>
@@ -450,62 +509,6 @@ function Panel({ title, error, children }: { title: string; error?: string; chil
   );
 }
 
-/** Upload a file or paste an https:// link. */
-function MediaField({
-  label,
-  accept,
-  value,
-  onChange,
-}: {
-  label: string;
-  accept: string;
-  value: string | null;
-  onChange: (url: string | null) => void;
-}) {
-  const os = useOsChrome();
-  const toast = useToast();
-  const [uploading, setUploading] = useState(false);
-  const isUpload = value?.startsWith("/api/upload/raw") ?? false;
-
-  const onFile = async (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file) return;
-    setUploading(true);
-    try {
-      const meta = await uploadFileToS3(file, BANNER_UPLOAD_PREFIX, accept);
-      onChange(rawUploadUrl(meta.s3Key));
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Upload failed");
-    } finally {
-      setUploading(false);
-    }
-  };
-
-  return (
-    <div className={os.fieldLabel}>
-      {label}
-      <div className="flex items-center gap-2">
-        <input
-          className="min-w-0 flex-1"
-          value={isUpload ? "Uploaded file" : (value ?? "")}
-          readOnly={isUpload}
-          onChange={(e) => onChange(e.target.value || null)}
-          placeholder="https://"
-        />
-        {value ? (
-          <IconButton label="Remove" icon={X} onClick={() => onChange(null)} />
-        ) : (
-          <label className={cn(os.actionBtn(), "cursor-pointer", uploading && "pointer-events-none opacity-50")}>
-            <Upload className={os.actionIcon} /> {uploading ? "Uploading…" : "Upload"}
-            <input type="file" accept={accept} className="sr-only" onChange={onFile} />
-          </label>
-        )}
-      </div>
-    </div>
-  );
-}
-
 const PAD = 24;
 
 /** A scaled-down picture of what a viewer sees: the banner card over a dimmed DALI OS. */
@@ -514,6 +517,7 @@ function BannerPreview({ banner }: { banner: Parameters<typeof BannerContent>[0]
   const cardRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0.5);
   const [cardHeight, setCardHeight] = useState(500);
+  const cardWidth = bannerCardWidth(banner);
 
   useLayoutEffect(() => {
     const frame = frameRef.current;
@@ -558,7 +562,7 @@ function BannerPreview({ banner }: { banner: Parameters<typeof BannerContent>[0]
         ref={cardRef}
         inert
         className="absolute left-1/2 top-6 overflow-hidden rounded-os-card border border-os-container bg-os-card"
-        style={{ width: BANNER_CARD_WIDTH, transform: `translateX(-50%) scale(${scale})`, transformOrigin: "top center" }}
+        style={{ width: cardWidth, transform: `translateX(-50%) scale(${scale})`, transformOrigin: "top center" }}
       >
         <span className="absolute right-4 top-4 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-black/50 text-white">
           <X className="h-4 w-4" />

@@ -21,23 +21,30 @@
 //     Accepted/Rejected Released Decision, the previous Waitlisted entry
 //     becomes inactive automatically because the latest-released record wins.
 
-import { prisma } from "~/lib/db";
+import { renderSlotMail } from "~/hiring/lib/slot-mail.server";
+import { prisma } from "~/lib/db.server";
 import type { CycleApplicants } from "~/generated/prisma/enums";
-import { renderForSlot, decisionSlot, CONTINUED_INTEREST_SLOT } from "~/hiring/lib/email-variables";
+import { decisionSlot, CONTINUED_INTEREST_SLOT } from "~/hiring/lib/email-variables";
 import { logAuditEvent } from "~/lib/audit";
 import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
 import { promoteToMember } from "~/members/lib/membership.server";
 import {
   sendWelcome,
-  onboardingEmailHtml,
+  acceptanceEmailVars,
 } from "~/members/lib/welcome.server";
 import {
   provisionNewMember,
   type ProvisionResult,
 } from "~/members/lib/provisioning.server";
 import type { Prisma } from "~/generated/prisma/client";
+import {
+  credentialTokensProblem,
+  decisionEmailVars,
+  decisionEmailVarsProblem,
+} from "~/hiring/lib/decision-email-vars";
 import { getHiringEmail } from "~/hiring/lib/hiring-emails.server";
 import { compactRanks } from "~/hiring/lib/waitlist";
+import { startTermCodeFor } from "~/hiring/lib/start-terms.server";
 
 // ─── List ────────────────────────────────────────────────────────────────────
 
@@ -234,6 +241,7 @@ export type AcceptResult =
         | "not-found"
         | "not-waitlisted"
         | "no-email-binding"
+        | "email-vars"
         | "no-domain";
       message: string;
     };
@@ -270,6 +278,17 @@ export async function acceptFromWaitlist(args: {
           user: {
             select: { firstName: true, dartmouthEmail: true, netId: true },
           },
+          startTermId: true,
+          startTerm: { select: { code: true } },
+          applicationCycle: {
+            select: {
+              offerRespondBy: true,
+              waitlistRespondBy: true,
+              termId: true,
+              startTermIds: true,
+              term: { select: { code: true } },
+            },
+          },
         },
       },
       decisions: {
@@ -305,6 +324,19 @@ export async function acceptFromWaitlist(args: {
         "There's no Accepted email yet. Write one on a cycle's Setup tab before accepting off the waitlist.",
     };
   }
+
+  const cycle = da.application.applicationCycle;
+  const emailDates = {
+    startTermCode: await startTermCodeFor(da.application, cycle),
+    offersStartTerms: cycle.startTermIds.length > 0,
+    offerRespondBy: cycle?.offerRespondBy ?? null,
+    waitlistRespondBy: cycle?.waitlistRespondBy ?? null,
+  };
+  const problem =
+    decisionEmailVarsProblem("Accepted", emailDates, [binding.subject, binding.body]) ??
+    credentialTokensProblem([binding.body]);
+  if (problem) return { ok: false, reason: "email-vars", message: problem };
+  const dateVars = decisionEmailVars("Accepted", emailDates);
 
   // Transactional core: reopen → create Released Accept → shift ranks → re-complete.
   // Side-effects (provisioning, email) run after the transaction so a Gmail or
@@ -392,8 +424,8 @@ export async function acceptFromWaitlist(args: {
     console.error("waitlist accept: sendWelcome failed:", err);
   }
 
-  // Acceptance email — same template + onboarding block as the standard
-  // release path, so the recipient sees one combined message.
+  // Acceptance email — the same Accepted letter as the standard release path,
+  // with the credentials rendered from its own placeholders.
   let emailSent = false;
   let _waitlistEmailId: string | null = null;
   try {
@@ -404,14 +436,15 @@ export async function acceptFromWaitlist(args: {
     const domainName = da.domain.displayName ?? da.domain.name ?? "";
     const to = intendedEmail;
     if (to && user) {
-      const { subject, html } = renderForSlot(
+      const { subject, html, text } = renderSlotMail(
         decisionSlot("Accepted"),
         binding,
-        { firstName: user.firstName, domain: domainName },
-      );
-      const onboarding = onboardingEmailHtml(
-        provisionResult?.daliEmail ?? null,
-        provisionResult?.daliTempPassword ?? null,
+        {
+          firstName: user.firstName,
+          domain: domainName,
+          ...dateVars,
+          ...acceptanceEmailVars(provisionResult ?? null),
+        },
       );
       const { id, deduped } = await enqueueOutbound({
         channel: "email",
@@ -420,7 +453,8 @@ export async function acceptFromWaitlist(args: {
         target: to,
         recipientUserId: da.application.userId,
         subject,
-        bodyHtml: html + onboarding,
+        bodyHtml: html,
+        bodyText: text,
         eventType: "hiring.waitlist.accept",
       });
       _waitlistEmailId = id;
@@ -550,7 +584,7 @@ export async function removeFromWaitlist(args: {
       const to = user.dartmouthEmail ?? (user.netId ? `${user.netId}@dartmouth.edu` : null);
       const template = await getHiringEmail(CONTINUED_INTEREST_SLOT);
       if (to && template) {
-        const rendered = renderForSlot(CONTINUED_INTEREST_SLOT, template, {
+        const rendered = renderSlotMail(CONTINUED_INTEREST_SLOT, template, {
           firstName: user.firstName,
           domain: da.domain.displayName ?? da.domain.name ?? "",
         });
@@ -562,6 +596,7 @@ export async function removeFromWaitlist(args: {
           recipientUserId: da.application.userId,
           subject: rendered.subject,
           bodyHtml: rendered.html,
+          bodyText: rendered.text,
           eventType: "hiring.waitlist.remove",
         });
         emailId = id;

@@ -1,40 +1,35 @@
 // MCP `create_epic` — Core or project member. Mirrors api.projects.$id.epics.
 
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { canEditProject } from "./access";
+import { STATUS_OVERRIDE_PROPERTY, parseStatusOverride } from "./_status-override";
 
 const EPIC_STATUSES = ["Backlog", "Open", "InProgress", "Done", "Cancelled"] as const;
 type EpicStatus = (typeof EPIC_STATUSES)[number];
 
-export const CREATE_EPIC_TOOL = {
-  name: "create_epic",
-  description:
-    "Create an epic on a project. Requires Core or project-member access.",
-  inputSchema: {
-    type: "object" as const,
-    properties: {
-      projectId: { type: "string", minLength: 1 },
-      title: { type: "string", minLength: 1, maxLength: 200 },
-      description: { type: "string", maxLength: 5000 },
-      status: {
-        type: "string",
-        enum: EPIC_STATUSES as unknown as string[],
-        description: "Defaults to 'Open'.",
-      },
-      startsAt: { type: "string", description: "Optional ISO timestamp." },
-      endsAt: { type: "string", description: "Optional ISO timestamp." },
-    },
-    required: ["projectId", "title"],
-    additionalProperties: false,
+export const CREATE_EPIC_PROPERTIES = {
+  projectId: { type: "string", minLength: 1 },
+  title: { type: "string", minLength: 1, maxLength: 200 },
+  description: { type: "string", maxLength: 5000 },
+  status: {
+    type: "string",
+    enum: EPIC_STATUSES as unknown as string[],
+    description:
+      "Legacy status column, kept for the old board. The displayed status is computed from the epic's tasks; use statusOverride to pin it. Defaults to 'Open'.",
   },
-  requiredScope: "mcp:write" as const,
+  statusOverride: STATUS_OVERRIDE_PROPERTY,
+  startsAt: { type: "string", description: "Optional ISO timestamp." },
+  endsAt: { type: "string", description: "Optional ISO timestamp." },
 };
+
+export const CREATE_EPIC_REQUIRED = ["projectId", "title"];
 
 type Input = {
   projectId: string;
   title: string;
   description?: string;
   status?: EpicStatus;
+  statusOverride?: string | null;
   startsAt?: string;
   endsAt?: string;
 };
@@ -82,6 +77,7 @@ export async function runCreateEpic(callerId: string, input: Input) {
   });
   const position = last ? last.position + 1 : 0;
 
+  const statusOverride = parseStatusOverride(input.statusOverride);
   const description = input.description?.trim() ?? "";
   const epic = await prisma.epic.create({
     data: {
@@ -89,6 +85,7 @@ export async function runCreateEpic(callerId: string, input: Input) {
       title,
       description: description === "" ? null : description,
       status: input.status ?? "Open",
+      ...(statusOverride ? { statusOverride } : {}),
       position,
       startsAt,
       endsAt,

@@ -12,7 +12,9 @@ vi.mock("react-router", () => ({
   useFetcher: () => ({ submit: vi.fn(), state: "idle" }),
 }));
 vi.mock("~/components/ReactionBar", () => ({ ReactionPicker: () => null }));
-vi.mock("~/community/components/GalleryPostMenu", () => ({ GalleryPostMenu: () => null }));
+vi.mock("~/community/components/GalleryPostMenu", () => ({
+  GalleryPostMenu: ({ similar }: { similar?: boolean }) => <i data-menu-similar={String(Boolean(similar))} />,
+}));
 vi.mock("~/components/ui/Avatar", () => ({ Avatar: () => null }));
 
 import { GalleryMasonry } from "../GalleryMasonry";
@@ -33,19 +35,26 @@ class FakeResizeObserver {
 
 const post = (id: string) =>
   ({
+    kind: "post",
     id,
     imageUrl: `/img/${id}`,
+    displayUrl: null,
     width: 800,
     height: 800,
     color: "#000000",
     caption: null,
     hidden: false,
     createdAt: "2026-10-23T00:00:00.000Z",
+    takenAt: null,
+    feedAt: "2026-10-23T00:00:00.000Z",
+    albumId: null,
+    albumTitle: null,
     author: { id: "u1", name: "Maya Chen", classYear: 2026, photoUrl: null },
     reactions: [],
     commentCount: 0,
     mine: false,
     canModerate: false,
+    canRemoveFromAlbum: false,
   }) as GalleryTileData;
 
 let container: HTMLDivElement;
@@ -87,6 +96,12 @@ describe("GalleryMasonry image loading", () => {
     });
   });
 
+  it("links each tile's comment button to its post", () => {
+    act(() => root.render(<GalleryMasonry posts={[post("a")]} />));
+    const comment = container.querySelector('a[aria-label="Comment"]');
+    expect(comment?.getAttribute("href")).toBe("/community/gallery/a");
+  });
+
   it("follows the column count as the feed resizes", () => {
     const posts = ["a", "b", "c", "d"].map(post);
     act(() => root.render(<GalleryMasonry posts={posts} />));
@@ -98,5 +113,14 @@ describe("GalleryMasonry image loading", () => {
       "/img/c": ["lazy", "auto"],
       "/img/d": ["lazy", "auto"],
     });
+  });
+});
+
+describe("GalleryMasonry tile menu", () => {
+  it("offers More like this on every photo tile", () => {
+    act(() => root.render(<GalleryMasonry posts={[post("a"), post("b")]} />));
+    const menus = [...container.querySelectorAll("[data-menu-similar]")];
+    expect(menus).toHaveLength(2);
+    expect(menus.every((m) => m.getAttribute("data-menu-similar") === "true")).toBe(true);
   });
 });

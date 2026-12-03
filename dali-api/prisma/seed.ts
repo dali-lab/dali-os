@@ -7,11 +7,11 @@ import {
 } from "../app/projects/lib/bid-validation.js";
 import { interpretIntentForm } from "../app/projects/lib/intent-form-interpreter.js";
 import { replaceIntentSet } from "../app/projects/lib/intent-validation.js";
-import { syncDefaultGroups } from "../app/lib/groups.js";
-import { ensureAllRoots } from "../app/lib/drive-roots.server.js";
+import { syncDefaultGroups } from "../app/lib/groups.server.js";
+import { ensureAllRoots } from "../app/drive/lib/drive-roots.server.js";
 import { parseChartString } from "../app/lib/chart-string.js";
 import { seedEducationDemo } from "./seeds/education-demo.js";
-import { seedResourcesDemo } from "./seeds/resources-demo.js";
+import { seedStoriesDemo } from "./seeds/stories-demo.js";
 import { seedJourneysDemo } from "./seeds/journeys-demo.js";
 import { seedPartnerCrmDemo } from "./seeds/partner-crm-demo.js";
 import {
@@ -2028,10 +2028,7 @@ async function main() {
     create: { userId: engLead.id },
   });
 
-  const currentTermForSeed = await prisma.term.findFirst({
-    orderBy: { sortKey: "desc" },
-  });
-  const termIdForSeed = currentTermForSeed?.id;
+  const termIdForSeed = seedTerm.id;
 
   await prisma.domainLeadAssignment.upsert({
     where: { id: "dla-eng-lead" },
@@ -2222,10 +2219,11 @@ async function main() {
   ] as [string, string][]) {
     await prisma.signingSignature.upsert({
       where: {
-        bindingId_signerUserId_roleKey: {
+        bindingId_signerUserId_roleKey_versionId: {
           bindingId: "sb-fall-2026",
           signerUserId: userId,
           roleKey: "member",
+          versionId: "cav-fall-2026-v1",
         },
       },
       update: {},
@@ -2365,10 +2363,11 @@ async function main() {
     if (r.signed) {
       await prisma.signingSignature.upsert({
         where: {
-          bindingId_signerUserId_roleKey: {
+          bindingId_signerUserId_roleKey_versionId: {
             bindingId: "sb-fall-2026",
             signerUserId: user.id,
             roleKey: "member",
+            versionId: "cav-fall-2026-v1",
           },
         },
         update: {},
@@ -3010,7 +3009,7 @@ async function main() {
   console.log(`  ${reviewSpecs.length} ApplicationReviews + ${decisionSpecs.length * 3} Decisions + ${interviewBookings.length} booked interviews for Fall 2026`);
 
   // ── Email templates (versioned, keyed by EmailTemplateType) ─────────────────
-  const seedTemplates: { type: 'ApplicationReceived' | 'ApplicationExtensionNotice' | 'Rejected' | 'RejectedPostInterview' | 'InvitedToInterview' | 'InterviewInviteMentor' | 'InterviewConfirmedApplicant' | 'InterviewCancelledApplicant' | 'InterviewCancelledInterviewer' | 'InterviewCancelledByTeamApplicant' | 'InterviewLocationChanged' | 'Waitlisted' | 'Accepted'; subject: string; body: string }[] = [
+  const seedTemplates: { type: 'ApplicationReceived' | 'ApplicationExtensionNotice' | 'Rejected' | 'RejectedPostInterview' | 'InvitedToInterview' | 'InterviewInviteMentor' | 'InterviewInterviewerChanged' | 'InterviewConfirmedApplicant' | 'InterviewCancelledApplicant' | 'InterviewCancelledInterviewer' | 'InterviewCancelledByTeamApplicant' | 'InterviewLocationChanged' | 'Waitlisted' | 'Accepted'; subject: string; body: string }[] = [
     {
       type: 'ApplicationReceived',
       subject: 'We received your DALI application!',
@@ -3040,6 +3039,11 @@ async function main() {
       type: 'InterviewInviteMentor',
       subject: 'DALI interview assigned to you — {{domain}}',
       body: `Hi {{firstName}},\n\nYou've been assigned to conduct a {{domain}} interview.\n\nWhen: {{time}}\nWhere: {{location}}\n\nPlease log in to the reviewer dashboard to view your assigned applicant(s) and interview details. A calendar event is attached to this email.\n\nIf you have any conflicts or questions, please reach out to the hiring lead as soon as possible.\n\nThanks for your help making DALI hiring happen!\n\n— The DALI Team`,
+    },
+    {
+      type: 'InterviewInterviewerChanged',
+      subject: 'Your {{domain}} interview has a new co-interviewer',
+      body: `Hi {{firstName}},\n\nThe other interviewer on your {{domain}} interview has changed. You are still on it, at the same time.\n\nWhen: {{time}}\nWhere: {{location}}\n\nYour calendar event has been updated.\n\nDALI Lab`,
     },
     {
       type: 'InterviewConfirmedApplicant',
@@ -3088,6 +3092,7 @@ async function main() {
       'ApplicationReceived',
       'ApplicationExtensionNotice',
       'InterviewInviteMentor',
+      'InterviewInterviewerChanged',
       'InterviewConfirmedApplicant',
       'InterviewCancelledApplicant',
       'InterviewCancelledInterviewer',
@@ -4282,33 +4287,6 @@ async function main() {
         });
       }
 
-      // EssentialityForm + ratings: one PM form on DALI OS rating the first
-      // few members.
-      if (dali) {
-        const form = await prisma.essentialityForm.upsert({
-          where: {
-            projectId_staffingCycleId: { projectId: dali.id, staffingCycleId: cycle.id },
-          },
-          update: { pmUserId: admin.id },
-          create: {
-            projectId: dali.id,
-            staffingCycleId: cycle.id,
-            pmUserId: admin.id,
-            submittedAt: new Date("2026-03-18"),
-          },
-        });
-        const ratingLevels = ["Critical", "Important", "NiceToHave"] as const;
-        for (const [i, u] of memberUsers.slice(0, 3).entries()) {
-          await prisma.essentialityRating.upsert({
-            where: {
-              essentialityFormId_userId: { essentialityFormId: form.id, userId: u.id },
-            },
-            update: { rating: ratingLevels[i] },
-            create: { essentialityFormId: form.id, userId: u.id, rating: ratingLevels[i] },
-          });
-        }
-      }
-
       // Project workspace: a full Epic → User story → Task plan on DALI OS so
       // the timeline renders a populated Gantt (nested bars, dependency arrows,
       // an Active sprint band). Every level carries explicit dates relative to
@@ -4646,6 +4624,124 @@ async function main() {
               contentJson: { type: "doc", content: [] },
             },
           });
+
+          // Week 5 check-in forms, one per role, linked to the term + domain so
+          // the mentorship grid shows its "Week 5 form" column. The mentee has
+          // submitted; the mentor hasn't, so both states render.
+          const checkInSeeds: {
+            role: "mentee" | "mentor";
+            id: string;
+            name: string;
+            questions: Question[];
+            answers: Record<string, string> | null;
+          }[] = [
+            {
+              role: "mentee",
+              id: "form-mentorship-checkin-mentee-26s",
+              name: "26S Week 5 Check-in (Mentee)",
+              questions: [
+                {
+                  key: "mentee-feeling",
+                  type: "select" as const,
+                  required: true,
+                  data: {
+                    label: "How is your project going so far?",
+                    options: ["Great", "Mostly fine", "Struggling"],
+                  },
+                },
+                {
+                  key: "mentee-support",
+                  type: "textarea" as const,
+                  required: false,
+                  data: { label: "What support would help most from your mentor?" },
+                },
+              ],
+              answers: {
+                "mentee-feeling": "Mostly fine",
+                "mentee-support": "More feedback on my pull requests, and help scoping the next milestone.",
+              },
+            },
+            {
+              role: "mentor",
+              id: "form-mentorship-checkin-mentor-26s",
+              name: "26S Week 5 Check-in (Mentor)",
+              questions: [
+                {
+                  key: "mentor-progress",
+                  type: "select" as const,
+                  required: true,
+                  data: {
+                    label: "How is your mentee progressing?",
+                    options: ["Ahead", "On track", "Behind"],
+                  },
+                },
+                {
+                  key: "mentor-notes",
+                  type: "textarea" as const,
+                  required: false,
+                  data: { label: "Anything Core should know?" },
+                },
+              ],
+              answers: null,
+            },
+          ];
+          for (const c of checkInSeeds) {
+            const checkInForm = await prisma.form.upsert({
+              where: { id: c.id },
+              update: { name: c.name },
+              create: {
+                name: c.name,
+                createdBy: { connect: { id: admin.id } },
+                page: {
+                  create: {
+                    id: c.id,
+                    workspaceType: "Lab" as const,
+                    title: c.name,
+                    kind: "Form" as const,
+                    createdById: admin.id,
+                    linkAccess: "LabMembers" as const,
+                    linkPermission: "View" as const,
+                  },
+                },
+              },
+            });
+            await prisma.formVersion.deleteMany({ where: { formId: checkInForm.id } });
+            const checkInVersion = await prisma.formVersion.create({
+              data: {
+                formId: checkInForm.id,
+                versionNumber: 1,
+                questions: c.questions as object,
+                createdById: admin.id,
+              },
+            });
+            await prisma.mentorshipTermForm.upsert({
+              where: {
+                termId_domainId_role: {
+                  termId: term26S.id,
+                  domainId: mentorPref.domainId,
+                  role: c.role,
+                },
+              },
+              update: { formId: checkInForm.id },
+              create: {
+                termId: term26S.id,
+                domainId: mentorPref.domainId,
+                role: c.role,
+                formId: checkInForm.id,
+              },
+            });
+            if (c.answers) {
+              await prisma.formSubmission.create({
+                data: {
+                  formId: checkInForm.id,
+                  formVersionId: checkInVersion.id,
+                  userId: c.role === "mentee" ? mentee.id : mentor.id,
+                  answers: c.answers as object,
+                },
+              });
+            }
+          }
+          console.log("  2 mentorship Week 5 check-in forms linked (mentee submitted, mentor pending)");
         }
       }
 
@@ -4999,9 +5095,9 @@ async function main() {
         termId: term26S.id,
       });
 
-      // Blog posts on The Scoop and two bookmark pages. See
-      // prisma/seeds/resources-demo.ts.
-      await seedResourcesDemo(prisma, { adminId: admin.id });
+      // Blog posts on The Scoop. See
+      // prisma/seeds/stories-demo.ts.
+      await seedStoriesDemo(prisma, { adminId: admin.id });
 
       // Sample onboarding journeys. See prisma/seeds/journeys-demo.ts.
       await seedJourneysDemo(prisma, { ownerId: admin.id });
@@ -5126,7 +5222,7 @@ async function main() {
 
       console.log(
         `  v0 demo rows: ${eligCount} eligibilities, ${assignCount} project assignments, ` +
-          `+ term-status / role-requests / staffing-assignments / essentiality / ` +
+          `+ term-status / role-requests / staffing-assignments / ` +
           `epic-sprint-task / mentorship / partner-user / partner-portal-demo / templates / offering / ` +
           `page / notifications / job-codes`,
       );

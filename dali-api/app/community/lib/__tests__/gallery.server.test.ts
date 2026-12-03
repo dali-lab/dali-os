@@ -10,7 +10,8 @@ const db = vi.hoisted(() => ({
     updateMany: vi.fn(),
     count: vi.fn(),
   },
-  galleryReaction: { deleteMany: vi.fn(), upsert: vi.fn() },
+  galleryReaction: { deleteMany: vi.fn(), upsert: vi.fn(), findMany: vi.fn(async () => [] as { emoji: string }[]) },
+  customEmoji: { count: vi.fn(async () => 0), findMany: vi.fn(async () => []) },
   galleryComment: { create: vi.fn(), deleteMany: vi.fn() },
   galleryReport: { upsert: vi.fn(), count: vi.fn(), deleteMany: vi.fn() },
   $transaction: vi.fn(),
@@ -28,11 +29,11 @@ const s3 = vi.hoisted(() => ({
   getDownloadUrl: vi.fn(async (key: string) => `https://s3.test/${key}`),
 }));
 
-vi.mock("~/lib/db", () => ({ prisma: db }));
+vi.mock("~/lib/db.server", () => ({ prisma: db }));
 vi.mock("~/lib/notify.server", () => ({ notify }));
 vi.mock("~/lib/photo", () => ({ resolvePhotoUrl: vi.fn(async () => null) }));
-vi.mock("~/lib/s3", () => s3);
-vi.mock("~/lib/mentions", () => mentions);
+vi.mock("~/lib/s3.server", () => s3);
+vi.mock("~/lib/mentions.server", () => mentions);
 vi.mock("~/lib/rate-limit", () => ({ checkRateLimit: vi.fn(() => null) }));
 vi.mock("~/community/lib/community.server", () => ({ requireCommunityViewer: vi.fn() }));
 
@@ -40,6 +41,7 @@ import {
   countNewerPosts,
   galleryAction,
   galleryDownloadUrl,
+  galleryImageUrl,
   loadGalleryPerson,
   searchGalleryPeople,
   loadGalleryPage,
@@ -93,13 +95,16 @@ describe("parseFeedQuery", () => {
       by: null,
       q: "demo",
       cursor: "c1",
+      album: null,
     });
     expect(parseFeedQuery(new URL("http://x/g?by=u7"))).toEqual({
       mine: false,
       by: "u7",
       q: "",
       cursor: null,
+      album: null,
     });
+    expect(parseFeedQuery(new URL("http://x/g?album=a1")).album).toBe("a1");
   });
 });
 
@@ -114,6 +119,8 @@ const rowFor = (id: string, thumbKey: string | null = null, displayKey: string |
   caption: null,
   hiddenAt: null,
   createdAt: new Date("2026-10-01T00:00:00Z"),
+  takenAt: null,
+  feedAt: new Date("2026-10-01T00:00:00Z"),
   author: { id: "a", firstName: "Ann", lastName: "Lee", photoUrl: null, classYear: 2027 },
   reactions: [],
   _count: { comments: 0 },
@@ -132,10 +139,31 @@ describe("loadGalleryPage", () => {
           { caption: { contains: word, mode: "insensitive" } },
           { author: { firstName: { contains: word, mode: "insensitive" } } },
           { author: { lastName: { contains: word, mode: "insensitive" } } },
+          { album: { title: { contains: word, mode: "insensitive" } } },
         ],
       })),
     ]);
     expect(args).toMatchObject({ cursor: { id: "c1" }, skip: 1, take: GALLERY_PAGE_SIZE + 1 });
+  });
+
+  it("orders by when photos were taken, then when they were posted", async () => {
+    db.galleryPost.findMany.mockResolvedValue([]);
+    await loadGalleryPage(member, { by: null, mine: false, q: "", cursor: null });
+    expect(db.galleryPost.findMany.mock.calls[0][0].orderBy).toEqual([
+      { feedAt: "desc" },
+      { createdAt: "desc" },
+      { id: "desc" },
+    ]);
+  });
+
+  it("gives each tile its taken date and sort time", async () => {
+    const taken = new Date("2019-03-04T23:22:05Z");
+    db.galleryPost.findMany.mockResolvedValue([{ ...rowFor("old"), takenAt: taken, feedAt: taken }, rowFor("new")]);
+    const { posts } = await loadGalleryPage(member, { by: null, mine: false, q: "", cursor: null });
+    expect(posts.map((p) => [p.takenAt, p.feedAt])).toEqual([
+      ["2019-03-04T23:22:05.000Z", "2019-03-04T23:22:05.000Z"],
+      [null, "2026-10-01T00:00:00.000Z"],
+    ]);
   });
 
   it("returns a next cursor only when there is another page", async () => {
@@ -190,11 +218,11 @@ describe("loadGalleryPage", () => {
 });
 
 describe("countNewerPosts", () => {
-  it("counts visible posts after the reader's newest", async () => {
+  it("counts visible posts that sort above the reader's top one", async () => {
     const since = new Date("2026-10-22T12:00:00Z");
     await countNewerPosts(member, since);
     expect(db.galleryPost.count).toHaveBeenCalledWith({
-      where: { AND: [visibleTo(member), { createdAt: { gt: since } }] },
+      where: { AND: [visibleTo(member), { feedAt: { gt: since } }] },
     });
   });
 });
@@ -226,6 +254,19 @@ describe("galleryAction create", () => {
     const res = await run({ intent: "create", posts: JSON.stringify([{ ...photo("x"), ...keys }]) });
     expect(res).toMatchObject({ ok: true, created: 1 });
     expect(db.galleryPost.createMany.mock.calls[0][0].data[0]).toMatchObject(keys);
+  });
+
+  it("sorts a photo by when it was taken and the rest by when they were posted", async () => {
+    const res = await run({
+      intent: "create",
+      posts: JSON.stringify([{ ...photo("old"), takenAt: "2019-03-04T23:22:05Z" }, photo("new")]),
+    });
+    expect(res).toMatchObject({ ok: true, created: 2 });
+    const [old, fresh] = db.galleryPost.createMany.mock.calls[0][0].data;
+    expect(old.takenAt).toEqual(new Date("2019-03-04T23:22:05Z"));
+    expect(old.feedAt).toEqual(old.takenAt);
+    expect(fresh.takenAt).toBeNull();
+    expect(fresh.feedAt).toEqual(fresh.createdAt);
   });
 
   it("refuses photos uploaded under someone else's prefix", async () => {
@@ -266,8 +307,22 @@ describe("galleryAction react", () => {
     expect(notify).not.toHaveBeenCalled();
   });
 
-  it("rejects an emoji outside the palette", async () => {
-    expect(await run({ intent: "react", postId: "p1", emoji: "💩" })).toMatchObject({ status: 400 });
+  it("accepts any standard emoji, not just the quick row", async () => {
+    expect(await run({ intent: "react", postId: "p1", emoji: "💩" })).toMatchObject({ ok: true });
+  });
+
+  it("rejects text that isn't one emoji", async () => {
+    for (const emoji of ["hello", "🔥🔥"]) {
+      expect(await run({ intent: "react", postId: "p1", emoji })).toMatchObject({ status: 400 });
+    }
+    expect(db.galleryReaction.upsert).not.toHaveBeenCalled();
+  });
+
+  it("refuses a 21st distinct emoji but still adds to an existing chip", async () => {
+    const used = Array.from({ length: 20 }, (_, i) => ({ emoji: i === 0 ? "🔥" : `:e${i}:` }));
+    db.galleryReaction.findMany.mockResolvedValue(used);
+    expect(await run({ intent: "react", postId: "p1", emoji: "🎉" })).toMatchObject({ status: 409 });
+    expect(await run({ intent: "react", postId: "p1", emoji: "🔥" })).toMatchObject({ ok: true });
   });
 
   it("404s on a post the viewer can't see", async () => {
@@ -483,6 +538,23 @@ describe("galleryDownloadUrl", () => {
     db.galleryPost.findFirst.mockResolvedValue({ imageKey: key, caption: null });
     expect(await galleryDownloadUrl(member, "p1")).toBe(
       `/api/upload/raw?key=${encodeURIComponent(key)}`,
+    );
+  });
+});
+
+describe("galleryImageUrl", () => {
+  it("passes a full URL through untouched, with or without S3", async () => {
+    const url = "https://example.test/photo.jpg";
+    s3.isS3Configured.mockReturnValue(false);
+    expect(await galleryImageUrl(url)).toBe(url);
+    s3.isS3Configured.mockReturnValue(true);
+    expect(await galleryImageUrl(url)).toBe(url);
+  });
+
+  it("still signs uploads keys when S3 is configured", async () => {
+    s3.isS3Configured.mockReturnValue(true);
+    expect(await galleryImageUrl("uploads/gallery/x.jpg")).toBe(
+      "https://s3.test/uploads/gallery/x.jpg",
     );
   });
 });

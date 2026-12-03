@@ -2,19 +2,20 @@ import { useState, useEffect, useRef } from 'react'
 import { useOsChrome } from '~/components/os-chrome'
 import { buttonClasses } from '~/components/ui/Button'
 import { cn } from '~/lib/cn'
-import { redirect, useLoaderData, useSubmit } from 'react-router'
+import { redirect, useLoaderData, useRevalidator, useSubmit } from 'react-router'
+import { useToast } from '~/components/ui/toast'
+import { changeReviewSubmission, type SubmissionAction } from '~/hiring/lib/review-submission'
 import { HelpCircle, X, Check } from 'lucide-react'
-import { prisma } from '~/lib/db'
+import { prisma } from '~/lib/db.server'
 import { recordRouteVisit } from '~/lib/user-pages.server'
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from '~/lib/login-next'
-import { hasCycleAccess, getUserRoles } from '~/lib/roles'
-import { isFeatureEnabled } from '~/lib/feature-flags.server'
+import { hasCycleAccess } from '~/lib/roles'
 import { getCollabToken } from "~/lib/collab-token.server";
-import { getPresenceUser } from '~/lib/presence-user'
+import { getPresenceUser } from '~/lib/presence-user.server'
 import { requirePageSignedOrRedirect } from '~/hiring/lib/confidentiality'
 import { presignAnswers } from '~/hiring/lib/presign'
-import { blindUser, reviewerBlindLabel } from '~/hiring/lib/anonymization.server'
+import { applicationBlindLabel, blindUser } from '~/hiring/lib/anonymization.server'
 import { logApplicationView } from '~/hiring/lib/application-view-audit.server'
 import { logAuditEvent } from '~/lib/audit'
 import { describeReviewChange } from '~/hiring/lib/review'
@@ -49,7 +50,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const auth = await requireAuth(request)
   if (!auth.ok) return redirectToLogin(request)
 
-  const [applicationBase, reviewer, collabToken, roles] = await Promise.all([
+  const [applicationBase, reviewer, collabToken] = await Promise.all([
     prisma.application.findUniqueOrThrow({
       where: { id: params.id },
       include: {
@@ -71,7 +72,6 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     }),
     prisma.user.findUniqueOrThrow({ where: { id: auth.user.sub } }),
     getCollabToken(request),
-    getUserRoles(auth.user.sub, request),
   ])
   const cycleId = applicationBase.applicationCycleId
 
@@ -107,12 +107,13 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       },
     }),
   )
-  const blindLabelP = reviewerBlindLabel({
-    reviewerId: auth.user.sub,
-    cycleId,
-    applicationId: applicationBase.id,
-    anonymizeReview: applicationBase.applicationCycle.anonymizeReview,
-  })
+  const blindLabelP = cycleReviewersP.then((crs) =>
+    applicationBlindLabel({
+      cycleId,
+      applicationId: applicationBase.id,
+      domainIds: crs.map((cr) => cr.domainId),
+    }),
+  )
 
   const [
     cycleReviewers,
@@ -143,9 +144,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     // Includes internal instructor notes; this page is behind cycle access +
     // confidentiality.
     getEducationEngagement(applicantUserId),
-    isFeatureEnabled('application-events', auth.user.sub, roles, request).then((on) =>
-      on ? getHiringEventEngagement(applicantUserId) : [],
-    ),
+    getHiringEventEngagement(applicantUserId),
     blindLabelP.then((label) =>
       listPriorApplications({
         userId: applicantUserId,
@@ -375,6 +374,8 @@ export default function ReviewerApplicationReview() {
     presenceSubtitle,
   } = useLoaderData<typeof loader>()
   const submit = useSubmit()
+  const revalidator = useRevalidator()
+  const toast = useToast()
   const { pageTitle, bodyText, panel, popover, sectionTitle, heading, headingIcon } = useOsChrome()
 
   const cycle = application.applicationCycle
@@ -435,6 +436,17 @@ export default function ReviewerApplicationReview() {
   }
 
   const isSubmitted = !!existingReview?.submittedAt
+
+  const changeSubmission = (action: SubmissionAction) => {
+    if (!existingReview) return
+    return changeReviewSubmission({
+      reviewId: existingReview.id,
+      action,
+      flushSave,
+      revalidate: () => revalidator.revalidate(),
+      onError: toast.error,
+    })
+  }
 
   // Auto-save scores, recommendation, and annotations on change.
   // Feedback and rejectionRationale are handled by the collab server.
@@ -672,15 +684,7 @@ export default function ReviewerApplicationReview() {
                   <>
                     {existingReview && (
                       <button
-                        onClick={async () => {
-                          // Reloading while the save is in flight aborts it: the
-                          // last edits are lost and the error page flashes.
-                          await flushSave()
-                          const res = await fetch(`/api/hiring/reviews/${existingReview.id}/submit`, {
-                            method: 'POST', credentials: 'include',
-                          })
-                          if (res.ok) window.location.reload()
-                        }}
+                        onClick={() => changeSubmission('submit')}
                         className={buttonClasses('primary', 'md', 'w-full')}
                       >
                         Submit review
@@ -694,12 +698,7 @@ export default function ReviewerApplicationReview() {
                       <span className="text-sm font-medium text-foreground">Review submitted</span>
                     </div>
                     <button
-                      onClick={async () => {
-                        const res = await fetch(`/api/hiring/reviews/${existingReview.id}/unsubmit`, {
-                          method: 'POST', credentials: 'include',
-                        })
-                        if (res.ok) window.location.reload()
-                      }}
+                      onClick={() => changeSubmission('unsubmit')}
                       className={buttonClasses('secondary', 'md', 'w-full')}
                     >
                       Unsubmit and edit

@@ -1,25 +1,39 @@
 // Partner application record modal — follows TaskModal's conventions (record
-// mode with a pencil to edit, useDialog guarded close) but
-// wide, with one column of tabs; the editable properties lead the Details
-// tab. specs/partner-crm.md §5.
+// mode with a pencil to edit, useDialog guarded close) but wide, with the
+// detail pages' tab row over the content and the editable properties in a
+// persistent sidebar on the right. specs/partner-crm.md §5.
 //
 // Mounted from the board route (app/partners/components/PartnerBoard.tsx),
 // so every save posts through a plain fetch() to the detail route's action
 // (see partner-detail-fetch.ts) rather than a <Form>/useFetcher — a
 // cross-route redirect from a fetcher would navigate the whole app there.
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router";
-import { Maximize2, Pencil, X } from "lucide-react";
+import {
+  Activity,
+  CalendarDays,
+  CalendarRange,
+  FolderKanban,
+  ClipboardCheck,
+  FileText,
+  Mail,
+  Maximize2,
+  Pencil,
+  ScrollText,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 import { Modal } from "~/components/Modal";
 import { MultiSelect, Select, Tooltip } from "~/components/ui/floating";
 import { Button, buttonClasses } from "~/components/ui/Button";
-import { SegmentedTabButtons } from "~/components/AreaPillNav";
+import { PageTabRow } from "~/components/os-page";
 import { useDialog } from "~/components/ui/dialog";
 import { modalCardClass } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
-import { Pill } from "~/hiring/components/cycle-setup/SetupCard";
+import { Pill } from "~/components/ui/Pill";
 import { PARTNER_STAGE_LABELS } from "../lib/partner-application";
+import { postPartnerApplicationIntent } from "../lib/partner-detail-fetch";
 import type { PartnerCardModel } from "../lib/partner-board";
 import type { ApplicationDetailResponse } from "../lib/partner-application-detail";
 import { ActivityTab } from "./application/ActivityTab";
@@ -28,21 +42,25 @@ import { MeetingsTab } from "./application/MeetingsTab";
 import { EvaluationTab } from "./application/EvaluationTab";
 import { EmailTab } from "./application/EmailTab";
 import { PropertyRail } from "./application/PropertyRail";
-import { DetailsLayout, STAGE_TONE } from "./application/rail";
+import { STAGE_TONE } from "./application/rail";
 import { StageActions } from "./application/StageActions";
+import { DeleteApplicationButton } from "./application/DeleteApplicationButton";
 import { SowTab } from "./application/SowTab";
 import { ScheduleInterviewModal } from "./ScheduleInterviewModal";
+import { ProjectIcon } from "~/components/ProjectIcon";
+import { ProjectIconPicker } from "~/projects/components/ProjectIconPicker";
 
 const TAB_ROW_LIMIT = 8;
 
-type Tab = "activity" | "details" | "sow" | "meetings" | "evaluation" | "email";
-const TABS: { key: Tab; label: string }[] = [
-  { key: "activity", label: "Activity" },
-  { key: "details", label: "Details" },
-  { key: "sow", label: "Statement of work" },
-  { key: "meetings", label: "Meetings" },
-  { key: "evaluation", label: "Evaluation" },
-  { key: "email", label: "Email" },
+type Tab = "planning" | "activity" | "details" | "sow" | "meetings" | "evaluation" | "email";
+const PLANNING_TAB = { key: "planning" as const, label: "Planning", icon: CalendarRange };
+const TABS: { key: Tab; label: string; icon: LucideIcon }[] = [
+  { key: "activity", label: "Activity", icon: Activity },
+  { key: "details", label: "Details", icon: FileText },
+  { key: "sow", label: "Statement of work", icon: ScrollText },
+  { key: "meetings", label: "Meetings", icon: CalendarDays },
+  { key: "evaluation", label: "Evaluation", icon: ClipboardCheck },
+  { key: "email", label: "Email", icon: Mail },
 ];
 
 const CREATE_SOURCES: { value: string; label: string }[] = [
@@ -59,19 +77,24 @@ export function PartnerApplicationModal({
   termOptions,
   onClose,
   onChanged,
+  planningTab,
+  projectId,
 }: {
   /** null = create mode. */
-  card: PartnerCardModel | null;
+  card: Pick<PartnerCardModel, "id"> | null;
   canEdit: boolean;
   domainOptions: { id: string; name: string }[];
   termOptions: { id: string; code: string }[];
   onClose: () => void;
   /** Called after any save/move/create the caller should refresh the board for. */
   onChanged: () => void;
+  planningTab?: ReactNode;
+  projectId?: string | null;
 }) {
   const isCreate = !card;
   const dialog = useDialog();
-  const [tab, setTab] = useState<Tab>("activity");
+  const [tab, setTab] = useState<Tab>(planningTab ? "planning" : "activity");
+  const tabs = planningTab ? [PLANNING_TAB, ...TABS] : TABS;
   const [detail, setDetail] = useState<ApplicationDetailResponse | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [editingTitle, setEditingTitle] = useState(false);
@@ -187,6 +210,12 @@ export function PartnerApplicationModal({
     refresh();
   }
 
+  async function saveIcon(emoji: string | null) {
+    if (!detail) return;
+    await postPartnerApplicationIntent(detail.application.id, "icon", { iconEmoji: emoji });
+    refresh();
+  }
+
   const availableDomains = detail
     ? domainOptions.filter((d) => !detail.application.domains.some((ad) => ad.domainId === d.id))
     : domainOptions;
@@ -198,7 +227,8 @@ export function PartnerApplicationModal({
         onClose={() => void guardedClose()}
         labelledBy="partner-application-modal-title"
         containerClassName={cn(
-          modalCardClass("max-w-4xl"),
+          // Record mode is wider: content column plus the property sidebar.
+          modalCardClass(isCreate ? "max-w-4xl" : "max-w-5xl"),
           // A fixed frame, so switching to a short tab doesn't resize the dialog.
           isCreate ? "flex flex-col" : "flex h-[85vh] flex-col",
         )}
@@ -239,12 +269,21 @@ export function PartnerApplicationModal({
                 </Button>
               </form>
             ) : (
-              <h2
-                id="partner-application-modal-title"
-                className="os-record-name os-modal-title min-w-0 flex-1 break-words"
-              >
-                {detail?.application.title ?? "Loading…"}
-              </h2>
+              <div className="flex min-w-0 items-center gap-2">
+                {detail && canEdit && (
+                  <ProjectIconPicker
+                    iconEmoji={detail.application.iconEmoji}
+                    editing
+                    onChange={(emoji) => void saveIcon(emoji)}
+                  />
+                )}
+                {detail && !canEdit && detail.application.iconEmoji && (
+                  <ProjectIcon iconEmoji={detail.application.iconEmoji} size="lg" />
+                )}
+                <h2 id="partner-application-modal-title" className="os-modal-title min-w-0 flex-1 break-words">
+                  {detail?.application.title ?? "Loading…"}
+                </h2>
+              </div>
             )}
             {!isCreate && detail && (
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-os-grey">
@@ -260,15 +299,24 @@ export function PartnerApplicationModal({
           </div>
           <div className="flex flex-shrink-0 items-center gap-1.5">
             {!isCreate && detail && (
-              <Tooltip content="Open full page">
-                <Link
-                  to={`/core/partners/applications/${detail.application.id}`}
-                  className="os-icon-btn"
-                  aria-label="Open full page"
-                >
-                  <Maximize2 className="h-4 w-4" aria-hidden />
-                </Link>
-              </Tooltip>
+              <>
+                {projectId && (
+                  <Tooltip content="Open project">
+                    <Link to={`/projects/${projectId}`} className="os-icon-btn" aria-label="Open project">
+                      <FolderKanban className="h-4 w-4" aria-hidden />
+                    </Link>
+                  </Tooltip>
+                )}
+                <Tooltip content="Open full page">
+                  <Link
+                    to={`/core/partners/applications/${detail.application.id}`}
+                    className="os-icon-btn"
+                    aria-label="Open full page"
+                  >
+                    <Maximize2 className="h-4 w-4" aria-hidden />
+                  </Link>
+                </Tooltip>
+              </>
             )}
             {!isCreate && !editingTitle && canEdit && detail && (
               <button
@@ -282,6 +330,16 @@ export function PartnerApplicationModal({
               >
                 <Pencil className="h-4 w-4" aria-hidden />
               </button>
+            )}
+            {!isCreate && !editingTitle && canEdit && detail && !detail.application.resultingProjectId && (
+              <DeleteApplicationButton
+                applicationId={detail.application.id}
+                title={detail.application.title}
+                onDeleted={() => {
+                  onClose();
+                  onChanged();
+                }}
+              />
             )}
             <button type="button" onClick={() => void guardedClose()} className="os-icon-btn" aria-label="Close">
               <X className="h-5 w-5" aria-hidden />
@@ -377,18 +435,26 @@ export function PartnerApplicationModal({
           ) : !detail ? (
             <p className="text-sm text-muted-foreground">Loading…</p>
           ) : (
-            <div className="min-w-0">
-                <SegmentedTabButtons
-                  label="Application sections"
-                  items={TABS.map((t) => ({ label: t.label, active: tab === t.key, onClick: () => setTab(t.key) }))}
-                />
-                <div className="mt-5">
+            <>
+            <PageTabRow
+              label="Application sections"
+              tabs={tabs.map((t) => ({
+                label: t.label,
+                icon: t.icon,
+                active: tab === t.key,
+                onClick: () => setTab(t.key),
+              }))}
+            />
+            <div className="mt-5 min-w-0 md:grid md:grid-cols-[minmax(0,1fr)_280px] md:gap-8">
+              <div className="min-w-0">
+                <div>
+                  {tab === "planning" && planningTab}
                   {tab === "activity" && (
                     <ActivityTab
                       applicationId={detail.application.id}
                       activities={detail.activities}
                       actorNames={detail.actorNames}
-                      emailThreads={detail.partnerEmailOn ? detail.emailThreads : []}
+                      emailThreads={detail.emailThreads}
                       canEdit={canEdit}
                       limit={TAB_ROW_LIMIT}
                       viewAllHref={`/core/partners/applications/${detail.application.id}?tab=activity`}
@@ -396,24 +462,27 @@ export function PartnerApplicationModal({
                     />
                   )}
                   {tab === "details" && (
-                    <DetailsLayout>
-                    <PropertyRail
-                      application={detail.application}
-                      canEdit={canEdit}
-                      domainOptions={availableDomains}
-                      termOptions={termOptions}
-                      contract={detail.contract}
-                      contractDocuments={detail.contractDocuments}
-                      financeOn={detail.financeOn}
-                      onChanged={refresh}
-                    />
-                    <DetailsTab
-                      summary={detail.application.summary}
-                      formAnswers={detail.formAnswers}
-                      domains={detail.application.domains}
-                      viewAllHref={`/core/partners/applications/${detail.application.id}?tab=details`}
-                    />
-                    </DetailsLayout>
+                    <div className="os-form flex flex-col divide-y divide-os-container">
+                      <DetailsTab
+                        applicationId={detail.application.id}
+                        summary={detail.application.summary}
+                        formAnswers={detail.formAnswers}
+                        domains={detail.application.domains}
+                        canEdit={canEdit}
+                        onChanged={refresh}
+                        viewAllHref={`/core/partners/applications/${detail.application.id}?tab=details`}
+                      />
+                      <PropertyRail
+                        sections="deal"
+                        application={detail.application}
+                        canEdit={canEdit}
+                        domainOptions={availableDomains}
+                        termOptions={termOptions}
+                        contract={detail.contract}
+                        contractDocuments={detail.contractDocuments}
+                        onChanged={refresh}
+                      />
+                    </div>
                   )}
                   {tab === "sow" && (
                     <SowTab
@@ -451,11 +520,28 @@ export function PartnerApplicationModal({
                     <EmailTab
                       contactId={detail.application.applicant.id}
                       threads={detail.emailThreads}
-                      partnerEmailOn={detail.partnerEmailOn}
                     />
                   )}
                 </div>
+              </div>
+              <aside
+                aria-label="Application properties"
+                className="os-form mt-8 flex min-w-0 flex-col divide-y divide-os-container border-t border-os-container pt-4 md:mt-0 md:border-l md:border-t-0 md:pl-6 md:pt-0"
+              >
+                <PropertyRail
+                  sections="status"
+                  application={detail.application}
+                  canEdit={canEdit}
+                  domainOptions={availableDomains}
+                  termOptions={termOptions}
+                  contract={detail.contract}
+                  contractDocuments={detail.contractDocuments}
+                  coreMembers={detail.coreMembers}
+                  onChanged={refresh}
+                />
+              </aside>
             </div>
+            </>
           )}
         </div>
 

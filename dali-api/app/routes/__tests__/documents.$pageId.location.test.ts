@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-vi.mock("~/lib/db", () => ({
+vi.mock("~/lib/db.server", () => ({
   prisma: {
     page: { findUnique: vi.fn(), findMany: vi.fn() },
     docTag: { findMany: vi.fn() },
@@ -22,31 +22,29 @@ vi.mock("~/lib/pageAccess.server", () => ({
 }));
 vi.mock("~/lib/page-sharing.server", () => ({ groupIdsForUser: vi.fn() }));
 vi.mock("~/lib/note-path.server", () => ({ notebookItemLocation: vi.fn(), pageItemLocation: vi.fn() }));
-vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: vi.fn() }));
-vi.mock("~/lib/notebooks.server", () => ({ canManageNotebook: vi.fn() }));
-vi.mock("~/lib/notebook-series.server", () => ({ nextNoteTargets: vi.fn() }));
+vi.mock("~/calendar/lib/notebooks.server", () => ({ canManageNotebook: vi.fn() }));
+vi.mock("~/calendar/lib/notebook-series.server", () => ({ nextNoteTargets: vi.fn() }));
 vi.mock("~/lib/user-pages.server", () => ({ isFavorited: vi.fn(), recordPageVisit: vi.fn() }));
 vi.mock("~/lib/page-share-access.server", () => ({ canManageSharing: vi.fn() }));
 vi.mock("~/lib/collab-token.server", () => ({ getCollabToken: vi.fn() }));
-vi.mock("~/lib/presence-user", () => ({ getPresenceUser: vi.fn() }));
-vi.mock("~/lib/meeting-recording.server", () => ({
+vi.mock("~/lib/presence-user.server", () => ({ getPresenceUser: vi.fn() }));
+vi.mock("~/calendar/lib/meeting-recording.server", () => ({
   ACTIVE_RECORDING_STATUSES: [],
   latestRecordingFor: vi.fn(),
 }));
 vi.mock("~/lib/roles", () => ({ getUserRoles: vi.fn(), isProjectMember: vi.fn() }));
-vi.mock("~/lib/scheduled-meeting", () => ({ ensureOccurrenceRoster: vi.fn() }));
-vi.mock("~/lib/drive-crumbs.server", () => ({ driveFolderCrumbs: vi.fn() }));
+vi.mock("~/calendar/lib/meeting-roster.server", () => ({ ensureOccurrenceRoster: vi.fn() }));
+vi.mock("~/drive/lib/drive-crumbs.server", () => ({ driveFolderCrumbs: vi.fn() }));
 
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { requireAuth, redirectPartnerToPortal, isNonMember } from "~/lib/auth";
 import { getPageAccess, getPageAccessBulk } from "~/lib/pageAccess.server";
 import { groupIdsForUser } from "~/lib/page-sharing.server";
 import { notebookItemLocation, pageItemLocation } from "~/lib/note-path.server";
-import { isFeatureEnabled } from "~/lib/feature-flags.server";
-import { canManageNotebook } from "~/lib/notebooks.server";
-import { nextNoteTargets } from "~/lib/notebook-series.server";
+import { canManageNotebook } from "~/calendar/lib/notebooks.server";
+import { nextNoteTargets } from "~/calendar/lib/notebook-series.server";
 import { getUserRoles } from "~/lib/roles";
-import { latestRecordingFor } from "~/lib/meeting-recording.server";
+import { latestRecordingFor } from "~/calendar/lib/meeting-recording.server";
 import { loader } from "../documents.$pageId";
 
 const db = prisma as any;
@@ -147,31 +145,19 @@ describe("documents.$pageId loader location line", () => {
     expect(notebookItemLocation).not.toHaveBeenCalled();
   });
 
-  it("gives a plain document its Drive place when the new shell is on", async () => {
+  it("gives a plain document its Drive place", async () => {
     db.page.findUnique.mockResolvedValue(page({ parent: null, parentPageId: "f1" }));
     vi.mocked(getPageAccess).mockResolvedValue(access(true) as any);
-    vi.mocked(isFeatureEnabled).mockResolvedValue(true);
     vi.mocked(pageItemLocation).mockResolvedValue(LOCATION as any);
 
     const data = await call();
 
-    expect(isFeatureEnabled).toHaveBeenCalledWith("desktop-tabs", "u1", expect.anything(), expect.any(Request));
     expect(data.docLocation).toEqual(LOCATION);
     expect(pageItemLocation).toHaveBeenCalledWith(expect.objectContaining({ id: "t1" }), "u1", expect.any(Request));
   });
 
-  it("skips the Drive lookup when the new shell is off", async () => {
-    db.page.findUnique.mockResolvedValue(page({ parent: null, parentPageId: "f1" }));
-    vi.mocked(getPageAccess).mockResolvedValue(access(true) as any);
-    vi.mocked(isFeatureEnabled).mockResolvedValue(false);
-
-    expect((await call()).docLocation).toBeNull();
-    expect(pageItemLocation).not.toHaveBeenCalled();
-  });
-
   it("leaves a note's place to its notebook", async () => {
     vi.mocked(getPageAccess).mockResolvedValue(access(true) as any);
-    vi.mocked(isFeatureEnabled).mockResolvedValue(true);
 
     expect((await call()).docLocation).toBeNull();
     expect(pageItemLocation).not.toHaveBeenCalled();

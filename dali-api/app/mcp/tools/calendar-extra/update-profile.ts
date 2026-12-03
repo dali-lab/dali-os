@@ -1,5 +1,5 @@
-// MCP `update_profile` — self-only profile field edit. Mirrors the profile
-// intent from runProfileAction in members/lib/profile-page.server.ts.
+// MCP `update_profile` — self-only profile field edit, on the shared
+// updateProfileFields service (members/lib/profile-update.server.ts).
 // Only the authenticated caller can edit their own profile (no Admin-as-others).
 // Requires the `mcp:write` scope.
 //
@@ -7,16 +7,20 @@
 // plus classYear and birthday):
 //   firstName, lastName, pronouns, handle, timezone, photoUrl,
 //   classYear, linkedinUrl, githubUsername, personalSite,
-//   major, hometown, birthday, dietaryRestrictions, phoneNumber, personalEmail
+//   majors, minors, hometown, birthday, dietaryRestrictions, phoneNumber, personalEmail
 //
 // Excluded:
 //   bio — lives in a Yjs/BlockNote collab doc; edit via the collab layer.
 //   netId — CAS-authoritative; editing here risks unique-key conflicts.
 
-import { prisma } from "~/lib/db";
-import { normalizeHandle } from "~/lib/handle";
-import { isValidTimezone } from "~/lib/timezone";
-import { McpInvalidError } from "../../registry";
+import {
+  updateProfileFields,
+  ProfileConflictError,
+  ProfileValidationError,
+  type ProfileField,
+} from "~/members/lib/profile-update.server";
+import { prisma } from "~/lib/db.server";
+import { McpInvalidError } from "../../errors";
 
 export const UPDATE_PROFILE_DEF = {
   name: "update_profile",
@@ -25,6 +29,7 @@ export const UPDATE_PROFILE_DEF = {
     "firstName and lastName must both be non-empty if either is provided. " +
     "birthday must be YYYY-MM-DD. classYear must be 1900–2100. " +
     "personalEmail must contain @. Empty string clears a nullable field. " +
+    "hideActivity true hides your online presence from other members. " +
     "bio is a collaborative document and cannot be changed here.",
   inputSchema: {
     type: "object" as const,
@@ -39,12 +44,14 @@ export const UPDATE_PROFILE_DEF = {
       linkedinUrl: { type: "string", description: "LinkedIn profile URL. Empty string clears." },
       githubUsername: { type: "string", description: "GitHub username. Empty string clears." },
       personalSite: { type: "string", description: "Personal website URL. Empty string clears." },
-      major: { type: "string", description: "Field of study / major. Empty string clears." },
+      majors: { type: "array", items: { type: "string" }, maxItems: 4, description: "Majors, replacing the current list. Empty array clears." },
+      minors: { type: "array", items: { type: "string" }, maxItems: 4, description: "Minors, replacing the current list. Empty array clears." },
       hometown: { type: "string", description: "Hometown. Empty string clears." },
       birthday: { type: "string", description: "Birthday in YYYY-MM-DD format. Empty string clears." },
       dietaryRestrictions: { type: "string", description: "Dietary restrictions / allergies. Empty string clears." },
       phoneNumber: { type: "string", description: "Phone number. Empty string clears." },
       personalEmail: { type: "string", description: "Personal (non-Dartmouth) email. Must contain @. Empty string clears." },
+      hideActivity: { type: "boolean", description: "True to hide your activity from other members, false to show it." },
     },
     additionalProperties: false,
   },
@@ -62,114 +69,56 @@ type Input = {
   linkedinUrl?: string;
   githubUsername?: string;
   personalSite?: string;
-  major?: string;
+  majors?: string[];
+  minors?: string[];
   hometown?: string;
   birthday?: string;
   dietaryRestrictions?: string;
   phoneNumber?: string;
   personalEmail?: string;
+  hideActivity?: boolean;
 };
 
-// Nullable text fields: input key → Prisma/DB column name (they match).
-const NULLABLE_TEXT_FIELDS: Array<keyof Input & string> = [
-  "pronouns",
-  "linkedinUrl",
-  "githubUsername",
-  "personalSite",
-  "major",
-  "hometown",
-  "dietaryRestrictions",
-  "phoneNumber",
-  "photoUrl",
-];
+const MESSAGES: Record<ProfileField, string> = {
+  name: "firstName and lastName must both be non-empty if provided",
+  personalEmail: "personalEmail looks malformed — must contain @",
+  timeZone: "That timezone isn't a recognized IANA zone",
+  classYear: "classYear must be a 4-digit year between 1900 and 2100",
+  birthday: "birthday must be a valid date in YYYY-MM-DD format",
+  handle: "That handle is already taken",
+  netId: "A unique constraint was violated",
+  askMeAbout: "askMeAbout takes up to 10 topics of 40 characters each",
+  study: "majors and minors take up to 4 entries of 60 characters each",
+  textLength: "Text must be 300 characters or fewer",
+  unique: "A unique constraint was violated",
+};
 
-export async function runUpdateProfile(userId: string, input: Input) {
-  const data: Record<string, string | number | Date | null> = {};
-  const updated: Record<string, unknown> = {};
+type Updated = Awaited<ReturnType<typeof updateProfileFields>>["updated"];
 
-  if (input.firstName !== undefined || input.lastName !== undefined) {
-    const firstName = (input.firstName ?? "").trim();
-    const lastName = (input.lastName ?? "").trim();
-    if (!firstName || !lastName) {
-      throw new McpInvalidError("firstName and lastName must both be non-empty if provided");
-    }
-    data.firstName = firstName;
-    data.lastName = lastName;
-    updated.firstName = firstName;
-    updated.lastName = lastName;
-  }
-
-  for (const field of NULLABLE_TEXT_FIELDS) {
-    if (input[field] !== undefined) {
-      const val = (input[field] as string).trim();
-      data[field] = val === "" ? null : val;
-      updated[field] = data[field];
-    }
-  }
-
-  if (input.handle !== undefined) {
-    const raw = input.handle.trim();
-    const normalized = normalizeHandle(raw);
-    data.handle = normalized === "" ? null : normalized;
-    updated.handle = data.handle;
-  }
-
-  if (input.timezone !== undefined) {
-    const tz = input.timezone.trim();
-    if (!isValidTimezone(tz)) {
-      throw new McpInvalidError("That timezone isn't a recognized IANA zone");
-    }
-    data.timeZone = tz;
-    updated.timezone = tz;
-  }
-
-  if (input.classYear !== undefined) {
-    data.classYear = input.classYear;
-    updated.classYear = input.classYear;
-  }
-
-  if (input.personalEmail !== undefined) {
-    const val = input.personalEmail.trim();
-    if (val !== "" && !val.includes("@")) {
-      throw new McpInvalidError("personalEmail looks malformed — must contain @");
-    }
-    data.personalEmail = val === "" ? null : val;
-    updated.personalEmail = data.personalEmail;
-  }
-
-  if (input.birthday !== undefined) {
-    const raw = input.birthday.trim();
-    if (raw === "") {
-      data.birthday = null;
-      updated.birthday = null;
-    } else {
-      const d = new Date(`${raw}T00:00:00Z`);
-      if (Number.isNaN(d.getTime())) {
-        throw new McpInvalidError("birthday must be a valid date in YYYY-MM-DD format");
-      }
-      data.birthday = d;
-      updated.birthday = raw;
-    }
-  }
-
-  if (Object.keys(data).length === 0) {
-    return { ok: true, updated: {} };
-  }
-
+export async function runUpdateProfile(userId: string, input: Input): Promise<{ ok: true; updated: Updated }> {
+  const { timezone, hideActivity, ...rest } = input;
   try {
-    await prisma.user.update({ where: { id: userId }, data });
+    const fields = { ...rest, ...(timezone !== undefined ? { timeZone: timezone } : {}) };
+    const { updated } =
+      Object.keys(fields).length > 0 || hideActivity === undefined
+        ? await updateProfileFields(userId, fields, { allowNetId: false })
+        : { updated: {} as Updated };
+    if (hideActivity !== undefined) {
+      await prisma.user.update({ where: { id: userId }, data: { hideActivity } });
+    }
+    const { timeZone, ...others } = updated;
+    return {
+      ok: true,
+      updated: {
+        ...others,
+        ...(timeZone !== undefined ? { timezone: timeZone } : {}),
+        ...(hideActivity !== undefined ? { hideActivity } : {}),
+      },
+    };
   } catch (e) {
-    const err = e as { code?: string; meta?: { target?: string[] | string } } | null;
-    if (err?.code === "P2002") {
-      const target = err.meta?.target;
-      const fields = Array.isArray(target) ? target : target ? [target] : [];
-      if (fields.some((f) => f.includes("handle"))) {
-        throw new McpInvalidError("That handle is already taken");
-      }
-      throw new McpInvalidError("A unique constraint was violated");
+    if (e instanceof ProfileValidationError || e instanceof ProfileConflictError) {
+      throw new McpInvalidError(MESSAGES[e.field]);
     }
     throw e;
   }
-
-  return { ok: true, updated };
 }

@@ -16,11 +16,11 @@ vi.mock("~/lib/cors", () => ({
   withCors: (_req: Request, res: Response) => res,
   handlePreflight: () => null,
 }));
-vi.mock("~/lib/google-calendar", () => ({
+vi.mock("~/calendar/lib/google-calendar.server", () => ({
   fetchBusyEvents: mockFetchBusyEvents,
   searchCalendarEvents: mockSearchCalendarEvents,
 }));
-vi.mock("~/lib/db", () => ({
+vi.mock("~/lib/db.server", () => ({
   prisma: { notification: { findMany: vi.fn().mockResolvedValue([]) } },
 }));
 

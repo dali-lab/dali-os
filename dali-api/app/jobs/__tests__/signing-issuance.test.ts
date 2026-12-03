@@ -1,12 +1,12 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
-vi.mock("~/lib/db");
+vi.mock("~/lib/db.server");
 vi.mock("~/lib/roles", () => ({ currentTerm: vi.fn() }));
-vi.mock("~/signing/lib/notify.server", () => ({ notifySignRequest: vi.fn() }));
+vi.mock("~/signing/lib/activate.server", () => ({ activateVersion: vi.fn() }));
 
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { currentTerm } from "~/lib/roles";
-import { notifySignRequest } from "~/signing/lib/notify.server";
+import { activateVersion } from "~/signing/lib/activate.server";
 import { runSigningIssuance } from "~/jobs/signing-issuance.server";
 
 const mockPrisma = prisma as unknown as Record<
@@ -14,7 +14,7 @@ const mockPrisma = prisma as unknown as Record<
   Record<string, ReturnType<typeof vi.fn>>
 >;
 const mockCurrentTerm = currentTerm as unknown as ReturnType<typeof vi.fn>;
-const mockNotify = notifySignRequest as unknown as ReturnType<typeof vi.fn>;
+const mockActivate = activateVersion as unknown as ReturnType<typeof vi.fn>;
 
 const NOW = new Date("2026-09-15T12:00:00Z");
 const CTX = { now: NOW, lastSuccessAt: null, settings: {} };
@@ -22,34 +22,34 @@ const CTX = { now: NOW, lastSuccessAt: null, settings: {} };
 beforeEach(() => {
   vi.resetAllMocks();
   mockCurrentTerm.mockResolvedValue({ id: "term-26f", code: "26F" });
+  mockActivate.mockResolvedValue({ ok: true, bindingId: "b-new" });
 });
 
 describe("runSigningIssuance", () => {
-  it("materializes the current term's binding for an already-activated PerTerm doc and notifies", async () => {
+  it("activates the last-enforced version for the current term through activateVersion", async () => {
     mockPrisma.signingDocument.findMany.mockResolvedValue([
       { id: "doc1", bindings: [{ versionId: "v1" }] },
     ]);
-    mockPrisma.signingBinding.findUnique.mockResolvedValue(null); // not yet issued this term
-    mockPrisma.signingBinding.create.mockResolvedValue({ id: "b-new" });
+    mockPrisma.signingBinding.findUnique.mockResolvedValue(null);
 
     const result = await runSigningIssuance(CTX);
 
-    // Only recurring, opted-in (≥1 binding), non-archived docs are considered.
     expect(mockPrisma.signingDocument.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { cadence: "PerTerm", archivedAt: null, bindings: { some: {} } },
       }),
     );
-    // Carries the last-enforced version forward into the new term's scope.
-    expect(mockPrisma.signingBinding.create).toHaveBeenCalledWith({
-      data: { documentId: "doc1", versionId: "v1", scopeKey: "term:term-26f", termId: "term-26f" },
-      select: { id: true },
+    expect(mockActivate).toHaveBeenCalledWith({
+      documentId: "doc1",
+      versionId: "v1",
+      userId: null,
+      termId: "term-26f",
     });
-    expect(mockNotify).toHaveBeenCalledWith("b-new");
+    expect(mockPrisma.signingBinding.create).not.toHaveBeenCalled();
     expect(result.items).toBe(1);
   });
 
-  it("is idempotent — a re-tick with the term's binding present creates nothing and does not notify", async () => {
+  it("does nothing when the term's binding already exists", async () => {
     mockPrisma.signingDocument.findMany.mockResolvedValue([
       { id: "doc1", bindings: [{ versionId: "v1" }] },
     ]);
@@ -57,9 +57,25 @@ describe("runSigningIssuance", () => {
 
     const result = await runSigningIssuance(CTX);
 
-    expect(mockPrisma.signingBinding.create).not.toHaveBeenCalled();
-    expect(mockNotify).not.toHaveBeenCalled();
+    expect(mockActivate).not.toHaveBeenCalled();
     expect(result.items).toBe(0);
+  });
+
+  it("skips a document whose activation fails and keeps going", async () => {
+    mockPrisma.signingDocument.findMany.mockResolvedValue([
+      { id: "doc1", bindings: [{ versionId: "v1" }] },
+      { id: "doc2", bindings: [{ versionId: "v2" }] },
+    ]);
+    mockPrisma.signingBinding.findUnique.mockResolvedValue(null);
+    mockActivate
+      .mockResolvedValueOnce({ error: "Version not found." })
+      .mockResolvedValueOnce({ ok: true, bindingId: "b2" });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const result = await runSigningIssuance(CTX);
+
+    expect(mockActivate).toHaveBeenCalledTimes(2);
+    expect(result.items).toBe(1);
   });
 
   it("no-ops when there is no current term", async () => {

@@ -7,9 +7,10 @@
 //
 // Requires the `mcp:admin` scope; caller must be a Core lead.
 
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { isCore } from "~/lib/roles";
 import { renderEmail } from "~/lib/email";
+import { renderTemplateMail } from "~/email/lib/template-mail.server";
 import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
 import {
   emailTemplateDef,
@@ -17,6 +18,7 @@ import {
   type EmailTemplateKey,
 } from "~/email/lib/registry";
 import {
+  EmailTemplateRequiredVarsError,
   getEmailTemplate,
   rollbackEmailTemplate,
   saveEmailTemplate,
@@ -93,11 +95,16 @@ export async function runManageEmailTemplate(ctx: McpCtx, args: Input) {
   const def = emailTemplateDef(key);
 
   if (action === "save") {
-    await saveEmailTemplate(
-      key,
-      { subject: args.subject ?? "", body: args.body ?? "" },
-      callerId,
-    );
+    try {
+      await saveEmailTemplate(
+        key,
+        { subject: args.subject ?? "", body: args.body ?? "" },
+        callerId,
+      );
+    } catch (err) {
+      if (err instanceof EmailTemplateRequiredVarsError) throw new McpInvalidError(err.message);
+      throw err;
+    }
     return { key, saved: true as const };
   }
 
@@ -135,15 +142,16 @@ export async function runManageEmailTemplate(ctx: McpCtx, args: Input) {
       throw new McpInvalidError("Your account has no DALI email address on file.");
     }
 
-    const rendered = renderEmail(copy, def.sample as never);
+    const mail = renderTemplateMail(key, renderEmail(copy, def.sample as never));
     // No dedupKey — a test send must go through every time. Sent as the identity
     // this email really uses, so the From: address matches production.
     const { id } = await enqueueOutbound({
       channel: "email",
       purpose: def.purpose,
       target: user.daliEmail,
-      subject: `[TEST] ${rendered.subject}`,
-      bodyHtml: rendered.html,
+      subject: `[TEST] ${mail.subject}`,
+      bodyHtml: mail.html,
+      bodyText: mail.text,
       eventType: "admin.test_email",
     });
     await drainNow([id]);

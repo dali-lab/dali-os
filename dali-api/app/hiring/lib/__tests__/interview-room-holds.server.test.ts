@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
-vi.mock("~/lib/db", () => {
+vi.mock("~/lib/db.server", () => {
   const prisma = {
     applicationCycle: { findUnique: vi.fn() },
     scheduledMeeting: { update: vi.fn() },
@@ -8,7 +8,7 @@ vi.mock("~/lib/db", () => {
   };
   return { prisma };
 });
-vi.mock("~/lib/rooms.server", () => ({
+vi.mock("~/rooms/lib/rooms.server", () => ({
   createRoomBooking: vi.fn(),
   cancelRoomBooking: vi.fn(),
   listRoomConflicts: vi.fn(),
@@ -17,7 +17,7 @@ vi.mock("~/lib/rooms.server", () => ({
 }));
 vi.mock("~/lib/notify.server", () => ({ notify: vi.fn() }));
 
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import {
   createRoomBooking,
   cancelRoomBooking,
@@ -25,7 +25,7 @@ import {
   previewBookingSeries,
   releaseCycleRoomBookings,
   type RoomScheduleItem,
-} from "~/lib/rooms.server";
+} from "~/rooms/lib/rooms.server";
 import { notify } from "~/lib/notify.server";
 import { zonedDayStartUtc, zonedWallTimeUtc } from "~/lib/timezone";
 import { applyRoomHolds, holdOccurrencesFor } from "~/hiring/lib/interview-room-holds.server";
@@ -58,6 +58,8 @@ function makeItem(over: Partial<RoomScheduleItem> = {}): RoomScheduleItem {
     organizer: { id: "u1", firstName: "Ada", lastName: "Lovelace", photoUrl: null },
     isEvent: false,
     source: "Web",
+    bookedTitle: null,
+    fromCalendarEvent: false,
     cycleId: null,
     ...over,
   };

@@ -4,12 +4,13 @@ import IORedis from "ioredis";
 import { verifyCollabToken } from "./auth";
 import { loadDocument, maybeSnapshot, storeDocument } from "./persistence";
 import { isPresenceRoom } from "./roomName";
-import { authorizeCollabDoc } from "~/lib/collabAuth";
+import { authorizeCollabDoc } from "~/lib/collabAuth.server";
 import { notifyCollabDocMentions } from "./mentions.server";
 import { reconcilePageLinks } from "./page-links.server";
-import { attachAgentPresence } from "./agent-presence.server";
+import { attachAgentPresence, republishAgents } from "./agent-presence.server";
+import { getEnv } from "~/lib/env.server";
 
-const WS_MAX_PAYLOAD_BYTES = 1_048_576; // 1 MB
+const WS_MAX_PAYLOAD_BYTES = 4_194_304; // 4 MB
 const WS_MAX_CONNECTIONS = 100;
 const WS_MAX_CONNECTIONS_PER_USER = 20;
 
@@ -42,10 +43,10 @@ function drainAuthors(documentName: string): string[] {
 export function startCollabServer() {
   if (server) return server;
 
-  const port = parseInt(process.env.COLLAB_PORT ?? "3002", 10);
+  const port = parseInt(getEnv().COLLAB_PORT ?? "3002", 10);
 
   const extensions: any[] = [];
-  const redisUrl = process.env.REDIS_URL;
+  const redisUrl = getEnv().REDIS_URL;
   if (redisUrl) {
     // Pass an ioredis instance built from the URL so deployment configs can
     // ship a single REDIS_URL secret instead of host/port/password fields.
@@ -119,6 +120,10 @@ export function startCollabServer() {
       return { user };
     },
 
+    async connected({ documentName }: { documentName: string }) {
+      republishAgents(documentName);
+    },
+
     async onLoadDocument({ document, documentName }: { document: any; documentName: string }) {
       console.log(`[collab:server] onLoadDocument doc=${documentName}`);
       await loadDocument(documentName, document);
@@ -131,8 +136,9 @@ export function startCollabServer() {
       recordAuthor(documentName, userId);
     },
 
-    async onStoreDocument({ documentName, document }: { documentName: string; document: any }) {
+    async onStoreDocument({ documentName, document, context }: { documentName: string; document: any; context?: any }) {
       console.log(`[collab:server] onStoreDocument doc=${documentName}`);
+      recordAuthor(documentName, context?.authorId);
       const stored = await storeDocument(documentName, document);
       if (!stored) return;
       const authors = drainAuthors(documentName);
@@ -162,6 +168,7 @@ export function startCollabServer() {
         else userConnectionCounts.set(userId, prev - 1);
       }
       console.log(`[collab:server] onDisconnect doc=${documentName} (connections: ${connectionCount})`);
+      recordAuthor(documentName, context?.authorId);
       const stored = await storeDocument(documentName, document);
       if (!stored) return;
       const authors = drainAuthors(documentName);

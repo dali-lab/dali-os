@@ -2,6 +2,8 @@ import { useNavigate } from "react-router";
 import { Plus, X } from "lucide-react";
 import { Segmented } from "~/components/ui/Segmented";
 import { Avatar } from "~/components/ui/Avatar";
+import { Button } from "~/components/ui/Button";
+import { IconButton } from "~/components/ui/IconButton";
 import type { GalleryPerson } from "~/community/lib/gallery.server";
 import { galleryFeedHref } from "~/community/lib/gallery";
 import { GallerySearch, type GallerySearchResults } from "./GallerySearch";
@@ -9,11 +11,15 @@ import { GallerySearch, type GallerySearchResults } from "./GallerySearch";
 /** The gallery's one nav row: All · Mine (or a person), search, and Post. Same on the feed and a post page. */
 export function GalleryNavRow({
   mine = false,
+  albums = false,
+  postLabel = "Post",
   person = null,
   results = null,
   onPost,
 }: {
   mine?: boolean;
+  albums?: boolean;
+  postLabel?: string;
   /** Set when the feed is filtered to one person's posts. */
   person?: GalleryPerson | null;
   results?: GallerySearchResults | null;
@@ -25,39 +31,57 @@ export function GalleryNavRow({
   return (
     <div className="flex flex-wrap items-center gap-3">
       <div className="flex items-center gap-2">
-        <Segmented<"all" | "mine">
-          value={mine && !person ? "mine" : "all"}
+        <Segmented<"all" | "albums" | "mine">
+          value={albums ? "albums" : mine && !person ? "mine" : "all"}
           onChange={(next) =>
-            navigate(galleryFeedHref(next === "mine" ? { mine: true, q } : { q }))
+            navigate(
+              next === "mine"
+                ? galleryFeedHref({ mine: true, q })
+                : next === "albums"
+                  ? galleryFeedHref({ view: "albums" })
+                  : galleryFeedHref({ q }),
+            )
           }
           ariaLabel="Show"
           size="md"
-          pill
           options={[
             { value: "all", label: "All" },
+            { value: "albums", label: "Albums" },
             { value: "mine", label: "Mine" },
           ]}
         />
         {person && (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-os-container py-1 pl-1 pr-1.5 text-sm font-medium text-foreground">
+          <span className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-card pl-1.5 pr-1 text-sm text-foreground">
             <Avatar size="compact" name={person.name} photoUrl={person.photoUrl} />
             {person.name}
-            <button
-              type="button"
-              aria-label={`Stop showing only ${person.name}'s posts`}
+            <IconButton
+              label={`Stop showing only ${person.name}'s posts`}
+              icon={X}
               onClick={() => navigate(galleryFeedHref({ q }))}
-              className="flex h-6 w-6 items-center justify-center rounded-full text-os-grey hover:bg-os-container-hi hover:text-foreground"
-            >
-              <X className="h-3.5 w-3.5" aria-hidden />
-            </button>
+              iconClassName="h-3.5 w-3.5"
+            />
           </span>
         )}
       </div>
       <GallerySearch mine={mine} results={results} />
-      <button type="button" onClick={onPost} className="os-btn-primary os-btn-tint ml-auto">
-        <Plus className="h-[17px] w-[17px]" strokeWidth={3} aria-hidden />
-        Post
-      </button>
+      <GalleryPostButton onClick={onPost} label={postLabel} className="ml-auto" />
     </div>
+  );
+}
+
+export function GalleryPostButton({
+  onClick,
+  label = "Post",
+  className,
+}: {
+  onClick: () => void;
+  label?: string;
+  className?: string;
+}) {
+  return (
+    <Button onClick={onClick} className={className}>
+      <Plus className="h-4 w-4" aria-hidden />
+      {label}
+    </Button>
   );
 }

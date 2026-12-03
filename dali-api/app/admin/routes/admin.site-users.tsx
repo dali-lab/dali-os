@@ -1,10 +1,12 @@
 import { useRef } from "react";
+import { userTextWhere } from "~/lib/person-search";
 import { Form, redirect, useLoaderData, useSearchParams, useSubmit } from "react-router";
 import type { Route } from "./+types/admin.site-users";
 import type { Prisma } from "~/generated/prisma/client";
 import { AdminSectionHeader, adminHandle } from "~/admin/adminNav";
-import { EmptyState, Pill, adminTable } from "~/admin/components/console-ui";
-import { prisma } from "~/lib/db";
+import { Pill, adminTable } from "~/admin/components/console-ui";
+import { EmptyState } from "~/components/ui/EmptyState";
+import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { isAdmin, isAdminViaEnv } from "~/lib/roles";
@@ -15,7 +17,10 @@ import { Avatar } from "~/components/ui/Avatar";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { Segmented } from "~/components/ui/Segmented";
 import { Tooltip } from "~/components/ui/floating";
+import { PagerLinks } from "~/components/ui/Pager";
+import { offsetPage, offsetWindow, parsePageParam } from "~/lib/pagination";
 import { ImpersonateButton } from "~/admin/components/admin-shared";
+import { useImpersonateErrorToast } from "~/admin/components/useImpersonateErrorToast";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 
@@ -25,25 +30,25 @@ export const handle = adminHandle("users");
 
 // Every account on the site, not just lab members. Admin-only, because its one
 // action is impersonation. The User table grows with every applicant, so the
-// search is server-side and bounded instead of loading it whole.
+// search is server-side and paged instead of loading it whole.
 
-const RESULT_LIMIT = 100;
+export const PAGE_SIZE = 50;
 
-export const SITE_USER_KINDS = ["Member", "Alumni", "Partner", "Dartmouth", "External"] as const;
+export const SITE_USER_KINDS = ["Member", "Alumni", "Partner", "System", "Dartmouth", "External"] as const;
 export type SiteUserKind = (typeof SITE_USER_KINDS)[number];
 
-// Membership wins over the other kinds because a lab member may also carry
-// stray partner/Dartmouth signals. `kindWhere` must stay the exact inverse of
-// `kindOf` so the filter and the per-kind counts agree with the label.
+// System accounts are the mailboxes connected in Email senders.
 export function kindOf(u: {
   daliMember: unknown;
   membershipStatus: string;
   partnerContact: unknown;
+  gmailIntegrations: unknown[];
   netId: string | null;
   dartmouthEmail: string | null;
 }): SiteUserKind {
   if (u.daliMember) return u.membershipStatus === "Alumni" ? "Alumni" : "Member";
   if (u.partnerContact) return "Partner";
+  if (u.gmailIntegrations.length > 0) return "System";
   if (u.netId || u.dartmouthEmail) return "Dartmouth";
   return "External";
 }
@@ -51,6 +56,7 @@ export function kindOf(u: {
 export function kindWhere(kind: SiteUserKind): Prisma.UserWhereInput {
   const notMember = { daliMember: { is: null } };
   const notPartner = { partnerContact: { is: null } };
+  const notSystem = { gmailIntegrations: { none: {} } };
   switch (kind) {
     case "Member":
       return { daliMember: { isNot: null }, membershipStatus: { not: "Alumni" } };
@@ -58,30 +64,29 @@ export function kindWhere(kind: SiteUserKind): Prisma.UserWhereInput {
       return { daliMember: { isNot: null }, membershipStatus: "Alumni" };
     case "Partner":
       return { ...notMember, partnerContact: { isNot: null } };
+    case "System":
+      return { AND: [notMember, notPartner, { gmailIntegrations: { some: {} } }] };
     case "Dartmouth":
       return {
-        AND: [notMember, notPartner, { OR: [{ netId: { not: null } }, { dartmouthEmail: { not: null } }] }],
+        AND: [notMember, notPartner, notSystem, { OR: [{ netId: { not: null } }, { dartmouthEmail: { not: null } }] }],
       };
     case "External":
-      return { AND: [notMember, notPartner, { netId: null }, { dartmouthEmail: null }] };
+      return { AND: [notMember, notPartner, notSystem, { netId: null }, { dartmouthEmail: null }] };
   }
 }
 
 function searchWhere(q: string): Prisma.UserWhereInput {
   if (!q) return {};
-  const contains = { contains: q, mode: "insensitive" as const };
-  return {
-    OR: [
-      { firstName: contains },
-      { lastName: contains },
-      { name: contains },
-      { daliEmail: contains },
-      { dartmouthEmail: contains },
-      { personalEmail: contains },
-      { email: contains },
-      { netId: contains },
-    ],
-  };
+  return userTextWhere(q, [
+    "firstName",
+    "lastName",
+    "name",
+    "daliEmail",
+    "dartmouthEmail",
+    "personalEmail",
+    "email",
+    "netId",
+  ]);
 }
 
 function parseKind(raw: string | null): SiteUserKind | null {
@@ -96,6 +101,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   const url = new URL(request.url);
   const q = (url.searchParams.get("q") ?? "").trim();
   const kind = parseKind(url.searchParams.get("kind"));
+  const page = parsePageParam(url.searchParams.get("page"));
 
   const search = searchWhere(q);
   const where: Prisma.UserWhereInput = kind ? { AND: [search, kindWhere(kind)] } : search;
@@ -120,9 +126,10 @@ export async function loader({ request }: Route.LoaderArgs) {
         daliMember: { select: { id: true } },
         adminMembership: { select: { id: true } },
         partnerContact: { select: { id: true } },
+        gmailIntegrations: { select: { id: true }, take: 1 },
       },
-      orderBy: [{ lastActiveAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
-      take: RESULT_LIMIT,
+      orderBy: [{ lastActiveAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }, { id: "desc" }],
+      ...offsetWindow(page, PAGE_SIZE),
     }),
     Promise.all(SITE_USER_KINDS.map((k) => prisma.user.count({ where: { AND: [search, kindWhere(k)] } }))),
   ]);
@@ -134,12 +141,13 @@ export async function loader({ request }: Route.LoaderArgs) {
   const all = kindTotals.reduce((a, b) => a + b, 0);
   const total = kind ? counts[kind] : all;
 
+  const { items: pageRows, hasNext } = offsetPage(rows, PAGE_SIZE);
   const photoUrls = new Map(
-    await Promise.all(rows.map(async (u) => [u.id, await resolvePhotoUrl(u.photoUrl)] as const)),
+    await Promise.all(pageRows.map(async (u) => [u.id, await resolvePhotoUrl(u.photoUrl)] as const)),
   );
 
   const now = new Date();
-  const users = rows.map((u) => ({
+  const users = pageRows.map((u) => ({
     id: u.id,
     firstName: u.firstName,
     lastName: u.lastName,
@@ -157,7 +165,7 @@ export async function loader({ request }: Route.LoaderArgs) {
         },
   }));
 
-  return { users, total, all, counts, kind, q, viewerUserId: auth.user.sub, isAdmin: true };
+  return { users, total, all, counts, kind, q, page, hasNext, viewerUserId: auth.user.sub, isAdmin: true };
 }
 
 type SiteUser = ReturnType<typeof useLoaderData<typeof loader>>["users"][number];
@@ -182,11 +190,12 @@ function LastSeen({ lastSeen }: { lastSeen: SiteUser["lastSeen"] }) {
 type KindFilter = "all" | SiteUserKind;
 
 export default function AdminSiteUsers() {
-  const { users, total, all, counts, kind, q, viewerUserId } = useLoaderData<typeof loader>();
+  const { users, total, all, counts, kind, q, page, hasNext, viewerUserId } = useLoaderData<typeof loader>();
   const { panel } = useOsChrome();
   const submit = useSubmit();
   const [, setSearchParams] = useSearchParams();
   const formRef = useRef<HTMLFormElement>(null);
+  useImpersonateErrorToast();
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Replace so the back button isn't buried under every keystroke.
@@ -202,11 +211,21 @@ export default function AdminSiteUsers() {
       const params = new URLSearchParams(prev);
       if (next === "all") params.delete("kind");
       else params.set("kind", next);
+      params.delete("page");
       return params;
     });
   }
 
-  const truncated = total > users.length;
+  function pageHref(nextPage: number): string {
+    const params = new URLSearchParams();
+    if (q) params.set("q", q);
+    if (kind) params.set("kind", kind);
+    if (nextPage > 1) params.set("page", String(nextPage));
+    const qs = params.toString();
+    return qs ? `?${qs}` : "?";
+  }
+
+  const firstShown = (page - 1) * PAGE_SIZE + 1;
 
   return (
     <div className="flex flex-col gap-6">
@@ -243,8 +262,10 @@ export default function AdminSiteUsers() {
         <p className="text-xs text-os-muted">
           {total === 0
             ? "No users match that search."
-            : truncated
-              ? `Showing ${users.length} of ${total}. Narrow your search to see the rest.`
+            : total > PAGE_SIZE
+              ? users.length === 0
+                ? `No users on this page. ${total} in all.`
+                : `Showing ${firstShown}-${firstShown + users.length - 1} of ${total}`
               : `${total} ${total === 1 ? "user" : "users"}`}
         </p>
 
@@ -299,6 +320,8 @@ export default function AdminSiteUsers() {
           )}
         </div>
       </div>
+
+      <PagerLinks page={page} hasNext={hasNext} hrefFor={pageHref} label="Site users pagination" endLabel="End of list" />
     </div>
   );
 }

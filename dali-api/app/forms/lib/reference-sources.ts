@@ -1,9 +1,11 @@
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { currentTerm } from "~/lib/roles";
 import { resolvePhotoUrl } from "~/lib/photo";
+import { partnerOrgIdsForUser } from "~/lib/partner-orgs.server";
 import {
   REFERENCE_SOURCE_LABELS,
   isReferenceSourceKey,
+  referenceSourceAllowsExclusions,
   type ReferenceSourceKey,
 } from "./reference-sources.shared";
 
@@ -36,6 +38,7 @@ import type { ReferenceOption } from "./reference-sources.shared";
 export type ReferenceContext = {
   userId?: string | null;
   termId?: string | null;
+  excludeIds?: string[];
 };
 
 // Every `projects:*` source excludes private projects. A private project is
@@ -199,6 +202,19 @@ const LOADERS = {
     });
     return toProjectOptions(projects, ctx.termId);
   },
+  // Every project the filler's orgs ever partnered on: ended, archived and
+  // private included, since a past partner may come back for support.
+  "projects:my-organization": async (ctx?: ReferenceContext) => {
+    if (!ctx?.userId) return [];
+    const orgIds = await partnerOrgIdsForUser(ctx.userId);
+    if (orgIds.length === 0) return [];
+    const projects = await prisma.project.findMany({
+      where: { partners: { some: { partnerOrgId: { in: orgIds } } } },
+      orderBy: { name: "asc" },
+      select: PROJECT_CARD_SELECT,
+    });
+    return toProjectOptions(projects, null);
+  },
   // Active domains (Design, Dev, …).
   "domains:active": async () => {
     const domains = await prisma.domain.findMany({
@@ -216,7 +232,7 @@ const LOADERS = {
   "domains:my-eligibility": async (ctx?: ReferenceContext) => {
     if (!ctx?.userId) return [];
     const rows = await prisma.domainEligibility.findMany({
-      where: { userId: ctx.userId },
+      where: { userId: ctx.userId, domain: { isSystem: false } },
       select: { domainId: true, domain: { select: { displayName: true } } },
     });
     return rows
@@ -232,6 +248,8 @@ const LOADERS = {
 export {
   REFERENCE_SOURCE_LABELS,
   isReferenceSourceKey,
+  normalizeExcludedIds,
+  referenceSourceAllowsExclusions,
   referenceSourceChoices,
   referenceSourceNeedsTerm,
 } from "./reference-sources.shared";
@@ -246,5 +264,8 @@ export async function resolveReferenceOptions(
   ctx?: ReferenceContext,
 ): Promise<ReferenceOption[]> {
   if (!isReferenceSourceKey(key)) return [];
-  return LOADERS[key](ctx);
+  const options = await LOADERS[key](ctx);
+  const excluded = referenceSourceAllowsExclusions(key) ? new Set(ctx?.excludeIds ?? []) : null;
+  if (!excluded || excluded.size === 0) return options;
+  return options.filter((o) => !excluded.has(o.value));
 }

@@ -1,9 +1,9 @@
 import type { Route } from "./+types/api.members.$memberId.roles";
 import { z } from "zod";
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { requireAuth, forbidden } from "~/lib/auth";
 import { isAdmin, currentTerm } from "~/lib/roles";
-import { coreCycleTermIds } from "~/lib/core-cycle";
+import { coreCycleTermIds } from "~/lib/core-cycle.server";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { parseJson } from "~/lib/validate";
 import { logRoleChange } from "~/admin/lib/access-audit.server";
@@ -79,9 +79,6 @@ export async function action({ request, params }: Route.ActionArgs) {
       await tx.adminMembership.deleteMany({ where: { userId } });
     }
 
-    // Core titles (Hiring Lead included) are cycle-scoped: one row per term
-    // in [Spring N, Spring N+1). We materialize the missing rows on add and
-    // clear them all on remove so cycle-mate terms stay consistent.
     const cycleTermIds = await coreCycleTermIds(term.id);
     if (wantHiringLead) {
       const existing = await tx.coreAssignment.findMany({

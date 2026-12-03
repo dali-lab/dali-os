@@ -1,30 +1,26 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
-// getSignedCopyBody composes a co-signed copy: the signer's own frozen snapshot
-// with the COUNTERPART party's captured signature overlaid, so a mentor's
-// downloaded copy shows the mentee's countersignature (and vice versa) instead
-// of a permanently-blank second signature line. bakeSigningBody is the real
-// pure helper; only prisma is mocked.
-
 const h = vi.hoisted(() => ({
   binding: null as unknown,
-  mineSig: null as null | { frozenBody: unknown },
+  mineSig: null as null | { frozenBody: unknown; versionId: string },
   pairs: [] as { menteeUserId?: string; mentorUserId?: string }[],
   counterSig: null as null | { fieldValues: unknown },
 }));
 
-vi.mock("~/lib/db", () => ({
+vi.mock("~/lib/db.server", () => ({
   prisma: {
     signingBinding: { findUnique: vi.fn(async () => h.binding) },
     signingSignature: {
-      findUnique: vi.fn(async () => h.mineSig),
-      findFirst: vi.fn(async () => h.counterSig),
+      findFirst: vi.fn(async (args: { where: { signerUserId: unknown } }) =>
+        typeof args.where.signerUserId === "string" ? h.mineSig : h.counterSig,
+      ),
     },
     mentorshipPair: { findMany: vi.fn(async () => h.pairs) },
   },
 }));
 
-import { getSignedCopyBody } from "~/signing/lib/state.server";
+import { prisma } from "~/lib/db.server";
+import { getSignedCopyBody, getSignedCopyBodyForSignature } from "~/signing/lib/state.server";
 
 // A body with a filled member signature and an empty mentee signature — the
 // shape of a mentor's frozen copy before the mentee has countersigned.
@@ -49,7 +45,8 @@ function fieldValue(body: unknown, fieldId: string): string {
 
 beforeEach(() => {
   h.binding = { versionId: "v1", termId: "t1", version: { body: mentorFrozenBody() } };
-  h.mineSig = { frozenBody: mentorFrozenBody() };
+  h.mineSig = { frozenBody: mentorFrozenBody(), versionId: "v1" };
+  vi.mocked(prisma.signingSignature.findFirst).mockClear();
   h.pairs = [{ menteeUserId: "bob" }];
   h.counterSig = { fieldValues: { "f-mentee": "Bob Mentee" } };
 });
@@ -92,5 +89,46 @@ describe("getSignedCopyBody", () => {
     h.pairs = [{ menteeUserId: "bob" }];
     const body = await getSignedCopyBody("b1", "alice", "member", "stranger");
     expect(fieldValue(body, "f-mentee")).toBe(""); // never overlays a non-pair
+  });
+
+  it("overlays the counterpart's signature on the version the signer signed, not the newer one in force", async () => {
+    h.binding = { versionId: "v2", termId: "t1", version: { body: [] } };
+    h.mineSig = { frozenBody: mentorFrozenBody(), versionId: "v1" };
+    await getSignedCopyBody("b1", "alice", "member");
+    const counterQuery = vi
+      .mocked(prisma.signingSignature.findFirst)
+      .mock.calls.map((c) => c[0] as { where: { signerUserId: unknown; versionId?: string } })
+      .find((a) => typeof a.where.signerUserId !== "string");
+    expect(counterQuery?.where.versionId).toBe("v1");
+  });
+});
+
+describe("getSignedCopyBodyForSignature", () => {
+  it("composes the co-signed copy for one specific signature", async () => {
+    const body = await getSignedCopyBodyForSignature({
+      bindingId: "b1",
+      signerUserId: "alice",
+      roleKey: "member",
+      versionId: "v1",
+      frozenBody: mentorFrozenBody(),
+      binding: { termId: "t1" },
+      version: { body: [] },
+    });
+    expect(fieldValue(body, "f-mentor")).toBe("Alice Mentor");
+    expect(fieldValue(body, "f-mentee")).toBe("Bob Mentee");
+  });
+
+  it("returns the frozen body unchanged for a supervisor signature", async () => {
+    const frozen = mentorFrozenBody();
+    const body = await getSignedCopyBodyForSignature({
+      bindingId: "b1",
+      signerUserId: "staff",
+      roleKey: "supervisor",
+      versionId: "v1",
+      frozenBody: frozen,
+      binding: { termId: "t1" },
+      version: { body: [] },
+    });
+    expect(body).toBe(frozen);
   });
 });

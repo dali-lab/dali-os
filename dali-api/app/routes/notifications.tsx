@@ -1,22 +1,28 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { redirect, useLoaderData, useSearchParams } from "react-router";
-import { ExternalLink, RotateCcw } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useLoaderData, useSearchParams, type ShouldRevalidateFunctionArgs } from "react-router";
+import { useSearchParamChoice, useSearchParamState } from "~/hooks/useSearchParamState";
+import { skipClientOnlySearchChange } from "~/lib/should-revalidate";
+import { Briefcase, ExternalLink, History, Inbox, RotateCcw } from "lucide-react";
 import { SearchInput } from "~/components/ui/SearchInput";
-import { buttonClasses } from "~/components/ui/Button";
-import { SegmentedTabButtons } from "~/components/AreaPillNav";
+import { LoadMore } from "~/components/ui/Pager";
+import { fetchCursorPage, useLoadMore } from "~/hooks/useLoadMore";
+import { PageTabRow } from "~/components/os-page";
+import { SegmentedTabButtons } from "~/components/ui/SegmentedTabs";
 import { getUserRoles } from "~/lib/roles";
-import { requireAuth, redirectPartnerToPortal, isNonMember } from "~/lib/auth";
-import { redirectToLogin } from "~/lib/login-next";
+import { requireLabViewer } from "~/lib/lab-viewer.server";
 import {
-  listOpenTasks,
-  listMyProjectTasks,
+  listOpenTasksPage,
+  listMyProjectTasksPage,
+  openTasksTotal,
+  generalTasksTotal,
+  projectTasksTotal,
   listNotificationHistory,
   type Task,
   type NotificationHistoryItem,
   type NotificationHistoryResult,
   type NotificationState,
-} from "~/lib/tasks";
-import { listMyNotifications } from "~/lib/notifications";
+} from "~/lib/tasks.server";
+import { listMyNotifications } from "~/lib/notifications.server";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { formatInTimeZone, getZonedYMD, zonedDayLabel } from "~/lib/timezone";
 import { RsvpButtons } from "~/components/RsvpButtons";
@@ -29,12 +35,15 @@ import {
   TaskFeed,
   ctaClass,
   ctaIcon,
-  attentionCount,
+  feedTabCounts,
   mergedFeed,
   splitFeed,
+  unloadedCounts,
   type AttentionNotification,
+  type ClearedKind,
   type FeedTab,
 } from "~/components/AttentionPanel";
+import type { ProjectWorkItem } from "~/lib/project-work";
 import type { Route } from "./+types/notifications";
 
 export const meta: Route.MetaFunction = () => [
@@ -45,27 +54,34 @@ export const handle = {
   breadcrumb: () => "My Tasks",
 };
 
-// Tab is driven by ?tab=work|open|history. `open` is the notification feed
-// (Meetings & events); `work` is the default. The History tab
+// Tab is driven by ?tab=work|open|history. `open` is the General feed; `work`
+// is the default. The History tab
 // fetches incrementally from /api/notifications with the additive history
 // params. The open tabs render the same cards as the bell's drawer.
 type PageTab = "work" | "open" | "history";
+const PAGE_TAB_ICONS = { work: Briefcase, open: Inbox, history: History } as const;
+
+// History's status and search fetch their own pages; only the tab reloads.
+export function shouldRevalidate(args: ShouldRevalidateFunctionArgs) {
+  return skipClientOnlySearchChange(args, ["tab"]);
+}
 
 export async function loader({ request }: Route.LoaderArgs) {
-  const auth = await requireAuth(request);
-  if (!auth.ok) return redirectToLogin(request);
-  if (await isNonMember(auth, request)) return redirect("/portal");
-  const partnerRedirect = await redirectPartnerToPortal(auth);
-  if (partnerRedirect) return partnerRedirect;
+  const { auth } = await requireLabViewer(request);
 
   const userId = auth.user.sub;
   const url = new URL(request.url);
 
-  const [tasks, { items }, projectTasks, roles] = await Promise.all([
-    listOpenTasks(userId),
+  const [taskPage, { items }, projectPage, roles] = await Promise.all([
+    listOpenTasksPage(userId),
     listMyNotifications(userId),
-    listMyProjectTasks(userId),
+    listMyProjectTasksPage(userId),
     getUserRoles(userId, request),
+  ]);
+  const [taskTotal, generalTaskTotal, projectTotal] = await Promise.all([
+    openTasksTotal(userId, taskPage),
+    generalTasksTotal(userId, taskPage),
+    projectTasksTotal(userId, projectPage),
   ]);
   const notifications: AttentionNotification[] = items.map((n) => ({
     id: n.id,
@@ -88,7 +104,18 @@ export async function loader({ request }: Route.LoaderArgs) {
     });
   }
 
-  return { tasks, notifications, projectTasks, history, singleFeed: roles.isAlumni };
+  return {
+    tasks: taskPage.items,
+    tasksCursor: taskPage.nextCursor,
+    taskTotal,
+    generalTaskTotal,
+    notifications,
+    projectTasks: projectPage.items,
+    projectCursor: projectPage.nextCursor,
+    projectTotal,
+    history,
+    singleFeed: roles.isAlumni,
+  };
 }
 
 // History state as the status line's leading dot (quiet, like other status
@@ -123,6 +150,8 @@ function timeLabel(iso: string, tz: string): string {
   });
 }
 
+const HISTORY_STATUSES = ["all", "open", "cleared"] as const;
+
 export function HistoryTab({
   initial,
   initialStatus,
@@ -130,11 +159,9 @@ export function HistoryTab({
   initial: NotificationHistoryResult;
   initialStatus: "open" | "cleared" | "all";
 }) {
-  const [status, setStatus] = useState<"open" | "cleared" | "all">(
-    initialStatus,
-  );
-  const [q, setQ] = useState("");
-  const [debouncedQ, setDebouncedQ] = useState("");
+  const [status, setStatus] = useSearchParamChoice("status", HISTORY_STATUSES, "all");
+  const [q, setQ] = useSearchParamState("q", { debounceMs: 300 });
+  const [debouncedQ, setDebouncedQ] = useState(() => q.trim());
   const [items, setItems] = useState<NotificationHistoryItem[]>(initial.items);
   const [cursor, setCursor] = useState(initial.nextCursor);
   const [counts, setCounts] = useState(initial.counts);
@@ -329,16 +356,7 @@ export function HistoryTab({
               </div>
             </div>
           ))}
-          {cursor && (
-            <button
-              type="button"
-              onClick={() => void loadMore()}
-              disabled={loading}
-              className={buttonClasses("secondary", "md", "self-center")}
-            >
-              {loading ? "Loading…" : "Load more"}
-            </button>
-          )}
+          <LoadMore hasMore={!!cursor} onLoadMore={loadMore} loading={loading} />
         </div>
       )}
     </div>
@@ -362,42 +380,86 @@ export default function NotificationsRoute() {
     const params = new URLSearchParams(searchParams);
     params.set("tab", next);
     params.delete("status");
-    setSearchParams(params);
+    params.delete("q");
+    setSearchParams(params, { replace: true, preventScrollReset: true });
   }
 
-  const tasks: Task[] = data.tasks;
-  const feed = splitFeed(tasks, data.notifications, data.projectTasks);
-  const count = attentionCount(tasks, data.notifications, data.projectTasks);
+  const [cleared, setCleared] = useState<ReadonlySet<string>>(new Set());
+  // Clears the loader's totals do not reflect yet; reset once it revalidates.
+  const [pending, setPending] = useState({ task: 0, project: 0 });
+  useEffect(() => setPending({ task: 0, project: 0 }), [data]);
+  const onCleared = useCallback((id: string, kind: ClearedKind) => {
+    setCleared((prev) => new Set(prev).add(id));
+    if (kind !== "notification") setPending((prev) => ({ ...prev, [kind]: prev[kind] + 1 }));
+  }, []);
+
+  const loadedProjects = useRef(0);
+  const openMore = useLoadMore<Task>({
+    items: data.tasks,
+    nextCursor: data.tasksCursor,
+    fetchPage: (cursor) => fetchCursorPage(`/api/my-tasks?kind=open&cursor=${encodeURIComponent(cursor)}`),
+    idOf: (t) => t.id,
+  });
+  // The offset is the number of project tasks still loaded rather than the
+  // server's cursor, so finishing a task does not skip the row behind it.
+  const projectMore = useLoadMore<ProjectWorkItem>({
+    items: data.projectTasks,
+    nextCursor: data.projectCursor,
+    fetchPage: () => fetchCursorPage(`/api/my-tasks?kind=project&cursor=${loadedProjects.current}`),
+    idOf: (t) => t.id,
+  });
+
+  const tasks: Task[] = openMore.items.filter((t) => !cleared.has(t.id));
+  const projectTasks = projectMore.items.filter((t) => !cleared.has(t.id));
+  loadedProjects.current = projectTasks.length;
+  const notifications = data.notifications.filter((n) => !cleared.has(n.id));
+
+  const taskTotal = Math.max(0, data.taskTotal - pending.task);
+  const projectTotal = Math.max(0, data.projectTotal - pending.project);
+  const openPager = { ...openMore.pager, shown: tasks.length, total: taskTotal };
+  const projectPager = { ...projectMore.pager, shown: projectTasks.length, total: projectTotal };
+
+  const feed = splitFeed(tasks, notifications, projectTasks);
+  const counts = feedTabCounts(
+    feed,
+    unloadedCounts(openMore.items, projectMore.items, {
+      generalTasks: data.generalTaskTotal,
+      projectTasks: data.projectTotal,
+    }),
+  );
+  const count = counts.work + counts.admin;
   const feedTab: FeedTab = tab === "work" ? "work" : "admin";
 
   const initialStatus =
     (searchParams.get("status") as "open" | "cleared" | "all") || "all";
 
   const tabs: { key: PageTab; label: string; count?: number }[] = [
-    { key: "work", label: FEED_TAB_LABELS.work, count: feed.work.length },
-    { key: "open", label: FEED_TAB_LABELS.admin, count: feed.admin.length },
+    { key: "work", label: FEED_TAB_LABELS.work, count: counts.work },
+    { key: "open", label: FEED_TAB_LABELS.admin, count: counts.admin },
     { key: "history", label: "History" },
   ];
 
   return (
     <div className="w-full flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className={pageTitle}>My Tasks ({count})</h1>
-        {!data.singleFeed && (
-          <SegmentedTabButtons
-            label="Task type"
-            items={tabs.map((t) => ({
-              label: t.label,
-              count: t.count,
-              active: tab === t.key,
-              onClick: () => switchTab(t.key),
-            }))}
-          />
-        )}
-      </div>
+      <h1 className={pageTitle}>My Tasks ({count})</h1>
+      {!data.singleFeed && (
+        <PageTabRow
+          label="Task type"
+          tabs={tabs.map((t) => ({
+            label: t.label,
+            count: t.count,
+            icon: PAGE_TAB_ICONS[t.key],
+            active: tab === t.key,
+            onClick: () => switchTab(t.key),
+          }))}
+        />
+      )}
 
       {data.singleFeed ? (
-        <TaskFeed grid cards={mergedFeed(feed)} />
+        <>
+          <TaskFeed grid cards={mergedFeed(feed)} pager={openPager} onCleared={onCleared} />
+          <LoadMore {...projectPager} />
+        </>
       ) : tab === "history" && data.history ? (
         <HistoryTab initial={data.history} initialStatus={initialStatus} />
       ) : (
@@ -405,6 +467,8 @@ export default function NotificationsRoute() {
           grid
           cards={feed[feedTab]}
           tab={feedTab}
+          pager={feedTab === "work" ? projectPager : openPager}
+          onCleared={onCleared}
         />
       )}
     </div>

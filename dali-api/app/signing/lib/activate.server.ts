@@ -1,9 +1,5 @@
-// Put a published version "in force" for the current scope: upsert the binding,
-// record the configured staff counter-signatures, and notify the audience.
-// Extracted from the Drive agreement detail action so the agreements console can
-// trigger the same one-click term rollover — one code path, no drift.
 
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { logAuditEvent } from "~/lib/audit";
 import { resolveAdminScope } from "./scope.server";
 import { applyAdminSignatures } from "./presign.server";
@@ -14,9 +10,8 @@ export type ActivateResult = { ok: true; bindingId: string } | { error: string }
 export async function activateVersion(opts: {
   documentId: string;
   versionId: string;
-  userId: string;
-  // Target term for PerTerm cadence (defaults to the current term). Lets the
-  // staffing board issue a not-yet-started term's agreements early.
+  // null when the signing-issuance job activates on a schedule.
+  userId: string | null;
   termId?: string;
   request?: Request;
 }): Promise<ActivateResult> {
@@ -60,4 +55,33 @@ export async function activateVersion(opts: {
   });
   await notifySignRequest(bound.id);
   return { ok: true, bindingId: bound.id };
+}
+
+export type PublishResult = { ok: true } | { error: string };
+
+export async function publishVersion(opts: {
+  documentId: string;
+  versionId: string;
+  userId: string;
+  request?: Request;
+}): Promise<PublishResult> {
+  const { documentId, versionId, userId, request } = opts;
+  const version = await prisma.signingDocumentVersion.findUnique({
+    where: { id: versionId },
+    select: { documentId: true, publishedAt: true },
+  });
+  if (!version || version.documentId !== documentId) return { error: "Version not found." };
+  if (version.publishedAt) return { ok: true };
+  await prisma.signingDocumentVersion.update({
+    where: { id: versionId },
+    data: { publishedAt: new Date() },
+  });
+  await logAuditEvent({
+    action: "signing.publish",
+    userId,
+    targetId: documentId,
+    metadata: { versionId },
+    request,
+  });
+  return { ok: true };
 }

@@ -1,13 +1,9 @@
-// Drive-namespaced signature view route — wraps the core implementation with
-// a Drive-rooted breadcrumb trail so the signed-copy viewer shows
-// "Drive › Folder › … › <agreement name> › Signed copy" rather than no crumb.
 import type { Route } from "./+types/documents.agreement.$id.signature.$sigId";
 import { loader as coreLoader } from "./core.agreements.$id.signature.$sigId";
-import { driveFolderCrumbs } from "~/lib/drive-crumbs.server";
-import { driveRootCrumbs } from "~/lib/drive-crumbs";
+import { driveFolderCrumbs } from "~/drive/lib/drive-crumbs.server";
 import { requireAuth } from "~/lib/auth";
-import { PageIcon } from "~/components/PageIcon";
-import { prisma } from "~/lib/db";
+import { drivePageTrail, type DrivePageAncestry } from "~/components/drive/drive-page-trail";
+import { prisma } from "~/lib/db.server";
 
 export { default } from "./core.agreements.$id.signature.$sigId";
 
@@ -34,26 +30,12 @@ export async function loader(args: Route.LoaderArgs) {
 
 export const handle = {
   breadcrumbTrail: (data: unknown) => {
-    const d = data as {
-      documentName?: string;
-      documentId?: string;
-      driveCrumbs?: { scope: string; folders: { id: string; title: string; iconEmoji: string | null }[] } | null;
-    } | undefined;
-    const name = d?.documentName;
-    if (!name) return null;
-    const scope = d?.driveCrumbs?.scope ?? "lab";
-    return [
-      ...driveRootCrumbs(scope),
-      ...(d?.driveCrumbs?.folders ?? []).map((f) => ({
-        label: f.title || "Untitled folder",
-        to: `/drive?scope=${scope}&folder=${f.id}`,
-        icon: <PageIcon iconEmoji={f.iconEmoji} />,
-      })),
-      {
-        label: name,
-        to: d?.documentId ? `/documents/agreement/${d.documentId}` : undefined,
-      },
-      { label: "Signed copy" },
-    ];
+    const d = data as
+      | { documentName?: string; documentId?: string; driveCrumbs?: DrivePageAncestry["driveCrumbs"] }
+      | undefined;
+    const trail = drivePageTrail({ title: d?.documentName, driveCrumbs: d?.driveCrumbs ?? null }, undefined);
+    if (!trail) return null;
+    const agreement = { ...trail[trail.length - 1], to: d?.documentId ? `/documents/agreement/${d.documentId}` : undefined };
+    return [...trail.slice(0, -1), agreement, { label: "Signed copy" }];
   },
 };

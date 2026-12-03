@@ -1,17 +1,17 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-vi.mock("~/lib/db");
+vi.mock("~/lib/db.server");
 
 vi.mock("~/lib/roles", async (orig) => {
   const real = await orig<typeof import("~/lib/roles")>();
-  return { ...real, currentTerm: vi.fn(), getActiveCoreCycleTermIds: vi.fn().mockResolvedValue([]) };
+  return { ...real, currentTerm: vi.fn(), getCoreAccessTermIds: vi.fn().mockResolvedValue([]) };
 });
 
-vi.mock("~/lib/scheduled-meeting", () => ({
+vi.mock("~/calendar/lib/scheduled-meeting.server", () => ({
   createScheduledMeeting: vi.fn(),
 }));
 
-vi.mock("~/lib/availability", () => ({
+vi.mock("~/calendar/lib/availability.server", () => ({
   computeUserFreeBusy: vi.fn(),
 }));
 
@@ -22,18 +22,19 @@ vi.mock("~/partners/lib/partner-activity.server", () => ({
 vi.mock("~/partners/lib/partner-notify.server", () => ({
   notifyPartners: vi.fn().mockResolvedValue({ inApp: 0, emailed: 0, slackDmed: 0 }),
   partnerNotifyRecipients: vi.fn().mockResolvedValue([]),
+  notifyPartnerContact: vi.fn().mockResolvedValue({ inApp: 1, emailed: 0, slackDmed: 0 }),
 }));
 
 vi.mock("~/partners/lib/partner-emails.server", () => ({
   sendMeetingRequestDeclinedEmail: vi.fn().mockResolvedValue(undefined),
 }));
 
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { currentTerm } from "~/lib/roles";
-import { createScheduledMeeting } from "~/lib/scheduled-meeting";
-import { computeUserFreeBusy } from "~/lib/availability";
+import { createScheduledMeeting } from "~/calendar/lib/scheduled-meeting.server";
+import { computeUserFreeBusy } from "~/calendar/lib/availability.server";
 import { logPartnerActivity } from "~/partners/lib/partner-activity.server";
-import { notifyPartners, partnerNotifyRecipients } from "~/partners/lib/partner-notify.server";
+import { notifyPartners, notifyPartnerContact, partnerNotifyRecipients } from "~/partners/lib/partner-notify.server";
 import { sendMeetingRequestDeclinedEmail } from "~/partners/lib/partner-emails.server";
 import {
   linkScheduledMeetingToApplication,
@@ -41,7 +42,11 @@ import {
   createMeetingRequest,
   respondToMeetingRequest,
   listPartnerMeetingsForContact,
+  listPartnerProjectMeetings,
+  listPartnerApplicationMeetings,
   listPartnerMeetingRequests,
+  logPartnerMeeting,
+  debriefPartnerMeeting,
 } from "../partner-meetings.server";
 
 // The __mocks__/db.ts stub doesn't define userCalendarLink.findFirst — add it
@@ -308,6 +313,7 @@ describe("respondToMeetingRequest", () => {
       "pat@example.com",
       "Pat",
       "Can't make that week",
+      { applicationId: "app-1", actorUserId: "core-1" },
     );
   });
 
@@ -371,6 +377,33 @@ describe("respondToMeetingRequest", () => {
     expect(mockPrisma.partnerMeetingRequest.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { id: "req-1" }, data: expect.objectContaining({ status: "Accepted" }) }),
     );
+    expect(notifyPartnerContact).toHaveBeenCalledWith(
+      expect.objectContaining({
+        eventType: "partner.meeting_request_accepted",
+        contact: expect.objectContaining({ email: "pat@example.com" }),
+        link: "/partner/applications/app-1",
+      }),
+    );
+  });
+
+  it("does not notify the partner when scheduling fails", async () => {
+    mockPrisma.partnerMeetingRequest.findUnique.mockResolvedValue({
+      id: "req-1",
+      status: "Pending",
+      applicationId: "app-1",
+      projectId: null,
+      contactId: "contact-1",
+      startTime: new Date("2026-11-05T16:00:00Z"),
+      durationMinutes: 30,
+      participantUserIds: [],
+      contact: { id: "contact-1", name: "Pat", email: "pat@example.com" },
+    });
+    mockPrisma.user.findUnique.mockResolvedValue({ daliEmail: "core@dali.dartmouth.edu", dartmouthEmail: null });
+    mockPrisma.userCalendarLink.findFirst.mockResolvedValue({ id: "link-1" });
+    vi.mocked(createScheduledMeeting).mockResolvedValue({ ok: false, error: "nope" } as never);
+    const result = await respondToMeetingRequest({ requestId: "req-1", actorUserId: "core-1", action: "accept" });
+    expect(result.ok).toBe(false);
+    expect(notifyPartnerContact).not.toHaveBeenCalled();
   });
 
   it("flags a conflict but still schedules when a participant has gone busy", async () => {
@@ -596,5 +629,166 @@ describe("listPartnerMeetingRequests", () => {
     expect(result.pending[0].id).toBe("r1");
     expect(result.declined).toHaveLength(1);
     expect(result.declined[0].responseNote).toBe("Try next week");
+  });
+});
+
+describe("logPartnerMeeting", () => {
+  it("throws NotFound without writing when the application is missing", async () => {
+    mockPrisma.partnerApplication.findUnique.mockResolvedValue(null);
+    await expect(
+      logPartnerMeeting({
+        applicationId: "missing",
+        scheduledAt: new Date("2026-10-15T14:00:00Z"),
+        attendeeUserIds: [],
+        notes: null,
+        actorUserId: "u1",
+      }),
+    ).rejects.toMatchObject({ status: 404 });
+    expect(mockPrisma.partnerMeeting.create).not.toHaveBeenCalled();
+    expect(logPartnerActivity).not.toHaveBeenCalled();
+  });
+
+  it("creates the meeting with the applicant contact and logs MeetingScheduled", async () => {
+    mockPrisma.partnerApplication.findUnique.mockResolvedValue({ applicantContactId: "c1" });
+    mockPrisma.partnerMeeting.create.mockResolvedValue({ id: "m1" });
+    const scheduledAt = new Date("2026-10-15T14:00:00Z");
+    const out = await logPartnerMeeting({
+      applicationId: "a1",
+      scheduledAt,
+      attendeeUserIds: ["u-1"],
+      notes: "Kickoff",
+      actorUserId: "u1",
+    });
+    expect(out).toEqual({ id: "m1", scheduledAt });
+    expect(mockPrisma.partnerMeeting.create).toHaveBeenCalledWith({
+      data: {
+        applicationId: "a1",
+        scheduledAt,
+        attendeeUserIds: ["u-1"],
+        notes: "Kickoff",
+        contactId: "c1",
+      },
+      select: { id: true },
+    });
+    expect(logPartnerActivity).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        applicationId: "a1",
+        actorUserId: "u1",
+        type: "MeetingScheduled",
+        metadata: { meetingId: "m1", scheduledAt: scheduledAt.toISOString() },
+      }),
+    );
+  });
+});
+
+describe("debriefPartnerMeeting", () => {
+  beforeEach(() => {
+    mockPrisma.partnerMeeting.updateMany = vi.fn().mockResolvedValue({ count: 1 });
+  });
+
+  it("returns 404 and writes no activity for a meeting on another application", async () => {
+    mockPrisma.partnerMeeting.updateMany.mockResolvedValue({ count: 0 });
+    await expect(
+      debriefPartnerMeeting({
+        applicationId: "a1",
+        meetingId: "m-other",
+        debrief: "x",
+        actorUserId: "u1",
+      }),
+    ).rejects.toMatchObject({ status: 404 });
+    expect(mockPrisma.partnerMeeting.updateMany).toHaveBeenCalledWith({
+      where: { id: "m-other", applicationId: "a1" },
+      data: { debrief: "x" },
+    });
+    expect(logPartnerActivity).not.toHaveBeenCalled();
+  });
+
+  it("sets debrief and outcome and logs MeetingDebriefed", async () => {
+    await debriefPartnerMeeting({
+      applicationId: "a1",
+      meetingId: "m1",
+      debrief: "Great fit",
+      outcome: "Advance",
+      actorUserId: "u1",
+    });
+    expect(mockPrisma.partnerMeeting.updateMany).toHaveBeenCalledWith({
+      where: { id: "m1", applicationId: "a1" },
+      data: { debrief: "Great fit", outcome: "Advance" },
+    });
+    expect(logPartnerActivity).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        type: "MeetingDebriefed",
+        metadata: { meetingId: "m1", outcome: "Advance" },
+      }),
+    );
+  });
+
+  it("leaves a field alone when undefined and clears it when null", async () => {
+    await debriefPartnerMeeting({ applicationId: "a1", meetingId: "m1", outcome: "Hold", actorUserId: "u1" });
+    expect(mockPrisma.partnerMeeting.updateMany.mock.calls[0][0].data).toEqual({ outcome: "Hold" });
+    await debriefPartnerMeeting({ applicationId: "a1", meetingId: "m1", debrief: null, actorUserId: "u1" });
+    expect(mockPrisma.partnerMeeting.updateMany.mock.calls[1][0].data).toEqual({ debrief: null });
+  });
+});
+
+
+describe("listPartnerProjectMeetings", () => {
+  const row = (id: string, at: string) => ({ id, title: id, selectedAt: new Date(at), durationMinutes: 30, meetingUrl: null });
+
+  it("scopes to this project, the contact as guest, and skips cancelled meetings", async () => {
+    mockPrisma.scheduledMeeting.findMany.mockResolvedValue([]);
+    await listPartnerProjectMeetings({ projectId: "p1", contactEmail: "Pat@Example.com" });
+    const calls = mockPrisma.scheduledMeeting.findMany.mock.calls.map((c) => c[0].where);
+    expect(calls).toHaveLength(2);
+    for (const where of calls) {
+      expect(where).toMatchObject({
+        scopeType: "Project",
+        scopeId: "p1",
+        guestEmails: { has: "pat@example.com" },
+        status: { not: "Cancelled" },
+      });
+    }
+    expect(calls[0].selectedAt).toHaveProperty("gte");
+    expect(calls[1].selectedAt).toHaveProperty("lt");
+  });
+
+  it("returns upcoming and past groups mapped to summaries", async () => {
+    mockPrisma.scheduledMeeting.findMany
+      .mockResolvedValueOnce([row("next", "2099-01-01T15:00:00Z")])
+      .mockResolvedValueOnce([row("last", "2020-01-01T15:00:00Z")]);
+    const res = await listPartnerProjectMeetings({ projectId: "p1", contactEmail: "pat@example.com" });
+    expect(res.upcoming.map((m) => m.id)).toEqual(["next"]);
+    expect(res.past.map((m) => m.id)).toEqual(["last"]);
+    expect(res.upcoming[0]).toMatchObject({ startTime: "2099-01-01T15:00:00.000Z", durationMinutes: 30 });
+  });
+});
+
+describe("listPartnerApplicationMeetings", () => {
+  const link = (id: string, at: string | null) => ({
+    scheduledMeeting: { id, title: id, selectedAt: at ? new Date(at) : null, durationMinutes: 45, meetingUrl: "https://meet.example.com/x" },
+  });
+
+  it("reads meetings linked to this application only, excluding cancelled ones", async () => {
+    mockPrisma.partnerMeeting.findMany.mockResolvedValue([]);
+    await listPartnerApplicationMeetings("app-1");
+    const where = mockPrisma.partnerMeeting.findMany.mock.calls[0][0].where;
+    expect(where.applicationId).toBe("app-1");
+    expect(JSON.stringify(where)).toContain("Cancelled");
+  });
+
+  it("splits past and upcoming, upcoming soonest first and past most recent first", async () => {
+    mockPrisma.partnerMeeting.findMany.mockResolvedValue([
+      link("far", "2099-03-01T00:00:00Z"),
+      link("near", "2099-01-01T00:00:00Z"),
+      link("old", "2020-01-01T00:00:00Z"),
+      link("older", "2019-01-01T00:00:00Z"),
+      { scheduledMeeting: null },
+      link("unscheduled", null),
+    ]);
+    const res = await listPartnerApplicationMeetings("app-1");
+    expect(res.upcoming.map((m) => m.id)).toEqual(["near", "far"]);
+    expect(res.past.map((m) => m.id)).toEqual(["old", "older"]);
   });
 });

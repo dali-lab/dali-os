@@ -3,17 +3,19 @@
 // the connected state and what actually happens today. Below them, the
 // shared-inbox categories for the Email tab (see ~/email/lib/categories.server).
 
+import { formatMonthDayTime } from "~/lib/display";
+import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { redirect, useFetcher, useLoaderData, useSearchParams } from "react-router";
 import { PowerOff } from "lucide-react";
 import { useDialog } from "~/components/ui/dialog";
 import type { Route } from "./+types/admin.email-senders";
 import { AdminSectionHeader, adminHandle } from "~/admin/adminNav";
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { isCore, isAdmin } from "~/lib/roles";
-import { listSenderIntegrations } from "~/lib/gmail-integration";
-import { GMAIL_READONLY_SCOPE } from "~/lib/google-oauth";
+import { listSenderIntegrations } from "~/lib/gmail-integration.server";
+import { GMAIL_READONLY_SCOPE, GOOGLE_CALENDAR_SCOPE } from "~/lib/google-oauth";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import { Pill, UsageGauge, usageTone, type Tone } from "~/admin/components/console-ui";
@@ -79,6 +81,7 @@ export async function loader({ request }: Route.LoaderArgs) {
       lastUsedAt: row?.lastUsedAt?.toISOString() ?? null,
       syncError: row?.syncError ?? null,
       readsInbox: row?.scopes.includes(GMAIL_READONLY_SCOPE) ?? false,
+      hostsMeet: row?.scopes.includes(GOOGLE_CALENDAR_SCOPE) ?? false,
       dailyCap,
       todayCount,
       capped: dailyCap != null && todayCount >= dailyCap,
@@ -133,16 +136,6 @@ export async function action({ request }: Route.ActionArgs) {
   }
 
   return Response.json({ error: "Invalid intent" }, { status: 400 });
-}
-
-function formatTime(iso: string | null): string {
-  if (!iso) return "—";
-  return new Date(iso).toLocaleString("en-US", {
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  });
 }
 
 const PCT_CLASS: Record<Tone, string> = {
@@ -233,6 +226,7 @@ function senderState(s: SenderInfo): { tone: Tone; label: string } {
 // One automated-email sender: the Gmail account DALI OS sends this area's mail
 // from (interview invites, partner invites, digests, sign-in links).
 function SenderRow({ sender: s }: { sender: SenderInfo }) {
+  const timeZone = useUserTimeZone();
   const fetcher = useFetcher();
   const dialog = useDialog();
   const { actionBtn, actionBtnPrimary, iconBtn } = useOsChrome();
@@ -267,13 +261,19 @@ function SenderRow({ sender: s }: { sender: SenderInfo }) {
         )}
         {s.sendAsEmail && (
           <p className="mt-1 text-xs text-os-muted">
-            Connected {formatTime(s.linkedAt)} · last used {formatTime(s.lastUsedAt)}
+            Connected {formatMonthDayTime(s.linkedAt, timeZone)} · last used {formatMonthDayTime(s.lastUsedAt, timeZone)}
             {s.readsInbox ? " · reads inbox" : ""}
+            {s.purpose === "Hiring" && s.hostsMeet ? " · hosts interview Meet links" : ""}
           </p>
         )}
         {s.syncError && (
           <p className="mt-2 break-all rounded-lg bg-destructive/10 px-3 py-2 font-mono text-xs text-destructive">
             {s.syncError}
+          </p>
+        )}
+        {s.sendAsEmail && s.purpose === "Hiring" && !s.hostsMeet && (
+          <p className="mt-2 text-xs text-os-grey">
+            Reconnect to grant Calendar access. Online interviews get their Google Meet links from this account.
           </p>
         )}
         {s.sendAsEmail && s.purpose === "Hiring" && !s.readsInbox && (

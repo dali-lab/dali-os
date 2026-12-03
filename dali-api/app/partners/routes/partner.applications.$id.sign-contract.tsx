@@ -9,7 +9,7 @@
 import { redirect, Link, useLoaderData, useActionData } from "react-router";
 import { ShieldCheck, Download } from "lucide-react";
 import type { Route } from "./+types/partner.applications.$id.sign-contract";
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { requirePartnerAccount } from "~/partners/lib/partner-auth.server";
 import { ensureBlocks } from "~/collab/legacy/pm-to-blocknote";
 import { collectSigningFields } from "~/lib/signing-fields";
@@ -19,6 +19,8 @@ import {
   resolvePartnerContractVariables,
   onPartnerContractSigned,
 } from "~/partners/lib/partner-contract.server";
+import { partnerApplicationScope } from "~/partners/lib/partner-application-view.server";
+import { CONTRACT_SIGNER_SELECT, pickContractSigner } from "~/partners/lib/partner-contract";
 import { SigningFillView } from "~/signing/components/SigningFillView";
 
 export const meta: Route.MetaFunction = ({ data }) => {
@@ -26,16 +28,25 @@ export const meta: Route.MetaFunction = ({ data }) => {
   return [{ title: title ? `Sign contract · ${title} · DALI OS` : "Sign contract · DALI OS" }];
 };
 
+async function findSignableApplication(
+  ctx: Awaited<ReturnType<typeof requirePartnerAccount>>,
+  id: string,
+) {
+  const application = await prisma.partnerApplication.findFirst({
+    where: partnerApplicationScope(ctx, id),
+    select: { id: true, title: true, contractBindingId: true, ...CONTRACT_SIGNER_SELECT },
+  });
+  if (!application?.contractBindingId) throw new Response("Not found", { status: 404 });
+  if (pickContractSigner(application)?.contactId !== ctx.contact.id) {
+    throw new Response("Not found", { status: 404 });
+  }
+  return { ...application, contractBindingId: application.contractBindingId };
+}
+
 export async function loader({ request, params }: Route.LoaderArgs) {
   const ctx = await requirePartnerAccount(request);
 
-  // Scoped by contact — another contact's application (or wrong contact
-  // entirely) 404s, never 403, matching the rest of the portal.
-  const application = await prisma.partnerApplication.findFirst({
-    where: { id: params.id, applicantContactId: ctx.contact.id },
-    select: { id: true, title: true, contractBindingId: true },
-  });
-  if (!application?.contractBindingId) throw new Response("Not found", { status: 404 });
+  const application = await findSignableApplication(ctx, params.id);
 
   const binding = await prisma.signingBinding.findUnique({
     where: { id: application.contractBindingId },
@@ -68,11 +79,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
 export async function action({ request, params }: Route.ActionArgs) {
   const ctx = await requirePartnerAccount(request);
-  const application = await prisma.partnerApplication.findFirst({
-    where: { id: params.id, applicantContactId: ctx.contact.id },
-    select: { id: true, contractBindingId: true },
-  });
-  if (!application?.contractBindingId) throw new Response("Not found", { status: 404 });
+  const application = await findSignableApplication(ctx, params.id);
 
   const form = await request.formData();
   if ((form.get("intent") as string | null) !== "sign") return { error: "Unknown action." };
@@ -108,10 +115,8 @@ export async function action({ request, params }: Route.ActionArgs) {
   return redirect(`/partner/applications/${application.id}/sign-contract`);
 }
 
-type LoaderData = Awaited<ReturnType<typeof loader>>;
-
 export default function SignPartnerContract() {
-  const data = useLoaderData() as LoaderData;
+  const data = useLoaderData<typeof loader>();
   const actionData = useActionData<typeof action>();
   const error = actionData && "error" in actionData ? actionData.error : null;
 

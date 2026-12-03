@@ -3,11 +3,11 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
-vi.mock("~/lib/meeting-recording.server", () => ({ ownRecording: vi.fn(), recordChunk: vi.fn() }));
+vi.mock("~/calendar/lib/meeting-recording.server", () => ({ ownRecording: vi.fn(), recordChunk: vi.fn() }));
 vi.mock("~/lib/transcription/chunks.server", () => ({ putChunk: vi.fn() }));
 
 import { requireAuth } from "~/lib/auth";
-import { ownRecording, recordChunk } from "~/lib/meeting-recording.server";
+import { ownRecording, recordChunk } from "~/calendar/lib/meeting-recording.server";
 import { putChunk } from "~/lib/transcription/chunks.server";
 import { action } from "~/routes/api.meeting-recordings.$id.chunks";
 
@@ -98,6 +98,20 @@ describe("POST /api/meeting-recordings/:id/chunks", () => {
     vi.mocked(ownRecording).mockResolvedValue(null);
     const res = await run(post());
     expect(res.status).toBe(404);
+  });
+
+  it("reads the whole body before a 404", async () => {
+    vi.mocked(ownRecording).mockResolvedValue(null);
+    const req = post();
+    await run(req);
+    expect(req.bodyUsed).toBe(true);
+  });
+
+  it("reads the whole body before a 409", async () => {
+    vi.mocked(ownRecording).mockResolvedValue({ ...REC, status: "Done" } as never);
+    const req = post();
+    await run(req);
+    expect(req.bodyUsed).toBe(true);
   });
 
   it.each(["Processing", "Done", "Failed"])("409s once the recording is %s", async (status) => {

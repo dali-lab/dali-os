@@ -1,17 +1,22 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
-vi.mock("~/lib/db", () => ({ prisma: { signingSignature: { findUnique: vi.fn() } } }));
+vi.mock("~/lib/db.server", () => ({ prisma: { signingSignature: { findUnique: vi.fn() } } }));
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
 vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn() }));
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn() }));
-vi.mock("~/lib/pdf/document-pdf.server", () => ({ renderDocumentPdf: vi.fn() }));
+vi.mock("~/lib/pdf/document-pdf.server", () => ({
+  renderDocumentPdf: vi.fn(),
+  safeFilename: (s: string) => s.replace(/[^a-z0-9]+/gi, "-").replace(/^-+|-+$/g, ""),
+}));
+vi.mock("~/signing/lib/state.server", () => ({ getSignedCopyBodyForSignature: vi.fn() }));
 
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { isCore } from "~/lib/roles";
 import { renderDocumentPdf } from "~/lib/pdf/document-pdf.server";
 import { logAuditEvent } from "~/lib/audit";
+import { getSignedCopyBodyForSignature } from "~/signing/lib/state.server";
 import { loader } from "~/signing/routes/core.agreements.$id.signature.$sigId.pdf";
 
 const SIG = {
@@ -38,9 +43,16 @@ beforeEach(() => {
   vi.mocked(isCore).mockResolvedValue(true);
   vi.mocked(prisma.signingSignature.findUnique).mockResolvedValue(SIG as never);
   vi.mocked(renderDocumentPdf).mockResolvedValue(Buffer.from("%PDF"));
+  vi.mocked(getSignedCopyBodyForSignature).mockResolvedValue([{ id: "composed" }]);
 });
 
 describe("signed copy PDF download audit", () => {
+  it("renders the co-signed copy composed for this signature", async () => {
+    await get();
+    expect(getSignedCopyBodyForSignature).toHaveBeenCalledWith(SIG);
+    expect(renderDocumentPdf).toHaveBeenCalledWith("Lab Agreement", [{ id: "composed" }]);
+  });
+
   it("logs the download against the signature, with the signer", async () => {
     const res = await get();
 

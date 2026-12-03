@@ -1,6 +1,9 @@
 import { getAppEnv } from "./app-env";
+import { VIDEO_EMBED_ORIGINS } from "./video-embed";
+import { MAP_TILES_ORIGIN } from "~/members/lib/community";
 
 const isDeployed = getAppEnv() !== "dev";
+const isProd = getAppEnv() === "prod";
 
 type Directives = Record<string, string[] | true>;
 
@@ -49,8 +52,9 @@ function cspDirectives(): Directives {
         // Google sign-in / APIs (additive; the desktop pairing login runs in
         // the system browser, so this is a forward-compat allowance).
         "https://accounts.google.com",
+        MAP_TILES_ORIGIN,
       ]
-    : ["'self'", "ws:", "wss:"];
+    : ["'self'", "ws:", "wss:", MAP_TILES_ORIGIN];
 
   const directives: Directives = {
     "default-src": ["'self'"],
@@ -59,6 +63,9 @@ function cspDirectives(): Directives {
     "font-src": ["'self'", "https://fonts.gstatic.com", "data:"],
     "img-src": ["'self'", "data:", "blob:", "https:"],
     "connect-src": connectSrc,
+    "frame-src": ["'self'", ...VIDEO_EMBED_ORIGINS],
+    // Uploaded video redirects from /api/upload/raw to a presigned S3 URL.
+    "media-src": ["'self'", "blob:", ...(s3Origin ? [s3Origin] : [])],
     "object-src": ["'none'"],
     "base-uri": ["'self'"],
     "form-action": ["'self'"],
@@ -111,6 +118,10 @@ export function securityHeaders(): Record<string, string> {
 
   if (isDeployed) {
     headers["Strict-Transport-Security"] = "max-age=63072000; includeSubDomains";
+  }
+
+  if (!isProd) {
+    headers["X-Robots-Tag"] = "noindex, nofollow";
   }
 
   return headers;

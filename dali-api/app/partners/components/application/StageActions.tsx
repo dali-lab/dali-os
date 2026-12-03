@@ -19,7 +19,7 @@ type Showing = "accept" | "reject" | "learn-more" | null;
 // so the full page (core.partners.applications.$id.tsx), whose loader shapes
 // the rest of the application differently, can pass its own loader data
 // directly instead of reshaping it to match the modal's type.
-export type StageActionsApplication = Pick<ApplicationDetail, "id" | "stage" | "resultingProjectId">;
+export type StageActionsApplication = Pick<ApplicationDetail, "id" | "stage" | "resultingProjectId" | "continuesProject">;
 
 export function StageActions({
   application,
@@ -38,6 +38,8 @@ export function StageActions({
   const [learnMoreError, setLearnMoreError] = useState<string | null>(null);
   const [promoting, setPromoting] = useState(false);
   const [promoteError, setPromoteError] = useState<string | null>(null);
+  const [movingToDeciding, setMovingToDeciding] = useState(false);
+  const [moveError, setMoveError] = useState<string | null>(null);
   const dialog = useDialog();
   const navigate = useNavigate();
 
@@ -67,13 +69,45 @@ export function StageActions({
     onChanged();
   }
 
+  async function moveToDeciding() {
+    setMovingToDeciding(true);
+    setMoveError(null);
+    try {
+      const res = await fetch(`/api/partner-applications/${application.id}/status`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ stage: "Deciding" }),
+      });
+      if (!res.ok) {
+        const j = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(j.error ?? `Request failed: ${res.status}`);
+      }
+      onChanged();
+    } catch (e) {
+      setMoveError(e instanceof Error ? e.message : "Couldn't move this application.");
+    } finally {
+      setMovingToDeciding(false);
+    }
+  }
+
   async function promote() {
-    const ok = await dialog.confirm({
-      title: "Create a project from this application?",
-      description:
-        "It will carry over the partner, start term, and per-domain role requests, and the two will be linked.",
-      confirmLabel: "Create project",
-    });
+    const reopening = application.continuesProject ?? null;
+    const ok = await dialog.confirm(
+      reopening
+        ? {
+            title: `Reopen ${reopening.name}?`,
+            description:
+              "This is a returning project. Its target terms are added back to the same project, with these spots where a term has none, and the two are linked.",
+            confirmLabel: "Reopen project",
+          }
+        : {
+            title: "Create a project from this application?",
+            description:
+              "It will carry over the partner, start term, and per-domain role requests, and the two will be linked.",
+            confirmLabel: "Create project",
+          },
+    );
     if (!ok) return;
     setPromoting(true);
     setPromoteError(null);
@@ -111,7 +145,7 @@ export function StageActions({
           </Button>
         )}
 
-        {stage === "Interview" && (
+        {(stage === "Interview" || stage === "Deciding") && (
           <Button variant="secondary" size="sm" onClick={() => toggle("learn-more")}>
             Request more info
           </Button>
@@ -124,6 +158,17 @@ export function StageActions({
         )}
 
         {stage === "Interview" && (
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => void moveToDeciding()}
+            disabled={movingToDeciding}
+          >
+            {movingToDeciding ? "Moving…" : "Move to deciding"}
+          </Button>
+        )}
+
+        {(stage === "Interview" || stage === "Deciding") && (
           <Button variant="primary" size="sm" onClick={() => toggle("accept")}>
             Accept
           </Button>
@@ -131,12 +176,19 @@ export function StageActions({
 
         {stage === "Accepted" && !application.resultingProjectId && (
           <Button variant="primary" size="sm" onClick={() => void promote()} disabled={promoting}>
-            {promoting ? "Creating…" : "Create project"}
+            {application.continuesProject
+              ? promoting
+                ? "Reopening…"
+                : "Reopen project"
+              : promoting
+                ? "Creating…"
+                : "Create project"}
           </Button>
         )}
       </div>
 
       {promoteError && <p className="text-xs text-destructive">{promoteError}</p>}
+      {moveError && <p className="text-xs text-destructive">{moveError}</p>}
 
       {showing === "accept" && (
         <AcceptForm

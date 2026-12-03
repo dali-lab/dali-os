@@ -3,7 +3,12 @@ import { afterEach, describe, expect, it } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { createRoutesStub } from "react-router";
-import { Breadcrumbs, PageBarTrail } from "~/components/Breadcrumbs";
+import { PageBarTrail, resolveHandleTrail, usePageTrail } from "~/components/Breadcrumbs";
+
+function RouteTrail() {
+  const trail = usePageTrail();
+  return trail && trail.crumbs.length > 1 ? createElement(PageBarTrail, { crumbs: trail.crumbs }) : null;
+}
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -12,7 +17,7 @@ let root: Root;
 
 async function mount(path: string, handle: Record<string, unknown>, data: unknown = { ok: true }) {
   const Stub = createRoutesStub([
-    { path, handle, loader: () => data, Component: () => createElement(Breadcrumbs) },
+    { path, handle, loader: () => data, Component: RouteTrail },
   ]);
   container = document.createElement("div");
   document.body.appendChild(container);
@@ -30,11 +35,11 @@ afterEach(() => {
 });
 
 const crumbs = () =>
-  Array.from(container.querySelectorAll("nav[aria-label='Breadcrumb'] a, nav[aria-label='Breadcrumb'] span.font-medium")).map(
+  Array.from(container.querySelectorAll("nav[aria-label='Breadcrumb'] a, nav[aria-label='Breadcrumb'] span.font-semibold")).map(
     (el) => [el.textContent, el.getAttribute("href")],
   );
 
-describe("Breadcrumbs with hideBreadcrumbs", () => {
+describe("Page trail with hideBreadcrumbs", () => {
   it("shows nothing from the path", async () => {
     await mount("/documents/abc", { hideBreadcrumbs: true });
     expect(container.querySelector("nav")).toBeNull();
@@ -79,7 +84,7 @@ async function openOverflow() {
   return Array.from(document.querySelectorAll("[role='menuitem']")).map((el) => [el.textContent, el.getAttribute("href")]);
 }
 
-describe("Breadcrumbs overflow", () => {
+describe("Page trail overflow", () => {
   it("keeps the first and last two crumbs and folds the rest behind a menu", async () => {
     await mount("/documents/abc", { breadcrumbTrail: longTrail }, { title: "Kickoff" });
     expect(crumbs()).toEqual([
@@ -150,5 +155,65 @@ describe("PageBarTrail overflow", () => {
   it("shows a short trail whole", async () => {
     await mountBar([{ label: "Notebook", to: "/n" }, { label: "Tab" }]);
     expect(barCrumbs()).toEqual(["Notebook", "Tab"]);
+  });
+});
+
+describe("PageBarTrail crumb glyphs", () => {
+  async function mountBar(trail: { label: string; to?: string; emoji?: string | null; icon?: React.ReactNode }[]) {
+    const Stub = createRoutesStub([
+      { path: "/", Component: () => createElement(PageBarTrail, { crumbs: trail }) },
+    ]);
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    await act(async () => {
+      root.render(createElement(Stub, { initialEntries: ["/"] }));
+    });
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
+  }
+  const icon = (id: string) => createElement("svg", { "data-testid": id });
+  const glyphs = () =>
+    Array.from(container.querySelectorAll("nav > span")).map(
+      (el) => el.querySelector("span[aria-hidden]:not(.text-os-container-hi)")?.textContent ?? el.querySelector("svg")?.getAttribute("data-testid"),
+    );
+
+  it("renders the emoji on a linked crumb in place of its icon", async () => {
+    await mountBar([
+      { label: "Atlas", to: "/p", emoji: "🚀", icon: icon("folder") },
+      { label: "Notes", emoji: "📝", icon: icon("file") },
+    ]);
+    expect(glyphs()).toEqual(["🚀", "📝"]);
+    expect(container.querySelector("svg")).toBeNull();
+  });
+
+  it("falls back to the icon when no emoji is set", async () => {
+    await mountBar([
+      { label: "Atlas", to: "/p", emoji: null, icon: icon("folder") },
+      { label: "Notes", icon: icon("file") },
+    ]);
+    expect(glyphs()).toEqual(["folder", "file"]);
+  });
+});
+
+describe("resolveHandleTrail", () => {
+  const match = (handle: unknown, data: unknown = {}) => ({ pathname: "/x", handle, data });
+
+  it("returns null when no route declares a trail", () => {
+    expect(resolveHandleTrail([match({}), match(undefined)])).toBeNull();
+  });
+
+  it("uses the deepest declared trail and never links the leaf", () => {
+    const trail = resolveHandleTrail([
+      match({ breadcrumbTrail: () => [{ label: "Outer" }] }),
+      match({ breadcrumbTrail: () => [{ label: "Home", to: "/partner" }, { label: "Docs", to: "/partner/docs" }] }),
+    ]);
+    expect(trail).toEqual([{ label: "Home", to: "/partner" }, { label: "Docs", to: undefined }]);
+  });
+
+  it("ignores a trail whose route has no loader data or returns nothing", () => {
+    expect(resolveHandleTrail([match({ breadcrumbTrail: () => [{ label: "A" }] }, null)])).toBeNull();
+    expect(resolveHandleTrail([match({ breadcrumbTrail: () => [] })])).toBeNull();
   });
 });

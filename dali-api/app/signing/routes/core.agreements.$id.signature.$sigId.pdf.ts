@@ -3,19 +3,16 @@
 
 import { redirect } from "react-router";
 import type { Route } from "./+types/core.agreements.$id.signature.$sigId.pdf";
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { isCore } from "~/lib/roles";
 import { logAuditEvent } from "~/lib/audit";
 import { fullName } from "~/lib/display";
-import { renderDocumentPdf } from "~/lib/pdf/document-pdf.server";
+import { renderDocumentPdf, safeFilename } from "~/lib/pdf/document-pdf.server";
+import { getSignedCopyBodyForSignature } from "~/signing/lib/state.server";
 import type { PMNode } from "~/collab/export-html";
 import type { DocBlock } from "~/collab/blocknote-server";
-
-function safeFilename(s: string): string {
-  return s.replace(/[^a-z0-9]+/gi, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "signed";
-}
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
@@ -26,11 +23,14 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     where: { id: params.sigId },
     select: {
       id: true,
+      bindingId: true,
       signerUserId: true,
+      roleKey: true,
+      versionId: true,
       typedName: true,
       frozenBody: true,
       signer: { select: { firstName: true, lastName: true } },
-      binding: { select: { documentId: true } },
+      binding: { select: { documentId: true, termId: true } },
       version: {
         select: { body: true, document: { select: { name: true } } },
       },
@@ -40,11 +40,9 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     return redirect(`/core/agreements/${params.id}`);
   }
 
-  const body = sig.frozenBody ?? sig.version.body;
+  const body = await getSignedCopyBodyForSignature(sig);
   const title = sig.version.document.name;
-  // Prefer the account name for the file name; typedName (often initials) is the
-  // fallback only when the signer relation is missing.
-  const filename = `${safeFilename(title)}-${safeFilename(fullName(sig.signer) || sig.typedName)}.pdf`;
+  const filename = `${safeFilename(title, "signed")}-${safeFilename(fullName(sig.signer) || sig.typedName, "signed")}.pdf`;
 
   // A render failure must return a readable error, not the SPA's HTML error
   // document (a component-less resource route otherwise falls through to the

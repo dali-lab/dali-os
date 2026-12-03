@@ -1,11 +1,11 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
-vi.mock("~/lib/db");
+vi.mock("~/lib/db.server");
 vi.mock("~/lib/outbound.server", () => ({
   enqueueOutbound: vi.fn(async () => ({ id: "om-1", deduped: false })),
   drainNow: vi.fn(async () => {}),
 }));
-vi.mock("~/lib/gmail-integration", () => ({
+vi.mock("~/lib/gmail-integration.server", () => ({
   getApplicationsGmailRefreshToken: vi.fn(),
 }));
 vi.mock("~/hiring/lib/hiring-emails.server", () => ({
@@ -15,9 +15,9 @@ vi.mock("~/lib/audit", () => ({
   logAuditEvent: vi.fn().mockResolvedValue(undefined),
 }));
 
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
-import { getApplicationsGmailRefreshToken } from "~/lib/gmail-integration";
+import { getApplicationsGmailRefreshToken } from "~/lib/gmail-integration.server";
 import { getHiringEmail } from "~/hiring/lib/hiring-emails.server";
 import { logAuditEvent } from "~/lib/audit";
 import { countAnnouncementRecipients, sendEventAnnouncement } from "~/hiring/lib/hiring-event-notice";
@@ -165,6 +165,9 @@ describe("sendEventAnnouncement — sending", () => {
     expect(call.subject).toBe("Join us: Application help hour");
     expect(call.bodyHtml).toContain("Alex");
     expect(call.bodyHtml).toContain("DALI Lab, Sudikoff");
+    expect(call.bodyHtml).toContain('class="mf-card"');
+    expect(call.bodyHtml).not.toContain("Notification settings");
+    expect(call.bodyText).toMatch(/DALI Lab · Dartmouth College$/);
     expect(call.eventType).toBe("hiring.event_announcement");
   });
 

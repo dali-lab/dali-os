@@ -1,11 +1,12 @@
 import type { Prisma } from "~/generated/prisma/client";
-import { prisma } from "~/lib/db";
+import { logError } from "~/lib/log.server";
+import { prisma } from "~/lib/db.server";
 import { getAppEnv } from "~/lib/app-env";
 import { getFeatureFlagRows } from "~/lib/feature-flags.server";
 import { githubAppClient, parseRepo } from "~/lib/github";
-import { generateShortText, resolveAiProvider } from "~/lib/ai.server";
+import { generateShortText } from "~/lib/ai.server";
 import { recordTokenUsage } from "~/lib/ai-usage.server";
-import { listObjectKeys } from "~/lib/s3";
+import { listObjectKeys } from "~/lib/s3.server";
 import type { JobResult } from "~/jobs/registry";
 import {
   MAX_COMMITS,
@@ -22,8 +23,9 @@ import {
   selectPrsToDraft,
   type PullForPrompt,
   type PullSummary,
-} from "~/lib/release-notes-draft";
+} from "~/lib/release-notes-draft.server";
 import { RELEASE_NOTE_CAPTURE_KEY_PREFIX } from "~/lib/release-notes";
+import { getEnv } from "~/lib/env.server";
 
 const JOB_NAME = "release-notes-draft";
 const PROMOTION_BRANCH = "prod";
@@ -120,7 +122,10 @@ async function captureKeysByPr(prNumbers: number[]): Promise<Map<number, string[
   const map = new Map<number, string[]>();
   await Promise.all(
     prNumbers.map(async (n) => {
-      const keys = await listObjectKeys(`${RELEASE_NOTE_CAPTURE_KEY_PREFIX}${n}/`).catch(() => []);
+      const keys = await listObjectKeys(`${RELEASE_NOTE_CAPTURE_KEY_PREFIX}${n}/`).catch((err) => {
+        logError("jobs.release-notes-draft.capture-keys", err, { pr: n });
+        return [] as string[];
+      });
       map.set(n, keys);
     }),
   );
@@ -128,11 +133,13 @@ async function captureKeysByPr(prNumbers: number[]): Promise<Map<number, string[
 }
 
 async function draftChunk(prs: PullForPrompt[]): Promise<number> {
+  const prNumbers = new Set(prs.map((p) => p.number));
   const result = await generateShortText({
+    task: "releaseNotes",
     system: DRAFT_SYSTEM_PROMPT,
     prompt: buildDraftPrompt(prs),
     maxTokens: MAX_OUTPUT_TOKENS,
-    model: resolveAiProvider()?.sonnetModel,
+    accept: (r) => parseDraftEntries(r.text, prNumbers) !== null,
   });
   if (!result) throw new Error("No AI provider is configured");
 
@@ -144,7 +151,7 @@ async function draftChunk(prs: PullForPrompt[]): Promise<number> {
   });
   await recordTokenUsage(AI_USER_ID, day, result.inputTokens, result.outputTokens);
 
-  const entries = parseDraftEntries(result.text, new Set(prs.map((p) => p.number)));
+  const entries = parseDraftEntries(result.text, prNumbers);
   if (!entries) throw new Error("The model did not return a JSON array");
   const keysByPr = await captureKeysByPr([...new Set(entries.flatMap((e) => e.prNumbers))]);
   for (const entry of entries) {
@@ -171,7 +178,7 @@ export async function runReleaseNotesDraft(): Promise<JobResult> {
   const flag = (await getFeatureFlagRows()).get("release-notes");
   if (!flag?.enabled) return { items: 0, note: "release-notes flag is off" };
 
-  const repo = parseRepo(process.env.RELEASE_NOTES_REPO || DEFAULT_REPO, "RELEASE_NOTES_REPO");
+  const repo = parseRepo(getEnv().RELEASE_NOTES_REPO || DEFAULT_REPO, "RELEASE_NOTES_REPO");
   const gh = githubAppClient();
   const { data: branch } = await gh.rest.repos.getBranch({ ...repo, branch: PROMOTION_BRANCH });
   const decision = decideCursor(await readLastSha(), branch.commit.sha);

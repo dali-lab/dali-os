@@ -6,7 +6,7 @@ import type { Route } from "./+types/help.mcp";
 import { getApiBaseUrl } from "~/lib/app-env";
 
 // This page intentionally describes the MCP surface by CATEGORY rather than
-// enumerating every tool: the catalog is large (~140 tools) and changes often,
+// enumerating every tool: the catalog is large and changes often,
 // and importing the live tool defs here would pull the server tool graph
 // (prisma, collab auth, notifications) into the client bundle. The client's own
 // tools/list is the always-current, authoritative catalog.
@@ -20,14 +20,14 @@ export async function loader() {
 const TOOL_CATEGORIES: { area: string; scope: string; blurb: string }[] = [
   { area: "You & directory", scope: "read", blurb: "whoami, your roles, member search + profiles, groups, terms, domains" },
   { area: "Notifications", scope: "read / write", blurb: "list + read your inbox, RSVP, manage notification preferences" },
-  { area: "Calendar", scope: "read / write", blurb: "upcoming meetings, free/busy, group availability, schedule / cancel / check in, manual blocks" },
+  { area: "Calendar", scope: "read / write", blurb: "upcoming meetings, free/busy, group availability, schedule / cancel / check in, room booking, manual blocks" },
   { area: "Tasks & projects", scope: "read / write", blurb: "your tasks + boards, create/update tasks, manage_epic / manage_story, project overview & settings" },
-  { area: "Docs, notes & search", scope: "read / write", blurb: "global search, pages & lab documents, comments, personal notes, blog posts, doc tags, version history" },
+  { area: "Docs, notes & search", scope: "read / write", blurb: "global search, pages & lab documents, comments, personal notes, stories, doc tags, version history" },
   { area: "Timesheets", scope: "read / write", blurb: "your roles + logged time, manage_time_entry (with a confirm-first preview)" },
   { area: "Hiring", scope: "read only", blurb: "cycles, applications + full context, reviews, decisions, interviews, waitlist — read-only by design" },
   { area: "Education", scope: "read / write", blurb: "offerings, assignments, CE standing; apply/withdraw; instructors manage offerings, sessions, attendance, decisions" },
   { area: "Mentorship", scope: "read / write", blurb: "mentor notes + pairs (mentors & Core only; never visible to mentees)" },
-  { area: "Signing & forms", scope: "read / write", blurb: "documents to sign + sign them; submit forms; Core manages agreements & the form library" },
+  { area: "Signing & forms", scope: "read / write", blurb: "documents to sign + sign them; submit forms; build and edit forms you can edit; Core manages agreements" },
   { area: "Partners", scope: "read / write / admin", blurb: "partner orgs, applications pipeline, membership; promote an application to a project (admin)" },
   { area: "Lab admin", scope: "admin", blurb: "announcements, groups, domain leads, audit logs, background jobs, staffing finalize — Core/Admin only" },
 ];
@@ -45,14 +45,14 @@ function CopyBlock({ content }: { content: string }) {
   }
   return (
     <div className="relative mt-2">
-      <pre className="overflow-x-auto rounded bg-zinc-900 p-3 pr-10 text-xs text-zinc-100 whitespace-pre">
+      <pre className="overflow-x-auto rounded bg-os-well p-3 pr-10 text-xs text-foreground whitespace-pre">
         {content}
       </pre>
       <button
         type="button"
         onClick={copy}
         aria-label="Copy to clipboard"
-        className="absolute top-2 right-2 p-1.5 rounded text-zinc-400 hover:text-white hover:bg-white/10"
+        className="absolute top-2 right-2 p-1.5 rounded text-muted-foreground hover:text-foreground hover:bg-os-hover"
       >
         {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
       </button>
@@ -114,13 +114,12 @@ export default function McpHelpPage({ loaderData }: Route.ComponentProps) {
       <section className="mt-6">
         <h2 className="text-lg font-semibold">What can an assistant do?</h2>
         <p className="mt-2 text-sm text-muted-foreground">
-          DALI OS exposes a large MCP catalog (~140 tools) across the areas
-          below. Two things always hold: reads only ever return what you're
-          already allowed to see, and <code className="font-mono">mcp:admin</code>{" "}
-          actions additionally require you to personally hold the relevant lab
-          role (Core/Admin) — the scope alone isn't enough. Your client's{" "}
-          <em>tools/list</em> shows the full, current catalog with per-tool
-          descriptions.
+          DALI OS offers MCP tools across the areas below. Reads only return
+          what you can already see, and every tool checks your lab role each
+          time it runs, so a scope alone isn't enough. Your client's{" "}
+          <em>tools/list</em> shows the tools you can use, with a description
+          of each. Tools only Core or Admin can use aren't listed for other
+          members.
         </p>
         <div className="mt-3 overflow-x-auto">
           <table className="w-full text-sm">

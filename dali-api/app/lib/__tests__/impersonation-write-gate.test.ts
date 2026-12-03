@@ -16,16 +16,11 @@ vi.mock("~/lib/betterauth-compat.server", () => ({
 vi.mock("~/lib/betterauth.server", () => ({
   auth: { api: { stopImpersonating: mockStopImpersonating } },
 }));
-vi.mock("~/lib/db", () => ({ prisma: {} }));
+vi.mock("~/lib/db.server", () => ({ prisma: {} }));
 vi.mock("~/lib/roles", () => ({
   isCore: vi.fn(),
   isDomainLead: vi.fn(),
   isProjectMember: vi.fn(),
-}));
-vi.mock("~/lib/session", () => ({
-  lookupSession: vi.fn().mockResolvedValue(null),
-  rollSession: vi.fn(),
-  hashSessionId: (s: string) => s,
 }));
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
 

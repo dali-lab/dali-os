@@ -1,21 +1,21 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
-vi.mock("~/lib/db");
+vi.mock("~/lib/db.server");
 vi.mock("~/lib/roles", () => ({
   currentTerm: vi.fn(),
-  getActiveCoreCycleTermIds: vi.fn(),
+  getCoreAccessTermIds: vi.fn(),
   isLabMentor: vi.fn(),
 }));
 
-import { prisma } from "~/lib/db";
-import { currentTerm, getActiveCoreCycleTermIds } from "~/lib/roles";
+import { prisma } from "~/lib/db.server";
+import { currentTerm, getCoreAccessTermIds } from "~/lib/roles";
 import {
   listActiveGroupNamesForUser,
   listActiveGroupsForUser,
   listAllGroups,
   listVisibleGroupsForUser,
   resolveDynamicQueries,
-} from "../groups";
+} from "../groups.server";
 
 const mockPrisma = prisma as unknown as Record<string, Record<string, ReturnType<typeof vi.fn>>>;
 
@@ -32,7 +32,7 @@ const inFilter = (rows: Row[], field: string) => async (args: { where: Record<st
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(currentTerm).mockResolvedValue({ id: CURRENT } as never);
-  vi.mocked(getActiveCoreCycleTermIds).mockResolvedValue([CURRENT]);
+  vi.mocked(getCoreAccessTermIds).mockResolvedValue([CURRENT]);
   for (const model of [
     "projectAssignment",
     "coreAssignment",

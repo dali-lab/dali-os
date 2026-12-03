@@ -5,11 +5,11 @@
 // audience type is one entry here plus (if needed) a SignerCohorts flag — no
 // changes to the gate, roster, notifier, or fill flow.
 
-import { prisma } from "~/lib/db";
 import type { SigningAudience } from "~/generated/prisma/enums";
-import { resolveGroupMembers, resolveDynamicQuery } from "~/lib/groups";
+import { resolveGroupMembers, resolveDynamicQuery } from "~/lib/groups.server";
 import { currentTerm } from "~/lib/roles";
 import { partitionStaffedMembers, listStaffedMentors } from "./staffing-audience.server";
+import { hydrateSigners } from "./people.server";
 import type { SignerCohorts } from "./state.server";
 
 export interface AudiencePerson {
@@ -45,31 +45,16 @@ export interface AudienceResolver {
   enumerable: boolean;
 }
 
-// Hydrate a set of userIds (from group resolution) into AudiencePerson rows,
-// dropping full-time staff — they're exempt from signing (see getSignerCohorts),
-// so they must not appear in a group audience's roster or notifications either.
-async function hydratePeople(userIds: string[]): Promise<AudiencePerson[]> {
-  if (userIds.length === 0) return [];
-  return prisma.user.findMany({
-    where: {
-      id: { in: userIds },
-      NOT: { adminMembership: { is: { isStaff: true } } },
-    },
-    select: { id: true, firstName: true, lastName: true },
-    orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
-  });
-}
-
 // The people in a Group audience. A fixed audienceGroupId resolves to that
 // group; a null id means "the binding's term group" (resolved against termId,
 // falling back to the current term) so per-term agreements auto-roll each term.
 async function listGroupMembers(ctx: AudienceListContext): Promise<AudiencePerson[]> {
   if (ctx.audienceGroupId) {
-    return hydratePeople(await resolveGroupMembers(ctx.audienceGroupId));
+    return hydrateSigners(await resolveGroupMembers(ctx.audienceGroupId));
   }
   const termId = ctx.termId ?? (await currentTerm())?.id;
   if (!termId) return [];
-  return hydratePeople(await resolveDynamicQuery(`term:${termId}`));
+  return hydrateSigners(await resolveDynamicQuery(`term:${termId}`));
 }
 
 // Term for the enumerating call. Term-derived audiences use the binding's term,

@@ -68,6 +68,8 @@ pub fn ensure_main(app: &AppHandle, initial_url: &str) -> tauri::Result<WebviewW
         .min_inner_size(900.0, 600.0)
         .visible(false)
         .initialization_script(&version_script)
+        // Tauri's native file-drop handler swallows drops before the page sees them.
+        .disable_drag_drop_handler()
         .on_navigation(move |u| crate::nav::on_navigation(&nav_handle, u))
         // When the remote page finishes loading, reveal the window and stand
         // down the offline watchdog. (Only the top frame reports here.)
@@ -165,7 +167,7 @@ pub fn arm_offline_watchdog(app: &AppHandle) {
 /// True if the prod origin returns *any* HTTP response within the probe timeout.
 /// A non-2xx (a 500, say) still counts as reachable — the offline page is only
 /// for "can't reach the server at all", which is what the blank webview meant.
-async fn reachable(app: &AppHandle) -> bool {
+pub(crate) async fn reachable(app: &AppHandle) -> bool {
     let http = app.state::<AppState>().http.clone();
     http.get(PROD_ORIGIN)
         .timeout(Duration::from_secs(config::OFFLINE_PROBE_TIMEOUT_SECS))

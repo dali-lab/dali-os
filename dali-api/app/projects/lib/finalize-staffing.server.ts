@@ -1,21 +1,14 @@
-// Extracted core of POST /api/staffing/finalize so both the route action and
-// the MCP `finalize_staffing` tool can call the same logic without duplicating
-// the ~300-line automation body.
-//
-// Callers supply: actorId (the user executing the operation), body (validated
-// request payload), and a Request object for logAuditEvent (may be a synthetic
-// Request in the MCP path).
+// `request` only feeds logAuditEvent; the MCP caller passes a synthetic one.
 
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import {
-  postMessage,
   ensureChannel,
   inviteUsersToChannel,
   slackErrorMessage,
   slackConfigured,
   SLACK_NOT_CONFIGURED_MESSAGE,
 } from "~/slack/lib/slack-client";
-import { resolveSlackIdsForInvite } from "~/members/lib/slack-sync.server";
+import { resolveSlackIdsForInvite } from "~/slack/lib/slack-sync.server";
 import { ensureTeam, addTeamMember, isNo2fa } from "~/lib/github";
 import {
   workspaceConfigured,
@@ -29,6 +22,8 @@ import {
 } from "~/projects/lib/finalize-external.server";
 import { logAuditEvent } from "~/lib/audit";
 import { notify } from "~/lib/notify.server";
+import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
+import { staffingFinalizeWelcomeKey } from "~/lib/outbound-keys.server";
 import { notifyAdminsOfPromotion, isLevelAdvance } from "~/lib/promotion-notify.server";
 import type { Level } from "~/lib/level";
 import { dedupeLiveAssignments } from "./staffing-board";
@@ -69,6 +64,9 @@ export type FinalizeStaffingResult =
   | { saved: true }
   | { results: Record<Automation, StepResult> };
 
+export class FinalizeNotFoundError extends Error {}
+export class FinalizeInputError extends Error {}
+
 export async function finalizeStaffing(
   actorId: string,
   body: FinalizeStaffingBody,
@@ -80,11 +78,15 @@ export async function finalizeStaffing(
     ),
   );
 
+  if (!body.saveFieldsOnly && selected.size === 0) {
+    throw new FinalizeInputError("No automations selected");
+  }
+
   const cycle = await prisma.staffingCycle.findUnique({
     where: { id: body.cycleId },
     select: { id: true, termId: true, name: true },
   });
-  if (!cycle) throw new Error("Cycle not found");
+  if (!cycle) throw new FinalizeNotFoundError("Cycle not found");
 
   const project = await prisma.project.findUnique({
     where: { id: body.projectId },
@@ -98,7 +100,7 @@ export async function finalizeStaffing(
       teamGroupEmail: true,
     },
   });
-  if (!project) throw new Error("Project not found");
+  if (!project) throw new FinalizeNotFoundError("Project not found");
 
   // ── saveFieldsOnly ──────────────────────────────────────────────────────────
   if (body.saveFieldsOnly) {
@@ -139,8 +141,8 @@ export async function finalizeStaffing(
       );
       const targetKeys = new Set(liveTarget.map((r) => `${r.userId}|${r.domainId}`));
 
-      const domains = await prisma.domain.findMany({ select: { id: true, name: true } });
-      const validDomainIds = new Set(domains.map((d) => d.id));
+      const domains = await prisma.domain.findMany({ select: { id: true, name: true, isSystem: true } });
+      const validDomainIds = new Set(domains.filter((d) => !d.isSystem).map((d) => d.id));
       const domainNameById = new Map(domains.map((d) => [d.id, d.name]));
       const target = liveTarget.filter((r) => validDomainIds.has(r.domainId));
       const skippedNames = (
@@ -500,14 +502,22 @@ export async function finalizeStaffing(
           } for the term :tada:\n\n` +
           `*Team*\n${teamBlock}` +
           (repoLines.length > 0 ? `\n\n*Repos*\n${repoLines.join("\n")}` : "");
-        await postMessage(channelId!, text);
+        const welcome = await enqueueOutbound({
+          channel: "slack_channel",
+          target: channelId!,
+          slackText: text,
+          dedupKey: staffingFinalizeWelcomeKey(cycle.id, project.id),
+          eventType: "staffing.finalize",
+          createdByUserId: actorId,
+        });
+        await drainNow([welcome.id]);
 
         results.slack = {
           status: "ok",
           message: summarize(
             channelNote,
             `${inv.invited} invited`,
-            `${roster.length} announced`,
+            welcome.deduped ? "welcome already posted" : `${roster.length} announced`,
             missingMembers > 0 && `${missingMembers} no Slack account`,
           ),
         };

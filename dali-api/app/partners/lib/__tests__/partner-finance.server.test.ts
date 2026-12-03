@@ -1,12 +1,18 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
-vi.mock("~/lib/db");
+vi.mock("~/lib/db.server");
 vi.mock("~/partners/lib/partner-emails.server");
+vi.mock("~/lib/notify.server", () => ({ notify: vi.fn().mockResolvedValue({ inApp: 1, emailed: 0, slackDmed: 0 }) }));
+vi.mock("~/partners/lib/partner-notify.server", () => ({ partnerNotifyRecipients: vi.fn().mockResolvedValue([]) }));
 
-import { prisma } from "~/lib/db";
+import { createHash } from "node:crypto";
+import { prisma } from "~/lib/db.server";
+import { notify } from "~/lib/notify.server";
+import { partnerNotifyRecipients } from "~/partners/lib/partner-notify.server";
 import { sendSowSharedEmail } from "~/partners/lib/partner-emails.server";
 import {
   setSowState,
+  sowApprovalStatus,
   handleSowIntent,
   listOrgFinance,
   upsertInvoice,
@@ -24,12 +30,19 @@ beforeEach(() => {
   db.partnerApplication.update.mockResolvedValue({});
 });
 
+const bytes = (text: string) => Buffer.from(text);
+const hashOf = (text: string) => createHash("sha256").update(bytes(text)).digest("base64url");
+const appRow = (sowState: string, extra: Record<string, unknown> = {}) => ({
+  sowState,
+  title: "Gallery Kiosk",
+  piUserId: "pi-1",
+  applicantContact: { name: "Ada", email: "ada@acme.com" },
+  ...extra,
+});
+
 describe("setSowState", () => {
-  it("Draft -> Shared emails the partner and logs", async () => {
-    db.partnerApplication.findUnique.mockResolvedValue({
-      sowState: "Draft",
-      applicantContact: { name: "Ada", email: "ada@acme.com" },
-    });
+  it("Draft -> Shared emails the partner and logs, without recording an approval", async () => {
+    db.partnerApplication.findUnique.mockResolvedValue(appRow("Draft"));
 
     const result = await setSowState({ applicationId: APP_ID, to: "Shared", actorUserId: "core-1" });
 
@@ -38,53 +51,126 @@ describe("setSowState", () => {
       where: { id: APP_ID },
       data: { sowState: "Shared" },
     });
-    expect(sendSowSharedEmail).toHaveBeenCalledWith("ada@acme.com", "Ada", APP_ID);
+    expect(sendSowSharedEmail).toHaveBeenCalledWith("ada@acme.com", "Ada", APP_ID, "core-1");
     expect(db.partnerActivity.create).toHaveBeenCalled();
   });
 
-  it("Shared -> Accepted labels the latest snapshot and logs, without emailing", async () => {
-    db.partnerApplication.findUnique.mockResolvedValue({
-      sowState: "Shared",
-      applicantContact: { name: "Ada", email: "ada@acme.com" },
-    });
+  it("Shared -> Accepted records approver, time and doc hash, names the snapshot, and logs", async () => {
+    db.partnerApplication.findUnique.mockResolvedValue(appRow("Shared"));
+    db.collabDocument.findUnique.mockResolvedValue({ state: bytes("v1") });
     db.collabDocumentVersion.findFirst.mockResolvedValue({ id: "snap-1" });
+    db.partnerContact.findUnique.mockResolvedValue(null);
 
-    const result = await setSowState({ applicationId: APP_ID, to: "Accepted", actorUserId: null });
+    const result = await setSowState({ applicationId: APP_ID, to: "Accepted", actorUserId: "user-9" });
 
     expect(result).toEqual({ ok: true });
-    expect(db.collabDocumentVersion.findFirst).toHaveBeenCalledWith({
+    expect(db.collabDocument.findUnique).toHaveBeenCalledWith({
       where: { name: `partnersow:${APP_ID}:body` },
-      orderBy: { createdAt: "desc" },
-      select: { id: true },
+      select: { state: true },
+    });
+    expect(db.partnerApplication.update).toHaveBeenCalledWith({
+      where: { id: APP_ID },
+      data: {
+        sowState: "Accepted",
+        sowApprovedAt: expect.any(Date),
+        sowApprovedByUserId: "user-9",
+        sowApprovedStateHash: hashOf("v1"),
+      },
     });
     expect(db.collabDocumentVersion.update).toHaveBeenCalledWith({
       where: { id: "snap-1" },
-      data: { label: expect.stringContaining("Accepted") },
+      data: { label: expect.stringContaining("Approved") },
     });
     expect(sendSowSharedEmail).not.toHaveBeenCalled();
   });
 
-  it("is a no-op when there is no snapshot to label yet", async () => {
-    db.partnerApplication.findUnique.mockResolvedValue({
-      sowState: "Shared",
-      applicantContact: { name: "Ada", email: "ada@acme.com" },
+  it("stores a null hash when the SOW has no doc row", async () => {
+    db.partnerApplication.findUnique.mockResolvedValue(appRow("Shared"));
+    db.collabDocument.findUnique.mockResolvedValue(null);
+    db.partnerContact.findUnique.mockResolvedValue(null);
+
+    await setSowState({ applicationId: APP_ID, to: "Accepted", actorUserId: "user-9" });
+    expect(db.partnerApplication.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ sowApprovedStateHash: null }) }),
+    );
+  });
+
+  it("allows re-approving an Accepted SOW and refreshes the approval fields", async () => {
+    db.partnerApplication.findUnique.mockResolvedValue(appRow("Accepted"));
+    db.collabDocument.findUnique.mockResolvedValue({ state: bytes("v2") });
+    db.partnerContact.findUnique.mockResolvedValue(null);
+
+    const result = await setSowState({ applicationId: APP_ID, to: "Accepted", actorUserId: "user-9" });
+
+    expect(result).toEqual({ ok: true });
+    expect(db.partnerApplication.update).toHaveBeenCalledWith({
+      where: { id: APP_ID },
+      data: expect.objectContaining({ sowApprovedStateHash: hashOf("v2"), sowApprovedByUserId: "user-9" }),
     });
+  });
+
+  it("notifies the PI when a partner approves", async () => {
+    db.partnerApplication.findUnique.mockResolvedValue(appRow("Shared"));
+    db.collabDocument.findUnique.mockResolvedValue(null);
+    db.partnerContact.findUnique.mockResolvedValue({ id: "contact-1" });
+
+    await setSowState({ applicationId: APP_ID, to: "Accepted", actorUserId: "user-9" });
+
+    expect(db.partnerContact.findUnique).toHaveBeenCalledWith({
+      where: { userId: "user-9" },
+      select: { id: true },
+    });
+    expect(notify).toHaveBeenCalledWith({
+      eventType: "partner.sow_approved",
+      message: expect.objectContaining({ link: `/core/partners/applications/${APP_ID}` }),
+      recipients: [{ userId: "pi-1" }],
+    });
+  });
+
+  it("falls back to every Core recipient when there is no PI", async () => {
+    db.partnerApplication.findUnique.mockResolvedValue(appRow("Shared", { piUserId: null }));
+    db.collabDocument.findUnique.mockResolvedValue(null);
+    db.partnerContact.findUnique.mockResolvedValue({ id: "contact-1" });
+    vi.mocked(partnerNotifyRecipients).mockResolvedValue(["core-1", "core-2"]);
+
+    await setSowState({ applicationId: APP_ID, to: "Accepted", actorUserId: "user-9" });
+
+    expect(notify).toHaveBeenCalledWith(
+      expect.objectContaining({ recipients: [{ userId: "core-1" }, { userId: "core-2" }] }),
+    );
+  });
+
+  it("does not notify when Core approves", async () => {
+    db.partnerApplication.findUnique.mockResolvedValue(appRow("Shared"));
+    db.collabDocument.findUnique.mockResolvedValue(null);
+    db.partnerContact.findUnique.mockResolvedValue(null);
+
+    await setSowState({ applicationId: APP_ID, to: "Accepted", actorUserId: "core-1" });
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it("is a no-op when there is no snapshot to label yet", async () => {
+    db.partnerApplication.findUnique.mockResolvedValue(appRow("Shared"));
     db.collabDocumentVersion.findFirst.mockResolvedValue(null);
+    db.collabDocument.findUnique.mockResolvedValue(null);
+    db.partnerContact.findUnique.mockResolvedValue(null);
 
     await setSowState({ applicationId: APP_ID, to: "Accepted", actorUserId: "core-1" });
     expect(db.collabDocumentVersion.update).not.toHaveBeenCalled();
   });
 
-  it("Accepted -> Draft (Core revert) logs without emailing or snapshotting", async () => {
-    db.partnerApplication.findUnique.mockResolvedValue({
-      sowState: "Accepted",
-      applicantContact: { name: "Ada", email: "ada@acme.com" },
-    });
+  it("Accepted -> Draft (Core revert) clears the approval without emailing or snapshotting", async () => {
+    db.partnerApplication.findUnique.mockResolvedValue(appRow("Accepted"));
 
     const result = await setSowState({ applicationId: APP_ID, to: "Draft", actorUserId: "core-1" });
     expect(result).toEqual({ ok: true });
+    expect(db.partnerApplication.update).toHaveBeenCalledWith({
+      where: { id: APP_ID },
+      data: { sowState: "Draft", sowApprovedAt: null, sowApprovedByUserId: null, sowApprovedStateHash: null },
+    });
     expect(sendSowSharedEmail).not.toHaveBeenCalled();
     expect(db.collabDocumentVersion.update).not.toHaveBeenCalled();
+    expect(notify).not.toHaveBeenCalled();
   });
 
   it("rejects an invalid transition (Draft -> Accepted)", async () => {
@@ -122,6 +208,59 @@ describe("setSowState", () => {
     db.partnerApplication.findUnique.mockResolvedValue(null);
     const result = await setSowState({ applicationId: APP_ID, to: "Shared", actorUserId: "core-1" });
     expect(result).toEqual({ error: "Application not found." });
+  });
+});
+
+describe("sowApprovalStatus", () => {
+  it("reports nothing approved before any approval", async () => {
+    db.partnerApplication.findUnique.mockResolvedValue({
+      sowApprovedAt: null,
+      sowApprovedByUserId: null,
+      sowApprovedStateHash: null,
+    });
+    expect(await sowApprovalStatus(APP_ID)).toEqual({
+      approvedAt: null,
+      approvedByName: null,
+      editedSinceApproval: false,
+    });
+  });
+
+  it("is not edited while the doc still hashes to the approved state", async () => {
+    const approvedAt = new Date("2026-12-01T12:00:00Z");
+    db.partnerApplication.findUnique.mockResolvedValue({
+      sowApprovedAt: approvedAt,
+      sowApprovedByUserId: "user-9",
+      sowApprovedStateHash: hashOf("v1"),
+    });
+    db.user.findUnique.mockResolvedValue({ firstName: "Ada", lastName: "Lovelace" });
+    db.collabDocument.findUnique.mockResolvedValue({ state: bytes("v1") });
+    expect(await sowApprovalStatus(APP_ID)).toEqual({
+      approvedAt,
+      approvedByName: "Ada Lovelace",
+      editedSinceApproval: false,
+    });
+  });
+
+  it("is edited once the doc state differs from the approved hash", async () => {
+    db.partnerApplication.findUnique.mockResolvedValue({
+      sowApprovedAt: new Date(),
+      sowApprovedByUserId: null,
+      sowApprovedStateHash: hashOf("v1"),
+    });
+    db.collabDocument.findUnique.mockResolvedValue({ state: bytes("v2") });
+    const status = await sowApprovalStatus(APP_ID);
+    expect(status.editedSinceApproval).toBe(true);
+    expect(status.approvedByName).toBeNull();
+  });
+
+  it("is not edited when approved with no doc and still none", async () => {
+    db.partnerApplication.findUnique.mockResolvedValue({
+      sowApprovedAt: new Date(),
+      sowApprovedByUserId: null,
+      sowApprovedStateHash: null,
+    });
+    db.collabDocument.findUnique.mockResolvedValue(null);
+    expect((await sowApprovalStatus(APP_ID)).editedSinceApproval).toBe(false);
   });
 });
 

@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
-vi.mock("~/lib/db");
-vi.mock("~/lib/groups", () => ({
+vi.mock("~/lib/db.server");
+vi.mock("~/lib/groups.server", () => ({
   resolveGroupMembers: vi.fn(),
   resolveDynamicQuery: vi.fn(),
 }));
@@ -13,8 +13,8 @@ vi.mock("~/signing/lib/staffing-audience.server", () => ({
   listStaffedMentors: vi.fn(),
 }));
 
-import { prisma } from "~/lib/db";
-import { resolveGroupMembers, resolveDynamicQuery } from "~/lib/groups";
+import { prisma } from "~/lib/db.server";
+import { resolveGroupMembers, resolveDynamicQuery } from "~/lib/groups.server";
 import { currentTerm } from "~/lib/roles";
 import {
   partitionStaffedMembers,

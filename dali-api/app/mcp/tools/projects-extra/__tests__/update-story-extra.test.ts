@@ -5,7 +5,7 @@
 
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
-vi.mock("~/lib/db", () => ({
+vi.mock("~/lib/db.server", () => ({
   prisma: {
     userStory: {
       findUnique: vi.fn(),
@@ -23,14 +23,17 @@ vi.mock("~/lib/db", () => ({
     JsonNull: Symbol.for("Prisma.JsonNull"),
   },
 }));
+vi.mock("~/projects/lib/rollup-status.server", () => ({
+  loadProjectRollups: vi.fn().mockResolvedValue({ stories: new Map(), epics: new Map() }),
+}));
 vi.mock("~/lib/roles", async (orig) => {
   const real = await orig<typeof import("~/lib/roles")>();
   return { ...real, isCore: vi.fn(), isProjectMember: vi.fn() };
 });
 
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { isCore } from "~/lib/roles";
-import { runUpdateStory, UPDATE_STORY_TOOL } from "~/mcp/tools/update-story";
+import { runUpdateStory, UPDATE_STORY_PROPERTIES } from "~/mcp/tools/update-story";
 
 const mockPrisma = prisma as unknown as {
   userStory: {
@@ -60,7 +63,7 @@ beforeEach(() => {
 
 describe("update_story schema additions", () => {
   it("new fields appear in inputSchema", () => {
-    const props = UPDATE_STORY_TOOL.inputSchema.properties;
+    const props = UPDATE_STORY_PROPERTIES;
     expect(props).toHaveProperty("startsAt");
     expect(props).toHaveProperty("endsAt");
     expect(props).toHaveProperty("priority");

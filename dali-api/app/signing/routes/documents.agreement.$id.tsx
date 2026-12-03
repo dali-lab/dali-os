@@ -1,19 +1,8 @@
-// Drive-namespaced authoring route for agreement templates.
-//
-// Re-exports the core.agreements.$id route action + component but provides
-// its own loader that augments the core loader's result with driveCrumbs so
-// the breadcrumb shows the full Drive folder path instead of just the name.
-//
-// The redirect-loop guard lives in core.agreements.$id.tsx: its loader only
-// redirects when the request path starts with /core/agreements, so wrapping
-// that loader here is safe — loading /documents/agreement/:id will not redirect.
-
 import type { Route } from "./+types/documents.agreement.$id";
 import { loader as coreLoader } from "./core.agreements.$id";
-import { driveFolderCrumbs } from "~/lib/drive-crumbs.server";
-import { driveRootCrumbs } from "~/lib/drive-crumbs";
+import { driveFolderCrumbs } from "~/drive/lib/drive-crumbs.server";
 import { requireAuth } from "~/lib/auth";
-import { PageIcon } from "~/components/PageIcon";
+import { drivePageTrail, type DrivePageAncestry } from "~/components/drive/drive-page-trail";
 
 export { action, default } from "./core.agreements.$id";
 
@@ -35,21 +24,7 @@ export const handle = {
   docKey: "agreement.author",
   docTitle: "Agreements",
   breadcrumbTrail: (data: unknown) => {
-    const d = data as {
-      document?: { name?: string };
-      driveCrumbs?: { scope: string; folders: { id: string; title: string; iconEmoji: string | null }[] } | null;
-    } | undefined;
-    const name = d?.document?.name;
-    if (!name) return null;
-    const scope = d?.driveCrumbs?.scope ?? "lab";
-    return [
-      ...driveRootCrumbs(scope),
-      ...(d?.driveCrumbs?.folders ?? []).map((f) => ({
-        label: f.title || "Untitled folder",
-        to: `/drive?scope=${scope}&folder=${f.id}`,
-        icon: <PageIcon iconEmoji={f.iconEmoji} />,
-      })),
-      { label: name },
-    ];
+    const d = data as { document?: { name?: string }; driveCrumbs?: DrivePageAncestry["driveCrumbs"] } | undefined;
+    return drivePageTrail({ title: d?.document?.name, driveCrumbs: d?.driveCrumbs ?? null }, undefined);
   },
 };

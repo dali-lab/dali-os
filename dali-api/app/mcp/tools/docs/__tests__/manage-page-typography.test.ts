@@ -18,7 +18,7 @@ vi.mock("~/mcp/registry", () => {
   return { requireForAction, REGISTRY_TOOLS: [], findRegistryTool: () => undefined, registryToolDefs: () => [] };
 });
 
-vi.mock("~/lib/db", () => ({
+vi.mock("~/lib/db.server", () => ({
   prisma: {
     page: {
       findUnique: vi.fn(),
@@ -31,7 +31,7 @@ vi.mock("~/lib/db", () => ({
 
 vi.mock("~/lib/roles", () => ({
   isCore: vi.fn(),
-  isLabMember: vi.fn(),
+  isLabMemberOrAlum: vi.fn(),
   isProjectMember: vi.fn(),
 }));
 
@@ -40,7 +40,7 @@ vi.mock("~/lib/pageAccess.server", async (importOriginal) => ({
   getPageAccess: vi.fn(),
 }));
 
-vi.mock("~/lib/page-copy.server", () => ({
+vi.mock("~/drive/lib/page-copy.server", () => ({
   duplicatePage: vi.fn(),
 }));
 
@@ -56,7 +56,7 @@ vi.mock("~/lib/audit", () => ({
   logAuditEvent: vi.fn().mockResolvedValue(undefined),
 }));
 
-vi.mock("~/lib/pages", () => ({
+vi.mock("~/lib/pages.server", () => ({
   pageDepth: vi.fn(),
   MAX_PAGE_DEPTH: 2,
   isAncestorOf: vi.fn(),
@@ -66,7 +66,7 @@ vi.mock("~/mcp/tools/access", () => ({
   canEditProject: vi.fn(),
 }));
 
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { MANAGE_PAGE_TOOL_DEF, runManagePage, ManagePageError } from "~/mcp/tools/docs/manage-page";
 

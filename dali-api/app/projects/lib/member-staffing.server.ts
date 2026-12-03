@@ -1,20 +1,7 @@
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
+import { currentTerm } from "~/lib/roles";
 import { SLOTS, type Slot } from "./form-slots";
 
-// The member-facing view of the open staffing round's forms. Mirrors what a
-// member would otherwise only ever see as an ephemeral My Tasks tile: each
-// published, bound slot with the same /forms/fill/:token link, plus whether
-// they've already submitted so the page can show "View / update".
-//
-// The round is resolved per slot from the most recently bound published form,
-// NOT from the calendar's current term. Bidding for term N+1 happens during
-// term N — in August the live term is 26X while Core has already bound the
-// cycle's forms to 26F — so keying off currentTerm() pointed this block at the
-// previous round: it reported "Not submitted" to everyone who had filled the
-// live form, and its fill link opened the stale one. Recency is what tracks
-// Core rebinding a slot when a new round opens. (form-slots.pickStaffingBinding
-// solves the same problem for submission routing, but prefers the live term
-// first, which is exactly the preference that breaks here.)
 export type MemberStaffingForm = {
   slot: Slot;
   slotLabel: string;
@@ -24,9 +11,27 @@ export type MemberStaffingForm = {
   submittedAt: string | null;
 };
 
+// Rounds a member can still act on: the current term's and the one after it,
+// since bidding for the next term runs during this one.
+async function liveRoundTermIds(request?: Request): Promise<string[]> {
+  const term = await currentTerm(request);
+  if (!term) return [];
+  const next = await prisma.term.findFirst({
+    where: { sortKey: { gt: term.sortKey } },
+    orderBy: { sortKey: "asc" },
+    select: { id: true },
+  });
+  return next ? [term.id, next.id] : [term.id];
+}
+
+// Within the live rounds, the newest binding wins: Core rebinding a slot is what
+// opens a new round, and bidding for term N+1 runs during term N.
 export async function listMemberStaffingForms(
   userId: string,
+  request?: Request,
 ): Promise<MemberStaffingForm[]> {
+  const termIds = await liveRoundTermIds(request);
+  if (termIds.length === 0) return [];
   const out: MemberStaffingForm[] = [];
   for (const slot of Object.keys(SLOTS) as Slot[]) {
     // Only surface forms a member can actually open & submit, and let the
@@ -34,6 +39,7 @@ export async function listMemberStaffingForms(
     const binding = await prisma.staffingCycleFormBinding.findFirst({
       where: {
         slot,
+        staffingCycle: { termId: { in: termIds } },
         form: { published: true, publicToken: { not: null } },
       },
       orderBy: { updatedAt: "desc" },

@@ -43,6 +43,8 @@ export type KanbanColumn<TCard> = {
   headerExtra?: ReactNode;
   /** Rendered inside the card list, above the cards (TaskBoard's per-column Add task). */
   listHeader?: ReactNode;
+  /** Rendered inside the card list, below the cards (an inline add row). */
+  listFooter?: ReactNode;
   /** Per-column count badge content. Defaults to the card count. */
   count?: ReactNode;
   /** Custom empty-state markup (delibs dashed box, staffing tall drop target). */
@@ -75,7 +77,7 @@ export type KanbanBoardProps<TCard> = {
   onDragCancel?: () => void;
   /** Opt in to within-column ordering (SortableContext + vertical strategy). */
   sortable?: boolean;
-  /** Opt in to a DragOverlay (StaffingBoard's MemberCardPreview). */
+  /** Custom floating copy while dragging. Defaults to the card's own renderCard. */
   renderOverlay?: (activeCardId: string | null) => ReactNode;
   /** Layout: flex row (default) or CSS grid (delibs). */
   layout?: "row" | "grid";
@@ -90,6 +92,12 @@ export type KanbanBoardProps<TCard> = {
   dropPlaceholder?: boolean;
   error?: string | null;
   emptyLabel?: ReactNode;
+  /**
+   * Stretch the board to fill its flex parent (a `fitViewport` page) so columns
+   * take the remaining viewport height and scroll internally. Each column's
+   * `listClassName` must then carry its own `md:min-h-0 md:flex-1 overflow-y-auto`.
+   */
+  fillHeight?: boolean;
 };
 
 // Default drop-target resolution for sortable multi-column boards: go by the
@@ -132,6 +140,7 @@ export function KanbanBoard<TCard>({
   dropPlaceholder = false,
   error,
   emptyLabel = "Empty",
+  fillHeight = false,
 }: KanbanBoardProps<TCard>) {
   // A small activation distance disambiguates a click from a drag: a press that
   // moves less than the threshold fires the card's onClick; past it a drag
@@ -148,7 +157,7 @@ export function KanbanBoard<TCard>({
   const [activeId, setActiveId] = useState<string | null>(null);
 
   function handleDragStart(event: DragStartEvent) {
-    if (renderOverlay) setActiveId(String(event.active.id));
+    setActiveId(String(event.active.id));
     onDragStart?.(event);
   }
   function handleDragEnd(event: DragEndEvent) {
@@ -160,17 +169,25 @@ export function KanbanBoard<TCard>({
     onDragCancel?.();
   }
 
+  const activeCard =
+    activeId === null
+      ? undefined
+      : columns.flatMap((c) => c.cards).find((c) => getCardId(c) === activeId);
+
   const containerClass =
     layout === "grid"
       ? "grid gap-4"
-      : "flex flex-col gap-3 pt-1 pb-3 px-0.5 md:flex-row md:overflow-x-auto";
+      : cn(
+          "flex flex-col gap-3 pt-1 pb-3 px-0.5 md:flex-row md:overflow-x-auto",
+          fillHeight && "md:min-h-0 md:flex-1",
+        );
   const containerStyle: CSSProperties | undefined =
     layout === "grid"
       ? { gridTemplateColumns: `repeat(${columns.length}, minmax(0, 1fr))` }
       : undefined;
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className={cn("flex flex-col gap-3", fillHeight && "md:min-h-0 md:flex-1")}>
       {error && (
         <div className="bg-destructive/10 border border-destructive/30 text-destructive text-sm rounded-md px-3 py-2">
           {error}
@@ -197,7 +214,6 @@ export function KanbanBoard<TCard>({
               renderCard={renderCard}
               draggable={draggable}
               sortable={sortable}
-              usesOverlay={!!renderOverlay}
               layout={layout}
               emptyLabel={emptyLabel}
               dropPlaceholder={dropPlaceholder}
@@ -205,7 +221,13 @@ export function KanbanBoard<TCard>({
           ))}
         </div>
 
-        {renderOverlay && <DragOverlay>{renderOverlay(activeId)}</DragOverlay>}
+        {/* Scrolling column lists clip an in-flow card, so the dragged copy always floats. */}
+        <DragOverlay>
+          {renderOverlay
+            ? renderOverlay(activeId)
+            : activeCard !== undefined &&
+              renderCard(activeCard, { isDragging: false, dragHandleProps: {} })}
+        </DragOverlay>
       </DndContext>
     </div>
   );
@@ -218,7 +240,6 @@ function BoardColumn<TCard>({
   renderCard,
   draggable,
   sortable,
-  usesOverlay,
   layout,
   emptyLabel,
   dropPlaceholder,
@@ -229,7 +250,6 @@ function BoardColumn<TCard>({
   renderCard: (card: TCard, opts: KanbanCardRenderOpts) => ReactNode;
   draggable: boolean;
   sortable: boolean;
-  usesOverlay: boolean;
   layout: "row" | "grid";
   emptyLabel: ReactNode;
   dropPlaceholder: boolean;
@@ -300,7 +320,6 @@ function BoardColumn<TCard>({
                 renderCard={renderCard}
                 draggable={draggable}
                 sortable={sortable}
-                usesOverlay={usesOverlay}
               />
             </Fragment>
           ))}
@@ -369,6 +388,7 @@ function BoardColumn<TCard>({
         ) : (
           list
         )}
+        {column.listFooter}
       </div>
     </div>
   );
@@ -381,7 +401,6 @@ function CardWrapper<TCard>({
   renderCard,
   draggable,
   sortable,
-  usesOverlay,
 }: {
   card: TCard;
   getCardId: (card: TCard) => string;
@@ -389,7 +408,6 @@ function CardWrapper<TCard>({
   renderCard: (card: TCard, opts: KanbanCardRenderOpts) => ReactNode;
   draggable: boolean;
   sortable: boolean;
-  usesOverlay: boolean;
 }) {
   if (sortable) {
     return (
@@ -409,7 +427,6 @@ function CardWrapper<TCard>({
       getCardData={getCardData}
       renderCard={renderCard}
       draggable={draggable}
-      usesOverlay={usesOverlay}
     />
   );
 }
@@ -421,34 +438,25 @@ function DraggableCardWrapper<TCard>({
   getCardData,
   renderCard,
   draggable,
-  usesOverlay,
 }: {
   card: TCard;
   getCardId: (card: TCard) => string;
   getCardData: (card: TCard) => Record<string, unknown>;
   renderCard: (card: TCard, opts: KanbanCardRenderOpts) => ReactNode;
   draggable: boolean;
-  usesOverlay: boolean;
 }) {
-  const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: getCardId(card),
     data: getCardData(card),
     disabled: !draggable,
   });
 
-  // With a DragOverlay (delibs), the floating copy follows the pointer, so the
-  // in-flow source must NOT also translate — it just dims. Without an overlay
-  // (TaskBoard / Applications), the source itself follows the pointer.
-  const style: CSSProperties =
-    !usesOverlay && transform
-      ? { transform: `translate3d(${transform.x}px, ${transform.y}px, 0)`, zIndex: 50 }
-      : {};
   const dragHandleProps = draggable
     ? ({ ...attributes, ...listeners } as Record<string, unknown>)
     : {};
 
   return (
-    <div ref={setNodeRef} style={style} className="dnd-touch-handle">
+    <div ref={setNodeRef} className="dnd-touch-handle">
       {renderCard(card, { isDragging, dragHandleProps })}
     </div>
   );

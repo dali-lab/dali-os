@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
-vi.mock("~/lib/db");
+vi.mock("~/lib/db.server");
 vi.mock("~/lib/outbound.server", () => ({
   enqueueOutbound: vi.fn(async () => ({ id: "om-1", deduped: false })),
   drainNow: vi.fn(async () => {}),
@@ -9,7 +9,7 @@ vi.mock("~/lib/audit", () => ({
   logAuditEvent: vi.fn().mockResolvedValue(undefined),
 }));
 
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
 import { logAuditEvent } from "~/lib/audit";
 import {
@@ -145,6 +145,9 @@ describe("sendDomainAddedNotice — sending (default copy)", () => {
     expect(call.bodyHtml).toContain("Product Design");
     expect(call.bodyHtml).toContain("July 15, 2026");
     expect(call.bodyHtml).toContain("stays as it is");
+    expect(call.bodyHtml).toContain('class="mf-card"');
+    expect(call.bodyHtml).not.toContain("Notification settings");
+    expect(call.bodyText).toMatch(/DALI Lab · Dartmouth College$/);
     expect(call.bodyHtml).toContain(`/portal/apply/${CYCLE_ID}`);
   });
 

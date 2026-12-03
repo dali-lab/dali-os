@@ -4,7 +4,7 @@
 // SigningSignature per configured signatory (idempotent). This replaces the
 // old manual "counter-sign as supervisor" step.
 
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { ensureBlocks } from "~/collab/legacy/pm-to-blocknote";
 import { collectAdminSignatories, ADMIN_SIGNATURE_ROLE } from "~/lib/signing-fields";
 
@@ -23,10 +23,11 @@ export async function applyAdminSignatures(args: {
   for (const s of signatories) {
     await prisma.signingSignature.upsert({
       where: {
-        bindingId_signerUserId_roleKey: {
+        bindingId_signerUserId_roleKey_versionId: {
           bindingId: args.bindingId,
           signerUserId: s.userId,
           roleKey: ADMIN_SIGNATURE_ROLE,
+          versionId: args.versionId,
         },
       },
       create: {
@@ -39,7 +40,7 @@ export async function applyAdminSignatures(args: {
         userAgent: null,
         fieldValues: {},
       },
-      update: { versionId: args.versionId, typedName: s.name },
+      update: { typedName: s.name },
     });
   }
   return signatories.length;

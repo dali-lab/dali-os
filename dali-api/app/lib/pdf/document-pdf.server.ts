@@ -10,7 +10,7 @@ import type { PMNode } from "~/collab/export-html";
 import { renderProseMirrorToPdf } from "~/collab/export-pdf";
 import { documentToPrintHtml } from "./print-html.server";
 import { renderHtmlToPdf } from "./render.server";
-import type { PageTypography } from "~/lib/page-typography";
+import type { PageTypography } from "~/drive/lib/page-typography";
 
 export async function renderDocumentPdf(
   title: string,
@@ -24,4 +24,8 @@ export async function renderDocumentPdf(
     console.error("[pdf] headless render failed; falling back to pdfkit:", err);
     return renderProseMirrorToPdf(title, body);
   }
+}
+
+export function safeFilename(s: string, fallback = "document"): string {
+  return s.replace(/[^a-z0-9]+/gi, "-").replace(/^-+|-+$/g, "").slice(0, 60) || fallback;
 }

@@ -1,7 +1,7 @@
-// MCP `manage_activity` — list/create/update/publish/archive/delete activities.
+// MCP `manage_activity` — create/update/publish/archive/delete activities.
 // Reuses ~/lib/activities.server.ts server functions. mcp:admin, Core leads only.
 
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { isCore } from "~/lib/roles";
 import { logAuditEvent } from "~/lib/audit";
 import {
@@ -24,7 +24,6 @@ export const MANAGE_ACTIVITY_TOOL = {
   name: "manage_activity",
   description:
     "Manage time-boxed Activities (onboarding hunts and site modes). " +
-    "action=list: list all activities. " +
     "action=create: create a new Draft activity (name + kind required). " +
     "action=update: update name/window/audience/termId. " +
     "action=set_status: transition status to Published/Draft/Archived. " +
@@ -35,7 +34,7 @@ export const MANAGE_ACTIVITY_TOOL = {
     properties: {
       action: {
         type: "string",
-        enum: ["list", "create", "update", "set_status", "delete"],
+        enum: ["create", "update", "set_status", "delete"],
         description: "Operation to perform.",
       },
       activityId: {
@@ -97,23 +96,6 @@ export async function runManageActivity(ctx: McpCtx, args: Args) {
   }
 
   const { action } = args;
-
-  if (action === "list") {
-    const activities = await listActivitiesForAdmin();
-    return {
-      activities: activities.map((a) => ({
-        id: a.id,
-        kind: a.kind,
-        name: a.name,
-        status: a.status,
-        termId: a.termId,
-        startsAt: a.startsAt.toISOString(),
-        endsAt: a.endsAt.toISOString(),
-        participantCount: a.participantCount,
-        eventCount: a.eventCount,
-      })),
-    };
-  }
 
   if (action === "create") {
     if (!args.name?.trim()) throw new McpInvalidError("name is required for create.");

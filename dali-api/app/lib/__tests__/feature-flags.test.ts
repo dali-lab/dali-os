@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
+  FEATURE_FLAGS,
   evaluateFlag,
   evaluateVariant,
+  isFeatureFlagKey,
   type FeatureFlagDef,
 } from "../feature-flags";
 import type { UserRoles } from "../roles";
 
 const noRoles: UserRoles = {
+  isLabMemberOrAlum: true,
   isLabMember: true,
   isCore: false,
   isAdmin: false,
@@ -87,5 +90,33 @@ describe("evaluateVariant", () => {
   it("falls back when the row names an option the registry has dropped", () => {
     expect(evaluateVariant(def, { ...base, everyone: true, variant: "retired" }, "u1", noRoles))
       .toBe("search");
+  });
+});
+
+describe("refer-a-partner flag", () => {
+  it("seeds on for everyone so the live /refer page keeps working until an operator turns it off", () => {
+    const def = FEATURE_FLAGS.find((f) => f.key === "refer-a-partner");
+    expect(def).toMatchObject({ defaultEnabled: true, defaultEveryone: true });
+  });
+});
+
+describe("slides-collab", () => {
+  it("is no longer a flag: live editing is on for everyone", () => {
+    expect(FEATURE_FLAGS.some((f) => (f.key as string) === "slides-collab")).toBe(false);
+    expect(isFeatureFlagKey("slides-collab")).toBe(false);
+  });
+
+  it("leaves drive-slides and slides-live in place", () => {
+    expect(FEATURE_FLAGS.some((f) => f.key === "drive-slides")).toBe(true);
+    expect(FEATURE_FLAGS.some((f) => f.key === "slides-live")).toBe(true);
+  });
+});
+
+describe("slides-live", () => {
+  it("is registered and ships off", () => {
+    const flag = FEATURE_FLAGS.find((f) => f.key === "slides-live") as FeatureFlagDef | undefined;
+    expect(flag).toBeDefined();
+    expect(flag!.defaultEnabled).toBeUndefined();
+    expect(flag!.defaultEveryone).toBeUndefined();
   });
 });

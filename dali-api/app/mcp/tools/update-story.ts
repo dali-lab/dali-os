@@ -1,7 +1,10 @@
 // MCP `update_story` — Core or project member. Mirrors api.stories.$id POST.
 
-import { prisma, Prisma } from "~/lib/db";
+import { prisma, Prisma } from "~/lib/db.server";
 import { canEditProject } from "./access";
+import { loadProjectRollups } from "~/projects/lib/rollup-status.server";
+import type { TaskStatus } from "~/projects/lib/task-board";
+import { STATUS_OVERRIDE_PROPERTY, parseStatusOverride, rollupFields } from "./_status-override";
 
 const STORY_STATUSES = ["Todo", "InProgress", "Done"] as const;
 type StoryStatus = (typeof STORY_STATUSES)[number];
@@ -30,65 +33,60 @@ function parseDay(v: string): Date | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
-export const UPDATE_STORY_TOOL = {
-  name: "update_story",
-  description:
-    "Edit a user story (title, notes, status, dates, priority, successMetric, acceptanceCriteria, category, dependsOn). Requires Core or project-member access. Empty string clears nullable text fields; null clears date fields; omit a field to leave it unchanged.",
-  inputSchema: {
-    type: "object" as const,
-    properties: {
-      storyId: { type: "string", minLength: 1 },
-      title: { type: "string", minLength: 1, maxLength: 500 },
-      notes: { type: "string", maxLength: 5000 },
-      status: {
-        type: "string",
-        enum: STORY_STATUSES as unknown as string[],
-      },
-      startsAt: {
-        type: "string",
-        description:
-          "Date-only string (YYYY-MM-DD) or empty string to clear. Stored as UTC midnight.",
-      },
-      endsAt: {
-        type: "string",
-        description: "Date-only string (YYYY-MM-DD) or empty string to clear.",
-      },
-      priority: {
-        type: "string",
-        enum: [...STORY_PRIORITIES, ""] as string[],
-        description:
-          "Story priority (Must/Should/Could/Wont). Empty string clears.",
-      },
-      successMetric: {
-        type: "string",
-        description: "Success metric text. Empty string clears.",
-      },
-      acceptanceCriteria: {
-        type: "string",
-        description: "Acceptance criteria text. Empty string clears.",
-      },
-      category: {
-        type: "string",
-        description: "Category label. Empty string clears.",
-      },
-      dependsOn: {
-        type: "array",
-        items: { type: "string" },
-        description:
-          "Full replacement set of story ids this story depends on (waits for). Omit to leave unchanged; empty array clears all dependencies.",
-      },
-    },
-    required: ["storyId"],
-    additionalProperties: false,
+export const UPDATE_STORY_PROPERTIES = {
+  storyId: { type: "string", minLength: 1 },
+  title: { type: "string", minLength: 1, maxLength: 500 },
+  notes: { type: "string", maxLength: 5000 },
+  status: {
+    type: "string",
+    enum: STORY_STATUSES as unknown as string[],
+    description:
+      "Legacy status column, kept for the old board. The displayed status is computed from the story's tasks; use statusOverride to pin it.",
   },
-  requiredScope: "mcp:write" as const,
+  statusOverride: STATUS_OVERRIDE_PROPERTY,
+  startsAt: {
+    type: "string",
+    description:
+      "Date-only string (YYYY-MM-DD) or empty string to clear. Stored as UTC midnight.",
+  },
+  endsAt: {
+    type: "string",
+    description: "Date-only string (YYYY-MM-DD) or empty string to clear.",
+  },
+  priority: {
+    type: "string",
+    enum: [...STORY_PRIORITIES, ""] as string[],
+    description:
+      "Story priority (Must/Should/Could/Wont). Empty string clears.",
+  },
+  successMetric: {
+    type: "string",
+    description: "Success metric text. Empty string clears.",
+  },
+  acceptanceCriteria: {
+    type: "string",
+    description: "Acceptance criteria text. Empty string clears.",
+  },
+  category: {
+    type: "string",
+    description: "Category label. Empty string clears.",
+  },
+  dependsOn: {
+    type: "array",
+    items: { type: "string" },
+    description:
+      "Full replacement set of story ids this story depends on (waits for). Omit to leave unchanged; empty array clears all dependencies.",
+  },
 };
+
+export const UPDATE_STORY_REQUIRED = ["storyId"];
 
 type Input = {
   storyId: string;
   title?: string;
   notes?: string;
   status?: StoryStatus;
+  statusOverride?: string | null;
   startsAt?: string;
   endsAt?: string;
   priority?: string;
@@ -120,6 +118,7 @@ export async function runUpdateStory(callerId: string, input: Input) {
     title?: string;
     notes?: string | null;
     status?: StoryStatus;
+    statusOverride?: TaskStatus | null;
     startsAt?: Date | null;
     endsAt?: Date | null;
     priority?: StoryPriority | null;
@@ -143,6 +142,8 @@ export async function runUpdateStory(callerId: string, input: Input) {
     }
     data.status = input.status;
   }
+  const statusOverride = parseStatusOverride(input.statusOverride);
+  if (statusOverride !== undefined) data.statusOverride = statusOverride;
   if (input.successMetric !== undefined) data.successMetric = normText(input.successMetric) ?? null;
   if (input.acceptanceCriteria !== undefined)
     data.acceptanceCriteria = normText(input.acceptanceCriteria) ?? null;
@@ -205,5 +206,6 @@ export async function runUpdateStory(callerId: string, input: Input) {
   }
 
   await prisma.$transaction(ops);
-  return { ok: true, storyId: input.storyId };
+  const rollup = (await loadProjectRollups(story.epic.projectId)).stories.get(input.storyId);
+  return { ok: true, storyId: input.storyId, ...(rollup ? rollupFields(rollup) : {}) };
 }

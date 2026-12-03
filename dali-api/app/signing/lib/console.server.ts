@@ -5,7 +5,7 @@
 // versioning, and config all stay in the Drive detail. Rendered by the
 // permanent /core/agreements route.
 
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { fullName } from "~/lib/display";
 import { currentTerm } from "~/lib/roles";
 import { computeRoster, makeAudienceRosterCache } from "./roster.server";
@@ -146,7 +146,7 @@ export async function getAgreementsOverview(
       const scopeTermId = doc.cadence === "PerTerm" ? (focusTermId ?? undefined) : undefined;
       const audience = await rosterFor(doc.audience, scopeTermId, doc.audienceGroupId);
       pendingRecipients = audience
-        ? audience.map((p) => `${p.firstName} ${p.lastName}`.trim()).sort()
+        ? audience.map((p) => fullName(p)).sort()
         : null;
     }
 

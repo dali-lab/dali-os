@@ -20,23 +20,12 @@ vi.mock("~/mcp/registry", () => {
   }
   return { McpError, McpNotFoundError, McpForbiddenError, McpInvalidError };
 });
-vi.mock("~/lib/db");
-// Keep the real (pure) isWithinCheckInWindow — the tool now shares it — and mock
-// only the DB-touching markMeetingAttendance.
-vi.mock("~/lib/scheduled-meeting", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("~/lib/scheduled-meeting")>();
-  return {
-    ...actual,
-    markMeetingAttendance: vi.fn(),
-  };
-});
+vi.mock("~/lib/db.server");
+vi.mock("~/calendar/lib/meeting-roster.server", () => ({ markMeetingAttendance: vi.fn() }));
 
-import { prisma } from "~/lib/db";
-import { markMeetingAttendance } from "~/lib/scheduled-meeting";
-import {
-  runCheckInToMeeting,
-  CHECK_IN_TO_MEETING_DEF,
-} from "~/mcp/tools/calendar-extra/check-in-to-meeting";
+import { prisma } from "~/lib/db.server";
+import { markMeetingAttendance } from "~/calendar/lib/meeting-roster.server";
+import { runCheckInToMeeting } from "~/mcp/tools/calendar-extra/check-in-to-meeting";
 
 const mockPrisma = prisma as unknown as {
   scheduledMeeting: { findUnique: ReturnType<typeof vi.fn> };
@@ -47,10 +36,6 @@ beforeEach(() => {
 });
 
 describe("check_in_to_meeting", () => {
-  it("requires the mcp:write scope", () => {
-    expect(CHECK_IN_TO_MEETING_DEF.requiredScope).toBe("mcp:write");
-  });
-
   it("throws McpNotFoundError when meeting is missing", async () => {
     mockPrisma.scheduledMeeting.findUnique.mockResolvedValue(null);
     await expect(

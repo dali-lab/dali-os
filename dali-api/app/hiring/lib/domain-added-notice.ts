@@ -5,11 +5,12 @@
 // per-recipient outbox dedupKey is still the idempotency guard: a resend after
 // a partial failure no-ops for anyone already sent.
 
-import { prisma } from "~/lib/db";
+import { renderSlotMail } from "~/hiring/lib/slot-mail.server";
+import { prisma } from "~/lib/db.server";
 import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
 import { getFrontendUrl } from "~/lib/app-env";
 import { APPLICATION_TZ, APPLICATION_TZ_LABEL } from "~/lib/timezone";
-import { renderForSlot, notificationSlot } from "./email-variables";
+import { notificationSlot } from "./email-variables";
 import { getHiringEmail } from "~/hiring/lib/hiring-emails.server";
 import { domainCloseDate } from "./domain-windows";
 import { logAuditEvent } from "~/lib/audit";
@@ -126,7 +127,7 @@ export async function sendDomainAddedNotice(
   const ids: Array<string | null> = [];
   for (const r of recipients) {
     try {
-      const { subject, html } = renderForSlot(
+      const { subject, html, text } = renderSlotMail(
         notificationSlot("DomainAddedNotice"),
         binding,
         { firstName: r.firstName, domain: domainName, closeDate: closeDateLabel, applyUrl },
@@ -138,6 +139,7 @@ export async function sendDomainAddedNotice(
         target: r.email,
         subject,
         bodyHtml: html,
+        bodyText: text,
         eventType: "hiring.domain_added_notice",
       });
       if (enq.deduped) {

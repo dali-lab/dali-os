@@ -17,22 +17,10 @@
 // The bulk fns feed the admin roster, proactive notifications, and the issuance
 // job; the single-user gates feed the live app-gate. Keep the two paths in sync.
 
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { getNewMemberCohortIds } from "~/hiring/lib/new-member-cohort.server";
 import type { AudiencePerson } from "./audiences";
-
-// Hydrate userIds into AudiencePerson rows, dropping full-time staff.
-async function hydrate(userIds: Set<string>): Promise<AudiencePerson[]> {
-  if (userIds.size === 0) return [];
-  return prisma.user.findMany({
-    where: {
-      id: { in: [...userIds] },
-      NOT: { adminMembership: { is: { isStaff: true } } },
-    },
-    select: { id: true, firstName: true, lastName: true },
-    orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
-  });
-}
+import { hydrateSigners } from "./people.server";
 
 // userIds staffed in the term: any ProjectAssignment or CoreAssignment.
 async function staffedUserIds(termId: string): Promise<Set<string>> {
@@ -59,7 +47,7 @@ export async function partitionStaffedMembers(
   const returningIds = new Set<string>();
   for (const id of staffed) (cohort.has(id) ? newIds : returningIds).add(id);
 
-  const [newMembers, returning] = await Promise.all([hydrate(newIds), hydrate(returningIds)]);
+  const [newMembers, returning] = await Promise.all([hydrateSigners(newIds), hydrateSigners(returningIds)]);
   return { newMembers, returning };
 }
 
@@ -78,7 +66,7 @@ export async function listStaffedMentors(termId: string): Promise<AudiencePerson
   const set = new Set<string>();
   for (const r of p3) set.add(r.userId);
   for (const r of external) set.add(r.userId);
-  return hydrate(set);
+  return hydrateSigners(set);
 }
 
 // ── Single-user gates (live app-gate). Keep in sync with the bulk fns above. ──

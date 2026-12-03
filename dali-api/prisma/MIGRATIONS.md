@@ -5,7 +5,7 @@
 | Environment | Database | Notes |
 |---|---|---|
 | Local | Docker Compose postgres (`localhost:5432/dali`) | Reset anytime with `npm run db:reset:local` |
-| PR CI | Throwaway postgres:16 container | Spun up and torn down per run |
+| PR CI | Throwaway pgvector/pgvector:pg16 container | Spun up and torn down per run |
 | Staging (`dali-api-staging`) | Neon `staging` branch | Restored from `production` on every deploy to `staging` |
 | Prod (`dali-api-prod`) | Neon `production` branch | Migrations applied in place on every deploy |
 
@@ -17,14 +17,14 @@ Migrations run automatically as a Fly.io release command (`npx prisma migrate de
 
 So the CLI and the runtime need different URLs:
 
-- Runtime traffic uses `DATABASE_URL` directly (pooled endpoint, serverless-friendly, plays well with `@prisma/adapter-pg` / `@prisma/adapter-neon`). The runtime client in `app/lib/db.ts` reads `process.env.DATABASE_URL` and never goes through `prisma.config.ts`.
+- Runtime traffic uses `DATABASE_URL` directly (pooled endpoint, serverless-friendly, plays well with `@prisma/adapter-pg`). The runtime client in `app/lib/db.server.ts` reads `process.env.DATABASE_URL` and never goes through `prisma.config.ts`.
 - The Prisma CLI (`migrate`, `db`, `generate`) loads `prisma.config.ts`, which overrides `datasource.url` with a non-pooled URL.
 
 `prisma.config.ts` resolves the CLI URL automatically:
 
 1. If `DIRECT_URL` is set, it wins.
 2. Otherwise, if `DATABASE_URL` is a Neon pooled host (`<endpoint>-pooler.<region>.aws.neon.tech`), `-pooler` is stripped to get the non-pooled twin.
-3. Otherwise (local Docker, CI `postgres:16` — no pooler), `DATABASE_URL` is used as-is.
+3. Otherwise (local Docker, CI `pgvector/pgvector:pg16` — no pooler), `DATABASE_URL` is used as-is.
 
 So in practice **you don't have to set `DIRECT_URL` as a Fly secret** — the auto-derive handles it. Set it explicitly only if you want migrations to run against a different Neon branch from runtime traffic:
 

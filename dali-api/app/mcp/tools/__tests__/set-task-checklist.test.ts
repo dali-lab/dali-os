@@ -1,16 +1,15 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
-vi.mock("~/lib/db");
+vi.mock("~/lib/db.server");
 vi.mock("~/lib/roles", async (orig) => {
   const real = await orig<typeof import("~/lib/roles")>();
   return { ...real, isCore: vi.fn(), isProjectMember: vi.fn() };
 });
 
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { isCore, isProjectMember } from "~/lib/roles";
 import {
   runSetTaskChecklist,
-  SET_TASK_CHECKLIST_TOOL,
 } from "~/mcp/tools/set-task-checklist";
 
 const mockPrisma = prisma as unknown as {
@@ -20,10 +19,6 @@ const mockPrisma = prisma as unknown as {
 beforeEach(() => vi.clearAllMocks());
 
 describe("set_task_checklist", () => {
-  it("requires mcp:write", () => {
-    expect(SET_TASK_CHECKLIST_TOOL.requiredScope).toBe("mcp:write");
-  });
-
   it("allows assignee, normalizes items, returns count", async () => {
     mockPrisma.task.findUnique.mockResolvedValue({
       id: "t1",

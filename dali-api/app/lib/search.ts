@@ -4,6 +4,7 @@
 // queries live in search.server.ts.
 
 import type { FileCategory } from "~/lib/file-type";
+import { matchesAllWords } from "~/lib/person-search";
 
 export type SearchResultType =
   | "person"
@@ -22,7 +23,29 @@ export type SearchResultType =
   | "partnerApplication"
   | "cycle"
   | "guide"
-  | "helpArticle";
+  | "helpArticle"
+  | "resources";
+
+/** Types a search can return. `challenge` has a URL but no search source. */
+export const SEARCH_CATEGORIES: SearchResultType[] = [
+  "person",
+  "group",
+  "project",
+  "task",
+  "education",
+  "partner",
+  "partnerContact",
+  "document",
+  "application",
+  "form",
+  "rubric",
+  "confidentialityAgreement",
+  "partnerApplication",
+  "cycle",
+  "guide",
+  "helpArticle",
+  "resources",
+];
 
 export interface SearchResult {
   type: SearchResultType;
@@ -81,7 +104,7 @@ export interface GuidePage {
 export const GUIDE_PAGES: GuidePage[] = [
   { pageKey: "calendar", path: "/calendar", title: "Calendar", keywords: ["schedule", "availability", "meetings", "events"] },
   { pageKey: "projects.hub", path: "/projects", title: "Projects", keywords: ["tasks", "board", "sprints"] },
-  { pageKey: "projects.staffing", path: "/projects/staffing", title: "Staffing", keywords: ["assign", "roster", "preferences"] },
+  { pageKey: "projects.staffing", path: "/core/staffing", title: "Staffing", keywords: ["assign", "roster", "preferences"] },
   { pageKey: "mentorship.hub", path: "/mentorship", title: "Mentorship", keywords: ["mentor", "mentee"] },
   { pageKey: "drive.root", path: "/drive", title: "Drive", keywords: ["files", "documents", "folders"] },
   { pageKey: "drive.mine", path: "/drive?scope=mine", title: "My Drive", keywords: ["files", "personal"] },
@@ -122,10 +145,11 @@ export const buildUrl: Record<Exclude<SearchResultType, "task">, (id: string) =>
   },
   // Help-center articles are real pages; the id is the slug (see HELP_ARTICLES).
   helpArticle: (slug) => `/help/${slug}`,
+  resources: (id) => `/resources/${id}`,
 };
 
 // Lower is better; null means no match. exact(0) > prefix(1) > word-start(2) >
-// substring(3). Whitespace-trimmed, case-insensitive.
+// substring(3) > every word somewhere(4). Whitespace-trimmed, case-insensitive.
 export function matchScore(text: string, query: string): number | null {
   const t = text.trim().toLowerCase();
   const q = query.trim().toLowerCase();
@@ -134,6 +158,7 @@ export function matchScore(text: string, query: string): number | null {
   if (t.startsWith(q)) return 1;
   if (t.split(/\s+/).some((word) => word.startsWith(q))) return 2;
   if (t.includes(q)) return 3;
+  if (matchesAllWords(t, q)) return 4;
   return null;
 }
 
@@ -154,12 +179,12 @@ export interface Rankable {
 }
 
 // Rank matches, tie-break alphabetically by title, cap to PER_CATEGORY_CAP.
-export function rankResults(entries: Rankable[], query: string): SearchResult[] {
+export function rankResults(entries: Rankable[], query: string, cap = PER_CATEGORY_CAP): SearchResult[] {
   return entries
     .map((e) => ({ e, score: bestScore(e.text, query) }))
     .filter((x): x is { e: Rankable; score: number } => x.score !== null)
     .sort((a, b) => a.score - b.score || a.e.result.title.localeCompare(b.e.result.title))
-    .slice(0, PER_CATEGORY_CAP)
+    .slice(0, cap)
     .map((x) => x.e.result);
 }
 

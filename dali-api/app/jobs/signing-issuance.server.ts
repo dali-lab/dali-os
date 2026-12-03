@@ -10,10 +10,10 @@
 // the admin last enforced (so publishing a newer draft mid-term never silently
 // re-issues). Re-ticks find the binding present and do nothing.
 
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import type { JobContext, JobResult } from "~/jobs/registry";
 import { currentTerm } from "~/lib/roles";
-import { notifySignRequest } from "~/signing/lib/notify.server";
+import { activateVersion } from "~/signing/lib/activate.server";
 
 export async function runSigningIssuance(_ctx: JobContext): Promise<JobResult> {
   const term = await currentTerm();
@@ -50,12 +50,17 @@ export async function runSigningIssuance(_ctx: JobContext): Promise<JobResult> {
     });
     if (existing) continue;
 
-    const binding = await prisma.signingBinding.create({
-      data: { documentId: doc.id, versionId, scopeKey, termId: term.id },
-      select: { id: true },
+    const result = await activateVersion({
+      documentId: doc.id,
+      versionId,
+      userId: null,
+      termId: term.id,
     });
+    if ("error" in result) {
+      console.error(`[signing-issuance] ${doc.id}: ${result.error}`);
+      continue;
+    }
     created++;
-    await notifySignRequest(binding.id);
   }
 
   return {

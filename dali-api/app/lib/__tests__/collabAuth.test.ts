@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-vi.mock("~/lib/db", () => ({
+vi.mock("~/lib/db.server", () => ({
   prisma: {
     applicationReview: { findUnique: vi.fn() },
     interviewAssignment: { findFirst: vi.fn() },
@@ -16,7 +16,6 @@ vi.mock("~/lib/db", () => ({
     educationOffering: { findUnique: vi.fn() },
     educationApplication: { findFirst: vi.fn() },
     educationSubmission: { findUnique: vi.fn() },
-    resourceBookmark: { findUnique: vi.fn() },
   },
 }));
 
@@ -24,7 +23,7 @@ vi.mock("~/lib/roles", () => ({
   isDomainLead: vi.fn().mockResolvedValue(false),
   isCore: vi.fn().mockResolvedValue(false),
   isProjectMember: vi.fn().mockResolvedValue(false),
-  isLabMember: vi.fn().mockResolvedValue(false),
+  isLabMemberOrAlum: vi.fn().mockResolvedValue(false),
 }));
 
 vi.mock("~/partners/lib/partner-access", () => ({
@@ -45,12 +44,13 @@ vi.mock("~/lib/pageAccess.server", async (importOriginal) => ({
   getPageAccess: vi.fn(),
 }));
 
-import { prisma } from "~/lib/db";
-import { isDomainLead, isCore, isProjectMember, isLabMember } from "~/lib/roles";
+import { prisma } from "~/lib/db.server";
+import { isDomainLead, isCore, isProjectMember, isLabMemberOrAlum } from "~/lib/roles";
 import { partnerHasProjectAccess } from "~/partners/lib/partner-access";
 import { getCycleConfidentialityState } from "~/hiring/lib/confidentiality";
 import { PAGE_ACCESS_SELECT, getPageAccess } from "~/lib/pageAccess.server";
-import { authorizeCollabDoc } from "../collabAuth";
+import { COLLAB_SOURCES } from "~/collab/sources";
+import { authorizeCollabDoc } from "../collabAuth.server";
 
 const mockPrisma = prisma as any;
 
@@ -68,7 +68,7 @@ beforeEach(() => {
   (isDomainLead as any).mockResolvedValue(false);
   (isCore as any).mockResolvedValue(false);
   (isProjectMember as any).mockResolvedValue(false);
-  (isLabMember as any).mockResolvedValue(false);
+  (isLabMemberOrAlum as any).mockResolvedValue(false);
   (partnerHasProjectAccess as any).mockResolvedValue(false);
   (getCycleConfidentialityState as any).mockResolvedValue({ status: "signed", activeVersionId: "v1", exempt: false });
   (prisma as any).interview.findUnique.mockResolvedValue({ applicationCycleId: "cycle1" });
@@ -90,32 +90,12 @@ describe("authorizeCollabDoc", () => {
     expect(await authorizeCollabDoc("user1", "unknown:id:field")).toMatchObject(denied());
   });
 
-  describe("resources bookmark docs", () => {
-    beforeEach(() => {
-      mockPrisma.resourceBookmark.findUnique.mockResolvedValue({ id: "lab" });
-    });
-
-    it("lets Core write", async () => {
-      (isCore as any).mockResolvedValue(true);
-      expect(await authorizeCollabDoc("user1", "resources:lab:body")).toEqual(allowed());
-    });
-
-    it("connects a non-Core lab member read-only", async () => {
-      (isLabMember as any).mockResolvedValue(true);
-      expect(await authorizeCollabDoc("user1", "resources:lab:body")).toEqual({
-        allowed: true,
-        readOnly: true,
-      });
-    });
-
-    it("rejects anyone outside the lab", async () => {
-      expect(await authorizeCollabDoc("user1", "resources:lab:body")).toMatchObject(denied());
-    });
-
-    it("rejects a room with no bookmark behind it", async () => {
-      (isCore as any).mockResolvedValue(true);
-      mockPrisma.resourceBookmark.findUnique.mockResolvedValue(null);
-      expect(await authorizeCollabDoc("user1", "resources:gone:body")).toMatchObject(denied());
+  describe("resources docs", () => {
+    it("routes a resources room to the Resources page source", async () => {
+      const authorize = vi.spyOn(COLLAB_SOURCES.resources!, "authorize").mockResolvedValue(true);
+      expect(await authorizeCollabDoc("user1", "resources:p1:body")).toEqual(allowed());
+      expect(authorize).toHaveBeenCalledWith("user1", "p1");
+      authorize.mockRestore();
     });
   });
 
@@ -157,6 +137,55 @@ describe("authorizeCollabDoc", () => {
     it("rejects when review not found", async () => {
       mockPrisma.applicationReview.findUnique.mockResolvedValue(null);
       expect(await authorizeCollabDoc("user1", "review:missing:feedback")).toMatchObject(denied());
+    });
+
+    it("allows an active interviewer of the application to edit the rejection rationale", async () => {
+      mockPrisma.applicationReview.findUnique.mockResolvedValue({
+        id: "r1",
+        domainApplicationId: "da1",
+        cycleReviewer: { userId: "other-user" },
+      });
+      mockPrisma.interviewAssignment.findFirst.mockResolvedValue({ id: "ia1" });
+      expect(await authorizeCollabDoc("user1", "review:r1:rejectionRationale")).toEqual(allowed());
+      expect(mockPrisma.interviewAssignment.findFirst).toHaveBeenCalledWith({
+        where: {
+          status: "Active",
+          cycleInterviewer: { userId: "user1" },
+          interview: { domainApplicationId: "da1" },
+        },
+        select: { id: true },
+      });
+    });
+
+    it("rejects a user with no active interview on the application", async () => {
+      mockPrisma.applicationReview.findUnique.mockResolvedValue({
+        id: "r1",
+        domainApplicationId: "da1",
+        cycleReviewer: { userId: "other-user" },
+      });
+      mockPrisma.interviewAssignment.findFirst.mockResolvedValue(null);
+      expect(await authorizeCollabDoc("user1", "review:r1:rejectionRationale")).toMatchObject(denied());
+    });
+
+    it("keeps interviewers out of the review's internal feedback", async () => {
+      mockPrisma.applicationReview.findUnique.mockResolvedValue({
+        id: "r1",
+        domainApplicationId: "da1",
+        cycleReviewer: { userId: "other-user" },
+      });
+      mockPrisma.interviewAssignment.findFirst.mockResolvedValue({ id: "ia1" });
+      expect(await authorizeCollabDoc("user1", "review:r1:feedback")).toMatchObject(denied());
+    });
+
+    it("rejects an interviewer who has not signed the cycle's confidentiality agreement", async () => {
+      mockPrisma.applicationReview.findUnique.mockResolvedValue({
+        id: "r1",
+        domainApplicationId: "da1",
+        cycleReviewer: { userId: "other-user", applicationCycleId: "c1" },
+      });
+      mockPrisma.interviewAssignment.findFirst.mockResolvedValue({ id: "ia1" });
+      (getCycleConfidentialityState as any).mockResolvedValue({ status: "unsigned", activeVersionId: "v1", exempt: false });
+      expect(await authorizeCollabDoc("user1", "review:r1:rejectionRationale")).toMatchObject(denied());
     });
   });
 
@@ -333,6 +362,57 @@ describe("authorizeCollabDoc", () => {
         select: expect.objectContaining(PAGE_ACCESS_SELECT),
       });
       expect(getPageAccess).toHaveBeenCalledWith("user1", expect.objectContaining(row));
+    });
+  });
+
+  describe("slide decks (slides:{pageId}:deck)", () => {
+    const row = (over: Record<string, unknown> = {}) => ({
+      id: "d1",
+      kind: "Slides",
+      parentPageId: null,
+      scopeKind: null,
+      archivedAt: null,
+      ...over,
+    });
+
+    it("lets an editor of a live deck connect read-write", async () => {
+      mockPrisma.page.findUnique.mockResolvedValue(row());
+      vi.mocked(getPageAccess).mockResolvedValue({ canView: true, canEdit: true, canComment: true });
+      expect(await authorizeCollabDoc("user1", "slides:d1:deck")).toEqual({ allowed: true, readOnly: false });
+      expect(mockPrisma.page.findUnique).toHaveBeenCalledWith({
+        where: { id: "d1" },
+        select: expect.objectContaining(PAGE_ACCESS_SELECT),
+      });
+    });
+
+    it("connects a viewer read-only", async () => {
+      mockPrisma.page.findUnique.mockResolvedValue(row());
+      vi.mocked(getPageAccess).mockResolvedValue({ canView: true, canEdit: false, canComment: true });
+      expect(await authorizeCollabDoc("user1", "slides:d1:deck")).toEqual({ allowed: true, readOnly: true });
+    });
+
+    it("denies someone with no page access", async () => {
+      mockPrisma.page.findUnique.mockResolvedValue(row());
+      vi.mocked(getPageAccess).mockResolvedValue({ canView: false, canEdit: false, canComment: false });
+      expect(await authorizeCollabDoc("user1", "slides:d1:deck")).toEqual(denied());
+    });
+
+    it("lets an editor connect to a deck with no deck row yet, which opens as an empty live deck", async () => {
+      mockPrisma.page.findUnique.mockResolvedValue(row());
+      vi.mocked(getPageAccess).mockResolvedValue({ canView: true, canEdit: true, canComment: true });
+      expect(await authorizeCollabDoc("user1", "slides:d1:deck")).toEqual({ allowed: true, readOnly: false });
+    });
+
+    it("denies a non-deck page, a trashed deck and a missing page", async () => {
+      vi.mocked(getPageAccess).mockResolvedValue({ canView: true, canEdit: true, canComment: true });
+      for (const page of [row({ kind: "FreeForm" }), row({ archivedAt: new Date() }), null]) {
+        mockPrisma.page.findUnique.mockResolvedValue(page);
+        expect(await authorizeCollabDoc("user1", "slides:d1:deck")).toEqual(denied());
+      }
+    });
+
+    it("denies other fields of the slides entity", async () => {
+      expect(await authorizeCollabDoc("user1", "slides:d1:body")).toEqual(denied());
     });
   });
 

@@ -1,0 +1,241 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { RouterProvider, createMemoryRouter } from "react-router";
+import { ToastProvider } from "~/components/ui/toast";
+import { ProgressTab } from "../../ProgressTab";
+import type { ProgressBoardData } from "../../types";
+import type { TaskBoardOptions, TaskCardModel } from "~/projects/lib/task-board";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const DAY = 86_400_000;
+const start = Date.UTC(2026, 9, 26);
+const sprint6 = start + 7 * DAY;
+
+const sprints = [0, 1, 2].map((i) => ({
+  number: i + 5,
+  startsOn: start + i * 7 * DAY,
+  endsOn: start + i * 7 * DAY + 6 * DAY,
+  dueDefault: start + i * 7 * DAY + 6 * DAY,
+}));
+
+function fields(sprintStartsOn: number | null, carryCount = 0) {
+  return { sprintStartsOn, carryCount, carriedAt: null, completedAt: null, dueAtDefault: false, offeringId: null, outreach: null };
+}
+
+const data: ProgressBoardData = {
+  boardKind: "Standard",
+  projectId: "p1",
+  projectName: "Dalimap",
+  teamSizes: {},
+  anchor: "Monday",
+  weekday: null,
+  meetingId: null,
+  todayMs: start + 8 * DAY,
+  terms: [{ id: "t1", code: "26F", startMs: start - 30 * DAY, endMs: start + 40 * DAY, runs: true, sprints }],
+  currentTermId: "t1",
+  currentSprintStart: sprint6,
+  canEditSettings: true,
+  meetingOptions: [],
+  labMilestones: [],
+  members: [{ id: "u1", name: "Ada Lovelace", photoUrl: null }],
+  rollups: { stories: {}, epics: {} },
+  taskFields: {
+    a: fields(sprint6, 2),
+    b: fields(sprint6),
+    c: fields(sprint6),
+    d: fields(sprints[0]!.startsOn),
+  },
+};
+
+const iso = (ms: number) => new Date(ms).toISOString();
+const tasks = [
+  { id: "a", title: "Zeta task", status: "Todo", dueAt: iso(start + 6 * DAY), storyId: "s1", epicId: "e1", assignees: [{ id: "u1", name: "Ada Lovelace" }] },
+  { id: "b", title: "Alpha task", status: "InProgress", dueAt: iso(start + 9 * DAY), storyId: null, epicId: null, assignees: [] },
+  { id: "c", title: "Finished task", status: "Done", dueAt: null, storyId: null, epicId: null, assignees: [] },
+  { id: "d", title: "Old sprint task", status: "Todo", dueAt: null, storyId: null, epicId: null, assignees: [] },
+] as unknown as TaskCardModel[];
+
+const options = {
+  members: [{ id: "u1", name: "Ada Lovelace", photoUrl: null, domainId: null }],
+  stories: [{ id: "s1", title: "Login story", epicId: "e1" }],
+  epics: [{ id: "e1", title: "Auth epic", termIds: [] }],
+} as unknown as TaskBoardOptions;
+
+let container: HTMLDivElement;
+let root: Root;
+let fetchMock: ReturnType<typeof vi.fn>;
+
+async function render(url = "/?view=list", canEdit = true) {
+  const router = createMemoryRouter(
+    [
+      {
+        path: "/",
+        element: (
+          <ToastProvider>
+            <ProgressTab data={data} tasks={tasks} options={options} canEdit={canEdit} currentUserId="u1" currentUserName="Ada" timeline={null} />
+          </ToastProvider>
+        ),
+      },
+    ],
+    { initialEntries: [url] },
+  );
+  container = document.createElement("div");
+  document.body.appendChild(container);
+  root = createRoot(container);
+  await act(async () => {
+    root.render(<RouterProvider router={router} />);
+  });
+  return router;
+}
+
+beforeEach(() => {
+  window.localStorage.clear();
+  fetchMock = vi.fn().mockResolvedValue(
+    new Response(JSON.stringify({ updated: 1, failed: 0, results: [{ taskId: "a", ok: true }] }), { status: 200 }),
+  );
+  vi.stubGlobal("fetch", fetchMock);
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  container.remove();
+  vi.unstubAllGlobals();
+});
+
+const titles = () => [...container.querySelectorAll("tbody tr td:nth-child(2) button")].map((b) => b.textContent);
+const headers = () => [...container.querySelectorAll("thead th")].map((h) => h.textContent);
+const checkbox = (label: string) => container.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)!;
+const bar = () => container.ownerDocument.querySelector("[data-testid=list-bulk-bar]");
+const click = (el: Element) => act(async () => (el as HTMLElement).click());
+
+describe("ListView", () => {
+  it("scopes to the selected sprint, hides nothing else, and sorts by deadline ascending", async () => {
+    await render();
+    expect(titles()).toEqual(["Zeta task", "Alpha task", "Finished task"]);
+  });
+
+  it("hides finished tasks when Show done is off", async () => {
+    window.localStorage.setItem("dali.progress.display.p1", JSON.stringify({ showDone: false }));
+    await render();
+    expect(titles()).toEqual(["Zeta task", "Alpha task"]);
+  });
+
+  it("shows another sprint through the URL", async () => {
+    await render(`/?view=list&sprint=${new Date(start).toISOString().slice(0, 10)}`);
+    expect(titles()).toEqual(["Old sprint task"]);
+  });
+
+  it("sorts when a header is clicked and flips on a second click", async () => {
+    await render();
+    const taskHeader = [...container.querySelectorAll("thead th button")].find((b) => b.textContent === "Task")!;
+    await click(taskHeader);
+    expect(titles()).toEqual(["Alpha task", "Finished task", "Zeta task"]);
+    await click(taskHeader);
+    expect(titles()).toEqual(["Zeta task", "Finished task", "Alpha task"]);
+    expect(taskHeader.closest("th")!.getAttribute("aria-sort")).toBe("descending");
+  });
+
+  it("shows the default columns with Epic off and Task always present", async () => {
+    await render();
+    expect(headers()).toEqual(["", "Task", "Story", "Status", "Sprint", "Deadline", "Owner", "Moved count"]);
+  });
+
+  it("adds the Epic column when toggled on and drops a hidden column", async () => {
+    window.localStorage.setItem("dali.progress.display.p1", JSON.stringify({ columns: { epic: true, owner: false } }));
+    await render();
+    expect(headers()).toContain("Epic");
+    expect(headers()).not.toContain("Owner");
+    expect(headers()).toContain("Task");
+    expect(container.textContent).toContain("Auth epic");
+  });
+
+  it("marks overdue and soon deadlines and shows the moved chip", async () => {
+    await render();
+    const tones = [...container.querySelectorAll("[data-tone]")].map((n) => n.getAttribute("data-tone"));
+    expect(tones).toEqual(["overdue", "soon"]);
+    expect(container.textContent).toContain("Moved 2×");
+  });
+
+  it("opens the task panel from the title button", async () => {
+    const router = await render();
+    await click(container.querySelector("tbody tr td:nth-child(2) button")!);
+    expect(router.state.location.search).toContain("side=task%3Aa");
+  });
+
+  it("has no selection controls for viewers who cannot edit", async () => {
+    await render("/?view=list", false);
+    expect(container.querySelector("input[type=checkbox]")).toBeNull();
+  });
+
+  it("selects rows, selects all, and clears with Esc and the close button", async () => {
+    await render();
+    expect(bar()).toBeNull();
+    await click(checkbox("Select Zeta task"));
+    expect(bar()!.textContent).toContain("1 selected");
+    await click(checkbox("Select all tasks"));
+    expect(bar()!.textContent).toContain("3 selected");
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    });
+    expect(bar()).toBeNull();
+    await click(checkbox("Select Zeta task"));
+    await click(bar()!.querySelector("[aria-label='Clear selection']")!);
+    expect(bar()).toBeNull();
+  });
+
+  it("sends To backlog for the selected tasks and clears the selection", async () => {
+    await render();
+    await click(checkbox("Select Zeta task"));
+    await click(checkbox("Select Alpha task"));
+    const backlog = [...bar()!.querySelectorAll("button")].find((b) => b.textContent === "To backlog")!;
+    await click(backlog);
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(url).toBe("/api/projects/p1/tasks/bulk");
+    expect(JSON.parse((init as RequestInit).body as string)).toEqual({ taskIds: ["a", "b"], op: "backlog" });
+    expect(bar()).toBeNull();
+  });
+
+  it("sends a status change from the Status menu", async () => {
+    await render();
+    await click(checkbox("Select Zeta task"));
+    await click([...bar()!.querySelectorAll("button")].find((b) => b.textContent === "Status")!);
+    const item = [...document.querySelectorAll("[role=menuitem]")].find((i) => i.textContent === "In review")!;
+    await click(item);
+    expect(JSON.parse((fetchMock.mock.calls[0]![1] as RequestInit).body as string)).toEqual({
+      taskIds: ["a"],
+      op: "status",
+      value: "InReview",
+    });
+  });
+
+  it("sends End of their sprint from the Deadline popover", async () => {
+    await render();
+    await click(checkbox("Select Zeta task"));
+    await click([...bar()!.querySelectorAll("button")].find((b) => b.textContent === "Deadline")!);
+    await click([...document.querySelectorAll("button")].find((b) => b.textContent === "End of their sprint")!);
+    expect(JSON.parse((fetchMock.mock.calls[0]![1] as RequestInit).body as string)).toEqual({
+      taskIds: ["a"],
+      op: "deadline",
+      value: { mode: "sprintEnd" },
+    });
+  });
+
+  it("keeps failed tasks selected after a partial failure", async () => {
+    fetchMock.mockResolvedValue(
+      new Response(
+        JSON.stringify({ updated: 1, failed: 1, results: [{ taskId: "a", ok: true }, { taskId: "b", ok: false, error: "Nope" }] }),
+        { status: 200 },
+      ),
+    );
+    await render();
+    await click(checkbox("Select Zeta task"));
+    await click(checkbox("Select Alpha task"));
+    await click([...bar()!.querySelectorAll("button")].find((b) => b.textContent === "To backlog")!);
+    expect(bar()!.textContent).toContain("1 selected");
+    expect(checkbox("Select Alpha task").checked).toBe(true);
+    expect(document.body.textContent).toContain("1 of 2 tasks could not be updated");
+  });
+});

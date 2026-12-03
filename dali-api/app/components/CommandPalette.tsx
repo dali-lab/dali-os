@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { paletteMatches } from "~/components/command-palette-match";
 import type { LucideIcon } from "lucide-react";
 import {
   Search,
@@ -27,8 +28,6 @@ import {
   CalendarRange,
   PanelLeftClose,
   PanelLeftOpen,
-  PanelTop,
-  Square,
   Compass,
   LogOut,
   CornerDownLeft,
@@ -36,19 +35,24 @@ import {
   Link as LinkIcon,
   AppWindow,
   Download,
+  Sparkles,
+  Library,
+  Receipt,
+  Plus,
 } from "lucide-react";
+import { requestNewTask } from "~/projects/progress/new-task/events";
 import { Modal } from "~/components/Modal";
 import { Avatar } from "~/components/ui/Avatar";
 import { createSearchCache } from "~/lib/search-cache";
-import { setTablessPreference } from "~/lib/tabless";
+import { looksLikeQuestion } from "~/ask/thread";
 import { setFocusPreference } from "~/lib/focus-mode";
-import { COPY_PAGE_LINK_EVENT } from "~/lib/page-link";
+import { COPY_PAGE_LINK_EVENT } from "~/drive/lib/page-link";
 import type { SearchResult, SearchResultType } from "~/lib/search";
 import { iconForCategory } from "~/lib/file-icon";
 import { ADMIN_SECTIONS } from "~/admin/adminNav";
 import { CORE_CLUSTERS } from "~/core/coreNav";
 import type { NavCluster } from "~/lib/cluster-nav";
-import { homeNavItem, pinnedNavItems, ROOM_BOOKING_NAV_ITEM, visibleAreas, visibleSubtabs, type RoleFlags } from "~/lib/nav-areas";
+import { HOME_NAV_ITEM, pinnedNavItems, ROOM_BOOKING_NAV_ITEM, visibleAreas, visibleSubtabs, type RoleFlags } from "~/lib/nav-areas";
 import type { PortalNavItem } from "~/lib/portal-nav";
 import type { FeatureFlagMap } from "~/lib/feature-flags";
 
@@ -57,8 +61,6 @@ export type CommandPaletteRoles = RoleFlags;
 interface CommandPaletteProps {
   open: boolean;
   onClose: () => void;
-  /** Current workspace mode — drives the "switch mode" command + how results open. */
-  tabless: boolean;
   /** Whether the sidebar is hidden — drives the focus-mode command. */
   focusMode: boolean;
   /** Omitted only by the portal shell, where the viewer holds no lab role and
@@ -72,8 +74,10 @@ interface CommandPaletteProps {
   portalNav?: PortalNavItem[];
   /** Set only in a desktop browser with the app available; adds the open and download commands. */
   onOpenInDesktop?: () => void;
-  /** Open a result. `toSide` = ⌘/Ctrl+Enter (split pane in tab mode, new browser tab in tabless). */
+  /** Open a result. `toSide` = ⌘/Ctrl+Enter (side panel, background desktop tab, or a new browser tab). */
   onOpen: (url: string, label: string, toSide: boolean) => void;
+  /** Set when Ask DALI is on for the viewer; adds the Ask row carrying the typed text. */
+  onAsk?: (question: string) => void;
 }
 
 type PaletteAction =
@@ -83,6 +87,7 @@ type PaletteAction =
 interface PaletteItem {
   id: string;
   title: string;
+  keywords?: string[];
   subtitle?: string;
   icon: LucideIcon;
   /** Present for entity results; drives the avatar-vs-icon leading slot. */
@@ -115,6 +120,7 @@ export const TYPE_META: Record<SearchResultType, { icon: LucideIcon; section: st
   partnerApplication: { icon: Handshake, section: "Partner applications" },
   guide: { icon: BookOpen, section: "Guides" },
   helpArticle: { icon: HelpCircle, section: "Help" },
+  resources: { icon: Library, section: "Resources" },
 };
 
 const PAGE_KIND_ICON = { Folder, Whiteboard: Shapes, Notebook: NotebookPen, Slides: Presentation } as const;
@@ -138,6 +144,7 @@ const SECTION_ORDER = [
   "Hiring library",
   "Hiring cycles",
   "Partner applications",
+  "Resources",
   "Guides",
   "Help",
 ];
@@ -171,7 +178,7 @@ export const paletteSearchCache = createSearchCache<SearchResult>({
   debounceMs: 150,
 });
 
-export function CommandPalette({ open, onClose, tabless, focusMode, roles = NO_ROLES, flags = {}, portalNav, onOpen, onOpenInDesktop }: CommandPaletteProps) {
+export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, flags = {}, portalNav, onOpen, onOpenInDesktop, onAsk }: CommandPaletteProps) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchResult[]>([]);
   // The query `results` belong to. Compared against the live query during
@@ -245,7 +252,7 @@ export function CommandPalette({ open, onClose, tabless, focusMode, roles = NO_R
     // "Admin" section below, so here we emit only its hub.
     if (portalNav) {
       const q = query.trim().toLowerCase();
-      const match = (i: PaletteItem) => !q || i.title.toLowerCase().includes(q);
+      const match = (i: PaletteItem) => paletteMatches(i, q);
       return {
         nav: portalNav.map((i) => navItem(i.label, i.href, i.icon)).filter(match),
         core: [],
@@ -262,12 +269,13 @@ export function CommandPalette({ open, onClose, tabless, focusMode, roles = NO_R
       };
     }
 
-    const home = homeNavItem(roles);
+    const home = HOME_NAV_ITEM;
     const nav: PaletteItem[] = [
       navItem(home.label, home.href, home.icon),
       navItem("My Tasks", "/notifications", ListTodo),
-      navItem("Calendar", "/calendar", Calendar),
-      ...(roles.isAlumni ? [] : [navItem("Email", "/email", Mail)]),
+      ...(roles.isAlumni
+        ? []
+        : [navItem("Calendar", "/calendar", Calendar), navItem("Email", "/email", Mail)]),
       // The pinned tail (Drive) sits outside every area, so it reaches the
       // palette from the same registry the sidebar rail reads.
       ...[...pinnedNavItems(roles, flags), ROOM_BOOKING_NAV_ITEM].map((i) => navItem(i.label, i.href, i.icon)),
@@ -285,19 +293,6 @@ export function CommandPalette({ open, onClose, tabless, focusMode, roles = NO_R
     ];
 
     const commands: PaletteItem[] = [
-      {
-        id: "cmd-workspace",
-        title: tabless ? "Switch to tabbed workspace" : "Switch to single-page mode",
-        subtitle: "Command",
-        icon: tabless ? PanelTop : Square,
-        action: {
-          kind: "run",
-          run: () => {
-            setTablessPreference(!tabless);
-            window.location.reload();
-          },
-        },
-      },
       {
         id: "cmd-focus",
         title: focusMode ? "Show sidebar" : "Hide sidebar (focus mode)",
@@ -318,6 +313,42 @@ export function CommandPalette({ open, onClose, tabless, focusMode, roles = NO_R
         icon: Compass,
         action: { kind: "run", run: () => window.dispatchEvent(new Event("dali:start-tour")) },
       },
+      ...(flags["product-tracking"] && !roles.isAlumni
+        ? [
+            {
+              id: "cmd-new-task",
+              title: "New task",
+              keywords: ["create", "add", "todo"],
+              subtitle: "Command",
+              icon: Plus,
+              action: { kind: "run", run: () => window.setTimeout(requestNewTask, 0) },
+            } satisfies PaletteItem,
+          ]
+        : []),
+      ...(flags.expenses && !roles.isAlumni
+        ? [
+            {
+              id: "cmd-add-receipt",
+              title: "New expense",
+              keywords: ["receipt", "reimburse"],
+              subtitle: "Command",
+              icon: Receipt,
+              action: { kind: "navigate", url: "/expenses", label: "Expenses" },
+            } satisfies PaletteItem,
+          ]
+        : []),
+      ...(flags.paperwork && flags["refer-a-partner"] && !roles.isAlumni
+        ? [
+            {
+              id: "cmd-refer-partner",
+              title: "Refer a partner",
+              keywords: ["referral", "lead"],
+              subtitle: "Command",
+              icon: Handshake,
+              action: { kind: "navigate", url: "/refer", label: "Refer a partner" },
+            } satisfies PaletteItem,
+          ]
+        : []),
       {
         id: "copy-page-link",
         title: "Copy link to this page",
@@ -379,14 +410,14 @@ export function CommandPalette({ open, onClose, tabless, focusMode, roles = NO_R
       : [];
 
     const q = query.trim().toLowerCase();
-    const match = (i: PaletteItem) => !q || i.title.toLowerCase().includes(q);
+    const match = (i: PaletteItem) => paletteMatches(i, q);
     return {
       nav: nav.filter(match),
       core: core.filter(match),
       admin: admin.filter(match),
       commands: commands.filter(match),
     };
-  }, [roles, flags, portalNav, tabless, focusMode, query, onOpenInDesktop]);
+  }, [roles, flags, portalNav, focusMode, query, onOpenInDesktop]);
 
   const sections = useMemo(() => {
     const out: { key: string; label: string; items: PaletteItem[] }[] = [];
@@ -403,8 +434,26 @@ export function CommandPalette({ open, onClose, tabless, focusMode, roles = NO_R
         .map((r) => resultItem(r));
       if (items.length) out.push({ key: section, label: section, items });
     }
+    const question = query.trim();
+    if (onAsk && question.length >= 2) {
+      const ask = {
+        key: "ask",
+        label: "Ask",
+        items: [
+          {
+            id: "ask-dali",
+            title: "Ask DALI",
+            subtitle: "Get an answer from DALI docs, meetings and tasks",
+            icon: Sparkles,
+            action: { kind: "run", run: () => onAsk(question) } as const,
+          },
+        ],
+      };
+      if (looksLikeQuestion(question)) out.unshift(ask);
+      else out.push(ask);
+    }
     return out;
-  }, [staticSections, results, effectiveMeta, effectiveSectionOrder]);
+  }, [staticSections, results, effectiveMeta, effectiveSectionOrder, query, onAsk]);
 
   const flatItems = useMemo(() => sections.flatMap((s) => s.items), [sections]);
 
@@ -451,7 +500,7 @@ export function CommandPalette({ open, onClose, tabless, focusMode, roles = NO_R
       onClose={onClose}
       labelledBy="command-palette-title"
       initialFocusRef={inputRef}
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/40 pb-4 pt-[12vh] px-[max(1rem,env(safe-area-inset-left))] overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-os-overlay pb-4 pt-[12vh] px-[max(1rem,env(safe-area-inset-left))] overflow-y-auto"
       containerClassName="rounded-os-card border border-os-container bg-os-card shadow-[0_24px_64px_var(--color-os-shadow)] max-w-xl w-full overflow-hidden"
     >
       <h2 id="command-palette-title" className="sr-only">

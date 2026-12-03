@@ -1,9 +1,9 @@
 import { useLoaderData } from "react-router";
-import { PartnerBackLink } from "~/partners/components/PartnerBackLink";
+import { FileText, FolderKanban } from "lucide-react";
 import type { Route } from "./+types/partner.projects.$id.pages.$pageId";
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { getCollabToken } from "~/lib/collab-token.server";
-import { getPresenceUser } from "~/lib/presence-user";
+import { getPresenceUser } from "~/lib/presence-user.server";
 import { requirePartner } from "~/partners/lib/partner-auth.server";
 import { partnerHasProjectAccess } from "~/partners/lib/partner-access";
 import { PartnerDocumentView } from "~/partners/components/PartnerDocumentView";
@@ -11,6 +11,32 @@ import { PartnerDocumentView } from "~/partners/components/PartnerDocumentView";
 export const meta: Route.MetaFunction = ({ data }) => {
   const t = (data as { page?: { title: string } } | undefined)?.page?.title;
   return [{ title: t ? `${t} · DALI OS` : "Document · DALI OS" }];
+};
+
+type TrailData = {
+  projectId: string;
+  projectName: string;
+  projectEmoji: string | null;
+  page: { title: string; iconEmoji: string | null };
+};
+
+export const handle = {
+  breadcrumbTrail: (data: unknown) => {
+    const d = data as TrailData;
+    return [
+      {
+        label: d.projectName,
+        to: `/partner/projects/${d.projectId}`,
+        emoji: d.projectEmoji,
+        icon: <FolderKanban className="h-3.5 w-3.5" />,
+      },
+      {
+        label: d.page.title,
+        emoji: d.page.iconEmoji,
+        icon: <FileText className="h-3.5 w-3.5" />,
+      },
+    ];
+  },
 };
 
 export async function loader({ request, params }: Route.LoaderArgs) {
@@ -30,9 +56,15 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       archivedAt: null,
       partnerVisible: true,
     },
-    select: { id: true, title: true },
+    select: { id: true, title: true, iconEmoji: true },
   });
   if (!page) throw new Response("Not found", { status: 404 });
+
+  const project = await prisma.project.findUnique({
+    where: { id: params.id },
+    select: { name: true, iconEmoji: true },
+  });
+  if (!project) throw new Response("Not found", { status: 404 });
 
   const fallbackName =
     [auth.user.firstName, auth.user.lastName].filter(Boolean).join(" ") ||
@@ -42,6 +74,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   return {
     page,
     projectId: params.id!,
+    projectName: project.name,
+    projectEmoji: project.iconEmoji,
     collabToken: await getCollabToken(request),
     userName: presenceUser?.name ?? fallbackName,
     currentUserId: auth.user.sub,
@@ -49,22 +83,15 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 }
 
 export default function PartnerProjectPage() {
-  const { page, projectId, collabToken, userName, currentUserId } =
-    useLoaderData<typeof loader>();
+  const { page, collabToken, userName, currentUserId } = useLoaderData<typeof loader>();
 
   return (
-    <div className="flex flex-col gap-4">
-      <PartnerBackLink
-        to={`/partner/projects/${projectId}`}
-        label="Back to project"
-      />
-      <PartnerDocumentView
-        pageId={page.id}
-        title={page.title}
-        collabToken={collabToken}
-        userName={userName}
-        currentUserId={currentUserId}
-      />
-    </div>
+    <PartnerDocumentView
+      pageId={page.id}
+      title={page.title}
+      collabToken={collabToken}
+      userName={userName}
+      currentUserId={currentUserId}
+    />
   );
 }

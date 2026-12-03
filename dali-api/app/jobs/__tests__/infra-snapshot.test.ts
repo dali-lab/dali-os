@@ -1,6 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { prismaMock, listCreds, getCreds, neonMock, flyMock } = vi.hoisted(() => ({
+const { logError, prismaMock, listCreds, getCreds, neonMock, flyMock } = vi.hoisted(() => ({
+  logError: vi.fn(),
   prismaMock: {
     infraSnapshot: { create: vi.fn(), deleteMany: vi.fn(), findMany: vi.fn() },
     infraUsageSample: { upsert: vi.fn() },
@@ -11,11 +12,12 @@ const { prismaMock, listCreds, getCreds, neonMock, flyMock } = vi.hoisted(() => 
   flyMock: { getFlyInventory: vi.fn(), getFlyEgressByApp: vi.fn(), getFlyMachineHoursByApp: vi.fn(), getFlyDayByApp: vi.fn() },
 }));
 
-vi.mock("~/lib/db", () => ({ prisma: prismaMock }));
+vi.mock("~/lib/db.server", () => ({ prisma: prismaMock }));
 vi.mock("~/lib/infra/project-infra.server", () => ({
   listEnabledInfraProjectCreds: listCreds,
   getProjectInfraCreds: getCreds,
 }));
+vi.mock("~/lib/log.server", () => ({ logError }));
 vi.mock("~/lib/infra/fly.server", () => flyMock);
 vi.mock("~/lib/infra/neon.server", () => neonMock);
 
@@ -308,7 +310,16 @@ describe("adoptOrgSnapshot", () => {
 });
 
 describe("refreshProjectInfra", () => {
+  afterEach(() => vi.useRealTimers());
+
+  const dailyFrom = async () => {
+    await vi.waitFor(() => expect(calls().some((c) => c.granularity === "daily")).toBe(true));
+    return calls().find((c) => c.granularity === "daily")!.from;
+  };
+
   it("adopts the org's sweep, then sweeps the project with a full daily window", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-15T12:00:00Z"));
     getCreds.mockResolvedValue(creds("p1", ["np-a"]));
     prismaMock.infraSnapshot.findMany.mockResolvedValue([
       { projectId: "p2", payload: inventory("org-dali-1") },
@@ -316,9 +327,16 @@ describe("refreshProjectInfra", () => {
     await refreshProjectInfra("p1");
     expect(prismaMock.infraSnapshot.create.mock.calls[0][0].data.projectId).toBe("p1");
     await vi.waitFor(() => expect(neonMock.getNeonInventory).toHaveBeenCalledWith("org-dali-1"));
-    await vi.waitFor(() => expect(calls().some((c) => c.granularity === "daily")).toBe(true));
-    const daily = calls().find((c) => c.granularity === "daily")!;
-    expect(new Date(daily.from).getUTCDate()).toBe(1);
+    expect(await dailyFrom()).toBe("2026-10-01T00:00:00.000Z");
+  });
+
+  it("starts the daily window at Neon's 60-day limit when last month's 1st is older", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-30T12:00:00Z"));
+    getCreds.mockResolvedValue(creds("p1", ["np-a"]));
+    prismaMock.infraSnapshot.findMany.mockResolvedValue([]);
+    await refreshProjectInfra("p1");
+    expect(await dailyFrom()).toBe("2026-10-02T00:00:00.000Z");
   });
 
   it("does nothing when the sweep is off", async () => {
@@ -332,6 +350,15 @@ describe("refreshProjectInfra", () => {
     getCreds.mockResolvedValue(null);
     await refreshProjectInfra("p404");
     expect(neonMock.getNeonInventory).not.toHaveBeenCalled();
+  });
+
+  it("logs and carries on when adopting an org sweep fails", async () => {
+    getCreds.mockResolvedValue({ ...creds("p1", ["np-a"]), flyOrgSlug: "fly-org" });
+    const boom = new Error("db down");
+    prismaMock.infraSnapshot.findMany.mockRejectedValue(boom);
+    await expect(refreshProjectInfra("p1")).resolves.toBeUndefined();
+    expect(logError).toHaveBeenCalledWith("infra.adopt-snapshot", boom, { projectId: "p1", provider: "fly" });
+    expect(logError).toHaveBeenCalledWith("infra.adopt-snapshot", boom, { projectId: "p1", provider: "neon" });
   });
 
   it("does not throw when the background sweep fails", async () => {

@@ -1,0 +1,57 @@
+name: Changed paths
+
+# Called by PR workflows so jobs can skip when a PR doesn't touch what they
+# check. Required checks treat a skipped job as passing, unlike a
+# workflow-level `paths:` filter, which leaves the check pending forever.
+on:
+  workflow_call:
+    outputs:
+      api:
+        value: ${{ jobs.filter.outputs.api }}
+      inference:
+        value: ${{ jobs.filter.outputs.inference }}
+      migrations:
+        value: ${{ jobs.filter.outputs.migrations }}
+      desktop:
+        value: ${{ jobs.filter.outputs.desktop }}
+      ios:
+        value: ${{ jobs.filter.outputs.ios }}
+      mobile:
+        value: ${{ jobs.filter.outputs.mobile }}
+
+jobs:
+  filter:
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    outputs:
+      api: ${{ steps.filter.outputs.api }}
+      inference: ${{ steps.filter.outputs.inference }}
+      migrations: ${{ steps.filter.outputs.migrations }}
+      desktop: ${{ steps.filter.outputs.desktop }}
+      ios: ${{ steps.filter.outputs.ios }}
+      mobile: ${{ steps.filter.outputs.mobile }}
+    steps:
+      - id: filter
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -uo pipefail
+          all() { printf 'api=true\ninference=true\nmigrations=true\ndesktop=true\nios=true\nmobile=true\n' >> "$GITHUB_OUTPUT"; exit 0; }
+          [ "$EVENT" = "pull_request" ] || all
+          FILES=$(gh api --paginate "repos/$REPO/pulls/$PR/files?per_page=100" --jq '.[].filename') || all
+          [ "$(wc -l <<<"$FILES")" -lt 3000 ] || all
+          echo "$FILES"
+          grep -q '^\.github/' <<<"$FILES" && all
+          has() { grep -qE "$1" <<<"$FILES" && echo true || echo false; }
+          # Not `grep -v | grep -q .`: under pipefail, SIGPIPE on long file lists made api=false.
+          API_FILES=$(grep -vE '^(specs/|mobile/|desktop/|ios/|jobx-extension/|inference/|[^/]+\.(md|html)$)' <<<"$FILES" || true)
+          {
+            echo "api=$([ -n "$API_FILES" ] && echo true || echo false)"
+            echo "inference=$(has '^inference/')"
+            echo "migrations=$(has '^dali-api/prisma/')"
+            echo "desktop=$(has '^desktop/')"
+            echo "ios=$(has '^ios/')"
+            echo "mobile=$(has '^mobile/')"
+          } | tee -a "$GITHUB_OUTPUT"

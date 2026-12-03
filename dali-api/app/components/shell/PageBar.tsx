@@ -4,22 +4,23 @@ import { Menu, Tooltip } from '~/components/ui/floating'
 import { AreaTile } from '~/components/shell/AreaTile'
 import { OverflowMenu } from '~/components/shell/OverflowMenu'
 import { cn } from '~/lib/cn'
+import { COPY_LINK_SHORTCUT, FAVORITE_SHORTCUT } from '~/lib/shortcuts'
 import { PageDocButton } from '~/components/page-docs/PageDocButton'
 import { PageBarTrail, useDocumentTitle, usePageTrail } from '~/components/Breadcrumbs'
 import { TablessHistoryNav } from '~/components/TablessHistoryNav'
 import { usePageBarTargetSetters } from '~/components/shell/page-bar-slot'
 import { pageBarCrumbs } from '~/components/shell/page-bar-model'
-import { useFeatureFlag } from '~/components/FeatureFlags'
+import type { FeatureFlagMap } from '~/lib/feature-flags'
+import type { RoleFlags } from '~/lib/nav-areas'
+import { AskButton } from '~/ask/components/AskButton'
 import { UNSAFE_DataRouterStateContext, UNSAFE_LocationContext, UNSAFE_RouteContext, useLocation } from 'react-router'
 import { useDisplayedTab } from '~/components/shell/displayed-tab'
 import { useIsBrowserDesktopCandidate } from '~/lib/desktop-candidate'
 import { useOpenCurrentPageInDesktop } from '~/components/shell/useOpenCurrentPageInDesktop'
+import { RecordingPill } from '~/components/meeting-recorder/RecordingPill'
 
 export const PAGE_BAR_BUTTON =
   'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-os-grey transition-colors hover:bg-os-hover hover:text-foreground disabled:opacity-40'
-
-export const COPY_LINK_SHORTCUT = '⌘⇧C'
-export const FAVORITE_SHORTCUT = '⌘D'
 
 export type PageStar = {
   favorited: boolean
@@ -46,27 +47,29 @@ function DisplayedPage({ children }: { children: ReactNode }) {
   )
 }
 
-function usePageBarHeading() {
+/** Whose nav the trail follows: the shell's resolved flags and roles. */
+export type PageBarNav = {
+  flags: Partial<FeatureFlagMap>
+  roles: Pick<RoleFlags, 'isAlumni' | 'isNewMember'>
+}
+
+function PageBarCrumbs({ nav }: { nav?: PageBarNav }) {
   const displayed = useDisplayedTab()
   const trail = usePageTrail()
   const documentTitle = useDocumentTitle()
   const { pathname, search } = useLocation()
-  const community = useFeatureFlag('community')
   const crumbs = pageBarCrumbs({
     path: pathname + search,
     trail: trail?.crumbs ?? [],
     title: displayed ? displayed.label : documentTitle,
-    flags: { community },
+    flags: nav?.flags,
+    roles: nav?.roles,
   })
-  return { trail, crumbs }
-}
-
-function PageBarCrumbs() {
-  return <PageBarTrail crumbs={usePageBarHeading().crumbs} />
+  return <PageBarTrail crumbs={crumbs} />
 }
 
 function PageBarTrailAction() {
-  return <>{usePageBarHeading().trail?.action}</>
+  return <>{usePageTrail()?.action}</>
 }
 
 export function PageBar({
@@ -76,6 +79,7 @@ export function PageBar({
   icon,
   star,
   onCopyLink,
+  nav,
 }: {
   tabs: boolean
   leading?: ReactNode
@@ -85,12 +89,11 @@ export function PageBar({
   icon?: LucideIcon
   star: PageStar
   onCopyLink: () => void
+  nav?: PageBarNav
 }) {
-  const { actionsRef, presenceRef } = usePageBarTargetSetters()
+  const { statusRef, actionsRef, presenceRef } = usePageBarTargetSetters()
   const labels = starLabels(star)
-  const desktopTabs = useFeatureFlag('desktop-tabs')
   const browserDesktop = useIsBrowserDesktopCandidate()
-  const showOpenInApp = desktopTabs && browserDesktop
   const openInApp = useOpenCurrentPageInDesktop()
 
   return (
@@ -108,19 +111,22 @@ export function PageBar({
             inset inside 32px hit areas) doesn't read as extra left padding;
             empty:ml-0 keeps the trail in place when the nav doesn't render. */}
         <div className="-ml-2 hidden empty:ml-0 md:block">
-          <TablessHistoryNav tabless tabs={tabs} />
+          <TablessHistoryNav tabs={tabs} />
         </div>
         {(areaKey || icon) && <AreaTile areaKey={areaKey ?? 'default'} size={22} icon={icon} />}
         <DisplayedPage>
-          <PageBarCrumbs />
+          <PageBarCrumbs nav={nav} />
         </DisplayedPage>
+        <div ref={statusRef} className="flex min-w-0 items-center empty:hidden" />
       </div>
       <div className="flex shrink-0 items-center gap-0.5">
+        <RecordingPill />
         <div ref={actionsRef} className="flex items-center gap-1 empty:hidden" />
         <div ref={presenceRef} className="flex items-center empty:hidden" />
         <DisplayedPage>
           <PageBarTrailAction />
         </DisplayedPage>
+        <AskButton />
         <PageDocButton variant="pagebar" />
         <Tooltip content={`${labels.tooltip} · ${FAVORITE_SHORTCUT}`}>
           <button
@@ -137,7 +143,7 @@ export function PageBar({
         <OverflowMenu
           shellItems={
             <>
-              {showOpenInApp && (
+              {browserDesktop && (
                 <Menu.Item icon={<AppWindow className="h-3.5 w-3.5" />} onSelect={openInApp}>
                   Open in desktop app
                 </Menu.Item>

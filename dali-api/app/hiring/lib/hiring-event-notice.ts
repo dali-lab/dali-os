@@ -6,11 +6,12 @@
 // idempotency guard: a resend after a partial failure no-ops for anyone
 // already sent.
 
-import { prisma } from "~/lib/db";
+import { renderSlotMail } from "~/hiring/lib/slot-mail.server";
+import { prisma } from "~/lib/db.server";
 import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
-import { getApplicationsGmailRefreshToken } from "~/lib/gmail-integration";
+import { getApplicationsGmailRefreshToken } from "~/lib/gmail-integration.server";
 import { APPLICATION_TZ, APPLICATION_TZ_LABEL } from "~/lib/timezone";
-import { renderForSlot, notificationSlot } from "./email-variables";
+import { notificationSlot } from "./email-variables";
 import { getHiringEmail } from "~/hiring/lib/hiring-emails.server";
 import { buildHiringEventIcs, type IcsAttendee } from "./hiring-event-ics";
 import { logAuditEvent } from "~/lib/audit";
@@ -120,7 +121,7 @@ export async function sendEventAnnouncement(
   const ids: Array<string | null> = [];
   for (const r of recipients) {
     try {
-      const { subject, html } = renderForSlot(
+      const { subject, html, text } = renderSlotMail(
         notificationSlot("ApplicationEventAnnouncement"),
         binding,
         { firstName: r.firstName, eventTitle, time, location },
@@ -141,6 +142,7 @@ export async function sendEventAnnouncement(
         target: r.email,
         subject,
         bodyHtml: html,
+        bodyText: text,
         ics,
         eventType: "hiring.event_announcement",
       });

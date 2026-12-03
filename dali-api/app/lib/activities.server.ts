@@ -1,18 +1,18 @@
-// Server-side Activities resolution + authoring (specs/activities.md §7). The
+// Server-side Activities resolution + authoring (specs/archive/activities.md §7). The
 // layout loader calls resolveActiveActivitiesForUser once per navigation and
 // plumbs the result to the client; the surface
 // route uses getActivityForMember + the mechanic registry; the admin routes use
 // the CRUD helpers. `kind` is validated against the registry, never a DB enum.
 
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import type {
   Prisma,
   Activity,
   ActivityScoring,
   ActivityStatus,
 } from "~/generated/prisma/client";
-import { getActiveCoreCycleTermIds, getAdminUserIdsFromEnv, type UserRoles } from "~/lib/roles";
-import { resolveGroupMembers } from "~/lib/groups";
+import { getCoreAccessTermIds, getAdminUserIdsFromEnv, type UserRoles } from "~/lib/roles";
+import { resolveGroupMembers } from "~/lib/groups.server";
 import { fullName } from "~/lib/display";
 import { LAB_MEMBER_WHERE, MEMBER_LIST_ORDER_BY } from "~/lib/prisma-shapes";
 import { ROLE_TARGETS } from "~/lib/feature-flags";
@@ -86,7 +86,7 @@ async function resolveRoleTargetMembers(roleKeys: string[]): Promise<string[]> {
   }
   if (wanted.has("isCore")) {
     // Core tracks the active election cycle, same window as computeIsCore.
-    const cycleTermIds = await getActiveCoreCycleTermIds();
+    const cycleTermIds = await getCoreAccessTermIds();
     if (cycleTermIds.length > 0) {
       add(
         await prisma.coreAssignment.findMany({

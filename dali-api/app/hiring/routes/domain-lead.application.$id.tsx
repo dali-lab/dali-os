@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { redirect, useLoaderData } from "react-router";
 import type { Route } from "./+types/domain-lead.application.$id";
-import { prisma } from "~/lib/db";
+import { prisma } from "~/lib/db.server";
 import { recordRouteVisit } from "~/lib/user-pages.server";
 import { requireAuth } from "~/lib/auth";
 import { isDomainLeadForCycle } from "~/lib/roles";
@@ -27,7 +27,8 @@ import {
   ApplicationTimeline,
   StageMoveControl,
 } from "~/hiring/components/ApplicationTimeline";
-import { Pill, type PillTone, SetupCard } from "~/hiring/components/cycle-setup/SetupCard";
+import { Pill, type PillTone } from "~/components/ui/Pill";
+import { SetupCard } from "~/hiring/components/cycle-setup/SetupCard";
 import { buildApplicationTimeline } from "~/hiring/lib/application-timeline";
 import { findRound, groupByInterviewRound, parseTimeline } from "~/hiring/lib/cycle-timeline";
 import { buildCriteriaLabelMap } from "~/hiring/lib/rubric-criteria";
@@ -39,7 +40,7 @@ import { listPriorApplications } from "~/hiring/lib/prior-applications.server";
 import { readDocAsBlocks } from "~/collab/read";
 import { interviewNotesRoomName } from "~/collab/roomName";
 import { PriorApplicationsPanel } from "~/hiring/components/PriorApplicationsPanel";
-import { applicationBlindLabel, blindUser } from "~/hiring/lib/anonymization.server";
+import { domainApplicationBlindLabel, blindUser } from "~/hiring/lib/anonymization.server";
 import { getApplicantEmailEngagement } from "~/hiring/lib/email-engagement.server";
 import { ApplicantEmailPanel } from "~/hiring/components/ApplicantEmailPanel";
 import type { ApplicationCycleStatus } from "~/generated/prisma/enums";
@@ -137,13 +138,9 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   );
   if (confRedirect) return confRedirect;
 
-  // Blind review applies on this page to every viewer alike (domain leads
-  // included) — only a Released decision on every domain the applicant
-  // selected lifts it.
-  const blindLabel = await applicationBlindLabel({
+  const blindLabel = await domainApplicationBlindLabel({
     cycleId: da.application.applicationCycleId,
-    applicationId: da.application.id,
-    anonymizeReview: da.application.applicationCycle.anonymizeReview,
+    domainApplicationId: da.id,
   });
   const blinded = blindLabel != null;
   if (blindLabel) da.application.user = blindUser(da.application.user, blindLabel);
@@ -377,10 +374,10 @@ export default function DomainLeadApplicationView() {
     priorApplications,
     emailEngagement,
     blinded,
-  } = useLoaderData<typeof loader>() as any;
+  } = useLoaderData<typeof loader>();
 
-  const generalQuestions: any[] = application.generalChallengeVersion?.questions ?? [];
-  const challengeQuestions: any[] = da.challengeVersion?.questions ?? [];
+  const generalQuestions = (application.generalChallengeVersion?.questions ?? []) as unknown as Question[];
+  const challengeQuestions = (da.challengeVersion?.questions ?? []) as unknown as Question[];
   const reviews: any[] = da.reviews ?? [];
   const statusInfo = STATUS_BADGE[inferredStatus] ?? STATUS_BADGE.Pending;
 
