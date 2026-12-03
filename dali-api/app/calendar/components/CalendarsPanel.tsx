@@ -210,7 +210,7 @@ export function AccountSection({
             <>
               {/* Column headers. The name column is self-evident and its
                   header only crowded the three it does have to label. */}
-              <div className="mb-1 flex items-center gap-2 pl-5">
+              <div className="mb-1 flex items-center gap-2 px-1">
                 <span className="flex-1" />
                 <span className={cn(colHead, "w-12")}>Main</span>
                 <span className={colHead}>Show</span>
@@ -371,6 +371,7 @@ function SubCalendarPanelRow({
   if (pendingForm(deleteFetcher)) return null;
   const summary = (pendingForm(renameFetcher)?.get("summary") as string | undefined) ?? cal.summary;
   const manageError = renameFetcher.data?.error ?? deleteFetcher.data?.error;
+  const renameFormId = `cal-rename-${linkId}-${cal.id}`;
 
   return (
     <div className="flex flex-col">
@@ -381,9 +382,10 @@ function SubCalendarPanelRow({
       {/* Name, or the rename field */}
       {renaming ? (
         <renameFetcher.Form
+          id={renameFormId}
           method="post"
           onSubmit={() => setRenaming(false)}
-          className="flex min-w-0 flex-1 items-center gap-1"
+          className="flex min-w-0 flex-1 items-center"
         >
           <input type="hidden" name="intent" value="cal-rename" />
           <input type="hidden" name="linkId" value={linkId} />
@@ -395,9 +397,6 @@ function SubCalendarPanelRow({
             className="min-w-0 flex-1 rounded-md border border-border bg-background px-2 py-0.5 text-sm text-foreground"
             autoFocus
           />
-          <button type="submit" className="rounded-md border border-border px-2 py-0.5 text-xs hover:bg-muted">
-            Save
-          </button>
         </renameFetcher.Form>
       ) : (
         <span className="min-w-0 flex-1 truncate text-sm text-foreground">
@@ -501,8 +500,18 @@ function SubCalendarPanelRow({
       )}
 
       {/* Rename / delete — revealed on row hover; fixed-width so the toggle
-          columns line up with their headers on every row */}
+          columns line up with their headers on every row. During a rename the
+          same slot holds Save, where the pencil was. */}
       <div className="flex w-14 shrink-0 items-center justify-end">
+        {cal.writable !== false && renaming && (
+          <button
+            type="submit"
+            form={renameFormId}
+            className="rounded-md border border-border px-2 py-0.5 text-xs text-foreground hover:bg-muted"
+          >
+            Save
+          </button>
+        )}
         {cal.writable !== false && !renaming && (
           <>
             <Tooltip content={`Rename ${summary}`}>
