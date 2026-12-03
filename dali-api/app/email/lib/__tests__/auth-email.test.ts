@@ -5,6 +5,7 @@ import {
   otpEmail,
   bookingCodeEmail,
   codeBlock,
+  codeLead,
   verifyEmailEmail,
   humanDuration,
   MAGIC_LINK_TTL_SECONDS,
@@ -57,27 +58,54 @@ describe("expiry copy is derived, not written", () => {
 });
 
 describe("otpEmail labels each purpose", () => {
-  // One BetterAuth callback serves four OTP types; all four used to render as
-  // "sign-in code", so a password-reset code described itself wrongly.
-  const cases: [OtpPurpose, string][] = [
-    ["sign-in", "sign-in code"],
-    ["email-verification", "verification code"],
-    ["forget-password", "password reset code"],
-    ["change-email", "email change code"],
+  const cases: [OtpPurpose, string, string][] = [
+    ["sign-in", "verification code", "to sign in to DALI OS"],
+    ["email-verification", "verification code", "to confirm this email address"],
+    ["forget-password", "password reset code", "to reset your DALI OS password"],
+    ["change-email", "email change code", "to confirm your new email address"],
   ];
 
-  for (const [purpose, phrase] of cases) {
-    it(`describes ${purpose} as a ${phrase}`, () => {
+  for (const [purpose, phrase, action] of cases) {
+    it(`describes ${purpose} as a ${phrase} ${action}`, () => {
       const mail = otpEmail({ otp: "123456", purpose });
       expect(mail.subject.toLowerCase()).toContain(phrase);
-      expect(mail.headline?.toLowerCase()).toContain(phrase);
-      expect(mail.text.toLowerCase()).toContain(phrase);
+      expect(mail.bodyHtml).toContain(action);
+      expect(mail.text).toContain(action);
     });
   }
 
   it("falls back to sign-in wording for an unrecognised type", () => {
     const mail = otpEmail({ otp: "123456", purpose: "something-new" as OtpPurpose });
-    expect(mail.subject).toBe("Your DALI OS sign-in code");
+    expect(mail.subject).toBe("Your DALI OS verification code: 123456");
+  });
+});
+
+describe("code emails give mail apps what they need to offer a copy button", () => {
+  const mails = [
+    ...(["sign-in", "email-verification", "forget-password", "change-email"] as const).map((purpose) =>
+      otpEmail({ otp: "424242", purpose }),
+    ),
+    bookingCodeEmail({ code: "424242", hostName: "Ada", holdSeconds: 600 }),
+  ];
+
+  it("ends the subject with the code", () => {
+    for (const mail of mails) expect(mail.subject).toMatch(/ code: 424242$/);
+  });
+
+  it("opens the body with a visible verification code line before the code", () => {
+    for (const mail of mails) {
+      expect(mail.bodyHtml.startsWith(codeLead(mail.text.split("\n\n")[0]))).toBe(true);
+      expect(mail.text.split("\n\n")[0]).toMatch(/^The verification code to .+ is:$/);
+      expect(mail.text.split("\n\n")[1]).toBe("424242");
+    }
+  });
+
+  it("has no headline, since the opening line says what the code is for", () => {
+    for (const mail of mails) expect(mail.headline).toBeUndefined();
+  });
+
+  it("escapes the lead line", () => {
+    expect(codeLead("<b>Ada</b>")).not.toContain("<b>");
   });
 
   it("carries the code in both parts", () => {
