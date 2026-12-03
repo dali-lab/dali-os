@@ -2,17 +2,6 @@ import { type ReactNode } from "react";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 
-export const TABS = [
-  { key: "details", label: "Details" },
-  { key: "sessions", label: "Sessions" },
-  { key: "applications", label: "Applications" },
-  { key: "roster", label: "Roster" },
-  { key: "materials", label: "Materials" },
-  { key: "assignments", label: "Assignments" },
-  { key: "announcements", label: "Discussion" },
-  { key: "feedback", label: "Feedback" },
-] as const;
-
 // Weekday chips for the "Generate a session series" picker. Index === JS
 // getDay() (0 = Sunday), so the checkbox value maps straight to the weekday the
 // server schedules on.

@@ -26,10 +26,9 @@ export const handle = {
   // them only repeated where you already are.
   hideBreadcrumbs: true,
   // The page fills the shell's main column instead of growing the document:
-  // the title, badges and tab strip stay put and each tab's content scrolls
-  // under them. Sessions needs it (its side nav has to stay beside the cards),
-  // and every other tab reads better for it. Desktop only — below `md` the
-  // shell isn't height-capped, so the page scrolls normally there.
+  // the title, lifecycle and rail stay put and each section's content scrolls
+  // under them. Desktop only — below `md` the shell isn't height-capped, so
+  // the page scrolls normally there.
   fitViewport: true,
   breadcrumb: (data: { offering: { title: string } } | undefined) =>
     data?.offering.title ?? "Offering",
@@ -41,10 +40,13 @@ const LOADER_SEARCH_PARAMS = ["session"] as const;
 export function shouldRevalidate(args: ShouldRevalidateFunctionArgs) {
   return skipClientOnlySearchChange(args, LOADER_SEARCH_PARAMS);
 }
-import { TABS, ManageSection, NOTICE_CLASS } from "~/education/components/manage/manage-ui";
-import { DetailsTab } from "~/education/components/manage/DetailsTab";
+import { ManageSection, NOTICE_CLASS } from "~/education/components/manage/manage-ui";
+import { buildSetupItems, CertificateTab, OverviewTab, RegistrationTab } from "~/education/components/manage/DetailsTab";
 import { SessionsTab } from "~/education/components/manage/SessionsTab";
 import { FeedbackTab } from "~/education/components/manage/FeedbackTab";
+import { CurriculumJourneyPanel } from "~/education/components/manage/CurriculumJourneyPanel";
+import { LifecycleBar, StudioRail } from "~/education/components/manage/StudioChrome";
+import { offeringStage, resolveStudioSection, setupItemsLeft, type StudioSection } from "~/education/lib/studio-model";
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   return loadManageOffering(request, params.offeringId!);
@@ -70,24 +72,14 @@ export default function ManageOffering() {
     favoriteIds,
     assignments,
     announcements,
-    educationEmails,
-    publishedForms,
-    feedbackBindings,
-    sessionFeedback,
-    exitFeedback,
-    feedbackSessionId,
-    isCore: core,
-    certificateTemplates,
-    certificateBinding,
-    instructorCandidates,
-    memberInstructorIds,
-    externalInstructors,
     collabToken,
     userName,
     currentUserId,
     performanceByApp,
     assignmentsForPerformance,
     completionByApp,
+    journey,
+    pairableJourneys,
   } = data;
   const tz = useUserTimeZone();
   const confirmSubmit = useConfirmSubmit();
@@ -99,7 +91,9 @@ export default function ManageOffering() {
     bulkApprove?: { approved: number; skipped: number };
   }>();
   const [searchParams, setSearchParams] = useSearchParams();
-  const tab = searchParams.get("tab") ?? "details";
+  const section = resolveStudioSection(searchParams.get("tab"));
+  const setSection = (s: StudioSection) =>
+    setSearchParams(s === "overview" ? {} : { tab: s }, { replace: true, preventScrollReset: true });
 
   const [appFilter, setAppFilter] = useState("all");
   const appCounts = applications.reduce<Record<string, number>>((m, a) => {
@@ -107,19 +101,12 @@ export default function ManageOffering() {
     return m;
   }, {});
   const filteredApps =
-    appFilter === "all"
-      ? applications
-      : applications.filter((a) => a.status === appFilter);
+    appFilter === "all" ? applications : applications.filter((a) => a.status === appFilter);
+  const waitlisted = applications.filter((a) => a.status === "Waitlisted");
 
-  // Publishing is a toggle. Archiving isn't a button of its own any more:
-  // close-out archives, and Reopen brings it back — so a closed-out course
-  // shows Reopen instead of a publish toggle that would contradict it.
-  const publishToggle: { to: string; label: string; variant: "primary" | "secondary" } | null =
-    offering.closedOutAt
-      ? null
-      : offering.status === "Published"
-        ? { to: "Draft", label: "Unpublish", variant: "secondary" }
-        : { to: "Published", label: "Publish", variant: "primary" };
+  const stage = offeringStage(offering);
+  const checklist = buildSetupItems(data, tz);
+  const left = setupItemsLeft(checklist);
 
   // Close-out completes the course (issues certificates, emails students). If it
   // hasn't finished running yet, warn hard in the confirm dialog before letting
@@ -141,48 +128,58 @@ export default function ManageOffering() {
       };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-6">
-      <header className="flex items-start justify-between gap-4">
-        <div>
-          {/* Title first: the badges qualify the offering, so they read better
-              under its name than as an eyebrow above it. */}
-          <h1 className="font-heading text-4xl font-medium text-foreground">
-            {offering.title}
-          </h1>
-          <div className="mt-3 flex flex-wrap items-center gap-2.5">
-            <TypeBadge type={offering.type} />
-            <StatusBadge status={offering.status} />
-            <span className="text-sm text-os-grey">
-              {offering.approvedCount} of {offering.capacity} seats filled
-            </span>
+    <div className="flex min-h-0 flex-1 flex-col gap-5">
+      <header className="flex shrink-0 flex-wrap items-start justify-between gap-4">
+        <div className="flex min-w-0 items-center gap-3.5">
+          <span aria-hidden className="flex h-12 w-12 shrink-0 items-center justify-center rounded-os-item bg-os-well text-2xl leading-none">
+            {offering.iconEmoji ?? offering.title.charAt(0)}
+          </span>
+          <div className="min-w-0">
+            <h1 className="truncate font-heading text-2xl font-semibold text-foreground">{offering.title}</h1>
+            <div className="mt-1.5 flex flex-wrap items-center gap-2.5">
+              <TypeBadge type={offering.type} />
+              <StatusBadge status={offering.status} />
+              <span className="text-sm text-os-grey">
+                {offering.approvedCount} of {offering.capacity} seats filled
+              </span>
+            </div>
           </div>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
-          <Link
-            to={`/education/${offering.id}/hub?as=student`}
-            className={buttonClasses("ghost", "sm")}
-          >
+        <div className="flex shrink-0 items-center gap-2">
+          <Link to={`/education/${offering.id}/hub?as=student`} className={buttonClasses("ghost", "sm")}>
             Student view
           </Link>
-          {publishToggle && (
+          {stage === "Draft" && !offering.closedOutAt && (
+            <>
+              {left > 0 && (
+                <span className="hidden text-xs text-os-grey md:block">
+                  {left} item{left === 1 ? "" : "s"} left before publishing
+                </span>
+              )}
+              <Form method="post">
+                <input type="hidden" name="intent" value="set-status" />
+                <input type="hidden" name="status" value="Published" />
+                <Button type="submit" size="sm" disabled={left > 0} title={left > 0 ? "Finish the setup checklist first" : undefined}>
+                  Publish
+                </Button>
+              </Form>
+            </>
+          )}
+          {(stage === "Registration open" || stage === "Running") && (
             <Form method="post">
               <input type="hidden" name="intent" value="set-status" />
-              <input type="hidden" name="status" value={publishToggle.to} />
-              <Button type="submit" variant={publishToggle.variant} size="sm">
-                {publishToggle.label}
+              <input type="hidden" name="status" value="Draft" />
+              <Button type="submit" variant="secondary" size="sm">
+                Unpublish
               </Button>
             </Form>
           )}
-          <Form method="post" onSubmit={confirmSubmit(closeOutConfirm)}>
-            <input type="hidden" name="intent" value="close-out-offering" />
-            {/* The confirm dialog above warns when the course hasn't finished, so
-                a submit that reaches the action is a deliberate close-out. */}
-            <input type="hidden" name="allowEarly" value="true" />
-            <Button type="submit" variant="secondary" size="sm">
-              {offering.closedOutAt ? "Re-run close-out" : "Close out course"}
+          {stage === "Ended" && (
+            <Button type="button" size="sm" onClick={() => setSection("closeout")}>
+              Close out
             </Button>
-          </Form>
-          {offering.closedOutAt && (
+          )}
+          {stage === "Closed out" && (
             <Form
               method="post"
               onSubmit={confirmSubmit({
@@ -193,7 +190,7 @@ export default function ManageOffering() {
               })}
             >
               <input type="hidden" name="intent" value="reopen-offering" />
-              <Button type="submit" variant="ghost" size="sm">
+              <Button type="submit" variant="secondary" size="sm">
                 Reopen
               </Button>
             </Form>
@@ -201,246 +198,258 @@ export default function ManageOffering() {
         </div>
       </header>
 
+      <div className="shrink-0">
+        <LifecycleBar stage={stage} />
+      </div>
+
       {actionData?.error && (
-        <p className="rounded-os-item bg-destructive/10 px-4 py-3 text-sm text-destructive">
-          {actionData.error}
-        </p>
+        <p className="shrink-0 rounded-os-item bg-destructive/10 px-4 py-3 text-sm text-destructive">{actionData.error}</p>
       )}
       {actionData?.closeOut && (
-        <p className={NOTICE_CLASS}>
+        <p className={cn(NOTICE_CLASS, "shrink-0")}>
           Close-out complete: {actionData.closeOut.issued} certificate
           {actionData.closeOut.issued === 1 ? "" : "s"} issued
-          {actionData.closeOut.alreadyIssued > 0 &&
-            `, ${actionData.closeOut.alreadyIssued} already issued`}
-          {actionData.closeOut.ineligible > 0 &&
-            `, ${actionData.closeOut.ineligible} below the attendance threshold`}
-          .
+          {actionData.closeOut.alreadyIssued > 0 && `, ${actionData.closeOut.alreadyIssued} already issued`}
+          {actionData.closeOut.ineligible > 0 && `, ${actionData.closeOut.ineligible} below the attendance threshold`}.
         </p>
       )}
       {actionData?.reopened && (
-        <p className={NOTICE_CLASS}>
-          Course reopened — it's back in the active catalog and can be edited.
-        </p>
-      )}
-      {actionData?.closeOutPreview && (
-        <div className="flex flex-col gap-1 rounded-os-card bg-os-card px-5 py-4 text-sm">
-          <p className="font-semibold text-foreground">
-            Close-out preview — {actionData.closeOutPreview.eligible.length} would get a
-            certificate
-            {actionData.closeOutPreview.alreadyIssued > 0 &&
-              `, ${actionData.closeOutPreview.alreadyIssued} already issued`}
-            {actionData.closeOutPreview.belowThreshold.length > 0 &&
-              `, ${actionData.closeOutPreview.belowThreshold.length} below threshold`}
-            .
-          </p>
-          {actionData.closeOutPreview.belowThreshold.length > 0 && (
-            <p className="text-xs text-os-amber">
-              Below threshold: {actionData.closeOutPreview.belowThreshold.join(", ")}
-            </p>
-          )}
-        </div>
+        <p className={cn(NOTICE_CLASS, "shrink-0")}>Course reopened — it's back in the active catalog and can be edited.</p>
       )}
       {actionData?.bulkApprove && (
-        <p className={NOTICE_CLASS}>
+        <p className={cn(NOTICE_CLASS, "shrink-0")}>
           Approved {actionData.bulkApprove.approved} pending application
           {actionData.bulkApprove.approved === 1 ? "" : "s"}
-          {actionData.bulkApprove.skipped > 0 &&
-            ` — ${actionData.bulkApprove.skipped} left (capacity reached)`}
-          .
+          {actionData.bulkApprove.skipped > 0 && ` — ${actionData.bulkApprove.skipped} left (capacity reached)`}.
         </p>
       )}
 
-      {/* Underlined tabs on the page ground: eight sections is too many for a
-          filled segmented track, which stretches each one into a wide chip. */}
-      {/* Every tab draws its own 2px rule and a trailing spacer carries it to
-          the edge, so the underline is one continuous line. Laying the rule on
-          a wrapper and pulling the row over it leaves the line half-covered
-          under each tab and full-strength in the gaps between them.
-          The active colour is inline because app.css sets `* { border-color }`
-          outside any layer, and an unlayered rule outranks every Tailwind
-          border-colour utility — see the note in the PR/summary. Inactive tabs
-          take that same global default, which is the grey we want. */}
-      <nav className="flex overflow-x-auto">
-        {TABS.map((t) => (
-          <button
-            key={t.key}
-            type="button"
-            onClick={() => setSearchParams({ tab: t.key }, { replace: true, preventScrollReset: true })}
-            style={
-              tab === t.key
-                ? { borderBottomColor: "var(--color-os-accent)" }
-                : undefined
-            }
-            className={cn(
-              "shrink-0 whitespace-nowrap border-b-2 px-4 py-3 text-sm font-semibold transition",
-              tab === t.key
-                ? "text-os-accent"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {t.label}
-          </button>
-        ))}
-        <span aria-hidden className="flex-1 border-b-2" />
-      </nav>
+      <div className="grid min-h-0 flex-1 gap-6 border-t border-os-container pt-5 md:grid-cols-[176px_minmax(0,1fr)] md:gap-10">
+        <StudioRail
+          section={section}
+          onNav={setSection}
+          badges={{
+            applications: (appCounts["Submitted"] ?? 0) > 0 ? String(appCounts["Submitted"]) : undefined,
+            waitlist: waitlisted.length > 0 ? String(waitlisted.length) : undefined,
+          }}
+        />
 
-      {/* One scroll region for whichever tab is open. `min-h-0` is what lets a
-          flex child actually shrink below its content and scroll. */}
-      <div className="flex min-h-0 flex-1 flex-col md:overflow-y-auto md:pr-1">
-      {tab === "details" && <DetailsTab data={data} />}
+        <div className="flex min-h-0 flex-col md:overflow-y-auto md:pr-1">
+          {section === "overview" && <OverviewTab data={data} items={checklist} onNav={setSection} />}
 
-      {tab === "sessions" && <SessionsTab data={data} />}
+          {section === "sessions" && <SessionsTab data={data} />}
 
-      {tab === "applications" && (
-        <div className="flex flex-col gap-3">
-          {applications.length === 0 ? (
-            <p className="rounded-os-card bg-os-card px-6 py-5 text-sm italic text-os-grey">
-              No applications yet.
-            </p>
-          ) : (
-            <>
+          {section === "curriculum" && (
+            <div className="flex flex-col gap-10">
+              <CurriculumJourneyPanel journey={journey} pairableJourneys={pairableJourneys} />
+              <section>
+                <h2 className="font-heading text-lg font-semibold">Materials</h2>
+                <div className="mt-4">
+                  <ManageMaterials
+                    offeringId={offering.id}
+                    materials={materials}
+                    files={offeringFiles}
+                    workspaceDocs={workspaceDocs}
+                    sessions={offering.sessions.map((s) => ({ id: s.id, sequence: s.sequence }))}
+                    favoriteIds={favoriteIds}
+                  />
+                </div>
+              </section>
+              <section>
+                <h2 className="font-heading text-lg font-semibold">Assignments</h2>
+                <div className="mt-4">
+                  <ManageAssignments
+                    assignments={assignments}
+                    sessions={offering.sessions.map((s) => ({ id: s.id, sequence: s.sequence }))}
+                    collabToken={collabToken}
+                    userName={userName}
+                  />
+                </div>
+              </section>
+            </div>
+          )}
+
+          {section === "registration" && <RegistrationTab data={data} />}
+
+          {section === "certificate" && <CertificateTab data={data} />}
+
+          {section === "applications" && (
+            <div className="flex flex-col gap-3">
+              {applications.length === 0 ? (
+                <p className="rounded-os-card bg-os-card px-6 py-5 text-sm italic text-os-grey">No applications yet.</p>
+              ) : (
+                <>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {(["all", "Submitted", "Approved", "Waitlisted", "Rejected", "Withdrawn"] as const)
+                      .filter((s) => s === "all" || (appCounts[s] ?? 0) > 0)
+                      .map((s) => (
+                        <button
+                          key={s}
+                          type="button"
+                          onClick={() => setAppFilter(s)}
+                          className={cn(
+                            "rounded-full px-4 py-1.5 text-sm font-medium transition-colors",
+                            appFilter === s ? "bg-os-accent text-os-card" : "bg-os-well text-os-grey hover:text-foreground",
+                          )}
+                        >
+                          {s === "all" ? `All ${applications.length}` : `${s} ${appCounts[s] ?? 0}`}
+                        </button>
+                      ))}
+                    {(appCounts["Submitted"] ?? 0) > 0 && (
+                      <Form method="post" className="ml-auto" onSubmit={confirmSubmit(approveAllConfirm(appCounts["Submitted"] ?? 0))}>
+                        <input type="hidden" name="intent" value="approve-all-pending" />
+                        <Button type="submit">Approve all {appCounts["Submitted"]} pending</Button>
+                      </Form>
+                    )}
+                  </div>
+                  <ApplicationsReview
+                    applications={filteredApps}
+                    statusChip={(status) => <MyStatusChip status={status as never} />}
+                    formatSubmitted={(at) => formatDateTime(at as never, tz)}
+                  />
+                </>
+              )}
+            </div>
+          )}
+
+          {section === "waitlist" &&
+            (waitlisted.length === 0 ? (
+              <p className="rounded-os-card bg-os-card px-6 py-5 text-sm italic text-os-grey">
+                Nobody is waitlisted. When the course fills, new approvals land here in order.
+              </p>
+            ) : (
+              <WaitlistOrder applications={applications} />
+            ))}
+
+          {section === "attendance" && (
+            <div className="flex flex-col gap-4">
+              {sessionCheckIn && (
+                <ManageSection
+                  title="Self check-in"
+                  description="Open check-in and project the QR. Students scan it to mark themselves present. You can still mark anyone by hand below."
+                  action={
+                    <Form method="post" className="shrink-0">
+                      <input type="hidden" name="intent" value="set-session-check-in" />
+                      <input type="hidden" name="sessionId" value={sessionCheckIn.sessionId} />
+                      <input type="hidden" name="open" value={sessionCheckIn.open ? "false" : "true"} />
+                      <Button type="submit" variant={sessionCheckIn.open ? "secondary" : "primary"}>
+                        {sessionCheckIn.open ? "Close check-in" : "Open self check-in"}
+                      </Button>
+                    </Form>
+                  }
+                >
+                  {sessionCheckIn.open && sessionCheckIn.checkInQrSvg && sessionCheckIn.checkInUrl && (
+                    <div className="flex flex-wrap items-center gap-5">
+                      <div
+                        className="h-44 w-44 shrink-0 rounded-os-item bg-white p-3 [&_svg]:h-full [&_svg]:w-full"
+                        dangerouslySetInnerHTML={{ __html: sessionCheckIn.checkInQrSvg }}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-medium text-foreground">Check-in is open for this session.</p>
+                        <p className="mt-1 text-sm text-os-grey">
+                          Students scan the code (signed in) to mark themselves present. Marks appear in the roster below.
+                        </p>
+                        <a
+                          href={sessionCheckIn.checkInUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="mt-2 inline-block break-all text-sm text-os-accent hover:underline"
+                        >
+                          {sessionCheckIn.checkInUrl}
+                        </a>
+                      </div>
+                    </div>
+                  )}
+                  {!sessionCheckIn.open && (
+                    <p className="text-sm text-os-grey">Check-in is closed. Open it to show the QR code.</p>
+                  )}
+                </ManageSection>
+              )}
+              <RosterMatrix
+                sessions={attendanceMatrix.sessions.map((s) => ({
+                  id: s.id,
+                  sequence: s.sequence,
+                  datetime: s.datetime,
+                  endsAt: s.endsAt,
+                }))}
+                students={attendanceMatrix.students}
+                activeSessionId={roster?.session.id ?? attendanceMatrix.sessions[0]?.id ?? null}
+                onSelectSession={(sessionId) =>
+                  setSearchParams({ tab: "attendance", session: sessionId }, { preventScrollReset: true })
+                }
+                formatSessionDate={(d) => formatDateTime(d as never, tz)}
+                assignments={assignmentsForPerformance}
+                submissionsByApp={performanceByApp}
+                completionByApp={completionByApp}
+              />
+            </div>
+          )}
+
+          {section === "discussion" && (
+            <OfferingDiscussion posts={announcements} currentUserId={currentUserId} canAnnounce />
+          )}
+
+          {section === "feedback" && <FeedbackTab data={data} />}
+
+          {section === "closeout" && (
+            <div className="flex max-w-2xl flex-col gap-5">
+              <section>
+                <h2 className="font-heading text-lg font-semibold">Close out</h2>
+                <p className="mt-1 text-sm leading-6 text-os-grey">
+                  Closing out issues certificates to every approved student who met the attendance threshold, emails
+                  them, and archives the course. Re-running only issues missing certificates.
+                </p>
+              </section>
+              {actionData?.closeOutPreview && (
+                <div className="flex flex-col gap-1 rounded-os-card bg-os-card px-5 py-4 text-sm">
+                  <p className="font-semibold text-foreground">
+                    Close-out preview — {actionData.closeOutPreview.eligible.length} would get a certificate
+                    {actionData.closeOutPreview.alreadyIssued > 0 && `, ${actionData.closeOutPreview.alreadyIssued} already issued`}
+                    {actionData.closeOutPreview.belowThreshold.length > 0 &&
+                      `, ${actionData.closeOutPreview.belowThreshold.length} below threshold`}
+                    .
+                  </p>
+                  {actionData.closeOutPreview.belowThreshold.length > 0 && (
+                    <p className="text-xs text-os-amber">
+                      Below threshold: {actionData.closeOutPreview.belowThreshold.join(", ")}
+                    </p>
+                  )}
+                </div>
+              )}
               <div className="flex flex-wrap items-center gap-2">
-                {(["all", "Submitted", "Approved", "Waitlisted", "Rejected", "Withdrawn"] as const)
-                  .filter((s) => s === "all" || (appCounts[s] ?? 0) > 0)
-                  .map((s) => (
-                    <button
-                      key={s}
-                      type="button"
-                      onClick={() => setAppFilter(s)}
-                      className={cn(
-                        "rounded-full px-4 py-1.5 text-sm font-medium transition-colors",
-                        appFilter === s
-                          ? "bg-os-accent text-os-card"
-                          : "bg-os-well text-os-grey hover:text-foreground",
-                      )}
-                    >
-                      {s === "all" ? `All ${applications.length}` : `${s} ${appCounts[s] ?? 0}`}
-                    </button>
-                  ))}
-                {(appCounts["Submitted"] ?? 0) > 0 && (
+                <Form method="post">
+                  <input type="hidden" name="intent" value="preview-close-out" />
+                  <Button type="submit" variant="secondary">
+                    Preview who's eligible
+                  </Button>
+                </Form>
+                <Form method="post" onSubmit={confirmSubmit(closeOutConfirm)}>
+                  <input type="hidden" name="intent" value="close-out-offering" />
+                  {/* The confirm dialog above warns when the course hasn't finished, so
+                      a submit that reaches the action is a deliberate close-out. */}
+                  <input type="hidden" name="allowEarly" value="true" />
+                  <Button type="submit">{offering.closedOutAt ? "Re-run close-out" : "Close out course"}</Button>
+                </Form>
+                {offering.closedOutAt && (
                   <Form
                     method="post"
-                    className="ml-auto"
-                    onSubmit={confirmSubmit(approveAllConfirm(appCounts["Submitted"] ?? 0))}
+                    onSubmit={confirmSubmit({
+                      title: "Reopen this course?",
+                      description:
+                        "This unarchives the course and clears the close-out, so it leaves Past offerings and can be edited and closed out again later. Certificates already issued stay valid.",
+                      confirmLabel: "Reopen",
+                    })}
                   >
-                    <input type="hidden" name="intent" value="approve-all-pending" />
-                    <Button type="submit">
-                      Approve all {appCounts["Submitted"]} pending
+                    <input type="hidden" name="intent" value="reopen-offering" />
+                    <Button type="submit" variant="ghost">
+                      Reopen
                     </Button>
                   </Form>
                 )}
               </div>
-              {(appCounts["Waitlisted"] ?? 0) > 0 &&
-                (appFilter === "all" || appFilter === "Waitlisted") && (
-                  <WaitlistOrder applications={applications} />
-                )}
-              <ApplicationsReview
-                applications={filteredApps}
-                statusChip={(status) => <MyStatusChip status={status as never} />}
-                formatSubmitted={(at) => formatDateTime(at as never, tz)}
-              />
-            </>
+            </div>
           )}
         </div>
-      )}
-
-      {tab === "roster" && (
-        <div className="flex flex-col gap-4">
-          {sessionCheckIn && (
-            <ManageSection
-              title="Self check-in"
-              description="Open check-in and project the QR. Students scan it to mark themselves present. You can still mark anyone by hand below."
-              action={
-                <Form method="post" className="shrink-0">
-                  <input type="hidden" name="intent" value="set-session-check-in" />
-                  <input type="hidden" name="sessionId" value={sessionCheckIn.sessionId} />
-                  <input type="hidden" name="open" value={sessionCheckIn.open ? "false" : "true"} />
-                  <Button type="submit" variant={sessionCheckIn.open ? "secondary" : "primary"}>
-                    {sessionCheckIn.open ? "Close check-in" : "Open self check-in"}
-                  </Button>
-                </Form>
-              }
-            >
-              {sessionCheckIn.open && sessionCheckIn.checkInQrSvg && sessionCheckIn.checkInUrl && (
-                <div className="flex flex-wrap items-center gap-5">
-                  <div
-                    className="h-44 w-44 shrink-0 rounded-os-item bg-white p-3 [&_svg]:h-full [&_svg]:w-full"
-                    dangerouslySetInnerHTML={{ __html: sessionCheckIn.checkInQrSvg }}
-                  />
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-medium text-foreground">
-                      Check-in is open for this session.
-                    </p>
-                    <p className="mt-1 text-sm text-os-grey">
-                      Students scan the code (signed in) to mark themselves present. Marks appear in
-                      the roster below.
-                    </p>
-                    <a
-                      href={sessionCheckIn.checkInUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="mt-2 inline-block break-all text-sm text-os-accent hover:underline"
-                    >
-                      {sessionCheckIn.checkInUrl}
-                    </a>
-                  </div>
-                </div>
-              )}
-              {!sessionCheckIn.open && (
-                <p className="text-sm text-os-grey">
-                  Check-in is closed. Open it to show the QR code.
-                </p>
-              )}
-            </ManageSection>
-          )}
-          <RosterMatrix
-            sessions={attendanceMatrix.sessions.map((s) => ({
-              id: s.id,
-              sequence: s.sequence,
-              datetime: s.datetime,
-              endsAt: s.endsAt,
-            }))}
-            students={attendanceMatrix.students}
-            activeSessionId={roster?.session.id ?? attendanceMatrix.sessions[0]?.id ?? null}
-            onSelectSession={(sessionId) =>
-              setSearchParams(
-                { tab: "roster", session: sessionId },
-                { preventScrollReset: true },
-              )
-            }
-            formatSessionDate={(d) => formatDateTime(d as never, tz)}
-            assignments={assignmentsForPerformance}
-            submissionsByApp={performanceByApp}
-            completionByApp={completionByApp}
-          />
-        </div>
-      )}
-
-      {tab === "materials" && (
-        <ManageMaterials
-          offeringId={offering.id}
-          materials={materials}
-          files={offeringFiles}
-          workspaceDocs={workspaceDocs}
-          sessions={offering.sessions.map((s) => ({ id: s.id, sequence: s.sequence }))}
-          favoriteIds={favoriteIds}
-        />
-      )}
-
-      {tab === "assignments" && (
-        <ManageAssignments
-          assignments={assignments}
-          sessions={offering.sessions.map((s) => ({ id: s.id, sequence: s.sequence }))}
-          collabToken={collabToken}
-          userName={userName}
-        />
-      )}
-
-      {tab === "announcements" && (
-        <OfferingDiscussion posts={announcements} currentUserId={currentUserId} canAnnounce />
-      )}
-
-      {tab === "feedback" && <FeedbackTab data={data} />}
       </div>
     </div>
   );

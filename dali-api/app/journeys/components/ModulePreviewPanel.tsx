@@ -1,5 +1,5 @@
 import { Link } from "react-router";
-import { ArrowUpRight, CheckCircle2, Clock, FlaskConical, ListChecks, Lock, PlayCircle, Presentation, X } from "lucide-react";
+import { ArrowUpRight, Clock, FlaskConical, ListChecks, PlayCircle, Presentation, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { buttonClasses } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
@@ -28,6 +28,66 @@ function OutlineItem({ href, icon, children }: { href: string | null; icon: Reac
   );
 }
 
+/** A module's pages, slides, lab and quiz as links into it. Locked modules list them unlinked. */
+export function ModuleContents({
+  basePath,
+  module: mod,
+  locked,
+  className,
+}: {
+  basePath: string;
+  module: JourneyModule;
+  locked: boolean;
+  className?: string;
+}) {
+  const lab = getLabInfo(mod);
+  const at = (query: string) => (locked ? null : `${basePath}/${mod.id}?${query}`);
+  const iconClass = (accent: boolean) => cn("h-4 w-4 shrink-0", accent && !locked ? "text-os-accent" : "text-os-muted");
+  return (
+    <ol className={cn("-mx-2 space-y-0.5", className)}>
+      {mod.pages.map((page, i) => (
+        <li key={page.id}>
+          <OutlineItem
+            href={at(`page=${i}`)}
+            icon={
+              richDocHas(page.content, "video") ? (
+                <PlayCircle className="h-4 w-4 shrink-0 text-os-muted" aria-label="Includes video" />
+              ) : (
+                <span className="grid h-4 w-4 shrink-0 place-items-center text-xs tabular-nums text-os-muted">{i + 1}</span>
+              )
+            }
+          >
+            {page.title}
+          </OutlineItem>
+        </li>
+      ))}
+      {mod.slides && mod.slides.length > 0 && (
+        <li>
+          <OutlineItem href={at("view=slides")} icon={<Presentation className={iconClass(false)} aria-hidden />}>
+            Slides<span className="text-os-muted"> · {mod.slides.length}</span>
+          </OutlineItem>
+        </li>
+      )}
+      {lab && (
+        <li>
+          <OutlineItem href={at("view=lab")} icon={<FlaskConical className={iconClass(true)} aria-hidden />}>
+            Lab: {lab.title}
+            <span className="text-os-muted"> · {lab.meta}</span>
+          </OutlineItem>
+        </li>
+      )}
+      {mod.quiz && (
+        <li>
+          <OutlineItem href={at("view=quiz")} icon={<ListChecks className={iconClass(true)} aria-hidden />}>
+            Quiz: {mod.quiz.title}
+            <span className="text-os-muted"> · {mod.quiz.questions.length} questions</span>
+          </OutlineItem>
+        </li>
+      )}
+    </ol>
+  );
+}
+
 /** The selected module's details below the map: what's inside and what it builds on. */
 export function ModulePreviewPanel({
   basePath,
@@ -45,15 +105,12 @@ export function ModulePreviewPanel({
   onSelect: (moduleId: string | null) => void;
 }) {
   const status = getModuleStatus(mod, completed, openAll);
-  const lab = getLabInfo(mod);
   const locked = status === "locked";
   const moduleHref = `${basePath}/${mod.id}`;
-  const at = (query: string) => (locked ? null : `${moduleHref}?${query}`);
   const prerequisites = mod.dependsOn
     .map((id) => journey.modules.find((m) => m.id === id))
     .filter((m): m is JourneyModule => Boolean(m));
   const missing = prerequisites.filter((p) => !completed.has(p.id));
-  const iconClass = (accent: boolean) => cn("h-4 w-4 shrink-0", accent && !locked ? "text-os-accent" : "text-os-muted");
 
   const action = locked ? (
     <p className="text-sm text-os-grey">Finish {missing.map(moduleTitle).join(" and ")} to unlock.</p>
@@ -84,76 +141,15 @@ export function ModulePreviewPanel({
         </div>
       </div>
 
-      <div className="grid gap-x-10 gap-y-6 px-6 pb-6 pt-6 md:grid-cols-2">
-        <section>
-          <h3 className="text-xs font-medium text-os-muted">Inside this module</h3>
-          <ol className="-mx-2 mt-2 space-y-0.5">
-            {mod.pages.map((page, i) => (
-              <li key={page.id}>
-                <OutlineItem
-                  href={at(`page=${i}`)}
-                  icon={
-                    richDocHas(page.content, "video") ? (
-                      <PlayCircle className="h-4 w-4 shrink-0 text-os-muted" aria-label="Includes video" />
-                    ) : (
-                      <span className="grid h-4 w-4 shrink-0 place-items-center text-xs tabular-nums text-os-muted">{i + 1}</span>
-                    )
-                  }
-                >
-                  {page.title}
-                </OutlineItem>
-              </li>
-            ))}
-            {mod.slides && mod.slides.length > 0 && (
-              <li>
-                <OutlineItem href={at("view=slides")} icon={<Presentation className={iconClass(false)} aria-hidden />}>
-                  Slides<span className="text-os-muted"> · {mod.slides.length}</span>
-                </OutlineItem>
-              </li>
-            )}
-            {lab && (
-              <li>
-                <OutlineItem href={at("view=lab")} icon={<FlaskConical className={iconClass(true)} aria-hidden />}>
-                  Lab: {lab.title}
-                  <span className="text-os-muted"> · {lab.meta}</span>
-                </OutlineItem>
-              </li>
-            )}
-            {mod.quiz && (
-              <li>
-                <OutlineItem href={at("view=quiz")} icon={<ListChecks className={iconClass(true)} aria-hidden />}>
-                  Quiz: {mod.quiz.title}
-                  <span className="text-os-muted"> · {mod.quiz.questions.length} questions</span>
-                </OutlineItem>
-              </li>
-            )}
-          </ol>
-        </section>
-
-        {prerequisites.length > 0 && (
-          <section>
-            <h3 className="text-xs font-medium text-os-muted">Builds on</h3>
-            <ul className="-mx-2 mt-2 space-y-0.5">
-              {prerequisites.map((p) => (
-                <li key={p.id}>
-                  <button
-                    type="button"
-                    onClick={() => onSelect(p.id)}
-                    className={cn(itemClass, "w-full text-left text-foreground/85 transition-colors hover:bg-os-hover")}
-                  >
-                    {completed.has(p.id) ? (
-                      <CheckCircle2 className="h-4 w-4 shrink-0 text-os-green" aria-label="Completed" />
-                    ) : (
-                      <Lock className="h-4 w-4 shrink-0 text-os-muted" aria-label="Not completed" />
-                    )}
-                    {moduleTitle(p)}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-      </div>
+      <section className="px-6 pb-6 pt-6">
+        <h3 className="text-xs font-medium text-os-muted">Inside this module</h3>
+        <ModuleContents
+          basePath={basePath}
+          module={mod}
+          locked={locked}
+          className="mt-2 md:columns-2 md:gap-x-10 [&>li]:break-inside-avoid"
+        />
+      </section>
     </aside>
   );
 }

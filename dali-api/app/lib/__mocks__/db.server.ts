@@ -755,6 +755,12 @@ export const prisma = {
     update: vi.fn(),
     delete: vi.fn(),
   },
+  onboardingJourney: {
+    findUnique: vi.fn(),
+    findFirst: vi.fn(),
+    findMany: vi.fn().mockResolvedValue([]),
+    update: vi.fn(),
+  },
   educationSession: {
     findUnique: vi.fn(),
     findFirst: vi.fn(),
