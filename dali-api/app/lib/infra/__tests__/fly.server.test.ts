@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { flyPromAuth, getFlyDayByApp, getFlyEgressByApp, getFlyMachineHoursByApp } from "../fly.server";
+import { createApp, flyPromAuth, getFlyDayByApp, getFlyEgressByApp, getFlyMachineHoursByApp } from "../fly.server";
 
 const fetchMock = vi.fn();
 beforeEach(() => vi.stubGlobal("fetch", fetchMock));
@@ -98,5 +98,21 @@ describe("getFlyDayByApp", () => {
       { appName: "web", metric: "p95_ms", value: 412.5 },
       { appName: "web", metric: "memory_peak_bytes", value: 5e8 },
     ]);
+  });
+});
+
+describe("createApp", () => {
+  it("sends the app name in the `name` field the Machines API expects", async () => {
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ id: "trails", created_at: 1 }), { status: 201 }));
+    await createApp("tok", "dali-lab", "trails");
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("https://api.machines.dev/v1/apps");
+    expect(init.method).toBe("POST");
+    expect(JSON.parse(init.body as string)).toEqual({ name: "trails", org_slug: "dali-lab" });
+  });
+
+  it("throws when the name is taken", async () => {
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ status: "name_taken" }), { status: 422 }));
+    await expect(createApp("tok", "dali-lab", "trails")).rejects.toThrow("422");
   });
 });
