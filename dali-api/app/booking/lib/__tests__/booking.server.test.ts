@@ -434,11 +434,21 @@ describe("verifyAndConfirm", () => {
     expect(notifyHost).toHaveBeenCalledWith(expect.objectContaining({ kind: "created", hostUserId: "host1", note: "About the kiosk" }));
   });
 
+  it("mails a Meet booking as Google Meet with the link for the join button", async () => {
+    p.booking.findUnique.mockResolvedValue(bookingRow());
+    await verifyAndConfirm({ bookingId: "b1", code: "123456", now: NOW });
+    expect(vi.mocked(sendGuestEmail).mock.calls[0][0].ctx).toMatchObject({
+      where: "Google Meet",
+      joinUrl: "https://meet.google.com/abc",
+    });
+  });
+
   it("does not add Meet for an in person link and passes the place along", async () => {
     const l = { locationKind: "InPerson", locationText: "Pod Appa" };
     p.booking.findUnique.mockResolvedValue(bookingRow({}, l));
     await verifyAndConfirm({ bookingId: "b1", code: "123456", now: NOW });
     expect(createScheduledMeeting).toHaveBeenCalledWith(expect.objectContaining({ addMeet: false, location: "Pod Appa" }));
+    expect(vi.mocked(sendGuestEmail).mock.calls[0][0].ctx).toMatchObject({ where: "Pod Appa", joinUrl: null });
   });
 
   it("releases the hold when the slot went away before confirming", async () => {

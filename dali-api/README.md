@@ -31,7 +31,7 @@ Migrations run as the Fly release command (`npx prisma migrate deploy`). Detail 
 | AI | `ANTHROPIC_API_KEY` or `DARTMOUTH_CHAT_API_KEY` |
 | Jobs | `JOBS_TICK_SECRET`, `NOTIFY_SLACK_DM_OVERRIDE` |
 | Wallet | `WALLET_PASS_SECRET`, `APPLE_PASS_*`, `GOOGLE_WALLET_*` (see `app/wallet/SETUP.md`) |
-| Transcription | `DIARIZE_URL`, `DIARIZE_SECRET` (see `../asr/README.md`) |
+| Transcription | `DIARIZE_URL`, `DIARIZE_SECRET` (see `../inference/README.md`) |
 | Collab | `REDIS_URL` (optional, multi-machine fan-out), `COLLAB_PORT` |
 
 ## Rate limits

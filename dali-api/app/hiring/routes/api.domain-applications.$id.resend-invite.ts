@@ -1,8 +1,9 @@
 import type { Route } from "./+types/api.domain-applications.$id.resend-invite";
+import { renderSlotMail } from "~/hiring/lib/slot-mail.server";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { isCore } from "~/lib/roles";
-import { renderForSlot, notificationSlot } from "~/hiring/lib/email-variables";
+import { notificationSlot } from "~/hiring/lib/email-variables";
 import { logAuditEvent } from "~/lib/audit";
 import { requireApiSignedOrForbidden } from "~/hiring/lib/confidentiality";
 import { getHiringEmail } from "~/hiring/lib/hiring-emails.server";
@@ -125,7 +126,7 @@ export async function action({ request, params }: Route.ActionArgs) {
 
   const domainName = targetDomain.displayName ?? targetDomain.name ?? "";
 
-  const { subject, html } = renderForSlot(
+  const { subject, html, text } = renderSlotMail(
     notificationSlot("InterviewInviteReminder"),
     binding,
     {
@@ -145,6 +146,7 @@ export async function action({ request, params }: Route.ActionArgs) {
       recipientUserId: domainApp.application.userId,
       subject,
       bodyHtml: html,
+      bodyText: text,
       eventType: "hiring.interview.invite",
     });
     enqueueId = id;

@@ -7,7 +7,7 @@ node_modules/
 .claude/
 
 
-# Python (asr/)
+# Python (inference/)
 __pycache__/
 .pytest_cache/
 .venv/

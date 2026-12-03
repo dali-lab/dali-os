@@ -2,6 +2,8 @@ import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
 import { getFrontendUrl, PARTNERS_FROM_EMAIL } from "~/lib/app-env";
 import { escapeHtml, htmlToPlainText } from "~/lib/email";
 import { renderFramedEmail } from "~/email/lib/layout.server";
+import { mutedNote } from "~/email/lib/auth-email";
+import { MEMBER_COLORS } from "~/email/lib/member-frame";
 import { prisma } from "~/lib/db.server";
 import type { EventType } from "~/lib/notification-events";
 import { logPartnerActivity } from "./partner-activity.server";
@@ -41,7 +43,7 @@ async function send(
   opts: SendOpts = {},
 ): Promise<void> {
   const bodyText = htmlToPlainText(parts.bodyHtml);
-  const mail = await renderFramedEmail({ ...parts, text: bodyText }, { footer: "transactional" });
+  const mail = await renderFramedEmail({ ...parts, text: bodyText }, { footer: "transactional", blocksSeed: opts.eventType ?? "partner.email" });
   const { id, deduped } = await enqueueOutbound({
     channel: "email",
     purpose: "Partners",
@@ -127,8 +129,7 @@ const greeting = (name: string | null) =>
 const typed = (text: string) =>
   `<p style="margin:0 0 16px;white-space:pre-wrap;">${escapeHtml(text)}</p>`;
 
-const aside = (text: string) =>
-  `<p style="margin:0;color:#52525b;font-size:14px;">${text}</p>`;
+const aside = mutedNote;
 
 // Sent after triage when the lab wants more information before deciding, or to
 // communicate generic next steps.
@@ -506,7 +507,7 @@ export type WebsiteMeetingRequest = {
 // in the subject. No dedup key: each request is its own ask.
 export async function sendWebsiteMeetingRequestEmail(req: WebsiteMeetingRequest): Promise<void> {
   const row = (label: string, value: string) =>
-    `<tr><td style="padding:4px 16px 4px 0;color:#52525b;vertical-align:top;white-space:nowrap;">${label}</td><td style="padding:4px 0;">${value}</td></tr>`;
+    `<tr><td style="padding:4px 16px 4px 0;color:${MEMBER_COLORS.muted};vertical-align:top;white-space:nowrap;">${label}</td><td style="padding:4px 0;">${value}</td></tr>`;
   const mailto = `mailto:${encodeURIComponent(req.email)}`;
   const who = `<strong>${escapeHtml(req.name)}</strong> from ${escapeHtml(req.org)}`;
   const project = `<strong>${escapeHtml(req.project)}</strong>`;

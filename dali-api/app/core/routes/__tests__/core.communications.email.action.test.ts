@@ -5,7 +5,7 @@ vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn() }));
 vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn() }));
 vi.mock("~/lib/outbound.server", () => ({ enqueueOutbound: vi.fn(), drainNow: vi.fn() }));
-vi.mock("~/email/lib/layout.server", () => ({ renderAuthEmail: vi.fn() }));
+vi.mock("~/lib/app-env", () => ({ getFrontendUrl: () => "https://os.example.edu" }));
 vi.mock("~/admin/components/EmailTemplatesAdmin", () => ({ EmailTemplatesAdmin: () => null }));
 vi.mock("~/email/lib/templates.server", () => ({
   saveEmailTemplate: vi.fn(),
@@ -17,7 +17,6 @@ vi.mock("~/email/lib/templates.server", () => ({
 import { requireAuth } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
 import { enqueueOutbound } from "~/lib/outbound.server";
-import { renderAuthEmail } from "~/email/lib/layout.server";
 import { isCore } from "~/lib/roles";
 import { rollbackEmailTemplate, saveEmailTemplate } from "~/email/lib/templates.server";
 import { EMAIL_TEMPLATES } from "~/email/lib/registry";
@@ -61,12 +60,24 @@ describe("admin.email action", () => {
     const WAITLISTED = "hiring:decision:Waitlisted";
     beforeEach(() => {
       vi.mocked(prisma.user.findUnique).mockResolvedValue({ daliEmail: "ada@example.edu" } as never);
-      vi.mocked(renderAuthEmail).mockImplementation(
-        ({ subject, bodyHtml }) => ({ subject, html: bodyHtml, text: subject }),
-      );
       vi.mocked(enqueueOutbound).mockResolvedValue({ id: "o1" } as never);
     });
     const sentHtml = () => vi.mocked(enqueueOutbound).mock.calls[0]![0].bodyHtml;
+    const sentText = () => vi.mocked(enqueueOutbound).mock.calls[0]![0].bodyText;
+
+    it("sends the template inside the member frame with the footer its real send uses", async () => {
+      await submit({ intent: "send-test", key: WAITLISTED, subject: "Waitlist", body: "Hello" }).run();
+      expect(sentHtml()).toContain('class="mf-card"');
+      expect(sentHtml()).toContain("email-blocks/");
+      expect(sentHtml()).not.toContain("Notification settings");
+      expect(sentText()).toMatch(/DALI Lab · Dartmouth College$/);
+    });
+
+    it("sends notification templates the way notify() renders them, with a headline and settings link", async () => {
+      await submit({ intent: "send-test", key: "notify:meeting.reminder", subject: "Reminder", body: "Soon" }).run();
+      expect(sentHtml()).toMatch(/<h1\b[^>]*>Reminder<\/h1>/);
+      expect(sentHtml()).toContain("Notification settings");
+    });
 
     it("fills variables from the sample the editor sends", async () => {
       await submit({

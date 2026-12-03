@@ -54,7 +54,7 @@ jobs:
       DIRECT_URL: postgresql://dali:dali@localhost:5432/dali_integration
     services:
       postgres:
-        image: postgres:16-alpine
+        image: pgvector/pgvector:pg16
         env:
           POSTGRES_USER: dali
           POSTGRES_PASSWORD: dali
@@ -93,7 +93,7 @@ jobs:
       API_BASE_URL: http://localhost:3001
     services:
       postgres:
-        image: postgres:16-alpine
+        image: pgvector/pgvector:pg16
         env:
           POSTGRES_USER: dali
           POSTGRES_PASSWORD: dali
@@ -181,13 +181,13 @@ jobs:
       - run: npm ci
       - run: npm run lint
 
-  test-asr:
+  test-inference:
     needs: changes
-    if: needs.changes.outputs.asr == 'true'
+    if: needs.changes.outputs.inference == 'true'
     runs-on: blacksmith-2vcpu-ubuntu-2404
     defaults:
       run:
-        working-directory: asr
+        working-directory: inference
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6

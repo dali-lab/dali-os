@@ -71,6 +71,7 @@ import {
   mentorNoteWhere,
 } from "~/mentorship/lib/visibility";
 import type { OfferingType } from "~/education/lib/offering-type";
+import { needsMemberOnboarding } from "~/members/lib/member-onboarding";
 
 export type ProfileMember = {
   id: string;
@@ -469,9 +470,18 @@ async function loadMentorshipPanel(
 async function redirectIfPendingOnboarding(userId: string): Promise<void> {
   const membership = await prisma.dALIMember.findUnique({
     where: { userId },
-    select: { onboardedAt: true },
+    select: {
+      onboardedAt: true,
+      user: { select: { membershipStatus: true, adminMembership: { select: { isStaff: true } } } },
+    },
   });
-  if (!membership || membership.onboardedAt !== null) return;
+  if (!membership) return;
+  const pending = needsMemberOnboarding({
+    onboardedAt: membership.onboardedAt,
+    membershipStatus: membership.user.membershipStatus,
+    isStaff: membership.user.adminMembership?.isStaff === true,
+  });
+  if (!pending) return;
   const profileForm = await getOnboardingFormBinding();
   if (!profileForm?.published || !profileForm.publicToken) return;
   const submitted = await prisma.formSubmission.count({

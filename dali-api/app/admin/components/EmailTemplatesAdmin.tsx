@@ -20,6 +20,8 @@ import {
   type WhenMissing,
 } from "~/email/lib/registry";
 import { renderEmail } from "~/lib/email";
+import { MailBody } from "~/email/components/MailBody";
+import { renderTemplateMailAt } from "~/email/lib/template-mail";
 import { extractPlaceholders, TEMPLATE_VARIABLES_REGISTRY } from "~/lib/template-variables";
 
 const TITLE_ID = "admin-email-editor-title";
@@ -184,7 +186,12 @@ function TemplatePanel({
   const warnings = useMemo(() => lint(`${subject}\n${body}`, def.variables), [subject, body, def.variables]);
   const sampleJson = sample ? JSON.stringify(sample) : "";
   const preview = useMemo(
-    () => renderEmail({ subject, body }, sampleWith(templateKey, sampleJson ? JSON.parse(sampleJson) : null) as never),
+    () =>
+      renderTemplateMailAt(
+        typeof window === "undefined" ? "" : window.location.origin,
+        templateKey,
+        renderEmail({ subject, body }, sampleWith(templateKey, sampleJson ? JSON.parse(sampleJson) : null) as never),
+      ),
     [subject, body, templateKey, sampleJson],
   );
 
@@ -310,11 +317,10 @@ function TemplatePanel({
         <h2 className="text-sm font-semibold text-os-grey">
           {sample ? "Preview with this cycle's dates and sample values" : "Preview with sample values"}
         </h2>
-        <div className={cn(os.panel, os.panelPad, "text-sm")}>
-          <p className="mb-3 font-semibold text-foreground">{preview.subject}</p>
-          {/* Safe: renderEmail runs the body through DOMPurify. */}
-          <div className="text-os-grey" dangerouslySetInnerHTML={{ __html: preview.html }} />
-        </div>
+        <p className="text-sm text-os-grey">
+          Subject: <span className="font-semibold text-foreground">{preview.subject}</span>
+        </p>
+        <MailBody html={preview.html} text={preview.text} />
       </section>
 
       <section className="flex flex-col gap-3" aria-label="Version history">

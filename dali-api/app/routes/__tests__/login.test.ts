@@ -123,7 +123,7 @@ describe("GET /login loader routing", () => {
     authedAs("member-unprovisioned");
     mockMemberFind.mockResolvedValue({
       onboardedAt: null,
-      user: { adminMembership: null },
+      user: { membershipStatus: "Active", adminMembership: null },
     } as any);
     const res = (await loader({ request: loaderRequest() } as any)) as Response;
     expect(res.status).toBe(302);
@@ -134,7 +134,7 @@ describe("GET /login loader routing", () => {
     authedAs("member-done");
     mockMemberFind.mockResolvedValue({
       onboardedAt: new Date(),
-      user: { adminMembership: null },
+      user: { membershipStatus: "Active", adminMembership: null },
     } as any);
     const res = (await loader({ request: loaderRequest() } as any)) as Response;
     expect(res.status).toBe(302);
@@ -145,7 +145,7 @@ describe("GET /login loader routing", () => {
     authedAs("member-staff");
     mockMemberFind.mockResolvedValue({
       onboardedAt: null,
-      user: { adminMembership: { isStaff: true } },
+      user: { membershipStatus: "Active", adminMembership: { isStaff: true } },
     } as any);
     const res = (await loader({ request: loaderRequest() } as any)) as Response;
     expect(res.status).toBe(302);
@@ -156,7 +156,7 @@ describe("GET /login loader routing", () => {
     authedAs("member-done");
     mockMemberFind.mockResolvedValue({
       onboardedAt: new Date(),
-      user: { adminMembership: null },
+      user: { membershipStatus: "Active", adminMembership: null },
     } as any);
     const res = (await loader({
       request: new Request(
@@ -171,7 +171,7 @@ describe("GET /login loader routing", () => {
     authedAs("member-done");
     mockMemberFind.mockResolvedValue({
       onboardedAt: new Date(),
-      user: { adminMembership: null },
+      user: { membershipStatus: "Active", adminMembership: null },
     } as any);
     const res = (await loader({
       request: new Request("http://localhost/login?next=//evil.com"),
@@ -184,7 +184,7 @@ describe("GET /login loader routing", () => {
     authedAs("member-unprovisioned");
     mockMemberFind.mockResolvedValue({
       onboardedAt: null,
-      user: { adminMembership: null },
+      user: { membershipStatus: "Active", adminMembership: null },
     } as any);
     const res = (await loader({
       request: new Request(
@@ -199,7 +199,7 @@ describe("GET /login loader routing", () => {
     authedAs("member-staff");
     mockMemberFind.mockResolvedValue({
       onboardedAt: null,
-      user: { adminMembership: { isStaff: true } },
+      user: { membershipStatus: "Active", adminMembership: { isStaff: true } },
     } as any);
     const res = (await loader({
       request: new Request(
@@ -227,12 +227,21 @@ describe("alumni landing", () => {
 
   it("lands a signed-in member on what the landing check returns", async () => {
     authedAs("alum-1");
-    mockMemberFind.mockResolvedValue({ onboardedAt: new Date(), user: { adminMembership: null } } as any);
+    mockMemberFind.mockResolvedValue({ onboardedAt: new Date(), user: { membershipStatus: "Active", adminMembership: null } } as any);
     mockAlumniLandingFor.mockResolvedValue(ONBOARDING);
     const request = new Request("http://localhost/login?next=%2Fprojects");
     const res = (await loader({ request } as any)) as Response;
     expect(res.headers.get("Location")).toBe(ONBOARDING);
     expect(mockAlumniLandingFor).toHaveBeenCalledWith("alum-1", "/projects", request);
+  });
+
+  it("lands an alum who never finished the member onboarding on the alumni flow, not /onboarding", async () => {
+    authedAs("alum-1");
+    mockMemberFind.mockResolvedValue({ onboardedAt: null, user: { membershipStatus: "Alumni", adminMembership: null } } as any);
+    mockAlumniLandingFor.mockResolvedValue(ONBOARDING);
+    const request = new Request("http://localhost/login?next=%2Fprojects");
+    const res = (await loader({ request } as any)) as Response;
+    expect(res.headers.get("Location")).toBe(ONBOARDING);
   });
 
   it("does not run the landing check for applicants or partners", async () => {

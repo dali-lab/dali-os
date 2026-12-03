@@ -76,6 +76,25 @@ describe("GalleryNavRow", () => {
   });
 });
 
+describe("GalleryNavRow albums", () => {
+  it("goes to the albums grid from the Albums segment", () => {
+    act(() => root.render(<GalleryNavRow onPost={() => {}} />));
+    act(() => button("Albums")!.click());
+    expect(navigate).toHaveBeenLastCalledWith("/community/gallery?view=albums");
+  });
+
+  it("marks Albums active on the grid and on an album page, and goes back to All from there", () => {
+    act(() => root.render(<GalleryNavRow albums postLabel="Add photos" onPost={() => {}} />));
+    const radio = (name: string) =>
+      [...container.querySelectorAll("[role=radio]")].find((b) => b.textContent === name)!;
+    expect(radio("Albums").getAttribute("aria-checked")).toBe("true");
+    expect(radio("All").getAttribute("aria-checked")).toBe("false");
+    expect(button("Add photos")).toBeDefined();
+    act(() => button("All")!.click());
+    expect(navigate).toHaveBeenLastCalledWith("/community/gallery");
+  });
+});
+
 describe("GalleryPostButton", () => {
   it("takes a custom label for empty states", () => {
     const onClick = vi.fn();

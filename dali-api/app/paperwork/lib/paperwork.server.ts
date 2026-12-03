@@ -10,6 +10,7 @@ import { walletAppleConfigured } from "~/wallet/lib/wallet-apple.server";
 import { walletGoogleConfigured } from "~/wallet/lib/wallet-google.server";
 import { listMemberStaffingForms } from "~/projects/lib/member-staffing.server";
 import { listMySignedDocuments, listOutstandingBindings } from "~/signing/lib/state.server";
+import { memberOnboardingApplies } from "~/members/lib/member-onboarding";
 import {
   buildPaperwork,
   graduatingClassYear,
@@ -43,6 +44,7 @@ async function accountInputs(userId: string, roles: UserRoles, now: Date) {
         classYear: true,
         graduatedAt: true,
         googleWalletSavedAt: true,
+        membershipStatus: true,
         daliMember: { select: { onboardedAt: true } },
       },
     }),
@@ -54,7 +56,10 @@ async function accountInputs(userId: string, roles: UserRoles, now: Date) {
   return {
     wallet: walletConfigured ? { done: !!appleRegistration || !!user?.googleWalletSavedAt } : null,
     graduationEmail: senior ? { done: !!user?.email && !isDartmouthAddress(user.email) } : null,
-    onboarding: roles.isStaff ? null : { done: !!user?.daliMember?.onboardedAt },
+    onboarding:
+      user && memberOnboardingApplies({ membershipStatus: user.membershipStatus, isStaff: roles.isStaff })
+        ? { done: !!user.daliMember?.onboardedAt }
+        : null,
     desktop: { done: !!pairing },
   };
 }

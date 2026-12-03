@@ -10,6 +10,8 @@ import {
   formatDualTime,
   formatInstantWithZoneLabel,
   zonedDateTimeLocalToUtc,
+  zonesKeepSameTime,
+  shouldOfferZoneChange,
 } from "~/lib/timezone";
 
 // A winter (standard-time) instant and a summer (DST) instant. Both are safe
@@ -218,5 +220,50 @@ describe("formatDualTime", () => {
   // to add — the collapse the generic label has to keep doing.
   it("still collapses a different zone that reads identically", () => {
     expect(formatDualTime(SUMMER, "America/Toronto", "America/New_York")).toBe("2:00 PM ET");
+  });
+});
+
+describe("zonesKeepSameTime", () => {
+  it("treats renamed aliases as the same zone", () => {
+    expect(zonesKeepSameTime("Asia/Calcutta", "Asia/Kolkata", WINTER)).toBe(true);
+    expect(zonesKeepSameTime("Europe/Kiev", "Europe/Kyiv", WINTER)).toBe(true);
+  });
+
+  it("catches zones that only differ across a DST change", () => {
+    expect(zonesKeepSameTime("America/Phoenix", "America/Denver", WINTER)).toBe(false);
+  });
+
+  it("separates zones with different offsets", () => {
+    expect(zonesKeepSameTime("America/New_York", "America/Chicago", WINTER)).toBe(false);
+  });
+
+  it("rejects an invalid zone", () => {
+    expect(zonesKeepSameTime("Not/AZone", "America/New_York", WINTER)).toBe(false);
+  });
+});
+
+describe("shouldOfferZoneChange", () => {
+  it("stays quiet before a zone is detected", () => {
+    expect(shouldOfferZoneChange(null, "America/New_York", null, WINTER)).toBe(false);
+  });
+
+  it("stays quiet when the device reports an alias of the saved zone", () => {
+    expect(shouldOfferZoneChange("Asia/Calcutta", "Asia/Kolkata", null, WINTER)).toBe(false);
+  });
+
+  it("offers a real change", () => {
+    expect(shouldOfferZoneChange("America/Chicago", "America/New_York", null, WINTER)).toBe(true);
+  });
+
+  it("stays quiet when an alias of the detected zone was dismissed", () => {
+    expect(
+      shouldOfferZoneChange("Asia/Calcutta", "America/New_York", "Asia/Kolkata", WINTER),
+    ).toBe(false);
+  });
+
+  it("offers again when a different zone was dismissed", () => {
+    expect(
+      shouldOfferZoneChange("America/Chicago", "America/New_York", "Europe/London", WINTER),
+    ).toBe(true);
   });
 });

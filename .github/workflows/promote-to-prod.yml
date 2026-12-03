@@ -1,8 +1,9 @@
 name: Promote to prod
 
 # Fast-forward push of `staging` onto `prod` when a write-access user leaves
-# a `/push` comment on a staging → prod PR. The PR exists for CI visibility; the
-# actual promotion happens here, not via the GitHub merge button (which is
+# a `/push` comment on a staging → prod PR, or runs it by hand with
+# `gh workflow run promote-to-prod.yml` (promotes the current staging head).
+# The PR exists for CI visibility; the actual promotion happens here, not via the GitHub merge button (which is
 # blocked by branch-protection push restrictions on `prod`).
 #
 # Setup: PROMOTE_APP_ID + PROMOTE_APP_PRIVATE_KEY secrets, App installed on
@@ -11,18 +12,25 @@ name: Promote to prod
 on:
   issue_comment:
     types: [created]
+  workflow_dispatch:
+
+concurrency:
+  group: promote-to-prod
+  cancel-in-progress: false
 
 jobs:
   check:
     if: |
-      github.event.issue.pull_request != null &&
-      startsWith(github.event.comment.body, '/push')
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.issue.pull_request != null &&
+      startsWith(github.event.comment.body, '/push'))
     runs-on: blacksmith-2vcpu-ubuntu-2404
     permissions:
       contents: read
       pull-requests: write
     outputs:
       head_sha: ${{ steps.context.outputs.head_sha }}
+      pr: ${{ steps.context.outputs.pr }}
     steps:
       - name: Read PR context
         id: context
@@ -31,12 +39,21 @@ jobs:
           OWNER: ${{ github.repository_owner }}
           REPO: ${{ github.event.repository.name }}
           PR: ${{ github.event.issue.number }}
+          EVENT: ${{ github.event_name }}
         run: |
           set -euo pipefail
-          PR_JSON=$(gh api "repos/$OWNER/$REPO/pulls/$PR")
-          BASE=$(jq -r '.base.ref' <<<"$PR_JSON")
-          HEAD=$(jq -r '.head.ref' <<<"$PR_JSON")
-          HEAD_SHA=$(jq -r '.head.sha' <<<"$PR_JSON")
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            PR=$(gh pr list --repo "$OWNER/$REPO" --base prod --head staging --state open --json number --jq '.[0].number // ""')
+            BASE=prod
+            HEAD=staging
+            HEAD_SHA=$(gh api "repos/$OWNER/$REPO/branches/staging" --jq '.commit.sha')
+          else
+            PR_JSON=$(gh api "repos/$OWNER/$REPO/pulls/$PR")
+            BASE=$(jq -r '.base.ref' <<<"$PR_JSON")
+            HEAD=$(jq -r '.head.ref' <<<"$PR_JSON")
+            HEAD_SHA=$(jq -r '.head.sha' <<<"$PR_JSON")
+          fi
+          echo "pr=$PR" >>"$GITHUB_OUTPUT"
           echo "base=$BASE" >>"$GITHUB_OUTPUT"
           echo "head=$HEAD" >>"$GITHUB_OUTPUT"
           echo "head_sha=$HEAD_SHA" >>"$GITHUB_OUTPUT"
@@ -46,7 +63,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           OWNER: ${{ github.repository_owner }}
           REPO: ${{ github.event.repository.name }}
-          PR: ${{ github.event.issue.number }}
+          PR: ${{ steps.context.outputs.pr }}
           BASE: ${{ steps.context.outputs.base }}
           HEAD: ${{ steps.context.outputs.head }}
         run: |
@@ -60,15 +77,15 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           OWNER: ${{ github.repository_owner }}
           REPO: ${{ github.event.repository.name }}
-          PR: ${{ github.event.issue.number }}
-          USER: ${{ github.event.comment.user.login }}
+          PR: ${{ steps.context.outputs.pr }}
+          USER: ${{ github.event.comment.user.login || github.actor }}
         run: |
           set -euo pipefail
           PERM=$(gh api "repos/$OWNER/$REPO/collaborators/$USER/permission" --jq '.permission' 2>/dev/null || echo "none")
           case "$PERM" in
             admin|write|maintain) echo "$USER has $PERM access" ;;
             *)
-              gh pr comment "$PR" --repo "$OWNER/$REPO" --body "❌ \`/push\` from @$USER ignored — write access required (got: \`$PERM\`)."
+              [ -n "$PR" ] && gh pr comment "$PR" --repo "$OWNER/$REPO" --body "❌ \`/push\` from @$USER ignored — write access required (got: \`$PERM\`)."
               exit 1
               ;;
           esac
@@ -110,9 +127,10 @@ jobs:
         run: git push origin "$HEAD_SHA:refs/heads/prod"
 
       - name: Comment + close PR
+        if: needs.check.outputs.pr != ''
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PR: ${{ github.event.issue.number }}
+          PR: ${{ needs.check.outputs.pr }}
           HEAD_SHA: ${{ needs.check.outputs.head_sha }}
         run: |
           gh pr comment "$PR" --body "✅ Fast-forwarded \`prod\` to \`$HEAD_SHA\`."

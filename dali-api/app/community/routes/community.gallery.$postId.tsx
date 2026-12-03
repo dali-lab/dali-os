@@ -5,12 +5,12 @@ import {
   useLoaderData,
   type ShouldRevalidateFunctionArgs,
 } from "react-router";
-import { EyeOff } from "lucide-react";
+import { EyeOff, Layers } from "lucide-react";
 import type { Route } from "./+types/community.gallery.$postId";
 import {
   galleryAction,
-  loadGalleryPage,
   loadGalleryPost,
+  loadSimilarPosts,
   requireGalleryViewer,
   type GalleryPostDetail,
 } from "~/community/lib/gallery.server";
@@ -27,6 +27,7 @@ import { Avatar } from "~/components/ui/Avatar";
 import { PostComments } from "~/components/PostComments";
 import { ReactionBar, useReactionToggle } from "~/components/ReactionBar";
 import { GalleryMasonry } from "~/community/components/GalleryMasonry";
+import { GallerySimilarStrip } from "~/community/components/GallerySimilarStrip";
 import { GalleryNavRow } from "~/community/components/GalleryNavRow";
 import { GalleryPostMenu } from "~/community/components/GalleryPostMenu";
 import { NewGalleryPostsDialog } from "~/community/components/NewGalleryPostsDialog";
@@ -45,18 +46,16 @@ const TAKEN_DATE = new Intl.DateTimeFormat("en-US", { month: "short", day: "nume
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const viewer = await requireGalleryViewer(request);
-  const [post, more] = await Promise.all([
-    loadGalleryPost(viewer, params.postId),
-    loadGalleryPage(viewer, {
-      mine: false,
-      by: null,
-      q: "",
-      cursor: null,
-      excludeId: params.postId,
-    }),
-  ]);
+  const post = await loadGalleryPost(viewer, params.postId);
   if (!post) throw new Response("Not found", { status: 404 });
-  return { post, more: more.posts, userId: viewer.id };
+  const similar = await loadSimilarPosts(viewer, params.postId);
+  return {
+    post,
+    strip: similar?.strip ?? null,
+    similar: similar?.similar ?? [],
+    matched: similar?.matched ?? false,
+    userId: viewer.id,
+  };
 }
 
 export async function action({ request }: Route.ActionArgs) {
@@ -75,7 +74,7 @@ export function shouldRevalidate({
 }
 
 export default function GalleryPostPage() {
-  const { post, more, userId } = useLoaderData<typeof loader>();
+  const { post, strip, similar, matched, userId } = useLoaderData<typeof loader>();
   const [composing, setComposing] = useState(false);
   const chrome = useOsChrome();
 
@@ -86,10 +85,12 @@ export default function GalleryPostPage() {
 
         <PostCloseup key={post.id} post={post} />
 
-        {more.length > 0 && (
-          <div className={`${chrome.sectionShell} pt-4`}>
-            <h2 className={chrome.sectionTitle}>More to explore</h2>
-            <GalleryMasonry posts={more} />
+        {strip && <GallerySimilarStrip strip={strip} />}
+
+        {similar.length > 0 && (
+          <div id="similar" className={`${chrome.sectionShell} scroll-mt-4`}>
+            <h2 className={chrome.sectionTitle}>{matched ? "More like this" : "More to explore"}</h2>
+            <GalleryMasonry posts={similar} />
           </div>
         )}
       </section>
@@ -166,6 +167,16 @@ function PostCloseup({ post }: { post: GalleryPostDetail }) {
 
         {post.caption && (
           <p className="whitespace-pre-wrap break-words text-[15px] text-foreground">{post.caption}</p>
+        )}
+
+        {post.albumId && post.albumTitle && (
+          <Link
+            to={galleryFeedHref({ album: post.albumId })}
+            className="inline-flex items-center gap-1.5 self-start text-sm text-os-accent hover:underline"
+          >
+            <Layers className="h-4 w-4" aria-hidden />
+            {post.albumTitle}
+          </Link>
         )}
 
         <ReactionBar reactions={reactions} palette={GALLERY_EMOJI} onReact={react} />

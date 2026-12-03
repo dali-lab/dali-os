@@ -9913,7 +9913,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "list_gallery_posts",
-  "description": "Page through the Community gallery feed as the web feed shows it, most recently taken first (takenAt, else when posted): 40 posts a page with a nextCursor for the next one. Filter to your own posts (show 'mine'), to one person's (byUserId), or by words in the caption or the poster's name (query). imageUrl is the feed-sized copy; use get_gallery_post for the full-size image, the original and comments.",
+  "description": "Page through the Community gallery feed as the web feed shows it, most recently taken first (takenAt, else when posted): 40 posts a page with a nextCursor for the next one. Filter to your own posts (show 'mine'), to one person's (byUserId), or by words in the caption or the poster's name, or by what is in the photo (query, when search by content is on). imageUrl is the feed-sized copy; use get_gallery_post for the full-size image, the original and comments.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -9941,6 +9941,78 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
     "additionalProperties": false
   },
   "requiredScope": "mcp:read"
+}
+{
+  "name": "find_similar_gallery_posts",
+  "description": "Photos that look like one Community gallery post, as the post page's \\"More like this\\" shows them, plus the strip of other photos from its album or upload set. Returns up to 40 similar posts; before the photo has been processed they are the newest posts instead (matched is false). imageUrl is the feed-sized copy.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "postId": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "required": [
+      "postId"
+    ],
+    "additionalProperties": false
+  },
+  "requiredScope": "mcp:read"
+}
+{
+  "name": "list_gallery_albums",
+  "description": "Page through Community gallery albums, newest first (by the date of their first photo), 24 a page with a nextCursor for the next one. Each album has its title, how many photos you can see, its date and a cover imageUrl. Pass an album's id as albumId to manage_gallery_post create, or to manage_gallery_album.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "cursor": {
+        "type": "string",
+        "minLength": 1,
+        "description": "nextCursor from the previous page."
+      }
+    },
+    "additionalProperties": false
+  },
+  "requiredScope": "mcp:read"
+}
+{
+  "name": "manage_gallery_album",
+  "description": "Manage Community gallery albums, as the web does. Actions: 'create' (title, 1 to 80 characters; an existing album with the same title is reused; anyone); 'rename' (albumId, title) and 'set_cover' (albumId, postId from the album) and 'delete' (albumId; the photos stay in the gallery), for the album's creator or Core; 'add_post' (albumId, postId, your own post) and 'remove_post' (postId; your own post, or any as the album's creator or Core).",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "action": {
+        "type": "string",
+        "enum": [
+          "create",
+          "rename",
+          "set_cover",
+          "delete",
+          "add_post",
+          "remove_post"
+        ]
+      },
+      "albumId": {
+        "type": "string",
+        "minLength": 1
+      },
+      "postId": {
+        "type": "string",
+        "minLength": 1
+      },
+      "title": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 80
+      }
+    },
+    "required": [
+      "action"
+    ],
+    "additionalProperties": false
+  },
+  "requiredScope": "mcp:write"
 }
 {
   "name": "get_gallery_post",
@@ -10051,7 +10123,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "manage_gallery_post",
-  "description": "Write to the Community gallery, as the web does. Actions: 'create' (posts: up to 10, one per photo, with the keys create_gallery_upload returned); 'delete' (your own post); 'react' (toggle one of ❤️ 🔥 😂 👏 😮 🎉, notifies the poster); 'comment' (body, @handles mention people); 'delete_comment' (yours, or any as Core); 'report' (someone else's post; two reports hide it). Hiding and restoring are in moderate_gallery_post.",
+  "description": "Write to the Community gallery, as the web does. Actions: 'create' (posts: up to 10, one per photo, with the keys create_gallery_upload returned; albumId puts them in an album); 'delete' (your own post); 'react' (toggle one of ❤️ 🔥 😂 👏 😮 🎉, notifies the poster); 'comment' (body, @handles mention people); 'delete_comment' (yours, or any as Core); 'report' (someone else's post; two reports hide it). Hiding and restoring are in moderate_gallery_post.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -10069,6 +10141,11 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
       "postId": {
         "type": "string",
         "minLength": 1
+      },
+      "albumId": {
+        "type": "string",
+        "minLength": 1,
+        "description": "With action 'create': put the new posts in this album."
       },
       "posts": {
         "type": "array",

@@ -24,10 +24,11 @@ const gallery = vi.hoisted(() => ({
       _request: Request,
       _viewer: { id: string; core: boolean; name: string },
       _fields: Record<string, string>,
-    ): Promise<{ ok: boolean; status?: number; error?: string; created?: number }> => ({ ok: true }),
+    ): Promise<{ ok: boolean; status?: number; error?: string; created?: number; albumId?: string }> => ({ ok: true }),
   ),
   loadGalleryPage: vi.fn(),
   loadGalleryPost: vi.fn(),
+  loadSimilarPosts: vi.fn(),
   galleryDownloadUrl: vi.fn(async () => "https://s3.test/original"),
   visibleTo: vi.fn(() => ({ visible: true })),
 }));
@@ -35,21 +36,31 @@ const gallery = vi.hoisted(() => ({
 vi.mock("~/lib/db.server", () => ({ prisma: db }));
 vi.mock("~/lib/roles", () => roles);
 vi.mock("~/lib/s3.server", () => s3);
+const albums = vi.hoisted(() => ({ loadAlbumsGrid: vi.fn() }));
+
 vi.mock("~/community/lib/gallery.server", () => gallery);
+vi.mock("~/community/lib/gallery-albums.server", () => albums);
 
 import {
   CREATE_GALLERY_UPLOAD_DEF,
+  FIND_SIMILAR_GALLERY_POSTS_DEF,
   GET_GALLERY_POST_DEF,
+  LIST_GALLERY_ALBUMS_DEF,
   LIST_GALLERY_POSTS_DEF,
+  MANAGE_GALLERY_ALBUM_DEF,
   MANAGE_GALLERY_POST_DEF,
   MODERATE_GALLERY_POST_DEF,
   runCreateGalleryUpload,
+  runFindSimilarGalleryPosts,
   runGetGalleryPost,
+  runListGalleryAlbums,
   runListGalleryPosts,
+  runManageGalleryAlbum,
   runManageGalleryPost,
   runModerateGalleryPost,
 } from "../gallery";
 import { COMMUNITY_TOOLS } from "..";
+import { toolAnnotations } from "~/mcp/tool-policy";
 import type { McpCtx } from "~/mcp/registry";
 
 const UUID = "0b8f4a52-6a51-4c3e-9d5b-2f1a7c9e8d10";
@@ -100,6 +111,9 @@ describe("registration", () => {
   it("lists all five tools with read for reads and write for writes", () => {
     expect(COMMUNITY_TOOLS.map((t) => t.def.name)).toEqual([
       "list_gallery_posts",
+      "find_similar_gallery_posts",
+      "list_gallery_albums",
+      "manage_gallery_album",
       "get_gallery_post",
       "create_gallery_upload",
       "manage_gallery_post",
@@ -107,6 +121,8 @@ describe("registration", () => {
     ]);
     expect(LIST_GALLERY_POSTS_DEF.requiredScope).toBe("mcp:read");
     expect(GET_GALLERY_POST_DEF.requiredScope).toBe("mcp:read");
+    expect(LIST_GALLERY_ALBUMS_DEF.requiredScope).toBe("mcp:read");
+    expect(MANAGE_GALLERY_ALBUM_DEF.requiredScope).toBe("mcp:write");
     expect(CREATE_GALLERY_UPLOAD_DEF.requiredScope).toBe("mcp:write");
     expect(MANAGE_GALLERY_POST_DEF.requiredScope).toBe("mcp:write");
     expect(MODERATE_GALLERY_POST_DEF.requiredScope).toBe("mcp:write");
@@ -124,6 +140,39 @@ describe("access", () => {
     roles.getUserRoles.mockResolvedValue({ isCore: true });
     await runModerateGalleryPost(ctx, { action: "hide", postId: "p1" });
     expect(gallery.applyGalleryIntent.mock.calls[0][1]).toEqual({ ...viewer, core: true });
+  });
+});
+
+describe("find_similar_gallery_posts", () => {
+  it("is read-only", () => {
+    expect(FIND_SIMILAR_GALLERY_POSTS_DEF.requiredScope).toBe("mcp:read");
+    expect(toolAnnotations(FIND_SIMILAR_GALLERY_POSTS_DEF)).toEqual({ readOnlyHint: true });
+  });
+
+  it("shapes the strip and similar posts like list_gallery_posts", async () => {
+    gallery.loadSimilarPosts.mockResolvedValue({
+      matched: true,
+      strip: { kind: "album", albumId: "al1", title: "Technigala 26F", count: 3, date: null, posts: [tile] },
+      similar: [tile],
+    });
+    const out = await runFindSimilarGalleryPosts(ctx, { postId: "p9" });
+    expect(gallery.loadSimilarPosts).toHaveBeenCalledWith(viewer, "p9");
+    expect(out.matched).toBe(true);
+    expect(out.strip).toMatchObject({ kind: "album", albumId: "al1", title: "Technigala 26F" });
+    expect(out.strip?.posts[0].id).toBe("p1");
+    expect(out.posts[0]).not.toHaveProperty("imageKey");
+    expect(out.posts[0].id).toBe("p1");
+  });
+
+  it("reports a missing or hidden post as not found", async () => {
+    gallery.loadSimilarPosts.mockResolvedValue(null);
+    await expect(runFindSimilarGalleryPosts(ctx, { postId: "nope" })).rejects.toMatchObject({ status: 404 });
+  });
+
+  it("refuses people who aren't members or alumni", async () => {
+    roles.isLabMemberOrAlum.mockResolvedValue(false);
+    await expect(runFindSimilarGalleryPosts(ctx, { postId: "p1" })).rejects.toMatchObject({ status: 403 });
+    expect(gallery.loadSimilarPosts).not.toHaveBeenCalled();
   });
 });
 
@@ -152,6 +201,15 @@ describe("list_gallery_posts", () => {
       createdAt: tile.createdAt,
       takenAt: tile.takenAt,
     });
+  });
+
+  it("stays unfolded, so a page is 40 posts of the same shape plus their album", async () => {
+    const inAlbum = { ...tile, albumId: "al1", albumTitle: "Technigala 26F" };
+    gallery.loadGalleryPage.mockResolvedValue({ posts: Array(40).fill(inAlbum), nextCursor: "p40" });
+    const out = await runListGalleryPosts(ctx, {});
+    expect(gallery.loadGalleryPage.mock.calls[0]).toHaveLength(2);
+    expect(out.posts).toHaveLength(40);
+    expect(out.posts[0]).toMatchObject({ albumId: "al1", albumTitle: "Technigala 26F" });
   });
 
   it("defaults to the whole feed", async () => {
@@ -372,5 +430,89 @@ describe("moderate_gallery_post", () => {
   it("requires a postId", async () => {
     roles.getUserRoles.mockResolvedValue({ isCore: true });
     await expect(runModerateGalleryPost(ctx, { action: "hide" } as never)).rejects.toMatchObject({ status: 400 });
+  });
+});
+
+describe("list_gallery_albums", () => {
+  it("pages albums and drops presentation fields", async () => {
+    albums.loadAlbumsGrid.mockResolvedValue({
+      albums: [{ id: "al1", title: "Technigala 26F", count: 117, date: "2026-11-17T00:00:00.000Z", imageUrl: "u", width: 4, height: 3, color: "#000000" }],
+      nextCursor: "24",
+    });
+    const out = await runListGalleryAlbums(ctx, { cursor: "0" });
+    expect(albums.loadAlbumsGrid).toHaveBeenCalledWith(viewer, "0");
+    expect(out).toEqual({
+      albums: [{ id: "al1", title: "Technigala 26F", count: 117, date: "2026-11-17T00:00:00.000Z", imageUrl: "u" }],
+      nextCursor: "24",
+    });
+  });
+
+  it("refuses people who aren't members or alumni", async () => {
+    roles.isLabMemberOrAlum.mockResolvedValue(false);
+    await expect(runListGalleryAlbums(ctx, {})).rejects.toMatchObject({ status: 403 });
+  });
+});
+
+describe("album tool annotations", () => {
+  it("marks listing read-only", () => {
+    expect(toolAnnotations(LIST_GALLERY_ALBUMS_DEF)).toEqual({ readOnlyHint: true });
+  });
+
+  it("keeps the destructive default for managing albums, and notifies no one", () => {
+    expect(toolAnnotations(MANAGE_GALLERY_ALBUM_DEF)).toEqual({
+      readOnlyHint: false,
+      destructiveHint: true,
+      openWorldHint: false,
+    });
+  });
+});
+
+describe("manage_gallery_album", () => {
+  const cases: [Parameters<typeof runManageGalleryAlbum>[1], Record<string, string>][] = [
+    [{ action: "create", title: "Demo day" }, { intent: "album-create", albumId: "", postId: "", title: "Demo day" }],
+    [{ action: "rename", albumId: "al1", title: "New" }, { intent: "album-rename", albumId: "al1", postId: "", title: "New" }],
+    [{ action: "set_cover", albumId: "al1", postId: "p1" }, { intent: "album-cover", albumId: "al1", postId: "p1", title: "" }],
+    [{ action: "delete", albumId: "al1" }, { intent: "album-delete", albumId: "al1", postId: "", title: "" }],
+    [{ action: "add_post", albumId: "al1", postId: "p1" }, { intent: "move-to-album", albumId: "al1", postId: "p1", title: "" }],
+    [{ action: "remove_post", albumId: "al1", postId: "p1" }, { intent: "move-to-album", albumId: "", postId: "p1", title: "" }],
+  ];
+
+  it.each(cases)("sends %j through the web's intent", async (args, fields) => {
+    await expect(runManageGalleryAlbum(ctx, args)).resolves.toEqual({ ok: true });
+    expect(gallery.applyGalleryIntent.mock.calls[0][2]).toEqual(fields);
+  });
+
+  it("returns the album an intent made", async () => {
+    gallery.applyGalleryIntent.mockResolvedValue({ ok: true, albumId: "al9" });
+    await expect(runManageGalleryAlbum(ctx, { action: "create", title: "X" })).resolves.toEqual({ ok: true, albumId: "al9" });
+  });
+
+  it("requires each action's fields", async () => {
+    await expect(runManageGalleryAlbum(ctx, { action: "rename", albumId: "al1" })).rejects.toBeTruthy();
+    await expect(runManageGalleryAlbum(ctx, { action: "add_post", postId: "p1" })).rejects.toBeTruthy();
+    expect(gallery.applyGalleryIntent).not.toHaveBeenCalled();
+  });
+
+  it("passes the web's access refusals through", async () => {
+    gallery.applyGalleryIntent.mockResolvedValue({ ok: false, status: 403 });
+    await expect(runManageGalleryAlbum(ctx, { action: "delete", albumId: "al1" })).rejects.toMatchObject({ status: 403 });
+    gallery.applyGalleryIntent.mockResolvedValue({ ok: false, status: 404 });
+    await expect(runManageGalleryAlbum(ctx, { action: "delete", albumId: "al1" })).rejects.toMatchObject({ status: 404 });
+  });
+
+  it("refuses people who aren't members or alumni", async () => {
+    roles.isLabMemberOrAlum.mockResolvedValue(false);
+    await expect(runManageGalleryAlbum(ctx, { action: "create", title: "X" })).rejects.toMatchObject({ status: 403 });
+    expect(gallery.applyGalleryIntent).not.toHaveBeenCalled();
+  });
+
+  it("puts new posts in an album when manage_gallery_post names one", async () => {
+    gallery.applyGalleryIntent.mockResolvedValue({ ok: true, created: 1 });
+    db.galleryPost.findMany.mockResolvedValue([]);
+    const imageKey = `uploads/gallery-originals/me/${UUID}-a.jpg`;
+    await runManageGalleryPost(ctx, { action: "create", albumId: "al1", posts: [{ imageKey, width: 1, height: 1 }] });
+    expect(gallery.applyGalleryIntent.mock.calls[0][2].albumId).toBe("al1");
+    await runManageGalleryPost(ctx, { action: "react", albumId: "al1", postId: "p1", emoji: "🎉" });
+    expect(gallery.applyGalleryIntent.mock.calls[1][2].albumId).toBe("");
   });
 });

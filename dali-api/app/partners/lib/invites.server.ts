@@ -9,7 +9,7 @@ import {
 import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
 import { escapeHtml } from "~/lib/email";
 import { renderFramedEmail } from "~/email/lib/layout.server";
-import { humanDuration } from "~/email/lib/auth-email";
+import { humanDuration, mutedNote } from "~/email/lib/auth-email";
 import { getFrontendUrl } from "~/lib/app-env";
 
 const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -99,7 +99,7 @@ export async function createPartnerInvite(
       cta: { href: url, label: "Accept invitation" },
       bodyHtml: [
         `<p style="margin:0 0 16px;">${escapeHtml(invitedBy)} to join <strong>${org}</strong> on DALI OS, the DALI Lab partner portal.</p>`,
-        `<p style="margin:0;color:#52525b;font-size:14px;">This invitation expires in ${expiry}.</p>`,
+        mutedNote(`This invitation expires in ${expiry}.`),
       ].join("\n"),
       text: [
         `${invitedBy} to join ${invite.partnerOrg.name} on DALI OS, the DALI Lab partner portal.`,
@@ -107,7 +107,7 @@ export async function createPartnerInvite(
         `This invitation expires in ${expiry}.`,
       ].join("\n\n"),
     },
-    { footer: "transactional" },
+    { footer: "transactional", blocksSeed: "partner.invite" },
   );
   const { id: outboundId } = await enqueueOutbound({
     channel: "email",
