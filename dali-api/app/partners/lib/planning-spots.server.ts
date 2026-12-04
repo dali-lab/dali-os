@@ -1,6 +1,7 @@
 import type { prisma } from "~/lib/db.server";
 import { normalizeRoles } from "./partner-renewals";
 import { planSpotWrites } from "./planning-spots";
+import { setApplicationDomainSpots } from "./partner-application-scope.server";
 
 type Db = typeof prisma;
 
@@ -54,7 +55,7 @@ export async function setTermSpots(
 // rather than being removed, so their expected-challenges notes survive.
 export async function setApplicationSpots(
   db: Db,
-  input: { applicationId: string; roles: { domainId: string; slots: number }[] },
+  input: { applicationId: string; roles: { domainId: string; slots: number }[]; actorId: string; request?: Request },
 ): Promise<"ok" | "not-found" | "unknown-domain"> {
   const roles = normalizeRoles(input.roles);
   const app = await db.partnerApplication.findUnique({ where: { id: input.applicationId }, select: { id: true } });
@@ -66,18 +67,6 @@ export async function setApplicationSpots(
     });
     if (valid.length !== roles.length) return "unknown-domain";
   }
-  await db.$transaction(async (tx) => {
-    await tx.partnerApplicationDomain.updateMany({
-      where: { applicationId: input.applicationId, domainId: { notIn: roles.map((r) => r.domainId) } },
-      data: { expectedMembers: 0 },
-    });
-    for (const r of roles) {
-      await tx.partnerApplicationDomain.upsert({
-        where: { applicationId_domainId: { applicationId: input.applicationId, domainId: r.domainId } },
-        create: { applicationId: input.applicationId, domainId: r.domainId, expectedMembers: r.slots },
-        update: { expectedMembers: r.slots },
-      });
-    }
-  });
+  await setApplicationDomainSpots({ applicationId: input.applicationId, roles, actorId: input.actorId, request: input.request });
   return "ok";
 }

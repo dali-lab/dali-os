@@ -89,6 +89,17 @@ export const PARTNERS_EVENTS = {
     visibility: "partner-application",
     audit: { action: "partner.application.submitted" },
   },
+  "partner.application.scope.changed": {
+    label: "Partner application scope changed",
+    area: "partners",
+    entity: "PartnerApplication",
+    data: z.object({
+      change: z.enum(["domain_added", "domain_updated", "domain_removed", "spots_set"]),
+      domainId: z.string().optional(),
+    }),
+    visibility: "partner-application",
+    audit: false,
+  },
   "partner.application.deleted": {
     label: "Partner application deleted",
     area: "partners",
