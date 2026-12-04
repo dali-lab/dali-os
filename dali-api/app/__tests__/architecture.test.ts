@@ -133,6 +133,7 @@ const SERVER_ONLY_LIB_ALLOWLIST: string[] = [
 ];
 
 const TWO_WAY_DOMAIN_ALLOWLIST: string[] = [
+  "admin <-> mcp", // service account page reads the MCP tool policy; split or redirect-table follow-up
   "admin <-> members", // event emission in membership and profile writes; split or redirect-table follow-up
   "alumni <-> projects", // outreach slots in the progress shell; split or redirect-table follow-up
   "blog <-> collab", // room names and event emission; split or redirect-table follow-up
