@@ -299,6 +299,7 @@ describe("Core-only eligibility intents", () => {
       domainId: "d1",
       level: "P1",
       actorId: "core-1",
+      request: expect.any(Request),
     });
   });
 
@@ -319,7 +320,7 @@ describe("Core-only eligibility intents", () => {
       error: "Missing eligibility id.",
     });
     expect(await run({ intent: "remove-eligibility", eligibilityId: "el1" }, { targetId: OTHER })).toBeNull();
-    expect(removeEligibility).toHaveBeenCalledWith({ id: "el1" });
+    expect(removeEligibility).toHaveBeenCalledWith({ id: "el1", actorId: "u-me", request: expect.any(Request) });
   });
 });
 

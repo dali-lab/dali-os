@@ -864,6 +864,7 @@ export async function runProfileAction({
       domainId,
       level,
       actorId: auth.user.sub,
+      request,
     });
     return null;
   }
@@ -874,7 +875,7 @@ export async function runProfileAction({
     }
     const eligibilityId = String(form.get("eligibilityId") ?? "");
     if (!eligibilityId) return { error: "Missing eligibility id." };
-    await removeEligibility({ id: eligibilityId });
+    await removeEligibility({ id: eligibilityId, actorId: auth.user.sub, request });
     return null;
   }
 

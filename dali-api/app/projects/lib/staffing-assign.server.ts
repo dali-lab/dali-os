@@ -154,17 +154,10 @@ export async function setDomainEligibility(a: {
     where: { userId, domainId },
     select: { id: true },
   });
-  await addOrUpdateEligibility({ userId, domainId, level, actorId });
+  await addOrUpdateEligibility({ userId, domainId, level, actorId, cycleId: cycleId ?? null, request: a.request });
 
   if (cycle) await syncLiveAssignments({ cycle, userId, domainId, level, actorId });
 
-  await logAuditEvent({
-    action: "staffing.eligibility.set",
-    userId: actorId,
-    targetId: userId,
-    metadata: { cycleId: cycleId ?? null, domainId, level },
-    request: a.request,
-  });
   if (cycle) publishCycleChange(cycle.id);
 
   return { created: !existing, domainName: domain.displayName || domain.name };

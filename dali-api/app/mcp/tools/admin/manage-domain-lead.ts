@@ -1,9 +1,8 @@
 // MCP `manage_domain_lead` — add or remove a domain lead assignment for the
 // current term. Requires the `mcp:admin` scope; caller must be an admin.
 
-import { prisma } from "~/lib/db.server";
+import { addDomainLead, removeDomainLead } from "~/admin/lib/domain-leads.server";
 import { isAdmin, currentTerm } from "~/lib/roles";
-import { logAuditEvent } from "~/lib/audit";
 import {
   AdminForbiddenError as McpForbiddenError,
   AdminInvalidError as McpInvalidError,
@@ -69,18 +68,7 @@ export async function runManageDomainLead(ctx: McpCtx, args: Input) {
     const term = await currentTerm();
     if (!term) throw new McpInvalidError("No current Term — cannot add a domain lead without an active term.");
 
-    const assignment = await prisma.domainLeadAssignment.create({
-      data: { userId, domainId, termId: term.id },
-      include: { user: true, domain: true, term: true },
-    });
-
-    await logAuditEvent({
-      action: "domain.lead.add",
-      userId: callerId,
-      targetId: userId,
-      metadata: { domainId, assignmentId: assignment.id, termId: term.id },
-      request,
-    });
+    const assignment = await addDomainLead({ userId, domainId, termId: term.id, actorId: callerId, request });
 
     return assignment;
   }
@@ -88,17 +76,7 @@ export async function runManageDomainLead(ctx: McpCtx, args: Input) {
   // action === "remove"
   const { assignmentId } = args as Required<Pick<Input, "assignmentId">>;
 
-  const removed = await prisma.domainLeadAssignment.delete({
-    where: { id: assignmentId },
-  });
-
-  await logAuditEvent({
-    action: "domain.lead.remove",
-    userId: callerId,
-    targetId: removed.userId,
-    metadata: { domainId: removed.domainId, assignmentId, termId: removed.termId },
-    request,
-  });
+  await removeDomainLead({ assignmentId, actorId: callerId, request });
 
   return { ok: true };
 }
