@@ -215,7 +215,7 @@ function JobRow({ job }: { job: JobView }) {
               value={interval}
               onChange={(e) => setInterval(e.target.value)}
               aria-label={`${job.name} interval in minutes`}
-              className="max-w-16"
+              className="w-16"
             />
           </Tooltip>
           min
@@ -233,7 +233,7 @@ function JobRow({ job }: { job: JobView }) {
                   max={s.max}
                   value={settings[s.key] ?? ""}
                   onChange={(e) => setSettings((prev) => ({ ...prev, [s.key]: e.target.value }))}
-                  className="max-w-16"
+                  className="w-16"
                 />
               </Tooltip>
               {s.unit}

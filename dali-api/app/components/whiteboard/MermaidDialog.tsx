@@ -123,7 +123,6 @@ export function MermaidDialog({
             ref={textareaRef}
             mono
             resize="none"
-            style={{ minHeight: 280 }}
             value={text}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {
@@ -134,7 +133,7 @@ export function MermaidDialog({
             }}
             rows={12}
             spellCheck={false}
-            className="flex-1"
+            className="min-h-[280px] flex-1"
           />
         </div>
         <div className="flex flex-col">

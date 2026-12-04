@@ -213,24 +213,26 @@ export function EmailBodyEditor({
           <div className="min-w-0 flex-1">
             {b.type === "text" ? (
               <TextArea
-                variant="bare"
+                variant="quiet"
+                size="sm"
                 value={b.text}
                 onChange={(e) => update(b.id, { text: e.target.value })}
                 rows={Math.max(3, b.text.split("\n").length + 1)}
                 placeholder={i === 0 ? "Write it the way it should land in an inbox. Links are fine." : "Keep writing"}
                 aria-label={`Text block ${i + 1}`}
-                className="text-[15px]"
+                className="px-2 text-[15px] leading-relaxed text-foreground"
               />
             ) : (
               <figure className="flex flex-col gap-2 rounded-lg bg-os-card p-2">
                 <img src={b.url} alt={b.caption || "Email image"} className="max-h-64 w-full rounded-md object-cover" />
                 <TextInput
-                  variant="bare"
+                  variant="quiet"
+                  size="sm"
                   value={b.caption}
                   onChange={(e) => update(b.id, { caption: e.target.value })}
                   placeholder="Caption (optional)"
                   aria-label="Image caption"
-                  className="text-sm text-os-grey"
+                  className="px-2 py-1 text-sm text-os-grey"
                 />
               </figure>
             )}

@@ -178,7 +178,7 @@ export function TagPicker({
                     }
                   }}
                   placeholder="New lab tag…"
-                  className="flex-1"
+                  className="flex-1 px-2 py-1 text-xs"
                 />
                 <button
                   type="button"

@@ -204,7 +204,7 @@ function DailyUsage({
             defaultValue={dailyCap ?? ""}
             placeholder="Uncapped"
             aria-label={`${label} daily cap`}
-            className="max-w-24"
+            className="w-24"
           />
         </label>
         <button type="submit" disabled={busy} className={cn(actionBtn(), "px-2.5 py-1 text-xs disabled:opacity-50")}>

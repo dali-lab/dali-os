@@ -235,7 +235,7 @@ function AddRuleForm({ kind }: { kind: IpRuleKind }) {
       placeholder={isBlock ? "IP address or range" : "10.8.0.0/16"}
       autoComplete="off"
       spellCheck={false}
-      className={isBlock ? "sm:max-w-48" : "flex-1"}
+      className={isBlock ? "sm:w-48" : "flex-1"}
     />
   );
   const reasonInput = (

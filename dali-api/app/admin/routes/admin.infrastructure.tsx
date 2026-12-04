@@ -837,7 +837,7 @@ function EndpointRow({ project: p, np, e, infra, endpointAction }: { project: Pr
       </td>
       <td className={subTable.td}>
         <span className="inline-flex items-center gap-1 text-os-grey">
-          <NumInput value={timeout} onChange={setTimeoutS} width="max-w-16" label={`${e.id} suspend timeout in seconds`} /> s
+          <NumInput value={timeout} onChange={setTimeoutS} width="w-16" label={`${e.id} suspend timeout in seconds`} /> s
         </span>
       </td>
       <td className={subTable.td}>
@@ -1048,7 +1048,7 @@ function IconAction({
 function NumInput({
   value,
   onChange,
-  width = "max-w-14",
+  width = "w-14",
   label,
 }: {
   value: string;

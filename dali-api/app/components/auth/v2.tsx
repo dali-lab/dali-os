@@ -1,8 +1,9 @@
-import type { InputHTMLAttributes, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { AlertCircle, CheckCircle2 } from "lucide-react";
 import { cn } from "~/lib/cn";
 import { AnimatedTileCluster } from "~/components/auth/AnimatedTileCluster";
+import { TextInput, type TextInputProps } from "~/components/ui/TextInput";
 
 // The dali.os auth dress: a dark os-shell split screen — brand panel with the
 // animated tile cluster on the left, a step-animated form column on the right.
@@ -126,16 +127,13 @@ export function AuthNotice({ message, tone = "error" }: { message: string | null
   );
 }
 
-const FIELD_CLASS =
-  "h-10 w-full rounded-lg border border-os-container bg-os-well px-3 text-sm text-foreground placeholder:text-os-muted transition-colors hover:border-os-container-hi focus:border-os-accent focus:outline-none focus:ring-2 focus:ring-os-accent/25";
-
 export function AuthInput({
   label,
   hint,
   id,
   className,
   ...props
-}: InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string }) {
+}: TextInputProps & { label: string; hint?: string }) {
   const inputId = id ?? `auth-${label.toLowerCase().replace(/\s+/g, "-")}`;
   return (
     <label htmlFor={inputId} className="flex flex-col gap-1.5">
@@ -143,12 +141,7 @@ export function AuthInput({
         {label}
         {hint && <span className="font-normal text-os-muted">{hint}</span>}
       </span>
-      {/* eslint-disable-next-line no-restricted-syntax -- auth screens keep the DALI brand field (h-10, 14px, hover and ring); wants TextInput tone="auth" */}
-      <input
-        id={inputId}
-        className={cn(FIELD_CLASS, "disabled:cursor-not-allowed disabled:bg-os-card/60 disabled:text-os-grey", className)}
-        {...props}
-      />
+      <TextInput id={inputId} tone="auth" className={className} {...props} />
     </label>
   );
 }

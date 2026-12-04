@@ -48,7 +48,7 @@ export function ConfidentialityAgreementDetail() {
                 name="name"
                 value={draftName}
                 onChange={(e) => setDraftName(e.target.value)}
-                className="min-w-[16rem]"
+                className="min-w-[16rem] text-base"
                 autoFocus
               />
               <button

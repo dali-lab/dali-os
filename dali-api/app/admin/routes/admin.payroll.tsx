@@ -547,7 +547,7 @@ function ChartStringEntry({
         required
         placeholder="Chart string"
         aria-label={`Chart string for ${projectName}`}
-        className="max-w-60"
+        className="w-60"
       />
       <button type="submit" disabled={saving} className={cn(actionBtnPrimary, "disabled:opacity-50")}>
         {saving ? "Saving…" : "Save"}

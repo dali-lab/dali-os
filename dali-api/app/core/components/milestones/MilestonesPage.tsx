@@ -31,6 +31,7 @@ import {
   type MilestoneKind,
 } from "~/core/lib/milestones";
 import { TextInput } from "~/components/ui/TextInput";
+import { InlineEdit } from "~/components/ui/InlineEdit";
 import { TextArea } from "~/components/ui/TextArea";
 
 type TermInfo = { id: string; code: string; label: string; startMs: number; endMs: number };
@@ -418,10 +419,8 @@ function DraftRow({
 function ItemRow({ item, members, send }: { item: MilestoneItem; members: Member[]; send: Send }) {
   const dialog = useDialog();
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: item.id });
-  const [title, setTitle] = useState(item.title);
   const [notes, setNotes] = useState(item.notes ?? "");
   const [showNotes, setShowNotes] = useState(Boolean(item.notes));
-  useEffect(() => setTitle(item.title), [item.title]);
   useEffect(() => setNotes(item.notes ?? ""), [item.notes]);
 
   const savedNotes = useRef(item.notes ?? "");
@@ -432,12 +431,6 @@ function ItemRow({ item, members, send }: { item: MilestoneItem; members: Member
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [notes]);
-
-  function commitTitle() {
-    const next = title.trim();
-    if (next === item.title) return;
-    send({ intent: "update", id: item.id, title: next });
-  }
 
   async function moveToWeek() {
     const picked = await dialog.choice({
@@ -465,15 +458,11 @@ function ItemRow({ item, members, send }: { item: MilestoneItem; members: Member
         >
           <GripVertical className="h-4 w-4" aria-hidden />
         </button>
-        <TextInput
-          variant="bare"
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          onBlur={commitTitle}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") (e.target as HTMLInputElement).blur();
-          }}
-          aria-label="Title"
+        <InlineEdit
+          variant="quiet"
+          value={item.title}
+          onSave={(next) => send({ intent: "update", id: item.id, title: next })}
+          ariaLabel="Title"
           className="flex-1 text-sm"
         />
         <div className="w-44 shrink-0">

@@ -264,15 +264,14 @@ export function PageDocPage({
             className="font-heading text-foreground text-4xl font-medium"
           >
             {editing ? (
-              <span className="-ml-1.5 block rounded-os-item border border-transparent px-1.5 py-0.5 hover:border-border focus-within:border-border focus-within:bg-background focus-within:ring-2 focus-within:ring-os-accent/40">
-                <TextInput
-                  variant="bare"
-                  value={draftTitle}
-                  onChange={(e) => setDraftTitle(e.target.value)}
-                  placeholder={fallbackTitle}
-                  aria-label="Guide title"
-                />
-              </span>
+              <TextInput
+                variant="quiet"
+                value={draftTitle}
+                onChange={(e) => setDraftTitle(e.target.value)}
+                placeholder={fallbackTitle}
+                aria-label="Guide title"
+                className="-ml-1.5 rounded-os-item px-1.5 py-0.5 font-heading text-4xl font-medium text-foreground"
+              />
             ) : (
               (data?.doc.title ?? fallbackTitle)
             )}
@@ -488,15 +487,15 @@ function SectionSidebar({
             >
               {editing ? (
                 <div className="flex items-center gap-0.5 p-1">
-                  <span className="min-w-0 flex-1 rounded border border-transparent px-1.5 py-1 text-sm font-medium text-foreground focus-within:border-border focus-within:bg-background">
-                    <TextInput
-                      variant="bare"
-                      value={s.title}
-                      onFocus={() => onSelect(s.id)}
-                      onChange={(e) => onRename(s.id, e.target.value)}
-                      aria-label={`Section title ${index + 1}`}
-                    />
-                  </span>
+                  <TextInput
+                    variant="quiet"
+                    size="sm"
+                    value={s.title}
+                    onFocus={() => onSelect(s.id)}
+                    onChange={(e) => onRename(s.id, e.target.value)}
+                    aria-label={`Section title ${index + 1}`}
+                    className="min-w-0 flex-1 px-1.5 py-1 text-sm font-medium text-foreground"
+                  />
                   <div className="flex shrink-0 flex-col">
                     <button
                       type="button"
