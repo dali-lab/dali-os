@@ -3,6 +3,12 @@ import type { EventDef } from "../types";
 
 const milestoneKind = z.enum(["Milestone", "Plan"]);
 
+const announcementAudience = z.object({
+  allMembers: z.boolean(),
+  groupCount: z.number().int(),
+  userCount: z.number().int(),
+});
+
 export const CORE_EVENTS = {
   "core.milestone.created": {
     label: "Core milestone created",
@@ -67,5 +73,29 @@ export const CORE_EVENTS = {
     data: z.object({}),
     visibility: "core-staff",
     audit: { action: "banner.delete" },
+  },
+  "announcement.sent": {
+    label: "Announcement sent",
+    area: "core",
+    entity: "ScheduledAnnouncement",
+    data: announcementAudience.extend({ kind: z.string(), recipients: z.number().int() }),
+    visibility: "core-staff",
+    audit: { action: "announcement.send" },
+  },
+  "announcement.scheduled": {
+    label: "Announcement scheduled",
+    area: "core",
+    entity: "ScheduledAnnouncement",
+    data: announcementAudience.extend({ kind: z.string(), sendAt: z.string() }),
+    visibility: "core-staff",
+    audit: { action: "announcement.schedule" },
+  },
+  "announcement.cancelled": {
+    label: "Scheduled announcement cancelled",
+    area: "core",
+    entity: "ScheduledAnnouncement",
+    data: z.object({ sendAt: z.string().nullable() }),
+    visibility: "core-staff",
+    audit: { action: "announcement.cancel" },
   },
 } as const satisfies Record<string, EventDef>;
