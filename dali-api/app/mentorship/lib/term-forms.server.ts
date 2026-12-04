@@ -1,4 +1,5 @@
 import { prisma } from "~/lib/db.server";
+import { emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 import { buildResponseGrid } from "~/forms/lib/answer-rows.server";
 import type { Question } from "~/types";
 import {
@@ -67,14 +68,25 @@ export async function setTermForm(
   domainId: string,
   role: TermFormRole,
   formId: string | null,
+  actorId: string,
+  request?: Request,
+  tx?: EventTx,
 ) {
-  if (!formId) {
-    await prisma.mentorshipTermForm.deleteMany({ where: { termId, domainId, role } });
-    return;
-  }
-  await prisma.mentorshipTermForm.upsert({
-    where: { termId_domainId_role: { termId, domainId, role } },
-    create: { termId, domainId, role, formId },
-    update: { formId },
+  const where = { termId_domainId_role: { termId, domainId, role } };
+  const existing = await prisma.mentorshipTermForm.findUnique({ where, select: { formId: true } });
+  if ((existing?.formId ?? null) === formId) return;
+  await withEventsTx(tx, async (db) => {
+    if (!formId) {
+      await db.mentorshipTermForm.deleteMany({ where: { termId, domainId, role } });
+    } else {
+      await db.mentorshipTermForm.upsert({ where, create: { termId, domainId, role, formId }, update: { formId } });
+    }
+    await emit(db, {
+      type: "mentorship.term_form.set",
+      entityId: `${termId}:${domainId}:${role}`,
+      actor: memberActor(actorId),
+      data: { termId, domainId, role, formId },
+      request,
+    });
   });
 }

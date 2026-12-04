@@ -16,6 +16,11 @@
 import { prisma } from "~/lib/db.server";
 import { isCore } from "~/lib/roles";
 import { replaceCollabDocContent } from "~/collab/write";
+import {
+  createMentorNoteTemplate,
+  deleteMentorNoteTemplate,
+  updateMentorNoteTemplate,
+} from "~/mentorship/lib/templates.server";
 import { parseMarkdown } from "../../doc-markdown.server";
 import type { McpCtx, McpTool } from "../../registry";
 import {
@@ -92,6 +97,7 @@ export async function runManageMentorNoteTemplate(
     id?: string;
     content?: string;
   },
+  request?: Request,
 ): Promise<unknown> {
   if (!(await isCore(callerId))) {
     throw new McpForbiddenError("Only Core members can manage mentor note templates");
@@ -108,23 +114,11 @@ export async function runManageMentorNoteTemplate(
     const name = input.name!.trim();
     if (!name) throw new McpInvalidError("name must not be blank");
 
-    const willBeDefault = input.isDefault === true;
-    const created = await prisma.$transaction(async (tx) => {
-      if (willBeDefault) {
-        await tx.mentorNoteTemplate.updateMany({
-          where: { isDefault: true },
-          data: { isDefault: false },
-        });
-      }
-      return tx.mentorNoteTemplate.create({
-        data: {
-          name,
-          contentJson: {} as object,
-          isDefault: willBeDefault,
-          lastUpdatedBy: callerId,
-        },
-        select: { id: true },
-      });
+    const created = await createMentorNoteTemplate({
+      name,
+      isDefault: input.isDefault === true,
+      actorId: callerId,
+      request,
     });
     const warnings =
       input.content !== undefined && input.content !== ""
@@ -142,33 +136,18 @@ export async function runManageMentorNoteTemplate(
 
   // ── delete ───────────────────────────────────────────────────────────────────
   if (input.action === "delete") {
-    await prisma.mentorNoteTemplate.delete({ where: { id: tpl.id } });
+    await deleteMentorNoteTemplate({ id: tpl.id, actorId: callerId, request });
     return { ok: true };
   }
 
   // ── update ───────────────────────────────────────────────────────────────────
-  const data: { name?: string; isDefault?: boolean; lastUpdatedBy: string } = {
-    lastUpdatedBy: callerId,
-  };
-
+  let name: string | undefined;
   if (input.name !== undefined) {
-    const name = input.name.trim();
+    name = input.name.trim();
     if (!name) throw new McpInvalidError("name must not be blank");
-    data.name = name;
-  }
-  if (input.isDefault !== undefined) {
-    data.isDefault = input.isDefault;
   }
 
-  await prisma.$transaction(async (tx) => {
-    if (input.isDefault === true) {
-      await tx.mentorNoteTemplate.updateMany({
-        where: { isDefault: true, NOT: { id: tpl.id } },
-        data: { isDefault: false },
-      });
-    }
-    await tx.mentorNoteTemplate.update({ where: { id: tpl.id }, data });
-  });
+  await updateMentorNoteTemplate({ id: tpl.id, name, isDefault: input.isDefault, actorId: callerId, request });
   const warnings =
     input.content !== undefined && input.content !== ""
       ? await writeTemplateBody(tpl.id, input.content, callerId)
@@ -182,5 +161,6 @@ export const MANAGE_MENTOR_NOTE_TEMPLATE: McpTool = {
     runManageMentorNoteTemplate(
       ctx.user.id,
       args as Parameters<typeof runManageMentorNoteTemplate>[1],
+      ctx.request,
     ),
 };

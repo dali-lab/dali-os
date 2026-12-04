@@ -16,7 +16,7 @@ import { prisma } from "~/lib/db.server";
 import { isCore } from "~/lib/roles";
 import { canViewMentorship } from "~/mentorship/lib/visibility";
 import { startOfWeekUTC } from "~/mentorship/lib/week";
-import { archiveMentorNotePage, ensureMentorNotePage } from "~/mentorship/lib/pair-notebook.server";
+import { deleteMentorNote, openMentorNote, setMentorNoteVibe } from "~/mentorship/lib/mentor-notes.server";
 import type { McpCtx, McpTool } from "../../registry";
 import {
   McpForbiddenError,
@@ -90,6 +90,7 @@ export async function runManageMentorNote(
     id?: string;
     vibe?: Vibe | null;
   },
+  request?: Request,
 ): Promise<unknown> {
   if (!(await canViewMentorship(callerId))) {
     throw new McpForbiddenError("Only lab mentors and Core members can manage mentor notes");
@@ -108,48 +109,15 @@ export async function runManageMentorNote(
       throw new McpInvalidError("Invalid weekOf date");
     }
 
-    const existing = await prisma.mentorNote.findUnique({
-      where: {
-        mentorId_menteeId_projectId_termId_domainId_weekOf: {
-          mentorId: callerId,
-          menteeId: input.menteeId!,
-          projectId: input.projectId!,
-          termId: input.termId!,
-          domainId: input.domainId!,
-          weekOf,
-        },
-      },
-      select: { id: true },
+    return openMentorNote({
+      actorId: callerId,
+      menteeId: input.menteeId!,
+      projectId: input.projectId!,
+      termId: input.termId!,
+      domainId: input.domainId!,
+      weekOf,
+      request,
     });
-    if (existing) return { id: existing.id, created: false };
-
-    const template = await prisma.mentorNoteTemplate.findFirst({
-      where: { isDefault: true },
-      select: { contentJson: true },
-    });
-
-    const created = await prisma.mentorNote.create({
-      data: {
-        mentorId: callerId,
-        menteeId: input.menteeId!,
-        projectId: input.projectId!,
-        termId: input.termId!,
-        domainId: input.domainId!,
-        weekOf,
-      },
-      select: {
-        id: true,
-        mentorId: true,
-        menteeId: true,
-        projectId: true,
-        termId: true,
-        domainId: true,
-        weekOf: true,
-        pageId: true,
-      },
-    });
-    await ensureMentorNotePage(created, callerId, { seed: template?.contentJson });
-    return { id: created.id, created: true };
   }
 
   // ── set_vibe / delete — load and authorize ─────────────────────────────────
@@ -169,21 +137,17 @@ export async function runManageMentorNote(
     if (input.vibe !== null && input.vibe !== undefined && !VIBES.includes(input.vibe)) {
       throw new McpInvalidError(`vibe must be one of: ${VIBES.join(", ")}, or null`);
     }
-    await prisma.mentorNote.update({
-      where: { id: note.id },
-      data: { vibe: input.vibe ?? null },
-    });
+    await setMentorNoteVibe({ id: note.id, vibe: input.vibe ?? null, actorId: callerId, request });
     return { ok: true };
   }
 
   // ── delete ─────────────────────────────────────────────────────────────────
-  await prisma.mentorNote.delete({ where: { id: note.id } });
-  await archiveMentorNotePage(note.pageId);
+  await deleteMentorNote({ id: note.id, actorId: callerId, request });
   return { ok: true };
 }
 
 export const MANAGE_MENTOR_NOTE: McpTool = {
   def: MANAGE_MENTOR_NOTE_TOOL,
   run: (ctx: McpCtx, args) =>
-    runManageMentorNote(ctx.user.id, args as Parameters<typeof runManageMentorNote>[1]),
+    runManageMentorNote(ctx.user.id, args as Parameters<typeof runManageMentorNote>[1], ctx.request),
 };

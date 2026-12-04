@@ -308,7 +308,7 @@ export async function action({ request }: Route.ActionArgs) {
   ) {
     return Response.json({ error: "Bad request" }, { status: 400 });
   }
-  await setTermForm(termId, domainId, role, formId || null);
+  await setTermForm(termId, domainId, role, formId || null, auth.user.sub, request);
   return { ok: true };
 }
 

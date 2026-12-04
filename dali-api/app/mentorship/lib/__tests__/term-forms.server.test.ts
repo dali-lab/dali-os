@@ -1,10 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("~/lib/db.server", () => ({
-  prisma: {
-    mentorshipTermForm: { findMany: vi.fn(), deleteMany: vi.fn(), upsert: vi.fn() },
+const { prismaMock } = vi.hoisted(() => {
+  const prismaMock: Record<string, unknown> = {
+    mentorshipTermForm: { findMany: vi.fn(), findUnique: vi.fn(), deleteMany: vi.fn(), upsert: vi.fn() },
     formSubmission: { findMany: vi.fn() },
-  },
+  };
+  prismaMock.$transaction = (fn: (tx: unknown) => unknown) => fn(prismaMock);
+  return { prismaMock };
+});
+vi.mock("~/lib/db.server", () => ({ prisma: prismaMock }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("~/forms/lib/answer-rows.server", () => ({
   buildResponseGrid: vi.fn(async (subs: { answers: Record<string, unknown> }[]) => ({
@@ -14,6 +21,7 @@ vi.mock("~/forms/lib/answer-rows.server", () => ({
 }));
 
 import { prisma } from "~/lib/db.server";
+import { emit } from "~/lib/events/emit.server";
 import { loadTermForms, setTermForm } from "../term-forms.server";
 
 const m = prisma as any;
@@ -95,20 +103,53 @@ describe("loadTermForms", () => {
 });
 
 describe("setTermForm", () => {
-  it("links a form by upserting the term's slot for that domain and side", async () => {
-    await setTermForm("term1", "dev", "mentor", "f1");
+  const request = new Request("http://x");
+
+  it("links a form by upserting the term's slot and emits mentorship.term_form.set", async () => {
+    m.mentorshipTermForm.findUnique.mockResolvedValue(null);
+    await setTermForm("term1", "dev", "mentor", "f1", "u1", request);
     expect(m.mentorshipTermForm.upsert).toHaveBeenCalledWith({
       where: { termId_domainId_role: { termId: "term1", domainId: "dev", role: "mentor" } },
       create: { termId: "term1", domainId: "dev", role: "mentor", formId: "f1" },
       update: { formId: "f1" },
     });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prismaMock, {
+      type: "mentorship.term_form.set",
+      entityId: "term1:dev:mentor",
+      actor: { kind: "member", userId: "u1" },
+      data: { termId: "term1", domainId: "dev", role: "mentor", formId: "f1" },
+      request,
+    });
   });
 
-  it("unlinks when no form is given", async () => {
-    await setTermForm("term1", "dev", "mentee", null);
+  it("unlinks when no form is given and emits a null form", async () => {
+    m.mentorshipTermForm.findUnique.mockResolvedValue({ formId: "f1" });
+    await setTermForm("term1", "dev", "mentee", null, "u1");
     expect(m.mentorshipTermForm.deleteMany).toHaveBeenCalledWith({
       where: { termId: "term1", domainId: "dev", role: "mentee" },
     });
     expect(m.mentorshipTermForm.upsert).not.toHaveBeenCalled();
+    expect(emit).toHaveBeenCalledWith(prismaMock, expect.objectContaining({ data: expect.objectContaining({ formId: null }) }));
+  });
+
+  it("writes and emits nothing when the slot already holds that form or is already empty", async () => {
+    m.mentorshipTermForm.findUnique.mockResolvedValue({ formId: "f1" });
+    await setTermForm("term1", "dev", "mentor", "f1", "u1");
+    m.mentorshipTermForm.findUnique.mockResolvedValue(null);
+    await setTermForm("term1", "dev", "mentor", null, "u1");
+    expect(m.mentorshipTermForm.upsert).not.toHaveBeenCalled();
+    expect(m.mentorshipTermForm.deleteMany).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("emits nothing when the write throws, and uses a passed tx", async () => {
+    m.mentorshipTermForm.findUnique.mockResolvedValue(null);
+    m.mentorshipTermForm.upsert.mockRejectedValueOnce(new Error("db"));
+    await expect(setTermForm("term1", "dev", "mentor", "f1", "u1")).rejects.toThrow("db");
+    expect(emit).not.toHaveBeenCalled();
+    const tx = { mentorshipTermForm: { upsert: vi.fn() } };
+    await setTermForm("term1", "dev", "mentor", "f2", "u1", undefined, tx as never);
+    expect(tx.mentorshipTermForm.upsert).toHaveBeenCalled();
+    expect(emit).toHaveBeenCalledWith(tx, expect.objectContaining({ type: "mentorship.term_form.set" }));
   });
 });
