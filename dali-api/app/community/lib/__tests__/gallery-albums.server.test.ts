@@ -249,7 +249,7 @@ describe("loadGalleryPage fold", () => {
     reactions: [],
     _count: { comments: 0 },
   });
-  const query = { mine: false, by: null, q: "", cursor: null };
+  const query = { by: null, q: "", cursor: null };
 
   it("without fold makes no album queries and returns post tiles with their album", async () => {
     db.galleryPost.findMany.mockResolvedValue([postRow("p1", "2026-10-01T00:00:00Z", "small")]);
@@ -324,7 +324,8 @@ describe("loadGalleryPage fold", () => {
 
   it("doesn't fold a filtered view even when asked", async () => {
     db.galleryPost.findMany.mockResolvedValue([]);
-    for (const filter of [{ mine: true }, { by: "u1" }, { q: "demo" }, { album: "al1" }]) {
+    const term = { code: "24S", from: new Date("2024-03-25T00:00:00Z"), to: null };
+    for (const filter of [{ by: "u1" }, { term }, { q: "demo" }, { album: "al1" }]) {
       await loadGalleryPage(member, { ...query, ...filter }, { fold: true });
     }
     expect(db.galleryPost.groupBy).not.toHaveBeenCalled();
@@ -448,7 +449,7 @@ describe("tile fields", () => {
     reactions: [],
     _count: { comments: 0 },
   });
-  const query = { mine: false, by: null, q: "", cursor: null };
+  const query = { by: null, q: "", cursor: null };
 
   it("presigns the display copy only for an album page", async () => {
     db.galleryPost.findMany.mockResolvedValue([row("x")]);

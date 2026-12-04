@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const viewer = { id: "me", core: false, name: "Maya" };
+const spring = vi.hoisted(() => ({ code: "24S", from: new Date("2024-03-25T00:00:00Z"), to: new Date("2024-06-20T00:00:00Z") }));
 const gallery = vi.hoisted(() => ({
   requireGalleryViewer: vi.fn(),
   loadGalleryPage: vi.fn(),
@@ -8,13 +9,20 @@ const gallery = vi.hoisted(() => ({
   searchGalleryPeople: vi.fn(async () => []),
   loadGalleryPerson: vi.fn(async () => null),
   galleryAction: vi.fn(),
-  parseFeedQuery: (url: URL) => ({
-    mine: url.searchParams.get("show") === "mine",
-    by: url.searchParams.get("by") || null,
-    q: url.searchParams.get("q") ?? "",
-    cursor: url.searchParams.get("cursor") || null,
-    album: url.searchParams.get("album") || null,
-  }),
+  parseFeedQuery: async (url: URL) => {
+    const code = url.searchParams.get("term");
+    const term = code === "24S" ? spring : null;
+    return {
+      by: url.searchParams.get("by") || null,
+      term,
+      q: url.searchParams.get("q") ?? "",
+      cursor: url.searchParams.get("cursor") || null,
+      album: url.searchParams.get("album") || null,
+      badTerm: Boolean(code) && !term,
+    };
+  },
+  galleryTermWindow: vi.fn(),
+  loadGalleryFilters: vi.fn(),
 }));
 const albums = vi.hoisted(() => ({
   loadAlbumHeader: vi.fn(),
@@ -57,8 +65,8 @@ describe("gallery loader", () => {
     expect(albums.loadYearAgo).toHaveBeenCalledWith(viewer);
   });
 
-  it("neither folds nor shows the strip for Mine, a person or a search", async () => {
-    for (const url of ["?show=mine", "?by=u1", "?q=demo"]) {
+  it("neither folds nor shows the strip for a person, a term or a search", async () => {
+    for (const url of ["?by=me", "?by=u1", "?term=24S", "?q=demo"]) {
       gallery.loadGalleryPage.mockClear();
       albums.loadYearAgo.mockClear();
       await call(`/community/gallery${url}`);
@@ -81,14 +89,31 @@ describe("gallery loader", () => {
     expect(gallery.loadGalleryPage).not.toHaveBeenCalled();
   });
 
-  it("shows an album unfolded, combines it with search and ignores Mine and person filters", async () => {
+  it("filters to a term and hands the page its code", async () => {
+    const out = (await call("/community/gallery?by=u1&term=24S")) as { query: { term: unknown; by: unknown } };
+    expect(gallery.loadGalleryPage).toHaveBeenCalledWith(
+      viewer,
+      expect.objectContaining({ by: "u1", term: spring }),
+      { fold: false },
+    );
+    expect(out.query).toMatchObject({ by: "u1", term: "24S" });
+  });
+
+  it("drops a term that names no term, keeping the other filters", async () => {
+    const thrown = await call("/community/gallery?by=u1&term=99W&q=cake").catch((r) => r);
+    expect((thrown as Response).status).toBe(302);
+    expect((thrown as Response).headers.get("Location")).toBe("/community/gallery?by=u1&q=cake");
+    expect(gallery.loadGalleryPage).not.toHaveBeenCalled();
+  });
+
+  it("shows an album unfolded, combines it with search and ignores person and term filters", async () => {
     const header = { id: "al1", title: "Technigala 26F", count: 117 };
     albums.loadAlbumHeader.mockResolvedValue(header);
-    const out = (await call("/community/gallery?album=al1&show=mine&by=u1&q=cake")) as { album: unknown; query: unknown };
+    const out = (await call("/community/gallery?album=al1&term=24S&by=u1&q=cake")) as { album: unknown; query: unknown };
     expect(out.album).toEqual(header);
     expect(gallery.loadGalleryPage).toHaveBeenCalledWith(
       viewer,
-      { mine: false, by: null, q: "cake", cursor: null, album: "al1" },
+      { by: null, term: null, q: "cake", cursor: null, album: "al1" },
       { fold: false },
     );
     expect(albums.loadYearAgo).not.toHaveBeenCalled();

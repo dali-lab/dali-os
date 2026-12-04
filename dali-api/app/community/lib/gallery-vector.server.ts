@@ -5,10 +5,12 @@ import { GALLERY_VECTOR_CANDIDATES, type SimilarCandidate } from "./gallery";
 
 // $queryRawUnsafe with numbered placeholders: the string holds only fragments
 // written here, and every value travels as a parameter.
-function visibility(viewer: GalleryViewer, params: unknown[], alias = "p") {
+export function visibility(viewer: GalleryViewer, params: unknown[], alias = "p") {
   if (viewer.core) return "";
   params.push(viewer.id);
-  return ` AND (${alias}."hiddenAt" IS NULL OR ${alias}."authorId" = $${params.length})`;
+  const me = `$${params.length}`;
+  return ` AND (${alias}."hiddenAt" IS NULL OR ${alias}."authorId" = ${me})` +
+    ` AND NOT EXISTS (SELECT 1 FROM "GalleryReport" r WHERE r."postId" = ${alias}."id" AND r."reporterId" = ${me})`;
 }
 
 const parseVector = (text: string) => text.slice(1, -1).split(",").map(Number);
@@ -46,7 +48,11 @@ export async function nearestToPost(
   return rows.length === 0 ? null : rows.map(toCandidate);
 }
 
-export type VectorScope = { mine: boolean; by: string | null; album: string | null };
+export type VectorScope = {
+  by: string | null;
+  album: string | null;
+  term: { from: Date; to: Date | null } | null;
+};
 
 /** The posts nearest a text query's vector, narrowed the way the feed's filters narrow. */
 export async function nearestToQuery(
@@ -58,10 +64,6 @@ export async function nearestToQuery(
   const params: unknown[] = [vectorLiteral(queryVector), model];
   let where = `p."embedding" IS NOT NULL AND p."embeddingModel" = $2`;
   where += visibility(viewer, params);
-  if (scope.mine) {
-    params.push(viewer.id);
-    where += ` AND p."authorId" = $${params.length}`;
-  }
   if (scope.by) {
     params.push(scope.by);
     where += ` AND p."authorId" = $${params.length}`;
@@ -69,6 +71,14 @@ export async function nearestToQuery(
   if (scope.album) {
     params.push(scope.album);
     where += ` AND p."albumId" = $${params.length}`;
+  }
+  if (scope.term) {
+    params.push(scope.term.from);
+    where += ` AND p."feedAt" >= $${params.length}`;
+    if (scope.term.to) {
+      params.push(scope.term.to);
+      where += ` AND p."feedAt" < $${params.length}`;
+    }
   }
   const rows = await prisma.$queryRawUnsafe<{ id: string; sim: number }[]>(
     `SELECT p."id", 1 - (p."embedding" <=> $1::vector) AS sim
