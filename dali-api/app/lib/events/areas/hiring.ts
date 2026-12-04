@@ -371,4 +371,28 @@ export const HIRING_EVENTS = {
     visibility: "hiring-cycle-admin",
     audit: { action: "interviewer.remove" },
   },
+  "hiring.cycle.interview_config.updated": {
+    label: "Interview rounds configured",
+    area: "hiring",
+    entity: "InterviewConfig",
+    data: cycle.extend({ interviewRoundId: z.string(), created: z.boolean() }),
+    visibility: "hiring-cycle-staff",
+    audit: { action: "interview.config" },
+  },
+  "hiring.rubric.created": {
+    label: "Rubric created",
+    area: "hiring",
+    entity: "Rubric",
+    data: z.object({ folderPageId: z.string() }),
+    visibility: "hiring-core",
+    audit: { action: "rubric.create" },
+  },
+  "hiring.rubric.version_created": {
+    label: "Rubric version created",
+    area: "hiring",
+    entity: "RubricVersion",
+    data: z.object({ rubricId: z.string(), versionNumber: z.number().int() }),
+    visibility: "hiring-core",
+    audit: { action: "rubric.version.create" },
+  },
 } as const satisfies Record<string, EventDef>;
