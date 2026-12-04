@@ -8,7 +8,7 @@ import { IconButton } from "~/components/ui/IconButton";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import type { GalleryTileData } from "~/community/lib/gallery.server";
-import { GALLERY_REPORTS_TO_HIDE } from "~/community/lib/gallery";
+import { GALLERY_REPORTS_TO_HIDE, galleryDownloadHref } from "~/community/lib/gallery";
 import { AlbumCombobox, type AlbumSelection } from "./AlbumCombobox";
 
 type MenuPost = Pick<GalleryTileData, "id" | "mine" | "hidden" | "canModerate"> &
@@ -21,7 +21,7 @@ export function GalleryPostMenu({
   similar = false,
 }: {
   post: MenuPost;
-  /** On the post page, deleting goes back to the feed. */
+  /** On the post page, deleting or reporting goes back to the feed. */
   leaveOnDelete?: boolean;
   /** On tiles, a way to the post page's similar photos. */
   similar?: boolean;
@@ -55,12 +55,15 @@ export function GalleryPostMenu({
   async function report() {
     const reason = await dialog.prompt({
       title: "Report this post?",
-      description: `Core will take a look. After ${GALLERY_REPORTS_TO_HIDE} reports it's hidden until Core reviews it.`,
+      description: post.canModerate
+        ? `Core will take a look. After ${GALLERY_REPORTS_TO_HIDE} reports it's hidden until Core reviews it.`
+        : `It stops showing for you right away, and Core will take a look. After ${GALLERY_REPORTS_TO_HIDE} reports it's hidden for everyone until Core reviews it.`,
       label: "What's wrong with it? (optional)",
       confirmLabel: "Report",
       tone: "destructive",
     });
     if (reason === null) return;
+    leaving.current = leaveOnDelete && !post.canModerate;
     submit({ intent: "report", reason });
     toast.success("Reported. Thanks for letting us know.");
   }
@@ -92,7 +95,7 @@ export function GalleryPostMenu({
       <Menu.Item onSelect={copyLink}>Copy link</Menu.Item>
       {/* A document navigation, not a client one: the route redirects to a
           link S3 serves as an attachment, so the browser saves the file. */}
-      <Menu.Item onSelect={() => window.location.assign(`${href}/download`)}>Download</Menu.Item>
+      <Menu.Item onSelect={() => window.location.assign(galleryDownloadHref(post.id))}>Download</Menu.Item>
       {post.mine && <Menu.Item onSelect={() => setMoving(true)}>Move to album</Menu.Item>}
       {post.canRemoveFromAlbum && post.albumId && (
         <Menu.Item onSelect={() => submit({ intent: "move-to-album" })}>Remove from album</Menu.Item>

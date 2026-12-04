@@ -6,7 +6,9 @@ import { createRoot, type Root } from "react-dom/client";
 const navigate = vi.fn();
 vi.mock("react-router", () => ({ useNavigate: () => navigate }));
 vi.mock("~/components/ui/Avatar", () => ({ Avatar: () => null }));
-vi.mock("../GallerySearch", () => ({ GallerySearch: () => null }));
+const search = vi.hoisted(() => vi.fn((_props: { filters: unknown }) => null));
+vi.mock("../GallerySearch", () => ({ GallerySearch: search }));
+vi.mock("../GalleryFilterMenu", () => ({ GalleryFilterMenu: () => null }));
 
 import { GalleryNavRow, GalleryPostButton } from "../GalleryNavRow";
 import type { GalleryPerson } from "~/community/lib/gallery.server";
@@ -65,14 +67,39 @@ describe("GalleryNavRow", () => {
     expect(navigate).toHaveBeenCalledWith("/community/gallery?q=lab");
   });
 
-  it("switches to Mine and back to All", () => {
+  it("has no Mine segment", () => {
     act(() => root.render(<GalleryNavRow onPost={() => {}} />));
-    act(() => button("Mine")!.click());
-    expect(navigate).toHaveBeenLastCalledWith("/community/gallery?show=mine");
+    const radios = [...container.querySelectorAll("[role=radio]")].map((r) => r.textContent);
+    expect(radios).toEqual(["All", "Albums"]);
+  });
 
-    act(() => root.render(<GalleryNavRow mine onPost={() => {}} />));
-    act(() => button("All")!.click());
-    expect(navigate).toHaveBeenLastCalledWith("/community/gallery");
+  it("labels your own person pill You", () => {
+    act(() => root.render(<GalleryNavRow person={ada} userId="u1" onPost={() => {}} />));
+    expect(container.textContent).toContain("You");
+    expect(container.textContent).not.toContain("Ada");
+    expect(button("Stop showing only your posts")).toBeDefined();
+  });
+
+  it("shows a term pill that clears back to the person and search", () => {
+    act(() =>
+      root.render(
+        <GalleryNavRow person={ada} term="24S" results={{ q: "lab", people: [], posts: [] }} onPost={() => {}} />,
+      ),
+    );
+    expect(container.textContent).toContain("24S");
+    act(() => button("Stop showing only 24S")!.click());
+    expect(navigate).toHaveBeenLastCalledWith("/community/gallery?by=u1&q=lab");
+  });
+
+  it("keeps the term when the person pill is cleared", () => {
+    act(() => root.render(<GalleryNavRow person={ada} term="24S" onPost={() => {}} />));
+    act(() => button("Stop showing only Ada's posts")!.click());
+    expect(navigate).toHaveBeenLastCalledWith("/community/gallery?term=24S");
+  });
+
+  it("hands search the person and term to keep", () => {
+    act(() => root.render(<GalleryNavRow person={ada} term="24S" onPost={() => {}} />));
+    expect(search.mock.lastCall![0].filters).toEqual({ by: "u1", term: "24S" });
   });
 });
 

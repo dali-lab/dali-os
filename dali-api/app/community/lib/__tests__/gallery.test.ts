@@ -9,7 +9,9 @@ import {
   galleryByline,
   galleryColumnCount,
   galleryDownloadName,
+  galleryDownloadHref,
   galleryFeedHref,
+  parseTermCode,
   galleryKeyPrefix,
   isGalleryImageKey,
   layoutMasonry,
@@ -190,19 +192,34 @@ describe("galleryFeedHref", () => {
     expect(galleryFeedHref({})).toBe("/community/gallery");
   });
 
-  it("filters to a person, which replaces Mine", () => {
+  it("filters to a person, a term, or both", () => {
     expect(galleryFeedHref({ by: "u7" })).toBe("/community/gallery?by=u7");
-    expect(galleryFeedHref({ by: "u7", mine: true })).toBe("/community/gallery?by=u7");
+    expect(galleryFeedHref({ term: "24S" })).toBe("/community/gallery?term=24S");
+    expect(galleryFeedHref({ by: "u7", term: "24S" })).toBe("/community/gallery?by=u7&term=24S");
   });
 
-  it("keeps Mine alongside a trimmed search", () => {
-    expect(galleryFeedHref({ mine: true, q: "  demo day " })).toBe(
-      "/community/gallery?show=mine&q=demo+day",
+  it("keeps the filters alongside a trimmed search", () => {
+    expect(galleryFeedHref({ by: "u7", term: "24S", q: "  demo day " })).toBe(
+      "/community/gallery?by=u7&term=24S&q=demo+day",
     );
   });
 
   it("drops a blank search", () => {
     expect(galleryFeedHref({ q: "   " })).toBe("/community/gallery");
+  });
+});
+
+describe("parseTermCode", () => {
+  it("reads a term code in either case and rejects anything else", () => {
+    expect(parseTermCode("24s")).toBe("24S");
+    expect(parseTermCode(" 26F ")).toBe("26F");
+    for (const bad of [null, "", "24Q", "2024S", "spring"]) expect(parseTermCode(bad)).toBeNull();
+  });
+});
+
+describe("galleryDownloadHref", () => {
+  it("points at the post's download route", () => {
+    expect(galleryDownloadHref("p1")).toBe("/community/gallery/p1/download");
   });
 });
 

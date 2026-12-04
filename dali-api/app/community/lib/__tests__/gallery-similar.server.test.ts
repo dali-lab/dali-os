@@ -222,7 +222,6 @@ describe("loadSimilarPosts", () => {
 
 describe("search with embeddings", () => {
   const query = (over: Partial<Parameters<typeof loadGalleryPage>[1]> = {}) => ({
-    mine: false,
     by: null,
     q: "group photo",
     cursor: null,
@@ -280,15 +279,22 @@ describe("search with embeddings", () => {
     expect(fetched.where.AND).toContainEqual(visibleTo(member));
   });
 
-  it("scopes photo matches to the album, and applies mine and by to both searches", async () => {
+  it("scopes photo matches to the album, and applies the person and term to both searches", async () => {
     textMatches([]);
-    await loadGalleryPage(member, query({ album: "gala", by: "ada", mine: true }));
+    const from = new Date("2024-03-25T00:00:00Z");
+    const to = new Date("2024-06-20T00:00:00Z");
+    await loadGalleryPage(member, query({ album: "gala", by: "ada", term: { code: "24S", from, to } }));
     const [sql, ...params] = db.$queryRawUnsafe.mock.calls[0];
     expect(sql).toContain(`p."albumId" = $`);
     expect(sql).toContain(`p."authorId" = $`);
-    expect(params).toEqual(expect.arrayContaining(["gala", "ada", "me"]));
+    expect(sql).toContain(`p."feedAt" >= $`);
+    expect(sql).toContain(`p."feedAt" < $`);
+    expect(sql).toContain(`NOT EXISTS (SELECT 1 FROM "GalleryReport"`);
+    expect(params).toEqual(expect.arrayContaining(["gala", "ada", "me", from, to]));
     const textWhere = db.galleryPost.findMany.mock.calls[0][0].where.AND;
-    expect(textWhere).toEqual(expect.arrayContaining([{ albumId: "gala" }, { authorId: "ada" }, { authorId: "me" }]));
+    expect(textWhere).toEqual(
+      expect.arrayContaining([{ albumId: "gala" }, { authorId: "ada" }, { feedAt: { gte: from, lt: to } }]),
+    );
   });
 
   it("uses name and caption results only when the text embed is slow or fails", async () => {

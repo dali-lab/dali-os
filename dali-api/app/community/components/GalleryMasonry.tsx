@@ -14,6 +14,7 @@ import {
   galleryFeedHref,
   layoutMasonry,
 } from "~/community/lib/gallery";
+import { GalleryImageMenu } from "./GalleryImageMenu";
 import { GalleryPostMenu } from "./GalleryPostMenu";
 import { AlbumFeedTile } from "./GalleryAlbumTile";
 
@@ -90,23 +91,25 @@ function GalleryTile({
   return (
     <article className="group/tile flex animate-gallery-tile flex-col gap-2">
       <div className="relative">
-        <Link
-          to={href}
-          className={cn(
-            "block overflow-hidden rounded-os-item focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent",
-            post.hidden && "opacity-50",
-          )}
-          style={{ aspectRatio: `${post.width} / ${post.height}`, backgroundColor: post.color }}
-        >
-          <img
-            src={post.imageUrl}
-            alt={post.caption ?? `Photo by ${post.author.name}`}
-            loading={firstRow ? "eager" : "lazy"}
-            fetchPriority={firstRow ? "high" : "auto"}
-            decoding="async"
-            className="h-full w-full object-cover transition-transform duration-300 group-hover/tile:scale-[1.02]"
-          />
-        </Link>
+        <GalleryImageMenu postId={post.id}>
+          <Link
+            to={href}
+            className={cn(
+              "block overflow-hidden rounded-os-item focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent",
+              post.hidden && "opacity-50",
+            )}
+            style={{ aspectRatio: `${post.width} / ${post.height}`, backgroundColor: post.color }}
+          >
+            <img
+              src={post.imageUrl}
+              alt={post.caption ?? `Photo by ${post.author.name}`}
+              loading={firstRow ? "eager" : "lazy"}
+              fetchPriority={firstRow ? "high" : "auto"}
+              decoding="async"
+              className="h-full w-full object-cover transition-transform duration-300 group-hover/tile:scale-[1.02]"
+            />
+          </Link>
+        </GalleryImageMenu>
         {post.hidden && (
           <span className="pointer-events-none absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-os-bg/90 px-2 py-0.5 text-xs font-semibold text-foreground">
             <EyeOff className="h-3.5 w-3.5" aria-hidden />
