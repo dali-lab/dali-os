@@ -7,7 +7,6 @@ vi.mock("~/lib/db.server", () => ({
   },
 }));
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn() }));
-vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("~/lib/activities.server", () => ({
   createActivity: vi.fn(),
   updateActivity: vi.fn(),
@@ -18,7 +17,6 @@ vi.mock("~/lib/activities", () => ({ isActivityKind: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { isCore } from "~/lib/roles";
-import { logAuditEvent } from "~/lib/audit";
 import {
   createActivity,
   updateActivity,
@@ -90,8 +88,9 @@ describe("manage_activity", () => {
   });
 
   describe("action: create", () => {
-    it("creates an activity and logs audit event", async () => {
-      const out = await runManageActivity(makeCtx(), {
+    it("creates an activity through the owner with the request", async () => {
+      const ctx = makeCtx();
+      const out = await runManageActivity(ctx, {
         action: "create",
         name: "Spring Hunt",
         kind: "scavenger_hunt",
@@ -103,9 +102,7 @@ describe("manage_activity", () => {
       expect(createActivity).toHaveBeenCalledWith(
         expect.objectContaining({ name: "Spring Hunt", kind: "scavenger_hunt" }),
         "u-core",
-      );
-      expect(logAuditEvent).toHaveBeenCalledWith(
-        expect.objectContaining({ action: "activities.create", targetId: "act-new" }),
+        ctx.request,
       );
     });
 
@@ -126,8 +123,9 @@ describe("manage_activity", () => {
   });
 
   describe("action: update", () => {
-    it("updates an activity and logs audit event", async () => {
-      const out = await runManageActivity(makeCtx(), {
+    it("updates an activity through the owner with the request", async () => {
+      const ctx = makeCtx();
+      const out = await runManageActivity(ctx, {
         action: "update",
         activityId: "act-1",
         name: "Renamed Hunt",
@@ -136,9 +134,8 @@ describe("manage_activity", () => {
       expect(updateActivity).toHaveBeenCalledWith(
         "act-1",
         expect.objectContaining({ name: "Renamed Hunt" }),
-      );
-      expect(logAuditEvent).toHaveBeenCalledWith(
-        expect.objectContaining({ action: "activities.update", targetId: "act-1" }),
+        "u-core",
+        ctx.request,
       );
     });
 
@@ -157,17 +154,15 @@ describe("manage_activity", () => {
   });
 
   describe("action: set_status", () => {
-    it("transitions status and logs audit event", async () => {
-      const out = await runManageActivity(makeCtx(), {
+    it("transitions status through the owner with the request", async () => {
+      const ctx = makeCtx();
+      const out = await runManageActivity(ctx, {
         action: "set_status",
         activityId: "act-1",
         status: "Published",
       });
       expect(out).toEqual({ ok: true });
-      expect(setActivityStatus).toHaveBeenCalledWith("act-1", "Published");
-      expect(logAuditEvent).toHaveBeenCalledWith(
-        expect.objectContaining({ action: "activities.status", metadata: { status: "Published" } }),
-      );
+      expect(setActivityStatus).toHaveBeenCalledWith("act-1", "Published", "u-core", ctx.request);
     });
 
     it("throws McpInvalidError for invalid status", async () => {
@@ -194,15 +189,13 @@ describe("manage_activity", () => {
 
   describe("action: delete", () => {
     it("deletes a Draft activity with no events", async () => {
-      const out = await runManageActivity(makeCtx(), {
+      const ctx = makeCtx();
+      const out = await runManageActivity(ctx, {
         action: "delete",
         activityId: "act-1",
       });
       expect(out).toEqual({ ok: true });
-      expect(deleteActivity).toHaveBeenCalledWith("act-1");
-      expect(logAuditEvent).toHaveBeenCalledWith(
-        expect.objectContaining({ action: "activities.delete", targetId: "act-1" }),
-      );
+      expect(deleteActivity).toHaveBeenCalledWith("act-1", "u-core", ctx.request);
     });
 
     it("throws McpInvalidError when activity has events", async () => {
