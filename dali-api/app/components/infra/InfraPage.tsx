@@ -182,8 +182,8 @@ export function InfraPage({
               <p className="mt-1 text-os-grey">{data.ownLine}</p>
             </section>
           )}
-          {view.groups.length > 0 ? (
-            <InfraInventory groups={view.groups} flyStale={view.flyStaleSince !== null} />
+          {(view.fly?.rows.length ?? 0) > 0 || view.databases.length > 0 ? (
+            <InfraInventory fly={view.fly} databases={view.databases} flyStale={view.flyStaleSince !== null} />
           ) : (
             <div className="rounded-os-card bg-os-card p-6 text-sm text-os-grey">
               {view.checkedAt ? "Nothing is linked yet. Use the gear to pick apps and databases." : "The first check hasn't run yet. It runs about once an hour."}

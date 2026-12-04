@@ -49,7 +49,7 @@ const mount = (data: ReturnType<typeof pageData>, setup: PageSetup | null = null
   ]);
 
 describe("InfraPage for Core", () => {
-  it("shows the status, team access, the inventory by environment and usage", async () => {
+  it("shows the status, team access, the Fly apps, each database and usage", async () => {
     await mount(pageData(trailsFleet(), { core: true }));
     const t = text();
     expect(t).toContain("Infrastructure");
@@ -58,7 +58,7 @@ describe("InfraPage for Core", () => {
     expect(t).toContain("Team access");
     expect(t).toContain("Added from staffing");
     expect(t).toContain("Lynn Conway isn't in the Fly org");
-    for (const label of ["Production", "Staging", "trails-api-prod", "Fly app · 1 of 2 machines running", "Neon branch · Trails database", "Memory peaked at 96% on Nov 28"]) {
+    for (const label of ["Apps on Fly", "Databases on Neon", "trails-api-prod", "Fly app · 1 of 2 machines running", "Trails database", "Default", "Memory peaked at 96% on Nov 28"]) {
       expect(t).toContain(label);
     }
     expect(t).toContain("$3.08");
