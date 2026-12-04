@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { logError, prismaMock, listCreds, getCreds, neonMock, flyMock, flagOn, syncAccess } = vi.hoisted(() => ({
+const { logError, prismaMock, listCreds, getCreds, neonMock, flyMock, flagOn, syncAccess, appEnv } = vi.hoisted(() => ({
   flagOn: vi.fn(),
   syncAccess: vi.fn(),
+  appEnv: vi.fn(),
   logError: vi.fn(),
   prismaMock: {
     infraSnapshot: { create: vi.fn(), deleteMany: vi.fn(), findMany: vi.fn() },
@@ -32,6 +33,7 @@ vi.mock("~/lib/log.server", () => ({ logError }));
 vi.mock("~/lib/infra/fly.server", () => flyMock);
 vi.mock("~/lib/feature-flags.server", () => ({ isFeatureSwitchedOn: flagOn }));
 vi.mock("~/lib/infra/neon-access.server", () => ({ syncProjectNeonAccess: syncAccess }));
+vi.mock("~/lib/app-env", async (importOriginal) => ({ ...(await importOriginal<object>()), getAppEnv: appEnv }));
 vi.mock("~/lib/infra/neon.server", () => neonMock);
 const { vwMock } = vi.hoisted(() => ({ vwMock: { getVaultInventory: vi.fn(), vaultwardenConfigured: vi.fn() } }));
 vi.mock("~/lib/infra/vaultwarden.server", () => vwMock);
@@ -87,6 +89,7 @@ beforeEach(() => {
   prismaMock.infraSnapshot.create.mockImplementation(async () => ({ id: "snap" }));
   flagOn.mockResolvedValue(false);
   syncAccess.mockResolvedValue({ invited: 0, granted: 0, revoked: 0, failed: 0, payload: { grants: {} } });
+  appEnv.mockReturnValue("prod");
   neonMock.neonConfigured.mockReturnValue(true);
   neonMock.getNeonInventory.mockImplementation(async (orgId: string) => inventory(orgId));
   neonMock.getConsumption.mockImplementation(async (opts: Opts) => consumption(opts));
@@ -528,6 +531,12 @@ describe("runInfraSnapshot Neon access sync", () => {
 
   it("stays off while the infrastructure flag is off", async () => {
     flagOn.mockResolvedValue(false);
+    await runInfraSnapshot(ctx);
+    expect(syncAccess).not.toHaveBeenCalled();
+  });
+
+  it.each(["staging", "dev"])("stays off on %s, which restores prod's data and shares its key", async (env) => {
+    appEnv.mockReturnValue(env);
     await runInfraSnapshot(ctx);
     expect(syncAccess).not.toHaveBeenCalled();
   });

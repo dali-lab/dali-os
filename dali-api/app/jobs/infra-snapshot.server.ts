@@ -33,6 +33,7 @@ import {
 } from "~/lib/infra/neon.server";
 import { monthStart } from "~/lib/infra/neon-cost";
 import { isFeatureSwitchedOn } from "~/lib/feature-flags.server";
+import { getAppEnv } from "~/lib/app-env";
 import { syncProjectNeonAccess, type NeonOrgCache } from "~/lib/infra/neon-access.server";
 import { branchScopeId, projectFlyApps, SCOPE } from "~/lib/infra/infra-scope";
 import type { FlyErrorPayload, FlyInventory, NeonAccessPayload, NeonInventory } from "~/lib/infra/types";
@@ -250,7 +251,7 @@ export async function runInfraSnapshot(ctx: JobContext): Promise<JobResult> {
  */
 export async function syncNeonAccessBatch(projects: InfraProjectCreds[], ctx: JobContext): Promise<string> {
   const limit = Math.max(0, Math.floor(ctx.settings.neonAccessPerRun ?? 5));
-  if (limit === 0 || !neonConfigured() || !(await isFeatureSwitchedOn("infra-dashboard"))) return "off";
+  if (limit === 0 || getAppEnv() !== "prod" || !neonConfigured() || !(await isFeatureSwitchedOn("infra-dashboard"))) return "off";
   const eligible = projects.filter((p) => p.neonOrgId && p.neonProjectIds.length > 0);
   if (eligible.length === 0) return "none";
   const last = await prisma.infraSnapshot.findMany({
