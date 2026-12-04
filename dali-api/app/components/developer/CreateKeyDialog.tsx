@@ -9,6 +9,7 @@ import { cn } from "~/lib/cn";
 import { useOsChrome } from "~/components/os-chrome";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { shortDate } from "./format";
+import { defaultExpiryChoice } from "~/lib/api-key-expiry-choices";
 import type { DeveloperActionResult } from "~/lib/developer-intents.server";
 
 type Result = Partial<DeveloperActionResult> & { error?: string };
@@ -18,6 +19,7 @@ export function CreateKeyDialog({
   termEndsAt,
   canWrite,
   writeHint,
+  serviceAccountPolicy,
   onClose,
   onCreated,
 }: {
@@ -25,6 +27,7 @@ export function CreateKeyDialog({
   termEndsAt: string | null;
   canWrite: boolean;
   writeHint?: string;
+  serviceAccountPolicy?: string;
   onClose: () => void;
   onCreated: (raw: string) => void;
 }) {
@@ -41,11 +44,15 @@ export function CreateKeyDialog({
     if (created) onCreated(created.raw);
   }, [created, onCreated]);
 
+  const isService = serviceAccountPolicy !== undefined;
   const expiryOptions = [
     { value: "30d", label: "30 days" },
     { value: "90d", label: "90 days" },
     ...(termEndsAt ? [{ value: "term", label: `End of term (${shortDate(termEndsAt, timeZone)})` }] : []),
+    ...(isService ? [{ value: "1y", label: "1 year" }, { value: "never", label: "Never expires" }] : []),
   ];
+  const preferred = defaultExpiryChoice(serviceAccountPolicy);
+  const defaultExpiry = expiryOptions.some((o) => o.value === preferred) ? preferred : "90d";
 
   const choice = (value: "read" | "write", label: string, description: string, disabled = false) => (
     <div
@@ -93,9 +100,11 @@ export function CreateKeyDialog({
         </fieldset>
         <div className={chrome.fieldLabel}>
           <span id={`${titleId}-expires`}>Expires</span>
-          <Select name="expiry" defaultValue="90d" options={expiryOptions} ariaLabel="Expires" buttonClassName={chrome.formTrigger} />
+          <Select name="expiry" defaultValue={defaultExpiry} options={expiryOptions} ariaLabel="Expires" buttonClassName={chrome.formTrigger} />
           <span className="text-xs font-normal text-os-muted">
-            You get a reminder a week before. Keys never reach mail, signatures or expenses.
+            {isService
+              ? "The responsible member gets a reminder a week before a key expires."
+              : "You get a reminder a week before. Keys never reach mail, signatures or expenses."}
           </span>
         </div>
         {error && (

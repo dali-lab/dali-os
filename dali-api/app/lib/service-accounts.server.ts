@@ -200,7 +200,7 @@ export async function listServiceAccounts(viewerUserId: string, now = new Date()
     include: {
       project: { select: { name: true } },
       _count: { select: { webhookSubscriptions: true } },
-      apiKeys: { where: { revokedAt: null, expiresAt: { gt: now } }, select: { id: true } },
+      apiKeys: { where: { revokedAt: null, OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] }, select: { id: true } },
     },
   });
   const people = await prisma.user.findMany({

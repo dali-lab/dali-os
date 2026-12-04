@@ -50,8 +50,15 @@ const key = (over: Partial<KeyRowDTO>): KeyRowDTO => ({
   ...over,
 });
 
-const keysSection = (keys: KeyRowDTO[], limit = 10) =>
-  createElement(ApiKeysSection, { keys, action: "/settings/developer", termEndsAt: "2027-03-14T12:00:00Z", description: "About keys.", limit });
+const keysSection = (keys: KeyRowDTO[], limit = 10, serviceAccountPolicy?: string) =>
+  createElement(ApiKeysSection, {
+    keys,
+    action: "/settings/developer",
+    termEndsAt: "2027-03-14T12:00:00Z",
+    description: "About keys.",
+    limit,
+    serviceAccountPolicy,
+  });
 
 const click = async (el: Element | null | undefined) => {
   await act(async () => {
@@ -84,6 +91,26 @@ describe("ApiKeysSection", () => {
     expect(text).toContain("Expires in 3 days");
     expect(text).toContain("Expired Jan 2");
     expect(Array.from(container.querySelectorAll("button")).filter((b) => b.textContent === "Revoke")).toHaveLength(1);
+  });
+
+  it("says Never expires on a key with no expiry", async () => {
+    await mount(keysSection([key({ expiresAt: null })]));
+    expect(container.textContent).toContain("Never expires");
+    expect(container.textContent).not.toContain("Expires ");
+  });
+
+  it.each([
+    ["member_read", "term"],
+    ["project", "term"],
+    ["public_site", "never"],
+  ])("offers 1 year and Never expires for a %s account, defaulting to %s", async (policy, preferred) => {
+    await mount(keysSection([], 10, policy));
+    await click(buttonByText("Create key"));
+    const dialog = document.querySelector('[role="dialog"]')!;
+    const options = Array.from(dialog.querySelectorAll('select[name="expiry"] option')).map((o) => o.textContent).filter(Boolean);
+    expect(options).toEqual(["30 days", "90 days", "End of term (Mar 14)", "1 year", "Never expires"]);
+    expect((dialog.querySelector('select[name="expiry"]') as HTMLSelectElement).value).toBe(preferred);
+    expect(dialog.textContent).toContain("The responsible member gets a reminder a week before a key expires.");
   });
 
   it("disables Create key at the limit and says why", async () => {

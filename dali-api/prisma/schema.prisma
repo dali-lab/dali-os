@@ -8996,7 +8996,7 @@ model ApiKey {
   serviceAccountId String?
   createdById      String
   createdAt        DateTime  @default(now())
-  expiresAt        DateTime
+  expiresAt        DateTime?
   lastUsedAt       DateTime?
   lastUsedIp       String?
   revokedAt        DateTime?

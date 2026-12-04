@@ -5,8 +5,10 @@ import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from "~
 import { currentTerm, isAdmin, isLabMemberOrAlum } from "~/lib/roles";
 
 export const MAX_KEYS_PER_OWNER = 10;
-export const KEY_EXPIRY_CHOICES = ["30d", "90d", "term"] as const;
-export type KeyExpiryChoice = (typeof KEY_EXPIRY_CHOICES)[number];
+import { PERSONAL_EXPIRY_CHOICES, SERVICE_EXPIRY_CHOICES, type KeyExpiryChoice } from "~/lib/api-key-expiry-choices";
+
+export { PERSONAL_EXPIRY_CHOICES, SERVICE_EXPIRY_CHOICES, type KeyExpiryChoice };
+export const KEY_EXPIRY_CHOICES = SERVICE_EXPIRY_CHOICES;
 export type KeyAccess = "read" | "write";
 export type KeyOwner = { kind: "user"; userId: string } | { kind: "serviceAccount"; serviceAccountId: string };
 
@@ -35,7 +37,9 @@ export function generateApiKey(kind: "personal" | "service"): { raw: string; pre
   return { raw, prefix: raw.slice(0, DISPLAY_PREFIX_LENGTH), hash: hashApiKey(raw) };
 }
 
-export async function resolveExpiry(choice: KeyExpiryChoice, now = new Date()): Promise<Date> {
+export async function resolveExpiry(choice: KeyExpiryChoice, now = new Date()): Promise<Date | null> {
+  if (choice === "never") return null;
+  if (choice === "1y") return new Date(now.getTime() + 365 * DAY_MS);
   if (choice === "30d") return new Date(now.getTime() + 30 * DAY_MS);
   if (choice === "90d") return new Date(now.getTime() + 90 * DAY_MS);
   const term = await currentTerm();
@@ -52,7 +56,7 @@ export type ApiKeyView = {
   access: KeyAccess;
   scopes: string[];
   createdAt: Date;
-  expiresAt: Date;
+  expiresAt: Date | null;
   lastUsedAt: Date | null;
   lastUsedIp: string | null;
   revokedAt: Date | null;
@@ -73,7 +77,7 @@ export function toApiKeyView(row: KeyRow, now = new Date()): ApiKeyView {
     lastUsedAt: row.lastUsedAt,
     lastUsedIp: row.lastUsedIp,
     revokedAt: row.revokedAt,
-    status: row.revokedAt ? "revoked" : row.expiresAt <= now ? "expired" : "active",
+    status: row.revokedAt ? "revoked" : row.expiresAt && row.expiresAt <= now ? "expired" : "active",
   };
 }
 
@@ -97,7 +101,14 @@ export async function createApiKey(input: CreateApiKeyInput): Promise<{ key: Api
   const name = input.name.trim();
   if (!name) throw new BadRequestError("Give the key a name.");
   if (name.length > 80) throw new BadRequestError("Key names can be at most 80 characters.");
-  if (!KEY_EXPIRY_CHOICES.includes(input.expiry)) throw new BadRequestError("Choose when the key expires.");
+  const allowed: readonly string[] = owner.kind === "user" ? PERSONAL_EXPIRY_CHOICES : SERVICE_EXPIRY_CHOICES;
+  if (!allowed.includes(input.expiry)) {
+    throw new BadRequestError(
+      (SERVICE_EXPIRY_CHOICES as readonly string[]).includes(input.expiry)
+        ? "Personal keys expire in 30 days, 90 days or at the end of the term."
+        : "Choose when the key expires.",
+    );
+  }
 
   if (owner.kind === "user") {
     if (!(await isLabMemberOrAlum(owner.userId))) throw new ForbiddenError("Only members and alumni can create API keys.");
@@ -122,7 +133,9 @@ export async function createApiKey(input: CreateApiKeyInput): Promise<{ key: Api
 
   const row = await prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`;
-    const active = await tx.apiKey.count({ where: { ...where, revokedAt: null, expiresAt: { gt: now } } });
+    const active = await tx.apiKey.count({
+      where: { ...where, revokedAt: null, OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
+    });
     if (active >= MAX_KEYS_PER_OWNER) {
       throw new ConflictError(`At most ${MAX_KEYS_PER_OWNER} keys can be active at once. Revoke one first.`);
     }
@@ -143,7 +156,7 @@ export async function createApiKey(input: CreateApiKeyInput): Promise<{ key: Api
     action: "api_key.create",
     userId: createdById,
     targetId: row.id,
-    metadata: { ...where, scopes: row.scopes, expiresAt: expiresAt.toISOString(), prefix: row.prefix },
+    metadata: { ...where, scopes: row.scopes, expiresAt: expiresAt?.toISOString() ?? null, prefix: row.prefix },
     request,
   });
   return { key: toApiKeyView(row, now), raw: generated.raw };

@@ -8,6 +8,7 @@ export function DeveloperPanels({
   keysDescription,
   canWrite,
   writeHint,
+  serviceAccountPolicy,
   showWebhooks = true,
 }: {
   panel: DeveloperPanelData;
@@ -15,6 +16,7 @@ export function DeveloperPanels({
   keysDescription: string;
   canWrite?: boolean;
   writeHint?: string;
+  serviceAccountPolicy?: string;
   showWebhooks?: boolean;
 }) {
   return (
@@ -27,6 +29,7 @@ export function DeveloperPanels({
         limit={panel.limits.keys}
         canWrite={canWrite}
         writeHint={writeHint}
+        serviceAccountPolicy={serviceAccountPolicy}
       />
       {showWebhooks && (
         <WebhooksSection

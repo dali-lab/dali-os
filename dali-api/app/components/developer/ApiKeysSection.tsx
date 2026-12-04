@@ -28,7 +28,7 @@ function KeyRow({ keyRow, action }: { keyRow: KeyRowDTO; action: string }) {
   const toast = useToast();
   const timeZone = useUserTimeZone();
   const expired = keyRow.status === "expired";
-  const expiry = expiryNote(keyRow.expiresAt, timeZone);
+  const expiry = keyRow.expiresAt ? expiryNote(keyRow.expiresAt, timeZone) : { text: "Never expires", soon: false };
   const result = fetcher.data;
 
   useEffect(() => {
@@ -58,7 +58,7 @@ function KeyRow({ keyRow, action }: { keyRow: KeyRowDTO; action: string }) {
         <p className="mt-2 text-xs text-os-muted">
           Created {shortDate(keyRow.createdAt, timeZone)} ·{" "}
           {keyRow.lastUsedAt ? `Last used ${relativeTime(keyRow.lastUsedAt)}` : "Never used"} ·{" "}
-          {expired ? (
+          {expired && keyRow.expiresAt ? (
             <span className="font-semibold text-destructive">Expired {shortDate(keyRow.expiresAt, timeZone)}</span>
           ) : (
             <span className={expiry.soon ? "font-semibold text-os-amber" : undefined}>{expiry.text}</span>
@@ -95,6 +95,7 @@ export function ApiKeysSection({
   termEndsAt,
   canWrite = true,
   writeHint,
+  serviceAccountPolicy,
   description,
   limit,
 }: {
@@ -103,6 +104,7 @@ export function ApiKeysSection({
   termEndsAt: string | null;
   canWrite?: boolean;
   writeHint?: string;
+  serviceAccountPolicy?: string;
   description: string;
   limit: number;
 }) {
@@ -142,6 +144,7 @@ export function ApiKeysSection({
           termEndsAt={termEndsAt}
           canWrite={canWrite}
           writeHint={writeHint}
+          serviceAccountPolicy={serviceAccountPolicy}
           onClose={() => setCreating(false)}
           onCreated={(raw) => {
             setCreating(false);

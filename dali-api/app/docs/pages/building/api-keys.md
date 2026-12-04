@@ -23,7 +23,7 @@ In DALI OS, open Settings, then **API keys & webhooks**, then **Create key**. Ch
 
 - **Name.** Up to 80 characters. It shows in the list and in the activity log.
 - **Access.** Read, or Read and write.
-- **Expiry.** 30 days, 90 days, or the end of the current term.
+- **Expiry.** Personal keys: 30 days, 90 days, or the end of the current term. Service account keys can also last 1 year or never expire.
 
 The key is shown once, so copy it then. DALI OS stores only a SHA-256 hash and a short display prefix. If a key is lost, revoke it and create another.
 
@@ -44,7 +44,7 @@ Only a service account with the `project` policy can have a key with write acces
 
 ## Expiry
 
-Expiry is required and nothing longer than a term is offered. The owner is notified a week before a key expires. An expired or revoked key answers `401`. Revoking takes effect immediately.
+Personal keys must expire, and nothing longer than a term is offered. Service account keys can also last 1 year or never expire; a public site account defaults to never. The owner, or a service account's responsible member, is notified a week before a key expires. An expired or revoked key answers `401`. Revoking takes effect immediately.
 
 ## What keys cannot reach
 

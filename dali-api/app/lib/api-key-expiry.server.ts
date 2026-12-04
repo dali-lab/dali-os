@@ -13,7 +13,7 @@ export async function remindExpiringKeys(now: Date): Promise<number> {
   });
   let sent = 0;
   for (const key of keys) {
-    if (key.serviceAccount?.disabledAt) continue;
+    if (!key.expiresAt || key.serviceAccount?.disabledAt) continue;
     const recipient = key.userId ?? key.serviceAccount?.responsibleUserId;
     if (!recipient) continue;
     const { count } = await prisma.apiKey.updateMany({ where: { id: key.id, expiryRemindedAt: null }, data: { expiryRemindedAt: now } });

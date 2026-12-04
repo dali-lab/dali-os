@@ -11,7 +11,7 @@ export type KeyRowDTO = {
   access: "read" | "write";
   status: "active" | "expired";
   createdAt: string;
-  expiresAt: string;
+  expiresAt: string | null;
   lastUsedAt: string | null;
 };
 
@@ -50,7 +50,7 @@ export async function loadDeveloperPanel(owner: KeyOwner & WebhookOwner, actorUs
         access: k.access,
         status: k.status === "expired" ? "expired" : "active",
         createdAt: k.createdAt.toISOString(),
-        expiresAt: k.expiresAt.toISOString(),
+        expiresAt: k.expiresAt?.toISOString() ?? null,
         lastUsedAt: k.lastUsedAt?.toISOString() ?? null,
       })),
     webhooks: webhooks.map((w) => ({

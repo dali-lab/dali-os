@@ -124,9 +124,10 @@ export default function AdminServiceAccount() {
       <DeveloperPanels
         panel={panel}
         action={action}
-        keysDescription="Keys this account uses to call DALI OS. Each one expires, and the responsible member gets a reminder a week before."
+        keysDescription="Keys this account uses to call DALI OS. Keys can expire, and the responsible member gets a reminder a week before one does."
         canWrite={account.policy === "project"}
         writeHint="Only project accounts can have keys that write."
+        serviceAccountPolicy={account.policy}
         showWebhooks={canReceiveEvents}
       />
       {editing && <ServiceAccountDialog action={action} options={options} account={account} onClose={() => setEditing(false)} />}

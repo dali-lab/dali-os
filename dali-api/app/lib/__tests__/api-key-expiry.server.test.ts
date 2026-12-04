@@ -32,6 +32,13 @@ describe("remindExpiringKeys", () => {
     });
   });
 
+  it("never reminds about a key with no expiry", async () => {
+    db.apiKey.findMany.mockResolvedValue([{ ...key, expiresAt: null }]);
+    expect(await remindExpiringKeys(NOW)).toBe(0);
+    expect(h.notify).not.toHaveBeenCalled();
+    expect(db.apiKey.updateMany).not.toHaveBeenCalled();
+  });
+
   it("notifies a personal key's owner with the key name and date, and marks it reminded first", async () => {
     db.apiKey.findMany.mockResolvedValue([key]);
     expect(await remindExpiringKeys(NOW)).toBe(1);
@@ -81,6 +88,7 @@ describe("auditExpiredKeys", () => {
     const where = db.apiKey.findMany.mock.calls[0][0].where;
     expect(where.revokedAt).toBeNull();
     expect(where.expiresAt.lte).toEqual(NOW);
+    expect(where.expiresAt.gt).toBeInstanceOf(Date);
   });
 
   it("does nothing when nothing expired", async () => {

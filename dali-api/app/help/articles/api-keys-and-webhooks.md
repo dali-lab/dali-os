@@ -12,7 +12,7 @@ API keys and webhooks let your own code work with DALI OS. A key lets a script o
 1. Open [API keys & webhooks](/settings/developer) in Settings and choose **Create key**.
 2. Give it a name you will recognize, like "Standup bot". The name shows in your list and in the activity log.
 3. Choose **Read** or **Read and write**. Read can look things up and can't change anything. Read and write can also create and change things, like moving a task or booking a room. Pick Read unless the script needs to change something.
-4. Choose when it expires: 30 days, 90 days, or the end of the current term. There are no longer keys. You get a notification a week before a key expires.
+4. Choose when it expires: 30 days, 90 days, or the end of the current term. Personal keys can't last longer. You get a notification a week before a key expires.
 5. Choose **Create key** and copy the key from the next screen.
 
 The key is shown once. If you lose it, revoke it and create another. Treat it like a password: keep it in a secret store or an environment variable, never in code you share.
@@ -78,4 +78,4 @@ Choose **New service account**, then set:
 - **Can act as**: member read only, one project, or public site. A member read only account reads what a member can see. A project account can also change one project's tasks, comments and files, but only with a key that has write access. A public site account only reads the public projects, team and blog posts for the website.
 - **Responsible member**: the person who gets the expiry reminders and failed-delivery emails. If they leave the lab, the account turns itself off and Admins are told.
 
-Open an account to create its keys and webhooks, which work the same way as your own, or to edit it, turn it off, or turn it back on. Changing an account's policy revokes keys that no longer fit it. A turned-off account's keys stop working.
+Open an account to create its keys and webhooks, which work the same way as your own, except that a service account key can also last 1 year or never expire. Keys that never expire are the default for public site accounts; the others default to the end of the term. You can edit the account, turn it off, or turn it back on. Changing an account's policy revokes keys that no longer fit it. A turned-off account's keys stop working.

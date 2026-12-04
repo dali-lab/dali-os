@@ -117,6 +117,18 @@ describe("authenticateApiKey", () => {
     expect(await status(await authenticateApiKey(req(personal.raw)))).toBe(401);
   });
 
+  it("accepts a key with no expiry and still refuses it once revoked or its account is off", async () => {
+    db.dALIMember.findUnique.mockResolvedValue({ id: "m1" });
+    db.apiKey.findUnique.mockResolvedValueOnce(keyRow({ expiresAt: null }));
+    expect(await authenticateApiKey(req(personal.raw))).toMatchObject({ ok: true });
+    db.apiKey.findUnique.mockResolvedValueOnce(keyRow({ expiresAt: null, revokedAt: new Date() }));
+    expect(await status(await authenticateApiKey(req(personal.raw)))).toBe(401);
+    db.apiKey.findUnique.mockResolvedValueOnce({ ...serviceRow("project", { disabledAt: new Date() }), expiresAt: null });
+    expect(await status(await authenticateApiKey(req(service.raw)))).toBe(401);
+    db.apiKey.findUnique.mockResolvedValueOnce({ ...serviceRow("project"), expiresAt: null });
+    expect(await authenticateApiKey(req(service.raw))).toMatchObject({ ok: true });
+  });
+
   it("re-checks membership on every request, so an off-boarded member's key stops working", async () => {
     db.apiKey.findUnique.mockResolvedValue(keyRow());
     db.dALIMember.findUnique.mockResolvedValue(null);

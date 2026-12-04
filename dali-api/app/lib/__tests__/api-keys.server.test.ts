@@ -23,6 +23,8 @@ import {
   keyKindOf,
   listApiKeys,
   resolveExpiry,
+  PERSONAL_EXPIRY_CHOICES,
+  SERVICE_EXPIRY_CHOICES,
   revokeApiKey,
   toApiKeyView,
 } from "~/lib/api-keys.server";
@@ -92,6 +94,11 @@ describe("resolveExpiry", () => {
     expect((await resolveExpiry("term", NOW)).toISOString()).toBe("2027-03-10T00:00:00.000Z");
   });
 
+  it("lasts a year, or never expires", async () => {
+    expect((await resolveExpiry("1y", NOW)).getTime()).toBe(NOW.getTime() + 365 * DAY);
+    expect(await resolveExpiry("never", NOW)).toBeNull();
+  });
+
   it("refuses the term choice when there is no current term or it has ended", async () => {
     h.currentTerm.mockResolvedValueOnce(null);
     await expect(resolveExpiry("term", NOW)).rejects.toMatchObject({ status: 400 });
@@ -154,7 +161,18 @@ describe("createApiKey", () => {
   });
 
   it("refuses an expiry that isn't offered", async () => {
-    await expect(createApiKey({ ...base, expiry: "1y" as never })).rejects.toMatchObject({ status: 400 });
+    await expect(createApiKey({ ...base, expiry: "2y" as never })).rejects.toMatchObject({ status: 400 });
+  });
+
+  it("refuses 1 year and never for personal keys", async () => {
+    await expect(createApiKey({ ...base, expiry: "1y" })).rejects.toMatchObject({ status: 400 });
+    await expect(createApiKey({ ...base, expiry: "never" })).rejects.toMatchObject({ status: 400 });
+    expect(db.apiKey.create).not.toHaveBeenCalled();
+  });
+
+  it("lists the choices per owner kind", () => {
+    expect([...PERSONAL_EXPIRY_CHOICES]).toEqual(["30d", "90d", "term"]);
+    expect([...SERVICE_EXPIRY_CHOICES]).toEqual(["30d", "90d", "term", "1y", "never"]);
   });
 
   it(`allows ${MAX_KEYS_PER_OWNER} active keys and refuses another`, async () => {
@@ -167,7 +185,7 @@ describe("createApiKey", () => {
   it("counts only keys that are neither revoked nor expired, under a lock per owner", async () => {
     await createApiKey(base);
     expect(db.apiKey.count).toHaveBeenCalledWith({
-      where: { userId: "u1", revokedAt: null, expiresAt: { gt: NOW } },
+      where: { userId: "u1", revokedAt: null, OR: [{ expiresAt: null }, { expiresAt: { gt: NOW } }] },
     });
     expect(db.$executeRaw).toHaveBeenCalledTimes(1);
   });
@@ -204,6 +222,13 @@ describe("createApiKey", () => {
       await expect(createApiKey({ ...sa, access: "write" })).resolves.toBeTruthy();
     });
 
+    it("stores no expiry for a never-expiring key and a year out for 1y", async () => {
+      await createApiKey({ ...sa, expiry: "never" });
+      expect(db.apiKey.create.mock.calls[0][0].data.expiresAt).toBeNull();
+      await createApiKey({ ...sa, expiry: "1y" });
+      expect(db.apiKey.create.mock.calls[1][0].data.expiresAt).toEqual(new Date(NOW.getTime() + 365 * DAY));
+    });
+
     it("caps an account at ten active keys", async () => {
       db.apiKey.count.mockResolvedValue(MAX_KEYS_PER_OWNER);
       await expect(createApiKey(sa)).rejects.toMatchObject({ status: 409 });
@@ -231,6 +256,12 @@ describe("toApiKeyView and listApiKeys", () => {
     expect(toApiKeyView({ ...row, revokedAt: NOW }, NOW).status).toBe("revoked");
     expect(toApiKeyView({ ...row, scopes: ["mcp:read", "mcp:write"] }, NOW).access).toBe("write");
     expect(JSON.stringify(toApiKeyView(row, NOW))).not.toContain("secret-hash");
+  });
+
+  it("reports a key with no expiry as active", () => {
+    const view = toApiKeyView({ ...row, expiresAt: null }, NOW);
+    expect(view).toMatchObject({ status: "active", expiresAt: null });
+    expect(toApiKeyView({ ...row, expiresAt: null, revokedAt: NOW }, NOW).status).toBe("revoked");
   });
 
   it("lists an owner's keys newest first", async () => {
