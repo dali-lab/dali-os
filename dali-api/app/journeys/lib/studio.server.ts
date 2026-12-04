@@ -76,13 +76,21 @@ export async function loadMySubmission(viewer: JourneyViewer, journeyId: string,
 }
 
 /** The published studio lab for a module, with what notifications need to describe it. */
-async function publishedStudio(journeyId: string, moduleId: string) {
+async function publishedStudio(journeyId: string, moduleId: string, forUserId?: string) {
   const row = await prisma.onboardingJourney.findUnique({
     where: { id: journeyId },
-    select: { published: true, domain: { select: { code: true, displayName: true } }, collaborators: { select: { userId: true, role: true } } },
+    select: {
+      published: true,
+      domain: { select: { code: true, displayName: true } },
+      collaborators: { select: { userId: true, role: true } },
+      // A learner pinned to a snapshot keeps working against it.
+      progress: { where: { userId: forUserId ?? "" }, select: { version: { select: { content: true } } } },
+    },
   });
-  if (!row?.published) return null;
-  const journey = row.published as unknown as JourneyContent;
+  if (!row) return null;
+  const effective = row.progress?.[0]?.version?.content ?? row.published;
+  if (!effective) return null;
+  const journey = effective as unknown as JourneyContent;
   const mod = getModule(journey, moduleId);
   if (!mod?.studio) return null;
   return { journey, mod, studio: mod.studio, domain: toDomain(row.domain), collaborators: row.collaborators };
@@ -97,7 +105,7 @@ export async function saveMyWork(
   moduleId: string,
   patch: { work?: StudioWork; selfChecks?: Record<string, boolean> },
 ): Promise<JourneyResult<{ submission: LabSubmission }>> {
-  if (!(await publishedStudio(journeyId, moduleId))) return fail(404, "Lab not found.");
+  if (!(await publishedStudio(journeyId, moduleId, viewer.id))) return fail(404, "Lab not found.");
   const existing = await prisma.onboardingLabSubmission.findUnique({ where: key(viewer, journeyId, moduleId), select: { status: true } });
   if (existing && LOCKED.includes(existing.status)) return fail(409, "This work is locked while it's reviewed.");
   const data = {
@@ -122,7 +130,7 @@ export async function resetMyWork(viewer: JourneyViewer, journeyId: string, modu
 
 /** Sends the work to the journey's mentors. The server re-runs the checks, so a learner can't skip them. */
 export async function submitMyWork(viewer: JourneyViewer, journeyId: string, moduleId: string): Promise<JourneyResult> {
-  const lab = await publishedStudio(journeyId, moduleId);
+  const lab = await publishedStudio(journeyId, moduleId, viewer.id);
   if (!lab) return fail(404, "Lab not found.");
   if (!needsMentor(lab.studio)) return fail(400, "This lab doesn't need a review.");
   const row = await prisma.onboardingLabSubmission.findUnique({ where: key(viewer, journeyId, moduleId), select: SUBMISSION_SELECT });
@@ -332,7 +340,7 @@ export async function reviewSubmission(
   });
   if (!row || !roleOn(viewer, row.journey.collaborators) || row.userId === viewer.id) return fail(404, "Submission not found.");
   if (row.status !== "Submitted") return fail(409, "This work has already been reviewed.");
-  const lab = await publishedStudio(row.journeyId, row.moduleId);
+  const lab = await publishedStudio(row.journeyId, row.moduleId, row.userId);
   if (!lab) return fail(404, "Lab not found.");
   const note = review.note.trim();
   const mentorIds = lab.studio.criteria.filter((c) => c.mode === "mentor").map((c) => c.id);

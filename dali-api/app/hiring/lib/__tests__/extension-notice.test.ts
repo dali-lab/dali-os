@@ -8,6 +8,10 @@ vi.mock("~/lib/outbound.server", () => ({
 vi.mock("~/lib/gmail-integration.server", () => ({ getApplicationsGmailRefreshToken: vi.fn() }));
 vi.mock("~/hiring/lib/hiring-emails.server", () => ({ getHiringEmail: vi.fn() }));
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
+vi.mock("~/email/lib/registry", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~/email/lib/registry")>()),
+  hiringKey: (slot: string) => `hiring:notification:${slot}`,
+}));
 vi.mock("~/hiring/lib/email-variables", () => ({
   notificationSlot: (t: string) => t,
   renderForSlot: vi.fn((_slot: string, _b: unknown, vars: Record<string, string>) => ({
@@ -72,6 +76,9 @@ describe("sendExtensionNoticeIfDue", () => {
     ]);
     expect(sent[0].bodyHtml).toMatch(/Sunday, November 1, 2026.*12:59 AM ET ->/);
     expect(sent[0].bodyHtml).toMatch(/Saturday, November 7, 2026.*11:59 PM ET/);
+    expect(sent[0].bodyHtml).toContain('class="mf-card"');
+    expect(sent[0].bodyHtml).not.toContain("Notification settings");
+    expect(sent[0].bodyText).toMatch(/DALI Lab · Dartmouth College$/);
     expect(drainNow).toHaveBeenCalledWith(["out-ada@example.edu", "out-f00grace@dartmouth.edu"]);
   });
 

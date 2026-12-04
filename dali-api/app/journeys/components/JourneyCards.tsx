@@ -1,5 +1,6 @@
 import { Link } from "react-router";
 import { ArrowRight, CheckCircle2, CircleDashed } from "lucide-react";
+import { Avatar } from "~/components/ui/Avatar";
 import { buttonClasses } from "~/components/ui/Button";
 import { cn } from "~/lib/cn";
 import {
@@ -9,13 +10,22 @@ import {
   nextAvailableModule,
   startModule,
 } from "~/journeys/lib/journey";
+import type { JourneyCreator } from "~/journeys/lib/journeys.server";
 import type { Journey } from "~/journeys/lib/types";
 
-type JourneyMeta = { creator?: string | null };
+type JourneyMeta = { creator?: JourneyCreator | null };
 
 /** The journey's size and length, led by who made it. */
-function journeyFacts(journey: Journey, creator?: string | null) {
-  return creator ? `Created by ${creator} · ${describeJourney(journey)}` : describeJourney(journey);
+function JourneyFacts({ journey, creator, className }: { journey: Journey; className?: string } & JourneyMeta) {
+  return (
+    <p className={cn("flex min-w-0 items-center gap-1.5", className)}>
+      {creator && <Avatar photoUrl={creator.photoUrl} name={creator.name} size="xs" className="shrink-0" />}
+      <span className="min-w-0 truncate">
+        {creator ? `Created by ${creator.name} · ` : ""}
+        {describeJourney(journey)}
+      </span>
+    </p>
+  );
 }
 
 export function ProgressBar({ done, total, label, className }: { done: number; total: number; label: string; className?: string }) {
@@ -49,7 +59,7 @@ export function JourneyFeatureCard({ journey, href, creator }: { journey: Journe
           <p className="text-sm font-medium text-os-accent">Recommended for new members</p>
           <h2 className="mt-1 font-heading text-2xl font-semibold">{journeyTitle(journey)}</h2>
           {journey.description && <p className="mt-2 max-w-xl leading-7 text-os-grey">{journey.description}</p>}
-          <p className="mt-3 text-sm text-os-muted">{journeyFacts(journey, creator)}</p>
+          <JourneyFacts journey={journey} creator={creator} className="mt-3 text-sm text-os-muted" />
           <div className="mt-auto flex flex-wrap items-center gap-2 pt-8">
             <Link to={first ? `${href}/${first.id}` : href} className={buttonClasses("primary", "md")}>
               Start
@@ -103,7 +113,12 @@ export function JourneyInProgressCard({
         </Link>
       </h3>
       {journey.description && <p className="mt-1 line-clamp-2 text-sm leading-6 text-os-grey">{journey.description}</p>}
-      {creator && <p className="mt-2 text-xs text-os-muted">Created by {creator}</p>}
+      {creator && (
+        <p className="mt-2 flex items-center gap-1.5 text-xs text-os-muted">
+          <Avatar photoUrl={creator.photoUrl} name={creator.name} size="xs" className="shrink-0" />
+          <span className="min-w-0 truncate">Created by {creator.name}</span>
+        </p>
+      )}
       <div className="mt-auto pt-6">
         <ProgressBar done={done} total={total} label={`${journeyTitle(journey)} progress`} />
         <p className="mt-2 text-xs text-os-grey">
@@ -147,7 +162,7 @@ export function JourneyRow({
           </Link>
         </h3>
         {journey.description && <p className="mt-1 text-sm leading-6 text-os-grey">{journey.description}</p>}
-        <p className="mt-2 text-xs text-os-muted">{journeyFacts(journey, creator)}</p>
+        <JourneyFacts journey={journey} creator={creator} className="mt-2 text-xs text-os-muted" />
       </div>
       <div className="flex items-center gap-3 md:shrink-0">
         <p className="flex items-center gap-1.5 whitespace-nowrap text-sm md:w-44">

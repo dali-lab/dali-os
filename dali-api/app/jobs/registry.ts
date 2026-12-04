@@ -92,6 +92,7 @@ import { runMembershipStatusSync } from "~/jobs/membership-status-sync.server";
 import { runSigningIssuance } from "~/jobs/signing-issuance.server";
 import { runSlackIdentitySync } from "~/jobs/slack-identity-sync.server";
 import { runOutboundDrain } from "~/lib/outbound.server";
+import { runGalleryEmbed } from "~/jobs/gallery-embed.server";
 import { runDocSearchIndex } from "~/jobs/doc-search-index.server";
 import { runInfraSnapshot } from "~/jobs/infra-snapshot.server";
 import { runTimetableSync } from "~/jobs/timetable-sync.server";
@@ -429,6 +430,23 @@ export const JOBS: JobDefinition[] = [
       },
     ],
     handler: runDocSearchIndex,
+  },
+  {
+    name: "gallery-embed",
+    description:
+      "Embeds gallery photos in the background so search finds what is in them and each photo shows similar ones. Picks photos with no embedding, or one from an older model, oldest first. Skips when the embedding service is not configured.",
+    intervalMinutes: 2,
+    settings: [
+      {
+        key: "batchSize",
+        label: "Photos per run",
+        unit: "",
+        min: 1,
+        max: 100,
+        default: 25,
+      },
+    ],
+    handler: runGalleryEmbed,
   },
   {
     name: "signing-issuance",

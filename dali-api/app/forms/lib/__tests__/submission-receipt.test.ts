@@ -76,7 +76,7 @@ describe("sendFormReceipt, signed in", () => {
       dedupKey: "form.receipt:s1",
     });
     expect(sent().subject).toBe("Your response to Spring check-in");
-    expect(sent().bodyHtml).toContain("Favorite color: Blue");
+    expect(sent().bodyHtml).toMatch(/>Favorite color<\/td><td[^>]*>Blue<\/td>/);
     expect(sent().bodyHtml).toContain("Nov 2, 2026");
     expect(drainNow).toHaveBeenCalledWith(["out-1"]);
   });

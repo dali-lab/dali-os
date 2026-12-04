@@ -351,13 +351,20 @@ export type NeonQuotaPatch = Partial<{
   logical_size_bytes: number;
 }>;
 
-// Set (or clear) project quotas. 0 = unlimited / clears a limit. Omitted fields
-// are left unchanged. WARNING (caller UX): hitting a period quota suspends the
-// project's compute until the next billing period.
+const QUOTA_KEYS = [
+  "active_time_seconds",
+  "compute_time_seconds",
+  "written_data_bytes",
+  "data_transfer_bytes",
+  "logical_size_bytes",
+] as const;
+
+// Neon's PATCH replaces the whole quota object, so unsent limits would be dropped.
 export async function setProjectQuota(projectId: string, quota: NeonQuotaPatch): Promise<void> {
-  await neonWrite(`/projects/${encodeURIComponent(projectId)}`, "PATCH", {
-    project: { settings: { quota } },
-  });
+  const path = `/projects/${encodeURIComponent(projectId)}`;
+  const current = ((await neonFetch(path)) as { project?: RawProject } | null)?.project?.settings?.quota ?? {};
+  const merged = Object.fromEntries(QUOTA_KEYS.map((k) => [k, quota[k] ?? current[k] ?? 0]));
+  await neonWrite(path, "PATCH", { project: { settings: { quota: merged } } });
 }
 
 // Default compute range for databases made from DALI OS: student projects

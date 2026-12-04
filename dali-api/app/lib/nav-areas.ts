@@ -35,6 +35,7 @@ import {
   Mail,
   MapPinned,
   Newspaper,
+  Presentation,
   Receipt,
   RotateCw,
   Megaphone,
@@ -225,7 +226,7 @@ const coreClusterSubtabs: SubTab[] = CORE_CLUSTERS.map((c) => ({
 }));
 
 // Onboarding journeys. A first-term member gets it pinned under Drive, where
-// they'll see it every day; everyone else finds it in the Lab area.
+// they'll see it every day; everyone else finds it in the Education area.
 const ONBOARDING_NAV_ITEM: SubTab = { label: "Journeys", href: "/journeys", icon: MapIcon };
 const REFER_NAV_ITEM: SubTab = { label: "Refer a partner", href: "/refer", icon: Handshake };
 const CORE_TASKBOARD_NAV_ITEM: SubTab = { label: "Taskboard", href: "/core", icon: ListTodo };
@@ -260,7 +261,6 @@ const REGROUPED_AREAS: NavArea[] = [
       { label: "Attendance", href: "/attendance", icon: ClipboardCheck, gate: (r) => !r.isAlumni },
       EXPENSES_NAV_ITEM,
       REFER_NAV_ITEM,
-      ONBOARDING_NAV_ITEM,
       PAPERWORK_NAV_ITEM,
     ],
   },
@@ -286,6 +286,8 @@ const REGROUPED_AREAS: NavArea[] = [
     subtabs: [
       { label: "Hub", href: "/education", icon: LayoutGrid },
       { label: "Offerings", href: "/education/offerings", icon: BookOpen },
+      ONBOARDING_NAV_ITEM,
+      { label: "Teaching", href: "/education/teaching", icon: Presentation, gate: (r) => r.isCore || r.isInstructor },
       { label: "CE Compliance", href: "/education/compliance", icon: Award, gate: (r) => r.isCore },
       { label: "Taskboard", href: "/education/taskboard", icon: Kanban, gate: (r) => r.isCore || r.isInstructor },
     ],

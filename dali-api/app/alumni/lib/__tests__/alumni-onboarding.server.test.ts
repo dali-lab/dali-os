@@ -306,10 +306,38 @@ describe("loadOnboarding", () => {
       before: { id: "w2", year: 2023 },
       nameTag: { name: "Ada Lovelace '24", subtitle: "Product designer, Spotify" },
       worthALook: {
-        connect: { title: "Alumni in New York", detail: "31 nearby on Connect" },
+        connect: { title: "Alumni in New York", detail: "31 nearby on Map" },
         peers: { detail: "4 people who also worked on Habitat Map" },
       },
     });
+  });
+
+  it("lists projects still on Legacy with their terms, and the roles that can be picked", async () => {
+    db.projectAssignment.findMany.mockResolvedValueOnce([
+      { project: { id: "p9", name: "Rauner Archive" }, term: { code: "20F", sortKey: 1 } },
+      { project: { id: "p9", name: "Rauner Archive" }, term: { code: "21W", sortKey: 2 } },
+    ] as never);
+    db.domain.findMany.mockResolvedValueOnce([
+      { id: "d1", displayName: "Design" },
+      { id: "d2", displayName: "Development" },
+    ] as never);
+    const data = await loadOnboarding("u1");
+    expect(data.legacyProjects).toEqual([{ projectId: "p9", name: "Rauner Archive", terms: ["20F", "21W"] }]);
+    expect(data.roleOptions).toEqual([
+      { id: "d1", label: "Design" },
+      { id: "d2", label: "Development" },
+    ]);
+  });
+
+  it("leaves Legacy out of the roles line", async () => {
+    db.user.findUniqueOrThrow.mockResolvedValue({
+      ...user,
+      projectAssignments: [
+        { project: { id: "p1", name: "Habitat Map" }, term: { id: "t1", sortKey: 1 }, domain: { id: "domain_legacy", displayName: "Legacy" } },
+        { project: { id: "p2", name: "Hood AR" }, term: { id: "t2", sortKey: 2 }, domain: { id: "d1", displayName: "Design" } },
+      ],
+    } as never);
+    expect((await loadOnboarding("u1")).dali.rolesLine).toBe("Design");
   });
 
   it("loads the study lists, based in, links and event details", async () => {
@@ -344,7 +372,7 @@ describe("loadOnboarding", () => {
     } as never);
     const data = await loadOnboarding("u1");
     expect(db.user.count).not.toHaveBeenCalled();
-    expect(data.worthALook.connect).toEqual({ title: "Alumni near you", detail: "See who is around on Connect" });
+    expect(data.worthALook.connect).toEqual({ title: "Alumni near you", detail: "See who is around on Map" });
     expect(data.worthALook.peers.detail).toBe("Find people who worked on the same projects");
     expect(data.now).toBeNull();
     expect(data.nameTag.subtitle).toBeNull();

@@ -2,10 +2,8 @@
 // per-request derivation. Three phases per run (see alumni_status_plan.md):
 //
 //   A. Term-rollover sweep — force-refresh Dartmouth signals for active members
-//      whose cache predates the current term, then recompute. Rollover is
-//      detected from the data (synced-at < term.startDate), so no extra state
-//      is stored: at a new term everyone qualifies; once swept they drop out
-//      until the next term. Logins that refreshed this term are skipped.
+//      whose cache predates the latest term to have started, then recompute,
+//      oldest cache first so the per-run cap works through everyone.
 //   B. Ambiguous re-sync — the small set that looks still-enrolled but whose
 //      class has graduated (Active + Student + ¬Alum + classYear lapsed).
 //      Re-pulled every run until "Alum" posts: a grace-period grad flips to
@@ -28,7 +26,7 @@
 
 import { prisma } from "~/lib/db.server";
 import type { JobContext, JobResult } from "~/jobs/registry";
-import { currentTerm } from "~/lib/roles";
+import { currentTermPhase } from "~/lib/roles";
 import {
   resolveMembershipStatus,
   commencementDate,
@@ -56,7 +54,13 @@ export async function runMembershipStatusSync({
   // refreshDartmouthSignals swallows its own errors, so a transient API outage
   // (or a missing key) degrades to Phase C's recompute per user rather than
   // failing the run.
-  const term = await currentTerm();
+  const phase = await currentTermPhase();
+  const termStart =
+    phase.state === "in-term"
+      ? phase.term.startDate
+      : phase.state === "break"
+        ? phase.previous?.startDate
+        : undefined;
   const cutoff = graduatedCohortCutoff(now);
 
   const candidates = await prisma.user.findMany({
@@ -66,7 +70,7 @@ export async function runMembershipStatusSync({
       OR: [
         // A: never synced, or not synced since this term started.
         { dartmouthPeopleSyncedAt: null },
-        ...(term ? [{ dartmouthPeopleSyncedAt: { lt: term.startDate } }] : []),
+        ...(termStart ? [{ dartmouthPeopleSyncedAt: { lt: termStart } }] : []),
         // B: ambiguous — looks still-enrolled but class has graduated.
         {
           membershipStatus: "Active" as const,
@@ -85,6 +89,7 @@ export async function runMembershipStatusSync({
       ],
     },
     select: { id: true },
+    orderBy: { dartmouthPeopleSyncedAt: { sort: "asc", nulls: "first" } },
     take: maxApiPerRun,
   });
 

@@ -16,8 +16,8 @@ Covers hiring, projects and sprints, members and mentorship, partners, calendar 
 | Jobs | In-process 60s runner, Postgres lease for cross-machine dedup (no Redis) |
 | Styling | Tailwind CSS 4, design system in `STYLE_GUIDE.md` |
 | Runtime | Node 22, npm |
-| Tests | Vitest (unit), Playwright (e2e), pytest (`asr/`) |
-| Deploy | Fly.io, branches `staging` → `prod`. Modal for `asr/` |
+| Tests | Vitest (unit), Playwright (e2e), pytest (`inference/`) |
+| Deploy | Fly.io, branches `staging` → `prod`. Modal for `inference/` |
 
 ## Repo layout
 
@@ -49,7 +49,7 @@ dali-api/               the app (see dali-api/README.md)
   prisma/               schema.prisma, migrations/, seed.ts
   e2e/                  Playwright specs
   docs/                 setup notes for specific pipelines
-asr/                    Modal app: meeting transcription + diarization (Python, uv)
+inference/              Modal apps: meeting transcription + diarization today (Python, uv)
 desktop/                Tauri v2 shell (macOS, Linux, Windows)
 ios/                    SwiftUI app (iPad room display, iPhone placeholder)
 mobile/                 Expo React Native member app (iOS and Android)
@@ -106,7 +106,7 @@ No ESLint/Prettier is wired up.
 | Prod | `prod` | `dali-api-prod` | `production` | migrate only |
 | Preview | PR head | `dali-api-pr-<N>` | `preview-pr-<N>` | wipe → migrate → seed |
 
-PRs merge to `staging`. `promote-to-prod.yml` fast-forwards `prod` when a write-access user comments `/push` on a staging → prod PR. Previews come from `preview-deploy.yml` when a PR has the `preview` label and tear down on close. `deploy-asr.yml` deploys `asr/` to Modal on pushes to either branch that touch it.
+PRs merge to `staging`. `promote-to-prod.yml` fast-forwards `prod` when a write-access user comments `/push` on a staging → prod PR. Previews come from `preview-deploy.yml` when a PR has the `preview` label and tear down on close. `deploy-inference.yml` deploys `inference/` to Modal on pushes to either branch that touch it.
 
 ## Database & migrations
 
@@ -121,7 +121,7 @@ Runtime uses the pooled `DATABASE_URL`. `prisma migrate` needs a non-pooled URL;
 
 Failures on these block merge:
 
-- `test.yml`: Vitest unit tests, Vitest integration tests (`*.integration.test.ts`, real Postgres), and Playwright against a Postgres service container, plus `asr/` pytest. Unit coverage lands in the run summary and the `coverage-report` artifact.
+- `test.yml`: Vitest unit tests, Vitest integration tests (`*.integration.test.ts`, real Postgres), and Playwright against a Postgres service container, plus `inference/` pytest. Unit coverage lands in the run summary and the `coverage-report` artifact.
 - `build-check.yml`: Docker build via flyctl.
 - `migration-check.yml`: schema drift, deleted-migration guard, pgfence safety analysis.
 - `codeql.yml`: static security scan.

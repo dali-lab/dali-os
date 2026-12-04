@@ -1,4 +1,5 @@
 import { AUTH_TILES, type AuthTile } from "~/components/auth/auth-tiles";
+import { LEGACY_DOMAIN_ID } from "~/lib/prisma-shapes";
 
 export const FORM_STEPS = ["email", "details", "about", "openTo"] as const;
 export type FormStep = (typeof FORM_STEPS)[number];
@@ -6,6 +7,18 @@ export type OnboardingStep = FormStep | "lab";
 
 export function isOnboardingStep(value: unknown): value is OnboardingStep {
   return value === "lab" || (FORM_STEPS as readonly unknown[]).includes(value);
+}
+
+export function isStudentAddress(address: string): boolean {
+  return address.trim().toLowerCase().endsWith("@dartmouth.edu");
+}
+
+export function withoutStudentAddresses<T extends { options: { address: string }[]; preselected: string | null }>(
+  data: T,
+): T {
+  const options = data.options.filter((o) => !isStudentAddress(o.address));
+  const preselected = data.preselected && !isStudentAddress(data.preselected) ? data.preselected : null;
+  return { ...data, options, preselected };
 }
 
 export const ONBOARDING_STEPS = 3;
@@ -82,7 +95,7 @@ export type DaliSummary = {
 type AssignmentRow = {
   project: { id: string; name: string };
   term: { id: string; sortKey: number };
-  domain: { displayName: string };
+  domain: { id?: string; displayName: string };
 };
 
 export function summarizeDali(rows: readonly AssignmentRow[]): DaliSummary {
@@ -93,7 +106,7 @@ export function summarizeDali(rows: readonly AssignmentRow[]): DaliSummary {
   for (const row of chronological) {
     projects.set(row.project.id, row.project.name);
     terms.add(row.term.id);
-    if (!roles.includes(row.domain.displayName)) roles.push(row.domain.displayName);
+    if (row.domain.id !== LEGACY_DOMAIN_ID && !roles.includes(row.domain.displayName)) roles.push(row.domain.displayName);
   }
   return {
     projectCount: projects.size,

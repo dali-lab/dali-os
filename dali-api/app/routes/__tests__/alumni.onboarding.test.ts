@@ -22,6 +22,7 @@ vi.mock("~/alumni/lib/alumni-onboarding.server", () => ({
   saveWorkSlot: vi.fn(),
 }));
 vi.mock("~/alumni/lib/alumni-history.server", () => ({ reportHistoryCorrection: vi.fn() }));
+vi.mock("~/alumni/lib/legacy-roles.server", () => ({ setLegacyRole: vi.fn() }));
 vi.mock("~/members/lib/contact-email.server", () => ({
   listContactEmailOptions: vi.fn(),
   runContactEmailIntent: vi.fn(),
@@ -67,6 +68,7 @@ import {
   saveStudy,
   saveWorkSlot,
 } from "~/alumni/lib/alumni-onboarding.server";
+import { setLegacyRole } from "~/alumni/lib/legacy-roles.server";
 import { reportHistoryCorrection } from "~/alumni/lib/alumni-history.server";
 import { ProfileValidationError } from "~/members/lib/profile-update.server";
 import { action, loader } from "../alumni.onboarding";
@@ -114,6 +116,20 @@ describe("loader", () => {
     vi.mocked(listContactEmailOptions).mockResolvedValue(contactEmail);
     expect(await runLoader()).toEqual({ firstName: "Ada", contactEmail, step: null, labAnswered: 0, labTotal: 18, hasAvatar: false, next: null });
     expect(listContactEmailOptions).toHaveBeenCalledWith("u1");
+  });
+
+  it("leaves the student @dartmouth.edu address out of the email choices", async () => {
+    vi.mocked(listContactEmailOptions).mockResolvedValue({
+      options: [
+        { address: "ada@example.com", proven: false, current: false },
+        { address: "ada.lovelace@dali.dartmouth.edu", proven: false, current: false },
+        { address: "ada.lovelace.22@dartmouth.edu", proven: true, current: true },
+      ],
+      preselected: "ada.lovelace.22@dartmouth.edu",
+    });
+    const { contactEmail } = (await runLoader()) as { contactEmail: { options: { address: string }[]; preselected: string | null } };
+    expect(contactEmail.options.map((o) => o.address)).toEqual(["ada@example.com", "ada.lovelace@dali.dartmouth.edu"]);
+    expect(contactEmail.preselected).toBeNull();
   });
 
   it("returns the saved step and lab progress so the screens can seed from them", async () => {
@@ -294,6 +310,25 @@ describe("action", () => {
       mentoring: false,
       speaking: true,
     });
+  });
+
+  it("saves a role for a project that has none on record", async () => {
+    const res = await post({ intent: "set-role", projectId: "p1", domainId: "d1" });
+    expect(res.status).toBe(200);
+    expect(setLegacyRole).toHaveBeenCalledWith("u1", "p1", "d1");
+  });
+
+  it("rejects a role that is not an option with a 400", async () => {
+    vi.mocked(setLegacyRole).mockRejectedValue(new BadRequestError("Pick one of the listed roles."));
+    const res = await post({ intent: "set-role", projectId: "p1", domainId: "domain_legacy" });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "Pick one of the listed roles." });
+  });
+
+  it("keeps set-role away from anyone who is not an alumnus", async () => {
+    vi.mocked(getUserRoles).mockResolvedValue({ isAlumni: false } as never);
+    expect((await post({ intent: "set-role", projectId: "p1", domainId: "d1" })).status).toBe(403);
+    expect(setLegacyRole).not.toHaveBeenCalled();
   });
 
   it("turns validation failures into a 400 with the message", async () => {

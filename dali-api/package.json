@@ -24,6 +24,7 @@
     "db:seed:v0-reference": "tsx --env-file .env prisma/seeds/v0-reference.ts",
     "db:seed:stories-demo": "tsx --env-file .env prisma/seeds/stories-demo.ts",
     "db:seed:journeys-demo": "tsx --env-file .env prisma/seeds/journeys-demo.ts",
+    "db:seed:fake-calendars": "tsx --env-file .env prisma/seeds/fake-calendar-links.ts",
     "lint": "eslint app --quiet"
   },
   "dependencies": {

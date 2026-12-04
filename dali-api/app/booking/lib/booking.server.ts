@@ -145,7 +145,8 @@ function mailContext(b: BookingRow, meetingUrl: string | null): BookingMailConte
     hostEmail: ownerReplyEmail(owner),
     hostTimezone: hostTimezoneOf(owner),
     hostPath: ownerPath(owner),
-    where: whereText(b.link, meetingUrl),
+    where: b.link.locationKind === "Meet" ? (meetingUrl ? "Google Meet" : null) : whereText(b.link, null),
+    joinUrl: b.link.locationKind === "Meet" ? meetingUrl : null,
     slug: b.link.slug,
   };
 }

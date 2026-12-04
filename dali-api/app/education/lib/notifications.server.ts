@@ -288,7 +288,7 @@ async function sendDecisionEmail(args: {
         text: htmlToPlainText(html),
         preheader: subject,
       },
-      { footer: "transactional" },
+      { footer: "transactional", blocksSeed: "education.decision" },
     );
 
     const userRef = args.applicant.id.toLowerCase();

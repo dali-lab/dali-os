@@ -51,7 +51,7 @@ describe("partner emails escape interpolated values", () => {
   // controls their own contact name, so this was reachable.
   it("escapes a contact name", async () => {
     await sendTriageNextStepsEmail("p@x.com", '<img src=x onerror="alert(1)">', "steps");
-    expect(sent().bodyHtml).not.toContain("<img");
+    expect(sent().bodyHtml).not.toContain("<img src=x");
     expect(sent().bodyHtml).toContain("&lt;img");
   });
 
@@ -84,7 +84,7 @@ describe("partner emails escape interpolated values", () => {
 
   it("escapes a contact name on the contract-sent email", async () => {
     await sendContractSentEmail("p@x.com", '<img src=x onerror="alert(1)">', "https://os.dali.dartmouth.edu/x");
-    expect(sent().bodyHtml).not.toContain("<img");
+    expect(sent().bodyHtml).not.toContain("<img src=x");
   });
 
   it("escapes a contact name on the SOW-shared email", async () => {

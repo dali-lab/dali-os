@@ -5,12 +5,12 @@ import {
   useLoaderData,
   type ShouldRevalidateFunctionArgs,
 } from "react-router";
-import { EyeOff } from "lucide-react";
+import { EyeOff, Layers } from "lucide-react";
 import type { Route } from "./+types/community.gallery.$postId";
 import {
   galleryAction,
-  loadGalleryPage,
   loadGalleryPost,
+  loadSimilarPosts,
   requireGalleryViewer,
   type GalleryPostDetail,
 } from "~/community/lib/gallery.server";
@@ -27,8 +27,10 @@ import { Avatar } from "~/components/ui/Avatar";
 import { PostComments } from "~/components/PostComments";
 import { ReactionBar, useReactionToggle } from "~/components/ReactionBar";
 import { GalleryMasonry } from "~/community/components/GalleryMasonry";
+import { GallerySimilarStrip } from "~/community/components/GallerySimilarStrip";
 import { GalleryNavRow } from "~/community/components/GalleryNavRow";
 import { GalleryPostMenu } from "~/community/components/GalleryPostMenu";
+import { GalleryImageMenu } from "~/community/components/GalleryImageMenu";
 import { NewGalleryPostsDialog } from "~/community/components/NewGalleryPostsDialog";
 import { useOsChrome } from "~/components/os-chrome";
 
@@ -45,51 +47,52 @@ const TAKEN_DATE = new Intl.DateTimeFormat("en-US", { month: "short", day: "nume
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const viewer = await requireGalleryViewer(request);
-  const [post, more] = await Promise.all([
-    loadGalleryPost(viewer, params.postId),
-    loadGalleryPage(viewer, {
-      mine: false,
-      by: null,
-      q: "",
-      cursor: null,
-      excludeId: params.postId,
-    }),
-  ]);
+  const post = await loadGalleryPost(viewer, params.postId);
   if (!post) throw new Response("Not found", { status: 404 });
-  return { post, more: more.posts, userId: viewer.id };
+  const similar = await loadSimilarPosts(viewer, params.postId);
+  return {
+    post,
+    strip: similar?.strip ?? null,
+    similar: similar?.similar ?? [],
+    matched: similar?.matched ?? false,
+    userId: viewer.id,
+  };
 }
 
 export async function action({ request }: Route.ActionArgs) {
   return galleryAction(request, await requireGalleryViewer(request));
 }
 
-// After deleting the post this page shows, reloading it would 404 on the way out.
+// After deleting or reporting the post this page shows, reloading it would 404 on the way out.
 export function shouldRevalidate({
   formData,
   formAction,
   currentUrl,
   defaultShouldRevalidate,
 }: ShouldRevalidateFunctionArgs) {
-  if (formData?.get("intent") === "delete" && formAction === currentUrl.pathname) return false;
+  const intent = formData?.get("intent");
+  if ((intent === "delete" || intent === "report") && formAction === currentUrl.pathname) return false;
   return defaultShouldRevalidate;
 }
 
 export default function GalleryPostPage() {
-  const { post, more, userId } = useLoaderData<typeof loader>();
+  const { post, strip, similar, matched, userId } = useLoaderData<typeof loader>();
   const [composing, setComposing] = useState(false);
   const chrome = useOsChrome();
 
   return (
     <div className="flex flex-col gap-4">
       <section className="flex flex-col gap-6">
-        <GalleryNavRow onPost={() => setComposing(true)} />
+        <GalleryNavRow userId={userId} onPost={() => setComposing(true)} />
 
         <PostCloseup key={post.id} post={post} />
 
-        {more.length > 0 && (
-          <div className={`${chrome.sectionShell} pt-4`}>
-            <h2 className={chrome.sectionTitle}>More to explore</h2>
-            <GalleryMasonry posts={more} />
+        {strip && <GallerySimilarStrip strip={strip} />}
+
+        {similar.length > 0 && (
+          <div id="similar" className={`${chrome.sectionShell} scroll-mt-4`}>
+            <h2 className={chrome.sectionTitle}>{matched ? "More like this" : "More to explore"}</h2>
+            <GalleryMasonry posts={similar} />
           </div>
         )}
       </section>
@@ -111,15 +114,17 @@ function PostCloseup({ post }: { post: GalleryPostDetail }) {
       >
         {/* The tile's thumbnail is already cached from the feed, so it shows at
             once underneath while the full image loads over it. */}
-        <img
-          src={post.fullImageUrl}
-          alt={post.caption ?? `Photo by ${post.author.name}`}
-          className={cn("w-full object-contain", portrait ? "max-h-[78vh]" : "max-h-[70vh]")}
-          style={{
-            aspectRatio: `${post.width} / ${post.height}`,
-            background: `url("${post.imageUrl}") center / contain no-repeat`,
-          }}
-        />
+        <GalleryImageMenu postId={post.id}>
+          <img
+            src={post.fullImageUrl}
+            alt={post.caption ?? `Photo by ${post.author.name}`}
+            className={cn("w-full object-contain", portrait ? "max-h-[78vh]" : "max-h-[70vh]")}
+            style={{
+              aspectRatio: `${post.width} / ${post.height}`,
+              background: `url("${post.imageUrl}") center / contain no-repeat`,
+            }}
+          />
+        </GalleryImageMenu>
       </div>
 
       <div className="flex min-h-0 flex-col gap-4 p-5 md:max-h-[78vh]">
@@ -166,6 +171,16 @@ function PostCloseup({ post }: { post: GalleryPostDetail }) {
 
         {post.caption && (
           <p className="whitespace-pre-wrap break-words text-[15px] text-foreground">{post.caption}</p>
+        )}
+
+        {post.albumId && post.albumTitle && (
+          <Link
+            to={galleryFeedHref({ album: post.albumId })}
+            className="inline-flex items-center gap-1.5 self-start text-sm text-os-accent hover:underline"
+          >
+            <Layers className="h-4 w-4" aria-hidden />
+            {post.albumTitle}
+          </Link>
         )}
 
         <ReactionBar reactions={reactions} palette={GALLERY_EMOJI} onReact={react} />

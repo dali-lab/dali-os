@@ -2,10 +2,10 @@ import { drainNow, enqueueOutbound } from "~/lib/outbound.server";
 import { bookingKey, type BookingEmailKind } from "~/lib/outbound-keys.server";
 import { renderEmailTemplate } from "~/email/lib/templates.server";
 import { emailTemplateDef, type EmailTemplateKey } from "~/email/lib/registry";
-import { renderAuthEmail, renderFramedEmail } from "~/email/lib/layout.server";
+import { renderAuthEmail } from "~/email/lib/layout.server";
+import { renderTemplateMail } from "~/email/lib/template-mail.server";
 import { bookingCodeEmail } from "~/email/lib/auth-email";
 import { escapeAttr } from "~/email/lib/layout";
-import { htmlToPlainText } from "~/lib/email";
 import { notify } from "~/lib/notify.server";
 import { bookingPageUrl, manageUrlFor } from "~/lib/booking-urls.server";
 import { bookingDetail, bookingTimeText } from "~/booking/lib/format";
@@ -30,6 +30,7 @@ export type BookingMailContext = {
   hostTimezone: string;
   hostPath: string;
   where: string | null;
+  joinUrl: string | null;
 };
 
 
@@ -64,20 +65,19 @@ export async function sendGuestEmail(args: {
     linkTitle: ctx.linkTitle,
     bookingTime: bookingTimeText(ctx.start, ctx.guestTimezone),
     previousTime: args.previousStart ? bookingTimeText(args.previousStart, ctx.guestTimezone) : "",
-    meetingUrl: ctx.where?.trim() || NO_DETAILS,
+    location: ctx.where?.trim() || NO_DETAILS,
+    meetingUrl: ctx.joinUrl ?? "",
     manageUrl: args.manageToken ? manageUrlFor(args.manageToken) : "",
     bookingPageUrl: bookingPageUrl(ctx.hostPath, ctx.slug),
     hostNote: args.hostNote?.trim() ?? "",
   });
   if (!rendered) return;
-  const mail = renderFramedEmail(
+  const mail = renderTemplateMail(
+    templateKey,
     {
       subject: rendered.subject,
-      preheader: rendered.subject,
-      bodyHtml: SHOWS_ART_STRIP.has(args.kind) ? artStripHtml(bookingPageUrl(ctx.hostPath, ctx.slug)) + rendered.html : rendered.html,
-      text: htmlToPlainText(rendered.html),
+      html: SHOWS_ART_STRIP.has(args.kind) ? artStripHtml(bookingPageUrl(ctx.hostPath, ctx.slug)) + rendered.html : rendered.html,
     },
-    { footer: emailTemplateDef(templateKey).footer },
   );
   const { id } = await enqueueOutbound({
     channel: "email",

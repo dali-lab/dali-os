@@ -7,8 +7,6 @@ import { cn } from "~/lib/cn";
 // thumb on the open tab. Page nav (PageTabRow) and in-section switchers (calendar
 // views, settings sections) wear the same dress. Tabs that are routes pass an
 // href and render as real links; the rest are ARIA tabs with arrow-key nav.
-// The raised thumb is one shared element that slides to the open tab; until
-// it has measured (SSR, first paint), the open tab paints its own thumb.
 
 export type SegmentedTab = {
   label: string;
@@ -26,8 +24,6 @@ export type SegmentedTab = {
  *  filter pills it shares a controls row with. */
 export type SegmentedSize = "sm" | "toolbar" | "md";
 
-const THUMB_SKIN = "rounded-[8px] bg-os-bg shadow-[0_0_0_1px_var(--color-os-container),0_1px_3px_var(--color-os-shadow)]";
-
 function osSegmentedTrackClass(size: SegmentedSize) {
   return cn(
     "relative inline-flex w-fit max-w-full items-center gap-0.5 overflow-x-auto no-scrollbar rounded-[10px] bg-os-well p-0.5",
@@ -35,13 +31,55 @@ function osSegmentedTrackClass(size: SegmentedSize) {
   );
 }
 
-function osSegmentedItemClass(active: boolean, size: SegmentedSize, hasThumb: boolean) {
+/** Measures the active tab so a single thumb can slide to it. Null where
+ *  layout isn't measurable (jsdom, display:none); the active tab then paints
+ *  its own plate. */
+function useSegmentedThumb(activeKey: string | undefined) {
+  const trackRef = useRef<HTMLDivElement | null>(null);
+  const [thumb, setThumb] = useState<{ left: number; width: number } | null>(null);
+  useLayoutEffect(() => {
+    const track = trackRef.current;
+    if (!track) return;
+    const measure = () => {
+      const el = track.querySelector<HTMLElement>("[aria-selected='true'], [aria-current='page']");
+      if (!el || el.offsetWidth === 0) {
+        setThumb(null);
+        return;
+      }
+      setThumb({ left: el.offsetLeft, width: el.offsetWidth });
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(track);
+    return () => ro.disconnect();
+  }, [activeKey]);
+  return { trackRef, thumb };
+}
+
+function SegmentedThumb({ thumb }: { thumb: { left: number; width: number } | null }) {
+  if (!thumb) return null;
+  return (
+    <span
+      aria-hidden
+      className="absolute top-0.5 bottom-0.5 left-0 rounded-[8px] bg-os-bg shadow-[0_0_0_1px_var(--color-os-container),0_1px_3px_var(--color-os-shadow)] transition-[transform,width] duration-200 ease-out"
+      style={{ width: thumb.width, transform: `translateX(${thumb.left}px)` }}
+    />
+  );
+}
+
+function osSegmentedItemClass(active: boolean, size: SegmentedSize, hasThumb = false) {
   return cn(
     "relative inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[8px] font-medium transition-colors",
     size === "sm" && "px-3 py-1 text-xs",
     size === "toolbar" && "h-[30px] px-3.5 text-sm",
     size === "md" && "h-[30px] px-[14px] text-sm",
-    active ? cn("text-foreground", !hasThumb && THUMB_SKIN) : "text-os-grey hover:text-foreground",
+    active
+      ? cn(
+          "text-foreground",
+          !hasThumb && "bg-os-bg shadow-[0_0_0_1px_var(--color-os-container),0_1px_3px_var(--color-os-shadow)]",
+        )
+      : "text-os-grey hover:text-foreground",
   );
 }
 
@@ -74,47 +112,6 @@ function SubtabLabel({
   );
 }
 
-type ThumbRect = { left: number; top: number; width: number; height: number };
-
-/** Follows the active item: measures it against the track and keeps up with resizes. */
-function useSlidingThumb(activeIndex: number, signature: string) {
-  const itemRefs = useRef<(HTMLElement | null)[]>([]);
-  const [thumb, setThumb] = useState<ThumbRect | null>(null);
-
-  useLayoutEffect(() => {
-    const el = activeIndex >= 0 ? itemRefs.current[activeIndex] : null;
-    if (!el || el.offsetWidth === 0) {
-      setThumb(null);
-      return;
-    }
-    const measure = () =>
-      setThumb({ left: el.offsetLeft, top: el.offsetTop, width: el.offsetWidth, height: el.offsetHeight });
-    measure();
-    if (typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    if (el.parentElement) ro.observe(el.parentElement);
-    return () => ro.disconnect();
-  }, [activeIndex, signature]);
-
-  return { itemRefs, thumb };
-}
-
-function Thumb({ rect }: { rect: ThumbRect | null }) {
-  if (!rect) return null;
-  return (
-    <span
-      aria-hidden
-      className={cn(
-        "pointer-events-none absolute",
-        THUMB_SKIN,
-        "motion-safe:transition-[left,top,width,height] motion-safe:duration-200 motion-safe:ease-out",
-      )}
-      style={{ left: rect.left, top: rect.top, width: rect.width, height: rect.height }}
-    />
-  );
-}
-
 export function SegmentedTabButtons({
   items,
   label = "Section",
@@ -129,26 +126,22 @@ export function SegmentedTabButtons({
   stretch?: boolean;
   size?: SegmentedSize;
 }) {
-  const activeIndex = items.findIndex((i) => i.active);
-  const signature = `${items.map((i) => `${i.label}:${i.count ?? ""}`).join("|")}|${size}|${stretch}`;
-  const { itemRefs, thumb } = useSlidingThumb(activeIndex, signature);
+  const refs = useRef<(HTMLElement | null)[]>([]);
+  const { trackRef, thumb } = useSegmentedThumb(items.find((i) => i.active)?.label);
   const track = cn(osSegmentedTrackClass(size), stretch && "w-full", className);
   const itemClass = (item: SegmentedTab) =>
-    cn(osSegmentedItemClass(!!item.active, size, thumb !== null), stretch && "flex-1 justify-center");
+    cn(osSegmentedItemClass(!!item.active, size, thumb != null), stretch && "flex-1 justify-center");
   const content = (item: SegmentedTab) => (
     <SubtabLabel label={item.label} icon={item.icon} count={item.count} active={item.active} />
   );
 
   if (items.length > 0 && items.every((i) => i.href)) {
     return (
-      <nav className={track} aria-label={label}>
-        <Thumb rect={thumb} />
-        {items.map((item, i) => (
+      <nav ref={trackRef} className={track} aria-label={label}>
+        <SegmentedThumb thumb={thumb} />
+        {items.map((item) => (
           <Link
             key={item.label}
-            ref={(el) => {
-              itemRefs.current[i] = el;
-            }}
             to={item.href!}
             aria-current={item.active ? "page" : undefined}
             className={itemClass(item)}
@@ -160,6 +153,7 @@ export function SegmentedTabButtons({
     );
   }
 
+  const activeIndex = items.findIndex((i) => i.active);
   const tabbable = activeIndex === -1 ? 0 : activeIndex;
 
   function onKeyDown(e: KeyboardEvent<HTMLElement>, index: number) {
@@ -180,18 +174,18 @@ export function SegmentedTabButtons({
               : null;
     if (next === null) return;
     e.preventDefault();
-    itemRefs.current[next]?.focus();
+    refs.current[next]?.focus();
     items[next].onClick?.();
   }
 
   return (
-    <div className={track} role="tablist" aria-label={label}>
-      <Thumb rect={thumb} />
+    <div ref={trackRef} className={track} role="tablist" aria-label={label}>
+      <SegmentedThumb thumb={thumb} />
       {items.map((item, i) => (
         <button
           key={item.label}
           ref={(el) => {
-            itemRefs.current[i] = el;
+            refs.current[i] = el;
           }}
           type="button"
           role="tab"

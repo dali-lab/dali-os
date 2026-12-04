@@ -1,9 +1,10 @@
 import { redirect } from "react-router";
+import { renderSlotMail } from "~/hiring/lib/slot-mail.server";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { logAuditEvent } from "~/lib/audit";
 import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
-import { renderForSlot, notificationSlot } from "~/hiring/lib/email-variables";
+import { notificationSlot } from "~/hiring/lib/email-variables";
 import { type ActiveCycle } from "~/hiring/lib/cycles";
 import { reuseWaitlistedApplication, stopUsingWaitlistedApplication } from "~/hiring/lib/continued-interest.server";
 import { impliedStartTermId, isOfferedStartTerm, offersStartTermChoice } from "~/hiring/lib/start-terms.server";
@@ -582,7 +583,7 @@ const submit: OwnedApplicationHandler = async ({ userId, request, formData, cycl
             // may apply to multiple), so {{domain}} is intentionally not passed
             // here — the registry reflects this and the editor warns leads who
             // try to use {{domain}} in this slot.
-            const { subject, html } = renderForSlot(
+            const { subject, html, text } = renderSlotMail(
               notificationSlot("ApplicationReceived"),
               binding,
               { firstName: user.firstName },
@@ -594,6 +595,7 @@ const submit: OwnedApplicationHandler = async ({ userId, request, formData, cycl
               target: to,
               subject,
               bodyHtml: html,
+              bodyText: text,
               recipientUserId: userId,
               eventType: "hiring.apply.confirmation",
             });

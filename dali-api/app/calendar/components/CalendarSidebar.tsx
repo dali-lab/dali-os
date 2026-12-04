@@ -16,6 +16,7 @@ import { CustomHiresManager, archiveCustomHire } from "~/calendar/components/Cus
 import { userLabel } from "~/calendar/components/scheduling";
 import { GeneralCalendarPrompt } from "~/calendar/components/settings-cards";
 import { SegmentedTabButtons } from "~/components/ui/SegmentedTabs";
+import { Segmented } from "~/components/ui/Segmented";
 import type {
   CalendarLinkDTO,
   CalendarView,
@@ -363,23 +364,17 @@ function ViewSwitcher({
   onChangeView: (v: CalendarView) => void;
 }) {
   return (
-    <div className="mx-2 flex rounded-lg bg-muted p-0.5" role="tablist" aria-label="Calendar view">
-      {(["month", "week", "day", "agenda"] as CalendarView[]).map((v) => (
-        <button
-          key={v}
-          type="button"
-          role="tab"
-          aria-selected={v === view}
-          onClick={() => onChangeView(v)}
-          className={cn(
-            "flex-1 rounded-md px-1.5 py-1 text-xs font-semibold transition-colors",
-            v === view ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
-          )}
-        >
-          {VIEW_LABELS[v]}
-        </button>
-      ))}
-    </div>
+    <Segmented
+      value={view}
+      onChange={onChangeView}
+      ariaLabel="Calendar view"
+      fullWidth
+      className="mx-2"
+      options={(["month", "week", "day", "agenda"] as CalendarView[]).map((v) => ({
+        value: v,
+        label: VIEW_LABELS[v],
+      }))}
+    />
   );
 }
 

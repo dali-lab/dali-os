@@ -301,14 +301,36 @@ function ToggleButtons({ control }: { control: PageToggleControl }) {
 }
 
 function RowSearch({ control, collapsed }: { control: PageSearchControl; collapsed: boolean }) {
+  const [draft, setDraft] = useState(control.value);
+  const pending = useRef<string[]>([]);
+  const seen = useRef(control.value);
+
+  useEffect(() => {
+    if (control.value === seen.current) return;
+    seen.current = control.value;
+    const echo = pending.current.indexOf(control.value);
+    if (echo >= 0) {
+      pending.current = pending.current.slice(echo + 1);
+      return;
+    }
+    pending.current = [];
+    setDraft(control.value);
+  }, [control.value]);
+
+  const change = (next: string) => {
+    pending.current.push(next);
+    setDraft(next);
+    control.onChange(next);
+  };
+
   const field = (autoFocus: boolean) => (
     <SearchInput
       size="xs"
       autoFocus={autoFocus}
-      value={control.value}
-      onChange={(e) => control.onChange(e.target.value)}
+      value={draft}
+      onChange={(e) => change(e.target.value)}
       onKeyDown={(e) => {
-        if (e.key === "Escape") control.onChange("");
+        if (e.key === "Escape") change("");
       }}
       placeholder={control.label}
       aria-label={control.label}
@@ -325,7 +347,7 @@ function RowSearch({ control, collapsed }: { control: PageSearchControl; collaps
         <button
           type="button"
           aria-label={control.label}
-          className={cn(GLYPH_CLASS, control.value && "bg-os-hover-strong text-foreground")}
+          className={cn(GLYPH_CLASS, draft && "bg-os-hover-strong text-foreground")}
         >
           <Search className="h-[15px] w-[15px]" aria-hidden />
         </button>

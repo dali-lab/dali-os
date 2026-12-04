@@ -11,13 +11,17 @@ const db = vi.hoisted(() => ({
     updateMany: vi.fn(),
     delete: vi.fn(),
   },
-  onboardingJourneyProgress: { upsert: vi.fn(), deleteMany: vi.fn() },
+  onboardingJourneyProgress: { upsert: vi.fn(), deleteMany: vi.fn(), updateMany: vi.fn(), update: vi.fn() },
+  onboardingJourneyVersion: { findFirst: vi.fn(), create: vi.fn() },
   onboardingJourneyCollaborator: { findMany: vi.fn(), create: vi.fn(), updateMany: vi.fn(), deleteMany: vi.fn() },
   domainLeadAssignment: { findMany: vi.fn() },
   domain: { findMany: vi.fn() },
   projectAssignment: { findMany: vi.fn() },
   domainEligibility: { findMany: vi.fn() },
+  instructorAssignment: { count: vi.fn() },
+  educationApplication: { count: vi.fn() },
   user: { findFirst: vi.fn(), findMany: vi.fn() },
+  $transaction: vi.fn(),
 }));
 const roles = vi.hoisted(() => ({ getUserRoles: vi.fn() }));
 const flags = vi.hoisted(() => ({ isFeatureEnabled: vi.fn() }));
@@ -32,6 +36,7 @@ vi.mock("~/lib/photo", () => ({ resolvePhotoUrl: vi.fn(async () => null) }));
 
 import {
   addCollaborator,
+  adoptLatestVersion,
   canCreateIn,
   completeSteps,
   createJourney,
@@ -48,6 +53,7 @@ import {
   roleOn,
   saveDraft,
   setCollaboratorRole,
+  unpublishJourney,
   type JourneyViewer,
 } from "../journeys.server";
 import { createJourneyContent, createLab } from "../journey-edit";
@@ -68,6 +74,7 @@ function row(collaborators: { userId: string; role: "Owner" | "Editor" }[], extr
 beforeEach(() => {
   vi.clearAllMocks();
   db.onboardingJourney.findUniqueOrThrow.mockResolvedValue({ updatedAt: new Date(V2) });
+  db.$transaction.mockImplementation(async (fn: (tx: typeof db) => Promise<unknown>) => fn(db));
 });
 
 describe("who can do what", () => {
@@ -158,15 +165,81 @@ describe("publishing", () => {
     expect(await publishJourney(member, "j1", bad, V1)).toMatchObject({ ok: false, status: 400 });
   });
 
-  it("writes the draft and the live copy together under the version check", async () => {
+  it("writes the draft and the live copy together under the version check, snapshotting a version", async () => {
     db.onboardingJourney.findUnique.mockResolvedValue(row([{ userId: "me", role: "Editor" }]));
     db.onboardingJourney.updateMany.mockResolvedValue({ count: 1 });
+    db.onboardingJourneyVersion.findFirst.mockResolvedValue({ number: 2 });
     const draft = createJourneyContent();
     expect(await publishJourney(member, "j1", draft, V1)).toEqual({ ok: true, version: V2 });
     const { where, data } = db.onboardingJourney.updateMany.mock.calls[0][0];
     expect(where).toEqual({ id: "j1", updatedAt: new Date(V1) });
     expect(data.draft).toEqual(data.published);
     expect(data.publishedAt).toBeInstanceOf(Date);
+    const snapshot = db.onboardingJourneyVersion.create.mock.calls[0][0].data;
+    expect(snapshot).toMatchObject({ journeyId: "j1", number: 3 });
+    expect(snapshot.content).toEqual(data.published);
+  });
+
+  it("refuses to publish or save while the journey is live", async () => {
+    const live = { title: "Live", description: "", modules: [mod("a")] };
+    db.onboardingJourney.findUnique.mockResolvedValue(row([{ userId: "me", role: "Owner" }], { published: live }));
+    expect(await publishJourney(member, "j1", createJourneyContent(), V1)).toMatchObject({ ok: false, status: 409 });
+    expect(await saveDraft(member, "j1", createJourneyContent(), V1)).toMatchObject({ ok: false, status: 409 });
+    expect(db.onboardingJourney.updateMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("unpublishJourney", () => {
+  const live = { title: "Live", description: "", modules: [mod("a")] };
+
+  it("pins started learners to the live snapshot and takes the journey down", async () => {
+    db.onboardingJourney.findUnique.mockResolvedValue(row([{ userId: "me", role: "Owner" }], { published: live }));
+    db.onboardingJourneyVersion.findFirst.mockResolvedValue({ id: "v2", number: 2, content: live });
+    expect(await unpublishJourney(member, "j1")).toEqual({ ok: true, version: V2 });
+    expect(db.onboardingJourneyVersion.create).not.toHaveBeenCalled();
+    expect(db.onboardingJourneyProgress.updateMany).toHaveBeenCalledWith({
+      where: { journeyId: "j1", versionId: null },
+      data: { versionId: "v2" },
+    });
+    const update = db.onboardingJourney.update.mock.calls[0][0];
+    expect(update.data.publishedAt).toBeNull();
+  });
+
+  it("creates the missing snapshot for journeys published before versioning", async () => {
+    db.onboardingJourney.findUnique.mockResolvedValue(row([{ userId: "me", role: "Owner" }], { published: live }));
+    db.onboardingJourneyVersion.findFirst.mockResolvedValue(null);
+    db.onboardingJourneyVersion.create.mockResolvedValue({ id: "v1", number: 1, content: live });
+    expect(await unpublishJourney(member, "j1")).toEqual({ ok: true, version: V2 });
+    expect(db.onboardingJourneyVersion.create.mock.calls[0][0].data).toMatchObject({ journeyId: "j1", number: 1, content: live });
+    expect(db.onboardingJourneyProgress.updateMany.mock.calls[0][0].data).toEqual({ versionId: "v1" });
+  });
+
+  it("refuses when the journey isn't published", async () => {
+    db.onboardingJourney.findUnique.mockResolvedValue(row([{ userId: "me", role: "Owner" }]));
+    expect(await unpublishJourney(member, "j1")).toMatchObject({ ok: false, status: 400 });
+  });
+});
+
+describe("adoptLatestVersion", () => {
+  const live = { title: "Live", description: "", modules: [mod("a")] };
+
+  it("moves the learner to the live content, dropping keys it no longer has", async () => {
+    db.onboardingJourney.findUnique.mockResolvedValue({
+      published: live,
+      progress: [{ id: "p1", completed: ["a", "gone", "gone#lab"], versionId: "v1" }],
+    });
+    expect(await adoptLatestVersion(member, "j1")).toEqual({ ok: true });
+    expect(db.onboardingJourneyProgress.update).toHaveBeenCalledWith({
+      where: { id: "p1" },
+      data: { versionId: null, completed: ["a"] },
+    });
+  });
+
+  it("refuses when already on the latest or nothing is live", async () => {
+    db.onboardingJourney.findUnique.mockResolvedValue({ published: live, progress: [{ id: "p1", completed: [], versionId: null }] });
+    expect(await adoptLatestVersion(member, "j1")).toMatchObject({ ok: false, status: 400 });
+    db.onboardingJourney.findUnique.mockResolvedValue({ published: null, progress: [{ id: "p1", completed: [], versionId: "v1" }] });
+    expect(await adoptLatestVersion(member, "j1")).toMatchObject({ ok: false, status: 400 });
   });
 });
 
@@ -180,11 +253,22 @@ describe("discarding and deleting", () => {
   });
 
   it("deletes a never-published journey, owners only", async () => {
+    db.onboardingJourneyVersion.findFirst.mockResolvedValue(null);
     db.onboardingJourney.findUnique.mockResolvedValue(row([{ userId: "me", role: "Editor" }]));
     expect(await discardDraft(member, "j1")).toMatchObject({ ok: false, status: 403 });
     db.onboardingJourney.findUnique.mockResolvedValue(row([{ userId: "me", role: "Owner" }]));
     expect(await discardDraft(member, "j1")).toEqual({ ok: true, deleted: true });
     expect(db.onboardingJourney.delete).toHaveBeenCalledWith({ where: { id: "j1" } });
+  });
+
+  it("restores the last snapshot instead of deleting a journey that was published before", async () => {
+    const snapshot = { title: "Snap", description: "", modules: [mod("a")] };
+    db.onboardingJourney.findUnique.mockResolvedValue(row([{ userId: "me", role: "Editor" }]));
+    db.onboardingJourneyVersion.findFirst.mockResolvedValue({ content: snapshot });
+    db.onboardingJourney.update.mockResolvedValue({ updatedAt: new Date(V2) });
+    expect(await discardDraft(member, "j1")).toEqual({ ok: true, deleted: false, version: V2 });
+    expect(db.onboardingJourney.delete).not.toHaveBeenCalled();
+    expect(db.onboardingJourney.update.mock.calls[0][0].data).toEqual({ draft: snapshot });
   });
 
   it("only lets owners delete", async () => {
@@ -251,6 +335,16 @@ describe("completeSteps", () => {
     db.onboardingJourney.findUnique.mockResolvedValue({ published: null, progress: [] });
     expect(await completeSteps(member, "j1", ["a"])).toMatchObject({ ok: false, status: 404 });
   });
+
+  it("validates a pinned learner against their snapshot, even after an unpublish", async () => {
+    const snapshot = { title: "Old", description: "", modules: [mod("old")] };
+    db.onboardingJourney.findUnique.mockResolvedValue({
+      published: null,
+      progress: [{ completed: [], version: { content: snapshot } }],
+    });
+    expect(await completeSteps(member, "j1", ["old"])).toEqual({ ok: true, completed: ["old"] });
+    expect(await completeSteps(member, "j1", ["a"])).toMatchObject({ ok: false, status: 400 });
+  });
 });
 
 describe("loadPreviewJourney", () => {
@@ -263,7 +357,13 @@ describe("loadPreviewJourney", () => {
   it("shows editors the saved draft, not the live version, with empty progress", async () => {
     db.onboardingJourney.findFirst.mockResolvedValue(previewRow([{ userId: "me", role: "Editor" }]));
     const found = await loadPreviewJourney(member, "dom-1", "j1");
-    expect(found).toMatchObject({ role: "editor", started: true, completed: [], preview: true, creator: "Ada Lovelace" });
+    expect(found).toMatchObject({
+      role: "editor",
+      started: true,
+      completed: [],
+      preview: true,
+      creator: { name: "Ada Lovelace", photoUrl: null },
+    });
     expect(found?.journey.id).toBe("j1");
     expect(found?.journey.modules.map((m) => m.id)).toEqual(["a", "b", "c", "d"]);
     expect(db.onboardingJourney.findFirst).toHaveBeenCalledWith(
@@ -301,6 +401,67 @@ describe("loadPreviewJourney", () => {
   it("is distinguishable from the learner view", async () => {
     db.onboardingJourney.findFirst.mockResolvedValue({ ...previewRow([]), progress: [] });
     expect(await loadLearnerJourney(member, "dom-1", "j1")).toMatchObject({ preview: false, role: null });
+  });
+});
+
+describe("loadLearnerJourney versions and offering scoping", () => {
+  const live = { title: "Live", description: "", modules: [mod("a")] };
+  const snapshot = { title: "Old", description: "", modules: [mod("old")] };
+  const base = (extra: Record<string, unknown> = {}) => ({
+    ...row([], { published: live }),
+    createdBy: null,
+    publicizedAt: null,
+    offering: null,
+    progress: [],
+    ...extra,
+  });
+
+  it("serves a pinned learner their snapshot and offers the live version", async () => {
+    db.onboardingJourney.findFirst.mockResolvedValue(base({ progress: [{ completed: ["old"], version: { content: snapshot } }] }));
+    const found = await loadLearnerJourney(member, "dom-1", "j1");
+    expect(found?.journey.modules.map((m) => m.id)).toEqual(["old"]);
+    expect(found?.updateAvailable).toBe(true);
+  });
+
+  it("keeps serving the snapshot after an unpublish, with no update offered", async () => {
+    db.onboardingJourney.findFirst.mockResolvedValue(
+      base({ published: null, progress: [{ completed: [], version: { content: snapshot } }] }),
+    );
+    const found = await loadLearnerJourney(member, "dom-1", "j1");
+    expect(found?.journey.title).toBe("Old");
+    expect(found?.updateAvailable).toBe(false);
+  });
+
+  it("hides an unpublished journey from learners who never started", async () => {
+    db.onboardingJourney.findFirst.mockResolvedValue(base({ published: null }));
+    expect(await loadLearnerJourney(member, "dom-1", "j1")).toBeNull();
+  });
+
+  it("gates an offering-scoped journey to enrollees and instructors", async () => {
+    db.onboardingJourney.findFirst.mockResolvedValue(base({ offering: { id: "off1" } }));
+    db.instructorAssignment.count.mockResolvedValue(0);
+    db.educationApplication.count.mockResolvedValue(0);
+    expect(await loadLearnerJourney(member, "dom-1", "j1")).toBeNull();
+    db.educationApplication.count.mockResolvedValue(1);
+    expect(await loadLearnerJourney(member, "dom-1", "j1")).toMatchObject({ role: null });
+    expect(db.educationApplication.count).toHaveBeenCalledWith({
+      where: { offeringId: "off1", applicantUserId: "me", status: "Approved" },
+    });
+  });
+
+  it("opens a publicized paired journey to everyone", async () => {
+    db.onboardingJourney.findFirst.mockResolvedValue(base({ offering: { id: "off1" }, publicizedAt: new Date() }));
+    expect(await loadLearnerJourney(member, "dom-1", "j1")).not.toBeNull();
+    expect(db.educationApplication.count).not.toHaveBeenCalled();
+  });
+
+  it("lets collaborators open a scoped journey without enrollment", async () => {
+    db.onboardingJourney.findFirst.mockResolvedValue({
+      ...base({ offering: { id: "off1" } }),
+      collaborators: [{ userId: "me", role: "Editor" }],
+    });
+    expect(await loadLearnerJourney(member, "dom-1", "j1")).toMatchObject({ role: "editor" });
+    expect(db.educationApplication.count).not.toHaveBeenCalled();
   });
 });
 

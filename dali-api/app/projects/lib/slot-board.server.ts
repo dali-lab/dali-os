@@ -6,6 +6,7 @@ import { parseColumnOp } from "~/forms/lib/column-ops";
 import { parseFormDataJson } from "~/lib/safe-json";
 import { currentTerm } from "~/lib/roles";
 import { resyncIntentSets } from "./intent-validation";
+import { resyncBidSets } from "./bid-validation";
 import { deleteFormResponse } from "~/forms/lib/form-response.server";
 
 // Which staffing cycles a slot board reads for the viewed ?term=: every cycle
@@ -67,6 +68,9 @@ export async function setBoardColumn(
   // Stored intent follows the mapping, as when the full mapper saves.
   if (slot === "intent-to-work" && (op.op === "role" || op.op === "statusMap")) {
     await resyncIntentSets(cycleId, result.mapping);
+  }
+  if (slot === "project-bids") {
+    await resyncBidSets(cycleId, result.mapping, result.questions);
   }
   return Response.json({ ok: true });
 }
