@@ -40,30 +40,35 @@ export async function addExternalMentor(a: Ctx & ExternalMentorKey, tx?: EventTx
       domainId: a.domainId,
     },
   };
-  const existing = await prisma.externalMentor.findUnique({ where, select: { id: true } });
-  if (existing) return existing;
-  const created = await withEventsTx(tx, async (db) => {
-    const row = await db.externalMentor.create({
-      data: {
-        staffingCycleId: a.cycleId,
-        projectId: a.projectId,
-        domainId: a.domainId,
-        userId: a.userId,
-        createdById: a.actorId,
-      },
+  const { row, isNew } = await withEventsTx(tx, async (db) => {
+    const [inserted] = await db.externalMentor.createManyAndReturn({
+      data: [
+        {
+          staffingCycleId: a.cycleId,
+          projectId: a.projectId,
+          domainId: a.domainId,
+          userId: a.userId,
+          createdById: a.actorId,
+        },
+      ],
+      skipDuplicates: true,
       select: { id: true },
     });
+    if (!inserted) {
+      const existing = await db.externalMentor.findUniqueOrThrow({ where, select: { id: true } });
+      return { row: existing, isNew: false };
+    }
     await emit(db, {
       type: "staffing.external_mentor.added",
-      entityId: row.id,
+      entityId: inserted.id,
       actor: memberActor(a.actorId),
       data: { cycleId: a.cycleId, projectId: a.projectId, userId: a.userId, domainId: a.domainId },
       request: a.request,
     });
-    return row;
+    return { row: inserted, isNew: true };
   });
-  afterCommit(() => publishCycleChange(a.cycleId));
-  return created;
+  if (isNew) afterCommit(() => publishCycleChange(a.cycleId));
+  return row;
 }
 
 export async function removeExternalMentor(a: Ctx & { id: string }, tx?: EventTx): Promise<{ removed: boolean }> {
@@ -90,13 +95,12 @@ export async function addStaffingBoardMember(
   a: Ctx & { cycleId: string; userId: string },
   tx?: EventTx,
 ): Promise<{ added: boolean }> {
-  const where = { userId_staffingCycleId: { userId: a.userId, staffingCycleId: a.cycleId } };
-  const existing = await prisma.staffingBoardMember.findUnique({ where, select: { userId: true } });
-  if (existing) return { added: false };
-  await withEventsTx(tx, async (db) => {
-    await db.staffingBoardMember.create({
-      data: { userId: a.userId, staffingCycleId: a.cycleId, addedById: a.actorId },
+  const added = await withEventsTx(tx, async (db) => {
+    const res = await db.staffingBoardMember.createMany({
+      data: [{ userId: a.userId, staffingCycleId: a.cycleId, addedById: a.actorId }],
+      skipDuplicates: true,
     });
+    if (res.count === 0) return false;
     await emit(db, {
       type: "staffing.board_member.added",
       entityId: a.userId,
@@ -104,9 +108,10 @@ export async function addStaffingBoardMember(
       data: { cycleId: a.cycleId },
       request: a.request,
     });
+    return true;
   });
-  afterCommit(() => publishCycleChange(a.cycleId));
-  return { added: true };
+  if (added) afterCommit(() => publishCycleChange(a.cycleId));
+  return { added };
 }
 
 export async function removeStaffingBoardMember(

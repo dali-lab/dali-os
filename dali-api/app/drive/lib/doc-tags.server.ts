@@ -68,33 +68,29 @@ export async function setDocTag(
 ): Promise<boolean> {
   const { targetType, targetId, tagId, op } = args;
   const actor = memberActor(args.actorId);
-  const existing =
-    targetType === "doc"
-      ? await prisma.pageTag.findUnique({ where: { pageId_tagId: { pageId: targetId, tagId } }, select: { tagId: true } })
-      : await prisma.projectFileTag.findUnique({
-          where: { fileId_tagId: { fileId: targetId, tagId } },
-          select: { tagId: true },
-        });
-  if ((op === "add") === (existing !== null)) return false;
 
-  await withEventsTx(tx, async (db) => {
+  return withEventsTx(tx, async (db) => {
     if (targetType === "doc") {
-      if (op === "add") await db.pageTag.create({ data: { pageId: targetId, tagId } });
-      else await db.pageTag.deleteMany({ where: { pageId: targetId, tagId } });
       if (op === "add") {
+        const res = await db.pageTag.createMany({ data: [{ pageId: targetId, tagId }], skipDuplicates: true });
+        if (res.count === 0) return false;
         await emit(db, { type: "document.tagged", entityId: targetId, actor, data: { tagId }, request: args.request });
       } else {
+        const res = await db.pageTag.deleteMany({ where: { pageId: targetId, tagId } });
+        if (res.count === 0) return false;
         await emit(db, { type: "document.untagged", entityId: targetId, actor, data: { tagId }, request: args.request });
       }
-      return;
+      return true;
     }
-    if (op === "add") await db.projectFileTag.create({ data: { fileId: targetId, tagId } });
-    else await db.projectFileTag.deleteMany({ where: { fileId: targetId, tagId } });
     if (op === "add") {
+      const res = await db.projectFileTag.createMany({ data: [{ fileId: targetId, tagId }], skipDuplicates: true });
+      if (res.count === 0) return false;
       await emit(db, { type: "file.tagged", entityId: targetId, actor, data: { tagId }, request: args.request });
     } else {
+      const res = await db.projectFileTag.deleteMany({ where: { fileId: targetId, tagId } });
+      if (res.count === 0) return false;
       await emit(db, { type: "file.untagged", entityId: targetId, actor, data: { tagId }, request: args.request });
     }
+    return true;
   });
-  return true;
 }

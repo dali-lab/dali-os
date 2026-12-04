@@ -127,16 +127,24 @@ describe("archiveDocTag", () => {
 
 describe("setDocTag", () => {
   const base = { tagId: "t1", actorId: "ada" } as const;
+  const ADDED = { count: 1 };
+  const NOOP = { count: 0 };
+
+  beforeEach(() => {
+    db.pageTag.createMany = vi.fn().mockResolvedValue(ADDED);
+    db.projectFileTag.createMany = vi.fn().mockResolvedValue(ADDED);
+    db.pageTag.deleteMany.mockResolvedValue(ADDED);
+    db.projectFileTag.deleteMany.mockResolvedValue(ADDED);
+  });
 
   it("adds a tag to a doc and emits document.tagged", async () => {
     const request = new Request("http://localhost/x");
     expect(await setDocTag({ ...base, targetType: "doc", targetId: "p1", op: "add", request })).toBe(true);
-    expect(db.pageTag.create).toHaveBeenCalledWith({ data: { pageId: "p1", tagId: "t1" } });
+    expect(db.pageTag.createMany).toHaveBeenCalledWith({ data: [{ pageId: "p1", tagId: "t1" }], skipDuplicates: true });
     expect(emit).toHaveBeenCalledWith(db, { type: "document.tagged", entityId: "p1", actor, data: { tagId: "t1" }, request });
   });
 
   it("removes a tag from a doc and emits document.untagged", async () => {
-    db.pageTag.findUnique.mockResolvedValue({ tagId: "t1" });
     expect(await setDocTag({ ...base, targetType: "doc", targetId: "p1", op: "remove" })).toBe(true);
     expect(db.pageTag.deleteMany).toHaveBeenCalledWith({ where: { pageId: "p1", tagId: "t1" } });
     expect(emit).toHaveBeenCalledWith(db, expect.objectContaining({ type: "document.untagged", entityId: "p1", actor, data: { tagId: "t1" } }));
@@ -144,43 +152,40 @@ describe("setDocTag", () => {
 
   it("adds a tag to a file and emits file.tagged", async () => {
     expect(await setDocTag({ ...base, targetType: "file", targetId: "f1", op: "add" })).toBe(true);
-    expect(db.projectFileTag.create).toHaveBeenCalledWith({ data: { fileId: "f1", tagId: "t1" } });
+    expect(db.projectFileTag.createMany).toHaveBeenCalledWith({ data: [{ fileId: "f1", tagId: "t1" }], skipDuplicates: true });
     expect(emit).toHaveBeenCalledWith(db, expect.objectContaining({ type: "file.tagged", entityId: "f1", actor, data: { tagId: "t1" } }));
   });
 
   it("removes a tag from a file and emits file.untagged", async () => {
-    db.projectFileTag.findUnique.mockResolvedValue({ tagId: "t1" });
     expect(await setDocTag({ ...base, targetType: "file", targetId: "f1", op: "remove" })).toBe(true);
     expect(db.projectFileTag.deleteMany).toHaveBeenCalledWith({ where: { fileId: "f1", tagId: "t1" } });
     expect(emit).toHaveBeenCalledWith(db, expect.objectContaining({ type: "file.untagged", entityId: "f1", data: { tagId: "t1" } }));
   });
 
-  it.each(["doc", "file"] as const)("returns false with no write and no emit when adding an already-applied tag on a %s", async (targetType) => {
-    db.pageTag.findUnique.mockResolvedValue({ tagId: "t1" });
-    db.projectFileTag.findUnique.mockResolvedValue({ tagId: "t1" });
+  it.each(["doc", "file"] as const)("returns false without emitting when the tag was already applied on a %s", async (targetType) => {
+    db.pageTag.createMany.mockResolvedValue(NOOP);
+    db.projectFileTag.createMany.mockResolvedValue(NOOP);
     expect(await setDocTag({ ...base, targetType, targetId: "x1", op: "add" })).toBe(false);
-    expect(db.pageTag.create).not.toHaveBeenCalled();
-    expect(db.projectFileTag.create).not.toHaveBeenCalled();
     expect(emit).not.toHaveBeenCalled();
   });
 
-  it.each(["doc", "file"] as const)("returns false with no write and no emit when removing an absent tag on a %s", async (targetType) => {
+  it.each(["doc", "file"] as const)("returns false without emitting when removing an absent tag on a %s", async (targetType) => {
+    db.pageTag.deleteMany.mockResolvedValue(NOOP);
+    db.projectFileTag.deleteMany.mockResolvedValue(NOOP);
     expect(await setDocTag({ ...base, targetType, targetId: "x1", op: "remove" })).toBe(false);
-    expect(db.pageTag.deleteMany).not.toHaveBeenCalled();
-    expect(db.projectFileTag.deleteMany).not.toHaveBeenCalled();
     expect(emit).not.toHaveBeenCalled();
   });
 
   it("does not emit when the write throws", async () => {
-    db.pageTag.create.mockRejectedValue(new Error("boom"));
+    db.pageTag.createMany.mockRejectedValue(new Error("boom"));
     await expect(setDocTag({ ...base, targetType: "doc", targetId: "p1", op: "add" })).rejects.toThrow("boom");
     expect(emit).not.toHaveBeenCalled();
   });
 
   it("uses a passed transaction instead of opening one", async () => {
-    const tx = { projectFileTag: { create: vi.fn(), deleteMany: vi.fn() } };
+    const tx = { projectFileTag: { createMany: vi.fn().mockResolvedValue(ADDED), deleteMany: vi.fn() } };
     expect(await setDocTag({ ...base, targetType: "file", targetId: "f1", op: "add" }, tx as never)).toBe(true);
-    expect(tx.projectFileTag.create).toHaveBeenCalled();
+    expect(tx.projectFileTag.createMany).toHaveBeenCalled();
     expect(db.$transaction).not.toHaveBeenCalled();
     expect(emit).toHaveBeenCalledWith(tx, expect.objectContaining({ type: "file.tagged" }));
   });
