@@ -3,7 +3,7 @@
 // open/resolved state, so there is nothing to mark done.
 
 import { prisma } from "~/lib/db.server";
-import { isCore, isLabMemberOrAlum, isProjectMember } from "~/lib/roles";
+import { getServicePolicy, isCore, isLabMemberOrAlum, isProjectMember } from "~/lib/roles";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { addReaction, commentReactionStore } from "~/lib/reactions.server";
 import { publishCommentChange } from "~/lib/comment-events.server";
@@ -100,6 +100,21 @@ async function canCommentOnTarget(callerId: string, targetType: CommentTarget, t
   return isProjectMember(callerId, file.projectId);
 }
 
+async function withinServiceProject(callerId: string, targetType: string, targetId: string): Promise<boolean> {
+  const service = await getServicePolicy(callerId);
+  if (!service) return true;
+  if (service.policy !== "project" || !service.projectId) return false;
+  if (targetType === "doc") {
+    const page = await prisma.page.findUnique({ where: { id: targetId }, select: { workspaceType: true, workspaceId: true } });
+    return page?.workspaceType === "Project" && page.workspaceId === service.projectId;
+  }
+  if (targetType === "file") {
+    const file = await prisma.projectFile.findUnique({ where: { id: targetId }, select: { projectId: true } });
+    return file?.projectId === service.projectId;
+  }
+  return false;
+}
+
 async function requireComment(commentId: string) {
   const comment = await prisma.docComment.findUnique({
     where: { id: commentId },
@@ -119,7 +134,7 @@ export async function runManageComment(callerId: string, input: ManageCommentInp
     if (!body) throw new ManageCommentError("Body is required", 400);
     if (body.length > 5000) throw new ManageCommentError("Body too long", 400);
 
-    if (!(await canCommentOnTarget(callerId, targetType, targetId))) {
+    if (!(await withinServiceProject(callerId, targetType, targetId)) || !(await canCommentOnTarget(callerId, targetType, targetId))) {
       throw new ManageCommentError("Forbidden", 403);
     }
 
@@ -170,7 +185,7 @@ export async function runManageComment(callerId: string, input: ManageCommentInp
   if (input.action === "react" || input.action === "unreact") {
     const emoji = input.emoji!.trim();
     if (!emoji) throw new ManageCommentError("Emoji is required", 400);
-    // doc targets require canComment; file/pagedoc just require being an authenticated caller
+    if (!(await withinServiceProject(callerId, comment.targetType, comment.targetId))) throw new ManageCommentError("Forbidden", 403);
     if (comment.targetType === "doc") {
       const access = await getPageAccess(callerId, comment.targetId);
       if (!access.canComment) throw new ManageCommentError("Forbidden", 403);
