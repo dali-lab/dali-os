@@ -99,3 +99,18 @@ describe("fakeEventPages", () => {
     expect(fakeEventPages("ada.fake@example.com", new URLSearchParams())).toEqual([]);
   });
 });
+
+describe("fakeEventById", () => {
+  it("resolves any listed event by its id, and misses unknown ids", async () => {
+    const { fakeEventById } = await import("~/calendar/lib/fake-gcal.server");
+    const all = fakeEventPages("ada.fake@example.com", WEEK);
+    expect(all.length).toBeGreaterThan(0);
+    for (const e of all.slice(0, 5)) {
+      expect(fakeEventById("ada.fake@example.com", e.id)).toEqual(e);
+    }
+    expect(fakeEventById("ada.fake@example.com", "fake-123-2026-12-08-99")).toBeNull();
+    expect(fakeEventById("ada.fake@example.com", "not-a-fake-id")).toBeNull();
+    // Another calendar's hash never matches this calendar's ids.
+    expect(fakeEventById("projects.ada.fake@example.com", all[0].id)).toBeNull();
+  });
+});

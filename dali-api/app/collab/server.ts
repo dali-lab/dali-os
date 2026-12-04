@@ -14,7 +14,11 @@ const WS_MAX_PAYLOAD_BYTES = 4_194_304; // 4 MB
 const WS_MAX_CONNECTIONS = 100;
 const WS_MAX_CONNECTIONS_PER_USER = 20;
 
-let server: Server | null = null;
+// On globalThis, not module state: Vite's dev-server SSR reload re-evaluates
+// this module, and a fresh `server` variable would start a second Hocuspocus
+// on the same port and crash the process with EADDRINUSE.
+const serverSlot = globalThis as { __daliCollabServer?: Server | null };
+let server: Server | null = serverSlot.__daliCollabServer ?? null;
 let connectionCount = 0;
 const userConnectionCounts = new Map<string, number>();
 
@@ -59,7 +63,7 @@ export function startCollabServer() {
     );
   }
 
-  server = new Server({
+  server = serverSlot.__daliCollabServer = new Server({
     port,
     // Debounce writes — Hocuspocus buffers onChange calls and flushes
     // to onStoreDocument every `debounce` ms.

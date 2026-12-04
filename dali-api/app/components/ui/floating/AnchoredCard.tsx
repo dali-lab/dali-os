@@ -46,7 +46,7 @@ export function AnchoredCard({
   const [overPos, setOverPos] = useState<{ left: number; top: number } | null>(null);
   const over = placement === "over";
 
-  const { refs, floatingStyles, context } = useFloating({
+  const { refs, floatingStyles, context, elements } = useFloating({
     open: true,
     onOpenChange: (open) => {
       if (!open) onClose();
@@ -61,12 +61,15 @@ export function AnchoredCard({
     ],
   });
 
+  // Keyed on the stateful element, not the ref: FloatingPortal mounts the
+  // card a beat after the first render, and a ref would miss that.
+  const floatingEl = elements.floating;
   useLayoutEffect(() => {
     if (!over || !anchor) {
       setOverPos(null);
       return;
     }
-    const el = refs.floating.current;
+    const el = floatingEl;
     if (!el) return;
     const place = () =>
       setOverPos({
@@ -81,7 +84,7 @@ export function AnchoredCard({
       ro.disconnect();
       window.removeEventListener("resize", place);
     };
-  }, [over, anchor, refs]);
+  }, [over, anchor, floatingEl]);
 
   useLayoutEffect(() => {
     refs.setPositionReference(anchor ? { getBoundingClientRect: () => anchor } : null);

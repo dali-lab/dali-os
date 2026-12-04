@@ -1314,12 +1314,12 @@ export function WeekGridEvent({
               )}
               {!e.meeting && e.trackable && (
                 // An external event with nothing behind it yet. Tracking it is
-                // what gives the popover the note + attendance row above.
+                // what gives the popover the note + attendance rows.
                 <div
-                  className="mt-3.5 border-t border-os-container pt-3"
+                  className="mt-3 border-t border-os-container pt-2"
                   onPointerDown={(ev) => ev.stopPropagation()}
                 >
-                  <TrackEventButton trackable={e.trackable} className={popoverActionBtn} />
+                  <TrackEventButton trackable={e.trackable} className={popoverRowBtn} />
                 </div>
               )}
             </>
