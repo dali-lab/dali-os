@@ -138,6 +138,12 @@ export const FEATURE_FLAGS = [
       "A Paperwork page under Lab that gathers a member's occasional lab tasks: sent-back expenses and documents to sign, this term's staffing forms, classes and applications, expenses and partner referrals, and one-time setup. Replaces the separate Expenses and Refer a partner items in Lab. Ships off.",
   },
   {
+    key: "core-term-forms",
+    label: "Core term forms",
+    description:
+      "Core gets a Term forms page that replaces Intent to Work, Project Bids and Level Up: each form shows which term it is for, whether it is open, who has responded and who is missing, with Open, Close, Reopen and Remind, plus Needs Core badges for term forms and Agreements. Members see the same open form in Paperwork. Ships off.",
+  },
+  {
     key: "booking-links",
     label: "Booking links",
     description:

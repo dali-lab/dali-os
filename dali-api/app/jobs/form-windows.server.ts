@@ -6,6 +6,7 @@
 
 import { prisma } from "~/lib/db.server";
 import { newPublicToken } from "~/forms/lib/form-publish.server";
+import { isRosterSlot, loadExpectedRoster } from "~/projects/lib/term-forms.server";
 import type { JobContext, JobResult } from "~/jobs/registry";
 
 // First run (or a rebuilt jobs table) has no cursor; sweeping all history
@@ -37,13 +38,25 @@ export async function runFormWindows({
       where: { id: f.id },
       data: { published: true, publicToken: f.publicToken ?? newPublicToken() },
     });
+    await prisma.staffingCycleFormBinding.updateMany({
+      where: { formId: f.id, openedAt: null, formVersionId: await latestVersionId(f.id) },
+      data: { openedAt: now },
+    });
     opened++;
   }
 
+  const closing = await prisma.form.findMany({
+    where: { published: true, closesAt: { gt: since, lte: now } },
+    select: { id: true },
+  });
   const closed = await prisma.form.updateMany({
     where: { published: true, closesAt: { gt: since, lte: now } },
     data: { published: false },
   });
+  await snapshotClosedBindings(
+    closing.map((f) => f.id),
+    now,
+  );
 
   return {
     items: opened + closed.count,
@@ -51,4 +64,33 @@ export async function runFormWindows({
       `opened=${opened} closed=${closed.count}` +
       (skipped > 0 ? ` skippedNoVersions=${skipped}` : ""),
   };
+}
+
+async function latestVersionId(formId: string): Promise<string | undefined> {
+  const latest = await prisma.formVersion.findFirst({
+    where: { formId },
+    orderBy: { versionNumber: "desc" },
+    select: { id: true },
+  });
+  return latest?.id;
+}
+
+// Stamps the binding that was collecting, so the term's close date and
+// expected roster survive the form being reused for the next term.
+async function snapshotClosedBindings(formIds: string[], now: Date): Promise<void> {
+  if (formIds.length === 0) return;
+  const bindings = await prisma.staffingCycleFormBinding.findMany({
+    where: { formId: { in: formIds }, closedAt: null },
+    select: { id: true, slot: true, formId: true, formVersionId: true },
+  });
+  let roster: string[] | null = null;
+  for (const b of bindings) {
+    const latest = await latestVersionId(b.formId);
+    if (b.formVersionId && latest && b.formVersionId !== latest) continue;
+    if (isRosterSlot(b.slot)) roster ??= await loadExpectedRoster();
+    await prisma.staffingCycleFormBinding.update({
+      where: { id: b.id },
+      data: { closedAt: now, expectedUserIds: isRosterSlot(b.slot) ? roster! : [] },
+    });
+  }
 }

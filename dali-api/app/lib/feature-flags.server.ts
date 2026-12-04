@@ -147,6 +147,19 @@ export async function isFeatureEnabledForEveryone(
   return config.enabled && config.everyone;
 }
 
+// Master switch only, ignoring who is targeted. For server paths that must
+// resolve data the same way for every viewer while a flag rolls out.
+export async function isFeatureSwitchedOn(
+  key: FeatureFlagKey,
+  request?: Request,
+): Promise<boolean> {
+  const def = FEATURE_FLAGS.find((f) => f.key === key);
+  if (!def) return false;
+  const byKey = await getFeatureFlagRows(request);
+  const row = byKey.get(key);
+  return row ? row.enabled : defaultConfig(def).enabled;
+}
+
 // Which of a multi-value flag's options applies to this user, or null when the
 // flag doesn't target them.
 export async function resolveFlagVariant(

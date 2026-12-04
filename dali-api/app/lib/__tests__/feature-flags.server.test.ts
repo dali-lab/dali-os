@@ -37,6 +37,7 @@ vi.mock("~/lib/feature-flags", async () => {
 import {
   isFeatureEnabled,
   isFeatureEnabledForEveryone,
+  isFeatureSwitchedOn,
   listFlagsForAdmin,
   resolveFeatureFlags,
   resolveFlagVariant,
@@ -196,6 +197,18 @@ describe("isFeatureEnabledForEveryone", () => {
     expect(await isFeatureEnabledForEveryone(asKey("rolled-out"))).toBe(true);
     expect(await isFeatureEnabledForEveryone(asKey("enabled-only"))).toBe(false);
     expect(await isFeatureEnabledForEveryone(asKey("plain"))).toBe(false);
+  });
+});
+
+describe("isFeatureSwitchedOn", () => {
+  it("follows the master switch whatever the targeting, and false for unknown keys", async () => {
+    prismaMock.featureFlag.findMany.mockResolvedValue([
+      row("plain", { enabled: true, everyone: false, roles: ["isCore"] }),
+      row("rolled-out", { enabled: false, everyone: true }),
+    ]);
+    expect(await isFeatureSwitchedOn(asKey("plain"))).toBe(true);
+    expect(await isFeatureSwitchedOn(asKey("rolled-out"))).toBe(false);
+    expect(await isFeatureSwitchedOn(asKey("nope"))).toBe(false);
   });
 });
 
