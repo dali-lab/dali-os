@@ -3,6 +3,7 @@
 // See referral-quiz.ts for the quiz content.
 
 import { prisma } from "~/lib/db.server";
+import { emit, memberActor, withEvents } from "~/lib/events/emit.server";
 import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { getUserRoles } from "~/lib/roles";
 import type { PartnerReferralTier } from "~/generated/prisma/enums";
@@ -56,21 +57,30 @@ export type CreateReferralInput = {
 export async function createPartnerReferral(
   input: CreateReferralInput,
 ): Promise<{ id: string }> {
-  const referral = await prisma.partnerReferral.create({
-    data: {
-      referredByUserId: input.referredByUserId,
-      tier: input.tier,
-      partnerName: input.partnerName.trim(),
-      partnerEmail: input.partnerEmail?.trim() || null,
-      partnerAffiliation: input.partnerAffiliation?.trim() || null,
-      partnerOrgName: input.partnerOrgName?.trim() || null,
-      context: input.context.trim(),
-      // Pitch body only applies on the FullPitch tier; coerce others to null
-      // even if the client somehow posted one.
-      pitchBody:
-        input.tier === "FullPitch" ? (input.pitchBody?.trim() || null) : null,
-    },
-    select: { id: true },
+  const referral = await withEvents(async (tx) => {
+    const row = await tx.partnerReferral.create({
+      data: {
+        referredByUserId: input.referredByUserId,
+        tier: input.tier,
+        partnerName: input.partnerName.trim(),
+        partnerEmail: input.partnerEmail?.trim() || null,
+        partnerAffiliation: input.partnerAffiliation?.trim() || null,
+        partnerOrgName: input.partnerOrgName?.trim() || null,
+        context: input.context.trim(),
+        // Pitch body only applies on the FullPitch tier; coerce others to null
+        // even if the client somehow posted one.
+        pitchBody:
+          input.tier === "FullPitch" ? (input.pitchBody?.trim() || null) : null,
+      },
+      select: { id: true },
+    });
+    await emit(tx, {
+      type: "partner.referral.submitted",
+      entityId: row.id,
+      actor: memberActor(input.referredByUserId),
+      data: { tier: input.tier },
+    });
+    return row;
   });
 
   const referrer = await prisma.user.findUnique({
@@ -239,11 +249,19 @@ export async function setReferralReachedOut(opts: {
   reached: boolean;
   actorUserId: string;
 }): Promise<void> {
-  await prisma.partnerReferral.update({
-    where: { id: opts.id },
-    data: {
-      reachedOutAt: opts.reached ? new Date() : null,
-      reachedOutByUserId: opts.reached ? opts.actorUserId : null,
-    },
+  await withEvents(async (tx) => {
+    await tx.partnerReferral.update({
+      where: { id: opts.id },
+      data: {
+        reachedOutAt: opts.reached ? new Date() : null,
+        reachedOutByUserId: opts.reached ? opts.actorUserId : null,
+      },
+    });
+    await emit(tx, {
+      type: "partner.referral.updated",
+      entityId: opts.id,
+      actor: memberActor(opts.actorUserId),
+      data: { reachedOut: opts.reached },
+    });
   });
 }

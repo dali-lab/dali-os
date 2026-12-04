@@ -5,12 +5,14 @@ const h = vi.hoisted(() => ({
   partnerContact: vi.fn(),
   partnerMeeting: vi.fn(),
   partnerMeetingRequest: vi.fn(),
+  partnerReferral: vi.fn(),
 }));
 vi.mock("~/lib/db.server", () => ({
   prisma: {
     partnerContact: { findUnique: h.partnerContact },
     partnerMeeting: { findFirst: h.partnerMeeting },
     partnerMeetingRequest: { findUnique: h.partnerMeetingRequest },
+    partnerReferral: { findUnique: h.partnerReferral },
   },
 }));
 vi.mock("~/lib/roles", () => ({ isCore: h.isCore }));
@@ -67,5 +69,22 @@ describe("partner-meeting-request", () => {
   it("hides a missing request", async () => {
     h.partnerMeetingRequest.mockResolvedValue(null);
     expect(await rule(row(), { userId: "p" }, request)).toBe(false);
+  });
+});
+
+describe("partner-referral", () => {
+  const rule = VISIBILITY["partner-referral"]!;
+
+  it("shows Core and the referring member only", async () => {
+    h.partnerReferral.mockResolvedValue({ referredByUserId: "m" });
+    expect(await rule(row(), { userId: "m" }, request)).toBe(true);
+    expect(await rule(row(), { userId: "other" }, request)).toBe(false);
+    h.isCore.mockResolvedValue(true);
+    expect(await rule(row(), { userId: "core" }, request)).toBe(true);
+  });
+
+  it("hides a missing referral", async () => {
+    h.partnerReferral.mockResolvedValue(null);
+    expect(await rule(row(), { userId: "m" }, request)).toBe(false);
   });
 });

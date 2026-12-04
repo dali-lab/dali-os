@@ -46,6 +46,14 @@ export const PARTNERS_VISIBILITY = {
     });
     return row?.contact.userId === viewer.userId;
   },
+  "partner-referral": async (event, viewer, request) => {
+    if (await isCore(viewer.userId, request)) return true;
+    const row = await prisma.partnerReferral.findUnique({
+      where: { id: event.entityId },
+      select: { referredByUserId: true },
+    });
+    return row?.referredByUserId === viewer.userId;
+  },
   "partner-membership": async (event, viewer, request) => {
     if (await isCore(viewer.userId, request)) return true;
     const membership = await prisma.partnerMembership.findUnique({
