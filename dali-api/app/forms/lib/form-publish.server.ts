@@ -1,4 +1,5 @@
 import { prisma } from "~/lib/db.server";
+import type { EventTx } from "~/lib/events/emit.server";
 
 // Unguessable public token for a published form's external fill URL.
 export function newPublicToken(): string {
@@ -26,6 +27,7 @@ export async function setFormPublished(
     clearWindow?: boolean;
     window?: { opensAt?: Date | null; closesAt?: Date | null };
   } = {},
+  tx?: EventTx,
 ): Promise<{ ok: true } | { error: string; status: number }> {
   const form = await prisma.form.findUnique({
     where: { id: formId },
@@ -37,7 +39,7 @@ export async function setFormPublished(
       error: "Add at least one question version before publishing.",
       status: 400,
     };
-  await prisma.form.update({
+  const update = {
     where: { id: formId },
     data: {
       published,
@@ -53,6 +55,8 @@ export async function setFormPublished(
         ? { closesAt: null }
         : {}),
     },
-  });
+  };
+  if (tx) await tx.form.update(update);
+  else await prisma.form.update(update);
   return { ok: true };
 }

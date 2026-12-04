@@ -158,7 +158,7 @@ async function runSlotAction(
     input.action === "set_slot_form"
       ? await setSlotBinding(cycleId, slot, input.formId!, callerId, { allowMove: input.allowMove === true })
       : input.action === "set_slot_published"
-        ? await setSlotPublished(cycleId, slot, input.published!)
+        ? await setSlotPublished(cycleId, slot, input.published!, callerId)
         : await setSlotGate(cycleId, slot, input.gateAudience ?? null, null, callerId);
   if (!result.ok) throw new McpInvalidError(result.error);
   const { movedFrom } = result as { movedFrom?: string };

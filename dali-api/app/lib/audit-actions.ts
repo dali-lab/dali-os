@@ -136,6 +136,7 @@ export const AUDIT_ACTIONS = [
   "staffing.assign",
   "term-form.open",
   "term-form.close",
+  "term-form.publish",
   "term-form.reopen",
   "staffing.finalize",
   "staffing.term_channel",

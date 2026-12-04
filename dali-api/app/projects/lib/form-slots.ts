@@ -8,6 +8,8 @@ import {
 import type { ColumnOp } from "~/forms/lib/column-ops";
 import type { Question } from "~/types";
 import { setFormPublished } from "~/forms/lib/form-publish.server";
+import { memberActor, withEvents } from "~/lib/events/emit.server";
+import { emitTermFormBindingChanged, emitTermFormClosed, emitTermFormPublished } from "./term-form-events.server";
 
 // Audiences an operator can lock a bound form to (a subset of the signing
 // SigningAudience enum, whose resolvers the gate reuses). Manual/HiringParticipants
@@ -173,9 +175,16 @@ export async function setSlotColumnMapping(
   if (!binding)
     return { ok: false, error: "Bind a form before mapping its columns." };
 
-  await prisma.staffingCycleFormBinding.update({
-    where: { id: binding.id },
-    data: { columnMapping: mapping as object, updatedById: userId },
+  await withEvents(async (tx) => {
+    await tx.staffingCycleFormBinding.update({
+      where: { id: binding.id },
+      data: { columnMapping: mapping as object, updatedById: userId },
+    });
+    await emitTermFormBindingChanged(tx, {
+      binding: { id: binding.id, slot, cycleId: staffingCycleId },
+      change: "mapping",
+      actor: memberActor(userId),
+    });
   });
   return { ok: true };
 }
@@ -211,9 +220,16 @@ export async function applySlotColumnOp(
     termCodes: new Map(term ? [[term.id, term.code]] : []),
   });
   if (!result.ok) return { ok: false, error: result.reason };
-  await prisma.staffingCycleFormBinding.update({
-    where: { id: binding.id },
-    data: { columnMapping: result.mapping as object, updatedById: userId },
+  await withEvents(async (tx) => {
+    await tx.staffingCycleFormBinding.update({
+      where: { id: binding.id },
+      data: { columnMapping: result.mapping as object, updatedById: userId },
+    });
+    await emitTermFormBindingChanged(tx, {
+      binding: { id: binding.id, slot, cycleId: staffingCycleId },
+      change: "mapping",
+      actor: memberActor(userId),
+    });
   });
   return { ok: true, mapping: result.mapping, questions };
 }
@@ -236,7 +252,7 @@ export async function setSlotBinding(
   // they were filled under — unbinding stops new fills reaching this cycle, it
   // doesn't rewrite what's already recorded.
   if (!formId.trim()) {
-    await clearSlotBinding(staffingCycleId, slot);
+    await clearSlotBinding(staffingCycleId, slot, userId);
     return { ok: true };
   }
 
@@ -275,6 +291,7 @@ export async function setSlotBinding(
     select: {
       id: true,
       slot: true,
+      staffingCycleId: true,
       columnMapping: true,
       gateAudience: true,
       gateAudienceGroupId: true,
@@ -308,10 +325,16 @@ export async function setSlotBinding(
         }
       : {};
 
-  await prisma.$transaction(async (tx) => {
-    if (held)
+  await withEvents(async (tx) => {
+    if (held) {
       await tx.staffingCycleFormBinding.delete({ where: { id: held.id } });
-    await tx.staffingCycleFormBinding.upsert({
+      await emitTermFormBindingChanged(tx, {
+        binding: { id: held.id, slot: held.slot, cycleId: held.staffingCycleId },
+        change: "cleared",
+        actor: memberActor(userId),
+      });
+    }
+    const bound = await tx.staffingCycleFormBinding.upsert({
       where: { staffingCycleId_slot: { staffingCycleId, slot } },
       create: {
         staffingCycleId,
@@ -327,6 +350,12 @@ export async function setSlotBinding(
         updatedById: userId,
         ...carried,
       },
+      select: { id: true },
+    });
+    await emitTermFormBindingChanged(tx, {
+      binding: { id: bound.id, slot, cycleId: staffingCycleId },
+      change: "bound",
+      actor: memberActor(userId),
     });
   });
   return heldLabel ? { ok: true, movedFrom: heldLabel } : { ok: true };
@@ -350,13 +379,20 @@ export async function setSlotGate(
   if (!binding)
     return { ok: false, error: "Bind a form before locking the app to it." };
 
-  await prisma.staffingCycleFormBinding.update({
-    where: { id: binding.id },
-    data: {
-      gateAudience: audience,
-      gateAudienceGroupId: audience === "Group" ? groupId : null,
-      updatedById: userId,
-    },
+  await withEvents(async (tx) => {
+    await tx.staffingCycleFormBinding.update({
+      where: { id: binding.id },
+      data: {
+        gateAudience: audience,
+        gateAudienceGroupId: audience === "Group" ? groupId : null,
+        updatedById: userId,
+      },
+    });
+    await emitTermFormBindingChanged(tx, {
+      binding: { id: binding.id, slot, cycleId: staffingCycleId },
+      change: "gate",
+      actor: memberActor(userId),
+    });
   });
   return { ok: true };
 }
@@ -367,25 +403,45 @@ export async function setSlotPublished(
   staffingCycleId: string,
   slot: Slot,
   published: boolean,
+  actorId: string,
   window?: { opensAt?: Date | null; closesAt?: Date | null },
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const binding = await prisma.staffingCycleFormBinding.findUnique({
     where: { staffingCycleId_slot: { staffingCycleId, slot } },
-    select: { formId: true },
+    select: { id: true, formId: true },
   });
   if (!binding)
     return { ok: false, error: "Connect a form before opening it." };
-  const result = await setFormPublished(binding.formId, published, { window });
-  return "error" in result ? { ok: false, error: result.error } : { ok: true };
+  return withEvents(async (tx) => {
+    const result = await setFormPublished(binding.formId, published, { window }, tx);
+    if ("error" in result) return { ok: false as const, error: result.error };
+    const ref = { id: binding.id, slot, cycleId: staffingCycleId };
+    if (published) await emitTermFormPublished(tx, { binding: ref, actor: memberActor(actorId), via: "slot" });
+    else await emitTermFormClosed(tx, { binding: ref, actor: memberActor(actorId) });
+    return { ok: true as const };
+  });
 }
 
 // Clearing a slot returns it to default (no form surfaced to members).
 export async function clearSlotBinding(
   staffingCycleId: string,
   slot: Slot,
+  actorId: string,
 ): Promise<void> {
-  await prisma.staffingCycleFormBinding.deleteMany({
+  const bindings = await prisma.staffingCycleFormBinding.findMany({
     where: { staffingCycleId, slot },
+    select: { id: true },
+  });
+  if (bindings.length === 0) return;
+  await withEvents(async (tx) => {
+    await tx.staffingCycleFormBinding.deleteMany({ where: { staffingCycleId, slot } });
+    for (const b of bindings) {
+      await emitTermFormBindingChanged(tx, {
+        binding: { id: b.id, slot, cycleId: staffingCycleId },
+        change: "cleared",
+        actor: memberActor(actorId),
+      });
+    }
   });
 }
 
