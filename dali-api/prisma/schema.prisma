@@ -8884,3 +8884,28 @@ model Booking {
   @@index([scheduledMeetingId])
   @@index([guestUserId])
 }
+
+enum EventActorKind {
+  member
+  service
+  system
+}
+
+// Durable record of a committed change, written in the change's transaction
+// by emit() (app/lib/events). position comes from event_position_seq at dispatch.
+model Event {
+  id           String         @id @default(cuid())
+  type         String
+  entityType   String
+  entityId     String
+  actorId      String?
+  actorKind    EventActorKind
+  data         Json           @default("{}")
+  occurredAt   DateTime       @default(now())
+  position     BigInt?        @unique
+  dispatchedAt DateTime?
+
+  @@index([dispatchedAt, occurredAt])
+  @@index([entityType, entityId])
+  @@index([type, position])
+}
