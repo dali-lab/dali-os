@@ -22,3 +22,14 @@ function mark(node: MdNode): void {
 export function remarkDocsCallout() {
   return (tree: MdNode) => mark(tree);
 }
+
+function dropComments(node: MdNode): void {
+  if (node.children) {
+    node.children = node.children.filter((c) => !(c.type === "html" && /^\s*<!--[\s\S]*-->\s*$/.test(c.value ?? "")));
+    node.children.forEach(dropComments);
+  }
+}
+
+export function remarkDropHtmlComments() {
+  return (tree: MdNode) => dropComments(tree);
+}

@@ -4,7 +4,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { headingId, plainHeadingText, rewriteDocLink } from "~/docs/model";
 import { CodeBlock } from "./CodeBlock";
-import { remarkDocsCallout } from "./callout";
+import { remarkDocsCallout, remarkDropHtmlComments } from "./callout";
 
 function textOf(node: ReactNode): string {
   if (node == null || typeof node === "boolean") return "";
@@ -49,7 +49,7 @@ export function DocsArticle({
       {description ? <p className="mt-3 text-[15px] leading-[22px] text-os-grey">{description}</p> : null}
       <div className="mt-5 text-[15px] leading-[25px] text-os-fg [word-break:break-word]">
         <ReactMarkdown
-          remarkPlugins={[remarkGfm, remarkDocsCallout]}
+          remarkPlugins={[remarkGfm, remarkDocsCallout, remarkDropHtmlComments]}
           components={{
             h2: ({ children }) => {
               const { id } = headingProps(children);
