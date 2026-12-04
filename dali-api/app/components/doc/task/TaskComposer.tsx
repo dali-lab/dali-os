@@ -1,6 +1,5 @@
 import { FloatingPortal, autoUpdate, offset, size, useFloating } from "@floating-ui/react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useFeatureFlag } from "~/components/FeatureFlags";
 import { buttonClasses } from "~/components/ui/Button";
 import { Calendar, GraduationCap } from "lucide-react";
 import { Select, isInFloatingLayer } from "~/components/ui/floating";
@@ -52,7 +51,6 @@ export function TaskComposer({
   const [status, setStatus] = useState<TaskStatus>("Todo");
   const [ownerPicked, setOwnerPicked] = useState<{ id: string; name: string } | null>(null);
   const [duePicked, setDuePicked] = useState<string | null>(null);
-  const productTracking = useFeatureFlag("product-tracking");
   const [storyId, setStoryId] = useState("");
   const [projectId, setProjectId] = useState(config.projectId ?? config.defaultProjectId);
   const [offeringId, setOfferingId] = useState<string | null>(config.offeringId);
@@ -145,7 +143,7 @@ export function TaskComposer({
     setError(null);
     const label = title.trim();
     // Leaving the suggestion lets the server fill it, so the deadline stays a default that moves with the sprint.
-    const day = dated && (duePicked !== null || !productTracking) ? dueDate : "";
+    const day = dated && duePicked !== null ? dueDate : "";
     try {
       const { id } = await createTask({
         projectId,

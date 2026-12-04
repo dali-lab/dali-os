@@ -9,11 +9,10 @@ vi.mock("../task-notifications.server", () => ({ notifyTaskAssigned: vi.fn().moc
 vi.mock("../task-sprint.server", async (orig) => ({
   ...(await orig<typeof import("../task-sprint.server")>()),
   loadBoardSprintContext: vi.fn().mockResolvedValue(null),
-  isProductTrackingOn: vi.fn().mockResolvedValue(false),
 }));
 
 import { prisma, Prisma } from "~/lib/db.server";
-import { isProductTrackingOn, loadBoardSprintContext } from "../task-sprint.server";
+import { loadBoardSprintContext } from "../task-sprint.server";
 import { ms, sprintContext } from "./helpers/sprint-context";
 import { logAuditEvent } from "~/lib/audit";
 import { syncIssueForTask } from "../github-task-sync";
@@ -55,7 +54,6 @@ function baseTask(over: Record<string, unknown> = {}) {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(loadBoardSprintContext).mockResolvedValue(null);
-  vi.mocked(isProductTrackingOn).mockResolvedValue(false);
   db.task.findUnique.mockResolvedValue(baseTask());
   tx.taskAssignee.findMany.mockResolvedValue([]);
   db.$transaction = vi.fn(async (arg: unknown) =>
@@ -214,17 +212,12 @@ describe("updateTask sprint and deadline", () => {
     expect(written()).not.toHaveProperty("dueAt");
   });
 
-  it("refills the default deadline when it is cleared on a planned task with tracking on", async () => {
-    vi.mocked(isProductTrackingOn).mockResolvedValue(true);
+  it("refills the default deadline when it is cleared on a planned task, with no feature flag involved", async () => {
     await updateTask({ taskId: "t1", actorId: "u1", patch: { dueAt: null } });
     expect(written()).toMatchObject({ dueAt: new Date(ms("2026-10-11")), dueAtDefault: true });
   });
 
-  it("clears the deadline when tracking is off, and for Backlog tasks", async () => {
-    await updateTask({ taskId: "t1", actorId: "u1", patch: { dueAt: null } });
-    expect(written()).toMatchObject({ dueAt: null, dueAtDefault: false });
-    tx.task.update.mockClear();
-    vi.mocked(isProductTrackingOn).mockResolvedValue(true);
+  it("clears the deadline for Backlog tasks", async () => {
     db.task.findUnique.mockResolvedValue(baseTask({ status: "Backlog", sprintStartsOn: null }));
     await updateTask({ taskId: "t1", actorId: "u1", patch: { dueAt: null } });
     expect(written()).toMatchObject({ dueAt: null, dueAtDefault: false });
@@ -251,7 +244,6 @@ describe("updateTask on the Education board", () => {
     db.educationOffering.findUnique.mockResolvedValue({ id: "o1" });
     db.educationSession.findFirst.mockResolvedValue({ datetime: new Date("2026-10-15T22:00:00Z") });
     vi.mocked(isLinkableOffering).mockResolvedValue(true);
-    vi.mocked(isProductTrackingOn).mockResolvedValue(true);
     db.task.findUnique.mockResolvedValue(baseTask({ sprintStartsOn: null, offeringId: null }));
   });
 

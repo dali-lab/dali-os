@@ -1,9 +1,21 @@
 import { PARAMS, formatSprintParam } from "../state";
 import type { BoardKind } from "../types";
 
-export const TIMELINE_PARAMS = { zoom: "zoom", term: "term" } as const;
+export const TIMELINE_PARAMS = { zoom: "zoom", term: "term", epics: "epics" } as const;
 
 export type TimelineZoom = "term" | "all" | "year";
+
+/** Which epics the term view lists: those touching the shown term (default) or every epic. */
+export type TimelineEpicScope = "term" | "all";
+
+export function parseEpicScope(value: string | null | undefined): TimelineEpicScope {
+  return value === "all" ? "all" : "term";
+}
+
+export function applyEpicScopeToParams(params: URLSearchParams, scope: TimelineEpicScope): void {
+  if (scope === "term") params.delete(TIMELINE_PARAMS.epics);
+  else params.set(TIMELINE_PARAMS.epics, scope);
+}
 
 export function parseZoom(value: string | null | undefined, kind?: BoardKind): TimelineZoom {
   if (kind === "EducationBoard") return value === "year" ? "year" : "term";

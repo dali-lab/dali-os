@@ -230,7 +230,6 @@ const coreClusterSubtabs: SubTab[] = CORE_CLUSTERS.map((c) => ({
 const ONBOARDING_NAV_ITEM: SubTab = { label: "Journeys", href: "/journeys", icon: MapIcon };
 const REFER_NAV_ITEM: SubTab = { label: "Refer a partner", href: "/refer", icon: Handshake };
 const CORE_TASKBOARD_NAV_ITEM: SubTab = { label: "Taskboard", href: "/core", icon: ListTodo };
-const EDUCATION_TASKBOARD_HREF = "/education/taskboard";
 const CORE_ALUMNI_NAV_ITEM: SubTab = { label: "Alumni", href: "/core/alumni", icon: GraduationCap };
 const CORE_MILESTONES_NAV_ITEM: SubTab = { label: "Milestones", href: "/core/milestones", icon: Flag };
 export const CORE_EXPENSE_REVIEW_HREF = "/core/expenses";
@@ -290,7 +289,7 @@ const REGROUPED_AREAS: NavArea[] = [
       ONBOARDING_NAV_ITEM,
       { label: "Teaching", href: "/education/teaching", icon: Presentation, gate: (r) => r.isCore || r.isInstructor },
       { label: "CE Compliance", href: "/education/compliance", icon: Award, gate: (r) => r.isCore },
-      { label: "Taskboard", href: EDUCATION_TASKBOARD_HREF, icon: Kanban, gate: (r) => r.isCore },
+      { label: "Taskboard", href: "/education/taskboard", icon: Kanban, gate: (r) => r.isCore || r.isInstructor },
     ],
   },
   {
@@ -404,18 +403,12 @@ export function areasFor(flags: Partial<FeatureFlagMap> = {}): NavArea[] {
   if (!flags.expenses) hidden.add(CORE_EXPENSE_REVIEW_HREF);
   if (flags.paperwork) hidden.add(REFER_NAV_ITEM.href);
   else hidden.add(PAPERWORK_NAV_ITEM.href);
-  if (!flags["education-taskboard"]) hidden.add(EDUCATION_TASKBOARD_HREF);
   if (!flags["alumni-outreach"]) hidden.add(CORE_ALUMNI_NAV_ITEM.href);
-  const instructorBoard = !!flags["product-tracking"];
   return REGROUPED_AREAS.map((a) =>
     a.key === "projects" || a.key === "core" || a.key === "education"
       ? {
           ...a,
-          subtabs: a.subtabs
-            .filter((t) => !hidden.has(t.href))
-            .map((t) =>
-              instructorBoard && t.href === EDUCATION_TASKBOARD_HREF ? { ...t, gate: (r: RoleFlags) => r.isCore || r.isInstructor } : t,
-            ),
+          subtabs: a.subtabs.filter((t) => !hidden.has(t.href)),
         }
       : a,
   );

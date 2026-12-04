@@ -13,7 +13,7 @@ export function NewTaskButton() {
     <Button size="sm" disabled={boardKind === "AlumniOutreach" && outreach?.initiatives.length === 0} onClick={() => newTask.open()} aria-keyshortcuts="C">
       <Plus className="h-3.5 w-3.5" aria-hidden />
       {boardKind === "AlumniOutreach" ? "Add alum" : "New task"}
-      <kbd className="rounded bg-white/20 px-1 text-[10px] font-medium">C</kbd>
+      <kbd className="rounded-[4px] border border-current/35 px-1 font-mono text-[10px] leading-4 opacity-80">C</kbd>
     </Button>
   );
 }
