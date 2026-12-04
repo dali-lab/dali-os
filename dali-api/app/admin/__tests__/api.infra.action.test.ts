@@ -12,6 +12,7 @@ vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: vi.fn() }));
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
 vi.mock("~/lib/infra/project-infra.server", () => ({ getProjectInfraCreds: vi.fn() }));
 vi.mock("~/lib/infra/fly.server", () => ({
+  listApps: vi.fn(),
   machineAction: vi.fn(),
   scaleMachine: vi.fn(),
   destroyApp: vi.fn(),
@@ -551,6 +552,39 @@ describe("infra action protected resources", () => {
 });
 
 describe("infra action resource membership", () => {
+  const WHOLE_ORG = { ...CREDS, flyWholeOrg: true, flyOrgSlug: "client-org", flyReadToken: "org-tok", flyAppNames: [] };
+
+  it("allows any app Fly lists in a whole-org project's org", async () => {
+    m(getProjectInfraCreds).mockResolvedValue(WHOLE_ORG);
+    m(fly.listApps).mockResolvedValue([{ name: "client-app" }, { name: "student-made" }]);
+    const res = await call({ ...CORE_BODIES["fly.machine"], app: "student-made" });
+    expect(res.status).toBe(200);
+    expect(fly.listApps).toHaveBeenCalledWith("org-tok", "client-org");
+    expect(fly.machineAction).toHaveBeenCalledWith("fly-write-fake", "student-made", "m1", "restart");
+  });
+
+  it("refuses an app outside a whole-org project's org", async () => {
+    m(getProjectInfraCreds).mockResolvedValue(WHOLE_ORG);
+    m(fly.listApps).mockResolvedValue([{ name: "client-app" }]);
+    const res = await call({ ...CORE_BODIES["fly.machine"], app: "stranger" });
+    expect(res.status).toBe(403);
+    expectNoWrites();
+  });
+
+  it("refuses a whole-org project with no Fly token without calling Fly", async () => {
+    m(getProjectInfraCreds).mockResolvedValue({ ...WHOLE_ORG, flyReadToken: null });
+    expect((await call(CORE_BODIES["fly.machine"])).status).toBe(403);
+    expect(fly.listApps).not.toHaveBeenCalled();
+    expectNoWrites();
+  });
+
+  it("still guards protected apps in a whole-org project", async () => {
+    m(getProjectInfraCreds).mockResolvedValue(WHOLE_ORG);
+    m(fly.listApps).mockResolvedValue([{ name: "dali-api-prod" }]);
+    expect((await call({ ...CORE_BODIES["fly.machine"], app: "dali-api-prod" })).status).toBe(403);
+    expectNoWrites();
+  });
+
   it("refuses a Fly app that is not linked to the project", async () => {
     m(isAdmin).mockResolvedValue(true);
     for (const body of [

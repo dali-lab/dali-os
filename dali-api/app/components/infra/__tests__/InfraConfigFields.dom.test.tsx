@@ -18,8 +18,10 @@ const blank: InfraConfigValues = {
   neonProjectIds: [],
   vaultwardenGroupId: null,
   infraEnabled: true,
+  flyWholeOrg: false,
   hasFlyReadToken: false,
   hasFlyWriteToken: false,
+  hasFlyOrgToken: false,
 };
 
 let root: Root | null = null;
@@ -64,6 +66,24 @@ describe("InfraConfigFields", () => {
     render({ ...blank, flyOrgSlug: "dali-os", hasFlyReadToken: true });
     expect(container.querySelector<HTMLInputElement>('input[name="flyReadToken"]')!.placeholder).toBe("Set. Leave blank to keep");
     expect(container.querySelector<HTMLInputElement>('input[name="flyWriteToken"]')!.placeholder).toBe("FlyV1 …");
+  });
+
+  it("posts the whole-org flag and stops picking apps while it's on", () => {
+    render({ ...blank, flyOrgSlug: "dali-os", flyWholeOrg: true });
+    expect(values("flyWholeOrg")).toEqual(["on"]);
+    const picker = container.querySelector<HTMLButtonElement>('[aria-label="Fly apps"]');
+    expect(picker?.disabled).toBe(true);
+  });
+
+  it("leaves the whole-org flag off by default", () => {
+    render({ ...blank, flyOrgSlug: "dali-os" });
+    expect(values("flyWholeOrg")).toEqual([]);
+  });
+
+  it("drops the project token fields when the org has its own token", () => {
+    render({ ...blank, flyOrgSlug: "dali-os", hasFlyOrgToken: true, hasFlyReadToken: true });
+    expect(container.querySelector('input[name="flyReadToken"]')).toBeNull();
+    expect(container.textContent).toContain("Uses the org token for dali-os.");
   });
 
   it("never renders a token value", () => {

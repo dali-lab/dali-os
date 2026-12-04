@@ -7,6 +7,7 @@ import { prisma } from "~/lib/db.server";
 import { activeDomainOptions } from "~/lib/reference-cache.server";
 import { listKnownOrgs, loadProjectInfra } from "~/lib/infra/dashboard.server";
 import { vaultForViewer } from "~/lib/infra/vault-scope";
+import { getInfraProjectInfo } from "~/lib/infra/project-infra.server";
 import { requireAuth, redirectNonMemberToPortal } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { coreBoardPathFor } from "~/projects/lib/task-board";
@@ -787,19 +788,7 @@ export async function loadProjectDetail({
       preloadedProjectFiles: fileRows,
     }),
     loadProjectInfra(params.id),
-    prisma.project.findUnique({
-      where: { id: params.id },
-      select: {
-        flyOrgSlug: true,
-        flyAppNames: true,
-        neonOrgId: true,
-        neonProjectIds: true,
-        vaultwardenGroupId: true,
-        infraEnabled: true,
-        flyReadTokenEnc: true,
-        flyWriteTokenEnc: true,
-      },
-    }),
+    getInfraProjectInfo(params.id),
     canEdit ? listKnownOrgs() : Promise.resolve({ fly: [], neon: [], vaultGroups: null, vaultCollections: [] }),
     // Core-only: the project's chart string history, for the Payroll panel.
     // Everyone else gets an empty list rather than a filtered one — the rows
@@ -811,11 +800,13 @@ export async function loadProjectDetail({
       flyOrgSlug: infraConfigRow?.flyOrgSlug ?? null,
       flyAppNames: infraConfigRow?.flyAppNames ?? [],
       vaultwardenGroupId: infraConfigRow?.vaultwardenGroupId ?? null,
+      flyWholeOrg: infraConfigRow?.flyWholeOrg ?? false,
       neonOrgId: infraConfigRow?.neonOrgId ?? null,
       neonProjectIds: infraConfigRow?.neonProjectIds ?? [],
       infraEnabled: infraConfigRow?.infraEnabled ?? true,
-      hasFlyReadToken: !!infraConfigRow?.flyReadTokenEnc,
-      hasFlyWriteToken: !!infraConfigRow?.flyWriteTokenEnc,
+      hasFlyReadToken: infraConfigRow?.hasFlyReadToken ?? false,
+      hasFlyWriteToken: infraConfigRow?.hasFlyWriteToken ?? false,
+      hasFlyOrgToken: infraConfigRow?.hasFlyOrgToken ?? false,
     },
     view: projectInfra && { ...projectInfra, vault: vaultForViewer(projectInfra.vault, canEdit) },
     knownOrgs: core ? knownOrgs : { ...knownOrgs, vaultGroups: null },

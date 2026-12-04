@@ -69,6 +69,8 @@ const FLEET_RESULT = {
       neonBranchUsage: {},
       hasFlyReadToken: true,
       hasFlyWriteToken: false,
+      hasFlyOrgToken: false,
+      flyWholeOrg: false,
       fly: {
         orgSlug: "dali-org",
         apps: [

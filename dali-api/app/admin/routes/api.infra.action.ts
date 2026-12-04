@@ -6,7 +6,7 @@ import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { parseJson } from "~/lib/validate";
 import { logAuditEvent } from "~/lib/audit";
 import { prisma } from "~/lib/db.server";
-import { getProjectInfraCreds } from "~/lib/infra/project-infra.server";
+import { getProjectInfraCreds, type InfraProjectCreds } from "~/lib/infra/project-infra.server";
 import {
   assertFlyAppMutable,
   assertNeonProjectMutable,
@@ -167,7 +167,7 @@ export async function action({ request }: Route.ActionArgs) {
     const target = resourceTarget(parsed);
     if (target.flyApp) {
       assertFlyAppMutable(target.flyApp);
-      if (!creds.flyAppNames.includes(target.flyApp)) return notLinked(target.flyApp);
+      if (!(await isProjectFlyApp(creds, target.flyApp))) return notLinked(target.flyApp);
     }
     if (target.neonProjectId) {
       assertNeonProjectMutable(target.neonProjectId);
@@ -397,6 +397,13 @@ function resourceTarget(p: Parsed): { flyApp?: string; neonProjectId?: string } 
     default:
       return {};
   }
+}
+
+async function isProjectFlyApp(creds: InfraProjectCreds, app: string): Promise<boolean> {
+  if (!creds.flyWholeOrg) return creds.flyAppNames.includes(app);
+  if (!creds.flyOrgSlug || !creds.flyReadToken) return false;
+  const apps = await fly.listApps(creds.flyReadToken, creds.flyOrgSlug);
+  return apps.some((a) => a.name === app);
 }
 
 function notLinked(resource: string): Response {

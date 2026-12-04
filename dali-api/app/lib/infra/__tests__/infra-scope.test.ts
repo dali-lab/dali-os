@@ -11,6 +11,8 @@ import {
   orgResourceOptions,
   flyAppOptions,
   knownOrgs,
+  matchProjectToOrg,
+  projectFlyApps,
   scopeFlyInventory,
   unlinkedResources,
   neonProjectOptions,
@@ -562,5 +564,50 @@ describe("flyDayTotals", () => {
     expect(flyDayTotals(rows, "api")).toEqual([
       { day: "2026-10-24", requests: 200, errors_5xx: 2, p95_ms: 900, memory_peak_bytes: null },
     ]);
+  });
+});
+
+describe("projectFlyApps", () => {
+  const inv = {
+    orgSlug: "ultrasound",
+    apps: ["web", "api"].map((name) => ({ id: name, name, status: "deployed", machineCount: 0, machines: [], volumes: [] })),
+  };
+
+  it("is every app in the swept org for a whole-org project", () => {
+    expect(projectFlyApps({ flyWholeOrg: true, flyAppNames: ["old"] }, inv)).toEqual(["web", "api"]);
+  });
+
+  it("is nothing for a whole-org project that hasn't been swept", () => {
+    expect(projectFlyApps({ flyWholeOrg: true, flyAppNames: ["old"] }, null)).toEqual([]);
+  });
+
+  it("is the picked apps otherwise", () => {
+    expect(projectFlyApps({ flyWholeOrg: false, flyAppNames: ["web"] }, inv)).toEqual(["web"]);
+  });
+});
+
+describe("matchProjectToOrg", () => {
+  const projects = [{ name: "Ultrasound Education" }, { name: "Work Health" }, { name: "DALI OS" }];
+
+  it("matches a project whose name is the slug", () => {
+    expect(matchProjectToOrg("ultrasound-education", projects)?.name).toBe("Ultrasound Education");
+  });
+
+  it("matches when the slug and name overlap in one project only", () => {
+    expect(matchProjectToOrg("work-health-26f", projects)?.name).toBe("Work Health");
+    expect(matchProjectToOrg("ultrasound", projects)?.name).toBe("Ultrasound Education");
+  });
+
+  it("matches nothing when several projects fit", () => {
+    expect(matchProjectToOrg("health", [{ name: "Work Health" }, { name: "Health Hub" }])).toBeNull();
+  });
+
+  it("prefers the exact match over partial ones", () => {
+    expect(matchProjectToOrg("health", [{ name: "Work Health" }, { name: "Health" }])?.name).toBe("Health");
+  });
+
+  it("matches nothing for an unrelated or very short slug", () => {
+    expect(matchProjectToOrg("dali-lab-48", projects)).toBeNull();
+    expect(matchProjectToOrg("os", projects)).toBeNull();
   });
 });

@@ -22,9 +22,11 @@ const info = (over: Partial<InfraProjectInfo> = {}): InfraProjectInfo => ({
   neonOrgId: "org-dali-1",
   neonProjectIds: ["np-a"],
   vaultwardenGroupId: null,
+  flyWholeOrg: false,
   infraEnabled: true,
   hasFlyReadToken: false,
   hasFlyWriteToken: false,
+  hasFlyOrgToken: false,
   ...over,
 });
 
@@ -124,6 +126,25 @@ describe("buildProjectFleet Fly", () => {
     expect(fleet.flyOrgApps.map((a) => a.id)).toEqual(["dali-api-prod", "ultrasound", "dali-api-pr-9"]);
   });
 
+  it("shows every app in the org for a whole-org project, ignoring picked apps", () => {
+    const fleet = buildProjectFleet(
+      info({ flyOrgSlug: "dali-os", flyWholeOrg: true, flyAppNames: ["ultrasound"] }),
+      withFly,
+      [],
+    );
+    expect(fleet.fly?.apps.map((a) => a.name)).toEqual(["dali-api-prod", "ultrasound", "dali-api-pr-9"]);
+    expect(fleet.flyWholeOrg).toBe(true);
+  });
+
+  it("counts Fly usage from every app in a whole-org project", () => {
+    const flySample = (scopeId: string) => ({ ...neonSample("p1", scopeId, 5), provider: "fly", scopeType: "fly-app", metric: "machine_hours" });
+    const samples = [flySample("dali-api-pr-9"), flySample("elsewhere")];
+    const whole = buildProjectFleet(info({ flyOrgSlug: "dali-os", flyWholeOrg: true }), withFly, samples);
+    const picked = buildProjectFleet(info({ flyOrgSlug: "dali-os", flyAppNames: ["ultrasound"] }), withFly, samples);
+    expect(whole.usage.find((u) => u.metric === "machine_hours")?.points.map((p) => p.value)).toEqual([5]);
+    expect(picked.usage.find((u) => u.metric === "machine_hours")).toBeUndefined();
+  });
+
   it("marks a project with no Fly or Neon org as not configured", () => {
     expect(buildProjectFleet(info({ neonOrgId: null, flyOrgSlug: null }), new Map(), []).configured).toBe(false);
     expect(buildProjectFleet(info(), latest, []).configured).toBe(true);
@@ -168,6 +189,11 @@ describe("buildUnlinkedFleet", () => {
   it("is empty when everything is linked", () => {
     const all = info({ ...dali, flyAppNames: flyOrg.apps.map((a) => a.name), neonProjectIds: ["np-a", "np-b"] });
     expect(buildUnlinkedFleet([all], snaps, orgs)).toEqual([]);
+  });
+
+  it("treats every app in a whole-org project's org as linked", () => {
+    const whole = info({ ...dali, flyAppNames: [], flyWholeOrg: true, neonProjectIds: ["np-a", "np-b"] });
+    expect(buildUnlinkedFleet([whole], snaps, orgs)).toEqual([]);
   });
 
   it("skips an org with no swept inventory", () => {

@@ -1,20 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { prismaMock, audit, refresh, inherit, createGroup } = vi.hoisted(() => ({
+const { prismaMock, audit, refresh, createGroup } = vi.hoisted(() => ({
   prismaMock: { project: { update: vi.fn(), findFirst: vi.fn() } },
   audit: vi.fn(),
   refresh: vi.fn(),
-  inherit: vi.fn(),
   createGroup: vi.fn(),
 }));
 vi.mock("../vault-sync.server", () => ({ createProjectVaultGroup: createGroup }));
 vi.mock("~/lib/db.server", () => ({ prisma: prismaMock }));
 vi.mock("~/lib/audit", () => ({ logAuditEvent: audit }));
 vi.mock("~/jobs/infra-snapshot.server", () => ({ refreshProjectInfra: refresh }));
-vi.mock("../project-infra.server", async () => {
-  const real = await vi.importActual<typeof import("../project-infra.server")>("../project-infra.server");
-  return { ...real, inheritFlyTokens: inherit };
-});
+vi.mock("../crypto.server", () => ({ encryptSecret: (s: string) => `enc:${s}`, decryptSecret: vi.fn() }));
 
 import { saveInfraConfig } from "../config-save.server";
 
@@ -26,10 +22,7 @@ function form(entries: [string, string][]) {
   return f;
 }
 
-beforeEach(() => {
-  vi.clearAllMocks();
-  inherit.mockImplementation(async (_id: string, d: object) => d);
-});
+beforeEach(() => vi.clearAllMocks());
 
 describe("saveInfraConfig", () => {
   it("saves, refreshes, and audits without token values", async () => {
@@ -42,23 +35,52 @@ describe("saveInfraConfig", () => {
     });
     expect(prismaMock.project.update).toHaveBeenCalledWith({
       where: { id: "p1" },
-      data: { flyOrgSlug: "dali-os", flyAppNames: ["web"], neonOrgId: "org-1", neonProjectIds: ["np-a"], infraEnabled: true },
+      data: {
+        flyOrgSlug: "dali-os",
+        flyAppNames: ["web"],
+        neonOrgId: "org-1",
+        neonProjectIds: ["np-a"],
+        flyWholeOrg: false,
+        infraEnabled: true,
+      },
     });
     expect(refresh).toHaveBeenCalledWith("p1");
     expect(audit.mock.calls[0][0]).toMatchObject({
       action: "infra.config",
       targetId: "p1",
-      metadata: { flyAppNames: ["web"], setFlyReadToken: false, reusedFlyTokens: false },
+      metadata: { flyAppNames: ["web"], flyWholeOrg: false, setFlyReadToken: false },
     });
   });
 
-  it("audits reused tokens and never their ciphertext", async () => {
-    inherit.mockImplementation(async (_id: string, d: object) => ({ ...d, flyReadTokenEnc: "enc-r" }));
+  it("saves the whole-org flag", async () => {
+    await saveInfraConfig({
+      userId: "u1",
+      projectId: "p1",
+      request,
+      canLinkVault: true,
+      form: form([["flyOrgSlug", "ultrasound"], ["flyWholeOrg", "on"]]),
+    });
+    expect(prismaMock.project.update.mock.calls[0][0].data.flyWholeOrg).toBe(true);
+    expect(audit.mock.calls[0][0].metadata.flyWholeOrg).toBe(true);
+  });
+
+  it("never copies tokens from another project in the org", async () => {
     await saveInfraConfig({ userId: "u1", projectId: "p1", request, canLinkVault: true, form: form([["flyOrgSlug", "dali-os"]]) });
+    expect(prismaMock.project.update.mock.calls[0][0].data).not.toHaveProperty("flyReadTokenEnc");
+  });
+
+  it("audits a typed token without its value or ciphertext", async () => {
+    await saveInfraConfig({
+      userId: "u1",
+      projectId: "p1",
+      request,
+      canLinkVault: true,
+      form: form([["flyOrgSlug", "dali-os"], ["flyWriteToken", "FlyV1 secret"]]),
+    });
     const meta = audit.mock.calls[0][0].metadata;
-    expect(meta.reusedFlyTokens).toBe(true);
-    expect(JSON.stringify(meta)).not.toContain("enc-r");
-    expect(prismaMock.project.update.mock.calls[0][0].data.flyReadTokenEnc).toBe("enc-r");
+    expect(meta.setFlyWriteToken).toBe(true);
+    expect(JSON.stringify(meta)).not.toContain("secret");
+    expect(prismaMock.project.update.mock.calls[0][0].data.flyWriteTokenEnc).toBe("enc:FlyV1 secret");
   });
 });
 

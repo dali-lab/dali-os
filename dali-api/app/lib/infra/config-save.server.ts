@@ -1,7 +1,7 @@
 import { prisma } from "~/lib/db.server";
 import { logAuditEvent } from "~/lib/audit";
 import { refreshProjectInfra } from "~/jobs/infra-snapshot.server";
-import { buildInfraConfigUpdate, infraConfigFromForm, inheritFlyTokens } from "./project-infra.server";
+import { buildInfraConfigUpdate, infraConfigFromForm } from "./project-infra.server";
 import { createProjectVaultGroup } from "./vault-sync.server";
 import { NEW_VAULT_GROUP } from "./vault-scope";
 
@@ -12,18 +12,17 @@ export async function saveInfraConfig(opts: {
   request: Request;
   canLinkVault: boolean;
 }): Promise<{ ok: true } | { ok: false; error: string }> {
-  const typed = buildInfraConfigUpdate(infraConfigFromForm(opts.form));
-  if (!opts.canLinkVault) delete typed.vaultwardenGroupId;
-  if (typed.vaultwardenGroupId && typed.vaultwardenGroupId !== NEW_VAULT_GROUP) {
+  const data = buildInfraConfigUpdate(infraConfigFromForm(opts.form));
+  if (!opts.canLinkVault) delete data.vaultwardenGroupId;
+  if (data.vaultwardenGroupId && data.vaultwardenGroupId !== NEW_VAULT_GROUP) {
     const taken = await prisma.project.findFirst({
-      where: { vaultwardenGroupId: typed.vaultwardenGroupId, id: { not: opts.projectId } },
+      where: { vaultwardenGroupId: data.vaultwardenGroupId, id: { not: opts.projectId } },
       select: { name: true },
     });
     if (taken) return { ok: false, error: `That Vaultwarden group is already linked to ${taken.name}.` };
   }
-  const wantsNewGroup = typed.vaultwardenGroupId === NEW_VAULT_GROUP;
-  if (wantsNewGroup) delete typed.vaultwardenGroupId;
-  const data = await inheritFlyTokens(opts.projectId, typed);
+  const wantsNewGroup = data.vaultwardenGroupId === NEW_VAULT_GROUP;
+  if (wantsNewGroup) delete data.vaultwardenGroupId;
   await prisma.project.update({ where: { id: opts.projectId }, data });
   let vaultError: string | null = null;
   if (wantsNewGroup) {
@@ -43,10 +42,10 @@ export async function saveInfraConfig(opts: {
       neonOrgId: data.neonOrgId ?? null,
       neonProjectIds: data.neonProjectIds ?? null,
       vaultwardenGroupId: wantsNewGroup ? NEW_VAULT_GROUP : (data.vaultwardenGroupId ?? null),
+      flyWholeOrg: data.flyWholeOrg ?? null,
       infraEnabled: data.infraEnabled ?? null,
-      setFlyReadToken: !!typed.flyReadTokenEnc,
-      setFlyWriteToken: !!typed.flyWriteTokenEnc,
-      reusedFlyTokens: !typed.flyReadTokenEnc && !!data.flyReadTokenEnc,
+      setFlyReadToken: !!data.flyReadTokenEnc,
+      setFlyWriteToken: !!data.flyWriteTokenEnc,
     },
     request: opts.request,
   });

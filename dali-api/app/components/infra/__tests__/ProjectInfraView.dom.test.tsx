@@ -25,6 +25,8 @@ function fleet(over: Partial<ProjectFleet> = {}): ProjectFleet {
     vaultOrgUrl: null,
     hasFlyReadToken: true,
     hasFlyWriteToken: false,
+    hasFlyOrgToken: false,
+    flyWholeOrg: false,
     fly: {
       orgSlug: "dali",
       apps: ["web", "worker"].map((name) => ({

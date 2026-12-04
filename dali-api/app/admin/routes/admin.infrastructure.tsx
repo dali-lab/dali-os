@@ -50,6 +50,7 @@ import { TermFilter } from "~/components/TermFilter";
 import { resolveTermFilter } from "~/lib/terms";
 import { InfraConfigFields, withOwnOrg } from "~/components/infra/InfraConfigFields";
 import { vaultwardenConfigured, vaultwardenSyncConfigured } from "~/lib/infra/vaultwarden.server";
+import { LinkFlyOrgDialog } from "~/components/infra/LinkFlyOrgDialog";
 import {
   ColWidths,
   consoleUrl,
@@ -170,6 +171,7 @@ export default function AdminInfrastructure() {
   const infra = useInfra();
   const { actionBtn } = useOsChrome();
   const [tab, setTab] = useSearchParamChoice<Tab>("tab", TABS, "overview");
+  const [linkOpen, setLinkOpen] = useState(false);
   const totals = fleetTotals(data.projects);
 
   return (
@@ -180,6 +182,10 @@ export default function AdminInfrastructure() {
           <>
             <TermFilter terms={data.terms} selected={data.selectedTerm} />
             <span className="text-xs text-os-muted">Last sweep {timeAgo(data.lastSweep)}</span>
+            <button type="button" onClick={() => setLinkOpen(true)} className={actionBtn()}>
+              <Plus className="h-4 w-4" />
+              Link Fly org
+            </button>
             <button
               type="button"
               disabled={infra.busy}
@@ -234,6 +240,8 @@ export default function AdminInfrastructure() {
 
       {tab === "overview" && <Overview data={data} infra={infra} />}
       {tab === "cleanup" && <Cleanup data={data} infra={infra} />}
+
+      <LinkFlyOrgDialog open={linkOpen} onClose={() => setLinkOpen(false)} projects={data.projects} />
     </div>
   );
 }
@@ -412,7 +420,7 @@ function ConfigEditor({ project: p, data, startOpen = false }: { project: Projec
     return (
       <div className="flex flex-wrap items-center gap-3 text-xs text-os-grey">
         <span>
-          Fly {p.flyOrgSlug ?? "not set"} · {plural(p.flyAppNames.length, "app")} · Neon {p.neonOrgId ?? "not set"} ·{" "}
+          Fly {p.flyOrgSlug ?? "not set"} · {p.flyWholeOrg ? "whole org" : plural(p.flyAppNames.length, "app")} · Neon {p.neonOrgId ?? "not set"} ·{" "}
           {plural(p.neonProjectIds.length, "database")}
         </span>
         <button type="button" onClick={() => setEditing(true)} className={actionBtn()}>

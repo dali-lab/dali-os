@@ -31,7 +31,7 @@ import {
   type NeonConsumptionSample,
 } from "~/lib/infra/neon.server";
 import { monthStart } from "~/lib/infra/neon-cost";
-import { branchScopeId, SCOPE } from "~/lib/infra/infra-scope";
+import { branchScopeId, projectFlyApps, SCOPE } from "~/lib/infra/infra-scope";
 import type { FlyInventory, NeonInventory } from "~/lib/infra/types";
 import { getVaultInventory, vaultwardenConfigured } from "~/lib/infra/vaultwarden.server";
 import { VAULT_ORG_SNAPSHOT } from "~/lib/infra/vault-scope";
@@ -303,7 +303,7 @@ async function sweepProjects(projects: InfraProjectCreds[], ctx: JobContext): Pr
         await writeSnapshot(p.projectId, "fly", inv);
         providersSwept++;
         const usage = await once(flyUsage, org, () => loadFlyOrgUsage(token, org, ctx));
-        const linked = new Set(p.flyAppNames);
+        const linked = new Set(projectFlyApps(p, inv));
         for (const r of flyUsageRows(usage, ctx.now).filter((r) => linked.has(r.scopeId))) {
           await upsertUsage(p.projectId, r);
           usageCount++;
