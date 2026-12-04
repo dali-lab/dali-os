@@ -105,7 +105,7 @@ afterEach(() => {
 
 describe("EditMeetingModal notebook", () => {
   it("shows the current notebook with its reason", () => {
-    expect(document.body.textContent).toContain("Meeting notes");
+    expect(document.body.textContent).toContain("Meeting note");
     expect(document.body.textContent).toContain("Weekly · Projects ▸ Atlas ▸ Meetings");
     expect(document.body.textContent).toContain("this meeting's notebook");
   });

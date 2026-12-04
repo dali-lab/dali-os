@@ -109,7 +109,7 @@ export function AddMeetingNoteButton({
   return (
     <>
       <button type="button" className={className} onClick={() => setOpen(true)}>
-        <Plus className="h-3.5 w-3.5 text-os-grey" /> Add meeting notes
+        <Plus className="h-3.5 w-3.5 text-os-grey" /> Add meeting note
       </button>
       {open && (
         <AddMeetingNoteModal
@@ -227,7 +227,7 @@ function AddMeetingNoteModal({
     >
       <div ref={contentRef} className="contents">
         <div className="flex items-center justify-between border-b border-border px-5 py-4">
-          <h2 id={titleId} className="font-heading text-base font-semibold text-foreground">Add meeting notes</h2>
+          <h2 id={titleId} className="font-heading text-base font-semibold text-foreground">Add meeting note</h2>
           <button
             type="button"
             onClick={onClose}
@@ -238,9 +238,9 @@ function AddMeetingNoteModal({
           </button>
         </div>
 
-        <div className="flex flex-col gap-4 overflow-y-auto p-5">
+        <div className="flex flex-col gap-3 overflow-y-auto p-5 pt-4">
           <p className="text-sm text-muted-foreground">
-            Starts a shared note doc linked to this meeting.
+            Starts a shared meeting note for everyone invited.
           </p>
           <MeetingNoteFields
             note={note}
@@ -268,7 +268,7 @@ function AddMeetingNoteModal({
             disabled={!valid || submitting}
             className="inline-flex items-center gap-1.5 rounded-lg bg-os-accent px-4 py-2 text-sm font-semibold text-os-bg hover:bg-os-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {submitting ? "Creating…" : "Create note"}
+            {submitting ? "Adding…" : "Add note"}
           </button>
         </div>
       </div>

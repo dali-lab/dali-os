@@ -47,7 +47,7 @@ const button = (label: string) =>
 const heading = (text: string) =>
   Array.from(document.body.querySelectorAll("h2")).find((h) => h.textContent === text);
 const zOf = (el: Element) => Number(/(?:^|\s)z-\[?(\d+)\]?(?:\s|$)/.exec(el.className)?.[1]);
-const hostOverlay = () => heading("Add meeting notes")!.closest(".fixed") as HTMLElement;
+const hostOverlay = () => heading("Add meeting note")!.closest(".fixed") as HTMLElement;
 const pickerOverlay = () => heading("Add to a notebook")?.closest(".os-modal-overlay") as HTMLElement | undefined;
 
 async function click(el: HTMLElement | undefined) {
@@ -67,7 +67,7 @@ beforeEach(async () => {
   document.body.appendChild(container);
   root = createRoot(container);
   act(() => root.render(createElement(AddMeetingNoteButton, { meetingId: "m1" })));
-  await click(button("Add meeting notes"));
+  await click(button("Add meeting note"));
   await act(async () => {});
   await click(button("Search notebooks"));
 });
@@ -78,7 +78,7 @@ afterEach(() => {
 });
 
 describe("AddMeetingNoteModal with the notebook picker open", () => {
-  it("stacks the picker above the Add meeting notes modal", () => {
+  it("stacks the picker above the Add meeting note modal", () => {
     expect(pickerOverlay()).toBeTruthy();
     expect(zOf(pickerOverlay()!)).toBeGreaterThan(zOf(hostOverlay()));
   });
@@ -86,13 +86,13 @@ describe("AddMeetingNoteModal with the notebook picker open", () => {
   it("closes only the picker on Escape", () => {
     pressEscape();
     expect(pickerOverlay()).toBeUndefined();
-    expect(heading("Add meeting notes")).toBeTruthy();
+    expect(heading("Add meeting note")).toBeTruthy();
   });
 
-  it("closes the Add meeting notes modal on a second Escape", () => {
+  it("closes the Add meeting note modal on a second Escape", () => {
     pressEscape();
     pressEscape();
-    expect(heading("Add meeting notes")).toBeUndefined();
+    expect(heading("Add meeting note")).toBeUndefined();
   });
 });
 
@@ -105,7 +105,7 @@ describe("AddMeetingNoteModal while the meeting context is still loading", () =>
     document.body.appendChild(container);
     root = createRoot(container);
     act(() => root.render(createElement(AddMeetingNoteButton, { meetingId: "m1" })));
-    await click(button("Add meeting notes"));
+    await click(button("Add meeting note"));
     expect(button("Search notebooks")).toBeTruthy();
     expect(document.body.textContent).not.toContain("Loading");
   });

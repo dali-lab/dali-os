@@ -143,7 +143,7 @@ describe("CreateEventModal meeting notes", () => {
   it("sends the invited project and the series notebook", async () => {
     defaultResult = SERIES;
     await mount({ groups: [atlas], initialGroupIds: ["g-atlas"] });
-    await click(checkbox("Meeting notes"));
+    await click(checkbox("Meeting note"));
     await click(submitButton());
     expect(createBody()).toMatchObject({
       scopeType: "Group",
@@ -159,7 +159,7 @@ describe("CreateEventModal meeting notes", () => {
   it("sends isCoreMeeting when the Core group is invited", async () => {
     defaultResult = SERIES;
     await mount({ groups: [core], initialGroupIds: ["g-core"] });
-    await click(checkbox("Meeting notes"));
+    await click(checkbox("Meeting note"));
     await click(submitButton());
     expect(createBody()).toMatchObject({ isCoreMeeting: true, notebook: { existingId: "nb1" } });
     expect(createBody()).not.toHaveProperty("projectId");
@@ -167,7 +167,7 @@ describe("CreateEventModal meeting notes", () => {
 
   it("asks the default endpoint about the invited group", async () => {
     await mount({ groups: [atlas], initialGroupIds: ["g-atlas"] });
-    await click(checkbox("Meeting notes"));
+    await click(checkbox("Meeting note"));
     const url = String(fetchMock.mock.calls.find((c) => String(c[0]).startsWith("/api/notebooks/default"))![0]);
     const params = new URL(url, "http://x").searchParams;
     expect(params.get("groupId")).toBe("g-atlas");
@@ -176,14 +176,14 @@ describe("CreateEventModal meeting notes", () => {
 
   it("keeps Create meeting disabled until a place is picked", async () => {
     await mount({ groups: [], initialUserIds: ["u1"] });
-    await click(checkbox("Meeting notes"));
+    await click(checkbox("Meeting note"));
     expect(submitButton().disabled).toBe(true);
     expect(document.body.textContent).toContain("Pick where the notes go");
   });
 
   it("sends a new notebook's name in the invited project", async () => {
     await mount({ groups: [atlas], initialGroupIds: ["g-atlas"] });
-    await click(checkbox("Meeting notes"));
+    await click(checkbox("Meeting note"));
     const create = Array.from(document.body.querySelectorAll("button")).find((b) =>
       b.textContent?.includes("New notebook"),
     )!;
@@ -222,7 +222,7 @@ describe("CreateEventModal status line", () => {
   async function createWithNote() {
     defaultResult = SERIES;
     await mount({ groups: [atlas], initialGroupIds: ["g-atlas"] });
-    await click(checkbox("Meeting notes"));
+    await click(checkbox("Meeting note"));
     await click(submitButton());
   }
 

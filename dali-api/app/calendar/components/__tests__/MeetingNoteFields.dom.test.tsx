@@ -160,16 +160,16 @@ const checkbox = (label: string) =>
 const click = (el: Element | undefined | null) => act(async () => (el as HTMLElement).click());
 const button = (text: string) => Array.from(container.querySelectorAll("button")).find((b) => b.textContent?.includes(text));
 const chips = () => Array.from(container.querySelectorAll("ul[aria-label='Suggested notebooks'] button")).map((b) => b.textContent);
-const enable = () => click(checkbox("Meeting notes"));
+const enable = () => click(checkbox("Meeting note"));
 const text = () => container.textContent ?? "";
 const removeButton = () => container.querySelector("[aria-label='Remove notebook']");
 const defaultCalls = () => fetchMock.mock.calls.filter(([u]) => String(u).startsWith("/api/notebooks/default"));
 const listCalls = () => fetchMock.mock.calls.map(([u]) => String(u)).filter((u) => u.startsWith("/api/notebooks?"));
 
 describe("the create surface", () => {
-  it("offers Meeting notes and Whiteboard checkboxes, both off", async () => {
+  it("offers Meeting note and Whiteboard checkboxes, both off", async () => {
     await mount();
-    expect(checkbox("Meeting notes")!.checked).toBe(false);
+    expect(checkbox("Meeting note")!.checked).toBe(false);
     expect(checkbox("Whiteboard")!.checked).toBe(false);
     expect(text()).toContain("One shared note per meeting, kept in a notebook.");
     expect(text()).not.toContain("Notebook / Shared meeting notes");
@@ -532,7 +532,7 @@ describe("the edit surface", () => {
   it("offers search but neither new-notebook route", async () => {
     await mount({ surface: "edit", suggest: suggestOf(), meetingId: "m1" });
     await act(async () => controller.setEnabled(true));
-    expect(text()).toContain("Meeting notes");
+    expect(text()).toContain("Meeting note");
     expect(button("New notebook")).toBeUndefined();
     await click(button("Search notebooks"));
     expect(pickerProps!.newRow).toBeUndefined();
@@ -733,7 +733,7 @@ describe("Change folder on a new notebook", () => {
 });
 
 describe("the Whiteboard description", () => {
-  it("says it is saved next to the notes while Meeting notes is on", async () => {
+  it("says it is saved next to the notes while Meeting note is on", async () => {
     await mount({ suggest: suggestOf({ invitedGroups: [atlasGroup] }) });
     await enable();
     expect(text()).toContain("Saved next to the notes.");
@@ -744,7 +744,7 @@ describe("the Whiteboard description", () => {
     ["no group", [], "General"],
     ["the Core group", [coreGroup], "Core"],
     ["one project group", [atlasGroup], "Atlas"],
-  ])("names the invite space for %s while Meeting notes is off", async (_n, invitedGroups, label) => {
+  ])("names the invite space for %s while Meeting note is off", async (_n, invitedGroups, label) => {
     await mount({ suggest: suggestOf({ invitedGroups }) });
     expect(text()).toContain(`Saved in ${label} ▸ Meetings.`);
     expect(text()).not.toContain("Saved next to the notes.");
@@ -758,7 +758,7 @@ describe("prefetching notebook lists", () => {
       return `${q.get("workspaceType")}:${q.get("workspaceId") ?? ""}`;
     });
 
-  it("fetches nothing until Meeting notes is on", async () => {
+  it("fetches nothing until Meeting note is on", async () => {
     await mount({ suggest: suggestOf() });
     expect(listCalls()).toEqual([]);
   });

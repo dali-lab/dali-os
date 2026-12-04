@@ -399,7 +399,7 @@ export function MeetingNoteFields({
   if (surface !== "create") {
     return (
       <div className="space-y-3">
-        {surface === "edit" && <span className={labelClass}>Meeting notes</span>}
+        {surface === "edit" && <span className={labelClass}>Meeting note</span>}
         {placeRow}
         {pickerModal}
         {folderPicker}
@@ -413,7 +413,7 @@ export function MeetingNoteFields({
         <Checkbox
           checked={state.enabled}
           onChange={(e) => note.setEnabled(e.target.checked)}
-          label="Meeting notes"
+          label="Meeting note"
           description="One shared note per meeting, kept in a notebook."
         />
         {state.enabled && <div className="mt-3 pl-6">{placeRow}</div>}
