@@ -43,7 +43,7 @@ import {
 import { requestNewTask } from "~/projects/progress/new-task/events";
 import { Modal } from "~/components/Modal";
 import { Avatar } from "~/components/ui/Avatar";
-import { createSearchCache } from "~/lib/search-cache";
+import { createSearchCache, sameItems } from "~/lib/search-cache";
 import { looksLikeQuestion } from "~/ask/thread";
 import { setFocusPreference } from "~/lib/focus-mode";
 import { COPY_PAGE_LINK_EVENT } from "~/drive/lib/page-link";
@@ -212,13 +212,14 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
     }
     let live = true;
     const hit = paletteSearchCache.peek(q);
+    const show = (items: SearchResult[]) => setResults((prev) => (sameItems(prev, items) ? prev : items));
     if (hit) {
-      setResults(hit.items);
+      show(hit.items);
       setResultsQuery(q);
     }
     void paletteSearchCache.loadDebounced(q).then((items) => {
       if (!live) return;
-      if (items) setResults(items);
+      if (items) show(items);
       setResultsQuery(q);
     });
     return () => {

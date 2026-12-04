@@ -4,7 +4,7 @@
 // queries live in search.server.ts.
 
 import type { FileCategory } from "~/lib/file-type";
-import { matchesAllWords } from "~/lib/person-search";
+import { queryWords } from "~/lib/search-words";
 
 export type SearchResultType =
   | "person"
@@ -149,16 +149,19 @@ export const buildUrl: Record<Exclude<SearchResultType, "task">, (id: string) =>
 };
 
 // Lower is better; null means no match. exact(0) > prefix(1) > word-start(2) >
-// substring(3) > every word somewhere(4). Whitespace-trimmed, case-insensitive.
+// substring(3) > every word somewhere(4).
+const WORD_BOUNDARY = /[^\p{L}\p{N}]+/u;
+
 export function matchScore(text: string, query: string): number | null {
   const t = text.trim().toLowerCase();
   const q = query.trim().toLowerCase();
   if (!q || !t) return null;
   if (t === q) return 0;
   if (t.startsWith(q)) return 1;
-  if (t.split(/\s+/).some((word) => word.startsWith(q))) return 2;
+  if (t.split(WORD_BOUNDARY).some((word) => word.startsWith(q))) return 2;
   if (t.includes(q)) return 3;
-  if (matchesAllWords(t, q)) return 4;
+  const words = queryWords(q);
+  if (words.length && words.every((word) => t.includes(word))) return 4;
   return null;
 }
 
@@ -172,18 +175,30 @@ export function bestScore(fields: string[], query: string): number | null {
   return best;
 }
 
+const SECONDARY_OFFSET = 10;
+
 export interface Rankable {
   result: SearchResult;
-  /** Fields to score/rank against (title, and e.g. email for people). */
+  /** Primary fields (title, and e.g. email for people). */
   text: string[];
+  /** Weaker fields (description, keywords); a match here ranks below any primary match. */
+  secondary?: string[];
+  /** Breaks score ties, most recent first. */
+  recency?: Date | null;
 }
 
-// Rank matches, tie-break alphabetically by title, cap to PER_CATEGORY_CAP.
+function rankScore(e: Rankable, query: string): number | null {
+  const primary = bestScore(e.text, query);
+  if (primary !== null) return primary;
+  const secondary = bestScore(e.secondary ?? [], query);
+  return secondary === null ? null : SECONDARY_OFFSET + secondary;
+}
+
 export function rankResults(entries: Rankable[], query: string, cap = PER_CATEGORY_CAP): SearchResult[] {
   return entries
-    .map((e) => ({ e, score: bestScore(e.text, query) }))
-    .filter((x): x is { e: Rankable; score: number } => x.score !== null)
-    .sort((a, b) => a.score - b.score || a.e.result.title.localeCompare(b.e.result.title))
+    .map((e) => ({ e, score: rankScore(e, query), at: e.recency?.getTime() ?? 0 }))
+    .filter((x): x is { e: Rankable; score: number; at: number } => x.score !== null)
+    .sort((a, b) => a.score - b.score || b.at - a.at || a.e.result.title.localeCompare(b.e.result.title))
     .slice(0, cap)
     .map((x) => x.e.result);
 }
