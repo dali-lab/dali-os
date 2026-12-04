@@ -335,7 +335,12 @@ describe("maintenance-plan intent", () => {
       status: 200,
       body: { ok: true },
     });
-    expect(setMaintenancePlan).toHaveBeenCalledWith(prisma, { projectId: "p1", plan: "Medium" });
+    expect(setMaintenancePlan).toHaveBeenCalledWith(prisma, {
+      projectId: "p1",
+      plan: "Medium",
+      actorId: expect.any(String),
+      request: expect.any(Request),
+    });
   });
 
   it("rejects an unknown tier and a project not on a plan", async () => {

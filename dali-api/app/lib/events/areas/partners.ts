@@ -172,6 +172,26 @@ export const PARTNERS_EVENTS = {
     visibility: "partner-meeting-request",
     audit: false,
   },
+  "project.renewal.decided": {
+    label: "Project renewal decided",
+    area: "partners",
+    entity: "Project",
+    data: z.object({
+      decision: z.enum(["continue", "not_continuing", "undecided", "maintain"]),
+      decisionTermId: z.string(),
+      chosenTermId: z.string().optional(),
+    }),
+    visibility: "partner-staff",
+    audit: { action: "partner.renewal.decide" },
+  },
+  "project.maintenance.changed": {
+    label: "Project maintenance plan changed",
+    area: "partners",
+    entity: "Project",
+    data: z.object({ change: z.enum(["started", "plan_changed", "ended"]), plan: z.string().optional() }),
+    visibility: "partner-staff",
+    audit: false,
+  },
   "partner.application.deleted": {
     label: "Partner application deleted",
     area: "partners",
