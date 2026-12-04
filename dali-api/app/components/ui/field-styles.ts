@@ -2,6 +2,7 @@ import { cn } from "~/lib/cn";
 
 export type FieldSize = "sm" | "md" | "lg";
 export type FieldVariant = "field" | "bare";
+export type FieldTone = "os" | "guest";
 
 const SIZE: Record<FieldSize, string> = {
   sm: "px-2.5 py-1.5 text-[13px]",
@@ -15,8 +16,10 @@ export function fieldClass({
   invalid,
   mono,
   align,
+  tone = "os",
 }: {
   variant: FieldVariant;
+  tone?: FieldTone;
   size: FieldSize;
   invalid?: boolean;
   mono?: boolean;
@@ -27,7 +30,10 @@ export function fieldClass({
     variant === "bare"
       ? "w-full border-0 bg-transparent p-0 text-inherit outline-none"
       : cn(
-          "w-full rounded-lg border bg-os-well text-os-fg outline-none transition-colors focus:border-os-accent read-only:text-os-grey",
+          cn(
+            "w-full rounded-lg border text-os-fg outline-none transition-colors read-only:text-os-grey",
+            tone === "guest" ? "bg-guest-bg font-os focus:border-guest-pick read-only:bg-os-card" : "bg-os-well focus:border-os-accent",
+          ),
           SIZE[size],
           invalid ? "border-destructive" : "border-os-container",
         ),

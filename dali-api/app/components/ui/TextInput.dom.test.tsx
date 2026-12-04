@@ -25,6 +25,14 @@ describe("TextInput", () => {
     expect(el.className).not.toContain("border-os-container");
   });
 
+  it("guest tone swaps the surface and focus colour", () => {
+    const el = input(mount(createElement(TextInput, { tone: "guest" })));
+    expect(el.className).toContain("bg-guest-bg");
+    expect(el.className).toContain("focus:border-guest-pick");
+    expect(el.className).not.toContain("bg-os-well");
+    expect(area(mount(createElement(TextArea, { tone: "guest" }))).className).toContain("bg-guest-bg");
+  });
+
   it("sizes the field", () => {
     expect(input(mount(createElement(TextInput, { size: "sm" }))).className).toContain("py-1.5");
     expect(input(mount(createElement(TextInput, { size: "lg" }))).className).toContain("h-11");
