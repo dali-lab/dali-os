@@ -55,12 +55,6 @@ describe("POST /api/projects/:id/epics", () => {
     expect(await res.json()).toEqual({ error: "Title is required" });
   });
 
-  it("rejects an unknown status", async () => {
-    const res = await post({ title: "E", status: "Archived" });
-    expect(res.status).toBe(400);
-    expect(await res.json()).toEqual({ error: "Invalid status" });
-  });
-
   it("rejects an unparseable date", async () => {
     expect((await post({ title: "E", startsAt: "not-a-date" })).status).toBe(400);
     expect((await post({ title: "E", endsAt: "nope" })).status).toBe(400);
@@ -80,11 +74,11 @@ describe("POST /api/projects/:id/epics", () => {
     expect(db.epic.create).not.toHaveBeenCalled();
   });
 
-  it("creates an Open epic at position 0 on an empty project with trimmed title and null dates", async () => {
+  it("creates an epic at position 0 on an empty project with trimmed title and null dates", async () => {
     const res = await post({ title: "  Launch  " });
     expect(await res.json()).toEqual({ id: "e1" });
     expect(db.epic.create).toHaveBeenCalledWith({
-      data: { projectId: "p1", title: "Launch", status: "Open", position: 0, startsAt: null, endsAt: null },
+      data: { projectId: "p1", title: "Launch", position: 0, startsAt: null, endsAt: null },
       select: { id: true },
     });
   });
@@ -100,13 +94,13 @@ describe("POST /api/projects/:id/epics", () => {
     expect(db.epic.create.mock.calls[0][0].data.position).toBe(5);
   });
 
-  it("stores the given status and parsed dates", async () => {
+  it("stores parsed dates and ignores a legacy status", async () => {
     await post({ title: "E", status: "InProgress", startsAt: "2026-04-01T00:00:00Z", endsAt: "2026-05-01T00:00:00Z" });
     expect(db.epic.create.mock.calls[0][0].data).toMatchObject({
-      status: "InProgress",
       startsAt: new Date("2026-04-01T00:00:00Z"),
       endsAt: new Date("2026-05-01T00:00:00Z"),
     });
+    expect(db.epic.create.mock.calls[0][0].data).not.toHaveProperty("status");
   });
 
   it("accepts a single date without the other", async () => {

@@ -29,6 +29,10 @@ vi.mock("~/components/os-chrome", () => ({
 vi.mock("~/admin/lib/eligibility.server", () => ({
   applyEligibilityWithNotify: vi.fn(),
 }));
+vi.mock("~/projects/lib/term-forms-flag.server", () => ({
+  termFormsEnabled: vi.fn(async () => false),
+  withQuery: (path: string) => path,
+}));
 vi.mock("~/projects/lib/staffing-cycle", () => ({ ensureStaffingCycle: vi.fn() }));
 vi.mock("~/projects/lib/intent-validation", () => ({ resyncIntentSets: vi.fn() }));
 vi.mock("~/projects/lib/form-slots", () => ({

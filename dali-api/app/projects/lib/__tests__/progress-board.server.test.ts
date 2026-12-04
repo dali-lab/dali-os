@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const m = vi.hoisted(() => ({
-  isProductTrackingOn: vi.fn(),
   loadBoardSprintContext: vi.fn(),
   resolveProjectTeam: vi.fn(),
   loadProjectRollups: vi.fn(),
@@ -22,7 +21,6 @@ vi.mock("~/lib/db.server", () => ({
   },
 }));
 vi.mock("../task-sprint.server", () => ({
-  isProductTrackingOn: m.isProductTrackingOn,
   loadBoardSprintContext: m.loadBoardSprintContext,
 }));
 vi.mock("~/lib/photo", () => ({ resolvePhotoUrl: async (v: string | null) => (v ? `signed:${v}` : null) }));
@@ -46,7 +44,6 @@ const args = {
 
 beforeEach(() => {
   vi.resetAllMocks();
-  m.isProductTrackingOn.mockResolvedValue(true);
   m.loadBoardSprintContext.mockResolvedValue({
     projectId: "p1",
     kind: "Standard",
@@ -79,13 +76,6 @@ beforeEach(() => {
 });
 
 describe("loadProgressBoardData", () => {
-  it("returns null without touching the board when the flag is off", async () => {
-    m.isProductTrackingOn.mockResolvedValue(false);
-    expect(await loadProgressBoardData(args)).toBeNull();
-    expect(m.loadBoardSprintContext).not.toHaveBeenCalled();
-    expect(m.taskFindMany).not.toHaveBeenCalled();
-  });
-
   it("returns null for a missing board", async () => {
     m.loadBoardSprintContext.mockResolvedValue(null);
     expect(await loadProgressBoardData(args)).toBeNull();

@@ -16,7 +16,6 @@ vi.mock("~/hiring/lib/core-hiring.server", () => ({ isCoreCycleEligible: m.isCor
 vi.mock("~/core/lib/taskboard.server", () => ({ loadCoreTaskboard: m.loadCoreTaskboard }));
 vi.mock("~/projects/lib/progress-board.server", () => ({ loadProgressBoardData: m.loadProgressBoardData }));
 vi.mock("~/projects/progress/ProgressTab", () => ({ ProgressTab: () => null }));
-vi.mock("~/core/components/taskboard/CoreTaskBoard", () => ({ CoreTaskBoard: () => null }));
 
 import { loader, shouldRevalidate } from "~/core/routes/core.hub";
 

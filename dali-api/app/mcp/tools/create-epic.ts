@@ -4,19 +4,10 @@ import { prisma } from "~/lib/db.server";
 import { canEditProject } from "./access";
 import { STATUS_OVERRIDE_PROPERTY, parseStatusOverride } from "./_status-override";
 
-const EPIC_STATUSES = ["Backlog", "Open", "InProgress", "Done", "Cancelled"] as const;
-type EpicStatus = (typeof EPIC_STATUSES)[number];
-
 export const CREATE_EPIC_PROPERTIES = {
   projectId: { type: "string", minLength: 1 },
   title: { type: "string", minLength: 1, maxLength: 200 },
   description: { type: "string", maxLength: 5000 },
-  status: {
-    type: "string",
-    enum: EPIC_STATUSES as unknown as string[],
-    description:
-      "Legacy status column, kept for the old board. The displayed status is computed from the epic's tasks; use statusOverride to pin it. Defaults to 'Open'.",
-  },
   statusOverride: STATUS_OVERRIDE_PROPERTY,
   startsAt: { type: "string", description: "Optional ISO timestamp." },
   endsAt: { type: "string", description: "Optional ISO timestamp." },
@@ -28,7 +19,6 @@ type Input = {
   projectId: string;
   title: string;
   description?: string;
-  status?: EpicStatus;
   statusOverride?: string | null;
   startsAt?: string;
   endsAt?: string;
@@ -84,7 +74,6 @@ export async function runCreateEpic(callerId: string, input: Input) {
       projectId: input.projectId,
       title,
       description: description === "" ? null : description,
-      status: input.status ?? "Open",
       ...(statusOverride ? { statusOverride } : {}),
       position,
       startsAt,

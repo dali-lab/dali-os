@@ -367,6 +367,7 @@ export async function setSlotPublished(
   staffingCycleId: string,
   slot: Slot,
   published: boolean,
+  window?: { opensAt?: Date | null; closesAt?: Date | null },
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const binding = await prisma.staffingCycleFormBinding.findUnique({
     where: { staffingCycleId_slot: { staffingCycleId, slot } },
@@ -374,9 +375,7 @@ export async function setSlotPublished(
   });
   if (!binding)
     return { ok: false, error: "Connect a form before opening it." };
-  const result = await setFormPublished(binding.formId, published, {
-    clearWindow: true,
-  });
+  const result = await setFormPublished(binding.formId, published, { window });
   return "error" in result ? { ok: false, error: result.error } : { ok: true };
 }
 

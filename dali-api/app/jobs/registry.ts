@@ -357,7 +357,7 @@ export const JOBS: JobDefinition[] = [
   {
     name: "task-sprints",
     description:
-      "Places dated tasks in their board's sprint, then rolls unfinished tasks into the current sprint when a sprint ends, adding to their carry count and moving only default deadlines. Does nothing until the product-tracking flag is on for everyone. Boards with no sprints are skipped.",
+      "Places dated tasks in their board's sprint, then rolls unfinished tasks into the current sprint when a sprint ends, adding to their carry count and moving only default deadlines. Boards with no sprints are skipped.",
     intervalMinutes: 60,
     enabledByDefault: false,
     handler: runTaskSprints,

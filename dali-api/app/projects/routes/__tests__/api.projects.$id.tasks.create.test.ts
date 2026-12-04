@@ -17,7 +17,6 @@ vi.mock("~/projects/lib/task-position.server", () => ({ nextColumnPosition: vi.f
 vi.mock("~/projects/lib/task-sprint.server", async (orig) => ({
   ...(await orig<typeof import("~/projects/lib/task-sprint.server")>()),
   loadBoardSprintContext: vi.fn().mockResolvedValue(null),
-  isProductTrackingOn: vi.fn().mockResolvedValue(false),
 }));
 
 vi.mock("~/projects/lib/project-team.server", () => ({ resolveProjectTeam: vi.fn() }));
@@ -29,7 +28,7 @@ import { prisma } from "~/lib/db.server";
 import { createIssueForTask } from "~/projects/lib/github-task-sync";
 import { nextColumnPosition } from "~/projects/lib/task-position.server";
 import { action } from "~/projects/routes/api.projects.$id.tasks";
-import { isProductTrackingOn, loadBoardSprintContext } from "~/projects/lib/task-sprint.server";
+import { loadBoardSprintContext } from "~/projects/lib/task-sprint.server";
 import { ms, sprintContext } from "~/projects/lib/__tests__/helpers/sprint-context";
 
 const db = prisma as unknown as Record<string, Record<string, ReturnType<typeof vi.fn>>>;
@@ -48,7 +47,6 @@ const DUE = "2026-05-01T12:00:00Z";
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(loadBoardSprintContext).mockResolvedValue(null);
-  vi.mocked(isProductTrackingOn).mockResolvedValue(false);
   db.educationOffering.findUnique.mockResolvedValue({ id: "o1" });
   vi.mocked(requireProjectEditAccess).mockResolvedValue({ ok: true, auth: { user: { sub: "u1" } } } as any);
   db.project.findUnique.mockResolvedValue({ id: "p1", repoUrls: ["https://github.com/example/repo.git"] });
@@ -92,11 +90,10 @@ describe("POST /api/projects/:id/tasks — access and shape", () => {
     expect(await (await post({ title: "T", dueAt: DUE, startsAt: "garbage" })).json()).toEqual({ error: "Invalid startsAt" });
   });
 
-  it("requires a deadline for anything outside Backlog", async () => {
-    const res = await post({ title: "T" });
-    expect(res.status).toBe(400);
-    expect((await post({ title: "T", status: "InProgress", dueAt: "" })).status).toBe(400);
-    expect(db.task.create).not.toHaveBeenCalled();
+  it("creates a task outside Backlog with no deadline instead of rejecting it", async () => {
+    expect((await post({ title: "T" })).status).toBe(200);
+    expect((await post({ title: "T", status: "InProgress", dueAt: "" })).status).toBe(200);
+    expect(db.task.create).toHaveBeenCalledTimes(2);
   });
 
   it("allows an undated task in Backlog", async () => {
@@ -260,8 +257,7 @@ describe("POST /api/projects/:id/tasks — product tracking", () => {
     vi.mocked(loadBoardSprintContext).mockResolvedValue(sprintContext());
   });
 
-  it("fills the default deadline instead of rejecting when tracking is on", async () => {
-    vi.mocked(isProductTrackingOn).mockResolvedValue(true);
+  it("fills the default deadline instead of rejecting, with no feature flag involved", async () => {
     const res = await post({ title: "T" });
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
@@ -273,13 +269,7 @@ describe("POST /api/projects/:id/tasks — product tracking", () => {
     expect(db.task.create.mock.calls[0][0].data).toMatchObject({ dueAtDefault: true });
   });
 
-  it("keeps rejecting a missing deadline outside Backlog when tracking is off", async () => {
-    expect((await post({ title: "T" })).status).toBe(400);
-    expect(db.task.create).not.toHaveBeenCalled();
-  });
-
   it("accepts an explicit sprint start and an offering, and rejects bad values", async () => {
-    vi.mocked(isProductTrackingOn).mockResolvedValue(true);
     await post({ title: "T", sprintStartsOn: "2026-10-14T00:00:00Z", offeringId: "o1" });
     expect(db.task.create.mock.calls[0][0].data).toMatchObject({
       sprintStartsOn: new Date(ms("2026-10-12")),

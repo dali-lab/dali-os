@@ -2,7 +2,7 @@ import { prisma } from "~/lib/db.server";
 import { currentSprint } from "~/lib/board-sprints.shared";
 import { listShowOnProjectsMilestones } from "~/core/lib/milestones.server";
 import { loadBoardSprintContext } from "~/projects/lib/task-sprint.server";
-import { loadProjectRollups } from "~/projects/lib/rollup-status.server";
+import { loadProjectRollups, type ProjectRollups } from "~/projects/lib/rollup-status.server";
 import { countTasks } from "~/projects/progress/timeline/sources";
 import { summarizeThisWeek, type PartnerProgress } from "~/projects/progress/timeline/this-week";
 import type { LabMilestone } from "~/projects/progress/types";
@@ -15,6 +15,7 @@ const TASK_LIMIT = 2000;
 export async function loadPartnerProgress(
   projectId: string,
   epics: readonly { id: string; stories: readonly { id: string }[] }[],
+  loadedRollups?: ProjectRollups,
 ): Promise<PartnerProgress | null> {
   const ctx = await loadBoardSprintContext(projectId);
   if (!ctx || ctx.kind !== "Standard") return null;
@@ -24,7 +25,7 @@ export async function loadPartnerProgress(
     current?.termId ?? ctx.terms.find((t) => t.runs && t.endMs >= ctx.todayMs)?.id ?? null;
 
   const [rollups, taskRows, milestoneRows] = await Promise.all([
-    loadProjectRollups(projectId),
+    loadedRollups ?? loadProjectRollups(projectId),
     prisma.task.findMany({
       where: { projectId, archivedAt: null },
       take: TASK_LIMIT,

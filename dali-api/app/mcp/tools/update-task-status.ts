@@ -2,8 +2,8 @@
 // project editors (Core or a project member). MCP matches that and additionally
 // allows a task's own assignees to update status — the "list my tasks, mark
 // mine done" flow — even when they aren't otherwise project editors. Anyone
-// else is rejected. Requires the `mcp:write` scope. With the product-tracking
-// flag on, moving an unassigned task to InProgress assigns the caller.
+// else is rejected. Requires the `mcp:write` scope. Moving an unassigned task
+// to InProgress assigns the caller.
 
 import { prisma } from "~/lib/db.server";
 import { moveTask, TaskMoveError } from "~/projects/lib/task-status.server";

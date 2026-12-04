@@ -6,15 +6,8 @@ import { loadProjectRollups } from "~/projects/lib/rollup-status.server";
 import type { TaskStatus } from "~/projects/lib/task-board";
 import { STATUS_OVERRIDE_PROPERTY, parseStatusOverride, rollupFields } from "./_status-override";
 
-const STORY_STATUSES = ["Todo", "InProgress", "Done"] as const;
-type StoryStatus = (typeof STORY_STATUSES)[number];
-
 const STORY_PRIORITIES = ["Must", "Should", "Could", "Wont"] as const;
 type StoryPriority = (typeof STORY_PRIORITIES)[number];
-
-function isStoryStatus(x: unknown): x is StoryStatus {
-  return typeof x === "string" && (STORY_STATUSES as readonly string[]).includes(x);
-}
 
 function isStoryPriority(x: unknown): x is StoryPriority {
   return typeof x === "string" && (STORY_PRIORITIES as readonly string[]).includes(x);
@@ -37,12 +30,6 @@ export const UPDATE_STORY_PROPERTIES = {
   storyId: { type: "string", minLength: 1 },
   title: { type: "string", minLength: 1, maxLength: 500 },
   notes: { type: "string", maxLength: 5000 },
-  status: {
-    type: "string",
-    enum: STORY_STATUSES as unknown as string[],
-    description:
-      "Legacy status column, kept for the old board. The displayed status is computed from the story's tasks; use statusOverride to pin it.",
-  },
   statusOverride: STATUS_OVERRIDE_PROPERTY,
   startsAt: {
     type: "string",
@@ -85,7 +72,6 @@ type Input = {
   storyId: string;
   title?: string;
   notes?: string;
-  status?: StoryStatus;
   statusOverride?: string | null;
   startsAt?: string;
   endsAt?: string;
@@ -117,8 +103,7 @@ export async function runUpdateStory(callerId: string, input: Input) {
   const data: {
     title?: string;
     notes?: string | null;
-    status?: StoryStatus;
-    statusOverride?: TaskStatus | null;
+      statusOverride?: TaskStatus | null;
     startsAt?: Date | null;
     endsAt?: Date | null;
     priority?: StoryPriority | null;
@@ -135,12 +120,6 @@ export async function runUpdateStory(callerId: string, input: Input) {
   if (input.notes !== undefined) {
     const trimmed = input.notes.trim();
     data.notes = trimmed === "" ? null : trimmed;
-  }
-  if (input.status !== undefined) {
-    if (!isStoryStatus(input.status)) {
-      throw new UpdateStoryError("Invalid status", 400);
-    }
-    data.status = input.status;
   }
   const statusOverride = parseStatusOverride(input.statusOverride);
   if (statusOverride !== undefined) data.statusOverride = statusOverride;

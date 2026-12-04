@@ -5,8 +5,12 @@ const h = vi.hoisted(() => ({
     term: { findMany: vi.fn() },
     formVersion: { findFirst: vi.fn() },
     domain: { findMany: vi.fn() },
+    staffingCycle: { findUnique: vi.fn() },
   },
+  closeTermForm: vi.fn(),
+  reopenTermForm: vi.fn(),
 }));
+vi.mock("../term-forms-actions.server", () => ({ closeTermForm: h.closeTermForm, reopenTermForm: h.reopenTermForm }));
 vi.mock("~/lib/db.server", () => ({ prisma: h.prisma }));
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), redirectNonMemberToPortal: vi.fn() }));
 vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn(() => new Response(null, { status: 302 })) }));
@@ -16,6 +20,10 @@ vi.mock("~/lib/roles", () => ({
   currentTerm: vi.fn(),
 }));
 vi.mock("~/lib/terms", () => ({ resolveTermFilter: vi.fn() }));
+vi.mock("~/projects/lib/term-forms-flag.server", () => ({
+  termFormsEnabled: vi.fn(async () => false),
+  withQuery: (path: string) => path,
+}));
 vi.mock("../staffing-cycle", () => ({ ensureStaffingCycle: vi.fn() }));
 vi.mock("../form-slots", () => ({
   getSlotBinding: vi.fn(),
@@ -40,6 +48,7 @@ import { ensureStaffingCycle } from "../staffing-cycle";
 import { getSlotBinding, setSlotBinding, setSlotColumnMapping, setSlotPublished } from "../form-slots";
 import { buildSubmissionView } from "../submission-view.server";
 import { resolveBoardCycles, setBoardColumn } from "../slot-board.server";
+import { termFormsEnabled } from "../term-forms-flag.server";
 import { loadSlotBoard, redirectToBoardDetail, slotBoardAction } from "../slot-board-page.server";
 
 const post = (fields: Record<string, string>, url = "http://os.test/core/level-up?term=t2") => {
@@ -130,6 +139,50 @@ describe("slotBoardAction", () => {
     const res = await slotBoardAction(post({ intent: "set-slot-published", published: "1" }), "level-up");
     expect(res.status).toBe(400);
     expect(setSlotColumnMapping).not.toHaveBeenCalled();
+  });
+});
+
+describe("set-slot-published with core-term-forms on", () => {
+  beforeEach(() => {
+    vi.mocked(termFormsEnabled).mockResolvedValue(true);
+    h.prisma.staffingCycle.findUnique.mockResolvedValue({ termId: "t2" });
+    h.reopenTermForm.mockResolvedValue({ ok: true, scheduled: false });
+    h.closeTermForm.mockResolvedValue({ ok: true });
+  });
+
+  it("closes through the term action so the per-term dates are written", async () => {
+    const res = await slotBoardAction(post({ intent: "set-slot-published", published: "0" }), "level-up");
+    expect(h.closeTermForm).toHaveBeenCalledWith({ actorId: "u1", slot: "level-up", termId: "t2" });
+    expect(setSlotPublished).not.toHaveBeenCalled();
+    expect(await res.json()).toEqual({ ok: true });
+  });
+
+  it("reopens through the term action", async () => {
+    await slotBoardAction(post({ intent: "set-slot-published", published: "1" }), "level-up");
+    expect(h.reopenTermForm).toHaveBeenCalledWith({ actorId: "u1", slot: "level-up", termId: "t2" });
+  });
+
+  it("passes the term action's refusal back", async () => {
+    h.closeTermForm.mockResolvedValue({ ok: false, error: "A newer term is collecting this form now.", status: 409 });
+    const res = await slotBoardAction(post({ intent: "set-slot-published", published: "0" }), "level-up");
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "A newer term is collecting this form now." });
+  });
+
+  it("still uses the old publish switch with the flag off", async () => {
+    vi.mocked(termFormsEnabled).mockResolvedValue(false);
+    vi.mocked(setSlotPublished).mockResolvedValue({ ok: true } as never);
+    await slotBoardAction(post({ intent: "set-slot-published", published: "1" }), "level-up");
+    expect(setSlotPublished).toHaveBeenCalledWith("c1", "level-up", true);
+    expect(h.reopenTermForm).not.toHaveBeenCalled();
+  });
+});
+
+describe("redirectToBoardDetail with core-term-forms on", () => {
+  it("opens the member on the Term forms page", async () => {
+    vi.mocked(termFormsEnabled).mockResolvedValue(true);
+    const res = await redirectToBoardDetail(new Request("http://os.test/core/level-up/ada?term=t2"), "level-up", "ada");
+    expect(res.headers.get("Location")).toBe("/core/term-forms/level-up?term=t2&open=ada");
   });
 });
 

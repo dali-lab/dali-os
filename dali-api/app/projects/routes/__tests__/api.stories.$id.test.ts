@@ -93,7 +93,6 @@ describe("POST validation", () => {
 
   it.each([
     ["non-string title", { title: 5 }],
-    ["non-string status", { status: 1 }],
     ["non-string notes", { notes: 4 }],
     ["non-string category", { category: 4 }],
     ["non-array dependsOn", { dependsOn: "a" }],
@@ -108,12 +107,6 @@ describe("POST validation", () => {
     const res = await call("POST", { title: "   " });
     expect(res.status).toBe(400);
     expect(await res.json()).toEqual({ error: "Title is required" });
-  });
-
-  it("rejects an unknown status", async () => {
-    const res = await call("POST", { status: "Blocked" });
-    expect(await res.json()).toEqual({ error: "Invalid status" });
-    expect(res.status).toBe(400);
   });
 
   it("rejects an unknown priority", async () => {
@@ -132,10 +125,10 @@ describe("POST validation", () => {
 
 describe("POST update data", () => {
   it("only sets the fields that were sent", async () => {
-    await call("POST", { status: "Done" });
+    await call("POST", { notes: "n", status: "Done" });
     expect(m.userStory.update).toHaveBeenCalledWith({
       where: { id: STORY_ID },
-      data: { status: "Done" },
+      data: { notes: "n" },
     });
   });
 

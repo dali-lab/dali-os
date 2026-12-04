@@ -25,6 +25,8 @@ import {
 import { buildSubmissionView, type ResolvedRow } from "~/projects/lib/submission-view.server";
 import { deleteBoardResponse, resolveBoardCycles, setBoardColumn } from "~/projects/lib/slot-board.server";
 import { OPEN_PARAM } from "~/projects/lib/board-filters";
+import { termFormsEnabled } from "./term-forms-flag.server";
+import { slotBoardPath } from "./term-forms-copy";
 import type { Question } from "~/types";
 import { conditionalKeys } from "~/forms/lib/form-logic";
 
@@ -175,6 +177,7 @@ type IntentCtx = {
   cycleId: string;
   slot: Slot;
   userId: string;
+  termForms?: boolean;
   onMappingSaved?: (cycleId: string, mapping: ColumnMapping) => Promise<Record<string, unknown>>;
 };
 
@@ -227,7 +230,17 @@ async function runSlotBoardIntent(intent: string, ctx: IntentCtx): Promise<Respo
   }
 
   if (intent === "set-slot-published") {
-    const result = await setSlotPublished(cycleId, slot, form.get("published") === "1");
+    const publish = form.get("published") === "1";
+    if (ctx.termForms) {
+      const cycle = await prisma.staffingCycle.findUnique({ where: { id: cycleId }, select: { termId: true } });
+      if (!cycle) return Response.json({ error: "No active staffing term." }, { status: 400 });
+      const { closeTermForm, reopenTermForm } = await import("./term-forms-actions.server");
+      const args = { actorId: userId, slot, termId: cycle.termId };
+      const done = publish ? await reopenTermForm(args) : await closeTermForm(args);
+      if (!done.ok) return Response.json({ error: done.error }, { status: done.status });
+      return Response.json({ ok: true });
+    }
+    const result = await setSlotPublished(cycleId, slot, publish);
     if (!result.ok) return Response.json({ error: result.error }, { status: 400 });
     return Response.json({ ok: true });
   }
@@ -270,6 +283,7 @@ export async function slotBoardAction(
       cycleId: cycle.id,
       slot,
       userId,
+      termForms: intent === "set-slot-published" && (await termFormsEnabled(request, userId)),
       onMappingSaved: opts.onMappingSaved,
     });
     if (ran) return ran;
@@ -288,5 +302,5 @@ export async function redirectToBoardDetail(request: Request, slot: Slot, userId
   if (!(await canViewStaffing(auth.user.sub))) return redirect("/");
   const query = new URL(request.url).searchParams;
   query.set(OPEN_PARAM, userId);
-  return redirect(`/core/${slot}?${query}`);
+  return redirect(`${slotBoardPath(slot, await termFormsEnabled(request, auth.user.sub))}?${query}`);
 }

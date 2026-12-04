@@ -18,6 +18,11 @@ beforeEach(() => {
   mockPrisma.form.findMany.mockResolvedValue([]);
   mockPrisma.form.update.mockResolvedValue({});
   mockPrisma.form.updateMany.mockResolvedValue({ count: 0 });
+  mockPrisma.formVersion.findFirst.mockResolvedValue({ id: "v2" });
+  mockPrisma.staffingCycleFormBinding.findMany.mockResolvedValue([]);
+  mockPrisma.staffingCycleFormBinding.update.mockResolvedValue({});
+  mockPrisma.staffingCycleFormBinding.updateMany.mockResolvedValue({ count: 0 });
+  mockPrisma.user.findMany.mockResolvedValue([]);
 });
 
 describe("form-windows", () => {
@@ -84,5 +89,57 @@ describe("form-windows", () => {
 
     const where = mockPrisma.form.findMany.mock.calls[0][0].where;
     expect(where.opensAt.gt).toEqual(new Date("2026-07-14T12:00:00Z"));
+  });
+
+  it("stamps openedAt on the binding collecting the latest version when a form opens", async () => {
+    mockPrisma.form.findMany.mockResolvedValueOnce([
+      { id: "f1", publicToken: "tok", _count: { versions: 2 } },
+    ]);
+
+    await runFormWindows({ now: NOW, lastSuccessAt: LAST, settings: {} });
+
+    expect(mockPrisma.staffingCycleFormBinding.updateMany).toHaveBeenCalledWith({
+      where: { formId: "f1", openedAt: null, formVersionId: "v2" },
+      data: { openedAt: NOW },
+    });
+  });
+
+  it("writes closedAt and the expected roster on a staffing binding when its form closes", async () => {
+    mockPrisma.form.findMany.mockResolvedValueOnce([]).mockResolvedValueOnce([{ id: "f1" }]);
+    mockPrisma.form.updateMany.mockResolvedValue({ count: 1 });
+    mockPrisma.staffingCycleFormBinding.findMany.mockResolvedValue([
+      { id: "b-bids", slot: "project-bids", formId: "f1", formVersionId: "v2" },
+    ]);
+    mockPrisma.user.findMany.mockResolvedValue([{ id: "ada" }, { id: "grace" }]);
+
+    await runFormWindows({ now: NOW, lastSuccessAt: LAST, settings: {} });
+
+    expect(mockPrisma.staffingCycleFormBinding.update).toHaveBeenCalledWith({
+      where: { id: "b-bids" },
+      data: { closedAt: NOW, expectedUserIds: ["ada", "grace"] },
+    });
+  });
+
+  it("leaves a binding pinned to an older version alone and snapshots no roster for level up", async () => {
+    mockPrisma.form.findMany.mockResolvedValueOnce([]).mockResolvedValueOnce([{ id: "f1" }]);
+    mockPrisma.staffingCycleFormBinding.findMany.mockResolvedValue([
+      { id: "b-old", slot: "level-up", formId: "f1", formVersionId: "v1" },
+      { id: "b-new", slot: "level-up", formId: "f1", formVersionId: "v2" },
+    ]);
+
+    await runFormWindows({ now: NOW, lastSuccessAt: LAST, settings: {} });
+
+    expect(mockPrisma.staffingCycleFormBinding.update).toHaveBeenCalledTimes(1);
+    expect(mockPrisma.staffingCycleFormBinding.update).toHaveBeenCalledWith({
+      where: { id: "b-new" },
+      data: { closedAt: NOW, expectedUserIds: [] },
+    });
+    expect(mockPrisma.user.findMany).not.toHaveBeenCalled();
+  });
+
+  it("a manual change sticks: nothing is touched when no boundary crossed", async () => {
+    await runFormWindows({ now: NOW, lastSuccessAt: LAST, settings: {} });
+    expect(mockPrisma.form.update).not.toHaveBeenCalled();
+    expect(mockPrisma.staffingCycleFormBinding.update).not.toHaveBeenCalled();
   });
 });
