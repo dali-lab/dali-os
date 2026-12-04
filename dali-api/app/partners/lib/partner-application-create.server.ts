@@ -8,7 +8,9 @@
 // and the partner.inquiry_received notification — so neither path drifts
 // from the other.
 
+import type { Prisma } from "~/generated/prisma/client";
 import { prisma } from "~/lib/db.server";
+import { emit, memberActor, withEvents, type EventTx } from "~/lib/events/emit.server";
 import { logPartnerActivity } from "./partner-activity.server";
 import { notifyPartners } from "./partner-notify.server";
 
@@ -17,6 +19,23 @@ type ApplicationSource = (typeof VALID_SOURCES)[number];
 
 function isValidSource(x: unknown): x is ApplicationSource {
   return typeof x === "string" && (VALID_SOURCES as readonly string[]).includes(x);
+}
+
+export async function insertPartnerApplication(
+  db: EventTx,
+  data: Prisma.PartnerApplicationUncheckedCreateInput & { source: string },
+  ctx: { actorUserId: string; request?: Request },
+): Promise<{ id: string }> {
+  const created = await db.partnerApplication.create({ data, select: { id: true } });
+  await emit(db, {
+    type: "partner.application.submitted",
+    entityId: created.id,
+    actor: memberActor(ctx.actorUserId),
+    data: { source: data.source },
+    request: ctx.request,
+    auditMetadata: { contactId: data.applicantContactId },
+  });
+  return created;
 }
 
 export type CreatePartnerApplicationInput = {
@@ -28,6 +47,7 @@ export type CreatePartnerApplicationInput = {
   targetTermIds?: string[];
   domainIds?: string[];
   actorUserId: string;
+  request?: Request;
 };
 
 export type CreatePartnerApplicationResult = { id: string } | { error: string };
@@ -73,30 +93,33 @@ export async function createPartnerApplication(
   });
   const position = (topOfNew._min.position ?? 1) - 1;
 
-  const created = await prisma.partnerApplication.create({
-    data: {
-      title,
-      applicantContactId: contact.id,
-      partnerOrgId: null,
-      stage: "New",
-      position,
-      source,
-      summary: summary || null,
-      ...(targetTermIds.length > 0
-        ? { targetTerms: { create: targetTermIds.map((termId) => ({ termId })) } }
-        : {}),
-      ...(domainIds.length > 0
-        ? { domains: { create: domainIds.map((domainId) => ({ domainId })) } }
-        : {}),
-    },
-    select: { id: true },
-  });
-
-  await logPartnerActivity(prisma, {
-    applicationId: created.id,
-    actorUserId: input.actorUserId,
-    type: "Created",
-    metadata: { source },
+  const created = await withEvents(async (tx) => {
+    const row = await insertPartnerApplication(
+      tx,
+      {
+        title,
+        applicantContactId: contact.id,
+        partnerOrgId: null,
+        stage: "New",
+        position,
+        source,
+        summary: summary || null,
+        ...(targetTermIds.length > 0
+          ? { targetTerms: { create: targetTermIds.map((termId) => ({ termId })) } }
+          : {}),
+        ...(domainIds.length > 0
+          ? { domains: { create: domainIds.map((domainId) => ({ domainId })) } }
+          : {}),
+      },
+      { actorUserId: input.actorUserId, request: input.request },
+    );
+    await logPartnerActivity(tx, {
+      applicationId: row.id,
+      actorUserId: input.actorUserId,
+      type: "Created",
+      metadata: { source },
+    });
+    return row;
   });
 
   await notifyPartners({

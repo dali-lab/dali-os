@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const tx = vi.hoisted(() => ({
   partnerOrg: { update: vi.fn(), delete: vi.fn(), updateMany: vi.fn() },
-  partnerMembership: { update: vi.fn(), create: vi.fn(), updateMany: vi.fn() },
+  partnerMembership: { update: vi.fn(), create: vi.fn(), updateMany: vi.fn(), upsert: vi.fn() },
   partnerInvite: { deleteMany: vi.fn(), updateMany: vi.fn() },
   partnerApplication: { updateMany: vi.fn() },
   partnerActivity: { updateMany: vi.fn() },
@@ -22,7 +22,10 @@ vi.mock("~/lib/db.server", () => ({
     $transaction: vi.fn(async (fn: (t: unknown) => unknown) => fn(tx)),
   },
 }));
-vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("../partner-activity.server", () => ({ logPartnerActivity: vi.fn() }));
 vi.mock("../partner-finance.server", () => ({ upsertInvoice: vi.fn(), setInvoiceStatus: vi.fn() }));
 vi.mock("../partner-access", () => ({
@@ -41,6 +44,7 @@ vi.mock("../magic-link.server", () => ({
 }));
 
 import { prisma } from "~/lib/db.server";
+import { emit } from "~/lib/events/emit.server";
 import { logPartnerActivity } from "../partner-activity.server";
 import { setInvoiceStatus, upsertInvoice } from "../partner-finance.server";
 import {
@@ -73,6 +77,11 @@ function run(intent: string, fields: Record<string, string> = {}, over: Partial<
 beforeEach(() => {
   vi.clearAllMocks();
   db.$transaction.mockImplementation(async (fn: (t: unknown) => unknown) => fn(tx));
+  vi.mocked(emit).mockResolvedValue(undefined);
+  tx.partnerOrg.updateMany.mockResolvedValue({ count: 1 });
+  tx.partnerMembership.updateMany.mockResolvedValue({ count: 1 });
+  tx.partnerMembership.upsert.mockResolvedValue({ id: "m-new" });
+  tx.partnerMembership.create.mockResolvedValue({ id: "m-new" });
 });
 
 describe("runPartnerOrgAction", () => {
@@ -111,13 +120,21 @@ describe("member intents", () => {
   it("member-add upserts on the contact and org pair so a removed member returns", async () => {
     db.partnerContact.findUnique.mockResolvedValue({ id: "c1" });
     expect(await run("member-add", { contactId: "c1" })).toEqual({ ok: true });
-    expect(db.partnerMembership.upsert).toHaveBeenCalledWith({
+    expect(tx.partnerMembership.upsert).toHaveBeenCalledWith({
       where: { contactId_orgId: { contactId: "c1", orgId: "org1" } },
       create: { contactId: "c1", orgId: "org1" },
       update: { endedAt: null },
+      select: { id: true },
+    });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(tx, {
+      type: "partner.member.added",
+      entityId: "m-new",
+      actor: { kind: "member", userId: "u1" },
+      data: { orgId: "org1", contactId: "c1" },
+      request: expect.any(Request),
     });
     expect(logPartnerActivity).toHaveBeenCalledWith(
-      db,
+      tx,
       expect.objectContaining({ type: "MemberAdded", orgId: "org1" }),
     );
   });
@@ -146,12 +163,19 @@ describe("member intents", () => {
     expect(await run("member-move", { partnerUserId: "m-primary", targetOrgId: "org2" })).toEqual({
       ok: true,
     });
-    expect(tx.partnerOrg.update).toHaveBeenCalledWith({
-      where: { id: "org1" },
+    expect(tx.partnerOrg.updateMany).toHaveBeenCalledWith({
+      where: { id: "org1", primaryContactId: "m-primary" },
       data: { primaryContactId: null },
     });
     expect(tx.partnerMembership.create).toHaveBeenCalledWith({
       data: { contactId: "c1", orgId: "org2" },
+    });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(tx, {
+      type: "partner.member.moved",
+      entityId: "m-primary",
+      actor: { kind: "member", userId: "u1" },
+      data: { fromOrgId: "org1", toOrgId: "org2" },
+      request: expect.any(Request),
     });
   });
 
@@ -162,7 +186,17 @@ describe("member intents", () => {
       where: { id: "m-primary" },
       data: { endedAt: expect.any(Date) },
     });
-    expect(tx.partnerOrg.update).toHaveBeenCalled();
+    expect(tx.partnerOrg.updateMany).toHaveBeenCalledWith({
+      where: { id: "org1", primaryContactId: "m-primary" },
+      data: { primaryContactId: null },
+    });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(tx, {
+      type: "partner.member.removed",
+      entityId: "m-primary",
+      actor: { kind: "member", userId: "u1" },
+      data: { orgId: "org1" },
+      request: expect.any(Request),
+    });
   });
 
   it("member-remove refuses a member of another org", async () => {
@@ -173,9 +207,25 @@ describe("member intents", () => {
   });
 
   it("member-role refuses when no active member matches", async () => {
-    db.partnerMembership.updateMany.mockResolvedValue({ count: 0 });
+    tx.partnerMembership.updateMany.mockResolvedValue({ count: 0 });
     expect(await run("member-role", { partnerUserId: "m1", displayRole: "CTO" })).toEqual({
       error: "Member not found.",
+    });
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("member-role emits partner.member.updated with the role field", async () => {
+    expect(await run("member-role", { partnerUserId: "m1", displayRole: " CTO " })).toEqual({ ok: true });
+    expect(tx.partnerMembership.updateMany).toHaveBeenCalledWith({
+      where: { id: "m1", orgId: "org1", endedAt: null },
+      data: { role: "CTO" },
+    });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(tx, {
+      type: "partner.member.updated",
+      entityId: "m1",
+      actor: { kind: "member", userId: "u1" },
+      data: { orgId: "org1", fields: ["role"] },
+      request: expect.any(Request),
     });
   });
 
@@ -184,7 +234,21 @@ describe("member intents", () => {
     expect(await run("member-set-primary", { membershipId: "m1" })).toEqual({
       error: "Member not found.",
     });
-    expect(db.partnerOrg.update).not.toHaveBeenCalled();
+    expect(tx.partnerOrg.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("member-set-primary emits partner.org.updated with the primary contact field", async () => {
+    db.partnerMembership.findFirst.mockResolvedValue({ id: "m1" });
+    expect(await run("member-set-primary", { membershipId: "m1" })).toEqual({ ok: true });
+    expect(tx.partnerOrg.updateMany).toHaveBeenCalledWith({ where: { id: "org1" }, data: { primaryContactId: "m1" } });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(tx, {
+      type: "partner.org.updated",
+      entityId: "org1",
+      actor: { kind: "member", userId: "u1" },
+      data: { fields: ["primaryContactId"] },
+      request: expect.any(Request),
+      auditMetadata: undefined,
+    });
   });
 });
 
@@ -271,7 +335,7 @@ describe("org-details", () => {
     expect(
       await run("org-details", { name: "Acme", type: "bogus", tags: " a, ,b ", website: " x.org " }),
     ).toEqual({ ok: true });
-    expect(db.partnerOrg.update).toHaveBeenCalledWith({
+    expect(tx.partnerOrg.updateMany).toHaveBeenCalledWith({
       where: { id: "org1" },
       data: expect.objectContaining({
         name: "Acme",
@@ -282,6 +346,7 @@ describe("org-details", () => {
         primaryContactId: null,
       }),
     });
+    expect(vi.mocked(emit).mock.calls[0][1]).toMatchObject({ type: "partner.org.updated", entityId: "org1" });
   });
 
   it("requires the primary contact to be an active member", async () => {
@@ -310,7 +375,7 @@ describe("org-details", () => {
       where: { id: "c1" },
       data: { name: "Ada", email: "ada@example.org" },
     });
-    expect(tx.partnerOrg.update).toHaveBeenCalledWith({
+    expect(tx.partnerOrg.updateMany).toHaveBeenCalledWith({
       where: { id: "org1" },
       data: expect.objectContaining({ isIndividual: true, website: null, logoUrl: null }),
     });
@@ -327,7 +392,8 @@ describe("org-details", () => {
 });
 
 describe("org-delete", () => {
-  function counts(members: number, projects: number, apps: number, invites: number) {
+  function counts(members: number, projects: number, apps: number, invites: number, isIndividual = false) {
+    db.partnerOrg.findUnique.mockResolvedValue({ id: "org1", name: "Acme", isIndividual });
     db.partnerMembership.count.mockResolvedValue(members);
     db.projectPartner.count.mockResolvedValue(projects);
     db.partnerApplication.count.mockResolvedValue(apps);
@@ -349,12 +415,20 @@ describe("org-delete", () => {
     const res = (await run("org-delete")) as Response;
     expect(tx.partnerInvite.deleteMany).toHaveBeenCalledWith({ where: { partnerOrgId: "org1" } });
     expect(tx.partnerOrg.delete).toHaveBeenCalledWith({ where: { id: "org1" } });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(tx, {
+      type: "partner.org.deleted",
+      entityId: "org1",
+      actor: { kind: "member", userId: "u1" },
+      data: {},
+      request: expect.any(Request),
+      auditMetadata: { name: "Acme" },
+    });
     expect(res.status).toBe(302);
     expect(res.headers.get("Location")).toBe("/core/partners/directory");
   });
 
   it("an individual's own membership does not block deletion", async () => {
-    counts(1, 0, 0, 0);
+    counts(1, 0, 0, 0, true);
     const res = (await run("org-delete", {}, { isIndividual: true })) as Response;
     expect(res.status).toBe(302);
   });
@@ -394,6 +468,18 @@ describe("org-merge", () => {
       data: { orgId: "org2" },
     });
     expect(tx.partnerOrg.delete).toHaveBeenCalledWith({ where: { id: "org1" } });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(tx, {
+      type: "partner.org.merged",
+      entityId: "org2",
+      actor: { kind: "member", userId: "u1" },
+      data: {
+        mergedOrgId: "org1",
+        membershipIdsMoved: ["m1"],
+        projectLinkIdsMoved: ["pp1"],
+        projectLinkIdsRemoved: [],
+      },
+      request: expect.any(Request),
+    });
     expect(res.headers.get("Location")).toBe("/core/partners/orgs/org2");
   });
 });
@@ -418,6 +504,7 @@ describe("note and invoices", () => {
     expect(await run("invoice-save", { amount: "12.34", reference: " INV-1 " })).toEqual({ ok: true });
     expect(upsertInvoice).toHaveBeenCalledWith(
       expect.objectContaining({ orgId: "org1", amountCents: 1234, reference: "INV-1", issuedAt: null }),
+      { actorUserId: "u1", request: expect.any(Request) },
     );
   });
 
@@ -439,6 +526,7 @@ describe("note and invoices", () => {
       invoiceId: "i1",
       status: "Paid",
       actorUserId: "u1",
+      request: expect.any(Request),
     });
   });
 });

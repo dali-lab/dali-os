@@ -15,6 +15,7 @@ import type { Route } from "./+types/core.partners.directory";
 import { requireAuth, isNonMember } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { prisma } from "~/lib/db.server";
+import { createPartnerOrg } from "../lib/partner-org-records.server";
 import { isCore } from "~/lib/roles";
 import { logAuditEvent } from "~/lib/audit";
 import { classifyPartnerEmail, normalizeEmail } from "../lib/magic-link.server";
@@ -99,7 +100,7 @@ export async function action({ request }: Route.ActionArgs) {
       select: { id: true },
     });
     await logAuditEvent({
-      action: "partner.member.update",
+      action: "partner.contact.update",
       userId: auth.user.sub,
       targetId: contact.id,
       metadata: { created: true, via: "directory" },
@@ -129,51 +130,18 @@ export async function action({ request }: Route.ActionArgs) {
           "That address belongs to a DALI member or Dartmouth account. Partners use a separate work email.",
       };
     }
-    const org = await prisma.$transaction(async (tx) => {
-      const created = await tx.partnerOrg.create({
-        data: { name, isIndividual: true },
-        select: { id: true },
-      });
-      // Reuse an existing contact with this email (they may have applied
-      // before); a fresh org means the membership can't collide.
-      const contact = await tx.partnerContact.upsert({
-        where: { email },
-        create: { email, name },
-        update: { name },
-        select: { id: true },
-      });
-      const membership = await tx.partnerMembership.create({
-        data: { contactId: contact.id, orgId: created.id },
-        select: { id: true },
-      });
-      await tx.partnerOrg.update({
-        where: { id: created.id },
-        data: { primaryContactId: membership.id },
-      });
-      return created;
-    });
-    await logAuditEvent({
-      action: "partner.org.create",
-      userId: auth.user.sub,
-      targetId: org.id,
-      metadata: { via: "core", individual: true },
-      request,
-    });
+    const org = await createPartnerOrg(
+      { name, isIndividual: true, contact: { email, name }, via: "core" },
+      { actorUserId: auth.user.sub, request },
+    );
     return redirect(`/core/partners/orgs/${org.id}`);
   }
 
   const website = (form.get("website") as string | null)?.trim() || null;
-  const org = await prisma.partnerOrg.create({
-    data: { name, website, isIndividual: false },
-    select: { id: true },
-  });
-  await logAuditEvent({
-    action: "partner.org.create",
-    userId: auth.user.sub,
-    targetId: org.id,
-    metadata: { via: "core" },
-    request,
-  });
+  const org = await createPartnerOrg(
+    { name, website, isIndividual: false, via: "core" },
+    { actorUserId: auth.user.sub, request },
+  );
   return redirect(`/core/partners/orgs/${org.id}`);
 }
 

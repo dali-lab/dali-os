@@ -1,7 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 vi.mock("~/lib/db.server");
-vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
+vi.mock("~/lib/events/emit.server", () => ({ withEvents: vi.fn((fn: (tx: unknown) => unknown) => fn("tx")) }));
+vi.mock("~/partners/lib/partner-org-records.server", () => ({
+  updatePartnerOrg: vi.fn().mockResolvedValue(true),
+  setPartnerMemberRole: vi.fn().mockResolvedValue(true),
+  removePartnerMember: vi.fn().mockResolvedValue(true),
+}));
 vi.mock("~/lib/photo", () => ({ resolvePhotoUrl: vi.fn(async () => null) }));
 vi.mock("~/partners/lib/partner-auth.server", () => ({ requirePartnerAccount: vi.fn() }));
 vi.mock("~/partners/lib/invites.server", () => ({
@@ -11,7 +16,7 @@ vi.mock("~/partners/lib/invites.server", () => ({
 }));
 
 import { prisma } from "~/lib/db.server";
-import { logAuditEvent } from "~/lib/audit";
+import { removePartnerMember, setPartnerMemberRole, updatePartnerOrg } from "~/partners/lib/partner-org-records.server";
 import { requirePartnerAccount } from "~/partners/lib/partner-auth.server";
 import { createPartnerInvite, revokePartnerInvite } from "~/partners/lib/invites.server";
 import { action, loader } from "~/partners/routes/partner.settings";
@@ -119,21 +124,25 @@ describe("partner settings: organization", () => {
     signIn([membership("m1", "org1"), membership("m9", "org2", { name: "Beta" })]);
     const res = await post({ intent: "org", orgId: "org2", name: "Beta Labs", website: "beta.org", role: "CTO" });
     expect(res).toEqual({ ok: true, intent: "org" });
-    expect(db.partnerOrg.update).toHaveBeenCalledWith({
-      where: { id: "org2" },
-      data: { name: "Beta Labs", website: "https://beta.org", logoUrl: null, showcaseConsent: false },
-    });
-    expect(db.partnerMembership.update).toHaveBeenCalledWith({ where: { id: "m9" }, data: { role: "CTO" } });
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "partner.org.update", targetId: "org2" }),
+    const actor = { actorUserId: "u1", request: expect.any(Request) };
+    expect(updatePartnerOrg).toHaveBeenCalledWith(
+      "org2",
+      { name: "Beta Labs", website: "https://beta.org", logoUrl: null, showcaseConsent: false },
+      { ...actor, via: "partner-settings" },
+      "tx",
+    );
+    expect(setPartnerMemberRole).toHaveBeenCalledWith(
+      { orgId: "org2", membershipId: "m9", role: "CTO" },
+      actor,
+      "tx",
     );
   });
 
   it("records showcase consent when the toggle is on and clears it when off", async () => {
     await post({ intent: "org", orgId: "org1", name: "Acme", showcaseConsent: "on" });
-    expect(db.partnerOrg.update.mock.calls[0][0].data.showcaseConsent).toBe(true);
+    expect(vi.mocked(updatePartnerOrg).mock.calls[0][1]).toMatchObject({ showcaseConsent: true });
     await post({ intent: "org", orgId: "org1", name: "Acme" });
-    expect(db.partnerOrg.update.mock.calls[1][0].data.showcaseConsent).toBe(false);
+    expect(vi.mocked(updatePartnerOrg).mock.calls[1][1]).toMatchObject({ showcaseConsent: false });
   });
 
   it("lets any member edit, not only the primary contact", async () => {
@@ -143,7 +152,7 @@ describe("partner settings: organization", () => {
 
   it("keeps a website that already has a scheme", async () => {
     await post({ intent: "org", orgId: "org1", name: "Acme", website: "http://acme.com/about" });
-    expect(db.partnerOrg.update.mock.calls[0][0].data.website).toBe("http://acme.com/about");
+    expect(vi.mocked(updatePartnerOrg).mock.calls[0][1]).toMatchObject({ website: "http://acme.com/about" });
   });
 
   it.each(["javascript:alert(1)", "not a site", "localhost"])("rejects the website %s", async (website) => {
@@ -151,7 +160,7 @@ describe("partner settings: organization", () => {
       ok: false,
       error: "Enter a website like example.com.",
     });
-    expect(db.$transaction).not.toHaveBeenCalled();
+    expect(updatePartnerOrg).not.toHaveBeenCalled();
   });
 
   it("requires a name", async () => {
@@ -166,7 +175,7 @@ describe("partner settings: organization", () => {
       ok: false,
       error: "Organization not found.",
     });
-    expect(db.partnerOrg.update).not.toHaveBeenCalled();
+    expect(updatePartnerOrg).not.toHaveBeenCalled();
   });
 
   it("refuses an individual partner's own org", async () => {
@@ -187,7 +196,11 @@ describe("partner settings: primary contact", () => {
   it("lets the primary contact hand it to another member", async () => {
     const res = await post({ intent: "set-primary", orgId: "org1", membershipId: "m2" });
     expect(res).toEqual({ ok: true, intent: "set-primary" });
-    expect(db.partnerOrg.update).toHaveBeenCalledWith({ where: { id: "org1" }, data: { primaryContactId: "m2" } });
+    expect(updatePartnerOrg).toHaveBeenCalledWith(
+      "org1",
+      { primaryContactId: "m2" },
+      { actorUserId: "u1", request: expect.any(Request), via: "partner-settings" },
+    );
     expect(db.partnerMembership.findFirst).toHaveBeenCalledWith({
       where: { id: "m2", orgId: "org1", endedAt: null },
       select: { id: true },
@@ -208,7 +221,7 @@ describe("partner settings: primary contact", () => {
       ok: false,
       error: "Only the primary contact can change this.",
     });
-    expect(db.partnerOrg.update).not.toHaveBeenCalled();
+    expect(updatePartnerOrg).not.toHaveBeenCalled();
   });
 
   it("refuses a target outside the org", async () => {
@@ -224,12 +237,9 @@ describe("partner settings: removing members", () => {
   it("lets the primary contact end another member's membership", async () => {
     const res = await post({ intent: "remove-member", orgId: "org1", membershipId: "m2" });
     expect(res).toEqual({ ok: true, intent: "remove-member" });
-    expect(db.partnerMembership.update).toHaveBeenCalledWith({
-      where: { id: "m2" },
-      data: { endedAt: expect.any(Date) },
-    });
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "partner.member.remove", metadata: { membershipId: "m2" } }),
+    expect(removePartnerMember).toHaveBeenCalledExactlyOnceWith(
+      { orgId: "org1", membershipId: "m2" },
+      { actorUserId: "u1", request: expect.any(Request) },
     );
   });
 
@@ -239,7 +249,7 @@ describe("partner settings: removing members", () => {
       ok: false,
       error: "Only the primary contact can remove members.",
     });
-    expect(db.partnerMembership.update).not.toHaveBeenCalled();
+    expect(removePartnerMember).not.toHaveBeenCalled();
   });
 
   it("refuses when the org has no primary contact", async () => {
@@ -256,7 +266,7 @@ describe("partner settings: removing members", () => {
       ok: false,
       error: "You can't remove yourself.",
     });
-    expect(db.partnerMembership.update).not.toHaveBeenCalled();
+    expect(removePartnerMember).not.toHaveBeenCalled();
   });
 });
 

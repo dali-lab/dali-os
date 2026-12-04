@@ -1,4 +1,6 @@
 import { prisma } from "~/lib/db.server";
+import { withEvents } from "~/lib/events/emit.server";
+import { insertPartnerApplication } from "./partner-application-create.server";
 import { currentTerm } from "~/lib/roles";
 import type { Prisma } from "~/generated/prisma/client";
 import { logPartnerActivity, setApplicationStage } from "./partner-activity.server";
@@ -58,6 +60,7 @@ export async function startProjectReturn(input: {
   projectId: string;
   targetTermIds: string[];
   actorUserId: string;
+  request?: Request;
 }): Promise<StartReturnResult> {
   const targetTermIds = [...new Set(input.targetTermIds.filter(Boolean))];
   if (targetTermIds.length === 0) return { ok: false, error: "no-terms" };
@@ -108,31 +111,34 @@ export async function startProjectReturn(input: {
     _min: { position: true },
   });
 
-  const created = await prisma.partnerApplication.create({
-    data: {
-      title: project.name,
-      iconEmoji: project.iconEmoji,
-      applicantContactId: applicant.contactId,
-      partnerOrgId: applicant.orgId,
-      continuesProjectId: project.id,
-      stage: "New",
-      position: (topOfNew._min.position ?? 1) - 1,
-      source: "Renewal",
-      targetTerms: { create: targetTermIds.map((termId) => ({ termId })) },
-      domains: {
-        create: lastSpots
-          .filter((s) => (s._sum.slots ?? 0) > 0)
-          .map((s) => ({ domainId: s.domainId, expectedMembers: s._sum.slots ?? 0 })),
+  const created = await withEvents(async (tx) => {
+    const row = await insertPartnerApplication(
+      tx,
+      {
+        title: project.name,
+        iconEmoji: project.iconEmoji,
+        applicantContactId: applicant.contactId,
+        partnerOrgId: applicant.orgId,
+        continuesProjectId: project.id,
+        stage: "New",
+        position: (topOfNew._min.position ?? 1) - 1,
+        source: "Renewal",
+        targetTerms: { create: targetTermIds.map((termId) => ({ termId })) },
+        domains: {
+          create: lastSpots
+            .filter((s) => (s._sum.slots ?? 0) > 0)
+            .map((s) => ({ domainId: s.domainId, expectedMembers: s._sum.slots ?? 0 })),
+        },
       },
-    },
-    select: { id: true },
-  });
-
-  await logPartnerActivity(prisma, {
-    applicationId: created.id,
-    actorUserId: input.actorUserId,
-    type: "Created",
-    metadata: { source: "Renewal", continuesProjectId: project.id },
+      { actorUserId: input.actorUserId, request: input.request },
+    );
+    await logPartnerActivity(tx, {
+      applicationId: row.id,
+      actorUserId: input.actorUserId,
+      type: "Created",
+      metadata: { source: "Renewal", continuesProjectId: project.id },
+    });
+    return row;
   });
   await notifyPartners({
     eventType: "partner.inquiry_received",

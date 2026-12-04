@@ -10,6 +10,7 @@ vi.mock("~/lib/roles", () => ({ isCore: vi.fn() }));
 vi.mock("~/partners/lib/partner-renewals.server", () => ({ setTermPi: vi.fn(), setMaintenancePlan: vi.fn() }));
 vi.mock("~/partners/lib/planning-spots.server", () => ({ setTermSpots: vi.fn(), setApplicationSpots: vi.fn() }));
 vi.mock("~/partners/lib/planning-notes.server", () => ({ PLANNING_NOTE_MAX: 5000, setPlanningNote: vi.fn() }));
+vi.mock("~/partners/lib/partner-application-update.server", () => ({ updatePartnerApplication: vi.fn() }));
 vi.mock("~/partners/lib/partner-returns.server", () => ({ startProjectReturn: vi.fn() }));
 vi.mock("~/partners/lib/planning-gap.server", () => ({ loadPlanningData: vi.fn() }));
 
@@ -20,6 +21,7 @@ import { setMaintenancePlan, setTermPi } from "~/partners/lib/partner-renewals.s
 import { setApplicationSpots, setTermSpots } from "~/partners/lib/planning-spots.server";
 import { setPlanningNote } from "~/partners/lib/planning-notes.server";
 import { updateProjectSettings } from "~/projects/lib/project-settings.server";
+import { updatePartnerApplication } from "~/partners/lib/partner-application-update.server";
 import { startProjectReturn } from "~/partners/lib/partner-returns.server";
 import { action } from "~/partners/routes/core.partners.planning";
 
@@ -247,10 +249,11 @@ describe("start-return intent", () => {
 });
 
 describe("application intents", () => {
-  const appUpdate = vi.mocked(prisma.partnerApplication.updateMany);
+  const appUpdate = vi.mocked(updatePartnerApplication);
+  const actor = { actorUserId: "core-1", request: expect.any(Request) };
 
   beforeEach(() => {
-    appUpdate.mockResolvedValue({ count: 1 } as never);
+    appUpdate.mockResolvedValue(true);
     vi.mocked(setApplicationSpots).mockResolvedValue("ok");
   });
 
@@ -259,9 +262,9 @@ describe("application intents", () => {
       status: 200,
       body: { ok: true },
     });
-    expect(appUpdate).toHaveBeenCalledWith({ where: { id: "a1" }, data: { summary: "A kiosk" } });
+    expect(appUpdate).toHaveBeenCalledWith("a1", { summary: "A kiosk" }, actor);
     await post({ intent: "application-summary", applicationId: "a1", summary: " " });
-    expect(appUpdate).toHaveBeenLastCalledWith({ where: { id: "a1" }, data: { summary: null } });
+    expect(appUpdate).toHaveBeenLastCalledWith("a1", { summary: null }, actor);
   });
 
   it("rejects a summary over 5000 characters", async () => {
@@ -271,9 +274,9 @@ describe("application intents", () => {
 
   it("sets and clears the application PI", async () => {
     await post({ intent: "application-pi", applicationId: "a1", piUserId: "core-2" });
-    expect(appUpdate).toHaveBeenCalledWith({ where: { id: "a1" }, data: { piUserId: "core-2" } });
+    expect(appUpdate).toHaveBeenCalledWith("a1", { piUserId: "core-2" }, actor);
     await post({ intent: "application-pi", applicationId: "a1", piUserId: "" });
-    expect(appUpdate).toHaveBeenLastCalledWith({ where: { id: "a1" }, data: { piUserId: null } });
+    expect(appUpdate).toHaveBeenLastCalledWith("a1", { piUserId: null }, actor);
   });
 
   it("refuses a PI who is not Core", async () => {
@@ -283,7 +286,7 @@ describe("application intents", () => {
   });
 
   it("404s an application that is gone", async () => {
-    appUpdate.mockResolvedValue({ count: 0 } as never);
+    appUpdate.mockResolvedValue(false);
     expect((await post({ intent: "application-summary", applicationId: "gone", summary: "x" })).status).toBe(404);
     expect((await post({ intent: "application-pi", applicationId: "gone", piUserId: "" })).status).toBe(404);
     vi.mocked(setApplicationSpots).mockResolvedValue("not-found");

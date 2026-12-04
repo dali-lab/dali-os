@@ -92,7 +92,7 @@ export async function runManagePartnerContact(
       select: { id: true, name: true },
     });
     await logAuditEvent({
-      action: "partner.member.update",
+      action: "partner.contact.update",
       userId: callerId,
       targetId: contact.id,
       metadata: { created: true, via: "mcp" },
@@ -135,7 +135,7 @@ export async function runManagePartnerContact(
     throw e;
   }
   await logAuditEvent({
-    action: "partner.member.update",
+    action: "partner.contact.update",
     userId: callerId,
     targetId: contactId,
   });

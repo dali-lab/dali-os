@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/partners/lib/partner-application-update.server", () => ({ updatePartnerApplication: vi.fn() }));
 vi.mock("~/partners/lib/partner-auth.server", () => ({ requirePartnerAccount: vi.fn() }));
 vi.mock("~/partners/lib/partner-finance.server", () => ({ setSowState: vi.fn(), sowApprovalStatus: vi.fn() }));
 vi.mock("~/lib/collab-token.server", () => ({ getCollabToken: vi.fn() }));
@@ -8,6 +9,7 @@ vi.mock("~/lib/presence-user.server", () => ({ getPresenceUser: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { requirePartnerAccount } from "~/partners/lib/partner-auth.server";
+import { updatePartnerApplication } from "~/partners/lib/partner-application-update.server";
 import { setSowState } from "~/partners/lib/partner-finance.server";
 import { action } from "~/partners/routes/partner.applications.$id";
 
@@ -70,13 +72,13 @@ describe("partner application title edit", () => {
   it("edits the title in an editable stage", async () => {
     db.partnerApplication.findFirst.mockResolvedValue({ id: "app-1", stage: "New", sowState: "Draft" });
     expect(await call("title", { title: " New name " })).toEqual({ ok: true });
-    expect(db.partnerApplication.update).toHaveBeenCalledWith({ where: { id: "app-1" }, data: { title: "New name" } });
+    expect(updatePartnerApplication).toHaveBeenCalledWith("app-1", { title: "New name" }, { actorUserId: "user-77", request: expect.any(Request) });
   });
 
   it("refuses once the application is past New", async () => {
     db.partnerApplication.findFirst.mockResolvedValue({ id: "app-1", stage: "Interview", sowState: "Draft" });
     expect(await call("title", { title: "x" })).toEqual({ error: "This application is no longer editable." });
-    expect(db.partnerApplication.update).not.toHaveBeenCalled();
+    expect(updatePartnerApplication).not.toHaveBeenCalled();
   });
 
   it("requires a title", async () => {

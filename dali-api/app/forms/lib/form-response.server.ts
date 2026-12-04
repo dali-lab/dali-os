@@ -1,5 +1,7 @@
 import { prisma } from "~/lib/db.server";
 import { logAuditEvent } from "~/lib/audit";
+import { withEvents } from "~/lib/events/emit.server";
+import { removePartnerApplication } from "~/partners/lib/partner-application-delete.server";
 import type { Question } from "~/types";
 import {
   buildPublicForm,
@@ -47,7 +49,7 @@ export async function deleteFormResponse(args: {
   const { userId, staffingCycleId, slot } = submission;
   const partnerApplicationId = submission.partnerApplication?.id ?? null;
   const educationApplicationId = submission.educationApplication?.id ?? null;
-  await prisma.$transaction(async (tx) => {
+  await withEvents(async (tx) => {
     if (userId && staffingCycleId && slot === "project-bids") {
       await tx.staffingPreference.deleteMany({ where: { userId, staffingCycleId } });
     }
@@ -55,7 +57,7 @@ export async function deleteFormResponse(args: {
       await tx.intentToWork.deleteMany({ where: { userId, staffingCycleId } });
     }
     if (partnerApplicationId) {
-      await tx.partnerApplication.delete({ where: { id: partnerApplicationId } });
+      await removePartnerApplication(tx, partnerApplicationId, args.actorId, args.request);
     }
     if (educationApplicationId) {
       await tx.educationApplicationAnswer.deleteMany({

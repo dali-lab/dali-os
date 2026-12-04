@@ -3,7 +3,12 @@ import { useFetcher, useLoaderData } from "react-router";
 import { Home, MoreHorizontal } from "lucide-react";
 import type { Route } from "./+types/partner.settings";
 import { prisma } from "~/lib/db.server";
-import { logAuditEvent } from "~/lib/audit";
+import { withEvents } from "~/lib/events/emit.server";
+import {
+  removePartnerMember,
+  setPartnerMemberRole,
+  updatePartnerOrg,
+} from "~/partners/lib/partner-org-records.server";
 import { resolvePhotoUrl } from "~/lib/photo";
 import { isValidTimezone } from "~/lib/timezone";
 import { PhotoUploadField } from "~/components/PhotoUploadField";
@@ -193,27 +198,20 @@ export async function action({ request }: Route.ActionArgs): Promise<ActionResul
     if (!name) return fail("Enter the organization's name.");
     const website = normalizeWebsite(text(form, "website"));
     if ("error" in website) return fail(website.error);
-    await prisma.$transaction([
-      prisma.partnerOrg.update({
-        where: { id: org.id },
-        data: {
+    const actor = { actorUserId: ctx.auth.user.sub, request };
+    await withEvents(async (tx) => {
+      await updatePartnerOrg(
+        org.id,
+        {
           name,
           website: website.url,
           logoUrl: text(form, "logoUrl") || null,
           showcaseConsent: form.get("showcaseConsent") === "on",
         },
-      }),
-      prisma.partnerMembership.update({
-        where: { id: membership.id },
-        data: { role: text(form, "role") || null },
-      }),
-    ]);
-    await logAuditEvent({
-      action: "partner.org.update",
-      userId: ctx.auth.user.sub,
-      targetId: org.id,
-      metadata: { via: "partner-settings" },
-      request,
+        { ...actor, via: "partner-settings" },
+        tx,
+      );
+      await setPartnerMemberRole({ orgId: org.id, membershipId: membership.id, role: text(form, "role") || null }, actor, tx);
     });
     return done;
   }
@@ -229,33 +227,20 @@ export async function action({ request }: Route.ActionArgs): Promise<ActionResul
       if (org.primaryContactId && !isPrimary) {
         return fail("Only the primary contact can change this.");
       }
-      await prisma.partnerOrg.update({
-        where: { id: org.id },
-        data: { primaryContactId: target.id },
-      });
-      await logAuditEvent({
-        action: "partner.org.update",
-        userId: ctx.auth.user.sub,
-        targetId: org.id,
-        metadata: { change: "primary-contact" },
-        request,
-      });
+      await updatePartnerOrg(
+        org.id,
+        { primaryContactId: target.id },
+        { actorUserId: ctx.auth.user.sub, request, via: "partner-settings" },
+      );
       return done;
     }
 
     if (!isPrimary) return fail("Only the primary contact can remove members.");
     if (target.id === membership.id) return fail("You can't remove yourself.");
-    await prisma.partnerMembership.update({
-      where: { id: target.id },
-      data: { endedAt: new Date() },
-    });
-    await logAuditEvent({
-      action: "partner.member.remove",
-      userId: ctx.auth.user.sub,
-      targetId: org.id,
-      metadata: { membershipId: target.id },
-      request,
-    });
+    await removePartnerMember(
+      { orgId: org.id, membershipId: target.id },
+      { actorUserId: ctx.auth.user.sub, request },
+    );
     return done;
   }
 

@@ -37,6 +37,8 @@ vi.mock("~/partners/lib/application-form.server", () => ({
   clearApplicationFormBinding: vi.fn(),
 }));
 
+vi.mock("~/partners/lib/partner-application-update.server", () => ({ updatePartnerApplication: vi.fn() }));
+
 vi.mock("~/partners/lib/partner-activity.server", () => ({
   setApplicationStage: vi.fn().mockResolvedValue("New"),
   logPartnerActivity: vi.fn().mockResolvedValue(undefined),
@@ -72,6 +74,7 @@ vi.mock("~/mcp/registry", () => {
 import { prisma } from "~/lib/db.server";
 import { isCore } from "~/lib/roles";
 import { logPartnerActivity } from "~/partners/lib/partner-activity.server";
+import { updatePartnerApplication } from "~/partners/lib/partner-application-update.server";
 import {
   runManagePartnerApplication,
   MANAGE_PARTNER_APPLICATION_TOOL,
@@ -105,6 +108,7 @@ const mockPrisma = prisma as unknown as {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(updatePartnerApplication).mockResolvedValue(true);
 });
 
 // ─── scope / gate ──────────────────────────────────────────────────────────────
@@ -127,16 +131,13 @@ describe("manage_partner_application metadata", () => {
 describe("update_title", () => {
   it("updates the title", async () => {
     vi.mocked(isCore).mockResolvedValue(true);
-    mockPrisma.partnerApplication.update.mockResolvedValue({ id: "a1" });
     const out = await runManagePartnerApplication("u1", {
       action: "update_title",
       applicationId: "a1",
       title: "New Title",
     });
     expect(out).toMatchObject({ ok: true });
-    expect(mockPrisma.partnerApplication.update).toHaveBeenCalledWith(
-      expect.objectContaining({ data: { title: "New Title" } }),
-    );
+    expect(updatePartnerApplication).toHaveBeenCalledWith("a1", { title: "New Title" }, { actorUserId: "u1" });
   });
 
   it("rejects empty title", async () => {
@@ -150,9 +151,9 @@ describe("update_title", () => {
     ).rejects.toMatchObject({ name: "McpInvalidError" });
   });
 
-  it("throws McpNotFoundError on P2025", async () => {
+  it("throws McpNotFoundError when the application is missing", async () => {
     vi.mocked(isCore).mockResolvedValue(true);
-    mockPrisma.partnerApplication.update.mockRejectedValue({ code: "P2025" });
+    vi.mocked(updatePartnerApplication).mockResolvedValue(false);
     await expect(
       runManagePartnerApplication("u1", {
         action: "update_title",
@@ -168,7 +169,6 @@ describe("update_title", () => {
 describe("save_eval", () => {
   it("saves criterion scores and logs Evaluated activity", async () => {
     vi.mocked(isCore).mockResolvedValue(true);
-    mockPrisma.partnerApplication.update.mockResolvedValue({ id: "a1" });
     vi.mocked(logPartnerActivity).mockResolvedValue(undefined);
 
     const out = await runEvaluatePartnerApplication("u1", {
@@ -179,12 +179,10 @@ describe("save_eval", () => {
       evalNotes: "Great team",
     });
     expect(out).toMatchObject({ ok: true });
-    expect(mockPrisma.partnerApplication.update).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          interviewRating: 4,
-        }),
-      }),
+    expect(updatePartnerApplication).toHaveBeenCalledWith(
+      "a1",
+      expect.objectContaining({ interviewRating: 4 }),
+      { actorUserId: "u1" },
     );
     expect(logPartnerActivity).toHaveBeenCalledWith(
       expect.anything(),
@@ -220,7 +218,6 @@ describe("save_eval", () => {
 
   it("saves with no scores (just notes)", async () => {
     vi.mocked(isCore).mockResolvedValue(true);
-    mockPrisma.partnerApplication.update.mockResolvedValue({ id: "a1" });
     vi.mocked(logPartnerActivity).mockResolvedValue(undefined);
     const out = await runEvaluatePartnerApplication("u1", {
       action: "save_eval",
@@ -236,7 +233,6 @@ describe("save_eval", () => {
 describe("save_acceptance", () => {
   it("saves ambiguity rating and funding type", async () => {
     vi.mocked(isCore).mockResolvedValue(true);
-    mockPrisma.partnerApplication.update.mockResolvedValue({ id: "a1" });
     const out = await runEvaluatePartnerApplication("u1", {
       action: "save_acceptance",
       applicationId: "a1",
@@ -244,10 +240,10 @@ describe("save_acceptance", () => {
       fundingType: "DALI_GL",
     });
     expect(out).toMatchObject({ ok: true });
-    expect(mockPrisma.partnerApplication.update).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({ ambiguityRating: 3, fundingType: "DALI_GL" }),
-      }),
+    expect(updatePartnerApplication).toHaveBeenCalledWith(
+      "a1",
+      expect.objectContaining({ ambiguityRating: 3, fundingType: "DALI_GL" }),
+      { actorUserId: "u1" },
     );
   });
 
@@ -274,14 +270,15 @@ describe("save_acceptance", () => {
 
   it("clamps ambiguity rating to 1-5", async () => {
     vi.mocked(isCore).mockResolvedValue(true);
-    mockPrisma.partnerApplication.update.mockResolvedValue({ id: "a1" });
     await runEvaluatePartnerApplication("u1", {
       action: "save_acceptance",
       applicationId: "a1",
       ambiguityRating: 99,
     });
-    expect(mockPrisma.partnerApplication.update).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ ambiguityRating: 5 }) }),
+    expect(updatePartnerApplication).toHaveBeenCalledWith(
+      "a1",
+      expect.objectContaining({ ambiguityRating: 5 }),
+      { actorUserId: "u1" },
     );
   });
 });
