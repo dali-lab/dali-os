@@ -33,7 +33,7 @@ import type {
 } from "~/calendar/lib/types";
 import {
   HOURS, HOUR_PX, INITIAL_SCROLL_CENTER_HOUR, SUBDIVISIONS_PER_HOUR, SNAP_HOURS,
-  DAY_KEYS, ATTENDEE_DOT, GUESTS_COLLAPSED, OFFHOURS_STYLE,
+  DAY_KEYS, GUESTS_COLLAPSED, OFFHOURS_STYLE,
   formatHour, formatHourMinute, readableTextColor, computeEventLanes, eventSkin,
 } from "~/calendar/lib/event-block";
 import type { EventLane } from "~/calendar/lib/event-block";
@@ -101,12 +101,26 @@ function DetailSection({
   );
 }
 
-const GUEST_STATUS_LABEL: Record<RsvpStatus, string> = {
-  Accepted: "going",
-  Declined: "declined",
-  Tentative: "maybe",
-  Pending: "awaiting",
+const GUEST_STATUS: Record<
+  RsvpStatus,
+  { label: string; icon: React.ComponentType<{ className?: string }>; className: string }
+> = {
+  Accepted: { label: "going", icon: Check, className: "text-os-green" },
+  Declined: { label: "can't go", icon: X, className: "text-os-red" },
+  Tentative: { label: "maybe", icon: HelpCircle, className: "text-os-amber" },
+  Pending: { label: "awaiting", icon: Clock, className: "text-os-muted" },
 };
+
+function GuestStatusIcon({ status }: { status: RsvpStatus }) {
+  const s = GUEST_STATUS[status];
+  return (
+    <Tooltip content={s.label}>
+      <span className="inline-flex" role="img" aria-label={s.label}>
+        <s.icon className={cn("h-3.5 w-3.5", s.className)} />
+      </span>
+    </Tooltip>
+  );
+}
 
 export function EventGuestList({ attendees }: { attendees: EventAttendeeDTO[] }) {
   const [expanded, setExpanded] = useState(false);
@@ -150,8 +164,9 @@ export function EventGuestList({ attendees }: { attendees: EventAttendeeDTO[] })
                 {a.name}
                 {a.optional && <span className="ml-1.5 text-[11px] text-os-grey">optional</span>}
               </span>
-              <span className="shrink-0 text-[11px] text-os-muted">
-                {a.organizer ? "organizer" : GUEST_STATUS_LABEL[a.status]}
+              <span className="flex shrink-0 items-center gap-1.5">
+                {a.organizer && <span className="text-[11px] text-os-muted">organizer</span>}
+                <GuestStatusIcon status={a.status} />
               </span>
             </li>
           ))}
@@ -1168,8 +1183,11 @@ export function WeekGridEvent({
                   <IconButton
                     label="Edit event"
                     icon={Pencil}
-                    onClick={() => {
-                      const anchor = anchorEl?.getBoundingClientRect();
+                    onClick={(ev) => {
+                      // The composer opens where this popover card sits, so
+                      // editing reads as the card flipping into edit mode.
+                      const card = (ev.currentTarget as HTMLElement).closest("[role=dialog]");
+                      const anchor = card?.getBoundingClientRect() ?? anchorEl?.getBoundingClientRect();
                       setDetailOpen(false);
                       e.onEdit?.(anchor);
                     }}

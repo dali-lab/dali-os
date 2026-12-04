@@ -36,10 +36,15 @@ export function AnchoredCard({
   draggable?: boolean;
   /** A press on this node (usually the trigger) is not an outside press. */
   excludeRef?: RefObject<HTMLElement | null>;
-  placement?: "right-start" | "bottom-start";
+  /** "over" opens the card on top of the anchor rect itself (clamped to the
+   *  viewport) instead of beside it — continuity when one card replaces
+   *  another in place. */
+  placement?: "right-start" | "bottom-start" | "over";
   children: ReactNode;
 }) {
   const [dragPos, setDragPos] = useState<{ left: number; top: number } | null>(null);
+  const [overPos, setOverPos] = useState<{ left: number; top: number } | null>(null);
+  const over = placement === "over";
 
   const { refs, floatingStyles, context } = useFloating({
     open: true,
@@ -47,7 +52,7 @@ export function AnchoredCard({
       if (!open) onClose();
     },
     strategy: "fixed",
-    placement,
+    placement: over ? "right-start" : placement,
     whileElementsMounted: autoUpdate,
     middleware: [
       offset(MARGIN),
@@ -55,6 +60,28 @@ export function AnchoredCard({
       shift({ padding: MARGIN }),
     ],
   });
+
+  useLayoutEffect(() => {
+    if (!over || !anchor) {
+      setOverPos(null);
+      return;
+    }
+    const el = refs.floating.current;
+    if (!el) return;
+    const place = () =>
+      setOverPos({
+        left: Math.max(MARGIN, Math.min(anchor.left, window.innerWidth - el.offsetWidth - MARGIN)),
+        top: Math.max(MARGIN, Math.min(anchor.top, window.innerHeight - el.offsetHeight - MARGIN)),
+      });
+    place();
+    const ro = new ResizeObserver(place);
+    ro.observe(el);
+    window.addEventListener("resize", place);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", place);
+    };
+  }, [over, anchor, refs]);
 
   useLayoutEffect(() => {
     refs.setPositionReference(anchor ? { getBoundingClientRect: () => anchor } : null);
@@ -98,9 +125,13 @@ export function AnchoredCard({
 
   const style = dragPos
     ? { position: "fixed" as const, left: dragPos.left, top: dragPos.top }
-    : anchor
-      ? floatingStyles
-      : { position: "fixed" as const, left: "50%", top: UNANCHORED_TOP, transform: "translateX(-50%)" };
+    : over && anchor
+      ? overPos
+        ? { position: "fixed" as const, left: overPos.left, top: overPos.top }
+        : { position: "fixed" as const, left: anchor.left, top: anchor.top, visibility: "hidden" as const }
+      : anchor
+        ? floatingStyles
+        : { position: "fixed" as const, left: "50%", top: UNANCHORED_TOP, transform: "translateX(-50%)" };
 
   return (
     <FloatingPortal>
