@@ -40,21 +40,21 @@ export async function applicantUserIdOf(event: EventRow): Promise<string | null>
   }
 }
 
+async function cleared(userId: string, cycleId: string): Promise<boolean> {
+  return confidentialityCleared(await getCycleConfidentialityState(userId, cycleId));
+}
+
 const cycleStaff: VisibilityRule = async (event, viewer) => {
   const cycleId = cycleIdOf(event);
-  return cycleId !== null && (await hasCycleAccess(viewer.userId, cycleId));
+  return cycleId !== null && (await hasCycleAccess(viewer.userId, cycleId)) && (await cleared(viewer.userId, cycleId));
 };
 
 const cycleAdmin: VisibilityRule = async (event, viewer) => {
   const cycleId = cycleIdOf(event);
-  return cycleId !== null && (await isCycleAdmin(viewer.userId, cycleId));
+  return cycleId !== null && (await isCycleAdmin(viewer.userId, cycleId)) && (await cleared(viewer.userId, cycleId));
 };
 
-const cycleStaffConfidential: VisibilityRule = async (event, viewer, request) => {
-  const cycleId = cycleIdOf(event);
-  if (cycleId === null || !(await cycleStaff(event, viewer, request))) return false;
-  return confidentialityCleared(await getCycleConfidentialityState(viewer.userId, cycleId));
-};
+const cycleStaffConfidential: VisibilityRule = cycleStaff;
 
 const applicantOrStaff: VisibilityRule = async (event, viewer, request) => {
   if ((await applicantUserIdOf(event)) === viewer.userId) return true;
@@ -64,7 +64,8 @@ const applicantOrStaff: VisibilityRule = async (event, viewer, request) => {
 const cycleLead: VisibilityRule = async (event, viewer) => {
   const cycleId = cycleIdOf(event);
   if (cycleId === null) return false;
-  return (await isCycleAdmin(viewer.userId, cycleId)) || (await isDomainLeadForCycle(viewer.userId, cycleId));
+  const lead = (await isCycleAdmin(viewer.userId, cycleId)) || (await isDomainLeadForCycle(viewer.userId, cycleId));
+  return lead && (await cleared(viewer.userId, cycleId));
 };
 
 const applicantOrAdmin: VisibilityRule = async (event, viewer, request) => {
