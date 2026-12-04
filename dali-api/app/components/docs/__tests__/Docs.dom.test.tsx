@@ -120,8 +120,11 @@ describe("DocsLayout", () => {
     mount(
       createElement(
         DocsLayout,
-        { nav: buildNavModel(nav, pages, "a/two"), outline: [{ id: "first", text: "First" }, { id: "second", text: "Second" }] },
-        createElement("p", null, "Article"),
+        {
+          nav: buildNavModel(nav, pages, "a/two"),
+          outline: [{ id: "first", text: "First" }, { id: "second", text: "Second" }],
+          children: createElement("p", null, "Article"),
+        },
       ),
     );
   const sectionButton = (title: string) => Array.from(container.querySelectorAll("button")).find((b) => b.textContent === title)!;
@@ -154,7 +157,7 @@ describe("DocsLayout", () => {
   });
 
   it("omits the outline when the page has no h2s", () => {
-    mount(createElement(DocsLayout, { nav: [], outline: [] }, "x"));
+    mount(createElement(DocsLayout, { nav: [], outline: [], children: "x" }));
     expect(container.querySelector('nav[aria-label="On this page"]')).toBeNull();
   });
 });
