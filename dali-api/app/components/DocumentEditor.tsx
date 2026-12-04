@@ -123,6 +123,7 @@ export function DocumentEditor({
   rail,
   belowTabs,
   belowTitle,
+  aboveTitle,
   onContainerWideChange,
   notebookConversion = null,
   chrome = "inline",
@@ -188,6 +189,9 @@ export function DocumentEditor({
   // Renders inside the article between the title and the body — the meeting
   // note's who's-here strip.
   belowTitle?: ReactNode;
+  // Renders inside the article above the title — the meeting note's identity
+  // and actions row.
+  aboveTitle?: ReactNode;
   // Reports the ≥ 1150px check back to the host — DocumentEditor is the only
   // component that measures it, but the route's top-bar Record button needs
   // to know too (narrow canvases answer a live recording with a Popover
@@ -358,7 +362,7 @@ export function DocumentEditor({
   // A meeting note reads as the design's note surface: no paper card — the
   // article sits on the page background, centered — and the recording or
   // attendance panel pushes it aside rather than covering it.
-  const flat = Boolean(meetingStrip);
+  const flat = Boolean(meetingStrip || aboveTitle || belowTitle);
 
   // Whether the container is wide enough for the rail (≥ 1150px; a flat
   // meeting note gives up width sooner so the panel pushes, not covers).
@@ -1017,17 +1021,25 @@ export function DocumentEditor({
   const canvas = (
     <div
       ref={canvasContainerRef}
-      className={cn("doc-canvas-outer flex justify-center gap-6 pb-12 pt-4", !inPanel && "bg-page")}
+      className={cn(
+        "doc-canvas-outer flex gap-6 pb-12 pt-4",
+        // A flat meeting note hugs the left and keeps its panel beside the
+        // article instead of parking it at the far edge of a wide screen.
+        flat ? "justify-start" : "justify-center",
+        !inPanel && "bg-page",
+      )}
     >
       {/* Paper card — shrinks to make room for the rail when wide */}
       <div
         ref={paperCardRef}
         className={`doc-canvas ${inPanel || flat ? "" : "rounded-xl border border-border bg-card"} ${
-          showColumn
-            ? "flex-1 min-w-0"
-            : typo.fullWidth
-              ? "w-full"
-              : "w-full max-w-[1400px]"
+          flat
+            ? "min-w-0 w-full max-w-[1000px]"
+            : showColumn
+              ? "flex-1 min-w-0"
+              : typo.fullWidth
+                ? "w-full"
+                : "w-full max-w-[1400px]"
         }${typo.font !== "default" ? ` doc-canvas--${typo.font}` : ""}${
           typo.smallText ? " doc-canvas--small" : ""
         }${typo.nestingGuides ? " doc-canvas--guides" : ""}${inPanel ? " doc-canvas--panel" : ""}`}
@@ -1057,11 +1069,12 @@ export function DocumentEditor({
         <div
           className={cn(
             inPanel ? "px-1 pt-6 pb-6" : "px-4 sm:px-7 pt-12 pb-6",
-            // The note's article column: centered and readable, like a note,
-            // not a wide document.
-            flat && "mx-auto w-full max-w-[820px] pt-8",
+            // The note's article: left-aligned and roomy, with the meeting row
+            // reclaiming the page-wide strip's job.
+            flat && "w-full pt-6",
           )}
         >
+          {aboveTitle && <div className="mb-6 pl-3 sm:pl-[54px]">{aboveTitle}</div>}
           {/* Hover-reveal row: icon · Add icon · Add cover · Add tag
               The header/title block's left padding matches the .bn-editor
               drag-handle gutter (54px in BlockNote's core CSS, 28px in the

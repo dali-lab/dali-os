@@ -833,7 +833,7 @@ function DocumentPage() {
                 )}
               </>
             }
-            meetingStrip={
+            aboveTitle={
               attendance ? (
                 <NoteMeetingStrip
                   title={attendance.meetingTitle}
