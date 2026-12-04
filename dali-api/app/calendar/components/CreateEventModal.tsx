@@ -44,6 +44,8 @@ import {
 } from "~/calendar/components/MeetingNoteFields";
 import { TimesheetFields } from "~/calendar/components/TimesheetFields";
 import type { LoaderData, SchedulingData } from "~/calendar/lib/types";
+import { TextInput } from "~/components/ui/TextInput";
+import { TextArea } from "~/components/ui/TextArea";
 
 // ── Props ──────────────────────────────────────────────────────────────────
 
@@ -517,15 +519,7 @@ export function CreateEventModal({
   const fieldClass =
     "w-full px-3.5 py-2.5 text-sm border border-border rounded-[10px] bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-os-accent/40";
   const labelClass = "block text-[11px] font-bold text-muted-foreground uppercase tracking-[0.08em] mb-2";
-  // The minimal dress: the title carries the modal's heading weight on a bare
-  // underline, and the icon rows use borderless controls that only show their
-  // frame on hover/focus — so the form reads as a list of lines, not a stack
-  // of boxes.
-  // `bg-transparent!` because app.css paints every <input> with --color-card in
-  // an unlayered rule, which outbids the plain utility and shows as a square
-  // card-coloured block in dark mode.
-  const titleClass =
-    "w-full rounded-none border-0 border-b border-border bg-transparent! px-0 pb-2 text-2xl font-medium text-foreground placeholder:text-muted-foreground/70 focus:border-os-accent focus:outline-none focus:ring-0";
+  const titleClass = "border-b border-border pb-2 text-2xl font-medium focus:border-os-accent";
   const quietFieldClass =
     "w-full rounded-[10px] border border-transparent bg-transparent px-2.5 py-2 text-sm text-foreground placeholder:text-muted-foreground hover:border-border focus:border-os-accent focus:bg-background focus:outline-none";
 
@@ -682,9 +676,9 @@ export function CreateEventModal({
 
               {/* Title — the one field that carries the modal's heading weight */}
               <input type="hidden" name="title" value={eventTitleOrDefault(title)} />
-              <input
+              <TextInput
+                variant="bare"
                 id="cem-title"
-                type="text"
                 aria-label="Title"
                 placeholder="Add title"
                 value={title}
@@ -797,18 +791,18 @@ export function CreateEventModal({
                   startIso={startIso}
                   endIso={endIso}
                   recurrenceRule={repeatSpecToRRule(repeat, repeatAnchorLocal)}
-                  className={quietFieldClass}
+                  variant="quiet"
                 />
               </FieldRow>
 
               <FieldRow icon={AlignLeft}>
-                <textarea
+                <TextArea
+                  variant="quiet"
                   id="cem-description"
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="Add description"
                   rows={2}
-                  className={cn(quietFieldClass, "resize-y")}
                 />
               </FieldRow>
 
@@ -860,14 +854,12 @@ export function CreateEventModal({
           ) : (
             /* ── Meeting form ────────────────────────────────────────────── */
             <form onSubmit={submitMeeting} className="flex flex-col gap-5">
-              <input
+              <TextInput
                 id="cem-mtg-title"
-                type="text"
                 aria-label="Title"
                 placeholder="Add title"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                className={fieldClass}
               />
 
               {/* Guests */}
@@ -972,7 +964,6 @@ export function CreateEventModal({
                   startIso={startIso}
                   endIso={endIso}
                   recurrenceRule={repeatSpecToRRule(repeat, selectedStartLocal)}
-                  className={fieldClass}
                 />
               </div>
 
@@ -983,13 +974,12 @@ export function CreateEventModal({
                     <AlignLeft className="h-3 w-3" /> Description
                   </span>
                 </label>
-                <textarea
+                <TextArea
                   id="cem-mtg-description"
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="Add description"
                   rows={2}
-                  className={cn(fieldClass, "resize-y")}
                 />
               </div>
 

@@ -3,6 +3,7 @@ import { useFetcher } from "react-router";
 import { Calendar as CalendarIcon, Clock, Repeat, Search, RefreshCw, UsersRound } from "lucide-react";
 import { AnchoredCard } from "~/components/ui/floating/AnchoredCard";
 import type { CalendarSearchHit } from "~/calendar/lib/search";
+import { TextInput } from "~/components/ui/TextInput";
 
 // ── Helpers ───────────────────────────────────────────────────────────────
 
@@ -121,7 +122,8 @@ export function CalendarSearchBar({
     >
       <div className="flex items-center gap-2 border-b border-border px-3 py-2.5">
         <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
-        <input
+        <TextInput
+          variant="bare"
           autoFocus
           value={q}
           onChange={(e) => {
@@ -130,7 +132,7 @@ export function CalendarSearchBar({
           }}
           placeholder="Search events…"
           aria-label="Search events"
-          className="min-w-0 flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
+          className="flex-1 text-sm"
         />
         {loading && <RefreshCw className="h-3.5 w-3.5 shrink-0 animate-spin text-muted-foreground" />}
       </div>

@@ -18,6 +18,7 @@ import { DocEditor } from "~/components/doc";
 import { Pill } from "~/components/ui/Pill";
 import { orderGroupsForPicker } from "~/lib/group-kind";
 import { cn } from "~/lib/cn";
+import { TextInput } from "~/components/ui/TextInput";
 
 type Base = {
   id: string;
@@ -380,7 +381,7 @@ function Composer({
       <div className={cn(os.formClass, "flex min-h-0 flex-col gap-6 overflow-y-auto px-6 pb-6")}>
         <label className={os.fieldLabel}>
           Title
-          <input
+          <TextInput
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             maxLength={200}

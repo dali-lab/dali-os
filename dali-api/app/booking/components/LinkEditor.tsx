@@ -52,6 +52,7 @@ import {
   type BookingWindow,
   type HostLinkView,
 } from "~/booking/lib/types";
+import { TextInput } from "~/components/ui/TextInput";
 
 export type LinkEditorProps = {
   link: HostLinkView | null;
@@ -419,8 +420,9 @@ export function LinkEditor(props: LinkEditorProps) {
                   )}
                 >
                   <span className="shrink-0 pl-3 font-mono text-[13px] text-os-muted">/book/{handle}/</span>
-                  <input
-                    type="text"
+                  <TextInput
+                    variant="bare"
+                    mono
                     aria-label="Link"
                     aria-invalid={failure?.field === "slug" || undefined}
                     value={slug}
@@ -429,7 +431,7 @@ export function LinkEditor(props: LinkEditorProps) {
                       setFailure(null);
                       setDraft((d) => ({ ...d, slug: e.target.value.toLowerCase(), slugTouched: true }));
                     }}
-                    className="min-w-0 flex-1 !border-0 !bg-transparent !shadow-none font-mono"
+                    className="flex-1"
                   />
                 </span>
               </label>

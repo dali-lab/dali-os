@@ -17,6 +17,7 @@ import { EmptyState } from "~/components/ui/EmptyState";
 import { useOsChrome } from "~/components/os-chrome";
 import { Toggle } from "~/components/ui/Toggle";
 import { cn } from "~/lib/cn";
+import { TextInput } from "~/components/ui/TextInput";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
@@ -115,7 +116,7 @@ function jobState(job: Pick<JobView, "lastStatus">, enabled: boolean, running: b
 
 function JobRow({ job }: { job: JobView }) {
   const timeZone = useUserTimeZone();
-  const { actionBtn, actionBtnPrimary, compactField } = useOsChrome();
+  const { actionBtn, actionBtnPrimary } = useOsChrome();
   const toggleFetcher = useFetcher();
   const runFetcher = useFetcher();
   const saveFetcher = useFetcher<{ ok?: boolean; error?: string }>();
@@ -153,7 +154,6 @@ function JobRow({ job }: { job: JobView }) {
   const state = STATE[jobState(job, enabled, running)];
   const failing = job.lastStatus === "Error" && enabled;
   const duration = formatDuration(job.lastDurationMs);
-  const field = cn(compactField, "w-16 border border-os-container px-2 py-1 text-xs tabular-nums");
 
   function save() {
     saveFetcher.submit(
@@ -206,14 +206,16 @@ function JobRow({ job }: { job: JobView }) {
         <label className="flex items-center gap-1.5 text-os-grey">
           Every
           <Tooltip content={`Minutes between runs · 1–10080 · default ${job.defaultIntervalMinutes}`}>
-            <input
+            <TextInput
+              size="sm"
+              align="right"
               type="number"
               min={1}
               max={10080}
               value={interval}
               onChange={(e) => setInterval(e.target.value)}
               aria-label={`${job.name} interval in minutes`}
-              className={field}
+              className="w-16"
             />
           </Tooltip>
           min
@@ -223,13 +225,15 @@ function JobRow({ job }: { job: JobView }) {
             {s.label}
             <span className="flex items-center gap-1.5">
               <Tooltip content={`${s.min}–${s.max}${s.unit ? ` ${s.unit}` : ""} · default ${s.default}`}>
-                <input
+                <TextInput
+                  size="sm"
+                  align="right"
                   type="number"
                   min={s.min}
                   max={s.max}
                   value={settings[s.key] ?? ""}
                   onChange={(e) => setSettings((prev) => ({ ...prev, [s.key]: e.target.value }))}
-                  className={field}
+                  className="w-16"
                 />
               </Tooltip>
               {s.unit}

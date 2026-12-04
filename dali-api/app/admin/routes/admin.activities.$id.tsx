@@ -22,6 +22,7 @@ import { orderGroupsForPicker } from "~/lib/group-kind";
 import { logAuditEvent } from "~/lib/audit";
 import { useConfirmSubmit } from "~/components/ui/dialog";
 import { Toggle } from "~/components/ui/Toggle";
+import { TextInput } from "~/components/ui/TextInput";
 import { ROLE_TARGETS, type RoleTarget } from "~/lib/feature-flags";
 import {
   activityKindLabel,
@@ -403,7 +404,7 @@ export default function AdminActivityEditor() {
             <div className={cn(panel, formClass, "grid gap-4 p-6 sm:grid-cols-2")}>
               <label className={cn(fieldLabel, "sm:col-span-2")}>
                 Name
-                <input type="text" name="name" value={name} onChange={(e) => setName(e.target.value)} />
+                <TextInput name="name" value={name} onChange={(e) => setName(e.target.value)} />
               </label>
               <label className={fieldLabel}>
                 Term

@@ -337,9 +337,47 @@ icon-only `IconButton`s in the card's top right. Choices the user must make
   `chrome.compactField` for a field in a table cell or toolbar.
 - Read-then-edit records: `.os-form-readonly` shows the same form as plain
   labels and values until the pencil flips it.
+- Text entry goes through one family in `ui/`; reach for the first that fits:
+  - `FormField`: a captioned field in a form (label, hint, `invalid`). Text,
+    email, url, number, password, tel, or `multiline`.
+  - `TextInput` / `TextArea`: the bare control when the caption is laid out
+    separately. `size` sm, md or lg (lg is 16px type below the `sm`
+    breakpoint, 15px above, so iOS does not zoom on focus; 44px tall);
+    `invalid`, `mono`, `align="right"` (tabular numbers). `variant`: `field`
+    (well fill, hairline), `quiet` (field geometry, no fill or border at rest;
+    hairline on hover, accent border and well fill on focus; for inline
+    editors that read as text until touched), `bare` (borderless, transparent,
+    inheriting type, for a title, chip or table cell). `tone`: `os`, `guest`
+    (booking pages), `auth` (sign-in forms). `TextArea` adds `resize`, and
+    `autosize` with `maxRows` to grow with its content.
+  - The look lives in `.os-input` classes in `@layer components` (`app.css`),
+    so caller classes override the base look (`w-24`, `border-os-amber`,
+    `rounded-full`, `leading-relaxed`). Prefer a variant or tone over an
+    override, and put `className` only on what is genuinely one-off.
+  - `InlineEdit`: a bare (or `variant="quiet"`) field that saves on Enter or
+    blur and restores on Escape (page titles, rail names). Skips unchanged and
+    empty values. Takes `id`.
+  - `Composer`: an autosizing message box. Enter sends, Shift+Enter adds a
+    line, IME composition never sends. `trailing` holds the send button. With
+    `name` and `defaultValue` and no `onSubmit` it is uncontrolled and Enter
+    submits the enclosing form.
+  - `NumberField`: a small box for whole or decimal numbers. Controlled with
+    `onCommit`, or `name` + `defaultValue` inside a plain form.
+  - `SearchInput`: `size` xs to lg; `variant="bare"` inside another surface
+    (command palette, pickers).
+  - `CodeInput`: one-time code boxes. `tone="auth"` for sign-in, `"guest"` for
+    booking.
+  - Choice groups that post with a plain `<Form>`: `Segmented` with `name`
+    (`look` track, pills or tiles), `ToggleChipGroup` with `name` for several
+    values, `Radio` with children when the whole row is the option.
 - Use the shared `SearchInput`, `Select`, `Combobox`, `MultiSelect`,
   `DateField`, `TimeField`, `Checkbox`, `Radio`, `Toggle`. No native `<select>`
   or `window.confirm` in new UI.
+  ESLint bans native `<select>`, text inputs, textareas, checkbox, radio,
+  date and time inputs, and `window.confirm` / `alert` / `prompt` outside
+  `app/components/ui`. Text fields inside editor node views (doc blocks,
+  slides, journey canvas, code editor) stay native and are exempt by path in
+  `dali-api/eslint.config.js`.
 
 ### 6.3 Dialogs
 

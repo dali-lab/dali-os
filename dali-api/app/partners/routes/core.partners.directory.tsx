@@ -48,6 +48,7 @@ import {
   PARTNER_RELATIONSHIP_STATUSES,
   PARTNER_RELATIONSHIP_STATUS_LABELS,
 } from "../lib/partner-org";
+import { TextInput } from "~/components/ui/TextInput";
 
 export const handle = { hideBreadcrumbs: true, areaSubnav: true };
 
@@ -223,7 +224,7 @@ function NewOrgModal({
           <span>
             Name<span className="text-destructive"> *</span>
           </span>
-          <input
+          <TextInput
             name="name"
             type="text"
             autoFocus
@@ -250,12 +251,12 @@ function NewOrgModal({
             <span>
               Email<span className="text-destructive"> *</span>
             </span>
-            <input name="email" type="email" required placeholder="name@example.com" />
+            <TextInput name="email" type="email" required placeholder="name@example.com" />
           </label>
         ) : (
           <label className="flex flex-col gap-1.5">
             <span>Website</span>
-            <input name="website" type="url" placeholder="https://" />
+            <TextInput name="website" type="url" placeholder="https://" />
           </label>
         )}
         <ModalFooter onCancel={onClose}>
@@ -286,24 +287,24 @@ function NewContactModal({ open, onClose }: { open: boolean; onClose: () => void
           <span>
             Name<span className="text-destructive"> *</span>
           </span>
-          <input name="name" type="text" autoFocus required />
+          <TextInput name="name" type="text" autoFocus required />
         </label>
         <label className="flex flex-col gap-1.5">
           <span>
             Email<span className="text-destructive"> *</span>
           </span>
-          <input name="email" type="email" required placeholder="name@example.com" />
+          <TextInput name="email" type="email" required placeholder="name@example.com" />
         </label>
         <p className="text-xs text-os-grey">
           An existing contact with this email opens instead of creating a duplicate.
         </p>
         <label className="flex flex-col gap-1.5">
           <span>Title</span>
-          <input name="title" type="text" />
+          <TextInput name="title" type="text" />
         </label>
         <label className="flex flex-col gap-1.5">
           <span>Affiliation</span>
-          <input name="affiliation" type="text" />
+          <TextInput name="affiliation" type="text" />
         </label>
         <ModalFooter onCancel={onClose}>
           <button type="submit" className="os-btn-primary">

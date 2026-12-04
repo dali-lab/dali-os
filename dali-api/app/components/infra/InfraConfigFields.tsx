@@ -9,6 +9,7 @@ import { Combobox, MultiSelect } from "~/components/ui/floating";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import { keepLinkedInOrg, orgResourceOptions, type KnownOrg } from "~/lib/infra/infra-scope";
+import { FormField } from "~/components/ui/FormField";
 
 export type InfraConfigValues = {
   flyOrgSlug: string | null;
@@ -39,7 +40,6 @@ export function InfraConfigFields({
   config: InfraConfigValues;
   knownOrgs: { fly: KnownOrg[]; neon: KnownOrg[] };
 }) {
-  const { fieldLabel } = useOsChrome();
   const [flyOrg, setFlyOrg] = useState(config.flyOrgSlug ?? "");
   const flyOrgInUse = knownOrgs.fly.some((o) => o.orgId === flyOrg && o.orgId !== config.flyOrgSlug);
   const tokenHint = (has: boolean) =>
@@ -61,14 +61,8 @@ export function InfraConfigFields({
       />
       {flyOrg && (
         <div className="flex flex-wrap gap-3">
-          <label className={cn(fieldLabel, "w-56")}>
-            <span>Fly read token</span>
-            <input name="flyReadToken" type="password" placeholder={tokenHint(config.hasFlyReadToken)} className="w-full" />
-          </label>
-          <label className={cn(fieldLabel, "w-56")}>
-            <span>Fly write token</span>
-            <input name="flyWriteToken" type="password" placeholder={tokenHint(config.hasFlyWriteToken)} className="w-full" />
-          </label>
+          <FormField label="Fly read token" name="flyReadToken" type="password" placeholder={tokenHint(config.hasFlyReadToken)} className="w-56" />
+          <FormField label="Fly write token" name="flyWriteToken" type="password" placeholder={tokenHint(config.hasFlyWriteToken)} className="w-56" />
         </div>
       )}
       <OrgPicker

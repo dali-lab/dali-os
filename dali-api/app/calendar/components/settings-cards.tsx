@@ -13,6 +13,7 @@ import {
 import { pendingForm } from "~/calendar/lib/fetcher-pending";
 import { DAY_LABELS } from "~/calendar/lib/event-block";
 import type { CalendarLinkDTO, WhDay } from "~/calendar/lib/types";
+import { TextInput } from "~/components/ui/TextInput";
 
 /* ------------------------------------------------------------------ */
 /* SectionHeader                                                       */
@@ -448,7 +449,6 @@ function TimeField({
   onCommit,
   ...rest
 }: { valueMin: number; onCommit: (min: number) => void } & React.AriaAttributes) {
-  const { compactField } = useOsChrome();
   const [text, setText] = useState(formatTime(valueMin));
   // Keep the typed text in sync when the canonical minute changes (toggle on,
   // reset to defaults, another day edit revalidating the week).
@@ -456,10 +456,10 @@ function TimeField({
     setText(formatTime(valueMin));
   }, [valueMin]);
   return (
-    <div className="relative">
-      <input
+    <div className="relative w-[88px]">
+      <TextInput
         {...rest}
-        type="text"
+        size="sm"
         value={text}
         onChange={(e) => setText(e.target.value)}
         onBlur={() => {
@@ -470,10 +470,7 @@ function TimeField({
           }
           onCommit(parsed);
         }}
-        className={cn(
-          "w-[88px] pl-2 pr-6 py-1 text-xs border border-border focus:outline-none",
-          compactField,
-        )}
+        className="pr-6"
       />
       <Clock className="absolute right-1.5 top-1/2 -translate-y-1/2 w-3 h-3 text-muted-foreground pointer-events-none" />
     </div>

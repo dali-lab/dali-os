@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import {
   AppWindow,
@@ -26,6 +26,7 @@ import {
 import { PanelFrame } from "~/components/side-panel/PanelFrame";
 import { PageBarPortal } from "~/components/shell/page-bar-slot";
 import { Button } from "~/components/ui/Button";
+import { Composer as MessageComposer } from "~/components/ui/Composer";
 import { cn } from "~/lib/cn";
 import type { SidePanel } from "~/lib/side-panel";
 import { NEAR_LIMIT, sharedAskThread, type AskThread, type AskTurn } from "../thread";
@@ -289,54 +290,42 @@ function Composer({
     onAsk(draft);
     setDraft("");
   };
-  const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-      e.preventDefault();
-      send();
-    }
-  };
 
   return (
     <div className="flex flex-col gap-2 pb-3 pt-3 md:px-4">
-      <div
-        className={cn(
-          "flex items-end gap-2.5 rounded-os-card border py-2.5 pl-4 pr-2.5 transition-colors",
-          disabled ? "border-os-well bg-os-card" : "border-os-container bg-os-bg focus-within:border-os-accent",
-        )}
-      >
-        <textarea
-          ref={inputRef}
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={onKeyDown}
-          rows={1}
-          disabled={disabled}
-          maxLength={2000}
-          aria-label="Your question"
-          placeholder={disabled && limitedUntil ? `You can ask again after ${resetTime(limitedUntil)}` : placeholder}
-          className="max-h-40 min-h-[30px] flex-1 resize-none !bg-transparent py-1 text-sm leading-5 text-foreground [field-sizing:content] placeholder:text-os-muted focus:outline-none disabled:cursor-not-allowed"
-        />
-        {busy ? (
-          <button
-            type="button"
-            onClick={onStop}
-            className="flex h-[30px] shrink-0 items-center gap-1.5 rounded-os-item border border-os-container px-2.5 text-[13px] text-os-grey transition-colors hover:bg-os-hover"
-          >
-            <Square className="h-2.5 w-2.5 fill-current" aria-hidden />
-            Stop
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={send}
-            disabled={!canSend}
-            aria-label="Ask"
-            className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-os-item bg-os-accent text-os-bg transition-colors hover:bg-os-accent-hover disabled:bg-os-well disabled:text-os-container-hi"
-          >
-            <ArrowUp className="h-4 w-4" aria-hidden />
-          </button>
-        )}
-      </div>
+      <MessageComposer
+        ref={inputRef}
+        value={draft}
+        onChange={setDraft}
+        onSubmit={send}
+        submitting={busy}
+        disabled={disabled}
+        maxLength={2000}
+        ariaLabel="Your question"
+        placeholder={disabled && limitedUntil ? `You can ask again after ${resetTime(limitedUntil)}` : placeholder}
+        trailing={
+          busy ? (
+            <button
+              type="button"
+              onClick={onStop}
+              className="flex h-[30px] shrink-0 items-center gap-1.5 rounded-os-item border border-os-container px-2.5 text-[13px] text-os-grey transition-colors hover:bg-os-hover"
+            >
+              <Square className="h-2.5 w-2.5 fill-current" aria-hidden />
+              Stop
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={send}
+              disabled={!canSend}
+              aria-label="Ask"
+              className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-os-item bg-os-accent text-os-bg transition-colors hover:bg-os-accent-hover disabled:bg-os-well disabled:text-os-container-hi"
+            >
+              <ArrowUp className="h-4 w-4" aria-hidden />
+            </button>
+          )
+        }
+      />
       <p className="text-center text-xs leading-4 text-os-muted">
         {count && <span className="font-bold text-os-amber">{count} </span>}
         {note}

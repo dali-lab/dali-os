@@ -3,6 +3,7 @@ import { buttonClasses } from "~/components/ui/Button";
 import { X, Plus, Check } from "lucide-react";
 import { Popover } from "~/components/ui/floating";
 import { Z } from "~/components/ui/z";
+import { TextInput } from "~/components/ui/TextInput";
 
 export function canManageDocTags(isCore: boolean, workspaceType: string): boolean {
   return isCore && (workspaceType === "Project" || workspaceType === "Lab");
@@ -166,7 +167,8 @@ export function TagPicker({
 
             {canCreate && (
               <div className="mt-1 pt-1.5 border-t border-border flex items-center gap-1">
-                <input
+                <TextInput
+                  size="sm"
                   value={newLabel}
                   onChange={(e) => setNewLabel(e.target.value)}
                   onKeyDown={(e) => {
@@ -176,7 +178,7 @@ export function TagPicker({
                     }
                   }}
                   placeholder="New lab tag…"
-                  className="flex-1 px-2 py-1 text-xs border border-border rounded bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-os-accent/40"
+                  className="flex-1 px-2 py-1 text-xs"
                 />
                 <button
                   type="button"

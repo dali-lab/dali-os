@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useSubmit } from "react-router";
 import { Avatar } from "~/components/ui/Avatar";
+import { TextInput } from "~/components/ui/TextInput";
 import { DomainChips } from "~/components/DomainChips";
 import { HeroClusterLabel } from "~/components/os-page";
 import { cn } from "~/lib/cn";
@@ -180,10 +181,9 @@ export function ProjectHeader({
   // control saves on its own (rename on blur/Enter, status and icon on change),
   // so the hero never swaps into a differently-shaped editor. A viewer who
   // can't edit gets the same three elements, read-only.
-  const nameClasses = cn(
-    "font-heading",
-    band ? "text-os-on-band text-[32px] font-semibold tracking-[-0.02em]" : "text-foreground text-[32px] font-medium",
-  );
+  const nameColor = band ? "text-os-on-band" : "text-foreground";
+  const nameFont = cn("font-heading text-[32px]", band ? "font-semibold tracking-[-0.02em]" : "font-medium");
+  const nameClasses = cn(nameFont, nameColor);
   const titleCluster = (
     <>
       {/* Real project icon at the title's own size — the design prints the
@@ -199,7 +199,8 @@ export function ProjectHeader({
         <ProjectIcon iconEmoji={project.iconEmoji} size="inherit" />
       )}
       {canEdit && editingName ? (
-        <input
+        <TextInput
+          variant="bare"
           name="name"
           value={nameDraft}
           onChange={(e) => setNameDraft(e.target.value)}
@@ -219,8 +220,9 @@ export function ProjectHeader({
           // some other width the moment you click it.
           style={{ width: `${Math.max(nameDraft.length, 8) + 1}ch` }}
           className={cn(
-            nameClasses,
-            "bg-transparent max-w-full focus:outline-none",
+            nameFont,
+            nameColor,
+            "max-w-full",
             band ? "border-b border-os-band-line focus:border-os-on-band" : "border-b border-os-container-hi focus:border-os-accent",
           )}
         />

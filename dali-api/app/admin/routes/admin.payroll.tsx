@@ -44,6 +44,7 @@ import { Modal, ModalHeader } from "~/components/Modal";
 import { useOsChrome } from "~/components/os-chrome";
 import { formatUsd } from "~/lib/money";
 import { cn } from "~/lib/cn";
+import { TextInput } from "~/components/ui/TextInput";
 import { Tooltip as UiTooltip, InfoTip } from "~/components/ui/floating";
 import { PayrollUploadModal } from "~/admin/components/PayrollUploadModal";
 import { PayrollBudgetPanel } from "~/admin/components/PayrollBudgetPanel";
@@ -505,7 +506,7 @@ function ChartStringEntry({
   projectName: string;
   termId: string;
 }) {
-  const { compactField, actionBtnPrimary, actionBtn } = useOsChrome();
+  const { actionBtnPrimary, actionBtn } = useOsChrome();
   const fetcher = useFetcher<SetChartStringResult>();
   const [editing, setEditing] = useState(false);
   const saving = fetcher.state !== "idle";
@@ -538,13 +539,15 @@ function ChartStringEntry({
       <input type="hidden" name="intent" value="set-chart-string" />
       <input type="hidden" name="projectId" value={projectId} />
       <input type="hidden" name="termId" value={termId} />
-      <input
+      <TextInput
+        size="sm"
+        mono
         name="chartString"
         autoFocus
         required
         placeholder="Chart string"
         aria-label={`Chart string for ${projectName}`}
-        className={cn(compactField, "w-60 border border-os-container px-3 py-1.5 font-mono text-xs")}
+        className="w-60"
       />
       <button type="submit" disabled={saving} className={cn(actionBtnPrimary, "disabled:opacity-50")}>
         {saving ? "Saving…" : "Save"}

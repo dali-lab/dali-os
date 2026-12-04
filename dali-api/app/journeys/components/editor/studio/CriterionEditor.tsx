@@ -6,6 +6,7 @@ import { Select } from "~/components/ui/floating";
 import { cn } from "~/lib/cn";
 import { defaultRule, describeRule, ITEM_TYPE_LABELS, MODE_LABELS, RULE_KINDS_FOR, STICKY_COLORS } from "~/journeys/lib/studio";
 import type { AutoRule, AutoRuleKind, CanvasItemType, CheckMode, Criterion, StickyColor, StudioKind } from "~/journeys/lib/studio-types";
+import { TextInput } from "~/components/ui/TextInput";
 
 const captionClass = "text-xs text-os-grey flex flex-col gap-1";
 
@@ -13,12 +14,12 @@ function NumberField({ label, value, onChange, min = 1 }: { label: string; value
   return (
     <label className={captionClass}>
       {label}
-      <input
+      <TextInput
         type="number"
         min={min}
         value={value}
         onChange={(e) => onChange(Math.max(min, Math.round(Number(e.target.value)) || min))}
-        className="w-full tabular-nums"
+        className="tabular-nums"
       />
     </label>
   );
@@ -28,7 +29,7 @@ function TextField({ label, value, placeholder, onChange }: { label: string; val
   return (
     <label className={captionClass}>
       {label}
-      <input type="text" value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} className="w-full" />
+      <TextInput value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />
     </label>
   );
 }
@@ -142,21 +143,19 @@ export function CriterionEditor({
         </div>
       </div>
 
-      <input
-        type="text"
+      <TextInput
         aria-label="What the learner sees"
         value={criterion.label}
         placeholder="What the learner needs to do"
         onChange={(e) => onChange({ ...criterion, label: e.target.value })}
-        className="mt-2 w-full font-medium"
+        className="mt-2 font-medium"
       />
-      <input
-        type="text"
+      <TextInput
         aria-label="Extra detail"
         value={criterion.description ?? ""}
         placeholder="Extra detail (optional)"
         onChange={(e) => onChange({ ...criterion, description: e.target.value || undefined })}
-        className="mt-2 w-full"
+        className="mt-2"
       />
 
       <Segmented
