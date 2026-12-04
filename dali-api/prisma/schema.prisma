@@ -6653,6 +6653,27 @@ model InfraFlyOrgToken {
   updatedAt   DateTime @updatedAt
 }
 
+// One infrastructure setup attempt for a project. Steps and the resources the
+// run created live in JSON so "Remove what setup created" can list them by name.
+// Never holds tokens or connection strings.
+model InfraSetupRun {
+  id              String    @id @default(cuid())
+  projectId       String
+  startedById     String?
+  status          String // "running" | "failed" | "cancelled" | "finished"
+  cancelRequested Boolean   @default(false)
+  options         Json
+  steps           Json
+  resources       Json      @default("[]")
+  leaseUntil      DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  finishedAt      DateTime?
+
+  @@index([projectId, createdAt])
+  @@index([status, updatedAt])
+}
+
 // One row per (project, provider) sweep — the latest wins for the current-state
 // render; older rows are a raw audit trail. Payload is the normalized inventory
 // (apps/machines/volumes for Fly; projects/branches/endpoints for Neon). Never

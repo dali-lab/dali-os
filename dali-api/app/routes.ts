@@ -569,6 +569,7 @@ export default [
   route("api/infra/action", "admin/routes/api.infra.action.ts"),
   route("api/infra/config", "admin/routes/api.infra.config.ts"),
   route("api/infra/fly-org", "admin/routes/api.infra.fly-org.ts"),
+  route("api/infra/setup", "admin/routes/api.infra.setup.ts"),
   route("api/infra/registry", "admin/routes/api.infra.registry.ts"),
   route("internal/jobs/tick", "jobs/routes/internal.jobs.tick.ts"),
 

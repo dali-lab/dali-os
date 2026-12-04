@@ -62,6 +62,12 @@ export const FEATURE_FLAGS = [
       "Admin → System → Infrastructure: a cross-project console pulling Fly.io + Neon inventory and usage (no dollar cost — usage only, with links out to each provider's billing) into one place, with scale / limit / provision / cleanup actions. Reads and safe reversible actions are Core; provisioning, quotas, and destructive actions are Admin-only. Ships off.",
   },
   {
+    key: "infra-setup",
+    label: "Infrastructure setup",
+    description:
+      "Lets Core and Admin set up a project's database, Fly app, GitHub repo and team access in one guided run from the project's infrastructure page, with retry, skip, cancel and removal of what the run created. Needs the infrastructure dashboard. Ships off.",
+  },
+  {
     key: "resources",
     label: "Resources",
     description:
