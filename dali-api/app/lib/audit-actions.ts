@@ -295,6 +295,7 @@ export const AUDIT_ACTIONS = [
   "collab.version.restore",
   "task.delete",
   "epic.delete",
+  "story.delete",
   "notebook.merge",
   "notebook.dissolve",
   "notebook.trash",

@@ -10,6 +10,8 @@ import { prisma } from "~/lib/db.server";
 import { emit, memberActor, withEvents } from "~/lib/events/emit.server";
 import { insertProject } from "~/projects/lib/project-create.server";
 import { insertTask } from "~/projects/lib/task-create.server";
+import { createEpic } from "~/projects/lib/epics.server";
+import { createStory } from "~/projects/lib/stories.server";
 import type {
   TaskStatus,
   Priority,
@@ -214,30 +216,34 @@ export async function instantiateProjectTemplate(input: {
     const epicIdByRef = new Map<string, string>();
     const storyIdByRef = new Map<string, string>();
     for (const [i, e] of blueprint.epics.entries()) {
-      const epic = await tx.epic.create({
-        data: {
+      const epic = await createEpic(
+        {
           projectId: project.id,
-          title: e.title,
-          description: e.description,
+          fields: { title: e.title, description: e.description },
           position: i,
+          actorId: input.createdBy,
         },
-        select: { id: true },
-      });
+        tx,
+      );
       epicIdByRef.set(e.ref, epic.id);
       for (const [si, s] of e.stories.entries()) {
-        const story = await tx.userStory.create({
-          data: {
+        const story = await createStory(
+          {
             epicId: epic.id,
-            title: s.title,
-            notes: s.notes,
+            projectId: project.id,
+            fields: {
+              title: s.title,
+              notes: s.notes,
+              successMetric: s.successMetric,
+              acceptanceCriteria: s.acceptanceCriteria,
+              category: s.category,
+              priority: s.priority,
+            },
             position: si,
-            successMetric: s.successMetric,
-            acceptanceCriteria: s.acceptanceCriteria,
-            category: s.category,
-            priority: s.priority,
+            actorId: input.createdBy,
           },
-          select: { id: true },
-        });
+          tx,
+        );
         if (s.ref) storyIdByRef.set(s.ref, story.id);
       }
     }

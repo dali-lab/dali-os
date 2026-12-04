@@ -3,7 +3,7 @@
 
 import { prisma } from "~/lib/db.server";
 import { McpForbiddenError, McpInvalidError, McpNotFoundError } from "../errors";
-import { parseCommentBody } from "~/projects/lib/story-comments.server";
+import { createStoryComment, parseCommentBody } from "~/projects/lib/story-comments.server";
 import { canEditProject } from "./access";
 
 export const ADD_STORY_COMMENT_PROPERTIES = {
@@ -23,9 +23,11 @@ export async function runAddStoryComment(callerId: string, input: { storyId: str
   if (!story) throw new McpNotFoundError("Story not found");
   if (!(await canEditProject(callerId, story.epic.projectId))) throw new McpForbiddenError();
 
-  const comment = await prisma.storyComment.create({
-    data: { storyId: input.storyId, authorId: callerId, body },
-    select: { id: true, createdAt: true },
+  const comment = await createStoryComment({
+    storyId: input.storyId,
+    projectId: story.epic.projectId,
+    actorId: callerId,
+    body,
   });
   return { id: comment.id, storyId: input.storyId, createdAt: comment.createdAt.toISOString() };
 }

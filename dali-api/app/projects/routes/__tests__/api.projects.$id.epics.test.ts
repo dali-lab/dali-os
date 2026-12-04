@@ -2,6 +2,10 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/auth", () => ({ requireProjectEditAccess: vi.fn() }));
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/cors", () => ({
   withCors: (_req: Request, res: Response) => res,
   handlePreflight: () => null,
@@ -9,6 +13,7 @@ vi.mock("~/lib/cors", () => ({
 
 import { requireProjectEditAccess } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
+import { emit } from "~/lib/events/emit.server";
 import { action } from "~/projects/routes/api.projects.$id.epics";
 
 const db = prisma as unknown as Record<string, Record<string, ReturnType<typeof vi.fn>>>;
@@ -28,6 +33,7 @@ beforeEach(() => {
   db.project.findUnique.mockResolvedValue({ id: "p1" });
   db.epic.findFirst.mockResolvedValue(null);
   db.epic.create.mockResolvedValue({ id: "e1" });
+  (prisma as any).$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(prisma));
 });
 
 describe("POST /api/projects/:id/epics", () => {
@@ -37,6 +43,23 @@ describe("POST /api/projects/:id/epics", () => {
     expect(await post({ title: "x" })).toBe(denied);
     expect(vi.mocked(requireProjectEditAccess)).toHaveBeenCalledWith(expect.any(Request), "p1");
     expect(db.epic.create).not.toHaveBeenCalled();
+  });
+
+  it("emits epic.created for the new epic", async () => {
+    await post({ title: "Launch" });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "epic.created",
+      entityId: "e1",
+      actor: { kind: "member", userId: "u1" },
+      data: { projectId: "p1" },
+      request: expect.any(Request),
+    });
+  });
+
+  it("emits nothing when the insert throws", async () => {
+    db.epic.create.mockRejectedValue(new Error("boom"));
+    await expect(post({ title: "Launch" })).rejects.toThrow("boom");
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("rejects non-POST methods", async () => {
@@ -78,7 +101,7 @@ describe("POST /api/projects/:id/epics", () => {
     const res = await post({ title: "  Launch  " });
     expect(await res.json()).toEqual({ id: "e1" });
     expect(db.epic.create).toHaveBeenCalledWith({
-      data: { projectId: "p1", title: "Launch", position: 0, startsAt: null, endsAt: null },
+      data: { projectId: "p1", title: "Launch", description: null, position: 0, startsAt: null, endsAt: null },
       select: { id: true },
     });
   });
