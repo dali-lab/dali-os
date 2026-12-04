@@ -17,9 +17,10 @@ import {
 
 const db = prisma as any;
 const request = new Request("http://x");
-const tx = {
+const txMocks = {
   domainApplication: { create: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
-} as unknown as EventTx & { domainApplication: Record<string, ReturnType<typeof vi.fn>> };
+};
+const tx = txMocks as unknown as EventTx;
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -29,20 +30,20 @@ beforeEach(() => {
     update: vi.fn(),
     updateMany: vi.fn(),
   };
-  tx.domainApplication.create.mockResolvedValue({ id: "da1" });
+  txMocks.domainApplication.create.mockResolvedValue({ id: "da1" });
 });
 
 describe("createDomainApplication", () => {
   it("creates the row and emits created as the applicant", async () => {
     const id = await createDomainApplication({
-      data: { applicationId: "a1", domainId: "d1" },
+      data: { applicationId: "a1", domainId: "d1", answers: {} },
       change: "created",
       cycleId: "c1",
       actorId: "u1",
       request,
     });
     expect(id).toBe("da1");
-    expect(db.domainApplication.create).toHaveBeenCalledWith({ data: { applicationId: "a1", domainId: "d1" }, select: { id: true } });
+    expect(db.domainApplication.create).toHaveBeenCalledWith({ data: { applicationId: "a1", domainId: "d1", answers: {} }, select: { id: true } });
     expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
       type: "hiring.domain_application.updated",
       entityId: "da1",
@@ -53,13 +54,13 @@ describe("createDomainApplication", () => {
   });
 
   it("uses a passed tx and emits nothing when the write throws", async () => {
-    await createDomainApplication({ data: { applicationId: "a1", domainId: "d1" }, change: "created", cycleId: "c1" }, tx);
+    await createDomainApplication({ data: { applicationId: "a1", domainId: "d1", answers: {} }, change: "created", cycleId: "c1" }, tx);
     expect(db.$transaction).not.toHaveBeenCalled();
     expect(vi.mocked(emit).mock.calls[0]![0]).toBe(tx);
     vi.mocked(emit).mockClear();
     db.domainApplication.create.mockRejectedValue(new Error("boom"));
     await expect(
-      createDomainApplication({ data: { applicationId: "a1", domainId: "d1" }, change: "created", cycleId: "c1" }),
+      createDomainApplication({ data: { applicationId: "a1", domainId: "d1", answers: {} }, change: "created", cycleId: "c1" }),
     ).rejects.toThrow("boom");
     expect(emit).not.toHaveBeenCalled();
   });

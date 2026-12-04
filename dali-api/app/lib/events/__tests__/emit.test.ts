@@ -202,9 +202,9 @@ describe("emitMany", () => {
     const audited = (n: number) => ({ type: "test.audited" as never, entityId: `x${n}`, actor: SYSTEM, data: { n } as never });
     const total = MAX_EMIT_MANY * 2 + 5;
     await emitMany(asTx(tx), Array.from({ length: total }, (_, i) => audited(i)));
-    const sizes = tx.event.createMany.mock.calls.map((c: [{ data: unknown[] }]) => c[0].data.length);
+    const sizes = tx.event.createMany.mock.calls.map((c) => (c[0] as { data: unknown[] }).data.length);
     expect(sizes).toEqual([MAX_EMIT_MANY, MAX_EMIT_MANY, 5]);
-    expect(tx.auditLog.createMany.mock.calls.map((c: [{ data: unknown[] }]) => c[0].data.length)).toEqual(sizes);
+    expect(tx.auditLog.createMany.mock.calls.map((c) => (c[0] as { data: unknown[] }).data.length)).toEqual(sizes);
     expect(tx.event.createMany.mock.calls[2]![0].data[0].entityId).toBe(`x${MAX_EMIT_MANY * 2}`);
     expect(h.kick).toHaveBeenCalledTimes(1);
   });

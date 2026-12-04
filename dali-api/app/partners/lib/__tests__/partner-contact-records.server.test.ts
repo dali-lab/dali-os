@@ -12,9 +12,10 @@ import { createPartnerContact, updatePartnerContact, upsertPartnerContactByEmail
 
 const db = prisma as any;
 const request = new Request("http://x");
-const tx = {
+const txMocks = {
   partnerContact: { create: vi.fn(), update: vi.fn() },
-} as unknown as EventTx & { partnerContact: Record<string, ReturnType<typeof vi.fn>> };
+};
+const tx = txMocks as unknown as EventTx;
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -24,7 +25,7 @@ beforeEach(() => {
     update: vi.fn(),
     findUnique: vi.fn().mockResolvedValue(null),
   };
-  tx.partnerContact.create.mockResolvedValue({ id: "c2", name: "Jo" });
+  txMocks.partnerContact.create.mockResolvedValue({ id: "c2", name: "Jo" });
 });
 
 describe("createPartnerContact", () => {
