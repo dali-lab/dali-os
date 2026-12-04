@@ -46,7 +46,11 @@ beforeEach(() => {
         data.map((d: any, i: number) => ({ id: `new-${i}`, ...d })),
       ),
     },
-    domainApplicationCycle: { deleteMany: vi.fn(), createMany: vi.fn() },
+    domainApplicationCycle: {
+      deleteMany: vi.fn(),
+      findMany: vi.fn().mockResolvedValue([]),
+      createManyAndReturn: vi.fn().mockImplementation(async ({ data }: any) => data),
+    },
     applicationReview: { findMany: vi.fn().mockResolvedValue([]), deleteMany: vi.fn() },
   };
   db.$transaction = vi.fn(async (fn: (t: any) => unknown) => fn(tx));
@@ -110,9 +114,18 @@ describe("handleMemberSetupIntent", () => {
       const res = await handleMemberSetupIntent("set-target-domains", form({ domainIds: '["d1","d2","d3"]' }), "c1", "Interns");
 
       expect(res).toEqual({ ok: true });
-      expect(tx.domainApplicationCycle.createMany).toHaveBeenCalledWith({
+      expect(tx.domainApplicationCycle.createManyAndReturn).toHaveBeenCalledWith({
         data: [{ applicationCycleId: "c1", domainId: "d3" }],
       });
+      expect(vi.mocked(emitMany).mock.calls[0]![1]).toEqual([
+        {
+          type: "hiring.cycle.domain.updated",
+          entityId: "d3",
+          actor: { kind: "system" },
+          data: { cycleId: "c1", domainId: "d3", change: "added", fields: [] },
+          request: undefined,
+        },
+      ]);
       expect(tx.cycleReviewer.createManyAndReturn).toHaveBeenCalledWith({
         data: [
           { userId: "u1", applicationCycleId: "c1", domainId: "d3" },
@@ -120,7 +133,7 @@ describe("handleMemberSetupIntent", () => {
         ],
         skipDuplicates: true,
       });
-      expect(vi.mocked(emitMany).mock.calls[0]![1].map((e: any) => e.type)).toEqual([
+      expect(vi.mocked(emitMany).mock.calls[1]![1].map((e: any) => e.type)).toEqual([
         "hiring.cycle.reviewer.added",
         "hiring.cycle.reviewer.added",
       ]);
@@ -129,6 +142,7 @@ describe("handleMemberSetupIntent", () => {
 
     it("removes dropped domains together with their reviewers", async () => {
       tx.cycleReviewer.findMany.mockResolvedValue([{ id: "r2", userId: "u2", domainId: "d2" }]);
+      tx.domainApplicationCycle.findMany.mockResolvedValue([{ domainId: "d2" }]);
       await handleMemberSetupIntent("set-target-domains", form({ domainIds: '["d1"]' }), "c1", "Interns", { userId: "lead-1" });
 
       expect(tx.cycleReviewer.deleteMany).toHaveBeenCalledWith({ where: { id: { in: ["r2"] } } });
@@ -142,7 +156,14 @@ describe("handleMemberSetupIntent", () => {
       expect(tx.domainApplicationCycle.deleteMany).toHaveBeenCalledWith({
         where: { applicationCycleId: "c1", domainId: { in: ["d2"] } },
       });
-      expect(tx.domainApplicationCycle.createMany).not.toHaveBeenCalled();
+      expect(vi.mocked(emitMany).mock.calls[1]![1]).toEqual([
+        expect.objectContaining({
+          type: "hiring.cycle.domain.updated",
+          entityId: "d2",
+          data: { cycleId: "c1", domainId: "d2", change: "removed", fields: [] },
+        }),
+      ]);
+      expect(tx.domainApplicationCycle.createManyAndReturn).not.toHaveBeenCalled();
     });
 
     it("refuses with 409 to remove a domain applicants already picked", async () => {
@@ -164,7 +185,7 @@ describe("handleMemberSetupIntent", () => {
 
       await handleMemberSetupIntent("set-target-domains", form({ domainIds: '["d1","d2","d3"]' }), "c1", "Interns");
 
-      expect(tx.domainApplicationCycle.createMany).toHaveBeenCalled();
+      expect(tx.domainApplicationCycle.createManyAndReturn).toHaveBeenCalled();
       expect(tx.cycleReviewer.createManyAndReturn).not.toHaveBeenCalled();
     });
   });

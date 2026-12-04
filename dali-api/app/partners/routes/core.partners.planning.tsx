@@ -119,7 +119,7 @@ export async function action({ request }: Route.ActionArgs) {
 
     const roles = parseRoles(form.get("roles"));
     if (!roles) return Response.json({ error: "Spots were not readable. Try again." }, { status: 400 });
-    const result = await setApplicationSpots(prisma, { applicationId, roles });
+    const result = await setApplicationSpots(prisma, { applicationId, roles, actorId: auth.user.sub, request });
     if (result === "not-found") return gone;
     if (result === "unknown-domain") {
       return Response.json({ error: "One of those domains is no longer available." }, { status: 400 });
@@ -133,7 +133,7 @@ export async function action({ request }: Route.ActionArgs) {
   if (intent === "maintenance-plan") {
     const plan = form.get("plan");
     if (!isMaintenancePlan(plan)) return Response.json({ error: "Pick a maintenance plan." }, { status: 400 });
-    const result = await setMaintenancePlan(prisma, { projectId, plan });
+    const result = await setMaintenancePlan(prisma, { projectId, plan, actorId: auth.user.sub, request });
     if (result === "not-on-plan") {
       return Response.json({ error: "This project is not on a maintenance plan." }, { status: 400 });
     }

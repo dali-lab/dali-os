@@ -17,6 +17,14 @@ vi.mock("~/lib/db.server", () => ({
 }));
 
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
+const tx = vi.hoisted(() => ({ marker: "tx" }));
+vi.mock("~/lib/events/emit.server", () => ({
+  emit: vi.fn().mockResolvedValue(undefined),
+  memberActor: (userId: string) => ({ kind: "member", userId }),
+  withEvents: vi.fn((fn: (t: unknown) => unknown) => fn(tx)),
+}));
+vi.mock("../partner-contact-records.server", () => ({ upsertPartnerContactByEmail: vi.fn() }));
+vi.mock("../partner-org-records.server", () => ({ insertPartnerMembership: vi.fn() }));
 vi.mock("~/lib/outbound.server", () => ({
   enqueueOutbound: vi.fn(),
   drainNow: vi.fn(),
@@ -24,6 +32,9 @@ vi.mock("~/lib/outbound.server", () => ({
 
 import { prisma } from "~/lib/db.server";
 import { enqueueOutbound } from "~/lib/outbound.server";
+import { emit } from "~/lib/events/emit.server";
+import { upsertPartnerContactByEmail } from "../partner-contact-records.server";
+import { insertPartnerMembership } from "../partner-org-records.server";
 import {
   acceptPartnerInvite,
   createPartnerInvite,
@@ -42,8 +53,9 @@ beforeEach(() => {
   mockPrisma.dALIMember.findUnique.mockResolvedValue(null);
   // Default: contact has no membership in any org (multi-org: only same-org check)
   mockPrisma.partnerContact.findUnique.mockResolvedValue({ memberships: [] });
-  mockPrisma.partnerContact.upsert.mockResolvedValue({ id: "contact1" });
-  mockPrisma.partnerMembership.create.mockResolvedValue({ id: "mem1" });
+  vi.mocked(upsertPartnerContactByEmail).mockResolvedValue({ id: "contact1" });
+  vi.mocked(insertPartnerMembership).mockResolvedValue({ id: "mem1" });
+  vi.mocked(emit).mockResolvedValue(undefined);
   mockPrisma.partnerInvite.updateMany.mockResolvedValue({ count: 0 });
   mockPrisma.partnerInvite.create.mockResolvedValue({
     id: "inv1",
@@ -125,31 +137,33 @@ describe("acceptPartnerInvite", () => {
     mockPrisma.partnerInvite.updateMany.mockResolvedValue({ count: 0 });
     const result = await acceptPartnerInvite("raw");
     expect(result).toHaveProperty("error");
-    expect(mockPrisma.partnerMembership.create).not.toHaveBeenCalled();
+    expect(insertPartnerMembership).not.toHaveBeenCalled();
   });
 
   it("creates a PartnerContact (upsert) and PartnerMembership on success", async () => {
     mockPrisma.partnerInvite.updateMany.mockResolvedValue({ count: 1 });
     mockPrisma.partnerInvite.findUnique.mockResolvedValue(invite);
-    const result = await acceptPartnerInvite("raw");
+    const request = new Request("http://x");
+    const result = await acceptPartnerInvite("raw", request);
     expect(result).toEqual({ userId: "new-user", partnerOrgId: "org1" });
-    // Contact is upserted by email
-    expect(mockPrisma.partnerContact.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { email: invite.email },
-        create: expect.objectContaining({ email: invite.email }),
-      }),
+    const ctx = { actorUserId: "new-user", request };
+    expect(upsertPartnerContactByEmail).toHaveBeenCalledWith(
+      {
+        email: invite.email,
+        create: { name: "new", userId: "new-user" },
+        update: { userId: "new-user" },
+      },
+      ctx,
+      tx,
     );
-    // Membership is created linking the contact to the org
-    expect(mockPrisma.partnerMembership.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          contactId: "contact1",
-          orgId: "org1",
-          role: "CTO",
-        }),
-      }),
-    );
+    expect(insertPartnerMembership).toHaveBeenCalledWith(tx, "org1", "contact1", ctx, "CTO");
+    expect(emit).toHaveBeenCalledExactlyOnceWith(tx, {
+      type: "partner.invite.accepted",
+      entityId: "org1",
+      actor: { kind: "member", userId: "new-user" },
+      data: { inviteId: "inv1" },
+      request,
+    });
   });
 
   it("re-checks identity at accept time (invitee became a member)", async () => {
@@ -163,17 +177,18 @@ describe("acceptPartnerInvite", () => {
     });
     const result = await acceptPartnerInvite("raw");
     expect(result).toHaveProperty("error");
-    expect(mockPrisma.partnerMembership.create).not.toHaveBeenCalled();
+    expect(insertPartnerMembership).not.toHaveBeenCalled();
   });
 
   it("maps the already-member-of-this-org unique violation to a friendly error", async () => {
     mockPrisma.partnerInvite.updateMany.mockResolvedValue({ count: 1 });
     mockPrisma.partnerInvite.findUnique.mockResolvedValue(invite);
-    mockPrisma.partnerMembership.create.mockRejectedValue({ code: "P2002" });
+    vi.mocked(insertPartnerMembership).mockRejectedValue({ code: "P2002" });
     const result = await acceptPartnerInvite("raw");
     expect(result).toEqual({
       error: "This account is already a member of this organization",
     });
+    expect(emit).not.toHaveBeenCalled();
   });
 });
 

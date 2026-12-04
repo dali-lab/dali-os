@@ -163,13 +163,13 @@ describe("POST /api/hiring/domain-applications/:id/decisions", () => {
     expect(mockPrisma.decision.create).not.toHaveBeenCalled();
   });
 
-  it("still keeps releasing to the hiring lead", async () => {
-    vi.mocked(isDomainLeadForCycle).mockResolvedValue(true);
-    mockPrisma.domainLeadAssignment.findFirst.mockResolvedValue({ id: "a1" });
+  it.each([true, false])("rejects creating a Released decision directly (hiring lead: %s)", async (lead) => {
+    vi.mocked(isCycleAdmin).mockResolvedValue(lead);
 
     const res = await post({ type: "Accepted", stage: "Released" });
 
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(400);
     expect(mockPrisma.decision.create).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 });

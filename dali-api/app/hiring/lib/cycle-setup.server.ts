@@ -1,6 +1,7 @@
 import { prisma } from "~/lib/db.server";
 import { withEvents } from "~/lib/events/emit.server";
 import { addReviewers, removeReviewers } from "~/hiring/lib/cycle-roster.server";
+import { addCycleDomains, removeCycleDomains } from "~/hiring/lib/cycle-domain.server";
 import type { CycleApplicants } from "~/generated/prisma/client";
 import { currentTerm } from "~/lib/roles";
 import type { TermOption } from "~/lib/terms.shared";
@@ -106,14 +107,13 @@ export async function handleMemberSetupIntent(
           { cycleId, where: { domainId: { in: toRemove } }, source: "pool", actorId: actor?.userId, request: actor?.request },
           tx,
         );
-        await tx.domainApplicationCycle.deleteMany({
-          where: { applicationCycleId: cycleId, domainId: { in: toRemove } },
-        });
+        await removeCycleDomains(
+          { cycleId, where: { domainId: { in: toRemove } }, actorId: actor?.userId, request: actor?.request },
+          tx,
+        );
       }
       if (toAdd.length > 0) {
-        await tx.domainApplicationCycle.createMany({
-          data: toAdd.map((domainId) => ({ applicationCycleId: cycleId, domainId })),
-        });
+        await addCycleDomains({ cycleId, domainIds: toAdd, actorId: actor?.userId, request: actor?.request }, tx);
         await addReviewers(
           {
             cycleId,

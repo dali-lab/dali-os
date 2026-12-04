@@ -1,7 +1,10 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
+vi.mock("~/partners/lib/partner-application-scope.server", () => ({
+  updateApplicationDomain: vi.fn(),
+  removeApplicationDomain: vi.fn(),
+}));
 vi.mock("~/lib/db.server", () => ({
-  prisma: { partnerApplicationDomain: { update: vi.fn(), delete: vi.fn() } },
   Prisma: { JsonNull: Symbol.for("Prisma.JsonNull") },
 }));
 vi.mock("~/lib/auth", () => ({
@@ -14,12 +17,17 @@ vi.mock("~/lib/cors", () => ({
   handlePreflight: () => null,
 }));
 
-import { prisma, Prisma } from "~/lib/db.server";
+import { Prisma } from "~/lib/db.server";
+import { removeApplicationDomain, updateApplicationDomain } from "~/partners/lib/partner-application-scope.server";
 import { requireAuth } from "~/lib/auth";
 import { isCore } from "~/lib/roles";
 import { action } from "~/partners/routes/api.partner-application-domains.$id";
 
-const row = prisma.partnerApplicationDomain as unknown as Record<string, ReturnType<typeof vi.fn>>;
+const row = {
+  update: vi.mocked(updateApplicationDomain),
+  delete: vi.mocked(removeApplicationDomain),
+};
+const by = { actorId: "core-1", request: expect.any(Request) };
 
 function call(method: string, body?: unknown, raw?: string) {
   const request = new Request("http://localhost/api/partner-application-domains/row-1", {
@@ -36,8 +44,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "core-1" } } as any);
   vi.mocked(isCore).mockResolvedValue(true);
-  row.update.mockResolvedValue({});
-  row.delete.mockResolvedValue({});
+  row.update.mockResolvedValue(undefined);
+  row.delete.mockResolvedValue(undefined);
 });
 
 describe("partner application domain — access", () => {
@@ -65,7 +73,7 @@ describe("partner application domain — DELETE", () => {
   it("hard-deletes the row by id", async () => {
     const res = await call("DELETE");
     expect(res.status).toBe(200);
-    expect(row.delete).toHaveBeenCalledWith({ where: { id: "row-1" } });
+    expect(row.delete).toHaveBeenCalledWith({ id: "row-1", ...by });
   });
 
   it("404s when the row does not exist (Prisma P2025)", async () => {
@@ -99,9 +107,9 @@ describe("partner application domain — POST validation", () => {
 describe("partner application domain — POST update", () => {
   it("floors a fractional member count and clamps negatives to zero", async () => {
     await call("POST", { expectedMembers: 2.9 });
-    expect(row.update).toHaveBeenLastCalledWith({ where: { id: "row-1" }, data: { expectedMembers: 2 } });
+    expect(row.update).toHaveBeenLastCalledWith({ id: "row-1", data: { expectedMembers: 2 }, ...by });
     await call("POST", { expectedMembers: -4 });
-    expect(row.update).toHaveBeenLastCalledWith({ where: { id: "row-1" }, data: { expectedMembers: 0 } });
+    expect(row.update).toHaveBeenLastCalledWith({ id: "row-1", data: { expectedMembers: 0 }, ...by });
   });
 
   it("leaves expectedChallenges untouched when the key is omitted", async () => {

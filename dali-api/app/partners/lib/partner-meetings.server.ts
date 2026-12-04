@@ -10,6 +10,7 @@
 // helpers the API routes and portal loaders share.
 
 import { prisma } from "~/lib/db.server";
+import { emit, memberActor, SYSTEM, withEvents, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 import { NotFoundError } from "~/lib/http-error";
 import type { PartnerMeetingOutcome } from "~/generated/prisma/enums";
 import { currentTerm } from "~/lib/roles";
@@ -50,7 +51,7 @@ export async function linkScheduledMeetingToApplication(input: {
   scheduledMeetingId: string;
   actorUserId: string | null;
   requestId?: string | null;
-}): Promise<{ id: string; scheduledAt: Date } | null> {
+}, tx?: EventTx): Promise<{ id: string; scheduledAt: Date } | null> {
   const [application, meeting] = await Promise.all([
     prisma.partnerApplication.findUnique({
       where: { id: input.applicationId },
@@ -65,7 +66,7 @@ export async function linkScheduledMeetingToApplication(input: {
 
   const scheduledAt = meeting.selectedAt ?? new Date();
 
-  return prisma.$transaction(async (tx) => {
+  return withEventsTx(tx, async (tx) => {
     const row = await tx.partnerMeeting.create({
       data: {
         applicationId: input.applicationId,
@@ -101,6 +102,12 @@ export async function linkScheduledMeetingToApplication(input: {
       });
     }
 
+    await emit(tx, {
+      type: "partner.meeting.linked",
+      entityId: row.id,
+      actor: input.actorUserId ? memberActor(input.actorUserId) : SYSTEM,
+      data: { applicationId: input.applicationId, scheduledMeetingId: meeting.id },
+    });
     return row;
   });
 }
@@ -162,6 +169,7 @@ export async function createMeetingRequest(input: {
   startTime: Date;
   durationMinutes: number;
   note?: string | null;
+  actorUserId?: string | null;
 }): Promise<{ id: string }> {
   const participantUserIds = await resolveMeetingParticipantIds({
     applicationId: input.applicationId ?? null,
@@ -169,31 +177,40 @@ export async function createMeetingRequest(input: {
   });
   const note = input.note?.trim() || null;
 
-  const request = await prisma.partnerMeetingRequest.create({
-    data: {
-      applicationId: input.applicationId ?? null,
-      projectId: input.projectId ?? null,
-      contactId: input.contactId,
-      startTime: input.startTime,
-      durationMinutes: input.durationMinutes,
-      participantUserIds,
-      note,
-    },
-    select: { id: true },
-  });
-
-  if (input.applicationId) {
-    await prisma.partnerApplication.updateMany({
-      where: { id: input.applicationId },
-      data: { meetingRequestedAt: new Date() },
+  const request = await withEvents(async (tx) => {
+    const row = await tx.partnerMeetingRequest.create({
+      data: {
+        applicationId: input.applicationId ?? null,
+        projectId: input.projectId ?? null,
+        contactId: input.contactId,
+        startTime: input.startTime,
+        durationMinutes: input.durationMinutes,
+        participantUserIds,
+        note,
+      },
+      select: { id: true },
     });
-  }
 
-  await logPartnerActivity(prisma, {
-    applicationId: input.applicationId ?? null,
-    contactId: input.contactId,
-    type: "MeetingRequested",
-    metadata: { requestId: request.id, startTime: input.startTime.toISOString() },
+    if (input.applicationId) {
+      await tx.partnerApplication.updateMany({
+        where: { id: input.applicationId },
+        data: { meetingRequestedAt: new Date() },
+      });
+    }
+
+    await logPartnerActivity(tx, {
+      applicationId: input.applicationId ?? null,
+      contactId: input.contactId,
+      type: "MeetingRequested",
+      metadata: { requestId: row.id, startTime: input.startTime.toISOString() },
+    });
+    await emit(tx, {
+      type: "partner.meeting_request.created",
+      entityId: row.id,
+      actor: input.actorUserId ? memberActor(input.actorUserId) : SYSTEM,
+      data: { applicationId: input.applicationId ?? null, projectId: input.projectId ?? null },
+    });
+    return row;
   });
 
   await notifyPartners({
@@ -236,7 +253,7 @@ export async function respondToMeetingRequest(input: {
 
   if (input.action === "decline") {
     const responseNote = input.note?.trim() || null;
-    await prisma.$transaction(async (tx) => {
+    await withEvents(async (tx) => {
       await tx.partnerMeetingRequest.update({
         where: { id: request.id },
         data: {
@@ -252,6 +269,12 @@ export async function respondToMeetingRequest(input: {
         actorUserId: input.actorUserId,
         type: "MeetingRequestDeclined",
         metadata: { requestId: request.id, note: responseNote },
+      });
+      await emit(tx, {
+        type: "partner.meeting_request.responded",
+        entityId: request.id,
+        actor: memberActor(input.actorUserId),
+        data: { action: "decline", applicationId: request.applicationId },
       });
     });
     await sendMeetingRequestDeclinedEmail(request.contact.email, request.contact.name, responseNote, {
@@ -305,17 +328,29 @@ export async function respondToMeetingRequest(input: {
   });
   if (!created.ok) return { ok: false, error: created.error };
 
-  if (request.applicationId) {
-    await linkScheduledMeetingToApplication({
-      applicationId: request.applicationId,
-      scheduledMeetingId: created.meeting.id,
-      actorUserId: input.actorUserId,
-      requestId: request.id,
+  const applicationId = request.applicationId;
+  if (applicationId) {
+    await withEvents(async (tx) => {
+      await linkScheduledMeetingToApplication(
+        {
+          applicationId,
+          scheduledMeetingId: created.meeting.id,
+          actorUserId: input.actorUserId,
+          requestId: request.id,
+        },
+        tx,
+      );
+      await emit(tx, {
+        type: "partner.meeting_request.responded",
+        entityId: request.id,
+        actor: memberActor(input.actorUserId),
+        data: { action: "accept", applicationId },
+      });
     });
   } else {
     // Project-scoped request: no PartnerApplication to link — resolve the
     // request itself and log on the contact/org timeline directly.
-    await prisma.$transaction(async (tx) => {
+    await withEvents(async (tx) => {
       await tx.partnerMeetingRequest.update({
         where: { id: request.id },
         data: {
@@ -334,6 +369,12 @@ export async function respondToMeetingRequest(input: {
           meetingUrl: created.meeting.meetingUrl ?? null,
           projectId: request.projectId,
         },
+      });
+      await emit(tx, {
+        type: "partner.meeting_request.responded",
+        entityId: request.id,
+        actor: memberActor(input.actorUserId),
+        data: { action: "accept", applicationId: null },
       });
     });
   }
@@ -510,21 +551,30 @@ export async function logPartnerMeeting(input: {
     select: { applicantContactId: true },
   });
   if (!app) throw new NotFoundError(`Partner application ${input.applicationId} not found`);
-  const meeting = await prisma.partnerMeeting.create({
-    data: {
+  const meeting = await withEvents(async (tx) => {
+    const row = await tx.partnerMeeting.create({
+      data: {
+        applicationId: input.applicationId,
+        scheduledAt: input.scheduledAt,
+        attendeeUserIds: input.attendeeUserIds,
+        notes: input.notes,
+        contactId: app.applicantContactId ?? null,
+      },
+      select: { id: true },
+    });
+    await logPartnerActivity(tx, {
       applicationId: input.applicationId,
-      scheduledAt: input.scheduledAt,
-      attendeeUserIds: input.attendeeUserIds,
-      notes: input.notes,
-      contactId: app.applicantContactId ?? null,
-    },
-    select: { id: true },
-  });
-  await logPartnerActivity(prisma, {
-    applicationId: input.applicationId,
-    actorUserId: input.actorUserId,
-    type: "MeetingScheduled",
-    metadata: { meetingId: meeting.id, scheduledAt: input.scheduledAt.toISOString() },
+      actorUserId: input.actorUserId,
+      type: "MeetingScheduled",
+      metadata: { meetingId: row.id, scheduledAt: input.scheduledAt.toISOString() },
+    });
+    await emit(tx, {
+      type: "partner.meeting.logged",
+      entityId: row.id,
+      actor: memberActor(input.actorUserId),
+      data: { applicationId: input.applicationId },
+    });
+    return row;
   });
   return { id: meeting.id, scheduledAt: input.scheduledAt };
 }
@@ -537,18 +587,26 @@ export async function debriefPartnerMeeting(input: {
   actorUserId: string;
 }): Promise<void> {
   const { applicationId, meetingId, debrief, outcome } = input;
-  const { count } = await prisma.partnerMeeting.updateMany({
-    where: { id: meetingId, applicationId },
-    data: {
-      ...(debrief !== undefined ? { debrief } : {}),
-      ...(outcome ? { outcome } : {}),
-    },
-  });
-  if (count === 0) throw new NotFoundError(`Partner meeting ${meetingId} not found`);
-  await logPartnerActivity(prisma, {
-    applicationId,
-    actorUserId: input.actorUserId,
-    type: "MeetingDebriefed",
-    metadata: { meetingId, ...(outcome ? { outcome } : {}) },
+  await withEvents(async (tx) => {
+    const { count } = await tx.partnerMeeting.updateMany({
+      where: { id: meetingId, applicationId },
+      data: {
+        ...(debrief !== undefined ? { debrief } : {}),
+        ...(outcome ? { outcome } : {}),
+      },
+    });
+    if (count === 0) throw new NotFoundError(`Partner meeting ${meetingId} not found`);
+    await logPartnerActivity(tx, {
+      applicationId,
+      actorUserId: input.actorUserId,
+      type: "MeetingDebriefed",
+      metadata: { meetingId, ...(outcome ? { outcome } : {}) },
+    });
+    await emit(tx, {
+      type: "partner.meeting.debriefed",
+      entityId: meetingId,
+      actor: memberActor(input.actorUserId),
+      data: { applicationId, ...(outcome ? { outcome } : {}) },
+    });
   });
 }

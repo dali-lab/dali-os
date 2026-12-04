@@ -3,12 +3,13 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn() }));
-vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
+vi.mock("~/partners/lib/partner-contact-records.server", () => ({ updatePartnerContact: vi.fn() }));
 vi.mock("~/partners/lib/partner-activity.server", () => ({ logPartnerActivity: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { isCore } from "~/lib/roles";
+import { updatePartnerContact } from "~/partners/lib/partner-contact-records.server";
 import { action } from "~/partners/routes/core.partners.contacts.$contactId";
 
 const db = prisma as unknown as Record<string, any>;
@@ -39,7 +40,7 @@ describe("contact route action — guards", () => {
     vi.mocked(isCore).mockResolvedValue(false);
     const res = await callAction({ intent: "contact-details", name: "Jo", email: "jo@acme.com" });
     expect(res).toMatchObject({ error: expect.stringContaining("permission") });
-    expect(db.partnerContact.update).not.toHaveBeenCalled();
+    expect(updatePartnerContact).not.toHaveBeenCalled();
   });
 });
 
@@ -55,7 +56,6 @@ describe("contact-details", () => {
   });
 
   it("saves the contact's fields", async () => {
-    db.partnerContact.update.mockResolvedValue({});
     const res = await callAction({
       intent: "contact-details",
       name: "Jo",
@@ -64,9 +64,9 @@ describe("contact-details", () => {
       preferredChannel: "Slack",
     });
     expect(res).toEqual({ ok: true });
-    expect(db.partnerContact.update).toHaveBeenCalledWith({
-      where: { id: CONTACT_ID },
-      data: {
+    expect(updatePartnerContact).toHaveBeenCalledWith(
+      CONTACT_ID,
+      {
         name: "Jo",
         email: "jo@acme.com",
         title: "CTO",
@@ -76,11 +76,12 @@ describe("contact-details", () => {
         notes: null,
         preferredChannel: "Slack",
       },
-    });
+      { actorUserId: "core-1", request: expect.any(Request) },
+    );
   });
 
   it("surfaces a duplicate email as a friendly error instead of throwing", async () => {
-    db.partnerContact.update.mockRejectedValue({ code: "P2002" });
+    vi.mocked(updatePartnerContact).mockRejectedValue({ code: "P2002" });
     const res = await callAction({
       intent: "contact-details",
       name: "Jo",

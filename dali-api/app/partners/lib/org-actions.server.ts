@@ -27,6 +27,7 @@ import {
   normalizeEmail,
 } from "./magic-link.server";
 import { logPartnerActivity } from "./partner-activity.server";
+import { updatePartnerContact, upsertPartnerContactByEmail } from "./partner-contact-records.server";
 import { isPartnerOrgType } from "./partner-org";
 
 export type PartnerOrgActionOrg = {
@@ -99,10 +100,7 @@ const orgDetails: OrgActionHandler = async ({ form, org, userId, actor }) => {
     try {
       await withEvents(async (tx) => {
         if (membership) {
-          await tx.partnerContact.update({
-            where: { id: membership.contactId },
-            data: { name, email },
-          });
+          await updatePartnerContact(membership.contactId, { name, email }, actor, tx);
           await updatePartnerOrg(
             org.id,
             {
@@ -117,12 +115,7 @@ const orgDetails: OrgActionHandler = async ({ form, org, userId, actor }) => {
             tx,
           );
         } else {
-          const contact = await tx.partnerContact.upsert({
-            where: { email },
-            create: { email, name },
-            update: { name },
-            select: { id: true },
-          });
+          const contact = await upsertPartnerContactByEmail({ email, create: { name }, update: { name } }, actor, tx);
           const created = await insertPartnerMembership(tx, org.id, contact.id, actor);
           await updatePartnerOrg(
             org.id,

@@ -15,7 +15,7 @@ vi.mock("~/hiring/lib/core-hiring.server", () => ({
 }));
 
 import { prisma } from "~/lib/db.server";
-import { emitMany } from "~/lib/events/emit.server";
+import { emit, emitMany } from "~/lib/events/emit.server";
 import { changeApplicants } from "~/hiring/lib/cycle-applicants.server";
 import { defaultTimeline } from "~/hiring/lib/cycle-timeline";
 
@@ -37,11 +37,11 @@ beforeEach(() => {
     findMany: vi.fn().mockResolvedValue([]),
     upsert: vi.fn(),
   });
-  mockPrisma.applicationCycle = { findUniqueOrThrow: vi.fn(), update: vi.fn() };
+  mockPrisma.applicationCycle = { findUniqueOrThrow: vi.fn(), findFirst: vi.fn().mockResolvedValue(null), update: vi.fn() };
   mockPrisma.cycleReviewer = model();
   mockPrisma.cycleInterviewer = model();
   mockPrisma.interviewAssignment = model();
-  mockPrisma.domainApplicationCycle = model();
+  mockPrisma.domainApplicationCycle = { ...model(), findUnique: vi.fn().mockResolvedValue(null), create: vi.fn() };
   mockPrisma.$transaction = vi.fn(async (fn: any) => fn(mockPrisma));
 });
 
@@ -71,18 +71,35 @@ describe("changeApplicants", () => {
       timeline: defaultTimeline({ firstDelib: false, interviews: false }),
     });
     expect(mockPrisma.domainApplicationCycle.deleteMany).not.toHaveBeenCalled();
+    expect(emit).toHaveBeenCalledExactlyOnceWith(mockPrisma, {
+      type: "hiring.cycle.updated",
+      entityId: "c1",
+      actor: { kind: "system" },
+      data: { cycleId: "c1", fields: ["applicants", "hasChallenges", "hasInterviews", "anonymizeReview", "timeline"] },
+      request: undefined,
+    });
   });
 
   it("into Lab members: drops the real domains and their people, then links CORE with seeded reviewers", async () => {
     cycle("Students");
-    await changeApplicants("c1", "LabMembers", true);
+    mockPrisma.domainApplicationCycle.findMany.mockResolvedValue([{ domainId: "d1" }]);
+    await changeApplicants("c1", "LabMembers", true, { userId: "lead-1" });
     const where = { applicationCycleId: "c1", domainId: { not: "core" } };
     expect(mockPrisma.domainApplicationCycle.deleteMany).toHaveBeenCalledWith({ where });
+    expect(vi.mocked(emitMany).mock.calls.flatMap((c) => c[1])).toContainEqual({
+      type: "hiring.cycle.domain.updated",
+      entityId: "d1",
+      actor: { kind: "member", userId: "lead-1" },
+      data: { cycleId: "c1", domainId: "d1", change: "removed", fields: [] },
+      request: undefined,
+    });
     expect(mockPrisma.cycleReviewer.findMany.mock.calls[0][0].where).toEqual({
       domainId: { not: "core" },
       applicationCycleId: "c1",
     });
-    expect(mockPrisma.domainApplicationCycle.upsert).toHaveBeenCalled();
+    expect(mockPrisma.domainApplicationCycle.create).toHaveBeenCalledWith({
+      data: { domainId: "core", applicationCycleId: "c1", isReady: true },
+    });
     expect(mockPrisma.cycleReviewer.createManyAndReturn.mock.calls[0][0].data).toEqual([
       { userId: "senior-1", applicationCycleId: "c1", domainId: "core" },
     ]);
@@ -91,6 +108,7 @@ describe("changeApplicants", () => {
   it("out of Lab members: drops CORE and its reviewers", async () => {
     cycle("LabMembers");
     mockPrisma.cycleReviewer.findMany.mockResolvedValue([{ id: "r1", userId: "senior-1", domainId: "core" }]);
+    mockPrisma.domainApplicationCycle.findMany.mockResolvedValue([{ domainId: "core" }]);
     await changeApplicants("c1", "Students", true, { userId: "lead-1" });
     const where = { applicationCycleId: "c1", domainId: "core" };
     expect(mockPrisma.domainApplicationCycle.deleteMany).toHaveBeenCalledWith({ where });
@@ -104,6 +122,6 @@ describe("changeApplicants", () => {
         request: undefined,
       },
     ]);
-    expect(mockPrisma.domainApplicationCycle.upsert).not.toHaveBeenCalled();
+    expect(mockPrisma.domainApplicationCycle.create).not.toHaveBeenCalled();
   });
 });

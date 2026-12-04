@@ -28,6 +28,40 @@ export const PARTNERS_VISIBILITY = {
     const account = await partnerAccount(viewer.userId);
     return account?.orgIds.includes(event.entityId) ?? false;
   },
+  "partner-meeting": async (event, viewer, request) => {
+    if (await isCore(viewer.userId, request)) return true;
+    const account = await partnerAccount(viewer.userId);
+    if (!account) return false;
+    const meeting = await prisma.partnerMeeting.findFirst({
+      where: { id: event.entityId, application: partnerApplicationsWhere(account.contactId, account.orgIds) },
+      select: { id: true },
+    });
+    return meeting !== null;
+  },
+  "partner-meeting-request": async (event, viewer, request) => {
+    if (await isCore(viewer.userId, request)) return true;
+    const row = await prisma.partnerMeetingRequest.findUnique({
+      where: { id: event.entityId },
+      select: { contact: { select: { userId: true } } },
+    });
+    return row?.contact.userId === viewer.userId;
+  },
+  "partner-referral": async (event, viewer, request) => {
+    if (await isCore(viewer.userId, request)) return true;
+    const row = await prisma.partnerReferral.findUnique({
+      where: { id: event.entityId },
+      select: { referredByUserId: true },
+    });
+    return row?.referredByUserId === viewer.userId;
+  },
+  "partner-contact": async (event, viewer, request) => {
+    if (await isCore(viewer.userId, request)) return true;
+    const contact = await prisma.partnerContact.findUnique({
+      where: { id: event.entityId },
+      select: { userId: true },
+    });
+    return contact?.userId === viewer.userId;
+  },
   "partner-membership": async (event, viewer, request) => {
     if (await isCore(viewer.userId, request)) return true;
     const membership = await prisma.partnerMembership.findUnique({

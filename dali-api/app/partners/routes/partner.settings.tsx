@@ -4,6 +4,7 @@ import { Home, MoreHorizontal } from "lucide-react";
 import type { Route } from "./+types/partner.settings";
 import { prisma } from "~/lib/db.server";
 import { withEvents } from "~/lib/events/emit.server";
+import { updatePartnerContact } from "~/partners/lib/partner-contact-records.server";
 import {
   removePartnerMember,
   setPartnerMemberRole,
@@ -169,8 +170,8 @@ export async function action({ request }: Route.ActionArgs): Promise<ActionResul
     if (!firstName) return fail("Enter your name.");
     const timeZone = text(form, "timeZone") || null;
     if (timeZone && !isValidTimezone(timeZone)) return fail("Choose a valid time zone.");
-    await prisma.$transaction([
-      prisma.user.update({
+    await withEvents(async (tx) => {
+      await tx.user.update({
         where: { id: ctx.auth.user.sub },
         data: {
           firstName,
@@ -179,12 +180,14 @@ export async function action({ request }: Route.ActionArgs): Promise<ActionResul
           timeZone,
           photoUrl: text(form, "photoUrl") || null,
         },
-      }),
-      prisma.partnerContact.update({
-        where: { id: ctx.contact.id },
-        data: { name: [firstName, lastName].filter(Boolean).join(" ") },
-      }),
-    ]);
+      });
+      await updatePartnerContact(
+        ctx.contact.id,
+        { name: [firstName, lastName].filter(Boolean).join(" ") },
+        { actorUserId: ctx.auth.user.sub, request },
+        tx,
+      );
+    });
     return done;
   }
 

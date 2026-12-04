@@ -2,7 +2,10 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/roles", () => ({ isAdmin: vi.fn() }));
-vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn().mockResolvedValue(undefined) }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/forms/lib/form-page.server", () => ({ createForm: vi.fn() }));
 vi.mock("~/drive/lib/drive-receivers.server", () => ({
   resolveFilingFolder: vi.fn().mockResolvedValue({ folderId: "folder-forms" }),
@@ -15,7 +18,7 @@ vi.mock("~/lib/gmail", () => ({ sendEmail: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { isAdmin } from "~/lib/roles";
-import { logAuditEvent } from "~/lib/audit";
+import { emit } from "~/lib/events/emit.server";
 import { createForm } from "~/forms/lib/form-page.server";
 import { notify } from "~/lib/notify.server";
 import { enqueueOutbound } from "~/lib/outbound.server";
@@ -890,17 +893,28 @@ describe("backfill_hiring_cycle", () => {
       for (const f of Object.values(db.domainEligibility ?? {})) expect(f).not.toHaveBeenCalled();
     });
 
-    it("writes one audit event with the counts and returns them", async () => {
+    it("emits one bulk event with the counts and returns them", async () => {
       const out = await runBackfillHiringCycle(ctx, input());
-      expect(logAuditEvent).toHaveBeenCalledTimes(1);
-      expect(logAuditEvent).toHaveBeenCalledWith(
-        expect.objectContaining({
-          action: "hiring.cycle.backfill",
-          userId: "admin-1",
-          targetId: "cycle-new",
-          metadata: expect.objectContaining({ name: "Winter 2020", applicationsCreated: 1, usersCreated: 1 }),
-        }),
-      );
+      expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+        type: "hiring.cycle.backfilled",
+        entityId: "cycle-new",
+        actor: { kind: "member", userId: "admin-1" },
+        data: {
+          cycleId: "cycle-new",
+          counts: {
+            usersMatched: 0,
+            usersCreated: 1,
+            applicationsCreated: 1,
+            applicationsUpdated: 0,
+            domainApplicationsCreated: 1,
+            reviewsUpserted: 0,
+            decisionsWritten: 0,
+            interviewsCreated: 0,
+          },
+        },
+        auditMetadata: { name: "Winter 2020", cycleCreated: true, cycleAppended: false },
+        request: ctx.request,
+      });
       expect(out).toEqual({
         ok: true,
         cycleId: "cycle-new",

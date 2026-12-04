@@ -1,5 +1,7 @@
 import { prisma } from "~/lib/db.server";
 import { withEvents } from "~/lib/events/emit.server";
+import { removeCycleDomains, setCycleDomain } from "~/hiring/lib/cycle-domain.server";
+import { updateCycle } from "~/hiring/lib/cycle-update.server";
 import { addReviewers, removeInterviewers, removeReviewers } from "~/hiring/lib/cycle-roster.server";
 import type { CycleApplicants } from "~/generated/prisma/client";
 import { APPLICANT_GROUP_CONFIG, DEFAULT_STAGES, defaultTimelineFor, isAdminOnlyCycle } from "./applicant-groups.server";
@@ -18,10 +20,12 @@ export async function linkCoreDomain(
 ): Promise<void> {
   const coreDomain = await getCoreDomain();
   if (!coreDomain) return;
-  await prisma.domainApplicationCycle.upsert({
-    where: { domainId_applicationCycleId: { domainId: coreDomain.id, applicationCycleId: cycleId } },
-    update: { isReady: true },
-    create: { domainId: coreDomain.id, applicationCycleId: cycleId, isReady: true },
+  await setCycleDomain({
+    cycleId,
+    domainId: coreDomain.id,
+    data: { isReady: true },
+    actorId: actor?.userId,
+    request: actor?.request,
   });
   const defaults = APPLICANT_GROUP_CONFIG[applicants].defaultReviewerIds;
   const reviewerIds = defaults ? await defaults() : [];
@@ -67,19 +71,23 @@ export async function changeApplicants(
   const coreDomain = toCore || fromCore ? await getCoreDomain() : null;
 
   await withEvents(async (tx) => {
-    await tx.applicationCycle.update({
-      where: { id: cycleId },
-      data: { applicants: next, ...DEFAULT_STAGES[next], timeline: defaultTimelineFor(next) },
-    });
+    await updateCycle(
+      {
+        cycleId,
+        data: { applicants: next, ...DEFAULT_STAGES[next], timeline: defaultTimelineFor(next) },
+        actorId: actor?.userId,
+        request: actor?.request,
+      },
+      tx,
+    );
     if (toCore !== fromCore && coreDomain) {
       // Into Lab members: drop the real domains. Out of it: drop CORE.
       const domainFilter = toCore ? { not: coreDomain.id } : coreDomain.id;
-      const where = { applicationCycleId: cycleId, domainId: domainFilter };
       const rosterWhere = { domainId: domainFilter };
       const by = { cycleId, source: "applicants-changed" as const, actorId: actor?.userId, request: actor?.request };
       await removeReviewers({ ...by, where: rosterWhere }, tx);
       await removeInterviewers({ ...by, where: rosterWhere }, tx);
-      await tx.domainApplicationCycle.deleteMany({ where });
+      await removeCycleDomains({ cycleId, where: { domainId: domainFilter }, actorId: actor?.userId, request: actor?.request }, tx);
     }
   });
   if (toCore && !fromCore) await linkCoreDomain(cycleId, next);

@@ -21,6 +21,11 @@ vi.mock("~/lib/roles", () => ({ canManageStaffing: m.canManage, getUserRoles: m.
 vi.mock("~/lib/auth", () => ({ requireAuth: m.requireAuth }));
 vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: m.isFeatureEnabled }));
 vi.mock("~/lib/audit", () => ({ logAuditEvent: m.audit }));
+vi.mock("~/projects/lib/term-form-events.server", () => ({
+  emitTermFormPublished: vi.fn(),
+  emitTermFormClosed: vi.fn(),
+  emitTermFormBindingChanged: vi.fn(),
+}));
 vi.mock("~/forms/lib/form-publish.server", async () => ({
   setFormPublished: m.setFormPublished,
   isFormOpen: (f: { published: boolean; closesAt: Date | null }, now = new Date()) =>
@@ -31,6 +36,11 @@ vi.mock("~/projects/lib/staffing-cycle", () => ({ ensureStaffingCycle: m.ensureC
 
 import { prisma } from "~/lib/db.server";
 import { emit } from "~/lib/events/emit.server";
+import {
+  emitTermFormBindingChanged,
+  emitTermFormClosed,
+  emitTermFormPublished,
+} from "~/projects/lib/term-form-events.server";
 import {
   closeTermForm,
   dismissLevelUpRequest,
@@ -138,12 +148,23 @@ describe("openForTerm", () => {
       }),
       select: { id: true },
     });
-    expect(m.setFormPublished).toHaveBeenCalledWith("form-1", true, { actor: ACTOR, window: { opensAt: null, closesAt } });
+    expect(m.setFormPublished).toHaveBeenCalledWith("form-1", true, { actor: ACTOR, window: { opensAt: null, closesAt }, tx: db });
     expect(db.form.update).toHaveBeenCalledWith({ where: { id: "form-1" }, data: { remindBeforeClose: true } });
     expect(db.staffingCycleFormBinding.update).toHaveBeenCalledWith({
       where: { id: "new" },
       data: { closedAt: null, expectedUserIds: [], openedAt: NOW },
     });
+    expect(emitTermFormBindingChanged).toHaveBeenCalledWith(db, {
+      binding: { id: "new", slot: "intent-to-work", cycleId: "cyc-t27w" },
+      change: "bound",
+      actor: { kind: "member", userId: "core" },
+    });
+    expect(emitTermFormPublished).toHaveBeenCalledExactlyOnceWith(db, {
+      binding: expect.objectContaining({ id: "new", slot: "intent-to-work", cycleId: "cyc-t27w" }),
+      actor: { kind: "member", userId: "core" },
+      via: "open",
+    });
+    expect(m.audit).not.toHaveBeenCalled();
   });
 
   it("keeps the previous term's binding: nothing is deleted or moved (regression for setSlotBinding's move)", async () => {
@@ -164,13 +185,17 @@ describe("openForTerm", () => {
       where: { id: "old" },
       data: { closedAt: NOW, expectedUserIds: ["ada"] },
     });
-    expect(m.setFormPublished).not.toHaveBeenCalledWith("form-1", false, { actor: ACTOR });
+    expect(m.setFormPublished).not.toHaveBeenCalledWith("form-1", false, { actor: ACTOR, tx: db });
+    expect(emitTermFormClosed).toHaveBeenCalledExactlyOnceWith(db, {
+      binding: expect.objectContaining({ id: "old" }),
+      actor: { kind: "member", userId: "core" },
+    });
   });
 
   it("unpublishes the old form when opening from a different one", async () => {
     db.formVersion.findFirst.mockResolvedValue({ versionNumber: 1, questions: [], intro: null });
     await openForTerm({ ...args, formId: "form-2" });
-    expect(m.setFormPublished).toHaveBeenCalledWith("form-1", false, { actor: ACTOR });
+    expect(m.setFormPublished).toHaveBeenCalledWith("form-1", false, { actor: ACTOR, tx: db });
     expect(m.setFormPublished).toHaveBeenCalledWith("form-2", true, expect.anything());
     const data = db.staffingCycleFormBinding.create.mock.calls[0][0].data;
     expect(data).not.toHaveProperty("columnMapping");
@@ -180,7 +205,7 @@ describe("openForTerm", () => {
     const opensAt = new Date("2026-12-10T00:00:00Z");
     const out = await openForTerm({ ...args, window: { opensAt } });
     expect(out).toMatchObject({ ok: true, scheduled: true });
-    expect(m.setFormPublished).toHaveBeenCalledWith("form-1", false, { actor: ACTOR, window: { opensAt, closesAt: null } });
+    expect(m.setFormPublished).toHaveBeenCalledWith("form-1", false, { actor: ACTOR, window: { opensAt, closesAt: null }, tx: db });
     expect(db.staffingCycleFormBinding.update).toHaveBeenCalledWith({
       where: { id: "new" },
       data: { closedAt: null, expectedUserIds: [] },
@@ -213,11 +238,23 @@ describe("closeTermForm", () => {
 
   it("unpublishes keeping the close date, and writes closedAt with the expected roster", async () => {
     expect(await closeTermForm(args)).toEqual({ ok: true });
-    expect(m.setFormPublished).toHaveBeenCalledWith("form-1", false, { actor: ACTOR });
+    expect(m.setFormPublished).toHaveBeenCalledWith("form-1", false, { actor: ACTOR, tx: db });
     expect(db.staffingCycleFormBinding.update).toHaveBeenCalledWith({
       where: { id: "old" },
       data: { closedAt: NOW, expectedUserIds: ["ada"] },
     });
+    expect(emitTermFormClosed).toHaveBeenCalledExactlyOnceWith(db, {
+      binding: expect.objectContaining({ id: "old", slot: "intent-to-work" }),
+      actor: { kind: "member", userId: "core" },
+    });
+    expect(m.audit).not.toHaveBeenCalled();
+  });
+
+  it("emits nothing when the form can't be unpublished", async () => {
+    m.setFormPublished.mockResolvedValue({ error: "nope", status: 400 });
+    expect(await closeTermForm(args)).toMatchObject({ ok: false, status: 400 });
+    expect(emitTermFormClosed).not.toHaveBeenCalled();
+    expect(db.staffingCycleFormBinding.update).not.toHaveBeenCalled();
   });
 
   it("snapshots no roster for level up", async () => {
@@ -256,16 +293,27 @@ describe("reopenTermForm", () => {
   it("publishes with the new close date and clears closedAt and the snapshot", async () => {
     const closesAt = new Date("2026-12-20T00:00:00Z");
     expect(await reopenTermForm({ ...args, window: { closesAt } })).toMatchObject({ ok: true });
-    expect(m.setFormPublished).toHaveBeenCalledWith("form-1", true, { actor: ACTOR, window: { opensAt: null, closesAt } });
+    expect(m.setFormPublished).toHaveBeenCalledWith("form-1", true, { actor: ACTOR, window: { opensAt: null, closesAt }, tx: db });
     expect(db.staffingCycleFormBinding.update).toHaveBeenCalledWith({
       where: { id: "old" },
       data: { closedAt: null, expectedUserIds: [], openedAt: NOW },
     });
+    expect(emitTermFormPublished).toHaveBeenCalledExactlyOnceWith(db, {
+      binding: expect.objectContaining({ id: "old", slot: "intent-to-work" }),
+      actor: { kind: "member", userId: "core" },
+      via: "reopen",
+    });
+    expect(m.audit).not.toHaveBeenCalled();
+  });
+
+  it("emits no publish event for a scheduled reopen", async () => {
+    await reopenTermForm({ ...args, window: { opensAt: new Date("2027-01-01T00:00:00Z") } });
+    expect(emitTermFormPublished).not.toHaveBeenCalled();
   });
 
   it("clears the close date when none is given", async () => {
     await reopenTermForm(args);
-    expect(m.setFormPublished).toHaveBeenCalledWith("form-1", true, { actor: ACTOR, window: { opensAt: null, closesAt: null } });
+    expect(m.setFormPublished).toHaveBeenCalledWith("form-1", true, { actor: ACTOR, window: { opensAt: null, closesAt: null }, tx: db });
   });
 
   it("sets close reminders from the dialog toggle", async () => {
@@ -349,6 +397,7 @@ describe("handleTermFormsAction", () => {
     expect(m.setFormPublished).toHaveBeenCalledWith("form-1", true, {
       actor: expect.objectContaining({ kind: "member" }),
       window: { opensAt: null, closesAt: new Date("2027-01-20T05:00:00.000Z") },
+      tx: db,
     });
     expect(db.form.update).toHaveBeenCalledWith({ where: { id: "form-1" }, data: { remindBeforeClose: true } });
   });

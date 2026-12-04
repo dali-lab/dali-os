@@ -1,4 +1,5 @@
 import { prisma } from "~/lib/db.server";
+import { emit, memberActor, withEvents } from "~/lib/events/emit.server";
 import { notify } from "~/lib/notify.server";
 import { createOpportunityPost } from "~/community/lib/opportunity-writes.server";
 import { opportunityReferralShippedKey } from "~/lib/outbound-keys.server";
@@ -132,10 +133,7 @@ export async function linkReferralToApplication(
       select: { id: true, resultingProjectId: true },
     });
     if (!app) return { ok: false, error: "Application not found" };
-    await prisma.partnerReferral.update({
-      where: { id: referralId },
-      data: { partnerApplicationId },
-    });
+    await setReferralApplication(referralId, partnerApplicationId, actorUserId);
     if (app.resultingProjectId) {
       try {
         await postShipped(app.id, app.resultingProjectId, { referralId });
@@ -145,11 +143,24 @@ export async function linkReferralToApplication(
     }
     return { ok: true };
   }
-  await prisma.partnerReferral.update({
-    where: { id: referralId },
-    data: { partnerApplicationId: null },
-  });
+  await setReferralApplication(referralId, null, actorUserId);
   return { ok: true };
+}
+
+async function setReferralApplication(
+  referralId: string,
+  applicationId: string | null,
+  actorUserId: string,
+): Promise<void> {
+  await withEvents(async (tx) => {
+    await tx.partnerReferral.update({ where: { id: referralId }, data: { partnerApplicationId: applicationId } });
+    await emit(tx, {
+      type: "partner.referral.linked",
+      entityId: referralId,
+      actor: memberActor(actorUserId),
+      data: { applicationId },
+    });
+  });
 }
 
 export type ApplicationOption = { id: string; title: string; orgName: string | null };

@@ -17,7 +17,7 @@ import { redirectToLogin } from "~/lib/login-next";
 import { prisma } from "~/lib/db.server";
 import { createPartnerOrg } from "../lib/partner-org-records.server";
 import { isCore } from "~/lib/roles";
-import { logAuditEvent } from "~/lib/audit";
+import { createPartnerContact } from "~/partners/lib/partner-contact-records.server";
 import { classifyPartnerEmail, normalizeEmail } from "../lib/magic-link.server";
 import { Building2, CircleDot, Download, ListFilter, Plus, Shapes, Tag, User } from "lucide-react";
 import { useOsChrome } from "~/components/os-chrome";
@@ -95,17 +95,10 @@ export async function action({ request }: Route.ActionArgs) {
     });
     if (existing) return redirect(`/core/partners/contacts/${existing.id}`);
 
-    const contact = await prisma.partnerContact.create({
-      data: { name, email, title, affiliation },
-      select: { id: true },
-    });
-    await logAuditEvent({
-      action: "partner.contact.update",
-      userId: auth.user.sub,
-      targetId: contact.id,
-      metadata: { created: true, via: "directory" },
-      request,
-    });
+    const contact = await createPartnerContact(
+      { name, email, title, affiliation },
+      { actorUserId: auth.user.sub, request, via: "directory" },
+    );
     return redirect(`/core/partners/contacts/${contact.id}`);
   }
 

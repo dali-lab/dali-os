@@ -9,6 +9,7 @@ import { type ActiveCycle } from "~/hiring/lib/cycles";
 import { reuseWaitlistedApplication, stopUsingWaitlistedApplication } from "~/hiring/lib/continued-interest.server";
 import { impliedStartTermId, isOfferedStartTerm, offersStartTermChoice } from "~/hiring/lib/start-terms.server";
 import { reconcileDomainApplications } from "~/hiring/lib/domain-application";
+import { updateDomainApplications } from "~/hiring/lib/domain-application-write.server";
 import { applicationLock, closedDomainIdsForCycle, frozenSelection } from "~/hiring/lib/application-lock.server";
 import { checkGitHubUrl, checkFigmaUrl, checkDriveUrl } from "~/lib/submission-check";
 import type { SubmissionCheckResult } from "~/lib/submission-check";
@@ -128,19 +129,22 @@ async function resolveChallengeSelections(
   return out;
 }
 
-const reuseWaitlisted: NewApplicationHandler = async ({ userId, formData, cycle, offeredStartTermIds }) => {
+const reuseWaitlisted: NewApplicationHandler = async ({ userId, request, formData, cycle, offeredStartTermIds }) => {
   const failed = await reuseWaitlistedApplication({
     userId: userId,
     cycle,
     waitlistedDomainApplicationId: formData.get("waitlistedDomainApplicationId") as string,
     startTermId: impliedStartTermId(offeredStartTermIds),
+    request,
   });
   if (failed) return { error: "That application can't be used for this cycle." };
   return { reused: true };
 };
 
-const stopUsingWaitlisted: OwnedApplicationHandler = async ({ formData, cycle, applicationId }) => {
+const stopUsingWaitlisted: OwnedApplicationHandler = async ({ userId, request, formData, cycle, applicationId }) => {
   await stopUsingWaitlistedApplication({
+    actorId: userId,
+    request,
     applicationId,
     domainId: formData.get("domainId") as string,
     cycle,
@@ -148,7 +152,7 @@ const stopUsingWaitlisted: OwnedApplicationHandler = async ({ formData, cycle, a
   return { reused: false };
 };
 
-const createDraft: NewApplicationHandler = async ({ userId, formData, cycle, offeredStartTermIds }) => {
+const createDraft: NewApplicationHandler = async ({ userId, request, formData, cycle, offeredStartTermIds }) => {
   const cycleId = cycle.id;
   const applicationFormVersionId = (formData.get("applicationFormVersionId") as string) || null;
   const selectedDomains = JSON.parse(formData.get("selectedDomains") as string) as {
@@ -274,6 +278,7 @@ const updateDomains: OwnedApplicationHandler = async ({ formData, cycle, applica
     applicationId,
     domainIds: newDomainIds,
     challengeFormVersionByDomain: desiredFormByDomain,
+    by: { cycleId: cycle.id, actorId: userId, request },
   });
 
   // Return full updated draft
@@ -499,18 +504,9 @@ const submit: OwnedApplicationHandler = async ({ userId, request, formData, cycl
   // Persist final domain selection state
   const toSelect = allDas.filter(da => selectedDomainIds.includes(da.domainId) && !da.selected);
   const toDeselect = allDas.filter(da => !selectedDomainIds.includes(da.domainId) && da.selected);
-  if (toSelect.length > 0) {
-    await prisma.domainApplication.updateMany({
-      where: { id: { in: toSelect.map(da => da.id) } },
-      data: { selected: true },
-    });
-  }
-  if (toDeselect.length > 0) {
-    await prisma.domainApplication.updateMany({
-      where: { id: { in: toDeselect.map(da => da.id) } },
-      data: { selected: false },
-    });
-  }
+  const by = { cycleId: cycle.id, actorId: userId, request };
+  await updateDomainApplications({ ids: toSelect.map(da => da.id), data: { selected: true }, change: "selected", ...by });
+  await updateDomainApplications({ ids: toDeselect.map(da => da.id), data: { selected: false }, change: "deselected", ...by });
 
   // Stamp the submission time on every selected DA whose domain is open.
   // A closed (frozen) one is left untouched, submitted or not.

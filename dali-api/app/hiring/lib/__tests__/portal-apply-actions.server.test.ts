@@ -162,6 +162,8 @@ describe("use-waitlisted and stop-using-waitlisted", () => {
     );
     expect(res).toEqual({ reused: false });
     expect(stopUsingWaitlistedApplication).toHaveBeenCalledWith({
+      actorId: "user-1",
+      request: expect.any(Request),
       applicationId: "app-1",
       domainId: "dom-1",
       cycle: OPEN,

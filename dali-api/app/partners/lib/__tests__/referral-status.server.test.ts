@@ -2,12 +2,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
 vi.mock("~/community/lib/opportunity-writes.server", () => ({ createOpportunityPost: vi.fn().mockResolvedValue({ id: "p1" }) }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/notify.server", () => ({
   notify: vi.fn().mockResolvedValue({ inApp: 1, emailed: 0, slackDmed: 0 }),
 }));
 
 import { prisma } from "~/lib/db.server";
 import { createOpportunityPost } from "~/community/lib/opportunity-writes.server";
+import { emit } from "~/lib/events/emit.server";
 import { notify } from "~/lib/notify.server";
 import {
   linkReferralToApplication,
@@ -31,6 +36,7 @@ function uniqueViolation() {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  db.$transaction = vi.fn((fn: (t: unknown) => unknown) => fn(db));
   db.partnerReferral = {
     findMany: vi.fn().mockResolvedValue([referral]),
     update: vi.fn().mockResolvedValue({}),
@@ -75,6 +81,12 @@ describe("linkReferralToApplication", () => {
       where: { id: "r1" },
       data: { partnerApplicationId: "app1" },
     });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "partner.referral.linked",
+      entityId: "r1",
+      actor: { kind: "member", userId: "core1" },
+      data: { applicationId: "app1" },
+    });
     expect(createOpportunityPost).not.toHaveBeenCalled();
     expect(notify).not.toHaveBeenCalled();
   });
@@ -85,6 +97,7 @@ describe("linkReferralToApplication", () => {
       where: { id: "r1" },
       data: { partnerApplicationId: null },
     });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, expect.objectContaining({ data: { applicationId: null } }));
     expect(db.partnerApplication.findUnique).not.toHaveBeenCalled();
   });
 
@@ -95,6 +108,7 @@ describe("linkReferralToApplication", () => {
       error: "Application not found",
     });
     expect(db.partnerReferral.update).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("posts and notifies when the application is already a project", async () => {

@@ -300,7 +300,12 @@ describe("application intents", () => {
       roles: JSON.stringify([{ domainId: "eng", slots: 2 }]),
     });
     expect(res).toEqual({ status: 200, body: { ok: true } });
-    expect(setApplicationSpots).toHaveBeenCalledWith(prisma, { applicationId: "a1", roles: [{ domainId: "eng", slots: 2 }] });
+    expect(setApplicationSpots).toHaveBeenCalledWith(prisma, {
+      applicationId: "a1",
+      roles: [{ domainId: "eng", slots: 2 }],
+      actorId: expect.any(String),
+      request: expect.any(Request),
+    });
   });
 
   it("rejects unreadable spots and unavailable domains", async () => {
@@ -330,7 +335,12 @@ describe("maintenance-plan intent", () => {
       status: 200,
       body: { ok: true },
     });
-    expect(setMaintenancePlan).toHaveBeenCalledWith(prisma, { projectId: "p1", plan: "Medium" });
+    expect(setMaintenancePlan).toHaveBeenCalledWith(prisma, {
+      projectId: "p1",
+      plan: "Medium",
+      actorId: expect.any(String),
+      request: expect.any(Request),
+    });
   });
 
   it("rejects an unknown tier and a project not on a plan", async () => {

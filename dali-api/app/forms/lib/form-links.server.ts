@@ -1,4 +1,6 @@
 import { prisma } from "~/lib/db.server";
+import { updateCycle } from "~/hiring/lib/cycle-update.server";
+import { unlinkChallengeForm } from "~/hiring/lib/cycle-challenge.server";
 
 // The type of hiring link a Form has to a cycle — either the general
 // application form for the cycle itself, or a per-domain challenge form.
@@ -115,7 +117,7 @@ export async function unlinkHiringForm(
     cycleId?: string;
     cycleDomainFormId?: string;
   },
-  _actorId: string,
+  actorId: string,
 ): Promise<{ ok: true } | { error: string }> {
   if (input.linkType === "application") {
     const cycleId = input.cycleId;
@@ -140,10 +142,7 @@ export async function unlinkHiringForm(
       return { error: "Cannot unlink — cycle is no longer a draft" };
     }
 
-    await prisma.applicationCycle.update({
-      where: { id: cycleId },
-      data: { applicationFormId: null },
-    });
+    await updateCycle({ cycleId, data: { applicationFormId: null }, actorId });
     return { ok: true };
   }
 
@@ -184,6 +183,6 @@ export async function unlinkHiringForm(
     };
   }
 
-  await prisma.cycleDomainForm.delete({ where: { id: cdfId } });
+  await unlinkChallengeForm({ link: cdf, actorId });
   return { ok: true };
 }

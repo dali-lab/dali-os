@@ -325,7 +325,11 @@ export async function handleInternalCyclePortalAction(
       },
     });
 
-    await reconcileDomainApplications({ applicationId: application.id, domainIds: selectedDomainIds });
+    await reconcileDomainApplications({
+      applicationId: application.id,
+      domainIds: selectedDomainIds,
+      by: { cycleId: active.id, actorId: auth.user.sub, request },
+    });
 
     if (intent === "submit") {
       await submitApplication({

@@ -4,7 +4,6 @@ import {
   emitMany,
   MAX_EMIT_MANY,
   SYSTEM,
-  withEvents,
   withEventsTx,
   type ActorInput,
   type EventTx,
@@ -39,6 +38,7 @@ export async function setFormPublished(
     clearWindow?: boolean;
     window?: { opensAt?: Date | null; closesAt?: Date | null };
   } = {},
+  tx?: EventTx,
 ): Promise<{ ok: true } | { error: string; status: number }> {
   const form = await prisma.form.findUnique({
     where: { id: formId },
@@ -88,8 +88,8 @@ export async function recordFormPublishState(
   }
 }
 
-export async function openFormFromWindow(formId: string, publicToken: string | null): Promise<void> {
-  await withEvents(async (db) => {
+export async function openFormFromWindow(formId: string, publicToken: string | null, tx?: EventTx): Promise<void> {
+  await withEventsTx(tx, async (db) => {
     await db.form.update({
       where: { id: formId },
       data: { published: true, publicToken: publicToken ?? newPublicToken() },
@@ -98,11 +98,11 @@ export async function openFormFromWindow(formId: string, publicToken: string | n
   });
 }
 
-export async function closeFormsFromWindow(formIds: string[]): Promise<number> {
+export async function closeFormsFromWindow(formIds: string[], tx?: EventTx): Promise<number> {
   let closedCount = 0;
   for (let i = 0; i < formIds.length; i += MAX_EMIT_MANY) {
     const chunk = formIds.slice(i, i + MAX_EMIT_MANY);
-    closedCount += await withEvents(async (db) => {
+    closedCount += await withEventsTx(tx, async (db) => {
       const closed = await db.form.updateManyAndReturn({
         where: { id: { in: chunk }, published: true },
         data: { published: false },

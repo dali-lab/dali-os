@@ -24,8 +24,10 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
   emit: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("../partner-activity.server", () => ({ logPartnerActivity: vi.fn() }));
+vi.mock("../partner-contact-records.server", () => ({ upsertPartnerContactByEmail: vi.fn() }));
 
 import { emit } from "~/lib/events/emit.server";
+import { upsertPartnerContactByEmail } from "../partner-contact-records.server";
 import {
   createPartnerOrg,
   deletePartnerOrg,
@@ -43,7 +45,7 @@ beforeEach(() => {
   db.$transaction.mockImplementation((fn: (t: unknown) => unknown) => fn(tx));
   tx.partnerOrg.create.mockResolvedValue({ id: "o1", name: "Acme" });
   tx.partnerOrg.updateMany.mockResolvedValue({ count: 1 });
-  tx.partnerContact.upsert.mockResolvedValue({ id: "c1" });
+  vi.mocked(upsertPartnerContactByEmail).mockResolvedValue({ id: "c1" });
   tx.partnerMembership.create.mockResolvedValue({ id: "m1" });
 });
 
@@ -65,19 +67,18 @@ describe("createPartnerOrg", () => {
 
   it("sets up the contact, membership and primary contact for an individual, emitting both events", async () => {
     await createPartnerOrg({ name: "Ada", isIndividual: true, contact: { email: "a@b.org", name: "Ada" } }, ctx);
-    expect(tx.partnerContact.upsert).toHaveBeenCalledWith({
-      where: { email: "a@b.org" },
-      create: { email: "a@b.org", name: "Ada" },
-      update: { name: "Ada" },
-      select: { id: true },
-    });
+    expect(upsertPartnerContactByEmail).toHaveBeenCalledWith(
+      { email: "a@b.org", create: { name: "Ada" }, update: { name: "Ada" } },
+      ctx,
+      tx,
+    );
     expect(tx.partnerOrg.update).toHaveBeenCalledWith({ where: { id: "o1" }, data: { primaryContactId: "m1" } });
     expect(vi.mocked(emit).mock.calls.map((c) => c[1].type)).toEqual(["partner.org.created", "partner.member.added"]);
   });
 
   it("reuses an existing contact", async () => {
     await createPartnerOrg({ name: "Ada", isIndividual: true, contact: { contactId: "c9" } }, ctx);
-    expect(tx.partnerContact.upsert).not.toHaveBeenCalled();
+    expect(upsertPartnerContactByEmail).not.toHaveBeenCalled();
     expect(tx.partnerMembership.create).toHaveBeenCalledWith({ data: { contactId: "c9", orgId: "o1" }, select: { id: true } });
   });
 
