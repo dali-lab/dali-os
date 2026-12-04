@@ -33,7 +33,7 @@ function Section({ section }: { section: NavSection }) {
                   className={cn(
                     "rounded-lg px-2.5 py-1.5 text-sm",
                     page.active
-                      ? "bg-os-accent-fill font-semibold text-os-accent-label"
+                      ? "bg-os-hover-strong font-medium text-foreground"
                       : "text-os-grey hover:bg-os-hover hover:text-os-fg",
                   )}
                 >

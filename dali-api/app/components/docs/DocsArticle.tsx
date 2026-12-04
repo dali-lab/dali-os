@@ -114,7 +114,7 @@ export function DocsArticle({
                 {...props}
               />
             ),
-            td: (props) => <td className="border-t border-os-container px-3.5 py-2.5 align-top" {...props} />,
+            td: (props) => <td className="border-t border-os-container px-3.5 py-2.5 align-top [&_code]:whitespace-nowrap" {...props} />,
           }}
         >
           {body}
