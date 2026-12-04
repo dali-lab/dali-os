@@ -11,7 +11,7 @@ import { OsPageHeader } from "~/components/os-section";
 import { useOsChrome } from "~/components/os-chrome";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { cn } from "~/lib/cn";
-import type { loadWebhookDetail, WebhookActionResult } from "~/lib/webhook-detail.server";
+import type { loadWebhookDetail } from "~/lib/webhook-detail.server";
 import { CopyField } from "./CopyField";
 import { DeliveriesTable } from "./DeliveriesTable";
 import { EventPicker } from "./EventPicker";
@@ -20,7 +20,14 @@ import { disabledNote } from "./WebhooksSection";
 import { shortDate } from "./format";
 
 type Detail = Awaited<ReturnType<typeof loadWebhookDetail>>;
-type Result = Partial<WebhookActionResult> & { error?: string };
+type Result = {
+  updated?: true;
+  secret?: string;
+  rotated?: boolean;
+  tested?: true;
+  retried?: true;
+  error?: string;
+};
 
 const MASKED_SECRET = "whsec_••••••••••••••••••••";
 

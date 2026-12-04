@@ -3,8 +3,7 @@ import { createHmac } from "node:crypto";
 import type { AddressInfo } from "node:net";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "~/lib/db.server";
-import { runEventsDispatch } from "~/lib/events/dispatch.server";
-import { registerFanOut } from "~/lib/events/dispatch.server";
+import { registerFanOut, resetPruneClock, runEventsDispatch } from "~/lib/events/dispatch.server";
 import { createApiKey, MAX_KEYS_PER_OWNER } from "~/lib/api-keys.server";
 import { webhookFanOut } from "../fan-out.server";
 import { claimDeliveries, deliverOne, pruneDeliveries } from "../deliver.server";
@@ -153,6 +152,7 @@ describe("webhook fan-out", () => {
     await dispatch();
     expect(await prisma.webhookDelivery.count()).toBe(1);
     await prisma.event.updateMany({ data: { occurredAt: new Date(Date.now() - 90 * 86_400_000) } });
+    resetPruneClock();
     await dispatch();
     expect(await prisma.event.count()).toBe(0);
     expect(await prisma.webhookDelivery.count()).toBe(0);
