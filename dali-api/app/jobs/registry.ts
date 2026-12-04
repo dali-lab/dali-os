@@ -96,6 +96,7 @@ import { runOutboundDrain } from "~/lib/outbound.server";
 import { runGalleryEmbed } from "~/jobs/gallery-embed.server";
 import { runDocSearchIndex } from "~/jobs/doc-search-index.server";
 import { runInfraSnapshot } from "~/jobs/infra-snapshot.server";
+import { runInfraSetupResume } from "~/jobs/infra-setup-resume.server";
 import { runTimetableSync } from "~/jobs/timetable-sync.server";
 import { runWalletRestyleBroadcastJob } from "~/jobs/wallet-restyle-broadcast.server";
 import { runApplicantEmailIndex } from "~/jobs/applicant-email-index.server";
@@ -490,7 +491,24 @@ export const JOBS: JobDefinition[] = [
     description:
       "Sweeps every enabled Infrastructure-dashboard project's Fly.io + Neon accounts and caches inventory + usage to Postgres, so the dashboard renders instantly and keeps long-term usage trends. No-op when no projects are registered.",
     intervalMinutes: 60,
+    settings: [
+      {
+        key: "neonAccessPerRun",
+        label: "Projects whose Neon access is synced per run",
+        unit: "",
+        min: 0,
+        max: 50,
+        default: 5,
+      },
+    ],
     handler: runInfraSnapshot,
+  },
+  {
+    name: "infra-setup-resume",
+    description:
+      "Picks up an infrastructure setup run that stopped moving, for example because a machine restarted mid-step, and keeps checking the first deploy of finished runs. Handles at most two runs a tick.",
+    intervalMinutes: 3,
+    handler: runInfraSetupResume,
   },
   {
     name: "timetable-sync",

@@ -36,7 +36,8 @@ export type EventDef = {
     | "Partners"
     | "People"
     | "Community"
-    | "Expenses";
+    | "Expenses"
+    | "Infrastructure";
   label: string;
   description: string;
   // The in-app row IS the workflow surface (RSVP buttons, form todo,
@@ -385,6 +386,15 @@ export const EVENT_TYPES = {
     coreOnly: true,
     timeSensitive: true,
     defaults: { inApp: true, desktop: true, slackDm: true, email: "Instant" },
+  },
+  "infra.quota_threshold": {
+    kind: "General",
+    area: "Infrastructure",
+    label: "Database near its limit",
+    description: "When a project database reaches 75% and again at 90% of a monthly compute or transfer limit.",
+    coreOnly: true,
+    timeSensitive: true,
+    defaults: { inApp: true, desktop: true, slackDm: false, email: "Instant" },
   },
   "partner.stale": {
     kind: "General",

@@ -1,6 +1,5 @@
 // Optional infra for a brand-new project (Admin only, from the New project
-// form): a Neon database and/or an empty Fly app in an org another project
-// already uses, linked to the new project and swept at once. Each step fails on
+// form): a Neon database and/or an empty Fly app in an org with a token, linked to the new project and swept at once. Each step fails on
 // its own; the project itself is already created.
 
 import { logError } from "~/lib/log.server";
@@ -9,19 +8,25 @@ import { logAuditEvent, type AuditEvent } from "~/lib/audit";
 import { refreshProjectInfra } from "~/jobs/infra-snapshot.server";
 import * as fly from "./fly.server";
 import * as neon from "./neon.server";
-import { getProjectInfraCreds, inheritFlyTokens, listInfraProjects } from "./project-infra.server";
+import { getFlyWriteTokenForOrg, listInfraProjects } from "./project-infra.server";
 
 export const FLY_APP_NAME = /^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/;
 
 export type ProvisionTargets = { neonOrgs: string[]; flyOrgs: string[] };
 
-/** Orgs a new project can create in: Neon needs the shared key, Fly a write token on some project. */
+/** Orgs a new project can create in: Neon needs the shared key, Fly an org token or a project's write token. */
 export async function listProvisionTargets(): Promise<ProvisionTargets> {
-  const configured = await listInfraProjects();
+  const [configured, orgTokens] = await Promise.all([
+    listInfraProjects(),
+    prisma.infraFlyOrgToken.findMany({ select: { orgSlug: true } }),
+  ]);
   const uniq = (xs: (string | null)[]) => [...new Set(xs.filter((x): x is string => !!x))].sort();
   return {
     neonOrgs: neon.neonConfigured() ? uniq(configured.map((p) => p.neonOrgId)) : [],
-    flyOrgs: uniq(configured.filter((p) => p.hasFlyWriteToken).map((p) => p.flyOrgSlug)),
+    flyOrgs: uniq([
+      ...orgTokens.map((t) => t.orgSlug),
+      ...configured.filter((p) => p.hasFlyWriteToken).map((p) => p.flyOrgSlug),
+    ]),
   };
 }
 
@@ -74,14 +79,12 @@ export async function provisionProjectInfra(opts: {
       if (!FLY_APP_NAME.test(appName)) {
         throw new Error("app names use lowercase letters, numbers, and hyphens (3 to 63 characters)");
       }
-      const donor = (await listInfraProjects()).find((p) => p.flyOrgSlug === orgSlug && p.hasFlyWriteToken);
-      const token = donor ? (await getProjectInfraCreds(donor.projectId))?.flyWriteToken : null;
-      if (!token) throw new Error(`no project has a Fly write token for ${orgSlug}`);
+      const token = await getFlyWriteTokenForOrg(orgSlug);
+      if (!token) throw new Error(`no Fly token for ${orgSlug}`);
       await fly.createApp(token, orgSlug, appName);
-      const data = await inheritFlyTokens(projectId, { flyOrgSlug: orgSlug });
       await prisma.project.update({
         where: { id: projectId },
-        data: { ...data, flyAppNames: { push: appName } },
+        data: { flyOrgSlug: orgSlug, flyAppNames: { push: appName } },
       });
       await audit("infra.fly.app.create", appName, { orgSlug });
     } catch (err) {

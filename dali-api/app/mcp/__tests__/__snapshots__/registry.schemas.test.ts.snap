@@ -7669,7 +7669,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "list_infrastructure",
-  "description": "Read-only view of the Fly.io + Neon fleet for all projects. Returns per-project app/machine counts, Neon project/endpoint states, and the Neon plan with estimated month-to-date and last-month dollars (from published rates; the invoice is authoritative). Requires the infra-dashboard feature flag and Core access.",
+  "description": "Read-only view of the Fly.io + Neon fleet for all projects. Returns per-project app/machine counts, Neon project/endpoint states, a Vaultwarden group summary (members, not staffed, awaiting confirm, without 2FA), and the Neon plan with estimated month-to-date and last-month dollars (from published rates; the invoice is authoritative). Requires the infra-dashboard feature flag and Core access.",
   "inputSchema": {
     "type": "object",
     "properties": {},
@@ -7839,6 +7839,25 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
     "additionalProperties": false
   },
   "requiredScope": "mcp:admin"
+}
+{
+  "name": "get_project_infrastructure",
+  "description": "One project's cloud infrastructure, as the project's Infrastructure page shows it: overall status, apps and databases grouped by environment (production, staging, dev and previews), estimated Fly and Neon cost this month and last, and requests and server errors for the last 30 days. Core also gets who on the roster is missing from Neon, Fly and Vaultwarden; a member gets their own access. Requires the infra-dashboard feature flag.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "projectId": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Project.id, as returned by \`list_projects\`."
+      }
+    },
+    "required": [
+      "projectId"
+    ],
+    "additionalProperties": false
+  },
+  "requiredScope": "mcp:read"
 }
 {
   "name": "list_board_tasks",

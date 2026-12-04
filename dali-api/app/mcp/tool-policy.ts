@@ -49,6 +49,7 @@ export const TOOL_AUDIENCE: Record<string, McpAudience> = {
     "list_email_senders",
     "list_email_templates",
     "list_feature_flags",
+    "list_infrastructure",
     "list_jobs",
     "list_outbound_messages",
     "list_partner_activity",

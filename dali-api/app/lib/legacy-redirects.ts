@@ -22,7 +22,6 @@ const adminMoves: Array<[string, string]> = [
   ["ai-usage", "/admin/insights/ai-usage"],
   ["activity", "/admin/insights/audit-log"],
   ["jobs", "/admin/platform/jobs"],
-  ["infrastructure", "/admin/platform/infrastructure"],
   ["feature-flags", "/admin/platform/flags"],
   ["activities", "/admin/onboarding"],
 ];
@@ -36,6 +35,7 @@ const hiringHome = (view: string) => (search: URLSearchParams) => {
 export const LEGACY_REDIRECTS: LegacyRedirect[] = [
   ...adminMoves.map(([from, to]): LegacyRedirect => ({ path: `admin/${from}`, to, status: 301, query: "keep" })),
   { path: "admin/activities/:id", to: ({ params }) => `/admin/onboarding/${seg(params.id)}`, status: 301, query: "keep" },
+  { path: "admin/platform/infrastructure", to: "/admin/infrastructure", status: 301, query: "keep" },
   { path: "core/rooms", to: "/admin/rooms", status: 301, query: "keep" },
 
   { path: "hiring/emails", to: "/core/communications/email", status: 302, query: "drop" },

@@ -6,7 +6,7 @@ import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { parseJson } from "~/lib/validate";
 import { logAuditEvent } from "~/lib/audit";
 import { prisma } from "~/lib/db.server";
-import { getProjectInfraCreds } from "~/lib/infra/project-infra.server";
+import { getProjectInfraCreds, type InfraProjectCreds } from "~/lib/infra/project-infra.server";
 import {
   assertFlyAppMutable,
   assertNeonProjectMutable,
@@ -14,6 +14,12 @@ import {
 } from "~/lib/infra/guard.server";
 import * as fly from "~/lib/infra/fly.server";
 import * as neon from "~/lib/infra/neon.server";
+import * as vw from "~/lib/infra/vaultwarden.server";
+import { removeFromProjectVault, syncProjectVault } from "~/lib/infra/vault-sync.server";
+import { isOrgManager } from "~/lib/infra/vault-scope";
+import { logError } from "~/lib/log.server";
+import { plainInfraError } from "~/lib/infra/infra-errors";
+import { refreshVaultSnapshot } from "~/jobs/infra-snapshot.server";
 
 const Body = z.discriminatedUnion("intent", [
   z.object({
@@ -71,6 +77,12 @@ const Body = z.discriminatedUnion("intent", [
       .refine((q) => Object.keys(q).length > 0, { message: "No quota fields" }),
   }),
   z.object({
+    intent: z.literal("neon.quota.raise"),
+    projectId: z.string(),
+    neonProjectId: z.string(),
+    computeHours: z.number().int().min(1).max(100000),
+  }),
+  z.object({
     intent: z.literal("neon.project.create"),
     projectId: z.string(),
     name: z.string().min(1).max(128),
@@ -87,13 +99,24 @@ const Body = z.discriminatedUnion("intent", [
     branchId: z.string(),
   }),
   z.object({
-    intent: z.literal("reap"),
+    intent: z.literal("vault.sync"),
     projectId: z.string(),
-    kind: z.enum(["fly-app", "neon-branch", "neon-endpoint"]),
-    app: z.string().optional(),
-    neonProjectId: z.string().optional(),
-    branchId: z.string().optional(),
-    endpointId: z.string().optional(),
+  }),
+  z.object({
+    intent: z.literal("vault.remove"),
+    projectId: z.string(),
+    emails: z.array(z.string().email()).min(1).max(200),
+  }),
+  z.object({
+    intent: z.literal("vault.member"),
+    projectId: z.string(),
+    memberId: z.string(),
+    action: z.enum(["revoke", "restore", "reinvite"]),
+  }),
+  z.object({
+    intent: z.literal("vault.collections"),
+    projectId: z.string(),
+    collectionIds: z.array(z.string()).max(200),
   }),
 ]);
 
@@ -105,7 +128,6 @@ const ADMIN_INTENTS = new Set<Parsed["intent"]>([
   "neon.project.create",
   "neon.project.delete",
   "neon.branch.delete",
-  "reap",
 ]);
 
 export async function action({ request }: Route.ActionArgs) {
@@ -142,7 +164,7 @@ export async function action({ request }: Route.ActionArgs) {
     const target = resourceTarget(parsed);
     if (target.flyApp) {
       assertFlyAppMutable(target.flyApp);
-      if (!creds.flyAppNames.includes(target.flyApp)) return notLinked(target.flyApp);
+      if (!(await isProjectFlyApp(creds, target.flyApp))) return notLinked(target.flyApp);
     }
     if (target.neonProjectId) {
       assertNeonProjectMutable(target.neonProjectId);
@@ -241,6 +263,20 @@ export async function action({ request }: Route.ActionArgs) {
         });
         return Response.json({ ok: true });
       }
+      case "neon.quota.raise": {
+        const seconds = parsed.computeHours * 3600;
+        const current = await neon.getProjectQuota(parsed.neonProjectId);
+        if (current.computeTimeSeconds && seconds <= current.computeTimeSeconds) {
+          return badReq("The new limit has to be higher than the current one.");
+        }
+        await neon.setProjectQuota(parsed.neonProjectId, { compute_time_seconds: seconds });
+        await audit(auth.user.sub, "infra.neon.quota", parsed.neonProjectId, request, {
+          projectId: parsed.projectId,
+          raised: true,
+          compute_time_seconds: seconds,
+        });
+        return Response.json({ ok: true });
+      }
       case "neon.project.create": {
         if (!creds.neonOrgId) return badReq("No Neon org id configured for this project");
         const { projectId, operations } = await neon.createProject(creds.neonOrgId, parsed.name);
@@ -275,28 +311,48 @@ export async function action({ request }: Route.ActionArgs) {
         });
         return Response.json({ ok: true });
       }
-      case "reap": {
-        if (parsed.kind === "fly-app") {
-          const tok = needFlyWrite();
-          if (tok instanceof Response) return tok;
-          if (!parsed.app) return badReq("app required");
-          await fly.destroyApp(tok, parsed.app);
-        } else if (parsed.kind === "neon-branch") {
-          if (!parsed.neonProjectId || !parsed.branchId)
-            return badReq("neonProjectId + branchId required");
-          const ops = await neon.deleteBranch(parsed.neonProjectId, parsed.branchId);
-          await neon.pollOperations(parsed.neonProjectId, ops);
+      case "vault.sync": {
+        const result = await syncProjectVault(parsed.projectId);
+        await audit(auth.user.sub, "infra.vault.sync", creds.vaultwardenGroupId, request, {
+          projectId: parsed.projectId,
+          ...result,
+        });
+        return Response.json({ ok: true, ...result });
+      }
+      case "vault.remove": {
+        const result = await removeFromProjectVault(parsed.projectId, parsed.emails);
+        await audit(auth.user.sub, "infra.vault.remove", creds.vaultwardenGroupId, request, {
+          projectId: parsed.projectId,
+          removedEmails: parsed.emails,
+          ...result,
+        });
+        return Response.json({ ok: true, ...result });
+      }
+      case "vault.member":
+      case "vault.collections": {
+        const inv = await vw.getVaultInventory();
+        const group = inv.groups.find((g) => g.id === creds.vaultwardenGroupId);
+        if (!group) return badReq("No Vaultwarden group is linked to this project.");
+        if (parsed.intent === "vault.member") {
+          if (!group.memberIds.includes(parsed.memberId)) return badReq("That person isn't in this project's group.");
+          const member = inv.members.find((m) => m.id === parsed.memberId);
+          if (!member || isOrgManager(member)) return badReq("Owners and admins are managed in Vaultwarden.");
+          await vw.memberAction(parsed.memberId, parsed.action);
+          await audit(auth.user.sub, "infra.vault.member", parsed.memberId, request, {
+            projectId: parsed.projectId,
+            action: parsed.action,
+          });
         } else {
-          if (!parsed.neonProjectId || !parsed.endpointId)
-            return badReq("neonProjectId + endpointId required");
-          await neon.endpointAction(parsed.neonProjectId, parsed.endpointId, "suspend");
+          const known = new Set(inv.collections.map((c) => c.id));
+          if (parsed.collectionIds.some((id) => !known.has(id))) return badReq("That collection isn't in the Vaultwarden org.");
+          await vw.setGroupCollections(group.id, parsed.collectionIds);
+          await audit(auth.user.sub, "infra.vault.collections", group.id, request, {
+            projectId: parsed.projectId,
+            collectionIds: parsed.collectionIds,
+          });
         }
-        await audit(
-          auth.user.sub,
-          "infra.reap",
-          parsed.app ?? parsed.branchId ?? parsed.endpointId,
-          request,
-          { projectId: parsed.projectId, kind: parsed.kind },
+        await refreshVaultSnapshot().catch((err) =>
+          logError("infra.vault.refresh", err, { projectId: parsed.projectId }),
         );
         return Response.json({ ok: true });
       }
@@ -305,8 +361,8 @@ export async function action({ request }: Route.ActionArgs) {
     if (err instanceof ProtectedResourceError) {
       return Response.json({ error: err.message }, { status: 403 });
     }
-    const message = err instanceof Error ? err.message : String(err);
-    return Response.json({ error: message }, { status: 502 });
+    logError("infra.action", err, { intent: parsed.intent, projectId: parsed.projectId });
+    return Response.json({ error: plainInfraError(err) }, { status: 502 });
   }
 }
 
@@ -319,14 +375,20 @@ function resourceTarget(p: Parsed): { flyApp?: string; neonProjectId?: string } 
     case "neon.endpoint":
     case "neon.autoscale":
     case "neon.quota":
+    case "neon.quota.raise":
     case "neon.project.delete":
     case "neon.branch.delete":
       return { neonProjectId: p.neonProjectId };
-    case "reap":
-      return { flyApp: p.app, neonProjectId: p.neonProjectId };
     default:
       return {};
   }
+}
+
+async function isProjectFlyApp(creds: InfraProjectCreds, app: string): Promise<boolean> {
+  if (!creds.flyWholeOrg) return creds.flyAppNames.includes(app);
+  if (!creds.flyOrgSlug || !creds.flyReadToken) return false;
+  const apps = await fly.listApps(creds.flyReadToken, creds.flyOrgSlug);
+  return apps.some((a) => a.name === app);
 }
 
 function notLinked(resource: string): Response {

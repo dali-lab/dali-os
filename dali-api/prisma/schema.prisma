@@ -4262,8 +4262,11 @@ model Project {
   flyAppNames      String[] @default([])
   neonOrgId        String? // Neon org id (org-<name>-<digits>), passed as ?org_id=
   neonProjectIds   String[] @default([])
+  // The project's group in the lab's Vaultwarden org (one shared org, env).
+  vaultwardenGroupId String?
   flyReadTokenEnc  String? // read-only Fly token (drives the sweep), encrypted
   flyWriteTokenEnc String? // write Fly token (gates console actions), encrypted
+  flyWholeOrg      Boolean @default(false) // every app in flyOrgSlug belongs here; flyAppNames is ignored
   infraEnabled     Boolean @default(true) // off keeps config but skips the sweep
 
   // Private projects are excluded from every `projects:*` form reference
@@ -6639,6 +6642,37 @@ enum ActivityScoring {
 // an env secret (INFRA_NEON_API_KEY). The tables below cache swept inventory /
 // usage and hold members' change requests, keyed by Project id (plain string,
 // AuditLog-style — no FK, so a project delete won't cascade; the sweep prunes).
+
+// One Fly org token per org slug, AES-256-GCM encrypted like the project
+// tokens. Preferred over a project's own tokens for every project in the org.
+model InfraFlyOrgToken {
+  orgSlug     String   @id
+  tokenEnc    String
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+// One infrastructure setup attempt for a project. Steps and the resources the
+// run created live in JSON so "Remove what setup created" can list them by name.
+// Never holds tokens or connection strings.
+model InfraSetupRun {
+  id              String    @id @default(cuid())
+  projectId       String
+  startedById     String?
+  status          String // "running" | "failed" | "cancelled" | "finished"
+  cancelRequested Boolean   @default(false)
+  options         Json
+  steps           Json
+  resources       Json      @default("[]")
+  leaseUntil      DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  finishedAt      DateTime?
+
+  @@index([projectId, createdAt])
+  @@index([status, updatedAt])
+}
 
 // One row per (project, provider) sweep — the latest wins for the current-state
 // render; older rows are a raw audit trail. Payload is the normalized inventory
