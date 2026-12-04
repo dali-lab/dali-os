@@ -1,14 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
-import { data, Link, redirect, useFetcher, useNavigate, useRevalidator } from "react-router";
+import { data, Link, redirect, useFetcher, useNavigate, useRevalidator, useSearchParams } from "react-router";
 import { Check, Eye, MonitorPlay, Plus, Unlink2 } from "lucide-react";
 import { z } from "zod";
 import type { Route } from "./+types/journeys.$domain.$journeyId.edit";
 import { buttonClasses } from "~/components/ui/Button";
+import { Segmented } from "~/components/ui/Segmented";
 import { useDialog } from "~/components/ui/dialog";
 import { cn } from "~/lib/cn";
 import { parseJson } from "~/lib/validate";
 import { NoEditAccess } from "~/journeys/components/NoEditAccess";
 import { EditorGraph, parseEdgeId } from "~/journeys/components/graph/EditorGraph";
+import { EditorModuleList } from "~/journeys/components/editor/EditorModuleList";
 import { JourneyOverviewPanel } from "~/journeys/components/editor/JourneyOverviewPanel";
 import { ModuleEditorPanel } from "~/journeys/components/editor/ModuleEditorPanel";
 import { useDraftAutosave, type SaveState } from "~/journeys/components/editor/useDraftAutosave";
@@ -122,7 +124,6 @@ export default function JourneyEditorRoute({ loaderData }: Route.ComponentProps)
       published={editor.published}
       version={editor.version}
       isOwner={editor.role === "owner"}
-      roleLabel={editor.role === "owner" ? "Owner" : "Can edit"}
     />
   );
 }
@@ -181,13 +182,28 @@ function SaveStatus({ state, isLive, hasChanges, justPublished }: { state: SaveS
   else if (state === "error") content = <>{dot("bg-destructive")}Not saved</>;
   else if (state === "saving" || state === "unsaved") content = <>{dot("bg-os-muted")}Saving</>;
   else if (justPublished) content = <><Check className="h-4 w-4 text-os-green" aria-hidden />Published</>;
-  else if (!isLive) content = <>{dot("bg-os-amber")}Draft, not published yet</>;
+  else if (!isLive) content = <>{dot("bg-os-amber")}Draft</>;
   else if (hasChanges) content = <>{dot("bg-os-amber")}Unpublished changes</>;
   else content = <>{dot("bg-os-green")}Up to date with live</>;
   return (
-    <p className="flex items-center gap-2 text-sm text-os-grey" aria-live="polite">
+    <p className="flex shrink-0 items-center gap-2 whitespace-nowrap text-sm text-os-grey" aria-live="polite">
       {content}
     </p>
+  );
+}
+
+function LayoutSwitch({ layout, onChange }: { layout: "map" | "list"; onChange: (next: "map" | "list") => void }) {
+  return (
+    <Segmented
+      ariaLabel="Module layout"
+      size="sm"
+      value={layout}
+      onChange={onChange}
+      options={[
+        { value: "map", label: "Map" },
+        { value: "list", label: "List" },
+      ]}
+    />
   );
 }
 
@@ -197,7 +213,6 @@ function JourneyEditor({
   published,
   version,
   isOwner,
-  roleLabel,
   onDiscarded,
 }: {
   domain: { slug: string; name: string };
@@ -205,7 +220,6 @@ function JourneyEditor({
   published: Journey | null;
   version: string;
   isOwner: boolean;
-  roleLabel: string;
   onDiscarded: () => void;
 }) {
   const dialog = useDialog();
@@ -216,6 +230,18 @@ function JourneyEditor({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
   const [justPublished, setJustPublished] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const layout: "map" | "list" = params.get("layout") === "list" ? "list" : "map";
+  const setLayout = (next: "map" | "list") =>
+    setParams(
+      (prev) => {
+        const p = new URLSearchParams(prev);
+        if (next === "list") p.set("layout", "list");
+        else p.delete("layout");
+        return p;
+      },
+      { replace: true },
+    );
 
   useEffect(() => {
     if (!publishCount) return;
@@ -281,14 +307,13 @@ function JourneyEditor({
       <header className="flex shrink-0 flex-wrap items-end justify-between gap-x-6 gap-y-4">
         <div className="min-w-0">
           <BackLink to={domainPath(domain.slug)}>{`${domain.name} journeys`}</BackLink>
-          <h1 className="mt-2 flex min-w-0 items-baseline gap-2 font-heading text-2xl font-semibold">
-            <span className="truncate">{journeyTitle(draft)}</span>
-            <span className="shrink-0 text-sm font-normal text-os-muted">Editing · {roleLabel}</span>
-          </h1>
+          <div className="mt-2 flex min-w-0 items-center gap-3">
+            <h1 className="min-w-0 truncate font-heading text-2xl font-semibold">{journeyTitle(draft)}</h1>
+            <SaveStatus state={state} isLive={isLive} hasChanges={hasChanges} justPublished={justPublished} />
+          </div>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <AccessButton journeyId={draft.id} variant="button" />
-          <SaveStatus state={state} isLive={isLive} hasChanges={hasChanges} justPublished={justPublished} />
           {state === "conflict" && (
             <button type="button" onClick={() => revalidate()} className={buttonClasses("secondary", "md")}>
               Reload
@@ -300,8 +325,8 @@ function JourneyEditor({
             </button>
           )}
           {hasChanges && (isLive || isOwner) && (
-            <button type="button" onClick={handleDiscard} className={buttonClasses("ghost", "md")}>
-              {isLive ? "Discard" : "Discard journey"}
+            <button type="button" onClick={handleDiscard} className={buttonClasses("secondary", "md")}>
+              Discard
             </button>
           )}
           <button
@@ -333,33 +358,61 @@ function JourneyEditor({
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col gap-4">
-        <div className="relative h-[300px] shrink-0 overflow-hidden rounded-os-card bg-os-well">
-          <EditorGraph
-            journey={draft}
-            selectedId={selectedId}
-            selectedEdgeId={selectedEdgeId}
-            issueCounts={issueCounts}
-            onSelectModule={setSelectedId}
-            onSelectEdge={setSelectedEdgeId}
-            onMove={(id, position) => edit((j) => updateModule(j, id, (m) => ({ ...m, position })))}
-            onConnect={(prereqId, moduleId) => edit((j) => addDependency(j, moduleId, prereqId))}
-            onRemoveDependency={(moduleId, prereqId) => {
-              edit((j) => removeDependency(j, moduleId, prereqId));
-              setSelectedEdgeId(null);
-            }}
-          />
-          <div className="absolute left-4 top-4 flex flex-wrap items-center gap-2" data-graph-controls>
-            <button type="button" onClick={handleAddModule} className={buttonClasses("secondary", "sm")}>
-              <Plus className="h-3.5 w-3.5" aria-hidden />
-              {selected ? "Add module after this" : "Add module"}
-            </button>
-            {selectedEdgeId && (
-              <button type="button" onClick={handleRemoveSelectedEdge} className={buttonClasses("secondary", "sm", "text-destructive")}>
-                <Unlink2 className="h-3.5 w-3.5" aria-hidden />
-                Remove dependency
-              </button>
-            )}
-          </div>
+        <div className={cn("relative h-[300px] shrink-0 overflow-hidden rounded-os-card bg-os-well", layout === "list" && "flex flex-col")}>
+          {layout === "list" ? (
+            <>
+              <div className="flex shrink-0 items-center justify-between gap-2 px-4 pt-4">
+                <button type="button" onClick={handleAddModule} className={buttonClasses("secondary", "sm")}>
+                  <Plus className="h-3.5 w-3.5" aria-hidden />
+                  {selected ? "Add module after this" : "Add module"}
+                </button>
+                <LayoutSwitch layout={layout} onChange={setLayout} />
+              </div>
+              <div className="min-h-0 flex-1 overflow-y-auto p-4 pt-3">
+                <EditorModuleList
+                  journey={draft}
+                  selectedId={selectedId}
+                  issueCounts={issueCounts}
+                  onSelect={(id) => {
+                    setSelectedEdgeId(null);
+                    setSelectedId(id);
+                  }}
+                />
+              </div>
+            </>
+          ) : (
+            <>
+              <EditorGraph
+                journey={draft}
+                selectedId={selectedId}
+                selectedEdgeId={selectedEdgeId}
+                issueCounts={issueCounts}
+                onSelectModule={setSelectedId}
+                onSelectEdge={setSelectedEdgeId}
+                onMove={(id, position) => edit((j) => updateModule(j, id, (m) => ({ ...m, position })))}
+                onConnect={(prereqId, moduleId) => edit((j) => addDependency(j, moduleId, prereqId))}
+                onRemoveDependency={(moduleId, prereqId) => {
+                  edit((j) => removeDependency(j, moduleId, prereqId));
+                  setSelectedEdgeId(null);
+                }}
+              />
+              <div className="absolute left-4 top-4 flex flex-wrap items-center gap-2" data-graph-controls>
+                <button type="button" onClick={handleAddModule} className={buttonClasses("secondary", "sm")}>
+                  <Plus className="h-3.5 w-3.5" aria-hidden />
+                  {selected ? "Add module after this" : "Add module"}
+                </button>
+                {selectedEdgeId && (
+                  <button type="button" onClick={handleRemoveSelectedEdge} className={buttonClasses("secondary", "sm", "text-destructive")}>
+                    <Unlink2 className="h-3.5 w-3.5" aria-hidden />
+                    Remove dependency
+                  </button>
+                )}
+              </div>
+              <div className="absolute right-4 top-4" data-graph-controls>
+                <LayoutSwitch layout={layout} onChange={setLayout} />
+              </div>
+            </>
+          )}
         </div>
 
         <aside

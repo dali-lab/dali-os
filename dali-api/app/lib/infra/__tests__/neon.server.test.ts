@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { flattenConsumption, getConsumption, getNeonInventory, setProjectQuota } from "../neon.server";
+import { flattenConsumption, getConsumption, getNeonInventory, NeonOperationError, pollOperations, setProjectQuota } from "../neon.server";
 
 const fetchMock = vi.fn();
 
@@ -184,5 +184,35 @@ describe("setProjectQuota", () => {
     fetchMock.mockResolvedValueOnce(new Response("", { status: 500 }));
     await expect(setProjectQuota("np-a", { compute_time_seconds: 1 })).rejects.toThrow("500");
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("pollOperations", () => {
+  const op = (status: string, extra: Record<string, string> = {}) => json({ operation: { id: "op1", status, ...extra } });
+
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it("resolves once every operation finishes", async () => {
+    fetchMock.mockResolvedValueOnce(op("running")).mockResolvedValueOnce(op("finished"));
+    const done = pollOperations("np-a", [{ id: "op1" }]);
+    await vi.advanceTimersByTimeAsync(2000);
+    await expect(done).resolves.toBeUndefined();
+    expect(urls()[0].pathname).toBe("/api/v2/projects/np-a/operations/op1");
+  });
+
+  it("throws when an operation fails, naming the action and Neon's error", async () => {
+    fetchMock.mockResolvedValueOnce(op("failed", { action: "delete_timeline", error: "branch is protected" }));
+    const done = pollOperations("np-a", [{ id: "op1" }]);
+    const assertion = expect(done).rejects.toThrow(new NeonOperationError("Neon couldn't finish delete_timeline: branch is protected"));
+    await vi.advanceTimersByTimeAsync(1000);
+    await assertion;
+  });
+
+  it("returns at the deadline when an operation is still running", async () => {
+    fetchMock.mockResolvedValue(op("running"));
+    const done = pollOperations("np-a", [{ id: "op1" }], 3000);
+    await vi.advanceTimersByTimeAsync(4000);
+    await expect(done).resolves.toBeUndefined();
   });
 });

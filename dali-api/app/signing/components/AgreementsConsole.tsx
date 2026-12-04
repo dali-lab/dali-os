@@ -30,6 +30,7 @@ import { useConfirmSubmit } from "~/components/ui/dialog";
 import { formatDateTime } from "~/lib/display";
 import { Tooltip, InfoTip } from "~/components/ui/floating";
 import { recipientSummary } from "~/signing/lib/recipient-summary";
+import { NeedsCoreList } from "~/components/NeedsCoreList";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 
 // Derived from the loader so no server module crosses into the client bundle.
@@ -81,6 +82,19 @@ export function AgreementsConsole() {
 
   return (
     <div className="space-y-8">
+      {data.needsCore && data.needsCore.items.length > 0 && (
+        <NeedsCoreList
+          count={data.needsCore.count}
+          emptyNote=""
+          items={data.needsCore.items.map((i) => ({
+            key: `${i.kind}:${i.documentId}:${i.term.id}`,
+            text: i.text,
+            href: `/core/agreements/${i.documentId}`,
+            action: i.kind === "not-set-up" ? "Set up" : "See who",
+            icon: "other" as const,
+          }))}
+        />
+      )}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className={chrome.pageTitle}>Agreements</h1>

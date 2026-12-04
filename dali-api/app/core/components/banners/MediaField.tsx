@@ -8,6 +8,7 @@ import { uploadFileToS3 } from "~/lib/upload-client";
 import { rawUploadUrl } from "~/components/doc/upload";
 import { cn } from "~/lib/cn";
 import { BANNER_UPLOAD_PREFIX } from "~/core/lib/banners";
+import { TextInput } from "~/components/ui/TextInput";
 
 const CROP_OUTPUT_SHORT_SIDE = 1080;
 
@@ -68,8 +69,8 @@ export function MediaField({
     <div className={os.fieldLabel}>
       {label}
       <div className="flex items-center gap-2">
-        <input
-          className="min-w-0 flex-1"
+        <TextInput
+          className="flex-1"
           value={isUpload ? "Uploaded file" : (value ?? "")}
           readOnly={isUpload}
           onChange={(e) => onChange(e.target.value || null)}

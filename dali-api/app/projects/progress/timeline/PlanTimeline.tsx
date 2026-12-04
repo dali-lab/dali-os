@@ -293,9 +293,11 @@ export function PlanTimeline(props: PlanTimelineProps) {
           {todayFrac !== null && (
             <span
               data-today
-              className="absolute inset-y-0 w-px bg-os-accent"
+              className="pointer-events-none absolute inset-y-0 z-10 w-[2px] -translate-x-1/2 bg-[var(--area,var(--color-os-accent))]"
               style={{ left: `${todayFrac * 100}%` }}
-            />
+            >
+              <span className="absolute left-1/2 top-0 h-2 w-2 -translate-x-1/2 rounded-full bg-[var(--area,var(--color-os-accent))]" />
+            </span>
           )}
         </div>
       </div>

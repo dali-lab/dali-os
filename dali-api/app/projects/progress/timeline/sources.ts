@@ -1,7 +1,7 @@
 import { termCodeLabel } from "~/lib/display";
 import { DAY_MS, utcDayMs } from "~/lib/lab-weeks.shared";
 import { termLabWeeks } from "~/projects/lib/timeline-days";
-import type { TimelineEpic } from "~/projects/components/EpicsTimeline";
+import type { TimelineEpic } from "~/projects/lib/timeline-types";
 import type { TaskStatus } from "~/projects/lib/task-board";
 import { formatDay } from "../sprints";
 import type { LabMilestone, ProgressRollup } from "../types";
@@ -91,6 +91,31 @@ export function pickTerm(terms: readonly TermInput[], todayMs: number, requested
   if (live) return live;
   const upcoming = sorted.find((t) => utcDayMs(Date.parse(t.startsAt)) > today);
   return upcoming ?? sorted[sorted.length - 1]!;
+}
+
+type EpicSpanInput = {
+  startsAt: string | null;
+  endsAt: string | null;
+  stories: readonly { startsAt: string; endsAt: string }[];
+};
+
+/**
+ * The epics whose span touches the term. An epic without dates falls back to
+ * the min/max of its stories; one with no dates anywhere stays visible, since
+ * "unscheduled" belongs to every term until someone places it.
+ */
+export function epicsInTerm<E extends EpicSpanInput>(epics: readonly E[], term: TermInput | null): E[] {
+  if (!term) return [...epics];
+  const termStart = Date.parse(term.startsAt);
+  const termEnd = Date.parse(term.endsAt);
+  return epics.filter((e) => {
+    const starts = [e.startsAt, ...e.stories.map((s) => s.startsAt)].filter((d): d is string => !!d).map(Date.parse);
+    const ends = [e.endsAt, ...e.stories.map((s) => s.endsAt)].filter((d): d is string => !!d).map(Date.parse);
+    if (starts.length === 0 && ends.length === 0) return true;
+    const start = Math.min(...(starts.length ? starts : ends));
+    const end = Math.max(...(ends.length ? ends : starts));
+    return end >= termStart && start <= termEnd;
+  });
 }
 
 export type TimelineMilestone = {
@@ -187,16 +212,6 @@ export type TimelineRow = {
   hover: HoverModel;
 };
 
-const EPIC_TO_TASK: Record<TimelineEpic["status"], TaskStatus> = {
-  Backlog: "Backlog",
-  Open: "Todo",
-  InProgress: "InProgress",
-  Done: "Done",
-  Cancelled: "Cancelled",
-};
-
-const STORY_TO_TASK = { Todo: "Todo", InProgress: "InProgress", Done: "Done" } as const;
-
 export type RowTask = {
   id: string;
   title: string;
@@ -250,15 +265,15 @@ export function buildEpicRows(input: EpicRowsInput): TimelineRow[] {
   }
 
   return input.epics
-    .filter((e) => e.status !== "Cancelled")
+    .filter((e) => rollups.epics[e.id]?.effective !== "Cancelled")
     .map((e): TimelineRow => {
-      const status = rollups.epics[e.id]?.effective ?? EPIC_TO_TASK[e.status];
+      const status = rollups.epics[e.id]?.effective ?? "Backlog";
       const epicStart = e.startsAt ? Date.parse(e.startsAt) : null;
       const epicEnd = e.endsAt ? Date.parse(e.endsAt) : null;
       const epicCount = counts.epics[e.id] ?? { done: 0, total: 0 };
 
       const children = e.stories.map((s): TimelineRow => {
-        const sStatus = rollups.stories[s.id]?.effective ?? STORY_TO_TASK[s.status];
+        const sStatus = rollups.stories[s.id]?.effective ?? "Backlog";
         const sStart = Date.parse(s.startsAt);
         const sEnd = Date.parse(s.endsAt);
         const sCount = counts.stories[s.id] ?? { done: 0, total: 0 };

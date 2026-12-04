@@ -9,6 +9,7 @@ import { cn } from "~/lib/cn";
 import { FormField } from "~/components/ui/FormField";
 import { QuestionListItem } from "./QuestionListItem";
 import { QuestionEditor } from "./QuestionEditor";
+import { TextInput } from "~/components/ui/TextInput";
 
 const SETTINGS = "settings";
 
@@ -114,7 +115,7 @@ export function QuizEditorWorkspace({ quiz, onChange }: { quiz: Quiz; onChange: 
               <label className={fieldLabel}>
                 <span>Passing score</span>
                 <span className="flex items-center gap-2">
-                  <input
+                  <TextInput
                     type="number"
                     min={0}
                     max={100}

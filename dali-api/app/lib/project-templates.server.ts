@@ -8,10 +8,8 @@
 
 import { prisma } from "~/lib/db.server";
 import type {
-  EpicStatus,
   TaskStatus,
   Priority,
-  UserStoryStatus,
   StoryPriority,
   ProjectStatus,
 } from "~/generated/prisma/enums";
@@ -31,7 +29,6 @@ export interface BlueprintStory {
   ref?: string;
   title: string;
   notes: string | null;
-  status: UserStoryStatus;
   successMetric: string | null;
   acceptanceCriteria: string | null;
   category: string | null;
@@ -42,7 +39,6 @@ export interface BlueprintEpic {
   ref: string;
   title: string;
   description: string | null;
-  status: EpicStatus;
   stories: BlueprintStory[];
 }
 
@@ -99,12 +95,10 @@ export async function captureProjectBlueprint(projectId: string): Promise<Projec
       ref: epicRefById.get(e.id)!,
       title: e.title,
       description: e.description,
-      status: e.status,
       stories: e.stories.map((s) => ({
         ref: storyRefById.get(s.id),
         title: s.title,
         notes: s.notes,
-        status: s.status,
         successMetric: s.successMetric,
         acceptanceCriteria: s.acceptanceCriteria,
         category: s.category,
@@ -200,7 +194,6 @@ export async function instantiateProjectTemplate(input: {
           projectId: project.id,
           title: e.title,
           description: e.description,
-          status: e.status,
           position: i,
         },
         select: { id: true },
@@ -212,7 +205,6 @@ export async function instantiateProjectTemplate(input: {
             epicId: epic.id,
             title: s.title,
             notes: s.notes,
-            status: "Todo",
             position: si,
             successMetric: s.successMetric,
             acceptanceCriteria: s.acceptanceCriteria,

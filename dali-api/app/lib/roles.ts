@@ -330,18 +330,18 @@ export async function resolveRoleRef(
   }
 }
 
+export type RoleTerm = { code: string; sortKey: number };
+
 /**
- * Display label for a specific assignment row, regardless of term — used for
- * historical data (e.g. exporting past TimeEntry rows) where the referenced
- * role may no longer be in `getUserRoleInstances`' current-term list. Callers
- * are expected to have already scoped the row to the owning user (e.g. via a
- * `where: { userId }` on the TimeEntry query); this does not re-check
- * ownership. Returns null if the row no longer exists.
+ * Display label and term for a specific assignment row, regardless of term.
+ * Callers must already have scoped the row to its owner; this does not
+ * re-check ownership. Returns null if the row no longer exists.
  */
-export async function getRoleLabel(
+export async function describeRole(
   assignmentType: AssignmentType,
   roleRefId: string,
-): Promise<string | null> {
+): Promise<{ label: string; term: RoleTerm | null } | null> {
+  const term = { select: { code: true, sortKey: true } } as const;
   switch (assignmentType) {
     case "Project": {
       const row = await prisma.projectAssignment.findUnique({
@@ -350,37 +350,42 @@ export async function getRoleLabel(
           level: true,
           project: { select: { name: true } },
           domain: { select: { displayName: true } },
+          term,
         },
       });
-      return row ? projectRoleLabel(row.project.name, row.domain.displayName, row.level) : null;
+      return row
+        ? { label: projectRoleLabel(row.project.name, row.domain.displayName, row.level), term: row.term }
+        : null;
     }
     case "Core": {
       const row = await prisma.coreAssignment.findUnique({
         where: { id: roleRefId },
-        select: { leadTitle: true },
+        select: { leadTitle: true, term },
       });
-      return row ? coreRoleLabel(row.leadTitle) : null;
+      return row ? { label: coreRoleLabel(row.leadTitle), term: row.term } : null;
     }
     case "Instructor": {
       const row = await prisma.instructorAssignment.findUnique({
         where: { id: roleRefId },
-        select: { offering: { select: { title: true, type: true } } },
+        select: { offering: { select: { title: true, type: true } }, term },
       });
-      return row ? instructorRoleLabel(row.offering.type, row.offering.title) : null;
+      return row
+        ? { label: instructorRoleLabel(row.offering.type, row.offering.title), term: row.term }
+        : null;
     }
     case "DomainLead": {
       const row = await prisma.domainLeadAssignment.findUnique({
         where: { id: roleRefId },
-        select: { domain: { select: { displayName: true } } },
+        select: { domain: { select: { displayName: true } }, term },
       });
-      return row ? `Domain Lead — ${row.domain.displayName}` : null;
+      return row ? { label: `Domain Lead — ${row.domain.displayName}`, term: row.term } : null;
     }
     case "Admin": {
       const row = await prisma.adminMembership.findUnique({
         where: { id: roleRefId },
         select: { id: true },
       });
-      return row ? "Admin" : null;
+      return row ? { label: "Admin", term: null } : null;
     }
     case "Custom": {
       // Archived hires still resolve — past entries keep their label.
@@ -388,9 +393,16 @@ export async function getRoleLabel(
         where: { id: roleRefId },
         select: { label: true },
       });
-      return row?.label ?? null;
+      return row ? { label: row.label, term: null } : null;
     }
   }
+}
+
+export async function getRoleLabel(
+  assignmentType: AssignmentType,
+  roleRefId: string,
+): Promise<string | null> {
+  return (await describeRole(assignmentType, roleRefId))?.label ?? null;
 }
 
 // ─── Individual checks (for route-level guards) ──────────────────────────────
@@ -672,6 +684,15 @@ async function computeCurrentTermUncached() {
     orderBy: { sortKey: "desc" },
   });
   if (active) return active;
+  return prisma.term.findFirst({
+    where: { startDate: { gt: now } },
+    orderBy: { sortKey: "asc" },
+  });
+}
+
+/** The first term that hasn't started yet, by sortKey. Unlike `currentTerm()`
+ *  it never rolls forward in a break, so "the term after" stays unambiguous. */
+export async function nextTerm(now = new Date()) {
   return prisma.term.findFirst({
     where: { startDate: { gt: now } },
     orderBy: { sortKey: "asc" },

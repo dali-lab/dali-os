@@ -498,7 +498,7 @@ describe("setSlotPublished", () => {
     expect(mockPrisma.form.update).not.toHaveBeenCalled();
   });
 
-  it("opens the bound form and clears its hidden schedule", async () => {
+  it("opens the bound form and keeps its saved schedule", async () => {
     vi.resetAllMocks();
     mockPrisma.staffingCycleFormBinding.findUnique.mockResolvedValue({ formId: "form-1" });
     mockPrisma.form.findUnique.mockResolvedValue({
@@ -515,7 +515,21 @@ describe("setSlotPublished", () => {
     });
     expect(mockPrisma.form.update).toHaveBeenCalledWith({
       where: { id: "form-1" },
-      data: { published: true, publicToken: "tok", opensAt: null, closesAt: null },
+      data: { published: true, publicToken: "tok" },
+    });
+  });
+
+  it("saves the window it is given", async () => {
+    vi.resetAllMocks();
+    mockPrisma.staffingCycleFormBinding.findUnique.mockResolvedValue({ formId: "form-1" });
+    mockPrisma.form.findUnique.mockResolvedValue({ publicToken: "tok", _count: { versions: 2 } });
+    const closesAt = new Date("2099-01-01T00:00:00Z");
+
+    await setSlotPublished("cyc-1", "intent-to-work", true, { closesAt });
+
+    expect(mockPrisma.form.update).toHaveBeenCalledWith({
+      where: { id: "form-1" },
+      data: { published: true, publicToken: "tok", closesAt },
     });
   });
 
@@ -531,7 +545,7 @@ describe("setSlotPublished", () => {
 
     expect(mockPrisma.form.update).toHaveBeenCalledWith({
       where: { id: "form-1" },
-      data: { published: false, opensAt: null, closesAt: null },
+      data: { published: false },
     });
   });
 

@@ -2,6 +2,8 @@ import { useState } from "react";
 import { Select } from "~/components/ui/floating";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { WORK_MODES } from "~/members/lib/work-experience";
+import { TextInput } from "~/components/ui/TextInput";
+import { TextArea } from "~/components/ui/TextArea";
 
 export type WorkExperienceFieldValues = {
   company: string;
@@ -92,9 +94,8 @@ export function WorkExperienceFields({
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <label className={fieldLabel}>
           Position
-          <input
+          <TextInput
             name="position"
-            type="text"
             required
             value={value.position}
             onChange={(e) => onChange({ position: e.target.value })}
@@ -102,9 +103,8 @@ export function WorkExperienceFields({
         </label>
         <label className={fieldLabel}>
           Company
-          <input
+          <TextInput
             name="company"
-            type="text"
             required
             value={value.company}
             onChange={(e) => onChange({ company: e.target.value })}
@@ -139,9 +139,8 @@ export function WorkExperienceFields({
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <label className={fieldLabel}>
           Location
-          <input
+          <TextInput
             name="location"
-            type="text"
             placeholder="City, country"
             value={value.location}
             onChange={(e) => onChange({ location: e.target.value })}
@@ -159,12 +158,11 @@ export function WorkExperienceFields({
       </div>
       <label className={fieldLabel}>
         Description
-        <textarea
+        <TextArea
           name="description"
           rows={4}
           value={value.description}
           onChange={(e) => onChange({ description: e.target.value })}
-          className="resize-y"
         />
       </label>
     </>

@@ -10,7 +10,16 @@ vi.mock("~/forms/lib/form-usages.server", () => ({
   managingUsage: vi.fn().mockReturnValue(null),
 }));
 
+vi.mock("~/lib/feature-flags.server", () => ({ isFeatureSwitchedOn: vi.fn() }));
+vi.mock("~/projects/lib/term-forms.server", () => ({
+  isRosterSlot: (slot: string) => slot === "intent-to-work" || slot === "project-bids",
+  resolveFormRoster: vi.fn(),
+}));
+
 import { prisma } from "~/lib/db.server";
+import { isFeatureSwitchedOn } from "~/lib/feature-flags.server";
+import { resolveFormRoster } from "~/projects/lib/term-forms.server";
+import { formUsages } from "~/forms/lib/form-usages.server";
 import { logAuditEvent } from "~/lib/audit";
 import { resolveGroupMembers } from "~/lib/groups.server";
 import { notify } from "~/lib/notify.server";
@@ -310,5 +319,86 @@ describe("sendCloseReminder", () => {
   it("does not touch the manual reminder limit", async () => {
     await run();
     expect(db.form.updateMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("staffing slot forms (Term forms)", () => {
+  const staffing = { kind: "staffing", label: "27W Project Bids", slot: "project-bids", termCode: "27W" };
+
+  beforeEach(() => {
+    vi.mocked(formUsages).mockResolvedValue([staffing] as never);
+    vi.mocked(managingUsage).mockReturnValue(staffing as never);
+    vi.mocked(isFeatureSwitchedOn).mockResolvedValue(true);
+    vi.mocked(resolveFormRoster).mockResolvedValue({
+      slot: "project-bids",
+      cycleId: "c1",
+      userIds: ["ada", "bo", "cy"],
+      respondedIds: new Set(["ada"]),
+    });
+  });
+
+  it("resolves the expected roster from only a form id", async () => {
+    const tracked = await computeFormTracker("f1");
+    expect(resolveFormRoster).toHaveBeenCalledWith("f1");
+    expect(tracked!.people).toEqual([
+      { userId: "ada", sources: ["Lab members"], responded: true, dismissed: false },
+      { userId: "bo", sources: ["Lab members"], responded: false, dismissed: false },
+      { userId: "cy", sources: ["Lab members"], responded: false, dismissed: false },
+    ]);
+    expect(await loadTrackerCounts("f1")).toEqual({ expected: 3, responded: 1 });
+  });
+
+  it("stays null with the flag off, as before", async () => {
+    vi.mocked(isFeatureSwitchedOn).mockResolvedValue(false);
+    expect(await computeFormTracker("f1")).toBeNull();
+    expect(resolveFormRoster).not.toHaveBeenCalled();
+  });
+
+  it("stays null for level up and for other managed kinds", async () => {
+    const levelUp = { kind: "staffing", label: "27W Level Up", slot: "level-up" };
+    vi.mocked(formUsages).mockResolvedValue([levelUp] as never);
+    expect(await computeFormTracker("f1")).toBeNull();
+    const hiring = { kind: "hiring", label: "Cycle" };
+    vi.mocked(formUsages).mockResolvedValue([hiring] as never);
+    vi.mocked(managingUsage).mockReturnValue(hiring as never);
+    expect(await computeFormTracker("f1")).toBeNull();
+    expect(resolveFormRoster).not.toHaveBeenCalled();
+  });
+
+  it("is null when no roster can be resolved", async () => {
+    vi.mocked(resolveFormRoster).mockResolvedValue(null);
+    expect(await computeFormTracker("f1")).toBeNull();
+  });
+
+  it("sends a manual reminder to missing members through notify with the dedup key, and stamps the cooldown", async () => {
+    const out = await sendFormReminder({ formId: "f1", actorId: "core", message: "Please bid", now: NOW });
+    expect(out).toEqual({ ok: true, sent: 2 });
+    expect(notify).toHaveBeenCalledWith(
+      expect.objectContaining({
+        eventType: "form.reminder",
+        recipients: [{ userId: "bo" }, { userId: "cy" }],
+        message: expect.objectContaining({ dedupKey: `form.reminder:f1:${NOW.toISOString()}` }),
+      }),
+    );
+  });
+
+  it("enforces the 24 hour cooldown", async () => {
+    db.form.updateMany.mockResolvedValue({ count: 0 });
+    expect(await sendFormReminder({ formId: "f1", actorId: "core", message: "again", now: NOW })).toMatchObject({ status: 429 });
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it("sends the close reminder from only a form id, deduped on the close time", async () => {
+    const sent = await sendCloseReminder({ formId: "f1", message: (f) => `Closing: ${f.name}` });
+    expect(sent).toBe(2);
+    expect(notify).toHaveBeenCalledWith(
+      expect.objectContaining({
+        recipients: [{ userId: "bo" }, { userId: "cy" }],
+        message: expect.objectContaining({
+          body: "Closing: Intake",
+          dedupKey: "form.reminder:f1:close:2026-11-08T17:00:00.000Z",
+        }),
+      }),
+    );
   });
 });

@@ -15,6 +15,7 @@ import { DocEditor } from "~/components/doc";
 import { PresenceProvider } from "~/components/collab/PresenceProvider";
 import { Avatar } from "~/components/ui/Avatar";
 import { Check, ChevronRight, FileText, Paperclip, Users } from "lucide-react";
+import { TextArea } from "~/components/ui/TextArea";
 
 // The enrolled course hub, shared by the member surface and the portal
 // mirror. `basePath` decides where page/assignment links land
@@ -411,12 +412,11 @@ function DiscussionBoard({
     <div className="flex flex-col gap-4">
       <Form method="post" className="os-form rounded-os-card bg-os-card p-5">
         <input type="hidden" name="intent" value="post-discussion" />
-        <textarea
+        <TextArea
           name="body"
           required
           rows={3}
           placeholder="Ask a question or share something with the class…"
-          className="w-full"
         />
         <div className="mt-2">
           <Button type="submit" size="sm">
@@ -518,13 +518,12 @@ function ReplyForm({ parentId }: { parentId: string }) {
     <Form method="post" className="flex flex-col gap-2">
       <input type="hidden" name="intent" value="post-discussion" />
       <input type="hidden" name="parentId" value={parentId} />
-      <textarea
+      <TextArea
         name="body"
         required
         rows={2}
         autoFocus
         placeholder="Write a reply…"
-        className="w-full"
       />
       <div className="flex gap-2">
         <Button type="submit" size="sm" variant="secondary">

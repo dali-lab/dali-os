@@ -49,7 +49,6 @@ export function LabSceneView({
     setLog((prev) => [...prev, ...ms]);
   const [server, setServer] = useState<LabServerId>("lab-1");
   const [counts, setCounts] = useState<Record<string, number>>({});
-  const lastGoodServer = useRef<LabServerId>("lab-1");
   const spriteCache = useRef(new Map<string, AvatarSprites>());
   const acceptedRef = useRef(accepted);
   acceptedRef.current = accepted;
@@ -198,17 +197,17 @@ export function LabSceneView({
         });
         const data = (await res.json().catch(() => null)) as {
           ok?: boolean;
+          server?: LabServerId;
           counts?: Record<string, number>;
           players?: { id: string; name: string; avatar: AvatarConfig; x: number; y: number }[];
         } | null;
         if (cancelled || !data) return;
         if (data.counts) setCounts(data.counts);
-        if (res.status === 409) {
-          setServer(lastGoodServer.current);
+        if (!data.ok || !data.players) return;
+        if (data.server && data.server !== server) {
+          setServer(data.server);
           return;
         }
-        if (!data.ok || !data.players) return;
-        lastGoodServer.current = server;
         const players: RemotePlayerState[] = [];
         for (const p of data.players) {
           const key = JSON.stringify(p.avatar);

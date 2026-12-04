@@ -27,6 +27,7 @@ import { postPartnerApplicationIntent } from "../../lib/partner-detail-fetch";
 import { ContractPanel } from "./ContractPanel";
 import { FinancePanel } from "./FinancePanel";
 import { RAIL_CONTROL, RAIL_LINK, RailFact, RailField, RailGroup } from "./rail";
+import { TextInput } from "~/components/ui/TextInput";
 
 // Moving here skips the stage's email, unlike the Accept and Reject actions.
 const SILENT_DECISION_STAGES = new Set<PartnerStage>(["Accepted", "Rejected"]);
@@ -299,7 +300,9 @@ function NextStepField({
   return (
     <RailField label="Next step">
       <div className="flex flex-col gap-2">
-        <input
+        <TextInput
+          size="sm"
+          variant="quiet"
           type="text"
           value={nextStep}
           onChange={(e) => setNextStep(e.target.value)}
@@ -307,7 +310,6 @@ function NextStepField({
           disabled={busy}
           placeholder="What's next?"
           aria-label="Next step"
-          className={RAIL_CONTROL}
         />
         <DateField
           mode="date"
@@ -474,7 +476,10 @@ function DomainsField({
           <div key={d.id} className="flex items-center gap-2">
             <span className="min-w-0 flex-1 truncate">{d.domainName}</span>
             {canEdit ? (
-              <input
+              <TextInput
+                size="sm"
+                variant="quiet"
+                align="right"
                 type="number"
                 min={0}
                 defaultValue={d.expectedMembers}
@@ -484,7 +489,7 @@ function DomainsField({
                   if (n !== d.expectedMembers) void setExpectedMembers(d.id, n, d.expectedChallenges);
                 }}
                 aria-label={`Expected members for ${d.domainName}`}
-                className="w-14 rounded-lg bg-os-card px-2 py-1 text-right text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40"
+                className="w-14"
               />
             ) : (
               <span className="text-os-grey">{d.expectedMembers}</span>

@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Segmented } from "~/components/ui/Segmented";
-import type { TimelineEpic } from "~/projects/components/EpicsTimeline";
+import type { TimelineEpic } from "~/projects/lib/timeline-types";
 import { formatDay } from "../sprints";
 import { PlanTimeline } from "./PlanTimeline";
 import {

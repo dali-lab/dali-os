@@ -38,6 +38,7 @@ import { MultiSelect } from "~/components/ui/floating/MultiSelect";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import { cn } from "~/lib/cn";
+import { TextInput } from "~/components/ui/TextInput";
 
 export const handle = coreHandle("communications");
 
@@ -462,9 +463,6 @@ function EditModal({
     onSubmit(data);
   }
 
-  const inputClass =
-    "px-2 py-1.5 text-sm border border-border rounded-md bg-background text-foreground";
-
   return (
     <Modal
       open
@@ -478,21 +476,19 @@ function EditModal({
         onClose={onClose}
       />
       <Field label="Title">
-        <input
+        <TextInput
           type="text"
           value={title}
           maxLength={TITLE_MAX}
           onChange={(e) => setTitle(e.target.value)}
-          className={inputClass}
         />
       </Field>
       <Field label="Summary" hint="One line. Shown in the list.">
-        <input
+        <TextInput
           type="text"
           value={summary}
           maxLength={SUMMARY_MAX}
           onChange={(e) => setSummary(e.target.value)}
-          className={inputClass}
         />
       </Field>
       <div className="os-field-row">
@@ -510,12 +506,11 @@ function EditModal({
           />
         </div>
         <Field label="Pull requests" hint="Numbers separated by commas.">
-          <input
+          <TextInput
             type="text"
             value={prs}
             onChange={(e) => setPrs(e.target.value)}
-            className={inputClass}
-          />
+            />
         </Field>
       </div>
       <div className="os-field-group">

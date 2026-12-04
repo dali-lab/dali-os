@@ -10,6 +10,7 @@ import {
   type PartnerRejectReason,
 } from "../../lib/partner-application";
 import { postPartnerApplicationIntent } from "../../lib/partner-detail-fetch";
+import { TextArea } from "~/components/ui/TextArea";
 
 export function RejectForm({
   applicationId,
@@ -62,12 +63,13 @@ export function RejectForm({
       </label>
       <label className="flex flex-col gap-1 text-xs">
         <span className="font-medium text-muted-foreground">Note (shown to partner, optional)</span>
-        <textarea
+        <TextArea
+          size="sm"
+          resize="none"
           value={reason}
           onChange={(e) => setReason(e.target.value)}
           rows={2}
           placeholder="Brief, partner-facing explanation…"
-          className="resize-none rounded-md border border-border bg-background px-2 py-1.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-accent-coral/30"
         />
       </label>
       {error && <p className="text-xs text-destructive">{error}</p>}

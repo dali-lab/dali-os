@@ -48,6 +48,8 @@ import { modalCardClass } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import { Pill } from "~/components/ui/Pill";
 import { SearchInput } from "~/components/ui/SearchInput";
+import { TextArea } from "~/components/ui/TextArea";
+import { TextInput } from "~/components/ui/TextInput";
 import {
   ColumnFilters,
   useColumnFilters,
@@ -470,22 +472,16 @@ export default function ProjectsListPage() {
               </span>
               <div className="flex items-center gap-2">
                 <ProjectIconPicker iconEmoji={newIconEmoji} editing onChange={setNewIconEmoji} />
-                <input
-                  name="name"
-                  autoFocus
-                  required
-                  placeholder="Project name"
-                  className="flex-1 px-2 py-1.5 text-sm border border-border rounded-md bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-os-accent/30"
-                />
+                <TextInput size="sm" name="name" autoFocus required placeholder="Project name" className="flex-1" />
               </div>
             </label>
             <label className="flex flex-col gap-1 text-xs sm:col-span-2">
               <span className="text-muted-foreground">Description</span>
-              <textarea
+              <TextArea
+                size="sm"
                 name="description"
                 rows={2}
                 placeholder="Short blurb shown at the top of the project page."
-                className="px-2 py-1.5 text-sm border border-border rounded-md bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-os-accent/30"
               />
             </label>
             {projectTemplates.length > 0 && (

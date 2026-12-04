@@ -13,6 +13,7 @@ import { DateField } from "~/components/ui/DateField";
 import { useDialog } from "~/components/ui/dialog";
 import type { ApplicationDetail } from "../../lib/partner-application-detail";
 import { postPartnerApplicationIntent } from "../../lib/partner-detail-fetch";
+import { TextArea } from "~/components/ui/TextArea";
 
 const OUTCOME_LABELS: Record<string, string> = {
   Advance: "Advance",
@@ -211,12 +212,13 @@ function LogMeetingForm({
       )}
       <label className="flex flex-col gap-1 text-xs">
         <span className="font-medium text-muted-foreground">Notes</span>
-        <textarea
+        <TextArea
+          size="sm"
+          resize="none"
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
           rows={2}
           placeholder="Pre-meeting notes or agenda…"
-          className="resize-none rounded-md border border-border bg-background px-2 py-1.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-accent-coral/30"
         />
       </label>
       <Checkbox
@@ -360,12 +362,13 @@ function MeetingRow({
 
       {debriefOpen && (
         <div className="mt-1 flex flex-col gap-2 rounded-md border border-border bg-muted/30 p-3">
-          <textarea
+          <TextArea
+            size="sm"
+            resize="none"
             value={debrief}
             onChange={(e) => setDebrief(e.target.value)}
             rows={3}
             placeholder="What happened? Key takeaways…"
-            className="resize-none rounded-md border border-border bg-background px-2 py-1.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-accent-coral/30"
           />
           <Select
             value={outcome}

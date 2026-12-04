@@ -22,7 +22,10 @@ export function isFormOpen(
 export async function setFormPublished(
   formId: string,
   published: boolean,
-  opts: { clearWindow?: boolean } = {},
+  opts: {
+    clearWindow?: boolean;
+    window?: { opensAt?: Date | null; closesAt?: Date | null };
+  } = {},
 ): Promise<{ ok: true } | { error: string; status: number }> {
   const form = await prisma.form.findUnique({
     where: { id: formId },
@@ -40,7 +43,13 @@ export async function setFormPublished(
       published,
       ...(published ? { publicToken: form.publicToken ?? newPublicToken() } : {}),
       ...(opts.clearWindow ? { opensAt: null, closesAt: null } : {}),
-      ...(published && !opts.clearWindow && form.closesAt && form.closesAt <= new Date()
+      ...(opts.window?.opensAt !== undefined ? { opensAt: opts.window.opensAt } : {}),
+      ...(opts.window?.closesAt !== undefined ? { closesAt: opts.window.closesAt } : {}),
+      ...(published &&
+      !opts.clearWindow &&
+      opts.window?.closesAt === undefined &&
+      form.closesAt &&
+      form.closesAt <= new Date()
         ? { closesAt: null }
         : {}),
     },

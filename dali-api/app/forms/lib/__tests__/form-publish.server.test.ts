@@ -103,6 +103,36 @@ describe("setFormPublished", () => {
   });
 });
 
+describe("setFormPublished with a window", () => {
+  const CLOSE = new Date(Date.now() + 60 * 60_000);
+  const OPEN = new Date(Date.now() + 30 * 60_000);
+
+  it("saves the dates it is given", async () => {
+    existing({ publicToken: "tok", versions: 1 });
+    await setFormPublished("f1", true, { window: { opensAt: OPEN, closesAt: CLOSE } });
+    expect(mockPrisma.form.update.mock.calls[0][0].data).toEqual({
+      published: true,
+      publicToken: "tok",
+      opensAt: OPEN,
+      closesAt: CLOSE,
+    });
+  });
+
+  it("clears a date passed as null and leaves one left out", async () => {
+    existing({ publicToken: "tok", versions: 1 });
+    await setFormPublished("f1", true, { window: { closesAt: null } });
+    const data = mockPrisma.form.update.mock.calls[0][0].data;
+    expect(data.closesAt).toBeNull();
+    expect(data).not.toHaveProperty("opensAt");
+  });
+
+  it("keeps a new close time over the stale one on the form", async () => {
+    existing({ publicToken: "tok", versions: 1, closesAt: new Date(Date.now() - 60_000) });
+    await setFormPublished("f1", true, { window: { closesAt: CLOSE } });
+    expect(mockPrisma.form.update.mock.calls[0][0].data.closesAt).toBe(CLOSE);
+  });
+});
+
 describe("setFormPublished with a close time", () => {
   const PAST = new Date(Date.now() - 60_000);
   const FUTURE = new Date(Date.now() + 60 * 60_000);

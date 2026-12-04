@@ -6,11 +6,10 @@ import { useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { Select } from "~/components/ui/floating";
+import { TextInput } from "~/components/ui/TextInput";
 import { cn } from "~/lib/cn";
 import type { ProvisionTargets } from "~/lib/infra/provision.server";
 
-const INPUT =
-  "px-2 py-1.5 text-sm border border-border rounded-md bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-os-accent/30";
 const SELECT_BUTTON =
   "px-2 py-1.5 text-sm border border-border rounded-md bg-background text-foreground inline-flex items-center justify-between gap-1 transition-colors hover:bg-muted/40";
 
@@ -97,7 +96,7 @@ function OrgBlock(props: {
           </label>
           <label className="flex flex-col gap-1 text-xs">
             <span className="text-muted-foreground">{props.kind === "neon" ? "Database name" : "App name"}</span>
-            <input name={props.nameField} placeholder={props.namePlaceholder} className={INPUT} />
+            <TextInput size="sm" name={props.nameField} placeholder={props.namePlaceholder} />
           </label>
         </div>
       )}

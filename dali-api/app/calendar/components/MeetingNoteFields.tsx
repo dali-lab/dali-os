@@ -40,6 +40,7 @@ import {
 import { suggestFiling, suggestPairFiling, type PairSuggestion } from "~/calendar/lib/suggest-filing";
 import type { PickerRows } from "~/components/drive/picker-rows";
 import type { GroupOption, MentorPairOption } from "~/calendar/lib/types";
+import { TextInput } from "~/components/ui/TextInput";
 
 export {
   type MeetingNoteState,
@@ -362,15 +363,13 @@ export function MeetingNoteFields({
             <label htmlFor="meeting-notebook-name" className={labelClass}>
               Name
             </label>
-            <input
+            <TextInput
               id="meeting-notebook-name"
-              type="text"
               value={place.title}
               onChange={(e) => note.setTitle(e.target.value)}
               placeholder="e.g. Weekly check-in"
               maxLength={200}
               required
-              className={fieldClass}
             />
           </div>
           <div>

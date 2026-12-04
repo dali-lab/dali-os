@@ -22,6 +22,8 @@ import { formatDateTime } from "~/lib/display";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { toDatetimeLocal } from "./OfferingFields";
 import { DateField } from "~/components/ui/DateField";
+import { TextInput } from "~/components/ui/TextInput";
+import { TextArea } from "~/components/ui/TextArea";
 import { FavoriteStar } from "~/components/FavoriteStar";
 import { uploadFileToS3 } from "~/lib/upload-client";
 import { summarizeFailures, uploadAll } from "~/lib/upload-batch";
@@ -493,12 +495,11 @@ export function ManageMaterials({
       >
         <label className="block">
           <span className={LABEL}>Title</span>
-          <input
-            type="text"
+          <TextInput
             name="title"
             required
             placeholder="Session 1 slides and notes"
-            className={INPUT}
+            className="mt-1"
           />
         </label>
         {sessions.length > 0 && (
@@ -539,12 +540,11 @@ export function ManageMaterials({
       >
         <label className="block">
           <span className={LABEL}>Folder name</span>
-          <input
-            type="text"
+          <TextInput
             name="title"
             required
             placeholder="Week 1"
-            className={INPUT}
+            className="mt-1"
           />
         </label>
       </AddFormModal>
@@ -560,12 +560,11 @@ export function ManageMaterials({
       >
         <label className="block">
           <span className={LABEL}>Title</span>
-          <input
-            type="text"
+          <TextInput
             name="title"
             required
             placeholder="Workshop scratchpad"
-            className={INPUT}
+            className="mt-1"
           />
         </label>
       </AddFormModal>
@@ -792,7 +791,7 @@ export function ManageAssignments({
               <input type="hidden" name="assignmentId" value={a.id} />
               <label className="block">
                 <span className={LABEL}>Title</span>
-                <input type="text" name="title" required defaultValue={a.title} className={INPUT} />
+                <TextInput name="title" required defaultValue={a.title} className="mt-1" />
               </label>
               <label className="block">
                 <span className={LABEL}>Due</span>
@@ -822,13 +821,13 @@ export function ManageAssignments({
               </label>
               <label className="block">
                 <span className={LABEL}>Points (optional)</span>
-                <input
+                <TextInput
                   type="number"
                   name="points"
                   min={1}
                   defaultValue={a.points ?? ""}
                   placeholder="—"
-                  className={INPUT}
+                  className="mt-1"
                 />
               </label>
               <div className="flex justify-end">
@@ -895,7 +894,7 @@ export function ManageAssignments({
       >
         <label className="block">
           <span className={LABEL}>Title</span>
-          <input type="text" name="title" required placeholder="Build a landing page" className={INPUT} />
+          <TextInput name="title" required placeholder="Build a landing page" className="mt-1" />
         </label>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="block">
@@ -935,12 +934,12 @@ export function ManageAssignments({
           </label>
           <label className="block">
             <span className={LABEL}>Points (optional)</span>
-            <input
+            <TextInput
               type="number"
               name="points"
               min={1}
               placeholder="Leave blank for complete/incomplete"
-              className={INPUT}
+              className="mt-1"
             />
           </label>
         </div>
@@ -974,12 +973,11 @@ export function ManageAnnouncements({
       >
         <label className="block">
           <span className={LABEL}>Message</span>
-          <textarea
+          <TextArea
             name="body"
             required
             rows={4}
             placeholder="Reminder: bring your laptops tomorrow…"
-            className="w-full"
           />
         </label>
       </AddFormModal>

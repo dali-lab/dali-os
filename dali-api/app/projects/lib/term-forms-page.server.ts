@@ -1,0 +1,87 @@
+import { redirect } from "react-router";
+import { prisma } from "~/lib/db.server";
+import { isSlot, listSelectableForms, type Slot } from "./form-slots";
+import { loadSlotBoard } from "./slot-board-page.server";
+import { enrichLevelUpRows } from "./level-up-board.server";
+import { loadTermFormPage, loadTermFormsOverview, isRosterSlot } from "./term-forms.server";
+import { loadTermFormsNeedsCore } from "./term-forms-needs-core.server";
+import {
+  loadMissingPeople,
+  loadReuseSource,
+  requireTermFormsAccess,
+} from "./term-forms-ui.server";
+import { TERM_FORM_SLOT_ORDER } from "./term-forms-copy";
+
+export function slotFromParams(slot: string | undefined): Slot {
+  if (!slot || !isSlot(slot)) throw new Response("Not found", { status: 404 });
+  return slot;
+}
+
+export async function loadTermFormsOverviewPage(request: Request) {
+  const access = await requireTermFormsAccess(request, "/core");
+  if (access instanceof Response) return access;
+  const [rows, needsCore] = await Promise.all([loadTermFormsOverview(), loadTermFormsNeedsCore()]);
+  const ordered = TERM_FORM_SLOT_ORDER.map((slot) => rows.find((r) => r.slot === slot)!);
+  const reuse = Object.fromEntries(
+    await Promise.all(
+      ordered.filter((r) => !r.binding).map(async (r) => [r.slot, (await loadReuseSource(r.slot))?.termCode ?? null] as const),
+    ),
+  );
+  return { rows: ordered, needsCore, reuse, canManage: access.canManage };
+}
+
+export async function loadTermFormBoardPage(request: Request, slotParam: string | undefined) {
+  const slot = slotFromParams(slotParam);
+  const access = await requireTermFormsAccess(request, `/core/${slot}`);
+  if (access instanceof Response) return access;
+
+  const url = new URL(request.url);
+  const termParam = url.searchParams.get("term");
+  const page = await loadTermFormPage(slot, termParam);
+  if (!page) {
+    url.searchParams.delete("term");
+    return redirect(`${url.pathname}${url.search}`);
+  }
+  const { row, picker } = page;
+  if (!termParam && row.term) {
+    url.searchParams.set("term", row.term.id);
+    return redirect(`${url.pathname}?${url.searchParams}`);
+  }
+
+  const base = { slot, row, picker, canManage: access.canManage };
+  if (!row.binding) {
+    const [reuse, forms] = await Promise.all([
+      loadReuseSource(slot),
+      access.canManage ? listSelectableForms() : Promise.resolve([]),
+    ]);
+    return { ...base, board: null, formMeta: null, missing: [], reuse, forms };
+  }
+
+  const [board, form] = await Promise.all([
+    loadSlotBoard(
+      request,
+      slot,
+      slot === "level-up"
+        ? { enrichRows: (rows, { cycleIds, binding }) => enrichLevelUpRows(rows, { cycleIds, binding }) }
+        : { withTermColumns: slot === "intent-to-work" },
+    ),
+    prisma.form.findUnique({
+      where: { id: row.binding.formId },
+      select: { lastRemindedAt: true },
+    }),
+  ]);
+  if (board instanceof Response) return board;
+
+  const missing =
+    isRosterSlot(slot) && row.counts?.missingUserIds.length
+      ? await loadMissingPeople(row.counts.missingUserIds)
+      : [];
+  return {
+    ...base,
+    board,
+    formMeta: { lastRemindedAt: form?.lastRemindedAt?.toISOString() ?? null },
+    missing,
+    reuse: null,
+    forms: [],
+  };
+}

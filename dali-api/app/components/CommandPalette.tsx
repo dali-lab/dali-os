@@ -56,6 +56,7 @@ import type { NavCluster } from "~/lib/cluster-nav";
 import { HOME_NAV_ITEM, pinnedNavItems, ROOM_BOOKING_NAV_ITEM, visibleAreas, visibleSubtabs, type RoleFlags } from "~/lib/nav-areas";
 import type { PortalNavItem } from "~/lib/portal-nav";
 import type { FeatureFlagMap } from "~/lib/feature-flags";
+import { TextInput } from "~/components/ui/TextInput";
 
 export type CommandPaletteRoles = RoleFlags;
 
@@ -319,7 +320,7 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
         icon: Compass,
         action: { kind: "run", run: () => window.dispatchEvent(new Event("dali:start-tour")) },
       },
-      ...(flags["product-tracking"] && !roles.isAlumni
+      ...(!roles.isAlumni
         ? [
             {
               id: "cmd-new-task",
@@ -513,16 +514,16 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
         Search and commands
       </h2>
 
-      <div className="flex items-center gap-2.5 border-b border-border px-4">
+      <div className="flex items-center gap-2.5 border-b border-border px-4 py-3.5 text-sm text-foreground">
         <Search className="w-4 h-4 text-muted-foreground shrink-0" aria-hidden />
-        <input
+        <TextInput
           ref={inputRef}
-          type="text"
+          variant="bare"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={onKeyDown}
           placeholder="Search people, projects, docs… or run a command"
-          className="flex-1 bg-transparent py-3.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
+          className="flex-1"
           aria-label="Search and commands"
           autoComplete="off"
           spellCheck={false}
