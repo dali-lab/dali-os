@@ -17,6 +17,7 @@ import { prisma } from "~/lib/db.server";
 import { formatUsd } from "~/lib/money";
 import { PROJECT_FUNDING_TYPE_LABELS } from "~/lib/chart-string";
 import { applyAdminSignatures } from "~/signing/lib/presign.server";
+import { bindVersion } from "~/signing/lib/activate.server";
 import { logPartnerActivity } from "./partner-activity.server";
 import { sendContractSentEmail } from "./partner-emails.server";
 import { notifyPartners } from "./partner-notify.server";
@@ -176,11 +177,11 @@ export async function sendPartnerContract(args: {
   if (!version) return { error: "That document has no published version to send." };
 
   const scopeKey = `partner-app:${args.applicationId}`;
-  const binding = await prisma.signingBinding.upsert({
-    where: { documentId_scopeKey: { documentId: args.documentId, scopeKey } },
-    create: { documentId: args.documentId, versionId: version.id, scopeKey },
-    update: { versionId: version.id },
-    select: { id: true },
+  const binding = await bindVersion({
+    documentId: args.documentId,
+    versionId: version.id,
+    scopeKey,
+    userId: args.actorUserId,
   });
   await applyAdminSignatures({ bindingId: binding.id, versionId: version.id, body: version.body });
 

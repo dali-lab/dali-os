@@ -2,7 +2,7 @@ import { redirect } from "react-router";
 import type { Route } from "./+types/confidentiality-agreements.$id";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
-import { logAuditEvent } from "~/lib/audit";
+import { renameAgreement, saveSigningVersion } from "~/signing/lib/document.server";
 import { redirectToLogin } from "~/lib/login-next";
 import { isCore, isDomainLead, isAdmin } from "~/lib/roles";
 import { ensureBlocks } from "~/collab/legacy/pm-to-blocknote";
@@ -80,30 +80,14 @@ export async function action({ request, params }: Route.ActionArgs) {
     // New versions store BLOCK JSON (stale ProseMirror payloads convert).
     body = ensureBlocks(body);
 
-    const lastVersion = await prisma.signingDocumentVersion.findFirst({
-      where: { documentId: params.id },
-      orderBy: { versionNumber: "desc" },
-    });
-    const versionNumber = (lastVersion?.versionNumber ?? 0) + 1;
-
-    const created = await prisma.signingDocumentVersion.create({
-      data: {
-        documentId: params.id!,
-        versionNumber,
-        body: body as object,
-        // Confidentiality agreements are plain text signed by a single member
-        // role, and have no draft step — publish on create so they're bindable.
-        roles: ["member"],
-        publishedAt: new Date(),
-        createdById: auth.user.sub,
-      },
-    });
-
-    await logAuditEvent({
-      action: "confidentiality.version.create",
-      userId: auth.user.sub,
-      targetId: created.id,
-      metadata: { documentId: params.id, versionNumber },
+    // Confidentiality agreements are plain text signed by a single member
+    // role, and have no draft step — publish on create so they're bindable.
+    await saveSigningVersion({
+      documentId: params.id!,
+      body,
+      roles: ["member"],
+      publishNow: true,
+      actorId: auth.user.sub,
       request,
     });
 
@@ -113,21 +97,13 @@ export async function action({ request, params }: Route.ActionArgs) {
   if (intent === "rename") {
     const name = (formData.get("name") as string)?.trim();
     if (!name) return { error: "Name is required" };
-    const before = await prisma.signingDocument.findUnique({
-      where: { id: params.id },
-      select: { name: true },
-    });
-    await prisma.signingDocument.update({
-      where: { id: params.id },
-      data: { name },
-    });
-    await logAuditEvent({
-      action: "confidentiality.rename",
+    const result = await renameAgreement({
+      documentId: params.id!,
+      name,
       userId: auth.user.sub,
-      targetId: params.id,
-      metadata: { before: before?.name ?? null, after: name },
       request,
     });
+    if ("error" in result) return result;
     return redirect(`/hiring/confidentiality-agreements/${params.id}`);
   }
 

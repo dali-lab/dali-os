@@ -4,8 +4,13 @@ const h = vi.hoisted(() => ({
   isCore: vi.fn(),
   isAdmin: vi.fn(),
   findGroup: vi.fn(),
+  findBinding: vi.fn(),
+  inAudience: vi.fn(),
 }));
-vi.mock("~/lib/db.server", () => ({ prisma: { groupDefinition: { findUnique: h.findGroup } } }));
+vi.mock("~/lib/db.server", () => ({
+  prisma: { groupDefinition: { findUnique: h.findGroup }, signingBinding: { findUnique: h.findBinding } },
+}));
+vi.mock("~/signing/lib/state.server", () => ({ isInMemberAudience: h.inAudience }));
 vi.mock("~/lib/roles", () => ({
   isCore: h.isCore,
   isAdmin: h.isAdmin,
@@ -68,5 +73,36 @@ describe("members-group", () => {
   it("hides it when the group no longer exists", async () => {
     h.findGroup.mockResolvedValue(null);
     expect(await VISIBILITY["members-group"]!(row({ entityId: "g1" }), { userId: "v" }, request)).toBe(false);
+  });
+});
+
+describe("signing rules", () => {
+  it("signing-signer shows a signature to its signer and to Core only", async () => {
+    expect(await VISIBILITY["signing-signer"]!(row({ actorId: "v" }), { userId: "v" }, request)).toBe(true);
+    expect(h.isCore).not.toHaveBeenCalled();
+    expect(await VISIBILITY["signing-signer"]!(row({ actorId: "a" }), { userId: "v" }, request)).toBe(false);
+    h.isCore.mockResolvedValue(true);
+    expect(await VISIBILITY["signing-signer"]!(row({ actorId: "a" }), { userId: "v" }, request)).toBe(true);
+  });
+
+  it("signing-binding shows a binding to Core without reading it", async () => {
+    h.isCore.mockResolvedValue(true);
+    expect(await VISIBILITY["signing-binding"]!(row({ entityId: "b1" }), { userId: "v" }, request)).toBe(true);
+    expect(h.findBinding).not.toHaveBeenCalled();
+  });
+
+  it("signing-binding shows it to members of the bound audience only", async () => {
+    const binding = { termId: "t1", document: { audience: "Members", audienceGroupId: null } };
+    h.findBinding.mockResolvedValue(binding);
+    h.inAudience.mockResolvedValue(true);
+    expect(await VISIBILITY["signing-binding"]!(row({ entityId: "b1" }), { userId: "v" }, request)).toBe(true);
+    expect(h.inAudience).toHaveBeenCalledWith("v", binding);
+    h.inAudience.mockResolvedValue(false);
+    expect(await VISIBILITY["signing-binding"]!(row({ entityId: "b1" }), { userId: "v" }, request)).toBe(false);
+  });
+
+  it("signing-binding hides a binding that no longer exists", async () => {
+    h.findBinding.mockResolvedValue(null);
+    expect(await VISIBILITY["signing-binding"]!(row({ entityId: "b1" }), { userId: "v" }, request)).toBe(false);
   });
 });

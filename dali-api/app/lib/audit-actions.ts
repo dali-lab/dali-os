@@ -201,6 +201,8 @@ export const AUDIT_ACTIONS = [
   "outbound.retry_all",
   "confidentiality.sign",
   "signing.sign",
+  "signing.create",
+  "signing.version.create",
   "signing.publish",
   "signing.bind",
   "signing.unbind",

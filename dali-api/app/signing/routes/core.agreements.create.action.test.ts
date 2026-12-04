@@ -1,14 +1,21 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 const h = vi.hoisted(() => ({
-  prisma: { signingDocument: { create: vi.fn(), findUnique: vi.fn() } },
+  prisma: { signingDocument: { create: vi.fn(), findUnique: vi.fn() } } as Record<string, unknown>,
+  emit: vi.fn(),
   requireAuth: vi.fn(),
   isCore: vi.fn(),
   editableFolderInRoot: vi.fn(),
   resolveFilingFolder: vi.fn(),
 }));
 
+h.prisma.$transaction = (fn: (tx: unknown) => unknown) => fn(h.prisma);
 vi.mock("~/lib/db.server", () => ({ prisma: h.prisma }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: h.emit,
+}));
+
 vi.mock("~/lib/auth", () => ({ requireAuth: h.requireAuth }));
 vi.mock("~/lib/login-next", () => ({ redirectToLogin: () => new Response(null, { status: 302 }) }));
 vi.mock("~/lib/roles", () => ({ getUserRoles: vi.fn(), isCore: h.isCore }));
@@ -38,7 +45,7 @@ async function create(fields: Record<string, string> = {}) {
   }
 }
 
-const createdFolder = () => h.prisma.signingDocument.create.mock.calls[0][0].data.folderPageId;
+const createdFolder = () => (h.prisma.signingDocument as { create: ReturnType<typeof vi.fn> }).create.mock.calls[0][0].data.folderPageId;
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -58,6 +65,16 @@ describe("core.agreements create", () => {
     expect(createdFolder()).toBe("legal");
     expect(h.resolveFilingFolder).not.toHaveBeenCalled();
     expect(res.headers.get("Location")).toBe("/documents/agreement/a1");
+    expect(h.emit).toHaveBeenCalledExactlyOnceWith(
+      h.prisma,
+      expect.objectContaining({
+        type: "signing.document.created",
+        entityId: "a1",
+        actor: { kind: "member", userId: "u1" },
+        data: { gateScope: "None", audience: "Manual", cadence: "Once" },
+        auditMetadata: { name: "NDA" },
+      }),
+    );
   });
 
   it("falls back to the Core Agreements folder without a usable folder", async () => {
