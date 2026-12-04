@@ -156,15 +156,15 @@ describe("pruneEvents", () => {
 
   it("lets the fan-out clear dependent rows first, bounded to the batch when it is full", async () => {
     const order: string[] = [];
-    const beforePrune = vi.fn(async () => void order.push("deliveries"));
+    const beforePrune = vi.fn(async (_tx: unknown, _cutoff: Date) => void order.push("deliveries"));
     registerFanOut({ prepare: vi.fn(), commit: vi.fn(), beforePrune });
     const full = Array.from({ length: PRUNE_BATCH }, (_, i) => old(`e${i}`, "2026-10-02T00:00:00.000Z"));
     h.tx.event.findMany.mockResolvedValueOnce(full).mockResolvedValueOnce([old("z")]);
     h.tx.event.deleteMany.mockImplementation(async ({ where }) => (order.push("events"), { count: where.id.in.length }));
     await pruneEvents(NOW, 30);
     expect(order.slice(0, 2)).toEqual(["deliveries", "events"]);
-    expect(beforePrune.mock.calls[0]![1]).toEqual(new Date("2026-10-02T00:00:00.001Z"));
-    expect(beforePrune.mock.calls[1]![1]).toEqual(new Date("2026-11-04T00:00:00Z"));
+    expect(vi.mocked(beforePrune).mock.calls[0]![1]).toEqual(new Date("2026-10-02T00:00:00.001Z"));
+    expect(vi.mocked(beforePrune).mock.calls[1]![1]).toEqual(new Date("2026-11-04T00:00:00Z"));
   });
 });
 

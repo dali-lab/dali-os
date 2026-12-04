@@ -693,6 +693,10 @@ describe("POST /portal/apply (update-domains) — multi-challenge", () => {
       data: { applicationId: APP_ID, domainId: DOMAIN_B, challengeFormVersionId: FV_B1, answers: {} },
       select: { id: true },
     });
+    expect(emit).toHaveBeenCalledWith(
+      mockPrisma,
+      expect.objectContaining({ type: "hiring.domain_application.updated", actor: expect.objectContaining({ userId: expect.any(String) }), request: expect.any(Request) }),
+    );
   });
 
   it("clears answers when the applicant switches the picked challenge for a domain", async () => {

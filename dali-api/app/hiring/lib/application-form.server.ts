@@ -279,7 +279,7 @@ export async function addDomainChallenge(
  */
 export async function removeDomainChallenge(
   cdfId: string,
-  cycleId?: string,
+  cycleId: string | undefined,
   audit: { actorId: string; request?: Request },
 ): Promise<"not-found" | "not-draft" | "in-use" | null> {
   const cdf = await prisma.cycleDomainForm.findUnique({ where: { id: cdfId } });

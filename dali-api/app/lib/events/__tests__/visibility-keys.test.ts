@@ -11,7 +11,7 @@ vi.mock("~/lib/db.server", () => {
 
 import { VISIBILITY } from "../visibility.server";
 import { visibilityCacheKey } from "../visibility-keys";
-import type { EventRow } from "../types";
+import type { EventRow, VisibilityRule } from "../types";
 
 const request = new Request("http://x");
 
@@ -56,12 +56,12 @@ describe("visibility rules and the cache key", () => {
 
   it("makes the key differ when a declared field differs, and ignore fields that are not declared", () => {
     const base = { entityType: "Application", entityId: "a", actorId: "u" };
-    const rule = Object.assign(async () => true, { keyFields: ["cycleId"] });
+    const rule: VisibilityRule = Object.assign(async () => true, { keyFields: ["cycleId"] });
     const k = (data: unknown, check = rule) => visibilityCacheKey("r", check, { ...base, data });
     expect(k({ cycleId: "c1" })).not.toBe(k({ cycleId: "c2" }));
     expect(k({ cycleId: "c1", other: 1 })).toBe(k({ cycleId: "c1", other: 2 }));
     expect(k(null)).toBe(k({}));
-    const plain = async () => true;
+    const plain: VisibilityRule = async () => true;
     expect(k({ cycleId: "c1" }, plain)).toBe(k({ cycleId: "c2" }, plain));
   });
 });

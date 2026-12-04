@@ -18,9 +18,10 @@ import {
 const db = prisma as any;
 const request = new Request("http://x");
 const actor = { kind: "member", userId: "u1" };
-const tx = {
+const txMocks = {
   partnerApplicationDomain: { create: vi.fn() },
-} as unknown as EventTx & { partnerApplicationDomain: Record<string, ReturnType<typeof vi.fn>> };
+};
+const tx = txMocks as unknown as EventTx;
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -32,7 +33,7 @@ beforeEach(() => {
     updateMany: vi.fn(),
     upsert: vi.fn(),
   };
-  tx.partnerApplicationDomain.create.mockResolvedValue({ id: "ad2" });
+  txMocks.partnerApplicationDomain.create.mockResolvedValue({ id: "ad2" });
 });
 
 describe("addApplicationDomain", () => {
