@@ -345,6 +345,7 @@ export const AUDIT_ACTIONS = [
   "custom_emoji.delete",
   // Communications. listserv.config targets the singleton "default" row.
   "listserv.config",
+  "banner.create",
   "banner.save",
   "banner.delete",
   "expense.create",
