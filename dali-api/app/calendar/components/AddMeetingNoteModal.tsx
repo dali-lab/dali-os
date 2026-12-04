@@ -179,9 +179,9 @@ function AddMeetingNoteModal({
   const panelOpen = panelDismiss !== null;
 
   // Until a notebook is chosen, the chooser IS the modal: the form column
-  // collapses and the card shows only the picker pane. Closing the chooser
-  // with nothing picked closes the whole modal.
-  const chooserOnly = panelOpen && note.state.place == null;
+  // collapses and the card shows only the picker pane, from the first paint.
+  // Closing the chooser with nothing picked closes the whole modal.
+  const chooserOnly = note.state.place == null;
   const panelWasOpen = useRef(false);
   useEffect(() => {
     if (panelOpen) {
@@ -309,10 +309,10 @@ function AddMeetingNoteModal({
       </div>
       {/* The pane the pickers grow into, widening the card to the right. */}
       <div
-        aria-hidden={!panelOpen}
+        aria-hidden={!panelOpen && !chooserOnly}
         className={cn(
           "flex min-h-0 shrink-0 overflow-hidden transition-[width,opacity] duration-300 ease-out motion-reduce:transition-none",
-          panelOpen ? "w-[24rem] max-w-[45vw] opacity-100" : "w-0 opacity-0",
+          panelOpen || chooserOnly ? "w-[24rem] max-w-[45vw] opacity-100" : "w-0 opacity-0",
           panelOpen && !chooserOnly && "border-l border-border",
         )}
       >

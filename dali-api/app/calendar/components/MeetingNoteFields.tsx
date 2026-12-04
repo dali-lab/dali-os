@@ -191,7 +191,6 @@ export function MeetingNoteFields({
   const [picker, setPicker] = useState<PickerRequest | null>(null);
   const [pairError, setPairError] = useState<string | null>(null);
   const [defaultError, setDefaultError] = useState<string | null>(null);
-  const [defaultSettled, setDefaultSettled] = useState(false);
   const [folderOpen, setFolderOpen] = useState(false);
   const [folderError, setFolderError] = useState<string | null>(null);
   const destinations = useDriveDestinations({
@@ -247,12 +246,9 @@ export function MeetingNoteFields({
         if (cancelled) return;
         note.applyDefault(def);
         onLoaded.current?.(def);
-        setDefaultSettled(true);
       })
       .catch(() => {
-        if (cancelled) return;
-        setDefaultError("Couldn't pick a notebook automatically. Choose one below.");
-        setDefaultSettled(true);
+        if (!cancelled) setDefaultError("Couldn't pick a notebook automatically. Choose one below.");
       });
     return () => {
       cancelled = true;
@@ -287,17 +283,23 @@ export function MeetingNoteFields({
     }
   }
 
-  // In the side-pane modal, a start with nothing picked would be an empty
-  // card with one button — open the picker pane directly instead, once the
-  // automatic pick has had its chance. Only once: closing the pane without
-  // picking leaves it closed.
+  // In the side-pane modal, the flow starts as the chooser: the picker pane
+  // opens on mount, before the automatic pick resolves. Only once: closing
+  // the pane without picking is the way out.
   const autoOpened = useRef(false);
   useEffect(() => {
-    if (!sidePanel || !state.enabled || place || !defaultSettled || autoOpened.current) return;
+    if (!sidePanel || !state.enabled || place || autoOpened.current) return;
     autoOpened.current = true;
     openPicker(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sidePanel, state.enabled, place, defaultSettled]);
+  }, [sidePanel, state.enabled, place]);
+
+  // When the automatic pick lands while that auto-opened chooser is still up,
+  // the chooser gives way to the form. A hand-picked notebook closes the
+  // picker in its own handler.
+  useEffect(() => {
+    if (sidePanel && picker && place && state.auto) setPicker(null);
+  }, [sidePanel, picker, place, state.auto]);
 
   function openPicker(space: NoteSpace | null) {
     setPicker({
