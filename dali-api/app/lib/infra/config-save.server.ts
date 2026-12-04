@@ -29,7 +29,7 @@ export async function saveInfraConfig(opts: {
   if (wantsNewGroup) {
     vaultError = await createProjectVaultGroup(opts.projectId).then(
       () => null,
-      (err) => (err instanceof Error ? err.message : "Could not create the Vaultwarden group"),
+      (err) => (err instanceof Error ? err.message : "The Vaultwarden group couldn't be created."),
     );
   }
   await refreshProjectInfra(opts.projectId);

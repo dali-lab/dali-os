@@ -8,12 +8,14 @@ vi.mock("~/lib/infra/dashboard.server", () => ({ loadFleet: vi.fn(), buildCleanu
 vi.mock("~/lib/infra/crypto.server", () => ({ infraCryptoConfigured: vi.fn() }));
 vi.mock("~/lib/infra/neon.server", () => ({ neonConfigured: vi.fn() }));
 vi.mock("~/lib/terms", () => ({ resolveTermFilter: vi.fn() }));
+vi.mock("~/lib/infra/vaultwarden.server", () => ({ vaultwardenConfigured: vi.fn(), vaultwardenSyncConfigured: vi.fn() }));
 
 import { requireAuth } from "~/lib/auth";
 import { getUserRoles } from "~/lib/roles";
 import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { loadFleet, buildCleanup } from "~/lib/infra/dashboard.server";
 import { resolveTermFilter } from "~/lib/terms";
+import { vaultwardenConfigured, vaultwardenSyncConfigured } from "~/lib/infra/vaultwarden.server";
 import { fleetTotals, loader, stateTone } from "~/admin/routes/admin.infrastructure";
 
 const machine = (state: string) => ({ state }) as never;
@@ -99,5 +101,12 @@ describe("admin.infrastructure loader, flag on", () => {
   it("no longer loads change requests", async () => {
     vi.mocked(resolveTermFilter).mockResolvedValue({ terms: [], selected: "all", termId: null, isAll: true } as never);
     expect(await load()).not.toHaveProperty("requests");
+  });
+
+  it("reports Vaultwarden set up for reads but not for adding people", async () => {
+    vi.mocked(resolveTermFilter).mockResolvedValue({ terms: [], selected: "all", termId: null, isAll: true } as never);
+    vi.mocked(vaultwardenConfigured).mockReturnValue(true);
+    vi.mocked(vaultwardenSyncConfigured).mockReturnValue(false);
+    expect(await load()).toMatchObject({ vaultConfigured: true, vaultSyncConfigured: false });
   });
 });

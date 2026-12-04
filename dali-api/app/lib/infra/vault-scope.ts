@@ -106,10 +106,3 @@ export function isOrgManager(member: Pick<VaultMember, "type">): boolean {
 export function collectionLabel(c: Pick<VaultCollection, "id" | "externalId">): string {
   return c.externalId || `Collection ${c.id.slice(0, 8)}`;
 }
-
-export const VAULT_STATUS_LABEL: Record<number, string> = {
-  [-1]: "revoked",
-  0: "invited",
-  1: "needs confirm",
-  2: "confirmed",
-};

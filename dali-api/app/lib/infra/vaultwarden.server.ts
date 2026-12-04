@@ -47,7 +47,6 @@ export function vaultwardenOrgId(): string {
   return id;
 }
 
-/** The org in the web vault; pages hang off it (see consoleUrl.vault*). */
 export function vaultOrgUrl(): string {
   return `${vaultwardenUrl()}/#/organizations/${encodeURIComponent(vaultwardenOrgId())}`;
 }

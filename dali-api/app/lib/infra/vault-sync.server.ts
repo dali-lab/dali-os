@@ -23,11 +23,11 @@ async function updateGroupMembers(
     where: { id: projectId },
     select: { id: true, vaultwardenGroupId: true },
   });
-  if (!project?.vaultwardenGroupId) throw new vw.VaultwardenError("No Vaultwarden group is linked to this project");
+  if (!project?.vaultwardenGroupId) throw new vw.VaultwardenError("No Vaultwarden group is linked to this project.");
   const [inv, rosters] = await Promise.all([vw.getVaultInventory(), loadVaultRosters([projectId])]);
   const vault = projectVault(inv, project.vaultwardenGroupId, rosters.get(projectId) ?? []);
   const group = inv.groups.find((g) => g.id === project.vaultwardenGroupId);
-  if (!vault || !group) throw new vw.VaultwardenError("The linked Vaultwarden group no longer exists");
+  if (!vault || !group) throw new vw.VaultwardenError("The linked Vaultwarden group no longer exists.");
 
   // The import finds groups by externalId, so a hand-made group needs one or it gets a twin.
   const externalId = group.externalId || vaultGroupExternalId(projectId);
@@ -48,7 +48,7 @@ async function updateGroupMembers(
   await refreshVaultSnapshot().catch((err) => logError("infra.vault.refresh", err, { projectId }));
   if (failed.length > 0) {
     throw new vw.VaultwardenError(
-      `The sync restored revoked members it could not revoke again. Revoke them in Vaultwarden: ${failed.join(", ")}`,
+      `Updating the group restored revoked members, and revoking them again failed for ${failed.join(", ")}. They are still active in Vaultwarden.`,
     );
   }
   const drop = new Set(opts.remove.map((e) => e.toLowerCase()));
@@ -68,7 +68,7 @@ export async function createProjectVaultGroup(projectId: string): Promise<string
     await vw.syncGroup({ externalId, name: project.name, emails: [] });
     group = await vw.findGroupByExternalId(externalId);
   }
-  if (!group) throw new vw.VaultwardenError("Vaultwarden did not create the group (is ORG_GROUPS_ENABLED on?)");
+  if (!group) throw new vw.VaultwardenError("Vaultwarden didn't create the group. Groups need ORG_GROUPS_ENABLED on the server.");
   await prisma.project.update({ where: { id: projectId }, data: { vaultwardenGroupId: group.id } });
   await syncProjectVault(projectId);
   return group.id;

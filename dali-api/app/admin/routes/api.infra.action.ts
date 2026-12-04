@@ -321,9 +321,9 @@ export async function action({ request }: Route.ActionArgs) {
       case "vault.collections": {
         const inv = await vw.getVaultInventory();
         const group = inv.groups.find((g) => g.id === creds.vaultwardenGroupId);
-        if (!group) return badReq("No Vaultwarden group is linked to this project");
+        if (!group) return badReq("No Vaultwarden group is linked to this project.");
         if (parsed.intent === "vault.member") {
-          if (!group.memberIds.includes(parsed.memberId)) return badReq("Not a member of this project's group");
+          if (!group.memberIds.includes(parsed.memberId)) return badReq("That person isn't in this project's group.");
           const member = inv.members.find((m) => m.id === parsed.memberId);
           if (!member || isOrgManager(member)) return badReq("Owners and admins are managed in Vaultwarden.");
           await vw.memberAction(parsed.memberId, parsed.action);
@@ -333,7 +333,7 @@ export async function action({ request }: Route.ActionArgs) {
           });
         } else {
           const known = new Set(inv.collections.map((c) => c.id));
-          if (parsed.collectionIds.some((id) => !known.has(id))) return badReq("Unknown collection");
+          if (parsed.collectionIds.some((id) => !known.has(id))) return badReq("That collection isn't in the Vaultwarden org.");
           await vw.setGroupCollections(group.id, parsed.collectionIds);
           await audit(auth.user.sub, "infra.vault.collections", group.id, request, {
             projectId: parsed.projectId,
