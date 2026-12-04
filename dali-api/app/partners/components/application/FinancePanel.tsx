@@ -11,6 +11,7 @@ import { PROJECT_FUNDING_TYPES, PROJECT_FUNDING_TYPE_LABELS, type ProjectFunding
 import { formatUsd } from "~/lib/money";
 import { postPartnerApplicationIntent } from "../../lib/partner-detail-fetch";
 import { RAIL_CONTROL, RailFact, RailField } from "./rail";
+import { TextInput } from "~/components/ui/TextInput";
 
 export function FinancePanel({
   applicationId,
@@ -79,42 +80,42 @@ export function FinancePanel({
             />
           </RailField>
           <RailField label="Fee (USD)">
-            <input
+            <TextInput
+              size="sm"
               type="number"
               min="0"
               step="0.01"
               value={feeDollars}
               onChange={(e) => setFeeDollars(e.target.value)}
               aria-label="Fee (USD)"
-              className={RAIL_CONTROL}
             />
           </RailField>
           <RailField label="Legal entity">
-            <input
+            <TextInput
+              size="sm"
               type="text"
               value={entityName}
               onChange={(e) => setEntityName(e.target.value)}
               aria-label="Legal entity name"
-              className={RAIL_CONTROL}
             />
           </RailField>
           <RailField label="Entity address">
-            <input
+            <TextInput
+              size="sm"
               type="text"
               value={entityAddress}
               onChange={(e) => setEntityAddress(e.target.value)}
               aria-label="Legal entity address"
-              className={RAIL_CONTROL}
             />
           </RailField>
           <RailField label="Payment schedule">
-            <input
+            <TextInput
+              size="sm"
               type="text"
               value={schedule}
               onChange={(e) => setSchedule(e.target.value)}
               placeholder="e.g. Net 30 on invoice"
               aria-label="Payment schedule"
-              className={RAIL_CONTROL}
             />
           </RailField>
           <div className="flex items-center gap-2">

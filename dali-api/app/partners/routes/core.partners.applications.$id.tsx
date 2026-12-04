@@ -76,6 +76,8 @@ import { MeetingsTab } from "../components/application/MeetingsTab";
 import { StageActions } from "../components/application/StageActions";
 import { SowTab } from "../components/application/SowTab";
 import { ScheduleInterviewModal } from "../components/ScheduleInterviewModal";
+import { TextArea } from "~/components/ui/TextArea";
+import { TextInput } from "~/components/ui/TextInput";
 
 export const meta: Route.MetaFunction = ({ data }) => {
   const a = (data as { application?: { title: string } } | undefined)
@@ -1044,12 +1046,13 @@ function Header({
             className="flex items-center gap-2"
           >
             <input type="hidden" name="intent" value="title" />
-            <input
+            <TextInput
+              size="lg"
               name="title"
               defaultValue={application.title}
               autoFocus
               aria-label="Application title"
-              className="font-heading text-xl font-bold text-foreground px-2 py-1 border border-border rounded-md bg-background focus:outline-none focus:ring-2 focus:ring-os-accent/30"
+              className="min-w-0 flex-1 font-heading font-bold"
             />
             <button type="submit" className={buttonClasses("primary", "sm")}>
               Save
@@ -1130,13 +1133,12 @@ function DetailsSection({
           so partner-submitted applications don't render a blank row. */}
       {(canEdit || application.summary !== null) && (
         canEdit ? (
-          <textarea
+          <TextArea
             name="summary"
             rows={3}
             defaultValue={application.summary ?? ""}
             aria-label="Internal summary"
             placeholder="A short synopsis for the lab. Partners don't see this."
-            className="w-full"
           />
         ) : (
           <p className="whitespace-pre-wrap text-sm text-foreground">{application.summary}</p>

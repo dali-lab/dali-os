@@ -25,6 +25,7 @@ import {
   maintenanceLabel,
   type MaintenancePrices,
 } from "../lib/partner-renewals";
+import { TextInput } from "~/components/ui/TextInput";
 
 const SETTINGS_PATH = "/core/partners/settings";
 
@@ -185,13 +186,13 @@ function FollowUpSection({ data, onSaved }: { data: SettingsData; onSaved: () =>
       <div className="flex flex-col gap-1.5">
         <span className="text-sm text-os-grey">Mark an application stale after</span>
         <span className="flex items-center gap-2 text-sm text-foreground">
-          <input
+          <TextInput
             name="staleDays"
             type="number"
             min={1}
             defaultValue={data.settings.staleDays}
             aria-label="Days without activity"
-            className="w-24"
+            className="w-24!"
           />
           days without activity
         </span>
@@ -227,7 +228,7 @@ function MaintenancePricesSection({
         {MAINTENANCE_PLANS.map((plan) => (
           <label key={plan} className="flex flex-col gap-1.5">
             <span className="text-sm text-os-grey">{maintenanceLabel(plan)}</span>
-            <input
+            <TextInput
               name={plan}
               inputMode="decimal"
               placeholder="Dollars"

@@ -14,6 +14,7 @@ import {
   type EvalCriterionKey,
 } from "../../lib/discovery-rubric";
 import { postPartnerApplicationIntent } from "../../lib/partner-detail-fetch";
+import { TextArea } from "~/components/ui/TextArea";
 
 export function EvaluationTab({
   applicationId,
@@ -98,13 +99,14 @@ export function EvaluationTab({
 
         <label className="flex flex-col gap-1 text-xs">
           <span className="text-muted-foreground">Eval notes</span>
-          <textarea
+          <TextArea
+            size="sm"
+            resize="none"
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             rows={3}
             disabled={!canEdit}
             placeholder="Notes for the team…"
-            className="resize-none rounded-md border border-border bg-background px-2 py-1.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-accent-coral/30"
           />
         </label>
 

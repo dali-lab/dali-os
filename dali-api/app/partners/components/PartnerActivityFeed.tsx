@@ -28,6 +28,7 @@ import { LoadMore } from "~/components/ui/Pager";
 import { fetchCursorPage, useLoadMore, type CursorPage } from "~/hooks/useLoadMore";
 import { relativeTime } from "~/lib/relative-time";
 import { PARTNER_STAGE_LABELS } from "../lib/partner-application";
+import { TextArea } from "~/components/ui/TextArea";
 
 export type PartnerActivity = {
   id: string;
@@ -320,14 +321,14 @@ export function PartnerActivityFeed({
           className="flex flex-col gap-2 px-4 py-3 border-b border-border"
         >
           <input type="hidden" name="intent" value="note" />
-          <textarea
+          <TextArea
+            size="sm"
             name="body"
             value={note}
             onChange={(e) => setNote(e.target.value)}
             autoFocus
             rows={3}
             placeholder="Add an internal note…"
-            className="w-full px-2 py-1.5 text-sm border border-border rounded-md bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-os-accent/30"
           />
           <div className="flex justify-end gap-2">
             <button
