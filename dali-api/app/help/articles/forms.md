@@ -3,6 +3,7 @@ title: Forms
 summary: Fill out a form, and build one with questions, sharing, responses, a summary, and reminders for people who haven't answered.
 paths: [/forms/fill/:token, /forms/edit/:formId, /drive]
 keywords: [form, survey, questions, responses, summary, tracker, reminder, publish, share link, qr code, csv]
+questions: ["How do I build a form?","How do I read the responses to a form?","How do I remind people who have not answered?"]
 ---
 
 Forms collect answers from members and sometimes from people outside the lab. Who can fill a form is set by its sharing. Anyone with Can edit access to a form can build it and read the responses.

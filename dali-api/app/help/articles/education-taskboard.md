@@ -4,6 +4,7 @@ summary: Track Education's own tasks on a board, list or timeline, tie them to o
 audience: [core, instructor]
 paths: [/education/taskboard]
 keywords: [education, taskboard, offering, offerings, instructors, session, workshop, miniseries, fellowship, due, overdue, timeline, year, term, interim]
+questions: ["How do I add a task to the Education board?","How do I tie a task to an offering?","How do I see the year of offerings at a glance?"]
 ---
 
 The **Taskboard** tab in the Education area is where instructors and Core keep track of Education's work. It has the same Board, List and Timeline views as project boards, and it is shared by everyone on the team: Core and the instructors teaching this term. The page header names the term and the team.

@@ -1,6 +1,7 @@
 ---
 title: "Scopes and roles"
 description: "How OAuth scopes, API key access and member roles combine."
+questions: ["How do scopes and roles combine?","Why can a tool refuse a key that has the right scope?","How do feature flags affect tools?"]
 ---
 
 Three things decide whether a call works. All three must allow it.

@@ -1,6 +1,7 @@
 ---
 title: "MCP and OAuth"
 description: "Connect an agent client such as Claude to DALI OS with OAuth."
+questions: ["How do I connect an agent client over MCP?","Which scopes does an MCP client get?","Should I use MCP or the HTTP API?"]
 ---
 
 `/mcp` is the MCP server: JSON-RPC 2.0 over HTTP, serving the same tool registry as the [HTTP API](/building/http-api). It is for agent clients, and it uses OAuth with a browser consent screen. API keys do not work on `/mcp`.

@@ -1,6 +1,7 @@
 ---
 title: "Add a feature flag"
 description: "Gate a new or unfinished feature behind a flag."
+questions: ["How do I add a feature flag?","How do I target a flag at a group of members?","What tests does a flag need?"]
 ---
 
 Gate new or in-progress features behind a flag, not an ad-hoc boolean.

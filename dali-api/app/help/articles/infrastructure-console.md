@@ -5,6 +5,7 @@ audience: [core, admin]
 flag: infra-dashboard
 paths: [/admin/infrastructure]
 keywords: [infrastructure, console, fly, neon, vaultwarden, cleanup, branches, limit, quota, needs you, link, assign]
+questions: ["What does Needs you show?","How do I delete unused apps and databases in bulk?","How do I see projects by cost?"]
 ---
 
 The infrastructure console in Admin is where Core sees what needs a person across every project's Fly apps, Neon databases and Vaultwarden groups. It reads what the last check found. **Check now** runs a new check, and the time under the title says when the last one ran. The number beside **Infrastructure** in the sidebar counts the items under **Needs you**.

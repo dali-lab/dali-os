@@ -3,6 +3,7 @@ title: Project progress, sprints and the board
 summary: Plan and track work on the Progress tab with the Board, List and Timeline views, sprints, deadlines and the story panel.
 paths: [/projects/:id, /core]
 keywords: [progress, board, list, timeline, sprint, sprints, rollover, carried over, deadline, story, epic, filter, display, new task, bulk edit, sprint settings, wrap up]
+questions: ["How do sprints work on the Progress tab?","What happens to unfinished tasks at the end of a sprint?","How do I switch between Board, List and Timeline?"]
 ---
 
 The **Progress** tab is where a project team plans and tracks its work. It has three views, **Board**, **List** and **Timeline**, and the view you pick stays in the page link, so you can share it. The Core taskboard on [Core](/core) uses the same Board and List views, and the [Education taskboard](/education/taskboard) uses all three with offerings and due dates in place of sprints.

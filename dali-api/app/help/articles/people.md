@@ -3,6 +3,7 @@ title: People directory and profiles
 summary: Find lab members and alumni, filter the directory, and read or edit a member profile.
 keywords: [people, directory, members, profile, alumni, search, filter, class year, based in, my profile]
 paths: [/members, /members/:id, /profile]
+questions: ["How do I find a member or alum?","How do I edit my profile?","How do I ask for a resume review?"]
 ---
 
 People is the lab directory. It lists every active member and, on a second view, every alum. Each row opens that person's profile.

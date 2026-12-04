@@ -1,6 +1,7 @@
 ---
 title: "API keys"
 description: "Personal and service account keys, their scopes and expiry, and what a key cannot reach."
+questions: ["How do I create an API key?","What is the difference between a personal key and a service account key?","What can an API key not reach?"]
 ---
 
 An API key lets a script or bot call DALI OS over HTTP. Keys work on `/api/v1` and nowhere else. They do not work on `/mcp`, which uses [OAuth](/building/mcp), and browser sessions do not work on `/api/v1`.

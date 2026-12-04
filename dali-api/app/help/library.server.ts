@@ -18,6 +18,7 @@ export function shortcutsArticle(): HelpArticleDoc {
     flag: null,
     paths: ["/help/shortcuts"],
     keywords: ["keyboard", "hotkeys", "keys"],
+    questions: ["Which shortcut opens search?", "How do I show or hide the sidebar with the keyboard?", "Which shortcut copies a link to the page?"],
     url: "/help/shortcuts",
     body,
   };

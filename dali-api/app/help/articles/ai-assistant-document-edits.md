@@ -3,6 +3,7 @@ title: AI assistants in your documents
 summary: How a connected AI assistant edits part of a page or story, and what you see when it works in a document you have open.
 paths: [/documents/:pageId]
 keywords: [mcp, claude, ai assistant, agent, edit, cursor, highlight, presence, page, story, blog]
+questions: ["What do I see when an AI assistant edits my document?","How do I undo a change an assistant made?","Can an assistant edit a page while I have it open?"]
 ---
 
 A [connected AI assistant](/help/articles/ai-assistants) with write access can change part of a page or story without rewriting the rest. It can fix a phrase, update one paragraph, or add a row to a table. Everything else stays as it was, including mentions, inline comments and anything someone else is typing.

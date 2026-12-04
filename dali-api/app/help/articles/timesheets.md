@@ -3,6 +3,7 @@ title: Logging hours on your timesheet
 summary: Log paid hours against your roles on the Timesheet view of the calendar, check your totals for the week and pay period, and get them into JobX.
 paths: [/calendar]
 keywords: [timesheet, hours, log hours, time entry, pay period, payroll, jobx, role, paid role, custom role, pay, reminder, meeting hours]
+questions: ["How do I log my hours?","How do I see my weekly and pay period totals?","How do I submit my hours in JobX?"]
 ---
 
 Paid work at DALI is logged on the Timesheet view of the [Calendar](/calendar). Each entry is a block of time with the role you worked it under and a short note. Hours are tracked by pay period, and you submit them through JobX.

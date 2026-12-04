@@ -4,6 +4,7 @@ summary: See what the lab needs from you, this term's staffing forms and applica
 flag: paperwork
 paths: [/paperwork]
 keywords: [paperwork, to do, agreements, sign, intent to work, project bids, classes, expenses, refer a partner, wallet pass, desktop app]
+questions: ["What is waiting on me on the Paperwork page?","Where do I see this term's staffing forms?","What does Set up once mean?"]
 ---
 
 [Paperwork](/paperwork), under **Lab** in the sidebar, collects the lab tasks that come up now and then. The number beside it counts what is waiting on you. Alumni do not see it.

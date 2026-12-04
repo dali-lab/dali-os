@@ -27,8 +27,20 @@ describe("parseDocPage", () => {
       slug: "x",
       title: "Hi: there",
       description: "Plain words",
+      questions: [],
       body: "# Body",
     });
+  });
+
+  it("reads questions as a JSON list and defaults to none", () => {
+    const withQuestions = '---\ntitle: "X"\nquestions: ["How do I start, exactly?", "What\'s next?"]\n---\nBody';
+    expect(parseDocPage("x", withQuestions).questions).toEqual(["How do I start, exactly?", "What's next?"]);
+    expect(parseDocPage("x", '---\ntitle: "X"\n---\nBody').questions).toEqual([]);
+  });
+
+  it("rejects questions that are not a list of strings", () => {
+    expect(() => parseDocPage("x", '---\ntitle: "X"\nquestions: nope\n---\nBody')).toThrow(DocFormatError);
+    expect(() => parseDocPage("x", '---\ntitle: "X"\nquestions: [""]\n---\nBody')).toThrow("questions must be");
   });
 
   it("rejects a page without a header or title", () => {

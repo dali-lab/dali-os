@@ -4,6 +4,7 @@ summary: Run the partner pipeline in Core, from a new pitch through interview, d
 audience: [core, admin]
 paths: [/core/partners, /core/partners/applications/:id, /core/partners/settings]
 keywords: [partner, application, pipeline, board, interview, accept, reject, promote, create project, SOW, statement of work, contract, deal terms, stage, PI, backlog]
+questions: ["How do I move a partner application to the next stage?","How do I add an application myself?","How do I create the project once a partner is approved?"]
 ---
 
 The partner pipeline is where Core tracks outside organizations that want DALI to build something for them. Each card is one application. Only Core can see this area: open [Partners](/core/partners) under Core in the sidebar. For the organizations and people behind the applications, see [Partner organizations and contacts](/help/articles/partner-directory). For renewals, planning and reports, see [Renewals, planning and reports](/help/articles/partner-planning).

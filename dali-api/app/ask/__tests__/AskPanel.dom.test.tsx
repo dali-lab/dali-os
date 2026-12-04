@@ -3,10 +3,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter } from "react-router";
-import AskPanel, { footerNote, resetTime, sourceMeta } from "../components/AskPanel";
+import AskPanel, { composerPlaceholder, footerNote, resetTime, sourceMeta } from "../components/AskPanel";
 import { linkCitations } from "../components/AskAnswer";
 import { newTurn, type AskThread, type AskThreadState, type AskTurn } from "../thread";
 import { ASK_PANEL } from "~/lib/side-panel";
+import { FALLBACK_STARTERS, type StarterIndex } from "../starters";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 Element.prototype.scrollIntoView ??= () => {};
@@ -22,19 +23,33 @@ function fakeThread(state: AskThreadState) {
     retry: vi.fn(async () => {}),
     stop: vi.fn(),
     reset: vi.fn(),
+    setPage: vi.fn(),
     busy: false,
-  } as unknown as AskThread & { ask: ReturnType<typeof vi.fn>; retry: ReturnType<typeof vi.fn>; stop: ReturnType<typeof vi.fn>; reset: ReturnType<typeof vi.fn> };
+  } as unknown as AskThread & { ask: ReturnType<typeof vi.fn>; retry: ReturnType<typeof vi.fn>; stop: ReturnType<typeof vi.fn>; reset: ReturnType<typeof vi.fn>; setPage: ReturnType<typeof vi.fn> };
 }
 
-function mount(state: AskThreadState) {
+const INDEX: StarterIndex = {
+  audience: "member",
+  articles: [
+    {
+      slug: "rooms",
+      title: "Rooms",
+      paths: ["/rooms"],
+      questions: ["Can I book a room every week this term?", "Why can't I move a booking that started?"],
+    },
+  ],
+  docs: [],
+};
+
+function mount(state: AskThreadState, opts: { path?: string; index?: StarterIndex | null } = {}) {
   const thread = fakeThread(state);
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
   act(() =>
     root.render(
-      <MemoryRouter>
-        <AskPanel panel={ASK_PANEL} onClose={() => {}} thread={thread} />
+      <MemoryRouter initialEntries={[opts.path ?? "/nowhere"]}>
+        <AskPanel panel={ASK_PANEL} onClose={() => {}} thread={thread} starterIndex={opts.index === undefined ? INDEX : opts.index} />
       </MemoryRouter>,
     ),
   );
@@ -63,12 +78,48 @@ function type(value: string) {
 }
 
 describe("AskPanel empty", () => {
-  it("offers example questions and asks one when clicked", () => {
+  it("offers the audience's questions off any article and asks one when clicked", () => {
     const thread = mount({ turns: [], remaining: null });
     expect(text()).toContain("What do you want to know?");
+    expect(text()).not.toContain("Reading:");
     expect(button("Start over")).toBeUndefined();
-    act(() => button("What am I on the hook for this week?")!.click());
-    expect(thread.ask).toHaveBeenCalledWith("What am I on the hook for this week?");
+    const first = FALLBACK_STARTERS.member.questions[0];
+    act(() => button(first)!.click());
+    expect(thread.ask).toHaveBeenCalledWith(first);
+    expect(document.body.querySelector("textarea")?.getAttribute("placeholder")).toBe("Ask about docs, meetings or tasks");
+  });
+
+  it("uses the role's fallback list for Core", () => {
+    mount({ turns: [], remaining: null }, { index: { ...INDEX, audience: "core" } });
+    expect(text()).toContain(FALLBACK_STARTERS.core.questions[0]);
+  });
+
+  it("shows the page's article as a chip, heading, questions, an also question and a matching placeholder", () => {
+    const thread = mount({ turns: [], remaining: null }, { path: "/rooms" });
+    expect(text()).toContain("Reading: Rooms");
+    expect(text()).toContain("Questions about rooms");
+    expect(text()).not.toContain("What do you want to know?");
+    expect(text()).toContain("Also");
+    expect(document.body.querySelector("textarea")?.getAttribute("placeholder")).toBe("Ask about rooms, or anything else");
+    expect(thread.setPage).toHaveBeenCalledWith({ path: "/rooms", articleSlug: "rooms", title: "Rooms" });
+    act(() => button("Why can't I move a booking that started?")!.click());
+    expect(thread.ask).toHaveBeenCalledWith("Why can't I move a booking that started?");
+    act(() => button(FALLBACK_STARTERS.member.also)!.click());
+    expect(thread.ask).toHaveBeenLastCalledWith(FALLBACK_STARTERS.member.also);
+  });
+
+  it("tells the thread which page it is on and clears it when the panel closes", () => {
+    const thread = mount({ turns: [], remaining: null }, { path: "/calendar" });
+    expect(thread.setPage).toHaveBeenCalledWith({ path: "/calendar" });
+    act(() => root.unmount());
+    expect(thread.setPage).toHaveBeenLastCalledWith(null);
+    root = createRoot(container);
+  });
+
+  it("builds the placeholder from the topic, or a follow-up once there are turns", () => {
+    expect(composerPlaceholder(false, { topic: "rooms" })).toBe("Ask about rooms, or anything else");
+    expect(composerPlaceholder(false, { topic: null })).toBe("Ask about docs, meetings or tasks");
+    expect(composerPlaceholder(true, { topic: "rooms" })).toBe("Ask a follow-up");
   });
 
   it("has no full page link, since Ask isn't a page", () => {

@@ -4,6 +4,7 @@ summary: Track Core's own tasks on a board and plan each week of the term with m
 audience: [core]
 paths: [/core, /core/milestones]
 keywords: [core, taskboard, /task, milestones, plan, term, week, goals, kanban, fill from last year]
+questions: ["How do I add a task to the Core board?","What are milestones and plan items?","How do I fill the term from last year?"]
 ---
 
 The Core area has two tabs for Core's own work. **Taskboard** is a board of Core's tasks. **Milestones** is the plan for a term, week by week. Only Core members can see them, and any Core member can edit everything.

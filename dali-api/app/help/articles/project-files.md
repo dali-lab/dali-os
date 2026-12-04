@@ -3,6 +3,7 @@ title: Project files and sharing
 summary: Add documents and files to a project's Drive, attach files to tasks, and choose what the project's partner can see.
 paths: [/projects/:id, /projects/:id/partner-view]
 keywords: [project files, project drive, upload, document, folder, partner visibility, share with partner, partner sharing, attach file, work files]
+questions: ["How do I add a file to a project?","How do I attach a file to a task?","How do I choose what the partner can see?"]
 ---
 
 Every project has its own Drive on the **Drive** tab of its project page. Documents written in DALI OS and uploaded files live together in one folder tree. For the general Drive, see [Drive](/help/articles/drive). This article covers what is specific to projects.

@@ -1,6 +1,7 @@
 ---
 title: "Other packages"
 description: "The inference service, iOS app, mobile app, desktop app and JobX extension that live beside the API."
+questions: ["What lives beside the API in the repo?","How do I run the mobile app?","What does the inference service do?"]
 ---
 
 Each package has its own README with full detail. This page is the map.

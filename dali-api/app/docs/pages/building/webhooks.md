@@ -1,6 +1,7 @@
 ---
 title: "Webhooks"
 description: "Receive signed events at your own URL, and verify, retry and test them."
+questions: ["How do I verify a webhook signature?","How are failed webhook deliveries retried?","How do I send a test event?"]
 ---
 
 A webhook is a URL on your server. DALI OS sends it a signed JSON message each time an event you chose happens.

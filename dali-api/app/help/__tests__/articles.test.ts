@@ -5,6 +5,7 @@ vi.mock("~/lib/db.server");
 import type { RouteConfigEntry } from "@react-router/dev/routes";
 import routes from "~/routes";
 import { FEATURE_FLAGS } from "~/lib/feature-flags";
+import { STARTER_QUESTIONS_MAX, STARTER_QUESTIONS_MIN } from "~/ask/question-list";
 import { helpArticles } from "../library.server";
 
 function routePaths(entries: RouteConfigEntry[], prefix = ""): string[] {
@@ -37,6 +38,16 @@ describe("help articles", () => {
       if (linked) expect(SLUGS, `article link: ${href}`).toContain(linked);
       const target = articles.find((t) => t.slug === linked);
       if (target?.flag) expect(target.flag, `links to flagged ${linked}`).toBe(a.flag);
+    }
+  });
+
+  it.each(articles.map((a) => [a.slug, a] as const))("%s has two or three starter questions", (_slug, a) => {
+    expect(a.questions.length).toBeGreaterThanOrEqual(STARTER_QUESTIONS_MIN);
+    expect(a.questions.length).toBeLessThanOrEqual(STARTER_QUESTIONS_MAX);
+    expect(new Set(a.questions).size).toBe(a.questions.length);
+    for (const q of a.questions) {
+      expect(q).toMatch(/^[A-Z].*\?$/);
+      expect(q).not.toMatch(/—/);
     }
   });
 

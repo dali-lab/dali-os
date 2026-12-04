@@ -3,6 +3,7 @@ title: API keys and webhooks
 summary: Let a script or bot use DALI OS with an API key, get a call at your URL when something happens with a webhook, and set up service accounts that keep working when people graduate.
 paths: [/settings/developer, /settings/developer/webhooks/:id, /admin/accounts/service-accounts, /admin/accounts/service-accounts/:id]
 keywords: [api, key, token, webhook, bot, script, integration, automation, developer, service account, curl, signature]
+questions: ["How do I create an API key?","How do I get a call at my URL when something happens?","What is a service account and when should I use one?"]
 ---
 
 API keys and webhooks let your own code work with DALI OS. A key lets a script or bot do what Ask DALI does for you. A webhook makes DALI OS call your server when something happens, so you don't have to keep asking. Both live under **API keys & webhooks** in [Settings](/settings/developer), which members and alumni can open.

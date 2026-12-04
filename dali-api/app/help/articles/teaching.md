@@ -4,6 +4,7 @@ summary: Run an education offering as an instructor or Core member, from setup a
 audience: [instructor, core]
 paths: [/education/certificate-templates, /education/manage/new, /education/manage/:offeringId, /education/manage/assignments/:assignmentId, /education/offerings]
 keywords: [instructor, teach, manage, roster, attendance, grade, announcement, close out, certificate, waitlist, materials, assignments]
+questions: ["How do I create an offering?","How do I grade assignments?","How do I close out an offering?"]
 ---
 
 Instructors and Core manage an offering from its **Manage** page. Core can manage every offering. An instructor manages the offerings they are assigned to. Students see the result in their course hub. See [Education](/help/articles/education) for the student side.

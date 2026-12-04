@@ -3,6 +3,7 @@ title: Alumni welcome flow
 summary: Choose between the form and the pixel lab, then check your details, add a few things about yourself and choose what you are open to.
 keywords: [alumni, onboarding, welcome, profile, majors, minors, based in, open to, coffee chats, resume reviews, ask me about, email, invite link, sign in, expired link]
 paths: [/alumni/onboarding, /alumni/invite/:token, /settings/security]
+questions: ["Should I use the form or the pixel lab to get started?","What happens if my welcome link expired?","Can I change my alumni answers later?"]
 ---
 
 If DALI sent you a personal link, open it and choose **Continue to DALI OS** to sign in. Opening the link alone does not use it up.

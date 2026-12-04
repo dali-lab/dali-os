@@ -1,6 +1,7 @@
 ---
 title: "Service accounts"
 description: "Non-person identities for bots and services, and the policies that limit them."
+questions: ["When should I use a service account?","What policies limit a service account?","How does the public site policy work?"]
 ---
 
 A service account is an identity for something that should keep working when people graduate: a kiosk, a website, a team bot. It has its own keys and webhooks, shows in the activity log under its own name, and is owned by a responsible member.

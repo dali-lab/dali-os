@@ -1,6 +1,7 @@
 ---
 title: "Public API"
 description: "The routes dali.website reads, under /api/v1/public."
+questions: ["Which routes does dali.website read?","How does the public API authenticate?","How are partner meeting requests handled?"]
 ---
 
 `/api/v1/public/*` serves the public website, dali.website, server to server. It returns a deliberately narrow projection of the data: only what the website shows, never raw records.

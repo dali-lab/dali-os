@@ -1,6 +1,7 @@
 ---
 title: "Events and the cursor"
 description: "Read what changed in DALI OS with a position cursor."
+questions: ["How do I read what changed in DALI OS?","What does the cursor do?","Which events can I see?"]
 ---
 
 An event is a durable, named record of a change, written in the same database transaction as the change. If the change rolls back, so does the event. Events are how you find out what happened without polling every list.

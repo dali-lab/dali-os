@@ -3,6 +3,7 @@ title: Connect an AI assistant
 summary: Connect Claude Code, Claude Desktop, Codex or another AI assistant to DALI OS, choose what it may do, and revoke access later.
 paths: [/help/mcp, /settings/connections]
 keywords: [mcp, claude code, claude desktop, codex, ai assistant, connect, authorize, oauth, connected apps, revoke, scopes, read, write, email, gmail, labels, drafts]
+questions: ["How do I connect Claude to DALI OS?","What can a connected AI assistant do?","How do I revoke an assistant's access?"]
 ---
 
 DALI OS has an MCP server, which lets an AI assistant you already use read your DALI data and, if you allow it, act for you. For example, you can ask Claude Code what is on your task list, have it draft a standup from your project board, or ask it to schedule a meeting. The assistant only ever acts as you, so it can see and do what you can and nothing more.

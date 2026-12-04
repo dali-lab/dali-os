@@ -1,6 +1,7 @@
 ---
 title: "HTTP API"
 description: "Call DALI OS tools and read events over plain HTTP with an API key."
+questions: ["How do I authenticate to the HTTP API?","What do the error responses mean?","What are the HTTP API rate limits?"]
 ---
 
 `/api/v1` is a small HTTP surface over the same tools MCP serves. Send JSON, get JSON. Both this API and `/mcp` end in the same dispatcher, so role checks and audit are identical.
