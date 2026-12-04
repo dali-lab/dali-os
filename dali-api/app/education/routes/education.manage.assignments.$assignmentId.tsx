@@ -247,23 +247,20 @@ export default function GradeAssignment() {
                     <span className="text-xs font-semibold text-muted-foreground">
                       Score (out of {assignment.points})
                     </span>
-                    <div className="mt-1 w-24">
-                      <TextInput
-                        type="number"
-                        name="score"
-                        min={0}
-                        max={assignment.points}
-                        defaultValue={s.score ?? ""}
-                        placeholder="—"
-                      />
-                    </div>
+                    <TextInput
+                      type="number"
+                      name="score"
+                      min={0}
+                      max={assignment.points}
+                      defaultValue={s.score ?? ""}
+                      placeholder="—"
+                      className="mt-1 w-24"
+                    />
                   </label>
                 )}
                 <label className="block">
                   <span className="text-xs font-semibold text-muted-foreground">Grade</span>
-                  <div className="mt-1 w-40">
-                    <TextInput name="grade" defaultValue={s.grade ?? ""} placeholder="Complete" />
-                  </div>
+                  <TextInput name="grade" defaultValue={s.grade ?? ""} placeholder="Complete" className="mt-1 w-40" />
                 </label>
                 <Button type="submit" variant="secondary" size="sm">
                   {s.gradedAt ? "Update grade" : "Release grade"}

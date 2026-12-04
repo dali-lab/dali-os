@@ -156,7 +156,7 @@ export function CustomHiresManager({
               onChange={(e) => setLabel(e.target.value)}
               maxLength={80}
               placeholder="e.g. Baker Library front desk"
-              className="flex-1"
+              className="flex-1 rounded-full"
             />
             <button
               type="submit"

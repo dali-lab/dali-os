@@ -193,23 +193,22 @@ export function OfferingFields({
               </span>
             </span>
             <span className="mt-1.5 flex items-center gap-2">
-              <span className="w-24 shrink-0">
-                <TextInput
-                  key={completionMode}
-                  type="number"
-                  name="completionAmount"
-                  required
-                  aria-label={completionMode === "sessions" ? "Sessions required" : "Percent of sessions required"}
-                  min={1}
-                  max={completionMode === "percent" ? 100 : undefined}
-                  step={1}
-                  defaultValue={
-                    completionMode === "sessions"
-                      ? (values.completionMinSessions ?? "")
-                      : Math.round((values.completionThreshold ?? 0.8) * 100)
-                  }
-                />
-              </span>
+              <TextInput
+                key={completionMode}
+                type="number"
+                name="completionAmount"
+                required
+                aria-label={completionMode === "sessions" ? "Sessions required" : "Percent of sessions required"}
+                min={1}
+                max={completionMode === "percent" ? 100 : undefined}
+                step={1}
+                defaultValue={
+                  completionMode === "sessions"
+                    ? (values.completionMinSessions ?? "")
+                    : Math.round((values.completionThreshold ?? 0.8) * 100)
+                }
+                className="w-24 shrink-0"
+              />
               <span className="flex-1">
                 <Select<CompletionMode>
                   name="completionMode"

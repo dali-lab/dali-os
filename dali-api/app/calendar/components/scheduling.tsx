@@ -409,7 +409,7 @@ export function ParticipantPicker({
                 : "Add guests or a group"
               : ""
           }
-          className="min-w-[8rem] flex-1 text-sm"
+          className="min-w-[8rem] flex-1 px-1 py-0.5 text-sm"
           {...getReferenceProps({
             onFocus: () => setOpen(true),
             onChange: (e) => {
