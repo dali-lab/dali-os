@@ -6,6 +6,7 @@ vi.mock("~/lib/auth", () => ({
     Response.json({ error: "Forbidden" }, { status: 403 }),
   ),
 }));
+vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
 vi.mock("~/lib/roles", () => ({ isAdmin: vi.fn() }));
 // The ingest server hits Prisma — stub it so the action test stays a pure
 // orchestration/gating test over synthetic CSV strings.

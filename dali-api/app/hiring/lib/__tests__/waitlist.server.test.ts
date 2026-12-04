@@ -381,6 +381,23 @@ describe("removeFromWaitlist", () => {
     expect((vi.mocked(enqueueOutbound).mock.calls[0][0] as any).target).toBe("f00abcd@dartmouth.edu");
   });
 
+  it("audits the email outcome in a remove effects row", async () => {
+    await remove();
+    expect(logAuditEvent).toHaveBeenCalledExactlyOnceWith({
+      action: "waitlist.remove.effects",
+      userId: "lead",
+      targetId: "dec-released",
+      metadata: { decisionId: "dec-released", emailSent: true },
+      request,
+    });
+  });
+
+  it("audits emailSent false when no email went out", async () => {
+    db.domainApplication.findUnique.mockResolvedValue(da({}, "Interns"));
+    await remove();
+    expect(vi.mocked(logAuditEvent).mock.calls[0]![0]).toMatchObject({ metadata: { emailSent: false } });
+  });
+
   it("reports emailSent false when the outbox deduped the message", async () => {
     vi.mocked(enqueueOutbound).mockResolvedValueOnce({ id: "om-1", deduped: true } as any);
 

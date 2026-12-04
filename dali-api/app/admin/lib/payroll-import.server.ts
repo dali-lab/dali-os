@@ -10,6 +10,7 @@ import {
   CsvHeaderError,
   type RowError,
 } from "~/admin/lib/payroll-csv";
+import { logAuditEvent } from "~/lib/audit";
 import { ingestTimesheet, ingestNotes } from "~/admin/lib/payroll-ingest.server";
 
 /** What an import reports back — rendered by the upload modal, returned by the
@@ -90,6 +91,21 @@ export async function importPayrollCsvs(input: {
       rowErrors: notesParse.errors,
     };
   }
+
+  await logAuditEvent({
+    action: "payroll.upload.summary",
+    userId: input.uploadedById,
+    metadata: {
+      timesheetFile: input.timesheet.fileName,
+      notesFile: input.notes?.fileName ?? null,
+      periods: timesheetResult.periods.map((p) => p.payPeriodName),
+      rowsCreated: timesheetResult.periods.reduce((n, p) => n + p.rowsCreated, 0),
+      rowsReplaced: timesheetResult.periods.reduce((n, p) => n + p.rowsDeletedPrior, 0),
+      rowErrors: timesheetParse.errors.length,
+      notesRowErrors: notesResult?.rowErrors.length ?? null,
+    },
+    request: input.request,
+  });
 
   return {
     ok: true,
