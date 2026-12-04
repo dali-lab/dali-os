@@ -72,6 +72,15 @@ const applicantOrAdmin: VisibilityRule = async (event, viewer, request) => {
   return cycleAdmin(event, viewer, request);
 };
 
+const reviewOwnerOrAdmin: VisibilityRule = async (event, viewer, request) => {
+  const review = await prisma.applicationReview.findUnique({
+    where: { id: event.entityId },
+    select: { cycleReviewer: { select: { userId: true } } },
+  });
+  if (review?.cycleReviewer.userId === viewer.userId) return true;
+  return cycleAdmin(event, viewer, request);
+};
+
 export const HIRING_VISIBILITY = {
   "hiring-cycle-staff": cycleStaff,
   "hiring-cycle-admin": cycleAdmin,
@@ -79,5 +88,6 @@ export const HIRING_VISIBILITY = {
   "hiring-applicant-or-staff": applicantOrStaff,
   "hiring-cycle-lead": cycleLead,
   "hiring-applicant-or-admin": applicantOrAdmin,
+  "hiring-review-owner-or-admin": reviewOwnerOrAdmin,
   "hiring-core": async (_event, viewer) => isCore(viewer.userId),
 } as const satisfies Record<string, VisibilityRule>;
