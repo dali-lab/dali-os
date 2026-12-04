@@ -94,14 +94,14 @@ export async function action({ request }: Route.ActionArgs) {
   const intent = String(form.get("intent") ?? "");
 
   if (intent === "create") {
-    const draft = await createReleaseNoteDraft();
+    const draft = await createReleaseNoteDraft(viewer.userId, request);
     return { created: draft.id };
   }
 
   if (intent === "publish" || intent === "dismiss") {
     const ids = form.getAll("id").map(String);
     if (intent === "dismiss") {
-      return { dismissed: await dismissReleaseNotes(ids, viewer.userId, request) };
+      return { dismissed: await dismissReleaseNotes(ids, { user: { id: viewer.userId } }, request) };
     }
     return { ...(await publishReleaseNotes(ids, viewer.userId, request)) };
   }
@@ -145,7 +145,7 @@ export async function action({ request }: Route.ActionArgs) {
         groupIds: allMembers ? [] : groupIds,
         contentJson: contentJson as never,
         videoKey: String(form.get("videoKey") ?? "") || null,
-      });
+      }, viewer.userId, request);
     } catch (err) {
       return { error: err instanceof Error ? err.message : "Could not save." };
     }

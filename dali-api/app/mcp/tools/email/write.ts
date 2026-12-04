@@ -98,7 +98,7 @@ export async function runCommentOnMailThread(ctx: McpCtx, args: Record<string, u
   requireForAction(action, args, { create: ["threadId", "body"], delete: ["commentId"] });
   const account = await mcpMailAccount(ctx, args.accountId);
   if (action === "delete") {
-    const count = await deleteMailComment(args.commentId as string, ctx.user.id, account.id);
+    const count = await deleteMailComment(args.commentId as string, ctx.user.id, account.id, ctx.request);
     return { ok: true, deleted: count > 0 };
   }
   const body = (args.body as string).trim();

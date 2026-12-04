@@ -6,6 +6,12 @@ import { cn } from "~/lib/cn";
 import { relativeTime } from "~/lib/relative-time";
 import { checkRateLimit } from "~/lib/rate-limit";
 import { requireFeedbackViewer } from "~/lib/feedback.server";
+import {
+  createFeedbackComment,
+  createFeedbackPost,
+  deleteFeedbackComment,
+  deleteFeedbackPost,
+} from "~/lib/feedback-write.server";
 import { extractHandlesFromText, notifyMentions, resolveHandles } from "~/lib/mentions.server";
 import { toggleReaction } from "~/lib/reactions.server";
 import {
@@ -60,14 +66,15 @@ export async function action({ request }: Route.ActionArgs) {
       const pagePath = text("pagePath");
       if (!body || body.length > FEEDBACK_BODY_MAX) return fail(400);
       if (screenshotKey && !isFeedbackScreenshotKey(screenshotKey)) return fail(400);
-      await prisma.feedbackPost.create({
-        data: {
+      await createFeedbackPost(
+        {
           authorId: user.sub,
           body,
           screenshotKey: screenshotKey || null,
           pagePath: pagePath.startsWith("/") ? pagePath.slice(0, 500) : null,
         },
-      });
+        request,
+      );
       break;
     }
     case "react": {
@@ -105,7 +112,7 @@ export async function action({ request }: Route.ActionArgs) {
       const body = text("body");
       if (!body || body.length > FEEDBACK_COMMENT_MAX) return fail(400);
       if (!(await postExists(postId))) return fail(404);
-      await prisma.feedbackComment.create({ data: { postId, authorId: user.sub, body } });
+      await createFeedbackComment({ postId, authorId: user.sub, body }, request);
       await notifyMentions({
         recipientUserIds: await resolveHandles(extractHandlesFromText(body)),
         actorId: user.sub,
@@ -116,14 +123,10 @@ export async function action({ request }: Route.ActionArgs) {
       break;
     }
     case "delete":
-      await prisma.feedbackPost.deleteMany({
-        where: { id: postId, ...(core ? {} : { authorId: user.sub }) },
-      });
+      await deleteFeedbackPost(postId, { userId: user.sub, core }, request);
       break;
     case "delete-comment":
-      await prisma.feedbackComment.deleteMany({
-        where: { id: text("commentId"), ...(core ? {} : { authorId: user.sub }) },
-      });
+      await deleteFeedbackComment(text("commentId"), { userId: user.sub, core }, request);
       break;
     default:
       return fail(400);

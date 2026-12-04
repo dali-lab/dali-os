@@ -7,7 +7,7 @@
 
 import { prisma } from "~/lib/db.server";
 import { renderEmail, type EmailTemplateVars } from "~/lib/email";
-import { logAuditEvent } from "~/lib/audit";
+import { emit, memberActor, withEvents, type EventTx } from "~/lib/events/emit.server";
 import { extractPlaceholders } from "~/lib/template-variables";
 
 import {
@@ -63,6 +63,7 @@ export async function listEmailTemplates(): Promise<Map<EmailTemplateKey, Stored
 }
 
 type TemplateWrite = { cleared: boolean; versionNumber: number | null };
+type RecordWrite = (tx: EventTx, written: TemplateWrite) => Promise<void>;
 
 // Blanking both fields deletes the row, carried over from the slot tables: it is
 // how an operator turns an email off, and it keeps "no row" as the single
@@ -71,13 +72,18 @@ async function writeEmailTemplate(
   key: EmailTemplateKey,
   copy: EmailTemplateCopy,
   actorId: string,
+  record: RecordWrite,
 ): Promise<TemplateWrite> {
   const subject = copy.subject.trim();
   const body = copy.body.trim();
 
   if (!subject && !body) {
-    await prisma.emailTemplate.deleteMany({ where: { key } });
-    return { cleared: true, versionNumber: null };
+    return withEvents(async (tx) => {
+      await tx.emailTemplate.deleteMany({ where: { key } });
+      const written = { cleared: true, versionNumber: null };
+      await record(tx, written);
+      return written;
+    });
   }
 
   const required = emailTemplateDef(key).requiredVariables ?? [];
@@ -87,7 +93,7 @@ async function writeEmailTemplate(
     if (missing.length > 0) throw new EmailTemplateRequiredVarsError(key, missing);
   }
 
-  return prisma.$transaction(async (tx) => {
+  return withEvents(async (tx) => {
     const existing = await tx.emailTemplate.findUnique({
       where: { key },
       select: { subject: true, body: true },
@@ -119,7 +125,9 @@ async function writeEmailTemplate(
         createdById: actorId,
       },
     });
-    return { cleared: false, versionNumber };
+    const written = { cleared: false, versionNumber };
+    await record(tx, written);
+    return written;
   });
 }
 
@@ -129,15 +137,15 @@ export async function saveEmailTemplate(
   actorId: string,
   request?: Request,
 ): Promise<void> {
-  const written = await writeEmailTemplate(key, copy, actorId);
-  if (!written.cleared && written.versionNumber === null) return;
-  await logAuditEvent({
-    action: "email.template.save",
-    userId: actorId,
-    targetId: key,
-    metadata: { cleared: written.cleared, versionNumber: written.versionNumber },
-    request,
-  });
+  await writeEmailTemplate(key, copy, actorId, (tx, written) =>
+    emit(tx, {
+      type: "email_template.updated",
+      entityId: key,
+      actor: memberActor(actorId),
+      data: { cleared: written.cleared, versionNumber: written.versionNumber },
+      request,
+    }),
+  );
 }
 
 export async function listEmailTemplateVersions(key: EmailTemplateKey) {
@@ -168,14 +176,15 @@ export async function rollbackEmailTemplate(
     select: { subject: true, body: true, versionNumber: true },
   });
   if (!version) throw new Error(`version ${versionId} is not a version of ${key}`);
-  const written = await writeEmailTemplate(key, version, actorId);
-  if (written.versionNumber === null) return;
-  await logAuditEvent({
-    action: "email.template.rollback",
-    userId: actorId,
-    targetId: key,
-    metadata: { restoredVersion: version.versionNumber, versionNumber: written.versionNumber },
-    request,
+  await writeEmailTemplate(key, version, actorId, async (tx, written) => {
+    if (written.versionNumber === null) return;
+    await emit(tx, {
+      type: "email_template.rolled_back",
+      entityId: key,
+      actor: memberActor(actorId),
+      data: { restoredVersion: version.versionNumber, versionNumber: written.versionNumber },
+      request,
+    });
   });
 }
 

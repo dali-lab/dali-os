@@ -7,6 +7,7 @@ import { parseJson } from "~/lib/validate";
 import { isCore } from "~/lib/roles";
 import { updateScheduledMeeting, type ScheduledMeetingScope } from "~/calendar/lib/scheduled-meeting.server";
 import { notify } from "~/lib/notify.server";
+import { acceptTimeProposal, declineTimeProposal } from "~/calendar/lib/meeting-proposals.server";
 
 const Schema = z.object({
   action: z.enum(["accept", "decline"]),
@@ -72,10 +73,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
 
   if (body.action === "decline") {
-    await prisma.meetingTimeProposal.update({
-      where: { id: proposal.id },
-      data: { status: "Declined" },
-    });
+    await declineTimeProposal(proposal.id, meetingId, actorId);
     return withCors(request, Response.json({ ok: true }));
   }
 
@@ -101,20 +99,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     return withCors(request, Response.json({ error: result.error }, { status: result.status }));
   }
 
-  await Promise.all([
-    prisma.meetingTimeProposal.update({
-      where: { id: proposal.id },
-      data: { status: "Accepted" },
-    }),
-    prisma.meetingTimeProposal.updateMany({
-      where: {
-        scheduledMeetingId: meetingId,
-        status: "Pending",
-        id: { not: proposal.id },
-      },
-      data: { status: "Declined" },
-    }),
-  ]);
+  await acceptTimeProposal(proposal.id, meetingId, actorId);
 
   try {
     await notify({

@@ -6,7 +6,7 @@ const db = vi.hoisted(() => {
     galleryPost: {
       findFirst: vi.fn(),
       findMany: vi.fn(async () => []),
-      createMany: vi.fn(),
+      createManyAndReturn: vi.fn(async ({ data }: { data: unknown[] }) => data.map((_, i) => ({ id: `n${i}` }))),
       update: vi.fn(),
       updateMany: vi.fn(),
       deleteMany: vi.fn(),
@@ -32,6 +32,11 @@ const db = vi.hoisted(() => {
 });
 
 vi.mock("~/lib/db.server", () => ({ prisma: db }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+  emitMany: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/notify.server", () => ({ notify: vi.fn() }));
 vi.mock("~/lib/photo", () => ({ resolvePhotoUrl: vi.fn(async () => null) }));
 vi.mock("~/lib/s3.server", () => ({ isS3Configured: vi.fn(() => false), getDownloadUrl: vi.fn() }));
@@ -43,6 +48,7 @@ vi.mock("~/lib/mentions.server", () => ({
 vi.mock("~/lib/rate-limit", () => ({ checkRateLimit: vi.fn(() => null) }));
 vi.mock("~/community/lib/community.server", () => ({ requireCommunityViewer: vi.fn() }));
 
+import { emit, emitMany } from "~/lib/events/emit.server";
 import { applyGalleryIntent, galleryAction, loadGalleryPage, visibleTo, type GalleryViewer } from "../gallery.server";
 import {
   albumZipPosts,
@@ -77,10 +83,18 @@ describe("rename, cover and delete access", () => {
   it("lets the creator and Core rename, and nobody else", async () => {
     expect(await run(member, { intent: "album-rename", albumId: "al1", title: " New name " })).toEqual({ ok: true });
     expect(db.galleryAlbum.update).toHaveBeenCalledWith({ where: { id: "al1" }, data: { title: "New name" } });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "gallery_album.updated",
+      entityId: "al1",
+      actor: { kind: "member", userId: "me" },
+      data: { change: "renamed" },
+      request: req,
+    });
     expect(await run(core, { intent: "album-rename", albumId: "al1", title: "Core name" })).toEqual({ ok: true });
     db.galleryAlbum.update.mockClear();
     expect(await run(other, { intent: "album-rename", albumId: "al1", title: "Nope" })).toMatchObject({ ok: false, status: 403 });
     expect(db.galleryAlbum.update).not.toHaveBeenCalled();
+    expect(emit).toHaveBeenCalledTimes(2);
   });
 
   it("rejects an empty or 81-character title and an unknown album", async () => {
@@ -96,6 +110,8 @@ describe("rename, cover and delete access", () => {
     expect(await run(member, { intent: "album-delete", albumId: "al1" })).toEqual({ ok: true });
     expect(await run(core, { intent: "album-delete", albumId: "al1" })).toEqual({ ok: true });
     expect(db.galleryAlbum.delete).toHaveBeenCalledWith({ where: { id: "al1" } });
+    expect(emit).toHaveBeenCalledWith(db, expect.objectContaining({ type: "gallery_album.deleted", entityId: "al1", data: {} }));
+    expect(emit).toHaveBeenCalledTimes(2);
     expect(db.galleryPost.deleteMany).not.toHaveBeenCalled();
     expect(db.galleryPost.delete).not.toHaveBeenCalled();
   });
@@ -105,6 +121,7 @@ describe("rename, cover and delete access", () => {
     expect(await run(member, { intent: "album-cover", albumId: "al1", postId: "p1" })).toEqual({ ok: true });
     expect(db.galleryPost.findFirst.mock.calls[0][0].where.AND).toEqual([{ id: "p1" }, { albumId: "al1" }, visibleTo(member)]);
     expect(db.galleryAlbum.update).toHaveBeenCalledWith({ where: { id: "al1" }, data: { coverPostId: "p1" } });
+    expect(emit).toHaveBeenCalledWith(db, expect.objectContaining({ type: "gallery_album.updated", data: { change: "cover" } }));
     db.galleryPost.findFirst.mockResolvedValue(null);
     expect(await run(member, { intent: "album-cover", albumId: "al1", postId: "p2" })).toMatchObject({ status: 404 });
     expect(await run(other, { intent: "album-cover", albumId: "al1", postId: "p1" })).toMatchObject({ status: 403 });
@@ -125,6 +142,19 @@ describe("move to album", () => {
     expect(await run(member, { intent: "move-to-album", postId: "p1", albumId: "al1" })).toEqual({ ok: true });
     expect(db.galleryAlbum.updateMany).toHaveBeenCalledWith({ where: { coverPostId: "p1" }, data: { coverPostId: null } });
     expect(db.galleryPost.update).toHaveBeenCalledWith({ where: { id: "p1" }, data: { albumId: "al1" } });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "gallery_post.album_changed",
+      entityId: "p1",
+      actor: { kind: "member", userId: "me" },
+      data: { fromAlbumId: null, toAlbumId: "al1" },
+      request: req,
+    });
+  });
+
+  it("emits no change when the post is already in that album", async () => {
+    db.galleryPost.findFirst.mockResolvedValue({ id: "p1", authorId: "me", caption: null, albumId: "al1" });
+    await run(member, { intent: "move-to-album", postId: "p1", albumId: "al1" });
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("creates the album when the author types a new name", async () => {
@@ -178,10 +208,37 @@ describe("create with an album", () => {
   };
   const posts = JSON.stringify([photo, photo]);
 
-  it("writes plain posts with no transaction when no album is named", async () => {
+  it("writes plain posts and emits one event per post when no album is named", async () => {
     await run(member, { intent: "create", posts, albumTitle: "  " });
-    expect(db.$transaction).not.toHaveBeenCalled();
-    expect(db.galleryPost.createMany.mock.calls[0][0].data[0]).not.toHaveProperty("albumId");
+    expect(db.galleryPost.createManyAndReturn.mock.calls[0][0].data[0]).not.toHaveProperty("albumId");
+    expect(emitMany).toHaveBeenCalledExactlyOnceWith(db, [
+      { type: "gallery_post.created", entityId: "n0", actor: { kind: "member", userId: "me" }, data: { albumId: null }, request: req },
+      { type: "gallery_post.created", entityId: "n1", actor: { kind: "member", userId: "me" }, data: { albumId: null }, request: req },
+    ]);
+  });
+
+  it("emits the album and its posts together", async () => {
+    await run(member, { intent: "create", posts, albumTitle: "Demo day" });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "gallery_album.created",
+      entityId: "new-album",
+      actor: { kind: "member", userId: "me" },
+      data: {},
+      request: req,
+    });
+    expect(emitMany.mock.calls[0][1].map((e: { data: unknown }) => e.data)).toEqual([{ albumId: "new-album" }, { albumId: "new-album" }]);
+  });
+
+  it("emits no album event when the title matches an existing album", async () => {
+    db.galleryAlbum.findFirst.mockResolvedValue({ id: "existing" });
+    await run(member, { intent: "create", posts, albumTitle: "demo day" });
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("emits nothing when the post insert fails", async () => {
+    db.galleryPost.createManyAndReturn.mockRejectedValueOnce(new Error("db down"));
+    await expect(run(member, { intent: "create", posts })).rejects.toThrow("db down");
+    expect(emitMany).not.toHaveBeenCalled();
   });
 
   it("creates the album and the posts in one transaction", async () => {
@@ -189,7 +246,7 @@ describe("create with an album", () => {
     expect(res).toEqual({ ok: true, created: 2, albumId: "new-album" });
     expect(db.$transaction).toHaveBeenCalledTimes(1);
     expect(db.galleryAlbum.create).toHaveBeenCalledWith({ data: { title: "Demo day", createdById: "me" }, select: { id: true } });
-    expect(db.galleryPost.createMany.mock.calls[0][0].data.map((r: { albumId: string }) => r.albumId)).toEqual(["new-album", "new-album"]);
+    expect(db.galleryPost.createManyAndReturn.mock.calls[0][0].data.map((r: { albumId: string }) => r.albumId)).toEqual(["new-album", "new-album"]);
   });
 
   it("reuses an album whose title matches exactly, ignoring case", async () => {
@@ -197,7 +254,7 @@ describe("create with an album", () => {
     await run(member, { intent: "create", posts, albumTitle: "DEMO day" });
     expect(db.galleryAlbum.findFirst.mock.calls[0][0].where).toEqual({ title: { equals: "DEMO day", mode: "insensitive" } });
     expect(db.galleryAlbum.create).not.toHaveBeenCalled();
-    expect(db.galleryPost.createMany.mock.calls[0][0].data[0].albumId).toBe("existing");
+    expect(db.galleryPost.createManyAndReturn.mock.calls[0][0].data[0].albumId).toBe("existing");
   });
 
   it("serializes two people typing the same new name", async () => {
@@ -208,21 +265,21 @@ describe("create with an album", () => {
 
   it("puts posts in an existing album by id and 404s when it is gone", async () => {
     await run(member, { intent: "create", posts, albumId: "al1" });
-    expect(db.galleryPost.createMany.mock.calls[0][0].data[0].albumId).toBe("al1");
+    expect(db.galleryPost.createManyAndReturn.mock.calls[0][0].data[0].albumId).toBe("al1");
     db.galleryAlbum.findUnique.mockResolvedValue(null);
-    db.galleryPost.createMany.mockClear();
+    db.galleryPost.createManyAndReturn.mockClear();
     expect(await run(member, { intent: "create", posts, albumId: "gone" })).toMatchObject({ ok: false, status: 404 });
-    expect(db.galleryPost.createMany).not.toHaveBeenCalled();
+    expect(db.galleryPost.createManyAndReturn).not.toHaveBeenCalled();
   });
 
   it("writes nothing for an invalid title", async () => {
     expect(await run(member, { intent: "create", posts, albumTitle: "a".repeat(81) })).toMatchObject({ status: 400 });
     expect(db.galleryAlbum.create).not.toHaveBeenCalled();
-    expect(db.galleryPost.createMany).not.toHaveBeenCalled();
+    expect(db.galleryPost.createManyAndReturn).not.toHaveBeenCalled();
   });
 
   it("lets a failed post write reject the transaction that created the album", async () => {
-    db.galleryPost.createMany.mockRejectedValueOnce(new Error("db down"));
+    db.galleryPost.createManyAndReturn.mockRejectedValueOnce(new Error("db down"));
     await expect(run(member, { intent: "create", posts, albumTitle: "Demo day" })).rejects.toThrow("db down");
     const inTransaction = db.$transaction.mock.calls[0][0];
     expect(typeof inTransaction).toBe("function");

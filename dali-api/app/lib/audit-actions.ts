@@ -379,6 +379,11 @@ export const AUDIT_ACTIONS = [
   // metadata.name on add; the row itself keeps the name after a delete.
   "custom_emoji.add",
   "custom_emoji.delete",
+  "gallery.post.hide",
+  "gallery.post.restore",
+  "email.account.connect",
+  "email.account.disconnect",
+  "wallet.secret.rotate",
   // Communications. listserv.config targets the singleton "default" row.
   "listserv.config",
   "banner.create",

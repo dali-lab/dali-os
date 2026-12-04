@@ -4,13 +4,14 @@ vi.mock("~/lib/db.server");
 vi.mock("~/calendar/lib/meeting-recording.server", () => ({
   RETRY_PENDING_MARKER: "__retry_pending__",
   applyResult: vi.fn(),
+  deleteRecordings: vi.fn(),
   finalizeEmpty: vi.fn(),
   startProcessing: vi.fn(),
 }));
 vi.mock("~/lib/transcription/chunks.server", () => ({ deletePrefix: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
-import { applyResult, finalizeEmpty, startProcessing } from "~/calendar/lib/meeting-recording.server";
+import { applyResult, deleteRecordings, finalizeEmpty, startProcessing } from "~/calendar/lib/meeting-recording.server";
 import { deletePrefix } from "~/lib/transcription/chunks.server";
 import { runRecordingFinalizer } from "~/jobs/recording-finalizer.server";
 
@@ -126,7 +127,7 @@ describe("recording-finalizer", () => {
     const result = await runRecordingFinalizer({ now: NOW, lastSuccessAt: null, settings: {} });
 
     expect(deletePrefix).toHaveBeenCalledWith("r4");
-    expect(mockPrisma.meetingRecording.delete).toHaveBeenCalledWith({ where: { id: "r4" } });
+    expect(deleteRecordings).toHaveBeenCalledWith([rec], { kind: "system" }, { reason: "unclaimed" });
     expect(startProcessing).not.toHaveBeenCalled();
     expect(result.note).toContain("unclaimed=1");
   });

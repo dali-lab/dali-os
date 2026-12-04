@@ -1,11 +1,17 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+  emitMany: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/collabAuth.server", () => ({ authorizeCollabDoc: vi.fn() }));
 vi.mock("~/lib/transcription/chunks.server", () => ({ deletePrefix: vi.fn() }));
 vi.mock("~/lib/transcription/provider", () => ({ getTranscriptionProvider: vi.fn() }));
 
 import { prisma, Prisma } from "~/lib/db.server";
+import { emit, emitMany } from "~/lib/events/emit.server";
 import { authorizeCollabDoc } from "~/lib/collabAuth.server";
 import { deletePrefix } from "~/lib/transcription/chunks.server";
 import { getTranscriptionProvider } from "~/lib/transcription/provider";
@@ -15,6 +21,8 @@ import {
   activeRecordingFor,
   applyResult,
   canReadRecording,
+  deleteRecordings,
+  purgeExpiredRecordings,
   canRecordInto,
   claimRecording,
   createRecording,
@@ -60,6 +68,7 @@ const rec = (over: Record<string, unknown> = {}) =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(prisma.$transaction).mockImplementation((async (fn: (tx: unknown) => unknown) => fn(prisma)) as never);
   vi.mocked(prisma.meetingRecording.update).mockResolvedValue({ stopRequested: false } as never);
   vi.mocked(prisma.meetingRecording.findMany).mockResolvedValue([]);
   vi.mocked(prisma.meetingRecording.count).mockResolvedValue(0);
@@ -183,7 +192,10 @@ describe("ownRecording", () => {
 
 describe("createRecording", () => {
   it("sweeps a user's stale, never-finalized rows and their S3 prefixes", async () => {
-    vi.mocked(prisma.meetingRecording.findMany).mockResolvedValue([{ id: "old1" }, { id: "old2" }] as never);
+    vi.mocked(prisma.meetingRecording.findMany).mockResolvedValue([
+      { id: "old1", userId: "u1", scheduledMeetingId: null },
+      { id: "old2", userId: "u1", scheduledMeetingId: "m9" },
+    ] as never);
 
     await createRecording("u1", "doc:p1:body");
 
@@ -195,6 +207,16 @@ describe("createRecording", () => {
     expect(prisma.meetingRecording.deleteMany).toHaveBeenCalledWith({
       where: { id: { in: ["old1", "old2"] } },
     });
+    expect(emitMany).toHaveBeenCalledExactlyOnceWith(prisma, [
+      {
+        type: "meeting_recording.discarded",
+        entityId: "old1",
+        actor: { kind: "system" },
+        data: { ownerId: "u1", scheduledMeetingId: null, reason: "stale" },
+        request: undefined,
+      },
+      expect.objectContaining({ entityId: "old2", data: { ownerId: "u1", scheduledMeetingId: "m9", reason: "stale" } }),
+    ]);
   });
 
   it("reports the note's live recording instead of starting a second one", async () => {
@@ -227,6 +249,20 @@ describe("createRecording", () => {
         occurrenceStart: start,
       },
     });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "meeting_recording.started",
+      entityId: "r1",
+      actor: { kind: "member", userId: "u1" },
+      data: { scheduledMeetingId: "m1" },
+      auditMetadata: { documentName: "doc:p1:body" },
+      request: undefined,
+    });
+  });
+
+  it("emits nothing when the insert throws or the note is already being recorded", async () => {
+    vi.mocked(prisma.meetingRecording.create).mockRejectedValueOnce(new Error("down"));
+    await expect(createRecording("u1", "doc:p1:body")).rejects.toThrow("down");
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("refuses at the lab-wide active-recording cap", async () => {
@@ -404,16 +440,31 @@ describe("recordChunk", () => {
   });
 });
 
+const by = { actorId: "u1", final: true, byOwner: true };
+
 describe("requestStop", () => {
   it("ends a recording the client never claimed", async () => {
-    await requestStop(rec({ status: "Pending" }));
+    await requestStop(rec({ status: "Pending" }), by);
     expect(prisma.meetingRecording.update).toHaveBeenCalledWith(
       expect.objectContaining({ data: { status: "Stopped", stopRequested: true } }),
     );
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "meeting_recording.stopped",
+      entityId: "r1",
+      actor: { kind: "member", userId: "u1" },
+      data: { final: true, byOwner: true },
+      request: undefined,
+    });
+  });
+
+  it("emits nothing when the stop write throws", async () => {
+    vi.mocked(prisma.meetingRecording.update).mockRejectedValueOnce(new Error("down"));
+    await expect(requestStop(rec(), by)).rejects.toThrow("down");
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("only flags a live recording, so the client flushes before it stops", async () => {
-    await requestStop(rec());
+    await requestStop(rec(), by);
     expect(prisma.meetingRecording.update).toHaveBeenCalledWith(
       expect.objectContaining({ data: { stopRequested: true } }),
     );
@@ -756,5 +807,72 @@ describe("formatRecordingTranscript", () => {
       }),
     );
     expect(text).toBe("[00:01] Speaker 1: hi\n[00:03] Speaker 2: yo");
+  });
+});
+
+describe("recording events", () => {
+  it("emits discarded for each row with the actor and reason, audit metadata when the row is known", async () => {
+    const request = new Request("http://x/");
+    await deleteRecordings(
+      [{ id: "r1", userId: "u1", scheduledMeetingId: null, documentName: "doc:p1:body", status: "Stopped" }],
+      { kind: "member", userId: "core1" },
+      { reason: "user", request },
+    );
+    expect(emitMany).toHaveBeenCalledExactlyOnceWith(prisma, [
+      {
+        type: "meeting_recording.discarded",
+        entityId: "r1",
+        actor: { kind: "member", userId: "core1" },
+        data: { ownerId: "u1", scheduledMeetingId: null, reason: "user" },
+        auditMetadata: { documentName: "doc:p1:body", status: "Stopped" },
+        request,
+      },
+    ]);
+  });
+
+  it("does nothing for an empty list", async () => {
+    await deleteRecordings([], { kind: "system" }, { reason: "stale" });
+    expect(prisma.meetingRecording.deleteMany).not.toHaveBeenCalled();
+    expect(emitMany).not.toHaveBeenCalled();
+  });
+
+  it("emits nothing when the delete throws", async () => {
+    vi.mocked(prisma.meetingRecording.deleteMany).mockRejectedValueOnce(new Error("down"));
+    await expect(deleteRecordings([{ id: "r1", userId: "u1", scheduledMeetingId: null }], { kind: "system" }, { reason: "stale" })).rejects.toThrow("down");
+    expect(emitMany).not.toHaveBeenCalled();
+  });
+
+  it("purges finalized recordings past the cutoff as the system, in batches, and audits each", async () => {
+    const cutoff = new Date("2025-12-04T00:00:00Z");
+    vi.mocked(prisma.meetingRecording.findMany)
+      .mockResolvedValueOnce([{ id: "r1", userId: "u1", scheduledMeetingId: null }] as never)
+      .mockResolvedValueOnce([]);
+    expect(await purgeExpiredRecordings(cutoff)).toBe(1);
+    expect(prisma.meetingRecording.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { finalizedAt: { not: null, lt: cutoff } } }),
+    );
+    expect(emitMany).toHaveBeenCalledExactlyOnceWith(prisma, [
+      expect.objectContaining({
+        type: "meeting_recording.discarded",
+        actor: { kind: "system" },
+        data: { ownerId: "u1", scheduledMeetingId: null, reason: "retention" },
+      }),
+    ]);
+  });
+
+  it("emits transcribed once a result is applied, and failed when it carries an error", async () => {
+    await applyResult(rec({ status: "Processing", channels: ["mic"] }), {
+      channels: { mic: { words: [], segments: [] } },
+      error: null,
+    });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, { type: "meeting_recording.transcribed", entityId: "r1", actor: { kind: "system" }, data: {} });
+    vi.mocked(emit).mockClear();
+    await applyResult(rec({ status: "Processing" }), { channels: {}, error: "boom" });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, { type: "meeting_recording.failed", entityId: "r1", actor: { kind: "system" }, data: {} });
+  });
+
+  it("emits nothing for a callback on a recording that is already Done", async () => {
+    await applyResult(rec({ status: "Done" }), { channels: {}, error: "late" });
+    expect(emit).not.toHaveBeenCalled();
   });
 });

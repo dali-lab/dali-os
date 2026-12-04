@@ -1,6 +1,11 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+  emitMany: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/notify.server", () => ({ notify: vi.fn() }));
 vi.mock("~/calendar/lib/meeting-shares.server", () => ({ syncMeetingShares: vi.fn() }));
 vi.mock("~/lib/pages.server", () => ({
@@ -44,6 +49,7 @@ vi.mock("~/drive/lib/drive-crumbs.server", () => ({ driveFolderCrumbs: vi.fn() }
 vi.mock("~/collab/read", () => ({ readDocAsBlocks: vi.fn(async () => []) }));
 vi.mock("~/components/doc/schema/configs", () => ({ blocksToPlainText: vi.fn(() => "") }));
 
+import { emit } from "~/lib/events/emit.server";
 import { prisma } from "~/lib/db.server";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { driveFolderCrumbs } from "~/drive/lib/drive-crumbs.server";
@@ -89,6 +95,7 @@ const mockNotify = notify as unknown as ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(prisma.$transaction).mockImplementation((async (fn: (tx: unknown) => unknown) => fn(prisma)) as never);
   // clearAllMocks keeps implementations, so a prior test's mockResolvedValue on
   // isCore would leak. Reset to the factory default; tests opt into Core.
   vi.mocked(isCore).mockResolvedValue(false);
@@ -225,6 +232,7 @@ describe("cancelScheduledMeeting", () => {
 
     expect(res).toEqual({ ok: false, error: "Only the organizer can cancel", status: 403 });
     expect(mockPrisma.scheduledMeeting.update).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
     expect(mockNotify).not.toHaveBeenCalled();
   });
 
@@ -255,6 +263,12 @@ describe("cancelScheduledMeeting", () => {
       where: { id: "m1" },
       data: { status: "Cancelled" },
     });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "meeting.cancelled",
+      entityId: "m1",
+      actor: { kind: "member", userId: "core-9" },
+      data: { scope: "all" },
+    });
   });
 
   it("is idempotent — re-cancelling does not write or notify again", async () => {
@@ -271,6 +285,7 @@ describe("cancelScheduledMeeting", () => {
     expect(res).toEqual({ ok: true, alreadyCancelled: true });
     expect(mockPrisma.scheduledMeeting.update).not.toHaveBeenCalled();
     expect(mockNotify).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("scope=all deletes the Google event when externalEventId is set", async () => {
@@ -424,6 +439,12 @@ describe("cancelScheduledMeeting — Google ownership", () => {
 
     expect(exc.meetingException.upsert).toHaveBeenCalled();
     expect(deleteGoogleCalendarEvent).not.toHaveBeenCalled();
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "meeting.cancelled",
+      entityId: "m1",
+      actor: { kind: "member", userId: "org-1" },
+      data: { scope: "this" },
+    });
   });
 
   it("scope=following on a tracked meeting truncates the DALI rule but not the Google series", async () => {
@@ -435,6 +456,7 @@ describe("cancelScheduledMeeting — Google ownership", () => {
       expect.objectContaining({ data: { recurrenceRule: expect.stringContaining("UNTIL=") } }),
     );
     expect(patchGoogleCalendarEvent).not.toHaveBeenCalled();
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, expect.objectContaining({ type: "meeting.cancelled", data: { scope: "following" } }));
   });
 
   it("scope=following on a created meeting still truncates the Google series", async () => {
@@ -867,6 +889,49 @@ describe("createScheduledMeeting — attendance roster", () => {
     });
     p.meetingAttendance.createMany.mockResolvedValue({});
     mockNotify.mockResolvedValue({ inApp: 2 });
+  });
+
+  it("emits created as the organizer, with its source", async () => {
+    await createScheduledMeeting({
+      organizerId: "org-1",
+      organizerEmail: "org@dali.dartmouth.edu",
+      title: "Quick sync",
+      durationMinutes: 30,
+      scope: { type: "UserList", participantUserIds: ["u2"] },
+      recurrenceRule: "FREQ=WEEKLY",
+    });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "meeting.created",
+      entityId: "m1",
+      actor: { kind: "member", userId: "org-1" },
+      data: { source: "manual", recurring: true, projectId: null },
+    });
+  });
+
+  it("emits a booking's meeting as the system, since the guest booked it", async () => {
+    await createScheduledMeeting({
+      source: "booking",
+      organizerId: "org-1",
+      organizerEmail: "org@dali.dartmouth.edu",
+      title: "Office hours",
+      durationMinutes: 30,
+      scope: { type: "None" },
+    });
+    expect(emit).toHaveBeenCalledWith(prisma, expect.objectContaining({ actor: { kind: "system" }, data: expect.objectContaining({ source: "booking" }) }));
+  });
+
+  it("emits nothing when the meeting row cannot be written", async () => {
+    p.scheduledMeeting.create.mockRejectedValueOnce(new Error("db down"));
+    await expect(
+      createScheduledMeeting({
+        organizerId: "org-1",
+        organizerEmail: "org@dali.dartmouth.edu",
+        title: "x",
+        durationMinutes: 30,
+        scope: { type: "None" },
+      }),
+    ).rejects.toThrow("db down");
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("fans out a roster for a plain meeting with guests (no note, no self check-in)", async () => {
@@ -1399,6 +1464,41 @@ describe("updateScheduledMeeting", () => {
       status: 403,
     });
     expect(p.scheduledMeeting.update).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("emits one updated event for a whole-meeting edit, in the same transaction as the writes", async () => {
+    p.scheduledMeeting.findUnique.mockResolvedValue(meetingRow());
+    p.meetingAttendance.findMany.mockResolvedValue([{ userId: "org-1" }, { userId: "u2" }, { userId: "u3" }]);
+    const res = await updateScheduledMeeting("m1", "org-1", {
+      title: "New title",
+      durationMinutes: 45,
+      scope: { type: "UserList", participantUserIds: ["u2", "u3"] },
+      startTime: "2026-09-10T15:00:00.000Z",
+    });
+    expect(res.ok).toBe(true);
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "meeting.updated",
+      entityId: "m1",
+      actor: { kind: "member", userId: "org-1" },
+      data: { scope: "all", field: null },
+    });
+    expect(vi.mocked(prisma.$transaction)).toHaveBeenCalled();
+  });
+
+  it("emits nothing when the update write throws", async () => {
+    p.scheduledMeeting.findUnique.mockResolvedValue(meetingRow());
+    p.meetingAttendance.findMany.mockResolvedValue([]);
+    p.scheduledMeeting.update.mockRejectedValueOnce(new Error("db down"));
+    await expect(
+      updateScheduledMeeting("m1", "org-1", {
+        title: "x",
+        durationMinutes: 30,
+        scope: { type: "None" },
+        startTime: "2026-09-10T15:00:00.000Z",
+      }),
+    ).rejects.toThrow("db down");
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("refuses to edit a cancelled meeting", async () => {
@@ -1412,6 +1512,7 @@ describe("updateScheduledMeeting", () => {
 
     expect(res).toEqual({ ok: false, error: "This meeting has been cancelled", status: 400 });
     expect(p.scheduledMeeting.update).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("surfaces a Google failure without failing the edit", async () => {
@@ -1513,6 +1614,12 @@ describe("updateScheduledMeeting", () => {
     );
     // Must NOT update the master scheduledMeeting row's fields
     expect(p.scheduledMeeting.update).not.toHaveBeenCalled();
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "meeting.updated",
+      entityId: "m1",
+      actor: { kind: "member", userId: "org-1" },
+      data: { scope: "this", field: null },
+    });
   });
 
   it("a participant who isn't the organizer or Core is 403'd", async () => {
@@ -1925,6 +2032,12 @@ describe("trackExternalEventAsMeeting", () => {
     const res = await trackExternalEventAsMeeting(input);
 
     expect(res.ok).toBe(true);
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "meeting.created",
+      entityId: "m-new",
+      actor: { kind: "member", userId: "core-1" },
+      data: { source: "tracked_external", recurring: true, projectId: null },
+    });
     const data = p.scheduledMeeting!.create.mock.calls[0][0].data;
     expect(data).toMatchObject({
       organizerId: "core-1",

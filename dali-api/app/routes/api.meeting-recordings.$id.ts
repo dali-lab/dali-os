@@ -18,7 +18,7 @@ import type { Route } from "./+types/api.meeting-recordings.$id";
 import { z } from "zod";
 import type { Prisma } from "~/generated/prisma/client";
 import { requireAuth } from "~/lib/auth";
-import { logAuditEvent } from "~/lib/audit";
+import { memberActor } from "~/lib/events/actor";
 import { prisma } from "~/lib/db.server";
 import { isCore } from "~/lib/roles";
 import { canEditProject } from "~/lib/project-access.server";
@@ -29,6 +29,7 @@ import {
   canRecordInto,
   claimRecording,
   documentTitle,
+  deleteRecordings,
   finalizeEmpty,
   finishRecording,
   parseSpeakerMap,
@@ -176,14 +177,7 @@ export async function action({ request, params }: Route.ActionArgs) {
       return Response.json({ error: "Forbidden" }, { status: 403 });
     }
     await deletePrefix(rec.id);
-    await prisma.meetingRecording.delete({ where: { id: rec.id } });
-    await logAuditEvent({
-      action: "recording.discard",
-      userId: auth.user.sub,
-      targetId: rec.id,
-      metadata: { ownerId: rec.userId, documentName: rec.documentName, status: rec.status },
-      request,
-    });
+    await deleteRecordings([rec], memberActor(auth.user.sub), { reason: "user", request });
     return Response.json({ ok: true });
   }
   if (request.method !== "POST") {
@@ -394,7 +388,7 @@ export async function action({ request, params }: Route.ActionArgs) {
         return Response.json({ error: "ownerOnly" }, { status: 403 });
       }
     }
-    await requestStop(rec);
+    await requestStop(rec, { actorId: auth.user.sub, final: body.final === true, byOwner: isOwner, request });
     if (body.final === true) {
       if (rec.channels.length > 0) {
         await startProcessing(rec);
@@ -402,13 +396,6 @@ export async function action({ request, params }: Route.ActionArgs) {
         await finalizeEmpty(rec);
       }
     }
-    await logAuditEvent({
-      action: "recording.stop",
-      userId: auth.user.sub,
-      targetId: rec.id,
-      metadata: { final: body.final === true, byOwner: isOwner },
-      request,
-    });
     return Response.json({ ok: true });
   }
 

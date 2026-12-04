@@ -1,5 +1,6 @@
 import { prisma } from "~/lib/db.server";
 import { emitPageMoved } from "~/drive/lib/page-moved.server";
+import { patchScheduledMeeting, recordNoteAttached, recordWhiteboardAttached } from "~/calendar/lib/meeting-events.server";
 import { withEvents } from "~/lib/events/emit.server";
 import { formatDateShort } from "~/lib/display";
 import {
@@ -635,9 +636,9 @@ export async function attachMeetingNote(
     // Record the derived type/project on the meeting so it reads the same as
     // one configured at creation (the note page is linked via its
     // meetingNoteId FK).
-    await prisma.scheduledMeeting.update({
-      where: { id: meeting.id },
-      data: {
+    await patchScheduledMeeting(
+      meeting.id,
+      {
         ...(reuseType
           ? {}
           : {
@@ -647,8 +648,18 @@ export async function attachMeetingNote(
             }),
         ...(becomesDefault ? { notebookId: plan!.id } : {}),
       },
-    });
+      "project",
+      input.actorId,
+    );
   }
+  await withEvents((tx) =>
+    recordNoteAttached(tx, {
+      meetingId: meeting.id,
+      pageId: notePageId,
+      occurrenceStart: occurrence.originalStart,
+      actorId: input.actorId,
+    }),
+  );
 
   if (notebookId) await syncMeetingShares(meeting.id, input.request);
 
@@ -778,15 +789,20 @@ export async function attachMeetingWhiteboard(
   // Record the derived type on a note-less meeting so it reads the same as one
   // configured at creation (a meeting that already had a type keeps it).
   if (!useExisting) {
-    await prisma.scheduledMeeting.update({
-      where: { id: meeting.id },
-      data: {
+    await patchScheduledMeeting(
+      meeting.id,
+      {
         meetingType,
         meetingTypeLabel: meetingType === "Other" ? meetingTypeLabel : null,
         projectId: projectId ?? null,
       },
-    });
+      "project",
+      input.actorId,
+    );
   }
+  await withEvents((tx) =>
+    recordWhiteboardAttached(tx, { meetingId: meeting.id, pageId: whiteboardPageId, actorId: input.actorId }),
+  );
 
   // Backfill the attendance roster (idempotent — a note or SelfCheckIn meeting
   // may already have rows).
@@ -958,15 +974,17 @@ export async function setMeetingProject(
     notebookId ??= filedIn;
   }
 
-  await prisma.scheduledMeeting.update({
-    where: { id: meeting.id },
-    data: {
+  await patchScheduledMeeting(
+    meeting.id,
+    {
       meetingType: input.meetingType,
       meetingTypeLabel,
       projectId: proj.id,
       ...(notebookId ? { notebookId } : {}),
     },
-  });
+    "project",
+    input.actorId,
+  );
   if (notebookId && meeting.notebookId && meeting.notebookId !== notebookId) {
     await trashNotebookIfAbandoned(meeting.notebookId, input.actorId);
   }
