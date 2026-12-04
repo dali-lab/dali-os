@@ -2,16 +2,15 @@ import { prisma } from "~/lib/db.server";
 import { setFormArchived } from "~/forms/lib/form-page.server";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { canEditFile } from "~/lib/fileAccess.server";
-import { logAuditEvent } from "~/lib/audit";
 import { canManageFormPlacement } from "~/forms/lib/form-access.server";
 import { trashNote, trashNotebook } from "~/calendar/lib/notebooks.server";
-import { archiveNote } from "~/members/lib/personal-notes-actions.server";
 import { NoteForbiddenError, NoteNotFoundError, requireNoteOwner } from "~/members/lib/personal-notes.server";
 import { requireForAction } from "../../errors";
 import type { McpCtx, McpTool } from "~/mcp/registry";
 import { runDeleteProjectDocument, runDeleteProjectFile } from "../document-curation";
 import { runDeleteLabDocument } from "./lab-documents";
-import { archiveDescendants, restorePageSubtree } from "~/drive/lib/page-trash.server";
+import { trashPage as trashPageTree, restorePageSubtree } from "~/drive/lib/page-trash.server";
+import { restoreFile, trashFile as trashFileRow } from "~/drive/lib/file-lifecycle.server";
 
 export const MANAGE_DRIVE_TRASH_TOOL_DEF = {
   name: "manage_drive_trash",
@@ -77,13 +76,7 @@ async function trashFile(callerId: string, id: string) {
   }
   if (!(await canEditFile(callerId, file))) throw new ManageDriveTrashError("Forbidden", 403);
   if (file.archivedAt !== null) return { ok: true as const, alreadyInTrash: true };
-  await prisma.projectFile.update({ where: { id }, data: { archivedAt: new Date() } });
-  await logAuditEvent({
-    action: "projectFile.delete",
-    userId: callerId,
-    targetId: id,
-    metadata: { title: file.title, via: "mcp" },
-  });
+  await trashFileRow({ fileId: id, actorId: callerId, via: "mcp" });
   return { ok: true as const, alreadyInTrash: false };
 }
 
@@ -110,9 +103,12 @@ async function trashPage(callerId: string, id: string) {
     case "Member":
       try {
         await requireNoteOwner(id, callerId);
-        const at = new Date();
-        const archivedDescendants = await archiveDescendants(id, at, { profileVisible: false, labListing: "None" });
-        await archiveNote(id, callerId, at);
+        const { archivedDescendants } = await trashPageTree({
+          pageId: id,
+          actorId: callerId,
+          via: "mcp",
+          data: { profileVisible: false, labListing: "None" },
+        });
         return { ok: true as const, archivedDescendants };
       } catch (err) {
         if (err instanceof NoteNotFoundError) throw new ManageDriveTrashError("Document not found", 404);
@@ -150,13 +146,13 @@ export async function runManageDriveTrash(callerId: string, input: ManageDriveTr
     });
     if (!file) throw new ManageDriveTrashError("File not found", 404);
     if (!(await canEditFile(callerId, file))) throw new ManageDriveTrashError("Forbidden", 403);
-    await prisma.projectFile.update({ where: { id }, data: { archivedAt: null } });
+    await restoreFile({ fileId: id, actorId: callerId, via: "mcp" });
     return { ok: true };
   }
 
   const access = await getPageAccess(callerId, id, undefined, { includeArchived: true });
   if (!access.canEdit) throw new ManageDriveTrashError("Forbidden", 403);
-  await restorePageSubtree(id);
+  await restorePageSubtree({ pageId: id, actorId: callerId, via: "mcp" });
   return { ok: true };
 }
 

@@ -1,4 +1,10 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
+import { prisma as __txDb } from "~/lib/db.server";
+import { beforeEach as __txBefore } from "vitest";
 
 const h = vi.hoisted(() => ({
   requireAuth: vi.fn(),
@@ -104,12 +110,18 @@ describe("POST /api/notes acts as the session user, never a form-supplied owner"
   });
 
   it.each([
-    ["archive", "archiveNote", {}],
-    ["delete", "deleteNote", {}],
     ["withdraw", "withdrawLabListing", {}],
   ] as const)("%s passes (pageId, session user)", async (intent, fn, extra) => {
     await post(intent, { pageId: "n9", ...extra });
     expect(h.actions[fn]).toHaveBeenCalledWith("n9", "me");
+  });
+
+  it.each([
+    ["archive", "archiveNote"],
+    ["delete", "deleteNote"],
+  ] as const)("%s passes (pageId, session user, request)", async (intent, fn) => {
+    await post(intent, { pageId: "n9" });
+    expect(h.actions[fn]).toHaveBeenCalledWith("n9", "me", expect.any(Request));
   });
 
   it("visibility is public only for the literal 'true'", async () => {
@@ -238,4 +250,8 @@ describe("error mapping", () => {
     h.actions.deleteNote.mockRejectedValue(new Error("db down"));
     await expect(post("delete", { pageId: "n1" })).rejects.toThrow("db down");
   });
+});
+
+__txBefore(() => {
+  (__txDb as any).$transaction = vi.fn((arg: any) => (typeof arg === "function" ? arg(__txDb) : Promise.all(arg)));
 });

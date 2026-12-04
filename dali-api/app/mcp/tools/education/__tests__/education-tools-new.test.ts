@@ -36,6 +36,7 @@ vi.mock("~/mcp/registry", async () => {
 // ─── DB mock ─────────────────────────────────────────────────────────────────
 
 vi.mock("~/lib/db.server");
+vi.mock("~/drive/lib/page-update.server", () => ({ updatePage: vi.fn() }));
 
 // ─── Role + access mocks ──────────────────────────────────────────────────────
 
@@ -102,6 +103,7 @@ vi.mock("~/education/lib/offerings.server", () => ({
 
 // ─── Imports ──────────────────────────────────────────────────────────────────
 
+import { updatePage } from "~/drive/lib/page-update.server";
 import { isCore } from "~/lib/roles";
 import { isOfferingManager } from "~/education/lib/access.server";
 import { submitAssignment, gradeSubmission } from "~/education/lib/assignments.server";
@@ -504,10 +506,7 @@ describe("manage_offering_materials", () => {
       pageId: "page1",
       sessionId: "s1",
     });
-    expect(mockPrisma.page.update).toHaveBeenCalledWith({
-      where: { id: "page1" },
-      data: { sessionId: "s1" },
-    });
+    expect(updatePage).toHaveBeenCalledWith({ pageId: "page1", data: { sessionId: "s1" }, actorId: expect.any(String) });
     expect(result).toMatchObject({ ok: true });
   });
 });

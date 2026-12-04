@@ -1,4 +1,10 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
+import { prisma as __txDb } from "~/lib/db.server";
+import { beforeEach as __txBefore } from "vitest";
 
 vi.mock("~/lib/db.server", () => {
   const model = (...names: string[]) => Object.fromEntries(names.map((n) => [n, vi.fn()]));
@@ -452,4 +458,8 @@ describe("getCertificateWebTemplate", () => {
       inline: true,
     });
   });
+});
+
+__txBefore(() => {
+  (__txDb as any).$transaction = vi.fn((arg: any) => (typeof arg === "function" ? arg(__txDb) : Promise.all(arg)));
 });

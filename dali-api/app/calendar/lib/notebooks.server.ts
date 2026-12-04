@@ -17,6 +17,9 @@ import {
   pageDepth,
   trashNotebookIfAbandoned,
 } from "~/lib/pages.server";
+import { trashPage } from "~/drive/lib/page-trash.server";
+import { updatePage } from "~/drive/lib/page-update.server";
+import { emit, memberActor, withEvents } from "~/lib/events/emit.server";
 import { seedPageFromTemplate } from "~/calendar/lib/meeting-artifacts.server";
 import { resolveMeetingOccurrence } from "~/calendar/lib/meeting-roster.server";
 import { formatDateShort } from "~/lib/display";
@@ -230,7 +233,7 @@ export async function setNotebookTemplate(
 ): Promise<void> {
   await loadManageableNotebook(notebookId, actorId);
   if (templatePageId) await assertViewableTemplate(templatePageId, actorId);
-  await prisma.page.update({ where: { id: notebookId }, data: { templatePageId } });
+  await updatePage({ pageId: notebookId, data: { templatePageId }, actorId });
 }
 
 /**
@@ -259,16 +262,13 @@ export async function detachNote(pageId: string, actorId: string): Promise<void>
     throw new NotebookError("You can't manage this notebook", 403);
   }
   if (!notebook) {
-    await prisma.page.update({
-      where: { id: pageId },
-      data: { meetingNoteId: null, meetingOccurrenceStart: null },
-    });
+    await updatePage({ pageId, data: { meetingNoteId: null, meetingOccurrenceStart: null }, actorId });
     return;
   }
 
   await assertCanEditFolder(notebook.parentPageId, actorId);
-  await prisma.page.update({
-    where: { id: pageId },
+  await updatePage({
+    pageId,
     data: {
       meetingNoteId: null,
       meetingOccurrenceStart: null,
@@ -276,8 +276,9 @@ export async function detachNote(pageId: string, actorId: string): Promise<void>
       position: await nextPosition(page.workspaceType, page.workspaceId, notebook.parentPageId),
       pinnedAt: null,
     },
+    actorId,
   });
-  await trashNotebookIfAbandoned(notebook.id);
+  await trashNotebookIfAbandoned(notebook.id, actorId);
   await syncMeetingShares(page.meetingNoteId);
 }
 
@@ -313,7 +314,7 @@ export async function setNoteDate(pageId: string, date: Date | null, actorId: st
   if (!(await canManageNotebook(actorId, page.parent))) {
     throw new NotebookError("You can't manage this notebook", 403);
   }
-  await prisma.page.update({ where: { id: pageId }, data: { meetingOccurrenceStart: date } });
+  await updatePage({ pageId, data: { meetingOccurrenceStart: date }, actorId });
 }
 
 /**
@@ -437,7 +438,7 @@ export async function setSeriesNotebook(
 
 /** Move every live tab of `sourceId` into `targetId`, point the series that
  *  used the source at the target, and retire the source. */
-export async function mergeNotebooks(sourceId: string, targetId: string, actorId: string): Promise<{ moved: number }> {
+export async function mergeNotebooks(sourceId: string, targetId: string, actorId: string, request?: Request): Promise<{ moved: number }> {
   if (sourceId === targetId) throw new NotebookError("A notebook can't be merged into itself", 400);
   const [source] = await Promise.all([
     loadManageableNotebook(sourceId, actorId),
@@ -448,17 +449,27 @@ export async function mergeNotebooks(sourceId: string, targetId: string, actorId
     orderBy: [{ meetingOccurrenceStart: "asc" }, { position: "asc" }],
     select: { id: true },
   });
-  for (const tab of tabs) await moveIntoNotebook(tab.id, targetId);
+  for (const tab of tabs) await moveIntoNotebook(tab.id, targetId, undefined, actorId);
   const meetings = await prisma.scheduledMeeting.findMany({ where: { notebookId: sourceId }, select: { id: true } });
-  await prisma.scheduledMeeting.updateMany({ where: { notebookId: sourceId }, data: { notebookId: targetId } });
-  await prisma.page.update({ where: { id: sourceId }, data: retireData(source) });
+  await withEvents(async (db) => {
+    await db.scheduledMeeting.updateMany({ where: { notebookId: sourceId }, data: { notebookId: targetId } });
+    await db.page.update({ where: { id: sourceId }, data: retireData(source) });
+    await emit(db, {
+      type: "notebook.merged",
+      entityId: sourceId,
+      actor: memberActor(actorId),
+      data: { intoNotebookId: targetId, tabs: tabs.length },
+      request,
+      auditMetadata: { moved: tabs.length },
+    });
+  });
   for (const m of meetings) await syncMeetingShares(m.id);
   return { moved: tabs.length };
 }
 
 /** Every tab becomes a plain doc in the notebook's folder (a note keeps its
  *  meeting link), the series stop pointing at it, and the notebook is archived. */
-export async function dissolveNotebook(notebookId: string, actorId: string): Promise<{ moved: number }> {
+export async function dissolveNotebook(notebookId: string, actorId: string, request?: Request): Promise<{ moved: number }> {
   const notebook = await loadManageableNotebook(notebookId, actorId);
   await assertCanEditFolder(notebook.parentPageId, actorId);
   const [tabs, base, meetings] = await Promise.all([
@@ -470,16 +481,24 @@ export async function dissolveNotebook(notebookId: string, actorId: string): Pro
     nextPosition(notebook.workspaceType, notebook.workspaceId, notebook.parentPageId),
     prisma.scheduledMeeting.findMany({ where: { notebookId }, select: { id: true } }),
   ]);
-  await prisma.$transaction([
-    ...tabs.map((tab, index) =>
-      prisma.page.update({
+  await withEvents(async (db) => {
+    for (const [index, tab] of tabs.entries()) {
+      await db.page.update({
         where: { id: tab.id },
         data: { parentPageId: notebook.parentPageId, position: base + index, pinnedAt: null },
-      }),
-    ),
-    prisma.scheduledMeeting.updateMany({ where: { notebookId }, data: { notebookId: null } }),
-    prisma.page.update({ where: { id: notebookId }, data: retireData(notebook) }),
-  ]);
+      });
+    }
+    await db.scheduledMeeting.updateMany({ where: { notebookId }, data: { notebookId: null } });
+    await db.page.update({ where: { id: notebookId }, data: retireData(notebook) });
+    await emit(db, {
+      type: "notebook.dissolved",
+      entityId: notebookId,
+      actor: memberActor(actorId),
+      data: { tabs: tabs.length, parentPageId: notebook.parentPageId },
+      request,
+      auditMetadata: { moved: tabs.length },
+    });
+  });
   for (const m of meetings) await removeMeetingShares(m.id);
   return { moved: tabs.length };
 }
@@ -490,6 +509,7 @@ export async function trashNote(
   pageId: string,
   actorId: string,
   notebookId?: string,
+  request?: Request,
 ): Promise<{ notebookTrashed: boolean }> {
   const page = await prisma.page.findUnique({
     where: { id: pageId },
@@ -510,21 +530,14 @@ export async function trashNote(
   if (notebookId && page.parent.id !== notebookId) throw new NotebookError("Document not found", 404);
   await loadEditableNotebook(page.parent.id, actorId);
 
-  await prisma.page.update({ where: { id: pageId }, data: { archivedAt: new Date() } });
-  await trashNotebookIfAbandoned(page.parent.id);
+  await trashPage({ pageId, actorId, request, subtree: false, auditMetadata: { notebookId: page.parent.id } });
+  await trashNotebookIfAbandoned(page.parent.id, actorId);
   if (page.meetingNoteId) await syncMeetingShares(page.meetingNoteId);
   const notebook = await prisma.page.findUnique({ where: { id: page.parent.id }, select: { archivedAt: true } });
   return { notebookTrashed: notebook?.archivedAt != null };
 }
 
-export async function trashNotebook(notebookId: string, actorId: string): Promise<void> {
+export async function trashNotebook(notebookId: string, actorId: string, request?: Request): Promise<void> {
   await loadManageableNotebook(notebookId, actorId);
-  const subtree = await collectSubtree(notebookId);
-  // The series keeps pointing at the notebook and its meeting shares stay: an
-  // archived page grants nothing while in Trash, and a restore re-attaches
-  // without anyone re-picking or re-sharing.
-  await prisma.page.updateMany({
-    where: { id: { in: [notebookId, ...subtree.ids] }, archivedAt: null },
-    data: { archivedAt: new Date() },
-  });
+  await trashPage({ pageId: notebookId, actorId, request, auditMetadata: { notebook: true } });
 }

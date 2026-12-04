@@ -4,6 +4,8 @@ import { isCore, isProjectMember, isLabMemberOrAlum } from "~/lib/roles";
 import { isOfferingManager } from "~/lib/offering-manager.server";
 import { canManageSharing } from "~/lib/page-share-access.server";
 import { logAuditEvent } from "~/lib/audit";
+import { withEvents } from "~/lib/events/emit.server";
+import { emitPageMoved } from "~/drive/lib/page-moved.server";
 import type { Prisma, WorkspaceType } from "~/generated/prisma/client";
 import { MAX_PAGE_DEPTH, collectSubtree } from "~/lib/pages.server";
 import { loadAncestorChain, chainDepth, chainHasAncestor, chainGoverningScope } from "~/drive/lib/page-ancestry.server";
@@ -436,36 +438,39 @@ export async function movePage({
     ? subtree.ids.filter((id) => !movedPageIds.includes(id))
     : [];
 
-  await prisma.$transaction([
-    prisma.page.update({
+  await withEvents(async (db) => {
+    await db.page.update({
       where: { id: pageId },
       data: {
         parentPageId,
         ...crossData,
         ...(appendPosition !== null ? { position: appendPosition } : {}),
       },
-    }),
-    ...(movedPageIds.length
-      ? [prisma.page.updateMany({ where: { id: { in: movedPageIds } }, data: childData })]
-      : []),
-    ...(restrictOnlyIds.length
-      ? [
-          prisma.page.updateMany({
-            where: { id: { in: restrictOnlyIds } },
-            data: { linkAccess: "Restricted", linkPermission: "View" },
-          }),
-        ]
-      : []),
-    ...(movedFileIds.length
-      ? [prisma.projectFile.updateMany({ where: { id: { in: movedFileIds } }, data: fileData })]
-      : []),
-    ...(appendOnly
-      ? []
-      : order.map((id, index) => prisma.page.update({ where: { id }, data: { position: index } }))),
-  ]);
+    });
+    if (movedPageIds.length) await db.page.updateMany({ where: { id: { in: movedPageIds } }, data: childData });
+    if (restrictOnlyIds.length) {
+      await db.page.updateMany({
+        where: { id: { in: restrictOnlyIds } },
+        data: { linkAccess: "Restricted", linkPermission: "View" },
+      });
+    }
+    if (movedFileIds.length) await db.projectFile.updateMany({ where: { id: { in: movedFileIds } }, data: fileData });
+    if (!appendOnly) {
+      for (const [index, id] of order.entries()) await db.page.update({ where: { id }, data: { position: index } });
+    }
+    await emitPageMoved(db, {
+      pageId,
+      actorId: userId,
+      from,
+      to: { workspaceType: dest.type, workspaceId: dest.id, parentPageId },
+      descendants: movedPageIds.length,
+      files: movedFileIds.length,
+      request,
+    });
+  });
 
   const [clearedReceivers] = await Promise.all([
-    clearTypeIfLeavingRoot(subtreeFolderIds),
+    clearTypeIfLeavingRoot(subtreeFolderIds, userId),
     sameWorkspace
       ? undefined
       : logAuditEvent({

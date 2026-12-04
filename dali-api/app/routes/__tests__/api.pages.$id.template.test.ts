@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/drive/lib/page-update.server", () => ({ updatePage: vi.fn(), setDefaultMeetingNoteTemplate: vi.fn() }));
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn(), isProjectMember: vi.fn() }));
 vi.mock("~/lib/pageAccess.server", async (importOriginal) => ({
@@ -14,6 +15,7 @@ vi.mock("~/lib/cors", () => ({
 }));
 
 import { prisma } from "~/lib/db.server";
+import { setDefaultMeetingNoteTemplate, updatePage } from "~/drive/lib/page-update.server";
 import { requireAuth } from "~/lib/auth";
 import { isCore, isProjectMember } from "~/lib/roles";
 import { getPageAccess } from "~/lib/pageAccess.server";
@@ -70,10 +72,7 @@ describe("POST /api/pages/:id/template — setTemplate", () => {
     const res = await run({ intent: "setTemplate", isTemplate: true });
 
     expect(res.status).toBe(200);
-    expect(mockPrisma.page.update).toHaveBeenCalledWith({
-      where: { id: "page-1" },
-      data: { isTemplate: true },
-    });
+    expect(updatePage).toHaveBeenCalledWith(expect.objectContaining({ pageId: "page-1", data: { isTemplate: true }, actorId: USER_ID }));
   });
 
   it("403s a caller without edit access", async () => {
@@ -82,7 +81,7 @@ describe("POST /api/pages/:id/template — setTemplate", () => {
     const res = await run({ intent: "setTemplate", isTemplate: true });
 
     expect(res.status).toBe(403);
-    expect(mockPrisma.page.update).not.toHaveBeenCalled();
+    expect(updatePage).not.toHaveBeenCalled();
   });
 });
 
@@ -177,14 +176,9 @@ describe("POST /api/pages/:id/template — setLabMeetingNoteDefault", () => {
     const res = await run({ intent: "setLabMeetingNoteDefault", meetingType: "Team", active: true });
 
     expect(res.status).toBe(200);
-    expect(mockPrisma.page.updateMany).toHaveBeenCalledWith({
-      where: { defaultMeetingNoteFor: "Team", id: { not: "page-1" } },
-      data: { defaultMeetingNoteFor: null },
-    });
-    expect(mockPrisma.page.update).toHaveBeenCalledWith({
-      where: { id: "page-1" },
-      data: { defaultMeetingNoteFor: "Team" },
-    });
+    expect(setDefaultMeetingNoteTemplate).toHaveBeenCalledWith(
+      expect.objectContaining({ pageId: "page-1", meetingType: "Team", actorId: USER_ID }),
+    );
   });
 
   it("403s a non-Core caller", async () => {
@@ -193,7 +187,7 @@ describe("POST /api/pages/:id/template — setLabMeetingNoteDefault", () => {
     const res = await run({ intent: "setLabMeetingNoteDefault", meetingType: "Team", active: true });
 
     expect(res.status).toBe(403);
-    expect(mockPrisma.page.update).not.toHaveBeenCalled();
+    expect(updatePage).not.toHaveBeenCalled();
   });
 
   it("clears this page's own default when unset", async () => {
@@ -203,11 +197,10 @@ describe("POST /api/pages/:id/template — setLabMeetingNoteDefault", () => {
     const res = await run({ intent: "setLabMeetingNoteDefault", meetingType: "Team", active: false });
 
     expect(res.status).toBe(200);
-    expect(mockPrisma.page.update).toHaveBeenCalledWith({
-      where: { id: "page-1" },
-      data: { defaultMeetingNoteFor: null },
-    });
-    expect(mockPrisma.page.updateMany).not.toHaveBeenCalled();
+    expect(updatePage).toHaveBeenCalledWith(
+      expect.objectContaining({ pageId: "page-1", data: { defaultMeetingNoteFor: null }, actorId: USER_ID }),
+    );
+    expect(setDefaultMeetingNoteTemplate).not.toHaveBeenCalled();
   });
 
   it("400s a project-scoped page", async () => {
@@ -248,8 +241,8 @@ describe("POST /api/pages/:id/template — common guards", () => {
     const res = await run({ intent: "setLabMeetingNoteDefault", meetingType: "Partner", active: true });
 
     expect(res.status).toBe(400);
-    expect(mockPrisma.page.update).not.toHaveBeenCalled();
-    expect(mockPrisma.page.updateMany).not.toHaveBeenCalled();
+    expect(updatePage).not.toHaveBeenCalled();
+    expect(setDefaultMeetingNoteTemplate).not.toHaveBeenCalled();
   });
 
   it("still clears a Partner default a page already holds", async () => {
@@ -259,10 +252,9 @@ describe("POST /api/pages/:id/template — common guards", () => {
     const res = await run({ intent: "setLabMeetingNoteDefault", meetingType: "Partner", active: false });
 
     expect(res.status).toBe(200);
-    expect(mockPrisma.page.update).toHaveBeenCalledWith({
-      where: { id: "page-1" },
-      data: { defaultMeetingNoteFor: null },
-    });
+    expect(updatePage).toHaveBeenCalledWith(
+      expect.objectContaining({ pageId: "page-1", data: { defaultMeetingNoteFor: null }, actorId: USER_ID }),
+    );
   });
 
   it("400s an invalid body", async () => {

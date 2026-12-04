@@ -11,10 +11,9 @@
 //   Member scope — any authenticated caller (the file is owned by the caller).
 //                  If folderPageId given, must have edit access to it.
 
-import { prisma } from "~/lib/db.server";
 import { isLabMemberOrAlum } from "~/lib/roles";
 import { getPageAccess } from "~/lib/pageAccess.server";
-import { logAuditEvent } from "~/lib/audit";
+import { createFileWithVersion } from "~/drive/lib/file-lifecycle.server";
 
 export const UPLOAD_DRIVE_FILE_TOOL = {
   name: "upload_drive_file",
@@ -95,40 +94,22 @@ export async function runUploadDriveFile(callerId: string, input: Input) {
   }
   // Member scope: any authenticated caller; the file becomes theirs.
 
-  const file = await prisma.$transaction(async (tx) => {
-    const created = await tx.projectFile.create({
-      data: {
-        title: input.title,
-        workspaceType: scope,
-        workspaceId: scope === "Member" ? callerId : null,
-        folderPageId: folderPageId ?? null,
-      },
-      select: { id: true },
-    });
-    const version = await tx.projectFileVersion.create({
-      data: {
-        fileId: created.id,
-        s3Key: input.s3Key,
-        fileName: input.fileName,
-        contentType: input.contentType,
-        sizeBytes: input.sizeBytes,
-        uploadedById: callerId,
-      },
-      select: { id: true },
-    });
-    await tx.projectFile.update({
-      where: { id: created.id },
-      data: { currentVersionId: version.id },
-    });
-    return created;
+  const file = await createFileWithVersion({
+    actorId: callerId,
+    via: "mcp",
+    file: {
+      title: input.title,
+      workspaceType: scope,
+      workspaceId: scope === "Member" ? callerId : null,
+      folderPageId: folderPageId ?? null,
+    },
+    version: {
+      s3Key: input.s3Key,
+      fileName: input.fileName,
+      contentType: input.contentType,
+      sizeBytes: input.sizeBytes,
+    },
   });
-
-  await logAuditEvent({
-    action: "projectFile.create",
-    userId: callerId,
-    targetId: file.id,
-    metadata: { scope, title: input.title, folderPageId: folderPageId ?? null },
-  }).catch((err) => console.error("upload_drive_file audit failed", err));
 
   return { id: file.id };
 }

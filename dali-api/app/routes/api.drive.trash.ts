@@ -23,7 +23,8 @@ import { isRoot, ROOT_DELETE_ERROR } from "~/drive/lib/drive-roots";
 import { canManageFormPlacement } from "~/forms/lib/form-access.server";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { logAuditEvent } from "~/lib/audit";
-import { restorePageSubtree } from "~/drive/lib/page-trash.server";
+import { purgePage, restorePageSubtree } from "~/drive/lib/page-trash.server";
+import { purgeFile, restoreFile } from "~/drive/lib/file-lifecycle.server";
 import { CURSOR_DONE, decodeCursor, encodeCursor, joinPairCursor, keysetAfter, splitPairCursor, type KeysetCursor } from "~/lib/pagination";
 
 export const TRASH_PAGE_SIZE = 50;
@@ -244,23 +245,23 @@ export async function action({ request }: Route.ActionArgs) {
       if (!file) return withCors(request, Response.json({ error: "Not found" }, { status: 404 }));
       const ok = await canEditFile(userId, file, request);
       if (!ok) return withCors(request, Response.json({ error: "Forbidden" }, { status: 403 }));
-      await prisma.projectFile.update({ where: { id }, data: { archivedAt: null } });
-      title = file.title;
+      await restoreFile({ fileId: id, actorId: userId, request });
     } else if (type === "doc" || type === "folder") {
       const access = await getPageAccess(userId, id, request, { includeArchived: true });
       if (!access.canEdit) return withCors(request, Response.json({ error: "Forbidden" }, { status: 403 }));
-      title = await pageTitle(id);
-      await restorePageSubtree(id);
+      await restorePageSubtree({ pageId: id, actorId: userId, request });
     } else {
       return withCors(request, Response.json({ error: "Unknown type" }, { status: 400 }));
     }
-    await logAuditEvent({
-      action: "drive.trash.restore",
-      userId,
-      targetId: id,
-      metadata: { type, title },
-      request,
-    });
+    if (type === "form") {
+      await logAuditEvent({
+        action: "drive.trash.restore",
+        userId,
+        targetId: id,
+        metadata: { type, title },
+        request,
+      });
+    }
     return withCors(request, Response.json({ ok: true }));
   }
 
@@ -293,8 +294,7 @@ export async function action({ request }: Route.ActionArgs) {
       if (!file) return withCors(request, Response.json({ error: "Not found" }, { status: 404 }));
       const ok = await canEditFile(userId, file, request);
       if (!ok) return withCors(request, Response.json({ error: "Forbidden" }, { status: 403 }));
-      await prisma.projectFile.delete({ where: { id } });
-      title = file.title;
+      await purgeFile({ fileId: id, actorId: userId, request });
     } else if (type === "doc" || type === "folder") {
       // includeArchived, same as restore: everything in Trash is archived by
       // definition, so without it getPageAccess denies every caller and purge
@@ -302,7 +302,6 @@ export async function action({ request }: Route.ActionArgs) {
       const access = await getPageAccess(userId, id, request, { includeArchived: true });
       if (!access.canEdit) return withCors(request, Response.json({ error: "Forbidden" }, { status: 403 }));
       const target = await prisma.page.findUnique({ where: { id }, select: { folderType: true, title: true } });
-      title = target?.title ?? null;
       if (target && isRoot(target)) {
         return withCors(request, Response.json({ error: ROOT_DELETE_ERROR }, { status: 400 }));
       }
@@ -323,17 +322,19 @@ export async function action({ request }: Route.ActionArgs) {
           ),
         );
       }
-      await prisma.page.delete({ where: { id } });
+      await purgePage({ pageId: id, actorId: userId, request });
     } else {
       return withCors(request, Response.json({ error: "Unknown type" }, { status: 400 }));
     }
-    await logAuditEvent({
-      action: "drive.trash.purge",
-      userId,
-      targetId: id,
-      metadata: { type, title },
-      request,
-    });
+    if (type === "form") {
+      await logAuditEvent({
+        action: "drive.trash.purge",
+        userId,
+        targetId: id,
+        metadata: { type, title },
+        request,
+      });
+    }
     return withCors(request, Response.json({ ok: true }));
   }
 

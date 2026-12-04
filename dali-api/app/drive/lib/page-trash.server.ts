@@ -1,27 +1,57 @@
 import { prisma } from "~/lib/db.server";
 import { MAX_PAGE_DEPTH, collectSubtree } from "~/lib/pages.server";
+import { pageDocName } from "~/collab/roomName";
+import { emit, memberActor, SYSTEM, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 import type { Prisma } from "~/generated/prisma/client";
 
-export async function archiveDescendants(
-  rootId: string,
-  at: Date,
-  data: Prisma.PageUpdateManyMutationInput = {},
-): Promise<number> {
-  const { ids } = await collectSubtree(rootId);
-  if (ids.length === 0) return 0;
-  await prisma.page.updateMany({
-    where: { id: { in: ids }, archivedAt: null },
-    data: { ...data, archivedAt: at },
+type Meta = Record<string, Prisma.InputJsonValue>;
+type Via = "mcp";
+
+type Common = { pageId: string; actorId: string | null; request?: Request; via?: Via; auditMetadata?: Meta };
+
+const actorOf = (id: string | null) => (id ? memberActor(id) : SYSTEM);
+const viaMeta = (via?: Via): Meta => (via ? { via } : {});
+
+export async function trashPage(
+  args: Common & { data?: Prisma.PageUpdateManyMutationInput; subtree?: boolean },
+  tx?: EventTx,
+): Promise<{ archivedDescendants: number }> {
+  const page = await prisma.page.findUnique({
+    where: { id: args.pageId },
+    select: { kind: true, workspaceType: true, workspaceId: true },
   });
-  return ids.length;
+  if (!page) return { archivedDescendants: 0 };
+  const ids = args.subtree === false ? [] : (await collectSubtree(args.pageId)).ids;
+  const at = new Date();
+  const data = { ...args.data, archivedAt: at };
+  return withEventsTx(tx, async (db) => {
+    const root = await db.page.updateMany({ where: { id: args.pageId, archivedAt: null }, data });
+    if (root.count === 0) return { archivedDescendants: 0 };
+    if (ids.length > 0) {
+      await db.page.updateMany({ where: { id: { in: ids }, archivedAt: null }, data });
+    }
+    await emit(db, {
+      type: "document.trashed",
+      entityId: args.pageId,
+      actor: actorOf(args.actorId),
+      data: {
+        pageKind: page.kind,
+        workspaceType: page.workspaceType,
+        workspaceId: page.workspaceId,
+        descendants: ids.length,
+      },
+      request: args.request,
+      auditMetadata: { soft: true, ...viaMeta(args.via), ...args.auditMetadata },
+    });
+    return { archivedDescendants: ids.length };
+  });
 }
 
-// Pages trashed with the root share its archivedAt; ones trashed on their own earlier stay in the trash.
-export async function restorePageSubtree(rootId: string): Promise<void> {
+async function trashedSubtreeIds(rootId: string): Promise<string[]> {
   const root = await prisma.page.findUnique({ where: { id: rootId }, select: { archivedAt: true } });
-  await prisma.page.update({ where: { id: rootId }, data: { archivedAt: null } });
   const at = root?.archivedAt;
-  if (!at) return;
+  if (!at) return [];
+  const all: string[] = [];
   let frontier = [rootId];
   for (let depth = 0; depth < MAX_PAGE_DEPTH && frontier.length > 0; depth++) {
     const children = await prisma.page.findMany({
@@ -29,7 +59,59 @@ export async function restorePageSubtree(rootId: string): Promise<void> {
       select: { id: true },
     });
     frontier = children.map((c) => c.id);
-    if (frontier.length === 0) break;
-    await prisma.page.updateMany({ where: { id: { in: frontier } }, data: { archivedAt: null } });
+    all.push(...frontier);
   }
+  return all;
+}
+
+// Pages trashed with the root share its archivedAt; ones trashed on their own earlier stay in the trash.
+export async function restorePageSubtree(args: Common, tx?: EventTx): Promise<void> {
+  const [page, descendants] = await Promise.all([
+    prisma.page.findUnique({ where: { id: args.pageId }, select: { title: true } }),
+    trashedSubtreeIds(args.pageId),
+  ]);
+  await withEventsTx(tx, async (db) => {
+    await db.page.update({ where: { id: args.pageId }, data: { archivedAt: null } });
+    if (descendants.length > 0) {
+      await db.page.updateMany({ where: { id: { in: descendants } }, data: { archivedAt: null } });
+    }
+    await emit(db, {
+      type: "document.restored",
+      entityId: args.pageId,
+      actor: actorOf(args.actorId),
+      data: { descendants: descendants.length },
+      request: args.request,
+      auditMetadata: {
+        type: "doc",
+        ...(page?.title ? { title: page.title } : {}),
+        ...viaMeta(args.via),
+        ...args.auditMetadata,
+      },
+    });
+  });
+}
+
+export async function purgePage(args: Common, tx?: EventTx): Promise<void> {
+  const page = await prisma.page.findUnique({
+    where: { id: args.pageId },
+    select: { kind: true, title: true, workspaceType: true, workspaceId: true },
+  });
+  if (!page) return;
+  await withEventsTx(tx, async (db) => {
+    await db.collabDocument.deleteMany({ where: { name: pageDocName(args.pageId) } });
+    await db.page.delete({ where: { id: args.pageId } });
+    await emit(db, {
+      type: "document.purged",
+      entityId: args.pageId,
+      actor: actorOf(args.actorId),
+      data: { pageKind: page.kind, workspaceType: page.workspaceType, workspaceId: page.workspaceId },
+      request: args.request,
+      auditMetadata: {
+        type: "doc",
+        ...(page.title ? { title: page.title } : {}),
+        ...viaMeta(args.via),
+        ...args.auditMetadata,
+      },
+    });
+  });
 }

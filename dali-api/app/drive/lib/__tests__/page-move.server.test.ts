@@ -23,6 +23,10 @@ vi.mock("~/lib/roles", () => ({
 vi.mock("~/lib/offering-manager.server", () => ({ isOfferingManager: vi.fn() }));
 vi.mock("~/lib/page-share-access.server", () => ({ canManageSharing: vi.fn() }));
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/pages.server", async (importActual) => ({
   ...(await importActual<typeof import("~/lib/pages.server")>()),
   collectSubtree: vi.fn(),
@@ -48,6 +52,7 @@ import { prisma } from "~/lib/db.server";
 import { isCore, isLabMemberOrAlum } from "~/lib/roles";
 import { canManageSharing } from "~/lib/page-share-access.server";
 import { logAuditEvent } from "~/lib/audit";
+import { emit } from "~/lib/events/emit.server";
 import { collectSubtree, MAX_PAGE_DEPTH } from "~/lib/pages.server";
 import { clearTypeIfLeavingRoot } from "~/drive/lib/drive-receivers.server";
 import { getPageAccess } from "~/lib/pageAccess.server";
@@ -119,7 +124,8 @@ beforeEach(() => {
   m.projectFile.updateMany.mockImplementation((arg: unknown) => ({ op: "projectFile.updateMany", arg }));
   m.signingDocument.count.mockResolvedValue(0);
   m.rubric.count.mockResolvedValue(0);
-  m.$transaction.mockResolvedValue([]);
+  m.$transaction.mockImplementation((fn: (tx: unknown) => unknown) => fn(m));
+  vi.mocked(emit).mockResolvedValue(undefined);
   vi.mocked(isCore).mockResolvedValue(false);
   vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
   vi.mocked(canManageSharing).mockResolvedValue(true);
@@ -411,8 +417,26 @@ describe("movePage: cross-workspace move", () => {
 
     expect(result.ok).toBe(true);
     expect(m.$transaction).toHaveBeenCalledTimes(1);
-    const ops = m.$transaction.mock.calls[0][0].map((o: any) => o.op);
-    expect(ops).toEqual(["page.update", "page.updateMany", "projectFile.updateMany"]);
+    const order = [m.page.update, m.page.updateMany, m.projectFile.updateMany, vi.mocked(emit)].map(
+      (fn) => fn.mock.invocationCallOrder[0],
+    );
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(emit).toHaveBeenCalledExactlyOnceWith(m, {
+      type: "document.moved",
+      entityId: "page",
+      actor: { kind: "member", userId: "u1" },
+      data: {
+        fromWorkspaceType: "Lab",
+        fromWorkspaceId: null,
+        toWorkspaceType: "Project",
+        toWorkspaceId: "proj",
+        fromParentPageId: null,
+        toParentPageId: null,
+        descendants: 2,
+        files: 1,
+      },
+      request: undefined,
+    });
     expect(m.page.updateMany.mock.calls[0][0].where).toEqual({ id: { in: ["child", "grandchild"] } });
     expect(m.projectFile.findMany).toHaveBeenCalledWith({
       where: { folderPageId: { in: ["page", "child", "grandchild"] }, archivedAt: null },
@@ -429,7 +453,7 @@ describe("movePage: cross-workspace move", () => {
   it("asks which receivers it cleared for the folders it moved", async () => {
     vi.mocked(clearTypeIfLeavingRoot).mockResolvedValue(["page"]);
     expect(await move(toProject)).toEqual({ ok: true, clearedReceivers: ["page"], from: LAB_TOP_LEVEL });
-    expect(clearTypeIfLeavingRoot).toHaveBeenCalledWith(["page", "child", "grandchild"]);
+    expect(clearTypeIfLeavingRoot).toHaveBeenCalledWith(["page", "child", "grandchild"], "u1");
   });
 
   it("does not audit a same-workspace move", async () => {

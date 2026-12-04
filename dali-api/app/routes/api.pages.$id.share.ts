@@ -101,7 +101,7 @@ export async function action({ request, params }: Route.ActionArgs) {
           );
         }
         const permission = parsePermission(str("permission"));
-        const res = await addPageShare(pageId, me, principalType, principalId, permission);
+        const res = await addPageShare(pageId, me, principalType, principalId, permission, undefined, request);
         // Only a real, changed grant to an individual earns a notification —
         // not groups, not an idempotent no-op re-add.
         if (res.changed && principalType === "User" && principalId !== me) {
@@ -116,26 +116,38 @@ export async function action({ request, params }: Route.ActionArgs) {
       }
       case "share-remove": {
         await requirePageShareManager(pageId, me);
-        await removePageShare(pageId, str("shareId") ?? "");
+        await removePageShare(pageId, str("shareId") ?? "", me, undefined, request);
         return withCors(request, Response.json({ ok: true }));
       }
       case "general-access": {
         await requirePageShareManager(pageId, me);
-        const result = await setGeneralAccess(pageId, me, {
-          linkAccess: parseLinkAccess(str("linkAccess")),
-          linkPermission: parsePermission(str("linkPermission")),
-        });
+        const result = await setGeneralAccess(
+          pageId,
+          me,
+          {
+            linkAccess: parseLinkAccess(str("linkAccess")),
+            linkPermission: parsePermission(str("linkPermission")),
+          },
+          undefined,
+          request,
+        );
         return withCors(request, Response.json({ ok: true, ...result }));
       }
       case "folder-scope": {
         await requirePageShareManager(pageId, me);
-        const result = await setFolderScope(pageId, me, {
-          scopeKind: parseScopeKind(str("scopeKind")),
-          scopeGroupId: str("scopeGroupId") ?? null,
-          scopePermission: str("scopePermission")
-            ? parsePermission(str("scopePermission"))
-            : null,
-        });
+        const result = await setFolderScope(
+          pageId,
+          me,
+          {
+            scopeKind: parseScopeKind(str("scopeKind")),
+            scopeGroupId: str("scopeGroupId") ?? null,
+            scopePermission: str("scopePermission")
+              ? parsePermission(str("scopePermission"))
+              : null,
+          },
+          undefined,
+          request,
+        );
         return withCors(request, Response.json({ ok: true, ...result }));
       }
       default:

@@ -1,4 +1,10 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
+import { prisma as __txDb } from "~/lib/db.server";
+import { beforeEach as __txBefore } from "vitest";
 
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/notify.server", () => ({ notify: vi.fn() }));
@@ -256,7 +262,7 @@ describe("setMeetingProject", () => {
 
     it("trashes the old notebook once nothing points at it, and not when it is the same notebook", async () => {
       await refile();
-      expect(trashNotebookIfAbandoned).toHaveBeenCalledWith("old-nb");
+      expect(trashNotebookIfAbandoned).toHaveBeenCalledWith("old-nb", "org-1");
 
       vi.mocked(trashNotebookIfAbandoned).mockClear();
       await refile({ notebookId: "notebook-1" });
@@ -1162,4 +1168,8 @@ describe("where a whiteboard is filed", () => {
       expect(projectPage).toHaveBeenCalledWith(expect.objectContaining({ projectId: "proj-7", parentPageId: "folder-project" }));
     });
   });
+});
+
+__txBefore(() => {
+  (__txDb as any).$transaction = vi.fn((arg: any) => (typeof arg === "function" ? arg(__txDb) : Promise.all(arg)));
 });

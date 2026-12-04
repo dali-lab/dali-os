@@ -1,4 +1,10 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
+import { prisma as __txDb } from "~/lib/db.server";
+import { beforeEach as __txBefore } from "vitest";
 
 vi.mock("~/lib/db.server", () => ({
   prisma: {
@@ -34,6 +40,7 @@ vi.mock("~/lib/pages.server", () => ({
   isAncestorOf: vi.fn(),
   MAX_PAGE_DEPTH: 4,
 }));
+vi.mock("~/drive/lib/page-trash.server", () => ({ trashPage: vi.fn(), purgePage: vi.fn() }));
 vi.mock("~/collab/roomName", () => ({ pageDocName: (id: string) => `page:${id}` }));
 
 import { prisma } from "~/lib/db.server";
@@ -41,6 +48,7 @@ import { logAuditEvent } from "~/lib/audit";
 import { ensureLiveDeck } from "~/lib/live-deck.server";
 import { addPageShare, listPageShares, removePageShare, SharePrincipalError } from "~/lib/page-sharing.server";
 import { NoteForbiddenError, NoteNotFoundError, requireNoteOwner } from "~/members/lib/personal-notes.server";
+import { trashPage, purgePage } from "~/drive/lib/page-trash.server";
 import { assertUniqueName } from "~/drive/lib/page-names.server";
 import { pageDepth, isAncestorOf } from "~/lib/pages.server";
 import {
@@ -91,8 +99,8 @@ describe("ownership: every owner-only write refuses a non-owner and writes nothi
     await expect(call()).rejects.toBeInstanceOf(NoteNotFoundError);
     expect(requireNoteOwner).toHaveBeenCalledWith("n1", INTRUDER);
     expect(m.page.update).not.toHaveBeenCalled();
-    expect(m.page.delete).not.toHaveBeenCalled();
-    expect(m.collabDocument.deleteMany).not.toHaveBeenCalled();
+    expect(trashPage).not.toHaveBeenCalled();
+    expect(purgePage).not.toHaveBeenCalled();
     expect(addPageShare).not.toHaveBeenCalled();
     expect(removePageShare).not.toHaveBeenCalled();
     expect(listPageShares).not.toHaveBeenCalled();
@@ -273,7 +281,7 @@ describe("addNoteShare", () => {
 describe("share list / removal", () => {
   it("removes a share by id for the owner", async () => {
     await removeNoteShare("n1", OWNER, "s1");
-    expect(removePageShare).toHaveBeenCalledWith("n1", "s1");
+    expect(removePageShare).toHaveBeenCalledWith("n1", "s1", OWNER);
   });
 
   it("lists shares for the owner", async () => {
@@ -386,7 +394,7 @@ describe("archiveNote", () => {
   it("refuses a folder that still has children", async () => {
     m.page.count.mockResolvedValue(2);
     await expect(archiveNote("n1", OWNER)).rejects.toThrow("still holds 2 note(s)");
-    expect(m.page.update).not.toHaveBeenCalled();
+    expect(trashPage).not.toHaveBeenCalled();
   });
 
   it("counts only live children, so a folder whose notes are already trashed can be trashed", async () => {
@@ -395,10 +403,13 @@ describe("archiveNote", () => {
   });
 
   it("archives and pulls the note off the profile and the lab shelf", async () => {
-    await archiveNote("n1", OWNER);
-    expect(m.page.update).toHaveBeenCalledWith({
-      where: { id: "n1" },
-      data: { archivedAt: expect.any(Date), profileVisible: false, labListing: "None" },
+    const request = new Request("http://x/api/notes");
+    await archiveNote("n1", OWNER, request);
+    expect(trashPage).toHaveBeenCalledWith({
+      pageId: "n1",
+      actorId: OWNER,
+      request,
+      data: { profileVisible: false, labListing: "None" },
     });
   });
 });
@@ -407,18 +418,16 @@ describe("deleteNote", () => {
   it("refuses a folder that still has children", async () => {
     m.page.count.mockResolvedValue(1);
     await expect(deleteNote("n1", OWNER)).rejects.toThrow("move or delete them first");
-    expect(m.page.delete).not.toHaveBeenCalled();
+    expect(purgePage).not.toHaveBeenCalled();
   });
 
-  it("deletes the collab body and the page together, then audits", async () => {
-    await deleteNote("n1", OWNER);
-    expect(m.collabDocument.deleteMany).toHaveBeenCalledWith({ where: { name: "page:n1" } });
-    expect(m.page.delete).toHaveBeenCalledWith({ where: { id: "n1" } });
-    expect(logAuditEvent).toHaveBeenCalledWith({
-      action: "note.delete",
-      userId: OWNER,
-      targetId: "n1",
-      metadata: {},
-    });
+  it("purges the page as the owner", async () => {
+    const request = new Request("http://x/api/notes");
+    await deleteNote("n1", OWNER, request);
+    expect(purgePage).toHaveBeenCalledWith({ pageId: "n1", actorId: OWNER, request });
   });
+});
+
+__txBefore(() => {
+  (__txDb as any).$transaction = vi.fn((arg: any) => (typeof arg === "function" ? arg(__txDb) : Promise.all(arg)));
 });
