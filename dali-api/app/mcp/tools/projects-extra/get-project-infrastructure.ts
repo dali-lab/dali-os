@@ -5,14 +5,14 @@
 
 import { getUserRoles } from "~/lib/roles";
 import { loadInfraPage } from "~/lib/infra/infra-page.server";
-import { statusDetail } from "~/lib/infra/infra-view";
+import { statusDetail, type InfraRow } from "~/lib/infra/infra-view";
 import { McpForbiddenError, McpNotFoundError } from "../../errors";
 import type { McpCtx } from "../../registry";
 
 export const GET_PROJECT_INFRASTRUCTURE_TOOL = {
   name: "get_project_infrastructure",
   description:
-    "One project's cloud infrastructure, as the project's Infrastructure page shows it: overall status, apps and databases grouped by environment (production, staging, dev and previews), estimated Fly and Neon cost this month and last, and requests and server errors for the last 30 days. Core also gets who on the roster is missing from Neon, Fly and Vaultwarden; a member gets their own access. Requires the infra-dashboard feature flag.",
+    "One project's cloud infrastructure, as the project's Infrastructure page shows it: overall status, Fly apps (running first; long-asleep apps folded) and each Neon database with its branches as a tree from Neon's parent links, estimated Fly and Neon cost this month and last, and requests and server errors for the last 30 days. Core also gets who on the roster is missing from Neon, Fly and Vaultwarden; a member gets their own access. Requires the infra-dashboard feature flag.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -25,6 +25,15 @@ export const GET_PROJECT_INFRASTRUCTURE_TOOL = {
 };
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
+const resource = (r: InfraRow) => ({
+  name: r.name,
+  kind: r.kind,
+  state: r.state,
+  detail: r.sub,
+  summary: r.summary,
+  size: r.size || null,
+  members: r.members ?? null,
+});
 const cost = (c: { thisMonth: number; lastMonth: number | null } | null) =>
   c ? { thisMonthUsd: round2(c.thisMonth), lastMonthUsd: c.lastMonth == null ? null : round2(c.lastMonth) } : null;
 
@@ -43,17 +52,16 @@ export async function runGetProjectInfrastructure(ctx: McpCtx, args: { projectId
     status: { level: view.status.level, headline: view.status.line.headline, detail: statusDetail(view, now) },
     flyAsOf: view.flyStaleSince,
     checkedAt: view.checkedAt,
-    environments: view.groups.map((g) => ({
-      environment: g.label,
-      resources: g.rows.map((r) => ({
-        name: r.name,
-        kind: r.kind,
-        state: r.state,
-        detail: r.sub,
-        summary: r.summary,
-        size: r.size || null,
-        members: r.members ?? null,
-      })),
+    flyApps: (view.fly?.rows ?? []).map(resource),
+    databases: view.databases.map((db) => ({
+      id: db.id,
+      name: db.name,
+      region: db.region,
+      postgres: db.pgVersion,
+      folded: db.folded,
+      lastActive: db.lastActive,
+      thisMonthUsd: db.thisMonth,
+      branches: db.rows.map((r) => ({ ...resource(r), depth: r.depth ?? 0, default: r.badge === "Default" })),
     })),
     cost: { neon: cost(view.usage.neon), fly: cost(view.usage.fly) },
     traffic30Days: { requests: view.usage.requests30, serverErrorShare: view.usage.errorShare30 },
