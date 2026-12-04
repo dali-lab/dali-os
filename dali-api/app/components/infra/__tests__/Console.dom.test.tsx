@@ -61,7 +61,6 @@ const mountNeeds = (items: NeedsItem[], isAdmin = true) =>
     createElement(NeedsYou, {
       items,
       isAdmin,
-      prUrls: { 5: "https://github.com/dali-lab/dali-os/pull/5" },
       linkProjects: [{ projectId: "p1", name: "Trails", flyOrgSlug: null }],
     }),
     [{ path: "/api/infra/fly-org" }],
@@ -245,17 +244,18 @@ describe("NeedsYou", () => {
           action: {
             kind: "cleanup-apps",
             apps: [
-              { projectId: "p1", projectName: "DALI OS", app: "dali-api-pr-5", asleepDays: 100, preview: { pr: 5, open: true } },
-              { projectId: "p1", projectName: "DALI OS", app: "dali-api-pr-9", asleepDays: 100, preview: { pr: 9, open: false } },
+              { projectId: "p1", projectName: "DALI OS", app: "dali-api-pr-5", asleepDays: 100 },
+              { projectId: "p1", projectName: "DALI OS", app: "dali-api-pr-9", asleepDays: 100 },
             ],
           },
         }),
       ]);
       await click(button("Review 2"));
-      expect(button(/PR still open/)?.getAttribute("href")).toBe("https://github.com/dali-lab/dali-os/pull/5");
-      await typeInto("Type 1 to confirm", "1");
-      await click(button("Delete 1"));
-      expect(bodies()).toEqual([{ intent: "cleanup.apps", items: [{ projectId: "p1", app: "dali-api-pr-9" }] }]);
+      await typeInto("Type 2 to confirm", "2");
+      await click(button("Delete 2"));
+      expect(bodies()).toEqual([
+        { intent: "cleanup.apps", items: [{ projectId: "p1", app: "dali-api-pr-5" }, { projectId: "p1", app: "dali-api-pr-9" }] },
+      ]);
     });
   });
 

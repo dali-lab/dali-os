@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { ExternalLink } from "lucide-react";
 import { Modal, ModalFooter, ModalHeader } from "~/components/Modal";
 import { Button } from "~/components/ui/Button";
 import { Checkbox } from "~/components/ui/Checkbox";
@@ -7,7 +6,6 @@ import { FormField } from "~/components/ui/FormField";
 import { useDialog } from "~/components/ui/dialog";
 import { bulkDeleteOutcome } from "~/lib/infra/console-messages";
 import type { AppCandidate, DbMatch, NeedsAction, OrgLink, StalePerson } from "~/lib/infra/console-model";
-import { appRemovable } from "~/lib/infra/console-model";
 import { useInfraAction } from "./useInfraAction";
 
 const WIDE = "os-modal-card w-full my-auto max-h-[85vh] overflow-y-auto max-w-2xl";
@@ -249,26 +247,17 @@ export function CleanupAppsDialog({
   onClose,
   apps,
   isAdmin,
-  prUrls,
 }: {
   open: boolean;
   onClose: () => void;
   apps: AppCandidate[];
   isAdmin: boolean;
-  prUrls: Record<number, string>;
 }) {
   const entries: Entry[] = apps.map((a) => ({
     key: a.app,
     group: a.projectName,
     name: a.app,
     detail: `Asleep for ${a.asleepDays} days`,
-    locked: appRemovable(a) ? undefined : a.preview?.open && prUrls[a.preview.pr] ? (
-      <a href={prUrls[a.preview.pr]} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm text-os-accent hover:underline">
-        PR still open <ExternalLink className="h-3 w-3" aria-hidden />
-      </a>
-    ) : (
-      <span className="text-sm text-os-grey">{a.preview?.open ? "PR still open" : "PR status unknown"}</span>
-    ),
     item: { projectId: a.projectId, app: a.app },
   }));
   return (
@@ -277,7 +266,7 @@ export function CleanupAppsDialog({
       onClose={onClose}
       id="infra-cleanup-apps-title"
       title="Fly apps asleep for 90+ days"
-      subtitle="Preview apps are removed on their own once the pull request closes. Protected apps never appear here."
+      subtitle="Protected apps never appear here."
       entries={entries}
       noun={{ one: "Fly app", many: "Fly apps" }}
       scope={null}

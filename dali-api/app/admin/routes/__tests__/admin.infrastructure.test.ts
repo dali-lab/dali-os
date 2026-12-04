@@ -35,11 +35,9 @@ const input = (over = {}) => ({
   protectedFly: ["dali-api-prod"],
   protectedNeon: ["np-prod"],
   orgTokenSlugs: [],
-  openPrs: [],
   lastStaffed: {},
   now: new Date("2026-12-04T12:00:00Z"),
   lastSweep: "2026-12-04T11:48:00Z",
-  prUrls: { 5: "https://github.com/dali-lab/dali-os/pull/5" },
   ...over,
 });
 
@@ -78,7 +76,6 @@ describe("admin.infrastructure loader", () => {
     expect(Object.keys(data.fleets)).toEqual(["p1"]);
     expect(data.linkProjects.map((p: { projectId: string }) => p.projectId)).toEqual(["p1", "p2"]);
     expect(data).toMatchObject({ lastSweep: "2026-12-04T11:48:00Z", protectedFly: ["dali-api-prod"], protectedNeon: ["np-prod"], isAdmin: false });
-    expect(data.prUrls).toEqual({ 5: "https://github.com/dali-lab/dali-os/pull/5" });
   });
 
   it("keeps the nav count in step with what the page shows", async () => {

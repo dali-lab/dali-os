@@ -53,7 +53,6 @@ export async function loader({ request }: Route.LoaderArgs) {
       vaultSync: vaultwardenConfigured() && !vaultwardenSyncConfigured(),
     },
     view,
-    prUrls: input.prUrls,
     protectedFly: input.protectedFly,
     protectedNeon: input.protectedNeon,
     fleets: Object.fromEntries(input.projects.filter(hasInfrastructure).map((p) => [p.projectId, p])),
@@ -108,7 +107,7 @@ export default function AdminInfrastructure() {
 
       <ConfigWarnings warnings={data.warnings} />
       <ConsoleFigures figures={data.view.figures} />
-      <NeedsYou items={data.view.needs} isAdmin={data.isAdmin} prUrls={data.prUrls} linkProjects={data.linkProjects} />
+      <NeedsYou items={data.view.needs} isAdmin={data.isAdmin} linkProjects={data.linkProjects} />
       <ProjectsTable
         rows={data.view.rows}
         withoutInfra={data.view.withoutInfra}

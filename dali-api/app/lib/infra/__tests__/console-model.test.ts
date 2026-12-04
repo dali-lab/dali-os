@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  appRemovable,
   branchIdleDays,
   buildConsole,
   buildNeedsYou,
@@ -29,7 +28,6 @@ const input = (over: Partial<ConsoleInput> = {}): ConsoleInput => ({
   protectedFly: [],
   protectedNeon: [],
   orgTokenSlugs: [],
-  openPrs: [],
   lastStaffed: {},
   now,
   ...over,
@@ -116,24 +114,17 @@ describe("sleepyAppCandidates", () => {
       [f([asleep("old", 120), asleep("recent", 10), app("live"), asleep("dali-api-prod", 400)])],
       ["dali-api-prod"],
       now,
-      new Set<number>(),
     );
     expect(list.map((c) => [c.app, c.asleepDays])).toEqual([["old", 120]]);
   });
 
   it("skips apps with no known sleep date", () => {
-    expect(sleepyAppCandidates([f([app("empty", [])])], [], now, new Set())).toEqual([]);
+    expect(sleepyAppCandidates([f([app("empty", [])])], [], now)).toEqual([]);
   });
 
-  it("holds preview apps whose pull request is open or unknown", () => {
-    const apps = f([asleep("dali-api-pr-1714", 100), asleep("dali-api-pr-9", 100)]);
-    const known = sleepyAppCandidates([apps], [], now, new Set([1714]));
-    expect(known.map((c) => [c.app, c.preview, appRemovable(c)])).toEqual([
-      ["dali-api-pr-1714", { pr: 1714, open: true }, false],
-      ["dali-api-pr-9", { pr: 9, open: false }, true],
-    ]);
-    const unknown = sleepyAppCandidates([apps], [], now, null);
-    expect(unknown.every((c) => !appRemovable(c))).toBe(true);
+  it("treats preview apps like any other app asleep for 90+ days", () => {
+    const apps = f([asleep("dali-api-pr-1714", 100), asleep("dali-api-pr-9", 40)]);
+    expect(sleepyAppCandidates([apps], [], now).map((c) => c.app)).toEqual(["dali-api-pr-1714"]);
   });
 });
 
@@ -296,13 +287,13 @@ describe("Needs you: cleanup", () => {
     expect(item.action).toMatchObject({ kind: "cleanup-branches", projectId: "p1", databases: [{ neonProjectId: "np-1", branches: [{ id: "b2" }, { id: "b1" }] }] });
   });
 
-  it("groups asleep apps across projects and counts a held preview", () => {
+  it("groups asleep apps across projects, previews included", () => {
     const other = fleet({ projectId: "p2", name: "BRIC Games", flyOrgSlug: "bric", fly: { orgSlug: "bric", apps: [asleep("bric-web", 95)] } });
-    const item = buildNeedsYou(input({ projects: [deserto, other], openPrs: [5] })).find((i) => i.id === "cleanup-apps")!;
+    const item = buildNeedsYou(input({ projects: [deserto, other] })).find((i) => i.id === "cleanup-apps")!;
     expect(item.title).toBe("3 Fly apps asleep for 90+ days");
     expect(item.subtitle).toBe("Deserto 2, BRIC Games 1");
-    const apps = (item.action as { apps: { app: string; preview: unknown }[] }).apps;
-    expect(apps.find((a) => a.app === "dali-api-pr-5")?.preview).toEqual({ pr: 5, open: true });
+    const apps = (item.action as { apps: { app: string }[] }).apps;
+    expect(apps.map((a) => a.app)).toContain("dali-api-pr-5");
   });
 
   it("leaves protected apps out", () => {

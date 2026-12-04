@@ -1,20 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fleet } from "./fleet-fixture";
 
-const { prismaMock, loadFleet, openPrs, term } = vi.hoisted(() => ({
+const { prismaMock, loadFleet, term } = vi.hoisted(() => ({
   prismaMock: {
     infraSnapshot: { findFirst: vi.fn(), create: vi.fn(), deleteMany: vi.fn() },
     infraFlyOrgToken: { findMany: vi.fn() },
     projectAssignment: { findMany: vi.fn() },
   },
   loadFleet: vi.fn(),
-  openPrs: vi.fn(),
   term: vi.fn(),
 }));
 vi.mock("~/lib/db.server", () => ({ prisma: prismaMock }));
 vi.mock("~/lib/roles", () => ({ currentTerm: term }));
 vi.mock("../dashboard.server", () => ({ loadFleet }));
-vi.mock("../open-prs.server", () => ({ openPullNumbers: openPrs, pullUrl: (n: number) => `https://github.com/dali-lab/dali-os/pull/${n}` }));
 
 import { loadConsoleInput, refreshNeedsYouCount } from "../console.server";
 import { recordNeedsYouCount, storedNeedsYouCount } from "../needs-count.server";
@@ -27,17 +25,14 @@ beforeEach(() => {
   prismaMock.infraFlyOrgToken.findMany.mockResolvedValue([{ orgSlug: "custom-tours" }]);
   prismaMock.projectAssignment.findMany.mockResolvedValue([]);
   prismaMock.infraSnapshot.create.mockResolvedValue({ id: "new" });
-  openPrs.mockResolvedValue([5]);
   term.mockResolvedValue({ id: "t27w" });
 });
 
 describe("loadConsoleInput", () => {
-  it("gathers the fleet, the saved Fly org tokens and the open pull requests", async () => {
+  it("gathers the fleet and the saved Fly org tokens", async () => {
     const input = await loadConsoleInput(new Date("2026-12-04T12:00:00Z"));
     expect(loadFleet).toHaveBeenCalledWith({ all: true });
     expect(input.orgTokenSlugs).toEqual(["custom-tours"]);
-    expect(input.openPrs).toEqual([5]);
-    expect(input.prUrls).toEqual({ 5: "https://github.com/dali-lab/dali-os/pull/5" });
     expect(input.lastSweep).toBe("2026-12-04T11:00:00Z");
   });
 

@@ -116,12 +116,10 @@ function Primary({ item, onOpen }: { item: NeedsItem; onOpen: () => void }) {
 export function NeedsYou({
   items,
   isAdmin,
-  prUrls,
   linkProjects,
 }: {
   items: NeedsItem[];
   isAdmin: boolean;
-  prUrls: Record<number, string>;
   linkProjects: { projectId: string; name: string; flyOrgSlug: string | null }[];
 }) {
   const [openId, setOpenId] = useState<string | null>(null);
@@ -181,7 +179,7 @@ export function NeedsYou({
 
       {removals && <RemovalsDialog open onClose={close} people={removals.people} />}
       {branches && <CleanupBranchesDialog open onClose={close} action={branches} isAdmin={isAdmin} />}
-      {apps && <CleanupAppsDialog open onClose={close} apps={apps.apps} isAdmin={isAdmin} prUrls={prUrls} />}
+      {apps && <CleanupAppsDialog open onClose={close} apps={apps.apps} isAdmin={isAdmin} />}
       {assign && <AssignDialog open onClose={close} matches={assign.matches} unlinked={assign.unlinked} />}
       {groups && <VaultGroupsDialog open onClose={close} groups={groups.groups} />}
       {orgs && (

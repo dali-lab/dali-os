@@ -22,9 +22,8 @@ import {
   protectedFlyApps,
   protectedNeonProjectIds,
 } from "~/lib/infra/guard.server";
-import { appRemovable, idleBranchCandidates, sleepyAppCandidates } from "~/lib/infra/console-model";
+import { idleBranchCandidates, sleepyAppCandidates } from "~/lib/infra/console-model";
 import { neonBranchEnv } from "~/lib/infra/infra-view";
-import { openPullNumbers } from "~/lib/infra/open-prs.server";
 import { plainInfraError } from "~/lib/infra/infra-errors";
 import * as fly from "~/lib/infra/fly.server";
 import * as neon from "~/lib/infra/neon.server";
@@ -160,8 +159,6 @@ async function cleanBranches(
 }
 
 async function cleanApps(items: { projectId: string; app: string }[], userId: string, request: Request): Promise<Response> {
-  const openPrs = await openPullNumbers();
-  const open = openPrs ? new Set(openPrs) : null;
   const fleets = new Map<string, Awaited<ReturnType<typeof loadProjectInfra>>>();
   const tokens = new Map<string, string | null>();
   const failed: BulkResult["failed"] = [];
@@ -173,10 +170,10 @@ async function cleanApps(items: { projectId: string; app: string }[], userId: st
       if (!fleets.has(item.projectId)) fleets.set(item.projectId, await loadProjectInfra(item.projectId));
       const fleet = fleets.get(item.projectId);
       const candidate = fleet
-        ? sleepyAppCandidates([fleet], protectedFlyApps(), new Date(), open).find((c) => c.app === item.app)
+        ? sleepyAppCandidates([fleet], protectedFlyApps(), new Date()).find((c) => c.app === item.app)
         : undefined;
-      if (!candidate || !appRemovable(candidate)) {
-        failed.push({ name: item.app, reason: candidate?.preview ? "Its pull request is still open." : NOT_CANDIDATE });
+      if (!candidate) {
+        failed.push({ name: item.app, reason: NOT_CANDIDATE });
         continue;
       }
       if (!tokens.has(item.projectId)) {

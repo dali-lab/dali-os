@@ -18,7 +18,6 @@ export const CONSOLE_SNAPSHOT = "infra-console";
 export const CLEANUP = { branchIdleDays: 30, appAsleepDays: 90 } as const;
 
 const DAY_MS = 86_400_000;
-const PREVIEW_APP = /^dali-api-pr-(\d+)$/;
 
 const unit = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const fullName = (a: string, b: string) => `${a} and ${b}`;
@@ -99,16 +98,13 @@ export type AppCandidate = {
   projectName: string;
   app: string;
   asleepDays: number;
-  /** Set on preview apps: the PR number and whether it is still open (null when GitHub couldn't say). */
-  preview: { pr: number; open: boolean | null } | null;
 };
 
-/** Fly apps asleep for 90 days. Protected apps never qualify; a preview app whose PR is open or unknown can't be removed here. */
+/** Fly apps asleep for 90 days, preview apps included. Protected apps never qualify. */
 export function sleepyAppCandidates(
   projects: ProjectFleet[],
   protectedFly: string[],
   now: Date,
-  openPrs: ReadonlySet<number> | null,
   minDays: number = CLEANUP.appAsleepDays,
 ): AppCandidate[] {
   const out: AppCandidate[] = [];
@@ -120,21 +116,17 @@ export function sleepyAppCandidates(
       if (flyAppHealth(app).state !== "asleep") continue;
       const days = daysSince(asleepSince(app), now);
       if (days == null || days < minDays) continue;
-      const pr = PREVIEW_APP.exec(app.name);
       seen.add(app.name);
       out.push({
         projectId: p.projectId,
         projectName: p.name,
         app: app.name,
         asleepDays: days,
-        preview: pr ? { pr: Number(pr[1]), open: openPrs ? openPrs.has(Number(pr[1])) : null } : null,
       });
     }
   }
   return out.sort((a, b) => b.asleepDays - a.asleepDays || a.app.localeCompare(b.app));
 }
-
-export const appRemovable = (c: AppCandidate) => !c.preview || c.preview.open === false;
 
 // ── Limits ───────────────────────────────────────────────────────────────────
 
@@ -239,7 +231,6 @@ export type ConsoleInput = {
   protectedFly: string[];
   protectedNeon: string[];
   orgTokenSlugs: string[];
-  openPrs: number[] | null;
   lastStaffed: Record<string, string>;
   now: Date;
 };
@@ -371,7 +362,6 @@ function limitItems(input: ConsoleInput): NeedsItem[] {
 
 function cleanupItems(input: ConsoleInput): NeedsItem[] {
   const out: NeedsItem[] = [];
-  const open = input.openPrs ? new Set(input.openPrs) : null;
   const byProject = new Map<string, BranchCandidate[]>();
   for (const c of idleBranchCandidates(input.projects, input.protectedNeon, input.now)) {
     byProject.set(c.projectId, [...(byProject.get(c.projectId) ?? []), c]);
@@ -393,7 +383,7 @@ function cleanupItems(input: ConsoleInput): NeedsItem[] {
     });
   }
 
-  const apps = sleepyAppCandidates(input.projects, input.protectedFly, input.now, open);
+  const apps = sleepyAppCandidates(input.projects, input.protectedFly, input.now);
   if (apps.length > 0) {
     const counts = new Map<string, number>();
     for (const a of apps) counts.set(a.projectName, (counts.get(a.projectName) ?? 0) + 1);

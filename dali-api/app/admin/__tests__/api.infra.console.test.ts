@@ -1,12 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { app, branch, endpoint, fleet, machine, neonProject } from "~/lib/infra/__tests__/fleet-fixture";
 
-const { prismaMock, loadProjectInfra, listKnownOrgs, creds, openPrs, refreshProject } = vi.hoisted(() => ({
+const { prismaMock, loadProjectInfra, listKnownOrgs, creds, refreshProject } = vi.hoisted(() => ({
   prismaMock: { project: { findUnique: vi.fn(), findFirst: vi.fn(), update: vi.fn() } },
   loadProjectInfra: vi.fn(),
   listKnownOrgs: vi.fn(),
   creds: vi.fn(),
-  openPrs: vi.fn(),
   refreshProject: vi.fn(),
 }));
 
@@ -22,7 +21,6 @@ vi.mock("~/lib/log.server", () => ({ logError: vi.fn() }));
 vi.mock("~/jobs/infra-snapshot.server", () => ({ refreshProjectInfra: refreshProject }));
 vi.mock("~/lib/infra/project-infra.server", () => ({ getProjectInfraCreds: creds }));
 vi.mock("~/lib/infra/dashboard.server", () => ({ loadProjectInfra, listKnownOrgs }));
-vi.mock("~/lib/infra/open-prs.server", () => ({ openPullNumbers: openPrs }));
 vi.mock("~/lib/infra/fly.server", () => ({ destroyApp: vi.fn() }));
 vi.mock("~/lib/infra/neon.server", () => ({ listBranches: vi.fn(), deleteBranch: vi.fn(), pollOperations: vi.fn() }));
 
@@ -87,7 +85,6 @@ beforeEach(() => {
   m(isFeatureEnabled).mockResolvedValue(true);
   loadProjectInfra.mockResolvedValue(deserto());
   creds.mockResolvedValue({ flyWriteToken: "fly-write-fake" });
-  openPrs.mockResolvedValue([5]);
   m(neon.listBranches).mockResolvedValue([
     branch("b0", "main", { default: true }),
     branch("b1", "old-a"),
@@ -205,18 +202,10 @@ describe("cleanup.apps", () => {
     ]);
   });
 
-  it("leaves a preview app whose pull request is still open", async () => {
+  it("deletes a preview app asleep for 90+ days even while its pull request is open", async () => {
     const body = await (await call(apps("dali-api-pr-5"))).json();
-    expect(body.failed).toEqual([{ name: "dali-api-pr-5", reason: "Its pull request is still open." }]);
-    expect(fly.destroyApp).not.toHaveBeenCalled();
-  });
-
-  it("leaves every preview app alone when GitHub can't say what is open", async () => {
-    openPrs.mockResolvedValue(null);
-    const body = await (await call(apps("dali-api-pr-6", "old-web"))).json();
     expect(body.done).toBe(1);
-    expect(fly.destroyApp).toHaveBeenCalledTimes(1);
-    expect(fly.destroyApp).toHaveBeenCalledWith("fly-write-fake", "old-web");
+    expect(fly.destroyApp).toHaveBeenCalledWith("fly-write-fake", "dali-api-pr-5");
   });
 
   it("refuses a protected app, a running app and one the project doesn't own", async () => {
