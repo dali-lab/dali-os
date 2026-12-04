@@ -139,12 +139,9 @@ export type CreateScheduledMeetingResult =
     }
   | { ok: false; error: string };
 
-async function insertMeeting(
-  data: Prisma.ScheduledMeetingUncheckedCreateInput & { rooms?: Prisma.ScheduledMeetingCreateInput["rooms"] },
-  source: MeetingSource,
-) {
+async function insertMeeting(data: Prisma.ScheduledMeetingUncheckedCreateInput, source: MeetingSource) {
   return withEvents(async (tx) => {
-    const created = await tx.scheduledMeeting.create({ data: data as Prisma.ScheduledMeetingCreateInput });
+    const created = await tx.scheduledMeeting.create({ data });
     await emit(tx, {
       type: "meeting.created",
       entityId: created.id,
