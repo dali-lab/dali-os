@@ -235,6 +235,14 @@ export const EDUCATION_EVENTS = {
     visibility: "education-certificate",
     audit: { action: "education.certificate.issue" },
   },
+  "education.certificate_template.updated": {
+    label: "Certificate template changed",
+    area: "education",
+    entity: "CertificateTemplate",
+    data: z.object({ change: z.enum(["created", "renamed", "archived", "default_set", "default_cleared"]) }),
+    visibility: "education-core",
+    audit: false,
+  },
   "education.cecredit.granted": {
     label: "CE credit granted manually",
     area: "education",

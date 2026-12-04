@@ -17,6 +17,7 @@ const actorOrCore = async (event: EventRow, userId: string, request: Request) =>
 
 export const EDUCATION_VISIBILITY = {
   "education-offering-manager": (event, viewer) => isOfferingManager(viewer.userId, event.entityId),
+  "education-core": (event, viewer, request) => isCore(viewer.userId, request),
   "education-core-or-actor": (event, viewer, request) => actorOrCore(event, viewer.userId, request),
   "education-session-enrolled": async (event, viewer) => {
     const row = await prisma.educationSession.findUnique({ where: { id: event.entityId }, select: { offeringId: true } });
