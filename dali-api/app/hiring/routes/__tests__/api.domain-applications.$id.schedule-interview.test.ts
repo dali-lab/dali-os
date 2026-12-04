@@ -1,5 +1,11 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+  emitMany: vi.fn().mockResolvedValue(undefined),
+}));
+
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn().mockResolvedValue(undefined) }));
@@ -9,6 +15,7 @@ vi.mock("~/hiring/lib/interview-emails", () => ({ sendInterviewInviteEmails: vi.
 vi.mock("~/hiring/lib/interview-notifications", () => ({ notifyInterviewAssigned: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("~/hiring/lib/interview-rounds.server", () => ({ invitedRoundId: vi.fn() }));
 
+import { emit } from "~/lib/events/emit.server";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { logAuditEvent } from "~/lib/audit";
@@ -176,6 +183,7 @@ describe("POST schedule-interview", () => {
       new Date("2026-11-10T15:30:00Z"),
       undefined,
       "online",
+      { userId: "applicant", request: expect.any(Request) },
     );
   });
 
@@ -185,22 +193,10 @@ describe("POST schedule-interview", () => {
     expect(vi.mocked(assignInterviewers).mock.calls[0][7]).toBe("in-person");
   });
 
-  it("mints the Meet link, audits, then sends invites and assignment notifications", async () => {
+  it("mints the Meet link, then sends invites and assignment notifications", async () => {
     await call({ startTime: SLOT, mode: "in-person" });
 
     expect(provisionInterviewMeet).toHaveBeenCalledWith("iv1");
-    expect(vi.mocked(logAuditEvent).mock.calls[0][0]).toMatchObject({
-      action: "interview.schedule",
-      userId: "applicant",
-      targetId: "iv1",
-      metadata: {
-        cycleId: "c1",
-        domainApplicationId: "da1",
-        startTime: new Date(SLOT).toISOString(),
-        mode: "in-person",
-        interviewRoundId: "interviews",
-      },
-    });
     expect(sendInterviewInviteEmails).toHaveBeenCalledWith("iv1", "da1");
     expect(notifyInterviewAssigned).toHaveBeenCalledWith({ assignmentIds: ["a1", "a2"] });
   });

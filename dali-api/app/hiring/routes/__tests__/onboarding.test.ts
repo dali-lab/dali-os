@@ -1,5 +1,10 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
+
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
@@ -147,6 +152,7 @@ beforeEach(() => {
     findUnique: vi.fn(),
   };
   mockPrisma.application = { findUnique: vi.fn(), update: vi.fn().mockResolvedValue({}) };
+  mockPrisma.$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(mockPrisma));
   vi.mocked(requireAuth).mockResolvedValue({
     ok: true,
     user: { sub: CORE_ID, type: "member" },

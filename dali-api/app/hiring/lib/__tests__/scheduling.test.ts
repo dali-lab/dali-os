@@ -1,5 +1,11 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+  emitMany: vi.fn().mockResolvedValue(undefined),
+}));
+
 vi.mock("~/lib/db.server");
 // Availability comes from each member's DALI OS calendar. By default every
 // interviewer's calendar is free for the whole window (every fixture here is);
@@ -18,6 +24,7 @@ vi.mock("~/hiring/lib/interview-notifications", () => ({
   notifyInterviewAssigned: vi.fn().mockResolvedValue(undefined),
 }));
 
+import { emit } from "~/lib/events/emit.server";
 import { prisma } from "~/lib/db.server";
 import { sendReassignmentEmails } from "~/hiring/lib/interview-emails";
 import { notifyInterviewAssigned } from "~/hiring/lib/interview-notifications";
@@ -643,10 +650,47 @@ describe("assignInterviewers", () => {
     const result = await assignInterviewers("cycle1", "interviews", "app1", ["domain1"],
       new Date("2026-04-13T14:00:00Z"),
       new Date("2026-04-13T14:30:00Z"),
+      undefined,
+      "online",
+      { userId: "applicant1" },
     );
 
     expect(result.id).toBe("int1");
     expect(result.assignments).toHaveLength(2);
+    expect(emit).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
+      type: "hiring.interview.scheduled",
+      entityId: "int1",
+      actor: { kind: "member", userId: "applicant1" },
+      data: { cycleId: "cycle1", domainApplicationId: "app1", interviewRoundId: "interviews", mode: "online" },
+      auditMetadata: { startTime: "2026-04-13T14:00:00.000Z" },
+      request: undefined,
+    });
+  });
+
+  it("emits as the system when no actor is given", async () => {
+    mockPrisma.$transaction.mockImplementation(async (fn: any) =>
+      fn({
+        interviewConfig: { findUnique: vi.fn().mockResolvedValue({ bufferMinutes: 15 }) },
+        cycleInterviewer: {
+          findMany: vi.fn().mockResolvedValue([
+            { id: "r1", userId: "m1", domainId: "domain1", interviewAssignments: [] },
+            { id: "r2", userId: "m2", domainId: "domain-other", interviewAssignments: [] },
+          ]),
+        },
+        interview: {
+          create: vi.fn().mockResolvedValue({
+            id: "int1",
+            assignments: [{ id: "x" }, { id: "y" }],
+          }),
+        },
+        $executeRaw: vi.fn().mockResolvedValue(0),
+      }),
+    );
+    await assignInterviewers("cycle1", "interviews", "app1", ["domain1"],
+      new Date("2026-04-13T14:00:00Z"),
+      new Date("2026-04-13T14:30:00Z"),
+    );
+    expect(emit).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ actor: { kind: "system" } }));
   });
 
   describe("serialization conflicts", () => {
@@ -1202,9 +1246,15 @@ describe("reassignInterviewer", () => {
       return fn(tx);
     });
 
-    const result = await reassignInterviewer("int1", "a1");
+    const result = await reassignInterviewer("int1", "a1", { userId: "decliner" });
     expect(result.reassigned).toBe(true);
     expect(result.newInterviewerId).toBe("r2");
+    expect(emit).toHaveBeenCalledExactlyOnceWith(expect.anything(), expect.objectContaining({
+      type: "hiring.interview.declined",
+      entityId: "int1",
+      actor: { kind: "member", userId: "decliner" },
+      data: expect.objectContaining({ declinedAssignmentId: "a1", newAssignmentId: "a2" }),
+    }));
     // Names the decliner directly: their assignment is no longer Active by now.
     expect(sendReassignmentEmails).toHaveBeenCalledWith("int1", "da1", "r1", "r2");
     expect(notifyInterviewAssigned).toHaveBeenCalledWith({ assignmentIds: ["a2"] });

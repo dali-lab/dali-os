@@ -2,7 +2,7 @@ import { redirect } from "react-router";
 import { renderSlotMail } from "~/hiring/lib/slot-mail.server";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
-import { logAuditEvent } from "~/lib/audit";
+import { submitApplication } from "~/hiring/lib/application-status.server";
 import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
 import { notificationSlot } from "~/hiring/lib/email-variables";
 import { type ActiveCycle } from "~/hiring/lib/cycles";
@@ -551,25 +551,15 @@ const submit: OwnedApplicationHandler = async ({ userId, request, formData, cycl
   }
 
   // Create Submitted status update only on first submission
-  const existingSubmitted = await prisma.applicationStatusUpdate.findFirst({
-    where: { applicationId, newStatus: "Submitted" },
+  const { firstSubmission } = await submitApplication({
+    applicationId,
+    cycleId: application.applicationCycleId,
+    userId,
+    domainIds: selectedDomainIds,
+    request,
   });
-  if (!existingSubmitted) {
-    await prisma.applicationStatusUpdate.create({
-      data: {
-        newStatus: "Submitted",
-        applicationId,
-        userId: userId,
-      },
-    });
-    await logAuditEvent({
-      action: "application.submit",
-      userId: userId,
-      targetId: applicationId,
-      metadata: { cycleId: application.applicationCycleId, domainIds: selectedDomainIds },
-      request,
-    });
-
+  const existingSubmitted = !firstSubmission;
+  if (firstSubmission) {
     // Best-effort confirmation email — enqueued to the outbox (keyed per
     // application so a resubmit/retry can't double-send).
     try {

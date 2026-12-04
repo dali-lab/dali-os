@@ -3,6 +3,7 @@ import type { EventDef } from "../types";
 
 const cycle = z.object({ cycleId: z.string() });
 const decisionType = z.enum(["Rejected", "InvitedToInterview", "Accepted", "Waitlisted"]);
+const interview = cycle.extend({ domainApplicationId: z.string() });
 const decision = cycle.extend({ domainApplicationId: z.string(), decisionType });
 
 export const HIRING_EVENTS = {
@@ -161,5 +162,101 @@ export const HIRING_EVENTS = {
     data: z.object({ domainId: z.string(), order: z.array(z.string()) }),
     visibility: "hiring-core",
     audit: { action: "waitlist.reorder" },
+  },
+  "hiring.interview.scheduled": {
+    label: "Interview scheduled",
+    area: "hiring",
+    entity: "Interview",
+    data: interview.extend({ interviewRoundId: z.string(), mode: z.enum(["in-person", "online"]) }),
+    visibility: "hiring-applicant-or-staff",
+    audit: { action: "interview.schedule" },
+  },
+  "hiring.interview.rescheduled": {
+    label: "Interview rescheduled",
+    area: "hiring",
+    entity: "Interview",
+    data: interview.extend({ previousInterviewId: z.string() }),
+    visibility: "hiring-applicant-or-staff",
+    audit: { action: "interview.reschedule" },
+  },
+  "hiring.interview.cancelled": {
+    label: "Interview cancelled",
+    area: "hiring",
+    entity: "Interview",
+    data: interview.extend({ by: z.enum(["admin", "applicant", "withdrawal", "rescheduled"]) }),
+    visibility: "hiring-applicant-or-staff",
+    audit: { action: "interview.cancel" },
+  },
+  "hiring.interview.completed": {
+    label: "Interview completed",
+    area: "hiring",
+    entity: "Interview",
+    data: interview,
+    visibility: "hiring-cycle-staff-confidential",
+    audit: { action: "interview.complete" },
+  },
+  "hiring.interview.reopened": {
+    label: "Completed interview reopened",
+    area: "hiring",
+    entity: "Interview",
+    data: interview,
+    visibility: "hiring-cycle-admin",
+    audit: { action: "interview.reopen" },
+  },
+  "hiring.interview.reassigned": {
+    label: "Interviewer reassigned",
+    area: "hiring",
+    entity: "Interview",
+    data: interview,
+    visibility: "hiring-cycle-staff",
+    audit: { action: "interview.reassign" },
+  },
+  "hiring.interview.declined": {
+    label: "Interviewer declined and was replaced",
+    area: "hiring",
+    entity: "Interview",
+    data: interview.extend({ declinedAssignmentId: z.string(), newAssignmentId: z.string() }),
+    visibility: "hiring-cycle-staff",
+    audit: { action: "interview.decline" },
+  },
+  "hiring.interview.location_changed": {
+    label: "Interview location changed",
+    area: "hiring",
+    entity: "Interview",
+    data: interview,
+    visibility: "hiring-applicant-or-staff",
+    audit: false,
+  },
+  "hiring.interview.scheduling_reopened": {
+    label: "Interview scheduling reopened",
+    area: "hiring",
+    entity: "DomainApplication",
+    data: interview.extend({ interviewRoundId: z.string() }),
+    visibility: "hiring-cycle-admin",
+    audit: { action: "interview.reopen-scheduling" },
+  },
+  "hiring.application.submitted": {
+    label: "Application submitted",
+    area: "hiring",
+    entity: "Application",
+    data: cycle.extend({ domainIds: z.array(z.string()) }),
+    visibility: "hiring-applicant-or-staff",
+    audit: { action: "application.submit" },
+  },
+  "hiring.application.withdrawn": {
+    label: "Application withdrawn",
+    area: "hiring",
+    entity: "Application",
+    data: cycle.extend({ cancelledInterviews: z.number().int() }),
+    visibility: "hiring-applicant-or-staff",
+    audit: { action: "application.withdraw" },
+  },
+  "hiring.application.start_term.set": {
+    label: "Applicant start term set",
+    area: "hiring",
+    entity: "Application",
+    data: cycle.extend({ applicantUserId: z.string(), startTermId: z.string().nullable() }),
+    visibility: "hiring-applicant-or-admin",
+    audit: { action: "application.start-term" },
   },
 } as const satisfies Record<string, EventDef>;

@@ -1,0 +1,100 @@
+import { emit, memberActor, withEvents } from "~/lib/events/emit.server";
+import { cancelInterview } from "~/hiring/lib/interviews.server";
+import { getInterviewerRecipients, sendInterviewCancelEmails } from "~/hiring/lib/interview-emails";
+import { deprovisionInterviewMeet } from "~/hiring/lib/interview-meet";
+import { getActiveInterviewerUserIds, notifyInterviewCancelled } from "~/hiring/lib/interview-notifications";
+
+export async function submitApplication(args: {
+  applicationId: string;
+  cycleId: string;
+  userId: string;
+  domainIds: string[];
+  request?: Request;
+}): Promise<{ firstSubmission: boolean }> {
+  return withEvents(async (tx) => {
+    const existing = await tx.applicationStatusUpdate.findFirst({
+      where: { applicationId: args.applicationId, newStatus: "Submitted" },
+    });
+    if (existing) return { firstSubmission: false };
+    await tx.applicationStatusUpdate.create({
+      data: { applicationId: args.applicationId, newStatus: "Submitted", userId: args.userId },
+    });
+    await emit(tx, {
+      type: "hiring.application.submitted",
+      entityId: args.applicationId,
+      actor: memberActor(args.userId),
+      data: { cycleId: args.cycleId, domainIds: args.domainIds },
+      request: args.request,
+    });
+    return { firstSubmission: true };
+  });
+}
+
+export async function withdrawApplication(args: {
+  applicationId: string;
+  cycleId: string;
+  userId: string;
+  request?: Request;
+}): Promise<{ withdrawn: boolean }> {
+  const cancelled = await withEvents(async (tx) => {
+    const already = await tx.applicationStatusUpdate.findFirst({
+      where: { applicationId: args.applicationId, newStatus: "Withdrawn" },
+    });
+    if (already) return null;
+    await tx.applicationStatusUpdate.create({
+      data: { applicationId: args.applicationId, userId: args.userId, newStatus: "Withdrawn" },
+    });
+
+    const scheduled = await tx.interview.findMany({
+      where: {
+        status: "Scheduled",
+        applicationCycleId: args.cycleId,
+        domainApplication: { applicationId: args.applicationId },
+      },
+      select: {
+        id: true,
+        applicationCycleId: true,
+        domainApplicationId: true,
+        startTime: true,
+        calendarEventId: true,
+        roomBookingId: true,
+        roomBooking: { select: { userId: true } },
+      },
+    });
+
+    const cancelledInterviews = [];
+    for (const iv of scheduled) {
+      cancelledInterviews.push({
+        ...iv,
+        interviewers: await getInterviewerRecipients(iv.id, tx),
+        interviewerUserIds: await getActiveInterviewerUserIds(iv.id, tx),
+      });
+    }
+    for (const iv of scheduled) {
+      await cancelInterview({ interview: iv, by: "withdrawal", actorId: args.userId, request: args.request }, tx);
+    }
+
+    await emit(tx, {
+      type: "hiring.application.withdrawn",
+      entityId: args.applicationId,
+      actor: memberActor(args.userId),
+      data: { cycleId: args.cycleId, cancelledInterviews: cancelledInterviews.length },
+      request: args.request,
+    });
+    return cancelledInterviews;
+  });
+
+  if (!cancelled) return { withdrawn: false };
+
+  for (const { id, domainApplicationId, calendarEventId, interviewers, interviewerUserIds } of cancelled) {
+    await deprovisionInterviewMeet({ id, calendarEventId });
+    sendInterviewCancelEmails(id, domainApplicationId, interviewers).catch(() => {});
+    notifyInterviewCancelled({
+      interviewId: id,
+      interviewerUserIds,
+      reason: "applicant",
+      createdByUserId: args.userId,
+    }).catch(() => {});
+  }
+  return { withdrawn: true };
+}
