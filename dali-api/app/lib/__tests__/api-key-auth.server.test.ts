@@ -202,24 +202,43 @@ describe("authenticateApiKey", () => {
   });
 
   describe("failed key checks", () => {
-    it("answers 429 once an address has failed too many times, before any lookup", async () => {
+    it("answers 429 to an unknown key once an address has failed too many times", async () => {
       db.apiKey.findUnique.mockResolvedValue(null);
       for (let i = 0; i < FAILED_KEY_CHECK_LIMIT.max; i++) {
         expect(await status(await authenticateApiKey(req(personal.raw, "6.6.6.6")))).toBe(401);
       }
-      db.apiKey.findUnique.mockClear();
       const out = await authenticateApiKey(req(personal.raw, "6.6.6.6"));
       expect(await status(out)).toBe(429);
-      expect(db.apiKey.findUnique).not.toHaveBeenCalled();
       expect(!out.ok && out.response.headers.get("Retry-After")).toBeTruthy();
+      expect(await status(await authenticateApiKey(req(personal.raw, "7.7.7.7")))).toBe(401);
     });
 
-    it("blocks that address even for a valid key, and leaves other addresses alone", async () => {
+    it("counts malformed and missing bearer tokens", async () => {
+      for (let i = 0; i < FAILED_KEY_CHECK_LIMIT.max; i++) await authenticateApiKey(req("garbage", "6.6.6.6"));
+      expect(await status(await authenticateApiKey(req(undefined, "6.6.6.6")))).toBe(429);
+    });
+
+    it("never blocks a valid key, even from an address that failed too many times", async () => {
       db.apiKey.findUnique.mockResolvedValue(null);
-      for (let i = 0; i < FAILED_KEY_CHECK_LIMIT.max; i++) await authenticateApiKey(req(personal.raw, "6.6.6.6"));
+      for (let i = 0; i < FAILED_KEY_CHECK_LIMIT.max + 2; i++) await authenticateApiKey(req(personal.raw, "6.6.6.6"));
       db.apiKey.findUnique.mockResolvedValue(keyRow());
-      expect(await status(await authenticateApiKey(req(personal.raw, "6.6.6.6")))).toBe(429);
-      expect(await status(await authenticateApiKey(req(personal.raw, "7.7.7.7")))).toBe(200);
+      expect(await status(await authenticateApiKey(req(personal.raw, "6.6.6.6")))).toBe(200);
+    });
+
+    it("does not count revoked, expired or not-valid-here keys", async () => {
+      const cases = [
+        keyRow({ revokedAt: new Date() }),
+        keyRow({ expiresAt: new Date(Date.now() - 1000) }),
+        keyRow({ hash: service.hash, user: null, userId: null, serviceAccount: { id: "sa1", policy: "public_site", projectId: null, disabledAt: null, user: bot } }),
+      ];
+      for (const row of cases) {
+        db.apiKey.findUnique.mockResolvedValue(row);
+        for (let i = 0; i < FAILED_KEY_CHECK_LIMIT.max + 2; i++) {
+          expect(await status(await authenticateApiKey(req(i % 2 ? personal.raw : service.raw, "5.5.5.5")))).toBe(401);
+        }
+      }
+      db.apiKey.findUnique.mockResolvedValue(null);
+      expect(await status(await authenticateApiKey(req(personal.raw, "5.5.5.5")))).toBe(401);
     });
 
     it("does not count successful checks", async () => {
