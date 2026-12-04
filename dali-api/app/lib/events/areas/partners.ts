@@ -100,6 +100,22 @@ export const PARTNERS_EVENTS = {
     visibility: "partner-application",
     audit: false,
   },
+  "partner.application.promoted": {
+    label: "Partner application became a project",
+    area: "partners",
+    entity: "PartnerApplication",
+    data: z.object({ projectId: z.string(), reopened: z.boolean() }),
+    visibility: "partner-staff",
+    audit: { action: "partner.application.promote" },
+  },
+  "project.return.started": {
+    label: "Project return started",
+    area: "partners",
+    entity: "PartnerApplication",
+    data: z.object({ projectId: z.string(), targetTermIds: z.array(z.string()) }),
+    visibility: "partner-application",
+    audit: false,
+  },
   "partner.application.deleted": {
     label: "Partner application deleted",
     area: "partners",

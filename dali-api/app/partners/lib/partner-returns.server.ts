@@ -1,5 +1,6 @@
 import { prisma } from "~/lib/db.server";
-import { withEvents } from "~/lib/events/emit.server";
+import { emit, memberActor, withEvents, type EventTx } from "~/lib/events/emit.server";
+import { updateProjectSettings } from "~/projects/lib/project-settings.server";
 import { insertPartnerApplication } from "./partner-application-create.server";
 import { currentTerm } from "~/lib/roles";
 import type { Prisma } from "~/generated/prisma/client";
@@ -138,6 +139,13 @@ export async function startProjectReturn(input: {
       type: "Created",
       metadata: { source: "Renewal", continuesProjectId: project.id },
     });
+    await emit(tx, {
+      type: "project.return.started",
+      entityId: row.id,
+      actor: memberActor(input.actorUserId),
+      data: { projectId: project.id, targetTermIds },
+      request: input.request,
+    });
     return row;
   });
   await notifyPartners({
@@ -218,7 +226,7 @@ export async function reopenProjectFromApplication(
     });
   }
 
-  await tx.project.update({ where: { id: projectId }, data: { status: "Active" } });
+  await updateProjectSettings({ projectId, actorId: actorUserId, isCore: true, patch: { status: "Active" }, request }, tx as EventTx);
 
   const note = await tx.planningNote.findUnique({ where: { applicationId: app.id }, select: { id: true, body: true } });
   if (note) {

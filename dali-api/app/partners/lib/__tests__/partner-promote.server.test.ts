@@ -109,11 +109,19 @@ describe("promotePartnerApplication", () => {
       applicationId: "app-1",
       projectId: "proj-new",
     });
-    expect(emit).toHaveBeenCalledExactlyOnceWith(tx, {
+    expect(vi.mocked(emit).mock.calls.map(([, e]) => e.type)).toEqual(["project.created", "partner.application.promoted"]);
+    expect(emit).toHaveBeenNthCalledWith(1, tx, {
       type: "project.created",
       entityId: "proj-new",
       actor: { kind: "member", userId: "u1" },
       data: { kind: "Standard", status: "Active" },
+      request,
+    });
+    expect(emit).toHaveBeenNthCalledWith(2, tx, {
+      type: "partner.application.promoted",
+      entityId: "app-1",
+      actor: { kind: "member", userId: "u1" },
+      data: { projectId: "proj-new", reopened: false },
       request,
     });
   });
@@ -248,6 +256,21 @@ describe("promotePartnerApplication", () => {
         actorUserId: "u1",
         request,
       });
+      expect(emit).toHaveBeenCalledExactlyOnceWith(tx, {
+        type: "partner.application.promoted",
+        entityId: "app-1",
+        actor: { kind: "member", userId: "u1" },
+        data: { projectId: "proj-old", reopened: true },
+        request,
+      });
+    });
+
+    it("emits nothing when the reopen throws", async () => {
+      db.partnerApplication.findUnique.mockResolvedValue(returning);
+      useTx(makeTx());
+      vi.mocked(reopenProjectFromApplication).mockRejectedValueOnce(new Error("boom"));
+      await expect(promotePartnerApplication({ applicationId: "app-1", actorUserId: "u1" })).rejects.toThrow("boom");
+      expect(emit).not.toHaveBeenCalled();
     });
 
     it("rejects zero target terms", async () => {

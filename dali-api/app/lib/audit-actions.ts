@@ -246,6 +246,7 @@ export const AUDIT_ACTIONS = [
   "partner.invite.revoked",
   "partner.application.submitted",
   "partner.application.stage",
+  "partner.application.promote",
   "partner.sow.state",
   "partner.invoice.create",
   "partner.invoice.update",

@@ -1,4 +1,4 @@
-import { memberActor, withEvents } from "~/lib/events/emit.server";
+import { emit, memberActor, withEvents } from "~/lib/events/emit.server";
 import { insertProject } from "~/projects/lib/project-create.server";
 import { prisma } from "~/lib/db.server";
 import { githubTeamSlug } from "~/lib/github-slug";
@@ -54,8 +54,8 @@ export async function promotePartnerApplication(input: {
       throw new BadRequestError("Set at least one target term before reopening the project.");
     }
     const continuesProjectId = app.continuesProjectId;
-    const reopened = await withEvents((tx) =>
-      reopenProjectFromApplication(tx, {
+    const reopened = await withEvents(async (tx) => {
+      const project = await reopenProjectFromApplication(tx, {
         app: {
           id: app.id,
           continuesProjectId,
@@ -66,8 +66,16 @@ export async function promotePartnerApplication(input: {
         },
         actorUserId,
         request,
-      }),
-    );
+      });
+      await emit(tx, {
+        type: "partner.application.promoted",
+        entityId: app.id,
+        actor: memberActor(actorUserId),
+        data: { projectId: project.id, reopened: true },
+        request,
+      });
+      return project;
+    });
     await onApplicationBecameProject(app.id, reopened.id);
     return { projectId: reopened.id, alreadyExisted: false, reopened: true };
   }
@@ -129,6 +137,13 @@ export async function promotePartnerApplication(input: {
       meta: { projectId: created.id },
     });
     await movePlanningNoteToProject(tx, { applicationId: app.id, projectId: created.id });
+    await emit(tx, {
+      type: "partner.application.promoted",
+      entityId: app.id,
+      actor: memberActor(actorUserId),
+      data: { projectId: created.id, reopened: false },
+      request,
+    });
     return created;
   });
 
