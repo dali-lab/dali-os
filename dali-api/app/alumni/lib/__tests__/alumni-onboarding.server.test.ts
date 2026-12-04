@@ -44,6 +44,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   db.$transaction.mockImplementation(async (fn: (tx: unknown) => unknown) => fn(db));
   db.user.updateMany.mockResolvedValue({ count: 1 } as never);
+  db.workExperience.updateMany.mockResolvedValue({ count: 1 } as never);
 });
 
 const mockRoles = vi.hoisted(() => vi.fn());

@@ -4,6 +4,12 @@
 // resolve.
 
 import {
+  createWorkExperience,
+  deleteWorkExperience,
+  importWorkExperiences,
+  updateWorkExperience,
+} from "~/members/lib/work-experience-writes.server";
+import {
   updateProfileFields,
   ProfileConflictError,
   ProfileValidationError,
@@ -809,7 +815,7 @@ async function importExperiences(
     }
     rows.push({ ...parsed.value, userId: targetId });
   }
-  await prisma.workExperience.createMany({ data: rows });
+  await importWorkExperiences({ userId: targetId, rows });
   return { imported: rows.length };
 }
 
@@ -908,12 +914,14 @@ export async function runProfileAction({
     const experienceId = String(form.get("experienceId") ?? "");
     if (experienceId) {
       // Scoped to the profile's owner so an id from another profile is a no-op.
-      await prisma.workExperience.updateMany({
-        where: { id: experienceId, userId: targetId },
+      await updateWorkExperience({
+        userId: targetId,
+        actorId: auth.user.sub,
+        where: { id: experienceId },
         data: parsed.value,
       });
     } else {
-      await prisma.workExperience.create({ data: { ...parsed.value, userId: targetId } });
+      await createWorkExperience({ userId: targetId, actorId: auth.user.sub, data: parsed.value });
     }
     return null;
   }
@@ -953,8 +961,10 @@ export async function runProfileAction({
   }
 
   if (intent === "delete-experience") {
-    await prisma.workExperience.deleteMany({
-      where: { id: String(form.get("experienceId") ?? ""), userId: targetId },
+    await deleteWorkExperience({
+      userId: targetId,
+      actorId: auth.user.sub,
+      experienceId: String(form.get("experienceId") ?? ""),
     });
     return null;
   }

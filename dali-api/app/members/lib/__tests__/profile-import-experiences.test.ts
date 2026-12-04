@@ -1,6 +1,10 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
   redirectNonMemberToPortal: vi.fn().mockResolvedValue(null),
@@ -14,6 +18,7 @@ vi.mock("~/lib/roles", () => ({
 
 import { requireAuth } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
+import { emit } from "~/lib/events/emit.server";
 import { isAdmin } from "~/lib/roles";
 import { runProfileAction } from "~/members/lib/profile-page.server";
 
@@ -44,6 +49,7 @@ function run(jobs: unknown, { sub = ME, targetId = ME, raw }: { sub?: string; ta
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(isAdmin).mockResolvedValue(false);
+  (prisma as any).$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(prisma));
   vi.mocked(prisma.workExperience.createMany).mockResolvedValue({ count: 0 } as never);
 });
 
@@ -51,6 +57,12 @@ describe("import-experiences", () => {
   it("writes every row with first-of-month UTC dates", async () => {
     const result = await run([job(), job({ company: "Figma", startMonth: "2018-01", endMonth: "2019-06" })]);
     expect(result).toEqual({ imported: 2 });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "member.work_experience.changed",
+      entityId: expect.any(String),
+      actor: { kind: "member", userId: expect.any(String) },
+      data: { change: "imported", count: 2 },
+    });
     expect(prisma.workExperience.createMany).toHaveBeenCalledWith({
       data: [
         expect.objectContaining({

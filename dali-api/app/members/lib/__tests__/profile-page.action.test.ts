@@ -62,6 +62,9 @@ beforeEach(() => {
   vi.mocked(isCore).mockResolvedValue(false);
   db.user.findUnique.mockResolvedValue({ currentLocation: null });
   db.user.update.mockResolvedValue({});
+  db.workExperience.updateMany.mockResolvedValue({ count: 1 });
+  db.workExperience.deleteMany.mockResolvedValue({ count: 1 });
+  db.workExperience.create.mockResolvedValue({});
 });
 
 describe("who may edit a profile", () => {

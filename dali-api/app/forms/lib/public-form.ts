@@ -4,6 +4,8 @@
 // name/email capture). Kept separate from forms-data.ts (which is staff-only)
 // so the fill surface stays small and auditable.
 
+import type { EventTx } from "~/lib/events/emit.server";
+import { markMemberOnboarded } from "~/members/lib/member-onboarding.server";
 import { prisma } from "~/lib/db.server";
 import { logAuditEvent } from "~/lib/audit";
 import type { Question } from "~/types";
@@ -828,10 +830,7 @@ export async function submitMemberForm(args: {
       }
       if (isProfileForm) {
         // Submitting the profile form finishes onboarding.
-        await tx.dALIMember.updateMany({
-          where: { userId: args.userId, onboardedAt: null },
-          data: { onboardedAt: new Date() },
-        });
+        await markMemberOnboarded(args.userId, new Date(), tx as unknown as EventTx);
       }
       await closeFormTodos(tx, args.userId, form.id);
     });
