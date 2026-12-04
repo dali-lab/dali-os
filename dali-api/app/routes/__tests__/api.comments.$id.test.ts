@@ -5,7 +5,10 @@ vi.mock("~/lib/auth", () => ({
   forbidden: vi.fn(() => Response.json({ error: "Forbidden" }, { status: 403 })),
 }));
 vi.mock("~/lib/db.server");
-vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/comment-events.server", () => ({ publishCommentChange: vi.fn() }));
 vi.mock("~/lib/roles", () => ({
   isCore: vi.fn(),
@@ -22,7 +25,7 @@ vi.mock("~/lib/s3.server", () => ({ isS3Configured: vi.fn(), getDownloadUrl: vi.
 
 import { requireAuth } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
-import { logAuditEvent } from "~/lib/audit";
+import { emit } from "~/lib/events/emit.server";
 import { publishCommentChange } from "~/lib/comment-events.server";
 import { isCore } from "~/lib/roles";
 import { getPageAccess } from "~/lib/pageAccess.server";
@@ -68,6 +71,7 @@ function del(sub = AUTHOR_ID) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  (prisma as any).$transaction.mockImplementation((fn: (tx: unknown) => unknown) => fn(prisma));
   vi.mocked(isCore).mockResolvedValue(false);
   mockPrisma.docComment.findUnique.mockResolvedValue(baseComment());
   mockPrisma.docComment.update.mockResolvedValue({});
@@ -231,26 +235,26 @@ describe("DELETE", () => {
     expect(mockPrisma.docComment.delete).toHaveBeenCalledWith({ where: { id: COMMENT_ID } });
   });
 
-  it("logs who deleted it and whose comment it was, without the comment text", async () => {
+  it("emits comment.deleted as the deleter with whose comment it was, without the comment text", async () => {
     vi.mocked(isCore).mockResolvedValue(true);
     mockPrisma.docComment.findUnique.mockResolvedValue(baseComment({ body: "secret words" }));
 
     await del("core-user");
 
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({
-        action: "comment.delete",
-        userId: "core-user",
-        targetId: COMMENT_ID,
-        metadata: { authorId: AUTHOR_ID, targetType: "doc", parentTargetId: PAGE_ID },
-      }),
-    );
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "comment.deleted",
+      entityId: COMMENT_ID,
+      actor: { kind: "member", userId: "core-user" },
+      data: { targetType: "doc", targetId: PAGE_ID },
+      auditMetadata: { authorId: AUTHOR_ID, parentTargetId: PAGE_ID },
+      request: expect.any(Request),
+    });
   });
 
-  it("logs nothing for a refused delete or a non-delete intent", async () => {
+  it("emits nothing for a refused delete or a non-delete intent", async () => {
     await del(OTHER_ID);
     await post("react", AUTHOR_ID, { emoji: "x" });
-    expect(logAuditEvent).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("allows Core to delete any doc comment", async () => {

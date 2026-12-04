@@ -1,3 +1,4 @@
+import { createFormVersion } from "~/forms/lib/form-version.server";
 // Offering application forms, built on the shared Forms system. Each offering
 // gets its own Form (cloned from an education template at creation) referenced
 // by EducationOffering.applicationFormId. Forms stay UNPUBLISHED — there is no
@@ -82,7 +83,8 @@ export async function ensureEducationTemplates(actorId: string): Promise<void> {
     });
     if (existing?.versions.length) continue;
     if (existing) {
-      await prisma.formVersion.create({
+      await createFormVersion({
+        actorId,
         data: {
           formId: existing.id,
           versionNumber: 1,

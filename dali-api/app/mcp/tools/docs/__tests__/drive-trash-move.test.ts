@@ -386,7 +386,7 @@ describe("forms follow page access", () => {
   it("restores a form for a caller who can edit its page", async () => {
     vi.mocked(getPageAccess).mockResolvedValue(EDIT);
     expect(await runManageDriveTrash("u1", { action: "restore", type: "form", id: "frm1" })).toEqual({ ok: true });
-    expect(setFormArchived).toHaveBeenCalledWith("frm1", null);
+    expect(setFormArchived).toHaveBeenCalledWith("frm1", null, expect.any(String));
   });
 
   it("refuses restore to a viewer who cannot edit the page", async () => {
@@ -400,14 +400,14 @@ describe("forms follow page access", () => {
   it("move_drive_item unplaces a form when destFolderPageId is omitted", async () => {
     vi.mocked(getPageAccess).mockResolvedValue(EDIT);
     await runMoveDriveItem("u1", { itemType: "form", itemId: "frm1" });
-    expect(moveForm).toHaveBeenCalledWith("frm1", null);
+    expect(moveForm).toHaveBeenCalledWith("frm1", null, expect.any(String));
   });
 
   it("move_drive_item moves a form for a caller who can edit its page", async () => {
     mockPrisma.page.findUnique.mockResolvedValue({ id: "folder1", kind: "Folder", archivedAt: null });
     vi.mocked(getPageAccess).mockResolvedValue(EDIT);
     await runMoveDriveItem("u1", { itemType: "form", itemId: "frm1", destFolderPageId: "folder1" });
-    expect(moveForm).toHaveBeenCalledWith("frm1", "folder1");
+    expect(moveForm).toHaveBeenCalledWith("frm1", "folder1", expect.any(String));
   });
 
   it("move_drive_item refuses a form whose page the caller cannot edit", async () => {

@@ -251,7 +251,7 @@ describe("manage_drive_trash trash: files and forms", () => {
     vi.mocked(canManageFormPlacement).mockResolvedValue(true);
     m.form.findUnique.mockResolvedValue({ id: "frm1", archivedAt: null });
     expect(await trash("form", "frm1")).toEqual({ ok: true });
-    expect(setFormArchived).toHaveBeenCalledWith("frm1", expect.any(Date));
+    expect(setFormArchived).toHaveBeenCalledWith("frm1", expect.any(Date), expect.any(String));
   });
 
   it("refuses a form the caller can't manage and a form already in the trash", async () => {

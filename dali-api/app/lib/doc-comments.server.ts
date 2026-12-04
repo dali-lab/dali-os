@@ -1,4 +1,7 @@
 import { prisma } from "~/lib/db.server";
+import { afterCommit, emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
+import { getPageAccess } from "~/lib/pageAccess.server";
+import { isCore, isLabMemberOrAlum, isProjectMember } from "~/lib/roles";
 import { notifyFileComment } from "~/projects/lib/file-notifications.server";
 import { notify } from "~/lib/notify.server";
 import { extractHandlesFromText, resolveHandles, notifyMentions, pageDocLink } from "~/lib/mentions.server";
@@ -46,6 +49,20 @@ async function targetExists(targetType: CommentTarget, targetId: string): Promis
   return !!file && file.archivedAt === null;
 }
 
+export async function canReadCommentTarget(
+  userId: string,
+  targetType: CommentTarget,
+  targetId: string,
+  request?: Request,
+): Promise<boolean> {
+  if (targetType === "pagedoc") return isLabMemberOrAlum(userId, request);
+  if (targetType === "doc") return (await getPageAccess(userId, targetId, request)).canComment;
+  if (await isCore(userId, request)) return true;
+  const file = await prisma.projectFile.findUnique({ where: { id: targetId }, select: { projectId: true } });
+  if (!file || !file.projectId) return false;
+  return isProjectMember(userId, file.projectId);
+}
+
 export async function createDocComment(a: {
   targetType: CommentTarget;
   targetId: string;
@@ -56,7 +73,8 @@ export async function createDocComment(a: {
   anchor?: CommentAnchor;
   versionId?: string | null;
   path?: string;
-}): Promise<{ id: string }> {
+  request?: Request;
+}, tx?: EventTx): Promise<{ id: string }> {
   const { targetType, targetId, parentId, authorId, body, bodyJson, path } = a;
 
   if (!(await targetExists(targetType, targetId))) {
@@ -104,22 +122,52 @@ export async function createDocComment(a: {
     }
   }
 
-  const created = await prisma.docComment.create({
-    data: {
-      targetType,
-      targetId,
-      parentId: parentId ?? null,
-      authorId,
-      body,
-      bodyJson: bodyJson ?? undefined,
-      anchor: anchor === null ? undefined : anchor,
-      fileId: targetType === "file" ? targetId : null,
-      versionId,
-    },
-    select: { id: true },
+  const created = await withEventsTx(tx, async (db) => {
+    const row = await db.docComment.create({
+      data: {
+        targetType,
+        targetId,
+        parentId: parentId ?? null,
+        authorId,
+        body,
+        bodyJson: bodyJson ?? undefined,
+        anchor: anchor === null ? undefined : anchor,
+        fileId: targetType === "file" ? targetId : null,
+        versionId,
+      },
+      select: { id: true },
+    });
+    await emit(db, {
+      type: "comment.created",
+      entityId: row.id,
+      actor: memberActor(authorId),
+      data: { targetType, targetId, parentId: parentId ?? null },
+      request: a.request,
+    });
+    return row;
   });
 
-  if (targetType === "doc") publishCommentChange(targetId);
+  afterCommit(() => {
+    if (targetType === "doc") publishCommentChange(targetId);
+    announceDocComment({ created, targetType, targetId, parentId, authorId, body, bodyJson, anchor, path });
+  });
+
+  return created;
+}
+
+type Announce = {
+  created: { id: string };
+  targetType: CommentTarget;
+  targetId: string;
+  parentId?: string | null;
+  authorId: string;
+  body: string;
+  bodyJson?: BodySegment[] | null;
+  anchor: CommentAnchor | null;
+  path?: string;
+};
+
+function announceDocComment({ created, targetType, targetId, parentId, authorId, body, bodyJson, anchor, path }: Announce): void {
 
   if (targetType === "file" && !parentId) {
     void notifyFileComment({ fileId: targetId, authorId, body }).catch((err) =>
@@ -161,8 +209,52 @@ export async function createDocComment(a: {
       preview: body,
     });
   })().catch((err) => console.error(`comment ${created.id}: mention notify failed`, err));
+}
 
-  return created;
+type CommentRef = { id: string; authorId: string; targetType: CommentTarget; targetId: string };
+
+export async function updateDocCommentBody(
+  args: { comment: CommentRef; body: string; bodyJson?: BodySegment[]; actorId: string; request?: Request },
+  tx?: EventTx,
+): Promise<void> {
+  const { comment } = args;
+  await withEventsTx(tx, async (db) => {
+    await db.docComment.update({
+      where: { id: comment.id },
+      data: { body: args.body, ...(args.bodyJson !== undefined ? { bodyJson: args.bodyJson } : {}) },
+    });
+    await emit(db, {
+      type: "comment.updated",
+      entityId: comment.id,
+      actor: memberActor(args.actorId),
+      data: { targetType: comment.targetType, targetId: comment.targetId },
+      request: args.request,
+    });
+  });
+  afterCommit(() => {
+    if (comment.targetType === "doc") publishCommentChange(comment.targetId);
+  });
+}
+
+export async function deleteDocComment(
+  args: { comment: CommentRef; actorId: string; request?: Request },
+  tx?: EventTx,
+): Promise<void> {
+  const { comment } = args;
+  await withEventsTx(tx, async (db) => {
+    await db.docComment.delete({ where: { id: comment.id } });
+    await emit(db, {
+      type: "comment.deleted",
+      entityId: comment.id,
+      actor: memberActor(args.actorId),
+      data: { targetType: comment.targetType, targetId: comment.targetId },
+      auditMetadata: { authorId: comment.authorId, parentTargetId: comment.targetId },
+      request: args.request,
+    });
+  });
+  afterCommit(() => {
+    if (comment.targetType === "doc") publishCommentChange(comment.targetId);
+  });
 }
 
 // A reply notifies everyone already in the thread (root author + prior

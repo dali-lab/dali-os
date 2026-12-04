@@ -6,7 +6,7 @@ import { PageRowControlsScope, PageTabRow } from "~/components/os-page";
 import { isPatternCover } from "~/components/cover/CoverPattern";
 import { HubHeader } from "~/components/resources/HubHeader";
 import { HubCoverStudio } from "~/components/resources/HubCoverStudio";
-import { prisma } from "~/lib/db.server";
+import { updateResourcesPageBanner } from "~/resources/lib/resources-page.server";
 import { loadHubShell } from "~/resources/lib/resources.server";
 
 export async function loader({ request, params }: Route.LoaderArgs) {
@@ -26,7 +26,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 const UPLOAD_PREFIX = "/api/upload/raw?key=uploads%2F";
 
 export async function action({ request, params }: Route.ActionArgs) {
-  const { page, canEdit } = await loadHubShell(request, params.pageId!);
+  const { viewer, page, canEdit } = await loadHubShell(request, params.pageId!);
   if (!canEdit) throw new Response("Forbidden", { status: 403 });
   const form = await request.formData();
   if (form.get("intent") !== "banner") throw new Response("Bad request", { status: 400 });
@@ -36,7 +36,13 @@ export async function action({ request, params }: Route.ActionArgs) {
   if (url && !isPatternCover(url) && !url.startsWith(UPLOAD_PREFIX)) {
     return Response.json({ error: "Invalid image" }, { status: 400 });
   }
-  await prisma.resourcesPage.update({ where: { id: page.id }, data: { title, coverUrl: url || null } });
+  await updateResourcesPageBanner({
+    actorId: viewer.user.sub,
+    pageId: page.id,
+    title,
+    coverUrl: url || null,
+    request,
+  });
   return { ok: true };
 }
 

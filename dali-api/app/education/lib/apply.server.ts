@@ -1,4 +1,5 @@
 import { prisma } from "~/lib/db.server";
+import { createFormSubmission } from "~/forms/lib/form-submission.server";
 import type { Prisma, EduApplicationStatus } from "~/generated/prisma/client";
 import { validateAnswers } from "~/forms/lib/public-form";
 import { notifyFormSubmission } from "~/forms/lib/submission-notify.server";
@@ -138,7 +139,7 @@ export async function submitApplication(args: {
           },
         });
       } else {
-        const submission = await db.formSubmission.create({
+        const submission = await createFormSubmission(db, {
           data: {
             formId: form.formId,
             formVersionId: form.versionId,
@@ -148,7 +149,7 @@ export async function submitApplication(args: {
             slot: "application",
           },
           select: { id: true },
-        });
+        }, args.request);
         formSubmissionId = submission.id;
       }
       // A still-Submitted application keeps its status; a Withdrawn one
@@ -173,7 +174,7 @@ export async function submitApplication(args: {
       return { status: nextStatus, applicationId: existing.id };
     }
 
-    const submission = await db.formSubmission.create({
+    const submission = await createFormSubmission(db, {
       data: {
         formId: form.formId,
         formVersionId: form.versionId,
@@ -183,7 +184,7 @@ export async function submitApplication(args: {
         slot: "application",
       },
       select: { id: true },
-    });
+    }, args.request);
     const created = await db.educationApplication.create({
       data: {
         applicantUserId: args.userId,

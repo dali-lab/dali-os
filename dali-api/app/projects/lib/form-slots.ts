@@ -1,4 +1,5 @@
 import { prisma } from "~/lib/db.server";
+import { memberActor } from "~/lib/events/emit.server";
 import type { SigningAudience } from "~/generated/prisma/enums";
 import {
   applyBoardColumnOp,
@@ -368,6 +369,7 @@ export async function setSlotPublished(
   slot: Slot,
   published: boolean,
   window?: { opensAt?: Date | null; closesAt?: Date | null },
+  actorId?: string,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const binding = await prisma.staffingCycleFormBinding.findUnique({
     where: { staffingCycleId_slot: { staffingCycleId, slot } },
@@ -375,7 +377,10 @@ export async function setSlotPublished(
   });
   if (!binding)
     return { ok: false, error: "Connect a form before opening it." };
-  const result = await setFormPublished(binding.formId, published, { window });
+  const result = await setFormPublished(binding.formId, published, {
+    window,
+    ...(actorId ? { actor: memberActor(actorId) } : {}),
+  });
   return "error" in result ? { ok: false, error: result.error } : { ok: true };
 }
 

@@ -1,9 +1,9 @@
 import { useMemo, useState } from "react";
 import { Form, redirect, useLoaderData, useNavigation } from "react-router";
 import type { Route } from "./+types/partner.apply";
-import { prisma } from "~/lib/db.server";
 import { withEvents } from "~/lib/events/emit.server";
 import { insertPartnerApplication } from "~/partners/lib/partner-application-create.server";
+import { createFormSubmission } from "~/forms/lib/form-submission.server";
 import { requirePartnerAccount } from "~/partners/lib/partner-auth.server";
 import { loadApplicationForm } from "~/partners/lib/application-form.server";
 import { validateAnswers } from "~/forms/lib/public-form";
@@ -104,7 +104,7 @@ export async function action({ request }: Route.ActionArgs) {
   const title = deriveApplicationTitle(applicationForm.questions, formAnswers);
 
   const application = await withEvents(async (tx) => {
-    const submission = await tx.formSubmission.create({
+    const submission = await createFormSubmission(tx, {
       data: {
         formId: applicationForm.formId,
         formVersionId: applicationForm.versionId,
@@ -112,7 +112,7 @@ export async function action({ request }: Route.ActionArgs) {
         answers: formAnswers as object,
       },
       select: { id: true },
-    });
+    }, request);
     const app = await insertPartnerApplication(
       tx,
       {

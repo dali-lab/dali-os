@@ -313,6 +313,8 @@ export const AUDIT_ACTIONS = [
   "drive.item.move",
   // Trash actions; metadata carries the item kind and title (purge is permanent).
   "drive.trash.archive-form",
+  "form.publish",
+  "form.audience.change",
   "form.response.add",
   "form.response.delete",
   "form.response.edit",
@@ -320,6 +322,7 @@ export const AUDIT_ACTIONS = [
   "drive.trash.restore",
   "drive.trash.purge",
   "collab.version.restore",
+  "blog.visibility.change",
   "task.delete",
   "epic.delete",
   "story.delete",

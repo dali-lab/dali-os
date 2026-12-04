@@ -174,7 +174,9 @@ describe("createCertificateTemplate", () => {
     mockPrisma.certificateTemplate.create.mockResolvedValue({ id: "t9" });
 
     expect(await createCertificateTemplate(valid)).toEqual({ id: "t9" });
-    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+    expect(emit).toHaveBeenCalledWith(prisma, expect.objectContaining({ type: "file.uploaded", entityId: "file-1" }));
+    expect(emit).toHaveBeenCalledTimes(2);
+    expect(emit).toHaveBeenCalledWith(prisma, {
       type: "education.certificate_template.updated",
       entityId: "t9",
       actor: { kind: "member", userId: "U-Ada" },

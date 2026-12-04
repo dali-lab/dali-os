@@ -4,6 +4,10 @@ import { describe, it, expect, vi } from "vitest";
 // client, which isn't built during the unit-test CI job. pickStaffingBinding
 // never touches prisma, so the mock is inert.
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 import {
   pickStaffingBinding,
   boundSlotCycleIds,
@@ -15,6 +19,7 @@ import {
   applySlotColumnOp,
 } from "~/projects/lib/form-slots";
 import { prisma } from "~/lib/db.server";
+import { emit } from "~/lib/events/emit.server";
 
 const mockPrisma = prisma as unknown as Record<
   string,
@@ -487,9 +492,15 @@ describe("setSlotBinding", () => {
   });
 });
 
+function wireTx() {
+  mockPrisma.$transaction.mockImplementation((fn: (tx: unknown) => unknown) => fn(prisma));
+  vi.mocked(emit).mockResolvedValue(undefined);
+}
+
 describe("setSlotPublished", () => {
   it("refuses when no form is connected to the slot", async () => {
     vi.resetAllMocks();
+    wireTx();
     mockPrisma.staffingCycleFormBinding.findUnique.mockResolvedValue(null);
 
     const result = await setSlotPublished("cyc-1", "intent-to-work", true);
@@ -500,6 +511,7 @@ describe("setSlotPublished", () => {
 
   it("opens the bound form and keeps its saved schedule", async () => {
     vi.resetAllMocks();
+    wireTx();
     mockPrisma.staffingCycleFormBinding.findUnique.mockResolvedValue({ formId: "form-1" });
     mockPrisma.form.findUnique.mockResolvedValue({
       publicToken: "tok",
@@ -519,8 +531,26 @@ describe("setSlotPublished", () => {
     });
   });
 
+  it("passes the acting member to the publish event", async () => {
+    vi.resetAllMocks();
+    wireTx();
+    mockPrisma.staffingCycleFormBinding.findUnique.mockResolvedValue({ formId: "form-1" });
+    mockPrisma.form.findUnique.mockResolvedValue({ published: false, publicToken: "tok", _count: { versions: 2 } });
+
+    await setSlotPublished("cyc-1", "intent-to-work", true, undefined, "u1");
+
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "form.published",
+      entityId: "form-1",
+      actor: { kind: "member", userId: "u1" },
+      data: {},
+      request: undefined,
+    });
+  });
+
   it("saves the window it is given", async () => {
     vi.resetAllMocks();
+    wireTx();
     mockPrisma.staffingCycleFormBinding.findUnique.mockResolvedValue({ formId: "form-1" });
     mockPrisma.form.findUnique.mockResolvedValue({ publicToken: "tok", _count: { versions: 2 } });
     const closesAt = new Date("2099-01-01T00:00:00Z");
@@ -535,6 +565,7 @@ describe("setSlotPublished", () => {
 
   it("closes the bound form", async () => {
     vi.resetAllMocks();
+    wireTx();
     mockPrisma.staffingCycleFormBinding.findUnique.mockResolvedValue({ formId: "form-1" });
     mockPrisma.form.findUnique.mockResolvedValue({
       publicToken: "tok",
@@ -551,6 +582,7 @@ describe("setSlotPublished", () => {
 
   it("passes the publish error through", async () => {
     vi.resetAllMocks();
+    wireTx();
     mockPrisma.staffingCycleFormBinding.findUnique.mockResolvedValue({ formId: "form-1" });
     mockPrisma.form.findUnique.mockResolvedValue({
       publicToken: null,

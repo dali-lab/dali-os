@@ -1009,7 +1009,11 @@ describe("hiring/onboarding profile form", () => {
     vi.mocked(setFormPublished).mockResolvedValue({ ok: true });
     const res = await post({ intent: "set-form-published", published: "0" });
     expect(res.status).toBe(200);
-    expect(setFormPublished).toHaveBeenCalledWith("f-profile", false, { clearWindow: true });
+    expect(setFormPublished).toHaveBeenCalledWith("f-profile", false, {
+      clearWindow: true,
+      actor: { kind: "member", userId: expect.any(String) },
+      request: expect.any(Request),
+    });
   });
 
   it("won't publish with nothing bound", async () => {

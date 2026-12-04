@@ -1,6 +1,7 @@
 // SOW state transitions and org-level finance (chart strings, deal terms,
 // invoices) for the Partner CRM. See specs/partner-crm.md §10.
 
+import { nameCollabVersion } from "~/collab/versions.server";
 import { createHash } from "node:crypto";
 import { prisma } from "~/lib/db.server";
 import { afterCommit, emit, memberActor, SYSTEM, withEventsTx, type EventTx } from "~/lib/events/emit.server";
@@ -35,7 +36,7 @@ async function nameLatestSowSnapshot(db: EventTx, applicationId: string, label: 
     select: { id: true },
   });
   if (latest) {
-    await db.collabDocumentVersion.update({ where: { id: latest.id }, data: { label } });
+    await nameCollabVersion({ versionId: latest.id, documentName: sowDocName(applicationId), label }, db);
   }
 }
 

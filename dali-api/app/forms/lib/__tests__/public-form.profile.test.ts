@@ -76,7 +76,9 @@ describe("submitMemberForm onboarding profile", () => {
       data: { onboardedAt: expect.any(Date) },
     });
     expect(clearOnboardingTask).toHaveBeenCalledWith("user-1");
-    expect(emit).toHaveBeenCalledExactlyOnceWith(mockPrisma, {
+    expect(emit).toHaveBeenCalledTimes(2);
+    expect(emit).toHaveBeenCalledWith(mockPrisma, expect.objectContaining({ type: "form.response_submitted", entityId: "form-1" }));
+    expect(emit).toHaveBeenCalledWith(mockPrisma, {
       type: "member.onboarded",
       entityId: "user-1",
       actor: { kind: "member", userId: "user-1" },
@@ -89,7 +91,7 @@ describe("submitMemberForm onboarding profile", () => {
     expect(mockPrisma.formSubmission.create).toHaveBeenCalled();
     expect(mockPrisma.user.update).not.toHaveBeenCalled();
     expect(mockPrisma.dALIMember.updateMany).not.toHaveBeenCalled();
-    expect(emit).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ type: "member.onboarded" }));
     expect(clearOnboardingTask).not.toHaveBeenCalled();
   });
 

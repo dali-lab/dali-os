@@ -92,7 +92,7 @@ export async function runMoveDriveItem(callerId: string, input: Input) {
   if (itemType === "file") {
     await moveFile({ fileId: itemId, folderPageId: destFolderPageId, actorId: callerId, via: "mcp" });
   } else {
-    await moveForm(itemId, destFolderPageId);
+    await moveForm(itemId, destFolderPageId, callerId);
   }
 
   await logAuditEvent({

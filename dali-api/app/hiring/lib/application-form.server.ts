@@ -1,3 +1,4 @@
+import { createFormVersion } from "~/forms/lib/form-version.server";
 // Hiring application forms, built on the shared Drive Forms system. Each
 // internal (Fellowship/Core) cycle gets its own Form referenced by
 // ApplicationCycle.applicationFormId. Forms stay UNPUBLISHED — there is no
@@ -61,7 +62,8 @@ export async function ensureHiringTemplate(actorId: string): Promise<string> {
   });
   if (existing?.versions.length) return existing.id;
   if (existing) {
-    await prisma.formVersion.create({
+    await createFormVersion({
+      actorId,
       data: {
         formId: existing.id,
         versionNumber: 1,

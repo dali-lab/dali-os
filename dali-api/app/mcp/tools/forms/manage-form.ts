@@ -223,7 +223,7 @@ export async function runManageForm(ctx: McpCtx, args: Args) {
   if (args.confirmationMessage !== undefined)
     fd.set("confirmationMessage", args.confirmationMessage);
 
-  const result = unwrapFormResult(await runFormsAction(fd, ctx.user.id));
+  const result = unwrapFormResult(await runFormsAction(fd, ctx.user.id, ctx.request));
 
   if (args.action === "duplicate" && result.formId) {
     return { ok: true, formId: result.formId };

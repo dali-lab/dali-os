@@ -1,6 +1,6 @@
 import { prisma } from "~/lib/db.server";
-import { logAuditEvent } from "~/lib/audit";
-import { withEvents } from "~/lib/events/emit.server";
+import type { Prisma } from "~/generated/prisma/client";
+import { emit, memberActor, withEvents } from "~/lib/events/emit.server";
 import { removePartnerApplication } from "~/partners/lib/partner-application-delete.server";
 import type { Question } from "~/types";
 import {
@@ -20,6 +20,10 @@ import {
 } from "./response-lock";
 
 type Failure = { error: string; status: number };
+
+function presentOnly(fields: Record<string, string | null>): Record<string, Prisma.InputJsonValue> {
+  return Object.fromEntries(Object.entries(fields).filter(([, v]) => v != null)) as Record<string, string>;
+}
 
 const NOT_FOUND: Failure = { error: "Response not found.", status: 404 };
 
@@ -66,21 +70,21 @@ export async function deleteFormResponse(args: {
       await tx.educationApplication.delete({ where: { id: educationApplicationId } });
     }
     await tx.formSubmission.delete({ where: { id: submission.id } });
-  });
-  await logAuditEvent({
-    action: "form.response.delete",
-    userId: args.actorId,
-    targetId: args.formId,
-    metadata: {
-      submissionId: submission.id,
-      respondentId: userId,
-      formVersionId: submission.formVersionId,
-      staffingCycleId,
-      slot,
-      partnerApplicationId,
-      educationApplicationId,
-    },
-    request: args.request,
+    await emit(tx, {
+      type: "form.response_deleted",
+      entityId: args.formId,
+      actor: memberActor(args.actorId),
+      data: { submissionId: submission.id },
+      auditMetadata: presentOnly({
+        respondentId: userId,
+        formVersionId: submission.formVersionId,
+        staffingCycleId,
+        slot,
+        partnerApplicationId,
+        educationApplicationId,
+      }),
+      request: args.request,
+    });
   });
   return { ok: true };
 }
@@ -220,19 +224,18 @@ export async function editOwnResponse(args: {
   const bad = await validateAnswers(questions, merged, args.userId, stored);
   if (bad) return bad;
 
-  await prisma.formSubmission.update({
-    where: { id: loaded.submission.id },
-    data: { answers: merged as object },
-  });
-  await logAuditEvent({
-    action: "form.response.edit",
-    userId: args.userId,
-    targetId: loaded.form.id,
-    metadata: {
-      submissionId: loaded.submission.id,
-      formVersionId: loaded.version.id,
-    },
-    request: args.request,
+  await withEvents(async (tx) => {
+    await tx.formSubmission.update({
+      where: { id: loaded.submission.id },
+      data: { answers: merged as object },
+    });
+    await emit(tx, {
+      type: "form.response_edited",
+      entityId: loaded.form.id,
+      actor: memberActor(args.userId!),
+      data: { submissionId: loaded.submission.id, formVersionId: loaded.version.id },
+      request: args.request,
+    });
   });
   return { ok: true };
 }

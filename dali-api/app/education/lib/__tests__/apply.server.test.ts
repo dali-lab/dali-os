@@ -95,6 +95,12 @@ describe("submitApplication", () => {
         data: expect.objectContaining({ status: "Approved", waitlistRank: null }),
       }),
     );
+    expect(emit).toHaveBeenCalledWith(prisma, expect.objectContaining({
+      type: "form.response_submitted",
+      entityId: "form-1",
+      actor: { kind: "member", userId: "user-1" },
+      data: { submissionId: "sub-1", submitterId: "user-1", enteredById: null },
+    }));
   });
 
   it("waitlists past capacity with the next FIFO rank", async () => {
@@ -257,7 +263,9 @@ describe("submitApplication events", () => {
     mockPrisma.educationApplication.count.mockResolvedValue(0);
     const request = new Request("http://x");
     await submitApplication({ offeringId: "off-1", userId: "user-1", answers: { q1: "hi" }, request });
-    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+    expect(emit).toHaveBeenCalledTimes(2);
+    expect(emit).toHaveBeenCalledWith(prisma, expect.objectContaining({ type: "form.response_submitted", request }));
+    expect(emit).toHaveBeenCalledWith(prisma, {
       type: "education.application.submitted",
       entityId: "app-1",
       actor,
@@ -275,6 +283,7 @@ describe("submitApplication events", () => {
     });
     await submitApplication({ offeringId: "off-1", userId: "user-1", answers: { q1: "hi" } });
     expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, expect.objectContaining({
+      type: "education.application.submitted",
       entityId: "app-7",
       data: { offeringId: "off-1", status: "Submitted" },
     }));
@@ -294,7 +303,7 @@ describe("submitApplication events", () => {
     await expect(
       submitApplication({ offeringId: "off-1", userId: "user-1", answers: { q1: "hi" } }),
     ).rejects.toThrow("db");
-    expect(emit).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ type: "education.application.submitted" }));
   });
 
   it("uses a passed tx instead of opening a transaction", async () => {

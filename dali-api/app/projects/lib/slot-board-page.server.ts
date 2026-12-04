@@ -240,7 +240,7 @@ async function runSlotBoardIntent(intent: string, ctx: IntentCtx): Promise<Respo
       if (!done.ok) return Response.json({ error: done.error }, { status: done.status });
       return Response.json({ ok: true });
     }
-    const result = await setSlotPublished(cycleId, slot, publish);
+    const result = await setSlotPublished(cycleId, slot, publish, undefined, userId);
     if (!result.ok) return Response.json({ error: result.error }, { status: 400 });
     return Response.json({ ok: true });
   }

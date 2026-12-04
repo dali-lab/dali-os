@@ -51,7 +51,7 @@ export async function runPurgeDriveItem(callerId: string, input: PurgeDriveItemI
         409,
       );
     }
-    await deleteForm(id);
+    await deleteForm(id, callerId);
     return { ok: true };
   }
 

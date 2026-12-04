@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/collab/versions.server", () => ({ nameCollabVersion: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("~/partners/lib/partner-emails.server");
 vi.mock("~/lib/events/emit.server", async (orig) => ({
   ...(await orig<typeof import("~/lib/events/emit.server")>()),
@@ -10,6 +11,7 @@ vi.mock("~/lib/notify.server", () => ({ notify: vi.fn().mockResolvedValue({ inAp
 vi.mock("~/partners/lib/partner-notify.server", () => ({ partnerNotifyRecipients: vi.fn().mockResolvedValue([]) }));
 
 import { createHash } from "node:crypto";
+import { nameCollabVersion } from "~/collab/versions.server";
 import { prisma } from "~/lib/db.server";
 import { emit } from "~/lib/events/emit.server";
 import { notify } from "~/lib/notify.server";
@@ -124,10 +126,11 @@ describe("setSowState", () => {
         sowApprovedStateHash: hashOf("v1"),
       },
     });
-    expect(db.collabDocumentVersion.update).toHaveBeenCalledWith({
-      where: { id: "snap-1" },
-      data: { label: expect.stringContaining("Approved") },
-    });
+    expect(nameCollabVersion).toHaveBeenCalledWith({
+      versionId: "snap-1",
+      documentName: expect.stringMatching(/^partnersow:.+:body$/),
+      label: expect.stringContaining("Approved"),
+    }, expect.anything());
     expect(sendSowSharedEmail).not.toHaveBeenCalled();
   });
 

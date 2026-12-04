@@ -32,7 +32,7 @@ import {
 } from "~/forms/lib/form-response.server";
 
 const db = prisma as unknown as Record<string, Record<string, ReturnType<typeof vi.fn>>>;
-const audit = logAuditEvent as ReturnType<typeof vi.fn>;
+const audit = emit as unknown as ReturnType<typeof vi.fn>;
 const access = fillAccessByPage as ReturnType<typeof vi.fn>;
 const managing = managingUsage as ReturnType<typeof vi.fn>;
 const resolveRef = resolveReferenceOptions as ReturnType<typeof vi.fn>;
@@ -124,19 +124,12 @@ describe("deleteFormResponse", () => {
     found();
     expect(await run()).toEqual({ ok: true });
     expect(db.formSubmission.delete).toHaveBeenCalledWith({ where: { id: "s1" } });
-    expect(audit).toHaveBeenCalledWith({
-      action: "form.response.delete",
-      userId: "owner",
-      targetId: "f1",
-      metadata: {
-        submissionId: "s1",
-        respondentId: "u1",
-        formVersionId: "v1",
-        staffingCycleId: null,
-        slot: null,
-        partnerApplicationId: null,
-        educationApplicationId: null,
-      },
+    expect(audit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "form.response_deleted",
+      entityId: "f1",
+      actor: { kind: "member", userId: "owner" },
+      data: { submissionId: "s1" },
+      auditMetadata: { respondentId: "u1", formVersionId: "v1" },
       request: undefined,
     });
   });
@@ -196,7 +189,8 @@ describe("deleteFormResponse", () => {
       expect.objectContaining({ type: "partner.application.deleted", entityId: "pa1", data: { stage: "New" } }),
     );
     expect(db.formSubmission.delete).toHaveBeenCalledWith({ where: { id: "s1" } });
-    expect(audit.mock.calls[0][0].metadata).toMatchObject({ partnerApplicationId: "pa1" });
+    const deleted = audit.mock.calls.find(([, e]) => e.type === "form.response_deleted");
+    expect(deleted?.[1].auditMetadata).toMatchObject({ partnerApplicationId: "pa1" });
   });
 
   it("deletes a submitted education application and its answers with its response", async () => {
@@ -206,7 +200,7 @@ describe("deleteFormResponse", () => {
       where: { applicationId: "ea1" },
     });
     expect(db.educationApplication.delete).toHaveBeenCalledWith({ where: { id: "ea1" } });
-    expect(audit.mock.calls[0][0].metadata).toMatchObject({ educationApplicationId: "ea1" });
+    expect(audit.mock.calls[0][1].auditMetadata).toMatchObject({ educationApplicationId: "ea1" });
   });
 
   it.each([
@@ -362,11 +356,11 @@ describe("editOwnResponse", () => {
     expect(db.formSubmission.create).not.toHaveBeenCalled();
     expect(db.notification.updateMany).not.toHaveBeenCalled();
     expect(db.formSubmission.delete).not.toHaveBeenCalled();
-    expect(audit).toHaveBeenCalledWith({
-      action: "form.response.edit",
-      userId: "u1",
-      targetId: "f1",
-      metadata: { submissionId: "s1", formVersionId: "v1" },
+    expect(audit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "form.response_edited",
+      entityId: "f1",
+      actor: { kind: "member", userId: "u1" },
+      data: { submissionId: "s1", formVersionId: "v1" },
       request: undefined,
     });
   });

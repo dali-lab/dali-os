@@ -4,6 +4,9 @@ import { canManageStaffing, getUserRoles } from "~/lib/roles";
 import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { logAuditEvent } from "~/lib/audit";
 import { setFormPublished } from "~/forms/lib/form-publish.server";
+import { updateFormFields } from "~/forms/lib/form-page.server";
+import { createFormVersion } from "~/forms/lib/form-version.server";
+import { memberActor, withEvents } from "~/lib/events/emit.server";
 import { sendFormReminder } from "~/forms/lib/form-tracker.server";
 import { ensureStaffingCycle } from "./staffing-cycle";
 import { isSlot, SLOTS, type Slot } from "./form-slots";
@@ -43,17 +46,16 @@ async function publishForTerm(
   binding: Pick<BindingRecord, "id" | "formId" | "openedAt">,
   window: TermFormWindow,
   now: Date,
+  actorId: string,
 ): Promise<Result<{ scheduled: boolean }>> {
   const scheduled = !!window.opensAt && window.opensAt > now;
   const published = await setFormPublished(binding.formId, !scheduled, {
+    actor: memberActor(actorId),
     window: { opensAt: window.opensAt ?? null, closesAt: window.closesAt ?? null },
   });
   if ("error" in published) return fail(published.error, published.status);
   if (window.remindBeforeClose !== undefined) {
-    await prisma.form.update({
-      where: { id: binding.formId },
-      data: { remindBeforeClose: window.remindBeforeClose },
-    });
+    await updateFormFields(binding.formId, { remindBeforeClose: window.remindBeforeClose }, actorId);
   }
   await prisma.staffingCycleFormBinding.update({
     where: { id: binding.id },
@@ -119,17 +121,20 @@ export async function openForTerm(args: {
     : null;
 
   const cycle = await ensureStaffingCycle(term.id, term.code);
-  const created = await prisma.$transaction(async (tx) => {
-    const version = await tx.formVersion.create({
-      data: {
-        formId,
-        versionNumber: source.versionNumber + 1,
-        questions: source.questions as object,
-        intro: source.intro,
-        createdById: args.actorId,
+  const created = await withEvents(async (tx) => {
+    const version = await createFormVersion(
+      {
+        actorId: args.actorId,
+        data: {
+          formId,
+          versionNumber: source.versionNumber + 1,
+          questions: source.questions as object,
+          intro: source.intro,
+          createdById: args.actorId,
+        },
       },
-      select: { id: true },
-    });
+      tx,
+    );
     const binding = await tx.staffingCycleFormBinding.create({
       data: {
         staffingCycleId: cycle.id,
@@ -147,11 +152,11 @@ export async function openForTerm(args: {
   });
 
   if (previous && bindingState(previous, true, now) === "open") {
-    if (previous.formId !== formId) await setFormPublished(previous.formId, false);
+    if (previous.formId !== formId) await setFormPublished(previous.formId, false, { actor: memberActor(args.actorId) });
     await closeRecord(previous, now);
   }
 
-  const published = await publishForTerm({ id: created.bindingId, formId, openedAt: null }, args.window ?? {}, now);
+  const published = await publishForTerm({ id: created.bindingId, formId, openedAt: null }, args.window ?? {}, now, args.actorId);
   if (!published.ok) return published;
 
   await logAuditEvent({
@@ -192,7 +197,7 @@ export async function closeTermForm(args: {
   const found = await collectingFor(args.slot, args.termId);
   if (!found.ok) return found;
   const now = args.now ?? new Date();
-  const published = await setFormPublished(found.binding.formId, false);
+  const published = await setFormPublished(found.binding.formId, false, { actor: memberActor(args.actorId) });
   if ("error" in published) return fail(published.error, published.status);
   await closeRecord(found.binding, now);
   await logAuditEvent({
@@ -216,7 +221,7 @@ export async function reopenTermForm(args: {
   if (denied) return denied;
   const found = await collectingFor(args.slot, args.termId);
   if (!found.ok) return found;
-  const published = await publishForTerm(found.binding, args.window ?? {}, args.now ?? new Date());
+  const published = await publishForTerm(found.binding, args.window ?? {}, args.now ?? new Date(), args.actorId);
   if (!published.ok) return published;
   await logAuditEvent({
     action: "term-form.reopen",
