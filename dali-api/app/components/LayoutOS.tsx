@@ -45,6 +45,8 @@ import {
   visibleAreas,
   visibleSubtabs,
   CORE_EXPENSE_REVIEW_HREF,
+  CORE_TERM_FORMS_HREF,
+  CORE_AGREEMENTS_HREF,
   type NavArea,
   type RoleFlags,
 } from '~/lib/nav-areas'
@@ -230,6 +232,7 @@ export function LayoutOS({
     expenses: useFeatureFlag('expenses'),
     paperwork: useFeatureFlag('paperwork'),
     'alumni-outreach': useFeatureFlag('alumni-outreach'),
+    'core-term-forms': useFeatureFlag('core-term-forms'),
   }
   const releaseNotesEnabled = useFeatureFlag('release-notes')
   const askEnabled = useFeatureFlag('ask-dali')
@@ -251,6 +254,8 @@ export function LayoutOS({
   const paperworkCount = useNavCount('/api/paperwork/count', activeSubtabs.some((t) => t.href === '/paperwork'), path)
   const mentorshipCount = useNavCount('/api/mentorship/count', activeSubtabs.some((t) => t.href === '/mentorship'), path)
   const expenseReviewCount = useNavCount('/api/expenses/review-count', activeSubtabs.some((t) => t.href === CORE_EXPENSE_REVIEW_HREF), path)
+  const termFormsCount = useNavCount('/api/core/term-forms/count', activeSubtabs.some((t) => t.href === CORE_TERM_FORMS_HREF), path)
+  const agreementsCount = useNavCount('/api/core/agreements/count', activeSubtabs.some((t) => t.href === CORE_AGREEMENTS_HREF), path)
   // Nothing to switch to, so the area's sub-tabs join the pinned list.
   const singleArea = areas.length === 1
 
@@ -382,7 +387,7 @@ export function LayoutOS({
       activeArea={activeArea}
       activeSubtabs={activeSubtabs}
       activeHref={activeHref}
-      subtabCounts={{ '/paperwork': paperworkCount, '/mentorship': mentorshipCount, [CORE_EXPENSE_REVIEW_HREF]: expenseReviewCount }}
+      subtabCounts={{ '/paperwork': paperworkCount, '/mentorship': mentorshipCount, [CORE_EXPENSE_REVIEW_HREF]: expenseReviewCount, [CORE_TERM_FORMS_HREF]: termFormsCount, [CORE_AGREEMENTS_HREF]: agreementsCount }}
       onSelectArea={selectArea}
       userMenuItems={userMenuItems}
       showWhatsNewDot={showWhatsNewDot}

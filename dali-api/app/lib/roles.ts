@@ -690,6 +690,15 @@ async function computeCurrentTermUncached() {
   });
 }
 
+/** The first term that hasn't started yet, by sortKey. Unlike `currentTerm()`
+ *  it never rolls forward in a break, so "the term after" stays unambiguous. */
+export async function nextTerm(now = new Date()) {
+  return prisma.term.findFirst({
+    where: { startDate: { gt: now } },
+    orderBy: { sortKey: "asc" },
+  });
+}
+
 /**
  * Strict variant of `currentTerm()`: returns the Term whose
  * [startDate, endDate] window contains now, or null if now falls in the

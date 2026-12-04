@@ -313,6 +313,7 @@ model User {
   formVersions          FormVersion[]
   formSubmissions       FormSubmission[]
   formSubmissionsEntered FormSubmission[] @relation("FormSubmissionEnteredBy")
+  formSubmissionsReviewed FormSubmission[] @relation("FormSubmissionReviewedBy")
   formBindingsSet       StaffingCycleFormBinding[]
 
   // ─── Phase 1: education back-relations ────────────────────────────────────
@@ -5691,6 +5692,11 @@ model FormSubmission {
   enteredById String?
   enteredBy   User?   @relation("FormSubmissionEnteredBy", fields: [enteredById], references: [id], onDelete: SetNull)
 
+  // Level up triage: set when Core dismisses the request. Null otherwise.
+  reviewedAt   DateTime?
+  reviewedById String?
+  reviewedBy   User?     @relation("FormSubmissionReviewedBy", fields: [reviewedById], references: [id], onDelete: SetNull)
+
   // Captured only for public submissions; null for internal ones.
   submitterName  String?
   submitterEmail String?
@@ -5774,6 +5780,13 @@ model StaffingCycleFormBinding {
   // `bound-form-lock` flag (see app/forms/lib/gate.server.ts).
   gateAudience        SigningAudience?
   gateAudienceGroupId String?
+
+  // When Core opened and closed this term's form, and who was expected when it
+  // closed (membershipStatus has no history). Empty snapshot = not closed
+  // under Term forms, so counts show responses only.
+  openedAt        DateTime?
+  closedAt        DateTime?
+  expectedUserIds String[]  @default([])
 
   staffingCycle StaffingCycle @relation(fields: [staffingCycleId], references: [id], onDelete: Cascade)
   form          Form          @relation(fields: [formId], references: [id], onDelete: Cascade)
