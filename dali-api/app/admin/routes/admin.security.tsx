@@ -22,6 +22,7 @@ import { Select, Tooltip } from "~/components/ui/floating";
 import { useDialog } from "~/components/ui/dialog";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
+import { TextInput } from "~/components/ui/TextInput";
 
 export const handle = adminHandle("security");
 
@@ -226,24 +227,23 @@ function AddRuleForm({ kind }: { kind: IpRuleKind }) {
   const busy = fetcher.state !== "idle";
 
   const cidrInput = (
-    <input
-      type="text"
+    <TextInput
+      mono
       name="cidr"
       required
       aria-label={isBlock ? "IP address or range" : "Range"}
       placeholder={isBlock ? "IP address or range" : "10.8.0.0/16"}
       autoComplete="off"
       spellCheck={false}
-      className={cn("min-w-0 font-mono", isBlock ? "sm:w-48" : "flex-1")}
+      className={isBlock ? "sm:max-w-48" : "flex-1"}
     />
   );
   const reasonInput = (
-    <input
-      type="text"
+    <TextInput
       name="reason"
       aria-label="Reason"
       placeholder={isBlock ? "Reason" : "Label, like Lab VPN"}
-      className={cn("min-w-0", isBlock && "flex-1")}
+      className={isBlock ? "flex-1" : undefined}
     />
   );
 

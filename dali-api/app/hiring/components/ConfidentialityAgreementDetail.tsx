@@ -7,6 +7,7 @@ import { isEmptyBody } from "~/lib/signing-fields";
 import { formatDateTime, fullName, UNKNOWN_LABEL } from "~/lib/display";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { buttonClasses } from "~/components/ui/Button";
+import { TextInput } from "~/components/ui/TextInput";
 
 export function ConfidentialityAgreementDetail() {
   const { agreement, canEdit } = useLoaderData<typeof loader>();
@@ -42,12 +43,12 @@ export function ConfidentialityAgreementDetail() {
               onSubmit={() => setIsRenaming(false)}
             >
               <input type="hidden" name="intent" value="rename" />
-              <input
+              <TextInput
                 type="text"
                 name="name"
                 value={draftName}
                 onChange={(e) => setDraftName(e.target.value)}
-                className="px-3 py-2 text-base text-foreground border border-border rounded-md focus:outline-none focus:ring-2 focus:ring-os-accent/60 min-w-[16rem]"
+                className="min-w-[16rem]"
                 autoFocus
               />
               <button

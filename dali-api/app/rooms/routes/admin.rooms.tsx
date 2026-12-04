@@ -29,6 +29,7 @@ import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import { Pill } from "~/components/ui/Pill";
 import { timeAgo } from "~/components/infra/format";
+import { TextInput } from "~/components/ui/TextInput";
 
 export const handle = adminHandle("rooms");
 
@@ -523,11 +524,11 @@ function RoomModal({ room, onClose }: { room: LoaderRoom | "new" | null; onClose
         {existing && <input type="hidden" name="id" value={existing.id} />}
         <label className="os-field-group">
           <span>Name</span>
-          <input type="text" name="name" required maxLength={100} defaultValue={existing?.name ?? ""} />
+          <TextInput type="text" name="name" required maxLength={100} defaultValue={existing?.name ?? ""} />
         </label>
         <label className="os-field-group">
           <span>Where it is</span>
-          <input
+          <TextInput
             type="text"
             name="description"
             maxLength={300}
@@ -537,7 +538,7 @@ function RoomModal({ room, onClose }: { room: LoaderRoom | "new" | null; onClose
         </label>
         <label className="os-field-group">
           <span>Seats</span>
-          <input type="number" name="capacity" min={1} max={1000} defaultValue={existing?.capacity ?? ""} />
+          <TextInput type="number" name="capacity" min={1} max={1000} defaultValue={existing?.capacity ?? ""} />
         </label>
         <ModalFooter onCancel={onClose}>
           <button type="submit" className="os-btn-primary" disabled={busy}>
@@ -597,7 +598,7 @@ function DisplayModal({
         )}
         <label className="os-field-group">
           <span>Display name</span>
-          <input
+          <TextInput
             type="text"
             name="label"
             required

@@ -35,6 +35,7 @@ import { useOsChrome } from "~/components/os-chrome";
 import { Segmented } from "~/components/ui/Segmented";
 import { Tooltip } from "~/components/ui/floating";
 import { cn } from "~/lib/cn";
+import { TextInput } from "~/components/ui/TextInput";
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { getUserRoles } from "~/lib/roles";
@@ -836,7 +837,7 @@ function EndpointRow({ project: p, np, e, infra, endpointAction }: { project: Pr
       </td>
       <td className={subTable.td}>
         <span className="inline-flex items-center gap-1 text-os-grey">
-          <NumInput value={timeout} onChange={setTimeoutS} width="w-16" label={`${e.id} suspend timeout in seconds`} /> s
+          <NumInput value={timeout} onChange={setTimeoutS} width="max-w-16" label={`${e.id} suspend timeout in seconds`} /> s
         </span>
       </td>
       <td className={subTable.td}>
@@ -1047,7 +1048,7 @@ function IconAction({
 function NumInput({
   value,
   onChange,
-  width = "w-14",
+  width = "max-w-14",
   label,
 }: {
   value: string;
@@ -1055,14 +1056,15 @@ function NumInput({
   width?: string;
   label?: string;
 }) {
-  const { compactField } = useOsChrome();
   return (
-    <input
+    <TextInput
+      size="sm"
+      align="right"
       type="number"
       value={value}
       aria-label={label}
       onChange={(e) => onChange(e.target.value)}
-      className={cn(compactField, width, "border border-os-container px-2 py-1 text-xs tabular-nums")}
+      className={width}
     />
   );
 }

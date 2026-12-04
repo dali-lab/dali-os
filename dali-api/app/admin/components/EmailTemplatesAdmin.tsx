@@ -11,6 +11,8 @@ import { modalCardClass, useOsChrome } from "~/components/os-chrome";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { useToast } from "~/components/ui/toast";
 import { Pill } from "~/components/ui/Pill";
+import { TextInput } from "~/components/ui/TextInput";
+import { TextArea } from "~/components/ui/TextArea";
 import { cn } from "~/lib/cn";
 import {
   EMAIL_TEMPLATE_KEYS,
@@ -274,17 +276,11 @@ function TemplatePanel({
 
         <label className={os.fieldLabel}>
           Subject
-          <input value={subject} onChange={(e) => setSubject(e.target.value)} />
+          <TextInput value={subject} onChange={(e) => setSubject(e.target.value)} />
         </label>
         <label className={os.fieldLabel}>
           Body
-          <textarea
-            ref={bodyRef}
-            rows={12}
-            value={body}
-            onChange={(e) => setBody(e.target.value)}
-            className="resize-y font-mono text-[13px] leading-relaxed"
-          />
+          <TextArea ref={bodyRef} rows={12} mono value={body} onChange={(e) => setBody(e.target.value)} />
         </label>
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs text-os-muted">Insert</span>
