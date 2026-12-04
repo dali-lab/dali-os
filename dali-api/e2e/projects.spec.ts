@@ -94,7 +94,7 @@ test.describe('Projects: epics, stories and tasks', () => {
     const saved = page.waitForResponse(
       (r) => r.url().includes(`/api/tasks/${id}`) && r.request().method() !== 'GET',
     );
-    await panel.getByRole('button', { name: 'Assignees' }).click();
+    await panel.getByRole('combobox', { name: 'Assignees' }).click();
     await page.getByRole('option').filter({ hasText: MEMBER_B.name }).click();
     expect((await saved).ok()).toBe(true);
 

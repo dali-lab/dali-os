@@ -25,7 +25,7 @@ test.describe('Task panel save', () => {
     const moved = page.waitForResponse(
       (r) => r.url().endsWith(`/api/tasks/${id}/move`) && r.request().method() === 'POST',
     );
-    await panel.getByRole('button', { name: 'Status' }).click();
+    await panel.getByRole('combobox', { name: 'Status' }).click();
     await page.getByRole('option', { name: 'In review' }).click();
     expect((await moved).ok()).toBe(true);
 
@@ -50,7 +50,7 @@ test.describe('Task panel save', () => {
 
     await page.goto(`/projects/${PROJECT_ID}?tab=board&task=${id}`);
     await expect(page.locator('[data-panel-body="task"]')).toBeVisible();
-    await expect(page.locator('[data-panel-body="task"]').getByText(taskTitle)).toBeVisible();
+    await expect(page.locator('[data-panel-body="task"]').getByRole('textbox', { name: 'Title' })).toHaveValue(taskTitle);
 
     await page.request.delete(`/api/tasks/${id}`);
   });

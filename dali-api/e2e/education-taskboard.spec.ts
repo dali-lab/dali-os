@@ -24,7 +24,11 @@ test.describe('education taskboard', () => {
     const created = page.waitForResponse(
       (r) => /\/api\/projects\/[^/]+\/tasks$/.test(r.url()) && r.request().method() === 'POST',
     );
-    await page.locator('[data-testid="board-column"]').first().getByRole('button', { name: 'Add task' }).click();
+    await page
+      .locator('[data-testid="board-column"]')
+      .filter({ hasText: 'To do' })
+      .getByRole('button', { name: 'Add task' })
+      .click();
     await page.getByLabel('Task title').fill(title);
     await page.keyboard.press('Enter');
     const response = await created;
