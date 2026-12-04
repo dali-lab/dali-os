@@ -300,5 +300,5 @@ export async function deleteNote(pageId: string, ownerId: string, request?: Requ
       `This folder still holds ${children} note(s) — move or delete them first`,
     );
   }
-  await purgePage({ pageId, actorId: ownerId, request });
+  await purgePage({ pageId, actorId: ownerId, request, personalNote: true });
 }

@@ -63,6 +63,18 @@ describe("hiring visibility rules", () => {
     expect(await HIRING_VISIBILITY["hiring-cycle-staff-confidential"](event(), viewer, request)).toBe(false);
   });
 
+  it("hides cycle staff, admin and lead events from an unsigned viewer", async () => {
+    vi.mocked(hasCycleAccess).mockResolvedValue(true);
+    vi.mocked(isCycleAdmin).mockResolvedValue(true);
+    vi.mocked(isDomainLeadForCycle).mockResolvedValue(true);
+    vi.mocked(getCycleConfidentialityState).mockResolvedValue({ cleared: false } as never);
+    expect(await HIRING_VISIBILITY["hiring-cycle-staff"](event(), viewer, request)).toBe(false);
+    expect(await HIRING_VISIBILITY["hiring-cycle-admin"](event(), viewer, request)).toBe(false);
+    expect(await HIRING_VISIBILITY["hiring-cycle-lead"](event(), viewer, request)).toBe(false);
+    vi.mocked(getCycleConfidentialityState).mockResolvedValue({ cleared: true } as never);
+    expect(await HIRING_VISIBILITY["hiring-cycle-lead"](event(), viewer, request)).toBe(true);
+  });
+
   it("lets an applicant see their own interview but not another's, and staff still see it", async () => {
     db.interview = { findUnique: vi.fn().mockResolvedValue({ domainApplication: { application: { userId: "viewer" } } }) };
     const interview = event({ entityType: "Interview", entityId: "iv1" });

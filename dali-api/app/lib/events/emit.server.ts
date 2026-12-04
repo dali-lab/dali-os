@@ -21,6 +21,7 @@ export type EmitArgs<T extends EventType> = {
   data: EventData<T>;
   request?: Request;
   auditMetadata?: Prisma.InputJsonObject;
+  auditTargetId?: string;
 };
 
 export type AnyEmitArgs = { [T in EventType]: EmitArgs<T> }[EventType];
@@ -60,7 +61,7 @@ function build(args: AnyEmitArgs) {
   const audits = resolveAuditActions(def.audit, parsed).map((action) => ({
     action,
     userId,
-    targetId: args.entityId,
+    targetId: args.auditTargetId ?? args.entityId,
     metadata: { ...(parsed as object), ...args.auditMetadata } as Prisma.InputJsonValue,
     ip: args.request ? getClientIp(args.request) : null,
     userAgent: args.request?.headers.get("User-Agent") ?? null,

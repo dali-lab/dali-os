@@ -87,10 +87,22 @@ export const CALENDAR_EVENTS = {
     data: z.object({
       ownerId: z.string(),
       scheduledMeetingId: z.string().nullable(),
-      reason: z.enum(["user", "stale", "unclaimed", "retention"]),
+      reason: z.literal("user"),
     }),
     visibility: "calendar-recording",
     audit: { action: "recording.discard" },
+  },
+  "meeting_recording.expired": {
+    label: "Meeting recording removed by the system",
+    area: "calendar",
+    entity: "MeetingRecording",
+    data: z.object({
+      ownerId: z.string(),
+      scheduledMeetingId: z.string().nullable(),
+      reason: z.enum(["stale", "unclaimed", "retention"]),
+    }),
+    visibility: "calendar-recording",
+    audit: false,
   },
   "meeting_recording.notes_enhanced": {
     label: "Meeting notes enhanced",

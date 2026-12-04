@@ -1,3 +1,4 @@
+import { keyedBy } from "~/lib/events/visibility-keys";
 import { prisma } from "~/lib/db.server";
 import { isCore } from "~/lib/roles";
 import { isOfferingManager } from "~/lib/offering-manager.server";
@@ -77,9 +78,14 @@ export const EDUCATION_VISIBILITY = {
     if (row.application.applicantUserId === viewer.userId) return true;
     return (await isCore(viewer.userId, request)) || isOfferingManager(viewer.userId, row.application.offeringId);
   },
-  "education-cecredit": async (event, viewer, request) => {
+  "education-offering-manager-of-data": keyedBy(["offeringId"], async (event, viewer) => {
+    const offeringId = (event.data as { offeringId?: unknown } | null)?.offeringId;
+    return typeof offeringId === "string" && (await isOfferingManager(viewer.userId, offeringId));
+  }),
+  "education-cecredit": keyedBy(["userId"], async (event, viewer, request) => {
+    if ((event.data as { userId?: unknown } | null)?.userId === viewer.userId) return true;
     const row = await prisma.cECredit.findUnique({ where: { id: event.entityId }, select: { userId: true } });
     if (row?.userId === viewer.userId) return true;
     return actorOrCore(event, viewer.userId, request);
-  },
+  }),
 } as const satisfies Record<string, VisibilityRule>;

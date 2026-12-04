@@ -118,7 +118,7 @@ describe("patch semantics", () => {
 describe("location pin", () => {
   it("does not look up or geocode when currentLocation is not in the patch", async () => {
     await updateProfileFields("u1", { hometown: "Hanover" }, opts);
-    expect(db.user.findUnique).not.toHaveBeenCalled();
+    expect(db.user.findUnique).not.toHaveBeenCalledWith({ where: { id: "u1" }, select: { currentLocation: true } });
     expect(geocodePlace).not.toHaveBeenCalled();
   });
 
@@ -363,6 +363,19 @@ describe("member.profile.updated", () => {
     expect(vi.mocked(emit).mock.calls[0]![1]).toMatchObject({ actor: { kind: "member", userId: "u1" } });
   });
 
+  it("emits nothing when every submitted value already matches", async () => {
+    db.user.findUnique.mockResolvedValue({ pronouns: "she/her", askMeAbout: ["Rust"], birthday: new Date("2000-02-03T00:00:00Z") });
+    await updateProfileFields("u1", { pronouns: "she/her", askMeAbout: ["Rust"], birthday: "2000-02-03" }, opts);
+    expect(db.user.update).toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("names only the fields whose value changed", async () => {
+    db.user.findUnique.mockResolvedValue({ pronouns: "she/her", hometown: "Hanover" });
+    await updateProfileFields("u1", { pronouns: "she/her", hometown: "Boston" }, opts);
+    expect(vi.mocked(emit).mock.calls[0]![1]).toMatchObject({ data: { fields: ["hometown"] } });
+  });
+
   it("emits nothing for an empty patch", async () => {
     await updateProfileFields("u1", {}, { allowNetId: false });
     expect(emit).not.toHaveBeenCalled();
@@ -380,7 +393,7 @@ describe("member.profile.updated", () => {
   });
 
   it("uses a passed transaction instead of opening one", async () => {
-    const tx = { user: { update: vi.fn().mockResolvedValue({}) } };
+    const tx = { user: { findUnique: vi.fn().mockResolvedValue(null), update: vi.fn().mockResolvedValue({}) } };
     await updateProfileFields("u1", { hometown: "Hanover" }, { allowNetId: false }, tx as never);
     expect(db.$transaction).not.toHaveBeenCalled();
     expect(tx.user.update).toHaveBeenCalled();

@@ -45,6 +45,7 @@ vi.mock("~/collab/roomName", () => ({ pageDocName: (id: string) => `page:${id}` 
 
 import { prisma } from "~/lib/db.server";
 import { logAuditEvent } from "~/lib/audit";
+import { emit } from "~/lib/events/emit.server";
 import { ensureLiveDeck } from "~/lib/live-deck.server";
 import { addPageShare, listPageShares, removePageShare, SharePrincipalError } from "~/lib/page-sharing.server";
 import { NoteForbiddenError, NoteNotFoundError, requireNoteOwner } from "~/members/lib/personal-notes.server";
@@ -238,12 +239,16 @@ describe("setNoteVisibility", () => {
   it("flips profileVisible and audits it, without touching shares", async () => {
     await setNoteVisibility("n1", OWNER, true);
     expect(m.page.update).toHaveBeenCalledWith({ where: { id: "n1" }, data: { profileVisible: true } });
-    expect(logAuditEvent).toHaveBeenCalledWith({
-      action: "note.visibility",
-      userId: OWNER,
-      targetId: "n1",
-      metadata: { profileVisible: true },
-    });
+    expect(emit).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        type: "document.visibility_changed",
+        entityId: "n1",
+        data: expect.objectContaining({ field: "profileVisible" }),
+        auditMetadata: { profileVisible: true },
+      }),
+    );
+    expect(logAuditEvent).not.toHaveBeenCalled();
     expect(removePageShare).not.toHaveBeenCalled();
   });
 });
@@ -424,7 +429,7 @@ describe("deleteNote", () => {
   it("purges the page as the owner", async () => {
     const request = new Request("http://x/api/notes");
     await deleteNote("n1", OWNER, request);
-    expect(purgePage).toHaveBeenCalledWith({ pageId: "n1", actorId: OWNER, request });
+    expect(purgePage).toHaveBeenCalledWith({ pageId: "n1", actorId: OWNER, request, personalNote: true });
   });
 });
 

@@ -28,12 +28,13 @@ beforeEach(() => {
   db.staffingMentorRole = { findUnique: vi.fn().mockResolvedValue(null), upsert: vi.fn().mockResolvedValue({}) };
   db.externalMentor = {
     findUnique: vi.fn().mockResolvedValue(null),
-    create: vi.fn().mockResolvedValue({ id: "em1" }),
+    findUniqueOrThrow: vi.fn().mockResolvedValue({ id: "em0" }),
+    createManyAndReturn: vi.fn().mockResolvedValue([{ id: "em1" }]),
     delete: vi.fn().mockResolvedValue({}),
   };
   db.staffingBoardMember = {
     findUnique: vi.fn().mockResolvedValue(null),
-    create: vi.fn().mockResolvedValue({}),
+    createMany: vi.fn().mockResolvedValue({ count: 1 }),
     deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
   };
 });
@@ -86,8 +87,9 @@ describe("external mentors", () => {
 
   it("adds a new placement and emits staffing.external_mentor.added", async () => {
     expect(await addExternalMentor({ ...ctx, ...key })).toEqual({ id: "em1" });
-    expect(db.externalMentor.create).toHaveBeenCalledWith({
-      data: { staffingCycleId: "c1", projectId: "p1", domainId: "d1", userId: "u1", createdById: "lead" },
+    expect(db.externalMentor.createManyAndReturn).toHaveBeenCalledWith({
+      data: [{ staffingCycleId: "c1", projectId: "p1", domainId: "d1", userId: "u1", createdById: "lead" }],
+      skipDuplicates: true,
       select: { id: true },
     });
     expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
@@ -101,10 +103,10 @@ describe("external mentors", () => {
   });
 
   it("returns the existing placement without a write or event", async () => {
-    db.externalMentor.findUnique.mockResolvedValue({ id: "em0" });
+    db.externalMentor.createManyAndReturn.mockResolvedValue([]);
     expect(await addExternalMentor({ ...ctx, ...key })).toEqual({ id: "em0" });
-    expect(db.externalMentor.create).not.toHaveBeenCalled();
     expect(emit).not.toHaveBeenCalled();
+    expect(publishCycleChange).not.toHaveBeenCalled();
   });
 
   it("removes a placement, emitting its cycle, project, user and domain", async () => {
@@ -136,8 +138,9 @@ describe("external mentors", () => {
 describe("board members", () => {
   it("adds a member and emits staffing.board_member.added", async () => {
     expect(await addStaffingBoardMember({ ...ctx, cycleId: "c1", userId: "u1" })).toEqual({ added: true });
-    expect(db.staffingBoardMember.create).toHaveBeenCalledWith({
-      data: { userId: "u1", staffingCycleId: "c1", addedById: "lead" },
+    expect(db.staffingBoardMember.createMany).toHaveBeenCalledWith({
+      data: [{ userId: "u1", staffingCycleId: "c1", addedById: "lead" }],
+      skipDuplicates: true,
     });
     expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
       type: "staffing.board_member.added",
@@ -150,7 +153,7 @@ describe("board members", () => {
   });
 
   it("is a no-op when the member is already on the board", async () => {
-    db.staffingBoardMember.findUnique.mockResolvedValue({ userId: "u1" });
+    db.staffingBoardMember.createMany.mockResolvedValue({ count: 0 });
     expect(await addStaffingBoardMember({ ...ctx, cycleId: "c1", userId: "u1" })).toEqual({ added: false });
     expect(emit).not.toHaveBeenCalled();
     expect(publishCycleChange).not.toHaveBeenCalled();

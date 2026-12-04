@@ -181,6 +181,20 @@ describe("education visibility", () => {
     expect(await EDUCATION_VISIBILITY["education-cecredit"](event({ actorId: "v1" }), viewer, request)).toBe(true);
   });
 
+  it("a revoked CE credit stays visible to the member it named after the row is gone", async () => {
+    db.cECredit.findUnique.mockResolvedValue(null);
+    expect(await EDUCATION_VISIBILITY["education-cecredit"](event({ data: { userId: "v1" } }), viewer, request)).toBe(true);
+    expect(await EDUCATION_VISIBILITY["education-cecredit"](event({ data: { userId: "other" } }), viewer, request)).toBe(false);
+  });
+
+  it("a deleted session is visible to its offering's managers, resolved from the event data", async () => {
+    expect(await EDUCATION_VISIBILITY["education-offering-manager-of-data"](event({ data: { offeringId: "off-1" } }), viewer)).toBe(false);
+    vi.mocked(isOfferingManager).mockResolvedValue(true);
+    expect(await EDUCATION_VISIBILITY["education-offering-manager-of-data"](event({ data: { offeringId: "off-1" } }), viewer)).toBe(true);
+    expect(isOfferingManager).toHaveBeenLastCalledWith("v1", "off-1");
+    expect(await EDUCATION_VISIBILITY["education-offering-manager-of-data"](event({ data: {} }), viewer)).toBe(false);
+  });
+
   it("deleted rows are visible to the actor and Core only", async () => {
     expect(await EDUCATION_VISIBILITY["education-core-or-actor"](event(), viewer, request)).toBe(false);
     vi.mocked(isCore).mockResolvedValue(true);

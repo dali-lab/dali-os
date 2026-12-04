@@ -208,6 +208,27 @@ export const DRIVE_EVENTS = {
     visibility: "drive-page",
     audit: { action: "document.delete" },
   },
+  "notebook.trashed": {
+    label: "Notebook moved to Trash",
+    area: "drive",
+    entity: "Page",
+    data: z.object({
+      pageKind: z.string(),
+      workspaceType: z.string(),
+      workspaceId: z.string().nullable(),
+      descendants: z.number().int(),
+    }),
+    visibility: "drive-page",
+    audit: { action: "notebook.trash" },
+  },
+  "note.purged": {
+    label: "Personal note deleted",
+    area: "drive",
+    entity: "Page",
+    data: z.object({}),
+    visibility: "owner-only",
+    audit: { action: "note.delete" },
+  },
   "document.restored": {
     label: "Document restored from Trash",
     area: "drive",
@@ -215,6 +236,14 @@ export const DRIVE_EVENTS = {
     data: z.object({ descendants: z.number().int() }),
     visibility: "drive-page",
     audit: { action: "page.restore" },
+  },
+  "document.pin_changed": {
+    label: "Document pinned or unpinned",
+    area: "drive",
+    entity: "Page",
+    data: z.object({ pinned: z.boolean() }),
+    visibility: "drive-page",
+    audit: { action: "page.pin" },
   },
   "document.purged": {
     label: "Document permanently deleted",

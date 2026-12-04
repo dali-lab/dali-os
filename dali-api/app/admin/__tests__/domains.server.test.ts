@@ -109,6 +109,7 @@ describe("addDomainLead", () => {
       actor,
       data: { userId: "u1", domainId: "d1", termId: "t1" },
       request,
+      auditTargetId: "u1",
     });
     expect(out).toEqual({ id: "dla1" });
   });
@@ -137,6 +138,7 @@ describe("removeDomainLead", () => {
       actor,
       data: { userId: "u1", domainId: "d1", termId: "t1" },
       request,
+      auditTargetId: "u1",
     });
   });
 

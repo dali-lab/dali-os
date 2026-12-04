@@ -194,7 +194,14 @@ describe("sendPartnerContract", () => {
       update: { versionId: "ver-1" },
       select: { id: true },
     });
-    expect(emit).toHaveBeenCalledTimes(2);
+    expect(emit).toHaveBeenCalledTimes(3);
+    expect(emit).toHaveBeenCalledWith(db, {
+      type: "partner.application.updated",
+      entityId: APP_ID,
+      actor: { kind: "member", userId: "core-1" },
+      data: { fields: ["contractBindingId"] },
+      request,
+    });
     expect(emit).toHaveBeenCalledWith(db, {
       type: "signing.binding.set",
       entityId: "binding-1",
@@ -202,7 +209,7 @@ describe("sendPartnerContract", () => {
       data: { documentId: "doc-1", versionId: "ver-1", scopeKey: `partner-app:${APP_ID}` },
       request,
     });
-    expect(db.partnerApplication.update).toHaveBeenCalledWith({
+    expect(db.partnerApplication.updateMany).toHaveBeenCalledWith({
       where: { id: APP_ID },
       data: { contractBindingId: "binding-1" },
     });

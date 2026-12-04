@@ -150,6 +150,18 @@ describe("emit", () => {
     expect(tx.auditLog.createMany.mock.calls[0]![0].data.map((d: { action: string }) => d.action)).toEqual(["role.change", "cycle.status"]);
   });
 
+  it("targets the audit row at auditTargetId while the event keeps entityId", async () => {
+    await emit(asTx(tx), {
+      type: "test.audited" as never,
+      entityId: "x1",
+      actor: memberActor("u1"),
+      data: { n: 1 } as never,
+      auditTargetId: "person1",
+    });
+    expect(tx.event.create.mock.calls[0]![0].data.entityId).toBe("x1");
+    expect(tx.auditLog.create.mock.calls[0]![0].data.targetId).toBe("person1");
+  });
+
   it("leaves audit ip and user agent empty without a request", async () => {
     await emit(asTx(tx), { type: "test.audited" as never, entityId: "x1", actor: SYSTEM, data: { n: 1 } as never });
     expect(tx.auditLog.create.mock.calls[0]![0].data).toMatchObject({ userId: null, ip: null, userAgent: null });

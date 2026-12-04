@@ -201,4 +201,13 @@ describe("members-lab-or-subject", () => {
     h.isLabMemberOrAlum.mockResolvedValue(false);
     expect(await VISIBILITY["members-lab-or-subject"]!(row(), { userId: "v" }, request)).toBe(false);
   });
+
+  it("shows a non-member subject's profile change only to Core and the subject", async () => {
+    h.isLabMemberOrAlum.mockImplementation(async (id: string) => id !== "u1");
+    h.isCore.mockResolvedValue(false);
+    expect(await VISIBILITY["members-lab-or-subject"]!(row(), { userId: "v" }, request)).toBe(false);
+    expect(await VISIBILITY["members-lab-or-subject"]!(row({ entityId: "v" }), { userId: "v" }, request)).toBe(true);
+    h.isCore.mockResolvedValue(true);
+    expect(await VISIBILITY["members-lab-or-subject"]!(row(), { userId: "v" }, request)).toBe(true);
+  });
 });

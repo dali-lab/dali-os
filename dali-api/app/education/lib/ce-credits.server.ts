@@ -142,6 +142,7 @@ export async function grantManualCredit(args: {
       entityId: credit.id,
       actor: memberActor(args.actorId),
       data: { userId: args.userId, termId: args.termId },
+      auditTargetId: args.userId,
       request: args.request,
       auditMetadata: { reason },
     });
@@ -172,6 +173,7 @@ export async function revokeManualCredit(args: {
       entityId: args.creditId,
       actor: memberActor(args.actorId),
       data: { userId: credit.userId },
+      auditTargetId: credit.userId,
       request: args.request,
     });
   });

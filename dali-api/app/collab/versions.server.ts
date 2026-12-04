@@ -1,5 +1,6 @@
 import type { Server as HocuspocusServer } from "@hocuspocus/server";
 import { prisma } from "~/lib/db.server";
+import { logAuditEvent } from "~/lib/audit";
 import { emit, memberActor, SYSTEM, withEvents, withEventsTx, type ActorInput, type EventTx } from "~/lib/events/emit.server";
 import { restoreVersion } from "./persistence";
 
@@ -43,7 +44,16 @@ export async function restoreCollabVersion(args: {
 }): Promise<void> {
   const personal = await isPersonalRoom(args.documentName);
   await restoreVersion(args.server, args.documentName, args.versionId);
-  if (personal) return;
+  if (personal) {
+    await logAuditEvent({
+      action: "note.version.restore",
+      userId: args.actorId,
+      targetId: PAGE_BODY_ROOM.exec(args.documentName)![1],
+      metadata: { versionId: args.versionId },
+      request: args.request,
+    });
+    return;
+  }
   try {
     await withEvents(async (db) => {
       await emit(db, {

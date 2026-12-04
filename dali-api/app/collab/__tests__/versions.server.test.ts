@@ -7,6 +7,7 @@ vi.mock("~/lib/db.server", () => ({
     $transaction: vi.fn(),
   },
 }));
+vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("~/collab/persistence", () => ({ restoreVersion: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("~/lib/events/emit.server", async (orig) => ({
   ...(await orig<typeof import("~/lib/events/emit.server")>()),
@@ -14,6 +15,7 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
 }));
 
 import { prisma } from "~/lib/db.server";
+import { logAuditEvent } from "~/lib/audit";
 import { emit } from "~/lib/events/emit.server";
 import { restoreVersion } from "~/collab/persistence";
 import { nameCollabVersion, restoreCollabVersion } from "~/collab/versions.server";
@@ -119,6 +121,18 @@ describe("restoreCollabVersion", () => {
     await restoreCollabVersion(args);
     expect(restoreVersion).toHaveBeenCalled();
     expect(emit).not.toHaveBeenCalled();
+    expect(logAuditEvent).toHaveBeenCalledExactlyOnceWith({
+      action: "note.version.restore",
+      userId: "u1",
+      targetId: "p1",
+      metadata: { versionId: "v1" },
+      request,
+    });
+  });
+
+  it("writes no audit row for a shared document restore", async () => {
+    await restoreCollabVersion(args);
+    expect(logAuditEvent).not.toHaveBeenCalled();
   });
 
   it("emits for rooms that are not page bodies", async () => {

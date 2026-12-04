@@ -206,6 +206,7 @@ describe("setMeetingProject", () => {
       "note-1",
       "notebook-1",
       "Cortex Team meeting note (Sep 10, 2026)",
+      "org-1",
     );
     expect(p.scheduledMeeting.update).toHaveBeenCalledWith(
       expect.objectContaining({

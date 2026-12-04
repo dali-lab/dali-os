@@ -550,6 +550,14 @@ export async function removeFromWaitlist(args: {
     }
   }
 
+  await logAuditEvent({
+    action: "waitlist.remove.effects",
+    userId: actorId,
+    targetId: released.id,
+    metadata: { decisionId: released.id, emailSent },
+    request,
+  });
+
   await drainNow([emailId]);
 
   return { ok: true, releasedDecisionId: released.id, emailSent };

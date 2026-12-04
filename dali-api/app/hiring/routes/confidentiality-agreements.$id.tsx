@@ -1,6 +1,7 @@
 import { redirect } from "react-router";
 import type { Route } from "./+types/confidentiality-agreements.$id";
 import { prisma } from "~/lib/db.server";
+import { logAuditEvent } from "~/lib/audit";
 import { requireAuth } from "~/lib/auth";
 import { renameAgreement, saveSigningVersion } from "~/signing/lib/document.server";
 import { redirectToLogin } from "~/lib/login-next";
@@ -62,7 +63,7 @@ export async function action({ request, params }: Route.ActionArgs) {
 
   const hiringAgreement = await prisma.signingDocument.findFirst({
     where: { id: params.id, gateScope: "HiringCycle" },
-    select: { id: true },
+    select: { id: true, name: true },
   });
   if (!hiringAgreement) return redirect("/hiring");
 
@@ -82,12 +83,19 @@ export async function action({ request, params }: Route.ActionArgs) {
 
     // Confidentiality agreements are plain text signed by a single member
     // role, and have no draft step — publish on create so they're bindable.
-    await saveSigningVersion({
+    const saved = await saveSigningVersion({
       documentId: params.id!,
       body,
       roles: ["member"],
       publishNow: true,
       actorId: auth.user.sub,
+      request,
+    });
+    await logAuditEvent({
+      action: "confidentiality.version.create",
+      userId: auth.user.sub,
+      targetId: saved.versionId,
+      metadata: { documentId: params.id },
       request,
     });
 
@@ -104,6 +112,13 @@ export async function action({ request, params }: Route.ActionArgs) {
       request,
     });
     if ("error" in result) return result;
+    await logAuditEvent({
+      action: "confidentiality.rename",
+      userId: auth.user.sub,
+      targetId: params.id,
+      metadata: { before: hiringAgreement.name, after: name },
+      request,
+    });
     return redirect(`/hiring/confidentiality-agreements/${params.id}`);
   }
 

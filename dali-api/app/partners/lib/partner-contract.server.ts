@@ -19,6 +19,7 @@ import { formatUsd } from "~/lib/money";
 import { PROJECT_FUNDING_TYPE_LABELS } from "~/lib/chart-string";
 import { applyAdminSignatures } from "~/signing/lib/presign.server";
 import { bindVersion } from "~/signing/lib/activate.server";
+import { updatePartnerApplication } from "./partner-application-update.server";
 import { logPartnerActivity } from "./partner-activity.server";
 import { sendContractSentEmail } from "./partner-emails.server";
 import { notifyPartners } from "./partner-notify.server";
@@ -184,10 +185,12 @@ export async function sendPartnerContract(args: {
       { documentId: args.documentId, versionId: version.id, scopeKey, userId: args.actorUserId, request: args.request },
       tx,
     );
-    await tx.partnerApplication.update({
-      where: { id: args.applicationId },
-      data: { contractBindingId: row.id },
-    });
+    await updatePartnerApplication(
+      args.applicationId,
+      { contractBindingId: row.id },
+      { actorUserId: args.actorUserId, request: args.request },
+      tx,
+    );
     await logPartnerActivity(tx, {
       applicationId: args.applicationId,
       actorUserId: args.actorUserId,

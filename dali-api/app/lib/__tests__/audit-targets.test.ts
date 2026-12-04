@@ -14,6 +14,7 @@ describe("auditTargetModel", () => {
     ["document.delete", "page"],
     ["document.export", "page"],
     ["notebook.trash", "page"],
+    ["note.version.restore", "page"],
     ["notebook.merge", "page"],
     ["project.delete", "project"],
     ["project.showcase-status", "project"],
