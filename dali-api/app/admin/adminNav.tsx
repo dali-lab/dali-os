@@ -1,5 +1,6 @@
 import {
   BarChart3,
+  Bot,
   Clock,
   Compass,
   DoorOpen,
@@ -63,11 +64,12 @@ export const ADMIN_SECTIONS: AdminSection[] = [
     key: "accounts",
     label: "Accounts",
     path: "/admin/accounts",
-    description: "Every account on the site, support-mode sign-in, and who can reach it.",
+    description: "Who can sign in to DALI OS, from where, and the service accounts that act on their own.",
     icon: UserCog,
     sections: [
       { key: "users", label: "Site users", to: "/admin/accounts/users", icon: Users, adminOnly: true, description: "Every account on the site. Log in as anyone for support and testing." },
       { key: "security", label: "Security", to: "/admin/accounts/security", icon: ShieldBan, description: "Blocked addresses and trusted networks for sign-in." },
+      { key: "service-accounts", label: "Service accounts", to: "/admin/accounts/service-accounts", icon: Bot, adminOnly: true, description: "Accounts that act on their own, like a kiosk or the website, with their keys and webhooks." },
     ],
   }),
   section({

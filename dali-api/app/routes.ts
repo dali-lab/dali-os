@@ -80,6 +80,8 @@ export default [
     route("admin/accounts", "admin/routes/admin.section.ts", { id: "admin-section-accounts" }),
     route("admin/accounts/users", "admin/routes/admin.site-users.tsx"),
     route("admin/accounts/security", "admin/routes/admin.security.tsx"),
+    route("admin/accounts/service-accounts", "admin/routes/admin.service-accounts.tsx"),
+    route("admin/accounts/service-accounts/:id", "admin/routes/admin.service-accounts.$id.tsx"),
     route("admin/messaging", "admin/routes/admin.section.ts", { id: "admin-section-messaging" }),
     route("admin/messaging/outbox", "admin/routes/admin.outbound-messages.tsx"),
     route("admin/messaging/senders", "admin/routes/admin.email-senders.tsx"),
@@ -311,6 +313,7 @@ export default [
       route("general", "routes/settings.general.tsx"),
       route("notifications", "routes/settings.notifications.tsx"),
       route("connections", "routes/settings.connections.tsx"),
+      route("developer", "routes/settings.developer.tsx"),
       route("security", "routes/settings.security.tsx"),
     ]),
     // POST targets for the tabs' forms; a GET redirects to the owning tab.
@@ -318,6 +321,7 @@ export default [
     route("settings/sessions", "routes/settings.sessions.tsx"),
     route("settings/slack", "routes/settings.slack.tsx"),
     route("settings/connected-apps", "routes/settings.connected-apps.tsx"),
+    route("settings/developer/webhooks/:id", "routes/settings.developer.webhooks.$id.tsx"),
 
     // Help pages (same convention as Settings).
     route("help", "routes/help._index.tsx"),
