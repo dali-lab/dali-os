@@ -222,6 +222,44 @@ describe("runJob", () => {
   });
 });
 
+describe("runJob dirty flag", () => {
+  const flush = () => new Promise((r) => setTimeout(r, 0));
+
+  it("reruns once after the current run ends when a forced run was refused meanwhile", async () => {
+    let release!: () => void;
+    handler.mockImplementationOnce(() => new Promise((r) => (release = () => r({ items: 1 }))));
+    mockPrisma.scheduledJob.updateMany.mockResolvedValueOnce({ count: 1 }).mockResolvedValue({ count: 0 });
+
+    const first = runJob("test-job", { force: true });
+    await flush();
+    expect(await runJob("test-job", { force: true })).toMatchObject({ ran: false });
+    expect(await runJob("test-job", { force: true })).toMatchObject({ ran: false });
+    expect(handler).toHaveBeenCalledTimes(1);
+
+    mockPrisma.scheduledJob.updateMany.mockResolvedValue({ count: 1 });
+    release();
+    await first;
+    await flush();
+    expect(handler).toHaveBeenCalledTimes(2);
+    await flush();
+    expect(handler).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not rerun when a refused run was not forced", async () => {
+    mockPrisma.scheduledJob.updateMany.mockResolvedValueOnce({ count: 0 });
+    await runJob("test-job");
+    await runJob("test-job", { force: true });
+    await flush();
+    expect(handler).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not rerun when nothing was refused", async () => {
+    await runJob("test-job", { force: true });
+    await flush();
+    expect(handler).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("resolveJobSettings", () => {
   const def = fakeJob({
     settings: [

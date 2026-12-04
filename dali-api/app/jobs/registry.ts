@@ -110,6 +110,7 @@ import { runMeetingNotesNudge } from "~/jobs/meeting-notes-nudge.server";
 import { runOpportunitiesFreshness } from "~/jobs/opportunities-freshness.server";
 import { runAlumniOutreachNudge } from "~/jobs/alumni-outreach-nudge.server";
 import { runUnpaidExpenseReminders } from "~/expenses/lib/reminders.server";
+import { EVENTS_DISPATCH_SETTINGS, runEventsDispatch } from "~/lib/events/dispatch.server";
 
 export const JOBS: JobDefinition[] = [
   {
@@ -703,6 +704,14 @@ export const JOBS: JobDefinition[] = [
     intervalMinutes: 24 * 60,
     enabledByDefault: false,
     handler: runAlumniOutreachNudge,
+  },
+  {
+    name: "events-dispatch",
+    description:
+      "Numbers newly committed events in order so API clients can page through them, then deletes events past the retention window.",
+    intervalMinutes: 1,
+    settings: EVENTS_DISPATCH_SETTINGS,
+    handler: runEventsDispatch,
   },
 ];
 

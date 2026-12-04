@@ -12,6 +12,7 @@
 // those DBs are wiped/restored on every deploy anyway.
 
 import { prisma } from "~/lib/db.server";
+import { onEventDispatchKick } from "~/lib/events/bus.server";
 import {
   JOBS,
   jobByName,
@@ -25,7 +26,14 @@ const TICK_MS = 60_000;
 const LEASE_MS = 5 * 60_000;
 const MAX_ERROR_LEN = 1_000;
 
-const globalForJobs = global as unknown as { jobRunnerTimer?: NodeJS.Timeout };
+const EVENTS_DISPATCH_JOB = "events-dispatch";
+
+const globalForJobs = global as unknown as {
+  jobRunnerTimer?: NodeJS.Timeout;
+  jobRunnerUnsubscribe?: () => void;
+};
+
+const dirty = new Set<string>();
 
 export function startJobRunner(): void {
   if (globalForJobs.jobRunnerTimer) return;
@@ -44,6 +52,11 @@ export function startJobRunner(): void {
   }, TICK_MS);
   timer.unref();
   globalForJobs.jobRunnerTimer = timer;
+  globalForJobs.jobRunnerUnsubscribe = onEventDispatchKick(() => {
+    void runJob(EVENTS_DISPATCH_JOB, { force: true }).catch((err) =>
+      console.error("[jobs] events kick failed:", err),
+    );
+  });
   console.log(`[jobs] runner started (${JOBS.length} job(s), ${TICK_MS / 1000}s tick)`);
 }
 
@@ -53,6 +66,8 @@ if (import.meta.hot) {
       clearInterval(globalForJobs.jobRunnerTimer);
       delete globalForJobs.jobRunnerTimer;
     }
+    globalForJobs.jobRunnerUnsubscribe?.();
+    delete globalForJobs.jobRunnerUnsubscribe;
   });
 }
 
@@ -105,7 +120,7 @@ export async function tick(now: Date = new Date()): Promise<string[]> {
     });
     if (claimed.count === 0) continue; // another machine won the race
 
-    await executeClaimed(def, row, now);
+    await executeTracked(def, row, now);
     ran.push(row.name);
   }
   return ran;
@@ -138,11 +153,28 @@ export async function runJob(
     data: { lockedUntil: new Date(now.getTime() + LEASE_MS) },
   });
   if (claimed.count === 0) {
+    if (opts.force) dirty.add(name);
     return { ran: false, error: "Job is currently running or not due" };
   }
 
-  const error = await executeClaimed(def, row, now);
+  const error = await executeTracked(def, row, now);
   return error ? { ran: true, error } : { ran: true };
+}
+
+async function executeTracked(
+  def: JobDefinition,
+  row: ClaimedRow,
+  now: Date,
+): Promise<string | null> {
+  try {
+    return await executeClaimed(def, row, now);
+  } finally {
+    if (dirty.delete(def.name)) {
+      void runJob(def.name, { force: true }).catch((err) =>
+        console.error(`[jobs] ${def.name} rerun failed:`, err),
+      );
+    }
+  }
 }
 
 type ClaimedRow = {
