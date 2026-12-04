@@ -1205,7 +1205,7 @@ Return metadata and signed download URLs for all versions of a project file (new
 
 ### `get_project_infrastructure`
 
-One project's cloud infrastructure, as the project's Infrastructure page shows it: overall status, apps and databases grouped by environment (production, staging, dev and previews), estimated Fly and Neon cost this month and last, and requests and server errors for the last 30 days. Core also gets who on the roster is missing from Neon, Fly and Vaultwarden; a member gets their own access. Requires the infra-dashboard feature flag.
+One project's cloud infrastructure, as the project's Infrastructure page shows it: overall status, Fly apps (running first; long-asleep apps folded) and each Neon database with its branches as a tree from Neon's parent links, estimated Fly and Neon cost this month and last, and requests and server errors for the last 30 days. Core also gets who on the roster is missing from Neon, Fly and Vaultwarden; a member gets their own access. Requires the infra-dashboard feature flag.
 
 - **Scope:** `mcp:read`
 - **Who can use it:** Any member the tool's own checks allow
