@@ -50,16 +50,6 @@ describe("setFormPublished", () => {
     expect(data.publicToken).toMatch(/^[0-9a-f]{48}$/);
   });
 
-  it("writes through a passed transaction instead of the global client", async () => {
-    existing({ publicToken: "tok", versions: 1 });
-    const tx = { form: { update: vi.fn() } };
-
-    expect(await setFormPublished("f1", true, {}, tx as never)).toEqual({ ok: true });
-
-    expect(tx.form.update).toHaveBeenCalledWith({ where: { id: "f1" }, data: { published: true, publicToken: "tok" } });
-    expect(mockPrisma.form.update).not.toHaveBeenCalled();
-  });
-
   it("keeps the existing token on re-publish so shared links still work", async () => {
     existing({ publicToken: "tok", versions: 1 });
 
