@@ -105,6 +105,15 @@ describe("restoreCollabVersion", () => {
     expect(emit).not.toHaveBeenCalled();
   });
 
+  it("does not fail a completed restore when recording the event fails, and logs it", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(emit).mockRejectedValueOnce(new Error("event insert failed"));
+    await expect(restoreCollabVersion(args)).resolves.toBeUndefined();
+    expect(restoreVersion).toHaveBeenCalledOnce();
+    expect(log).toHaveBeenCalledWith(expect.stringContaining("v1"), expect.any(Error));
+    log.mockRestore();
+  });
+
   it("restores a personal note without an event", async () => {
     db.page.findUnique.mockResolvedValue({ workspaceType: "Member" });
     await restoreCollabVersion(args);

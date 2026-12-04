@@ -44,13 +44,17 @@ export async function restoreCollabVersion(args: {
   const personal = await isPersonalRoom(args.documentName);
   await restoreVersion(args.server, args.documentName, args.versionId);
   if (personal) return;
-  await withEvents(async (db) => {
-    await emit(db, {
-      type: "document.version_restored",
-      entityId: args.versionId,
-      actor: memberActor(args.actorId),
-      data: { documentName: args.documentName },
-      request: args.request,
+  try {
+    await withEvents(async (db) => {
+      await emit(db, {
+        type: "document.version_restored",
+        entityId: args.versionId,
+        actor: memberActor(args.actorId),
+        data: { documentName: args.documentName },
+        request: args.request,
+      });
     });
-  });
+  } catch (err) {
+    console.error(`[collab] version ${args.versionId} restored but its event was not recorded:`, err);
+  }
 }
