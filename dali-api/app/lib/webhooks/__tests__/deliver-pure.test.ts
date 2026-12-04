@@ -1,5 +1,8 @@
 import { createHmac } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("~/lib/db.server", () => ({ prisma: {} }));
+
 import { DELIVERY_CONCURRENCY, DISABLE_AFTER_FAILURES, RETRY_DELAYS_MS, nextAttemptDelay, signatureHeader } from "../deliver.server";
 
 describe("signatureHeader", () => {
