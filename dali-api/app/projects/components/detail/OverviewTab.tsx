@@ -5,7 +5,7 @@ import { useOsChrome } from "~/components/os-chrome";
 import { ChartStringPanel } from "~/projects/components/ChartStringPanel";
 import { cn } from "~/lib/cn";
 import { EditableSection } from "~/components/EditableSection";
-import { ProjectInfraSection } from "~/projects/components/ProjectInfraSection";
+import { InfraSummaryCard } from "~/components/infra/InfraSummaryCard";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { PartnersSection } from "~/projects/components/detail/PartnersSection";
 import { DescriptionSegment, DetailsSegment } from "~/projects/components/detail/DetailsSegments";
@@ -120,13 +120,7 @@ export function OverviewTab({
         </EditableSection>
       )}
 
-      <ProjectInfraSection
-        canEdit={canEdit}
-        config={infra.config}
-        view={infra.view}
-        knownOrgs={infra.knownOrgs}
-        setupErrors={infra.setupErrors}
-      />
+      <InfraSummaryCard projectId={project.id} card={infra.card} setupErrors={infra.setupErrors} />
 
       {/* Principal Investigators — the Core member in charge of this project
           per term. Core (canEditFinance, mirroring the renewals surface) can

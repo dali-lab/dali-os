@@ -526,9 +526,20 @@ describe("flyDailyUsage", () => {
         fly("api", "2026-10-24T00:00:00Z", "memory_peak_bytes", 5e8),
       ]),
     ).toEqual([
-      { day: "2026-10-24", app: "api", requests: 0, errors_5xx: 0, p95_ms: null, memory_peak_bytes: 5e8 },
-      { day: "2026-10-24", app: "web", requests: 7, errors_5xx: 1, p95_ms: 300, memory_peak_bytes: null },
-      { day: "2026-10-25", app: "web", requests: 10, errors_5xx: 0, p95_ms: null, memory_peak_bytes: null },
+      { day: "2026-10-24", app: "api", requests: 0, errors_5xx: 0, p95_ms: null, memory_peak_bytes: 5e8, memory_total_bytes: null, machine_hours: null },
+      { day: "2026-10-24", app: "web", requests: 7, errors_5xx: 1, p95_ms: 300, memory_peak_bytes: null, memory_total_bytes: null, machine_hours: null },
+      { day: "2026-10-25", app: "web", requests: 10, errors_5xx: 0, p95_ms: null, memory_peak_bytes: null, memory_total_bytes: null, machine_hours: null },
+    ]);
+  });
+
+  it("keeps memory total and machine hours", () => {
+    expect(
+      flyDailyUsage([
+        fly("web", "2026-10-24T00:00:00Z", "memory_total_bytes", 1e9),
+        fly("web", "2026-10-24T00:00:00Z", "machine_hours", 22.5),
+      ]),
+    ).toEqual([
+      { day: "2026-10-24", app: "web", requests: 0, errors_5xx: 0, p95_ms: null, memory_peak_bytes: null, memory_total_bytes: 1e9, machine_hours: 22.5 },
     ]);
   });
 
@@ -550,6 +561,8 @@ describe("flyDayTotals", () => {
     errors_5xx: requests / 100,
     p95_ms: p95,
     memory_peak_bytes: mem,
+    memory_total_bytes: null,
+    machine_hours: null,
   });
   const rows = [row("web", 1000, 300, 5e8), row("api", 200, 900, null), row("web", 50, null, null, "2026-10-25")];
 

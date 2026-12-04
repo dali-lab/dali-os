@@ -94,6 +94,7 @@ export async function listBranches(projectId: string): Promise<NeonBranch[]> {
       parent_id?: string;
       created_at?: string;
       default?: boolean;
+      logical_size?: number;
     }[];
   } | null;
   return (res?.branches ?? []).map((b) => ({
@@ -102,6 +103,7 @@ export async function listBranches(projectId: string): Promise<NeonBranch[]> {
     parentId: b.parent_id ?? null,
     createdAt: b.created_at ?? null,
     default: !!b.default,
+    logicalSizeBytes: typeof b.logical_size === "number" ? b.logical_size : null,
   }));
 }
 
@@ -409,6 +411,68 @@ export async function deleteBranch(projectId: string, branchId: string): Promise
     "DELETE",
   );
   return operations;
+}
+
+export async function getProjectQuota(projectId: string): Promise<NeonQuota> {
+  const res = (await neonFetch(`/projects/${encodeURIComponent(projectId)}`)) as { project?: RawProject } | null;
+  return normalizeQuota(res?.project?.settings?.quota);
+}
+
+// ── Org membership + per-database grants ─────────────────────────────────────
+// Students join the shared org as Collaborators, which shows no databases until
+// a per-project grant is added. Emails are lowercased and never logged.
+
+const lower = (e: string | undefined) => (e ?? "").trim().toLowerCase();
+
+export type NeonOrgMember = { email: string; role: string };
+
+export async function listOrgMembers(orgId: string): Promise<NeonOrgMember[]> {
+  const res = (await neonFetch(`/organizations/${encodeURIComponent(orgId)}/members`)) as {
+    members?: { member?: { role?: string }; user?: { email?: string } }[];
+  } | null;
+  return (res?.members ?? []).flatMap((m) =>
+    lower(m.user?.email) ? [{ email: lower(m.user?.email), role: m.member?.role ?? "" }] : [],
+  );
+}
+
+export async function listOrgInvitationEmails(orgId: string): Promise<string[]> {
+  const res = (await neonFetch(`/organizations/${encodeURIComponent(orgId)}/invitations`)) as {
+    invitations?: { email?: string }[];
+  } | null;
+  return (res?.invitations ?? []).map((i) => lower(i.email)).filter(Boolean);
+}
+
+export async function inviteOrgCollaborators(orgId: string, emails: string[]): Promise<void> {
+  if (emails.length === 0) return;
+  await neonFetch(`/organizations/${encodeURIComponent(orgId)}/invitations`, {
+    method: "POST",
+    body: JSON.stringify({ invitations: emails.map((email) => ({ email, role: "collaborator" })) }),
+  });
+}
+
+export type NeonGrant = { id: string; email: string };
+
+export async function listProjectGrants(projectId: string): Promise<NeonGrant[]> {
+  const res = (await neonFetch(`/projects/${encodeURIComponent(projectId)}/permissions`)) as {
+    project_permissions?: { id?: string; granted_to_email?: string; revoked_at?: string | null }[];
+  } | null;
+  return (res?.project_permissions ?? []).flatMap((p) =>
+    p.id && lower(p.granted_to_email) && !p.revoked_at ? [{ id: p.id, email: lower(p.granted_to_email) }] : [],
+  );
+}
+
+export async function grantProjectAccess(projectId: string, email: string): Promise<void> {
+  await neonFetch(`/projects/${encodeURIComponent(projectId)}/permissions`, {
+    method: "POST",
+    body: JSON.stringify({ email }),
+  });
+}
+
+export async function revokeProjectAccess(projectId: string, permissionId: string): Promise<void> {
+  await neonFetch(
+    `/projects/${encodeURIComponent(projectId)}/permissions/${encodeURIComponent(permissionId)}`,
+    { method: "DELETE" },
+  );
 }
 
 export async function createBranch(

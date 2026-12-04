@@ -57,10 +57,7 @@ vi.mock("~/lib/roles", () => ({
 }));
 vi.mock("~/lib/user-pages.server", () => ({ recordRouteVisit: vi.fn() }));
 vi.mock("~/lib/reference-cache.server", () => ({ activeDomainOptions: vi.fn().mockResolvedValue([]) }));
-vi.mock("~/lib/infra/dashboard.server", () => ({
-  listKnownOrgs: vi.fn(),
-  loadProjectInfra: vi.fn().mockResolvedValue(null),
-}));
+vi.mock("~/lib/infra/infra-page.server", () => ({ loadInfraCard: vi.fn().mockResolvedValue(null) }));
 vi.mock("~/lib/chart-string.server", () => ({ listProjectChartStrings: vi.fn().mockResolvedValue([]) }));
 vi.mock("~/lib/collab-token.server", () => ({ getCollabToken: vi.fn().mockResolvedValue("tok") }));
 vi.mock("~/lib/presence-user.server", () => ({ getPresenceUser: vi.fn().mockResolvedValue(null) }));
@@ -79,7 +76,7 @@ import { requireAuth, redirectNonMemberToPortal } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import * as roles from "~/lib/roles";
 import { recordRouteVisit } from "~/lib/user-pages.server";
-import { listKnownOrgs, loadProjectInfra } from "~/lib/infra/dashboard.server";
+import { loadInfraCard } from "~/lib/infra/infra-page.server";
 import { loadProjectDetail } from "../project-detail.server";
 
 const prisma = prismaMock as unknown as Record<string, Record<string, ReturnType<typeof vi.fn>>>;
@@ -157,11 +154,17 @@ describe("loadProjectDetail", () => {
     for (const key of ["documents", "pinnedDocuments", "files"]) expect(data).not.toHaveProperty(key);
   });
 
-  it("gives an editor infra data without change requests", async () => {
-    vi.mocked(roles.isProjectMember).mockResolvedValue(true);
+  it("gives the overview only the infrastructure card, with no config or org lists", async () => {
+    const card = { level: "ok", headline: "Everything is running", watch: 0, neon: null, fly: null, access: null };
+    vi.mocked(loadInfraCard).mockResolvedValueOnce(card as never);
     const data = (await load()) as { infra: Record<string, unknown> };
-    expect(data.infra).toHaveProperty("config");
-    expect(data.infra).not.toHaveProperty("requests");
+    expect(data.infra).toEqual({ card, setupErrors: [] });
+    expect(loadInfraCard).toHaveBeenCalledWith("p1", expect.any(String), expect.any(Request));
+  });
+
+  it("has no card for a project with no infrastructure", async () => {
+    const data = (await load()) as { infra: { card: unknown } };
+    expect(data.infra.card).toBeNull();
   });
 });
 
@@ -223,50 +226,5 @@ describe("loadProjectDetail overview", () => {
       projectId: "p1",
       termId: "t1",
     });
-  });
-});
-
-describe("loadProjectDetail Vaultwarden projection", () => {
-  const vault = {
-    group: { id: "g1", name: "Atlas", externalId: null },
-    members: [
-      { id: "m1", email: "ada@example.edu", name: "Ada", status: 2, type: 2, twoFactorEnabled: false, staffed: true },
-      { id: "m2", email: "alan@example.edu", name: null, status: -1, type: 2, twoFactorEnabled: true, staffed: false },
-    ],
-    collections: [],
-    missing: [{ userId: "u2", name: "Grace", email: "grace@example.edu" }],
-    noEmail: [],
-    awaitingConfirm: 0,
-  };
-  const groups = [{ id: "g1", name: "Atlas", linkedProjectId: "p1" }];
-
-  beforeEach(() => {
-    vi.mocked(loadProjectInfra).mockResolvedValue({ vault } as never);
-    vi.mocked(listKnownOrgs).mockResolvedValue({ fly: [], neon: [], vaultGroups: groups, vaultCollections: [] });
-  });
-
-  type Infra = { view: { vault: typeof vault & { hidden?: unknown } }; knownOrgs: { vaultGroups: unknown } };
-  const infraOf = async () => ((await load()) as unknown as { infra: Infra }).infra;
-
-  it("gives a viewer who can't edit counts only, with no emails, statuses, or 2FA", async () => {
-    const infra = await infraOf();
-    expect(infra.view.vault.members).toEqual([]);
-    expect(infra.view.vault.missing).toEqual([]);
-    expect(infra.view.vault.hidden).toEqual({ members: 2, notStaffed: 1, missing: 1, noEmail: 0 });
-    expect(JSON.stringify(infra.view)).not.toContain("@example.edu");
-  });
-
-  it("gives a staffed member the full group but no group picker", async () => {
-    vi.mocked(roles.isProjectMember).mockResolvedValue(true);
-    const infra = await infraOf();
-    expect(infra.view.vault.members.map((m) => m.email)).toEqual(["ada@example.edu", "alan@example.edu"]);
-    expect(infra.knownOrgs.vaultGroups).toBeNull();
-  });
-
-  it("gives Core the full group and the group picker", async () => {
-    vi.mocked(roles.getUserRoles).mockResolvedValue({ isCore: true } as never);
-    const infra = await infraOf();
-    expect(infra.view.vault.members).toHaveLength(2);
-    expect(infra.knownOrgs.vaultGroups).toEqual(groups);
   });
 });

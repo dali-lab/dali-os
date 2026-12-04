@@ -156,6 +156,7 @@ export default [
     route("projects", "projects/routes/projects.hub.tsx"),
     route("projects/:id", "projects/routes/projects.$id.tsx"),
     route("projects/:id/showcase", "projects/routes/projects.$id.showcase.tsx"),
+    route("projects/:id/infrastructure", "projects/routes/projects.$id.infrastructure.tsx"),
     route(
       "projects/:id/partner-view",
       "projects/routes/projects.$id.partner-view.tsx",

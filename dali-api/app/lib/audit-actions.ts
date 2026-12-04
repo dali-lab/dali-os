@@ -313,6 +313,7 @@ export const AUDIT_ACTIONS = [
   "infra.fly.destroy",
   "infra.neon.endpoint",
   "infra.neon.quota",
+  "infra.neon.access",
   "infra.neon.project.create",
   "infra.fly.app.create",
   "infra.vault.sync",

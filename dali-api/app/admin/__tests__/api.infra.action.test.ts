@@ -285,10 +285,10 @@ describe("infra action per-intent behavior", () => {
   });
 
   it("neon.endpoint reports a failed Neon operation instead of ok, and doesn't audit it", async () => {
-    m(neon.pollOperations).mockRejectedValue(new Error("Neon couldn't finish suspend_compute"));
+    m(neon.pollOperations).mockRejectedValue(Object.assign(new Error("Neon couldn't finish suspend_compute: boom"), { name: "NeonOperationError" }));
     const res = await call(CORE_BODIES["neon.endpoint"]);
     expect(res.status).toBe(502);
-    expect(await res.json()).toEqual({ error: "Neon couldn't finish suspend_compute" });
+    expect(await res.json()).toEqual({ error: "Neon couldn't finish that change." });
     expect(logAuditEvent).not.toHaveBeenCalled();
   });
 
@@ -487,11 +487,11 @@ describe("infra action per-intent behavior", () => {
     });
   });
 
-  it("returns 502 with the message when the provider call fails, without auditing", async () => {
-    m(fly.machineAction).mockRejectedValue(new Error("fly exploded"));
+  it("returns 502 with plain copy when the provider call fails, without auditing", async () => {
+    m(fly.machineAction).mockRejectedValue(Object.assign(new Error("Fly API 401 on /apps/x: {token}"), { name: "FlyApiError", status: 401 }));
     const res = await call(CORE_BODIES["fly.machine"]);
     expect(res.status).toBe(502);
-    expect(await res.json()).toEqual({ error: "fly exploded" });
+    expect(await res.json()).toEqual({ error: "Fly didn't accept the org token. Paste a new one to continue." });
     expect(logAuditEvent).not.toHaveBeenCalled();
   });
 });

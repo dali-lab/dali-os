@@ -489,6 +489,16 @@ export const JOBS: JobDefinition[] = [
     description:
       "Sweeps every enabled Infrastructure-dashboard project's Fly.io + Neon accounts and caches inventory + usage to Postgres, so the dashboard renders instantly and keeps long-term usage trends. No-op when no projects are registered.",
     intervalMinutes: 60,
+    settings: [
+      {
+        key: "neonAccessPerRun",
+        label: "Projects whose Neon access is synced per run",
+        unit: "",
+        min: 0,
+        max: 50,
+        default: 5,
+      },
+    ],
     handler: runInfraSnapshot,
   },
   {

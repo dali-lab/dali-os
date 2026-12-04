@@ -19,10 +19,14 @@ export function LinkFlyOrgDialog({
   open,
   onClose,
   projects,
+  initialOrg = "",
+  initialProjectId = "",
 }: {
   open: boolean;
   onClose: () => void;
   projects: Project[];
+  initialOrg?: string;
+  initialProjectId?: string;
 }) {
   const fetcher = useFetcher<Result>();
   const revalidator = useRevalidator();
@@ -36,10 +40,11 @@ export function LinkFlyOrgDialog({
 
   useEffect(() => {
     if (!open) return;
-    setOrg("");
+    setOrg(initialOrg);
     setToken("");
-    setProjectId("");
-    setPicked(false);
+    setProjectId(initialProjectId);
+    setPicked(Boolean(initialProjectId));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   useEffect(() => {

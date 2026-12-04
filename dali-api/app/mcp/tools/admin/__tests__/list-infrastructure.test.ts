@@ -135,6 +135,10 @@ const FLEET_RESULT = {
       usage: [],
         neonDaily: [],
         flyDaily: [],
+        flyCost: null,
+        neonMonthUsage: {},
+        flyError: null,
+        neonAccess: null,
     },
   ],
 };

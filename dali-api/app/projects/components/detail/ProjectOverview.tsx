@@ -11,7 +11,7 @@ import { Modal, ModalFooter, ModalHeader } from "~/components/Modal";
 import { modalCardClass, useOsChrome } from "~/components/os-chrome";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { ChartStringPanel } from "~/projects/components/ChartStringPanel";
-import { ProjectInfraSection } from "~/projects/components/ProjectInfraSection";
+import { InfraSummaryCard } from "~/components/infra/InfraSummaryCard";
 import { ChallengeSection } from "~/projects/components/detail/ChallengeSection";
 import { DetailsEditOs, DetailsSegment } from "~/projects/components/detail/DetailsSegments";
 import { PartnersSection } from "~/projects/components/detail/PartnersSection";
@@ -496,13 +496,7 @@ export function ProjectOverview({
 
       <aside className="flex min-w-0 flex-col gap-8">
         <PartnerCard project={project} overview={overview} isCore={canEditFinance} />
-        <ProjectInfraSection
-          canEdit={canEdit}
-          config={infra.config}
-          view={infra.view}
-          knownOrgs={infra.knownOrgs}
-          setupErrors={infra.setupErrors}
-        />
+        <InfraSummaryCard projectId={project.id} card={infra.card} setupErrors={infra.setupErrors} />
       </aside>
 
       {addingLink && <AddLinkDialog project={project} onClose={() => setAddingLink(false)} />}
