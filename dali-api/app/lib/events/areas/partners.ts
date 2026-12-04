@@ -73,4 +73,12 @@ export const PARTNERS_EVENTS = {
     visibility: "partner-project-link",
     audit: { action: "partner.project.unlink" },
   },
+  "partner.application.updated": {
+    label: "Partner application updated",
+    area: "partners",
+    entity: "PartnerApplication",
+    data: z.object({ fields: z.array(z.string()) }),
+    visibility: "partner-application",
+    audit: false,
+  },
 } as const satisfies Record<string, EventDef>;
