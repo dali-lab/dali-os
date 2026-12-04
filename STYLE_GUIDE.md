@@ -373,8 +373,11 @@ icon-only `IconButton`s in the card's top right. Choices the user must make
 - Use the shared `SearchInput`, `Select`, `Combobox`, `MultiSelect`,
   `DateField`, `TimeField`, `Checkbox`, `Radio`, `Toggle`. No native `<select>`
   or `window.confirm` in new UI.
-  ESLint bans native `<select>`, checkbox, radio, date and time inputs, and
-  `window.confirm` / `alert` / `prompt` outside `app/components/ui`.
+  ESLint bans native `<select>`, text inputs, textareas, checkbox, radio,
+  date and time inputs, and `window.confirm` / `alert` / `prompt` outside
+  `app/components/ui`. Text fields inside editor node views (doc blocks,
+  slides, journey canvas, code editor) stay native and are exempt by path in
+  `dali-api/eslint.config.js`.
 
 ### 6.3 Dialogs
 
