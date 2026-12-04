@@ -14,6 +14,10 @@ timesheet — nothing reaches payroll until you submit the period in JobX.
 - The content script runs only on `Tsx_StuManageTimesheet.aspx` and adds a
   **Fill from DALI** button (bottom-right). Clicking it opens a panel:
   **Role** → **Pay period** → the entries in that period → **Fill & save**.
+- Roles are named with their term (*Infrastructure Lead · 27W*). The list
+  shows your current-term roles and any role with hours in the JobX page's
+  pay period; older roles sit behind **Show older roles** at the bottom.
+  Hours with no role attached are listed last as *No role*.
 - The panel header has a **refresh** (⟳) button that re-pulls the current role
   and pay period from DALI OS, so hours logged after the panel was opened show
   up without closing and reopening it.
@@ -55,8 +59,8 @@ timesheet — nothing reaches payroll until you submit the period in JobX.
 {
   "timezone": "America/New_York",
   "hireKey": "cm…",
-  "hireLabel": "DALI OS Developer",
-  "availableHires": [{ "key": "cm…", "label": "DALI OS Developer" }],
+  "hireLabel": "DALI OS Developer · 26F",
+  "availableHires": [{ "key": "cm…", "label": "DALI OS Developer · 26F", "recent": true }],
   "periodKey": "2026-08-30",
   "periods": [
     { "key": "2026-08-30", "start": "2026-08-30", "end": "2026-09-12",

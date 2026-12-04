@@ -423,6 +423,8 @@
     .toast.error { background: var(--danger); }
   `;
 
+  const SHOW_OLDER_ROLES = "__older";
+
   const state = {
     open: false,
     loading: false,
@@ -432,6 +434,7 @@
     base: "",
     plan: null,
     toast: null,
+    showOlderRoles: false,
   };
   let ui = null;
 
@@ -557,12 +560,14 @@
     const plan = buildPlan(d);
     const skipped = new Map(plan.skipped.map((s) => [s.entry, s.reason]));
 
+    const shownHires = d.availableHires.filter((hire) => state.showOlderRoles || hire.recent !== false);
     const role = h("div", null,
       h("label", { class: "section-label", for: "dali-role" }, h("span", null, "Role")),
       h("div", { class: "select-wrap" },
         h("select", { id: "dali-role", disabled: state.loading, onchange: (ev) => pickHire(ev.target.value) },
-          d.availableHires.map((hire) =>
+          shownHires.map((hire) =>
             h("option", { value: hire.key, selected: hire.key === d.hireKey }, hire.label)),
+          shownHires.length < d.availableHires.length && h("option", { value: SHOW_OLDER_ROLES }, "Show older roles"),
         ),
       ),
     );
@@ -688,6 +693,16 @@
   }
 
   function pickHire(hireKey) {
+    if (hireKey === SHOW_OLDER_ROLES) {
+      state.showOlderRoles = true;
+      render();
+      const select = ui && ui.querySelector("#dali-role");
+      if (select) {
+        select.focus();
+        try { select.showPicker(); } catch { /* needs a fresh user gesture; focus is enough */ }
+      }
+      return;
+    }
     if (extensionOk()) chrome.storage.sync.set({ daliHireKey: hireKey });
     load({ hire: hireKey, period: (state.data && state.data.periodKey) || pageDates()[0] });
   }
