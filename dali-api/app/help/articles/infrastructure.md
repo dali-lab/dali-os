@@ -2,7 +2,7 @@
 title: Project infrastructure
 summary: See whether a project's apps and databases are running, what they cost, and who has access, and how Core manages access and limits.
 flag: infra-dashboard
-paths: [/projects/:id, /projects/:id/infrastructure, /admin/platform/infrastructure]
+paths: [/projects/:id, /projects/:id/infrastructure]
 keywords: [infrastructure, fly, neon, database, hosting, cost, vaultwarden, vault, passwords, secrets, group, access]
 ---
 
@@ -46,7 +46,7 @@ The page shows everything members see, plus **Team access** with one row per pro
 - **Fly:** the row names anyone on the team who isn't in the project's Fly org. Click **Copy email** and then **Invite in Fly** to add them. Fly invites stay manual.
 - **Vaultwarden:** the row names who isn't in the group and who isn't confirmed yet. **Add to group** adds everyone staffed who is missing. **Manage** opens the group.
 
-The gear at the top links a Fly org or a Neon database and picks the Vaultwarden group. When a database is stopped by its limit, **Raise limit** sets a higher monthly compute limit. When a Fly org token stops working, **Paste a new token** saves a new one.
+The [infrastructure console](/help/articles/infrastructure-console) in Admin shows what needs Core across every project. The gear at the top links a Fly org or a Neon database and picks the Vaultwarden group. When a database is stopped by its limit, **Raise limit** sets a higher monthly compute limit. When a Fly org token stops working, **Paste a new token** saves a new one.
 
 ### Manage a Vaultwarden group
 

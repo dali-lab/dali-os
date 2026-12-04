@@ -118,15 +118,6 @@ const Body = z.discriminatedUnion("intent", [
     projectId: z.string(),
     collectionIds: z.array(z.string()).max(200),
   }),
-  z.object({
-    intent: z.literal("reap"),
-    projectId: z.string(),
-    kind: z.enum(["fly-app", "neon-branch", "neon-endpoint"]),
-    app: z.string().optional(),
-    neonProjectId: z.string().optional(),
-    branchId: z.string().optional(),
-    endpointId: z.string().optional(),
-  }),
 ]);
 
 type Parsed = z.infer<typeof Body>;
@@ -137,7 +128,6 @@ const ADMIN_INTENTS = new Set<Parsed["intent"]>([
   "neon.project.create",
   "neon.project.delete",
   "neon.branch.delete",
-  "reap",
 ]);
 
 export async function action({ request }: Route.ActionArgs) {
@@ -366,31 +356,6 @@ export async function action({ request }: Route.ActionArgs) {
         );
         return Response.json({ ok: true });
       }
-      case "reap": {
-        if (parsed.kind === "fly-app") {
-          const tok = needFlyWrite();
-          if (tok instanceof Response) return tok;
-          if (!parsed.app) return badReq("app required");
-          await fly.destroyApp(tok, parsed.app);
-        } else if (parsed.kind === "neon-branch") {
-          if (!parsed.neonProjectId || !parsed.branchId)
-            return badReq("neonProjectId + branchId required");
-          const ops = await neon.deleteBranch(parsed.neonProjectId, parsed.branchId);
-          await neon.pollOperations(parsed.neonProjectId, ops);
-        } else {
-          if (!parsed.neonProjectId || !parsed.endpointId)
-            return badReq("neonProjectId + endpointId required");
-          await neon.endpointAction(parsed.neonProjectId, parsed.endpointId, "suspend");
-        }
-        await audit(
-          auth.user.sub,
-          "infra.reap",
-          parsed.app ?? parsed.branchId ?? parsed.endpointId,
-          request,
-          { projectId: parsed.projectId, kind: parsed.kind },
-        );
-        return Response.json({ ok: true });
-      }
     }
   } catch (err) {
     if (err instanceof ProtectedResourceError) {
@@ -414,8 +379,6 @@ function resourceTarget(p: Parsed): { flyApp?: string; neonProjectId?: string } 
     case "neon.project.delete":
     case "neon.branch.delete":
       return { neonProjectId: p.neonProjectId };
-    case "reap":
-      return { flyApp: p.app, neonProjectId: p.neonProjectId };
     default:
       return {};
   }

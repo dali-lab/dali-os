@@ -141,18 +141,12 @@ const CONFIGURED = {
 
 /**
  * Config-presence view for the fleet console (no token plaintext). By default
- * only configured projects; `all` lists every project, optionally scoped to
- * one term, so the console can show which ones still need setting up.
+ * only configured projects; `all` adds every active standard project, so the
+ * console can list the ones with nothing linked yet.
  */
-export async function listInfraProjects(
-  opts: { all?: boolean; termId?: string | null } = {},
-): Promise<InfraProjectInfo[]> {
+export async function listInfraProjects(opts: { all?: boolean } = {}): Promise<InfraProjectInfo[]> {
   const rows = await prisma.project.findMany({
-    where: opts.all
-      ? opts.termId
-        ? { OR: [{ projectTerms: { some: { termId: opts.termId } } }, CONFIGURED] }
-        : undefined
-      : CONFIGURED,
+    where: opts.all ? { OR: [{ kind: "Standard", status: { not: "Archived" } }, CONFIGURED] } : CONFIGURED,
     select: CONFIG_SELECT,
     orderBy: { name: "asc" },
   });

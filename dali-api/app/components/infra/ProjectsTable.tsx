@@ -1,0 +1,133 @@
+import { useState } from "react";
+import { AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, Moon } from "lucide-react";
+import { Link } from "react-router";
+import { cn } from "~/lib/cn";
+import type { ProjectFleet } from "~/lib/infra/dashboard.server";
+import type { ProjectRow, ProjectRowIcon } from "~/lib/infra/console-model";
+import { fmtUsd, Sparkline } from "./format";
+import { ManageProject, type ManageContext } from "./ManageProject";
+
+const COLS = "grid grid-cols-[1.5rem_minmax(0,1fr)_7rem_9rem_6.5rem_6rem_1.5rem] items-center gap-4";
+
+const ICON: Record<ProjectRowIcon, { label: string; node: React.ReactNode }> = {
+  ok: { label: "Running", node: <CheckCircle2 className="h-5 w-5 text-os-green" aria-hidden /> },
+  watch: { label: "Needs a look", node: <AlertTriangle className="h-5 w-5 text-os-amber" aria-hidden /> },
+  down: { label: "Down", node: <AlertTriangle className="h-5 w-5 text-destructive" aria-hidden /> },
+  asleep: { label: "Asleep", node: <Moon className="h-5 w-5 text-os-muted" aria-hidden /> },
+};
+
+function Row({ row, fleet, manage }: { row: ProjectRow; fleet: ProjectFleet | undefined; manage: ManageContext }) {
+  const [open, setOpen] = useState(false);
+  const icon = ICON[row.icon];
+  return (
+    <li className="border-t border-os-container/70">
+      <div className={cn(COLS, "px-5 py-3")}>
+        <span title={icon.label} role="img" aria-label={icon.label}>
+          {icon.node}
+        </span>
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen((v) => !v)}
+          className="flex min-w-0 flex-col text-left"
+        >
+          <span className="flex items-center gap-1.5 text-[15px] font-medium text-foreground">
+            {row.name}
+            <ChevronDown className={cn("h-3.5 w-3.5 text-os-muted transition-transform", !open && "-rotate-90")} aria-hidden />
+          </span>
+          {(row.isProtected || row.note) && (
+            <span className="text-sm">
+              {row.isProtected && <span className="text-os-grey">Protected</span>}
+              {row.isProtected && row.note && <span className="text-os-grey"> · </span>}
+              {row.note && <span className="text-os-amber">{row.note}</span>}
+            </span>
+          )}
+        </button>
+        <span className="text-sm text-foreground">{row.apps}</span>
+        <span className="text-sm text-foreground">{row.databases}</span>
+        <span className="text-right text-sm font-medium tabular-nums text-foreground">
+          {row.lastMonth == null ? "—" : fmtUsd(row.lastMonth)}
+        </span>
+        <Sparkline points={row.spark} />
+        <Link to={`/projects/${row.projectId}/infrastructure`} aria-label={`Open ${row.name}`} className="text-os-muted hover:text-foreground">
+          <ChevronRight className="h-4 w-4" aria-hidden />
+        </Link>
+      </div>
+      {open && fleet && (
+        <div className="border-t border-os-container/70 px-5 py-5">
+          <ManageProject project={fleet} data={manage} />
+        </div>
+      )}
+    </li>
+  );
+}
+
+function namesLine(names: string[]): string {
+  return names.length <= 2 ? names.join(" and ") : `${names.slice(0, 2).join(", ")} and ${names.length - 2} more`;
+}
+
+export function ProjectsTable({
+  rows,
+  withoutInfra,
+  fleets,
+  manage,
+}: {
+  rows: ProjectRow[];
+  withoutInfra: { projectId: string; name: string }[];
+  fleets: Record<string, ProjectFleet>;
+  manage: ManageContext;
+}) {
+  const [showEmpty, setShowEmpty] = useState(false);
+  const header = "text-xs text-os-muted";
+  return (
+    <section aria-label="Projects" className="flex flex-col gap-3">
+      <h2 className="px-1 text-xs font-semibold uppercase tracking-widest text-os-grey">Projects</h2>
+      <div className="rounded-os-card bg-os-card">
+        <div className={cn(COLS, "px-5 py-3")}>
+          <span />
+          <span className={header}>Project</span>
+          <span className={header}>Apps</span>
+          <span className={header}>Databases</span>
+          <span className={cn(header, "text-right")}>Last month</span>
+          <span className={header}>30 days</span>
+          <span />
+        </div>
+        <ul>
+          {rows.map((row) => (
+            <Row key={row.projectId} row={row} fleet={fleets[row.projectId]} manage={manage} />
+          ))}
+        </ul>
+        {withoutInfra.length > 0 && (
+          <div className="border-t border-os-container/70 px-5 py-3">
+            <div className="flex items-center justify-between gap-3 text-sm text-os-grey">
+              <span>
+                {withoutInfra.length} {withoutInfra.length === 1 ? "project" : "projects"} without infrastructure ·{" "}
+                {namesLine(withoutInfra.map((p) => p.name))}
+              </span>
+              <button
+                type="button"
+                aria-expanded={showEmpty}
+                onClick={() => setShowEmpty((v) => !v)}
+                className="inline-flex items-center gap-1 text-os-accent hover:underline"
+              >
+                {showEmpty ? "Hide" : "Show"}
+                <ChevronDown className={cn("h-4 w-4 transition-transform", showEmpty && "rotate-180")} aria-hidden />
+              </button>
+            </div>
+            {showEmpty && (
+              <ul className="mt-2 flex flex-col">
+                {withoutInfra.map((p) => (
+                  <li key={p.projectId}>
+                    <Link to={`/projects/${p.projectId}/infrastructure`} className="block py-1.5 text-sm text-foreground hover:underline">
+                      {p.name}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}

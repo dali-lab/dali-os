@@ -45,6 +45,7 @@ const CORE_ROLES = {
 const FLEET_RESULT = {
   unlinked: [],
   unlinkedVaultGroups: [],
+  rosters: {},
   knownOrgs: { fly: [], neon: [], vaultGroups: null, vaultCollections: [] },
   lastSweep: "2026-09-10T00:00:00.000Z",
   protectedFly: ["dali-prod"],

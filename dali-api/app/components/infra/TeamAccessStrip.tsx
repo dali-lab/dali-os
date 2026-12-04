@@ -1,7 +1,7 @@
 import { ExternalLink } from "lucide-react";
 import { Button, buttonClasses } from "~/components/ui/Button";
-import { useToast } from "~/components/ui/toast";
 import type { AccessPerson, FlyAccess, NeonAccess, TeamAccess, VaultAccess } from "~/lib/infra/infra-access";
+import { useCopyEmails } from "./useCopyEmails";
 import { useInfraAction } from "./useInfraAction";
 
 export function namesLine(people: AccessPerson[], tail: { one: string; many: string }): string {
@@ -32,16 +32,9 @@ function NeonRow({ a, hasFly }: { a: NeonAccess; hasFly: boolean }) {
 }
 
 function FlyRow({ a }: { a: FlyAccess }) {
-  const toast = useToast();
+  const copyEmails = useCopyEmails();
   const emails = a.missing.flatMap((p) => (p.email ? [p.email] : []));
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(emails.join(", "));
-      toast.success(emails.length === 1 ? "Copied 1 email" : `Copied ${emails.length} emails`);
-    } catch {
-      toast.error("The emails couldn't be copied.");
-    }
-  }
+  const copy = () => copyEmails(emails);
   return (
     <div className={row}>
       <span className="font-semibold text-foreground">Fly</span>
