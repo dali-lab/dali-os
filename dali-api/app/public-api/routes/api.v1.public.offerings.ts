@@ -1,11 +1,11 @@
-import type { Route } from "./+types/api.public.offerings";
-import { requireShowcaseSecret } from "../lib/public-auth.server";
+import type { Route } from "./+types/api.v1.public.offerings";
+import { requirePublicKey } from "../lib/public-auth.server";
 import {
   listPublicOfferings,
   parseOfferingsFilter,
 } from "../lib/public-offerings.server";
 
-// GET /api/public/offerings — Published education offerings for the site's
+// GET /api/v1/public/offerings — Published education offerings for the site's
 // offerings section and calendar. Query params:
 //   ?scope=upcoming|past|all   which slice (default upcoming)
 //   ?from=<ISO>&to=<ISO>       calendar window (overlap); overrides scope
@@ -13,7 +13,7 @@ import {
 //   ?type=miniseries|fellowship|workshop  limit to one offering type
 
 export async function loader({ request }: Route.LoaderArgs) {
-  const denied = requireShowcaseSecret(request);
+  const denied = await requirePublicKey(request);
   if (denied) return denied;
 
   const parsed = parseOfferingsFilter(new URL(request.url).searchParams);

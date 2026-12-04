@@ -1,8 +1,8 @@
 import { validateInput, type JsonSchema } from "~/lib/mcp-input";
-import { logMcpToolCall, type McpToolOrigin } from "./audit.server";
+import { logMcpToolCall, type McpToolOrigin, type ToolPrincipal } from "./audit.server";
 import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { getUserRoles } from "~/lib/roles";
-import { audienceAllows } from "./tool-policy";
+import { audienceAllows, keyAllowsTool } from "./tool-policy";
 import {
   findRegistryTool,
   mapToolError,
@@ -11,23 +11,33 @@ import {
   type McpToolDef,
 } from "./registry";
 
+export type { ToolPrincipal };
+
+export function principalRateKey(principal: ToolPrincipal): string {
+  return `${principal.kind}:${principal.id}`;
+}
+
 export type ToolCaller = McpCtx & {
   origin: McpToolOrigin;
   clientId: string;
   clientName: string;
-  grantId: string | null;
+  principal: ToolPrincipal;
 };
 
 export type DispatchResult =
   | { ok: true; payload: unknown }
-  | { ok: false; code: number; message: string };
+  | { ok: false; code: number; status: number; message: string };
 
-export async function visibleToolDefs(
-  caller: Pick<McpCtx, "user" | "scopes" | "request">,
-): Promise<McpToolDef[]> {
+const principalAllows = (name: string, principal: ToolPrincipal): boolean =>
+  principal.kind !== "apiKey" || keyAllowsTool(name, principal.servicePolicy);
+
+export async function visibleToolDefs(caller: ToolCaller): Promise<McpToolDef[]> {
   const roles = await getUserRoles(caller.user.id, caller.request);
   const inScope = registryToolDefs().filter(
-    (d) => caller.scopes.includes(d.requiredScope) && audienceAllows(d.name, roles),
+    (d) =>
+      caller.scopes.includes(d.requiredScope) &&
+      audienceAllows(d.name, roles) &&
+      principalAllows(d.name, caller.principal),
   );
   const flagFor = (d: McpToolDef) => findRegistryTool(d.name)?.featureFlag;
   const flags = [...new Set(inScope.map(flagFor).filter((f) => f !== undefined))];
@@ -50,30 +60,29 @@ export async function dispatchTool(
   rawArgs: unknown,
   caller: ToolCaller,
 ): Promise<DispatchResult> {
+  const unknown = { ok: false, code: -32601, status: 404, message: `Unknown tool: ${name}` } as const;
   const tool = name ? findRegistryTool(name) : undefined;
-  if (!tool) return { ok: false, code: -32601, message: `Unknown tool: ${name}` };
+  if (!tool || !principalAllows(tool.def.name, caller.principal)) return unknown;
 
-  const { user, scopes, request, origin, clientId, clientName, grantId } = caller;
+  const { user, scopes, request, origin, clientId, clientName, principal } = caller;
   if (tool.featureFlag) {
     const roles = await getUserRoles(user.id, request);
-    if (!(await isFeatureEnabled(tool.featureFlag, user.id, roles, request))) {
-      return { ok: false, code: -32601, message: `Unknown tool: ${name}` };
-    }
+    if (!(await isFeatureEnabled(tool.featureFlag, user.id, roles, request))) return unknown;
   }
   const audit = {
-    auth: { user, origin, clientId, clientName, grantId },
+    auth: { user, origin, clientId, clientName, principal },
     toolName: tool.def.name,
     scope: tool.def.requiredScope,
     request,
   };
   if (!scopes.includes(tool.def.requiredScope)) {
     await logMcpToolCall({ ...audit, errorCode: -32002 });
-    return { ok: false, code: -32002, message: `Missing required scope: ${tool.def.requiredScope}` };
+    return { ok: false, code: -32002, status: 403, message: `Missing required scope: ${tool.def.requiredScope}` };
   }
   const validated = validateInput(rawArgs, tool.def.inputSchema as JsonSchema);
   if (!validated.ok) {
     await logMcpToolCall({ ...audit, errorCode: -32602 });
-    return { ok: false, code: -32602, message: `Invalid params: ${validated.error}` };
+    return { ok: false, code: -32602, status: 400, message: `Invalid params: ${validated.error}` };
   }
   const args = validated.value as Record<string, unknown>;
   try {
@@ -87,6 +96,7 @@ export async function dispatchTool(
     return {
       ok: false,
       code: -32000,
+      status: 500,
       message: err instanceof Error ? err.message : "Tool execution failed",
     };
   }

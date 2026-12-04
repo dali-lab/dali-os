@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { requireShowcaseSecret } from "./public-auth.server";
+import { requirePublicKey } from "./public-auth.server";
 import { isFeatureEnabledForEveryone } from "~/lib/feature-flags.server";
 import { sendWebsiteMeetingRequestEmail } from "~/partners/lib/partner-emails.server";
 
@@ -29,7 +29,7 @@ export async function handleWebsiteMeetingRequest(request: Request): Promise<Res
   if (request.method !== "POST") {
     return Response.json({ error: "Method not allowed" }, { status: 405 });
   }
-  const denied = requireShowcaseSecret(request);
+  const denied = await requirePublicKey(request);
   if (denied) return denied;
 
   if (!(await isFeatureEnabledForEveryone("website-meeting-requests", request))) {

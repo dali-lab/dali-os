@@ -1,20 +1,20 @@
-import type { Route } from "./+types/api.public.media";
-import { requireShowcaseSecret } from "../lib/public-auth.server";
+import type { Route } from "./+types/api.v1.public.media";
+import { requirePublicKey } from "../lib/public-auth.server";
 import { isServableMediaKey } from "../lib/public-media";
 import { getDownloadUrl, isS3Configured } from "~/lib/s3.server";
 
-// GET /api/public/media?key=uploads/... — resolve one public image.
+// GET /api/v1/public/media?key=uploads/... — resolve one public image.
 //
 // Answers with a redirect to a short-lived presigned S3 URL rather than
 // proxying the bytes: dali.website's server-side fetch follows it and streams
 // the result on to the browser, so the presigned URL is never exposed and
 // dali-api doesn't pay for the transfer twice.
 //
-// The key is checked against isServableMediaKey — the shared secret must not
+// The key is checked against isServableMediaKey — a public key must not
 // double as a read capability for arbitrary bucket paths.
 
 export async function loader({ request }: Route.LoaderArgs) {
-  const denied = requireShowcaseSecret(request);
+  const denied = await requirePublicKey(request);
   if (denied) return denied;
 
   const key = new URL(request.url).searchParams.get("key");

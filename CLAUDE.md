@@ -15,7 +15,8 @@ Project conventions for Claude working on this repo, locally or in the `claude.y
 - **Auth**: Google OAuth, Dartmouth CAS, all on BetterAuth (`app/lib/betterauth.server.ts`). `requireAuth` (`app/lib/auth.ts`) resolves BetterAuth sessions only (cookie or bearer). New auth code targets BetterAuth only.
 - **MCP server**: `/mcp` (`app/routes/mcp.ts`), OAuth-scoped `mcp:read` / `mcp:write` / `mcp:admin`. New tools go in `app/mcp/tools/` as an `McpTool` and get spread into `REGISTRY_TOOLS` in `app/mcp/registry.ts`, the only list the route dispatches from. Tools enforce the same role checks as the web routes (reuse `app/mcp/tools/access.ts` and `app/lib/roles`), and writes need `mcp:write`. A tool only Core or Admin can use also goes in `TOOL_AUDIENCE` (`app/mcp/tool-policy.ts`) so `tools/list` hides it from other members; a write that only adds records, or that reaches other people or outside systems, goes in that file's annotation sets.
 - **Help articles**: Markdown in `dali-api/app/help/articles/` (format and writing rules in `app/help/README.md`), served at `/help/articles/<slug>` and read by Ask DALI and MCP clients through `read_help`. Each header can limit an article by audience and feature flag. A PR that changes what members can do or where they do it updates the matching article.
-- **Public API**: `api/public/*` (`app/public-api/`) serves dali.website server-to-server behind a shared secret that fails closed. It returns a deliberately narrow projection; never widen it to raw models.
+- **Public API**: `/api/v1/public/*` (`app/public-api/`) serves dali.website server-to-server to a `public_site` service-account key (`requirePublicKey`) and fails closed. It returns a deliberately narrow projection; never widen it to raw models.
+- **Developer API**: `/api/v1/tools`, `/api/v1/tools/:name` and `/api/v1/events` run the same `dispatchTool` as `/mcp` for personal (`dali_pat_`) and service-account (`dali_sak_`) keys (`app/lib/api-keys.server.ts`, `api-key-auth.server.ts`). Keys never reach `TOOL_AUDIENCE` or `KEY_EXCLUDED_TOOLS` tools, service accounts are limited to their policy's `SERVICE_POLICY_TOOLS` (all in `app/mcp/tool-policy.ts`), and keys never work on `/mcp`. Webhooks (`app/lib/webhooks/`) deliver events to a URL, signed with a per-subscription secret.
 - **Styling**: Tailwind CSS 4.
 - **Deploy**: Fly.io. Branches: `staging` → `prod`. Migrations need a non-pooled URL: `prisma.config.ts` derives it from `DATABASE_URL`, and `DIRECT_URL` is an optional override (see `dali-api/prisma/MIGRATIONS.md`).
 - **Package manager**: npm. Node 22.
@@ -90,7 +91,7 @@ Automation:
 ## Auth & data handling
 
 - Do not log auth tokens, JWTs, OAuth codes, session cookies, or CAS tickets.
-- Do not echo secrets (`DATABASE_URL`, `DIRECT_URL`, `REDIS_URL`, `BETTER_AUTH_SECRET`, `ANTHROPIC_API_KEY`, `DARTMOUTH_CHAT_API_KEY`, `SLACK_*` / `GMAIL_*` / `GOOGLE_*` credentials, `SHOWCASE_API_SECRET`, or anything from `dali-api/.env*`) into PR comments, issue comments, or workflow output.
+- Do not echo secrets (`DATABASE_URL`, `DIRECT_URL`, `REDIS_URL`, `BETTER_AUTH_SECRET`, `ANTHROPIC_API_KEY`, `DARTMOUTH_CHAT_API_KEY`, `SLACK_*` / `GMAIL_*` / `GOOGLE_*` credentials, `WEBHOOK_SECRET_KEY`, API keys (`dali_pat_*`, `dali_sak_*`), webhook signing secrets, or anything from `dali-api/.env*`) into PR comments, issue comments, or workflow output.
 - Don't add routes (or MCP tools) that return the full user table or bypass role checks.
 
 ## External API consumers
@@ -100,7 +101,7 @@ Some routes serve clients you can't hot-fix. Changes to them must be additive (n
 - **iOS room display**: `/api/room-display/*`.
 - **JobX extension**: `/api/timesheets/export`.
 - **dali-kiosk**: reads `TaskStatusChange` directly from Postgres, so don't rename or reshape that table or its columns.
-- **dali.website**: `api/public/*`.
+- **dali.website**: `/api/v1/public/*`, with a `public_site` key.
 - **MCP clients**: tool names and input schemas in `app/mcp/`. Rename or merge tools outright; clients refetch `tools/list`.
 - **Desktop app**: see Desktop app below.
 

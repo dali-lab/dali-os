@@ -136,7 +136,7 @@ Failures on these block merge:
 - `/partner/*`: partner portal, magic-link sign-in.
 - `/oauth/*`: DALI OS is an OAuth provider for MCP clients (`authorize`, `token`, `revoke`, `register`).
 - `/auth/pair/*`, `/auth/handoff`: device pairing for the desktop app and extensions.
-- `/api/public/*`: unauthenticated data for the public website.
+- `/api/v1/*`: HTTP API for API keys (`dali_pat_` personal, `dali_sak_` service account): tools, events, and `/api/v1/public/*` for the public website (a `public_site` service key). Keys never work on `/mcp`, and sessions never work here.
 
 Browser auth uses the BetterAuth session cookie; bearer clients send BetterAuth or OAuth tokens. `requireAuth` (`app/lib/auth.ts`) still accepts legacy `__dali_sid` ids first, until the last legacy session expires. Never log session ids, OAuth codes, or `.env` contents.
 

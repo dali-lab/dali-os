@@ -85,7 +85,7 @@ const CALLER: ToolCaller = {
   origin: "ask",
   clientId: "ask-dali",
   clientName: "Ask DALI",
-  grantId: null,
+  principal: { kind: "ask", id: "u1" },
 };
 
 const text = (t: string): Block => ({ type: "text", text: t });

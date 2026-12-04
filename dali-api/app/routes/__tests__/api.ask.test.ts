@@ -166,7 +166,7 @@ describe("POST /api/ask stream", () => {
       origin: "ask",
       clientId: "ask-dali",
       clientName: "Ask DALI",
-      grantId: null,
+      principal: { kind: "ask", id: "u1" },
     });
   });
 

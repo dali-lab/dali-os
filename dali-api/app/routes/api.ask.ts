@@ -87,7 +87,7 @@ export async function action({ request }: Route.ActionArgs) {
             origin: "ask",
             clientId: "ask-dali",
             clientName: "Ask DALI",
-            grantId: null,
+            principal: { kind: "ask", id: userId },
           },
           question,
           history: history.entries,

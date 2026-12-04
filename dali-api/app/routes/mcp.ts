@@ -9,7 +9,7 @@ import { checkRateLimit } from "~/lib/rate-limit";
 import { logAuditEvent } from "~/lib/audit";
 import { enterAgentContext } from "~/collab/agent-presence.server";
 import { safeJson } from "~/lib/safe-json";
-import { dispatchTool, visibleToolDefs } from "~/mcp/dispatch.server";
+import { dispatchTool, principalRateKey, visibleToolDefs, type ToolCaller } from "~/mcp/dispatch.server";
 import { toolAnnotations } from "~/mcp/tool-policy";
 import { MemberNotFoundError } from "~/mcp/tools/get-member-profile";
 import { ME_RESOURCE, readMeResource } from "~/mcp/resources/me";
@@ -131,10 +131,20 @@ export async function action({ request }: Route.ActionArgs) {
   const auth = await authenticateMcpRequest(request);
   if (!auth.ok) return auth.response;
 
+  const caller: ToolCaller = {
+    user: auth.user,
+    scopes: auth.scopes,
+    request,
+    origin: "mcp",
+    clientId: auth.clientId,
+    clientName: auth.clientName,
+    principal: { kind: "grant", id: auth.grantId },
+  };
+
   const limited = checkRateLimit(
     request,
     { max: RATE_LIMIT_MAX, windowMs: RATE_LIMIT_WINDOW_MS },
-    `grant:${auth.grantId}`,
+    principalRateKey(caller.principal),
   );
   if (limited) return limited;
 
@@ -166,7 +176,7 @@ export async function action({ request }: Route.ActionArgs) {
 
     case "tools/list":
       return rpcResult(body.id, {
-        tools: (await visibleToolDefs({ user: auth.user, scopes: auth.scopes, request })).map((d) => ({
+        tools: (await visibleToolDefs(caller)).map((d) => ({
           name: d.name,
           description: d.description,
           inputSchema: d.inputSchema,
@@ -184,15 +194,7 @@ export async function action({ request }: Route.ActionArgs) {
         session: auth.grantId,
       });
 
-      const result = await dispatchTool(toolName, params?.arguments, {
-        user: auth.user,
-        scopes: auth.scopes,
-        request,
-        origin: "mcp",
-        clientId: auth.clientId,
-        clientName: auth.clientName,
-        grantId: auth.grantId,
-      });
+      const result = await dispatchTool(toolName, params?.arguments, caller);
       if (!result.ok) return rpcError(body.id, result.code, result.message);
       return rpcResult(body.id, {
         content: [{ type: "text", text: JSON.stringify(result.payload) }],
