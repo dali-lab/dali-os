@@ -566,5 +566,5 @@ export async function trashNote(
 
 export async function trashNotebook(notebookId: string, actorId: string, request?: Request): Promise<void> {
   await loadManageableNotebook(notebookId, actorId);
-  await trashPage({ pageId: notebookId, actorId, request, auditMetadata: { notebook: true } });
+  await trashPage({ pageId: notebookId, actorId, request, notebook: true });
 }

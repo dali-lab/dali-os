@@ -1,5 +1,6 @@
 import { prisma } from "~/lib/db.server";
 import { updatePage } from "~/drive/lib/page-update.server";
+import { setPagePinned } from "~/drive/lib/page-pin.server";
 import { isLabMemberOrAlum } from "~/lib/roles";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { canEditProject } from "~/mcp/tools/access";
@@ -190,7 +191,13 @@ export async function runManagePage(callerId: string, input: ManagePageInput) {
     } else {
       if (!(await canEditProject(callerId, page.workspaceId!))) throw new ManagePageError("Forbidden", 403);
     }
-    await updatePage({ pageId: input.pageId, data: { pinnedAt: input.pinned ? new Date() : null }, actorId: callerId });
+    await setPagePinned({
+      pageId: input.pageId,
+      pinned: !!input.pinned,
+      actorId: callerId,
+      workspaceType: page.workspaceType,
+      workspaceId: page.workspaceId,
+    });
     return { ok: true };
   }
 

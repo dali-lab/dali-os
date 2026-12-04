@@ -80,6 +80,14 @@ describe("trashPage", () => {
     });
   });
 
+  it("emits notebook.trashed for a notebook", async () => {
+    h.collectSubtree.mockResolvedValue({ ids: [], height: 0 });
+
+    await trashPage({ pageId: "root", actorId: "u1", notebook: true });
+
+    expect(vi.mocked(emit).mock.calls[0][1]).toMatchObject({ type: "notebook.trashed", entityId: "root" });
+  });
+
   it("writes no descendants for a page with no children", async () => {
     h.collectSubtree.mockResolvedValue({ ids: [], height: 0 });
 
@@ -167,6 +175,14 @@ describe("restorePageSubtree", () => {
     });
   });
 
+  it("keeps a personal note's title out of the restore audit metadata", async () => {
+    h.findUnique.mockResolvedValue({ archivedAt: null, title: "Private", workspaceType: "Member" });
+
+    await restorePageSubtree({ pageId: "root", actorId: "u1" });
+
+    expect(vi.mocked(emit).mock.calls[0][1].auditMetadata).toEqual({ type: "doc" });
+  });
+
   it("leaves children alone when the root was not in the trash", async () => {
     h.findUnique.mockResolvedValue({ archivedAt: null, title: "Notes" });
 
@@ -219,6 +235,28 @@ describe("purgePage", () => {
       data: { pageKind: "FreeForm", workspaceType: "Project", workspaceId: "p1" },
       request,
       auditMetadata: { type: "doc", title: "Notes" },
+    });
+  });
+
+  it("keeps a personal note's title out of the purge audit metadata", async () => {
+    h.findUnique.mockResolvedValue({ ...pageRow, title: "Private", workspaceType: "Member", workspaceId: "u1" });
+
+    await purgePage({ pageId: "root", actorId: "u1" });
+
+    expect(vi.mocked(emit).mock.calls[0][1]).toMatchObject({ type: "document.purged", auditMetadata: { type: "doc" } });
+  });
+
+  it("emits note.purged with no title for a personal note delete", async () => {
+    h.findUnique.mockResolvedValue({ ...pageRow, workspaceType: "Member", workspaceId: "u1" });
+
+    await purgePage({ pageId: "root", actorId: "u1", personalNote: true });
+
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "note.purged",
+      entityId: "root",
+      actor: { kind: "member", userId: "u1" },
+      data: {},
+      request: undefined,
     });
   });
 

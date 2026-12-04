@@ -13,7 +13,7 @@ const actorOf = (id: string | null) => (id ? memberActor(id) : SYSTEM);
 const viaMeta = (via?: Via): Meta => (via ? { via } : {});
 
 export async function trashPage(
-  args: Common & { data?: Prisma.PageUpdateManyMutationInput; subtree?: boolean },
+  args: Common & { data?: Prisma.PageUpdateManyMutationInput; subtree?: boolean; notebook?: boolean },
   tx?: EventTx,
 ): Promise<{ archivedDescendants: number }> {
   const page = await prisma.page.findUnique({
@@ -30,9 +30,7 @@ export async function trashPage(
     if (ids.length > 0) {
       await db.page.updateMany({ where: { id: { in: ids }, archivedAt: null }, data });
     }
-    await emit(db, {
-      type: "document.trashed",
-      entityId: args.pageId,
+    const trashed = {
       actor: actorOf(args.actorId),
       data: {
         pageKind: page.kind,
@@ -42,7 +40,9 @@ export async function trashPage(
       },
       request: args.request,
       auditMetadata: { soft: true, ...viaMeta(args.via), ...args.auditMetadata },
-    });
+    };
+    if (args.notebook) await emit(db, { type: "notebook.trashed", entityId: args.pageId, ...trashed });
+    else await emit(db, { type: "document.trashed", entityId: args.pageId, ...trashed });
     return { archivedDescendants: ids.length };
   });
 }
@@ -67,7 +67,7 @@ async function trashedSubtreeIds(rootId: string): Promise<string[]> {
 // Pages trashed with the root share its archivedAt; ones trashed on their own earlier stay in the trash.
 export async function restorePageSubtree(args: Common, tx?: EventTx): Promise<void> {
   const [page, descendants] = await Promise.all([
-    prisma.page.findUnique({ where: { id: args.pageId }, select: { title: true } }),
+    prisma.page.findUnique({ where: { id: args.pageId }, select: { title: true, workspaceType: true } }),
     trashedSubtreeIds(args.pageId),
   ]);
   await withEventsTx(tx, async (db) => {
@@ -83,7 +83,7 @@ export async function restorePageSubtree(args: Common, tx?: EventTx): Promise<vo
       request: args.request,
       auditMetadata: {
         type: "doc",
-        ...(page?.title ? { title: page.title } : {}),
+        ...(page?.title && page.workspaceType !== "Member" ? { title: page.title } : {}),
         ...viaMeta(args.via),
         ...args.auditMetadata,
       },
@@ -91,7 +91,7 @@ export async function restorePageSubtree(args: Common, tx?: EventTx): Promise<vo
   });
 }
 
-export async function purgePage(args: Common, tx?: EventTx): Promise<void> {
+export async function purgePage(args: Common & { personalNote?: boolean }, tx?: EventTx): Promise<void> {
   const page = await prisma.page.findUnique({
     where: { id: args.pageId },
     select: { kind: true, title: true, workspaceType: true, workspaceId: true },
@@ -100,6 +100,16 @@ export async function purgePage(args: Common, tx?: EventTx): Promise<void> {
   await withEventsTx(tx, async (db) => {
     await db.collabDocument.deleteMany({ where: { name: pageDocName(args.pageId) } });
     await db.page.delete({ where: { id: args.pageId } });
+    if (args.personalNote) {
+      await emit(db, {
+        type: "note.purged",
+        entityId: args.pageId,
+        actor: actorOf(args.actorId),
+        data: {},
+        request: args.request,
+      });
+      return;
+    }
     await emit(db, {
       type: "document.purged",
       entityId: args.pageId,
@@ -108,7 +118,7 @@ export async function purgePage(args: Common, tx?: EventTx): Promise<void> {
       request: args.request,
       auditMetadata: {
         type: "doc",
-        ...(page.title ? { title: page.title } : {}),
+        ...(page.title && page.workspaceType !== "Member" ? { title: page.title } : {}),
         ...viaMeta(args.via),
         ...args.auditMetadata,
       },

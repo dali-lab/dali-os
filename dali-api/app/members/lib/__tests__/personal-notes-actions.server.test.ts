@@ -424,7 +424,7 @@ describe("deleteNote", () => {
   it("purges the page as the owner", async () => {
     const request = new Request("http://x/api/notes");
     await deleteNote("n1", OWNER, request);
-    expect(purgePage).toHaveBeenCalledWith({ pageId: "n1", actorId: OWNER, request });
+    expect(purgePage).toHaveBeenCalledWith({ pageId: "n1", actorId: OWNER, request, personalNote: true });
   });
 });
 

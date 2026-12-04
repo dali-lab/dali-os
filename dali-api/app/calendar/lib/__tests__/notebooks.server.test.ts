@@ -1091,7 +1091,7 @@ describe("trashNotebook", () => {
       pageId: "nb1",
       actorId: "u1",
       request: undefined,
-      auditMetadata: { notebook: true },
+      notebook: true,
     });
     expect(m.scheduledMeeting.updateMany).not.toHaveBeenCalled();
   });

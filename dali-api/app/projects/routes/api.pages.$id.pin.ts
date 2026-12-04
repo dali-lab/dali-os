@@ -1,7 +1,7 @@
 import type { Route } from "./+types/api.pages.$id.pin";
 import type { AuthSuccess } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
-import { updatePage } from "~/drive/lib/page-update.server";
+import { setPagePinned } from "~/drive/lib/page-pin.server";
 import { requireProjectEditAccess, requireMemberSession } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
 
@@ -62,10 +62,12 @@ export async function action({ request, params }: Route.ActionArgs) {
     return withCors(request, Response.json({ error: "Invalid body" }, { status: 400 }));
   }
 
-  await updatePage({
+  await setPagePinned({
     pageId,
-    data: { pinnedAt: body.pinned ? new Date() : null },
+    pinned: body.pinned,
     actorId: auth.user.sub,
+    workspaceType: page.workspaceType,
+    workspaceId: page.workspaceId,
     request,
   });
   return withCors(request, Response.json({ ok: true }));
