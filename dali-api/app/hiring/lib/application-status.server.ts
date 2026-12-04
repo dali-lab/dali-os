@@ -98,3 +98,22 @@ export async function withdrawApplication(args: {
   }
   return { withdrawn: true };
 }
+
+export async function setApplicationHiringNote(args: {
+  applicationId: string;
+  cycleId: string;
+  note: string | null;
+  actorId: string;
+  request?: Request;
+}): Promise<void> {
+  await withEvents(async (tx) => {
+    await tx.application.update({ where: { id: args.applicationId }, data: { hiringNote: args.note } });
+    await emit(tx, {
+      type: "hiring.application.note.updated",
+      entityId: args.applicationId,
+      actor: memberActor(args.actorId),
+      data: { cycleId: args.cycleId },
+      request: args.request,
+    });
+  });
+}

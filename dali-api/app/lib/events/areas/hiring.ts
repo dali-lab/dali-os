@@ -395,4 +395,12 @@ export const HIRING_EVENTS = {
     visibility: "hiring-core",
     audit: { action: "rubric.version.create" },
   },
+  "hiring.application.note.updated": {
+    label: "Applicant hiring note edited",
+    area: "hiring",
+    entity: "Application",
+    data: cycle,
+    visibility: "hiring-cycle-admin",
+    audit: false,
+  },
 } as const satisfies Record<string, EventDef>;
