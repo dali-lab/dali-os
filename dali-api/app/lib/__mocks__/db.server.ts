@@ -178,6 +178,14 @@ export const prisma = {
   },
   auditLog: {
     create: vi.fn(),
+    createMany: vi.fn(),
+  },
+  event: {
+    create: vi.fn(),
+    createMany: vi.fn(),
+    findMany: vi.fn().mockResolvedValue([]),
+    aggregate: vi.fn().mockResolvedValue({ _max: { position: null } }),
+    deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
   },
   // Confidentiality gate reads the generalized signing tables. Default to a
   // bound + signed state so the ~30 gated hiring loaders keep passing.

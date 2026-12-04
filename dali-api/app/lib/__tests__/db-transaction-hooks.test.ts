@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { onDbOperation } from "~/lib/db-write-hooks";
 import {
   deferHooksInTransactions,
+  runAfterCommit,
   runOrDeferDbOperationHooks,
   withDeferredDbHooks,
 } from "~/lib/db-transaction-hooks.server";
@@ -201,5 +202,60 @@ describe("deferHooksInTransactions", () => {
     expect(client.marker).toBe("m");
     expect(client.user).toBe(base.user);
     expect(client.$queryRaw()).toBe(base);
+  });
+});
+
+describe("runAfterCommit", () => {
+  it("runs immediately outside a transaction", () => {
+    const cb = vi.fn();
+    runAfterCommit(cb);
+    expect(cb).toHaveBeenCalledOnce();
+  });
+
+  it("waits for the transaction to resolve, then runs once", async () => {
+    const cb = vi.fn();
+    const seenInside: number[] = [];
+    await withDeferredDbHooks(async () => {
+      runAfterCommit(cb);
+      runAfterCommit(cb);
+      await tick();
+      seenInside.push(cb.mock.calls.length);
+    });
+    expect(seenInside).toEqual([0]);
+    expect(cb).toHaveBeenCalledOnce();
+  });
+
+  it("never runs when the transaction rejects, while hooks still flush", async () => {
+    const cb = vi.fn();
+    await expect(
+      withDeferredDbHooks(async () => {
+        runOrDeferDbOperationHooks("Task", "update");
+        runAfterCommit(cb);
+        throw new Error("rolled back");
+      }),
+    ).rejects.toThrow("rolled back");
+    expect(cb).not.toHaveBeenCalled();
+    expect(hook).toHaveBeenCalledOnce();
+  });
+
+  it("joins the outermost transaction when nested", async () => {
+    const cb = vi.fn();
+    await withDeferredDbHooks(async () => {
+      await withDeferredDbHooks(async () => runAfterCommit(cb));
+      expect(cb).not.toHaveBeenCalled();
+    });
+    expect(cb).toHaveBeenCalledOnce();
+  });
+
+  it("keeps running the rest when one callback throws", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const second = vi.fn();
+    await withDeferredDbHooks(async () => {
+      runAfterCommit(() => {
+        throw new Error("boom");
+      });
+      runAfterCommit(second);
+    });
+    expect(second).toHaveBeenCalledOnce();
   });
 });
