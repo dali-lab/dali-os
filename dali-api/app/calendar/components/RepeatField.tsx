@@ -236,19 +236,18 @@ export function RepeatField({
           <div className="grid grid-cols-[3rem_minmax(0,1fr)] gap-x-2 gap-y-2">
             <span className={RAIL_LABEL}>Every</span>
             <div className="flex items-center gap-2">
-              <div className="w-14">
-                <TextInput
-                  type="number"
-                  size="sm"
-                  min={1}
-                  max={52}
-                  value={value.interval}
-                  aria-label={`Repeat every N ${plural}`}
-                  onChange={(e) =>
-                    onChange({ ...value, interval: clampInt(e.target.valueAsNumber, 1, 52) })
-                  }
-                />
-              </div>
+              <TextInput
+                type="number"
+                size="sm"
+                min={1}
+                max={52}
+                value={value.interval}
+                aria-label={`Repeat every N ${plural}`}
+                onChange={(e) =>
+                  onChange({ ...value, interval: clampInt(e.target.valueAsNumber, 1, 52) })
+                }
+                className="w-14"
+              />
               <span className={cn(HINT, "leading-8")}>
                 {value.interval === 1 ? singular : plural}
               </span>
@@ -324,25 +323,24 @@ export function RepeatField({
               )}
               {value.end.type === "after" && (
                 <div className="flex items-center gap-2">
-                  <div className="w-14">
-                    <TextInput
-                      type="number"
-                      size="sm"
-                      min={1}
-                      max={MAX_REPEAT_COUNT}
-                      value={value.end.count}
-                      aria-label="Number of occurrences"
-                      onChange={(e) =>
-                        onChange({
-                          ...value,
-                          end: {
-                            type: "after",
-                            count: clampInt(e.target.valueAsNumber, 1, MAX_REPEAT_COUNT),
-                          },
-                        })
-                      }
-                    />
-                  </div>
+                  <TextInput
+                    type="number"
+                    size="sm"
+                    min={1}
+                    max={MAX_REPEAT_COUNT}
+                    value={value.end.count}
+                    aria-label="Number of occurrences"
+                    onChange={(e) =>
+                      onChange({
+                        ...value,
+                        end: {
+                          type: "after",
+                          count: clampInt(e.target.valueAsNumber, 1, MAX_REPEAT_COUNT),
+                        },
+                      })
+                    }
+                    className="w-14"
+                  />
                   <span className={cn(HINT, "leading-8")}>
                     times · max {MAX_REPEAT_COUNT}
                   </span>

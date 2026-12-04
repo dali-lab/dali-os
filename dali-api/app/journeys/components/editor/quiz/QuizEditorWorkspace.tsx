@@ -115,20 +115,18 @@ export function QuizEditorWorkspace({ quiz, onChange }: { quiz: Quiz; onChange: 
               <label className={fieldLabel}>
                 <span>Passing score</span>
                 <span className="flex items-center gap-2">
-                  <span className="w-24">
-                    <TextInput
-                      type="number"
-                      min={0}
-                      max={100}
-                      step={5}
-                      value={quiz.passingScore}
-                      onChange={(e) => {
-                        const value = Math.min(100, Math.max(0, Math.round(Number(e.target.value) || 0)));
-                        onChange((q) => ({ ...q, passingScore: value }));
-                      }}
-                      className="tabular-nums"
-                    />
-                  </span>
+                  <TextInput
+                    type="number"
+                    min={0}
+                    max={100}
+                    step={5}
+                    value={quiz.passingScore}
+                    onChange={(e) => {
+                      const value = Math.min(100, Math.max(0, Math.round(Number(e.target.value) || 0)));
+                      onChange((q) => ({ ...q, passingScore: value }));
+                    }}
+                    className="w-24 tabular-nums"
+                  />
                   <span className="text-sm text-os-grey">% of questions correct</span>
                 </span>
                 <span className="text-xs text-os-muted">

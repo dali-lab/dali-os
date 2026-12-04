@@ -370,19 +370,17 @@ function TemplateDetail({
         >
           <ChevronLeft className="w-5 h-5" aria-hidden />
         </button>
-        <div className="min-w-0 flex-1 border-b border-transparent focus-within:border-os-accent">
-          <TextInput
-            variant="bare"
-            value={name}
-            onChange={(e) => {
-              setName(e.target.value);
-              onRename(e.target.value);
-            }}
-            aria-label="Template name"
-            placeholder="Template name"
-            className="font-heading text-base font-semibold"
-          />
-        </div>
+        <TextInput
+          variant="bare"
+          value={name}
+          onChange={(e) => {
+            setName(e.target.value);
+            onRename(e.target.value);
+          }}
+          aria-label="Template name"
+          placeholder="Template name"
+          className="min-w-0 flex-1 rounded-none border-b border-transparent font-heading text-base font-semibold text-foreground focus:border-os-accent"
+        />
         <span className="text-xs text-muted-foreground whitespace-nowrap">
           {status === "saving"
             ? "Saving…"

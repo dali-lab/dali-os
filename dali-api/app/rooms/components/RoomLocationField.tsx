@@ -60,6 +60,7 @@ export function RoomLocationField({
   recurrenceRule,
   excludeMeetingId,
   placeholder,
+  variant,
 }: {
   enabled: boolean;
   id: string;
@@ -76,6 +77,7 @@ export function RoomLocationField({
   /** The meeting being edited, so its own hold doesn't read as a conflict. */
   excludeMeetingId?: string;
   placeholder?: string;
+  variant?: "field" | "quiet";
 }) {
   const panelClass = usePanelClass();
   const [rooms, setRooms] = useState<Room[]>([]);
@@ -168,6 +170,7 @@ export function RoomLocationField({
         id={id}
         name={name}
         placeholder={placeholder}
+        variant={variant}
         value={value}
         autoComplete="off"
         role={enabled ? "combobox" : undefined}

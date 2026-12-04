@@ -134,18 +134,16 @@ export function TaskDialog({
           save();
         }}
       >
-        <div className="mb-5 border-b border-os-container pb-3">
-          <TextInput
-            variant="bare"
-            aria-label="Title"
-            placeholder="Task"
-            value={draft.title}
-            maxLength={200}
-            autoFocus
-            onChange={(e) => patch({ title: e.target.value })}
-            className="text-[26px] font-medium leading-8"
-          />
-        </div>
+        <TextInput
+          variant="bare"
+          aria-label="Title"
+          placeholder="Task"
+          value={draft.title}
+          maxLength={200}
+          autoFocus
+          onChange={(e) => patch({ title: e.target.value })}
+          className="mb-5 rounded-none border-b border-os-container pb-3 text-[26px] font-medium leading-8"
+        />
         <div className="flex flex-col gap-4">
           <Row icon={<AlignLeft className="h-5 w-5" aria-hidden />} label="Description">
             <TextArea

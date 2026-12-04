@@ -78,7 +78,7 @@ export function QuizQuestionCard({
               placeholder={open ? "Write your response" : "Type your answer"}
               onChange={(e) => onChange(e.target.value)}
               invalid={locked && !graded}
-              className="leading-6"
+              className={cn("leading-6", locked && graded && "border-os-green")}
             />
           </div>
         )}

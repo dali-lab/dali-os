@@ -373,7 +373,7 @@ function NotesFields({ application: a }: { application: ReviewApplication }) {
               setInternalNote(e.target.value);
             }}
             placeholder="Engagement/competency signal for future hiring…"
-            className="mt-2"
+            className="mt-2 border-os-amber/40 bg-os-amber/10"
           />
         </label>
       </div>

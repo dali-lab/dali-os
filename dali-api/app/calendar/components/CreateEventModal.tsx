@@ -791,11 +791,13 @@ export function CreateEventModal({
                   startIso={startIso}
                   endIso={endIso}
                   recurrenceRule={repeatSpecToRRule(repeat, repeatAnchorLocal)}
+                  variant="quiet"
                 />
               </FieldRow>
 
               <FieldRow icon={AlignLeft}>
                 <TextArea
+                  variant="quiet"
                   id="cem-description"
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
