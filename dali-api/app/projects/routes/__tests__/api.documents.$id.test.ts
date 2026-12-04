@@ -6,8 +6,14 @@ vi.mock("~/lib/db.server", () => ({
     projectFile: { count: vi.fn() },
     signingDocument: { count: vi.fn() },
     rubric: { count: vi.fn() },
+    $transaction: vi.fn(),
   },
 }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
+
 vi.mock("~/lib/auth", () => ({
   requireMemberSession: vi.fn(),
   requireProjectEditAccess: vi.fn(),
@@ -78,6 +84,7 @@ function notePage(over: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  m.$transaction.mockImplementation((fn: (tx: unknown) => unknown) => fn(m));
   vi.mocked(requireMemberSession).mockResolvedValue({
     ok: true,
     auth: { user: { sub: "u1" } },

@@ -1,6 +1,7 @@
 import type { Route } from "./+types/api.pages.$id.template";
 import { z } from "zod";
 import { prisma } from "~/lib/db.server";
+import { setDefaultMeetingNoteTemplate, updatePage } from "~/drive/lib/page-update.server";
 import { requireAuth } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { parseJson } from "~/lib/validate";
@@ -76,7 +77,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     if (!access.canEdit) {
       return withCors(request, Response.json({ error: "Permission denied" }, { status: 403 }));
     }
-    await prisma.page.update({ where: { id: params.id }, data: { isTemplate: body.isTemplate } });
+    await updatePage({ pageId: params.id, data: { isTemplate: body.isTemplate }, actorId: auth.user.sub, request });
     return withCors(request, Response.json({ ok: true }));
   }
 
@@ -118,16 +119,9 @@ export async function action({ request, params }: Route.ActionArgs) {
     return withCors(request, Response.json({ error: "Permission denied" }, { status: 403 }));
   }
   if (body.active) {
-    await prisma.page.updateMany({
-      where: { defaultMeetingNoteFor: body.meetingType, id: { not: page.id } },
-      data: { defaultMeetingNoteFor: null },
-    });
-    await prisma.page.update({
-      where: { id: page.id },
-      data: { defaultMeetingNoteFor: body.meetingType },
-    });
+    await setDefaultMeetingNoteTemplate({ pageId: page.id, meetingType: body.meetingType, actorId: auth.user.sub, request });
   } else {
-    await prisma.page.update({ where: { id: page.id }, data: { defaultMeetingNoteFor: null } });
+    await updatePage({ pageId: page.id, data: { defaultMeetingNoteFor: null }, actorId: auth.user.sub, request });
   }
   return withCors(request, Response.json({ ok: true }));
 }

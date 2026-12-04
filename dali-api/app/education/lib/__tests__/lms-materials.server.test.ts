@@ -3,12 +3,18 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
   ...(await orig<typeof import("~/lib/events/emit.server")>()),
   emit: vi.fn().mockResolvedValue(undefined),
 }));
+import { moveFile, updateFile } from "~/drive/lib/file-lifecycle.server";
+import { emit } from "~/lib/events/emit.server";
 import { prisma as __txDb } from "~/lib/db.server";
 import { beforeEach as __txBefore } from "vitest";
 
 vi.mock("~/lib/db.server");
 vi.mock("~/drive/lib/page-trash.server", () => ({ trashPage: vi.fn().mockResolvedValue({ archivedDescendants: 0 }) }));
-vi.mock("~/drive/lib/file-lifecycle.server", () => ({ trashFile: vi.fn().mockResolvedValue(undefined) }));
+vi.mock("~/drive/lib/file-lifecycle.server", () => ({
+  trashFile: vi.fn().mockResolvedValue(undefined),
+  moveFile: vi.fn().mockResolvedValue(undefined),
+  updateFile: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/photo", () => ({ resolvePhotoUrl: vi.fn(async (u: string | null) => (u ? `resolved:${u}` : null)) }));
 vi.mock("~/collab/export", () => ({
   collabDocToHtml: vi.fn(async (room: string) => `<p>${room}</p>`),
@@ -268,6 +274,15 @@ describe("moveMaterialPage", () => {
       .mockResolvedValueOnce({ ...inOffering(), kind: "Folder" });
     expect(await moveMaterialPage(args)).toEqual({ ok: true });
     expect(db.page.update).toHaveBeenLastCalledWith({ where: { id: "p" }, data: { parentPageId: "f" } });
+    expect(emit).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        type: "document.moved",
+        entityId: "p",
+        actor: { kind: "member", userId: "u" },
+        data: expect.objectContaining({ toParentPageId: "f", fromWorkspaceType: "EducationOffering", toWorkspaceType: "EducationOffering" }),
+      }),
+    );
 
     db.page.findUnique.mockResolvedValueOnce({ ...inOffering(), kind: "FreeForm" });
     await moveMaterialPage({ ...args, parentPageId: null });
@@ -289,16 +304,16 @@ describe("moveMaterialFile", () => {
     expect(await moveMaterialFile(args)).toEqual({ error: "Folder not found", status: 404 });
     db.page.findUnique.mockResolvedValueOnce({ ...inOffering(), kind: "FreeForm" });
     expect(await moveMaterialFile(args)).toEqual({ error: "Files only nest in folders", status: 400 });
-    expect(db.projectFile.update).not.toHaveBeenCalled();
+    expect(moveFile).not.toHaveBeenCalled();
   });
 
   it("files into the folder, or back to the root with null", async () => {
     db.projectFile.findUnique.mockResolvedValue(inOffering());
     db.page.findUnique.mockResolvedValue({ ...inOffering(), kind: "Folder" });
     expect(await moveMaterialFile(args)).toEqual({ ok: true });
-    expect(db.projectFile.update).toHaveBeenLastCalledWith({ where: { id: "f" }, data: { folderPageId: "fo" } });
+    expect(moveFile).toHaveBeenLastCalledWith({ fileId: "f", folderPageId: "fo", actorId: "u" });
     await moveMaterialFile({ ...args, folderId: null });
-    expect(db.projectFile.update).toHaveBeenLastCalledWith({ where: { id: "f" }, data: { folderPageId: null } });
+    expect(moveFile).toHaveBeenLastCalledWith({ fileId: "f", folderPageId: null, actorId: "u" });
   });
 });
 
@@ -316,7 +331,7 @@ describe("renameMaterialPage / renameMaterialFile", () => {
     expect(await renameMaterialPage({ offeringId: "off-1", pageId: "p", title: "x", actorId: "u" })).toEqual({ error: "Page not found", status: 404 });
     expect(await renameMaterialFile({ offeringId: "off-1", fileId: "f", title: "x", actorId: "u" })).toEqual({ error: "File not found", status: 404 });
     expect(db.page.update).not.toHaveBeenCalled();
-    expect(db.projectFile.update).not.toHaveBeenCalled();
+    expect(updateFile).not.toHaveBeenCalled();
   });
 
   it("writes the trimmed title, stamping the page editor", async () => {
@@ -325,7 +340,7 @@ describe("renameMaterialPage / renameMaterialFile", () => {
     await renameMaterialPage({ offeringId: "off-1", pageId: "p", title: "  New  ", actorId: "u9" });
     expect(db.page.update).toHaveBeenCalledWith({ where: { id: "p" }, data: { title: "New", lastEditedById: "u9" } });
     await renameMaterialFile({ offeringId: "off-1", fileId: "f", title: " Doc ", actorId: "u9" });
-    expect(db.projectFile.update).toHaveBeenCalledWith({ where: { id: "f" }, data: { title: "Doc" } });
+    expect(updateFile).toHaveBeenCalledWith({ fileId: "f", data: { title: "Doc" }, actorId: "u9" });
   });
 });
 

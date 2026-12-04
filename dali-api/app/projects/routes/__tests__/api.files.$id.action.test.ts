@@ -16,14 +16,14 @@ vi.mock("~/lib/s3.server", () => ({
   getDownloadUrl: vi.fn(async (key: string, o?: { fileName?: string }) => `url:${key}:${o?.fileName ?? ""}`),
 }));
 vi.mock("~/lib/collabAuth.server", () => ({ hydrateAuthors: vi.fn() }));
-vi.mock("~/drive/lib/file-lifecycle.server", () => ({ addFileVersion: vi.fn(), trashFile: vi.fn() }));
+vi.mock("~/drive/lib/file-lifecycle.server", () => ({ addFileVersion: vi.fn(), trashFile: vi.fn(), updateFile: vi.fn() }));
 vi.mock("../../lib/file-notifications.server", () => ({ notifyFileNewVersion: vi.fn() }));
 
 import { requireAuth, requireMemberSession, isNonMember, redirectPartnerToPortal } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
 import { canViewFile, canEditFile } from "~/lib/fileAccess.server";
 import { hydrateAuthors } from "~/lib/collabAuth.server";
-import { addFileVersion, trashFile } from "~/drive/lib/file-lifecycle.server";
+import { addFileVersion, trashFile, updateFile } from "~/drive/lib/file-lifecycle.server";
 import { notifyFileNewVersion } from "../../lib/file-notifications.server";
 import { loader, action } from "~/projects/routes/api.files.$id";
 
@@ -133,7 +133,7 @@ describe("files action — rename", () => {
   it("writes the trimmed title", async () => {
     const res = await call("POST", { intent: "rename", title: "  New name " });
     expect(res.status).toBe(200);
-    expect(db.projectFile.update).toHaveBeenCalledWith({ where: { id: "f1" }, data: { title: "New name" } });
+    expect(updateFile).toHaveBeenCalledWith(expect.objectContaining({ fileId: "f1", data: { title: "New name" } }));
   });
 });
 

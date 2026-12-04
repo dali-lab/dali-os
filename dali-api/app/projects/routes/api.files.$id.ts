@@ -5,7 +5,7 @@ import { requireAuth, requireMemberSession, isNonMember, redirectPartnerToPortal
 import { canViewFile, canEditFile } from "~/lib/fileAccess.server";
 import { UNKNOWN_LABEL } from "~/lib/display";
 import { withCors, handlePreflight } from "~/lib/cors";
-import { addFileVersion, trashFile } from "~/drive/lib/file-lifecycle.server";
+import { addFileVersion, trashFile, updateFile } from "~/drive/lib/file-lifecycle.server";
 import { getDownloadUrl } from "~/lib/s3.server";
 import { downloadFileName } from "~/lib/file-download-name";
 import { hydrateAuthors } from "~/lib/collabAuth.server";
@@ -149,10 +149,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   const body = parsed.data;
 
   if (body.intent === "rename") {
-    await prisma.projectFile.update({
-      where: { id: file.id },
-      data: { title: body.title },
-    });
+    await updateFile({ fileId: file.id, actorId: auth.user.sub, request, data: { title: body.title } });
     return withCors(request, Response.json({ ok: true }));
   }
 

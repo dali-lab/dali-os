@@ -2,8 +2,8 @@ import { prisma } from "~/lib/db.server";
 import { isCore, isProjectMember } from "~/lib/roles";
 import { CLEARED_FOLDER_TYPE } from "~/drive/lib/drive-roots";
 import { trashPage } from "~/drive/lib/page-trash.server";
-import { logAuditEvent, type AuditAction } from "~/lib/audit";
-import { trashFile } from "~/drive/lib/file-lifecycle.server";
+import { setPageVisibility } from "~/drive/lib/page-update.server";
+import { trashFile, updateFile } from "~/drive/lib/file-lifecycle.server";
 import {
   keysetPage,
   keysetWindow,
@@ -226,29 +226,24 @@ export async function runSetDocumentSharing(
     throw new CurationInvalidError("Nothing to change");
   }
 
-  const data: Record<string, unknown> = {};
-  if (input.partnerVisible !== undefined) data.partnerVisible = input.partnerVisible;
-  if (input.publicVisible !== undefined) data.publicVisible = input.publicVisible;
-
-  const updated = await prisma.page.update({
-    where: { id: input.pageId },
-    data,
-    select: { partnerVisible: true, publicVisible: true },
-  });
-
-  const audits: [boolean | undefined, AuditAction, string][] = [
-    [input.partnerVisible, "page.partner-visibility", "partnerVisible"],
-    [input.publicVisible, "page.public-visibility", "publicVisible"],
-  ];
-  for (const [value, action, field] of audits) {
+  const changes = [
+    ["partnerVisible", input.partnerVisible],
+    ["publicVisible", input.publicVisible],
+  ] as const;
+  for (const [field, value] of changes) {
     if (value === undefined) continue;
-    await logAuditEvent({
-      action,
-      userId: callerId,
-      targetId: input.pageId,
-      metadata: { projectId: page.workspaceId, [field]: value, via: "mcp" },
+    await setPageVisibility({
+      pageId: input.pageId,
+      field,
+      value,
+      actorId: callerId,
+      auditMetadata: { projectId: page.workspaceId, via: "mcp" },
     });
   }
+  const updated = await prisma.page.findUniqueOrThrow({
+    where: { id: input.pageId },
+    select: { partnerVisible: true, publicVisible: true },
+  });
 
   return {
     ok: true,
@@ -289,15 +284,12 @@ export async function runSetFileSharing(
   if (!file.projectId) throw new CurationInvalidError("Lab files don't have partner visibility");
   await requireProjectEdit(callerId, file.projectId);
 
-  await prisma.projectFile.update({
-    where: { id: input.fileId },
+  await updateFile({
+    fileId: input.fileId,
+    actorId: callerId,
     data: { partnerVisible: input.partnerVisible },
-  });
-  await logAuditEvent({
-    action: "projectFile.partner-visibility",
-    userId: callerId,
-    targetId: input.fileId,
-    metadata: { projectId: file.projectId, partnerVisible: input.partnerVisible, via: "mcp" },
+    via: "mcp",
+    auditMetadata: { projectId: file.projectId },
   });
   return { ok: true, partnerVisible: input.partnerVisible };
 }

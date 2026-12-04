@@ -1,4 +1,6 @@
 import { redirect } from "react-router";
+import { updateFile } from "~/drive/lib/file-lifecycle.server";
+import { updatePage } from "~/drive/lib/page-update.server";
 import { requireAuth } from "~/lib/auth";
 import { isCore } from "~/lib/roles";
 import { runOfferingAction } from "~/education/lib/offerings.server";
@@ -144,7 +146,7 @@ const createPageHandler: ManageContentHandler = async ({ formData, offeringId, u
   return "error" in result ? fail(result) : { ok: true };
 };
 
-const setMaterialSessionHandler: ManageContentHandler = async ({ formData, offeringId }) => {
+const setMaterialSessionHandler: ManageContentHandler = async ({ formData, offeringId, userId }) => {
   const pageId = String(formData.get("pageId") ?? "");
   const sessionId = String(formData.get("sessionId") ?? "") || null;
   // Guard: page must belong to this offering's workspace.
@@ -159,11 +161,11 @@ const setMaterialSessionHandler: ManageContentHandler = async ({ formData, offer
   ) {
     return Response.json({ error: "Page not found" }, { status: 404 });
   }
-  await prisma.page.update({ where: { id: pageId }, data: { sessionId } });
+  await updatePage({ pageId, data: { sessionId }, actorId: userId });
   return { ok: true };
 };
 
-const setFileSessionHandler: ManageContentHandler = async ({ formData, offeringId }) => {
+const setFileSessionHandler: ManageContentHandler = async ({ formData, offeringId, userId }) => {
   const fileId = String(formData.get("fileId") ?? "");
   const sessionId = String(formData.get("sessionId") ?? "") || null;
   // Guard: file must belong to this offering's workspace.
@@ -178,7 +180,7 @@ const setFileSessionHandler: ManageContentHandler = async ({ formData, offeringI
   ) {
     return Response.json({ error: "File not found" }, { status: 404 });
   }
-  await prisma.projectFile.update({ where: { id: fileId }, data: { sessionId } });
+  await updateFile({ fileId, data: { sessionId }, actorId: userId });
   return { ok: true };
 };
 

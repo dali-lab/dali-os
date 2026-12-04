@@ -5,6 +5,9 @@
 // sharing is read-only, so nobody but the owner ever mutates one of these.
 
 import { prisma } from "~/lib/db.server";
+import { setPageVisibility, updatePage } from "~/drive/lib/page-update.server";
+import { createPage } from "~/drive/lib/page-create.server";
+import { memberActor } from "~/lib/events/emit.server";
 import { logAuditEvent } from "~/lib/audit";
 import { ensureLiveDeck } from "~/lib/live-deck.server";
 import {
@@ -22,7 +25,7 @@ import {
 import { assertUniqueName } from "~/drive/lib/page-names.server";
 import { purgePage, trashPage } from "~/drive/lib/page-trash.server";
 import { pageDepth, MAX_PAGE_DEPTH, isAncestorOf } from "~/lib/pages.server";
-import type { SharePrincipalType } from "~/generated/prisma/client";
+import type { Prisma, SharePrincipalType } from "~/generated/prisma/client";
 
 // Validate that `parentPageId` is a Folder the owner controls, deep enough to
 // still accept a child. Shared by createNote and the move path in updateNote.
@@ -70,7 +73,7 @@ export async function createNote(
     select: { position: true },
   });
 
-  const page = await prisma.page.create({
+  const page = await createPage({
     data: {
       workspaceType: "Member",
       workspaceId: ownerId,
@@ -80,7 +83,7 @@ export async function createNote(
       position: last ? last.position + 1 : 0,
       createdById: ownerId,
     },
-    select: { id: true },
+    actor: memberActor(ownerId),
   });
   if (kind === "Slides") await ensureLiveDeck(page.id, ownerId);
   return page;
@@ -92,7 +95,7 @@ export async function updateNote(
   input: { title?: string; iconEmoji?: string | null; parentPageId?: string | null },
 ): Promise<void> {
   await requireNoteOwner(pageId, ownerId);
-  const data: Record<string, unknown> = {};
+  const data: Prisma.PageUncheckedUpdateInput = {};
   if (input.title !== undefined) {
     const title = input.title.trim();
     if (!title) throw new NoteForbiddenError("A note needs a title");
@@ -129,7 +132,7 @@ export async function updateNote(
     });
   }
   data.lastEditedById = ownerId;
-  await prisma.page.update({ where: { id: pageId }, data });
+  await updatePage({ pageId, data, actorId: ownerId });
 }
 
 /**
@@ -143,16 +146,7 @@ export async function setNoteVisibility(
   isPublic: boolean,
 ): Promise<void> {
   await requireNoteOwner(pageId, ownerId);
-  await prisma.page.update({
-    where: { id: pageId },
-    data: { profileVisible: isPublic },
-  });
-  await logAuditEvent({
-    action: "note.visibility",
-    userId: ownerId,
-    targetId: pageId,
-    metadata: { profileVisible: isPublic },
-  });
+  await setPageVisibility({ pageId, field: "profileVisible", value: isPublic, actorId: ownerId });
 }
 
 export async function addNoteShare(

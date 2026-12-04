@@ -1,6 +1,7 @@
 import type { Route } from "./+types/api.documents.$id";
 import type { AuthSuccess } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
+import { updatePage } from "~/drive/lib/page-update.server";
 import { requireProjectEditAccess, requireMemberSession } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { errorResponse } from "~/lib/http-error.server";
@@ -156,6 +157,6 @@ export async function action({ request, params }: Route.ActionArgs) {
     data.coverImageUrl = cover || null;
   }
 
-  await prisma.page.update({ where: { id: pageId }, data });
+  await updatePage({ pageId, data, actorId: auth.user.sub, request });
   return withCors(request, Response.json({ ok: true }));
 }

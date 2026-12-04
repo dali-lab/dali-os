@@ -14,7 +14,7 @@
 // "Project") are the scope — lab-drive / My-Drive files are out of scope here.
 
 import { prisma } from "~/lib/db.server";
-import { addFileVersion } from "~/drive/lib/file-lifecycle.server";
+import { addFileVersion, updateFile } from "~/drive/lib/file-lifecycle.server";
 import { notifyFileNewVersion } from "~/projects/lib/file-notifications.server";
 import { McpNotFoundError, McpForbiddenError, McpInvalidError, requireForAction } from "./errors";
 import { canEditProject } from "../access";
@@ -120,10 +120,7 @@ export async function runManageProjectFile(callerId: string, input: Input) {
   if (input.action === "rename") {
     const title = input.title!.trim();
     if (!title) throw new McpInvalidError("title is required");
-    await prisma.projectFile.update({
-      where: { id: file.id },
-      data: { title },
-    });
+    await updateFile({ fileId: file.id, actorId: callerId, data: { title }, via: "mcp" });
     return { ok: true, fileId: file.id };
   }
 
