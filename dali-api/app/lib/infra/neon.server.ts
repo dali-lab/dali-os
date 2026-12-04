@@ -273,7 +273,9 @@ export async function getOrganizationPlan(orgId: string): Promise<string | null>
 
 // ── Writes ───────────────────────────────────────────────────────────────────
 
-export type NeonOp = { id?: string; status?: string };
+export type NeonOp = { id?: string; status?: string; action?: string; error?: string };
+
+export class NeonOperationError extends Error {}
 
 async function neonWrite(
   path: string,
@@ -289,10 +291,9 @@ async function neonWrite(
 }
 
 const TERMINAL = new Set(["finished", "skipped", "failed", "error", "cancelled"]);
+const FAILED = new Set(["failed", "error"]);
 
-// Poll operations to a terminal state. Bounded — dashboard actions shouldn't
-// hang; if ops don't settle in time we return and let the next sweep reflect
-// reality.
+// Bounded so actions don't hang; ops still running at the deadline are left to the next sweep.
 export async function pollOperations(
   projectId: string,
   ops: NeonOp[],
@@ -306,7 +307,13 @@ export async function pollOperations(
       const res = (await neonFetch(
         `/projects/${encodeURIComponent(projectId)}/operations/${encodeURIComponent(id)}`,
       ).catch(() => null)) as { operation?: NeonOp } | null;
-      const status = res?.operation?.status;
+      const op = res?.operation;
+      const status = op?.status;
+      if (status && FAILED.has(status)) {
+        throw new NeonOperationError(
+          `Neon couldn't finish ${op?.action ?? "the change"}${op?.error ? `: ${op.error}` : ""}`,
+        );
+      }
       if (status && TERMINAL.has(status)) pending.delete(id);
     }
   }
