@@ -215,17 +215,11 @@ describe("listInfraProjects", () => {
     expect(prismaMock.project.findMany.mock.calls[0][0].where).toHaveProperty("OR");
   });
 
-  it("lists every project when asked for all", async () => {
+  it("lists every active standard project when asked for all, and keeps configured ones", async () => {
     prismaMock.project.findMany.mockResolvedValue([]);
     await listInfraProjects({ all: true });
-    expect(prismaMock.project.findMany.mock.calls[0][0].where).toBeUndefined();
-  });
-
-  it("scopes all to the term but keeps configured projects", async () => {
-    prismaMock.project.findMany.mockResolvedValue([]);
-    await listInfraProjects({ all: true, termId: "t26f" });
     const where = prismaMock.project.findMany.mock.calls[0][0].where;
-    expect(where.OR[0]).toEqual({ projectTerms: { some: { termId: "t26f" } } });
+    expect(where.OR[0]).toEqual({ kind: "Standard", status: { not: "Archived" } });
     expect(where.OR[1]).toHaveProperty("OR");
   });
 

@@ -698,6 +698,14 @@ export const NOTIFICATION_COPY = {
     subject: "{{itemTitle}} requested a meeting",
     body: "Requested for {{when}}.",
   },
+  "infra.quota_threshold": {
+    eventType: "infra.quota_threshold",
+    label: "Database near its limit",
+    description: "Sent to Core when a project database reaches 75% and again at 90% of a monthly limit.",
+    variables: ["itemTitle", "itemDetail"],
+    subject: "{{itemTitle}}",
+    body: "{{itemDetail}}",
+  },
   "partner.stale": {
     eventType: "partner.stale",
     label: "Partner card gone quiet",

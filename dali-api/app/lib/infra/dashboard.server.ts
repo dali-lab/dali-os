@@ -10,12 +10,7 @@ import {
   listInfraProjects,
   type InfraProjectInfo,
 } from "./project-infra.server";
-import {
-  isFlyAppProtected,
-  isNeonProjectProtected,
-  protectedFlyApps,
-  protectedNeonProjectIds,
-} from "./guard.server";
+import { protectedFlyApps, protectedNeonProjectIds } from "./guard.server";
 import {
   branchUsage,
   flyAppOptions,
@@ -41,6 +36,7 @@ import {
   type ScopedSample,
   type UsageSeries,
 } from "./infra-scope";
+import { CONSOLE_SNAPSHOT } from "./console-model";
 import { flyCostSummary, type FlyCostSummary } from "./fly-cost";
 import type {
   FlyErrorPayload,
@@ -109,26 +105,6 @@ export type ProjectFleet = {
   flyError: FlyErrorPayload | null;
   neonAccess: NeonAccessPayload | null;
 };
-
-export type CleanupCandidate = {
-  projectId: string;
-  projectName: string;
-  provider: "fly" | "neon";
-  kind: string; // "fly-app" | "neon-branch" | "neon-endpoint"
-  resourceId: string;
-  name: string;
-  detail: string;
-  ageDays: number | null;
-  idleDays: number | null;
-  protected: boolean;
-};
-
-function daysSince(iso: string | null | undefined, now: number): number | null {
-  if (!iso) return null;
-  const t = Date.parse(iso);
-  if (Number.isNaN(t)) return null;
-  return Math.max(0, Math.floor((now - t) / (24 * 60 * 60 * 1000)));
-}
 
 type Snapshot = { projectId: string; provider: string; payload: unknown; fetchedAt: Date };
 type Sample = ScopedSample & { projectId: string };
@@ -307,8 +283,10 @@ export function buildUnlinkedFleet(
   return out;
 }
 
-export async function loadFleet(opts: { termId?: string | null; all?: boolean } = {}): Promise<{
+export async function loadFleet(opts: { all?: boolean } = {}): Promise<{
   projects: ProjectFleet[];
+  /** Each project's staffed people this term, keyed by project id. */
+  rosters: Record<string, RosterPerson[]>;
   unlinked: ProjectFleet[];
   /** Vaultwarden groups no project has linked. */
   unlinkedVaultGroups: { id: string; name: string; memberCount: number }[];
@@ -318,21 +296,22 @@ export async function loadFleet(opts: { termId?: string | null; all?: boolean } 
   protectedNeon: string[];
 }> {
   const [registry, configured, snapshots, samples] = await Promise.all([
-    listInfraProjects({ all: opts.all, termId: opts.termId }),
+    listInfraProjects({ all: opts.all }),
     listInfraProjects(),
-    prisma.infraSnapshot.findMany({ orderBy: { fetchedAt: "desc" } }),
+    prisma.infraSnapshot.findMany({ where: { projectId: { not: CONSOLE_SNAPSHOT } }, orderBy: { fetchedAt: "desc" } }),
     prisma.infraUsageSample.findMany({ where: recentSamplesWhere(new Date()), orderBy: { at: "asc" } }),
   ]);
 
   const { latest, lastSweep } = latestByProviderKey(snapshots);
   const orgs = knownOrgsFrom(configured, snapshots);
   const vaultInventory = vaultFrom(snapshots);
-  const rosters = await loadVaultRosters(registry.filter((p) => p.vaultwardenGroupId).map((p) => p.projectId));
+  const rosters = await loadVaultRosters(registry.filter(hasInfraConfig).map((p) => p.projectId));
 
   return {
     projects: registry.map((info) =>
       buildProjectFleet(info, latest, samples, { vaultInventory, roster: rosters.get(info.projectId) }),
     ),
+    rosters: Object.fromEntries(rosters),
     unlinked: buildUnlinkedFleet(configured, latest, orgs),
     unlinkedVaultGroups: unlinkedVaultGroups(vaultInventory, configured),
     knownOrgs: orgs,
@@ -373,74 +352,4 @@ export function unlinkedVaultGroups(
   return (inv?.groups ?? [])
     .filter((g) => !linked.has(g.id))
     .map((g) => ({ id: g.id, name: g.name, memberCount: g.memberIds.length }));
-}
-
-// Cross-project idle/orphan review list. Surfaces everything not on the
-// protected allowlist, annotated with age + idleness, sorted most-idle first.
-export function buildCleanup(projects: ProjectFleet[], now = Date.now()): CleanupCandidate[] {
-  const out: CleanupCandidate[] = [];
-
-  for (const p of projects) {
-    for (const app of p.fly?.apps ?? []) {
-      const machines = app.machines ?? [];
-      const running = machines.filter((m) => m.state === "started").length;
-      if (machines.length > 0 && running === 0) {
-        const oldest = machines
-          .map((m) => daysSince(m.createdAt, now))
-          .filter((d): d is number => d != null)
-          .sort((a, b) => b - a)[0];
-        out.push({
-          projectId: p.projectId,
-          projectName: p.name,
-          provider: "fly",
-          kind: "fly-app",
-          resourceId: app.name,
-          name: app.name,
-          detail: `${machines.length} machine(s), none running`,
-          ageDays: oldest ?? null,
-          idleDays: oldest ?? null,
-          protected: isFlyAppProtected(app.name),
-        });
-      }
-    }
-
-    for (const proj of p.neon?.projects ?? []) {
-      const prot = isNeonProjectProtected(proj.id);
-      for (const b of proj.branches ?? []) {
-        if (b.default) continue;
-        out.push({
-          projectId: p.projectId,
-          projectName: p.name,
-          provider: "neon",
-          kind: "neon-branch",
-          resourceId: `${proj.id}:${b.id}`,
-          name: `${proj.name} / ${b.name}`,
-          detail: "non-default branch",
-          ageDays: daysSince(b.createdAt, now),
-          idleDays: null,
-          protected: prot,
-        });
-      }
-      for (const e of proj.endpoints ?? []) {
-        if (e.currentState !== "idle") continue;
-        out.push({
-          projectId: p.projectId,
-          projectName: p.name,
-          provider: "neon",
-          kind: "neon-endpoint",
-          resourceId: `${proj.id}:${e.id}`,
-          name: `${proj.name} / ${e.id}`,
-          detail: `idle ${e.type} compute`,
-          ageDays: null,
-          idleDays: daysSince(e.lastActive, now),
-          protected: prot,
-        });
-      }
-    }
-  }
-
-  return out.sort((a, b) => {
-    if (a.protected !== b.protected) return a.protected ? 1 : -1;
-    return (b.idleDays ?? b.ageDays ?? 0) - (a.idleDays ?? a.ageDays ?? 0);
-  });
 }

@@ -66,7 +66,6 @@ const ADMIN_BODIES: Record<string, Record<string, unknown>> = {
     neonProjectId: "n1",
     branchId: "b1",
   },
-  reap: { intent: "reap", projectId: "p1", kind: "fly-app", app: "client-app" },
 };
 
 const CORE_BODIES: Record<string, Record<string, unknown>> = {
@@ -440,53 +439,6 @@ describe("infra action per-intent behavior", () => {
     });
   });
 
-  describe("reap", () => {
-    beforeEach(() => m(isAdmin).mockResolvedValue(true));
-
-    it("fly-app destroys the app and requires app", async () => {
-      await call(ADMIN_BODIES.reap);
-      expect(fly.destroyApp).toHaveBeenCalledWith("fly-write-fake", "client-app");
-      const res = await call({ intent: "reap", projectId: "p1", kind: "fly-app" });
-      expect(await res.json()).toEqual({ error: "app required" });
-    });
-
-    it("fly-app refuses a protected app", async () => {
-      const res = await call({ ...ADMIN_BODIES.reap, app: "dali-api-staging" });
-      expect(res.status).toBe(403);
-      expect(fly.destroyApp).not.toHaveBeenCalled();
-    });
-
-    it("neon-branch deletes the branch and requires both ids", async () => {
-      await call({ intent: "reap", projectId: "p1", kind: "neon-branch", neonProjectId: "n1", branchId: "b1" });
-      expect(neon.deleteBranch).toHaveBeenCalledWith("n1", "b1");
-      const res = await call({ intent: "reap", projectId: "p1", kind: "neon-branch", neonProjectId: "n1" });
-      expect(res.status).toBe(400);
-    });
-
-    it("neon-endpoint suspends (never deletes) and requires both ids", async () => {
-      await call({ intent: "reap", projectId: "p1", kind: "neon-endpoint", neonProjectId: "n1", endpointId: "e1" });
-      expect(neon.endpointAction).toHaveBeenCalledWith("n1", "e1", "suspend");
-      const res = await call({ intent: "reap", projectId: "p1", kind: "neon-endpoint", endpointId: "e1" });
-      expect(res.status).toBe(400);
-    });
-
-    it("refuses protected Neon projects and audits reaps with their kind", async () => {
-      process.env.INFRA_PROTECTED_NEON_PROJECTS = "n1";
-      const res = await call({ intent: "reap", projectId: "p1", kind: "neon-branch", neonProjectId: "n1", branchId: "b1" });
-      expect(res.status).toBe(403);
-      expect(neon.deleteBranch).not.toHaveBeenCalled();
-      delete process.env.INFRA_PROTECTED_NEON_PROJECTS;
-      await call({ intent: "reap", projectId: "p1", kind: "neon-branch", neonProjectId: "n1", branchId: "b1" });
-      expect(logAuditEvent).toHaveBeenCalledWith(
-        expect.objectContaining({
-          action: "infra.reap",
-          targetId: "b1",
-          metadata: { projectId: "p1", kind: "neon-branch" },
-        }),
-      );
-    });
-  });
-
   it("returns 502 with plain copy when the provider call fails, without auditing", async () => {
     m(fly.machineAction).mockRejectedValue(Object.assign(new Error("Fly API 401 on /apps/x: {token}"), { name: "FlyApiError", status: 401 }));
     const res = await call(CORE_BODIES["fly.machine"]);
@@ -517,7 +469,6 @@ describe("infra action protected resources", () => {
     { ...CORE_BODIES["fly.machine"], app: "dali-api-prod", kind: "suspend" },
     { ...CORE_BODIES["fly.scale"], app: "dali-api-prod" },
     { ...ADMIN_BODIES["fly.destroy"], app: "dali-api-prod" },
-    { ...ADMIN_BODIES.reap, app: "dali-api-prod" },
   ];
   const PROTECTED_NEON_BODIES = [
     { ...CORE_BODIES["neon.endpoint"], kind: "suspend" },
@@ -527,8 +478,6 @@ describe("infra action protected resources", () => {
     ADMIN_BODIES["neon.quota"],
     ADMIN_BODIES["neon.project.delete"],
     ADMIN_BODIES["neon.branch.delete"],
-    { intent: "reap", projectId: "p1", kind: "neon-endpoint", neonProjectId: "n1", endpointId: "e1" },
-    { intent: "reap", projectId: "p1", kind: "neon-branch", neonProjectId: "n1", branchId: "b1" },
   ];
 
   it.each([false, true])("refuses every mutation on a protected Fly app (admin=%s)", async (admin) => {
@@ -591,7 +540,6 @@ describe("infra action resource membership", () => {
       { ...CORE_BODIES["fly.machine"], app: "stranger" },
       { ...CORE_BODIES["fly.scale"], app: "stranger" },
       { ...ADMIN_BODIES["fly.destroy"], app: "stranger" },
-      { ...ADMIN_BODIES.reap, app: "stranger" },
     ]) {
       const res = await call(body);
       expect(res.status).toBe(403);
@@ -608,7 +556,6 @@ describe("infra action resource membership", () => {
       { ...ADMIN_BODIES["neon.quota"], neonProjectId: "other" },
       { ...ADMIN_BODIES["neon.project.delete"], neonProjectId: "other" },
       { ...ADMIN_BODIES["neon.branch.delete"], neonProjectId: "other" },
-      { intent: "reap", projectId: "p1", kind: "neon-endpoint", neonProjectId: "other", endpointId: "e1" },
     ]) {
       expect((await call(body)).status).toBe(403);
     }

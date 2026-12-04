@@ -322,6 +322,7 @@ export const AUDIT_ACTIONS = [
   "infra.vault.collections",
   "infra.fly.org.link",
   "infra.neon.destroy",
+  "infra.neon.assign",
   "infra.reap",
   "infra.config",
   "infra.setup.start",

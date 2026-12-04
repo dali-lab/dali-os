@@ -34,6 +34,8 @@ import {
 import { monthStart } from "~/lib/infra/neon-cost";
 import { isFeatureSwitchedOn } from "~/lib/feature-flags.server";
 import { getAppEnv } from "~/lib/app-env";
+import { refreshNeedsYouCount } from "~/lib/infra/console.server";
+import { notifyQuotaThresholds } from "~/lib/infra/quota-alerts.server";
 import { syncProjectNeonAccess, type NeonOrgCache } from "~/lib/infra/neon-access.server";
 import { branchScopeId, projectFlyApps, SCOPE } from "~/lib/infra/infra-scope";
 import type { FlyErrorPayload, FlyInventory, NeonAccessPayload, NeonInventory } from "~/lib/infra/types";
@@ -241,7 +243,26 @@ export async function runInfraSnapshot(ctx: JobContext): Promise<JobResult> {
   if (projects.length === 0) return { items: vault, note: "no registered projects" };
   const result = await sweepProjects(projects, ctx);
   const access = await syncNeonAccessBatch(projects, ctx);
-  return { ...result, items: (result.items ?? 0) + vault, note: `${result.note} · neon access ${access}` };
+  const alerts = await afterSweep(ctx);
+  return { ...result, items: (result.items ?? 0) + vault, note: `${result.note} · neon access ${access} · ${alerts}` };
+}
+
+/** Limit alerts and the nav count, from what the sweep just cached. A failure here never fails the sweep. */
+export async function afterSweep(ctx: JobContext): Promise<string> {
+  if (!(await isFeatureSwitchedOn("infra-dashboard"))) return "alerts off";
+  const parts: string[] = [];
+  try {
+    parts.push(`${await notifyQuotaThresholds(ctx.now)} limit alerts`);
+  } catch (err) {
+    logError("infra.quota-alerts", err);
+    parts.push("limit alerts failed");
+  }
+  try {
+    parts.push(`${await refreshNeedsYouCount(ctx.now)} need you`);
+  } catch (err) {
+    logError("infra.needs-you-count", err);
+  }
+  return parts.join(" · ");
 }
 
 /**

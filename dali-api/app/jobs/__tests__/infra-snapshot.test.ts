@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { logError, prismaMock, listCreds, getCreds, neonMock, flyMock, flagOn, syncAccess, appEnv } = vi.hoisted(() => ({
+const { logError, prismaMock, listCreds, getCreds, neonMock, flyMock, flagOn, syncAccess, appEnv, quotaAlerts, needsCount } = vi.hoisted(() => ({
+  quotaAlerts: vi.fn(),
+  needsCount: vi.fn(),
   flagOn: vi.fn(),
   syncAccess: vi.fn(),
   appEnv: vi.fn(),
@@ -33,6 +35,8 @@ vi.mock("~/lib/log.server", () => ({ logError }));
 vi.mock("~/lib/infra/fly.server", () => flyMock);
 vi.mock("~/lib/feature-flags.server", () => ({ isFeatureSwitchedOn: flagOn }));
 vi.mock("~/lib/infra/neon-access.server", () => ({ syncProjectNeonAccess: syncAccess }));
+vi.mock("~/lib/infra/quota-alerts.server", () => ({ notifyQuotaThresholds: quotaAlerts }));
+vi.mock("~/lib/infra/console.server", () => ({ refreshNeedsYouCount: needsCount }));
 vi.mock("~/lib/app-env", async (importOriginal) => ({ ...(await importOriginal<object>()), getAppEnv: appEnv }));
 vi.mock("~/lib/infra/neon.server", () => neonMock);
 const { vwMock } = vi.hoisted(() => ({ vwMock: { getVaultInventory: vi.fn(), vaultwardenConfigured: vi.fn() } }));
@@ -575,5 +579,46 @@ describe("runInfraSnapshot Neon access sync", () => {
       provider: "neon-access",
       payload: { grants: { "np-b": ["ada@example.edu"] } },
     });
+  });
+});
+
+describe("runInfraSnapshot console follow-up", () => {
+  beforeEach(() => {
+    listCreds.mockResolvedValue([creds("a", ["np-a"])]);
+    prismaMock.infraSnapshot.findMany.mockResolvedValue([]);
+    quotaAlerts.mockResolvedValue(2);
+    needsCount.mockResolvedValue(5);
+  });
+
+  it("sends the limit alerts and refreshes the nav count once the sweep is cached", async () => {
+    flagOn.mockResolvedValue(true);
+    const result = await runInfraSnapshot(ctx);
+    expect(quotaAlerts).toHaveBeenCalledWith(ctx.now);
+    expect(needsCount).toHaveBeenCalledWith(ctx.now);
+    expect(result.note).toContain("2 limit alerts · 5 need you");
+  });
+
+  it("does neither while the infrastructure flag is off", async () => {
+    flagOn.mockResolvedValue(false);
+    const result = await runInfraSnapshot(ctx);
+    expect(quotaAlerts).not.toHaveBeenCalled();
+    expect(needsCount).not.toHaveBeenCalled();
+    expect(result.note).toContain("alerts off");
+  });
+
+  it("keeps the sweep and still counts when the alerts fail", async () => {
+    flagOn.mockResolvedValue(true);
+    quotaAlerts.mockRejectedValue(new Error("notify down"));
+    const result = await runInfraSnapshot(ctx);
+    expect(logError).toHaveBeenCalledWith("infra.quota-alerts", expect.any(Error));
+    expect(needsCount).toHaveBeenCalled();
+    expect(result.note).toContain("limit alerts failed");
+  });
+
+  it("keeps the sweep when the count fails", async () => {
+    flagOn.mockResolvedValue(true);
+    needsCount.mockRejectedValue(new Error("db down"));
+    await expect(runInfraSnapshot(ctx)).resolves.toBeTruthy();
+    expect(logError).toHaveBeenCalledWith("infra.needs-you-count", expect.any(Error));
   });
 });

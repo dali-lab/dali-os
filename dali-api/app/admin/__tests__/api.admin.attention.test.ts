@@ -31,9 +31,9 @@ describe("GET /api/admin/attention", () => {
     vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1" } } as never);
     vi.mocked(isCore).mockResolvedValue(true);
     vi.mocked(loadAdminAttention).mockResolvedValue({
-      counts: { messaging: 2, platform: 1 },
+      counts: { messaging: 2, platform: 1, infrastructure: 4 },
       items: [{ key: "x" }] as never,
     });
-    expect(await run()).toEqual({ counts: { messaging: 2, platform: 1 } });
+    expect(await run()).toEqual({ counts: { messaging: 2, platform: 1, infrastructure: 4 } });
   });
 });
