@@ -1,5 +1,6 @@
 import { prisma } from "~/lib/db.server";
 import { withEvents } from "~/lib/events/emit.server";
+import { insertPartnerApplication } from "~/partners/lib/partner-application-create.server";
 import { updatePartnerApplication } from "~/partners/lib/partner-application-update.server";
 import { deletePartnerApplication } from "~/partners/lib/partner-application-delete.server";
 import { startProjectReturn } from "~/partners/lib/partner-returns.server";
@@ -189,17 +190,20 @@ export async function runManagePartnerApplication(
       continuesProjectId = project.id;
     }
 
-    const app = await prisma.partnerApplication.create({
-      data: {
-        title: (input.title as string).trim(),
-        applicantContactId,
-        partnerOrgId,
-        continuesProjectId,
-        stage: "New",
-        source: continuesProjectId ? "Renewal" : "Manual",
-      },
-      select: { id: true },
-    });
+    const app = await withEvents((tx) =>
+      insertPartnerApplication(
+        tx,
+        {
+          title: (input.title as string).trim(),
+          applicantContactId,
+          partnerOrgId,
+          continuesProjectId,
+          stage: "New",
+          source: continuesProjectId ? "Renewal" : "Manual",
+        },
+        { actorUserId: callerId },
+      ),
+    );
     return { id: app.id };
   }
 

@@ -1,6 +1,10 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("~/forms/lib/form-access.server", () => ({ fillAccessByPage: vi.fn() }));
 vi.mock("~/forms/lib/form-usages.server", () => ({
@@ -14,6 +18,7 @@ vi.mock("~/forms/lib/submission-notify.server", () => ({
 
 import { prisma } from "~/lib/db.server";
 import { logAuditEvent } from "~/lib/audit";
+import { emit } from "~/lib/events/emit.server";
 import { fillAccessByPage } from "~/forms/lib/form-access.server";
 import { managingUsage } from "~/forms/lib/form-usages.server";
 import { resolveReferenceOptions } from "~/forms/lib/reference-sources";
@@ -183,8 +188,13 @@ describe("deleteFormResponse", () => {
 
   it("deletes the partner application with its response and audits it", async () => {
     found({ partnerApplication: partnerApp });
+    db.partnerApplication.findUnique.mockResolvedValue({ title: "Pitch", stage: "New" });
     expect(await run()).toEqual({ ok: true });
     expect(db.partnerApplication.delete).toHaveBeenCalledWith({ where: { id: "pa1" } });
+    expect(emit).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ type: "partner.application.deleted", entityId: "pa1", data: { stage: "New" } }),
+    );
     expect(db.formSubmission.delete).toHaveBeenCalledWith({ where: { id: "s1" } });
     expect(audit.mock.calls[0][0].metadata).toMatchObject({ partnerApplicationId: "pa1" });
   });

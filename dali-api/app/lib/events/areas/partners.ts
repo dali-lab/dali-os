@@ -81,4 +81,20 @@ export const PARTNERS_EVENTS = {
     visibility: "partner-application",
     audit: false,
   },
+  "partner.application.submitted": {
+    label: "Partner application submitted",
+    area: "partners",
+    entity: "PartnerApplication",
+    data: z.object({ source: z.string() }),
+    visibility: "partner-application",
+    audit: { action: "partner.application.submitted" },
+  },
+  "partner.application.deleted": {
+    label: "Partner application deleted",
+    area: "partners",
+    entity: "PartnerApplication",
+    data: z.object({ stage: z.string() }),
+    visibility: "partner-staff",
+    audit: { action: "partner.application.delete" },
+  },
 } as const satisfies Record<string, EventDef>;

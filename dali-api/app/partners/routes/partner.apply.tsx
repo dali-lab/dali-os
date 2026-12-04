@@ -2,7 +2,8 @@ import { useMemo, useState } from "react";
 import { Form, redirect, useLoaderData, useNavigation } from "react-router";
 import type { Route } from "./+types/partner.apply";
 import { prisma } from "~/lib/db.server";
-import { logAuditEvent } from "~/lib/audit";
+import { withEvents } from "~/lib/events/emit.server";
+import { insertPartnerApplication } from "~/partners/lib/partner-application-create.server";
 import { requirePartnerAccount } from "~/partners/lib/partner-auth.server";
 import { loadApplicationForm } from "~/partners/lib/application-form.server";
 import { validateAnswers } from "~/forms/lib/public-form";
@@ -102,7 +103,7 @@ export async function action({ request }: Route.ActionArgs) {
 
   const title = deriveApplicationTitle(applicationForm.questions, formAnswers);
 
-  const application = await prisma.$transaction(async (tx) => {
+  const application = await withEvents(async (tx) => {
     const submission = await tx.formSubmission.create({
       data: {
         formId: applicationForm.formId,
@@ -112,8 +113,9 @@ export async function action({ request }: Route.ActionArgs) {
       },
       select: { id: true },
     });
-    const app = await tx.partnerApplication.create({
-      data: {
+    const app = await insertPartnerApplication(
+      tx,
+      {
         applicantContactId: ctx.contact.id,
         partnerOrgId: null,
         stage: "New",
@@ -121,8 +123,8 @@ export async function action({ request }: Route.ActionArgs) {
         title,
         formSubmissionId: submission.id,
       },
-      select: { id: true },
-    });
+      { actorUserId: auth.user.sub, request },
+    );
     // actorUserId null = partner-originated (the applicant, not a Core member).
     await logPartnerActivity(tx, {
       applicationId: app.id,
@@ -133,13 +135,6 @@ export async function action({ request }: Route.ActionArgs) {
     return app;
   });
 
-  await logAuditEvent({
-    action: "partner.application.submitted",
-    userId: auth.user.sub,
-    targetId: application.id,
-    metadata: { contactId: ctx.contact.id },
-    request,
-  });
   await notifyFormSubmission({
     formId: applicationForm.formId,
     submitterUserId: auth.user.sub,
