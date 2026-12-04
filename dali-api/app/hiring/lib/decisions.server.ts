@@ -187,7 +187,7 @@ export async function enqueueApplicantMail(args: {
     const to = user.dartmouthEmail ?? (user.netId ? `${user.netId}@dartmouth.edu` : null);
     if (!to) return { id: null, sent: false };
     const { subject, html, text } = renderSlotMail(args.slot, args.binding, {
-      firstName: user.firstName,
+      firstName: user.firstName ?? "",
       domain: args.domainName,
       ...args.dateVars,
       ...(args.accepted ? acceptanceEmailVars(args.provision, user.daliEmail ?? null) : {}),

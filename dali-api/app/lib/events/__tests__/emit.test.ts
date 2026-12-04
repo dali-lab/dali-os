@@ -91,7 +91,7 @@ describe("emit", () => {
   });
 
   it("rejects an unknown type", async () => {
-    await expect(emit(asTx(tx), { ...base, type: "nope" as never })).rejects.toThrow('Unknown event type "nope"');
+    await expect(emit(asTx(tx), { ...base, type: "nope" } as never)).rejects.toThrow('Unknown event type "nope"');
   });
 
   it("refuses the global client", async () => {

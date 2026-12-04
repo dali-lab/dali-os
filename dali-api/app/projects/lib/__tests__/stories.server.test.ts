@@ -78,7 +78,7 @@ describe("updateStory", () => {
       changed: true,
     });
     expect(db.userStory.update).toHaveBeenCalledWith({ where: { id: "s1" }, data: { title: "T", notes: null } });
-    expect(emit.mock.calls[0]![1]).toMatchObject({
+    expect(vi.mocked(emit).mock.calls[0]![1]).toMatchObject({
       type: "story.updated",
       entityId: "s1",
       data: { projectId: "p1", fields: ["title", "notes"] },
@@ -90,7 +90,7 @@ describe("updateStory", () => {
     expect(db.userStory.update.mock.calls[0][0].data).toEqual({ checklist: [{ text: "a", done: true }] });
     await updateStory({ storyId: "s1", projectId: "p1", fields: {}, checklist: [], actorId: "u1" });
     expect(db.userStory.update.mock.calls[1][0].data.checklist).toBe(Prisma.JsonNull);
-    expect(emit.mock.calls[1]![1]).toMatchObject({ data: { fields: ["checklist"] } });
+    expect(vi.mocked(emit).mock.calls[1]![1]).toMatchObject({ data: { fields: ["checklist"] } });
   });
 
   it("emits nothing when there is nothing to change", async () => {

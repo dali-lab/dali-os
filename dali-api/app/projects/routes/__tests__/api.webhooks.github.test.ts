@@ -209,7 +209,7 @@ describe("issues events", () => {
   });
 
   it("leaves the status alone when the board does not use the target status", async () => {
-    m(moveTask).mockRejectedValue(new TaskMoveError("Done is not used on this board"));
+    m(moveTask).mockRejectedValue(new TaskMoveError("Done is not used on this board", 400));
     await send(issuePayload("closed"));
     expect(notifyTaskGithubUpdate).not.toHaveBeenCalled();
   });

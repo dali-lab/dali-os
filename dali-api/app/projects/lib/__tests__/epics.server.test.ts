@@ -111,7 +111,7 @@ describe("updateEpic", () => {
         { epicId: "e1", dependsOnEpicId: "e3" },
       ],
     });
-    expect(emit.mock.calls[0]![1]).toMatchObject({ data: { projectId: "p1", fields: ["dependsOn"] } });
+    expect(vi.mocked(emit).mock.calls[0]![1]).toMatchObject({ data: { projectId: "p1", fields: ["dependsOn"] } });
   });
 
   it("clears every edge for an empty list without a validity lookup", async () => {

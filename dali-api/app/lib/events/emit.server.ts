@@ -19,7 +19,7 @@ export type EmitArgs<T extends EventType> = {
   actor: ActorInput;
   data: EventData<T>;
   request?: Request;
-  auditMetadata?: Record<string, Prisma.InputJsonValue>;
+  auditMetadata?: Prisma.InputJsonObject;
 };
 
 export type AnyEmitArgs = { [T in EventType]: EmitArgs<T> }[EventType];

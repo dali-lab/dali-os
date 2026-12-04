@@ -785,7 +785,7 @@ describe("extendRoomBooking", () => {
 
   it("moves a single booking's end out by the minutes asked", async () => {
     m.roomBooking.findUnique.mockResolvedValue(live());
-    const result = await extendRoomBooking("b1", at("2026-10-23T14:00:00Z"), 15);
+    const result = await extendRoomBooking("b1", at("2026-10-23T14:00:00Z"), 15, "u1");
     expect(result).toEqual({
       ok: true,
       value: { start: at("2026-10-23T14:00:00Z"), end: at("2026-10-23T15:15:00Z") },
@@ -795,7 +795,7 @@ describe("extendRoomBooking", () => {
 
   it("checks only the added time, leaving the booking itself out", async () => {
     m.roomBooking.findUnique.mockResolvedValue(live());
-    await extendRoomBooking("b1", at("2026-10-23T14:00:00Z"), 15);
+    await extendRoomBooking("b1", at("2026-10-23T14:00:00Z"), 15, "u1");
     const where = m.roomBooking.findMany.mock.calls[0]![0].where;
     expect(where.id).toEqual({ not: "b1" });
     expect(where.OR[0]).toMatchObject({ start: { lt: at("2026-10-23T15:15:00Z") }, end: { gt: at("2026-10-23T15:00:00Z") } });
@@ -806,7 +806,7 @@ describe("extendRoomBooking", () => {
     m.roomBooking.findMany.mockResolvedValue([
       booking({ id: "b2", title: "Sprint planning", start: at("2026-10-23T15:10:00Z"), end: at("2026-10-23T16:00:00Z") }),
     ]);
-    const result = await extendRoomBooking("b1", at("2026-10-23T14:00:00Z"), 15);
+    const result = await extendRoomBooking("b1", at("2026-10-23T14:00:00Z"), 15, "u1");
     expect(result).toMatchObject({ ok: false, status: 409, error: expect.stringContaining("Sprint planning") });
     expect(m.roomBooking.update).not.toHaveBeenCalled();
   });
@@ -816,7 +816,7 @@ describe("extendRoomBooking", () => {
     m.roomBooking.findUnique.mockResolvedValue(
       live({ recurrenceRule: "FREQ=WEEKLY;COUNT=4", start, end: new Date(start.getTime() + H) }),
     );
-    const result = await extendRoomBooking("b1", start, 15);
+    const result = await extendRoomBooking("b1", start, 15, "u1");
     expect(result.ok).toBe(true);
     expect(m.roomBookingException.upsert.mock.calls[0]![0].create).toEqual({
       roomBookingId: "b1",
@@ -829,12 +829,12 @@ describe("extendRoomBooking", () => {
 
   it("caps the total length", async () => {
     m.roomBooking.findUnique.mockResolvedValue(live({ end: at("2026-10-23T21:55:00Z") }));
-    expect(await extendRoomBooking("b1", at("2026-10-23T14:00:00Z"), 15)).toMatchObject({ ok: false, status: 400 });
+    expect(await extendRoomBooking("b1", at("2026-10-23T14:00:00Z"), 15, "u1")).toMatchObject({ ok: false, status: 400 });
   });
 
   it("404s a cancelled booking", async () => {
     m.roomBooking.findUnique.mockResolvedValue(live({ cancelledAt: new Date() }));
-    expect(await extendRoomBooking("b1", at("2026-10-23T14:00:00Z"), 15)).toMatchObject({ ok: false, status: 404 });
+    expect(await extendRoomBooking("b1", at("2026-10-23T14:00:00Z"), 15, "u1")).toMatchObject({ ok: false, status: 404 });
   });
 });
 
@@ -1363,7 +1363,7 @@ describe("room events", () => {
     m.roomBooking.findMany.mockResolvedValue([{ id: "b1", roomId: "r1", userId: "u1" }]);
     await releaseRoomBookings(["b1"]);
     expect(emitMany).toHaveBeenCalledWith(m, [expect.objectContaining({ entityId: "b1", actor })]);
-    expect(emitMany.mock.invocationCallOrder[0]).toBeLessThan(m.roomBooking.deleteMany.mock.invocationCallOrder[0]!);
+    expect(vi.mocked(emitMany).mock.invocationCallOrder[0]).toBeLessThan(m.roomBooking.deleteMany.mock.invocationCallOrder[0]!);
   });
 
   it("emits a cancelled event per cycle hold released, and none when there are none", async () => {

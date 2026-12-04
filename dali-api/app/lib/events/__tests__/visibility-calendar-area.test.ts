@@ -173,8 +173,11 @@ describe("calendar rules", () => {
   });
 
   it("shows time proposals to the organizer and the proposer", async () => {
-    db.meetingTimeProposal.findUnique.mockResolvedValue({ proposedByUserId: "p", scheduledMeeting: { organizerId: "org" } });
+    db.meetingTimeProposal.findUnique.mockResolvedValue({ proposedByUserId: "p", meeting: { organizerId: "org" } });
     expect(await rule("calendar-proposal", row(), "p")).toBe(true);
+    expect(db.meetingTimeProposal.findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({ select: { proposedByUserId: true, meeting: { select: { organizerId: true } } } }),
+    );
     expect(await rule("calendar-proposal", row(), "org")).toBe(true);
     expect(await rule("calendar-proposal", row(), "other")).toBe(false);
     db.meetingTimeProposal.findUnique.mockResolvedValue(null);

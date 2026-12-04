@@ -275,6 +275,7 @@ const bindCertificateTemplateHandler: ManageContentHandler = async ({ formData, 
     request,
     offeringId,
     templateId: String(formData.get("templateId") ?? "") || null,
+    actorId: userId,
   });
   return "error" in result ? fail(result) : { ok: true };
 };

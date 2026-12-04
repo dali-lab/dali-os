@@ -103,8 +103,8 @@ describe("hiring visibility rules", () => {
 
   it("limits core-wide events to Core", async () => {
     vi.mocked(isCore).mockResolvedValue(true);
-    expect(await HIRING_VISIBILITY["hiring-core"](event(), viewer, request)).toBe(true);
+    expect(await HIRING_VISIBILITY["hiring-core"](event(), viewer)).toBe(true);
     vi.mocked(isCore).mockResolvedValue(false);
-    expect(await HIRING_VISIBILITY["hiring-core"](event(), viewer, request)).toBe(false);
+    expect(await HIRING_VISIBILITY["hiring-core"](event(), viewer)).toBe(false);
   });
 });

@@ -478,15 +478,11 @@ export async function runOfferingAction(
     const capacity = Number(formData.get("capacity"));
     if (!Number.isInteger(capacity) || capacity < 1)
       return bad("Capacity must be a positive integer");
-    const dates = {
-      registrationOpensAt: parseDate(formData.get("registrationOpensAt")),
-      registrationClosesAt: parseDate(formData.get("registrationClosesAt")),
-    };
-    if (!dates.registrationOpensAt || !dates.registrationClosesAt)
+    const registrationOpensAt = parseDate(formData.get("registrationOpensAt"));
+    const registrationClosesAt = parseDate(formData.get("registrationClosesAt"));
+    if (!registrationOpensAt || !registrationClosesAt)
       return bad("Registration dates are required");
-    const dateError = validateRegistrationWindow(
-      dates as { registrationOpensAt: Date; registrationClosesAt: Date },
-    );
+    const dateError = validateRegistrationWindow({ registrationOpensAt, registrationClosesAt });
     if (dateError) return bad(dateError);
 
     const createCompletionRule = isMultiSession(type) ? parseCompletionRule(formData) : {};
@@ -498,8 +494,8 @@ export async function runOfferingAction(
         title,
         iconEmoji: String(formData.get("iconEmoji") ?? "").trim() || null,
         capacity,
-        registrationOpensAt: dates.registrationOpensAt,
-        registrationClosesAt: dates.registrationClosesAt,
+        registrationOpensAt,
+        registrationClosesAt,
         // Checkbox is authoritative: absent (unchecked) = RSVP auto-approve.
         requiresReview: formData.get("requiresReview") === "true",
         status: "Draft",

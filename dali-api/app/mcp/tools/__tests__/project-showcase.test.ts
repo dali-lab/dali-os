@@ -20,6 +20,7 @@ import {
 } from "~/mcp/tools/project-showcase";
 
 const mockPrisma = prisma as unknown as Record<string, Record<string, ReturnType<typeof vi.fn>>>;
+const $tx = prisma.$transaction as unknown as ReturnType<typeof vi.fn>;
 const ME = "user-1";
 const PID = "proj-1";
 
@@ -30,7 +31,7 @@ beforeEach(() => {
   mockPrisma.page.findFirst.mockResolvedValue(null);
   mockPrisma.projectShowcase.upsert.mockResolvedValue({ status: "InProgress" });
   mockPrisma.projectShowcase.findUnique.mockResolvedValue({ status: "InProgress" });
-  mockPrisma.$transaction.mockImplementation((fn: (tx: unknown) => unknown) => fn(mockPrisma));
+  $tx.mockImplementation((fn: (tx: unknown) => unknown) => fn(mockPrisma));
 });
 
 describe("get_project_showcase", () => {

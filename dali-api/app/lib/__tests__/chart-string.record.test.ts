@@ -32,12 +32,12 @@ beforeEach(() => {
 
 describe("recordProjectChartString", () => {
   it("writes the row and emits project.chart_string.set with the audit detail kept out of data", async () => {
-    await recordProjectChartString({ ...input, fundingType: "Grant", request });
+    await recordProjectChartString({ ...input, fundingType: "DALI_PTAEO", request });
     expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
       type: "project.chart_string.set",
       entityId: "p1",
       actor: { kind: "member", userId: "u1" },
-      data: { termId: "t26f", type: expect.any(String), fundingType: "Grant", superseded: false },
+      data: { termId: "t26f", type: expect.any(String), fundingType: "DALI_PTAEO", superseded: false },
       auditMetadata: { chartString: expect.any(String), supersededId: null, warnings: expect.any(Array) },
       request,
     });

@@ -112,6 +112,7 @@ import {
 } from "~/email/lib/email.server";
 
 const db = prisma as unknown as Record<string, Record<string, ReturnType<typeof vi.fn>>>;
+const $tx = prisma.$transaction as unknown as ReturnType<typeof vi.fn>;
 const m = <T>(f: T) => f as unknown as ReturnType<typeof vi.fn>;
 
 const acct = (o: Record<string, unknown> = {}) => ({
@@ -144,7 +145,7 @@ const thread = (id: string, date: string, unread = true) => ({ id, date, unread,
 
 beforeEach(() => {
   vi.resetAllMocks();
-  db.$transaction.mockImplementation(async (fn: (tx: unknown) => unknown) => fn(db));
+  $tx.mockImplementation(async (fn: (tx: unknown) => unknown) => fn(db));
   m(requireAuth).mockResolvedValue(memberAuth());
   m(isImpersonating).mockReturnValue(false);
   m(isNonMember).mockResolvedValue(false);

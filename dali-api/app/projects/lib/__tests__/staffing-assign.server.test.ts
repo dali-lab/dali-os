@@ -95,7 +95,7 @@ describe("assignStaffing", () => {
       { actorId: "lead", request: undefined },
       db,
     );
-    expect(emit.mock.calls[0]![1]).toMatchObject({ data: { projectId: "pB", fromProjectId: "pA" } });
+    expect(vi.mocked(emit).mock.calls[0]![1]).toMatchObject({ data: { projectId: "pB", fromProjectId: "pA" } });
   });
 
   it("emits and publishes on every changing path", async () => {

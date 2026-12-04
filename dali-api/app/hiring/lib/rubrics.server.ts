@@ -56,8 +56,8 @@ export async function saveInterviewConfig(args: {
   existing: { interviewStartDate: Date; interviewEndDate: Date; slotDurationMinutes: number } | null;
   effective: { interviewStartDate: Date; interviewEndDate: Date; holdRooms: boolean };
   rooms: Array<{ id: string }>;
-  update: Prisma.InterviewConfigUncheckedUpdateInput & { rooms?: Prisma.RoomUpdateManyWithoutInterviewConfigsNestedInput };
-  create: Prisma.InterviewConfigUncheckedCreateInput & { rooms?: Prisma.RoomCreateNestedManyWithoutInterviewConfigsInput };
+  update: Prisma.InterviewConfigUncheckedUpdateInput;
+  create: Prisma.InterviewConfigUncheckedCreateInput;
   actorId: string;
   request?: Request;
 }) {
@@ -66,8 +66,8 @@ export async function saveInterviewConfig(args: {
       where: {
         applicationCycleId_interviewRoundId: { applicationCycleId: args.cycleId, interviewRoundId: args.interviewRoundId },
       },
-      update: args.update as Prisma.InterviewConfigUpdateInput,
-      create: args.create as Prisma.InterviewConfigCreateInput,
+      update: args.update,
+      create: args.create,
     });
     await emit(tx, {
       type: "hiring.cycle.interview_config.updated",

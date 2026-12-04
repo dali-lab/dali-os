@@ -226,7 +226,7 @@ describe("create with an album", () => {
       data: {},
       request: req,
     });
-    expect(emitMany.mock.calls[0][1].map((e: { data: unknown }) => e.data)).toEqual([{ albumId: "new-album" }, { albumId: "new-album" }]);
+    expect(vi.mocked(emitMany).mock.calls[0][1].map((e: { data: unknown }) => e.data)).toEqual([{ albumId: "new-album" }, { albumId: "new-album" }]);
   });
 
   it("emits no album event when the title matches an existing album", async () => {

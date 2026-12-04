@@ -1,7 +1,10 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 const h = vi.hoisted(() => ({
-  prisma: { signingDocument: { create: vi.fn(), findUnique: vi.fn() } } as Record<string, unknown>,
+  prisma: {
+    signingDocument: { create: vi.fn(), findUnique: vi.fn() },
+    $transaction: undefined as unknown as (fn: (tx: unknown) => unknown) => unknown,
+  },
   emit: vi.fn(),
   requireAuth: vi.fn(),
   isCore: vi.fn(),
@@ -45,7 +48,7 @@ async function create(fields: Record<string, string> = {}) {
   }
 }
 
-const createdFolder = () => (h.prisma.signingDocument as { create: ReturnType<typeof vi.fn> }).create.mock.calls[0][0].data.folderPageId;
+const createdFolder = () => h.prisma.signingDocument.create.mock.calls[0][0].data.folderPageId;
 
 beforeEach(() => {
   vi.clearAllMocks();

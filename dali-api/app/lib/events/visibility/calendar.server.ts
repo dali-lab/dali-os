@@ -35,9 +35,9 @@ export const CALENDAR_VISIBILITY = {
   "calendar-proposal": async (event, viewer) => {
     const proposal = await prisma.meetingTimeProposal.findUnique({
       where: { id: event.entityId },
-      select: { proposedByUserId: true, scheduledMeeting: { select: { organizerId: true } } },
+      select: { proposedByUserId: true, meeting: { select: { organizerId: true } } },
     });
     if (!proposal) return false;
-    return proposal.proposedByUserId === viewer.userId || proposal.scheduledMeeting.organizerId === viewer.userId;
+    return proposal.proposedByUserId === viewer.userId || proposal.meeting.organizerId === viewer.userId;
   },
 } as const satisfies Record<string, VisibilityRule>;

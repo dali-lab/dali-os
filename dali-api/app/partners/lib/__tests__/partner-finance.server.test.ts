@@ -89,7 +89,7 @@ describe("setSowState", () => {
 
   it("uses a passed transaction instead of opening one", async () => {
     db.partnerApplication.findUnique.mockResolvedValue(appRow("Draft"));
-    const tx = { ...db, id: "tx" };
+    const tx: Record<string, any> = { ...db, id: "tx" };
     tx.partnerApplication = { ...db.partnerApplication, update: vi.fn().mockResolvedValue({}) };
     db.$transaction = vi.fn();
     await setSowState({ applicationId: APP_ID, to: "Shared", actorUserId: "core-1" }, tx as never);

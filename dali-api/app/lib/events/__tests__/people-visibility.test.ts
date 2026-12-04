@@ -100,7 +100,7 @@ describe("journeys visibility", () => {
 describe("mentorship visibility", () => {
   it("area events follow canViewMentorship and term form events are Core only", async () => {
     vi.mocked(canViewMentorship).mockResolvedValue(true);
-    expect(await MENTORSHIP_VISIBILITY["mentorship-area"](event(), viewer, request)).toBe(true);
+    expect(await MENTORSHIP_VISIBILITY["mentorship-area"](event(), viewer)).toBe(true);
     expect(canViewMentorship).toHaveBeenCalledWith("v1");
     expect(await MENTORSHIP_VISIBILITY["mentorship-core"](event(), viewer, request)).toBe(false);
   });
@@ -126,44 +126,44 @@ describe("mentorship visibility", () => {
 
 describe("education visibility", () => {
   it("offering events follow isOfferingManager on the entity id", async () => {
-    expect(await EDUCATION_VISIBILITY["education-offering-manager"](event(), viewer, request)).toBe(false);
+    expect(await EDUCATION_VISIBILITY["education-offering-manager"](event(), viewer)).toBe(false);
     vi.mocked(isOfferingManager).mockResolvedValue(true);
-    expect(await EDUCATION_VISIBILITY["education-offering-manager"](event(), viewer, request)).toBe(true);
+    expect(await EDUCATION_VISIBILITY["education-offering-manager"](event(), viewer)).toBe(true);
     expect(isOfferingManager).toHaveBeenLastCalledWith("v1", "ent1");
   });
 
   it("session events reach managers and Approved students of the session's offering", async () => {
     db.educationSession.findUnique.mockResolvedValue({ offeringId: "off-1" });
     db.educationApplication.findUnique.mockResolvedValue({ status: "Submitted" });
-    expect(await EDUCATION_VISIBILITY["education-session-enrolled"](event(), viewer, request)).toBe(false);
+    expect(await EDUCATION_VISIBILITY["education-session-enrolled"](event(), viewer)).toBe(false);
     db.educationApplication.findUnique.mockResolvedValue({ status: "Approved" });
-    expect(await EDUCATION_VISIBILITY["education-session-enrolled"](event(), viewer, request)).toBe(true);
-    expect(await EDUCATION_VISIBILITY["education-session-manager"](event(), viewer, request)).toBe(false);
+    expect(await EDUCATION_VISIBILITY["education-session-enrolled"](event(), viewer)).toBe(true);
+    expect(await EDUCATION_VISIBILITY["education-session-manager"](event(), viewer)).toBe(false);
     db.educationSession.findUnique.mockResolvedValue(null);
-    expect(await EDUCATION_VISIBILITY["education-session-enrolled"](event(), viewer, request)).toBe(false);
+    expect(await EDUCATION_VISIBILITY["education-session-enrolled"](event(), viewer)).toBe(false);
   });
 
   it("application events reach the applicant and the offering's managers", async () => {
     db.educationApplication.findUnique.mockResolvedValue({ applicantUserId: "v1", offeringId: "off-1" });
-    expect(await EDUCATION_VISIBILITY["education-application-self"](event(), viewer, request)).toBe(true);
+    expect(await EDUCATION_VISIBILITY["education-application-self"](event(), viewer)).toBe(true);
     db.educationApplication.findUnique.mockResolvedValue({ applicantUserId: "other", offeringId: "off-1" });
-    expect(await EDUCATION_VISIBILITY["education-application-self"](event(), viewer, request)).toBe(false);
+    expect(await EDUCATION_VISIBILITY["education-application-self"](event(), viewer)).toBe(false);
     vi.mocked(isOfferingManager).mockResolvedValue(true);
-    expect(await EDUCATION_VISIBILITY["education-application-self"](event(), viewer, request)).toBe(true);
-    expect(await EDUCATION_VISIBILITY["education-application-manager"](event(), viewer, request)).toBe(true);
+    expect(await EDUCATION_VISIBILITY["education-application-self"](event(), viewer)).toBe(true);
+    expect(await EDUCATION_VISIBILITY["education-application-manager"](event(), viewer)).toBe(true);
   });
 
   it("submission events reach the student and managers of the assignment's offering, session-scoped included", async () => {
     db.educationSubmission.findUnique.mockResolvedValue({
       studentId: "other", assignment: { offeringId: null, session: { offeringId: "off-1" } },
     });
-    expect(await EDUCATION_VISIBILITY["education-submission"](event(), viewer, request)).toBe(false);
+    expect(await EDUCATION_VISIBILITY["education-submission"](event(), viewer)).toBe(false);
     vi.mocked(isOfferingManager).mockResolvedValue(true);
-    expect(await EDUCATION_VISIBILITY["education-submission"](event(), viewer, request)).toBe(true);
+    expect(await EDUCATION_VISIBILITY["education-submission"](event(), viewer)).toBe(true);
     expect(isOfferingManager).toHaveBeenLastCalledWith("v1", "off-1");
     db.educationSubmission.findUnique.mockResolvedValue({ studentId: "v1", assignment: { offeringId: "x", session: null } });
     vi.mocked(isOfferingManager).mockResolvedValue(false);
-    expect(await EDUCATION_VISIBILITY["education-submission"](event(), viewer, request)).toBe(true);
+    expect(await EDUCATION_VISIBILITY["education-submission"](event(), viewer)).toBe(true);
   });
 
   it("certificates reach the holder, Core and managers", async () => {

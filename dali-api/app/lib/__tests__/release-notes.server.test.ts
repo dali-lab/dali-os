@@ -61,6 +61,7 @@ import {
 } from "../release-notes.server";
 
 const p = prisma as unknown as Record<string, Record<string, ReturnType<typeof vi.fn>>>;
+const $tx = prisma.$transaction as unknown as ReturnType<typeof vi.fn>;
 const request = new Request("https://os.example");
 
 const note = (o: Record<string, unknown>) => ({
@@ -90,7 +91,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.stubEnv("RELEASE_NOTES_SLACK_CHANNEL_ID", "C999");
   p.releaseNote.updateMany.mockResolvedValue({ count: 1 });
-  p.$transaction.mockImplementation(async (fn: (tx: unknown) => unknown) => fn(p));
+  $tx.mockImplementation(async (fn: (tx: unknown) => unknown) => fn(p));
   p.releaseNote.updateManyAndReturn.mockImplementation(async ({ where }: { where: { id: { in: string[] } } }) =>
     where.id.in.map((id) => ({ id, highlight: false, allMembers: true })),
   );
