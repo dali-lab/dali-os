@@ -39,8 +39,8 @@ export function TrackEventButton({
         <button type="submit" disabled={busy} className={className}>
           <CalendarPlus className="h-4 w-4 shrink-0 text-os-grey" />
           <span className="flex min-w-0 flex-1 flex-col">
-            <span>{busy ? "Adding…" : "Track in DALI OS"}</span>
-            <span className="text-xs font-normal text-os-muted">
+            <span className="leading-5">{busy ? "Adding…" : "Track in DALI OS"}</span>
+            <span className="text-xs font-normal leading-4 text-os-muted">
               Adds attendance and a meeting note
             </span>
           </span>

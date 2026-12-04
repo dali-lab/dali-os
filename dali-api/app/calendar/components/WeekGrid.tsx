@@ -133,7 +133,7 @@ export function EventGuestList({ attendees }: { attendees: EventAttendeeDTO[] })
         aria-expanded={expanded}
         onPointerDown={(ev) => ev.stopPropagation()}
         onClick={() => setExpanded((v) => !v)}
-        className="-mx-2 flex h-9 w-[calc(100%+1rem)] items-center gap-2.5 rounded-os-item px-2 text-left transition-colors hover:bg-os-hover"
+        className="-mx-2 flex h-9 w-[calc(100%+1rem)] items-center gap-2.5 rounded-os-item px-2 text-left transition-[background-color,transform] duration-100 ease-out hover:bg-os-hover motion-safe:active:scale-[0.985] motion-reduce:transition-none"
       >
         <span className="flex shrink-0 -space-x-1.5">
           {attendees.slice(0, GUESTS_COLLAPSED).map((a, i) => (
@@ -308,7 +308,7 @@ export function EventRsvpControl({
               aria-pressed={active}
               onClick={() => answer(choice.response)}
               className={cn(
-                "flex h-8 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-[8px] text-[13px] transition-colors disabled:opacity-60",
+                "flex h-8 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-[8px] text-[13px] transition-[background-color,color,transform] duration-100 ease-out disabled:opacity-60 motion-safe:active:scale-[0.97] motion-reduce:transition-none",
                 active
                   ? "bg-os-card font-semibold text-foreground shadow-[0_0_0_1px_var(--color-os-container)]"
                   : "text-os-grey hover:bg-os-hover hover:text-foreground",
@@ -465,7 +465,7 @@ export function EventDetailBody({
         target="_blank"
         rel="noreferrer noopener"
         onPointerDown={(ev) => ev.stopPropagation()}
-        className="mt-3.5 flex h-9 w-full items-center justify-center gap-2 rounded-os-item bg-os-accent px-4 text-[13px] font-semibold text-os-bg transition-colors hover:bg-os-accent-hover"
+        className="mt-3.5 flex h-9 w-full items-center justify-center gap-2 rounded-os-item bg-os-accent px-4 text-[13px] font-semibold text-os-bg transition-[background-color,transform] duration-100 ease-out hover:bg-os-accent-hover motion-safe:active:scale-[0.98] motion-reduce:transition-none"
       >
         <Video className="h-4 w-4" />
         {videoLink.label}
@@ -664,7 +664,7 @@ export const popoverActionBtn =
 /** A full-width row in the detail popover's meeting section — the note,
  *  attendance and whiteboard entries all wear it. */
 export const popoverRowBtn =
-  "-mx-2 flex w-[calc(100%+1rem)] items-center gap-2.5 rounded-os-item px-2 py-1.5 text-left text-[13px] font-medium text-foreground transition-colors hover:bg-os-hover";
+  "-mx-2 flex w-[calc(100%+1rem)] items-center gap-2.5 rounded-os-item px-2 py-1 text-left text-[13px] font-medium leading-5 text-foreground transition-[background-color,transform] duration-100 ease-out hover:bg-os-hover motion-safe:active:scale-[0.985] motion-reduce:transition-none";
 
 // Per-meeting controls in the event detail popover: log the meeting on your own
 // timesheet. The timesheet toggle writes
