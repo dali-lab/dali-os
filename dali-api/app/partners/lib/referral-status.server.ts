@@ -1,5 +1,6 @@
 import { prisma } from "~/lib/db.server";
 import { notify } from "~/lib/notify.server";
+import { createOpportunityPost } from "~/community/lib/opportunity-writes.server";
 import { opportunityReferralShippedKey } from "~/lib/outbound-keys.server";
 import type { PartnerReferralTier } from "~/generated/prisma/enums";
 import { referralStatus, type ReferralStatus } from "./referral-status";
@@ -87,13 +88,11 @@ async function postShipped(
     const partner = r.partnerOrgName || r.partnerName;
     const detail = `${partner} is now a DALI project: ${project.name}. It started with a referral from ${referrer}.`;
     try {
-      await prisma.opportunityPost.create({
-        data: {
-          kind: "DaliUpdate",
-          authorId: null,
-          body: detail,
-          partnerReferralId: r.id,
-        },
+      await createOpportunityPost({
+        kind: "DaliUpdate",
+        authorId: null,
+        body: detail,
+        partnerReferralId: r.id,
       });
     } catch (err) {
       if (isUniqueViolation(err)) continue;

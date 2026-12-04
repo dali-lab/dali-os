@@ -1,4 +1,5 @@
 import { prisma } from "~/lib/db.server";
+import { emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 import { chooseContactEmail } from "~/members/lib/contact-email.server";
 import { normalizeEmailAddress } from "~/lib/user-email.server";
 import {
@@ -165,10 +166,14 @@ export async function addQuestWorkExperience(
   });
 }
 
-export async function markAlumniOnboarded(userId: string, at = new Date()) {
-  await prisma.user.updateMany({
-    where: { id: userId, alumniOnboardedAt: null },
-    data: { alumniOnboardedAt: at },
+export async function markAlumniOnboarded(userId: string, at = new Date(), tx?: EventTx) {
+  await withEventsTx(tx, async (db) => {
+    const { count } = await db.user.updateMany({
+      where: { id: userId, alumniOnboardedAt: null },
+      data: { alumniOnboardedAt: at },
+    });
+    if (count === 0) return;
+    await emit(db, { type: "alumni.onboarded", entityId: userId, actor: memberActor(userId), data: {} });
   });
 }
 

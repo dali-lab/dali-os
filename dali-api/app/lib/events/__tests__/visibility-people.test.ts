@@ -5,16 +5,28 @@ const h = vi.hoisted(() => ({
   isAdmin: vi.fn(),
   findGroup: vi.fn(),
   findBinding: vi.fn(),
+  findResponse: vi.fn(),
+  findEvent: vi.fn(),
+  findInvite: vi.fn(),
+  isLabMemberOrAlum: vi.fn(),
+  getUserRoles: vi.fn(),
   inAudience: vi.fn(),
 }));
 vi.mock("~/lib/db.server", () => ({
-  prisma: { groupDefinition: { findUnique: h.findGroup }, signingBinding: { findUnique: h.findBinding } },
+  prisma: {
+    groupDefinition: { findUnique: h.findGroup },
+    signingBinding: { findUnique: h.findBinding },
+    opportunityResponse: { findUnique: h.findResponse },
+    communityEvent: { findUnique: h.findEvent },
+    coffeeChatInvite: { findUnique: h.findInvite },
+  },
 }));
 vi.mock("~/signing/lib/state.server", () => ({ isInMemberAudience: h.inAudience }));
 vi.mock("~/lib/roles", () => ({
   isCore: h.isCore,
   isAdmin: h.isAdmin,
-  isLabMemberOrAlum: vi.fn(),
+  isLabMemberOrAlum: h.isLabMemberOrAlum,
+  getUserRoles: h.getUserRoles,
 }));
 
 import { VISIBILITY } from "../visibility.server";
@@ -30,6 +42,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   h.isCore.mockResolvedValue(false);
   h.isAdmin.mockResolvedValue(false);
+  h.isLabMemberOrAlum.mockResolvedValue(true);
+  h.getUserRoles.mockResolvedValue({ isAlumni: false });
 });
 
 describe("members-core", () => {
@@ -104,5 +118,77 @@ describe("signing rules", () => {
   it("signing-binding hides a binding that no longer exists", async () => {
     h.findBinding.mockResolvedValue(null);
     expect(await VISIBILITY["signing-binding"]!(row({ entityId: "b1" }), { userId: "v" }, request)).toBe(false);
+  });
+});
+
+describe("alumni-core-or-subject", () => {
+  it("shows the event to the alum it is about and to Core only", async () => {
+    expect(await VISIBILITY["alumni-core-or-subject"]!(row({ entityId: "v" }), { userId: "v" }, request)).toBe(true);
+    expect(await VISIBILITY["alumni-core-or-subject"]!(row(), { userId: "v" }, request)).toBe(false);
+    h.isCore.mockResolvedValue(true);
+    expect(await VISIBILITY["alumni-core-or-subject"]!(row(), { userId: "v" }, request)).toBe(true);
+  });
+});
+
+describe("community rules", () => {
+  it("community-lab defers to lab membership", async () => {
+    expect(await VISIBILITY["community-lab"]!(row(), { userId: "v" }, request)).toBe(true);
+    expect(h.isLabMemberOrAlum).toHaveBeenCalledWith("v", request);
+    h.isLabMemberOrAlum.mockResolvedValue(false);
+    expect(await VISIBILITY["community-lab"]!(row(), { userId: "v" }, request)).toBe(false);
+  });
+
+  it("community-opportunity-response shows an interest to its sender, Core and the post author only", async () => {
+    h.findResponse.mockResolvedValue({ post: { authorId: "author" } });
+    expect(await VISIBILITY["community-opportunity-response"]!(row({ actorId: "v" }), { userId: "v" }, request)).toBe(true);
+    expect(await VISIBILITY["community-opportunity-response"]!(row({ actorId: "a" }), { userId: "author" }, request)).toBe(true);
+    expect(await VISIBILITY["community-opportunity-response"]!(row({ actorId: "a" }), { userId: "other" }, request)).toBe(false);
+    h.isCore.mockResolvedValue(true);
+    expect(await VISIBILITY["community-opportunity-response"]!(row({ actorId: "a" }), { userId: "other" }, request)).toBe(true);
+  });
+
+  it("community-event hides everything from non-lab viewers", async () => {
+    h.isLabMemberOrAlum.mockResolvedValue(false);
+    expect(await VISIBILITY["community-event"]!(row(), { userId: "v" }, request)).toBe(false);
+    expect(h.findEvent).not.toHaveBeenCalled();
+  });
+
+  it("community-event shows an open event to lab members and an alumni-only one to alumni, Core and the host", async () => {
+    h.findEvent.mockResolvedValue({ audience: "alumni_and_students", hostId: "host" });
+    expect(await VISIBILITY["community-event"]!(row(), { userId: "v" }, request)).toBe(true);
+    h.findEvent.mockResolvedValue({ audience: "alumni", hostId: "host" });
+    expect(await VISIBILITY["community-event"]!(row(), { userId: "v" }, request)).toBe(false);
+    expect(await VISIBILITY["community-event"]!(row(), { userId: "host" }, request)).toBe(true);
+    h.getUserRoles.mockResolvedValue({ isAlumni: true });
+    expect(await VISIBILITY["community-event"]!(row(), { userId: "v" }, request)).toBe(true);
+    h.getUserRoles.mockResolvedValue({ isAlumni: false });
+    h.isCore.mockResolvedValue(true);
+    expect(await VISIBILITY["community-event"]!(row(), { userId: "v" }, request)).toBe(true);
+  });
+
+  it("community-event hides a deleted event", async () => {
+    h.findEvent.mockResolvedValue(null);
+    expect(await VISIBILITY["community-event"]!(row(), { userId: "v" }, request)).toBe(false);
+  });
+
+  it("community-event-organizer shows an RSVP to the member, the host and Core", async () => {
+    h.findEvent.mockResolvedValue({ hostId: "host" });
+    expect(await VISIBILITY["community-event-organizer"]!(row({ actorId: "v" }), { userId: "v" }, request)).toBe(true);
+    expect(await VISIBILITY["community-event-organizer"]!(row({ actorId: "a" }), { userId: "host" }, request)).toBe(true);
+    expect(await VISIBILITY["community-event-organizer"]!(row({ actorId: "a" }), { userId: "z" }, request)).toBe(false);
+  });
+
+  it("community-coffee-chat-responded never shows a decline to the sender", async () => {
+    h.findInvite.mockResolvedValue({ senderId: "sender" });
+    const declined = row({ actorId: "recipient", data: { accepted: false } });
+    expect(await VISIBILITY["community-coffee-chat-responded"]!(declined, { userId: "recipient" }, request)).toBe(true);
+    expect(await VISIBILITY["community-coffee-chat-responded"]!(declined, { userId: "sender" }, request)).toBe(false);
+  });
+
+  it("community-coffee-chat-responded shows an accept to the sender and nobody else", async () => {
+    h.findInvite.mockResolvedValue({ senderId: "sender" });
+    const accepted = row({ actorId: "recipient", data: { accepted: true } });
+    expect(await VISIBILITY["community-coffee-chat-responded"]!(accepted, { userId: "sender" }, request)).toBe(true);
+    expect(await VISIBILITY["community-coffee-chat-responded"]!(accepted, { userId: "other" }, request)).toBe(false);
   });
 });
