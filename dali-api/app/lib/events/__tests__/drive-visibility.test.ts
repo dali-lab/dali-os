@@ -6,8 +6,10 @@ const h = vi.hoisted(() => ({
   isCore: vi.fn(),
   isProjectMember: vi.fn(),
   isLabMemberOrAlum: vi.fn(),
+  canListWorkspace: vi.fn(),
 }));
 vi.mock("~/lib/db.server");
+vi.mock("~/drive/lib/page-templates.server", () => ({ canListWorkspace: h.canListWorkspace }));
 vi.mock("~/lib/pageAccess.server", () => ({ getPageAccess: h.getPageAccess }));
 vi.mock("~/lib/fileAccess.server", () => ({ canViewFile: h.canViewFile }));
 vi.mock("~/lib/roles", () => ({
@@ -113,5 +115,22 @@ describe("drive-gone", () => {
     h.isLabMemberOrAlum.mockResolvedValue(true);
     expect(await VISIBILITY["drive-gone"]!(gone({ workspaceType: "Lab", workspaceId: null }), viewer, request)).toBe(true);
     expect(await VISIBILITY["drive-gone"]!(gone({ workspaceType: "EducationOffering", workspaceId: "o1" }), viewer, request)).toBe(false);
+  });
+});
+
+describe("drive-slide-template", () => {
+  it("follows who can list templates in the workspace named in the event, even after the row is gone", async () => {
+    h.canListWorkspace.mockResolvedValue(true);
+    const event = row({ entityType: "SlideTemplate", data: { workspaceType: "Project", workspaceId: "pr1" } });
+    expect(await VISIBILITY["drive-slide-template"]!(event, viewer, request)).toBe(true);
+    expect(h.canListWorkspace).toHaveBeenCalledWith("u2", "Project", "pr1");
+    h.canListWorkspace.mockResolvedValue(false);
+    expect(await VISIBILITY["drive-slide-template"]!(event, viewer, request)).toBe(false);
+  });
+
+  it("hides a template whose workspace is not Lab or Project", async () => {
+    const event = row({ entityType: "SlideTemplate", data: { workspaceType: "Member", workspaceId: "u1" } });
+    expect(await VISIBILITY["drive-slide-template"]!(event, viewer, request)).toBe(false);
+    expect(h.canListWorkspace).not.toHaveBeenCalled();
   });
 });

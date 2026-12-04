@@ -20,6 +20,7 @@ vi.mock("~/lib/db.server", () => ({
   Prisma: {},
 }));
 
+vi.mock("~/drive/lib/page-create.server", () => ({ createPage: vi.fn() }));
 vi.mock("~/lib/live-deck.server", () => ({ ensureLiveDeck: vi.fn() }));
 vi.mock("~/lib/pageAccess.server", () => ({
   PAGE_ACCESS_SELECT: {},
@@ -29,9 +30,11 @@ vi.mock("~/lib/pageAccess.server", () => ({
 import { prisma } from "~/lib/db.server";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { ensureLiveDeck } from "~/lib/live-deck.server";
+import { createPage } from "~/drive/lib/page-create.server";
 import { duplicatePage } from "../page-copy.server";
 
 const mockPrisma = prisma as any;
+const mockCreatePage = createPage as ReturnType<typeof vi.fn>;
 const mockGetPageAccess = getPageAccess as ReturnType<typeof vi.fn>;
 
 const SOURCE_PAGE = {
@@ -53,7 +56,7 @@ beforeEach(() => {
   mockPrisma.page.findUnique.mockResolvedValue(SOURCE_PAGE);
   mockGetPageAccess.mockResolvedValue({ canEdit: true, canView: true, canComment: true });
   mockPrisma.page.findFirst.mockResolvedValue(null);
-  mockPrisma.page.create.mockResolvedValue({ id: NEW_PAGE_ID });
+  mockCreatePage.mockResolvedValue({ id: NEW_PAGE_ID });
   mockPrisma.collabDocument.findUnique.mockResolvedValue(null);
 });
 
@@ -96,7 +99,8 @@ describe("duplicatePage", () => {
     });
 
     expect(result.id).toBe(NEW_PAGE_ID);
-    expect(mockPrisma.page.create).toHaveBeenCalledWith(
+    expect(mockCreatePage).toHaveBeenCalledWith(expect.objectContaining({ actor: { kind: "member", userId: "user-1" } }));
+    expect(mockCreatePage).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
           title: "My Document (copy)",
@@ -113,7 +117,7 @@ describe("duplicatePage", () => {
       titleOverride: "Custom title",
     });
 
-    expect(mockPrisma.page.create).toHaveBeenCalledWith(
+    expect(mockCreatePage).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({ title: "Custom title" }),
       }),
@@ -160,7 +164,7 @@ describe("duplicatePage", () => {
         workspaceIdOverride: "someone-else",
       }),
     ).rejects.toThrow("Page not found");
-    expect(mockPrisma.page.create).not.toHaveBeenCalled();
+    expect(mockCreatePage).not.toHaveBeenCalled();
   });
 
   it("checks view access on the source page and edit access on the target workspace", async () => {
