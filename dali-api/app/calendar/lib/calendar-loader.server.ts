@@ -17,6 +17,7 @@ import type { ClassDestinationDTO, ExternalEventDTO, LoaderData, MemberClassDTO 
 import { DEFAULT_BUFFER_MIN, DEFAULT_EVENT_DURATION_MIN, EVENT_DURATION_OPTIONS, assembleWorkingHours } from "~/calendar/lib/calendar-defaults";
 import { GOOGLE_RSVP_LABEL, externalAttendees, externalLinks, fetchCachedCalendarList, meetingsForExternalEvents, viewerOnEvent } from "~/calendar/lib/calendar-external.server";
 import { buildCalendarLinkDTO } from "~/calendar/lib/calendar-participants.server";
+import { loadSidebarBookingLinks } from "~/calendar/lib/booking-links-sidebar.server";
 
 /** Read a single cookie value from the request's Cookie header. */
 function readCookie(request: Request, name: string): string | null {
@@ -170,6 +171,7 @@ export async function loadCalendarData(
       orderBy: { linkedAt: "asc" },
     }),
   );
+  const bookingLinksP = opts.portal ? Promise.resolve(undefined) : loadSidebarBookingLinks(userId, request).catch(() => undefined);
   const myRolesP = termP.then((term) => getUserRoleInstances(userId, term?.id, request));
   // Same gate as Forms: Core, Admin, or Instructor.
   const canSetSelfCheckInP = canViewForms(userId, request);
@@ -292,6 +294,7 @@ export async function loadCalendarData(
     externalP,
   ]);
   const userRow = await userRowP;
+  const bookingLinks = await bookingLinksP;
   const timezone = resolveUserTimeZone(userRow);
   const bufferMin = settings?.defaultEventBufferMin ?? DEFAULT_BUFFER_MIN;
 
@@ -393,6 +396,7 @@ export async function loadCalendarData(
     timesheetGoogleSync: settings?.timesheetGoogleSync ?? false,
     defaultEventDest: readCookie(request, "dali_event_dest"),
     defaultEventDurationMin: parseDurationCookie(readCookie(request, "dali_event_duration")),
+    ...(bookingLinks ? { bookingLinks } : {}),
   };
   return data;
 }

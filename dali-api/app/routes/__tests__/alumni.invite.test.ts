@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-vi.mock("~/lib/db.server", () => ({ prisma: { user: { findUnique: vi.fn() } } }));
+vi.mock("~/alumni/lib/alumni-onboarding.server", () => ({ alumniLandingFor: vi.fn() }));
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
 vi.mock("~/lib/betterauth-session.server", () => ({ mintBetterAuthSession: vi.fn() }));
@@ -13,7 +13,7 @@ vi.mock("~/alumni/lib/alumni-invite.server", () => ({
 }));
 
 import { requireAuth } from "~/lib/auth";
-import { prisma } from "~/lib/db.server";
+import { alumniLandingFor } from "~/alumni/lib/alumni-onboarding.server";
 import { logAuditEvent } from "~/lib/audit";
 import { mintBetterAuthSession } from "~/lib/betterauth-session.server";
 import { appendBetterAuthSessionCookie } from "~/lib/betterauth-cookie.server";
@@ -30,6 +30,7 @@ const post = (fields: Record<string, string> = {}) =>
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(requireAuth).mockResolvedValue({ ok: false } as never);
+  vi.mocked(alumniLandingFor).mockImplementation(async (_id, path) => path);
   vi.mocked(mintBetterAuthSession).mockResolvedValue({ token: "sess", expiresAt: new Date(), sessionId: "s1" });
   vi.mocked(appendBetterAuthSessionCookie).mockImplementation(async (headers) => {
     headers.append("Set-Cookie", "ba=sess; Path=/");
@@ -51,12 +52,13 @@ describe("loader", () => {
     }
   });
 
-  it("sends someone already signed in as that user to onboarding, or home once onboarded", async () => {
+  it("sends someone already signed in as that user to the landing check's answer", async () => {
     vi.mocked(lookupAlumniInvite).mockResolvedValue({ status: "used", userId: "u1", firstName: "Ada" });
     vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1" } } as never);
-    vi.mocked(prisma.user.findUnique).mockResolvedValue({ alumniOnboardedAt: null } as never);
-    expect(((await runLoader()) as Response).headers.get("Location")).toBe("/alumni/onboarding");
-    vi.mocked(prisma.user.findUnique).mockResolvedValue({ alumniOnboardedAt: new Date() } as never);
+    vi.mocked(alumniLandingFor).mockResolvedValue("/alumni/onboarding?next=%2F");
+    expect(((await runLoader()) as Response).headers.get("Location")).toBe("/alumni/onboarding?next=%2F");
+    expect(alumniLandingFor).toHaveBeenCalledWith("u1", "/", expect.any(Request));
+    vi.mocked(alumniLandingFor).mockResolvedValue("/");
     expect(((await runLoader()) as Response).headers.get("Location")).toBe("/");
   });
 
@@ -68,12 +70,14 @@ describe("loader", () => {
 });
 
 describe("action", () => {
-  it("redeems, signs in with cookies, adopts the invite address and lands on onboarding", async () => {
+  it("redeems, signs in with cookies, adopts the invite address and lands where the landing check says", async () => {
     vi.mocked(redeemAlumniInvite).mockResolvedValue({ ok: true, userId: "u1", sentTo: "ada@example.com" });
+    vi.mocked(alumniLandingFor).mockResolvedValue("/alumni/onboarding?next=%2F");
 
     const res = (await post()) as Response;
 
-    expect(res.headers.get("Location")).toBe("/alumni/onboarding");
+    expect(res.headers.get("Location")).toBe("/alumni/onboarding?next=%2F");
+    expect(alumniLandingFor).toHaveBeenCalledWith("u1", "/", expect.any(Request));
     expect(res.headers.getSetCookie().join(";")).toContain("ba=sess");
     expect(mintBetterAuthSession).toHaveBeenCalledWith(expect.objectContaining({ userId: "u1" }));
     expect(adoptInviteAddress).toHaveBeenCalledWith("u1", "ada@example.com", expect.any(Request));

@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   QUEST_FIELDS,
+  SKIPPED_ANSWER,
   questPercent,
   filledCount,
   nextQuestField,
@@ -8,6 +9,11 @@ import {
   renderQuestion,
   toQuestProfile,
   splitAnswerList,
+  CHOICE_FIELD_KEYS,
+  birthdayFromParts,
+  choiceLabel,
+  classYearChoices,
+  isChoiceFieldKey,
   type QuestProfile,
 } from "../quest";
 
@@ -88,9 +94,7 @@ describe("renderQuestion", () => {
     const name = QUEST_FIELDS.find((f) => f.key === "name")!;
     const email = QUEST_FIELDS.find((f) => f.key === "email")!;
     expect(renderQuestion(name, { fullName: "Ada Lovelace" })).toContain("Ada Lovelace");
-    expect(renderQuestion(email, { emails: ["a@x.com", "b@y.com"] })).toContain(
-      "a@x.com, b@y.com",
-    );
+    expect(renderQuestion(email, { emails: ["a@x.com", "b@y.com"] })).toContain("\n• a@x.com\n• b@y.com");
   });
 
   it("falls back to generic wording without context", () => {
@@ -145,14 +149,10 @@ describe("nextQuestField", () => {
     expect(nextQuestField(p)?.key).toBe("email");
   });
 
-  it("never skips a required field, and runs out once optionals are skipped", () => {
+  it("runs out once every optional field is filled or stored as skipped", () => {
     const p = empty();
-    const skippedAll = QUEST_FIELDS.map((f) => f.key);
-    expect(nextQuestField(p, skippedAll)?.key).toBe("name");
-    p.name = "Ada Lovelace";
-    expect(nextQuestField(p, skippedAll)?.key).toBe("email");
-    p.email = "ada@x.com";
-    expect(nextQuestField(p, skippedAll)).toBeNull();
+    for (const f of QUEST_FIELDS) p[f.key] = f.required ? "x" : SKIPPED_ANSWER;
+    expect(nextQuestField(p)).toBeNull();
   });
 });
 
@@ -184,6 +184,26 @@ describe("toQuestProfile", () => {
     expect(after.email).toBe("ada@x.com");
     expect(after.history).toBe("confirmed");
     expect(after.openTo).toBe("confirmed");
+  });
+
+  it("reads stored skips as done, counts them, and never skips a required field", () => {
+    const keys = QUEST_FIELDS.map((f) => f.key);
+    const profile = toQuestProfile({ user: baseUser, confirmed: [], skipped: keys, workCount: 0 });
+    expect(profile.classYear).toBe(SKIPPED_ANSWER);
+    expect(profile.name).toBeNull();
+    expect(profile.email).toBeNull();
+    expect(nextQuestField(profile)?.key).toBe("name");
+    expect(filledCount(profile)).toBe(QUEST_FIELDS.filter((f) => !f.required).length);
+  });
+
+  it("keeps a real answer over a stored skip", () => {
+    const profile = toQuestProfile({
+      user: { ...baseUser, classYear: 2019 },
+      confirmed: [],
+      skipped: ["classYear"],
+      workCount: 0,
+    });
+    expect(profile.classYear).toBe("2019");
   });
 
   it("shows the preferred email over the personal one once confirmed", () => {
@@ -239,5 +259,64 @@ describe("toQuestProfile", () => {
     expect(
       toQuestProfile({ user: baseUser, confirmed: [], workCount: 0 }).classYear,
     ).toBeNull();
+  });
+});
+
+describe("choice fields", () => {
+  it("covers the structured fields and leaves free text alone", () => {
+    expect([...CHOICE_FIELD_KEYS]).toEqual([
+      "name",
+      "email",
+      "classYear",
+      "currentLocation",
+      "history",
+      "askMeAbout",
+      "birthday",
+      "dietaryRestrictions",
+      "openTo",
+    ]);
+    for (const key of ["work", "pastWork", "funFact", "outsideOfWork", "majors", "minors", "hometown", "linkedinUrl", "personalSite"]) {
+      expect(isChoiceFieldKey(key)).toBe(false);
+    }
+  });
+
+  it("builds the reply bubble for each choice", () => {
+    expect(choiceLabel("name", { confirmed: true })).toBe("yep");
+    expect(choiceLabel("email", { address: "ada@example.com" })).toBe("ada@example.com");
+    expect(choiceLabel("classYear", { year: 2022 })).toBe("2022");
+    expect(choiceLabel("currentLocation", { label: "Brooklyn, New York" })).toBe("Brooklyn, New York");
+    expect(choiceLabel("history", { action: "looks-right" })).toBe("looks right");
+    expect(choiceLabel("history", { action: "role" }, "Design")).toBe("Design");
+    expect(choiceLabel("history", { action: "role-skip" })).toBe("not sure, skip");
+    expect(choiceLabel("askMeAbout", { items: ["Startups", "Grad school"] })).toBe("Startups, Grad school");
+    expect(choiceLabel("birthday", { month: 6, day: 5 })).toBe("June 5");
+    expect(choiceLabel("dietaryRestrictions", { option: "Vegan" })).toBe("Vegan");
+    expect(choiceLabel("openTo", { coffeeChats: true, mentoring: true })).toBe("coffee chats, mentoring");
+    expect(choiceLabel("openTo", {})).toBe("none right now");
+  });
+
+  it("offers class years from next year back to 1990", () => {
+    const years = classYearChoices(new Date(Date.UTC(2026, 5, 1)));
+    expect(years[0]).toBe(2027);
+    expect(years.at(-1)).toBe(1990);
+    expect(new Set(years).size).toBe(years.length);
+  });
+
+  it("turns month, day and year into a date, rejecting impossible ones", () => {
+    expect(birthdayFromParts(6, 5, 2001)).toBe("2001-06-05");
+    expect(birthdayFromParts(2, 29, 2000)).toBe("2000-02-29");
+    expect(birthdayFromParts(2, 29, 2001)).toBeNull();
+    expect(birthdayFromParts(4, 31, 2001)).toBeNull();
+    expect(birthdayFromParts(0, 1, 2001)).toBeNull();
+    expect(birthdayFromParts(6, 5, 1850)).toBeNull();
+    expect(birthdayFromParts(Number.NaN, 5, 2001)).toBeNull();
+    expect(birthdayFromParts(6, 5, Number.NaN)).toBeNull();
+  });
+
+  it("counts a confirmed None as answered for dietary restrictions", () => {
+    const user = { ...baseUser, dietaryRestrictions: "" };
+    expect(toQuestProfile({ user, confirmed: [], workCount: 0 }).dietaryRestrictions).toBeNull();
+    expect(toQuestProfile({ user, confirmed: ["dietaryRestrictions"], workCount: 0 }).dietaryRestrictions).toBe("None");
+    expect(toQuestProfile({ user: { ...user, dietaryRestrictions: "Vegan" }, confirmed: [], workCount: 0 }).dietaryRestrictions).toBe("Vegan");
   });
 });

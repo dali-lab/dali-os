@@ -6,7 +6,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn().mockResolvedValue(false) }));
-vi.mock("~/lib/project-access", () => ({ canEditProject: vi.fn() }));
+vi.mock("~/lib/project-access.server", () => ({ canEditProject: vi.fn() }));
 vi.mock("~/lib/transcription/chunks.server", () => ({ deletePrefix: vi.fn() }));
 vi.mock("~/calendar/lib/meeting-recording.server", () => ({
   canReadRecording: vi.fn(),
@@ -36,7 +36,7 @@ vi.mock("~/projects/lib/task-create.server", () => {
 
 
 import { requireAuth } from "~/lib/auth";
-import { canEditProject } from "~/lib/project-access";
+import { canEditProject } from "~/lib/project-access.server";
 import { prisma } from "~/lib/db.server";
 import { canRecordInto } from "~/calendar/lib/meeting-recording.server";
 import { createTask, TaskCreateError } from "~/projects/lib/task-create.server";
@@ -89,7 +89,7 @@ beforeEach(() => {
     workspaceId: "proj1",
   } as never);
   vi.mocked(prisma.task.findMany).mockResolvedValue([] as never);
-  vi.mocked(createTask).mockResolvedValue({ id: "task1", status: "Todo", position: 0 });
+  vi.mocked(createTask).mockResolvedValue({ id: "task1", status: "Todo", position: 0 } as never);
   vi.mocked(canEditProject).mockResolvedValue(true);
 });
 
@@ -161,16 +161,14 @@ describe('POST /api/meeting-recordings/:id { action: "createTasks" }', () => {
     expect(createTask).toHaveBeenCalledWith(expect.objectContaining({ status: "Backlog" }));
   });
 
-  it("requires a due date outside Backlog, creating nothing", async () => {
+  it("lets a planned item through without a due date, with no feature flag involved, leaving the fill to createTask", async () => {
     const res = await run({
       action: "createTasks",
-      items: [
-        { index: 1, title: "Follow up with partner", status: "Backlog" },
-        { index: 0, title: "Send the revised scope", status: "Todo" },
-      ],
+      items: [{ index: 0, title: "Send the revised scope", status: "Todo" }],
     });
-    expect(res.status).toBe(400);
-    expect(createTask).not.toHaveBeenCalled();
+    expect(res.status).toBe(200);
+    expect(createTask).toHaveBeenCalledWith(expect.objectContaining({ status: "Todo", dueAt: undefined }));
+    expect(await res.json()).toEqual({ created: [{ index: 0, taskId: "task1", projectId: "proj1" }] });
   });
 
   it("rejects an unknown status", async () => {
@@ -195,6 +193,7 @@ describe('POST /api/meeting-recordings/:id { action: "createTasks" }', () => {
       assigneeUserIds: ["u-ada"],
       dueAt: new Date("2026-10-17T00:00:00.000Z"),
       sourceRecordingId: "rec1",
+      request: expect.any(Request),
     });
     // The action item's taskId is written back for the dedup guard.
     expect(prisma.meetingRecording.update).toHaveBeenCalledWith({

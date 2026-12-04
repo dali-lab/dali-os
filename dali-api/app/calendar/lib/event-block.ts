@@ -149,16 +149,36 @@ export function timeEntryIssue(t: TimeEntryDTO): string | null {
 // through dark "Blueberry") stay readable instead of always getting white text.
 // Falls back to white for anything we can't parse as a hex color.
 export function readableTextColor(bg: string): string {
-  const hex = bg.trim().replace(/^#/, "");
-  const full = hex.length === 3 ? hex.replace(/(.)/g, "$1$1") : hex;
-  if (full.length !== 6 || /[^0-9a-f]/i.test(full)) return "#ffffff";
-  const r = parseInt(full.slice(0, 2), 16);
-  const g = parseInt(full.slice(2, 4), 16);
-  const b = parseInt(full.slice(4, 6), 16);
+  const rgb = parseHexRgb(bg);
+  if (!rgb) return "#ffffff";
   // Rec. 601 luma; above ~0.6 the fill reads as light → switch to dark ink.
-  const luma = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  const luma = (0.299 * rgb.r + 0.587 * rgb.g + 0.114 * rgb.b) / 255;
   return luma > 0.6 ? "#1e2733" : "#ffffff";
 }
+
+type Rgb = { r: number; g: number; b: number };
+
+function parseHexRgb(bg: string): Rgb | null {
+  const hex = bg.trim().replace(/^#/, "");
+  const full = hex.length === 3 ? hex.replace(/(.)/g, "$1$1") : hex;
+  if (full.length !== 6 || /[^0-9a-f]/i.test(full)) return null;
+  return {
+    r: parseInt(full.slice(0, 2), 16),
+    g: parseInt(full.slice(2, 4), 16),
+    b: parseInt(full.slice(4, 6), 16),
+  };
+}
+
+function mixRgb(c: Rgb, toward: Rgb, t: number): string {
+  const ch = (a: number, b: number) => Math.round(a + (b - a) * t);
+  return `rgb(${ch(c.r, toward.r)} ${ch(c.g, toward.g)} ${ch(c.b, toward.b)})`;
+}
+
+// The dark ink solid blocks use, the light page, and the dark shell's plane —
+// the three poles the pastel mixes toward (see .event-pastel in app.css).
+const PASTEL_INK: Rgb = { r: 30, g: 39, b: 51 };
+const PASTEL_PAGE: Rgb = { r: 255, g: 255, b: 255 };
+const PASTEL_PLANE_DARK: Rgb = { r: 32, g: 33, b: 42 };
 
 /** How to paint an event's coloured surface, in whichever view is drawing it.
  *  An invitation the viewer hasn't answered draws hollow — the event's colour
@@ -173,12 +193,34 @@ export function readableTextColor(bg: string): string {
  *  than have one derived from its fill. */
 export function eventSkin(block: EventBlock): {
   outlined: boolean;
+  /** True when the block wears the pastel wash + left strip, which replaces
+   *  the week grid's own inset left bar. */
+  pastel: boolean;
   className: string;
   style: React.CSSProperties;
 } {
   if (!block.unanswered) {
+    const rgb = block.bgColor ? parseHexRgb(block.bgColor) : null;
+    if (block.bgColor && rgb) {
+      // Pastel body, full-strength left strip, colour-tinted ink. The values
+      // ride CSS custom properties so the dark shell can flip the wash toward
+      // its own plane (.event-pastel in app.css).
+      return {
+        outlined: false,
+        pastel: true,
+        className: `${block.className} event-pastel`,
+        style: {
+          "--event-pastel-edge": block.bgColor,
+          "--event-pastel-bg": mixRgb(rgb, PASTEL_PAGE, 0.84),
+          "--event-pastel-ink": mixRgb(rgb, PASTEL_INK, 0.62),
+          "--event-pastel-bg-dark": mixRgb(rgb, PASTEL_PLANE_DARK, 0.72),
+          "--event-pastel-ink-dark": mixRgb(rgb, PASTEL_PAGE, 0.72),
+        } as React.CSSProperties,
+      };
+    }
     return {
       outlined: false,
+      pastel: false,
       className: block.className,
       style: block.bgColor
         ? { backgroundColor: block.bgColor, color: readableTextColor(block.bgColor) }
@@ -187,6 +229,7 @@ export function eventSkin(block: EventBlock): {
   }
   return {
     outlined: true,
+    pastel: false,
     // Ink comes from the theme rather than the event colour: the light end of
     // the palette (a Google "Banana", our own -light accents) is unreadable as
     // text on the page behind it, and the border carries the colour anyway.

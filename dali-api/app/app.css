@@ -93,6 +93,15 @@
   /* Toast time bar: the duration is set per toast inline; only the curve lives here. */
   --animate-toast-timer: toast-timer linear forwards;
 
+  /* The bulk-selection bar pops up from the bottom edge when rows get selected. */
+  --animate-bar-pop: bar-pop 220ms cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
+  /* Floating menus and popovers fade in. Opacity only: their position lives in
+     an inline transform from the floating-ui middleware, which a transform
+     keyframe would override mid-flight. */
+  --animate-panel-in: panel-in 120ms ease-out both;
+  /* Small content swaps (a sprint caption, a panel body) rise in place. */
+  --animate-fade-rise: fade-rise 200ms cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
+
   /* ── Brand gradients (guide §3.3) ── */
   --grad-teal:        linear-gradient(180deg, #00ADAB 0%, #80D5CD 100%);
   --grad-yellow:      linear-gradient(180deg, #FFD461 0%, #FFE7A5 100%);
@@ -235,6 +244,16 @@
   /* The week 5 build scene's arcade chrome. Without the pixel face the Press Start button
      silently falls back to a text font and loses the whole look. */
   --font-arcade: "Press Start 2P", ui-monospace, "Courier New", monospace;
+
+  /* Guest booking pages. Light values here; dark ones under html.dark .guest-page. */
+  --color-guest-bg:         #ffffff;
+  --color-guest-ink:        #1E5779;
+  --color-guest-link:       #1E5779;
+  --color-guest-pick:       #1E5779;
+  --color-guest-on-pick:    #ffffff;
+  --color-guest-open:       rgb(128 213 205 / 40%);
+  --color-guest-open-hover: rgb(128 213 205 / 60%);
+  --color-guest-open-ink:   #00807F;
 }
 
 /* Dark mode overrides — toggled via html.dark (see lib/theme.ts + settings Appearance). */
@@ -320,14 +339,16 @@ html.dark,
   border-color: var(--color-border);
 }
 
-input, textarea, select {
-  background-color: var(--color-card);
-  color: var(--color-foreground);
-  border-color: var(--color-border);
-}
+@layer base {
+  input, textarea, select {
+    background-color: var(--color-card);
+    color: var(--color-foreground);
+    border-color: var(--color-border);
+  }
 
-input::placeholder, textarea::placeholder {
-  color: var(--color-muted-foreground);
+  input::placeholder, textarea::placeholder {
+    color: var(--color-muted-foreground);
+  }
 }
 
 /* Number inputs: drop the browser's up/down spinner arrows (they clash with the
@@ -661,6 +682,30 @@ select:not(:disabled) {
   from {
     opacity: 0;
     transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes bar-pop {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+}
+
+@keyframes panel-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes fade-rise {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
   }
   to {
     opacity: 1;
@@ -1502,9 +1547,27 @@ html.os-shell > body::-webkit-scrollbar-track {
    itself*, never a literal. The card token is a different hue in each shell
    (navy under the brand theme, the neutral #2b2b36 plane under `.os-shell`), so
    a hardcoded blue-black read as a foreign colour sitting on the app. */
+/* Pastel event block: the body washes the event colour toward the page, the
+   left strip keeps it at full strength, and the ink darkens it for text. The
+   dark shell flips the wash toward its own plane instead. Values are computed
+   per event in eventSkin (app/calendar/lib/event-block.ts). */
+.event-pastel {
+  background-color: var(--event-pastel-bg);
+  color: var(--event-pastel-ink);
+  border-left: 3px solid var(--event-pastel-edge);
+}
+:where(.dark) .event-pastel {
+  background-color: var(--event-pastel-bg-dark);
+  color: var(--event-pastel-ink-dark);
+}
+
 .cal-surface {
   border: none;
-  background: var(--color-card);
+  background-color: var(--color-card);
+  /* A faint navy wash (same hue as the shadows) composited over the card, so
+     the panel reads as its own plane on a white page; the dark rule below
+     replaces it with the white lift. */
+  background-image: linear-gradient(rgba(8, 35, 48, 0.04), rgba(8, 35, 48, 0.04));
   box-shadow:
     0 1px 2px rgba(8, 35, 48, 0.12),
     0 8px 16px -6px rgba(8, 35, 48, 0.16),
@@ -2406,4 +2469,33 @@ html:root .font-heading.text-\[32px\] {
 
 @media (prefers-reduced-motion: reduce) {
   .opp-block-drop { animation: none; }
+}
+
+/* Guest booking pages sit outside the member shell. The host panel keeps brand navy in
+   both schemes; dark mode swaps the page to a night-navy ground (Paper G1d-G3d). */
+.guest-page {
+  --color-navy: #1E5779;
+  --color-dark-blue: #1E5779;
+  color-scheme: light;
+}
+
+html.dark .guest-page {
+  --color-guest-bg:         #0d1a23;
+  --color-guest-ink:        #eef3f6;
+  --color-guest-link:       #80d5cd;
+  --color-guest-pick:       #80d5cd;
+  --color-guest-on-pick:    #082330;
+  --color-guest-open:       rgb(128 213 205 / 16%);
+  --color-guest-open-hover: rgb(128 213 205 / 26%);
+  --color-guest-open-ink:   #80d5cd;
+  --color-os-fg:            #eef3f6;
+  --color-os-grey:          #a7b6c1;
+  --color-os-muted:         #7d8e9c;
+  --color-os-card:          #16283a;
+  --color-os-well:          #1f3240;
+  --color-os-container:     #2a3f4d;
+  --color-os-container-hi:  #3d5566;
+  --color-brand-off:        #16283a;
+  --color-border:           #2a3f4d;
+  color-scheme: dark;
 }

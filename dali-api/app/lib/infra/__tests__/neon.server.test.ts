@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { flattenConsumption, getConsumption, getNeonInventory } from "../neon.server";
+import { flattenConsumption, getConsumption, getNeonInventory, setProjectQuota } from "../neon.server";
 
 const fetchMock = vi.fn();
 
@@ -133,5 +133,56 @@ describe("getNeonInventory", () => {
       url.includes("/organizations/") ? new Response("", { status: 404 }) : json({ projects: [] }),
     );
     expect((await getNeonInventory("org-dali-1")).plan).toBeNull();
+  });
+});
+
+describe("setProjectQuota", () => {
+  const project = (quota?: Record<string, number>) => json({ project: { id: "np-a", settings: quota ? { quota } : {} } });
+  const patchBody = () => JSON.parse((fetchMock.mock.calls[1][1] as RequestInit).body as string);
+
+  it("sends every quota, keeping limits the caller didn't change", async () => {
+    fetchMock
+      .mockResolvedValueOnce(project({ active_time_seconds: 3600, written_data_bytes: 5e9, compute_time_seconds: 100 }))
+      .mockResolvedValueOnce(json({ operations: [] }));
+    await setProjectQuota("np-a", { compute_time_seconds: 7200 });
+    expect(urls()[1].pathname).toBe("/api/v2/projects/np-a");
+    expect((fetchMock.mock.calls[1][1] as RequestInit).method).toBe("PATCH");
+    expect(patchBody()).toEqual({
+      project: {
+        settings: {
+          quota: {
+            active_time_seconds: 3600,
+            compute_time_seconds: 7200,
+            written_data_bytes: 5e9,
+            data_transfer_bytes: 0,
+            logical_size_bytes: 0,
+          },
+        },
+      },
+    });
+  });
+
+  it("clears a limit set to 0", async () => {
+    fetchMock.mockResolvedValueOnce(project({ logical_size_bytes: 1e9 })).mockResolvedValueOnce(json({ operations: [] }));
+    await setProjectQuota("np-a", { logical_size_bytes: 0 });
+    expect(patchBody().project.settings.quota.logical_size_bytes).toBe(0);
+  });
+
+  it("treats a project with no quota as all unlimited", async () => {
+    fetchMock.mockResolvedValueOnce(project()).mockResolvedValueOnce(json({ operations: [] }));
+    await setProjectQuota("np-a", { data_transfer_bytes: 2e9 });
+    expect(patchBody().project.settings.quota).toEqual({
+      active_time_seconds: 0,
+      compute_time_seconds: 0,
+      written_data_bytes: 0,
+      data_transfer_bytes: 2e9,
+      logical_size_bytes: 0,
+    });
+  });
+
+  it("doesn't patch when the current quota can't be read", async () => {
+    fetchMock.mockResolvedValueOnce(new Response("", { status: 500 }));
+    await expect(setProjectQuota("np-a", { compute_time_seconds: 1 })).rejects.toThrow("500");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

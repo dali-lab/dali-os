@@ -2,16 +2,12 @@
 
 import { prisma, Prisma } from "~/lib/db.server";
 import { canEditProject } from "./access";
-
-const STORY_STATUSES = ["Todo", "InProgress", "Done"] as const;
-type StoryStatus = (typeof STORY_STATUSES)[number];
+import { loadProjectRollups } from "~/projects/lib/rollup-status.server";
+import type { TaskStatus } from "~/projects/lib/task-board";
+import { STATUS_OVERRIDE_PROPERTY, parseStatusOverride, rollupFields } from "./_status-override";
 
 const STORY_PRIORITIES = ["Must", "Should", "Could", "Wont"] as const;
 type StoryPriority = (typeof STORY_PRIORITIES)[number];
-
-function isStoryStatus(x: unknown): x is StoryStatus {
-  return typeof x === "string" && (STORY_STATUSES as readonly string[]).includes(x);
-}
 
 function isStoryPriority(x: unknown): x is StoryPriority {
   return typeof x === "string" && (STORY_PRIORITIES as readonly string[]).includes(x);
@@ -34,10 +30,7 @@ export const UPDATE_STORY_PROPERTIES = {
   storyId: { type: "string", minLength: 1 },
   title: { type: "string", minLength: 1, maxLength: 500 },
   notes: { type: "string", maxLength: 5000 },
-  status: {
-    type: "string",
-    enum: STORY_STATUSES as unknown as string[],
-  },
+  statusOverride: STATUS_OVERRIDE_PROPERTY,
   startsAt: {
     type: "string",
     description:
@@ -79,7 +72,7 @@ type Input = {
   storyId: string;
   title?: string;
   notes?: string;
-  status?: StoryStatus;
+  statusOverride?: string | null;
   startsAt?: string;
   endsAt?: string;
   priority?: string;
@@ -110,7 +103,7 @@ export async function runUpdateStory(callerId: string, input: Input) {
   const data: {
     title?: string;
     notes?: string | null;
-    status?: StoryStatus;
+      statusOverride?: TaskStatus | null;
     startsAt?: Date | null;
     endsAt?: Date | null;
     priority?: StoryPriority | null;
@@ -128,12 +121,8 @@ export async function runUpdateStory(callerId: string, input: Input) {
     const trimmed = input.notes.trim();
     data.notes = trimmed === "" ? null : trimmed;
   }
-  if (input.status !== undefined) {
-    if (!isStoryStatus(input.status)) {
-      throw new UpdateStoryError("Invalid status", 400);
-    }
-    data.status = input.status;
-  }
+  const statusOverride = parseStatusOverride(input.statusOverride);
+  if (statusOverride !== undefined) data.statusOverride = statusOverride;
   if (input.successMetric !== undefined) data.successMetric = normText(input.successMetric) ?? null;
   if (input.acceptanceCriteria !== undefined)
     data.acceptanceCriteria = normText(input.acceptanceCriteria) ?? null;
@@ -196,5 +185,6 @@ export async function runUpdateStory(callerId: string, input: Input) {
   }
 
   await prisma.$transaction(ops);
-  return { ok: true, storyId: input.storyId };
+  const rollup = (await loadProjectRollups(story.epic.projectId)).stories.get(input.storyId);
+  return { ok: true, storyId: input.storyId, ...(rollup ? rollupFields(rollup) : {}) };
 }

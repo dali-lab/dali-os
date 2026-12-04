@@ -3,12 +3,12 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/roles", () => ({
   currentTerm: vi.fn(),
-  getActiveCoreCycleTermIds: vi.fn(),
+  getCoreAccessTermIds: vi.fn(),
   isLabMentor: vi.fn(),
 }));
 
 import { prisma } from "~/lib/db.server";
-import { currentTerm, getActiveCoreCycleTermIds, isLabMentor } from "~/lib/roles";
+import { currentTerm, getCoreAccessTermIds, isLabMentor } from "~/lib/roles";
 import {
   resolveDynamicQuery,
   resolveDynamicQueries,
@@ -24,7 +24,7 @@ const TERM = "term-26S";
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(currentTerm).mockResolvedValue({ id: TERM } as never);
-  vi.mocked(getActiveCoreCycleTermIds).mockResolvedValue([TERM]);
+  vi.mocked(getCoreAccessTermIds).mockResolvedValue([TERM]);
   mockPrisma.projectAssignment!.findMany.mockResolvedValue([]);
   mockPrisma.domainLeadAssignment!.findMany.mockResolvedValue([]);
   mockPrisma.coreAssignment!.findMany.mockResolvedValue([]);

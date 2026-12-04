@@ -87,10 +87,12 @@ import { runInterviewReminders } from "~/jobs/interview-reminders.server";
 import { runStandupPrompts } from "~/jobs/standup-prompts.server";
 import { runTimesheetDueReminders } from "~/jobs/timesheet-due-reminders.server";
 import { runTaskAutoArchive } from "~/jobs/task-auto-archive.server";
+import { runTaskSprints } from "~/jobs/task-sprints.server";
 import { runMembershipStatusSync } from "~/jobs/membership-status-sync.server";
 import { runSigningIssuance } from "~/jobs/signing-issuance.server";
 import { runSlackIdentitySync } from "~/jobs/slack-identity-sync.server";
 import { runOutboundDrain } from "~/lib/outbound.server";
+import { runGalleryEmbed } from "~/jobs/gallery-embed.server";
 import { runDocSearchIndex } from "~/jobs/doc-search-index.server";
 import { runInfraSnapshot } from "~/jobs/infra-snapshot.server";
 import { runTimetableSync } from "~/jobs/timetable-sync.server";
@@ -106,6 +108,7 @@ import { runRecordingFinalizer } from "~/jobs/recording-finalizer.server";
 import { runMeetingRecordPrompts } from "~/jobs/meeting-record-prompts.server";
 import { runMeetingNotesNudge } from "~/jobs/meeting-notes-nudge.server";
 import { runOpportunitiesFreshness } from "~/jobs/opportunities-freshness.server";
+import { runAlumniOutreachNudge } from "~/jobs/alumni-outreach-nudge.server";
 import { runUnpaidExpenseReminders } from "~/expenses/lib/reminders.server";
 
 export const JOBS: JobDefinition[] = [
@@ -352,9 +355,17 @@ export const JOBS: JobDefinition[] = [
     handler: runRetentionJanitor,
   },
   {
+    name: "task-sprints",
+    description:
+      "Places dated tasks in their board's sprint, then rolls unfinished tasks into the current sprint when a sprint ends, adding to their carry count and moving only default deadlines. Boards with no sprints are skipped.",
+    intervalMinutes: 60,
+    enabledByDefault: false,
+    handler: runTaskSprints,
+  },
+  {
     name: "task-auto-archive",
     description:
-      "Archives Done/Cancelled tasks left untouched past the threshold so they drop off the project board.",
+      "Archives Done tasks (from when they were completed) and Cancelled tasks (from when they were cancelled) past the threshold so they drop off the project board.",
     // Weekly cadence; the board's Archive button can run the same sweep early.
     intervalMinutes: 10080,
     settings: [
@@ -419,6 +430,23 @@ export const JOBS: JobDefinition[] = [
       },
     ],
     handler: runDocSearchIndex,
+  },
+  {
+    name: "gallery-embed",
+    description:
+      "Embeds gallery photos in the background so search finds what is in them and each photo shows similar ones. Picks photos with no embedding, or one from an older model, oldest first. Skips when the embedding service is not configured.",
+    intervalMinutes: 2,
+    settings: [
+      {
+        key: "batchSize",
+        label: "Photos per run",
+        unit: "",
+        min: 1,
+        max: 100,
+        default: 25,
+      },
+    ],
+    handler: runGalleryEmbed,
   },
   {
     name: "signing-issuance",
@@ -667,6 +695,14 @@ export const JOBS: JobDefinition[] = [
       { key: "chatAskDays", label: "Close coffee chat asks after", unit: "days", min: 7, max: 120, default: 30 },
     ],
     handler: runOpportunitiesFreshness,
+  },
+  {
+    name: "alumni-outreach-nudge",
+    description:
+      "Reminds a card's owners when an alum emailed from Core > Alumni hasn't replied after 10 days. One reminder per email.",
+    intervalMinutes: 24 * 60,
+    enabledByDefault: false,
+    handler: runAlumniOutreachNudge,
   },
 ];
 

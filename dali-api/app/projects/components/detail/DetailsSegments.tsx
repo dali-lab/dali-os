@@ -619,6 +619,9 @@ function DetailsReadOs({
         ) : (
           dash
         )}
+        {project.deploymentUrl && project.deploymentUrlPartnerVisible && (
+          <span className="block text-xs text-muted-foreground">Partners can open this link</span>
+        )}
       </DetailRow>
 
       <div className="border-t border-os-container">
@@ -739,6 +742,12 @@ function DetailsEditOs({
           defaultValue={project.deploymentUrl ?? ""}
           placeholder="https://projectname.fly.dev"
           className={cn(field, "font-mono")}
+        />
+        <Toggle
+          name="deploymentUrlPartnerVisible"
+          defaultChecked={project.deploymentUrlPartnerVisible}
+          label="Partners can open this link"
+          className="mt-2"
         />
       </DetailEditRow>
 

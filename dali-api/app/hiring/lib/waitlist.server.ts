@@ -21,16 +21,16 @@
 //     Accepted/Rejected Released Decision, the previous Waitlisted entry
 //     becomes inactive automatically because the latest-released record wins.
 
+import { renderSlotMail } from "~/hiring/lib/slot-mail.server";
 import { prisma } from "~/lib/db.server";
 import type { CycleApplicants } from "~/generated/prisma/enums";
-import { renderForSlot, decisionSlot, CONTINUED_INTEREST_SLOT } from "~/hiring/lib/email-variables";
+import { decisionSlot, CONTINUED_INTEREST_SLOT } from "~/hiring/lib/email-variables";
 import { logAuditEvent } from "~/lib/audit";
 import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
 import { promoteToMember } from "~/members/lib/membership.server";
 import {
   sendWelcome,
   acceptanceEmailVars,
-  acceptanceLogoHtml,
 } from "~/members/lib/welcome.server";
 import {
   provisionNewMember,
@@ -436,7 +436,7 @@ export async function acceptFromWaitlist(args: {
     const domainName = da.domain.displayName ?? da.domain.name ?? "";
     const to = intendedEmail;
     if (to && user) {
-      const { subject, html } = renderForSlot(
+      const { subject, html, text } = renderSlotMail(
         decisionSlot("Accepted"),
         binding,
         {
@@ -453,7 +453,8 @@ export async function acceptFromWaitlist(args: {
         target: to,
         recipientUserId: da.application.userId,
         subject,
-        bodyHtml: html + acceptanceLogoHtml(),
+        bodyHtml: html,
+        bodyText: text,
         eventType: "hiring.waitlist.accept",
       });
       _waitlistEmailId = id;
@@ -583,7 +584,7 @@ export async function removeFromWaitlist(args: {
       const to = user.dartmouthEmail ?? (user.netId ? `${user.netId}@dartmouth.edu` : null);
       const template = await getHiringEmail(CONTINUED_INTEREST_SLOT);
       if (to && template) {
-        const rendered = renderForSlot(CONTINUED_INTEREST_SLOT, template, {
+        const rendered = renderSlotMail(CONTINUED_INTEREST_SLOT, template, {
           firstName: user.firstName,
           domain: da.domain.displayName ?? da.domain.name ?? "",
         });
@@ -595,6 +596,7 @@ export async function removeFromWaitlist(args: {
           recipientUserId: da.application.userId,
           subject: rendered.subject,
           bodyHtml: rendered.html,
+          bodyText: rendered.text,
           eventType: "hiring.waitlist.remove",
         });
         emailId = id;

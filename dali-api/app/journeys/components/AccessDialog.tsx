@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { useFetcher } from "react-router";
-import { ShieldCheck, X } from "lucide-react";
+import { HelpCircle, ShieldCheck, X } from "lucide-react";
 import { Modal } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
 import { buttonClasses } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
+import { Tooltip } from "~/components/ui/floating";
 import type { loader as accessLoader } from "~/journeys/routes/journeys.access";
 import { accessPath } from "~/journeys/lib/paths";
 import { JourneyAccessDetail } from "./JourneyAccess";
@@ -39,9 +40,34 @@ function AccessDialog({ journeyId, onClose }: { journeyId: string; onClose: () =
   return (
     <Modal open onClose={onClose} labelledBy="journey-access-title" containerClassName={modalCardClass("max-w-2xl")}>
       <div className="mb-2 flex items-center justify-between">
-        <h2 id="journey-access-title" className="text-xs font-semibold uppercase tracking-widest text-os-grey">
-          Access
-        </h2>
+        <div className="flex items-center gap-1.5">
+          <h2 id="journey-access-title" className="text-xs font-semibold uppercase tracking-widest text-os-grey">
+            Access
+          </h2>
+          <Tooltip
+            variant="rich"
+            content={
+              <dl className="grid max-w-xs gap-2 text-xs leading-5">
+                <div>
+                  <dt className="font-medium text-foreground">Owner</dt>
+                  <dd className="text-os-grey">Edits and publishes content, deletes the journey, and manages access.</dd>
+                </div>
+                <div>
+                  <dt className="font-medium text-foreground">Can edit</dt>
+                  <dd className="text-os-grey">Edits and publishes content.</dd>
+                </div>
+                <div>
+                  <dt className="font-medium text-foreground">Everyone else</dt>
+                  <dd className="text-os-grey">Takes the journey once it's published.</dd>
+                </div>
+              </dl>
+            }
+          >
+            <button type="button" aria-label="What each role can do" className="text-os-muted transition-colors hover:text-foreground">
+              <HelpCircle className="h-3.5 w-3.5" aria-hidden />
+            </button>
+          </Tooltip>
+        </div>
         <IconButton label="Close" icon={X} onClick={onClose} />
       </div>
       {loaded && "entry" in loaded ? (

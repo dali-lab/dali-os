@@ -1,13 +1,13 @@
 import { Form, redirect, useActionData, useLoaderData, useNavigation } from "react-router";
 import type { Route } from "./+types/alumni.invite.$token";
 import { requireAuth } from "~/lib/auth";
-import { prisma } from "~/lib/db.server";
 import { logAuditEvent } from "~/lib/audit";
 import { getClientIp } from "~/lib/rate-limit";
 import { clearSessionCookie } from "~/lib/cookies";
 import { mintBetterAuthSession } from "~/lib/betterauth-session.server";
 import { appendBetterAuthSessionCookie } from "~/lib/betterauth-cookie.server";
 import { lookupAlumniInvite, redeemAlumniInvite, sendFreshAlumniInvite } from "~/alumni/lib/alumni-invite.server";
+import { alumniLandingFor } from "~/alumni/lib/alumni-onboarding.server";
 import { adoptInviteAddress } from "~/members/lib/contact-email.server";
 import { AuthButton } from "~/components/auth/AuthButton";
 import { AuthNotice, AuthShellV2 } from "~/components/auth/v2";
@@ -18,11 +18,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const invite = await lookupAlumniInvite(params.token);
   const auth = await requireAuth(request);
   if (auth.ok && invite.userId === auth.user.sub) {
-    const row = await prisma.user.findUnique({
-      where: { id: auth.user.sub },
-      select: { alumniOnboardedAt: true },
-    });
-    return redirect(row?.alumniOnboardedAt ? "/" : "/alumni/onboarding");
+    return redirect(await alumniLandingFor(auth.user.sub, "/", request));
   }
   return invite.status === "valid"
     ? { status: "valid" as const, firstName: invite.firstName ?? "" }
@@ -56,7 +52,8 @@ export async function action({ request, params }: Route.ActionArgs) {
     metadata: { via: "alumni-invite", method: "alumni-invite" },
     request,
   });
-  return redirect("/alumni/onboarding", { headers });
+  const landing = await alumniLandingFor(redeemed.userId, "/", request);
+  return redirect(landing, { headers });
 }
 
 export default function AlumniInvite() {

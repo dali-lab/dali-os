@@ -15,7 +15,14 @@ import { prisma } from "~/lib/db.server";
 import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
 import { getFrontendUrl } from "~/lib/app-env";
 import { escapeHtml } from "~/lib/email";
-import { renderEmailDocument } from "~/email/lib/layout";
+import {
+  DEFAULT_SETTINGS_PATH,
+  MEMBER_COLORS,
+  primaryButton,
+  footerText,
+  renderMemberFrame,
+  smallCaps,
+} from "~/email/lib/member-frame";
 import { getZonedParts, zonedWallTimeUtc, APPLICATION_TZ } from "~/lib/timezone";
 import { NOT_CANCELLED_MEETING } from "~/lib/notifications.server";
 import { EVENT_TYPES, type EventDef } from "~/lib/notification-events";
@@ -125,18 +132,31 @@ export type DigestRow = {
   createdAt: Date;
 };
 
-export type DigestArgs = { firstName: string; now: Date; rows: DigestRow[] };
+export type DigestArgs = {
+  firstName: string;
+  now: Date;
+  rows: DigestRow[];
+  frequency?: DigestFrequency;
+};
 
-function groupByLabel(rows: DigestRow[]): Map<string, DigestRow[]> {
-  const byLabel = new Map<string, DigestRow[]>();
+const OTHER_AREA = "Other";
+const AREA_DOT_COLORS = [
+  MEMBER_COLORS.accent,
+  MEMBER_COLORS.teal,
+  MEMBER_COLORS.muted,
+  MEMBER_COLORS.grey,
+];
+
+function groupByArea(rows: DigestRow[]): Map<string, DigestRow[]> {
+  const byArea = new Map<string, DigestRow[]>();
   for (const row of rows) {
     const def: EventDef | undefined = EVENT_TYPES[row.eventType as keyof typeof EVENT_TYPES];
-    const label = def?.label ?? "Other";
-    const list = byLabel.get(label) ?? [];
+    const area = def?.area ?? OTHER_AREA;
+    const list = byArea.get(area) ?? [];
     list.push(row);
-    byLabel.set(label, list);
+    byArea.set(area, list);
   }
-  return byLabel;
+  return byArea;
 }
 
 function absolute(link: string | null, base: string): string | null {
@@ -145,45 +165,49 @@ function absolute(link: string | null, base: string): string | null {
   return `${base}${link.startsWith("/") ? "" : "/"}${link}`;
 }
 
-// Titles and bodies come from notification rows, which carry user-authored text
-// (task titles, comment snippets, partner names). They were interpolated raw.
+export function digestHeadline(n: number, frequency: DigestFrequency = "Daily"): string {
+  const period = frequency === "Weekly" ? "last week" : "yesterday";
+  return `${n} update${n === 1 ? "" : "s"} since ${period}`;
+}
+
+function itemHtml(r: DigestRow, base: string, now: Date): string {
+  const href = absolute(r.link, base);
+  const safeTitle = escapeHtml(r.title);
+  const title = href
+    ? `<a href="${escapeHtml(href)}" class="mf-fg" style="color:${MEMBER_COLORS.fg};text-decoration:none;">${safeTitle}</a>`
+    : safeTitle;
+  const detail = r.body
+    ? `<div class="mf-grey" style="font-size:14px;line-height:21px;color:${MEMBER_COLORS.grey};">${escapeHtml(r.body.slice(0, 120))}</div>`
+    : "";
+  return `<tr><td style="padding:8px 0;border-top:1px solid ${MEMBER_COLORS.well};"><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"><tr><td valign="top"><div class="mf-fg" style="font-size:15px;line-height:22px;font-weight:700;color:${MEMBER_COLORS.fg};">${title}</div>${detail}</td><td valign="top" align="right" width="72" class="mf-muted" style="width:72px;padding-left:12px;font-size:12px;line-height:22px;color:${MEMBER_COLORS.muted};white-space:nowrap;">${relativeTime(r.createdAt, now)}</td></tr></table></td></tr>`;
+}
+
+// Titles and bodies carry user-authored text (task titles, comment snippets, partner names), so they are escaped.
 function sectionsHtml(args: DigestArgs, base: string): string {
-  return [...groupByLabel(args.rows).entries()]
-    .map(([label, rows]) => {
-      const items = rows
-        .map((r) => {
-          const href = absolute(r.link, base);
-          const safeTitle = escapeHtml(r.title);
-          const title = href
-            ? `<a href="${escapeHtml(href)}" style="color:#1d4ed8;">${safeTitle}</a>`
-            : safeTitle;
-          const snippet = r.body
-            ? ` <span style="color:#52525b;">${escapeHtml(r.body.slice(0, 120))}</span>`
-            : "";
-          return `<li style="margin:6px 0;"><strong>${title}</strong>${snippet} <span style="color:#71717a;font-size:12px;">${relativeTime(r.createdAt, args.now)}</span></li>`;
-        })
-        .join("\n");
-      return `<h2 style="margin:20px 0 4px;font-size:15px;line-height:22px;">${escapeHtml(label)}</h2>\n<ul style="margin:0;padding-left:20px;">${items}</ul>`;
+  return [...groupByArea(args.rows).entries()]
+    .map(([area, rows], i) => {
+      const dot = AREA_DOT_COLORS[i % AREA_DOT_COLORS.length];
+      return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 16px;border:1px solid ${MEMBER_COLORS.border};border-radius:10px;"><tr><td style="padding:12px 16px;"><div style="margin:0 0 4px;"><span style="color:${dot};font-size:14px;">&#9679;</span>&nbsp;${smallCaps(area, MEMBER_COLORS.muted, "span")}</div><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">${rows.map((r) => itemHtml(r, base, args.now)).join("\n")}</table></td></tr></table>`;
     })
     .join("\n");
 }
 
-// No em dash, per the house copy style; the colon reads the same and survives
-// every client's encoding.
+// No em dash, per the house copy style.
 export function digestSubject(n: number): string {
   return `Your DALI digest: ${n} update${n === 1 ? "" : "s"}`;
 }
 
 function digestText(args: DigestArgs, base: string): string {
-  const parts = [`Hi ${args.firstName},`, "Here's what you haven't read on DALI OS:"];
-  for (const [label, rows] of groupByLabel(args.rows)) {
+  const parts = [digestHeadline(args.rows.length, args.frequency)];
+  for (const [area, rows] of groupByArea(args.rows)) {
     const lines = rows.map((r) => {
       const href = absolute(r.link, base);
-      return `- ${r.title}${r.body ? ` — ${r.body.slice(0, 120)}` : ""}${href ? `\n  ${href}` : ""}`;
+      return `- ${r.title}${r.body ? `: ${r.body.slice(0, 120)}` : ""}${href ? `\n  ${href}` : ""}`;
     });
-    parts.push(`${label}\n${lines.join("\n")}`);
+    parts.push(`${area}\n${lines.join("\n")}`);
   }
-  parts.push(`DALI OS · ${base}/settings/notifications`);
+  parts.push(`Open notifications: ${base}/notifications`);
+  parts.push(footerText(`${base}${DEFAULT_SETTINGS_PATH}`));
   return parts.join("\n\n");
 }
 
@@ -196,16 +220,12 @@ export function renderDigestEmailDocument(args: DigestArgs): {
   const n = args.rows.length;
   return {
     subject: digestSubject(n),
-    html: renderEmailDocument({
-      bodyHtml: [
-        `<p style="margin:0 0 16px;">Hi ${escapeHtml(args.firstName)},</p>`,
-        `<p style="margin:0;">Here's what you haven't read on DALI OS:</p>`,
-        sectionsHtml(args, base),
-      ].join("\n"),
+    html: renderMemberFrame({
+      headline: digestHeadline(n, args.frequency),
+      contentHtml: `${sectionsHtml(args, base)}\n<div style="margin:8px 0 0;">${primaryButton({ href: `${base}/notifications`, label: "Open notifications" })}</div>`,
       preheader: `${n} update${n === 1 ? "" : "s"} waiting on DALI OS`,
-      cta: { href: base, label: "Open DALI OS" },
-      footer: "notifications",
       baseUrl: base,
+      blocksSeed: `digest.${args.frequency}`,
     }),
     text: digestText(args, base),
   };
@@ -292,7 +312,7 @@ export async function runDigest(
     const userRows = matched.filter((r) => r.recipientUserId === userId);
     if (userRows.length === 0) continue; // no empty digests
 
-    const digestArgs = { firstName: user.firstName, now, rows: userRows };
+    const digestArgs = { firstName: user.firstName, now, rows: userRows, frequency: freq };
     const { subject, html, text } = renderDigestEmailDocument(digestArgs);
     try {
       // Mark-and-enqueue atomically: rows can't be marked without the digest

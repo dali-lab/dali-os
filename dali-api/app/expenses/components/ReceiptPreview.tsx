@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { FileText, Maximize2 } from "lucide-react";
 import { FileViewer, type ViewerFile } from "~/components/ui/FileViewer";
 import { IconButton } from "~/components/ui/IconButton";
@@ -23,7 +23,7 @@ export function toViewerFile(r: ReceiptView): ViewerFile {
     : { id: r.id, title: RECEIPT_KIND_LABEL[r.kind], kind: "image", src: r.url, href: r.fileUrl, externalHref };
 }
 
-export function ReceiptPreview({ receipts }: { receipts: ReceiptView[] }) {
+export function ReceiptPreview({ receipts, addSlot }: { receipts: ReceiptView[]; addSlot?: ReactNode }) {
   const [index, setIndex] = useState(0);
   const [viewing, setViewing] = useState(false);
   const current = receipts[Math.min(index, receipts.length - 1)];
@@ -52,7 +52,7 @@ export function ReceiptPreview({ receipts }: { receipts: ReceiptView[] }) {
           </button>
         )}
       </div>
-      {receipts.length > 1 && (
+      {(receipts.length > 1 || addSlot) && (
         <ul className="flex gap-2 overflow-x-auto" aria-label="Receipts">
           {receipts.map((r, i) => (
             <li key={r.id}>
@@ -76,6 +76,7 @@ export function ReceiptPreview({ receipts }: { receipts: ReceiptView[] }) {
               </button>
             </li>
           ))}
+          {addSlot && <li>{addSlot}</li>}
         </ul>
       )}
       <FileViewer files={receipts.map(toViewerFile)} index={index} onIndexChange={setIndex} open={viewing} onClose={() => setViewing(false)} />

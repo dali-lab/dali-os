@@ -2,19 +2,13 @@
 
 import { prisma } from "~/lib/db.server";
 import { canEditProject } from "./access";
-
-const STORY_STATUSES = ["Todo", "InProgress", "Done"] as const;
-type StoryStatus = (typeof STORY_STATUSES)[number];
+import { STATUS_OVERRIDE_PROPERTY, parseStatusOverride } from "./_status-override";
 
 export const CREATE_STORY_PROPERTIES = {
   epicId: { type: "string", minLength: 1 },
   title: { type: "string", minLength: 1, maxLength: 500 },
   notes: { type: "string", maxLength: 5000 },
-  status: {
-    type: "string",
-    enum: STORY_STATUSES as unknown as string[],
-    description: "Defaults to 'Todo'.",
-  },
+  statusOverride: STATUS_OVERRIDE_PROPERTY,
 };
 
 export const CREATE_STORY_REQUIRED = ["epicId", "title"];
@@ -23,7 +17,7 @@ type Input = {
   epicId: string;
   title: string;
   notes?: string;
-  status?: StoryStatus;
+  statusOverride?: string | null;
 };
 
 export class CreateStoryError extends Error {
@@ -34,6 +28,7 @@ export class CreateStoryError extends Error {
 }
 
 export async function runCreateStory(callerId: string, input: Input) {
+  const statusOverride = parseStatusOverride(input.statusOverride);
   const title = input.title.trim();
   if (!title) throw new CreateStoryError("Title is required", 400);
 
@@ -60,7 +55,7 @@ export async function runCreateStory(callerId: string, input: Input) {
       epicId: input.epicId,
       title,
       notes: notes === "" ? null : notes,
-      status: input.status ?? "Todo",
+      ...(statusOverride ? { statusOverride } : {}),
       position,
     },
     select: { id: true },

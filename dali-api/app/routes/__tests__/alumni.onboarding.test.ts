@@ -2,11 +2,18 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
-vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn(() => new Response(null, { status: 302 })) }));
+vi.mock("~/lib/login-next", async (orig) => ({
+  ...(await orig<typeof import("~/lib/login-next")>()),
+  redirectToLogin: vi.fn(() => new Response(null, { status: 302 })),
+}));
 vi.mock("~/lib/roles", () => ({ getUserRoles: vi.fn() }));
 vi.mock("~/lib/read-only-roles.server", () => ({ readOnlyRoles: vi.fn() }));
 vi.mock("~/alumni/lib/alumni-onboarding.server", () => ({
   loadOnboarding: vi.fn(),
+  loadOnboardingProgress: vi.fn(),
+  advanceOnboardingStep: vi.fn(),
+  choosePath: vi.fn(),
+  backToStart: vi.fn(),
   finishOnboarding: vi.fn(),
   saveAbout: vi.fn(),
   saveBasedIn: vi.fn(),
@@ -15,6 +22,7 @@ vi.mock("~/alumni/lib/alumni-onboarding.server", () => ({
   saveWorkSlot: vi.fn(),
 }));
 vi.mock("~/alumni/lib/alumni-history.server", () => ({ reportHistoryCorrection: vi.fn() }));
+vi.mock("~/alumni/lib/legacy-roles.server", () => ({ setLegacyRole: vi.fn() }));
 vi.mock("~/members/lib/contact-email.server", () => ({
   listContactEmailOptions: vi.fn(),
   runContactEmailIntent: vi.fn(),
@@ -42,25 +50,32 @@ vi.mock("~/members/lib/profile-update.server", async () => {
 vi.mock("~/components/alumni-onboarding/AlumniOnboarding", () => ({ AlumniOnboarding: () => null }));
 
 import { requireAuth } from "~/lib/auth";
+import { prisma } from "~/lib/db.server";
 import { getUserRoles } from "~/lib/roles";
 import { readOnlyRoles } from "~/lib/read-only-roles.server";
 import { BadRequestError } from "~/lib/http-error";
 import { listContactEmailOptions, runContactEmailIntent } from "~/members/lib/contact-email.server";
 import {
+  advanceOnboardingStep,
+  backToStart,
+  choosePath,
   finishOnboarding,
   loadOnboarding,
+  loadOnboardingProgress,
   saveAbout,
   saveBasedIn,
   saveHometown,
   saveStudy,
   saveWorkSlot,
 } from "~/alumni/lib/alumni-onboarding.server";
+import { setLegacyRole } from "~/alumni/lib/legacy-roles.server";
 import { reportHistoryCorrection } from "~/alumni/lib/alumni-history.server";
 import { ProfileValidationError } from "~/members/lib/profile-update.server";
 import { action, loader } from "../alumni.onboarding";
 
 const request = () => new Request("https://os.example/alumni/onboarding");
-const runLoader = () => loader({ request: request() } as never) as Promise<Response | Record<string, unknown>>;
+const runLoader = (url = "https://os.example/alumni/onboarding") =>
+  loader({ request: new Request(url) } as never) as Promise<Response | Record<string, unknown>>;
 
 const post = (fields: Record<string, string>) =>
   action({
@@ -78,6 +93,7 @@ beforeEach(() => {
   vi.mocked(loadOnboarding).mockResolvedValue({ firstName: "Ada" } as never);
   vi.mocked(listContactEmailOptions).mockResolvedValue({ options: [], preselected: null });
   vi.mocked(runContactEmailIntent).mockResolvedValue(null);
+  vi.mocked(loadOnboardingProgress).mockResolvedValue({ step: null, labAnswered: 0, labTotal: 18 });
 });
 
 describe("loader", () => {
@@ -98,8 +114,38 @@ describe("loader", () => {
   it("returns the profile data with the contact email options", async () => {
     const contactEmail = { options: [{ address: "ada@example.com", proven: true, current: true }], preselected: "ada@example.com" };
     vi.mocked(listContactEmailOptions).mockResolvedValue(contactEmail);
-    expect(await runLoader()).toEqual({ firstName: "Ada", contactEmail });
+    expect(await runLoader()).toEqual({ firstName: "Ada", contactEmail, step: null, labAnswered: 0, labTotal: 18, hasAvatar: false, next: null });
     expect(listContactEmailOptions).toHaveBeenCalledWith("u1");
+  });
+
+  it("leaves the student @dartmouth.edu address out of the email choices", async () => {
+    vi.mocked(listContactEmailOptions).mockResolvedValue({
+      options: [
+        { address: "ada@example.com", proven: false, current: false },
+        { address: "ada.lovelace@dali.dartmouth.edu", proven: false, current: false },
+        { address: "ada.lovelace.22@dartmouth.edu", proven: true, current: true },
+      ],
+      preselected: "ada.lovelace.22@dartmouth.edu",
+    });
+    const { contactEmail } = (await runLoader()) as { contactEmail: { options: { address: string }[]; preselected: string | null } };
+    expect(contactEmail.options.map((o) => o.address)).toEqual(["ada@example.com", "ada.lovelace@dali.dartmouth.edu"]);
+    expect(contactEmail.preselected).toBeNull();
+  });
+
+  it("returns the saved step and lab progress so the screens can seed from them", async () => {
+    vi.mocked(loadOnboardingProgress).mockResolvedValue({ step: "about", labAnswered: 7, labTotal: 18 });
+    expect(await runLoader()).toMatchObject({ step: "about", labAnswered: 7, labTotal: 18 });
+  });
+
+  it("says whether an avatar exists so the lab card can skip the avatar maker", async () => {
+    vi.mocked(prisma.pixelAvatar.findUnique).mockResolvedValue({ userId: "u1" } as never);
+    expect(await runLoader()).toMatchObject({ hasAvatar: true });
+  });
+
+  it("passes a safe next through and drops an unsafe one", async () => {
+    expect(await runLoader("https://os.example/alumni/onboarding?next=%2Fprojects")).toMatchObject({ next: "/projects" });
+    expect(await runLoader("https://os.example/alumni/onboarding?next=%2F%2Fevil.example")).toMatchObject({ next: null });
+    expect(await runLoader("https://os.example/alumni/onboarding?next=https%3A%2F%2Fevil.example")).toMatchObject({ next: null });
   });
 });
 
@@ -125,6 +171,61 @@ describe("action", () => {
     expect(bad.status).toBe(400);
     expect(await bad.json()).toEqual({ error: "That code didn't match." });
     expect(finishOnboarding).not.toHaveBeenCalled();
+  });
+
+  it("advances to details when the email is switched or unchanged, and holds at email on code_sent", async () => {
+    vi.mocked(runContactEmailIntent).mockResolvedValue({ ok: true, status: "code_sent", address: "ada@example.com" });
+    await post({ intent: "choose-contact-email", address: "ada@example.com" });
+    expect(advanceOnboardingStep).not.toHaveBeenCalled();
+
+    vi.mocked(runContactEmailIntent).mockResolvedValue({ ok: true, status: "unchanged" });
+    await post({ intent: "choose-contact-email", address: "ada@example.com" });
+    expect(advanceOnboardingStep).toHaveBeenLastCalledWith("u1", "details");
+
+    vi.mocked(advanceOnboardingStep).mockClear();
+    vi.mocked(runContactEmailIntent).mockResolvedValue({ ok: true, status: "switched" });
+    await post({ intent: "confirm-contact-email", address: "ada@example.com", code: "123456" });
+    expect(advanceOnboardingStep).toHaveBeenCalledWith("u1", "details");
+  });
+
+  it("does not advance when the email intent fails", async () => {
+    vi.mocked(runContactEmailIntent).mockResolvedValue({ error: "That code didn't match." });
+    await post({ intent: "confirm-contact-email", address: "a@b.co", code: "1" });
+    expect(advanceOnboardingStep).not.toHaveBeenCalled();
+  });
+
+  it("records the path chosen on Two ways in and rejects anything else", async () => {
+    await post({ intent: "choose-path", path: "form" });
+    expect(choosePath).toHaveBeenLastCalledWith("u1", "form");
+    await post({ intent: "choose-path", path: "lab" });
+    expect(choosePath).toHaveBeenLastCalledWith("u1", "lab");
+    expect((await post({ intent: "choose-path", path: "other" })).status).toBe(400);
+    expect(choosePath).toHaveBeenCalledTimes(2);
+  });
+
+  it("clears the saved step on back-to-start", async () => {
+    await post({ intent: "back-to-start" });
+    expect(backToStart).toHaveBeenCalledWith("u1");
+  });
+
+  it("advance saves step 1 as reached, and save-about saves step 2 only on success", async () => {
+    await post({ intent: "advance" });
+    expect(advanceOnboardingStep).toHaveBeenLastCalledWith("u1", "about");
+    vi.mocked(advanceOnboardingStep).mockClear();
+
+    await post({ intent: "save-about" });
+    expect(advanceOnboardingStep).toHaveBeenCalledWith("u1", "openTo");
+
+    vi.mocked(advanceOnboardingStep).mockClear();
+    vi.mocked(saveAbout).mockRejectedValue(new ProfileValidationError("askMeAbout", "Pick up to 10 topics."));
+    await post({ intent: "save-about" });
+    expect(advanceOnboardingStep).not.toHaveBeenCalled();
+  });
+
+  it("finish never touches the saved step", async () => {
+    await post({ intent: "finish" });
+    expect(advanceOnboardingStep).not.toHaveBeenCalled();
+    expect(backToStart).not.toHaveBeenCalled();
   });
 
   it("rejects an unknown intent", async () => {
@@ -209,6 +310,25 @@ describe("action", () => {
       mentoring: false,
       speaking: true,
     });
+  });
+
+  it("saves a role for a project that has none on record", async () => {
+    const res = await post({ intent: "set-role", projectId: "p1", domainId: "d1" });
+    expect(res.status).toBe(200);
+    expect(setLegacyRole).toHaveBeenCalledWith("u1", "p1", "d1");
+  });
+
+  it("rejects a role that is not an option with a 400", async () => {
+    vi.mocked(setLegacyRole).mockRejectedValue(new BadRequestError("Pick one of the listed roles."));
+    const res = await post({ intent: "set-role", projectId: "p1", domainId: "domain_legacy" });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "Pick one of the listed roles." });
+  });
+
+  it("keeps set-role away from anyone who is not an alumnus", async () => {
+    vi.mocked(getUserRoles).mockResolvedValue({ isAlumni: false } as never);
+    expect((await post({ intent: "set-role", projectId: "p1", domainId: "d1" })).status).toBe(403);
+    expect(setLegacyRole).not.toHaveBeenCalled();
   });
 
   it("turns validation failures into a 400 with the message", async () => {

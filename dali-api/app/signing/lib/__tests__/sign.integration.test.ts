@@ -6,6 +6,20 @@ vi.mock("../notify.server", () => ({ sendSignatureReceipt }));
 import { prisma } from "~/lib/db.server";
 import { recordSignature } from "../sign.server";
 
+const field = (fieldId: string, role: string, type = "textField") => ({
+  type,
+  props: { fieldId, role, required: false },
+});
+const BODY = [
+  {
+    id: "p1",
+    type: "paragraph",
+    props: {},
+    content: [field("f-note", "member"), field("f-mentee", "mentee"), field("f-admin", "supervisor", "adminSignatureField")],
+    children: [],
+  },
+];
+
 const request = new Request("http://localhost/sign", { headers: { "user-agent": "vitest" } });
 
 async function seed() {
@@ -17,8 +31,8 @@ async function seed() {
     data: {
       documentId: document.id,
       versionNumber: 1,
-      body: [],
-      roles: ["member", "supervisor"],
+      body: BODY,
+      roles: ["member", "mentee", "supervisor"],
       publishedAt: new Date("2026-09-01"),
       createdById: author.id,
     },
@@ -26,7 +40,7 @@ async function seed() {
   const binding = await prisma.signingBinding.create({
     data: { documentId: document.id, versionId: version.id, scopeKey: "lab" },
   });
-  return { ada, alan, binding, version };
+  return { author, ada, alan, binding, document, version };
 }
 
 describe("recordSignature (real database)", () => {
@@ -66,12 +80,12 @@ describe("recordSignature (real database)", () => {
     await recordSignature({ bindingId: s.binding.id, signerUserId: s.ada.id, fieldValues: {}, request });
     const first = await prisma.signingSignature.findFirstOrThrow();
 
-    await recordSignature({ bindingId: s.binding.id, signerUserId: s.ada.id, fieldValues: { note: "x" }, request });
+    await recordSignature({ bindingId: s.binding.id, signerUserId: s.ada.id, fieldValues: { "f-note": "x" }, request });
 
     const rows = await prisma.signingSignature.findMany();
     expect(rows).toHaveLength(1);
     expect(rows[0].id).toBe(first.id);
-    expect(rows[0].fieldValues).toEqual({ note: "x" });
+    expect(rows[0].fieldValues).toEqual({ "f-note": "x" });
   });
 
   it("different roles for one signer, and different signers, each get their own row", async () => {
@@ -91,7 +105,7 @@ describe("recordSignature (real database)", () => {
     ]);
   });
 
-  it("the database itself rejects a second row for the same binding, signer and role", async () => {
+  it("the database itself rejects a second row for the same binding, signer, role and version", async () => {
     const s = await seed();
     const data = {
       bindingId: s.binding.id,
@@ -104,5 +118,53 @@ describe("recordSignature (real database)", () => {
     await prisma.signingSignature.create({ data });
 
     await expect(prisma.signingSignature.create({ data })).rejects.toMatchObject({ code: "P2002" });
+  });
+
+  it("stores only the signer's own role's fields, never another party's or the supervisor's", async () => {
+    const s = await seed();
+
+    await recordSignature({
+      bindingId: s.binding.id,
+      signerUserId: s.ada.id,
+      roleKey: "mentee",
+      fieldValues: { "f-note": "forged mentor value", "f-mentee": "Ada", "f-admin": "forged" },
+      request,
+    });
+
+    const row = await prisma.signingSignature.findFirstOrThrow();
+    expect(row.fieldValues).toEqual({ "f-mentee": "Ada" });
+    expect(JSON.stringify(row.frozenBody)).not.toContain("forged");
+  });
+
+  it("signing a newer version keeps the earlier signed copy", async () => {
+    const s = await seed();
+    await recordSignature({ bindingId: s.binding.id, signerUserId: s.ada.id, fieldValues: { "f-note": "v1" }, request });
+    const v2 = await prisma.signingDocumentVersion.create({
+      data: {
+        documentId: s.document.id,
+        versionNumber: 2,
+        body: BODY,
+        roles: ["member"],
+        publishedAt: new Date("2026-10-01"),
+        createdById: s.author.id,
+      },
+    });
+    await prisma.signingBinding.update({ where: { id: s.binding.id }, data: { versionId: v2.id } });
+
+    await recordSignature({ bindingId: s.binding.id, signerUserId: s.ada.id, fieldValues: { "f-note": "v2" }, request });
+
+    const rows = await prisma.signingSignature.findMany({ orderBy: { signedAt: "asc" } });
+    expect(rows.map((r) => [r.versionId, r.fieldValues])).toEqual([
+      [s.version.id, { "f-note": "v1" }],
+      [v2.id, { "f-note": "v2" }],
+    ]);
+  });
+
+  it("a binding that carries signatures can't be deleted", async () => {
+    const s = await seed();
+    await recordSignature({ bindingId: s.binding.id, signerUserId: s.ada.id, fieldValues: {}, request });
+
+    await expect(prisma.signingBinding.delete({ where: { id: s.binding.id } })).rejects.toMatchObject({ code: "P2003" });
+    expect(await prisma.signingSignature.count()).toBe(1);
   });
 });

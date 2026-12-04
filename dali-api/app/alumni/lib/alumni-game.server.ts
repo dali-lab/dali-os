@@ -7,6 +7,8 @@ import {
   type QuestProfile,
   type QuestionContext,
 } from "~/alumni/lib/quest";
+import { isStudentAddress } from "~/alumni/lib/alumni-onboarding";
+import { LEGACY_DOMAIN_ID } from "~/lib/prisma-shapes";
 
 export type QuestState = { profile: QuestProfile; ctx: QuestionContext };
 
@@ -17,6 +19,7 @@ export async function loadQuestState(userId: string): Promise<QuestState> {
       select: {
         firstName: true,
         lastName: true,
+        email: true,
         daliEmail: true,
         dartmouthEmail: true,
         personalEmail: true,
@@ -37,7 +40,7 @@ export async function loadQuestState(userId: string): Promise<QuestState> {
     }),
     prisma.pixelAvatar.findUnique({
       where: { userId },
-      select: { confirmedFields: true },
+      select: { confirmedFields: true, skippedFields: true },
     }),
     prisma.workExperience.count({ where: { userId } }),
     loadDaliHistoryLines(userId),
@@ -49,13 +52,20 @@ export async function loadQuestState(userId: string): Promise<QuestState> {
       birthday: user.birthday ? user.birthday.toISOString().slice(0, 10) : null,
     },
     confirmed,
+    skipped: avatar?.skippedFields ?? [],
     workCount,
   });
+  const emails = [user.personalEmail, user.daliEmail].filter(
+    (e): e is string => typeof e === "string" && e !== "" && !isStudentAddress(e),
+  );
+  const current = typeof user.email === "string" ? normalizeEmailAddress(user.email) : null;
+  const emailOptions = emails
+    .map((address) => ({ address, current: current !== null && normalizeEmailAddress(address) === current }))
+    .sort((a, b) => Number(b.current) - Number(a.current));
   const ctx: QuestionContext = {
     fullName: `${user.firstName} ${user.lastName}`.trim(),
-    emails: [user.personalEmail, user.daliEmail, user.dartmouthEmail].filter(
-      (e): e is string => typeof e === "string" && e !== "",
-    ),
+    emails,
+    emailOptions,
     historyLines,
   };
   return { profile, ctx };
@@ -64,7 +74,7 @@ export async function loadQuestState(userId: string): Promise<QuestState> {
 export async function loadDaliHistoryLines(userId: string): Promise<string[]> {
   const [assignments, coreRows, leadRows] = await Promise.all([
     prisma.projectAssignment.findMany({
-      where: { userId },
+      where: { userId, domainId: { not: LEGACY_DOMAIN_ID } },
       select: {
         level: true,
         project: { select: { name: true } },
@@ -112,6 +122,16 @@ export async function confirmQuestField(userId: string, key: string) {
   });
 }
 
+export async function skipQuestField(userId: string, key: string): Promise<boolean> {
+  const avatar = await prisma.pixelAvatar.findUnique({ where: { userId }, select: { userId: true } });
+  if (!avatar) return false;
+  await prisma.pixelAvatar.updateMany({
+    where: { userId, NOT: { skippedFields: { has: key } } },
+    data: { skippedFields: { push: key } },
+  });
+  return true;
+}
+
 export type PreferredEmailOutcome = "saved" | "code_sent";
 
 export async function setPreferredEmail(userId: string, email: string, request?: Request): Promise<PreferredEmailOutcome> {
@@ -152,8 +172,8 @@ export async function markAlumniOnboarded(userId: string, at = new Date()) {
   });
 }
 
-// Stamps questCompletedAt the first time the profile reaches 100%, and marks
-// alumni onboarding done so the first-login invite stops showing.
+// Stamps questCompletedAt the first time every question is answered or
+// skipped, and marks alumni onboarding done.
 export async function questProgress(userId: string) {
   const { profile, ctx } = await loadQuestState(userId);
   const percent = questPercent(profile);

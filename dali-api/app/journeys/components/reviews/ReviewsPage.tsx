@@ -38,14 +38,14 @@ export function ReviewsPage() {
   const selected = visible.find((e) => e.submission.id === requested) ?? visible[0] ?? null;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-6">
+    <div className="@container flex min-h-0 flex-1 flex-col gap-6">
       <header className="shrink-0">
         <BackLink to={JOURNEYS_HOME}>Journeys</BackLink>
         <h1 className={cn(pageTitle, "mt-2")}>Reviews</h1>
         <p className={cn(bodyText, "mt-1")}>Lab work waiting for a mentor on journeys you can edit.</p>
       </header>
 
-      <div className="grid min-h-0 flex-1 gap-6 lg:grid-cols-[320px_minmax(0,1fr)]">
+      <div className="grid min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)] gap-6 @3xl:grid-cols-[280px_minmax(0,1fr)] @3xl:grid-rows-1 @5xl:grid-cols-[320px_minmax(0,1fr)]">
         <div className="flex min-h-0 flex-col gap-3">
           <Segmented
             ariaLabel="Filter reviews"
@@ -58,7 +58,7 @@ export function ReviewsPage() {
               { value: "reviewed", label: `Reviewed ${data.counts.reviewed}` },
             ]}
           />
-          <ul className="max-h-[320px] min-h-0 flex-1 space-y-0.5 overflow-y-auto lg:max-h-none">
+          <ul className="max-h-[320px] min-h-0 flex-1 space-y-0.5 overflow-y-auto @3xl:max-h-none">
             {visible.length === 0 && (
               <li className="px-3 py-6 text-sm text-os-muted">
                 {filter === "waiting" ? "Nothing waiting for you. Submissions on journeys you can edit show up here." : "No reviewed work yet."}

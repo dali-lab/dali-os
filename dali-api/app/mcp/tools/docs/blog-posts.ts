@@ -1,5 +1,5 @@
-// MCP blog tools (Resources → blog). Same gates as the web: the `resources`
-// flag + lab membership, a draft is its author's and Core's alone, and only an
+// MCP blog tools (Stories). Same gates as the web:
+// lab membership, a draft is its author's and Core's alone, and only an
 // Admin publishes.
 //   list_blog_posts   — mcp:read
 //   read_blog_post    — mcp:read
@@ -8,7 +8,7 @@
 import { prisma } from "~/lib/db.server";
 import { fullName } from "~/lib/display";
 import { isAdmin } from "~/lib/roles";
-import { resourcesAccess } from "~/lib/resources.server";
+import { storiesAccess } from "~/lib/stories.server";
 import { blogListing } from "~/blog/lib/blog-preview";
 import {
   BLOG_LISTING_ORDER,
@@ -30,7 +30,7 @@ import {
   McpNotFoundError,
   requireForAction,
 } from "~/mcp/errors";
-import { MAX_MARKDOWN_LENGTH } from "../set-page-content";
+import { MAX_MARKDOWN_LENGTH } from "../editable-page";
 import { offsetPage, offsetWindow, pageProps, type PageArgs } from "../../pagination";
 
 const PAGE_LIMITS = { defaultLimit: 50, maxLimit: 200 };
@@ -42,8 +42,8 @@ const STATUS_WHERE = {
 } as const;
 
 export async function requireViewer(callerId: string) {
-  const access = await resourcesAccess(callerId);
-  if (!access) throw new McpForbiddenError("Resources is not available to you");
+  const access = await storiesAccess(callerId);
+  if (!access) throw new McpForbiddenError("Stories is not available to you");
   return { id: callerId, core: access.core };
 }
 
@@ -79,7 +79,7 @@ function describePost(p: PostRow, callerId: string) {
 export const LIST_BLOG_POSTS_TOOL = {
   name: "list_blog_posts",
   description:
-    "List stories (blog posts) on the Resources front page: every published post, the caller's own drafts, and (for an Admin) posts waiting for approval. Returns metadata and an excerpt; use read_blog_post for the body. status is 'draft', 'review' (submitted, waiting on an Admin) or 'published'. visibility 'Public' posts also appear on the DALI website once published. Pass page.nextCursor as cursor to read the next page until page.hasMore is false.",
+    "List stories (blog posts) on the Stories front page: every published post, the caller's own drafts, and (for an Admin) posts waiting for approval. Returns metadata and an excerpt; use read_blog_post for the body. status is 'draft', 'review' (submitted, waiting on an Admin) or 'published'. visibility 'Public' posts also appear on the DALI website once published. Pass page.nextCursor as cursor to read the next page until page.hasMore is false.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -168,7 +168,7 @@ export async function runReadBlogPost(callerId: string, input: ReadInput) {
 export const MANAGE_BLOG_POST_TOOL = {
   name: "manage_blog_post",
   description:
-    "Write a story (blog post). Actions: create (a new draft by the caller), update (title/summary/audience/body), publish, unpublish. Only the author and Core can change a post. publish by an Admin publishes it (and approves a post in review); by anyone else it submits the draft to the Admins for review. unpublish returns a published post to a draft, or withdraws one from review. markdown OVERWRITES the whole body (same Markdown as set_page_content: mention a member as [@handle](/members/<userId>), not @Name, a page as [Title](/documents/<pageId>), a task as [Title](/projects/<projectId>?tab=progress&task=<taskId>); unknown ids are written as plain text and come back in warnings); to change part of an existing post, use edit_content with target { type: 'blogPost', id } (when available), otherwise read_blog_post first to preserve content. isPublic also lists the post on the DALI website once published, and only an Admin can change it after a post leaves draft.",
+    "Write a story (blog post). Actions: create (a new draft by the caller), update (title/summary/audience/body), publish, unpublish. Only the author and Core can change a post. publish by an Admin publishes it (and approves a post in review); by anyone else it submits the draft to the Admins for review. unpublish returns a published post to a draft, or withdraws one from review. markdown OVERWRITES the whole body (same Markdown as edit_content: mention a member as [@handle](/members/<userId>), not @Name, a page as [Title](/documents/<pageId>), a task as [Title](/projects/<projectId>?tab=progress&task=<taskId>); unknown ids are written as plain text and come back in warnings); to change part of an existing post, use edit_content with target { type: 'blogPost', id } (when available), otherwise read_blog_post first to preserve content. isPublic also lists the post on the DALI website once published, and only an Admin can change it after a post leaves draft.",
   inputSchema: {
     type: "object" as const,
     properties: {

@@ -22,6 +22,7 @@ import { Check, ChevronRight, FileText, Paperclip, Users } from "lucide-react";
 // the surrounding route's action.
 
 export type HubData = {
+  journey: { id: string; href: string; title: string; done: number; total: number; started: boolean } | null;
   offering: { id: string; title: string; descriptionHtml: string };
   instructors: { id: string; name: string; photoUrl: string | null }[];
   classmates: { id: string; name: string; photoUrl: string | null; isMe: boolean }[];
@@ -171,6 +172,22 @@ export function CourseHub({
 
       {tab === "overview" && (
         <div className="flex flex-col gap-5">
+          {data.journey && !basePath.startsWith("/portal") && (
+            <section className="flex flex-wrap items-center justify-between gap-4 rounded-os-card bg-os-card px-5 py-4">
+              <div className="min-w-0">
+                <p className="text-xs font-semibold uppercase tracking-widest text-os-grey">Course journey</p>
+                <p className="mt-1 truncate font-heading text-[17px] font-semibold text-foreground">{data.journey.title}</p>
+                {data.journey.total > 0 && (
+                  <p className="mt-1 text-xs text-os-grey">
+                    {data.journey.done} of {data.journey.total} modules complete
+                  </p>
+                )}
+              </div>
+              <Link to={data.journey.href} className={cn(buttonClasses("primary", "sm"), "shrink-0")}>
+                {data.journey.started ? "Continue journey" : "Start journey"}
+              </Link>
+            </section>
+          )}
           {data.myCertificateId && (
             <section className="flex items-center justify-between gap-4 rounded-os-card bg-os-accent/10 px-5 py-4">
               <p className="text-sm text-foreground">
@@ -304,7 +321,7 @@ function ResourceCard({ r, basePath }: { r: TimelineResource; basePath: string }
       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-os-item bg-os-accent/10 text-os-accent">
         <Icon className="h-4 w-4" aria-hidden />
       </span>
-      <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground group-hover:text-os-accent">
+      <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground group-hover:text-[color:var(--area,var(--color-os-accent))]">
         {r.title}
       </span>
       {r.kind === "shared" && (
@@ -313,7 +330,7 @@ function ResourceCard({ r, basePath }: { r: TimelineResource; basePath: string }
         </span>
       )}
       <ChevronRight
-        className="h-4 w-4 shrink-0 text-os-grey/60 group-hover:text-os-accent"
+        className="h-4 w-4 shrink-0 text-os-grey/60 group-hover:text-[color:var(--area,var(--color-os-accent))]"
         aria-hidden
       />
     </>
@@ -798,7 +815,7 @@ function AssignmentRow({
       <span className="text-os-grey">Assignment:</span>
       <Link
         to={`${basePath}/assignments/${a.id}`}
-        className="font-medium text-foreground hover:text-os-accent"
+        className="font-medium text-foreground hover:text-[color:var(--area,var(--color-os-accent))]"
       >
         {a.title}
       </Link>

@@ -18,6 +18,7 @@ export type ExpenseRow = {
   submitterId: string;
   submitterName: string;
   receiptCount: number;
+  resubmitted: boolean;
 };
 
 export type ReceiptView = {

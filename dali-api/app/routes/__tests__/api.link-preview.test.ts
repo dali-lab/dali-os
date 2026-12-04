@@ -1,15 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("~/resource-hub/lib/resource-hub.server", () => ({ requireResourceHubViewer: vi.fn() }));
+vi.mock("~/resources/lib/resources.server", () => ({ requireResourcesViewer: vi.fn() }));
 vi.mock("~/lib/link-preview.server", () => ({ fetchLinkPreview: vi.fn() }));
 
-import { requireResourceHubViewer } from "~/resource-hub/lib/resource-hub.server";
+import { requireResourcesViewer } from "~/resources/lib/resources.server";
 import { fetchLinkPreview } from "~/lib/link-preview.server";
 import { _resetForTests } from "~/lib/rate-limit";
 import { action } from "~/routes/api.link-preview";
 
 const post = (userId = "u1") => {
-  vi.mocked(requireResourceHubViewer).mockResolvedValue({ user: { sub: userId }, core: false, userName: "Ada" } as any);
+  vi.mocked(requireResourcesViewer).mockResolvedValue({ user: { sub: userId }, core: false, userName: "Ada" } as any);
   const body = new FormData();
   body.set("url", "https://example.com");
   return action({ request: new Request("http://localhost/api/link-preview", { method: "POST", body }), params: {}, context: {} } as any) as Promise<Response>;

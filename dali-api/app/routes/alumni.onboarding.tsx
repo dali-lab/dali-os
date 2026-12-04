@@ -1,12 +1,17 @@
 import { redirect, useLoaderData } from "react-router";
 import type { Route } from "./+types/alumni.onboarding";
 import { requireAuth } from "~/lib/auth";
-import { redirectToLogin } from "~/lib/login-next";
+import { pickSafeLoginNext, redirectToLogin } from "~/lib/login-next";
 import { getUserRoles } from "~/lib/roles";
+import { prisma } from "~/lib/db.server";
 import { readOnlyRoles } from "~/lib/read-only-roles.server";
 import { BadRequestError } from "~/lib/http-error";
 import {
+  advanceOnboardingStep,
+  backToStart,
+  choosePath,
   finishOnboarding,
+  loadOnboardingProgress,
   loadOnboarding,
   saveAbout,
   saveBasedIn,
@@ -15,6 +20,8 @@ import {
   saveWorkSlot,
 } from "~/alumni/lib/alumni-onboarding.server";
 import { reportHistoryCorrection } from "~/alumni/lib/alumni-history.server";
+import { setLegacyRole } from "~/alumni/lib/legacy-roles.server";
+import { withoutStudentAddresses } from "~/alumni/lib/alumni-onboarding";
 import { listContactEmailOptions, runContactEmailIntent } from "~/members/lib/contact-email.server";
 import { parseJsonList } from "~/members/lib/open-to";
 import { ProfileConflictError, ProfileValidationError } from "~/members/lib/profile-update.server";
@@ -29,8 +36,14 @@ export async function loader({ request }: Route.LoaderArgs) {
   const roles = await readOnlyRoles(userId, request);
   if (!roles.isAlumni) return redirect("/");
 
-  const [data, contactEmail] = await Promise.all([loadOnboarding(userId), listContactEmailOptions(userId)]);
-  return { ...data, contactEmail };
+  const [data, contactEmail, progress, avatar] = await Promise.all([
+    loadOnboarding(userId),
+    listContactEmailOptions(userId),
+    loadOnboardingProgress(userId),
+    prisma.pixelAvatar.findUnique({ where: { userId }, select: { userId: true } }),
+  ]);
+  const next = pickSafeLoginNext(new URL(request.url).searchParams.get("next"));
+  return { ...data, contactEmail: withoutStudentAddresses(contactEmail), ...progress, hasAvatar: Boolean(avatar), next };
 }
 
 const text = (form: FormData, key: string) => String(form.get(key) ?? "");
@@ -47,9 +60,24 @@ export async function action({ request }: Route.ActionArgs) {
 
   const form = await request.formData();
   const contact = await runContactEmailIntent(text(form, "intent"), form, userId, request);
-  if (contact) return Response.json(contact, { status: "error" in contact ? 400 : 200 });
+  if (contact) {
+    if ("ok" in contact && contact.status !== "code_sent") await advanceOnboardingStep(userId, "details");
+    return Response.json(contact, { status: "error" in contact ? 400 : 200 });
+  }
   try {
     switch (text(form, "intent")) {
+      case "choose-path": {
+        const path = text(form, "path");
+        if (path !== "form" && path !== "lab") throw new BadRequestError("Unknown path.");
+        await choosePath(userId, path);
+        break;
+      }
+      case "back-to-start":
+        await backToStart(userId);
+        break;
+      case "advance":
+        await advanceOnboardingStep(userId, "about");
+        break;
       case "save-class":
         await saveStudy(userId, {
           classYear: text(form, "classYear"),
@@ -66,6 +94,9 @@ export async function action({ request }: Route.ActionArgs) {
       case "report-history":
         if (text(form, "note").trim() === "") throw new BadRequestError("The note is empty.");
         await reportHistoryCorrection(userId, text(form, "note"));
+        break;
+      case "set-role":
+        await setLegacyRole(userId, text(form, "projectId"), text(form, "domainId"));
         break;
       case "save-hometown":
         await saveHometown(userId, text(form, "hometown"));
@@ -92,6 +123,7 @@ export async function action({ request }: Route.ActionArgs) {
           birthday: text(form, "birthday"),
           dietaryRestrictions: text(form, "dietaryRestrictions"),
         });
+        await advanceOnboardingStep(userId, "openTo");
         break;
       case "finish":
         await finishOnboarding(userId, {

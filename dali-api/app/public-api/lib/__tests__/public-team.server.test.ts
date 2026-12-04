@@ -157,8 +157,7 @@ describe("listPublicTeam mapping", () => {
     const [m] = await listPublicTeam();
     expect(m.coreRoleNames).toEqual(["Education Lead"]);
     expect(m.currentRole).toBe("Education Lead");
-    // The domain is still listed — it just isn't the headline.
-    expect(m.roles).toEqual(["Data Science"]);
+    expect(m.roles).toEqual(["Data Science", "Core"]);
   });
 
   it("renders a member with no assignments or profile fields without blowing up", async () => {
@@ -206,7 +205,85 @@ describe("listPublicTeam mapping", () => {
 
     const [m] = await listPublicTeam();
     expect(m.coreRoleNames).toEqual([]);
-    // The term still counts toward time in the lab.
+    expect(m.roles).toEqual(["Core"]);
     expect(m.termsInDali).toEqual(["26W"]);
+  });
+
+  it("lists a term once however many assignments of any kind fall in it", async () => {
+    mockPrisma.user.findMany.mockResolvedValue([
+      {
+        id: "u5",
+        firstName: "Ada",
+        lastName: "Lovelace",
+        classYear: 2026,
+        majors: [],
+        photoUrl: null,
+        linkedinUrl: null,
+        projectAssignments: [
+          { domainId: "d-data", domain: { displayName: "Data Dev" }, term: term("26S", 20262) },
+          { domainId: "domain_core_system", domain: { displayName: "Core" }, term: term("26S", 20262) },
+          { domainId: "domain_legacy", domain: { displayName: "Legacy" }, term: term("24S", 20242) },
+        ],
+        coreAssignments: [
+          { leadTitle: null, term: term("24S", 20242) },
+          { leadTitle: "Infrastructure Lead", term: term("26S", 20262) },
+          { leadTitle: "Dev Lead", term: term("26S", 20262) },
+        ],
+      },
+    ]);
+
+    const [m] = await listPublicTeam();
+    expect(m.termsInDali).toEqual(["24S", "26S"]);
+  });
+
+  it("shows Core once, by its most recent term, with a same-term domain first", async () => {
+    mockPrisma.user.findMany.mockResolvedValue([
+      {
+        id: "u6",
+        firstName: "Ada",
+        lastName: "Lovelace",
+        classYear: 2026,
+        majors: [],
+        photoUrl: null,
+        linkedinUrl: null,
+        projectAssignments: [
+          { domainId: "d-ux", domain: { displayName: "UI/UX" }, term: term("24F", 20244) },
+          { domainId: "d-data", domain: { displayName: "Data Dev" }, term: term("26S", 20262) },
+        ],
+        coreAssignments: [
+          { leadTitle: null, term: term("25F", 20254) },
+          { leadTitle: null, term: term("26S", 20262) },
+          { leadTitle: null, term: term("23S", 20232) },
+        ],
+      },
+    ]);
+
+    const [m] = await listPublicTeam();
+    expect(m.roles).toEqual(["Data Dev", "Core", "UI/UX"]);
+    expect(m.hiredRoles).toEqual(m.roles);
+    expect(m.role).toBe("Data Dev");
+    expect(m.currentRole).toBe("Data Dev");
+  });
+
+  it("gives payroll-imported Core history the Core badge too", async () => {
+    mockPrisma.user.findMany.mockResolvedValue([
+      {
+        id: "u7",
+        firstName: "Grace",
+        lastName: "Hopper",
+        classYear: 2024,
+        majors: [],
+        photoUrl: null,
+        linkedinUrl: null,
+        projectAssignments: [
+          { domainId: "d-dev", domain: { displayName: "Fullstack Dev" }, term: term("22F", 20224) },
+        ],
+        coreAssignments: [{ leadTitle: null, backfilled: true, term: term("23W", 20231) }],
+      },
+    ]);
+
+    const [m] = await listPublicTeam();
+    expect(m.roles).toEqual(["Core", "Fullstack Dev"]);
+    expect(m.currentRole).toBe("Core");
   });
 });

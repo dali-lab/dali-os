@@ -7,11 +7,15 @@
 import { prisma } from "~/lib/db.server";
 import { notify } from "~/lib/notify.server";
 import { extractHandlesFromText, notifyMentions, resolveHandles } from "~/lib/mentions.server";
-import { TASK_STATUS_LABELS } from "./task-board";
-import { currentProjectParticipantIds } from "./project-members.server";
+import { taskHref } from "~/lib/task-href";
+import { statusLabelFor } from "~/lib/task-status-labels";
+import { isTaskStatus } from "./task-board";
+import { resolveProjectTeam } from "./project-team.server";
 
-function taskLink(projectId: string, taskId: string): string {
-  return `/projects/${projectId}?tab=board&task=${taskId}`;
+type LinkedTask = { id: string; projectId: string; project?: { kind?: string | null } | null };
+
+function taskLink(task: LinkedTask): string {
+  return taskHref({ id: task.id, projectId: task.projectId, projectKind: task.project?.kind });
 }
 
 // Drop anyone no longer on the project — a historical task assignee who has
@@ -21,8 +25,8 @@ async function onProject(
   userIds: string[],
 ): Promise<string[]> {
   if (userIds.length === 0) return userIds;
-  const members = await currentProjectParticipantIds(projectId);
-  return userIds.filter((id) => members.has(id));
+  const { memberIds } = await resolveProjectTeam(projectId);
+  return userIds.filter((id) => memberIds.has(id));
 }
 
 const COMMENT_PREVIEW_MAX = 200;
@@ -43,7 +47,7 @@ export async function notifyTaskAssigned(args: {
       title: true,
       projectId: true,
       dueAt: true,
-      project: { select: { name: true } },
+      project: { select: { name: true, kind: true } },
     },
   });
   if (!task) return;
@@ -54,7 +58,7 @@ export async function notifyTaskAssigned(args: {
     createdByUserId: args.actorUserId ?? null,
     message: {
       vars: { itemTitle: task.title, contextName: task.project.name },
-      link: taskLink(task.projectId, task.id),
+      link: taskLink(task),
       dueAt: task.dueAt,
     },
     recipients: recipients.map((userId) => ({ userId })),
@@ -72,6 +76,7 @@ export async function notifyTaskComment(args: {
       id: true,
       title: true,
       projectId: true,
+      project: { select: { kind: true } },
       assignees: { select: { userId: true } },
     },
   });
@@ -103,7 +108,7 @@ export async function notifyTaskComment(args: {
       createdByUserId: args.authorId,
       message: {
         vars: { itemTitle: task.title, itemDetail: preview },
-        link: taskLink(task.projectId, task.id),
+        link: taskLink(task),
       },
       recipients: recipients.map((userId) => ({ userId })),
     });
@@ -113,7 +118,7 @@ export async function notifyTaskComment(args: {
     await notifyMentions({
       recipientUserIds: [...mentioned],
       actorId: args.authorId,
-      link: taskLink(task.projectId, task.id),
+      link: taskLink(task),
       copyKey: "mention.task",
       itemTitle: task.title,
       preview: args.body,
@@ -134,7 +139,7 @@ export async function notifyTaskStatusChanged(
       title: true,
       projectId: true,
       assignees: { select: { userId: true } },
-      project: { select: { name: true } },
+      project: { select: { name: true, kind: true } },
     },
   });
   if (!task) return;
@@ -143,8 +148,7 @@ export async function notifyTaskStatusChanged(
     task.assignees.map((a) => a.userId).filter((id) => id !== actorUserId),
   );
   if (recipients.length === 0) return;
-  const label =
-    (TASK_STATUS_LABELS as Record<string, string>)[newStatus] ?? newStatus;
+  const label = isTaskStatus(newStatus) ? statusLabelFor(task.project.kind, newStatus) : newStatus;
   await notify({
     eventType: "task.status_changed",
     createdByUserId: actorUserId,
@@ -154,7 +158,7 @@ export async function notifyTaskStatusChanged(
         contextName: task.project.name,
         statusLabel: label,
       },
-      link: taskLink(task.projectId, task.id),
+      link: taskLink(task),
     },
     recipients: recipients.map((userId) => ({ userId })),
   });
@@ -171,6 +175,7 @@ export async function notifyTaskGithubUpdate(args: {
       id: true,
       title: true,
       projectId: true,
+      project: { select: { kind: true } },
       assignees: { select: { userId: true } },
     },
   });
@@ -187,12 +192,12 @@ export async function notifyTaskGithubUpdate(args: {
         ? {
             copyKey: "task.github_closed" as const,
             vars: { itemTitle: task.title, statusLabel: args.newStatus },
-            link: taskLink(task.projectId, task.id),
+            link: taskLink(task),
           }
         : {
             copyKey: "task.github_reopened" as const,
             vars: { itemTitle: task.title, statusLabel: args.newStatus },
-            link: taskLink(task.projectId, task.id),
+            link: taskLink(task),
           },
     recipients: recipients.map((userId) => ({ userId })),
   });

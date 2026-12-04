@@ -12,6 +12,7 @@ const m = vi.hoisted(() => ({
   },
   isFeatureEnabled: vi.fn(),
   currentTerm: vi.fn(),
+  currentTermPhase: vi.fn(),
   getInternalCycleApplyTasks: vi.fn(),
   listCards: vi.fn(),
   listExpenses: vi.fn(),
@@ -25,7 +26,7 @@ const m = vi.hoisted(() => ({
 
 vi.mock("~/lib/db.server", () => ({ prisma: m.prisma }));
 vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: m.isFeatureEnabled }));
-vi.mock("~/lib/roles", () => ({ currentTerm: m.currentTerm }));
+vi.mock("~/lib/roles", () => ({ currentTerm: m.currentTerm, currentTermPhase: m.currentTermPhase }));
 vi.mock("~/lib/tasks.server", () => ({ getInternalCycleApplyTasks: m.getInternalCycleApplyTasks }));
 vi.mock("~/expenses/lib/cards.server", () => ({ listCards: m.listCards }));
 vi.mock("~/expenses/lib/expenses.server", () => ({ listExpenses: m.listExpenses }));
@@ -50,6 +51,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   m.isFeatureEnabled.mockResolvedValue(true);
   m.currentTerm.mockResolvedValue({ id: "t26f", season: "F", year: 2026 });
+  m.currentTermPhase.mockResolvedValue({ state: "in-term", term: { id: "t26f" } });
   m.getInternalCycleApplyTasks.mockResolvedValue([]);
   m.loadExpenseViewer.mockResolvedValue(viewer);
   m.listExpenses.mockResolvedValue([]);
@@ -64,6 +66,7 @@ beforeEach(() => {
     classYear: 2028,
     graduatedAt: null,
     googleWalletSavedAt: null,
+    membershipStatus: "Active",
     daliMember: { onboardedAt: new Date() },
   });
   m.prisma.walletPassRegistration.findFirst.mockResolvedValue(null);
@@ -80,6 +83,20 @@ describe("loadPaperworkInput", () => {
     expect(input.termLabel).toBe("Fall 2026");
     expect(input.classCount).toBe(2);
     expect(m.prisma.memberClass.count).toHaveBeenCalledWith({ where: { userId: "u1", termId: "t26f" } });
+  });
+
+  it("marks the term as next during a break", async () => {
+    expect((await loadPaperworkInput("u1", roles(), request, NOW)).termIsNext).toBe(false);
+    m.currentTerm.mockResolvedValue({ id: "t27w", season: "W", year: 2027 });
+    m.currentTermPhase.mockResolvedValue({ state: "break", previous: { id: "t26f" }, next: { id: "t27w" } });
+    const input = await loadPaperworkInput("u1", roles(), request, NOW);
+    expect(input.termIsNext).toBe(true);
+    expect(input.termLabel).toBe("Winter 2027");
+  });
+
+  it("reads staffing forms with the request so the term lookup is shared", async () => {
+    await loadPaperworkInput("u1", roles(), request, NOW);
+    expect(m.listMemberStaffingForms).toHaveBeenCalledWith("u1", request);
   });
 
   it("leaves classes out when there's no term", async () => {
@@ -178,17 +195,16 @@ describe("loadPaperworkInput", () => {
     expect((await loadPaperworkInput("u1", roles({ isStaff: true }), request, NOW)).onboarding).toBeNull();
   });
 
+  it("leaves onboarding out for alumni who never finished it", async () => {
+    m.prisma.user.findUnique.mockResolvedValue({ email: null, classYear: 2018, graduatedAt: new Date(), googleWalletSavedAt: null, membershipStatus: "Alumni", daliMember: { onboardedAt: null } });
+    expect((await loadPaperworkInput("u1", roles(), request, NOW)).onboarding).toBeNull();
+  });
+
   it("marks the desktop app done once a pairing has been used", async () => {
     expect((await loadPaperworkInput("u1", roles(), request, NOW)).desktop).toEqual({ done: false });
     m.prisma.devicePairing.findFirst.mockResolvedValue({ id: "p1" });
     expect((await loadPaperworkInput("u1", roles(), request, NOW)).desktop).toEqual({ done: true });
     expect(m.prisma.devicePairing.findFirst).toHaveBeenCalledWith({ where: { userId: "u1", status: "Consumed" }, select: { id: true } });
-  });
-
-  it("offers feedback to lab members and Core only", async () => {
-    expect((await loadPaperworkInput("u1", roles(), request, NOW)).feedbackEnabled).toBe(true);
-    expect((await loadPaperworkInput("u1", roles({ isLabMemberOrAlum: false }), request, NOW)).feedbackEnabled).toBe(false);
-    expect((await loadPaperworkInput("u1", roles({ isLabMemberOrAlum: false, isCore: true }), request, NOW)).feedbackEnabled).toBe(true);
   });
 });
 
@@ -198,6 +214,7 @@ describe("loadPaperworkCount", () => {
     m.listOutstandingBindings.mockResolvedValue([{ bindingId: "b1" }, { bindingId: "b2" }]);
     m.listMemberStaffingForms.mockResolvedValue([{ submitted: false }, { submitted: true }]);
     expect(await loadPaperworkCount("u1", roles(), request)).toBe(4);
+    expect(m.listMemberStaffingForms).toHaveBeenCalledWith("u1", request);
     expect(m.prisma.expense.count).toHaveBeenCalledWith({ where: { submitterId: "u1", status: "RETURNED" } });
   });
 

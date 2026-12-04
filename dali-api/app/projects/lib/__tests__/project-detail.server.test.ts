@@ -61,7 +61,6 @@ vi.mock("~/lib/infra/dashboard.server", () => ({
   listKnownOrgs: vi.fn(),
   loadProjectInfra: vi.fn().mockResolvedValue(null),
 }));
-vi.mock("~/lib/infra/requests.server", () => ({ listProjectInfraRequests: vi.fn() }));
 vi.mock("~/lib/chart-string.server", () => ({ listProjectChartStrings: vi.fn().mockResolvedValue([]) }));
 vi.mock("~/lib/collab-token.server", () => ({ getCollabToken: vi.fn().mockResolvedValue("tok") }));
 vi.mock("~/lib/presence-user.server", () => ({ getPresenceUser: vi.fn().mockResolvedValue(null) }));
@@ -118,6 +117,16 @@ describe("loadProjectDetail", () => {
     expect(await load()).toBe(portal);
   });
 
+  it("redirects the alumni outreach board to the Alumni page, carrying the open task", async () => {
+    prisma.project.findUnique.mockResolvedValue({ ...projectRow, kind: "AlumniOutreach" });
+    const res = await loadProjectDetail({
+      request: new Request("https://dali.test/projects/p1?tab=board&task=t1"),
+      params: { id: "p1" },
+    }).catch((r: Response) => r);
+    expect(res).toBeInstanceOf(Response);
+    expect((res as Response).headers.get("Location")).toBe("/core/alumni?task=t1");
+  });
+
   it("throws a 404 for an unknown project", async () => {
     prisma.project.findUnique.mockResolvedValue(null);
     await expect(load()).rejects.toMatchObject({ status: 404 });
@@ -145,5 +154,12 @@ describe("loadProjectDetail", () => {
   it("does not return the removed documents fields", async () => {
     const data = (await load()) as Record<string, unknown>;
     for (const key of ["documents", "pinnedDocuments", "files"]) expect(data).not.toHaveProperty(key);
+  });
+
+  it("gives an editor infra data without change requests", async () => {
+    vi.mocked(roles.isProjectMember).mockResolvedValue(true);
+    const data = (await load()) as { infra: Record<string, unknown> };
+    expect(data.infra).toHaveProperty("config");
+    expect(data.infra).not.toHaveProperty("requests");
   });
 });

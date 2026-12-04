@@ -1,3 +1,4 @@
+import { taskIdFromLink } from "~/lib/task-href";
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { useFetcher, useRevalidator } from "react-router";
 import {
@@ -219,14 +220,9 @@ export const FEED_TAB_LABELS: Record<FeedTab, string> = {
 };
 
 // Which project task a ping is about: task.* events link to the board with
-// `?task=<id>`.
+// `?side=task:<id>` (older ones `?task=<id>`).
 function pingTaskId(link: string | null): string | null {
-  if (!link) return null;
-  try {
-    return new URL(link, "http://x").searchParams.get("task");
-  } catch {
-    return null;
-  }
+  return taskIdFromLink(link);
 }
 
 export function splitFeed(

@@ -17,6 +17,7 @@ import {
   MemberFormShell,
 } from "~/forms/components/MemberFormFillView";
 import { getOnboardingFormBinding } from "~/members/lib/onboarding-form.server";
+import { needsMemberOnboarding } from "~/members/lib/member-onboarding";
 
 export const meta: Route.MetaFunction = () => [{ title: "Welcome · DALI OS" }];
 
@@ -28,15 +29,16 @@ export async function loader({ request }: Route.LoaderArgs) {
     where: { userId: auth.user.sub },
     select: {
       onboardedAt: true,
-      // Full-time staff skip the student onboarding flow.
-      user: { select: { adminMembership: { select: { isStaff: true } } } },
+      user: { select: { membershipStatus: true, adminMembership: { select: { isStaff: true } } } },
     },
   });
-  // Only un-onboarded members belong here. Non-members go to the portal;
-  // already-onboarded members and staff go home.
   if (!member) return redirect("/portal");
-  if (member.onboardedAt !== null || member.user.adminMembership?.isStaff === true)
-    return redirect("/");
+  const pending = needsMemberOnboarding({
+    onboardedAt: member.onboardedAt,
+    membershipStatus: member.user.membershipStatus,
+    isStaff: member.user.adminMembership?.isStaff === true,
+  });
+  if (!pending) return redirect("/");
 
   // Resolve the onboarding form's token, then load it the same way the fill
   // route does so we render an identical form inline (no redirect).

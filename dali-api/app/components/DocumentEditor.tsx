@@ -224,7 +224,11 @@ export function DocumentEditor({
   const toast = useToast();
   const docProjectId = workspaceType === "Project" ? workspaceId : null;
   const taskProjects = useTaskProjects(canEdit);
-  const taskBlock = useMemo(() => taskBlockConfig(taskProjects, docProjectId), [taskProjects, docProjectId]);
+  const docOfferingId = workspaceType === "EducationOffering" ? workspaceId : null;
+  const taskBlock = useMemo(
+    () => taskBlockConfig(taskProjects, docProjectId, docOfferingId),
+    [taskProjects, docProjectId, docOfferingId],
+  );
   const moveDestinations = useDriveDestinations({
     enabled: moveOpen,
     movingIds: [pageId],

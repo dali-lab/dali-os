@@ -6,10 +6,10 @@ import { buildProjectCalendar } from "~/projects/lib/project-calendar.server";
 import { prisma } from "~/lib/db.server";
 import { activeDomainOptions } from "~/lib/reference-cache.server";
 import { listKnownOrgs, loadProjectInfra } from "~/lib/infra/dashboard.server";
-import { listProjectInfraRequests } from "~/lib/infra/requests.server";
 import { requireAuth, redirectNonMemberToPortal } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { coreBoardPathFor } from "~/projects/lib/task-board";
+import { boardPathFor } from "~/lib/task-href";
 import { fullName, UNKNOWN_LABEL } from "~/lib/display";
 import { USER_NAME_SELECT } from "~/lib/prisma-shapes";
 import { resolvePhotoUrl } from "~/lib/photo";
@@ -24,14 +24,12 @@ import {
 } from "~/lib/roles";
 import { listActiveCoreMembers, personName } from "~/lib/core-members.server";
 import { getPresenceUser } from "~/lib/presence-user.server";
-import { type TimelineEpic, type TaskDependencyEdge } from "~/projects/components/EpicsTimeline";
+import { type TimelineEpic } from "~/projects/lib/timeline-types";
 import { buildTimelineEpics } from "~/projects/lib/timeline-epics";
-import { type EditableEpic } from "~/projects/components/EpicSprintManager";
 import {
   assignableAssignments,
   taskTermIds,
   termIdsInRange,
-  isTaskFinished,
   type TaskBoardOptions,
   type TaskCardModel,
   type TaskStatus,
@@ -42,6 +40,7 @@ import {
   computeStatusBreakdown,
   type ProjectWorkStatus,
 } from "~/projects/lib/project-status";
+import { loadProgressBoardData } from "~/projects/lib/progress-board.server";
 import { loadProjectDriveScope } from "~/drive/lib/drive-scopes.server";
 import { PROJECT_PAGE_SELECT, PROJECT_FILE_SELECT } from "~/drive/lib/drive.server";
 
@@ -93,6 +92,7 @@ export async function loadProjectDetail({
       repoUrls: true,
       figmaUrls: true,
       deploymentUrl: true,
+      deploymentUrlPartnerVisible: true,
       githubTeamSlug: true,
       slackChannelName: true,
       slackChannelId: true,
@@ -170,27 +170,17 @@ export async function loadProjectDetail({
           id: true,
           title: true,
           description: true,
-          status: true,
           startsAt: true,
           endsAt: true,
-          descriptionDocId: true,
-          // Edges where this epic is the dependent (waits on another).
-          dependencies: { select: { dependsOnEpicId: true } },
           stories: {
             orderBy: { position: "asc" },
             select: {
               id: true,
               title: true,
               notes: true,
-              status: true,
               startsAt: true,
               endsAt: true,
-              successMetric: true,
-              acceptanceCriteria: true,
-              category: true,
               priority: true,
-              // Edges where this story is the dependent (waits on another).
-              dependencies: { select: { dependsOnStoryId: true } },
             },
           },
         },
@@ -272,6 +262,7 @@ export async function loadProjectDetail({
 
   if (!project) throw new Response("Not found", { status: 404 });
   if (project.kind === "CoreBoard") return redirect(coreBoardPathFor(request.url));
+  if (project.kind === "EducationBoard" || project.kind === "AlumniOutreach") return redirect(boardPathFor(project.kind, request.url));
 
   // A published showcase is the project's public dali.website card. Alumni are
   // sent straight to it; everyone else keeps the internal hub and gets a
@@ -440,62 +431,8 @@ export async function loadProjectDetail({
     })),
   });
 
-  const editableEpics: EditableEpic[] = project.epics.map((e) => ({
-    id: e.id,
-    title: e.title,
-    description: e.description,
-    status: e.status as EditableEpic["status"],
-    startsAt: e.startsAt ? e.startsAt.toISOString() : null,
-    endsAt: e.endsAt ? e.endsAt.toISOString() : null,
-    descriptionDocId: e.descriptionDocId,
-    dependsOn: e.dependencies.map((d) => d.dependsOnEpicId),
-    stories: e.stories.map((s) => ({
-      id: s.id,
-      title: s.title,
-      notes: s.notes,
-      status: s.status as EditableEpic["stories"][number]["status"],
-      startsAt: s.startsAt ? s.startsAt.toISOString() : null,
-      endsAt: s.endsAt ? s.endsAt.toISOString() : null,
-      dependsOn: s.dependencies.map((d) => d.dependsOnStoryId),
-      successMetric: s.successMetric,
-      acceptanceCriteria: s.acceptanceCriteria,
-      category: s.category,
-      priority: s.priority,
-    })),
-  }));
-
-  // Flat directed dependency edges (storyId waits on dependsOnStoryId), drawn
-  // as arrows between story bars on the timeline.
-  const storyDependencies = project.epics.flatMap((e) =>
-    e.stories.flatMap((st) =>
-      st.dependencies.map((d) => ({
-        storyId: st.id,
-        dependsOnStoryId: d.dependsOnStoryId,
-      })),
-    ),
-  );
-
-  // The same shape one level up: epicId waits on dependsOnEpicId.
-  const epicDependencies = project.epics.flatMap((e) =>
-    e.dependencies.map((d) => ({
-      epicId: e.id,
-      dependsOnEpicId: d.dependsOnEpicId,
-    })),
-  );
-
-  // And one level down: taskId waits on dependsOnTaskId. `open` says whether
-  // the blocker is unfinished; a blocker missing from the live set was
-  // archived, which only happens to Done/Cancelled work.
-  const liveTaskById = new Map(project.tasks.map((t) => [t.id, t]));
-  const taskDependencies: TaskDependencyEdge[] = project.tasks.flatMap((t) =>
-    t.dependencies.map((d) => {
-      const blocker = liveTaskById.get(d.dependsOnTaskId);
-      return {
-        taskId: t.id,
-        dependsOnTaskId: d.dependsOnTaskId,
-        open: !!blocker && !isTaskFinished(blocker),
-      };
-    }),
+  const storyPriorities = Object.fromEntries(
+    project.epics.flatMap((e) => e.stories.map((st) => [st.id, st.priority] as const)),
   );
 
   // Viewer's "last opened" stamp per task — fetched in Stage 2, now indexed.
@@ -815,7 +752,7 @@ export async function loadProjectDetail({
   // renders. Deadlines reuse `epics`, already built for the timeline.
   const tabParam = new URL(request.url).searchParams.get("tab");
   // projectCalendar/projectDriveScope/projectInfra/infraConfigRow/
-  // infraRequests/chartStrings are all independent of each
+  // chartStrings are all independent of each
   // other and need nothing beyond project/epics/roles from Stage 1 (plus
   // pageRows/fileRows from Stage 2 for the Drive scope below) — merged into
   // one wave instead of four separate round trips.
@@ -824,7 +761,6 @@ export async function loadProjectDetail({
     projectDriveScope,
     projectInfra,
     infraConfigRow,
-    infraRequests,
     knownOrgs,
     chartStrings,
   ] = await Promise.all([
@@ -849,10 +785,6 @@ export async function loadProjectDetail({
       preloadedProjectPages: pageRows,
       preloadedProjectFiles: fileRows,
     }),
-    // Per-project infrastructure (Fly + Neon): config presence + cached
-    // inventory + the project's change requests. View is open to anyone who
-    // can see the project; config/requests are gated in the section by
-    // canEdit (core||staffed).
     loadProjectInfra(params.id),
     prisma.project.findUnique({
       where: { id: params.id },
@@ -866,7 +798,6 @@ export async function loadProjectDetail({
         flyWriteTokenEnc: true,
       },
     }),
-    canEdit ? listProjectInfraRequests(params.id) : Promise.resolve([]),
     canEdit ? listKnownOrgs() : Promise.resolve({ fly: [], neon: [] }),
     // Core-only: the project's chart string history, for the Payroll panel.
     // Everyone else gets an empty list rather than a filtered one — the rows
@@ -884,7 +815,6 @@ export async function loadProjectDetail({
       hasFlyWriteToken: !!infraConfigRow?.flyWriteTokenEnc,
     },
     view: projectInfra,
-    requests: infraRequests,
     knownOrgs,
     setupErrors: canEdit
       ? (new URL(request.url).searchParams.get("infraErrors") ?? "").split("\n").filter(Boolean)
@@ -924,7 +854,16 @@ export async function loadProjectDetail({
     statusNow,
   );
 
+  const progress = await loadProgressBoardData({
+    projectId: project.id,
+    userId: auth.user.sub,
+    request,
+    canEditSettings: canEdit,
+    memberDirectory: boardOptions.members,
+  });
+
   return {
+    progress,
     infra,
     showcasePublished: publishedShowcase !== null,
     // Core-only fields are redacted server-side, not just hidden in JSX: this
@@ -944,6 +883,7 @@ export async function loadProjectDetail({
         repoUrls: project.repoUrls,
         figmaUrls: project.figmaUrls,
         deploymentUrl: project.deploymentUrl,
+        deploymentUrlPartnerVisible: project.deploymentUrlPartnerVisible,
         githubTeamSlug: project.githubTeamSlug,
         slackChannelName: project.slackChannelName,
         slackChannelId: project.slackChannelId,
@@ -989,10 +929,7 @@ export async function loadProjectDetail({
     projectCalendar,
     recentActivity,
     epics,
-    editableEpics,
-    storyDependencies,
-    epicDependencies,
-    taskDependencies,
+    storyPriorities,
     timelineTerms: termSpans,
     tasks,
     boardOptions,

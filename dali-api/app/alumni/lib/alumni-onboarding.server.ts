@@ -2,7 +2,12 @@ import { prisma } from "~/lib/db.server";
 import { BadRequestError } from "~/lib/http-error";
 import { LAB_MEMBER_WHERE } from "~/lib/prisma-shapes";
 import { resolvePhotoUrl } from "~/lib/photo";
-import { addQuestWorkExperience, markAlumniOnboarded } from "~/alumni/lib/alumni-game.server";
+import { addQuestWorkExperience, loadQuestState, markAlumniOnboarded } from "~/alumni/lib/alumni-game.server";
+import { QUEST_FIELDS, filledCount } from "~/alumni/lib/quest";
+import { impersonationAllowsWrites, isImpersonating, requireAuth } from "~/lib/auth";
+import { isFeatureEnabled } from "~/lib/feature-flags.server";
+import { isSafeLoginNext } from "~/lib/login-next";
+import { getUserRoles } from "~/lib/roles";
 import { updateProfileFields } from "~/members/lib/profile-update.server";
 import {
   blockIdFor,
@@ -11,18 +16,75 @@ import {
   pluralize,
   splitWork,
   summarizeDali,
-  type AlumniInvite,
+  FORM_STEPS,
+  isOnboardingStep,
+  type FormStep,
+  type OnboardingStep,
 } from "~/alumni/lib/alumni-onboarding";
 import { openToPatch, type OpenToChoices } from "~/members/lib/open-to";
+import { listLegacyProjects, listRoleOptions, type LegacyProject, type RoleOption } from "~/alumni/lib/legacy-roles.server";
 
-export async function alumniInviteFor(userId: string, isAlumni: boolean): Promise<AlumniInvite | null> {
-  if (!isAlumni) return null;
+export async function advanceOnboardingStep(userId: string, step: FormStep) {
+  const earlier = FORM_STEPS.slice(0, FORM_STEPS.indexOf(step));
+  await prisma.user.updateMany({
+    where: {
+      id: userId,
+      OR: [{ alumniOnboardingStep: null }, { alumniOnboardingStep: { in: ["lab", ...earlier] } }],
+    },
+    data: { alumniOnboardingStep: step },
+  });
+}
+
+export async function choosePath(userId: string, path: "form" | "lab") {
+  if (path === "form") return advanceOnboardingStep(userId, "email");
+  await prisma.user.updateMany({
+    where: { id: userId, alumniOnboardedAt: null },
+    data: { alumniOnboardingStep: "lab" },
+  });
+}
+
+export async function backToStart(userId: string) {
+  await prisma.user.updateMany({ where: { id: userId }, data: { alumniOnboardingStep: null } });
+}
+
+export async function markLabStepIfUnset(userId: string) {
+  await prisma.user.updateMany({
+    where: { id: userId, alumniOnboardingStep: null, alumniOnboardedAt: null },
+    data: { alumniOnboardingStep: "lab" },
+  });
+}
+
+export async function loadLabProgress(userId: string) {
+  const { profile } = await loadQuestState(userId);
+  return { labAnswered: filledCount(profile), labTotal: QUEST_FIELDS.length };
+}
+
+export function savedOnboardingStep(raw: string | null | undefined): OnboardingStep | null {
+  return isOnboardingStep(raw) ? raw : null;
+}
+
+export async function loadOnboardingProgress(userId: string) {
+  const [row, lab] = await Promise.all([
+    prisma.user.findUnique({ where: { id: userId }, select: { alumniOnboardingStep: true } }),
+    loadLabProgress(userId),
+  ]);
+  return { step: savedOnboardingStep(row?.alumniOnboardingStep), ...lab };
+}
+
+export async function alumniLandingFor(userId: string, requestedPath: string, request: Request): Promise<string> {
+  const path = isSafeLoginNext(requestedPath) ? requestedPath : "/";
+  if (path.startsWith("/alumni/onboarding")) return path;
+  const roles = await getUserRoles(userId, request);
+  if (!roles.isAlumni) return path;
+  if (!(await isFeatureEnabled("alumni-onboarding-v5", userId, roles, request))) return path;
+  const auth = await requireAuth(request);
+  if (auth.ok && isImpersonating(auth) && !impersonationAllowsWrites()) return path;
   const row = await prisma.user.findUnique({
     where: { id: userId },
     select: { alumniOnboardedAt: true },
   });
-  if (!row || row.alumniOnboardedAt !== null) return null;
-  return "choice";
+  if (!row || row.alumniOnboardedAt !== null) return path;
+  return `/alumni/onboarding?next=${encodeURIComponent(path)}`;
 }
 
 export type WorkSlot = { id: string; position: string; company: string; location: string | null; year: number | null };
@@ -47,6 +109,8 @@ export type OnboardingData = {
   birthday: string;
   dietaryRestrictions: string;
   dali: { projectCount: number; termCount: number; projectNames: string[]; rolesLine: string };
+  legacyProjects: LegacyProject[];
+  roleOptions: RoleOption[];
   now: WorkSlot | null;
   before: WorkSlot | null;
   funFact: string;
@@ -110,7 +174,7 @@ export async function loadOnboarding(userId: string): Promise<OnboardingData> {
         select: {
           project: { select: { id: true, name: true } },
           term: { select: { id: true, sortKey: true } },
-          domain: { select: { displayName: true } },
+          domain: { select: { id: true, displayName: true } },
         },
       },
     },
@@ -121,8 +185,10 @@ export async function loadOnboarding(userId: string): Promise<OnboardingData> {
   const projectIds = [...new Set(user.projectAssignments.map((a) => a.project.id))];
   const city = user.currentLocationCity;
 
-  const [photoUrl, nearby, peers] = await Promise.all([
+  const [photoUrl, legacyProjects, roleOptions, nearby, peers] = await Promise.all([
     resolvePhotoUrl(user.photoUrl),
+    listLegacyProjects(userId),
+    listRoleOptions(),
     city
       ? prisma.user.count({ where: { ...LAB_MEMBER_WHERE, id: { not: userId }, currentLocationCity: city } })
       : Promise.resolve(0),
@@ -165,6 +231,8 @@ export async function loadOnboarding(userId: string): Promise<OnboardingData> {
       projectNames: dali.projectNames.slice(0, 3),
       rolesLine: joinRoles(dali.roles),
     },
+    legacyProjects,
+    roleOptions,
     now: nowSlot,
     before: toSlot(before),
     funFact: user.funFact ?? "",
@@ -188,8 +256,8 @@ export async function loadOnboarding(userId: string): Promise<OnboardingData> {
         title: city ? `Alumni in ${city}` : "Alumni near you",
         detail:
           nearby > 0
-            ? `${nearby} nearby on Connect`
-            : "See who is around on Connect",
+            ? `${nearby} nearby on Map`
+            : "See who is around on Map",
       },
       peers: {
         detail:

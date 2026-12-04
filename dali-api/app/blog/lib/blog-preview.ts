@@ -1,4 +1,4 @@
-// What the Resources front page shows of a blog post without opening it: a
+// What the Stories front page shows of a blog post without opening it: a
 // short excerpt and a cover image, both read off the body's blocks. Pure, so
 // the collab sync-back and its test share it without a Prisma client.
 

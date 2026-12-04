@@ -18,7 +18,6 @@ vi.mock("~/members/lib/welcome.server", () => ({
     daliEmail: "ada@dali.example.edu",
     tempPassword: "x",
   })),
-  acceptanceLogoHtml: vi.fn(() => "<logo/>"),
 }));
 vi.mock("~/hiring/lib/hiring-emails.server", () => ({ getHiringEmail: vi.fn() }));
 
@@ -323,6 +322,9 @@ describe("removeFromWaitlist", () => {
       eventType: "hiring.waitlist.remove",
     });
     expect((vi.mocked(enqueueOutbound).mock.calls[0][0] as any).bodyHtml).toContain("Reapply to Design.");
+    expect((vi.mocked(enqueueOutbound).mock.calls[0][0] as any).bodyHtml).toContain('class="mf-card"');
+    expect((vi.mocked(enqueueOutbound).mock.calls[0][0] as any).bodyHtml).not.toContain("Notification settings");
+    expect((vi.mocked(enqueueOutbound).mock.calls[0][0] as any).bodyText).toMatch(/DALI Lab · Dartmouth College$/);
     expect(drainNow).toHaveBeenCalledWith(["om-1"]);
   });
 

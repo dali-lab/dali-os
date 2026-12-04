@@ -1,9 +1,11 @@
 
 import { canEditProject } from "./access";
-import { isCore } from "~/lib/roles";
+import { canReadBoardKind } from "~/projects/lib/board-access.server";
 import { getCoreBoardProject } from "~/projects/lib/core-board.server";
+import { getEducationBoardProject } from "~/projects/lib/education-board.server";
 import { TASK_STATUSES } from "~/projects/lib/task-board";
 import { createTask, TaskCreateError } from "~/projects/lib/task-create.server";
+import { isoDay, loadBoardGrid, resolveSprintInput, sprintByStart } from "./_board-sprints";
 
 const PRIORITIES = ["Low", "Normal", "High", "Urgent"] as const;
 type Priority = (typeof PRIORITIES)[number];
@@ -12,12 +14,13 @@ export const CREATE_TASK_PROPERTIES = {
   projectId: {
     type: "string",
     minLength: 1,
-    description: "Required unless `core` is true.",
+    description: "Required unless `board` is set.",
   },
-  core: {
-    type: "boolean",
+  board: {
+    type: "string",
+    enum: ["core", "education"],
     description:
-      "Set true to file the task on the Core taskboard instead of a project. Core members only; projectId is ignored.",
+      "File the task on the Core taskboard (Core members only) or the Education taskboard (current-term instructors and Core) instead of a project. projectId is ignored.",
   },
   title: { type: "string", minLength: 1, maxLength: 500 },
   description: {
@@ -27,7 +30,8 @@ export const CREATE_TASK_PROPERTIES = {
   status: {
     type: "string",
     enum: TASK_STATUSES as unknown as string[],
-    description: "Defaults to 'Todo' when dueAt is set, otherwise 'Backlog'.",
+    description:
+      "Defaults to 'Todo' when dueAt or a sprint is set, otherwise 'Backlog'. A task outside Backlog with no dueAt gets its sprint's default deadline.",
   },
   priority: { type: "string", enum: PRIORITIES as unknown as string[] },
   epicId: { type: "string", description: "Optional epic linkage." },
@@ -46,6 +50,20 @@ export const CREATE_TASK_PROPERTIES = {
     type: "string",
     description: "ISO timestamp. Empty string or omitted = no deadline.",
   },
+  sprintStartsOn: {
+    type: "string",
+    description:
+      "Plan the task in the board's sprint that starts on this date (YYYY-MM-DD, as returned by list_sprints). Empty string = Backlog, no sprint. Omitted: outside Backlog the task lands in the sprint containing its dueAt, else the current sprint.",
+  },
+  sprintNumber: {
+    type: "integer",
+    minimum: 0,
+    description: "Alternative to sprintStartsOn: the sprint number within the board's current term.",
+  },
+  offeringId: {
+    type: "string",
+    description: "Optional EducationOffering this task belongs to.",
+  },
   assigneeUserIds: {
     type: "array",
     items: { type: "string" },
@@ -60,7 +78,7 @@ export const CREATE_TASK_PROPERTIES = {
 
 type Input = {
   projectId?: string;
-  core?: boolean;
+  board?: "core" | "education";
   title: string;
   description?: string;
   status?: string;
@@ -70,6 +88,9 @@ type Input = {
   domainId?: string;
   startsAt?: string;
   dueAt?: string;
+  sprintStartsOn?: string;
+  sprintNumber?: number;
+  offeringId?: string;
   assigneeUserIds?: string[];
   mirrorToGithubRepo?: string;
   /** Meeting notes model (specs/meeting-notes-model.md §4): set only by the
@@ -87,24 +108,34 @@ export class CreateTaskError extends Error {
 
 export async function runCreateTask(callerId: string, rawInput: Input) {
   let projectId = rawInput.projectId ?? "";
-  if (rawInput.core) {
-    if (!(await isCore(callerId))) throw new CreateTaskError("Forbidden", 403);
-    projectId = (await getCoreBoardProject()).id;
+  if (rawInput.board) {
+    const kind = rawInput.board === "core" ? "CoreBoard" : "EducationBoard";
+    if (!(await canReadBoardKind(callerId, kind))) throw new CreateTaskError("Forbidden", 403);
+    projectId = (await (rawInput.board === "core" ? getCoreBoardProject() : getEducationBoardProject())).id;
   } else if (!projectId) {
-    throw new CreateTaskError("projectId or core is required", 400);
+    throw new CreateTaskError("projectId or board is required", 400);
   } else if (!(await canEditProject(callerId, projectId))) {
     throw new CreateTaskError("Forbidden", 403);
   }
 
   const startsAt = parseDate(rawInput.startsAt, "startsAt");
   const dueAt = parseDate(rawInput.dueAt, "dueAt");
+
+  const sprintGiven = rawInput.sprintStartsOn !== undefined || rawInput.sprintNumber != null;
+  const status =
+    rawInput.status ?? (dueAt || (sprintGiven && rawInput.sprintStartsOn !== "") ? "Todo" : "Backlog");
+  const inputGrid = sprintGiven ? await loadBoardGrid(projectId) : null;
+  const explicit = inputGrid
+    ? resolveSprintInput(inputGrid, { sprintStartsOn: rawInput.sprintStartsOn, sprintNumber: rawInput.sprintNumber })
+    : undefined;
+
   try {
-    return await createTask({
+    const created = await createTask({
       projectId,
       actorId: callerId,
       title: rawInput.title,
       description: rawInput.description,
-      status: rawInput.status,
+      status,
       priority: rawInput.priority,
       startsAt,
       dueAt,
@@ -114,7 +145,17 @@ export async function runCreateTask(callerId: string, rawInput: Input) {
       assigneeUserIds: rawInput.assigneeUserIds,
       mirrorToGithubRepo: rawInput.mirrorToGithubRepo,
       sourceRecordingId: rawInput.sourceRecordingId,
+      sprintStartsOn: explicit ? new Date(explicit.startsOn) : null,
+      offeringId: rawInput.offeringId || null,
     });
+    const grid = created.sprintStartsOn ? await loadBoardGrid(projectId) : null;
+    const sprint = grid ? sprintByStart(grid, created.sprintStartsOn) : null;
+    return {
+      ...created,
+      sprintStartsOn: sprint ? isoDay(sprint.startsOn) : null,
+      sprintNumber: sprint?.number ?? null,
+      dueAt: created.dueAt?.toISOString() ?? null,
+    };
   } catch (err) {
     if (err instanceof TaskCreateError) throw new CreateTaskError(err.message, err.status);
     throw err;

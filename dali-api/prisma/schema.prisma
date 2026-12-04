@@ -21,6 +21,8 @@ enum MembershipStatus {
 model User {
   // unique identifier
   id String @id @default(cuid())
+  bookingLinks BookingLink[]
+  bookingsAsGuest Booking[] @relation("BookingGuest")
   slidePresentations SlidePresentation[]
   hostedCommunityEvents CommunityEvent[]     @relation("CommunityEventHost")
   communityEventRsvps   CommunityEventRsvp[]
@@ -166,6 +168,7 @@ model User {
   outsideOfWork       String?
   // Set when an alumnus finishes the first-login profile flow (alumni-onboarding).
   alumniOnboardedAt   DateTime?
+  alumniOnboardingStep String?
   linkedinUrl         String?
   // The member's current resume (PDF). Private: the member and admins only,
   // served through /api/members/:id/resume, never api/upload/url.
@@ -290,8 +293,11 @@ model User {
 
   // ─── Phase 1: project workspace back-relations ────────────────────────────
   createdTasks               Task[]               @relation("TaskCreatedBy")
+  alumTasks                  Task[]               @relation("TaskAlum")
+  ownedEpics                 Epic[]               @relation("EpicOwner")
   taskAssignees              TaskAssignee[]
   taskComments               TaskComment[]
+  storyComments              StoryComment[]        @relation("StoryCommentAuthor")
   taskViews                  TaskView[]
   projectDomainScopesUpdated ProjectDomainScope[] @relation("ProjectDomainScopeUpdatedBy")
 
@@ -389,6 +395,7 @@ model User {
 
   // ─── Community gallery ────────────────────────────────────────────────────
   galleryPosts     GalleryPost[]     @relation("GalleryPostAuthor")
+  galleryAlbums    GalleryAlbum[]    @relation("GalleryAlbumCreator")
   galleryHidden    GalleryPost[]     @relation("GalleryPostHider")
   galleryReactions GalleryReaction[]
   galleryComments  GalleryComment[]
@@ -402,7 +409,7 @@ model User {
   blogComments       BlogComment[]
   pageDocsCreated    PageDoc[]  @relation("PageDocCreatedBy")
   pageDocsLastEdited PageDoc[]  @relation("PageDocLastEditedBy")
-  resourceHubPages   ResourceHubPage[]
+  resourcesPages     ResourcesPage[]
 
   // ─── Payroll: Reconcile back-relation ─────────────────────────────────────
   timesheetImports     TimesheetImport[]
@@ -901,7 +908,7 @@ model Domain {
 
   applicationCycles     DomainApplicationCycle[]
   domainLeadAssignments DomainLeadAssignment[]
-  resourceHubPage       ResourceHubPage?
+  resourcesPage         ResourcesPage?
   cycleReviewers        CycleReviewer[]
   cycleInterviewers     CycleInterviewer[]
   delibsSessions        DelibsSession[]
@@ -1822,8 +1829,16 @@ model GalleryPost {
   takenAt    DateTime?
   // takenAt, else createdAt: what the feed sorts on.
   feedAt     DateTime  @default(now())
+  albumId    String?
+  // Image embedding for similar photos and search by content. Written by the
+  // gallery-embed job, never by the upload path.
+  embedding      Unsupported("vector(768)")?
+  // Which model wrote `embedding`, so a model change re-embeds instead of mixing spaces.
+  embeddingModel String?
 
   author    User              @relation("GalleryPostAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  album     GalleryAlbum?     @relation("GalleryAlbumPosts", fields: [albumId], references: [id], onDelete: SetNull)
+  coverOf   GalleryAlbum?     @relation("GalleryAlbumCover")
   hiddenBy  User?             @relation("GalleryPostHider", fields: [hiddenById], references: [id], onDelete: SetNull)
   reactions GalleryReaction[]
   comments  GalleryComment[]
@@ -1832,6 +1847,21 @@ model GalleryPost {
   @@index([createdAt])
   @@index([authorId, createdAt])
   @@index([feedAt])
+  @@index([albumId, feedAt])
+}
+
+model GalleryAlbum {
+  id          String   @id @default(cuid())
+  title       String   @db.VarChar(80)
+  createdById String?
+  coverPostId String?  @unique
+  createdAt   DateTime @default(now())
+
+  createdBy User?         @relation("GalleryAlbumCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  cover     GalleryPost?  @relation("GalleryAlbumCover", fields: [coverPostId], references: [id], onDelete: SetNull)
+  posts     GalleryPost[] @relation("GalleryAlbumPosts")
+
+  @@index([createdAt])
 }
 
 model GalleryReaction {
@@ -2405,6 +2435,7 @@ model PixelAvatar {
   // Quest steps that confirm existing data (name, email, DALI history, the
   // open-to toggles) rather than filling a column; the step keys land here.
   confirmedFields  String[]  @default([])
+  skippedFields    String[]  @default([])
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 }
@@ -2681,7 +2712,7 @@ model SigningSignature {
   signedAt DateTime @default(now())
 
   bindingId String
-  binding   SigningBinding @relation(fields: [bindingId], references: [id], onDelete: Cascade)
+  binding   SigningBinding @relation(fields: [bindingId], references: [id], onDelete: Restrict)
 
   versionId String // pinned version at sign time
   version   SigningDocumentVersion @relation(fields: [versionId], references: [id])
@@ -2696,7 +2727,7 @@ model SigningSignature {
   fieldValues Json // { [fieldId]: value }
   frozenBody  Json? // archival snapshot: body w/ baked values + resolved vars
 
-  @@unique([bindingId, signerUserId, roleKey])
+  @@unique([bindingId, signerUserId, roleKey, versionId])
   @@index([signerUserId])
   @@index([versionId])
 }
@@ -2989,8 +3020,10 @@ model MailMessageIndex {
 
 model ScheduledMeeting {
   id              String @id @default(cuid())
+  bookings        Booking[]
   organizerId     String
   organizer       User   @relation(fields: [organizerId], references: [id])
+  epics           Epic[]
   title           String
   durationMinutes Int
 
@@ -3070,6 +3103,7 @@ model ScheduledMeeting {
   meetingTypeLabel String?
   projectId        String?
   project          Project?     @relation(fields: [projectId], references: [id])
+  sprintBoards     Project[]    @relation("ProjectSprintMeeting")
   // One note doc per occurrence (keyed by Page.meetingOccurrenceStart), so a
   // recurring series gets a fresh doc each week rather than one shared doc.
   notePages        Page[]       @relation("MeetingNotePage")
@@ -4000,6 +4034,7 @@ model CoreMilestone {
   notes     String?
   // Order within its week and kind; ties fall back to createdAt.
   position  Int               @default(0)
+  showOnProjects Boolean       @default(false)
   createdAt DateTime          @default(now())
   updatedAt DateTime          @updatedAt
 
@@ -4134,6 +4169,9 @@ model Project {
   termCount      Int           @default(1)
   status         ProjectStatus @default(Active)
   kind           ProjectKind   @default(Standard)
+  sprintAnchor    SprintAnchor @default(Monday)
+  sprintWeekday   Int?
+  sprintMeetingId String?
 
   // Core-only opt-out: hides the Record button and all three "Record this
   // meeting?" prompts for this project's meetings.
@@ -4193,6 +4231,8 @@ model Project {
   // Single link, shown on the project detail page next to the repos. Null
   // until a lead sets it.
   deploymentUrl String?
+  // Partners on this project can open the deployment link from the portal.
+  deploymentUrlPartnerVisible Boolean @default(false)
 
   // GitHub team slug for this project's org team, persistent across terms.
   // Set on the project detail page. When present, the staffing "Set up GitHub
@@ -4262,6 +4302,7 @@ model Project {
   budgetNotes       BudgetNote[]
   chartStrings      ProjectChartString[]
   scheduledMeetings ScheduledMeeting[]
+  sprintMeeting     ScheduledMeeting?  @relation("ProjectSprintMeeting", fields: [sprintMeetingId], references: [id], onDelete: SetNull)
   timeEntries       TimeEntry[]
   // The curated public face of this project, if it has one. Absent until
   // someone opens the project's Public view.
@@ -4434,6 +4475,15 @@ model ProjectDomainScope {
 enum ProjectKind {
   Standard
   CoreBoard
+  EducationBoard
+  AlumniOutreach
+}
+
+enum SprintAnchor {
+  Monday
+  Weekday
+  Meeting
+  None
 }
 
 enum ProjectStatus {
@@ -4505,17 +4555,23 @@ model Epic {
   description      String?
   // Description as collab doc — Notion-style rich content.
   descriptionDocId String?
-  status           EpicStatus @default(Open)
+  statusOverride   TaskStatus?
   // Explicit timeline span. Nullable: an epic may be created before its
   // dates are known. When null, the timeline falls back to the min/max of
   // its stories' (and their tasks') dates (see buildTimelineEpics).
   startsAt         DateTime?
   endsAt           DateTime?
   position         Int        @default(0)
+  communityEventId   String?
+  scheduledMeetingId String?
+  ownerId            String?
 
-  project Project     @relation(fields: [projectId], references: [id])
-  tasks   Task[]
-  stories UserStory[]
+  project          Project           @relation(fields: [projectId], references: [id])
+  tasks            Task[]
+  stories          UserStory[]
+  communityEvent   CommunityEvent?   @relation(fields: [communityEventId], references: [id], onDelete: SetNull)
+  scheduledMeeting ScheduledMeeting? @relation(fields: [scheduledMeetingId], references: [id], onDelete: SetNull)
+  owner            User?             @relation("EpicOwner", fields: [ownerId], references: [id], onDelete: SetNull)
 
   // Timeline dependency edges, the same two-sided shape user stories carry.
   // `dependencies` are rows where this epic is the dependent (epics it waits
@@ -4526,6 +4582,9 @@ model Epic {
   createdAt DateTime @default(now())
 
   @@index([projectId])
+  @@index([communityEventId])
+  @@index([scheduledMeetingId])
+  @@index([ownerId])
 }
 
 // Directed edge: `epic` waits on `dependsOnEpic`. Both sides belong to the
@@ -4545,23 +4604,18 @@ model EpicDependency {
   @@index([dependsOnEpicId])
 }
 
-enum EpicStatus {
-  Backlog
-  Open
-  InProgress
-  Done
-  Cancelled
-}
-
 // User story under an epic. Kept lightweight: a title plus optional
-// acceptance/notes text and a status. Position keeps a stable manual order.
+// acceptance/notes text. Position keeps a stable manual order.
 model UserStory {
   id       String          @id @default(cuid())
   epicId   String
   title    String
   notes    String?
-  status   UserStoryStatus @default(Todo)
+  statusOverride TaskStatus?
   position Int             @default(0)
+  // JSON shape: [{ "text": "...", "done": false }], same as Task.checklist
+  checklist Json?
+  slots     Int?
 
   // Timeline span. Nullable: stories predate the timeline and are created
   // before their dates are known. The timeline falls back to the min/max of
@@ -4577,8 +4631,9 @@ model UserStory {
   category           String?
   priority           StoryPriority?
 
-  epic  Epic   @relation(fields: [epicId], references: [id])
-  tasks Task[]
+  epic     Epic           @relation(fields: [epicId], references: [id])
+  tasks    Task[]
+  comments StoryComment[]
 
   // Timeline dependency edges (a two-sided "must finish before" shape).
   // `dependencies` are rows where this story is the dependent (stories it
@@ -4590,6 +4645,19 @@ model UserStory {
   updatedAt DateTime @updatedAt
 
   @@index([epicId])
+}
+
+model StoryComment {
+  id        String   @id @default(cuid())
+  storyId   String
+  authorId  String
+  body      String
+  createdAt DateTime @default(now())
+
+  story  UserStory @relation(fields: [storyId], references: [id], onDelete: Cascade)
+  author User      @relation("StoryCommentAuthor", fields: [authorId], references: [id])
+
+  @@index([storyId, createdAt])
 }
 
 // Directed edge: `story` waits on `dependsOnStory`. Both sides are same-epic's
@@ -4614,12 +4682,6 @@ enum StoryPriority {
   Should
   Could
   Wont
-}
-
-enum UserStoryStatus {
-  Todo
-  InProgress
-  Done
 }
 
 // Sprints are not stored: a sprint is a computed term-anchored one-week band
@@ -4653,6 +4715,19 @@ model Task {
   // moment (channels per their preferences; TaskReminder is the idempotency
   // ledger). Null = no reminders fire.
   dueAt            DateTime?
+  // First day of the board sprint the task is planned in. Null = Backlog or
+  // unplanned. Boards can have irregular sprints, so this is a date, not an index.
+  sprintStartsOn   DateTime? @db.Date
+  carryCount       Int       @default(0)
+  carriedAt        DateTime?
+  // Set by the Task_completed_at trigger when status becomes Done.
+  completedAt      DateTime?
+  // True when dueAt came from the sprint default and moves with the task.
+  dueAtDefault     Boolean   @default(false)
+  offeringId       String?
+  alumId           String?
+  lastContactedAt  DateTime?
+  nudgedAt         DateTime?
 
   // Optional domain label (Design, Dev, etc.) — shown as a chip on the card
   // and editable in the task modal. Independent of who's assigned so the
@@ -4698,6 +4773,8 @@ model Task {
   story           UserStory?        @relation(fields: [storyId], references: [id])
   domain          Domain?           @relation(fields: [domainId], references: [id])
   sourceRecording MeetingRecording? @relation(fields: [sourceRecordingId], references: [id], onDelete: SetNull)
+  offering        EducationOffering? @relation(fields: [offeringId], references: [id], onDelete: SetNull)
+  alum            User?             @relation("TaskAlum", fields: [alumId], references: [id], onDelete: SetNull)
   assignees       TaskAssignee[]
   comments        TaskComment[]
   reminders       TaskReminder[]
@@ -4720,6 +4797,9 @@ model Task {
   @@index([epicId])
   @@index([storyId])
   @@index([sourceRecordingId])
+  @@index([projectId, status, sprintStartsOn])
+  @@index([offeringId])
+  @@index([alumId])
 }
 
 // Directed edge: `task` waits on `dependsOnTask`. Both sides belong to the
@@ -4906,6 +4986,11 @@ model EducationOffering {
   closedOutById String?
   closedOutBy   User?     @relation("EducationOfferingClosedOutBy", fields: [closedOutById], references: [id])
 
+  // Optional 1:1 paired journey: the offering's self-paced curriculum. The
+  // journey stays its own record and can outlive the pairing.
+  journeyId String?            @unique
+  journey   OnboardingJourney? @relation(fields: [journeyId], references: [id], onDelete: SetNull)
+
   instructors          InstructorAssignment[]
   sessions             EducationSession[]
   applications         EducationApplication[]
@@ -4915,6 +5000,7 @@ model EducationOffering {
   discussionPosts      EducationDiscussionPost[]
   formBindings         EducationFormBinding[]
   formSubmissions      FormSubmission[]
+  tasks                Task[]
 
   createdAt DateTime @default(now())
 }
@@ -6573,35 +6659,6 @@ model InfraUsageSample {
   @@index([projectId, metric, at])
 }
 
-// A member-submitted request to change a project's infra: staffed members (and
-// Core) ASK; Core/Admin fulfill from the fleet console. v1 is fulfilled
-// manually — Core performs the change via the console actions, then marks it
-// resolved. userIds are free-form (AuditLog-style), not FKs.
-enum InfraRequestStatus {
-  Pending
-  Fulfilled
-  Rejected
-}
-
-model InfraRequest {
-  id                String             @id @default(cuid())
-  createdAt         DateTime           @default(now())
-  resolvedAt        DateTime?
-  projectId         String
-  requestedByUserId String
-  // Free-form, backed by the registry in app/lib/infra/request-kinds.ts (not an
-  // enum) so kinds broaden without a migration; submit validates against the pool.
-  kind              String
-  details           String
-  targetHint        String?
-  status            InfraRequestStatus @default(Pending)
-  resolutionNote    String?
-  resolvedByUserId  String?
-
-  @@index([projectId, status])
-  @@index([status, createdAt])
-}
-
 // A composed announcement waiting for its send time. Payload + audience
 // mirror the /api/notifications/send schema; the scheduled-announcements job
 // fires due rows through the same shared fan-out (app/lib/announcements.server).
@@ -6670,7 +6727,7 @@ model PartnerOrg {
   tags                String[]        @default([])
   notes               String?
   // The partner agreed to be named on the public showcase.
-  showcaseConsent     Boolean         @default(false)
+  showcaseConsent     Boolean         @default(true)
   // Loose ref to PartnerContact.id: who introduced this org.
   referredByContactId String?
 
@@ -7095,6 +7152,9 @@ model OutboundMessage {
   createdByUserId String?
   createdAt       DateTime @default(now())
 
+  // Email only: Reply-To header, so a reply to guest mail reaches the host.
+  replyTo String?
+
   @@unique([channel, dedupKey])
   @@index([status, nextAttemptAt])
   @@index([recipientUserId])
@@ -7218,6 +7278,10 @@ model PartnerApplication {
   legalEntityAddress String?
   paymentSchedule    String?
   sowState           PartnerSowState          @default(Draft)
+  // Set when someone approves the statement of work; the hash is of the SOW doc state at that moment.
+  sowApprovedAt        DateTime?
+  sowApprovedByUserId  String?
+  sowApprovedStateHash String?
   // Loose ref to SigningBinding.id (scopeKey `partner-app:<id>`); the partner
   // contract once sent. No relation: the signing engine stays partner-agnostic.
   contractBindingId  String?                  @unique
@@ -8038,28 +8102,14 @@ model DisplayScanSession {
   @@index([scheduledMeetingId])
 }
 
-// ─── Resources ───────────────────────────────────────────────────────────────
-
-// One tab on /resources. Each bookmark is a reference page whose body is the
-// collab room `resources:{id}:body` (Core/Admin write, lab members read). The
-// row with id "lab" carries the pre-bookmarks singleton document.
-model ResourceBookmark {
-  id       String @id @default(cuid())
-  title    String
-  position Int    @default(0)
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@index([position])
-}
+// ─── Stories ─────────────────────────────────────────────────────────────────
 
 enum BlogVisibility {
   Internal
   Public
 }
 
-// A member-written post on the /resources front page. Internal posts stay in
+// A member-written post on the /stories front page. Internal posts stay in
 // the app; Public ones are also served to dali.website (api/public/blogs).
 // The body is the collab room `blogPost:{id}:body`, synced back to contentJson
 // (see COLLAB_SOURCES) along with the excerpt and cover derived from it.
@@ -8097,12 +8147,12 @@ model BlogPost {
   @@index([authorId])
 }
 
-// A Resource Hub page: a card on /resource-hub that opens a blank canvas its
+// A Resources page: a card on /resources that opens a blank canvas its
 // owners lay out with the editor's "/" blocks. Created from the hub's Add
 // button; a draft until published. Owned by the creator and, when set, the
-// leads of `domainId`. The body is the collab room `resourceHub:{id}:body`,
+// leads of `domainId`. The body is the collab room `resources:{id}:body`,
 // synced back to contentJson (see COLLAB_SOURCES).
-model ResourceHubPage {
+model ResourcesPage {
   id          String    @id @default(cuid())
   title       String    @default("Untitled hub")
   coverUrl    String?
@@ -8193,18 +8243,41 @@ model OnboardingJourney {
   domainId    String
   // JourneyContent (app/journeys/lib/types.ts). Editors write `draft`; learners
   // only ever read `published`, which stays null until the first publish.
+  // Publishing snapshots the content into a OnboardingJourneyVersion row;
+  // editing is only allowed while `published` is null (unpublish first).
   draft       Json
   published   Json?
   publishedAt DateTime?
   createdById String?
+  // A journey paired to an offering is only reachable through that offering
+  // until this is set (an instructor listing it under its domain in Journeys).
+  publicizedAt DateTime?
 
   domain        Domain                          @relation(fields: [domainId], references: [id])
   createdBy     User?                           @relation(fields: [createdById], references: [id], onDelete: SetNull)
   collaborators OnboardingJourneyCollaborator[]
   progress      OnboardingJourneyProgress[]
   submissions   OnboardingLabSubmission[]
+  versions      OnboardingJourneyVersion[]
+  offering      EducationOffering?
 
   @@index([domainId])
+}
+
+// An immutable snapshot of a journey's published content. Created on publish;
+// learners who started before an unpublish stay pinned to the snapshot they
+// were on until they choose to move to the latest version.
+model OnboardingJourneyVersion {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  journeyId String
+  number    Int
+  content   Json
+
+  journey  OnboardingJourney           @relation(fields: [journeyId], references: [id], onDelete: Cascade)
+  progress OnboardingJourneyProgress[]
+
+  @@unique([journeyId, number])
 }
 
 model OnboardingJourneyCollaborator {
@@ -8230,9 +8303,13 @@ model OnboardingJourneyProgress {
   // Finished module ids, plus "<moduleId>#lab" / "<moduleId>#quiz" for a
   // module's finished activities. The row existing at all means "started".
   completed String[] @default([])
+  // Null = the learner follows the live published content. Set on unpublish to
+  // pin them to the snapshot they were on; cleared when they adopt the latest.
+  versionId String?
 
-  journey OnboardingJourney @relation(fields: [journeyId], references: [id], onDelete: Cascade)
-  user    User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  journey OnboardingJourney         @relation(fields: [journeyId], references: [id], onDelete: Cascade)
+  user    User                      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  version OnboardingJourneyVersion? @relation(fields: [versionId], references: [id], onDelete: SetNull)
 
   @@unique([journeyId, userId])
   @@index([userId])
@@ -8243,10 +8320,6 @@ model OnboardingJourneyProgress {
 model SlideDeck {
   pageId         String   @id
   page           Page     @relation(fields: [pageId], references: [id], onDelete: Cascade)
-  // Slide[] (app/components/slides/types.ts).
-  slides         Json     @default("[]")
-  // "json" reads `slides`; "yjs" reads the slides:{pageId}:deck room. Flips json to yjs once, never back.
-  storage        String   @default("json")
   updatedAt      DateTime @updatedAt
   lastEditedById String?
 }
@@ -8510,6 +8583,7 @@ model CommunityEvent {
 
   host  User                 @relation("CommunityEventHost", fields: [hostId], references: [id], onDelete: Cascade)
   rsvps CommunityEventRsvp[]
+  epics Epic[]
 
   @@index([startsAt])
   @@index([hostId])
@@ -8677,4 +8751,123 @@ model CardStatementCharge {
 
   @@unique([cardId, fingerprint])
   @@index([cardId, postedAt])
+}
+
+enum BookingLinkKind {
+  OneOnOne
+  OfficeHours
+}
+
+enum BookingAudience {
+  AnyoneWithLink
+  MembersOnly
+}
+
+enum BookingLocationKind {
+  Meet
+  InPerson
+  Phone
+}
+
+enum BookingStatus {
+  Held
+  Confirmed
+  Cancelled
+}
+
+enum BookingCanceller {
+  Guest
+  Host
+}
+
+// A member's shareable page for booking time with them. Personal links only:
+// one host (the owner). Edits apply to new bookings; existing Booking rows keep
+// their own time, length and place.
+model BookingLink {
+  id            String          @id @default(cuid())
+  ownerId       String
+  owner         User            @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  slug          String
+  // Slugs this link used to have; lookups resolve them to the current one.
+  previousSlugs String[]        @default([])
+  title         String
+  description   String?
+  kind          BookingLinkKind @default(OneOnOne)
+  durations     Int[]
+  // Office hours: seats per slot. One on one is always 1.
+  seats         Int             @default(1)
+
+  locationKind BookingLocationKind @default(Meet)
+  locationText String?
+  roomId       String?
+
+  useWorkingHours Boolean @default(true)
+  // Custom weekly windows when useWorkingHours is false: [{ dayOfWeek, startMinute, endMinute }].
+  windows         Json    @default("[]")
+
+  minNoticeMin Int  @default(1440)
+  maxDaysAhead Int  @default(60)
+  bufferMin    Int  @default(15)
+  dailyCap     Int?
+
+  audience BookingAudience @default(AnyoneWithLink)
+  listed   Boolean         @default(false)
+  artSalt  String?
+
+  pausedAt  DateTime?
+  deletedAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  bookings Booking[]
+
+  @@unique([ownerId, slug])
+  @@index([ownerId, deletedAt])
+}
+
+model Booking {
+  id     String      @id @default(cuid())
+  linkId String
+  link   BookingLink @relation(fields: [linkId], references: [id], onDelete: Cascade)
+
+  scheduledMeetingId String?
+  scheduledMeeting   ScheduledMeeting? @relation(fields: [scheduledMeetingId], references: [id], onDelete: SetNull)
+
+  startTime       DateTime
+  durationMinutes Int
+
+  guestName   String
+  guestEmail  String
+  guestUserId String?
+  guestUser   User?   @relation("BookingGuest", fields: [guestUserId], references: [id], onDelete: SetNull)
+  note        String?
+  timezone    String
+  ip          String?
+
+  status    BookingStatus @default(Held)
+  heldUntil DateTime?
+
+  // Emailed 6-digit code for anonymous guests, stored hashed with its own
+  // expiry and attempt counter (OneTimeToken needs a userId, guests have none).
+  codeHash      String?
+  codeExpiresAt DateTime?
+  codeAttempts  Int       @default(0)
+  codeSends     Int       @default(0)
+  verifiedAt    DateTime?
+
+  // sha256 of the manage token; the raw token only ever lives in the email and URL.
+  manageTokenHash String? @unique
+
+  cancelledBy BookingCanceller?
+  cancelNote  String?
+  cancelledAt DateTime?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  @@index([linkId, startTime])
+  @@index([guestEmail, linkId, status])
+  @@index([ip, createdAt])
+  @@index([status, heldUntil])
+  @@index([scheduledMeetingId])
+  @@index([guestUserId])
 }

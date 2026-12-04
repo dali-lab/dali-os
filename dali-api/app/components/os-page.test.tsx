@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act } from "react";
 import { Download, List, Plus, Search, LayoutGrid } from "lucide-react";
-import { renderDom, click } from "~/test-utils/render";
+import { renderDom, click, typeInto } from "~/test-utils/render";
 import { Modal } from "./Modal";
 import {
   PageRowControls,
@@ -312,6 +312,32 @@ describe("custom controls", () => {
     click(container.querySelector('button[aria-label="More actions"]')!);
     const item = [...document.querySelectorAll('[role="menuitemcheckbox"]')].find((e) => e.textContent?.includes("Include backlog"));
     expect(item?.getAttribute("aria-checked")).toBe("true");
+  });
+});
+
+describe("row search", () => {
+  const searchRow = (value: string, onChange: (v: string) => void) => (
+    <PageTabRow label="Sections" tabs={TABS} controls={[{ kind: "search", key: "s", label: "Search alumni", value, onChange }]} />
+  );
+  const input = (c: HTMLElement) => c.querySelector<HTMLInputElement>('input[aria-label="Search alumni"]')!;
+
+  it("keeps each keystroke while the owner's value lags behind", () => {
+    const onChange = vi.fn();
+    const { container, rerender } = renderDom(searchRow("", onChange));
+    typeInto(input(container), "A");
+    typeInto(input(container), "Ac");
+    expect(input(container).value).toBe("Ac");
+    rerender(searchRow("A", onChange));
+    expect(input(container).value).toBe("Ac");
+    expect(onChange.mock.calls.map((c) => c[0])).toEqual(["A", "Ac"]);
+  });
+
+  it("takes a value set from outside, like Clear search", () => {
+    const { container, rerender } = renderDom(searchRow("", vi.fn()));
+    typeInto(input(container), "Ada");
+    rerender(searchRow("Ada", vi.fn()));
+    rerender(searchRow("", vi.fn()));
+    expect(input(container).value).toBe("");
   });
 });
 

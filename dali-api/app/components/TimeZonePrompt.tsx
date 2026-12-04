@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 import { Clock } from "lucide-react";
 import { Button } from "~/components/ui/Button";
-import { formatZoneLabel, isValidTimezone } from "~/lib/timezone";
+import { formatZoneLabel, isValidTimezone, shouldOfferZoneChange } from "~/lib/timezone";
 
 // Location-aware timezone nudge (Google-Calendar style). After mount it reads
 // the browser's timezone and compares it to the stored preference:
@@ -50,13 +50,7 @@ export function TimeZonePrompt({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userTimeZone, userTimeZoneIsExplicit]);
 
-  const shouldPrompt =
-    !closed &&
-    detected !== null &&
-    detected !== userTimeZone &&
-    detected !== dismissedZone;
-
-  if (!shouldPrompt) return null;
+  if (closed || !shouldOfferZoneChange(detected, userTimeZone, dismissedZone)) return null;
 
   const busy = fetcher.state !== "idle";
 
@@ -90,7 +84,7 @@ export function TimeZonePrompt({
             <p className="mt-1 text-sm text-muted-foreground">
               Your device is in{" "}
               <span className="font-medium text-foreground">
-                {formatZoneLabel(detected!)}
+                {formatZoneLabel(detected)}
               </span>
               . Times currently show in {formatZoneLabel(userTimeZone)}.
             </p>

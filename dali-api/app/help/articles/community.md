@@ -1,11 +1,11 @@
 ---
 title: Gallery and stories
 summary: Share photos in the gallery and read or write member stories in Everything DALI.
-paths: [/community/gallery, /community/gallery/:postId, /community/opportunities, /resources, /resources/blog/:postId, /resources/write/:postId]
-keywords: [community, gallery, photos, post, story, stories, blog, resources, write, comments, reactions, publish, opportunities, report]
+paths: [/community/gallery, /community/gallery/:postId, /community/opportunities, /stories, /stories/:postId, /stories/write/:postId]
+keywords: [community, gallery, filter, term, photos, album, albums, slideshow, download, zip, post, story, stories, blog, write, comments, reactions, publish, opportunities, report]
 ---
 
-The Community area groups the places where members and alumni share things: Community, Opportunities, Gallery and Stories.
+The Community area groups the places where members and alumni share things: Map, Opportunities, Gallery and Stories.
 
 ## Gallery
 
@@ -17,12 +17,32 @@ The Community area groups the places where members and alumni share things: Comm
 2. Choose photos or drop them into the window. You can add up to 10 at a time. PNG, JPEG, WebP and GIF work.
 3. Add an optional caption to each photo, up to 500 characters.
 4. Check the **Taken** date. It fills in from the photo when the file has one. Set or change it for older photos, such as scans or pictures saved from chat apps that dropped the date.
-5. Click **Post**, or **Post 3** if you picked three photos. Each photo becomes its own post.
+5. Optionally pick an **Album**. Type to search existing albums, or type a new name to start one. The album applies to every photo in the batch. If an album with that exact name already exists, your photos go into it.
+6. Click **Post**, or **Post 3** if you picked three photos. Each photo becomes its own post.
+
+### Albums
+
+An album is a named group of photos, such as an event. Anyone can start an album, and you can add your own photos to any album.
+
+- Open **Albums** to see every album, newest first. Open one to see its photos in the order they were taken.
+- Albums with more than 6 photos show as a single tile in the main feed, with the cover, the photo count and who contributed. Smaller albums show their photos as usual, with the album name under each.
+- **Add photos** on an album page opens the composer with that album already set.
+- To move a photo you posted, open it, choose **More**, then **Move to album**. You can also take it out of an album there.
+- Searching the gallery also matches album names.
+- **Slideshow** plays the album full screen, 5 seconds per photo. Press Space to pause, the arrow keys to step, and Esc to close.
+- **Download all** saves the album as one zip. It has the photos you can see, at full size. Very large albums download as smaller copies, and the file name says so. You can download 3 albums an hour. Use **Download** on a photo to get one original.
+- The album's creator and Core can rename it, change its cover, or delete it from the album menu. Deleting an album keeps its photos in the gallery. They can also remove anyone's photo from the album.
+- The main feed can show **This week in** a past year when an album from around this date exists.
+- Core sees how many photos in an album are hidden.
 
 ### Browse and search
 
-- **All** and **Mine** switch between everyone's posts and your own.
-- The search box finds posts by caption and people by name. Pick a person to see only their posts, and clear the chip to go back.
+- **All** shows everyone's posts. **Albums** shows the albums.
+- **Filter** narrows the feed to one person, one term, or both. You are first in the list, so pick **You** to see your own posts. Each list only shows people and terms that have photos, with how many, and picking one narrows the other list to match. Each pick shows as a chip next to the button. Clear a chip to drop that filter.
+- A term runs until the next one starts, so photos from a break count toward the term before it.
+- The search box finds posts by caption, album name and people by name. Pick a person to see only their posts. Searching keeps the person and term you picked.
+- Search also finds photos by what is in them, so "whiteboard" or "group photo outside" works even when nobody wrote a caption. This applies to searches of 4 or more characters. New photos can take a few minutes before search sees what is in them.
+- On an album page, search stays inside that album.
 - The feed is ordered by when photos were taken, so an old photo posted today sits with others from its time. Posts with no taken date go by when they were posted.
 - The feed loads more as you scroll. A **new posts** button appears at the top when others post.
 
@@ -31,14 +51,18 @@ The Community area groups the places where members and alumni share things: Comm
 Click a photo to open it with its caption, author, the date it was taken, reactions and comments. The **More** menu has:
 
 - **Copy link**
-- **Download**
-- **Report** (on other people's posts). Add a reason if you want. After 2 reports a post is hidden until Core reviews it.
+- **Download**. In the desktop app you can also right-click a photo and choose **Save image** to get the original.
+- **Report** (on other people's posts). Add a reason if you want. The post stops showing for you right away. After 2 reports it is hidden for everyone until Core reviews it.
 - **Delete** (on your own posts). The photo, its reactions and its comments are removed for good.
 - **Hide post** and **Restore post**, for Core only.
 
+Below the photo, a row shows more photos from the same album, or from the same upload when it has no album. **More like this** shows photos that look like it. It skips what the row already shows and doesn't let one person or one album fill the page. A new photo shows the newest posts under **More to explore** until it has been processed.
+
+On a photo in the feed, an album or search results, the **More** menu starts with **More like this**. It opens that photo's page at the similar photos.
+
 ## Stories
 
-[Stories](/resources) is the lab's front page for member stories. Its masthead reads **Everything DALI**, and the back link on a post returns there. Lab members and Core can read and write. Alumni see the Stories link too.
+[Stories](/stories) is the lab's front page for member stories. Its masthead reads **Everything DALI**, and the back link on a post returns there. Lab members and Core can read and write. Alumni see the Stories link too.
 
 ### Read
 

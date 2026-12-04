@@ -2,18 +2,15 @@
 
 import { prisma } from "~/lib/db.server";
 import { canEditProject } from "./access";
-
-const EPIC_STATUSES = ["Backlog", "Open", "InProgress", "Done", "Cancelled"] as const;
-type EpicStatus = (typeof EPIC_STATUSES)[number];
+import { loadProjectRollups } from "~/projects/lib/rollup-status.server";
+import { STATUS_OVERRIDE_PROPERTY, parseStatusOverride, rollupFields } from "./_status-override";
+import type { TaskStatus } from "~/projects/lib/task-board";
 
 export const UPDATE_EPIC_PROPERTIES = {
   epicId: { type: "string", minLength: 1 },
   title: { type: "string", minLength: 1, maxLength: 200 },
   description: { type: "string", maxLength: 5000 },
-  status: {
-    type: "string",
-    enum: EPIC_STATUSES as unknown as string[],
-  },
+  statusOverride: STATUS_OVERRIDE_PROPERTY,
   startsAt: { type: "string", description: "Empty string clears." },
   endsAt: { type: "string", description: "Empty string clears." },
 };
@@ -24,7 +21,7 @@ type Input = {
   epicId: string;
   title?: string;
   description?: string;
-  status?: EpicStatus;
+  statusOverride?: string | null;
   startsAt?: string;
   endsAt?: string;
 };
@@ -50,7 +47,7 @@ export async function runUpdateEpic(callerId: string, input: Input) {
   const data: {
     title?: string;
     description?: string | null;
-    status?: EpicStatus;
+      statusOverride?: TaskStatus | null;
     startsAt?: Date | null;
     endsAt?: Date | null;
   } = {};
@@ -64,7 +61,8 @@ export async function runUpdateEpic(callerId: string, input: Input) {
     const trimmed = input.description.trim();
     data.description = trimmed === "" ? null : trimmed;
   }
-  if (input.status !== undefined) data.status = input.status;
+  const statusOverride = parseStatusOverride(input.statusOverride);
+  if (statusOverride !== undefined) data.statusOverride = statusOverride;
   if (input.startsAt !== undefined) {
     if (input.startsAt === "") data.startsAt = null;
     else {
@@ -97,5 +95,7 @@ export async function runUpdateEpic(callerId: string, input: Input) {
   }
 
   await prisma.epic.update({ where: { id: input.epicId }, data });
-  return { ok: true, epicId: input.epicId };
+  const rollups = await loadProjectRollups(epic.projectId);
+  const rollup = rollups.epics.get(input.epicId);
+  return { ok: true, epicId: input.epicId, ...(rollup ? rollupFields(rollup) : {}) };
 }

@@ -12,9 +12,11 @@ keywords: [paperwork, to do, agreements, sign, intent to work, project bids, cla
 
 Expenses sent back to you and documents that need your signature are listed first, each with a button that opens it. When nothing is waiting, the page says so instead.
 
-## This term
+## This term or Next term
 
 The staffing forms Core has opened for the round, such as intent to work and project bids, show here with whether you have sent each one. Your classes for the term show too, with a link that opens the classes settings in Calendar. Any Core or fellowship application you can apply to right now is listed with its due date. Each row shows **To do**, **Open** or **Done**.
+
+Forms only show for the current term and the one after it, so a form from a round that has ended drops off. Between terms the section is called **Next term** and covers the term about to start.
 
 When Core hasn't opened anything for the term, the section says nothing is open yet.
 
@@ -22,10 +24,8 @@ When Core hasn't opened anything for the term, the section says nothing is open 
 
 Tiles for things you can do at any point:
 
-- **File an expense** opens [Expenses](/expenses), and notes how many approved expenses are not paid back yet.
-- **Staff cards you can use** lists the cards you can file on. It only shows if you can use one.
+- **File an expense** opens [Expenses](/expenses). It notes how many approved expenses are not paid back yet, or, when none are waiting, the staff cards you can file on.
 - **Refer a partner** opens [Refer a partner](/refer).
-- **Send feedback** opens the DALI OS feedback page.
 - **Your certificates** and **Signed documents** show once you have at least one.
 
 ## Set up once

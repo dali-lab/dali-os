@@ -1,8 +1,16 @@
 import { prisma } from "~/lib/db.server";
 import type { TaskStatus } from "./task-board";
 import { closeIssueForTask, syncIssueForTask } from "./github-task-sync";
+import { boardPolicy, rejectedStatusMessage } from "./board-policy";
 import { nextColumnPosition } from "./task-position.server";
 import { notifyTaskStatusChanged } from "./task-notifications.server";
+import {
+  loadBoardSprintContext,
+  resolveTaskDeadline,
+  resolveSprintStart,
+} from "./task-sprint.server";
+
+const PLANNED_STATUSES: TaskStatus[] = ["Todo", "InProgress", "InReview"];
 
 export class TaskMoveError extends Error {
   constructor(
@@ -20,6 +28,7 @@ export type MoveTaskArgs = {
   status: TaskStatus;
   orderedIds?: string[];
   position?: number;
+  request?: Request;
 };
 
 export type MoveTaskResult = {
@@ -28,15 +37,29 @@ export type MoveTaskResult = {
   previousStatus: TaskStatus;
   newStatus: TaskStatus;
   position: number;
+  autoAssignedUserId: string | null;
 };
 
 export async function moveTask(args: MoveTaskArgs): Promise<MoveTaskResult> {
   const { taskId, actorId, status, orderedIds } = args;
   const task = await prisma.task.findUnique({
     where: { id: taskId },
-    select: { id: true, githubIssueNumber: true, projectId: true, status: true },
+    select: {
+      id: true,
+      githubIssueNumber: true,
+      projectId: true,
+      status: true,
+      sprintStartsOn: true,
+      dueAt: true,
+      dueAtDefault: true,
+      offeringId: true,
+      project: { select: { kind: true } },
+      assignees: { select: { userId: true }, take: 1 },
+    },
   });
   if (!task) throw new TaskMoveError("Task not found", 404);
+  const rejected = rejectedStatusMessage(task.project.kind, status);
+  if (rejected) throw new TaskMoveError(rejected, 400);
   const changed = status !== task.status;
 
   let position: number;
@@ -69,7 +92,9 @@ export async function moveTask(args: MoveTaskArgs): Promise<MoveTaskResult> {
     });
   }
 
+  let autoAssignedUserId: string | null = null;
   if (changed) {
+    autoAssignedUserId = await applyPlanningSideEffects(task, task.project.kind, status, actorId);
     void notifyTaskStatusChanged(taskId, actorId, status).catch((err) =>
       console.error(`task ${taskId}: status notify failed`, err),
     );
@@ -91,5 +116,62 @@ export async function moveTask(args: MoveTaskArgs): Promise<MoveTaskResult> {
     }
   }
 
-  return { taskId, projectId: task.projectId, previousStatus: task.status as TaskStatus, newStatus: status, position };
+  return { taskId, projectId: task.projectId, previousStatus: task.status as TaskStatus, newStatus: status, position, autoAssignedUserId };
+}
+
+async function applyPlanningSideEffects(
+  task: {
+    id: string;
+    projectId: string;
+    status: string;
+    sprintStartsOn: Date | null;
+    dueAt: Date | null;
+    dueAtDefault: boolean;
+    offeringId?: string | null;
+    assignees: { userId: string }[];
+  },
+  boardKind: string,
+  status: TaskStatus,
+  actorId: string,
+): Promise<string | null> {
+  const policy = boardPolicy(boardKind);
+  const data: { sprintStartsOn?: Date | null; dueAt?: Date | null; dueAtDefault?: boolean } = {};
+
+  if (status === "Backlog") {
+    if (task.sprintStartsOn) data.sprintStartsOn = null;
+    if (task.dueAtDefault) {
+      data.dueAt = null;
+      data.dueAtDefault = false;
+    }
+  } else if (PLANNED_STATUSES.includes(status) && (task.sprintStartsOn === null || !task.dueAt)) {
+    const ctx = await loadBoardSprintContext(task.projectId);
+    if (ctx) {
+      const start =
+        task.sprintStartsOn?.getTime() ?? resolveSprintStart(ctx, { status, dueAt: task.dueAt });
+      if (task.sprintStartsOn === null && start !== null) data.sprintStartsOn = new Date(start);
+      if (!task.dueAt && policy.deadlineRequired) {
+        const deadline = await resolveTaskDeadline(ctx, {
+          status,
+          dueAt: null,
+          sprintStart: start,
+          fill: true,
+          offeringId: task.offeringId,
+        });
+        if (deadline.dueAt) {
+          data.dueAt = deadline.dueAt;
+          data.dueAtDefault = true;
+        }
+      }
+    }
+  }
+  if (Object.keys(data).length > 0) await prisma.task.update({ where: { id: task.id }, data });
+
+  if (status === "InProgress" && task.assignees.length === 0) {
+    await prisma.taskAssignee.createMany({
+      data: [{ taskId: task.id, userId: actorId }],
+      skipDuplicates: true,
+    });
+    return actorId;
+  }
+  return null;
 }

@@ -10,7 +10,7 @@ import { createForm } from "~/forms/lib/form-page.server";
 import { ensureOfferingFormsFolder } from "~/lib/pages.server";
 import { resolveFilingFolder, singletonSlot } from "~/drive/lib/drive-receivers.server";
 import type { Question } from "~/types";
-import { resolveReferenceOptions } from "~/forms/lib/reference-sources";
+import { resolveQuestionReferenceOptions } from "~/forms/lib/question-reference-options";
 import { safeParseJsonString } from "~/forms/lib/forms-data";
 import { OFFERING_TYPES, isMultiSession, type OfferingType } from "~/education/lib/offering-type";
 
@@ -206,10 +206,7 @@ export async function loadOfferingApplicationForm(
   const resolved = await Promise.all(
     questions.map(async (q) => {
       if (q.type !== "reference") return q;
-      const options = await resolveReferenceOptions(q.data.referenceSource, {
-        userId,
-        termId: q.data.referenceTermId,
-      });
+      const options = await resolveQuestionReferenceOptions(q, userId);
       return { ...q, data: { ...q.data, referenceOptions: options } };
     }),
   );

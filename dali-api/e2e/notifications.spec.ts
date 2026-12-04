@@ -33,14 +33,13 @@ async function createTask(page: Page, title: string): Promise<string> {
     data: {
       title,
       status: 'Todo',
-      dueAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
     },
   });
   expect(res.ok()).toBe(true);
   return ((await res.json()) as { id: string }).id;
 }
 
-/** Post a comment through the task modal, as a person would. */
+/** Post a comment through the task panel, as a person would. */
 async function comment(page: Page, taskId: string, text: string) {
   await page.goto(`/projects/${PROJECT_ID}?tab=board&task=${taskId}`);
   const box = page.getByPlaceholder(/Write a comment/);
@@ -127,12 +126,12 @@ test.describe.serial('Mention notifications', () => {
     await expect(card).toBeVisible();
     await expect(card.getByRole('link', { name: 'Open' })).toHaveAttribute(
       'href',
-      new RegExp(`task=${taskId}`),
+      new RegExp(`task[=:]${taskId}`),
     );
 
     const [row] = await notificationsFor(memberId, `${STAMP}-one`);
     expect(row.readAt).toBeNull();
-    expect(row.link).toContain(`task=${taskId}`);
+    expect(row.link).toMatch(new RegExp(`task[=:]${taskId}`));
 
     const read = member.page.waitForResponse(
       (r) => r.url().includes(`/api/notifications/${row.id}/read`) && r.request().method() === 'POST',

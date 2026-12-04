@@ -1,10 +1,12 @@
 import type { Route } from "./+types/api.epics.$id";
 import { prisma, type Prisma } from "~/lib/db.server";
-import { requireProjectEditAccess } from "~/lib/auth";
+import { requireMemberSession, requireProjectEditAccess } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { logAuditEvent } from "~/lib/audit";
+import { isTaskStatus, type TaskStatus } from "../lib/task-board";
+import { canReadBoardProject } from "../lib/board-access.server";
 
-// POST   /api/epics/:id  — edit. Body: { title?, status?, startsAt?,
+// POST   /api/epics/:id  — edit. Body: { title?, startsAt?,
 //                          endsAt?, dependsOn? }
 // DELETE /api/epics/:id  — delete. Tasks pointing at this epic have
 //                          their epicId nulled (both are nullable links) so
@@ -14,19 +16,13 @@ import { logAuditEvent } from "~/lib/audit";
 //
 // Same permission model as project edit (isCore === Admin || Core).
 
-const EPIC_STATUSES = ["Backlog", "Open", "InProgress", "Done", "Cancelled"] as const;
-type EpicStatus = (typeof EPIC_STATUSES)[number];
-function isEpicStatus(x: unknown): x is EpicStatus {
-  return typeof x === "string" && (EPIC_STATUSES as readonly string[]).includes(x);
-}
-
 type EditBody = {
   title?: string;
   description?: string | null;
-  status?: string;
   startsAt?: string | null;
   endsAt?: string | null;
   dependsOn?: string[];
+  statusOverride?: string | null;
 };
 
 function isEditBody(x: unknown): x is EditBody {
@@ -35,7 +31,8 @@ function isEditBody(x: unknown): x is EditBody {
   if (o.title !== undefined && typeof o.title !== "string") return false;
   if (o.description !== undefined && o.description !== null && typeof o.description !== "string")
     return false;
-  if (o.status !== undefined && typeof o.status !== "string") return false;
+  if (o.statusOverride !== undefined && o.statusOverride !== null && typeof o.statusOverride !== "string")
+    return false;
   if (o.startsAt !== undefined && o.startsAt !== null && typeof o.startsAt !== "string")
     return false;
   if (o.endsAt !== undefined && o.endsAt !== null && typeof o.endsAt !== "string")
@@ -46,6 +43,29 @@ function isEditBody(x: unknown): x is EditBody {
   )
     return false;
   return true;
+}
+
+export async function loader({ request, params }: Route.LoaderArgs) {
+  const preflight = handlePreflight(request);
+  if (preflight) return preflight;
+  const gate = await requireMemberSession(request);
+  if (!gate.ok) return gate.response;
+  const epic = await prisma.epic.findUnique({
+    where: { id: params.id },
+    select: { id: true, title: true, description: true, statusOverride: true, projectId: true },
+  });
+  if (!epic || !(await canReadBoardProject(gate.auth.user.sub, epic.projectId, request))) {
+    return withCors(request, Response.json({ error: "Epic not found" }, { status: 404 }));
+  }
+  return withCors(
+    request,
+    Response.json({
+      id: epic.id,
+      title: epic.title,
+      description: epic.description,
+      statusOverride: epic.statusOverride,
+    }),
+  );
 }
 
 export async function action({ request, params }: Route.ActionArgs) {
@@ -100,9 +120,9 @@ export async function action({ request, params }: Route.ActionArgs) {
   const data: {
     title?: string;
     description?: string | null;
-    status?: EpicStatus;
     startsAt?: Date | null;
     endsAt?: Date | null;
+    statusOverride?: TaskStatus | null;
   } = {};
 
   if (body.title !== undefined) {
@@ -117,11 +137,14 @@ export async function action({ request, params }: Route.ActionArgs) {
     const desc = body.description?.trim() ?? "";
     data.description = desc === "" ? null : desc;
   }
-  if (body.status !== undefined) {
-    if (!isEpicStatus(body.status)) {
-      return withCors(request, Response.json({ error: "Invalid status" }, { status: 400 }));
+  if (body.statusOverride !== undefined) {
+    if (body.statusOverride === null || body.statusOverride === "") {
+      data.statusOverride = null;
+    } else if (isTaskStatus(body.statusOverride)) {
+      data.statusOverride = body.statusOverride;
+    } else {
+      return withCors(request, Response.json({ error: "Invalid statusOverride" }, { status: 400 }));
     }
-    data.status = body.status;
   }
   if (body.startsAt !== undefined) {
     if (body.startsAt === null) {

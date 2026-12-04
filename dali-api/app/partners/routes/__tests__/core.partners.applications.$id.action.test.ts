@@ -78,7 +78,7 @@ describe("triage / decision intents", () => {
     expect(db.partnerApplication.update).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ stage: "Interview" }) }),
     );
-    expect(sendMeetingInviteEmail).toHaveBeenCalledWith("ada@acme.com", "Ada", "Tue 3pm", "Zoom");
+    expect(sendMeetingInviteEmail).toHaveBeenCalledWith("ada@acme.com", "Ada", "Tue 3pm", "Zoom", { applicationId: APP_ID, actorUserId: "core-1" });
   });
 
   it("offer-meeting requires a time", async () => {
@@ -90,7 +90,12 @@ describe("triage / decision intents", () => {
   it("send-application emails next steps without changing stage", async () => {
     await callAction({ intent: "send-application" });
     expect(db.partnerApplication.update).not.toHaveBeenCalled();
-    expect(sendTriageNextStepsEmail).toHaveBeenCalled();
+    expect(sendTriageNextStepsEmail).toHaveBeenCalledWith(
+      "ada@acme.com",
+      "Ada",
+      expect.any(String),
+      { applicationId: APP_ID, actorUserId: "core-1" },
+    );
   });
 
   it("reject requires a rejection reason", async () => {
@@ -110,7 +115,7 @@ describe("triage / decision intents", () => {
         }),
       }),
     );
-    expect(sendDecisionRejectedEmail).toHaveBeenCalledWith("ada@acme.com", "Ada", "Out of scope");
+    expect(sendDecisionRejectedEmail).toHaveBeenCalledWith("ada@acme.com", "Ada", "Out of scope", { applicationId: APP_ID, actorUserId: "core-1" });
   });
 
   it("learn-more requires what-we-need and stores it without changing stage", async () => {
@@ -122,7 +127,7 @@ describe("triage / decision intents", () => {
     expect(db.partnerApplication.update).toHaveBeenCalledWith(
       expect.objectContaining({ data: { decisionReason: "Share user research" } }),
     );
-    expect(sendLearnMoreRequestEmail).toHaveBeenCalledWith("ada@acme.com", "Ada", "Share user research");
+    expect(sendLearnMoreRequestEmail).toHaveBeenCalledWith("ada@acme.com", "Ada", "Share user research", { applicationId: APP_ID, actorUserId: "core-1" });
   });
 
   it("accept sets stage Accepted and emails with the project title", async () => {
@@ -130,7 +135,19 @@ describe("triage / decision intents", () => {
     expect(db.partnerApplication.update).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ stage: "Accepted" }) }),
     );
-    expect(sendDecisionAcceptedEmail).toHaveBeenCalledWith("ada@acme.com", "Ada", "Gallery Kiosk");
+    expect(sendDecisionAcceptedEmail).toHaveBeenCalledWith("ada@acme.com", "Ada", "Gallery Kiosk", { applicationId: APP_ID, actorUserId: "core-1" });
+  });
+});
+
+describe("email logging", () => {
+  it("leaves EmailSent logging to the email helper, so each email is logged once", async () => {
+    await callAction({ intent: "offer-meeting", when: "Tue 3pm" });
+    await callAction({ intent: "send-application" });
+    await callAction({ intent: "reject", rejectReason: "NotAFit" });
+    await callAction({ intent: "learn-more", whatWeNeed: "x" });
+    await callAction({ intent: "accept" });
+    const types = db.partnerActivity.create.mock.calls.map((c: any[]) => c[0].data.type);
+    expect(types).not.toContain("EmailSent");
   });
 });
 

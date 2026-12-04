@@ -4,6 +4,7 @@ import { decrypt, encrypt } from "~/calendar/lib/calendar-crypto.server";
 import { GoogleOAuthError, refreshGoogleToken } from "~/lib/google-oauth";
 import { APPLICATION_TZ } from "~/lib/timezone";
 import { getEnv } from "~/lib/env.server";
+import { FAKE_GCAL_TOKEN, fakeCalendarList, fakeEventPages, fakeGcalEnabled, setFakeCalendarColor } from "~/calendar/lib/fake-gcal.server";
 
 interface BusyEvent {
   start: string; // ISO
@@ -101,6 +102,7 @@ async function refreshAndPersist(linkId: string, refreshToken: string): Promise<
 }
 
 export async function getValidAccessTokenForLink(linkId: string): Promise<string> {
+  if (fakeGcalEnabled()) return FAKE_GCAL_TOKEN;
   const link = await prisma.userCalendarLink.findUnique({
     where: { id: linkId },
     select: { oauthTokens: true },
@@ -135,6 +137,13 @@ export async function listCalendarsForLink(
   linkId: string,
   prefetchedToken?: string,
 ): Promise<GoogleCalendarListEntry[]> {
+  if (fakeGcalEnabled()) {
+    const link = await prisma.userCalendarLink.findUnique({
+      where: { id: linkId },
+      select: { externalEmail: true },
+    });
+    return fakeCalendarList(link?.externalEmail ?? "fake@example.com");
+  }
   const token = prefetchedToken ?? await getValidAccessTokenForLink(linkId);
   const res = await fetch("https://www.googleapis.com/calendar/v3/users/me/calendarList", {
     headers: { Authorization: `Bearer ${token}` },
@@ -364,6 +373,9 @@ async function listEventPages<E>(
   params: URLSearchParams,
   report?: EventReadReport,
 ): Promise<E[]> {
+  if (token === FAKE_GCAL_TOKEN && fakeGcalEnabled()) {
+    return fakeEventPages(calendarId, params) as E[];
+  }
   const items: E[] = [];
   let pageToken: string | undefined;
   for (let page = 0; page < MAX_EVENT_PAGES; page++) {
@@ -845,6 +857,8 @@ export type CreateGoogleEventInput = GoogleCalendarAuth & {
   // owns invite delivery itself (interviews send their own templated emails and
   // create the event only to host the Meet link).
   sendUpdates?: "all" | "none";
+  // false hides the guest list from the guests themselves (office hours).
+  guestsCanSeeOtherGuests?: boolean;
 };
 
 export async function createGoogleCalendarEvent(
@@ -871,6 +885,7 @@ export async function createGoogleCalendarEvent(
     body.recurrence = [rule];
   }
   if (input.attendees.length > 0) body.attendees = input.attendees;
+  if (input.guestsCanSeeOtherGuests !== undefined) body.guestsCanSeeOtherGuests = input.guestsCanSeeOtherGuests;
   if (input.addMeet) {
     body.conferenceData = {
       createRequest: {
@@ -1010,11 +1025,12 @@ export async function patchGoogleCalendarEvent(input: GoogleCalendarAuth & {
 export async function deleteGoogleCalendarEvent(opts: GoogleCalendarAuth & {
   calendarId?: string;
   eventId: string;
+  sendUpdates?: "all" | "none";
 }): Promise<void> {
   const token = await tokenFor(opts);
   const calendarId = encodeURIComponent(opts.calendarId ?? "primary");
   const res = await fetch(
-    `https://www.googleapis.com/calendar/v3/calendars/${calendarId}/events/${encodeURIComponent(opts.eventId)}`,
+    `https://www.googleapis.com/calendar/v3/calendars/${calendarId}/events/${encodeURIComponent(opts.eventId)}${opts.sendUpdates ? `?sendUpdates=${opts.sendUpdates}` : ""}`,
     { method: "DELETE", headers: { Authorization: `Bearer ${token}` } },
   );
   if (!res.ok && res.status !== 404 && res.status !== 410) {
@@ -1078,6 +1094,10 @@ export async function patchCalendar(opts: {
   summary?: string;
   color?: string;
 }): Promise<void> {
+  if (fakeGcalEnabled()) {
+    if (opts.color !== undefined) setFakeCalendarColor(opts.calendarId, opts.color);
+    return;
+  }
   const token = await getValidAccessTokenForLink(opts.linkId);
   const encodedId = encodeURIComponent(opts.calendarId);
 

@@ -10,6 +10,7 @@ export async function archiveTerminalTasks(opts: {
   const { count } = await prisma.task.updateMany({
     where: {
       projectId: opts.projectId,
+      project: { kind: { not: "AlumniOutreach" } },
       archivedAt: null,
       status: { in: [...ARCHIVABLE_STATUSES] },
     },

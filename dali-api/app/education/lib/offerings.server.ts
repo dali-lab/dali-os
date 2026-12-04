@@ -157,6 +157,36 @@ export async function listManageable(userId: string) {
   );
 }
 
+/**
+ * The Teaching page's rows: every manageable offering plus what it needs next —
+ * how far setup is, how many applications wait, and the earliest past session
+ * nobody has marked attendance for.
+ */
+export async function listTeaching(userId: string) {
+  const offerings = await listManageable(userId);
+  if (offerings.length === 0) return [];
+  const pastSessions = await prisma.educationSession.findMany({
+    where: { offeringId: { in: offerings.map((o) => o.id) }, datetime: { lt: new Date() } },
+    select: { offeringId: true, sequence: true, _count: { select: { attendances: true } } },
+    orderBy: { sequence: "asc" },
+  });
+  const pastCount = new Map<string, number>();
+  const unmarked = new Map<string, number>();
+  for (const s of pastSessions) {
+    pastCount.set(s.offeringId, (pastCount.get(s.offeringId) ?? 0) + 1);
+    if (s._count.attendances === 0 && !unmarked.has(s.offeringId)) unmarked.set(s.offeringId, s.sequence);
+  }
+  return offerings.map((o) => ({
+    ...o,
+    pastSessionCount: pastCount.get(o.id) ?? 0,
+    unmarkedPastSession: unmarked.get(o.id) ?? null,
+    setupLeft:
+      (o.sessionCount > 0 ? 0 : 1) +
+      (o.instructors.length > 0 ? 0 : 1) +
+      (o.requiresReview && !o.applicationFormId ? 1 : 0),
+  }));
+}
+
 export async function getOfferingDetail(offeringId: string) {
   const offering = await prisma.educationOffering.findUnique({
     where: { id: offeringId },
@@ -209,6 +239,7 @@ function shapeOffering(o: {
   startsAt: Date | null;
   endsAt: Date | null;
   closedOutAt: Date | null;
+  applicationFormId?: string | null;
   instructors: {
     userId: string;
     user: { firstName: string; lastName: string; photoUrl: string | null };
@@ -228,6 +259,7 @@ function shapeOffering(o: {
     startsAt: o.startsAt,
     endsAt: o.endsAt,
     closedOutAt: o.closedOutAt,
+    applicationFormId: o.applicationFormId ?? null,
     sessionCount: o.sessions.length,
     // Kept as plain strings for the cert/PDF servers that render names only.
     instructorNames: o.instructors.map((i) =>

@@ -1,19 +1,15 @@
 import type { Route } from "./+types/api.stories.$id";
 import { prisma, type Prisma } from "~/lib/db.server";
-import { requireProjectEditAccess } from "~/lib/auth";
+import { requireMemberSession, requireProjectEditAccess } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
+import { isTaskStatus, type TaskStatus } from "../lib/task-board";
+import { canReadBoardProject } from "../lib/board-access.server";
 
-// POST   /api/stories/:id  — edit. Body: { title?, notes?, status?, startsAt?,
+// POST   /api/stories/:id  — edit. Body: { title?, notes?, startsAt?,
 //                            endsAt?, dependsOn? }
 // DELETE /api/stories/:id  — delete the story.
 //
 // Same permission model as epic edit (isCore === Admin || Core).
-
-const STORY_STATUSES = ["Todo", "InProgress", "Done"] as const;
-type StoryStatus = (typeof STORY_STATUSES)[number];
-function isStoryStatus(x: unknown): x is StoryStatus {
-  return typeof x === "string" && (STORY_STATUSES as readonly string[]).includes(x);
-}
 
 const STORY_PRIORITIES = ["Must", "Should", "Could", "Wont"] as const;
 type StoryPriority = (typeof STORY_PRIORITIES)[number];
@@ -31,7 +27,6 @@ function normText(v: string | null | undefined): string | null | undefined {
 type EditBody = {
   title?: string;
   notes?: string | null;
-  status?: string;
   // Date-only strings (YYYY-MM-DD) or null to clear. Stored as UTC midnight so
   // the timeline's UTC day math lands on the column the user picked.
   startsAt?: string | null;
@@ -42,6 +37,7 @@ type EditBody = {
   acceptanceCriteria?: string | null;
   category?: string | null;
   priority?: string | null;
+  statusOverride?: string | null;
 };
 
 function isNullableString(v: unknown): boolean {
@@ -53,11 +49,11 @@ function isEditBody(x: unknown): x is EditBody {
   const o = x as Record<string, unknown>;
   if (o.title !== undefined && typeof o.title !== "string") return false;
   if (o.notes !== undefined && o.notes !== null && typeof o.notes !== "string") return false;
-  if (o.status !== undefined && typeof o.status !== "string") return false;
   if (!isNullableString(o.successMetric)) return false;
   if (!isNullableString(o.acceptanceCriteria)) return false;
   if (!isNullableString(o.category)) return false;
   if (!isNullableString(o.priority)) return false;
+  if (!isNullableString(o.statusOverride)) return false;
   if (!isNullableString(o.startsAt)) return false;
   if (!isNullableString(o.endsAt)) return false;
   if (
@@ -73,6 +69,42 @@ function isEditBody(x: unknown): x is EditBody {
 function parseDay(v: string): Date | null {
   const d = new Date(`${v.slice(0, 10)}T00:00:00.000Z`);
   return Number.isNaN(d.getTime()) ? null : d;
+}
+
+export async function loader({ request, params }: Route.LoaderArgs) {
+  const preflight = handlePreflight(request);
+  if (preflight) return preflight;
+  const gate = await requireMemberSession(request);
+  if (!gate.ok) return gate.response;
+  const story = await prisma.userStory.findUnique({
+    where: { id: params.id },
+    select: {
+      id: true,
+      title: true,
+      notes: true,
+      priority: true,
+      checklist: true,
+      statusOverride: true,
+      epicId: true,
+      epic: { select: { title: true, projectId: true } },
+    },
+  });
+  if (!story || !(await canReadBoardProject(gate.auth.user.sub, story.epic.projectId, request))) {
+    return withCors(request, Response.json({ error: "Story not found" }, { status: 404 }));
+  }
+  return withCors(
+    request,
+    Response.json({
+      id: story.id,
+      title: story.title,
+      notes: story.notes,
+      priority: story.priority,
+      checklist: story.checklist ?? [],
+      statusOverride: story.statusOverride,
+      epicId: story.epicId,
+      epicTitle: story.epic.title,
+    }),
+  );
 }
 
 export async function action({ request, params }: Route.ActionArgs) {
@@ -111,13 +143,13 @@ export async function action({ request, params }: Route.ActionArgs) {
   const data: {
     title?: string;
     notes?: string | null;
-    status?: StoryStatus;
     startsAt?: Date | null;
     endsAt?: Date | null;
     successMetric?: string | null;
     acceptanceCriteria?: string | null;
     category?: string | null;
     priority?: StoryPriority | null;
+    statusOverride?: TaskStatus | null;
   } = {};
 
   if (body.title !== undefined) {
@@ -131,12 +163,6 @@ export async function action({ request, params }: Route.ActionArgs) {
     const notes = body.notes?.trim() ?? "";
     data.notes = notes === "" ? null : notes;
   }
-  if (body.status !== undefined) {
-    if (!isStoryStatus(body.status)) {
-      return withCors(request, Response.json({ error: "Invalid status" }, { status: 400 }));
-    }
-    data.status = body.status;
-  }
   if (body.successMetric !== undefined) data.successMetric = normText(body.successMetric);
   if (body.acceptanceCriteria !== undefined)
     data.acceptanceCriteria = normText(body.acceptanceCriteria);
@@ -148,6 +174,16 @@ export async function action({ request, params }: Route.ActionArgs) {
       data.priority = body.priority;
     } else {
       return withCors(request, Response.json({ error: "Invalid priority" }, { status: 400 }));
+    }
+  }
+
+  if (body.statusOverride !== undefined) {
+    if (body.statusOverride === null || body.statusOverride === "") {
+      data.statusOverride = null;
+    } else if (isTaskStatus(body.statusOverride)) {
+      data.statusOverride = body.statusOverride;
+    } else {
+      return withCors(request, Response.json({ error: "Invalid statusOverride" }, { status: 400 }));
     }
   }
 

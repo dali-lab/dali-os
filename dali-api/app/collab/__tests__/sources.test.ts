@@ -6,7 +6,7 @@ vi.mock("~/lib/db.server", () => {
   const mock: any = {
     blogPost: { findUnique: vi.fn(), updateMany: vi.fn() },
     mentorNoteTemplate: { findUnique: vi.fn(), update: vi.fn() },
-    resourceHubPage: { findUnique: vi.fn(), updateMany: vi.fn() },
+    resourcesPage: { findUnique: vi.fn(), updateMany: vi.fn() },
     domainLeadAssignment: { findFirst: vi.fn() },
   };
   return { prisma: mock };
@@ -186,8 +186,8 @@ describe("syncRegistryDocBack leaves the live doc alone", () => {
 });
 
 
-describe("resourceHub source", () => {
-  const source = COLLAB_SOURCES.resourceHub!;
+describe("resources source", () => {
+  const source = COLLAB_SOURCES.resources!;
 
   beforeEach(() => {
     vi.resetAllMocks();
@@ -197,32 +197,32 @@ describe("resourceHub source", () => {
   });
 
   it("lets Core and the page's creator edit", async () => {
-    mockPrisma.resourceHubPage.findUnique.mockResolvedValue({ domainId: "d1", createdById: "u9" });
+    mockPrisma.resourcesPage.findUnique.mockResolvedValue({ domainId: "d1", createdById: "u9" });
     expect(await source.authorize("u9", "p1")).toBe(true);
     mockIsCore.mockResolvedValue(true);
     expect(await source.authorize("u2", "p1")).toBe(true);
   });
 
   it("lets a lead of the page's domain edit this term", async () => {
-    mockPrisma.resourceHubPage.findUnique.mockResolvedValue({ domainId: "d1", createdById: "u9" });
+    mockPrisma.resourcesPage.findUnique.mockResolvedValue({ domainId: "d1", createdById: "u9" });
     mockPrisma.domainLeadAssignment.findFirst.mockResolvedValue({ id: "l1" });
     expect(await source.authorize("u2", "p1")).toBe(true);
     expect(mockPrisma.domainLeadAssignment.findFirst.mock.calls[0][0].where).toEqual({ userId: "u2", domainId: "d1", termId: "t1" });
   });
 
   it("refuses anyone else and a page that doesn't exist", async () => {
-    mockPrisma.resourceHubPage.findUnique.mockResolvedValue({ domainId: "d1", createdById: "u9" });
+    mockPrisma.resourcesPage.findUnique.mockResolvedValue({ domainId: "d1", createdById: "u9" });
     expect(await source.authorize("u2", "p1")).toBe(false);
-    mockPrisma.resourceHubPage.findUnique.mockResolvedValue(null);
+    mockPrisma.resourcesPage.findUnique.mockResolvedValue(null);
     expect(await source.authorize("u2", "missing")).toBe(false);
   });
 
   it("seeds from contentJson and writes synced blocks back to it", async () => {
-    mockPrisma.resourceHubPage.findUnique.mockResolvedValue({ contentJson: [{ id: "b" }] });
+    mockPrisma.resourcesPage.findUnique.mockResolvedValue({ contentJson: [{ id: "b" }] });
     expect(await source.seed("p1")).toEqual([{ id: "b" }]);
-    mockPrisma.resourceHubPage.findUnique.mockResolvedValue(null);
+    mockPrisma.resourcesPage.findUnique.mockResolvedValue(null);
     expect(await source.seed("p1")).toBeNull();
     await source.syncBack!("p1", [{ id: "c" }] as any);
-    expect(mockPrisma.resourceHubPage.updateMany).toHaveBeenCalledWith({ where: { id: "p1" }, data: { contentJson: [{ id: "c" }] } });
+    expect(mockPrisma.resourcesPage.updateMany).toHaveBeenCalledWith({ where: { id: "p1" }, data: { contentJson: [{ id: "c" }] } });
   });
 });

@@ -1,12 +1,10 @@
 import { prisma } from "~/lib/db.server";
-import { fullName } from "~/lib/display";
-import { USER_NAME_SELECT } from "~/lib/prisma-shapes";
+import { resolvePhotoUrl } from "~/lib/photo";
 import { activeDomainOptions } from "~/lib/reference-cache.server";
 import { listActiveCoreMembers } from "~/lib/core-members.server";
 import { getCoreBoardProject } from "~/projects/lib/core-board.server";
-import type { Priority, TaskBoardOptions, TaskCardModel, TaskStatus } from "~/projects/lib/task-board";
-
-const TASK_LIMIT = 1000;
+import { loadBoardTaskCards } from "~/projects/lib/board-task-cards.server";
+import type { TaskBoardOptions } from "~/projects/lib/task-board";
 
 export async function loadCoreTaskboard(userId: string, request: Request) {
   const [project, members, domains] = await Promise.all([
@@ -14,75 +12,14 @@ export async function loadCoreTaskboard(userId: string, request: Request) {
     listActiveCoreMembers(request),
     activeDomainOptions(),
   ]);
-  const rows = await prisma.task.findMany({
-    where: { projectId: project.id, archivedAt: null },
-    orderBy: { createdAt: "asc" },
-    take: TASK_LIMIT,
-    select: {
-      id: true,
-      title: true,
-      description: true,
-      status: true,
-      priority: true,
-      position: true,
-      dueAt: true,
-      startsAt: true,
-      epicId: true,
-      storyId: true,
-      checklist: true,
-      githubIssueNumber: true,
-      githubIssueUrl: true,
-      createdAt: true,
-      activityAt: true,
-      createdBy: { select: USER_NAME_SELECT },
-      domain: { select: { id: true, displayName: true } },
-      assignees: { select: { user: { select: USER_NAME_SELECT } } },
-      files: {
-        where: { file: { archivedAt: null } },
-        select: { file: { select: { id: true, title: true, _count: { select: { versions: true } } } } },
-      },
-      _count: { select: { comments: true } },
-      dependencies: { select: { dependsOnTaskId: true } },
-    },
-  });
-  const views = rows.length
-    ? await prisma.taskView.findMany({
-        where: { userId, taskId: { in: rows.map((t) => t.id) } },
-        select: { taskId: true, viewedAt: true },
-      })
-    : [];
-  const viewedAt = new Map(views.map((v) => [v.taskId, v.viewedAt]));
-
-  const tasks: TaskCardModel[] = rows.map((t) => ({
-    id: t.id,
-    title: t.title,
-    description: t.description,
-    status: t.status as TaskStatus,
-    priority: t.priority as Priority,
-    position: t.position,
-    dueAt: t.dueAt ? t.dueAt.toISOString() : null,
-    startsAt: t.startsAt ? t.startsAt.toISOString() : null,
-    epicId: t.epicId,
-    storyId: t.storyId,
-    dependsOn: t.dependencies.map((d) => d.dependsOnTaskId),
-    checklist: (t.checklist as TaskCardModel["checklist"]) ?? null,
-    assignees: t.assignees.map((a) => ({ id: a.user.id, name: fullName(a.user) })),
-    domain: t.domain ? { id: t.domain.id, name: t.domain.displayName } : null,
-    githubIssueUrl: t.githubIssueUrl,
-    githubIssueNumber: t.githubIssueNumber,
-    files: t.files.map((l) => ({ id: l.file.id, title: l.file.title, versionCount: l.file._count.versions })),
-    commentCount: t._count.comments,
-    createdBy: { id: t.createdBy.id, name: fullName(t.createdBy) },
-    createdAt: t.createdAt.toISOString(),
-    activityAt: t.activityAt.toISOString(),
-    hasUnread: (() => {
-      const seen = viewedAt.get(t.id);
-      return !!seen && t.activityAt > seen;
-    })(),
-  }));
+  const [tasks, photoRows] = await Promise.all([
+    loadBoardTaskCards(project.id, userId),
+    prisma.user.findMany({ where: { id: { in: members.map((m) => m.userId) } }, select: { id: true, photoUrl: true } }),
+  ]);
+  const photos = new Map(await Promise.all(photoRows.map(async (u) => [u.id, await resolvePhotoUrl(u.photoUrl)] as const)));
 
   const options: TaskBoardOptions = {
-    members: members.map((m) => ({ id: m.userId, name: m.name, photoUrl: null, domainId: null })),
+    members: members.map((m) => ({ id: m.userId, name: m.name, photoUrl: photos.get(m.userId) ?? null, domainId: null })),
     domains: domains.map((d) => ({ id: d.id, name: d.displayName })),
     repoUrls: [],
     termSpans: [],

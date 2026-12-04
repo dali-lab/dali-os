@@ -31,9 +31,17 @@ export const TEMPLATE_VARIABLES_REGISTRY = {
     description: "Interview or event start time, formatted in Eastern Time.",
     contexts: ["email"],
   },
-  location: { description: "Interview or event location.", contexts: ["email"] },
-  meetingUrl: { description: "Google Meet link for online interviews. Empty for in-person ones; {{location}} already includes it.", contexts: ["email"] },
+  location: { description: "Where it happens: a room, Online, Google Meet or a phone number.", contexts: ["email"] },
+  meetingUrl: { description: "The video call link. Empty for in-person interviews and bookings, and a button or line that uses it is left out.", contexts: ["email"] },
   eventTitle: { description: "The application event's title.", contexts: ["email"] },
+  guestName: { description: "The person who booked, as they typed their name.", contexts: ["email"] },
+  hostName: { description: "The member the booking is with.", contexts: ["email"] },
+  linkTitle: { description: "The booking link's title, such as General meeting.", contexts: ["email"] },
+  bookingTime: { description: "When the booking is, written out in the recipient's timezone.", contexts: ["email"] },
+  previousTime: { description: "When the booking was before it moved, in the recipient's timezone.", contexts: ["email"] },
+  manageUrl: { description: "The guest's private link to reschedule or cancel their booking.", contexts: ["email"] },
+  bookingPageUrl: { description: "The host's booking page, where the guest can pick another time.", contexts: ["email"] },
+  hostNote: { description: "The note the host left when cancelling. Empty when there isn't one.", contexts: ["email"] },
   originalCloseDate: {
     description: "The cycle's original close date (pre-extension), formatted in Eastern Time.",
     contexts: ["email"],
@@ -48,6 +56,18 @@ export const TEMPLATE_VARIABLES_REGISTRY = {
   },
   inviteLink: {
     description: "The alumnus's personal one-time sign-in link. Only offered on the alumni invite email.",
+    contexts: ["email"],
+  },
+  initiative: {
+    description: "The initiative an alum is being asked to help with. Only offered on the alumni outreach email.",
+    contexts: ["email"],
+  },
+  role: {
+    description: "The role on the initiative. Only offered on the alumni outreach email.",
+    contexts: ["email"],
+  },
+  senderName: {
+    description: "The name of the Core member sending the email. Only offered on the alumni outreach email.",
     contexts: ["email"],
   },
   loginUrl: {

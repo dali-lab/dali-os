@@ -38,6 +38,8 @@ import { validateInput, type JsonSchema } from "~/lib/mcp-input";
 const mockPrisma = prisma as unknown as {
   user: { findUnique: ReturnType<typeof vi.fn> };
   term: { findFirst: ReturnType<typeof vi.fn> };
+  projectAssignment: { findMany: ReturnType<typeof vi.fn> };
+  coreAssignment: { findMany: ReturnType<typeof vi.fn> };
 };
 
 const BASE_USER = {
@@ -75,7 +77,7 @@ const BASE_USER = {
       id: "pa-1",
       level: "P2",
       project: { id: "proj-1", name: "DALI OS", iconEmoji: null },
-      domain: { name: "Fullstack Dev" },
+      domain: { displayName: "Fullstack Dev" },
     },
   ],
 };
@@ -114,6 +116,18 @@ describe("get_member_profile", () => {
   });
 
   // ── Public fields ─────────────────────────────────────────────────────────
+
+  it("lists Core among a member's hired domains", async () => {
+    mockPrisma.user.findUnique.mockResolvedValue({
+      ...BASE_USER,
+      domainEligibilities: [
+        { level: "P2", domain: { id: "d1", displayName: "Fullstack Dev" } },
+        { level: "P3", domain: { id: "domain_core_system", displayName: "Core" } },
+      ],
+    });
+    const out = await runGetMemberProfile("u-other", { memberId: "u-target" });
+    expect(out.domains.map((d: { name: string }) => d.name)).toEqual(["Fullstack Dev", "Core"]);
+  });
 
   it("returns public profile fields for any authenticated caller", async () => {
     mockPrisma.user.findUnique.mockResolvedValue(BASE_USER);
@@ -161,6 +175,77 @@ describe("get_member_profile", () => {
   });
 
   // ── Error cases ───────────────────────────────────────────────────────────
+
+  // ── History ───────────────────────────────────────────────────────────────
+
+  it("returns every past project and Core role by term to any member when history is asked for", async () => {
+    mockPrisma.user.findUnique.mockResolvedValue(BASE_USER);
+    mockPrisma.projectAssignment.findMany.mockResolvedValue([
+      { level: "P1", term: { code: "22F" }, project: { id: "proj-9", name: "Anivision" }, domain: { displayName: "Design" } },
+      { level: "P2", term: { code: "26S" }, project: { id: "proj-1", name: "DALI OS" }, domain: { displayName: "Fullstack Dev" } },
+    ]);
+    mockPrisma.coreAssignment.findMany.mockResolvedValue([{ leadTitle: "Dev Lead", term: { code: "25F" } }]);
+
+    const out = await runGetMemberProfile("u-other", { memberId: "u-target", history: true });
+    expect(out.history).toEqual({
+      projects: [
+        { termCode: "22F", project: { id: "proj-9", name: "Anivision" }, domain: "Design", level: "P1" },
+        { termCode: "26S", project: { id: "proj-1", name: "DALI OS" }, domain: "Fullstack Dev", level: "P2" },
+      ],
+      core: [{ termCode: "25F", leadTitle: "Dev Lead" }],
+    });
+    expect(mockPrisma.projectAssignment.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { userId: "u-target" },
+        orderBy: [{ term: { sortKey: "asc" } }, { project: { name: "asc" } }, { id: "asc" }],
+      }),
+    );
+    expect(mockPrisma.coreAssignment.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { userId: "u-target" },
+        orderBy: [{ term: { sortKey: "asc" } }, { leadTitle: "asc" }, { id: "asc" }],
+      }),
+    );
+  });
+
+  it("labels current-term domains with the same display name history uses", async () => {
+    mockPrisma.user.findUnique.mockResolvedValue({
+      ...BASE_USER,
+      projectAssignments: [{ ...BASE_USER.projectAssignments[0], domain: { displayName: "Data Dev" } }],
+    });
+    mockPrisma.projectAssignment.findMany.mockResolvedValue([
+      { level: "P2", term: { code: "26S" }, project: { id: "proj-1", name: "DALI OS" }, domain: { displayName: "Data Dev" } },
+    ]);
+    mockPrisma.coreAssignment.findMany.mockResolvedValue([]);
+    const out = await runGetMemberProfile("u-other", { memberId: "u-target", history: true });
+    expect(out.projectAssignments[0].domain).toEqual({ name: "Data Dev" });
+    expect(out.history!.projects[0].domain).toBe("Data Dev");
+    expect(mockPrisma.user.findUnique.mock.calls[0][0].select.projectAssignments.select.domain).toEqual({
+      select: { displayName: true },
+    });
+  });
+
+  it("leaves history out and skips the queries by default", async () => {
+    mockPrisma.user.findUnique.mockResolvedValue(BASE_USER);
+    const out = await runGetMemberProfile("u-other", { memberId: "u-target" });
+    expect(out).not.toHaveProperty("history");
+    expect(mockPrisma.projectAssignment.findMany).not.toHaveBeenCalled();
+    expect(mockPrisma.coreAssignment.findMany).not.toHaveBeenCalled();
+  });
+
+  it("does not read history for a member who doesn't exist", async () => {
+    mockPrisma.user.findUnique.mockResolvedValue(null);
+    await expect(
+      runGetMemberProfile("u-other", { memberId: "missing", history: true }),
+    ).rejects.toBeInstanceOf(MemberNotFoundError);
+    expect(mockPrisma.projectAssignment.findMany).not.toHaveBeenCalled();
+  });
+
+  it("rejects a non-boolean history flag via the schema", () => {
+    const schema = GET_MEMBER_PROFILE_TOOL.inputSchema as JsonSchema;
+    expect(validateInput({ memberId: "u1", history: "yes" }, schema).ok).toBe(false);
+    expect(validateInput({ memberId: "u1", history: true }, schema).ok).toBe(true);
+  });
 
   it("throws MemberNotFoundError when no daliMember row exists", async () => {
     mockPrisma.user.findUnique.mockResolvedValue({ ...BASE_USER, daliMember: null });

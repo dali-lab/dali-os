@@ -4,7 +4,7 @@ import { notify } from "~/lib/notify.server";
 import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
 import { renderEmailTemplate } from "~/email/lib/templates.server";
 import { emailTemplateDef } from "~/email/lib/registry";
-import { renderFramedEmail } from "~/email/lib/layout.server";
+import { renderTemplateMail } from "~/email/lib/template-mail.server";
 import { htmlToPlainText } from "~/lib/email";
 import { EMAIL_PATTERN } from "~/forms/lib/form-answers";
 import { formatDateTime } from "~/lib/display";
@@ -168,15 +168,7 @@ export async function sendFormReceipt(args: {
 
     const rendered = await renderEmailTemplate(templateKey, vars);
     if (!rendered) return;
-    const mail = renderFramedEmail(
-      {
-        subject: rendered.subject,
-        preheader: rendered.subject,
-        bodyHtml: rendered.html,
-        text: htmlToPlainText(rendered.html),
-      },
-      { footer: emailTemplateDef(templateKey).footer },
-    );
+    const mail = renderTemplateMail(templateKey, rendered);
     const { id } = await enqueueOutbound({
       channel: "email",
       purpose: emailTemplateDef(templateKey).purpose,

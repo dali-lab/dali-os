@@ -14,6 +14,8 @@ import { studentVisibleFeedback } from "./student-notes.server";
 import { isSessionCheckInOpen } from "./session-checkin.server";
 import { isSessionUpcoming, summarizeAttendance } from "./session-time";
 import type { AttendanceStatus } from "~/generated/prisma/client";
+import { getJourneyProgress } from "~/journeys/lib/journey";
+import type { JourneyContent } from "~/journeys/lib/types";
 
 export async function listMaterialPages(offeringId: string) {
   const pages = await prisma.page.findMany({
@@ -695,7 +697,40 @@ export async function getHubData(args: {
 
   const submissionByAssignment = new Map(mySubmissions.map((s) => [s.assignmentId, s]));
 
+  // The paired journey, with this viewer's progress. A learner pinned to a
+  // snapshot sees that snapshot's shape, matching the journey pages.
+  const paired = await prisma.educationOffering.findUnique({
+    where: { id: args.offeringId },
+    select: {
+      journey: {
+        select: {
+          id: true,
+          published: true,
+          domain: { select: { code: true } },
+          progress: { where: { userId: args.userId }, select: { completed: true, version: { select: { content: true } } } },
+        },
+      },
+    },
+  });
+  let journey: { id: string; href: string; title: string; done: number; total: number; started: boolean } | null = null;
+  if (paired?.journey) {
+    const j = paired.journey;
+    const effective = (j.progress[0]?.version?.content ?? j.published) as unknown as JourneyContent | null;
+    if (effective) {
+      const { done, total } = getJourneyProgress(effective, new Set(j.progress[0]?.completed ?? []));
+      journey = {
+        id: j.id,
+        href: `/journeys/${j.domain.code.toLowerCase()}/${j.id}`,
+        title: effective.title?.trim() || "Untitled journey",
+        done,
+        total,
+        started: j.progress.length > 0,
+      };
+    }
+  }
+
   return {
+    journey,
     offering: {
       id: offering.id,
       title: offering.title,

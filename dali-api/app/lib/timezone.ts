@@ -62,6 +62,17 @@ export function getZonedYMD(
   };
 }
 
+export function ymdFromDate(date: Date, timeZone: string): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(date);
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
+  return `${get("year")}-${get("month")}-${get("day")}`;
+}
+
 const wallFormatters = new Map<string, Intl.DateTimeFormat>();
 
 // Building a formatter costs ten times what using one does, and interview slot
@@ -387,6 +398,27 @@ export function zonedDayLabel(
   if (diffDays === 0) return "Today";
   if (diffDays === 1) return "Yesterday";
   return formatInTimeZone(d, timezone, fallbackOpts);
+}
+
+export function zonesKeepSameTime(a: string, b: string, from: Date = new Date()): boolean {
+  if (a === b) return true;
+  if (!isValidTimezone(a) || !isValidTimezone(b)) return false;
+  for (let month = 0; month <= 12; month++) {
+    const probe = new Date(from.getTime() + month * 30 * 86_400_000);
+    if (toWallClock(probe, a).getTime() !== toWallClock(probe, b).getTime()) return false;
+  }
+  return true;
+}
+
+export function shouldOfferZoneChange(
+  detected: string | null,
+  current: string,
+  dismissed: string | null,
+  from: Date = new Date(),
+): detected is string {
+  if (detected === null) return false;
+  if (zonesKeepSameTime(detected, current, from)) return false;
+  return dismissed === null || !zonesKeepSameTime(detected, dismissed, from);
 }
 
 /**

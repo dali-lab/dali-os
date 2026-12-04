@@ -14,12 +14,22 @@ vi.mock("~/projects/lib/github-task-sync", () => ({
   }),
 }));
 vi.mock("~/projects/lib/task-position.server", () => ({ nextColumnPosition: vi.fn() }));
+vi.mock("~/projects/lib/task-sprint.server", async (orig) => ({
+  ...(await orig<typeof import("~/projects/lib/task-sprint.server")>()),
+  loadBoardSprintContext: vi.fn().mockResolvedValue(null),
+}));
+
+vi.mock("~/projects/lib/project-team.server", () => ({ resolveProjectTeam: vi.fn() }));
+vi.mock("~/projects/lib/task-notifications.server", () => ({ notifyTaskAssigned: vi.fn().mockResolvedValue(undefined) }));
 
 import { requireProjectEditAccess } from "~/lib/auth";
+import { resolveProjectTeam } from "~/projects/lib/project-team.server";
 import { prisma } from "~/lib/db.server";
 import { createIssueForTask } from "~/projects/lib/github-task-sync";
 import { nextColumnPosition } from "~/projects/lib/task-position.server";
 import { action } from "~/projects/routes/api.projects.$id.tasks";
+import { loadBoardSprintContext } from "~/projects/lib/task-sprint.server";
+import { ms, sprintContext } from "~/projects/lib/__tests__/helpers/sprint-context";
 
 const db = prisma as unknown as Record<string, Record<string, ReturnType<typeof vi.fn>>>;
 
@@ -36,6 +46,8 @@ const DUE = "2026-05-01T12:00:00Z";
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(loadBoardSprintContext).mockResolvedValue(null);
+  db.educationOffering.findUnique.mockResolvedValue({ id: "o1" });
   vi.mocked(requireProjectEditAccess).mockResolvedValue({ ok: true, auth: { user: { sub: "u1" } } } as any);
   db.project.findUnique.mockResolvedValue({ id: "p1", repoUrls: ["https://github.com/example/repo.git"] });
   db.userStory.findUnique.mockResolvedValue(null);
@@ -78,11 +90,10 @@ describe("POST /api/projects/:id/tasks — access and shape", () => {
     expect(await (await post({ title: "T", dueAt: DUE, startsAt: "garbage" })).json()).toEqual({ error: "Invalid startsAt" });
   });
 
-  it("requires a deadline for anything outside Backlog", async () => {
-    const res = await post({ title: "T" });
-    expect(res.status).toBe(400);
-    expect((await post({ title: "T", status: "InProgress", dueAt: "" })).status).toBe(400);
-    expect(db.task.create).not.toHaveBeenCalled();
+  it("creates a task outside Backlog with no deadline instead of rejecting it", async () => {
+    expect((await post({ title: "T" })).status).toBe(200);
+    expect((await post({ title: "T", status: "InProgress", dueAt: "" })).status).toBe(200);
+    expect(db.task.create).toHaveBeenCalledTimes(2);
   });
 
   it("allows an undated task in Backlog", async () => {
@@ -97,10 +108,49 @@ describe("POST /api/projects/:id/tasks — access and shape", () => {
   });
 });
 
+describe("POST /api/projects/:id/tasks — assigneeIds", () => {
+  beforeEach(() => {
+    vi.mocked(resolveProjectTeam).mockResolvedValue({ kind: "Standard", memberIds: new Set(["u1", "u2"]), source: "term" });
+    db.taskAssignee.createMany.mockResolvedValue({ count: 2 });
+  });
+
+  it("creates the task with its assignees in one request and keeps the response keys", async () => {
+    const res = await post({ title: "T", dueAt: DUE, assigneeIds: ["u1", "u2", "u1"] });
+    expect(res.status).toBe(200);
+    expect(Object.keys(await res.json()).sort()).toEqual(["dueAt", "dueAtDefault", "id", "sprintStartsOn"]);
+    expect(db.taskAssignee.createMany).toHaveBeenCalledWith({
+      data: [
+        { taskId: "t1", userId: "u1" },
+        { taskId: "t1", userId: "u2" },
+      ],
+      skipDuplicates: true,
+    });
+  });
+
+  it("rejects an assignee who is not on the project team and creates nothing", async () => {
+    const res = await post({ title: "T", dueAt: DUE, assigneeIds: ["u1", "stranger"] });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "Assignees must be on the project team." });
+    expect(db.task.create).not.toHaveBeenCalled();
+  });
+
+  it("rejects malformed assigneeIds", async () => {
+    expect((await post({ title: "T", dueAt: DUE, assigneeIds: "u1" })).status).toBe(400);
+    expect((await post({ title: "T", dueAt: DUE, assigneeIds: [4] })).status).toBe(400);
+    expect((await post({ title: "T", dueAt: DUE, assigneeIds: [""] })).status).toBe(400);
+  });
+
+  it("skips the team lookup when no assignees are sent", async () => {
+    await post({ title: "T", dueAt: DUE });
+    expect(resolveProjectTeam).not.toHaveBeenCalled();
+    expect(db.taskAssignee.createMany).not.toHaveBeenCalled();
+  });
+});
+
 describe("POST /api/projects/:id/tasks — create", () => {
   it("creates a Todo task at the next column position, stamped with the creator", async () => {
     const res = await post({ title: "  Write docs ", description: "  Details  ", dueAt: DUE, startsAt: "2026-04-20T00:00:00Z" });
-    expect(await res.json()).toEqual({ id: "t1" });
+    expect(await res.json()).toEqual({ id: "t1", dueAt: DUE.replace("Z", ".000Z"), dueAtDefault: false, sprintStartsOn: null });
     expect(nextColumnPosition).toHaveBeenCalledWith("p1", "Todo");
     expect(db.task.create).toHaveBeenCalledWith({
       data: {
@@ -112,6 +162,8 @@ describe("POST /api/projects/:id/tasks — create", () => {
         epicId: null,
         storyId: null,
         dueAt: new Date(DUE),
+        dueAtDefault: false,
+        sprintStartsOn: null,
         startsAt: new Date("2026-04-20T00:00:00Z"),
         createdById: "u1",
       },
@@ -197,5 +249,39 @@ describe("POST /api/projects/:id/tasks — GitHub mirror", () => {
     expect(res.status).toBe(200);
     await Promise.resolve();
     spy.mockRestore();
+  });
+});
+
+describe("POST /api/projects/:id/tasks — product tracking", () => {
+  beforeEach(() => {
+    vi.mocked(loadBoardSprintContext).mockResolvedValue(sprintContext());
+  });
+
+  it("fills the default deadline instead of rejecting, with no feature flag involved", async () => {
+    const res = await post({ title: "T" });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      id: "t1",
+      dueAt: new Date(ms("2026-10-11")).toISOString(),
+      dueAtDefault: true,
+      sprintStartsOn: new Date(ms("2026-10-05")).toISOString(),
+    });
+    expect(db.task.create.mock.calls[0][0].data).toMatchObject({ dueAtDefault: true });
+  });
+
+  it("accepts an explicit sprint start and an offering, and rejects bad values", async () => {
+    await post({ title: "T", sprintStartsOn: "2026-10-14T00:00:00Z", offeringId: "o1" });
+    expect(db.task.create.mock.calls[0][0].data).toMatchObject({
+      sprintStartsOn: new Date(ms("2026-10-12")),
+      offeringId: "o1",
+    });
+    expect(await (await post({ title: "T", sprintStartsOn: "garbage" })).json()).toEqual({
+      error: "Invalid sprintStartsOn",
+    });
+    expect((await post({ title: "T", offeringId: 3 })).status).toBe(400);
+    db.educationOffering.findUnique.mockResolvedValue(null);
+    const res = await post({ title: "T", offeringId: "missing" });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "Offering not found" });
   });
 });

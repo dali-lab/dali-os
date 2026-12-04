@@ -2,19 +2,13 @@
 
 import { prisma } from "~/lib/db.server";
 import { canEditProject } from "./access";
-
-const EPIC_STATUSES = ["Backlog", "Open", "InProgress", "Done", "Cancelled"] as const;
-type EpicStatus = (typeof EPIC_STATUSES)[number];
+import { STATUS_OVERRIDE_PROPERTY, parseStatusOverride } from "./_status-override";
 
 export const CREATE_EPIC_PROPERTIES = {
   projectId: { type: "string", minLength: 1 },
   title: { type: "string", minLength: 1, maxLength: 200 },
   description: { type: "string", maxLength: 5000 },
-  status: {
-    type: "string",
-    enum: EPIC_STATUSES as unknown as string[],
-    description: "Defaults to 'Open'.",
-  },
+  statusOverride: STATUS_OVERRIDE_PROPERTY,
   startsAt: { type: "string", description: "Optional ISO timestamp." },
   endsAt: { type: "string", description: "Optional ISO timestamp." },
 };
@@ -25,7 +19,7 @@ type Input = {
   projectId: string;
   title: string;
   description?: string;
-  status?: EpicStatus;
+  statusOverride?: string | null;
   startsAt?: string;
   endsAt?: string;
 };
@@ -73,13 +67,14 @@ export async function runCreateEpic(callerId: string, input: Input) {
   });
   const position = last ? last.position + 1 : 0;
 
+  const statusOverride = parseStatusOverride(input.statusOverride);
   const description = input.description?.trim() ?? "";
   const epic = await prisma.epic.create({
     data: {
       projectId: input.projectId,
       title,
       description: description === "" ? null : description,
-      status: input.status ?? "Open",
+      ...(statusOverride ? { statusOverride } : {}),
       position,
       startsAt,
       endsAt,

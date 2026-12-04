@@ -82,5 +82,6 @@ export function toExpenseRow(r: ListRow): ExpenseRow {
     submitterId: r.submitterId,
     submitterName: person(r.submitter),
     receiptCount: r.receipts.length,
+    resubmitted: r.status === "SUBMITTED" && Boolean(r.decisionNote),
   };
 }

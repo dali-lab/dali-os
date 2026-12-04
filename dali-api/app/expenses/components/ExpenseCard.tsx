@@ -19,6 +19,7 @@ import {
   type CardForm,
 } from "./card-form";
 import { cardLabel, formatDay, statusPill } from "./format";
+import { AddReceiptTile } from "./AddReceiptTile";
 import { ReceiptPreview } from "./ReceiptPreview";
 import type { CardOption, CategoryOption, ExpenseView, ViewerSummary } from "./types";
 import type { ExpenseActions } from "./useExpenseActions";
@@ -30,6 +31,7 @@ export function ExpenseCard({
   categories,
   actions,
   onClose,
+  onNext,
 }: {
   expense: ExpenseView;
   viewer: ViewerSummary;
@@ -37,6 +39,7 @@ export function ExpenseCard({
   categories: CategoryOption[];
   actions: ExpenseActions;
   onClose: () => void;
+  onNext?: () => void;
 }) {
   const dialog = useDialog();
   const perms = permissionsFor(expense, viewer);
@@ -65,14 +68,15 @@ export function ExpenseCard({
 
   const submit = () => {
     setAttempted(true);
-    if (blockers.length === 0) send("submit");
+    if (blockers.length === 0) send("submit", expense.status === "RETURNED" ? { resubmit: "1" } : {});
   };
 
   const returnWithNote = async () => {
     const note = await dialog.prompt({
       title: "Return with a note",
-      description: "The note goes to the person who filed this so they know what to fix.",
+      description: `${expense.submitterName} gets this note and can fix the expense and resubmit it.`,
       label: "Note",
+      multiline: true,
       confirmLabel: "Return",
       validate: (v) => (v.trim() ? null : "Add a note."),
     });
@@ -89,7 +93,13 @@ export function ExpenseCard({
     if (yes) actions.submit("delete", { id: expense.id });
   };
 
-  const footerNote = expense.paidWith === "STAFF_CARD"
+  const addTile = perms.canEdit ? (
+    <AddReceiptTile disabled={busy} onKeys={(keys) => actions.submit("add-receipts", { id: expense.id, keys: JSON.stringify(keys) })} />
+  ) : undefined;
+
+  const footerNote = expense.status === "RETURNED" && expense.approverName
+    ? `Goes back to ${expense.approverName}.`
+    : expense.paidWith === "STAFF_CARD"
     ? chosenCard
       ? `Goes to ${chosenCard.ownerName}, who owns this card.`
       : "Goes to the card owner or staff."
@@ -109,9 +119,10 @@ export function ExpenseCard({
                 </p>
               </div>
             )}
+            {addTile}
           </div>
         ) : (
-          <ReceiptPreview receipts={expense.receipts} />
+          <ReceiptPreview receipts={expense.receipts} addSlot={addTile} />
         )}
       </section>
 
@@ -125,6 +136,12 @@ export function ExpenseCard({
         {expense.status === "RETURNED" && expense.decisionNote && (
           <p role="status" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-foreground">
             Returned{expense.approverName ? ` by ${expense.approverName}` : ""}: {expense.decisionNote}
+          </p>
+        )}
+        {expense.status === "SUBMITTED" && expense.decisionNote && !perms.isFiler && (
+          <p role="status" className="rounded-lg bg-os-well px-3 py-2 text-sm text-foreground">
+            <span className="text-os-grey">Resubmitted after this note: </span>
+            {expense.decisionNote}
           </p>
         )}
         {expense.noReceipt && (
@@ -252,7 +269,7 @@ export function ExpenseCard({
               <>
                 <Button variant="ghost" onClick={onClose}>Cancel</Button>
                 <Button variant="secondary" disabled={busy || !dirty} onClick={() => send("save")}>Save</Button>
-                <Button disabled={busy} onClick={submit}>Submit</Button>
+                <Button disabled={busy} onClick={submit}>{expense.status === "RETURNED" ? "Resubmit" : "Submit"}</Button>
               </>
             )}
             {perms.canWithdraw && (
@@ -278,7 +295,8 @@ export function ExpenseCard({
                 Unmatch
               </Button>
             )}
-            {!perms.canEdit && !perms.canDecide && <Button variant="ghost" onClick={onClose}>Close</Button>}
+            {onNext && !perms.canDecide && <Button onClick={onNext}>Next expense</Button>}
+            {!perms.canEdit && !perms.canDecide && !onNext && <Button variant="ghost" onClick={onClose}>Close</Button>}
           </div>
         </div>
       </section>

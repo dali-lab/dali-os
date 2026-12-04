@@ -4,6 +4,7 @@
 
 import { prisma } from "~/lib/db.server";
 import { TASK_STATUSES, type TaskStatus } from "~/projects/lib/task-board";
+import { isoDay } from "./_board-sprints";
 import { offsetPage, offsetWindow, pageProps, type PageArgs } from "../pagination";
 
 const PAGE_LIMITS = { defaultLimit: 50, maxLimit: 100 };
@@ -11,7 +12,7 @@ const PAGE_LIMITS = { defaultLimit: 50, maxLimit: 100 };
 export const LIST_MY_TASKS_TOOL = {
   name: "list_my_tasks",
   description:
-    "List project tasks the authenticated DALI OS member is assigned to. Defaults to open work (excludes Done and Cancelled). Filter by status or projectId. Pass page.nextCursor as cursor to read the next page until page.hasMore is false.",
+    "List project tasks the authenticated DALI OS member is assigned to. Defaults to open work (excludes Done and Cancelled). Each task carries its sprint fields (sprintStartsOn, carryCount, completedAt, dueAtDefault, offeringId). Excludes archived tasks and archived projects. Filter by status or projectId. Pass page.nextCursor as cursor to read the next page until page.hasMore is false.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -52,6 +53,8 @@ export async function runListMyTasks(callerId: string, input: Input) {
   const fetched = await prisma.task.findMany({
     where: {
       assignees: { some: { userId: callerId } },
+      archivedAt: null,
+      project: { status: { not: "Archived" } },
       status: { in: statuses },
       ...(input.projectId ? { projectId: input.projectId } : {}),
     },
@@ -64,6 +67,11 @@ export async function runListMyTasks(callerId: string, input: Input) {
       status: true,
       priority: true,
       dueAt: true,
+      sprintStartsOn: true,
+      carryCount: true,
+      completedAt: true,
+      dueAtDefault: true,
+      offeringId: true,
       createdAt: true,
       projectId: true,
       project: { select: { name: true } },
@@ -84,6 +92,11 @@ export async function runListMyTasks(callerId: string, input: Input) {
       status: t.status,
       priority: t.priority,
       dueAt: t.dueAt?.toISOString() ?? null,
+      sprintStartsOn: isoDay(t.sprintStartsOn),
+      carryCount: t.carryCount ?? 0,
+      completedAt: t.completedAt?.toISOString() ?? null,
+      dueAtDefault: t.dueAtDefault ?? false,
+      offeringId: t.offeringId ?? null,
       createdAt: t.createdAt.toISOString(),
       projectId: t.projectId,
       projectName: t.project.name,

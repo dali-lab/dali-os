@@ -146,7 +146,7 @@ export default function CECompliance() {
             <div className="flex items-center justify-between gap-4">
               <a
                 href={`?term=${selected}&member=${r.userId}`}
-                className="text-sm text-foreground hover:text-os-accent"
+                className="text-sm text-foreground hover:text-[color:var(--area,var(--color-os-accent))]"
               >
                 {r.name}
               </a>

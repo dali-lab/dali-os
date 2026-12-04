@@ -21,7 +21,7 @@ import { requireAuth } from "~/lib/auth";
 import { logAuditEvent } from "~/lib/audit";
 import { prisma } from "~/lib/db.server";
 import { isCore } from "~/lib/roles";
-import { canEditProject } from "~/lib/project-access";
+import { canEditProject } from "~/lib/project-access.server";
 import { deletePrefix } from "~/lib/transcription/chunks.server";
 import { parseCaptureReport } from "~/lib/transcription/capture-report";
 import {
@@ -215,9 +215,6 @@ export async function action({ request, params }: Route.ActionArgs) {
       const noteProjectId = await projectForRecording(rec.documentName);
       const projectIds = new Map<number, string>();
       for (const item of items) {
-        if (item.status && item.status !== "Backlog" && !item.dueAt) {
-          return Response.json({ error: "Give the task a deadline, or create it in Backlog." }, { status: 400 });
-        }
         if (noteProjectId) {
           if (item.projectId && item.projectId !== noteProjectId) {
             return Response.json({ error: "That project doesn't match this meeting." }, { status: 400 });
@@ -294,6 +291,7 @@ export async function action({ request, params }: Route.ActionArgs) {
             dueAt,
             status: item.status,
             sourceRecordingId: rec.id,
+            request,
           });
         } catch (err) {
           await saveTaskIds();

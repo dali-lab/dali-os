@@ -79,9 +79,6 @@ export async function action({ request, params }: Route.ActionArgs) {
       await tx.adminMembership.deleteMany({ where: { userId } });
     }
 
-    // Core titles (Hiring Lead included) are cycle-scoped: one row per term
-    // in [Spring N, Spring N+1). We materialize the missing rows on add and
-    // clear them all on remove so cycle-mate terms stay consistent.
     const cycleTermIds = await coreCycleTermIds(term.id);
     if (wantHiringLead) {
       const existing = await tx.coreAssignment.findMany({

@@ -1,9 +1,20 @@
-import { data } from "react-router";
+import { data, redirect } from "react-router";
 import type { Prisma } from "~/generated/prisma/client";
 import { prisma } from "~/lib/db.server";
 import { fullName } from "~/lib/display";
 import { resolvePhotoUrl } from "~/lib/photo";
 import { getDownloadUrl, isS3Configured } from "~/lib/s3.server";
+import {
+  currentEmbedModel,
+  embedText,
+  TEXT_PAGED_TIMEOUT_MS,
+  TEXT_TIMEOUT_MS,
+  galleryVectorMinSim,
+  isImageEmbedConfigured,
+  isTextEmbedConfigured,
+} from "~/lib/gallery-embed.server";
+import { nearestToPost, nearestToQuery, visibility } from "./gallery-vector.server";
+import { galleryImageUrl, visibleTo, type GalleryViewer } from "./gallery-base.server";
 import { checkRateLimit } from "~/lib/rate-limit";
 import { summarizeReactions } from "~/lib/reactions";
 import { toggleReaction, withEmojiImages } from "~/lib/reactions.server";
@@ -14,11 +25,40 @@ import {
   GALLERY_COMMENT_MAX,
   GALLERY_PAGE_SIZE,
   GALLERY_REPORTS_TO_HIDE,
+  GALLERY_SEARCH_CAP,
+  GALLERY_SIMILAR_MMR,
+  GALLERY_SIMILAR_STRIP,
+  GALLERY_VECTOR_MIN_QUERY,
+  GALLERY_BATCH_WINDOW_MS,
+  applySimilarityCutoff,
+  batchOf,
+  decodeFeedCursor,
+  isOffsetCursor,
+  mmr,
+  rrf,
   galleryDownloadName,
+  galleryFeedHref,
+  mergeFeedTiles,
   parseNewPosts,
+  parseTermCode,
+  type FeedKey,
 } from "~/community/lib/gallery";
+import {
+  AlbumRefusal,
+  type AlbumTile,
+  createAlbum,
+  deleteAlbum,
+  loadAlbumHeader,
+  loadFoldedAlbums,
+  movePostToAlbum,
+  renameAlbum,
+  resolveAlbum,
+  setAlbumCover,
+  toAlbumTile,
+  unfoldedAlbumFilter,
+} from "./gallery-albums.server";
 
-export type GalleryViewer = { id: string; core: boolean; name: string };
+export { galleryImageUrl, visibleTo, type GalleryViewer };
 
 export async function requireGalleryViewer(request: Request): Promise<GalleryViewer> {
   const { user, core } = await requireCommunityViewer(request);
@@ -35,6 +75,7 @@ const AUTHOR_SELECT = {
 
 const TILE_SELECT = {
   id: true,
+  authorId: true,
   imageKey: true,
   displayKey: true,
   thumbKey: true,
@@ -46,6 +87,7 @@ const TILE_SELECT = {
   createdAt: true,
   takenAt: true,
   feedAt: true,
+  album: { select: { id: true, title: true, createdById: true } },
   author: { select: AUTHOR_SELECT },
   reactions: { select: { emoji: true, userId: true, createdAt: true } },
   _count: { select: { comments: true } },
@@ -53,23 +95,6 @@ const TILE_SELECT = {
 
 type AuthorRow = Prisma.UserGetPayload<{ select: typeof AUTHOR_SELECT }>;
 type TileRow = Prisma.GalleryPostGetPayload<{ select: typeof TILE_SELECT }>;
-
-const IMAGE_URL_WINDOW_S = 3600;
-
-// Gallery images never change once uploaded, so each gets a link that stays
-// the same for an hour and that S3 serves with an immutable Cache-Control:
-// the browser loads a photo once rather than on every visit. Without S3 (local
-// dev) the session-authed redirect route still works.
-export async function galleryImageUrl(key: string) {
-  if (/^https?:\/\//.test(key)) return key;
-  if (!isS3Configured()) return `/api/upload/raw?key=${encodeURIComponent(key)}`;
-  return getDownloadUrl(key, { cacheFor: IMAGE_URL_WINDOW_S });
-}
-
-/** Hidden posts stay visible to Core and to the person who posted them. */
-export function visibleTo(viewer: GalleryViewer): Prisma.GalleryPostWhereInput {
-  return viewer.core ? {} : { OR: [{ hiddenAt: null }, { authorId: viewer.id }] };
-}
 
 // One presign per distinct person across a response.
 function personResolver() {
@@ -85,12 +110,14 @@ function personResolver() {
   };
 }
 
-async function toTiles(rows: TileRow[], viewer: GalleryViewer) {
+async function toTiles(rows: TileRow[], viewer: GalleryViewer, { display = false }: { display?: boolean } = {}) {
   const person = personResolver();
   const tiles = await Promise.all(
     rows.map(async (r) => ({
+      kind: "post" as const,
       id: r.id,
       imageUrl: await galleryImageUrl(r.thumbKey ?? r.displayKey ?? r.imageKey),
+      displayUrl: display ? await galleryImageUrl(r.displayKey ?? r.imageKey) : null,
       width: r.width,
       height: r.height,
       color: r.color,
@@ -99,42 +126,74 @@ async function toTiles(rows: TileRow[], viewer: GalleryViewer) {
       createdAt: r.createdAt.toISOString(),
       takenAt: r.takenAt?.toISOString() ?? null,
       feedAt: r.feedAt.toISOString(),
+      albumId: r.album?.id ?? null,
+      albumTitle: r.album?.title ?? null,
       author: await person(r.author),
       reactions: summarizeReactions(r.reactions, viewer.id),
       commentCount: r._count.comments,
       mine: r.author.id === viewer.id,
       canModerate: viewer.core,
+      canRemoveFromAlbum:
+        Boolean(r.album) && (r.author.id === viewer.id || viewer.core || r.album?.createdById === viewer.id),
     })),
   );
   return withEmojiImages(tiles);
 }
 
 export type GalleryTileData = Awaited<ReturnType<typeof toTiles>>[number];
+export type FeedTile = GalleryTileData | AlbumTile;
+
+/** A term runs until the next one starts, so photos from a break land in the term before it. */
+export type TermWindow = { code: string; from: Date; to: Date | null };
 
 export type FeedQuery = {
-  mine: boolean;
   /** One person's posts: the filter a name opens. */
   by: string | null;
+  term?: TermWindow | null;
   q: string;
   cursor: string | null;
   excludeId?: string;
+  album?: string | null;
 };
 
-export function parseFeedQuery(url: URL): FeedQuery {
+export async function galleryTermWindow(code: string | null): Promise<TermWindow | null> {
+  const parsed = parseTermCode(code);
+  if (!parsed) return null;
+  const term = await prisma.term.findUnique({ where: { code: parsed }, select: { startDate: true, sortKey: true } });
+  if (!term) return null;
+  const next = await prisma.term.findFirst({
+    where: { sortKey: { gt: term.sortKey } },
+    orderBy: { sortKey: "asc" },
+    select: { startDate: true },
+  });
+  return { code: parsed, from: term.startDate, to: next?.startDate ?? null };
+}
+
+/** The feed's filters from its URL; a term code that names no term comes back as `badTerm`. */
+export async function parseFeedQuery(url: URL): Promise<FeedQuery & { badTerm: boolean }> {
+  const code = url.searchParams.get("term");
+  const term = code ? await galleryTermWindow(code) : null;
   return {
-    mine: url.searchParams.get("show") === "mine",
     by: url.searchParams.get("by") || null,
+    term,
     q: (url.searchParams.get("q") ?? "").trim().slice(0, 100),
     cursor: url.searchParams.get("cursor") || null,
+    album: url.searchParams.get("album") || null,
+    badTerm: Boolean(code) && !term,
   };
 }
+
+const termWhere = (term: TermWindow): Prisma.GalleryPostWhereInput => ({
+  feedAt: { gte: term.from, ...(term.to ? { lt: term.to } : {}) },
+});
 
 const searchWords = (q: string) => q.split(/\s+/).filter(Boolean);
 
 function feedWhere(viewer: GalleryViewer, query: FeedQuery): Prisma.GalleryPostWhereInput {
   const and: Prisma.GalleryPostWhereInput[] = [visibleTo(viewer)];
-  if (query.mine) and.push({ authorId: viewer.id });
   if (query.by) and.push({ authorId: query.by });
+  if (query.term) and.push(termWhere(query.term));
+  if (query.album) and.push({ albumId: query.album });
   if (query.excludeId) and.push({ id: { not: query.excludeId } });
   for (const word of searchWords(query.q)) {
     const contains = { contains: word, mode: "insensitive" as const };
@@ -143,26 +202,234 @@ function feedWhere(viewer: GalleryViewer, query: FeedQuery): Prisma.GalleryPostW
         { caption: contains },
         { author: { firstName: contains } },
         { author: { lastName: contains } },
+        { album: { title: contains } },
       ],
     });
   }
   return { AND: and };
 }
 
+const cursorWhere = (key: FeedKey): Prisma.GalleryPostWhereInput => {
+  const feedAt = new Date(key.feedAt);
+  const createdAt = new Date(key.createdAt);
+  return {
+    OR: [
+      { feedAt: { lt: feedAt } },
+      { feedAt, createdAt: { lt: createdAt } },
+      { feedAt, createdAt, id: { lt: key.id } },
+    ],
+  };
+};
+
+const FEED_ORDER = [{ feedAt: "desc" }, { createdAt: "desc" }, { id: "desc" }] as const;
+const ALBUM_ORDER = [{ feedAt: "asc" }, { createdAt: "asc" }, { id: "asc" }] as const;
+
+async function loadFoldedPage(viewer: GalleryViewer, query: FeedQuery) {
+  const folded = await loadFoldedAlbums(viewer);
+  const cursor = query.cursor ? decodeFeedCursor(query.cursor) : null;
+  const rows = await prisma.galleryPost.findMany({
+    where: {
+      AND: [
+        feedWhere(viewer, query),
+        unfoldedAlbumFilter(folded.map((a) => a.albumId)),
+        ...(cursor ? [cursorWhere(cursor)] : []),
+      ],
+    },
+    orderBy: [...FEED_ORDER],
+    take: GALLERY_PAGE_SIZE + 1,
+    select: TILE_SELECT,
+  });
+  const keyed = rows.map((row) => ({
+    row,
+    feedAt: row.feedAt.toISOString(),
+    createdAt: row.createdAt.toISOString(),
+    id: row.id,
+  }));
+  const { tiles, nextCursor } = mergeFeedTiles(keyed, folded, cursor, GALLERY_PAGE_SIZE);
+  const postTiles = await toTiles(
+    tiles.flatMap((t) => ("row" in t ? [t.row] : [])),
+    viewer,
+  );
+  const byId = new Map(postTiles.map((p) => [p.id, p]));
+  const merged = await Promise.all(
+    tiles.map((t) => ("row" in t ? byId.get(t.id)! : toAlbumTile(t))),
+  );
+  return {
+    posts: merged.filter((t): t is GalleryTileData => t.kind === "post"),
+    tiles: merged,
+    nextCursor,
+    total: null as number | null,
+  };
+}
+
+async function vectorHits(viewer: GalleryViewer, query: FeedQuery) {
+  if (query.q.length < GALLERY_VECTOR_MIN_QUERY || !isTextEmbedConfigured()) return [];
+  const embedded = await embedText(query.q, {
+    timeoutMs: isOffsetCursor(query.cursor) ? TEXT_PAGED_TIMEOUT_MS : TEXT_TIMEOUT_MS,
+  });
+  if (!embedded || embedded.model !== currentEmbedModel()) return [];
+  try {
+    const hits = await nearestToQuery(viewer, embedded.vector, embedded.model, {
+      by: query.by,
+      album: query.album ?? null,
+      term: query.term ?? null,
+    });
+    return applySimilarityCutoff(hits, galleryVectorMinSim());
+  } catch (err) {
+    console.error("[gallery] vector search failed", err);
+    return [];
+  }
+}
+
+// Name and caption matches and photos that look like the words, fused by rank.
+// The fused list is capped, so it pages by offset rather than by id.
+async function loadSearchPage(viewer: GalleryViewer, query: FeedQuery) {
+  const offset = isOffsetCursor(query.cursor) ? Number(query.cursor) : 0;
+  const [named, vector] = await Promise.all([
+    prisma.galleryPost.findMany({
+      where: feedWhere(viewer, query),
+      orderBy: [...FEED_ORDER],
+      take: GALLERY_SEARCH_CAP,
+      select: { id: true },
+    }),
+    vectorHits(viewer, query),
+  ]);
+  const ids = rrf([named.map((r) => r.id), vector.map((h) => h.id)]).slice(0, GALLERY_SEARCH_CAP);
+  const pageIds = ids.slice(offset, offset + GALLERY_PAGE_SIZE);
+  const rows = pageIds.length
+    ? await prisma.galleryPost.findMany({
+        where: { AND: [visibleTo(viewer), { id: { in: pageIds } }] },
+        select: TILE_SELECT,
+      })
+    : [];
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const ordered = pageIds.flatMap((id) => byId.get(id) ?? []);
+  const posts = await toTiles(ordered, viewer, { display: Boolean(query.album) });
+  const end = offset + GALLERY_PAGE_SIZE;
+  return {
+    posts,
+    tiles: posts as FeedTile[],
+    nextCursor: end < ids.length ? String(end) : null,
+    total: ids.length as number | null,
+  };
+}
+
 /** One page of the feed, most recently taken first, plus the cursor for the next page. */
-export async function loadGalleryPage(viewer: GalleryViewer, query: FeedQuery) {
+export async function loadGalleryPage(
+  viewer: GalleryViewer,
+  query: FeedQuery,
+  { fold = false }: { fold?: boolean } = {},
+) {
+  const unfiltered = !query.by && !query.term && !query.q && !query.album;
+  if (fold && unfiltered) return loadFoldedPage(viewer, query);
+  const fused = query.q && !query.excludeId && (isOffsetCursor(query.cursor) || (query.q.length >= GALLERY_VECTOR_MIN_QUERY && isTextEmbedConfigured()));
+  if (fused) return loadSearchPage(viewer, query);
   const rows = await prisma.galleryPost.findMany({
     where: feedWhere(viewer, query),
-    orderBy: [{ feedAt: "desc" }, { createdAt: "desc" }, { id: "desc" }],
+    orderBy: query.album ? [...ALBUM_ORDER] : [...FEED_ORDER],
     take: GALLERY_PAGE_SIZE + 1,
     ...(query.cursor ? { cursor: { id: query.cursor }, skip: 1 } : {}),
     select: TILE_SELECT,
   });
   const more = rows.length > GALLERY_PAGE_SIZE;
   const page = more ? rows.slice(0, GALLERY_PAGE_SIZE) : rows;
+  const posts = await toTiles(page, viewer, { display: Boolean(query.album) });
   return {
-    posts: await toTiles(page, viewer),
+    posts,
+    tiles: posts as FeedTile[],
     nextCursor: more ? page[page.length - 1].id : null,
+    total: null as number | null,
+  };
+}
+
+export type SimilarStrip =
+  | { kind: "album"; albumId: string; title: string; count: number; date: string | null; posts: GalleryTileData[] }
+  | { kind: "batch"; posts: GalleryTileData[] };
+
+async function stripRows(viewer: GalleryViewer, target: { id: string; authorId: string; albumId: string | null; createdAt: Date }) {
+  const others = { id: { not: target.id } };
+  if (target.albumId) {
+    const [rows, header] = await Promise.all([
+      prisma.galleryPost.findMany({
+        where: { AND: [{ albumId: target.albumId }, others, visibleTo(viewer)] },
+        orderBy: [...ALBUM_ORDER],
+        take: GALLERY_SIMILAR_STRIP,
+        select: TILE_SELECT,
+      }),
+      loadAlbumHeader(viewer, target.albumId),
+    ]);
+    if (rows.length > 0 && header) return { rows, album: header };
+  }
+  const at = target.createdAt.getTime();
+  const near = await prisma.galleryPost.findMany({
+    where: {
+      AND: [
+        { authorId: target.authorId },
+        others,
+        { createdAt: { gt: new Date(at - GALLERY_BATCH_WINDOW_MS), lt: new Date(at + GALLERY_BATCH_WINDOW_MS) } },
+        visibleTo(viewer),
+      ],
+    },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    take: 50,
+    select: TILE_SELECT,
+  });
+  return { rows: batchOf(target, near).slice(0, GALLERY_SIMILAR_STRIP), album: null };
+}
+
+/** The post page's two sections: a strip from its album or upload set, then photos that look like it. */
+export async function loadSimilarPosts(viewer: GalleryViewer, postId: string) {
+  const target = await prisma.galleryPost.findFirst({
+    where: { AND: [{ id: postId }, visibleTo(viewer)] },
+    select: { id: true, authorId: true, albumId: true, createdAt: true },
+  });
+  if (!target) return null;
+  const strip = await stripRows(viewer, target);
+  const taken = new Set([target.id, ...strip.rows.map((r) => r.id)]);
+
+  let nearest: Awaited<ReturnType<typeof nearestToPost>> = null;
+  if (isImageEmbedConfigured()) {
+    try {
+      nearest = await nearestToPost(viewer, postId, currentEmbedModel());
+    } catch (err) {
+      console.error("[gallery] similar lookup failed", err);
+    }
+  }
+  const pickedIds = nearest
+    ? mmr(
+        nearest.filter((c) => !taken.has(c.id)),
+        GALLERY_SIMILAR_MMR,
+      ).map((c) => c.id)
+    : [];
+  pickedIds.forEach((id) => taken.add(id));
+
+  const [pickedRows, fill] = await Promise.all([
+    pickedIds.length
+      ? prisma.galleryPost.findMany({
+          where: { AND: [visibleTo(viewer), { id: { in: pickedIds } }] },
+          select: TILE_SELECT,
+        })
+      : [],
+    prisma.galleryPost.findMany({
+      where: { AND: [visibleTo(viewer), { id: { notIn: [...taken] } }] },
+      orderBy: [...FEED_ORDER],
+      take: GALLERY_PAGE_SIZE - pickedIds.length,
+      select: TILE_SELECT,
+    }),
+  ]);
+  const byId = new Map(pickedRows.map((r) => [r.id, r]));
+  const similarRows = [...pickedIds.flatMap((id) => byId.get(id) ?? []), ...fill];
+  const tiles = await toTiles([...strip.rows, ...similarRows], viewer);
+  const stripTiles = tiles.slice(0, strip.rows.length);
+  const album = strip.album;
+  return {
+    strip: (stripTiles.length === 0
+      ? null
+      : album
+        ? { kind: "album", albumId: album.id, title: album.title, count: album.count, date: album.date, posts: stripTiles }
+        : { kind: "batch", posts: stripTiles }) as SimilarStrip | null,
+    similar: tiles.slice(strip.rows.length),
+    matched: pickedIds.length > 0,
   };
 }
 
@@ -218,6 +485,67 @@ export async function loadGalleryPerson(
   });
   if (!row) return null;
   return { ...(await personResolver()(row)), postCount: row._count.galleryPosts };
+}
+
+const FILTER_PEOPLE_MAX = 200;
+
+/**
+ * The Filter menu: everyone with a photo the viewer can see and every term with
+ * one, each with a count. Each list narrows to the other filter when it is on.
+ * The viewer comes first among people.
+ */
+export async function loadGalleryFilters(
+  viewer: GalleryViewer,
+  { by, term }: { by: string | null; term: TermWindow | null },
+) {
+  const [groups, terms] = await Promise.all([
+    prisma.galleryPost.groupBy({
+      by: ["authorId"],
+      where: { AND: [visibleTo(viewer), ...(term ? [termWhere(term)] : [])] },
+      _count: { _all: true },
+      orderBy: { _count: { authorId: "desc" } },
+      take: FILTER_PEOPLE_MAX,
+    }),
+    galleryTermCounts(viewer, by),
+  ]);
+  const users = await prisma.user.findMany({
+    where: { id: { in: groups.map((g) => g.authorId) } },
+    select: AUTHOR_SELECT,
+  });
+  const byId = new Map(users.map((u) => [u.id, u]));
+  const person = personResolver();
+  const people = await Promise.all(
+    groups.flatMap((g) => {
+      const user = byId.get(g.authorId);
+      return user ? [person(user).then((p) => ({ ...p, postCount: g._count._all }))] : [];
+    }),
+  );
+  const you = people.findIndex((p) => p.id === viewer.id);
+  if (you > 0) people.unshift(...people.splice(you, 1));
+  return { people, terms };
+}
+
+export type GalleryFilters = Awaited<ReturnType<typeof loadGalleryFilters>>;
+
+async function galleryTermCounts(viewer: GalleryViewer, by: string | null) {
+  const params: unknown[] = [];
+  let where = `TRUE${visibility(viewer, params)}`;
+  if (by) {
+    params.push(by);
+    where += ` AND p."authorId" = $${params.length}`;
+  }
+  return prisma.$queryRawUnsafe<{ code: string; count: number }[]>(
+    `SELECT t."code", COUNT(p."id")::int AS count
+     FROM (
+       SELECT "code", "sortKey", "startDate", LEAD("startDate") OVER (ORDER BY "sortKey") AS "nextStart"
+       FROM "Term"
+     ) t
+     JOIN "GalleryPost" p ON p."feedAt" >= t."startDate" AND (t."nextStart" IS NULL OR p."feedAt" < t."nextStart")
+     WHERE ${where}
+     GROUP BY t."code", t."sortKey"
+     ORDER BY t."sortKey" DESC`,
+    ...params,
+  );
 }
 
 /** A link that saves the original instead of opening it: S3 answers with Content-Disposition: attachment. */
@@ -296,7 +624,7 @@ export async function loadGalleryPost(viewer: GalleryViewer, postId: string) {
 export type GalleryPostDetail = NonNullable<Awaited<ReturnType<typeof loadGalleryPost>>>;
 
 export type GalleryIntentResult =
-  | { ok: true; created?: number }
+  | { ok: true; created?: number; albumId?: string }
   | { ok: false; status: number; error?: string };
 
 const fail = (status: number, error?: string): GalleryIntentResult => ({ ok: false, status, error });
@@ -304,12 +632,28 @@ const fail = (status: number, error?: string): GalleryIntentResult => ({ ok: fal
 async function visiblePost(viewer: GalleryViewer, id: string) {
   return prisma.galleryPost.findFirst({
     where: { AND: [{ id }, visibleTo(viewer)] },
-    select: { id: true, authorId: true, caption: true },
+    select: { id: true, authorId: true, caption: true, albumId: true },
   });
 }
 
 function captionPreview(caption: string | null) {
   return caption ? `"${caption.length > 80 ? `${caption.slice(0, 79)}…` : caption}"` : "Your photo";
+}
+
+function albumRefFrom(fields: Record<string, string>): { albumId?: string; albumTitle?: string } | null {
+  const albumId = (fields.albumId ?? "").trim();
+  if (albumId) return { albumId };
+  if ((fields.albumTitle ?? "").trim()) return { albumTitle: fields.albumTitle };
+  return null;
+}
+
+async function withAlbums(run: () => Promise<GalleryIntentResult>): Promise<GalleryIntentResult> {
+  try {
+    return await run();
+  } catch (err) {
+    if (err instanceof AlbumRefusal) return fail(err.status, err.message);
+    throw err;
+  }
 }
 
 // Returned, not thrown: every intent posts through a fetcher, and a thrown
@@ -319,7 +663,7 @@ export async function galleryAction(request: Request, viewer: GalleryViewer) {
   const fields: Record<string, string> = {};
   for (const [name, value] of form) if (typeof value === "string") fields[name] = value;
   const result = await applyGalleryIntent(request, viewer, fields);
-  if (result.ok) return result;
+  if (result.ok) return fields.intent === "album-delete" ? redirect(galleryFeedHref({ view: "albums" })) : result;
   return data({ ok: false as const, error: result.error }, { status: result.status });
 }
 
@@ -339,17 +683,35 @@ export async function applyGalleryIntent(
       if (limited) return fail(429, "Too many uploads. Try again in a minute.");
       const posts = parseNewPosts(text("posts"), viewer.id);
       if (!posts) return fail(400, "Some photos could not be posted.");
+      const albumRef = albumRefFrom(fields);
       // createMany can't promise order, so stamp each a millisecond apart: the
       // first photo in the composer stays first in the feed.
       const now = Date.now();
-      await prisma.galleryPost.createMany({
-        data: posts.map((p, i) => {
+      const rows = (albumId?: string) =>
+        posts.map((p, i) => {
           const createdAt = new Date(now + (posts.length - 1 - i));
           const takenAt = p.takenAt ? new Date(p.takenAt) : null;
-          return { ...p, takenAt, feedAt: takenAt ?? createdAt, authorId: viewer.id, createdAt };
-        }),
+          return {
+            ...p,
+            takenAt,
+            feedAt: takenAt ?? createdAt,
+            authorId: viewer.id,
+            createdAt,
+            ...(albumId ? { albumId } : {}),
+          };
+        });
+      if (!albumRef) {
+        await prisma.galleryPost.createMany({ data: rows() });
+        return { ok: true, created: posts.length };
+      }
+      return withAlbums(async () => {
+        const albumId = await prisma.$transaction(async (tx) => {
+          const id = await resolveAlbum(tx, viewer, albumRef);
+          await tx.galleryPost.createMany({ data: rows(id ?? undefined) });
+          return id;
+        });
+        return { ok: true, created: posts.length, ...(albumId ? { albumId } : {}) };
       });
-      return { ok: true, created: posts.length };
     }
     case "react": {
       const limited = checkRateLimit(request, { max: 60, windowMs: 60_000 }, `gallery-react:${viewer.id}`);
@@ -464,6 +826,34 @@ export async function applyGalleryIntent(
         }),
       ]);
       break;
+    case "album-create": {
+      const limited = checkRateLimit(request, { max: 10, windowMs: 60_000 }, `gallery:${viewer.id}`);
+      if (limited) return fail(429);
+      return withAlbums(async () => ({ ok: true, albumId: await createAlbum(viewer, fields.title ?? "") }));
+    }
+    case "album-rename":
+      return withAlbums(async () => {
+        await renameAlbum(viewer, text("albumId"), fields.title ?? "");
+        return { ok: true };
+      });
+    case "album-cover":
+      return withAlbums(async () => {
+        await setAlbumCover(viewer, text("albumId"), postId);
+        return { ok: true };
+      });
+    case "album-delete":
+      return withAlbums(async () => {
+        await deleteAlbum(viewer, text("albumId"));
+        return { ok: true };
+      });
+    case "move-to-album": {
+      const post = await visiblePost(viewer, postId);
+      if (!post) return fail(404);
+      return withAlbums(async () => {
+        await movePostToAlbum(viewer, post, albumRefFrom(fields) ?? {});
+        return { ok: true };
+      });
+    }
     default:
       return fail(400);
   }

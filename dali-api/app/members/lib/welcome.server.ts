@@ -216,10 +216,10 @@ export async function sendOnboardingReminders(args: {
       continue;
     }
     const mail = renderMemberEmail({
-      firstName: u.firstName,
       title: copy.subject ?? "",
       body: copy.body,
       link: absLink,
+      blocksSeed: ONBOARDING_REMINDER_EVENT_TYPE,
     });
     const { id } = await enqueueOutbound({
       channel: "email",
@@ -279,11 +279,4 @@ export function acceptanceEmailVars(
     tempPassword:
       tempPassword ?? (daliEmail ? "your existing password" : "arriving with your DALI email"),
   };
-}
-
-// Appended after the Accepted letter in code: the logo is an <img>, which the
-// email sanitizer does not allow through an operator-authored body.
-export function acceptanceLogoHtml(): string {
-  const base = getFrontendUrl().replace(/\/$/, "");
-  return `<p><img src="${base}/logo-blue.png" alt="DALI Lab" width="96" style="display:block;border:0;"/></p>`;
 }

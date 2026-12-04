@@ -8,7 +8,11 @@ import {
   joinRoles,
   splitWork,
   summarizeDali,
-  wallFilledForStep,
+  onboardingExitPath,
+  screenForStep,
+  wallFilledForScreen,
+  withNext,
+  ONBOARDING_SCREENS,
 } from "../alumni-onboarding";
 
 describe("wall", () => {
@@ -18,10 +22,41 @@ describe("wall", () => {
     expect(cells.size).toBe(WALL_SIZE);
   });
 
-  it("fills 8, 13 and 18 blocks across the three steps", () => {
-    expect([1, 2, 3].map(wallFilledForStep)).toEqual([8, 13, 18]);
-    expect(wallFilledForStep(0)).toBe(8);
-    expect(wallFilledForStep(9)).toBe(18);
+  it("places 0, 0, 6, 12, 15 and 18 blocks across the screens", () => {
+    expect(ONBOARDING_SCREENS.map(wallFilledForScreen)).toEqual([0, 0, 6, 12, 15, 18]);
+  });
+});
+
+describe("screenForStep", () => {
+  it("maps saved steps to screens, with none and lab landing on the start screen", () => {
+    expect([null, "lab", "email", "details", "about", "openTo"].map((s) => screenForStep(s as never))).toEqual([
+      "start",
+      "start",
+      "email",
+      "details",
+      "about",
+      "openTo",
+    ]);
+  });
+});
+
+describe("onboardingExitPath", () => {
+  it("keeps a safe relative path and falls back to the home page otherwise", () => {
+    expect(onboardingExitPath("/projects?x=1")).toBe("/projects?x=1");
+    expect(onboardingExitPath(null)).toBe("/");
+    expect(onboardingExitPath(undefined)).toBe("/");
+    expect(onboardingExitPath("")).toBe("/");
+    expect(onboardingExitPath("https://evil.example")).toBe("/");
+    expect(onboardingExitPath("//evil.example")).toBe("/");
+    expect(onboardingExitPath("/\\evil.example")).toBe("/");
+    expect(onboardingExitPath("projects")).toBe("/");
+  });
+});
+
+describe("withNext", () => {
+  it("appends an encoded next only when there is one", () => {
+    expect(withNext("/alumni/lab", "/a?b=1")).toBe("/alumni/lab?next=%2Fa%3Fb%3D1");
+    expect(withNext("/alumni/lab", null)).toBe("/alumni/lab");
   });
 });
 
@@ -55,6 +90,14 @@ describe("summarizeDali", () => {
       roles: ["Development", "Design"],
     });
     expect(joinRoles(s.roles)).toBe("Development, then design");
+  });
+
+  it("leaves Legacy out of the roles but keeps the project and term counts", () => {
+    const s = summarizeDali([
+      { ...row("Habitat", "t1", 1, "Legacy"), domain: { id: "domain_legacy", displayName: "Legacy" } },
+      { ...row("Hood", "t2", 2, "Design"), domain: { id: "d2", displayName: "Design" } },
+    ]);
+    expect(s).toEqual({ projectCount: 2, termCount: 2, projectNames: ["Habitat", "Hood"], roles: ["Design"] });
   });
 
   it("is empty for someone with no projects", () => {

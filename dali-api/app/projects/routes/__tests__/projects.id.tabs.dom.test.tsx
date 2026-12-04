@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi } from "vitest";
 import { MemoryRouter } from "react-router";
+import { FeatureFlagsProvider } from "~/components/FeatureFlags";
 import type { ReactNode } from "react";
 
 vi.mock("~/lib/db.server");
@@ -16,7 +17,6 @@ vi.mock("~/components/collab/PresenceProvider", () => ({
   PresenceProvider: ({ children }: { children: ReactNode }) => <>{children}</>,
 }));
 vi.mock("../../components/ProjectViewSwitch", () => ({ ProjectViewSwitch: () => null }));
-vi.mock("../../components/TaskBoard", () => ({ TaskBoard: () => <div data-testid="board" /> }));
 vi.mock("~/mentorship/components/ProjectMentorshipTab", () => ({
   ProjectMentorshipTab: () => <div data-testid="mentorship" />,
 }));
@@ -43,12 +43,12 @@ vi.mock("~/projects/components/detail/ProjectDriveTab", async () => {
     ),
   };
 });
-vi.mock("~/projects/components/detail/PlanningTab", async () => {
+vi.mock("~/projects/progress/ProgressTab", async () => {
   const { PageRowControls } = await import("~/components/os-page");
   const { Plus } = await import("lucide-react");
   return {
-    PlanningTab: () => (
-      <div data-testid="planning">
+    ProgressTab: () => (
+      <div data-testid="progress-tab">
         <PageRowControls controls={[{ key: "new", label: "New", icon: Plus, primary: true, onClick: () => {} }]} />
       </div>
     ),
@@ -62,6 +62,8 @@ function loaderData(over: Record<string, unknown> = {}) {
   return {
     project: { id: "p1", name: "Atlas", partners: [] },
     teams: [],
+    storyPriorities: {},
+    progress: { boardKind: "Standard" },
     boardOptions: { epics: [], members: [], terms: [], currentTermId: null },
     tasks: [],
     canEdit: true,
@@ -72,12 +74,14 @@ function loaderData(over: Record<string, unknown> = {}) {
   };
 }
 
-function mount(search: string, over: Record<string, unknown> = {}) {
+function mount(search: string, over: Record<string, unknown> = {}, flags: Record<string, boolean> = {}) {
   const Page = ProjectDetail as unknown as (p: { loaderData: unknown }) => ReactNode;
   return renderDom(
-    <MemoryRouter initialEntries={[`/projects/p1${search}`]}>
-      <Page loaderData={loaderData(over)} />
-    </MemoryRouter>,
+    <FeatureFlagsProvider flags={flags}>
+      <MemoryRouter initialEntries={[`/projects/p1${search}`]}>
+        <Page loaderData={loaderData(over)} />
+      </MemoryRouter>
+    </FeatureFlagsProvider>,
   );
 }
 
@@ -102,7 +106,17 @@ describe("project page tabs", () => {
   it("opens on Progress with no param", () => {
     const { container } = mount("");
     expect(selected(container)).toEqual(["Progress"]);
-    expect(container.querySelector('[data-testid="planning"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="progress-tab"]')).not.toBeNull();
+  });
+
+  it("shows the progress tab with no feature flag involved", () => {
+    const { container } = mount("");
+    expect(container.querySelector('[data-testid="progress-tab"]')).not.toBeNull();
+  });
+
+  it("shows no progress tab when the server sent no progress data", () => {
+    const { container } = mount("", { progress: null });
+    expect(container.querySelector('[data-testid="progress-tab"]')).toBeNull();
   });
 
   it.each([
@@ -128,7 +142,7 @@ describe("project page tabs", () => {
     const { container } = mount("?tab=settings");
     expect(selected(container)).toEqual([]);
     expect(container.querySelector('[data-testid="settings-view"]')).not.toBeNull();
-    expect(container.querySelector('[data-testid="planning"]')).toBeNull();
+    expect(container.querySelector('[data-testid="progress-tab"]')).toBeNull();
     const gear = container.querySelector<HTMLElement>('button[aria-label="Settings"]')!;
     expect(gear.getAttribute("aria-pressed")).toBe("true");
   });

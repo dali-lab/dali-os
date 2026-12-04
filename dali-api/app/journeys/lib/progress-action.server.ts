@@ -1,7 +1,7 @@
 import { data } from "react-router";
 import { z } from "zod";
 import { safeJsonParse } from "./safe-json-field";
-import { completeSteps, resetProgress, startJourney, type JourneyViewer } from "./journeys.server";
+import { adoptLatestVersion, completeSteps, resetProgress, startJourney, type JourneyViewer } from "./journeys.server";
 import { resetMyWork, saveMyWork, submitMyWork } from "./studio.server";
 import { parseStudioWork } from "./studio-schema";
 
@@ -22,6 +22,8 @@ export async function progressAction(request: Request, viewer: JourneyViewer, jo
         return completeSteps(viewer, journeyId, form.getAll("key").map(String));
       case "reset":
         return resetProgress(viewer, journeyId);
+      case "adopt-version":
+        return adoptLatestVersion(viewer, journeyId);
       case "lab-save": {
         const work = form.has("work") ? parseStudioWork(safeJsonParse(form.get("work"))) : undefined;
         const selfChecks = form.has("selfChecks") ? selfChecksSchema.safeParse(safeJsonParse(form.get("selfChecks"))) : undefined;

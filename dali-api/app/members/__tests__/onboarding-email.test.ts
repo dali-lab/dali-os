@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server", () => ({ prisma: {} }));
 
-import { acceptanceEmailVars, acceptanceLogoHtml } from "~/members/lib/welcome.server";
+import { acceptanceEmailVars } from "~/members/lib/welcome.server";
 
 // Kept off the credential key so secret scanners don't read the fixture as a real one.
 const ONE_TIME = "provisioned-once";
@@ -53,21 +53,5 @@ describe("acceptanceEmailVars", () => {
     process.env.SLACK_WORKSPACE_URL = "https://dali.enterprise.slack.com/";
     const vars = acceptanceEmailVars(null);
     expect(vars.slackUrl).toBe("https://dali.enterprise.slack.com");
-  });
-});
-
-describe("acceptanceLogoHtml", () => {
-  const OLD_ENV = { ...process.env };
-  beforeEach(() => {
-    process.env.FRONTEND_URL = "https://os.dali.dartmouth.edu";
-  });
-  afterEach(() => {
-    process.env = { ...OLD_ENV };
-  });
-
-  it("renders the absolute logo image", () => {
-    const html = acceptanceLogoHtml();
-    expect(html).toContain('src="https://os.dali.dartmouth.edu/logo-blue.png"');
-    expect(html).toContain("<img");
   });
 });

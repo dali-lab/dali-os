@@ -4,31 +4,31 @@
 // NOT clone collab docs (epic/task descriptionDocId) — those are left blank for
 // the new project to author; only plain-text descriptions and checklists carry
 // over. Sprints are the computed term grid, not stored rows, so they aren't
-// captured; instantiated tasks land in the backlog until they're dated.
+// captured. Task dates are kept as day offsets from the earliest dated task.
 
 import { prisma } from "~/lib/db.server";
 import type {
-  EpicStatus,
   TaskStatus,
   Priority,
-  UserStoryStatus,
   StoryPriority,
   ProjectStatus,
 } from "~/generated/prisma/enums";
 import { githubTeamSlug } from "~/lib/github-slug";
 import { ensureProjectGroup } from "~/lib/groups.server";
 import { duplicatePage } from "~/drive/lib/page-copy.server";
+import { easternToday, DAY_MS, utcDayMs } from "~/lib/lab-weeks.shared";
+import { loadBoardSprintContext, snapToBoardSprint } from "~/projects/lib/task-sprint.server";
 
-// ─── Blueprint shape (version 1) ─────────────────────────────────────────────
+// ─── Blueprint shape (version 2) ─────────────────────────────────────────────
 // Refs (`e0`, …) are blueprint-local ids used to wire tasks→epic without leaking
 // real cuids.
 
-export const PROJECT_BLUEPRINT_VERSION = 1;
+export const PROJECT_BLUEPRINT_VERSION = 2;
 
 export interface BlueprintStory {
+  ref?: string;
   title: string;
   notes: string | null;
-  status: UserStoryStatus;
   successMetric: string | null;
   acceptanceCriteria: string | null;
   category: string | null;
@@ -39,7 +39,6 @@ export interface BlueprintEpic {
   ref: string;
   title: string;
   description: string | null;
-  status: EpicStatus;
   stories: BlueprintStory[];
 }
 
@@ -50,6 +49,9 @@ export interface BlueprintTask {
   priority: Priority;
   checklist: unknown;
   epicRef: string | null;
+  storyRef?: string | null;
+  startOffsetDays?: number | null;
+  dueOffsetDays?: number | null;
   // Domains are lab-global, so the id carries over verbatim.
   domainId: string | null;
 }
@@ -77,6 +79,15 @@ export async function captureProjectBlueprint(projectId: string): Promise<Projec
 
   const epicRefById = new Map<string, string>();
   epics.forEach((e, i) => epicRefById.set(e.id, `e${i}`));
+  const storyRefById = new Map<string, string>();
+  epics.flatMap((e) => e.stories).forEach((s, i) => storyRefById.set(s.id, `s${i}`));
+
+  const datedMs = tasks.flatMap((t) =>
+    [t.startsAt, t.dueAt].filter((d): d is Date => !!d).map((d) => utcDayMs(d.getTime())),
+  );
+  const baseMs = datedMs.length > 0 ? Math.min(...datedMs) : null;
+  const offsetOf = (d: Date | null) =>
+    d && baseMs !== null ? Math.round((utcDayMs(d.getTime()) - baseMs) / DAY_MS) : null;
 
   return {
     version: PROJECT_BLUEPRINT_VERSION,
@@ -84,11 +95,10 @@ export async function captureProjectBlueprint(projectId: string): Promise<Projec
       ref: epicRefById.get(e.id)!,
       title: e.title,
       description: e.description,
-      status: e.status,
       stories: e.stories.map((s) => ({
+        ref: storyRefById.get(s.id),
         title: s.title,
         notes: s.notes,
-        status: s.status,
         successMetric: s.successMetric,
         acceptanceCriteria: s.acceptanceCriteria,
         category: s.category,
@@ -102,6 +112,9 @@ export async function captureProjectBlueprint(projectId: string): Promise<Projec
       priority: t.priority,
       checklist: t.checklist ?? null,
       epicRef: t.epicId ? (epicRefById.get(t.epicId) ?? null) : null,
+      storyRef: t.storyId ? (storyRefById.get(t.storyId) ?? null) : null,
+      startOffsetDays: offsetOf(t.startsAt),
+      dueOffsetDays: offsetOf(t.dueAt),
       domainId: t.domainId,
     })),
   };
@@ -166,52 +179,72 @@ export async function instantiateProjectTemplate(input: {
     select: { id: true, name: true },
   });
 
+  const termStart = input.initialTermId
+    ? (await prisma.term.findUnique({ where: { id: input.initialTermId }, select: { startDate: true } }))?.startDate
+    : null;
+  const anchorMs = termStart ? utcDayMs(termStart.getTime()) : easternToday();
+  const sprintCtx = await loadBoardSprintContext(project.id);
+
   await prisma.$transaction(async (tx) => {
-    // Epics first, so tasks can point at them.
     const epicIdByRef = new Map<string, string>();
+    const storyIdByRef = new Map<string, string>();
     for (const [i, e] of blueprint.epics.entries()) {
       const epic = await tx.epic.create({
         data: {
           projectId: project.id,
           title: e.title,
           description: e.description,
-          status: e.status,
           position: i,
-          stories: {
-            create: e.stories.map((s, si) => ({
-              title: s.title,
-              notes: s.notes,
-              status: s.status,
-              position: si,
-              successMetric: s.successMetric,
-              acceptanceCriteria: s.acceptanceCriteria,
-              category: s.category,
-              priority: s.priority,
-            })),
-          },
         },
         select: { id: true },
       });
       epicIdByRef.set(e.ref, epic.id);
+      for (const [si, s] of e.stories.entries()) {
+        const story = await tx.userStory.create({
+          data: {
+            epicId: epic.id,
+            title: s.title,
+            notes: s.notes,
+            position: si,
+            successMetric: s.successMetric,
+            acceptanceCriteria: s.acceptanceCriteria,
+            category: s.category,
+            priority: s.priority,
+          },
+          select: { id: true },
+        });
+        if (s.ref) storyIdByRef.set(s.ref, story.id);
+      }
     }
 
-    // Tasks, remapping epic refs; checklist JSON carries verbatim. Position is
-    // per (status) column, in blueprint order. Tasks land undated (backlog) —
-    // their sprint is derived from dates the new project will set.
     const posByStatus = new Map<string, number>();
     for (const t of blueprint.tasks) {
-      const pos = posByStatus.get(t.status) ?? 0;
-      posByStatus.set(t.status, pos + 1);
+      const dated = t.dueOffsetDays != null || t.startOffsetDays != null;
+      const status: TaskStatus = dated ? "Todo" : "Backlog";
+      const pos = posByStatus.get(status) ?? 0;
+      posByStatus.set(status, pos + 1);
+      const storyId = t.storyRef ? (storyIdByRef.get(t.storyRef) ?? null) : null;
+      const at = (offset: number | null | undefined) =>
+        offset == null ? null : new Date(anchorMs + offset * DAY_MS);
+      const dueAt = at(t.dueOffsetDays);
+      const startsAt = at(t.startOffsetDays);
+      const when = dueAt ?? startsAt;
+      const sprintStart = when && sprintCtx ? snapToBoardSprint(sprintCtx, when.getTime()) : null;
       await tx.task.create({
         data: {
           projectId: project.id,
           title: t.title,
           description: t.description,
-          status: t.status,
+          status,
           priority: t.priority,
           position: pos,
           checklist: (t.checklist ?? undefined) as object | undefined,
           epicId: t.epicRef ? (epicIdByRef.get(t.epicRef) ?? null) : null,
+          storyId,
+          dueAt,
+          startsAt,
+          dueAtDefault: false,
+          sprintStartsOn: sprintStart === null ? null : new Date(sprintStart),
           domainId: t.domainId,
           createdById: input.createdBy,
         },

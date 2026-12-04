@@ -29,7 +29,7 @@ export const QUEST_FIELDS = [
     required: true,
     label: "Preferred email",
     question:
-      "what's the best email to reach you at these days?  on file I have {emails}",
+      "what's the best email to reach you at these days?  here's what I have:\n{emails}",
     done: "got it, that's where we'll reach you!",
     placeholder: "you@example.com",
   },
@@ -191,6 +191,7 @@ export type QuestProfile = Record<QuestFieldKey, string | null>;
 export type QuestionContext = {
   fullName?: string | null;
   emails?: string[];
+  emailOptions?: { address: string; current: boolean }[];
   historyLines?: string[];
 };
 
@@ -203,7 +204,7 @@ export function renderQuestion(field: QuestField, ctx: QuestionContext = {}): st
     .replace("{name}", ctx.fullName?.trim() || "what we have on file")
     .replace(
       "{emails}",
-      ctx.emails && ctx.emails.length > 0 ? ctx.emails.join(", ") : "a couple of addresses",
+      ctx.emails && ctx.emails.length > 0 ? ctx.emails.map((e) => `• ${e}`).join("\n") : "• nothing on file yet",
     )
     .replace(
       "{history}",
@@ -224,6 +225,8 @@ export function splitAnswerList(value: string): string[] {
     .map((s) => s.trim())
     .filter(Boolean);
 }
+
+export const SKIPPED_ANSWER = "skipped";
 
 // Maps the data the server gathers onto the quest's filled/value view. A text
 // field is filled when its column is; every other kind is filled once its key
@@ -248,9 +251,10 @@ export function toQuestProfile(input: {
     personalSite: string | null;
   };
   confirmed: readonly string[];
+  skipped?: readonly string[];
   workCount: number;
 }): QuestProfile {
-  const { user, confirmed, workCount } = input;
+  const { user, confirmed, workCount, skipped = [] } = input;
   const has = (key: QuestFieldKey) => confirmed.includes(key);
   const profile = {} as QuestProfile;
   for (const f of QUEST_FIELDS) {
@@ -280,12 +284,16 @@ export function toQuestProfile(input: {
       case "history":
         profile.history = has("history") ? "confirmed" : null;
         break;
+      case "dietaryRestrictions":
+        profile.dietaryRestrictions = user.dietaryRestrictions || (has("dietaryRestrictions") ? "None" : null);
+        break;
       case "openTo":
         profile.openTo = has("openTo") ? "confirmed" : null;
         break;
       default:
         profile[f.key] = user[f.key] ?? null;
     }
+    if (profile[f.key] === null && !f.required && skipped.includes(f.key)) profile[f.key] = SKIPPED_ANSWER;
   }
   return profile;
 }
@@ -301,17 +309,98 @@ export function questPercent(profile: QuestProfile): number {
   return Math.round((filledCount(profile) / QUEST_FIELDS.length) * 100);
 }
 
-// The next question Tim should ask: the first unfilled field that the player
-// hasn't skipped this session. Required fields can't be skipped.
-export function nextQuestField(
-  profile: QuestProfile,
-  skipped: readonly QuestFieldKey[] = [],
-): QuestField | null {
+// The next question Tim should ask: the first unfilled field. Stored skips
+// already read as filled.
+export function nextQuestField(profile: QuestProfile): QuestField | null {
   return (
     QUEST_FIELDS.find((f) => {
       const v = profile[f.key];
-      const empty = !(typeof v === "string" && v.trim() !== "");
-      return empty && (f.required || !skipped.includes(f.key));
+      return !(typeof v === "string" && v.trim() !== "");
     }) ?? null
   );
 }
+
+export const CHOICE_FIELD_KEYS = [
+  "name",
+  "email",
+  "classYear",
+  "currentLocation",
+  "history",
+  "askMeAbout",
+  "birthday",
+  "dietaryRestrictions",
+  "openTo",
+] as const satisfies readonly QuestFieldKey[];
+export type ChoiceFieldKey = (typeof CHOICE_FIELD_KEYS)[number];
+
+export function isChoiceFieldKey(value: unknown): value is ChoiceFieldKey {
+  return (CHOICE_FIELD_KEYS as readonly unknown[]).includes(value);
+}
+
+export const DIETARY_CHOICES = ["None", "Vegetarian", "Vegan", "Gluten-free"] as const;
+
+export const MONTH_NAMES = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+] as const;
+
+
+export function classYearChoices(now: Date = new Date()): number[] {
+  const last = now.getUTCFullYear() + 1;
+  return Array.from({ length: last - 1990 + 1 }, (_, i) => last - i);
+}
+
+export function birthdayFromParts(month: number, day: number, y: number): string | null {
+  if (![month, day, y].every(Number.isInteger) || y < 1900 || y > 2100) return null;
+  const d = new Date(Date.UTC(y, month - 1, day));
+  if (d.getUTCFullYear() !== y || d.getUTCMonth() !== month - 1 || d.getUTCDate() !== day) return null;
+  return d.toISOString().slice(0, 10);
+}
+
+export const ROLE_SKIP_LABEL = "not sure, skip";
+
+export function choiceLabel(field: ChoiceFieldKey, value: Record<string, unknown>, roleLabel?: string): string {
+  switch (field) {
+    case "name":
+      return "yep";
+    case "email":
+      return String(value.address ?? "");
+    case "classYear":
+      return String(value.year ?? "");
+    case "currentLocation":
+      return String(value.label ?? "");
+    case "history":
+      if (value.action === "role") return roleLabel ?? "";
+      return value.action === "role-skip" ? ROLE_SKIP_LABEL : "looks right";
+    case "askMeAbout":
+      return Array.isArray(value.items) ? value.items.join(", ") : "";
+    case "birthday": {
+      const month = MONTH_NAMES[Number(value.month) - 1] ?? "";
+      return [month, value.day, value.year].filter((p) => p !== undefined && p !== null && p !== "").join(" ");
+    }
+    case "dietaryRestrictions":
+      return String(value.option ?? "");
+    case "openTo": {
+      const on = OPEN_TO_LABELS.filter(([k]) => value[k] === true).map(([, l]) => l);
+      return on.length > 0 ? on.join(", ") : "none right now";
+    }
+  }
+}
+
+export const OPEN_TO_LABELS = [
+  ["coffeeChats", "coffee chats"],
+  ["resumeReviews", "resume reviews"],
+  ["mentoring", "mentoring"],
+  ["speaking", "speaking"],
+  ["partnerReferrals", "partner referrals"],
+] as const;

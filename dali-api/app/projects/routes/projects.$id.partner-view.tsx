@@ -60,7 +60,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const portalRedirect = await redirectNonMemberToPortal(auth, request);
   if (portalRedirect) return portalRedirect;
 
-  const data = await loadPartnerProjectView(params.id!, null);
+  const data = await loadPartnerProjectView(params.id!, null, null);
   if (!data) return redirect("/projects");
   return data;
 }

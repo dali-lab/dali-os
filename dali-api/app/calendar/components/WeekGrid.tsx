@@ -22,6 +22,8 @@ import { isTrackedMeeting, STOP_TRACKING_DESCRIPTION, STOP_TRACKING_LABEL } from
 import { AddMeetingWhiteboardButton } from "~/calendar/components/AddMeetingWhiteboardModal";
 import { TrackEventButton } from "~/calendar/components/TrackEventButton";
 import { IssueIcon } from "~/calendar/components/IssueIcon";
+import { BookingPopoverInfo } from "~/calendar/components/BookingPopoverInfo";
+import { LinkArtIcon } from "~/components/LinkArt";
 import { RSVP_STATUS_FROM_RESPONSE } from "~/calendar/lib/optimistic-layer";
 import type {
   EventBlock, EventAttendeeDTO, EventLinkDTO, EventRsvpTarget, RsvpStatus, WhDay,
@@ -1040,16 +1042,21 @@ export function WeekGridEvent({
           "absolute left-0 right-0 px-1.5 py-1 text-xs font-semibold leading-tight overflow-hidden transition-shadow",
           displayBufferBefore === 0 && "rounded-t-md",
           displayBufferAfter === 0 && "rounded-b-md",
-          // The inset left bar reads as a stray grey stripe on a hollow block,
-          // and a white hover ring is invisible on one — both swap out.
+          // The inset left bar reads as a stray grey stripe on a hollow block
+          // and doubles the pastel skin's own strip, and a white hover ring is
+          // invisible on a hollow or pastel body — all swap out.
           skin.outlined
             ? "border shadow-[0_1px_2px_-1px_rgba(0,0,0,0.15)]"
-            : "shadow-[inset_3px_0_0_0_rgba(0,0,0,0.18),0_1px_2px_-1px_rgba(0,0,0,0.15)]",
+            : skin.pastel
+              ? "shadow-[0_1px_2px_-1px_rgba(0,0,0,0.15)]"
+              : "shadow-[inset_3px_0_0_0_rgba(0,0,0,0.18),0_1px_2px_-1px_rgba(0,0,0,0.15)]",
           skin.className,
           (clickable || movable) &&
             (skin.outlined
               ? "hover:ring-2 hover:ring-inset hover:ring-foreground/20"
-              : "hover:ring-2 hover:ring-inset hover:ring-white/60 hover:shadow-[inset_3px_0_0_0_rgba(0,0,0,0.18),0_2px_5px_-1px_rgba(0,0,0,0.25)]"),
+              : skin.pastel
+                ? "hover:ring-2 hover:ring-inset hover:ring-foreground/15 hover:shadow-[0_2px_5px_-1px_rgba(0,0,0,0.25)]"
+                : "hover:ring-2 hover:ring-inset hover:ring-white/60 hover:shadow-[inset_3px_0_0_0_rgba(0,0,0,0.18),0_2px_5px_-1px_rgba(0,0,0,0.25)]"),
         )}
         style={{
           top: displayBufferBefore * HOUR_PX,
@@ -1068,6 +1075,13 @@ export function WeekGridEvent({
           <span className="flex items-start gap-1" title={e.issue || undefined}>
             {e.issue && (
               <IssueIcon className="mt-px" />
+            )}
+            {e.meeting?.bookings?.[0] && (
+              <LinkArtIcon
+                linkId={e.meeting.bookings[0].linkId}
+                artSalt={e.meeting.bookings[0].artSalt}
+                size={12}
+              />
             )}
             <span className="truncate block">{e.label}</span>
           </span>
@@ -1111,6 +1125,7 @@ export function WeekGridEvent({
           onClose={() => setDetailOpen(false)}
           footer={
             <>
+              <BookingPopoverInfo bookings={e.meeting?.bookings} />
               {e.meeting && (
                 <div
                   className="mt-3.5 border-t border-os-container pt-3"
@@ -1275,6 +1290,7 @@ export function WeekGrid({
   stickyHeader = false,
   allDayByDay,
   clickDurationHours,
+  fitWidth = false,
 }: {
   days: { dayOfWeek: number; num: number; dateUtc: Date }[];
   eventsByDay: Record<number, EventBlock[]>;
@@ -1321,6 +1337,8 @@ export function WeekGrid({
   // Optional all-day events band. Keyed by day-column index (matching
   // eventsByDay). Only rendered when at least one day has events.
   allDayByDay?: Record<number, AllDayBlock[]>;
+  // Shrink to the container instead of holding the 640px minimum, for grids set inside a form column.
+  fitWidth?: boolean;
 }) {
   // Current time, in this timezone, for the today-highlight + now-line. Both are
   // skipped until `now` is set (post-mount) and when no timezone is provided.
@@ -1584,14 +1602,14 @@ export function WeekGrid({
     Object.values(allDayByDay).some((blocks) => blocks.length > 0);
 
   return (
-    <div className={`relative min-w-[640px] ${fillAndScroll ? "md:flex md:flex-col md:flex-1 md:min-h-0" : ""}`}>
+    <div className={`relative ${fitWidth ? "min-w-0" : "min-w-[640px]"} ${fillAndScroll ? "md:flex md:flex-col md:flex-1 md:min-h-0" : ""}`}>
     {/* Weekday header. Its own row above the grid (and above the all-day band,
         which is what puts the band under the dates the way Google's week view
         reads). Sitting outside the scroll container is also what keeps it in
         view in fillAndScroll mode — no sticky needed. Same scrollbar-width
         reservation as the band so its columns line up with the grid's. */}
     <div
-      className={`flex border-x border-t border-border rounded-t-md bg-card select-none ${
+      className={`flex bg-background select-none ${
         // z-40 clears the grid's z-30 event/selection blocks so they scroll
         // under the (opaque) header rather than over it.
         stickyHeader ? "sticky top-0 z-40" : ""
@@ -1600,7 +1618,7 @@ export function WeekGrid({
     >
       {/* Left gutter — matches the hour-axis width */}
       <div
-        className={`sticky left-0 z-[45] bg-card w-14 shrink-0 border-r border-b border-border flex items-center justify-center ${showProviderRow ? "h-20" : "h-12"}`}
+        className={`sticky left-0 z-[45] bg-background w-14 shrink-0 flex items-center justify-center ${showProviderRow ? "h-20" : "h-12"}`}
       >
         {timezone && (
           <span className="text-[9px] font-semibold uppercase tracking-wide text-muted-foreground leading-none">
@@ -1615,16 +1633,14 @@ export function WeekGrid({
         return (
           <div
             key={idx}
-            className={`flex-1 min-w-0 flex flex-col items-center justify-center border-b ${
+            className={`flex-1 min-w-0 flex flex-col items-center justify-center ${
               showProviderRow ? "h-20" : "h-12"
             } ${
-              periodEnd
-                ? // No last:border-r-0 here — periods end on a Saturday, which is
-                  // the week's last column, and the edge has to survive there.
-                  "border-r-2 border-r-accent-teal"
-                : "border-r last:border-r-0 border-border"
+              // Periods end on a Saturday, which is the week's last column, and
+              // the edge has to survive there.
+              periodEnd ? "border-r-2 border-r-accent-teal" : ""
             } ${periodStart ? "border-l-2 border-l-accent-teal" : ""} ${
-              isToday ? "bg-os-accent/10" : periodStart || periodEnd ? "bg-accent-teal/10" : ""
+              periodStart || periodEnd ? "bg-accent-teal/10" : ""
             }`}
           >
             <div className={`mb-0.5 text-[10px] font-semibold tracking-wide ${isToday ? "text-os-accent" : "text-muted-foreground"}`}>{DAY_KEYS[d.dayOfWeek]}</div>
@@ -1664,11 +1680,11 @@ export function WeekGrid({
         // Measured live (scrollbarWidth) rather than via CSS scrollbar-gutter,
         // which the desktop WKWebView doesn't honor on this band — see the
         // measureScrollbar note above.
-        className="flex border-x border-b border-border bg-card select-none"
+        className="flex border-b border-border bg-background select-none"
         style={fillAndScroll ? { paddingRight: scrollbarWidth } : undefined}
       >
         {/* Left gutter — matches the hour-axis width */}
-        <div className="sticky left-0 z-[45] bg-card w-14 shrink-0 border-r border-border flex items-center justify-end pr-2">
+        <div className="sticky left-0 z-[45] bg-background w-14 shrink-0 border-r border-border flex items-center justify-end pr-2">
           <span className="text-[9px] font-medium uppercase tracking-wide text-muted-foreground leading-none">
             all-day
           </span>
@@ -1733,7 +1749,7 @@ export function WeekGrid({
       // overflow-clip rather than hidden when not self-scrolling: hidden would make
       // this row its own scroll container and pin the sticky hour axis to it, so
       // the axis would slide away when an outer container scrolls sideways.
-      className={`flex border-x border-b border-border rounded-b-md select-none ${fillAndScroll ? "overflow-hidden" : "overflow-clip"} ${
+      className={`flex select-none ${fillAndScroll ? "overflow-hidden" : "overflow-clip"} ${
         // items-start: size the hour-axis + day columns to their full 24h
         // content height and scroll, instead of stretching (align-items:stretch)
         // them to the shorter viewport. Stretch clipped each column's box to the
@@ -1746,7 +1762,7 @@ export function WeekGrid({
       }`}
     >
       {/* Hour axis */}
-      <div className="sticky left-0 z-[45] flex flex-col w-14 shrink-0 border-r border-border bg-card text-[11px] text-muted-foreground">
+      <div className="sticky left-0 z-[45] flex flex-col w-14 shrink-0 border-r border-border bg-background text-[11px] text-muted-foreground">
         {HOURS.map((h) => (
           <div key={h} style={{ height: HOUR_PX }} className="shrink-0 px-2 pt-1 text-right">
             {formatHour(h)}

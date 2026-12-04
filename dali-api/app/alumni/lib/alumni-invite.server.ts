@@ -4,7 +4,8 @@ import { getApiBaseUrl } from "~/lib/app-env";
 import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
 import { alumniInviteFreshKey, alumniInviteLaunchKey } from "~/lib/outbound-keys.server";
 import { ALUMNI_INVITE_TTL_SECONDS, alumniInviteEmail } from "~/email/lib/auth-email";
-import { renderAuthEmail, renderFramedEmail } from "~/email/lib/layout.server";
+import { renderAuthEmail } from "~/email/lib/layout.server";
+import { renderTemplateMail } from "~/email/lib/template-mail.server";
 import { renderEmailTemplate } from "~/email/lib/templates.server";
 import { emailTemplateDef, type EmailTemplateKey } from "~/email/lib/registry";
 import { htmlToPlainText } from "~/lib/email";
@@ -82,27 +83,38 @@ export async function sendFreshAlumniInvite(token: string): Promise<void> {
   });
   if (!row) return;
   if (!row.usedAt && row.expiresAt > new Date()) return;
+  await queueFreshInvite({ userId: row.userId, sentTo: row.sentTo, batch: row.batch });
+}
 
+export async function inFreshLinkCooldown(userId: string): Promise<boolean> {
   const recent = await prisma.alumniInvite.findFirst({
-    where: { userId: row.userId, createdAt: { gt: new Date(Date.now() - FRESH_LINK_COOLDOWN_MS) } },
+    where: { userId, createdAt: { gt: new Date(Date.now() - FRESH_LINK_COOLDOWN_MS) } },
     select: { id: true },
   });
-  if (recent) return;
+  return !!recent;
+}
 
-  const invite = await createAlumniInvite({ userId: row.userId, sentTo: row.sentTo, batch: row.batch });
+export async function queueFreshInvite(args: {
+  userId: string;
+  sentTo: string;
+  batch: string | null;
+}): Promise<boolean> {
+  if (await inFreshLinkCooldown(args.userId)) return false;
+  const invite = await createAlumniInvite({ userId: args.userId, sentTo: args.sentTo, batch: args.batch });
   const mail = renderAuthEmail(alumniInviteEmail({ url: invite.url }));
   const { id } = await enqueueOutbound({
     channel: "email",
     purpose: "General",
     dedupKey: alumniInviteFreshKey(invite.id),
-    target: row.sentTo,
-    recipientUserId: row.userId,
+    target: args.sentTo,
+    recipientUserId: args.userId,
     subject: mail.subject,
     bodyHtml: mail.html,
     bodyText: mail.text,
     eventType: "alumni.invite.fresh",
   });
   await drainNow([id]);
+  return true;
 }
 
 export const LAUNCH_TEMPLATE_KEY = "alumni.invite" as const;
@@ -122,15 +134,7 @@ export async function sendLaunchInvite(args: {
       await prisma.alumniInvite.deleteMany({ where: { id: invite.id } });
       return { queued: false };
     }
-    const mail = renderFramedEmail(
-      {
-        subject: rendered.subject,
-        preheader: rendered.subject,
-        bodyHtml: rendered.html,
-        text: htmlToPlainText(rendered.html),
-      },
-      { footer: emailTemplateDef(key).footer },
-    );
+    const mail = renderTemplateMail(key, rendered);
     const { deduped } = await enqueueOutbound({
       channel: "email",
       purpose: emailTemplateDef(key).purpose,

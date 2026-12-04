@@ -1,13 +1,13 @@
 import { useMemo, useState } from "react";
-import { Link, useFetcher } from "react-router";
-import { ArrowUpRight, Pencil, UserMinus } from "lucide-react";
+import { useFetcher } from "react-router";
+import { UserMinus } from "lucide-react";
 import { Avatar } from "~/components/ui/Avatar";
 import { buttonClasses } from "~/components/ui/Button";
 import { useDialog } from "~/components/ui/dialog";
 import { IconButton } from "~/components/ui/IconButton";
 import { Combobox, Select } from "~/components/ui/floating";
 import type { AccessEntry, JourneyCollaborator, JourneyPerson } from "~/journeys/lib/journeys.server";
-import { accessPath, editPath, journeyPath } from "~/journeys/lib/paths";
+import { accessPath } from "~/journeys/lib/paths";
 import type { JourneyRole } from "~/journeys/lib/types";
 
 // Every change posts to the access route; its loader feeds AccessDialog.
@@ -28,27 +28,11 @@ export function JourneyAccessDetail({ entry, people, viewerId }: { entry: Access
         {entry.domain.name} · {entry.isPublished ? "Published" : "Draft, not published yet"}
         {entry.creator && ` · Created by ${entry.creator}`}
       </p>
-      <div className="mt-1 flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0">
-          <h2 className="font-heading text-2xl font-semibold">{entry.title.trim() || "Untitled journey"}</h2>
-          <p className="mt-1 text-sm text-os-grey">
-            {entry.role === "owner" ? "You can manage access" : entry.role === "editor" ? "You can edit this journey" : "You don't have edit access"}
-          </p>
-        </div>
-        <div className="flex shrink-0 flex-wrap gap-2">
-          {entry.isPublished && (
-            <Link to={journeyPath(entry.domain.slug, entry.id)} className={buttonClasses("ghost", "sm")}>
-              Open journey
-              <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
-            </Link>
-          )}
-          {entry.role && (
-            <Link to={editPath(entry.domain.slug, entry.id)} className={buttonClasses("secondary", "sm")}>
-              <Pencil className="h-3.5 w-3.5" aria-hidden />
-              Edit journey
-            </Link>
-          )}
-        </div>
+      <div className="mt-1 min-w-0">
+        <h2 className="font-heading text-2xl font-semibold">{entry.title.trim() || "Untitled journey"}</h2>
+        <p className="mt-1 text-sm text-os-grey">
+          {entry.role === "owner" ? "You can manage access" : entry.role === "editor" ? "You can edit this journey" : "You don't have edit access"}
+        </p>
       </div>
 
       <div className="mt-8">
@@ -83,14 +67,6 @@ export function JourneyAccessDetail({ entry, people, viewerId }: { entry: Access
         )}
       </section>
 
-      <dl className="mt-8 grid gap-2 border-t border-os-container pt-5 text-xs leading-5 sm:grid-cols-[88px_1fr]">
-        <dt className="text-os-grey">Owner</dt>
-        <dd className="text-os-muted">Edits and publishes content, deletes the journey, and manages access.</dd>
-        <dt className="text-os-grey">Can edit</dt>
-        <dd className="text-os-muted">Edits and publishes content.</dd>
-        <dt className="text-os-grey">Everyone else</dt>
-        <dd className="text-os-muted">Takes the journey once it's published.</dd>
-      </dl>
     </div>
   );
 }

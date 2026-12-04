@@ -10,7 +10,7 @@ import { redirectToLogin } from "~/lib/login-next";
 import { isCore } from "~/lib/roles";
 import { renderEmail } from "~/lib/email";
 import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
-import { renderAuthEmail } from "~/email/lib/layout.server";
+import { renderTemplateMail } from "~/email/lib/template-mail.server";
 import {
   EMAIL_TEMPLATE_KEYS,
   emailTemplateDef,
@@ -167,12 +167,7 @@ export async function action({ request }: Route.ActionArgs) {
       overrides = null;
     }
     const rendered = renderEmail({ subject, body }, sampleWith(key, overrides) as never);
-    const mail = await renderAuthEmail({
-      subject: rendered.subject,
-      bodyHtml: rendered.html,
-      text: rendered.subject,
-      preheader: `Test send of ${def.label}`,
-    });
+    const mail = renderTemplateMail(key, rendered);
 
     // No dedupKey — a test send must go through every time it is clicked. The
     // sender identity is the one this email really uses, so the From: address in

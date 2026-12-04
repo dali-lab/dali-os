@@ -141,8 +141,8 @@ export async function finalizeStaffing(
       );
       const targetKeys = new Set(liveTarget.map((r) => `${r.userId}|${r.domainId}`));
 
-      const domains = await prisma.domain.findMany({ select: { id: true, name: true } });
-      const validDomainIds = new Set(domains.map((d) => d.id));
+      const domains = await prisma.domain.findMany({ select: { id: true, name: true, isSystem: true } });
+      const validDomainIds = new Set(domains.filter((d) => !d.isSystem).map((d) => d.id));
       const domainNameById = new Map(domains.map((d) => [d.id, d.name]));
       const target = liveTarget.filter((r) => validDomainIds.has(r.domainId));
       const skippedNames = (
