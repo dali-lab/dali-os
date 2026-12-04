@@ -44,4 +44,33 @@ export const PARTNERS_EVENTS = {
     visibility: "partner-staff",
     audit: { action: "partner.invoice.status" },
   },
+  "partner.project.linked": {
+    label: "Partner linked to a project",
+    area: "partners",
+    entity: "ProjectPartner",
+    data: z.object({ projectId: z.string(), partnerOrgId: z.string() }),
+    visibility: "partner-project-link",
+    audit: { action: "partner.project.link" },
+  },
+  "partner.project.updated": {
+    label: "Partner project dates changed",
+    area: "partners",
+    entity: "ProjectPartner",
+    data: z.object({
+      projectId: z.string(),
+      partnerOrgId: z.string(),
+      startedAt: z.string().nullable(),
+      endedAt: z.string().nullable(),
+    }),
+    visibility: "partner-project-link",
+    audit: { action: "partner.project.update" },
+  },
+  "partner.project.unlinked": {
+    label: "Partner unlinked from a project",
+    area: "partners",
+    entity: "ProjectPartner",
+    data: z.object({ projectId: z.string(), partnerOrgId: z.string() }),
+    visibility: "partner-project-link",
+    audit: { action: "partner.project.unlink" },
+  },
 } as const satisfies Record<string, EventDef>;
