@@ -1,4 +1,6 @@
 import { prisma } from "~/lib/db.server";
+import { memberActor } from "~/lib/events/emit.server";
+import { deleteTimeEntriesWhere, upsertTimeEntry } from "~/calendar/lib/time-entry-writes.server";
 import { resolveOccurrence, type Occurrence, type OccurrenceMeeting } from "~/calendar/lib/meeting-occurrences";
 
 /** A meeting's occurrence for `at` (see resolveOccurrence), reading its
@@ -132,13 +134,14 @@ export async function markMeetingAttendance(
       startTime: hasTime ? occ.start : null,
       endTime: hasTime ? occ.end : null,
     };
-    await prisma.timeEntry.upsert({
-      where: { scheduledMeetingId_occurrenceStart_userId: key },
-      create: { ...key, source: "Meeting", ...times },
-      update: times,
-    });
+    await upsertTimeEntry(
+      { scheduledMeetingId_occurrenceStart_userId: key },
+      { ...key, source: "Meeting", ...times },
+      times,
+      memberActor(markedByUserId),
+    );
   } else {
-    await prisma.timeEntry.deleteMany({ where: key });
+    await deleteTimeEntriesWhere(key, memberActor(markedByUserId));
   }
 
   return { ok: true };

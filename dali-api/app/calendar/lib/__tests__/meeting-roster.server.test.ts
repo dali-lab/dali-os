@@ -1,8 +1,13 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { prisma } from "~/lib/db.server";
+import { deleteTimeEntriesWhere, upsertTimeEntry } from "~/calendar/lib/time-entry-writes.server";
 import { markMeetingAttendance } from "~/calendar/lib/meeting-roster.server";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/calendar/lib/time-entry-writes.server", () => ({
+  upsertTimeEntry: vi.fn().mockResolvedValue({}),
+  deleteTimeEntriesWhere: vi.fn().mockResolvedValue([]),
+}));
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -12,7 +17,6 @@ describe("markMeetingAttendance", () => {
   const p = prisma as unknown as {
     scheduledMeeting: { findUnique: ReturnType<typeof vi.fn> };
     meetingAttendance: { findFirst: ReturnType<typeof vi.fn>; upsert: ReturnType<typeof vi.fn> };
-    timeEntry: { upsert: ReturnType<typeof vi.fn>; deleteMany: ReturnType<typeof vi.fn> };
   };
 
   beforeEach(() => {
@@ -28,7 +32,6 @@ describe("markMeetingAttendance", () => {
       externalEventId: null,
     });
     p.meetingAttendance.upsert.mockResolvedValue({});
-    p.timeEntry.upsert.mockResolvedValue({});
     (prisma as unknown as { meetingException: unknown }).meetingException = {
       findMany: vi.fn().mockResolvedValue([]),
     };
@@ -43,18 +46,18 @@ describe("markMeetingAttendance", () => {
     expect(p.meetingAttendance.upsert).toHaveBeenCalledWith(
       expect.objectContaining({ where: { scheduledMeetingId_occurrenceStart_userId: key } }),
     );
-    expect(p.timeEntry.upsert).toHaveBeenCalledWith(
+    expect(upsertTimeEntry).toHaveBeenCalledWith(
+      { scheduledMeetingId_occurrenceStart_userId: key },
       expect.objectContaining({
-        where: { scheduledMeetingId_occurrenceStart_userId: key },
-        create: expect.objectContaining({
-          ...key,
-          source: "Meeting",
-          date: week3,
-          startTime: week3,
-          endTime: new Date("2026-09-24T16:00:00Z"),
-          hours: 1,
-        }),
+        ...key,
+        source: "Meeting",
+        date: week3,
+        startTime: week3,
+        endTime: new Date("2026-09-24T16:00:00Z"),
+        hours: 1,
       }),
+      expect.objectContaining({ hours: 1 }),
+      { kind: "member", userId: "org-1" },
     );
   });
 
@@ -62,9 +65,11 @@ describe("markMeetingAttendance", () => {
     const week2 = new Date("2026-09-17T15:00:00Z");
     await markMeetingAttendance("m1", "u2", false, "org-1", week2);
 
-    expect(p.timeEntry.deleteMany).toHaveBeenCalledWith({
-      where: { scheduledMeetingId: "m1", occurrenceStart: week2, userId: "u2" },
-    });
+    expect(deleteTimeEntriesWhere).toHaveBeenCalledWith(
+      { scheduledMeetingId: "m1", occurrenceStart: week2, userId: "u2" },
+      { kind: "member", userId: "org-1" },
+    );
+    expect(upsertTimeEntry).not.toHaveBeenCalled();
   });
 
   it("refuses someone who isn't on the roster", async () => {

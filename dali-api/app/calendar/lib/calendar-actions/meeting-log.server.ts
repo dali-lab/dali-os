@@ -1,5 +1,6 @@
 import { prisma } from "~/lib/db.server";
 import { addTimeEntry, deleteTimeEntry, timeEntryResult, updateTimeEntry } from "~/calendar/lib/time-entries.server";
+import { createTimeEntriesSkippingDuplicates, deleteTimeEntriesWhere, upsertTimeEntry } from "~/calendar/lib/time-entry-writes.server";
 import { removeTimeEntryFromGoogle } from "~/calendar/lib/timesheet-mirror.server";
 import { trackExternalEventAsMeeting } from "~/calendar/lib/scheduled-meeting.server";
 import {
@@ -71,12 +72,8 @@ export async function handleToggleMeetingTimeEntry(
   const occurrence = await resolveMeetingOccurrence(meeting, parseOccurrenceParam(input.occurrence));
   const key = { scheduledMeetingId: meeting.id, occurrenceStart: occurrence.originalStart, userId };
   if (!input.onTimesheet) {
-    // Clean up the Google mirror event (if any) before removing the row.
-    const existing = await prisma.timeEntry.findUnique({
-      where: { scheduledMeetingId_occurrenceStart_userId: key },
-    });
-    if (existing) await removeTimeEntryFromGoogle(existing).catch(() => {});
-    await prisma.timeEntry.deleteMany({ where: key });
+    const removed = await deleteTimeEntriesWhere(key);
+    for (const row of removed) await removeTimeEntryFromGoogle(row).catch(() => {});
     return null;
   }
   if (!meeting.selectedAt) {
@@ -96,9 +93,9 @@ export async function handleToggleMeetingTimeEntry(
   // that already lives on the organizer's/attendees' calendars, so a second
   // copy on the Timesheet calendar would just duplicate it. Meeting-logged
   // time surfaces in DALI as a role accent on the meeting block instead.
-  await prisma.timeEntry.upsert({
-    where: { scheduledMeetingId_occurrenceStart_userId: key },
-    create: {
+  await upsertTimeEntry(
+    { scheduledMeetingId_occurrenceStart_userId: key },
+    {
       ...key,
       source: "Meeting",
       projectId: meeting.projectId,
@@ -107,8 +104,8 @@ export async function handleToggleMeetingTimeEntry(
       startTime,
       endTime,
     },
-    update: { projectId: meeting.projectId, date: startTime, hours, startTime, endTime },
-  });
+    { projectId: meeting.projectId, date: startTime, hours, startTime, endTime },
+  );
   await logSeriesSiblings(meeting, occurrence, userId);
   return null;
 }
@@ -141,8 +138,8 @@ async function logSeriesSiblings(
     .filter((o) => o.originalStart.getTime() !== occurrence.originalStart.getTime())
     .slice(0, MAX_SERIES_AUTOLOG);
   if (siblings.length === 0) return;
-  await prisma.timeEntry.createMany({
-    data: siblings.map((o) => ({
+  await createTimeEntriesSkippingDuplicates(
+    siblings.map((o) => ({
       scheduledMeetingId: meeting.id,
       occurrenceStart: o.originalStart,
       userId,
@@ -153,8 +150,7 @@ async function logSeriesSiblings(
       startTime: o.start,
       endTime: o.end,
     })),
-    skipDuplicates: true,
-  });
+  );
 }
 
 export async function handleSetMeetingProject(
