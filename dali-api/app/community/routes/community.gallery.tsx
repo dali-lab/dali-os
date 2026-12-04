@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, redirect, useFetcher, useLoaderData, useRevalidator } from "react-router";
+import { Link, redirect, useFetcher, useLoaderData, useNavigate, useRevalidator } from "react-router";
 import { ArrowUp, Loader2 } from "lucide-react";
 import type { Route } from "./+types/community.gallery";
 import {
@@ -21,6 +21,7 @@ import {
   loadYearAgo,
 } from "~/community/lib/gallery-albums.server";
 import { GalleryMasonry } from "~/community/components/GalleryMasonry";
+import { useGonePosts } from "~/community/components/useGonePosts";
 import { AlbumCover } from "~/community/components/GalleryAlbumTile";
 import { GalleryAlbumHeader } from "~/community/components/GalleryAlbumHeader";
 import { GallerySlideshow } from "~/community/components/GallerySlideshow";
@@ -29,15 +30,14 @@ import { NewGalleryPostsDialog } from "~/community/components/NewGalleryPostsDia
 import {
   GALLERY_FEED,
   albumDateLabel,
-  galleryByline,
   galleryFeedHref,
   photoCount,
   type FeedView,
 } from "~/community/lib/gallery";
 import { NoSearchMatches, SearchCount } from "~/community/components/GallerySearchResults";
 import { EmptyState } from "~/components/ui/EmptyState";
+import { Button } from "~/components/ui/Button";
 import { isTextEmbedConfigured } from "~/lib/gallery-embed.server";
-import { useOsChrome } from "~/components/os-chrome";
 
 export const meta: Route.MetaFunction = () => [{ title: "Gallery · DALI OS" }];
 
@@ -51,7 +51,10 @@ export const handle = {
 export async function loader({ request }: Route.LoaderArgs) {
   const viewer = await requireGalleryViewer(request);
   const url = new URL(request.url);
-  const parsed = parseFeedQuery(url);
+  const { badTerm, ...parsed } = await parseFeedQuery(url);
+  if (badTerm) {
+    throw redirect(galleryFeedHref({ by: parsed.by, q: parsed.q, album: parsed.album }));
+  }
   const view: FeedView = url.searchParams.get("view") === "albums" ? "albums" : "feed";
   const firstPage = !parsed.cursor;
 
@@ -59,18 +62,19 @@ export async function loader({ request }: Route.LoaderArgs) {
     const grid = await loadAlbumsGrid(viewer, parsed.cursor);
     return {
       ...EMPTY_FEED,
-      query: parsed,
+      query: { ...parsed, term: parsed.term?.code ?? null },
       view,
       albums: grid.albums,
       albumsNextCursor: grid.nextCursor,
       userId: viewer.id,
+      core: viewer.core,
     };
   }
 
   const album = parsed.album ? await loadAlbumHeader(viewer, parsed.album) : null;
   if (parsed.album && !album) throw redirect(GALLERY_FEED);
-  const query = album ? { ...parsed, mine: false, by: null } : parsed;
-  const unfiltered = !query.mine && !query.by && !query.q && !album;
+  const query = album ? { ...parsed, by: null, term: null } : parsed;
+  const unfiltered = !query.by && !query.term && !query.q && !album;
 
   const [page, since, people, person, yearAgo] = await Promise.all([
     loadGalleryPage(viewer, query, { fold: unfiltered }),
@@ -81,11 +85,12 @@ export async function loader({ request }: Route.LoaderArgs) {
   ]);
   return {
     ...page,
-    query,
+    query: { ...query, term: query.term?.code ?? null },
     firstPostAt: since,
     people,
     person,
     userId: viewer.id,
+    core: viewer.core,
     view,
     album,
     yearAgo,
@@ -121,12 +126,13 @@ const tileKey = (t: FeedTile) => (t.kind === "album" ? `album:${t.albumId}` : t.
 export default function CommunityGallery() {
   const data = useLoaderData<typeof loader>();
   const { query, view, album } = data;
+  const navigate = useNavigate();
   const [composing, setComposing] = useState(false);
   const [playing, setPlaying] = useState(false);
 
   const firstCursor = view === "albums" ? data.albumsNextCursor : data.nextCursor;
   const [more, setMore] = useState<MoreState>({ tiles: [], albums: [], nextCursor: firstCursor });
-  const queryKey = `${view}|${query.album}|${query.mine}|${query.by}|${query.q}`;
+  const queryKey = `${view}|${query.album}|${query.by}|${query.term}|${query.q}`;
   useEffect(() => setMore({ tiles: [], albums: [], nextCursor: firstCursor }), [queryKey]);
 
   const pager = useFetcher<typeof loader>();
@@ -140,14 +146,18 @@ export default function CommunityGallery() {
     }));
   }, [pager.state, pager.data]);
 
+  const gone = useGonePosts(data.core);
+
   // A revalidation can pull a later page's first tiles up into page one.
   const firstKeys = new Set(data.tiles.map(tileKey));
-  const tiles = [...data.tiles, ...more.tiles.filter((t) => !firstKeys.has(tileKey(t)))];
+  const tiles = [...data.tiles, ...more.tiles.filter((t) => !firstKeys.has(tileKey(t)))].filter(
+    (t) => !gone.has(tileKey(t)),
+  );
   const photos = tiles.filter((t): t is GalleryTileData => t.kind === "post");
   const albums = [...(data.albums ?? []), ...more.albums.filter((a) => !data.albums?.some((x) => x.id === a.id))];
   const loading = pager.state !== "idle";
 
-  const pageHref = () => galleryFeedHref({ mine: query.mine, by: query.by, q: query.q, album: query.album, view });
+  const pageHref = () => galleryFeedHref({ by: query.by, term: query.term, q: query.q, album: query.album, view });
   const loadMore = () => {
     if (pager.state !== "idle" || !more.nextCursor) return;
     const href = pageHref();
@@ -166,9 +176,9 @@ export default function CommunityGallery() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [more.nextCursor, pager.state, queryKey]);
 
-  const filtered = query.mine || query.by !== null || query.q !== "" || album !== null;
+  const filtered = query.by !== null || query.term !== null || query.q !== "" || album !== null;
   const { person } = data;
-  const chrome = useOsChrome();
+  const you = person !== null && person.id === data.userId;
   const closeSlideshow = useCallback(() => setPlaying(false), []);
 
   return (
@@ -186,23 +196,14 @@ export default function CommunityGallery() {
       <section className="flex flex-col gap-6">
         <div className="flex flex-col gap-4">
           <GalleryNavRow
-            mine={query.mine}
             albums={view === "albums" || album !== null}
             postLabel={album ? "Add photos" : "Post"}
             person={person}
+            term={query.term}
+            userId={data.userId}
             results={{ q: query.q, people: data.people, posts: photos }}
             onPost={() => setComposing(true)}
           />
-          {person && (
-            <p className="flex items-baseline gap-2">
-              <span className={chrome.sectionTitle}>
-                {galleryByline(person.name, person.classYear)}
-              </span>
-              <span className="text-sm text-os-muted">
-                {person.postCount === 1 ? "1 post" : `${person.postCount} posts`}
-              </span>
-            </p>
-          )}
           {query.q && data.total !== null && tiles.length > 0 && <SearchCount total={data.total} />}
         </div>
 
@@ -218,16 +219,27 @@ export default function CommunityGallery() {
           <>
             {data.yearAgo && <YearAgoStrip yearAgo={data.yearAgo} />}
             {tiles.length === 0 ? (
-              person ? (
-                <EmptyState className="py-16">
-                  {query.q ? `No posts by ${person.name} match "${query.q}".` : `${person.name} hasn't posted yet.`}
-                </EmptyState>
+              query.q && person ? (
+                <EmptyState className="py-16">{`No posts by ${you ? "you" : person.name} match "${query.q}".`}</EmptyState>
+              ) : query.term && !query.q ? (
+                <NoPhotosInTerm
+                  term={query.term}
+                  person={person}
+                  you={you}
+                  onShowEveryTerm={() => navigate(galleryFeedHref({ by: query.by }))}
+                />
+              ) : person && !query.q ? (
+                you ? (
+                  <EmptyFeed mine q="" contentSearch={false} onPost={() => setComposing(true)} />
+                ) : (
+                  <EmptyState className="py-16">{`${person.name} hasn't posted yet.`}</EmptyState>
+                )
               ) : album ? (
                 <EmptyState className="py-16" actions={<GalleryPostButton onClick={() => setComposing(true)} label="Add photos" />}>
                   {query.q ? `No photos in this album match "${query.q}".` : "No photos in this album yet."}
                 </EmptyState>
               ) : (
-                <EmptyFeed mine={query.mine} q={query.q} contentSearch={data.contentSearch} onPost={() => setComposing(true)} />
+                <EmptyFeed mine={false} q={query.q} contentSearch={data.contentSearch} onPost={() => setComposing(true)} />
               )
             ) : (
               <GalleryMasonry posts={tiles} hideBylines={person !== null} hideAlbum={album !== null} />
@@ -326,6 +338,37 @@ function YearAgoStrip({ yearAgo }: { yearAgo: YearAgo }) {
         </Link>
       </div>
     </section>
+  );
+}
+
+function NoPhotosInTerm({
+  term,
+  person,
+  you,
+  onShowEveryTerm,
+}: {
+  term: string;
+  person: { name: string; postCount: number } | null;
+  you: boolean;
+  onShowEveryTerm: () => void;
+}) {
+  const firstName = person?.name.split(" ")[0] ?? "";
+  const elsewhere =
+    person && person.postCount > 0
+      ? `${you ? "You" : firstName} posted ${photoCount(person.postCount)} in other terms.`
+      : null;
+  return (
+    <EmptyState
+      className="py-16"
+      title={person ? `${you ? "You have" : `${person.name} has`} no photos from ${term}` : `No photos from ${term}`}
+      actions={
+        <Button variant="secondary" onClick={onShowEveryTerm}>
+          Show every term
+        </Button>
+      }
+    >
+      {elsewhere}
+    </EmptyState>
   );
 }
 
