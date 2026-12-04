@@ -1,0 +1,133 @@
+{
+  "top": [
+    "getting-started"
+  ],
+  "sections": [
+    {
+      "key": "projects",
+      "title": "Projects and tasks",
+      "pages": [
+        "projects",
+        "tasks",
+        "project-progress",
+        "project-files",
+        "infrastructure",
+        "working-with-partners",
+        "partner-portal"
+      ]
+    },
+    {
+      "key": "calendar",
+      "title": "Calendar and rooms",
+      "pages": [
+        "calendar",
+        "meetings",
+        "meeting-notes",
+        "rooms",
+        "booking-links",
+        "timesheets"
+      ]
+    },
+    {
+      "key": "drive",
+      "title": "Drive and documents",
+      "pages": [
+        "drive",
+        "documents",
+        "sharing",
+        "forms",
+        "form-prefill",
+        "slides",
+        "powerpoint-slides",
+        "presenting-slides",
+        "signing",
+        "paperwork",
+        "resources",
+        "ai-assistant-document-edits"
+      ]
+    },
+    {
+      "key": "people",
+      "title": "People and community",
+      "pages": [
+        "people",
+        "groups",
+        "mentorship",
+        "attendance",
+        "community",
+        "community-map",
+        "alumni",
+        "alumni-game",
+        "alumni-onboarding",
+        "opportunities",
+        "refer-a-partner"
+      ]
+    },
+    {
+      "key": "education",
+      "title": "Education",
+      "pages": [
+        "education",
+        "ce-credits",
+        "journeys",
+        "teaching",
+        "education-taskboard"
+      ]
+    },
+    {
+      "key": "settings",
+      "title": "Settings and apps",
+      "pages": [
+        "profile-and-settings",
+        "notifications",
+        "search",
+        "shortcuts",
+        "desktop-app",
+        "mobile-app",
+        "ai-assistants",
+        "ask-dali",
+        "api-keys-and-webhooks",
+        "page-guides",
+        "expenses"
+      ]
+    }
+  ],
+  "core": [
+    {
+      "key": "hiring",
+      "title": "Hiring and staffing",
+      "pages": [
+        "hiring",
+        "running-hiring",
+        "domain-leads",
+        "staffing",
+        "running-staffing"
+      ]
+    },
+    {
+      "key": "partners",
+      "title": "Partners",
+      "pages": [
+        "partners",
+        "partner-directory",
+        "partner-planning"
+      ]
+    },
+    {
+      "key": "core-tools",
+      "title": "Core and admin",
+      "pages": [
+        "core-tools",
+        "core-taskboard",
+        "admin",
+        "agreements",
+        "banners",
+        "ce-compliance",
+        "term-forms",
+        "alumni-outreach",
+        "infrastructure-console",
+        "infrastructure-setup"
+      ]
+    }
+  ]
+}

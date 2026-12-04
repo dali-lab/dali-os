@@ -2,6 +2,10 @@
 
 Each file in `articles/` is one help article, served at `/help/articles/<file name>` and read by Ask DALI through the `read_help` MCP tool. The file name is the slug: lowercase words joined by hyphens.
 
+## Navigation
+
+The help sidebar comes from `nav.json`. Add a new article's slug under one area (Core areas go under `core`); a test fails when an article is missing from the nav, listed twice, or listed without a file. The "Open" button at the end of an article uses the first of its `paths` that has no `:param`.
+
 ## Header
 
 ```

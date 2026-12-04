@@ -2,7 +2,22 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { cn } from "~/lib/cn";
-import type { NavSection } from "~/docs/model";
+import type { NavLink, NavSection } from "~/docs/model";
+
+function PageLink({ page }: { page: NavLink }) {
+  return (
+    <Link
+      to={page.href}
+      aria-current={page.active ? "page" : undefined}
+      className={cn(
+        "rounded-lg px-2.5 py-1.5 text-sm",
+        page.active ? "bg-os-hover-strong font-medium text-foreground" : "text-os-grey hover:bg-os-hover hover:text-os-fg",
+      )}
+    >
+      {page.title}
+    </Link>
+  );
+}
 
 function Section({ section }: { section: NavSection }) {
   const [open, setOpen] = useState(section.open);
@@ -22,23 +37,13 @@ function Section({ section }: { section: NavSection }) {
         <div className="flex flex-col gap-3.5 pb-1.5 pl-4 pt-1">
           {section.groups.map((group) => (
             <div key={group.title} className="flex flex-col gap-px">
-              <div className="px-2.5 pb-1.5 text-[11px] font-bold uppercase tracking-[0.08em] text-os-muted">
-                {group.title}
-              </div>
+              {group.title ? (
+                <div className="px-2.5 pb-1.5 text-[11px] font-bold uppercase tracking-[0.08em] text-os-muted">
+                  {group.title}
+                </div>
+              ) : null}
               {group.pages.map((page) => (
-                <Link
-                  key={page.slug}
-                  to={page.href}
-                  aria-current={page.active ? "page" : undefined}
-                  className={cn(
-                    "rounded-lg px-2.5 py-1.5 text-sm",
-                    page.active
-                      ? "bg-os-hover-strong font-medium text-foreground"
-                      : "text-os-grey hover:bg-os-hover hover:text-os-fg",
-                  )}
-                >
-                  {page.title}
-                </Link>
+                <PageLink key={page.slug} page={page} />
               ))}
             </div>
           ))}
@@ -48,12 +53,34 @@ function Section({ section }: { section: NavSection }) {
   );
 }
 
-export function DocsNav({ sections }: { sections: NavSection[] }) {
+export type DocsNavExtras = {
+  label?: string;
+  links?: NavLink[];
+  after?: { heading: string; sections: NavSection[] };
+};
+
+export function DocsNav({ sections, label = "Developer docs", links = [], after }: { sections: NavSection[] } & DocsNavExtras) {
   return (
-    <nav aria-label="Developer docs" className="flex w-58 shrink-0 flex-col gap-1.5 self-start pr-2">
+    <nav aria-label={label} className="flex w-58 shrink-0 flex-col gap-1.5 self-start pr-2">
+      {links.length > 0 ? (
+        <div className="flex flex-col gap-px">
+          {links.map((link) => (
+            <PageLink key={link.slug} page={link} />
+          ))}
+        </div>
+      ) : null}
       {sections.map((section) => (
         <Section key={section.key} section={section} />
       ))}
+      {after && after.sections.length > 0 ? (
+        <>
+          <hr className="mx-2.5 my-2 border-os-container" />
+          <div className="px-2.5 text-[11px] font-bold uppercase tracking-[0.08em] text-os-muted">{after.heading}</div>
+          {after.sections.map((section) => (
+            <Section key={section.key} section={section} />
+          ))}
+        </>
+      ) : null}
     </nav>
   );
 }
