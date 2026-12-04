@@ -336,7 +336,7 @@ export function MeetingNoteFields({
 
   const placeRow = place ? (
     <div className="space-y-3">
-      <div className="flex items-start gap-2 rounded-md border border-border bg-background px-3 py-2">
+      <div className="flex items-center gap-2 rounded-md border border-border bg-background px-3 py-2">
         <div className="min-w-0 flex-1 text-sm">
           <p className="truncate text-foreground">{placeLine(place)}</p>
           {state.reason && <p className="truncate text-xs text-muted-foreground">{state.reason}</p>}
