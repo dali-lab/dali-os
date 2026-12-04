@@ -97,15 +97,19 @@ async function emitCancelled(
   actor: ActorInput,
   scope: "all" | "this" | "following" = "all",
 ) {
-  const events = rows.map(
-    (row): AnyEmitArgs => ({
-      type: "room_booking.cancelled",
-      entityId: row.id,
-      actor,
-      data: { roomId: row.roomId, scope },
-    }),
-  );
-  for (let i = 0; i < events.length; i += MAX_EMIT_MANY) await emitMany(db, events.slice(i, i + MAX_EMIT_MANY));
+  for (let i = 0; i < rows.length; i += MAX_EMIT_MANY) {
+    await emitMany(
+      db,
+      rows.slice(i, i + MAX_EMIT_MANY).map(
+        (row): AnyEmitArgs => ({
+          type: "room_booking.cancelled",
+          entityId: row.id,
+          actor,
+          data: { roomId: row.roomId, scope },
+        }),
+      ),
+    );
+  }
 }
 
 function emitUpdated(
