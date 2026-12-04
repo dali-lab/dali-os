@@ -1,6 +1,5 @@
 import type { Prisma } from "~/generated/prisma/client";
-
-const MAX_WORDS = 4;
+import { MAX_WORDS } from "~/lib/search-words";
 
 type UserTextField =
   | "firstName"
