@@ -1,6 +1,10 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), isNonMember: vi.fn(async () => false) }));
 vi.mock("~/lib/roles");
 vi.mock("~/lib/feature-flags.server");
@@ -50,6 +54,7 @@ beforeEach(() => {
   (getUserRoles as any).mockResolvedValue({ isCore: true });
   (isFeatureEnabled as any).mockResolvedValue(true);
   db.partnerApplication.findUnique.mockResolvedValue({
+    stage: "New",
     applicantContactId: "c1",
     applicantContact: applicant,
     title: "Gallery Kiosk",

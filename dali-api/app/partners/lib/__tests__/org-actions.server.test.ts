@@ -418,6 +418,7 @@ describe("note and invoices", () => {
     expect(await run("invoice-save", { amount: "12.34", reference: " INV-1 " })).toEqual({ ok: true });
     expect(upsertInvoice).toHaveBeenCalledWith(
       expect.objectContaining({ orgId: "org1", amountCents: 1234, reference: "INV-1", issuedAt: null }),
+      { actorUserId: "u1", request: expect.any(Request) },
     );
   });
 
@@ -439,6 +440,7 @@ describe("note and invoices", () => {
       invoiceId: "i1",
       status: "Paid",
       actorUserId: "u1",
+      request: expect.any(Request),
     });
   });
 });

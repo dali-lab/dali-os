@@ -789,6 +789,7 @@ export async function action({ request, params }: Route.ActionArgs) {
       const result = await handleSowIntent(form, {
         applicationId: params.id,
         actorUserId: auth.user.sub,
+        request,
       });
       if ("error" in result) return { error: result.error };
     }

@@ -593,7 +593,7 @@ const orgMerge: OrgActionHandler = async ({ form, org, userId, request }) => {
   return redirect(`/core/partners/orgs/${survivorId}${embed ? "?embed=1" : ""}`);
 };
 
-const invoiceSave: OrgActionHandler = async ({ form, org }) => {
+const invoiceSave: OrgActionHandler = async ({ form, org, actor }) => {
   const amountRaw = (form.get("amount") as string | null)?.trim() ?? "";
   const amountCents = amountRaw ? Math.round(Number(amountRaw) * 100) : NaN;
   if (!amountRaw || isNaN(amountCents) || amountCents < 0) {
@@ -608,11 +608,11 @@ const invoiceSave: OrgActionHandler = async ({ form, org }) => {
     note: (form.get("note") as string | null)?.trim() || null,
     issuedAt: issuedAtRaw ? new Date(issuedAtRaw) : null,
     dueAt: dueAtRaw ? new Date(dueAtRaw) : null,
-  });
+  }, actor);
   return { ok: true };
 };
 
-const invoiceStatus: OrgActionHandler = async ({ form, userId }) => {
+const invoiceStatus: OrgActionHandler = async ({ form, userId, request }) => {
   const invoiceId = (form.get("invoiceId") as string | null) ?? "";
   const status = form.get("status");
   const validStatuses = ["Draft", "Issued", "Paid", "Void"];
@@ -623,6 +623,7 @@ const invoiceStatus: OrgActionHandler = async ({ form, userId }) => {
     invoiceId,
     status: status as "Draft" | "Issued" | "Paid" | "Void",
     actorUserId: userId,
+    request,
   });
   if ("error" in result) return { error: result.error };
   return { ok: true };
