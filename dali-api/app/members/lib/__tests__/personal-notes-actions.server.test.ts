@@ -273,7 +273,7 @@ describe("addNoteShare", () => {
 describe("share list / removal", () => {
   it("removes a share by id for the owner", async () => {
     await removeNoteShare("n1", OWNER, "s1");
-    expect(removePageShare).toHaveBeenCalledWith("n1", "s1");
+    expect(removePageShare).toHaveBeenCalledWith("n1", "s1", OWNER);
   });
 
   it("lists shares for the owner", async () => {

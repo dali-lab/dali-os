@@ -241,6 +241,8 @@ export const AUDIT_ACTIONS = [
   "note.lab-listing.review",
   "note.delete",
   "lab-document.access",
+  "page.share",
+  "page.unshare",
   "page.general-access",
   "page.folder-scope",
   "page.move-workspace",

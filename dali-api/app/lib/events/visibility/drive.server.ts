@@ -1,3 +1,33 @@
+import { prisma } from "~/lib/db.server";
+import { canViewFile } from "~/lib/fileAccess.server";
+import { getPageAccess } from "~/lib/pageAccess.server";
 import type { VisibilityRule } from "../types";
 
-export const DRIVE_VISIBILITY = {} as const satisfies Record<string, VisibilityRule>;
+export const DRIVE_VISIBILITY = {
+  "drive-page": async (event, viewer, request) => {
+    const page = await prisma.page.findUnique({
+      where: { id: event.entityId },
+      select: { workspaceType: true, workspaceId: true },
+    });
+    if (!page) return false;
+    if (page.workspaceType === "Member") return page.workspaceId === viewer.userId;
+    return (await getPageAccess(viewer.userId, event.entityId, request, { includeArchived: true })).canView;
+  },
+  "drive-file": async (event, viewer, request) => {
+    const file = await prisma.projectFile.findUnique({
+      where: { id: event.entityId },
+      select: {
+        id: true,
+        projectId: true,
+        workspaceType: true,
+        workspaceId: true,
+        folderPageId: true,
+        linkAccess: true,
+        linkPermission: true,
+      },
+    });
+    if (!file) return false;
+    if (file.workspaceType === "Member") return file.workspaceId === viewer.userId;
+    return canViewFile(viewer.userId, file, request);
+  },
+} as const satisfies Record<string, VisibilityRule>;

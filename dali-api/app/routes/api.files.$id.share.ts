@@ -66,10 +66,16 @@ export async function action({ request, params }: Route.ActionArgs) {
       }
       case "general-access": {
         await requireFileShareManager(fileId, me, request);
-        const result = await setFileGeneralAccess(fileId, me, {
-          linkAccess: parseLinkAccess(str("linkAccess")),
-          linkPermission: parsePermission(str("linkPermission")),
-        });
+        const result = await setFileGeneralAccess(
+          fileId,
+          me,
+          {
+            linkAccess: parseLinkAccess(str("linkAccess")),
+            linkPermission: parsePermission(str("linkPermission")),
+          },
+          undefined,
+          request,
+        );
         return json({ ok: true, ...result });
       }
       default:

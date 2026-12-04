@@ -185,7 +185,7 @@ export async function removeNoteShare(
   shareId: string,
 ): Promise<void> {
   await requireNoteOwner(pageId, ownerId);
-  await removePageShare(pageId, shareId);
+  await removePageShare(pageId, shareId, ownerId);
 }
 
 /** Who a note is currently shared with, resolved to display names. */
