@@ -4,6 +4,7 @@ import type { QuizQuestion } from "~/journeys/lib/types";
 import { isOpenResponse } from "~/journeys/lib/quiz";
 import { cn } from "~/lib/cn";
 import { Radio } from "~/components/ui/Radio";
+import { TextArea } from "~/components/ui/TextArea";
 
 export function QuizQuestionCard({
   question,
@@ -69,18 +70,15 @@ export function QuizQuestionCard({
           </div>
         ) : (
           <div className="os-form">
-            <textarea
+            <TextArea
               aria-labelledby={promptId}
               rows={3}
               value={answer}
               disabled={locked}
               placeholder={open ? "Write your response" : "Type your answer"}
               onChange={(e) => onChange(e.target.value)}
-              className={cn(
-                "w-full resize-y leading-6",
-                locked && graded && "border-os-green",
-                locked && !graded && "border-destructive",
-              )}
+              invalid={locked && !graded}
+              className="leading-6"
             />
           </div>
         )}

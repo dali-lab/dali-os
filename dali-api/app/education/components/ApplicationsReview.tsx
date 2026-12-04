@@ -6,6 +6,7 @@ import { useConfirmSubmit } from "~/components/ui/dialog";
 import { ApplicationAnswers } from "./ApplicationAnswers";
 import type { Question } from "~/types";
 import { InfoTip, Tooltip } from "~/components/ui/floating";
+import { TextArea } from "~/components/ui/TextArea";
 
 // Reviewing applications is a read-then-decide loop, so the list and the thing
 // you're deciding on sit side by side: pick a name on the left, their answers
@@ -348,7 +349,7 @@ function NotesFields({ application: a }: { application: ReviewApplication }) {
             Feedback to student, shared with their certificate
             <InfoTip content="This note is visible to the student. It's included with their completion certificate and shown on their course page." />
           </span>
-          <textarea
+          <TextArea
             rows={4}
             value={feedback}
             onChange={(e) => {
@@ -356,7 +357,7 @@ function NotesFields({ application: a }: { application: ReviewApplication }) {
               setFeedback(e.target.value);
             }}
             placeholder="Overall performance feedback the student will see…"
-            className="mt-2 w-full"
+            className="mt-2"
           />
         </label>
         <label className="block">
@@ -364,7 +365,7 @@ function NotesFields({ application: a }: { application: ReviewApplication }) {
             Internal note, hiring only, never shown to the student
             <InfoTip content="Visible only to instructors and Core members. Used as a hiring signal when this student applies to DALI. The student never sees it." />
           </span>
-          <textarea
+          <TextArea
             rows={4}
             value={internalNote}
             onChange={(e) => {
@@ -372,7 +373,7 @@ function NotesFields({ application: a }: { application: ReviewApplication }) {
               setInternalNote(e.target.value);
             }}
             placeholder="Engagement/competency signal for future hiring…"
-            className="mt-2 w-full !border-os-amber/40 !bg-os-amber/10"
+            className="mt-2"
           />
         </label>
       </div>

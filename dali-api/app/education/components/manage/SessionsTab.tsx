@@ -14,6 +14,8 @@ import { DateField } from "~/components/ui/DateField";
 import { formatSessionWhen } from "~/lib/display";
 
 import type { ManageOfferingLoaderData } from "~/education/routes/education.manage.$offeringId";
+import { TextInput } from "~/components/ui/TextInput";
+import { TextArea } from "~/components/ui/TextArea";
 
 export function SessionsTab({ data }: { data: ManageOfferingLoaderData }) {
   const { offering, materials, offeringFiles, assignments, attendanceMatrix } = data;
@@ -156,12 +158,10 @@ export function SessionsTab({ data }: { data: ManageOfferingLoaderData }) {
                     <input type="hidden" name="sessionId" value={s.id} />
                     <label className={FIELD_COL}>
                       <span className="os-field-label">Topic</span>
-                      <input
-                        type="text"
+                      <TextInput
                         name="title"
                         placeholder="e.g. Intro to Figma"
                         defaultValue={s.title ?? ""}
-                        className="w-full"
                       />
                     </label>
                     <div className="grid gap-4 sm:grid-cols-2">
@@ -188,31 +188,27 @@ export function SessionsTab({ data }: { data: ManageOfferingLoaderData }) {
                       </label>
                       <label className={FIELD_COL}>
                         <span className="os-field-label">Location</span>
-                        <input
-                          type="text"
+                        <TextInput
                           name="location"
                           defaultValue={s.location ?? ""}
-                          className="w-full"
                         />
                       </label>
                       <label className={FIELD_COL}>
                         <span className="os-field-label">Recording URL</span>
-                        <input
+                        <TextInput
                           type="url"
                           name="recordingUrl"
                           defaultValue={s.recordingUrl ?? ""}
-                          className="w-full"
                         />
                       </label>
                     </div>
                     <label className={FIELD_COL}>
                       <span className="os-field-label">Notes for students</span>
-                      <textarea
+                      <TextArea
                         name="notes"
                         rows={2}
                         defaultValue={s.notes ?? ""}
                         placeholder="Prep work, what to bring, links. Students see this on the course page."
-                        className="w-full"
                       />
                     </label>
                     <div className="flex justify-end">
@@ -291,7 +287,7 @@ export function SessionsTab({ data }: { data: ManageOfferingLoaderData }) {
           >
             <label className={FIELD_COL}>
               <span className="os-field-label">Topic</span>
-              <input type="text" name="title" placeholder="e.g. Intro to Figma" />
+              <TextInput name="title" placeholder="e.g. Intro to Figma" />
             </label>
             <div className="grid gap-3 sm:grid-cols-2">
               <label className={FIELD_COL}>
@@ -316,11 +312,11 @@ export function SessionsTab({ data }: { data: ManageOfferingLoaderData }) {
             </div>
             <label className={FIELD_COL}>
               <span className="os-field-label">Location</span>
-              <input type="text" name="location" placeholder="Sudikoff 007" />
+              <TextInput name="location" placeholder="Sudikoff 007" />
             </label>
             <label className={FIELD_COL}>
               <span className="os-field-label">Notes for students</span>
-              <textarea
+              <TextArea
                 name="notes"
                 rows={2}
                 placeholder="Prep work, what to bring, links. Students see this on the course page."
@@ -377,12 +373,12 @@ export function SessionsTab({ data }: { data: ManageOfferingLoaderData }) {
               </label>
               <label className={FIELD_COL}>
                 <span className="os-field-label">Weeks</span>
-                <input type="number" name="weeks" min={1} max={26} defaultValue={6} />
+                <TextInput type="number" name="weeks" min={1} max={26} defaultValue={6} />
               </label>
             </div>
             <label className={FIELD_COL}>
               <span className="os-field-label">Location</span>
-              <input type="text" name="location" placeholder="Sudikoff 007" />
+              <TextInput name="location" placeholder="Sudikoff 007" />
             </label>
           </AddFormModal>
         </div>

@@ -9,6 +9,8 @@ import { defaultSpan, pickWeek, spanLabel, type WeekPick } from "~/education/lib
 import { addDays, weekStart } from "~/education/lib/taskboard/weeks";
 import { PanelTabs } from "./PanelTabs";
 import type { Dialog, Submit, TaskboardData } from "./types";
+import { TextInput } from "~/components/ui/TextInput";
+import { TextArea } from "~/components/ui/TextArea";
 
 export function MilestoneDialog({
   data,
@@ -164,15 +166,15 @@ export function MilestoneDialog({
               ×
             </button>
           </div>
-          <input
-            type="text"
+          <TextInput
+            variant="bare"
             aria-label="Name"
             placeholder="Milestone"
             value={name}
             maxLength={120}
             autoFocus
             onChange={(e) => setName(e.target.value)}
-            className="w-full !border-0 !bg-transparent !px-0 !shadow-none text-[26px] font-medium leading-8 outline-none placeholder:text-os-muted"
+            className="text-[26px] font-medium leading-8"
           />
           <div className="flex items-center gap-3">
             <span className="rounded-full border border-os-accent px-3 py-1 text-sm font-semibold text-os-fg">
@@ -180,13 +182,12 @@ export function MilestoneDialog({
             </span>
             <span className="text-sm text-os-grey">{spanLabel(pick.start, pick.end)}</span>
           </div>
-          <textarea
+          <TextArea
             aria-label="Description"
             placeholder="Add description"
             rows={4}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            className="w-full"
           />
           {returnToTask && (
             <p className="rounded-os-item bg-(--tb-milestone-tint) px-4 py-3 text-sm text-os-fg">

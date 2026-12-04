@@ -13,6 +13,8 @@ import { DueDatePicker } from "./DueDatePicker";
 import { MilestonePicker } from "./MilestonePicker";
 import { PanelTabs } from "./PanelTabs";
 import type { Dialog, Submit, TaskDraft, TaskboardData } from "./types";
+import { TextInput } from "~/components/ui/TextInput";
+import { TextArea } from "~/components/ui/TextArea";
 
 const STATUS_CHIPS: { value: TaskStatus; label: string; dot: string }[] = [
   { value: "Backlog", label: "Backlog", dot: "bg-os-container-hi" },
@@ -132,25 +134,26 @@ export function TaskDialog({
           save();
         }}
       >
-        <input
-          type="text"
-          aria-label="Title"
-          placeholder="Task"
-          value={draft.title}
-          maxLength={200}
-          autoFocus
-          onChange={(e) => patch({ title: e.target.value })}
-          className="mb-5 w-full !rounded-none !border-0 !border-b !border-os-container !bg-transparent !px-0 pb-3 !shadow-none text-[26px] font-medium leading-8 outline-none placeholder:text-os-muted"
-        />
+        <div className="mb-5 border-b border-os-container pb-3">
+          <TextInput
+            variant="bare"
+            aria-label="Title"
+            placeholder="Task"
+            value={draft.title}
+            maxLength={200}
+            autoFocus
+            onChange={(e) => patch({ title: e.target.value })}
+            className="text-[26px] font-medium leading-8"
+          />
+        </div>
         <div className="flex flex-col gap-4">
           <Row icon={<AlignLeft className="h-5 w-5" aria-hidden />} label="Description">
-            <textarea
+            <TextArea
               aria-label="Description"
               placeholder="Add description"
               rows={3}
               value={draft.description}
               onChange={(e) => patch({ description: e.target.value })}
-              className="w-full"
             />
           </Row>
           <Row icon={<Milestone className="h-5 w-5" aria-hidden />} label="Milestone">
