@@ -82,6 +82,7 @@ export function FinancePanel({
           <RailField label="Fee (USD)">
             <TextInput
               size="sm"
+              variant="quiet"
               type="number"
               min="0"
               step="0.01"
@@ -93,6 +94,7 @@ export function FinancePanel({
           <RailField label="Legal entity">
             <TextInput
               size="sm"
+              variant="quiet"
               type="text"
               value={entityName}
               onChange={(e) => setEntityName(e.target.value)}
@@ -102,6 +104,7 @@ export function FinancePanel({
           <RailField label="Entity address">
             <TextInput
               size="sm"
+              variant="quiet"
               type="text"
               value={entityAddress}
               onChange={(e) => setEntityAddress(e.target.value)}
@@ -111,6 +114,7 @@ export function FinancePanel({
           <RailField label="Payment schedule">
             <TextInput
               size="sm"
+              variant="quiet"
               type="text"
               value={schedule}
               onChange={(e) => setSchedule(e.target.value)}

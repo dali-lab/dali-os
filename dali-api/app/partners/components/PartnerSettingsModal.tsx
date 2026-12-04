@@ -192,7 +192,7 @@ function FollowUpSection({ data, onSaved }: { data: SettingsData; onSaved: () =>
             min={1}
             defaultValue={data.settings.staleDays}
             aria-label="Days without activity"
-            className="w-24!"
+            className="w-24"
           />
           days without activity
         </span>

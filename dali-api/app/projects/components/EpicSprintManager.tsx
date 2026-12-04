@@ -22,6 +22,7 @@ import { Modal } from "~/components/Modal";
 import { sprintBandsForSpan } from "../lib/timeline-days";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { DateField } from "~/components/ui/DateField";
+import { InlineEdit } from "~/components/ui/InlineEdit";
 import { TextArea } from "~/components/ui/TextArea";
 import { TextInput } from "~/components/ui/TextInput";
 import { useDialog } from "~/components/ui/dialog";
@@ -844,24 +845,10 @@ export function EpicDetail({
     });
   }, [epic.stories.length]);
   const [editStoryId, setEditStoryId] = useState<string | null>(null);
-  // The epic name is edited in place in the header (there's no title field in
-  // the details form below). Committed on blur/Enter.
-  const [draftTitle, setDraftTitle] = useState(epic.title);
-  useEffect(() => setDraftTitle(epic.title), [epic.id, epic.title]);
-
   function saveEpic(values: Record<string, unknown>) {
     run(() => api(`/api/epics/${epic.id}`, "POST", values));
   }
 
-  async function saveTitle() {
-    const next = draftTitle.trim();
-    if (!next) {
-      setDraftTitle(epic.title);
-      return;
-    }
-    if (next === epic.title) return;
-    run(() => api(`/api/epics/${epic.id}`, "POST", { title: next }));
-  }
   // The epic's collab room name. Already populated for epics that have been
   // opened in edit mode before; null otherwise (auto-provisioned on open if
   // the user has edit perms, via POST /api/epics/:id/description-doc).
@@ -952,21 +939,12 @@ export function EpicDetail({
             {/* The level is named with a badge, not marked with a dot. */}
             <span className="os-type-badge os-type-badge--epic flex-shrink-0">Epic</span>
             {canManage ? (
-              <TextInput
-                variant="bare"
+              <InlineEdit
+                variant="quiet"
                 id="epic-detail-title"
-                value={draftTitle}
-                onChange={(e) => setDraftTitle(e.target.value)}
-                onBlur={() => void saveTitle()}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    e.currentTarget.blur();
-                  } else if (e.key === "Escape") {
-                    setDraftTitle(epic.title);
-                  }
-                }}
-                aria-label="Epic name"
+                ariaLabel="Epic name"
+                value={epic.title}
+                onSave={(next) => run(() => api(`/api/epics/${epic.id}`, "POST", { title: next }))}
                 className="font-heading text-lg font-bold"
               />
             ) : (

@@ -282,11 +282,13 @@ function ChipList({
       {rows.map((row, i) => (
         <span key={row.key} className={`inline-flex items-center gap-0.5 ${className}`}>
           <TextInput
-            variant="bare"
+            variant="quiet"
+            size="sm"
             name={name}
             defaultValue={row.value}
             placeholder={placeholder}
             disabled={!canEdit}
+            className="rounded px-1 py-0 text-[length:inherit] text-inherit"
             style={{ width: `${Math.max(row.value.length || placeholder.length, 4) + 1}ch` }}
             onChange={(e) => {
               e.currentTarget.style.width = `${Math.max(e.currentTarget.value.length, 4) + 1}ch`;
@@ -423,35 +425,38 @@ export default function ProjectPublicView() {
 
             <div className="p-5 flex flex-col gap-3">
               <TextInput
-                variant="bare"
+                variant="quiet"
+                size="sm"
                 name="displayName"
                 defaultValue={s?.displayName ?? ""}
                 placeholder={project.name}
                 disabled={!canEdit}
                 aria-label="Public project name"
-                className="text-xl font-semibold"
+                className="px-1 py-0.5 text-xl font-semibold"
               />
               <TextInput
-                variant="bare"
+                variant="quiet"
+                size="sm"
                 name="tagline"
                 defaultValue={s?.tagline ?? ""}
                 placeholder="One line on what this project does"
                 disabled={!canEdit}
                 aria-label="Statement"
-                className="text-muted-foreground"
+                className="px-1 py-0.5 text-sm text-muted-foreground"
               />
 
               <div className="flex items-center gap-2 text-sm text-muted-foreground">
                 <Calendar className="w-4 h-4 shrink-0" />
                 <TextInput
-                  variant="bare"
+                  variant="quiet"
+                  size="sm"
                   name="year"
                   type="number"
                   defaultValue={s?.year ?? ""}
                   placeholder="2026"
                   disabled={!canEdit}
                   aria-label="Year"
-                  className="w-20"
+                  className="w-20 px-1 py-0.5 text-sm text-muted-foreground"
                 />
               </div>
 
@@ -520,12 +525,13 @@ export default function ProjectPublicView() {
                       <span className="text-muted-foreground/60"> (optional)</span>
                     </span>
                     <TextInput
-                      variant="bare"
+                      variant="quiet"
+                      size="sm"
                       name={field}
                       defaultValue={value ?? ""}
                       placeholder="https://…"
                       disabled={!canEdit}
-                      className="flex-1 text-xs"
+                      className="flex-1 px-1 py-0.5 text-xs"
                     />
                   </label>
                 ))}

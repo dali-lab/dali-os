@@ -803,16 +803,9 @@ function FilterCombobox({
       }}
     >
       <FilterField label={label}>
-        <div
-          className={cn(
-            "relative rounded-full border py-1.5 pl-3 pr-8 text-xs transition-colors",
-            !open && active
-              ? "border-os-accent bg-os-accent/15 text-os-accent"
-              : "border-os-container bg-os-well text-foreground focus-within:border-os-accent",
-          )}
-        >
+        <div className="relative">
           <TextInput
-            variant="bare"
+            size="sm"
             role="combobox"
             aria-expanded={open}
             aria-controls={id}
@@ -850,6 +843,10 @@ function FilterCombobox({
               setQuery(e.target.value);
               setOpen(true);
             }}
+            className={cn(
+              "rounded-full py-1.5 pl-3 pr-8 text-xs",
+              !open && active && "border-os-accent bg-os-accent/15 text-os-accent",
+            )}
           />
           {/* Without an end affordance the field reads as a text input someone
               pre-filled with "All epics" — nothing said it opens a list. A set

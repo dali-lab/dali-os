@@ -54,6 +54,7 @@ export function TitleField({
 }) {
   return (
     <InlineEdit
+      variant="quiet"
       ariaLabel={ariaLabel}
       value={value}
       disabled={disabled}

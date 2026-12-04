@@ -199,7 +199,6 @@ export function ProjectHeader({
         <ProjectIcon iconEmoji={project.iconEmoji} size="inherit" />
       )}
       {canEdit && editingName ? (
-        <span className={cn("inline-flex max-w-full", nameColor)}>
         <TextInput
           variant="bare"
           name="name"
@@ -222,11 +221,11 @@ export function ProjectHeader({
           style={{ width: `${Math.max(nameDraft.length, 8) + 1}ch` }}
           className={cn(
             nameFont,
+            nameColor,
             "max-w-full",
             band ? "border-b border-os-band-line focus:border-os-on-band" : "border-b border-os-container-hi focus:border-os-accent",
           )}
         />
-        </span>
       ) : (
         // Click-to-rename keeps the <h1> as the title element; when you can
         // edit it also acts as a button that turns into the field above.
