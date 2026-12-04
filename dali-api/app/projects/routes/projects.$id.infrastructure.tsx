@@ -3,6 +3,7 @@ import type { Route } from "./+types/projects.$id.infrastructure";
 import { requireAuth, redirectNonMemberToPortal } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { loadInfraPage } from "~/lib/infra/infra-page.server";
+import { loadPageSetup } from "~/lib/infra/setup/page.server";
 import { InfraPage } from "~/components/infra/InfraPage";
 
 export const meta: Route.MetaFunction = ({ data }) => [
@@ -29,10 +30,11 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
   const page = await loadInfraPage(params.id, auth.user.sub, request);
   if (!page) throw new Response("Not found", { status: 404 });
-  return { page };
+  const setup = await loadPageSetup(params.id, auth.user.sub, request);
+  return { page, setup };
 }
 
 export default function ProjectInfrastructure() {
-  const { page } = useLoaderData<typeof loader>();
-  return <InfraPage data={page} />;
+  const { page, setup } = useLoaderData<typeof loader>();
+  return <InfraPage data={page} setup={setup} />;
 }

@@ -79,10 +79,13 @@ export function pageData(f: ProjectFleet, opts: { core: boolean; viewer?: string
 let root: Root | null = null;
 let container: HTMLDivElement | null = null;
 
-export async function mountInRouter(element: ReactElement, routes: { path: string; action?: (a: { request: Request }) => unknown }[] = []) {
+export async function mountInRouter(
+  element: ReactElement,
+  routes: { path: string; action?: (a: { request: Request }) => unknown; loader?: (a: { request: Request }) => unknown }[] = [],
+) {
   const Stub = createRoutesStub([
     { path: "/", loader: () => null, Component: () => element },
-    ...routes.map((r) => ({ path: r.path, action: r.action as never })),
+    ...routes.map((r) => ({ path: r.path, action: r.action as never, loader: r.loader as never })),
   ]);
   container = document.createElement("div");
   document.body.appendChild(container);

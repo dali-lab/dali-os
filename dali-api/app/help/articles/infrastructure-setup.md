@@ -3,7 +3,7 @@ title: Setting up a project's infrastructure
 summary: Create a project's database, Fly app, GitHub repo and team access in one run, and retry, cancel or remove what it made.
 audience: [core, admin]
 flag: infra-setup
-paths: [/projects/:id]
+paths: [/projects/:id, /projects/:id/infrastructure]
 keywords: [infrastructure, setup, neon, fly, github, database, deploy, repo, template]
 ---
 
@@ -11,7 +11,7 @@ Setup creates a project's database on Neon, its app on Fly, its code on GitHub, 
 
 ## Start a setup
 
-On a project with nothing set up, click **Set up infrastructure**. Each part has its own checkbox, so you can set up only some of them:
+Open the project's **Infrastructure** page. On a project with nothing set up, click **Set up infrastructure**, or **Link existing** to pick a Fly org and Neon databases the project already has. A project that only has a database shows **Set up a Fly app** at the top of the page, which sets up just the app. Each part has its own checkbox, so you can set up only some of them:
 
 - **Database on Neon**: a database in the lab's Neon organization, with an optional staging branch that sleeps when idle. New databases get a limit of 1,000 compute hours and 100 GB of data transfer a month, and 10 GB of storage per branch, so a runaway database can't use unlimited resources.
 - **App on Fly**: pick one of the Fly orgs DALI OS already has a token for, or choose **New org for this project**. For a new org, create it in Fly with **New org in Fly**, create an org token on the org's Tokens page, and paste the token. The dialog checks the token and the app name before **Set up** turns on. The app starts as shared 1x with 1 GB in Virginia and sleeps when idle. **Change** offers a few other sizes.
