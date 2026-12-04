@@ -1,5 +1,6 @@
 import { prisma } from "~/lib/db.server";
 import { withEvents } from "~/lib/events/emit.server";
+import { upsertPartnerContactByEmail } from "~/partners/lib/partner-contact-records.server";
 import { insertPartnerApplication } from "~/partners/lib/partner-application-create.server";
 import { updatePartnerApplication } from "~/partners/lib/partner-application-update.server";
 import { deletePartnerApplication } from "~/partners/lib/partner-application-delete.server";
@@ -156,12 +157,10 @@ export async function runManagePartnerApplication(
         typeof input.applicantName === "string" && input.applicantName.trim()
           ? input.applicantName.trim()
           : email.split("@")[0] ?? email;
-      const contact = await prisma.partnerContact.upsert({
-        where: { email },
-        create: { email, name, userId: null },
-        update: {},
-        select: { id: true },
-      });
+      const contact = await upsertPartnerContactByEmail(
+        { email, create: { name, userId: null } },
+        { actorUserId: callerId },
+      );
       applicantContactId = contact.id;
     } else {
       throw new McpInvalidError(

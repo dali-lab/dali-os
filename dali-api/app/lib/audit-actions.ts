@@ -233,6 +233,7 @@ export const AUDIT_ACTIONS = [
   "partner.org.merge",
   "partner.org.delete",
   "partner.contact.update",
+  "partner.contact.create",
   "partner.renewal.update",
   "partner.renewal.decide",
   "partner.member.add",

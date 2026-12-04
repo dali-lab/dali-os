@@ -1,7 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 vi.mock("~/lib/db.server");
-vi.mock("~/lib/events/emit.server", () => ({ withEvents: vi.fn((fn: (tx: unknown) => unknown) => fn("tx")) }));
+const tx = vi.hoisted(() => ({ user: { update: vi.fn() } }));
+vi.mock("~/lib/events/emit.server", () => ({ withEvents: vi.fn((fn: (t: unknown) => unknown) => fn(tx)) }));
+vi.mock("~/partners/lib/partner-contact-records.server", () => ({ updatePartnerContact: vi.fn() }));
 vi.mock("~/partners/lib/partner-org-records.server", () => ({
   updatePartnerOrg: vi.fn().mockResolvedValue(true),
   setPartnerMemberRole: vi.fn().mockResolvedValue(true),
@@ -17,6 +19,7 @@ vi.mock("~/partners/lib/invites.server", () => ({
 
 import { prisma } from "~/lib/db.server";
 import { removePartnerMember, setPartnerMemberRole, updatePartnerOrg } from "~/partners/lib/partner-org-records.server";
+import { updatePartnerContact } from "~/partners/lib/partner-contact-records.server";
 import { requirePartnerAccount } from "~/partners/lib/partner-auth.server";
 import { createPartnerInvite, revokePartnerInvite } from "~/partners/lib/invites.server";
 import { action, loader } from "~/partners/routes/partner.settings";
@@ -80,25 +83,27 @@ describe("partner settings: profile", () => {
       timeZone: "America/Chicago",
     });
     expect(res).toEqual({ ok: true, intent: "profile" });
-    expect(db.user.update).toHaveBeenCalledWith({
+    expect(tx.user.update).toHaveBeenCalledWith({
       where: { id: "u1" },
       data: { firstName: "Ada", lastName: "Lovelace", pronouns: "she/her", timeZone: "America/Chicago", photoUrl: null },
     });
-    expect(db.partnerContact.update).toHaveBeenCalledWith({
-      where: { id: "c1" },
-      data: { name: "Ada Lovelace" },
-    });
+    expect(updatePartnerContact).toHaveBeenCalledWith(
+      "c1",
+      { name: "Ada Lovelace" },
+      { actorUserId: "u1", request: expect.any(Request) },
+      tx,
+    );
   });
 
   it("accepts a single name", async () => {
     const res = await post({ intent: "profile", firstName: "Oye", lastName: "" });
     expect(res).toEqual({ ok: true, intent: "profile" });
-    expect(db.partnerContact.update).toHaveBeenCalledWith({ where: { id: "c1" }, data: { name: "Oye" } });
+    expect(updatePartnerContact).toHaveBeenCalledWith("c1", { name: "Oye" }, expect.anything(), tx);
   });
 
   it("leaves an unset time zone unset", async () => {
     await post({ intent: "profile", firstName: "Ada", timeZone: "" });
-    expect(db.user.update.mock.calls[0][0].data.timeZone).toBeNull();
+    expect(tx.user.update.mock.calls[0]![0].data.timeZone).toBeNull();
   });
 
   it("rejects a missing first name and a bad time zone", async () => {
@@ -129,12 +134,12 @@ describe("partner settings: organization", () => {
       "org2",
       { name: "Beta Labs", website: "https://beta.org", logoUrl: null, showcaseConsent: false },
       { ...actor, via: "partner-settings" },
-      "tx",
+      tx,
     );
     expect(setPartnerMemberRole).toHaveBeenCalledWith(
       { orgId: "org2", membershipId: "m9", role: "CTO" },
       actor,
-      "tx",
+      tx,
     );
   });
 

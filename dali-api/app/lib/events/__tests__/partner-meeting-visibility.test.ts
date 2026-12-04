@@ -88,3 +88,20 @@ describe("partner-referral", () => {
     expect(await rule(row(), { userId: "m" }, request)).toBe(false);
   });
 });
+
+describe("partner-contact", () => {
+  const rule = VISIBILITY["partner-contact"]!;
+
+  it("shows Core and the contact's own account only", async () => {
+    h.partnerContact.mockResolvedValue({ userId: "p" });
+    expect(await rule(row(), { userId: "p" }, request)).toBe(true);
+    expect(await rule(row(), { userId: "other" }, request)).toBe(false);
+    h.isCore.mockResolvedValue(true);
+    expect(await rule(row(), { userId: "core" }, request)).toBe(true);
+  });
+
+  it("hides a contact with no account from other viewers", async () => {
+    h.partnerContact.mockResolvedValue({ userId: null });
+    expect(await rule(row(), { userId: "p" }, request)).toBe(false);
+  });
+});

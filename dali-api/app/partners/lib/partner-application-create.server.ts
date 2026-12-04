@@ -12,6 +12,7 @@ import type { Prisma } from "~/generated/prisma/client";
 import { prisma } from "~/lib/db.server";
 import { emit, memberActor, withEvents, type EventTx } from "~/lib/events/emit.server";
 import { logPartnerActivity } from "./partner-activity.server";
+import { upsertPartnerContactByEmail } from "./partner-contact-records.server";
 import { notifyPartners } from "./partner-notify.server";
 
 const VALID_SOURCES = ["Email", "Form", "Referral", "Manual", "Renewal"] as const;
@@ -70,19 +71,14 @@ export async function createPartnerApplication(
 
   // Find or create a PartnerContact keyed on the lowercased email.
   // Core-created records have no User account yet, so userId stays null.
-  const contact = await prisma.partnerContact.upsert({
-    where: { email: applicantEmail },
-    create: {
+  const contact = await upsertPartnerContactByEmail(
+    {
       email: applicantEmail,
-      name: applicantName || (applicantEmail.split("@")[0] ?? applicantEmail),
-      userId: null,
+      create: { name: applicantName || (applicantEmail.split("@")[0] ?? applicantEmail), userId: null },
+      update: applicantName ? { name: applicantName } : {},
     },
-    update: {
-      // If a name is supplied and the contact has no name yet, fill it in.
-      ...(applicantName ? { name: applicantName } : {}),
-    },
-    select: { id: true },
-  });
+    { actorUserId: input.actorUserId, request: input.request },
+  );
 
   // New cards land at the top of New (specs/partner-crm.md §4) — same
   // "one below the column's current minimum" placement setApplicationStage

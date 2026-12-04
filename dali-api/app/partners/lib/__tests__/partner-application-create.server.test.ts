@@ -6,6 +6,8 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
   emit: vi.fn().mockResolvedValue(undefined),
 }));
 
+vi.mock("~/partners/lib/partner-contact-records.server", () => ({ upsertPartnerContactByEmail: vi.fn() }));
+
 vi.mock("~/partners/lib/partner-activity.server", () => ({
   logPartnerActivity: vi.fn().mockResolvedValue(undefined),
 }));
@@ -16,6 +18,7 @@ vi.mock("~/partners/lib/partner-notify.server", () => ({
 
 import { prisma } from "~/lib/db.server";
 import { emit } from "~/lib/events/emit.server";
+import { upsertPartnerContactByEmail } from "~/partners/lib/partner-contact-records.server";
 import { logPartnerActivity } from "~/partners/lib/partner-activity.server";
 import { notifyPartners } from "~/partners/lib/partner-notify.server";
 import { createPartnerApplication, insertPartnerApplication } from "../partner-application-create.server";
@@ -25,7 +28,7 @@ const db = prisma as unknown as Record<string, any>;
 beforeEach(() => {
   vi.clearAllMocks();
   db.$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(db));
-  db.partnerContact.upsert.mockResolvedValue({ id: "contact-1" });
+  vi.mocked(upsertPartnerContactByEmail).mockResolvedValue({ id: "contact-1" });
   db.partnerApplication.aggregate.mockResolvedValue({ _min: { position: null } });
   db.partnerApplication.create.mockResolvedValue({ id: "app-1" });
 });
@@ -66,11 +69,13 @@ describe("createPartnerApplication", () => {
 
     expect(result).toEqual({ id: "app-1" });
 
-    expect(db.partnerContact.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { email: "jane@example.com" },
-        create: expect.objectContaining({ email: "jane@example.com", name: "Jane Smith", userId: null }),
-      }),
+    expect(upsertPartnerContactByEmail).toHaveBeenCalledWith(
+      {
+        email: "jane@example.com",
+        create: { name: "Jane Smith", userId: null },
+        update: { name: "Jane Smith" },
+      },
+      { actorUserId: "u1", request: undefined },
     );
 
     expect(db.partnerApplication.create).toHaveBeenCalledWith(
@@ -133,7 +138,7 @@ describe("createPartnerApplication", () => {
       applicantEmail: "someone@example.com",
       actorUserId: "u1",
     });
-    expect(db.partnerContact.upsert.mock.calls[0][0].create.name).toBe("someone");
+    expect(vi.mocked(upsertPartnerContactByEmail).mock.calls[0]![0].create.name).toBe("someone");
   });
 });
 

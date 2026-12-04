@@ -2,6 +2,7 @@ import type { Prisma } from "~/generated/prisma/client";
 import { prisma } from "~/lib/db.server";
 import { emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 import { logPartnerActivity } from "./partner-activity.server";
+import { upsertPartnerContactByEmail } from "./partner-contact-records.server";
 import { planOrgMerge } from "./partner-org";
 
 export type OrgCtx = { actorUserId: string; request?: Request };
@@ -31,12 +32,11 @@ export async function createPartnerOrg(
         "contactId" in input.contact
           ? input.contact.contactId
           : (
-              await db.partnerContact.upsert({
-                where: { email: input.contact.email },
-                create: { email: input.contact.email, name: input.contact.name },
-                update: { name: input.contact.name },
-                select: { id: true },
-              })
+              await upsertPartnerContactByEmail(
+                { email: input.contact.email, create: { name: input.contact.name }, update: { name: input.contact.name } },
+                ctx,
+                db,
+              )
             ).id;
       const membership = await addMembership(db, org.id, contactId, ctx, "create");
       await db.partnerOrg.update({ where: { id: org.id }, data: { primaryContactId: membership.id } });
@@ -176,8 +176,14 @@ export async function deletePartnerOrg(orgId: string, ctx: OrgCtx, tx?: EventTx)
   return { ok: true };
 }
 
-export async function insertPartnerMembership(db: EventTx, orgId: string, contactId: string, ctx: OrgCtx) {
-  return addMembership(db, orgId, contactId, ctx, "create");
+export async function insertPartnerMembership(
+  db: EventTx,
+  orgId: string,
+  contactId: string,
+  ctx: OrgCtx,
+  role?: string | null,
+) {
+  return addMembership(db, orgId, contactId, ctx, "create", role);
 }
 
 async function addMembership(
@@ -186,10 +192,11 @@ async function addMembership(
   contactId: string,
   ctx: OrgCtx,
   mode: "create" | "upsert",
+  role?: string | null,
 ): Promise<{ id: string }> {
   const membership =
     mode === "create"
-      ? await db.partnerMembership.create({ data: { contactId, orgId }, select: { id: true } })
+      ? await db.partnerMembership.create({ data: { contactId, orgId, ...(role ? { role } : {}) }, select: { id: true } })
       : await db.partnerMembership.upsert({
           where: { contactId_orgId: { contactId, orgId } },
           create: { contactId, orgId },
