@@ -36,6 +36,7 @@ import {
   type TermWindow,
 } from "../lib/task-board";
 import { SearchInput } from "~/components/ui/SearchInput";
+import { TextInput } from "~/components/ui/TextInput";
 import { PeopleFilter, type PersonOption } from "./PeopleFilter";
 import { TaskModal } from "./TaskModal";
 import {
@@ -802,9 +803,16 @@ function FilterCombobox({
       }}
     >
       <FilterField label={label}>
-        <div className="relative">
-          <input
-            type="text"
+        <div
+          className={cn(
+            "relative rounded-full border py-1.5 pl-3 pr-8 text-xs transition-colors",
+            !open && active
+              ? "border-os-accent bg-os-accent/15 text-os-accent"
+              : "border-os-container bg-os-well text-foreground focus-within:border-os-accent",
+          )}
+        >
+          <TextInput
+            variant="bare"
             role="combobox"
             aria-expanded={open}
             aria-controls={id}
@@ -842,12 +850,6 @@ function FilterCombobox({
               setQuery(e.target.value);
               setOpen(true);
             }}
-            className={cn(
-              "w-full rounded-full border py-1.5 pl-3 pr-8 text-xs transition-colors focus:outline-none",
-              "border-os-container bg-os-well text-foreground placeholder:text-os-muted focus:border-os-accent",
-              disabled && "cursor-not-allowed opacity-50",
-              !open && active && "border-os-accent bg-os-accent/15 text-os-accent",
-            )}
           />
           {/* Without an end affordance the field reads as a text input someone
               pre-filled with "All epics" — nothing said it opens a list. A set

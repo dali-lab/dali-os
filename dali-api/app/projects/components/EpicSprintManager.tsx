@@ -22,6 +22,8 @@ import { Modal } from "~/components/Modal";
 import { sprintBandsForSpan } from "../lib/timeline-days";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { DateField } from "~/components/ui/DateField";
+import { TextArea } from "~/components/ui/TextArea";
+import { TextInput } from "~/components/ui/TextInput";
 import { useDialog } from "~/components/ui/dialog";
 import { DocEditor } from "~/components/doc";
 import { PresenceProvider } from "~/components/collab/PresenceProvider";
@@ -950,7 +952,8 @@ export function EpicDetail({
             {/* The level is named with a badge, not marked with a dot. */}
             <span className="os-type-badge os-type-badge--epic flex-shrink-0">Epic</span>
             {canManage ? (
-              <input
+              <TextInput
+                variant="bare"
                 id="epic-detail-title"
                 value={draftTitle}
                 onChange={(e) => setDraftTitle(e.target.value)}
@@ -964,9 +967,7 @@ export function EpicDetail({
                   }
                 }}
                 aria-label="Epic name"
-                className={cn(
-                  "w-full font-heading text-lg font-bold text-foreground bg-transparent rounded px-1 -mx-1 py-0.5 hover:bg-muted/40 focus:bg-transparent focus:outline-none focus:ring-2 focus:ring-os-accent/30",
-                )}
+                className="font-heading text-lg font-bold"
               />
             ) : (
               <h2
@@ -1202,7 +1203,8 @@ export function EpicDetail({
           // leaving the epic, and each lands marked incomplete until its
           // details are filled in.
           <div className="os-quick-add-row mb-2.5">
-            <input
+            <TextInput
+              size="sm"
               autoFocus
               value={quickAddTitle}
               onChange={(e) => setQuickAddTitle(e.target.value)}
@@ -1223,7 +1225,7 @@ export function EpicDetail({
               }}
               placeholder="Story name, then Enter…"
               aria-label="New story name"
-              className="min-w-0 flex-1"
+              className="flex-1"
             />
             <button
               type="button"
@@ -1430,14 +1432,12 @@ function EpicForm({
         <label htmlFor="new-epic-name" className="os-field-label">
           Name<span className="os-required-mark">*</span>
         </label>
-        <input
+        <TextInput
           id="new-epic-name"
-          type="text"
           autoFocus
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           placeholder="What is this epic?"
-          className="w-full"
         />
       </div>
 
@@ -1535,13 +1535,7 @@ function StoryForm({
   // Named once, laid out twice: the design pairs Status with the due date on
   // one row, the classic form runs them along a wrapping strip of fields.
   const nameField = (
-    <input
-      type="text"
-      autoFocus
-      value={title}
-      onChange={(e) => setTitle(e.target.value)}
-      className="w-full"
-    />
+    <TextInput autoFocus value={title} onChange={(e) => setTitle(e.target.value)} />
   );
   const statusField = (
     <Select
@@ -1568,21 +1562,10 @@ function StoryForm({
     />
   );
   const categoryField = (
-    <input
-      type="text"
-      value={category}
-      onChange={(e) => setCategory(e.target.value)}
-      placeholder="e.g. Functional"
-      className="w-full"
-    />
+    <TextInput value={category} onChange={(e) => setCategory(e.target.value)} placeholder="e.g. Functional" />
   );
   const notesField = (
-    <textarea
-      value={notes}
-      onChange={(e) => setNotes(e.target.value)}
-      rows={4}
-      className="w-full"
-    />
+    <TextArea value={notes} onChange={(e) => setNotes(e.target.value)} rows={4} />
   );
   // Only an existing story can point at siblings, and it must not point at
   // itself — the route rejects a self-edge, so it's never offered.
