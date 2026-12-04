@@ -1,6 +1,7 @@
 ---
 title: "Testing"
 description: "Unit, integration and end-to-end tests, and the gotchas that cost time."
+questions: ["Which kind of test should I write?","How do I run integration tests?","What are the common testing gotchas?"]
 ---
 
 Every change ships with tests. A new feature gets tests for all of its behavior: access checks, validation and rejection paths, what gets written, and the edge cases. A bug fix gets a regression test that fails without the fix. Prefer a test over a comment for anything that must behave a specific way.

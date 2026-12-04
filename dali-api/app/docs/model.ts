@@ -1,4 +1,6 @@
-export type DocPage = { slug: string; title: string; description: string; body: string };
+import { parseQuestionList } from "~/ask/question-list";
+
+export type DocPage = { slug: string; title: string; description: string; questions: string[]; body: string };
 
 export type DocNavFile = {
   sections: { key: string; title: string; groups: { title: string; pages: string[] }[] }[];
@@ -29,14 +31,19 @@ export function parseDocPage(slug: string, raw: string): DocPage {
   const match = FRONTMATTER.exec(text);
   if (!match) throw new DocFormatError(`${slug}: missing the --- header`);
   const fields = new Map<string, string>();
+  let questionsRaw: string | undefined;
   for (const line of match[1].split("\n")) {
     const colon = line.indexOf(":");
     if (colon < 1) throw new DocFormatError(`${slug}: can't read header line "${line}"`);
-    fields.set(line.slice(0, colon).trim(), unquote(line.slice(colon + 1)));
+    const key = line.slice(0, colon).trim();
+    if (key === "questions") questionsRaw = line.slice(colon + 1);
+    else fields.set(key, unquote(line.slice(colon + 1)));
   }
+  const questions = parseQuestionList(questionsRaw);
+  if (!questions) throw new DocFormatError(`${slug}: questions must be a JSON list of strings`);
   const title = fields.get("title");
   if (!title) throw new DocFormatError(`${slug}: missing title`);
-  return { slug, title, description: fields.get("description") ?? "", body: text.slice(match[0].length).trim() };
+  return { slug, title, description: fields.get("description") ?? "", questions, body: text.slice(match[0].length).trim() };
 }
 
 export function plainHeadingText(markdown: string): string {

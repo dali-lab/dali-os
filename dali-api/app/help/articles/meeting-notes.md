@@ -3,6 +3,7 @@ title: Meeting notes and recording
 summary: Keep a shared note for a meeting, record and transcribe it, turn the transcript into notes with Enhance, and find where notes are filed.
 paths: [/calendar/meeting/:id, /documents/:pageId, /calendar]
 keywords: [notes, record, recording, transcript, transcription, enhance, notebook, whiteboard, action items, tasks]
+questions: ["How do I add a note to a meeting?","How do I record and transcribe a meeting?","How do I turn a recording into notes?"]
 ---
 
 Each meeting can keep one shared note, stored in a notebook. You can type in it live, record the meeting to get a transcript, and then use **Enhance notes** to turn your rough notes and the transcript into clean notes.

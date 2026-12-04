@@ -995,6 +995,7 @@ export default [
   // (ANTHROPIC_API_KEY, or DARTMOUTH_CHAT_API_KEY for the Dartmouth Chat gateway).
   route("api/ai/doc", "routes/api.ai.doc.ts"),
   route("api/ask", "routes/api.ask.ts"),
+  route("api/ask/starters", "routes/api.ask.starters.ts"),
   // Email tab AI tools (draft, rephrase, proofread, translate, search).
   route("api/ai/email", "routes/api.ai.email.ts"),
   route("api/email/contacts", "routes/api.email.contacts.ts"),

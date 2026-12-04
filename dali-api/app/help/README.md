@@ -12,6 +12,7 @@ audience: [core, admin]
 flag: ask-dali
 paths: [/rooms, /rooms/:id]
 keywords: [room, booking, reserve]
+questions: ["How do I book a room?", "Can I cancel a booking?"]
 ---
 ```
 
@@ -21,6 +22,7 @@ keywords: [room, booking, reserve]
 - `flag` (optional): a key from `app/lib/feature-flags.ts`. The article is hidden from anyone the flag is off for.
 - `paths` (optional): the app paths the article covers, exactly as they appear in `app/routes.ts` or a route module, with `:param` for ids.
 - `keywords` (optional): other words people might search for.
+- `questions`: two or three questions Ask DALI offers as starters on this article and on the pages it covers. A JSON list on one line. Phrase them the way a member would ask, and make each one answerable from the article. A test fails when an article has fewer than two or more than three.
 
 A test fails when a header names an audience, flag or path that doesn't exist.
 

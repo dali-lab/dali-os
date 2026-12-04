@@ -3,6 +3,7 @@ title: Calendar
 summary: Link Google accounts, choose which calendars count as busy, set working hours, and use the calendar views.
 paths: [/calendar, /settings/connections]
 keywords: [google calendar, busy, availability, working hours, buffer, views, month, week, day, agenda, link account, main calendar]
+questions: ["How do I link my Google account?","Which calendars count as busy and how do I choose?","How do I set my working hours?"]
 ---
 
 The [Calendar](/calendar) shows your Google calendars, DALI OS meetings and (if you turn it on) the hours you logged, in one place. DALI OS also reads your Google calendars to work out when you are free, so other people can find a time that works for you.

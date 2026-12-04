@@ -1,6 +1,7 @@
 ---
 title: "External contracts"
 description: "Routes and tables that clients outside this repo depend on."
+questions: ["Which routes can I not change freely?","What is the collaboration schema contract?"]
 ---
 
 Some routes serve clients that cannot be hot-fixed. Changes to them must be additive: new fields and routes are fine, and renaming, removing or reshaping an existing one is not. The pull request description must say which client is affected.

@@ -4,6 +4,7 @@ summary: For Core and Admins, how to set up the term's forms, place members on t
 audience: [core, admin]
 paths: [/core/staffing, /core/intent-to-work, /core/project-bids, /core/level-up, /core/term-forms, /core/term-forms/:slot, /projects/staffing, /projects/intent-to-work, /projects/project-bids, /projects/level-up]
 keywords: [staffing board, finalize, finalize all, intent to work, project bids, level up, term agreements, domain eligibility, unassigned, term channel, external mentor]
+questions: ["How do I set up the term's staffing forms?","How do I place members on the staffing board?","How do I finalize staffing and issue term agreements?"]
 ---
 
 Staffing is the term-by-term process that places members on projects. Core members and Admins run it from four pages under Core: **Staffing**, **Intent to Work**, **Project Bids** and **Level Up**. Members never see these pages. They only fill out forms. See [How staffing works](/help/articles/staffing) for the member side.

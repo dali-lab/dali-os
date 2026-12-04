@@ -1,6 +1,7 @@
 ---
 title: "Overview"
 description: "Ways to build on DALI OS: API keys, the HTTP API, MCP, events and webhooks."
+questions: ["How do I make my first API call?","What is the base URL for the API?","How stable are these APIs?"]
 ---
 
 DALI OS has several doors for code that is not a person at a keyboard.

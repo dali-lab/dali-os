@@ -1,6 +1,7 @@
 ---
 title: "Add a migration"
 description: "Change the database schema safely."
+questions: ["How do I add a database migration?","Which database URL do migrations use?","Where do migrations run?"]
 ---
 
 Always change the schema through Prisma's migration workflow. Never edit the database directly.

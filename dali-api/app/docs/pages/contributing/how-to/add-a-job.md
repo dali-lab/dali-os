@@ -1,6 +1,7 @@
 ---
 title: "Add a job"
 description: "Write a background job handler and register it."
+questions: ["How do I add a background job?","How do I run a job by hand?","What rules must a job handler follow?"]
 ---
 
 Jobs run in-process on a 60 second tick, with a Postgres lease so only one machine runs each job.

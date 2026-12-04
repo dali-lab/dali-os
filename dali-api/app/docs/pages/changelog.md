@@ -1,6 +1,7 @@
 ---
 title: "Changelog"
 description: "Changes to the HTTP API, tools and events that affect people building on DALI OS."
+questions: ["What changed in the API recently?","Were any tools or events renamed?"]
 ---
 
 Tool names become a contract once API keys exist. Renames are allowed, and every one gets a line here.

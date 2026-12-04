@@ -3,6 +3,7 @@ title: Desktop app
 summary: Download the DALI OS desktop app and use its tabs, native notification banners, menu bar panel and shortcuts.
 paths: [/download, /settings/general]
 keywords: [desktop, app, download, mac, windows, linux, tabs, banner, tray, menu bar, install, update, open in app]
+questions: ["How do I install the desktop app?","How do tabs work in the desktop app?","How do I get notification banners on my desktop?"]
 ---
 
 The desktop app is DALI OS in its own window. It is the same site you use in a browser, with a few things a browser cannot do: tabs, native notification banners, and a panel in your menu bar or tray.

@@ -1,6 +1,7 @@
 ---
 title: "Add an event"
 description: "Register an event and emit it from the one function that owns the change."
+questions: ["How do I register a new event?","How do I emit an event from a change?","What pitfalls should I avoid with events?"]
 ---
 
 An event is a durable, named record of a change, written in the same transaction as the change. API clients page through events with a cursor, and webhooks deliver them. Everything lives in `app/lib/events/`. The template is `moveTask` in `app/projects/lib/task-status.server.ts`, which emits `task.status.changed`.

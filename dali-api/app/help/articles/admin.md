@@ -4,6 +4,7 @@ summary: What each Admin section does, including background jobs, feature flags,
 audience: [core, admin]
 paths: [/admin, /admin/platform/jobs, /admin/platform/flags, /admin/insights/ai-usage, /admin/insights/audit-log, /admin/insights/analytics, /admin/messaging/senders, /admin/accounts/users, /admin/accounts/security]
 keywords: [admin, jobs, background jobs, run now, feature flag, rollout, ai usage, tokens, audit log, analytics, senders, site users, log in as, payroll, security]
+questions: ["What does each Admin section do?","Where do I turn a background job on or off?","Who can use which Admin tools?"]
 ---
 
 Admin holds the system-level tools: the platform, messaging, usage and accounts. It appears in the sidebar for Core and Admin. Some tools are limited to Admin, as noted below. Everyone else who opens an Admin page lands on the home page.

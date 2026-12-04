@@ -5,6 +5,7 @@ audience: [core, admin]
 flag: core-term-forms
 paths: [/core/term-forms, /core/term-forms/:slot, /core/agreements, /core/settings]
 keywords: [term forms, intent to work, project bids, level up, open form, close form, reopen, remind, missing, needs core, dismiss, agreements, core settings]
+questions: ["How do I open a term form for members?","How do I see who has not responded?","How do I remind members to fill a form?"]
 ---
 
 Term forms is where Core runs the three forms members fill out each term: **Intent to work**, **Level up** and **Project bids**. Each form has its own term, so you can see which ones are open, who has responded and who is missing. These forms replace the separate Intent to Work, Project Bids and Level Up pages. Only Core can see them.

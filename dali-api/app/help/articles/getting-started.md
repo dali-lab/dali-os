@@ -3,6 +3,7 @@ title: Getting started
 summary: What DALI OS is for, how the sidebar and page bar work, what Home shows, and how to open a document beside the page you are on.
 paths: [/, /notifications, /calendar, /email, /drive, /projects, /members, /profile, /settings, /help]
 keywords: [sidebar, home, page bar, favorites, navigation, side panel, tour, focus mode, new member, rail]
+questions: ["What does Home show?","How do the sidebar and page bar work?","How do I open a document beside the page I am on?"]
 ---
 
 DALI OS is where the lab runs its work: projects and tasks, the calendar, documents and files, people, education, hiring and more. You sign in once and move between all of it from one sidebar.

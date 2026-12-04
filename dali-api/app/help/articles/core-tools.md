@@ -4,6 +4,7 @@ summary: Set roles and domains, send announcements, edit email templates, manage
 audience: [core, admin]
 paths: [/core, /core/access, /core/communications/announcements, /core/communications/email, /core/communications/listserv, /admin/messaging/outbox]
 keywords: [core, roles, domains, admin access, staff, core title, domain lead, announcement, email template, listserv, outbox, retry, failed email, level, P1, P2, P3]
+questions: ["How do I set someone's role or domain?","How do I send an announcement?","How do I check whether an email or Slack message went out?"]
 ---
 
 The Core area holds the tools Core members use to run the lab. It appears in the sidebar for Core and Admin. Everyone else who opens a Core page lands on the home page. This article covers roles and domains, communications, and the outbox. Staffing, Intent to Work, Project Bids, Level Up, Agreements, Partners and Drive folders have their own tabs in the same area.

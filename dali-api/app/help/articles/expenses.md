@@ -4,6 +4,7 @@ summary: File a receipt for a staff card or a personal card, file without a rece
 flag: expenses
 paths: [/expenses, /core/expenses]
 keywords: [expense, receipt, reimbursement, staff card, personal card, chart string, approval, statement, export]
+questions: ["How do I file a receipt?","What do I do if I have no receipt?","What happens after I submit an expense?"]
 ---
 
 Expenses is where spending on DALI's behalf is filed and tracked. It replaces the old reimbursement steps: there is no need to message anyone first or pick a chart string. Find it under **Lab** in the sidebar (on **Paperwork** when that page is on), or press ⌘K and search for **New expense**. Reviewing, cards and exports are in **Core** under **Expense review**.

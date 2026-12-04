@@ -1,6 +1,7 @@
 ---
 title: "Add a notification type"
 description: "Register a notification event and send it with notify()."
+questions: ["How do I add a notification type?","How do I send it with notify()?","What tests does a notification need?"]
 ---
 
 Settings, preference matching and digest grouping all derive from one registry, so a new type is one entry plus one call.

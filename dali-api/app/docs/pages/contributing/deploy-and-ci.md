@@ -1,6 +1,7 @@
 ---
 title: "Deploy and CI"
 description: "Branches, environments, the checks that gate a pull request, and how these docs deploy."
+questions: ["Which checks gate a pull request?","How do branches map to environments?","How do these docs deploy?"]
 ---
 
 ## Branches and environments

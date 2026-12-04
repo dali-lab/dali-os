@@ -3,6 +3,7 @@ title: Attendance
 summary: See who checked in to the meetings and events you are invited to, check in yourself, and mark others present.
 paths: [/attendance, /calendar/meeting/:id, /calendar/check-in/:id, /calendar/scan/:meetingId]
 keywords: [attendance, check in, check-in, self check-in, qr code, scan, wallet pass, present, absent, absence note, roster]
+questions: ["How do I check in to a meeting?","How does a check-in count toward attendance?","How do I mark other people present?"]
 ---
 
 Attendance tracks who showed up. Each meeting or event that tracks attendance keeps a list of everyone invited and whether each person was checked in. The [Attendance](/attendance) page, under Lab in the sidebar, collects those lists in one place. Alumni do not see it.

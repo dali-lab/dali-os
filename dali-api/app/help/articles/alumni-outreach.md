@@ -5,6 +5,7 @@ audience: [core]
 flag: alumni-outreach
 paths: [/core/alumni]
 keywords: [alumni, alum, roster, invite, outreach, initiative, role, email, follow-up, nudge, no reply, panelist, batch]
+questions: ["How do I invite alumni to DALI OS?","How do I track which alumni Core has contacted?","What is the difference between the Roster and Outreach tabs?"]
 ---
 
 The **Alumni** page under Core has two tabs. **Roster** shows every alum and how far each has got onto DALI OS, and is where invites go out. **Outreach** tracks which alumni Core has contacted about an initiative, such as a panel or a meetup. Only Core members can see the page, and any Core member can use all of it.

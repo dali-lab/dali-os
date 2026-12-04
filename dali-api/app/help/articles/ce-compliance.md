@@ -4,6 +4,7 @@ summary: Core view of who has earned a CE credit this term, with reminders and m
 audience: [core]
 paths: [/education/compliance]
 keywords: [CE, compliance, reminder, grant credit, continuing education, term]
+questions: ["How do I see who has earned a CE credit this term?","How do I give someone a credit by hand?","How do I remind members who are short on credits?"]
 ---
 
 CE compliance shows which current members have earned their continuing education credit for a term. Only Core can open it, from **CE Compliance** in the Education sidebar section at [CE compliance](/education/compliance). Anyone else who opens the address is sent back to Education. The page only reports; nothing is blocked for a member who is missing a credit.

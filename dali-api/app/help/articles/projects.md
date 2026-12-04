@@ -3,6 +3,7 @@ title: Projects
 summary: Find a project, read its page and tabs, see who can edit what, change project settings, and preview the partner and public views.
 paths: [/projects, /projects/:id, /projects/:id/partner-view, /projects/:id/public-view]
 keywords: [project, hub, project page, progress, drive, project details, settings, showcase, dali.website, partner view, public view, template, team, challenge, new project]
+questions: ["How do I find a project?","Who can change what on a project?","How do I publish a project showcase?"]
 ---
 
 Projects are the lab's client work. The [Projects hub](/projects) lists every project, and each project has its own page with its plan, tasks, files and details. For the tasks themselves, see [Tasks and the project board](/help/articles/tasks). For files, see [Project files and sharing](/help/articles/project-files).

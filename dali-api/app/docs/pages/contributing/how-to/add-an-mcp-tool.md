@@ -1,6 +1,7 @@
 ---
 title: "Add an MCP tool"
 description: "Add a tool that MCP clients and the HTTP API both serve."
+questions: ["How do I add an MCP tool?","How do I restrict a tool to Core or Admin?","How do I rename a tool?"]
 ---
 
 A tool added here is available over MCP, over `POST /api/v1/tools/<name>` and in Ask DALI, subject to the rules below.

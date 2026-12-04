@@ -1,6 +1,7 @@
 ---
 title: "Getting started"
 description: "Clone the repo, start a local database, and run DALI OS on your machine."
+questions: ["How do I run DALI OS locally?","How do I start the local database?","Do I need Redis locally?"]
 ---
 
 ## What you need

@@ -4,6 +4,7 @@ summary: See whether a project's apps and databases are running, what they cost,
 flag: infra-dashboard
 paths: [/projects/:id, /projects/:id/infrastructure]
 keywords: [infrastructure, fly, neon, database, hosting, cost, vaultwarden, vault, passwords, secrets, group, access]
+questions: ["How do I see whether my project's app is running?","How do I see what a project costs?","Who has access to a project's infrastructure?"]
 ---
 
 A project's infrastructure is the Fly apps that run it, the Neon databases behind it, and the Vaultwarden group that holds its shared passwords. Anyone who can open the project can see how it is doing.

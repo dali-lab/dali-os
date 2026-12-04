@@ -1,6 +1,7 @@
 ---
 title: "Architecture"
 description: "The stack, how the app is laid out, and the systems every feature plugs into."
+questions: ["How is the app laid out?","How do background jobs and the outbox fit together?","Which systems does a new feature plug into?"]
 ---
 
 ## Stack
