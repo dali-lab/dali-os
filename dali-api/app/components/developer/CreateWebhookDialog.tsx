@@ -37,7 +37,7 @@ export function CreateWebhookDialog({
   }, [created, onCreated]);
 
   return (
-    <Modal open onClose={onClose} labelledBy={titleId} disableEscape={busy} containerClassName="os-modal-card w-full max-w-[480px]">
+    <Modal open onClose={onClose} labelledBy={titleId} disableEscape={busy} placement="top" containerClassName="os-modal-card w-full max-w-[480px]">
       <ModalHeader titleId={titleId} title="Add a webhook" subtitle="DALI OS calls this address when one of the events you pick happens." onClose={onClose} />
       {!configured && (
         <p role="alert" className="mb-4 rounded-os-item bg-os-amber/15 px-3 py-2 text-sm text-os-amber">
