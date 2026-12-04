@@ -49,6 +49,7 @@ vi.mock("~/members/lib/onboarding-form.server", () => ({
   setOnboardingFormBinding: vi.fn(),
   clearOnboardingFormBinding: vi.fn(),
 }));
+vi.mock("~/members/lib/member-onboarding.server", () => ({ setFigmaInvited: vi.fn() }));
 vi.mock("~/projects/lib/form-slots", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/projects/lib/form-slots")>()),
   listSelectableForms: vi.fn(),
@@ -70,6 +71,7 @@ import { sendEmail } from "~/lib/gmail";
 import { enqueueOutbound } from "~/lib/outbound.server";
 import { sendDm } from "~/slack/lib/slack-client";
 import { loader, action } from "~/hiring/routes/onboarding";
+import { setFigmaInvited } from "~/members/lib/member-onboarding.server";
 import {
   clearOnboardingFormBinding,
   getOnboardingFormBinding,
@@ -559,26 +561,24 @@ describe("hiring/onboarding action (toggle Figma)", () => {
     } as any);
   }
 
-  beforeEach(() => {
-    mockPrisma.user = { update: vi.fn().mockResolvedValue({}) };
-  });
-
-  it("stamps figmaInvitedAt when checking", async () => {
+  it("sets the figma invite through setFigmaInvited when checking", async () => {
     const res = (await postForm({
       intent: "toggleFigma",
       userId: "u1",
       invited: "true",
     })) as Response;
     expect(res.status).toBe(200);
-    expect(mockPrisma.user.update).toHaveBeenCalledTimes(1);
-    const arg = mockPrisma.user.update.mock.calls[0][0];
-    expect(arg.where).toEqual({ id: "u1" });
-    expect(arg.data.figmaInvitedAt).toBeInstanceOf(Date);
+    expect(setFigmaInvited).toHaveBeenCalledExactlyOnceWith({
+      userId: "u1",
+      invited: true,
+      actorId: expect.any(String),
+      request: expect.any(Request),
+    });
   });
 
-  it("clears figmaInvitedAt when unchecking", async () => {
+  it("clears the figma invite when unchecking", async () => {
     await postForm({ intent: "toggleFigma", userId: "u1", invited: "false" });
-    expect(mockPrisma.user.update.mock.calls[0][0].data.figmaInvitedAt).toBeNull();
+    expect(setFigmaInvited).toHaveBeenCalledWith(expect.objectContaining({ userId: "u1", invited: false }));
   });
 
   it("403s for non-core users", async () => {
@@ -978,14 +978,11 @@ describe("hiring/onboarding profile form", () => {
     expect(data.selectableForms).toEqual([{ id: "f-profile", name: "Welcome", published: true }]);
   });
 
-  it("binds a form and audits it", async () => {
+  it("binds a form through the owner", async () => {
     vi.mocked(setOnboardingFormBinding).mockResolvedValue({ ok: true });
     const res = await post({ intent: "bind-profile-form", formId: "f-profile" });
     expect(res.status).toBe(200);
-    expect(setOnboardingFormBinding).toHaveBeenCalledWith("f-profile", CORE_ID);
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "hiring.onboarding-form.set", targetId: "f-profile" }),
-    );
+    expect(setOnboardingFormBinding).toHaveBeenCalledWith("f-profile", CORE_ID, expect.any(Request));
   });
 
   it("requires a form to bind", async () => {
@@ -999,16 +996,12 @@ describe("hiring/onboarding profile form", () => {
     const res = await post({ intent: "bind-profile-form", formId: "gone" });
     expect(res.status).toBe(400);
     expect(await res.json()).toEqual({ error: "That form no longer exists." });
-    expect(logAuditEvent).not.toHaveBeenCalled();
   });
 
-  it("clears the binding and audits it", async () => {
+  it("clears the binding through the owner", async () => {
     const res = await post({ intent: "clear-profile-form" });
     expect(res.status).toBe(200);
-    expect(clearOnboardingFormBinding).toHaveBeenCalled();
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "hiring.onboarding-form.clear" }),
-    );
+    expect(clearOnboardingFormBinding).toHaveBeenCalledWith(CORE_ID, expect.any(Request));
   });
 
   it("opens and closes the bound form", async () => {

@@ -12,6 +12,7 @@ vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
 }));
 vi.mock("~/lib/roles");
+vi.mock("~/signing/lib/activate.server", () => ({ bindVersion: vi.fn(), unbindVersion: vi.fn() }));
 vi.mock("~/hiring/lib/cycle-applicants.server", () => ({ changeApplicants: vi.fn() }));
 vi.mock("~/hiring/lib/cycle-rosters.server", () => ({ addDomainMentors: vi.fn(), domainMentorIds: vi.fn() }));
 vi.mock("~/hiring/lib/hiring-emails.server", () => ({ listHiringEmails: vi.fn() }));
@@ -31,6 +32,7 @@ vi.mock("~/hiring/lib/domain-added-notice", () => ({
 
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
+import { bindVersion, unbindVersion } from "~/signing/lib/activate.server";
 import { logAuditEvent } from "~/lib/audit";
 import { isAdmin, isCycleAdmin } from "~/lib/roles";
 import { changeApplicants } from "~/hiring/lib/cycle-applicants.server";
@@ -579,17 +581,17 @@ describe("lead.cycle.$id action — set-confidentiality-agreement", () => {
     vi.mocked(logAuditEvent).mockClear();
   });
 
-  it("creates a binding scoped to the cycle when none exists, and audits it", async () => {
+  it("binds the version to the cycle scope through bindVersion when none exists", async () => {
     await callAction({ intent: "set-confidentiality-agreement", confidentialityAgreementVersionId: "ver-1" });
-    expect(mockPrisma.signingBinding.create.mock.calls[0][0].data).toEqual({
+    expect(bindVersion).toHaveBeenCalledWith({
       documentId: "doc-1",
       versionId: "ver-1",
       scopeKey: `cycle:${CYCLE_ID}`,
       cycleId: CYCLE_ID,
+      bindingId: undefined,
+      userId: expect.any(String),
+      request: expect.any(Request),
     });
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "signing.bind", targetId: "doc-1" }),
-    );
   });
 
   it("only binds a published version of a hiring agreement", async () => {
@@ -607,34 +609,31 @@ describe("lead.cycle.$id action — set-confidentiality-agreement", () => {
   it("refuses a draft or a non-hiring agreement version", async () => {
     mockPrisma.signingDocumentVersion.findFirst.mockResolvedValueOnce(null);
     await callAction({ intent: "set-confidentiality-agreement", confidentialityAgreementVersionId: "member-ver" });
-    expect(mockPrisma.signingBinding.create).not.toHaveBeenCalled();
-    expect(mockPrisma.signingBinding.update).not.toHaveBeenCalled();
+    expect(bindVersion).not.toHaveBeenCalled();
   });
 
-  it("updates the existing binding in place on a rebind", async () => {
+  it("rebinds the existing binding in place", async () => {
     mockPrisma.signingBinding.findFirst.mockResolvedValueOnce({ id: "bind-1", documentId: "doc-1", _count: { signatures: 3 } });
     await callAction({ intent: "set-confidentiality-agreement", confidentialityAgreementVersionId: "ver-2" });
-    expect(mockPrisma.signingBinding.update.mock.calls[0][0]).toEqual({
-      where: { id: "bind-1" },
-      data: { versionId: "ver-2", documentId: "doc-1", scopeKey: `cycle:${CYCLE_ID}` },
-      select: { id: true },
-    });
-    expect(mockPrisma.signingBinding.create).not.toHaveBeenCalled();
+    expect(bindVersion).toHaveBeenCalledWith(expect.objectContaining({ bindingId: "bind-1", versionId: "ver-2", documentId: "doc-1" }));
   });
 
-  it("deletes an unsigned binding when the picker is cleared, and audits it", async () => {
+  it("unbinds an unsigned binding when the picker is cleared", async () => {
     mockPrisma.signingBinding.findFirst.mockResolvedValueOnce({ id: "bind-1", documentId: "doc-1", _count: { signatures: 0 } });
     await callAction({ intent: "set-confidentiality-agreement", confidentialityAgreementVersionId: "" });
-    expect(mockPrisma.signingBinding.delete).toHaveBeenCalledWith({ where: { id: "bind-1" } });
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "signing.unbind", targetId: "doc-1" }),
-    );
+    expect(unbindVersion).toHaveBeenCalledWith({
+      bindingId: "bind-1",
+      documentId: "doc-1",
+      scopeKey: `cycle:${CYCLE_ID}`,
+      userId: expect.any(String),
+      request: expect.any(Request),
+    });
   });
 
   it("keeps a signed binding when the picker is cleared", async () => {
     mockPrisma.signingBinding.findFirst.mockResolvedValueOnce({ id: "bind-1", documentId: "doc-1", _count: { signatures: 2 } });
     const res = (await callAction({ intent: "set-confidentiality-agreement", confidentialityAgreementVersionId: "" })) as Response;
-    expect(mockPrisma.signingBinding.delete).not.toHaveBeenCalled();
+    expect(unbindVersion).not.toHaveBeenCalled();
     expect(res.headers.get("Location")).toContain("notice=confidentiality-signed");
   });
 });

@@ -8,6 +8,7 @@ vi.mock("~/lib/auth", () => ({
   redirectNonMemberToPortal: vi.fn(async () => null),
 }));
 vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn(() => new Response(null, { status: 302 })) }));
+vi.mock("~/members/lib/profile-update.server", () => ({ updateProfileFields: vi.fn() }));
 vi.mock("~/members/lib/community.server", () => ({ loadCommunity: vi.fn() }));
 vi.mock("~/members/lib/community-events.server", () => ({
   createEvent: vi.fn(),
@@ -17,6 +18,7 @@ vi.mock("~/members/lib/community-events.server", () => ({
 }));
 
 import { prisma } from "~/lib/db.server";
+import { updateProfileFields } from "~/members/lib/profile-update.server";
 import { requireAuth } from "~/lib/auth";
 import { loadCommunity } from "~/members/lib/community.server";
 import { cancelEvent, createEvent, setRsvp, updateEvent } from "~/members/lib/community-events.server";
@@ -109,8 +111,15 @@ describe("action", () => {
 
   it("saves the open-to switches", async () => {
     expect(await runAction({ intent: "open-to", field: "coffeeChats", value: "on" })).toEqual({ ok: true });
-    expect(db.user.update).toHaveBeenCalledWith({ where: { id: "u1" }, data: { openToCoffeeChats: true } });
+    expect(updateProfileFields).toHaveBeenCalledWith(
+      "u1",
+      { openTo: { coffeeChats: true } },
+      { allowNetId: false, request: expect.any(Request) },
+    );
+    vi.mocked(updateProfileFields).mockClear();
     await expect(runAction({ intent: "open-to", field: "other", value: "on" })).rejects.toMatchObject({ status: 400 });
+    await expect(runAction({ intent: "open-to", field: "constructor", value: "on" })).rejects.toMatchObject({ status: 400 });
+    expect(updateProfileFields).not.toHaveBeenCalled();
   });
 
   it("creates an event with the times read in the viewer's zone", async () => {

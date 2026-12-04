@@ -156,7 +156,7 @@ describe("setDomainEligibility", () => {
 
   it("upserts through the shared writer so promotedBy is stamped, and reports created", async () => {
     const out = await setDomainEligibility(args);
-    expect(addOrUpdateEligibility).toHaveBeenCalledWith({ userId: "u1", domainId: "d1", level: "P3", actorId: "lead" });
+    expect(addOrUpdateEligibility).toHaveBeenCalledWith({ userId: "u1", domainId: "d1", level: "P3", actorId: "lead", cycleId: null, request: undefined });
     expect(out).toEqual({ created: true, domainName: "Development" });
   });
 
@@ -165,13 +165,10 @@ describe("setDomainEligibility", () => {
     expect((await setDomainEligibility(args)).created).toBe(false);
   });
 
-  it("without a cycle audits but skips the live sync and publish", async () => {
+  it("without a cycle skips the live sync and publish", async () => {
     await setDomainEligibility(args);
     expect(db.staffingAssignment.findMany).not.toHaveBeenCalled();
     expect(publishCycleChange).not.toHaveBeenCalled();
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "staffing.eligibility.set", userId: "lead", targetId: "u1" }),
-    );
   });
 
   it("with a cycle rewrites only affected projects and publishes", async () => {

@@ -4,6 +4,12 @@
 // resolve.
 
 import {
+  createWorkExperience,
+  deleteWorkExperience,
+  importWorkExperiences,
+  updateWorkExperience,
+} from "~/members/lib/work-experience-writes.server";
+import {
   updateProfileFields,
   ProfileConflictError,
   ProfileValidationError,
@@ -809,7 +815,7 @@ async function importExperiences(
     }
     rows.push({ ...parsed.value, userId: targetId });
   }
-  await prisma.workExperience.createMany({ data: rows });
+  await importWorkExperiences({ userId: targetId, rows });
   return { imported: rows.length };
 }
 
@@ -864,6 +870,7 @@ export async function runProfileAction({
       domainId,
       level,
       actorId: auth.user.sub,
+      request,
     });
     return null;
   }
@@ -874,7 +881,7 @@ export async function runProfileAction({
     }
     const eligibilityId = String(form.get("eligibilityId") ?? "");
     if (!eligibilityId) return { error: "Missing eligibility id." };
-    await removeEligibility({ id: eligibilityId });
+    await removeEligibility({ id: eligibilityId, actorId: auth.user.sub, request });
     return null;
   }
 
@@ -883,10 +890,11 @@ export async function runProfileAction({
       return { error: "You don't have permission to edit this member." };
     }
     const photoUrlRaw = (form.get("photoUrl") as string | null)?.trim() ?? "";
-    await prisma.user.update({
-      where: { id: targetId },
-      data: { photoUrl: photoUrlRaw === "" ? null : photoUrlRaw },
-    });
+    await updateProfileFields(
+      targetId,
+      { photoUrl: photoUrlRaw },
+      { allowNetId: false, actorId: auth.user.sub, request },
+    );
     return redirect(redirectPathFor(request, targetId));
   }
 
@@ -906,12 +914,14 @@ export async function runProfileAction({
     const experienceId = String(form.get("experienceId") ?? "");
     if (experienceId) {
       // Scoped to the profile's owner so an id from another profile is a no-op.
-      await prisma.workExperience.updateMany({
-        where: { id: experienceId, userId: targetId },
+      await updateWorkExperience({
+        userId: targetId,
+        actorId: auth.user.sub,
+        where: { id: experienceId },
         data: parsed.value,
       });
     } else {
-      await prisma.workExperience.create({ data: { ...parsed.value, userId: targetId } });
+      await createWorkExperience({ userId: targetId, actorId: auth.user.sub, data: parsed.value });
     }
     return null;
   }
@@ -925,7 +935,7 @@ export async function runProfileAction({
           outsideOfWork: String(form.get("outsideOfWork") ?? ""),
           askMeAbout: parseJsonList(String(form.get("askMeAbout") ?? "")),
         },
-        { allowNetId: false },
+        { allowNetId: false, actorId: auth.user.sub, request },
       );
       const on = (key: string) => form.get(key) === "on";
       await updateProfileFields(
@@ -939,7 +949,7 @@ export async function runProfileAction({
             speaking: on("speaking"),
           }),
         },
-        { allowNetId: false },
+        { allowNetId: false, actorId: auth.user.sub, request },
       );
     } catch (e) {
       if (e instanceof ProfileValidationError || e instanceof ProfileConflictError) {
@@ -951,8 +961,10 @@ export async function runProfileAction({
   }
 
   if (intent === "delete-experience") {
-    await prisma.workExperience.deleteMany({
-      where: { id: String(form.get("experienceId") ?? ""), userId: targetId },
+    await deleteWorkExperience({
+      userId: targetId,
+      actorId: auth.user.sub,
+      experienceId: String(form.get("experienceId") ?? ""),
     });
     return null;
   }
@@ -969,7 +981,7 @@ export async function runProfileAction({
         birthday: text("birthday"),
         currentLocationGeonameId: text("currentLocationGeonameId"),
       },
-      { allowNetId: true },
+      { allowNetId: true, actorId: auth.user.sub, request },
     );
   } catch (e) {
     if (e instanceof ProfileValidationError || e instanceof ProfileConflictError) {

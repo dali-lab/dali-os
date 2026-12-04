@@ -1,10 +1,15 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/partners/lib/partner-emails.server");
 vi.mock("~/partners/lib/partner-notify.server", () => ({ notifyPartners: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
+import { emit } from "~/lib/events/emit.server";
 import { sendContractSentEmail } from "~/partners/lib/partner-emails.server";
 import { notifyPartners } from "~/partners/lib/partner-notify.server";
 import {
@@ -30,6 +35,7 @@ const orgWith = (primaryContactId: string | null, memberships = [{ id: "m1", con
 
 beforeEach(() => {
   vi.clearAllMocks();
+  db.$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(db));
   db.partnerActivity.create.mockResolvedValue({});
   db.partnerApplication.updateMany.mockResolvedValue({ count: 1 });
 });
@@ -175,9 +181,16 @@ describe("sendPartnerContract", () => {
     expect(result).toEqual({ ok: true, bindingId: "binding-1" });
     expect(db.signingBinding.upsert).toHaveBeenCalledWith({
       where: { documentId_scopeKey: { documentId: "doc-1", scopeKey: `partner-app:${APP_ID}` } },
-      create: { documentId: "doc-1", versionId: "ver-1", scopeKey: `partner-app:${APP_ID}` },
+      create: { documentId: "doc-1", versionId: "ver-1", scopeKey: `partner-app:${APP_ID}`, termId: null, cycleId: null },
       update: { versionId: "ver-1" },
       select: { id: true },
+    });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "signing.binding.set",
+      entityId: "binding-1",
+      actor: { kind: "member", userId: "core-1" },
+      data: { documentId: "doc-1", versionId: "ver-1", scopeKey: `partner-app:${APP_ID}` },
+      request: undefined,
     });
     expect(db.partnerApplication.update).toHaveBeenCalledWith({
       where: { id: APP_ID },

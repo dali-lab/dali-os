@@ -3,10 +3,9 @@ import { z } from "zod";
 import { prisma } from "~/lib/db.server";
 import { requireAuth, forbidden } from "~/lib/auth";
 import { isAdmin, currentTerm } from "~/lib/roles";
-import { coreCycleTermIds } from "~/lib/core-cycle.server";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { parseJson } from "~/lib/validate";
-import { logRoleChange } from "~/admin/lib/access-audit.server";
+import { setLegacyRoles } from "~/admin/lib/member-roles.server";
 import { notifyAdminsOfPromotion } from "~/lib/promotion-notify.server";
 
 // Phase 2: PATCH body is a desired-set of legacy role labels. We translate:
@@ -16,7 +15,6 @@ import { notifyAdminsOfPromotion } from "~/lib/promotion-notify.server";
 // `memberId` in the route param is now the User.id (renamed semantically).
 
 const MEMBER_ROLES = ["Admin", "HiringLead"] as const;
-type LegacyRole = (typeof MEMBER_ROLES)[number];
 
 const RolesPatchSchema = z.object({
   roles: z.array(z.enum(MEMBER_ROLES)).max(MEMBER_ROLES.length),
@@ -50,78 +48,18 @@ export async function action({ request, params }: Route.ActionArgs) {
     );
   }
 
-  const [adminBefore, coreBefore] = await Promise.all([
-    prisma.adminMembership.findUnique({
-      where: { userId },
-      select: { id: true },
-    }),
-    prisma.coreAssignment.findFirst({
-      where: { userId, termId: term.id, leadTitle: "Hiring Lead" },
-      select: { id: true },
-    }),
-  ]);
-  const before: LegacyRole[] = [
-    ...(adminBefore ? (["Admin"] as const) : []),
-    ...(coreBefore ? (["HiringLead"] as const) : []),
-  ];
-
-  const wantAdmin = roles.includes("Admin");
-  const wantHiringLead = roles.includes("HiringLead");
-
-  await prisma.$transaction(async (tx) => {
-    if (wantAdmin) {
-      await tx.adminMembership.upsert({
-        where: { userId },
-        update: {},
-        create: { userId, grantedBy: auth.user.sub },
-      });
-    } else {
-      await tx.adminMembership.deleteMany({ where: { userId } });
-    }
-
-    const cycleTermIds = await coreCycleTermIds(term.id);
-    if (wantHiringLead) {
-      const existing = await tx.coreAssignment.findMany({
-        where: {
-          userId,
-          termId: { in: cycleTermIds },
-          leadTitle: "Hiring Lead",
-        },
-        select: { termId: true },
-      });
-      const covered = new Set(existing.map((e) => e.termId));
-      const missing = cycleTermIds.filter((tid) => !covered.has(tid));
-      if (missing.length > 0) {
-        await tx.coreAssignment.createMany({
-          data: missing.map((termId) => ({
-            userId,
-            termId,
-            leadTitle: "Hiring Lead",
-          })),
-        });
-      }
-    } else {
-      await tx.coreAssignment.deleteMany({
-        where: {
-          userId,
-          termId: { in: cycleTermIds },
-          leadTitle: "Hiring Lead",
-        },
-      });
-    }
-  });
-
-  await logRoleChange({
+  const { hadHiringLead } = await setLegacyRoles({
+    userId,
+    roles,
+    termId: term.id,
     actorId: auth.user.sub,
-    targetUserId: userId,
-    before,
-    after: roles,
     request,
   });
+  const wantHiringLead = roles.includes("HiringLead");
 
   // A newly-granted Hiring Lead (Core) is a pay-affecting promotion — tell
   // admins (issue #1001). Admin itself is access-only, so it isn't notified.
-  if (wantHiringLead && !coreBefore) {
+  if (wantHiringLead && !hadHiringLead) {
     void notifyAdminsOfPromotion({
       userId,
       actorId: auth.user.sub,

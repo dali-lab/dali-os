@@ -1,11 +1,16 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/geocode.server", () => ({ geocodePlace: vi.fn() }));
 vi.mock("~/lib/places/cities.server", () => ({ getCity: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { geocodePlace } from "~/lib/geocode.server";
+import { emit } from "~/lib/events/emit.server";
 import { getCity } from "~/lib/places/cities.server";
 import { updateProfileFields } from "../profile-update.server";
 
@@ -15,6 +20,7 @@ const opts = { allowNetId: true };
 
 beforeEach(() => {
   vi.clearAllMocks();
+  (prisma as any).$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(prisma));
   db.user.findUnique.mockResolvedValue({ currentLocation: null });
   db.user.update.mockResolvedValue({});
 });
@@ -335,5 +341,49 @@ describe("alumni profile fields", () => {
       openToSpeaking: false,
       openToPortfolioReviews: true,
     });
+  });
+});
+
+describe("member.profile.updated", () => {
+  const request = new Request("http://x");
+
+  it("emits the changed field names, never values, attributed to the editor", async () => {
+    await updateProfileFields("u1", { pronouns: "she/her", birthday: "2000-02-03" }, { allowNetId: false, actorId: "admin", request });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "member.profile.updated",
+      entityId: "u1",
+      actor: { kind: "member", userId: "admin" },
+      data: { fields: ["pronouns", "birthday"] },
+      request,
+    });
+  });
+
+  it("attributes a self edit to the member when no actor is given", async () => {
+    await updateProfileFields("u1", { hometown: "Hanover" }, { allowNetId: false });
+    expect(vi.mocked(emit).mock.calls[0]![1]).toMatchObject({ actor: { kind: "member", userId: "u1" } });
+  });
+
+  it("emits nothing for an empty patch", async () => {
+    await updateProfileFields("u1", {}, { allowNetId: false });
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("emits nothing when validation fails", async () => {
+    await expect(updateProfileFields("u1", { timeZone: "Mars/Olympus" }, opts)).rejects.toMatchObject({ field: "timeZone" });
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("emits nothing when the write hits a unique violation", async () => {
+    db.user.update.mockRejectedValue({ code: "P2002", meta: { target: ["handle"] } });
+    await expect(updateProfileFields("u1", { handle: "ada" }, opts)).rejects.toBeTruthy();
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("uses a passed transaction instead of opening one", async () => {
+    const tx = { user: { update: vi.fn().mockResolvedValue({}) } };
+    await updateProfileFields("u1", { hometown: "Hanover" }, { allowNetId: false }, tx as never);
+    expect(db.$transaction).not.toHaveBeenCalled();
+    expect(tx.user.update).toHaveBeenCalled();
+    expect(emit).toHaveBeenCalledWith(tx, expect.anything());
   });
 });

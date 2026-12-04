@@ -17,7 +17,7 @@ import { useDialog } from "~/components/ui/dialog";
 import { Avatar } from "~/components/ui/Avatar";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { prisma } from "~/lib/db.server";
-import { logAuditEvent } from "~/lib/audit";
+import { setFigmaInvited } from "~/members/lib/member-onboarding.server";
 import { effectiveStartTermId, eligibleStartTerms } from "~/hiring/lib/start-terms";
 import { setApplicationStartTerm } from "~/hiring/lib/start-terms.server";
 import { resolvePhotoUrl } from "~/lib/photo";
@@ -355,10 +355,7 @@ export async function action({ request }: Route.ActionArgs) {
     const invited = form.get("invited") === "true";
     if (!userId) return Response.json({ error: "Missing userId" }, { status: 400 });
 
-    await prisma.user.update({
-      where: { id: userId },
-      data: { figmaInvitedAt: invited ? new Date() : null },
-    });
+    await setFigmaInvited({ userId, invited, actorId: auth.user.sub, request });
     return Response.json({ ok: true, figmaInvited: invited });
   }
 
@@ -417,25 +414,13 @@ export async function action({ request }: Route.ActionArgs) {
   if (intent === "bind-profile-form") {
     const formId = String(form.get("formId") ?? "");
     if (!formId) return Response.json({ error: "Choose a form to use." }, { status: 400 });
-    const result = await setOnboardingFormBinding(formId, auth.user.sub);
+    const result = await setOnboardingFormBinding(formId, auth.user.sub, request);
     if (!result.ok) return Response.json({ error: result.error }, { status: 400 });
-    await logAuditEvent({
-      action: "hiring.onboarding-form.set",
-      userId: auth.user.sub,
-      targetId: formId,
-      request,
-    });
     return Response.json({ ok: true });
   }
 
   if (intent === "clear-profile-form") {
-    await clearOnboardingFormBinding();
-    await logAuditEvent({
-      action: "hiring.onboarding-form.clear",
-      userId: auth.user.sub,
-      targetId: "onboarding-profile",
-      request,
-    });
+    await clearOnboardingFormBinding(auth.user.sub, request);
     return Response.json({ ok: true });
   }
 

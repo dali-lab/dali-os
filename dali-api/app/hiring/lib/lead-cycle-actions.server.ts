@@ -5,6 +5,7 @@ import { prisma } from "~/lib/db.server";
 import { afterCommit, withEvents, type EventTx } from "~/lib/events/emit.server";
 import { recordCycleStatus } from "~/hiring/lib/cycle-status.server";
 import { logAuditEvent } from "~/lib/audit";
+import { bindVersion, unbindVersion } from "~/signing/lib/activate.server";
 import { isAdmin } from "~/lib/roles";
 import { sendDomainAddedNotice } from "~/hiring/lib/domain-added-notice";
 import { changeApplicants } from "~/hiring/lib/cycle-applicants.server";
@@ -454,33 +455,24 @@ const setConfidentialityAgreementAction: LeadCycleActionHandler = async ({ reque
     });
     if (!version) return cycleRedirect(request, cycleId);
     // Updated in place so earlier signatures stay on record; members re-sign the new version.
-    const bound = existing
-      ? await prisma.signingBinding.update({
-          where: { id: existing.id },
-          data: { versionId, documentId: version.documentId, scopeKey },
-          select: { id: true },
-        })
-      : await prisma.signingBinding.create({
-          data: { documentId: version.documentId, versionId, scopeKey, cycleId },
-          select: { id: true },
-        });
-    await logAuditEvent({
-      action: "signing.bind",
+    await bindVersion({
+      documentId: version.documentId,
+      versionId,
+      scopeKey,
+      cycleId,
+      bindingId: existing?.id,
       userId: actorId,
-      targetId: version.documentId,
-      metadata: { versionId, scopeKey, bindingId: bound.id },
       request,
     });
   } else if (existing) {
     if (existing._count.signatures > 0) {
       return cycleRedirect(request, cycleId, { notice: "confidentiality-signed" });
     }
-    await prisma.signingBinding.delete({ where: { id: existing.id } });
-    await logAuditEvent({
-      action: "signing.unbind",
+    await unbindVersion({
+      bindingId: existing.id,
+      documentId: existing.documentId,
+      scopeKey,
       userId: actorId,
-      targetId: existing.documentId,
-      metadata: { scopeKey, bindingId: existing.id },
       request,
     });
   }

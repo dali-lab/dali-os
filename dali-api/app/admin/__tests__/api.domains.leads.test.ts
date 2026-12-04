@@ -4,10 +4,9 @@ const h = vi.hoisted(() => ({
   requireAuth: vi.fn(),
   isAdmin: vi.fn(),
   currentTerm: vi.fn(),
-  logDomainLeadChange: vi.fn(),
+  addDomainLead: vi.fn(),
+  removeDomainLead: vi.fn(),
   findMany: vi.fn(),
-  create: vi.fn(),
-  del: vi.fn(),
 }));
 
 vi.mock("~/lib/auth", async (importOriginal) => ({
@@ -16,9 +15,12 @@ vi.mock("~/lib/auth", async (importOriginal) => ({
 }));
 vi.mock("~/lib/roles", () => ({ isAdmin: h.isAdmin, currentTerm: h.currentTerm }));
 vi.mock("~/lib/cors", () => ({ withCors: (_r: Request, res: Response) => res, handlePreflight: () => null }));
-vi.mock("~/admin/lib/access-audit.server", () => ({ logDomainLeadChange: h.logDomainLeadChange }));
+vi.mock("~/admin/lib/domain-leads.server", () => ({
+  addDomainLead: h.addDomainLead,
+  removeDomainLead: h.removeDomainLead,
+}));
 vi.mock("~/lib/db.server", () => ({
-  prisma: { domainLeadAssignment: { findMany: h.findMany, create: h.create, delete: h.del } },
+  prisma: { domainLeadAssignment: { findMany: h.findMany } },
 }));
 
 import { action, loader } from "~/admin/routes/api.domains.$domainId.leads";
@@ -54,8 +56,8 @@ describe("domain leads: admin gate", () => {
     expect((await call(action, req("POST", { userId: "u1" }))).status).toBe(403);
     expect((await call(action, req("DELETE", { assignmentId: "a1" }))).status).toBe(403);
     expect(h.findMany).not.toHaveBeenCalled();
-    expect(h.create).not.toHaveBeenCalled();
-    expect(h.del).not.toHaveBeenCalled();
+    expect(h.addDomainLead).not.toHaveBeenCalled();
+    expect(h.removeDomainLead).not.toHaveBeenCalled();
   });
 });
 
@@ -72,29 +74,23 @@ describe("loader", () => {
 });
 
 describe("POST (add a lead)", () => {
-  it("creates the assignment for the current term and audits it", async () => {
-    h.create.mockResolvedValue({ id: "a1" });
+  it("adds the lead for the current term through addDomainLead", async () => {
+    h.addDomainLead.mockResolvedValue({ id: "a1" });
     const res = await call(action, req("POST", { userId: "u1" }));
     expect(res.status).toBe(201);
-    expect(h.create).toHaveBeenCalledWith({
-      data: { userId: "u1", domainId: "d1", termId: "t1" },
-      include: { user: true, domain: true, term: true },
+    expect(h.addDomainLead).toHaveBeenCalledWith({
+      userId: "u1",
+      domainId: "d1",
+      termId: "t1",
+      actorId: "admin-1",
+      request: expect.any(Request),
     });
-    expect(h.logDomainLeadChange).toHaveBeenCalledWith(
-      expect.objectContaining({
-        kind: "add",
-        actorId: "admin-1",
-        targetUserId: "u1",
-        domainId: "d1",
-        assignmentId: "a1",
-        termId: "t1",
-      }),
-    );
+    expect(await res.json()).toEqual({ id: "a1" });
   });
 
   it("400s a body without a userId and creates nothing", async () => {
     expect((await call(action, req("POST", {}))).status).toBe(400);
-    expect(h.create).not.toHaveBeenCalled();
+    expect(h.addDomainLead).not.toHaveBeenCalled();
   });
 
   it("500s with an explanation when there is no current term", async () => {
@@ -102,31 +98,24 @@ describe("POST (add a lead)", () => {
     const res = await call(action, req("POST", { userId: "u1" }));
     expect(res.status).toBe(500);
     expect((await res.json()).error).toMatch(/No current Term/);
-    expect(h.create).not.toHaveBeenCalled();
+    expect(h.addDomainLead).not.toHaveBeenCalled();
   });
 });
 
 describe("DELETE (remove a lead)", () => {
-  it("deletes by assignment id and audits the removed lead's user and term", async () => {
-    h.del.mockResolvedValue({ userId: "u9", termId: "t0" });
+  it("removes through removeDomainLead", async () => {
     const res = await call(action, req("DELETE", { assignmentId: "a1" }));
-    expect(h.del).toHaveBeenCalledWith({ where: { id: "a1" } });
-    expect(h.logDomainLeadChange).toHaveBeenCalledWith(
-      expect.objectContaining({
-        kind: "remove",
-        actorId: "admin-1",
-        targetUserId: "u9",
-        domainId: "d1",
-        assignmentId: "a1",
-        termId: "t0",
-      }),
-    );
+    expect(h.removeDomainLead).toHaveBeenCalledWith({
+      assignmentId: "a1",
+      actorId: "admin-1",
+      request: expect.any(Request),
+    });
     expect(await res.json()).toEqual({ ok: true });
   });
 
   it("400s a body without an assignmentId", async () => {
     expect((await call(action, req("DELETE", {}))).status).toBe(400);
-    expect(h.del).not.toHaveBeenCalled();
+    expect(h.removeDomainLead).not.toHaveBeenCalled();
   });
 });
 

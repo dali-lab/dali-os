@@ -305,15 +305,9 @@ describe("set_domain_eligibility", () => {
       domainId: "d1",
       level: "P3",
       actorId: ME,
+      cycleId: null,
+      request: undefined,
     });
-  });
-
-  it("audits the change", async () => {
-    mockPrisma.domainEligibility.findFirst.mockResolvedValue(null);
-    await runSetDomainEligibility(ME, { userId: "u1", domainId: "d1", level: "P3" });
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "staffing.eligibility.set", userId: ME, targetId: "u1" }),
-    );
   });
 
   it("updates when present, rather than duplicating", async () => {

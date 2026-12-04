@@ -1,4 +1,5 @@
 import { prisma } from "~/lib/db.server";
+import { emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 import { BadRequestError, ConflictError } from "~/lib/http-error";
 import { geocodePlace } from "~/lib/geocode.server";
 import { getCity } from "~/lib/places/cities.server";
@@ -163,7 +164,8 @@ async function applyLocation(
 export async function updateProfileFields(
   targetId: string,
   patch: ProfilePatch,
-  { allowNetId }: { allowNetId: boolean },
+  { allowNetId, actorId, request }: { allowNetId: boolean; actorId?: string; request?: Request },
+  tx?: EventTx,
 ): Promise<ProfileUpdateResult> {
   const data: Record<string, string | number | boolean | string[] | Date | null> = {};
   const updated: ProfileUpdateResult["updated"] = {};
@@ -294,7 +296,16 @@ export async function updateProfileFields(
   }
 
   try {
-    await prisma.user.update({ where: { id: targetId }, data });
+    await withEventsTx(tx, async (db) => {
+      await db.user.update({ where: { id: targetId }, data });
+      await emit(db, {
+        type: "member.profile.updated",
+        entityId: targetId,
+        actor: memberActor(actorId ?? targetId),
+        data: { fields: Object.keys(updated) },
+        request,
+      });
+    });
   } catch (e) {
     const fields = uniqueViolationFields(e);
     if (fields.some((f) => f.includes("handle"))) {

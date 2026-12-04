@@ -3,7 +3,13 @@ import { Link, redirect, useLoaderData, useFetcher } from "react-router";
 import { MultiSelect, Tooltip } from "~/components/ui/floating";
 import type { Route } from "./+types/members.groups";
 import { prisma } from "~/lib/db.server";
-import { logAuditEvent } from "~/lib/audit";
+import {
+  addGroupMember,
+  createGroup,
+  deleteGroup,
+  removeGroupMember,
+  setGroupArchived,
+} from "~/members/lib/group-definitions.server";
 import { listAllGroups } from "~/lib/groups.server";
 import { requireAuth, forbidden } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
@@ -179,19 +185,11 @@ export async function action({ request }: Route.ActionArgs) {
               select: { id: true },
             })
           ).map((t) => t.id);
-    const created = await prisma.groupDefinition.create({
-      data: {
-        name,
-        type: "Static",
-        staticMemberIds: memberIds,
-        boundTermIds: validTermIds,
-      },
-    });
-    await logAuditEvent({
-      action: "group.create",
-      userId: auth.user.sub,
-      targetId: created.id,
-      metadata: { name, memberCount: memberIds.length },
+    await createGroup({
+      name,
+      staticMemberIds: memberIds,
+      boundTermIds: validTermIds,
+      actorId: auth.user.sub,
       request,
     });
     return null;
@@ -207,14 +205,7 @@ export async function action({ request }: Route.ActionArgs) {
     if (!group) return Response.json({ error: "Group not found" }, { status: 404 });
     if (group.systemKey)
       return Response.json({ error: "System-managed groups cannot be deleted" }, { status: 400 });
-    await prisma.groupDefinition.delete({ where: { id: groupId } });
-    await logAuditEvent({
-      action: "group.delete",
-      userId: auth.user.sub,
-      targetId: groupId,
-      metadata: { name: group.name },
-      request,
-    });
+    await deleteGroup({ groupId, name: group.name, actorId: auth.user.sub, request });
     return null;
   }
 
@@ -228,17 +219,7 @@ export async function action({ request }: Route.ActionArgs) {
     if (group.systemKey)
       return Response.json({ error: "System-managed groups cannot be archived" }, { status: 400 });
     const archived = intent === "archive-group";
-    await prisma.groupDefinition.update({
-      where: { id: groupId },
-      data: { archivedAt: archived ? new Date() : null },
-    });
-    await logAuditEvent({
-      action: "group.update",
-      userId: auth.user.sub,
-      targetId: groupId,
-      metadata: { archived },
-      request,
-    });
+    await setGroupArchived({ groupId, archived, actorId: auth.user.sub, request });
     return null;
   }
 
@@ -253,12 +234,11 @@ export async function action({ request }: Route.ActionArgs) {
     if (next.length === 0)
       return Response.json({ error: "Cannot remove last member; delete the group instead" }, { status: 400 });
     if (next.length === group.staticMemberIds.length) return null;
-    await prisma.groupDefinition.update({ where: { id: groupId }, data: { staticMemberIds: next } });
-    await logAuditEvent({
-      action: "group.member.remove",
-      userId: auth.user.sub,
-      targetId: groupId,
-      metadata: { memberId: userId, memberCount: next.length },
+    await removeGroupMember({
+      groupId,
+      memberId: userId,
+      staticMemberIds: group.staticMemberIds,
+      actorId: auth.user.sub,
       request,
     });
     return null;
@@ -272,15 +252,11 @@ export async function action({ request }: Route.ActionArgs) {
     if (group.type !== "Static")
       return Response.json({ error: "Dynamic groups update automatically from assignments" }, { status: 400 });
     if (group.staticMemberIds.includes(userId)) return null;
-    await prisma.groupDefinition.update({
-      where: { id: groupId },
-      data: { staticMemberIds: [...group.staticMemberIds, userId] },
-    });
-    await logAuditEvent({
-      action: "group.member.add",
-      userId: auth.user.sub,
-      targetId: groupId,
-      metadata: { memberId: userId, memberCount: group.staticMemberIds.length + 1 },
+    await addGroupMember({
+      groupId,
+      memberId: userId,
+      staticMemberIds: group.staticMemberIds,
+      actorId: auth.user.sub,
       request,
     });
     return null;
