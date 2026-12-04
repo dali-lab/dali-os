@@ -15,7 +15,7 @@ vi.mock("~/projects/lib/term-forms-needs-core.server", () => ({ loadTermFormsNee
 vi.mock("~/signing/lib/needs-core.server", () => ({ loadAgreementsNeedsCore: m.agreements }));
 
 import { loader as termFormsCount } from "../api.core.term-forms.count";
-import { loader as agreementsCount } from "../api.core.agreements.count";
+import { loader as agreementsCount } from "~/signing/routes/api.core.agreements.count";
 
 const call = async (loader: unknown, path: string) =>
   (await (loader as (a: unknown) => Promise<Response>)({ request: new Request(`https://os.example${path}`) })) as Response;

@@ -564,7 +564,7 @@ export default [
   route("api/expenses/review-count", "expenses/routes/api.expenses.review-count.ts"),
   route("api/core/term-forms", "core/routes/api.core.term-forms.ts"),
   route("api/core/term-forms/count", "core/routes/api.core.term-forms.count.ts"),
-  route("api/core/agreements/count", "core/routes/api.core.agreements.count.ts"),
+  route("api/core/agreements/count", "signing/routes/api.core.agreements.count.ts"),
   route("api/feature-flags/:key", "admin/routes/api.feature-flags.$key.ts"),
   route("api/infra/action", "admin/routes/api.infra.action.ts"),
   route("api/infra/config", "admin/routes/api.infra.config.ts"),

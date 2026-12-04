@@ -4,7 +4,7 @@ import { Pill } from "~/components/ui/Pill";
 import { ProgressBar } from "~/components/ui/ProgressBar";
 import { buttonClasses } from "~/components/ui/Button";
 import { cn } from "~/lib/cn";
-import { NeedsCoreList, SectionLabel } from "./NeedsCoreList";
+import { NeedsCoreList, SectionLabel } from "~/components/NeedsCoreList";
 import type { TermFormRow } from "~/projects/lib/term-forms.server";
 import type { TermFormsNeedsCoreItem } from "~/projects/lib/term-forms-needs-core.server";
 import {

@@ -30,7 +30,7 @@ import { useConfirmSubmit } from "~/components/ui/dialog";
 import { formatDateTime } from "~/lib/display";
 import { Tooltip, InfoTip } from "~/components/ui/floating";
 import { recipientSummary } from "~/signing/lib/recipient-summary";
-import { NeedsCoreList } from "~/projects/components/term-forms/NeedsCoreList";
+import { NeedsCoreList } from "~/components/NeedsCoreList";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 
 // Derived from the loader so no server module crosses into the client bundle.
