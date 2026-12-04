@@ -10,6 +10,7 @@ import { ownsGoogleEvent } from "~/calendar/lib/meeting-occurrences";
 import { followingRule, googleInstanceOriginalStart, rruleWithUntil } from "~/calendar/lib/meeting-occurrences";
 import { bookRoomsForEvent, claimEventRoomBookings, releaseEventRoomBookings, releaseRoomBookings, retimeEventRoomBookings, truncateEventRoomBookings } from "~/rooms/lib/rooms.server";
 import { resolveEventWorkLog, retimeEventWorkLog, workLogShapeError, writeEventWorkLog } from "~/calendar/lib/calendar-actions/event-work-log.server";
+import { deleteTimeEntriesWhere } from "~/calendar/lib/time-entry-writes.server";
 import { assertLinkOwned } from "~/calendar/lib/calendar-actions/shared.server";
 
 type EventScope = "this" | "following" | "all";
@@ -323,7 +324,7 @@ export async function handleEventAction(
       // left behind as an entry pointing at an event that no longer exists.
       // Same for any room it held. The hold is keyed by the series master for
       // a recurring event, not the instance id.
-      await prisma.timeEntry.deleteMany({ where: { userId, sourceEventId: eventId } });
+      await deleteTimeEntriesWhere({ userId, sourceEventId: eventId });
       const holdKey = recurringEventId ?? eventId;
       const occurrenceStart =
         googleInstanceOriginalStart(eventId, recurringEventId) ??

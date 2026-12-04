@@ -62,6 +62,13 @@ describe("importPayrollCsvs", () => {
     expect(ingestNotes).not.toHaveBeenCalled();
   });
 
+  it("hands the uploader, file and request to each ingest", async () => {
+    const request = new Request("http://x");
+    await importPayrollCsvs({ timesheet: TIMESHEET, notes: NOTES, uploadedById: "u1", request });
+    expect(ingestTimesheet).toHaveBeenCalledWith([], { fileName: "t.csv", uploadedById: "u1", request });
+    expect(ingestNotes).toHaveBeenCalledWith([], { fileName: NOTES.fileName, uploadedById: "u1", request });
+  });
+
   it("returns the page's summary shape", async () => {
     const out = await importPayrollCsvs({ timesheet: TIMESHEET, notes: NOTES, uploadedById: "u1" });
     expect(out).toEqual({

@@ -8,7 +8,6 @@ import { z } from "zod";
 import { requireAuth, forbidden } from "~/lib/auth";
 import { isCore } from "~/lib/roles";
 import { parseJson } from "~/lib/validate";
-import { logAuditEvent } from "~/lib/audit";
 import { isFeatureFlagKey, ROLE_TARGETS } from "~/lib/feature-flags";
 import { updateFlag } from "~/lib/feature-flags.server";
 
@@ -40,25 +39,12 @@ export async function action({ request, params }: Route.ActionArgs) {
   if (parsed instanceof Response) return parsed;
 
   try {
-    await updateFlag(key, parsed);
+    await updateFlag(key, parsed, { userId: auth.user.sub, request });
   } catch (err) {
     return Response.json(
       { error: err instanceof Error ? err.message : "Couldn't save the flag" },
       { status: 400 },
     );
   }
-  await logAuditEvent({
-    action: "feature-flags.update",
-    userId: auth.user.sub,
-    targetId: key,
-    metadata: {
-      enabled: parsed.enabled,
-      everyone: parsed.everyone,
-      roles: parsed.roles,
-      userCount: parsed.userIds.length,
-      variant: parsed.variant,
-    },
-    request,
-  });
   return Response.json({ ok: true });
 }

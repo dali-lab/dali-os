@@ -5,13 +5,17 @@ const m = vi.hoisted(() => ({
     expenseCard: { findUnique: vi.fn() },
     cardStatementCharge: { findMany: vi.fn(), createManyAndReturn: vi.fn(), update: vi.fn() },
     expense: { findMany: vi.fn(), updateMany: vi.fn() },
+    $transaction: vi.fn(),
   },
 }));
-const audit = vi.hoisted(() => vi.fn());
-vi.mock("~/lib/audit", () => ({ logAuditEvent: audit }));
 vi.mock("~/lib/db.server", () => ({ prisma: m.prisma }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 
 import type { ExpenseViewer } from "../access";
+import { emit } from "~/lib/events/emit.server";
 import { ExpenseError } from "../errors";
 import { importStatement, listCharges } from "../statements.server";
 
@@ -39,6 +43,7 @@ const stored = (id: string, merchant: string, amount: string, day = "2026-11-18"
 
 beforeEach(() => {
   vi.clearAllMocks();
+  m.prisma.$transaction.mockImplementation((fn: (tx: unknown) => unknown) => fn(m.prisma));
   m.prisma.expenseCard.findUnique.mockResolvedValue({ id: "c1" });
   m.prisma.cardStatementCharge.createManyAndReturn.mockImplementation(async ({ data }: { data: unknown[] }) =>
     data.map((_, i) => stored(`n${i}`, "X", "1.00")),
@@ -165,14 +170,56 @@ describe("listCharges", () => {
   });
 });
 
-describe("importStatement audit", () => {
-  it("records the import against the card", async () => {
+describe("importStatement events", () => {
+  it("emits one import event against the card", async () => {
     await importStatement(owner, "c1", csv("11/17/2026,A,1.00", "11/18/2026,B,2.00"), map);
-    expect(audit).toHaveBeenCalledWith({ action: "expense.statement.import", userId: "u", targetId: "c1", metadata: { imported: 2, skipped: 0 } });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(m.prisma, {
+      type: "expense.statement.imported",
+      entityId: "c1",
+      actor: { kind: "member", userId: "u" },
+      data: { imported: 2, skipped: 0 },
+    });
   });
 
-  it("records nothing when the import is refused", async () => {
+  it("emits nothing when every row was already imported", async () => {
+    m.prisma.cardStatementCharge.findMany.mockResolvedValueOnce([]);
+    m.prisma.cardStatementCharge.createManyAndReturn.mockResolvedValueOnce([]);
+    await importStatement(owner, "c1", csv("11/17/2026,A,1.00"), map);
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("emits nothing when the import is refused or the insert throws", async () => {
     await code(importStatement(viewer(), "c1", csv("11/17/2026,A,1.00"), map));
-    expect(audit).not.toHaveBeenCalled();
+    m.prisma.cardStatementCharge.createManyAndReturn.mockRejectedValueOnce(new Error("db"));
+    await code(importStatement(owner, "c1", csv("11/17/2026,A,1.00"), map));
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("emits a system match for each charge the import links", async () => {
+    m.prisma.cardStatementCharge.findMany.mockImplementation(async (args: { where: { expense?: unknown } }) =>
+      args.where.expense ? [stored("ch1", "GNOMON COPY", "36.87")] : [],
+    );
+    m.prisma.expense.findMany.mockResolvedValue([
+      { id: "e1", cardId: "c1", merchant: "Gnomon Copy", purchasedAt: new Date("2026-11-17T00:00:00Z"), total: dec("36.87"), extraction: null },
+    ]);
+    await importStatement(owner, "c1", csv("11/18/2026,GNOMON COPY,36.87"), map);
+    expect(emit).toHaveBeenCalledWith(m.prisma, {
+      type: "expense.charge.matched",
+      entityId: "e1",
+      actor: { kind: "system" },
+      data: { chargeId: "ch1", auto: true },
+    });
+  });
+
+  it("emits no match when another import claimed the expense first", async () => {
+    m.prisma.cardStatementCharge.findMany.mockImplementation(async (args: { where: { expense?: unknown } }) =>
+      args.where.expense ? [stored("ch1", "GNOMON COPY", "36.87")] : [],
+    );
+    m.prisma.expense.findMany.mockResolvedValue([
+      { id: "e1", cardId: "c1", merchant: "Gnomon Copy", purchasedAt: new Date("2026-11-17T00:00:00Z"), total: dec("36.87"), extraction: null },
+    ]);
+    m.prisma.expense.updateMany.mockResolvedValueOnce({ count: 0 });
+    await importStatement(owner, "c1", csv("11/18/2026,GNOMON COPY,36.87"), map);
+    expect(emit).not.toHaveBeenCalledWith(m.prisma, expect.objectContaining({ type: "expense.charge.matched" }));
   });
 });

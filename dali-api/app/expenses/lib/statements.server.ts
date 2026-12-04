@@ -1,5 +1,6 @@
 import type { Prisma } from "~/generated/prisma/client";
-import { auditExpense } from "./audit.server";
+import { emit, memberActor, SYSTEM, withEvents } from "~/lib/events/emit.server";
+import { recordChargeMatch } from "./charge-match.server";
 import { prisma } from "~/lib/db.server";
 import { canImportStatement, canViewCard, type ExpenseViewer } from "./access";
 import { ExpenseError } from "./errors";
@@ -69,11 +70,13 @@ export async function runAutoMatch(cardId: string) {
   const linked = new Set<string>();
   for (const m of outcome.matches) {
     try {
-      const r = await prisma.expense.updateMany({
-        where: { id: m.expenseId, status: "APPROVED", statementChargeId: null },
-        data: { statementChargeId: m.chargeId },
+      const didLink = await recordChargeMatch({
+        expenseId: m.expenseId,
+        chargeId: m.chargeId,
+        where: { status: "APPROVED", statementChargeId: null },
+        actor: SYSTEM,
       });
-      if (r.count === 1) {
+      if (didLink) {
         matched++;
         linked.add(m.chargeId);
       }
@@ -111,36 +114,47 @@ export async function importStatement(
   const known = new Set(existing.map((e) => e.fingerprint));
   const fresh = parsed.rows.filter((r) => !known.has(r.fingerprint));
 
-  const created = await prisma.cardStatementCharge.createManyAndReturn({
-    data: fresh.map((r) => ({
-      cardId,
-      postedAt: r.postedAt,
-      merchant: r.merchant,
-      amount: centsToDecimalString(r.amountCents),
-      fingerprint: r.fingerprint,
-      rawRow: r.rawRow as Prisma.InputJsonValue,
-      importedById: actor.userId,
-    })),
-    skipDuplicates: true,
+  const created = await withEvents(async (db) => {
+    const rows = await db.cardStatementCharge.createManyAndReturn({
+      data: fresh.map((r) => ({
+        cardId,
+        postedAt: r.postedAt,
+        merchant: r.merchant,
+        amount: centsToDecimalString(r.amountCents),
+        fingerprint: r.fingerprint,
+        rawRow: r.rawRow as Prisma.InputJsonValue,
+        importedById: actor.userId,
+      })),
+      skipDuplicates: true,
+    });
+
+    const refunds = rows.filter((c) => cents(c.amount) < 0);
+    if (refunds.length > 0) {
+      const originals = await db.cardStatementCharge.findMany({
+        where: { cardId, amount: { in: refunds.map((r) => centsToDecimalString(-cents(r.amount))) } },
+      });
+      const pool: MatchCharge[] = originals.map((c) => ({ id: c.id, cardId, merchant: c.merchant, postedAt: c.postedAt, amountCents: cents(c.amount) }));
+      for (const refund of refunds) {
+        const originalId = findRefundOriginal(
+          { id: refund.id, cardId, merchant: refund.merchant, postedAt: refund.postedAt, amountCents: cents(refund.amount) },
+          pool,
+        );
+        if (originalId) await db.cardStatementCharge.update({ where: { id: refund.id }, data: { refundOfChargeId: originalId } });
+      }
+    }
+
+    if (rows.length > 0) {
+      await emit(db, {
+        type: "expense.statement.imported",
+        entityId: cardId,
+        actor: memberActor(actor.userId),
+        data: { imported: rows.length, skipped: parsed.rows.length - rows.length },
+      });
+    }
+    return rows;
   });
 
-  const refunds = created.filter((c) => cents(c.amount) < 0);
-  if (refunds.length > 0) {
-    const originals = await prisma.cardStatementCharge.findMany({
-      where: { cardId, amount: { in: refunds.map((r) => centsToDecimalString(-cents(r.amount))) } },
-    });
-    const pool: MatchCharge[] = originals.map((c) => ({ id: c.id, cardId, merchant: c.merchant, postedAt: c.postedAt, amountCents: cents(c.amount) }));
-    for (const refund of refunds) {
-      const originalId = findRefundOriginal(
-        { id: refund.id, cardId, merchant: refund.merchant, postedAt: refund.postedAt, amountCents: cents(refund.amount) },
-        pool,
-      );
-      if (originalId) await prisma.cardStatementCharge.update({ where: { id: refund.id }, data: { refundOfChargeId: originalId } });
-    }
-  }
-
   const match = await runAutoMatch(cardId);
-  await auditExpense(actor, "expense.statement.import", cardId, { imported: created.length, skipped: parsed.rows.length - created.length });
   return {
     imported: created.length,
     skipped: parsed.rows.length - created.length,
