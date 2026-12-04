@@ -35,3 +35,45 @@ export async function patchScheduledMeeting(
     await recordMeetingUpdated(db, { meetingId, actor: memberActor(actorUserId), scope: "fields", field });
   });
 }
+
+export function recordNoteAttached(
+  tx: EventTx,
+  args: { meetingId: string; pageId: string; occurrenceStart: Date; actorId: string },
+) {
+  return emit(tx, {
+    type: "meeting.note_attached",
+    entityId: args.meetingId,
+    actor: memberActor(args.actorId),
+    data: { pageId: args.pageId, occurrenceStart: args.occurrenceStart.toISOString() },
+  });
+}
+
+export function recordNoteDetached(tx: EventTx, args: { meetingId: string; pageId: string; actorId: string }) {
+  return emit(tx, {
+    type: "meeting.note_detached",
+    entityId: args.meetingId,
+    actor: memberActor(args.actorId),
+    data: { pageId: args.pageId },
+  });
+}
+
+export function recordWhiteboardAttached(tx: EventTx, args: { meetingId: string; pageId: string; actorId: string }) {
+  return emit(tx, {
+    type: "meeting.whiteboard_attached",
+    entityId: args.meetingId,
+    actor: memberActor(args.actorId),
+    data: { pageId: args.pageId },
+  });
+}
+
+export function recordSeriesNotebookSet(
+  tx: EventTx,
+  args: { meetingId: string; notebookId: string | null; scope: "future" | "all"; actorId: string },
+) {
+  return emit(tx, {
+    type: "meeting.series_notebook_set",
+    entityId: args.meetingId,
+    actor: memberActor(args.actorId),
+    data: { notebookId: args.notebookId, scope: args.scope },
+  });
+}

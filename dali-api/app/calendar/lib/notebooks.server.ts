@@ -1,4 +1,10 @@
 import { prisma } from "~/lib/db.server";
+import { withEvents } from "~/lib/events/emit.server";
+import {
+  recordNoteAttached,
+  recordNoteDetached,
+  recordSeriesNotebookSet,
+} from "~/calendar/lib/meeting-events.server";
 import type { WorkspaceType } from "~/generated/prisma/client";
 import { isCore, isLabMemberOrAlum, isProjectMember } from "~/lib/roles";
 import {
@@ -258,24 +264,32 @@ export async function detachNote(pageId: string, actorId: string): Promise<void>
   if (notebook && !(await canManageNotebook(actorId, notebook))) {
     throw new NotebookError("You can't manage this notebook", 403);
   }
+  const meetingId = page.meetingNoteId;
   if (!notebook) {
-    await prisma.page.update({
-      where: { id: pageId },
-      data: { meetingNoteId: null, meetingOccurrenceStart: null },
+    await withEvents(async (tx) => {
+      await tx.page.update({
+        where: { id: pageId },
+        data: { meetingNoteId: null, meetingOccurrenceStart: null },
+      });
+      await recordNoteDetached(tx, { meetingId, pageId, actorId });
     });
     return;
   }
 
   await assertCanEditFolder(notebook.parentPageId, actorId);
-  await prisma.page.update({
-    where: { id: pageId },
-    data: {
-      meetingNoteId: null,
-      meetingOccurrenceStart: null,
-      parentPageId: notebook.parentPageId,
-      position: await nextPosition(page.workspaceType, page.workspaceId, notebook.parentPageId),
-      pinnedAt: null,
-    },
+  const position = await nextPosition(page.workspaceType, page.workspaceId, notebook.parentPageId);
+  await withEvents(async (tx) => {
+    await tx.page.update({
+      where: { id: pageId },
+      data: {
+        meetingNoteId: null,
+        meetingOccurrenceStart: null,
+        parentPageId: notebook.parentPageId,
+        position,
+        pinnedAt: null,
+      },
+    });
+    await recordNoteDetached(tx, { meetingId, pageId, actorId });
   });
   await trashNotebookIfAbandoned(notebook.id);
   await syncMeetingShares(page.meetingNoteId);
@@ -368,9 +382,17 @@ export async function attachNote(
   });
 
   try {
-    await prisma.page.update({
-      where: { id: pageId },
-      data: { meetingNoteId: meeting.id, meetingOccurrenceStart: occurrence.originalStart },
+    await withEvents(async (tx) => {
+      await tx.page.update({
+        where: { id: pageId },
+        data: { meetingNoteId: meeting.id, meetingOccurrenceStart: occurrence.originalStart },
+      });
+      await recordNoteAttached(tx, {
+        meetingId: meeting.id,
+        pageId,
+        occurrenceStart: occurrence.originalStart,
+        actorId,
+      });
     });
   } catch (err) {
     if ((err as { code?: string }).code === "P2002") {
@@ -412,7 +434,10 @@ export async function setSeriesNotebook(
   await assertOrganizerOrCore(meeting.organizerId, actorId, "change a meeting's notebook");
   if (notebookId) await loadEditableNotebook(notebookId, actorId);
 
-  await prisma.scheduledMeeting.update({ where: { id: meeting.id }, data: { notebookId } });
+  await withEvents(async (tx) => {
+    await tx.scheduledMeeting.update({ where: { id: meeting.id }, data: { notebookId } });
+    await recordSeriesNotebookSet(tx, { meetingId: meeting.id, notebookId, scope: options.scope, actorId });
+  });
   await syncMeetingShares(meeting.id);
   if (options.scope !== "all" || !notebookId) return { moved: 0, skipped: 0 };
 

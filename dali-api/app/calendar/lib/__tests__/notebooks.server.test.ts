@@ -15,6 +15,10 @@ vi.mock("~/lib/db.server", () => ({
     $transaction: vi.fn(),
   },
 }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn(),
+}));
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn(), isLabMemberOrAlum: vi.fn(), isProjectMember: vi.fn() }));
 vi.mock("~/lib/pageAccess.server", () => ({
   getPageAccess: vi.fn(),
@@ -37,6 +41,7 @@ vi.mock("~/calendar/lib/meeting-roster.server", () => ({ resolveMeetingOccurrenc
 vi.mock("~/calendar/lib/meeting-shares.server", () => ({ syncMeetingShares: vi.fn(), removeMeetingShares: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
+import { emit } from "~/lib/events/emit.server";
 import { isCore, isLabMemberOrAlum, isProjectMember } from "~/lib/roles";
 import { getPageAccess, getPageAccessBulk, isUnderGoverningScope } from "~/lib/pageAccess.server";
 import {
@@ -164,7 +169,7 @@ beforeEach(() => {
   vi.mocked(syncMeetingShares).mockResolvedValue(undefined);
   vi.mocked(removeMeetingShares).mockResolvedValue(undefined);
   m.scheduledMeeting.updateMany.mockResolvedValue({ count: 0 });
-  m.$transaction.mockResolvedValue([]);
+  m.$transaction.mockImplementation(async (arg: unknown) => (typeof arg === "function" ? arg(prisma) : []));
 });
 
 describe("notebookErrorResponse", () => {
@@ -522,6 +527,21 @@ describe("detachNote", () => {
       where: { id: "doc1" },
       data: { meetingNoteId: null, meetingOccurrenceStart: null, parentPageId: "folder1", position: 5, pinnedAt: null },
     });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "meeting.note_detached",
+      entityId: "m1",
+      actor: { kind: "member", userId: "u1" },
+      data: { pageId: "doc1" },
+    });
+  });
+
+  it("emits nothing when the note is not a meeting note or the write throws", async () => {
+    pages({ doc1: note({ meetingNoteId: null }) });
+    await expect(detachNote("doc1", "u1")).rejects.toMatchObject({ status: 400 });
+    pages({ doc1: note() });
+    m.page.update.mockRejectedValueOnce(new Error("down"));
+    await expect(detachNote("doc1", "u1")).rejects.toThrow("down");
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("hands the notebook it left to the abandoned-notebook check", async () => {
@@ -600,6 +620,12 @@ describe("attachNote", () => {
       data: { meetingNoteId: "m1", meetingOccurrenceStart: OCC },
     });
     expect(moveIntoNotebook).not.toHaveBeenCalled();
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "meeting.note_attached",
+      entityId: "m1",
+      actor: { kind: "member", userId: "org1" },
+      data: { pageId: "doc1", occurrenceStart: OCC.toISOString() },
+    });
   });
 
   it("syncs the meeting's notebook shares only when the series has a notebook", async () => {
@@ -623,6 +649,7 @@ describe("attachNote", () => {
     m.page.findFirst.mockResolvedValue({ id: "other", archivedAt: null });
     expect((await rejection(attachNote("doc1", "m1", OCC, "org1"))).status).toBe(409);
     expect(m.page.update).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("only counts a live note as holding the occurrence", async () => {
@@ -731,6 +758,12 @@ describe("setSeriesNotebook", () => {
   it("future only sets the default and moves nothing", async () => {
     expect(await setSeriesNotebook("m1", "nb1", { scope: "future" }, "org1")).toEqual({ moved: 0, skipped: 0 });
     expect(m.scheduledMeeting.update).toHaveBeenCalledWith({ where: { id: "m1" }, data: { notebookId: "nb1" } });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "meeting.series_notebook_set",
+      entityId: "m1",
+      actor: { kind: "member", userId: "org1" },
+      data: { notebookId: "nb1", scope: "future" },
+    });
     expect(m.page.findMany).not.toHaveBeenCalled();
     expect(moveIntoNotebook).not.toHaveBeenCalled();
   });

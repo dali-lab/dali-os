@@ -367,6 +367,7 @@ describe("attachMeetingNote", () => {
 
     expect(res).toEqual({ ok: false, error: "Meeting not found", status: 404 });
     expect(p.scheduledMeeting.update).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("reports a notebook it created so the filing toast can undo it", async () => {
@@ -406,6 +407,12 @@ describe("attachMeetingNote", () => {
     const res = await attachMeetingNote({ meetingId: "m1", actorId: "org-1" });
 
     expect(res).toMatchObject({ ok: true, notePageId: "page-tab" });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "meeting.note_attached",
+      entityId: "m1",
+      actor: { kind: "member", userId: "org-1" },
+      data: { pageId: "page-tab", occurrenceStart: expect.any(String) },
+    });
     expect(p.scheduledMeeting.findUnique).toHaveBeenCalledWith(
       expect.objectContaining({
         select: expect.objectContaining({ notePages: expect.objectContaining({ where: { archivedAt: null } }) }),
@@ -1136,6 +1143,12 @@ describe("where a whiteboard is filed", () => {
       expect(projectPage).toHaveBeenCalledWith(
         expect.objectContaining({ projectId: "proj-3", parentPageId: "folder-atlas", kind: "Whiteboard" }),
       );
+      expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+        type: "meeting.whiteboard_attached",
+        entityId: "m1",
+        actor: { kind: "member", userId: "org-1" },
+        data: { pageId: "page-project" },
+      });
     });
 
     it("prefers the notebook's place over where the first note sits", async () => {
