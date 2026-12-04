@@ -1,11 +1,13 @@
 import { prisma } from "~/lib/db.server";
-import { isAdmin, isCore } from "~/lib/roles";
+import { isAdmin, isCore, isLabMemberOrAlum } from "~/lib/roles";
 import type { VisibilityRule } from "../types";
 
 export const MEMBERS_VISIBILITY = {
   "members-core": (_event, viewer, request) => isCore(viewer.userId, request),
   "members-core-or-subject": async (event, viewer, request) =>
     event.entityId === viewer.userId || (await isCore(viewer.userId, request)),
+  "members-lab-or-subject": async (event, viewer, request) =>
+    event.entityId === viewer.userId || (await isLabMemberOrAlum(viewer.userId, request)),
   "members-group": async (event, viewer) => {
     if (await isAdmin(viewer.userId)) return true;
     const group = await prisma.groupDefinition.findUnique({

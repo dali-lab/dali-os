@@ -156,6 +156,7 @@ export const AUDIT_ACTIONS = [
   "core.milestone.fill",
   "term.backfill",
   "member.create",
+  "member.profile.update",
   "alumni.legacy-role.set",
   "member.eligibility.remove",
   "member.resume.view",

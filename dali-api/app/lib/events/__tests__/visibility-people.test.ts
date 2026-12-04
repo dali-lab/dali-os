@@ -192,3 +192,13 @@ describe("community rules", () => {
     expect(await VISIBILITY["community-coffee-chat-responded"]!(accepted, { userId: "other" }, request)).toBe(false);
   });
 });
+
+describe("members-lab-or-subject", () => {
+  it("shows a profile change to the member and to lab members only", async () => {
+    expect(await VISIBILITY["members-lab-or-subject"]!(row({ entityId: "v" }), { userId: "v" }, request)).toBe(true);
+    expect(h.isLabMemberOrAlum).not.toHaveBeenCalled();
+    expect(await VISIBILITY["members-lab-or-subject"]!(row(), { userId: "v" }, request)).toBe(true);
+    h.isLabMemberOrAlum.mockResolvedValue(false);
+    expect(await VISIBILITY["members-lab-or-subject"]!(row(), { userId: "v" }, request)).toBe(false);
+  });
+});

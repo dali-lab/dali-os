@@ -884,10 +884,11 @@ export async function runProfileAction({
       return { error: "You don't have permission to edit this member." };
     }
     const photoUrlRaw = (form.get("photoUrl") as string | null)?.trim() ?? "";
-    await prisma.user.update({
-      where: { id: targetId },
-      data: { photoUrl: photoUrlRaw === "" ? null : photoUrlRaw },
-    });
+    await updateProfileFields(
+      targetId,
+      { photoUrl: photoUrlRaw },
+      { allowNetId: false, actorId: auth.user.sub, request },
+    );
     return redirect(redirectPathFor(request, targetId));
   }
 
@@ -926,7 +927,7 @@ export async function runProfileAction({
           outsideOfWork: String(form.get("outsideOfWork") ?? ""),
           askMeAbout: parseJsonList(String(form.get("askMeAbout") ?? "")),
         },
-        { allowNetId: false },
+        { allowNetId: false, actorId: auth.user.sub, request },
       );
       const on = (key: string) => form.get(key) === "on";
       await updateProfileFields(
@@ -940,7 +941,7 @@ export async function runProfileAction({
             speaking: on("speaking"),
           }),
         },
-        { allowNetId: false },
+        { allowNetId: false, actorId: auth.user.sub, request },
       );
     } catch (e) {
       if (e instanceof ProfileValidationError || e instanceof ProfileConflictError) {
@@ -970,7 +971,7 @@ export async function runProfileAction({
         birthday: text("birthday"),
         currentLocationGeonameId: text("currentLocationGeonameId"),
       },
-      { allowNetId: true },
+      { allowNetId: true, actorId: auth.user.sub, request },
     );
   } catch (e) {
     if (e instanceof ProfileValidationError || e instanceof ProfileConflictError) {

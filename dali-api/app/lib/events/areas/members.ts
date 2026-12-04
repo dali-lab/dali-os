@@ -10,6 +10,22 @@ export const MEMBERS_EVENTS = {
     visibility: "members-core",
     audit: { action: "member.create" },
   },
+  "member.profile.updated": {
+    label: "Member profile updated",
+    area: "members",
+    entity: "User",
+    data: z.object({ fields: z.array(z.string()) }),
+    visibility: "members-lab-or-subject",
+    audit: { action: "member.profile.update" },
+  },
+  "member.membership_status.changed": {
+    label: "Membership status changed",
+    area: "members",
+    entity: "User",
+    data: z.object({ from: z.enum(["Active", "Alumni"]).nullable(), to: z.enum(["Active", "Alumni"]) }),
+    visibility: "members-core",
+    audit: false,
+  },
   "member.role.changed": {
     label: "Member roles changed",
     area: "members",
