@@ -3,6 +3,7 @@ import type { PageKind, Prisma } from "~/generated/prisma/client";
 import { assertUniqueName } from "~/drive/lib/page-names.server";
 import { syncMeetingShares } from "~/calendar/lib/meeting-shares.server";
 import { ensureLiveDeck } from "~/lib/live-deck.server";
+import { updateProjectSettings } from "~/projects/lib/project-settings.server";
 
 // Creates a Page in a project's workspace (the same Page model the project
 // Overview/PRD/Documents-block use). Appends after the current max position
@@ -503,9 +504,11 @@ export async function ensurePublicWriteupPage(
     select: { id: true },
   });
   if (existingPublic) {
-    await prisma.project.update({
-      where: { id: projectId },
-      data: { publicWriteupPageId: existingPublic.id },
+    await updateProjectSettings({
+      projectId,
+      actorId: createdById,
+      isCore: false,
+      patch: { publicWriteupPageId: existingPublic.id },
     });
     return existingPublic;
   }
@@ -527,9 +530,11 @@ export async function ensurePublicWriteupPage(
     },
     select: { id: true },
   });
-  await prisma.project.update({
-    where: { id: projectId },
-    data: { publicWriteupPageId: page.id },
+  await updateProjectSettings({
+    projectId,
+    actorId: createdById,
+    isCore: false,
+    patch: { publicWriteupPageId: page.id },
   });
   return page;
 }

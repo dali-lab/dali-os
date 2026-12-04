@@ -8,6 +8,7 @@ import { requireAuth, isNonMember } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { isCore } from "~/lib/roles";
 import { prisma } from "~/lib/db.server";
+import { updateProjectSettings } from "~/projects/lib/project-settings.server";
 import { setMaintenancePlan, setTermPi } from "../lib/partner-renewals.server";
 import { isMaintenancePlan } from "../lib/partner-renewals";
 import { setApplicationSpots, setTermSpots } from "../lib/planning-spots.server";
@@ -148,11 +149,15 @@ export async function action({ request }: Route.ActionArgs) {
     if (description.length > DESCRIPTION_MAX) {
       return Response.json({ error: `Keep the description under ${DESCRIPTION_MAX} characters.` }, { status: 400 });
     }
-    const { count } = await prisma.project.updateMany({
-      where: { id: projectId },
-      data: { description: description || null },
+    const exists = await prisma.project.findUnique({ where: { id: projectId }, select: { id: true } });
+    if (!exists) return Response.json({ error: "That project no longer exists." }, { status: 404 });
+    await updateProjectSettings({
+      projectId,
+      actorId: auth.user.sub,
+      isCore: true,
+      request,
+      patch: { description },
     });
-    if (count === 0) return Response.json({ error: "That project no longer exists." }, { status: 404 });
     return Response.json({ ok: true });
   }
 

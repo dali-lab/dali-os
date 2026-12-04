@@ -28,6 +28,7 @@ import type { Route } from "./+types/core.partners.applications.$id";
 import { prisma } from "~/lib/db.server";
 import { BadRequestError, NotFoundError } from "~/lib/http-error";
 import { promotePartnerApplication } from "../lib/partner-promote.server";
+import { updateProjectSettings } from "~/projects/lib/project-settings.server";
 import { debriefPartnerMeeting, logPartnerMeeting } from "../lib/partner-meetings.server";
 import { requireAuth, isNonMember } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
@@ -388,7 +389,13 @@ export async function action({ request, params }: Route.ActionArgs) {
     });
     if (!app) return { error: "That application no longer exists." };
     if (app.resultingProjectId) {
-      await prisma.project.update({ where: { id: app.resultingProjectId }, data: { iconEmoji } });
+      await updateProjectSettings({
+        projectId: app.resultingProjectId,
+        actorId: auth.user.sub,
+        isCore: true,
+        request,
+        patch: { iconEmoji: iconEmoji ?? "" },
+      });
     } else {
       await prisma.partnerApplication.update({ where: { id: params.id }, data: { iconEmoji } });
     }

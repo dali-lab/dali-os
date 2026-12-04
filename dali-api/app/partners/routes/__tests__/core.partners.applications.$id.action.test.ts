@@ -3,11 +3,13 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), isNonMember: vi.fn(async () => false) }));
 vi.mock("~/lib/roles");
+vi.mock("~/projects/lib/project-settings.server", () => ({ updateProjectSettings: vi.fn() }));
 vi.mock("~/lib/feature-flags.server");
 vi.mock("~/partners/lib/partner-emails.server");
 vi.mock("~/partners/lib/partner-application-delete.server", () => ({ deletePartnerApplication: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
+import { updateProjectSettings } from "~/projects/lib/project-settings.server";
 import { requireAuth } from "~/lib/auth";
 import { isCore, getUserRoles } from "~/lib/roles";
 import { isFeatureEnabled } from "~/lib/feature-flags.server";
@@ -280,7 +282,9 @@ describe("icon intent", () => {
     db.partnerApplication.findUnique.mockResolvedValue({ resultingProjectId: "p1" });
     db.project.update.mockResolvedValue({});
     await callAction({ intent: "icon", iconEmoji: "🚀" }).catch(() => undefined);
-    expect(db.project.update).toHaveBeenCalledWith({ where: { id: "p1" }, data: { iconEmoji: "🚀" } });
+    expect(updateProjectSettings).toHaveBeenCalledWith(
+      expect.objectContaining({ projectId: "p1", isCore: true, patch: { iconEmoji: "🚀" } }),
+    );
     expect(db.partnerApplication.update).not.toHaveBeenCalled();
   });
 

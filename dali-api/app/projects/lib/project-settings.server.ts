@@ -22,6 +22,8 @@ export type ProjectSettingsPatch = {
   slackChannelName?: string;
   slackChannelId?: string;
   teamGroupEmail?: string;
+  meetingNoteTemplateId?: string;
+  publicWriteupPageId?: string;
 };
 
 const CORE_ONLY_FIELDS = ["status", "isPrivate", "recordingPolicy"] as const;
@@ -67,6 +69,7 @@ export async function updateProjectSettings(
     isCore: boolean;
     patch: ProjectSettingsPatch;
     request?: Request;
+    onlyIfMeetingNoteTemplateId?: string;
   },
   tx?: EventTx,
 ): Promise<void> {
@@ -106,6 +109,8 @@ export async function updateProjectSettings(
   if (patch.githubTeamSlug !== undefined) data.githubTeamSlug = normalizeGithubTeamSlug(patch.githubTeamSlug);
   if (patch.slackChannelId !== undefined) data.slackChannelId = blankToNull(patch.slackChannelId);
   if (patch.teamGroupEmail !== undefined) data.teamGroupEmail = blankToNull(patch.teamGroupEmail);
+  if (patch.meetingNoteTemplateId !== undefined) data.meetingNoteTemplateId = blankToNull(patch.meetingNoteTemplateId);
+  if (patch.publicWriteupPageId !== undefined) data.publicWriteupPageId = blankToNull(patch.publicWriteupPageId);
   if (patch.slackChannelName !== undefined) {
     data.slackChannelName = normalizeSlackChannelName(patch.slackChannelName);
   }
@@ -124,7 +129,15 @@ export async function updateProjectSettings(
   const actor = memberActor(opts.actorId);
 
   await withEventsTx(tx, async (db) => {
-    await db.project.update({ where: { id: projectId }, data });
+    if (opts.onlyIfMeetingNoteTemplateId !== undefined) {
+      const { count } = await db.project.updateMany({
+        where: { id: projectId, meetingNoteTemplateId: opts.onlyIfMeetingNoteTemplateId },
+        data,
+      });
+      if (count === 0) return;
+    } else {
+      await db.project.update({ where: { id: projectId }, data });
+    }
     const fields = changed.filter((k) => k !== "status");
     if (fields.length > 0) {
       await emit(db, { type: "project.updated", entityId: projectId, actor, data: { fields }, request: opts.request });

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 vi.mock("~/lib/db.server", () => ({
-  prisma: { project: { update: vi.fn(), findUnique: vi.fn() }, $transaction: vi.fn() },
+  prisma: { project: { update: vi.fn(), updateMany: vi.fn(), findUnique: vi.fn() }, $transaction: vi.fn() },
 }));
 vi.mock("~/lib/events/emit.server", async (orig) => ({
   ...(await orig<typeof import("~/lib/events/emit.server")>()),
@@ -57,6 +57,60 @@ describe("normalizers", () => {
     expect(normalizeTermCount(0)).toBe(1);
     expect(normalizeTermCount(NaN)).toBe(1);
     expect(normalizeTermCount(2.9)).toBe(2);
+  });
+});
+
+describe("updateProjectSettings integration fields", () => {
+  it("stores the Slack channel id, group email, meeting-note template and write-up page, blank clearing to null", async () => {
+    await save({
+      slackChannelId: "C1",
+      teamGroupEmail: "team@example.edu",
+      meetingNoteTemplateId: "pg1",
+      publicWriteupPageId: "",
+    });
+    expect(update).toHaveBeenCalledWith({
+      where: { id: "p1" },
+      data: {
+        slackChannelId: "C1",
+        teamGroupEmail: "team@example.edu",
+        meetingNoteTemplateId: "pg1",
+        publicWriteupPageId: null,
+      },
+    });
+    expect(vi.mocked(emit).mock.calls[0]![1]).toMatchObject({
+      type: "project.updated",
+      data: { fields: ["slackChannelId", "teamGroupEmail", "meetingNoteTemplateId", "publicWriteupPageId"] },
+    });
+  });
+
+  it("only clears the template binding when the guard page still holds it", async () => {
+    const updateMany = prisma.project.updateMany as unknown as ReturnType<typeof vi.fn>;
+    findUnique.mockResolvedValue({ meetingNoteTemplateId: "pg1" });
+    updateMany.mockResolvedValue({ count: 1 });
+    await updateProjectSettings({
+      projectId: "p1",
+      actorId: "u1",
+      isCore: false,
+      patch: { meetingNoteTemplateId: "" },
+      onlyIfMeetingNoteTemplateId: "pg1",
+    });
+    expect(updateMany).toHaveBeenCalledWith({
+      where: { id: "p1", meetingNoteTemplateId: "pg1" },
+      data: { meetingNoteTemplateId: null },
+    });
+    expect(update).not.toHaveBeenCalled();
+    expect(emit).toHaveBeenCalledTimes(1);
+
+    vi.mocked(emit).mockClear();
+    updateMany.mockResolvedValue({ count: 0 });
+    await updateProjectSettings({
+      projectId: "p1",
+      actorId: "u1",
+      isCore: false,
+      patch: { meetingNoteTemplateId: "" },
+      onlyIfMeetingNoteTemplateId: "other",
+    });
+    expect(emit).not.toHaveBeenCalled();
   });
 });
 

@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("~/lib/db.server", () => ({
-  prisma: { project: { updateMany: vi.fn() }, partnerApplication: { updateMany: vi.fn() } },
+  prisma: { project: { findUnique: vi.fn() }, partnerApplication: { updateMany: vi.fn() } },
 }));
+vi.mock("~/projects/lib/project-settings.server", () => ({ updateProjectSettings: vi.fn() }));
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), isNonMember: vi.fn() }));
 vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn() }));
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn() }));
@@ -18,6 +19,7 @@ import { isCore } from "~/lib/roles";
 import { setMaintenancePlan, setTermPi } from "~/partners/lib/partner-renewals.server";
 import { setApplicationSpots, setTermSpots } from "~/partners/lib/planning-spots.server";
 import { setPlanningNote } from "~/partners/lib/planning-notes.server";
+import { updateProjectSettings } from "~/projects/lib/project-settings.server";
 import { startProjectReturn } from "~/partners/lib/partner-returns.server";
 import { action } from "~/partners/routes/core.partners.planning";
 
@@ -29,7 +31,7 @@ async function post(body: Record<string, string>) {
   return { status: res.status, body: await res.json() };
 }
 
-const updateMany = vi.mocked(prisma.project.updateMany);
+const findProject = vi.mocked(prisma.project.findUnique);
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -38,7 +40,7 @@ beforeEach(() => {
   vi.mocked(setTermPi).mockResolvedValue(true);
   vi.mocked(setTermSpots).mockResolvedValue("ok");
   vi.mocked(setPlanningNote).mockResolvedValue("ok");
-  updateMany.mockResolvedValue({ count: 1 } as never);
+  findProject.mockResolvedValue({ id: "p1" } as never);
 });
 
 describe("planning action access", () => {
@@ -59,7 +61,7 @@ describe("planning action access", () => {
     }
     expect(setTermPi).not.toHaveBeenCalled();
     expect(setTermSpots).not.toHaveBeenCalled();
-    expect(updateMany).not.toHaveBeenCalled();
+    expect(updateProjectSettings).not.toHaveBeenCalled();
     expect(setPlanningNote).not.toHaveBeenCalled();
   });
 
@@ -76,23 +78,30 @@ describe("description intent", () => {
   it("saves the trimmed description", async () => {
     const res = await post({ intent: "description", projectId: "p1", description: "  A new blurb  " });
     expect(res).toEqual({ status: 200, body: { ok: true } });
-    expect(updateMany).toHaveBeenCalledWith({ where: { id: "p1" }, data: { description: "A new blurb" } });
+    expect(updateProjectSettings).toHaveBeenCalledWith({
+      projectId: "p1",
+      actorId: "core-1",
+      isCore: true,
+      request: expect.any(Request),
+      patch: { description: "A new blurb" },
+    });
   });
 
   it("clears the description when it is left blank", async () => {
     await post({ intent: "description", projectId: "p1", description: "   " });
-    expect(updateMany).toHaveBeenCalledWith({ where: { id: "p1" }, data: { description: null } });
+    expect(vi.mocked(updateProjectSettings).mock.calls[0]![0].patch).toEqual({ description: "" });
   });
 
   it("rejects a description over 5000 characters", async () => {
     const res = await post({ intent: "description", projectId: "p1", description: "x".repeat(5001) });
     expect(res.status).toBe(400);
-    expect(updateMany).not.toHaveBeenCalled();
+    expect(updateProjectSettings).not.toHaveBeenCalled();
   });
 
   it("404s when the project is gone", async () => {
-    updateMany.mockResolvedValue({ count: 0 } as never);
+    findProject.mockResolvedValue(null);
     expect((await post({ intent: "description", projectId: "gone", description: "x" })).status).toBe(404);
+    expect(updateProjectSettings).not.toHaveBeenCalled();
   });
 });
 
