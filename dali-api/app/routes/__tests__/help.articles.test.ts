@@ -5,18 +5,16 @@ const h = vi.hoisted(() => ({
   isNonMember: vi.fn(),
   getUserRoles: vi.fn(),
   visibleHelpArticles: vi.fn(),
-  findHelpArticle: vi.fn(),
 }));
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/auth", () => ({ requireAuth: h.requireAuth, isNonMember: h.isNonMember }));
 vi.mock("~/lib/roles", () => ({ getUserRoles: h.getUserRoles }));
 vi.mock("~/help/library.server", () => ({
   visibleHelpArticles: h.visibleHelpArticles,
-  findHelpArticle: h.findHelpArticle,
 }));
 
 import { loader as listLoader } from "../help.articles._index";
-import { loader as articleLoader } from "../help.articles.$slug";
+import { handle, loader as articleLoader } from "../help.articles.$slug";
 
 const ROLES = { isLabMemberOrAlum: true };
 const article = (slug: string, url = `/help/articles/${slug}`) => ({
@@ -54,7 +52,7 @@ describe("/help/articles", () => {
   it("lists the articles this member can see", async () => {
     h.visibleHelpArticles.mockResolvedValue([article("rooms")]);
     const result = await call(listLoader, "/help/articles");
-    expect(result).toEqual({
+    expect(result).toMatchObject({
       articles: [{ slug: "rooms", title: "Title rooms", summary: "Summary.", url: "/help/articles/rooms" }],
     });
     expect(h.visibleHelpArticles).toHaveBeenCalledWith(expect.objectContaining({ userId: "u1", roles: ROLES }));
@@ -69,27 +67,64 @@ describe("/help/articles", () => {
 });
 
 describe("/help/articles/:slug", () => {
-  it("returns the article", async () => {
-    h.findHelpArticle.mockResolvedValue(article("rooms"));
-    expect(await call(articleLoader, "/help/articles/rooms", { slug: "rooms" })).toEqual({
+  it("returns the article with its nav, outline, section and open action", async () => {
+    h.visibleHelpArticles.mockResolvedValue([
+      { ...article("rooms"), body: "## Book a room\n\ntext", paths: ["/rooms"] },
+      article("calendar"),
+    ]);
+    const result = (await call(articleLoader, "/help/articles/rooms", { slug: "rooms" })) as Record<string, any>;
+    expect(result).toMatchObject({
       title: "Title rooms",
       summary: "Summary.",
-      body: "## Body",
+      section: "Calendar and rooms",
+      outline: [{ id: "book-a-room", text: "Book a room" }],
+      action: { label: "Open Title rooms", to: "/rooms" },
     });
-    expect(h.findHelpArticle).toHaveBeenCalledWith(expect.objectContaining({ userId: "u1" }), "rooms");
+    expect(result.nav.sections[0].groups[0].pages.map((p: { slug: string; active: boolean }) => [p.slug, p.active])).toEqual([
+      ["calendar", false],
+      ["rooms", true],
+    ]);
+    expect(h.visibleHelpArticles).toHaveBeenCalledWith(expect.objectContaining({ userId: "u1" }));
+  });
+
+  it("has no open action when the article has no paths", async () => {
+    h.visibleHelpArticles.mockResolvedValue([article("rooms")]);
+    expect(await call(articleLoader, "/help/articles/rooms", { slug: "rooms" })).toMatchObject({ action: null });
   });
 
   it("is a 404 for an article this member can't see", async () => {
-    h.findHelpArticle.mockResolvedValue(null);
+    h.visibleHelpArticles.mockResolvedValue([article("rooms")]);
     const e = (await thrown(call(articleLoader, "/help/articles/running-staffing", { slug: "running-staffing" }))) as {
       init: { status: number };
     };
     expect(e.init.status).toBe(404);
   });
 
+  it("is a 404 for a slug that does not exist", async () => {
+    h.visibleHelpArticles.mockResolvedValue([]);
+    const e = (await thrown(call(articleLoader, "/help/articles/nope", { slug: "nope" }))) as { init: { status: number } };
+    expect(e.init.status).toBe(404);
+  });
+
   it("redirects an article that lives on its own page", async () => {
-    h.findHelpArticle.mockResolvedValue(article("shortcuts", "/help/shortcuts"));
+    h.visibleHelpArticles.mockResolvedValue([article("shortcuts", "/help/shortcuts")]);
     const res = (await call(articleLoader, "/help/articles/shortcuts", { slug: "shortcuts" })) as Response;
     expect(res.headers.get("Location")).toBe("/help/shortcuts");
+  });
+
+  it("sends someone outside the lab to the portal", async () => {
+    h.isNonMember.mockResolvedValue(true);
+    const res = (await call(articleLoader, "/help/articles/rooms", { slug: "rooms" })) as Response;
+    expect(res.headers.get("Location")).toBe("/portal");
+  });
+
+  it("builds the breadcrumb Help / section / article", () => {
+    expect(handle.breadcrumbTrail({ title: "Rooms", section: "Calendar and rooms" })).toEqual([
+      { label: "Help", to: "/help" },
+      { label: "Calendar and rooms" },
+      { label: "Rooms" },
+    ]);
+    expect(handle.breadcrumbTrail({ title: "Rooms", section: null })).toEqual([{ label: "Help", to: "/help" }, { label: "Rooms" }]);
+    expect(handle.breadcrumbTrail(undefined)).toBeNull();
   });
 });
