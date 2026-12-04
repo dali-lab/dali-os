@@ -15,12 +15,14 @@ import { NEW_VAULT_GROUP, pickableVaultGroups, type VaultGroupOption } from "~/l
 export type InfraConfigValues = {
   flyOrgSlug: string | null;
   flyAppNames: string[];
+  flyWholeOrg: boolean;
   neonOrgId: string | null;
   neonProjectIds: string[];
   vaultwardenGroupId: string | null;
   infraEnabled: boolean;
   hasFlyReadToken: boolean;
   hasFlyWriteToken: boolean;
+  hasFlyOrgToken: boolean;
 };
 
 const ORG_ID = /^[a-z0-9-]{1,63}$/;
@@ -44,9 +46,9 @@ export function InfraConfigFields({
 }) {
   const { fieldLabel } = useOsChrome();
   const [flyOrg, setFlyOrg] = useState(config.flyOrgSlug ?? "");
-  const flyOrgInUse = knownOrgs.fly.some((o) => o.orgId === flyOrg && o.orgId !== config.flyOrgSlug);
-  const tokenHint = (has: boolean) =>
-    has ? "Set. Leave blank to keep" : flyOrgInUse ? "Blank reuses this org's token" : "FlyV1 …";
+  const [wholeOrg, setWholeOrg] = useState(config.flyWholeOrg);
+  const orgToken = config.hasFlyOrgToken && flyOrg === config.flyOrgSlug;
+  const tokenHint = (has: boolean) => (has ? "Set. Leave blank to keep" : "FlyV1 …");
 
   return (
     <div className="flex flex-col gap-4">
@@ -61,8 +63,18 @@ export function InfraConfigFields({
         initialOrg={config.flyOrgSlug ?? ""}
         initialLinked={config.flyAppNames}
         onOrgChange={setFlyOrg}
+        resourcesDisabled={wholeOrg}
       />
       {flyOrg && (
+        <Checkbox
+          name="flyWholeOrg"
+          checked={wholeOrg}
+          onChange={(e) => setWholeOrg(e.target.checked)}
+          label="Every app in this org belongs to the project"
+        />
+      )}
+      {flyOrg && orgToken && <p className="text-xs text-os-grey">Uses the org token for {flyOrg}.</p>}
+      {flyOrg && !orgToken && (
         <div className="flex flex-wrap gap-3">
           <FormField label="Fly read token" name="flyReadToken" type="password" placeholder={tokenHint(config.hasFlyReadToken)} className="w-56" />
           <FormField label="Fly write token" name="flyWriteToken" type="password" placeholder={tokenHint(config.hasFlyWriteToken)} className="w-56" />
@@ -109,6 +121,7 @@ function OrgPicker(props: {
   initialOrg: string;
   initialLinked: string[];
   onOrgChange?: (org: string) => void;
+  resourcesDisabled?: boolean;
 }) {
   const { fieldLabel } = useOsChrome();
   const [org, setOrg] = useState(props.initialOrg);
@@ -148,7 +161,7 @@ function OrgPicker(props: {
           options={orgResourceOptions(org, props.known, linked)}
           onChange={setLinked}
           placeholder="None linked"
-          disabled={org === ""}
+          disabled={org === "" || props.resourcesDisabled}
           emptyLabel={
             isNewOrg
               ? `Save to load this ${props.provider} org, then edit again to pick.`

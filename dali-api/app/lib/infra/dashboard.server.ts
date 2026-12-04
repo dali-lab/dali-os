@@ -25,6 +25,7 @@ import {
   neonDailyUsage,
   flyDailyUsage,
   neonProjectOptions,
+  projectFlyApps,
   projectUsage,
   SCOPE,
   scopeFlyInventory,
@@ -63,6 +64,7 @@ export type ProjectFleet = {
   unlinked?: boolean;
   flyOrgSlug: string | null;
   flyAppNames: string[];
+  flyWholeOrg: boolean;
   neonOrgId: string | null;
   neonProjectIds: string[];
   vaultwardenGroupId: string | null;
@@ -72,6 +74,7 @@ export type ProjectFleet = {
   vaultOrgUrl: string | null;
   hasFlyReadToken: boolean;
   hasFlyWriteToken: boolean;
+  hasFlyOrgToken: boolean;
   fly: FlyInventory | null;
   neon: NeonInventory | null;
   /** Every app in the swept Fly org, for picking which belong here. */
@@ -127,7 +130,10 @@ export function buildProjectFleet(
   const flyOrg = (fly?.payload as FlyInventory | undefined) ?? null;
   const orgInventory = (neon?.payload as NeonInventory | undefined) ?? null;
   const scoped = scopeNeonInventory(orgInventory, info.neonProjectIds);
-  const mine = samples.filter((s) => s.projectId === info.projectId && isSampleInScope(s, info));
+  const flyApps = projectFlyApps(info, flyOrg);
+  const mine = samples.filter(
+    (s) => s.projectId === info.projectId && isSampleInScope(s, { ...info, flyAppNames: flyApps }),
+  );
   const neonPlan = orgInventory?.plan ?? null;
   return {
     projectId: info.projectId,
@@ -136,6 +142,7 @@ export function buildProjectFleet(
     configured: hasInfraConfig(info),
     flyOrgSlug: info.flyOrgSlug,
     flyAppNames: info.flyAppNames,
+    flyWholeOrg: info.flyWholeOrg,
     neonOrgId: info.neonOrgId,
     neonProjectIds: info.neonProjectIds,
     vaultwardenGroupId: info.vaultwardenGroupId,
@@ -143,7 +150,8 @@ export function buildProjectFleet(
     vaultOrgUrl: vaultwardenConfigured() ? vaultOrgUrl() : null,
     hasFlyReadToken: info.hasFlyReadToken,
     hasFlyWriteToken: info.hasFlyWriteToken,
-    fly: scopeFlyInventory(flyOrg, info.flyAppNames),
+    hasFlyOrgToken: info.hasFlyOrgToken,
+    fly: scopeFlyInventory(flyOrg, flyApps),
     neon: scoped,
     flyOrgApps: flyAppOptions(flyOrg),
     neonOrgProjects: neonProjectOptions(orgInventory),
@@ -248,11 +256,16 @@ export function buildUnlinkedFleet(
 ): ProjectFleet[] {
   const out: ProjectFleet[] = [];
   const blank = (donor: InfraProjectInfo, name: string): ProjectFleet => ({
-    ...buildProjectFleet({ ...donor, flyAppNames: [], neonProjectIds: [], vaultwardenGroupId: null }, new Map(), []),
+    ...buildProjectFleet({ ...donor, flyWholeOrg: false, flyAppNames: [], neonProjectIds: [], vaultwardenGroupId: null }, new Map(), []),
     name,
     unlinked: true,
   });
-  for (const { orgId, resources } of unlinkedResources(orgs.fly, configured.flatMap((p) => p.flyAppNames))) {
+  const claimedFly = configured.flatMap((p) =>
+    p.flyWholeOrg
+      ? (orgs.fly.find((o) => o.orgId === p.flyOrgSlug)?.resources ?? []).map((r) => r.id)
+      : p.flyAppNames,
+  );
+  for (const { orgId, resources } of unlinkedResources(orgs.fly, claimedFly)) {
     const donor = configured.find((p) => p.flyOrgSlug === orgId && p.hasFlyReadToken);
     const inv = donor ? (latest.get(`${donor.projectId}:fly`)?.payload as FlyInventory | undefined) : undefined;
     if (!donor || !inv) continue;

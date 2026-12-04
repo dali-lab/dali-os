@@ -37,6 +37,7 @@ const creds = (projectId: string, neonProjectIds: string[], neonOrgId: string | 
   neonProjectIds,
   flyReadToken: null as string | null,
   flyWriteToken: null,
+  flyWholeOrg: false,
   infraEnabled: true,
 });
 
@@ -208,6 +209,19 @@ describe("runInfraSnapshot Fly", () => {
     listCreds.mockResolvedValue([flyCreds("p1", ["web"]), flyCreds("p2", [])]);
     await runInfraSnapshot(ctx);
     expect(prismaMock.infraSnapshot.create.mock.calls.map((c) => c[0].data.projectId)).toEqual(["p1", "p2"]);
+  });
+
+  it("writes usage for every app in the org for a whole-org project", async () => {
+    flyMock.getFlyInventory.mockResolvedValue({
+      orgSlug: "dali-os",
+      apps: [{ id: "web", name: "web", status: "deployed", machineCount: 0, machines: [], volumes: [] }],
+    });
+    listCreds.mockResolvedValue([{ ...flyCreds("p1", []), flyWholeOrg: true }]);
+    await runInfraSnapshot(ctx);
+    expect(upserts().map((u) => [u.create.projectId, u.create.scopeId, u.create.metric])).toEqual([
+      ["p1", "web", "egress_bytes"],
+      ["p1", "web", "machine_hours_24h"],
+    ]);
   });
 
   it("writes usage only for each project's linked apps", async () => {

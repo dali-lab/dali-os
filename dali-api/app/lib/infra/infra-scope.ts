@@ -31,6 +31,31 @@ export function scopeFlyInventory(inv: FlyInventory | null, flyAppNames: string[
   return { ...inv, apps: inv.apps.filter((a) => names.has(a.name)) };
 }
 
+/** The Fly apps that belong to a project: the whole swept org, or its picked apps. */
+export function projectFlyApps(
+  p: { flyWholeOrg: boolean; flyAppNames: string[] },
+  inv: FlyInventory | null,
+): string[] {
+  return p.flyWholeOrg ? (inv?.apps ?? []).map((a) => a.name) : p.flyAppNames;
+}
+
+function nameKey(s: string): string {
+  return s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+}
+
+/** The one project whose name matches a Fly org slug, or null when none or several do. */
+export function matchProjectToOrg<T extends { name: string }>(orgSlug: string, projects: T[]): T | null {
+  const slug = nameKey(orgSlug);
+  if (slug.length < 3) return null;
+  const exact = projects.filter((p) => nameKey(p.name) === slug);
+  if (exact.length > 0) return exact.length === 1 ? exact[0] : null;
+  const partial = projects.filter((p) => {
+    const key = nameKey(p.name);
+    return key.length >= 3 && (slug.includes(key) || key.includes(slug));
+  });
+  return partial.length === 1 ? partial[0] : null;
+}
+
 export function flyAppOptions(inv: FlyInventory | null): { id: string; name: string }[] {
   return (inv?.apps ?? []).map((a) => ({ id: a.name, name: a.name }));
 }
