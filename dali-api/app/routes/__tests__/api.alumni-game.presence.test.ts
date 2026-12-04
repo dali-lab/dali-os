@@ -1,9 +1,9 @@
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 vi.mock("~/lib/auth", () => ({ requireMemberSession: vi.fn() }));
 
 import { requireMemberSession } from "~/lib/auth";
-import { resetPresence, heartbeat } from "~/alumni/lib/alumni-presence.server";
+import { resetPresence, heartbeat, presenceCounts } from "~/alumni/lib/alumni-presence.server";
 import { SERVER_CAPACITY } from "~/components/alumni-game/servers";
 import { DEFAULT_AVATAR } from "~/components/alumni-game/pixel-avatar";
 import { action } from "../api.alumni-game.presence";
@@ -17,16 +17,25 @@ const post = (body: unknown) =>
     }),
   } as never) as Promise<Response>;
 
+async function fillRoom(server: "lab-1" | "lab-2") {
+  for (let i = 0; i < SERVER_CAPACITY; i++) {
+    await heartbeat(server, { userId: `${server}-${i}`, name: "x", avatar: DEFAULT_AVATAR, x: 0, y: 0 });
+  }
+}
+
 const beat = { server: "lab-1", avatar: DEFAULT_AVATAR, x: 1280, y: 980 };
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.stubEnv("REDIS_URL", "");
   resetPresence();
   vi.mocked(requireMemberSession).mockResolvedValue({
     ok: true,
     auth: { user: { sub: "u1", firstName: "Ada" } },
   } as never);
 });
+
+afterEach(() => vi.unstubAllEnvs());
 
 describe("POST /api/alumni-game/presence", () => {
   it("rejects a caller without a member session", async () => {
@@ -50,20 +59,27 @@ describe("POST /api/alumni-game/presence", () => {
   });
 
   it("returns the other players and per-server counts", async () => {
-    heartbeat("lab-1", { userId: "u2", name: "Grace", avatar: DEFAULT_AVATAR, x: 500, y: 700 });
+    await heartbeat("lab-1", { userId: "u2", name: "Grace", avatar: DEFAULT_AVATAR, x: 500, y: 700 });
     const res = await post(beat);
     expect(res.status).toBe(200);
     const data = await res.json();
+    expect(data.server).toBe("lab-1");
     expect(data.counts["lab-1"]).toBe(2);
     expect(data.players).toEqual([
       { id: "u2", name: "Grace", avatar: DEFAULT_AVATAR, x: 500, y: 700 },
     ]);
   });
 
-  it("answers 409 when the chosen server is full", async () => {
-    for (let i = 0; i < SERVER_CAPACITY; i++) {
-      heartbeat("lab-1", { userId: `o${i}`, name: "x", avatar: DEFAULT_AVATAR, x: 0, y: 0 });
-    }
+  it("places the caller in the next room when the chosen one is full", async () => {
+    await fillRoom("lab-1");
+    const res = await post(beat);
+    expect(res.status).toBe(200);
+    expect((await res.json()).server).toBe("lab-2");
+  });
+
+  it("answers 409 when every room is full", async () => {
+    await fillRoom("lab-1");
+    await fillRoom("lab-2");
     const res = await post(beat);
     expect(res.status).toBe(409);
     expect((await res.json()).error).toBe("full");
@@ -80,5 +96,6 @@ describe("POST /api/alumni-game/presence", () => {
     await post(beat);
     const res = await post({ intent: "leave" });
     expect((await res.json()).ok).toBe(true);
+    expect((await presenceCounts())["lab-1"]).toBe(0);
   });
 });

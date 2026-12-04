@@ -1,7 +1,40 @@
-import { describe, it, expect, beforeEach } from "vitest";
-import { heartbeat, presenceCounts, leave, resetPresence } from "../alumni-presence.server";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { SERVER_CAPACITY } from "~/components/alumni-game/servers";
 import { DEFAULT_AVATAR } from "~/components/alumni-game/pixel-avatar";
+
+const redisData = new Map<string, Map<string, string>>();
+
+class FakeRedis {
+  on() {
+    return this;
+  }
+  disconnect() {}
+  async hgetall(key: string) {
+    return Object.fromEntries(redisData.get(key) ?? []);
+  }
+  async hset(key: string, field: string, value: string) {
+    if (!redisData.has(key)) redisData.set(key, new Map());
+    redisData.get(key)!.set(field, value);
+    return 1;
+  }
+  async hdel(key: string, ...fields: string[]) {
+    for (const f of fields) redisData.get(key)?.delete(f);
+    return fields.length;
+  }
+  async pexpire() {
+    return 1;
+  }
+}
+
+vi.mock("ioredis", () => ({
+  default: class {
+    constructor() {
+      return new FakeRedis();
+    }
+  },
+}));
+
+import { heartbeat, presenceCounts, leave, resetPresence } from "../alumni-presence.server";
 
 const entry = (userId: string, x = 100, y = 100) => ({
   userId,
@@ -11,55 +44,127 @@ const entry = (userId: string, x = 100, y = 100) => ({
   y,
 });
 
-beforeEach(() => resetPresence());
+async function fill(server: "lab-1" | "lab-2", prefix: string) {
+  for (let i = 0; i < SERVER_CAPACITY; i++) await heartbeat(server, entry(`${prefix}${i}`));
+}
+
+beforeEach(() => {
+  resetPresence();
+  redisData.clear();
+  vi.stubEnv("REDIS_URL", "");
+});
+
+afterEach(() => vi.unstubAllEnvs());
 
 describe("heartbeat", () => {
-  it("shows players each other but not themselves", () => {
-    heartbeat("lab-1", entry("a"));
-    const res = heartbeat("lab-1", entry("b"));
+  it("shows players each other but not themselves", async () => {
+    await heartbeat("lab-1", entry("a"));
+    const res = await heartbeat("lab-1", entry("b"));
     expect(res.ok).toBe(true);
     if (res.ok) {
+      expect(res.server).toBe("lab-1");
       expect(res.players.map((p) => p.userId)).toEqual(["a"]);
       expect(res.counts["lab-1"]).toBe(2);
     }
   });
 
-  it("keeps servers isolated", () => {
-    heartbeat("lab-1", entry("a"));
-    const res = heartbeat("lab-2", entry("b"));
+  it("keeps rooms isolated", async () => {
+    await heartbeat("lab-1", entry("a"));
+    const res = await heartbeat("lab-2", entry("b"));
     if (res.ok) expect(res.players).toEqual([]);
-    expect(presenceCounts()["lab-1"]).toBe(1);
-    expect(presenceCounts()["lab-2"]).toBe(1);
+    expect(await presenceCounts()).toEqual({ "lab-1": 1, "lab-2": 1 });
   });
 
-  it("moves a player who switches servers", () => {
-    heartbeat("lab-1", entry("a"));
-    heartbeat("lab-2", entry("a"));
-    const counts = presenceCounts();
-    expect(counts["lab-1"]).toBe(0);
-    expect(counts["lab-2"]).toBe(1);
+  it("moves a player who switches rooms", async () => {
+    await heartbeat("lab-1", entry("a"));
+    await heartbeat("lab-2", entry("a"));
+    expect(await presenceCounts()).toEqual({ "lab-1": 0, "lab-2": 1 });
   });
 
-  it("rejects a newcomer when the server is full, but keeps serving members", () => {
-    for (let i = 0; i < SERVER_CAPACITY; i++) heartbeat("lab-1", entry(`u${i}`));
-    const rejected = heartbeat("lab-1", entry("late"));
-    expect(rejected.ok).toBe(false);
-    const existing = heartbeat("lab-1", entry("u0"));
-    expect(existing.ok).toBe(true);
-    expect(presenceCounts()["lab-1"]).toBe(SERVER_CAPACITY);
+  it("sends a newcomer to the next room when the requested one is full", async () => {
+    await fill("lab-1", "u");
+    const res = await heartbeat("lab-1", entry("late"));
+    expect(res.ok).toBe(true);
+    if (res.ok) expect(res.server).toBe("lab-2");
+    expect(await presenceCounts()).toEqual({ "lab-1": SERVER_CAPACITY, "lab-2": 1 });
   });
 
-  it("prunes players whose heartbeats stopped", () => {
+  it("keeps serving a player already in a full room", async () => {
+    await fill("lab-1", "u");
+    const res = await heartbeat("lab-1", entry("u0"));
+    expect(res.ok && res.server).toBe("lab-1");
+  });
+
+  it("rejects a newcomer when every room is full", async () => {
+    await fill("lab-1", "u");
+    await fill("lab-2", "v");
+    const res = await heartbeat("lab-1", entry("late"));
+    expect(res.ok).toBe(false);
+    expect(res.counts).toEqual({ "lab-1": SERVER_CAPACITY, "lab-2": SERVER_CAPACITY });
+  });
+
+  it("prunes players whose heartbeats stopped", async () => {
     const t0 = 1_000_000;
-    heartbeat("lab-1", entry("a"), t0);
-    heartbeat("lab-1", entry("b"), t0 + 9_000);
-    expect(presenceCounts(t0 + 15_000)["lab-1"]).toBe(1);
-    expect(presenceCounts(t0 + 30_000)["lab-1"]).toBe(0);
+    await heartbeat("lab-1", entry("a"), t0);
+    await heartbeat("lab-1", entry("b"), t0 + 9_000);
+    expect((await presenceCounts(t0 + 15_000))["lab-1"]).toBe(1);
+    expect((await presenceCounts(t0 + 30_000))["lab-1"]).toBe(0);
   });
 
-  it("removes a player who leaves", () => {
-    heartbeat("lab-1", entry("a"));
-    leave("a");
-    expect(presenceCounts()["lab-1"]).toBe(0);
+  it("removes a player who leaves", async () => {
+    await heartbeat("lab-1", entry("a"));
+    await leave("a");
+    expect((await presenceCounts())["lab-1"]).toBe(0);
+  });
+});
+
+describe("with REDIS_URL", () => {
+  beforeEach(() => vi.stubEnv("REDIS_URL", "redis://fake:6379"));
+
+  it("stores presence in Redis rather than process memory", async () => {
+    await heartbeat("lab-1", entry("a"));
+    expect([...(redisData.get("alumni-lab:presence:lab-1")?.keys() ?? [])]).toEqual(["a"]);
+    vi.stubEnv("REDIS_URL", "");
+    expect((await presenceCounts())["lab-1"]).toBe(0);
+  });
+
+  it("sees players written by another machine", async () => {
+    const now = Date.now();
+    redisData.set(
+      "alumni-lab:presence:lab-1",
+      new Map([["remote", JSON.stringify({ ...entry("remote", 5, 6), ts: now })]]),
+    );
+    const res = await heartbeat("lab-1", entry("a"), now);
+    expect(res.ok && res.players.map((p) => [p.userId, p.x, p.y])).toEqual([["remote", 5, 6]]);
+  });
+
+  it("counts every machine's players toward the cap", async () => {
+    const now = Date.now();
+    redisData.set(
+      "alumni-lab:presence:lab-1",
+      new Map(
+        Array.from({ length: SERVER_CAPACITY }, (_, i) => [
+          `r${i}`,
+          JSON.stringify({ ...entry(`r${i}`), ts: now }),
+        ]),
+      ),
+    );
+    const res = await heartbeat("lab-1", entry("a"), now);
+    expect(res.ok && res.server).toBe("lab-2");
+  });
+
+  it("deletes stale entries and the player who leaves, and skips unreadable ones", async () => {
+    const t0 = 1_000_000;
+    redisData.set(
+      "alumni-lab:presence:lab-1",
+      new Map([
+        ["old", JSON.stringify({ ...entry("old"), ts: t0 })],
+        ["junk", "{not json"],
+      ]),
+    );
+    await heartbeat("lab-1", entry("a"), t0 + 20_000);
+    expect([...redisData.get("alumni-lab:presence:lab-1")!.keys()]).toEqual(["junk", "a"]);
+    await leave("a");
+    expect(redisData.get("alumni-lab:presence:lab-1")!.has("a")).toBe(false);
   });
 });
