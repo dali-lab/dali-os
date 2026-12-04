@@ -1,14 +1,10 @@
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { cn } from "~/lib/cn";
-import { getModuleStatus, moduleTitle } from "~/journeys/lib/journey";
-import type { Journey, JourneyModule } from "~/journeys/lib/types";
+import { getModuleStatus, moduleItemCount, moduleTitle } from "~/journeys/lib/journey";
+import type { Journey } from "~/journeys/lib/types";
 import { ModuleContents } from "./ModulePreviewPanel";
 import { StatusChip } from "./StatusChip";
-
-function itemCount(mod: JourneyModule) {
-  return mod.pages.length + (mod.slides?.length ? 1 : 0) + (mod.lab || mod.studio ? 1 : 0) + (mod.quiz ? 1 : 0);
-}
 
 /** The journey's modules as collapsible cards, an alternative to the map. */
 export function ModuleListView({
@@ -36,7 +32,7 @@ export function ModuleListView({
       {journey.modules.map((mod, i) => {
         const status = getModuleStatus(mod, completed, openAll);
         const open = !collapsed.has(mod.id);
-        const count = itemCount(mod);
+        const count = moduleItemCount(mod);
         return (
           <li key={mod.id} className="rounded-os-card bg-os-card">
             <button
