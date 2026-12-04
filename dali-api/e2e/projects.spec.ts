@@ -159,7 +159,7 @@ test.describe('Projects: epics, stories and tasks', () => {
 
     await openTask(page, id);
     const panel = page.locator('[data-panel-body="task"]');
-    await expect(panel.getByText(TASK)).toBeVisible();
+    await expect(panel.getByRole('textbox', { name: 'Title' })).toHaveValue(TASK);
     await expect(panel.getByRole('button', { name: 'Delete task' })).toHaveCount(0);
 
     const dueAt = new Date(Date.now() + 86_400_000).toISOString();
