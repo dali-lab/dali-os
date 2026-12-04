@@ -216,6 +216,14 @@ export const PARTNERS_EVENTS = {
     visibility: "partner-referral",
     audit: false,
   },
+  "partner.survey.responded": {
+    label: "Partner survey answered",
+    area: "partners",
+    entity: "ProjectPartner",
+    data: z.object({ partnerOrgId: z.string() }),
+    visibility: "partner-staff",
+    audit: false,
+  },
   "partner.application.deleted": {
     label: "Partner application deleted",
     area: "partners",
