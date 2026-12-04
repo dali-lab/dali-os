@@ -10,7 +10,6 @@ import { scanEmitSites } from "./emit-scan";
 const APP = path.resolve(__dirname, "../../..");
 const EVENTS_DIR = path.join(APP, "lib", "events");
 const EMIT_IMPORT = /from\s+["'][^"']*events\/emit\.server["']/;
-const EMITTED_ELSEWHERE_LATER = new Set(["webhook.test"]);
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -53,8 +52,12 @@ describe("event ownership", () => {
   });
 
   it("has an emitter for every registry entry", () => {
-    const missing = Object.keys(EVENTS).filter((t) => !byType.has(t) && !EMITTED_ELSEWHERE_LATER.has(t));
+    const missing = Object.keys(EVENTS).filter((t) => !byType.has(t));
     expect(missing).toEqual([]);
+  });
+
+  it("emits webhook.test from the webhook subscriptions owner", () => {
+    expect([...byType.get("webhook.test")!]).toEqual([path.join("lib", "webhooks", "subscriptions.server.ts")]);
   });
 
   it("emits task.status.changed from the task status owner", () => {
