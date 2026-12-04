@@ -95,7 +95,7 @@ describe("purge_drive_item", () => {
     m.form.findUnique.mockResolvedValue({ id: "frm1", archivedAt: inTrash });
     vi.mocked(formDeletionBlockers).mockResolvedValue([]);
     expect(await runPurgeDriveItem("u1", { type: "form", id: "frm1" })).toEqual({ ok: true });
-    expect(deleteForm).toHaveBeenCalledWith("frm1");
+    expect(deleteForm).toHaveBeenCalledWith("frm1", expect.any(String));
   });
 
   it("refuses a form that is in use, not in the trash, or not the caller's to manage", async () => {

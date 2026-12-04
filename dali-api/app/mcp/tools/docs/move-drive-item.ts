@@ -91,7 +91,7 @@ export async function runMoveDriveItem(callerId: string, input: Input) {
   if (itemType === "file") {
     await prisma.projectFile.update({ where: { id: itemId }, data: { folderPageId: destFolderPageId } });
   } else {
-    await moveForm(itemId, destFolderPageId);
+    await moveForm(itemId, destFolderPageId, callerId);
   }
 
   await logAuditEvent({

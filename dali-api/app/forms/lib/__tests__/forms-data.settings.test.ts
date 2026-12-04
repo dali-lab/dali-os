@@ -1,8 +1,13 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 
 import { prisma } from "~/lib/db.server";
+import { emit } from "~/lib/events/emit.server";
 import { CONFIRMATION_MESSAGE_MAX, runFormsAction } from "~/forms/lib/forms-data";
 
 const mockPrisma = prisma as unknown as {
@@ -20,6 +25,9 @@ function fd(entries: Record<string, string>): FormData {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  (prisma as unknown as { $transaction: ReturnType<typeof vi.fn> }).$transaction.mockImplementation(
+    (fn: (tx: unknown) => unknown) => fn(prisma),
+  );
 });
 
 describe("runFormsAction update-form-settings", () => {
@@ -46,6 +54,22 @@ describe("runFormsAction update-form-settings", () => {
         listed: true,
       },
     });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "form.updated",
+      entityId: "form-1",
+      actor: { kind: "member", userId: "user-1" },
+      data: { fields: ["oneResponsePerMember", "notifyOnSubmission", "listed"] },
+      request: undefined,
+    });
+  });
+
+  it("emits nothing when the update throws", async () => {
+    mockPrisma.form.findUnique.mockResolvedValue({ id: "form-1" });
+    mockPrisma.form.update.mockRejectedValueOnce(new Error("boom"));
+    await expect(
+      runFormsAction(fd({ intent: "update-form-settings", id: "form-1", listed: "true" }), "user-1"),
+    ).rejects.toThrow("boom");
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("404s for an unknown form", async () => {
@@ -212,6 +236,23 @@ describe("runFormsAction update-form-settings remindBeforeClose", () => {
       "user-1",
     );
     expect(mockPrisma.form.update.mock.calls[0][0].data).not.toHaveProperty("remindBeforeClose");
+  });
+
+  it("emits form.updated with the new window and the request", async () => {
+    mockPrisma.form.findUnique.mockResolvedValue({ id: "form-1" });
+    const request = new Request("http://localhost/");
+    await runFormsAction(
+      fd({ intent: "update-form-window", id: "form-1", opensAt: "", closesAt: "2026-11-09T05:00:00.000Z" }),
+      "user-1",
+      request,
+    );
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "form.updated",
+      entityId: "form-1",
+      actor: { kind: "member", userId: "user-1" },
+      data: { fields: ["opensAt", "closesAt"], opensAt: null, closesAt: "2026-11-09T05:00:00.000Z" },
+      request,
+    });
   });
 });
 

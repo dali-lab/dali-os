@@ -5,6 +5,7 @@ import { redirectToLogin } from "~/lib/login-next";
 import { canBuildForm, canCreateForm, canSeeForm } from "~/forms/lib/form-access.server";
 import type { DriveNoticeKey } from "~/drive/lib/drive-notices";
 import { prisma } from "~/lib/db.server";
+import { updateFormFields } from "~/forms/lib/form-page.server";
 import {
   loadFormForEdit,
   runFormsAction,
@@ -262,10 +263,7 @@ export async function action({ request, params }: Route.ActionArgs) {
       ),
     );
     if (!next) return Response.json({ error: "Unknown column" }, { status: 400 });
-    await prisma.form.update({
-      where: { id: params.formId },
-      data: { responseColumns: next },
-    });
+    await updateFormFields(params.formId, { responseColumns: next }, auth.user.sub, { request });
     return { ok: true };
   }
 
@@ -284,7 +282,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     return sent;
   }
 
-  const result = await runFormsAction(formData, auth.user.sub);
+  const result = await runFormsAction(formData, auth.user.sub, request);
   if ("error" in result)
     return Response.json({ error: result.error }, { status: result.status });
   return result;

@@ -137,7 +137,7 @@ export async function action({ request }: Route.ActionArgs) {
   } else if (itemType === "rubric") {
     await prisma.rubric.update({ where: { id: itemId }, data: { folderPageId: destFolderPageId } });
   } else {
-    await moveForm(itemId, destFolderPageId);
+    await moveForm(itemId, destFolderPageId, userId, { request });
   }
 
   await logAuditEvent({

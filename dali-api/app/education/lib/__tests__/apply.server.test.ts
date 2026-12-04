@@ -90,6 +90,14 @@ describe("submitApplication", () => {
         data: expect.objectContaining({ status: "Approved", waitlistRank: null }),
       }),
     );
+    expect(mockPrisma.event.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        type: "form.response_submitted",
+        entityId: "form-1",
+        actorId: "user-1",
+        data: { submissionId: "sub-1", submitterId: "user-1", enteredById: null },
+      }),
+    });
   });
 
   it("waitlists past capacity with the next FIFO rank", async () => {

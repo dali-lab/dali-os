@@ -1,4 +1,6 @@
 import { prisma } from "~/lib/db.server";
+import { withEvents } from "~/lib/events/emit.server";
+import { createFormSubmission } from "~/forms/lib/form-submission.server";
 import type { Prisma, EduApplicationStatus } from "~/generated/prisma/client";
 import { validateAnswers } from "~/forms/lib/public-form";
 import { notifyFormSubmission } from "~/forms/lib/submission-notify.server";
@@ -109,7 +111,7 @@ export async function submitApplication(args: {
     return { error: "You've already applied to this offering.", status: 409 };
   }
 
-  const outcome = await prisma.$transaction(async (tx) => {
+  const outcome = await withEvents(async (tx) => {
     await lockOffering(tx, args.offeringId);
 
     // Review-required → Submitted. RSVP → seat if available, else waitlist.
@@ -137,7 +139,7 @@ export async function submitApplication(args: {
           },
         });
       } else {
-        const submission = await tx.formSubmission.create({
+        const submission = await createFormSubmission(tx, {
           data: {
             formId: form.formId,
             formVersionId: form.versionId,
@@ -165,7 +167,7 @@ export async function submitApplication(args: {
       return { status: nextStatus, applicationId: existing.id };
     }
 
-    const submission = await tx.formSubmission.create({
+    const submission = await createFormSubmission(tx, {
       data: {
         formId: form.formId,
         formVersionId: form.versionId,

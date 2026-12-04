@@ -216,7 +216,7 @@ export async function action({ request }: Route.ActionArgs) {
       // Already archived — idempotent.
       return withCors(request, Response.json({ ok: true }));
     }
-    await setFormArchived(id, new Date());
+    await setFormArchived(id, new Date(), userId, { request });
     await logAuditEvent({
       action: "drive.trash.archive-form",
       userId,
@@ -234,7 +234,7 @@ export async function action({ request }: Route.ActionArgs) {
 
     if (type === "form") {
       if (!(await canManageFormPlacement(userId, id, request))) return withCors(request, Response.json({ error: "Forbidden" }, { status: 403 }));
-      await setFormArchived(id, null);
+      await setFormArchived(id, null, userId, { request });
       title = await pageTitle(id);
     } else if (type === "file") {
       const file = await prisma.projectFile.findUnique({
@@ -284,7 +284,7 @@ export async function action({ request }: Route.ActionArgs) {
         );
       }
       title = await pageTitle(id);
-      await deleteForm(id);
+      await deleteForm(id, userId, { request });
     } else if (type === "file") {
       const file = await prisma.projectFile.findUnique({
         where: { id },

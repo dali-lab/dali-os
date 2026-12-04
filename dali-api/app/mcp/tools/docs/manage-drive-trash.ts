@@ -61,7 +61,7 @@ async function trashForm(callerId: string, id: string) {
   const form = await prisma.form.findUnique({ where: { id }, select: { id: true, archivedAt: true } });
   if (!form) throw new ManageDriveTrashError("Form not found", 404);
   if (form.archivedAt !== null) throw new ManageDriveTrashError("Form is already in the trash", 400);
-  await setFormArchived(id, new Date());
+  await setFormArchived(id, new Date(), callerId);
   return { ok: true as const };
 }
 
@@ -139,7 +139,7 @@ export async function runManageDriveTrash(callerId: string, input: ManageDriveTr
     if (!(await canManageFormPlacement(callerId, id))) throw new ManageDriveTrashError("Forbidden", 403);
     const form = await prisma.form.findUnique({ where: { id }, select: { id: true } });
     if (!form) throw new ManageDriveTrashError("Form not found", 404);
-    await setFormArchived(id, null);
+    await setFormArchived(id, null, callerId);
     return { ok: true };
   }
 

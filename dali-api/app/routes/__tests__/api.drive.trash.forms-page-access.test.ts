@@ -91,7 +91,7 @@ describe("POST /api/drive/trash (forms)", () => {
     expect(canManageFormPlacement).toHaveBeenCalledTimes(3);
     expect(canManageFormPlacement).toHaveBeenCalledWith("user-1", "form-1", expect.any(Request));
     expect(setFormArchived).toHaveBeenCalledTimes(2);
-    expect(deleteForm).toHaveBeenCalledWith("form-1");
+    expect(deleteForm).toHaveBeenCalledWith("form-1", expect.any(String), { request: expect.any(Request) });
   });
 
   it("logs archive-form, restore and purge against the form id", async () => {

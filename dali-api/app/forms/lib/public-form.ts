@@ -6,6 +6,8 @@
 
 import { prisma } from "~/lib/db.server";
 import { logAuditEvent } from "~/lib/audit";
+import { withEvents } from "~/lib/events/emit.server";
+import { createFormSubmission } from "./form-submission.server";
 import type { Question } from "~/types";
 import { ensureBlocks } from "~/collab/legacy/pm-to-blocknote";
 import { normalizeQuestionBodies } from "~/lib/question-blocks.server";
@@ -637,7 +639,7 @@ export async function submitAnonymousForm(args: {
   );
   if (bad) return bad;
 
-  const created = await prisma.formSubmission.create({
+  const created = await createFormSubmission(undefined, {
     data: {
       formId: form.id,
       formVersionId: version.id,
@@ -750,9 +752,9 @@ export async function submitMemberForm(args: {
     const linkQuery = context.sessionId
       ? `?session=${context.sessionId}`
       : `?offering=${context.offeringId}`;
-    await prisma.$transaction(async (tx) => {
+    await withEvents(async (tx) => {
       submissionId = (
-        await tx.formSubmission.create({
+        await createFormSubmission(tx, {
         data: {
           formId: form.id,
           formVersionId: version.id,
@@ -811,9 +813,9 @@ export async function submitMemberForm(args: {
     // Ordinary member submission — record it, attributed to the member, and
     // close any "todo" notification that pointed them at this form so the
     // Home banner / Tasks count clears.
-    await prisma.$transaction(async (tx) => {
+    await withEvents(async (tx) => {
       submissionId = (
-        await tx.formSubmission.create({
+        await createFormSubmission(tx, {
         data: {
           formId: form.id,
           formVersionId: version.id,
@@ -957,9 +959,9 @@ async function recordStaffingSubmission(args: {
     const bidsToWrite = validated.ok ? validated.bids : [];
 
     const recorded = await recordBoundSubmission(() =>
-      prisma.$transaction(async (tx) => {
+      withEvents(async (tx) => {
         submissionId = (
-          await tx.formSubmission.create({
+          await createFormSubmission(tx, {
           data: {
             formId: args.form.id,
             formVersionId: args.version.id,
@@ -984,9 +986,9 @@ async function recordStaffingSubmission(args: {
 
   if (slot === "level-up") {
     const recorded = await recordBoundSubmission(() =>
-      prisma.$transaction(async (tx) => {
+      withEvents(async (tx) => {
         submissionId = (
-          await tx.formSubmission.create({
+          await createFormSubmission(tx, {
           data: {
             formId: args.form.id,
             formVersionId: args.version.id,
@@ -1021,9 +1023,9 @@ async function recordStaffingSubmission(args: {
   const intentRows = interpreted.ok ? interpreted.rows : [];
 
   const recorded = await recordBoundSubmission(() =>
-    prisma.$transaction(async (tx) => {
+    withEvents(async (tx) => {
       submissionId = (
-        await tx.formSubmission.create({
+        await createFormSubmission(tx, {
         data: {
           formId: args.form.id,
           formVersionId: args.version.id,

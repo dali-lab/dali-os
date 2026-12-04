@@ -1,3 +1,133 @@
+import { z } from "zod";
 import type { EventDef } from "../types";
 
-export const FORMS_EVENTS = {} as const satisfies Record<string, EventDef>;
+const windowData = z.string().nullable().optional();
+const versionData = z.object({ versionId: z.string(), versionNumber: z.number().int() });
+const placement = z.object({ folderPageId: z.string().nullable() });
+
+export const FORMS_EVENTS = {
+  "form.created": {
+    label: "Form created",
+    area: "forms",
+    entity: "Form",
+    data: placement,
+    visibility: "forms-view",
+    audit: false,
+  },
+  "form.updated": {
+    label: "Form updated",
+    area: "forms",
+    entity: "Form",
+    data: z.object({ fields: z.array(z.string()), opensAt: windowData, closesAt: windowData }),
+    visibility: "forms-view",
+    audit: false,
+  },
+  "form.published": {
+    label: "Form published",
+    area: "forms",
+    entity: "Form",
+    data: z.object({}),
+    visibility: "forms-view",
+    audit: { action: "form.publish" },
+  },
+  "form.unpublished": {
+    label: "Form unpublished",
+    area: "forms",
+    entity: "Form",
+    data: z.object({}),
+    visibility: "forms-view",
+    audit: false,
+  },
+  "form.version_created": {
+    label: "Form version created",
+    area: "forms",
+    entity: "Form",
+    data: versionData,
+    visibility: "forms-view",
+    audit: false,
+  },
+  "form.version_updated": {
+    label: "Form version updated",
+    area: "forms",
+    entity: "Form",
+    data: versionData,
+    visibility: "forms-builder",
+    audit: false,
+  },
+  "form.version_deleted": {
+    label: "Form version deleted",
+    area: "forms",
+    entity: "Form",
+    data: versionData,
+    visibility: "forms-builder",
+    audit: false,
+  },
+  "form.audience_changed": {
+    label: "Form audience changed",
+    area: "forms",
+    entity: "Form",
+    data: z.object({ audience: z.string(), groupIds: z.array(z.string()) }),
+    visibility: "forms-builder",
+    audit: { action: "form.audience.change" },
+  },
+  "form.moved": {
+    label: "Form moved",
+    area: "forms",
+    entity: "Form",
+    data: placement,
+    visibility: "forms-view",
+    audit: false,
+  },
+  "form.archived": {
+    label: "Form moved to trash",
+    area: "forms",
+    entity: "Form",
+    data: z.object({}),
+    visibility: "forms-view",
+    audit: false,
+  },
+  "form.restored": {
+    label: "Form restored from trash",
+    area: "forms",
+    entity: "Form",
+    data: z.object({}),
+    visibility: "forms-view",
+    audit: false,
+  },
+  "form.deleted": {
+    label: "Form deleted",
+    area: "forms",
+    entity: "Form",
+    data: z.object({}),
+    visibility: "owner-only",
+    audit: false,
+  },
+  "form.response_submitted": {
+    label: "Form response submitted",
+    area: "forms",
+    entity: "Form",
+    data: z.object({
+      submissionId: z.string(),
+      submitterId: z.string().nullable(),
+      enteredById: z.string().nullable(),
+    }),
+    visibility: "forms-builder",
+    audit: false,
+  },
+  "form.response_edited": {
+    label: "Form response edited",
+    area: "forms",
+    entity: "Form",
+    data: z.object({ submissionId: z.string(), formVersionId: z.string() }),
+    visibility: "forms-builder",
+    audit: { action: "form.response.edit" },
+  },
+  "form.response_deleted": {
+    label: "Form response deleted",
+    area: "forms",
+    entity: "Form",
+    data: z.object({ submissionId: z.string() }),
+    visibility: "forms-builder",
+    audit: { action: "form.response.delete" },
+  },
+} as const satisfies Record<string, EventDef>;

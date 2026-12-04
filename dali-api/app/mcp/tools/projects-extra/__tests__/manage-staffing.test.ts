@@ -267,7 +267,7 @@ describe("manage_staffing slot forms", () => {
     expect(out).toEqual({ ok: true });
     expect(resolveTermCodes).toHaveBeenCalledWith(["26F"]);
     expect(mockPrisma.staffingCycle.findUnique).toHaveBeenCalledWith({ where: { termId: "t26f" }, select: { id: true } });
-    expect(setSlotPublished).toHaveBeenCalledWith("cycle-26f", "project-bids", false);
+    expect(setSlotPublished).toHaveBeenCalledWith("cycle-26f", "project-bids", false, undefined, expect.any(String));
   });
 
   it("404s a term code with no staffing round", async () => {

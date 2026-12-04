@@ -6,6 +6,8 @@ import { Form, redirect, useLoaderData, useNavigation } from "react-router";
 import { PartnerSurveyForm } from "~/partners/components/PartnerSurveyForm";
 import type { Route } from "./+types/partner.survey.$projectPartnerId";
 import { prisma } from "~/lib/db.server";
+import { withEvents } from "~/lib/events/emit.server";
+import { createFormSubmission } from "~/forms/lib/form-submission.server";
 import { requirePartnerOrgAccess } from "~/partners/lib/partner-auth.server";
 import { loadSurveyForm } from "~/partners/lib/partner-survey.server";
 import { validateAnswers } from "~/forms/lib/public-form";
@@ -83,8 +85,8 @@ export async function action({ request, params }: Route.ActionArgs) {
   const bad = await validateAnswers(surveyForm.questions, formAnswers, ctx.auth.user.sub);
   if (bad) return { error: bad.error };
 
-  await prisma.$transaction(async (tx) => {
-    const submission = await tx.formSubmission.create({
+  await withEvents(async (tx) => {
+    const submission = await createFormSubmission(tx, {
       data: {
         formId: surveyForm.formId,
         formVersionId: surveyForm.versionId,

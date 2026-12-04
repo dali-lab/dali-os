@@ -1,8 +1,14 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+  emitMany: vi.fn().mockResolvedValue(undefined),
+}));
 
 import { prisma } from "~/lib/db.server";
+import { emit, emitMany } from "~/lib/events/emit.server";
 import { runFormWindows } from "~/jobs/form-windows.server";
 
 const mockPrisma = prisma as unknown as Record<
@@ -18,6 +24,10 @@ beforeEach(() => {
   mockPrisma.form.findMany.mockResolvedValue([]);
   mockPrisma.form.update.mockResolvedValue({});
   mockPrisma.form.updateMany.mockResolvedValue({ count: 0 });
+  mockPrisma.form.updateManyAndReturn = vi.fn().mockResolvedValue([]);
+  (prisma as unknown as { $transaction: ReturnType<typeof vi.fn> }).$transaction.mockImplementation(
+    (fn: (tx: unknown) => unknown) => fn(prisma),
+  );
   mockPrisma.formVersion.findFirst.mockResolvedValue({ id: "v2" });
   mockPrisma.staffingCycleFormBinding.findMany.mockResolvedValue([]);
   mockPrisma.staffingCycleFormBinding.update.mockResolvedValue({});
@@ -51,6 +61,14 @@ describe("form-windows", () => {
     const second = mockPrisma.form.update.mock.calls[1][0];
     expect(second.data.publicToken).toBe("tok-existing"); // link stays stable
     expect(result.items).toBe(2);
+    expect(emit).toHaveBeenCalledTimes(2);
+    expect(emit).toHaveBeenCalledWith(prisma, {
+      type: "form.published",
+      entityId: "f1",
+      actor: { kind: "system" },
+      data: {},
+      request: undefined,
+    });
   });
 
   it("skips forms with no versions, like manual publish does", async () => {
@@ -69,7 +87,8 @@ describe("form-windows", () => {
   });
 
   it("unpublishes forms whose closesAt crossed", async () => {
-    mockPrisma.form.updateMany.mockResolvedValue({ count: 3 });
+    mockPrisma.form.findMany.mockResolvedValueOnce([]).mockResolvedValueOnce([{ id: "f1" }, { id: "f2" }, { id: "f3" }]);
+    mockPrisma.form.updateManyAndReturn.mockResolvedValue([{ id: "f1" }, { id: "f2" }, { id: "f3" }]);
 
     const result = await runFormWindows({
       now: NOW,
@@ -77,10 +96,16 @@ describe("form-windows", () => {
       settings: {},
     });
 
-    expect(mockPrisma.form.updateMany).toHaveBeenCalledWith({
-      where: { published: true, closesAt: { gt: LAST, lte: NOW } },
+    expect(mockPrisma.form.updateManyAndReturn).toHaveBeenCalledWith({
+      where: { id: { in: ["f1", "f2", "f3"] }, published: true },
       data: { published: false },
+      select: { id: true },
     });
+    expect(emitMany).toHaveBeenCalledExactlyOnceWith(prisma, [
+      { type: "form.unpublished", entityId: "f1", actor: { kind: "system" }, data: {} },
+      { type: "form.unpublished", entityId: "f2", actor: { kind: "system" }, data: {} },
+      { type: "form.unpublished", entityId: "f3", actor: { kind: "system" }, data: {} },
+    ]);
     expect(result.items).toBe(3);
   });
 
@@ -106,7 +131,7 @@ describe("form-windows", () => {
 
   it("writes closedAt and the expected roster on a staffing binding when its form closes", async () => {
     mockPrisma.form.findMany.mockResolvedValueOnce([]).mockResolvedValueOnce([{ id: "f1" }]);
-    mockPrisma.form.updateMany.mockResolvedValue({ count: 1 });
+    mockPrisma.form.updateManyAndReturn.mockResolvedValue([{ id: "f1" }]);
     mockPrisma.staffingCycleFormBinding.findMany.mockResolvedValue([
       { id: "b-bids", slot: "project-bids", formId: "f1", formVersionId: "v2" },
     ]);

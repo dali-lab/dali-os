@@ -96,7 +96,7 @@ describe("POST /api/drive/move", () => {
 
   it("files a form", async () => {
     expect((await call(FORM_MOVE)).status).toBe(200);
-    expect(moveForm).toHaveBeenCalledWith("fm1", "folder");
+    expect(moveForm).toHaveBeenCalledWith("fm1", "folder", expect.any(String), { request: expect.any(Request) });
   });
 
   it("unplaces an item without looking at any folder", async () => {
@@ -189,7 +189,7 @@ describe("POST /api/drive/move (forms)", () => {
   it("moves a form the viewer can edit", async () => {
     formEdit(true);
     expect((await call(FORM_MOVE)).status).toBe(200);
-    expect(moveForm).toHaveBeenCalledWith("fm1", "folder");
+    expect(moveForm).toHaveBeenCalledWith("fm1", "folder", expect.any(String), { request: expect.any(Request) });
   });
 
   it("refuses a form the viewer cannot edit", async () => {

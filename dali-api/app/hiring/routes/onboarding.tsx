@@ -1,3 +1,4 @@
+import { memberActor } from "~/lib/events/emit.server";
 import {
   Link,
   redirect,
@@ -444,6 +445,8 @@ export async function action({ request }: Route.ActionArgs) {
     if (!binding) return Response.json({ error: "Choose a form first." }, { status: 400 });
     const result = await setFormPublished(binding.formId, form.get("published") === "1", {
       clearWindow: true,
+      actor: memberActor(auth.user.sub),
+      request,
     });
     if ("error" in result) return Response.json({ error: result.error }, { status: 400 });
     return Response.json({ ok: true });

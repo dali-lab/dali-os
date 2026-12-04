@@ -5,7 +5,7 @@
 // job never revisits a boundary it already processed.
 
 import { prisma } from "~/lib/db.server";
-import { newPublicToken } from "~/forms/lib/form-publish.server";
+import { closeFormsFromWindow, openFormFromWindow } from "~/forms/lib/form-publish.server";
 import { isRosterSlot, loadExpectedRoster } from "~/projects/lib/term-forms.server";
 import type { JobContext, JobResult } from "~/jobs/registry";
 
@@ -34,10 +34,7 @@ export async function runFormWindows({
       skipped++;
       continue;
     }
-    await prisma.form.update({
-      where: { id: f.id },
-      data: { published: true, publicToken: f.publicToken ?? newPublicToken() },
-    });
+    await openFormFromWindow(f.id, f.publicToken);
     await prisma.staffingCycleFormBinding.updateMany({
       where: { formId: f.id, openedAt: null, formVersionId: await latestVersionId(f.id) },
       data: { openedAt: now },
@@ -49,19 +46,16 @@ export async function runFormWindows({
     where: { published: true, closesAt: { gt: since, lte: now } },
     select: { id: true },
   });
-  const closed = await prisma.form.updateMany({
-    where: { published: true, closesAt: { gt: since, lte: now } },
-    data: { published: false },
-  });
+  const closedCount = await closeFormsFromWindow(closing.map((f) => f.id));
   await snapshotClosedBindings(
     closing.map((f) => f.id),
     now,
   );
 
   return {
-    items: opened + closed.count,
+    items: opened + closedCount,
     note:
-      `opened=${opened} closed=${closed.count}` +
+      `opened=${opened} closed=${closedCount}` +
       (skipped > 0 ? ` skippedNoVersions=${skipped}` : ""),
   };
 }
