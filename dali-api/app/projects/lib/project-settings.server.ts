@@ -1,4 +1,5 @@
 import { prisma } from "~/lib/db.server";
+import { emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 import { ensureProjectGroup } from "~/lib/groups.server";
 import { BadRequestError, ForbiddenError } from "~/lib/http-error";
 import { PROJECT_STATUSES, type ProjectStatus } from "./project-lifecycle";
@@ -57,11 +58,16 @@ export function normalizeTermCount(n: number): number {
 const blankToNull = (s: string) => s.trim() || null;
 const cleanList = (urls: string[]) => urls.map((u) => u.trim()).filter(Boolean);
 
-export async function updateProjectSettings(opts: {
-  projectId: string;
-  isCore: boolean;
-  patch: ProjectSettingsPatch;
-}): Promise<void> {
+export async function updateProjectSettings(
+  opts: {
+    projectId: string;
+    actorId: string;
+    isCore: boolean;
+    patch: ProjectSettingsPatch;
+    request?: Request;
+  },
+  tx?: EventTx,
+): Promise<void> {
   const { projectId, patch } = opts;
   const provided = Object.entries(patch)
     .filter(([, v]) => v !== undefined)
@@ -104,6 +110,30 @@ export async function updateProjectSettings(opts: {
     throw new BadRequestError("No fields to update were provided.");
   }
 
-  await prisma.project.update({ where: { id: projectId }, data });
+  const keys = Object.keys(data);
+  const existing = await prisma.project.findUnique({
+    where: { id: projectId },
+    select: Object.fromEntries(keys.map((k) => [k, true])),
+  });
+  const before = (existing ?? {}) as Record<string, unknown>;
+  const changed = existing ? keys.filter((k) => JSON.stringify(before[k]) !== JSON.stringify(data[k])) : keys;
+  const actor = memberActor(opts.actorId);
+
+  await withEventsTx(tx, async (db) => {
+    await db.project.update({ where: { id: projectId }, data });
+    const fields = changed.filter((k) => k !== "status");
+    if (fields.length > 0) {
+      await emit(db, { type: "project.updated", entityId: projectId, actor, data: { fields }, request: opts.request });
+    }
+    if (changed.includes("status")) {
+      await emit(db, {
+        type: "project.status.changed",
+        entityId: projectId,
+        actor,
+        data: { from: String(before.status ?? ""), to: String(data.status) },
+        request: opts.request,
+      });
+    }
+  });
   if (typeof data.name === "string") await ensureProjectGroup(projectId, data.name);
 }

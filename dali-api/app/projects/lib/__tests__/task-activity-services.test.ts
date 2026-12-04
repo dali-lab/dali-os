@@ -1,9 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/github", () => ({ githubAppClient: vi.fn(), parseRepo: vi.fn(), isNotFound: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
+import { emit } from "~/lib/events/emit.server";
 import { linkTaskFile, unlinkTaskFile, TaskFileError } from "../task-files.server";
 import { unlinkTaskFromGithub } from "../github-task-sync";
 
@@ -17,7 +22,7 @@ const db = prisma as unknown as {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  db.$transaction = vi.fn((ops: Promise<unknown>[]) => Promise.all(ops));
+  db.$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(db));
   db.task.update.mockResolvedValue({});
 });
 
@@ -31,15 +36,36 @@ describe("task file links", () => {
 
   it("bumps activityAt when a link is created", async () => {
     db.taskFileLink.createMany.mockResolvedValue({ count: 1 });
-    const out = await linkTaskFile({ taskId: "t1", fileId: "f1" });
+    const out = await linkTaskFile({ taskId: "t1", fileId: "f1", actorId: "u1" });
     expect(out).toEqual({ linked: true, file: { id: "f1", title: "Spec", versionCount: 2 } });
     expect(db.task.update).toHaveBeenCalledTimes(1);
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "task.file.linked",
+      entityId: "t1",
+      actor: { kind: "member", userId: "u1" },
+      data: { projectId: "p1", fileId: "f1" },
+      request: undefined,
+    });
   });
 
-  it("does not bump when the file was already linked", async () => {
+  it("does not bump or emit when the file was already linked", async () => {
     db.taskFileLink.createMany.mockResolvedValue({ count: 0 });
-    expect((await linkTaskFile({ taskId: "t1", fileId: "f1" })).linked).toBe(false);
+    expect((await linkTaskFile({ taskId: "t1", fileId: "f1", actorId: "u1" })).linked).toBe(false);
     expect(db.task.update).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("emits nothing when the link write throws", async () => {
+    db.taskFileLink.createMany.mockRejectedValueOnce(new Error("db down"));
+    await expect(linkTaskFile({ taskId: "t1", fileId: "f1", actorId: "u1" })).rejects.toThrow("db down");
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("uses a passed transaction", async () => {
+    const tx = { taskFileLink: { createMany: vi.fn().mockResolvedValue({ count: 1 }) }, task: { update: vi.fn() } };
+    await linkTaskFile({ taskId: "t1", fileId: "f1", actorId: "u1" }, tx as never);
+    expect(db.$transaction).not.toHaveBeenCalled();
+    expect(emit).toHaveBeenCalledWith(tx, expect.objectContaining({ type: "task.file.linked" }));
   });
 
   it.each([
@@ -48,15 +74,22 @@ describe("task file links", () => {
     ["missing", null],
   ])("404s a file that is %s", async (_n, row) => {
     db.projectFile.findUnique.mockResolvedValue(row);
-    await expect(linkTaskFile({ taskId: "t1", fileId: "f1" })).rejects.toBeInstanceOf(TaskFileError);
+    await expect(linkTaskFile({ taskId: "t1", fileId: "f1", actorId: "u1" })).rejects.toBeInstanceOf(TaskFileError);
     expect(db.taskFileLink.createMany).not.toHaveBeenCalled();
   });
 
   it("bumps on unlink only when a row was removed", async () => {
     db.taskFileLink.deleteMany.mockResolvedValueOnce({ count: 1 }).mockResolvedValueOnce({ count: 0 });
-    expect(await unlinkTaskFile({ taskId: "t1", fileId: "f1" })).toEqual({ unlinked: true });
-    expect(await unlinkTaskFile({ taskId: "t1", fileId: "f1" })).toEqual({ unlinked: false });
+    expect(await unlinkTaskFile({ taskId: "t1", fileId: "f1", actorId: "u1" })).toEqual({ unlinked: true });
+    expect(await unlinkTaskFile({ taskId: "t1", fileId: "f1", actorId: "u1" })).toEqual({ unlinked: false });
     expect(db.task.update).toHaveBeenCalledTimes(1);
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "task.file.unlinked",
+      entityId: "t1",
+      actor: { kind: "member", userId: "u1" },
+      data: { projectId: "p1", fileId: "f1" },
+      request: undefined,
+    });
   });
 });
 

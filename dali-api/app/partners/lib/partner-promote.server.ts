@@ -1,3 +1,5 @@
+import { memberActor, withEvents } from "~/lib/events/emit.server";
+import { insertProject } from "~/projects/lib/project-create.server";
 import { prisma } from "~/lib/db.server";
 import { githubTeamSlug } from "~/lib/github-slug";
 import { BadRequestError, NotFoundError } from "~/lib/http-error";
@@ -83,7 +85,7 @@ export async function promotePartnerApplication(input: {
   const inheritedDomainIds = Array.from(new Set(roleRequestRows.map((r) => r.domainId)));
   const providedName = input.orgName?.trim() ?? "";
 
-  const project = await prisma.$transaction(async (tx) => {
+  const project = await withEvents(async (tx) => {
     let orgId = app.partnerOrgId;
     if (!orgId) {
       const org = await tx.partnerOrg.create({
@@ -104,7 +106,9 @@ export async function promotePartnerApplication(input: {
       orgId = org.id;
     }
 
-    const created = await tx.project.create({
+    const created = await insertProject(tx, {
+      actor: memberActor(actorUserId),
+      request,
       data: {
         name: app.title,
         iconEmoji: app.iconEmoji,
@@ -119,7 +123,6 @@ export async function promotePartnerApplication(input: {
           ? { domains: { create: inheritedDomainIds.map((domainId) => ({ domainId })) } }
           : {}),
       },
-      select: { id: true, name: true },
     });
     await setApplicationStage(tx, {
       applicationId: app.id,

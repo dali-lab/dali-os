@@ -10,11 +10,15 @@ const prismaMock = vi.hoisted(() => ({
   task: { findMany: vi.fn() },
   project: { findUnique: vi.fn(), create: vi.fn(), update: vi.fn() },
   term: { findUnique: vi.fn() },
-  projectTemplate: { findUnique: vi.fn(), create: vi.fn() },
+  projectTemplate: { findUnique: vi.fn(), create: vi.fn(), delete: vi.fn() },
   $transaction: vi.fn(),
 }));
 
 vi.mock("~/lib/db.server", () => ({ prisma: prismaMock }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/groups.server", () => ({ ensureProjectGroup: vi.fn() }));
 vi.mock("~/drive/lib/page-copy.server", () => ({ duplicatePage: vi.fn() }));
 vi.mock("~/projects/lib/task-sprint.server", async () => {
@@ -27,8 +31,11 @@ vi.mock("~/projects/lib/task-sprint.server", async () => {
   };
 });
 
+import { emit } from "~/lib/events/emit.server";
 import {
   captureProjectBlueprint,
+  captureProjectTemplate,
+  deleteProjectTemplate,
   instantiateProjectTemplate,
   type ProjectBlueprint,
 } from "../project-templates.server";
@@ -75,10 +82,10 @@ describe("captureProjectBlueprint", () => {
 describe("instantiateProjectTemplate", () => {
   function setup(blueprint: ProjectBlueprint) {
     prismaMock.projectTemplate.findUnique.mockResolvedValue({ id: "tpl", blueprint, iconEmoji: "🚀", overviewSourcePageId: null });
-    prismaMock.project.create.mockResolvedValue({ id: "newProj", name: "New" });
     prismaMock.term.findUnique.mockResolvedValue({ startDate: new Date("2026-09-14T00:00:00Z") });
     const created: { epic: any[]; story: any[]; task: any[] } = { epic: [], story: [], task: [] };
     const tx = {
+      project: { create: vi.fn(async () => ({ id: "newProj", name: "New", kind: "Standard", status: "Active" })) },
       epic: { create: vi.fn(async ({ data }: any) => { created.epic.push(data); return { id: `epic_${created.epic.length}` }; }) },
       userStory: { create: vi.fn(async ({ data }: any) => { created.story.push(data); return { id: `story_${created.story.length}` }; }) },
       task: { create: vi.fn(async ({ data }: any) => { created.task.push(data); return { id: `task_${created.task.length}` }; }) },
@@ -137,5 +144,69 @@ describe("instantiateProjectTemplate", () => {
     });
     await instantiateProjectTemplate({ templateId: "tpl", name: "New", createdBy: "u1" });
     expect(created.task[0]).toMatchObject({ status: "Backlog", storyId: null, epicId: "epic_1" });
+  });
+});
+
+describe("project template events", () => {
+  const actor = { kind: "member", userId: "u1" };
+  const bp: ProjectBlueprint = {
+    version: 2,
+    epics: [],
+    tasks: [{ title: "T", description: null, priority: "High", checklist: null, domainId: null, status: "Todo", epicRef: null }],
+  };
+
+  beforeEach(() => {
+    prismaMock.projectTemplate.findUnique.mockResolvedValue({ id: "tpl", blueprint: bp, iconEmoji: null, overviewSourcePageId: null });
+    prismaMock.term.findUnique.mockResolvedValue(null);
+    prismaMock.$transaction.mockImplementation(async (fn: any) =>
+      fn({
+        project: { create: vi.fn(async () => ({ id: "newProj", name: "New", kind: "Standard", status: "Active" })) },
+        epic: { create: vi.fn() },
+        userStory: { create: vi.fn() },
+        task: { create: vi.fn(async () => ({ id: "task1" })) },
+        projectTemplate: {
+          create: vi.fn(async () => ({ id: "tpl2" })),
+          delete: vi.fn(),
+        },
+      }),
+    );
+  });
+
+  it("emits project.created and one task.created per task when instantiating", async () => {
+    await instantiateProjectTemplate({ templateId: "tpl", name: "New", createdBy: "u1" });
+    const emitted = vi.mocked(emit).mock.calls.map((c) => c[1]);
+    expect(emitted).toEqual([
+      { type: "project.created", entityId: "newProj", actor, data: { kind: "Standard", status: "Active" }, request: undefined },
+      { type: "task.created", entityId: "task1", actor, data: { projectId: "newProj", status: "Backlog" }, request: undefined },
+    ]);
+  });
+
+  it("emits nothing for the tasks when the project rows fail to write", async () => {
+    prismaMock.$transaction.mockRejectedValueOnce(new Error("db down"));
+    await expect(instantiateProjectTemplate({ templateId: "tpl", name: "New", createdBy: "u1" })).rejects.toThrow("db down");
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("emits project_template.created when a project is captured", async () => {
+    prismaMock.project.findUnique.mockResolvedValue({ id: "proj", iconEmoji: null, overviewPageId: null });
+    prismaMock.epic.findMany.mockResolvedValue([]);
+    prismaMock.task.findMany.mockResolvedValue([]);
+    await captureProjectTemplate({ projectId: "proj", name: " Kickoff ", createdBy: "u1" });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
+      type: "project_template.created",
+      entityId: "tpl2",
+      actor,
+      data: { sourceProjectId: "proj" },
+    });
+  });
+
+  it("emits project_template.deleted when a template is deleted", async () => {
+    await deleteProjectTemplate("tpl2", "u1");
+    expect(emit).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
+      type: "project_template.deleted",
+      entityId: "tpl2",
+      actor,
+      data: {},
+    });
   });
 });

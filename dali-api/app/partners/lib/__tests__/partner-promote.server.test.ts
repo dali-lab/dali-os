@@ -1,6 +1,10 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/github-slug", () => ({
   githubTeamSlug: (s: string) => s.toLowerCase().replace(/\s+/g, "-"),
 }));
@@ -16,6 +20,7 @@ vi.mock("~/partners/lib/partner-returns.server", () => ({
 }));
 
 import { prisma } from "~/lib/db.server";
+import { emit } from "~/lib/events/emit.server";
 import { setApplicationStage } from "~/partners/lib/partner-activity.server";
 import { movePlanningNoteToProject } from "~/partners/lib/planning-notes.server";
 import { reopenProjectFromApplication } from "~/partners/lib/partner-returns.server";
@@ -44,7 +49,7 @@ const base = {
 
 function makeTx() {
   return {
-    project: { create: vi.fn().mockResolvedValue({ id: "proj-new", name: "AI Health Tool" }) },
+    project: { create: vi.fn().mockResolvedValue({ id: "proj-new", name: "AI Health Tool", kind: "Standard", status: "Active" }) },
     partnerOrg: {
       create: vi.fn().mockResolvedValue({ id: "org-new" }),
       update: vi.fn(),
@@ -99,6 +104,13 @@ describe("promotePartnerApplication", () => {
     expect(movePlanningNoteToProject).toHaveBeenCalledWith(tx, {
       applicationId: "app-1",
       projectId: "proj-new",
+    });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(tx, {
+      type: "project.created",
+      entityId: "proj-new",
+      actor: { kind: "member", userId: "u1" },
+      data: { kind: "Standard", status: "Active" },
+      request,
     });
   });
 

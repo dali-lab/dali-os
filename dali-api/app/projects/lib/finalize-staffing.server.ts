@@ -1,5 +1,6 @@
 // `request` only feeds logAuditEvent; the MCP caller passes a synthetic one.
 
+import { updateProjectSettings, type ProjectSettingsPatch } from "./project-settings.server";
 import { prisma } from "~/lib/db.server";
 import {
   ensureChannel,
@@ -104,17 +105,11 @@ export async function finalizeStaffing(
 
   // ── saveFieldsOnly ──────────────────────────────────────────────────────────
   if (body.saveFieldsOnly) {
-    const data: { slackChannelName?: string | null; githubTeamSlug?: string | null } = {};
-    if (body.slackChannel !== undefined) {
-      const v = body.slackChannel.trim();
-      data.slackChannelName = v === "" ? null : v;
-    }
-    if (body.githubTeamSlug !== undefined) {
-      const v = body.githubTeamSlug.trim();
-      data.githubTeamSlug = v === "" ? null : v;
-    }
-    if (Object.keys(data).length > 0) {
-      await prisma.project.update({ where: { id: project.id }, data });
+    const patch: ProjectSettingsPatch = {};
+    if (body.slackChannel !== undefined) patch.slackChannelName = body.slackChannel;
+    if (body.githubTeamSlug !== undefined) patch.githubTeamSlug = body.githubTeamSlug;
+    if (Object.keys(patch).length > 0) {
+      await updateProjectSettings({ projectId: project.id, actorId, isCore: true, patch, request });
     }
     return { saved: true };
   }

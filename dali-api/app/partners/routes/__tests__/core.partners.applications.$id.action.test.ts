@@ -326,7 +326,8 @@ describe("promote intent", () => {
       domains: [],
     });
     const tx = {
-      project: { create: vi.fn().mockResolvedValue({ id: "proj-new" }) },
+      project: { create: vi.fn().mockResolvedValue({ id: "proj-new", name: "Gallery Kiosk", kind: "Standard", status: "Active" }) },
+      event: { create: vi.fn() },
       partnerApplication: {
         findUnique: vi.fn().mockResolvedValue({ stage: "Accepted" }),
         update: vi.fn(),

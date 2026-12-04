@@ -1,4 +1,5 @@
 import { prisma } from "~/lib/db.server";
+import { emit, memberActor, withEvents } from "~/lib/events/emit.server";
 import type { SprintAnchor } from "~/generated/prisma/enums";
 import { resnapProjectTasks } from "./task-sprint.server";
 
@@ -30,6 +31,7 @@ export type SprintSettings = {
 export async function updateSprintSettings(
   projectId: string,
   input: SprintSettingsInput,
+  ctx: { actorId: string; request?: Request },
 ): Promise<SprintSettings & { resnapped: number }> {
   const project = await prisma.project.findUnique({ where: { id: projectId }, select: { id: true, kind: true } });
   if (!project) throw new SprintSettingsError("Project not found", 404);
@@ -66,9 +68,18 @@ export async function updateSprintSettings(
     meetingId = meeting.id;
   }
 
-  await prisma.project.update({
-    where: { id: projectId },
-    data: { sprintAnchor: anchor as SettableAnchor, sprintWeekday: weekday, sprintMeetingId: meetingId },
+  await withEvents(async (tx) => {
+    await tx.project.update({
+      where: { id: projectId },
+      data: { sprintAnchor: anchor as SettableAnchor, sprintWeekday: weekday, sprintMeetingId: meetingId },
+    });
+    await emit(tx, {
+      type: "project.sprint_settings.changed",
+      entityId: projectId,
+      actor: memberActor(ctx.actorId),
+      data: { anchor, weekday, meetingId },
+      request: ctx.request,
+    });
   });
   const { resnapped } = await resnapProjectTasks(projectId);
   return { anchor: anchor as SettableAnchor, weekday, meetingId, resnapped };

@@ -1,9 +1,16 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-vi.mock("~/lib/db.server", () => ({ prisma: { project: { update: vi.fn() } } }));
+vi.mock("~/lib/db.server", () => ({
+  prisma: { project: { update: vi.fn(), findUnique: vi.fn() }, $transaction: vi.fn() },
+}));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/groups.server", () => ({ ensureProjectGroup: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
+import { emit } from "~/lib/events/emit.server";
 import { ensureProjectGroup } from "~/lib/groups.server";
 import {
   linesToList,
@@ -16,10 +23,19 @@ import {
 
 const update = prisma.project.update as unknown as ReturnType<typeof vi.fn>;
 
-const save = (patch: ProjectSettingsPatch, isCore = true) =>
-  updateProjectSettings({ projectId: "p1", isCore, patch });
+const findUnique = prisma.project.findUnique as unknown as ReturnType<typeof vi.fn>;
+const request = new Request("http://x");
 
-beforeEach(() => vi.clearAllMocks());
+const save = (patch: ProjectSettingsPatch, isCore = true) =>
+  updateProjectSettings({ projectId: "p1", actorId: "u1", isCore, patch, request });
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  findUnique.mockResolvedValue({});
+  (prisma.$transaction as unknown as ReturnType<typeof vi.fn>).mockImplementation((fn: (tx: unknown) => unknown) =>
+    fn(prisma),
+  );
+});
 
 describe("normalizers", () => {
   it("normalizes a GitHub team slug", () => {
@@ -94,5 +110,54 @@ describe("updateProjectSettings", () => {
     vi.mocked(ensureProjectGroup).mockClear();
     await save({ description: "x" }, false);
     expect(ensureProjectGroup).not.toHaveBeenCalled();
+  });
+});
+
+describe("updateProjectSettings events", () => {
+  const actor = { kind: "member", userId: "u1" };
+
+  it("emits project.updated with only the fields whose value changed", async () => {
+    findUnique.mockResolvedValue({ name: "Atlas", description: "old" });
+    await save({ name: "Atlas", description: "new" });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "project.updated",
+      entityId: "p1",
+      actor,
+      data: { fields: ["description"] },
+      request,
+    });
+  });
+
+  it("emits project.status.changed separately, with the old and new status", async () => {
+    findUnique.mockResolvedValue({ status: "Active", name: "Atlas" });
+    await save({ status: "Paused", name: "Atlas 2" });
+    expect(vi.mocked(emit).mock.calls.map((c) => c[1])).toEqual([
+      { type: "project.updated", entityId: "p1", actor, data: { fields: ["name"] }, request },
+      { type: "project.status.changed", entityId: "p1", actor, data: { from: "Active", to: "Paused" }, request },
+    ]);
+  });
+
+  it("emits nothing when no value changed", async () => {
+    findUnique.mockResolvedValue({ status: "Active", description: "same" });
+    await save({ status: "Active", description: "same" });
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("emits nothing and skips the group sync when the write throws", async () => {
+    update.mockRejectedValueOnce(new Error("db down"));
+    await expect(save({ name: "Atlas" })).rejects.toThrow("db down");
+    expect(emit).not.toHaveBeenCalled();
+    expect(ensureProjectGroup).not.toHaveBeenCalled();
+  });
+
+  it("uses a passed transaction", async () => {
+    const tx = { project: { update: vi.fn() } };
+    await updateProjectSettings(
+      { projectId: "p1", actorId: "u1", isCore: true, patch: { description: "x" } },
+      tx as never,
+    );
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(tx.project.update).toHaveBeenCalled();
+    expect(emit).toHaveBeenCalledWith(tx, expect.objectContaining({ type: "project.updated" }));
   });
 });

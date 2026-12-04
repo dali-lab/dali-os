@@ -8,6 +8,7 @@ import { isCore } from "~/lib/roles";
 import { prisma } from "~/lib/db.server";
 import {
   captureProjectTemplate,
+  deleteProjectTemplate,
   instantiateProjectTemplate,
 } from "~/lib/project-templates.server";
 
@@ -80,7 +81,7 @@ async function run(ctx: McpCtx, args: Record<string, unknown>) {
     }
 
     case "delete":
-      await prisma.projectTemplate.delete({ where: { id: args.templateId as string } });
+      await deleteProjectTemplate(args.templateId as string, ctx.user.id);
       return { ok: true };
 
     default:

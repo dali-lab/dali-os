@@ -3,11 +3,14 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn(), isProjectMember: vi.fn() }));
 vi.mock("~/lib/photo", () => ({ resolvePhotoUrl: vi.fn(async (v) => v ?? null) }));
-vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 
 import { prisma } from "~/lib/db.server";
 import { isCore, isProjectMember } from "~/lib/roles";
-import { logAuditEvent } from "~/lib/audit";
+import { emit } from "~/lib/events/emit.server";
 import {
   runGetProjectShowcase,
   runUpdateProjectShowcase,
@@ -26,6 +29,8 @@ beforeEach(() => {
   vi.mocked(isProjectMember).mockResolvedValue(true);
   mockPrisma.page.findFirst.mockResolvedValue(null);
   mockPrisma.projectShowcase.upsert.mockResolvedValue({ status: "InProgress" });
+  mockPrisma.projectShowcase.findUnique.mockResolvedValue({ status: "InProgress" });
+  mockPrisma.$transaction.mockImplementation((fn: (tx: unknown) => unknown) => fn(mockPrisma));
 });
 
 describe("get_project_showcase", () => {
@@ -119,16 +124,27 @@ describe("update_project_showcase status gate", () => {
       confirmed: true,
     });
     expect(res).toMatchObject({ ok: true, status: "Published" });
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "project.showcase-status" }),
-    );
+    expect(emit).toHaveBeenCalledExactlyOnceWith(mockPrisma, {
+      type: "project.showcase.status.changed",
+      entityId: PID,
+      actor: { kind: "member", userId: ME },
+      data: { from: "InProgress", to: "Published" },
+      auditMetadata: { projectId: PID, status: "Published", via: "mcp" },
+      request: undefined,
+    });
   });
 
   it("does not gate content-only edits", async () => {
     // Gating every field would make the tool useless for the drafting it exists for.
     const res = await runUpdateProjectShowcase(ME, { projectId: PID, tagline: "Draft" });
     expect(res.ok).toBe(true);
-    expect(logAuditEvent).not.toHaveBeenCalled();
+    expect(emit).toHaveBeenCalledExactlyOnceWith(mockPrisma, {
+      type: "project.showcase.updated",
+      entityId: PID,
+      actor: { kind: "member", userId: ME },
+      data: { fields: ["tagline"] },
+      request: undefined,
+    });
   });
 });
 

@@ -49,6 +49,7 @@ vi.mock("~/projects/lib/finalize-external.server", () => ({
   EXTERNAL_FINALIZE_SKIP_MESSAGE: "skipped non-prod",
 }));
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
+vi.mock("../project-settings.server", () => ({ updateProjectSettings: vi.fn() }));
 vi.mock("~/lib/notify.server", () => ({ notify: vi.fn() }));
 vi.mock("~/lib/outbound.server", () => ({ enqueueOutbound: vi.fn(), drainNow: vi.fn() }));
 vi.mock("~/lib/promotion-notify.server", () => {
@@ -72,6 +73,7 @@ import { ensureTeam, addTeamMember } from "~/lib/github";
 import { workspaceConfigured, ensureWorkspaceGroup, addGroupMember } from "~/lib/google-workspace";
 import { externalFinalizeAllowed } from "~/projects/lib/finalize-external.server";
 import { logAuditEvent } from "~/lib/audit";
+import { updateProjectSettings } from "../project-settings.server";
 import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
 import { notify } from "~/lib/notify.server";
 import { notifyAdminsOfPromotion } from "~/lib/promotion-notify.server";
@@ -173,7 +175,7 @@ describe("finalizeStaffing guards", () => {
 });
 
 describe("saveFieldsOnly", () => {
-  it("trims and persists the slack channel and github slug, runs no automations", async () => {
+  it("saves the slack channel and github slug through the project settings owner, runs no automations", async () => {
     const out = await run({
       saveFieldsOnly: true,
       automations: ["assignments", "slack"],
@@ -181,25 +183,26 @@ describe("saveFieldsOnly", () => {
       githubTeamSlug: " atlas ",
     });
     expect(out).toEqual({ saved: true });
-    expect(prismaMock.project.update).toHaveBeenCalledWith({
-      where: { id: PROJECT.id },
-      data: { slackChannelName: "atlas-team", githubTeamSlug: "atlas" },
-    });
+    expect(updateProjectSettings).toHaveBeenCalledWith(
+      expect.objectContaining({
+        projectId: PROJECT.id,
+        isCore: true,
+        patch: { slackChannelName: "  atlas-team ", githubTeamSlug: " atlas " },
+      }),
+    );
+    expect(prismaMock.project.update).not.toHaveBeenCalled();
     expect(prismaMock.$transaction).not.toHaveBeenCalled();
     expect(logAuditEvent).not.toHaveBeenCalled();
   });
 
-  it("clears a field to null when given a blank string", async () => {
+  it("passes only the supplied field", async () => {
     await run({ saveFieldsOnly: true, slackChannel: "   " });
-    expect(prismaMock.project.update).toHaveBeenCalledWith({
-      where: { id: PROJECT.id },
-      data: { slackChannelName: null },
-    });
+    expect(vi.mocked(updateProjectSettings).mock.calls[0]![0].patch).toEqual({ slackChannelName: "   " });
   });
 
   it("does not write when neither field is supplied", async () => {
     await run({ saveFieldsOnly: true });
-    expect(prismaMock.project.update).not.toHaveBeenCalled();
+    expect(updateProjectSettings).not.toHaveBeenCalled();
   });
 });
 

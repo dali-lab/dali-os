@@ -214,6 +214,7 @@ export async function action({ request }: Route.ActionArgs) {
       termId,
       chartString,
       createdById: auth.user.sub,
+      request,
     });
     return Response.json({
       ok: true,
