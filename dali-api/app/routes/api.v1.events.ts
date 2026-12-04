@@ -1,6 +1,7 @@
 import type { Route } from "./+types/api.v1.events";
 import { apiError } from "~/lib/api-v1.server";
 import { authenticateApiV1 } from "~/lib/api-v1-request.server";
+import { runAsMemberOnly } from "~/lib/member-only.server";
 import { EventsInputError, listEvents } from "~/lib/events/list.server";
 import { keyAllowsTool } from "~/mcp/tool-policy";
 
@@ -19,13 +20,15 @@ export async function loader({ request }: Route.LoaderArgs) {
   const limitParam = params.get("limit");
   try {
     return Response.json(
-      await listEvents({
-        viewer: { userId: caller.user.id },
-        after,
-        types,
-        limit: limitParam === null ? undefined : Number(limitParam),
-        request,
-      }),
+      await runAsMemberOnly(() =>
+        listEvents({
+          viewer: { userId: caller.user.id },
+          after,
+          types,
+          limit: limitParam === null ? undefined : Number(limitParam),
+          request,
+        }),
+      ),
     );
   } catch (err) {
     if (err instanceof EventsInputError) return apiError(400, err.message);

@@ -1,5 +1,6 @@
 import { prisma } from "~/lib/db.server";
 import { isAdminOnlyCycle } from "~/hiring/lib/applicant-groups";
+import { isMemberOnly } from "~/lib/member-only.server";
 import { cachedForRequest } from "~/lib/request-cache";
 import { cachedForTtl } from "~/lib/ttl-cache";
 import type { AssignmentType, OfferingType } from "~/generated/prisma/client";
@@ -13,6 +14,7 @@ export function getAdminUserIdsFromEnv(): string[] {
 // can OR this into their per-row isAdmin/isCore derivation without paying
 // per-row getUserRoles() round-trips.
 export function isAdminViaEnv(userId: string): boolean {
+  if (isMemberOnly()) return false;
   return getAdminUserIdsFromEnv().includes(userId);
 }
 
@@ -93,7 +95,7 @@ export interface UserRoles {
  */
 export async function getUserRoles(userId: string, request?: Request): Promise<UserRoles> {
   if (!request) return computeGetUserRoles(userId, request);
-  return cachedForRequest(request, `getUserRoles:${userId}`, () =>
+  return cachedForRequest(request, `getUserRoles:${userId}${isMemberOnly() ? ":member" : ""}`, () =>
     computeGetUserRoles(userId, request),
   );
 }
@@ -144,8 +146,9 @@ async function computeGetUserRoles(userId: string, request?: Request): Promise<U
     };
   }
 
-  const isAdminVal = admin !== null || envIds.includes(userId);
-  const isCoreVal = core !== null;
+  const memberOnly = isMemberOnly();
+  const isAdminVal = !memberOnly && (admin !== null || envIds.includes(userId));
+  const isCoreVal = !memberOnly && core !== null;
   const isInstructorVal = instructor !== null;
 
   return {
@@ -158,7 +161,7 @@ async function computeGetUserRoles(userId: string, request?: Request): Promise<U
     isInstructor: isInstructorVal,
     isInterviewer: interviewer !== null,
     isAlumni: userRow?.membershipStatus === "Alumni" && !isAdminVal && !isCoreVal,
-    isStaff: admin?.isStaff === true,
+    isStaff: !memberOnly && admin?.isStaff === true,
     canViewForms: isAdminVal || isCoreVal || isInstructorVal,
     canViewStaffing: isAdminVal || isCoreVal,
   };
@@ -502,6 +505,7 @@ async function computeIsLabMember(userId: string, request?: Request): Promise<bo
 
 /** Core (or Admin). Pass `request` to memoize per navigation — see `isLabMemberOrAlum`. */
 export async function isCore(userId: string, request?: Request): Promise<boolean> {
+  if (isMemberOnly()) return false;
   if (request) {
     return cachedForRequest(request, `isCore:${userId}`, () => computeIsCore(userId, request));
   }
@@ -527,6 +531,7 @@ async function computeIsCore(userId: string, request?: Request): Promise<boolean
 
 /** Admin: elevated access (student leads or full-time staff). */
 export async function isAdmin(userId: string): Promise<boolean> {
+  if (isMemberOnly()) return false;
   const envIds = getAdminUserIdsFromEnv();
   if (envIds.includes(userId)) return true;
   const row = await prisma.adminMembership.findUnique({
@@ -543,6 +548,7 @@ export async function isAdmin(userId: string): Promise<boolean> {
  * Env-only admins have no row and are therefore never staff.
  */
 export async function isStaff(userId: string): Promise<boolean> {
+  if (isMemberOnly()) return false;
   const row = await prisma.adminMembership.findUnique({
     where: { userId },
     select: { isStaff: true },

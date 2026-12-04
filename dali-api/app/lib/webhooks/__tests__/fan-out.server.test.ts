@@ -12,6 +12,7 @@ vi.mock("~/lib/db.server", () => ({ prisma: h.db }));
 vi.mock("~/lib/roles", () => ({ isLabMemberOrAlum: h.isLabMemberOrAlum }));
 vi.mock("~/lib/events/visibility.server", () => ({ VISIBILITY: { task: h.task, "owner-only": h.ownerOnly } }));
 
+import { isMemberOnly } from "~/lib/member-only.server";
 import { insertDeliveries, matchDeliveries, webhookFanOut } from "../fan-out.server";
 import type { EventRow } from "~/lib/events/types";
 
@@ -63,6 +64,15 @@ describe("matchDeliveries", () => {
     h.task.mockImplementation(async (_e: EventRow, viewer: { userId: string }) => viewer.userId === "u2");
     expect(await matchDeliveries([event()])).toEqual([{ subscriptionId: "s2", eventId: "e1" }]);
     expect(h.task).toHaveBeenCalledWith(expect.objectContaining({ id: "e1" }), { userId: "u1" }, expect.any(Request));
+  });
+
+  it("evaluates visibility as a plain member, so a Core owner's webhook sees only what a member sees", async () => {
+    h.db.webhookSubscription.findMany.mockResolvedValue([memberSub("s1", "u1", ["task.status.changed"])]);
+    const seen: boolean[] = [];
+    h.task.mockImplementation(async () => (seen.push(isMemberOnly()), true));
+    await matchDeliveries([event()]);
+    expect(seen).toEqual([true]);
+    expect(isMemberOnly()).toBe(false);
   });
 
   it("shares one request across the run so the access checks can memoise", async () => {

@@ -20,6 +20,7 @@ vi.mock("~/lib/events/list.server", () => ({ listEvents: h.listEvents, EventsInp
 
 import { action as callTool, loader as toolLoader } from "../api.v1.tools.$name";
 import { action as listAction, loader as listTools } from "../api.v1.tools";
+import { isMemberOnly } from "~/lib/member-only.server";
 import { loader as events, action as eventsAction } from "../api.v1.events";
 import { apiError } from "~/lib/api-v1.server";
 
@@ -205,6 +206,16 @@ describe("GET /api/v1/events", () => {
   it("starts from now when after is omitted", async () => {
     await get();
     expect(h.listEvents.mock.calls[0][0]).toMatchObject({ after: undefined, types: undefined, limit: undefined });
+  });
+
+  it("reads events as a plain member even when the owner is Core", async () => {
+    let memberOnly = false;
+    h.listEvents.mockImplementation(async () => {
+      memberOnly = isMemberOnly();
+      return { events: [], next: null };
+    });
+    await get();
+    expect(memberOnly).toBe(true);
   });
 
   it("lets member_read and project service keys read events, and refuses public_site", async () => {
