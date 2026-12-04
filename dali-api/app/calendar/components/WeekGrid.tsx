@@ -580,6 +580,28 @@ export function CalendarEventDetailPopover({
     };
   }, [anchorEl, title, timeRange, location, description, attendees, links]);
 
+  // Springs in from the anchored side once placed, like the rest of the
+  // floating layer.
+  const entered = useRef(false);
+  const placed = pos != null;
+  useEffect(() => {
+    if (!placed || entered.current) return;
+    entered.current = true;
+    const card = cardRef.current;
+    if (!card || typeof card.animate !== "function") return;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const fromLeft = anchorEl ? card.getBoundingClientRect().left >= anchorEl.getBoundingClientRect().left : true;
+    card.style.transformOrigin = fromLeft ? "left center" : "right center";
+    card.animate(
+      [
+        { opacity: 0, transform: "scale(0.96)" },
+        { opacity: 1, transform: "scale(1)" },
+      ],
+      { duration: 180, easing: "cubic-bezier(0.23, 1, 0.32, 1)" },
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [placed]);
+
   if (typeof document === "undefined") return null;
 
   const measured = pos != null;
@@ -1022,7 +1044,9 @@ export function WeekGridEvent({
         displayBufferAfter === 0 ? "rounded-b-md" : ""
       } ${border} ${bufferBg} overflow-hidden ${
         movable ? (isDragging ? "cursor-grabbing" : "cursor-grab") : clickable ? "cursor-pointer" : ""
-      }${livePos ? " z-40 opacity-95 shadow-lg" : ""}${e.pending ? " pointer-events-none opacity-60" : ""}${
+      }${livePos ? " z-40 opacity-95 shadow-lg" : ""}${clickable || movable ? " hover:z-30" : ""}${
+        detailOpen && opensDetail ? " z-30" : ""
+      }${e.pending ? " pointer-events-none opacity-60" : ""}${
         e.dimmed ? " opacity-30" : ""
       } transition-opacity`}
       style={{
@@ -1092,7 +1116,8 @@ export function WeekGridEvent({
       <div
         ref={setAnchorEl}
         className={cn(
-          "absolute left-0 right-0 px-1.5 py-1 text-xs font-semibold leading-tight overflow-hidden transition-shadow",
+          "absolute left-0 right-0 px-1.5 py-1 text-xs font-semibold leading-tight overflow-hidden",
+          "transition-[box-shadow,transform,filter] duration-150 ease-out motion-reduce:transition-none",
           displayBufferBefore === 0 && "rounded-t-md",
           displayBufferAfter === 0 && "rounded-b-md",
           // The inset left bar reads as a stray grey stripe on a hollow block
@@ -1105,11 +1130,26 @@ export function WeekGridEvent({
               : "shadow-[inset_3px_0_0_0_rgba(0,0,0,0.18),0_1px_2px_-1px_rgba(0,0,0,0.15)]",
           skin.className,
           (clickable || movable) &&
-            (skin.outlined
-              ? "hover:ring-2 hover:ring-inset hover:ring-foreground/20"
-              : skin.pastel
-                ? "hover:ring-2 hover:ring-inset hover:ring-foreground/15 hover:shadow-[0_2px_5px_-1px_rgba(0,0,0,0.25)]"
-                : "hover:ring-2 hover:ring-inset hover:ring-white/60 hover:shadow-[inset_3px_0_0_0_rgba(0,0,0,0.18),0_2px_5px_-1px_rgba(0,0,0,0.25)]"),
+            cn(
+              "motion-safe:hover:-translate-y-px motion-safe:hover:brightness-[1.04] motion-safe:active:translate-y-0 motion-safe:active:scale-[0.99]",
+              skin.outlined
+                ? "hover:ring-2 hover:ring-inset hover:ring-foreground/20 hover:shadow-[0_4px_10px_-3px_rgba(0,0,0,0.3)]"
+                : skin.pastel
+                  ? "hover:ring-2 hover:ring-inset hover:ring-foreground/15 hover:shadow-[0_4px_10px_-3px_rgba(0,0,0,0.3)]"
+                  : "hover:ring-2 hover:ring-inset hover:ring-white/60 hover:shadow-[inset_3px_0_0_0_rgba(0,0,0,0.18),0_4px_10px_-3px_rgba(0,0,0,0.3)]",
+            ),
+          // The open block stays lifted while its popover is up, so the pair
+          // reads as one raised surface.
+          detailOpen &&
+            opensDetail &&
+            cn(
+              "motion-safe:-translate-y-px",
+              skin.outlined
+                ? "ring-2 ring-inset ring-foreground/20 shadow-[0_6px_14px_-4px_rgba(0,0,0,0.35)]"
+                : skin.pastel
+                  ? "ring-2 ring-inset ring-foreground/15 shadow-[0_6px_14px_-4px_rgba(0,0,0,0.35)]"
+                  : "ring-2 ring-inset ring-white/60 shadow-[inset_3px_0_0_0_rgba(0,0,0,0.18),0_6px_14px_-4px_rgba(0,0,0,0.35)]",
+            ),
         )}
         style={{
           top: displayBufferBefore * HOUR_PX,
