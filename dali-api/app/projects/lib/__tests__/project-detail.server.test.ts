@@ -61,7 +61,6 @@ vi.mock("~/lib/infra/dashboard.server", () => ({
   listKnownOrgs: vi.fn(),
   loadProjectInfra: vi.fn().mockResolvedValue(null),
 }));
-vi.mock("~/lib/infra/requests.server", () => ({ listProjectInfraRequests: vi.fn() }));
 vi.mock("~/lib/chart-string.server", () => ({ listProjectChartStrings: vi.fn().mockResolvedValue([]) }));
 vi.mock("~/lib/collab-token.server", () => ({ getCollabToken: vi.fn().mockResolvedValue("tok") }));
 vi.mock("~/lib/presence-user.server", () => ({ getPresenceUser: vi.fn().mockResolvedValue(null) }));
@@ -155,5 +154,12 @@ describe("loadProjectDetail", () => {
   it("does not return the removed documents fields", async () => {
     const data = (await load()) as Record<string, unknown>;
     for (const key of ["documents", "pinnedDocuments", "files"]) expect(data).not.toHaveProperty(key);
+  });
+
+  it("gives an editor infra data without change requests", async () => {
+    vi.mocked(roles.isProjectMember).mockResolvedValue(true);
+    const data = (await load()) as { infra: Record<string, unknown> };
+    expect(data.infra).toHaveProperty("config");
+    expect(data.infra).not.toHaveProperty("requests");
   });
 });
