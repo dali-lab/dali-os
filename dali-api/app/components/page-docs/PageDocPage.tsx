@@ -21,6 +21,7 @@ import { MAX_UPLOAD_LABEL } from "~/lib/file-validation";
 import { searchMentionableUsers, type MentionUser } from "~/components/doc/schema/mention";
 import { cn } from "~/lib/cn";
 import { PersonPicker, type PersonOption } from "~/components/ui/PersonPicker";
+import { TextInput } from "~/components/ui/TextInput";
 
 type Maintainer = { id: string; name: string; handle: string | null };
 
@@ -263,13 +264,15 @@ export function PageDocPage({
             className="font-heading text-foreground text-4xl font-medium"
           >
             {editing ? (
-              <input
-                value={draftTitle}
-                onChange={(e) => setDraftTitle(e.target.value)}
-                placeholder={fallbackTitle}
-                aria-label="Guide title"
-                className="w-full border border-transparent bg-transparent px-1.5 py-0.5 -ml-1.5 font-heading text-foreground hover:border-border focus:border-border focus:bg-background focus:outline-none focus:ring-2 rounded-os-item text-4xl font-medium focus:ring-os-accent/40"
-              />
+              <span className="-ml-1.5 block rounded-os-item border border-transparent px-1.5 py-0.5 hover:border-border focus-within:border-border focus-within:bg-background focus-within:ring-2 focus-within:ring-os-accent/40">
+                <TextInput
+                  variant="bare"
+                  value={draftTitle}
+                  onChange={(e) => setDraftTitle(e.target.value)}
+                  placeholder={fallbackTitle}
+                  aria-label="Guide title"
+                />
+              </span>
             ) : (
               (data?.doc.title ?? fallbackTitle)
             )}
@@ -485,13 +488,15 @@ function SectionSidebar({
             >
               {editing ? (
                 <div className="flex items-center gap-0.5 p-1">
-                  <input
-                    value={s.title}
-                    onFocus={() => onSelect(s.id)}
-                    onChange={(e) => onRename(s.id, e.target.value)}
-                    className="min-w-0 flex-1 rounded border border-transparent bg-transparent px-1.5 py-1 text-sm font-medium text-foreground focus:border-border focus:bg-background focus:outline-none"
-                    aria-label={`Section title ${index + 1}`}
-                  />
+                  <span className="min-w-0 flex-1 rounded border border-transparent px-1.5 py-1 text-sm font-medium text-foreground focus-within:border-border focus-within:bg-background">
+                    <TextInput
+                      variant="bare"
+                      value={s.title}
+                      onFocus={() => onSelect(s.id)}
+                      onChange={(e) => onRename(s.id, e.target.value)}
+                      aria-label={`Section title ${index + 1}`}
+                    />
+                  </span>
                   <div className="flex shrink-0 flex-col">
                     <button
                       type="button"

@@ -26,6 +26,7 @@ import { DateField } from "~/components/ui/DateField";
 import { useOpenMeetingNote } from "~/calendar/components/AddMeetingNoteModal";
 import { cn } from "~/lib/cn";
 import { formatDateShort } from "~/lib/display";
+import { TextInput } from "~/components/ui/TextInput";
 
 export type NotebookTab = {
   id: string;
@@ -432,8 +433,11 @@ function NotebookTitle({ notebook }: { notebook: NotebookView }) {
     return <p className="min-w-0 flex-1 truncate px-2 text-sm font-semibold text-foreground">{notebook.title}</p>;
   }
   return (
-    <input
+    <span className="min-w-0 flex-1 cursor-text rounded-os-item px-2 py-1 text-sm font-semibold text-foreground transition-colors focus-within:bg-os-container hover:bg-os-container/60">
+    <TextInput
+      variant="bare"
       aria-label="Notebook title"
+      className="cursor-text truncate"
       value={draft}
       maxLength={200}
       onChange={(e) => setDraft(e.target.value)}
@@ -446,8 +450,8 @@ function NotebookTitle({ notebook }: { notebook: NotebookView }) {
           requestAnimationFrame(() => el.blur());
         }
       }}
-      className="min-w-0 flex-1 cursor-text truncate rounded-os-item bg-transparent px-2 py-1 text-sm font-semibold text-foreground outline-none transition-colors hover:bg-os-container/60 focus:bg-os-container"
     />
+    </span>
   );
 }
 

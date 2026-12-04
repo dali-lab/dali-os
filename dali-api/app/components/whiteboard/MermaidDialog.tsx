@@ -4,6 +4,7 @@ import type { BinaryFiles } from "@excalidraw/excalidraw/types";
 import { modalCardClass } from "~/components/os-chrome";
 import { Modal, ModalHeader, ModalFooter } from "~/components/Modal";
 import { Button } from "~/components/ui/Button";
+import { TextArea } from "~/components/ui/TextArea";
 
 export type DiagramInsert = {
   elements: ReturnType<typeof convertToExcalidrawElements>;
@@ -118,8 +119,11 @@ export function MermaidDialog({
       <div className="grid gap-4 md:grid-cols-2">
         <div className="flex flex-col">
           <span className="mb-1 text-xs font-medium text-muted-foreground">Mermaid</span>
-          <textarea
+          <TextArea
             ref={textareaRef}
+            mono
+            resize="none"
+            style={{ minHeight: 280 }}
             value={text}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {
@@ -130,7 +134,7 @@ export function MermaidDialog({
             }}
             rows={12}
             spellCheck={false}
-            className="min-h-[280px] w-full flex-1 resize-none rounded-md border border-border bg-card p-3 font-mono text-sm text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/30"
+            className="flex-1"
           />
         </div>
         <div className="flex flex-col">

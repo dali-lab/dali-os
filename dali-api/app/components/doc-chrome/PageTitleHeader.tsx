@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { PageIconPicker } from "~/components/doc-chrome/PageIconPicker";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
+import { InlineEdit } from "~/components/ui/InlineEdit";
 
 export function PageTitleHeader({
   title,
@@ -20,22 +21,12 @@ export function PageTitleHeader({
 }) {
   const { pageTitle } = useOsChrome();
   const [icon, setIcon] = useState(iconEmoji);
-  const [draft, setDraft] = useState(title);
-  const cancelled = useRef(false);
 
   useEffect(() => setIcon(iconEmoji), [iconEmoji]);
-  useEffect(() => setDraft(title), [title]);
 
   function changeIcon(next: string | null) {
     setIcon(next);
     onIconChange(next);
-  }
-
-  function commit() {
-    const next = draft.trim();
-    if (!cancelled.current && next && next !== title) void onRename(next);
-    else setDraft(title);
-    cancelled.current = false;
   }
 
   return (
@@ -48,22 +39,9 @@ export function PageTitleHeader({
       <div className="flex items-center gap-2">
         {icon && <PageIconPicker size="md" iconEmoji={icon} canEdit={canEdit} onChange={changeIcon} />}
         {canEdit ? (
-          <input
-            aria-label="Title"
-            value={draft}
-            placeholder="Untitled"
-            maxLength={200}
-            onChange={(e) => setDraft(e.target.value)}
-            onBlur={commit}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") e.currentTarget.blur();
-              else if (e.key === "Escape") {
-                cancelled.current = true;
-                e.currentTarget.blur();
-              }
-            }}
-            className={cn(pageTitle, "min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground/50")}
-          />
+          <div className={cn(pageTitle, "min-w-0 flex-1")}>
+            <InlineEdit ariaLabel="Title" value={title} placeholder="Untitled" maxLength={200} onSave={(name) => void onRename(name)} />
+          </div>
         ) : (
           <h1 className={cn(pageTitle, "min-w-0 truncate")}>{title || "Untitled"}</h1>
         )}

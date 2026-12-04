@@ -511,7 +511,7 @@ describe("NotebookRail tab list", () => {
 
   it("puts the title and the options on the header row, with no Add there", async () => {
     await rail();
-    const header = nav().querySelector("input[aria-label='Notebook title']")!.parentElement!;
+    const header = nav().querySelector("input[aria-label='Notebook title']")!.parentElement!.parentElement!;
     expect(header.querySelector("[aria-label='Notebook options']")).toBeTruthy();
     expect(header.querySelector("[aria-label='Hide tabs']")).toBeTruthy();
     expect([...header.querySelectorAll("button")].some((b) => b.textContent?.trim() === "Add")).toBe(false);

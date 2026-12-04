@@ -14,6 +14,7 @@ import { OPEN_TO_CHOICES } from "~/members/lib/open-to";
 import { MAX_ASK_ME_ABOUT, MAX_ASK_ME_ABOUT_LENGTH } from "~/members/lib/profile-limits";
 import { usePlaceSearch } from "~/members/lib/use-place-search";
 import type { LegacyProject, RoleOption } from "~/alumni/lib/legacy-roles.server";
+import { TextInput } from "~/components/ui/TextInput";
 
 export type RoleRound = { projects: LegacyProject[]; options: RoleOption[]; total: number; skipped: string[] };
 
@@ -76,7 +77,7 @@ function CodeForm({ address, busy, onConfirm }: { address: string; busy: boolean
         onConfirm(code);
       }}
     >
-      <input
+      <TextInput
         value={code}
         onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
         inputMode="numeric"
@@ -97,7 +98,7 @@ function PlacePicker({ busy, onPick }: { busy: boolean; onPick: (id: number, lab
   return (
     <>
       <div className="ag-phone-input">
-        <input
+        <TextInput
           value={query}
           onChange={(e) => search(e.target.value)}
           placeholder="Search for a city"
@@ -158,7 +159,7 @@ function TopicPicker({ busy, onDone }: { busy: boolean; onDone: (items: string[]
             addOwn();
           }}
         >
-          <input
+          <TextInput
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             maxLength={MAX_ASK_ME_ABOUT_LENGTH}
@@ -221,7 +222,7 @@ function BirthdayPicker({ busy, onDone }: { busy: boolean; onDone: (v: ChoiceVal
         onDone({ month, day, year: Number(year) });
       }}
     >
-      <input
+      <TextInput
         value={year}
         onChange={(e) => setYear(e.target.value.replace(/\D/g, "").slice(0, 4))}
         inputMode="numeric"

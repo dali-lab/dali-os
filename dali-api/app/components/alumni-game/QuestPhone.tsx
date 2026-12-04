@@ -12,6 +12,7 @@ import {
 } from "~/alumni/lib/quest";
 import { QuestChoices, hasChoiceUi, type ChoiceValue, type RoleRound } from "~/components/alumni-game/QuestChoices";
 import type { LegacyProject, RoleOption } from "~/alumni/lib/legacy-roles.server";
+import { TextInput } from "~/components/ui/TextInput";
 
 export type ChatMessage = { from: "tim" | "you"; text: string };
 
@@ -283,7 +284,7 @@ export function QuestPhone({
                 submit();
               }}
             >
-              <input
+              <TextInput
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 placeholder={QUEST_FIELDS.find((f) => f.key === asking)?.placeholder}
