@@ -16,6 +16,8 @@ import { Markdown } from "~/components/Markdown";
 import { useDialog } from "~/components/ui/dialog";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { DateField } from "~/components/ui/DateField";
+import { TextArea } from "~/components/ui/TextArea";
+import { TextInput } from "~/components/ui/TextInput";
 import { uploadFileToS3 } from "~/lib/upload-client";
 import { summarizeFailures, uploadAll } from "~/lib/upload-batch";
 import { MultiSelect, Select, Tooltip } from "~/components/ui/floating";
@@ -819,7 +821,8 @@ export function TaskModal({
             {title}
           </h2>
         ) : (
-          <textarea
+          <TextArea
+            variant="bare"
             id="task-modal-title"
             ref={titleRef}
             rows={1}
@@ -832,7 +835,7 @@ export function TaskModal({
               // insert a newline (this textarea only wraps for visibility).
               if (e.key === "Enter") e.preventDefault();
             }}
-            className="flex-1 text-lg font-semibold text-foreground bg-transparent border-0 border-b border-transparent focus:border-border focus:outline-none px-0 py-1 disabled:opacity-100 resize-none overflow-hidden"
+            className="flex-1 overflow-hidden border-b border-transparent py-1 text-lg font-semibold focus:border-border disabled:opacity-100"
             placeholder={isCreate ? "New task title" : "Task title"}
           />
         )}
@@ -879,15 +882,13 @@ export function TaskModal({
             <label htmlFor="task-title-field" className="os-field-label">
               Title<span className="os-required-mark">*</span>
             </label>
-            <input
+            <TextInput
               id="task-title-field"
-              type="text"
               autoFocus
               value={title}
               disabled={!canManage}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="What needs doing?"
-              className="w-full"
             />
           </div>
         )}
@@ -900,12 +901,13 @@ export function TaskModal({
               mode render as text — a textarea under `.os-form-readonly` has
               pointer-events: none, so you couldn't select or copy it. */}
           {canManage && !readOnly ? (
-            <textarea
+            <TextArea
+              size="sm"
+              mono
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               rows={isCreate ? 3 : 6}
               placeholder="What does this task involve?"
-              className="w-full px-2 py-1.5 text-sm font-mono border border-border rounded-md bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-os-accent/30"
             />
           ) : description ? (
             <div className={cn("px-2 py-1.5 text-sm", readOnly && "os-selectable")}>
@@ -957,8 +959,9 @@ export function TaskModal({
               </div>
             ))}
             {canManage && checklist.length < CHECKLIST_MAX_ITEMS && (
-              <input
-                type="text"
+              <TextInput
+                size="sm"
+                mono
                 value={newItemText}
                 maxLength={CHECKLIST_MAX_TEXT}
                 onChange={(e) => setNewItemText(e.target.value)}
@@ -973,7 +976,6 @@ export function TaskModal({
                     ? "What are the requirements for this task?"
                     : "Add checklist item and press Enter"
                 }
-                className="w-full px-2 py-1.5 text-sm font-mono border border-border rounded-md bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-os-accent/30"
               />
             )}
             {!canManage && checklist.length === 0 && (
@@ -1203,13 +1205,14 @@ export function TaskModal({
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="text-muted-foreground">or link existing</span>
-                  <input
+                  <TextInput
+                    size="sm"
                     type="number"
                     min={1}
                     value={linkIssueNumber}
                     onChange={(e) => setLinkIssueNumber(e.target.value)}
                     placeholder="Issue #"
-                    className="w-24 px-2 py-1.5 text-sm border border-border rounded-md bg-background text-foreground"
+                    className="w-24"
                   />
                   <Button
                     variant="secondary"

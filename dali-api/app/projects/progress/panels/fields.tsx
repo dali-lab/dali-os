@@ -4,6 +4,8 @@ import { Avatar } from "~/components/ui/Avatar";
 import { Button } from "~/components/ui/Button";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { IconButton } from "~/components/ui/IconButton";
+import { InlineEdit } from "~/components/ui/InlineEdit";
+import { TextInput } from "~/components/ui/TextInput";
 import { MentionTextInput } from "~/components/MentionTextInput";
 import { Markdown } from "~/components/Markdown";
 import { cn } from "~/lib/cn";
@@ -50,26 +52,13 @@ export function TitleField({
   ariaLabel?: string;
   onCommit: (next: string) => void;
 }) {
-  const [draft, setDraft] = useDraft(value);
-  function commit() {
-    const next = draft.trim();
-    if (!next) {
-      setDraft(value);
-      return;
-    }
-    if (next !== value) onCommit(next);
-  }
   return (
-    <input
-      aria-label={ariaLabel}
-      value={draft}
+    <InlineEdit
+      ariaLabel={ariaLabel}
+      value={value}
       disabled={disabled}
-      onChange={(e) => setDraft(e.target.value)}
-      onBlur={commit}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") e.currentTarget.blur();
-      }}
-      className="w-full rounded-md bg-transparent px-1 py-0.5 text-2xl font-bold tracking-[-0.01em] text-foreground outline-none hover:bg-muted/40 focus:bg-muted/40 disabled:opacity-100"
+      onSave={onCommit}
+      className="text-2xl font-bold tracking-[-0.01em] disabled:opacity-100"
     />
   );
 }
@@ -180,7 +169,8 @@ export function ChecklistField({
       {!disabled && (
         <div className="flex items-center gap-2">
           <Plus className="h-3.5 w-4 shrink-0 text-muted-foreground" aria-hidden />
-          <input
+          <TextInput
+            variant="bare"
             aria-label="Add checklist item"
             value={draft}
             maxLength={CHECKLIST_MAX_TEXT}
@@ -192,7 +182,7 @@ export function ChecklistField({
               }
             }}
             placeholder="Add item"
-            className="h-7 min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
+            className="h-7 flex-1 text-sm"
           />
         </div>
       )}

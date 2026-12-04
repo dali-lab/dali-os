@@ -3,6 +3,7 @@ import { buttonClasses } from "~/components/ui/Button";
 import { Form, redirect, useLoaderData, useNavigation } from "react-router";
 import { useDialog } from "~/components/ui/dialog";
 import { Select } from "~/components/ui/floating";
+import { TextInput } from "~/components/ui/TextInput";
 import { Calendar, Globe, Plus, Users, X } from "lucide-react";
 import type { Route } from "./+types/projects.$id.public-view";
 import { prisma } from "~/lib/db.server";
@@ -240,9 +241,6 @@ export async function action({ request, params }: Route.ActionArgs) {
 // as the rendered page rather than as a form. The dashed hover/focus ring is
 // the only affordance — enough to find the fields, quiet enough that the
 // preview still shows what a visitor will see.
-const FIELD =
-  "bg-transparent border border-transparent rounded px-1 -mx-1 hover:border-dashed hover:border-border focus:outline-none focus:border-solid focus:border-os-accent/60 focus:bg-background transition-colors disabled:hover:border-transparent";
-
 // A list of free-text chips (tags, links). Rendered as the pills the public
 // card shows, each an input sized to its content, with an add button and a
 // remove × per chip. Values post as repeated `name` fields.
@@ -283,15 +281,15 @@ function ChipList({
       )}
       {rows.map((row, i) => (
         <span key={row.key} className={`inline-flex items-center gap-0.5 ${className}`}>
-          <input
+          <TextInput
+            variant="bare"
             name={name}
             defaultValue={row.value}
             placeholder={placeholder}
             disabled={!canEdit}
-            size={Math.max(row.value.length || placeholder.length, 4)}
-            className={`${FIELD} min-w-0`}
+            style={{ width: `${Math.max(row.value.length || placeholder.length, 4) + 1}ch` }}
             onChange={(e) => {
-              e.currentTarget.size = Math.max(e.currentTarget.value.length, 4);
+              e.currentTarget.style.width = `${Math.max(e.currentTarget.value.length, 4) + 1}ch`;
             }}
           />
           {canEdit && (
@@ -424,33 +422,36 @@ export default function ProjectPublicView() {
             />
 
             <div className="p-5 flex flex-col gap-3">
-              <input
+              <TextInput
+                variant="bare"
                 name="displayName"
                 defaultValue={s?.displayName ?? ""}
                 placeholder={project.name}
                 disabled={!canEdit}
                 aria-label="Public project name"
-                className={`${FIELD} font-semibold text-xl text-foreground w-full`}
+                className="text-xl font-semibold"
               />
-              <input
+              <TextInput
+                variant="bare"
                 name="tagline"
                 defaultValue={s?.tagline ?? ""}
                 placeholder="One line on what this project does"
                 disabled={!canEdit}
                 aria-label="Statement"
-                className={`${FIELD} text-muted-foreground w-full`}
+                className="text-muted-foreground"
               />
 
               <div className="flex items-center gap-2 text-sm text-muted-foreground">
                 <Calendar className="w-4 h-4 shrink-0" />
-                <input
+                <TextInput
+                  variant="bare"
                   name="year"
                   type="number"
                   defaultValue={s?.year ?? ""}
                   placeholder="2026"
                   disabled={!canEdit}
                   aria-label="Year"
-                  className={`${FIELD} w-20`}
+                  className="w-20"
                 />
               </div>
 
@@ -518,12 +519,13 @@ export default function ProjectPublicView() {
                       <span className="text-os-accent">{label}</span>
                       <span className="text-muted-foreground/60"> (optional)</span>
                     </span>
-                    <input
+                    <TextInput
+                      variant="bare"
                       name={field}
                       defaultValue={value ?? ""}
                       placeholder="https://…"
                       disabled={!canEdit}
-                      className={`${FIELD} flex-1 min-w-0 text-xs`}
+                      className="flex-1 text-xs"
                     />
                   </label>
                 ))}

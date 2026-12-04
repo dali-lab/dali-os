@@ -14,6 +14,7 @@ import { useFetcher } from "react-router";
 import { Info, Plus, History, AlertTriangle } from "lucide-react";
 import { cn } from "~/lib/cn";
 import { Select } from "~/components/ui/floating";
+import { TextInput } from "~/components/ui/TextInput";
 import {
   GL_SUBACTIVITIES,
   PROJECT_FUNDING_TYPES,
@@ -42,9 +43,6 @@ export type ChartStringRowView = {
   createdAt: string;
   createdBy: string | null;
 };
-
-const field =
-  "w-full rounded-os-input border border-os-container bg-os-input px-3 py-2 text-sm text-foreground placeholder:text-os-grey";
 
 /** A chart string, dot-separated, with the segment that identifies the project
  *  picked out — GL puts it fourth (Activity), PTAEO first (Project). Seeing
@@ -244,11 +242,11 @@ export function ChartStringPanel({
 
           <label className="flex flex-col gap-1">
             <span className="text-xs text-os-grey">Chart string</span>
-            <input
+            <TextInput
               name="chartString"
               value={chartString}
               onChange={(e) => setChartString(e.target.value)}
-              className={cn(field, "font-mono")}
+              mono
               placeholder="523241.5000.B04662.XXXXX.330"
               required
             />
@@ -260,22 +258,20 @@ export function ChartStringPanel({
           </label>
 
           <div className="grid gap-2 sm:grid-cols-2">
-            <input name="fpNumber" className={field} placeholder="FP number" />
-            <input name="awardId" className={field} placeholder="Award (AWD…)" />
+            <TextInput name="fpNumber" placeholder="FP number" />
+            <TextInput name="awardId" placeholder="Award (AWD…)" />
           </div>
-          <input
+          <TextInput
             name="rapportName"
-            className={field}
             placeholder="RAPPORT title, if it differs from the project name"
           />
           {current.length > 0 && (
-            <input
+            <TextInput
               name="supersedeReason"
-              className={field}
               placeholder="Why this replaces the current one"
             />
           )}
-          <input name="note" className={field} placeholder="Note (optional)" />
+          <TextInput name="note" placeholder="Note (optional)" />
 
           <div className="flex gap-2">
             <button
