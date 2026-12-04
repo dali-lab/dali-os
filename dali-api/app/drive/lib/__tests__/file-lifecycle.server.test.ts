@@ -1,0 +1,217 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+
+vi.mock("~/lib/db.server");
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
+
+import { prisma } from "~/lib/db.server";
+import { emit } from "~/lib/events/emit.server";
+import {
+  addFileVersion,
+  createFileWithVersion,
+  purgeFile,
+  restoreFile,
+  trashFile,
+} from "../file-lifecycle.server";
+
+const db = prisma as any;
+const request = new Request("http://x");
+const VERSION = { s3Key: "uploads/a", fileName: "a.pdf", contentType: "application/pdf", sizeBytes: 10 };
+const PLACE = { title: "Plan", workspaceType: "Project", workspaceId: "p1", projectId: "p1" };
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  db.$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(db));
+  db.projectFile.create.mockResolvedValue({ id: "f1" });
+  db.projectFileVersion.create.mockResolvedValue({ id: "v1" });
+  db.projectFile.findUnique.mockResolvedValue(PLACE);
+  db.projectFile.updateMany.mockResolvedValue({ count: 1 });
+});
+
+describe("createFileWithVersion", () => {
+  it("creates the file, its first version and the current-version pointer, then emits file.uploaded", async () => {
+    const out = await createFileWithVersion({
+      actorId: "u1",
+      request,
+      file: { title: "Plan", projectId: "p1", folderPageId: null },
+      version: VERSION,
+    });
+    expect(out).toEqual({ id: "f1", versionId: "v1" });
+    expect(db.projectFile.create).toHaveBeenCalledWith({
+      data: { title: "Plan", projectId: "p1", folderPageId: null },
+      select: { id: true },
+    });
+    expect(db.projectFileVersion.create).toHaveBeenCalledWith({
+      data: { fileId: "f1", ...VERSION, uploadedById: "u1" },
+      select: { id: true },
+    });
+    expect(db.projectFile.update).toHaveBeenCalledWith({ where: { id: "f1" }, data: { currentVersionId: "v1" } });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "file.uploaded",
+      entityId: "f1",
+      actor: { kind: "member", userId: "u1" },
+      data: { workspaceType: null, workspaceId: null, projectId: "p1", folderPageId: null, versionId: "v1" },
+      request,
+      auditMetadata: { title: "Plan" },
+    });
+  });
+
+  it("carries the workspace and the MCP tag", async () => {
+    await createFileWithVersion({
+      actorId: "u1",
+      via: "mcp",
+      file: { title: "Notes", workspaceType: "Member", workspaceId: "u1", folderPageId: "fo1" },
+      version: VERSION,
+    });
+    expect(db.projectFile.create.mock.calls[0][0].data).toEqual({
+      title: "Notes",
+      workspaceType: "Member",
+      workspaceId: "u1",
+      folderPageId: "fo1",
+    });
+    expect(emit).toHaveBeenCalledWith(
+      db,
+      expect.objectContaining({
+        data: expect.objectContaining({ workspaceType: "Member", workspaceId: "u1", folderPageId: "fo1" }),
+        auditMetadata: { title: "Notes", via: "mcp" },
+      }),
+    );
+  });
+
+  it("stores the offering session when given", async () => {
+    await createFileWithVersion({
+      actorId: "u1",
+      file: { title: "Syllabus", workspaceType: "EducationOffering", workspaceId: "o1", sessionId: "s1" },
+      version: VERSION,
+    });
+    expect(db.projectFile.create.mock.calls[0][0].data.sessionId).toBe("s1");
+  });
+
+  it("emits nothing when a write throws", async () => {
+    db.projectFileVersion.create.mockRejectedValueOnce(new Error("boom"));
+    await expect(
+      createFileWithVersion({ actorId: "u1", file: { title: "Plan", projectId: "p1" }, version: VERSION }),
+    ).rejects.toThrow("boom");
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("uses a passed transaction instead of opening one", async () => {
+    const tx = {
+      projectFile: { create: vi.fn().mockResolvedValue({ id: "f9" }), update: vi.fn() },
+      projectFileVersion: { create: vi.fn().mockResolvedValue({ id: "v9" }) },
+    } as any;
+    const out = await createFileWithVersion(
+      { actorId: "u1", file: { title: "Plan", projectId: "p1" }, version: VERSION },
+      tx,
+    );
+    expect(out).toEqual({ id: "f9", versionId: "v9" });
+    expect(db.$transaction).not.toHaveBeenCalled();
+    expect(emit).toHaveBeenCalledWith(tx, expect.objectContaining({ entityId: "f9" }));
+  });
+});
+
+describe("addFileVersion", () => {
+  it("appends a version, makes it current and emits file.version_added", async () => {
+    const out = await addFileVersion({ fileId: "f1", actorId: "u1", request, via: "mcp", version: VERSION });
+    expect(out).toEqual({ versionId: "v1" });
+    expect(db.projectFileVersion.create).toHaveBeenCalledWith({
+      data: { fileId: "f1", ...VERSION, uploadedById: "u1" },
+      select: { id: true },
+    });
+    expect(db.projectFile.update).toHaveBeenCalledWith({ where: { id: "f1" }, data: { currentVersionId: "v1" } });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "file.version_added",
+      entityId: "f1",
+      actor: { kind: "member", userId: "u1" },
+      data: { versionId: "v1" },
+      request,
+      auditMetadata: { via: "mcp" },
+    });
+  });
+
+  it("emits nothing when the pointer update throws", async () => {
+    db.projectFile.update.mockRejectedValueOnce(new Error("boom"));
+    await expect(addFileVersion({ fileId: "f1", actorId: "u1", version: VERSION })).rejects.toThrow("boom");
+    expect(emit).not.toHaveBeenCalled();
+  });
+});
+
+describe("trashFile", () => {
+  it("archives only a live file, applies extra fields and emits file.trashed", async () => {
+    expect(await trashFile({ fileId: "f1", actorId: "u1", request, extra: { partnerVisible: false } })).toBe(true);
+    const call = db.projectFile.updateMany.mock.calls[0][0];
+    expect(call.where).toEqual({ id: "f1", archivedAt: null });
+    expect(call.data).toMatchObject({ partnerVisible: false });
+    expect(call.data.archivedAt).toBeInstanceOf(Date);
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "file.trashed",
+      entityId: "f1",
+      actor: { kind: "member", userId: "u1" },
+      data: { workspaceType: "Project", workspaceId: "p1", projectId: "p1" },
+      request,
+      auditMetadata: { title: "Plan" },
+    });
+  });
+
+  it("does nothing when the file is already in the trash", async () => {
+    db.projectFile.updateMany.mockResolvedValue({ count: 0 });
+    expect(await trashFile({ fileId: "f1", actorId: "u1" })).toBe(false);
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("does nothing for a missing file", async () => {
+    db.projectFile.findUnique.mockResolvedValue(null);
+    expect(await trashFile({ fileId: "gone", actorId: "u1" })).toBe(false);
+    expect(db.projectFile.updateMany).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("tags the audit entry with the caller's extra metadata", async () => {
+    await trashFile({ fileId: "f1", actorId: "u1", auditMetadata: { soft: true } });
+    expect(emit).toHaveBeenCalledWith(db, expect.objectContaining({ auditMetadata: { title: "Plan", soft: true } }));
+  });
+});
+
+describe("restoreFile", () => {
+  it("clears archivedAt and emits file.restored", async () => {
+    await restoreFile({ fileId: "f1", actorId: "u1", request });
+    expect(db.projectFile.update).toHaveBeenCalledWith({ where: { id: "f1" }, data: { archivedAt: null } });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "file.restored",
+      entityId: "f1",
+      actor: { kind: "member", userId: "u1" },
+      data: {},
+      request,
+      auditMetadata: { type: "file", title: "Plan" },
+    });
+  });
+
+  it("emits nothing when the update throws", async () => {
+    db.projectFile.update.mockRejectedValueOnce(new Error("boom"));
+    await expect(restoreFile({ fileId: "f1", actorId: "u1" })).rejects.toThrow("boom");
+    expect(emit).not.toHaveBeenCalled();
+  });
+});
+
+describe("purgeFile", () => {
+  it("deletes the row and emits file.purged with the place it lived", async () => {
+    await purgeFile({ fileId: "f1", actorId: "u1", request, via: "mcp" });
+    expect(db.projectFile.delete).toHaveBeenCalledWith({ where: { id: "f1" } });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "file.purged",
+      entityId: "f1",
+      actor: { kind: "member", userId: "u1" },
+      data: { workspaceType: "Project", workspaceId: "p1", projectId: "p1" },
+      request,
+      auditMetadata: { type: "file", title: "Plan", via: "mcp" },
+    });
+  });
+
+  it("emits nothing when the delete throws", async () => {
+    db.projectFile.delete.mockRejectedValueOnce(new Error("boom"));
+    await expect(purgeFile({ fileId: "f1", actorId: "u1" })).rejects.toThrow("boom");
+    expect(emit).not.toHaveBeenCalled();
+  });
+});

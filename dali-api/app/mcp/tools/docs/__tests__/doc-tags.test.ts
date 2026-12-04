@@ -19,10 +19,15 @@ vi.mock("~/lib/roles", async (orig) => {
   const real = await orig<typeof import("~/lib/roles")>();
   return { ...real, isCore: vi.fn() };
 });
-vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn().mockResolvedValue(undefined) }));
+vi.mock("~/drive/lib/doc-tags.server", () => ({
+  createDocTag: vi.fn(),
+  archiveDocTag: vi.fn(),
+  setDocTag: vi.fn(),
+}));
 
 import { prisma } from "~/lib/db.server";
 import { isCore } from "~/lib/roles";
+import { archiveDocTag, createDocTag, setDocTag } from "~/drive/lib/doc-tags.server";
 import {
   LIST_DOC_TAGS_TOOL,
   MANAGE_DOC_TAGS_TOOL,
@@ -42,8 +47,6 @@ const mockPrisma = prisma as unknown as {
   };
   page: { findUnique: ReturnType<typeof vi.fn> };
   projectFile: { findUnique: ReturnType<typeof vi.fn> };
-  pageTag: { upsert: ReturnType<typeof vi.fn>; deleteMany: ReturnType<typeof vi.fn> };
-  projectFileTag: { upsert: ReturnType<typeof vi.fn>; deleteMany: ReturnType<typeof vi.fn> };
 };
 
 // Ensure the auto-mock populates all model sub-methods (vi.mock("~/lib/db.server") may omit some).
@@ -53,8 +56,6 @@ beforeEach(() => {
     ["docTag", ["findMany", "findUnique", "create", "update"]],
     ["page", ["findUnique"]],
     ["projectFile", ["findUnique"]],
-    ["pageTag", ["upsert", "deleteMany"]],
-    ["projectFileTag", ["upsert", "deleteMany"]],
   ] as [string, string[]][]) {
     if (!mp[model]) mp[model] = {};
     for (const m of methods) {
@@ -95,25 +96,46 @@ describe("manage_doc_tags", () => {
     ).rejects.toMatchObject({ name: "DocTagError", status: 403 });
   });
 
-  it("creates a new tag for Core", async () => {
+  it("creates a tag through the owner as mcp", async () => {
     vi.mocked(isCore).mockResolvedValue(true);
-    mockPrisma.docTag.findUnique.mockResolvedValue(null);
-    mockPrisma.docTag.create.mockResolvedValue({ id: "t-new", label: "Design", slug: "design", color: null });
+    const tag = { id: "t-new", label: "Design", slug: "design", color: null };
+    vi.mocked(createDocTag).mockResolvedValue({ ok: true, tag, revived: false });
 
-    const out = await runManageDocTags("u1", { action: "create", label: "Design" });
-    expect(out).toMatchObject({ id: "t-new", label: "Design" });
+    const out = await runManageDocTags("u1", { action: "create", label: "Design", color: "teal" });
+    expect(out).toEqual(tag);
+    expect(createDocTag).toHaveBeenCalledWith({ label: "Design", color: "teal", actorId: "u1", via: "mcp" });
   });
 
-  it("revives an archived tag on slug collision", async () => {
+  it("returns the revived tag", async () => {
     vi.mocked(isCore).mockResolvedValue(true);
-    mockPrisma.docTag.findUnique.mockResolvedValue({ id: "t1", archivedAt: new Date(), color: null });
-    mockPrisma.docTag.update.mockResolvedValue({ id: "t1", label: "Design", slug: "design", color: null });
+    const tag = { id: "t1", label: "Design", slug: "design", color: null };
+    vi.mocked(createDocTag).mockResolvedValue({ ok: true, tag, revived: true });
+    expect(await runManageDocTags("u1", { action: "create", label: "Design" })).toEqual(tag);
+  });
 
-    const out = await runManageDocTags("u1", { action: "create", label: "Design" });
-    expect(out).toMatchObject({ id: "t1" });
-    expect(mockPrisma.docTag.update).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ archivedAt: null }) }),
-    );
+  it("409s when the owner reports the tag exists", async () => {
+    vi.mocked(isCore).mockResolvedValue(true);
+    vi.mocked(createDocTag).mockResolvedValue({ ok: false, reason: "exists" });
+    await expect(runManageDocTags("u1", { action: "create", label: "Design" })).rejects.toMatchObject({
+      name: "DocTagError",
+      status: 409,
+    });
+  });
+
+  it("archives through the owner as mcp", async () => {
+    vi.mocked(isCore).mockResolvedValue(true);
+    mockPrisma.docTag.findUnique.mockResolvedValue({ id: "t1", archivedAt: null });
+    expect(await runManageDocTags("u1", { action: "archive", tagId: "t1" })).toEqual({ ok: true });
+    expect(archiveDocTag).toHaveBeenCalledWith({ tagId: "t1", actorId: "u1", via: "mcp" });
+  });
+
+  it("404s archiving an unknown tag and 400s an already archived one", async () => {
+    vi.mocked(isCore).mockResolvedValue(true);
+    mockPrisma.docTag.findUnique.mockResolvedValue(null);
+    await expect(runManageDocTags("u1", { action: "archive", tagId: "x" })).rejects.toMatchObject({ status: 404 });
+    mockPrisma.docTag.findUnique.mockResolvedValue({ id: "t1", archivedAt: new Date() });
+    await expect(runManageDocTags("u1", { action: "archive", tagId: "t1" })).rejects.toMatchObject({ status: 400 });
+    expect(archiveDocTag).not.toHaveBeenCalled();
   });
 });
 
@@ -141,11 +163,17 @@ describe("apply_doc_tag", () => {
     vi.mocked(isCore).mockResolvedValue(true);
     mockPrisma.docTag.findUnique.mockResolvedValue({ id: "t1" });
     mockPrisma.page.findUnique.mockResolvedValue({ workspaceType: "Lab", archivedAt: null });
-    mockPrisma.pageTag.upsert.mockResolvedValue({});
 
     const out = await runApplyDocTag("u1", { targetType: "doc", targetId: "p1", tagId: "t1", action: "add" });
     expect(out).toEqual({ ok: true });
-    expect(mockPrisma.pageTag.upsert).toHaveBeenCalled();
+    expect(setDocTag).toHaveBeenCalledWith({
+      targetType: "doc",
+      targetId: "p1",
+      tagId: "t1",
+      op: "add",
+      actorId: "u1",
+      via: "mcp",
+    });
   });
 
   it("takes its verb as action, not op", () => {
@@ -159,11 +187,34 @@ describe("apply_doc_tag", () => {
     vi.mocked(isCore).mockResolvedValue(true);
     mockPrisma.docTag.findUnique.mockResolvedValue({ id: "t1" });
     mockPrisma.page.findUnique.mockResolvedValue({ workspaceType: "Lab", archivedAt: null });
-    mockPrisma.pageTag.deleteMany.mockResolvedValue({ count: 1 });
 
     const out = await runApplyDocTag("u1", { targetType: "doc", targetId: "p1", tagId: "t1", action: "remove" });
     expect(out).toEqual({ ok: true });
-    expect(mockPrisma.pageTag.deleteMany).toHaveBeenCalledWith({ where: { pageId: "p1", tagId: "t1" } });
-    expect(mockPrisma.pageTag.upsert).not.toHaveBeenCalled();
+    expect(setDocTag).toHaveBeenCalledWith(expect.objectContaining({ targetType: "doc", op: "remove", via: "mcp" }));
+  });
+
+  it("tags a file through the owner", async () => {
+    vi.mocked(isCore).mockResolvedValue(true);
+    mockPrisma.docTag.findUnique.mockResolvedValue({ id: "t1" });
+    mockPrisma.projectFile.findUnique.mockResolvedValue({ archivedAt: null });
+    await runApplyDocTag("u1", { targetType: "file", targetId: "f1", tagId: "t1", action: "add" });
+    expect(setDocTag).toHaveBeenCalledWith({
+      targetType: "file",
+      targetId: "f1",
+      tagId: "t1",
+      op: "add",
+      actorId: "u1",
+      via: "mcp",
+    });
+  });
+
+  it("404s an archived doc without tagging", async () => {
+    vi.mocked(isCore).mockResolvedValue(true);
+    mockPrisma.docTag.findUnique.mockResolvedValue({ id: "t1" });
+    mockPrisma.page.findUnique.mockResolvedValue({ workspaceType: "Lab", archivedAt: new Date() });
+    await expect(
+      runApplyDocTag("u1", { targetType: "doc", targetId: "p1", tagId: "t1", action: "add" }),
+    ).rejects.toMatchObject({ status: 404 });
+    expect(setDocTag).not.toHaveBeenCalled();
   });
 });

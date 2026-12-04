@@ -1,4 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
+import { prisma as __txDb } from "~/lib/db.server";
+import { beforeEach as __txBefore } from "vitest";
 
 vi.mock("~/lib/db.server", () => ({
   prisma: {
@@ -16,7 +22,8 @@ vi.mock("~/forms/lib/form-access.server", () => ({ canManageFormPlacement: vi.fn
 vi.mock("~/forms/lib/form-page.server", () => ({ setFormArchived: vi.fn(), deleteForm: vi.fn(), moveForm: vi.fn() }));
 vi.mock("~/drive/lib/page-copy.server", () => ({ duplicatePage: vi.fn() }));
 vi.mock("~/calendar/lib/notebooks.server", () => ({ trashNote: vi.fn(), trashNotebook: vi.fn() }));
-vi.mock("~/members/lib/personal-notes-actions.server", () => ({ archiveNote: vi.fn() }));
+vi.mock("~/drive/lib/page-trash.server", () => ({ trashPage: vi.fn(), restorePageSubtree: vi.fn() }));
+vi.mock("~/drive/lib/file-lifecycle.server", () => ({ trashFile: vi.fn(), restoreFile: vi.fn() }));
 vi.mock("~/members/lib/personal-notes.server", () => ({
   requireNoteOwner: vi.fn(),
   NoteForbiddenError: class NoteForbiddenError extends Error {},
@@ -24,13 +31,13 @@ vi.mock("~/members/lib/personal-notes.server", () => ({
 }));
 
 import { prisma } from "~/lib/db.server";
-import { collectSubtree } from "~/lib/pages.server";
 import { isCore, isLabMemberOrAlum, isProjectMember } from "~/lib/roles";
 import { canEditFile } from "~/lib/fileAccess.server";
 import { canManageFormPlacement } from "~/forms/lib/form-access.server";
 import { setFormArchived } from "~/forms/lib/form-page.server";
 import { trashNote, trashNotebook } from "~/calendar/lib/notebooks.server";
-import { archiveNote } from "~/members/lib/personal-notes-actions.server";
+import { trashPage } from "~/drive/lib/page-trash.server";
+import { trashFile } from "~/drive/lib/file-lifecycle.server";
 import { NoteForbiddenError, requireNoteOwner } from "~/members/lib/personal-notes.server";
 import { runManageDriveTrash } from "../manage-drive-trash";
 
@@ -49,7 +56,7 @@ const livePage = (over: Record<string, unknown> = {}) => ({
 
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.mocked(collectSubtree).mockResolvedValue({ ids: [], height: 0 });
+  vi.mocked(trashPage).mockResolvedValue({ archivedDescendants: 0 });
   vi.mocked(isCore).mockResolvedValue(false);
   vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
   vi.mocked(isProjectMember).mockResolvedValue(false);
@@ -73,24 +80,20 @@ describe("manage_drive_trash trash: pages", () => {
   it("trashes a lab page for its creator", async () => {
     m.page.findUnique.mockResolvedValueOnce(livePage()).mockResolvedValueOnce(livePage());
     expect(await trash("doc", "p1")).toEqual({ ok: true, archivedDescendants: 0 });
-    expect(m.page.update).toHaveBeenCalledWith({ where: { id: "p1" }, data: { archivedAt: expect.any(Date), ...CLEARED } });
+    expect(trashPage).toHaveBeenCalledWith({ pageId: "p1", actorId: "u1", via: "mcp", data: CLEARED });
   });
 
   it("refuses a lab page the caller neither created nor Core manages", async () => {
     m.page.findUnique.mockResolvedValueOnce(livePage()).mockResolvedValueOnce(livePage({ createdById: "u2" }));
     await expect(trash("doc", "p1")).rejects.toMatchObject({ status: 403 });
-    expect(m.page.update).not.toHaveBeenCalled();
+    expect(trashPage).not.toHaveBeenCalled();
   });
 
   it("trashes a lab folder with everything inside it", async () => {
     m.page.findUnique.mockResolvedValue(livePage({ kind: "Folder" }));
-    vi.mocked(collectSubtree).mockResolvedValue({ ids: ["a", "b"], height: 1 });
+    vi.mocked(trashPage).mockResolvedValue({ archivedDescendants: 2 });
     expect(await trash("folder", "p1")).toEqual({ ok: true, archivedDescendants: 2 });
-    expect(m.page.updateMany).toHaveBeenCalledWith({
-      where: { id: { in: ["a", "b"] }, archivedAt: null },
-      data: { ...CLEARED, archivedAt: expect.any(Date) },
-    });
-    expect(m.page.update.mock.calls[0][0].data.archivedAt).toBe(m.page.updateMany.mock.calls[0][0].data.archivedAt);
+    expect(trashPage).toHaveBeenCalledWith({ pageId: "p1", actorId: "u1", via: "mcp", data: CLEARED });
   });
 
   it("trashes a project page for someone staffed on the project", async () => {
@@ -98,29 +101,31 @@ describe("manage_drive_trash trash: pages", () => {
     m.page.findUnique.mockResolvedValue(project);
     vi.mocked(isProjectMember).mockResolvedValue(true);
     expect(await trash("doc", "p1")).toEqual({ ok: true, archivedDescendants: 0 });
-    expect(m.page.update).toHaveBeenCalledWith({
-      where: { id: "p1" },
-      data: { archivedAt: expect.any(Date), partnerVisible: false, publicVisible: false, ...CLEARED },
+    expect(trashPage).toHaveBeenCalledWith({
+      pageId: "p1",
+      actorId: "u1",
+      via: "mcp",
+      data: { partnerVisible: false, publicVisible: false, ...CLEARED },
     });
   });
 
   it("trashes a project folder with its subtree instead of refusing, and unshares what it trashes", async () => {
     m.page.findUnique.mockResolvedValue(livePage({ kind: "Folder", workspaceType: "Project", workspaceId: "proj1" }));
     vi.mocked(isCore).mockResolvedValue(true);
-    vi.mocked(collectSubtree).mockResolvedValue({ ids: ["a", "b", "c"], height: 2 });
+    vi.mocked(trashPage).mockResolvedValue({ archivedDescendants: 3 });
     expect(await trash("folder", "p1")).toEqual({ ok: true, archivedDescendants: 3 });
-    expect(m.page.updateMany).toHaveBeenCalledWith({
-      where: { id: { in: ["a", "b", "c"] }, archivedAt: null },
-      data: { partnerVisible: false, publicVisible: false, ...CLEARED, archivedAt: expect.any(Date) },
+    expect(trashPage).toHaveBeenCalledWith({
+      pageId: "p1",
+      actorId: "u1",
+      via: "mcp",
+      data: { partnerVisible: false, publicVisible: false, ...CLEARED },
     });
-    expect(m.page.update.mock.calls[0][0].data.archivedAt).toBe(m.page.updateMany.mock.calls[0][0].data.archivedAt);
   });
 
   it("refuses a project page for someone who is neither Core nor staffed", async () => {
     m.page.findUnique.mockResolvedValue(livePage({ workspaceType: "Project", workspaceId: "proj1" }));
     await expect(trash("doc", "p1")).rejects.toMatchObject({ status: 403 });
-    expect(m.page.update).not.toHaveBeenCalled();
-    expect(m.page.updateMany).not.toHaveBeenCalled();
+    expect(trashPage).not.toHaveBeenCalled();
   });
 
   it("refuses a project page that is already in the trash", async () => {
@@ -133,7 +138,7 @@ describe("manage_drive_trash trash: pages", () => {
     m.page.findUnique.mockResolvedValue(livePage({ kind: "Notebook" }));
     expect(await trash("doc", "p1")).toEqual({ ok: true });
     expect(trashNotebook).toHaveBeenCalledWith("p1", "u1");
-    expect(m.page.update).not.toHaveBeenCalled();
+    expect(trashPage).not.toHaveBeenCalled();
   });
 
   it("passes on a notebook the caller can't manage", async () => {
@@ -150,7 +155,7 @@ describe("manage_drive_trash trash: pages", () => {
     expect(await trash("doc", "p1")).toEqual({ ok: true, notebookTrashed: true });
     expect(trashNote).toHaveBeenCalledWith("p1", "u1");
     expect(requireNoteOwner).not.toHaveBeenCalled();
-    expect(m.page.update).not.toHaveBeenCalled();
+    expect(trashPage).not.toHaveBeenCalled();
   });
 
   it("passes on the notebook rules' refusal for a note", async () => {
@@ -170,34 +175,38 @@ describe("manage_drive_trash trash: pages", () => {
     m.page.findUnique.mockResolvedValue(livePage({ workspaceType: "Member", workspaceId: "u1" }));
     expect(await trash("doc", "p1")).toEqual({ ok: true, archivedDescendants: 0 });
     expect(requireNoteOwner).toHaveBeenCalledWith("p1", "u1");
-    expect(archiveNote).toHaveBeenCalledWith("p1", "u1", expect.any(Date));
+    expect(trashPage).toHaveBeenCalledWith({
+      pageId: "p1",
+      actorId: "u1",
+      via: "mcp",
+      data: { profileVisible: false, labListing: "None" },
+    });
   });
 
-  it("trashes a personal folder's notes before the folder and takes them off the profile", async () => {
+  it("trashes a personal folder with its notes and takes them off the profile", async () => {
     m.page.findUnique.mockResolvedValue(livePage({ kind: "Folder", workspaceType: "Member", workspaceId: "u1" }));
-    vi.mocked(collectSubtree).mockResolvedValue({ ids: ["n1", "n2"], height: 1 });
+    vi.mocked(trashPage).mockResolvedValue({ archivedDescendants: 2 });
     expect(await trash("folder", "p1")).toEqual({ ok: true, archivedDescendants: 2 });
-    expect(m.page.updateMany).toHaveBeenCalledWith({
-      where: { id: { in: ["n1", "n2"] }, archivedAt: null },
-      data: { profileVisible: false, labListing: "None", archivedAt: expect.any(Date) },
+    expect(requireNoteOwner).toHaveBeenCalledWith("p1", "u1");
+    expect(trashPage).toHaveBeenCalledWith({
+      pageId: "p1",
+      actorId: "u1",
+      via: "mcp",
+      data: { profileVisible: false, labListing: "None" },
     });
-    expect(m.page.updateMany.mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(archiveNote).mock.invocationCallOrder[0]);
-    expect(vi.mocked(archiveNote).mock.calls[0][2]).toBe(m.page.updateMany.mock.calls[0][0].data.archivedAt);
   });
 
   it("refuses someone else's personal note without trashing anything", async () => {
     m.page.findUnique.mockResolvedValue(livePage({ kind: "Folder", workspaceType: "Member", workspaceId: "u2" }));
     vi.mocked(requireNoteOwner).mockRejectedValue(new NoteForbiddenError("Only the note's owner can change it"));
-    vi.mocked(collectSubtree).mockResolvedValue({ ids: ["n1"], height: 1 });
     await expect(trash("folder", "p1")).rejects.toMatchObject({ status: 403 });
-    expect(m.page.updateMany).not.toHaveBeenCalled();
-    expect(archiveNote).not.toHaveBeenCalled();
+    expect(trashPage).not.toHaveBeenCalled();
   });
 
   it("leaves course materials to manage_offering_materials", async () => {
     m.page.findUnique.mockResolvedValue(livePage({ workspaceType: "EducationOffering", workspaceId: "o1" }));
     await expect(trash("doc", "p1")).rejects.toMatchObject({ status: 400, message: expect.stringContaining("manage_offering_materials") });
-    expect(m.page.update).not.toHaveBeenCalled();
+    expect(trashPage).not.toHaveBeenCalled();
   });
 });
 
@@ -210,27 +219,27 @@ describe("manage_drive_trash trash: files and forms", () => {
     m.projectFile.findUnique.mockResolvedValue(file());
     vi.mocked(isProjectMember).mockResolvedValue(true);
     expect(await trash("file", "f1")).toEqual({ ok: true, alreadyInTrash: false });
-    expect(m.projectFile.update).toHaveBeenCalledWith({ where: { id: "f1" }, data: { archivedAt: expect.any(Date), partnerVisible: false } });
+    expect(trashFile).toHaveBeenCalledWith({ fileId: "f1", actorId: "u1", via: "mcp", extra: { partnerVisible: false } });
   });
 
   it("refuses a project file for someone who is neither Core nor staffed", async () => {
     m.projectFile.findUnique.mockResolvedValue(file());
     await expect(trash("file", "f1")).rejects.toMatchObject({ status: 403 });
-    expect(m.projectFile.update).not.toHaveBeenCalled();
+    expect(trashFile).not.toHaveBeenCalled();
   });
 
   it("archives a drive file outside a project when the caller can edit it", async () => {
     m.projectFile.findUnique.mockResolvedValue(file({ projectId: null, workspaceType: "Lab" }));
     vi.mocked(canEditFile).mockResolvedValue(true);
     expect(await trash("file", "f1")).toEqual({ ok: true, alreadyInTrash: false });
-    expect(m.projectFile.update).toHaveBeenCalledWith({ where: { id: "f1" }, data: { archivedAt: expect.any(Date) } });
+    expect(trashFile).toHaveBeenCalledWith({ fileId: "f1", actorId: "u1", via: "mcp" });
   });
 
   it("refuses a drive file the caller can't edit", async () => {
     m.projectFile.findUnique.mockResolvedValue(file({ projectId: null, workspaceType: "Lab" }));
     vi.mocked(canEditFile).mockResolvedValue(false);
     await expect(trash("file", "f1")).rejects.toMatchObject({ status: 403 });
-    expect(m.projectFile.update).not.toHaveBeenCalled();
+    expect(trashFile).not.toHaveBeenCalled();
   });
 
   it("404s a missing file", async () => {
@@ -253,4 +262,8 @@ describe("manage_drive_trash trash: files and forms", () => {
     await expect(trash("form", "frm1")).rejects.toMatchObject({ status: 400 });
     expect(setFormArchived).not.toHaveBeenCalled();
   });
+});
+
+__txBefore(() => {
+  (__txDb as any).$transaction = vi.fn((arg: any) => (typeof arg === "function" ? arg(__txDb) : Promise.all(arg)));
 });

@@ -1,4 +1,10 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
+import { prisma as __txDb } from "~/lib/db.server";
+import { beforeEach as __txBefore } from "vitest";
 
 vi.mock("~/lib/db.server", () => ({
   prisma: {
@@ -15,6 +21,7 @@ vi.mock("~/lib/db.server", () => ({
     $transaction: vi.fn(),
   },
 }));
+vi.mock("~/drive/lib/page-trash.server", () => ({ trashPage: vi.fn().mockResolvedValue({ archivedDescendants: 0 }) }));
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn(), isLabMemberOrAlum: vi.fn(), isProjectMember: vi.fn() }));
 vi.mock("~/lib/pageAccess.server", () => ({
   getPageAccess: vi.fn(),
@@ -37,6 +44,7 @@ vi.mock("~/calendar/lib/meeting-roster.server", () => ({ resolveMeetingOccurrenc
 vi.mock("~/calendar/lib/meeting-shares.server", () => ({ syncMeetingShares: vi.fn(), removeMeetingShares: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
+import { trashPage } from "~/drive/lib/page-trash.server";
 import { isCore, isLabMemberOrAlum, isProjectMember } from "~/lib/roles";
 import { getPageAccess, getPageAccessBulk, isUnderGoverningScope } from "~/lib/pageAccess.server";
 import {
@@ -529,7 +537,7 @@ describe("detachNote", () => {
 
     await detachNote("doc1", "u1");
 
-    expect(trashNotebookIfAbandoned).toHaveBeenCalledWith("nb1");
+    expect(trashNotebookIfAbandoned).toHaveBeenCalledWith("nb1", "u1");
   });
 
   it("re-syncs the meeting's shares so the notebook it left stops justifying them", async () => {
@@ -939,8 +947,14 @@ describe("trashNote", () => {
 
     const out = await trashNote("doc1", "u1");
 
-    expect(m.page.update).toHaveBeenCalledWith({ where: { id: "doc1" }, data: { archivedAt: expect.any(Date) } });
-    expect(trashNotebookIfAbandoned).toHaveBeenCalledWith("nb1");
+    expect(trashPage).toHaveBeenCalledWith({
+      pageId: "doc1",
+      actorId: "u1",
+      request: undefined,
+      subtree: false,
+      auditMetadata: { notebookId: "nb1" },
+    });
+    expect(trashNotebookIfAbandoned).toHaveBeenCalledWith("nb1", "u1");
     expect(out).toEqual({ notebookTrashed: false });
     expect(syncMeetingShares).not.toHaveBeenCalled();
   });
@@ -964,11 +978,11 @@ describe("trashNote", () => {
   it("lets the owner trash their personal note but not someone with an edit share", async () => {
     pages({ doc1: tab({ workspaceType: "Member", workspaceId: "u1" }), nb1: notebookRow({ workspaceType: "Member", workspaceId: "u1" }) });
     await trashNote("doc1", "u1");
-    expect(m.page.update).toHaveBeenCalledTimes(1);
+    expect(trashPage).toHaveBeenCalledTimes(1);
 
     const err = await rejection(trashNote("doc1", "u2"));
     expect(err.status).toBe(403);
-    expect(m.page.update).toHaveBeenCalledTimes(1);
+    expect(trashPage).toHaveBeenCalledTimes(1);
   });
 
   it.each([
@@ -1007,10 +1021,11 @@ describe("trashNotebook", () => {
 
     await trashNotebook("nb1", "u1");
 
-    expect(collectSubtree).toHaveBeenCalledWith("nb1");
-    expect(m.page.updateMany).toHaveBeenCalledWith({
-      where: { id: { in: ["nb1", "t1", "t2"] }, archivedAt: null },
-      data: { archivedAt: expect.any(Date) },
+    expect(trashPage).toHaveBeenCalledWith({
+      pageId: "nb1",
+      actorId: "u1",
+      request: undefined,
+      auditMetadata: { notebook: true },
     });
     expect(m.scheduledMeeting.updateMany).not.toHaveBeenCalled();
   });
@@ -1203,4 +1218,8 @@ describe("setNoteDate", () => {
     pages({ doc1: orphan({ archivedAt: new Date() }) });
     expect((await rejection(setNoteDate("doc1", DATE, "u1"))).status).toBe(404);
   });
+});
+
+__txBefore(() => {
+  (__txDb as any).$transaction = vi.fn((arg: any) => (typeof arg === "function" ? arg(__txDb) : Promise.all(arg)));
 });

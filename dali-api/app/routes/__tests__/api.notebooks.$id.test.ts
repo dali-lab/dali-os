@@ -116,20 +116,15 @@ describe("POST /api/notebooks/:id", () => {
 
   it("trash", async () => {
     expect((await post({ intent: "trash" })).status).toBe(200);
-    expect(lib.trashNotebook).toHaveBeenCalledWith("nb1", "u1");
+    expect(lib.trashNotebook).toHaveBeenCalledWith("nb1", "u1", expect.any(Request));
   });
 
-  it("trash-note trashes that note of this notebook as the caller and logs it as a soft delete", async () => {
+  it("trash-note trashes that note of this notebook as the caller", async () => {
     vi.mocked(lib.trashNote).mockResolvedValue({ notebookTrashed: false });
     const res = await post({ intent: "trash-note", pageId: "doc1" });
     expect(await res.json()).toEqual({ ok: true, notebookTrashed: false });
-    expect(lib.trashNote).toHaveBeenCalledWith("doc1", "u1", "nb1");
-    expect(vi.mocked(logAuditEvent).mock.calls[0][0]).toMatchObject({
-      action: "document.delete",
-      userId: "u1",
-      targetId: "doc1",
-      metadata: { soft: true, notebookId: "nb1", notebookTrashed: false },
-    });
+    expect(lib.trashNote).toHaveBeenCalledWith("doc1", "u1", "nb1", expect.any(Request));
+    expect(logAuditEvent).not.toHaveBeenCalled();
   });
 
   it("trash-note reports when the notebook went with its last note", async () => {
@@ -137,12 +132,11 @@ describe("POST /api/notebooks/:id", () => {
     expect(await (await post({ intent: "trash-note", pageId: "doc1" })).json()).toEqual({ ok: true, notebookTrashed: true });
   });
 
-  it("trash-note returns the refusal and logs nothing", async () => {
+  it("trash-note returns the refusal", async () => {
     vi.mocked(lib.trashNote).mockRejectedValue(new NotebookError("Only the note's owner can delete it", 403));
     const res = await post({ intent: "trash-note", pageId: "doc1" });
     expect(res.status).toBe(403);
     expect(await res.json()).toEqual({ error: "Only the note's owner can delete it" });
-    expect(logAuditEvent).not.toHaveBeenCalled();
   });
 
   it("trash-note needs a pageId", async () => {
@@ -150,7 +144,7 @@ describe("POST /api/notebooks/:id", () => {
     expect(lib.trashNote).not.toHaveBeenCalled();
   });
 
-  it("logs merge, dissolve and trash against the notebook being changed", async () => {
+  it("logs merge and dissolve against the notebook being changed, and leaves trash to the owner", async () => {
     vi.mocked(lib.mergeNotebooks).mockResolvedValue({ moved: 3 });
     vi.mocked(lib.dissolveNotebook).mockResolvedValue({ moved: 2 });
     await post({ intent: "merge-into", targetId: "nb2" });
@@ -159,7 +153,6 @@ describe("POST /api/notebooks/:id", () => {
     expect(vi.mocked(logAuditEvent).mock.calls.map(([e]) => [e.action, e.userId, e.targetId, e.metadata])).toEqual([
       ["notebook.merge", "u1", "nb1", { intoNotebookId: "nb2", moved: 3 }],
       ["notebook.dissolve", "u1", "nb1", { moved: 2 }],
-      ["notebook.trash", "u1", "nb1", undefined],
     ]);
   });
 

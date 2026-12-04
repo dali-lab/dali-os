@@ -1,6 +1,14 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
+import { prisma as __txDb } from "~/lib/db.server";
+import { beforeEach as __txBefore } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/drive/lib/page-trash.server", () => ({ trashPage: vi.fn().mockResolvedValue({ archivedDescendants: 0 }) }));
+vi.mock("~/drive/lib/file-lifecycle.server", () => ({ trashFile: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("~/lib/photo", () => ({ resolvePhotoUrl: vi.fn(async (u: string | null) => (u ? `resolved:${u}` : null)) }));
 vi.mock("~/collab/export", () => ({
   collabDocToHtml: vi.fn(async (room: string) => `<p>${room}</p>`),
@@ -20,6 +28,8 @@ vi.mock("../session-checkin.server", () => ({
 }));
 
 import { prisma } from "~/lib/db.server";
+import { trashPage } from "~/drive/lib/page-trash.server";
+import { trashFile } from "~/drive/lib/file-lifecycle.server";
 import { readDocAsBlocks } from "~/collab/read";
 import { listAssignments } from "../assignments.server";
 import { studentVisibleFeedback } from "../student-notes.server";
@@ -342,7 +352,7 @@ describe("archiveMaterialPage / archiveMaterialFile", () => {
   it("soft-archives an empty folder and a plain page without counting children", async () => {
     db.page.findUnique.mockResolvedValue({ ...inOffering(), kind: "Folder" });
     expect(await archiveMaterialPage(pArgs)).toEqual({ ok: true });
-    expect(db.page.update.mock.calls[0][0].data.archivedAt).toBeInstanceOf(Date);
+    expect(trashPage).toHaveBeenCalledWith({ pageId: pArgs.pageId, actorId: pArgs.actorId, subtree: false });
 
     db.page.count.mockClear();
     db.page.findUnique.mockResolvedValue({ ...inOffering(), kind: "FreeForm" });
@@ -353,8 +363,7 @@ describe("archiveMaterialPage / archiveMaterialFile", () => {
   it("soft-archives a file", async () => {
     db.projectFile.findUnique.mockResolvedValue(inOffering());
     expect(await archiveMaterialFile({ offeringId: "off-1", fileId: "f", actorId: "u" })).toEqual({ ok: true });
-    expect(db.projectFile.update.mock.calls[0][0].where).toEqual({ id: "f" });
-    expect(db.projectFile.update.mock.calls[0][0].data.archivedAt).toBeInstanceOf(Date);
+    expect(trashFile).toHaveBeenCalledWith({ fileId: "f", actorId: "u" });
   });
 });
 
@@ -544,4 +553,8 @@ describe("getHubData", () => {
     db.educationOffering.findUnique.mockResolvedValue({ id: "off-1", title: "Intro", descriptionDocId: null });
     expect((await getHubData(args))!.offering.descriptionHtml).toBe("");
   });
+});
+
+__txBefore(() => {
+  (__txDb as any).$transaction = vi.fn((arg: any) => (typeof arg === "function" ? arg(__txDb) : Promise.all(arg)));
 });

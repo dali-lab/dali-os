@@ -31,6 +31,7 @@ export const DRIVE_VISIBILITY = {
     if (file.workspaceType === "Member") return file.workspaceId === viewer.userId;
     return canViewFile(viewer.userId, file, request);
   },
+  "drive-lab": async (_event, viewer, request) => isLabMemberOrAlum(viewer.userId, request),
   "drive-gone": async (event, viewer, request) => {
     const data = (event.data ?? {}) as { workspaceType?: string | null; workspaceId?: string | null; projectId?: string | null };
     if (data.workspaceType === "Member") return data.workspaceId === viewer.userId;

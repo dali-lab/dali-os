@@ -13,7 +13,7 @@ vi.mock("~/lib/auth", () => ({
   requireProjectEditAccess: vi.fn(),
 }));
 vi.mock("~/lib/pageAccess.server", () => ({ getPageAccess: vi.fn() }));
-vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
+vi.mock("~/drive/lib/page-trash.server", () => ({ trashPage: vi.fn() }));
 vi.mock("~/calendar/lib/notebooks.server", () => {
   class NotebookError extends Error {
     constructor(
@@ -48,6 +48,7 @@ import { requireMemberSession, requireProjectEditAccess } from "~/lib/auth";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { NotebookError, trashNotebook } from "~/calendar/lib/notebooks.server";
 import { loadManageableNotebook } from "~/drive/lib/notebook-access.server";
+import { trashPage } from "~/drive/lib/page-trash.server";
 import { findNameConflict } from "~/drive/lib/page-names.server";
 import { action } from "../api.documents.$id";
 
@@ -112,7 +113,13 @@ describe("DELETE /api/documents/:id — folder contents guard", () => {
     m.page.findUnique.mockResolvedValue(labFolder());
     const res = await del();
     expect(res.status).toBe(200);
-    expect(m.page.update.mock.calls[0][0].data.archivedAt).toBeInstanceOf(Date);
+    expect(trashPage).toHaveBeenCalledWith({
+      pageId: "p1",
+      actorId: "u1",
+      request: expect.any(Request),
+      subtree: false,
+      data: { folderType: null, processType: null, processId: null },
+    });
   });
 
   it.each([
@@ -126,7 +133,7 @@ describe("DELETE /api/documents/:id — folder contents guard", () => {
     const res = await del();
     expect(res.status).toBe(400);
     expect((await res.json()).error).toMatch(/still holds 2 items/);
-    expect(m.page.update).not.toHaveBeenCalled();
+    expect(trashPage).not.toHaveBeenCalled();
   });
 
   it("counts every kind together in the message", async () => {
@@ -143,6 +150,7 @@ describe("DELETE /api/documents/:id — folder contents guard", () => {
     const res = await del();
     expect(res.status).toBe(200);
     expect(m.projectFile.count).not.toHaveBeenCalled();
+    expect(trashPage).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -158,7 +166,7 @@ describe("DELETE /api/documents/:id?ifEmpty=1 — notebooks", () => {
     const res = await del("?ifEmpty=1");
     expect(res.status).toBe(200);
     expect(m.page.count).toHaveBeenCalledWith({ where: { parentPageId: "p1", archivedAt: null } });
-    expect(trashNotebook).toHaveBeenCalledWith("p1", expect.any(String));
+    expect(trashNotebook).toHaveBeenCalledWith("p1", expect.any(String), expect.any(Request));
   });
 
   it("keeps a notebook that still has notes", async () => {
@@ -172,7 +180,7 @@ describe("DELETE /api/documents/:id?ifEmpty=1 — notebooks", () => {
     m.page.count.mockResolvedValue(3);
     const res = await del();
     expect(res.status).toBe(200);
-    expect(trashNotebook).toHaveBeenCalledWith("p1", expect.any(String));
+    expect(trashNotebook).toHaveBeenCalledWith("p1", expect.any(String), expect.any(Request));
   });
 
   it("ignores the guard on a page that is not a notebook", async () => {
@@ -196,7 +204,7 @@ describe("DELETE /api/documents/:id — Drive roots", () => {
     const res = await del();
     expect(res.status).toBe(400);
     expect((await res.json()).error).toBe("This is a Drive root and can't be deleted");
-    expect(m.page.update).not.toHaveBeenCalled();
+    expect(trashPage).not.toHaveBeenCalled();
   });
 
   it("still archives a folder that only carries a receiver type", async () => {
@@ -205,13 +213,12 @@ describe("DELETE /api/documents/:id — Drive roots", () => {
     expect(res.status).toBe(200);
   });
 
-  it("clears the receiver columns in the same update that archives the folder", async () => {
+  it("clears the receiver columns in the same call that trashes the folder", async () => {
     m.page.findUnique.mockResolvedValue(labFolder({ folderType: "HiringForms" }));
     const res = await del();
     expect(res.status).toBe(200);
-    expect(m.page.update).toHaveBeenCalledTimes(1);
-    expect(m.page.update.mock.calls[0][0].data).toEqual({
-      archivedAt: expect.any(Date),
+    expect(trashPage).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(trashPage).mock.calls[0][0].data).toEqual({
       folderType: null,
       processType: null,
       processId: null,
@@ -246,14 +253,14 @@ describe("POST /api/documents/:id — personal notes", () => {
     vi.mocked(getPageAccess).mockResolvedValue({ canEdit: true } as any);
     const res = await del();
     expect(res.status).toBe(404);
-    expect(m.page.update).not.toHaveBeenCalled();
+    expect(trashPage).not.toHaveBeenCalled();
   });
 
   it("archives the owner's own note", async () => {
     m.page.findUnique.mockResolvedValue(notePage());
     const res = await del();
     expect(res.status).toBe(200);
-    expect(m.page.update.mock.calls[0][0].data.archivedAt).toBeInstanceOf(Date);
+    expect(trashPage).toHaveBeenCalledWith(expect.objectContaining({ pageId: "p1", actorId: "u1" }));
   });
 });
 
@@ -274,7 +281,7 @@ describe("Lab pages resolve through getPageAccess, not bare lab membership", () 
     vi.mocked(getPageAccess).mockResolvedValue({ canEdit: false } as any);
     const res = await del();
     expect(res.status).toBe(404);
-    expect(m.page.update).not.toHaveBeenCalled();
+    expect(trashPage).not.toHaveBeenCalled();
   });
 
   it("allows both when the caller can edit", async () => {
@@ -310,7 +317,7 @@ describe("EducationOffering pages", () => {
     vi.mocked(getPageAccess).mockResolvedValue({ canEdit: true } as any);
     const res = await del();
     expect(res.status).toBe(200);
-    expect(m.page.update.mock.calls[0][0].data.archivedAt).toBeInstanceOf(Date);
+    expect(trashPage).toHaveBeenCalledWith(expect.objectContaining({ pageId: "p1", actorId: "u1" }));
   });
 
   it("404s for a student with no edit grant", async () => {
@@ -333,8 +340,8 @@ describe("DELETE /api/documents/:id — notebooks", () => {
     m.page.findUnique.mockResolvedValue(notebook());
     const res = await del();
     expect(res.status).toBe(200);
-    expect(trashNotebook).toHaveBeenCalledWith("p1", "u1");
-    expect(m.page.update).not.toHaveBeenCalled();
+    expect(trashNotebook).toHaveBeenCalledWith("p1", "u1", expect.any(Request));
+    expect(trashPage).not.toHaveBeenCalled();
     expect(m.page.count).not.toHaveBeenCalled();
   });
 
@@ -343,7 +350,7 @@ describe("DELETE /api/documents/:id — notebooks", () => {
     const res = await del();
     expect(res.status).toBe(200);
     expect(requireProjectEditAccess).toHaveBeenCalled();
-    expect(trashNotebook).toHaveBeenCalledWith("p1", "u1");
+    expect(trashNotebook).toHaveBeenCalledWith("p1", "u1", expect.any(Request));
   });
 
   it("maps a library refusal to its status", async () => {
