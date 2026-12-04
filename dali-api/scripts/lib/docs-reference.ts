@@ -167,12 +167,22 @@ export function renderToolsReference(): string {
   return `${header("Tools reference", "Every tool served by the DALI OS HTTP API and MCP server, with its scope and inputs.", intro)}${summary}${tools.map(toolSection).join("\n")}`;
 }
 
+function auditNote(audit: EventDef["audit"]): string {
+  if (!audit) return "no";
+  if ("action" in audit) return `yes, as ${code(audit.action)}`;
+  const byValue = Object.entries(audit.actions)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([value, action]) => `${code(value)} as ${code(action)}`)
+    .join(", ");
+  return `yes, by ${code(audit.field)}: ${byValue}`;
+}
+
 function eventSection(type: string, def: EventDef): string {
   const schema = z.toJSONSchema(def.data, { unrepresentable: "any", io: "input" }) as Schema;
   return [
     `### ${code(type)}`,
     "",
-    `${cell(def.label)}. Entity: ${code(def.entity)}. Audited: ${def.audit ? `yes, as ${code(def.audit.action)}` : "no"}.`,
+    `${cell(def.label)}. Entity: ${code(def.entity)}. Audited: ${auditNote(def.audit)}.`,
     "",
     parameterTable(schema, "No data fields."),
     "",
