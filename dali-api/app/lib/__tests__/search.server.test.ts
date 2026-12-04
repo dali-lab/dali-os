@@ -275,13 +275,9 @@ describe("runSearch — projects", () => {
       }),
     );
     // Name doesn't contain the query; the description match must still rank.
-    expect(results).toContainEqual({
-      type: "project",
-      id: "p1",
-      title: "Atlas",
-      subtitle: "Project",
-      url: "/projects/p1",
-    });
+    expect(results).toContainEqual(
+      expect.objectContaining({ type: "project", id: "p1", title: "Atlas", subtitle: "Project", url: "/projects/p1" }),
+    );
   });
 });
 
@@ -364,14 +360,16 @@ describe("runSearch — project files", () => {
       }),
     );
     // Title doesn't match — the filename field must carry the ranking.
-    expect(results).toContainEqual({
-      type: "document",
-      id: "f1",
-      title: "Pitch deck",
-      subtitle: "Atlas",
-      url: "/documents/file/f1",
-      fileCategory: "pdf",
-    });
+    expect(results).toContainEqual(
+      expect.objectContaining({
+        type: "document",
+        id: "f1",
+        title: "Pitch deck",
+        subtitle: "Atlas",
+        url: "/documents/file/f1",
+        fileCategory: "pdf",
+      }),
+    );
   });
 
   it("drops files the viewer can't open and checks access as the searcher", async () => {
@@ -465,15 +463,16 @@ describe("runSearch — documents", () => {
 
     const results = await runSearch({ userId: "u1", roles: MEMBER, q: "query" });
 
-    expect(results).toContainEqual({
-      type: "document",
-      id: "pg1",
-      title: "Week 3 notes",
-      // The matched sentence explains a result the title doesn't account for.
-      subtitle: "the query engine rollout",
-      url: "/documents/pg1",
-      iconEmoji: null,
-    });
+    expect(results).toContainEqual(
+      expect.objectContaining({
+        type: "document",
+        id: "pg1",
+        title: "Week 3 notes",
+        subtitle: "the query engine rollout",
+        url: "/documents/pg1",
+        iconEmoji: null,
+      }),
+    );
   });
 
   it("ranks title matches above body matches", async () => {
@@ -679,13 +678,15 @@ describe("runSearch — guides", () => {
       (r) => r.type === "guide",
     );
 
-    expect(guides).toContainEqual({
-      type: "guide",
-      id: "drive.mine",
-      title: "My Drive",
-      subtitle: "Guide",
-      url: "/drive?scope=mine&doc=1",
-    });
+    expect(guides).toContainEqual(
+      expect.objectContaining({
+        type: "guide",
+        id: "drive.mine",
+        title: "My Drive",
+        subtitle: "Guide",
+        url: "/drive?scope=mine&doc=1",
+      }),
+    );
   });
 
   it("does not run for a non-member session", async () => {
@@ -740,7 +741,13 @@ describe("runSearch — help articles", () => {
   beforeEach(() => vi.mocked(visibleHelpArticles).mockResolvedValue([rooms]));
 
   it("finds an article the viewer can see, by title or keyword", async () => {
-    const result = { type: "helpArticle", id: "rooms", title: "Booking rooms", subtitle: "Help", url: "/help/articles/rooms" };
+    const result = expect.objectContaining({
+      type: "helpArticle",
+      id: "rooms",
+      title: "Booking rooms",
+      subtitle: "Help",
+      url: "/help/articles/rooms",
+    });
     expect(await help("booking")).toContainEqual(result);
     expect(await help("reserve")).toContainEqual(result);
     expect(vi.mocked(visibleHelpArticles)).toHaveBeenCalledWith({ userId: "u1", roles: MEMBER, request: undefined });

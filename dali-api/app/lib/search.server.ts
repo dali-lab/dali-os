@@ -15,6 +15,7 @@ import {
   MIN_QUERY_LENGTH,
   PER_CATEGORY_CAP,
   pageKindLabel,
+  matchScore,
   rankResults,
   searchPageKind,
   type SearchResult,
@@ -31,6 +32,17 @@ import { searchResourcesPages } from "~/resources/lib/resources-search.server";
 import { categorize } from "~/lib/file-type";
 import { taskHref } from "~/lib/task-href";
 import { filterViewableFiles } from "~/lib/fileAccess.server";
+import { excerpt } from "~/lib/search-display";
+import { resolveDynamicQueries } from "~/lib/groups.server";
+import {
+  countLabel,
+  formResponseCounts,
+  iso,
+  join,
+  latestTermCodes,
+  pageLocations,
+  responsesLabel,
+} from "~/lib/search-context.server";
 
 const RAW_TAKE = 40;
 const PREFIX_TAKE = 10;
@@ -40,6 +52,11 @@ type SearchBudget = { rawTake: number; cap: number };
 const DEFAULT_BUDGET: SearchBudget = { rawTake: RAW_TAKE, cap: PER_CATEGORY_CAP };
 const UPDATED_DESC = [{ updatedAt: "desc" as const }, { id: "asc" as const }];
 const CREATED_DESC = [{ createdAt: "desc" as const }, { id: "asc" as const }];
+
+const titleMissed = (title: string, q: string) => matchScore(title, q) === null;
+
+const withExtras = (results: SearchResult[], extras: (r: SearchResult) => Partial<SearchResult>): SearchResult[] =>
+  results.map((r) => ({ ...r, ...extras(r) }));
 
 const startsWith = (q: string) => ({ startsWith: q, mode: "insensitive" as const });
 
@@ -151,6 +168,7 @@ function simpleResults(
         subtitle,
         url: buildUrl[type](r.id),
         iconEmoji: r.iconEmoji,
+        changedAt: iso(r.recency),
       },
       text: [r.label || ""],
       recency: r.recency,
@@ -204,7 +222,7 @@ async function searchProjects(q: string, b: SearchBudget): Promise<SearchResult[
   const find = (where: Prisma.ProjectWhereInput, take: number) =>
     prisma.project.findMany({
       where: { status: { not: "Archived" }, ...where },
-      select: { id: true, name: true, description: true, iconEmoji: true, createdAt: true },
+      select: { id: true, name: true, description: true, iconEmoji: true, createdAt: true, status: true },
       take,
       orderBy: CREATED_DESC,
     });
@@ -212,7 +230,7 @@ async function searchProjects(q: string, b: SearchBudget): Promise<SearchResult[
     find({ AND: wordClauses(q, (l) => [{ name: l }, { description: l }]) }, b.rawTake),
     find({ name: startsWith(q) }, PREFIX_TAKE),
   );
-  return rankResults(
+  const ranked = rankResults(
     rows.map((p) => ({
       result: {
         type: "project" as const,
@@ -229,6 +247,16 @@ async function searchProjects(q: string, b: SearchBudget): Promise<SearchResult[
     q,
     b.cap,
   );
+  const termCodes = await latestTermCodes(ranked.map((r) => r.id));
+  const byId = new Map(rows.map((p) => [p.id, p]));
+  return withExtras(ranked, (r) => {
+    const p = byId.get(r.id)!;
+    return {
+      context: join(termCodes.get(r.id), p.status),
+      changedAt: iso(p.createdAt),
+      ...(p.description && titleMissed(p.name, q) && { snippet: excerpt(p.description, q) }),
+    };
+  });
 }
 
 async function searchTasks(q: string, b: SearchBudget, viewerIsCore: boolean): Promise<SearchResult[]> {
@@ -253,7 +281,8 @@ async function searchTasks(q: string, b: SearchBudget, viewerIsCore: boolean): P
     find(wordClauses(q, (l) => [{ title: l }]), b.rawTake),
     find([{ title: startsWith(q) }], PREFIX_TAKE),
   );
-  return rankResults(
+  const activityById = new Map(rows.map((t) => [t.id, t.activityAt]));
+  const ranked = rankResults(
     rows.map((t) => ({
       result: {
         type: "task" as const,
@@ -268,6 +297,7 @@ async function searchTasks(q: string, b: SearchBudget, viewerIsCore: boolean): P
     q,
     b.cap,
   );
+  return withExtras(ranked, (r) => ({ changedAt: iso(activityById.get(r.id)) }));
 }
 
 async function searchProjectFiles(
@@ -298,7 +328,7 @@ async function searchProjectFiles(
     orderBy: UPDATED_DESC,
   });
   const viewable = await filterViewableFiles(userId, rows, request);
-  return rankResults(
+  const ranked = rankResults(
     viewable.map((f) => ({
       result: {
         type: "document" as const,
@@ -314,6 +344,19 @@ async function searchProjectFiles(
     q,
     b.cap,
   );
+  const byId = new Map(viewable.map((f) => [f.id, f]));
+  const places = ranked.map((r) => {
+    const f = byId.get(r.id)!;
+    return {
+      id: r.id,
+      workspaceType: f.projectId ? "Project" : (f.workspaceType ?? "Lab"),
+      workspaceId: f.workspaceId,
+      parentPageId: f.folderPageId,
+      projectName: f.project?.name,
+    };
+  });
+  const locations = await pageLocations(places);
+  return withExtras(ranked, (r) => ({ context: locations.get(r.id), changedAt: iso(byId.get(r.id)?.updatedAt) }));
 }
 
 async function searchOfferings(q: string, b: SearchBudget): Promise<SearchResult[]> {
@@ -396,7 +439,7 @@ async function searchDocuments(
   const contentPages = rawContentHits.length
     ? await prisma.page.findMany({
         where: { id: { in: rawContentHits.map((h) => h.pageId) } },
-        select: PAGE_ACCESS_SELECT,
+        select: { ...PAGE_ACCESS_SELECT, updatedAt: true },
       })
     : [];
   const access = await getPageAccessBulk(userId, [...titleRows, ...contentPages], request);
@@ -433,7 +476,17 @@ async function searchDocuments(
       };
     });
 
-  return [...titleResults, ...contentResults].slice(0, b.cap);
+  const survivors = [...titleResults, ...contentResults].slice(0, b.cap);
+  const pageById = new Map<string, (typeof titleRows)[number] | (typeof contentPages)[number]>(
+    [...contentPages, ...titleRows].map((p) => [p.id, p]),
+  );
+  const locations = await pageLocations(survivors.map((r) => ({ id: r.id, ...pageById.get(r.id) })));
+  const snippetById = new Map(contentHits.map((h) => [h.pageId, h.snippet]));
+  return withExtras(survivors, (r) => ({
+    context: locations.get(r.id),
+    changedAt: iso(pageById.get(r.id)?.updatedAt),
+    ...(snippetById.get(r.id) && titleMissed(r.title, q) && { snippet: snippetById.get(r.id) }),
+  }));
 }
 
 // Flatten a guide's authored content into one searchable string: each section's
@@ -454,7 +507,7 @@ async function searchGuides(q: string, b: SearchBudget): Promise<SearchResult[]>
   });
   const byKey = new Map(rows.map((r) => [r.pageKey, r]));
 
-  return rankResults(
+  const ranked = rankResults(
     GUIDE_PAGES.map((g) => {
       const row = byKey.get(g.pageKey);
       const title = row?.title?.trim() || g.title;
@@ -473,14 +526,20 @@ async function searchGuides(q: string, b: SearchBudget): Promise<SearchResult[]>
     q,
     b.cap,
   );
+  return withExtras(ranked, (r) => {
+    const row = byKey.get(r.id);
+    const snippet = row && titleMissed(r.title, q) ? excerpt(guideContentText(row), q) : "";
+    return snippet ? { snippet } : {};
+  });
 }
 
 async function searchHelpArticles(opts: SearchOpts, q: string, b: SearchBudget): Promise<SearchResult[]> {
   const articles = await visibleHelpArticles({ userId: opts.userId, roles: opts.roles, request: opts.request });
   const covered = new Set(articles.map((a) => a.slug));
   const pages = HELP_ARTICLES.filter((c) => !covered.has(c.slug));
-  return rankResults(
-    [...articles, ...pages].map((a) => ({
+  const all = [...articles, ...pages];
+  const ranked = rankResults(
+    all.map((a) => ({
       result: {
         type: "helpArticle" as const,
         id: a.slug,
@@ -494,13 +553,19 @@ async function searchHelpArticles(opts: SearchOpts, q: string, b: SearchBudget):
     q,
     b.cap,
   );
+  const summaryById = new Map(all.map((a) => [a.slug, a.summary]));
+  return withExtras(ranked, (r) => {
+    const summary = summaryById.get(r.id);
+    const snippet = summary && titleMissed(r.title, q) ? excerpt(summary, q) || excerpt(summary, "") : "";
+    return snippet ? { snippet } : {};
+  });
 }
 
 async function searchGroups(q: string, b: SearchBudget): Promise<SearchResult[]> {
   const find = (nameWhere: Prisma.GroupDefinitionWhereInput[], take: number) =>
     prisma.groupDefinition.findMany({
       where: { archivedAt: null, AND: nameWhere },
-      select: { id: true, name: true, createdAt: true },
+      select: { id: true, name: true, createdAt: true, type: true, dynamicQuery: true, staticMemberIds: true },
       take,
       orderBy: CREATED_DESC,
     });
@@ -508,13 +573,34 @@ async function searchGroups(q: string, b: SearchBudget): Promise<SearchResult[]>
     find(wordClauses(q, (l) => [{ name: l }]), b.rawTake),
     find([{ name: startsWith(q) }], PREFIX_TAKE),
   );
-  return simpleResults(
+  const ranked = simpleResults(
     "group",
     "Group",
     rows.map((r) => ({ id: r.id, label: r.name, recency: r.createdAt })),
     q,
     b.cap,
   );
+  const byId = new Map(rows.map((g) => [g.id, g]));
+  const dynamic = ranked.flatMap((r) => byId.get(r.id)?.dynamicQuery ?? []);
+  const resolved = dynamic.length ? await resolveDynamicQueries(dynamic) : new Map<string, string[]>();
+  return withExtras(ranked, (r) => {
+    const g = byId.get(r.id)!;
+    const members = g.type === "Static" ? g.staticMemberIds : (resolved.get(g.dynamicQuery ?? "") ?? []);
+    return { changedAt: undefined, context: join(groupKind(g), countLabel(new Set(members).size, "member", "members")) };
+  });
+}
+
+const DYNAMIC_KIND: Record<string, string> = {
+  term: "Term",
+  project: "Project",
+  domain: "Domain",
+  offering: "Education",
+  alumni: "Alumni",
+};
+
+function groupKind(g: { type: string; dynamicQuery: string | null }): string {
+  if (g.type === "Static") return "Group";
+  return DYNAMIC_KIND[(g.dynamicQuery ?? "").split(":")[0]] ?? "Team";
 }
 
 async function searchFormPages(
@@ -535,15 +621,23 @@ async function searchFormPages(
     find([{ title: startsWith(q) }], PREFIX_TAKE),
   );
   const access = await getPageAccessBulk(userId, pages, request);
-  return simpleResults(
+  const viewable = pages.filter((p) => access.get(p.id)?.canView);
+  const ranked = simpleResults(
     "form",
     "Form",
-    pages
-      .filter((p) => access.get(p.id)?.canView)
-      .map((p) => ({ id: p.id, label: p.title, iconEmoji: p.iconEmoji, recency: p.updatedAt })),
+    viewable.map((p) => ({ id: p.id, label: p.title, iconEmoji: p.iconEmoji, recency: p.updatedAt })),
     q,
     b.cap,
   );
+  const byId = new Map(viewable.map((p) => [p.id, p]));
+  const [locations, counts] = await Promise.all([
+    pageLocations(ranked.map((r) => ({ id: r.id, ...byId.get(r.id) }))),
+    formResponseCounts(ranked.map((r) => r.id)),
+  ]);
+  return withExtras(ranked, (r) => ({
+    context: join(locations.get(r.id), responsesLabel(counts.get(r.id) ?? 0)),
+    changedAt: iso(byId.get(r.id)?.updatedAt),
+  }));
 }
 
 async function searchRubrics(q: string, b: SearchBudget): Promise<SearchResult[]> {

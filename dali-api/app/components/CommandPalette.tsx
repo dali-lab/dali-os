@@ -44,6 +44,7 @@ import { requestNewTask } from "~/projects/progress/new-task/events";
 import { Modal } from "~/components/Modal";
 import { Avatar } from "~/components/ui/Avatar";
 import { createSearchCache, sameItems } from "~/lib/search-cache";
+import { highlightParts, shortAge } from "~/lib/search-display";
 import { looksLikeQuestion } from "~/ask/thread";
 import { setFocusPreference } from "~/lib/focus-mode";
 import { COPY_PAGE_LINK_EVENT } from "~/drive/lib/page-link";
@@ -89,6 +90,10 @@ interface PaletteItem {
   title: string;
   keywords?: string[];
   subtitle?: string;
+  /** Search results only: where the result lives, shown in place of the subtitle. */
+  context?: string;
+  changedAt?: string;
+  snippet?: string;
   icon: LucideIcon;
   /** Present for entity results; drives the avatar-vs-icon leading slot. */
   type?: SearchResultType;
@@ -565,10 +570,11 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
                     // and onMouseMove to sync the highlight to the pointer.
                     onMouseMove={() => setSelectedIndex(idx)}
                     onClick={(e) => select(item, e.metaKey || e.ctrlKey)}
-                    className={`flex w-full items-center gap-3 px-4 py-2 text-left text-sm transition-colors ${
+                    className={`block w-full px-4 py-2 text-left text-sm transition-colors ${
                       active ? "bg-os-accent/15 text-foreground" : "text-foreground/80 hover:bg-muted/50"
                     }`}
                   >
+                    <span className="flex items-center gap-3">
                     {isPerson ? (
                       <Avatar photoUrl={item.photoUrl} name={item.title} size="xs" className="shrink-0" />
                     ) : item.iconEmoji ? (
@@ -584,14 +590,26 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
                         aria-hidden
                       />
                     )}
-                    <span className="truncate flex-1">{item.title}</span>
-                    {item.subtitle && (
-                      <span className="truncate text-xs text-muted-foreground max-w-[40%]">
-                        {item.subtitle}
+                    <span className="min-w-0 flex-1 truncate">
+                      {item.type ? <Highlighted text={item.title} query={trimmedQuery} /> : item.title}
+                    </span>
+                    {(item.context ?? item.subtitle) && (
+                      <span className="min-w-0 max-w-[45%] shrink-[4] truncate text-xs text-muted-foreground">
+                        {item.context ?? item.subtitle}
                       </span>
                     )}
-                    {active && (
-                      <CornerDownLeft className="w-3.5 h-3.5 shrink-0 text-muted-foreground" aria-hidden />
+                    <span className="w-6 shrink-0 text-right text-[11px] tabular-nums text-muted-foreground">
+                      {shortAge(item.changedAt)}
+                    </span>
+                    <CornerDownLeft
+                      className={`w-3.5 h-3.5 shrink-0 text-muted-foreground ${active ? "" : "invisible"}`}
+                      aria-hidden
+                    />
+                    </span>
+                    {item.snippet && (
+                      <span className="mt-0.5 block truncate pl-7 text-xs text-muted-foreground">
+                        <Highlighted text={item.snippet} query={trimmedQuery} />
+                      </span>
                     )}
                   </button>
                 );
@@ -618,6 +636,22 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
   );
 }
 
+function Highlighted({ text, query }: { text: string; query: string }) {
+  return (
+    <>
+      {highlightParts(text, query).map((part, i) =>
+        part.match ? (
+          <span key={i} className="font-semibold text-foreground">
+            {part.text}
+          </span>
+        ) : (
+          part.text
+        ),
+      )}
+    </>
+  );
+}
+
 function navItem(title: string, url: string, icon: LucideIcon): PaletteItem {
   return { id: `nav-${url}`, title, subtitle: "Go to", icon, action: { kind: "navigate", url, label: title } };
 }
@@ -627,6 +661,9 @@ function resultItem(r: SearchResult): PaletteItem {
     id: `${r.type}-${r.id}`,
     title: r.title,
     subtitle: r.subtitle,
+    context: r.context,
+    changedAt: r.changedAt,
+    snippet: r.snippet,
     icon: resultIcon(r),
     type: r.type,
     photoUrl: r.photoUrl,

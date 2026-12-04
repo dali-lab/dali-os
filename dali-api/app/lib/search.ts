@@ -62,6 +62,12 @@ export interface SearchResult {
   pageKind?: SearchPageKind;
   /** Uploaded files only, so the glyph matches the file type. */
   fileCategory?: FileCategory;
+  /** Right-hand text where the result lives, plus a small fact; the palette falls back to `subtitle`. */
+  context?: string;
+  /** ISO time the result last changed. */
+  changedAt?: string;
+  /** Plain-text excerpt shown when only a description or body matched, not the title. */
+  snippet?: string;
 }
 
 export type SearchPageKind = "Folder" | "Whiteboard" | "Notebook" | "Slides";
