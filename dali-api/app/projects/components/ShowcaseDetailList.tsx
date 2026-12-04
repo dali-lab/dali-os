@@ -43,16 +43,16 @@ export function ShowcaseDetailList({
         >
           <div className="flex flex-1 flex-col gap-1.5 min-w-0">
             <TextInput
-              variant="bare"
+              variant="quiet"
               name="detailItem"
               defaultValue={row.item}
               placeholder="Section title (e.g. The Problem)"
               disabled={!canEdit}
               aria-label="Section title"
-              className="font-semibold"
+              className="text-base font-semibold"
             />
             <TextArea
-              variant="bare"
+              variant="quiet"
               name="detailDescription"
               defaultValue={row.description}
               placeholder="What a visitor should take away from this section…"
@@ -60,7 +60,7 @@ export function ShowcaseDetailList({
               rows={2}
               aria-label="Section text"
               resize="vertical"
-              className="text-sm"
+              className="text-sm text-muted-foreground"
             />
           </div>
           {canEdit && (

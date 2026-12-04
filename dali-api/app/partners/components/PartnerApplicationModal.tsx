@@ -262,7 +262,7 @@ export function PartnerApplicationModal({
                     }
                   }}
                   aria-label="Application title"
-                  className="min-w-0 flex-1"
+                  className="min-w-0 flex-1 text-lg"
                 />
                 <Button type="button" variant="secondary" size="sm" onClick={() => setEditingTitle(false)}>
                   Cancel

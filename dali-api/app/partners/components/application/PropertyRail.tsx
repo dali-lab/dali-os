@@ -302,6 +302,7 @@ function NextStepField({
       <div className="flex flex-col gap-2">
         <TextInput
           size="sm"
+          variant="quiet"
           type="text"
           value={nextStep}
           onChange={(e) => setNextStep(e.target.value)}
@@ -477,6 +478,7 @@ function DomainsField({
             {canEdit ? (
               <TextInput
                 size="sm"
+                variant="quiet"
                 align="right"
                 type="number"
                 min={0}
@@ -486,7 +488,8 @@ function DomainsField({
                   const n = Math.max(0, Math.floor(Number(e.target.value) || 0));
                   if (n !== d.expectedMembers) void setExpectedMembers(d.id, n, d.expectedChallenges);
                 }}
-                aria-label={`Expected members for ${d.domainName}`} className="w-14!"
+                aria-label={`Expected members for ${d.domainName}`}
+                className="w-14"
               />
             ) : (
               <span className="text-os-grey">{d.expectedMembers}</span>

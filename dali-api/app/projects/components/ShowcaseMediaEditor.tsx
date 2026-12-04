@@ -180,13 +180,14 @@ export function ShowcaseMediaEditor({
                 )}
               </div>
               <TextInput
-                variant="bare"
+                variant="quiet"
+                size="sm"
                 name="mediaCaption"
                 defaultValue={row.caption}
                 placeholder="Caption (optional)"
                 disabled={!canEdit}
                 aria-label="Media caption"
-                className="text-xs"
+                className="text-xs text-muted-foreground"
               />
             </div>
           ))}
