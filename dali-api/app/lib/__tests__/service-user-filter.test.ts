@@ -7,6 +7,7 @@ describe("isPeopleListOperation", () => {
     ["User", "count", true],
     ["User", "findFirst", true],
     ["User", "groupBy", true],
+    ["User", "findFirstOrThrow", true],
     ["DALIMember", "findMany", true],
     ["DALIMember", "aggregate", true],
     ["User", "findUnique", false],
@@ -38,6 +39,16 @@ describe("withoutServiceUsers", () => {
     expect(withoutServiceUsers("User", args)).toBe(args);
     const nested = { where: { user: { isService: true } } };
     expect(withoutServiceUsers("DALIMember", nested)).toBe(nested);
+  });
+
+  it("still filters when isService only appears inside a string value", () => {
+    const where = { firstName: 'x "isService" y' };
+    expect(withoutServiceUsers("User", { where })).toEqual({ where: { AND: [where, { isService: false }] } });
+  });
+
+  it("finds isService inside nested arrays", () => {
+    const args = { where: { OR: [{ firstName: "Ada" }, { isService: true }] } };
+    expect(withoutServiceUsers("User", args)).toBe(args);
   });
 
   it("keeps a where that already filters on a user relation", () => {
