@@ -157,10 +157,20 @@ describe("emitMany", () => {
     expect(tx.event.createMany).not.toHaveBeenCalled();
   });
 
-  it("accepts exactly the limit and rejects one more", async () => {
+  it("writes exactly the limit in one batch", async () => {
     await emitMany(asTx(tx), Array.from({ length: MAX_EMIT_MANY }, () => base));
-    await expect(emitMany(asTx(tx), Array.from({ length: MAX_EMIT_MANY + 1 }, () => base))).rejects.toThrow(RangeError);
     expect(tx.event.createMany).toHaveBeenCalledOnce();
+  });
+
+  it("chunks larger lists in order, with audit rows per chunk, and kicks once", async () => {
+    const audited = (n: number) => ({ type: "test.audited" as never, entityId: `x${n}`, actor: SYSTEM, data: { n } as never });
+    const total = MAX_EMIT_MANY * 2 + 5;
+    await emitMany(asTx(tx), Array.from({ length: total }, (_, i) => audited(i)));
+    const sizes = tx.event.createMany.mock.calls.map((c: [{ data: unknown[] }]) => c[0].data.length);
+    expect(sizes).toEqual([MAX_EMIT_MANY, MAX_EMIT_MANY, 5]);
+    expect(tx.auditLog.createMany.mock.calls.map((c: [{ data: unknown[] }]) => c[0].data.length)).toEqual(sizes);
+    expect(tx.event.createMany.mock.calls[2]![0].data[0].entityId).toBe(`x${MAX_EMIT_MANY * 2}`);
+    expect(h.kick).toHaveBeenCalledTimes(1);
   });
 
   it("validates every event before writing any", async () => {

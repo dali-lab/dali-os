@@ -80,12 +80,12 @@ export async function emit<T extends EventType>(tx: EventTx, args: EmitArgs<T>):
 export async function emitMany(tx: EventTx, events: AnyEmitArgs[]): Promise<void> {
   assertTransaction(tx);
   if (events.length === 0) return;
-  if (events.length > MAX_EMIT_MANY) {
-    throw new RangeError(`emitMany takes at most ${MAX_EMIT_MANY} events; emit one bulk event instead`);
-  }
   const built = events.map(build);
-  await tx.event.createMany({ data: built.map((b) => b.event) });
-  const audits = built.flatMap((b) => (b.audit ? [b.audit] : []));
-  if (audits.length > 0) await tx.auditLog.createMany({ data: audits });
+  for (let i = 0; i < built.length; i += MAX_EMIT_MANY) {
+    const chunk = built.slice(i, i + MAX_EMIT_MANY);
+    await tx.event.createMany({ data: chunk.map((b) => b.event) });
+    const audits = chunk.flatMap((b) => (b.audit ? [b.audit] : []));
+    if (audits.length > 0) await tx.auditLog.createMany({ data: audits });
+  }
   runAfterCommit(kickEventDispatch);
 }
