@@ -6,6 +6,8 @@ import { PresenceProvider } from "~/components/collab/PresenceProvider";
 import { Button } from "~/components/ui/Button";
 import { formatDateTime } from "~/lib/display";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
+import { TextInput } from "~/components/ui/TextInput";
+import { TextArea } from "~/components/ui/TextArea";
 
 // Student-side assignment view: instructions (blocks read server-side, shown
 // read-only), submission UI per submissionType, and returned grade/feedback.
@@ -313,13 +315,13 @@ export function AssignmentWorkArea({
                 <span className="text-xs font-semibold text-muted-foreground">
                   Deliverable link
                 </span>
-                <input
+                <TextInput
                   type="url"
                   value={link}
                   onChange={(e) => setLink(e.target.value)}
                   placeholder="https://…"
                   required
-                  className="mt-1 w-full rounded-md border border-border bg-card px-3 py-2 text-sm"
+                  className="mt-1"
                 />
               </label>
               {actionData?.error && (
@@ -370,12 +372,11 @@ export function AssignmentWorkArea({
           ) : (
             <form onSubmit={onSubmit} className="flex flex-col gap-3">
               {wantsText && (
-                <textarea
+                <TextArea
                   value={text}
                   onChange={(e) => setText(e.target.value)}
                   rows={6}
                   placeholder="Write your answer…"
-                  className="w-full rounded-md border border-border bg-card px-3 py-2 text-sm"
                 />
               )}
               {wantsFiles && (

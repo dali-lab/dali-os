@@ -26,6 +26,7 @@ import { defaultApplicationWindow, termWeek } from "~/hiring/lib/cycle-phases";
 import { Pill } from "~/components/ui/Pill";
 import { APPLICATION_TZ, zonedDayEndUtc, zonedDayStartUtc } from "~/lib/timezone";
 import type { CycleApplicants } from "~/generated/prisma/client";
+import { TextInput } from "~/components/ui/TextInput";
 
 export const meta: Route.MetaFunction = () => [{ title: "Cycles · Hiring · DALI OS" }];
 
@@ -172,7 +173,7 @@ export default function HiringLeadDashboard() {
         >
           <label className={fieldLabel}>
             Name
-            <input
+            <TextInput
               name="name"
               placeholder="e.g. Fall 2027"
               required

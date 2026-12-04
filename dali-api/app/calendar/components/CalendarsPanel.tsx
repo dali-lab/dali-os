@@ -29,6 +29,7 @@ import { GeneralCalendarPrompt, SectionHeader } from "~/calendar/components/sett
 import { SyncErrorNotice } from "~/calendar/components/SyncErrorNotice";
 import type { LoaderData, CalendarLinkDTO, SubCalendarDTO } from "~/calendar/lib/types";
 import { perCalendarLegend, type CalendarLegendGroup } from "~/calendar/lib/layers";
+import { TextInput } from "~/components/ui/TextInput";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -251,12 +252,13 @@ function AddCalendarForm({ linkId }: { linkId: string }) {
       <fetcher.Form method="post" className="flex w-full items-center gap-1.5">
         <input type="hidden" name="intent" value="cal-create" />
         <input type="hidden" name="linkId" value={linkId} />
-        <input
+        <TextInput
+          size="sm"
           name="summary"
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder="New calendar"
-          className="min-w-0 flex-1 rounded-md border border-border bg-background px-2 py-1 text-sm text-foreground"
+          className="flex-1"
         />
         <button
           type="submit"
@@ -390,11 +392,12 @@ function SubCalendarPanelRow({
           <input type="hidden" name="intent" value="cal-rename" />
           <input type="hidden" name="linkId" value={linkId} />
           <input type="hidden" name="calendarId" value={cal.id} />
-          <input
+          <TextInput
+            size="sm"
             name="summary"
             value={renameVal}
             onChange={(e) => setRenameVal(e.target.value)}
-            className="min-w-0 flex-1 rounded-md border border-border bg-background px-2 py-0.5 text-sm text-foreground"
+            className="flex-1"
             autoFocus
           />
         </renameFetcher.Form>

@@ -36,6 +36,8 @@ import {
   type BannerTone,
 } from "~/core/lib/banners";
 import type { BannerDTO } from "~/core/lib/banners.server";
+import { TextInput } from "~/components/ui/TextInput";
+import { TextArea } from "~/components/ui/TextArea";
 
 type EditorData = {
   banner: BannerDTO | null;
@@ -197,7 +199,7 @@ export function BannerEditor({ data }: { data: EditorData }) {
           <Panel title="Content" error={errors.content}>
             <label className={os.fieldLabel}>
               Name (only Core sees this)
-              <input value={draft.name} onChange={(e) => patch({ name: e.target.value })} maxLength={120} placeholder="For example, Technigala reminder" />
+              <TextInput value={draft.name} onChange={(e) => patch({ name: e.target.value })} maxLength={120} placeholder="For example, Technigala reminder" />
             </label>
 
             <div role="radiogroup" aria-label="Format" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -287,16 +289,16 @@ export function BannerEditor({ data }: { data: EditorData }) {
 
             <label className={os.fieldLabel}>
               {draft.kind === "Text" ? "Headline" : "Headline (optional)"}
-              <input value={draft.headline} onChange={(e) => patch({ headline: e.target.value })} maxLength={200} placeholder="What should people know?" />
+              <TextInput value={draft.headline} onChange={(e) => patch({ headline: e.target.value })} maxLength={200} placeholder="What should people know?" />
             </label>
             <label className={os.fieldLabel}>
               Message (optional)
-              <textarea value={draft.body} onChange={(e) => patch({ body: e.target.value })} rows={3} maxLength={2000} className="resize-y" />
+              <TextArea value={draft.body} onChange={(e) => patch({ body: e.target.value })} rows={3} maxLength={2000} />
             </label>
             <div className="grid gap-3 sm:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
               <label className={os.fieldLabel}>
                 Button label (optional)
-                <input
+                <TextInput
                   value={draft.ctaLabel}
                   onChange={(e) => patch({ ctaLabel: e.target.value })}
                   maxLength={60}
@@ -305,7 +307,7 @@ export function BannerEditor({ data }: { data: EditorData }) {
               </label>
               <label className={os.fieldLabel}>
                 Button link
-                <input
+                <TextInput
                   value={draft.ctaUrl}
                   onChange={(e) => patch({ ctaUrl: e.target.value })}
                   placeholder={draft.untilFormId ? "Leave empty to open the form" : "/projects or https://"}

@@ -16,6 +16,7 @@ import { Button } from "~/components/ui/Button";
 import { useConfirmSubmit } from "~/components/ui/dialog";
 import { cn } from "~/lib/cn";
 import { InfoTip, Tooltip } from "~/components/ui/floating";
+import { TextInput } from "~/components/ui/TextInput";
 
 export const meta: Route.MetaFunction = () => [
   { title: "CE Compliance · DALI OS" },
@@ -195,12 +196,11 @@ export default function CECompliance() {
                       <span className="text-xs font-semibold text-muted-foreground">
                         Manual grant reason
                       </span>
-                      <input
-                        type="text"
+                      <TextInput
                         name="reason"
                         required
                         placeholder="Completed async CEC check-in"
-                        className="mt-1 w-full rounded-md border border-border bg-card px-2 py-1.5 text-sm"
+                        className="mt-1"
                       />
                     </label>
                     <Button type="submit" variant="secondary" size="sm">

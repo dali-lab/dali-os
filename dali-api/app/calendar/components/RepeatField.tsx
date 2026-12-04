@@ -1,6 +1,7 @@
 import { DateField } from "~/components/ui/DateField";
 import { Select, InfoTip } from "~/components/ui/floating";
 import { cn } from "~/lib/cn";
+import { TextInput } from "~/components/ui/TextInput";
 
 // The calendar's one recurrence control — used by Create Meeting and by both
 // manual-block popovers. It edits a small structured spec rather than an RRULE
@@ -93,8 +94,6 @@ const DAY_NAMES = [
 // The label rail. `leading-8` centres each label against the 32px control in
 // its row without needing per-row alignment.
 const RAIL_LABEL = "text-xs font-medium text-muted-foreground leading-8";
-const PANEL_INPUT =
-  "h-8 w-14 rounded-md border border-border bg-background px-2 text-sm text-foreground tabular-nums focus:outline-none focus:ring-2 focus:ring-os-accent/40";
 const HINT = "text-xs text-muted-foreground";
 
 const clampInt = (n: number, lo: number, hi: number) =>
@@ -237,8 +236,9 @@ export function RepeatField({
           <div className="grid grid-cols-[3rem_minmax(0,1fr)] gap-x-2 gap-y-2">
             <span className={RAIL_LABEL}>Every</span>
             <div className="flex items-center gap-2">
-              <input
+              <TextInput
                 type="number"
+                size="sm"
                 min={1}
                 max={52}
                 value={value.interval}
@@ -246,7 +246,7 @@ export function RepeatField({
                 onChange={(e) =>
                   onChange({ ...value, interval: clampInt(e.target.valueAsNumber, 1, 52) })
                 }
-                className={PANEL_INPUT}
+                className="w-14"
               />
               <span className={cn(HINT, "leading-8")}>
                 {value.interval === 1 ? singular : plural}
@@ -323,8 +323,9 @@ export function RepeatField({
               )}
               {value.end.type === "after" && (
                 <div className="flex items-center gap-2">
-                  <input
+                  <TextInput
                     type="number"
+                    size="sm"
                     min={1}
                     max={MAX_REPEAT_COUNT}
                     value={value.end.count}
@@ -338,7 +339,7 @@ export function RepeatField({
                         },
                       })
                     }
-                    className={PANEL_INPUT}
+                    className="w-14"
                   />
                   <span className={cn(HINT, "leading-8")}>
                     times · max {MAX_REPEAT_COUNT}

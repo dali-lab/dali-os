@@ -6,6 +6,7 @@ import { LESSON_FEATURES } from "~/journeys/lib/doc-features";
 import { createPage, moveItem } from "~/journeys/lib/journey-edit";
 import type { LessonPage, RichDoc } from "~/journeys/lib/types";
 import { PageListItem } from "./PageListItem";
+import { TextInput } from "~/components/ui/TextInput";
 
 export function PageDocumentWorkspace({
   pages,
@@ -65,13 +66,13 @@ export function PageDocumentWorkspace({
       <div className="min-w-0 flex-1 overflow-y-auto">
         {page ? (
           <div className="max-w-3xl px-6 pb-24 pt-10 lg:px-12">
-            <input
-              type="text"
+            <TextInput
+              variant="bare"
               aria-label="Page title"
               value={page.title}
               placeholder="Page title"
               onChange={(e) => updatePage(page.id, { title: e.target.value })}
-              className="mb-6 w-full bg-transparent font-heading text-4xl font-semibold text-foreground outline-none placeholder:text-os-muted"
+              className="mb-6 font-heading text-4xl font-semibold text-foreground"
             />
             <DocEditor
               key={page.id}

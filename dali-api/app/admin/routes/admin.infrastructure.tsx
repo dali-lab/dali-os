@@ -35,6 +35,7 @@ import { useOsChrome } from "~/components/os-chrome";
 import { Segmented } from "~/components/ui/Segmented";
 import { Tooltip } from "~/components/ui/floating";
 import { cn } from "~/lib/cn";
+import { TextInput } from "~/components/ui/TextInput";
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { getUserRoles } from "~/lib/roles";
@@ -1055,14 +1056,15 @@ function NumInput({
   width?: string;
   label?: string;
 }) {
-  const { compactField } = useOsChrome();
   return (
-    <input
+    <TextInput
+      size="sm"
+      align="right"
       type="number"
       value={value}
       aria-label={label}
       onChange={(e) => onChange(e.target.value)}
-      className={cn(compactField, width, "border border-os-container px-2 py-1 text-xs tabular-nums")}
+      className={width}
     />
   );
 }

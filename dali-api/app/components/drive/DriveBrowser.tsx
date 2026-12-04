@@ -55,6 +55,7 @@ import { childrenAt, sortItems, searchAll, type SortKey, type SortDir, type View
 import { focusPane, isPlainDocument, FileDropContext, DROP_OVERLAY, type FileDropOptions } from "./drop-zone";
 import { itemIcon } from "./item-icons";
 import type { RowHandlers, RowActions } from "./row-types";
+import { TextInput } from "~/components/ui/TextInput";
 export type { RowHandlers, RowActions } from "./row-types";
 export type { FileDropOptions } from "./drop-zone";
 
@@ -744,7 +745,7 @@ export function DriveBrowser({
           searchExpanded ? "left-2.5" : "left-1/2 -translate-x-1/2",
         )}
       />
-      <input
+      <TextInput
         ref={searchInputRef}
         type="search"
         value={search}
@@ -763,9 +764,7 @@ export function DriveBrowser({
         }}
         onChange={(e) => onSearchChange(e.target.value)}
         className={cn(
-          "h-8 w-full rounded-full border border-border bg-card text-sm text-foreground",
-          "placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-os-accent/40",
-          "pl-8 transition-all duration-200",
+          "h-8 rounded-full bg-card py-0 pl-8 text-sm transition-all duration-200",
           searchExpanded ? "pr-8 cursor-text" : "pr-0 cursor-pointer",
         )}
       />

@@ -24,6 +24,7 @@ import {
   offeringFor,
   type TaskBlockConfig,
 } from "./task-composer-state";
+import { TextInput } from "~/components/ui/TextInput";
 
 const NO_PARENT = "none";
 const STATUS_OPTIONS = TASK_STATUSES.map((value) => ({
@@ -199,8 +200,9 @@ export function TaskComposer({
           }
         }}
       >
-        <input
+        <TextInput
           ref={titleRef}
+          variant="bare"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           onKeyDown={(e) => {
@@ -211,7 +213,7 @@ export function TaskComposer({
           }}
           placeholder="Task title"
           aria-label="Task title"
-          className="bg-transparent text-[15px] leading-6 text-foreground placeholder:text-muted-foreground focus:outline-none"
+          className="text-[15px] leading-6"
         />
         <div className="flex flex-wrap items-center gap-1.5">
           {!config.projectId && <BoardPicker projects={config.projects} value={projectId} onChange={pickBoard} />}

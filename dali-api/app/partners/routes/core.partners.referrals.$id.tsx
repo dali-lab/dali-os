@@ -35,6 +35,7 @@ import { coreHandle } from "~/core/coreNav";
 import { relativeTime } from "~/lib/relative-time";
 import { useState } from "react";
 import { cn } from "~/lib/cn";
+import { TextArea } from "~/components/ui/TextArea";
 
 export const meta: Route.MetaFunction = ({ data }) => [
   {
@@ -270,13 +271,12 @@ export default function ReferralDetail() {
             <span className="text-sm font-medium text-foreground">
               Core notes
             </span>
-            <textarea
+            <TextArea
               name="coreNotes"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               rows={5}
               placeholder="Internal notes — what Core has done, what to do next."
-              className="w-full resize-y rounded-md border border-os-container bg-os-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-foreground/40 focus:outline-none"
             />
           </label>
           <div className="flex items-center justify-end">

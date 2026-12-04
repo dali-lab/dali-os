@@ -37,6 +37,7 @@ import {
   isEmptyAutoGroup,
 } from "~/lib/group-kind";
 import { modalCardClass } from "~/components/os-chrome";
+import { TextInput } from "~/components/ui/TextInput";
 
 export const meta: Route.MetaFunction = () => [{ title: "Groups · Members · DALI OS" }];
 
@@ -492,17 +493,12 @@ function CreateGroupForm({
           <label htmlFor="group-name" className="block text-sm font-medium text-foreground mb-1">
             Name
           </label>
-          <input
+          <TextInput
             id="group-name"
             name="name"
-            type="text"
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="e.g. Active this term"
-            className={cn(
-              "w-full px-3 py-2 text-sm border border-border bg-background text-foreground",
-              "rounded-os-item",
-            )}
             required
           />
         </div>

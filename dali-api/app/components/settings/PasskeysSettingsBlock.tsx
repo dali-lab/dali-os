@@ -10,6 +10,7 @@ import {
   settingsDangerBtn,
   settingsList,
 } from "~/components/settings/SettingsSection";
+import { TextInput } from "~/components/ui/TextInput";
 
 // Passkey management, entirely client-side: the WebAuthn ceremonies and the
 // list/add/rename/delete calls go through the browser BetterAuth client
@@ -191,7 +192,7 @@ export function AddPasskeyButton({ state }: { state: PasskeysState }) {
 }
 
 export function PasskeysList({ state }: { state: PasskeysState }) {
-  const { actionBtn, actionBtnPrimary, compactField } = useOsChrome();
+  const { actionBtn, actionBtnPrimary } = useOsChrome();
   const { passkeys, error, editingId, editValue, setEditValue, savingRename } = state;
 
   return (
@@ -221,7 +222,7 @@ export function PasskeysList({ state }: { state: PasskeysState }) {
                       void state.saveRename(pk.id);
                     }}
                   >
-                    <input
+                    <TextInput
                       autoFocus
                       value={editValue}
                       onChange={(e) => setEditValue(e.target.value)}
@@ -229,7 +230,7 @@ export function PasskeysList({ state }: { state: PasskeysState }) {
                       placeholder={autoLabel(pk)}
                       maxLength={64}
                       aria-label="Passkey name"
-                      className={`${compactField} min-w-0 border border-os-container px-3 py-1.5 text-sm outline-none`}
+                      className="min-w-48 flex-1"
                     />
                     <button type="submit" className={actionBtnPrimary} disabled={savingRename}>
                       Save

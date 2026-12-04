@@ -6,6 +6,7 @@ import { useToast } from "~/components/ui/toast";
 import { ScheduleWeekGrid } from "~/calendar/components/scheduling";
 import { weekWindow } from "~/calendar/lib/view-window";
 import { getZonedYMD, zonedDayStartUtc } from "~/lib/timezone";
+import { TextArea } from "~/components/ui/TextArea";
 
 const DURATION_OPTIONS = [
   { value: "30", label: "30 minutes" },
@@ -129,12 +130,11 @@ export function RequestMeetingModal({
           <label htmlFor="request-meeting-note" className="mb-1 block text-xs font-medium text-muted-foreground">
             Anything the team should know? (optional)
           </label>
-          <textarea
+          <TextArea
             id="request-meeting-note"
             value={note}
             onChange={(e) => setNote(e.target.value)}
             rows={2}
-            className="w-full rounded-xl border border-border bg-card px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-accent-coral"
           />
         </div>
 

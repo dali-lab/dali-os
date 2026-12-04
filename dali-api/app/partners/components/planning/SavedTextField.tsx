@@ -3,6 +3,7 @@ import { useFetcher } from "react-router";
 import { Button } from "~/components/ui/Button";
 import { useOsChrome } from "~/components/os-chrome";
 import type { PlanningNoteView } from "../../lib/planning-notes.server";
+import { TextArea } from "~/components/ui/TextArea";
 
 export const PLANNING_ACTION = "/core/partners/planning";
 
@@ -75,14 +76,14 @@ export function SavedTextField({
       <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{title}</h3>
       {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
       <div className={formClass}>
-        <textarea
+        <TextArea
           ref={textareaRef}
           aria-label={label}
           rows={4}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           placeholder={placeholder}
-          className="max-h-[50vh] w-full resize-y"
+          className="max-h-[50vh]"
         />
       </div>
       <div className="flex items-center justify-end gap-2">

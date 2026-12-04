@@ -9,6 +9,7 @@ import { Button } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
 import { useToast } from "~/components/ui/toast";
 import { ScreenshotSelector, captureTabFrame } from "./ScreenshotSelector";
+import { TextArea } from "~/components/ui/TextArea";
 
 async function uploadScreenshot(image: Blob): Promise<string> {
   const presign = await fetch("/api/upload/presign", {
@@ -181,7 +182,7 @@ export function useFeedbackComposer({
               </div>
             </div>
           )}
-          <textarea
+          <TextArea
             ref={bodyRef}
             value={body}
             onChange={(e) => setBody(e.target.value)}
@@ -193,7 +194,6 @@ export function useFeedbackComposer({
             maxLength={FEEDBACK_BODY_MAX}
             placeholder="What should DALI OS do, or do better?"
             aria-label="Feedback"
-            className="w-full resize-y"
           />
           <div className="flex items-center gap-2">
             {canCapture && !screenshot && (

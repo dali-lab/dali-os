@@ -7,8 +7,10 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useFetcher } from "react-router";
 import { CheckCircle2, Circle, ExternalLink, Lightbulb, Lock, Plus, Trash2, Trophy, Users } from "lucide-react";
+import { Select } from "~/components/ui/floating";
 import { cn } from "~/lib/cn";
 import { buttonClasses } from "~/components/ui/Button";
+import { TextInput } from "~/components/ui/TextInput";
 import { DEFAULT_HINT_POLICY } from "~/lib/activities";
 import type {
   HuntCode,
@@ -95,14 +97,14 @@ function Surface({
           Found a code out in the wild? Drop it in.
         </p>
         <fetcher.Form method="post" action={submitAction} className="flex gap-2">
-          <input
+          <TextInput
             name="code"
             value={code}
             onChange={(e) => setCode(e.target.value)}
             placeholder="e.g. MARLIN"
             autoComplete="off"
             disabled={!active}
-            className="min-w-0 flex-1 rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-accent-coral focus:outline-none disabled:opacity-50"
+            className="flex-1"
           />
           <button
             type="submit"
@@ -408,23 +410,22 @@ function AdminEditor({ value, onChange }: AdminEditorProps) {
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="flex flex-col gap-1 text-sm">
           <span className="font-medium text-foreground">Leaderboard</span>
-          <select
+          <Select<HuntLeaderboard>
             value={cfg.leaderboard}
-            onChange={(e) => update({ leaderboard: e.target.value as HuntLeaderboard })}
-            className="rounded-md border border-border bg-background px-3 py-2 text-sm"
-          >
-            <option value="public">Public — everyone sees it</option>
-            <option value="core">Core only</option>
-            <option value="off">Off</option>
-          </select>
+            onChange={(leaderboard) => update({ leaderboard })}
+            options={[
+              { value: "public", label: "Public — everyone sees it" },
+              { value: "core", label: "Core only" },
+              { value: "off", label: "Off" },
+            ]}
+          />
         </label>
         <label className="flex flex-col gap-1 text-sm">
           <span className="font-medium text-foreground">Instructions doc URL</span>
-          <input
+          <TextInput
             value={cfg.instructionsUrl ?? ""}
             onChange={(e) => update({ instructionsUrl: e.target.value })}
             placeholder="https://docs.google.com/…"
-            className="rounded-md border border-border bg-background px-3 py-2 text-sm"
           />
           <span className="text-xs text-muted-foreground">
             Full link to the Drive clue doc. Members open it from the hunt (the
@@ -446,37 +447,35 @@ function AdminEditor({ value, onChange }: AdminEditorProps) {
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="flex flex-col gap-1 text-sm">
             <span className="font-medium text-foreground">Reveal</span>
-            <select
+            <Select<HuntHintMode>
               value={policy.mode}
-              onChange={(e) => updatePolicy({ mode: e.target.value as HuntHintMode })}
-              className="rounded-md border border-border bg-card px-3 py-2 text-sm"
-            >
-              <option value="free">Free — reveal anytime</option>
-              <option value="points">Costs points</option>
-              <option value="delay">Unlock after a delay</option>
-            </select>
+              onChange={(mode) => updatePolicy({ mode })}
+              options={[
+                { value: "free", label: "Free — reveal anytime" },
+                { value: "points", label: "Costs points" },
+                { value: "delay", label: "Unlock after a delay" },
+              ]}
+            />
           </label>
           {policy.mode === "points" && (
             <label className="flex flex-col gap-1 text-sm">
               <span className="font-medium text-foreground">Points per hint</span>
-              <input
+              <TextInput
                 type="number"
                 min={0}
                 value={policy.penalty}
                 onChange={(e) => updatePolicy({ penalty: Number(e.target.value) || 0 })}
-                className="rounded-md border border-border bg-card px-3 py-2 text-sm"
               />
             </label>
           )}
           {policy.mode === "delay" && (
             <label className="flex flex-col gap-1 text-sm">
               <span className="font-medium text-foreground">Unlock after (minutes)</span>
-              <input
+              <TextInput
                 type="number"
                 min={0}
                 value={policy.delayMinutes}
                 onChange={(e) => updatePolicy({ delayMinutes: Number(e.target.value) || 0 })}
-                className="rounded-md border border-border bg-card px-3 py-2 text-sm"
               />
               <span className="text-xs text-muted-foreground">
                 Minutes after the activity’s start time.
@@ -508,28 +507,28 @@ function AdminEditor({ value, onChange }: AdminEditorProps) {
               >
                 <div className="grid grid-cols-[1fr_1fr_4rem_auto] items-end gap-2">
                   <Field label="Code">
-                    <input
+                    <TextInput
+                      size="sm"
                       value={c.value}
                       onChange={(e) => updateCode(i, { value: e.target.value })}
                       placeholder="MARLIN"
-                      className="w-full rounded border border-border bg-card px-2 py-1.5 text-sm"
                     />
                   </Field>
                   <Field label="Label">
-                    <input
+                    <TextInput
+                      size="sm"
                       value={c.label}
                       onChange={(e) => updateCode(i, { label: e.target.value })}
                       placeholder="Projects clue"
-                      className="w-full rounded border border-border bg-card px-2 py-1.5 text-sm"
                     />
                   </Field>
                   <Field label="Points">
-                    <input
+                    <TextInput
+                      size="sm"
                       type="number"
                       min={0}
                       value={c.points}
                       onChange={(e) => updateCode(i, { points: Number(e.target.value) || 0 })}
-                      className="w-full rounded border border-border bg-card px-2 py-1.5 text-sm"
                     />
                   </Field>
                   <button
@@ -542,11 +541,11 @@ function AdminEditor({ value, onChange }: AdminEditorProps) {
                   </button>
                 </div>
                 <Field label="Hint (optional)">
-                  <input
+                  <TextInput
+                    size="sm"
                     value={c.hint ?? ""}
                     onChange={(e) => updateCode(i, { hint: e.target.value })}
                     placeholder="Where should they look? e.g. “Check a project’s Overview tab.”"
-                    className="w-full rounded border border-border bg-card px-2 py-1.5 text-sm"
                   />
                 </Field>
               </div>

@@ -29,6 +29,8 @@ import {
 } from "~/core/lib/listserv";
 import type { ListservRow } from "~/core/lib/listserv.server";
 import { AttachmentsField, EmailBody, EmailBodyEditor, SubmissionList, newBlockId } from "./parts";
+import { TextInput } from "~/components/ui/TextInput";
+import { TextArea } from "~/components/ui/TextArea";
 
 export type ListservData = {
   viewerId: string;
@@ -366,14 +368,13 @@ function SubmissionDetail({
           if (feedback.trim()) act.run({ intent: "request-changes", id: s.id, feedback: feedback.trim() });
         }}
       >
-        <textarea
+        <TextArea
           autoFocus
           value={feedback}
           onChange={(e) => setFeedback(e.target.value)}
           rows={3}
           placeholder={`What should ${s.submitter.name.split(" ")[0]} change?`}
           aria-label="Requested changes"
-          className={cn(os.compactField, "w-full resize-y border border-os-container px-3.5 py-2.5 text-sm")}
         />
         <div className="flex justify-end gap-2">
           <button type="button" className={os.actionBtn()} onClick={() => setAsking(false)}>
@@ -592,7 +593,7 @@ function SubmissionComposer({
 
         <label className={os.fieldLabel}>
           Subject
-          <input
+          <TextInput
             value={draft.subject}
             onChange={(e) => setDraft({ ...draft, subject: e.target.value })}
             maxLength={300}
@@ -636,7 +637,7 @@ function SubmissionComposer({
 
         <label className={os.fieldLabel}>
           Note for the outreach lead (optional)
-          <textarea
+          <TextArea
             value={draft.note}
             onChange={(e) => setDraft({ ...draft, note: e.target.value })}
             rows={2}
@@ -766,7 +767,7 @@ function ConfigModal({ open, data, onClose }: { open: boolean; data: ListservDat
         </div>
         <label className={os.fieldLabel}>
           Sends from
-          <input value={fromAddress} onChange={(e) => setFromAddress(e.target.value)} type="email" />
+          <TextInput value={fromAddress} onChange={(e) => setFromAddress(e.target.value)} type="email" />
         </label>
         <div className="flex justify-end gap-2">
           <button type="button" className={os.actionBtn()} onClick={onClose}>
