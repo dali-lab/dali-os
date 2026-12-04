@@ -14,6 +14,7 @@ import { Select, Combobox, Tooltip } from "~/components/ui/floating";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import { useDialog } from "~/components/ui/dialog";
+import { TextInput } from "~/components/ui/TextInput";
 import {
   autoAssignTeams,
   clampTeamSize,
@@ -54,7 +55,7 @@ export function ActivityTeamsEditor({
   nameByUserId: Record<string, string>;
 }) {
   const dialog = useDialog();
-  const { panel, sectionShell, sectionTitle, bodyText, fieldLabel, formTrigger, formClass, actionBtn, iconBtn, compactField } =
+  const { panel, sectionShell, sectionTitle, bodyText, fieldLabel, formTrigger, formClass, actionBtn, iconBtn } =
     useOsChrome();
 
   const assigned = useMemo(
@@ -137,7 +138,7 @@ export function ActivityTeamsEditor({
         {scoring === "Team" && (
           <label className={fieldLabel}>
             People per team
-            <input
+            <TextInput
               type="number"
               min={MIN_TEAM_SIZE}
               max={MAX_TEAM_SIZE}
@@ -215,7 +216,8 @@ export function ActivityTeamsEditor({
                 >
                   <div className="flex items-center gap-2">
                     <Users className="h-4 w-4 shrink-0 text-os-muted" />
-                    <input
+                    <TextInput
+                      size="sm"
                       value={team.name}
                       onChange={(e) =>
                         onTeamsChange(
@@ -225,7 +227,7 @@ export function ActivityTeamsEditor({
                         )
                       }
                       aria-label={`Team ${i + 1} name`}
-                      className={cn(compactField, "min-w-0 flex-1 border border-os-container px-3 py-1.5 text-sm font-medium")}
+                      className="flex-1 font-medium"
                     />
                     <span
                       className={cn(

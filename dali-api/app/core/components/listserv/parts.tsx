@@ -31,6 +31,8 @@ import {
   type ListservBlock,
 } from "~/core/lib/listserv";
 import type { ListservRow } from "~/core/lib/listserv.server";
+import { TextInput } from "~/components/ui/TextInput";
+import { TextArea } from "~/components/ui/TextArea";
 
 const UPLOAD_PREFIX = "listserv";
 
@@ -210,23 +212,25 @@ export function EmailBodyEditor({
         <div key={b.id} className="group flex gap-2">
           <div className="min-w-0 flex-1">
             {b.type === "text" ? (
-              <textarea
+              <TextArea
+                variant="bare"
                 value={b.text}
                 onChange={(e) => update(b.id, { text: e.target.value })}
                 rows={Math.max(3, b.text.split("\n").length + 1)}
                 placeholder={i === 0 ? "Write it the way it should land in an inbox. Links are fine." : "Keep writing"}
                 aria-label={`Text block ${i + 1}`}
-                className="w-full resize-y rounded-lg border-0 bg-transparent px-2 py-1.5 text-[15px] leading-relaxed text-foreground placeholder:text-os-muted focus:bg-os-card focus:outline-none"
+                className="text-[15px]"
               />
             ) : (
               <figure className="flex flex-col gap-2 rounded-lg bg-os-card p-2">
                 <img src={b.url} alt={b.caption || "Email image"} className="max-h-64 w-full rounded-md object-cover" />
-                <input
+                <TextInput
+                  variant="bare"
                   value={b.caption}
                   onChange={(e) => update(b.id, { caption: e.target.value })}
                   placeholder="Caption (optional)"
                   aria-label="Image caption"
-                  className="rounded-md border-0 bg-transparent px-2 py-1 text-sm text-os-grey placeholder:text-os-muted focus:bg-os-well focus:outline-none"
+                  className="text-sm text-os-grey"
                 />
               </figure>
             )}
@@ -252,7 +256,8 @@ export function EmailBodyEditor({
             <input type="file" accept="image/*" className="sr-only" onChange={onUpload} />
           </label>
           <div className="flex gap-2">
-            <input
+            <TextInput
+              size="sm"
               value={url}
               onChange={(e) => setUrl(e.target.value)}
               onKeyDown={(e) => {
@@ -263,7 +268,7 @@ export function EmailBodyEditor({
               }}
               placeholder="Or paste an https:// image link"
               aria-label="Image link"
-              className={cn(os.compactField, "min-w-0 flex-1 border border-os-container px-3 py-1.5 text-sm")}
+              className="flex-1"
             />
             <button
               type="button"

@@ -18,6 +18,7 @@ import { listSenderIntegrations } from "~/lib/gmail-integration.server";
 import { GMAIL_READONLY_SCOPE, GOOGLE_CALENDAR_SCOPE } from "~/lib/google-oauth";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
+import { TextInput } from "~/components/ui/TextInput";
 import { Pill, UsageGauge, usageTone, type Tone } from "~/admin/components/console-ui";
 import { InfoTip, Tooltip } from "~/components/ui/floating";
 import { InboxCategoriesSection } from "~/email/components/InboxCategoriesSection";
@@ -159,7 +160,7 @@ function DailyUsage({
   capped: boolean;
 }) {
   const fetcher = useFetcher<{ ok?: boolean; error?: string }>();
-  const { compactField, actionBtn } = useOsChrome();
+  const { actionBtn } = useOsChrome();
   const busy = fetcher.state !== "idle";
   const pct = dailyCap ? Math.round((todayCount / dailyCap) * 100) : null;
 
@@ -194,14 +195,16 @@ function DailyUsage({
         <label className="flex items-center gap-1.5 text-xs text-os-grey">
           Daily cap
           <InfoTip content="Maximum emails this sender may send per UTC day. Leave blank for uncapped." />
-          <input
+          <TextInput
+            size="sm"
+            align="right"
             type="number"
             name="dailyCap"
             min={1}
             defaultValue={dailyCap ?? ""}
             placeholder="Uncapped"
             aria-label={`${label} daily cap`}
-            className={cn(compactField, "w-24 border border-os-container px-2 py-1 text-xs tabular-nums")}
+            className="max-w-24"
           />
         </label>
         <button type="submit" disabled={busy} className={cn(actionBtn(), "px-2.5 py-1 text-xs disabled:opacity-50")}>
