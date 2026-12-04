@@ -46,4 +46,28 @@ describe("withoutServiceUsers", () => {
       where: { AND: [where, { user: { isService: false } }] },
     });
   });
+
+  it("leaves by-id lookups alone so service users resolve as authors and recipients", () => {
+    for (const where of [
+      { id: "u1" },
+      { id: { in: ["u1", "u2"] } },
+      { id: { equals: "u1" } },
+      { AND: [{ id: { in: ["u1"] } }, { firstName: "Ada" }] },
+      { AND: { id: "u1" } },
+    ]) {
+      const args = { where };
+      expect(withoutServiceUsers("User", args)).toBe(args);
+    }
+  });
+
+  it("leaves DALIMember lookups by user id alone", () => {
+    const args = { where: { userId: { in: ["u1"] } } };
+    expect(withoutServiceUsers("DALIMember", args)).toBe(args);
+  });
+
+  it("still filters when id only appears under OR or NOT, or as a negation", () => {
+    for (const where of [{ OR: [{ id: "u1" }, { firstName: "Ada" }] }, { NOT: { id: "u1" } }, { id: { not: "u1" } }]) {
+      expect(withoutServiceUsers("User", { where })).toEqual({ where: { AND: [where, { isService: false }] } });
+    }
+  });
 });
