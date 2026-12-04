@@ -315,8 +315,6 @@ export const AUDIT_ACTIONS = [
   "infra.neon.destroy",
   "infra.reap",
   "infra.config",
-  "infra.request.create",
-  "infra.request.resolve",
   // Payroll export: Technigala termly hire roster changes.
   "payroll.technigala.add",
   "payroll.technigala.remove",

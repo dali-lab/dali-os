@@ -6677,35 +6677,6 @@ model InfraUsageSample {
   @@index([projectId, metric, at])
 }
 
-// A member-submitted request to change a project's infra: staffed members (and
-// Core) ASK; Core/Admin fulfill from the fleet console. v1 is fulfilled
-// manually — Core performs the change via the console actions, then marks it
-// resolved. userIds are free-form (AuditLog-style), not FKs.
-enum InfraRequestStatus {
-  Pending
-  Fulfilled
-  Rejected
-}
-
-model InfraRequest {
-  id                String             @id @default(cuid())
-  createdAt         DateTime           @default(now())
-  resolvedAt        DateTime?
-  projectId         String
-  requestedByUserId String
-  // Free-form, backed by the registry in app/lib/infra/request-kinds.ts (not an
-  // enum) so kinds broaden without a migration; submit validates against the pool.
-  kind              String
-  details           String
-  targetHint        String?
-  status            InfraRequestStatus @default(Pending)
-  resolutionNote    String?
-  resolvedByUserId  String?
-
-  @@index([projectId, status])
-  @@index([status, createdAt])
-}
-
 // A composed announcement waiting for its send time. Payload + audience
 // mirror the /api/notifications/send schema; the scheduled-announcements job
 // fires due rows through the same shared fan-out (app/lib/announcements.server).

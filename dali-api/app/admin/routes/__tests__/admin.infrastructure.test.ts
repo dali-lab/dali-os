@@ -7,7 +7,6 @@ vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: vi.fn() }));
 vi.mock("~/lib/infra/dashboard.server", () => ({ loadFleet: vi.fn(), buildCleanup: vi.fn() }));
 vi.mock("~/lib/infra/crypto.server", () => ({ infraCryptoConfigured: vi.fn() }));
 vi.mock("~/lib/infra/neon.server", () => ({ neonConfigured: vi.fn() }));
-vi.mock("~/lib/infra/requests.server", () => ({ listPendingInfraRequests: vi.fn() }));
 vi.mock("~/lib/terms", () => ({ resolveTermFilter: vi.fn() }));
 
 import { requireAuth } from "~/lib/auth";
@@ -15,7 +14,6 @@ import { getUserRoles } from "~/lib/roles";
 import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { loadFleet, buildCleanup } from "~/lib/infra/dashboard.server";
 import { resolveTermFilter } from "~/lib/terms";
-import { listPendingInfraRequests } from "~/lib/infra/requests.server";
 import { fleetTotals, loader, stateTone } from "~/admin/routes/admin.infrastructure";
 
 const machine = (state: string) => ({ state }) as never;
@@ -76,7 +74,6 @@ describe("admin.infrastructure loader, flag on", () => {
     vi.mocked(isFeatureEnabled).mockResolvedValue(true);
     vi.mocked(loadFleet).mockResolvedValue(fleet as never);
     vi.mocked(buildCleanup).mockReturnValue([]);
-    vi.mocked(listPendingInfraRequests).mockResolvedValue([]);
   });
 
   it("lists every project in the selected term", async () => {
@@ -97,5 +94,10 @@ describe("admin.infrastructure loader, flag on", () => {
     expect(buildCleanup).toHaveBeenCalledWith([...fleet.projects, ...fleet.unlinked]);
     expect(data.unlinked).toEqual(fleet.unlinked);
     expect(data.knownOrgs).toEqual(fleet.knownOrgs);
+  });
+
+  it("no longer loads change requests", async () => {
+    vi.mocked(resolveTermFilter).mockResolvedValue({ terms: [], selected: "all", termId: null, isAll: true } as never);
+    expect(await load()).not.toHaveProperty("requests");
   });
 });
