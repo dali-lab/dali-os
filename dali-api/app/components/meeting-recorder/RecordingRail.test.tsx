@@ -579,3 +579,16 @@ describe("RecordingRail capture warnings", () => {
     expect(html).not.toContain("Only your mic is being recorded.");
   });
 });
+
+describe("railStepAt", () => {
+  it("walks Record, Transcribe, Notes as the recording advances", async () => {
+    const { railStepAt } = await import("./RecordingRail");
+    expect(railStepAt("recording")).toBe(0);
+    expect(railStepAt("review")).toBe(0);
+    expect(railStepAt("processing")).toBe(1);
+    expect(railStepAt("ready")).toBe(2);
+    expect(railStepAt("generating")).toBe(2);
+    expect(railStepAt("enhanced")).toBe(3);
+    expect(railStepAt("pendingReview")).toBe(3);
+  });
+});

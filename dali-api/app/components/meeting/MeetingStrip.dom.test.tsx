@@ -12,7 +12,7 @@ let root: Root;
 
 async function mount(props: {
   recorder: StripRecorder | null;
-  attendance?: { label: string; onClick?: () => void; to?: string } | null;
+  attendance?: { label: string; onClick?: () => void; to?: string; active?: boolean } | null;
   noteHref?: string | null;
 }) {
   const Stub = createRoutesStub([
@@ -77,6 +77,31 @@ describe("MeetingStrip", () => {
     expect(container.textContent).not.toContain("Pause");
     await act(async () => stop.click());
     expect(onStop).toHaveBeenCalledTimes(1);
+  });
+
+  it("recording with a rail: a red timer chip toggles the panel and carries no Stop", async () => {
+    const onToggleRail = vi.fn();
+    await mount({ recorder: { phase: "recording", elapsedSeconds: 768, onStop: vi.fn(), onToggleRail, railOpen: true } });
+    const chip = container.querySelector<HTMLElement>("[data-testid=meeting-strip-timer]")!.closest("button")!;
+    expect(chip.textContent).not.toContain("Stop");
+    expect(chip.getAttribute("aria-pressed")).toBe("true");
+    expect(chip.className).toContain("text-os-red");
+    await act(async () => chip.click());
+    expect(onToggleRail).toHaveBeenCalledTimes(1);
+  });
+
+  it("processing: a Transcribing button opens the panel", async () => {
+    const onOpen = vi.fn();
+    await mount({ recorder: { phase: "processing", onOpen } });
+    const btn = [...container.querySelectorAll("button")].find((b) => b.textContent?.includes("Transcribing"))!;
+    await act(async () => btn.click());
+    expect(onOpen).toHaveBeenCalledTimes(1);
+  });
+
+  it("marks the Attendance button pressed while its panel is open", async () => {
+    await mount({ recorder: null, attendance: { label: "2 of 3", onClick: () => {}, active: true } });
+    const btn = [...container.querySelectorAll("button")].find((b) => b.textContent?.includes("Attendance"))!;
+    expect(btn.getAttribute("aria-pressed")).toBe("true");
   });
 
   it("recording by someone else: the Stop button is disabled", async () => {

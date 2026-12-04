@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from "react";
-import { Download, Mic, Square, Trash2, X } from "lucide-react";
+import { Check, Download, Mic, Square, Trash2, X } from "lucide-react";
+import { cn } from "~/lib/cn";
 import { buttonClasses } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
 import { Tooltip } from "~/components/ui/floating/Tooltip";
@@ -103,11 +104,18 @@ export function RecordingRail({ rec }: { rec: UseMeetingRecording }) {
     <div ref={rootRef} role="complementary" aria-label="Recording" className="flex h-full min-h-0 flex-col gap-3 p-4">
       <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between gap-2">
-          <h2 id={RECORDING_RAIL_TITLE_ID} ref={headerRef} tabIndex={-1} className="text-sm font-bold text-foreground outline-none">
+          <h2
+            id={RECORDING_RAIL_TITLE_ID}
+            ref={headerRef}
+            tabIndex={-1}
+            className="flex items-center gap-2 text-sm font-bold text-foreground outline-none"
+          >
+            <Mic className="h-4 w-4 text-os-grey" aria-hidden />
             {title}
           </h2>
           <IconButton label="Close" icon={X} onClick={() => rec.setOpen(false)} />
         </div>
+        <RailSteps state={state} />
         <p aria-live="polite" className="text-sm text-muted-foreground">
           {statusLineFor(rec, state)}
         </p>
@@ -123,6 +131,71 @@ export function RecordingRail({ rec }: { rec: UseMeetingRecording }) {
       <RailBody rec={rec} state={state} />
       {rec.hasTranscript && <RecordingTranscript rec={rec} />}
     </div>
+  );
+}
+
+const RAIL_STEPS = ["Record", "Transcribe", "Notes"] as const;
+
+/** Where in Record → Transcribe → Notes a rail state sits; the count of
+ *  completed steps, so `enhanced` (3) means every beat is done. */
+export function railStepAt(state: RailState): number {
+  switch (state) {
+    case "starting":
+    case "recording":
+    case "stopping":
+    case "review":
+      return 0;
+    case "processing":
+    case "failed":
+    case "noSpeech":
+      return 1;
+    case "ready":
+    case "generating":
+    case "inserted":
+    case "stalePreview":
+      return 2;
+    case "pendingReview":
+    case "enhanced":
+      return 3;
+  }
+}
+
+/** The rail's three beats as a slim progress header, so the panel always says
+ *  where the recording is in its lifecycle. */
+function RailSteps({ state }: { state: RailState }) {
+  const at = railStepAt(state);
+  return (
+    <ol data-testid="rail-steps" className="flex items-center gap-1.5">
+      {RAIL_STEPS.map((s, i) => {
+        const done = i < at;
+        const now = i === at;
+        return (
+          <li key={s} className="flex min-w-0 flex-1 flex-col gap-1.5">
+            <span
+              className={cn(
+                "h-1 rounded-full transition-colors",
+                done
+                  ? "bg-[var(--area)]"
+                  : now
+                    ? state === "recording" && i === 0
+                      ? "bg-os-red"
+                      : "bg-[color-mix(in_srgb,var(--area)_45%,transparent)]"
+                    : "bg-os-container",
+              )}
+            />
+            <span
+              className={cn(
+                "flex items-center gap-1 text-[11px]",
+                now ? "font-semibold text-foreground" : done ? "text-os-grey" : "text-os-muted",
+              )}
+            >
+              {done && <Check strokeWidth={2.5} className="h-3 w-3 text-[var(--area)]" aria-hidden />}
+              {s}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 

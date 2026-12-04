@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, redirect, useLoaderData, useSearchParams } from "react-router";
 import QRCode from "qrcode";
 import { pageOpenHref } from "~/drive/lib/page-href";
@@ -33,6 +33,9 @@ import { DocumentEditor } from "~/components/DocumentEditor";
 import type { AttendanceRow } from "~/components/AttendanceChecklist";
 import { CheckInPanel } from "~/components/CheckInPanel";
 import { NoteMeetingStrip } from "~/components/meeting/NoteMeetingStrip";
+import { HereStrip } from "~/components/meeting/HereStrip";
+import { AttendanceDrawer } from "~/components/meeting/AttendanceDrawer";
+import { useAttendanceRows } from "~/components/meeting/attendance-rows";
 import { RecordingPresencePill } from "~/components/RecordingPresencePill";
 import { RecordPromptBanner } from "~/components/RecordPromptBanner";
 import { TranscriptChipHoverLayer } from "~/components/meeting-recorder/TranscriptChipHoverLayer";
@@ -399,7 +402,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       select: {
         userId: true,
         present: true,
-        user: { select: { firstName: true, lastName: true, daliEmail: true } },
+        user: { select: { firstName: true, lastName: true, daliEmail: true, photoUrl: true } },
       },
     });
     const label =
@@ -438,6 +441,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
         userId: a.userId,
         name: fullName(a.user) || a.user.daliEmail || a.userId,
         present: a.present,
+        photoUrl: a.user.photoUrl,
       })),
       selfCheckIn,
       viewerInvited: viewerRow !== undefined,
@@ -612,6 +616,17 @@ function WhiteboardLink({ pageId }: { pageId: string }) {
   );
 }
 
+/** The recording panel and the attendance panel share the rail, so when one
+ *  opens the other closes. */
+function CloseWhen({ when, close }: { when: boolean; close: () => void }) {
+  const closeRef = useRef(close);
+  closeRef.current = close;
+  useEffect(() => {
+    if (when) closeRef.current();
+  }, [when]);
+  return null;
+}
+
 export default function DocumentRoute() {
   const { emptyNotebook } = useLoaderData() as { emptyNotebook?: NotebookView };
   if (emptyNotebook) return <EmptyNotebook notebook={emptyNotebook} />;
@@ -675,6 +690,15 @@ function DocumentPage() {
   const [containerWide, setContainerWide] = useState(false);
   const toast = useToast();
 
+  // One live roster for every attendance surface on the page: the strip's
+  // count, the here strip, and the side panel all mark through it.
+  const att = useAttendanceRows({
+    meetingId: attendance?.meetingId ?? "",
+    occurrenceStart: attendance?.occurrenceStart ?? "",
+    initial: attendance?.rows ?? [],
+  });
+  const [rosterOpen, setRosterOpen] = useState(false);
+
   async function dontSuggestRecording() {
     if (!attendance) return;
     const fd = new FormData();
@@ -710,6 +734,35 @@ function DocumentPage() {
     >
       {(rec) => {
         const recordingLive = rec ? rec.phase === "recording" || rec.phase === "starting" || rec.phase === "stopping" : false;
+
+        // One side panel at a time, in the document's rail: attendance or the
+        // recording. Opening one closes the other.
+        const openRoster = () => {
+          rec?.setOpen(false);
+          setRosterOpen(true);
+        };
+        const toggleRoster = () => (rosterOpen ? setRosterOpen(false) : openRoster());
+        const attendanceRail =
+          attendance && rosterOpen
+            ? {
+                node: (
+                  <AttendanceDrawer
+                    rows={att.rows}
+                    canMark={attendance.canMark}
+                    canScan={attendance.walletConfigured && attendance.canMark}
+                    meetingId={attendance.meetingId}
+                    pendingIds={att.pendingIds}
+                    checkInQrSvg={attendance.checkInQrSvg}
+                    onToggle={(id, next) => void att.toggle(id, next)}
+                    onMarkScanned={att.markScanned}
+                    onClose={() => setRosterOpen(false)}
+                  />
+                ),
+                open: true,
+                onClose: () => setRosterOpen(false),
+                label: "Attendance",
+              }
+            : null;
 
         function onChipClick(recordingId: string, at: number): boolean {
           if (!rec || rec.recordingId !== recordingId) return false;
@@ -751,14 +804,15 @@ function DocumentPage() {
             onContainerWideChange={setContainerWide}
             belowTabs={rec ? <EnhanceBar rec={rec} /> : undefined}
             rail={
-              rec
+              attendanceRail ??
+              (rec
                 ? {
                     node: <RecordingRail rec={rec} />,
                     open: rec.open && rec.phase !== "idle",
                     onClose: () => rec.setOpen(false),
                     live: recordingLive,
                   }
-                : undefined
+                : undefined)
             }
             topBarActions={
               <>
@@ -774,6 +828,9 @@ function DocumentPage() {
                   title={attendance.meetingTitle}
                   source={{ startIso: attendance.startIso, location: attendance.location, roomNames: attendance.roomNames }}
                   attendance={attendance}
+                  rows={att.rows}
+                  rosterOpen={rosterOpen}
+                  onToggleRoster={toggleRoster}
                   rec={rec}
                 />
               ) : undefined
@@ -819,6 +876,16 @@ function DocumentPage() {
                   checkInQrSvg={attendance.checkInQrSvg}
                 />
               )}
+              {attendance && att.rows.length > 0 && (
+                <HereStrip
+                  rows={att.rows}
+                  canMark={attendance.canMark}
+                  pendingIds={att.pendingIds}
+                  onToggle={(id, next) => void att.toggle(id, next)}
+                  onOpenRoster={openRoster}
+                />
+              )}
+              <CloseWhen when={Boolean(rec?.open && rosterOpen)} close={() => setRosterOpen(false)} />
               {notebook && (
                 <NoteLocationLine
                   notebook={notebook}

@@ -181,7 +181,7 @@ export function DocumentEditor({
   // (or pass open: false) when there's nothing to show. `live` suppresses
   // the Drawer on a narrow canvas — recording/stopping never render in a
   // blocking surface, since people type notes while they run.
-  rail?: { node: ReactNode; open: boolean; onClose: () => void; live?: boolean };
+  rail?: { node: ReactNode; open: boolean; onClose: () => void; live?: boolean; label?: string };
   // Sticks to the top of the paper card, above the cover and title.
   belowTabs?: ReactNode;
   // Reports the ≥ 1150px check back to the host — DocumentEditor is the only
@@ -1263,7 +1263,7 @@ export function DocumentEditor({
                   size="sm"
                   items={[
                     { label: "Comments", active: railTab === "comments", onClick: () => setRailTab("comments") },
-                    { label: "Recording", active: railTab === "recording", onClick: () => setRailTab("recording") },
+                    { label: rail?.label ?? "Recording", active: railTab === "recording", onClick: () => setRailTab("recording") },
                   ]}
                 />
               </div>
