@@ -195,6 +195,13 @@ describe("WebhooksSection", () => {
     expect((Array.from(dialog.querySelectorAll("button")).find((b) => b.textContent === "Add webhook") as HTMLButtonElement).disabled).toBe(true);
   });
 
+  it("anchors the add dialog to the top so a long event list stays scrollable", async () => {
+    await mount(hooksSection([]));
+    await click(buttonByText("Add webhook"));
+    const overlay = document.querySelector('[role="dialog"]')!.closest(".os-modal-overlay")!;
+    expect(overlay.className).toContain("items-start");
+  });
+
   it("needs an event before Add webhook is enabled", async () => {
     await mount(hooksSection([]));
     await click(buttonByText("Add webhook"));

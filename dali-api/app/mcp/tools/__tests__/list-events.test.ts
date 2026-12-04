@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({ listEvents: vi.fn() }));
 
+vi.mock("~/lib/db.server", () => ({ prisma: {} }));
 vi.mock("~/lib/events/list.server", async () => {
   class EventsInputError extends Error {
     status = 400 as const;

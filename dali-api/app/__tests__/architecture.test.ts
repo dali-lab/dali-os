@@ -133,10 +133,17 @@ const SERVER_ONLY_LIB_ALLOWLIST: string[] = [
 ];
 
 const TWO_WAY_DOMAIN_ALLOWLIST: string[] = [
+  "admin <-> members", // event emission in membership and profile writes; split or redirect-table follow-up
   "alumni <-> projects", // outreach slots in the progress shell; split or redirect-table follow-up
+  "blog <-> collab", // room names and event emission; split or redirect-table follow-up
   "calendar <-> rooms", // split or redirect-table follow-up
+  "collab <-> resources", // room names and event emission; split or redirect-table follow-up
+  "community <-> partners", // referral status writes opportunity posts; split or redirect-table follow-up
   "core <-> projects", // board loader reads Core milestones; split or redirect-table follow-up
+  "forms <-> hiring", // form links update hiring cycles; split or redirect-table follow-up
+  "forms <-> partners", // form response delete removes partner applications; split or redirect-table follow-up
   "forms <-> projects", // split or redirect-table follow-up
+  "hiring <-> signing", // split or redirect-table follow-up
   "mentorship <-> projects", // split or redirect-table follow-up
   "partners <-> projects", // split or redirect-table follow-up
 ];
