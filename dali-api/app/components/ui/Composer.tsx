@@ -6,9 +6,12 @@ import { TextArea } from "./TextArea";
 export const Composer = forwardRef<
   HTMLTextAreaElement,
   {
-    value: string;
-    onChange: (value: string) => void;
-    onSubmit: (value: string) => void;
+    name?: string;
+    value?: string;
+    defaultValue?: string;
+    onChange?: (value: string) => void;
+    /** Without it, Enter submits the enclosing form. */
+    onSubmit?: (value: string) => void;
     ariaLabel: string;
     placeholder?: string;
     disabled?: boolean;
@@ -22,12 +25,13 @@ export const Composer = forwardRef<
     textareaClassName?: string;
   }
 >(function Composer(
-  { value, onChange, onSubmit, ariaLabel, placeholder, disabled, submitting, maxRows = 8, maxLength, autoFocus, submitKey = "enter", trailing, className, textareaClassName },
+  { name, value, defaultValue, onChange, onSubmit, ariaLabel, placeholder, disabled, submitting, maxRows = 8, maxLength, autoFocus, submitKey = "enter", trailing, className, textareaClassName },
   ref,
 ) {
-  const submit = () => {
-    if (disabled || submitting || !value.trim()) return;
-    onSubmit(value);
+  const submit = (el: HTMLTextAreaElement) => {
+    if (disabled || submitting || !el.value.trim()) return;
+    if (onSubmit) onSubmit(el.value);
+    else el.form?.requestSubmit();
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -35,7 +39,7 @@ export const Composer = forwardRef<
     const send = submitKey === "mod-enter" ? e.metaKey || e.ctrlKey : !e.shiftKey;
     if (!send) return;
     e.preventDefault();
-    submit();
+    submit(e.currentTarget);
   };
 
   return (
@@ -52,8 +56,10 @@ export const Composer = forwardRef<
         autosize
         rows={1}
         maxRows={maxRows}
+        name={name}
         value={value}
-        onChange={(e) => onChange(e.target.value)}
+        defaultValue={defaultValue}
+        onChange={onChange ? (e) => onChange(e.target.value) : undefined}
         onKeyDown={onKeyDown}
         disabled={disabled}
         maxLength={maxLength}

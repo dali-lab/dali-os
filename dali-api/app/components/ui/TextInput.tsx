@@ -23,7 +23,7 @@ export const TextInput = forwardRef<HTMLInputElement, TextInputProps>(function T
       type={type}
       size={chars}
       aria-invalid={invalid || props["aria-invalid"] || undefined}
-      className={cn(fieldClass({ variant, size, invalid, mono, align, tone }), className)}
+      className={cn(fieldClass({ variant, size, mono, align, tone }), className)}
       {...props}
     />
   );

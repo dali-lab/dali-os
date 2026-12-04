@@ -326,7 +326,7 @@ html.dark,
   .border-dark-blue { border-color: #1E5779 !important; }
 }
 
-* {
+*:not(.os-input) {
   border-color: var(--color-border);
 }
 
@@ -1602,14 +1602,14 @@ html.os-shell > body::-webkit-scrollbar-track {
 /* The design's form furniture. Applied inside `.os-shell` to the field
    primitives the project modals already use, so a form picks the shape up
    without every input naming it. */
-.os-shell .os-form input[type="text"],
-.os-shell .os-form input[type="date"],
-.os-shell .os-form input[type="email"],
-.os-shell .os-form input[type="url"],
-.os-shell .os-form input[type="number"],
-.os-shell .os-form input[type="tel"],
+.os-shell .os-form input[type="text"]:not(.os-input),
+.os-shell .os-form input[type="date"]:not(.os-input),
+.os-shell .os-form input[type="email"]:not(.os-input),
+.os-shell .os-form input[type="url"]:not(.os-input),
+.os-shell .os-form input[type="number"]:not(.os-input),
+.os-shell .os-form input[type="tel"]:not(.os-input),
 .os-shell .os-form select,
-.os-shell .os-form textarea {
+.os-shell .os-form textarea:not(.os-input) {
   background: var(--color-os-well);
   border: 1px solid var(--color-os-container);
   border-radius: 8px;
@@ -1618,18 +1618,18 @@ html.os-shell > body::-webkit-scrollbar-track {
   color: var(--color-os-fg);
   transition: border-color 0.15s ease;
 }
-.os-shell .os-form input:focus,
+.os-shell .os-form input:not(.os-input):focus,
 .os-shell .os-form select:focus,
-.os-shell .os-form textarea:focus {
+.os-shell .os-form textarea:not(.os-input):focus {
   outline: none;
   border-color: var(--color-os-accent);
 }
-.os-shell .os-form input[aria-invalid="true"],
-.os-shell .os-form textarea[aria-invalid="true"] {
+.os-shell .os-form input:not(.os-input)[aria-invalid="true"],
+.os-shell .os-form textarea:not(.os-input)[aria-invalid="true"] {
   border-color: var(--color-destructive);
 }
-.os-shell .os-form input::placeholder,
-.os-shell .os-form textarea::placeholder {
+.os-shell .os-form input:not(.os-input)::placeholder,
+.os-shell .os-form textarea:not(.os-input)::placeholder {
   color: var(--color-os-muted);
 }
 /* The Select / DateField / DependsOn triggers are buttons, not native
@@ -1707,15 +1707,15 @@ html.os-shell > body::-webkit-scrollbar-track {
 /* The app's fields carry a coral focus ring; inside the os shell the focus
    signal is the accent border set above, so the ring stands down rather than
    drawing a second, differently-coloured outline around it. */
-.os-shell .os-form input:focus,
-.os-shell .os-form textarea:focus,
+.os-shell .os-form input:not(.os-input):focus,
+.os-shell .os-form textarea:not(.os-input):focus,
 .os-shell .os-form button[aria-haspopup]:focus,
 .os-shell .os-form button[aria-haspopup]:focus-visible {
   box-shadow: none;
   border-color: var(--color-os-accent);
 }
 
-.os-shell .os-form textarea {
+.os-shell .os-form textarea:not(.os-input) {
   min-height: 76px;
   resize: vertical;
 }
@@ -2465,4 +2465,142 @@ html.dark .guest-page {
   --color-brand-off:        #16283a;
   --color-border:           #2a3f4d;
   color-scheme: dark;
+}
+
+/* Text fields (ui/field-styles.ts). In @layer components so any utility a
+   caller passes (w-24, border-os-amber, rounded-full, leading-relaxed) wins. */
+@layer components {
+  .os-input {
+    width: 100%;
+    min-width: 0;
+    outline: none;
+  }
+  .os-input::placeholder {
+    color: var(--color-os-muted);
+  }
+  .os-input:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+  .os-input--mono {
+    font-family: var(--font-mono);
+  }
+  .os-input--right {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  textarea.os-input {
+    line-height: 1.25rem;
+  }
+  .os-input--resize-none { resize: none; }
+  .os-input--resize-y { resize: vertical; }
+  .os-input--resize-both { resize: both; }
+  textarea.os-input--area { min-height: 76px; }
+
+  .os-input--bare {
+    border-width: 0;
+    background-color: transparent;
+    padding: 0;
+    color: inherit;
+  }
+
+  .os-input--field,
+  .os-input--quiet {
+    border: 1px solid var(--color-os-container);
+    border-radius: var(--radius-lg);
+    background-color: var(--color-os-well);
+    color: var(--color-os-fg);
+    transition: color 0.15s, background-color 0.15s, border-color 0.15s;
+  }
+  .os-input--field:read-only,
+  .os-input--quiet:read-only {
+    color: var(--color-os-grey);
+  }
+  .os-input--field:focus,
+  .os-input--quiet:focus {
+    border-color: var(--color-os-accent);
+  }
+  .os-input--field[aria-invalid="true"],
+  .os-input--quiet[aria-invalid="true"] {
+    border-color: var(--color-destructive);
+  }
+
+  .os-input--quiet {
+    border-color: transparent;
+    background-color: transparent;
+  }
+  .os-input--quiet:hover:not(:disabled):not(:focus) {
+    border-color: var(--color-os-container);
+  }
+  .os-input--quiet:focus {
+    background-color: var(--color-os-well);
+  }
+  .os-input--quiet[aria-invalid="true"] {
+    border-color: var(--color-destructive);
+  }
+
+  .os-input--sm:not(.os-input--bare) {
+    padding: 0.375rem 0.625rem;
+    font-size: 13px;
+  }
+  .os-input--md:not(.os-input--bare) {
+    padding: 0.5rem 0.75rem;
+    font-size: 13px;
+  }
+  .os-input--lg:not(.os-input--bare) {
+    height: 2.75rem;
+    padding: 0 0.875rem;
+    font-size: 16px;
+  }
+  @media (min-width: 40rem) {
+    .os-input--lg:not(.os-input--bare) {
+      font-size: 15px;
+    }
+  }
+
+  .os-input--guest.os-input--field,
+  .os-input--guest.os-input--quiet {
+    font-family: var(--font-os);
+  }
+  .os-input--guest.os-input--field {
+    background-color: var(--color-guest-bg);
+  }
+  .os-input--guest.os-input--field:read-only {
+    background-color: var(--color-os-card);
+  }
+  .os-input--guest.os-input--field:focus,
+  .os-input--guest.os-input--quiet:focus {
+    border-color: var(--color-guest-pick);
+  }
+  .os-input--guest.os-input--field[aria-invalid="true"],
+  .os-input--guest.os-input--quiet[aria-invalid="true"] {
+    border-color: var(--color-destructive);
+  }
+  .os-input--guest.os-input--quiet:focus {
+    background-color: var(--color-guest-bg);
+  }
+
+  .os-input--auth.os-input--field {
+    padding: 0 0.75rem;
+    font-size: var(--text-sm, 14px);
+    color: var(--color-foreground);
+  }
+  input.os-input--auth.os-input--field {
+    height: 2.5rem;
+  }
+  .os-input--auth.os-input--field:hover:not(:disabled) {
+    border-color: var(--color-os-container-hi);
+  }
+  .os-input--auth.os-input--field:focus {
+    border-color: var(--color-os-accent);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-os-accent) 25%, transparent);
+  }
+  .os-input--auth.os-input--field[aria-invalid="true"] {
+    border-color: var(--color-destructive);
+  }
+  .os-input--auth.os-input--field:disabled {
+    background-color: color-mix(in srgb, var(--color-os-card) 60%, transparent);
+    color: var(--color-os-grey);
+    opacity: 1;
+  }
 }

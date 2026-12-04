@@ -68,4 +68,40 @@ describe("Composer", () => {
     expect(el.maxLength).toBe(10);
     expect(el.getAttribute("aria-label")).toBe("Message");
   });
+
+  it("takes a name and posts uncontrolled text through the form on Enter", () => {
+    const requestSubmit = vi.fn();
+    const original = HTMLFormElement.prototype.requestSubmit;
+    HTMLFormElement.prototype.requestSubmit = requestSubmit;
+    try {
+      const el = mount(
+        createElement("form", null, createElement(Composer, { name: "body", defaultValue: "hi there", ariaLabel: "Message" })),
+      ).querySelector("textarea")!;
+      expect(el.name).toBe("body");
+      expect(el.value).toBe("hi there");
+      expect(press(el, "Enter").defaultPrevented).toBe(true);
+      expect(requestSubmit).toHaveBeenCalledTimes(1);
+      press(el, "Enter", { shiftKey: true });
+      expect(requestSubmit).toHaveBeenCalledTimes(1);
+    } finally {
+      HTMLFormElement.prototype.requestSubmit = original;
+    }
+  });
+
+  it("does not request a submit when the uncontrolled text is empty, disabled or composing", () => {
+    const requestSubmit = vi.fn();
+    const original = HTMLFormElement.prototype.requestSubmit;
+    HTMLFormElement.prototype.requestSubmit = requestSubmit;
+    try {
+      const empty = mount(createElement("form", null, createElement(Composer, { name: "body", defaultValue: "  ", ariaLabel: "A" }))).querySelector("textarea")!;
+      press(empty, "Enter");
+      const disabled = mount(createElement("form", null, createElement(Composer, { name: "body", defaultValue: "x", disabled: true, ariaLabel: "B" }))).querySelector("textarea")!;
+      press(disabled, "Enter");
+      const ime = mount(createElement("form", null, createElement(Composer, { name: "body", defaultValue: "x", ariaLabel: "C" }))).querySelector("textarea")!;
+      press(ime, "Enter", { isComposing: true });
+      expect(requestSubmit).not.toHaveBeenCalled();
+    } finally {
+      HTMLFormElement.prototype.requestSubmit = original;
+    }
+  });
 });

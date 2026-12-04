@@ -49,20 +49,19 @@ describe("FormField control types", () => {
     expect(out).toContain('name="amount"');
   });
 
-  it("sets aria-invalid with the destructive border", () => {
+  it("sets aria-invalid", () => {
     const out = html({ invalid: true });
     expect(out).toContain('aria-invalid="true"');
-    expect(out).toContain("border-destructive");
   });
 
   it("puts className on the label and keeps multiline resize and mono", () => {
     const out = html({ className: "col-span-2", multiline: true, mono: true });
     expect(out).toMatch(/<label class="[^"]*col-span-2/);
-    expect(out).toContain("resize-y");
-    expect(out).toContain("font-mono");
+    expect(out).toContain("os-input--resize-y");
+    expect(out).toContain("os-input--mono");
   });
 
   it("uses the shared field surface", () => {
-    expect(html({})).toContain("bg-os-well");
+    expect(html({})).toContain("os-input--field");
   });
 });

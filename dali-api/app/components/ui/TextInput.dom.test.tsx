@@ -11,45 +11,54 @@ const input = (c: HTMLElement) => c.querySelector("input")!;
 const area = (c: HTMLElement) => c.querySelector("textarea")!;
 
 describe("TextInput", () => {
-  it("renders a text field with the field surface by default", () => {
+  it("renders a text field with the field variant at md by default", () => {
     const el = input(mount(createElement(TextInput)));
     expect(el.type).toBe("text");
-    expect(el.className).toContain("bg-os-well");
-    expect(el.className).toContain("border-os-container");
+    expect(el.className.split(" ")).toEqual(expect.arrayContaining(["os-input", "os-input--field", "os-input--md"]));
   });
 
-  it("bare drops the surface and border", () => {
+  it("emits class names only, so caller utilities are not fighting utility strings", () => {
+    const el = input(mount(createElement(TextInput, { className: "w-24 border-os-amber" })));
+    expect(el.className).toBe("os-input os-input--field os-input--md w-24 border-os-amber");
+    for (const token of ["w-full", "bg-os-well", "border-os-container", "rounded-lg", "text-inherit"]) {
+      expect(el.className.split(" ")).not.toContain(token);
+    }
+  });
+
+  it("bare drops the surface and the size", () => {
     const el = input(mount(createElement(TextInput, { variant: "bare" })));
-    expect(el.className).toContain("bg-transparent");
-    expect(el.className).not.toContain("bg-os-well");
-    expect(el.className).not.toContain("border-os-container");
+    expect(el.className).toBe("os-input os-input--bare");
   });
 
-  it("guest tone swaps the surface and focus colour", () => {
-    const el = input(mount(createElement(TextInput, { tone: "guest" })));
-    expect(el.className).toContain("bg-guest-bg");
-    expect(el.className).toContain("focus:border-guest-pick");
-    expect(el.className).not.toContain("bg-os-well");
-    expect(area(mount(createElement(TextArea, { tone: "guest" }))).className).toContain("bg-guest-bg");
+  it("quiet keeps the size and swaps the variant", () => {
+    const el = input(mount(createElement(TextInput, { variant: "quiet", size: "sm" })));
+    expect(el.className).toBe("os-input os-input--quiet os-input--sm");
+    expect(area(mount(createElement(TextArea, { variant: "quiet" }))).className).toContain("os-input--quiet");
+  });
+
+  it("guest and auth tones add their modifier", () => {
+    expect(input(mount(createElement(TextInput, { tone: "guest" }))).className).toContain("os-input--guest");
+    expect(area(mount(createElement(TextArea, { tone: "guest" }))).className).toContain("os-input--guest");
+    const auth = input(mount(createElement(TextInput, { tone: "auth" })));
+    expect(auth.className).toContain("os-input--auth");
+    expect(auth.className).not.toContain("os-input--md");
   });
 
   it("sizes the field", () => {
-    expect(input(mount(createElement(TextInput, { size: "sm" }))).className).toContain("py-1.5");
-    expect(input(mount(createElement(TextInput, { size: "lg" }))).className).toContain("h-11");
+    expect(input(mount(createElement(TextInput, { size: "sm" }))).className).toContain("os-input--sm");
+    expect(input(mount(createElement(TextInput, { size: "lg" }))).className).toContain("os-input--lg");
   });
 
-  it("marks invalid with aria-invalid and the destructive border", () => {
+  it("marks invalid with aria-invalid, which the stylesheet colours", () => {
     const el = input(mount(createElement(TextInput, { invalid: true })));
     expect(el.getAttribute("aria-invalid")).toBe("true");
-    expect(el.className).toContain("border-destructive");
     expect(input(mount(createElement(TextInput))).hasAttribute("aria-invalid")).toBe(false);
   });
 
   it("right-aligns with tabular numbers and applies mono", () => {
     const el = input(mount(createElement(TextInput, { align: "right", mono: true })));
-    expect(el.className).toContain("text-right");
-    expect(el.className).toContain("tabular-nums");
-    expect(el.className).toContain("font-mono");
+    expect(el.className).toContain("os-input--right");
+    expect(el.className).toContain("os-input--mono");
   });
 
   it("forwards the ref and native attributes, and appends className", () => {
@@ -96,25 +105,26 @@ describe("TextInput", () => {
 });
 
 describe("TextArea", () => {
-  it("has the field surface, 76px floor and vertical resize", () => {
+  it("has the field variant, the 76px floor and vertical resize", () => {
     const el = area(mount(createElement(TextArea)));
-    expect(el.className).toContain("bg-os-well");
-    expect(el.className).toContain("min-h-[76px]");
-    expect(el.className).toContain("resize-y");
+    expect(el.className).toContain("os-input--field");
+    expect(el.className).toContain("os-input--area");
+    expect(el.className).toContain("os-input--resize-y");
     expect(el.rows).toBe(3);
   });
 
   it("supports resize modes and rows", () => {
     const el = area(mount(createElement(TextArea, { resize: "none", rows: 5 })));
-    expect(el.className).toContain("resize-none");
+    expect(el.className).toContain("os-input--resize-none");
+    expect(area(mount(createElement(TextArea, { resize: "both" }))).className).toContain("os-input--resize-both");
     expect(el.rows).toBe(5);
   });
 
-  it("bare has no surface and does not resize", () => {
+  it("bare has no surface, no floor and does not resize", () => {
     const el = area(mount(createElement(TextArea, { variant: "bare" })));
-    expect(el.className).toContain("bg-transparent");
-    expect(el.className).toContain("resize-none");
-    expect(el.className).not.toContain("min-h-[76px]");
+    expect(el.className).toContain("os-input--bare");
+    expect(el.className).toContain("os-input--resize-none");
+    expect(el.className).not.toContain("os-input--area");
   });
 
   it("autosize grows with the content and caps at maxRows", () => {

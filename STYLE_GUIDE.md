@@ -341,14 +341,26 @@ icon-only `IconButton`s in the card's top right. Choices the user must make
   - `FormField`: a captioned field in a form (label, hint, `invalid`). Text,
     email, url, number, password, tel, or `multiline`.
   - `TextInput` / `TextArea`: the bare control when the caption is laid out
-    separately. `size` sm, md or lg; `invalid`, `mono`, `align="right"` (tabular
-    numbers). `variant="bare"` is borderless and transparent, inheriting type,
-    for a title, chip or table cell. `TextArea` adds `resize`, and `autosize`
-    with `maxRows` to grow with its content.
-  - `InlineEdit`: a bare field that saves on Enter or blur and restores on
-    Escape (page titles, rail names). Skips unchanged and empty values.
+    separately. `size` sm, md or lg (lg is 16px type below the `sm`
+    breakpoint, 15px above, so iOS does not zoom on focus; 44px tall);
+    `invalid`, `mono`, `align="right"` (tabular numbers). `variant`: `field`
+    (well fill, hairline), `quiet` (field geometry, no fill or border at rest;
+    hairline on hover, accent border and well fill on focus; for inline
+    editors that read as text until touched), `bare` (borderless, transparent,
+    inheriting type, for a title, chip or table cell). `tone`: `os`, `guest`
+    (booking pages), `auth` (sign-in forms). `TextArea` adds `resize`, and
+    `autosize` with `maxRows` to grow with its content.
+  - The look lives in `.os-input` classes in `@layer components` (`app.css`),
+    so caller classes override the base look (`w-24`, `border-os-amber`,
+    `rounded-full`, `leading-relaxed`). Prefer a variant or tone over an
+    override, and put `className` only on what is genuinely one-off.
+  - `InlineEdit`: a bare (or `variant="quiet"`) field that saves on Enter or
+    blur and restores on Escape (page titles, rail names). Skips unchanged and
+    empty values. Takes `id`.
   - `Composer`: an autosizing message box. Enter sends, Shift+Enter adds a
-    line, IME composition never sends. `trailing` holds the send button.
+    line, IME composition never sends. `trailing` holds the send button. With
+    `name` and `defaultValue` and no `onSubmit` it is uncontrolled and Enter
+    submits the enclosing form.
   - `NumberField`: a small box for whole or decimal numbers. Controlled with
     `onCommit`, or `name` + `defaultValue` inside a plain form.
   - `SearchInput`: `size` xs to lg; `variant="bare"` inside another surface

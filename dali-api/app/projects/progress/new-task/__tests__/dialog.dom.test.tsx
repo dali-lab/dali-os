@@ -120,8 +120,7 @@ describe("New task dialog", () => {
   it("keeps the title and description free of the global field background", async () => {
     await render({});
     await openDialog();
-    expect(title().className).toContain("bg-transparent");
-    expect(title().className).not.toContain("!bg-transparent");
+    expect(title().className).toContain("os-input--bare");
     expect(byLabel("Description")!.className).toContain("bg-transparent");
   });
 

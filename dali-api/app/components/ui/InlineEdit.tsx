@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { TextInput } from "./TextInput";
 
-/** A bare text field that saves on Enter or blur and puts the old value back on Escape. */
+/** A text field that looks like text (`bare`, or `quiet` to show a border on hover and focus) that saves on Enter or blur and puts the old value back on Escape. */
 export function InlineEdit({
+  id,
+  variant = "bare",
   value,
   onSave,
   onCancel,
@@ -16,6 +18,8 @@ export function InlineEdit({
   fit = false,
   disabled,
 }: {
+  id?: string;
+  variant?: "bare" | "quiet";
   value: string;
   onSave: (value: string) => void;
   onCancel?: () => void;
@@ -43,7 +47,8 @@ export function InlineEdit({
 
   return (
     <TextInput
-      variant="bare"
+      id={id}
+      variant={variant}
       aria-label={ariaLabel}
       value={draft}
       placeholder={placeholder}

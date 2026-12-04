@@ -89,4 +89,14 @@ describe("InlineEdit", () => {
     const { el } = setup({ fit: true, value: "A much longer title" });
     expect(el.size).toBe(19);
   });
+
+  it("passes id to the input", () => {
+    expect(setup({ id: "title-field" }).el.id).toBe("title-field");
+  });
+
+  it("is bare by default and quiet on request", () => {
+    expect(setup().el.className).toContain("os-input--bare");
+    unmount();
+    expect(setup({ variant: "quiet" }).el.className).toContain("os-input--quiet");
+  });
 });
