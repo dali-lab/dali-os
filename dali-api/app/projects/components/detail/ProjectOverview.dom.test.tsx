@@ -163,7 +163,7 @@ describe("ProjectOverview", () => {
     const { container } = mount();
     expect(text(container)).not.toContain("For Core");
     expect(text(container)).not.toContain("Payroll chart string");
-    expect(container.querySelector('a[href="/admin/insights/audit-log"]')).toBeNull();
+    expect(container.querySelector('a[href="/admin/insights/audit-log?targetId=p1"]')).toBeNull();
   });
 
   it("shows Core the current chart string, Manage and the activity log", () => {
@@ -177,7 +177,7 @@ describe("ProjectOverview", () => {
     expect(text(container)).toContain("Payroll chart string · 27W");
     expect(text(container)).toContain("20.330.161028.128512.3000");
     expect(text(container)).toContain("GL · 1 earlier term");
-    expect(container.querySelector('a[href="/admin/insights/audit-log"]')).not.toBeNull();
+    expect(container.querySelector('a[href="/admin/insights/audit-log?targetId=p1"]')).not.toBeNull();
     click(button(container, "Manage")!);
     expect(document.querySelector('[data-testid="chart-panel"]')).not.toBeNull();
   });

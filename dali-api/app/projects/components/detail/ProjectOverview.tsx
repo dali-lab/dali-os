@@ -248,10 +248,12 @@ function People({
 }
 
 function ForCore({
+  projectId,
   chartStrings,
   currentTerm,
   onManage,
 }: {
+  projectId: string;
   chartStrings: LoaderData["chartStrings"];
   currentTerm: LoaderData["currentTerm"];
   onManage: () => void;
@@ -273,7 +275,7 @@ function ForCore({
       <SectionHead
         title="For Core"
         action={
-          <Link to="/admin/insights/audit-log" className={ACTION}>
+          <Link to={`/admin/insights/audit-log?targetId=${encodeURIComponent(projectId)}`} className={ACTION}>
             Activity log
           </Link>
         }
@@ -465,7 +467,7 @@ export function ProjectOverview({
           onChangePi={setPiTermId}
         />
         {canEditFinance && (
-          <ForCore chartStrings={chartStrings} currentTerm={currentTerm} onManage={() => setChartOpen(true)} />
+          <ForCore projectId={project.id} chartStrings={chartStrings} currentTerm={currentTerm} onManage={() => setChartOpen(true)} />
         )}
         <div className="flex flex-col gap-4 border-t border-os-container pt-6">
           <button
