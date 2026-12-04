@@ -88,6 +88,13 @@ describe("DocsArticle", () => {
     expect(container.querySelector("td")?.textContent).toBe("DALI-Event");
   });
 
+  it("lets table columns size to their content instead of breaking letters apart", () => {
+    article("| Name | Type |\n| --- | --- |\n| `applicationForm` | object |\n");
+    expect(container.querySelector("table")?.className).toContain("[word-break:normal]");
+    expect(container.querySelector("th")?.className).toContain("whitespace-nowrap");
+    expect(container.querySelector("td")?.className).toContain("[&_code]:whitespace-nowrap");
+  });
+
   it("sends docs links under /docs and opens other links in a new tab", () => {
     article("[Keys](/building/api-keys#scopes), [Task](/projects/1) and [Site](https://example.com).");
     const links = Array.from(container.querySelectorAll("a")).filter((a) => !a.closest("h1,h2,h3"));
