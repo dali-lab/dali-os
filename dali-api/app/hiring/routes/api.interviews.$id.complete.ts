@@ -5,7 +5,7 @@ import { requireMemberSession } from "~/lib/auth";
 import { parseJson } from "~/lib/validate";
 import { requireApiSignedOrForbidden } from "~/hiring/lib/confidentiality";
 import { isCore } from "~/lib/roles";
-import { logAuditEvent } from "~/lib/audit";
+import { completeInterview, reopenInterview } from "~/hiring/lib/interviews.server";
 import { VALID_RECOMMENDATIONS } from "~/hiring/lib/review";
 
 const CompleteSchema = z.object({
@@ -55,20 +55,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     if (interview.status !== "Completed") {
       return Response.json({ error: "Interview is not completed" }, { status: 409 });
     }
-    const updated = await prisma.interview.update({
-      where: { id: params.id },
-      data: { status: "Scheduled" },
-    });
-    await logAuditEvent({
-      action: "interview.reopen",
-      userId: auth.user.sub,
-      targetId: interview.id,
-      metadata: {
-        cycleId: interview.applicationCycleId,
-        domainApplicationId: interview.domainApplicationId,
-      },
-      request,
-    });
+    const updated = await reopenInterview({ interview, actorId: auth.user.sub, request });
     return Response.json(updated);
   }
 
@@ -82,30 +69,13 @@ export async function action({ request, params }: Route.ActionArgs) {
   // interview is idempotent, not an error — the co-interviewer may submit the
   // same (live-synced) value, or update it to the agreed value. We only record
   // an audit event on the first transition into Completed.
-  const wasCompleted = interview.status === "Completed";
-
-  const updated = await prisma.interview.update({
-    where: { id: params.id },
-    data: {
-      status: "Completed",
-      recommendation,
-      recommendationNotes: recommendationNotes ?? null,
-    },
+  const updated = await completeInterview({
+    interview,
+    recommendation,
+    recommendationNotes: recommendationNotes ?? null,
+    actorId: auth.user.sub,
+    request,
   });
-
-  if (!wasCompleted) {
-    await logAuditEvent({
-      action: "interview.complete",
-      userId: auth.user.sub,
-      targetId: interview.id,
-      metadata: {
-        cycleId: interview.applicationCycleId,
-        domainApplicationId: interview.domainApplicationId,
-        recommendation,
-      },
-      request,
-    });
-  }
 
   return Response.json(updated);
 }

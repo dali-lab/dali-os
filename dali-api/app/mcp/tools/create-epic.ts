@@ -1,6 +1,7 @@
 // MCP `create_epic` — Core or project member. Mirrors api.projects.$id.epics.
 
 import { prisma } from "~/lib/db.server";
+import { createEpic } from "~/projects/lib/epics.server";
 import { canEditProject } from "./access";
 import { STATUS_OVERRIDE_PROPERTY, parseStatusOverride } from "./_status-override";
 
@@ -60,26 +61,18 @@ export async function runCreateEpic(callerId: string, input: Input) {
   });
   if (!project) throw new CreateEpicError("Project not found", 404);
 
-  const last = await prisma.epic.findFirst({
-    where: { projectId: input.projectId },
-    orderBy: { position: "desc" },
-    select: { position: true },
-  });
-  const position = last ? last.position + 1 : 0;
-
   const statusOverride = parseStatusOverride(input.statusOverride);
   const description = input.description?.trim() ?? "";
-  const epic = await prisma.epic.create({
-    data: {
-      projectId: input.projectId,
+  const epic = await createEpic({
+    projectId: input.projectId,
+    fields: {
       title,
       description: description === "" ? null : description,
-      ...(statusOverride ? { statusOverride } : {}),
-      position,
+      statusOverride,
       startsAt,
       endsAt,
     },
-    select: { id: true },
+    actorId: callerId,
   });
 
   return { id: epic.id };

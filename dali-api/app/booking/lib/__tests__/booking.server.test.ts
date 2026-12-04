@@ -21,6 +21,10 @@ const p = vi.hoisted(() => {
   return db;
 });
 vi.mock("~/lib/db.server", () => ({ prisma: p, Prisma: {} }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/calendar/lib/google-calendar.server", () => ({ fetchBusyEvents: vi.fn() }));
 vi.mock("~/lib/s3.server", () => ({
   isS3Configured: () => true,
@@ -48,6 +52,7 @@ import {
 } from "~/calendar/lib/scheduled-meeting.server";
 import { notifyHost, sendBookingCode, sendGuestEmail } from "~/booking/lib/booking-email.server";
 import { loadSlots } from "~/booking/lib/slots.server";
+import { emit } from "~/lib/events/emit.server";
 import { codeMatches, hashCode, hashManageToken } from "~/booking/lib/booking-crypto.server";
 import {
   cancelBookingByGuest,
@@ -432,6 +437,20 @@ describe("verifyAndConfirm", () => {
     expect(p.booking.update).toHaveBeenCalledWith({ where: { id: "b1" }, data: { scheduledMeetingId: "m1" } });
     expect(sendGuestEmail).toHaveBeenCalledWith(expect.objectContaining({ kind: "guest.confirmed", manageToken: token }));
     expect(notifyHost).toHaveBeenCalledWith(expect.objectContaining({ kind: "created", hostUserId: "host1", note: "About the kiosk" }));
+    expect(emit).toHaveBeenCalledExactlyOnceWith(p, {
+      type: "booking.confirmed",
+      entityId: "b1",
+      actor: { kind: "system" },
+      data: { linkId: "l1" },
+    });
+    expect(JSON.stringify(vi.mocked(emit).mock.calls)).not.toContain("grace@example.edu");
+  });
+
+  it("emits no confirmation when the claim loses to an expired hold", async () => {
+    p.booking.findUnique.mockResolvedValue(bookingRow());
+    p.booking.updateMany.mockResolvedValue({ count: 0 });
+    expect(await verifyAndConfirm({ bookingId: "b1", code: "123456", now: NOW })).toMatchObject({ ok: false });
+    expect(emit).not.toHaveBeenCalledWith(p, expect.objectContaining({ type: "booking.confirmed" }));
   });
 
   it("mails a Meet booking as Google Meet with the link for the join button", async () => {
@@ -478,6 +497,12 @@ describe("verifyAndConfirm", () => {
     expect(p.booking.update).toHaveBeenCalledWith({
       where: { id: "b1" },
       data: expect.objectContaining({ status: "Cancelled", manageTokenHash: null }),
+    });
+    expect(emit).toHaveBeenLastCalledWith(p, {
+      type: "booking.cancelled",
+      entityId: "b1",
+      actor: { kind: "system" },
+      data: { linkId: "l1", by: "System" },
     });
     expect(sendGuestEmail).not.toHaveBeenCalled();
   });
@@ -605,6 +630,12 @@ describe("manage by token", () => {
         expect.objectContaining({ kind: "guest.rescheduled", manageToken: "t", previousStart: START, revision }),
       );
       expect(notifyHost).toHaveBeenCalledWith(expect.objectContaining({ kind: "rescheduled", previousStart: START, revision }));
+      expect(emit).toHaveBeenCalledExactlyOnceWith(p, {
+        type: "booking.rescheduled",
+        entityId: "b1",
+        actor: { kind: "system" },
+        data: { linkId: "l1", previousStart: START.toISOString(), start: OTHER_START.toISOString() },
+      });
     });
 
     it("asks for open slots without counting its own booking", async () => {
@@ -682,6 +713,12 @@ describe("manage by token", () => {
       expect(cancelScheduledMeeting).toHaveBeenCalledWith("m1", "host1", { sendUpdates: "all" });
       expect(sendGuestEmail).toHaveBeenCalledWith(expect.objectContaining({ kind: "guest.cancelled" }));
       expect(notifyHost).toHaveBeenCalledWith(expect.objectContaining({ kind: "cancelled", note: "Cannot make it" }));
+      expect(emit).toHaveBeenCalledExactlyOnceWith(p, {
+        type: "booking.cancelled",
+        entityId: "b1",
+        actor: { kind: "system" },
+        data: { linkId: "l1", by: "Guest" },
+      });
     });
 
     it("refuses unknown, already cancelled and past bookings", async () => {
@@ -703,6 +740,7 @@ describe("manage by token", () => {
       expect(await cancelBookingByGuest({ token: "t", now: NOW })).toEqual({ ok: false, error: "already_cancelled" });
       expect(cancelScheduledMeeting).not.toHaveBeenCalled();
       expect(sendGuestEmail).not.toHaveBeenCalled();
+      expect(emit).not.toHaveBeenCalled();
     });
 
     it("keeps an office hours meeting when other guests remain", async () => {
@@ -763,6 +801,12 @@ describe("cancel by host", () => {
       expect.objectContaining({ kind: "guest.cancelled-by-host", hostNote: "Something came up" }),
     );
     expect(notifyHost).not.toHaveBeenCalled();
+    expect(emit).toHaveBeenCalledExactlyOnceWith(p, {
+      type: "booking.cancelled",
+      entityId: "b1",
+      actor: { kind: "member", userId: "host1" },
+      data: { linkId: "l1", by: "Host" },
+    });
   });
 });
 
@@ -785,6 +829,18 @@ describe("deleteLink", () => {
       where: { id: "l1" },
       data: { deletedAt: NOW, slug: "general~l1", previousSlugs: [] },
     });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(p, {
+      type: "booking_link.deleted",
+      entityId: "l1",
+      actor: { kind: "member", userId: "host1" },
+      data: { cancelledBookings: 0 },
+    });
+  });
+
+  it("emits nothing when the link is not the host's", async () => {
+    p.bookingLink.findUnique.mockResolvedValue(stored({ ownerId: "other" }));
+    await deleteLink({ ownerId: "host1", linkId: "l1", upcoming: "keep", now: NOW });
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("cancels each upcoming booking with the host's note when asked", async () => {
@@ -795,6 +851,8 @@ describe("deleteLink", () => {
     );
     const result = await deleteLink({ ownerId: "host1", linkId: "l1", upcoming: "cancel", note: "Closing this link", now: NOW });
     expect(result).toEqual({ ok: true, cancelled: 2 });
+    expect(emit).toHaveBeenCalledWith(p, expect.objectContaining({ type: "booking_link.deleted", data: { cancelledBookings: 2 } }));
+    expect(vi.mocked(emit).mock.calls.filter(([, e]) => e.type === "booking.cancelled")).toHaveLength(2);
     expect(p.booking.findMany).toHaveBeenCalledWith({
       where: { linkId: "l1", status: "Confirmed", startTime: { gt: NOW } },
       select: { id: true },

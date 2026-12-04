@@ -5,6 +5,7 @@ import { requireAuth, forbidden } from "~/lib/auth";
 import { isCore } from "~/lib/roles";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { parseJson } from "~/lib/validate";
+import { setDocTag } from "~/drive/lib/doc-tags.server";
 
 const ApplySchema = z.object({
   targetType: z.enum(["doc", "file"]),
@@ -45,15 +46,7 @@ export async function action({ request }: Route.ActionArgs) {
     ) {
       return withCors(request, Response.json({ error: "Document not found" }, { status: 404 }));
     }
-    if (op === "add") {
-      await prisma.pageTag.upsert({
-        where: { pageId_tagId: { pageId: targetId, tagId } },
-        create: { pageId: targetId, tagId },
-        update: {},
-      });
-    } else {
-      await prisma.pageTag.deleteMany({ where: { pageId: targetId, tagId } });
-    }
+    await setDocTag({ targetType, targetId, tagId, op, actorId: auth.user.sub, request });
     return withCors(request, Response.json({ ok: true }));
   }
 
@@ -65,14 +58,6 @@ export async function action({ request }: Route.ActionArgs) {
   if (!file || file.archivedAt !== null) {
     return withCors(request, Response.json({ error: "File not found" }, { status: 404 }));
   }
-  if (op === "add") {
-    await prisma.projectFileTag.upsert({
-      where: { fileId_tagId: { fileId: targetId, tagId } },
-      create: { fileId: targetId, tagId },
-      update: {},
-    });
-  } else {
-    await prisma.projectFileTag.deleteMany({ where: { fileId: targetId, tagId } });
-  }
+  await setDocTag({ targetType, targetId, tagId, op, actorId: auth.user.sub, request });
   return withCors(request, Response.json({ ok: true }));
 }

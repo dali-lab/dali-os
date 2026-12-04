@@ -1,4 +1,5 @@
 import { prisma } from "~/lib/db.server";
+import { emit, memberActor, withEvents } from "~/lib/events/emit.server";
 import { cachedForRequest } from "~/lib/request-cache";
 import { cachedForTtl, clearTtlCache } from "~/lib/ttl-cache";
 import type { UserRoles } from "~/lib/roles";
@@ -249,6 +250,7 @@ export async function updateFlag(
     note: string | null;
     variant?: string | null;
   },
+  by: { userId: string; request?: Request },
 ): Promise<void> {
   if (!isFeatureFlagKey(key)) throw new Error(`Unknown feature flag: ${key}`);
   const def = DEFS.find((f) => f.key === key)!;
@@ -267,10 +269,25 @@ export async function updateFlag(
     note: patch.note,
     variant: def.variants ? (patch.variant ?? def.defaultVariant ?? null) : null,
   };
-  await prisma.featureFlag.upsert({
-    where: { key },
-    create: { key, ...data },
-    update: data,
+  await withEvents(async (tx) => {
+    await tx.featureFlag.upsert({
+      where: { key },
+      create: { key, ...data },
+      update: data,
+    });
+    await emit(tx, {
+      type: "feature_flag.updated",
+      entityId: key,
+      actor: memberActor(by.userId),
+      data: {
+        enabled: data.enabled,
+        everyone: data.everyone,
+        roles,
+        userCount: data.userIds.length,
+        variant: data.variant,
+      },
+      request: by.request,
+    });
   });
   clearTtlCache("featureFlag:");
 }

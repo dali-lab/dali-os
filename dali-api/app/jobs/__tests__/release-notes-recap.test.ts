@@ -10,11 +10,12 @@ vi.mock("~/lib/outbound.server", () => ({
 vi.mock("~/lib/app-env", () => ({ getFrontendUrl: () => "https://os.example" }));
 vi.mock("~/lib/release-notes.server", () => ({
   releaseNotesSlackChannel: vi.fn(() => "C999"),
+  dismissReleaseNotes: vi.fn(),
 }));
 
 import { prisma } from "~/lib/db.server";
 import { enqueueOutbound } from "~/lib/outbound.server";
-import { releaseNotesSlackChannel } from "~/lib/release-notes.server";
+import { dismissReleaseNotes, releaseNotesSlackChannel } from "~/lib/release-notes.server";
 import { runReleaseNotesRecap } from "../release-notes-recap.server";
 
 const p = prisma as unknown as Record<string, Record<string, ReturnType<typeof vi.fn>>>;
@@ -84,10 +85,7 @@ describe("runReleaseNotesRecap", () => {
     expect(JSON.stringify(args.slackBlocks)).toContain("Dold");
     expect(JSON.stringify(args.slackBlocks)).not.toContain("Dedge");
 
-    expect(p.releaseNote.updateMany).toHaveBeenCalledWith({
-      where: { id: { in: ["old"] }, status: "Draft" },
-      data: { status: "Dismissed" },
-    });
+    expect(dismissReleaseNotes).toHaveBeenCalledWith(["old"], { kind: "system" });
     expect(p.releaseNote.updateMany).toHaveBeenCalledWith({
       where: { id: { in: ["a", "b"] }, recapWeek: null },
       data: { recapWeek: "2026-W43" },
@@ -125,7 +123,8 @@ describe("runReleaseNotesRecap", () => {
     seed([draft("old", 8)], [published("a")]);
     await runReleaseNotesRecap({ now: due, lastSuccessAt: null, settings });
     expect(enqueueOutbound).not.toHaveBeenCalled();
-    expect(p.releaseNote.updateMany).toHaveBeenCalledTimes(2);
+    expect(dismissReleaseNotes).toHaveBeenCalledWith(["old"], { kind: "system" });
+    expect(p.releaseNote.updateMany).toHaveBeenCalledTimes(1);
   });
 
   it("is a no-op with nothing to recap", async () => {

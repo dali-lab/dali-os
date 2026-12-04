@@ -1,8 +1,13 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 
 import { prisma } from "~/lib/db.server";
+import { emit } from "~/lib/events/emit.server";
 import { runFormsAction } from "~/forms/lib/forms-data";
 
 const mockPrisma = prisma as unknown as {
@@ -41,6 +46,8 @@ beforeEach(() => {
   mockPrisma.$transaction.mockImplementation(async (fn: (tx: unknown) => unknown) =>
     fn(prisma),
   );
+  mockPrisma.formVersion.update.mockResolvedValue({ versionNumber: 4 });
+  mockPrisma.formVersion.delete.mockResolvedValue({ versionNumber: 4 });
 });
 
 describe("runFormsAction update-version", () => {
@@ -57,6 +64,14 @@ describe("runFormsAction update-version", () => {
     expect(mockPrisma.formVersion.update).toHaveBeenCalledWith({
       where: { id: "ver-1" },
       data: { questions: expect.any(Array), intro: null },
+      select: { versionNumber: true },
+    });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "form.version_updated",
+      entityId: "form-1",
+      actor: { kind: "member", userId: "user-1" },
+      data: { versionId: "ver-1", versionNumber: 4 },
+      request: undefined,
     });
   });
 
@@ -70,6 +85,7 @@ describe("runFormsAction update-version", () => {
 
     expect(res).toEqual({ error: "Version not found", status: 404 });
     expect(mockPrisma.formVersion.update).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("still enforces version validation (no label)", async () => {
@@ -117,7 +133,17 @@ describe("runFormsAction delete-version", () => {
     );
 
     expect(res).toEqual({ ok: true });
-    expect(mockPrisma.formVersion.delete).toHaveBeenCalledWith({ where: { id: "ver-1" } });
+    expect(mockPrisma.formVersion.delete).toHaveBeenCalledWith({
+      where: { id: "ver-1" },
+      select: { versionNumber: true },
+    });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "form.version_deleted",
+      entityId: "form-1",
+      actor: { kind: "member", userId: "user-1" },
+      data: { versionId: "ver-1", versionNumber: 4 },
+      request: undefined,
+    });
   });
 
   it("409s when the version already has a response", async () => {

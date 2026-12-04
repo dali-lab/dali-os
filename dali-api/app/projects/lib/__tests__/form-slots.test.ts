@@ -4,6 +4,15 @@ import { describe, it, expect, vi } from "vitest";
 // client, which isn't built during the unit-test CI job. pickStaffingBinding
 // never touches prisma, so the mock is inert.
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
+vi.mock("~/projects/lib/term-form-events.server", () => ({
+  emitTermFormPublished: vi.fn(),
+  emitTermFormClosed: vi.fn(),
+  emitTermFormBindingChanged: vi.fn(),
+}));
 import {
   pickStaffingBinding,
   boundSlotCycleIds,
@@ -15,11 +24,19 @@ import {
   applySlotColumnOp,
 } from "~/projects/lib/form-slots";
 import { prisma } from "~/lib/db.server";
+import { emit } from "~/lib/events/emit.server";
+import {
+  emitTermFormBindingChanged,
+  emitTermFormClosed,
+  emitTermFormPublished,
+} from "~/projects/lib/term-form-events.server";
 
 const mockPrisma = prisma as unknown as Record<
   string,
   Record<string, ReturnType<typeof vi.fn>>
 > & { $transaction: ReturnType<typeof vi.fn> };
+
+const armTx = () => mockPrisma.$transaction.mockImplementation(async (fn: unknown) => (fn as (t: unknown) => unknown)(mockPrisma));
 
 // Shape mirrors the subset of StaffingCycleFormBinding that submitMemberForm
 // selects on. Dates are explicit so the tie-break order is unambiguous.
@@ -131,6 +148,7 @@ describe("setSlotBinding moving between cycles", () => {
 
   it("refuses the move without an acknowledgement, naming the cycle", async () => {
     vi.resetAllMocks();
+    armTx();
     mockPrisma.form.findUnique.mockResolvedValue({ id: "form-1", versions: [{ id: "v-2" }] });
     mockPrisma.staffingCycleFormBinding.findFirst.mockResolvedValue(
       heldByOtherCycle(),
@@ -149,13 +167,14 @@ describe("setSlotBinding moving between cycles", () => {
 
   it("moves the binding on acknowledgement, carrying mapping and app lock", async () => {
     vi.resetAllMocks();
+    armTx();
     armTransaction();
     mockPrisma.form.findUnique.mockResolvedValue({ id: "form-1", versions: [{ id: "v-2" }] });
     mockPrisma.staffingCycleFormBinding.findFirst.mockResolvedValue(
       heldByOtherCycle(),
     );
     mockPrisma.staffingCycleFormBinding.delete.mockResolvedValue({});
-    mockPrisma.staffingCycleFormBinding.upsert.mockResolvedValue({});
+    mockPrisma.staffingCycleFormBinding.upsert.mockResolvedValue({ id: "b-new" });
 
     const result = await setSlotBinding(
       "cyc-27s",
@@ -166,6 +185,10 @@ describe("setSlotBinding moving between cycles", () => {
     );
 
     expect(result).toEqual({ ok: true, movedFrom: "27W Staffing" });
+    expect(vi.mocked(emitTermFormBindingChanged).mock.calls.map(([, a]) => [a.binding.id, a.change])).toEqual([
+      ["b-27w", "cleared"],
+      ["b-new", "bound"],
+    ]);
     expect(mockPrisma.staffingCycleFormBinding.delete).toHaveBeenCalledWith({
       where: { id: "b-27w" },
     });
@@ -186,6 +209,7 @@ describe("setSlotBinding moving between cycles", () => {
     // one form on 26F Project Bids and 27W Intent to Work is the same
     // ambiguity as one form on two cycles of a single slot.
     vi.resetAllMocks();
+    armTx();
     mockPrisma.form.findUnique.mockResolvedValue({ id: "form-1", versions: [{ id: "v-2" }] });
     mockPrisma.staffingCycleFormBinding.findFirst.mockResolvedValue(
       heldByOtherCycle({ slot: "project-bids", staffingCycle: { name: "26F Staffing" } }),
@@ -214,6 +238,7 @@ describe("setSlotBinding moving between cycles", () => {
 
   it("pins the bound version on create and update", async () => {
     vi.resetAllMocks();
+    armTx();
     armTransaction();
     mockPrisma.form.findUnique.mockResolvedValue({ id: "form-1", versions: [{ id: "v-2" }] });
     mockPrisma.staffingCycleFormBinding.findFirst.mockResolvedValue(null);
@@ -233,6 +258,7 @@ describe("setSlotBinding moving between cycles", () => {
     // A project-bids mapping names project/domain roles that intent-to-work
     // doesn't have, so it would fail validateMapping on arrival.
     vi.resetAllMocks();
+    armTx();
     armTransaction();
     mockPrisma.form.findUnique.mockResolvedValue({ id: "form-1", versions: [{ id: "v-2" }] });
     mockPrisma.staffingCycleFormBinding.findFirst.mockResolvedValue(
@@ -254,6 +280,7 @@ describe("setSlotBinding moving between cycles", () => {
 
   it("needs no acknowledgement when no other cycle holds the form", async () => {
     vi.resetAllMocks();
+    armTx();
     armTransaction();
     mockPrisma.form.findUnique.mockResolvedValue({ id: "form-1", versions: [{ id: "v-2" }] });
     mockPrisma.staffingCycleFormBinding.findFirst.mockResolvedValue(null);
@@ -269,6 +296,7 @@ describe("setSlotBinding moving between cycles", () => {
 describe("listSelectableForms", () => {
   it("flags the forms another cycle holds for the slot", async () => {
     vi.resetAllMocks();
+    armTx();
     mockPrisma.form.findMany.mockResolvedValue([
       { id: "form-1", name: "Intent to Work", published: true, versions: [{ id: "v-1" }] },
       { id: "form-2", name: "Level Up", published: true, versions: [{ id: "v-9" }] },
@@ -314,6 +342,7 @@ describe("listSelectableForms", () => {
     // 26F holds v1 of the form, but the form's latest is v2 — binding it here
     // pins v2, which doesn't disturb 26F, so the picker shows it as free.
     vi.resetAllMocks();
+    armTx();
     mockPrisma.form.findMany.mockResolvedValue([
       { id: "form-1", name: "Intent to Work", published: true, versions: [{ id: "v-2" }] },
     ]);
@@ -333,6 +362,7 @@ describe("listSelectableForms", () => {
 
   it("skips the binding query when no slot is given", async () => {
     vi.resetAllMocks();
+    armTx();
     mockPrisma.form.findMany.mockResolvedValue([]);
     expect(await listSelectableForms()).toEqual([]);
     expect(
@@ -344,6 +374,7 @@ describe("listSelectableForms", () => {
 describe("boundSlotCycleIds", () => {
   it("returns every cycle bound for that slot on the current version", async () => {
     vi.resetAllMocks();
+    armTx();
     mockPrisma.formVersion.findFirst.mockResolvedValue({ id: "v-2" });
     mockPrisma.staffingCycleFormBinding.findMany.mockResolvedValue([
       { staffingCycleId: "cyc-26F", formVersionId: null },
@@ -361,6 +392,7 @@ describe("boundSlotCycleIds", () => {
     // A member who filled the 26F round (v1) still owes the 27W round (v2),
     // so the one-and-done gate must not count the 26F cycle.
     vi.resetAllMocks();
+    armTx();
     mockPrisma.formVersion.findFirst.mockResolvedValue({ id: "v-2" });
     mockPrisma.staffingCycleFormBinding.findMany.mockResolvedValue([
       { staffingCycleId: "cyc-26F", formVersionId: "v-1" },
@@ -373,6 +405,7 @@ describe("boundSlotCycleIds", () => {
 
   it("is empty when the form is bound to nothing", async () => {
     vi.resetAllMocks();
+    armTx();
     mockPrisma.formVersion.findFirst.mockResolvedValue(null);
     mockPrisma.staffingCycleFormBinding.findMany.mockResolvedValue([]);
     expect(await boundSlotCycleIds("form-1", "project-bids")).toEqual([]);
@@ -394,6 +427,7 @@ describe("isGateAudience", () => {
 describe("setSlotGate", () => {
   it("errors when no form is bound to the slot yet", async () => {
     vi.resetAllMocks();
+    armTx();
     mockPrisma.staffingCycleFormBinding.findUnique.mockResolvedValue(null);
     const result = await setSlotGate("cyc-1", "intent-to-work", "Members", null, "u-1");
     expect(result.ok).toBe(false);
@@ -402,6 +436,7 @@ describe("setSlotGate", () => {
 
   it("clears gateAudienceGroupId for a non-Group audience", async () => {
     vi.resetAllMocks();
+    armTx();
     mockPrisma.staffingCycleFormBinding.findUnique.mockResolvedValue({ id: "b-1" });
     mockPrisma.staffingCycleFormBinding.update.mockResolvedValue({});
     const result = await setSlotGate("cyc-1", "project-bids", "Members", "grp-1", "u-1");
@@ -414,10 +449,25 @@ describe("setSlotGate", () => {
         }),
       }),
     );
+    expect(emitTermFormBindingChanged).toHaveBeenCalledExactlyOnceWith(mockPrisma, {
+      binding: { id: "b-1", slot: "project-bids", cycleId: "cyc-1" },
+      change: "gate",
+      actor: { kind: "member", userId: "u-1" },
+    });
+  });
+
+  it("emits nothing when the gate write throws", async () => {
+    vi.resetAllMocks();
+    armTx();
+    mockPrisma.staffingCycleFormBinding.findUnique.mockResolvedValue({ id: "b-1" });
+    mockPrisma.staffingCycleFormBinding.update.mockRejectedValue(new Error("boom"));
+    await expect(setSlotGate("cyc-1", "project-bids", "Members", null, "u-1")).rejects.toThrow("boom");
+    expect(emitTermFormBindingChanged).not.toHaveBeenCalled();
   });
 
   it("keeps the group id for a Group audience, and null audience turns the lock off", async () => {
     vi.resetAllMocks();
+    armTx();
     mockPrisma.staffingCycleFormBinding.findUnique.mockResolvedValue({ id: "b-1" });
     mockPrisma.staffingCycleFormBinding.update.mockResolvedValue({});
 
@@ -446,11 +496,18 @@ describe("setSlotGate", () => {
 describe("setSlotBinding", () => {
   it("unbinds the slot when the form id is empty, via clearSlotBinding", async () => {
     vi.resetAllMocks();
+    armTx();
+    mockPrisma.staffingCycleFormBinding.findMany.mockResolvedValue([{ id: "b-1" }]);
     mockPrisma.staffingCycleFormBinding.deleteMany.mockResolvedValue({ count: 1 });
     const result = await setSlotBinding("cyc-1", "intent-to-work", "", "u-1");
     expect(result.ok).toBe(true);
     expect(mockPrisma.staffingCycleFormBinding.deleteMany).toHaveBeenCalledWith({
       where: { staffingCycleId: "cyc-1", slot: "intent-to-work" },
+    });
+    expect(emitTermFormBindingChanged).toHaveBeenCalledExactlyOnceWith(mockPrisma, {
+      binding: { id: "b-1", slot: "intent-to-work", cycleId: "cyc-1" },
+      change: "cleared",
+      actor: { kind: "member", userId: "u-1" },
     });
     // No form lookup, and nothing written back to the slot.
     expect(mockPrisma.form.findUnique).not.toHaveBeenCalled();
@@ -459,6 +516,7 @@ describe("setSlotBinding", () => {
 
   it("still rejects a form id that doesn't resolve", async () => {
     vi.resetAllMocks();
+    armTx();
     mockPrisma.form.findUnique.mockResolvedValue(null);
     const result = await setSlotBinding("cyc-1", "intent-to-work", "form-gone", "u-1");
     expect(result.ok).toBe(false);
@@ -468,6 +526,7 @@ describe("setSlotBinding", () => {
 
   it("binds the slot to a real form", async () => {
     vi.resetAllMocks();
+    armTx();
     // The bind runs in a transaction (it may also release another cycle).
     mockPrisma.$transaction.mockImplementation(async (fn: unknown) =>
       (fn as (tx: unknown) => Promise<unknown>)(mockPrisma),
@@ -487,12 +546,18 @@ describe("setSlotBinding", () => {
   });
 });
 
+function wireTx() {
+  mockPrisma.$transaction.mockImplementation((fn: (tx: unknown) => unknown) => fn(prisma));
+  vi.mocked(emit).mockResolvedValue(undefined);
+}
+
 describe("setSlotPublished", () => {
   it("refuses when no form is connected to the slot", async () => {
     vi.resetAllMocks();
+    wireTx();
     mockPrisma.staffingCycleFormBinding.findUnique.mockResolvedValue(null);
 
-    const result = await setSlotPublished("cyc-1", "intent-to-work", true);
+    const result = await setSlotPublished("cyc-1", "intent-to-work", true, "u1");
 
     expect(result.ok).toBe(false);
     expect(mockPrisma.form.update).not.toHaveBeenCalled();
@@ -500,32 +565,57 @@ describe("setSlotPublished", () => {
 
   it("opens the bound form and keeps its saved schedule", async () => {
     vi.resetAllMocks();
-    mockPrisma.staffingCycleFormBinding.findUnique.mockResolvedValue({ formId: "form-1" });
+    wireTx();
+    mockPrisma.staffingCycleFormBinding.findUnique.mockResolvedValue({ id: "b-1", formId: "form-1" });
     mockPrisma.form.findUnique.mockResolvedValue({
       publicToken: "tok",
       _count: { versions: 2 },
     });
 
-    const result = await setSlotPublished("cyc-1", "intent-to-work", true);
+    const result = await setSlotPublished("cyc-1", "intent-to-work", true, "u1");
 
     expect(result).toEqual({ ok: true });
     expect(mockPrisma.staffingCycleFormBinding.findUnique).toHaveBeenCalledWith({
       where: { staffingCycleId_slot: { staffingCycleId: "cyc-1", slot: "intent-to-work" } },
-      select: { formId: true },
+      select: { id: true, formId: true },
     });
     expect(mockPrisma.form.update).toHaveBeenCalledWith({
       where: { id: "form-1" },
       data: { published: true, publicToken: "tok" },
     });
+    expect(emitTermFormPublished).toHaveBeenCalledExactlyOnceWith(mockPrisma, {
+      binding: { id: "b-1", slot: "intent-to-work", cycleId: "cyc-1" },
+      actor: { kind: "member", userId: "u1" },
+      via: "slot",
+    });
+    expect(emitTermFormClosed).not.toHaveBeenCalled();
+  });
+
+  it("passes the acting member to the publish event", async () => {
+    vi.resetAllMocks();
+    wireTx();
+    mockPrisma.staffingCycleFormBinding.findUnique.mockResolvedValue({ id: "b-1", formId: "form-1" });
+    mockPrisma.form.findUnique.mockResolvedValue({ published: false, publicToken: "tok", _count: { versions: 2 } });
+
+    await setSlotPublished("cyc-1", "intent-to-work", true, "u1");
+
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "form.published",
+      entityId: "form-1",
+      actor: { kind: "member", userId: "u1" },
+      data: {},
+      request: undefined,
+    });
   });
 
   it("saves the window it is given", async () => {
     vi.resetAllMocks();
-    mockPrisma.staffingCycleFormBinding.findUnique.mockResolvedValue({ formId: "form-1" });
+    wireTx();
+    mockPrisma.staffingCycleFormBinding.findUnique.mockResolvedValue({ id: "b-1", formId: "form-1" });
     mockPrisma.form.findUnique.mockResolvedValue({ publicToken: "tok", _count: { versions: 2 } });
     const closesAt = new Date("2099-01-01T00:00:00Z");
 
-    await setSlotPublished("cyc-1", "intent-to-work", true, { closesAt });
+    await setSlotPublished("cyc-1", "intent-to-work", true, "u1", { closesAt });
 
     expect(mockPrisma.form.update).toHaveBeenCalledWith({
       where: { id: "form-1" },
@@ -535,29 +625,36 @@ describe("setSlotPublished", () => {
 
   it("closes the bound form", async () => {
     vi.resetAllMocks();
-    mockPrisma.staffingCycleFormBinding.findUnique.mockResolvedValue({ formId: "form-1" });
+    wireTx();
+    mockPrisma.staffingCycleFormBinding.findUnique.mockResolvedValue({ id: "b-1", formId: "form-1" });
     mockPrisma.form.findUnique.mockResolvedValue({
       publicToken: "tok",
       _count: { versions: 2 },
     });
 
-    await setSlotPublished("cyc-1", "level-up", false);
+    await setSlotPublished("cyc-1", "level-up", false, "u1");
 
     expect(mockPrisma.form.update).toHaveBeenCalledWith({
       where: { id: "form-1" },
       data: { published: false },
     });
+    expect(emitTermFormClosed).toHaveBeenCalledExactlyOnceWith(mockPrisma, {
+      binding: { id: "b-1", slot: "level-up", cycleId: "cyc-1" },
+      actor: { kind: "member", userId: "u1" },
+    });
+    expect(emitTermFormPublished).not.toHaveBeenCalled();
   });
 
   it("passes the publish error through", async () => {
     vi.resetAllMocks();
-    mockPrisma.staffingCycleFormBinding.findUnique.mockResolvedValue({ formId: "form-1" });
+    wireTx();
+    mockPrisma.staffingCycleFormBinding.findUnique.mockResolvedValue({ id: "b-1", formId: "form-1" });
     mockPrisma.form.findUnique.mockResolvedValue({
       publicToken: null,
       _count: { versions: 0 },
     });
 
-    const result = await setSlotPublished("cyc-1", "project-bids", true);
+    const result = await setSlotPublished("cyc-1", "project-bids", true, "u1");
 
     expect(result).toEqual({
       ok: false,

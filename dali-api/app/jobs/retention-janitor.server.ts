@@ -8,6 +8,7 @@
 
 import { prisma, Prisma } from "~/lib/db.server";
 import type { JobContext, JobResult } from "~/jobs/registry";
+import { purgeExpiredRecordings } from "~/calendar/lib/meeting-recording.server";
 
 // Strip the heavy rendered payload off Sent outbound rows this soon after
 // delivery — the lightweight metadata row lives on for the audit trail.
@@ -39,9 +40,7 @@ export async function runRetentionJanitor({
   // (default 365 days) — unrelated to the notification/reminder cutoff above.
   const transcriptCutoff = new Date(now);
   transcriptCutoff.setDate(transcriptCutoff.getDate() - settings.meetingTranscriptDays);
-  const meetingRecordings = await prisma.meetingRecording.deleteMany({
-    where: { finalizedAt: { not: null, lt: transcriptCutoff } },
-  });
+  const meetingRecordings = { count: await purgeExpiredRecordings(transcriptCutoff) };
 
   // Outbound queue: strip rendered bodies/attachments off delivered rows (keep
   // the metadata for the Admin → Communications history), then delete terminal

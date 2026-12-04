@@ -1,11 +1,18 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/github-slug", () => ({
   githubTeamSlug: (s: string) => s.toLowerCase().replace(/\s+/g, "-"),
 }));
 vi.mock("~/partners/lib/partner-activity.server", () => ({
   setApplicationStage: vi.fn().mockResolvedValue("New"),
+}));
+vi.mock("~/partners/lib/partner-org-records.server", () => ({
+  createPartnerOrg: vi.fn().mockResolvedValue({ id: "org-new", name: "x" }),
 }));
 vi.mock("~/partners/lib/planning-notes.server", () => ({ movePlanningNoteToProject: vi.fn() }));
 vi.mock("~/partners/lib/referral-status.server", () => ({
@@ -16,7 +23,9 @@ vi.mock("~/partners/lib/partner-returns.server", () => ({
 }));
 
 import { prisma } from "~/lib/db.server";
+import { emit } from "~/lib/events/emit.server";
 import { setApplicationStage } from "~/partners/lib/partner-activity.server";
+import { createPartnerOrg } from "~/partners/lib/partner-org-records.server";
 import { movePlanningNoteToProject } from "~/partners/lib/planning-notes.server";
 import { reopenProjectFromApplication } from "~/partners/lib/partner-returns.server";
 import { onApplicationBecameProject } from "~/partners/lib/referral-status.server";
@@ -44,7 +53,7 @@ const base = {
 
 function makeTx() {
   return {
-    project: { create: vi.fn().mockResolvedValue({ id: "proj-new", name: "AI Health Tool" }) },
+    project: { create: vi.fn().mockResolvedValue({ id: "proj-new", name: "AI Health Tool", kind: "Standard", status: "Active" }) },
     partnerOrg: {
       create: vi.fn().mockResolvedValue({ id: "org-new" }),
       update: vi.fn(),
@@ -99,6 +108,21 @@ describe("promotePartnerApplication", () => {
     expect(movePlanningNoteToProject).toHaveBeenCalledWith(tx, {
       applicationId: "app-1",
       projectId: "proj-new",
+    });
+    expect(vi.mocked(emit).mock.calls.map(([, e]) => e.type)).toEqual(["project.created", "partner.application.promoted"]);
+    expect(emit).toHaveBeenNthCalledWith(1, tx, {
+      type: "project.created",
+      entityId: "proj-new",
+      actor: { kind: "member", userId: "u1" },
+      data: { kind: "Standard", status: "Active" },
+      request,
+    });
+    expect(emit).toHaveBeenNthCalledWith(2, tx, {
+      type: "partner.application.promoted",
+      entityId: "app-1",
+      actor: { kind: "member", userId: "u1" },
+      data: { projectId: "proj-new", reopened: false },
+      request,
     });
   });
 
@@ -181,18 +205,11 @@ describe("promotePartnerApplication", () => {
     const tx = makeTx();
     useTx(tx);
     await promotePartnerApplication({ applicationId: "app-1", actorUserId: "u1" });
-    expect(tx.partnerOrg.create).toHaveBeenCalledWith({
-      data: { name: "Ada", isIndividual: true },
-      select: { id: true },
-    });
-    expect(tx.partnerMembership.create).toHaveBeenCalledWith({
-      data: { contactId: "c1", orgId: "org-new" },
-      select: { id: true },
-    });
-    expect(tx.partnerOrg.update).toHaveBeenCalledWith({
-      where: { id: "org-new" },
-      data: { primaryContactId: "mem-1" },
-    });
+    expect(createPartnerOrg).toHaveBeenCalledWith(
+      { name: "Ada", isIndividual: true, contact: { contactId: "c1" }, via: "promote" },
+      { actorUserId: "u1", request: undefined },
+      tx,
+    );
     expect(tx.project.create.mock.calls[0][0].data.partners).toEqual({
       create: { partnerOrgId: "org-new" },
     });
@@ -203,10 +220,11 @@ describe("promotePartnerApplication", () => {
     const tx = makeTx();
     useTx(tx);
     await promotePartnerApplication({ applicationId: "app-1", orgName: "  Acme  ", actorUserId: "u1" });
-    expect(tx.partnerOrg.create).toHaveBeenCalledWith({
-      data: { name: "Acme", isIndividual: false },
-      select: { id: true },
-    });
+    expect(createPartnerOrg).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "Acme", isIndividual: false }),
+      expect.anything(),
+      tx,
+    );
   });
 
   describe("returning project", () => {
@@ -238,6 +256,21 @@ describe("promotePartnerApplication", () => {
         actorUserId: "u1",
         request,
       });
+      expect(emit).toHaveBeenCalledExactlyOnceWith(tx, {
+        type: "partner.application.promoted",
+        entityId: "app-1",
+        actor: { kind: "member", userId: "u1" },
+        data: { projectId: "proj-old", reopened: true },
+        request,
+      });
+    });
+
+    it("emits nothing when the reopen throws", async () => {
+      db.partnerApplication.findUnique.mockResolvedValue(returning);
+      useTx(makeTx());
+      vi.mocked(reopenProjectFromApplication).mockRejectedValueOnce(new Error("boom"));
+      await expect(promotePartnerApplication({ applicationId: "app-1", actorUserId: "u1" })).rejects.toThrow("boom");
+      expect(emit).not.toHaveBeenCalled();
     });
 
     it("rejects zero target terms", async () => {

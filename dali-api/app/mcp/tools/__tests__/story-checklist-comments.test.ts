@@ -4,9 +4,14 @@ vi.mock("~/lib/db.server", () => ({
   prisma: {
     project: { findUnique: vi.fn() },
     userStory: { findUnique: vi.fn(), update: vi.fn() },
+    $transaction: vi.fn(),
     storyComment: { create: vi.fn(), findMany: vi.fn(), count: vi.fn() },
   },
   Prisma: { JsonNull: Symbol.for("Prisma.JsonNull") },
+}));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn(), isProjectMember: vi.fn() }));
 vi.mock("~/lib/collabAuth.server", () => ({
@@ -15,6 +20,7 @@ vi.mock("~/lib/collabAuth.server", () => ({
 vi.mock("~/lib/pageAccess.server", () => ({ getPageAccess: vi.fn() }));
 
 import { prisma, Prisma } from "~/lib/db.server";
+import { emit } from "~/lib/events/emit.server";
 import { isCore, isProjectMember } from "~/lib/roles";
 import { runSetStoryChecklist } from "~/mcp/tools/set-story-checklist";
 import { runAddStoryComment } from "~/mcp/tools/add-story-comment";
@@ -28,6 +34,7 @@ const db = prisma as unknown as {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  (prisma as unknown as { $transaction: unknown }).$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(prisma));
   vi.mocked(isCore).mockResolvedValue(false);
   vi.mocked(isProjectMember).mockResolvedValue(true);
   db.userStory.findUnique.mockResolvedValue({ id: "s1", epic: { projectId: "p1", project: { kind: "Standard" } } });
@@ -41,6 +48,13 @@ describe("manage_story set_checklist", () => {
       data: { checklist: [{ text: "a", done: true }, { text: "b", done: false }] },
     });
     expect(out).toEqual({ ok: true, storyId: "s1", count: 2 });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "story.updated",
+      entityId: "s1",
+      actor: { kind: "member", userId: "u1" },
+      data: { projectId: "p1", fields: ["checklist"] },
+      request: undefined,
+    });
   });
 
   it("clears the column for an empty list", async () => {
@@ -55,6 +69,7 @@ describe("manage_story set_checklist", () => {
     vi.mocked(isProjectMember).mockResolvedValue(false);
     await expect(runSetStoryChecklist("u1", { storyId: "s1", items: [] })).rejects.toMatchObject({ status: 403 });
     expect(db.userStory.update).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 });
 
@@ -63,6 +78,13 @@ describe("manage_story comment", () => {
     db.storyComment.create.mockResolvedValue({ id: "c1", createdAt: new Date("2026-01-01T00:00:00Z") });
     const out = await runAddStoryComment("u1", { storyId: "s1", body: "  looks good " });
     expect(db.storyComment.create.mock.calls[0][0].data).toEqual({ storyId: "s1", authorId: "u1", body: "looks good" });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "story.comment.created",
+      entityId: "s1",
+      actor: { kind: "member", userId: "u1" },
+      data: { projectId: "p1", commentId: "c1" },
+      request: undefined,
+    });
     expect(out).toEqual({ id: "c1", storyId: "s1", createdAt: "2026-01-01T00:00:00.000Z" });
   });
 

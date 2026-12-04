@@ -42,7 +42,10 @@ export async function action({ request, params }: Route.ActionArgs) {
     return withCors(request, Response.json({ error: "Invalid body" }, { status: 400 }));
   }
   try {
-    const result = await updateSprintSettings(params.id!, body as { anchor: unknown });
+    const result = await updateSprintSettings(params.id!, body as { anchor: unknown }, {
+      actorId: gate.auth.user.sub,
+      request,
+    });
     return withCors(request, Response.json(result));
   } catch (err) {
     if (err instanceof SprintSettingsError) {

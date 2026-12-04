@@ -15,6 +15,10 @@ vi.mock("~/mcp/registry", () => {
   return { requireForAction, REGISTRY_TOOLS: [], findRegistryTool: () => undefined, registryToolDefs: () => [] };
 });
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/roles", async (orig) => {
   const real = await orig<typeof import("~/lib/roles")>();
   return { ...real, isCore: vi.fn(), isLabMemberOrAlum: vi.fn(), isProjectMember: vi.fn() };
@@ -266,6 +270,9 @@ describe("manage_comment", () => {
       vi.mocked(getPageAccess).mockResolvedValue({ canComment: true } as never);
       mockPrisma.page.findUnique.mockResolvedValue({ archivedAt: null, kind: "Doc" });
       mockPrisma.docComment.create.mockResolvedValue({ id: "c9" });
+      (prisma as unknown as { $transaction: ReturnType<typeof vi.fn> }).$transaction.mockImplementation(
+        (fn: (tx: unknown) => unknown) => fn(prisma),
+      );
     });
 
     it("notifies the prior thread participants of a reply, not its author", async () => {

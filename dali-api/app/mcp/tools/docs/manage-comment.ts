@@ -9,7 +9,7 @@ import { addReaction, commentReactionStore } from "~/lib/reactions.server";
 import { publishCommentChange } from "~/lib/comment-events.server";
 import { requireForAction } from "~/mcp/registry";
 import { commentAnchorSchema } from "~/lib/slide-comments";
-import { createDocComment, CommentCreateError } from "~/lib/doc-comments.server";
+import { createDocComment, deleteDocComment, updateDocCommentBody, CommentCreateError } from "~/lib/doc-comments.server";
 import { keepMentionChips, type BodySegment } from "~/lib/comment-body";
 import type { McpCtx, McpTool } from "~/mcp/registry";
 
@@ -166,19 +166,19 @@ export async function runManageComment(callerId: string, input: ManageCommentInp
     const body = input.body!.trim();
     if (!body) throw new ManageCommentError("Body is required", 400);
     const prevSegments = Array.isArray(comment.bodyJson) ? (comment.bodyJson as BodySegment[]) : [];
-    await prisma.docComment.update({
-      where: { id: comment.id },
-      data: { body, ...(prevSegments.length > 0 ? { bodyJson: keepMentionChips(body, prevSegments) } : {}) },
+    await updateDocCommentBody({
+      comment,
+      body,
+      bodyJson: prevSegments.length > 0 ? keepMentionChips(body, prevSegments) : undefined,
+      actorId: callerId,
     });
-    if (comment.targetType === "doc") publishCommentChange(comment.targetId);
     return { ok: true };
   }
 
   if (input.action === "delete") {
     const canDelete = comment.targetType === "file" ? core : core || isAuthor;
     if (!canDelete) throw new ManageCommentError("Forbidden", 403);
-    await prisma.docComment.delete({ where: { id: comment.id } });
-    if (comment.targetType === "doc") publishCommentChange(comment.targetId);
+    await deleteDocComment({ comment, actorId: callerId });
     return { ok: true };
   }
 

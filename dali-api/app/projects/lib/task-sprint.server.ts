@@ -1,4 +1,14 @@
+import type { Prisma } from "~/generated/prisma/client";
 import { prisma } from "~/lib/db.server";
+import {
+  emitMany,
+  MAX_EMIT_MANY,
+  SYSTEM,
+  withEvents,
+  withEventsTx,
+  type ActorInput,
+  type EventTx,
+} from "~/lib/events/emit.server";
 import { DAY_MS, easternToday, utcDayMs } from "~/lib/lab-weeks.shared";
 import {
   boardSprints,
@@ -168,9 +178,43 @@ export async function resolveTaskDeadline(
   return { dueAt: await educationDefaultDeadline(input.offeringId ?? null, now), dueAtDefault: true };
 }
 
+export async function moveTasksToSprint(
+  a: {
+    projectId: string;
+    where: Prisma.TaskWhereInput;
+    data: Prisma.TaskUpdateManyMutationInput & { sprintStartsOn: Date | null };
+    reason: "rollover" | "resnap";
+    actor?: ActorInput;
+    request?: Request;
+  },
+  tx?: EventTx,
+): Promise<number> {
+  return withEventsTx(tx, async (db) => {
+    const rows = await db.task.findMany({ where: a.where, select: { id: true, sprintStartsOn: true } });
+    if (rows.length === 0) return 0;
+    await db.task.updateMany({ where: { id: { in: rows.map((r) => r.id) } }, data: a.data });
+    const to = a.data.sprintStartsOn?.toISOString() ?? null;
+    const moved = rows.filter((r) => (r.sprintStartsOn?.toISOString() ?? null) !== to);
+    for (let i = 0; i < moved.length; i += MAX_EMIT_MANY) {
+      await emitMany(
+        db,
+        moved.slice(i, i + MAX_EMIT_MANY).map((r) => ({
+          type: "task.sprint.rolled_over" as const,
+          entityId: r.id,
+          actor: a.actor ?? SYSTEM,
+          data: { projectId: a.projectId, from: r.sprintStartsOn?.toISOString() ?? null, to, reason: a.reason },
+          request: a.request,
+        })),
+      );
+    }
+    return rows.length;
+  });
+}
+
 export async function resnapProjectTasks(
   projectId: string,
   now: Date = new Date(),
+  actor?: ActorInput,
 ): Promise<{ resnapped: number }> {
   const ctx = await loadBoardSprintContext(projectId, now);
   if (!ctx) return { resnapped: 0 };
@@ -199,19 +243,25 @@ export async function resnapProjectTasks(
     moves.set(to, entry);
   }
 
-  const writes = [];
-  for (const [to, { ids, defaultIds }] of moves) {
-    writes.push(
-      prisma.task.updateMany({
-        where: { id: { in: ids } },
-        data: { sprintStartsOn: to === null ? null : new Date(to) },
-      }),
-    );
-    const due = defaultDeadlineForSprint(ctx, to);
-    if (defaultIds.length > 0 && due) {
-      writes.push(prisma.task.updateMany({ where: { id: { in: defaultIds } }, data: { dueAt: due } }));
-    }
+  if (moves.size > 0) {
+    await withEvents(async (tx) => {
+      for (const [to, { ids, defaultIds }] of moves) {
+        await moveTasksToSprint(
+          {
+            projectId,
+            where: { id: { in: ids } },
+            data: { sprintStartsOn: to === null ? null : new Date(to) },
+            reason: "resnap",
+            actor,
+          },
+          tx,
+        );
+        const due = defaultDeadlineForSprint(ctx, to);
+        if (defaultIds.length > 0 && due) {
+          await tx.task.updateMany({ where: { id: { in: defaultIds } }, data: { dueAt: due } });
+        }
+      }
+    });
   }
-  if (writes.length > 0) await prisma.$transaction(writes);
   return { resnapped: [...moves.values()].reduce((n, m) => n + m.ids.length, 0) };
 }

@@ -6,8 +6,8 @@ import { hasCycleAccess } from "~/lib/roles";
 import { parseJson } from "~/lib/validate";
 import { findRound, parseTimeline } from "~/hiring/lib/cycle-timeline";
 import { requireApiSignedOrForbidden } from "~/hiring/lib/confidentiality";
-import { logAuditEvent } from "~/lib/audit";
-import { publishDelibsChange } from "~/hiring/lib/delibs-events.server";
+import { closeDelibsSession } from "~/hiring/lib/delibs.server";
+import type { DecisionType } from "~/generated/prisma/client";
 
 const DelibsActionSchema = z.object({
   intent: z.enum(["close"]),
@@ -83,7 +83,7 @@ export async function action({ request, params }: Route.ActionArgs) {
       const columnOrder = session.columnOrder as Record<string, string[]>;
       const decisions: Array<{
         domainApplicationId: string;
-        type: string;
+        type: DecisionType;
         waitlistRank: number | null;
         interviewRoundId?: string | null;
       }> = [];
@@ -114,40 +114,16 @@ export async function action({ request, params }: Route.ActionArgs) {
         }
       }
 
-      await prisma.$transaction(async (tx) => {
-        for (const d of decisions) {
-          await tx.decision.create({
-            data: {
-              domainApplicationId: d.domainApplicationId,
-              type: d.type as any,
-              stage: "Draft",
-              madeById: auth.user.sub,
-              waitlistRank: d.waitlistRank,
-              interviewRoundId: d.interviewRoundId ?? null,
-            },
-          });
-        }
-
-        await tx.delibsSession.update({
-          where: { id: params.id },
-          data: { status: "Closed" },
-        });
-      });
-
-      await logAuditEvent({
-        action: "delibs.close",
-        userId: auth.user.sub,
-        targetId: session.id,
-        metadata: {
-          cycleId: session.applicationCycleId,
-          domainId: session.domainId,
-          roundId: session.roundId,
-          decisionsCreated: decisions.length,
-        },
+      await closeDelibsSession({
+        sessionId: session.id,
+        cycleId: session.applicationCycleId,
+        domainId: session.domainId,
+        roundId: session.roundId,
+        actorId: auth.user.sub,
+        decisions,
         request,
       });
 
-      publishDelibsChange(session.applicationCycleId);
       return Response.json({ closed: true, decisionsCreated: decisions.length });
     }
   }

@@ -8,17 +8,20 @@ vi.mock("~/lib/db.server", () => ({
   },
 }));
 
+vi.mock("~/drive/lib/page-create.server", () => ({ createPage: vi.fn() }));
 vi.mock("~/lib/groups.server", () => ({ ensureMentorsGroup: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("~/lib/pageAccess.server", () => ({ getPageAccess: vi.fn() }));
 vi.mock("~/drive/lib/page-ancestry.server", () => ({ loadAncestorChain: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
+import { createPage } from "~/drive/lib/page-create.server";
 import { ensureMentorsGroup } from "~/lib/groups.server";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { loadAncestorChain } from "~/drive/lib/page-ancestry.server";
 import { ROOTS, findRoot, ensureRoot, ensureAllRoots, isRoot, editableFolderInRoot } from "~/drive/lib/drive-roots.server";
 
 const m = prisma as any;
+const createPageMock = createPage as unknown as ReturnType<typeof vi.fn>;
 
 const GROUPS: Record<string, { id: string } | null> = {
   core: { id: "grp_core" },
@@ -31,7 +34,7 @@ beforeEach(() => {
     Promise.resolve(GROUPS[where.systemKey] ?? null),
   );
   m.page.findFirst.mockResolvedValue(null);
-  m.page.create.mockResolvedValue({ id: "new_root" });
+  createPageMock.mockResolvedValue({ id: "new_root" });
   m.page.update.mockResolvedValue({});
   m.pageShare.upsert.mockResolvedValue({});
   GROUPS.mentors = null;
@@ -78,7 +81,7 @@ describe("ensureRoot", () => {
   it("returns an existing root without touching anything", async () => {
     m.page.findFirst.mockResolvedValue({ id: "existing" });
     expect(await ensureRoot("core", "u1")).toBe("existing");
-    expect(m.page.create).not.toHaveBeenCalled();
+    expect(createPageMock).not.toHaveBeenCalled();
     expect(m.page.update).not.toHaveBeenCalled();
   });
 
@@ -89,7 +92,7 @@ describe("ensureRoot", () => {
 
     expect(m.page.findFirst).toHaveBeenCalledTimes(2);
     expect(m.page.update).not.toHaveBeenCalled();
-    expect(m.page.create.mock.calls[0][0].data).toMatchObject({ title: "Hiring", folderType: "Root", position: 3 });
+    expect(createPageMock.mock.calls[0][0].data).toMatchObject({ title: "Hiring", folderType: "Root", position: 3 });
   });
 
   it("creates a Lab top-level group-scoped folder when there is no root", async () => {
@@ -97,7 +100,7 @@ describe("ensureRoot", () => {
 
     expect(await ensureRoot("core", "u1")).toBe("new_root");
 
-    expect(m.page.create).toHaveBeenCalledWith({
+    expect(createPageMock).toHaveBeenCalledWith({
       data: {
         workspaceType: "Lab",
         workspaceId: null,
@@ -115,7 +118,7 @@ describe("ensureRoot", () => {
         processType: "Core",
         processId: "core",
       },
-      select: { id: true },
+      actor: { kind: "system" },
     });
     expect(m.pageShare.upsert).not.toHaveBeenCalled();
   });
@@ -125,13 +128,13 @@ describe("ensureRoot", () => {
       .mockResolvedValueOnce(null)
       .mockResolvedValueOnce(null)
       .mockResolvedValueOnce({ id: "winner" });
-    m.page.create.mockRejectedValue({ code: "P2002" });
+    createPageMock.mockRejectedValue({ code: "P2002" });
 
     expect(await ensureRoot("core", "u1")).toBe("winner");
   });
 
   it("rethrows other create failures", async () => {
-    m.page.create.mockRejectedValue(new Error("boom"));
+    createPageMock.mockRejectedValue(new Error("boom"));
     await expect(ensureRoot("core", "u1")).rejects.toThrow("boom");
   });
 
@@ -144,7 +147,7 @@ describe("ensureRoot", () => {
   it("refuses to create the Mentorship root without a mentors group", async () => {
     await expect(ensureRoot("mentorship", "u1")).rejects.toThrow(/mentors group/);
     expect(ensureMentorsGroup).toHaveBeenCalled();
-    expect(m.page.create).not.toHaveBeenCalled();
+    expect(createPageMock).not.toHaveBeenCalled();
   });
 
   it("ensures the mentors group, scopes Mentorship to it at View, and shares it with Core at Edit", async () => {
@@ -153,7 +156,7 @@ describe("ensureRoot", () => {
     expect(await ensureRoot("mentorship", "u1")).toBe("new_root");
 
     expect(ensureMentorsGroup).toHaveBeenCalled();
-    expect(m.page.create.mock.calls[0][0].data).toMatchObject({
+    expect(createPageMock.mock.calls[0][0].data).toMatchObject({
       title: "Mentorship",
       scopeKind: "Group",
       scopeGroupId: "grp_mentors",

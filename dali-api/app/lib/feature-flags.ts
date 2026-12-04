@@ -59,7 +59,13 @@ export const FEATURE_FLAGS = [
     key: "infra-dashboard",
     label: "Infrastructure dashboard",
     description:
-      "Admin → System → Infrastructure: a cross-project console pulling Fly.io + Neon inventory and usage (no dollar cost — usage only, with links out to each provider's billing) into one place, with scale / limit / provision / cleanup actions. Reads and safe reversible actions are Core; provisioning, quotas, and destructive actions are Admin-only. Ships off.",
+      "Admin → System → Infrastructure: a cross-project console pulling Fly.io + Neon inventory and usage (with estimated dollar cost and links out to each provider's billing) into one place, with scale / limit / provision / cleanup actions. Also each project's Infrastructure page and Overview card, which any member can read, and the sync that gives staffed people access to the project's Neon databases. Reads and safe reversible actions are Core; provisioning, quotas, and destructive actions are Admin-only. Ships off.",
+  },
+  {
+    key: "infra-setup",
+    label: "Infrastructure setup",
+    description:
+      "Lets Core and Admin set up a project's database, Fly app, GitHub repo and team access in one guided run from the project's infrastructure page, with retry, skip, cancel and removal of what the run created. Needs the infrastructure dashboard. Ships off.",
   },
   {
     key: "resources",
@@ -118,6 +124,12 @@ export const FEATURE_FLAGS = [
     label: "Project band header",
     description:
       "Project pages show a band header: the emoji, title, partner and terms, roles and team on the left and the cover image on the right. Off keeps the current header. Ships off.",
+  },
+  {
+    key: "project-overview",
+    label: "Project overview",
+    description:
+      "The project Overview tab shows About with link chips, the current term's people, a Partner card and, for Core, the payroll chart string. Off keeps Project details as it is. Ships off.",
   },
   {
     key: "expenses",

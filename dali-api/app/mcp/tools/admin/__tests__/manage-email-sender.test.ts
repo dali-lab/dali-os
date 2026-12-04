@@ -6,9 +6,11 @@ vi.mock("~/lib/db.server", () => ({
   },
 }));
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn() }));
+vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { isCore } from "~/lib/roles";
+import { logAuditEvent } from "~/lib/audit";
 import {
   runManageEmailSender,
   MANAGE_EMAIL_SENDER_TOOL,
@@ -74,6 +76,15 @@ describe("manage_email_sender", () => {
         where: { id: "gi-1" },
         data: { enabled: false },
       });
+      expect(logAuditEvent).toHaveBeenCalledWith(
+        expect.objectContaining({ action: "email.sender.disable", userId: "u-core", targetId: "gi-1" }),
+      );
+    });
+
+    it("audits nothing when the integration does not exist", async () => {
+      (prisma.gmailIntegration.findUnique as ReturnType<typeof vi.fn>).mockResolvedValue(null);
+      await expect(runManageEmailSender(makeCtx(), { action: "disable", integrationId: "x" })).rejects.toThrow();
+      expect(logAuditEvent).not.toHaveBeenCalled();
     });
   });
 
@@ -119,6 +130,26 @@ describe("manage_email_sender", () => {
         dailyCap: 99.9,
       });
       expect(out).toEqual({ ok: true, dailyCap: 99 });
+      expect(logAuditEvent).toHaveBeenCalledWith(
+        expect.objectContaining({ action: "email.sender.cap", metadata: { dailyCap: 99 } }),
+      );
     });
+  });
+
+  it("audits a disable and a cap change as the caller", async () => {
+    await runManageEmailSender(makeCtx(), { action: "disable", integrationId: "gi-1" });
+    await runManageEmailSender(makeCtx(), { action: "save_cap", integrationId: "gi-1", dailyCap: 40 });
+    expect(vi.mocked(logAuditEvent).mock.calls.map(([e]) => [e.action, e.userId, e.targetId, e.metadata])).toEqual([
+      ["email.sender.disable", "u-core", "gi-1", undefined],
+      ["email.sender.cap", "u-core", "gi-1", { dailyCap: 40 }],
+    ]);
+  });
+
+  it("audits nothing for a refused or unknown action", async () => {
+    vi.mocked(isCore).mockResolvedValue(false);
+    await runManageEmailSender(makeCtx(), { action: "disable", integrationId: "gi-1" }).catch(() => {});
+    vi.mocked(isCore).mockResolvedValue(true);
+    await runManageEmailSender(makeCtx(), { action: "nope", integrationId: "gi-1" }).catch(() => {});
+    expect(logAuditEvent).not.toHaveBeenCalled();
   });
 });

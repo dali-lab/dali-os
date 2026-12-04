@@ -414,8 +414,9 @@ export function areasFor(flags: Partial<FeatureFlagMap> = {}): NavArea[] {
   if (flags.paperwork) hidden.add(REFER_NAV_ITEM.href);
   else hidden.add(PAPERWORK_NAV_ITEM.href);
   if (!flags["alumni-outreach"]) hidden.add(CORE_ALUMNI_NAV_ITEM.href);
+  if (!flags["infra-dashboard"]) hidden.add("/admin/infrastructure");
   return REGROUPED_AREAS.map((a) =>
-    a.key === "projects" || a.key === "core" || a.key === "education"
+    a.key === "projects" || a.key === "core" || a.key === "education" || a.key === "admin"
       ? {
           ...a,
           subtabs: (a.key === "core" && flags["core-term-forms"] ? coreTermFormsSubtabs() : a.subtabs).filter(

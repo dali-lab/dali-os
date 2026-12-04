@@ -9,7 +9,12 @@ vi.mock("~/lib/db.server", () => ({
       deleteMany: vi.fn(),
       createMany: vi.fn(),
     },
+    $transaction: vi.fn(),
   },
+}));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("~/lib/roles", async (orig) => {
   const real = await orig<typeof import("~/lib/roles")>();
@@ -18,6 +23,7 @@ vi.mock("~/lib/roles", async (orig) => {
 
 import { prisma } from "~/lib/db.server";
 import { isCore, isProjectMember } from "~/lib/roles";
+import { emit } from "~/lib/events/emit.server";
 import { runManageTaskFiles } from "~/mcp/tools/projects-extra/manage-task-files";
 
 const mockPrisma = prisma as unknown as {
@@ -31,6 +37,9 @@ const mockPrisma = prisma as unknown as {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  (prisma as unknown as { $transaction: ReturnType<typeof vi.fn> }).$transaction.mockImplementation(
+    (fn: (tx: unknown) => unknown) => fn(prisma),
+  );
 });
 
 describe("task file link and unlink", () => {
@@ -66,6 +75,15 @@ describe("task file link and unlink", () => {
       where: { id: "t1" },
       data: { activityAt: expect.any(Date) },
     });
+    expect(emit).toHaveBeenCalledWith(
+      prisma,
+      expect.objectContaining({
+        type: "task.file.unlinked",
+        entityId: "t1",
+        actor: { kind: "member", userId: "u1" },
+        data: { projectId: "p1", fileId: "f1" },
+      }),
+    );
   });
 
   it("does not bump activityAt when unlinking a file that was not linked", async () => {
@@ -74,6 +92,7 @@ describe("task file link and unlink", () => {
     mockPrisma.taskFileLink.deleteMany.mockResolvedValue({ count: 0 });
     await runManageTaskFiles("u1", { action: "unlink", taskId: "t1", fileId: "f1" });
     expect(mockPrisma.task.update).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("links a file and returns metadata", async () => {
@@ -90,6 +109,14 @@ describe("task file link and unlink", () => {
     mockPrisma.taskFileLink.createMany.mockResolvedValue({ count: 1 });
     const out = await runManageTaskFiles("u1", { action: "link", taskId: "t1", fileId: "f1" });
     expect(out).toMatchObject({ ok: true, id: "f1", title: "My File", versionCount: 3 });
+    expect(emit).toHaveBeenCalledWith(
+      prisma,
+      expect.objectContaining({
+        type: "task.file.linked",
+        actor: { kind: "member", userId: "u1" },
+        data: { projectId: "p1", fileId: "f1" },
+      }),
+    );
     expect(mockPrisma.task.update).toHaveBeenCalledWith({
       where: { id: "t1" },
       data: { activityAt: expect.any(Date) },

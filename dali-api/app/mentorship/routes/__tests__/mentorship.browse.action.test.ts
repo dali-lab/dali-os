@@ -32,12 +32,12 @@ beforeEach(() => {
 describe("mentorship browse action", () => {
   it("links a form for Core", async () => {
     expect(await post(LINK)).toEqual({ ok: true });
-    expect(setTermForm).toHaveBeenCalledWith("term1", "dev", "mentee", "f1");
+    expect(setTermForm).toHaveBeenCalledWith("term1", "dev", "mentee", "f1", expect.any(String), expect.any(Request));
   });
 
   it("unlinks when the form is cleared", async () => {
     await post({ ...LINK, formId: "" });
-    expect(setTermForm).toHaveBeenCalledWith("term1", "dev", "mentee", null);
+    expect(setTermForm).toHaveBeenCalledWith("term1", "dev", "mentee", null, expect.any(String), expect.any(Request));
   });
 
   it("refuses anyone who isn't Core", async () => {

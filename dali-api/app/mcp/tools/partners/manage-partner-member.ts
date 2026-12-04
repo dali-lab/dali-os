@@ -16,8 +16,13 @@
 
 import { prisma } from "~/lib/db.server";
 import { isCore } from "~/lib/roles";
-import { logAuditEvent } from "~/lib/audit";
-import { logPartnerActivity } from "~/partners/lib/partner-activity.server";
+import {
+  addPartnerMember,
+  movePartnerMember,
+  removePartnerMember,
+  setPartnerMemberRole,
+  updatePartnerOrg,
+} from "~/partners/lib/partner-org-records.server";
 import {
   createPartnerInvite,
   revokePartnerInvite,
@@ -123,26 +128,7 @@ export async function runManagePartnerMember(
       select: { id: true },
     });
     if (!contact) throw new McpNotFoundError(`Partner contact ${contactId} not found`);
-    // Upsert on the (contactId, orgId) unique pair — a contact previously
-    // removed from this org still has a (soft-ended) row a plain create
-    // would collide with.
-    await prisma.partnerMembership.upsert({
-      where: { contactId_orgId: { contactId, orgId } },
-      create: { contactId, orgId },
-      update: { endedAt: null },
-    });
-    await logPartnerActivity(prisma, {
-      orgId,
-      actorUserId: callerId,
-      type: "MemberAdded",
-      metadata: { contactId },
-    });
-    await logAuditEvent({
-      action: "partner.member.update",
-      userId: callerId,
-      targetId: orgId,
-      metadata: { addedContactId: contactId },
-    });
+    await addPartnerMember(orgId, contactId, { actorUserId: callerId });
     return { ok: true };
   }
 
@@ -161,17 +147,9 @@ export async function runManagePartnerMember(
   if (action === "set_role") {
     const membershipId = resolveMembershipId();
     const role = (input.displayRole as string | undefined)?.trim() || null;
-    const res = await prisma.partnerMembership.updateMany({
-      where: { id: membershipId, orgId, endedAt: null },
-      data: { role },
-    });
-    if (res.count !== 1) throw new McpNotFoundError("Member not found in this organization");
-    await logAuditEvent({
-      action: "partner.member.update",
-      userId: callerId,
-      targetId: membershipId,
-      metadata: { orgId },
-    });
+    if (!(await setPartnerMemberRole({ orgId, membershipId, role }, { actorUserId: callerId }))) {
+      throw new McpNotFoundError("Member not found in this organization");
+    }
     return { ok: true };
   }
 
@@ -183,16 +161,7 @@ export async function runManagePartnerMember(
       select: { id: true },
     });
     if (!member) throw new McpNotFoundError("Member not found in this organization");
-    await prisma.partnerOrg.update({
-      where: { id: orgId },
-      data: { primaryContactId: membershipId },
-    });
-    await logAuditEvent({
-      action: "partner.org.update",
-      userId: callerId,
-      targetId: orgId,
-      metadata: { primaryContactId: membershipId },
-    });
+    await updatePartnerOrg(orgId, { primaryContactId: membershipId }, { actorUserId: callerId });
     return { ok: true };
   }
 
@@ -200,89 +169,19 @@ export async function runManagePartnerMember(
   if (action === "move") {
     const membershipId = resolveMembershipId();
     const targetOrgId = input.targetOrgId as string;
-    if (targetOrgId === orgId) {
-      throw new McpInvalidError("That member is already in this organization");
+    const result = await movePartnerMember({ orgId, membershipId, targetOrgId }, { actorUserId: callerId });
+    if ("error" in result) {
+      if (result.error === "same-org") throw new McpInvalidError("That member is already in this organization");
+      if (result.error === "target-not-found") throw new McpNotFoundError(`Target organization ${targetOrgId} not found`);
+      throw new McpNotFoundError("Member not found in this organization");
     }
-
-    const [member, org, target] = await Promise.all([
-      prisma.partnerMembership.findFirst({
-        where: { id: membershipId, orgId, endedAt: null },
-        select: { id: true, contactId: true },
-      }),
-      prisma.partnerOrg.findUnique({
-        where: { id: orgId },
-        select: { id: true, primaryContactId: true },
-      }),
-      prisma.partnerOrg.findUnique({
-        where: { id: targetOrgId },
-        select: { id: true },
-      }),
-    ]);
-
-    if (!member) throw new McpNotFoundError("Member not found in this organization");
-    if (!org) throw new McpNotFoundError(`Partner organization ${orgId} not found`);
-    if (!target) throw new McpNotFoundError(`Target organization ${targetOrgId} not found`);
-
-    await prisma.$transaction(async (tx) => {
-      // Primary contact doesn't travel — the source org loses it.
-      if (org.primaryContactId === membershipId) {
-        await tx.partnerOrg.update({
-          where: { id: orgId },
-          data: { primaryContactId: null },
-        });
-      }
-      // End current membership and open a new one in the target org.
-      await tx.partnerMembership.update({
-        where: { id: membershipId },
-        data: { endedAt: new Date() },
-      });
-      await tx.partnerMembership.create({
-        data: { contactId: member.contactId, orgId: targetOrgId },
-      });
-    });
-    await logAuditEvent({
-      action: "partner.member.update",
-      userId: callerId,
-      targetId: membershipId,
-      metadata: { movedFrom: orgId, movedTo: targetOrgId },
-    });
     return { ok: true };
   }
 
   // ── remove ────────────────────────────────────────────────────────────────
   const membershipId = resolveMembershipId();
-  const [member, org] = await Promise.all([
-    prisma.partnerMembership.findFirst({
-      where: { id: membershipId, orgId, endedAt: null },
-      select: { id: true },
-    }),
-    prisma.partnerOrg.findUnique({
-      where: { id: orgId },
-      select: { id: true, primaryContactId: true },
-    }),
-  ]);
-
-  if (!member) throw new McpNotFoundError("Member not found in this organization");
-  if (!org) throw new McpNotFoundError(`Partner organization ${orgId} not found`);
-
-  await prisma.$transaction(async (tx) => {
-    if (org.primaryContactId === membershipId) {
-      await tx.partnerOrg.update({
-        where: { id: orgId },
-        data: { primaryContactId: null },
-      });
-    }
-    // End the membership — preserves history rather than hard-deleting.
-    await tx.partnerMembership.update({
-      where: { id: membershipId },
-      data: { endedAt: new Date() },
-    });
-  });
-  await logAuditEvent({
-    action: "partner.member.update",
-    userId: callerId,
-    targetId: membershipId,
-    metadata: { removedFrom: orgId },
-  });
+  if (!(await removePartnerMember({ orgId, membershipId }, { actorUserId: callerId }))) {
+    throw new McpNotFoundError("Member not found in this organization");
+  }
   return { ok: true };
 }

@@ -34,8 +34,23 @@ const globalForJobs = global as unknown as {
   jobRunnerUnsubscribe?: () => void;
 };
 
-type RunMode = "force" | "kick";
-const dirty = new Map<string, RunMode>();
+const KICK_DEBOUNCE_MS = 250;
+
+const dirty = new Set<string>();
+const runningLocally = new Set<string>();
+const kickTimers = new Map<string, NodeJS.Timeout>();
+
+export function kickJob(name: string): void {
+  if (kickTimers.has(name)) return;
+  const timer = setTimeout(() => {
+    kickTimers.delete(name);
+    void runJob(name, { kick: true }).catch((err) =>
+      console.error(`[jobs] ${name} kick failed:`, err),
+    );
+  }, KICK_DEBOUNCE_MS);
+  timer.unref();
+  kickTimers.set(name, timer);
+}
 
 export function startJobRunner(): void {
   if (globalForJobs.jobRunnerTimer) return;
@@ -54,16 +69,8 @@ export function startJobRunner(): void {
   }, TICK_MS);
   timer.unref();
   globalForJobs.jobRunnerTimer = timer;
-  const stopDispatchKicks = onEventDispatchKick(() => {
-    void runJob(EVENTS_DISPATCH_JOB, { kick: true }).catch((err) =>
-      console.error("[jobs] events kick failed:", err),
-    );
-  });
-  const stopDeliveryKicks = onWebhookDeliveryKick(() => {
-    void runJob(WEBHOOK_DELIVER_JOB, { kick: true }).catch((err) =>
-      console.error("[jobs] webhook kick failed:", err),
-    );
-  });
+  const stopDispatchKicks = onEventDispatchKick(() => kickJob(EVENTS_DISPATCH_JOB));
+  const stopDeliveryKicks = onWebhookDeliveryKick(() => kickJob(WEBHOOK_DELIVER_JOB));
   globalForJobs.jobRunnerUnsubscribe = () => {
     stopDispatchKicks();
     stopDeliveryKicks();
@@ -79,6 +86,8 @@ if (import.meta.hot) {
     }
     globalForJobs.jobRunnerUnsubscribe?.();
     delete globalForJobs.jobRunnerUnsubscribe;
+    for (const timer of kickTimers.values()) clearTimeout(timer);
+    kickTimers.clear();
   });
 }
 
@@ -131,20 +140,25 @@ export async function tick(now: Date = new Date()): Promise<string[]> {
     });
     if (claimed.count === 0) continue; // another machine won the race
 
-    await executeTracked(def, row, now);
+    await executeTracked(def, row, now, false);
     ran.push(row.name);
   }
   return ran;
 }
 
-// Admin "Run now": bypasses nextRunAt but NOT the lease, so a manual run
-// can't overlap an in-flight scheduled run.
+// `force` (admin Run-now) bypasses enabled and nextRunAt but not the lease.
+// `kick` bypasses only nextRunAt, and a kick that lands during a local run
+// just marks the job dirty for one rerun, with no DB queries.
 export async function runJob(
   name: string,
   opts: { force?: boolean; kick?: boolean } = {},
 ): Promise<{ ran: boolean; error?: string }> {
   const def = jobByName(name);
   if (!def) return { ran: false, error: `Unknown job "${name}"` };
+  if (opts.kick && !opts.force && runningLocally.has(name)) {
+    dirty.add(name);
+    return { ran: false, error: "Job is currently running" };
+  }
   const now = new Date();
 
   // Ensure the row exists (fresh DB) before claiming.
@@ -164,12 +178,11 @@ export async function runJob(
     data: { lockedUntil: new Date(now.getTime() + LEASE_MS) },
   });
   if (claimed.count === 0) {
-    if (opts.force) dirty.set(name, "force");
-    else if (opts.kick && dirty.get(name) !== "force") dirty.set(name, "kick");
+    if (opts.kick && runningLocally.has(name)) dirty.add(name);
     return { ran: false, error: "Job is currently running or not due" };
   }
 
-  const error = await executeTracked(def, row, now);
+  const error = await executeTracked(def, row, now, Boolean(opts.kick));
   return error ? { ran: true, error } : { ran: true };
 }
 
@@ -177,14 +190,15 @@ async function executeTracked(
   def: JobDefinition,
   row: ClaimedRow,
   now: Date,
+  kick: boolean,
 ): Promise<string | null> {
+  runningLocally.add(def.name);
   try {
-    return await executeClaimed(def, row, now);
+    return await executeClaimed(def, row, now, kick);
   } finally {
-    const rerun = dirty.get(def.name);
-    if (rerun) {
-      dirty.delete(def.name);
-      void runJob(def.name, rerun === "force" ? { force: true } : { kick: true }).catch((err) =>
+    runningLocally.delete(def.name);
+    if (dirty.delete(def.name)) {
+      void runJob(def.name, { kick: true }).catch((err) =>
         console.error(`[jobs] ${def.name} rerun failed:`, err),
       );
     }
@@ -205,6 +219,7 @@ async function executeClaimed(
   def: JobDefinition,
   row: ClaimedRow,
   now: Date,
+  kick: boolean,
 ): Promise<string | null> {
   const started = Date.now();
   const nextRunAt = new Date(now.getTime() + row.intervalMinutes * 60_000);
@@ -213,6 +228,7 @@ async function executeClaimed(
       now,
       lastSuccessAt: row.lastSuccessAt,
       settings: resolveJobSettings(def, row.settings),
+      ...(kick ? { kick: true } : {}),
     });
     const lastDurationMs = Date.now() - started;
     console.log(

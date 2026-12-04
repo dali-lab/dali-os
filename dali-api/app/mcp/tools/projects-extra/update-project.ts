@@ -119,7 +119,7 @@ export async function runUpdateProject(
 
   const { projectId, ...patch } = input;
   try {
-    await updateProjectSettings({ projectId, isCore: core, patch });
+    await updateProjectSettings({ projectId, actorId: callerId, isCore: core, patch });
   } catch (err) {
     if (err instanceof HttpError) throw new UpdateProjectError(err.message, err.status);
     throw err;

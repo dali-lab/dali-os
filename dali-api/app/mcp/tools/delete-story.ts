@@ -1,6 +1,7 @@
 // MCP `delete_story` — Core or project member.
 
 import { prisma } from "~/lib/db.server";
+import { deleteStory } from "~/projects/lib/stories.server";
 import { canEditProject } from "./access";
 
 export const DELETE_STORY_PROPERTIES = {
@@ -29,9 +30,6 @@ export async function runDeleteStory(callerId: string, input: Input) {
     throw new DeleteStoryError("Forbidden", 403);
   }
 
-  await prisma.$transaction([
-    prisma.task.updateMany({ where: { storyId: input.storyId }, data: { storyId: null } }),
-    prisma.userStory.delete({ where: { id: input.storyId } }),
-  ]);
+  await deleteStory({ storyId: input.storyId, projectId: story.epic.projectId, actorId: callerId });
   return { ok: true, storyId: input.storyId };
 }

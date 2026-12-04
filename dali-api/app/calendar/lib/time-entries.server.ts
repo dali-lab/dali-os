@@ -6,6 +6,8 @@ import { prisma } from "~/lib/db.server";
 import { resolveRoleRef } from "~/lib/roles";
 import { validateTimeEntryRange } from "~/calendar/lib/calendar-schemas";
 import { resolveMeetingOccurrence } from "~/calendar/lib/meeting-roster.server";
+import { afterCommit, withEvents, type EventTx } from "~/lib/events/emit.server";
+import { createTimeEntry, deleteTimeEntryRow, updateTimeEntryById, upsertTimeEntry } from "~/calendar/lib/time-entry-writes.server";
 import { syncTimeEntryToGoogle, removeTimeEntryFromGoogle } from "~/calendar/lib/timesheet-mirror.server";
 import { markCalendarChanged } from "~/calendar/lib/external-cache.server";
 import type { AssignmentType, TimeEntry } from "~/generated/prisma/client";
@@ -35,7 +37,7 @@ export function timeEntryResult(row: {
 
 const mirrorChains = new Map<string, Promise<void>>();
 
-type EntryLockTx = Pick<typeof prisma, "timeEntry" | "$executeRaw">;
+type EntryLockTx = EventTx;
 
 /**
  * Runs `fn` holding a Postgres advisory lock on the entry, so the Google writes
@@ -44,7 +46,7 @@ type EntryLockTx = Pick<typeof prisma, "timeEntry" | "$executeRaw">;
  * connection. Google calls make the transaction long, hence the timeout.
  */
 async function withEntryMirrorLock<T>(entryId: string, fn: (tx: EntryLockTx) => Promise<T>): Promise<T> {
-  return prisma.$transaction(
+  return withEvents(
     async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`timesheet-mirror:${entryId}`}))`;
       return fn(tx);
@@ -123,15 +125,15 @@ export async function addTimeEntry(userId: string, input: AddTimeEntryInput): Pr
     if (!meeting) return { ok: false, error: "Not found", status: 404 };
     const occurrence = await resolveMeetingOccurrence(meeting, common.startTime);
     const key = { scheduledMeetingId: meeting.id, occurrenceStart: occurrence.originalStart, userId };
-    const entry = await prisma.timeEntry.upsert({
-      where: { scheduledMeetingId_occurrenceStart_userId: key },
-      create: { ...key, source: "Meeting", ...common },
-      update: common,
-    });
+    const entry = await upsertTimeEntry(
+      { scheduledMeetingId_occurrenceStart_userId: key },
+      { ...key, source: "Meeting", ...common },
+      common,
+    );
     return { ok: true, entry };
   }
-  const entry = await prisma.timeEntry.create({ data: { userId, source: "Manual", ...common } });
-  mirrorInBackground(userId, entry.id, mirrorLatest(entry.id));
+  const entry = await createTimeEntry({ userId, source: "Manual", ...common });
+  afterCommit(() => mirrorInBackground(userId, entry.id, mirrorLatest(entry.id)));
   return { ok: true, entry };
 }
 
@@ -173,20 +175,17 @@ export async function updateTimeEntry(userId: string, input: UpdateTimeEntryInpu
   });
   if (rangeError) return { ok: false, error: rangeError, status: 400 };
 
-  const entry = await prisma.timeEntry.update({
-    where: { id: input.id },
-    data: {
-      date: input.date ? new Date(input.date) : existing.date,
-      hours,
-      assignmentType,
-      roleRefId,
-      projectId,
-      note: input.note === undefined ? existing.note : input.note,
-      startTime,
-      endTime,
-    },
+  const entry = await updateTimeEntryById(input.id, {
+    date: input.date ? new Date(input.date) : existing.date,
+    hours,
+    assignmentType,
+    roleRefId,
+    projectId,
+    note: input.note === undefined ? existing.note : input.note,
+    startTime,
+    endTime,
   });
-  mirrorInBackground(userId, entry.id, mirrorLatest(entry.id));
+  afterCommit(() => mirrorInBackground(userId, entry.id, mirrorLatest(entry.id)));
   return { ok: true, entry };
 }
 
@@ -202,7 +201,7 @@ export async function deleteTimeEntry(userId: string, id: string): Promise<TimeE
     const row = await tx.timeEntry.findUnique({ where: { id } });
     if (!row) return "gone" as const;
     if (row.userId !== userId) return null;
-    await tx.timeEntry.delete({ where: { id } });
+    await deleteTimeEntryRow(row, undefined, tx);
     return row;
   });
   if (!outcome) return { ok: false, error: "Not found", status: 404 };

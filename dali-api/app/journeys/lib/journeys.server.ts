@@ -1,5 +1,6 @@
 import type { OnboardingJourneyRole } from "~/generated/prisma/enums";
 import { prisma, Prisma } from "~/lib/db.server";
+import { emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 import { requireLabViewer } from "~/lib/lab-viewer.server";
 import { getUserRoles } from "~/lib/roles";
 import { isFeatureEnabled } from "~/lib/feature-flags.server";
@@ -383,16 +384,31 @@ async function editableRow(viewer: JourneyViewer, journeyId: string) {
   return role ? { row, role } : null;
 }
 
-export async function createJourney(viewer: JourneyViewer, domainId: string): Promise<JourneyResult<{ id: string }>> {
+export async function createJourney(
+  viewer: JourneyViewer,
+  domainId: string,
+  request?: Request,
+  tx?: EventTx,
+): Promise<JourneyResult<{ id: string }>> {
   if (!canCreateIn(viewer, domainId)) return fail(403, "You can't start journeys in this domain.");
-  const row = await prisma.onboardingJourney.create({
-    data: {
-      domainId,
-      draft: asJson(createJourneyContent()),
-      createdById: viewer.id,
-      collaborators: { create: { userId: viewer.id, role: "Owner" } },
-    },
-    select: { id: true },
+  const row = await withEventsTx(tx, async (db) => {
+    const created = await db.onboardingJourney.create({
+      data: {
+        domainId,
+        draft: asJson(createJourneyContent()),
+        createdById: viewer.id,
+        collaborators: { create: { userId: viewer.id, role: "Owner" } },
+      },
+      select: { id: true },
+    });
+    await emit(db, {
+      type: "journey.created",
+      entityId: created.id,
+      actor: memberActor(viewer.id),
+      data: { domainId },
+      request,
+    });
+    return created;
   });
   return { ok: true, id: row.id };
 }
@@ -427,6 +443,8 @@ export async function publishJourney(
   journeyId: string,
   draft: JourneyContent,
   baseVersion: string,
+  request?: Request,
+  tx?: EventTx,
 ): Promise<JourneyResult<{ version: string }>> {
   const found = await editableRow(viewer, journeyId);
   if (!found) return fail(404, "Journey not found.");
@@ -434,15 +452,25 @@ export async function publishJourney(
   if (validateJourney(draft).length > 0) return fail(400, "Fix the listed issues before publishing.");
   const base = new Date(baseVersion);
   if (Number.isNaN(base.getTime())) return fail(400, "Missing version.");
-  const { count } = await prisma.onboardingJourney.updateMany({
-    where: { id: journeyId, updatedAt: base },
-    data: { draft: asJson(draft), published: asJson(draft), publishedAt: new Date() },
+  const conflict = await withEventsTx(tx, async (db) => {
+    const { count } = await db.onboardingJourney.updateMany({
+      where: { id: journeyId, updatedAt: base },
+      data: { draft: asJson(draft), published: asJson(draft), publishedAt: new Date() },
+    });
+    if (count === 0) return true;
+    const last = await db.onboardingJourneyVersion.findFirst({ where: { journeyId }, orderBy: { number: "desc" }, select: { number: true } });
+    const number = (last?.number ?? 0) + 1;
+    await db.onboardingJourneyVersion.create({ data: { journeyId, number, content: asJson(draft) } });
+    await emit(db, {
+      type: "journey.published",
+      entityId: journeyId,
+      actor: memberActor(viewer.id),
+      data: { domainId: found.row.domainId, versionNumber: number },
+      request,
+    });
+    return false;
   });
-  if (count === 0) return fail(409, "Someone else changed this journey. Reload to get their changes.");
-  const last = await prisma.onboardingJourneyVersion.findFirst({ where: { journeyId }, orderBy: { number: "desc" }, select: { number: true } });
-  await prisma.onboardingJourneyVersion.create({
-    data: { journeyId, number: (last?.number ?? 0) + 1, content: asJson(draft) },
-  });
+  if (conflict) return fail(409, "Someone else changed this journey. Reload to get their changes.");
   const saved = await prisma.onboardingJourney.findUniqueOrThrow({ where: { id: journeyId }, select: { updatedAt: true } });
   return { ok: true, version: version(saved.updatedAt) };
 }
@@ -452,26 +480,38 @@ export async function publishJourney(
  * pinned to the snapshot that was live, so they keep what they were doing;
  * new learners can't find or start it until it's published again.
  */
-export async function unpublishJourney(viewer: JourneyViewer, journeyId: string): Promise<JourneyResult<{ version: string }>> {
+export async function unpublishJourney(
+  viewer: JourneyViewer,
+  journeyId: string,
+  request?: Request,
+  tx?: EventTx,
+): Promise<JourneyResult<{ version: string }>> {
   const found = await editableRow(viewer, journeyId);
   if (!found) return fail(404, "Journey not found.");
   const live = found.row.published;
   if (!live) return fail(400, "This journey isn't published.");
-  await prisma.$transaction(async (tx) => {
-    let latest = await tx.onboardingJourneyVersion.findFirst({
+  await withEventsTx(tx, async (db) => {
+    let latest = await db.onboardingJourneyVersion.findFirst({
       where: { journeyId },
       orderBy: { number: "desc" },
       select: { id: true, number: true, content: true },
     });
     // Journeys published before versioning existed have no snapshot yet.
     if (!latest || !sameContent(latest.content, live)) {
-      latest = await tx.onboardingJourneyVersion.create({
+      latest = await db.onboardingJourneyVersion.create({
         data: { journeyId, number: (latest?.number ?? 0) + 1, content: live as Prisma.InputJsonValue },
         select: { id: true, number: true, content: true },
       });
     }
-    await tx.onboardingJourneyProgress.updateMany({ where: { journeyId, versionId: null }, data: { versionId: latest.id } });
-    await tx.onboardingJourney.update({ where: { id: journeyId }, data: { published: Prisma.DbNull, publishedAt: null } });
+    await db.onboardingJourneyProgress.updateMany({ where: { journeyId, versionId: null }, data: { versionId: latest.id } });
+    await db.onboardingJourney.update({ where: { id: journeyId }, data: { published: Prisma.DbNull, publishedAt: null } });
+    await emit(db, {
+      type: "journey.unpublished",
+      entityId: journeyId,
+      actor: memberActor(viewer.id),
+      data: { domainId: found.row.domainId, versionNumber: latest.number },
+      request,
+    });
   });
   const saved = await prisma.onboardingJourney.findUniqueOrThrow({ where: { id: journeyId }, select: { updatedAt: true } });
   return { ok: true, version: version(saved.updatedAt) };
@@ -524,6 +564,7 @@ export async function editDraft(
 export async function discardDraft(
   viewer: JourneyViewer,
   journeyId: string,
+  request?: Request,
 ): Promise<JourneyResult<{ deleted: boolean; version?: string }>> {
   const found = await editableRow(viewer, journeyId);
   if (!found) return fail(404, "Journey not found.");
@@ -539,7 +580,7 @@ export async function discardDraft(
     null;
   if (latest === null) {
     if (found.role !== "owner") return fail(403, "Only owners can delete a journey.");
-    await prisma.onboardingJourney.delete({ where: { id: journeyId } });
+    await removeJourney(viewer, journeyId, found.row.domainId, request);
     return { ok: true, deleted: true };
   }
   const saved = await prisma.onboardingJourney.update({
@@ -550,23 +591,59 @@ export async function discardDraft(
   return { ok: true, deleted: false, version: version(saved.updatedAt) };
 }
 
-export async function deleteJourney(viewer: JourneyViewer, journeyId: string): Promise<JourneyResult> {
+async function removeJourney(viewer: JourneyViewer, journeyId: string, domainId: string, request?: Request, tx?: EventTx) {
+  await withEventsTx(tx, async (db) => {
+    await db.onboardingJourney.delete({ where: { id: journeyId } });
+    await emit(db, {
+      type: "journey.deleted",
+      entityId: journeyId,
+      actor: memberActor(viewer.id),
+      data: { domainId },
+      request,
+    });
+  });
+}
+
+export async function deleteJourney(
+  viewer: JourneyViewer,
+  journeyId: string,
+  request?: Request,
+  tx?: EventTx,
+): Promise<JourneyResult> {
   const found = await editableRow(viewer, journeyId);
   if (!found) return fail(404, "Journey not found.");
   if (found.role !== "owner") return fail(403, "Only owners can delete a journey.");
-  await prisma.onboardingJourney.delete({ where: { id: journeyId } });
+  await removeJourney(viewer, journeyId, found.row.domainId, request, tx);
   return { ok: true };
 }
 
 // ─── Progress ────────────────────────────────────────────────────────────────
 
-export async function startJourney(viewer: JourneyViewer, journeyId: string): Promise<JourneyResult> {
-  const row = await prisma.onboardingJourney.findUnique({ where: { id: journeyId }, select: { published: true } });
+export async function startJourney(
+  viewer: JourneyViewer,
+  journeyId: string,
+  request?: Request,
+  tx?: EventTx,
+): Promise<JourneyResult> {
+  const row = await prisma.onboardingJourney.findUnique({
+    where: { id: journeyId },
+    select: { published: true, progress: { where: { userId: viewer.id }, select: { id: true } } },
+  });
   if (!row?.published) return fail(404, "Journey not found.");
-  await prisma.onboardingJourneyProgress.upsert({
-    where: { journeyId_userId: { journeyId, userId: viewer.id } },
-    create: { journeyId, userId: viewer.id },
-    update: {},
+  if (row.progress.length > 0) return { ok: true };
+  await withEventsTx(tx, async (db) => {
+    const { count } = await db.onboardingJourneyProgress.createMany({
+      data: [{ journeyId, userId: viewer.id }],
+      skipDuplicates: true,
+    });
+    if (count === 0) return;
+    await emit(db, {
+      type: "journey.progress.started",
+      entityId: journeyId,
+      actor: memberActor(viewer.id),
+      data: {},
+      request,
+    });
   });
   return { ok: true };
 }
@@ -581,6 +658,8 @@ export async function completeSteps(
   viewer: JourneyViewer,
   journeyId: string,
   keys: string[],
+  request?: Request,
+  tx?: EventTx,
 ): Promise<JourneyResult<{ completed: string[] }>> {
   const row = await prisma.onboardingJourney.findUnique({
     where: { id: journeyId },
@@ -614,17 +693,42 @@ export async function completeSteps(
   }
   const completed = [...done];
   if (done.size !== before || row.progress.length === 0) {
-    await prisma.onboardingJourneyProgress.upsert({
-      where: { journeyId_userId: { journeyId, userId: viewer.id } },
-      create: { journeyId, userId: viewer.id, completed },
-      update: { completed },
+    await withEventsTx(tx, async (db) => {
+      await db.onboardingJourneyProgress.upsert({
+        where: { journeyId_userId: { journeyId, userId: viewer.id } },
+        create: { journeyId, userId: viewer.id, completed },
+        update: { completed },
+      });
+      if (done.size === before) return;
+      await emit(db, {
+        type: "journey.progress.step_completed",
+        entityId: journeyId,
+        actor: memberActor(viewer.id),
+        data: { keys: completed.slice(before) },
+        request,
+      });
     });
   }
   return { ok: true, completed };
 }
 
-export async function resetProgress(viewer: JourneyViewer, journeyId: string): Promise<JourneyResult> {
-  await prisma.onboardingJourneyProgress.deleteMany({ where: { journeyId, userId: viewer.id } });
+export async function resetProgress(
+  viewer: JourneyViewer,
+  journeyId: string,
+  request?: Request,
+  tx?: EventTx,
+): Promise<JourneyResult> {
+  await withEventsTx(tx, async (db) => {
+    const { count } = await db.onboardingJourneyProgress.deleteMany({ where: { journeyId, userId: viewer.id } });
+    if (count === 0) return;
+    await emit(db, {
+      type: "journey.progress.reset",
+      entityId: journeyId,
+      actor: memberActor(viewer.id),
+      data: {},
+      request,
+    });
+  });
   return { ok: true };
 }
 
@@ -695,13 +799,24 @@ export async function addCollaborator(
   journeyId: string,
   userId: string,
   role: JourneyRole,
+  request?: Request,
+  tx?: EventTx,
 ): Promise<JourneyResult> {
   const collaborators = await managedCollaborators(viewer, journeyId);
   if (!collaborators) return fail(403, "Only owners can change who has access.");
   if (collaborators.some((c) => c.userId === userId)) return { ok: true };
   const member = await prisma.user.findFirst({ where: { id: userId, ...ACTIVE_LAB_MEMBER_WHERE }, select: { id: true } });
   if (!member) return fail(400, "Only current lab members can be added.");
-  await prisma.onboardingJourneyCollaborator.create({ data: { journeyId, userId, role: ROLE_TO_DB[role] } });
+  await withEventsTx(tx, async (db) => {
+    await db.onboardingJourneyCollaborator.create({ data: { journeyId, userId, role: ROLE_TO_DB[role] } });
+    await emit(db, {
+      type: "journey.access.granted",
+      entityId: journeyId,
+      actor: memberActor(viewer.id),
+      data: { userId, role: ROLE_TO_DB[role] },
+      request,
+    });
+  });
   return { ok: true };
 }
 
@@ -710,18 +825,48 @@ export async function setCollaboratorRole(
   journeyId: string,
   userId: string,
   role: JourneyRole,
+  request?: Request,
+  tx?: EventTx,
 ): Promise<JourneyResult> {
   const collaborators = await managedCollaborators(viewer, journeyId);
   if (!collaborators) return fail(403, "Only owners can change who has access.");
   if (role !== "owner" && isLastOwner(collaborators, userId)) return fail(400, "Every journey needs at least one owner.");
-  await prisma.onboardingJourneyCollaborator.updateMany({ where: { journeyId, userId }, data: { role: ROLE_TO_DB[role] } });
+  const current = collaborators.find((c) => c.userId === userId);
+  if (current?.role === ROLE_TO_DB[role]) return { ok: true };
+  await withEventsTx(tx, async (db) => {
+    const { count } = await db.onboardingJourneyCollaborator.updateMany({ where: { journeyId, userId }, data: { role: ROLE_TO_DB[role] } });
+    if (count === 0) return;
+    await emit(db, {
+      type: "journey.access.role_changed",
+      entityId: journeyId,
+      actor: memberActor(viewer.id),
+      data: { userId, from: current?.role ?? null, to: ROLE_TO_DB[role] },
+      request,
+    });
+  });
   return { ok: true };
 }
 
-export async function removeCollaborator(viewer: JourneyViewer, journeyId: string, userId: string): Promise<JourneyResult> {
+export async function removeCollaborator(
+  viewer: JourneyViewer,
+  journeyId: string,
+  userId: string,
+  request?: Request,
+  tx?: EventTx,
+): Promise<JourneyResult> {
   const collaborators = await managedCollaborators(viewer, journeyId);
   if (!collaborators) return fail(403, "Only owners can change who has access.");
   if (isLastOwner(collaborators, userId)) return fail(400, "Every journey needs at least one owner.");
-  await prisma.onboardingJourneyCollaborator.deleteMany({ where: { journeyId, userId } });
+  await withEventsTx(tx, async (db) => {
+    const { count } = await db.onboardingJourneyCollaborator.deleteMany({ where: { journeyId, userId } });
+    if (count === 0) return;
+    await emit(db, {
+      type: "journey.access.removed",
+      entityId: journeyId,
+      actor: memberActor(viewer.id),
+      data: { userId },
+      request,
+    });
+  });
   return { ok: true };
 }

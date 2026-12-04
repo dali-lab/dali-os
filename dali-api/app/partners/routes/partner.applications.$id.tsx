@@ -9,6 +9,7 @@ import { PartnerSowEditor } from "~/partners/components/PartnerSowEditor";
 import { SowApproveButton } from "~/partners/components/SowApproveButton";
 import type { Route } from "./+types/partner.applications.$id";
 import { prisma } from "~/lib/db.server";
+import { updatePartnerApplication } from "~/partners/lib/partner-application-update.server";
 import { resolvePhotoUrl } from "~/lib/photo";
 import { fullName, termCodeLabel } from "~/lib/display";
 import { requirePartnerAccount } from "~/partners/lib/partner-auth.server";
@@ -137,7 +138,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
   const title = (form.get("title") as string | null)?.trim() ?? "";
   if (!title) return { error: "A title is required." };
-  await prisma.partnerApplication.update({ where: { id: application.id }, data: { title } });
+  await updatePartnerApplication(application.id, { title }, { actorUserId: ctx.auth.user.sub, request });
   return { ok: true };
 }
 

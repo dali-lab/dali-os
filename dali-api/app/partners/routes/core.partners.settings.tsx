@@ -1,3 +1,4 @@
+import { memberActor } from "~/lib/events/emit.server";
 import { Navigate, redirect, useSearchParams } from "react-router";
 import type { Route } from "./+types/core.partners.settings";
 import { requireAuth, isNonMember } from "~/lib/auth";
@@ -201,6 +202,8 @@ export async function action({ request }: Route.ActionArgs) {
     if (!binding) return { error: "Choose a form first." };
     const result = await setFormPublished(binding.formId, form.get("published") === "1", {
       clearWindow: true,
+      actor: memberActor(auth.user.sub),
+      request,
     });
     if ("error" in result) return { error: result.error };
     return { ok: true };

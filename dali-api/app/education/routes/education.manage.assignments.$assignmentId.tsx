@@ -106,6 +106,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   const scoreRaw = String(formData.get("score") ?? "");
   const scoreParsed = scoreRaw !== "" ? parseInt(scoreRaw, 10) : null;
   const result = await gradeSubmission({
+    request,
     submissionId: String(formData.get("submissionId") ?? ""),
     offeringId,
     grade: String(formData.get("grade") ?? ""),

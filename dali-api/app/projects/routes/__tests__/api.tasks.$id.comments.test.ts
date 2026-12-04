@@ -1,5 +1,9 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/auth", () => ({
   requireMemberSession: vi.fn(),
   requireProjectEditAccess: vi.fn(),
@@ -74,7 +78,7 @@ beforeEach(() => {
       author: { id: CALLER, firstName: "Ada", lastName: "Lovelace" },
     }),
   };
-  mockPrisma.$transaction = vi.fn((ops: Promise<unknown>[]) => Promise.all(ops));
+  mockPrisma.$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(mockPrisma));
 });
 
 describe("GET /api/tasks/:id/comments", () => {

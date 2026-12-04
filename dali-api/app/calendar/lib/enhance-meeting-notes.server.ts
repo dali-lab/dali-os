@@ -18,6 +18,7 @@
 // NEVER log the transcript, the note's text, or the model's raw response.
 
 import { prisma } from "~/lib/db.server";
+import { emit, memberActor, withEvents } from "~/lib/events/emit.server";
 import { checkRateLimit } from "~/lib/rate-limit";
 import { canRecordInto, resolveSpeakerNames, storedLines } from "~/calendar/lib/meeting-recording.server";
 import { getCollabServer } from "~/collab/server";
@@ -179,7 +180,15 @@ export async function enhanceMeetingNotes(ctx: EnhanceCtx, input: EnhanceInput) 
     ctx.user.dartmouthEmail ||
     callerId;
   const enhancedAt = new Date();
-  await prisma.meetingRecording.update({ where: { id: rec.id }, data: { enhancedAt, enhancedBy } });
+  await withEvents(async (tx) => {
+    await tx.meetingRecording.update({ where: { id: rec.id }, data: { enhancedAt, enhancedBy } });
+    await emit(tx, {
+      type: "meeting_recording.notes_enhanced",
+      entityId: rec.id,
+      actor: memberActor(callerId),
+      data: {},
+    });
+  });
 
   return { applied: true, enhancedAt: enhancedAt.toISOString(), enhancedBy };
 }

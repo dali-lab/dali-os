@@ -4,9 +4,14 @@ import { handleToggleMeetingTimeEntry } from "~/calendar/lib/calendar-actions/me
 const db = vi.hoisted(() => ({
   scheduledMeeting: { findUnique: vi.fn() },
   meetingException: { findMany: vi.fn() },
-  timeEntry: { upsert: vi.fn(), createMany: vi.fn(), findUnique: vi.fn(), deleteMany: vi.fn() },
+}));
+const writes = vi.hoisted(() => ({
+  upsertTimeEntry: vi.fn(),
+  createTimeEntriesSkippingDuplicates: vi.fn(),
+  deleteTimeEntriesWhere: vi.fn(),
 }));
 vi.mock("~/lib/db.server", () => ({ prisma: db }));
+vi.mock("~/calendar/lib/time-entry-writes.server", () => writes);
 vi.mock("~/calendar/lib/meeting-roster.server", () => ({ resolveMeetingOccurrence: vi.fn() }));
 vi.mock("~/calendar/lib/calendar-external.server", () => ({ canActOnMeeting: vi.fn() }));
 vi.mock("~/calendar/lib/timesheet-mirror.server", () => ({ removeTimeEntryFromGoogle: vi.fn() }));
@@ -62,7 +67,8 @@ beforeEach(() => {
     end: CLICKED_END,
   });
   db.meetingException.findMany.mockResolvedValue([] as never);
-  db.timeEntry.createMany.mockResolvedValue({ count: 0 } as never);
+  writes.createTimeEntriesSkippingDuplicates.mockResolvedValue([]);
+  writes.deleteTimeEntriesWhere.mockResolvedValue([]);
 });
 
 afterEach(() => {
@@ -76,13 +82,14 @@ describe("handleToggleMeetingTimeEntry on a recurring meeting", () => {
 
     expect(await handleToggleMeetingTimeEntry(toggleOn, ctx)).toBeNull();
 
-    expect(db.timeEntry.upsert).toHaveBeenCalledTimes(1);
-    expect(db.timeEntry.createMany).toHaveBeenCalledTimes(1);
-    const { data, skipDuplicates } = db.timeEntry.createMany.mock.calls[0]![0] as {
-      data: { occurrenceStart: Date; hours: number; userId: string; source: string }[];
-      skipDuplicates: boolean;
-    };
-    expect(skipDuplicates).toBe(true);
+    expect(writes.upsertTimeEntry).toHaveBeenCalledTimes(1);
+    expect(writes.createTimeEntriesSkippingDuplicates).toHaveBeenCalledTimes(1);
+    const data = writes.createTimeEntriesSkippingDuplicates.mock.calls[0]![0] as {
+      occurrenceStart: Date;
+      hours: number;
+      userId: string;
+      source: string;
+    }[];
     expect(data.map((d) => d.occurrenceStart.toISOString())).toEqual([
       "2026-11-04T15:00:00.000Z",
       "2026-11-11T15:00:00.000Z",
@@ -104,7 +111,7 @@ describe("handleToggleMeetingTimeEntry on a recurring meeting", () => {
 
     await handleToggleMeetingTimeEntry(toggleOn, ctx);
 
-    const { data } = db.timeEntry.createMany.mock.calls[0]![0] as { data: { occurrenceStart: Date }[] };
+    const data = writes.createTimeEntriesSkippingDuplicates.mock.calls[0]![0] as { occurrenceStart: Date }[];
     expect(data.map((d) => d.occurrenceStart.toISOString())).not.toContain("2026-11-18T15:00:00.000Z");
     expect(data).toHaveLength(3);
   });
@@ -114,7 +121,7 @@ describe("handleToggleMeetingTimeEntry on a recurring meeting", () => {
 
     await handleToggleMeetingTimeEntry(toggleOn, ctx);
 
-    const { data } = db.timeEntry.createMany.mock.calls[0]![0] as { data: { occurrenceStart: Date }[] };
+    const data = writes.createTimeEntriesSkippingDuplicates.mock.calls[0]![0] as { occurrenceStart: Date }[];
     for (const row of data) {
       expect(row.occurrenceStart.getTime()).toBeLessThan(Date.now());
     }
@@ -125,22 +132,23 @@ describe("handleToggleMeetingTimeEntry on a recurring meeting", () => {
 
     await handleToggleMeetingTimeEntry(toggleOn, ctx);
 
-    expect(db.timeEntry.upsert).toHaveBeenCalledTimes(1);
-    expect(db.timeEntry.createMany).not.toHaveBeenCalled();
+    expect(writes.upsertTimeEntry).toHaveBeenCalledTimes(1);
+    expect(writes.createTimeEntriesSkippingDuplicates).not.toHaveBeenCalled();
   });
 
   it("removes only the clicked occurrence when toggled off", async () => {
     db.scheduledMeeting.findUnique.mockResolvedValue(meeting() as never);
-    db.timeEntry.findUnique.mockResolvedValue(null as never);
 
     await handleToggleMeetingTimeEntry(
       { meetingId: "m1", onTimesheet: false, occurrence: CLICKED_START.toISOString() } as never,
       ctx,
     );
 
-    expect(db.timeEntry.deleteMany).toHaveBeenCalledWith({
-      where: { scheduledMeetingId: "m1", occurrenceStart: CLICKED_START, userId: "u1" },
+    expect(writes.deleteTimeEntriesWhere).toHaveBeenCalledWith({
+      scheduledMeetingId: "m1",
+      occurrenceStart: CLICKED_START,
+      userId: "u1",
     });
-    expect(db.timeEntry.createMany).not.toHaveBeenCalled();
+    expect(writes.createTimeEntriesSkippingDuplicates).not.toHaveBeenCalled();
   });
 });

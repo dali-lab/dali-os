@@ -1,6 +1,6 @@
 import { BadRequestError, ForbiddenError, NotFoundError } from "~/lib/http-error";
 import { prisma } from "~/lib/db.server";
-import { logAuditEvent } from "~/lib/audit";
+import { emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 import { canManageFileSharing, canViewFile } from "~/lib/fileAccess.server";
 import { addFileShare, removeFileShare } from "~/lib/file-sharing.server";
 import type { SharePrincipalType } from "~/generated/prisma/client";
@@ -122,6 +122,8 @@ export async function setFileGeneralAccess(
   fileId: string,
   actorId: string,
   input: { linkAccess: LinkAccess; linkPermission: SharePermission },
+  tx?: EventTx,
+  request?: Request,
 ): Promise<{ linkAccess: LinkAccess; linkPermission: SharePermission }> {
   const { linkAccess } = input;
   if (linkAccess !== "Restricted" && linkAccess !== "LabMembers") {
@@ -131,12 +133,15 @@ export async function setFileGeneralAccess(
     throw new FileGeneralAccessError("Links can't grant full access");
   }
   const linkPermission = linkAccess === "Restricted" ? "View" : input.linkPermission;
-  await prisma.projectFile.update({ where: { id: fileId }, data: { linkAccess, linkPermission } });
-  await logAuditEvent({
-    action: "projectFile.general-access",
-    userId: actorId,
-    targetId: fileId,
-    metadata: { linkAccess, linkPermission },
+  await withEventsTx(tx, async (db) => {
+    await db.projectFile.update({ where: { id: fileId }, data: { linkAccess, linkPermission } });
+    await emit(db, {
+      type: "file.access_changed",
+      entityId: fileId,
+      actor: memberActor(actorId),
+      data: { linkAccess, linkPermission },
+      request,
+    });
   });
   return { linkAccess, linkPermission };
 }
@@ -172,15 +177,11 @@ export async function shareFileWith(args: {
 }): Promise<{ ok: true; alreadyShared: boolean; changed: boolean }> {
   const { fileId, actorId, principalType, principalId, permission, request } = args;
   const context = await requireFileShareManager(fileId, actorId, request);
-  const res = await addFileShare(fileId, actorId, principalType, principalId, permission);
-  if (!res.changed) return res;
-  await logAuditEvent({
-    action: "projectFile.share",
-    userId: actorId,
-    targetId: fileId,
-    metadata: { principalType, principalId, permission, ...(args.via ? { via: args.via } : {}) },
+  const res = await addFileShare(fileId, actorId, principalType, principalId, permission, {
     request,
+    via: args.via,
   });
+  if (!res.changed) return res;
   if (principalType === "User" && principalId !== actorId) {
     await notifyFileShared({
       fileId,
@@ -201,13 +202,5 @@ export async function unshareFile(args: {
 }): Promise<void> {
   const { fileId, actorId, shareId, request } = args;
   await requireFileShareManager(fileId, actorId, request);
-  if (await removeFileShare(fileId, shareId)) {
-    await logAuditEvent({
-      action: "projectFile.unshare",
-      userId: actorId,
-      targetId: fileId,
-      metadata: { shareId, ...(args.via ? { via: args.via } : {}) },
-      request,
-    });
-  }
+  await removeFileShare(fileId, shareId, actorId, { request, via: args.via });
 }

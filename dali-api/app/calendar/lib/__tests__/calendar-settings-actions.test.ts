@@ -1,6 +1,16 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+  emitMany: vi.fn().mockResolvedValue(undefined),
+}));
+vi.mock("~/calendar/lib/time-entry-writes.server", () => ({
+  deleteTimeEntriesWhere: vi.fn(),
+  upsertTimeEntry: vi.fn(),
+  createTimeEntriesSkippingDuplicates: vi.fn(),
+}));
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
   forbidden: () => new Response("forbidden", { status: 403 }),
@@ -99,6 +109,7 @@ vi.mock("~/rooms/lib/rooms.server", () => ({
 }));
 vi.mock("~/calendar/lib/meeting-link.server", () => ({ meetingLinkRedirect: vi.fn() }));
 
+import { deleteTimeEntriesWhere, upsertTimeEntry } from "~/calendar/lib/time-entry-writes.server";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { isLabMember, isLabMemberOrAlum } from "~/lib/roles";
@@ -499,6 +510,7 @@ describe("toggle-meeting-time-entry", () => {
   beforeEach(() => {
     db.scheduledMeeting!.findUnique!.mockResolvedValue(meeting());
     vi.mocked(resolveMeetingOccurrence).mockResolvedValue({ originalStart: start, start, end } as never);
+    vi.mocked(deleteTimeEntriesWhere).mockResolvedValue([]);
   });
 
   it("404s a missing or cancelled meeting", async () => {
@@ -507,7 +519,7 @@ describe("toggle-meeting-time-entry", () => {
 
     db.scheduledMeeting!.findUnique!.mockResolvedValue(meeting({ status: "Cancelled" }));
     expect((await post(on))!.status).toBe(404);
-    expect(db.timeEntry!.upsert).not.toHaveBeenCalled();
+    expect(upsertTimeEntry).not.toHaveBeenCalled();
   });
 
   it("refuses someone who was not invited to a scoped meeting", async () => {
@@ -516,21 +528,21 @@ describe("toggle-meeting-time-entry", () => {
     const res = await post(on);
 
     expect(res!.status).toBe(403);
-    expect(db.timeEntry!.upsert).not.toHaveBeenCalled();
+    expect(upsertTimeEntry).not.toHaveBeenCalled();
   });
 
   it("lets the organizer log it even when not on the participant list", async () => {
     db.scheduledMeeting!.findUnique!.mockResolvedValue(meeting({ organizerId: "u1", participantUserIds: [] }));
 
     expect(await post(on)).toBeNull();
-    expect(db.timeEntry!.upsert).toHaveBeenCalled();
+    expect(upsertTimeEntry).toHaveBeenCalled();
   });
 
   it("lets any lab member log an open (None scope) meeting they were not individually invited to", async () => {
     db.scheduledMeeting!.findUnique!.mockResolvedValue(meeting({ scopeType: "None", participantUserIds: [] }));
 
     expect(await post(on)).toBeNull();
-    expect(db.timeEntry!.upsert).toHaveBeenCalled();
+    expect(upsertTimeEntry).toHaveBeenCalled();
   });
 
   it("refuses an alum an open (None scope) meeting they were not invited to", async () => {
@@ -538,15 +550,15 @@ describe("toggle-meeting-time-entry", () => {
     db.scheduledMeeting!.findUnique!.mockResolvedValue(meeting({ scopeType: "None", participantUserIds: [] }));
 
     expect((await post(on))?.status).toBe(403);
-    expect(db.timeEntry!.upsert).not.toHaveBeenCalled();
+    expect(upsertTimeEntry).not.toHaveBeenCalled();
   });
 
   it("upserts a Meeting-sourced row from the occurrence, keyed per user and occurrence, with hours from its length", async () => {
     expect(await post(on)).toBeNull();
 
-    expect(db.timeEntry!.upsert).toHaveBeenCalledWith({
-      where: { scheduledMeetingId_occurrenceStart_userId: key },
-      create: {
+    expect(upsertTimeEntry).toHaveBeenCalledWith(
+      { scheduledMeetingId_occurrenceStart_userId: key },
+      {
         ...key,
         source: "Meeting",
         projectId: "p1",
@@ -555,8 +567,8 @@ describe("toggle-meeting-time-entry", () => {
         startTime: start,
         endTime: end,
       },
-      update: { projectId: "p1", date: start, hours: 1.5, startTime: start, endTime: end },
-    });
+      { projectId: "p1", date: start, hours: 1.5, startTime: start, endTime: end },
+    );
   });
 
   it("resolves the occurrence the client named", async () => {
@@ -571,27 +583,27 @@ describe("toggle-meeting-time-entry", () => {
     const res = await post(on);
 
     expect(res!.status).toBe(400);
-    expect(db.timeEntry!.upsert).not.toHaveBeenCalled();
+    expect(upsertTimeEntry).not.toHaveBeenCalled();
   });
 
   it("removes the row and its Google mirror when switched off", async () => {
     const existing = { id: "t1" };
-    db.timeEntry!.findUnique!.mockResolvedValue(existing);
+    vi.mocked(deleteTimeEntriesWhere).mockResolvedValue([existing] as never);
     vi.mocked(removeTimeEntryFromGoogle).mockResolvedValue(undefined as never);
 
     expect(await post({ ...on, onTimesheet: "false" })).toBeNull();
 
     expect(removeTimeEntryFromGoogle).toHaveBeenCalledWith(existing);
-    expect(db.timeEntry!.deleteMany).toHaveBeenCalledWith({ where: key });
+    expect(deleteTimeEntriesWhere).toHaveBeenCalledWith(key);
   });
 
   it("still deletes the row when the Google cleanup fails, and skips cleanup when there is no row", async () => {
-    db.timeEntry!.findUnique!.mockResolvedValue({ id: "t1" });
+    vi.mocked(deleteTimeEntriesWhere).mockResolvedValue([{ id: "t1" }] as never);
     vi.mocked(removeTimeEntryFromGoogle).mockRejectedValue(new Error("gone"));
-    await post({ ...on, onTimesheet: "false" });
-    expect(db.timeEntry!.deleteMany).toHaveBeenCalledTimes(1);
+    expect(await post({ ...on, onTimesheet: "false" })).toBeNull();
+    expect(deleteTimeEntriesWhere).toHaveBeenCalledTimes(1);
 
-    db.timeEntry!.findUnique!.mockResolvedValue(null);
+    vi.mocked(deleteTimeEntriesWhere).mockResolvedValue([]);
     vi.mocked(removeTimeEntryFromGoogle).mockClear();
     await post({ ...on, onTimesheet: "false" });
     expect(removeTimeEntryFromGoogle).not.toHaveBeenCalled();
@@ -601,7 +613,7 @@ describe("toggle-meeting-time-entry", () => {
     db.scheduledMeeting!.findUnique!.mockResolvedValue(meeting({ selectedAt: null }));
 
     expect(await post({ ...on, onTimesheet: "false" })).toBeNull();
-    expect(db.timeEntry!.deleteMany).toHaveBeenCalled();
+    expect(deleteTimeEntriesWhere).toHaveBeenCalledWith(key);
   });
 });
 

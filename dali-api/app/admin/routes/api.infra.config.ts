@@ -20,5 +20,5 @@ export async function action({ request }: Route.ActionArgs) {
   const exists = await prisma.project.findUnique({ where: { id: projectId }, select: { id: true } });
   if (!exists) return Response.json({ error: "Unknown project" }, { status: 404 });
 
-  return Response.json(await saveInfraConfig({ userId: auth.user.sub, projectId, form, request }));
+  return Response.json(await saveInfraConfig({ userId: auth.user.sub, projectId, form, request, canLinkVault: true }));
 }

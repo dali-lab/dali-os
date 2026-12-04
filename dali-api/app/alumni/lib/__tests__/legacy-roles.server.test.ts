@@ -1,7 +1,12 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 
+import { emit } from "~/lib/events/emit.server";
 import { mockedPrisma } from "~/test-utils/prisma";
 import { listLegacyProjects, listRoleOptions, setLegacyRole } from "../legacy-roles.server";
 
@@ -80,6 +85,35 @@ describe("setLegacyRole", () => {
     });
   });
 
+  it("emits alumni.legacy_role.set for the alum with the number of rows moved", async () => {
+    db.projectAssignment.findMany
+      .mockResolvedValueOnce([
+        { id: "a1", termId: "t1" },
+        { id: "a2", termId: "t2" },
+      ] as never)
+      .mockResolvedValueOnce([{ termId: "t1" }] as never);
+    await setLegacyRole("u1", "p1", "d1");
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "alumni.legacy_role.set",
+      entityId: "u1",
+      actor: { kind: "member", userId: "u1" },
+      data: { projectId: "p1", domainId: "d1", moved: 1 },
+    });
+  });
+
+  it("emits nothing when the write throws", async () => {
+    db.projectAssignment.findMany.mockResolvedValueOnce([{ id: "a1", termId: "t1" }] as never);
+    db.projectAssignment.updateMany.mockRejectedValue(new Error("boom"));
+    await expect(setLegacyRole("u1", "p1", "d1")).rejects.toThrow("boom");
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("uses a passed transaction instead of opening one", async () => {
+    db.projectAssignment.findMany.mockResolvedValueOnce([{ id: "a1", termId: "t1" }] as never);
+    await setLegacyRole("u1", "p1", "d1", db as never);
+    expect(db.$transaction).not.toHaveBeenCalled();
+  });
+
   it("runs the lookups and writes in one transaction", async () => {
     db.projectAssignment.findMany.mockResolvedValueOnce([{ id: "a1", termId: "t1" }] as never);
     await setLegacyRole("u1", "p1", "d1");
@@ -99,6 +133,7 @@ describe("setLegacyRole", () => {
     db.domain.findFirst.mockResolvedValue(null);
     await expect(setLegacyRole("u1", "p1", "dx")).rejects.toMatchObject({ status: 400 });
     expect(db.$transaction).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("rejects Legacy as the pick", async () => {

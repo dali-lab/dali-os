@@ -10,6 +10,11 @@ const p = vi.hoisted(() => ({
   },
   booking: { groupBy: vi.fn() },
   user: { findUniqueOrThrow: vi.fn(), findFirst: vi.fn() },
+  $transaction: vi.fn(),
+}));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("~/lib/db.server", () => ({ prisma: p, Prisma: {} }));
 vi.mock("~/lib/s3.server", () => ({
@@ -17,6 +22,7 @@ vi.mock("~/lib/s3.server", () => ({
   getDownloadUrl: vi.fn(async (key: string) => `https://s3.example.com/${key}?signed`),
 }));
 
+import { emit } from "~/lib/events/emit.server";
 import {
   createLink,
   duplicateLink,
@@ -75,6 +81,7 @@ function row(over: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  p.$transaction.mockImplementation(async (fn: (tx: typeof p) => unknown) => fn(p));
   p.user.findUniqueOrThrow.mockResolvedValue(owner);
   p.bookingLink.findMany.mockResolvedValue([]);
   p.booking.groupBy.mockResolvedValue([]);
@@ -200,6 +207,46 @@ describe("updateLink", () => {
     expect(data.title).toBe("Renamed");
     expect("listed" in data).toBe(false);
     expect("bufferMin" in data).toBe(false);
+  });
+});
+
+describe("booking link events", () => {
+  const actor = { kind: "member", userId: "u1" };
+
+  it("emits created with the new id, and none when the slug race is lost", async () => {
+    p.bookingLink.create.mockImplementationOnce(async ({ data }: { data: Record<string, unknown> }) => row({ ...data, id: "l9" }));
+    await createLink("u1", { title: "General meeting" });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(p, {
+      type: "booking_link.created",
+      entityId: "l9",
+      actor,
+      data: { duplicated: false },
+    });
+    vi.mocked(emit).mockClear();
+    p.bookingLink.create.mockRejectedValueOnce({ code: "P2002" });
+    expect(await createLink("u1", { title: "General meeting" })).toMatchObject({ ok: false });
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("emits updated for an edit and for pause and resume, only for the owner", async () => {
+    p.bookingLink.findUnique.mockResolvedValue(row());
+    await updateLink("u1", "l1", { title: "New" });
+    expect(emit).toHaveBeenLastCalledWith(p, { type: "booking_link.updated", entityId: "l1", actor, data: { change: "edited" } });
+    await setLinkPaused("u1", "l1", true);
+    expect(emit).toHaveBeenLastCalledWith(p, expect.objectContaining({ data: { change: "paused" } }));
+    await setLinkPaused("u1", "l1", false);
+    expect(emit).toHaveBeenLastCalledWith(p, expect.objectContaining({ data: { change: "resumed" } }));
+    vi.mocked(emit).mockClear();
+    p.bookingLink.findUnique.mockResolvedValue(row({ ownerId: "other" }));
+    await updateLink("u1", "l1", { title: "x" });
+    await setLinkPaused("u1", "l1", true);
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("emits created as a duplicate", async () => {
+    p.bookingLink.findUnique.mockResolvedValue(row());
+    await duplicateLink("u1", "l1");
+    expect(emit).toHaveBeenCalledExactlyOnceWith(p, expect.objectContaining({ type: "booking_link.created", data: { duplicated: true } }));
   });
 });
 

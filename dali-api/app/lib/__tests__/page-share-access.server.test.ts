@@ -10,7 +10,10 @@ vi.mock("~/lib/db.server", () => ({
     $transaction: vi.fn().mockResolvedValue([]),
   },
 }));
-vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn(), isProjectMember: vi.fn() }));
 vi.mock("~/lib/page-sharing.server", () => ({ sharePermissionFor: vi.fn() }));
 vi.mock("~/lib/pages.server", () => ({ collectSubtree: vi.fn() }));
@@ -29,7 +32,7 @@ import { isCore, isProjectMember } from "~/lib/roles";
 import { sharePermissionFor } from "~/lib/page-sharing.server";
 import { labDocAccess } from "~/lib/lab-documents.server";
 import { noteAccess } from "~/members/lib/personal-notes.server";
-import { logAuditEvent } from "~/lib/audit";
+import { emit } from "~/lib/events/emit.server";
 import { notify } from "~/lib/notify.server";
 import {
   setFolderScope,
@@ -48,7 +51,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   m.page.findUnique.mockResolvedValue({ kind: "Folder" });
   m.groupDefinition.findUnique.mockResolvedValue({ id: "grp_core" });
-  m.$transaction.mockResolvedValue([]);
+  m.$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(m));
   vi.mocked(collectSubtree).mockResolvedValue({ ids: [], height: 0 });
 });
 
@@ -110,14 +113,39 @@ describe("setFolderScope — narrowing a folder restricts what's already inside"
   it("writes the folder and its subtree in one transaction", async () => {
     vi.mocked(collectSubtree).mockResolvedValue({ ids: ["c1"], height: 1 });
     await setFolderScope("f1", "u1", { scopeKind: "Group", scopeGroupId: "grp_core" });
-    // Either both land or neither does — a half-applied scope is a leak.
     expect(m.$transaction).toHaveBeenCalledTimes(1);
-    expect(m.$transaction.mock.calls[0][0]).toHaveLength(2);
+    expect(m.page.update).toHaveBeenCalledTimes(1);
+    expect(m.page.updateMany).toHaveBeenCalledTimes(1);
+    expect(emit).toHaveBeenCalledExactlyOnceWith(m, {
+      type: "document.folder_scope_changed",
+      entityId: "f1",
+      actor: { kind: "member", userId: "u1" },
+      data: { scopeKind: "Group", scopeGroupId: "grp_core", scopePermission: "Edit", restrictedDescendants: 1 },
+      request: undefined,
+    });
+  });
+
+  it("rolls nothing out and emits nothing when the subtree write throws", async () => {
+    vi.mocked(collectSubtree).mockResolvedValue({ ids: ["c1"], height: 1 });
+    m.page.updateMany.mockRejectedValue(new Error("boom"));
+    await expect(
+      setFolderScope("f1", "u1", { scopeKind: "Group", scopeGroupId: "grp_core" }),
+    ).rejects.toThrow("boom");
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("uses a passed transaction", async () => {
+    const tx = { page: { update: vi.fn(), updateMany: vi.fn() } } as any;
+    await setFolderScope("f1", "u1", { scopeKind: "Private" }, tx);
+    expect(tx.page.update).toHaveBeenCalled();
+    expect(m.$transaction).not.toHaveBeenCalled();
+    expect(emit).toHaveBeenCalledWith(tx, expect.objectContaining({ type: "document.folder_scope_changed" }));
   });
 
   it("skips the updateMany entirely for an empty folder", async () => {
     await setFolderScope("f1", "u1", { scopeKind: "Group", scopeGroupId: "grp_core" });
-    expect(m.$transaction.mock.calls[0][0]).toHaveLength(1);
+    expect(m.page.update).toHaveBeenCalledTimes(1);
+    expect(m.page.updateMany).not.toHaveBeenCalled();
   });
 
   it("refuses a non-folder", async () => {
@@ -261,14 +289,24 @@ describe("setGeneralAccess — invariants", () => {
     ).resolves.toEqual({ linkAccess: "SignedIn", linkPermission: "Edit" });
   });
 
-  it("audits the change with the actor and the stored values", async () => {
-    await setGeneralAccess("p1", "actor", { linkAccess: "Public", linkPermission: "Edit" });
-    expect(logAuditEvent).toHaveBeenCalledWith({
-      action: "page.general-access",
-      userId: "actor",
-      targetId: "p1",
-      metadata: { linkAccess: "Public", linkPermission: "View" },
+  it("emits document.access_changed with the actor and the stored values", async () => {
+    const request = new Request("http://x");
+    await setGeneralAccess("p1", "actor", { linkAccess: "Public", linkPermission: "Edit" }, undefined, request);
+    expect(emit).toHaveBeenCalledExactlyOnceWith(m, {
+      type: "document.access_changed",
+      entityId: "p1",
+      actor: { kind: "member", userId: "actor" },
+      data: { linkAccess: "Public", linkPermission: "View" },
+      request,
     });
+  });
+
+  it("emits nothing when the update throws", async () => {
+    m.page.update.mockRejectedValue(new Error("boom"));
+    await expect(
+      setGeneralAccess("p1", "actor", { linkAccess: "LabMembers", linkPermission: "View" }),
+    ).rejects.toThrow("boom");
+    expect(emit).not.toHaveBeenCalled();
   });
 });
 

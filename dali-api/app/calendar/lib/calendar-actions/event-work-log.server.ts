@@ -1,4 +1,4 @@
-import { prisma } from "~/lib/db.server";
+import { deleteTimeEntriesWhere, updateTimeEntriesWhere, upsertTimeEntry } from "~/calendar/lib/time-entry-writes.server";
 import { type RoleInstance, resolveRoleRef } from "~/lib/roles";
 
 /** The validated "Count this as work" half of an event form. */
@@ -80,7 +80,7 @@ export async function writeEventWorkLog(opts: {
   const { userId, eventId, work } = opts;
   if (work.kind === "none") return;
   if (work.kind === "clear") {
-    await prisma.timeEntry.deleteMany({ where: { userId, sourceEventId: eventId } });
+    await deleteTimeEntriesWhere({ userId, sourceEventId: eventId });
     return;
   }
   const { log } = work;
@@ -97,11 +97,11 @@ export async function writeEventWorkLog(opts: {
     endTime,
     sourceCalendarLinkId: opts.linkId,
   };
-  await prisma.timeEntry.upsert({
-    where: { sourceEventId_userId: { sourceEventId: eventId, userId } },
-    create: { userId, source: "Manual", sourceEventId: eventId, ...common },
-    update: common,
-  });
+  await upsertTimeEntry(
+    { sourceEventId_userId: { sourceEventId: eventId, userId } },
+    { userId, source: "Manual", sourceEventId: eventId, ...common },
+    common,
+  );
 }
 
 /** Keep a linked work log in step when its event is dragged or resized on the
@@ -114,15 +114,15 @@ export async function retimeEventWorkLog(
 ): Promise<void> {
   const startTime = new Date(startIso);
   const endTime = new Date(endIso);
-  await prisma.timeEntry.updateMany({
-    where: { userId, sourceEventId: eventId },
-    data: {
+  await updateTimeEntriesWhere(
+    { userId, sourceEventId: eventId },
+    {
       date: startTime,
       startTime,
       endTime,
       hours: (endTime.getTime() - startTime.getTime()) / 3_600_000,
     },
-  });
+  );
 }
 
 /** Work can only hang off one concrete, timed occurrence. Repeats have no single

@@ -14,7 +14,8 @@
 import { prisma } from "~/lib/db.server";
 import { jobByName, resolveJobSettings } from "~/jobs/registry";
 import type { JobContext, JobResult } from "~/jobs/registry";
-import { ARCHIVABLE_STATUSES } from "~/projects/lib/task-archive.server";
+import { SYSTEM } from "~/lib/events/emit.server";
+import { ARCHIVABLE_STATUSES, archiveTasks } from "~/projects/lib/task-archive.server";
 
 const DEFAULT_ARCHIVE_AFTER_DAYS = 7;
 
@@ -32,9 +33,10 @@ export async function archiveIdleTasks(opts: {
     project: { kind: { not: "AlumniOutreach" as const } },
   };
 
-  const { count } = await prisma.task.updateMany({
-    where: { archivedAt: null, status: "Done", completedAt: { lt: cutoff }, ...scope },
-    data: { archivedAt: opts.now },
+  const count = await archiveTasks({
+    where: { status: "Done", completedAt: { lt: cutoff }, ...scope },
+    now: opts.now,
+    actor: SYSTEM,
   });
 
   // Cancelled tasks and Done rows without completedAt: age from the latest
@@ -66,11 +68,7 @@ export async function archiveIdleTasks(opts: {
       .filter((c) => (lastChange.get(c.id) ?? c.updatedAt).getTime() < cutoff.getTime())
       .map((c) => c.id);
     if (ids.length > 0) {
-      const res = await prisma.task.updateMany({
-        where: { id: { in: ids }, archivedAt: null },
-        data: { archivedAt: opts.now },
-      });
-      archived += res.count;
+      archived += await archiveTasks({ where: { id: { in: ids } }, now: opts.now, actor: SYSTEM });
     }
     if (candidates.length < FALLBACK_PAGE) break;
   }
@@ -118,11 +116,7 @@ export async function archiveOutreachAfterInitiativeEnd(now: Date): Promise<numb
     })
     .map((c) => c.id);
   if (ids.length === 0) return 0;
-  const { count } = await prisma.task.updateMany({
-    where: { id: { in: ids }, archivedAt: null },
-    data: { archivedAt: now },
-  });
-  return count;
+  return archiveTasks({ where: { id: { in: ids } }, now, actor: SYSTEM });
 }
 
 /** Resolve the operator-editable threshold (Admin → Jobs), falling back to default. */

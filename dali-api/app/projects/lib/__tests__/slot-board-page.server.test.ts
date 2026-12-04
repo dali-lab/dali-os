@@ -173,7 +173,7 @@ describe("set-slot-published with core-term-forms on", () => {
     vi.mocked(termFormsEnabled).mockResolvedValue(false);
     vi.mocked(setSlotPublished).mockResolvedValue({ ok: true } as never);
     await slotBoardAction(post({ intent: "set-slot-published", published: "1" }), "level-up");
-    expect(setSlotPublished).toHaveBeenCalledWith("c1", "level-up", true);
+    expect(setSlotPublished).toHaveBeenCalledWith("c1", "level-up", true, expect.any(String));
     expect(h.reopenTermForm).not.toHaveBeenCalled();
   });
 });

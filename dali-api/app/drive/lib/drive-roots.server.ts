@@ -1,4 +1,6 @@
 import { isUniqueViolation } from "~/lib/prisma-errors";
+import { createPage } from "~/drive/lib/page-create.server";
+import { SYSTEM } from "~/lib/events/emit.server";
 import { prisma } from "~/lib/db.server";
 import {
   CORE_PROCESS_ID,
@@ -118,7 +120,7 @@ export async function ensureRoot(key: RootKey, createdById: string): Promise<str
       orderBy: { position: "desc" },
       select: { position: true },
     });
-    const created = await prisma.page.create({
+    const created = await createPage({
       data: {
         workspaceType: "Lab",
         workspaceId: null,
@@ -136,7 +138,7 @@ export async function ensureRoot(key: RootKey, createdById: string): Promise<str
         processType: def.processType,
         processId: def.processId,
       },
-      select: { id: true },
+      actor: SYSTEM,
     });
 
     if (key === "mentorship") {

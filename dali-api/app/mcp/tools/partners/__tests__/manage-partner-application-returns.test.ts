@@ -5,13 +5,17 @@ vi.mock("~/lib/db.server", () => ({
     partnerApplication: { findUnique: vi.fn(), create: vi.fn(), delete: vi.fn() },
     partnerContact: { findUnique: vi.fn() },
     project: { findUnique: vi.fn() },
+    $transaction: vi.fn(),
   },
+}));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("~/lib/roles", async (orig) => {
   const real = await orig<typeof import("~/lib/roles")>();
   return { ...real, isCore: vi.fn() };
 });
-vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
 vi.mock("~/partners/lib/partner-returns.server", () => ({ startProjectReturn: vi.fn() }));
 vi.mock("~/partners/lib/application-form.server", () => ({
   setApplicationFormBinding: vi.fn(),
@@ -50,7 +54,7 @@ vi.mock("~/mcp/registry", () => {
 
 import { prisma } from "~/lib/db.server";
 import { isCore } from "~/lib/roles";
-import { logAuditEvent } from "~/lib/audit";
+import { emit } from "~/lib/events/emit.server";
 import { startProjectReturn } from "~/partners/lib/partner-returns.server";
 import { MANAGE_PARTNER_APPLICATION_TOOL, runManagePartnerApplication } from "../manage-partner-application";
 
@@ -58,10 +62,12 @@ const db = prisma as unknown as {
   partnerApplication: Record<string, ReturnType<typeof vi.fn>>;
   partnerContact: Record<string, ReturnType<typeof vi.fn>>;
   project: Record<string, ReturnType<typeof vi.fn>>;
+  $transaction: ReturnType<typeof vi.fn>;
 };
 
 beforeEach(() => {
   vi.clearAllMocks();
+  db.$transaction.mockImplementation((fn: (tx: unknown) => unknown) => fn(db));
   vi.mocked(isCore).mockResolvedValue(true);
 });
 
@@ -111,8 +117,14 @@ describe("delete", () => {
     const out = await runManagePartnerApplication("core-1", { action: "delete", applicationId: "a1" });
     expect(out).toEqual({ deleted: true, id: "a1", title: "Renew: Deserto" });
     expect(db.partnerApplication.delete).toHaveBeenCalledWith({ where: { id: "a1" } });
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "partner.application.delete", userId: "core-1", targetId: "a1" }),
+    expect(emit).toHaveBeenCalledWith(
+      db,
+      expect.objectContaining({
+        type: "partner.application.deleted",
+        entityId: "a1",
+        actor: { kind: "member", userId: "core-1" },
+        data: { stage: "Rejected" },
+      }),
     );
   });
 
@@ -150,6 +162,15 @@ describe("create with continuesProjectId", () => {
       continuesProjectId: "proj-1",
       source: "Renewal",
     });
+    expect(emit).toHaveBeenCalledWith(
+      db,
+      expect.objectContaining({
+        type: "partner.application.submitted",
+        entityId: "new-app",
+        actor: { kind: "member", userId: "core-1" },
+        data: { source: "Renewal" },
+      }),
+    );
   });
 
   it("stays a plain manual application without it", async () => {

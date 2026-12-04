@@ -1,17 +1,25 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("~/lib/db.server", () => ({
-  prisma: {
+vi.mock("~/lib/db.server", () => {
+  const prisma = {
     user: { findUnique: vi.fn() },
     coffeeChatInvite: { findFirst: vi.fn(), create: vi.fn(), updateMany: vi.fn(), findUnique: vi.fn() },
     notification: { updateMany: vi.fn() },
-  },
+    $transaction: (fn: (tx: unknown) => unknown) => fn(prisma),
+  };
+  return { prisma };
+});
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
 }));
+
 vi.mock("~/lib/notify.server", () => ({ notify: vi.fn() }));
 vi.mock("~/lib/notify-stream.server", () => ({ publishNotificationChange: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { notify } from "~/lib/notify.server";
+import { emit } from "~/lib/events/emit.server";
 import { respondToCoffeeChat, sendCoffeeChatInvite } from "../coffee-chat.server";
 
 const db = prisma as unknown as {
@@ -41,6 +49,20 @@ describe("sendCoffeeChatInvite", () => {
       expect.objectContaining({ data: { senderId: "s", recipientId: "r", kind: "CoffeeChat" } }),
     );
     expect(mockNotify).toHaveBeenCalledWith(expect.objectContaining({ eventType: "coffee_chat.invite" }));
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "community.coffee_chat.invited",
+      entityId: "inv1",
+      actor: { kind: "member", userId: "s" },
+      data: { kind: "CoffeeChat" },
+    });
+  });
+
+  it("emits nothing and notifies nobody when the invite write throws", async () => {
+    db.user.findUnique.mockResolvedValue(recipient());
+    db.coffeeChatInvite.create.mockRejectedValue(new Error("boom"));
+    await expect(sendCoffeeChatInvite("s", "r")).rejects.toThrow("boom");
+    expect(emit).not.toHaveBeenCalled();
+    expect(mockNotify).not.toHaveBeenCalled();
   });
 
   it("refuses a coffee chat when the recipient turned them off", async () => {
@@ -48,6 +70,7 @@ describe("sendCoffeeChatInvite", () => {
     expect(await sendCoffeeChatInvite("s", "r")).toEqual({ error: "This person isn't taking coffee chat invites." });
     expect(db.coffeeChatInvite.create).not.toHaveBeenCalled();
     expect(mockNotify).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("refuses a resume review unless the recipient opted in", async () => {
@@ -90,6 +113,24 @@ describe("sendCoffeeChatInvite", () => {
 });
 
 describe("respondToCoffeeChat", () => {
+  it("emits the recipient's answer for an accept and a decline", async () => {
+    db.coffeeChatInvite.updateMany.mockResolvedValue({ count: 1 });
+    await respondToCoffeeChat("inv1", "r", false);
+    expect(emit).toHaveBeenLastCalledWith(db, {
+      type: "community.coffee_chat.responded",
+      entityId: "inv1",
+      actor: { kind: "member", userId: "r" },
+      data: { accepted: false },
+    });
+  });
+
+  it("emits nothing for an invite that was already answered", async () => {
+    db.coffeeChatInvite.updateMany.mockResolvedValue({ count: 0 });
+    expect(await respondToCoffeeChat("inv1", "r", true)).toEqual({ error: "This invite was already answered." });
+    expect(emit).not.toHaveBeenCalled();
+    expect(mockNotify).not.toHaveBeenCalled();
+  });
+
   it("clears either kind of invite from the recipient's feed", async () => {
     db.coffeeChatInvite.updateMany.mockResolvedValue({ count: 1 });
     await respondToCoffeeChat("inv1", "r", false);

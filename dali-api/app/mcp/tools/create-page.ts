@@ -1,4 +1,6 @@
 import { prisma } from "~/lib/db.server";
+import { createPage } from "~/drive/lib/page-create.server";
+import { memberActor } from "~/lib/events/emit.server";
 import { canEditProject } from "./access";
 import { parseMarkdown } from "../doc-markdown.server";
 import { replaceCollabDocContent } from "~/collab/write";
@@ -167,7 +169,7 @@ export async function runCreatePage(callerId: string, input: Input) {
   });
   const position = last ? last.position + 1 : 0;
 
-  const page = await prisma.page.create({
+  const page = await createPage({
     data: {
       workspaceType: "Project",
       workspaceId: projectId,
@@ -179,7 +181,7 @@ export async function runCreatePage(callerId: string, input: Input) {
       createdById: callerId,
       lastEditedById: blocks ? callerId : null,
     },
-    select: { id: true },
+    actor: memberActor(callerId),
   });
 
   if (blocks) {

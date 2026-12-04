@@ -1,8 +1,13 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server", () => ({
-  prisma: { page: { findFirst: vi.fn(), create: vi.fn(), update: vi.fn(), findUnique: vi.fn(), findUniqueOrThrow: vi.fn() } },
+  prisma: { page: { findFirst: vi.fn(), create: vi.fn(), update: vi.fn(), findUnique: vi.fn(), findUniqueOrThrow: vi.fn() }, $transaction: vi.fn() },
 }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
+
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
 vi.mock("~/lib/page-sharing.server", () => ({
   addPageShare: vi.fn(),
@@ -25,6 +30,7 @@ const m = prisma as any;
 
 beforeEach(() => {
   vi.resetAllMocks();
+  m.$transaction.mockImplementation((fn: (tx: unknown) => unknown) => fn(m));
   m.page.findFirst.mockResolvedValue(null);
   m.page.create.mockResolvedValue({ id: "n1" });
   m.page.findUniqueOrThrow.mockResolvedValue({ kind: "FreeForm", title: "Old", parentPageId: "f1" });

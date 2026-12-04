@@ -114,7 +114,10 @@ vi.mock("~/signing/lib/activate.server", () => ({
 
 vi.mock("~/signing/lib/document.server", () => ({
   renameAgreement: vi.fn(),
-  uniqueAgreementSlug: vi.fn().mockResolvedValue("slug"),
+  createSigningDocument: vi.fn(),
+  configureSigningDocument: vi.fn().mockResolvedValue(undefined),
+  setSigningDocumentArchived: vi.fn().mockResolvedValue(undefined),
+  deleteDraftVersion: vi.fn(),
 }));
 
 vi.mock("~/signing/lib/notify.server", () => ({
@@ -140,7 +143,7 @@ import {
 } from "~/signing/lib/state.server";
 import { recordSignature } from "~/signing/lib/sign.server";
 import { activateVersion, publishVersion } from "~/signing/lib/activate.server";
-import { renameAgreement } from "~/signing/lib/document.server";
+import { configureSigningDocument, createSigningDocument, renameAgreement } from "~/signing/lib/document.server";
 
 import {
   LIST_MY_AGREEMENTS_TOOL,
@@ -473,21 +476,20 @@ describe("manage_agreement", () => {
   it("creates a document with defaults", async () => {
     vi.mocked(isCore).mockResolvedValue(true);
     // uniqueSlug check: no existing doc with that slug.
-    mockPrisma.signingDocument.findUnique.mockResolvedValue(null);
-    mockPrisma.signingDocument.create.mockResolvedValue({ id: "doc-new" });
+    vi.mocked(createSigningDocument).mockResolvedValue({ id: "doc-new" } as never);
 
     const result = await runManageAgreement(ctx(), {
       action: "create",
       name: "Lab Agreement",
     });
-    expect(mockPrisma.signingDocument.create).toHaveBeenCalledWith(
+    expect(createSigningDocument).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.objectContaining({
-          name: "Lab Agreement",
-          gateScope: "None",
-          audience: "Manual",
-          cadence: "Once",
-        }),
+        name: "Lab Agreement",
+        gateScope: "None",
+        audience: "Manual",
+        cadence: "Once",
+        actorId: expect.any(String),
+        request: expect.any(Request),
       }),
     );
     expect(result).toEqual({ documentId: "doc-new" });
@@ -495,8 +497,7 @@ describe("manage_agreement", () => {
 
   it("creates a document with explicit kind/scope/audience/cadence", async () => {
     vi.mocked(isCore).mockResolvedValue(true);
-    mockPrisma.signingDocument.findUnique.mockResolvedValue(null);
-    mockPrisma.signingDocument.create.mockResolvedValue({ id: "doc-mem" });
+    vi.mocked(createSigningDocument).mockResolvedValue({ id: "doc-mem" } as never);
 
     const result = await runManageAgreement(ctx(), {
       action: "create",
@@ -505,14 +506,8 @@ describe("manage_agreement", () => {
       audience: "Members",
       cadence: "PerTerm",
     });
-    expect(mockPrisma.signingDocument.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          gateScope: "App",
-          audience: "Members",
-          cadence: "PerTerm",
-        }),
-      }),
+    expect(createSigningDocument).toHaveBeenCalledWith(
+      expect.objectContaining({ gateScope: "App", audience: "Members", cadence: "PerTerm" }),
     );
     expect(result).toEqual({ documentId: "doc-mem" });
   });
@@ -614,8 +609,6 @@ describe("manage_agreement", () => {
   it("updates config facets on an existing document", async () => {
     vi.mocked(isCore).mockResolvedValue(true);
     mockPrisma.signingDocument.findUnique.mockResolvedValue({ id: "d1" });
-    mockPrisma.signingDocument.update.mockResolvedValue({ id: "d1" });
-
     const result = await runManageAgreement(ctx(), {
       action: "update",
       documentId: "d1",
@@ -623,9 +616,9 @@ describe("manage_agreement", () => {
       audience: "Mentors",
       cadence: "PerTerm",
     });
-    expect(mockPrisma.signingDocument.update).toHaveBeenCalledWith(
+    expect(configureSigningDocument).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: "d1" },
+        documentId: "d1",
         // Setting a non-Group audience clears any stale target group.
         data: { gateScope: "App", audience: "Mentors", audienceGroupId: null, cadence: "PerTerm" },
       }),
@@ -636,18 +629,13 @@ describe("manage_agreement", () => {
   it("updates the cadence on an existing document", async () => {
     vi.mocked(isCore).mockResolvedValue(true);
     mockPrisma.signingDocument.findUnique.mockResolvedValue({ id: "d1" });
-    mockPrisma.signingDocument.update.mockResolvedValue({ id: "d1" });
-
     await runManageAgreement(ctx(), {
       action: "update",
       documentId: "d1",
       cadence: "PerTerm",
     });
-    expect(mockPrisma.signingDocument.update).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { id: "d1" },
-        data: { cadence: "PerTerm" },
-      }),
+    expect(configureSigningDocument).toHaveBeenCalledWith(
+      expect.objectContaining({ documentId: "d1", data: { cadence: "PerTerm" } }),
     );
   });
 

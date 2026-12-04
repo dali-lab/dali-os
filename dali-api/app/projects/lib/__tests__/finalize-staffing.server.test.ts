@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
 const { prismaMock, txMock } = vi.hoisted(() => {
   const tx = {
     staffingAssignment: { update: vi.fn(), updateMany: vi.fn() },
-    projectAssignment: { upsert: vi.fn(), deleteMany: vi.fn(), findMany: vi.fn(), updateMany: vi.fn() },
+    projectAssignment: { findMany: vi.fn() },
     domainEligibility: { findUnique: vi.fn(), upsert: vi.fn() },
     staffingMentorRole: { findMany: vi.fn() },
     externalMentor: { findMany: vi.fn() },
@@ -48,7 +48,16 @@ vi.mock("~/projects/lib/finalize-external.server", () => ({
   externalFinalizeAllowed: vi.fn(),
   EXTERNAL_FINALIZE_SKIP_MESSAGE: "skipped non-prod",
 }));
-vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
+vi.mock("../project-assignments.server", () => ({
+  upsertProjectAssignment: vi.fn(),
+  removeProjectAssignments: vi.fn(),
+  changeProjectAssignmentLevels: vi.fn(),
+}));
+vi.mock("../project-settings.server", () => ({ updateProjectSettings: vi.fn() }));
 vi.mock("~/lib/notify.server", () => ({ notify: vi.fn() }));
 vi.mock("~/lib/outbound.server", () => ({ enqueueOutbound: vi.fn(), drainNow: vi.fn() }));
 vi.mock("~/lib/promotion-notify.server", () => {
@@ -71,7 +80,13 @@ import { resolveSlackIdsForInvite } from "~/slack/lib/slack-sync.server";
 import { ensureTeam, addTeamMember } from "~/lib/github";
 import { workspaceConfigured, ensureWorkspaceGroup, addGroupMember } from "~/lib/google-workspace";
 import { externalFinalizeAllowed } from "~/projects/lib/finalize-external.server";
-import { logAuditEvent } from "~/lib/audit";
+import { emit } from "~/lib/events/emit.server";
+import {
+  changeProjectAssignmentLevels,
+  removeProjectAssignments,
+  upsertProjectAssignment,
+} from "../project-assignments.server";
+import { updateProjectSettings } from "../project-settings.server";
 import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
 import { notify } from "~/lib/notify.server";
 import { notifyAdminsOfPromotion } from "~/lib/promotion-notify.server";
@@ -157,7 +172,7 @@ describe("finalizeStaffing guards", () => {
       await expect(run({ automations })).rejects.toThrow(FinalizeInputError);
       await expect(run({ automations })).rejects.toThrow("No automations selected");
       expect(prismaMock.staffingCycle.findUnique).not.toHaveBeenCalled();
-      expect(logAuditEvent).not.toHaveBeenCalled();
+      expect(emit).not.toHaveBeenCalled();
       expect(publishCycleChange).not.toHaveBeenCalled();
     },
   );
@@ -173,7 +188,7 @@ describe("finalizeStaffing guards", () => {
 });
 
 describe("saveFieldsOnly", () => {
-  it("trims and persists the slack channel and github slug, runs no automations", async () => {
+  it("saves the slack channel and github slug through the project settings owner, runs no automations", async () => {
     const out = await run({
       saveFieldsOnly: true,
       automations: ["assignments", "slack"],
@@ -181,25 +196,26 @@ describe("saveFieldsOnly", () => {
       githubTeamSlug: " atlas ",
     });
     expect(out).toEqual({ saved: true });
-    expect(prismaMock.project.update).toHaveBeenCalledWith({
-      where: { id: PROJECT.id },
-      data: { slackChannelName: "atlas-team", githubTeamSlug: "atlas" },
-    });
+    expect(updateProjectSettings).toHaveBeenCalledWith(
+      expect.objectContaining({
+        projectId: PROJECT.id,
+        isCore: true,
+        patch: { slackChannelName: "  atlas-team ", githubTeamSlug: " atlas " },
+      }),
+    );
+    expect(prismaMock.project.update).not.toHaveBeenCalled();
     expect(prismaMock.$transaction).not.toHaveBeenCalled();
-    expect(logAuditEvent).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 
-  it("clears a field to null when given a blank string", async () => {
+  it("passes only the supplied field", async () => {
     await run({ saveFieldsOnly: true, slackChannel: "   " });
-    expect(prismaMock.project.update).toHaveBeenCalledWith({
-      where: { id: PROJECT.id },
-      data: { slackChannelName: null },
-    });
+    expect(vi.mocked(updateProjectSettings).mock.calls[0]![0].patch).toEqual({ slackChannelName: "   " });
   });
 
   it("does not write when neither field is supplied", async () => {
     await run({ saveFieldsOnly: true });
-    expect(prismaMock.project.update).not.toHaveBeenCalled();
+    expect(updateProjectSettings).not.toHaveBeenCalled();
   });
 });
 
@@ -214,17 +230,14 @@ describe("assignments step", () => {
       where: { id: "sa-1" },
       data: { status: "Confirmed" },
     });
-    expect(txMock.projectAssignment.upsert).toHaveBeenCalledWith({
-      where: {
-        userId_projectId_termId_domainId: {
-          userId: "u-ada",
-          projectId: PROJECT.id,
-          termId: CYCLE.termId,
-          domainId: "dom-a",
-        },
-      },
-      update: { level: "P2" },
-      create: { userId: "u-ada", projectId: PROJECT.id, termId: CYCLE.termId, domainId: "dom-a", level: "P2" },
+    expect(upsertProjectAssignment).toHaveBeenCalledWith(txMock, {
+      actorId: ACTOR,
+      request,
+      userId: "u-ada",
+      projectId: PROJECT.id,
+      termId: CYCLE.termId,
+      domainId: "dom-a",
+      level: "P2",
     });
     expect(txMock.domainEligibility.upsert).toHaveBeenCalledWith({
       where: { userId_domainId: { userId: "u-ada", domainId: "dom-a" } },
@@ -238,7 +251,7 @@ describe("assignments step", () => {
     prismaMock.staffingAssignment.findMany.mockResolvedValue([row({ status: "Confirmed" })]);
     await run();
     expect(txMock.staffingAssignment.update).not.toHaveBeenCalled();
-    expect(txMock.projectAssignment.upsert).toHaveBeenCalledTimes(1);
+    expect(upsertProjectAssignment).toHaveBeenCalledTimes(1);
     expect(notify).not.toHaveBeenCalled();
   });
 
@@ -248,7 +261,7 @@ describe("assignments step", () => {
       row({ id: "sa-2", userId: "u-grace", projectId: "proj-other" }),
     ]);
     await run();
-    expect(txMock.projectAssignment.upsert).toHaveBeenCalledTimes(1);
+    expect(upsertProjectAssignment).toHaveBeenCalledTimes(1);
     expect(txMock.staffingAssignment.update).toHaveBeenCalledWith({
       where: { id: "sa-1" },
       data: { status: "Confirmed" },
@@ -265,9 +278,11 @@ describe("assignments step", () => {
       where: { id: "sa-drop" },
       data: { status: "Declined" },
     });
-    expect(txMock.projectAssignment.deleteMany).toHaveBeenCalledWith({
-      where: { userId: "u-ada", projectId: PROJECT.id, termId: CYCLE.termId, domainId: "dom-b" },
-    });
+    expect(removeProjectAssignments).toHaveBeenCalledWith(
+      { userId: "u-ada", projectId: PROJECT.id, termId: CYCLE.termId, domainId: "dom-b" },
+      { actorId: ACTOR, request },
+      txMock,
+    );
     expect(out.results.assignments.message).toBe("1 confirmed · 1 removed");
   });
 
@@ -297,7 +312,7 @@ describe("assignments step", () => {
       where: { id: { in: ["u-grace"] } },
       select: { firstName: true, lastName: true },
     });
-    expect(txMock.projectAssignment.upsert).toHaveBeenCalledTimes(1);
+    expect(upsertProjectAssignment).toHaveBeenCalledTimes(1);
     expect(out.results.assignments.status).toBe("error");
     expect(out.results.assignments.message).toBe("1 confirmed · 1 need a domain: Grace Hopper");
   });
@@ -314,8 +329,8 @@ describe("assignments step", () => {
     prismaMock.user.findMany.mockResolvedValue([{ firstName: "Ada", lastName: "Lovelace" }]);
     const out = (await run()) as { results: Record<string, { status: string; message: string }> };
 
-    expect(txMock.projectAssignment.upsert).toHaveBeenCalledTimes(1);
-    expect(txMock.projectAssignment.upsert.mock.calls[0][0].create.domainId).toBe("dom-a");
+    expect(upsertProjectAssignment).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(upsertProjectAssignment).mock.calls[0]![1].domainId).toBe("dom-a");
     expect(txMock.domainEligibility.upsert).not.toHaveBeenCalledWith(
       expect.objectContaining({ create: expect.objectContaining({ domainId: "domain_core_system" }) }),
     );
@@ -324,11 +339,11 @@ describe("assignments step", () => {
 
   it("turns a transaction failure into an assignments error result and still audits", async () => {
     prismaMock.staffingAssignment.findMany.mockResolvedValue([row({})]);
-    prismaMock.$transaction.mockRejectedValue(new Error("fk violation"));
+    prismaMock.$transaction.mockRejectedValueOnce(new Error("fk violation"));
     const out = (await run()) as { results: Record<string, { status: string; message: string }> };
     expect(out.results.assignments).toEqual({ status: "error", message: "fk violation" });
     expect(notify).not.toHaveBeenCalled();
-    expect(logAuditEvent).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(emit).mock.calls.map((c) => c[1].type)).toEqual(["project.staffing.finalized"]);
   });
 
   it("reports paired count and unpaired mentee gaps", async () => {
@@ -394,10 +409,12 @@ describe("assignments step", () => {
         update: { level: "P3", promotedBy: ACTOR },
         create: { userId: "u-ada", domainId: "dom-a", level: "P3", promotedBy: ACTOR },
       });
-      expect(txMock.projectAssignment.updateMany).toHaveBeenCalledWith({
-        where: { userId: "u-ada", termId: CYCLE.termId, domainId: "dom-a" },
-        data: { level: "P3" },
-      });
+      expect(changeProjectAssignmentLevels).toHaveBeenCalledWith(
+        { userId: "u-ada", termId: CYCLE.termId, domainId: "dom-a" },
+        "P3",
+        { actorId: ACTOR, request },
+        txMock,
+      );
       expect(txMock.staffingAssignment.updateMany).toHaveBeenCalledWith({
         where: {
           userId: "u-ada",
@@ -413,7 +430,7 @@ describe("assignments step", () => {
     it("promotes nobody unless promoteMentors is exactly true", async () => {
       await run({ promoteMentors: false });
       await run({});
-      expect(txMock.projectAssignment.updateMany).not.toHaveBeenCalled();
+      expect(changeProjectAssignmentLevels).not.toHaveBeenCalled();
     });
 
     it("does not look for promotions when no override mentors exist", async () => {
@@ -498,19 +515,53 @@ describe("audit and push", () => {
   it("audits with the actor, project, automations and confirmed count, then publishes the cycle change", async () => {
     prismaMock.staffingAssignment.findMany.mockResolvedValue([row({})]);
     await run();
-    expect(logAuditEvent).toHaveBeenCalledWith({
-      action: "staffing.finalize",
-      userId: ACTOR,
-      targetId: PROJECT.id,
-      metadata: {
-        cycleId: CYCLE.id,
-        automations: ["assignments"],
-        confirmedCount: 1,
-        results: { assignments: { status: "ok", message: "1 confirmed" } },
-      },
+    expect(emit).toHaveBeenCalledExactlyOnceWith(txMock, {
+      type: "project.staffing.finalized",
+      entityId: PROJECT.id,
+      actor: { kind: "member", userId: ACTOR },
+      data: { cycleId: CYCLE.id, automations: ["assignments"], confirmedCount: 1, droppedCount: 0 },
+      auditMetadata: { results: { assignments: { status: "ok", message: "1 confirmed" } } },
       request,
     });
     expect(publishCycleChange).toHaveBeenCalledWith(CYCLE.id);
+  });
+});
+
+describe("finalized event", () => {
+  it("counts dropped members and carries the step results as audit metadata", async () => {
+    prismaMock.staffingAssignment.findMany.mockResolvedValue([
+      row({ id: "sa-keep", domainId: "dom-a", status: "Proposed" }),
+      row({ id: "sa-drop", domainId: "dom-b", status: "Confirmed" }),
+    ]);
+    await run();
+    const finalized = vi.mocked(emit).mock.calls.map((c) => c[1]).filter((e) => e.type === "project.staffing.finalized");
+    expect(finalized).toHaveLength(1);
+    expect(finalized[0]).toMatchObject({
+      data: { cycleId: CYCLE.id, automations: ["assignments"], confirmedCount: 1, droppedCount: 1 },
+      auditMetadata: { results: { assignments: { status: "ok", message: "1 confirmed · 1 removed" } } },
+    });
+  });
+
+  it("runs external steps outside any transaction and emits only after they finish", async () => {
+    const order: string[] = [];
+    prismaMock.$transaction.mockImplementation(async (cb: (t: typeof txMock) => unknown) => {
+      order.push("tx:start");
+      const out = await cb(txMock);
+      order.push("tx:end");
+      return out;
+    });
+    vi.mocked(slackConfigured).mockReturnValue(true);
+    vi.mocked(ensureChannel).mockImplementation(async () => {
+      order.push("slack");
+      return { id: "C1", name: "Atlas", created: true } as never;
+    });
+    vi.mocked(resolveSlackIdsForInvite).mockResolvedValue({ slackIds: [], unresolvedUserIds: [] } as never);
+    vi.mocked(inviteUsersToChannel).mockResolvedValue({ invited: 0 } as never);
+    vi.mocked(emit).mockImplementation(async () => {
+      order.push("emit");
+    });
+    await run({ automations: ["slack"] });
+    expect(order).toEqual(["slack", "tx:start", "emit", "tx:end"]);
   });
 });
 
@@ -559,9 +610,12 @@ describe("slack step", () => {
       const out = (await run({ automations: ["slack"] })) as { results: Record<string, { status: string; message: string }> };
 
       expect(ensureChannel).toHaveBeenCalledWith("Atlas");
-      expect(prismaMock.project.update).toHaveBeenCalledWith({
-        where: { id: PROJECT.id },
-        data: { slackChannelId: "C1", slackChannelName: "Atlas" },
+      expect(updateProjectSettings).toHaveBeenCalledWith({
+        projectId: PROJECT.id,
+        actorId: ACTOR,
+        isCore: true,
+        patch: { slackChannelId: "C1", slackChannelName: "Atlas" },
+        request,
       });
       expect(inviteUsersToChannel).toHaveBeenCalledWith("C1", ["S1", "S2"]);
       expect(postMessage).not.toHaveBeenCalled();
@@ -607,7 +661,7 @@ describe("slack step", () => {
       project.slackChannelName = "atlas-chan";
       await run({ automations: ["slack"] });
       expect(ensureChannel).not.toHaveBeenCalled();
-      expect(prismaMock.project.update).not.toHaveBeenCalled();
+      expect(updateProjectSettings).not.toHaveBeenCalled();
       expect(inviteUsersToChannel).toHaveBeenCalledWith("C9", ["S1", "S2"]);
     });
 
@@ -619,9 +673,12 @@ describe("slack step", () => {
         results: Record<string, { message: string }>;
       };
       expect(ensureChannel).toHaveBeenCalledWith("newer");
-      expect(prismaMock.project.update).toHaveBeenCalledWith({
-        where: { id: PROJECT.id },
-        data: { slackChannelId: "C2", slackChannelName: "newer" },
+      expect(updateProjectSettings).toHaveBeenCalledWith({
+        projectId: PROJECT.id,
+        actorId: ACTOR,
+        isCore: true,
+        patch: { slackChannelId: "C2", slackChannelName: "newer" },
+        request,
       });
       expect(out.results.slack.message.startsWith("#newer · ")).toBe(true);
     });
@@ -691,9 +748,12 @@ describe("gmail step", () => {
       const out = (await run({ automations: ["gmail"] })) as { results: Record<string, { status: string; message: string }> };
 
       expect(ensureWorkspaceGroup).toHaveBeenCalledWith({ email: "derived-team@example.edu", name: "Atlas Team" });
-      expect(prismaMock.project.update).toHaveBeenCalledWith({
-        where: { id: PROJECT.id },
-        data: { teamGroupEmail: "derived-team@example.edu" },
+      expect(updateProjectSettings).toHaveBeenCalledWith({
+        projectId: PROJECT.id,
+        actorId: ACTOR,
+        isCore: true,
+        patch: { teamGroupEmail: "derived-team@example.edu" },
+        request,
       });
       expect(addGroupMember).toHaveBeenCalledTimes(2);
       expect(addGroupMember).toHaveBeenCalledWith({ groupEmail: "derived-team@example.edu", memberEmail: "grace@example.edu" });
@@ -708,7 +768,7 @@ describe("gmail step", () => {
       vi.mocked(ensureWorkspaceGroup).mockResolvedValue({ status: "ok", email: "stored@example.edu", created: false } as never);
       await run({ automations: ["gmail"] });
       expect(ensureWorkspaceGroup).toHaveBeenCalledWith({ email: "stored@example.edu", name: "Atlas Team" });
-      expect(prismaMock.project.update).not.toHaveBeenCalled();
+      expect(updateProjectSettings).not.toHaveBeenCalled();
     });
 
     it("counts already-present members and marks the step error when any add fails", async () => {
@@ -802,7 +862,7 @@ describe("github step", () => {
       status: "ok",
       message: "atlas · 1 added · 2 repos granted · 1 no GitHub username: Bob Zed",
     });
-    expect(prismaMock.project.update).not.toHaveBeenCalled();
+    expect(updateProjectSettings).not.toHaveBeenCalled();
   });
 
   it("isolates per-member failures: 2FA is reported separately and does not abort the rest", async () => {
@@ -839,11 +899,22 @@ describe("github step", () => {
     vi.mocked(ensureTeam).mockResolvedValue({ slug: "atlas-2", created: true } as never);
     const r = await gh({ githubTeamSlug: " atlas-2 " });
     expect(ensureTeam).toHaveBeenCalledWith("atlas-2");
-    expect(prismaMock.project.update).toHaveBeenCalledWith({
-      where: { id: PROJECT.id },
-      data: { githubTeamSlug: "atlas-2" },
+    expect(updateProjectSettings).toHaveBeenCalledWith({
+      projectId: PROJECT.id,
+      actorId: ACTOR,
+      isCore: true,
+      patch: { githubTeamSlug: "atlas-2" },
+      request,
     });
     expect(r.message.startsWith("atlas-2 (new)")).toBe(true);
+  });
+
+  it("stores the slug GitHub returned, not the normalized input", async () => {
+    vi.mocked(ensureTeam).mockResolvedValue({ slug: "atlas-team", created: true } as never);
+    await gh({ githubTeamSlug: "Atlas Team" });
+    expect(updateProjectSettings).toHaveBeenCalledWith(
+      expect.objectContaining({ patch: { githubTeamSlug: "atlas-team" } }),
+    );
   });
 
   it("converts a GitHub failure into an error result", async () => {

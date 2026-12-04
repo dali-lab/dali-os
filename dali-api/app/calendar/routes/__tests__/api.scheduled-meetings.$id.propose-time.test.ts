@@ -17,16 +17,18 @@ vi.mock("~/lib/cors", () => ({
   handlePreflight: vi.fn(() => null),
 }));
 vi.mock("~/lib/notify.server", () => ({ notify: vi.fn() }));
+vi.mock("~/calendar/lib/meeting-proposals.server", () => ({ createTimeProposal: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { requireAuth, isNonMember } from "~/lib/auth";
 import { handlePreflight } from "~/lib/cors";
 import { notify } from "~/lib/notify.server";
+import { createTimeProposal } from "~/calendar/lib/meeting-proposals.server";
 import { action } from "../api.scheduled-meetings.$id.propose-time";
 
 const findMeeting = vi.mocked(prisma.scheduledMeeting.findUnique);
 const findUser = vi.mocked(prisma.user.findUnique);
-const createProposal = vi.mocked(prisma.meetingTimeProposal.create);
+const createProposal = vi.mocked(createTimeProposal);
 
 const PROPOSED = "2026-11-12T18:30:00.000Z";
 
@@ -63,12 +65,9 @@ describe("POST /api/scheduled-meetings/:id/propose-time", () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ ok: true });
     expect(createProposal).toHaveBeenCalledWith({
-      data: {
-        scheduledMeetingId: "m1",
-        proposedByUserId: "u2",
-        proposedStart: new Date(PROPOSED),
-        status: "Pending",
-      },
+      meetingId: "m1",
+      proposedByUserId: "u2",
+      proposedStart: new Date(PROPOSED),
     });
     expect(notify).toHaveBeenCalledWith({
       eventType: "meeting.time_proposed",

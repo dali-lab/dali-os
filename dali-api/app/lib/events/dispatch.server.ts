@@ -59,21 +59,48 @@ export async function commitBatch(ids: string[], prepared: unknown): Promise<num
   );
 }
 
-export async function pruneEvents(now: Date, retentionDays: number): Promise<number> {
-  const cutoff = new Date(now.getTime() - retentionDays * 86_400_000);
-  return prisma.$transaction(async (tx) => {
-    if (fanOut?.beforePrune) await fanOut.beforePrune(tx, cutoff);
-    const { count } = await tx.event.deleteMany({
-      where: { dispatchedAt: { not: null }, occurredAt: { lt: cutoff } },
-    });
-    return count;
-  });
+export const PRUNE_BATCH = 5_000;
+export const PRUNE_INTERVAL_MS = 3_600_000;
+const MAX_PRUNE_PASSES = 20;
+
+let lastPruneAt = 0;
+
+export function resetPruneClock(): void {
+  lastPruneAt = 0;
 }
 
-export async function runEventsDispatch({ now, settings }: JobContext): Promise<JobResult> {
+export async function pruneEvents(now: Date, retentionDays: number): Promise<number> {
+  const cutoff = new Date(now.getTime() - retentionDays * 86_400_000);
+  let total = 0;
+  for (let pass = 0; pass < MAX_PRUNE_PASSES; pass++) {
+    const count = await prisma.$transaction(async (tx) => {
+      const batch = await tx.event.findMany({
+        where: { dispatchedAt: { not: null }, occurredAt: { lt: cutoff } },
+        orderBy: { occurredAt: "asc" },
+        select: { id: true, occurredAt: true },
+        take: PRUNE_BATCH,
+      });
+      if (batch.length === 0) return 0;
+      const full = batch.length === PRUNE_BATCH;
+      const batchCutoff = full ? new Date(batch[batch.length - 1]!.occurredAt.getTime() + 1) : cutoff;
+      if (fanOut?.beforePrune) await fanOut.beforePrune(tx, batchCutoff);
+      const { count } = await tx.event.deleteMany({ where: { id: { in: batch.map((b) => b.id) } } });
+      return count;
+    });
+    total += count;
+    if (count < PRUNE_BATCH) break;
+  }
+  return total;
+}
+
+export async function runEventsDispatch({ now, settings, kick }: JobContext): Promise<JobResult> {
   const batch = await prepareBatch();
   const dispatched = await commitBatch(batch.ids, batch.prepared);
-  const pruned = await pruneEvents(now, settings.retentionDays);
+  let pruned = 0;
+  if (!kick && now.getTime() - lastPruneAt >= PRUNE_INTERVAL_MS) {
+    pruned = await pruneEvents(now, settings.retentionDays);
+    lastPruneAt = now.getTime();
+  }
   if (batch.ids.length >= DISPATCH_BATCH) kickEventDispatch();
   return { items: dispatched, note: pruned > 0 ? `pruned ${pruned}` : undefined };
 }
