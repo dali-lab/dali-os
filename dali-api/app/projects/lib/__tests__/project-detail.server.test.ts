@@ -165,6 +165,67 @@ describe("loadProjectDetail", () => {
   });
 });
 
+describe("loadProjectDetail overview", () => {
+  const partnerRow = {
+    id: "pp1",
+    startedAt: null,
+    endedAt: null,
+    partnerOrg: { id: "o1", name: "Green Mountain Parks", logoUrl: null, website: null, memberships: [] },
+  };
+  const term = {
+    id: "t1",
+    code: "27W",
+    sortKey: 5,
+    startDate: new Date("2026-12-01"),
+    endDate: new Date("2027-03-01"),
+  };
+  const meeting = { scheduledAt: new Date("2026-12-09T15:00:00Z") };
+  const renewal = { nextStepDueAt: new Date("2027-01-15T12:00:00Z") };
+
+  beforeEach(() => {
+    prisma.partnerMeeting.findFirst.mockReset().mockResolvedValue(null);
+    prisma.projectTermStatus.findFirst.mockReset().mockResolvedValue(null);
+  });
+
+  it("reports no check-in and skips the lookup when no partner is linked", async () => {
+    const data = (await load()) as { overview: unknown };
+    expect(data.overview).toEqual({ partnerCheckInAt: null, renewalDecisionDueAt: null });
+    expect(prisma.partnerMeeting.findFirst).not.toHaveBeenCalled();
+  });
+
+  it("looks up the next future meeting of the partner application that became this project", async () => {
+    prisma.project.findUnique.mockResolvedValue({ ...projectRow, partners: [partnerRow] });
+    prisma.partnerMeeting.findFirst.mockResolvedValue(meeting);
+    const data = (await load()) as { overview: { partnerCheckInAt: string | null } };
+    expect(data.overview.partnerCheckInAt).toBe("2026-12-09T15:00:00.000Z");
+    const arg = prisma.partnerMeeting.findFirst.mock.calls[0][0];
+    expect(arg.where.application).toEqual({ resultingProjectId: "p1" });
+    expect(arg.where.scheduledAt.gte).toBeInstanceOf(Date);
+    expect(arg.orderBy).toEqual({ scheduledAt: "asc" });
+  });
+
+  it("never reads the renewal decision date for a non-Core viewer", async () => {
+    vi.mocked(roles.currentTerm).mockResolvedValue(term as never);
+    prisma.projectTermStatus.findFirst.mockResolvedValue(renewal);
+    const data = (await load()) as { overview: { renewalDecisionDueAt: string | null } };
+    expect(data.overview.renewalDecisionDueAt).toBeNull();
+    expect(prisma.projectTermStatus.findFirst).not.toHaveBeenCalled();
+  });
+
+  it("gives Core the current term's renewal decision date", async () => {
+    vi.mocked(roles.getUserRoles).mockResolvedValue({ isCore: true } as never);
+    vi.mocked(roles.isCore).mockResolvedValue(true);
+    vi.mocked(roles.currentTerm).mockResolvedValue(term as never);
+    prisma.projectTermStatus.findFirst.mockResolvedValue(renewal);
+    const data = (await load()) as { overview: { renewalDecisionDueAt: string | null } };
+    expect(data.overview.renewalDecisionDueAt).toBe("2027-01-15T12:00:00.000Z");
+    expect(prisma.projectTermStatus.findFirst.mock.calls[0][0].where).toMatchObject({
+      projectId: "p1",
+      termId: "t1",
+    });
+  });
+});
+
 describe("loadProjectDetail Vaultwarden projection", () => {
   const vault = {
     group: { id: "g1", name: "Atlas", externalId: null },
