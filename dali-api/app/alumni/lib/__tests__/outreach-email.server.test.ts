@@ -15,9 +15,15 @@ const db = vi.hoisted(() => {
 });
 vi.mock("~/lib/db.server", () => ({ prisma: db }));
 vi.mock("~/lib/outbound.server", () => ({ enqueueOutbound: vi.fn() }));
+vi.mock("~/projects/lib/task-status.server", () => ({ moveTask: vi.fn() }));
+vi.mock("~/projects/lib/task-assignees.server", () => ({ changeTaskAssignees: vi.fn() }));
+vi.mock("~/projects/lib/task-comments.server", () => ({ addTaskComment: vi.fn() }));
 vi.mock("~/email/lib/templates.server", () => ({ getEmailTemplate: vi.fn() }));
 
 import { enqueueOutbound } from "~/lib/outbound.server";
+import { moveTask } from "~/projects/lib/task-status.server";
+import { changeTaskAssignees } from "~/projects/lib/task-assignees.server";
+import { addTaskComment } from "~/projects/lib/task-comments.server";
 import { getEmailTemplate } from "~/email/lib/templates.server";
 import { emailTemplateDef } from "~/email/lib/registry";
 import { alumniOutreachEmailKey } from "~/lib/outbound-keys.server";
@@ -25,6 +31,7 @@ import { prepareOutreachEmail, sendOutreachEmail } from "../outreach-email.serve
 
 const card = (over: Record<string, unknown> = {}, alumOver: Record<string, unknown> = {}) => ({
   id: "t1",
+  projectId: "p1",
   status: "Todo",
   alumId: "a1",
   project: { kind: "AlumniOutreach" },
@@ -98,21 +105,40 @@ describe("sendOutreachEmail", () => {
     expect(sent.bodyText).toContain("Grace Hopper");
   });
 
-  it("sets lastContactedAt, moves Not asked to Asked, assigns the sender and logs only the subject", async () => {
+  it("sets lastContactedAt, then moves Not asked to Asked through moveTask and logs only the subject", async () => {
     const out = await sendOutreachEmail(args);
     expect(out).toEqual({ queued: true, deduped: false, statusMoved: true });
-    expect(db.tx.task.update.mock.calls[0]![0].data).toMatchObject({ status: "InProgress", lastContactedAt: expect.any(Date) });
-    expect(db.tx.taskAssignee.createMany).toHaveBeenCalledWith({ data: [{ taskId: "t1", userId: "u9" }], skipDuplicates: true });
-    const comment = db.tx.taskComment.create.mock.calls[0]![0].data;
-    expect(comment).toEqual({ taskId: "t1", authorId: "u9", body: "Emailed “Hello Ada”" });
+    expect(db.tx.task.update.mock.calls[0]![0].data).toEqual({
+      lastContactedAt: expect.any(Date),
+      activityAt: expect.any(Date),
+    });
+    expect(moveTask).toHaveBeenCalledWith(
+      { taskId: "t1", actorId: "u9", status: "InProgress", quiet: true },
+      db.tx,
+    );
+    expect(changeTaskAssignees).not.toHaveBeenCalled();
+    expect(addTaskComment).toHaveBeenCalledWith(
+      { taskId: "t1", authorId: "u9", body: "Emailed “Hello Ada”", quiet: true },
+      db.tx,
+    );
+  });
+
+  it("assigns the sender through the assignee owner when the card is not moved and has no owner", async () => {
+    db.task.findUnique.mockResolvedValue(card({ status: "InReview" }));
+    await sendOutreachEmail(args);
+    expect(moveTask).not.toHaveBeenCalled();
+    expect(changeTaskAssignees).toHaveBeenCalledWith(
+      { taskId: "t1", projectId: "p1", actor: { kind: "member", userId: "u9" }, add: ["u9"] },
+      db.tx,
+    );
   });
 
   it("moves only Not asked cards and keeps an existing owner", async () => {
     db.task.findUnique.mockResolvedValue(card({ status: "InReview", assignees: [{ userId: "u2" }] }));
     const out = await sendOutreachEmail(args);
     expect(out.statusMoved).toBe(false);
-    expect(db.tx.task.update.mock.calls[0]![0].data).not.toHaveProperty("status");
-    expect(db.tx.taskAssignee.createMany).not.toHaveBeenCalled();
+    expect(moveTask).not.toHaveBeenCalled();
+    expect(changeTaskAssignees).not.toHaveBeenCalled();
   });
 
   it("changes nothing when the same compose id is submitted again", async () => {

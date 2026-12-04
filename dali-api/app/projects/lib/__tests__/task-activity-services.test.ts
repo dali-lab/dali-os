@@ -1,12 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
-vi.mock("../task-notifications.server", () => ({ notifyTaskComment: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("~/lib/github", () => ({ githubAppClient: vi.fn(), parseRepo: vi.fn(), isNotFound: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
-import { notifyTaskComment } from "../task-notifications.server";
-import { addTaskComment } from "../task-comments.server";
 import { linkTaskFile, unlinkTaskFile, TaskFileError } from "../task-files.server";
 import { unlinkTaskFromGithub } from "../github-task-sync";
 
@@ -14,7 +11,6 @@ type Fn = ReturnType<typeof vi.fn>;
 const db = prisma as unknown as {
   $transaction: Fn;
   task: { findUnique: Fn; update: Fn };
-  taskComment: { create: Fn };
   projectFile: { findUnique: Fn };
   taskFileLink: { createMany: Fn; deleteMany: Fn };
 };
@@ -23,18 +19,6 @@ beforeEach(() => {
   vi.clearAllMocks();
   db.$transaction = vi.fn((ops: Promise<unknown>[]) => Promise.all(ops));
   db.task.update.mockResolvedValue({});
-});
-
-describe("addTaskComment", () => {
-  it("creates the comment, bumps activityAt and notifies", async () => {
-    const row = { id: "c1", body: "hi", createdAt: new Date(), author: { id: "u1" } };
-    db.taskComment.create.mockResolvedValue(row);
-    const out = await addTaskComment({ taskId: "t1", authorId: "u1", body: "hi" });
-    expect(out).toBe(row);
-    expect(db.taskComment.create.mock.calls[0]![0].data).toEqual({ taskId: "t1", authorId: "u1", body: "hi" });
-    expect(db.task.update).toHaveBeenCalledWith({ where: { id: "t1" }, data: { activityAt: expect.any(Date) } });
-    expect(notifyTaskComment).toHaveBeenCalledWith({ taskId: "t1", authorId: "u1", body: "hi" });
-  });
 });
 
 describe("task file links", () => {

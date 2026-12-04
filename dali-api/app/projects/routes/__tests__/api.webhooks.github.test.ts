@@ -12,17 +12,21 @@ vi.mock("~/lib/db.server", () => ({
 vi.mock("~/projects/lib/github-task-sync", () => ({ wasRecentOutbound: vi.fn() }));
 vi.mock("~/projects/lib/task-notifications.server", () => ({
   notifyTaskAssigned: vi.fn(),
-  notifyTaskComment: vi.fn(),
   notifyTaskGithubUpdate: vi.fn(),
 }));
+vi.mock("~/projects/lib/task-status.server", () => ({
+  moveTask: vi.fn(),
+  TaskMoveError: class TaskMoveError extends Error {},
+}));
+vi.mock("~/projects/lib/task-assignees.server", () => ({ changeTaskAssignees: vi.fn() }));
+vi.mock("~/projects/lib/task-comments.server", () => ({ addTaskComment: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { wasRecentOutbound } from "~/projects/lib/github-task-sync";
-import {
-  notifyTaskAssigned,
-  notifyTaskComment,
-  notifyTaskGithubUpdate,
-} from "~/projects/lib/task-notifications.server";
+import { notifyTaskAssigned, notifyTaskGithubUpdate } from "~/projects/lib/task-notifications.server";
+import { moveTask, TaskMoveError } from "~/projects/lib/task-status.server";
+import { changeTaskAssignees } from "~/projects/lib/task-assignees.server";
+import { addTaskComment } from "~/projects/lib/task-comments.server";
 import { action } from "~/projects/routes/api.webhooks.github";
 
 const SECRET = "test-webhook-secret";
@@ -66,7 +70,7 @@ beforeEach(() => {
   m(wasRecentOutbound).mockReturnValue(false);
   m(db.task.findUnique).mockResolvedValue({ id: "t1", status: "InProgress", projectId: "p1", createdById: "creator" });
   m(db.user.findFirst).mockResolvedValue({ id: "u-ada" });
-  m(db.taskAssignee.create).mockResolvedValue({});
+  m(changeTaskAssignees).mockResolvedValue({ added: [], removed: [] });
 });
 
 afterEach(() => {
@@ -158,7 +162,7 @@ describe("issues events", () => {
   it("does nothing when the issue is not linked to a task", async () => {
     m(db.task.findUnique).mockResolvedValue(null);
     await send(issuePayload("closed"));
-    expect(db.task.update).not.toHaveBeenCalled();
+    expect(moveTask).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -176,36 +180,27 @@ describe("issues events", () => {
 
   it("closing marks an open task Done and notifies", async () => {
     await send(issuePayload("closed"));
-    expect(db.task.update).toHaveBeenCalledWith({
-      where: { id: "t1" },
-      data: { status: "Done", activityAt: expect.any(Date) },
-    });
+    expect(moveTask).toHaveBeenCalledWith({ taskId: "t1", actorId: null, status: "Done", quiet: true });
     expect(notifyTaskGithubUpdate).toHaveBeenCalledWith({ taskId: "t1", action: "closed", newStatus: "Done" });
   });
 
   it("closing as not_planned cancels the task", async () => {
     await send(issuePayload("closed", {}, { state_reason: "not_planned" }));
-    expect(db.task.update).toHaveBeenCalledWith({
-      where: { id: "t1" },
-      data: { status: "Cancelled", activityAt: expect.any(Date) },
-    });
+    expect(moveTask).toHaveBeenCalledWith({ taskId: "t1", actorId: null, status: "Cancelled", quiet: true });
     expect(notifyTaskGithubUpdate).toHaveBeenCalledWith({ taskId: "t1", action: "closed", newStatus: "Cancelled" });
   });
 
   it.each(["Done", "Cancelled"])("closing a %s task is a no-op", async (status) => {
     m(db.task.findUnique).mockResolvedValue({ id: "t1", status, projectId: "p1" });
     await send(issuePayload("closed"));
-    expect(db.task.update).not.toHaveBeenCalled();
+    expect(moveTask).not.toHaveBeenCalled();
     expect(notifyTaskGithubUpdate).not.toHaveBeenCalled();
   });
 
   it.each(["Done", "Cancelled"])("reopening a %s task moves it to InProgress", async (status) => {
     m(db.task.findUnique).mockResolvedValue({ id: "t1", status, projectId: "p1" });
     await send(issuePayload("reopened"));
-    expect(db.task.update).toHaveBeenCalledWith({
-      where: { id: "t1" },
-      data: { status: "InProgress", activityAt: expect.any(Date) },
-    });
+    expect(moveTask).toHaveBeenCalledWith({ taskId: "t1", actorId: null, status: "InProgress", quiet: true });
     expect(notifyTaskGithubUpdate).toHaveBeenCalledWith({
       taskId: "t1",
       action: "reopened",
@@ -213,27 +208,43 @@ describe("issues events", () => {
     });
   });
 
+  it("leaves the status alone when the board does not use the target status", async () => {
+    m(moveTask).mockRejectedValue(new TaskMoveError("Done is not used on this board"));
+    await send(issuePayload("closed"));
+    expect(notifyTaskGithubUpdate).not.toHaveBeenCalled();
+  });
+
   it("reopening a task that is still open changes nothing", async () => {
     await send(issuePayload("reopened"));
-    expect(db.task.update).not.toHaveBeenCalled();
+    expect(moveTask).not.toHaveBeenCalled();
   });
 
   it("assigning adds the matching user and notifies", async () => {
+    m(changeTaskAssignees).mockResolvedValue({ added: ["u-ada"], removed: [] });
     await send(issuePayload("assigned", { assignee: { login: "ada-gh" } }));
     expect(db.user.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { githubUsername: "ada-gh" } }));
-    expect(db.taskAssignee.create).toHaveBeenCalledWith({ data: { taskId: "t1", userId: "u-ada" } });
+    expect(changeTaskAssignees).toHaveBeenCalledWith({
+      taskId: "t1",
+      projectId: "p1",
+      actor: { kind: "system" },
+      add: ["u-ada"],
+    });
     expect(notifyTaskAssigned).toHaveBeenCalledWith({ taskId: "t1", addedUserIds: ["u-ada"] });
   });
 
   it("assigning an already-assigned user does not notify again", async () => {
-    m(db.taskAssignee.create).mockRejectedValue(new Error("unique"));
     await send(issuePayload("assigned", { assignee: { login: "ada-gh" } }));
     expect(notifyTaskAssigned).not.toHaveBeenCalled();
   });
 
   it("unassigning removes the matching user", async () => {
     await send(issuePayload("unassigned", { assignee: { login: "ada-gh" } }));
-    expect(db.taskAssignee.deleteMany).toHaveBeenCalledWith({ where: { taskId: "t1", userId: "u-ada" } });
+    expect(changeTaskAssignees).toHaveBeenCalledWith({
+      taskId: "t1",
+      projectId: "p1",
+      actor: { kind: "system" },
+      remove: ["u-ada"],
+    });
     expect(notifyTaskAssigned).not.toHaveBeenCalled();
   });
 
@@ -241,14 +252,13 @@ describe("issues events", () => {
     m(db.user.findFirst).mockResolvedValue(null);
     await send(issuePayload("assigned", { assignee: { login: "stranger" } }));
     await send(issuePayload("assigned"));
-    expect(db.taskAssignee.create).not.toHaveBeenCalled();
-    expect(db.taskAssignee.deleteMany).not.toHaveBeenCalled();
+    expect(changeTaskAssignees).not.toHaveBeenCalled();
   });
 
   it("ignores other issue actions", async () => {
     await send(issuePayload("labeled"));
-    expect(db.task.update).not.toHaveBeenCalled();
-    expect(db.taskAssignee.create).not.toHaveBeenCalled();
+    expect(moveTask).not.toHaveBeenCalled();
+    expect(changeTaskAssignees).not.toHaveBeenCalled();
   });
 });
 
@@ -262,39 +272,32 @@ describe("issue_comment events", () => {
 
   it("mirrors a comment from a linked GitHub user under their DALI account", async () => {
     await send(comment("looks good", "ada-gh"), { event: "issue_comment" });
-    expect(db.taskComment.create).toHaveBeenCalledWith({
-      data: { taskId: "t1", authorId: "u-ada", body: "looks good" },
-    });
-    expect(notifyTaskComment).toHaveBeenCalledWith({ taskId: "t1", authorId: "u-ada", body: "looks good" });
+    expect(addTaskComment).toHaveBeenCalledWith({ taskId: "t1", authorId: "u-ada", body: "looks good" });
   });
 
   it("attributes unknown GitHub users to the task creator with a prefix", async () => {
     m(db.user.findFirst).mockResolvedValue(null);
     await send(comment("hi", "stranger"), { event: "issue_comment" });
-    expect(db.taskComment.create).toHaveBeenCalledWith({
-      data: { taskId: "t1", authorId: "creator", body: "**[GitHub: stranger]** hi" },
-    });
+    expect(addTaskComment).toHaveBeenCalledWith({ taskId: "t1", authorId: "creator", body: "**[GitHub: stranger]** hi" });
   });
 
   it("falls back to the task creator when the comment has no user", async () => {
     await send(comment("hi"), { event: "issue_comment" });
-    expect(db.taskComment.create).toHaveBeenCalledWith({
-      data: { taskId: "t1", authorId: "creator", body: "hi" },
-    });
+    expect(addTaskComment).toHaveBeenCalledWith({ taskId: "t1", authorId: "creator", body: "hi" });
   });
 
   it("does not mirror edited or deleted comments", async () => {
     await send(comment("x", "ada-gh", "edited"), { event: "issue_comment" });
     await send(comment("x", "ada-gh", "deleted"), { event: "issue_comment" });
-    expect(db.taskComment.create).not.toHaveBeenCalled();
+    expect(addTaskComment).not.toHaveBeenCalled();
   });
 
   it("does not echo dalios-origin comments or recent outbound writes", async () => {
     await send(comment("synced <!-- dalios:abc -->", "ada-gh"), { event: "issue_comment" });
-    expect(db.taskComment.create).not.toHaveBeenCalled();
+    expect(addTaskComment).not.toHaveBeenCalled();
     m(wasRecentOutbound).mockReturnValue(true);
     await send(comment("plain", "ada-gh"), { event: "issue_comment" });
-    expect(db.taskComment.create).not.toHaveBeenCalled();
+    expect(addTaskComment).not.toHaveBeenCalled();
   });
 
   it("skips empty bodies and unlinked issues", async () => {
@@ -302,6 +305,6 @@ describe("issue_comment events", () => {
     expect(db.task.findUnique).not.toHaveBeenCalled();
     m(db.task.findUnique).mockResolvedValue(null);
     await send(comment("hi", "ada-gh"), { event: "issue_comment" });
-    expect(db.taskComment.create).not.toHaveBeenCalled();
+    expect(addTaskComment).not.toHaveBeenCalled();
   });
 });

@@ -191,6 +191,50 @@ describe("moveTask events", () => {
   });
 });
 
+describe("moveTask without a member actor", () => {
+  beforeEach(() => {
+    db.task.findUnique.mockResolvedValue(taskRow({ assignees: [] }));
+  });
+
+  it("emits as the system, assigns nobody and notifies with no actor", async () => {
+    const out = await moveTask({ taskId: "t1", actorId: null, status: "InProgress" });
+    expect(out.autoAssignedUserId).toBeNull();
+    expect(db.taskAssignee.createMany).not.toHaveBeenCalled();
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "task.status.changed",
+      entityId: "t1",
+      actor: { kind: "system" },
+      data: { from: "Todo", to: "InProgress", projectId: "p1" },
+      request: undefined,
+    });
+    expect(notifyTaskStatusChanged).toHaveBeenCalledWith("t1", null, "InProgress");
+  });
+
+  it("skips notify and GitHub sync when quiet, still emitting", async () => {
+    db.task.findUnique.mockResolvedValue(taskRow({ githubIssueNumber: 5 }));
+    await moveTask({ taskId: "t1", actorId: null, status: "Done", quiet: true });
+    expect(emit).toHaveBeenCalledOnce();
+    expect(notifyTaskStatusChanged).not.toHaveBeenCalled();
+    expect(closeIssueForTask).not.toHaveBeenCalled();
+  });
+});
+
+describe("moveTask auto-assign event", () => {
+  it("emits task.assignees.changed before the status event when the mover is auto-assigned", async () => {
+    db.task.findUnique.mockResolvedValue(taskRow({ assignees: [] }));
+    await moveTask({ taskId: "t1", actorId: "u1", status: "InProgress" });
+    expect(vi.mocked(emit).mock.calls.map((c) => c[1].type)).toEqual([
+      "task.assignees.changed",
+      "task.status.changed",
+    ]);
+    expect(vi.mocked(emit).mock.calls[0]![1]).toMatchObject({
+      entityId: "t1",
+      actor: { kind: "member", userId: "u1" },
+      data: { projectId: "p1", added: ["u1"], removed: [] },
+    });
+  });
+});
+
 describe("moveTask planning side effects", () => {
   const sideEffect = () => db.task.update.mock.calls.map((c) => c[0]).find((c) => !("status" in c.data));
 

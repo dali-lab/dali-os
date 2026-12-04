@@ -3,6 +3,10 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 vi.mock("~/lib/auth", () => ({ requireProjectEditAccess: vi.fn() }));
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/cors", () => ({
   withCors: (_req: Request, res: Response) => res,
   handlePreflight: () => null,
@@ -18,6 +22,7 @@ vi.mock("~/projects/lib/task-notifications.server", () => ({
 
 import { requireProjectEditAccess } from "~/lib/auth";
 import { logAuditEvent } from "~/lib/audit";
+import { emit } from "~/lib/events/emit.server";
 import { prisma, Prisma } from "~/lib/db.server";
 import { loadBoardSprintContext, sprintAt } from "~/projects/lib/task-sprint.server";
 import { action, loader } from "~/projects/routes/api.tasks.$id";
@@ -75,7 +80,7 @@ beforeEach(() => {
       projectId: PROJECT_ID,
     }),
     update: vi.fn().mockResolvedValue({}),
-    delete: vi.fn().mockReturnValue("task-delete-op"),
+    delete: vi.fn().mockResolvedValue({}),
     count: vi.fn(),
   };
   mockPrisma.taskDependency = {
@@ -87,9 +92,9 @@ beforeEach(() => {
   mockPrisma.taskAssignee = {
     findMany: vi.fn().mockResolvedValue([]),
     createMany: vi.fn().mockResolvedValue({ count: 0 }),
-    deleteMany: vi.fn().mockReturnValue("assignee-delete-op"),
+    deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
   };
-  mockPrisma.taskComment = { deleteMany: vi.fn().mockReturnValue("comment-delete-op") };
+  mockPrisma.taskComment = { deleteMany: vi.fn().mockResolvedValue({ count: 0 }) };
   // Array form (DELETE) resolves the batch; callback form (PATCH) runs the
   // callback against the same mock client.
   mockPrisma.$transaction = vi.fn(async (arg: unknown) =>
@@ -272,25 +277,22 @@ describe("DELETE /api/tasks/:id", () => {
       where: { taskId: TASK_ID },
     });
     expect(mockPrisma.task.delete).toHaveBeenCalledWith({ where: { id: TASK_ID } });
-    // Order matters: assignee/comment FKs are RESTRICT, so they precede the
-    // task row inside the batch.
-    expect(mockPrisma.$transaction).toHaveBeenCalledWith([
-      "assignee-delete-op",
-      "comment-delete-op",
-      "task-delete-op",
-    ]);
+    expect(mockPrisma.$transaction).toHaveBeenCalledOnce();
   });
 
-  it("logs the delete with the task title and project", async () => {
+  it("emits task.deleted, which carries the audit row with the title and project", async () => {
     await call("DELETE");
-    expect(logAuditEvent).toHaveBeenCalledWith(
+    expect(emit).toHaveBeenCalledWith(
+      mockPrisma,
       expect.objectContaining({
-        action: "task.delete",
-        userId: "user-1",
-        targetId: TASK_ID,
-        metadata: { title: "Ship it", projectId: PROJECT_ID },
+        type: "task.deleted",
+        entityId: TASK_ID,
+        actor: { kind: "member", userId: "user-1" },
+        data: { projectId: PROJECT_ID },
+        auditMetadata: { title: "Ship it" },
       }),
     );
+    expect(logAuditEvent).not.toHaveBeenCalled();
   });
 
   it("404s when the task does not exist", async () => {

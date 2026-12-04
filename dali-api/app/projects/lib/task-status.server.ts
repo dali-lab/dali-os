@@ -1,8 +1,9 @@
 import { prisma } from "~/lib/db.server";
-import { afterCommit, emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
+import { afterCommit, emit, memberActor, SYSTEM, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 import type { TaskStatus } from "./task-board";
 import { closeIssueForTask, syncIssueForTask } from "./github-task-sync";
 import { boardPolicy, rejectedStatusMessage } from "./board-policy";
+import { applyTaskAssignees } from "./task-assignees.server";
 import { nextColumnPosition } from "./task-position.server";
 import { notifyTaskStatusChanged } from "./task-notifications.server";
 import {
@@ -27,11 +28,12 @@ export class TaskMoveError extends Error {
 
 export type MoveTaskArgs = {
   taskId: string;
-  actorId: string;
+  actorId: string | null;
   status: TaskStatus;
   orderedIds?: string[];
   position?: number;
   request?: Request;
+  quiet?: boolean;
 };
 
 export type MoveTaskResult = {
@@ -81,7 +83,7 @@ export async function moveTask(args: MoveTaskArgs, tx?: EventTx): Promise<MoveTa
     orderedIds !== undefined
       ? orderedIds.indexOf(taskId)
       : (args.position ?? (await nextColumnPosition(task.projectId, status)));
-  const planned = changed ? await planPlanningSideEffects(task, task.project.kind, status) : null;
+  const planned = changed ? await planPlanningSideEffects(task, task.project.kind, status, actorId !== null) : null;
 
   await withEventsTx(tx, async (db) => {
     if (orderedIds !== undefined) {
@@ -100,19 +102,29 @@ export async function moveTask(args: MoveTaskArgs, tx?: EventTx): Promise<MoveTa
     }
     if (!planned) return;
     if (Object.keys(planned.data).length > 0) await db.task.update({ where: { id: taskId }, data: planned.data });
-    if (planned.assignActor) {
-      await db.taskAssignee.createMany({ data: [{ taskId, userId: actorId }], skipDuplicates: true });
+    const actor = actorId === null ? SYSTEM : memberActor(actorId);
+    const assignActorId = planned.assignActor ? actorId : null;
+    if (assignActorId !== null) {
+      await applyTaskAssignees(db, {
+        taskId,
+        projectId: task.projectId,
+        actor,
+        request: args.request,
+        add: [assignActorId],
+        prior: [],
+      });
     }
     await emit(db, {
       type: "task.status.changed",
       entityId: taskId,
-      actor: memberActor(actorId),
+      actor,
       data: { from: task.status, to: status, projectId: task.projectId },
       request: args.request,
     });
   });
 
   afterCommit(() => {
+    if (args.quiet) return;
     if (changed) {
       void notifyTaskStatusChanged(taskId, actorId, status).catch((err) =>
         console.error(`task ${taskId}: status notify failed`, err),
@@ -153,6 +165,7 @@ async function planPlanningSideEffects(
   },
   boardKind: string,
   status: TaskStatus,
+  canAssign: boolean,
 ): Promise<{ data: PlanData; assignActor: boolean }> {
   const policy = boardPolicy(boardKind);
   const data: PlanData = {};
@@ -184,5 +197,5 @@ async function planPlanningSideEffects(
       }
     }
   }
-  return { data, assignActor: status === "InProgress" && task.assignees.length === 0 };
+  return { data, assignActor: canAssign && status === "InProgress" && task.assignees.length === 0 };
 }

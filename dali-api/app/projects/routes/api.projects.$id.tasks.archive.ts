@@ -2,6 +2,7 @@ import type { Route } from "./+types/api.projects.$id.tasks.archive";
 import { requireProjectEditAccess } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { archiveTerminalTasks } from "~/projects/lib/task-archive.server";
+import { memberActor } from "~/lib/events/emit.server";
 
 // POST /api/projects/:id/tasks/archive
 //
@@ -26,6 +27,8 @@ export async function action({ request, params }: Route.ActionArgs) {
   const count = await archiveTerminalTasks({
     now: new Date(),
     projectId: params.id!,
+    actor: memberActor(gate.auth.user.sub),
+    request,
   });
 
   return withCors(request, Response.json({ archived: count }));

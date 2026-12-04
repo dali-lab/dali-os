@@ -1,6 +1,10 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("../github-task-sync", () => ({
   createIssueForTask: vi.fn().mockResolvedValue(undefined),
   normalizeRepo: (s: string) => (s.includes("/") && !s.includes(" ") ? s : null),
@@ -14,6 +18,7 @@ vi.mock("../task-sprint.server", async (orig) => ({
 }));
 
 import { mockedPrisma } from "~/test-utils/prisma";
+import { emit } from "~/lib/events/emit.server";
 import { createIssueForTask } from "../github-task-sync";
 import { notifyTaskAssigned } from "../task-notifications.server";
 import { isLinkableOffering } from "../education-board.server";
@@ -332,5 +337,62 @@ describe("createTask on a standard board", () => {
     vi.mocked(loadBoardSprintContext).mockResolvedValue(sprintContext());
     await createTask({ ...base, status: "Todo" });
     expect(data().dueAtDefault).toBe(true);
+  });
+});
+
+describe("createTask events", () => {
+  const actor = { kind: "member", userId: "u1" };
+
+  it("emits task.created inside the transaction", async () => {
+    const request = new Request("http://x");
+    await createTask({ ...base, request });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
+      type: "task.created",
+      entityId: "t1",
+      actor,
+      data: { projectId: "p1", status: "Backlog" },
+      request,
+    });
+  });
+
+  it("emits task.assignees.changed when assignees are set", async () => {
+    await createTask({ ...base, assigneeUserIds: ["u2"] });
+    expect(emit).toHaveBeenCalledWith(expect.anything(), {
+      type: "task.assignees.changed",
+      entityId: "t1",
+      actor,
+      data: { projectId: "p1", added: ["u2"], removed: [] },
+      request: undefined,
+    });
+  });
+
+  it("uses a passed transaction instead of opening one", async () => {
+    const tx = { task: { create }, taskAssignee: { createMany } };
+    await createTask(base, tx as never);
+    expect(db.$transaction).not.toHaveBeenCalled();
+    expect(create).toHaveBeenCalled();
+    expect(emit).toHaveBeenCalledWith(tx, expect.objectContaining({ type: "task.created" }));
+  });
+
+  it("emits nothing and fires no side effects when the write throws", async () => {
+    create.mockRejectedValue(new Error("db down"));
+    await expect(createTask({ ...base, assigneeUserIds: ["u2"], mirrorToGithubRepo: "example/repo" })).rejects.toThrow("db down");
+    expect(emit).not.toHaveBeenCalled();
+    expect(notifyTaskAssigned).not.toHaveBeenCalled();
+    expect(createIssueForTask).not.toHaveBeenCalled();
+  });
+
+  it("notifies only after the transaction resolves", async () => {
+    let inside = false;
+    db.$transaction.mockImplementation(async (fn: (tx: unknown) => unknown) => {
+      inside = true;
+      const out = await fn({ task: { create }, taskAssignee: { createMany } });
+      expect(notifyTaskAssigned).not.toHaveBeenCalled();
+      inside = false;
+      return out;
+    });
+    await createTask({ ...base, assigneeUserIds: ["u2"] });
+    expect(inside).toBe(false);
+    expect(notifyTaskAssigned).toHaveBeenCalledOnce();
   });
 });
