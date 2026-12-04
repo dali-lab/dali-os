@@ -1,3 +1,4 @@
+import { trashPage } from "~/drive/lib/page-trash.server";
 import { prisma } from "~/lib/db.server";
 import type { PageKind, Prisma } from "~/generated/prisma/client";
 import { assertUniqueName } from "~/drive/lib/page-names.server";
@@ -264,13 +265,13 @@ export async function moveIntoNotebook(pageId: string, notebookId: string, title
 }
 
 /** Trash a notebook with no live tabs, unless a series still files into it. */
-export async function trashNotebookIfAbandoned(notebookId: string): Promise<void> {
+export async function trashNotebookIfAbandoned(notebookId: string, actorId: string | null = null): Promise<void> {
   const [left, pointedAt] = await Promise.all([
     prisma.page.count({ where: { parentPageId: notebookId, archivedAt: null } }),
     prisma.scheduledMeeting.findFirst({ where: { notebookId }, select: { id: true } }),
   ]);
   if (left === 0 && !pointedAt) {
-    await prisma.page.update({ where: { id: notebookId }, data: { archivedAt: new Date() } });
+    await trashPage({ pageId: notebookId, actorId, subtree: false });
   }
 }
 

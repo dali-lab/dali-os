@@ -3,7 +3,7 @@ import { z } from "zod";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { isOfferingManager } from "~/education/lib/access.server";
-import { logAuditEvent } from "~/lib/audit";
+import { createFileWithVersion } from "~/drive/lib/file-lifecycle.server";
 import { parseJson } from "~/lib/validate";
 
 // POST /api/education/:offeringId/files
@@ -65,44 +65,22 @@ export async function action({ request, params }: Route.ActionArgs) {
     }
   }
 
-  // Create the file + first version atomically, then point the file at it.
-  // folderPageId is null so drive-scopes.server reparents this file under the
-  // synthetic offering folder (the Projects pattern — no real folder Page needed).
-  const file = await prisma.$transaction(async (tx) => {
-    const created = await tx.projectFile.create({
-      data: {
-        workspaceType: "EducationOffering",
-        workspaceId: offeringId,
-        title: body.title,
-        folderPageId: null,
-        sessionId: body.sessionId ?? null,
-      },
-      select: { id: true },
-    });
-    const version = await tx.projectFileVersion.create({
-      data: {
-        fileId: created.id,
-        s3Key: body.s3Key,
-        fileName: body.fileName,
-        contentType: body.contentType,
-        sizeBytes: body.sizeBytes,
-        uploadedById: auth.user.sub,
-      },
-      select: { id: true },
-    });
-    await tx.projectFile.update({
-      where: { id: created.id },
-      data: { currentVersionId: version.id },
-    });
-    return created;
-  });
-
-  await logAuditEvent({
-    action: "projectFile.create",
-    userId: auth.user.sub,
-    targetId: file.id,
-    metadata: { offeringId, title: body.title },
+  const file = await createFileWithVersion({
+    actorId: auth.user.sub,
     request,
+    file: {
+      workspaceType: "EducationOffering",
+      workspaceId: offeringId,
+      title: body.title,
+      folderPageId: null,
+      sessionId: body.sessionId ?? null,
+    },
+    version: {
+      s3Key: body.s3Key,
+      fileName: body.fileName,
+      contentType: body.contentType,
+      sizeBytes: body.sizeBytes,
+    },
   });
 
   return Response.json({ id: file.id }, { status: 201 });

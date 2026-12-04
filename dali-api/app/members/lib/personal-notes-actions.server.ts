@@ -7,7 +7,6 @@
 import { prisma } from "~/lib/db.server";
 import { logAuditEvent } from "~/lib/audit";
 import { ensureLiveDeck } from "~/lib/live-deck.server";
-import { pageDocName } from "~/collab/roomName";
 import {
   addPageShare,
   listPageShares,
@@ -21,6 +20,7 @@ import {
   requireNoteOwner,
 } from "./personal-notes.server";
 import { assertUniqueName } from "~/drive/lib/page-names.server";
+import { purgePage, trashPage } from "~/drive/lib/page-trash.server";
 import { pageDepth, MAX_PAGE_DEPTH, isAncestorOf } from "~/lib/pages.server";
 import type { SharePrincipalType } from "~/generated/prisma/client";
 
@@ -281,7 +281,7 @@ export async function reviewLabListing(
 }
 
 /** Archive (soft-delete) a note, and stop it being visible anywhere. */
-export async function archiveNote(pageId: string, ownerId: string, at: Date = new Date()): Promise<void> {
+export async function archiveNote(pageId: string, ownerId: string, request?: Request): Promise<void> {
   await requireNoteOwner(pageId, ownerId);
   const children = await prisma.page.count({ where: { parentPageId: pageId, archivedAt: null } });
   if (children > 0) {
@@ -289,18 +289,16 @@ export async function archiveNote(pageId: string, ownerId: string, at: Date = ne
       `This folder still holds ${children} note(s) — move or archive them first`,
     );
   }
-  await prisma.page.update({
-    where: { id: pageId },
-    data: {
-      archivedAt: at,
-      profileVisible: false,
-      labListing: "None",
-    },
+  await trashPage({
+    pageId,
+    actorId: ownerId,
+    request,
+    data: { profileVisible: false, labListing: "None" },
   });
 }
 
 /** Permanently delete a note and its body. */
-export async function deleteNote(pageId: string, ownerId: string): Promise<void> {
+export async function deleteNote(pageId: string, ownerId: string, request?: Request): Promise<void> {
   await requireNoteOwner(pageId, ownerId);
   const children = await prisma.page.count({ where: { parentPageId: pageId } });
   if (children > 0) {
@@ -308,14 +306,5 @@ export async function deleteNote(pageId: string, ownerId: string): Promise<void>
       `This folder still holds ${children} note(s) — move or delete them first`,
     );
   }
-  await prisma.$transaction(async (tx) => {
-    await tx.collabDocument.deleteMany({ where: { name: pageDocName(pageId) } });
-    await tx.page.delete({ where: { id: pageId } });
-  });
-  await logAuditEvent({
-    action: "note.delete",
-    userId: ownerId,
-    targetId: pageId,
-    metadata: {},
-  });
+  await purgePage({ pageId, actorId: ownerId, request });
 }

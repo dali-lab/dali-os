@@ -4,7 +4,7 @@ import { requireAuth } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { isCore, isLabMemberOrAlum, isProjectMember } from "~/lib/roles";
 import { parseJson } from "~/lib/validate";
-import { logAuditEvent } from "~/lib/audit";
+import { createFileWithVersion } from "~/drive/lib/file-lifecycle.server";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { assertUniqueName, nameConflictResponse } from "~/drive/lib/page-names.server";
 
@@ -107,40 +107,21 @@ async function registerFile(request: Request) {
       title: body.title,
     });
 
-    const file = await prisma.$transaction(async (tx) => {
-      const created = await tx.projectFile.create({
-        data: {
-          title: body.title,
-          workspaceType: "Member",
-          workspaceId: userId,
-          folderPageId: folderPageId ?? null,
-        },
-        select: { id: true },
-      });
-      const version = await tx.projectFileVersion.create({
-        data: {
-          fileId: created.id,
-          s3Key: body.s3Key,
-          fileName: body.fileName,
-          contentType: body.contentType,
-          sizeBytes: body.sizeBytes,
-          uploadedById: userId,
-        },
-        select: { id: true },
-      });
-      await tx.projectFile.update({
-        where: { id: created.id },
-        data: { currentVersionId: version.id },
-      });
-      return created;
-    });
-
-    await logAuditEvent({
-      action: "projectFile.create",
-      userId,
-      targetId: file.id,
-      metadata: { scope: "Member", title: body.title, folderPageId: folderPageId ?? null },
+    const file = await createFileWithVersion({
+      actorId: userId,
       request,
+      file: {
+        title: body.title,
+        workspaceType: "Member",
+        workspaceId: userId,
+        folderPageId: folderPageId ?? null,
+      },
+      version: {
+        s3Key: body.s3Key,
+        fileName: body.fileName,
+        contentType: body.contentType,
+        sizeBytes: body.sizeBytes,
+      },
     });
 
     return withCors(request, Response.json({ id: file.id }, { status: 201 }));
@@ -173,41 +154,21 @@ async function registerFile(request: Request) {
       title: body.title,
     });
 
-    const file = await prisma.$transaction(async (tx) => {
-      const created = await tx.projectFile.create({
-        data: {
-          // projectId intentionally null — this is a Lab-scope file.
-          title: body.title,
-          workspaceType: "Lab",
-          workspaceId: null,
-          folderPageId: folderPageId ?? null,
-        },
-        select: { id: true },
-      });
-      const version = await tx.projectFileVersion.create({
-        data: {
-          fileId: created.id,
-          s3Key: body.s3Key,
-          fileName: body.fileName,
-          contentType: body.contentType,
-          sizeBytes: body.sizeBytes,
-          uploadedById: userId,
-        },
-        select: { id: true },
-      });
-      await tx.projectFile.update({
-        where: { id: created.id },
-        data: { currentVersionId: version.id },
-      });
-      return created;
-    });
-
-    await logAuditEvent({
-      action: "projectFile.create",
-      userId,
-      targetId: file.id,
-      metadata: { scope: "Lab", title: body.title, folderPageId: folderPageId ?? null },
+    const file = await createFileWithVersion({
+      actorId: userId,
       request,
+      file: {
+        title: body.title,
+        workspaceType: "Lab",
+        workspaceId: null,
+        folderPageId: folderPageId ?? null,
+      },
+      version: {
+        s3Key: body.s3Key,
+        fileName: body.fileName,
+        contentType: body.contentType,
+        sizeBytes: body.sizeBytes,
+      },
     });
 
     return withCors(request, Response.json({ id: file.id }, { status: 201 }));
@@ -241,40 +202,21 @@ async function registerFile(request: Request) {
       title: body.title,
     });
 
-    const file = await prisma.$transaction(async (tx) => {
-      const created = await tx.projectFile.create({
-        data: {
-          title: body.title,
-          workspaceType: "EducationOffering",
-          workspaceId: offeringId,
-          folderPageId: folderPageId ?? null,
-        },
-        select: { id: true },
-      });
-      const version = await tx.projectFileVersion.create({
-        data: {
-          fileId: created.id,
-          s3Key: body.s3Key,
-          fileName: body.fileName,
-          contentType: body.contentType,
-          sizeBytes: body.sizeBytes,
-          uploadedById: userId,
-        },
-        select: { id: true },
-      });
-      await tx.projectFile.update({
-        where: { id: created.id },
-        data: { currentVersionId: version.id },
-      });
-      return created;
-    });
-
-    await logAuditEvent({
-      action: "projectFile.create",
-      userId,
-      targetId: file.id,
-      metadata: { scope: "EducationOffering", offeringId, title: body.title },
+    const file = await createFileWithVersion({
+      actorId: userId,
       request,
+      file: {
+        title: body.title,
+        workspaceType: "EducationOffering",
+        workspaceId: offeringId,
+        folderPageId: folderPageId ?? null,
+      },
+      version: {
+        s3Key: body.s3Key,
+        fileName: body.fileName,
+        contentType: body.contentType,
+        sizeBytes: body.sizeBytes,
+      },
     });
 
     return withCors(request, Response.json({ id: file.id }, { status: 201 }));
@@ -320,41 +262,16 @@ async function registerFile(request: Request) {
     title: body.title,
   });
 
-  const file = await prisma.$transaction(async (tx) => {
-    const created = await tx.projectFile.create({
-      data: {
-        projectId,
-        title: body.title,
-        folderPageId: folderPageId ?? null,
-        // workspaceType left null for project-scoped files — projectId is
-        // the authoritative scope column for these rows.
-      },
-      select: { id: true },
-    });
-    const version = await tx.projectFileVersion.create({
-      data: {
-        fileId: created.id,
-        s3Key: body.s3Key,
-        fileName: body.fileName,
-        contentType: body.contentType,
-        sizeBytes: body.sizeBytes,
-        uploadedById: userId,
-      },
-      select: { id: true },
-    });
-    await tx.projectFile.update({
-      where: { id: created.id },
-      data: { currentVersionId: version.id },
-    });
-    return created;
-  });
-
-  await logAuditEvent({
-    action: "projectFile.create",
-    userId,
-    targetId: file.id,
-    metadata: { scope: "Project", projectId, title: body.title },
+  const file = await createFileWithVersion({
+    actorId: userId,
     request,
+    file: { projectId, title: body.title, folderPageId: folderPageId ?? null },
+    version: {
+      s3Key: body.s3Key,
+      fileName: body.fileName,
+      contentType: body.contentType,
+      sizeBytes: body.sizeBytes,
+    },
   });
 
   return withCors(request, Response.json({ id: file.id }, { status: 201 }));

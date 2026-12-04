@@ -88,18 +88,10 @@ export async function action({ request, params }: Route.ActionArgs) {
         return withCors(request, Response.json({ ok: true, ...result }));
       }
       case "trash":
-        await trashNotebook(notebookId, actorId);
-        await logAuditEvent({ action: "notebook.trash", userId: actorId, targetId: notebookId, request });
+        await trashNotebook(notebookId, actorId, request);
         return withCors(request, Response.json({ ok: true }));
       case "trash-note": {
-        const result = await trashNote(body.pageId, actorId, notebookId);
-        await logAuditEvent({
-          action: "document.delete",
-          userId: actorId,
-          targetId: body.pageId,
-          metadata: { soft: true, notebookId, notebookTrashed: result.notebookTrashed },
-          request,
-        });
+        const result = await trashNote(body.pageId, actorId, notebookId, request);
         return withCors(request, Response.json({ ok: true, ...result }));
       }
     }

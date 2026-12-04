@@ -1,3 +1,4 @@
+import { trashPage } from "~/drive/lib/page-trash.server";
 import { prisma } from "~/lib/db.server";
 import { fullName } from "~/lib/display";
 import { createNotebookTab, ensureMeetingNotebook } from "~/lib/pages.server";
@@ -139,5 +140,5 @@ export async function ensureMentorNotePage(
 /** Deleting a note trashes its tab; SetNull alone would leave it live in the Drive. */
 export async function archiveMentorNotePage(pageId: string | null): Promise<void> {
   if (!pageId) return;
-  await prisma.page.updateMany({ where: { id: pageId, archivedAt: null }, data: { archivedAt: new Date() } });
+  await trashPage({ pageId, actorId: null, subtree: false });
 }

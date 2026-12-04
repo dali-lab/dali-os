@@ -17,6 +17,7 @@ import {
   pageDepth,
   trashNotebookIfAbandoned,
 } from "~/lib/pages.server";
+import { trashPage } from "~/drive/lib/page-trash.server";
 import { seedPageFromTemplate } from "~/calendar/lib/meeting-artifacts.server";
 import { resolveMeetingOccurrence } from "~/calendar/lib/meeting-roster.server";
 import { formatDateShort } from "~/lib/display";
@@ -277,7 +278,7 @@ export async function detachNote(pageId: string, actorId: string): Promise<void>
       pinnedAt: null,
     },
   });
-  await trashNotebookIfAbandoned(notebook.id);
+  await trashNotebookIfAbandoned(notebook.id, actorId);
   await syncMeetingShares(page.meetingNoteId);
 }
 
@@ -490,6 +491,7 @@ export async function trashNote(
   pageId: string,
   actorId: string,
   notebookId?: string,
+  request?: Request,
 ): Promise<{ notebookTrashed: boolean }> {
   const page = await prisma.page.findUnique({
     where: { id: pageId },
@@ -510,21 +512,14 @@ export async function trashNote(
   if (notebookId && page.parent.id !== notebookId) throw new NotebookError("Document not found", 404);
   await loadEditableNotebook(page.parent.id, actorId);
 
-  await prisma.page.update({ where: { id: pageId }, data: { archivedAt: new Date() } });
-  await trashNotebookIfAbandoned(page.parent.id);
+  await trashPage({ pageId, actorId, request, subtree: false, auditMetadata: { notebookId: page.parent.id } });
+  await trashNotebookIfAbandoned(page.parent.id, actorId);
   if (page.meetingNoteId) await syncMeetingShares(page.meetingNoteId);
   const notebook = await prisma.page.findUnique({ where: { id: page.parent.id }, select: { archivedAt: true } });
   return { notebookTrashed: notebook?.archivedAt != null };
 }
 
-export async function trashNotebook(notebookId: string, actorId: string): Promise<void> {
+export async function trashNotebook(notebookId: string, actorId: string, request?: Request): Promise<void> {
   await loadManageableNotebook(notebookId, actorId);
-  const subtree = await collectSubtree(notebookId);
-  // The series keeps pointing at the notebook and its meeting shares stay: an
-  // archived page grants nothing while in Trash, and a restore re-attaches
-  // without anyone re-picking or re-sharing.
-  await prisma.page.updateMany({
-    where: { id: { in: [notebookId, ...subtree.ids] }, archivedAt: null },
-    data: { archivedAt: new Date() },
-  });
+  await trashPage({ pageId: notebookId, actorId, request, auditMetadata: { notebook: true } });
 }

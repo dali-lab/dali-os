@@ -13,6 +13,7 @@
 
 import { prisma } from "~/lib/db.server";
 import { canEditProject } from "./access";
+import { createFileWithVersion } from "~/drive/lib/file-lifecycle.server";
 import { putObject } from "~/lib/s3.server";
 import { rawUploadSrc } from "~/lib/upload-src";
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL, isBlockedUpload } from "~/lib/file-validation";
@@ -78,27 +79,16 @@ export async function createProjectFileWithVersion(input: {
   sizeBytes: number;
   uploadedById: string;
 }): Promise<{ id: string }> {
-  return prisma.$transaction(async (tx) => {
-    const created = await tx.projectFile.create({
-      data: { projectId: input.projectId, title: input.title },
-      select: { id: true },
-    });
-    const version = await tx.projectFileVersion.create({
-      data: {
-        fileId: created.id,
-        s3Key: input.s3Key,
-        fileName: input.fileName,
-        contentType: input.contentType,
-        sizeBytes: input.sizeBytes,
-        uploadedById: input.uploadedById,
-      },
-      select: { id: true },
-    });
-    await tx.projectFile.update({
-      where: { id: created.id },
-      data: { currentVersionId: version.id },
-    });
-    return created;
+  return createFileWithVersion({
+    actorId: input.uploadedById,
+    via: "mcp",
+    file: { projectId: input.projectId, title: input.title },
+    version: {
+      s3Key: input.s3Key,
+      fileName: input.fileName,
+      contentType: input.contentType,
+      sizeBytes: input.sizeBytes,
+    },
   });
 }
 

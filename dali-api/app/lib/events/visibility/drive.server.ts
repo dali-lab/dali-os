@@ -1,3 +1,4 @@
+import { isCore, isLabMemberOrAlum, isProjectMember } from "~/lib/roles";
 import { prisma } from "~/lib/db.server";
 import { canViewFile } from "~/lib/fileAccess.server";
 import { getPageAccess } from "~/lib/pageAccess.server";
@@ -29,5 +30,15 @@ export const DRIVE_VISIBILITY = {
     if (!file) return false;
     if (file.workspaceType === "Member") return file.workspaceId === viewer.userId;
     return canViewFile(viewer.userId, file, request);
+  },
+  "drive-gone": async (event, viewer, request) => {
+    const data = (event.data ?? {}) as { workspaceType?: string | null; workspaceId?: string | null; projectId?: string | null };
+    if (data.workspaceType === "Member") return data.workspaceId === viewer.userId;
+    if (event.actorId === viewer.userId) return true;
+    if (await isCore(viewer.userId, request)) return true;
+    const projectId = data.projectId ?? (data.workspaceType === "Project" ? data.workspaceId : null);
+    if (projectId) return isProjectMember(viewer.userId, projectId);
+    if (data.workspaceType === "Lab") return isLabMemberOrAlum(viewer.userId, request);
+    return false;
   },
 } as const satisfies Record<string, VisibilityRule>;

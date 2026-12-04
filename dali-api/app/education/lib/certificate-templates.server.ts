@@ -6,6 +6,7 @@
 
 import { prisma } from "~/lib/db.server";
 import { getObjectBytes, getDownloadUrl } from "~/lib/s3.server";
+import { createFileWithVersion } from "~/drive/lib/file-lifecycle.server";
 import { resolveFilingFolder, singletonSlot } from "~/drive/lib/drive-receivers.server";
 import { parsePlacedFields, type PlacedField } from "./certificate-fields";
 
@@ -99,33 +100,15 @@ export async function createCertificateTemplate(args: {
     args.actorId,
   );
 
-  // Create the Drive file + first version, then the template pointing at it.
-  const fileId = await prisma.$transaction(async (tx) => {
-    const file = await tx.projectFile.create({
-      data: {
-        workspaceType: "Lab",
-        workspaceId: null,
-        folderPageId,
-        title: args.fileName || name,
-      },
-      select: { id: true },
-    });
-    const version = await tx.projectFileVersion.create({
-      data: {
-        fileId: file.id,
-        s3Key: args.s3Key,
-        fileName: args.fileName,
-        contentType: args.contentType,
-        sizeBytes: args.sizeBytes,
-        uploadedById: args.actorId,
-      },
-      select: { id: true },
-    });
-    await tx.projectFile.update({
-      where: { id: file.id },
-      data: { currentVersionId: version.id },
-    });
-    return file.id;
+  const { id: fileId } = await createFileWithVersion({
+    actorId: args.actorId,
+    file: { workspaceType: "Lab", workspaceId: null, folderPageId, title: args.fileName || name },
+    version: {
+      s3Key: args.s3Key,
+      fileName: args.fileName,
+      contentType: args.contentType,
+      sizeBytes: args.sizeBytes,
+    },
   });
 
   const created = await prisma.certificateTemplate.create({

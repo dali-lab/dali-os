@@ -956,7 +956,7 @@ export async function setMeetingProject(
     },
   });
   if (notebookId && meeting.notebookId && meeting.notebookId !== notebookId) {
-    await trashNotebookIfAbandoned(meeting.notebookId);
+    await trashNotebookIfAbandoned(meeting.notebookId, input.actorId);
   }
   if (artifacts.length > 0) await syncMeetingShares(meeting.id);
 

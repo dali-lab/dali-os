@@ -1,8 +1,9 @@
 import { prisma } from "~/lib/db.server";
 import { isCore, isProjectMember } from "~/lib/roles";
 import { CLEARED_FOLDER_TYPE } from "~/drive/lib/drive-roots";
-import { archiveDescendants } from "~/drive/lib/page-trash.server";
+import { trashPage } from "~/drive/lib/page-trash.server";
 import { logAuditEvent, type AuditAction } from "~/lib/audit";
+import { trashFile } from "~/drive/lib/file-lifecycle.server";
 import {
   keysetPage,
   keysetWindow,
@@ -267,9 +268,7 @@ export async function runDeleteProjectDocument(
   if (page.archivedAt !== null) throw new CurationInvalidError("Document is already in the trash");
 
   const data = { partnerVisible: false, publicVisible: false, ...CLEARED_FOLDER_TYPE };
-  const at = new Date();
-  const archivedDescendants = await archiveDescendants(input.pageId, at, data);
-  await prisma.page.update({ where: { id: input.pageId }, data: { archivedAt: at, ...data } });
+  const { archivedDescendants } = await trashPage({ pageId: input.pageId, actorId: callerId, via: "mcp", data });
   return { ok: true, archivedDescendants };
 }
 
@@ -317,15 +316,6 @@ export async function runDeleteProjectFile(
 
   if (file.archivedAt !== null) return { ok: true, alreadyArchived: true };
 
-  await prisma.projectFile.update({
-    where: { id: input.fileId },
-    data: { archivedAt: new Date(), partnerVisible: false },
-  });
-  await logAuditEvent({
-    action: "projectFile.delete",
-    userId: callerId,
-    targetId: input.fileId,
-    metadata: { projectId: file.projectId, title: file.title, via: "mcp" },
-  });
+  await trashFile({ fileId: input.fileId, actorId: callerId, via: "mcp", extra: { partnerVisible: false } });
   return { ok: true, alreadyArchived: false };
 }

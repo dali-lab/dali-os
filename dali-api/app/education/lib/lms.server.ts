@@ -3,6 +3,8 @@
 // server-rendered read-only content (no Hocuspocus exposure), managers get
 // /documents/:pageId links to the live editor.
 
+import { trashFile } from "~/drive/lib/file-lifecycle.server";
+import { trashPage } from "~/drive/lib/page-trash.server";
 import { prisma } from "~/lib/db.server";
 import { resolvePhotoUrl } from "~/lib/photo";
 import { collabDocToHtml } from "~/collab/export";
@@ -405,10 +407,7 @@ export async function archiveMaterialPage(args: {
     }
   }
 
-  await prisma.page.update({
-    where: { id: args.pageId },
-    data: { archivedAt: new Date() },
-  });
+  await trashPage({ pageId: args.pageId, actorId: args.actorId, subtree: false });
   return { ok: true };
 }
 
@@ -430,10 +429,7 @@ export async function archiveMaterialFile(args: {
     return { error: "File not found", status: 404 };
   }
 
-  await prisma.projectFile.update({
-    where: { id: args.fileId },
-    data: { archivedAt: new Date() },
-  });
+  await trashFile({ fileId: args.fileId, actorId: args.actorId });
   return { ok: true };
 }
 

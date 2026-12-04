@@ -140,10 +140,10 @@ export async function action({ request }: Route.ActionArgs) {
         await withdrawLabListing(pageId, me);
         return withCors(request, Response.json({ ok: true }));
       case "archive":
-        await archiveNote(pageId, me);
+        await archiveNote(pageId, me, request);
         return withCors(request, Response.json({ ok: true }));
       case "delete":
-        await deleteNote(pageId, me);
+        await deleteNote(pageId, me, request);
         return withCors(request, Response.json({ ok: true }));
       case "review": {
         if (!(await isCore(me))) {
