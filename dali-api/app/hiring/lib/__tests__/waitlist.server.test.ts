@@ -1,5 +1,11 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+  emitMany: vi.fn().mockResolvedValue(undefined),
+}));
+
 vi.mock("~/lib/db.server", () => ({ prisma: {} }));
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn(async () => undefined) }));
 vi.mock("~/lib/outbound.server", () => ({
@@ -23,6 +29,7 @@ vi.mock("~/hiring/lib/hiring-emails.server", () => ({ getHiringEmail: vi.fn() })
 
 import { prisma } from "~/lib/db.server";
 import { logAuditEvent } from "~/lib/audit";
+import { emit } from "~/lib/events/emit.server";
 import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
 import { promoteToMember } from "~/members/lib/membership.server";
 import { getHiringEmail } from "~/hiring/lib/hiring-emails.server";
@@ -142,7 +149,7 @@ describe("acceptFromWaitlist, guard paths and side effects", () => {
       user: { firstName: "Ada", dartmouthEmail: "ada@example.edu", netId: null },
       startTermId: null,
       startTerm: null,
-      applicationCycle: { offerRespondBy: null, waitlistRespondBy: null, termId: null, startTermIds: [], term: null },
+      applicationCycle: { applicants: "Students", offerRespondBy: null, waitlistRespondBy: null, termId: null, startTermIds: [], term: null },
     },
     decisions: [decision("dec-wl", "Waitlisted", 2)],
     ...over,
@@ -198,6 +205,22 @@ describe("acceptFromWaitlist, guard paths and side effects", () => {
       },
     });
     expect(tx.applicationCycleStatusUpdate.create).not.toHaveBeenCalled();
+    expect(emit).toHaveBeenCalledExactlyOnceWith(tx, {
+      type: "hiring.waitlist.accepted",
+      entityId: "dec-released",
+      actor: { kind: "member", userId: "lead" },
+      data: {
+        cycleId: "c1",
+        domainApplicationId: "da1",
+        decisionType: "Accepted",
+        parentDecisionId: "dec-wl",
+        domainId: "dom1",
+        acceptedFromRank: 2,
+        cycleReopened: false,
+      },
+      auditMetadata: { decisionId: "dec-released" },
+      request,
+    });
   });
 
   it("promotes the applicant at P1 in the domain and emails them once, keyed by domain application", async () => {
@@ -224,6 +247,11 @@ describe("acceptFromWaitlist, guard paths and side effects", () => {
       "Completed",
     ]);
     expect(tx.applicationCycleStatusUpdate.create.mock.calls[0][0].data).toMatchObject({ applicationCycleId: "c1", userId: "lead" });
+    expect(vi.mocked(emit).mock.calls.map(([, a]) => a.type)).toEqual([
+      "hiring.cycle.status_changed",
+      "hiring.cycle.status_changed",
+      "hiring.waitlist.accepted",
+    ]);
   });
 
   it("still returns ok and keeps the decision when promotion fails", async () => {
@@ -231,7 +259,8 @@ describe("acceptFromWaitlist, guard paths and side effects", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
 
     expect(await accept()).toMatchObject({ ok: true });
-    expect(vi.mocked(logAuditEvent).mock.calls[0][0].metadata).toMatchObject({ memberPromoted: false });
+    expect(emit).toHaveBeenCalledWith(tx, expect.objectContaining({ type: "hiring.waitlist.accepted" }));
+    expect(vi.mocked(logAuditEvent).mock.calls[0][0]).toMatchObject({ action: "waitlist.accept.effects" });
   });
 
   it("closes the rank gap the accepted applicant leaves, across the domain", async () => {
@@ -248,15 +277,15 @@ describe("acceptFromWaitlist, guard paths and side effects", () => {
     expect(tx.decision.update.mock.calls.map(([a]: any) => a)).toEqual([{ where: { id: "dec-b" }, data: { waitlistRank: 2 } }]);
   });
 
-  it("audits the accept without the one-time password", async () => {
+  it("audits the side effects without the one-time password", async () => {
     await accept();
 
     const audit = vi.mocked(logAuditEvent).mock.calls[0][0] as any;
     expect(audit).toMatchObject({
-      action: "waitlist.accept",
+      action: "waitlist.accept.effects",
       userId: "lead",
       targetId: "dec-released",
-      metadata: { acceptedFromRank: 2, cycleReopened: false, emailSent: true, memberPromoted: true },
+      metadata: { emailSent: true, memberPromoted: true },
     });
     expect(JSON.stringify(audit)).not.toContain("daliTempPassword");
   });
@@ -363,7 +392,7 @@ describe("removeFromWaitlist", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
 
     expect(await remove()).toMatchObject({ ok: true, emailSent: false });
-    expect(vi.mocked(logAuditEvent).mock.calls[0][0]).toMatchObject({ action: "waitlist.remove" });
+    expect(emit).toHaveBeenCalledWith(tx, expect.objectContaining({ type: "hiring.waitlist.removed" }));
   });
 
   it("compacts the domain's ranks and audits the rank they left", async () => {
@@ -376,7 +405,21 @@ describe("removeFromWaitlist", () => {
 
     expect(tx.decision.update).toHaveBeenCalledWith({ where: { id: "dec-b" }, data: { waitlistRank: 2 } });
     expect(tx.decision.update).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(logAuditEvent).mock.calls[0][0].metadata).toMatchObject({ removedFromRank: 2, emailSent: true });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(tx, {
+      type: "hiring.waitlist.removed",
+      entityId: "dec-released",
+      actor: { kind: "member", userId: "lead" },
+      data: {
+        cycleId: "c1",
+        domainApplicationId: "da1",
+        decisionType: "Rejected",
+        parentDecisionId: "dec-wl",
+        domainId: "dom1",
+        removedFromRank: 2,
+      },
+      auditMetadata: { decisionId: "dec-released" },
+      request,
+    });
   });
 });
 
@@ -409,19 +452,19 @@ describe("reorderWaitlist", () => {
   it("audits the before and after order", async () => {
     await reorder(["b", "a", "c"]);
 
-    expect(vi.mocked(logAuditEvent).mock.calls[0][0]).toMatchObject({
-      action: "waitlist.reorder",
-      userId: "lead",
-      targetId: "dom1",
-      metadata: {
-        domainId: "dom1",
+    expect(emit).toHaveBeenCalledExactlyOnceWith(tx, {
+      type: "hiring.waitlist.reordered",
+      entityId: "dom1",
+      actor: { kind: "member", userId: "lead" },
+      data: { domainId: "dom1", order: ["b", "a", "c"] },
+      auditMetadata: {
         before: [
           { domainApplicationId: "a", rank: 1 },
           { domainApplicationId: "b", rank: 2 },
           { domainApplicationId: "c", rank: 3 },
         ],
-        order: ["b", "a", "c"],
       },
+      request,
     });
   });
 
@@ -435,7 +478,7 @@ describe("reorderWaitlist", () => {
 
     expect(res).toMatchObject({ ok: false, reason: "stale" });
     expect(db.$transaction).not.toHaveBeenCalled();
-    expect(logAuditEvent).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("only considers entries the caller may see, so hidden ones keep their ranks", async () => {

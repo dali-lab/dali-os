@@ -1,5 +1,5 @@
 import { prisma } from "~/lib/db.server";
-import { hasCycleAccess, isCore, isCycleAdmin } from "~/lib/roles";
+import { hasCycleAccess, isCore, isCycleAdmin, isDomainLeadForCycle } from "~/lib/roles";
 import { confidentialityCleared, getCycleConfidentialityState } from "~/hiring/lib/confidentiality";
 import type { EventRow, VisibilityRule } from "../types";
 
@@ -61,10 +61,23 @@ const applicantOrStaff: VisibilityRule = async (event, viewer, request) => {
   return cycleStaffConfidential(event, viewer, request);
 };
 
+const cycleLead: VisibilityRule = async (event, viewer) => {
+  const cycleId = cycleIdOf(event);
+  if (cycleId === null) return false;
+  return (await isCycleAdmin(viewer.userId, cycleId)) || (await isDomainLeadForCycle(viewer.userId, cycleId));
+};
+
+const applicantOrAdmin: VisibilityRule = async (event, viewer, request) => {
+  if ((await applicantUserIdOf(event)) === viewer.userId) return true;
+  return cycleAdmin(event, viewer, request);
+};
+
 export const HIRING_VISIBILITY = {
   "hiring-cycle-staff": cycleStaff,
   "hiring-cycle-admin": cycleAdmin,
   "hiring-cycle-staff-confidential": cycleStaffConfidential,
   "hiring-applicant-or-staff": applicantOrStaff,
-  "hiring-rubric": async (_event, viewer) => isCore(viewer.userId),
+  "hiring-cycle-lead": cycleLead,
+  "hiring-applicant-or-admin": applicantOrAdmin,
+  "hiring-core": async (_event, viewer) => isCore(viewer.userId),
 } as const satisfies Record<string, VisibilityRule>;

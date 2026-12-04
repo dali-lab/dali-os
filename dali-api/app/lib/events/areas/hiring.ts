@@ -2,6 +2,8 @@ import { z } from "zod";
 import type { EventDef } from "../types";
 
 const cycle = z.object({ cycleId: z.string() });
+const decisionType = z.enum(["Rejected", "InvitedToInterview", "Accepted", "Waitlisted"]);
+const decision = cycle.extend({ domainApplicationId: z.string(), decisionType });
 
 export const HIRING_EVENTS = {
   "hiring.event.created": {
@@ -75,5 +77,89 @@ export const HIRING_EVENTS = {
     data: cycle.extend({ userId: z.string(), present: z.boolean() }),
     visibility: "hiring-cycle-staff",
     audit: { action: "hiring.event.attendance.mark" },
+  },
+  "hiring.cycle.status_changed": {
+    label: "Hiring cycle status changed",
+    area: "hiring",
+    entity: "ApplicationCycle",
+    data: cycle.extend({ newStatus: z.enum(["Draft", "Open", "UnderReview", "Completed"]) }),
+    visibility: "hiring-cycle-staff",
+    audit: { action: "cycle.status" },
+  },
+  "hiring.delibs.opened": {
+    label: "Deliberations opened",
+    area: "hiring",
+    entity: "DelibsSession",
+    data: cycle.extend({ domainId: z.string(), roundId: z.string() }),
+    visibility: "hiring-cycle-admin",
+    audit: { action: "delibs.open" },
+  },
+  "hiring.delibs.closed": {
+    label: "Deliberations closed",
+    area: "hiring",
+    entity: "DelibsSession",
+    data: cycle.extend({ domainId: z.string(), roundId: z.string(), decisionsCreated: z.number().int() }),
+    visibility: "hiring-cycle-admin",
+    audit: { action: "delibs.close" },
+  },
+  "hiring.decision.created": {
+    label: "Hiring decision recorded",
+    area: "hiring",
+    entity: "Decision",
+    data: decision.extend({
+      stage: z.enum(["Draft", "Final", "Released"]),
+      waitlistRank: z.number().int().optional(),
+    }),
+    visibility: "hiring-cycle-lead",
+    audit: { action: "decision.create" },
+  },
+  "hiring.decision.finalized": {
+    label: "Hiring decision finalized",
+    area: "hiring",
+    entity: "Decision",
+    data: decision.extend({ parentDecisionId: z.string() }),
+    visibility: "hiring-cycle-admin",
+    audit: { action: "decision.finalize" },
+  },
+  "hiring.decision.released": {
+    label: "Hiring decision released",
+    area: "hiring",
+    entity: "Decision",
+    data: decision.extend({ parentDecisionId: z.string() }),
+    visibility: "hiring-applicant-or-admin",
+    audit: { action: "decision.release" },
+  },
+  "hiring.waitlist.accepted": {
+    label: "Applicant accepted off the waitlist",
+    area: "hiring",
+    entity: "Decision",
+    data: decision.extend({
+      parentDecisionId: z.string(),
+      domainId: z.string(),
+      acceptedFromRank: z.number().int().optional(),
+      cycleReopened: z.boolean(),
+    }),
+    visibility: "hiring-applicant-or-admin",
+    audit: { action: "waitlist.accept" },
+  },
+  "hiring.waitlist.removed": {
+    label: "Applicant removed from the waitlist",
+    area: "hiring",
+    entity: "Decision",
+    data: decision.extend({
+      parentDecisionId: z.string(),
+      domainId: z.string(),
+      removedFromRank: z.number().int().optional(),
+    }),
+    visibility: "hiring-applicant-or-admin",
+    audit: { action: "waitlist.remove" },
+  },
+  "hiring.waitlist.reordered": {
+    label: "Waitlist reordered",
+    area: "hiring",
+    entity: "Domain",
+    data: z.object({ domainId: z.string(), order: z.array(z.string()) }),
+    visibility: "hiring-core",
+    audit: { action: "waitlist.reorder" },
   },
 } as const satisfies Record<string, EventDef>;
