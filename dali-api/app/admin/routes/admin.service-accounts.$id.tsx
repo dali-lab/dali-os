@@ -13,7 +13,8 @@ import { loadDeveloperPanel } from "~/lib/developer-panel.server";
 import { isHttpError, NotFoundError } from "~/lib/http-error";
 import { redirectToLogin } from "~/lib/login-next";
 import { isAdmin } from "~/lib/roles";
-import { loadServiceAccountFormOptions, loadServiceAccountRows, policyLabel } from "~/lib/service-account-panel.server";
+import { loadServiceAccountFormOptions, loadServiceAccountRows } from "~/lib/service-account-panel.server";
+import { policyLabel } from "~/lib/service-account-policy";
 import { SERVICE_ACCOUNT_POLICIES, updateServiceAccount } from "~/lib/service-accounts.server";
 import { keyAllowsTool } from "~/mcp/tool-policy";
 
@@ -100,7 +101,10 @@ export default function AdminServiceAccount() {
         }
         description={
           <>
-            {account.description || "No description."} {policyLabel(account.policy, account.projectName)}. Responsible: {account.responsibleName}.
+            {account.description && <span className="block">{account.description}</span>}
+            <span className="block">
+              Can act as {policyLabel(account.policy, account.projectName)} · Responsible: {account.responsibleName}
+            </span>
           </>
         }
         actions={

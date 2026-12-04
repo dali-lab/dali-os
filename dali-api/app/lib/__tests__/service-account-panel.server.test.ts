@@ -11,7 +11,8 @@ vi.mock("~/lib/db.server", () => db);
 const accounts = vi.hoisted(() => ({ listServiceAccounts: vi.fn() }));
 vi.mock("~/lib/service-accounts.server", () => accounts);
 
-import { loadServiceAccountFormOptions, loadServiceAccountRows, policyLabel } from "~/lib/service-account-panel.server";
+import { loadServiceAccountFormOptions, loadServiceAccountRows } from "~/lib/service-account-panel.server";
+import { policyLabel } from "~/lib/service-account-policy";
 import { ACTIVE_LAB_MEMBER_WHERE } from "~/lib/prisma-shapes";
 
 beforeEach(() => vi.clearAllMocks());

@@ -12,7 +12,6 @@ vi.mock("~/lib/service-accounts.server", () => ({
 const panel = vi.hoisted(() => ({ loadServiceAccountRows: vi.fn(), loadServiceAccountFormOptions: vi.fn() }));
 vi.mock("~/lib/service-account-panel.server", () => ({
   ...panel,
-  policyLabel: (policy: string, project: string | null) => `${policy}:${project}`,
 }));
 const dev = vi.hoisted(() => ({ loadDeveloperPanel: vi.fn() }));
 vi.mock("~/lib/developer-panel.server", () => dev);

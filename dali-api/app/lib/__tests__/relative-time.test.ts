@@ -15,7 +15,6 @@ afterEach(() => vi.useRealTimers());
 
 describe("relativeTime", () => {
   it("counts back from the past", () => {
-    expect(relativeTime(at(-30_000))).toBe("30 seconds ago");
     expect(relativeTime(at(-5 * MIN))).toBe("5 minutes ago");
     expect(relativeTime(at(-3 * HOUR))).toBe("3 hours ago");
     expect(relativeTime(at(-DAY))).toBe("yesterday");
@@ -23,15 +22,17 @@ describe("relativeTime", () => {
   });
 
   it("counts forward into the future in the same units", () => {
-    expect(relativeTime(at(30_000))).toBe("in 30 seconds");
     expect(relativeTime(at(5 * MIN))).toBe("in 5 minutes");
     expect(relativeTime(at(3 * HOUR))).toBe("in 3 hours");
     expect(relativeTime(at(DAY))).toBe("tomorrow");
     expect(relativeTime(at(4 * DAY))).toBe("in 4 days");
   });
 
-  it("says now for the present", () => {
+  it("says now for anything under a minute, so server and client render the same text", () => {
     expect(relativeTime(at(0))).toBe("now");
+    expect(relativeTime(at(-30_000))).toBe("now");
+    expect(relativeTime(at(-59_000))).toBe("now");
+    expect(relativeTime(at(30_000))).toBe("now");
   });
 
   it("counts days up to a month, then names the date", () => {

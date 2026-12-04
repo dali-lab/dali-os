@@ -14,11 +14,8 @@ import { redirectToLogin } from "~/lib/login-next";
 import { relativeTime } from "~/lib/relative-time";
 import { isAdmin } from "~/lib/roles";
 import { createServiceAccount, SERVICE_ACCOUNT_POLICIES } from "~/lib/service-accounts.server";
-import {
-  loadServiceAccountFormOptions,
-  loadServiceAccountRows,
-  policyLabel,
-} from "~/lib/service-account-panel.server";
+import { loadServiceAccountFormOptions, loadServiceAccountRows } from "~/lib/service-account-panel.server";
+import { policyLabel } from "~/lib/service-account-policy";
 
 export const handle = adminHandle("service-accounts");
 

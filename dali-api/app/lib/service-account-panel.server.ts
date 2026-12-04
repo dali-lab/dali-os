@@ -23,12 +23,6 @@ export type ServiceAccountFormOptions = {
   projects: { id: string; name: string }[];
 };
 
-export function policyLabel(policy: ServiceAccountView["policy"], projectName: string | null): string {
-  if (policy === "member_read") return "Member · Read";
-  if (policy === "public_site") return "Public site";
-  return `Project · ${projectName ?? "Unknown"}`;
-}
-
 export async function loadServiceAccountRows(viewerUserId: string): Promise<ServiceAccountRowDTO[]> {
   const accounts = await listServiceAccounts(viewerUserId);
   const used = await prisma.apiKey.groupBy({
