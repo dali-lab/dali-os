@@ -20,6 +20,8 @@ export type ProjectSettingsPatch = {
   termCount?: number;
   githubTeamSlug?: string;
   slackChannelName?: string;
+  slackChannelId?: string;
+  teamGroupEmail?: string;
 };
 
 const CORE_ONLY_FIELDS = ["status", "isPrivate", "recordingPolicy"] as const;
@@ -102,6 +104,8 @@ export async function updateProjectSettings(
   }
   if (patch.termCount !== undefined) data.termCount = normalizeTermCount(patch.termCount);
   if (patch.githubTeamSlug !== undefined) data.githubTeamSlug = normalizeGithubTeamSlug(patch.githubTeamSlug);
+  if (patch.slackChannelId !== undefined) data.slackChannelId = blankToNull(patch.slackChannelId);
+  if (patch.teamGroupEmail !== undefined) data.teamGroupEmail = blankToNull(patch.teamGroupEmail);
   if (patch.slackChannelName !== undefined) {
     data.slackChannelName = normalizeSlackChannelName(patch.slackChannelName);
   }

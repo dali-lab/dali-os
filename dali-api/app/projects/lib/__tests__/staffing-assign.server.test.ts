@@ -3,10 +3,17 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
 vi.mock("~/admin/lib/eligibility.server", () => ({ addOrUpdateEligibility: vi.fn() }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn(),
+}));
+vi.mock("../project-assignments.server", () => ({ removeProjectAssignments: vi.fn() }));
 vi.mock("../staffing-events.server", () => ({ publishCycleChange: vi.fn() }));
 
 import { mockedPrisma } from "~/test-utils/prisma";
 import { logAuditEvent } from "~/lib/audit";
+import { emit } from "~/lib/events/emit.server";
+import { removeProjectAssignments } from "../project-assignments.server";
 import { addOrUpdateEligibility } from "~/admin/lib/eligibility.server";
 import { publishCycleChange } from "../staffing-events.server";
 import { assignStaffing, setDomainEligibility, StaffingWriteError } from "../staffing-assign.server";
@@ -20,6 +27,8 @@ beforeEach(() => {
   db.project.findUnique.mockResolvedValue({ id: "pB" } as never);
   db.domain.count.mockResolvedValue(1);
   db.staffingAssignment.deleteMany.mockResolvedValue({ count: 2 } as never);
+  vi.mocked(removeProjectAssignments).mockResolvedValue(1);
+  db.staffingAssignment.updateMany.mockResolvedValue({ count: 1 } as never);
   db.$transaction.mockImplementation(async (fn: (tx: unknown) => unknown) => fn(db));
 });
 
@@ -33,7 +42,20 @@ describe("assignStaffing", () => {
     expect(db.staffingAssignment.create).toHaveBeenCalledWith({
       data: expect.objectContaining({ projectId: "pB", termId: "t1", status: "Proposed", assignedById: "lead" }),
     });
-    expect(db.projectAssignment.deleteMany).not.toHaveBeenCalled();
+    expect(removeProjectAssignments).not.toHaveBeenCalled();
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "staffing.assignment.proposed",
+      entityId: "u1",
+      actor: { kind: "member", userId: "lead" },
+      data: {
+        cycleId: "c1",
+        projectId: "pB",
+        fromProjectId: null,
+        domains: [{ domainId: "d1", level: "P2" }],
+      },
+      auditMetadata: { domainId: "d1", level: "P2" },
+      request: undefined,
+    });
   });
 
   it("fully unassigns by clearing every Proposed row in the cycle", async () => {
@@ -43,6 +65,20 @@ describe("assignStaffing", () => {
       where: { userId: "u1", staffingCycleId: "c1", status: "Proposed" },
     });
     expect(db.staffingAssignment.create).not.toHaveBeenCalled();
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "staffing.assignment.proposed",
+      entityId: "u1",
+      actor: { kind: "member", userId: "lead" },
+      data: { cycleId: "c1", projectId: null, fromProjectId: null, domains: null },
+      auditMetadata: undefined,
+      request: undefined,
+    });
+  });
+
+  it("emits nothing when there was nothing to clear", async () => {
+    db.staffingAssignment.deleteMany.mockResolvedValue({ count: 0 } as never);
+    await assignStaffing({ ...base, projectId: null });
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("moves A to B by declining Confirmed rows and deleting the roster row on A", async () => {
@@ -54,25 +90,30 @@ describe("assignStaffing", () => {
       where: { userId: "u1", staffingCycleId: "c1", projectId: "pA", status: "Confirmed" },
       data: { status: "Declined" },
     });
-    expect(db.projectAssignment.deleteMany).toHaveBeenCalledWith({
-      where: { userId: "u1", projectId: "pA", termId: "t1" },
-    });
+    expect(removeProjectAssignments).toHaveBeenCalledWith(
+      { userId: "u1", projectId: "pA", termId: "t1" },
+      { actorId: "lead", request: undefined },
+      db,
+    );
+    expect(emit.mock.calls[0]![1]).toMatchObject({ data: { projectId: "pB", fromProjectId: "pA" } });
   });
 
-  it("audits and publishes on every path", async () => {
+  it("emits and publishes on every changing path", async () => {
     await assignStaffing({ ...base, projectId: null });
     await assignStaffing({ ...base, projectId: "pB", domains: [{ domainId: "d1", level: "P2" }] });
-    expect(logAuditEvent).toHaveBeenCalledTimes(2);
-    expect(logAuditEvent).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        action: "staffing.assign",
-        userId: "lead",
-        targetId: "u1",
-        metadata: expect.objectContaining({ cycleId: "c1", projectId: "pB", domainId: "d1", level: "P2" }),
-      }),
-    );
+    expect(emit).toHaveBeenCalledTimes(2);
+    expect(logAuditEvent).not.toHaveBeenCalled();
     expect(publishCycleChange).toHaveBeenCalledTimes(2);
     expect(publishCycleChange).toHaveBeenCalledWith("c1");
+  });
+
+  it("does not emit or publish when a write throws", async () => {
+    db.staffingAssignment.create.mockRejectedValue(new Error("boom"));
+    await expect(
+      assignStaffing({ ...base, projectId: "pB", domains: [{ domainId: "d1", level: "P2" }] }),
+    ).rejects.toThrow("boom");
+    expect(emit).not.toHaveBeenCalled();
+    expect(publishCycleChange).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -85,7 +126,7 @@ describe("assignStaffing", () => {
       assignStaffing({ ...base, projectId: "pB", domains: [{ domainId: "d1", level: "P2" }] }),
     ).rejects.toMatchObject({ status });
     expect(db.staffingAssignment.deleteMany).not.toHaveBeenCalled();
-    expect(logAuditEvent).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
     expect(publishCycleChange).not.toHaveBeenCalled();
   });
 
@@ -148,6 +189,22 @@ describe("setDomainEligibility", () => {
     const levels = db.staffingAssignment.create.mock.calls.map((c) => [c[0].data.domainId, c[0].data.level]);
     expect(levels).toEqual([["d1", "P3"], ["d2", "P2"]]);
     expect(publishCycleChange).toHaveBeenCalledWith("c1");
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "staffing.assignment.proposed",
+      entityId: "u1",
+      actor: { kind: "member", userId: "lead" },
+      data: {
+        cycleId: "c1",
+        projectId: "pA",
+        fromProjectId: null,
+        domains: [
+          { domainId: "d1", level: "P3" },
+          { domainId: "d2", level: "P2" },
+        ],
+      },
+      auditMetadata: { domainId: "d1", level: "P3" },
+      request: undefined,
+    });
   });
 
   it.each([
