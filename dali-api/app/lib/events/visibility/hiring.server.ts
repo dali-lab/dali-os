@@ -2,6 +2,7 @@ import { prisma } from "~/lib/db.server";
 import { hasCycleAccess, isCore, isCycleAdmin, isDomainLeadForCycle } from "~/lib/roles";
 import { confidentialityCleared, getCycleConfidentialityState } from "~/hiring/lib/confidentiality";
 import type { EventRow, VisibilityRule } from "../types";
+import { keyedBy } from "../visibility-keys";
 
 function cycleIdOf(event: EventRow): string | null {
   const data = event.data as { cycleId?: unknown } | null;
@@ -40,46 +41,46 @@ export async function applicantUserIdOf(event: EventRow): Promise<string | null>
   }
 }
 
-const cycleStaff: VisibilityRule = async (event, viewer) => {
+const cycleStaff: VisibilityRule = keyedBy(["cycleId"], async (event, viewer) => {
   const cycleId = cycleIdOf(event);
   return cycleId !== null && (await hasCycleAccess(viewer.userId, cycleId));
-};
+});
 
-const cycleAdmin: VisibilityRule = async (event, viewer) => {
+const cycleAdmin: VisibilityRule = keyedBy(["cycleId"], async (event, viewer) => {
   const cycleId = cycleIdOf(event);
   return cycleId !== null && (await isCycleAdmin(viewer.userId, cycleId));
-};
+});
 
-const cycleStaffConfidential: VisibilityRule = async (event, viewer, request) => {
+const cycleStaffConfidential: VisibilityRule = keyedBy(["cycleId"], async (event, viewer, request) => {
   const cycleId = cycleIdOf(event);
   if (cycleId === null || !(await cycleStaff(event, viewer, request))) return false;
   return confidentialityCleared(await getCycleConfidentialityState(viewer.userId, cycleId));
-};
+});
 
-const applicantOrStaff: VisibilityRule = async (event, viewer, request) => {
+const applicantOrStaff: VisibilityRule = keyedBy(["cycleId"], async (event, viewer, request) => {
   if ((await applicantUserIdOf(event)) === viewer.userId) return true;
   return cycleStaffConfidential(event, viewer, request);
-};
+});
 
-const cycleLead: VisibilityRule = async (event, viewer) => {
+const cycleLead: VisibilityRule = keyedBy(["cycleId"], async (event, viewer) => {
   const cycleId = cycleIdOf(event);
   if (cycleId === null) return false;
   return (await isCycleAdmin(viewer.userId, cycleId)) || (await isDomainLeadForCycle(viewer.userId, cycleId));
-};
+});
 
-const applicantOrAdmin: VisibilityRule = async (event, viewer, request) => {
+const applicantOrAdmin: VisibilityRule = keyedBy(["cycleId"], async (event, viewer, request) => {
   if ((await applicantUserIdOf(event)) === viewer.userId) return true;
   return cycleAdmin(event, viewer, request);
-};
+});
 
-const reviewOwnerOrAdmin: VisibilityRule = async (event, viewer, request) => {
+const reviewOwnerOrAdmin: VisibilityRule = keyedBy(["cycleId"], async (event, viewer, request) => {
   const review = await prisma.applicationReview.findUnique({
     where: { id: event.entityId },
     select: { cycleReviewer: { select: { userId: true } } },
   });
   if (review?.cycleReviewer.userId === viewer.userId) return true;
   return cycleAdmin(event, viewer, request);
-};
+});
 
 export const HIRING_VISIBILITY = {
   "hiring-cycle-staff": cycleStaff,

@@ -1,6 +1,7 @@
 import { prisma } from "~/lib/db.server";
 import { getUserRoles, isCore, isLabMemberOrAlum } from "~/lib/roles";
 import type { VisibilityRule } from "../types";
+import { keyedBy } from "../visibility-keys";
 
 export const COMMUNITY_VISIBILITY = {
   "community-lab": (_event, viewer, request) => isLabMemberOrAlum(viewer.userId, request),
@@ -27,7 +28,7 @@ export const COMMUNITY_VISIBILITY = {
     const found = await prisma.communityEvent.findUnique({ where: { id: event.entityId }, select: { hostId: true } });
     return found?.hostId === viewer.userId;
   },
-  "community-coffee-chat-responded": async (event, viewer) => {
+  "community-coffee-chat-responded": keyedBy(["accepted"], async (event, viewer) => {
     if (event.actorId === viewer.userId) return true;
     const accepted = (event.data as { accepted?: boolean } | null)?.accepted === true;
     if (!accepted) return false;
@@ -36,5 +37,5 @@ export const COMMUNITY_VISIBILITY = {
       select: { senderId: true },
     });
     return invite?.senderId === viewer.userId;
-  },
+  }),
 } as const satisfies Record<string, VisibilityRule>;

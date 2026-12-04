@@ -61,4 +61,6 @@ export type EventRow = {
 
 export type EventViewer = { userId: string };
 
-export type VisibilityRule = (event: EventRow, viewer: EventViewer, request: Request) => Promise<boolean>;
+export type VisibilityRule = ((event: EventRow, viewer: EventViewer, request: Request) => Promise<boolean>) & {
+  keyFields?: readonly string[];
+};
