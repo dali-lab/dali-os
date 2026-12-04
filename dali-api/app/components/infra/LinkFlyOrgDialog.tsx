@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useFetcher, useRevalidator } from "react-router";
 import { Modal, ModalFooter, ModalHeader } from "~/components/Modal";
-import { Field } from "~/components/ui/modal-fields";
+import { FormField } from "~/components/ui/FormField";
 import { Combobox } from "~/components/ui/floating";
 import { useToast } from "~/components/ui/toast";
 import { useOsChrome } from "~/components/os-chrome";
@@ -80,12 +80,23 @@ export function LinkFlyOrgDialog({
         onClose={onClose}
       />
       <form onSubmit={submit} className="os-form flex flex-col gap-4">
-        <Field label="Org" hint="The slug in the org's Fly dashboard address.">
-          <input value={org} onChange={(e) => changeOrg(e.target.value)} placeholder="dali-lab-48" autoFocus />
-        </Field>
-        <Field label="Org token" hint="Checked against Fly before it's saved.">
-          <input type="password" value={token} onChange={(e) => setToken(e.target.value)} placeholder="FlyV1 …" />
-        </Field>
+        <FormField
+          label="Org"
+          value={org}
+          onChange={changeOrg}
+          placeholder="dali-lab-48"
+          hint="The slug in the org's Fly dashboard address."
+          mono
+          autoFocus
+        />
+        <FormField
+          label="Org token"
+          type="password"
+          value={token}
+          onChange={setToken}
+          placeholder="FlyV1 …"
+          hint="Checked against Fly before it's saved."
+        />
         {orgValid && (
           <a
             href={`https://fly.io/dashboard/${org}/tokens`}
