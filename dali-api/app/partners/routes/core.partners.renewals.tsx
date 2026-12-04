@@ -119,7 +119,7 @@ export async function action({ request }: Route.ActionArgs) {
       return { error: "That project is not active in that term." };
     }
     await logAuditEvent({
-      action: "partner.project.update",
+      action: "partner.renewal.update",
       userId: g.userId,
       targetId: projectId,
       metadata: { renewalIntent: intent, termId, piUserId },
@@ -168,7 +168,7 @@ export async function action({ request }: Route.ActionArgs) {
   }
 
   await logAuditEvent({
-    action: "partner.project.update",
+    action: "partner.renewal.update",
     userId: g.userId,
     targetId: projectId,
     metadata: { renewalIntent: intent, decisionTermId },

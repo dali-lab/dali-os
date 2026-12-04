@@ -1,7 +1,9 @@
 import { prisma } from "~/lib/db.server";
 import { githubTeamSlug } from "~/lib/github-slug";
 import { BadRequestError, NotFoundError } from "~/lib/http-error";
+import { withEvents } from "~/lib/events/emit.server";
 import { setApplicationStage } from "./partner-activity.server";
+import { createPartnerOrg } from "./partner-org-records.server";
 import { movePlanningNoteToProject } from "./planning-notes.server";
 import { reopenProjectFromApplication } from "./partner-returns.server";
 import { onApplicationBecameProject } from "./referral-status.server";
@@ -51,7 +53,7 @@ export async function promotePartnerApplication(input: {
       throw new BadRequestError("Set at least one target term before reopening the project.");
     }
     const continuesProjectId = app.continuesProjectId;
-    const reopened = await prisma.$transaction((tx) =>
+    const reopened = await withEvents((tx) =>
       reopenProjectFromApplication(tx, {
         app: {
           id: app.id,
@@ -83,24 +85,19 @@ export async function promotePartnerApplication(input: {
   const inheritedDomainIds = Array.from(new Set(roleRequestRows.map((r) => r.domainId)));
   const providedName = input.orgName?.trim() ?? "";
 
-  const project = await prisma.$transaction(async (tx) => {
+  const project = await withEvents(async (tx) => {
     let orgId = app.partnerOrgId;
     if (!orgId) {
-      const org = await tx.partnerOrg.create({
-        data: {
+      const org = await createPartnerOrg(
+        {
           name: providedName || app.applicantContact?.name || app.title,
           isIndividual: !providedName,
+          contact: { contactId: app.applicantContactId },
+          via: "promote",
         },
-        select: { id: true },
-      });
-      const membership = await tx.partnerMembership.create({
-        data: { contactId: app.applicantContactId, orgId: org.id },
-        select: { id: true },
-      });
-      await tx.partnerOrg.update({
-        where: { id: org.id },
-        data: { primaryContactId: membership.id },
-      });
+        { actorUserId, request },
+        tx,
+      );
       orgId = org.id;
     }
 

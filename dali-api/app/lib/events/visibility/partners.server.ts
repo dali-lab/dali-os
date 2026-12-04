@@ -28,6 +28,14 @@ export const PARTNERS_VISIBILITY = {
     const account = await partnerAccount(viewer.userId);
     return account?.orgIds.includes(event.entityId) ?? false;
   },
+  "partner-membership": async (event, viewer, request) => {
+    if (await isCore(viewer.userId, request)) return true;
+    const membership = await prisma.partnerMembership.findUnique({
+      where: { id: event.entityId },
+      select: { contact: { select: { userId: true } } },
+    });
+    return membership?.contact.userId === viewer.userId;
+  },
   "partner-project-link": async (event, viewer, request) => {
     if (await isCore(viewer.userId, request)) return true;
     const account = await partnerAccount(viewer.userId);

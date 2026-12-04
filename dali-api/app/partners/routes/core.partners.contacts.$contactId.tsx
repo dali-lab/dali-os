@@ -176,7 +176,7 @@ export async function action({ request, params }: Route.ActionArgs) {
       throw e;
     }
     await logAuditEvent({
-      action: "partner.member.update",
+      action: "partner.contact.update",
       userId: auth.user.sub,
       targetId: contact.id,
       request,
