@@ -129,6 +129,9 @@ export const AUDIT_ACTIONS = [
   "activities.clone",
   "activities.delete",
   "staffing.assign",
+  "term-form.open",
+  "term-form.close",
+  "term-form.reopen",
   "staffing.finalize",
   "staffing.term_channel",
   "staffing.sync_teams",
@@ -367,6 +370,7 @@ export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 // area, named by its first dot-segment.
 const AREA_ALIASES: Record<string, string> = {
   application: "hiring",
+  "term-form": "staffing",
   decision: "hiring",
   interview: "hiring",
   interviewer: "hiring",

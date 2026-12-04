@@ -13,7 +13,6 @@ const FILES = [
   "components/ShowcaseMediaEditor.tsx",
   "components/ProjectImageBanner.tsx",
   "components/ProjectCoverImage.tsx",
-  "components/EpicSprintManager.tsx",
 ];
 
 describe("project surfaces", () => {

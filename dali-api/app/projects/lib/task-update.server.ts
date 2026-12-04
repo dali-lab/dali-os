@@ -10,7 +10,6 @@ import {
   currentSprintStart,
   defaultDeadlineForSprint,
   educationDefaultDeadline,
-  isProductTrackingOn,
   loadBoardSprintContext,
   snapToBoardSprint,
 } from "./task-sprint.server";
@@ -119,8 +118,7 @@ export async function updateTask(a: {
   const eduDueRefill =
     onEducationBoard &&
     task.status !== "Backlog" &&
-    ((has(patch, "dueAt") && patch.dueAt === null) || (has(patch, "offeringId") && task.dueAtDefault && !has(patch, "dueAt"))) &&
-    (await isProductTrackingOn(actorId, a.request));
+    ((has(patch, "dueAt") && patch.dueAt === null) || (has(patch, "offeringId") && task.dueAtDefault && !has(patch, "dueAt")));
   if (eduDueRefill) {
     data.dueAt = await educationDefaultDeadline(has(patch, "offeringId") ? (patch.offeringId ?? null) : task.offeringId);
     data.dueAtDefault = true;
@@ -145,7 +143,7 @@ export async function updateTask(a: {
         start = snapToBoardSprint(ctx, patch.dueAt!.getTime());
         data.sprintStartsOn = start === null ? null : new Date(start);
       }
-      if (dueCleared && (await isProductTrackingOn(actorId, a.request))) {
+      if (dueCleared) {
         const due = defaultDeadlineForSprint(ctx, start ?? currentSprintStart(ctx));
         if (due) {
           data.dueAt = due;

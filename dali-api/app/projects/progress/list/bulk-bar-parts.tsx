@@ -4,7 +4,8 @@ import { Menu } from "~/components/ui/floating";
 import { IconButton } from "~/components/ui/IconButton";
 import { cn } from "~/lib/cn";
 
-export const BAR_TRIGGER = "inline-flex h-8 items-center rounded-md px-2.5 text-sm font-medium transition-colors hover:bg-background/15";
+export const BAR_TRIGGER =
+  "inline-flex h-8 items-center rounded-md px-2.5 text-sm font-medium text-foreground transition-colors hover:bg-os-hover";
 
 export function BarButton({ children, onClick }: { children: ReactNode; onClick: () => void }) {
   return (
@@ -44,14 +45,14 @@ export function BulkBarShell({
       aria-label={ariaLabel}
       data-testid={testId}
       className={cn(
-        "fixed bottom-6 left-1/2 z-30 flex max-w-[calc(100%-2rem)] -translate-x-1/2 flex-wrap items-center gap-1 rounded-full bg-foreground px-3 py-1.5 text-background shadow-[0_16px_40px_var(--color-os-shadow)]",
+        "fixed bottom-6 left-1/2 z-30 flex max-w-[calc(100%-2rem)] -translate-x-1/2 flex-wrap items-center gap-1 rounded-full border border-os-container bg-os-card px-3 py-1.5 text-foreground shadow-[0_16px_40px_var(--color-os-shadow)] motion-safe:animate-bar-pop",
         busy && "pointer-events-none opacity-70",
       )}
     >
       <span className="whitespace-nowrap px-2 text-sm font-medium">{count} selected</span>
-      <span className="text-background/50" aria-hidden>·</span>
+      <span className="text-os-muted" aria-hidden>·</span>
       {children}
-      <IconButton label="Clear selection" icon={X} tooltipSide="top" onClick={onClear} className="text-background hover:bg-background/15" />
+      <IconButton label="Clear selection" icon={X} tooltipSide="top" onClick={onClear} />
     </div>
   );
 }

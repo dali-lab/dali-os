@@ -4,9 +4,28 @@ import { currentTerm } from "~/lib/roles";
 import { fullName } from "~/lib/display";
 import { currentSprintBand } from "~/projects/lib/task-board";
 import { DAY } from "~/projects/lib/timeline-days";
+import { loadProjectRollups } from "~/projects/lib/rollup-status.server";
 import { resolveTermCodes, type ResolvedTerm } from "./term-codes";
 
 type Input = { projectId: string; terms?: string[]; allTerms?: boolean };
+
+const CURRENT_EPIC_STATUSES = new Set(["Todo", "InProgress", "InReview"]);
+
+async function loadCurrentEpic(projectId: string) {
+  const [epics, rollups] = await Promise.all([
+    prisma.epic.findMany({
+      where: { projectId },
+      orderBy: { position: "asc" },
+      select: { id: true, title: true, description: true },
+    }),
+    loadProjectRollups(projectId),
+  ]);
+  for (const e of epics) {
+    const status = rollups.epics.get(e.id)?.effective;
+    if (status && CURRENT_EPIC_STATUSES.has(status)) return { ...e, status };
+  }
+  return null;
+}
 
 export class ProjectNotFoundError extends Error {
   status = 404;
@@ -69,14 +88,7 @@ export async function runGetProjectOverview(input: Input) {
           },
         })
       : Promise.resolve([]),
-    prisma.epic.findFirst({
-      where: {
-        projectId: input.projectId,
-        status: { in: ["Open", "InProgress"] },
-      },
-      orderBy: { position: "asc" },
-      select: { id: true, title: true, description: true, status: true },
-    }),
+    loadCurrentEpic(input.projectId),
     prisma.task.groupBy({
       by: ["status"],
       where: { projectId: input.projectId },

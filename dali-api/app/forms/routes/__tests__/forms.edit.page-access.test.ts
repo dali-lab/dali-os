@@ -35,6 +35,7 @@ vi.mock("~/forms/lib/form-tracker.server", () => ({
   loadTrackerList: vi.fn(),
   sendFormReminder: vi.fn(),
 }));
+vi.mock("~/lib/feature-flags.server", () => ({ isFeatureSwitchedOn: vi.fn(async () => false) }));
 vi.mock("~/lib/collab-token.server", () => ({ getCollabToken: vi.fn() }));
 vi.mock("~/forms/components/FormDetail", () => ({ FormDetail: () => null }));
 vi.mock("~/components/PageIcon", () => ({ PageIcon: () => null }));

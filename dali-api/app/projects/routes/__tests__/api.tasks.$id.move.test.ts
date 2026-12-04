@@ -8,7 +8,6 @@ vi.mock("~/lib/auth", () => ({
 vi.mock("~/projects/lib/task-sprint.server", async (orig) => ({
   ...(await orig<typeof import("~/projects/lib/task-sprint.server")>()),
   loadBoardSprintContext: vi.fn().mockResolvedValue(null),
-  isProductTrackingOn: vi.fn().mockResolvedValue(false),
 }));
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/cors", () => ({
@@ -21,7 +20,6 @@ vi.mock("~/projects/lib/task-notifications.server", () => ({
 }));
 
 import { requireAuth, requireProjectEditAccess } from "~/lib/auth";
-import { isProductTrackingOn } from "~/projects/lib/task-sprint.server";
 import { prisma } from "~/lib/db.server";
 import { action } from "~/projects/routes/api.tasks.$id.move";
 
@@ -39,7 +37,6 @@ function move(body: unknown) {
 
 beforeEach(() => {
   vi.mocked(requireProjectEditAccess).mockResolvedValue({ ok: true, auth: { user: { sub: "u1" } } } as never);
-  vi.mocked(isProductTrackingOn).mockResolvedValue(false);
   mockTask.findUnique = vi.fn().mockResolvedValue({
     id: "t1",
     githubIssueNumber: null,
@@ -116,7 +113,6 @@ describe("POST /api/tasks/:id/move access and auto-assign", () => {
 
   it("reports the actor as auto-assigned when an unassigned task moves to In progress", async () => {
     vi.mocked(requireProjectEditAccess).mockResolvedValue({ ok: true, auth: { user: { sub: "u1" } } } as never);
-    vi.mocked(isProductTrackingOn).mockResolvedValue(true);
     mockPrisma.taskAssignee.createMany = vi.fn().mockResolvedValue({ count: 1 });
     mockTask.findUnique = vi.fn().mockResolvedValue({
       id: "t1",

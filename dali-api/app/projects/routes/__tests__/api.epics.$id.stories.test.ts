@@ -71,7 +71,6 @@ describe("validation", () => {
     ["missing title", {}],
     ["non-string title", { title: 3 }],
     ["non-string notes", { title: "a", notes: 3 }],
-    ["non-string status", { title: "a", status: 3 }],
     ["non-string category", { title: "a", category: 3 }],
   ])("rejects %s", async (_n, body) => {
     expect((await call("POST", body)).status).toBe(400);
@@ -84,10 +83,7 @@ describe("validation", () => {
     expect(await res.json()).toEqual({ error: "Title is required" });
   });
 
-  it("rejects an unknown status, priority, or date", async () => {
-    expect(await (await call("POST", { title: "a", status: "Nope" })).json()).toEqual({
-      error: "Invalid status",
-    });
+  it("rejects an unknown priority or date", async () => {
     expect(await (await call("POST", { title: "a", priority: "Urgent" })).json()).toEqual({
       error: "Invalid priority",
     });
@@ -102,7 +98,7 @@ describe("validation", () => {
 });
 
 describe("create", () => {
-  it("defaults status to Todo, appends at position 0 in an empty epic, nulls blanks", async () => {
+  it("appends at position 0 in an empty epic, nulls blanks, and writes no legacy status", async () => {
     const res = await call("POST", { title: " Login " });
     expect(await res.json()).toEqual({ id: "new-story" });
     expect(m.userStory.create).toHaveBeenCalledWith({
@@ -110,7 +106,6 @@ describe("create", () => {
         epicId: EPIC_ID,
         title: "Login",
         notes: null,
-        status: "Todo",
         position: 0,
         startsAt: null,
         endsAt: null,
@@ -134,7 +129,7 @@ describe("create", () => {
     expect(m.userStory.create.mock.calls[0][0].data.position).toBe(5);
   });
 
-  it("stores trimmed text, priority, status and UTC-midnight dates", async () => {
+  it("stores trimmed text, priority and UTC-midnight dates, ignoring a legacy status", async () => {
     await call("POST", {
       title: "a",
       notes: " n ",
@@ -150,7 +145,6 @@ describe("create", () => {
       epicId: EPIC_ID,
       title: "a",
       notes: "n",
-      status: "InProgress",
       position: 0,
       startsAt: new Date("2026-11-03T00:00:00.000Z"),
       endsAt: new Date("2026-11-10T00:00:00.000Z"),
