@@ -178,6 +178,20 @@ function AddMeetingNoteModal({
   const sidePanel = useMemo(() => ({ el: panelEl, setDismiss }), [panelEl, setDismiss]);
   const panelOpen = panelDismiss !== null;
 
+  // Until a notebook is chosen, the chooser IS the modal: the form column
+  // collapses and the card shows only the picker pane. Closing the chooser
+  // with nothing picked closes the whole modal.
+  const chooserOnly = panelOpen && note.state.place == null;
+  const panelWasOpen = useRef(false);
+  useEffect(() => {
+    if (panelOpen) {
+      panelWasOpen.current = true;
+      return;
+    }
+    if (panelWasOpen.current && note.state.place == null) onClose();
+    panelWasOpen.current = false;
+  }, [panelOpen, note.state.place, onClose]);
+
   // Capture phase keeps Escape from reaching the popover's own handler and
   // closing that too. With the pane open, Escape closes just the pane.
   useEffect(() => {
@@ -238,6 +252,13 @@ function AddMeetingNoteModal({
       containerClassName="relative z-10 flex max-h-[90vh] w-auto max-w-[95vw] flex-row overflow-hidden rounded-xl cal-surface"
     >
       <ModalSidePanelContext.Provider value={sidePanel}>
+      <div
+        className={cn(
+          "flex min-h-0 shrink-0 overflow-hidden transition-[width,opacity] duration-300 ease-out motion-reduce:transition-none",
+          chooserOnly ? "w-0 opacity-0" : "w-[28rem] max-w-[90vw] opacity-100",
+        )}
+        aria-hidden={chooserOnly}
+      >
       <div ref={contentRef} className="flex w-[28rem] max-w-[90vw] shrink-0 flex-col">
         <div className="flex items-center justify-between border-b border-border px-5 py-4">
           <h2 id={titleId} className="font-heading text-base font-semibold text-foreground">Add meeting note</h2>
@@ -285,12 +306,14 @@ function AddMeetingNoteModal({
           </button>
         </div>
       </div>
+      </div>
       {/* The pane the pickers grow into, widening the card to the right. */}
       <div
         aria-hidden={!panelOpen}
         className={cn(
           "flex min-h-0 shrink-0 overflow-hidden transition-[width,opacity] duration-300 ease-out motion-reduce:transition-none",
-          panelOpen ? "w-[24rem] max-w-[45vw] border-l border-border opacity-100" : "w-0 opacity-0",
+          panelOpen ? "w-[24rem] max-w-[45vw] opacity-100" : "w-0 opacity-0",
+          panelOpen && !chooserOnly && "border-l border-border",
         )}
       >
         <div ref={setPanelEl} className="flex min-h-0 w-[24rem] max-w-[45vw] flex-1 flex-col p-5" />

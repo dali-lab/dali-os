@@ -191,6 +191,7 @@ export function MeetingNoteFields({
   const [picker, setPicker] = useState<PickerRequest | null>(null);
   const [pairError, setPairError] = useState<string | null>(null);
   const [defaultError, setDefaultError] = useState<string | null>(null);
+  const [defaultSettled, setDefaultSettled] = useState(false);
   const [folderOpen, setFolderOpen] = useState(false);
   const [folderError, setFolderError] = useState<string | null>(null);
   const destinations = useDriveDestinations({
@@ -246,9 +247,12 @@ export function MeetingNoteFields({
         if (cancelled) return;
         note.applyDefault(def);
         onLoaded.current?.(def);
+        setDefaultSettled(true);
       })
       .catch(() => {
-        if (!cancelled) setDefaultError("Couldn't pick a notebook automatically. Choose one below.");
+        if (cancelled) return;
+        setDefaultError("Couldn't pick a notebook automatically. Choose one below.");
+        setDefaultSettled(true);
       });
     return () => {
       cancelled = true;
@@ -283,6 +287,18 @@ export function MeetingNoteFields({
     }
   }
 
+  // In the side-pane modal, a start with nothing picked would be an empty
+  // card with one button — open the picker pane directly instead, once the
+  // automatic pick has had its chance. Only once: closing the pane without
+  // picking leaves it closed.
+  const autoOpened = useRef(false);
+  useEffect(() => {
+    if (!sidePanel || !state.enabled || place || !defaultSettled || autoOpened.current) return;
+    autoOpened.current = true;
+    openPicker(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sidePanel, state.enabled, place, defaultSettled]);
+
   function openPicker(space: NoteSpace | null) {
     setPicker({
       space,
@@ -301,7 +317,7 @@ export function MeetingNoteFields({
       space={picker.space && pickerSpaceOf(picker.space)}
       preloaded={preloadedFor(picker.space && pickerSpaceOf(picker.space))}
       meetingId={meetingId}
-      heading={picker.space ? `Notebooks in ${picker.space.label}` : "Add to a notebook"}
+      heading={picker.space ? `Notebooks in ${picker.space.label}` : "Choose a notebook"}
       newRow={
         canCreateNew
           ? {
