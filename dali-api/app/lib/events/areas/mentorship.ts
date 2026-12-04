@@ -1,3 +1,119 @@
+import { z } from "zod";
 import type { EventDef } from "../types";
 
-export const MENTORSHIP_EVENTS = {} as const satisfies Record<string, EventDef>;
+const pair = { menteeUserId: z.string() };
+
+export const MENTORSHIP_EVENTS = {
+  "mentorship.pair.created": {
+    label: "Mentorship pair created",
+    area: "mentorship",
+    entity: "MentorshipPair",
+    data: z.object({
+      ...pair,
+      mentorUserId: z.string(),
+      projectId: z.string(),
+      termId: z.string(),
+      domainId: z.string(),
+    }),
+    visibility: "mentorship-area",
+    audit: { action: "mentorship.pair.create" },
+  },
+  "mentorship.pair.updated": {
+    label: "Mentorship pair updated",
+    area: "mentorship",
+    entity: "MentorshipPair",
+    data: z.object({
+      ...pair,
+      fromMentorUserId: z.string(),
+      toMentorUserId: z.string(),
+      projectId: z.string().optional(),
+      termId: z.string().optional(),
+      domainId: z.string().optional(),
+      collapsedExtras: z.number().int().optional(),
+      mergedFromPairId: z.string().optional(),
+    }),
+    visibility: "mentorship-area",
+    audit: { action: "mentorship.pair.update" },
+  },
+  "mentorship.pair.deleted": {
+    label: "Mentorship pairs deleted",
+    area: "mentorship",
+    entity: "MentorshipPair",
+    data: z.object({ ids: z.array(z.string()), deleted: z.number().int() }),
+    visibility: "mentorship-area",
+    audit: { action: "mentorship.pair.delete" },
+  },
+  "mentorship.note.created": {
+    label: "Mentor note created",
+    area: "mentorship",
+    entity: "MentorNote",
+    data: z.object({
+      mentorId: z.string(),
+      menteeId: z.string(),
+      projectId: z.string(),
+      termId: z.string(),
+      domainId: z.string(),
+      weekOf: z.string(),
+    }),
+    visibility: "mentorship-note",
+    audit: false,
+  },
+  "mentorship.note.updated": {
+    label: "Mentor note updated",
+    area: "mentorship",
+    entity: "MentorNote",
+    data: z.object({ fields: z.array(z.string()) }),
+    visibility: "mentorship-note",
+    audit: false,
+  },
+  "mentorship.note.deleted": {
+    label: "Mentor note deleted",
+    area: "mentorship",
+    entity: "MentorNote",
+    data: z.object({
+      mentorId: z.string(),
+      menteeId: z.string(),
+      projectId: z.string(),
+      termId: z.string(),
+    }),
+    visibility: "mentorship-note",
+    audit: { action: "mentorship.note.delete" },
+  },
+  "mentorship.template.created": {
+    label: "Mentor note template created",
+    area: "mentorship",
+    entity: "MentorNoteTemplate",
+    data: z.object({ isDefault: z.boolean() }),
+    visibility: "mentorship-area",
+    audit: false,
+  },
+  "mentorship.template.updated": {
+    label: "Mentor note template updated",
+    area: "mentorship",
+    entity: "MentorNoteTemplate",
+    data: z.object({ fields: z.array(z.string()) }),
+    visibility: "mentorship-area",
+    audit: false,
+  },
+  "mentorship.template.deleted": {
+    label: "Mentor note template deleted",
+    area: "mentorship",
+    entity: "MentorNoteTemplate",
+    data: z.object({}),
+    visibility: "mentorship-area",
+    audit: false,
+  },
+  "mentorship.term_form.set": {
+    label: "Mentorship term form set",
+    area: "mentorship",
+    entity: "MentorshipTermForm",
+    data: z.object({
+      termId: z.string(),
+      domainId: z.string(),
+      role: z.string(),
+      formId: z.string().nullable(),
+    }),
+    visibility: "mentorship-core",
+    audit: false,
+  },
+} as const satisfies Record<string, EventDef>;

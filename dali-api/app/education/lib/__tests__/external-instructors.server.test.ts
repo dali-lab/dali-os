@@ -165,6 +165,7 @@ describe("set-instructors", () => {
 describe("remove-external-instructor", () => {
   it("removes the assignment for that user on this offering", async () => {
     vi.mocked(isCore).mockResolvedValue(true);
+    mockPrisma.instructorAssignment.deleteMany.mockResolvedValue({ count: 1 });
 
     const res = await runOfferingAction(
       fd({ intent: "remove-external-instructor", offeringId: "off-1", userId: "ext-1" }),

@@ -10,6 +10,7 @@ export type CheckInToSessionArgs = { sessionId: string };
 
 export async function runCheckInToSession(ctx: McpCtx, args: CheckInToSessionArgs) {
   const result = await selfCheckInToSession({
+    request: ctx.request,
     sessionId: args.sessionId,
     userId: ctx.user.id,
   });

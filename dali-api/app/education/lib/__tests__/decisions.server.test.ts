@@ -4,8 +4,13 @@ vi.mock("~/lib/db.server");
 vi.mock("~/education/lib/notifications.server", () => ({
   notifyApplicationStatus: vi.fn(),
 }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 
 import { prisma } from "~/lib/db.server";
+import { emit } from "~/lib/events/emit.server";
 import {
   decideApplication,
   withdrawApplication,
@@ -39,6 +44,7 @@ beforeEach(() => {
       ? (fn as (tx: unknown) => Promise<unknown>)(mockPrisma)
       : Promise.all(fn as Promise<unknown>[]),
   );
+  vi.mocked(notifyApplicationStatus).mockResolvedValue(undefined as never);
   mockPrisma.$queryRaw.mockResolvedValue([]);
   mockPrisma.educationApplication.count.mockResolvedValue(0);
   mockPrisma.educationApplication.findFirst.mockResolvedValue(null);
@@ -69,6 +75,13 @@ describe("decideApplication", () => {
       }),
     );
     expect(notifyApplicationStatus).toHaveBeenCalledWith("app-1");
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "education.application.decided",
+      entityId: "app-1",
+      actor: { kind: "member", userId: "core-1" },
+      data: { offeringId: "off-1", from: "Submitted", to: "Approved" },
+      request: undefined,
+    });
   });
 
   it("hard-blocks approval at capacity", async () => {
@@ -132,6 +145,48 @@ describe("decideApplication", () => {
       }),
     );
     expect(notifyApplicationStatus).toHaveBeenCalledWith("app-2", { promoted: true });
+    expect(vi.mocked(emit).mock.calls.map((c) => c[1].type)).toEqual([
+      "education.application.decided",
+      "education.waitlist.promoted",
+    ]);
+    expect(vi.mocked(emit).mock.calls[1][1]).toMatchObject({
+      entityId: "app-2",
+      actor: { kind: "member", userId: "user-1" },
+      data: { offeringId: "off-1", freedByApplicationId: "app-1" },
+    });
+  });
+
+  it("emits nothing and notifies nobody when the capacity guard rolls the decision back", async () => {
+    mockPrisma.educationApplication.findUnique.mockResolvedValue(appRow());
+    mockPrisma.educationApplication.count.mockResolvedValue(2);
+    await decideApplication({ applicationId: "app-1", offeringId: "off-1", status: "Approved", actorId: "core-1" });
+    expect(emit).not.toHaveBeenCalled();
+    expect(notifyApplicationStatus).not.toHaveBeenCalled();
+  });
+
+  it("emits nothing when the status write throws", async () => {
+    mockPrisma.educationApplication.findUnique.mockResolvedValue(appRow());
+    mockPrisma.educationApplication.count.mockResolvedValue(0);
+    mockPrisma.educationApplication.update.mockRejectedValueOnce(new Error("db"));
+    await expect(
+      decideApplication({ applicationId: "app-1", offeringId: "off-1", status: "Approved", actorId: "core-1" }),
+    ).rejects.toThrow("db");
+    expect(emit).not.toHaveBeenCalled();
+    expect(notifyApplicationStatus).not.toHaveBeenCalled();
+  });
+
+  it("uses a passed tx instead of opening a transaction", async () => {
+    mockPrisma.educationApplication.findUnique.mockResolvedValue(appRow());
+    const tx = {
+      $queryRaw: vi.fn().mockResolvedValue([]),
+      educationApplication: { count: vi.fn().mockResolvedValue(0), update: vi.fn() },
+    };
+    await decideApplication(
+      { applicationId: "app-1", offeringId: "off-1", status: "Approved", actorId: "core-1" },
+      tx as never,
+    );
+    expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+    expect(emit).toHaveBeenCalledWith(tx, expect.objectContaining({ type: "education.application.decided" }));
   });
 
   it("demotes an approved seat to the waitlist and promotes the next in line", async () => {
@@ -281,6 +336,13 @@ describe("moveWaitlistEntry", () => {
     expect(mockPrisma.educationApplication.update).toHaveBeenCalledWith(
       expect.objectContaining({ where: { id: "app-2" }, data: { waitlistRank: 3 } }),
     );
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "education.waitlist.reordered",
+      entityId: "app-1",
+      actor: { kind: "member", userId: "core-1" },
+      data: { offeringId: "off-1", direction: "up" },
+      request: undefined,
+    });
   });
 
   it("is a no-op at the top of the list", async () => {
@@ -301,6 +363,7 @@ describe("moveWaitlistEntry", () => {
 
     expect(res).toMatchObject({ ok: true });
     expect(mockPrisma.educationApplication.update).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("refuses to reorder a non-waitlisted application", async () => {
@@ -351,5 +414,29 @@ describe("withdrawApplication", () => {
     const res = await withdrawApplication({ userId: "user-1", offeringId: "off-1" });
 
     expect(res).toMatchObject({ status: 400 });
+  });
+});
+
+describe("withdrawApplication events", () => {
+  it("emits application.withdrawn, not decided, for a self-withdrawal", async () => {
+    mockPrisma.educationApplication.findUnique
+      .mockResolvedValueOnce({ id: "app-1", status: "Submitted" })
+      .mockResolvedValueOnce(appRow());
+    const request = new Request("http://x");
+    const res = await withdrawApplication({ userId: "user-1", offeringId: "off-1", request });
+    expect(res).toMatchObject({ ok: true, status: "Withdrawn" });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "education.application.withdrawn",
+      entityId: "app-1",
+      actor: { kind: "member", userId: "user-1" },
+      data: { offeringId: "off-1", from: "Submitted" },
+      request,
+    });
+  });
+
+  it("a manager setting Withdrawn is a decision, not a self-withdrawal", async () => {
+    mockPrisma.educationApplication.findUnique.mockResolvedValue(appRow());
+    await decideApplication({ applicationId: "app-1", offeringId: "off-1", status: "Withdrawn", actorId: "core-1" });
+    expect(vi.mocked(emit).mock.calls[0][1].type).toBe("education.application.decided");
   });
 });

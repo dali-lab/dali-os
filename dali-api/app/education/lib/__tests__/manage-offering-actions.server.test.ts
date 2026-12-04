@@ -105,6 +105,7 @@ describe("content intents", () => {
       offeringId: "off1",
       status: "Approved",
       actorId: "u1",
+      request: expect.any(Request),
     });
   });
 
@@ -126,6 +127,7 @@ describe("content intents", () => {
         { applicationId: "a2", status: null },
       ],
       actorId: "u1",
+      request: expect.any(Request),
     });
   });
 

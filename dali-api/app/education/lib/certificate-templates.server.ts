@@ -5,6 +5,8 @@
 // the EducationCertificate.
 
 import { prisma } from "~/lib/db.server";
+import { emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
+import { emitOfferingUpdated } from "./offering-events.server";
 import { getObjectBytes, getDownloadUrl } from "~/lib/s3.server";
 import { createFileWithVersion } from "~/drive/lib/file-lifecycle.server";
 import { resolveFilingFolder, singletonSlot } from "~/drive/lib/drive-receivers.server";
@@ -85,7 +87,8 @@ export async function createCertificateTemplate(args: {
   bgWidth: number;
   bgHeight: number;
   actorId: string;
-}): Promise<{ id: string } | { error: string; status: number }> {
+  request?: Request;
+}, tx?: EventTx): Promise<{ id: string } | { error: string; status: number }> {
   const name = args.name.trim();
   if (!name) return { error: "Name is required", status: 400 };
   if (!args.s3Key.startsWith("uploads/"))
@@ -111,18 +114,27 @@ export async function createCertificateTemplate(args: {
     },
   });
 
-  const created = await prisma.certificateTemplate.create({
-    data: {
-      name,
-      backgroundFileId: fileId,
-      bgWidth: Math.round(args.bgWidth),
-      bgHeight: Math.round(args.bgHeight),
-      createdById: args.actorId,
-      fields: [],
-    },
-    select: { id: true },
+  return withEventsTx(tx, async (db) => {
+    const created = await db.certificateTemplate.create({
+      data: {
+        name,
+        backgroundFileId: fileId,
+        bgWidth: Math.round(args.bgWidth),
+        bgHeight: Math.round(args.bgHeight),
+        createdById: args.actorId,
+        fields: [],
+      },
+      select: { id: true },
+    });
+    await emit(db, {
+      type: "education.certificate_template.updated",
+      entityId: created.id,
+      actor: memberActor(args.actorId),
+      data: { change: "created" },
+      request: args.request,
+    });
+    return created;
   });
-  return created;
 }
 
 async function assertTemplate(id: string) {
@@ -150,16 +162,30 @@ export async function saveCertificateTemplateFields(args: {
 export async function renameCertificateTemplate(args: {
   id: string;
   name: string;
-}): Promise<{ ok: true } | { error: string; status: number }> {
+  actorId: string;
+  request?: Request;
+}, tx?: EventTx): Promise<{ ok: true } | { error: string; status: number }> {
   const name = args.name.trim();
   if (!name) return { error: "Name is required", status: 400 };
   if (!(await assertTemplate(args.id))) return { error: "Template not found", status: 404 };
-  await prisma.certificateTemplate.update({ where: { id: args.id }, data: { name } });
+  await withEventsTx(tx, async (db) => {
+    await db.certificateTemplate.update({ where: { id: args.id }, data: { name } });
+    await emit(db, {
+      type: "education.certificate_template.updated",
+      entityId: args.id,
+      actor: memberActor(args.actorId),
+      data: { change: "renamed" },
+      request: args.request,
+    });
+  });
   return { ok: true };
 }
 
 export async function archiveCertificateTemplate(
   id: string,
+  actorId: string,
+  request?: Request,
+  tx?: EventTx,
 ): Promise<{ ok: true } | { error: string; status: number }> {
   const t = await prisma.certificateTemplate.findFirst({
     where: { id, archivedAt: null },
@@ -168,40 +194,73 @@ export async function archiveCertificateTemplate(
   if (!t) return { error: "Template not found", status: 404 };
   // Drop any per-offering bindings that point here (resolution falls back to the
   // default / built-in design) and archive the background file out of Drive too.
-  await prisma.$transaction([
-    prisma.educationCertificateBinding.deleteMany({ where: { templateId: id } }),
-    prisma.projectFile.update({
+  await withEventsTx(tx, async (db) => {
+    await db.educationCertificateBinding.deleteMany({ where: { templateId: id } });
+    await db.projectFile.update({
       where: { id: t.backgroundFileId },
       data: { archivedAt: new Date() },
-    }),
-    prisma.certificateTemplate.update({
+    });
+    await db.certificateTemplate.update({
       where: { id },
       data: { archivedAt: new Date(), isDefault: false },
-    }),
-  ]);
+    });
+    await emit(db, {
+      type: "education.certificate_template.updated",
+      entityId: id,
+      actor: memberActor(actorId),
+      data: { change: "archived" },
+      request,
+    });
+  });
   return { ok: true };
 }
 
 /** Make one template the lab-wide default (clearing any prior default). */
 export async function setDefaultCertificateTemplate(
   id: string,
+  actorId: string,
+  request?: Request,
+  tx?: EventTx,
 ): Promise<{ ok: true } | { error: string; status: number }> {
   if (!(await assertTemplate(id))) return { error: "Template not found", status: 404 };
-  await prisma.$transaction([
-    prisma.certificateTemplate.updateMany({
+  await withEventsTx(tx, async (db) => {
+    await db.certificateTemplate.updateMany({
       where: { isDefault: true, id: { not: id } },
       data: { isDefault: false },
-    }),
-    prisma.certificateTemplate.update({ where: { id }, data: { isDefault: true } }),
-  ]);
+    });
+    await db.certificateTemplate.update({ where: { id }, data: { isDefault: true } });
+    await emit(db, {
+      type: "education.certificate_template.updated",
+      entityId: id,
+      actor: memberActor(actorId),
+      data: { change: "default_set" },
+      request,
+    });
+  });
   return { ok: true };
 }
 
 /** Clear the lab-wide default entirely (fall back to the built-in design). */
-export async function clearDefaultCertificateTemplate(): Promise<{ ok: true }> {
-  await prisma.certificateTemplate.updateMany({
-    where: { isDefault: true },
-    data: { isDefault: false },
+export async function clearDefaultCertificateTemplate(
+  actorId: string,
+  request?: Request,
+  tx?: EventTx,
+): Promise<{ ok: true }> {
+  await withEventsTx(tx, async (db) => {
+    const cleared = await db.certificateTemplate.updateManyAndReturn({
+      where: { isDefault: true },
+      data: { isDefault: false },
+      select: { id: true },
+    });
+    for (const row of cleared) {
+      await emit(db, {
+        type: "education.certificate_template.updated",
+        entityId: row.id,
+        actor: memberActor(actorId),
+        data: { change: "default_cleared" },
+        request,
+      });
+    }
   });
   return { ok: true };
 }
@@ -210,19 +269,28 @@ export async function clearDefaultCertificateTemplate(): Promise<{ ok: true }> {
 export async function bindOfferingCertificateTemplate(args: {
   offeringId: string;
   templateId: string | null;
-}): Promise<{ ok: true } | { error: string; status: number }> {
-  if (args.templateId === null) {
-    await prisma.educationCertificateBinding.deleteMany({
-      where: { offeringId: args.offeringId },
-    });
-    return { ok: true };
-  }
-  if (!(await assertTemplate(args.templateId)))
+  actorId: string;
+  request?: Request;
+}, tx?: EventTx): Promise<{ ok: true } | { error: string; status: number }> {
+  const { templateId } = args;
+  if (templateId !== null && !(await assertTemplate(templateId)))
     return { error: "Template not found", status: 404 };
-  await prisma.educationCertificateBinding.upsert({
-    where: { offeringId: args.offeringId },
-    create: { offeringId: args.offeringId, templateId: args.templateId },
-    update: { templateId: args.templateId },
+  await withEventsTx(tx, async (db) => {
+    if (templateId === null) {
+      await db.educationCertificateBinding.deleteMany({ where: { offeringId: args.offeringId } });
+    } else {
+      await db.educationCertificateBinding.upsert({
+        where: { offeringId: args.offeringId },
+        create: { offeringId: args.offeringId, templateId },
+        update: { templateId },
+      });
+    }
+    await emitOfferingUpdated(db, {
+      offeringId: args.offeringId,
+      fields: ["certificateTemplate"],
+      actorId: args.actorId,
+      request: args.request,
+    });
   });
   return { ok: true };
 }

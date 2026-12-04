@@ -32,6 +32,7 @@ export async function runManageMyEducationApplication(ctx: McpCtx, args: Input) 
 
   if (args.action === "withdraw") {
     const result = await withdrawApplication({
+      request: ctx.request,
       userId: ctx.user.id,
       offeringId: args.offeringId,
     });
@@ -43,6 +44,7 @@ export async function runManageMyEducationApplication(ctx: McpCtx, args: Input) 
   }
 
   const result = await submitApplication({
+    request: ctx.request,
     offeringId: args.offeringId,
     userId: ctx.user.id,
     answers: args.answers ?? {},

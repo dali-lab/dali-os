@@ -28,6 +28,7 @@ import {
 } from "~/lib/activities";
 import { mechanicServer } from "~/activities/mechanics/registry.server";
 import { cachedForLayout, LAB_SCOPE } from "~/lib/layout-cache.server";
+import { emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 
 // ─── Audience ────────────────────────────────────────────────────────────────
 // everyone ∪ role ∪ assigned group ∪ explicit participant. The role half is the
@@ -181,6 +182,9 @@ export async function listActivityTeams(activityId: string): Promise<ActivityTea
 export async function saveActivityTeams(
   activityId: string,
   incoming: ActivityTeamView[],
+  actorId: string,
+  request?: Request,
+  tx?: EventTx,
 ): Promise<void> {
   const existing = await prisma.activityTeam.findMany({
     where: { activityId },
@@ -192,15 +196,15 @@ export async function saveActivityTeams(
   // a team and never fills it shouldn't leave a ghost on the leaderboard.
   const kept = incoming.filter((t) => t.memberIds.length > 0);
 
-  await prisma.$transaction(async (tx) => {
+  await withEventsTx(tx, async (db) => {
     const staleIds = [...existingIds].filter(
       (id) => !kept.some((t) => t.id === id),
     );
     if (staleIds.length > 0) {
-      await tx.activityParticipant.deleteMany({
+      await db.activityParticipant.deleteMany({
         where: { activityId, teamId: { in: staleIds } },
       });
-      await tx.activityTeam.deleteMany({ where: { activityId, id: { in: staleIds } } });
+      await db.activityTeam.deleteMany({ where: { activityId, id: { in: staleIds } } });
     }
 
     const memberTeam = new Map<string, string>();
@@ -208,9 +212,9 @@ export async function saveActivityTeams(
       const name = team.name.trim().slice(0, 120) || "Team";
       let id = team.id;
       if (existingIds.has(id)) {
-        await tx.activityTeam.update({ where: { id }, data: { name } });
+        await db.activityTeam.update({ where: { id }, data: { name } });
       } else {
-        const created = await tx.activityTeam.create({
+        const created = await db.activityTeam.create({
           data: { activityId, name },
           select: { id: true },
         });
@@ -222,7 +226,7 @@ export async function saveActivityTeams(
     }
 
     const keptMembers = [...memberTeam.keys()];
-    await tx.activityParticipant.deleteMany({
+    await db.activityParticipant.deleteMany({
       where: {
         activityId,
         teamId: { not: null },
@@ -230,12 +234,19 @@ export async function saveActivityTeams(
       },
     });
     for (const [userId, teamId] of memberTeam) {
-      await tx.activityParticipant.upsert({
+      await db.activityParticipant.upsert({
         where: { activityId_userId: { activityId, userId } },
         create: { activityId, userId, teamId },
         update: { teamId },
       });
     }
+    await emit(db, {
+      type: "activity.teams_saved",
+      entityId: activityId,
+      actor: memberActor(actorId),
+      data: { teamCount: kept.length, participantCount: memberTeam.size },
+      request,
+    });
   });
 }
 
@@ -386,21 +397,34 @@ export type CreateActivityInput = {
 export async function createActivity(
   input: CreateActivityInput,
   createdById: string,
+  request?: Request,
+  tx?: EventTx,
 ): Promise<Activity> {
   assertKind(input.kind);
   const mech = mechanicServer(input.kind);
   const config = mech ? mech.parseConfig({}) : {};
-  return prisma.activity.create({
-    data: {
-      kind: input.kind,
-      name: input.name,
-      termId: input.termId,
-      startsAt: input.startsAt,
-      endsAt: input.endsAt,
-      status: "Draft",
-      config: config as Prisma.InputJsonValue,
-      createdById,
-    },
+  return withEventsTx(tx, async (db) => {
+    const created = await db.activity.create({
+      data: {
+        kind: input.kind,
+        name: input.name,
+        termId: input.termId,
+        startsAt: input.startsAt,
+        endsAt: input.endsAt,
+        status: "Draft",
+        config: config as Prisma.InputJsonValue,
+        createdById,
+      },
+    });
+    await emit(db, {
+      type: "activity.created",
+      entityId: created.id,
+      actor: memberActor(createdById),
+      data: { kind: input.kind, termId: input.termId },
+      request,
+      auditMetadata: { kind: input.kind, name: input.name },
+    });
+    return created;
   });
 }
 
@@ -420,6 +444,9 @@ export type UpdateActivityPatch = {
 export async function updateActivity(
   id: string,
   patch: UpdateActivityPatch,
+  actorId: string,
+  request?: Request,
+  tx?: EventTx,
 ): Promise<Activity> {
   const existing = await prisma.activity.findUnique({ where: { id } });
   if (!existing) throw new Error("Activity not found");
@@ -439,18 +466,61 @@ export async function updateActivity(
     const parsed = mech ? mech.parseConfig(patch.config) : patch.config;
     data.config = parsed as Prisma.InputJsonValue;
   }
-  return prisma.activity.update({ where: { id }, data });
+  return withEventsTx(tx, async (db) => {
+    const updated = await db.activity.update({ where: { id }, data });
+    await emit(db, {
+      type: "activity.updated",
+      entityId: id,
+      actor: memberActor(actorId),
+      data: { fields: Object.keys(data) },
+      request,
+    });
+    return updated;
+  });
 }
 
 export async function setActivityStatus(
   id: string,
   status: ActivityStatus,
+  actorId: string,
+  request?: Request,
+  tx?: EventTx,
 ): Promise<Activity> {
-  return prisma.activity.update({ where: { id }, data: { status } });
+  const existing = await prisma.activity.findUnique({ where: { id }, select: { status: true } });
+  if (!existing) throw new Error("Activity not found");
+  return withEventsTx(tx, async (db) => {
+    const updated = await db.activity.update({ where: { id }, data: { status } });
+    if (existing.status !== status) {
+      await emit(db, {
+        type: "activity.status_changed",
+        entityId: id,
+        actor: memberActor(actorId),
+        data: { from: existing.status, to: status },
+        request,
+      });
+    }
+    return updated;
+  });
 }
 
-export async function deleteActivity(id: string): Promise<void> {
-  await prisma.activity.delete({ where: { id } });
+export async function deleteActivity(
+  id: string,
+  actorId: string,
+  request?: Request,
+  tx?: EventTx,
+): Promise<void> {
+  const existing = await prisma.activity.findUnique({ where: { id }, select: { kind: true } });
+  if (!existing) throw new Error("Activity not found");
+  await withEventsTx(tx, async (db) => {
+    await db.activity.delete({ where: { id } });
+    await emit(db, {
+      type: "activity.deleted",
+      entityId: id,
+      actor: memberActor(actorId),
+      data: { kind: existing.kind },
+      request,
+    });
+  });
 }
 
 // Clone an activity (its config + audience + scoring setup) into a fresh Draft,
@@ -461,10 +531,13 @@ export async function deleteActivity(id: string): Promise<void> {
 export async function cloneActivity(
   id: string,
   createdById: string,
+  request?: Request,
+  tx?: EventTx,
 ): Promise<Activity> {
   const src = await prisma.activity.findUnique({ where: { id } });
   if (!src) throw new Error("Activity not found");
-  return prisma.activity.create({
+  return withEventsTx(tx, async (db) => {
+    const created = await db.activity.create({
     data: {
       kind: src.kind,
       name: `${src.name} (copy)`,
@@ -480,5 +553,14 @@ export async function cloneActivity(
       config: src.config as Prisma.InputJsonValue,
       createdById,
     },
+    });
+    await emit(db, {
+      type: "activity.cloned",
+      entityId: created.id,
+      actor: memberActor(createdById),
+      data: { kind: src.kind, clonedFromId: id },
+      request,
+    });
+    return created;
   });
 }
