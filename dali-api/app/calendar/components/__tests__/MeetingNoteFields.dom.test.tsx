@@ -163,6 +163,13 @@ const chips = () => Array.from(container.querySelectorAll("ul[aria-label='Sugges
 const enable = () => click(checkbox("Meeting note"));
 const text = () => container.textContent ?? "";
 const removeButton = () => container.querySelector("[aria-label='Remove notebook']");
+// The create-new route now lives inside the picker: open it, take its New row.
+const startNew = async () => {
+  await click(button("Pick a notebook"));
+  await act(async () => pickerProps!.newRow!.onNew());
+  // The picker closed; later assertions read pickerProps as "is it open".
+  pickerProps = null;
+};
 const defaultCalls = () => fetchMock.mock.calls.filter(([u]) => String(u).startsWith("/api/notebooks/default"));
 const listCalls = () => fetchMock.mock.calls.map(([u]) => String(u)).filter((u) => u.startsWith("/api/notebooks?"));
 
@@ -186,8 +193,9 @@ describe("the create surface", () => {
     await mount({ suggest: suggestOf() });
     await enable();
     expect(text()).toContain("Pick where the notes go");
-    expect(button("Search notebooks")).toBeTruthy();
-    expect(button("New notebook")).toBeTruthy();
+    expect(button("Pick a notebook")).toBeTruthy();
+    await click(button("Pick a notebook"));
+    expect(pickerProps!.newRow).toBeTruthy();
     expect(meetingNoteValid(controller.state)).toBe(false);
   });
 
@@ -300,7 +308,7 @@ describe("a new notebook from the Core chip", () => {
   it("reads General, not Lab, as the space of a plain invite", async () => {
     await mount({ suggest: suggestOf({ invitedGroups: [] }) });
     await enable();
-    await click(button("New notebook"));
+    await startNew();
     expect(text()).toContain("New notebook “Weekly sync” · General");
     expect(meetingNotePayload(controller.state, inviteOf([]))).toMatchObject({ notebook: { space: { kind: "lab" } } });
   });
@@ -310,7 +318,7 @@ describe("search", () => {
   it("opens the picker across every space with New notebook first", async () => {
     await mount({ suggest: suggestOf() });
     await enable();
-    await click(button("Search notebooks"));
+    await click(button("Pick a notebook"));
     expect(pickerProps!.space).toBeNull();
     expect(pickerProps!.newRow!.label).toBe("New notebook…");
   });
@@ -318,7 +326,7 @@ describe("search", () => {
   it("starts the new notebook in the invited space", async () => {
     await mount({ suggest: suggestOf({ invitedGroups: [atlasGroup] }) });
     await enable();
-    await click(button("Search notebooks"));
+    await click(button("Pick a notebook"));
     await act(async () => pickerProps!.newRow!.onNew());
     expect(text()).toContain("New notebook “Weekly sync” · Atlas");
   });
@@ -328,7 +336,7 @@ describe("create a new notebook", () => {
   it("shows the title input prefilled from the meeting title and the template select", async () => {
     await mount({ suggest: suggestOf() });
     await enable();
-    await click(button("New notebook"));
+    await startNew();
     const input = container.querySelector<HTMLInputElement>("#meeting-notebook-name")!;
     expect(input.value).toBe("Weekly sync");
     expect(text()).toContain("Template");
@@ -343,7 +351,7 @@ describe("create a new notebook", () => {
   ])("files in the space of %s", async (_name, invitedGroups, label) => {
     await mount({ suggest: suggestOf({ invitedGroups }) });
     await enable();
-    await click(button("New notebook"));
+    await startNew();
     expect(text()).toContain(`New notebook “Weekly sync” · ${label}`);
   });
 
@@ -351,14 +359,14 @@ describe("create a new notebook", () => {
     const other = group({ id: "g-b", name: "Beta", projectId: "p2", memberIds: ["a"] });
     await mount({ suggest: suggestOf({ invitedGroups: [atlasGroup, other] }) });
     await enable();
-    await click(button("New notebook"));
+    await startNew();
     expect(text()).toContain("· General");
   });
 
   it("follows the meeting title until the organizer edits the name", async () => {
     await mount();
     await enable();
-    await click(button("New notebook"));
+    await startNew();
     await act(async () => root.render(createElement(Harness, { meetingTitle: "Weekly sync 2" })));
     expect(container.querySelector<HTMLInputElement>("#meeting-notebook-name")!.value).toBe("Weekly sync 2");
     await act(async () => controller.setTitle("Mine"));
@@ -384,8 +392,7 @@ describe("the place row", () => {
     await enable();
     expect(text()).toContain("last used by this group");
     expect(chips()).toEqual([]);
-    expect(button("Search notebooks")).toBeUndefined();
-    expect(button("New notebook")).toBeUndefined();
+    expect(button("Pick a notebook")).toBeUndefined();
     expect(button("Change")).toBeUndefined();
   });
 
@@ -397,8 +404,7 @@ describe("the place row", () => {
     expect(controller.state.place).toBeNull();
     expect(text()).toContain("Pick where the notes go");
     expect(chips()).toEqual(["Atlas4 of 6 attendees", "Core3 of 6 attendees"]);
-    expect(button("Search notebooks")).toBeTruthy();
-    expect(button("New notebook")).toBeTruthy();
+    expect(button("Pick a notebook")).toBeTruthy();
   });
 
   it("does not fill a removed notebook back in from the default", async () => {
@@ -439,7 +445,7 @@ describe("the place row", () => {
     await mount({ suggest: suggestOf() });
     await enable();
     await click(removeButton());
-    await click(button("Search notebooks"));
+    await click(button("Pick a notebook"));
     expect(pickerProps!.space).toBeNull();
   });
 
@@ -448,7 +454,7 @@ describe("the place row", () => {
     await mount({ suggest: suggestOf({ invitedGroups: [coreGroup] }) });
     await enable();
     await click(removeButton());
-    await click(button("New notebook"));
+    await startNew();
     expect(text()).toContain("New notebook “Weekly sync” · Core");
     expect(controller.state.place).toMatchObject({ kind: "new", space: { core: true } });
   });
@@ -533,8 +539,7 @@ describe("the edit surface", () => {
     await mount({ surface: "edit", suggest: suggestOf(), meetingId: "m1" });
     await act(async () => controller.setEnabled(true));
     expect(text()).toContain("Meeting note");
-    expect(button("New notebook")).toBeUndefined();
-    await click(button("Search notebooks"));
+    await click(button("Pick a notebook"));
     expect(pickerProps!.newRow).toBeUndefined();
   });
 
@@ -543,7 +548,7 @@ describe("the edit surface", () => {
     await mount({ surface: "edit", meetingId: "m1" });
     await act(async () => controller.setEnabled(true));
     await click(removeButton());
-    await click(button("Search notebooks"));
+    await click(button("Pick a notebook"));
     expect(pickerProps!.newRow).toBeUndefined();
   });
 });
@@ -644,7 +649,7 @@ describe("Change folder on a new notebook", () => {
   async function newNotebook(invitedGroups: GroupOption[] = []) {
     await mount({ suggest: suggestOf({ invitedGroups }) });
     await enable();
-    await click(button("New notebook"));
+    await startNew();
   }
   const folderPick = (driveId: string, folderId: string | null) =>
     act(async () => folderPickerProps!.onConfirm({ driveId, folderId }));
@@ -727,7 +732,7 @@ describe("Change folder on a new notebook", () => {
     await folderPick("projects", "p1-meetings");
     await click(removeButton());
     expect(controller.state.place).toBeNull();
-    await click(button("New notebook"));
+    await startNew();
     expect(text()).not.toContain("Atlas ▸ Meetings");
   });
 });
@@ -790,7 +795,7 @@ describe("prefetching notebook lists", () => {
   it("leaves a search across every space to the picker", async () => {
     await mount({ suggest: suggestOf() });
     await enable();
-    await click(button("Search notebooks"));
+    await click(button("Pick a notebook"));
     expect(pickerProps!.preloaded).toBeUndefined();
   });
 
@@ -819,7 +824,7 @@ describe("MeetingNoteFields when the default notebook cannot be fetched", () => 
     await mount({ surface: "note" });
     await act(async () => controller.setEnabled(true));
     expect(container.textContent).toContain("Couldn't pick a notebook automatically. Choose one below.");
-    expect(container.textContent).toContain("Search notebooks");
+    expect(container.textContent).toContain("Pick a notebook");
   });
 
   it("shows no message when the fetch works", async () => {

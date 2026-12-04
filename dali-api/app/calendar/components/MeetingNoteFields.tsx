@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Plus, Search, X } from "lucide-react";
+import { ChevronLeft, Plus, Search, X } from "lucide-react";
 import { useModalSidePanel } from "~/components/ModalSidePanel";
 import { Select } from "~/components/ui/floating";
 import { Checkbox } from "~/components/ui/Checkbox";
@@ -101,7 +101,6 @@ function FilingOptions({
   onChip,
   onPair,
   onSearch,
-  onNew,
 }: {
   chips: GroupChip[];
   pairChip: PairSuggestion | null;
@@ -109,7 +108,6 @@ function FilingOptions({
   onChip: (space: NoteSpace) => void;
   onPair: (menteeId: string) => void;
   onSearch: () => void;
-  onNew?: () => void;
 }) {
   return (
     <div className="space-y-2">
@@ -136,17 +134,12 @@ function FilingOptions({
         </ul>
       )}
       {error && <p className="text-xs text-destructive">{error}</p>}
+      {/* One entry point: the picker pane, whose list leads with New notebook. */}
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="secondary" size="sm" onClick={onSearch}>
           <Search className="h-3.5 w-3.5" aria-hidden />
-          Search notebooks
+          Pick a notebook
         </Button>
-        {onNew && (
-          <Button variant="secondary" size="sm" onClick={onNew}>
-            <Plus className="h-3.5 w-3.5" aria-hidden />
-            New notebook
-          </Button>
-        )}
       </div>
     </div>
   );
@@ -354,13 +347,20 @@ export function MeetingNoteFields({
       onChip={openPicker}
       onPair={pickPair}
       onSearch={() => openPicker(null)}
-      onNew={canCreateNew ? () => note.startNew(inviteSpace, meetingTitle.trim()) : undefined}
     />
   );
 
   const placeRow = place ? (
     <div className="space-y-3">
-      <div className="flex min-h-[42px] items-center gap-2 rounded-[10px] border border-border bg-background py-1 pl-3.5 pr-2">
+      <div className="flex min-h-[42px] items-center gap-2 rounded-[10px] border border-border bg-background py-1 pl-2 pr-2">
+        <IconButton
+          label="Back to notebooks"
+          icon={ChevronLeft}
+          onClick={() => {
+            note.clearPlace();
+            openPicker(null);
+          }}
+        />
         <div className="min-w-0 flex-1 text-sm">
           <p className="truncate text-foreground">{placeLine(place)}</p>
           {state.reason && <p className="truncate text-xs text-muted-foreground">{state.reason}</p>}

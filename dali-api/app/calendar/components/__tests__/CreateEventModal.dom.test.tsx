@@ -26,7 +26,13 @@ vi.mock("~/calendar/components/scheduling", () => ({
 }));
 vi.mock("~/rooms/components/RoomLocationField", () => ({ RoomLocationField: () => null }));
 vi.mock("~/components/notebooks/use-note-templates", () => ({ useNoteTemplates: () => ({ templates: [] }) }));
-vi.mock("~/components/notebooks/NotebookPicker", () => ({ NotebookPicker: () => null }));
+let pickerProps: { newRow?: { onNew: () => void } } | null = null;
+vi.mock("~/components/notebooks/NotebookPicker", () => ({
+  NotebookPicker: (props: { newRow?: { onNew: () => void } }) => {
+    pickerProps = props;
+    return null;
+  },
+}));
 
 const { CreateEventModal } = await import("~/calendar/components/CreateEventModal");
 
@@ -184,10 +190,11 @@ describe("CreateEventModal meeting notes", () => {
   it("sends a new notebook's name in the invited project", async () => {
     await mount({ groups: [atlas], initialGroupIds: ["g-atlas"] });
     await click(checkbox("Meeting note"));
-    const create = Array.from(document.body.querySelectorAll("button")).find((b) =>
-      b.textContent?.includes("New notebook"),
+    const pick = Array.from(document.body.querySelectorAll("button")).find((b) =>
+      b.textContent?.includes("Pick a notebook"),
     )!;
-    await click(create);
+    await click(pick);
+    await act(async () => pickerProps!.newRow!.onNew());
     expect(submitButton().disabled).toBe(true);
     await type(document.body.querySelector<HTMLInputElement>("#meeting-notebook-name")!, "Atlas sync");
     expect(submitButton().disabled).toBe(false);
