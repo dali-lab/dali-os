@@ -2,7 +2,7 @@ import type { Route } from "./+types/api.my-interview.cancel";
 import { z } from "zod";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
-import type { EventTx } from "~/lib/events/emit.server";
+import { withEvents } from "~/lib/events/emit.server";
 import { cancelInterview } from "~/hiring/lib/interviews.server";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { idSchema, parseJson } from "~/lib/validate";
@@ -59,12 +59,12 @@ export async function action({ request }: Route.ActionArgs) {
     ));
   }
 
-  const { updated, interviewers, interviewerUserIds } = await prisma.$transaction(async (tx) => {
+  const { updated, interviewers, interviewerUserIds } = await withEvents(async (tx) => {
     const interviewers = await getInterviewerRecipients(interview.id, tx);
     const interviewerUserIds = await getActiveInterviewerUserIds(interview.id, tx);
     const interviewUpdate = await cancelInterview(
       { interview, by: "applicant", actorId: auth.user.sub, request },
-      tx as EventTx,
+      tx,
     );
     return { updated: interviewUpdate, interviewers, interviewerUserIds };
   });

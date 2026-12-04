@@ -187,6 +187,11 @@ describe("withEvents", () => {
     expect(h.transaction).toHaveBeenCalledWith(expect.any(Function), { timeout: 9000 });
   });
 
+  it("forwards the isolation level", async () => {
+    await withEvents(async () => {}, { isolationLevel: "Serializable" });
+    expect(h.transaction).toHaveBeenCalledWith(expect.any(Function), { isolationLevel: "Serializable" });
+  });
+
   it("kicks the dispatcher once after commit, not during the transaction", async () => {
     const during: number[] = [];
     await withEvents(async (t) => {

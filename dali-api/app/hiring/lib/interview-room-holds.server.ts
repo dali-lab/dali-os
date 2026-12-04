@@ -12,6 +12,7 @@
 // to reject or to evict them.
 
 import { prisma } from "~/lib/db.server";
+import { withEvents } from "~/lib/events/emit.server";
 import { patchScheduledMeeting } from "~/calendar/lib/meeting-events.server";
 import { rruleUntilBasic } from "~/calendar/lib/meeting-occurrences";
 import { formatInTimeZone, zonedWallTimeUtc } from "~/lib/timezone";
@@ -166,7 +167,7 @@ export async function applyRoomHolds(input: {
     return cycleNamePromise;
   };
 
-  await prisma.$transaction(async (tx) => {
+  await withEvents(async (tx) => {
     await releaseCycleRoomBookings(cycleId, "InterviewHold", actorUserId, tx);
 
     if (override && conflicts.length > 0) {

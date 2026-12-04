@@ -1,6 +1,5 @@
 import type { Interview } from "~/generated/prisma/client";
-import { prisma } from "~/lib/db.server";
-import { emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
+import { emit, memberActor, withEvents, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 import { createRoomBooking } from "~/rooms/lib/rooms.server";
 import { assignInterviewers, releaseInterviewRoom } from "~/hiring/lib/scheduling";
 import { interviewChangeDeadlines } from "~/hiring/lib/interview-time";
@@ -139,9 +138,8 @@ export async function changeInterviewLocation(args: {
   request?: Request;
 }): Promise<Interview> {
   const { interview, roomId } = args;
-  return prisma.$transaction(
-    async (db) => {
-      const tx = db as EventTx;
+  return withEvents(
+    async (tx) => {
       if (roomId) {
         const room = await tx.room.findUnique({ where: { id: roomId }, select: { id: true, archivedAt: true } });
         if (!room || room.archivedAt) throw new LocationChangeError("Room not found", 404);
@@ -203,9 +201,8 @@ export async function reassignInterviewSeat(args: {
   request?: Request;
 }): Promise<string> {
   const { interview, assignment } = args;
-  return prisma.$transaction(
-    async (db) => {
-      const tx = db as EventTx;
+  return withEvents(
+    async (tx) => {
       const config = await tx.interviewConfig.findUnique({
         where: {
           applicationCycleId_interviewRoundId: {
@@ -274,9 +271,8 @@ export async function rescheduleInterview(args: {
   mode: "in-person" | "online";
   request?: Request;
 }) {
-  return prisma.$transaction(
-    async (db) => {
-      const tx = db as EventTx;
+  return withEvents(
+    async (tx) => {
       const current = await tx.interview.findFirst({
         where: {
           domainApplicationId: args.domainApplicationId,

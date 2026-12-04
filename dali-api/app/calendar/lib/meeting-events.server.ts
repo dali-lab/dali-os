@@ -28,9 +28,9 @@ export async function patchScheduledMeeting(
   data: Prisma.ScheduledMeetingUncheckedUpdateInput,
   field: MeetingUpdatedField,
   actorUserId: string,
-  tx?: Prisma.TransactionClient,
+  tx?: EventTx,
 ) {
-  await withEventsTx(tx as EventTx | undefined, async (db) => {
+  await withEventsTx(tx, async (db) => {
     await db.scheduledMeeting.update({ where: { id: meetingId }, data });
     await recordMeetingUpdated(db, { meetingId, actor: memberActor(actorUserId), scope: "fields", field });
   });

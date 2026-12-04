@@ -832,7 +832,7 @@ export async function submitMemberForm(args: {
       }
       if (isProfileForm) {
         // Submitting the profile form finishes onboarding.
-        await markMemberOnboarded(args.userId, new Date(), tx as unknown as EventTx);
+        await markMemberOnboarded(args.userId, new Date(), tx);
       }
       await closeFormTodos(tx, args.userId, form.id);
     });

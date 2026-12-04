@@ -89,8 +89,6 @@ const SYSTEM_SOURCES: ReadonlySet<RoomBookingSource> = new Set(["Interview", "In
 
 type Tx = Prisma.TransactionClient;
 
-const asEventTx = (tx: Tx | undefined) => tx as EventTx | undefined;
-
 async function emitCancelled(
   db: EventTx,
   rows: { id: string; roomId: string }[],
@@ -484,7 +482,7 @@ export async function createRoomBooking(
   },
   // A caller already inside a transaction (interview reschedule cancels the
   // old interview and books the new slot atomically) passes it here.
-  tx?: Tx,
+  tx?: EventTx,
 ): Promise<RoomWriteResult<{ id: string; start: Date; end: Date }>> {
   const { roomId, start, end, recurrenceRule } = input;
   const system = SYSTEM_SOURCES.has(input.source);
@@ -554,7 +552,7 @@ export async function createRoomBooking(
     return { ok: true, value: booking };
   };
 
-  return withEventsTx(asEventTx(tx), run);
+  return withEventsTx(tx, run);
 }
 
 /**
@@ -789,9 +787,9 @@ export async function cancelRoomBooking(
   bookingId: string,
   actorUserId: string,
   opts?: { scope?: "this" | "following" | "all"; occurrenceStart?: Date },
-  tx?: Tx,
+  tx?: EventTx,
 ): Promise<RoomWriteResult<null>> {
-  return withEventsTx(asEventTx(tx), async (db) => {
+  return withEventsTx(tx, async (db) => {
     const booking = await db.roomBooking.findUnique({
       where: { id: bookingId },
       include: { exceptions: exceptionSelect },
@@ -1078,9 +1076,9 @@ export async function releaseCycleRoomBookings(
   applicationCycleId: string,
   source: RoomBookingSource,
   actorUserId: string,
-  tx?: Tx,
+  tx?: EventTx,
 ) {
-  await withEventsTx(asEventTx(tx), async (db) => {
+  await withEventsTx(tx, async (db) => {
     const released = await db.roomBooking.updateManyAndReturn({
       where: { applicationCycleId, source, cancelledAt: null },
       data: { cancelledAt: new Date(), cancelledByUserId: actorUserId },

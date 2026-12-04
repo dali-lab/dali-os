@@ -24,7 +24,7 @@ export type EmitArgs<T extends EventType> = {
 
 export type AnyEmitArgs = { [T in EventType]: EmitArgs<T> }[EventType];
 
-type TxOptions = { maxWait?: number; timeout?: number };
+type TxOptions = { maxWait?: number; timeout?: number; isolationLevel?: Prisma.TransactionIsolationLevel };
 
 export function withEvents<T>(fn: (tx: EventTx) => Promise<T>, opts?: TxOptions): Promise<T> {
   return withDeferredDbHooks(() => prisma.$transaction((tx) => fn(tx as EventTx), opts));

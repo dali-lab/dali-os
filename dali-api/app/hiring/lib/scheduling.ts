@@ -1,6 +1,6 @@
 import type { Prisma } from "~/generated/prisma/client";
 import { prisma } from "~/lib/db.server";
-import { emit, memberActor, SYSTEM, type EventTx } from "~/lib/events/emit.server";
+import { emit, memberActor, SYSTEM, withEvents, type EventTx } from "~/lib/events/emit.server";
 import { notifyInterviewAssigned } from "~/hiring/lib/interview-notifications";
 import { sendReassignmentEmails } from "~/hiring/lib/interview-emails";
 import { syncInterviewMeetAttendees } from "~/hiring/lib/interview-meet";
@@ -259,7 +259,7 @@ export async function assignInterviewers(
   applicantDomainIds: string[],
   slotStart: Date,
   slotEnd: Date,
-  tx?: Prisma.TransactionClient,
+  tx?: EventTx,
   mode: "in-person" | "online" = "online",
   by?: { userId: string; request?: Request },
 ) {
@@ -271,7 +271,7 @@ export async function assignInterviewers(
   }
   for (let attempt = 1; ; attempt++) {
     try {
-      return await prisma.$transaction(
+      return await withEvents(
         (innerTx) =>
           assignInterviewersWithTx(innerTx, cycleId, roundId, domainApplicationId, applicantDomainIds, slotStart, slotEnd, mode, calendars, by),
         { isolationLevel: "Serializable" },
@@ -301,7 +301,7 @@ async function cycleInterviewerCalendars(cycleId: string, roundId: string): Prom
 }
 
 async function assignInterviewersWithTx(
-  tx: Prisma.TransactionClient,
+  tx: EventTx,
   cycleId: string,
   roundId: string,
   domainApplicationId: string,
@@ -457,7 +457,7 @@ async function assignInterviewersWithTx(
     throw new Error("Interview created without expected assignments");
   }
 
-  await emit(tx as EventTx, {
+  await emit(tx, {
     type: "hiring.interview.scheduled",
     entityId: interview.id,
     actor: by ? memberActor(by.userId) : SYSTEM,
@@ -545,7 +545,7 @@ export async function reassignInterviewer(
     select: { applicationCycleId: true, interviewRoundId: true },
   });
   const calendars = cycle ? await cycleInterviewerCalendars(cycle.applicationCycleId, cycle.interviewRoundId) : new Map();
-  const result = await prisma.$transaction(async (tx) => {
+  const result = await withEvents(async (tx) => {
     const assignment = await tx.interviewAssignment.findUnique({
       where: { id: decliningAssignmentId },
       include: {
@@ -653,7 +653,7 @@ export async function reassignInterviewer(
         status: "Active",
       },
     });
-    await emit(tx as EventTx, {
+    await emit(tx, {
       type: "hiring.interview.declined",
       entityId: interview.id,
       actor: by ? memberActor(by.userId) : SYSTEM,
@@ -703,7 +703,7 @@ export function isNoReplacementError(error: unknown): boolean {
 // booking's own holder (an interviewer), which the caller must have selected.
 export async function releaseInterviewRoom(
   interview: { roomBookingId: string | null; roomBooking?: { userId: string } | null },
-  tx: Prisma.TransactionClient,
+  tx: EventTx,
 ): Promise<void> {
   if (!interview.roomBookingId || !interview.roomBooking) return;
   await cancelRoomBooking(interview.roomBookingId, interview.roomBooking.userId, {}, tx);

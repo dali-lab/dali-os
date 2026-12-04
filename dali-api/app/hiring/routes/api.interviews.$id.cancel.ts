@@ -3,7 +3,7 @@ import { z } from "zod";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { isCore } from "~/lib/roles";
-import type { EventTx } from "~/lib/events/emit.server";
+import { withEvents } from "~/lib/events/emit.server";
 import { cancelInterview } from "~/hiring/lib/interviews.server";
 import { parseJson } from "~/lib/validate";
 import { deprovisionInterviewMeet } from "~/hiring/lib/interview-meet";
@@ -51,11 +51,11 @@ export async function action({ request, params }: Route.ActionArgs) {
 
   const interviewerUserIds = interview.assignments.map((a) => a.cycleInterviewer.userId);
 
-  const { updated, interviewers } = await prisma.$transaction(async (tx) => {
+  const { updated, interviewers } = await withEvents(async (tx) => {
     const interviewers = await getInterviewerRecipients(interview.id, tx);
     const row = await cancelInterview(
       { interview, by: "admin", actorId: auth.user.sub, notifyApplicant: body.notifyApplicant, request },
-      tx as EventTx,
+      tx,
     );
     return { updated: row, interviewers };
   });
