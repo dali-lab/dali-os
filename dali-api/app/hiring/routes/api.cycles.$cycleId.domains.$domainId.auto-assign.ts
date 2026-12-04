@@ -2,6 +2,7 @@ import type { Route } from "./+types/api.cycles.$cycleId.domains.$domainId.auto-
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { logAuditEvent } from "~/lib/audit";
+import { createReviews } from "~/hiring/lib/reviews.server";
 import { isCore, isDomainLead } from "~/lib/roles";
 import { requireApiSignedOrForbidden } from "~/hiring/lib/confidentiality";
 import { inReviewPipelineFilter, submittedDomainApplicationFilter } from "~/hiring/lib/application-pipeline-filter";
@@ -98,6 +99,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
 
   let assigned = 0;
+  const pending: Array<{ domainApplicationId: string; cycleReviewerId: string }> = [];
 
   for (const da of domainApps) {
     const existingReviewerIds = new Set(da.reviews.map((r) => r.cycleReviewerId));
@@ -112,16 +114,12 @@ export async function action({ request, params }: Route.ActionArgs) {
     const toAssign = candidates.slice(0, needed);
 
     for (const reviewer of toAssign) {
-      await prisma.applicationReview.create({
-        data: {
-          domainApplicationId: da.id,
-          cycleReviewerId: reviewer.id,
-        },
-      });
+      pending.push({ domainApplicationId: da.id, cycleReviewerId: reviewer.id });
       reviewerLoad.set(reviewer.id, (reviewerLoad.get(reviewer.id) ?? 0) + 1);
       assigned++;
     }
   }
+  await createReviews({ cycleId: cycleId!, actorId: auth.user.sub, source: "auto", rows: pending, request });
 
   if (assigned > 0) {
     await logAuditEvent({

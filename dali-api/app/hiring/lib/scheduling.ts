@@ -1,5 +1,6 @@
 import type { Prisma } from "~/generated/prisma/client";
 import { prisma } from "~/lib/db.server";
+import { emit, memberActor, SYSTEM, type EventTx } from "~/lib/events/emit.server";
 import { notifyInterviewAssigned } from "~/hiring/lib/interview-notifications";
 import { sendReassignmentEmails } from "~/hiring/lib/interview-emails";
 import { syncInterviewMeetAttendees } from "~/hiring/lib/interview-meet";
@@ -260,18 +261,19 @@ export async function assignInterviewers(
   slotEnd: Date,
   tx?: Prisma.TransactionClient,
   mode: "in-person" | "online" = "online",
+  by?: { userId: string; request?: Request },
 ) {
   // Read calendars before the transaction: they can mean calls to linked
   // calendar providers, which shouldn't run while interviewer rows are locked.
   const calendars = await cycleInterviewerCalendars(cycleId, roundId);
   if (tx) {
-    return assignInterviewersWithTx(tx, cycleId, roundId, domainApplicationId, applicantDomainIds, slotStart, slotEnd, mode, calendars);
+    return assignInterviewersWithTx(tx, cycleId, roundId, domainApplicationId, applicantDomainIds, slotStart, slotEnd, mode, calendars, by);
   }
   for (let attempt = 1; ; attempt++) {
     try {
       return await prisma.$transaction(
         (innerTx) =>
-          assignInterviewersWithTx(innerTx, cycleId, roundId, domainApplicationId, applicantDomainIds, slotStart, slotEnd, mode, calendars),
+          assignInterviewersWithTx(innerTx, cycleId, roundId, domainApplicationId, applicantDomainIds, slotStart, slotEnd, mode, calendars, by),
         { isolationLevel: "Serializable" },
       );
     } catch (err) {
@@ -308,6 +310,7 @@ async function assignInterviewersWithTx(
   slotEnd: Date,
   mode: "in-person" | "online",
   calendars: Map<string, InterviewerCalendar>,
+  by?: { userId: string; request?: Request },
 ) {
   const config = await tx.interviewConfig.findUnique({
     where: { applicationCycleId_interviewRoundId: { applicationCycleId: cycleId, interviewRoundId: roundId } },
@@ -454,6 +457,15 @@ async function assignInterviewersWithTx(
     throw new Error("Interview created without expected assignments");
   }
 
+  await emit(tx as EventTx, {
+    type: "hiring.interview.scheduled",
+    entityId: interview.id,
+    actor: by ? memberActor(by.userId) : SYSTEM,
+    data: { cycleId, domainApplicationId, interviewRoundId: roundId, mode },
+    auditMetadata: { startTime: slotStart.toISOString() },
+    request: by?.request,
+  });
+
   return interview;
 }
 
@@ -525,6 +537,7 @@ const REPLACEMENT_UNAVAILABLE = "No replacement interviewer available";
 export async function reassignInterviewer(
   interviewId: string,
   decliningAssignmentId: string,
+  by?: { userId: string; request?: Request },
 ) {
   // Calendars are read up front, outside the transaction (see assignInterviewers).
   const cycle = await prisma.interview.findUnique({
@@ -639,6 +652,18 @@ export async function reassignInterviewer(
         role,
         status: "Active",
       },
+    });
+    await emit(tx as EventTx, {
+      type: "hiring.interview.declined",
+      entityId: interview.id,
+      actor: by ? memberActor(by.userId) : SYSTEM,
+      data: {
+        cycleId: interview.applicationCycleId,
+        domainApplicationId: interview.domainApplicationId,
+        declinedAssignmentId: decliningAssignmentId,
+        newAssignmentId: created.id,
+      },
+      request: by?.request,
     });
     return {
       reassigned: true as const,

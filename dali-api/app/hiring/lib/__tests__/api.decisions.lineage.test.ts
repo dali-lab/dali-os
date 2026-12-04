@@ -1,5 +1,11 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+  emitMany: vi.fn().mockResolvedValue(undefined),
+}));
+
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
@@ -25,6 +31,7 @@ import {
 } from "~/lib/auth";
 import { isCore, isDomainLead, hasCycleAccess } from "~/lib/roles";
 import { sendEmail } from "~/lib/gmail";
+import { emit, emitMany } from "~/lib/events/emit.server";
 import { action as finalizeAction } from "~/hiring/routes/api.decisions.$id.finalize";
 import { action as releaseAction } from "~/hiring/routes/api.decisions.$id.release";
 import { action as delibsAction } from "~/hiring/routes/api.delibs.$id";

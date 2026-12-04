@@ -1,5 +1,11 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+  emitMany: vi.fn().mockResolvedValue(undefined),
+}));
+
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
 vi.mock("~/lib/cors", () => ({
@@ -15,6 +21,7 @@ vi.mock("~/hiring/lib/scheduling", () => ({
   isNoReplacementError: (err: Error) => err.message === "none",
 }));
 
+import { emit } from "~/lib/events/emit.server";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { logAuditEvent } from "~/lib/audit";
@@ -43,10 +50,7 @@ describe("POST /api/hiring/cycles/:cycleId/my-interviews/:interviewId/decline", 
   it("swaps the interviewer out and records the decline", async () => {
     const res = await call();
     expect(res.status).toBe(200);
-    expect(reassignInterviewer).toHaveBeenCalledWith("iv1", "a1");
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "interview.decline", targetId: "iv1" }),
-    );
+    expect(reassignInterviewer).toHaveBeenCalledWith("iv1", "a1", { userId: "u-ada", request: expect.any(Request) });
   });
 
   it("looks for the Active assignment under all of the member's interviewer rows", async () => {

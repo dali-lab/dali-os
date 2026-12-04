@@ -1,15 +1,18 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
 vi.mock("~/lib/roles");
-vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
 vi.mock("~/hiring/lib/confidentiality", () => ({ requireApiSignedOrForbidden: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { isCore } from "~/lib/roles";
-import { logAuditEvent } from "~/lib/audit";
+import { emit } from "~/lib/events/emit.server";
 import { requireApiSignedOrForbidden } from "~/hiring/lib/confidentiality";
 import { action } from "~/hiring/routes/api.decisions.$id.start-term";
 
@@ -41,6 +44,7 @@ beforeEach(() => {
     update: vi.fn(),
   };
   db.term = { findUnique: vi.fn().mockResolvedValue({ sortKey: 20271 }) };
+  db.$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(db));
 });
 
 describe("POST /api/hiring/decisions/:id/start-term", () => {
@@ -52,11 +56,12 @@ describe("POST /api/hiring/decisions/:id/start-term", () => {
       userId_applicationCycleId: { userId: "ada", applicationCycleId: "cycle-1" },
     });
     expect(db.application.update).toHaveBeenCalledWith({ where: { id: "app-1" }, data: { startTermId: "t-27w" } });
-    expect(vi.mocked(logAuditEvent).mock.calls[0][0]).toMatchObject({
-      action: "application.start-term",
-      userId: "lead-1",
-      targetId: "app-1",
-      metadata: { cycleId: "cycle-1", applicantUserId: "ada", startTermId: "t-27w" },
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "hiring.application.start_term.set",
+      entityId: "app-1",
+      actor: { kind: "member", userId: "lead-1" },
+      data: { cycleId: "cycle-1", applicantUserId: "ada", startTermId: "t-27w" },
+      request: expect.any(Request),
     });
   });
 
@@ -71,6 +76,7 @@ describe("POST /api/hiring/decisions/:id/start-term", () => {
     const res = await post("t-26x");
     expect(res.status).toBe(400);
     expect(db.application.update).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("403s for non-core users", async () => {

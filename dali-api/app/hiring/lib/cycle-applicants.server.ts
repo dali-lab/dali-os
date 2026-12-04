@@ -1,4 +1,6 @@
 import { prisma } from "~/lib/db.server";
+import { withEvents } from "~/lib/events/emit.server";
+import { addReviewers, removeInterviewers, removeReviewers } from "~/hiring/lib/cycle-roster.server";
 import type { CycleApplicants } from "~/generated/prisma/client";
 import { APPLICANT_GROUP_CONFIG, DEFAULT_STAGES, defaultTimelineFor, isAdminOnlyCycle } from "./applicant-groups.server";
 import { getCoreDomain } from "./core-hiring.server";
@@ -9,7 +11,11 @@ import { getCoreDomain } from "./core-hiring.server";
 
 /** Link the single CORE domain (ready: nothing per-domain to configure) and
  *  seed the reviewer pool with the group's defaults (editable afterward). */
-export async function linkCoreDomain(cycleId: string, applicants: CycleApplicants): Promise<void> {
+export async function linkCoreDomain(
+  cycleId: string,
+  applicants: CycleApplicants,
+  actor?: { userId: string; request?: Request },
+): Promise<void> {
   const coreDomain = await getCoreDomain();
   if (!coreDomain) return;
   await prisma.domainApplicationCycle.upsert({
@@ -20,9 +26,12 @@ export async function linkCoreDomain(cycleId: string, applicants: CycleApplicant
   const defaults = APPLICANT_GROUP_CONFIG[applicants].defaultReviewerIds;
   const reviewerIds = defaults ? await defaults() : [];
   if (reviewerIds.length > 0) {
-    await prisma.cycleReviewer.createMany({
-      data: reviewerIds.map((userId) => ({ userId, applicationCycleId: cycleId, domainId: coreDomain.id })),
-      skipDuplicates: true,
+    await addReviewers({
+      cycleId,
+      rows: reviewerIds.map((userId) => ({ userId, domainId: coreDomain.id })),
+      source: "defaults",
+      actorId: actor?.userId,
+      request: actor?.request,
     });
   }
 }
@@ -40,6 +49,7 @@ export async function changeApplicants(
   cycleId: string,
   next: CycleApplicants,
   isAdmin: boolean,
+  actor?: { userId: string; request?: Request },
 ): Promise<ChangeApplicantsError | null> {
   const cycle = await prisma.applicationCycle.findUniqueOrThrow({
     where: { id: cycleId },
@@ -56,7 +66,7 @@ export async function changeApplicants(
   const fromCore = APPLICANT_GROUP_CONFIG[cycle.applicants].domainStrategy === "single-core-domain";
   const coreDomain = toCore || fromCore ? await getCoreDomain() : null;
 
-  await prisma.$transaction(async (tx) => {
+  await withEvents(async (tx) => {
     await tx.applicationCycle.update({
       where: { id: cycleId },
       data: { applicants: next, ...DEFAULT_STAGES[next], timeline: defaultTimelineFor(next) },
@@ -65,8 +75,10 @@ export async function changeApplicants(
       // Into Lab members: drop the real domains. Out of it: drop CORE.
       const domainFilter = toCore ? { not: coreDomain.id } : coreDomain.id;
       const where = { applicationCycleId: cycleId, domainId: domainFilter };
-      await tx.cycleReviewer.deleteMany({ where });
-      await tx.cycleInterviewer.deleteMany({ where });
+      const rosterWhere = { domainId: domainFilter };
+      const by = { cycleId, source: "applicants-changed" as const, actorId: actor?.userId, request: actor?.request };
+      await removeReviewers({ ...by, where: rosterWhere }, tx);
+      await removeInterviewers({ ...by, where: rosterWhere }, tx);
       await tx.domainApplicationCycle.deleteMany({ where });
     }
   });

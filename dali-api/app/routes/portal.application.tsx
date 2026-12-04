@@ -2,7 +2,6 @@ import { redirect, useLoaderData, useFetcher, Link } from "react-router";
 import type { Route } from "./+types/portal.application";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
-import { logAuditEvent } from "~/lib/audit";
 import { redirectToLogin } from "~/lib/login-next";
 import { getActiveCycleById } from "~/hiring/lib/cycles";
 import { presignAnswers } from "~/hiring/lib/presign";
@@ -15,10 +14,7 @@ import {
   loadContinuedInterestView,
   type ContinuedInterestView,
 } from "~/hiring/lib/continued-interest.server";
-import { getInterviewerRecipients, sendInterviewCancelEmails } from "~/hiring/lib/interview-emails";
-import { deprovisionInterviewMeet } from "~/hiring/lib/interview-meet";
-import { getActiveInterviewerUserIds, notifyInterviewCancelled } from "~/hiring/lib/interview-notifications";
-import { releaseInterviewRoom } from "~/hiring/lib/scheduling";
+import { withdrawApplication } from "~/hiring/lib/application-status.server";
 
 export const meta: Route.MetaFunction = () => [{ title: "My application · DALI OS" }];
 
@@ -125,77 +121,12 @@ export async function action({ request }: Route.ActionArgs) {
         );
   }
 
-  const cancelledInterviews = await prisma.$transaction(async (tx) => {
-    await tx.applicationStatusUpdate.create({
-      data: {
-        applicationId: application.id,
-        userId: auth.user.sub,
-        newStatus: "Withdrawn",
-      },
-    });
-
-    const scheduled = await tx.interview.findMany({
-      where: {
-        status: "Scheduled",
-        applicationCycleId: active.id,
-        domainApplication: { applicationId: application.id },
-      },
-      select: {
-        id: true,
-        domainApplicationId: true,
-        calendarEventId: true,
-        roomBookingId: true,
-        roomBooking: { select: { userId: true } },
-      },
-    });
-
-    const withInterviewers = [];
-    for (const iv of scheduled) {
-      withInterviewers.push({
-        ...iv,
-        interviewers: await getInterviewerRecipients(iv.id, tx),
-        interviewerUserIds: await getActiveInterviewerUserIds(iv.id, tx),
-      });
-    }
-
-    if (scheduled.length > 0) {
-      const ids = scheduled.map((i) => i.id);
-      await tx.interview.updateMany({
-        where: { id: { in: ids } },
-        data: { status: "CancelledByApplicant" },
-      });
-      await tx.interviewAssignment.updateMany({
-        where: { interviewId: { in: ids }, status: "Active" },
-        data: { status: "Declined" },
-      });
-      for (const iv of scheduled) {
-        await releaseInterviewRoom(iv, tx);
-      }
-    }
-
-    return withInterviewers;
-  });
-
-  await logAuditEvent({
-    action: "application.withdraw",
+  await withdrawApplication({
+    applicationId: application.id,
+    cycleId: active.id,
     userId: auth.user.sub,
-    targetId: application.id,
-    metadata: { cycleId: active.id, cancelledInterviews: cancelledInterviews.length },
     request,
   });
-
-  // Drop each cancelled interview's hiring-calendar event, then send the
-  // cancellation ICS. Both best-effort, like the single-interview cancel route.
-  for (const { id, domainApplicationId, calendarEventId, interviewers, interviewerUserIds } of cancelledInterviews) {
-    await deprovisionInterviewMeet({ id, calendarEventId });
-    sendInterviewCancelEmails(id, domainApplicationId, interviewers).catch(() => {});
-    notifyInterviewCancelled({
-      interviewId: id,
-      interviewerUserIds,
-      reason: "applicant",
-      createdByUserId: auth.user.sub,
-    }).catch(() => {});
-  }
 
   return Response.json({ ok: true });
 }

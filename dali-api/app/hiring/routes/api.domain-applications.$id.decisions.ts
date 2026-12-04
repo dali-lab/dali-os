@@ -2,7 +2,7 @@ import type { Route } from "./+types/api.domain-applications.$id.decisions";
 import { z } from "zod";
 import { prisma } from "~/lib/db.server";
 import { requireAuth, forbidden } from "~/lib/auth";
-import { logAuditEvent } from "~/lib/audit";
+import { createDecision } from "~/hiring/lib/decisions.server";
 import { isCycleAdmin, isDomainLeadForCycle, hasCycleAccess } from "~/lib/roles";
 import { parseJson } from "~/lib/validate";
 import { requireApiSignedOrForbidden } from "~/hiring/lib/confidentiality";
@@ -108,35 +108,21 @@ export async function action({ request, params }: Route.ActionArgs) {
     }
   }
 
-  const decision = await prisma.decision.create({
-    data: {
-      domainApplicationId: params.id,
-      type,
-      stage,
-      madeById: auth.user.sub,
-      notes: notes ?? null,
-      waitlistRank: waitlistRank ?? null,
-      interviewRoundId:
-        type === "InvitedToInterview"
-          ? nextInterviewRoundId(
-              parseTimeline(da.application.applicationCycle.timeline),
-              new Set([...da.interviews, ...da.decisions].map((x) => x.interviewRoundId).filter((x) => x != null)),
-            )
-          : null,
-    },
-  });
-
-  await logAuditEvent({
-    action: "decision.create",
-    userId: auth.user.sub,
-    targetId: decision.id,
-    metadata: {
-      cycleId: da.application.applicationCycleId,
-      domainApplicationId: params.id!,
-      type,
-      stage,
-      ...(waitlistRank != null ? { waitlistRank } : {}),
-    },
+  const decision = await createDecision({
+    cycleId: da.application.applicationCycleId,
+    domainApplicationId: params.id!,
+    actorId: auth.user.sub,
+    type,
+    stage,
+    notes: notes ?? null,
+    waitlistRank: waitlistRank ?? null,
+    interviewRoundId:
+      type === "InvitedToInterview"
+        ? nextInterviewRoundId(
+            parseTimeline(da.application.applicationCycle.timeline),
+            new Set([...da.interviews, ...da.decisions].map((x) => x.interviewRoundId).filter((x) => x != null)),
+          )
+        : null,
     request,
   });
 

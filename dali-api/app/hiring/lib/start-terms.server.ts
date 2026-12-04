@@ -3,7 +3,7 @@
 // the cycle's own term.
 
 import { prisma } from "~/lib/db.server";
-import { logAuditEvent } from "~/lib/audit";
+import { emit, memberActor, withEvents } from "~/lib/events/emit.server";
 import {
   effectiveStartTermId,
   resolveStartTerms,
@@ -166,16 +166,18 @@ export async function setApplicationStartTerm(args: {
     startTermId = termId;
   }
 
-  await prisma.application.update({
-    where: { id: application.id },
-    data: { startTermId },
-  });
-  await logAuditEvent({
-    action: "application.start-term",
-    userId: actorId,
-    targetId: application.id,
-    metadata: { cycleId, applicantUserId: userId, startTermId },
-    request,
+  await withEvents(async (tx) => {
+    await tx.application.update({
+      where: { id: application.id },
+      data: { startTermId },
+    });
+    await emit(tx, {
+      type: "hiring.application.start_term.set",
+      entityId: application.id,
+      actor: memberActor(actorId),
+      data: { cycleId, applicantUserId: userId, startTermId },
+      request,
+    });
   });
   return { ok: true, startTermId };
 }

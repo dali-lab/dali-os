@@ -2,6 +2,8 @@ import { redirect } from "react-router";
 import { setDomainRubric } from "~/hiring/lib/domain-rubric.server";
 import { addMentorsToCycleDomain } from "~/hiring/lib/domain-mentors.server";
 import { prisma } from "~/lib/db.server";
+import { afterCommit, withEvents, type EventTx } from "~/lib/events/emit.server";
+import { recordCycleStatus } from "~/hiring/lib/cycle-status.server";
 import { logAuditEvent } from "~/lib/audit";
 import { isAdmin } from "~/lib/roles";
 import { sendDomainAddedNotice } from "~/hiring/lib/domain-added-notice";
@@ -48,7 +50,7 @@ export function cycleRedirect(
  * (cycle was never opened — bumping the date is enough on its own).
  */
 export async function reopenIfNeeded(
-  tx: Prisma.TransactionClient,
+  tx: EventTx,
   cycleId: string,
   cycleSnapshot: { statusUpdates: { newStatus: string }[] } | null,
   newCloseDate: Date | null,
@@ -58,10 +60,8 @@ export async function reopenIfNeeded(
   if (newCloseDate.getTime() <= Date.now()) return false;
   const latestStatus = cycleSnapshot?.statusUpdates[0]?.newStatus;
   if (latestStatus !== "UnderReview") return false;
-  await tx.applicationCycleStatusUpdate.create({
-    data: { applicationCycleId: cycleId, newStatus: "Open", userId },
-  });
-  invalidateActiveCycles();
+  await recordCycleStatus(tx, { cycleId, newStatus: "Open", userId });
+  afterCommit(invalidateActiveCycles);
   return true;
 }
 
@@ -142,7 +142,7 @@ async function applyCloseDate(cycleId: string, actorId: string, raw: string | nu
   ) {
     return "deadline-past";
   }
-  const reopened = await prisma.$transaction(async (tx) => {
+  const reopened = await withEvents(async (tx) => {
     await tx.applicationCycle.update({
       where: { id: cycleId },
       data: { closeDate: nextClose, originalCloseDate: nextOriginal },
@@ -244,7 +244,7 @@ const setApplicantsAction: LeadCycleActionHandler = async ({ request, formData, 
   if (!APPLICANT_GROUPS.includes(next)) {
     return Response.json({ error: "Unknown applicant group" }, { status: 400 });
   }
-  const error = await changeApplicants(cycleId, next, await isAdmin(actorId));
+  const error = await changeApplicants(cycleId, next, await isAdmin(actorId), { userId: actorId, request });
   if (error === "not-draft") {
     return Response.json({ error: "Applicants lock once the cycle opens." }, { status: 409 });
   }
@@ -348,7 +348,7 @@ const extendCloseDateAction: LeadCycleActionHandler = async ({ request, formData
   const anchor = cycle.originalCloseDate ?? cycle.closeDate;
   const ms = unit === "hours" ? amount * 3_600_000 : amount * 86_400_000;
   const nextClose = new Date(anchor.getTime() + ms);
-  const reopened = await prisma.$transaction(async (tx) => {
+  const reopened = await withEvents(async (tx) => {
     await tx.applicationCycle.update({
       where: { id: cycleId },
       data: { closeDate: nextClose, originalCloseDate: anchor },

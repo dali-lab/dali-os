@@ -17,8 +17,7 @@ import { requirePageSignedOrRedirect } from '~/hiring/lib/confidentiality'
 import { presignAnswers } from '~/hiring/lib/presign'
 import { applicationBlindLabel, blindUser } from '~/hiring/lib/anonymization.server'
 import { logApplicationView } from '~/hiring/lib/application-view-audit.server'
-import { logAuditEvent } from '~/lib/audit'
-import { describeReviewChange } from '~/hiring/lib/review'
+import { openReview, updateReview } from '~/hiring/lib/reviews.server'
 import { listPriorApplications } from '~/hiring/lib/prior-applications.server'
 import { getApplicantEmailEngagement } from '~/hiring/lib/email-engagement.server'
 import { ApplicantEmailPanel } from '~/hiring/components/ApplicantEmailPanel'
@@ -241,18 +240,12 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       ? domainApplications.find((da) => daDomainId(da) === cycleReviewer.domainId)
       : null
     if (cycleReviewer && matchingDa) {
-      review = await prisma.applicationReview.upsert({
-        where: {
-          cycleReviewerId_domainApplicationId: {
-            cycleReviewerId: cycleReviewer.id,
-            domainApplicationId: matchingDa.id,
-          },
-        },
-        create: {
-          cycleReviewerId: cycleReviewer.id,
-          domainApplicationId: matchingDa.id,
-        },
-        update: {},
+      review = await openReview({
+        cycleId,
+        actorId: auth.user.sub,
+        domainApplicationId: matchingDa.id,
+        cycleReviewerId: cycleReviewer.id,
+        request,
       })
     }
   }
@@ -331,25 +324,15 @@ export async function action({ request, params }: Route.ActionArgs) {
         if (ac?.generalRubricVersionId) rubricVersionId = ac.generalRubricVersionId
       }
 
-      await prisma.applicationReview.update({
-        where: { id: existing.id },
+      await updateReview({
+        review: existing,
+        cycleId: da.application.applicationCycleId,
+        reviewerUserId: auth.user.sub,
         data: { scores, overallRecommendation, annotations, rubricVersionId },
+        changed: { scores, overallRecommendation, annotations },
+        actorId: auth.user.sub,
+        request,
       })
-
-      const change = describeReviewChange(existing, { scores, overallRecommendation, annotations })
-      if (change.fields.length > 0) {
-        await logAuditEvent({
-          action: 'review.update',
-          userId: auth.user.sub,
-          targetId: existing.id,
-          metadata: {
-            cycleId: da.application.applicationCycleId,
-            applicationId: params.id,
-            ...change,
-          },
-          request,
-        })
-      }
     }
   }
 

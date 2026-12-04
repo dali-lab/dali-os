@@ -1,5 +1,11 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+  emitMany: vi.fn().mockResolvedValue(undefined),
+}));
+
 vi.mock("~/lib/db.server");
 vi.mock("~/hiring/lib/core-hiring.server", () => ({
   getCoreDomain: vi.fn().mockResolvedValue({ id: "core" }),
@@ -9,6 +15,7 @@ vi.mock("~/hiring/lib/core-hiring.server", () => ({
 }));
 
 import { prisma } from "~/lib/db.server";
+import { emitMany } from "~/lib/events/emit.server";
 import { changeApplicants } from "~/hiring/lib/cycle-applicants.server";
 import { defaultTimeline } from "~/hiring/lib/cycle-timeline";
 
@@ -23,10 +30,17 @@ function cycle(applicants: string, status = "Draft") {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  const model = () => ({ deleteMany: vi.fn(), createMany: vi.fn(), upsert: vi.fn() });
+  const model = () => ({
+    deleteMany: vi.fn(),
+    createMany: vi.fn(),
+    createManyAndReturn: vi.fn().mockResolvedValue([]),
+    findMany: vi.fn().mockResolvedValue([]),
+    upsert: vi.fn(),
+  });
   mockPrisma.applicationCycle = { findUniqueOrThrow: vi.fn(), update: vi.fn() };
   mockPrisma.cycleReviewer = model();
   mockPrisma.cycleInterviewer = model();
+  mockPrisma.interviewAssignment = model();
   mockPrisma.domainApplicationCycle = model();
   mockPrisma.$transaction = vi.fn(async (fn: any) => fn(mockPrisma));
 });
@@ -64,20 +78,32 @@ describe("changeApplicants", () => {
     await changeApplicants("c1", "LabMembers", true);
     const where = { applicationCycleId: "c1", domainId: { not: "core" } };
     expect(mockPrisma.domainApplicationCycle.deleteMany).toHaveBeenCalledWith({ where });
-    expect(mockPrisma.cycleReviewer.deleteMany).toHaveBeenCalledWith({ where });
-    expect(mockPrisma.cycleInterviewer.deleteMany).toHaveBeenCalledWith({ where });
+    expect(mockPrisma.cycleReviewer.findMany.mock.calls[0][0].where).toEqual({
+      domainId: { not: "core" },
+      applicationCycleId: "c1",
+    });
     expect(mockPrisma.domainApplicationCycle.upsert).toHaveBeenCalled();
-    expect(mockPrisma.cycleReviewer.createMany.mock.calls[0][0].data).toEqual([
+    expect(mockPrisma.cycleReviewer.createManyAndReturn.mock.calls[0][0].data).toEqual([
       { userId: "senior-1", applicationCycleId: "c1", domainId: "core" },
     ]);
   });
 
   it("out of Lab members: drops CORE and its reviewers", async () => {
     cycle("LabMembers");
-    await changeApplicants("c1", "Students", true);
+    mockPrisma.cycleReviewer.findMany.mockResolvedValue([{ id: "r1", userId: "senior-1", domainId: "core" }]);
+    await changeApplicants("c1", "Students", true, { userId: "lead-1" });
     const where = { applicationCycleId: "c1", domainId: "core" };
     expect(mockPrisma.domainApplicationCycle.deleteMany).toHaveBeenCalledWith({ where });
-    expect(mockPrisma.cycleReviewer.deleteMany).toHaveBeenCalledWith({ where });
+    expect(mockPrisma.cycleReviewer.deleteMany).toHaveBeenCalledWith({ where: { id: { in: ["r1"] } } });
+    expect(vi.mocked(emitMany).mock.calls[0]![1]).toEqual([
+      {
+        type: "hiring.cycle.reviewer.removed",
+        entityId: "r1",
+        actor: { kind: "member", userId: "lead-1" },
+        data: { cycleId: "c1", userId: "senior-1", domainId: "core", deletedReviews: 0, source: "applicants-changed" },
+        request: undefined,
+      },
+    ]);
     expect(mockPrisma.domainApplicationCycle.upsert).not.toHaveBeenCalled();
   });
 });

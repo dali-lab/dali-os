@@ -1,5 +1,11 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+  emitMany: vi.fn().mockResolvedValue(undefined),
+}));
+
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
 vi.mock("~/lib/auth", () => ({
@@ -644,6 +650,9 @@ describe("lead.cycle.$id action — member cycle reviewer pool", () => {
     mockPrisma.cycleReviewer = {
       findMany: vi.fn().mockResolvedValue([{ userId: "u1" }]),
       createMany: vi.fn().mockResolvedValue({}),
+      createManyAndReturn: vi.fn().mockImplementation(async ({ data }: any) =>
+        data.map((d: any, i: number) => ({ id: `new-${i}`, ...d })),
+      ),
       deleteMany: vi.fn().mockResolvedValue({}),
     };
     mockPrisma.domainApplication = { findFirst: vi.fn().mockResolvedValue(null) };
@@ -654,7 +663,7 @@ describe("lead.cycle.$id action — member cycle reviewer pool", () => {
     expect(mockPrisma.domainApplicationCycle.createMany).toHaveBeenCalledWith({
       data: [{ applicationCycleId: CYCLE_ID, domainId: "d2" }],
     });
-    expect(mockPrisma.cycleReviewer.createMany).toHaveBeenCalledWith({
+    expect(mockPrisma.cycleReviewer.createManyAndReturn).toHaveBeenCalledWith({
       data: [{ userId: "u1", applicationCycleId: CYCLE_ID, domainId: "d2" }],
       skipDuplicates: true,
     });
@@ -669,7 +678,7 @@ describe("lead.cycle.$id action — member cycle reviewer pool", () => {
 
   it("puts a new pool member on every domain", async () => {
     await callAction({ intent: "add-reviewer-pool", userId: "u2" });
-    expect(mockPrisma.cycleReviewer.createMany).toHaveBeenCalledWith({
+    expect(mockPrisma.cycleReviewer.createManyAndReturn).toHaveBeenCalledWith({
       data: [{ userId: "u2", applicationCycleId: CYCLE_ID, domainId: "d1" }],
       skipDuplicates: true,
     });
@@ -684,7 +693,7 @@ describe("lead.cycle.$id action — member cycle reviewer pool", () => {
   it("ignores pool intents on Students cycles", async () => {
     mockPrisma.applicationCycle.findUnique.mockResolvedValue({ id: CYCLE_ID, applicants: "Students" });
     await callAction({ intent: "add-reviewer-pool", userId: "u2" });
-    expect(mockPrisma.cycleReviewer.createMany).not.toHaveBeenCalled();
+    expect(mockPrisma.cycleReviewer.createManyAndReturn).not.toHaveBeenCalled();
   });
 });
 
@@ -693,7 +702,10 @@ describe("lead.cycle.$id action — set-applicants", () => {
     vi.mocked(isAdmin).mockResolvedValue(true);
     vi.mocked(changeApplicants).mockResolvedValue(null);
     const res = (await callAction({ intent: "set-applicants", applicants: "LabMembers" })) as Response;
-    expect(changeApplicants).toHaveBeenCalledWith(CYCLE_ID, "LabMembers", true);
+    expect(changeApplicants).toHaveBeenCalledWith(CYCLE_ID, "LabMembers", true, {
+      userId: HIRING_LEAD_ID,
+      request: expect.any(Request),
+    });
     expect(res.headers.get("Location")).toContain("notice=applicants-changed");
   });
 

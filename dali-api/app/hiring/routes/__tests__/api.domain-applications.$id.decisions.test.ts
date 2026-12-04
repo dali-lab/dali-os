@@ -4,6 +4,12 @@
 
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+  emitMany: vi.fn().mockResolvedValue(undefined),
+}));
+
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
@@ -17,6 +23,7 @@ vi.mock("~/hiring/lib/confidentiality", () => ({
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { isCycleAdmin, isDomainLeadForCycle } from "~/lib/roles";
+import { emit, emitMany } from "~/lib/events/emit.server";
 import { action } from "~/hiring/routes/api.domain-applications.$id.decisions";
 
 const mockPrisma = prisma as unknown as Record<string, any>;
@@ -71,6 +78,7 @@ beforeEach(() => {
   mockPrisma.decision = {
     create: vi.fn().mockImplementation(({ data }: any) => Promise.resolve({ id: "dec-1", ...data })),
   };
+  mockPrisma.$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(mockPrisma));
 });
 
 describe("POST /api/hiring/domain-applications/:id/decisions", () => {
@@ -88,6 +96,13 @@ describe("POST /api/hiring/domain-applications/:id/decisions", () => {
       stage: "Draft",
       madeById: USER_ID,
       notes: "Moved without delibs.",
+    });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(mockPrisma, {
+      type: "hiring.decision.created",
+      entityId: "dec-1",
+      actor: { kind: "member", userId: USER_ID },
+      data: { cycleId: "c1", domainApplicationId: DA_ID, decisionType: "InvitedToInterview", stage: "Draft", waitlistRank: undefined },
+      request: expect.any(Request),
     });
     // A move is a draft: nothing is finalized or released here.
     expect(mockPrisma.domainLeadAssignment.findFirst).toHaveBeenCalledWith(
@@ -117,6 +132,13 @@ describe("POST /api/hiring/domain-applications/:id/decisions", () => {
     vi.mocked(isCycleAdmin).mockResolvedValue(true);
     await post({ type: "Rejected", stage: "Draft" });
     expect(mockPrisma.decision.create.mock.calls[0][0].data.interviewRoundId).toBeNull();
+  });
+
+  it("emits nothing when the decision write throws", async () => {
+    vi.mocked(isCycleAdmin).mockResolvedValue(true);
+    mockPrisma.decision.create.mockRejectedValue(new Error("boom"));
+    await expect(post(draftMove)).rejects.toThrow("boom");
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("lets the hiring lead record one without a domain assignment", async () => {

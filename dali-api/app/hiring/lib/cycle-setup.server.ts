@@ -1,4 +1,6 @@
 import { prisma } from "~/lib/db.server";
+import { withEvents } from "~/lib/events/emit.server";
+import { addReviewers, removeReviewers } from "~/hiring/lib/cycle-roster.server";
 import type { CycleApplicants } from "~/generated/prisma/client";
 import { currentTerm } from "~/lib/roles";
 import type { TermOption } from "~/lib/terms.shared";
@@ -59,6 +61,7 @@ export async function handleMemberSetupIntent(
   formData: FormData,
   cycleId: string,
   applicants: CycleApplicants,
+  actor?: { userId: string; request?: Request },
 ): Promise<Response | { ok: true; resetCount?: number } | null> {
   if (intent === "set-target-domains") {
     const desired = JSON.parse((formData.get("domainIds") as string) || "[]") as string[];
@@ -97,11 +100,12 @@ export async function handleMemberSetupIntent(
         ).map((r) => r.userId),
       ),
     );
-    await prisma.$transaction(async (tx) => {
+    await withEvents(async (tx) => {
       if (toRemove.length > 0) {
-        await tx.cycleReviewer.deleteMany({
-          where: { applicationCycleId: cycleId, domainId: { in: toRemove } },
-        });
+        await removeReviewers(
+          { cycleId, where: { domainId: { in: toRemove } }, source: "pool", actorId: actor?.userId, request: actor?.request },
+          tx,
+        );
         await tx.domainApplicationCycle.deleteMany({
           where: { applicationCycleId: cycleId, domainId: { in: toRemove } },
         });
@@ -110,14 +114,16 @@ export async function handleMemberSetupIntent(
         await tx.domainApplicationCycle.createMany({
           data: toAdd.map((domainId) => ({ applicationCycleId: cycleId, domainId })),
         });
-        if (poolUserIds.length > 0) {
-          await tx.cycleReviewer.createMany({
-            data: toAdd.flatMap((domainId) =>
-              poolUserIds.map((userId) => ({ userId, applicationCycleId: cycleId, domainId })),
-            ),
-            skipDuplicates: true,
-          });
-        }
+        await addReviewers(
+          {
+            cycleId,
+            rows: toAdd.flatMap((domainId) => poolUserIds.map((userId) => ({ userId, domainId }))),
+            source: "pool",
+            actorId: actor?.userId,
+            request: actor?.request,
+          },
+          tx,
+        );
       }
     });
     return { ok: true };
@@ -132,16 +138,25 @@ export async function handleMemberSetupIntent(
     if (domains.length === 0) {
       return Response.json({ error: "Pick at least one domain first." }, { status: 409 });
     }
-    await prisma.cycleReviewer.createMany({
-      data: domains.map((d) => ({ userId, applicationCycleId: cycleId, domainId: d.domainId })),
-      skipDuplicates: true,
+    await addReviewers({
+      cycleId,
+      rows: domains.map((d) => ({ userId, domainId: d.domainId })),
+      source: "pool",
+      actorId: actor?.userId,
+      request: actor?.request,
     });
     return { ok: true };
   }
 
   if (intent === "remove-reviewer-pool") {
     const userId = formData.get("userId") as string;
-    await prisma.cycleReviewer.deleteMany({ where: { userId, applicationCycleId: cycleId } });
+    await removeReviewers({
+      cycleId,
+      where: { userId },
+      source: "pool",
+      actorId: actor?.userId,
+      request: actor?.request,
+    });
     return { ok: true };
   }
 
@@ -155,14 +170,21 @@ export async function handleMemberSetupIntent(
       return Response.json({ error: "Core domain is not configured." }, { status: 409 });
     }
     const reviewerIds = await defaultCoreReviewerIds();
-    await prisma.$transaction(async (tx) => {
-      await tx.cycleReviewer.deleteMany({ where: { applicationCycleId: cycleId } });
-      if (reviewerIds.length > 0) {
-        await tx.cycleReviewer.createMany({
-          data: reviewerIds.map((userId) => ({ userId, applicationCycleId: cycleId, domainId: coreDomain.id })),
-          skipDuplicates: true,
-        });
-      }
+    await withEvents(async (tx) => {
+      await removeReviewers(
+        { cycleId, where: {}, source: "defaults", actorId: actor?.userId, request: actor?.request },
+        tx,
+      );
+      await addReviewers(
+        {
+          cycleId,
+          rows: reviewerIds.map((userId) => ({ userId, domainId: coreDomain.id })),
+          source: "defaults",
+          actorId: actor?.userId,
+          request: actor?.request,
+        },
+        tx,
+      );
     });
     return { ok: true, resetCount: reviewerIds.length };
   }

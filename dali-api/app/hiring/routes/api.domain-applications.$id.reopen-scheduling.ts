@@ -2,7 +2,7 @@ import type { Route } from "./+types/api.domain-applications.$id.reopen-scheduli
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { isCore } from "~/lib/roles";
-import { logAuditEvent } from "~/lib/audit";
+import { reopenInterviewScheduling } from "~/hiring/lib/interviews.server";
 import { requireApiSignedOrForbidden } from "~/hiring/lib/confidentiality";
 import { applicantCancelledInterview } from "~/hiring/lib/domain-application-status";
 import { invitedRoundId } from "~/hiring/lib/interview-rounds.server";
@@ -64,21 +64,12 @@ export async function action({ request, params }: Route.ActionArgs) {
     .filter((i) => i.interviewRoundId === roundId && i.status === "CancelledByApplicant")
     .map((i) => i.id);
 
-  await prisma.interview.updateMany({
-    where: { id: { in: interviewIds }, status: "CancelledByApplicant" },
-    data: { status: "CancelledByAdmin" },
-  });
-
-  await logAuditEvent({
-    action: "interview.reopen-scheduling",
-    userId: auth.user.sub,
-    targetId: da.id,
-    metadata: {
-      domainApplicationId: da.id,
-      applicationCycleId: da.application.applicationCycleId,
-      interviewRoundId: roundId,
-      interviewIds,
-    },
+  await reopenInterviewScheduling({
+    domainApplicationId: da.id,
+    cycleId: da.application.applicationCycleId,
+    roundId,
+    interviewIds,
+    actorId: auth.user.sub,
     request,
   });
 
