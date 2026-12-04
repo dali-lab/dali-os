@@ -72,7 +72,7 @@ export async function startSetupRun(opts: {
     throw new SetupConflictError(`${project.name} is already linked to the Fly org ${project.flyOrgSlug}.`);
   }
   if (!opts.options.database && !app && !opts.options.repo) {
-    throw new SetupConflictError("Choose at least one part to set up.");
+    throw new SetupConflictError("Nothing is selected to set up.");
   }
   const open = await prisma.infraSetupRun.findFirst({
     where: { projectId: opts.projectId, status: { in: ["running", "failed", "cancelled"] } },
@@ -83,7 +83,7 @@ export async function startSetupRun(opts: {
     throw new SetupConflictError(
       open.status === "running"
         ? "Setup is already running for this project."
-        : "An earlier setup left things behind. Resume it, or remove what it created, before starting again.",
+        : "An earlier setup left things behind. It needs to be resumed, or what it created removed, before setup can start again.",
     );
   }
   const run = await prisma.infraSetupRun.create({
@@ -303,7 +303,7 @@ export type RemoveResult = { name: string; ok: boolean; error?: string };
 
 export async function removeCreated(runId: string, actor: Actor): Promise<RemoveResult[]> {
   const run = await requireRun(runId);
-  if (run.status === "running" || isExecuting(run)) throw new SetupConflictError("Cancel setup before removing what it created.");
+  if (run.status === "running" || isExecuting(run)) throw new SetupConflictError("Setup has to be cancelled before what it created can be removed.");
   const options = run.options as SetupOptions;
   const resources = run.resources as SetupResource[];
   const removedProjects = new Set(resources.filter((r) => r.kind === "neon-project").map((r) => r.id));

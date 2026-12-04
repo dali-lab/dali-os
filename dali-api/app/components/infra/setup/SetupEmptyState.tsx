@@ -10,7 +10,7 @@ const PARTS = [
   { icon: Database, title: "Database", text: "Production and staging branches" },
   { icon: Server, title: "App", text: "Runs on Fly and sleeps when idle" },
   { icon: Code2, title: "Code", text: "From a lab template, deploys on push to main" },
-  { icon: Lock, title: "Connected", text: "Database address on the app, team access in Fly and Neon" },
+  { icon: Lock, title: "Connected", text: "Database address on the app, team access in Neon, Fly and Vaultwarden" },
 ] as const;
 
 export function SetupEmptyState({

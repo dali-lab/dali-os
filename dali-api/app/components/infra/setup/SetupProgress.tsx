@@ -145,18 +145,22 @@ export function SetupProgress({
   const { title, subtitle } = heading(run, doneCount);
 
   async function remove() {
-    const ok = await dialog.confirm({
+    const resources = run!.resources;
+    const name = (resources.find((r) => r.kind === "fly-app") ?? resources.find((r) => r.kind === "neon-project") ?? resources[0])!.name;
+    const typed = await dialog.prompt({
       title: "Remove what setup created?",
       tone: "destructive",
       confirmLabel: "Remove",
       description: (
         <div>
           <p>These are deleted for good. Team access and the Vaultwarden group stay.</p>
-          <ResourceList resources={run!.resources} />
+          <ResourceList resources={resources} />
         </div>
       ),
+      label: `Type "${name}" to confirm`,
+      validate: (v) => (v.trim() === name ? null : "Names don't match"),
     });
-    if (ok) send({ intent: "remove" });
+    if (typed !== null) send({ intent: "remove" });
   }
 
   const canRemove = canManage && run.resources.length > 0 && run.status !== "running";

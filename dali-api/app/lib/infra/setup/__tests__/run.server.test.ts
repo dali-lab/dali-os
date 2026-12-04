@@ -135,7 +135,7 @@ describe("startSetupRun", () => {
   });
 
   it("needs at least one part", async () => {
-    await expect(start({ connect: true })).rejects.toThrow("Choose at least one part");
+    await expect(start({ connect: true })).rejects.toThrow("Nothing is selected to set up");
   });
 
   it("refuses a second run while one is running", async () => {
@@ -193,7 +193,7 @@ describe("executeRun", () => {
     await executeRun(id);
     expect(run(id).status).toBe("failed");
     expect(statuses(id)).toMatchObject({ database: "done", app: "done", repo: "failed", connect: "not_started" });
-    expect(run(id).steps.repo.error).toBe("Another Fly app already uses the name trail-map. Choose a different name and set up again.");
+    expect(run(id).steps.repo.error).toBe("Another Fly app already uses the name trail-map, so setup needs a different name.");
     expect(JSON.stringify(run(id).steps)).not.toContain("422");
     expect(steps.connect).not.toHaveBeenCalled();
   });
@@ -483,7 +483,7 @@ describe("removeCreated", () => {
 
   it("cannot remove while setup is running or executing", async () => {
     const id = await start();
-    await expect(removeCreated(id, actor)).rejects.toThrow("Cancel setup");
+    await expect(removeCreated(id, actor)).rejects.toThrow("has to be cancelled");
   });
 });
 

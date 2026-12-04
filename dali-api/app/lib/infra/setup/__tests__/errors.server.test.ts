@@ -12,19 +12,19 @@ const gh = (status: number, message: string) => Object.assign(new Error(message)
 describe("plainSetupError", () => {
   it("maps a taken Fly name to a plain sentence without the raw body", () => {
     const msg = plainSetupError(new FlyApiError(422, 'Fly API 422 on /apps: {"error":"name_taken"}'), { appName: "trail-map" });
-    expect(msg).toBe("Another Fly app already uses the name trail-map. Choose a different name and set up again.");
+    expect(msg).toBe("Another Fly app already uses the name trail-map, so setup needs a different name.");
     expect(msg).not.toContain("422");
   });
 
   it.each([401, 403])("maps Fly %s to a rejected token", (status) => {
     expect(plainSetupError(new FlyApiError(status, "raw"), { orgSlug: "trail" })).toBe(
-      "Fly didn't accept the org token for trail. Paste a new token on the infrastructure page, then retry.",
+      "Fly didn't accept the org token for trail. A new token can be pasted on the infrastructure page.",
     );
   });
 
   it("maps capacity and address failures", () => {
     expect(plainSetupError(new FlyApiError(412, "insufficient resources to create new machine"))).toContain("room for the machine");
-    expect(plainSetupError(new FlyApiError(422, "could not allocate ip_assignments shared_v4"))).toContain("allocate an address");
+    expect(plainSetupError(new FlyApiError(422, "could not allocate ip_assignments shared_v4"))).toContain("give the app an address");
   });
 
   it("maps provider outages and rate limits", () => {
@@ -35,7 +35,7 @@ describe("plainSetupError", () => {
   });
 
   it("maps Neon failures", () => {
-    expect(plainSetupError(new NeonOperationError("Neon couldn't finish create_branch: boom"))).toBe("Neon couldn't finish the change. Retry the step.");
+    expect(plainSetupError(new NeonOperationError("Neon couldn't finish create_branch: boom"))).toBe("Neon couldn't finish the change.");
     expect(plainSetupError(new NeonApiError(401, "x"))).toContain("didn't accept the DALI OS key");
     expect(plainSetupError(new NeonApiError(423, "quota exceeded"))).toContain("reached its limit");
   });

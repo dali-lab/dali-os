@@ -175,10 +175,26 @@ describe("SetupProgress", () => {
     expect(text).toContain("Remove what setup created?");
     expect(text).toContain("dali-lab/trail-conditions-map");
     expect(text).toContain("Team access and the Vaultwarden group stay.");
+    expect(text).toContain('Type "trail-conditions-map" to confirm');
+    await typeConfirm("trail-conditions");
+    await act(async () => buttonByText("Remove")!.click());
+    await settle();
+    expect(posted).toEqual([]);
+    expect(document.body.textContent).toContain("Names don't match");
+    await typeConfirm("trail-conditions-map");
     await act(async () => buttonByText("Remove")!.click());
     await settle();
     expect(posted).toEqual([{ intent: "remove", runId: "run1" }]);
   });
+
+  async function typeConfirm(value: string) {
+    const input = document.body.querySelector<HTMLInputElement>("[role='dialog'] input, dialog input, .os-modal input") ?? [...document.body.querySelectorAll<HTMLInputElement>("input")].at(-1)!;
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+    await act(async () => {
+      setter.call(input, value);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  }
 
   it("remove does nothing when the confirm is cancelled", async () => {
     await mount({ initialRun: makeRun({ status: "cancelled", resources: [{ kind: "fly-app", id: "a", name: "x", step: "app" }] }) });

@@ -95,7 +95,7 @@ function slugify(name: string): string {
 async function flyToken(orgSlug: string): Promise<string> {
   const token = await getFlyWriteTokenForOrg(orgSlug);
   if (!token) {
-    throw new SetupStepError(`DALI OS has no Fly token for ${orgSlug}. Paste an org token on the infrastructure page, then retry.`);
+    throw new SetupStepError(`DALI OS has no Fly token for ${orgSlug}. An org token can be pasted on the infrastructure page.`);
   }
   return token;
 }
@@ -131,7 +131,7 @@ async function database(ctx: StepContext): Promise<StepResult> {
   let neonId = recorded(ctx, "neon-project")?.id ?? null;
   if (!neonId) {
     const created = await neon.createProject(o.orgId, o.name);
-    if (!created.projectId) throw new SetupStepError("Neon didn't return the new database. Retry the step.");
+    if (!created.projectId) throw new SetupStepError("Neon didn't return the new database.");
     neonId = created.projectId;
     await ctx.addResource({ kind: "neon-project", id: neonId, name: o.name, step: "database" });
     await prisma.project.update({
@@ -170,7 +170,7 @@ async function app(ctx: StepContext): Promise<StepResult> {
   if (!recorded(ctx, "fly-app")) {
     const found = await fly.lookupApp(token, o.name);
     if (found.exists) {
-      throw new SetupStepError(`Another Fly app already uses the name ${o.name}. Choose a different name and set up again.`);
+      throw new SetupStepError(`Another Fly app already uses the name ${o.name}, so setup needs a different name.`);
     }
     await fly.createApp(token, o.orgSlug, o.name, `dali-os-setup-${ctx.runId}-${o.name}`);
     await ctx.addResource({ kind: "fly-app", id: o.name, name: o.name, step: "app" });
@@ -202,14 +202,14 @@ async function repo(ctx: StepContext): Promise<StepResult> {
   const org = gh.githubOrg();
   if (!recorded(ctx, "github-repo")) {
     if (await gh.repoExists(o.name)) {
-      throw new SetupStepError(`A GitHub repository named ${o.name} already exists. Choose a different name and set up again.`);
+      throw new SetupStepError(`A GitHub repository named ${o.name} already exists, so setup needs a different name.`);
     }
     await gh.createRepo(o.name, o.template || null);
     await ctx.addResource({ kind: "github-repo", id: o.name, name: `${org}/${o.name}`, step: "repo" });
     await audit(ctx, "infra.github.repo.create", o.name, { template: o.template || null });
   }
   if (!(await gh.waitForRepoContent(o.name))) {
-    throw new SetupStepError("GitHub is still copying the template. Retry the step in a minute.");
+    throw new SetupStepError("GitHub is still copying the template. The step can be retried in a minute.");
   }
   const url = `https://github.com/${org}/${o.name}`;
   const project = await loadProject(ctx.projectId);
@@ -347,20 +347,20 @@ async function firstDeploy(ctx: StepContext): Promise<StepResult> {
   const fresh = run && (!redeploy || new Date(run.createdAt) >= startedAt) ? run : null;
   if (!fresh) {
     if (waited > FIRST_DEPLOY_GIVE_UP_MS || (!redeploy && waited > FIRST_DEPLOY_WAIT_MS)) {
-      return { status: "skipped", message: "No deploy has started yet. Push to main to start one." };
+      return { status: "skipped", message: "No deploy has started yet. A push to main starts one." };
     }
     if (waited > 60_000 && !ctx.state.link) await gh.dispatchDeploy(repoName);
     return { status: "running", message: "Waiting for GitHub Actions" };
   }
   const link = { label: "View run ↗", href: fresh.htmlUrl };
   if (fresh.status !== "completed") {
-    if (waited > FIRST_DEPLOY_GIVE_UP_MS) return { status: "skipped", message: "The deploy status isn't available. Open the run in GitHub.", link };
+    if (waited > FIRST_DEPLOY_GIVE_UP_MS) return { status: "skipped", message: "The deploy status isn't available here. The run in GitHub has it.", link };
     return { status: "running", message: "Running in GitHub Actions", link };
   }
   if (fresh.conclusion === "success") {
     return { status: "done", message: `${appName}.fly.dev is live`, link: { label: "Open site ↗", href: siteUrl(appName) } };
   }
-  const failure = new SetupStepError("The first deploy didn't succeed. Open the run in GitHub to see why, then retry.");
+  const failure = new SetupStepError("The first deploy didn't succeed. The run in GitHub shows why.");
   failure.link = link;
   throw failure;
 }

@@ -145,13 +145,13 @@ export async function action({ request }: Route.ActionArgs) {
         if (options.database) {
           if (!neon.neonConfigured()) return bad("Neon isn't connected to DALI OS yet.", 400);
           const targets = await listProvisionTargets();
-          if (!targets.neonOrgs.includes(options.database.orgId)) return bad("Choose a Neon organization from the list.");
+          if (!targets.neonOrgs.includes(options.database.orgId)) return bad("That Neon organization isn't one DALI OS knows.");
         }
         if (options.repo) {
           if (!process.env.GITHUB_ORG) return bad("GitHub isn't connected to DALI OS yet.");
           if (options.repo.template) {
             const templates = await listSetupTemplates();
-            if (!templates.some((t) => t.name === options.repo!.template)) return bad("Choose a template from the list.");
+            if (!templates.some((t) => t.name === options.repo!.template)) return bad("That template isn't in the lab's template list.");
           }
         }
         if (options.app) {
@@ -171,7 +171,7 @@ export async function action({ request }: Route.ActionArgs) {
             });
             token = flyToken;
           }
-          if (!token) return bad(`DALI OS has no Fly token for ${options.app.orgSlug}. Paste an org token first.`);
+          if (!token) return bad(`DALI OS has no Fly token for ${options.app.orgSlug}. An org token is needed first.`);
           const nameError = await checkAppName(token, options.app.name);
           if (nameError) return bad(nameError, 409);
         }

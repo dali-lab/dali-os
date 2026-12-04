@@ -490,7 +490,7 @@ describe("first deploy step", () => {
   it("gives up after ten minutes with nothing running", async () => {
     vi.mocked(gh.latestDeployRun).mockResolvedValue(null);
     const c = ctx(options, { now: new Date(NOW.getTime() + 11 * 60_000) });
-    expect(await STEP_FUNCTIONS.firstDeploy(c)).toEqual({ status: "skipped", message: "No deploy has started yet. Push to main to start one." });
+    expect(await STEP_FUNCTIONS.firstDeploy(c)).toEqual({ status: "skipped", message: "No deploy has started yet. A push to main starts one." });
   });
 
   it("on retry starts a new deploy and ignores the failed run", async () => {
