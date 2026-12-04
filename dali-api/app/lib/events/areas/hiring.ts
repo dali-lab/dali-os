@@ -3,6 +3,7 @@ import type { EventDef } from "../types";
 
 const cycle = z.object({ cycleId: z.string() });
 const decisionType = z.enum(["Rejected", "InvitedToInterview", "Accepted", "Waitlisted"]);
+const rosterSource = z.enum(["manual", "mentors", "pool", "defaults", "setup", "applicants-changed"]);
 const interview = cycle.extend({ domainApplicationId: z.string() });
 const decision = cycle.extend({ domainApplicationId: z.string(), decisionType });
 
@@ -306,5 +307,68 @@ export const HIRING_EVENTS = {
     }),
     visibility: "hiring-cycle-admin",
     audit: { action: "review.delete" },
+  },
+  "hiring.cycle.created": {
+    label: "Hiring cycle created",
+    area: "hiring",
+    entity: "ApplicationCycle",
+    data: cycle.extend({ applicants: z.enum(["Students", "Interns", "LabMembers"]), termId: z.string().nullable() }),
+    visibility: "hiring-cycle-admin",
+    audit: { action: "cycle.create" },
+  },
+  "hiring.cycle.reviewer.added": {
+    label: "Reviewer added to a cycle",
+    area: "hiring",
+    entity: "CycleReviewer",
+    data: cycle.extend({ userId: z.string(), domainId: z.string(), source: rosterSource }),
+    visibility: "hiring-cycle-admin",
+    audit: { action: "reviewer.add" },
+  },
+  "hiring.cycle.reviewer.updated": {
+    label: "Cycle reviewer changed domain",
+    area: "hiring",
+    entity: "CycleReviewer",
+    data: cycle.extend({ userId: z.string(), domainId: z.string() }),
+    visibility: "hiring-cycle-admin",
+    audit: { action: "reviewer.update" },
+  },
+  "hiring.cycle.reviewer.removed": {
+    label: "Reviewer removed from a cycle",
+    area: "hiring",
+    entity: "CycleReviewer",
+    data: cycle.extend({
+      userId: z.string(),
+      domainId: z.string(),
+      deletedReviews: z.number().int(),
+      source: rosterSource,
+    }),
+    visibility: "hiring-cycle-admin",
+    audit: { action: "reviewer.remove" },
+  },
+  "hiring.cycle.interviewer.added": {
+    label: "Interviewer added to a cycle",
+    area: "hiring",
+    entity: "CycleInterviewer",
+    data: cycle.extend({
+      userId: z.string(),
+      domainId: z.string(),
+      interviewRoundId: z.string(),
+      source: rosterSource,
+    }),
+    visibility: "hiring-cycle-admin",
+    audit: { action: "interviewer.add" },
+  },
+  "hiring.cycle.interviewer.removed": {
+    label: "Interviewer removed from a cycle",
+    area: "hiring",
+    entity: "CycleInterviewer",
+    data: cycle.extend({
+      userId: z.string(),
+      domainId: z.string(),
+      interviewRoundId: z.string(),
+      source: rosterSource,
+    }),
+    visibility: "hiring-cycle-admin",
+    audit: { action: "interviewer.remove" },
   },
 } as const satisfies Record<string, EventDef>;

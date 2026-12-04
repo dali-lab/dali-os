@@ -244,7 +244,7 @@ const setApplicantsAction: LeadCycleActionHandler = async ({ request, formData, 
   if (!APPLICANT_GROUPS.includes(next)) {
     return Response.json({ error: "Unknown applicant group" }, { status: 400 });
   }
-  const error = await changeApplicants(cycleId, next, await isAdmin(actorId));
+  const error = await changeApplicants(cycleId, next, await isAdmin(actorId), { userId: actorId, request });
   if (error === "not-draft") {
     return Response.json({ error: "Applicants lock once the cycle opens." }, { status: 409 });
   }
