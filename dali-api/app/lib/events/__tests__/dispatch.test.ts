@@ -22,7 +22,9 @@ import {
   DISPATCH_BATCH,
   EVENTS_DISPATCH_SETTINGS,
   prepareBatch,
+  PRUNE_BATCH,
   pruneEvents,
+  resetPruneClock,
   registerFanOut,
   runEventsDispatch,
 } from "../dispatch.server";
@@ -33,10 +35,13 @@ const NOW = new Date("2026-12-04T00:00:00Z");
 beforeEach(() => {
   vi.clearAllMocks();
   registerFanOut(null);
+  resetPruneClock();
   h.transaction.mockImplementation((fn: (tx: unknown) => unknown) => fn(h.tx));
   h.tx.$executeRaw.mockResolvedValue(1);
   h.tx.event.findMany.mockResolvedValue([]);
-  h.tx.event.deleteMany.mockResolvedValue({ count: 0 });
+  h.tx.event.deleteMany.mockImplementation(async ({ where }: { where: { id: { in: string[] } } }) => ({
+    count: where.id.in.length,
+  }));
   h.findMany.mockResolvedValue([]);
 });
 
@@ -116,24 +121,50 @@ describe("commitBatch", () => {
 });
 
 describe("pruneEvents", () => {
-  it("deletes dispatched events older than the retention window", async () => {
-    h.tx.event.deleteMany.mockResolvedValue({ count: 4 });
-    expect(await pruneEvents(NOW, 30)).toBe(4);
-    expect(h.tx.event.deleteMany).toHaveBeenCalledWith({
+  const old = (id: string, at = "2026-10-01T00:00:00Z") => ({ id, occurredAt: new Date(at) });
+
+  it("deletes dispatched events older than the retention window by id", async () => {
+    h.tx.event.findMany.mockResolvedValue([old("a"), old("b")]);
+    expect(await pruneEvents(NOW, 30)).toBe(2);
+    expect(h.tx.event.findMany.mock.calls[0]![0]).toMatchObject({
       where: { dispatchedAt: { not: null }, occurredAt: { lt: new Date("2026-11-04T00:00:00Z") } },
+      orderBy: { occurredAt: "asc" },
+      take: PRUNE_BATCH,
     });
+    expect(h.tx.event.deleteMany).toHaveBeenCalledWith({ where: { id: { in: ["a", "b"] } } });
   });
 
-  it("lets the fan-out clear dependent rows first", async () => {
-    const order: string[] = [];
-    registerFanOut({
-      prepare: vi.fn(),
-      commit: vi.fn(),
-      beforePrune: async () => void order.push("deliveries"),
-    });
-    h.tx.event.deleteMany.mockImplementation(async () => (order.push("events"), { count: 0 }));
+  it("does nothing when nothing is old enough", async () => {
+    expect(await pruneEvents(NOW, 30)).toBe(0);
+    expect(h.tx.event.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it("works in bounded batches and stops at the first short one", async () => {
+    const full = Array.from({ length: PRUNE_BATCH }, (_, i) => old(`e${i}`));
+    h.tx.event.findMany.mockResolvedValueOnce(full).mockResolvedValueOnce([old("z")]);
+    expect(await pruneEvents(NOW, 30)).toBe(PRUNE_BATCH + 1);
+    expect(h.tx.event.deleteMany).toHaveBeenCalledTimes(2);
+    expect(h.tx.event.deleteMany.mock.calls[0]![0].where.id.in).toHaveLength(PRUNE_BATCH);
+    expect(h.transaction).toHaveBeenCalledTimes(2);
+  });
+
+  it("caps the passes of one run", async () => {
+    h.tx.event.findMany.mockImplementation(async () => Array.from({ length: PRUNE_BATCH }, (_, i) => old(`e${i}`)));
     await pruneEvents(NOW, 30);
-    expect(order).toEqual(["deliveries", "events"]);
+    expect(h.transaction.mock.calls.length).toBeLessThanOrEqual(20);
+  });
+
+  it("lets the fan-out clear dependent rows first, bounded to the batch when it is full", async () => {
+    const order: string[] = [];
+    const beforePrune = vi.fn(async () => void order.push("deliveries"));
+    registerFanOut({ prepare: vi.fn(), commit: vi.fn(), beforePrune });
+    const full = Array.from({ length: PRUNE_BATCH }, (_, i) => old(`e${i}`, "2026-10-02T00:00:00.000Z"));
+    h.tx.event.findMany.mockResolvedValueOnce(full).mockResolvedValueOnce([old("z")]);
+    h.tx.event.deleteMany.mockImplementation(async ({ where }) => (order.push("events"), { count: where.id.in.length }));
+    await pruneEvents(NOW, 30);
+    expect(order.slice(0, 2)).toEqual(["deliveries", "events"]);
+    expect(beforePrune.mock.calls[0]![1]).toEqual(new Date("2026-10-02T00:00:00.001Z"));
+    expect(beforePrune.mock.calls[1]![1]).toEqual(new Date("2026-11-04T00:00:00Z"));
   });
 });
 
@@ -142,20 +173,50 @@ describe("runEventsDispatch", () => {
     expect(EVENTS_DISPATCH_SETTINGS[0]).toMatchObject({ key: "retentionDays", default: 30 });
   });
 
+  const ctx = (over: Record<string, unknown> = {}) => ({
+    now: NOW,
+    lastSuccessAt: null,
+    settings: { retentionDays: 7 },
+    ...over,
+  });
+
   it("dispatches, prunes with the setting, and reports counts", async () => {
     h.findMany.mockResolvedValue([ev("a")]);
     h.tx.event.findMany.mockResolvedValue([ev("a")]);
     h.tx.$queryRaw.mockResolvedValue([{ n: 1n }]);
-    h.tx.event.deleteMany.mockResolvedValue({ count: 2 });
-    const out = await runEventsDispatch({ now: NOW, lastSuccessAt: null, settings: { retentionDays: 7 } });
-    expect(out).toEqual({ items: 1, note: "pruned 2" });
-    expect(h.tx.event.deleteMany.mock.calls[0]![0].where.occurredAt.lt).toEqual(new Date("2026-11-27T00:00:00Z"));
+    const out = await runEventsDispatch(ctx());
+    expect(out.items).toBe(1);
+    expect(out.note).toBe("pruned 1");
+    expect(h.tx.event.findMany.mock.calls.at(-1)![0].where.occurredAt.lt).toEqual(new Date("2026-11-27T00:00:00Z"));
     expect(h.kick).not.toHaveBeenCalled();
+  });
+
+  it("does not prune on a kick run", async () => {
+    await runEventsDispatch(ctx({ kick: true }));
+    expect(h.tx.event.deleteMany).not.toHaveBeenCalled();
+    expect(h.tx.event.findMany).not.toHaveBeenCalled();
+  });
+
+  it("prunes at most once an hour", async () => {
+    h.tx.event.findMany.mockResolvedValue([]);
+    await runEventsDispatch(ctx());
+    const findsAfterFirst = h.transaction.mock.calls.length;
+    await runEventsDispatch(ctx({ now: new Date(NOW.getTime() + 30 * 60_000) }));
+    expect(h.transaction.mock.calls.length).toBe(findsAfterFirst);
+    await runEventsDispatch(ctx({ now: new Date(NOW.getTime() + 61 * 60_000) }));
+    expect(h.transaction.mock.calls.length).toBe(findsAfterFirst + 1);
+  });
+
+  it("retries the prune on the next run when it failed", async () => {
+    h.transaction.mockRejectedValueOnce(new Error("db"));
+    await expect(runEventsDispatch(ctx())).rejects.toThrow("db");
+    await runEventsDispatch(ctx());
+    expect(h.tx.event.findMany).toHaveBeenCalled();
   });
 
   it("asks for another run when the batch was full", async () => {
     h.findMany.mockResolvedValue(Array.from({ length: DISPATCH_BATCH }, (_, i) => ev(`e${i}`)));
-    await runEventsDispatch({ now: NOW, lastSuccessAt: null, settings: { retentionDays: 30 } });
+    await runEventsDispatch(ctx({ settings: { retentionDays: 30 } }));
     expect(h.kick).toHaveBeenCalledOnce();
   });
 });

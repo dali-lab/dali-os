@@ -239,6 +239,15 @@ describe("runJob kick mode", () => {
     expect(handler).toHaveBeenCalledTimes(1);
   });
 
+  it("tells the handler it was a kick, and not on tick or force runs", async () => {
+    await runJob("test-job", { kick: true });
+    await runJob("test-job", { force: true });
+    await tick(NOW);
+    expect(handler.mock.calls[0]![0]).toMatchObject({ kick: true });
+    expect(handler.mock.calls[1]![0].kick).toBeUndefined();
+    expect(handler.mock.calls[2]![0].kick).toBeUndefined();
+  });
+
   it("does not run a disabled job", async () => {
     mockPrisma.scheduledJob.updateMany.mockResolvedValue({ count: 0 });
     expect(await runJob("test-job", { kick: true })).toMatchObject({ ran: false });

@@ -134,7 +134,7 @@ export async function tick(now: Date = new Date()): Promise<string[]> {
     });
     if (claimed.count === 0) continue; // another machine won the race
 
-    await executeTracked(def, row, now);
+    await executeTracked(def, row, now, false);
     ran.push(row.name);
   }
   return ran;
@@ -176,7 +176,7 @@ export async function runJob(
     return { ran: false, error: "Job is currently running or not due" };
   }
 
-  const error = await executeTracked(def, row, now);
+  const error = await executeTracked(def, row, now, Boolean(opts.kick));
   return error ? { ran: true, error } : { ran: true };
 }
 
@@ -184,10 +184,11 @@ async function executeTracked(
   def: JobDefinition,
   row: ClaimedRow,
   now: Date,
+  kick: boolean,
 ): Promise<string | null> {
   runningLocally.add(def.name);
   try {
-    return await executeClaimed(def, row, now);
+    return await executeClaimed(def, row, now, kick);
   } finally {
     runningLocally.delete(def.name);
     if (dirty.delete(def.name)) {
@@ -212,6 +213,7 @@ async function executeClaimed(
   def: JobDefinition,
   row: ClaimedRow,
   now: Date,
+  kick: boolean,
 ): Promise<string | null> {
   const started = Date.now();
   const nextRunAt = new Date(now.getTime() + row.intervalMinutes * 60_000);
@@ -220,6 +222,7 @@ async function executeClaimed(
       now,
       lastSuccessAt: row.lastSuccessAt,
       settings: resolveJobSettings(def, row.settings),
+      ...(kick ? { kick: true } : {}),
     });
     const lastDurationMs = Date.now() - started;
     console.log(

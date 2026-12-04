@@ -34,6 +34,7 @@ export type JobContext = {
   // Declared settings resolved against the row's stored values — every
   // declared key is present (stored value when valid, else the default).
   settings: Record<string, number>;
+  kick?: boolean;
 };
 
 export type JobDefinition = {
