@@ -12,6 +12,8 @@ import type { EmailPageData } from "~/email/lib/email.server";
 import { wordDiff } from "~/email/lib/word-diff";
 import { cn } from "~/lib/cn";
 import { formatBytes, uploadFileToS3 } from "~/lib/upload-client";
+import { TextInput } from "~/components/ui/TextInput";
+import { TextArea } from "~/components/ui/TextArea";
 
 type Draft = EmailPageData["drafts"][number];
 type Attachment = Draft["attachments"][number];
@@ -29,9 +31,6 @@ const SUGGEST_MIN_CHARS = 40;
 const SUGGEST_MIN_GAP_MS = 15_000;
 
 const sameText = (a: string, b: string) => a.replace(/\s+/g, " ").trim() === b.replace(/\s+/g, " ").trim();
-
-const fieldClass =
-  "w-full rounded-[10px] border border-os-container bg-os-well px-3 py-2 text-sm text-foreground placeholder:text-os-muted outline-none hover:border-os-container-hi focus:border-os-accent";
 
 export function Composer({
   accounts,
@@ -298,7 +297,7 @@ export function Composer({
           onChange={setTo}
           known={directory.people}
           domains={directory.domains}
-          className={cn(fieldClass, !showBcc && "pr-14")}
+          className={!showBcc ? "pr-14" : undefined}
         />
         {!showBcc && (
           <button
@@ -317,7 +316,6 @@ export function Composer({
         onChange={setCc}
         known={directory.people}
         domains={directory.domains}
-        className={fieldClass}
       />
       {showBcc && (
         <AddressInput
@@ -327,19 +325,17 @@ export function Composer({
           onChange={setBcc}
           known={directory.people}
           domains={directory.domains}
-          className={fieldClass}
         />
       )}
       {!threadId && (
-        <input
+        <TextInput
           aria-label="Subject"
           placeholder="Subject"
           value={subject}
           onChange={(e) => setSubject(e.target.value)}
-          className={fieldClass}
         />
       )}
-      <textarea
+      <TextArea
         aria-label="Message"
         placeholder={threadId ? "Write a reply" : "Write a message"}
         value={body}
@@ -348,7 +344,7 @@ export function Composer({
           setUndoBody(null);
         }}
         rows={8}
-        className={`${fieldClass} resize-y leading-relaxed`}
+        className="leading-relaxed"
         disabled={aiBusy}
       />
       {liveSuggestion && (

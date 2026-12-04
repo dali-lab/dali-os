@@ -24,6 +24,8 @@ import { changedSeriesNotebook, SERIES_CHANGE_CONFIRM } from "~/calendar/lib/ser
 import { useSeriesNotebook } from "~/calendar/lib/useSeriesNotebook";
 import { newPendingId, usePendingSubmissions } from "~/calendar/lib/pending-submissions";
 import type { MentorPairOption, WhDay } from "~/calendar/lib/types";
+import { TextInput } from "~/components/ui/TextInput";
+import { TextArea } from "~/components/ui/TextArea";
 
 // Shape of GET /api/scheduled-meetings/:id/edit-context.
 export type EditContext = {
@@ -439,13 +441,11 @@ export function EditMeetingModal({
           </div>
         )}
         <div className="flex min-w-0 flex-1 flex-col gap-5">
-          <input
+          <TextInput
             id="edit-mtg-title"
-            type="text"
             aria-label="Title"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            className={fieldClass}
             placeholder="Add title"
           />
 
@@ -524,7 +524,6 @@ export function EditMeetingModal({
               startIso={roomWindow?.startIso}
               endIso={roomWindow?.endIso}
               excludeMeetingId={meetingId}
-              className={fieldClass}
             />
           </div>
 
@@ -535,12 +534,11 @@ export function EditMeetingModal({
                 <AlignLeft className="h-3 w-3" /> Description
               </span>
             </label>
-            <textarea
+            <TextArea
               id="edit-mtg-description"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               rows={3}
-              className={`${fieldClass} resize-y`}
               placeholder="Add description"
             />
           </div>

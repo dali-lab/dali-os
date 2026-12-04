@@ -19,6 +19,7 @@ import type { LoaderData, MemberClassDTO, CourseHitDTO } from "~/calendar/lib/ty
 
 // ── Helpers ───────────────────────────────────────────────────────────────
 import { minToHHMM, CUSTOM_WEEKDAYS, currentDestinationValue } from "~/calendar/lib/composer-fields";
+import { TextInput } from "~/components/ui/TextInput";
 
 export function ManagedClassRow({
   c,
@@ -479,12 +480,11 @@ export function ClassesManagerBody({ data }: { data: LoaderData }) {
 
               <label className="flex flex-col gap-1 text-sm">
                 <span className="text-muted-foreground">Class</span>
-                <input
+                <TextInput
                   name="title"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder="e.g. CS 52 — Full-Stack Web Dev"
-                  className="rounded-md border border-border bg-background px-2.5 py-1.5 text-foreground"
                 />
               </label>
 
@@ -550,12 +550,11 @@ export function ClassesManagerBody({ data }: { data: LoaderData }) {
 
               <label className="flex flex-col gap-1 text-sm">
                 <span className="text-muted-foreground">Location (optional)</span>
-                <input
+                <TextInput
                   name="location"
                   value={location}
                   onChange={(e) => setLocation(e.target.value)}
                   placeholder="e.g. ECSC 008"
-                  className="rounded-md border border-border bg-background px-2.5 py-1.5 text-foreground"
                 />
               </label>
 

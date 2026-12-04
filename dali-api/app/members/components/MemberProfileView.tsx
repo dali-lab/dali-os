@@ -90,6 +90,8 @@ import { formatLastActive } from "~/lib/presence";
 import { isNewMember, isBirthdayToday } from "~/members/lib/warmth";
 import { NewBadge, BirthdayBadge } from "~/members/components/WarmthBadges";
 import { attendanceCopy } from "~/education/lib/session-time";
+import { TextInput } from "~/components/ui/TextInput";
+import { TextArea } from "~/components/ui/TextArea";
 
 // A member reads as a project does: the same hero (the photo as this page's
 // icon, the name at 32px, its labelled clusters to the right), the same tab
@@ -621,11 +623,9 @@ function AboutCard({
           {editing ? (
             <>
               <DetailEditRow icon={<UserIcon className={ic} />} label="Pronouns">
-                <input
+                <TextInput
                   name="pronouns"
-                  type="text"
                   defaultValue={member.pronouns ?? ""}
-                  className="w-full"
                 />
               </DetailEditRow>
               <DetailEditRow
@@ -633,56 +633,45 @@ function AboutCard({
                 label="Handle"
                 infoTip={<InfoTip content="How people @mention you" />}
               >
-                <input
+                <TextInput
                   name="handle"
-                  type="text"
                   defaultValue={member.handle ?? ""}
-                  className="w-full"
                 />
               </DetailEditRow>
               <DetailEditRow icon={<Fingerprint className={ic} />} label="NetID">
-                <input
+                <TextInput
                   name="netId"
-                  type="text"
                   defaultValue={member.netId ?? ""}
-                  className="w-full"
                 />
               </DetailEditRow>
               <DetailEditRow icon={<GraduationCap className={ic} />} label="Majors">
-                <input
+                <TextInput
                   name="majors"
-                  type="text"
                   placeholder="Separate with commas"
                   defaultValue={member.majors.join(", ")}
-                  className="w-full"
                 />
               </DetailEditRow>
               <DetailEditRow icon={<GraduationCap className={ic} />} label="Minors">
-                <input
+                <TextInput
                   name="minors"
-                  type="text"
                   placeholder="Separate with commas"
                   defaultValue={member.minors.join(", ")}
-                  className="w-full"
                 />
               </DetailEditRow>
               <DetailEditRow
                 icon={<GraduationCap className={ic} />}
                 label="Class year"
               >
-                <input
+                <TextInput
                   name="classYear"
                   type="number"
                   defaultValue={member.classYear?.toString() ?? ""}
-                  className="w-full"
                 />
               </DetailEditRow>
               <DetailEditRow icon={<MapPin className={ic} />} label="Hometown">
-                <input
+                <TextInput
                   name="hometown"
-                  type="text"
                   defaultValue={member.hometown ?? ""}
-                  className="w-full"
                 />
               </DetailEditRow>
               <DetailEditRow icon={<MapPinned className={ic} />} label="Based in">
@@ -701,11 +690,10 @@ function AboutCard({
                 icon={<Utensils className={ic} />}
                 label="Dietary restrictions"
               >
-                <textarea
+                <TextArea
                   name="dietaryRestrictions"
                   rows={2}
                   defaultValue={member.dietaryRestrictions ?? ""}
-                  className="w-full resize-y"
                 />
               </DetailEditRow>
             </>
@@ -809,22 +797,20 @@ function AlumniDetailsCard({
             <>
               <label className="flex flex-col gap-1 text-xs text-os-grey">
                 Ask me about
-                <input
-                  type="text"
+                <TextInput
                   value={topicsText}
                   onChange={(e) => setTopicsText(e.target.value)}
                   placeholder="Grad school, moving to New York"
-                  className="w-full"
                 />
                 <span className="text-os-muted">Separate topics with commas.</span>
               </label>
               <label className="flex flex-col gap-1 text-xs text-os-grey">
                 A fun fact
-                <input name="funFact" type="text" defaultValue={member.funFact ?? ""} className="w-full" />
+                <TextInput name="funFact" defaultValue={member.funFact ?? ""} />
               </label>
               <label className="flex flex-col gap-1 text-xs text-os-grey">
                 Outside of work
-                <input name="outsideOfWork" type="text" defaultValue={member.outsideOfWork ?? ""} className="w-full" />
+                <TextInput name="outsideOfWork" defaultValue={member.outsideOfWork ?? ""} />
               </label>
               <div className="flex flex-col gap-2">
                 <span className="text-xs text-os-grey">Open to</span>
@@ -929,23 +915,20 @@ function ContactCard({
                 />
               </DetailEditRow>
               <DetailEditRow icon={<Phone className={ic} />} label="Phone">
-                <input
+                <TextInput
                   name="phoneNumber"
-                  type="text"
                   inputMode="tel"
                   defaultValue={member.phoneNumber ?? ""}
-                  className="w-full"
                 />
               </DetailEditRow>
               <DetailEditRow
                 icon={<Globe className={ic} />}
                 label="Personal site"
               >
-                <input
+                <TextInput
                   name="personalSite"
                   type="url"
                   defaultValue={member.personalSite ?? ""}
-                  className="w-full"
                 />
               </DetailEditRow>
               <DetailEditRow icon={<Clock className={ic} />} label="Time zone">
@@ -958,22 +941,19 @@ function ContactCard({
                 icon={<Github className={ic} />}
                 label="GitHub username"
               >
-                <input
+                <TextInput
                   name="githubUsername"
-                  type="text"
                   defaultValue={member.githubUsername ?? ""}
-                  className="w-full"
                 />
               </DetailEditRow>
               <DetailEditRow
                 icon={<Linkedin className={ic} />}
                 label="LinkedIn URL"
               >
-                <input
+                <TextInput
                   name="linkedinUrl"
                   type="url"
                   defaultValue={member.linkedinUrl ?? ""}
-                  className="w-full"
                 />
               </DetailEditRow>
             </>
@@ -2140,12 +2120,11 @@ function EmailListEdit({
       {entries.map((email, i) => (
         <div key={i} className="flex items-center gap-1.5">
           {primaryRadio(`entry:${i}`, email)}
-          <input
+          <TextInput
             name="personalEmail"
             type="email"
             value={email}
             onChange={(e) => update(i, e.target.value)}
-            className="w-full"
           />
           <button
             type="button"

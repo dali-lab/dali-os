@@ -46,6 +46,7 @@ import { NotebookPicker } from "~/components/notebooks/NotebookPicker";
 import { useSeriesNotebook } from "~/calendar/lib/useSeriesNotebook";
 import { pendingForm, pendingJson, useFetcherErrorToast } from "~/calendar/lib/fetcher-pending";
 import type { Route } from "./+types/calendar.meeting.$id";
+import { TextInput } from "~/components/ui/TextInput";
 
 export const meta: Route.MetaFunction = () => [{ title: "Meeting · DALI OS" }];
 
@@ -619,14 +620,12 @@ function MeetingProjectModal({
             <Radio name="mp-subtype" checked={subtype === "Other"} onChange={() => setSubtype("Other")} label="Other" />
           </div>
           {subtype === "Other" && (
-            <input
-              type="text"
+            <TextInput
               aria-label="Meeting type name"
               value={label}
               onChange={(e) => setLabel(e.target.value)}
               placeholder="e.g. Design review"
               maxLength={80}
-              className="w-full"
             />
           )}
         </div>
