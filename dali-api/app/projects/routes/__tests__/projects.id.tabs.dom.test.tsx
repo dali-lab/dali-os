@@ -32,6 +32,9 @@ vi.mock("~/projects/components/detail/ProjectSettings", () => ({
 vi.mock("~/projects/components/detail/OverviewTab", () => ({
   OverviewTab: () => <div data-testid="details" />,
 }));
+vi.mock("~/projects/components/detail/ProjectOverview", () => ({
+  ProjectOverview: () => <div data-testid="overview" />,
+}));
 vi.mock("~/projects/components/detail/ProjectDriveTab", async () => {
   const { PageRowControls } = await import("~/components/os-page");
   const { Upload } = await import("lucide-react");
@@ -101,6 +104,21 @@ describe("project page tabs", () => {
     expect(container.querySelector('[data-testid="header"]')).toBe(header);
     click(tabs(container).find((t) => t.textContent === "Project details")!);
     expect(container.querySelector('[data-testid="header"]')).toBe(header);
+  });
+
+  it("keeps Project details with the old layout while the project-overview flag is off", () => {
+    const { container } = mount("?tab=details");
+    expect(container.querySelector('[data-testid="details"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="overview"]')).toBeNull();
+    expect(tabs(container).map((t) => t.textContent)).toContain("Project details");
+  });
+
+  it("shows the new Overview layout and tab name when the project-overview flag is on", () => {
+    const { container } = mount("?tab=details", {}, { "project-overview": true });
+    expect(container.querySelector('[data-testid="overview"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="details"]')).toBeNull();
+    expect(selected(container)).toEqual(["Overview"]);
+    expect(tabs(container).map((t) => t.textContent)).not.toContain("Project details");
   });
 
   it("opens on Progress with no param", () => {
