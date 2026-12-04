@@ -104,13 +104,13 @@ export function DocsArticle({
               ),
             table: (props) => (
               <div className="my-4 overflow-x-auto rounded-xl border border-os-container">
-                <table className="w-full border-collapse text-left text-sm" {...props} />
+                <table className="w-full border-collapse text-left text-sm [word-break:normal]" {...props} />
               </div>
             ),
             thead: (props) => <thead className="bg-os-card" {...props} />,
             th: (props) => (
               <th
-                className="px-3.5 py-2 text-[11px] font-bold uppercase tracking-[0.08em] text-os-muted"
+                className="whitespace-nowrap px-3.5 py-2 text-[11px] font-bold uppercase tracking-[0.08em] text-os-muted"
                 {...props}
               />
             ),
