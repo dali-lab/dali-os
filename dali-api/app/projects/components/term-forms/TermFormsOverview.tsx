@@ -1,0 +1,114 @@
+import { Link } from "react-router";
+import { Check } from "lucide-react";
+import { Pill } from "~/components/ui/Pill";
+import { ProgressBar } from "~/components/ui/ProgressBar";
+import { buttonClasses } from "~/components/ui/Button";
+import { cn } from "~/lib/cn";
+import { NeedsCoreList, SectionLabel } from "./NeedsCoreList";
+import type { TermFormRow } from "~/projects/lib/term-forms.server";
+import type { TermFormsNeedsCoreItem } from "~/projects/lib/term-forms-needs-core.server";
+import {
+  formsSummary,
+  seasonName,
+  rowActions,
+  rowChip,
+  rowDetail,
+  rowProgress,
+  termFormHref,
+  TERM_SLOT_CONFIG,
+  type RowAction,
+} from "~/projects/lib/term-forms-copy";
+
+export type TermFormsOverviewProps = {
+  rows: TermFormRow[];
+  needsCore: { count: number; items: TermFormsNeedsCoreItem[] };
+  reuse: Record<string, string | null>;
+};
+
+const ACTION_FOR_KIND: Record<TermFormsNeedsCoreItem["kind"], string> = {
+  "level-up-undecided": "Review",
+  "closing-soon": "See who",
+  "closed-missing": "See who",
+};
+
+function ActionCell({ action, row }: { action: RowAction; row: TermFormRow }) {
+  if (!action || !row.term) return null;
+  if (action.kind === "link") {
+    return (
+      <Link to={termFormHref(row.slot, row.term.id)} className="text-sm font-semibold text-os-accent hover:underline">
+        {action.label}
+      </Link>
+    );
+  }
+  return (
+    <Link
+      to={termFormHref(row.slot, row.term.id, { action: action.kind })}
+      className={buttonClasses(action.primary ? "primary" : "secondary", "sm")}
+    >
+      {action.label}
+    </Link>
+  );
+}
+
+export function TermFormsOverview({ rows, needsCore, reuse }: TermFormsOverviewProps) {
+  const actions = rowActions(rows);
+  const items = needsCore.items.map((i) => ({
+    key: `${i.kind}:${i.slot}:${i.term.id}`,
+    text: i.text,
+    href: i.kind === "level-up-undecided" ? i.href : `${i.href}&view=missing`,
+    action: ACTION_FOR_KIND[i.kind],
+    icon: i.kind === "level-up-undecided" ? ("level-up" as const) : ("other" as const),
+  }));
+  const status = rows.find((r) => r.state === "open")
+    ? "Forms are collecting."
+    : "Every response is in.";
+
+  return (
+    <div className="mx-auto flex w-full max-w-[880px] flex-col gap-8">
+      <h1 className="sr-only">Term forms</h1>
+      <NeedsCoreList count={needsCore.count} items={items} emptyNote={status} />
+      <section className="flex flex-col gap-3" aria-label="Forms">
+        <SectionLabel note={formsSummary(rows)}>Forms</SectionLabel>
+        <ol className="overflow-hidden rounded-os-card border border-os-container bg-os-bg">
+          {rows.map((row, i) => {
+            const progress = rowProgress(row);
+            const chip = rowChip(row);
+            const reusesFrom = reuse[row.slot] ? seasonName(reuse[row.slot]!) : null;
+            return (
+              <li
+                key={row.slot}
+                className={cn(
+                  "grid grid-cols-[28px_minmax(0,1fr)_200px_96px_120px] items-center gap-4 border-b border-os-container px-4 py-3 last:border-0",
+                  row.state === "not-open" && !row.term ? "text-os-muted" : "",
+                )}
+              >
+                <span
+                  className={cn(
+                    "flex h-7 w-7 items-center justify-center rounded-full border text-xs font-semibold",
+                    row.state === "closed" ? "border-os-green bg-os-green/15 text-os-green" : "border-os-accent text-os-accent",
+                  )}
+                >
+                  {row.state === "closed" ? <Check className="h-3.5 w-3.5" aria-hidden /> : i + 1}
+                </span>
+                <Link to={termFormHref(row.slot, row.term?.id)} className="min-w-0">
+                  <div className="truncate text-sm font-semibold text-foreground">{TERM_SLOT_CONFIG[row.slot].label}</div>
+                  <div className="truncate text-xs text-os-grey">{rowDetail(row, { reusesFrom })}</div>
+                </Link>
+                <div className="min-w-0 text-xs text-os-grey">
+                  <div className="truncate">{progress.text}</div>
+                  {progress.pct !== null && (
+                    <ProgressBar pct={progress.pct} tone={row.state === "closed" ? "success" : "accent"} className="mt-1" />
+                  )}
+                </div>
+                <div>{row.term && <Pill tone={chip.tone} size="sm">{chip.label}</Pill>}</div>
+                <div className="flex justify-end">
+                  <ActionCell action={actions[i]} row={row} />
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      </section>
+    </div>
+  );
+}
