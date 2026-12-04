@@ -271,6 +271,7 @@ export const AUDIT_ACTIONS = [
   "note.lab-listing.propose",
   "note.lab-listing.review",
   "note.delete",
+  "note.version.restore",
   "lab-document.access",
   "page.share",
   "page.restore",
