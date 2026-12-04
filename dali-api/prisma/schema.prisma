@@ -8901,7 +8901,7 @@ model Event {
   actorId      String?
   actorKind    EventActorKind
   data         Json           @default("{}")
-  occurredAt   DateTime       @default(dbgenerated("now()"))
+  occurredAt   DateTime       @default(dbgenerated("clock_timestamp()"))
   position     BigInt?        @unique
   dispatchedAt DateTime?
 

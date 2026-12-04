@@ -3,5 +3,5 @@ CREATE INDEX "Event_occurredAt_dispatched_idx" ON "Event" ("occurredAt") WHERE "
 
 ALTER SEQUENCE "event_position_seq" OWNED BY "Event"."position";
 
--- occurredAt comes from the database clock, not each app machine's.
-ALTER TABLE "Event" ALTER COLUMN "occurredAt" SET DEFAULT now();
+-- occurredAt comes from the database clock, not each app machine's (Prisma reads a plain now() default as its own @default(now()) and fills it client-side).
+ALTER TABLE "Event" ALTER COLUMN "occurredAt" SET DEFAULT clock_timestamp();
