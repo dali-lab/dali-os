@@ -185,6 +185,6 @@ describe("recordSignature events (real database)", () => {
     });
     const audit = await prisma.auditLog.findMany({ where: { action: "signing.sign" } });
     expect(audit).toHaveLength(1);
-    expect(audit[0]).toMatchObject({ userId: s.ada.id, targetId: signature!.id });
+    expect(audit[0]).toMatchObject({ userId: s.ada.id, targetId: s.binding.id });
   });
 });

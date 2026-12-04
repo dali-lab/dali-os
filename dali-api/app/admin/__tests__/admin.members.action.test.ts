@@ -370,6 +370,7 @@ describe("admin.members action — events", () => {
         entityId: "dla-1",
         actor: memberActor(CORE_ID),
         data: { userId: USER_ID, domainId: "d1", termId: TERM_ID },
+        auditTargetId: USER_ID,
       }),
     );
     vi.mocked(emit).mockClear();
@@ -393,6 +394,7 @@ describe("admin.members action — events", () => {
         entityId: "dla-1",
         actor: memberActor(CORE_ID),
         data: { userId: USER_ID, domainId: "d1", termId: TERM_ID },
+        auditTargetId: USER_ID,
       }),
     );
   });

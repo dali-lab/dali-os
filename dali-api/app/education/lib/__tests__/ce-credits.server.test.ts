@@ -155,6 +155,7 @@ describe("manual grants", () => {
       entityId: "c9",
       actor: { kind: "member", userId: "core-1" },
       data: { userId: "user-1", termId: "term-1" },
+      auditTargetId: "user-1",
       request,
       auditMetadata: { reason: "Async check-in" },
     });
@@ -200,6 +201,7 @@ describe("manual grants", () => {
       entityId: "credit-1",
       actor: { kind: "member", userId: "core-1" },
       data: { userId: "user-1" },
+      auditTargetId: "user-1",
       request: undefined,
     });
   });

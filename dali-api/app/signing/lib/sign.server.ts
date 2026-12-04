@@ -135,6 +135,7 @@ export async function recordSignature(
       entityId: signature.id,
       actor: memberActor(args.signerUserId),
       data: { bindingId: args.bindingId, versionId: binding.versionId, roleKey },
+      auditTargetId: args.bindingId,
       request: args.request,
     });
   });

@@ -21,6 +21,7 @@ export async function addDomainLead(
         entityId: assignment.id,
         actor: memberActor(args.actorId),
         data: { userId: args.userId, domainId: args.domainId, termId: args.termId },
+        auditTargetId: args.userId,
         request: args.request,
       });
     }
@@ -36,6 +37,7 @@ export async function removeDomainLead(args: Ctx & { assignmentId: string }, tx?
       entityId: args.assignmentId,
       actor: memberActor(args.actorId),
       data: { userId: removed.userId, domainId: removed.domainId, termId: removed.termId },
+      auditTargetId: removed.userId,
       request: args.request,
     });
     return removed;
