@@ -81,6 +81,6 @@ export async function updateSprintSettings(
       request: ctx.request,
     });
   });
-  const { resnapped } = await resnapProjectTasks(projectId);
+  const { resnapped } = await resnapProjectTasks(projectId, undefined, memberActor(ctx.actorId));
   return { anchor: anchor as SettableAnchor, weekday, meetingId, resnapped };
 }

@@ -43,7 +43,7 @@ describe("updateSprintSettings", () => {
       where: { id: "p1" },
       data: { sprintAnchor: "Monday", sprintWeekday: null, sprintMeetingId: null },
     });
-    expect(resnapProjectTasks).toHaveBeenCalledWith("p1");
+    expect(resnapProjectTasks).toHaveBeenCalledWith("p1", undefined, { kind: "member", userId: ctx.actorId });
     expect(out).toEqual({ anchor: "Monday", weekday: null, meetingId: null, resnapped: 4 });
   });
 
@@ -69,7 +69,7 @@ describe("updateSprintSettings", () => {
       where: { id: "p1" },
       data: { sprintAnchor: "None", sprintWeekday: null, sprintMeetingId: null },
     });
-    expect(resnapProjectTasks).toHaveBeenCalledWith("p1");
+    expect(resnapProjectTasks).toHaveBeenCalledWith("p1", undefined, { kind: "member", userId: ctx.actorId });
     expect(out).toMatchObject({ anchor: "None", weekday: null, meetingId: null });
   });
 

@@ -114,6 +114,14 @@ export const PROJECTS_EVENTS = {
     visibility: "project-edit",
     audit: false,
   },
+  "project.domain_scope.set": {
+    label: "Project domain scope set",
+    area: "projects",
+    entity: "Project",
+    data: z.object({ domainId: z.string(), termId: z.string(), cleared: z.boolean() }),
+    visibility: "project-board",
+    audit: false,
+  },
   "project.chart_string.set": {
     label: "Project chart string set",
     area: "projects",
@@ -358,5 +366,18 @@ export const PROJECTS_EVENTS = {
     data: z.object({ cycleId: z.string() }),
     visibility: "project-core",
     audit: { action: "staffing.board-member.remove" },
+  },
+  "task.sprint.rolled_over": {
+    label: "Task moved to another sprint",
+    area: "projects",
+    entity: "Task",
+    data: z.object({
+      projectId: z.string(),
+      from: z.string().nullable(),
+      to: z.string().nullable(),
+      reason: z.enum(["rollover", "resnap"]),
+    }),
+    visibility: "task",
+    audit: false,
   },
 } as const satisfies Record<string, EventDef>;

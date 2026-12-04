@@ -14,7 +14,7 @@ import {
 } from "~/partners/lib/partner-access";
 import { setTermPi } from "~/partners/lib/partner-renewals.server";
 import { replaceProjectTerms } from "./project-terms.server";
-import { replaceProjectDomains } from "./project-domains.server";
+import { replaceProjectDomains, setProjectDomainScopes } from "./project-domains.server";
 import { PROJECT_STATUSES, type ProjectStatus } from "./project-lifecycle";
 import { isPatternCover } from "~/components/cover/CoverPattern";
 import { linesToList, updateProjectSettings } from "./project-settings.server";
@@ -188,7 +188,7 @@ const recordingPolicy: ProjectActionHandler = async ({ request, projectId, userI
   return back(projectId);
 };
 
-const scopesBulk: ProjectActionHandler = async ({ projectId, userId, form }) => {
+const scopesBulk: ProjectActionHandler = async ({ request, projectId, userId, form }) => {
   type CellWrite = { domainId: string; termId: string; scope: string };
   const writes: CellWrite[] = [];
   for (const [key, value] of form.entries()) {
@@ -198,16 +198,7 @@ const scopesBulk: ProjectActionHandler = async ({ projectId, userId, form }) => 
     writes.push({ domainId, termId, scope: String(value).trim() });
   }
   if (writes.length === 0) return back(projectId);
-  const ops = writes.map(({ domainId, termId, scope }) =>
-    scope === ""
-      ? prisma.projectDomainScope.deleteMany({ where: { projectId, domainId, termId } })
-      : prisma.projectDomainScope.upsert({
-          where: { projectId_domainId_termId: { projectId, domainId, termId } },
-          update: { scope, updatedById: userId },
-          create: { projectId, domainId, termId, scope, updatedById: userId },
-        }),
-  );
-  await prisma.$transaction(ops);
+  await setProjectDomainScopes(projectId, writes, userId, request);
   return back(projectId);
 };
 

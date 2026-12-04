@@ -5,7 +5,7 @@ vi.mock("~/lib/db.server", () => ({
     project: { update: vi.fn(), findUnique: vi.fn() },
     projectPartner: { findFirst: vi.fn() },
     projectDomain: { deleteMany: vi.fn(), createMany: vi.fn(), findMany: vi.fn() },
-    projectDomainScope: { upsert: vi.fn(), deleteMany: vi.fn() },
+    projectDomainScope: { findMany: vi.fn(), upsert: vi.fn(), deleteMany: vi.fn() },
     domain: { findMany: vi.fn() },
     $transaction: vi.fn(),
   },
@@ -13,6 +13,7 @@ vi.mock("~/lib/db.server", () => ({
 vi.mock("~/lib/events/emit.server", async (orig) => ({
   ...(await orig<typeof import("~/lib/events/emit.server")>()),
   emit: vi.fn().mockResolvedValue(undefined),
+  emitMany: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn() }));
 vi.mock("~/lib/groups.server", () => ({ ensureProjectGroup: vi.fn() }));
@@ -258,9 +259,8 @@ describe("single-field intents", () => {
 });
 
 describe("scopesBulk, domains, terms", () => {
-  it("scopesBulk upserts filled cells, deletes blank ones and skips malformed keys", async () => {
-    prisma.projectDomainScope.upsert.mockReturnValue("up" as never);
-    prisma.projectDomainScope.deleteMany.mockReturnValue("del" as never);
+  it("scopesBulk upserts filled cells, deletes cleared ones and skips malformed keys", async () => {
+    prisma.projectDomainScope.findMany.mockResolvedValue([{ domainId: "d2", termId: "t1", scope: "Old" }]);
     await run({ intent: "scopesBulk", "scope:d1:t1": " Build ", "scope:d2:t1": "", "scope:d3": "x", other: "y" }, true);
     expect(prisma.projectDomainScope.upsert).toHaveBeenCalledTimes(1);
     expect(prisma.projectDomainScope.upsert.mock.calls[0][0]).toMatchObject({
@@ -269,12 +269,12 @@ describe("scopesBulk, domains, terms", () => {
     expect(prisma.projectDomainScope.deleteMany).toHaveBeenCalledWith({
       where: { projectId: "p1", domainId: "d2", termId: "t1" },
     });
-    expect(prisma.$transaction).toHaveBeenCalledWith(["up", "del"]);
   });
 
   it("scopesBulk with no cells writes nothing", async () => {
     await run({ intent: "scopesBulk" }, true);
-    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(prisma.projectDomainScope.findMany).not.toHaveBeenCalled();
+    expect(prisma.projectDomainScope.upsert).not.toHaveBeenCalled();
   });
 
   it("domains keeps only active domain ids", async () => {
