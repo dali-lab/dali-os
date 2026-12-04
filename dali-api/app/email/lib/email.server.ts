@@ -20,6 +20,7 @@ import {
   type ReadableMailAccount,
 } from "~/email/lib/access.server";
 import { logAuditEvent } from "~/lib/audit";
+import { emit, memberActor, withEvents } from "~/lib/events/emit.server";
 import { PERSONAL_MAIL_NOTICE_VERSION } from "~/email/lib/personal-notice";
 import { folderQuery, mailFolder } from "~/email/lib/folders";
 import { parseFeedCursor } from "~/email/lib/feed";
@@ -403,8 +404,20 @@ export async function addMailComment(args: {
   request: Request;
 }) {
   const { account, threadId, userId, body, request } = args;
-  const comment = await prisma.mailComment.create({
-    data: { accountId: account.id, threadId, authorId: userId, body: body.slice(0, MAIL_COMMENT_MAX) },
+  const comment = await withEvents(async (tx) => {
+    const created = await tx.mailComment.create({
+      data: { accountId: account.id, threadId, authorId: userId, body: body.slice(0, MAIL_COMMENT_MAX) },
+    });
+    if (account.kind !== "Personal") {
+      await emit(tx, {
+        type: "mail_comment.created",
+        entityId: created.id,
+        actor: memberActor(userId),
+        data: { accountId: account.id, threadId },
+        request,
+      });
+    }
+    return created;
   });
   void notifyMailCommentMentions({ account, threadId, authorId: userId, body, request }).catch((err) =>
     console.error("mail comment mention notify failed", err),
@@ -412,11 +425,25 @@ export async function addMailComment(args: {
   return comment;
 }
 
-export async function deleteMailComment(commentId: string, userId: string, accountId?: string) {
-  const { count } = await prisma.mailComment.deleteMany({
-    where: { id: commentId, authorId: userId, ...(accountId ? { accountId } : {}) },
+export async function deleteMailComment(commentId: string, userId: string, accountId?: string, request?: Request) {
+  return withEvents(async (tx) => {
+    const comment = await tx.mailComment.findFirst({
+      where: { id: commentId, authorId: userId, ...(accountId ? { accountId } : {}) },
+      select: { id: true, accountId: true, threadId: true, account: { select: { kind: true } } },
+    });
+    if (!comment) return 0;
+    await tx.mailComment.delete({ where: { id: comment.id } });
+    if (comment.account.kind !== "Personal") {
+      await emit(tx, {
+        type: "mail_comment.deleted",
+        entityId: comment.id,
+        actor: memberActor(userId),
+        data: { accountId: comment.accountId, threadId: comment.threadId },
+        request,
+      });
+    }
+    return 1;
   });
-  return count;
 }
 
 export async function changeThreadLabels(
@@ -491,7 +518,7 @@ export async function submitEmailAction(request: Request) {
   }
 
   if (intent === "deleteComment") {
-    await deleteMailComment(field(form, "commentId"), userId);
+    await deleteMailComment(field(form, "commentId"), userId, undefined, request);
     return { ok: true };
   }
 
