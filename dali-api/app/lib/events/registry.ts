@@ -101,8 +101,10 @@ export type EventType = keyof typeof EVENTS;
 
 export type EventData<T extends EventType> = z.input<(typeof EVENTS)[T]["data"]>;
 
+type ActionsOfAudit<A> = A extends { action: infer X } ? X : A extends { actions: infer M } ? M[keyof M] : never;
+
 export type ClaimedActionsOf<D> = {
-  [K in keyof D]: D[K] extends { audit: { action: infer A } } ? A : never;
+  [K in keyof D]: D[K] extends { audit: infer A } ? ActionsOfAudit<A> : never;
 }[keyof D];
 
 export type ClaimedAuditAction = ClaimedActionsOf<typeof EVENTS>;

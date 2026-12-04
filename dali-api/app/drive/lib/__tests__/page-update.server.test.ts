@@ -1,14 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 vi.mock("~/lib/db.server");
-vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("~/lib/events/emit.server", async (orig) => ({
   ...(await orig<typeof import("~/lib/events/emit.server")>()),
   emit: vi.fn().mockResolvedValue(undefined),
 }));
 
 import { prisma } from "~/lib/db.server";
-import { logAuditEvent } from "~/lib/audit";
 import { emit } from "~/lib/events/emit.server";
 import { setDefaultMeetingNoteTemplate, setPageVisibility, updatePage } from "../page-update.server";
 
@@ -58,11 +56,7 @@ describe("updatePage", () => {
 });
 
 describe("setPageVisibility", () => {
-  it.each([
-    ["partnerVisible", "page.partner-visibility"],
-    ["publicVisible", "page.public-visibility"],
-    ["profileVisible", "note.visibility"],
-  ] as const)("emits document.visibility_changed and audits %s as %s after commit", async (field, action) => {
+  it.each(["partnerVisible", "publicVisible", "profileVisible"] as const)("emits document.visibility_changed for %s with the audit metadata", async (field) => {
     await setPageVisibility({ pageId: "p1", field, value: true, actorId: "u1", request, auditMetadata: { projectId: "pr1" } });
     expect(db.page.update).toHaveBeenCalledWith({ where: { id: "p1" }, data: { [field]: true } });
     expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
@@ -71,22 +65,14 @@ describe("setPageVisibility", () => {
       actor: { kind: "member", userId: "u1" },
       data: { field, value: true },
       request,
+      auditMetadata: { [field]: true, projectId: "pr1" },
     });
-    expect(logAuditEvent).toHaveBeenCalledExactlyOnceWith({
-      action,
-      userId: "u1",
-      targetId: "p1",
-      metadata: { [field]: true, projectId: "pr1" },
-      request,
-    });
-    expect(vi.mocked(logAuditEvent).mock.invocationCallOrder[0]).toBeGreaterThan(db.$transaction.mock.invocationCallOrder[0]);
   });
 
-  it("neither emits nor audits when the write throws", async () => {
+  it("does not emit when the write throws", async () => {
     db.page.update.mockRejectedValue(new Error("boom"));
     await expect(setPageVisibility({ pageId: "p1", field: "publicVisible", value: false, actorId: "u1" })).rejects.toThrow("boom");
     expect(emit).not.toHaveBeenCalled();
-    expect(logAuditEvent).not.toHaveBeenCalled();
   });
 });
 

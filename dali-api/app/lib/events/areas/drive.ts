@@ -64,7 +64,14 @@ export const DRIVE_EVENTS = {
     entity: "Page",
     data: z.object({ field: z.enum(["partnerVisible", "publicVisible", "profileVisible"]), value: z.boolean() }),
     visibility: "drive-page",
-    audit: false,
+    audit: {
+      field: "field",
+      actions: {
+        partnerVisible: "page.partner-visibility",
+        publicVisible: "page.public-visibility",
+        profileVisible: "note.visibility",
+      },
+    },
   },
   "document.receiver_changed": {
     label: "Folder receiver changed",
@@ -101,7 +108,7 @@ export const DRIVE_EVENTS = {
     entity: "ProjectFile",
     data: z.object({ fields: z.array(z.enum(["title", "partnerVisible", "sessionId"])) }),
     visibility: "drive-file",
-    audit: false,
+    audit: { field: "fields", actions: { partnerVisible: "projectFile.partner-visibility" } },
   },
   "file.moved": {
     label: "File moved",

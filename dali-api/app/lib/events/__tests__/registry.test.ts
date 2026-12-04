@@ -4,6 +4,7 @@ vi.mock("~/lib/db.server");
 
 import { AREA_EVENTS, EVENTS, eventDef, isEventType, type ClaimedActionsOf } from "../registry";
 import { EVENT_AREAS } from "../types";
+import { auditActionsOf } from "../audit-spec";
 import { VISIBILITY } from "../visibility.server";
 import { AUDIT_ACTIONS } from "~/lib/audit-actions";
 import { expectTypeOf } from "vitest";
@@ -33,12 +34,12 @@ describe("event registry", () => {
 
   it("only claims audit actions that exist", () => {
     for (const def of Object.values(EVENTS)) {
-      if (def.audit) expect(AUDIT_ACTIONS).toContain(def.audit.action);
+      for (const action of auditActionsOf(def.audit)) expect(AUDIT_ACTIONS).toContain(action);
     }
   });
 
   it("claims each audit action from at most one event", () => {
-    const claimed = Object.values(EVENTS).flatMap((def) => (def.audit ? [def.audit.action] : []));
+    const claimed = Object.values(EVENTS).flatMap((def) => auditActionsOf(def.audit));
     expect(claimed.filter((a, i) => claimed.indexOf(a) !== i)).toEqual([]);
   });
 
@@ -64,6 +65,11 @@ describe("ClaimedActionsOf", () => {
   it("collects the audit actions of defs that claim one", () => {
     type Defs = { a: { audit: { action: "role.change" } }; b: { audit: false }; c: { audit: { action: "cycle.status" } } };
     expectTypeOf<ClaimedActionsOf<Defs>>().toEqualTypeOf<"role.change" | "cycle.status">();
+  });
+
+  it("collects every action of a keyed audit", () => {
+    type Defs = { a: { audit: { field: "f"; actions: { x: "role.change"; y: "cycle.status" } } }; b: { audit: { action: "login.failure" } } };
+    expectTypeOf<ClaimedActionsOf<Defs>>().toEqualTypeOf<"role.change" | "cycle.status" | "login.failure">();
   });
 
   it("is never when nothing claims an action", () => {

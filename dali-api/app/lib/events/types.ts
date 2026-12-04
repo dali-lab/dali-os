@@ -36,13 +36,17 @@ export const EVENT_AREAS = [
 
 export type EventArea = (typeof EVENT_AREAS)[number];
 
+export type EventAudit =
+  | { action: AuditAction }
+  | { field: string; actions: Readonly<Record<string, AuditAction>> };
+
 export type EventDef = {
   label: string;
   area: EventArea;
   entity: string;
   data: z.ZodType;
   visibility: string;
-  audit: false | { action: AuditAction };
+  audit: false | EventAudit;
 };
 
 export type EventActorKind = "member" | "service" | "system";

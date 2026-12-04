@@ -17,6 +17,14 @@ vi.mock("../registry", async (orig) => {
       visibility: "owner-only",
       audit: { action: "role.change" },
     },
+    "test.keyed": {
+      label: "Test keyed",
+      area: "misc",
+      entity: "Thing",
+      data: z.object({ field: z.enum(["a", "b", "c"]) }),
+      visibility: "owner-only",
+      audit: { field: "field", actions: { a: "role.change", b: "cycle.status" } },
+    },
   };
   return {
     ...actual,
@@ -124,6 +132,22 @@ describe("emit", () => {
         userAgent: "ua",
       },
     });
+  });
+
+  it("writes the audit action keyed by the data and none for an unkeyed value", async () => {
+    const args = { entityId: "x1", actor: memberActor("u1") };
+    await emit(asTx(tx), { ...args, type: "test.keyed" as never, data: { field: "b" } as never });
+    expect(tx.auditLog.create.mock.calls[0]![0].data).toMatchObject({ action: "cycle.status", metadata: { field: "b" } });
+    tx.auditLog.create.mockClear();
+    await emit(asTx(tx), { ...args, type: "test.keyed" as never, data: { field: "c" } as never });
+    expect(tx.auditLog.create).not.toHaveBeenCalled();
+    expect(tx.event.create).toHaveBeenCalledTimes(2);
+  });
+
+  it("emitMany audits keyed events by their own data", async () => {
+    const mk = (field: string) => ({ type: "test.keyed" as never, entityId: field, actor: SYSTEM, data: { field } as never });
+    await emitMany(asTx(tx), [mk("a"), mk("c"), mk("b")]);
+    expect(tx.auditLog.createMany.mock.calls[0]![0].data.map((d: { action: string }) => d.action)).toEqual(["role.change", "cycle.status"]);
   });
 
   it("leaves audit ip and user agent empty without a request", async () => {

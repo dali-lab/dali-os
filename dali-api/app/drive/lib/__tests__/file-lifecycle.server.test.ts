@@ -1,14 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 vi.mock("~/lib/db.server");
-vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("~/lib/events/emit.server", async (orig) => ({
   ...(await orig<typeof import("~/lib/events/emit.server")>()),
   emit: vi.fn().mockResolvedValue(undefined),
 }));
 
 import { prisma } from "~/lib/db.server";
-import { logAuditEvent } from "~/lib/audit";
 import { emit } from "~/lib/events/emit.server";
 import {
   addFileVersion,
@@ -263,7 +261,6 @@ describe("updateFile", () => {
       data: { fields: ["title", "sessionId"] },
       request,
     });
-    expect(logAuditEvent).not.toHaveBeenCalled();
   });
 
   it("emits nothing when no tracked field changes", async () => {
@@ -272,23 +269,20 @@ describe("updateFile", () => {
     expect(emit).not.toHaveBeenCalled();
   });
 
-  it("audits a partner visibility change after the transaction, with the extra metadata", async () => {
+  it("hands the partner visibility audit metadata to the event", async () => {
     await updateFile({ fileId: "f1", actorId: "u1", request, via: "mcp", data: { partnerVisible: true }, auditMetadata: { projectId: "p1" } });
-    expect(emit).toHaveBeenCalledWith(db, expect.objectContaining({ data: { fields: ["partnerVisible"] } }));
-    expect(logAuditEvent).toHaveBeenCalledExactlyOnceWith({
-      action: "projectFile.partner-visibility",
-      userId: "u1",
-      targetId: "f1",
-      metadata: { partnerVisible: true, via: "mcp", projectId: "p1" },
-      request,
-    });
-    expect(vi.mocked(logAuditEvent).mock.invocationCallOrder[0]).toBeGreaterThan(db.$transaction.mock.invocationCallOrder[0]);
+    expect(emit).toHaveBeenCalledWith(
+      db,
+      expect.objectContaining({
+        data: { fields: ["partnerVisible"] },
+        auditMetadata: { partnerVisible: true, via: "mcp", projectId: "p1" },
+      }),
+    );
   });
 
-  it("neither emits nor audits when the write throws", async () => {
+  it("does not emit when the write throws", async () => {
     db.projectFile.update.mockRejectedValue(new Error("boom"));
     await expect(updateFile({ fileId: "f1", actorId: "u1", data: { partnerVisible: true } })).rejects.toThrow("boom");
     expect(emit).not.toHaveBeenCalled();
-    expect(logAuditEvent).not.toHaveBeenCalled();
   });
 });

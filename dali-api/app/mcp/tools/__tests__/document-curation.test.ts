@@ -12,14 +12,12 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
   emit: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn(), isProjectMember: vi.fn() }));
-vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
 vi.mock("~/lib/pages.server", () => ({ collectSubtree: vi.fn() }));
 vi.mock("~/drive/lib/page-trash.server", () => ({ trashPage: vi.fn() }));
 vi.mock("~/drive/lib/file-lifecycle.server", () => ({ trashFile: vi.fn(), updateFile: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { isCore, isProjectMember } from "~/lib/roles";
-import { logAuditEvent } from "~/lib/audit";
 import { trashPage } from "~/drive/lib/page-trash.server";
 import { trashFile, updateFile } from "~/drive/lib/file-lifecycle.server";
 import { emit } from "~/lib/events/emit.server";
@@ -200,10 +198,8 @@ describe("set_document_sharing", () => {
     expect(data).not.toHaveProperty("publicVisible");
   });
 
-  it("audits partner and public changes with the actions the UI uses", async () => {
+  it("emits one visibility event per changed field", async () => {
     await runSetDocumentSharing(ME, { pageId: "pg-1", partnerVisible: true, publicVisible: true });
-    const actions = vi.mocked(logAuditEvent).mock.calls.map((c) => c[0].action);
-    expect(actions).toEqual(["page.partner-visibility", "page.public-visibility"]);
     expect(emit).toHaveBeenCalledTimes(2);
     expect(emit).toHaveBeenNthCalledWith(1, mockPrisma, expect.objectContaining({
       type: "document.visibility_changed",

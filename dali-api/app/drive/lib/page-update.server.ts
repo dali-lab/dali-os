@@ -1,5 +1,4 @@
 import type { MeetingType, Prisma } from "~/generated/prisma/client";
-import { logAuditEvent } from "~/lib/audit";
 import { emit, memberActor, SYSTEM, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 import { DOCUMENT_FIELDS } from "~/lib/events/areas/drive";
 
@@ -33,12 +32,6 @@ export async function updatePage(
 
 export type VisibilityField = "partnerVisible" | "publicVisible" | "profileVisible";
 
-const VISIBILITY_AUDIT = {
-  partnerVisible: "page.partner-visibility",
-  publicVisible: "page.public-visibility",
-  profileVisible: "note.visibility",
-} as const;
-
 export async function setPageVisibility(
   args: Common & { field: VisibilityField; value: boolean; auditMetadata?: Record<string, Prisma.InputJsonValue> },
   tx?: EventTx,
@@ -51,17 +44,9 @@ export async function setPageVisibility(
       actor: actorOf(args.actorId),
       data: { field: args.field, value: args.value },
       request: args.request,
+      auditMetadata: { [args.field]: args.value, ...args.auditMetadata },
     });
   });
-  if (args.actorId) {
-    await logAuditEvent({
-      action: VISIBILITY_AUDIT[args.field],
-      userId: args.actorId,
-      targetId: args.pageId,
-      metadata: { [args.field]: args.value, ...args.auditMetadata },
-      request: args.request,
-    });
-  }
 }
 
 export async function setDefaultMeetingNoteTemplate(

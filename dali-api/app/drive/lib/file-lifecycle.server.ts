@@ -1,6 +1,5 @@
 import type { Prisma } from "~/generated/prisma/client";
 import { prisma } from "~/lib/db.server";
-import { logAuditEvent } from "~/lib/audit";
 import { emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 
 type Via = "mcp";
@@ -180,15 +179,9 @@ export async function updateFile(
       actor: memberActor(args.actorId),
       data: { fields },
       request: args.request,
+      auditMetadata: fields.includes("partnerVisible")
+        ? { partnerVisible: args.data.partnerVisible as boolean, ...viaMeta(args.via), ...args.auditMetadata }
+        : undefined,
     });
   });
-  if (fields.includes("partnerVisible")) {
-    await logAuditEvent({
-      action: "projectFile.partner-visibility",
-      userId: args.actorId,
-      targetId: args.fileId,
-      metadata: { partnerVisible: args.data.partnerVisible as boolean, ...viaMeta(args.via), ...args.auditMetadata },
-      request: args.request,
-    });
-  }
 }
