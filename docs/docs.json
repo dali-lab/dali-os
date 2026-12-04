@@ -14,7 +14,11 @@
         "groups": [
           {
             "group": "Start here",
-            "pages": ["index", "contributing/getting-started", "contributing/architecture"]
+            "pages": [
+              "index",
+              "contributing/getting-started",
+              "contributing/architecture"
+            ]
           },
           {
             "group": "How-to guides",
@@ -45,23 +49,40 @@
         "groups": [
           {
             "group": "Get started",
-            "pages": ["building/overview", "building/api-keys", "building/scopes-and-roles"]
+            "pages": [
+              "building/overview",
+              "building/api-keys",
+              "building/scopes-and-roles"
+            ]
           },
           {
             "group": "Call DALI OS",
-            "pages": ["building/http-api", "building/mcp", "building/public-api"]
+            "pages": [
+              "building/http-api",
+              "building/mcp",
+              "building/public-api"
+            ]
           },
           {
             "group": "Hear from DALI OS",
-            "pages": ["building/events", "building/webhooks"]
+            "pages": [
+              "building/events",
+              "building/webhooks"
+            ]
           },
           {
             "group": "Bots and services",
-            "pages": ["building/service-accounts"]
+            "pages": [
+              "building/service-accounts"
+            ]
           },
           {
             "group": "Reference",
-            "pages": ["reference/tools", "reference/events", "changelog"]
+            "pages": [
+              "reference/tools",
+              "reference/events",
+              "changelog"
+            ]
           }
         ]
       }
@@ -70,6 +91,11 @@
   "footer": {
     "socials": {
       "github": "https://github.com/dali-lab/dali-os"
+    }
+  },
+  "seo": {
+    "metatags": {
+      "canonical": "https://os.dali.dartmouth.edu/docs"
     }
   }
 }

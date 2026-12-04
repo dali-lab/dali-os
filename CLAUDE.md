@@ -21,7 +21,7 @@ Project conventions for Claude working on this repo, locally or in the `claude.y
 - **Deploy**: Fly.io. Branches: `staging` → `prod`. Migrations need a non-pooled URL: `prisma.config.ts` derives it from `DATABASE_URL`, and `DIRECT_URL` is an optional override (see `dali-api/prisma/MIGRATIONS.md`).
 - **Package manager**: npm. Node 22.
 - **Other packages**: `inference/` (Modal apps, Python + uv, deployed by `deploy-inference.yml`; today `dali-asr` for meeting transcription), `ios/` (SwiftUI iPad room display), `mobile/` (Expo React Native member app for iOS and Android; reads `/api/mobile/*` and records meeting notes through `/api/meeting-recordings/*`; runs in Expo Go for most work; background recording needs a dev or store build), `jobx-extension/` (Chrome timesheet extension). Each has its own README.
-- **Developer docs**: `docs/` is the Mintlify site (contributing guides, and how to build on DALI OS with API keys, `/api/v1` and webhooks), deployed from `prod`. `docs/reference/` is generated: after changing an MCP tool or an event, run `npm run docs:reference` in `dali-api/` and commit; an integration test fails on stale files. A renamed MCP tool also gets a line in `docs/changelog.mdx`.
+- **Developer docs**: `docs/` is the Mintlify site (contributing guides, and how to build on DALI OS with API keys, `/api/v1` and webhooks), deployed from `prod` and served at `/docs` for lab members and alumni through a proxy (`app/routes/docs-proxy.ts`, `DOCS_UPSTREAM_HOST`). `docs/reference/` is generated: after changing an MCP tool or an event, run `npm run docs:reference` in `dali-api/` and commit; an integration test fails on stale files. A renamed MCP tool also gets a line in `docs/changelog.mdx`.
 
 ## Commands (run from `dali-api/`)
 

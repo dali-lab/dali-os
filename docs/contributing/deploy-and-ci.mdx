@@ -49,4 +49,6 @@ This site is built by Mintlify from the `docs/` directory, and it deploys from t
 
 The connection is configured in Mintlify's dashboard, not in the repo. The GitHub app is installed on the repository, the docs directory is `docs`, and the deployment branch is `prod`. `docs.json` is plain JSON and cannot hold comments, which is why this note lives here.
 
+The site is served at `/docs` on the DALI OS domain, for lab members and alumni only (the people who can create API keys). `app/routes/docs-proxy.ts` checks the viewer, then `app/lib/docs-proxy.server.ts` forwards `/docs`, `/docs/*`, `/_mintlify/*` and `/mintlify-assets/*` to the Mintlify host named in `DOCS_UPSTREAM_HOST` (for example `dali-os.mintlify.site`). It never forwards the member's cookies or bearer token, and it marks `/docs` pages uncached. In Mintlify's dashboard, set the custom domain to `os.dali.dartmouth.edu/docs`. With `DOCS_UPSTREAM_HOST` unset, those paths return 404.
+
 The two reference pages are generated from code. After changing a tool or an event, run `npm run docs:reference` from `dali-api/` and commit the result. The integration test fails on stale files.
