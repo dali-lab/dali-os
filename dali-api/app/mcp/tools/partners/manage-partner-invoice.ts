@@ -78,7 +78,7 @@ export async function runManagePartnerInvoice(
       note: typeof input.note === "string" ? input.note.trim() || null : null,
       issuedAt: parseDate(input.issuedAt, "issuedAt") ?? null,
       dueAt: parseDate(input.dueAt, "dueAt") ?? null,
-    });
+    }, { actorUserId: callerId });
     return { id: created.id };
   }
 
@@ -119,7 +119,7 @@ export async function runManagePartnerInvoice(
       note: typeof input.note === "string" ? input.note.trim() || null : existing.note,
       issuedAt: issuedAt !== undefined ? issuedAt : existing.issuedAt,
       dueAt: dueAt !== undefined ? dueAt : existing.dueAt,
-    });
+    }, { actorUserId: callerId });
     return { id: updated.id };
   }
 

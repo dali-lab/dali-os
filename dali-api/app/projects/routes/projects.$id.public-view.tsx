@@ -6,11 +6,10 @@ import { Select } from "~/components/ui/floating";
 import { TextInput } from "~/components/ui/TextInput";
 import { Calendar, Globe, Plus, Users, X } from "lucide-react";
 import type { Route } from "./+types/projects.$id.public-view";
-import { prisma } from "~/lib/db.server";
 import { requireAuth, redirectNonMemberToPortal } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { isCore, isProjectMember } from "~/lib/roles";
-import { logAuditEvent } from "~/lib/audit";
+import { saveProjectShowcase } from "../lib/project-showcase.server";
 import { ProjectImageBanner } from "../components/ProjectImageBanner";
 import { ProjectViewSwitch } from "../components/ProjectViewSwitch";
 import { ProjectIcon } from "~/components/ProjectIcon";
@@ -176,7 +175,6 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
 
   let data: Record<string, unknown>;
-  let newStatus: ProjectShowcaseStatus | null = null;
 
   if (intent === "showcase-card") {
     const yearRaw = (form.get("year") as string | null)?.trim() ?? "";
@@ -208,31 +206,10 @@ export async function action({ request, params }: Route.ActionArgs) {
     if (!STATUSES.includes(status as ProjectShowcaseStatus)) {
       return { error: "Invalid status." };
     }
-    newStatus = status as ProjectShowcaseStatus;
-    data = { status: newStatus };
+    data = { status: status as ProjectShowcaseStatus };
   }
 
-  // Upsert, so the row is created lazily on first save rather than on every
-  // page view of a project nobody intends to showcase.
-  await prisma.projectShowcase.upsert({
-    where: { projectId },
-    create: { projectId, updatedById: auth.user.sub, ...data },
-    update: { updatedById: auth.user.sub, ...data },
-  });
-
-  // Only the publish flip is audited — it's the one that changes what the
-  // outside world can see. `projectId` is repeated in the metadata (not just
-  // targetId) so the project page's Recent activity card can attribute it
-  // with the same filter it uses for every other action.
-  if (newStatus) {
-    await logAuditEvent({
-      action: "project.showcase-status",
-      userId: auth.user.sub,
-      targetId: projectId,
-      metadata: { projectId, status: newStatus },
-      request,
-    });
-  }
+  await saveProjectShowcase({ projectId, actorId: auth.user.sub, data, request });
 
   return redirect(`/projects/${projectId}/public-view`);
 }

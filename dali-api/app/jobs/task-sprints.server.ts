@@ -7,7 +7,8 @@ import {
   boardTermSprints,
   type BoardGridRow,
 } from "~/jobs/board-sprint-grid.server";
-import { snapToSprints } from "~/projects/lib/task-sprint.server";
+import { withEvents } from "~/lib/events/emit.server";
+import { moveTasksToSprint, snapToSprints } from "~/projects/lib/task-sprint.server";
 import type { JobContext, JobResult } from "~/jobs/registry";
 
 export const BACKFILL_BATCH = 500;
@@ -80,13 +81,16 @@ async function rolloverBoard(board: BoardGridRow, today: number, now: Date): Pro
     sprintStartsOn: { lt: start },
   };
   const moved = { sprintStartsOn: start, carryCount: { increment: 1 }, carriedAt: now };
-  return prisma.$transaction(async (tx) => {
-    const hand = await tx.task.updateMany({ where: { ...where, dueAtDefault: false }, data: moved });
-    const defaulted = await tx.task.updateMany({
-      where: { ...where, dueAtDefault: true },
-      data: { ...moved, dueAt },
-    });
-    return hand.count + defaulted.count;
+  return withEvents(async (tx) => {
+    const hand = await moveTasksToSprint(
+      { projectId: board.id, where: { ...where, dueAtDefault: false }, data: moved, reason: "rollover" },
+      tx,
+    );
+    const defaulted = await moveTasksToSprint(
+      { projectId: board.id, where: { ...where, dueAtDefault: true }, data: { ...moved, dueAt }, reason: "rollover" },
+      tx,
+    );
+    return hand + defaulted;
   });
 }
 

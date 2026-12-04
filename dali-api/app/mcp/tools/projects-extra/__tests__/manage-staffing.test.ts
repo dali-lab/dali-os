@@ -30,6 +30,13 @@ vi.mock("~/projects/lib/staffing-assign.server", async (orig) => ({
   assignStaffing: vi.fn(),
   setDomainEligibility: vi.fn(),
 }));
+vi.mock("~/projects/lib/staffing-roster.server", () => ({
+  setStaffingMentorRole: vi.fn().mockResolvedValue({ changed: true }),
+  addExternalMentor: vi.fn().mockResolvedValue({ id: "em1" }),
+  removeExternalMentor: vi.fn().mockResolvedValue({ removed: true }),
+  addStaffingBoardMember: vi.fn().mockResolvedValue({ added: true }),
+  removeStaffingBoardMember: vi.fn().mockResolvedValue({ removed: true }),
+}));
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("~/projects/lib/form-slots", () => ({
   GATE_AUDIENCES: ["NewMembers", "Members", "Mentors", "Group"],
@@ -42,7 +49,13 @@ vi.mock("~/mcp/tools/term-codes", () => ({ resolveTermCodes: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { canManageStaffing } from "~/lib/roles";
-import { logAuditEvent } from "~/lib/audit";
+import {
+  addExternalMentor,
+  addStaffingBoardMember,
+  removeExternalMentor,
+  removeStaffingBoardMember,
+  setStaffingMentorRole,
+} from "~/projects/lib/staffing-roster.server";
 import { assignStaffing, setDomainEligibility } from "~/projects/lib/staffing-assign.server";
 import { validateInput, type JsonSchema } from "~/lib/mcp-input";
 import { runManageStaffing, MANAGE_STAFFING_TOOL } from "~/mcp/tools/projects-extra/manage-staffing";
@@ -90,9 +103,8 @@ describe("manage_staffing", () => {
     ).rejects.toMatchObject({ name: "McpInvalidError" });
   });
 
-  it("set_mentor_role upserts StaffingMentorRole and audit-logs (A8)", async () => {
+  it("set_mentor_role goes through the roster owner as the caller", async () => {
     vi.mocked(canManageStaffing).mockResolvedValue(true);
-    mockPrisma.staffingMentorRole.upsert.mockResolvedValue({});
     const out = await runManageStaffing("u1", {
       action: "set_mentor_role",
       cycleId: "c1",
@@ -100,43 +112,71 @@ describe("manage_staffing", () => {
       isMentor: true,
     });
     expect(out).toMatchObject({ ok: true });
-    expect(mockPrisma.staffingMentorRole.upsert).toHaveBeenCalled();
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "staffing.mentorRole.set", targetId: "u2" }),
-    );
+    expect(setStaffingMentorRole).toHaveBeenCalledWith({
+      cycleId: "c1",
+      userId: "u2",
+      isMentor: true,
+      actorId: "u1",
+    });
   });
 
-  it("add_board_member upserts StaffingBoardMember for a DALI member (A4)", async () => {
+  it("add_board_member adds a DALI member through the roster owner (A4)", async () => {
     vi.mocked(canManageStaffing).mockResolvedValue(true);
     mockPrisma.user.findFirst.mockResolvedValue({ id: "u2" });
-    mockPrisma.staffingBoardMember.upsert.mockResolvedValue({});
     const out = await runManageStaffing("u1", {
       action: "add_board_member",
       cycleId: "c1",
       userId: "u2",
     });
     expect(out).toMatchObject({ ok: true });
-    // Must query with the daliMember guard, not a bare findUnique.
     expect(mockPrisma.user.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({ id: "u2", daliMember: { isNot: null } }),
       }),
     );
-    expect(mockPrisma.staffingBoardMember.upsert).toHaveBeenCalled();
+    expect(addStaffingBoardMember).toHaveBeenCalledWith({ cycleId: "c1", userId: "u2", actorId: "u1" });
   });
 
-  it("remove_board_member deletes rows", async () => {
+  it("remove_board_member goes through the roster owner", async () => {
     vi.mocked(canManageStaffing).mockResolvedValue(true);
-    mockPrisma.staffingBoardMember.deleteMany.mockResolvedValue({ count: 1 });
     const out = await runManageStaffing("u1", {
       action: "remove_board_member",
       cycleId: "c1",
       userId: "u2",
     });
     expect(out).toMatchObject({ ok: true });
-    expect(mockPrisma.staffingBoardMember.deleteMany).toHaveBeenCalledWith({
-      where: { userId: "u2", staffingCycleId: "c1" },
+    expect(removeStaffingBoardMember).toHaveBeenCalledWith({ cycleId: "c1", userId: "u2", actorId: "u1" });
+  });
+
+  it("add_external_mentor checks the project and domain, then calls the owner", async () => {
+    vi.mocked(canManageStaffing).mockResolvedValue(true);
+    mockPrisma.project.findUnique.mockResolvedValue({ id: "p1" });
+    mockPrisma.domain.findUnique.mockResolvedValue({ id: "d1" });
+    const out = await runManageStaffing("u1", {
+      action: "add_external_mentor",
+      cycleId: "c1",
+      userId: "u2",
+      projectId: "p1",
+      domainId: "d1",
     });
+    expect(out).toEqual({ ok: true, id: "em1" });
+    expect(addExternalMentor).toHaveBeenCalledWith({
+      cycleId: "c1",
+      projectId: "p1",
+      userId: "u2",
+      domainId: "d1",
+      actorId: "u1",
+    });
+  });
+
+  it("remove_external_mentor 404s when the owner finds nothing to remove", async () => {
+    vi.mocked(canManageStaffing).mockResolvedValue(true);
+    await runManageStaffing("u1", { action: "remove_external_mentor", cycleId: "c1", externalMentorId: "em1" });
+    expect(removeExternalMentor).toHaveBeenCalledWith({ id: "em1", actorId: "u1" });
+    vi.mocked(removeExternalMentor).mockResolvedValueOnce({ removed: false });
+    await expect(
+      runManageStaffing("u1", { action: "remove_external_mentor", cycleId: "c1", externalMentorId: "gone" }),
+    ).rejects.toMatchObject({ name: "McpNotFoundError" });
   });
 
   it("add_board_member rejects a non-DALI-member user (A4)", async () => {
@@ -145,7 +185,7 @@ describe("manage_staffing", () => {
     await expect(
       runManageStaffing("u1", { action: "add_board_member", cycleId: "c1", userId: "u-nope" }),
     ).rejects.toMatchObject({ name: "McpInvalidError" });
-    expect(mockPrisma.staffingBoardMember.upsert).not.toHaveBeenCalled();
+    expect(addStaffingBoardMember).not.toHaveBeenCalled();
   });
 });
 
@@ -267,7 +307,7 @@ describe("manage_staffing slot forms", () => {
     expect(out).toEqual({ ok: true });
     expect(resolveTermCodes).toHaveBeenCalledWith(["26F"]);
     expect(mockPrisma.staffingCycle.findUnique).toHaveBeenCalledWith({ where: { termId: "t26f" }, select: { id: true } });
-    expect(setSlotPublished).toHaveBeenCalledWith("cycle-26f", "project-bids", false);
+    expect(setSlotPublished).toHaveBeenCalledWith("cycle-26f", "project-bids", false, "u1");
   });
 
   it("404s a term code with no staffing round", async () => {

@@ -36,6 +36,7 @@ function move(body: unknown) {
 }
 
 beforeEach(() => {
+  (prisma as unknown as { $transaction: unknown }).$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(prisma));
   vi.mocked(requireProjectEditAccess).mockResolvedValue({ ok: true, auth: { user: { sub: "u1" } } } as never);
   mockTask.findUnique = vi.fn().mockResolvedValue({
     id: "t1",

@@ -2,13 +2,18 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 vi.mock("~/lib/db.server", () => ({
   prisma: {
-    project: { update: vi.fn() },
+    project: { update: vi.fn(), findUnique: vi.fn() },
     projectPartner: { findFirst: vi.fn() },
-    projectDomain: { deleteMany: vi.fn(), createMany: vi.fn() },
-    projectDomainScope: { upsert: vi.fn(), deleteMany: vi.fn() },
+    projectDomain: { deleteMany: vi.fn(), createMany: vi.fn(), findMany: vi.fn() },
+    projectDomainScope: { findMany: vi.fn(), upsert: vi.fn(), deleteMany: vi.fn() },
     domain: { findMany: vi.fn() },
     $transaction: vi.fn(),
   },
+}));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+  emitMany: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn() }));
 vi.mock("~/lib/groups.server", () => ({ ensureProjectGroup: vi.fn() }));
@@ -57,7 +62,11 @@ const updateData = () => prisma.project.update.mock.calls[0][0].data;
 
 beforeEach(() => {
   vi.clearAllMocks();
-  prisma.$transaction.mockResolvedValue([]);
+  prisma.project.findUnique.mockResolvedValue({});
+  prisma.projectDomain.findMany.mockResolvedValue([]);
+  prisma.$transaction.mockImplementation((arg: unknown) =>
+    typeof arg === "function" ? (arg as (tx: unknown) => unknown)(prisma) : Promise.all(arg as unknown[]),
+  );
 });
 
 describe("project detail action dispatch", () => {
@@ -198,7 +207,7 @@ describe("header", () => {
       { intent: "header", name: "A", status: "Active", hasTerms: "1", hasDomains: "1", termId: ["t1"], domainId: ["d1"] },
       true,
     );
-    expect(replaceProjectTerms).toHaveBeenCalledWith("p1", ["t1"]);
+    expect(replaceProjectTerms).toHaveBeenCalledWith("p1", ["t1"], "u1", expect.any(Request));
     expect(prisma.projectDomain.createMany).toHaveBeenCalled();
   });
 });
@@ -262,9 +271,8 @@ describe("single-field intents", () => {
 });
 
 describe("scopesBulk, domains, terms", () => {
-  it("scopesBulk upserts filled cells, deletes blank ones and skips malformed keys", async () => {
-    prisma.projectDomainScope.upsert.mockReturnValue("up" as never);
-    prisma.projectDomainScope.deleteMany.mockReturnValue("del" as never);
+  it("scopesBulk upserts filled cells, deletes cleared ones and skips malformed keys", async () => {
+    prisma.projectDomainScope.findMany.mockResolvedValue([{ domainId: "d2", termId: "t1", scope: "Old" }]);
     await run({ intent: "scopesBulk", "scope:d1:t1": " Build ", "scope:d2:t1": "", "scope:d3": "x", other: "y" }, true);
     expect(prisma.projectDomainScope.upsert).toHaveBeenCalledTimes(1);
     expect(prisma.projectDomainScope.upsert.mock.calls[0][0]).toMatchObject({
@@ -273,12 +281,12 @@ describe("scopesBulk, domains, terms", () => {
     expect(prisma.projectDomainScope.deleteMany).toHaveBeenCalledWith({
       where: { projectId: "p1", domainId: "d2", termId: "t1" },
     });
-    expect(prisma.$transaction).toHaveBeenCalledWith(["up", "del"]);
   });
 
   it("scopesBulk with no cells writes nothing", async () => {
     await run({ intent: "scopesBulk" }, true);
-    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(prisma.projectDomainScope.findMany).not.toHaveBeenCalled();
+    expect(prisma.projectDomainScope.upsert).not.toHaveBeenCalled();
   });
 
   it("domains keeps only active domain ids", async () => {
@@ -294,7 +302,7 @@ describe("scopesBulk, domains, terms", () => {
 
   it("terms replaces the term set for Core", async () => {
     await run({ intent: "terms", termId: ["t1", "t2"] }, true);
-    expect(replaceProjectTerms).toHaveBeenCalledWith("p1", ["t1", "t2"]);
+    expect(replaceProjectTerms).toHaveBeenCalledWith("p1", ["t1", "t2"], "u1", expect.any(Request));
   });
 });
 

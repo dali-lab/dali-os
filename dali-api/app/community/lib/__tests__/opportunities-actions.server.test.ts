@@ -7,11 +7,13 @@ const db = vi.hoisted(() => ({
     deleteMany: vi.fn(),
     updateMany: vi.fn(),
   },
-  opportunityComment: { create: vi.fn(), deleteMany: vi.fn() },
+  opportunityComment: { create: vi.fn(), deleteMany: vi.fn(), findFirst: vi.fn() },
   opportunityReaction: { deleteMany: vi.fn(), upsert: vi.fn(), findMany: vi.fn() },
   opportunityResponse: { create: vi.fn() },
   user: { findMany: vi.fn(), findUnique: vi.fn() },
+  $transaction: (fn: (tx: unknown) => unknown) => fn(db),
 }));
+const emit = vi.hoisted(() => vi.fn());
 const notify = vi.hoisted(() => vi.fn());
 const outbound = vi.hoisted(() => ({
   enqueueOutbound: vi.fn(async () => ({ id: "out1", deduped: false })),
@@ -24,6 +26,10 @@ const mentions = vi.hoisted(() => ({
 }));
 
 vi.mock("~/lib/db.server", () => ({ prisma: db }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit,
+}));
 vi.mock("~/lib/notify.server", () => ({ notify }));
 vi.mock("~/lib/outbound.server", () => outbound);
 vi.mock("~/lib/mentions.server", () => mentions);
@@ -59,6 +65,9 @@ beforeEach(() => {
   db.opportunityReaction.deleteMany.mockResolvedValue({ count: 0 });
   db.opportunityReaction.findMany.mockResolvedValue([]);
   db.opportunityResponse.create.mockResolvedValue({ id: "r1" });
+  db.opportunityComment.create.mockResolvedValue({ id: "c1" });
+  db.opportunityComment.findFirst.mockResolvedValue({ postId: "p1" });
+  db.opportunityComment.deleteMany.mockResolvedValue({ count: 1 });
   db.user.findMany.mockResolvedValue([]);
   db.user.findUnique.mockResolvedValue({ firstName: "Ada", lastName: "Lovelace" });
 });
@@ -82,6 +91,7 @@ describe("create a job", () => {
     });
     expect(result).toEqual({ ok: true });
     expect(db.opportunityPost.create).toHaveBeenCalledWith({
+      select: { id: true },
       data: {
         kind: "Job",
         authorId: "alum",
@@ -227,7 +237,10 @@ describe("react and comment", () => {
 
   it("comments and notifies mentions", async () => {
     await run(student, { intent: "comment", postId: "p1", body: "hi @ada" });
-    expect(db.opportunityComment.create).toHaveBeenCalledWith({ data: { postId: "p1", authorId: "stu", body: "hi @ada" } });
+    expect(db.opportunityComment.create).toHaveBeenCalledWith({
+      data: { postId: "p1", authorId: "stu", body: "hi @ada" },
+      select: { id: true },
+    });
     expect(mentions.notifyMentions).toHaveBeenCalledWith(
       expect.objectContaining({ recipientUserIds: ["id-ada"], actorId: "stu", link: "/community/opportunities" }),
     );
@@ -343,4 +356,83 @@ describe("offer-chat", () => {
 
 it("rejects an unknown intent", async () => {
   expect(await run(core, { intent: "nope" })).toEqual({ ok: false, status: 400 });
+});
+
+describe("events", () => {
+  const emitted = () => emit.mock.calls.map((c) => c[1]);
+
+  it("emits opportunity.post.created for a job, attributed to the author", async () => {
+    await run(alum, jobFields);
+    expect(emit).toHaveBeenCalledExactlyOnceWith(
+      db,
+      expect.objectContaining({
+        type: "opportunity.post.created",
+        entityId: "p1",
+        actor: { kind: "member", userId: "alum" },
+        data: { kind: "Job" },
+      }),
+    );
+  });
+
+  it("emits nothing for a refused post", async () => {
+    await run(student, jobFields);
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("emits opportunity.post.closed with the author reason, and nothing when nothing matched", async () => {
+    await run(alum, { intent: "close", postId: "p1" });
+    expect(emitted()).toEqual([
+      expect.objectContaining({ type: "opportunity.post.closed", entityId: "p1", data: { reason: "author" } }),
+    ]);
+    emit.mockClear();
+    db.opportunityPost.updateMany.mockResolvedValue({ count: 0 });
+    await run(alum, { intent: "close", postId: "p1" });
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("emits opportunity.post.reopened on keep-open", async () => {
+    await run(alum, { intent: "keep-open", postId: "p1" });
+    expect(emitted()).toEqual([expect.objectContaining({ type: "opportunity.post.reopened", entityId: "p1" })]);
+  });
+
+  it("emits opportunity.post.deleted only when a row was deleted", async () => {
+    await run(student, { intent: "delete", postId: "p1" });
+    expect(emitted()).toEqual([expect.objectContaining({ type: "opportunity.post.deleted", entityId: "p1" })]);
+    emit.mockClear();
+    db.opportunityPost.deleteMany.mockResolvedValue({ count: 0 });
+    await run(student, { intent: "delete", postId: "p1" });
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("emits comment created and deleted with the post id", async () => {
+    await run(student, { intent: "comment", postId: "p1", body: "hi" });
+    await run(student, { intent: "delete-comment", commentId: "c1" });
+    expect(emitted()).toEqual([
+      expect.objectContaining({ type: "opportunity.comment.created", entityId: "c1", data: { postId: "p1" } }),
+      expect.objectContaining({ type: "opportunity.comment.deleted", entityId: "c1", data: { postId: "p1" } }),
+    ]);
+  });
+
+  it("emits nothing when deleting a comment that isn't theirs", async () => {
+    db.opportunityComment.findFirst.mockResolvedValue(null);
+    await run(student, { intent: "delete-comment", commentId: "c9" });
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("emits opportunity.response.created for interest and not for a duplicate", async () => {
+    db.opportunityPost.findUnique.mockResolvedValue({ kind: "Job", authorId: "alum", closedAt: null, role: "x", companyName: "y" });
+    await run(student, { intent: "interested", postId: "p1" });
+    expect(emitted()).toEqual([
+      expect.objectContaining({
+        type: "opportunity.response.created",
+        entityId: "r1",
+        actor: { kind: "member", userId: "stu" },
+        data: { postId: "p1", kind: "Interested" },
+      }),
+    ]);
+    emit.mockClear();
+    db.opportunityResponse.create.mockRejectedValue({ code: "P2002" });
+    await run(student, { intent: "interested", postId: "p1" });
+    expect(emit).not.toHaveBeenCalled();
+  });
 });

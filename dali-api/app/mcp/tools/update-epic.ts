@@ -4,7 +4,7 @@ import { prisma } from "~/lib/db.server";
 import { canEditProject } from "./access";
 import { loadProjectRollups } from "~/projects/lib/rollup-status.server";
 import { STATUS_OVERRIDE_PROPERTY, parseStatusOverride, rollupFields } from "./_status-override";
-import type { TaskStatus } from "~/projects/lib/task-board";
+import { updateEpic, type EpicFields } from "~/projects/lib/epics.server";
 
 export const UPDATE_EPIC_PROPERTIES = {
   epicId: { type: "string", minLength: 1 },
@@ -44,13 +44,7 @@ export async function runUpdateEpic(callerId: string, input: Input) {
     throw new UpdateEpicError("Forbidden", 403);
   }
 
-  const data: {
-    title?: string;
-    description?: string | null;
-      statusOverride?: TaskStatus | null;
-    startsAt?: Date | null;
-    endsAt?: Date | null;
-  } = {};
+  const data: EpicFields = {};
 
   if (input.title !== undefined) {
     const trimmed = input.title.trim();
@@ -94,7 +88,7 @@ export async function runUpdateEpic(callerId: string, input: Input) {
     return { ok: true, epicId: input.epicId, noop: true };
   }
 
-  await prisma.epic.update({ where: { id: input.epicId }, data });
+  await updateEpic({ epicId: input.epicId, projectId: epic.projectId, fields: data, actorId: callerId });
   const rollups = await loadProjectRollups(epic.projectId);
   const rollup = rollups.epics.get(input.epicId);
   return { ok: true, epicId: input.epicId, ...(rollup ? rollupFields(rollup) : {}) };

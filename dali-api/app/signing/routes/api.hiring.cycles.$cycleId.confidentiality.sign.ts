@@ -1,7 +1,6 @@
 import type { Route } from "./+types/api.hiring.cycles.$cycleId.confidentiality.sign";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
-import { logAuditEvent } from "~/lib/audit";
 import { recordSignature } from "~/signing/lib/sign.server";
 
 export async function action({ request, params }: Route.ActionArgs) {
@@ -24,7 +23,6 @@ export async function action({ request, params }: Route.ActionArgs) {
     );
   }
 
-  const versionId = binding.versionId;
   const result = await recordSignature({
     bindingId: binding.id,
     signerUserId: auth.user.sub,
@@ -35,14 +33,6 @@ export async function action({ request, params }: Route.ActionArgs) {
   if (!result.ok) {
     return Response.json({ error: result.error }, { status: 409 });
   }
-
-  await logAuditEvent({
-    action: "confidentiality.sign",
-    userId: auth.user.sub,
-    targetId: cycleId,
-    metadata: { versionId },
-    request,
-  });
 
   return Response.json({ ok: true });
 }

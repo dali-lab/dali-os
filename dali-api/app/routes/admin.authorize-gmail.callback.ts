@@ -8,6 +8,7 @@
 import { requireAuth } from "~/lib/auth";
 import { isCore } from '~/lib/roles'
 import { prisma } from '~/lib/db.server'
+import { logAuditEvent } from '~/lib/audit'
 import { getApiBaseUrl } from '~/lib/app-env'
 import { exchangeGoogleCode, GoogleOAuthError } from '~/lib/google-oauth'
 import { EMAIL_PURPOSES, isEmailPurpose, type EmailPurposeKey } from '~/lib/email-identities'
@@ -133,7 +134,7 @@ export async function loader({ request }: { request: Request }) {
   // the consent screen, so this is the truth about read access, not SCOPES.
   const scopes = (tokens.scope ?? '').split(' ').filter(Boolean)
 
-  await prisma.gmailIntegration.upsert({
+  const integration = await prisma.gmailIntegration.upsert({
     where: { userId_purpose: { userId: user.id, purpose } },
     update: {
       sendAsEmail,
@@ -152,6 +153,14 @@ export async function loader({ request }: { request: Request }) {
       scopes,
       enabled: true,
     },
+  })
+
+  await logAuditEvent({
+    action: 'email.sender.connect',
+    userId: auth.user.sub,
+    targetId: integration.id,
+    metadata: { purpose, sendAsEmail },
+    request,
   })
 
   return new Response(null, {

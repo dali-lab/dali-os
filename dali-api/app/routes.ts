@@ -80,6 +80,8 @@ export default [
     route("admin/accounts", "admin/routes/admin.section.ts", { id: "admin-section-accounts" }),
     route("admin/accounts/users", "admin/routes/admin.site-users.tsx"),
     route("admin/accounts/security", "admin/routes/admin.security.tsx"),
+    route("admin/accounts/service-accounts", "admin/routes/admin.service-accounts.tsx"),
+    route("admin/accounts/service-accounts/:id", "admin/routes/admin.service-accounts.$id.tsx"),
     route("admin/messaging", "admin/routes/admin.section.ts", { id: "admin-section-messaging" }),
     route("admin/messaging/outbox", "admin/routes/admin.outbound-messages.tsx"),
     route("admin/messaging/senders", "admin/routes/admin.email-senders.tsx"),
@@ -312,6 +314,7 @@ export default [
       route("general", "routes/settings.general.tsx"),
       route("notifications", "routes/settings.notifications.tsx"),
       route("connections", "routes/settings.connections.tsx"),
+      route("developer", "routes/settings.developer.tsx"),
       route("security", "routes/settings.security.tsx"),
     ]),
     // POST targets for the tabs' forms; a GET redirects to the owning tab.
@@ -319,6 +322,7 @@ export default [
     route("settings/sessions", "routes/settings.sessions.tsx"),
     route("settings/slack", "routes/settings.slack.tsx"),
     route("settings/connected-apps", "routes/settings.connected-apps.tsx"),
+    route("settings/developer/webhooks/:id", "routes/settings.developer.webhooks.$id.tsx"),
 
     // Help pages (same convention as Settings).
     route("help", "routes/help._index.tsx"),
@@ -326,6 +330,9 @@ export default [
     route("help/mcp", "routes/help.mcp.tsx"),
     route("help/articles", "routes/help.articles._index.tsx"),
     route("help/articles/:slug", "routes/help.articles.$slug.tsx"),
+
+    route("docs", "routes/docs-index.ts"),
+    route("docs/*", "routes/docs.$.tsx"),
   ]),
 
   // Applicant portal (lightweight layout). /portal is the non-member home
@@ -575,26 +582,31 @@ export default [
   route("api/infra/registry", "admin/routes/api.infra.registry.ts"),
   route("internal/jobs/tick", "jobs/routes/internal.jobs.tick.ts"),
 
-  // Public showcase API — the read surface dali.website renders from. No
-  // member session: authorized by the SHOWCASE_API_SECRET header and called
+  // Public site API — the read surface dali.website renders from, under /api/v1/public.
+  // No member session: a public_site service-account key authorizes it, called
   // server-to-server by the website, never from a browser. Each handler
   // serves a deliberately narrow projection; see app/public-api/lib.
-  route("api/public/projects", "public-api/routes/api.public.projects.ts"),
-  route("api/public/projects/:id", "public-api/routes/api.public.projects.$id.ts"),
-  route("api/public/team", "public-api/routes/api.public.team.ts"),
-  route("api/public/offerings", "public-api/routes/api.public.offerings.ts"),
+  route("api/v1/public/projects", "public-api/routes/api.v1.public.projects.ts"),
+  route("api/v1/public/projects/:id", "public-api/routes/api.v1.public.projects.$id.ts"),
+  route("api/v1/public/team", "public-api/routes/api.v1.public.team.ts"),
+  route("api/v1/public/offerings", "public-api/routes/api.v1.public.offerings.ts"),
   route(
-    "api/public/application-cycle",
-    "public-api/routes/api.public.application-cycle.ts",
+    "api/v1/public/application-cycle",
+    "public-api/routes/api.v1.public.application-cycle.ts",
   ),
-  route("api/public/media", "public-api/routes/api.public.media.ts"),
-  route("api/public/blogs", "public-api/routes/api.public.blogs.ts"),
-  route("api/public/blogs/:id", "public-api/routes/api.public.blogs.$id.ts"),
+  route("api/v1/public/media", "public-api/routes/api.v1.public.media.ts"),
+  route("api/v1/public/blogs", "public-api/routes/api.v1.public.blogs.ts"),
+  route("api/v1/public/blogs/:id", "public-api/routes/api.v1.public.blogs.$id.ts"),
   // The one write: the website's support plan finder asks to email partners@.
   route(
-    "api/public/partner-meeting-requests",
-    "public-api/routes/api.public.partner-meeting-requests.ts",
+    "api/v1/public/partner-meeting-requests",
+    "public-api/routes/api.v1.public.partner-meeting-requests.ts",
   ),
+
+  // Developer API: personal and service-account keys, same tools as /mcp (keys never work there).
+  route("api/v1/tools", "routes/api.v1.tools.ts"),
+  route("api/v1/tools/:name", "routes/api.v1.tools.$name.ts"),
+  route("api/v1/events", "routes/api.v1.events.ts"),
 
   route("expenses/upload", "expenses/routes/expenses.upload.ts"),
   route("expenses/export", "expenses/routes/expenses.export.ts"),

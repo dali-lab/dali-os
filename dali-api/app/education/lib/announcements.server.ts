@@ -1,6 +1,6 @@
 import { prisma } from "~/lib/db.server";
 import type { Prisma } from "~/generated/prisma/client";
-import { logAuditEvent } from "~/lib/audit";
+import { emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 import { notify } from "~/lib/notify.server";
 import { educationLink } from "./notifications.server";
 import { isOfferingManager } from "./access.server";
@@ -75,7 +75,8 @@ export async function postAnnouncement(args: {
   kind?: "Announcement" | "Message";
   /** Set to reply to a top-level post. */
   parentId?: string | null;
-}): Promise<{ ok: true } | { error: string; status: number }> {
+  request?: Request;
+}, tx?: EventTx): Promise<{ ok: true } | { error: string; status: number }> {
   const body = args.body.trim();
   if (!body) return { error: "Your post can't be empty.", status: 400 };
 
@@ -112,33 +113,36 @@ export async function postAnnouncement(args: {
     },
   });
 
-  await prisma.educationAnnouncement.create({
-    data: {
-      offeringId: args.offeringId,
-      authorId: args.authorId,
-      body,
-      kind: parentId ? "Message" : kind,
-      parentId,
-    },
+  const quiet = parentId !== null || kind === "Message";
+  const recipients = quiet
+    ? []
+    : enrollees.map((e) => e.applicant).filter((u) => u.id !== args.authorId);
+
+  await withEventsTx(tx, async (db) => {
+    const post = await db.educationAnnouncement.create({
+      data: {
+        offeringId: args.offeringId,
+        authorId: args.authorId,
+        body,
+        kind: parentId ? "Message" : kind,
+        parentId,
+      },
+      select: { id: true },
+    });
+    await emit(db, {
+      type: "education.announcement.posted",
+      entityId: post.id,
+      actor: memberActor(args.authorId),
+      data: { offeringId: args.offeringId, kind: parentId ? "Reply" : kind },
+      request: args.request,
+      auditMetadata: quiet ? {} : { recipients: recipients.length },
+    });
   });
 
   // Only an announcement interrupts everyone. Messages and replies live in the
   // tab — a discussion that emails the whole offering on every reply stops
   // being one.
-  if (parentId || kind === "Message") {
-    await logAuditEvent({
-      action: "education.announcement.create",
-      userId: args.authorId,
-      targetId: args.offeringId,
-      metadata: { kind: parentId ? "Reply" : "Message" },
-    });
-    return { ok: true };
-  }
-
-  const title = `Announcement — ${offering.title}`;
-  const recipients = enrollees
-    .map((e) => e.applicant)
-    .filter((u) => u.id !== args.authorId);
+  if (quiet) return { ok: true };
 
   if (recipients.length > 0) {
     // notify() covers both surfaces: in-app rows for everyone, and email per
@@ -163,12 +167,6 @@ export async function postAnnouncement(args: {
     }
   }
 
-  await logAuditEvent({
-    action: "education.announcement.create",
-    userId: args.authorId,
-    targetId: args.offeringId,
-    metadata: { recipients: recipients.length },
-  });
   return { ok: true };
 }
 
@@ -183,7 +181,8 @@ export async function deleteAnnouncement(args: {
   offeringId: string;
   actorId: string;
   isManager: boolean;
-}): Promise<{ ok: true } | { error: string; status: number }> {
+  request?: Request;
+}, tx?: EventTx): Promise<{ ok: true } | { error: string; status: number }> {
   const post = await prisma.educationAnnouncement.findUnique({
     where: { id: args.postId },
     select: { offeringId: true, authorId: true },
@@ -193,12 +192,15 @@ export async function deleteAnnouncement(args: {
   if (post.authorId !== args.actorId && !args.isManager)
     return { error: "Forbidden", status: 403 };
 
-  await prisma.educationAnnouncement.delete({ where: { id: args.postId } });
-  await logAuditEvent({
-    action: "education.announcement.delete",
-    userId: args.actorId,
-    targetId: args.offeringId,
-    metadata: { postId: args.postId },
+  await withEventsTx(tx, async (db) => {
+    await db.educationAnnouncement.delete({ where: { id: args.postId } });
+    await emit(db, {
+      type: "education.announcement.deleted",
+      entityId: args.postId,
+      actor: memberActor(args.actorId),
+      data: { offeringId: args.offeringId },
+      request: args.request,
+    });
   });
   return { ok: true };
 }

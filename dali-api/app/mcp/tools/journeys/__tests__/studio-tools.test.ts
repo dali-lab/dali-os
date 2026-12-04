@@ -20,7 +20,8 @@ import { GET_JOURNEY_REVIEW, LIST_JOURNEY_REVIEWS, REVIEW_JOURNEY_SUBMISSION, SE
 import { mod } from "~/journeys/lib/__tests__/fixtures";
 import { createLab } from "~/journeys/lib/journey-edit";
 
-const ctx = { user: { id: "me" }, scopes: ["mcp:write"], request: new Request("http://x") } as never;
+const request = new Request("http://x");
+const ctx = { user: { id: "me" }, scopes: ["mcp:write"], request } as never;
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -151,7 +152,7 @@ describe("journey review tools", () => {
   it("passes a review through to the server", async () => {
     studioServer.reviewSubmission.mockResolvedValue({ ok: true });
     await REVIEW_JOURNEY_SUBMISSION.run(ctx, { submissionId: "sub-submitted", decision: "approved", mentorChecks: { m: true } });
-    expect(studioServer.reviewSubmission).toHaveBeenCalledWith(expect.anything(), "sub-submitted", { mentorChecks: { m: true }, note: "", decision: "approved" });
+    expect(studioServer.reviewSubmission).toHaveBeenCalledWith(expect.anything(), "sub-submitted", { mentorChecks: { m: true }, note: "", decision: "approved" }, request);
   });
 
   it("reads with mcp:read and reviews with mcp:write", () => {

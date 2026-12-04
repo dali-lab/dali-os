@@ -3,9 +3,21 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 vi.mock("~/lib/db.server", () => ({
   prisma: {
     groupDefinition: { findMany: vi.fn(), findUnique: vi.fn() },
-    pageShare: { findMany: vi.fn(), findUnique: vi.fn(), create: vi.fn(), update: vi.fn() },
+    pageShare: {
+      findMany: vi.fn(),
+      findUnique: vi.fn(),
+      findFirst: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
+      deleteMany: vi.fn(),
+    },
     user: { findUnique: vi.fn() },
+    $transaction: vi.fn(),
   },
+}));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("~/lib/groups.server", () => ({
   listVisibleGroupIdsForUser: vi.fn().mockResolvedValue([]),
@@ -13,12 +25,14 @@ vi.mock("~/lib/groups.server", () => ({
 }));
 
 import { prisma } from "~/lib/db.server";
+import { emit } from "~/lib/events/emit.server";
 import { listVisibleGroupIdsForUser } from "~/lib/groups.server";
 import {
   permissionAtLeast,
   sharePermissionFor,
   groupIdsForUser,
   addPageShare,
+  removePageShare,
   SharePrincipalError,
 } from "../page-sharing.server";
 
@@ -29,6 +43,8 @@ const memberGroup = (id: string, archivedAt: string | null = null) => ({ id, arc
 
 beforeEach(() => {
   vi.resetAllMocks();
+  m.$transaction.mockImplementation((fn: (tx: unknown) => unknown) => fn(m));
+  vi.mocked(emit).mockResolvedValue(undefined);
   m.pageShare.findMany.mockResolvedValue([]);
   vi.mocked(listVisibleGroupIdsForUser).mockResolvedValue([]);
 });
@@ -121,6 +137,29 @@ describe("addPageShare upsert", () => {
     expect(m.pageShare.create).toHaveBeenCalledWith({
       data: { pageId: "p1", principalType: "User", principalId: "u1", permission: "Edit", createdById: "actor" },
     });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(m, {
+      type: "document.shared",
+      entityId: "p1",
+      actor: { kind: "member", userId: "actor" },
+      data: { principalType: "User", principalId: "u1", permission: "Edit" },
+      request: undefined,
+    });
+  });
+
+  it("emits nothing and writes nothing when the share write throws", async () => {
+    m.pageShare.findUnique.mockResolvedValue(null);
+    m.pageShare.create.mockRejectedValue(new Error("boom"));
+    await expect(addPageShare("p1", "actor", "User", "u1", "Edit")).rejects.toThrow("boom");
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("uses a passed transaction instead of opening one", async () => {
+    m.pageShare.findUnique.mockResolvedValue(null);
+    const tx = { pageShare: { create: vi.fn() } } as any;
+    await addPageShare("p1", "actor", "User", "u1", "Edit", tx);
+    expect(tx.pageShare.create).toHaveBeenCalled();
+    expect(m.$transaction).not.toHaveBeenCalled();
+    expect(emit).toHaveBeenCalledWith(tx, expect.objectContaining({ type: "document.shared" }));
   });
 
   it("is a no-op when re-adding at the same level", async () => {
@@ -128,6 +167,7 @@ describe("addPageShare upsert", () => {
     const res = await addPageShare("p1", "actor", "User", "u1", "View");
     expect(res).toEqual({ ok: true, alreadyShared: true, changed: false });
     expect(m.pageShare.update).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("updates the level when re-adding at a different tier (changed)", async () => {
@@ -135,6 +175,7 @@ describe("addPageShare upsert", () => {
     const res = await addPageShare("p1", "actor", "User", "u1", "Edit");
     expect(res).toEqual({ ok: true, alreadyShared: true, changed: true });
     expect(m.pageShare.update).toHaveBeenCalledWith({ where: { id: "s1" }, data: { permission: "Edit" } });
+    expect(emit).toHaveBeenCalledWith(m, expect.objectContaining({ type: "document.shared" }));
   });
 
   it("rejects an unknown user principal", async () => {
@@ -142,5 +183,34 @@ describe("addPageShare upsert", () => {
     await expect(addPageShare("p1", "actor", "User", "ghost", "View")).rejects.toBeInstanceOf(
       SharePrincipalError,
     );
+  });
+});
+
+describe("removePageShare", () => {
+  it("deletes the grant scoped to the page and emits document.unshared", async () => {
+    m.pageShare.findFirst.mockResolvedValue({ principalType: "Group", principalId: "g1" });
+    expect(await removePageShare("p1", "s1", "actor")).toBe(true);
+    expect(m.pageShare.deleteMany).toHaveBeenCalledWith({ where: { id: "s1", pageId: "p1" } });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(m, {
+      type: "document.unshared",
+      entityId: "p1",
+      actor: { kind: "member", userId: "actor" },
+      data: { principalType: "Group", principalId: "g1" },
+      request: undefined,
+    });
+  });
+
+  it("does nothing for a stale share id", async () => {
+    m.pageShare.findFirst.mockResolvedValue(null);
+    expect(await removePageShare("p1", "stale", "actor")).toBe(false);
+    expect(m.pageShare.deleteMany).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("emits nothing when the delete throws", async () => {
+    m.pageShare.findFirst.mockResolvedValue({ principalType: "User", principalId: "u1" });
+    m.pageShare.deleteMany.mockRejectedValue(new Error("boom"));
+    await expect(removePageShare("p1", "s1", "actor")).rejects.toThrow("boom");
+    expect(emit).not.toHaveBeenCalled();
   });
 });

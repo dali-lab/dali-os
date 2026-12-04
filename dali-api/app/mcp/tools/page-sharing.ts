@@ -173,7 +173,7 @@ async function runSharePage(callerId: string, args: Record<string, unknown>): Pr
           return { ok: true };
         }
         await requirePageShareManager(pageId, callerId);
-        await removePageShare(pageId, String(args.shareId));
+        await removePageShare(pageId, String(args.shareId), callerId);
         return { ok: true };
       }
       case "set_general_access": {

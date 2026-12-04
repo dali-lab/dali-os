@@ -1,10 +1,12 @@
 import { prisma } from "~/lib/db.server";
+import { afterCommit, emit, memberActor, withEventsTx, type ActorInput, type EventTx } from "~/lib/events/emit.server";
 import { fullName } from "~/lib/display";
 import { outreachTitle } from "~/alumni/lib/outreach-model";
-import type { Priority } from "~/generated/prisma/client";
+import type { Prisma, Priority } from "~/generated/prisma/client";
 import { isTaskStatus, type TaskStatus } from "./task-board";
 import { boardPolicy, rejectedStatusMessage } from "./board-policy";
 import { createIssueForTask, normalizeRepo } from "./github-task-sync";
+import { applyTaskAssignees } from "./task-assignees.server";
 import { notifyTaskAssigned } from "./task-notifications.server";
 import { isLinkableOffering } from "./education-board.server";
 import { nextColumnPosition } from "./task-position.server";
@@ -45,7 +47,35 @@ export type CreateTaskArgs = {
   request?: Request;
 };
 
-export async function createTask(a: CreateTaskArgs): Promise<{
+export async function insertTask(
+  db: EventTx,
+  args: {
+    data: Prisma.TaskUncheckedCreateInput;
+    actor: ActorInput;
+    request?: Request;
+    assigneeUserIds?: string[];
+  },
+): Promise<{ id: string }> {
+  const created = await db.task.create({ data: args.data, select: { id: true } });
+  await emit(db, {
+    type: "task.created",
+    entityId: created.id,
+    actor: args.actor,
+    data: { projectId: args.data.projectId, status: args.data.status ?? "Backlog" },
+    request: args.request,
+  });
+  await applyTaskAssignees(db, {
+    taskId: created.id,
+    projectId: args.data.projectId,
+    actor: args.actor,
+    request: args.request,
+    set: args.assigneeUserIds ?? [],
+    prior: [],
+  });
+  return created;
+}
+
+export async function createTask(a: CreateTaskArgs, tx?: EventTx): Promise<{
   id: string;
   status: TaskStatus;
   position: number;
@@ -148,9 +178,11 @@ export async function createTask(a: CreateTaskArgs): Promise<{
   const description = a.description?.trim() || null;
   const assigneeUserIds = a.assigneeUserIds ?? [];
 
-  const task = await prisma
-    .$transaction(async (tx) => {
-    const created = await tx.task.create({
+  const task = await withEventsTx(tx, (db) =>
+    insertTask(db, {
+      actor: memberActor(a.actorId),
+      request: a.request,
+      assigneeUserIds,
       data: {
         projectId: a.projectId,
         title,
@@ -170,35 +202,28 @@ export async function createTask(a: CreateTaskArgs): Promise<{
         ...(a.sourceRecordingId ? { sourceRecordingId: a.sourceRecordingId } : {}),
         ...(a.alumId ? { alumId: a.alumId } : {}),
       },
-      select: { id: true },
-    });
-    if (assigneeUserIds.length > 0) {
-      await tx.taskAssignee.createMany({
-        data: assigneeUserIds.map((userId) => ({ taskId: created.id, userId })),
-        skipDuplicates: true,
-      });
-    }
-    return created;
-    })
-    .catch((err: unknown) => {
+    }),
+  ).catch((err: unknown) => {
       if ((err as { code?: string } | null)?.code === "P2002" && a.alumId) {
         throw new TaskCreateError("That alum already has an open card for this role", 400);
       }
       throw err;
     });
 
-  if (githubRepo) {
-    void createIssueForTask(task.id, githubRepo).catch((err) =>
-      console.error(`task ${task.id}: github mirror failed`, err),
-    );
-  }
-  if (assigneeUserIds.length > 0) {
-    void notifyTaskAssigned({
-      taskId: task.id,
-      addedUserIds: assigneeUserIds,
-      actorUserId: a.actorId,
-    }).catch((err) => console.error(`task ${task.id}: assignment notify failed`, err));
-  }
+  afterCommit(() => {
+    if (githubRepo) {
+      void createIssueForTask(task.id, githubRepo).catch((err) =>
+        console.error(`task ${task.id}: github mirror failed`, err),
+      );
+    }
+    if (assigneeUserIds.length > 0) {
+      void notifyTaskAssigned({
+        taskId: task.id,
+        addedUserIds: assigneeUserIds,
+        actorUserId: a.actorId,
+      }).catch((err) => console.error(`task ${task.id}: assignment notify failed`, err));
+    }
+  });
 
   return {
     id: task.id,

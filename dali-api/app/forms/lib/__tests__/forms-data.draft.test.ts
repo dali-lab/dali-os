@@ -1,6 +1,10 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 const clearFormDraftRoom = vi.hoisted(() => vi.fn());
 vi.mock("~/collab/write", () => ({ clearFormDraftRoom }));
 
@@ -8,6 +12,7 @@ vi.mock("~/collab/write", () => ({ clearFormDraftRoom }));
 // the test and forms-data.ts share the same DbNull sentinel — and neither
 // touches the generated client, which isn't built in the unit-test CI job.
 import { prisma, Prisma } from "~/lib/db.server";
+import { emit } from "~/lib/events/emit.server";
 import { runFormsAction } from "~/forms/lib/forms-data";
 
 const mockPrisma = prisma as unknown as {
@@ -35,8 +40,8 @@ const ONE_QUESTION = JSON.stringify([
 
 beforeEach(() => {
   vi.clearAllMocks();
-  // The array form of $transaction just needs to resolve.
-  mockPrisma.$transaction.mockResolvedValue([]);
+  mockPrisma.$transaction.mockImplementation((fn: (tx: unknown) => unknown) => fn(prisma));
+  mockPrisma.formVersion.create.mockResolvedValue({ id: "ver-new", versionNumber: 3 });
 });
 
 describe("runFormsAction save-draft", () => {
@@ -131,6 +136,13 @@ describe("runFormsAction save-version", () => {
         data: expect.objectContaining({ formId: "form-1", versionNumber: 3 }),
       }),
     );
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "form.version_created",
+      entityId: "form-1",
+      actor: { kind: "member", userId: "user-1" },
+      data: { versionId: "ver-new", versionNumber: 3 },
+      request: undefined,
+    });
     // The draft is nulled out (JSON column → Prisma.DbNull).
     expect(mockPrisma.form.update).toHaveBeenCalledWith({
       where: { id: "form-1" },

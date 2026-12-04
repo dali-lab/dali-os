@@ -143,6 +143,7 @@ export async function runManageEducationOffering(ctx: McpCtx, args: Args) {
 
   if (args.action === "set_form_binding") {
     const result = await setFormBinding({
+      request: ctx.request,
       offeringId: args.offeringId!,
       slot: args.slot!,
       formId: args.formId ?? null,
@@ -184,7 +185,7 @@ export async function runManageEducationOffering(ctx: McpCtx, args: Args) {
   if (args.status) fd.set("status", args.status);
   if (args.firstSessionDate) fd.set("firstSessionDate", args.firstSessionDate);
 
-  const result = await runOfferingAction(fd, ctx.user.id);
+  const result = await runOfferingAction(fd, ctx.user.id, ctx.request);
 
   if ("error" in result) {
     if (result.status === 404) throw new McpNotFoundError(result.error);

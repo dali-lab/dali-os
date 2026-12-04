@@ -1,4 +1,5 @@
 import { prisma } from "~/lib/db.server";
+import { emit, memberActor, withEvents } from "~/lib/events/emit.server";
 import { notify } from "~/lib/notify.server";
 import { publishNotificationChange } from "~/lib/notify-stream.server";
 import { fullName } from "~/lib/display";
@@ -50,9 +51,18 @@ export async function sendCoffeeChatInvite(
   // Already out (or recently declined): succeed quietly, send nothing.
   if (await hasOutgoingCoffeeChat(senderId, recipientId, kind)) return null;
 
-  const invite = await prisma.coffeeChatInvite.create({
-    data: { senderId, recipientId, kind },
-    select: { id: true },
+  const invite = await withEvents(async (db) => {
+    const created = await db.coffeeChatInvite.create({
+      data: { senderId, recipientId, kind },
+      select: { id: true },
+    });
+    await emit(db, {
+      type: "community.coffee_chat.invited",
+      entityId: created.id,
+      actor: memberActor(senderId),
+      data: { kind },
+    });
+    return created;
   });
   // No createdByUserId: the notification row and the email must not carry the
   // sender.
@@ -70,11 +80,21 @@ export async function respondToCoffeeChat(
   accept: boolean,
 ): Promise<{ error: string } | null> {
   // Only the recipient, and only once.
-  const { count } = await prisma.coffeeChatInvite.updateMany({
-    where: { id: inviteId, recipientId: viewerId, status: "Pending" },
-    data: { status: accept ? "Accepted" : "Declined", respondedAt: new Date() },
+  const answered = await withEvents(async (db) => {
+    const { count } = await db.coffeeChatInvite.updateMany({
+      where: { id: inviteId, recipientId: viewerId, status: "Pending" },
+      data: { status: accept ? "Accepted" : "Declined", respondedAt: new Date() },
+    });
+    if (count === 0) return false;
+    await emit(db, {
+      type: "community.coffee_chat.responded",
+      entityId: inviteId,
+      actor: memberActor(viewerId),
+      data: { accepted: accept },
+    });
+    return true;
   });
-  if (count === 0) return { error: "This invite was already answered." };
+  if (!answered) return { error: "This invite was already answered." };
 
   // Answering is what clears the invite from the recipient's tasks.
   await prisma.notification.updateMany({

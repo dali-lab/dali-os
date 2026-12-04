@@ -1,8 +1,10 @@
 // SOW state transitions and org-level finance (chart strings, deal terms,
 // invoices) for the Partner CRM. See specs/partner-crm.md §10.
 
+import { nameCollabVersion } from "~/collab/versions.server";
 import { createHash } from "node:crypto";
 import { prisma } from "~/lib/db.server";
+import { afterCommit, emit, memberActor, SYSTEM, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 import { notify } from "~/lib/notify.server";
 import { partnerNotifyRecipients } from "./partner-notify.server";
 import type { PartnerSowState, PartnerInvoiceStatus, ProjectFundingType } from "~/generated/prisma/enums";
@@ -27,14 +29,14 @@ async function currentSowStateHash(applicationId: string): Promise<string | null
   return doc ? createHash("sha256").update(doc.state).digest("base64url") : null;
 }
 
-async function nameLatestSowSnapshot(applicationId: string, label: string): Promise<void> {
-  const latest = await prisma.collabDocumentVersion.findFirst({
+async function nameLatestSowSnapshot(db: EventTx, applicationId: string, label: string): Promise<void> {
+  const latest = await db.collabDocumentVersion.findFirst({
     where: { name: sowDocName(applicationId) },
     orderBy: { createdAt: "desc" },
     select: { id: true },
   });
   if (latest) {
-    await prisma.collabDocumentVersion.update({ where: { id: latest.id }, data: { label } });
+    await nameCollabVersion({ versionId: latest.id, documentName: sowDocName(applicationId), label }, db);
   }
 }
 
@@ -76,11 +78,15 @@ export type SetSowStateResult = { ok: true } | { error: string };
  * hash, name a snapshot and tell the PI; Accepted→Draft (Core reverting) clears the
  * approval. Any other transition is rejected.
  */
-export async function setSowState(args: {
-  applicationId: string;
-  to: PartnerSowState;
-  actorUserId: string | null;
-}): Promise<SetSowStateResult> {
+export async function setSowState(
+  args: {
+    applicationId: string;
+    to: PartnerSowState;
+    actorUserId: string | null;
+    request?: Request;
+  },
+  tx?: EventTx,
+): Promise<SetSowStateResult> {
   const app = await prisma.partnerApplication.findUnique({
     where: { id: args.applicationId },
     select: {
@@ -100,63 +106,82 @@ export async function setSowState(args: {
 
   const approving = args.to === "Accepted";
   const stateHash = approving ? await currentSowStateHash(args.applicationId) : null;
-  await prisma.partnerApplication.update({
-    where: { id: args.applicationId },
-    data: {
-      sowState: args.to,
-      ...(approving
-        ? { sowApprovedAt: new Date(), sowApprovedByUserId: args.actorUserId, sowApprovedStateHash: stateHash }
-        : {}),
-      ...(args.to === "Draft"
-        ? { sowApprovedAt: null, sowApprovedByUserId: null, sowApprovedStateHash: null }
-        : {}),
-    },
+  const approvedFromPartner =
+    approving && args.actorUserId
+      ? (await prisma.partnerContact.findUnique({ where: { userId: args.actorUserId }, select: { id: true } })) !== null
+      : false;
+  const today = new Date().toLocaleDateString("en-US", {
+    timeZone: "America/New_York",
+    year: "numeric",
+    month: "long",
+    day: "numeric",
   });
 
-  if (from === "Draft" && args.to === "Shared") {
-    if (app.applicantContact?.email) {
-      await sendSowSharedEmail(
-        app.applicantContact.email,
-        app.applicantContact.name,
-        args.applicationId,
-        args.actorUserId,
-      );
-    }
-    await logPartnerActivity(prisma, {
-      applicationId: args.applicationId,
-      actorUserId: args.actorUserId,
-      type: "Note",
-      body: "Shared the statement of work with the partner.",
+  await withEventsTx(tx, async (db) => {
+    await db.partnerApplication.update({
+      where: { id: args.applicationId },
+      data: {
+        sowState: args.to,
+        ...(approving
+          ? { sowApprovedAt: new Date(), sowApprovedByUserId: args.actorUserId, sowApprovedStateHash: stateHash }
+          : {}),
+        ...(args.to === "Draft"
+          ? { sowApprovedAt: null, sowApprovedByUserId: null, sowApprovedStateHash: null }
+          : {}),
+      },
     });
-  } else if (approving) {
-    const today = new Date().toLocaleDateString("en-US", {
-      timeZone: "America/New_York",
-      year: "numeric",
-      month: "long",
-      day: "numeric",
-    });
-    await nameLatestSowSnapshot(args.applicationId, `Approved ${today}`);
-    await logPartnerActivity(prisma, {
-      applicationId: args.applicationId,
-      actorUserId: args.actorUserId,
-      type: "Note",
-      body: from === "Accepted" ? "Approved the statement of work again after changes." : "Approved the statement of work.",
-    });
-    if (args.actorUserId) {
-      const partner = await prisma.partnerContact.findUnique({
-        where: { userId: args.actorUserId },
-        select: { id: true },
+
+    if (from === "Draft" && args.to === "Shared") {
+      await logPartnerActivity(db, {
+        applicationId: args.applicationId,
+        actorUserId: args.actorUserId,
+        type: "Note",
+        body: "Shared the statement of work with the partner.",
       });
-      if (partner) await notifyPiOfSowApproval(args.applicationId, app);
+    } else if (approving) {
+      await nameLatestSowSnapshot(db, args.applicationId, `Approved ${today}`);
+      await logPartnerActivity(db, {
+        applicationId: args.applicationId,
+        actorUserId: args.actorUserId,
+        type: "Note",
+        body: from === "Accepted" ? "Approved the statement of work again after changes." : "Approved the statement of work.",
+      });
+    } else if (from === "Accepted" && args.to === "Draft") {
+      await logPartnerActivity(db, {
+        applicationId: args.applicationId,
+        actorUserId: args.actorUserId,
+        type: "Note",
+        body: "Reverted the statement of work to draft.",
+      });
     }
-  } else if (from === "Accepted" && args.to === "Draft") {
-    await logPartnerActivity(prisma, {
-      applicationId: args.applicationId,
-      actorUserId: args.actorUserId,
-      type: "Note",
-      body: "Reverted the statement of work to draft.",
+
+    await emit(db, {
+      type: "partner.sow.state.changed",
+      entityId: args.applicationId,
+      actor: args.actorUserId ? memberActor(args.actorUserId) : SYSTEM,
+      data: { from, to: args.to },
+      request: args.request,
     });
-  }
+  });
+
+  afterCommit(() => {
+    void (async () => {
+      try {
+        if (from === "Draft" && args.to === "Shared" && app.applicantContact?.email) {
+          await sendSowSharedEmail(
+            app.applicantContact.email,
+            app.applicantContact.name,
+            args.applicationId,
+            args.actorUserId,
+          );
+        } else if (approvedFromPartner) {
+          await notifyPiOfSowApproval(args.applicationId, app);
+        }
+      } catch (err) {
+        console.error("[partner-finance] sow side effect failed", err);
+      }
+    })();
+  });
 
   return { ok: true };
 }
@@ -181,13 +206,13 @@ async function notifyPiOfSowApproval(
 /** Intent name: "sow-state". Fields: to (Draft|Shared|Accepted). */
 export async function handleSowIntent(
   formData: FormData,
-  ctx: { applicationId: string; actorUserId: string | null },
+  ctx: { applicationId: string; actorUserId: string | null; request?: Request },
 ): Promise<{ error: string } | { ok: true }> {
   const to = formData.get("to");
   if (to !== "Draft" && to !== "Shared" && to !== "Accepted") {
     return { error: "Invalid statement-of-work state." };
   }
-  return setSowState({ applicationId: ctx.applicationId, to, actorUserId: ctx.actorUserId });
+  return setSowState({ applicationId: ctx.applicationId, to, actorUserId: ctx.actorUserId, request: ctx.request });
 }
 
 // ─── Org finance ────────────────────────────────────────────────────────────
@@ -321,8 +346,13 @@ export interface UpsertInvoiceInput {
   note?: string | null;
 }
 
-/** Create or update a manual invoice row. No activity log on its own — status changes log. */
-export async function upsertInvoice(input: UpsertInvoiceInput): Promise<{ id: string }> {
+type InvoiceActor = { actorUserId: string; request?: Request };
+
+export async function upsertInvoice(
+  input: UpsertInvoiceInput,
+  ctx: InvoiceActor,
+  tx?: EventTx,
+): Promise<{ id: string }> {
   const data = {
     amountCents: input.amountCents,
     applicationId: input.applicationId ?? null,
@@ -332,29 +362,49 @@ export async function upsertInvoice(input: UpsertInvoiceInput): Promise<{ id: st
     reference: input.reference ?? null,
     note: input.note ?? null,
   };
-  if (input.id) {
-    const updated = await prisma.partnerInvoice.update({
-      where: { id: input.id },
-      data,
+  return withEventsTx(tx, async (db) => {
+    if (input.id) {
+      const updated = await db.partnerInvoice.update({
+        where: { id: input.id },
+        data,
+        select: { id: true, orgId: true },
+      });
+      await emit(db, {
+        type: "partner.invoice.updated",
+        entityId: updated.id,
+        actor: memberActor(ctx.actorUserId),
+        data: { orgId: updated.orgId, amountCents: input.amountCents },
+        request: ctx.request,
+      });
+      return { id: updated.id };
+    }
+    const created = await db.partnerInvoice.create({
+      data: { ...data, orgId: input.orgId },
       select: { id: true },
     });
-    return { id: updated.id };
-  }
-  const created = await prisma.partnerInvoice.create({
-    data: { ...data, orgId: input.orgId },
-    select: { id: true },
+    await emit(db, {
+      type: "partner.invoice.created",
+      entityId: created.id,
+      actor: memberActor(ctx.actorUserId),
+      data: { orgId: input.orgId, amountCents: input.amountCents },
+      request: ctx.request,
+    });
+    return { id: created.id };
   });
-  return { id: created.id };
 }
 
 export type SetInvoiceStatusResult = { ok: true } | { error: string };
 
 /** Issued logs InvoiceIssued, Paid logs InvoicePaid on the org timeline (and stamps the matching date if unset). */
-export async function setInvoiceStatus(args: {
-  invoiceId: string;
-  status: PartnerInvoiceStatus;
-  actorUserId: string;
-}): Promise<SetInvoiceStatusResult> {
+export async function setInvoiceStatus(
+  args: {
+    invoiceId: string;
+    status: PartnerInvoiceStatus;
+    actorUserId: string;
+    request?: Request;
+  },
+  tx?: EventTx,
+): Promise<SetInvoiceStatusResult> {
   const invoice = await prisma.partnerInvoice.findUnique({
     where: { id: args.invoiceId },
     select: { orgId: true, applicationId: true, status: true, issuedAt: true, paidAt: true },
@@ -364,32 +414,44 @@ export async function setInvoiceStatus(args: {
   const now = new Date();
   const wasIssued = invoice.status === "Issued" || invoice.status === "Paid";
   const wasPaid = invoice.status === "Paid";
-  await prisma.partnerInvoice.update({
-    where: { id: args.invoiceId },
-    data: {
-      status: args.status,
-      ...(args.status === "Issued" && !invoice.issuedAt ? { issuedAt: now } : {}),
-      ...(args.status === "Paid" && !invoice.paidAt ? { paidAt: now } : {}),
-    },
-  });
+  await withEventsTx(tx, async (db) => {
+    await db.partnerInvoice.update({
+      where: { id: args.invoiceId },
+      data: {
+        status: args.status,
+        ...(args.status === "Issued" && !invoice.issuedAt ? { issuedAt: now } : {}),
+        ...(args.status === "Paid" && !invoice.paidAt ? { paidAt: now } : {}),
+      },
+    });
 
-  if (args.status === "Issued" && !wasIssued) {
-    await logPartnerActivity(prisma, {
-      orgId: invoice.orgId,
-      applicationId: invoice.applicationId,
-      actorUserId: args.actorUserId,
-      type: "InvoiceIssued",
-      metadata: { invoiceId: args.invoiceId },
-    });
-  } else if (args.status === "Paid" && !wasPaid) {
-    await logPartnerActivity(prisma, {
-      orgId: invoice.orgId,
-      applicationId: invoice.applicationId,
-      actorUserId: args.actorUserId,
-      type: "InvoicePaid",
-      metadata: { invoiceId: args.invoiceId },
-    });
-  }
+    if (args.status === "Issued" && !wasIssued) {
+      await logPartnerActivity(db, {
+        orgId: invoice.orgId,
+        applicationId: invoice.applicationId,
+        actorUserId: args.actorUserId,
+        type: "InvoiceIssued",
+        metadata: { invoiceId: args.invoiceId },
+      });
+    } else if (args.status === "Paid" && !wasPaid) {
+      await logPartnerActivity(db, {
+        orgId: invoice.orgId,
+        applicationId: invoice.applicationId,
+        actorUserId: args.actorUserId,
+        type: "InvoicePaid",
+        metadata: { invoiceId: args.invoiceId },
+      });
+    }
+
+    if (invoice.status !== args.status) {
+      await emit(db, {
+        type: "partner.invoice.status.changed",
+        entityId: args.invoiceId,
+        actor: memberActor(args.actorUserId),
+        data: { orgId: invoice.orgId, from: invoice.status, to: args.status },
+        request: args.request,
+      });
+    }
+  });
 
   return { ok: true };
 }

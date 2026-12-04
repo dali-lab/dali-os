@@ -2,6 +2,7 @@ import { prisma } from "~/lib/db.server";
 import { currentTerm, getCoreAccessTermIds } from "~/lib/roles";
 import { coreCycleTermIds } from "~/lib/core-cycle.server";
 import { commencementDate } from "~/lib/membership-status.server";
+import { grantCoreTitle } from "~/admin/lib/member-roles.server";
 import { notifyAdminsOfPromotion } from "~/lib/promotion-notify.server";
 import type { AcceptContext, AcceptResult } from "./applicant-groups.server";
 
@@ -69,21 +70,12 @@ export async function defaultCoreReviewerIds(): Promise<string[]> {
 // leadTitle.
 export async function coreOnAccept(ctx: AcceptContext): Promise<AcceptResult> {
   const termIds = await currentCoreCycleTermIds();
-  let created = 0;
-  if (termIds.length > 0) {
-    const existing = await prisma.coreAssignment.findMany({
-      where: { userId: ctx.userId, termId: { in: termIds }, leadTitle: null },
-      select: { termId: true },
-    });
-    const covered = new Set(existing.map((e) => e.termId));
-    const missing = termIds.filter((t) => !covered.has(t));
-    if (missing.length > 0) {
-      await prisma.coreAssignment.createMany({
-        data: missing.map((termId) => ({ userId: ctx.userId, termId, leadTitle: null })),
-      });
-      created = missing.length;
-    }
-  }
+  const { created } = await grantCoreTitle({
+    userId: ctx.userId,
+    leadTitle: null,
+    termIds,
+    actorId: ctx.actorId,
+  });
 
   await notifyAdminsOfPromotion({
     userId: ctx.userId,

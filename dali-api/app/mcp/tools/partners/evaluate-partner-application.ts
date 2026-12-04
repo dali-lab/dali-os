@@ -1,4 +1,5 @@
 import { prisma } from "~/lib/db.server";
+import { updatePartnerApplication } from "~/partners/lib/partner-application-update.server";
 import { isCore } from "~/lib/roles";
 import { logPartnerActivity } from "~/partners/lib/partner-activity.server";
 import {
@@ -110,18 +111,13 @@ export async function runEvaluatePartnerApplication(
         ? Math.min(5, Math.max(1, Math.round(interviewRatingRaw)))
         : null;
 
-    try {
-      await prisma.partnerApplication.update({
-        where: { id: applicationId },
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        data: { evalRubric: rubric as any, ...(interviewRating !== null ? { interviewRating } : {}) },
-      });
-    } catch (e) {
-      if ((e as { code?: string })?.code === "P2025") {
-        throw new McpNotFoundError(`Partner application ${applicationId} not found`);
-      }
-      throw e;
-    }
+    const found = await updatePartnerApplication(
+      applicationId,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      { evalRubric: rubric as any, ...(interviewRating !== null ? { interviewRating } : {}) },
+      { actorUserId: callerId },
+    );
+    if (!found) throw new McpNotFoundError(`Partner application ${applicationId} not found`);
     await logPartnerActivity(prisma, {
       applicationId,
       actorUserId: callerId,
@@ -156,22 +152,17 @@ export async function runEvaluatePartnerApplication(
         "save_acceptance requires at least one of: ambiguityRating, fundingType",
       );
     }
-    try {
-      await prisma.partnerApplication.update({
-        where: { id: applicationId },
-        data: {
-          ...(ambiguityRating !== undefined ? { ambiguityRating } : {}),
-          ...(fundingType !== undefined
-            ? { fundingType: fundingType as (typeof PROJECT_FUNDING_TYPES)[number] }
-            : {}),
-        },
-      });
-    } catch (e) {
-      if ((e as { code?: string })?.code === "P2025") {
-        throw new McpNotFoundError(`Partner application ${applicationId} not found`);
-      }
-      throw e;
-    }
+    const found = await updatePartnerApplication(
+      applicationId,
+      {
+        ...(ambiguityRating !== undefined ? { ambiguityRating } : {}),
+        ...(fundingType !== undefined
+          ? { fundingType: fundingType as (typeof PROJECT_FUNDING_TYPES)[number] }
+          : {}),
+      },
+      { actorUserId: callerId },
+    );
+    if (!found) throw new McpNotFoundError(`Partner application ${applicationId} not found`);
     return { ok: true };
   }
 

@@ -1,12 +1,13 @@
 import { getClientIp } from "~/lib/rate-limit";
 import type { Prisma } from "~/generated/prisma/client";
 import type { AuditAction } from "./audit-actions";
+import type { ClaimedAuditAction } from "./events/registry";
 
 // Re-exported so server callers keep one import for actions + logging.
 export { AUDIT_ACTIONS, type AuditAction } from "./audit-actions";
 
 export type AuditEvent = {
-  action: AuditAction;
+  action: Exclude<AuditAction, ClaimedAuditAction>;
   userId?: string | null;
   targetId?: string | null;
   metadata?: Prisma.InputJsonValue;

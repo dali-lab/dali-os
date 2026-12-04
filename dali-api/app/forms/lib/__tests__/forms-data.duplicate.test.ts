@@ -63,6 +63,7 @@ describe("runFormsAction duplicate-form", () => {
         draftIntro: "draft intro",
       },
       { id: true },
+      { request: undefined },
     );
   });
 
@@ -84,6 +85,7 @@ describe("runFormsAction duplicate-form", () => {
     expect(createForm).toHaveBeenCalledWith(
       expect.objectContaining({ draftQuestions: VERSION_QUESTIONS, draftIntro: "version intro" }),
       { id: true },
+      { request: undefined },
     );
   });
 

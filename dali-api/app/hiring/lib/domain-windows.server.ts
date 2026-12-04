@@ -1,5 +1,5 @@
 import { prisma } from "~/lib/db.server";
-import { logAuditEvent } from "~/lib/audit";
+import { setCycleDomain } from "~/hiring/lib/cycle-domain.server";
 import type { ApplicationCycleStatus } from "~/generated/prisma/enums";
 
 async function latestCycleStatus(cycleId: string): Promise<ApplicationCycleStatus> {
@@ -67,19 +67,13 @@ export async function setDomainReady(
   } else if (status !== "Draft") {
     return "Domains can only change while the cycle is in Draft or Open";
   }
-  await prisma.domainApplicationCycle.upsert({
-    where: { domainId_applicationCycleId: { domainId, applicationCycleId: cycleId } },
-    update: { isReady },
-    create: { domainId, applicationCycleId: cycleId, isReady },
+  await setCycleDomain({
+    cycleId,
+    domainId,
+    data: { isReady },
+    forced: audit?.forced,
+    actorId: audit?.actorId,
+    request: audit?.request,
   });
-  if (audit) {
-    await logAuditEvent({
-      action: "domain.ready.set",
-      userId: audit.actorId,
-      targetId: domainId,
-      metadata: { cycleId, ready: isReady, ...(audit.forced ? { forced: true } : {}) },
-      request: audit.request,
-    });
-  }
   return null;
 }

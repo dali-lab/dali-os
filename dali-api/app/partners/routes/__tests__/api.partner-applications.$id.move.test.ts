@@ -6,12 +6,15 @@ vi.mock("~/lib/auth", () => ({
   forbidden: vi.fn(() => new Response(JSON.stringify({ error: "Forbidden" }), { status: 403 })),
 }));
 vi.mock("~/lib/roles");
-vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { isCore } from "~/lib/roles";
-import { logAuditEvent } from "~/lib/audit";
+import { emit } from "~/lib/events/emit.server";
 import { action } from "~/partners/routes/api.partner-applications.$id.move";
 
 const db = prisma as unknown as Record<string, any>;
@@ -137,38 +140,34 @@ describe("partner application move — legacy { stage, position }", () => {
   });
 });
 
-describe("partner application move — audit trail", () => {
-  it("logs a cross-column move with the stage before and after", async () => {
+describe("partner application move — events", () => {
+  const stageEvent = (from: string, to: string) =>
+    expect.objectContaining({
+      type: "partner.application.stage.changed",
+      entityId: APP_ID,
+      actor: { kind: "member", userId: "core-1" },
+      data: { from, to },
+    });
+
+  it("emits a stage change for a cross-column move", async () => {
     await callAction({ stage: "Interview", position: 0 });
-
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({
-        action: "partner.application.stage",
-        userId: "core-1",
-        targetId: APP_ID,
-        metadata: { from: "New", to: "Interview" },
-      }),
-    );
+    expect(emit).toHaveBeenCalledWith(db, stageEvent("New", "Interview"));
   });
 
-  it("logs a drag with orderedIds the same way", async () => {
+  it("emits a stage change for a drag with orderedIds", async () => {
     db.partnerApplication.findMany.mockResolvedValue([{ id: APP_ID }, { id: "other-1" }]);
-
     await callAction({ stage: "Interview", orderedIds: ["other-1", APP_ID] });
-
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "partner.application.stage", metadata: { from: "New", to: "Interview" } }),
-    );
+    expect(emit).toHaveBeenCalledWith(db, stageEvent("New", "Interview"));
   });
 
-  it("logs nothing when a card is only reordered inside its own column", async () => {
+  it("emits nothing when a card is only reordered inside its own column", async () => {
     await callAction({ stage: "New", position: 3 });
-    expect(logAuditEvent).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 
-  it("logs nothing for a refused move", async () => {
+  it("emits nothing for a refused move", async () => {
     (isCore as any).mockResolvedValue(false);
     await callAction({ stage: "Interview", position: 0 });
-    expect(logAuditEvent).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 });

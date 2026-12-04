@@ -1,6 +1,8 @@
 import type { Prisma } from "~/generated/prisma/client";
 import { logError } from "~/lib/log.server";
 import { prisma } from "~/lib/db.server";
+import { SYSTEM } from "~/lib/events/actor";
+import { createReleaseNote } from "~/lib/release-notes.server";
 import { getAppEnv } from "~/lib/app-env";
 import { getFeatureFlagRows } from "~/lib/feature-flags.server";
 import { githubAppClient, parseRepo } from "~/lib/github";
@@ -156,8 +158,8 @@ async function draftChunk(prs: PullForPrompt[]): Promise<number> {
   const keysByPr = await captureKeysByPr([...new Set(entries.flatMap((e) => e.prNumbers))]);
   for (const entry of entries) {
     const videoKey = pickCaptureVideoKey(keysByPr, entry.prNumbers);
-    await prisma.releaseNote.create({
-      data: {
+    await createReleaseNote(
+      {
         status: "Draft",
         title: entry.title,
         summary: entry.summary,
@@ -168,7 +170,8 @@ async function draftChunk(prs: PullForPrompt[]): Promise<number> {
         contentJson: bodyToBlocks(entry.body) as Prisma.InputJsonValue,
         ...(videoKey ? { videoKey, videoSource: "scripted" } : {}),
       },
-    });
+      SYSTEM,
+    );
   }
   return entries.length;
 }

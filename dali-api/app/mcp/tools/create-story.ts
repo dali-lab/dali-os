@@ -1,6 +1,7 @@
 // MCP `create_story` — Core or project member. Mirrors api.epics.$id.stories.
 
 import { prisma } from "~/lib/db.server";
+import { createStory } from "~/projects/lib/stories.server";
 import { canEditProject } from "./access";
 import { STATUS_OVERRIDE_PROPERTY, parseStatusOverride } from "./_status-override";
 
@@ -42,23 +43,12 @@ export async function runCreateStory(callerId: string, input: Input) {
     throw new CreateStoryError("Forbidden", 403);
   }
 
-  const last = await prisma.userStory.findFirst({
-    where: { epicId: input.epicId },
-    orderBy: { position: "desc" },
-    select: { position: true },
-  });
-  const position = last ? last.position + 1 : 0;
-
   const notes = input.notes?.trim() ?? "";
-  const story = await prisma.userStory.create({
-    data: {
-      epicId: input.epicId,
-      title,
-      notes: notes === "" ? null : notes,
-      ...(statusOverride ? { statusOverride } : {}),
-      position,
-    },
-    select: { id: true },
+  const story = await createStory({
+    epicId: input.epicId,
+    projectId: epic.projectId,
+    fields: { title, notes: notes === "" ? null : notes, statusOverride },
+    actorId: callerId,
   });
 
   return { id: story.id };

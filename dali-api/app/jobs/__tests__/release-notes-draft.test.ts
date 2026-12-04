@@ -3,10 +3,11 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 vi.mock("~/lib/db.server", () => ({
   prisma: {
     scheduledJob: { findUnique: vi.fn(), update: vi.fn() },
-    releaseNote: { findMany: vi.fn(), create: vi.fn() },
+    releaseNote: { findMany: vi.fn() },
     aiUsage: { upsert: vi.fn() },
   },
 }));
+vi.mock("~/lib/release-notes.server", () => ({ createReleaseNote: vi.fn() }));
 vi.mock("~/lib/app-env", () => ({ getAppEnv: vi.fn(() => "prod") }));
 vi.mock("~/lib/feature-flags.server", () => ({ getFeatureFlagRows: vi.fn() }));
 vi.mock("~/lib/github", () => ({ githubAppClient: vi.fn(), parseRepo: (v: string) => {
@@ -21,6 +22,7 @@ vi.mock("~/lib/log.server", () => ({ logError: vi.fn() }));
 vi.mock("~/lib/s3.server", () => ({ listObjectKeys: vi.fn(async () => []) }));
 
 import { prisma } from "~/lib/db.server";
+import { createReleaseNote } from "~/lib/release-notes.server";
 import { getAppEnv } from "~/lib/app-env";
 import { getFeatureFlagRows } from "~/lib/feature-flags.server";
 import { githubAppClient } from "~/lib/github";
@@ -94,7 +96,7 @@ beforeEach(() => {
   vi.mocked(getFeatureFlagRows).mockResolvedValue(new Map([["release-notes", { enabled: true }]]) as never);
   vi.mocked(githubAppClient).mockReturnValue(gh as never);
   p.releaseNote.findMany.mockResolvedValue([]);
-  p.releaseNote.create.mockResolvedValue({});
+  vi.mocked(createReleaseNote).mockResolvedValue({} as never);
   vi.mocked(listObjectKeys).mockResolvedValue([]);
 });
 
@@ -151,7 +153,8 @@ describe("runReleaseNotesDraft", () => {
     expect(accept?.({ text: "Sorry, here are the notes:", inputTokens: 0, outputTokens: 0 })).toBe(false);
     expect(recordTokenUsage).toHaveBeenCalledWith("system:release-notes-draft", expect.any(String), 10, 5);
 
-    const data = p.releaseNote.create.mock.calls[0][0].data;
+    expect(vi.mocked(createReleaseNote).mock.calls[0][1]).toEqual({ kind: "system" });
+    const data = vi.mocked(createReleaseNote).mock.calls[0][0];
     expect(data).toMatchObject({
       status: "Draft",
       prNumbers: [10],
@@ -219,7 +222,7 @@ describe("runReleaseNotesDraft", () => {
     vi.mocked(listObjectKeys).mockResolvedValue(["release-notes/pr-10/demo.mp4"]);
     await runReleaseNotesDraft();
     expect(listObjectKeys).toHaveBeenCalledWith("release-notes/pr-10/");
-    expect(p.releaseNote.create.mock.calls[0][0].data).toMatchObject({
+    expect(vi.mocked(createReleaseNote).mock.calls[0][0]).toMatchObject({
       area: null,
       draftNote: "Might be internal",
       videoKey: "release-notes/pr-10/demo.mp4",
@@ -234,14 +237,14 @@ describe("runReleaseNotesDraft", () => {
     vi.mocked(listObjectKeys).mockRejectedValue(boom);
     await runReleaseNotesDraft();
     expect(logError).toHaveBeenCalledWith("jobs.release-notes-draft.capture-keys", boom, { pr: 10 });
-    expect(p.releaseNote.create.mock.calls[0][0].data.videoKey).toBeUndefined();
+    expect(vi.mocked(createReleaseNote).mock.calls[0][0].videoKey).toBeUndefined();
   });
 
   it("does not advance the cursor when the model output is not JSON", async () => {
     setup({ lastSha: "old", prs: [ghPr(10)] });
     aiReturns("Sorry, I cannot.");
     await expect(runReleaseNotesDraft()).rejects.toThrow(/JSON array/);
-    expect(p.releaseNote.create).not.toHaveBeenCalled();
+    expect(createReleaseNote).not.toHaveBeenCalled();
     expect(p.scheduledJob.update).not.toHaveBeenCalled();
   });
 
@@ -256,6 +259,6 @@ describe("runReleaseNotesDraft", () => {
     setup({ lastSha: "old", prs: [ghPr(10)] });
     aiReturns(JSON.stringify([entry([99])]));
     expect((await runReleaseNotesDraft()).items).toBe(0);
-    expect(p.releaseNote.create).not.toHaveBeenCalled();
+    expect(createReleaseNote).not.toHaveBeenCalled();
   });
 });

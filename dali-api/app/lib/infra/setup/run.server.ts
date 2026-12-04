@@ -1,7 +1,6 @@
 import type { Prisma } from "~/generated/prisma/client";
 import { prisma } from "~/lib/db.server";
-import { logAuditEvent } from "~/lib/audit";
-import type { AuditAction } from "~/lib/audit-actions";
+import { logAuditEvent, type AuditEvent } from "~/lib/audit";
 import { logError } from "~/lib/log.server";
 import { currentTerm } from "~/lib/roles";
 import * as fly from "~/lib/infra/fly.server";
@@ -233,7 +232,7 @@ async function finish(runId: string, steps: Steps) {
 
 type Actor = { userId: string; request?: Request };
 
-async function audited(action: AuditAction, runId: string, actor: Actor, metadata: Record<string, unknown> = {}) {
+async function audited(action: AuditEvent["action"], runId: string, actor: Actor, metadata: Record<string, unknown> = {}) {
   const run = await loadRun(runId);
   await logAuditEvent({
     action,

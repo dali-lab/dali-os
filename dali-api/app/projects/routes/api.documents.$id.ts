@@ -1,11 +1,12 @@
 import type { Route } from "./+types/api.documents.$id";
 import type { AuthSuccess } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
+import { updatePage } from "~/drive/lib/page-update.server";
 import { requireProjectEditAccess, requireMemberSession } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { errorResponse } from "~/lib/http-error.server";
-import { logAuditEvent } from "~/lib/audit";
 import { notebookErrorResponse, trashNotebook } from "~/calendar/lib/notebooks.server";
+import { trashPage } from "~/drive/lib/page-trash.server";
 import { isRoot, ROOT_DELETE_ERROR, CLEARED_FOLDER_TYPE } from "~/drive/lib/drive-roots";
 import {
   PageRenameError,
@@ -79,17 +80,10 @@ export async function action({ request, params }: Route.ActionArgs) {
       }
       // The tabs go to Trash with their notebook, and come back with it.
       try {
-        await trashNotebook(pageId, auth.user.sub);
+        await trashNotebook(pageId, auth.user.sub, request);
       } catch (err) {
         return withCors(request, notebookErrorResponse(err));
       }
-      await logAuditEvent({
-        action: "document.delete",
-        userId: auth.user.sub,
-        targetId: pageId,
-        metadata: { workspaceType: page.workspaceType, soft: true, notebook: true },
-        request,
-      });
       return withCors(request, Response.json({ ok: true }));
     }
     if (page.kind === "Folder") {
@@ -117,16 +111,12 @@ export async function action({ request, params }: Route.ActionArgs) {
         );
       }
     }
-    await prisma.page.update({
-      where: { id: pageId },
-      data: { archivedAt: new Date(), ...CLEARED_FOLDER_TYPE },
-    });
-    await logAuditEvent({
-      action: "document.delete",
-      userId: auth.user.sub,
-      targetId: pageId,
-      metadata: { workspaceType: page.workspaceType, soft: true },
+    await trashPage({
+      pageId,
+      actorId: auth.user.sub,
       request,
+      subtree: false,
+      data: CLEARED_FOLDER_TYPE,
     });
     return withCors(request, Response.json({ ok: true }));
   }
@@ -167,6 +157,6 @@ export async function action({ request, params }: Route.ActionArgs) {
     data.coverImageUrl = cover || null;
   }
 
-  await prisma.page.update({ where: { id: pageId }, data });
+  await updatePage({ pageId, data, actorId: auth.user.sub, request });
   return withCors(request, Response.json({ ok: true }));
 }

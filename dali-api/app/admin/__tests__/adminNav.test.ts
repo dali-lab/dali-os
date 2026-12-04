@@ -15,7 +15,7 @@ const payroll = sectionByKey("payroll")!;
 describe("visibleTabs", () => {
   it("hides admin-only tabs from Core members", () => {
     expect(visibleTabs(accounts, false).map((t) => t.key)).toEqual(["security"]);
-    expect(visibleTabs(accounts, true).map((t) => t.key)).toEqual(["users", "security"]);
+    expect(visibleTabs(accounts, true).map((t) => t.key)).toEqual(["users", "security", "service-accounts"]);
   });
 
   it("hides every tab of an admin-only section from Core members", () => {

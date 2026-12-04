@@ -11,7 +11,7 @@
 
 import { prisma } from "~/lib/db.server";
 import { isCore } from "~/lib/roles";
-import { logAuditEvent } from "~/lib/audit";
+import { createPartnerContact, updatePartnerContact } from "~/partners/lib/partner-contact-records.server";
 import { normalizeEmail } from "~/partners/lib/magic-link.server";
 import { isPartnerChannel } from "~/partners/lib/partner-contact";
 import {
@@ -78,8 +78,8 @@ export async function runManagePartnerContact(
       return { id: existing.id, name: existing.name, linkedExisting: true };
     }
 
-    const contact = await prisma.partnerContact.create({
-      data: {
+    const contact = await createPartnerContact(
+      {
         name,
         email,
         title: (input.title as string | undefined)?.trim() || null,
@@ -89,14 +89,8 @@ export async function runManagePartnerContact(
         notes: (input.notes as string | undefined)?.trim() || null,
         preferredChannel: preferredChannelRaw ?? null,
       },
-      select: { id: true, name: true },
-    });
-    await logAuditEvent({
-      action: "partner.member.update",
-      userId: callerId,
-      targetId: contact.id,
-      metadata: { created: true, via: "mcp" },
-    });
+      { actorUserId: callerId, via: "mcp" },
+    );
     return { id: contact.id, name: contact.name, linkedExisting: false };
   }
 
@@ -127,17 +121,12 @@ export async function runManagePartnerContact(
   if (preferredChannelRaw !== undefined) data.preferredChannel = preferredChannelRaw;
 
   try {
-    await prisma.partnerContact.update({ where: { id: contactId }, data });
+    await updatePartnerContact(contactId, data, { actorUserId: callerId });
   } catch (e) {
     if ((e as { code?: string })?.code === "P2002") {
       throw new McpInvalidError("Another partner contact already uses that email address");
     }
     throw e;
   }
-  await logAuditEvent({
-    action: "partner.member.update",
-    userId: callerId,
-    targetId: contactId,
-  });
   return { ok: true };
 }

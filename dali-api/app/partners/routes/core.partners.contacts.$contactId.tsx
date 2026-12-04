@@ -30,7 +30,7 @@ import { redirectToLogin } from "~/lib/login-next";
 import { prisma } from "~/lib/db.server";
 import { isCore } from "~/lib/roles";
 import { coreHandle } from "~/core/coreNav";
-import { logAuditEvent } from "~/lib/audit";
+import { updatePartnerContact } from "~/partners/lib/partner-contact-records.server";
 import { cn } from "~/lib/cn";
 import { useOsChrome } from "~/components/os-chrome";
 import {
@@ -165,22 +165,17 @@ export async function action({ request, params }: Route.ActionArgs) {
     const preferredChannel = isPartnerChannel(preferredChannelRaw) ? preferredChannelRaw : null;
 
     try {
-      await prisma.partnerContact.update({
-        where: { id: contact.id },
-        data: { name, email, title, phone, linkedinUrl, affiliation, notes, preferredChannel },
-      });
+      await updatePartnerContact(
+        contact.id,
+        { name, email, title, phone, linkedinUrl, affiliation, notes, preferredChannel },
+        { actorUserId: auth.user.sub, request },
+      );
     } catch (e) {
       if ((e as { code?: string })?.code === "P2002") {
         return { error: "Another partner contact already uses that email address." };
       }
       throw e;
     }
-    await logAuditEvent({
-      action: "partner.member.update",
-      userId: auth.user.sub,
-      targetId: contact.id,
-      request,
-    });
     return { ok: true };
   }
 

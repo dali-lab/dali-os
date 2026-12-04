@@ -1,13 +1,13 @@
 // POST /api/meeting-recordings/:id/result — Modal's callback once a
 // transcription job finishes. No session: verified by HMAC
-// (X-Dali-Timestamp / X-Dali-Signature, see transcription/hmac.ts) instead.
+// (X-Dali-Timestamp / X-Dali-Signature, see lib/hmac.server.ts) instead.
 // Idempotent — see applyResult.
 //
 // NEVER log the raw body (it's the transcript) or DIARIZE_SECRET.
 
 import type { Route } from "./+types/api.meeting-recordings.$id.result";
 import { prisma } from "~/lib/db.server";
-import { verifyHmac } from "~/lib/transcription/hmac.server";
+import { verifyHmac } from "~/lib/hmac.server";
 import { applyResult } from "~/calendar/lib/meeting-recording.server";
 import type { ModalCallbackBody, ModalProgress, ModalProgressBody } from "~/lib/transcription/modal";
 

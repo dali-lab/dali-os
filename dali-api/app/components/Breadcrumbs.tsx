@@ -142,6 +142,8 @@ const SEGMENT_LABELS: Record<string, string> = {
   community: 'Community',
   profile: 'Profile',
   settings: 'Settings',
+  developer: 'API keys & webhooks',
+  'service-accounts': 'Service accounts',
   help: 'Help',
 }
 

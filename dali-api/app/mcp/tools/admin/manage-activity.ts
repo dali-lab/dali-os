@@ -3,7 +3,6 @@
 
 import { prisma } from "~/lib/db.server";
 import { isCore } from "~/lib/roles";
-import { logAuditEvent } from "~/lib/audit";
 import {
   listActivitiesForAdmin,
   createActivity,
@@ -114,14 +113,8 @@ export async function runManageActivity(ctx: McpCtx, args: Args) {
           : new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000),
       },
       ctx.user.id,
+      ctx.request,
     );
-    await logAuditEvent({
-      action: "activities.create",
-      userId: ctx.user.id,
-      targetId: activity.id,
-      metadata: { kind: args.kind, name: args.name.trim() },
-      request: ctx.request,
-    });
     return { ok: true, id: activity.id };
   }
 
@@ -140,13 +133,7 @@ export async function runManageActivity(ctx: McpCtx, args: Args) {
       ...(args.audienceEveryone !== undefined
         ? { audienceEveryone: args.audienceEveryone }
         : {}),
-    });
-    await logAuditEvent({
-      action: "activities.update",
-      userId: ctx.user.id,
-      targetId: args.activityId,
-      request: ctx.request,
-    });
+    }, ctx.user.id, ctx.request);
     return { ok: true };
   }
 
@@ -160,14 +147,7 @@ export async function runManageActivity(ctx: McpCtx, args: Args) {
       select: { id: true },
     });
     if (!existing) throw new McpNotFoundError("Activity not found.");
-    await setActivityStatus(args.activityId, args.status as ActivityStatus);
-    await logAuditEvent({
-      action: "activities.status",
-      userId: ctx.user.id,
-      targetId: args.activityId,
-      metadata: { status: args.status },
-      request: ctx.request,
-    });
+    await setActivityStatus(args.activityId, args.status as ActivityStatus, ctx.user.id, ctx.request);
     return { ok: true };
   }
 
@@ -187,13 +167,7 @@ export async function runManageActivity(ctx: McpCtx, args: Args) {
     if (!existing) throw new McpNotFoundError("Activity not found.");
     if (existing.status !== "Draft")
       throw new McpInvalidError("Only Draft activities can be deleted — archive it first.");
-    await deleteActivity(args.activityId);
-    await logAuditEvent({
-      action: "activities.delete",
-      userId: ctx.user.id,
-      targetId: args.activityId,
-      request: ctx.request,
-    });
+    await deleteActivity(args.activityId, ctx.user.id, ctx.request);
     return { ok: true };
   }
 

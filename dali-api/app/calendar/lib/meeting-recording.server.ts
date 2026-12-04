@@ -7,6 +7,17 @@
 // NEVER log transcript text, chunk bytes, or a presigned chunk URL.
 
 import { prisma, Prisma } from "~/lib/db.server";
+import {
+  emit,
+  emitMany,
+  MAX_EMIT_MANY,
+  memberActor,
+  SYSTEM,
+  withEvents,
+  type ActorInput,
+  type AnyEmitArgs,
+} from "~/lib/events/emit.server";
+import { logAuditEvent } from "~/lib/audit";
 import { authorizeCollabDoc } from "~/lib/collabAuth.server";
 import { isPresenceRoom } from "~/collab/roomName";
 import { getApiBaseUrl } from "~/lib/app-env";
@@ -129,17 +140,16 @@ export async function createRecording(
   documentName: string,
   meeting: { scheduledMeetingId?: string; occurrenceStart?: Date | null } = {},
   client: RecordingClient = {},
+  request?: Request,
 ): Promise<CreateRecordingResult> {
   const stale = await prisma.meetingRecording.findMany({
     where: { userId, finalizedAt: null, createdAt: { lt: new Date(Date.now() - STALE_MS) } },
-    select: { id: true },
+    select: { id: true, userId: true, scheduledMeetingId: true },
   });
   for (const row of stale) {
     await deletePrefix(row.id);
   }
-  if (stale.length > 0) {
-    await prisma.meetingRecording.deleteMany({ where: { id: { in: stale.map((r) => r.id) } } });
-  }
+  await deleteRecordings(stale, SYSTEM, { reason: "stale" });
 
   const active = await prisma.meetingRecording.count({
     where: { status: { in: ["Pending", "Recording"] } },
@@ -150,17 +160,28 @@ export async function createRecording(
   if (existing) return { busy: existing };
 
   try {
-    return await prisma.meetingRecording.create({
-      data: {
-        userId,
-        documentName,
-        // Segment 0's start is explicit here so `claim`'s
-        // `segmentStarts[segment]` always has an entry for the current segment.
-        segmentStarts: [0],
-        ...(meeting.scheduledMeetingId ? { scheduledMeetingId: meeting.scheduledMeetingId } : {}),
-        ...(meeting.occurrenceStart ? { occurrenceStart: meeting.occurrenceStart } : {}),
-        ...client,
-      },
+    return await withEvents(async (tx) => {
+      const created = await tx.meetingRecording.create({
+        data: {
+          userId,
+          documentName,
+          // Segment 0's start is explicit here so `claim`'s
+          // `segmentStarts[segment]` always has an entry for the current segment.
+          segmentStarts: [0],
+          ...(meeting.scheduledMeetingId ? { scheduledMeetingId: meeting.scheduledMeetingId } : {}),
+          ...(meeting.occurrenceStart ? { occurrenceStart: meeting.occurrenceStart } : {}),
+          ...client,
+        },
+      });
+      await emit(tx, {
+        type: "meeting_recording.started",
+        entityId: created.id,
+        actor: memberActor(userId),
+        data: { scheduledMeetingId: meeting.scheduledMeetingId ?? null },
+        auditMetadata: { documentName },
+        request,
+      });
+      return created;
     });
   } catch (err) {
     // Two Records in the same instant: the partial unique index rejects the
@@ -253,10 +274,22 @@ export async function recordChunk(
 
 /** Page: ask for the recording to stop. A session the app/browser never
  *  claimed (still Pending) just ends outright. */
-export async function requestStop(rec: Pick<MeetingRecording, "id" | "status">): Promise<void> {
-  await prisma.meetingRecording.update({
-    where: { id: rec.id },
-    data: rec.status === "Pending" ? { status: "Stopped", stopRequested: true } : { stopRequested: true },
+export async function requestStop(
+  rec: Pick<MeetingRecording, "id" | "status">,
+  by: { actorId: string; final: boolean; byOwner: boolean; request?: Request },
+): Promise<void> {
+  await withEvents(async (tx) => {
+    await tx.meetingRecording.update({
+      where: { id: rec.id },
+      data: rec.status === "Pending" ? { status: "Stopped", stopRequested: true } : { stopRequested: true },
+    });
+    await emit(tx, {
+      type: "meeting_recording.stopped",
+      entityId: rec.id,
+      actor: memberActor(by.actorId),
+      data: { final: by.final, byOwner: by.byOwner },
+      request: by.request,
+    });
   });
 }
 
@@ -386,13 +419,16 @@ async function failRecording(
   message: string,
   opts: { keepAudio?: boolean } = {},
 ): Promise<void> {
-  await prisma.meetingRecording.update({
-    where: { id: rec.id },
-    data: {
-      status: "Failed",
-      error: message.slice(0, 500),
-      ...(opts.keepAudio ? {} : { finalizedAt: new Date() }),
-    },
+  await withEvents(async (tx) => {
+    await tx.meetingRecording.update({
+      where: { id: rec.id },
+      data: {
+        status: "Failed",
+        error: message.slice(0, 500),
+        ...(opts.keepAudio ? {} : { finalizedAt: new Date() }),
+      },
+    });
+    await emit(tx, { type: "meeting_recording.failed", entityId: rec.id, actor: SYSTEM, data: {} });
   });
   if (!opts.keepAudio) await deletePrefix(rec.id);
 }
@@ -426,14 +462,17 @@ export async function applyResult(
   if (rec.status === "Done") return;
 
   if (body.error) {
-    await prisma.meetingRecording.update({
-      where: { id: rec.id },
-      data: {
-        status: "Failed",
-        progress: Prisma.DbNull,
-        error: body.error.slice(0, 500),
-        finalizedAt: rec.finalizedAt ?? new Date(),
-      },
+    await withEvents(async (tx) => {
+      await tx.meetingRecording.update({
+        where: { id: rec.id },
+        data: {
+          status: "Failed",
+          progress: Prisma.DbNull,
+          error: body.error!.slice(0, 500),
+          finalizedAt: rec.finalizedAt ?? new Date(),
+        },
+      });
+      await emit(tx, { type: "meeting_recording.failed", entityId: rec.id, actor: SYSTEM, data: {} });
     });
     return;
   }
@@ -451,17 +490,98 @@ export async function applyResult(
       ? dedupeCrossChannel(merged)
       : merged;
 
-  await prisma.meetingRecording.update({
-    where: { id: rec.id },
-    data: {
-      status: "Done",
-      progress: Prisma.DbNull,
-      error: null,
-      words,
-      lines,
-      finalizedAt: rec.finalizedAt ?? new Date(),
-    },
+  await withEvents(async (tx) => {
+    await tx.meetingRecording.update({
+      where: { id: rec.id },
+      data: {
+        status: "Done",
+        progress: Prisma.DbNull,
+        error: null,
+        words,
+        lines,
+        finalizedAt: rec.finalizedAt ?? new Date(),
+      },
+    });
+    await emit(tx, { type: "meeting_recording.transcribed", entityId: rec.id, actor: SYSTEM, data: {} });
   });
+}
+
+type DiscardableRecording = {
+  id: string;
+  userId: string;
+  scheduledMeetingId: string | null;
+  documentName?: string;
+  status?: string;
+};
+
+type DiscardReason = "user" | "stale" | "unclaimed" | "retention";
+
+async function discardRecordings(
+  rows: DiscardableRecording[],
+  actor: ActorInput,
+  opts: { reason: DiscardReason; request?: Request },
+): Promise<void> {
+  const { reason } = opts;
+  for (let i = 0; i < rows.length; i += MAX_EMIT_MANY) {
+    const chunk = rows.slice(i, i + MAX_EMIT_MANY);
+    await withEvents(async (tx) => {
+      await tx.meetingRecording.deleteMany({ where: { id: { in: chunk.map((r) => r.id) } } });
+      await emitMany(
+        tx,
+        chunk.map(
+          (row): AnyEmitArgs =>
+            reason === "user"
+              ? {
+                  type: "meeting_recording.discarded",
+                  entityId: row.id,
+                  actor,
+                  data: { ownerId: row.userId, scheduledMeetingId: row.scheduledMeetingId, reason },
+                  ...(row.documentName ? { auditMetadata: { documentName: row.documentName, status: row.status ?? null } } : {}),
+                  request: opts.request,
+                }
+              : {
+                  type: "meeting_recording.expired",
+                  entityId: row.id,
+                  actor,
+                  data: { ownerId: row.userId, scheduledMeetingId: row.scheduledMeetingId, reason },
+                  request: opts.request,
+                },
+        ),
+      );
+    });
+  }
+}
+
+async function auditSystemRemoval(reason: DiscardReason, count: number): Promise<void> {
+  if (count === 0) return;
+  await logAuditEvent({ action: "recording.system_removal", metadata: { reason, count } });
+}
+
+export async function deleteRecordings(
+  rows: DiscardableRecording[],
+  actor: ActorInput,
+  opts: { reason: DiscardReason; request?: Request },
+): Promise<void> {
+  await discardRecordings(rows, actor, opts);
+  if (opts.reason !== "user") await auditSystemRemoval(opts.reason, rows.length);
+}
+
+const PURGE_BATCHES_PER_RUN = 20;
+
+export async function purgeExpiredRecordings(finalizedBefore: Date): Promise<number> {
+  let purged = 0;
+  for (let batch = 0; batch < PURGE_BATCHES_PER_RUN; batch++) {
+    const rows = await prisma.meetingRecording.findMany({
+      where: { finalizedAt: { not: null, lt: finalizedBefore } },
+      select: { id: true, userId: true, scheduledMeetingId: true },
+      take: MAX_EMIT_MANY,
+    });
+    if (rows.length === 0) break;
+    await discardRecordings(rows, SYSTEM, { reason: "retention" });
+    purged += rows.length;
+  }
+  await auditSystemRemoval("retention", purged);
+  return purged;
 }
 
 const DEFAULT_SPEAKER_LABEL: Record<Channel, string> = { mic: "You", call: "Others" };

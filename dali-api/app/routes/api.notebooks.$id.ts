@@ -2,7 +2,6 @@ import type { Route } from "./+types/api.notebooks.$id";
 import { z } from "zod";
 import { requireMemberSession } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
-import { logAuditEvent } from "~/lib/audit";
 import { parseJson } from "~/lib/validate";
 import {
   addToNotebook,
@@ -66,40 +65,18 @@ export async function action({ request, params }: Route.ActionArgs) {
         await addToNotebook(body.pageId, notebookId, actorId);
         return withCors(request, Response.json({ ok: true }));
       case "merge-into": {
-        const result = await mergeNotebooks(notebookId, body.targetId, actorId);
-        await logAuditEvent({
-          action: "notebook.merge",
-          userId: actorId,
-          targetId: notebookId,
-          metadata: { intoNotebookId: body.targetId, moved: result.moved },
-          request,
-        });
+        const result = await mergeNotebooks(notebookId, body.targetId, actorId, request);
         return withCors(request, Response.json({ ok: true, ...result }));
       }
       case "dissolve": {
-        const result = await dissolveNotebook(notebookId, actorId);
-        await logAuditEvent({
-          action: "notebook.dissolve",
-          userId: actorId,
-          targetId: notebookId,
-          metadata: { moved: result.moved },
-          request,
-        });
+        const result = await dissolveNotebook(notebookId, actorId, request);
         return withCors(request, Response.json({ ok: true, ...result }));
       }
       case "trash":
-        await trashNotebook(notebookId, actorId);
-        await logAuditEvent({ action: "notebook.trash", userId: actorId, targetId: notebookId, request });
+        await trashNotebook(notebookId, actorId, request);
         return withCors(request, Response.json({ ok: true }));
       case "trash-note": {
-        const result = await trashNote(body.pageId, actorId, notebookId);
-        await logAuditEvent({
-          action: "document.delete",
-          userId: actorId,
-          targetId: body.pageId,
-          metadata: { soft: true, notebookId, notebookTrashed: result.notebookTrashed },
-          request,
-        });
+        const result = await trashNote(body.pageId, actorId, notebookId, request);
         return withCors(request, Response.json({ ok: true, ...result }));
       }
     }

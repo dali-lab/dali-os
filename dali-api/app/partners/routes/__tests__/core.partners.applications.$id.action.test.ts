@@ -1,13 +1,20 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/partners/lib/partner-application-update.server", () => ({ updatePartnerApplication: vi.fn() }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), isNonMember: vi.fn(async () => false) }));
 vi.mock("~/lib/roles");
+vi.mock("~/projects/lib/project-settings.server", () => ({ updateProjectSettings: vi.fn() }));
 vi.mock("~/lib/feature-flags.server");
 vi.mock("~/partners/lib/partner-emails.server");
 vi.mock("~/partners/lib/partner-application-delete.server", () => ({ deletePartnerApplication: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
+import { updateProjectSettings } from "~/projects/lib/project-settings.server";
 import { requireAuth } from "~/lib/auth";
 import { isCore, getUserRoles } from "~/lib/roles";
 import { isFeatureEnabled } from "~/lib/feature-flags.server";
@@ -18,6 +25,7 @@ import {
   sendLearnMoreRequestEmail,
   sendDecisionAcceptedEmail,
 } from "~/partners/lib/partner-emails.server";
+import { updatePartnerApplication } from "~/partners/lib/partner-application-update.server";
 import { deletePartnerApplication } from "~/partners/lib/partner-application-delete.server";
 import { action } from "~/partners/routes/core.partners.applications.$id";
 
@@ -39,6 +47,7 @@ function callAction(fields: Record<string, string | string[]>) {
 }
 
 const applicant = { name: "Ada", email: "ada@acme.com" };
+const actor = { actorUserId: "core-1", request: expect.any(Request) };
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -50,11 +59,14 @@ beforeEach(() => {
   (getUserRoles as any).mockResolvedValue({ isCore: true });
   (isFeatureEnabled as any).mockResolvedValue(true);
   db.partnerApplication.findUnique.mockResolvedValue({
+    stage: "New",
     applicantContactId: "c1",
     applicantContact: applicant,
     title: "Gallery Kiosk",
   });
   db.partnerApplication.update.mockResolvedValue({});
+  db.$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(db));
+  vi.mocked(updatePartnerApplication).mockResolvedValue(true);
   db.partnerMeeting.create.mockResolvedValue({});
   db.partnerMeeting.update.mockResolvedValue({});
   db.partnerMeeting.updateMany = vi.fn().mockResolvedValue({ count: 1 });
@@ -124,9 +136,7 @@ describe("triage / decision intents", () => {
     expect(sendLearnMoreRequestEmail).not.toHaveBeenCalled();
 
     await callAction({ intent: "learn-more", whatWeNeed: "Share user research" });
-    expect(db.partnerApplication.update).toHaveBeenCalledWith(
-      expect.objectContaining({ data: { decisionReason: "Share user research" } }),
-    );
+    expect(updatePartnerApplication).toHaveBeenCalledWith(APP_ID, { decisionReason: "Share user research" }, actor);
     expect(sendLearnMoreRequestEmail).toHaveBeenCalledWith("ada@acme.com", "Ada", "Share user research", { applicationId: APP_ID, actorUserId: "core-1" });
   });
 
@@ -161,7 +171,7 @@ describe("eval + acceptance intents", () => {
       evalNotes: "Strong team",
       interviewRating: "4",
     });
-    const arg = db.partnerApplication.update.mock.calls[0][0];
+    const arg = { data: vi.mocked(updatePartnerApplication).mock.calls[0][1] as any };
     expect(arg.data.evalRubric).toMatchObject({
       feasibility: 4,
       impact: 5,
@@ -174,7 +184,7 @@ describe("eval + acceptance intents", () => {
 
   it("acceptance stores ambiguity rating (clamped) and funding type", async () => {
     await callAction({ intent: "acceptance", ambiguityRating: "9", fundingType: "DALI_GL" });
-    const arg = db.partnerApplication.update.mock.calls[0][0];
+    const arg = { data: vi.mocked(updatePartnerApplication).mock.calls[0][1] as any };
     expect(arg.data.ambiguityRating).toBe(5); // clamped to 5
     expect(arg.data.fundingType).toBe("DALI_GL");
   });
@@ -238,6 +248,7 @@ describe("details preserve term planning", () => {
     db.partnerApplicationTargetTerm = { deleteMany: vi.fn(), createMany: vi.fn() };
     db.term.findMany.mockResolvedValue([{ id: "retained" }, { id: "added" }]);
     await callAction({ intent: "details", summary: "Updated", targetTermId: ["retained", "added"] });
+    expect(updatePartnerApplication).toHaveBeenCalledWith(APP_ID, { summary: "Updated" }, actor, db);
     expect(db.partnerApplicationTargetTerm.deleteMany).toHaveBeenCalledWith({
       where: { applicationId: APP_ID, termId: { notIn: ["retained", "added"] } },
     });
@@ -252,20 +263,14 @@ describe("summary intent", () => {
   it("updates only the summary, leaving target terms untouched", async () => {
     db.partnerApplicationTargetTerm = { deleteMany: vi.fn(), createMany: vi.fn() };
     await callAction({ intent: "summary", summary: "A fresh synopsis" });
-    expect(db.partnerApplication.update).toHaveBeenCalledWith({
-      where: { id: APP_ID },
-      data: { summary: "A fresh synopsis" },
-    });
+    expect(updatePartnerApplication).toHaveBeenCalledWith(APP_ID, { summary: "A fresh synopsis" }, actor);
     expect(db.partnerApplicationTargetTerm.deleteMany).not.toHaveBeenCalled();
     expect(db.partnerApplicationTargetTerm.createMany).not.toHaveBeenCalled();
   });
 
   it("clears the summary when the submitted value is blank", async () => {
     await callAction({ intent: "summary", summary: "   " });
-    expect(db.partnerApplication.update).toHaveBeenCalledWith({
-      where: { id: APP_ID },
-      data: { summary: null },
-    });
+    expect(updatePartnerApplication).toHaveBeenCalledWith(APP_ID, { summary: null }, actor);
   });
 });
 
@@ -273,40 +278,42 @@ describe("icon intent", () => {
   it("saves on the application before promotion", async () => {
     db.partnerApplication.findUnique.mockResolvedValue({ resultingProjectId: null });
     await callAction({ intent: "icon", iconEmoji: "🚀" }).catch(() => undefined);
-    expect(db.partnerApplication.update).toHaveBeenCalledWith({ where: { id: APP_ID }, data: { iconEmoji: "🚀" } });
+    expect(updatePartnerApplication).toHaveBeenCalledWith(APP_ID, { iconEmoji: "🚀" }, actor);
   });
 
   it("saves on the project after promotion", async () => {
     db.partnerApplication.findUnique.mockResolvedValue({ resultingProjectId: "p1" });
     db.project.update.mockResolvedValue({});
     await callAction({ intent: "icon", iconEmoji: "🚀" }).catch(() => undefined);
-    expect(db.project.update).toHaveBeenCalledWith({ where: { id: "p1" }, data: { iconEmoji: "🚀" } });
-    expect(db.partnerApplication.update).not.toHaveBeenCalled();
+    expect(updateProjectSettings).toHaveBeenCalledWith(
+      expect.objectContaining({ projectId: "p1", isCore: true, patch: { iconEmoji: "🚀" } }),
+    );
+    expect(updatePartnerApplication).not.toHaveBeenCalled();
   });
 
   it("clears the icon", async () => {
     db.partnerApplication.findUnique.mockResolvedValue({ resultingProjectId: null });
     await callAction({ intent: "icon" }).catch(() => undefined);
-    expect(db.partnerApplication.update).toHaveBeenCalledWith({ where: { id: APP_ID }, data: { iconEmoji: null } });
+    expect(updatePartnerApplication).toHaveBeenCalledWith(APP_ID, { iconEmoji: null }, actor);
   });
 });
 
 describe("pi intent", () => {
   it("sets a Core member as PI", async () => {
     await callAction({ intent: "pi", piUserId: "core-2" }).catch(() => undefined);
-    expect(db.partnerApplication.update).toHaveBeenCalledWith({ where: { id: APP_ID }, data: { piUserId: "core-2" } });
+    expect(updatePartnerApplication).toHaveBeenCalledWith(APP_ID, { piUserId: "core-2" }, actor);
   });
 
   it("clears the PI", async () => {
     await callAction({ intent: "pi" }).catch(() => undefined);
-    expect(db.partnerApplication.update).toHaveBeenCalledWith({ where: { id: APP_ID }, data: { piUserId: null } });
+    expect(updatePartnerApplication).toHaveBeenCalledWith(APP_ID, { piUserId: null }, actor);
   });
 
   it("refuses someone outside Core", async () => {
     (isCore as any).mockImplementation(async (id: string) => id === "core-1");
     const res = await callAction({ intent: "pi", piUserId: "member-1" });
     expect(res).toMatchObject({ error: expect.stringContaining("Core") });
-    expect(db.partnerApplication.update).not.toHaveBeenCalled();
+    expect(updatePartnerApplication).not.toHaveBeenCalled();
   });
 });
 
@@ -326,7 +333,8 @@ describe("promote intent", () => {
       domains: [],
     });
     const tx = {
-      project: { create: vi.fn().mockResolvedValue({ id: "proj-new" }) },
+      project: { create: vi.fn().mockResolvedValue({ id: "proj-new", name: "Gallery Kiosk", kind: "Standard", status: "Active" }) },
+      event: { create: vi.fn() },
       partnerApplication: {
         findUnique: vi.fn().mockResolvedValue({ stage: "Accepted" }),
         update: vi.fn(),

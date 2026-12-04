@@ -1,11 +1,10 @@
 import { redirect } from "react-router";
 import type { Route } from "./+types/admin.domains";
 import { adminHandle } from "~/admin/adminNav";
-import { prisma } from "~/lib/db.server";
-import { ensureDomainGroup } from "~/lib/groups.server";
 import { requireAuth, forbidden } from "~/lib/auth";
 import { isAdmin, isCore, currentTerm } from "~/lib/roles";
-import { describeDomainUsage, DOMAIN_USAGE_COUNT_SELECT } from "~/admin/lib/domain-usage";
+import { createDomain, deleteDomain } from "~/admin/lib/domains.server";
+import { addDomainLead, removeDomainLead } from "~/admin/lib/domain-leads.server";
 import { parseLevel } from "~/admin/lib/eligibility";
 import {
   applyEligibilityWithNotify,
@@ -40,14 +39,7 @@ export async function action({ request }: Route.ActionArgs) {
   if (intent === "create-domain") {
     const name = String(formData.get("name") ?? "").trim();
     if (!name) return Response.json({ error: "Name is required" }, { status: 400 });
-    // Phase 2: code + displayName required. Derive code from the name by
-    // stripping non-alnum (admin can rename later). displayName mirrors
-    // name on create; both editable post-create.
-    const code = name.replace(/[^A-Za-z0-9]/g, "") || "Domain";
-    const domain = await prisma.domain.create({
-      data: { name, code, displayName: name },
-    });
-    await ensureDomainGroup(domain.id, domain.displayName);
+    await createDomain({ name, actorId: auth.user.sub, request });
     return null;
   }
 
@@ -55,17 +47,7 @@ export async function action({ request }: Route.ActionArgs) {
     const domainId = String(formData.get("domainId") ?? "");
     if (!domainId) return Response.json({ error: "domainId is required" }, { status: 400 });
 
-    const result = await prisma.$transaction(async (tx) => {
-      const domain = await tx.domain.findUnique({
-        where: { id: domainId },
-        include: { _count: { select: DOMAIN_USAGE_COUNT_SELECT } },
-      });
-      if (!domain) return { kind: "not-found" as const };
-      const blocking = describeDomainUsage(domain._count);
-      if (blocking.length > 0) return { kind: "in-use" as const, blocking };
-      await tx.domain.delete({ where: { id: domainId } });
-      return { kind: "ok" as const };
-    });
+    const result = await deleteDomain({ domainId, actorId: auth.user.sub, request });
 
     if (result.kind === "not-found") {
       return Response.json({ error: "Domain not found" }, { status: 404 });
@@ -89,19 +71,13 @@ export async function action({ request }: Route.ActionArgs) {
         { status: 500 },
       );
     }
-    await prisma.domainLeadAssignment.upsert({
-      where: {
-        userId_domainId_termId: { userId, domainId, termId: term.id },
-      },
-      update: {},
-      create: { userId, domainId, termId: term.id },
-    });
+    await addDomainLead({ userId, domainId, termId: term.id, actorId: auth.user.sub, request });
     return null;
   }
 
   if (intent === "remove-domain-lead") {
     const assignmentId = formData.get("assignmentId") as string;
-    await prisma.domainLeadAssignment.delete({ where: { id: assignmentId } });
+    await removeDomainLead({ assignmentId, actorId: auth.user.sub, request });
     return null;
   }
 
@@ -112,14 +88,14 @@ export async function action({ request }: Route.ActionArgs) {
     if (!userId || !domainId || !level) {
       return Response.json({ error: "userId, domainId, and level are required" }, { status: 400 });
     }
-    await applyEligibilityWithNotify({ userId, domainId, level, actorId: auth.user.sub });
+    await applyEligibilityWithNotify({ userId, domainId, level, actorId: auth.user.sub, request });
     return null;
   }
 
   if (intent === "remove-eligibility") {
     const id = String(formData.get("eligibilityId") ?? "");
     if (!id) return Response.json({ error: "eligibilityId is required" }, { status: 400 });
-    await removeEligibility({ id });
+    await removeEligibility({ id, actorId: auth.user.sub, request });
     return null;
   }
 

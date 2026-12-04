@@ -1,5 +1,11 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+  emitMany: vi.fn().mockResolvedValue(undefined),
+}));
+
 // Kept off the credential key so secret scanners don't read the fixture as a real one.
 const ONE_TIME = vi.hoisted(() => "provisioned-once");
 
@@ -76,6 +82,7 @@ function setupWaitlisted(
         startTermId: opts.startTermCode ? `t-${opts.startTermCode}` : null,
         startTerm: opts.startTermCode ? { code: opts.startTermCode } : null,
         applicationCycle: {
+          applicants: "Students",
           offerRespondBy: opts.offerRespondBy ?? null,
           waitlistRespondBy: null,
           termId: opts.cycleTermCode ? `t-${opts.cycleTermCode}` : null,

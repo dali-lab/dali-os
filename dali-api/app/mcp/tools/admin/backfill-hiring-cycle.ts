@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { prisma } from "~/lib/db.server";
 import { isAdmin } from "~/lib/roles";
-import { logAuditEvent } from "~/lib/audit";
+import { emit, memberActor, withEvents } from "~/lib/events/emit.server";
 import { createForm } from "~/forms/lib/form-page.server";
 import { resolveFilingFolder, singletonSlot } from "~/drive/lib/drive-receivers.server";
 import { ensureRoot } from "~/drive/lib/drive-roots.server";
@@ -359,7 +359,7 @@ export async function runBackfillHiringCycle(ctx: McpCtx, rawArgs: unknown) {
     interviewsCreated: 0,
   };
 
-  const resultCycleId = await prisma.$transaction(
+  const resultCycleId = await withEvents(
     async (tx) => {
       let cycleRowId: string;
       let applicationFormId: string | null;
@@ -713,18 +713,19 @@ export async function runBackfillHiringCycle(ctx: McpCtx, rawArgs: unknown) {
         }
       }
 
+      const { cycleCreated, cycleAppended, ...numericCounts } = counts;
+      await emit(tx, {
+        type: "hiring.cycle.backfilled",
+        entityId: cycleRowId,
+        actor: memberActor(callerId),
+        data: { cycleId: cycleRowId, counts: numericCounts },
+        auditMetadata: { name: cycleName, cycleCreated, cycleAppended },
+        request: ctx.request,
+      });
       return cycleRowId;
     },
     { timeout: TX_TIMEOUT_MS, maxWait: TX_MAX_WAIT_MS },
   );
-
-  await logAuditEvent({
-    action: "hiring.cycle.backfill",
-    userId: callerId,
-    targetId: resultCycleId,
-    metadata: { name: cycleName, ...counts },
-    request: ctx.request,
-  });
 
   return { ok: true, cycleId: resultCycleId, ...counts };
 }

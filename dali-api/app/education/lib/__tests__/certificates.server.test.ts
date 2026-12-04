@@ -2,12 +2,20 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/gmail", () => ({ sendEmail: vi.fn() }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+  emitMany: vi.fn().mockResolvedValue(undefined),
+}));
+vi.mock("~/lib/notify.server", () => ({ notify: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("~/lib/gmail-integration.server", () => ({
   getSender: vi.fn().mockResolvedValue(null),
   noteSenderHealth: vi.fn(),
 }));
 
 import { prisma } from "~/lib/db.server";
+import { emit, emitMany } from "~/lib/events/emit.server";
+import { notify } from "~/lib/notify.server";
 import {
   certificateEligibility,
   closeOutOffering,
@@ -186,8 +194,11 @@ describe("closeOutOffering", () => {
     mockPrisma.$queryRaw.mockResolvedValue([]);
     mockPrisma.educationCertificate.create.mockResolvedValue({ id: "cert-1" });
     mockPrisma.educationOffering.update.mockResolvedValue({});
-    mockPrisma.cECredit.create.mockResolvedValue({});
+    mockPrisma.cECredit.create.mockResolvedValue({ id: "credit-1" });
     mockPrisma.notification.create.mockResolvedValue({});
+    vi.mocked(notify).mockResolvedValue(undefined as never);
+    vi.mocked(emit).mockResolvedValue(undefined);
+    vi.mocked(emitMany).mockResolvedValue(undefined);
     mockPrisma.term.findFirst.mockResolvedValue({ id: "term-1" });
   });
 
@@ -203,6 +214,64 @@ describe("closeOutOffering", () => {
         data: { applicationId: "app-1", issuedById: "core-1", templateId: null },
       }),
     );
+  });
+
+  it("emits certificate.issued per certificate, then credits, then closed_out, and notifies after the writes", async () => {
+    mockPrisma.educationOffering.findUnique.mockResolvedValue(offeringRow());
+    const request = new Request("http://x");
+    const actor = { kind: "member", userId: "core-1" };
+
+    await closeOutOffering({ offeringId: "off-1", actorId: "core-1", request });
+
+    expect(emitMany).toHaveBeenCalledExactlyOnceWith(prisma, [
+      { type: "education.certificate.issued", entityId: "cert-1", actor, data: { offeringId: "off-1", userId: "user-1" }, request },
+    ]);
+    expect(vi.mocked(emit).mock.calls.map((c) => c[1].type)).toEqual([
+      "education.cecredit.earned",
+      "education.offering.closed_out",
+    ]);
+    expect(vi.mocked(emit).mock.calls[1][1]).toMatchObject({
+      entityId: "off-1",
+      actor,
+      data: { issued: 1, alreadyIssued: 0, ineligible: 1, firstCloseOut: true },
+    });
+    expect(notify).toHaveBeenCalledWith(
+      expect.objectContaining({
+        eventType: "education.certificate",
+        recipients: [{ userId: "user-1", link: "/education/certificates/cert-1" }],
+      }),
+    );
+  });
+
+  it("emits and notifies nothing when a write inside the close-out throws", async () => {
+    mockPrisma.educationOffering.findUnique.mockResolvedValue(offeringRow());
+    mockPrisma.educationOffering.update.mockRejectedValueOnce(new Error("db"));
+    await expect(closeOutOffering({ offeringId: "off-1", actorId: "core-1" })).rejects.toThrow("db");
+    expect(emit).not.toHaveBeenCalledWith(prisma, expect.objectContaining({ type: "education.offering.closed_out" }));
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it("does not stamp or grant credits when another close-out already won the race", async () => {
+    mockPrisma.educationOffering.findUnique
+      .mockResolvedValueOnce(offeringRow())
+      .mockResolvedValueOnce({ closedOutAt: new Date() });
+    await closeOutOffering({ offeringId: "off-1", actorId: "core-1" });
+    expect(mockPrisma.cECredit.create).not.toHaveBeenCalled();
+    expect(mockPrisma.educationOffering.update).not.toHaveBeenCalled();
+  });
+
+  it("uses a passed tx instead of opening a transaction", async () => {
+    mockPrisma.educationOffering.findUnique.mockResolvedValue(offeringRow());
+    const txClient = {
+      $queryRaw: vi.fn().mockResolvedValue([]),
+      educationCertificate: { create: vi.fn().mockResolvedValue({ id: "c" }) },
+      educationOffering: { findUnique: vi.fn().mockResolvedValue({ closedOutAt: null }), update: vi.fn() },
+      cECredit: { create: vi.fn().mockResolvedValue({ id: "cc" }) },
+    };
+    await closeOutOffering({ offeringId: "off-1", actorId: "core-1" }, txClient as never);
+    expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+    expect(txClient.educationCertificate.create).toHaveBeenCalled();
+    expect(emit).toHaveBeenCalledWith(txClient, expect.objectContaining({ type: "education.offering.closed_out" }));
   });
 
   it("is idempotent — re-running skips existing certificates", async () => {
@@ -285,11 +354,32 @@ describe("closeOutOffering", () => {
 describe("reopenOffering", () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    mockPrisma.$transaction.mockImplementation(async (fn: unknown) =>
+      (fn as (tx: unknown) => Promise<unknown>)(mockPrisma),
+    );
+  });
+
+  it("emits offering.reopened, and nothing when the update throws", async () => {
+    mockPrisma.educationOffering.findUnique.mockResolvedValue({ id: "off-1", status: "Archived", closedOutAt: new Date() });
+    const request = new Request("http://x");
+    await reopenOffering({ offeringId: "off-1", actorId: "core-1", request });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "education.offering.reopened",
+      entityId: "off-1",
+      actor: { kind: "member", userId: "core-1" },
+      data: {},
+      request,
+    });
+    vi.mocked(emit).mockClear();
+    mockPrisma.educationOffering.update.mockRejectedValueOnce(new Error("db"));
+    await expect(reopenOffering({ offeringId: "off-1", actorId: "core-1" })).rejects.toThrow("db");
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("clears closedOutAt/closedOutById", async () => {
     mockPrisma.educationOffering.findUnique.mockResolvedValue({
       id: "off-1",
+      status: "Draft",
       closedOutAt: new Date(),
     });
     mockPrisma.educationOffering.update.mockResolvedValue({});

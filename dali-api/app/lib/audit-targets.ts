@@ -34,6 +34,7 @@ const TARGET_RULES: ReadonlyArray<readonly [prefix: string, model: AuditTargetMo
   ["domain.rubric.", "domain"],
   ["domain.mentors.", "domain"],
   ["domain.challenge-form.", "domain"],
+  ["cycle.domain.", "domain"],
   ["email.domain_added_notice", "domain"],
   ["partner.org.", "partnerOrg"],
   ["partner.invite", "partnerOrg"],

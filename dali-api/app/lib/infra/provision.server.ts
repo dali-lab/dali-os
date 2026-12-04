@@ -4,8 +4,7 @@
 
 import { logError } from "~/lib/log.server";
 import { prisma } from "~/lib/db.server";
-import { logAuditEvent } from "~/lib/audit";
-import type { AuditAction } from "~/lib/audit-actions";
+import { logAuditEvent, type AuditEvent } from "~/lib/audit";
 import { refreshProjectInfra } from "~/jobs/infra-snapshot.server";
 import * as fly from "./fly.server";
 import * as neon from "./neon.server";
@@ -56,7 +55,7 @@ export async function provisionProjectInfra(opts: {
 }): Promise<{ errors: string[] }> {
   const { userId, projectId, request, want } = opts;
   const errors: string[] = [];
-  const audit = (action: AuditAction, targetId: string | null, metadata: Record<string, unknown>) =>
+  const audit = (action: AuditEvent["action"], targetId: string | null, metadata: Record<string, unknown>) =>
     logAuditEvent({ action, userId, targetId, metadata: { projectId, ...metadata }, request });
 
   if (want.neon) {

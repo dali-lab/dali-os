@@ -1,6 +1,10 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
   redirectNonMemberToPortal: vi.fn().mockResolvedValue(null),
@@ -53,10 +57,14 @@ const written = () => db.user.update.mock.calls[0][0].data;
 
 beforeEach(() => {
   vi.clearAllMocks();
+  db.$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(db));
   vi.mocked(isAdmin).mockResolvedValue(false);
   vi.mocked(isCore).mockResolvedValue(false);
   db.user.findUnique.mockResolvedValue({ currentLocation: null });
   db.user.update.mockResolvedValue({});
+  db.workExperience.updateMany.mockResolvedValue({ count: 1 });
+  db.workExperience.deleteMany.mockResolvedValue({ count: 1 });
+  db.workExperience.create.mockResolvedValue({});
 });
 
 describe("who may edit a profile", () => {
@@ -299,6 +307,7 @@ describe("Core-only eligibility intents", () => {
       domainId: "d1",
       level: "P1",
       actorId: "core-1",
+      request: expect.any(Request),
     });
   });
 
@@ -319,14 +328,14 @@ describe("Core-only eligibility intents", () => {
       error: "Missing eligibility id.",
     });
     expect(await run({ intent: "remove-eligibility", eligibilityId: "el1" }, { targetId: OTHER })).toBeNull();
-    expect(removeEligibility).toHaveBeenCalledWith({ id: "el1" });
+    expect(removeEligibility).toHaveBeenCalledWith({ id: "el1", actorId: "u-me", request: expect.any(Request) });
   });
 });
 
 describe("wallet pass revocation", () => {
   it("lets a member reset their own pass and nudges their devices", async () => {
     const res = (await run({ intent: "revoke-wallet-pass" })) as Response;
-    expect(rotateWalletSecret).toHaveBeenCalledWith(ME);
+    expect(rotateWalletSecret).toHaveBeenCalledWith(ME, { actorId: ME, request: expect.any(Request) });
     expect(pushWalletPassUpdate).toHaveBeenCalledWith(ME);
     expect(res.headers.get("Location")).toBe(`/members/${ME}`);
   });
@@ -334,7 +343,7 @@ describe("wallet pass revocation", () => {
   it("lets Core revoke someone else's pass", async () => {
     vi.mocked(isCore).mockResolvedValue(true);
     await run({ intent: "revoke-wallet-pass" }, { sub: "core-1", targetId: OTHER });
-    expect(rotateWalletSecret).toHaveBeenCalledWith(OTHER);
+    expect(rotateWalletSecret).toHaveBeenCalledWith(OTHER, { actorId: "core-1", request: expect.any(Request) });
   });
 
   it("refuses a peer revoking someone else's pass", async () => {

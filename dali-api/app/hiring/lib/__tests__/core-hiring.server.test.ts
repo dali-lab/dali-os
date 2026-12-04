@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { prisma } from "~/lib/db.server";
+import { emit } from "~/lib/events/emit.server";
 import { getCoreAccessTermIds, currentTerm } from "~/lib/roles";
 import { coreCycleTermIds } from "~/lib/core-cycle.server";
 import { notifyAdminsOfPromotion } from "~/lib/promotion-notify.server";
@@ -9,12 +10,18 @@ import {
   coreOnAccept,
 } from "~/hiring/lib/core-hiring.server";
 
-vi.mock("~/lib/db.server", () => ({
-  prisma: {
+vi.mock("~/lib/db.server", () => {
+  const prisma = {
     user: { findFirst: vi.fn(), findMany: vi.fn() },
     coreAssignment: { findMany: vi.fn(), createMany: vi.fn() },
     domain: { findFirst: vi.fn() },
-  },
+    $transaction: (fn: (tx: unknown) => unknown) => fn(prisma),
+  };
+  return { prisma };
+});
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("~/lib/roles", () => ({
   getCoreAccessTermIds: vi.fn(),
@@ -115,6 +122,14 @@ describe("coreOnAccept", () => {
       summary: "joined Core",
     });
     expect(result).toEqual({ auditMeta: { coreTermsCreated: 2 }, provision: null });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "member.role.changed",
+      entityId: "u1",
+      actor: { kind: "member", userId: "actor" },
+      data: { before: [], after: ["Core"] },
+      auditMetadata: { targetUserId: "u1" },
+      request: undefined,
+    });
   });
 
   it("is idempotent — only fills the terms not already covered", async () => {

@@ -2,6 +2,7 @@ import { z } from "zod";
 import * as Y from "yjs";
 import { prisma } from "~/lib/db.server";
 import { isCore } from "~/lib/roles";
+import { emit, memberActor, withEvents } from "~/lib/events/emit.server";
 import { canListWorkspace } from "~/drive/lib/page-templates.server";
 import { deckAccess, readDeckModel } from "~/lib/slide-decks.server";
 import { transactDeck } from "~/collab/deck-live.server";
@@ -139,27 +140,46 @@ export async function createSlideTemplate(userId: string, input: CreateTemplateI
   if (JSON.stringify(slides).length > MAX_PAYLOAD_BYTES) return fail(413, "That's too large to save as a template.");
   const existing = await prisma.slideTemplate.count({ where: { workspaceType, workspaceId } });
   if (existing >= MAX_TEMPLATES_PER_SCOPE) return fail(409, "There are too many templates here. Delete some first.");
-  const row = await prisma.slideTemplate.create({
-    data: {
-      kind: input.kind,
-      workspaceType,
-      workspaceId,
-      title: input.title,
-      themeId: input.themeId,
-      slideCount: slides.length,
-      payload: JSON.parse(JSON.stringify(slides)),
-      createdById: userId,
-    },
-    select: { id: true },
+  const row = await withEvents(async (db) => {
+    const created = await db.slideTemplate.create({
+      data: {
+        kind: input.kind,
+        workspaceType,
+        workspaceId,
+        title: input.title,
+        themeId: input.themeId,
+        slideCount: slides.length,
+        payload: JSON.parse(JSON.stringify(slides)),
+        createdById: userId,
+      },
+      select: { id: true },
+    });
+    await emit(db, {
+      type: "slide_template.created",
+      entityId: created.id,
+      actor: memberActor(userId),
+      data: { kind: input.kind, workspaceType, workspaceId },
+      request,
+    });
+    return created;
   });
   return { ok: true, id: row.id };
 }
 
-export async function deleteSlideTemplate(userId: string, id: string): Promise<TemplateResult> {
+export async function deleteSlideTemplate(userId: string, id: string, request?: Request): Promise<TemplateResult> {
   const row = await readableTemplate(userId, id);
   if (!row) return fail(404, "Template not found.");
   if (row.createdById !== userId && !(await isCore(userId))) return fail(403, "Only the person who saved a template or Core can delete it.");
-  await prisma.slideTemplate.delete({ where: { id } });
+  await withEvents(async (db) => {
+    await db.slideTemplate.delete({ where: { id } });
+    await emit(db, {
+      type: "slide_template.deleted",
+      entityId: id,
+      actor: memberActor(userId),
+      data: { workspaceType: row.workspaceType, workspaceId: row.workspaceId },
+      request,
+    });
+  });
   return { ok: true };
 }
 

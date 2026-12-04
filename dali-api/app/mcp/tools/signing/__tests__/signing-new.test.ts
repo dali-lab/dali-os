@@ -66,8 +66,9 @@ vi.mock("~/mcp/registry", async () => {
 
 // ─── Prisma mock ──────────────────────────────────────────────────────────────
 
-vi.mock("~/lib/db.server", () => ({
-  prisma: {
+vi.mock("~/lib/db.server", () => {
+  const prisma = {
+    $transaction: (fn: (tx: unknown) => unknown) => fn(prisma),
     signingSignature: {
       findUnique: vi.fn(),
       findFirst: vi.fn(),
@@ -92,7 +93,13 @@ vi.mock("~/lib/db.server", () => ({
     user: {
       findUnique: vi.fn(),
     },
-  },
+  };
+  return { prisma };
+});
+
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
 }));
 
 // ─── Roles mock ───────────────────────────────────────────────────────────────
@@ -168,6 +175,7 @@ vi.mock("~/lib/signing-fields", () => ({
 
 import { isCore } from "~/lib/roles";
 import { prisma } from "~/lib/db.server";
+import { emit } from "~/lib/events/emit.server";
 import {
   listMySignedDocuments,
   listOutstandingBindings,
@@ -777,6 +785,14 @@ describe("manage_agreement — delete_version", () => {
       where: { id: "v1" },
     });
     expect(result).toEqual({ ok: true });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(
+      prisma,
+      expect.objectContaining({
+        type: "signing.version.deleted",
+        entityId: "v1",
+        data: { documentId: "d1" },
+      }),
+    );
   });
 });
 
@@ -815,6 +831,10 @@ describe("manage_agreement — archive", () => {
       }),
     );
     expect(result).toMatchObject({ ok: true, archived: true });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(
+      prisma,
+      expect.objectContaining({ type: "signing.document.archived", entityId: "d1" }),
+    );
   });
 
   it("unarchives an already-archived document (toggle)", async () => {
@@ -835,6 +855,10 @@ describe("manage_agreement — archive", () => {
       }),
     );
     expect(result).toMatchObject({ ok: true, archived: false });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(
+      prisma,
+      expect.objectContaining({ type: "signing.document.unarchived", entityId: "d1" }),
+    );
   });
 });
 

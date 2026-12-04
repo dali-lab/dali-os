@@ -200,7 +200,7 @@ describe("POST /api/pages/:id/share — share-add / share-change", () => {
   it("grants a user the requested permission and notifies them with the page title", async () => {
     const res = await run("share-add", { principalType: "User", principalId: "u2", permission: "Edit" });
     expect(await res.json()).toEqual({ ok: true, changed: true });
-    expect(addPageShare).toHaveBeenCalledWith("page-1", USER_ID, "User", "u2", "Edit");
+    expect(addPageShare).toHaveBeenCalledWith("page-1", USER_ID, "User", "u2", "Edit", undefined, expect.any(Request));
     expect(notifyDocumentShared).toHaveBeenCalledWith({
       pageId: "page-1",
       pageTitle: "Plan",
@@ -211,12 +211,12 @@ describe("POST /api/pages/:id/share — share-add / share-change", () => {
 
   it("treats an unknown permission as View and an unknown principal type as User", async () => {
     await run("share-change", { principalType: "Robot", principalId: "u2", permission: "Owner" });
-    expect(addPageShare).toHaveBeenCalledWith("page-1", USER_ID, "User", "u2", "View");
+    expect(addPageShare).toHaveBeenCalledWith("page-1", USER_ID, "User", "u2", "View", undefined, expect.any(Request));
   });
 
   it("does not notify for a group, an unchanged grant, or sharing with yourself", async () => {
     await run("share-add", { principalType: "Group", principalId: "g1" });
-    expect(addPageShare).toHaveBeenLastCalledWith("page-1", USER_ID, "Group", "g1", "View");
+    expect(addPageShare).toHaveBeenLastCalledWith("page-1", USER_ID, "Group", "g1", "View", undefined, expect.any(Request));
     vi.mocked(addPageShare).mockResolvedValue({ ok: true, changed: false } as never);
     await run("share-add", { principalId: "u2" });
     vi.mocked(addPageShare).mockResolvedValue({ ok: true, changed: true } as never);
@@ -236,17 +236,23 @@ describe("POST /api/pages/:id/share — share-add / share-change", () => {
 describe("POST /api/pages/:id/share — share-remove, general-access, folder-scope", () => {
   it("removes the named share on the page", async () => {
     expect(await (await run("share-remove", { shareId: "s1" })).json()).toEqual({ ok: true });
-    expect(removePageShare).toHaveBeenCalledWith("page-1", "s1");
+    expect(removePageShare).toHaveBeenCalledWith("page-1", "s1", USER_ID, undefined, expect.any(Request));
   });
 
   it("general-access passes parsed values and falls back to Restricted/View on junk", async () => {
     vi.mocked(setGeneralAccess).mockResolvedValue({ linkAccess: "LabMembers", linkPermission: "Edit" } as never);
     const res = await run("general-access", { linkAccess: "LabMembers", linkPermission: "Edit" });
     expect(await res.json()).toEqual({ ok: true, linkAccess: "LabMembers", linkPermission: "Edit" });
-    expect(setGeneralAccess).toHaveBeenCalledWith("page-1", USER_ID, { linkAccess: "LabMembers", linkPermission: "Edit" });
+    expect(setGeneralAccess).toHaveBeenCalledWith(
+      "page-1",
+      USER_ID,
+      { linkAccess: "LabMembers", linkPermission: "Edit" },
+      undefined,
+      expect.any(Request),
+    );
 
     await run("general-access", { linkAccess: "Everyone", linkPermission: "God" });
-    expect(setGeneralAccess).toHaveBeenLastCalledWith("page-1", USER_ID, { linkAccess: "Restricted", linkPermission: "View" });
+    expect(setGeneralAccess).toHaveBeenLastCalledWith("page-1", USER_ID, { linkAccess: "Restricted", linkPermission: "View" }, undefined, expect.any(Request));
   });
 
   it("turns a refused general-access change into a 400", async () => {
@@ -263,7 +269,7 @@ describe("POST /api/pages/:id/share — share-remove, general-access, folder-sco
       scopeKind: null,
       scopeGroupId: null,
       scopePermission: null,
-    });
+    }, undefined, expect.any(Request));
   });
 
   it("folder-scope passes a group scope with its permission", async () => {
@@ -273,7 +279,7 @@ describe("POST /api/pages/:id/share — share-remove, general-access, folder-sco
       scopeKind: "Group",
       scopeGroupId: "g1",
       scopePermission: "Comment",
-    });
+    }, undefined, expect.any(Request));
   });
 });
 

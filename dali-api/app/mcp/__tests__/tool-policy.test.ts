@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import type { UserRoles } from "~/lib/roles";
 import type { McpToolDef } from "../registry";
-import { audienceAllows, toolAnnotations } from "../tool-policy";
+import { audienceAllows, keyAllowsTool, toolAnnotations } from "../tool-policy";
 
 const roles = (over: Partial<UserRoles> = {}): UserRoles => ({
   isLabMemberOrAlum: true,
@@ -73,5 +73,38 @@ describe("toolAnnotations", () => {
       destructiveHint: false,
       openWorldHint: true,
     });
+  });
+});
+
+describe("keyAllowsTool", () => {
+  it("lets a personal key reach ordinary member tools", () => {
+    expect(keyAllowsTool("read_page", null)).toBe(true);
+    expect(keyAllowsTool("manage_task", undefined)).toBe(true);
+  });
+
+  it("hides Core and admin tools from every key", () => {
+    expect(keyAllowsTool("list_partner_orgs", null)).toBe(false);
+    expect(keyAllowsTool("manage_group", null)).toBe(false);
+    expect(keyAllowsTool("list_partner_orgs", "project")).toBe(false);
+  });
+
+  it("hides the excluded member tools from every key", () => {
+    for (const name of ["search_mail", "draft_mail", "sign_document", "manage_expense", "list_card_charges", "manage_personal_note"]) {
+      expect(keyAllowsTool(name, null)).toBe(false);
+      expect(keyAllowsTool(name, "project")).toBe(false);
+    }
+  });
+
+  it("limits a service key to its policy's allowlist", () => {
+    expect(keyAllowsTool("read_page", "member_read")).toBe(true);
+    expect(keyAllowsTool("manage_task", "member_read")).toBe(false);
+    expect(keyAllowsTool("manage_task", "project")).toBe(true);
+    expect(keyAllowsTool("manage_page", "project")).toBe(false);
+    expect(keyAllowsTool("read_page", "public_site")).toBe(false);
+  });
+
+  it("does not treat inherited object keys as tools", () => {
+    expect(keyAllowsTool("constructor", null)).toBe(true);
+    expect(keyAllowsTool("constructor", "member_read")).toBe(false);
   });
 });

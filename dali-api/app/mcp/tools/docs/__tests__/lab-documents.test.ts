@@ -1,4 +1,10 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
+import { prisma as __txDb } from "~/lib/db.server";
+import { beforeEach as __txBefore } from "vitest";
 
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/roles", async (orig) => {
@@ -12,11 +18,13 @@ vi.mock("~/lib/pages.server", () => ({
   MAX_PAGE_DEPTH: 6,
 }));
 vi.mock("~/lib/pageAccess.server", () => ({ getPageAccess: vi.fn() }));
+vi.mock("~/drive/lib/page-trash.server", () => ({ trashPage: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { isCore, isLabMemberOrAlum } from "~/lib/roles";
 import { createLabPage, pageDepth, collectSubtree } from "~/lib/pages.server";
 import { getPageAccess } from "~/lib/pageAccess.server";
+import { trashPage } from "~/drive/lib/page-trash.server";
 import {
   LIST_LAB_DOCUMENTS_TOOL,
   runListLabDocuments,
@@ -38,6 +46,7 @@ const mockPrisma = prisma as unknown as {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(collectSubtree).mockResolvedValue({ ids: [], height: 0 });
+  vi.mocked(trashPage).mockResolvedValue({ archivedDescendants: 0 });
 });
 
 describe("list_lab_documents", () => {
@@ -195,60 +204,52 @@ describe("trashing a lab page", () => {
       status: 400,
       message: "This is a Drive root and can't be deleted",
     });
-    expect(mockPrisma.page.update).not.toHaveBeenCalled();
+    expect(trashPage).not.toHaveBeenCalled();
   });
 
   it("clears a receiver's type columns in the same update that archives it", async () => {
     mockPrisma.page.findUnique.mockResolvedValue({ id: "p1", workspaceType: "Lab", workspaceId: null, archivedAt: null, createdById: "u1", folderType: "Agreements" });
     vi.mocked(isCore).mockResolvedValue(true);
-    mockPrisma.page.update.mockResolvedValue({ id: "p1" });
 
     await runDeleteLabDocument("u1", { pageId: "p1" });
 
-    expect(mockPrisma.page.update).toHaveBeenCalledWith({
-      where: { id: "p1" },
-      data: { archivedAt: expect.any(Date), folderType: null, processType: null, processId: null },
+    expect(trashPage).toHaveBeenCalledWith({
+      pageId: "p1",
+      actorId: "u1",
+      via: "mcp",
+      data: { folderType: null, processType: null, processId: null },
     });
   });
 
   it("archives the page when caller is the creator", async () => {
     mockPrisma.page.findUnique.mockResolvedValue({ id: "p1", workspaceType: "Lab", workspaceId: null, archivedAt: null, createdById: "u1" });
     vi.mocked(isCore).mockResolvedValue(false);
-    mockPrisma.page.update.mockResolvedValue({ id: "p1" });
 
     const out = await runDeleteLabDocument("u1", { pageId: "p1" });
     expect(out).toEqual({ ok: true, archivedDescendants: 0 });
-    expect(mockPrisma.page.update).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ archivedAt: expect.any(Date) }) }),
-    );
-    expect(mockPrisma.page.updateMany).not.toHaveBeenCalled();
+    expect(trashPage).toHaveBeenCalledWith(expect.objectContaining({ pageId: "p1", actorId: "u1", via: "mcp" }));
   });
 
   it("trashes a folder's whole subtree with it", async () => {
     mockPrisma.page.findUnique.mockResolvedValue({ id: "f1", workspaceType: "Lab", workspaceId: null, archivedAt: null, createdById: "u1" });
     vi.mocked(isCore).mockResolvedValue(false);
-    vi.mocked(collectSubtree).mockResolvedValue({ ids: ["c1", "c2", "g1"], height: 2 });
+    vi.mocked(trashPage).mockResolvedValue({ archivedDescendants: 3 });
 
     const out = await runDeleteLabDocument("u1", { pageId: "f1" });
 
-    expect(collectSubtree).toHaveBeenCalledWith("f1");
-    expect(mockPrisma.page.updateMany).toHaveBeenCalledWith({
-      where: { id: { in: ["c1", "c2", "g1"] }, archivedAt: null },
-      data: { archivedAt: expect.any(Date), folderType: null, processType: null, processId: null },
-    });
-    expect(mockPrisma.page.update).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: "f1" }, data: expect.objectContaining({ archivedAt: expect.any(Date) }) }),
-    );
+    expect(trashPage).toHaveBeenCalledWith(expect.objectContaining({ pageId: "f1", via: "mcp" }));
     expect(out).toEqual({ ok: true, archivedDescendants: 3 });
   });
 
   it("trashes nothing when the caller can't trash the folder", async () => {
     mockPrisma.page.findUnique.mockResolvedValue({ id: "f1", workspaceType: "Lab", workspaceId: null, archivedAt: null, createdById: "u2" });
     vi.mocked(isCore).mockResolvedValue(false);
-    vi.mocked(collectSubtree).mockResolvedValue({ ids: ["c1"], height: 1 });
 
     await expect(runDeleteLabDocument("u1", { pageId: "f1" })).rejects.toMatchObject({ status: 403 });
-    expect(mockPrisma.page.updateMany).not.toHaveBeenCalled();
-    expect(mockPrisma.page.update).not.toHaveBeenCalled();
+    expect(trashPage).not.toHaveBeenCalled();
   });
+});
+
+__txBefore(() => {
+  (__txDb as any).$transaction = vi.fn((arg: any) => (typeof arg === "function" ? arg(__txDb) : Promise.all(arg)));
 });

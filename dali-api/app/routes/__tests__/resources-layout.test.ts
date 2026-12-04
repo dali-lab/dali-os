@@ -1,5 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("~/resources/lib/resources-page.server", () => ({
+  createResourcesPage: vi.fn(),
+  updateResourcesPageBanner: vi.fn(),
+  setResourcesPagePublished: vi.fn(),
+  deleteResourcesPage: vi.fn(),
+}));
 vi.mock("~/lib/db.server", () => ({
   prisma: {
     resourcesPage: { findUnique: vi.fn(), findFirst: vi.fn(), update: vi.fn() },
@@ -12,6 +18,7 @@ vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn() }));
 vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: vi.fn() }));
 vi.mock("~/components/doc", () => ({ uploadEditorImage: vi.fn() }));
 
+import { updateResourcesPageBanner } from "~/resources/lib/resources-page.server";
 import { prisma } from "~/lib/db.server";
 import { currentTerm, getUserRoles, isCore, isLabMember } from "~/lib/roles";
 import { isNonMember, redirectPartnerToPortal, requireAuth } from "~/lib/auth";
@@ -49,7 +56,6 @@ beforeEach(() => {
   vi.mocked(currentTerm).mockResolvedValue({ id: "t1" } as never);
   db.domainLeadAssignment.findFirst.mockResolvedValue(null);
   db.resourcesPage.findUnique.mockResolvedValue(page() as never);
-  db.resourcesPage.update.mockResolvedValue({} as never);
 });
 
 describe("loader", () => {
@@ -84,19 +90,25 @@ describe("banner action", () => {
 
   it("saves the title and cover for an editor", async () => {
     expect(await post({ intent: "banner", title: "  Design   studio ", url: "pattern:orbit-field" })).toEqual({ ok: true });
-    expect(db.resourcesPage.update).toHaveBeenCalledWith({ where: { id: "p1" }, data: { title: "Design studio", coverUrl: "pattern:orbit-field" } });
+    expect(updateResourcesPageBanner).toHaveBeenCalledWith({
+      actorId: "u1",
+      pageId: "p1",
+      title: "Design studio",
+      coverUrl: "pattern:orbit-field",
+      request: expect.any(Request),
+    });
   });
 
   it("keeps a stored legacy cover with a decor query valid", async () => {
     await post({ intent: "banner", title: "Design", url: "pattern:petal-ledger?d=frame,seal&c=plum" });
-    expect(db.resourcesPage.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ coverUrl: "pattern:petal-ledger?d=frame,seal&c=plum" }) }));
+    expect(updateResourcesPageBanner).toHaveBeenCalledWith(expect.objectContaining({ coverUrl: "pattern:petal-ledger?d=frame,seal&c=plum" }));
   });
 
   it("accepts an uploaded image and clears the cover on an empty url", async () => {
     await post({ intent: "banner", title: "Design", url: "/api/upload/raw?key=uploads%2Fa.webp" });
-    expect(db.resourcesPage.update).toHaveBeenLastCalledWith(expect.objectContaining({ data: { title: "Design", coverUrl: "/api/upload/raw?key=uploads%2Fa.webp" } }));
+    expect(updateResourcesPageBanner).toHaveBeenLastCalledWith(expect.objectContaining({ title: "Design", coverUrl: "/api/upload/raw?key=uploads%2Fa.webp" }));
     await post({ intent: "banner", title: "Design", url: "" });
-    expect(db.resourcesPage.update).toHaveBeenLastCalledWith(expect.objectContaining({ data: { title: "Design", coverUrl: null } }));
+    expect(updateResourcesPageBanner).toHaveBeenLastCalledWith(expect.objectContaining({ title: "Design", coverUrl: null }));
   });
 
   it("rejects a blank title and an arbitrary image url", async () => {
@@ -104,13 +116,13 @@ describe("banner action", () => {
     expect(blank.status).toBe(400);
     const bad = await post({ intent: "banner", title: "Design", url: "https://example.com/a.png" });
     expect(bad.status).toBe(400);
-    expect(db.resourcesPage.update).not.toHaveBeenCalled();
+    expect(updateResourcesPageBanner).not.toHaveBeenCalled();
   });
 
   it("refuses anyone who can't edit the hub", async () => {
     db.resourcesPage.findUnique.mockResolvedValue(page() as never);
     await expect(post({ intent: "banner", title: "Hacked", url: "" })).rejects.toMatchObject({ status: 403 });
-    expect(db.resourcesPage.update).not.toHaveBeenCalled();
+    expect(updateResourcesPageBanner).not.toHaveBeenCalled();
   });
 
   it("rejects an unknown intent", async () => {

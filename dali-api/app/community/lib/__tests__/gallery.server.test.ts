@@ -7,14 +7,14 @@ const db = vi.hoisted(() => ({
     groupBy: vi.fn(),
     findFirst: vi.fn(),
     findMany: vi.fn(),
-    createMany: vi.fn(),
-    deleteMany: vi.fn(),
-    updateMany: vi.fn(),
+    createManyAndReturn: vi.fn(),
+    delete: vi.fn(),
+    updateManyAndReturn: vi.fn(),
     count: vi.fn(),
   },
   galleryReaction: { deleteMany: vi.fn(), upsert: vi.fn(), findMany: vi.fn(async () => [] as { emoji: string }[]) },
   customEmoji: { count: vi.fn(async () => 0), findMany: vi.fn(async () => []) },
-  galleryComment: { create: vi.fn(), deleteMany: vi.fn() },
+  galleryComment: { create: vi.fn(), findFirst: vi.fn(), delete: vi.fn() },
   galleryReport: { upsert: vi.fn(), count: vi.fn(), deleteMany: vi.fn() },
   $transaction: vi.fn(),
   $queryRawUnsafe: vi.fn(),
@@ -33,6 +33,11 @@ const s3 = vi.hoisted(() => ({
 }));
 
 vi.mock("~/lib/db.server", () => ({ prisma: db }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+  emitMany: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/notify.server", () => ({ notify }));
 vi.mock("~/lib/photo", () => ({ resolvePhotoUrl: vi.fn(async () => null) }));
 vi.mock("~/lib/s3.server", () => s3);
@@ -40,6 +45,7 @@ vi.mock("~/lib/mentions.server", () => mentions);
 vi.mock("~/lib/rate-limit", () => ({ checkRateLimit: vi.fn(() => null) }));
 vi.mock("~/community/lib/community.server", () => ({ requireCommunityViewer: vi.fn() }));
 
+import { emit, emitMany } from "~/lib/events/emit.server";
 import {
   countNewerPosts,
   galleryAction,
@@ -79,6 +85,13 @@ beforeEach(() => {
   s3.isS3Configured.mockReturnValue(false);
   db.galleryPost.findFirst.mockResolvedValue({ id: "p1", authorId: "author", caption: "Demo day" });
   db.galleryReaction.deleteMany.mockResolvedValue({ count: 0 });
+  db.$transaction.mockImplementation(async (fn: (tx: unknown) => unknown) => fn(db));
+  db.galleryPost.createManyAndReturn.mockImplementation(async ({ data }: { data: unknown[] }) =>
+    data.map((_, i) => ({ id: `n${i}` })),
+  );
+  db.galleryPost.updateManyAndReturn.mockResolvedValue([{ id: "p1" }]);
+  db.galleryComment.create.mockResolvedValue({ id: "c1" });
+  db.galleryComment.findFirst.mockResolvedValue({ id: "c1", postId: "p1" });
   db.galleryReport.count.mockResolvedValue(1);
 });
 
@@ -273,9 +286,13 @@ describe("galleryAction create", () => {
   it("makes one post per photo, first photo newest", async () => {
     const res = await run({ intent: "create", posts: JSON.stringify([photo("one"), photo("two")]) });
     expect(res).toMatchObject({ ok: true, created: 2 });
-    const rows = db.galleryPost.createMany.mock.calls[0][0].data;
+    const rows = db.galleryPost.createManyAndReturn.mock.calls[0][0].data;
     expect(rows.map((r: { caption: string }) => r.caption)).toEqual(["one", "two"]);
     expect(rows.every((r: { authorId: string }) => r.authorId === "me")).toBe(true);
+    expect(emitMany).toHaveBeenCalledExactlyOnceWith(db, [
+      { type: "gallery_post.created", entityId: "n0", actor: { kind: "member", userId: "me" }, data: { albumId: null }, request: expect.any(Request) },
+      { type: "gallery_post.created", entityId: "n1", actor: { kind: "member", userId: "me" }, data: { albumId: null }, request: expect.any(Request) },
+    ]);
     expect(rows[0].createdAt.getTime()).toBeGreaterThan(rows[1].createdAt.getTime());
   });
 
@@ -287,7 +304,7 @@ describe("galleryAction create", () => {
     };
     const res = await run({ intent: "create", posts: JSON.stringify([{ ...photo("x"), ...keys }]) });
     expect(res).toMatchObject({ ok: true, created: 1 });
-    expect(db.galleryPost.createMany.mock.calls[0][0].data[0]).toMatchObject(keys);
+    expect(db.galleryPost.createManyAndReturn.mock.calls[0][0].data[0]).toMatchObject(keys);
   });
 
   it("sorts a photo by when it was taken and the rest by when they were posted", async () => {
@@ -296,7 +313,7 @@ describe("galleryAction create", () => {
       posts: JSON.stringify([{ ...photo("old"), takenAt: "2019-03-04T23:22:05Z" }, photo("new")]),
     });
     expect(res).toMatchObject({ ok: true, created: 2 });
-    const [old, fresh] = db.galleryPost.createMany.mock.calls[0][0].data;
+    const [old, fresh] = db.galleryPost.createManyAndReturn.mock.calls[0][0].data;
     expect(old.takenAt).toEqual(new Date("2019-03-04T23:22:05Z"));
     expect(old.feedAt).toEqual(old.takenAt);
     expect(fresh.takenAt).toBeNull();
@@ -307,7 +324,7 @@ describe("galleryAction create", () => {
     const theirs = { ...photo("x"), imageKey: `uploads/gallery/other/${UUID}-a.jpg` };
     const res = await run({ intent: "create", posts: JSON.stringify([theirs]) });
     expect(res).toMatchObject({ status: 400, ok: false });
-    expect(db.galleryPost.createMany).not.toHaveBeenCalled();
+    expect(db.galleryPost.createManyAndReturn).not.toHaveBeenCalled();
   });
 });
 
@@ -370,6 +387,14 @@ describe("galleryAction comment", () => {
     await run({ intent: "comment", postId: "p1", body: "  great shot  " });
     expect(db.galleryComment.create).toHaveBeenCalledWith({
       data: { postId: "p1", authorId: "me", body: "great shot" },
+      select: { id: true },
+    });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "gallery_comment.created",
+      entityId: "c1",
+      actor: { kind: "member", userId: "me" },
+      data: { postId: "p1" },
+      request: expect.any(Request),
     });
     expect(notify).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -411,16 +436,46 @@ describe("galleryAction comment", () => {
 
   it("lets members delete only their own comments and Core any", async () => {
     await run({ intent: "delete-comment", commentId: "c1" });
-    expect(db.galleryComment.deleteMany).toHaveBeenLastCalledWith({ where: { id: "c1", authorId: "me" } });
+    expect(db.galleryComment.findFirst).toHaveBeenLastCalledWith(expect.objectContaining({ where: { id: "c1", authorId: "me" } }));
     await run({ intent: "delete-comment", commentId: "c1" }, core);
-    expect(db.galleryComment.deleteMany).toHaveBeenLastCalledWith({ where: { id: "c1" } });
+    expect(db.galleryComment.findFirst).toHaveBeenLastCalledWith(expect.objectContaining({ where: { id: "c1" } }));
+    expect(db.galleryComment.delete).toHaveBeenCalledWith({ where: { id: "c1" } });
+    expect(emit).toHaveBeenLastCalledWith(db, expect.objectContaining({
+      type: "gallery_comment.deleted",
+      entityId: "c1",
+      actor: { kind: "member", userId: "core1" },
+      data: { postId: "p1" },
+    }));
+  });
+
+  it("deletes and emits nothing for a comment the viewer may not delete", async () => {
+    db.galleryComment.findFirst.mockResolvedValue(null);
+    await run({ intent: "delete-comment", commentId: "c1" });
+    expect(db.galleryComment.delete).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 });
 
 describe("galleryAction moderation", () => {
   it("deletes only the viewer's own post, Core included", async () => {
+    db.galleryPost.findFirst.mockResolvedValue({ id: "p1", albumId: "al1" });
     await run({ intent: "delete", postId: "p1" }, core);
-    expect(db.galleryPost.deleteMany).toHaveBeenCalledWith({ where: { id: "p1", authorId: "core1" } });
+    expect(db.galleryPost.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "p1", authorId: "core1" } }));
+    expect(db.galleryPost.delete).toHaveBeenCalledWith({ where: { id: "p1" } });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "gallery_post.deleted",
+      entityId: "p1",
+      actor: { kind: "member", userId: "core1" },
+      data: { albumId: "al1" },
+      request: expect.any(Request),
+    });
+  });
+
+  it("emits nothing when the post isn't the viewer's", async () => {
+    db.galleryPost.findFirst.mockResolvedValue(null);
+    await run({ intent: "delete", postId: "p1" });
+    expect(db.galleryPost.delete).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("records a report without hiding below the threshold", async () => {
@@ -430,16 +485,32 @@ describe("galleryAction moderation", () => {
       create: { postId: "p1", reporterId: "me", reason: "spam" },
       update: { reason: "spam" },
     });
-    expect(db.galleryPost.updateMany).not.toHaveBeenCalled();
+    expect(db.galleryPost.updateManyAndReturn).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 
-  it("hides the post at the second report", async () => {
+  it("hides the post at the second report as the system", async () => {
     db.galleryReport.count.mockResolvedValue(2);
     await run({ intent: "report", postId: "p1" });
-    expect(db.galleryPost.updateMany).toHaveBeenCalledWith({
+    expect(db.galleryPost.updateManyAndReturn).toHaveBeenCalledWith({
       where: { id: "p1", hiddenAt: null },
       data: { hiddenAt: expect.any(Date) },
+      select: { id: true },
     });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "gallery_post.hidden",
+      entityId: "p1",
+      actor: { kind: "system" },
+      data: { reason: "reports" },
+      request: expect.any(Request),
+    });
+  });
+
+  it("emits no second hide when the post was already hidden", async () => {
+    db.galleryReport.count.mockResolvedValue(3);
+    db.galleryPost.updateManyAndReturn.mockResolvedValue([]);
+    await run({ intent: "report", postId: "p1" });
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("won't let you report your own post", async () => {
@@ -451,25 +522,47 @@ describe("galleryAction moderation", () => {
   it("keeps hide and restore to Core", async () => {
     expect(await run({ intent: "hide", postId: "p1" })).toMatchObject({ status: 403 });
     expect(await run({ intent: "restore", postId: "p1" })).toMatchObject({ status: 403 });
-    expect(db.galleryPost.updateMany).not.toHaveBeenCalled();
+    expect(db.galleryPost.updateManyAndReturn).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 
-  it("records which Core member hid a post", async () => {
+  it("records which Core member hid a post and emits it", async () => {
     await run({ intent: "hide", postId: "p1" }, core);
-    expect(db.galleryPost.updateMany).toHaveBeenCalledWith({
+    expect(db.galleryPost.updateManyAndReturn).toHaveBeenCalledWith({
       where: { id: "p1", hiddenAt: null },
       data: { hiddenAt: expect.any(Date), hiddenById: "core1" },
+      select: { id: true },
+    });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "gallery_post.hidden",
+      entityId: "p1",
+      actor: { kind: "member", userId: "core1" },
+      data: { reason: "moderation" },
+      request: expect.any(Request),
     });
   });
 
   it("clears the reports on restore so the next one doesn't re-hide it", async () => {
     await run({ intent: "restore", postId: "p1" }, core);
     expect(db.galleryReport.deleteMany).toHaveBeenCalledWith({ where: { postId: "p1" } });
-    expect(db.galleryPost.updateMany).toHaveBeenCalledWith({
-      where: { id: "p1" },
+    expect(db.galleryPost.updateManyAndReturn).toHaveBeenCalledWith({
+      where: { id: "p1", hiddenAt: { not: null } },
       data: { hiddenAt: null, hiddenById: null },
+      select: { id: true },
     });
-    expect(db.$transaction).toHaveBeenCalled();
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "gallery_post.restored",
+      entityId: "p1",
+      actor: { kind: "member", userId: "core1" },
+      data: {},
+      request: expect.any(Request),
+    });
+  });
+
+  it("emits no restore for a post that wasn't hidden", async () => {
+    db.galleryPost.updateManyAndReturn.mockResolvedValue([]);
+    await run({ intent: "restore", postId: "p1" }, core);
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("rejects an unknown intent", async () => {

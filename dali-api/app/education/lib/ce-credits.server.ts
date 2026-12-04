@@ -1,7 +1,7 @@
 import { prisma } from "~/lib/db.server";
 import type { Prisma, AttendanceStatus } from "~/generated/prisma/client";
 import { currentTerm, currentTermMemberWhere } from "~/lib/roles";
-import { logAuditEvent } from "~/lib/audit";
+import { emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 import { notify } from "~/lib/notify.server";
 
 // Continuing-education credit ledger. Policy: every lab member earns ≥1 CE
@@ -40,31 +40,75 @@ export async function termForDate(
  * sessionId). No-ops silently when the Term table is empty.
  */
 export async function syncCreditForAttendance(
-  tx: Prisma.TransactionClient,
+  tx: EventTx,
   args: {
     userId: string;
     sessionId: string;
     status: AttendanceStatus | null;
     sessionDate: Date;
+    actorId: string;
+    request?: Request;
   },
 ): Promise<void> {
+  const actor = memberActor(args.actorId);
   if (args.status === "Present") {
+    const existing = await tx.cECredit.findUnique({
+      where: { userId_sessionId: { userId: args.userId, sessionId: args.sessionId } },
+      select: { id: true },
+    });
+    if (existing) return;
     const term = await termForDate(tx, args.sessionDate);
     if (!term) return;
-    await tx.cECredit.upsert({
-      where: {
-        userId_sessionId: { userId: args.userId, sessionId: args.sessionId },
-      },
-      create: {
-        userId: args.userId,
-        termId: term.id,
-        sessionId: args.sessionId,
-      },
-      update: {},
+    const credit = await tx.cECredit.create({
+      data: { userId: args.userId, termId: term.id, sessionId: args.sessionId },
+      select: { id: true },
+    });
+    await emit(tx, {
+      type: "education.cecredit.earned",
+      entityId: credit.id,
+      actor,
+      data: { userId: args.userId, termId: term.id, source: "attendance", sessionId: args.sessionId },
+      request: args.request,
     });
   } else {
-    await tx.cECredit.deleteMany({
+    const gone = await tx.cECredit.findMany({
       where: { userId: args.userId, sessionId: args.sessionId },
+      select: { id: true },
+    });
+    if (gone.length === 0) return;
+    await tx.cECredit.deleteMany({ where: { id: { in: gone.map((c) => c.id) } } });
+    for (const credit of gone) {
+      await emit(tx, {
+        type: "education.cecredit.lapsed",
+        entityId: credit.id,
+        actor,
+        data: { userId: args.userId, sessionId: args.sessionId },
+        request: args.request,
+      });
+    }
+  }
+}
+
+export async function grantTeachingCredits(
+  tx: EventTx,
+  args: { userIds: string[]; termId: string; offeringId: string; offeringTitle: string; actorId: string; request?: Request },
+): Promise<void> {
+  for (const userId of args.userIds) {
+    const credit = await tx.cECredit.create({
+      data: {
+        userId,
+        termId: args.termId,
+        grantedById: args.actorId,
+        reason: `Taught ${args.offeringTitle}`,
+      },
+      select: { id: true },
+    });
+    await emit(tx, {
+      type: "education.cecredit.earned",
+      entityId: credit.id,
+      actor: memberActor(args.actorId),
+      data: { userId, termId: args.termId, source: "teaching", offeringId: args.offeringId },
+      request: args.request,
     });
   }
 }
@@ -74,7 +118,8 @@ export async function grantManualCredit(args: {
   termId: string;
   reason: string;
   actorId: string;
-}): Promise<{ ok: true } | { error: string; status: number }> {
+  request?: Request;
+}, tx?: EventTx): Promise<{ ok: true } | { error: string; status: number }> {
   const reason = args.reason.trim();
   if (!reason) return { error: "A reason is required for manual grants", status: 400 };
   const [user, term] = await Promise.all([
@@ -82,19 +127,25 @@ export async function grantManualCredit(args: {
     prisma.term.findUnique({ where: { id: args.termId }, select: { id: true } }),
   ]);
   if (!user || !term) return { error: "Member or term not found", status: 404 };
-  await prisma.cECredit.create({
-    data: {
-      userId: args.userId,
-      termId: args.termId,
-      grantedById: args.actorId,
-      reason,
-    },
-  });
-  await logAuditEvent({
-    action: "education.cecredit.grant",
-    userId: args.actorId,
-    targetId: args.userId,
-    metadata: { termId: args.termId, reason },
+  await withEventsTx(tx, async (db) => {
+    const credit = await db.cECredit.create({
+      data: {
+        userId: args.userId,
+        termId: args.termId,
+        grantedById: args.actorId,
+        reason,
+      },
+      select: { id: true },
+    });
+    await emit(db, {
+      type: "education.cecredit.granted",
+      entityId: credit.id,
+      actor: memberActor(args.actorId),
+      data: { userId: args.userId, termId: args.termId },
+      auditTargetId: args.userId,
+      request: args.request,
+      auditMetadata: { reason },
+    });
   });
   return { ok: true };
 }
@@ -103,7 +154,8 @@ export async function grantManualCredit(args: {
 export async function revokeManualCredit(args: {
   creditId: string;
   actorId: string;
-}): Promise<{ ok: true } | { error: string; status: number }> {
+  request?: Request;
+}, tx?: EventTx): Promise<{ ok: true } | { error: string; status: number }> {
   const credit = await prisma.cECredit.findUnique({
     where: { id: args.creditId },
     select: { id: true, sessionId: true, userId: true },
@@ -114,12 +166,16 @@ export async function revokeManualCredit(args: {
       error: "Attendance-derived credits revoke by un-marking the attendance",
       status: 400,
     };
-  await prisma.cECredit.delete({ where: { id: args.creditId } });
-  await logAuditEvent({
-    action: "education.cecredit.revoke",
-    userId: args.actorId,
-    targetId: credit.userId,
-    metadata: { creditId: args.creditId },
+  await withEventsTx(tx, async (db) => {
+    await db.cECredit.delete({ where: { id: args.creditId } });
+    await emit(db, {
+      type: "education.cecredit.revoked",
+      entityId: args.creditId,
+      actor: memberActor(args.actorId),
+      data: { userId: credit.userId },
+      auditTargetId: credit.userId,
+      request: args.request,
+    });
   });
   return { ok: true };
 }

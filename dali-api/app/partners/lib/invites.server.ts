@@ -1,5 +1,8 @@
 import { prisma } from "~/lib/db.server";
 import { logAuditEvent } from "~/lib/audit";
+import { emit, memberActor, withEvents } from "~/lib/events/emit.server";
+import { insertPartnerMembership } from "./partner-org-records.server";
+import { upsertPartnerContactByEmail } from "./partner-contact-records.server";
 import {
   classifyPartnerEmail,
   generateRawToken,
@@ -199,27 +202,28 @@ export async function acceptPartnerInvite(
 
   // Upsert the PartnerContact by email (the guard will link userId at first
   // sign-in if the contact was created here without a live session).
-  const contact = await prisma.partnerContact.upsert({
-    where: { email: invite.email },
-    create: {
-      email: invite.email,
-      name: invite.email.split("@")[0] ?? invite.email,
-      ...(userId ? { userId } : {}),
-    },
-    update: {
-      // Only set userId if the contact doesn't have one yet.
-      ...(userId ? { userId } : {}),
-    },
-    select: { id: true },
-  });
-
+  // userId is always set here: either from an existing User or freshly created.
+  const resolvedUserId = userId!;
+  const ctx = { actorUserId: resolvedUserId, request };
   try {
-    await prisma.partnerMembership.create({
-      data: {
-        contactId: contact.id,
-        orgId: invite.partnerOrgId,
-        role: invite.displayRole,
-      },
+    await withEvents(async (tx) => {
+      const contact = await upsertPartnerContactByEmail(
+        {
+          email: invite.email,
+          create: { name: invite.email.split("@")[0] ?? invite.email, userId: resolvedUserId },
+          update: { userId: resolvedUserId },
+        },
+        ctx,
+        tx,
+      );
+      await insertPartnerMembership(tx, invite.partnerOrgId, contact.id, ctx, invite.displayRole);
+      await emit(tx, {
+        type: "partner.invite.accepted",
+        entityId: invite.partnerOrgId,
+        actor: memberActor(resolvedUserId),
+        data: { inviteId: invite.id },
+        request,
+      });
     });
   } catch (e) {
     // @@unique([contactId, orgId]) — this contact is already a member of this org.
@@ -228,16 +232,6 @@ export async function acceptPartnerInvite(
     }
     throw e;
   }
-
-  // userId is always set here: either from an existing User or freshly created.
-  const resolvedUserId = userId!;
-  await logAuditEvent({
-    action: "partner.invite.accepted",
-    userId: resolvedUserId,
-    targetId: invite.partnerOrgId,
-    metadata: { inviteId: invite.id },
-    request,
-  });
 
   return { userId: resolvedUserId, partnerOrgId: invite.partnerOrgId };
 }

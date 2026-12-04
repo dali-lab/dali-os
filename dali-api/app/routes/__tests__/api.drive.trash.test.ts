@@ -2,7 +2,8 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
-vi.mock("~/drive/lib/page-trash.server", () => ({ restorePageSubtree: vi.fn() }));
+vi.mock("~/drive/lib/page-trash.server", () => ({ restorePageSubtree: vi.fn(), purgePage: vi.fn() }));
+vi.mock("~/drive/lib/file-lifecycle.server", () => ({ restoreFile: vi.fn(), purgeFile: vi.fn() }));
 vi.mock("~/forms/lib/form-page.server", () => ({ setFormArchived: vi.fn(), deleteForm: vi.fn() }));
 vi.mock("~/forms/lib/form-usages.server", () => ({ formDeletionBlockers: vi.fn() }));
 vi.mock("~/lib/auth", () => ({
@@ -27,7 +28,8 @@ import { canManageFormPlacement } from "~/forms/lib/form-access.server";
 import { getPageAccess, getPageAccessBulk } from "~/lib/pageAccess.server";
 import { canEditFile } from "~/lib/fileAccess.server";
 import { logAuditEvent } from "~/lib/audit";
-import { restorePageSubtree } from "~/drive/lib/page-trash.server";
+import { restorePageSubtree, purgePage } from "~/drive/lib/page-trash.server";
+import { restoreFile, purgeFile } from "~/drive/lib/file-lifecycle.server";
 import {
   loader,
   action,
@@ -265,7 +267,7 @@ describe("POST /api/drive/trash (restore)", () => {
     const res = (await action({ request: restoreRequest("doc", "page-1") } as never)) as Response;
 
     expect(res.status).toBe(200);
-    expect(restorePageSubtree).toHaveBeenCalledWith("page-1");
+    expect(restorePageSubtree).toHaveBeenCalledWith({ pageId: "page-1", actorId: "user-1", request: expect.any(Request) });
     expect(vi.mocked(getPageAccess).mock.calls[0]?.[3]).toEqual({ includeArchived: true });
   });
 
@@ -288,7 +290,7 @@ describe("POST /api/drive/trash (restore a page)", () => {
     const res = (await action({ request: restoreRequest("folder", "nb-1") } as never)) as Response;
 
     expect(res.status).toBe(200);
-    expect(restorePageSubtree).toHaveBeenCalledWith("nb-1");
+    expect(restorePageSubtree).toHaveBeenCalledWith({ pageId: "nb-1", actorId: "user-1", request: expect.any(Request) });
   });
 });
 
@@ -310,7 +312,7 @@ describe("POST /api/drive/trash (purge)", () => {
     const res = (await action({ request: purgeRequest("doc", "page-1") } as never)) as Response;
 
     expect(res.status).toBe(200);
-    expect(mockPrisma.page.delete).toHaveBeenCalledWith({ where: { id: "page-1" } });
+    expect(purgePage).toHaveBeenCalledWith({ pageId: "page-1", actorId: "user-1", request: expect.any(Request) });
   });
 
   it("looks past the archive when checking access", async () => {
@@ -325,7 +327,7 @@ describe("POST /api/drive/trash (purge)", () => {
     const res = (await action({ request: purgeRequest("doc", "page-1") } as never)) as Response;
 
     expect(res.status).toBe(403);
-    expect(mockPrisma.page.delete).not.toHaveBeenCalled();
+    expect(purgePage).not.toHaveBeenCalled();
   });
 
   // A folder's children carry an onDelete: SetNull parent link, so a hard
@@ -338,7 +340,7 @@ describe("POST /api/drive/trash (purge)", () => {
 
     expect(res.status).toBe(409);
     expect((await res.json()).error).toMatch(/still holds 3 items/);
-    expect(mockPrisma.page.delete).not.toHaveBeenCalled();
+    expect(purgePage).not.toHaveBeenCalled();
   });
 
   it("refuses to purge a Drive root", async () => {
@@ -349,7 +351,7 @@ describe("POST /api/drive/trash (purge)", () => {
 
     expect(res.status).toBe(400);
     expect((await res.json()).error).toBe("This is a Drive root and can't be deleted");
-    expect(mockPrisma.page.delete).not.toHaveBeenCalled();
+    expect(purgePage).not.toHaveBeenCalled();
   });
 
   it("purges an empty folder", async () => {
@@ -358,7 +360,7 @@ describe("POST /api/drive/trash (purge)", () => {
     const res = (await action({ request: purgeRequest("folder", "f1") } as never)) as Response;
 
     expect(res.status).toBe(200);
-    expect(mockPrisma.page.delete).toHaveBeenCalledWith({ where: { id: "f1" } });
+    expect(purgePage).toHaveBeenCalledWith({ pageId: "f1", actorId: "user-1", request: expect.any(Request) });
   });
 });
 
@@ -373,50 +375,28 @@ describe("POST /api/drive/trash (audit)", () => {
     return action({ request: new Request("http://os.test/api/drive/trash", { method: "POST", body }) } as never);
   };
 
-  it("logs a doc purge with its title and kind", async () => {
+  it("leaves a doc purge and restore to the page owner's emitted event", async () => {
     vi.mocked(getPageAccess).mockResolvedValue(FULL);
     findPage.mockResolvedValue({ folderType: null, title: "Budget" });
 
     await purge("doc", "page-1");
+    await action({ request: restoreRequest("doc", "page-1") } as never);
 
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({
-        action: "drive.trash.purge",
-        userId: "user-1",
-        targetId: "page-1",
-        metadata: { type: "doc", title: "Budget" },
-      }),
-    );
+    expect(purgePage).toHaveBeenCalledTimes(1);
+    expect(restorePageSubtree).toHaveBeenCalledTimes(1);
+    expect(logAuditEvent).not.toHaveBeenCalled();
   });
 
-  it("logs a file purge and a file restore with the file title", async () => {
+  it("hands a file purge and a file restore to the file owner", async () => {
     vi.mocked(canEditFile).mockResolvedValue(true);
     findFile.mockResolvedValue({ projectId: "p1", title: "plan.pdf" });
-    (prisma.projectFile as unknown as { delete: ReturnType<typeof vi.fn> }).delete = vi.fn();
-    (prisma.projectFile as unknown as { update: ReturnType<typeof vi.fn> }).update = vi.fn();
 
     await purge("file", "file-1");
     await action({ request: restoreRequest("file", "file-1") } as never);
 
-    expect(vi.mocked(logAuditEvent).mock.calls.map(([e]) => [e.action, e.targetId, e.metadata])).toEqual([
-      ["drive.trash.purge", "file-1", { type: "file", title: "plan.pdf" }],
-      ["drive.trash.restore", "file-1", { type: "file", title: "plan.pdf" }],
-    ]);
-  });
-
-  it("logs a doc restore", async () => {
-    vi.mocked(getPageAccess).mockResolvedValue(FULL);
-    findPage.mockResolvedValue({ kind: "FreeForm", archivedAt: ARCHIVED_AT, title: "Notes" });
-
-    await action({ request: restoreRequest("doc", "page-1") } as never);
-
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({
-        action: "drive.trash.restore",
-        targetId: "page-1",
-        metadata: { type: "doc", title: "Notes" },
-      }),
-    );
+    expect(purgeFile).toHaveBeenCalledWith({ fileId: "file-1", actorId: "user-1", request: expect.any(Request) });
+    expect(restoreFile).toHaveBeenCalledWith({ fileId: "file-1", actorId: "user-1", request: expect.any(Request) });
+    expect(logAuditEvent).not.toHaveBeenCalled();
   });
 
   it("logs a form purge with the title read before the delete", async () => {
@@ -435,7 +415,22 @@ describe("POST /api/drive/trash (audit)", () => {
     );
   });
 
-  it("logs nothing when the purge is refused", async () => {
+  it("logs a form restore with its title", async () => {
+    vi.mocked(canManageFormPlacement).mockResolvedValue(true);
+    findPage.mockResolvedValue({ title: "Intake" });
+
+    await action({ request: restoreRequest("form", "form-1") } as never);
+
+    expect(logAuditEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "drive.trash.restore",
+        targetId: "form-1",
+        metadata: { type: "form", title: "Intake" },
+      }),
+    );
+  });
+
+  it("purges nothing when the purge is refused", async () => {
     vi.mocked(getPageAccess).mockResolvedValue({ ...FULL, canEdit: false });
     await purge("doc", "page-1");
 
@@ -443,6 +438,7 @@ describe("POST /api/drive/trash (audit)", () => {
     vi.mocked(getPageAccess).mockResolvedValue(FULL);
     await purge("folder", "f1");
 
+    expect(purgePage).not.toHaveBeenCalled();
     expect(logAuditEvent).not.toHaveBeenCalled();
   });
 });

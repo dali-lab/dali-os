@@ -6,7 +6,7 @@ import { REGISTRY_TOOLS, findRegistryTool, registryToolDefs } from "../registry"
 import { FEATURE_FLAGS } from "~/lib/feature-flags";
 import { validateInput } from "~/lib/mcp-input";
 import { ASK_TOOL_NAMES } from "~/ask/tools.server";
-import { ADDITIVE_TOOLS, OPEN_WORLD_TOOLS, TOOL_AUDIENCE } from "../tool-policy";
+import { ADDITIVE_TOOLS, KEY_EXCLUDED_TOOLS, OPEN_WORLD_TOOLS, SERVICE_POLICY_TOOLS, TOOL_AUDIENCE, keyAllowsTool } from "../tool-policy";
 
 const VALIDATOR_KEYS = new Set([
   "type", "properties", "required", "additionalProperties", "items", "enum",
@@ -103,6 +103,56 @@ describe("MCP registry invariants", () => {
     expect(unregistered).toEqual([]);
   });
 
+  describe("API key and service account rules", () => {
+    const scopeOf = (n: string) => findRegistryTool(n)?.def.requiredScope;
+
+    it("only names registered tools in KEY_EXCLUDED_TOOLS", () => {
+      expect([...KEY_EXCLUDED_TOOLS].filter((n) => !findRegistryTool(n))).toEqual([]);
+    });
+
+    it("excludes every mail, expense and card tool, signing and personal notes from keys", () => {
+      const sensitive = REGISTRY_TOOLS.map((t) => t.def.name).filter(
+        (n) => /mail/.test(n) || /expense|card_/.test(n) || /_card/.test(n) || n === "sign_document" || /personal_note/.test(n),
+      );
+      expect(sensitive.filter((n) => keyAllowsTool(n, null))).toEqual([]);
+    });
+
+    it("keeps every Core and admin tool away from keys, even personal ones", () => {
+      expect(Object.keys(TOOL_AUDIENCE).filter((n) => keyAllowsTool(n, null))).toEqual([]);
+    });
+
+    it("only allowlists registered tools for service policies, none of them Core, admin or excluded", () => {
+      for (const [policy, names] of Object.entries(SERVICE_POLICY_TOOLS)) {
+        const bad = [...names].filter(
+          (n) => !findRegistryTool(n) || Object.hasOwn(TOOL_AUDIENCE, n) || KEY_EXCLUDED_TOOLS.has(n) || scopeOf(n) === "mcp:admin",
+        );
+        expect({ policy, bad }).toEqual({ policy, bad: [] });
+      }
+    });
+
+    it("gives member_read read tools only, and project the same reads plus a few writes", () => {
+      const writes = (names: ReadonlySet<string>) => [...names].filter((n) => scopeOf(n) !== "mcp:read").sort();
+      expect(writes(SERVICE_POLICY_TOOLS.member_read)).toEqual([]);
+      expect(writes(SERVICE_POLICY_TOOLS.project)).toEqual([
+        "create_project_file_upload",
+        "finalize_project_file_upload",
+        "manage_comment",
+        "manage_project_file",
+        "manage_story",
+        "manage_task",
+        "upload_project_file",
+      ]);
+      for (const n of SERVICE_POLICY_TOOLS.member_read) expect(SERVICE_POLICY_TOOLS.project.has(n)).toBe(true);
+    });
+
+    it("gives public_site no tools and lets keys read events", () => {
+      expect(SERVICE_POLICY_TOOLS.public_site.size).toBe(0);
+      expect(keyAllowsTool("list_events", null)).toBe(true);
+      expect(keyAllowsTool("list_events", "member_read")).toBe(true);
+      expect(keyAllowsTool("list_events", "public_site")).toBe(false);
+    });
+  });
+
   it("only gates tools on registered feature flags", () => {
     const keys = new Set<string>(FEATURE_FLAGS.map((f) => f.key));
     expect(REGISTRY_TOOLS.filter((t) => t.featureFlag && !keys.has(t.featureFlag)).map((t) => t.def.name)).toEqual([]);
@@ -146,6 +196,13 @@ describe("MCP registry invariants", () => {
     expect(["manage_form", "manage_education_offering", "set_form_questions"].some(open)).toBe(false);
     expect(open("manage_agreement")).toBe(true);
     expect(TOOL_AUDIENCE.remind_agreement_signers).toBe("core");
+  });
+
+  it("keeps the tools that hard-gate on Core out of reach of API keys", () => {
+    for (const name of ["list_waitlist", "list_infrastructure"]) {
+      expect(TOOL_AUDIENCE[name]).toBe("core");
+      expect(keyAllowsTool(name, null)).toBe(false);
+    }
   });
 
   it("names only registered tools in the tool policy", () => {

@@ -1,15 +1,20 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+  emitMany: vi.fn().mockResolvedValue(undefined),
+}));
+
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/auth", () => ({ requireMemberSession: vi.fn() }));
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn() }));
-vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("~/hiring/lib/confidentiality", () => ({ requireApiSignedOrForbidden: vi.fn() }));
 
+import { emit } from "~/lib/events/emit.server";
 import { prisma } from "~/lib/db.server";
 import { requireMemberSession } from "~/lib/auth";
 import { isCore } from "~/lib/roles";
-import { logAuditEvent } from "~/lib/audit";
 import { requireApiSignedOrForbidden } from "~/hiring/lib/confidentiality";
 import { action } from "~/hiring/routes/api.interviews.$id.complete";
 
@@ -43,6 +48,7 @@ beforeEach(() => {
     findUnique: vi.fn().mockResolvedValue(interview()),
     update: vi.fn().mockImplementation(async ({ data }: any) => ({ id: "iv1", ...data })),
   };
+  db.$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(db));
 });
 
 describe("access", () => {
@@ -104,22 +110,24 @@ describe("POST complete", () => {
   it("audits the first transition into Completed", async () => {
     await call("POST", { recommendation: "Hire" });
 
-    expect(vi.mocked(logAuditEvent).mock.calls[0][0]).toMatchObject({
-      action: "interview.complete",
-      userId: "ada",
-      targetId: "iv1",
-      metadata: { cycleId: "c1", domainApplicationId: "da1", recommendation: "Hire" },
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "hiring.interview.completed",
+      entityId: "iv1",
+      actor: { kind: "member", userId: "ada" },
+      data: { cycleId: "c1", domainApplicationId: "da1" },
+      auditMetadata: { recommendation: "Hire" },
+      request: expect.any(Request),
     });
   });
 
-  it("lets the co-interviewer re-submit an already completed interview without a second audit event", async () => {
+  it("lets the co-interviewer re-submit an already completed interview without a second event", async () => {
     db.interview.findUnique.mockResolvedValue(interview("Completed"));
 
     const res = await call("POST", { recommendation: "No Hire" });
 
     expect(res.status).toBe(200);
     expect(db.interview.update.mock.calls[0][0].data).toMatchObject({ status: "Completed", recommendation: "No Hire" });
-    expect(logAuditEvent).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -150,11 +158,12 @@ describe("DELETE complete (reopen)", () => {
 
     expect(res.status).toBe(200);
     expect(db.interview.update).toHaveBeenCalledWith({ where: { id: "iv1" }, data: { status: "Scheduled" } });
-    expect(vi.mocked(logAuditEvent).mock.calls[0][0]).toMatchObject({
-      action: "interview.reopen",
-      userId: "ada",
-      targetId: "iv1",
-      metadata: { cycleId: "c1", domainApplicationId: "da1" },
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "hiring.interview.reopened",
+      entityId: "iv1",
+      actor: { kind: "member", userId: "ada" },
+      data: { cycleId: "c1", domainApplicationId: "da1" },
+      request: expect.any(Request),
     });
   });
 
@@ -164,6 +173,7 @@ describe("DELETE complete (reopen)", () => {
 
     const res = await call("DELETE");
 
+    expect(emit).not.toHaveBeenCalled();
     expect(res.status).toBe(403);
     expect(await res.json()).toEqual({ error: "Only hiring leads can reopen interviews" });
     expect(db.interview.update).not.toHaveBeenCalled();

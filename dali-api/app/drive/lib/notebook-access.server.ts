@@ -96,5 +96,5 @@ export async function addToNotebook(pageId: string, notebookId: string, actorId:
     throw new NotebookError("Course documents can't be added to a notebook", 400);
   }
   if (page.id === notebook.id) throw new NotebookError("A notebook can't be added to itself", 400);
-  await moveIntoNotebook(pageId, notebookId);
+  await moveIntoNotebook(pageId, notebookId, undefined, actorId);
 }

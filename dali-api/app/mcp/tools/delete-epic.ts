@@ -2,6 +2,7 @@
 // tasks stay and lose the epic and story link.
 
 import { prisma } from "~/lib/db.server";
+import { deleteEpic } from "~/projects/lib/epics.server";
 import { canEditProject } from "./access";
 
 export const DELETE_EPIC_PROPERTIES = {
@@ -22,7 +23,7 @@ export class DeleteEpicError extends Error {
 export async function runDeleteEpic(callerId: string, input: Input) {
   const epic = await prisma.epic.findUnique({
     where: { id: input.epicId },
-    select: { id: true, projectId: true },
+    select: { id: true, projectId: true, title: true },
   });
   if (!epic) throw new DeleteEpicError("Epic not found", 404);
 
@@ -30,14 +31,12 @@ export async function runDeleteEpic(callerId: string, input: Input) {
     throw new DeleteEpicError("Forbidden", 403);
   }
 
-  await prisma.$transaction([
-    prisma.task.updateMany({
-      where: { epicId: input.epicId },
-      data: { epicId: null, storyId: null },
-    }),
-    prisma.userStory.deleteMany({ where: { epicId: input.epicId } }),
-    prisma.epic.delete({ where: { id: input.epicId } }),
-  ]);
+  await deleteEpic({
+    epicId: input.epicId,
+    projectId: epic.projectId,
+    title: epic.title,
+    actorId: callerId,
+  });
 
   return { ok: true, epicId: input.epicId };
 }

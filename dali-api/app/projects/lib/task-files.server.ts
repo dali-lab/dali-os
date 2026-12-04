@@ -1,4 +1,5 @@
 import { prisma } from "~/lib/db.server";
+import { emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 
 export class TaskFileError extends Error {
   constructor(
@@ -10,11 +11,9 @@ export class TaskFileError extends Error {
   }
 }
 
-async function bumpActivity(taskId: string) {
-  await prisma.task.update({ where: { id: taskId }, data: { activityAt: new Date() } });
-}
+type FileLinkArgs = { taskId: string; fileId: string; actorId: string; request?: Request };
 
-export async function linkTaskFile(a: { taskId: string; fileId: string }) {
+export async function linkTaskFile(a: FileLinkArgs, tx?: EventTx) {
   const task = await prisma.task.findUnique({
     where: { id: a.taskId },
     select: { id: true, projectId: true },
@@ -35,19 +34,44 @@ export async function linkTaskFile(a: { taskId: string; fileId: string }) {
     throw new TaskFileError("File not found", 404);
   }
 
-  const { count } = await prisma.taskFileLink.createMany({
-    data: [{ taskId: task.id, fileId: file.id }],
-    skipDuplicates: true,
+  const count = await withEventsTx(tx, async (db) => {
+    const { count } = await db.taskFileLink.createMany({
+      data: [{ taskId: task.id, fileId: file.id }],
+      skipDuplicates: true,
+    });
+    if (count > 0) {
+      await db.task.update({ where: { id: task.id }, data: { activityAt: new Date() } });
+      await emit(db, {
+        type: "task.file.linked",
+        entityId: task.id,
+        actor: memberActor(a.actorId),
+        data: { projectId: task.projectId, fileId: file.id },
+        request: a.request,
+      });
+    }
+    return count;
   });
-  if (count > 0) await bumpActivity(task.id);
 
   return { linked: count > 0, file: { id: file.id, title: file.title, versionCount: file._count.versions } };
 }
 
-export async function unlinkTaskFile(a: { taskId: string; fileId: string }) {
-  const { count } = await prisma.taskFileLink.deleteMany({
-    where: { taskId: a.taskId, fileId: a.fileId },
+export async function unlinkTaskFile(a: FileLinkArgs, tx?: EventTx) {
+  const task = await prisma.task.findUnique({ where: { id: a.taskId }, select: { projectId: true } });
+  const count = await withEventsTx(tx, async (db) => {
+    const { count } = await db.taskFileLink.deleteMany({
+      where: { taskId: a.taskId, fileId: a.fileId },
+    });
+    if (count > 0) {
+      await db.task.update({ where: { id: a.taskId }, data: { activityAt: new Date() } });
+      await emit(db, {
+        type: "task.file.unlinked",
+        entityId: a.taskId,
+        actor: memberActor(a.actorId),
+        data: { projectId: task?.projectId ?? "", fileId: a.fileId },
+        request: a.request,
+      });
+    }
+    return count;
   });
-  if (count > 0) await bumpActivity(a.taskId);
   return { unlinked: count > 0 };
 }

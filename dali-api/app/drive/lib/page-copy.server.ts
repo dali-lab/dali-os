@@ -12,6 +12,8 @@
 //
 // What is NOT copied: DocComment rows (Notion behaviour — copies start clean).
 
+import { createPage } from "~/drive/lib/page-create.server";
+import { memberActor } from "~/lib/events/emit.server";
 import { prisma } from "~/lib/db.server";
 import { PAGE_ACCESS_SELECT, getPageAccess } from "~/lib/pageAccess.server";
 import { ensureLiveDeck } from "~/lib/live-deck.server";
@@ -120,7 +122,7 @@ export async function duplicatePage(
       : `${source.title} (copy)`;
 
   // Create the new Page row.
-  const newPage = await prisma.page.create({
+  const newPage = await createPage({
     data: {
       workspaceType: targetWorkspaceType,
       workspaceId: targetWorkspaceId,
@@ -134,7 +136,7 @@ export async function duplicatePage(
       // Never carry isTemplate forward — a duplicate is a real page.
       isTemplate: false,
     },
-    select: { id: true },
+    actor: memberActor(input.createdById),
   });
 
   if (source.kind === "Slides") {

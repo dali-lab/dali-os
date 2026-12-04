@@ -8,10 +8,12 @@ import { prisma } from "~/lib/db.server";
 import {
   RETRY_PENDING_MARKER,
   applyResult,
+  deleteRecordings,
   finalizeEmpty,
   startProcessing,
 } from "~/calendar/lib/meeting-recording.server";
 import { deletePrefix } from "~/lib/transcription/chunks.server";
+import { SYSTEM } from "~/lib/events/actor";
 import type { JobContext, JobResult } from "~/jobs/registry";
 
 const TAKE = 50;
@@ -74,7 +76,7 @@ export async function runRecordingFinalizer({ now }: JobContext): Promise<JobRes
       await startProcessing(rec);
     } else {
       await deletePrefix(rec.id);
-      await prisma.meetingRecording.delete({ where: { id: rec.id } });
+      await deleteRecordings([rec], SYSTEM, { reason: "unclaimed" });
     }
   }
 

@@ -62,7 +62,7 @@ export const PROJECTS_EXTRA_TOOLS: McpTool[] = [
   },
   {
     def: ARCHIVE_DONE_TASKS_TOOL,
-    run: (ctx, args) => runArchiveDoneTasks(ctx.user.id, args as any),
+    run: (ctx, args) => runArchiveDoneTasks(ctx.user.id, args as any, ctx.request),
   },
   {
     def: LIST_ARCHIVED_TASKS_TOOL,

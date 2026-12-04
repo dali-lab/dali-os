@@ -47,6 +47,7 @@ type BetterAuthSessionUser = {
   personalEmail?: string | null;
   firstName?: string | null;
   lastName?: string | null;
+  isService?: boolean | null;
 };
 
 // Map a BetterAuth session user to today's AuthUser shape. During the backfill
@@ -68,7 +69,7 @@ function toAuthUser(user: BetterAuthSessionUser): AuthUser {
 // Returns null when there is no valid session.
 export async function getBetterAuthUser(request: Request): Promise<AuthUser | null> {
   const session = await auth.api.getSession({ headers: request.headers });
-  if (!session) return null;
+  if (!session || (session.user as BetterAuthSessionUser).isService) return null;
   return toAuthUser(session.user as BetterAuthSessionUser);
 }
 
@@ -80,7 +81,7 @@ export async function resolveBetterAuthAuth(
   request: Request,
 ): Promise<{ user: AuthUser; sessionId: string; impersonatedBy?: string } | null> {
   const session = await auth.api.getSession({ headers: request.headers });
-  if (!session) return null;
+  if (!session || (session.user as BetterAuthSessionUser).isService) return null;
   // The BetterAuth admin plugin stamps `impersonatedBy` (the acting admin's id)
   // on a "log in as" session; the generated session type doesn't expose it.
   const impersonatedBy = (

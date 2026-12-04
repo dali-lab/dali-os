@@ -52,7 +52,12 @@ export default defineConfig({
     // "flags default on outside production" behavior the suite is written
     // against — react-router-serve honors a pre-set NODE_ENV.
     command: process.env.CI ? 'npm run start' : 'npm run dev',
-    env: process.env.CI ? { PORT: '3001', NODE_ENV: 'test' } : {},
+    env: {
+      ...(process.env.CI ? { PORT: '3001', NODE_ENV: 'test' } : {}),
+      WEBHOOK_SECRET_KEY: process.env.WEBHOOK_SECRET_KEY ?? 'e2e0000000000000000000000000000000000000000000000000000000000000',
+      WEBHOOKS_ALLOW_LOCAL: '1',
+      WEBHOOKS_DELIVER: '1',
+    },
     url: 'http://localhost:3001',
     reuseExistingServer: !process.env.CI,
     timeout: process.env.CI ? 120_000 : 60_000,

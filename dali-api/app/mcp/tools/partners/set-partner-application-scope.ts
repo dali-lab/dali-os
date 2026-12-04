@@ -1,6 +1,11 @@
 import { prisma } from "~/lib/db.server";
 import { isCore } from "~/lib/roles";
 import {
+  addApplicationDomain,
+  removeApplicationDomain,
+  updateApplicationDomain,
+} from "~/partners/lib/partner-application-scope.server";
+import {
   setApplicationFormBinding,
   clearApplicationFormBinding,
 } from "~/partners/lib/application-form.server";
@@ -95,10 +100,7 @@ export async function runSetPartnerApplicationScope(
     if (!domain) throw new McpNotFoundError(`Domain ${domainId} not found`);
 
     try {
-      const row = await prisma.partnerApplicationDomain.create({
-        data: { applicationId, domainId, expectedMembers: 0 },
-        select: { id: true },
-      });
+      const row = await addApplicationDomain({ applicationId, domainId, expectedMembers: 0, actorId: callerId });
       return { id: row.id };
     } catch (e) {
       if ((e as { code?: string })?.code === "P2002") {
@@ -135,21 +137,20 @@ export async function runSetPartnerApplicationScope(
       ];
     }
 
-    await prisma.partnerApplicationDomain.update({
-      where: { id: applicationDomainId },
+    await updateApplicationDomain({
+      id: applicationDomainId,
       data: {
         ...(expectedMembers !== undefined ? { expectedMembers } : {}),
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         ...(expectedChallengesBlock !== undefined ? { expectedChallenges: expectedChallengesBlock as any } : {}),
       },
+      actorId: callerId,
     });
     return { ok: true };
   }
 
   try {
-    await prisma.partnerApplicationDomain.delete({
-      where: { id: applicationDomainId },
-    });
+    await removeApplicationDomain({ id: applicationDomainId, actorId: callerId });
   } catch (e) {
     if ((e as { code?: string })?.code === "P2025") {
       throw new McpNotFoundError(`Application domain ${applicationDomainId} not found`);

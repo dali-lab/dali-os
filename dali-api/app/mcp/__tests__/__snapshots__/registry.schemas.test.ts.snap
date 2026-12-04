@@ -11366,5 +11366,33 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
     "additionalProperties": false
   },
   "requiredScope": "mcp:write"
+}
+{
+  "name": "list_events",
+  "description": "Page through events, the record of changes made in DALI OS, oldest first. Pass \`after\` (a position from a previous response's \`next\`) to read what happened since; without it, returns no events and the current position to start from. Only events you could see in the app are returned. Read-only.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "after": {
+        "type": "string",
+        "description": "Position cursor from a previous response. Omit to start from now."
+      },
+      "types": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "Only these event types, e.g. task.status.changed."
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 500,
+        "description": "Page size, up to 500. Default 100."
+      }
+    },
+    "additionalProperties": false
+  },
+  "requiredScope": "mcp:read"
 }"
 `;

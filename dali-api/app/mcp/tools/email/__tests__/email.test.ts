@@ -405,7 +405,7 @@ describe("comment_on_mail_thread", () => {
   it("deletes only the caller's own comment and reports a no-op for someone else's", async () => {
     mail.deleteMailComment.mockResolvedValue(1);
     expect(await call("comment_on_mail_thread", { action: "delete", accountId: "a1", commentId: "c1" })).toEqual({ ok: true, deleted: true });
-    expect(mail.deleteMailComment).toHaveBeenCalledWith("c1", "u1", "a1");
+    expect(mail.deleteMailComment).toHaveBeenCalledWith("c1", "u1", "a1", ctx.request);
     mail.deleteMailComment.mockResolvedValue(0);
     expect(await call("comment_on_mail_thread", { action: "delete", accountId: "a1", commentId: "c2" })).toEqual({ ok: true, deleted: false });
   });

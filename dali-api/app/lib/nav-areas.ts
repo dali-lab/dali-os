@@ -634,6 +634,7 @@ const SHELL_PAGE_ICONS: [string, LucideIcon][] = [
   ["/drive", HardDrive],
   ["/settings", Settings],
   ["/help", HelpCircle],
+  ["/docs", BookOpen],
 ];
 
 /** The glyph for a page outside every area (Home, My Tasks, Calendar, ...), matching its sidebar row. */

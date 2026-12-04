@@ -1,10 +1,15 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/members/lib/contact-email.server", () => ({ chooseContactEmail: vi.fn() }));
 vi.mock("~/lib/user-email.server", () => ({ normalizeEmailAddress: (a: string) => a.trim().toLowerCase() }));
 
-import { loadQuestState } from "../alumni-game.server";
+import { loadQuestState, markAlumniOnboarded } from "../alumni-game.server";
+import { emit } from "~/lib/events/emit.server";
 import { prisma } from "~/lib/db.server";
 
 beforeEach(() => {
@@ -59,5 +64,38 @@ describe("loadQuestState", () => {
     expect(prisma.projectAssignment.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { userId: "u1", domainId: { not: "domain_legacy" } } }),
     );
+  });
+});
+
+describe("markAlumniOnboarded", () => {
+  beforeEach(() => {
+    (prisma as any).$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(prisma));
+  });
+
+  it("stamps the first completion and emits alumni.onboarded for the alum", async () => {
+    vi.mocked(prisma.user.updateMany).mockResolvedValue({ count: 1 });
+    await markAlumniOnboarded("u1");
+    expect(prisma.user.updateMany).toHaveBeenCalledWith({
+      where: { id: "u1", alumniOnboardedAt: null },
+      data: { alumniOnboardedAt: expect.any(Date) },
+    });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "alumni.onboarded",
+      entityId: "u1",
+      actor: { kind: "member", userId: "u1" },
+      data: {},
+    });
+  });
+
+  it("emits nothing when the alum was already onboarded", async () => {
+    vi.mocked(prisma.user.updateMany).mockResolvedValue({ count: 0 });
+    await markAlumniOnboarded("u1");
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("emits nothing when the write throws", async () => {
+    vi.mocked(prisma.user.updateMany).mockRejectedValue(new Error("boom"));
+    await expect(markAlumniOnboarded("u1")).rejects.toThrow("boom");
+    expect(emit).not.toHaveBeenCalled();
   });
 });

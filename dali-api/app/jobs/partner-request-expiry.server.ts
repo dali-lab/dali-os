@@ -4,6 +4,7 @@
 // actionable is left for anyone to respond to.
 
 import { prisma } from "~/lib/db.server";
+import { emit, SYSTEM, withEvents } from "~/lib/events/emit.server";
 import { logPartnerActivity } from "~/partners/lib/partner-activity.server";
 import type { JobContext, JobResult } from "~/jobs/registry";
 
@@ -18,16 +19,24 @@ export async function runPartnerRequestExpiry({ now }: JobContext): Promise<JobR
 
   let expired = 0;
   for (const request of expiring) {
-    await prisma.partnerMeetingRequest.update({
-      where: { id: request.id },
-      data: { status: "Expired" },
-    });
-    await logPartnerActivity(prisma, {
-      applicationId: request.applicationId,
-      contactId: request.contactId,
-      type: "MeetingRequestDeclined",
-      body: "Request expired",
-      metadata: { requestId: request.id, expired: true },
+    await withEvents(async (tx) => {
+      await tx.partnerMeetingRequest.update({
+        where: { id: request.id },
+        data: { status: "Expired" },
+      });
+      await logPartnerActivity(tx, {
+        applicationId: request.applicationId,
+        contactId: request.contactId,
+        type: "MeetingRequestDeclined",
+        body: "Request expired",
+        metadata: { requestId: request.id, expired: true },
+      });
+      await emit(tx, {
+        type: "partner.meeting_request.expired",
+        entityId: request.id,
+        actor: SYSTEM,
+        data: { applicationId: request.applicationId },
+      });
     });
     expired += 1;
   }

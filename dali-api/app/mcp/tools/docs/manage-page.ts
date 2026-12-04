@@ -1,11 +1,12 @@
 import { prisma } from "~/lib/db.server";
+import { updatePage } from "~/drive/lib/page-update.server";
+import { setPagePinned } from "~/drive/lib/page-pin.server";
 import { isLabMemberOrAlum } from "~/lib/roles";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { canEditProject } from "~/mcp/tools/access";
 import { requireForAction } from "~/mcp/registry";
 import { duplicatePage } from "~/drive/lib/page-copy.server";
 import { setFavorite } from "~/lib/user-pages.server";
-import { logAuditEvent } from "~/lib/audit";
 import { movePage } from "~/drive/lib/page-move.server";
 import { runUpdatePage } from "~/mcp/tools/update-page";
 import type { McpCtx, McpTool } from "~/mcp/registry";
@@ -137,7 +138,7 @@ export async function runManagePage(callerId: string, input: ManagePageInput) {
       archivedAt: page.archivedAt,
     });
     if (!access.canEdit) throw new ManagePageError("Permission denied", 403);
-    await prisma.page.update({ where: { id: input.pageId }, data: { isTemplate: input.isTemplate! } });
+    await updatePage({ pageId: input.pageId, data: { isTemplate: input.isTemplate! }, actorId: callerId });
     return { ok: true };
   }
 
@@ -157,8 +158,8 @@ export async function runManagePage(callerId: string, input: ManagePageInput) {
       archivedAt: page.archivedAt,
     });
     if (!access.canEdit) throw new ManagePageError("Permission denied", 403);
-    await prisma.page.update({
-      where: { id: input.pageId },
+    await updatePage({
+      pageId: input.pageId,
       data: {
         typography: {
           font: input.font!,
@@ -167,6 +168,7 @@ export async function runManagePage(callerId: string, input: ManagePageInput) {
           nestingGuides: input.nestingGuides ?? false,
         },
       },
+      actorId: callerId,
     });
     return { ok: true };
   }
@@ -189,16 +191,13 @@ export async function runManagePage(callerId: string, input: ManagePageInput) {
     } else {
       if (!(await canEditProject(callerId, page.workspaceId!))) throw new ManagePageError("Forbidden", 403);
     }
-    await prisma.page.update({
-      where: { id: input.pageId },
-      data: { pinnedAt: input.pinned ? new Date() : null },
+    await setPagePinned({
+      pageId: input.pageId,
+      pinned: !!input.pinned,
+      actorId: callerId,
+      workspaceType: page.workspaceType,
+      workspaceId: page.workspaceId,
     });
-    await logAuditEvent({
-      action: "page.pin",
-      userId: callerId,
-      targetId: input.pageId,
-      metadata: { workspaceType: page.workspaceType, projectId: page.workspaceId, pinned: input.pinned },
-    }).catch((err) => console.error("manage_page pin audit failed", err));
     return { ok: true };
   }
 

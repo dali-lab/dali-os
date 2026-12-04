@@ -4,6 +4,8 @@
 // stand a project up in one call instead of create-then-edit.
 
 import { prisma } from "~/lib/db.server";
+import { memberActor, withEvents } from "~/lib/events/emit.server";
+import { insertProject } from "~/projects/lib/project-create.server";
 import { isCore } from "~/lib/roles";
 import { ensureProjectGroup } from "~/lib/groups.server";
 import { githubTeamSlug } from "~/lib/github-slug";
@@ -189,40 +191,40 @@ export async function runCreateProject(callerId: string, input: Input) {
   const description = input.description?.trim() ?? "";
   const iconEmoji = input.iconEmoji?.trim() ?? "";
 
-  const created = await prisma.project.create({
-    data: {
-      name,
-      // Derived from the name, editable later — same as the web hub, so the
-      // roster→team sync works without a manual step.
-      githubTeamSlug: githubTeamSlug(name) || null,
-      description: description === "" ? null : description,
-      iconEmoji: iconEmoji === "" ? null : iconEmoji,
-      status,
-      termCount: input.termCount ?? Math.max(1, termIds.length),
-      ...(termIds.length > 0
-        ? { projectTerms: { create: termIds.map((termId) => ({ termId })) } }
-        : {}),
-      ...(domainIds.length > 0
-        ? { domains: { create: domainIds.map((domainId) => ({ domainId })) } }
-        : {}),
-      ...(challenges.length > 0
-        ? {
-            domainScopes: {
-              create: challenges.map((c) => ({
-                domainId: c.domainId,
-                termId: c.termId,
-                scope: c.scope,
-                updatedById: callerId,
-              })),
-            },
-          }
-        : {}),
-      ...(input.partnerOrgId
-        ? { partners: { create: { partnerOrgId: input.partnerOrgId } } }
-        : {}),
-    },
-    select: { id: true, name: true },
-  });
+  const created = await withEvents((tx) =>
+    insertProject(tx, {
+      actor: memberActor(callerId),
+      data: {
+        name,
+        githubTeamSlug: githubTeamSlug(name) || null,
+        description: description === "" ? null : description,
+        iconEmoji: iconEmoji === "" ? null : iconEmoji,
+        status,
+        termCount: input.termCount ?? Math.max(1, termIds.length),
+        ...(termIds.length > 0
+          ? { projectTerms: { create: termIds.map((termId) => ({ termId })) } }
+          : {}),
+        ...(domainIds.length > 0
+          ? { domains: { create: domainIds.map((domainId) => ({ domainId })) } }
+          : {}),
+        ...(challenges.length > 0
+          ? {
+              domainScopes: {
+                create: challenges.map((c) => ({
+                  domainId: c.domainId,
+                  termId: c.termId,
+                  scope: c.scope,
+                  updatedById: callerId,
+                })),
+              },
+            }
+          : {}),
+        ...(input.partnerOrgId
+          ? { partners: { create: { partnerOrgId: input.partnerOrgId } } }
+          : {}),
+      },
+    }),
+  );
 
   await ensureProjectGroup(created.id, created.name);
 

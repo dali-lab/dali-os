@@ -1,5 +1,11 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+  emitMany: vi.fn().mockResolvedValue(undefined),
+}));
+
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
@@ -15,12 +21,11 @@ vi.mock("~/lib/auth", () => ({
   redirectNonMemberToPortal: vi.fn(async () => null),
 }));
 vi.mock("~/lib/roles");
-vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn().mockResolvedValue(undefined) }));
 
 import { prisma } from "~/lib/db.server";
 import { requireAuth, requireCoreOrDomainLead } from "~/lib/auth";
 import { isCore, isDomainLead } from "~/lib/roles";
-import { logAuditEvent } from "~/lib/audit";
+import { emitMany } from "~/lib/events/emit.server";
 import { action } from "~/hiring/routes/api.cycles.$cycleId.interviewers";
 
 const mockPrisma = prisma as unknown as {
@@ -29,7 +34,7 @@ const mockPrisma = prisma as unknown as {
     count: ReturnType<typeof vi.fn>;
     deleteMany: ReturnType<typeof vi.fn>;
   };
-  cycleInterviewer: { delete: ReturnType<typeof vi.fn> };
+  cycleInterviewer: { findMany: ReturnType<typeof vi.fn>; deleteMany: ReturnType<typeof vi.fn> };
 };
 
 const USER_ID = "user-1";
@@ -51,7 +56,10 @@ beforeEach(() => {
     deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
   };
   (mockPrisma as any).cycleInterviewer = {
-    delete: vi.fn().mockResolvedValue({ userId: "interviewer-user", domainId: "domain-1" }),
+    findMany: vi.fn().mockResolvedValue([
+      { id: "interviewer-1", userId: "interviewer-user", domainId: "domain-1", interviewRoundId: "interviews" },
+    ]),
+    deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
   };
   (mockPrisma as any).$transaction = vi.fn(async (cb: any) => cb(mockPrisma));
   vi.mocked(requireAuth).mockResolvedValue({
@@ -84,7 +92,7 @@ describe("DELETE /api/hiring/cycles/:cycleId/interviewers", () => {
       context: {},
     } as any);
     expect(res.status).toBe(403);
-    expect(mockPrisma.cycleInterviewer.delete).not.toHaveBeenCalled();
+    expect(mockPrisma.cycleInterviewer.deleteMany).not.toHaveBeenCalled();
   });
 
   it("removes a clean interviewer (no assignments)", async () => {
@@ -102,20 +110,24 @@ describe("DELETE /api/hiring/cycles/:cycleId/interviewers", () => {
       },
     });
     expect(mockPrisma.interviewAssignment.deleteMany).toHaveBeenCalledWith({
-      where: { cycleInterviewerId: INTERVIEWER_ID },
+      where: { cycleInterviewerId: { in: [INTERVIEWER_ID] } },
     });
-    expect(mockPrisma.cycleInterviewer.delete).toHaveBeenCalledWith({
-      where: { id: INTERVIEWER_ID },
-      select: { userId: true, domainId: true },
-    });
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({
-        action: "interviewer.remove",
-        userId: USER_ID,
-        targetId: INTERVIEWER_ID,
-        metadata: { cycleId: CYCLE_ID, interviewerUserId: "interviewer-user", domainId: "domain-1" },
-      }),
-    );
+    expect(mockPrisma.cycleInterviewer.deleteMany).toHaveBeenCalledWith({ where: { id: { in: [INTERVIEWER_ID] } } });
+    expect(vi.mocked(emitMany).mock.calls[0]![1]).toEqual([
+      {
+        type: "hiring.cycle.interviewer.removed",
+        entityId: INTERVIEWER_ID,
+        actor: { kind: "member", userId: USER_ID },
+        data: {
+          cycleId: CYCLE_ID,
+          userId: "interviewer-user",
+          domainId: "domain-1",
+          interviewRoundId: "interviews",
+          source: "manual",
+        },
+        request: expect.any(Request),
+      },
+    ]);
   });
 
   it("returns 409 when interviewer has scheduled+active assignments", async () => {
@@ -129,8 +141,8 @@ describe("DELETE /api/hiring/cycles/:cycleId/interviewers", () => {
     const json = await res.json();
     expect(json.error).toMatch(/2 scheduled interviews/);
     expect(mockPrisma.interviewAssignment.deleteMany).not.toHaveBeenCalled();
-    expect(mockPrisma.cycleInterviewer.delete).not.toHaveBeenCalled();
-    expect(logAuditEvent).not.toHaveBeenCalled();
+    expect(mockPrisma.cycleInterviewer.deleteMany).not.toHaveBeenCalled();
+    expect(emitMany).not.toHaveBeenCalled();
   });
 
   it("uses singular wording when there is exactly one scheduled interview", async () => {
@@ -156,22 +168,19 @@ describe("DELETE /api/hiring/cycles/:cycleId/interviewers", () => {
     } as any);
     expect(res.status).toBe(200);
     expect(mockPrisma.interviewAssignment.deleteMany).toHaveBeenCalledWith({
-      where: { cycleInterviewerId: INTERVIEWER_ID },
+      where: { cycleInterviewerId: { in: [INTERVIEWER_ID] } },
     });
-    expect(mockPrisma.cycleInterviewer.delete).toHaveBeenCalledWith({
-      where: { id: INTERVIEWER_ID },
-      select: { userId: true, domainId: true },
-    });
+    expect(mockPrisma.cycleInterviewer.deleteMany).toHaveBeenCalledWith({ where: { id: { in: [INTERVIEWER_ID] } } });
   });
 
-  it("returns 404 when the interviewer row is missing (P2025)", async () => {
-    mockPrisma.cycleInterviewer.delete.mockRejectedValueOnce({ code: "P2025" });
+  it("returns 404 when the interviewer row is missing", async () => {
+    mockPrisma.cycleInterviewer.findMany.mockResolvedValueOnce([]);
     const res = await action({
       request: makeDeleteRequest(),
       params: { cycleId: CYCLE_ID },
       context: {},
     } as any);
     expect(res.status).toBe(404);
-    expect(logAuditEvent).not.toHaveBeenCalled();
+    expect(emitMany).not.toHaveBeenCalled();
   });
 });

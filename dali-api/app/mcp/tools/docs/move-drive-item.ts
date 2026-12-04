@@ -10,6 +10,7 @@
 
 import { moveForm } from "~/forms/lib/form-page.server";
 import { prisma } from "~/lib/db.server";
+import { moveFile } from "~/drive/lib/file-lifecycle.server";
 import { isCore, isProjectMember } from "~/lib/roles";
 import { canManageFormPlacement } from "~/forms/lib/form-access.server";
 import { getPageAccess } from "~/lib/pageAccess.server";
@@ -89,9 +90,9 @@ export async function runMoveDriveItem(callerId: string, input: Input) {
 
   // Apply the placement.
   if (itemType === "file") {
-    await prisma.projectFile.update({ where: { id: itemId }, data: { folderPageId: destFolderPageId } });
+    await moveFile({ fileId: itemId, folderPageId: destFolderPageId, actorId: callerId, via: "mcp" });
   } else {
-    await moveForm(itemId, destFolderPageId);
+    await moveForm(itemId, destFolderPageId, callerId);
   }
 
   await logAuditEvent({

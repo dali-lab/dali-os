@@ -12,9 +12,15 @@ vi.mock("~/lib/db.server", () => {
   prisma.$transaction.mockImplementation((fn: (tx: typeof prisma) => unknown) => fn(prisma));
   return { prisma };
 });
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+  emitMany: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/roles", () => ({ currentTerm: vi.fn(), isCore: vi.fn(), isLabMember: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
+import { emit, emitMany } from "~/lib/events/emit.server";
 import { currentTerm, isCore, isLabMember } from "~/lib/roles";
 import { APPLICATION_TZ, getZonedParts, zonedWallTimeUtc } from "~/lib/timezone";
 import {
@@ -23,8 +29,13 @@ import {
   cancelRoomBooking,
   cancelRoomBookingAsMember,
   claimEventRoomBookings,
+  createRoom,
   createRoomBooking,
   currentEvent,
+  releaseCycleRoomBookings,
+  releaseRoomBookings,
+  updateRoom,
+  updateRoomBookingAsMember,
   extendRoomBooking,
   getRoomSchedule,
   releaseEventRoomBookings,
@@ -774,7 +785,7 @@ describe("extendRoomBooking", () => {
 
   it("moves a single booking's end out by the minutes asked", async () => {
     m.roomBooking.findUnique.mockResolvedValue(live());
-    const result = await extendRoomBooking("b1", at("2026-10-23T14:00:00Z"), 15);
+    const result = await extendRoomBooking("b1", at("2026-10-23T14:00:00Z"), 15, "u1");
     expect(result).toEqual({
       ok: true,
       value: { start: at("2026-10-23T14:00:00Z"), end: at("2026-10-23T15:15:00Z") },
@@ -784,7 +795,7 @@ describe("extendRoomBooking", () => {
 
   it("checks only the added time, leaving the booking itself out", async () => {
     m.roomBooking.findUnique.mockResolvedValue(live());
-    await extendRoomBooking("b1", at("2026-10-23T14:00:00Z"), 15);
+    await extendRoomBooking("b1", at("2026-10-23T14:00:00Z"), 15, "u1");
     const where = m.roomBooking.findMany.mock.calls[0]![0].where;
     expect(where.id).toEqual({ not: "b1" });
     expect(where.OR[0]).toMatchObject({ start: { lt: at("2026-10-23T15:15:00Z") }, end: { gt: at("2026-10-23T15:00:00Z") } });
@@ -795,7 +806,7 @@ describe("extendRoomBooking", () => {
     m.roomBooking.findMany.mockResolvedValue([
       booking({ id: "b2", title: "Sprint planning", start: at("2026-10-23T15:10:00Z"), end: at("2026-10-23T16:00:00Z") }),
     ]);
-    const result = await extendRoomBooking("b1", at("2026-10-23T14:00:00Z"), 15);
+    const result = await extendRoomBooking("b1", at("2026-10-23T14:00:00Z"), 15, "u1");
     expect(result).toMatchObject({ ok: false, status: 409, error: expect.stringContaining("Sprint planning") });
     expect(m.roomBooking.update).not.toHaveBeenCalled();
   });
@@ -805,7 +816,7 @@ describe("extendRoomBooking", () => {
     m.roomBooking.findUnique.mockResolvedValue(
       live({ recurrenceRule: "FREQ=WEEKLY;COUNT=4", start, end: new Date(start.getTime() + H) }),
     );
-    const result = await extendRoomBooking("b1", start, 15);
+    const result = await extendRoomBooking("b1", start, 15, "u1");
     expect(result.ok).toBe(true);
     expect(m.roomBookingException.upsert.mock.calls[0]![0].create).toEqual({
       roomBookingId: "b1",
@@ -818,12 +829,12 @@ describe("extendRoomBooking", () => {
 
   it("caps the total length", async () => {
     m.roomBooking.findUnique.mockResolvedValue(live({ end: at("2026-10-23T21:55:00Z") }));
-    expect(await extendRoomBooking("b1", at("2026-10-23T14:00:00Z"), 15)).toMatchObject({ ok: false, status: 400 });
+    expect(await extendRoomBooking("b1", at("2026-10-23T14:00:00Z"), 15, "u1")).toMatchObject({ ok: false, status: 400 });
   });
 
   it("404s a cancelled booking", async () => {
     m.roomBooking.findUnique.mockResolvedValue(live({ cancelledAt: new Date() }));
-    expect(await extendRoomBooking("b1", at("2026-10-23T14:00:00Z"), 15)).toMatchObject({ ok: false, status: 404 });
+    expect(await extendRoomBooking("b1", at("2026-10-23T14:00:00Z"), 15, "u1")).toMatchObject({ ok: false, status: 404 });
   });
 });
 
@@ -1264,5 +1275,249 @@ describe("parseWindow", () => {
     ["more than 8 days", start, "2030-01-15T15:00:01Z"],
   ])("rejects %s", (_name, a, b) => {
     expect(parseWindowParams(a, b)).toBeNull();
+  });
+});
+
+describe("room events", () => {
+  const actor = { kind: "member", userId: "u1" };
+  const future = () => ({ start: new Date(Date.now() + H), end: new Date(Date.now() + 2 * H) });
+
+  it("emits created with the room, source and whether it repeats", async () => {
+    const start = new Date(Date.now() + H);
+    await createRoomBooking({ roomId: "r1", userId: "u1", start, end: new Date(start.getTime() + H), source: "Web" });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(m, {
+      type: "room_booking.created",
+      entityId: "b-new",
+      actor,
+      data: { roomId: "r1", source: "Web", recurring: false },
+    });
+  });
+
+  it("emits nothing for a booking refused on a conflict", async () => {
+    const start = new Date(Date.now() + H);
+    m.roomBooking.findMany.mockResolvedValue([{ id: "x", title: "Busy", start, end: new Date(start.getTime() + H), user: ada }]);
+    const res = await createRoomBooking({ roomId: "r1", userId: "u1", start, end: new Date(start.getTime() + H), source: "Web" });
+    expect(res).toMatchObject({ ok: false, status: 409 });
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("emits nothing when the insert throws", async () => {
+    m.roomBooking.create.mockRejectedValueOnce(new Error("down"));
+    const start = new Date(Date.now() + H);
+    await expect(
+      createRoomBooking({ roomId: "r1", userId: "u1", start, end: new Date(start.getTime() + H), source: "Web" }),
+    ).rejects.toThrow("down");
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("emits into the caller's transaction instead of opening one", async () => {
+    const tx = { ...m };
+    const start = new Date(Date.now() + H);
+    await createRoomBooking(
+      { roomId: "r1", userId: "u1", start, end: new Date(start.getTime() + H), source: "Web" },
+      tx as never,
+    );
+    expect(m.$transaction).not.toHaveBeenCalled();
+    expect(emit).toHaveBeenCalledWith(tx, expect.objectContaining({ type: "room_booking.created" }));
+  });
+
+  it("emits cancelled for a soft cancel, with the room", async () => {
+    m.roomBooking.findUnique.mockResolvedValue({ id: "b1", roomId: "r1", cancelledAt: null, ...future() });
+    await cancelRoomBooking("b1", "u1");
+    expect(emitMany).toHaveBeenCalledExactlyOnceWith(m, [
+      { type: "room_booking.cancelled", entityId: "b1", actor, data: { roomId: "r1", scope: "all" } },
+    ]);
+  });
+
+  it("emits the scope for one occurrence of a series", async () => {
+    const start = new Date(Math.floor((Date.now() + H) / 1000) * 1000);
+    m.roomBooking.findUnique.mockResolvedValue({
+      id: "b1",
+      roomId: "r1",
+      cancelledAt: null,
+      recurrenceRule: "FREQ=DAILY;COUNT=5",
+      start,
+      end: new Date(start.getTime() + H),
+      exceptions: [],
+    });
+    await cancelRoomBooking("b1", "u1", { scope: "this", occurrenceStart: new Date(start.getTime() + DAY) });
+    expect(emitMany).toHaveBeenCalledWith(m, [expect.objectContaining({ data: { roomId: "r1", scope: "this" } })]);
+  });
+
+  it("emits nothing for a booking already cancelled or a refused occurrence", async () => {
+    m.roomBooking.findUnique.mockResolvedValue({ id: "b1", roomId: "r1", cancelledAt: new Date() });
+    await cancelRoomBooking("b1", "u1");
+    m.roomBooking.findUnique.mockResolvedValue({
+      id: "b1",
+      roomId: "r1",
+      cancelledAt: null,
+      recurrenceRule: "FREQ=DAILY;COUNT=5",
+      ...future(),
+      exceptions: [],
+    });
+    expect(await cancelRoomBooking("b1", "u1", { scope: "this" })).toMatchObject({ ok: false, status: 400 });
+    expect(emitMany).not.toHaveBeenCalled();
+  });
+
+  it("emits cancelled before the hard delete in releaseRoomBookings", async () => {
+    m.roomBooking.findMany.mockResolvedValue([{ id: "b1", roomId: "r1", userId: "u1" }]);
+    await releaseRoomBookings(["b1"]);
+    expect(emitMany).toHaveBeenCalledWith(m, [expect.objectContaining({ entityId: "b1", actor })]);
+    expect(vi.mocked(emitMany).mock.invocationCallOrder[0]).toBeLessThan(m.roomBooking.deleteMany.mock.invocationCallOrder[0]!);
+  });
+
+  it("emits a cancelled event per cycle hold released, and none when there are none", async () => {
+    (m.roomBooking as Record<string, unknown>).updateManyAndReturn = vi
+      .fn()
+      .mockResolvedValueOnce([{ id: "h1", roomId: "r1" }, { id: "h2", roomId: "r2" }])
+      .mockResolvedValueOnce([]);
+    await releaseCycleRoomBookings("cy1", "InterviewHold", "u1");
+    expect(emitMany).toHaveBeenCalledWith(m, [
+      expect.objectContaining({ entityId: "h1", data: { roomId: "r1", scope: "all" } }),
+      expect.objectContaining({ entityId: "h2", data: { roomId: "r2", scope: "all" } }),
+    ]);
+    vi.mocked(emitMany).mockClear();
+    await releaseCycleRoomBookings("cy1", "InterviewHold", "u1");
+    expect(emitMany).not.toHaveBeenCalled();
+  });
+
+  it("emits cancelled for each event hold released", async () => {
+    m.roomBooking.findMany.mockResolvedValueOnce([
+      { id: "b1", roomId: "r1", ...future(), recurrenceRule: null, exceptions: [] },
+    ]);
+    await releaseEventRoomBookings("u1", "evt1");
+    expect(emitMany).toHaveBeenCalledWith(m, [expect.objectContaining({ entityId: "b1", data: { roomId: "r1", scope: "all" } })]);
+  });
+
+  it("emits extended after extending, and nothing when the room is taken", async () => {
+    const live = {
+      id: "b1",
+      roomId: "r1",
+      cancelledAt: null,
+      source: "Display",
+      applicationCycleId: null,
+      recurrenceRule: null,
+      start: at("2026-10-23T14:00:00Z"),
+      end: at("2026-10-23T15:00:00Z"),
+      exceptions: [],
+      room: { name: "Fishbowl" },
+    };
+    m.roomBooking.findUnique.mockResolvedValue(live);
+    await extendRoomBooking("b1", live.start, 15, "u1");
+    expect(emit).toHaveBeenCalledExactlyOnceWith(m, {
+      type: "room_booking.updated",
+      entityId: "b1",
+      actor,
+      data: { roomId: "r1", change: "extended" },
+    });
+    vi.mocked(emit).mockClear();
+    m.roomBooking.findMany.mockResolvedValue([
+      { id: "nxt", title: "Next", start: live.end, end: new Date(live.end.getTime() + H), user: ada },
+    ]);
+    expect(await extendRoomBooking("b1", live.start, 15, "u1")).toMatchObject({ ok: false, status: 409 });
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("emits retimed for each hold moved with its event", async () => {
+    const start = at("2026-09-21T15:00:00Z");
+    m.roomBooking.findMany
+      .mockResolvedValueOnce([
+        { id: "b1", roomId: "r1", room: { name: "Studio" }, recurrenceRule: null, exceptions: [] },
+        { id: "b2", roomId: "r2", room: { name: "Lounge" }, recurrenceRule: null, exceptions: [] },
+      ])
+      .mockResolvedValue([]);
+    await retimeEventRoomBookings({ userId: "u1", sourceEventId: "evt1", start, end: new Date(start.getTime() + H) });
+    expect(emit).toHaveBeenCalledTimes(2);
+    expect(emit).toHaveBeenCalledWith(m, {
+      type: "room_booking.updated",
+      entityId: "b2",
+      actor,
+      data: { roomId: "r2", change: "retimed" },
+    });
+  });
+
+  it("emits nothing when a retime is refused", async () => {
+    m.roomBooking.findMany
+      .mockResolvedValueOnce([{ id: "b1", roomId: "r1", room: { name: "Studio" }, recurrenceRule: null, exceptions: [] }])
+      .mockResolvedValueOnce([{ id: "x", title: "Busy", start: new Date(Date.now()), end: new Date(Date.now() + 9 * H), user: ada }]);
+    const start = new Date(Date.now() + H);
+    const res = await retimeEventRoomBookings({ userId: "u1", sourceEventId: "evt1", start, end: new Date(start.getTime() + H) });
+    expect(res).toMatchObject({ ok: false, status: 409 });
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("emits edited when a member changes their booking", async () => {
+    const { start, end } = future();
+    m.roomBooking.findUnique.mockResolvedValue({
+      id: "b1",
+      roomId: "r1",
+      userId: "u1",
+      title: "x",
+      source: "Web",
+      sourceEventId: null,
+      cancelledAt: null,
+      applicationCycleId: null,
+      recurrenceRule: null,
+      start,
+      end,
+      exceptions: [],
+    });
+    const res = await updateRoomBookingAsMember("b1", "u1", { start, end: new Date(end.getTime() + 15 * 60_000) });
+    expect(res).toMatchObject({ ok: true });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(m, {
+      type: "room_booking.updated",
+      entityId: "b1",
+      actor,
+      data: { roomId: "r1", change: "edited" },
+    });
+  });
+
+  it("emits nothing when someone else tries to edit a booking", async () => {
+    const { start, end } = future();
+    m.roomBooking.findUnique.mockResolvedValue({
+      id: "b1",
+      roomId: "r1",
+      userId: "owner",
+      source: "Web",
+      sourceEventId: null,
+      cancelledAt: null,
+      recurrenceRule: null,
+      start,
+      end,
+      exceptions: [],
+    });
+    vi.mocked(isCore).mockResolvedValue(false);
+    expect(await updateRoomBookingAsMember("b1", "u1", { start, end })).toMatchObject({ ok: false, status: 403 });
+    expect(emit).not.toHaveBeenCalled();
+  });
+});
+
+describe("room admin events", () => {
+  it("emits created and updated with the admin as actor", async () => {
+    (m.room as Record<string, unknown>).create = vi.fn().mockResolvedValue({ id: "r9" });
+    (m.room as Record<string, unknown>).update = vi.fn().mockResolvedValue({});
+    const request = new Request("http://x/");
+    await createRoom({ name: "Den", description: null, capacity: 4 }, "admin1", request);
+    expect(emit).toHaveBeenLastCalledWith(m, {
+      type: "room.created",
+      entityId: "r9",
+      actor: { kind: "member", userId: "admin1" },
+      data: { archived: null },
+      request,
+    });
+    await updateRoom("r9", { archived: true }, "admin1", request);
+    expect((m.room as Record<string, ReturnType<typeof vi.fn>>).update).toHaveBeenLastCalledWith({
+      where: { id: "r9" },
+      data: { archivedAt: expect.any(Date) },
+    });
+    expect(emit).toHaveBeenLastCalledWith(m, expect.objectContaining({ type: "room.updated", data: { archived: true } }));
+    await updateRoom("r9", { name: "Den 2", description: null, capacity: 5 }, "admin1");
+    expect(emit).toHaveBeenLastCalledWith(m, expect.objectContaining({ data: { archived: null } }));
+  });
+
+  it("emits nothing when the update throws", async () => {
+    (m.room as Record<string, unknown>).update = vi.fn().mockRejectedValue(new Error("down"));
+    await expect(updateRoom("r9", { archived: false }, "admin1")).rejects.toThrow("down");
+    expect(emit).not.toHaveBeenCalled();
   });
 });

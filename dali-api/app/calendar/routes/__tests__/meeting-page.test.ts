@@ -1,6 +1,11 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+  emitMany: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
   redirectNonMemberToPortal: vi.fn(async () => null),
@@ -19,6 +24,7 @@ vi.mock("~/lib/display-scan.server", () => ({
 }));
 vi.mock("qrcode", () => ({ default: { toString: vi.fn().mockResolvedValue("<svg/>") } }));
 
+import { emit } from "~/lib/events/emit.server";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { getUserRoles, isProjectMember } from "~/lib/roles";
@@ -67,6 +73,7 @@ function load(query = "") {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(prisma.$transaction).mockImplementation((async (fn: (tx: unknown) => unknown) => fn(prisma)) as never);
   mockRoles.mockResolvedValue({ isCore: false, isLabMemberOrAlum: true, isLabMember: true });
   mockIsProjectMember.mockResolvedValue(false);
   mockPrisma.scheduledMeeting.findUnique.mockResolvedValue(meeting());
@@ -255,6 +262,13 @@ describe("meeting page — turning on self check-in later", () => {
       where: { id: "m1" },
       data: { attendanceMode: "SelfCheckIn" },
     });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "meeting.updated",
+      entityId: "m1",
+      actor: { kind: "member", userId: "organizer-1" },
+      data: { scope: "fields", field: "attendance_mode" },
+      request: undefined,
+    });
     const occurrenceStart = new Date("2026-01-05T15:00:00.000Z");
     expect(mockPrisma.meetingAttendance.createMany).toHaveBeenCalledWith({
       data: [
@@ -276,6 +290,41 @@ describe("meeting page — turning on self check-in later", () => {
     mockAuth.mockResolvedValue({ ok: true, user: { sub: "member-1", type: "member" } });
     mockRoles.mockResolvedValue({ isCore: false, isLabMemberOrAlum: true, isLabMember: true, canViewForms: true });
     expect((await enable()).status).toBe(403);
+  });
+});
+
+describe("meeting page — silencing the record prompt", () => {
+  function silence() {
+    const body = new FormData();
+    body.set("intent", "recordPrompt");
+    return action({
+      request: new Request(`http://localhost/calendar/meeting/m1`, { method: "POST", body }),
+      params: { id: "m1" },
+      context: {},
+    } as never) as Promise<Response>;
+  }
+
+  beforeEach(() => {
+    mockPrisma.scheduledMeeting.update.mockResolvedValue({});
+  });
+
+  it("lets the organizer turn it off through the meeting owner", async () => {
+    mockAuth.mockResolvedValue({ ok: true, user: { sub: "organizer-1", type: "member" } });
+    mockRoles.mockResolvedValue({ isCore: false });
+    expect((await silence()).status).toBe(200);
+    expect(mockPrisma.scheduledMeeting.update).toHaveBeenCalledWith({ where: { id: "m1" }, data: { recordPrompt: false } });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(
+      prisma,
+      expect.objectContaining({ type: "meeting.updated", data: { scope: "fields", field: "record_prompt" } }),
+    );
+  });
+
+  it("refuses someone who is neither the organizer nor Core, and emits nothing", async () => {
+    mockAuth.mockResolvedValue({ ok: true, user: { sub: "member-1", type: "member" } });
+    mockRoles.mockResolvedValue({ isCore: false });
+    expect((await silence()).status).toBe(403);
+    expect(mockPrisma.scheduledMeeting.update).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 });
 

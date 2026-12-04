@@ -1,4 +1,11 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
+import { prisma as __txDb } from "~/lib/db.server";
+import { beforeEach as __txBefore } from "vitest";
+import { emit } from "~/lib/events/emit.server";
 
 vi.mock("~/lib/db.server", () => ({
   prisma: {
@@ -15,6 +22,7 @@ vi.mock("~/lib/db.server", () => ({
     $transaction: vi.fn(),
   },
 }));
+vi.mock("~/drive/lib/page-trash.server", () => ({ trashPage: vi.fn().mockResolvedValue({ archivedDescendants: 0 }) }));
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn(), isLabMemberOrAlum: vi.fn(), isProjectMember: vi.fn() }));
 vi.mock("~/lib/pageAccess.server", () => ({
   getPageAccess: vi.fn(),
@@ -37,6 +45,7 @@ vi.mock("~/calendar/lib/meeting-roster.server", () => ({ resolveMeetingOccurrenc
 vi.mock("~/calendar/lib/meeting-shares.server", () => ({ syncMeetingShares: vi.fn(), removeMeetingShares: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
+import { trashPage } from "~/drive/lib/page-trash.server";
 import { isCore, isLabMemberOrAlum, isProjectMember } from "~/lib/roles";
 import { getPageAccess, getPageAccessBulk, isUnderGoverningScope } from "~/lib/pageAccess.server";
 import {
@@ -164,7 +173,7 @@ beforeEach(() => {
   vi.mocked(syncMeetingShares).mockResolvedValue(undefined);
   vi.mocked(removeMeetingShares).mockResolvedValue(undefined);
   m.scheduledMeeting.updateMany.mockResolvedValue({ count: 0 });
-  m.$transaction.mockResolvedValue([]);
+  m.$transaction.mockImplementation(async (arg: unknown) => (typeof arg === "function" ? arg(prisma) : []));
 });
 
 describe("notebookErrorResponse", () => {
@@ -451,13 +460,13 @@ describe("addToNotebook", () => {
 
   it("moves a doc into the notebook", async () => {
     await addToNotebook("doc1", "nb1", "u1");
-    expect(moveIntoNotebook).toHaveBeenCalledWith("doc1", "nb1");
+    expect(moveIntoNotebook).toHaveBeenCalledWith("doc1", "nb1", undefined, "u1");
   });
 
   it("moves a meeting note without touching its meeting link", async () => {
     pages({ nb1: notebookRow(), doc1: docRow({ meetingNoteId: "m1" }) });
     await addToNotebook("doc1", "nb1", "u1");
-    expect(moveIntoNotebook).toHaveBeenCalledWith("doc1", "nb1");
+    expect(moveIntoNotebook).toHaveBeenCalledWith("doc1", "nb1", undefined, "u1");
     expect(m.page.update).not.toHaveBeenCalled();
   });
 
@@ -522,6 +531,19 @@ describe("detachNote", () => {
       where: { id: "doc1" },
       data: { meetingNoteId: null, meetingOccurrenceStart: null, parentPageId: "folder1", position: 5, pinnedAt: null },
     });
+    const noteDetached = vi.mocked(emit).mock.calls.filter(([, e]) => e.type === "meeting.note_detached");
+    expect(noteDetached).toEqual([
+      [prisma, { type: "meeting.note_detached", entityId: "m1", actor: { kind: "member", userId: "u1" }, data: { pageId: "doc1" } }],
+    ]);
+  });
+
+  it("emits nothing when the note is not a meeting note or the write throws", async () => {
+    pages({ doc1: note({ meetingNoteId: null }) });
+    await expect(detachNote("doc1", "u1")).rejects.toMatchObject({ status: 400 });
+    pages({ doc1: note() });
+    m.page.update.mockRejectedValueOnce(new Error("down"));
+    await expect(detachNote("doc1", "u1")).rejects.toThrow("down");
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("hands the notebook it left to the abandoned-notebook check", async () => {
@@ -529,7 +551,7 @@ describe("detachNote", () => {
 
     await detachNote("doc1", "u1");
 
-    expect(trashNotebookIfAbandoned).toHaveBeenCalledWith("nb1");
+    expect(trashNotebookIfAbandoned).toHaveBeenCalledWith("nb1", "u1");
   });
 
   it("re-syncs the meeting's shares so the notebook it left stops justifying them", async () => {
@@ -600,6 +622,12 @@ describe("attachNote", () => {
       data: { meetingNoteId: "m1", meetingOccurrenceStart: OCC },
     });
     expect(moveIntoNotebook).not.toHaveBeenCalled();
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "meeting.note_attached",
+      entityId: "m1",
+      actor: { kind: "member", userId: "org1" },
+      data: { pageId: "doc1", occurrenceStart: OCC.toISOString() },
+    });
   });
 
   it("syncs the meeting's notebook shares only when the series has a notebook", async () => {
@@ -623,6 +651,7 @@ describe("attachNote", () => {
     m.page.findFirst.mockResolvedValue({ id: "other", archivedAt: null });
     expect((await rejection(attachNote("doc1", "m1", OCC, "org1"))).status).toBe(409);
     expect(m.page.update).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("only counts a live note as holding the occurrence", async () => {
@@ -674,7 +703,7 @@ describe("attachNote", () => {
     pages({ doc1: docRow({ parentPageId: "folder1" }), nb1: notebookRow() });
 
     expect(await attachNote("doc1", "m1", OCC, "org1")).toEqual({ movedIntoNotebook: true });
-    expect(moveIntoNotebook).toHaveBeenCalledWith("doc1", "nb1");
+    expect(moveIntoNotebook).toHaveBeenCalledWith("doc1", "nb1", undefined, "org1");
   });
 
   it("leaves a page already in the default notebook alone", async () => {
@@ -731,6 +760,12 @@ describe("setSeriesNotebook", () => {
   it("future only sets the default and moves nothing", async () => {
     expect(await setSeriesNotebook("m1", "nb1", { scope: "future" }, "org1")).toEqual({ moved: 0, skipped: 0 });
     expect(m.scheduledMeeting.update).toHaveBeenCalledWith({ where: { id: "m1" }, data: { notebookId: "nb1" } });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "meeting.series_notebook_set",
+      entityId: "m1",
+      actor: { kind: "member", userId: "org1" },
+      data: { notebookId: "nb1", scope: "future" },
+    });
     expect(m.page.findMany).not.toHaveBeenCalled();
     expect(moveIntoNotebook).not.toHaveBeenCalled();
   });
@@ -755,7 +790,7 @@ describe("setSeriesNotebook", () => {
       select: { id: true, parentPageId: true },
     });
     expect(moveIntoNotebook).toHaveBeenCalledTimes(1);
-    expect(moveIntoNotebook).toHaveBeenCalledWith("a", "nb1");
+    expect(moveIntoNotebook).toHaveBeenCalledWith("a", "nb1", undefined, "org1");
   });
 
   it("all skips a note the actor cannot edit and keeps going", async () => {
@@ -771,7 +806,7 @@ describe("setSeriesNotebook", () => {
     ]);
 
     expect(await setSeriesNotebook("m1", "nb1", { scope: "all" }, "org1")).toEqual({ moved: 1, skipped: 1 });
-    expect(moveIntoNotebook).toHaveBeenCalledWith("c", "nb1");
+    expect(moveIntoNotebook).toHaveBeenCalledWith("c", "nb1", undefined, "org1");
   });
 
   it("unsets the default with null, and moves nothing even for all", async () => {
@@ -809,17 +844,37 @@ describe("mergeNotebooks", () => {
     m.page.findMany.mockResolvedValue([{ id: "t1" }, { id: "t2" }]);
 
     expect(await mergeNotebooks("src", "dst", "u1")).toEqual({ moved: 2 });
+    expect(m.$transaction).toHaveBeenCalledWith(expect.any(Function), { timeout: 15_000 });
 
     expect(m.page.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { parentPageId: "src", archivedAt: null } }),
     );
-    expect(moveIntoNotebook).toHaveBeenNthCalledWith(1, "t1", "dst");
-    expect(moveIntoNotebook).toHaveBeenNthCalledWith(2, "t2", "dst");
+    expect(moveIntoNotebook).toHaveBeenNthCalledWith(1, "t1", "dst", undefined, "u1");
+    expect(moveIntoNotebook).toHaveBeenNthCalledWith(2, "t2", "dst", undefined, "u1");
     expect(m.scheduledMeeting.updateMany).toHaveBeenCalledWith({
       where: { notebookId: "src" },
       data: { notebookId: "dst" },
     });
     expect(m.page.update).toHaveBeenCalledWith({ where: { id: "src" }, data: { archivedAt: expect.any(Date) } });
+  });
+
+  it("emits notebook.merged for the source with the tab count, carrying the request", async () => {
+    m.page.findMany.mockResolvedValue([{ id: "t1" }, { id: "t2" }]);
+    const request = new Request("http://x");
+    await mergeNotebooks("src", "dst", "u1", request);
+    expect(emit).toHaveBeenCalledExactlyOnceWith(m, {
+      type: "notebook.merged",
+      entityId: "src",
+      actor: { kind: "member", userId: "u1" },
+      data: { intoNotebookId: "dst", tabs: 2 },
+      request,
+      auditMetadata: { moved: 2 },
+    });
+  });
+
+  it("emits nothing when the merge is refused", async () => {
+    await rejection(mergeNotebooks("src", "src", "u1"));
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("syncs shares for every series that moved", async () => {
@@ -875,6 +930,7 @@ describe("dissolveNotebook", () => {
     expect(await dissolveNotebook("nb1", "u1")).toEqual({ moved: 2 });
 
     expect(m.$transaction).toHaveBeenCalledTimes(1);
+    expect(m.$transaction).toHaveBeenCalledWith(expect.any(Function), { timeout: 15_000 });
     expect(m.page.update).toHaveBeenCalledWith({
       where: { id: "t1" },
       data: { parentPageId: "folder1", position: 10, pinnedAt: null },
@@ -887,6 +943,26 @@ describe("dissolveNotebook", () => {
       expect(arg.data).not.toHaveProperty("meetingNoteId");
       expect(arg.data).not.toHaveProperty("meetingOccurrenceStart");
     }
+  });
+
+  it("emits notebook.dissolved with the tab count and the folder the tabs landed in", async () => {
+    m.page.findMany.mockResolvedValue([{ id: "t1" }]);
+    const request = new Request("http://x");
+    await dissolveNotebook("nb1", "u1", request);
+    expect(emit).toHaveBeenCalledExactlyOnceWith(m, {
+      type: "notebook.dissolved",
+      entityId: "nb1",
+      actor: { kind: "member", userId: "u1" },
+      data: { tabs: 1, parentPageId: "folder1" },
+      request,
+      auditMetadata: { moved: 1 },
+    });
+  });
+
+  it("emits nothing when the dissolve write fails", async () => {
+    m.page.update.mockRejectedValue(new Error("boom"));
+    await expect(dissolveNotebook("nb1", "u1")).rejects.toThrow("boom");
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("clears the series that used it and archives the notebook", async () => {
@@ -939,8 +1015,14 @@ describe("trashNote", () => {
 
     const out = await trashNote("doc1", "u1");
 
-    expect(m.page.update).toHaveBeenCalledWith({ where: { id: "doc1" }, data: { archivedAt: expect.any(Date) } });
-    expect(trashNotebookIfAbandoned).toHaveBeenCalledWith("nb1");
+    expect(trashPage).toHaveBeenCalledWith({
+      pageId: "doc1",
+      actorId: "u1",
+      request: undefined,
+      subtree: false,
+      auditMetadata: { notebookId: "nb1" },
+    });
+    expect(trashNotebookIfAbandoned).toHaveBeenCalledWith("nb1", "u1");
     expect(out).toEqual({ notebookTrashed: false });
     expect(syncMeetingShares).not.toHaveBeenCalled();
   });
@@ -964,11 +1046,11 @@ describe("trashNote", () => {
   it("lets the owner trash their personal note but not someone with an edit share", async () => {
     pages({ doc1: tab({ workspaceType: "Member", workspaceId: "u1" }), nb1: notebookRow({ workspaceType: "Member", workspaceId: "u1" }) });
     await trashNote("doc1", "u1");
-    expect(m.page.update).toHaveBeenCalledTimes(1);
+    expect(trashPage).toHaveBeenCalledTimes(1);
 
     const err = await rejection(trashNote("doc1", "u2"));
     expect(err.status).toBe(403);
-    expect(m.page.update).toHaveBeenCalledTimes(1);
+    expect(trashPage).toHaveBeenCalledTimes(1);
   });
 
   it.each([
@@ -1007,10 +1089,11 @@ describe("trashNotebook", () => {
 
     await trashNotebook("nb1", "u1");
 
-    expect(collectSubtree).toHaveBeenCalledWith("nb1");
-    expect(m.page.updateMany).toHaveBeenCalledWith({
-      where: { id: { in: ["nb1", "t1", "t2"] }, archivedAt: null },
-      data: { archivedAt: expect.any(Date) },
+    expect(trashPage).toHaveBeenCalledWith({
+      pageId: "nb1",
+      actorId: "u1",
+      request: undefined,
+      notebook: true,
     });
     expect(m.scheduledMeeting.updateMany).not.toHaveBeenCalled();
   });
@@ -1126,7 +1209,7 @@ describe("structure mutations need manage authority", () => {
     shareOnlyEditor();
     pages({ nb1: notebookRow(), doc1: docRow() });
     await expect(addToNotebook("doc1", "nb1", "u1")).resolves.toBeUndefined();
-    expect(moveIntoNotebook).toHaveBeenCalledWith("doc1", "nb1");
+    expect(moveIntoNotebook).toHaveBeenCalledWith("doc1", "nb1", undefined, "u1");
   });
 });
 
@@ -1203,4 +1286,8 @@ describe("setNoteDate", () => {
     pages({ doc1: orphan({ archivedAt: new Date() }) });
     expect((await rejection(setNoteDate("doc1", DATE, "u1"))).status).toBe(404);
   });
+});
+
+__txBefore(() => {
+  (__txDb as any).$transaction = vi.fn((arg: any) => (typeof arg === "function" ? arg(__txDb) : Promise.all(arg)));
 });

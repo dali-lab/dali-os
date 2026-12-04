@@ -45,7 +45,7 @@ export async function action({ request }: Route.ActionArgs) {
   });
   if (!parsed.success) return data({ ok: false as const, error: "That review couldn't be read." }, { status: 400 });
   const { submissionId, ...review } = parsed.data;
-  const result = await reviewSubmission(viewer, submissionId, review);
+  const result = await reviewSubmission(viewer, submissionId, review, request);
   return result.ok ? result : data(result, { status: result.status });
 }
 

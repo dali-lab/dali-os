@@ -40,7 +40,7 @@ describe("POST /api/projects/:id/sprint-settings", () => {
     vi.mocked(updateSprintSettings).mockResolvedValue({ anchor: "Monday", weekday: null, meetingId: null, resnapped: 2 });
     const res = await post({ anchor: "Monday" });
     expect(await res.json()).toEqual({ anchor: "Monday", weekday: null, meetingId: null, resnapped: 2 });
-    expect(updateSprintSettings).toHaveBeenCalledWith("p1", { anchor: "Monday" });
+    expect(updateSprintSettings).toHaveBeenCalledWith("p1", { anchor: "Monday" }, { actorId: "u1", request: expect.any(Request) });
   });
 
   it("maps validation errors to their status and rejects other methods and bodies", async () => {

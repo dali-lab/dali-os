@@ -99,7 +99,10 @@ const prisma = {
 };
 
 vi.mock("~/lib/db.server", () => ({ get prisma() { return prisma; } }));
-vi.mock("~/lib/audit", () => ({ logAuditEvent: s.audit }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: s.audit,
+}));
 vi.mock("~/lib/core-members.server", () => ({
   personName: (u: { firstName: string | null }) => u.firstName ?? "Unknown",
 }));
@@ -158,7 +161,13 @@ describe("createMilestone", () => {
     const item = await createMilestone({ termId: "t26F", week: 2, title: " c " }, actor);
     expect(item.title).toBe("c");
     expect(section("t26F", 2, "Milestone")).toEqual(["a", "b", "c"]);
-    expect(s.audit).toHaveBeenCalledWith(expect.objectContaining({ action: "core.milestone.create", userId: "admin1" }));
+    expect(s.audit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "core.milestone.created",
+      entityId: item.id,
+      actor: { kind: "member", userId: "admin1" },
+      data: { termId: "t26F", week: 2, kind: "Milestone" },
+      request: undefined,
+    });
   });
 
   it("keeps the two kinds' positions separate", async () => {
@@ -261,7 +270,13 @@ describe("deleteMilestone", () => {
     await deleteMilestone("t26F-2-Plan-a", actor);
     expect(section("t26F", 2, "Plan")).toEqual(["b"]);
     expect(s.rows[0].position).toBe(0);
-    expect(s.audit).toHaveBeenCalledWith(expect.objectContaining({ action: "core.milestone.delete" }));
+    expect(s.audit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "core.milestone.deleted",
+      entityId: "t26F-2-Plan-a",
+      actor: { kind: "member", userId: "admin1" },
+      data: { termId: "t26F", week: 2, kind: "Plan" },
+      request: undefined,
+    });
   });
 });
 
@@ -306,6 +321,44 @@ describe("fillTermFromPreviousTerm", () => {
   it("rejects when there is no earlier term or the term is unknown", async () => {
     await expect(fillTermFromPreviousTerm("t25W", actor)).rejects.toThrow("no earlier term");
     await expect(fillTermFromPreviousTerm("missing", actor)).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe("milestone events", () => {
+  it("emits core.milestone.updated with the changed fields", async () => {
+    seed("t26F", 2, "Plan", ["a"]);
+    await updateMilestone({ id: "t26F-2-Plan-a", notes: "x" }, actor);
+    expect(s.audit).toHaveBeenCalledExactlyOnceWith(prisma, expect.objectContaining({
+      type: "core.milestone.updated",
+      data: { termId: "t26F", fields: ["notes"] },
+    }));
+  });
+
+  it("emits core.milestone.moved with both weeks", async () => {
+    seed("t26F", 2, "Plan", ["a"]);
+    await moveMilestone({ id: "t26F-2-Plan-a", toWeek: 4 }, actor);
+    expect(s.audit).toHaveBeenCalledExactlyOnceWith(prisma, expect.objectContaining({
+      type: "core.milestone.moved",
+      data: { termId: "t26F", fromWeek: 2, toWeek: 4 },
+    }));
+  });
+
+  it("emits core.milestone.term_filled once for the whole copy and nothing when nothing copies", async () => {
+    seed("t26X", 1, "Milestone", ["m1", "m2"]);
+    await fillTermFromPreviousTerm("t26F", actor);
+    expect(s.audit).toHaveBeenCalledExactlyOnceWith(prisma, expect.objectContaining({
+      type: "core.milestone.term_filled",
+      entityId: "t26F",
+      data: { fromTermId: "t26X", copied: 2 },
+    }));
+    s.audit.mockClear();
+    await fillTermFromPreviousTerm("t26F", actor);
+    expect(s.audit).not.toHaveBeenCalled();
+  });
+
+  it("emits nothing when the write throws", async () => {
+    await expect(deleteMilestone("nope", actor)).rejects.toThrow("Milestone not found");
+    expect(s.audit).not.toHaveBeenCalled();
   });
 });
 

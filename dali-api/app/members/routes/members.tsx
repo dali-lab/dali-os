@@ -238,6 +238,7 @@ export async function action({ request }: Route.ActionArgs) {
         ...Object.fromEntries(PROFILE_TEXT_FIELDS.map((f) => [f, text(f)])),
       },
       auth.user.sub,
+      { request },
     );
     return redirect(`/members/${id}`);
   } catch (err) {

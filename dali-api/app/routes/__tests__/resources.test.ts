@@ -1,8 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("~/resources/lib/resources-page.server", () => ({
+  createResourcesPage: vi.fn(),
+  updateResourcesPageBanner: vi.fn(),
+  setResourcesPagePublished: vi.fn(),
+  deleteResourcesPage: vi.fn(),
+}));
 vi.mock("~/lib/db.server", () => ({ prisma: { resourcesPage: { findMany: vi.fn(), create: vi.fn() } } }));
 vi.mock("~/resources/lib/resources.server", () => ({ hubDomainOptions: vi.fn(), ledDomainIds: vi.fn(), requireResourcesViewer: vi.fn() }));
 
+import { createResourcesPage } from "~/resources/lib/resources-page.server";
 import { prisma } from "~/lib/db.server";
 import { hubDomainOptions, ledDomainIds, requireResourcesViewer } from "~/resources/lib/resources.server";
 import { action, loader } from "~/routes/resources";
@@ -25,7 +32,7 @@ beforeEach(() => {
   vi.mocked(ledDomainIds).mockResolvedValue([]);
   vi.mocked(hubDomainOptions).mockResolvedValue(options);
   db.resourcesPage.findMany.mockResolvedValue([]);
-  db.resourcesPage.create.mockResolvedValue({ id: "p9" } as any);
+  vi.mocked(createResourcesPage).mockResolvedValue({ id: "p9" });
 });
 
 describe("loader", () => {
@@ -71,7 +78,13 @@ describe("loader draft visibility", () => {
 describe("create", () => {
   it("writes the chosen domain and redirects to the new hub", async () => {
     const res = await post({ intent: "create", domainId: "d2", title: "Fullstack", cover: "" });
-    expect(db.resourcesPage.create).toHaveBeenCalledWith({ data: { createdById: "u1", domainId: "d2", title: "Fullstack" }, select: { id: true } });
+    expect(createResourcesPage).toHaveBeenCalledWith({
+      actorId: "u1",
+      domainId: "d2",
+      title: "Fullstack",
+      coverUrl: "",
+      request: expect.any(Request),
+    });
     expect(res.status).toBe(302);
     expect(res.headers.get("Location")).toBe("/resources/p9");
   });
@@ -81,31 +94,31 @@ describe("create", () => {
     const res = await post({ intent: "create", title: "Hub" });
     expect(res.status).toBe(400);
     expect(await res.json()).toEqual({ error: "Pick a domain." });
-    expect(db.resourcesPage.create).not.toHaveBeenCalled();
+    expect(createResourcesPage).not.toHaveBeenCalled();
   });
 
   it("refuses a domain the user can't create for", async () => {
     const res = await post({ intent: "create", domainId: "d3" });
     expect(res.status).toBe(403);
-    expect(db.resourcesPage.create).not.toHaveBeenCalled();
+    expect(createResourcesPage).not.toHaveBeenCalled();
   });
 
   it("refuses a domain that already has a hub", async () => {
     const res = await post({ intent: "create", domainId: "d1" });
     expect(res.status).toBe(409);
     expect(await res.json()).toEqual({ error: "That domain already has a hub." });
-    expect(db.resourcesPage.create).not.toHaveBeenCalled();
+    expect(createResourcesPage).not.toHaveBeenCalled();
   });
 
   it("gives the same friendly error when another hub wins the race", async () => {
-    db.resourcesPage.create.mockRejectedValue(Object.assign(new Error("Unique constraint"), { code: "P2002" }));
+    vi.mocked(createResourcesPage).mockRejectedValue(Object.assign(new Error("Unique constraint"), { code: "P2002" }));
     const res = await post({ intent: "create", domainId: "d2" });
     expect(res.status).toBe(409);
     expect(await res.json()).toEqual({ error: "That domain already has a hub." });
   });
 
   it("rethrows other database errors", async () => {
-    db.resourcesPage.create.mockRejectedValue(new Error("down"));
+    vi.mocked(createResourcesPage).mockRejectedValue(new Error("down"));
     await expect(post({ intent: "create", domainId: "d2" })).rejects.toThrow("down");
   });
 

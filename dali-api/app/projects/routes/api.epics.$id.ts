@@ -1,9 +1,9 @@
 import type { Route } from "./+types/api.epics.$id";
-import { prisma, type Prisma } from "~/lib/db.server";
+import { prisma } from "~/lib/db.server";
 import { requireMemberSession, requireProjectEditAccess } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
-import { logAuditEvent } from "~/lib/audit";
-import { isTaskStatus, type TaskStatus } from "../lib/task-board";
+import { deleteEpic, updateEpic, InvalidDependencyTargetError, type EpicFields } from "../lib/epics.server";
+import { isTaskStatus } from "../lib/task-board";
 import { canReadBoardProject } from "../lib/board-access.server";
 
 // POST   /api/epics/:id  — edit. Body: { title?, startsAt?,
@@ -87,21 +87,11 @@ export async function action({ request, params }: Route.ActionArgs) {
   if (!gate.ok) return gate.response;
 
   if (request.method === "DELETE") {
-    const [unlinkedTasks, deletedStories] = await prisma.$transaction([
-      prisma.task.updateMany({ where: { epicId }, data: { epicId: null } }),
-      prisma.userStory.deleteMany({ where: { epicId } }),
-      prisma.epic.delete({ where: { id: epicId } }),
-    ]);
-    await logAuditEvent({
-      action: "epic.delete",
-      userId: gate.auth.user.sub,
-      targetId: epicId,
-      metadata: {
-        title: epic.title,
-        projectId: epic.projectId,
-        tasksUnlinked: unlinkedTasks.count,
-        storiesDeleted: deletedStories.count,
-      },
+    await deleteEpic({
+      epicId,
+      projectId: epic.projectId,
+      title: epic.title,
+      actorId: gate.auth.user.sub,
       request,
     });
     return withCors(request, Response.json({ ok: true }));
@@ -117,13 +107,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     return withCors(request, Response.json({ error: "Invalid body" }, { status: 400 }));
   }
 
-  const data: {
-    title?: string;
-    description?: string | null;
-    startsAt?: Date | null;
-    endsAt?: Date | null;
-    statusOverride?: TaskStatus | null;
-  } = {};
+  const data: EpicFields = {};
 
   if (body.title !== undefined) {
     const title = body.title.trim();
@@ -181,36 +165,20 @@ export async function action({ request, params }: Route.ActionArgs) {
     );
   }
 
-  const ops: Prisma.PrismaPromise<unknown>[] = [
-    prisma.epic.update({ where: { id: epicId }, data }),
-  ];
-
-  // Dependencies are replaced wholesale, mirroring the story route: each id
-  // must be another epic in the same project. (Cycles aren't blocked — the
-  // arrows are advisory, and the unique index dedupes repeats.)
-  if (body.dependsOn !== undefined) {
-    const ids = [...new Set(body.dependsOn)].filter((x) => x && x !== epicId);
-    if (ids.length > 0) {
-      const valid = await prisma.epic.count({
-        where: { id: { in: ids }, projectId: epic.projectId },
-      });
-      if (valid !== ids.length) {
-        return withCors(
-          request,
-          Response.json({ error: "Invalid dependency target" }, { status: 400 }),
-        );
-      }
+  try {
+    await updateEpic({
+      epicId,
+      projectId: epic.projectId,
+      fields: data,
+      dependsOn: body.dependsOn,
+      actorId: gate.auth.user.sub,
+      request,
+    });
+  } catch (err) {
+    if (err instanceof InvalidDependencyTargetError) {
+      return withCors(request, Response.json({ error: "Invalid dependency target" }, { status: 400 }));
     }
-    ops.push(
-      prisma.epicDependency.deleteMany({ where: { epicId } }),
-      ...ids.map((depId) =>
-        prisma.epicDependency.create({
-          data: { epicId, dependsOnEpicId: depId },
-        }),
-      ),
-    );
+    throw err;
   }
-
-  await prisma.$transaction(ops);
   return withCors(request, Response.json({ ok: true }));
 }

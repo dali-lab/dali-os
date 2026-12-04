@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { prisma } from "~/lib/db.server";
+import { emit, memberActor, withEvents } from "~/lib/events/emit.server";
 import { getUserRoles } from "~/lib/roles";
 import { geocodePlace } from "~/lib/geocode.server";
 import { notify } from "~/lib/notify.server";
@@ -127,18 +128,28 @@ export async function createEvent(
   if (!where.ok) return fail(400, where.error);
 
   const d = parsed.data;
-  const event = await prisma.communityEvent.create({
-    data: {
-      hostId,
-      title: d.title,
-      description: d.description ?? null,
-      startsAt: d.startsAt,
-      endsAt: d.endsAt,
-      audience: d.audience,
-      notifyNearby: d.notifyNearby,
-      ...where.fields,
-    },
-    select: { id: true },
+  const event = await withEvents(async (db) => {
+    const created = await db.communityEvent.create({
+      data: {
+        hostId,
+        title: d.title,
+        description: d.description ?? null,
+        startsAt: d.startsAt,
+        endsAt: d.endsAt,
+        audience: d.audience,
+        notifyNearby: d.notifyNearby,
+        ...where.fields,
+      },
+      select: { id: true },
+    });
+    await emit(db, {
+      type: "community.event.created",
+      entityId: created.id,
+      actor: memberActor(hostId),
+      data: { audience: d.audience },
+      request,
+    });
+    return created;
   });
 
   if (d.notifyNearby && where.fields.lat != null && where.fields.lng != null) {
@@ -277,17 +288,26 @@ export async function updateEvent(
     : await resolveWhere(d);
   if (!where.ok) return fail(400, where.error);
 
-  await prisma.communityEvent.update({
-    where: { id: eventId },
-    data: {
-      title: d.title,
-      description: d.description ?? null,
-      startsAt: d.startsAt,
-      endsAt: d.endsAt,
-      audience: d.audience,
-      notifyNearby: d.notifyNearby,
-      ...where.fields,
-    },
+  await withEvents(async (db) => {
+    await db.communityEvent.update({
+      where: { id: eventId },
+      data: {
+        title: d.title,
+        description: d.description ?? null,
+        startsAt: d.startsAt,
+        endsAt: d.endsAt,
+        audience: d.audience,
+        notifyNearby: d.notifyNearby,
+        ...where.fields,
+      },
+    });
+    await emit(db, {
+      type: "community.event.updated",
+      entityId: eventId,
+      actor: memberActor(userId),
+      data: { audience: d.audience },
+      request,
+    });
   });
   return { ok: true, id: eventId };
 }
@@ -300,7 +320,16 @@ export async function cancelEvent(
   const found = await loadEditable(userId, eventId, request);
   if (!found.ok) return fail(found.status, found.error);
   if (found.event.cancelledAt) return { ok: true, id: eventId };
-  await prisma.communityEvent.update({ where: { id: eventId }, data: { cancelledAt: new Date() } });
+  await withEvents(async (db) => {
+    await db.communityEvent.update({ where: { id: eventId }, data: { cancelledAt: new Date() } });
+    await emit(db, {
+      type: "community.event.cancelled",
+      entityId: eventId,
+      actor: memberActor(userId),
+      data: {},
+      request,
+    });
+  });
   return { ok: true, id: eventId };
 }
 
@@ -310,7 +339,16 @@ export async function setRsvp(
   going: boolean,
 ): Promise<EventResult<{ id: string; going: boolean }>> {
   if (!going) {
-    await prisma.communityEventRsvp.deleteMany({ where: { eventId, userId } });
+    await withEvents(async (db) => {
+      const { count } = await db.communityEventRsvp.deleteMany({ where: { eventId, userId } });
+      if (count === 0) return;
+      await emit(db, {
+        type: "community.event.rsvp_changed",
+        entityId: eventId,
+        actor: memberActor(userId),
+        data: { going: false },
+      });
+    });
     return { ok: true, id: eventId, going: false };
   }
   const [event, user] = await Promise.all([
@@ -326,10 +364,17 @@ export async function setRsvp(
   if (event.audience === "alumni" && user?.membershipStatus !== "Alumni") {
     return fail(403, "This event is for alumni.");
   }
-  await prisma.communityEventRsvp.upsert({
-    where: { eventId_userId: { eventId, userId } },
-    create: { eventId, userId },
-    update: {},
+  await withEvents(async (db) => {
+    const key = { eventId_userId: { eventId, userId } };
+    const existing = await db.communityEventRsvp.findUnique({ where: key, select: { eventId: true } });
+    if (existing) return;
+    await db.communityEventRsvp.create({ data: { eventId, userId } });
+    await emit(db, {
+      type: "community.event.rsvp_changed",
+      entityId: eventId,
+      actor: memberActor(userId),
+      data: { going: true },
+    });
   });
   return { ok: true, id: eventId, going: true };
 }

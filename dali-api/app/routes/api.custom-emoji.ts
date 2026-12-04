@@ -1,7 +1,6 @@
 import type { Route } from "./+types/api.custom-emoji";
 import { requireAuth } from "~/lib/auth";
-import { logAuditEvent } from "~/lib/audit";
-import { prisma } from "~/lib/db.server";
+import { addCustomEmoji, deleteCustomEmoji } from "~/lib/custom-emoji.server";
 import { checkRateLimit } from "~/lib/rate-limit";
 import { CUSTOM_EMOJI_NAME } from "~/lib/reactions";
 import { listCustomEmoji } from "~/lib/reactions.server";
@@ -52,17 +51,7 @@ export async function action({ request }: Route.ActionArgs) {
       return Response.json({ error: "That image could not be used." }, { status: 400 });
     }
     try {
-      const created = await prisma.customEmoji.create({
-        data: { name, imageKey, addedById: viewer.userId },
-        select: { id: true },
-      });
-      await logAuditEvent({
-        action: "custom_emoji.add",
-        userId: viewer.userId,
-        targetId: created.id,
-        metadata: { name },
-        request,
-      });
+      await addCustomEmoji({ name, imageKey, addedById: viewer.userId }, request);
     } catch (err) {
       if ((err as { code?: string }).code !== "P2002") throw err;
       return Response.json({ error: "That name is taken." }, { status: 409 });
@@ -72,17 +61,9 @@ export async function action({ request }: Route.ActionArgs) {
 
   if (body?.intent === "delete") {
     const id = typeof body.id === "string" ? body.id : "";
-    const { count } = await prisma.customEmoji.updateMany({
-      where: { id, deletedAt: null, ...(viewer.core ? {} : { addedById: viewer.userId }) },
-      data: { deletedAt: new Date() },
-    });
-    if (count === 0) return Response.json({ error: "Not found" }, { status: 404 });
-    await logAuditEvent({
-      action: "custom_emoji.delete",
-      userId: viewer.userId,
-      targetId: id,
-      request,
-    });
+    if (!(await deleteCustomEmoji(id, viewer, request))) {
+      return Response.json({ error: "Not found" }, { status: 404 });
+    }
     return Response.json({ emoji: await listCustomEmoji(viewer) });
   }
 

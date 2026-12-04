@@ -34,6 +34,7 @@ export type JobContext = {
   // Declared settings resolved against the row's stored values — every
   // declared key is present (stored value when valid, else the default).
   settings: Record<string, number>;
+  kick?: boolean;
 };
 
 export type JobDefinition = {
@@ -111,6 +112,10 @@ import { runMeetingNotesNudge } from "~/jobs/meeting-notes-nudge.server";
 import { runOpportunitiesFreshness } from "~/jobs/opportunities-freshness.server";
 import { runAlumniOutreachNudge } from "~/jobs/alumni-outreach-nudge.server";
 import { runUnpaidExpenseReminders } from "~/expenses/lib/reminders.server";
+import { EVENTS_DISPATCH_SETTINGS, registerFanOut, runEventsDispatch } from "~/lib/events/dispatch.server";
+import { webhookFanOut } from "~/lib/webhooks/fan-out.server";
+import { WEBHOOK_DELIVER_SETTINGS, runWebhookDeliver } from "~/jobs/webhook-deliver.server";
+import { runDeveloperAccessSweep } from "~/jobs/developer-access.server";
 
 export const JOBS: JobDefinition[] = [
   {
@@ -722,7 +727,32 @@ export const JOBS: JobDefinition[] = [
     enabledByDefault: false,
     handler: runAlumniOutreachNudge,
   },
+  {
+    name: "events-dispatch",
+    description:
+      "Numbers newly committed events in order so API clients can page through them, then deletes events past the retention window.",
+    intervalMinutes: 1,
+    settings: EVENTS_DISPATCH_SETTINGS,
+    handler: runEventsDispatch,
+  },
+  {
+    name: "webhook-deliver",
+    description:
+      "Sends queued webhook deliveries, retries failed ones on a backoff schedule, turns off webhooks that keep failing, and deletes old delivery records.",
+    intervalMinutes: 1,
+    settings: WEBHOOK_DELIVER_SETTINGS,
+    handler: runWebhookDeliver,
+  },
+  {
+    name: "developer-access-sweep",
+    description:
+      "Reminds owners a week before an API key expires, records keys that expired, and turns off service accounts and webhooks whose owner left the lab.",
+    intervalMinutes: 15,
+    handler: runDeveloperAccessSweep,
+  },
 ];
+
+registerFanOut(webhookFanOut);
 
 export function jobByName(name: string): JobDefinition | undefined {
   return JOBS.find((j) => j.name === name);

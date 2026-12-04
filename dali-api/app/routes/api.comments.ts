@@ -2,13 +2,11 @@ import type { Route } from "./+types/api.comments";
 import { z } from "zod";
 import { prisma } from "~/lib/db.server";
 import { requireAuth, forbidden, type AuthSuccess } from "~/lib/auth";
-import { isLabMemberOrAlum, isProjectMember } from "~/lib/roles";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { parseJson } from "~/lib/validate";
 import { hydrateAuthors } from "~/lib/collabAuth.server";
 import { withEmojiImages } from "~/lib/reactions.server";
-import { getPageAccess } from "~/lib/pageAccess.server";
-import { createDocComment, CommentCreateError, type CommentTarget } from "~/lib/doc-comments.server";
+import { canReadCommentTarget, createDocComment, CommentCreateError, type CommentTarget } from "~/lib/doc-comments.server";
 import type { BodySegment } from "~/lib/comment-body";
 import { commentAnchorSchema } from "~/lib/slide-comments";
 import { bodySegmentsSchema } from "~/lib/comment-body-schema";
@@ -58,20 +56,7 @@ async function canReadTarget(
   targetId: string,
   request?: Request,
 ): Promise<boolean> {
-  if (targetType === "pagedoc") return isLabMemberOrAlum(auth.user.sub, request);
-  if (targetType === "doc") {
-    const access = await getPageAccess(auth.user.sub, targetId, request);
-    return access.canComment;
-  }
-  // file: Core or project member
-  const { isCore } = await import("~/lib/roles");
-  if (await isCore(auth.user.sub, request)) return true;
-  const file = await prisma.projectFile.findUnique({
-    where: { id: targetId },
-    select: { projectId: true },
-  });
-  if (!file || !file.projectId) return false;
-  return isProjectMember(auth.user.sub, file.projectId);
+  return canReadCommentTarget(auth.user.sub, targetType, targetId, request);
 }
 
 export async function loader({ request }: Route.LoaderArgs) {
@@ -168,6 +153,7 @@ export async function action({ request }: Route.ActionArgs) {
       anchor: body.anchor,
       versionId: body.versionId,
       path: body.path,
+      request,
     });
     return withCors(request, Response.json({ id: created.id }, { status: 201 }));
   } catch (err) {

@@ -4,11 +4,13 @@ vi.mock("~/lib/db.server");
 const currentTermPhase = vi.fn();
 const syncAndRecomputeMembershipStatus = vi.fn();
 const resolveMembershipStatus = vi.fn();
+const writeMembershipStatus = vi.fn();
 vi.mock("~/lib/roles", () => ({ currentTermPhase: (...a: unknown[]) => currentTermPhase(...a) }));
 vi.mock("~/lib/membership-status.server", () => ({
   syncAndRecomputeMembershipStatus: (...a: unknown[]) => syncAndRecomputeMembershipStatus(...a),
   resolveMembershipStatus: (...a: unknown[]) => resolveMembershipStatus(...a),
   commencementDate: vi.fn(),
+  writeMembershipStatus: (...a: unknown[]) => writeMembershipStatus(...a),
 }));
 
 import { mockedPrisma } from "~/test-utils/prisma";
@@ -124,15 +126,9 @@ describe("membership-status-sync recompute", () => {
         member({ id: "never", membershipStatusComputedAt: null }),
       ] as never);
     const result = await runMembershipStatusSync(ctx());
-    expect(db.user.update).toHaveBeenCalledTimes(2);
-    expect(db.user.update).toHaveBeenCalledWith({
-      where: { id: "changed" },
-      data: { membershipStatus: "Active", membershipStatusComputedAt: NOW },
-    });
-    expect(db.user.update).toHaveBeenCalledWith({
-      where: { id: "never" },
-      data: { membershipStatus: "Active", membershipStatusComputedAt: NOW },
-    });
+    expect(writeMembershipStatus).toHaveBeenCalledTimes(2);
+    expect(writeMembershipStatus).toHaveBeenCalledWith({ userId: "changed", from: "Student", to: "Active", at: NOW });
+    expect(writeMembershipStatus).toHaveBeenCalledWith({ userId: "never", from: "Active", to: "Active", at: NOW });
     expect(result.items).toBe(2);
   });
 
@@ -148,6 +144,6 @@ describe("membership-status-sync recompute", () => {
   it("returns no note when there is nothing to report", async () => {
     const result = await runMembershipStatusSync(ctx());
     expect(result).toEqual({ items: 0, note: undefined });
-    expect(db.user.update).not.toHaveBeenCalled();
+    expect(writeMembershipStatus).not.toHaveBeenCalled();
   });
 });

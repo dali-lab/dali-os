@@ -1,5 +1,7 @@
 import { prisma } from "~/lib/db.server";
 import { logAuditEvent } from "~/lib/audit";
+import { afterCommit, emit, memberActor, withEvents, type EventTx } from "~/lib/events/emit.server";
+import { removeProjectAssignments } from "./project-assignments.server";
 import type { Level } from "~/lib/level";
 import { addOrUpdateEligibility } from "~/admin/lib/eligibility.server";
 import { publishCycleChange } from "./staffing-events.server";
@@ -53,11 +55,15 @@ export async function assignStaffing(a: {
     }
   }
 
-  const result = await prisma.$transaction(async (tx) => {
+  const ctx = { actorId, request: a.request };
+  const result = await withEvents(async (tx) => {
     if (projectId === null && !fromProjectId) {
       const cleared = await tx.staffingAssignment.deleteMany({
         where: { userId, staffingCycleId: cycleId, status: "Proposed" },
       });
+      if (cleared.count > 0) {
+        await emitProposed(tx, { ...ctx, cycleId, userId, projectId: null, fromProjectId: null, domains: [] });
+      }
       return { proposed: 0, clearedProposed: cleared.count };
     }
 
@@ -74,15 +80,18 @@ export async function assignStaffing(a: {
       },
     });
 
-    // finalize's drop-detector only sees Confirmed rows, so the roster row must go here.
+    let movedAway = 0;
     if (fromProjectId) {
-      await tx.staffingAssignment.updateMany({
+      const declined = await tx.staffingAssignment.updateMany({
         where: { userId, staffingCycleId: cycleId, projectId: fromProjectId, status: "Confirmed" },
         data: { status: "Declined" },
       });
-      await tx.projectAssignment.deleteMany({
-        where: { userId, projectId: fromProjectId, termId: cycle.termId },
-      });
+      const removed = await removeProjectAssignments(
+        { userId, projectId: fromProjectId, termId: cycle.termId },
+        ctx,
+        tx,
+      );
+      movedAway = declined.count + removed;
     }
 
     let proposed = 0;
@@ -103,25 +112,49 @@ export async function assignStaffing(a: {
         proposed++;
       }
     }
+    if (proposed > 0 || cleared.count > 0 || movedAway > 0) {
+      await emitProposed(tx, {
+        ...ctx,
+        cycleId,
+        userId,
+        projectId,
+        fromProjectId: fromProjectId ?? null,
+        domains,
+      });
+    }
     return { proposed, clearedProposed: cleared.count };
   });
 
-  await logAuditEvent({
-    action: "staffing.assign",
-    userId: actorId,
-    targetId: userId,
-    metadata: {
-      cycleId,
-      projectId,
-      fromProjectId: fromProjectId ?? null,
-      domains: projectId === null ? null : domains.map((d) => ({ domainId: d.domainId, level: d.level })),
-      domainId: domains[0]?.domainId ?? null,
-      level: domains[0]?.level ?? null,
+  afterCommit(() => publishCycleChange(cycleId));
+  return result;
+}
+
+async function emitProposed(
+  db: EventTx,
+  a: {
+    actorId: string;
+    request?: Request;
+    cycleId: string;
+    userId: string;
+    projectId: string | null;
+    fromProjectId: string | null;
+    domains: DomainLevel[];
+  },
+) {
+  const first = a.projectId === null ? undefined : a.domains[0];
+  await emit(db, {
+    type: "staffing.assignment.proposed",
+    entityId: a.userId,
+    actor: memberActor(a.actorId),
+    data: {
+      cycleId: a.cycleId,
+      projectId: a.projectId,
+      fromProjectId: a.fromProjectId,
+      domains: a.projectId === null ? null : a.domains.map((d) => ({ domainId: d.domainId, level: d.level })),
     },
+    auditMetadata: first ? { domainId: first.domainId, level: first.level } : undefined,
     request: a.request,
   });
-  publishCycleChange(cycleId);
-  return result;
 }
 
 export async function setDomainEligibility(a: {
@@ -154,17 +187,10 @@ export async function setDomainEligibility(a: {
     where: { userId, domainId },
     select: { id: true },
   });
-  await addOrUpdateEligibility({ userId, domainId, level, actorId });
+  await addOrUpdateEligibility({ userId, domainId, level, actorId, cycleId: cycleId ?? null, request: a.request });
 
-  if (cycle) await syncLiveAssignments({ cycle, userId, domainId, level, actorId });
+  if (cycle) await syncLiveAssignments({ cycle, userId, domainId, level, actorId, request: a.request });
 
-  await logAuditEvent({
-    action: "staffing.eligibility.set",
-    userId: actorId,
-    targetId: userId,
-    metadata: { cycleId: cycleId ?? null, domainId, level },
-    request: a.request,
-  });
   if (cycle) publishCycleChange(cycle.id);
 
   return { created: !existing, domainName: domain.displayName || domain.name };
@@ -176,8 +202,9 @@ async function syncLiveAssignments(a: {
   domainId: string;
   level: Level;
   actorId: string;
+  request?: Request;
 }) {
-  const { cycle, userId, domainId, level, actorId } = a;
+  const { cycle, userId, domainId, level, actorId, request } = a;
   const cycleRows = await prisma.staffingAssignment.findMany({
     where: { staffingCycleId: cycle.id, userId, status: { in: ["Proposed", "Confirmed"] } },
     select: { id: true, userId: true, projectId: true, domainId: true, level: true, status: true },
@@ -187,7 +214,7 @@ async function syncLiveAssignments(a: {
     ...new Set(liveRows.filter((r) => r.domainId === domainId && r.level !== level).map((r) => r.projectId)),
   ];
   if (affectedProjectIds.length === 0) return;
-  await prisma.$transaction(async (tx) => {
+  await withEvents(async (tx) => {
     for (const projectId of affectedProjectIds) {
       const siblings = liveRows.filter((r) => r.projectId === projectId);
       await tx.staffingAssignment.deleteMany({
@@ -207,6 +234,18 @@ async function syncLiveAssignments(a: {
           },
         });
       }
+      await emitProposed(tx, {
+        actorId,
+        request,
+        cycleId: cycle.id,
+        userId,
+        projectId,
+        fromProjectId: null,
+        domains: siblings.map((r) => ({
+          domainId: r.domainId,
+          level: r.domainId === domainId ? level : (r.level as Level),
+        })),
+      });
     }
   });
 }

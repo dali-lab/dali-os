@@ -17,7 +17,7 @@ _Last reconciled: 2026-08-01. Built by auditing the actual code (routes, jobs, n
 - ✅ Applicant / portal auth (`user.type === "applicant"` → `/portal`)
 - ✅ Partner portal auth (`PartnerUser`-row guard on `/partner`)
 - ✅ Desktop device pairing (device-code claim + single-use handoff code)
-- ✅ Public API shared-secret auth (`SHOWCASE_API_SECRET`, constant-time compare)
+- ✅ Public API auth by `public_site` service-account key
 - ✅ Gmail send-as (Core-only OAuth for per-context send identities)
 - ✅ Active-session management UI (Settings → Sessions)
 
@@ -78,7 +78,7 @@ In-process 60s runner, Postgres CAS lease on `ScheduledJob`, per-job toggles/int
 - ⬜ MCP write coverage for forms / hiring / education / group membership (currently zero)
 
 ### External integrations ✅
-- ✅ Public read-only API (`/api/public/team|offerings|projects|media`) for the marketing site
+- ✅ Public read-only API (`/api/v1/public/team|offerings|projects|media`) for the marketing site
 - ✅ Slack bot: signed webhook receiver, @mention → GitHub issue, DM channel for `notify()`, channel posts for jobs
 - ✅ jobx-extension (Chrome ext) fills Dartmouth JobX timesheet via `GET /api/timesheets/export`
 - ✅ GitHub two-way sync: link task ↔ issue, webhook ingestion, close/reopen → `task.github_update`

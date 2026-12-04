@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const db = vi.hoisted(() => ({
-  banner: { findMany: vi.fn(), create: vi.fn(), updateMany: vi.fn() },
+  banner: { findMany: vi.fn(), create: vi.fn(), updateMany: vi.fn(), deleteMany: vi.fn() },
+  $transaction: vi.fn(),
   bannerImpression: { upsert: vi.fn(), groupBy: vi.fn() },
   user: { findMany: vi.fn() },
   form: { findMany: vi.fn(), findUnique: vi.fn() },
@@ -12,9 +13,14 @@ vi.mock("~/forms/lib/form-usages.server", () => ({
   managingUsage: vi.fn().mockReturnValue(null),
 }));
 vi.mock("~/lib/db.server", () => ({ prisma: db }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/groups.server", () => ({ isUserInAnyGroup: vi.fn() }));
 
 import { isUserInAnyGroup } from "~/lib/groups.server";
+import { emit } from "~/lib/events/emit.server";
 import { formUsages, managingUsage } from "~/forms/lib/form-usages.server";
 import type { UserRoles } from "~/lib/roles";
 import type { BannerInput } from "~/core/lib/banners";
@@ -22,7 +28,9 @@ import {
   activeBannersFor,
   audienceIncludes,
   createBanner,
+  deleteBanner,
   listBanners,
+  updateBanner,
   recordBannerEvent,
   untilFormError,
 } from "~/core/lib/banners.server";
@@ -76,6 +84,8 @@ function row(over: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  db.$transaction.mockImplementation(async (fn: (tx: unknown) => unknown) => fn(db));
+  vi.mocked(emit).mockResolvedValue(undefined);
   db.user.findMany.mockResolvedValue([{ id: "core1", firstName: "Maya", lastName: "Patel" }]);
   vi.mocked(isUserInAnyGroup).mockResolvedValue(false);
   vi.mocked(formUsages).mockResolvedValue([]);
@@ -305,6 +315,56 @@ describe("createBanner", () => {
     await createBanner({ ...input, untilFormId: "f1" }, "core1");
     const data = db.banner.create.mock.calls[0][0].data;
     expect(data).toMatchObject({ untilFormId: "f1", ctaUrl: "", ctaLabel: "" });
+  });
+});
+
+describe("banner events", () => {
+  const request = new Request("https://x.test");
+  const base = { everyone: true, roles: [], groupIds: [], trigger: "AppOpen", triggerPath: null, frequency: "Daily", allowSnooze: false, startsAt: "2026-10-26T13:00:00.000Z", endsAt: "2026-11-02T21:00:00.000Z", untilFormId: null, kind: "Image", mediaUrl: null, videoUrl: null, headline: "h", body: "", ctaLabel: "", ctaUrl: "", tone: "Accent", name: "n", published: true } as unknown as BannerInput;
+
+  it("emits banner.created in the transaction with the audit metadata", async () => {
+    db.banner.create.mockResolvedValue({ id: "bn1" });
+    await createBanner(base, "core1", request);
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "banner.created",
+      entityId: "bn1",
+      actor: { kind: "member", userId: "core1" },
+      data: { published: true },
+      request,
+      auditMetadata: { name: "n", startsAt: base.startsAt, endsAt: base.endsAt },
+    });
+  });
+
+  it("does not emit when the create throws", async () => {
+    db.banner.create.mockRejectedValue(new Error("boom"));
+    await expect(createBanner(base, "core1")).rejects.toThrow("boom");
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("emits banner.updated only when a row matched", async () => {
+    db.banner.updateMany.mockResolvedValue({ count: 1 });
+    expect(await updateBanner("bn1", base, "core1", request)).toBe(true);
+    expect(vi.mocked(emit).mock.calls[0][1]).toMatchObject({ type: "banner.updated", entityId: "bn1" });
+    vi.mocked(emit).mockClear();
+    db.banner.updateMany.mockResolvedValue({ count: 0 });
+    expect(await updateBanner("gone", base, "core1")).toBe(false);
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("emits banner.deleted only when a row was removed", async () => {
+    db.banner.deleteMany.mockResolvedValue({ count: 1 });
+    await deleteBanner("bn1", "core1", request);
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "banner.deleted",
+      entityId: "bn1",
+      actor: { kind: "member", userId: "core1" },
+      data: {},
+      request,
+    });
+    vi.mocked(emit).mockClear();
+    db.banner.deleteMany.mockResolvedValue({ count: 0 });
+    await deleteBanner("gone", "core1");
+    expect(emit).not.toHaveBeenCalled();
   });
 });
 

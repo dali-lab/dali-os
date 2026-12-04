@@ -1,5 +1,11 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+  emitMany: vi.fn().mockResolvedValue(undefined),
+}));
+
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
@@ -21,6 +27,7 @@ import { prisma } from "~/lib/db.server";
 import { requireAuth, requireCoreOrDomainLead } from "~/lib/auth";
 import { isCore, isDomainLead } from "~/lib/roles";
 import { logAuditEvent } from "~/lib/audit";
+import { emit, emitMany } from "~/lib/events/emit.server";
 import { action } from "~/hiring/routes/api.delibs.$id";
 
 const USER_ID = "user-hl";
@@ -44,7 +51,7 @@ const mockPrisma = prisma as unknown as {
 beforeEach(() => {
   vi.clearAllMocks();
 
-  mockTx.decision.create = vi.fn().mockResolvedValue({});
+  mockTx.decision.create = vi.fn().mockResolvedValue({ id: "dec-new" });
   mockTx.delibsSession.update = vi.fn().mockResolvedValue({});
 
   (mockPrisma as any).dALIMember = { findUnique: vi.fn() };
@@ -212,7 +219,7 @@ describe("POST /api/hiring/delibs/:id (intent=close)", () => {
     expect(calls).toEqual([expect.objectContaining({ type: "InvitedToInterview", interviewRoundId: "iv2" })]);
   });
 
-  it("logs the close with the session, domain, round and decision count", async () => {
+  it("emits the close with the session, domain, round and decision count", async () => {
     mockPrisma.delibsSession.findUnique.mockResolvedValue({
       id: SESSION_ID,
       applicationCycleId: "cycle-1",
@@ -224,14 +231,15 @@ describe("POST /api/hiring/delibs/:id (intent=close)", () => {
 
     await action({ request: makeCloseRequest(), params: { id: SESSION_ID }, context: {} } as any);
 
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({
-        action: "delibs.close",
-        userId: USER_ID,
-        targetId: SESSION_ID,
-        metadata: { cycleId: "cycle-1", domainId: "domain-1", roundId: "final", decisionsCreated: 3 },
-      }),
-    );
+    expect(emit).toHaveBeenCalledExactlyOnceWith(mockTx, {
+      type: "hiring.delibs.closed",
+      entityId: SESSION_ID,
+      actor: { kind: "member", userId: USER_ID },
+      data: { cycleId: "cycle-1", domainId: "domain-1", roundId: "final", decisionsCreated: 3 },
+      request: expect.any(Request),
+    });
+    expect(emitMany).toHaveBeenCalledOnce();
+    expect(vi.mocked(emitMany).mock.calls[0]![1]).toHaveLength(3);
   });
 
   it("logs nothing when the caller is not a DALI member", async () => {
@@ -241,6 +249,6 @@ describe("POST /api/hiring/delibs/:id (intent=close)", () => {
     const res = await action({ request: makeCloseRequest(), params: { id: SESSION_ID }, context: {} } as any);
 
     expect(res.status).toBe(403);
-    expect(logAuditEvent).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 });

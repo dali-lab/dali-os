@@ -1,16 +1,21 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+  emitMany: vi.fn().mockResolvedValue(undefined),
+}));
+
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn() }));
-vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
 vi.mock("~/hiring/lib/confidentiality", () => ({ requireApiSignedOrForbidden: vi.fn() }));
 vi.mock("~/hiring/lib/interview-rounds.server", () => ({ invitedRoundId: vi.fn() }));
 
+import { emit } from "~/lib/events/emit.server";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { isCore } from "~/lib/roles";
-import { logAuditEvent } from "~/lib/audit";
 import { requireApiSignedOrForbidden } from "~/hiring/lib/confidentiality";
 import { invitedRoundId } from "~/hiring/lib/interview-rounds.server";
 import { action } from "~/hiring/routes/api.domain-applications.$id.reopen-scheduling";
@@ -40,6 +45,7 @@ beforeEach(() => {
   vi.mocked(invitedRoundId).mockResolvedValue("interviews");
   mockPrisma.domainApplication = { findUnique: vi.fn().mockResolvedValue(da([cancelled])) };
   mockPrisma.interview = { updateMany: vi.fn().mockResolvedValue({ count: 1 }) };
+  mockPrisma.$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(mockPrisma));
 });
 
 describe("POST reopen-scheduling", () => {
@@ -51,11 +57,13 @@ describe("POST reopen-scheduling", () => {
       where: { id: { in: ["iv1"] }, status: "CancelledByApplicant" },
       data: { status: "CancelledByAdmin" },
     });
-    expect(vi.mocked(logAuditEvent).mock.calls[0][0]).toMatchObject({
-      action: "interview.reopen-scheduling",
-      userId: "lead",
-      targetId: "da1",
-      metadata: { interviewRoundId: "interviews", interviewIds: ["iv1"] },
+    expect(emit).toHaveBeenCalledExactlyOnceWith(mockPrisma, {
+      type: "hiring.interview.scheduling_reopened",
+      entityId: "da1",
+      actor: { kind: "member", userId: "lead" },
+      data: { cycleId: "c1", domainApplicationId: "da1", interviewRoundId: "interviews" },
+      auditMetadata: { interviewIds: ["iv1"] },
+      request: expect.any(Request),
     });
   });
 
@@ -100,6 +108,6 @@ describe("POST reopen-scheduling", () => {
 
     expect((await post()).status).toBe(409);
     expect(mockPrisma.interview.updateMany).not.toHaveBeenCalled();
-    expect(logAuditEvent).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 });

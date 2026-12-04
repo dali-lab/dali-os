@@ -1,18 +1,22 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
-vi.mock("~/lib/db.server", () => ({ prisma: { rubric: { create: vi.fn() } } }));
+vi.mock("~/lib/db.server", () => ({ prisma: { rubric: { create: vi.fn() }, $transaction: vi.fn() } }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
+
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
   forbidden: () => Response.json({ error: "Forbidden" }, { status: 403 }),
 }));
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn() }));
-vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
 vi.mock("~/drive/lib/drive-roots.server", () => ({ editableFolderInRoot: vi.fn(), ensureRoot: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { isCore } from "~/lib/roles";
-import { logAuditEvent } from "~/lib/audit";
+import { emit } from "~/lib/events/emit.server";
 import { editableFolderInRoot, ensureRoot } from "~/drive/lib/drive-roots.server";
 import { action } from "~/routes/api.rubrics";
 
@@ -34,6 +38,7 @@ beforeEach(() => {
   vi.mocked(editableFolderInRoot).mockResolvedValue(null);
   vi.mocked(ensureRoot).mockResolvedValue("hiring-root");
   m.rubric.create.mockResolvedValue({ id: "r1" });
+  m.$transaction.mockImplementation((fn: (tx: unknown) => unknown) => fn(m));
 });
 
 describe("POST /api/rubrics", () => {
@@ -43,9 +48,13 @@ describe("POST /api/rubrics", () => {
     expect(editableFolderInRoot).toHaveBeenCalledWith("u1", "sub", "hiring", expect.any(Request));
     expect(m.rubric.create).toHaveBeenCalledWith({ data: { name: "Design", folderPageId: "sub" }, select: { id: true } });
     expect(ensureRoot).not.toHaveBeenCalled();
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "rubric.create", userId: "u1", targetId: "r1", metadata: { folderPageId: "sub" } }),
-    );
+    expect(emit).toHaveBeenCalledExactlyOnceWith(m, {
+      type: "hiring.rubric.created",
+      entityId: "r1",
+      actor: { kind: "member", userId: "u1" },
+      data: { folderPageId: "sub" },
+      request: expect.any(Request),
+    });
   });
 
   it("files into the Hiring root when no folder is given or it isn't usable", async () => {

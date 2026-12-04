@@ -42,6 +42,7 @@ const AREA_ORDER = [
   "Education",
   "Onboarding",
   "Partners",
+  "Developer",
   "Infrastructure",
 ] as const;
 

@@ -54,6 +54,7 @@ describe("runFormsAction create-form", () => {
     expect(createForm).toHaveBeenCalledWith(
       { name: "Intake", folderPageId: "folder-1", createdById: "user-1" },
       { id: true },
+      { request: undefined },
     );
     expect(mockPrisma.form.create).not.toHaveBeenCalled();
   });
@@ -73,7 +74,7 @@ describe("runFormsAction rename-form", () => {
   it("renames through the helper so the page title follows", async () => {
     const res = await runFormsAction(fd({ intent: "rename-form", id: "form-1", name: "Renamed" }), "user-1");
     expect(res).toEqual({ ok: true });
-    expect(renameForm).toHaveBeenCalledWith("form-1", "Renamed");
+    expect(renameForm).toHaveBeenCalledWith("form-1", "Renamed", "user-1", { request: undefined });
     expect(mockPrisma.form.update).not.toHaveBeenCalled();
   });
 
@@ -89,13 +90,13 @@ describe("runFormsAction set-form-icon", () => {
   it("sets the icon on the form's page", async () => {
     const res = await runFormsAction(fd({ intent: "set-form-icon", id: "form-1", iconEmoji: "📋" }), "user-1");
     expect(res).toEqual({ ok: true });
-    expect(setFormIcon).toHaveBeenCalledWith("form-1", "📋");
+    expect(setFormIcon).toHaveBeenCalledWith("form-1", "📋", "user-1", { request: undefined });
   });
 
   it("clears the icon on an empty value", async () => {
     const res = await runFormsAction(fd({ intent: "set-form-icon", id: "form-1", iconEmoji: "  " }), "user-1");
     expect(res).toEqual({ ok: true });
-    expect(setFormIcon).toHaveBeenCalledWith("form-1", null);
+    expect(setFormIcon).toHaveBeenCalledWith("form-1", null, "user-1", { request: undefined });
   });
 
   it("rejects an icon longer than the reaction emoji limit", async () => {
@@ -116,7 +117,7 @@ describe("runFormsAction delete-form", () => {
   it("deletes through the helper when nothing depends on the form", async () => {
     const res = await runFormsAction(fd({ intent: "delete-form", id: "form-1" }), "user-1");
     expect(res).toEqual({ ok: true });
-    expect(deleteForm).toHaveBeenCalledWith("form-1");
+    expect(deleteForm).toHaveBeenCalledWith("form-1", "user-1", { request: undefined });
   });
 
   it("refuses with a 409 while a live surface depends on the form", async () => {

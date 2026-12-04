@@ -16,7 +16,7 @@
 
 import { BadRequestError, ForbiddenError, NotFoundError } from "~/lib/http-error";
 import { prisma } from "~/lib/db.server";
-import { logAuditEvent } from "~/lib/audit";
+import { emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 import { isCore, isProjectMember } from "~/lib/roles";
 import { sharePermissionFor } from "~/lib/page-sharing.server";
 import { resolveGroupMembers } from "~/lib/groups.server";
@@ -241,6 +241,8 @@ export async function setGeneralAccess(
   pageId: string,
   actorId: string,
   input: { linkAccess: LinkAccess; linkPermission: SharePermission },
+  tx?: EventTx,
+  request?: Request,
 ): Promise<{ linkAccess: LinkAccess; linkPermission: SharePermission }> {
   const linkAccess = input.linkAccess;
   let linkPermission = input.linkPermission;
@@ -254,15 +256,18 @@ export async function setGeneralAccess(
   if (linkAccess === "Public" || linkAccess === "Restricted") {
     linkPermission = "View";
   }
-  await prisma.page.update({
-    where: { id: pageId },
-    data: { linkAccess, linkPermission },
-  });
-  await logAuditEvent({
-    action: "page.general-access",
-    userId: actorId,
-    targetId: pageId,
-    metadata: { linkAccess, linkPermission },
+  await withEventsTx(tx, async (db) => {
+    await db.page.update({
+      where: { id: pageId },
+      data: { linkAccess, linkPermission },
+    });
+    await emit(db, {
+      type: "document.access_changed",
+      entityId: pageId,
+      actor: memberActor(actorId),
+      data: { linkAccess, linkPermission },
+      request,
+    });
   });
   return { linkAccess, linkPermission };
 }
@@ -305,6 +310,8 @@ export async function setFolderScope(
     scopeGroupId?: string | null;
     scopePermission?: SharePermission | null;
   },
+  tx?: EventTx,
+  request?: Request,
 ): Promise<{ scopeKind: ScopeKind | null; scopeGroupId: string | null; scopePermission: SharePermission | null }> {
   const page = await prisma.page.findUnique({
     where: { id: pageId },
@@ -318,11 +325,19 @@ export async function setFolderScope(
   const scopeKind = input.scopeKind;
   if (isRoot(page) && scopeKind !== "Group") throw new GeneralAccessError(ROOT_SCOPE_ERROR);
   if (scopeKind == null) {
-    await prisma.page.update({
-      where: { id: pageId },
-      data: { scopeKind: null, scopeGroupId: null, scopePermission: null },
+    await withEventsTx(tx, async (db) => {
+      await db.page.update({
+        where: { id: pageId },
+        data: { scopeKind: null, scopeGroupId: null, scopePermission: null },
+      });
+      await emit(db, {
+        type: "document.folder_scope_changed",
+        entityId: pageId,
+        actor: memberActor(actorId),
+        data: { scopeKind: null, scopeGroupId: null, scopePermission: null, restrictedDescendants: 0 },
+        request,
+      });
     });
-    await logAuditEvent({ action: "page.folder-scope", userId: actorId, targetId: pageId, metadata: { scopeKind: null } });
     return { scopeKind: null, scopeGroupId: null, scopePermission: null };
   }
 
@@ -351,8 +366,8 @@ export async function setFolderScope(
   const { collectSubtree } = await import("~/lib/pages.server");
   const descendantIds = narrowing ? (await collectSubtree(pageId)).ids : [];
 
-  await prisma.$transaction([
-    prisma.page.update({
+  await withEventsTx(tx, async (db) => {
+    await db.page.update({
       where: { id: pageId },
       data: {
         scopeKind,
@@ -362,21 +377,20 @@ export async function setFolderScope(
           ? { linkAccess: "Restricted" as const, linkPermission: "View" as const }
           : {}),
       },
-    }),
-    ...(descendantIds.length
-      ? [
-          prisma.page.updateMany({
-            where: { id: { in: descendantIds } },
-            data: { linkAccess: "Restricted", linkPermission: "View" },
-          }),
-        ]
-      : []),
-  ]);
-  await logAuditEvent({
-    action: "page.folder-scope",
-    userId: actorId,
-    targetId: pageId,
-    metadata: { scopeKind, scopeGroupId, scopePermission, restrictedDescendants: descendantIds.length },
+    });
+    if (descendantIds.length) {
+      await db.page.updateMany({
+        where: { id: { in: descendantIds } },
+        data: { linkAccess: "Restricted", linkPermission: "View" },
+      });
+    }
+    await emit(db, {
+      type: "document.folder_scope_changed",
+      entityId: pageId,
+      actor: memberActor(actorId),
+      data: { scopeKind, scopeGroupId, scopePermission, restrictedDescendants: descendantIds.length },
+      request,
+    });
   });
   return { scopeKind, scopeGroupId, scopePermission };
 }

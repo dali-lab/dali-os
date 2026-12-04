@@ -1,5 +1,6 @@
 import { prisma } from "~/lib/db.server";
 import { isAdminOnlyCycle } from "~/hiring/lib/applicant-groups";
+import { isMemberOnly } from "~/lib/member-only.server";
 import { cachedForRequest } from "~/lib/request-cache";
 import { cachedForTtl } from "~/lib/ttl-cache";
 import type { AssignmentType, OfferingType } from "~/generated/prisma/client";
@@ -13,6 +14,7 @@ export function getAdminUserIdsFromEnv(): string[] {
 // can OR this into their per-row isAdmin/isCore derivation without paying
 // per-row getUserRoles() round-trips.
 export function isAdminViaEnv(userId: string): boolean {
+  if (isMemberOnly()) return false;
   return getAdminUserIdsFromEnv().includes(userId);
 }
 
@@ -25,6 +27,32 @@ export function isAdminViaEnv(userId: string): boolean {
 // `isLabMember` (boolean) since the new schema keys hiring FKs on userId
 // directly — callers use `auth.user.sub` instead of indirecting through a
 // DALIMember.id.
+
+// ─── Service accounts ────────────────────────────────────────────────────────
+// A service user has no member or role rows, so every check below sees nothing; the policy on its
+// ServiceAccount is what grants the member-level read (and, for `project`, its one project).
+
+type ServicePolicyInfo = { policy: "member_read" | "public_site" | "project"; projectId: string | null };
+
+function serviceReadsLikeMember(account: { policy: string; disabledAt: Date | null }): boolean {
+  return account.disabledAt === null && (account.policy === "member_read" || account.policy === "project");
+}
+
+export async function getServicePolicy(userId: string, request?: Request): Promise<ServicePolicyInfo | null> {
+  const load = async () => {
+    const row = await prisma.serviceAccount.findUnique({
+      where: { userId },
+      select: { policy: true, projectId: true, disabledAt: true },
+    });
+    return row && row.disabledAt === null ? { policy: row.policy, projectId: row.projectId } : null;
+  };
+  return request ? cachedForRequest(request, `servicePolicy:${userId}`, load) : load();
+}
+
+async function serviceUserReadsLikeMember(userId: string, request?: Request): Promise<boolean> {
+  const info = await getServicePolicy(userId, request);
+  return info !== null && (info.policy === "member_read" || info.policy === "project");
+}
 
 // ─── Bulk check (parallel queries) ───────────────────────────────────────────
 
@@ -67,7 +95,7 @@ export interface UserRoles {
  */
 export async function getUserRoles(userId: string, request?: Request): Promise<UserRoles> {
   if (!request) return computeGetUserRoles(userId, request);
-  return cachedForRequest(request, `getUserRoles:${userId}`, () =>
+  return cachedForRequest(request, `getUserRoles:${userId}${isMemberOnly() ? ":member" : ""}`, () =>
     computeGetUserRoles(userId, request),
   );
 }
@@ -95,11 +123,32 @@ async function computeGetUserRoles(userId: string, request?: Request): Promise<U
     prisma.cycleInterviewer.findFirst({ where: { userId }, select: { id: true } }),
     // Stored, authoritative membership status — one indexed column, no
     // derivation. See membership-status.ts for how it's kept current.
-    prisma.user.findUnique({ where: { id: userId }, select: { membershipStatus: true } }),
+    prisma.user.findUnique({
+      where: { id: userId },
+      select: { membershipStatus: true, serviceAccount: { select: { policy: true, disabledAt: true } } },
+    }),
   ]);
 
-  const isAdminVal = admin !== null || envIds.includes(userId);
-  const isCoreVal = core !== null;
+  if (userRow?.serviceAccount) {
+    const reads = serviceReadsLikeMember(userRow.serviceAccount);
+    return {
+      isLabMemberOrAlum: reads,
+      isLabMember: reads,
+      isCore: false,
+      isAdmin: false,
+      isDomainLead: false,
+      isInstructor: false,
+      isInterviewer: false,
+      isAlumni: false,
+      isStaff: false,
+      canViewForms: false,
+      canViewStaffing: false,
+    };
+  }
+
+  const memberOnly = isMemberOnly();
+  const isAdminVal = !memberOnly && (admin !== null || envIds.includes(userId));
+  const isCoreVal = !memberOnly && core !== null;
   const isInstructorVal = instructor !== null;
 
   return {
@@ -112,7 +161,7 @@ async function computeGetUserRoles(userId: string, request?: Request): Promise<U
     isInstructor: isInstructorVal,
     isInterviewer: interviewer !== null,
     isAlumni: userRow?.membershipStatus === "Alumni" && !isAdminVal && !isCoreVal,
-    isStaff: admin?.isStaff === true,
+    isStaff: !memberOnly && admin?.isStaff === true,
     canViewForms: isAdminVal || isCoreVal || isInstructorVal,
     canViewStaffing: isAdminVal || isCoreVal,
   };
@@ -423,37 +472,40 @@ export async function getRoleLabel(
  */
 export async function isLabMemberOrAlum(userId: string, request?: Request): Promise<boolean> {
   if (request) {
-    return cachedForRequest(request, `isLabMemberOrAlum:${userId}`, () => computeIsLabMemberOrAlum(userId));
+    return cachedForRequest(request, `isLabMemberOrAlum:${userId}`, () => computeIsLabMemberOrAlum(userId, request));
   }
   return computeIsLabMemberOrAlum(userId);
 }
 
-async function computeIsLabMemberOrAlum(userId: string): Promise<boolean> {
+async function computeIsLabMemberOrAlum(userId: string, request?: Request): Promise<boolean> {
   const member = await prisma.dALIMember.findUnique({
     where: { userId },
     select: { id: true },
   });
-  return member !== null;
+  if (member !== null) return true;
+  return serviceUserReadsLikeMember(userId, request);
 }
 
 /** A current member: has a DALIMember row and hasn't graduated. Pass `request` to memoize per navigation. */
 export async function isLabMember(userId: string, request?: Request): Promise<boolean> {
   if (request) {
-    return cachedForRequest(request, `isLabMember:${userId}`, () => computeIsLabMember(userId));
+    return cachedForRequest(request, `isLabMember:${userId}`, () => computeIsLabMember(userId, request));
   }
   return computeIsLabMember(userId);
 }
 
-async function computeIsLabMember(userId: string): Promise<boolean> {
+async function computeIsLabMember(userId: string, request?: Request): Promise<boolean> {
   const user = await prisma.user.findFirst({
     where: { id: userId, ...ACTIVE_LAB_MEMBER_WHERE },
     select: { id: true },
   });
-  return user !== null;
+  if (user !== null) return true;
+  return serviceUserReadsLikeMember(userId, request);
 }
 
 /** Core (or Admin). Pass `request` to memoize per navigation — see `isLabMemberOrAlum`. */
 export async function isCore(userId: string, request?: Request): Promise<boolean> {
+  if (isMemberOnly()) return false;
   if (request) {
     return cachedForRequest(request, `isCore:${userId}`, () => computeIsCore(userId, request));
   }
@@ -479,6 +531,7 @@ async function computeIsCore(userId: string, request?: Request): Promise<boolean
 
 /** Admin: elevated access (student leads or full-time staff). */
 export async function isAdmin(userId: string): Promise<boolean> {
+  if (isMemberOnly()) return false;
   const envIds = getAdminUserIdsFromEnv();
   if (envIds.includes(userId)) return true;
   const row = await prisma.adminMembership.findUnique({
@@ -495,6 +548,7 @@ export async function isAdmin(userId: string): Promise<boolean> {
  * Env-only admins have no row and are therefore never staff.
  */
 export async function isStaff(userId: string): Promise<boolean> {
+  if (isMemberOnly()) return false;
   const row = await prisma.adminMembership.findUnique({
     where: { userId },
     select: { isStaff: true },
@@ -630,18 +684,20 @@ export async function isProjectMember(
 ): Promise<boolean> {
   if (request) {
     return cachedForRequest(request, `isProjectMember:${userId}:${projectId}`, () =>
-      computeIsProjectMember(userId, projectId),
+      computeIsProjectMember(userId, projectId, request),
     );
   }
   return computeIsProjectMember(userId, projectId);
 }
 
-async function computeIsProjectMember(userId: string, projectId: string): Promise<boolean> {
+async function computeIsProjectMember(userId: string, projectId: string, request?: Request): Promise<boolean> {
   const row = await prisma.projectAssignment.findFirst({
     where: { userId, projectId },
     select: { id: true },
   });
-  return row !== null;
+  if (row !== null) return true;
+  const service = await getServicePolicy(userId, request);
+  return service?.policy === "project" && service.projectId === projectId;
 }
 
 /**

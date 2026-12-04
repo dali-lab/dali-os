@@ -19,7 +19,6 @@ import { isAdmin, isCore } from "~/lib/roles";
 import { prisma } from "~/lib/db.server";
 import { listAllGroups } from "~/lib/groups.server";
 import { orderGroupsForPicker } from "~/lib/group-kind";
-import { logAuditEvent } from "~/lib/audit";
 import { useConfirmSubmit } from "~/components/ui/dialog";
 import { Toggle } from "~/components/ui/Toggle";
 import { TextInput } from "~/components/ui/TextInput";
@@ -123,8 +122,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   const intent = String(form.get("intent") ?? "");
 
   if (intent === "clone") {
-    const clone = await cloneActivity(id, auth.user.sub);
-    await logAuditEvent({ action: "activities.clone", userId: auth.user.sub, targetId: clone.id, metadata: { from: id }, request });
+    const clone = await cloneActivity(id, auth.user.sub, request);
     return redirect(`/admin/onboarding/${clone.id}`);
   }
 
@@ -136,15 +134,13 @@ export async function action({ request, params }: Route.ActionArgs) {
         { status: 400 },
       );
     }
-    await deleteActivity(id);
-    await logAuditEvent({ action: "activities.delete", userId: auth.user.sub, targetId: id, request });
+    await deleteActivity(id, auth.user.sub, request);
     return redirect("/admin/onboarding");
   }
 
   if (intent === "publish" || intent === "unpublish" || intent === "archive") {
     const status = intent === "publish" ? "Published" : intent === "archive" ? "Archived" : "Draft";
-    await setActivityStatus(id, status);
-    await logAuditEvent({ action: "activities.status", userId: auth.user.sub, targetId: id, metadata: { status }, request });
+    await setActivityStatus(id, status, auth.user.sub, request);
     return redirect(`/admin/onboarding/${id}`);
   }
 
@@ -209,18 +205,17 @@ export async function action({ request, params }: Route.ActionArgs) {
       scoring,
       teamSize,
       config,
-    });
+    }, auth.user.sub, request);
     // Individual scoring keeps its teams on the row rather than deleting them,
     // so an operator who flips to Individual and back doesn't lose the pairings
     // they built. Nothing reads them while scoring is Individual.
-    if (scoring === "Team") await saveActivityTeams(id, teams);
+    if (scoring === "Team") await saveActivityTeams(id, teams, auth.user.sub, request);
   } catch (err) {
     return Response.json(
       { error: err instanceof Error ? err.message : "Couldn't save." },
       { status: 400 },
     );
   }
-  await logAuditEvent({ action: "activities.update", userId: auth.user.sub, targetId: id, request });
   return redirect(`/admin/onboarding/${id}`);
 }
 
