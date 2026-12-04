@@ -32,6 +32,7 @@ vi.mock("~/hiring/lib/domain-added-notice", () => ({
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { logAuditEvent } from "~/lib/audit";
+import { emit, emitMany } from "~/lib/events/emit.server";
 import { isAdmin, isCycleAdmin } from "~/lib/roles";
 import { changeApplicants } from "~/hiring/lib/cycle-applicants.server";
 import { addDomainMentors, domainMentorIds } from "~/hiring/lib/cycle-rosters.server";
@@ -62,13 +63,17 @@ beforeEach(() => {
   mockPrisma.rubricVersion = { findUnique: vi.fn() };
   mockPrisma.applicationReview = { count: vi.fn() };
   mockPrisma.domainApplicationCycle = {
-    upsert: vi.fn().mockResolvedValue({}),
+    create: vi.fn().mockResolvedValue({}),
+    createManyAndReturn: vi.fn().mockImplementation(async ({ data }: any) => data),
     update: vi.fn().mockResolvedValue({}),
     findUnique: vi.fn().mockResolvedValue(null),
+    findMany: vi.fn().mockResolvedValue([]),
+    deleteMany: vi.fn().mockResolvedValue({}),
   };
   // The action reads the cycle's applicant group before dispatching intents.
   mockPrisma.applicationCycle = {
     update: vi.fn().mockResolvedValue({}),
+    findFirst: vi.fn().mockResolvedValue(null),
     findUnique: vi.fn().mockResolvedValue({
       id: CYCLE_ID,
       applicants: "Students",
@@ -143,7 +148,7 @@ describe("lead.cycle.$id action — hiring lead overrides", () => {
 
       expect(res.status).toBe(409);
       expect(await res.json()).toEqual({ error: "This domain isn't part of this cycle" });
-      expect(mockPrisma.domainApplicationCycle.upsert).not.toHaveBeenCalled();
+      expect(mockPrisma.domainApplicationCycle.create).not.toHaveBeenCalled();
       expect(mockPrisma.domainApplicationCycle.update).not.toHaveBeenCalled();
       expect(logAuditEvent).not.toHaveBeenCalled();
     });
@@ -155,20 +160,20 @@ describe("lead.cycle.$id action — hiring lead overrides", () => {
 
       await callAction({ intent: "hl-set-domain-rubric", domainId: DOMAIN_ID, rubricVersionId: RV_ID });
 
-      expect(logAuditEvent).toHaveBeenCalledWith(
-        expect.objectContaining({
-          action: "domain.rubric.set",
-          userId: HIRING_LEAD_ID,
-          targetId: DOMAIN_ID,
-          metadata: { cycleId: CYCLE_ID, before: "rv-old", after: RV_ID },
-        }),
-      );
+      expect(emit).toHaveBeenCalledExactlyOnceWith(mockPrisma, {
+        type: "hiring.cycle.domain.updated",
+        entityId: DOMAIN_ID,
+        actor: { kind: "member", userId: HIRING_LEAD_ID },
+        data: { cycleId: CYCLE_ID, domainId: DOMAIN_ID, change: "updated", fields: ["rubricVersionId"] },
+        auditMetadata: { before: "rv-old", after: RV_ID },
+        request: expect.any(Request),
+      });
     });
 
     it("logs nothing when the rubric is locked by existing reviews", async () => {
       mockPrisma.applicationReview.count.mockResolvedValue(3);
       await callAction({ intent: "hl-set-domain-rubric", domainId: DOMAIN_ID, rubricVersionId: RV_ID });
-      expect(logAuditEvent).not.toHaveBeenCalled();
+      expect(emit).not.toHaveBeenCalled();
     });
 
     it("is a no-op when reviews already exist for this domain", async () => {
@@ -176,7 +181,7 @@ describe("lead.cycle.$id action — hiring lead overrides", () => {
 
       await callAction({ intent: "hl-set-domain-rubric", domainId: DOMAIN_ID, rubricVersionId: RV_ID });
 
-      expect(mockPrisma.domainApplicationCycle.upsert).not.toHaveBeenCalled();
+      expect(mockPrisma.domainApplicationCycle.create).not.toHaveBeenCalled();
     });
   });
 
@@ -186,7 +191,7 @@ describe("lead.cycle.$id action — hiring lead overrides", () => {
 
       await callAction({ intent: "hl-force-mark-ready", domainId: DOMAIN_ID });
 
-      expect(mockPrisma.domainApplicationCycle.upsert).not.toHaveBeenCalled();
+      expect(mockPrisma.domainApplicationCycle.create).not.toHaveBeenCalled();
     });
 
     it("force-marks ready in Draft", async () => {
@@ -194,10 +199,8 @@ describe("lead.cycle.$id action — hiring lead overrides", () => {
 
       await callAction({ intent: "hl-force-mark-ready", domainId: DOMAIN_ID, confirm: "true" });
 
-      expect(mockPrisma.domainApplicationCycle.upsert).toHaveBeenCalledWith({
-        where: { domainId_applicationCycleId: { domainId: DOMAIN_ID, applicationCycleId: CYCLE_ID } },
-        update: { isReady: true },
-        create: { domainId: DOMAIN_ID, applicationCycleId: CYCLE_ID, isReady: true },
+      expect(mockPrisma.domainApplicationCycle.create).toHaveBeenCalledWith({
+        data: { domainId: DOMAIN_ID, applicationCycleId: CYCLE_ID, isReady: true },
       });
     });
 
@@ -205,20 +208,19 @@ describe("lead.cycle.$id action — hiring lead overrides", () => {
       mockPrisma.applicationCycleStatusUpdate.findFirst.mockResolvedValue({ newStatus: "Draft" });
       await callAction({ intent: "hl-force-mark-ready", domainId: DOMAIN_ID, confirm: "true" });
 
-      expect(logAuditEvent).toHaveBeenCalledTimes(1);
-      expect(logAuditEvent).toHaveBeenCalledWith(
-        expect.objectContaining({
-          action: "domain.ready.set",
-          userId: HIRING_LEAD_ID,
-          targetId: DOMAIN_ID,
-          metadata: { cycleId: CYCLE_ID, ready: true, forced: true },
-        }),
-      );
+      expect(emit).toHaveBeenCalledExactlyOnceWith(mockPrisma, {
+        type: "hiring.cycle.domain.updated",
+        entityId: DOMAIN_ID,
+        actor: { kind: "member", userId: HIRING_LEAD_ID },
+        data: { cycleId: CYCLE_ID, domainId: DOMAIN_ID, change: "added", fields: ["isReady"] },
+        auditMetadata: { ready: true, forced: true },
+        request: expect.any(Request),
+      });
 
-      vi.mocked(logAuditEvent).mockClear();
+      vi.mocked(emit).mockClear();
       mockPrisma.applicationCycleStatusUpdate.findFirst.mockResolvedValue({ newStatus: "Open" });
       await callAction({ intent: "hl-force-unmark-ready", domainId: DOMAIN_ID, confirm: "true" });
-      expect(logAuditEvent).not.toHaveBeenCalled();
+      expect(emit).not.toHaveBeenCalled();
     });
 
     it("publishes a staged domain in an Open cycle once its challenge is linked", async () => {
@@ -228,9 +230,9 @@ describe("lead.cycle.$id action — hiring lead overrides", () => {
 
       await callAction({ intent: "hl-force-mark-ready", domainId: DOMAIN_ID, confirm: "true" });
 
-      expect(mockPrisma.domainApplicationCycle.upsert).toHaveBeenCalledWith(
-        expect.objectContaining({ update: { isReady: true } }),
-      );
+      expect(mockPrisma.domainApplicationCycle.create).toHaveBeenCalledWith({
+        data: { domainId: DOMAIN_ID, applicationCycleId: CYCLE_ID, isReady: true },
+      });
     });
 
     it("refuses to publish a staged domain with no challenge form", async () => {
@@ -241,7 +243,7 @@ describe("lead.cycle.$id action — hiring lead overrides", () => {
       const res = (await callAction({ intent: "hl-force-mark-ready", domainId: DOMAIN_ID, confirm: "true" })) as Response;
 
       expect(res.status).toBe(409);
-      expect(mockPrisma.domainApplicationCycle.upsert).not.toHaveBeenCalled();
+      expect(mockPrisma.domainApplicationCycle.create).not.toHaveBeenCalled();
     });
 
     it("never unmarks ready once the cycle is open", async () => {
@@ -250,7 +252,7 @@ describe("lead.cycle.$id action — hiring lead overrides", () => {
       const res = (await callAction({ intent: "hl-force-unmark-ready", domainId: DOMAIN_ID, confirm: "true" })) as Response;
 
       expect(res.status).toBe(409);
-      expect(mockPrisma.domainApplicationCycle.upsert).not.toHaveBeenCalled();
+      expect(mockPrisma.domainApplicationCycle.create).not.toHaveBeenCalled();
     });
 
     it("is a no-op once review has started", async () => {
@@ -258,7 +260,7 @@ describe("lead.cycle.$id action — hiring lead overrides", () => {
 
       await callAction({ intent: "hl-force-mark-ready", domainId: DOMAIN_ID, confirm: "true" });
 
-      expect(mockPrisma.domainApplicationCycle.upsert).not.toHaveBeenCalled();
+      expect(mockPrisma.domainApplicationCycle.create).not.toHaveBeenCalled();
     });
 
     it("force-unmarks ready", async () => {
@@ -266,10 +268,8 @@ describe("lead.cycle.$id action — hiring lead overrides", () => {
 
       await callAction({ intent: "hl-force-unmark-ready", domainId: DOMAIN_ID, confirm: "true" });
 
-      expect(mockPrisma.domainApplicationCycle.upsert).toHaveBeenCalledWith({
-        where: { domainId_applicationCycleId: { domainId: DOMAIN_ID, applicationCycleId: CYCLE_ID } },
-        update: { isReady: false },
-        create: { domainId: DOMAIN_ID, applicationCycleId: CYCLE_ID, isReady: false },
+      expect(mockPrisma.domainApplicationCycle.create).toHaveBeenCalledWith({
+        data: { domainId: DOMAIN_ID, applicationCycleId: CYCLE_ID, isReady: false },
       });
     });
   });
@@ -644,7 +644,7 @@ describe("lead.cycle.$id action — member cycle reviewer pool", () => {
     mockPrisma.applicationCycle.findUnique.mockResolvedValue({ id: CYCLE_ID, applicants: "Interns" });
     mockPrisma.domainApplicationCycle = {
       findMany: vi.fn().mockResolvedValue([{ domainId: "d1" }]),
-      createMany: vi.fn().mockResolvedValue({}),
+      createManyAndReturn: vi.fn().mockImplementation(async ({ data }: any) => data),
       deleteMany: vi.fn().mockResolvedValue({}),
     };
     mockPrisma.cycleReviewer = {
@@ -660,9 +660,16 @@ describe("lead.cycle.$id action — member cycle reviewer pool", () => {
 
   it("adds existing pool members to a newly targeted domain", async () => {
     await callAction({ intent: "set-target-domains", domainIds: JSON.stringify(["d1", "d2"]) });
-    expect(mockPrisma.domainApplicationCycle.createMany).toHaveBeenCalledWith({
+    expect(mockPrisma.domainApplicationCycle.createManyAndReturn).toHaveBeenCalledWith({
       data: [{ applicationCycleId: CYCLE_ID, domainId: "d2" }],
     });
+    expect(emitMany).toHaveBeenCalledWith(mockPrisma, [
+      expect.objectContaining({
+        type: "hiring.cycle.domain.updated",
+        entityId: "d2",
+        data: { cycleId: CYCLE_ID, domainId: "d2", change: "added", fields: [] },
+      }),
+    ]);
     expect(mockPrisma.cycleReviewer.createManyAndReturn).toHaveBeenCalledWith({
       data: [{ userId: "u1", applicationCycleId: CYCLE_ID, domainId: "d2" }],
       skipDuplicates: true,
@@ -747,7 +754,7 @@ describe("lead.cycle.$id action — set-timeline", () => {
   it("saves a valid timeline", async () => {
     const moved = STANDARD_TIMELINE.map((b) => (b.kind === "phase" && b.key === "decisions" ? { ...b, weeks: [10, 10] } : b));
     const res = (await post(moved)) as Response;
-    expect(saveCycleTimeline).toHaveBeenCalledWith(CYCLE_ID, moved);
+    expect(saveCycleTimeline).toHaveBeenCalledWith(CYCLE_ID, moved, { actorId: HIRING_LEAD_ID, request: expect.any(Request) });
     expect(res.headers.get("Location")).toContain("notice=timeline-saved");
   });
 
@@ -776,7 +783,10 @@ describe("lead.cycle.$id action — set-timeline", () => {
 
   it("resets to the audience's default", async () => {
     const res = (await callAction({ intent: "set-timeline", reset: "1" })) as Response;
-    expect(saveCycleTimeline).toHaveBeenCalledWith(CYCLE_ID, defaultTimelineFor("Students"));
+    expect(saveCycleTimeline).toHaveBeenCalledWith(CYCLE_ID, defaultTimelineFor("Students"), {
+      actorId: HIRING_LEAD_ID,
+      request: expect.any(Request),
+    });
     expect(res.headers.get("Location")).toContain("notice=timeline-reset");
   });
 
@@ -1170,10 +1180,10 @@ describe("lead.cycle.$id action — add-domain / remove-domain", () => {
     mockPrisma.applicationCycleStatusUpdate.findFirst.mockResolvedValue({ newStatus });
   beforeEach(() => {
     mockPrisma.domainApplicationCycle = {
-      create: vi.fn().mockResolvedValue({}),
-      delete: vi.fn().mockResolvedValue({}),
+      createManyAndReturn: vi.fn().mockImplementation(async ({ data }: any) => data),
+      deleteMany: vi.fn().mockResolvedValue({}),
+      findMany: vi.fn().mockResolvedValue([]),
       findUnique: vi.fn().mockResolvedValue({ isReady: true }),
-      upsert: vi.fn(),
     };
   });
 
@@ -1183,9 +1193,9 @@ describe("lead.cycle.$id action — add-domain / remove-domain", () => {
       const res = (await callAction({ intent: "add-domain", domainId: DOMAIN_ID })) as Response;
       expect(res.status).toBe(302);
     }
-    expect(mockPrisma.domainApplicationCycle.create).toHaveBeenCalledTimes(2);
-    expect(mockPrisma.domainApplicationCycle.create).toHaveBeenLastCalledWith({
-      data: { domainId: DOMAIN_ID, applicationCycleId: CYCLE_ID },
+    expect(mockPrisma.domainApplicationCycle.createManyAndReturn).toHaveBeenCalledTimes(2);
+    expect(mockPrisma.domainApplicationCycle.createManyAndReturn).toHaveBeenLastCalledWith({
+      data: [{ applicationCycleId: CYCLE_ID, domainId: DOMAIN_ID }],
     });
   });
 
@@ -1193,20 +1203,21 @@ describe("lead.cycle.$id action — add-domain / remove-domain", () => {
     status("UnderReview");
     const res = (await callAction({ intent: "add-domain", domainId: DOMAIN_ID })) as Response;
     expect(res.status).toBe(409);
-    expect(mockPrisma.domainApplicationCycle.create).not.toHaveBeenCalled();
+    expect(mockPrisma.domainApplicationCycle.createManyAndReturn).not.toHaveBeenCalled();
   });
 
   it("removes a live domain in Draft only, a staged one while Open too", async () => {
     status("Open");
     let res = (await callAction({ intent: "remove-domain", domainId: DOMAIN_ID })) as Response;
     expect(res.status).toBe(409);
-    expect(mockPrisma.domainApplicationCycle.delete).not.toHaveBeenCalled();
+    expect(mockPrisma.domainApplicationCycle.deleteMany).not.toHaveBeenCalled();
 
     mockPrisma.domainApplicationCycle.findUnique.mockResolvedValue({ isReady: false });
+    mockPrisma.domainApplicationCycle.findMany.mockResolvedValue([{ domainId: DOMAIN_ID }]);
     res = (await callAction({ intent: "remove-domain", domainId: DOMAIN_ID })) as Response;
     expect(res.status).toBe(302);
-    expect(mockPrisma.domainApplicationCycle.delete).toHaveBeenCalledWith({
-      where: { domainId_applicationCycleId: { domainId: DOMAIN_ID, applicationCycleId: CYCLE_ID } },
+    expect(mockPrisma.domainApplicationCycle.deleteMany).toHaveBeenCalledWith({
+      where: { domainId: DOMAIN_ID, applicationCycleId: CYCLE_ID },
     });
   });
 });
@@ -1215,7 +1226,10 @@ describe("lead.cycle.$id action — set-domain-close-date", () => {
   const status = (newStatus: string) =>
     mockPrisma.applicationCycleStatusUpdate.findFirst.mockResolvedValue({ newStatus });
   beforeEach(() => {
-    mockPrisma.domainApplicationCycle = { update: vi.fn().mockResolvedValue({}) };
+    mockPrisma.domainApplicationCycle = {
+      update: vi.fn().mockResolvedValue({}),
+      findUnique: vi.fn().mockResolvedValue({ domainId: DOMAIN_ID, closeDate: new Date("2030-01-01T00:00:00Z") }),
+    };
   });
 
   it("sets end-of-day ET for a future date", async () => {

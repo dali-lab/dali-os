@@ -120,13 +120,21 @@ describe("handleInternalCyclePortalAction: per-domain windows", () => {
   it("drops a closed domain from a saved draft and keeps the open one", async () => {
     const res = await handleInternalCyclePortalAction(post("save-draft", ["web", "engs"]), "Interns", CYCLE_ID);
     expect(res).toEqual({ saved: true });
-    expect(reconcileDomainApplications).toHaveBeenCalledWith({ applicationId: "app-1", domainIds: ["engs"] });
+    expect(reconcileDomainApplications).toHaveBeenCalledWith({
+      applicationId: "app-1",
+      domainIds: ["engs"],
+      by: { cycleId: CYCLE_ID, actorId: "u1", request: expect.any(Request) },
+    });
   });
 
   it("submits with only the open domain when a closed one was also picked", async () => {
     const res = await handleInternalCyclePortalAction(post("submit", ["web", "engs"]), "Interns", CYCLE_ID);
     expect(res).toEqual({ submitted: true });
-    expect(reconcileDomainApplications).toHaveBeenCalledWith({ applicationId: "app-1", domainIds: ["engs"] });
+    expect(reconcileDomainApplications).toHaveBeenCalledWith({
+      applicationId: "app-1",
+      domainIds: ["engs"],
+      by: { cycleId: CYCLE_ID, actorId: "u1", request: expect.any(Request) },
+    });
     expect(mockPrisma.applicationStatusUpdate.create).toHaveBeenCalledOnce();
     expect(emit).toHaveBeenCalledExactlyOnceWith(mockPrisma, expect.objectContaining({
       type: "hiring.application.submitted",
@@ -157,7 +165,11 @@ describe("handleInternalCyclePortalAction: per-domain windows", () => {
 
   it("ignores a domain that isn't one of the cycle's ready domains", async () => {
     await handleInternalCyclePortalAction(post("save-draft", ["staged", "engs"]), "Interns", CYCLE_ID);
-    expect(reconcileDomainApplications).toHaveBeenCalledWith({ applicationId: "app-1", domainIds: ["engs"] });
+    expect(reconcileDomainApplications).toHaveBeenCalledWith({
+      applicationId: "app-1",
+      domainIds: ["engs"],
+      by: { cycleId: CYCLE_ID, actorId: "u1", request: expect.any(Request) },
+    });
   });
 });
 

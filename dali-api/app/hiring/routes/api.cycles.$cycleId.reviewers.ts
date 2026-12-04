@@ -4,6 +4,7 @@ import { prisma } from "~/lib/db.server";
 import { requireAuth, requireCoreOrDomainLead, forbidden } from "~/lib/auth";
 import { hasCycleAccess } from "~/lib/roles";
 import { addReviewers } from "~/hiring/lib/cycle-roster.server";
+import { setCycleDomain } from "~/hiring/lib/cycle-domain.server";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { idSchema, parseJson } from "~/lib/validate";
 
@@ -49,10 +50,12 @@ export async function action({ request, params }: Route.ActionArgs) {
   const { userId, domainId } = body;
 
   // Ensure domain is linked to cycle
-  await prisma.domainApplicationCycle.upsert({
-    where: { domainId_applicationCycleId: { domainId, applicationCycleId: params.cycleId! } },
-    update: {},
-    create: { domainId, applicationCycleId: params.cycleId! },
+  await setCycleDomain({
+    cycleId: params.cycleId!,
+    domainId,
+    data: {},
+    actorId: gate.auth.user.sub,
+    request,
   });
 
   const [created] = await addReviewers({

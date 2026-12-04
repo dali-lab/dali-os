@@ -88,6 +88,9 @@ export const AUDIT_ACTIONS = [
   "rubric.create",
   "rubric.version.create",
   "cycle.create",
+  "cycle.update",
+  "cycle.domain.update",
+  "cycle.challenge-form.change",
   "confidentiality.version.create",
   "confidentiality.rename",
   // Reviewer opened an application. Deduped per reviewer and application, so

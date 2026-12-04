@@ -25,6 +25,7 @@ describe("auditTargetModel", () => {
     ["domain.rubric.set", "domain"],
     ["domain.mentors.add", "domain"],
     ["domain.challenge-form.remove", "domain"],
+    ["cycle.domain.update", "domain"],
     ["email.domain_added_notice", "domain"],
     ["partner.org.update", "partnerOrg"],
     ["partner.invited", "partnerOrg"],

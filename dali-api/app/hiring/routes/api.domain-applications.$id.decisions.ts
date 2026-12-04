@@ -10,7 +10,7 @@ import { nextInterviewRoundId, parseTimeline } from "~/hiring/lib/cycle-timeline
 
 const DecisionSchema = z.object({
   type: z.enum(["Rejected", "InvitedToInterview", "Accepted", "Waitlisted"]),
-  stage: z.enum(["Draft", "Final", "Released"]),
+  stage: z.enum(["Draft", "Final"]),
   notes: z.string().max(5_000).optional(),
   waitlistRank: z.number().int().min(0).max(10_000).optional(),
 });
@@ -85,27 +85,18 @@ export async function action({ request, params }: Route.ActionArgs) {
     return Response.json({ error: "Not a DALI member" }, { status: 403 });
   }
 
-  // Stage-based authorization:
-  // Draft/Final = domain lead or hiring lead
-  // Released = hiring lead only
-  if (stage === "Released") {
-    if (!(await isCycleAdmin(auth.user.sub, da.application.applicationCycleId))) {
-      return Response.json({ error: "Only hiring leads can release decisions" }, { status: 403 });
-    }
-  } else {
-    const hiringLead = await isCycleAdmin(auth.user.sub, da.application.applicationCycleId);
-    // A domain lead decides for their OWN domain only: leading Design is no
-    // warrant to write a decision on a Web application.
-    const domainLead =
-      (await isDomainLeadForCycle(auth.user.sub, da.application.applicationCycleId)) &&
-      da.domainId != null &&
-      (await prisma.domainLeadAssignment.findFirst({
-        where: { userId: auth.user.sub, domainId: da.domainId },
-        select: { id: true },
-      })) != null;
-    if (!hiringLead && !domainLead) {
-      return forbidden(request);
-    }
+  const hiringLead = await isCycleAdmin(auth.user.sub, da.application.applicationCycleId);
+  // A domain lead decides for their OWN domain only: leading Design is no
+  // warrant to write a decision on a Web application.
+  const domainLead =
+    (await isDomainLeadForCycle(auth.user.sub, da.application.applicationCycleId)) &&
+    da.domainId != null &&
+    (await prisma.domainLeadAssignment.findFirst({
+      where: { userId: auth.user.sub, domainId: da.domainId },
+      select: { id: true },
+    })) != null;
+  if (!hiringLead && !domainLead) {
+    return forbidden(request);
   }
 
   const decision = await createDecision({

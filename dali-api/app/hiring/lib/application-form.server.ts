@@ -7,7 +7,8 @@
 
 import { randomUUID } from "node:crypto";
 import { prisma } from "~/lib/db.server";
-import { logAuditEvent } from "~/lib/audit";
+import { linkChallengeForm, unlinkChallengeForm } from "~/hiring/lib/cycle-challenge.server";
+import { updateCycle } from "~/hiring/lib/cycle-update.server";
 import { createForm } from "~/forms/lib/form-page.server";
 import { canEditDomainSetup } from "~/hiring/lib/domain-windows.server";
 import { resolveFilingFolder, singletonSlot } from "~/drive/lib/drive-receivers.server";
@@ -104,6 +105,7 @@ const APPLICANTS_FORM_LABEL: Record<CycleApplicants, string> = {
 export async function createCycleApplicationForm(
   cycleId: string,
   actorId: string,
+  request?: Request,
 ): Promise<string | null> {
   const cycle = await prisma.applicationCycle.findUnique({
     where: { id: cycleId },
@@ -144,10 +146,7 @@ export async function createCycleApplicationForm(
     },
     { id: true },
   );
-  await prisma.applicationCycle.update({
-    where: { id: cycleId },
-    data: { applicationFormId: form.id },
-  });
+  await updateCycle({ cycleId, data: { applicationFormId: form.id }, actorId, request });
   return form.id;
 }
 
@@ -160,6 +159,7 @@ export async function createCycleApplicationForm(
 export async function createCycleContinuedInterestForm(
   cycleId: string,
   actorId: string,
+  request?: Request,
 ): Promise<string | null> {
   const cycle = await prisma.applicationCycle.findUnique({
     where: { id: cycleId },
@@ -197,10 +197,7 @@ export async function createCycleContinuedInterestForm(
     },
     { id: true },
   );
-  await prisma.applicationCycle.update({
-    where: { id: cycleId },
-    data: { continuedInterestFormId: form.id },
-  });
+  await updateCycle({ cycleId, data: { continuedInterestFormId: form.id }, actorId, request });
   return form.id;
 }
 
@@ -213,6 +210,7 @@ export async function createDomainChallengeForm(
   cycleId: string,
   domainId: string,
   actorId: string,
+  request?: Request,
 ): Promise<string | null> {
   const [cycle, domain] = await Promise.all([
     prisma.applicationCycle.findUnique({ where: { id: cycleId }, select: { id: true, name: true } }),
@@ -245,9 +243,7 @@ export async function createDomainChallengeForm(
     },
     { id: true },
   );
-  await prisma.cycleDomainForm.create({
-    data: { applicationCycleId: cycleId, domainId, formId: form.id },
-  });
+  await linkChallengeForm({ cycleId, domainId, formId: form.id, created: true, actorId, request });
   return form.id;
 }
 
@@ -267,22 +263,10 @@ export async function addDomainChallenge(
   if (formId) {
     const form = await prisma.form.findUnique({ where: { id: formId }, select: { id: true } });
     if (!form) return "not-found";
-    const link = { applicationCycleId: cycleId, domainId, formId };
-    await prisma.cycleDomainForm.upsert({
-      where: { applicationCycleId_domainId_formId: link },
-      create: link,
-      update: {},
-    });
+    await linkChallengeForm({ cycleId, domainId, formId, actorId, request });
   } else {
-    await createDomainChallengeForm(cycleId, domainId, actorId);
+    await createDomainChallengeForm(cycleId, domainId, actorId, request);
   }
-  await logAuditEvent({
-    action: "domain.challenge-form.add",
-    userId: actorId,
-    targetId: domainId,
-    metadata: { cycleId, formId: formId ?? null, created: !formId },
-    request,
-  });
   return null;
 }
 
@@ -294,7 +278,7 @@ export async function addDomainChallenge(
 export async function removeDomainChallenge(
   cdfId: string,
   cycleId?: string,
-  audit?: { actorId: string; request: Request },
+  audit: { actorId: string; request?: Request },
 ): Promise<"not-found" | "not-draft" | "in-use" | null> {
   const cdf = await prisma.cycleDomainForm.findUnique({ where: { id: cdfId } });
   if (!cdf || (cycleId && cdf.applicationCycleId !== cycleId)) return "not-found";
@@ -306,16 +290,7 @@ export async function removeDomainChallenge(
     },
   });
   if (inUse > 0) return "in-use";
-  await prisma.cycleDomainForm.delete({ where: { id: cdfId } });
-  if (audit) {
-    await logAuditEvent({
-      action: "domain.challenge-form.remove",
-      userId: audit.actorId,
-      targetId: cdf.domainId,
-      metadata: { cycleId: cdf.applicationCycleId, formId: cdf.formId },
-      request: audit.request,
-    });
-  }
+  await unlinkChallengeForm({ link: cdf, actorId: audit.actorId, request: audit.request });
   return null;
 }
 
