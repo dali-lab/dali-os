@@ -7,7 +7,7 @@ vi.mock("~/lib/infra/infra-page.server", () => ({ loadInfraPage: vi.fn() }));
 import { getUserRoles } from "~/lib/roles";
 import { loadInfraPage } from "~/lib/infra/infra-page.server";
 import { buildInfraView } from "~/lib/infra/infra-view";
-import { fleet, app, machine } from "~/lib/infra/__tests__/fleet-fixture";
+import { fleet, app, machine, branch, endpoint, neonProject } from "~/lib/infra/__tests__/fleet-fixture";
 import { GET_PROJECT_INFRASTRUCTURE_TOOL, runGetProjectInfrastructure } from "../get-project-infrastructure";
 import { PROJECTS_EXTRA_TOOLS } from "../index";
 import type { McpCtx } from "~/mcp/registry";
@@ -15,7 +15,16 @@ import type { McpCtx } from "~/mcp/registry";
 const ctx = { user: { id: "u1" }, scopes: ["mcp:read"], request: new Request("http://x/") } as unknown as McpCtx;
 
 const view = buildInfraView(
-  fleet({ flyOrgSlug: "trails", fly: { orgSlug: "trails", apps: [app("trails-api-prod", [machine()])] }, flyCost: { thisMonth: 14.204, lastMonth: null } }),
+  fleet({
+    flyOrgSlug: "trails",
+    fly: { orgSlug: "trails", apps: [app("trails-api-prod", [machine()])] },
+    flyCost: { thisMonth: 14.204, lastMonth: null },
+    neonOrgId: "org",
+    neon: {
+      orgId: "org",
+      projects: [neonProject({ name: "Trails database", branches: [branch("b1", "production", { default: true })], endpoints: [endpoint("b1", "active")] })],
+    },
+  }),
   new Date("2026-12-02T12:00:00Z"),
 );
 
@@ -59,7 +68,9 @@ describe("get_project_infrastructure", () => {
   it("gives a member the status, inventory, rounded cost and only their own access", async () => {
     const out = (await runGetProjectInfrastructure(ctx, { projectId: "p1" })) as Record<string, any>;
     expect(out.status).toMatchObject({ level: "ok", headline: "Everything is running" });
-    expect(out.environments[0]).toMatchObject({ environment: "Production", resources: [expect.objectContaining({ name: "trails-api-prod", state: "running" })] });
+    expect(out.flyApps).toEqual(expect.arrayContaining([expect.objectContaining({ name: "trails-api-prod", state: "running" })]));
+    expect(out.databases[0]).toMatchObject({ name: "Trails database", folded: false });
+    expect(out.databases[0].branches[0]).toMatchObject({ name: "production", depth: 0, default: true });
     expect(out.cost.fly).toEqual({ thisMonthUsd: 14.2, lastMonthUsd: null });
     expect(out.yourAccess).toEqual({ neon: null, fly: "missing", vaultwarden: null });
     expect(out.teamAccess).toBeUndefined();

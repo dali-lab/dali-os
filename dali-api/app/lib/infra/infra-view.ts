@@ -1,6 +1,5 @@
-// The infrastructure page's read model: environment groups, status and usage,
-// built from one project's cached fleet. Client-safe and pure, so the page, the
-// project card and the MCP tool all read the same answers.
+// The infrastructure page's read model, built from one project's cached fleet.
+// Client-safe and pure, so the page, the project card and the MCP tool agree.
 
 import { fmtBytes } from "~/components/infra/format";
 import type { ProjectFleet } from "./dashboard.server";
@@ -27,13 +26,7 @@ export type RowState = "running" | "asleep" | "down" | "watch" | "stopped";
 const PREVIEW = /(^|-)pr-?\d+$/i;
 const PREVIEW_BRANCH = /^preview/i;
 
-export function flyAppEnv(name: string): Env | "preview" {
-  if (PREVIEW.test(name)) return "preview";
-  if (/(^|-)(staging|stage)(-|$)/.test(name)) return "staging";
-  if (/(^|-)(dev|development)(-|$)/.test(name)) return "dev";
-  return "production";
-}
-
+/** Used only to keep production and staging branches out of cleanup, never to group the page. */
 export function neonBranchEnv(b: Pick<NeonBranch, "name" | "default">): Env | "preview" {
   if (b.default) return "production";
   if (PREVIEW_BRANCH.test(b.name) || PREVIEW.test(b.name)) return "preview";
@@ -51,13 +44,29 @@ export type InfraRow = {
   summary: string;
   size: string;
   href: string;
-  /** Set on collapsed rows (previews, idle branches): what the row stands for. */
+  /** Set on a folded row: the names it stands for. */
   members?: string[];
+  /** Branch depth in its database's tree; 0 for roots. */
+  depth?: number;
+  badge?: "Default";
 };
 
-export type InfraGroup = { env: Env; label: string; rows: InfraRow[] };
+export type FlyListView = { org: string | null; total: number; rows: InfraRow[] };
 
-const ENV_LABEL: Record<Env, string> = { production: "Production", staging: "Staging", dev: "Dev and previews" };
+export type NeonDatabaseView = {
+  id: string;
+  name: string;
+  region: string;
+  pgVersion: number | null;
+  branchCount: number;
+  thisMonth: number | null;
+  /** Nothing running while another of the project's databases is. */
+  folded: boolean;
+  lastActive: string | null;
+  rows: InfraRow[];
+};
+
+const FOLD_ASLEEP_DAYS = 30;
 
 export function compactCount(n: number): string {
   if (n >= 1_000_000) return `${trim(n / 1_000_000)}M`;
@@ -131,9 +140,16 @@ function branchEndpoint(np: NeonProject, b: NeonBranch): NeonEndpoint | undefine
   return np.endpoints.find((e) => e.branchId === b.id && e.type === "read_write") ?? np.endpoints.find((e) => e.branchId === b.id);
 }
 
-function neonRow(np: NeonProject, b: NeonBranch, stopped: boolean): InfraRow {
+const isAwake = (ep: NeonEndpoint | undefined) => ep?.currentState === "active" || ep?.currentState === "init";
+
+function activeText(ep: NeonEndpoint | undefined): string | null {
+  if (isAwake(ep)) return "active now";
+  return ep?.lastActive ? `active ${shortDate(ep.lastActive)}` : null;
+}
+
+function neonRow(np: NeonProject, b: NeonBranch, stopped: boolean, parent: NeonBranch | null, depth: number): InfraRow {
   const ep = branchEndpoint(np, b);
-  const awake = ep?.currentState === "active" || ep?.currentState === "init";
+  const awake = isAwake(ep);
   const state: RowState = stopped ? "stopped" : awake ? "running" : "asleep";
   const cu = ep && ep.autoscalingMinCu != null && ep.autoscalingMaxCu != null ? `${ep.autoscalingMinCu} to ${ep.autoscalingMaxCu} CU` : "";
   const bytes = b.logicalSizeBytes ? fmtBytes(b.logicalSizeBytes) : "";
@@ -141,27 +157,82 @@ function neonRow(np: NeonProject, b: NeonBranch, stopped: boolean): InfraRow {
     key: `neon:${np.id}:${b.id}`,
     kind: "neon",
     name: b.name,
-    sub: `Neon branch · ${np.name}`,
+    sub: [parent ? `From ${parent.name}` : "Neon branch", activeText(ep)].filter(Boolean).join(" · "),
     state,
     summary: stopped ? "Stopped · compute limit reached" : awake ? "Running" : "Asleep",
     size: [cu, bytes].filter(Boolean).join(" · "),
     href: `https://console.neon.tech/app/projects/${encodeURIComponent(np.id)}/branches/${encodeURIComponent(b.id)}`,
+    depth,
+    ...(b.default ? { badge: "Default" as const } : {}),
   };
 }
 
-function collapsed(key: string, kind: "fly" | "neon", noun: [string, string], rows: InfraRow[], state: RowState): InfraRow {
-  const names = rows.map((r) => r.name);
-  return {
-    key,
-    kind,
-    name: `${rows.length} ${noun[rows.length === 1 ? 0 : 1]}`,
-    sub: names.join(", "),
-    state,
-    summary: rows.every((r) => r.state === "asleep") ? "All asleep" : `${rows.filter((r) => r.state !== "asleep").length} running`,
-    size: "",
-    href: "",
-    members: names,
+const byCreated = (a: NeonBranch, b: NeonBranch) => (a.createdAt ?? "").localeCompare(b.createdAt ?? "") || a.name.localeCompare(b.name);
+
+/** Branches in tree order from Neon's parent links: the default root first, children under their parent. */
+export function branchTree(np: NeonProject, stopped: boolean): InfraRow[] {
+  const ids = new Set(np.branches.map((b) => b.id));
+  const kids = new Map<string, NeonBranch[]>();
+  const roots: NeonBranch[] = [];
+  for (const b of np.branches) {
+    if (b.parentId && ids.has(b.parentId) && b.parentId !== b.id) kids.set(b.parentId, [...(kids.get(b.parentId) ?? []), b]);
+    else roots.push(b);
+  }
+  roots.sort((a, b) => Number(b.default) - Number(a.default) || byCreated(a, b));
+  const out: InfraRow[] = [];
+  const seen = new Set<string>();
+  const visit = (b: NeonBranch, parent: NeonBranch | null, depth: number) => {
+    if (seen.has(b.id)) return;
+    seen.add(b.id);
+    out.push(neonRow(np, b, stopped, parent, depth));
+    for (const c of [...(kids.get(b.id) ?? [])].sort(byCreated)) visit(c, b, depth + 1);
   };
+  for (const root of roots) visit(root, null, 0);
+  return out;
+}
+
+const regionLabel = (regionId: string) => regionId.replace(/^aws-|^azure-/, "");
+
+function lastActiveOf(np: NeonProject): string | null {
+  return np.endpoints.map((e) => e.lastActive).filter((t): t is string => !!t).sort().pop() ?? null;
+}
+
+const appRequestsPerDay = (p: ProjectFleet, app: string, now: Date) => {
+  const days = recentFlyDays(p.flyDaily.filter((d) => d.app === app), now);
+  return days.length ? days.reduce((a, d) => a + d.requests, 0) / days.length : 0;
+};
+
+const STATE_ORDER: Record<RowState, number> = { down: 0, stopped: 0, watch: 1, running: 2, asleep: 3 };
+
+function flyList(p: ProjectFleet, apps: FlyApp[], rowsByApp: Map<string, InfraRow>, now: Date): FlyListView {
+  const daysAsleep = (app: FlyApp) => {
+    const since = asleepSince(app);
+    return since ? (now.getTime() - Date.parse(since)) / 86_400_000 : null;
+  };
+  const ordered = [...apps].sort(
+    (a, b) =>
+      STATE_ORDER[rowsByApp.get(a.name)!.state] - STATE_ORDER[rowsByApp.get(b.name)!.state] ||
+      appRequestsPerDay(p, b.name, now) - appRequestsPerDay(p, a.name, now) ||
+      a.name.localeCompare(b.name),
+  );
+  const longAsleep = ordered.filter((a) => rowsByApp.get(a.name)!.state === "asleep" && (daysAsleep(a) ?? 0) >= FOLD_ASLEEP_DAYS);
+  const fold = longAsleep.length >= 2;
+  const rows = ordered.filter((a) => !fold || !longAsleep.includes(a)).map((a) => rowsByApp.get(a.name)!);
+  if (fold) {
+    const names = longAsleep.map((a) => a.name);
+    rows.push({
+      key: "fly:asleep",
+      kind: "fly",
+      name: `${names.length} asleep apps`,
+      sub: `Asleep for ${FOLD_ASLEEP_DAYS}+ days`,
+      state: "asleep",
+      summary: names.join(", "),
+      size: "",
+      href: "",
+      members: names,
+    });
+  }
+  return { org: p.flyOrgSlug, total: apps.length, rows };
 }
 
 export type StatusLine = { level: InfraLevel; headline: string; detail: string };
@@ -187,7 +258,8 @@ export type InfraUsageView = {
 };
 
 export type InfraView = {
-  groups: InfraGroup[];
+  fly: FlyListView | null;
+  databases: NeonDatabaseView[];
   status: InfraStatusView;
   usage: InfraUsageView;
   hasFly: boolean;
@@ -205,17 +277,17 @@ export function buildInfraView(p: ProjectFleet, now: Date): InfraView {
   const apps = p.fly?.apps ?? [];
   const neonProjects = p.neon?.projects ?? [];
 
-  const flyRows = new Map<Env | "preview", InfraRow[]>();
-  const neonRows = new Map<Env | "preview", InfraRow[]>();
-  const push = (m: Map<Env | "preview", InfraRow[]>, env: Env | "preview", r: InfraRow) =>
-    m.set(env, [...(m.get(env) ?? []), r]);
-
   const down: string[] = [];
+  const rowsByApp = new Map<string, InfraRow>();
   for (const app of apps) {
     const row = flyRow(p, app, now);
     if (row.state === "down" && !flyStale) down.push(app.name);
-    push(flyRows, flyAppEnv(app.name), row);
+    rowsByApp.set(app.name, row);
   }
+
+  const running = (np: NeonProject) => np.endpoints.some((e) => isAwake(e));
+  const anyRunning = neonProjects.some(running);
+  const databases: NeonDatabaseView[] = [];
 
   const stopped: InfraStatusView["stopped"] = [];
   const quotaWatch: WatchItem[] = [];
@@ -234,27 +306,19 @@ export function buildInfraView(p: ProjectFleet, now: Date): InfraView {
     } else if (qs === "watch" && share != null) {
       quotaWatch.push({ kind: "quota", project: np.name, share });
     }
-    for (const b of np.branches) push(neonRows, neonBranchEnv(b), neonRow(np, b, qs === "stopped"));
+    databases.push({
+      id: np.id,
+      name: np.name,
+      region: regionLabel(np.regionId),
+      pgVersion: np.pgVersion,
+      branchCount: np.branches.length,
+      thisMonth: p.neonCost ? (p.neonCost.byProject[np.id] ?? 0) : null,
+      folded: !running(np) && anyRunning && qs !== "stopped",
+      lastActive: lastActiveOf(np),
+      rows: branchTree(np, qs === "stopped"),
+    });
   }
-
-  const groups: InfraGroup[] = [];
-  for (const env of ["production", "staging", "dev"] as Env[]) {
-    const rows: InfraRow[] = [...(flyRows.get(env) ?? []), ...(neonRows.get(env) ?? [])];
-    if (env === "dev") {
-      const idle = rows.filter((r) => r.kind === "neon" && r.state === "asleep");
-      const rest = rows.filter((r) => !idle.includes(r));
-      rows.length = 0;
-      rows.push(...rest);
-      if (idle.length > 1) rows.push(collapsed("neon:idle", "neon", ["idle branch", "idle branches"], idle, "asleep"));
-      else rows.push(...idle);
-      const flyPreviews = flyRows.get("preview") ?? [];
-      const neonPreviews = neonRows.get("preview") ?? [];
-      if (flyPreviews.length > 0) rows.push(collapsed("fly:previews", "fly", ["preview app", "preview apps"], flyPreviews, "asleep"));
-      if (neonPreviews.length > 0) rows.push(collapsed("neon:previews", "neon", ["preview branch", "preview branches"], neonPreviews, "asleep"));
-    }
-    if (rows.length > 0) groups.push({ env, label: ENV_LABEL[env], rows });
-  }
-
+  databases.sort((a, b) => Number(a.folded) - Number(b.folded));
   const watch = [...(flyStale ? [] : flyWatchItems(p.flyDaily, apps.map((a) => a.name), now)), ...quotaWatch];
   const level = overallLevel({ down: down.length, stopped: stopped.length, watch: watch.length });
   const status: InfraStatusView = {
@@ -271,7 +335,8 @@ export function buildInfraView(p: ProjectFleet, now: Date): InfraView {
   const checkedAt = [p.flyFetchedAt, p.neonFetchedAt].filter((t): t is string => !!t).sort().pop() ?? null;
 
   return {
-    groups,
+    fly: apps.length > 0 || p.flyOrgSlug ? flyList(p, apps, rowsByApp, now) : null,
+    databases,
     status,
     usage: {
       neon: p.neonCost ? { thisMonth: p.neonCost.thisMonth, lastMonth: p.neonCost.lastMonth } : null,
