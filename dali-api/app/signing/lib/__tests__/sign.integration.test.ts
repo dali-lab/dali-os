@@ -168,3 +168,23 @@ describe("recordSignature (real database)", () => {
     expect(await prisma.signingSignature.count()).toBe(1);
   });
 });
+
+describe("recordSignature events (real database)", () => {
+  it("writes the signature, one event and its audit row together, attributed to the signer", async () => {
+    const s = await seed();
+    await recordSignature({ bindingId: s.binding.id, signerUserId: s.ada.id, fieldValues: {}, request });
+
+    const [signature] = await prisma.signingSignature.findMany();
+    const events = await prisma.event.findMany({ where: { type: "signing.signature.recorded" } });
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
+      entityType: "SigningSignature",
+      entityId: signature!.id,
+      actorId: s.ada.id,
+      data: { bindingId: s.binding.id, versionId: s.version.id, roleKey: "member" },
+    });
+    const audit = await prisma.auditLog.findMany({ where: { action: "signing.sign" } });
+    expect(audit).toHaveLength(1);
+    expect(audit[0]).toMatchObject({ userId: s.ada.id, targetId: signature!.id });
+  });
+});
