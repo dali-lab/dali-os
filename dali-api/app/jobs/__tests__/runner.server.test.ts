@@ -1,10 +1,15 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+const kicks = vi.hoisted(() => ({ dispatch: [] as Array<() => void>, deliver: [] as Array<() => void> }));
+vi.mock("~/lib/events/bus.server", () => ({
+  onEventDispatchKick: (run: () => void) => (kicks.dispatch.push(run), () => {}),
+  onWebhookDeliveryKick: (run: () => void) => (kicks.deliver.push(run), () => {}),
+}));
 
 import { prisma } from "~/lib/db.server";
 import { JOBS, resolveJobSettings, type JobDefinition } from "~/jobs/registry";
-import { tick, runJob } from "~/jobs/runner.server";
+import { tick, runJob, startJobRunner } from "~/jobs/runner.server";
 
 const mockPrisma = prisma as unknown as {
   scheduledJob: Record<string, ReturnType<typeof vi.fn>>;
@@ -277,5 +282,24 @@ describe("resolveJobSettings", () => {
 
   it("returns an empty object for jobs with no declared settings", () => {
     expect(resolveJobSettings(fakeJob(), { anything: 1 })).toEqual({});
+  });
+});
+
+describe("startJobRunner kicks", () => {
+  it("force-runs events-dispatch and webhook-deliver when their kicks arrive", async () => {
+    const dispatch = vi.fn().mockResolvedValue({});
+    const deliver = vi.fn().mockResolvedValue({});
+    JOBS.splice(
+      0,
+      JOBS.length,
+      fakeJob({ name: "events-dispatch", handler: dispatch as never }),
+      fakeJob({ name: "webhook-deliver", handler: deliver as never }),
+    );
+    startJobRunner();
+    kicks.deliver.forEach((run) => run());
+    await vi.waitFor(() => expect(deliver).toHaveBeenCalledOnce());
+    expect(dispatch).not.toHaveBeenCalled();
+    kicks.dispatch.forEach((run) => run());
+    await vi.waitFor(() => expect(dispatch).toHaveBeenCalledOnce());
   });
 });

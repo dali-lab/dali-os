@@ -12,7 +12,7 @@
 // those DBs are wiped/restored on every deploy anyway.
 
 import { prisma } from "~/lib/db.server";
-import { onEventDispatchKick } from "~/lib/events/bus.server";
+import { onEventDispatchKick, onWebhookDeliveryKick } from "~/lib/events/bus.server";
 import {
   JOBS,
   jobByName,
@@ -27,6 +27,7 @@ const LEASE_MS = 5 * 60_000;
 const MAX_ERROR_LEN = 1_000;
 
 const EVENTS_DISPATCH_JOB = "events-dispatch";
+const WEBHOOK_DELIVER_JOB = "webhook-deliver";
 
 const globalForJobs = global as unknown as {
   jobRunnerTimer?: NodeJS.Timeout;
@@ -52,11 +53,20 @@ export function startJobRunner(): void {
   }, TICK_MS);
   timer.unref();
   globalForJobs.jobRunnerTimer = timer;
-  globalForJobs.jobRunnerUnsubscribe = onEventDispatchKick(() => {
+  const stopDispatchKicks = onEventDispatchKick(() => {
     void runJob(EVENTS_DISPATCH_JOB, { force: true }).catch((err) =>
       console.error("[jobs] events kick failed:", err),
     );
   });
+  const stopDeliveryKicks = onWebhookDeliveryKick(() => {
+    void runJob(WEBHOOK_DELIVER_JOB, { force: true }).catch((err) =>
+      console.error("[jobs] webhook kick failed:", err),
+    );
+  });
+  globalForJobs.jobRunnerUnsubscribe = () => {
+    stopDispatchKicks();
+    stopDeliveryKicks();
+  };
   console.log(`[jobs] runner started (${JOBS.length} job(s), ${TICK_MS / 1000}s tick)`);
 }
 

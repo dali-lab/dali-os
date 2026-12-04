@@ -5,7 +5,9 @@ const h = vi.hoisted(() => ({
   task: vi.fn(),
   ownerOnly: vi.fn(),
   isLabMemberOrAlum: vi.fn(),
+  kick: vi.fn(),
 }));
+vi.mock("~/lib/events/bus.server", () => ({ kickWebhookDelivery: h.kick }));
 vi.mock("~/lib/db.server", () => ({ prisma: h.db }));
 vi.mock("~/lib/roles", () => ({ isLabMemberOrAlum: h.isLabMemberOrAlum }));
 vi.mock("~/lib/events/visibility.server", () => ({ VISIBILITY: { task: h.task, "owner-only": h.ownerOnly } }));
@@ -133,6 +135,21 @@ describe("insertDeliveries", () => {
 });
 
 describe("webhookFanOut", () => {
+  const tx = { $executeRaw: vi.fn() };
+
+  it("kicks the delivery job once deliveries are inserted", async () => {
+    tx.$executeRaw.mockResolvedValue(1);
+    await webhookFanOut.commit(tx as never, [event()], [{ subscriptionId: "s1", eventId: "e1" }]);
+    expect(h.kick).toHaveBeenCalledOnce();
+  });
+
+  it("doesn't kick when nothing was inserted", async () => {
+    tx.$executeRaw.mockResolvedValue(0);
+    await webhookFanOut.commit(tx as never, [event()], [{ subscriptionId: "s1", eventId: "e1" }]);
+    await webhookFanOut.commit(tx as never, [event()], []);
+    expect(h.kick).not.toHaveBeenCalled();
+  });
+
   it("prunes deliveries of the events about to be pruned", async () => {
     const cutoff = new Date("2026-11-01");
     await webhookFanOut.beforePrune!(h.db as never, cutoff);

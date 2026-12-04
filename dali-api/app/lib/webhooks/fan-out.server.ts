@@ -1,4 +1,6 @@
 import { prisma } from "~/lib/db.server";
+import { runAfterCommit } from "~/lib/db-transaction-hooks.server";
+import { kickWebhookDelivery } from "~/lib/events/bus.server";
 import type { DispatchTx, FanOut } from "~/lib/events/dispatch.server";
 import { eventDef, isEventType } from "~/lib/events/registry";
 import type { EventRow } from "~/lib/events/types";
@@ -81,7 +83,7 @@ export async function insertDeliveries(tx: DispatchTx, committed: EventRow[], pa
 export const webhookFanOut: FanOut = {
   prepare: (events) => matchDeliveries(events),
   commit: async (tx, events, prepared) => {
-    await insertDeliveries(tx, events, prepared as Pair[]);
+    if ((await insertDeliveries(tx, events, prepared as Pair[])) > 0) runAfterCommit(kickWebhookDelivery);
   },
   beforePrune: async (tx, cutoff) => {
     await tx.webhookDelivery.deleteMany({

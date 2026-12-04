@@ -9,3 +9,13 @@ export function kickEventDispatch(): void {
 export function onEventDispatchKick(run: () => void): () => void {
   return subscribe(EVENTS_NEW_TOPIC, () => run());
 }
+
+export const WEBHOOKS_DUE_TOPIC = "webhooks:due";
+
+export function kickWebhookDelivery(): void {
+  publish(WEBHOOKS_DUE_TOPIC);
+}
+
+export function onWebhookDeliveryKick(run: () => void): () => void {
+  return subscribe(WEBHOOKS_DUE_TOPIC, () => run());
+}
