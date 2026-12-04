@@ -398,6 +398,7 @@ describe("org-delete", () => {
     db.projectPartner.count.mockResolvedValue(projects);
     db.partnerApplication.count.mockResolvedValue(apps);
     db.partnerInvite.count.mockResolvedValue(invites);
+    db.partnerMembership.findMany.mockResolvedValue(members ? [{ id: "m-own" }] : []);
   }
 
   it("refuses an org that still has members, projects, applications or invites", async () => {

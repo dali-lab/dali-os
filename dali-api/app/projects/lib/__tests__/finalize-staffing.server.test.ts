@@ -909,6 +909,14 @@ describe("github step", () => {
     expect(r.message.startsWith("atlas-2 (new)")).toBe(true);
   });
 
+  it("stores the slug GitHub returned, not the normalized input", async () => {
+    vi.mocked(ensureTeam).mockResolvedValue({ slug: "atlas-team", created: true } as never);
+    await gh({ githubTeamSlug: "Atlas Team" });
+    expect(updateProjectSettings).toHaveBeenCalledWith(
+      expect.objectContaining({ patch: { githubTeamSlug: "atlas-team" } }),
+    );
+  });
+
   it("converts a GitHub failure into an error result", async () => {
     vi.mocked(ensureTeam).mockRejectedValue(new Error("rate limited"));
     expect(await gh()).toEqual({ status: "error", message: "rate limited" });

@@ -644,12 +644,12 @@ export async function finalizeStaffing(
         const repoResults = await grantTeamRepos(team.slug, project.repoUrls);
         const reposGranted = repoResults.filter((r) => r.status === "granted").length;
         const repoErrors = repoResults.filter((r) => r.status === "error");
-        if (slug !== project.githubTeamSlug) {
+        if (team.slug !== project.githubTeamSlug) {
           await updateProjectSettings({
             projectId: project.id,
             actorId,
             isCore: true,
-            patch: { githubTeamSlug: slug },
+            patch: { githubTeamSlug: team.slug },
             request,
           });
         }

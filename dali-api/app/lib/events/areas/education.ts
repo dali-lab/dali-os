@@ -80,7 +80,7 @@ export const EDUCATION_EVENTS = {
     area: "education",
     entity: "EducationSession",
     data: z.object({ offeringId }),
-    visibility: "education-core-or-actor",
+    visibility: "education-offering-manager-of-data",
     audit: { action: "education.session.delete" },
   },
   "education.instructors.changed": {

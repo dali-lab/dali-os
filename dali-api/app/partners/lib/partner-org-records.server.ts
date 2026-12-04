@@ -161,9 +161,20 @@ export async function deletePartnerOrg(orgId: string, ctx: OrgCtx, tx?: EventTx)
   if ((!org.isIndividual && memberCount) || projectCount || applicationCount || pendingInviteCount) {
     return { error: "not-empty" };
   }
+  const cascaded = await prisma.partnerMembership.findMany({ where: { orgId, endedAt: null }, select: { id: true } });
   await withEventsTx(tx, async (db) => {
     await db.partnerInvite.deleteMany({ where: { partnerOrgId: orgId } });
     await db.partnerOrg.delete({ where: { id: orgId } });
+    for (const membership of cascaded) {
+      await emit(db, {
+        type: "partner.member.removed",
+        entityId: membership.id,
+        actor: memberActor(ctx.actorUserId),
+        data: { orgId },
+        request: ctx.request,
+        auditMetadata: { cascadedFromOrgDelete: true },
+      });
+    }
     await emit(db, {
       type: "partner.org.deleted",
       entityId: orgId,

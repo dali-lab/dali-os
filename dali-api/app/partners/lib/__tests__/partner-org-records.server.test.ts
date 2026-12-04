@@ -174,6 +174,7 @@ describe("deletePartnerOrg", () => {
 
   it("deletes an empty org and emits partner.org.deleted with the name in the audit", async () => {
     counts(0, 0, 0, 0);
+    db.partnerMembership.findMany.mockResolvedValue([]);
     expect(await deletePartnerOrg("o1", ctx)).toEqual({ ok: true });
     expect(emit).toHaveBeenCalledExactlyOnceWith(tx, {
       type: "partner.org.deleted",
@@ -185,9 +186,20 @@ describe("deletePartnerOrg", () => {
     });
   });
 
-  it("lets an individual's own membership go with the org", async () => {
+  it("lets an individual's own membership go with the org and emits its removal", async () => {
     counts(1, 0, 0, 0, true);
+    db.partnerMembership.findMany.mockResolvedValue([{ id: "m1" }]);
     expect(await deletePartnerOrg("o1", ctx)).toEqual({ ok: true });
+    expect(db.partnerMembership.findMany).toHaveBeenCalledWith({ where: { orgId: "o1", endedAt: null }, select: { id: true } });
+    expect(emit).toHaveBeenCalledWith(tx, {
+      type: "partner.member.removed",
+      entityId: "m1",
+      actor,
+      data: { orgId: "o1" },
+      request,
+      auditMetadata: { cascadedFromOrgDelete: true },
+    });
+    expect(vi.mocked(emit).mock.calls.map(([, a]) => a.type)).toEqual(["partner.member.removed", "partner.org.deleted"]);
   });
 });
 
