@@ -505,6 +505,9 @@ describe("submitEmailAction: connection and inbox archive", () => {
   it("disconnect removes only the caller's own sign-in", async () => {
     await submitEmailAction(post({ intent: "disconnect", accountId: "a1" }));
     expect(db.mailAccountConnection.deleteMany).toHaveBeenCalledWith({ where: { accountId: "a1", userId: "u1" } });
+    expect(logAuditEvent).toHaveBeenCalledWith(
+      expect.objectContaining({ action: "email.account.disconnect", userId: "u1", targetId: "a1", metadata: { kind: "Shared" } }),
+    );
   });
   it("archiveInbox and restoreInbox are per user", async () => {
     await submitEmailAction(post({ intent: "archiveInbox", accountId: "a1" }));

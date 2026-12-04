@@ -11,6 +11,7 @@ import { useDialog } from "~/components/ui/dialog";
 import type { Route } from "./+types/admin.email-senders";
 import { AdminSectionHeader, adminHandle } from "~/admin/adminNav";
 import { prisma } from "~/lib/db.server";
+import { logAuditEvent } from "~/lib/audit";
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { isCore, isAdmin } from "~/lib/roles";
@@ -119,6 +120,13 @@ export async function action({ request }: Route.ActionArgs) {
     }
     // Soft-disable: the row and its token stay so a reconnect re-enables it.
     await prisma.gmailIntegration.update({ where: { id }, data: { enabled: false } });
+    await logAuditEvent({
+      action: "email.sender.update",
+      userId: auth.user.sub,
+      targetId: id,
+      metadata: { change: "disable" },
+      request,
+    });
     return Response.json({ ok: true });
   }
 
@@ -133,6 +141,13 @@ export async function action({ request }: Route.ActionArgs) {
         ? Number(capRaw)
         : null;
     await prisma.gmailIntegration.update({ where: { id }, data: { dailyCap: cap } });
+    await logAuditEvent({
+      action: "email.sender.update",
+      userId: auth.user.sub,
+      targetId: id,
+      metadata: { change: "cap", dailyCap: cap },
+      request,
+    });
     return Response.json({ ok: true });
   }
 

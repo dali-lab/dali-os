@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server", () => ({ prisma: { gmailIntegration: { update: vi.fn() } } }));
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
+vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn(), isAdmin: vi.fn() }));
 vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn() }));
 vi.mock("~/lib/gmail-integration.server", () => ({ listSenderIntegrations: vi.fn() }));
@@ -13,6 +14,7 @@ vi.mock("~/email/lib/categories.server", () => ({
 
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
+import { logAuditEvent } from "~/lib/audit";
 import { isAdmin, isCore } from "~/lib/roles";
 import { handleInboxCategoryAction } from "~/email/lib/categories.server";
 import { action } from "~/admin/routes/admin.email-senders";
@@ -51,12 +53,23 @@ describe("admin.email-senders action", () => {
   it("disable soft-disables the row", async () => {
     await submit({ intent: "disable", id: "g1" });
     expect(update).toHaveBeenCalledWith({ where: { id: "g1" }, data: { enabled: false } });
+    expect(logAuditEvent).toHaveBeenCalledWith(
+      expect.objectContaining({ action: "email.sender.update", userId: "u1", targetId: "g1", metadata: { change: "disable" } }),
+    );
+  });
+
+  it("audits a cap change", async () => {
+    await submit({ intent: "save-cap", id: "g1", dailyCap: "250" });
+    expect(logAuditEvent).toHaveBeenCalledWith(
+      expect.objectContaining({ action: "email.sender.update", targetId: "g1", metadata: { change: "cap", dailyCap: 250 } }),
+    );
   });
 
   it("needs an id for disable and save-cap", async () => {
     expect((await submit({ intent: "disable" })).status).toBe(400);
     expect((await submit({ intent: "save-cap", dailyCap: "5" })).status).toBe(400);
     expect(update).not.toHaveBeenCalled();
+    expect(logAuditEvent).not.toHaveBeenCalled();
   });
 
   it("limits category changes to admins", async () => {

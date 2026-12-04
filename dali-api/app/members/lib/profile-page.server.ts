@@ -835,7 +835,7 @@ export async function runProfileAction({
     if (auth.user.sub !== targetId && !(await isCore(auth.user.sub))) {
       return { error: "You don't have permission to reset this member's pass." };
     }
-    await rotateWalletSecret(targetId);
+    await rotateWalletSecret(targetId, { actorId: auth.user.sub, request });
     // Rotating changes the barcode; nudge registered devices to re-fetch the
     // pass carrying the new barcode so the dead-barcode window is minimised.
     // Self-guards (no-op when unconfigured) and never throws.

@@ -2,6 +2,7 @@
 // Reuses admin.email-senders.tsx actions. Requires mcp:admin (Core leads only).
 
 import { prisma } from "~/lib/db.server";
+import { logAuditEvent } from "~/lib/audit";
 import { isCore } from "~/lib/roles";
 import {
   AdminForbiddenError as McpForbiddenError,
@@ -65,6 +66,13 @@ export async function runManageEmailSender(ctx: McpCtx, args: Args) {
       where: { id: integrationId },
       data: { enabled: false },
     });
+    await logAuditEvent({
+      action: "email.sender.update",
+      userId: ctx.user.id,
+      targetId: integrationId,
+      metadata: { change: "disable" },
+      request: ctx.request,
+    });
     return { ok: true };
   }
 
@@ -74,6 +82,13 @@ export async function runManageEmailSender(ctx: McpCtx, args: Args) {
     await prisma.gmailIntegration.update({
       where: { id: integrationId },
       data: { dailyCap: cap },
+    });
+    await logAuditEvent({
+      action: "email.sender.update",
+      userId: ctx.user.id,
+      targetId: integrationId,
+      metadata: { change: "cap", dailyCap: cap },
+      request: ctx.request,
     });
     return { ok: true, dailyCap: cap };
   }

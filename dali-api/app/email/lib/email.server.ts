@@ -647,6 +647,13 @@ export async function submitEmailAction(request: Request) {
   if (intent === "disconnect") {
     // Only your own sign-in; teammates keep theirs.
     await prisma.mailAccountConnection.deleteMany({ where: { accountId: account.id, userId } });
+    await logAuditEvent({
+      action: "email.account.disconnect",
+      userId,
+      targetId: account.id,
+      metadata: { kind: account.kind },
+      request,
+    });
     return { ok: true };
   }
 

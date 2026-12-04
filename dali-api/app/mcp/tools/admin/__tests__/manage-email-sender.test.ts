@@ -6,9 +6,11 @@ vi.mock("~/lib/db.server", () => ({
   },
 }));
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn() }));
+vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { isCore } from "~/lib/roles";
+import { logAuditEvent } from "~/lib/audit";
 import {
   runManageEmailSender,
   MANAGE_EMAIL_SENDER_TOOL,
@@ -74,6 +76,15 @@ describe("manage_email_sender", () => {
         where: { id: "gi-1" },
         data: { enabled: false },
       });
+      expect(logAuditEvent).toHaveBeenCalledWith(
+        expect.objectContaining({ action: "email.sender.update", userId: "u-core", targetId: "gi-1", metadata: { change: "disable" } }),
+      );
+    });
+
+    it("audits nothing when the integration does not exist", async () => {
+      (prisma.gmailIntegration.findUnique as ReturnType<typeof vi.fn>).mockResolvedValue(null);
+      await expect(runManageEmailSender(makeCtx(), { action: "disable", integrationId: "x" })).rejects.toThrow();
+      expect(logAuditEvent).not.toHaveBeenCalled();
     });
   });
 
@@ -119,6 +130,9 @@ describe("manage_email_sender", () => {
         dailyCap: 99.9,
       });
       expect(out).toEqual({ ok: true, dailyCap: 99 });
+      expect(logAuditEvent).toHaveBeenCalledWith(
+        expect.objectContaining({ action: "email.sender.update", metadata: { change: "cap", dailyCap: 99 } }),
+      );
     });
   });
 });

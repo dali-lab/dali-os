@@ -326,7 +326,7 @@ describe("Core-only eligibility intents", () => {
 describe("wallet pass revocation", () => {
   it("lets a member reset their own pass and nudges their devices", async () => {
     const res = (await run({ intent: "revoke-wallet-pass" })) as Response;
-    expect(rotateWalletSecret).toHaveBeenCalledWith(ME);
+    expect(rotateWalletSecret).toHaveBeenCalledWith(ME, { actorId: ME, request: expect.any(Request) });
     expect(pushWalletPassUpdate).toHaveBeenCalledWith(ME);
     expect(res.headers.get("Location")).toBe(`/members/${ME}`);
   });
@@ -334,7 +334,7 @@ describe("wallet pass revocation", () => {
   it("lets Core revoke someone else's pass", async () => {
     vi.mocked(isCore).mockResolvedValue(true);
     await run({ intent: "revoke-wallet-pass" }, { sub: "core-1", targetId: OTHER });
-    expect(rotateWalletSecret).toHaveBeenCalledWith(OTHER);
+    expect(rotateWalletSecret).toHaveBeenCalledWith(OTHER, { actorId: "core-1", request: expect.any(Request) });
   });
 
   it("refuses a peer revoking someone else's pass", async () => {
