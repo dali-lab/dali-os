@@ -739,33 +739,33 @@ export function DriveBrowser({
         searchExpanded ? "w-52" : "w-8",
       )}
     >
-      <div className="h-8 w-full rounded-full border border-border bg-card text-sm text-foreground focus-within:ring-2 focus-within:ring-os-accent/40">
-        <TextInput
-          variant="bare"
-          ref={searchInputRef}
-          type="search"
-          value={search}
-          data-testid="drive-search"
-          aria-label="Search Drive"
-          placeholder={searchExpanded ? "Search Drive" : ""}
-          onFocus={() => setSearchFocused(true)}
-          onBlur={() => setSearchFocused(false)}
-          onClick={(e) => e.stopPropagation()}
-          onKeyDown={(e) => {
-            e.stopPropagation();
-            if (e.key === "Escape") {
-              onSearchChange("");
-              searchInputRef.current?.blur();
-            }
-          }}
-          onChange={(e) => onSearchChange(e.target.value)}
-          className={cn("h-full pl-8 transition-all duration-200", searchExpanded ? "pr-8 cursor-text" : "pr-0 cursor-pointer")}
-        />
-      </div>
       <Search
         className={cn(
           "pointer-events-none absolute top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground transition-all duration-200",
           searchExpanded ? "left-2.5" : "left-1/2 -translate-x-1/2",
+        )}
+      />
+      <TextInput
+        ref={searchInputRef}
+        type="search"
+        value={search}
+        data-testid="drive-search"
+        aria-label="Search Drive"
+        placeholder={searchExpanded ? "Search Drive" : ""}
+        onFocus={() => setSearchFocused(true)}
+        onBlur={() => setSearchFocused(false)}
+        onClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => {
+          e.stopPropagation();
+          if (e.key === "Escape") {
+            onSearchChange("");
+            searchInputRef.current?.blur();
+          }
+        }}
+        onChange={(e) => onSearchChange(e.target.value)}
+        className={cn(
+          "h-8 rounded-full bg-card py-0 pl-8 text-sm transition-all duration-200",
+          searchExpanded ? "pr-8 cursor-text" : "pr-0 cursor-pointer",
         )}
       />
       {search && (

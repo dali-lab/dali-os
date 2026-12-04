@@ -39,24 +39,23 @@ export function RenameCrumb({ title, onRename }: { title: string; onRename: (nam
   }
 
   return (
-    <span className={`${TITLE_CLASS} min-w-0 max-w-full rounded bg-os-hover px-1`}>
-      <TextInput
-        variant="bare"
-        autoFocus
-        aria-label="Page name"
-        value={draft}
-        placeholder="Untitled"
-        chars={Math.max(draft.length, 8)}
-        maxLength={200}
-        onChange={(e) => setDraft(e.target.value)}
-        onFocus={(e) => e.currentTarget.select()}
-        onBlur={() => finish(true)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') finish(true)
-          if (e.key === 'Escape') finish(false)
-        }}
-      />
-    </span>
+    <TextInput
+      variant="bare"
+      autoFocus
+      aria-label="Page name"
+      value={draft}
+      placeholder="Untitled"
+      chars={Math.max(draft.length, 8)}
+      maxLength={200}
+      onChange={(e) => setDraft(e.target.value)}
+      onFocus={(e) => e.currentTarget.select()}
+      onBlur={() => finish(true)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') finish(true)
+        if (e.key === 'Escape') finish(false)
+      }}
+      className={`${TITLE_CLASS} w-auto min-w-0 max-w-full rounded bg-os-hover px-1`}
+    />
   )
 }
 

@@ -143,23 +143,22 @@ function AddChip({
   }
   return (
     <span className="flex items-center gap-2">
-      <span className="w-44">
-        <TextInput
-          size="sm"
-          autoFocus
-          aria-label={label}
-          value={value}
-          maxLength={maxLength}
-          onChange={(e) => setValue(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              commit();
-            }
-            if (e.key === "Escape") setAdding(false);
-          }}
-        />
-      </span>
+      <TextInput
+        size="sm"
+        autoFocus
+        aria-label={label}
+        value={value}
+        maxLength={maxLength}
+        onChange={(e) => setValue(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            commit();
+          }
+          if (e.key === "Escape") setAdding(false);
+        }}
+        className="h-8 w-44"
+      />
       <Button type="button" size="sm" onClick={commit}>
         Add
       </Button>

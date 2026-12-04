@@ -811,17 +811,16 @@ export function FormBuilderTab({
                 onChange={(e) => setMaxWordsEnabled(e.target.checked)}
                 label="Limit word count"
               />
-              <span className="w-28">
-                <TextInput
-                  type="number"
-                  min={1}
-                  step={1}
-                  disabled={!maxWordsEnabled}
-                  value={maxWordsValue}
-                  onChange={(e) => setMaxWordsValue(e.target.value)}
-                  placeholder="e.g. 200"
-                />
-              </span>
+              <TextInput
+                type="number"
+                min={1}
+                step={1}
+                disabled={!maxWordsEnabled}
+                value={maxWordsValue}
+                onChange={(e) => setMaxWordsValue(e.target.value)}
+                placeholder="e.g. 200"
+                className="w-28"
+              />
               <span className="text-xs text-muted-foreground">words</span>
             </div>
           )}

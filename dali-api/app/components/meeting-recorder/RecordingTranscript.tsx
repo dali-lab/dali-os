@@ -171,15 +171,14 @@ function SpeakerChip({ speakerKey, rec }: { speakerKey: string; rec: UseMeetingR
       </div>
       {editingOther && (
         <div className="flex items-center gap-1">
-          <span className="w-28">
-            <TextInput
-              size="sm"
-              autoFocus
-              value={otherText}
-              onChange={(e) => setOtherText(e.target.value)}
-              placeholder="e.g. a guest"
-            />
-          </span>
+          <TextInput
+            size="sm"
+            autoFocus
+            value={otherText}
+            onChange={(e) => setOtherText(e.target.value)}
+            placeholder="e.g. a guest"
+            className="w-28 px-2 py-1 text-xs"
+          />
           <button
             type="button"
             onClick={() => {

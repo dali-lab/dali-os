@@ -300,7 +300,7 @@ function RevenueEdit({
           }
         }}
         aria-label={`Revenue for ${row.chartString}`}
-        className="max-w-28"
+        className="w-28"
       />
     </fetcher.Form>
   );

@@ -476,7 +476,7 @@ export function CorePicker({ member }: { member: Member }) {
                 setOpen(false);
               }
             }}
-            className="max-w-28"
+            className="w-28 px-2 py-0.5 text-xs"
           />
           <button
             type="button"

@@ -76,21 +76,20 @@ export function PageIconPicker({
             ))}
           </div>
           <div className="mt-2 flex items-center gap-2">
-            <span className="w-24">
-              <TextInput
-                size="sm"
-                defaultValue={iconEmoji ?? ""}
-                maxLength={8}
-                placeholder="Paste emoji"
-                aria-label="Custom emoji"
-                onKeyDown={(e) => {
-                  if (e.key !== "Enter") return;
-                  const v = (e.target as HTMLInputElement).value.trim();
-                  onChange(v || null);
-                  close();
-                }}
-              />
-            </span>
+            <TextInput
+              size="sm"
+              defaultValue={iconEmoji ?? ""}
+              maxLength={8}
+              placeholder="Paste emoji"
+              aria-label="Custom emoji"
+              onKeyDown={(e) => {
+                if (e.key !== "Enter") return;
+                const v = (e.target as HTMLInputElement).value.trim();
+                onChange(v || null);
+                close();
+              }}
+              className="w-24"
+            />
             {iconEmoji && (
               <button
                 type="button"

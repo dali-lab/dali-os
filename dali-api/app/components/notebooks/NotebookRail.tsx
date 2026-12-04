@@ -433,11 +433,10 @@ function NotebookTitle({ notebook }: { notebook: NotebookView }) {
     return <p className="min-w-0 flex-1 truncate px-2 text-sm font-semibold text-foreground">{notebook.title}</p>;
   }
   return (
-    <span className="min-w-0 flex-1 cursor-text rounded-os-item px-2 py-1 text-sm font-semibold text-foreground transition-colors focus-within:bg-os-container hover:bg-os-container/60">
     <TextInput
-      variant="bare"
+      variant="quiet"
       aria-label="Notebook title"
-      className="cursor-text truncate"
+      className="min-w-0 flex-1 cursor-text truncate px-2 py-1 text-sm font-semibold text-foreground"
       value={draft}
       maxLength={200}
       onChange={(e) => setDraft(e.target.value)}
@@ -451,7 +450,6 @@ function NotebookTitle({ notebook }: { notebook: NotebookView }) {
         }
       }}
     />
-    </span>
   );
 }
 

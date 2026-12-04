@@ -171,7 +171,7 @@ export function TimelineCard({
       value={b.weeks[end]}
       onChange={(e) => setWeek(i, end, Number(e.target.value))}
       aria-label={`${blockLabel(b)} ${end ? "end" : "start"} week`}
-      className="h-9 max-w-16"
+      className="h-9 w-16"
     />
   );
 
@@ -204,7 +204,7 @@ export function TimelineCard({
               value={b.label}
               onChange={(e) => update(i, { label: e.target.value })}
               aria-label="Round name"
-              className="h-9 max-w-40 font-semibold"
+              className="h-9 w-40 font-semibold"
             />
           ) : (
             <span className="min-w-[6.5rem] text-sm font-semibold text-foreground">{blockLabel(b)}</span>

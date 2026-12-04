@@ -150,7 +150,6 @@ function TitleField({ title, onSave }: { title: string; onSave: (title: string) 
       ref={ref}
       variant="bare"
       rows={1}
-      style={{ lineHeight: 1.25 }}
       aria-label="Title"
       defaultValue={title === "Untitled" ? "" : title}
       placeholder="Title"
@@ -167,7 +166,7 @@ function TitleField({ title, onSave }: { title: string; onSave: (title: string) 
       }}
       // Same inline gutter as the editor below (its block-handle column),
       // so the title sits flush with the body text.
-      className="overflow-hidden px-3 sm:px-[54px] font-heading text-5xl font-semibold"
+      className="overflow-hidden px-3 sm:px-[54px] font-heading text-5xl font-semibold leading-tight text-foreground"
     />
   );
 }

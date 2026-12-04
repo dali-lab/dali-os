@@ -280,7 +280,7 @@ function TemplatePanel({
         </label>
         <label className={os.fieldLabel}>
           Body
-          <TextArea ref={bodyRef} rows={12} mono value={body} onChange={(e) => setBody(e.target.value)} />
+          <TextArea ref={bodyRef} rows={12} mono className="leading-relaxed" value={body} onChange={(e) => setBody(e.target.value)} />
         </label>
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs text-os-muted">Insert</span>

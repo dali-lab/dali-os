@@ -39,9 +39,14 @@ export function PageTitleHeader({
       <div className="flex items-center gap-2">
         {icon && <PageIconPicker size="md" iconEmoji={icon} canEdit={canEdit} onChange={changeIcon} />}
         {canEdit ? (
-          <div className={cn(pageTitle, "min-w-0 flex-1")}>
-            <InlineEdit ariaLabel="Title" value={title} placeholder="Untitled" maxLength={200} onSave={(name) => void onRename(name)} />
-          </div>
+          <InlineEdit
+            ariaLabel="Title"
+            value={title}
+            placeholder="Untitled"
+            maxLength={200}
+            onSave={(name) => void onRename(name)}
+            className={cn(pageTitle, "min-w-0 flex-1")}
+          />
         ) : (
           <h1 className={cn(pageTitle, "min-w-0 truncate")}>{title || "Untitled"}</h1>
         )}

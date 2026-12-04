@@ -1,6 +1,8 @@
 import { useRef, useState } from "react";
 import { ChevronDown, ExternalLink, Paperclip, Upload } from "lucide-react";
 import { Checkbox } from "~/components/ui/Checkbox";
+import { TextInput } from "~/components/ui/TextInput";
+import { TextArea } from "~/components/ui/TextArea";
 import { Radio } from "~/components/ui/Radio";
 import type { Question } from "~/types";
 import type { SubmissionCheckResult } from "~/lib/submission-check";
@@ -208,16 +210,15 @@ function OtherInput({
   disabled: boolean;
 }) {
   return (
-    // eslint-disable-next-line no-restricted-syntax -- respondent fields share INPUT_BASE with ChoiceDropdown and need 16px type on mobile; wants a TextInput size for form respondents
-    <input
-      type="text"
+    <TextInput
+      size="lg"
       value={value}
       onChange={(e) => onChange(e.target.value)}
       maxLength={OTHER_ANSWER_MAX_LENGTH}
       disabled={disabled}
       aria-label="Other answer"
       placeholder="Your answer"
-      className="ml-6 w-[calc(100%-1.5rem)] rounded-lg border border-border bg-card text-base sm:text-sm text-foreground placeholder:text-muted-foreground/70 focus:outline-none focus:border-os-accent px-4 py-2"
+      className="ml-6 w-[calc(100%-1.5rem)]"
     />
   );
 }
@@ -664,7 +665,6 @@ function FileUploadField({
           {fileButtonLabel(keys.length, maxFiles, exact)}
         </button>
       ) : null}
-      {/* eslint-disable-next-line no-restricted-syntax -- respondent fields share INPUT_BASE with ChoiceDropdown and need 16px type on mobile; wants a TextInput size for form respondents */}
       <input
         ref={fileRef}
         type="file"
@@ -709,14 +709,15 @@ export function FormQuestionField({
     const overLimit = maxWords !== undefined && wordCount > maxWords;
     return (
       <div>
-        {/* eslint-disable-next-line no-restricted-syntax -- respondent fields share INPUT_BASE with ChoiceDropdown and need 16px type on mobile; wants a TextInput size for form respondents */}
-        <textarea
+        <TextArea
+          size="lg"
+          resize="none"
           value={value}
           onChange={e => onChange(e.target.value)}
           rows={4}
           disabled={disabled}
           aria-disabled={disabled || undefined}
-          className={`${inputBase} resize-none${disabledClass}`}
+          className="h-auto py-2"
           placeholder="Your answer"
         />
         {/* Only meaningful against a limit — an unbounded "0 words" is noise. */}
@@ -796,16 +797,14 @@ export function FormQuestionField({
   if (question.type === "number" || question.type === "email") {
     const isEmail = question.type === "email";
     return (
-      // eslint-disable-next-line no-restricted-syntax -- respondent fields share INPUT_BASE with ChoiceDropdown and need 16px type on mobile; wants a TextInput size for form respondents
-      <input
-        type="text"
+      <TextInput
+        size="lg"
         inputMode={isEmail ? "email" : "decimal"}
         autoComplete={isEmail ? "email" : "off"}
         value={value}
         onChange={e => onChange(e.target.value)}
         disabled={disabled}
         aria-disabled={disabled || undefined}
-        className={`${inputBase}${disabledClass}`}
         placeholder={isEmail ? "name@example.com" : "Your answer"}
       />
     );
@@ -882,15 +881,14 @@ export function FormQuestionField({
           : "https://drive.google.com/file/d/...";
     return (
       <div>
-        {/* eslint-disable-next-line no-restricted-syntax -- respondent fields share INPUT_BASE with ChoiceDropdown and need 16px type on mobile; wants a TextInput size for form respondents */}
-        <input
+        <TextInput
+          size="lg"
           type="url"
           value={value}
           onChange={e => onChange(e.target.value)}
           onBlur={onUrlBlur}
           disabled={disabled}
           aria-disabled={disabled || undefined}
-          className={`${inputBase}${disabledClass}`}
           placeholder={placeholder}
         />
         {urlCheckState && <UrlCheckIndicator state={urlCheckState} />}
@@ -899,14 +897,12 @@ export function FormQuestionField({
   }
 
   return (
-    // eslint-disable-next-line no-restricted-syntax -- respondent fields share INPUT_BASE with ChoiceDropdown and need 16px type on mobile; wants a TextInput size for form respondents
-    <input
-      type="text"
+    <TextInput
+      size="lg"
       value={value}
       onChange={e => onChange(e.target.value)}
       disabled={disabled}
       aria-disabled={disabled || undefined}
-      className={`${inputBase}${disabledClass}`}
       placeholder="Your answer"
     />
   );
