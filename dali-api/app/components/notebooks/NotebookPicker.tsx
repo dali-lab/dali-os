@@ -132,9 +132,10 @@ export function NotebookPicker({
   );
 
   if (variant === "panel") {
+    // No header of its own: the hosting card's header carries the title, and
+    // closing the host is how the chooser is dismissed.
     return (
       <section aria-label={heading} className="flex h-full min-h-0 flex-col">
-        <PanelHeader title={heading} onClose={onClose} />
         {body}
       </section>
     );

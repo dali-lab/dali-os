@@ -143,6 +143,7 @@ function AddMeetingNoteModal({
   const contentRef = useRef<HTMLDivElement>(null);
   const note = useMeetingNote();
   const fetcher = useFetcher<FiledNoteResponse & { seriesNotebookId?: string | null }>();
+  const navigate = useNavigate();
   const showFiledNote = useFiledNoteToast();
   const { offerFutureFiling } = useSeriesNotebook();
 
@@ -170,18 +171,43 @@ function AddMeetingNoteModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // The pickers open in a pane this card grows to the right, not as stacked
-  // dialogs: this is the pane plumbing MeetingNoteFields renders into.
-  const [panelEl, setPanelEl] = useState<HTMLDivElement | null>(null);
+  // The pickers render into this card rather than stacking dialogs: the
+  // notebook chooser into the card's own body, the folder picker into a pane
+  // the card grows to the right.
+  const [bodyPanelEl, setBodyPanelEl] = useState<HTMLDivElement | null>(null);
+  const [sidePanelEl, setSidePanelEl] = useState<HTMLDivElement | null>(null);
   const [panelDismiss, setPanelDismiss] = useState<(() => void) | null>(null);
   const setDismiss = useCallback((d: (() => void) | null) => setPanelDismiss(() => d), []);
-  const sidePanel = useMemo(() => ({ el: panelEl, setDismiss }), [panelEl, setDismiss]);
   const panelOpen = panelDismiss !== null;
 
-  // Until a notebook is chosen, the chooser IS the modal: the form column
-  // collapses and the card shows only the picker pane, from the first paint.
+  // Until a notebook is chosen, the chooser IS the modal: the card's body
+  // holds the picker and the form waits behind it, from the first paint.
   // Closing the chooser with nothing picked closes the whole modal.
   const chooserOnly = note.state.place == null;
+  const sidePanel = useMemo(
+    () => ({ el: chooserOnly ? bodyPanelEl : sidePanelEl, setDismiss }),
+    [chooserOnly, bodyPanelEl, sidePanelEl, setDismiss],
+  );
+  const sideOpen = panelOpen && !chooserOnly;
+
+  // The chooser and the form trade places inside one card; the incoming one
+  // slides in from the side it conceptually lives on (back: from the left,
+  // forward: from the right).
+  const formBodyRef = useRef<HTMLDivElement>(null);
+  const prevChooser = useRef(chooserOnly);
+  useEffect(() => {
+    if (prevChooser.current === chooserOnly) return;
+    prevChooser.current = chooserOnly;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const el = chooserOnly ? bodyPanelEl : formBodyRef.current;
+    el?.animate?.(
+      [
+        { opacity: 0, transform: `translateX(${chooserOnly ? -20 : 20}px)` },
+        { opacity: 1, transform: "translateX(0)" },
+      ],
+      { duration: 220, easing: "cubic-bezier(0.23, 1, 0.32, 1)" },
+    );
+  }, [chooserOnly, bodyPanelEl]);
   const panelWasOpen = useRef(false);
   useEffect(() => {
     if (panelOpen) {
@@ -225,8 +251,10 @@ function AddMeetingNoteModal({
         notebookId: fetcher.data.notebookId ?? null,
         seriesNotebookId: fetcher.data.seriesNotebookId ?? null,
       });
+      // The note was the point: land on it.
+      if (fetcher.data.notePageId) void navigate(`/documents/${fetcher.data.notePageId}`);
     }
-  }, [fetcher.state, fetcher.data, onClose, showFiledNote, offerFutureFiling, meetingId]);
+  }, [fetcher.state, fetcher.data, onClose, showFiledNote, offerFutureFiling, meetingId, navigate]);
 
   const valid = meetingNoteValid(note.state);
 
@@ -252,16 +280,11 @@ function AddMeetingNoteModal({
       containerClassName="relative z-10 flex max-h-[90vh] w-auto max-w-[95vw] flex-row overflow-hidden rounded-xl cal-surface"
     >
       <ModalSidePanelContext.Provider value={sidePanel}>
-      <div
-        className={cn(
-          "flex min-h-0 shrink-0 overflow-hidden transition-[width,opacity] duration-300 ease-out motion-reduce:transition-none",
-          chooserOnly ? "w-0 opacity-0" : "w-[28rem] max-w-[90vw] opacity-100",
-        )}
-        aria-hidden={chooserOnly}
-      >
       <div ref={contentRef} className="flex w-[28rem] max-w-[90vw] shrink-0 flex-col">
         <div className="flex items-center justify-between border-b border-border px-5 py-4">
-          <h2 id={titleId} className="font-heading text-base font-semibold text-foreground">Add meeting note</h2>
+          <h2 id={titleId} className="font-heading text-base font-semibold text-foreground">
+            {chooserOnly ? "Choose a notebook" : "Add meeting note"}
+          </h2>
           <button
             type="button"
             onClick={onClose}
@@ -272,51 +295,60 @@ function AddMeetingNoteModal({
           </button>
         </div>
 
-        <div className="flex flex-col gap-3 overflow-y-auto p-5 pt-4">
-          <p className="text-sm text-muted-foreground">
-            Starts a shared meeting note for everyone invited.
-          </p>
-          <MeetingNoteFields
-            note={note}
-            surface="note"
-            fieldClass={fieldClass}
-            labelClass={labelClass}
-            meetingTitle={meetingTitle}
-            meetingId={meetingId}
-            suggest={suggest ?? undefined}
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-5 pt-4">
+          {/* The chooser renders here, in the same card; the form takes its
+              place once a notebook is chosen. */}
+          <div
+            ref={setBodyPanelEl}
+            className={cn("flex min-h-[19rem] flex-1 flex-col", !chooserOnly && "hidden")}
+            aria-hidden={!chooserOnly}
           />
-          {fetcher.data?.error && <p className="text-sm text-destructive">{fetcher.data.error}</p>}
+          <div ref={formBodyRef} className={cn("flex flex-col gap-3", chooserOnly && "hidden")} aria-hidden={chooserOnly}>
+            <p className="text-sm text-muted-foreground">
+              Starts a shared meeting note for everyone invited.
+            </p>
+            <MeetingNoteFields
+              note={note}
+              surface="note"
+              fieldClass={fieldClass}
+              labelClass={labelClass}
+              meetingTitle={meetingTitle}
+              meetingId={meetingId}
+              suggest={suggest ?? undefined}
+            />
+            {fetcher.data?.error && <p className="text-sm text-destructive">{fetcher.data.error}</p>}
+          </div>
         </div>
 
-        <div className="flex items-center justify-end gap-3 border-t border-border px-5 py-4">
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-full px-4 py-2 text-sm font-medium text-muted-foreground hover:text-foreground"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            onClick={submit}
-            disabled={!valid || submitting}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-os-accent px-4 py-2 text-sm font-semibold text-os-bg hover:bg-os-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {submitting ? "Adding…" : "Add note"}
-          </button>
-        </div>
+        {!chooserOnly && (
+          <div className="flex items-center justify-end gap-3 border-t border-border px-5 py-4">
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-full px-4 py-2 text-sm font-medium text-muted-foreground hover:text-foreground"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={submit}
+              disabled={!valid || submitting}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-os-accent px-4 py-2 text-sm font-semibold text-os-bg hover:bg-os-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {submitting ? "Adding…" : "Add note"}
+            </button>
+          </div>
+        )}
       </div>
-      </div>
-      {/* The pane the pickers grow into, widening the card to the right. */}
+      {/* The pane the folder picker grows into, widening the card to the right. */}
       <div
-        aria-hidden={!panelOpen && !chooserOnly}
+        aria-hidden={!sideOpen}
         className={cn(
           "flex min-h-0 shrink-0 overflow-hidden transition-[width,opacity] duration-300 ease-out motion-reduce:transition-none",
-          panelOpen || chooserOnly ? "w-[24rem] max-w-[45vw] opacity-100" : "w-0 opacity-0",
-          panelOpen && !chooserOnly && "border-l border-border",
+          sideOpen ? "w-[24rem] max-w-[45vw] border-l border-border opacity-100" : "w-0 opacity-0",
         )}
       >
-        <div ref={setPanelEl} className="flex min-h-0 w-[24rem] max-w-[45vw] flex-1 flex-col p-5" />
+        <div ref={setSidePanelEl} className="flex min-h-0 w-[24rem] max-w-[45vw] flex-1 flex-col p-5" />
       </div>
       </ModalSidePanelContext.Provider>
     </Modal>
