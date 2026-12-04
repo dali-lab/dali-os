@@ -4,6 +4,7 @@ import { Plus, X } from "lucide-react";
 import { AnchoredCard } from "~/components/ui/floating/AnchoredCard";
 import { useToast } from "~/components/ui/toast";
 import { cn } from "~/lib/cn";
+import { TextInput } from "~/components/ui/TextInput";
 
 // Manage the non-DALI jobs a member logs hours against. Lives next to the
 // timesheet role list because that's the only place these are used: they exist
@@ -150,13 +151,12 @@ export function CustomHiresManager({
             }}
             className="flex items-center gap-2"
           >
-            <input
-              type="text"
+            <TextInput
               value={label}
               onChange={(e) => setLabel(e.target.value)}
               maxLength={80}
               placeholder="e.g. Baker Library front desk"
-              className="min-w-0 flex-1 rounded-full border border-border bg-background px-3 py-1.5 text-sm text-foreground"
+              className="flex-1"
             />
             <button
               type="submit"

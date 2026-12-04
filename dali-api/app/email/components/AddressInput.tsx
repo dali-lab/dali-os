@@ -14,6 +14,7 @@ import {
 } from "@floating-ui/react";
 import { usePanelClass } from "~/components/ui/floating/os-styles";
 import { cn } from "~/lib/cn";
+import { TextInput } from "~/components/ui/TextInput";
 
 export type KnownAddress = { name: string; address: string };
 
@@ -184,12 +185,11 @@ export function AddressInput({
 
   return (
     <>
-      <input
+      <TextInput
         ref={(node) => {
           inputRef.current = node;
           refs.setReference(node);
         }}
-        type="text"
         role="combobox"
         autoComplete="off"
         aria-label={ariaLabel}
