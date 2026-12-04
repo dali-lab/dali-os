@@ -113,14 +113,14 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-async function open(config: TaskBlockConfig | null, flags: { "product-tracking"?: boolean } = {}) {
+async function open(config: TaskBlockConfig | null) {
   host = document.createElement("div");
   document.body.appendChild(host);
   root = createRoot(host);
   await act(async () => {
     root!.render(
       createElement(FeatureFlagsProvider, {
-        flags,
+        flags: {},
         children: createElement(
           ToastProvider,
           null,
@@ -166,7 +166,7 @@ describe("TaskComposer in a project's own doc", () => {
     expect(posted().body).toEqual({
       title: "Send the SOW",
       status: "Todo",
-      dueAt: "2026-12-06T00:00:00.000Z",
+      dueAt: null,
       assigneeIds: ["u1"],
       sprintStartsOn: "2026-11-30T00:00:00.000Z",
     });
@@ -174,16 +174,16 @@ describe("TaskComposer in a project's own doc", () => {
     expect(placeTaskBlock).toHaveBeenCalledWith(editor, "b1", { taskId: "new-task", projectId: "std1", label: "Send the SOW" });
   });
 
-  it("leaves the suggested deadline to the server with product tracking on, so it stays a default", async () => {
-    await open(taskBlockConfig(PROJECTS, "std1"), { "product-tracking": true });
+  it("leaves the suggested deadline to the server, so it stays a default", async () => {
+    await open(taskBlockConfig(PROJECTS, "std1"));
     expect(dueChip().textContent).toBe("Due Sun, Dec 6");
     await type(chip("Task title") as HTMLInputElement, "Send the SOW");
     await click(add());
     expect(posted().body).toMatchObject({ status: "Todo", dueAt: null, sprintStartsOn: "2026-11-30T00:00:00.000Z" });
   });
 
-  it("still sends a date the author picked with product tracking on", async () => {
-    await open(taskBlockConfig(PROJECTS, "std1"), { "product-tracking": true });
+  it("still sends a date the author picked", async () => {
+    await open(taskBlockConfig(PROJECTS, "std1"));
     await click(dueChip());
     const day = [...document.querySelectorAll<HTMLElement>("[role=dialog] button")].find((b) => b.textContent === "10");
     await click(day!);
@@ -260,7 +260,7 @@ describe("TaskComposer on the lab boards", () => {
     expect(text()).toContain("Due the day before the offering's next session.");
     await type(chip("Task title") as HTMLInputElement, "Prep the slides");
     await click(add());
-    expect(posted().body).toMatchObject({ offeringId: "o1", dueAt: "2099-01-09T00:00:00.000Z" });
+    expect(posted().body).toMatchObject({ offeringId: "o1", dueAt: null });
     expect(posted().body).not.toHaveProperty("sprintStartsOn");
   });
 

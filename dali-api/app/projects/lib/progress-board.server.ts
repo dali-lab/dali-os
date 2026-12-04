@@ -4,7 +4,7 @@ import { USER_NAME_PHOTO_SELECT } from "~/lib/prisma-shapes";
 import { resolvePhotoUrl } from "~/lib/photo";
 import { currentSprint } from "~/lib/board-sprints.shared";
 import { listShowOnProjectsMilestones } from "~/core/lib/milestones.server";
-import { loadBoardSprintContext, isProductTrackingOn } from "./task-sprint.server";
+import { loadBoardSprintContext } from "./task-sprint.server";
 import { resolveProjectTeam } from "./project-team.server";
 import { loadProjectRollups } from "./rollup-status.server";
 import { selectBoardTerms } from "~/projects/progress/terms";
@@ -63,7 +63,6 @@ export async function loadProgressBoardData(args: {
   memberDirectory: readonly ProgressMember[];
 }): Promise<ProgressBoardData | null> {
   const { projectId, request } = args;
-  if (!(await isProductTrackingOn(args.userId, request))) return null;
   const ctx = await loadBoardSprintContext(projectId);
   if (!ctx) return null;
   const boardKind: BoardKind = BOARD_KINDS.includes(ctx.kind as BoardKind) ? (ctx.kind as BoardKind) : "Standard";

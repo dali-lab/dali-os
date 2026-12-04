@@ -16,7 +16,6 @@ vi.mock("~/projects/lib/education-board.server", () => ({
 vi.mock("~/projects/lib/task-sprint.server", async (orig) => ({
   ...(await orig<typeof import("~/projects/lib/task-sprint.server")>()),
   loadBoardSprintContext: vi.fn().mockResolvedValue(null),
-  isProductTrackingOn: vi.fn().mockResolvedValue(false),
 }));
 vi.mock("~/projects/lib/task-notifications.server", () => ({
   notifyTaskAssigned: vi.fn().mockResolvedValue(undefined),

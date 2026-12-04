@@ -9,7 +9,6 @@ vi.mock("~/projects/lib/education-board.server", () => ({
   getEducationBoardProject: vi.fn(),
   isCurrentTermInstructor: vi.fn(),
 }));
-vi.mock("~/projects/lib/task-sprint.server", () => ({ isProductTrackingOn: vi.fn() }));
 vi.mock("~/projects/lib/task-composer-options.server", () => ({ loadComposerBoardOptions: vi.fn() }));
 vi.mock("~/lib/cors", () => ({
   withCors: (_req: Request, res: Response) => res,
@@ -22,7 +21,6 @@ import { currentTerm, isCore } from "~/lib/roles";
 import { resolveProjectTeam } from "~/projects/lib/project-team.server";
 import { getCoreBoardProject } from "~/projects/lib/core-board.server";
 import { getEducationBoardProject, isCurrentTermInstructor } from "~/projects/lib/education-board.server";
-import { isProductTrackingOn } from "~/projects/lib/task-sprint.server";
 import { loadComposerBoardOptions } from "~/projects/lib/task-composer-options.server";
 import { loader } from "~/projects/routes/api.task-options";
 
@@ -55,7 +53,6 @@ beforeEach(() => {
   vi.mocked(getCoreBoardProject).mockResolvedValue({ id: "core", name: "Core" });
   vi.mocked(getEducationBoardProject).mockResolvedValue({ id: "edu", name: "Education" });
   vi.mocked(isCurrentTermInstructor).mockResolvedValue(false);
-  vi.mocked(isProductTrackingOn).mockResolvedValue(true);
   vi.mocked(loadComposerBoardOptions).mockResolvedValue({
     kind: "Standard",
     sprint: { number: 6, startsOn: "2026-11-30T00:00:00.000Z" },
@@ -90,12 +87,6 @@ describe("GET /api/task-options", () => {
     vi.mocked(isCurrentTermInstructor).mockResolvedValue(true);
     expect((await (await get()).json()).projects).toEqual([EDUCATION, { ...COMPOST, section: "yours" }]);
     expect(getCoreBoardProject).not.toHaveBeenCalled();
-  });
-
-  it("holds the Education board back from instructors until product tracking is on", async () => {
-    vi.mocked(isCurrentTermInstructor).mockResolvedValue(true);
-    vi.mocked(isProductTrackingOn).mockResolvedValue(false);
-    expect((await (await get()).json()).projects).toEqual([{ ...COMPOST, section: "yours" }]);
   });
 
   it("gives Core both lab boards, then its own projects, then every other project", async () => {

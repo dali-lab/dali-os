@@ -7,7 +7,6 @@ vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn().mockResolvedValue(false) }));
 vi.mock("~/lib/project-access.server", () => ({ canEditProject: vi.fn() }));
-vi.mock("~/projects/lib/task-sprint.server", () => ({ isProductTrackingOn: vi.fn().mockResolvedValue(false) }));
 vi.mock("~/lib/transcription/chunks.server", () => ({ deletePrefix: vi.fn() }));
 vi.mock("~/calendar/lib/meeting-recording.server", () => ({
   canReadRecording: vi.fn(),
@@ -38,7 +37,6 @@ vi.mock("~/projects/lib/task-create.server", () => {
 
 import { requireAuth } from "~/lib/auth";
 import { canEditProject } from "~/lib/project-access.server";
-import { isProductTrackingOn } from "~/projects/lib/task-sprint.server";
 import { prisma } from "~/lib/db.server";
 import { canRecordInto } from "~/calendar/lib/meeting-recording.server";
 import { createTask, TaskCreateError } from "~/projects/lib/task-create.server";
@@ -78,7 +76,6 @@ function recording(overrides: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(isProductTrackingOn).mockResolvedValue(false);
   vi.mocked(requireAuth).mockResolvedValue({
     ok: true,
     user: { sub: "u2", email: "u2@dali.edu", firstName: "Ada", lastName: "Lovelace", type: "member" },
@@ -164,20 +161,7 @@ describe('POST /api/meeting-recordings/:id { action: "createTasks" }', () => {
     expect(createTask).toHaveBeenCalledWith(expect.objectContaining({ status: "Backlog" }));
   });
 
-  it("requires a due date outside Backlog, creating nothing", async () => {
-    const res = await run({
-      action: "createTasks",
-      items: [
-        { index: 1, title: "Follow up with partner", status: "Backlog" },
-        { index: 0, title: "Send the revised scope", status: "Todo" },
-      ],
-    });
-    expect(res.status).toBe(400);
-    expect(createTask).not.toHaveBeenCalled();
-  });
-
-  it("lets a planned item through without a due date when tracking is on, leaving the fill to createTask", async () => {
-    vi.mocked(isProductTrackingOn).mockResolvedValue(true);
+  it("lets a planned item through without a due date, with no feature flag involved, leaving the fill to createTask", async () => {
     const res = await run({
       action: "createTasks",
       items: [{ index: 0, title: "Send the revised scope", status: "Todo" }],

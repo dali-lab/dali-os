@@ -30,7 +30,9 @@ export function SprintPicker() {
               open && "bg-muted/60",
             )}
           >
-            {all ? "All sprints" : selected ? sprintCaption(selected, data.currentSprintStart, data.todayMs) : "No sprints"}
+            <span key={all ? "all" : (selected?.startsOn ?? "none")} className="motion-safe:animate-fade-rise">
+              {all ? "All sprints" : selected ? sprintCaption(selected, data.currentSprintStart, data.todayMs) : "No sprints"}
+            </span>
           </button>
         )}
       >

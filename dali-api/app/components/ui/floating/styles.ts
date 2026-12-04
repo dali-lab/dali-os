@@ -17,7 +17,7 @@ import { Z } from "../z";
 export const OS_SURFACE_CLASS =
   "rounded-os-card border border-os-container bg-os-card shadow-[0_16px_40px_var(--color-os-shadow)]";
 
-export const OS_PANEL_CLASS = `${Z.popover} overflow-y-auto ${OS_SURFACE_CLASS} p-1.5 focus:outline-none`;
+export const OS_PANEL_CLASS = `${Z.popover} overflow-y-auto ${OS_SURFACE_CLASS} p-1.5 focus:outline-none motion-safe:animate-panel-in`;
 
 // No text colour: cn() has no tailwind-merge, so a row's own colour
 // (destructive, muted) would race a base text-foreground on stylesheet order.
