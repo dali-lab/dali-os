@@ -1,5 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Plus, Search, X } from "lucide-react";
+import { useModalSidePanel } from "~/components/ModalSidePanel";
 import { Select } from "~/components/ui/floating";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { Button } from "~/components/ui/Button";
@@ -206,6 +208,23 @@ export function MeetingNoteFields({
     },
   });
 
+  // Hosted in a modal that grows a side pane (AddMeetingNoteModal): the
+  // pickers render into that pane instead of stacking their own dialogs.
+  const sidePanel = useModalSidePanel();
+  const panelOpen = Boolean(picker) || folderOpen;
+  useEffect(() => {
+    if (!sidePanel) return;
+    sidePanel.setDismiss(
+      panelOpen
+        ? () => {
+            setPicker(null);
+            setFolderOpen(false);
+          }
+        : null,
+    );
+  }, [sidePanel, panelOpen]);
+  useEffect(() => () => sidePanel?.setDismiss(null), [sidePanel]);
+
   useEffect(() => {
     if (meetingTitle.trim()) note.prefillTitle(meetingTitle.trim());
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -279,8 +298,12 @@ export function MeetingNoteFields({
     });
   }
 
+  const pickerVariant = sidePanel ? ("panel" as const) : ("dialog" as const);
+  const renderPickers = (nodes: ReactNode) =>
+    sidePanel ? (sidePanel.el ? createPortal(nodes, sidePanel.el) : null) : nodes;
   const pickerModal = picker && (
     <NotebookPicker
+      variant={pickerVariant}
       open
       space={picker.space && pickerSpaceOf(picker.space)}
       preloaded={preloadedFor(picker.space && pickerSpaceOf(picker.space))}
@@ -307,6 +330,7 @@ export function MeetingNoteFields({
 
   const folderPicker = folderOpen && destinations.status === "ready" && (
     <FolderPicker
+      variant={pickerVariant}
       open
       heading="File the notebook in"
       confirmLabel="File here"
@@ -401,8 +425,12 @@ export function MeetingNoteFields({
       <div className="space-y-3">
         {surface === "edit" && <span className={labelClass}>Meeting note</span>}
         {placeRow}
-        {pickerModal}
-        {folderPicker}
+        {renderPickers(
+          <>
+            {pickerModal}
+            {folderPicker}
+          </>,
+        )}
       </div>
     );
   }
@@ -424,8 +452,12 @@ export function MeetingNoteFields({
         label="Whiteboard"
         description={whiteboardCopy(state.enabled, inviteSpace.label)}
       />
-      {pickerModal}
-      {folderPicker}
+      {renderPickers(
+        <>
+          {pickerModal}
+          {folderPicker}
+        </>,
+      )}
     </div>
   );
 }

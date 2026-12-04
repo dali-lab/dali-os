@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Modal } from "~/components/Modal";
+import { ModalSidePanelContext } from "~/components/ModalSidePanel";
+import { cn } from "~/lib/cn";
 import { useFetcher, useNavigate } from "react-router";
 import { FileText, Plus, X } from "lucide-react";
 import {
@@ -168,19 +170,29 @@ function AddMeetingNoteModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // The pickers open in a pane this card grows to the right, not as stacked
+  // dialogs: this is the pane plumbing MeetingNoteFields renders into.
+  const [panelEl, setPanelEl] = useState<HTMLDivElement | null>(null);
+  const [panelDismiss, setPanelDismiss] = useState<(() => void) | null>(null);
+  const setDismiss = useCallback((d: (() => void) | null) => setPanelDismiss(() => d), []);
+  const sidePanel = useMemo(() => ({ el: panelEl, setDismiss }), [panelEl, setDismiss]);
+  const panelOpen = panelDismiss !== null;
+
   // Capture phase keeps Escape from reaching the popover's own handler and
-  // closing that too; a Modal stacked on top (the notebook picker) handles its own.
+  // closing that too. With the pane open, Escape closes just the pane.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const overlay = (e.target as Element | null)?.closest?.(".os-modal-overlay");
       if (e.key === "Escape" && (!overlay || overlay === contentRef.current?.closest(".os-modal-overlay"))) {
         e.stopPropagation();
-        onClose();
+        e.preventDefault();
+        if (panelDismiss) panelDismiss();
+        else onClose();
       }
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [onClose]);
+  }, [onClose, panelDismiss]);
 
   const submitting = fetcher.state !== "idle";
   // Guards against stale fetcher.data from an earlier submit closing a
@@ -223,9 +235,10 @@ function AddMeetingNoteModal({
       onClose={onClose}
       labelledBy={titleId}
       layer={Z.popover}
-      containerClassName="relative z-10 flex w-full max-w-md flex-col overflow-hidden rounded-xl cal-surface max-h-[90vh]"
+      containerClassName="relative z-10 flex max-h-[90vh] w-auto max-w-[95vw] flex-row overflow-hidden rounded-xl cal-surface"
     >
-      <div ref={contentRef} className="contents">
+      <ModalSidePanelContext.Provider value={sidePanel}>
+      <div ref={contentRef} className="flex w-[28rem] max-w-[90vw] shrink-0 flex-col">
         <div className="flex items-center justify-between border-b border-border px-5 py-4">
           <h2 id={titleId} className="font-heading text-base font-semibold text-foreground">Add meeting note</h2>
           <button
@@ -272,6 +285,17 @@ function AddMeetingNoteModal({
           </button>
         </div>
       </div>
+      {/* The pane the pickers grow into, widening the card to the right. */}
+      <div
+        aria-hidden={!panelOpen}
+        className={cn(
+          "flex min-h-0 shrink-0 overflow-hidden transition-[width,opacity] duration-300 ease-out motion-reduce:transition-none",
+          panelOpen ? "w-[24rem] max-w-[45vw] border-l border-border opacity-100" : "w-0 opacity-0",
+        )}
+      >
+        <div ref={setPanelEl} className="flex min-h-0 w-[24rem] max-w-[45vw] flex-1 flex-col p-5" />
+      </div>
+      </ModalSidePanelContext.Provider>
     </Modal>
   );
 }
