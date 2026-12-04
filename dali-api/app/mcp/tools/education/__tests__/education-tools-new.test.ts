@@ -306,7 +306,7 @@ describe("check_in_to_session", () => {
   it("marks present when check-in is open", async () => {
     vi.mocked(selfCheckInToSession).mockResolvedValue({ ok: true, alreadyPresent: false });
     const result = await runCheckInToSession(ctx(), { sessionId: "s1" });
-    expect(selfCheckInToSession).toHaveBeenCalledWith({ sessionId: "s1", userId: "u1" });
+    expect(selfCheckInToSession).toHaveBeenCalledWith({ sessionId: "s1", userId: "u1", request: expect.any(Request) });
     expect(result).toEqual({ ok: true, alreadyPresent: false });
   });
 
@@ -362,6 +362,7 @@ describe("grade_submission", () => {
       grade: "Pass",
       score: 90,
       actorId: "u1",
+      request: expect.any(Request),
     });
     expect(result.ok).toBe(true);
   });
@@ -855,6 +856,7 @@ describe("grant_ce_credit", () => {
       termId: "t1",
       reason: "CEC async check-in",
       actorId: "u1",
+      request: expect.any(Request),
     });
     expect(result.ok).toBe(true);
   });
@@ -927,6 +929,7 @@ describe("manage_education_session / set_check_in_open", () => {
       sessionId: "s1",
       open: true,
       actorId: "u1",
+      request: expect.any(Request),
     });
     expect(result).toMatchObject({ ok: true, id: "s1" });
   });
@@ -1009,6 +1012,7 @@ describe("manage_education_offering / new actions", () => {
       slot: "session-feedback",
       formId: "form1",
       actorId: "u1",
+      request: expect.any(Request),
     });
     expect(result.ok).toBe(true);
   });

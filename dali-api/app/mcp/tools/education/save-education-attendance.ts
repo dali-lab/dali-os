@@ -56,6 +56,7 @@ export async function runSaveEducationAttendance(ctx: McpCtx, args: Input) {
   }));
 
   const result = await saveAttendance({
+    request: ctx.request,
     offeringId: args.offeringId,
     sessionId: args.sessionId,
     marks,

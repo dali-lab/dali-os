@@ -5,6 +5,8 @@
 // the EducationCertificate.
 
 import { prisma } from "~/lib/db.server";
+import { withEventsTx, type EventTx } from "~/lib/events/emit.server";
+import { emitOfferingUpdated } from "./offering-events.server";
 import { getObjectBytes, getDownloadUrl } from "~/lib/s3.server";
 import { resolveFilingFolder, singletonSlot } from "~/drive/lib/drive-receivers.server";
 import { parsePlacedFields, type PlacedField } from "./certificate-fields";
@@ -227,19 +229,28 @@ export async function clearDefaultCertificateTemplate(): Promise<{ ok: true }> {
 export async function bindOfferingCertificateTemplate(args: {
   offeringId: string;
   templateId: string | null;
-}): Promise<{ ok: true } | { error: string; status: number }> {
-  if (args.templateId === null) {
-    await prisma.educationCertificateBinding.deleteMany({
-      where: { offeringId: args.offeringId },
-    });
-    return { ok: true };
-  }
-  if (!(await assertTemplate(args.templateId)))
+  actorId: string;
+  request?: Request;
+}, tx?: EventTx): Promise<{ ok: true } | { error: string; status: number }> {
+  const { templateId } = args;
+  if (templateId !== null && !(await assertTemplate(templateId)))
     return { error: "Template not found", status: 404 };
-  await prisma.educationCertificateBinding.upsert({
-    where: { offeringId: args.offeringId },
-    create: { offeringId: args.offeringId, templateId: args.templateId },
-    update: { templateId: args.templateId },
+  await withEventsTx(tx, async (db) => {
+    if (templateId === null) {
+      await db.educationCertificateBinding.deleteMany({ where: { offeringId: args.offeringId } });
+    } else {
+      await db.educationCertificateBinding.upsert({
+        where: { offeringId: args.offeringId },
+        create: { offeringId: args.offeringId, templateId },
+        update: { templateId },
+      });
+    }
+    await emitOfferingUpdated(db, {
+      offeringId: args.offeringId,
+      fields: ["certificateTemplate"],
+      actorId: args.actorId,
+      request: args.request,
+    });
   });
   return { ok: true };
 }

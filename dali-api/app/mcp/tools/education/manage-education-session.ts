@@ -123,6 +123,7 @@ export async function runManageEducationSession(ctx: McpCtx, args: Args) {
 
   if (args.action === "set_check_in_open") {
     const result = await setSessionCheckInOpen({
+      request: ctx.request,
       offeringId: args.offeringId,
       sessionId: args.sessionId!,
       open: args.open ?? false,
@@ -163,7 +164,7 @@ export async function runManageEducationSession(ctx: McpCtx, args: Args) {
   if (args.count !== undefined) fd.set("count", String(args.count));
   if (args.intervalDays !== undefined) fd.set("intervalDays", String(args.intervalDays));
 
-  const result = await runOfferingAction(fd, ctx.user.id);
+  const result = await runOfferingAction(fd, ctx.user.id, ctx.request);
 
   if ("error" in result) {
     if (result.status === 404) throw new McpNotFoundError(result.error);

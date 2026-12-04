@@ -54,26 +54,45 @@ describe("getOfferingJourney", () => {
 describe("pairJourney", () => {
   it("pairs an unpaired journey", async () => {
     db.onboardingJourney.findUnique.mockResolvedValue({ id: "j1", offering: null } as never);
-    expect(await pairJourney("off1", "j1")).toEqual({ ok: true });
+    const request = new Request("http://x");
+    expect(await pairJourney("off1", "j1", "u1", request)).toEqual({ ok: true });
     expect(db.educationOffering.update).toHaveBeenCalledWith({ where: { id: "off1" }, data: { journeyId: "j1" } });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "education.offering.updated",
+      entityId: "off1",
+      actor: { kind: "member", userId: "u1" },
+      data: { fields: ["journeyId"] },
+      request,
+    });
   });
 
   it("refuses a journey already paired with another offering", async () => {
     db.onboardingJourney.findUnique.mockResolvedValue({ id: "j1", offering: { id: "other" } } as never);
-    expect(await pairJourney("off1", "j1")).toMatchObject({ status: 409 });
+    expect(await pairJourney("off1", "j1", "u1")).toMatchObject({ status: 409 });
     expect(db.educationOffering.update).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("refuses a journey that doesn't exist", async () => {
     db.onboardingJourney.findUnique.mockResolvedValue(null);
-    expect(await pairJourney("off1", "nope")).toMatchObject({ status: 404 });
+    expect(await pairJourney("off1", "nope", "u1")).toMatchObject({ status: 404 });
   });
 });
 
 describe("unpairJourney", () => {
   it("clears the link", async () => {
-    expect(await unpairJourney("off1")).toEqual({ ok: true });
+    expect(await unpairJourney("off1", "u1")).toEqual({ ok: true });
     expect(db.educationOffering.update).toHaveBeenCalledWith({ where: { id: "off1" }, data: { journeyId: null } });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, expect.objectContaining({
+      type: "education.offering.updated",
+      data: { fields: ["journeyId"] },
+    }));
+  });
+
+  it("emits nothing when the update throws", async () => {
+    db.educationOffering.update.mockRejectedValueOnce(new Error("db"));
+    await expect(unpairJourney("off1", "u1")).rejects.toThrow("db");
+    expect(emit).not.toHaveBeenCalled();
   });
 });
 

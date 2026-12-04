@@ -27,16 +27,17 @@ import { prisma } from "~/lib/db.server";
 import { APPLICATION_TZ, zonedDateTimeLocalToUtc } from "~/lib/timezone";
 
 
-export type ManageContentContext = { formData: FormData; offeringId: string; userId: string };
+export type ManageContentContext = { formData: FormData; offeringId: string; userId: string; request?: Request };
 type ManageContentHandler = (ctx: ManageContentContext) => Promise<Response | Record<string, unknown>>;
 
 const fail = (r: { error: string; status: number }) =>
   Response.json({ error: r.error }, { status: r.status });
 
-const decideApplicationHandler: ManageContentHandler = async ({ formData, offeringId, userId }) => {
+const decideApplicationHandler: ManageContentHandler = async ({ formData, offeringId, userId, request }) => {
   // decideApplication self-scopes to offeringId, so a manager of another
   // offering can't act on this application.
   const result = await decideApplication({
+    request,
     applicationId: String(formData.get("applicationId") ?? ""),
     offeringId,
     status: String(formData.get("status")) as EduApplicationStatus,
@@ -45,16 +46,18 @@ const decideApplicationHandler: ManageContentHandler = async ({ formData, offeri
   return "error" in result ? fail(result) : { ok: true };
 };
 
-const approveAllPendingHandler: ManageContentHandler = async ({ offeringId, userId }) => {
+const approveAllPendingHandler: ManageContentHandler = async ({ offeringId, userId, request }) => {
   const result = await approveAllPending({
+    request,
     offeringId,
     actorId: userId,
   });
   return { ok: true, bulkApprove: result };
 };
 
-const moveWaitlistEntryHandler: ManageContentHandler = async ({ formData, offeringId, userId }) => {
+const moveWaitlistEntryHandler: ManageContentHandler = async ({ formData, offeringId, userId, request }) => {
   const result = await moveWaitlistEntry({
+    request,
     applicationId: String(formData.get("applicationId") ?? ""),
     offeringId,
     direction: formData.get("direction") === "up" ? "up" : "down",
@@ -121,8 +124,9 @@ const deleteFileHandler: ManageContentHandler = async ({ formData, offeringId, u
   return "error" in result ? fail(result) : { ok: true };
 };
 
-const setSessionCheckInHandler: ManageContentHandler = async ({ formData, offeringId, userId }) => {
+const setSessionCheckInHandler: ManageContentHandler = async ({ formData, offeringId, userId, request }) => {
   const result = await setSessionCheckInOpen({
+    request,
     offeringId,
     sessionId: String(formData.get("sessionId") ?? ""),
     open: formData.get("open") === "true",
@@ -182,11 +186,12 @@ const setFileSessionHandler: ManageContentHandler = async ({ formData, offeringI
   return { ok: true };
 };
 
-const createAssignmentHandler: ManageContentHandler = async ({ formData, offeringId, userId }) => {
+const createAssignmentHandler: ManageContentHandler = async ({ formData, offeringId, userId, request }) => {
   const dueAtRaw = String(formData.get("dueAt") ?? "");
   const pointsRaw = String(formData.get("points") ?? "");
   const pointsParsed = pointsRaw ? parseInt(pointsRaw, 10) : null;
   const result = await createAssignment({
+    request,
     offeringId,
     sessionId: String(formData.get("sessionId") ?? "") || null,
     title: String(formData.get("title") ?? ""),
@@ -198,11 +203,12 @@ const createAssignmentHandler: ManageContentHandler = async ({ formData, offerin
   return "error" in result ? fail(result) : { ok: true };
 };
 
-const updateAssignmentHandler: ManageContentHandler = async ({ formData, offeringId, userId }) => {
+const updateAssignmentHandler: ManageContentHandler = async ({ formData, offeringId, userId, request }) => {
   const dueAtRaw = String(formData.get("dueAt") ?? "");
   const pointsRaw = String(formData.get("points") ?? "");
   const pointsParsed = pointsRaw ? parseInt(pointsRaw, 10) : null;
   const result = await updateAssignment({
+    request,
     assignmentId: String(formData.get("assignmentId") ?? ""),
     offeringId,
     title: String(formData.get("title") ?? ""),
@@ -214,8 +220,9 @@ const updateAssignmentHandler: ManageContentHandler = async ({ formData, offerin
   return "error" in result ? fail(result) : { ok: true };
 };
 
-const deleteAssignmentHandler: ManageContentHandler = async ({ formData, offeringId, userId }) => {
+const deleteAssignmentHandler: ManageContentHandler = async ({ formData, offeringId, userId, request }) => {
   const result = await deleteAssignment({
+    request,
     assignmentId: String(formData.get("assignmentId") ?? ""),
     offeringId,
     actorId: userId,
@@ -223,8 +230,9 @@ const deleteAssignmentHandler: ManageContentHandler = async ({ formData, offerin
   return "error" in result ? fail(result) : { ok: true };
 };
 
-const postAnnouncementHandler: ManageContentHandler = async ({ formData, offeringId, userId }) => {
+const postAnnouncementHandler: ManageContentHandler = async ({ formData, offeringId, userId, request }) => {
   const result = await postAnnouncement({
+    request,
     offeringId,
     authorId: userId,
     body: String(formData.get("body") ?? ""),
@@ -234,9 +242,10 @@ const postAnnouncementHandler: ManageContentHandler = async ({ formData, offerin
   return "error" in result ? fail(result) : { ok: true };
 };
 
-const deleteAnnouncementHandler: ManageContentHandler = async ({ formData, offeringId, userId }) => {
+const deleteAnnouncementHandler: ManageContentHandler = async ({ formData, offeringId, userId, request }) => {
   // Manager-gated by the contentIntents check above, so isManager holds.
   const result = await deleteAnnouncement({
+    request,
     postId: String(formData.get("postId") ?? ""),
     offeringId,
     actorId: userId,
@@ -245,8 +254,9 @@ const deleteAnnouncementHandler: ManageContentHandler = async ({ formData, offer
   return "error" in result ? fail(result) : { ok: true };
 };
 
-const setFormBindingHandler: ManageContentHandler = async ({ formData, offeringId, userId }) => {
+const setFormBindingHandler: ManageContentHandler = async ({ formData, offeringId, userId, request }) => {
   const result = await setFormBinding({
+    request,
     offeringId,
     slot: String(formData.get("slot") ?? ""),
     formId: String(formData.get("formId") ?? "") || null,
@@ -255,11 +265,12 @@ const setFormBindingHandler: ManageContentHandler = async ({ formData, offeringI
   return "error" in result ? fail(result) : { ok: true };
 };
 
-const bindCertificateTemplateHandler: ManageContentHandler = async ({ formData, offeringId, userId }) => {
+const bindCertificateTemplateHandler: ManageContentHandler = async ({ formData, offeringId, userId, request }) => {
   // Template management is Core-only (matches who owns the library).
   if (!(await isCore(userId)))
     return Response.json({ error: "Forbidden" }, { status: 403 });
   const result = await bindOfferingCertificateTemplate({
+    request,
     offeringId,
     templateId: String(formData.get("templateId") ?? "") || null,
   });
@@ -271,8 +282,9 @@ const previewCloseOutHandler: ManageContentHandler = async ({ offeringId }) => {
   return { ok: true, closeOutPreview: preview };
 };
 
-const closeOutOfferingHandler: ManageContentHandler = async ({ formData, offeringId, userId }) => {
+const closeOutOfferingHandler: ManageContentHandler = async ({ formData, offeringId, userId, request }) => {
   const result = await closeOutOffering({
+    request,
     offeringId,
     actorId: userId,
     // The button only appears after a confirm dialog that warns when the
@@ -291,8 +303,9 @@ const closeOutOfferingHandler: ManageContentHandler = async ({ formData, offerin
   };
 };
 
-const reopenOfferingHandler: ManageContentHandler = async ({ offeringId, userId }) => {
+const reopenOfferingHandler: ManageContentHandler = async ({ offeringId, userId, request }) => {
   const result = await reopenOffering({
+    request,
     offeringId,
     actorId: userId,
   });
@@ -317,7 +330,7 @@ const saveStudentNoteHandler: ManageContentHandler = async ({ formData, offering
   return "error" in result ? fail(result) : { ok: true };
 };
 
-const saveAttendanceHandler: ManageContentHandler = async ({ formData, offeringId, userId }) => {
+const saveAttendanceHandler: ManageContentHandler = async ({ formData, offeringId, userId, request }) => {
   // One `mark-<applicationId>` field per roster row; "" clears the mark.
   const marks: { applicationId: string; status: AttendanceStatus | null }[] = [];
   for (const [key, value] of formData.entries()) {
@@ -328,6 +341,7 @@ const saveAttendanceHandler: ManageContentHandler = async ({ formData, offeringI
     });
   }
   const result = await saveAttendance({
+    request,
     offeringId,
     sessionId: String(formData.get("sessionId") ?? ""),
     marks,
@@ -336,18 +350,18 @@ const saveAttendanceHandler: ManageContentHandler = async ({ formData, offeringI
   return "error" in result ? fail(result) : { ok: true };
 };
 
-const pairJourneyHandler: ManageContentHandler = async ({ formData, offeringId }) => {
-  const result = await pairJourney(offeringId, String(formData.get("journeyId") ?? ""));
+const pairJourneyHandler: ManageContentHandler = async ({ formData, offeringId, userId, request }) => {
+  const result = await pairJourney(offeringId, String(formData.get("journeyId") ?? ""), userId, request);
   return "error" in result ? fail(result) : { ok: true };
 };
 
-const unpairJourneyHandler: ManageContentHandler = async ({ offeringId }) => {
-  const result = await unpairJourney(offeringId);
+const unpairJourneyHandler: ManageContentHandler = async ({ offeringId, userId, request }) => {
+  const result = await unpairJourney(offeringId, userId, request);
   return "error" in result ? fail(result) : { ok: true };
 };
 
-const setJourneyPublicizedHandler: ManageContentHandler = async ({ formData, offeringId }) => {
-  const result = await setJourneyPublicized(offeringId, formData.get("publicized") === "1");
+const setJourneyPublicizedHandler: ManageContentHandler = async ({ formData, offeringId, userId, request }) => {
+  const result = await setJourneyPublicized(offeringId, formData.get("publicized") === "1", userId, request);
   return "error" in result ? fail(result) : { ok: true };
 };
 
@@ -398,11 +412,11 @@ export async function runManageOfferingAction(request: Request, offeringId: stri
   if (isManageContentIntent(intent)) {
     if (!(await isOfferingManager(userId, offeringId)))
       return Response.json({ error: "Forbidden" }, { status: 403 });
-    return MANAGE_CONTENT_ACTIONS[intent]({ formData, offeringId, userId });
+    return MANAGE_CONTENT_ACTIONS[intent]({ formData, offeringId, userId, request });
   }
 
   formData.set("offeringId", offeringId);
-  const result = await runOfferingAction(formData, userId);
+  const result = await runOfferingAction(formData, userId, request);
   if ("error" in result)
     return Response.json({ error: result.error }, { status: result.status });
   if (formData.get("intent") === "delete-offering") return redirect("/education/offerings");
