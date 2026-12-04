@@ -249,7 +249,7 @@ describe("saveActivityTeams", () => {
 
   it("emits nothing when a write throws", async () => {
     prismaMock.activityTeam.findMany.mockResolvedValue([]);
-    prismaMock.activityParticipant.upsert.mockRejectedValue(new Error("db"));
+    prismaMock.activityParticipant.upsert.mockRejectedValueOnce(new Error("db"));
     await expect(saveActivityTeams("a1", [{ id: "n", name: "Red", memberIds: ["u1"] }], "u9")).rejects.toThrow("db");
     expect(emit).not.toHaveBeenCalled();
   });
@@ -526,7 +526,7 @@ describe("admin CRUD", () => {
     });
 
     it("createActivity emits nothing when the insert throws", async () => {
-      prismaMock.activity.create.mockRejectedValue(new Error("db"));
+      prismaMock.activity.create.mockRejectedValueOnce(new Error("db"));
       await expect(createActivity({ kind: "scavenger_hunt", name: "H", termId: null, startsAt: start, endsAt: end }, "ada")).rejects.toThrow("db");
       expect(emit).not.toHaveBeenCalled();
     });
@@ -549,7 +549,7 @@ describe("admin CRUD", () => {
 
     it("updateActivity emits nothing when the update throws", async () => {
       prismaMock.activity.findUnique.mockResolvedValue({ id: "a1", kind: "scavenger_hunt" });
-      prismaMock.activity.update.mockRejectedValue(new Error("db"));
+      prismaMock.activity.update.mockRejectedValueOnce(new Error("db"));
       await expect(updateActivity("a1", { name: "New" }, "ada")).rejects.toThrow("db");
       expect(emit).not.toHaveBeenCalled();
     });
@@ -586,7 +586,7 @@ describe("admin CRUD", () => {
 
     it("deleteActivity emits nothing when the delete throws", async () => {
       prismaMock.activity.findUnique.mockResolvedValue({ kind: "scavenger_hunt" });
-      prismaMock.activity.delete.mockRejectedValue(new Error("db"));
+      prismaMock.activity.delete.mockRejectedValueOnce(new Error("db"));
       await expect(deleteActivity("a1", "ada")).rejects.toThrow("db");
       expect(emit).not.toHaveBeenCalled();
     });

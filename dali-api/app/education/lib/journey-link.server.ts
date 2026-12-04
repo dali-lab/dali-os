@@ -1,4 +1,5 @@
 import { prisma } from "~/lib/db.server";
+import { emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 
 type Result = { ok: true } | { error: string; status: number };
 
@@ -76,12 +77,28 @@ export async function unpairJourney(offeringId: string): Promise<Result> {
 }
 
 /** Lists the paired journey under its domain in Journeys (or takes it back to offering-only). */
-export async function setJourneyPublicized(offeringId: string, publicized: boolean): Promise<Result> {
+export async function setJourneyPublicized(
+  offeringId: string,
+  publicized: boolean,
+  actorId: string,
+  request?: Request,
+  tx?: EventTx,
+): Promise<Result> {
   const row = await prisma.educationOffering.findUnique({ where: { id: offeringId }, select: { journeyId: true } });
   if (!row?.journeyId) return { error: "This offering has no journey.", status: 400 };
-  await prisma.onboardingJourney.update({
-    where: { id: row.journeyId },
-    data: { publicizedAt: publicized ? new Date() : null },
+  const journeyId = row.journeyId;
+  await withEventsTx(tx, async (db) => {
+    await db.onboardingJourney.update({
+      where: { id: journeyId },
+      data: { publicizedAt: publicized ? new Date() : null },
+    });
+    await emit(db, {
+      type: "journey.publicized.changed",
+      entityId: journeyId,
+      actor: memberActor(actorId),
+      data: { offeringId, publicized },
+      request,
+    });
   });
   return { ok: true };
 }

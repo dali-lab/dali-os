@@ -190,7 +190,7 @@ export const REVIEW_JOURNEY_SUBMISSION: McpTool = {
   run: async (ctx: McpCtx, raw) => {
     const args = raw as ReviewArgs;
     const viewer = await journeyViewer(ctx);
-    unwrap(await reviewSubmission(viewer, args.submissionId, { mentorChecks: args.mentorChecks ?? {}, note: args.note ?? "", decision: args.decision }));
+    unwrap(await reviewSubmission(viewer, args.submissionId, { mentorChecks: args.mentorChecks ?? {}, note: args.note ?? "", decision: args.decision }, ctx.request));
     return { ok: true, submissionId: args.submissionId, decision: args.decision };
   },
 };

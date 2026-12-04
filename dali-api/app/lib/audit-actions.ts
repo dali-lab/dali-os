@@ -303,6 +303,11 @@ export const AUDIT_ACTIONS = [
   "mentorship.pair.create",
   "mentorship.pair.update",
   "mentorship.pair.delete",
+  "journey.delete",
+  "journey.access.grant",
+  "journey.access.role",
+  "journey.access.remove",
+  "journey.lab.review",
   // Infrastructure dashboard (Fly.io + Neon admin console). Destructive and
   // provisioning actions carry their specifics in metadata (kind, resource ids,
   // before/after) — never tokens or connection secrets.

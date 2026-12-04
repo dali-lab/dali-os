@@ -1,8 +1,13 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 
 import { prisma } from "~/lib/db.server";
+import { emit } from "~/lib/events/emit.server";
 import {
   getOfferingJourney,
   listPairableJourneys,
@@ -15,6 +20,7 @@ const db = vi.mocked(prisma, true);
 
 beforeEach(() => {
   vi.clearAllMocks();
+  db.$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(db)) as never;
 });
 
 describe("getOfferingJourney", () => {
@@ -74,16 +80,34 @@ describe("unpairJourney", () => {
 describe("setJourneyPublicized", () => {
   it("stamps and clears publicizedAt on the paired journey", async () => {
     db.educationOffering.findUnique.mockResolvedValue({ journeyId: "j1" } as never);
-    expect(await setJourneyPublicized("off1", true)).toEqual({ ok: true });
+    expect(await setJourneyPublicized("off1", true, "u1")).toEqual({ ok: true });
     expect(db.onboardingJourney.update.mock.calls[0][0].data.publicizedAt).toBeInstanceOf(Date);
-    expect(await setJourneyPublicized("off1", false)).toEqual({ ok: true });
+    expect(await setJourneyPublicized("off1", false, "u1")).toEqual({ ok: true });
     expect(db.onboardingJourney.update.mock.calls[1][0].data).toEqual({ publicizedAt: null });
   });
 
   it("refuses when the offering has no journey", async () => {
     db.educationOffering.findUnique.mockResolvedValue({ journeyId: null } as never);
-    expect(await setJourneyPublicized("off1", true)).toMatchObject({ status: 400 });
+    expect(await setJourneyPublicized("off1", true, "u1")).toMatchObject({ status: 400 });
     expect(db.onboardingJourney.update).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("emits journey.publicized.changed with the offering and flag", async () => {
+    db.educationOffering.findUnique.mockResolvedValue({ journeyId: "j1" } as never);
+    const request = new Request("http://x");
+    await setJourneyPublicized("off1", true, "u1", request);
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "journey.publicized.changed", entityId: "j1", actor: { kind: "member", userId: "u1" },
+      data: { offeringId: "off1", publicized: true }, request,
+    });
+  });
+
+  it("emits nothing when the update throws", async () => {
+    db.educationOffering.findUnique.mockResolvedValue({ journeyId: "j1" } as never);
+    db.onboardingJourney.update.mockRejectedValueOnce(new Error("db"));
+    await expect(setJourneyPublicized("off1", true, "u1")).rejects.toThrow("db");
+    expect(emit).not.toHaveBeenCalled();
   });
 });
 

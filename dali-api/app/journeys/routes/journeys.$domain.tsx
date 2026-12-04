@@ -52,7 +52,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   if (!domain) throw new Response("Not found", { status: 404 });
   const form = await request.formData();
   if (form.get("intent") !== "create") return data({ error: "Unknown action." }, { status: 400 });
-  const result = await createJourney(viewer, domain.id);
+  const result = await createJourney(viewer, domain.id, request);
   if (!result.ok) return data({ error: result.error }, { status: result.status });
   throw redirect(editPath(toDomain(domain).slug, result.id));
 }

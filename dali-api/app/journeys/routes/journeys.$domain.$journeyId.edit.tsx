@@ -68,15 +68,16 @@ export async function action({ request, params }: Route.ActionArgs) {
       case "publish": {
         const draft = parseJourneyContent(body.draft);
         if (!draft) return { ok: false as const, status: 400, error: "That draft couldn't be read." };
-        const save = body.intent === "save" ? saveDraft : publishJourney;
-        return save(viewer, params.journeyId, draft, body.version);
+        return body.intent === "save"
+          ? saveDraft(viewer, params.journeyId, draft, body.version)
+          : publishJourney(viewer, params.journeyId, draft, body.version, request);
       }
       case "unpublish":
-        return unpublishJourney(viewer, params.journeyId);
+        return unpublishJourney(viewer, params.journeyId, request);
       case "discard":
-        return discardDraft(viewer, params.journeyId);
+        return discardDraft(viewer, params.journeyId, request);
       case "delete":
-        return deleteJourney(viewer, params.journeyId);
+        return deleteJourney(viewer, params.journeyId, request);
     }
   })();
   if (!result.ok) return data(result, { status: result.status });

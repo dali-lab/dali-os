@@ -151,7 +151,7 @@ describe("journey review tools", () => {
   it("passes a review through to the server", async () => {
     studioServer.reviewSubmission.mockResolvedValue({ ok: true });
     await REVIEW_JOURNEY_SUBMISSION.run(ctx, { submissionId: "sub-submitted", decision: "approved", mentorChecks: { m: true } });
-    expect(studioServer.reviewSubmission).toHaveBeenCalledWith(expect.anything(), "sub-submitted", { mentorChecks: { m: true }, note: "", decision: "approved" });
+    expect(studioServer.reviewSubmission).toHaveBeenCalledWith(expect.anything(), "sub-submitted", { mentorChecks: { m: true }, note: "", decision: "approved" }, ctx.request);
   });
 
   it("reads with mcp:read and reviews with mcp:write", () => {
