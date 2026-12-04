@@ -666,7 +666,7 @@ function DetailsReadOs({
    rendered — that write replaces the whole set, so a field left out of the
    form would be cleared rather than kept. That is also why nothing here hides
    behind a disclosure the way the read view's "Additional details" does. */
-function DetailsEditOs({
+export function DetailsEditOs({
   project,
   canEditFinance,
 }: {

@@ -126,6 +126,12 @@ export const FEATURE_FLAGS = [
       "Project pages show a band header: the emoji, title, partner and terms, roles and team on the left and the cover image on the right. Off keeps the current header. Ships off.",
   },
   {
+    key: "project-overview",
+    label: "Project overview",
+    description:
+      "The project Overview tab shows About with link chips, the current term's people, a Partner card and, for Core, the payroll chart string. Off keeps Project details as it is. Ships off.",
+  },
+  {
     key: "expenses",
     label: "Expenses",
     description:
