@@ -216,6 +216,31 @@ describe("createCertificateTemplate", () => {
     });
   });
 
+  it("files the background and creates the template in one transaction", async () => {
+    vi.mocked(resolveFilingFolder).mockResolvedValue({ folderId: "folder-1" } as never);
+    mockPrisma.projectFile.create.mockResolvedValue({ id: "file-1" });
+    mockPrisma.projectFileVersion.create.mockResolvedValue({ id: "ver-1" });
+    mockPrisma.certificateTemplate.create.mockResolvedValue({ id: "t9" });
+    await createCertificateTemplate(valid);
+    expect(mockPrisma.$transaction).toHaveBeenCalledTimes(1);
+    expect(resolveFilingFolder.mock.invocationCallOrder[0]).toBeLessThan(mockPrisma.$transaction.mock.invocationCallOrder[0]);
+  });
+
+  it("writes the Drive file through a passed transaction, not the global client", async () => {
+    vi.mocked(resolveFilingFolder).mockResolvedValue({ folderId: "folder-1" } as never);
+    const tx = {
+      projectFile: { create: vi.fn().mockResolvedValue({ id: "file-1" }), update: vi.fn() },
+      projectFileVersion: { create: vi.fn().mockResolvedValue({ id: "ver-1" }) },
+      certificateTemplate: { create: vi.fn().mockResolvedValue({ id: "t9" }) },
+    };
+    expect(await createCertificateTemplate(valid, tx as never)).toEqual({ id: "t9" });
+    expect(tx.projectFile.create).toHaveBeenCalledOnce();
+    expect(tx.certificateTemplate.create).toHaveBeenCalledOnce();
+    expect(mockPrisma.projectFile.create).not.toHaveBeenCalled();
+    expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+    expect(emit).toHaveBeenCalledWith(tx, expect.objectContaining({ type: "file.uploaded" }));
+  });
+
   it("titles the Drive file with the template name when there is no file name", async () => {
     vi.mocked(resolveFilingFolder).mockResolvedValue({ folderId: "folder-1" } as never);
     mockPrisma.projectFile.create.mockResolvedValue({ id: "file-1" });

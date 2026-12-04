@@ -103,18 +103,20 @@ export async function createCertificateTemplate(args: {
     args.actorId,
   );
 
-  const { id: fileId } = await createFileWithVersion({
-    actorId: args.actorId,
-    file: { workspaceType: "Lab", workspaceId: null, folderPageId, title: args.fileName || name },
-    version: {
-      s3Key: args.s3Key,
-      fileName: args.fileName,
-      contentType: args.contentType,
-      sizeBytes: args.sizeBytes,
-    },
-  });
-
   return withEventsTx(tx, async (db) => {
+    const { id: fileId } = await createFileWithVersion(
+      {
+        actorId: args.actorId,
+        file: { workspaceType: "Lab", workspaceId: null, folderPageId, title: args.fileName || name },
+        version: {
+          s3Key: args.s3Key,
+          fileName: args.fileName,
+          contentType: args.contentType,
+          sizeBytes: args.sizeBytes,
+        },
+      },
+      db,
+    );
     const created = await db.certificateTemplate.create({
       data: {
         name,
