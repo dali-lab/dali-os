@@ -4,6 +4,8 @@ import { act, createElement } from "react";
 import { InfraPage } from "../InfraPage";
 import { branch, endpoint, fleet, neonProject } from "~/lib/infra/__tests__/fleet-fixture";
 import { NOW, button, click, mountInRouter, pageData, text, trailsFleet, unmount } from "./page-fixture";
+import { makeRun } from "../setup/__tests__/helpers";
+import type { PageSetup } from "~/lib/infra/setup/page.server";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -20,8 +22,31 @@ afterEach(() => {
   fetchMock.mockReset();
 });
 
-const mount = (data: ReturnType<typeof pageData>) =>
-  mountInRouter(createElement(InfraPage, { data, now: NOW, today: "2026-12-02" }), [{ path: "/api/infra/fly-org" }]);
+const mount = (data: ReturnType<typeof pageData>, setup: PageSetup | null = null) =>
+  mountInRouter(createElement(InfraPage, { data, setup, now: NOW, today: "2026-12-02" }), [
+    { path: "/api/infra/fly-org" },
+    {
+      path: "/api/infra/setup",
+      loader: ({ request }) => {
+        const view = new URL(request.url).searchParams.get("view");
+        if (view === "options") {
+          return {
+            options: {
+              neonOrgs: ["org-1"],
+              flyOrgs: ["trails"],
+              existing: { database: true, app: false, repo: false },
+              suggestedName: "trail-conditions-map",
+              rosterCount: 6,
+              githubTeamSlug: null,
+              githubOrg: "dali-lab",
+            },
+          };
+        }
+        if (view === "templates") return { templates: [] };
+        return { run: null };
+      },
+    },
+  ]);
 
 describe("InfraPage for Core", () => {
   it("shows the status, team access, the inventory by environment and usage", async () => {
@@ -174,7 +199,7 @@ describe("InfraPage states", () => {
     expect(button("Paste a new token")).toBeUndefined();
   });
 
-  it("shows a database-only project with a disabled Set up a Fly app", async () => {
+  it("shows a database-only project, with Set up a Fly app only when setup is on", async () => {
     const f = fleet({
       neonOrgId: "org-1",
       neonProjectIds: ["np-1"],
@@ -183,12 +208,54 @@ describe("InfraPage states", () => {
       neonCost: { plan: "launch", thisMonth: 3.08, lastMonth: 90.57, byProject: {} },
     });
     await mount(pageData(f, { core: true }));
-    const setup = button("Set up a Fly app") as HTMLButtonElement;
-    expect(setup.disabled).toBe(true);
+    expect(button("Set up a Fly app")).toBeUndefined();
     expect(text()).toContain("1 database, 2 branches · checked 12 min ago");
     expect(text()).toContain("no Fly app yet");
     expect(button(/Open in Fly/)).toBeUndefined();
     expect(button(/Fly billing/)).toBeUndefined();
+  });
+
+  it("opens the Fly-only setup dialog from Set up a Fly app", async () => {
+    const f = fleet({
+      neonOrgId: "org-1",
+      neonProjectIds: ["np-1"],
+      neonFetchedAt: "2026-12-02T11:48:00Z",
+      neon: { orgId: "org-1", projects: [neonProject({ branches: [branch("b1", "production", { default: true })], endpoints: [endpoint("b1", "active")] })] },
+    });
+    await mount(pageData(f, { core: true }), { run: null });
+    await click(button("Set up a Fly app"));
+    expect(text()).toContain("App on Fly");
+    expect(text()).not.toContain("Database on Neon");
+  });
+
+  it("shows the setup empty state to Core when nothing is linked and setup is on", async () => {
+    const data = {
+      ...pageData(trailsFleet(), { core: true }),
+      view: null,
+      configured: false,
+      config: { flyOrgSlug: null, flyAppNames: [], flyWholeOrg: false, neonOrgId: null, neonProjectIds: [], vaultwardenGroupId: null, infraEnabled: true, hasFlyReadToken: false, hasFlyWriteToken: false, hasFlyOrgToken: false },
+      knownOrgs: { fly: [], neon: [], vaultGroups: null, vaultCollections: [] },
+    };
+    await mount(data, { run: null });
+    expect(text()).toContain("Nothing is set up for this project yet");
+    expect(button("Set up infrastructure")).toBeTruthy();
+    expect(text()).not.toContain("No cloud infrastructure is linked to this project yet.");
+    await click(button("Link existing"));
+    expect(text()).toContain("Infrastructure settings");
+  });
+
+  it("shows a run that isn't finished in place of the empty state", async () => {
+    const data = { ...pageData(trailsFleet(), { core: true }), view: null, configured: false };
+    await mount(data, { run: makeRun({ status: "failed", steps: { team: { status: "failed", error: "The GitHub team couldn't be made." } } }) });
+    expect(text()).toContain("The GitHub team couldn't be made.");
+    expect(button("Retry")).toBeTruthy();
+    expect(text()).not.toContain("Nothing is set up for this project yet");
+  });
+
+  it("hides a finished run from an earlier visit", async () => {
+    await mount(pageData(trailsFleet(), { core: true }), { run: makeRun({ status: "finished" }) });
+    expect(button("View infrastructure")).toBeUndefined();
+    expect(text()).toContain("Everything is running");
   });
 
   it("hides Set up a Fly app from members and from projects that have Fly", async () => {

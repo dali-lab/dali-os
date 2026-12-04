@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { ExternalLink, Settings } from "lucide-react";
-import { useFetcher } from "react-router";
+import { useFetcher, useRevalidator } from "react-router";
 import { Modal, ModalFooter, ModalHeader } from "~/components/Modal";
 import { useOsChrome } from "~/components/os-chrome";
 import { Button, buttonClasses } from "~/components/ui/Button";
-import { Tooltip } from "~/components/ui/floating";
 import { useToast } from "~/components/ui/toast";
 import type { InfraPageData } from "~/lib/infra/infra-page-types";
+import type { PageSetup } from "~/lib/infra/setup/page.server";
+import type { SetupRunView } from "~/lib/infra/setup/types";
 import { InfraConfigFields, withOwnOrg } from "./InfraConfigFields";
 import { InfraInventory } from "./InfraInventory";
 import { InfraStatusBanners } from "./InfraStatusBanner";
@@ -15,6 +16,9 @@ import { LinkFlyOrgDialog } from "./LinkFlyOrgDialog";
 import { RaiseLimitDialog } from "./RaiseLimitDialog";
 import { TeamAccessStrip } from "./TeamAccessStrip";
 import { VaultManageDialog } from "./VaultManageDialog";
+import { SetupDialog } from "./setup/SetupDialog";
+import { SetupEmptyState } from "./setup/SetupEmptyState";
+import { SetupProgress } from "./setup/SetupProgress";
 
 const CONFIG_TITLE = "infra-config-title";
 
@@ -71,9 +75,32 @@ function ConfigDialog({ data, open, onClose }: { data: InfraPageData; open: bool
   );
 }
 
-export function InfraPage({ data, now = new Date(), today }: { data: InfraPageData; now?: Date; today?: string }) {
+export function InfraPage({
+  data,
+  setup = null,
+  now = new Date(),
+  today,
+}: {
+  data: InfraPageData;
+  setup?: PageSetup | null;
+  now?: Date;
+  today?: string;
+}) {
   const chrome = useOsChrome();
-  const [dialog, setDialog] = useState<"config" | "manage" | "raise" | "token" | null>(null);
+  const [dialog, setDialog] = useState<"config" | "manage" | "raise" | "token" | "setup-app" | null>(null);
+  const revalidator = useRevalidator();
+  const [run, setRun] = useState<SetupRunView | null>(setup?.run ?? null);
+  const [startedHere, setStartedHere] = useState(false);
+  const showProgress = !!setup && !!run && (run.status !== "finished" || startedHere);
+  const started = (next: SetupRunView) => {
+    setRun(next);
+    setStartedHere(true);
+    setDialog(null);
+  };
+  const changed = (next: SetupRunView | null) => {
+    if (next?.status === "finished" && run?.status !== "finished") revalidator.revalidate();
+    setRun(next);
+  };
   const close = () => setDialog(null);
   const { view, core } = data;
   const flyUrl = data.flyOrgSlug ? `https://fly.io/dashboard/${encodeURIComponent(data.flyOrgSlug)}` : null;
@@ -91,12 +118,8 @@ export function InfraPage({ data, now = new Date(), today }: { data: InfraPageDa
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h1 className={chrome.pageTitle}>Infrastructure</h1>
         <div className="flex flex-wrap items-center gap-2">
-          {core && view && !view.hasFly && view.hasNeon && (
-            <Tooltip content="Coming with setup">
-              <span>
-                <Button disabled>Set up a Fly app</Button>
-              </span>
-            </Tooltip>
+          {setup && view && !view.hasFly && view.hasNeon && !showProgress && (
+            <Button onClick={() => setDialog("setup-app")}>Set up a Fly app</Button>
           )}
           {flyUrl && ext(flyUrl, "Open in Fly")}
           {neonUrl && ext(neonUrl, "Open in Neon")}
@@ -108,7 +131,28 @@ export function InfraPage({ data, now = new Date(), today }: { data: InfraPageDa
         </div>
       </header>
 
-      {!view ? (
+      {showProgress && run && (
+        <SetupProgress
+          projectId={data.project.id}
+          initialRun={run}
+          canManage={core}
+          onChange={changed}
+          onViewInfrastructure={() => {
+            setStartedHere(false);
+            revalidator.revalidate();
+          }}
+        />
+      )}
+
+      {!view && showProgress ? null : !view && setup ? (
+        <SetupEmptyState
+          projectId={data.project.id}
+          projectName={data.project.name}
+          canSetUp
+          onLinkExisting={() => setDialog("config")}
+          onStarted={started}
+        />
+      ) : !view ? (
         <div className="rounded-os-card bg-os-card p-6 text-sm text-os-grey">
           <p>No cloud infrastructure is linked to this project yet.</p>
           {core && <p className="mt-1">Use the gear to link a Fly org or a Neon database.</p>}
@@ -150,6 +194,16 @@ export function InfraPage({ data, now = new Date(), today }: { data: InfraPageDa
       )}
 
       {core && <ConfigDialog data={data} open={dialog === "config"} onClose={close} />}
+      {setup && (
+        <SetupDialog
+          open={dialog === "setup-app"}
+          onClose={close}
+          projectId={data.project.id}
+          projectName={data.project.name}
+          only="app"
+          onStarted={started}
+        />
+      )}
       {core && data.vaultManage && (
         <VaultManageDialog open={dialog === "manage"} onClose={close} projectId={data.project.id} projectName={data.project.name} data={data.vaultManage} />
       )}
