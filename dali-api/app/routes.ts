@@ -330,6 +330,9 @@ export default [
     route("help/mcp", "routes/help.mcp.tsx"),
     route("help/articles", "routes/help.articles._index.tsx"),
     route("help/articles/:slug", "routes/help.articles.$slug.tsx"),
+
+    route("docs", "routes/docs-index.ts"),
+    route("docs/*", "routes/docs.$.tsx"),
   ]),
 
   // Applicant portal (lightweight layout). /portal is the non-member home

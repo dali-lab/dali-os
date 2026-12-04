@@ -66,7 +66,7 @@ describe("ApiKeysSection", () => {
     await mount(keysSection([]));
     expect(container.textContent).toContain("No API keys");
     expect(buttonByText("Create key")).toBeTruthy();
-    expect(container.querySelector('a[href="/help/articles/api-keys-and-webhooks"]')?.textContent).toBe("Developer docs");
+    expect(container.querySelector('a[href="/docs/building/api-keys"]')?.textContent).toBe("Developer docs");
   });
 
   it("lists keys with access, use and expiry, and offers Revoke only while active", async () => {
@@ -127,6 +127,7 @@ describe("ApiKeysSection", () => {
     expect(dialog.textContent).toContain("Copy your key");
     expect(dialog.textContent).toContain("dali_pat_SECRETVALUE");
     expect(dialog.querySelector("pre")?.textContent).not.toContain("SECRETVALUE");
+    expect(dialog.querySelector('a[href="/docs/building/api-keys"]')).toBeTruthy();
     await click(buttonByText("Done"));
     expect(document.body.textContent).not.toContain("dali_pat_SECRETVALUE");
   });
@@ -171,6 +172,7 @@ describe("WebhooksSection", () => {
     await mount(hooksSection([]));
     expect(container.textContent).toContain("No webhooks");
     expect(buttonByText("Add webhook")).toBeTruthy();
+    expect(container.querySelector('a[href="/docs/building/webhooks"]')?.textContent).toBe("Developer docs");
   });
 
   it("links each webhook to its page and says when one is turned off", async () => {

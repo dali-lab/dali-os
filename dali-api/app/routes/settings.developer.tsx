@@ -2,20 +2,19 @@ import { useLoaderData } from "react-router";
 import { DeveloperPanels } from "~/components/developer/DeveloperPanels";
 import { runDeveloperIntent, errorResponse } from "~/lib/developer-intents.server";
 import { loadDeveloperPanel } from "~/lib/developer-panel.server";
+import { DEVELOPER_ACCESS } from "~/lib/developer-access";
 import { requireLabViewer } from "~/lib/lab-viewer.server";
 import type { Route } from "./+types/settings.developer";
 
 export const meta: Route.MetaFunction = () => [{ title: "API keys & webhooks · Settings · DALI OS" }];
 
-const allowDevelopers = { allow: (roles: { isLabMemberOrAlum: boolean }) => roles.isLabMemberOrAlum } as const;
-
 export async function loader({ request }: Route.LoaderArgs) {
-  const { userId } = await requireLabViewer(request, allowDevelopers);
+  const { userId } = await requireLabViewer(request, DEVELOPER_ACCESS);
   return { panel: await loadDeveloperPanel({ kind: "user", userId }, userId) };
 }
 
 export async function action({ request }: Route.ActionArgs) {
-  const { userId } = await requireLabViewer(request, allowDevelopers);
+  const { userId } = await requireLabViewer(request, DEVELOPER_ACCESS);
   try {
     return await runDeveloperIntent({
       form: await request.formData(),

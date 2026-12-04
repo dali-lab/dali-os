@@ -28,4 +28,8 @@ export function curlExample(origin: string): string {
   ].join("\n");
 }
 
-export const DEVELOPER_DOCS_PATH = "/help/articles/api-keys-and-webhooks";
+export const DEVELOPER_DOCS = {
+  overview: "/docs/building/overview",
+  apiKeys: "/docs/building/api-keys",
+  webhooks: "/docs/building/webhooks",
+} as const;
