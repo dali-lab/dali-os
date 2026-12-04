@@ -47,8 +47,17 @@ describe("postJson", () => {
     const lookup = createVettedLookup(async () => [{ address: "127.0.0.1", family: 4 }]);
     const out = await postJson({ url: `https://rebind.example.com:${(server.address() as AddressInfo).port}/hook`, ...args, lookup });
     expect(out.status).toBeNull();
-    expect(out.error).toMatch(/private/);
+    expect(out.error).toBe("That address isn't reachable from the internet.");
     expect(hits).toBe(0);
+  });
+
+  it("reports an unresolvable host with the same message as a blocked one", async () => {
+    delete process.env.WEBHOOKS_ALLOW_LOCAL;
+    const lookup = createVettedLookup(async () => {
+      throw Object.assign(new Error("getaddrinfo ENOTFOUND nope.example.com"), { code: "ENOTFOUND" });
+    });
+    const out = await postJson({ url: "https://nope.example.com/hook", ...args, lookup });
+    expect(out.error).toBe("That address isn't reachable from the internet.");
   });
 
   it("refuses a private IP literal and an http URL when local hooks are off", async () => {
