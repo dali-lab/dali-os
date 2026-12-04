@@ -5,13 +5,20 @@ vi.mock("~/lib/db.server", () => ({
     releaseNote: {
       findMany: vi.fn(),
       updateMany: vi.fn(),
+      updateManyAndReturn: vi.fn(),
       update: vi.fn(),
+      create: vi.fn(),
       count: vi.fn(),
       groupBy: vi.fn(),
     },
     outboundMessage: { findMany: vi.fn() },
     user: { update: vi.fn() },
+    $transaction: vi.fn(),
   },
+}));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("~/lib/layout-cache.server", () => ({ invalidateLayoutCache: vi.fn() }));
 vi.mock("~/lib/auth", () => ({}));
@@ -19,7 +26,6 @@ vi.mock("~/lib/login-next", () => ({}));
 vi.mock("~/lib/roles", () => ({}));
 vi.mock("~/lib/feature-flags.server", () => ({}));
 vi.mock("~/lib/s3.server", () => ({ copyObject: vi.fn() }));
-vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
 vi.mock("~/lib/outbound.server", () => ({
   enqueueOutbound: vi.fn(async () => ({ id: "ob1", deduped: false })),
   drainNow: vi.fn(),
@@ -33,6 +39,7 @@ vi.mock("~/lib/groups.server", () => ({
 }));
 
 import { prisma } from "~/lib/db.server";
+import { emit } from "~/lib/events/emit.server";
 import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
 import { notify } from "~/lib/notify.server";
 import { copyObject } from "~/lib/s3.server";
@@ -42,6 +49,9 @@ import {
   RECAP_WEEKS_PAGE_SIZE,
   RELEASE_NOTES_PAGE_SIZE,
   audienceWhere,
+  createReleaseNoteDraft,
+  dismissReleaseNotes,
+  updateReleaseNote,
   listReleaseNotesForCore,
   loadRecapWeeksPage,
   loadReleaseNotesPage,
@@ -80,6 +90,10 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.stubEnv("RELEASE_NOTES_SLACK_CHANNEL_ID", "C999");
   p.releaseNote.updateMany.mockResolvedValue({ count: 1 });
+  p.$transaction.mockImplementation(async (fn: (tx: unknown) => unknown) => fn(p));
+  p.releaseNote.updateManyAndReturn.mockImplementation(async ({ where }: { where: { id: { in: string[] } } }) =>
+    where.id.in.map((id) => ({ id, highlight: false, allMembers: true })),
+  );
 });
 
 describe("publishReleaseNotes slack delivery", () => {
@@ -174,7 +188,7 @@ describe("publishReleaseNotes video copy", () => {
       data: { videoKey: "release-notes/published/n1.mp4" },
     });
     expect(vi.mocked(copyObject).mock.invocationCallOrder[0]).toBeLessThan(
-      p.releaseNote.updateMany.mock.invocationCallOrder[0],
+      p.releaseNote.updateManyAndReturn.mock.invocationCallOrder[0],
     );
   });
 
@@ -194,8 +208,92 @@ describe("publishReleaseNotes video copy", () => {
       published: 0,
       skipped: 1,
     });
-    expect(p.releaseNote.updateMany).not.toHaveBeenCalled();
+    expect(p.releaseNote.updateManyAndReturn).not.toHaveBeenCalled();
     expect(enqueueOutbound).not.toHaveBeenCalled();
+  });
+});
+
+describe("release note events", () => {
+  it("emits a published event per note with its audience, and posts to Slack after the commit", async () => {
+    p.releaseNote.updateManyAndReturn.mockResolvedValue([
+      { id: "n1", highlight: true, allMembers: true },
+      { id: "n2", highlight: false, allMembers: false },
+    ]);
+    await publish([note({}), note({ id: "n2" })]);
+    expect(emit).toHaveBeenCalledTimes(2);
+    expect(emit).toHaveBeenNthCalledWith(1, p, {
+      type: "release_note.published",
+      entityId: "n1",
+      actor: { kind: "member", userId: "admin" },
+      data: { highlight: true, allMembers: true },
+      request,
+    });
+    expect(emit).toHaveBeenNthCalledWith(2, p, expect.objectContaining({ entityId: "n2", data: { highlight: false, allMembers: false } }));
+    expect(vi.mocked(emit).mock.invocationCallOrder[1]).toBeLessThan(vi.mocked(enqueueOutbound).mock.invocationCallOrder[0]);
+  });
+
+  it("emits nothing when no draft was ready", async () => {
+    p.releaseNote.findMany.mockResolvedValueOnce([]);
+    await publishReleaseNotes(["n1"], "admin", request);
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("emits nothing and posts nothing when the publish write throws", async () => {
+    p.releaseNote.updateManyAndReturn.mockRejectedValue(new Error("db down"));
+    await expect(publish([note({})])).rejects.toThrow("db down");
+    expect(emit).not.toHaveBeenCalled();
+    expect(enqueueOutbound).not.toHaveBeenCalled();
+  });
+
+  it("emits created for a manual draft", async () => {
+    p.releaseNote.create.mockResolvedValue({ id: "n9" });
+    await createReleaseNoteDraft("admin", request);
+    expect(p.releaseNote.create).toHaveBeenCalledWith({ data: { title: "Untitled", summary: "" } });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(p, {
+      type: "release_note.created",
+      entityId: "n9",
+      actor: { kind: "member", userId: "admin" },
+      data: { source: "manual" },
+      request,
+    });
+  });
+
+  it("emits updated with the note's status", async () => {
+    p.releaseNote.findMany.mockResolvedValue([]);
+    (p.releaseNote as unknown as Record<string, ReturnType<typeof vi.fn>>).findUnique = vi.fn().mockResolvedValue({ videoKey: null });
+    p.releaseNote.update.mockResolvedValue({ id: "n1", status: "Draft" });
+    await updateReleaseNote(
+      "n1",
+      { title: "t", summary: "s", area: null, prNumbers: [], highlight: false, allMembers: true, groupIds: [], videoKey: null },
+      "admin",
+      request,
+    );
+    expect(emit).toHaveBeenCalledExactlyOnceWith(p, {
+      type: "release_note.updated",
+      entityId: "n1",
+      actor: { kind: "member", userId: "admin" },
+      data: { status: "Draft" },
+      request,
+    });
+  });
+
+  it("emits dismissed for each draft that was dismissed, with the given actor", async () => {
+    p.releaseNote.findMany.mockResolvedValue([{ id: "n1" }, { id: "n2" }]);
+    p.releaseNote.updateManyAndReturn.mockResolvedValue([{ id: "n1" }]);
+    await expect(dismissReleaseNotes(["n1", "n2"], { kind: "system" })).resolves.toBe(1);
+    expect(emit).toHaveBeenCalledExactlyOnceWith(p, {
+      type: "release_note.dismissed",
+      entityId: "n1",
+      actor: { kind: "system" },
+      data: {},
+      request: undefined,
+    });
+  });
+
+  it("dismisses and emits nothing when there are no drafts", async () => {
+    p.releaseNote.findMany.mockResolvedValue([]);
+    await expect(dismissReleaseNotes(["n1"], { kind: "system" })).resolves.toBe(0);
+    expect(emit).not.toHaveBeenCalled();
   });
 });
 

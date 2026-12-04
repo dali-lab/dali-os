@@ -4,7 +4,7 @@ import { prisma } from "~/lib/db.server";
 import { requireLabViewer, labMemberOrCore } from "~/lib/lab-viewer.server";
 import { listVisibleGroupIdsForUser } from "~/lib/groups.server";
 import { copyObject, getDownloadUrl, isS3Configured } from "~/lib/s3.server";
-import { logAuditEvent } from "~/lib/audit";
+import { emit, memberActor, withEvents, type ActorInput } from "~/lib/events/emit.server";
 import { invalidateLayoutCache } from "~/lib/layout-cache.server";
 import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
 import { notify } from "~/lib/notify.server";
@@ -194,10 +194,22 @@ export async function listReleaseNotesForCore(page = 1) {
   return { drafts, published, hasNext, publishedTotal };
 }
 
-export async function createReleaseNoteDraft() {
-  return prisma.releaseNote.create({
-    data: { title: "Untitled", summary: "" },
+export async function createReleaseNote(data: Prisma.ReleaseNoteCreateInput, actor: ActorInput, request?: Request) {
+  return withEvents(async (tx) => {
+    const created = await tx.releaseNote.create({ data });
+    await emit(tx, {
+      type: "release_note.created",
+      entityId: created.id,
+      actor,
+      data: { source: "kind" in actor && actor.kind === "system" ? "system" : "manual" },
+      request,
+    });
+    return created;
   });
+}
+
+export async function createReleaseNoteDraft(userId: string, request?: Request) {
+  return createReleaseNote({ title: "Untitled", summary: "" }, memberActor(userId), request);
 }
 
 export type ReleaseNoteEdit = {
@@ -212,7 +224,7 @@ export type ReleaseNoteEdit = {
   videoKey: string | null;
 };
 
-export async function updateReleaseNote(id: string, edit: ReleaseNoteEdit) {
+export async function updateReleaseNote(id: string, edit: ReleaseNoteEdit, userId: string, request?: Request) {
   const { contentJson, videoKey, ...rest } = edit;
   if (videoKey && !isReleaseNoteVideoKey(videoKey)) {
     throw new Error("Unexpected video location");
@@ -222,15 +234,25 @@ export async function updateReleaseNote(id: string, edit: ReleaseNoteEdit) {
     select: { videoKey: true },
   });
   const videoChanged = existing?.videoKey !== videoKey;
-  return prisma.releaseNote.update({
-    where: { id },
-    data: {
-      ...rest,
-      ...(contentJson !== undefined ? { contentJson } : {}),
-      ...(videoChanged
-        ? { videoKey, videoSource: videoKey ? "upload" : null, posterKey: null }
-        : {}),
-    },
+  return withEvents(async (tx) => {
+    const updated = await tx.releaseNote.update({
+      where: { id },
+      data: {
+        ...rest,
+        ...(contentJson !== undefined ? { contentJson } : {}),
+        ...(videoChanged
+          ? { videoKey, videoSource: videoKey ? "upload" : null, posterKey: null }
+          : {}),
+      },
+    });
+    await emit(tx, {
+      type: "release_note.updated",
+      entityId: id,
+      actor: memberActor(userId),
+      data: { status: updated.status },
+      request,
+    });
+    return updated;
   });
 }
 
@@ -307,15 +329,26 @@ export async function publishReleaseNotes(
   }
   if (ready.length > 0) {
     const publishedAt = new Date();
-    await prisma.releaseNote.updateMany({
-      where: { id: { in: ready }, status: "Draft" },
-      data: { status: "Published", publishedAt, publishedById: userId },
+    await withEvents(async (tx) => {
+      const published = await tx.releaseNote.updateManyAndReturn({
+        where: { id: { in: ready }, status: "Draft" },
+        data: { status: "Published", publishedAt, publishedById: userId },
+        select: { id: true, highlight: true, allMembers: true },
+      });
+      for (const note of published) {
+        await emit(tx, {
+          type: "release_note.published",
+          entityId: note.id,
+          actor: memberActor(userId),
+          data: { highlight: note.highlight, allMembers: note.allMembers },
+          request,
+        });
+      }
     });
     const notes = await prisma.releaseNote.findMany({
       where: { id: { in: ready }, status: "Published", publishedById: userId, publishedAt },
     });
     for (const note of notes) {
-      await logAuditEvent({ action: "release_note.publish", userId, targetId: note.id, request });
       await postReleaseNoteToSlack(note, userId).catch((err) =>
         console.error("[release-notes] slack enqueue failed:", err),
       );
@@ -344,8 +377,8 @@ export async function releaseNoteSlackStatuses(
 
 export async function dismissReleaseNotes(
   ids: string[],
-  userId: string,
-  request: Request,
+  actor: ActorInput,
+  request?: Request,
 ): Promise<number> {
   const drafts = await prisma.releaseNote.findMany({
     where: { id: { in: ids }, status: "Draft" },
@@ -353,12 +386,15 @@ export async function dismissReleaseNotes(
   });
   const draftIds = drafts.map((d) => d.id);
   if (draftIds.length === 0) return 0;
-  await prisma.releaseNote.updateMany({
-    where: { id: { in: draftIds }, status: "Draft" },
-    data: { status: "Dismissed" },
+  return withEvents(async (tx) => {
+    const dismissed = await tx.releaseNote.updateManyAndReturn({
+      where: { id: { in: draftIds }, status: "Draft" },
+      data: { status: "Dismissed" },
+      select: { id: true },
+    });
+    for (const note of dismissed) {
+      await emit(tx, { type: "release_note.dismissed", entityId: note.id, actor, data: {}, request });
+    }
+    return dismissed.length;
   });
-  for (const id of draftIds) {
-    await logAuditEvent({ action: "release_note.dismiss", userId, targetId: id, request });
-  }
-  return draftIds.length;
 }
