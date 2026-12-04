@@ -1,9 +1,11 @@
 import { Children, isValidElement, type ReactNode } from "react";
+import { ExternalLink } from "lucide-react";
 import { Link } from "react-router";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { headingId, plainHeadingText, rewriteDocLink } from "~/docs/model";
 import { CodeBlock } from "./CodeBlock";
+import { buttonClasses } from "~/components/ui/Button";
 import { remarkDocsCallout } from "./callout";
 
 function textOf(node: ReactNode): string {
@@ -37,11 +39,15 @@ export function DocsArticle({
   description,
   body,
   slugs,
+  numberedSteps = false,
+  action,
 }: {
   title: string;
   description: string;
   body: string;
   slugs: ReadonlySet<string>;
+  numberedSteps?: boolean;
+  action?: { label: string; to: string } | null;
 }) {
   return (
     <article className="min-w-0 max-w-[760px] flex-1">
@@ -81,7 +87,28 @@ export function DocsArticle({
               );
             },
             ul: (props) => <ul className="my-3 flex list-disc flex-col gap-1.5 pl-5" {...props} />,
-            ol: (props) => <ol className="my-3 flex list-decimal flex-col gap-1.5 pl-5" {...props} />,
+            ol: ({ children, node: _node, ...props }) =>
+              numberedSteps ? (
+                <ol className="my-3 flex flex-col gap-2.5">
+                  {Children.toArray(children)
+                    .filter(isValidElement)
+                    .map((li, i) => (
+                      <li key={i} className="flex gap-3">
+                        <span
+                          aria-hidden
+                          className="mt-0.5 flex size-[22px] shrink-0 items-center justify-center rounded-full bg-os-well text-xs font-bold text-os-grey"
+                        >
+                          {i + 1}
+                        </span>
+                        <div className="min-w-0 [&>p]:my-0">{(li as { props: { children?: ReactNode } }).props.children}</div>
+                      </li>
+                    ))}
+                </ol>
+              ) : (
+                <ol className="my-3 flex list-decimal flex-col gap-1.5 pl-5" {...props}>
+                  {children}
+                </ol>
+              ),
             li: (props) => <li className="marker:text-os-muted" {...props} />,
             strong: (props) => <strong className="font-bold" {...props} />,
             hr: (props) => <hr className="my-6 border-os-container" {...props} />,
@@ -120,6 +147,14 @@ export function DocsArticle({
           {body}
         </ReactMarkdown>
       </div>
+      {action ? (
+        <div className="mt-8 border-t border-os-container pt-[18px]">
+          <Link to={action.to} className={buttonClasses("secondary", "sm")}>
+            <ExternalLink size={14} aria-hidden />
+            {action.label}
+          </Link>
+        </div>
+      ) : null}
     </article>
   );
 }

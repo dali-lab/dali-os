@@ -10,6 +10,9 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { requireAuth, isNonMember } from "~/lib/auth";
+import { getUserRoles } from "~/lib/roles";
+import { loadHelpPage } from "~/help/nav.server";
+import { HelpLayout } from "~/components/help/HelpLayout";
 import { redirectToLogin } from "~/lib/login-next";
 import { HELP_ARTICLES } from "~/lib/help-articles";
 import type { Route } from "./+types/help._index";
@@ -20,7 +23,9 @@ export async function loader({ request }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
   if (await isNonMember(auth, request)) return redirect("/portal");
-  return null;
+  const roles = await getUserRoles(auth.user.sub, request);
+  const { nav } = await loadHelpPage({ userId: auth.user.sub, roles, request }, null);
+  return { nav };
 }
 
 const ICONS: Record<string, LucideIcon> = {
@@ -39,9 +44,10 @@ const CARDS = HELP_ARTICLES.map((a) => ({
   icon: ICONS[a.slug] ?? BookOpen,
 }));
 
-export default function HelpIndex() {
+export default function HelpIndex({ loaderData }: Route.ComponentProps) {
   return (
-    <main className="max-w-3xl">
+    <HelpLayout nav={loaderData.nav}>
+    <main className="min-w-0 max-w-[760px] flex-1">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold">Help</h1>
@@ -80,5 +86,6 @@ export default function HelpIndex() {
         All guides
       </Link>
     </main>
+    </HelpLayout>
   );
 }
