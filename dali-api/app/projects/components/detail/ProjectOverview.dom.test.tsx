@@ -2,8 +2,8 @@
 import { describe, it, expect, vi } from "vitest";
 import { RouterProvider, createMemoryRouter } from "react-router";
 
-vi.mock("~/projects/components/ProjectInfraSection", () => ({
-  ProjectInfraSection: () => <div data-testid="infra" />,
+vi.mock("~/components/infra/InfraSummaryCard", () => ({
+  InfraSummaryCard: () => <div data-testid="infra" />,
 }));
 vi.mock("~/projects/components/ChartStringPanel", () => ({
   ChartStringPanel: () => <div data-testid="chart-panel" />,
@@ -58,7 +58,7 @@ const base = {
   currentTerm: { id: "t27w", code: "27W", sortKey: 5 },
   chartStrings: [],
   allTermOptions: [],
-  infra: { config: null, view: null, knownOrgs: [], setupErrors: [] },
+  infra: { card: null, setupErrors: [] },
   overview: { partnerCheckInAt: null, renewalDecisionDueAt: null },
 };
 
