@@ -2202,19 +2202,15 @@ function TimeZoneField({
   const options =
     defaultValue && !zones.includes(defaultValue) ? [defaultValue, ...zones] : zones;
   return (
-    <select
+    <Select
       name={name}
       defaultValue={defaultValue}
-      aria-label="Time zone"
-      className="w-full"
-    >
-      <option value="">Not set</option>
-      {options.map((z) => (
-        <option key={z} value={z}>
-          {z.replace(/_/g, " ")}
-        </option>
-      ))}
-    </select>
+      ariaLabel="Time zone"
+      options={[
+        { value: "", label: "Not set" },
+        ...options.map((z) => ({ value: z, label: z.replace(/_/g, " ") })),
+      ]}
+    />
   );
 }
 

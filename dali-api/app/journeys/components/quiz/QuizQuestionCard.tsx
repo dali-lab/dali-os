@@ -56,6 +56,7 @@ export function QuizQuestionCard({
                 >
                   <span className="relative h-4 w-4 shrink-0">
                     <input
+                      // eslint-disable-next-line no-restricted-syntax -- whole answer row is the label with correct/wrong states; Radio renders its own label
                       type="radio"
                       name={`q-${question.id}`}
                       value={opt.id}

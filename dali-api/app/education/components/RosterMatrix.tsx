@@ -468,6 +468,7 @@ function MarkingList({
                   className="relative cursor-pointer select-none text-sm"
                 >
                   <input
+                    // eslint-disable-next-line no-restricted-syntax -- sr-only native radios drive a segmented pill group submitted with the form
                     type="radio"
                     name={`mark-${st.applicationId}`}
                     value={choice}

@@ -340,6 +340,8 @@ icon-only `IconButton`s in the card's top right. Choices the user must make
 - Use the shared `SearchInput`, `Select`, `Combobox`, `MultiSelect`,
   `DateField`, `TimeField`, `Checkbox`, `Radio`, `Toggle`. No native `<select>`
   or `window.confirm` in new UI.
+  ESLint bans native `<select>`, checkbox, radio, date and time inputs, and
+  `window.confirm` / `alert` / `prompt` outside `app/components/ui`.
 
 ### 6.3 Dialogs
 

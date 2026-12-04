@@ -355,6 +355,7 @@ export function SessionsTab({ data }: { data: ManageOfferingLoaderData }) {
                     title={WEEKDAY_NAMES[i]}
                   >
                     <input
+                      // eslint-disable-next-line no-restricted-syntax -- sr-only native checkboxes drive weekday circle chips submitted as repeated form values
                       type="checkbox"
                       name="weekdays"
                       value={i}

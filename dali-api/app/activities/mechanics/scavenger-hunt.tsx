@@ -7,6 +7,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useFetcher } from "react-router";
 import { CheckCircle2, Circle, ExternalLink, Lightbulb, Lock, Plus, Trash2, Trophy, Users } from "lucide-react";
+import { Select } from "~/components/ui/floating";
 import { cn } from "~/lib/cn";
 import { buttonClasses } from "~/components/ui/Button";
 import { DEFAULT_HINT_POLICY } from "~/lib/activities";
@@ -408,15 +409,15 @@ function AdminEditor({ value, onChange }: AdminEditorProps) {
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="flex flex-col gap-1 text-sm">
           <span className="font-medium text-foreground">Leaderboard</span>
-          <select
+          <Select<HuntLeaderboard>
             value={cfg.leaderboard}
-            onChange={(e) => update({ leaderboard: e.target.value as HuntLeaderboard })}
-            className="rounded-md border border-border bg-background px-3 py-2 text-sm"
-          >
-            <option value="public">Public — everyone sees it</option>
-            <option value="core">Core only</option>
-            <option value="off">Off</option>
-          </select>
+            onChange={(leaderboard) => update({ leaderboard })}
+            options={[
+              { value: "public", label: "Public — everyone sees it" },
+              { value: "core", label: "Core only" },
+              { value: "off", label: "Off" },
+            ]}
+          />
         </label>
         <label className="flex flex-col gap-1 text-sm">
           <span className="font-medium text-foreground">Instructions doc URL</span>
@@ -446,15 +447,15 @@ function AdminEditor({ value, onChange }: AdminEditorProps) {
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="flex flex-col gap-1 text-sm">
             <span className="font-medium text-foreground">Reveal</span>
-            <select
+            <Select<HuntHintMode>
               value={policy.mode}
-              onChange={(e) => updatePolicy({ mode: e.target.value as HuntHintMode })}
-              className="rounded-md border border-border bg-card px-3 py-2 text-sm"
-            >
-              <option value="free">Free — reveal anytime</option>
-              <option value="points">Costs points</option>
-              <option value="delay">Unlock after a delay</option>
-            </select>
+              onChange={(mode) => updatePolicy({ mode })}
+              options={[
+                { value: "free", label: "Free — reveal anytime" },
+                { value: "points", label: "Costs points" },
+                { value: "delay", label: "Unlock after a delay" },
+              ]}
+            />
           </label>
           {policy.mode === "points" && (
             <label className="flex flex-col gap-1 text-sm">

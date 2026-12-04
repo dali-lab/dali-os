@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Checkbox } from "~/components/ui/Checkbox";
 import { Form, useNavigate } from "react-router";
 import { Trash2 } from "lucide-react";
 import { useDialog } from "~/components/ui/dialog";
@@ -47,10 +48,12 @@ export function SaveAsTemplateSection({
             className="px-2 py-1.5 text-sm border border-border rounded-md bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-os-accent/30"
           />
         </label>
-        <label className="flex items-center gap-1.5 text-xs text-muted-foreground pb-2">
-          <input type="checkbox" name="includeOverviewPage" className="accent-os-accent" />
-          Include Overview page
-        </label>
+        <Checkbox
+          name="includeOverviewPage"
+          tone="os"
+          label="Include Overview page"
+          className="pb-2 text-xs text-muted-foreground"
+        />
         <Button type="submit" size="sm">
           Save template
         </Button>

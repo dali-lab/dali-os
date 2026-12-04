@@ -136,6 +136,7 @@ function ScorePicker({
       {[1, 2, 3, 4, 5].map((n) => (
         <label key={n} className="cursor-pointer">
           <input
+            // eslint-disable-next-line no-restricted-syntax -- sr-only native radios drive 1-5 score tiles
             type="radio"
             name={name}
             value={n}
