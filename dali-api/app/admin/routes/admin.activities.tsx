@@ -16,7 +16,6 @@ import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { isAdmin, isCore } from "~/lib/roles";
 import { prisma } from "~/lib/db.server";
-import { logAuditEvent } from "~/lib/audit";
 import { cn } from "~/lib/cn";
 import { TextInput } from "~/components/ui/TextInput";
 import {
@@ -59,14 +58,7 @@ export async function action({ request }: Route.ActionArgs) {
 
   if (intent === "clone") {
     const id = String(form.get("id") ?? "");
-    const clone = await cloneActivity(id, auth.user.sub);
-    await logAuditEvent({
-      action: "activities.clone",
-      userId: auth.user.sub,
-      targetId: clone.id,
-      metadata: { from: id },
-      request,
-    });
+    const clone = await cloneActivity(id, auth.user.sub, request);
     return redirect(`/admin/onboarding/${clone.id}`);
   }
 
@@ -87,14 +79,8 @@ export async function action({ request }: Route.ActionArgs) {
       endsAt: new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000),
     },
     auth.user.sub,
-  );
-  await logAuditEvent({
-    action: "activities.create",
-    userId: auth.user.sub,
-    targetId: created.id,
-    metadata: { kind, name },
     request,
-  });
+  );
   return redirect(`/admin/onboarding/${created.id}`);
 }
 

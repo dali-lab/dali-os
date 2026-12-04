@@ -1,6 +1,16 @@
 import { redirect } from "react-router";
 import { prisma } from "~/lib/db.server";
-import { logAuditEvent } from "~/lib/audit";
+import { withEvents } from "~/lib/events/emit.server";
+import {
+  addPartnerMember,
+  deletePartnerOrg,
+  insertPartnerMembership,
+  mergePartnerOrgs,
+  movePartnerMember,
+  removePartnerMember,
+  setPartnerMemberRole,
+  updatePartnerOrg,
+} from "./partner-org-records.server";
 import { upsertInvoice, setInvoiceStatus } from "./partner-finance.server";
 import {
   linkProjectPartner,
@@ -17,7 +27,8 @@ import {
   normalizeEmail,
 } from "./magic-link.server";
 import { logPartnerActivity } from "./partner-activity.server";
-import { isPartnerOrgType, planOrgMerge } from "./partner-org";
+import { updatePartnerContact, upsertPartnerContactByEmail } from "./partner-contact-records.server";
+import { isPartnerOrgType } from "./partner-org";
 
 export type PartnerOrgActionOrg = {
   id: string;
@@ -38,7 +49,7 @@ export type PartnerOrgActionResult = { error: string } | { ok: true; invited?: t
 
 type OrgActionHandler = (ctx: PartnerOrgActionContext) => Promise<PartnerOrgActionResult>;
 
-const orgDetails: OrgActionHandler = async ({ form, org, userId, request }) => {
+const orgDetails: OrgActionHandler = async ({ form, org, userId, actor }) => {
   const name = (form.get("name") as string | null)?.trim() ?? "";
   if (!name) return { error: "A name is required." };
   const isIndividual = form.get("isIndividual") === "on";
@@ -87,15 +98,12 @@ const orgDetails: OrgActionHandler = async ({ form, org, userId, request }) => {
       select: { id: true, contactId: true },
     });
     try {
-      await prisma.$transaction(async (tx) => {
+      await withEvents(async (tx) => {
         if (membership) {
-          await tx.partnerContact.update({
-            where: { id: membership.contactId },
-            data: { name, email },
-          });
-          await tx.partnerOrg.update({
-            where: { id: org.id },
-            data: {
+          await updatePartnerContact(membership.contactId, { name, email }, actor, tx);
+          await updatePartnerOrg(
+            org.id,
+            {
               name,
               isIndividual: true,
               website: null,
@@ -103,21 +111,15 @@ const orgDetails: OrgActionHandler = async ({ form, org, userId, request }) => {
               primaryContactId: org.primaryContactId ?? membership.id,
               ...crmFields,
             },
-          });
+            actor,
+            tx,
+          );
         } else {
-          const contact = await tx.partnerContact.upsert({
-            where: { email },
-            create: { email, name },
-            update: { name },
-            select: { id: true },
-          });
-          const created = await tx.partnerMembership.create({
-            data: { contactId: contact.id, orgId: org.id },
-            select: { id: true },
-          });
-          await tx.partnerOrg.update({
-            where: { id: org.id },
-            data: {
+          const contact = await upsertPartnerContactByEmail({ email, create: { name }, update: { name } }, actor, tx);
+          const created = await insertPartnerMembership(tx, org.id, contact.id, actor);
+          await updatePartnerOrg(
+            org.id,
+            {
               name,
               isIndividual: true,
               website: null,
@@ -125,7 +127,9 @@ const orgDetails: OrgActionHandler = async ({ form, org, userId, request }) => {
               primaryContactId: created.id,
               ...crmFields,
             },
-          });
+            actor,
+            tx,
+          );
         }
       });
     } catch (e) {
@@ -136,12 +140,6 @@ const orgDetails: OrgActionHandler = async ({ form, org, userId, request }) => {
       }
       throw e;
     }
-    await logAuditEvent({
-      action: "partner.org.update",
-      userId: userId,
-      targetId: org.id,
-      request,
-    });
     await logPartnerActivity(prisma, {
       orgId: org.id,
       actorUserId: userId,
@@ -159,9 +157,9 @@ const orgDetails: OrgActionHandler = async ({ form, org, userId, request }) => {
     });
     if (!contact) return { error: "Primary contact must belong to this organization." };
   }
-  await prisma.partnerOrg.update({
-    where: { id: org.id },
-    data: {
+  await updatePartnerOrg(
+    org.id,
+    {
       name,
       website: (form.get("website") as string | null)?.trim() || null,
       logoUrl: (form.get("logoUrl") as string | null)?.trim() || null,
@@ -169,13 +167,8 @@ const orgDetails: OrgActionHandler = async ({ form, org, userId, request }) => {
       primaryContactId,
       ...crmFields,
     },
-  });
-  await logAuditEvent({
-    action: "partner.org.update",
-    userId: userId,
-    targetId: org.id,
-    request,
-  });
+    actor,
+  );
   await logPartnerActivity(prisma, {
     orgId: org.id,
     actorUserId: userId,
@@ -204,46 +197,27 @@ const sendSigninLink: OrgActionHandler = async ({ org, request }) => {
   return { ok: true };
 };
 
-const memberRole: OrgActionHandler = async ({ form, org, userId, request }) => {
+const memberRole: OrgActionHandler = async ({ form, org, actor }) => {
   const membershipId = form.get("partnerUserId") as string;
   const role = (form.get("displayRole") as string | null)?.trim() || null;
-  const res = await prisma.partnerMembership.updateMany({
-    where: { id: membershipId, orgId: org.id, endedAt: null },
-    data: { role },
-  });
-  if (res.count !== 1) return { error: "Member not found." };
-  await logAuditEvent({
-    action: "partner.member.update",
-    userId: userId,
-    targetId: membershipId,
-    metadata: { orgId: org.id },
-    request,
-  });
+  if (!(await setPartnerMemberRole({ orgId: org.id, membershipId, role }, actor))) {
+    return { error: "Member not found." };
+  }
   return { ok: true };
 };
 
-const memberSetPrimary: OrgActionHandler = async ({ form, org, userId, request }) => {
+const memberSetPrimary: OrgActionHandler = async ({ form, org, actor }) => {
   const membershipId = form.get("membershipId") as string;
   const member = await prisma.partnerMembership.findFirst({
     where: { id: membershipId, orgId: org.id, endedAt: null },
     select: { id: true },
   });
   if (!member) return { error: "Member not found." };
-  await prisma.partnerOrg.update({
-    where: { id: org.id },
-    data: { primaryContactId: membershipId },
-  });
-  await logAuditEvent({
-    action: "partner.org.update",
-    userId: userId,
-    targetId: org.id,
-    metadata: { primaryContactId: membershipId },
-    request,
-  });
+  await updatePartnerOrg(org.id, { primaryContactId: membershipId }, actor);
   return { ok: true };
 };
 
-const memberAdd: OrgActionHandler = async ({ form, org, userId, request }) => {
+const memberAdd: OrgActionHandler = async ({ form, org, actor }) => {
   const contactId = form.get("contactId") as string;
   if (!contactId) return { error: "Choose a contact to add." };
   const contact = await prisma.partnerContact.findUnique({
@@ -251,31 +225,11 @@ const memberAdd: OrgActionHandler = async ({ form, org, userId, request }) => {
     select: { id: true },
   });
   if (!contact) return { error: "Contact not found." };
-  // Upsert on the (contactId, orgId) unique pair rather than a plain
-  // create: a contact who was previously removed from this org still has
-  // a (soft-ended) row that a plain create would collide with.
-  await prisma.partnerMembership.upsert({
-    where: { contactId_orgId: { contactId, orgId: org.id } },
-    create: { contactId, orgId: org.id },
-    update: { endedAt: null },
-  });
-  await logPartnerActivity(prisma, {
-    orgId: org.id,
-    actorUserId: userId,
-    type: "MemberAdded",
-    metadata: { contactId },
-  });
-  await logAuditEvent({
-    action: "partner.member.update",
-    userId: userId,
-    targetId: org.id,
-    metadata: { addedContactId: contactId },
-    request,
-  });
+  await addPartnerMember(org.id, contactId, actor);
   return { ok: true };
 };
 
-const memberMove: OrgActionHandler = async ({ form, org, userId, request }) => {
+const memberMove: OrgActionHandler = async ({ form, org, actor }) => {
   // "partnerUserId" hidden field name preserved for UI compatibility.
   const membershipId = form.get("partnerUserId") as string;
   const targetOrgId = (form.get("targetOrgId") as string | null) ?? "";
@@ -283,126 +237,35 @@ const memberMove: OrgActionHandler = async ({ form, org, userId, request }) => {
   if (targetOrgId === org.id) {
     return { error: "They're already in this organization." };
   }
-  const [member, target] = await Promise.all([
-    prisma.partnerMembership.findFirst({
-      where: { id: membershipId, orgId: org.id, endedAt: null },
-      select: { id: true, contactId: true },
-    }),
-    prisma.partnerOrg.findUnique({
-      where: { id: targetOrgId },
-      select: { id: true },
-    }),
-  ]);
-  if (!member) return { error: "Member not found." };
-  if (!target) return { error: "That organization no longer exists." };
-  await prisma.$transaction(async (tx) => {
-    // Primary contact doesn't travel — the source org just loses it.
-    if (org.primaryContactId === membershipId) {
-      await tx.partnerOrg.update({
-        where: { id: org.id },
-        data: { primaryContactId: null },
-      });
-    }
-    // End the current membership and open a new one in the target org.
-    await tx.partnerMembership.update({
-      where: { id: membershipId },
-      data: { endedAt: new Date() },
-    });
-    await tx.partnerMembership.create({
-      data: { contactId: member.contactId, orgId: targetOrgId },
-    });
-  });
-  await logAuditEvent({
-    action: "partner.member.update",
-    userId: userId,
-    targetId: membershipId,
-    metadata: { movedFrom: org.id, movedTo: targetOrgId },
-    request,
-  });
+  const result = await movePartnerMember({ orgId: org.id, membershipId, targetOrgId }, actor);
+  if ("error" in result) {
+    return {
+      error: result.error === "target-not-found" ? "That organization no longer exists." : "Member not found.",
+    };
+  }
   return { ok: true };
 };
 
-const orgDelete: OrgActionHandler = async ({ org, userId, request }) => {
-  // Only a truly empty org may go: members, project links, applications,
-  // and pending invites all block. Historical (accepted/revoked/expired)
-  // invite rows don't — they're deleted with the org.
-  const [memberCount, projectCount, applicationCount, pendingInviteCount] =
-    await Promise.all([
-      prisma.partnerMembership.count({ where: { orgId: org.id, endedAt: null } }),
-      prisma.projectPartner.count({ where: { partnerOrgId: org.id } }),
-      prisma.partnerApplication.count({ where: { partnerOrgId: org.id } }),
-      prisma.partnerInvite.count({
-        where: {
-          partnerOrgId: org.id,
-          acceptedAt: null,
-          revokedAt: null,
-          expiresAt: { gt: new Date() },
-        },
-      }),
-    ]);
-  // An individual's own self-membership doesn't block — deleting the org
-  // cascades it. Projects, applications, and pending invites still do.
-  if (
-    (!org.isIndividual && memberCount) ||
-    projectCount ||
-    applicationCount ||
-    pendingInviteCount
-  ) {
+const orgDelete: OrgActionHandler = async ({ org, actor, request }) => {
+  const result = await deletePartnerOrg(org.id, actor);
+  if ("error" in result) {
     return {
       error:
         "Only an empty organization can be deleted. This one still has members, projects, applications, or a pending invite.",
     };
   }
-  await prisma.$transaction(async (tx) => {
-    await tx.partnerInvite.deleteMany({ where: { partnerOrgId: org.id } });
-    await tx.partnerOrg.delete({ where: { id: org.id } });
-  });
-  await logAuditEvent({
-    action: "partner.org.delete",
-    userId: userId,
-    targetId: org.id,
-    request,
-  });
   // Preserve ?embed=1 — dropping it would swap the standalone page for the
   // full workspace shell (or nest a shell inside the workspace iframe).
   const embed = new URL(request.url).searchParams.has("embed");
   return redirect(embed ? "/core/partners/directory?embed=1" : "/core/partners/directory");
 };
 
-const memberRemove: OrgActionHandler = async ({ form, org, userId, request }) => {
+const memberRemove: OrgActionHandler = async ({ form, org, actor }) => {
   // "partnerUserId" hidden field name preserved for UI compatibility.
   const membershipId = form.get("partnerUserId") as string;
-  const member = await prisma.partnerMembership.findFirst({
-    where: { id: membershipId, orgId: org.id, endedAt: null },
-    select: { id: true },
-  });
-  if (!member) return { error: "Member not found." };
-  await prisma.$transaction(async (tx) => {
-    if (org.primaryContactId === membershipId) {
-      await tx.partnerOrg.update({
-        where: { id: org.id },
-        data: { primaryContactId: null },
-      });
-    }
-    // End the membership — preserves history rather than hard-deleting.
-    await tx.partnerMembership.update({
-      where: { id: membershipId },
-      data: { endedAt: new Date() },
-    });
-  });
-  await logPartnerActivity(prisma, {
-    orgId: org.id,
-    actorUserId: userId,
-    type: "MemberRemoved",
-    metadata: { membershipId },
-  });
-  await logAuditEvent({
-    action: "partner.member.remove",
-    userId: userId,
-    targetId: membershipId,
-    metadata: { orgId: org.id },
-    request,
-  });
+  if (!(await removePartnerMember({ orgId: org.id, membershipId }, actor))) {
+    return { error: "Member not found." };
+  }
   return { ok: true };
 };
 
@@ -495,105 +358,20 @@ const note: OrgActionHandler = async ({ form, org, userId }) => {
   return { ok: true };
 };
 
-const orgMerge: OrgActionHandler = async ({ form, org, userId, request }) => {
+const orgMerge: OrgActionHandler = async ({ form, org, actor, request }) => {
   const survivorId = (form.get("survivorOrgId") as string | null) ?? "";
   if (!survivorId) return { error: "Choose an organization to merge into." };
   if (survivorId === org.id) {
     return { error: "Choose a different organization to merge into." };
   }
-  const survivor = await prisma.partnerOrg.findUnique({
-    where: { id: survivorId },
-    select: { id: true },
-  });
-  if (!survivor) return { error: "That organization no longer exists." };
-
-  const [sourceMemberships, survivorMemberships, sourceProjectLinks, survivorProjectLinks] =
-    await Promise.all([
-      prisma.partnerMembership.findMany({
-        where: { orgId: org.id, endedAt: null },
-        select: { id: true, contactId: true },
-      }),
-      prisma.partnerMembership.findMany({
-        where: { orgId: survivorId, endedAt: null },
-        select: { contactId: true },
-      }),
-      prisma.projectPartner.findMany({
-        where: { partnerOrgId: org.id },
-        select: { id: true, projectId: true },
-      }),
-      prisma.projectPartner.findMany({
-        where: { partnerOrgId: survivorId },
-        select: { projectId: true },
-      }),
-    ]);
-
-  const plan = planOrgMerge({
-    sourceMemberships,
-    survivorContactIds: survivorMemberships.map((m) => m.contactId),
-    sourceProjectLinks,
-    survivorProjectIds: survivorProjectLinks.map((p) => p.projectId),
-  });
-
-  await prisma.$transaction(async (tx) => {
-    if (plan.membershipIdsToRepoint.length > 0) {
-      await tx.partnerMembership.updateMany({
-        where: { id: { in: plan.membershipIdsToRepoint } },
-        data: { orgId: survivorId },
-      });
-    }
-    if (plan.projectLinkIdsToRepoint.length > 0) {
-      await tx.projectPartner.updateMany({
-        where: { id: { in: plan.projectLinkIdsToRepoint } },
-        data: { partnerOrgId: survivorId },
-      });
-    }
-    if (plan.projectLinkIdsToRemove.length > 0) {
-      // Duplicate links at the survivor — ProjectPartner has no cascade, so
-      // these have to go before the source org can be deleted.
-      await tx.projectPartner.deleteMany({
-        where: { id: { in: plan.projectLinkIdsToRemove } },
-      });
-    }
-    await tx.partnerApplication.updateMany({
-      where: { partnerOrgId: org.id },
-      data: { partnerOrgId: survivorId },
-    });
-    // Activities and invoices cascade-delete with the org by default —
-    // repoint them first so the history and the receivables survive the
-    // merge instead of vanishing with the source row.
-    await tx.partnerActivity.updateMany({
-      where: { orgId: org.id },
-      data: { orgId: survivorId },
-    });
-    await tx.partnerInvite.updateMany({
-      where: { partnerOrgId: org.id },
-      data: { partnerOrgId: survivorId },
-    });
-    await tx.partnerInvoice.updateMany({
-      where: { orgId: org.id },
-      data: { orgId: survivorId },
-    });
-    await tx.partnerOrg.delete({ where: { id: org.id } });
-    await logPartnerActivity(tx, {
-      orgId: survivorId,
-      actorUserId: userId,
-      type: "OrgUpdated",
-      metadata: { mergedFromOrgId: org.id, mergedFromName: org.name },
-    });
-  });
-  await logAuditEvent({
-    action: "partner.org.update",
-    userId: userId,
-    targetId: survivorId,
-    metadata: { merged: true, mergedFromOrgId: org.id },
-    request,
-  });
+  const result = await mergePartnerOrgs({ orgId: org.id, survivorOrgId: survivorId }, actor);
+  if ("error" in result) return { error: "That organization no longer exists." };
 
   const embed = new URL(request.url).searchParams.has("embed");
   return redirect(`/core/partners/orgs/${survivorId}${embed ? "?embed=1" : ""}`);
 };
 
-const invoiceSave: OrgActionHandler = async ({ form, org }) => {
+const invoiceSave: OrgActionHandler = async ({ form, org, actor }) => {
   const amountRaw = (form.get("amount") as string | null)?.trim() ?? "";
   const amountCents = amountRaw ? Math.round(Number(amountRaw) * 100) : NaN;
   if (!amountRaw || isNaN(amountCents) || amountCents < 0) {
@@ -608,11 +386,11 @@ const invoiceSave: OrgActionHandler = async ({ form, org }) => {
     note: (form.get("note") as string | null)?.trim() || null,
     issuedAt: issuedAtRaw ? new Date(issuedAtRaw) : null,
     dueAt: dueAtRaw ? new Date(dueAtRaw) : null,
-  });
+  }, actor);
   return { ok: true };
 };
 
-const invoiceStatus: OrgActionHandler = async ({ form, userId }) => {
+const invoiceStatus: OrgActionHandler = async ({ form, userId, request }) => {
   const invoiceId = (form.get("invoiceId") as string | null) ?? "";
   const status = form.get("status");
   const validStatuses = ["Draft", "Issued", "Paid", "Void"];
@@ -623,6 +401,7 @@ const invoiceStatus: OrgActionHandler = async ({ form, userId }) => {
     invoiceId,
     status: status as "Draft" | "Issued" | "Paid" | "Void",
     actorUserId: userId,
+    request,
   });
   if ("error" in result) return { error: result.error };
   return { ok: true };

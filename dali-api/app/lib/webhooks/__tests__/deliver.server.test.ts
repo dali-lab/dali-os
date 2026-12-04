@@ -25,6 +25,7 @@ import {
   deliverOne,
   pruneDeliveries,
   runDeliveryPass,
+  webhookDeliverySkipReason,
   type ClaimedDelivery,
 } from "../deliver.server";
 
@@ -54,6 +55,8 @@ function delivery(over: Partial<ClaimedDelivery> = {}, sub: Partial<ClaimedDeliv
 beforeEach(() => {
   vi.resetAllMocks();
   process.env.WEBHOOK_SECRET_KEY = "e".repeat(64);
+  process.env.WEBHOOKS_DELIVER = "1";
+  delete process.env.DALI_APP_ENV;
   h.postJson.mockResolvedValue({ status: 200, error: null, durationMs: 12 });
   h.db.webhookSubscription.update.mockResolvedValue({ consecutiveFailures: 1 });
   h.db.webhookSubscription.updateMany.mockResolvedValue({ count: 1 });
@@ -137,10 +140,14 @@ describe("deliverOne outcome", () => {
     expect(h.db.webhookDelivery.update.mock.calls[0]![0].data).toMatchObject({ status: "gave_up", attempts: 6 });
   });
 
-  it("fails the attempt when the signing secret can't be decrypted, without posting", async () => {
-    expect(await deliverOne(delivery({}, { secretEnc: "garbage" }), NOW)).toBe("failed");
+  it("leaves the delivery failed with a clear error, and counts nothing against the receiver, when the secret can't be decrypted", async () => {
+    expect(await deliverOne(delivery({ attempts: 2 }, { secretEnc: "garbage" }), NOW)).toBe("failed");
     expect(h.postJson).not.toHaveBeenCalled();
-    expect(h.db.webhookDelivery.update.mock.calls[0]![0].data.lastError).toMatch(/secret/);
+    expect(h.db.webhookDelivery.update).toHaveBeenCalledWith({
+      where: { id: "d1" },
+      data: { status: "failed", lastError: expect.stringContaining("WEBHOOK_SECRET_KEY") },
+    });
+    expect(h.db.webhookSubscription.update).not.toHaveBeenCalled();
   });
 });
 
@@ -202,6 +209,8 @@ describe("claimDeliveries", () => {
     expect(strings.join("?")).toMatch(/FOR UPDATE OF d SKIP LOCKED/);
     expect(strings.join("?")).toMatch(/'pending', 'failed'/);
     expect(strings.join("?")).toMatch(/s\."disabledAt" IS NULL/);
+    expect(strings.join("?")).toMatch(/JOIN "ServiceAccount" sa/);
+    expect(strings.join("?")).toMatch(/sa\."disabledAt" IS NULL/);
     expect(values).toEqual([NOW, 8, new Date(NOW.getTime() + CLAIM_LEASE_MS)]);
     expect(rows).toEqual([{ id: "d1", attempts: 1, event: { id: "evt1" }, subscription: { id: "s1" } }]);
   });
@@ -222,6 +231,29 @@ describe("runDeliveryPass", () => {
       where.id.in.map((id) => ({ id, attempts: 0, event: delivery().event, subscription: delivery().subscription })),
     );
   }
+
+  it("claims nothing when the signing key is not configured", async () => {
+    delete process.env.WEBHOOK_SECRET_KEY;
+    expect(await runDeliveryPass({ maxPerRun: 100 })).toBe(0);
+    expect(h.db.$queryRaw).not.toHaveBeenCalled();
+  });
+
+  it("claims nothing outside prod unless WEBHOOKS_DELIVER=1", async () => {
+    delete process.env.WEBHOOKS_DELIVER;
+    for (const env of ["dev", "staging"]) {
+      process.env.DALI_APP_ENV = env;
+      expect(await runDeliveryPass({ maxPerRun: 100 })).toBe(0);
+    }
+    expect(h.db.$queryRaw).not.toHaveBeenCalled();
+  });
+
+  it("delivers in prod without the override", async () => {
+    delete process.env.WEBHOOKS_DELIVER;
+    process.env.DALI_APP_ENV = "prod";
+    h.db.$queryRaw.mockResolvedValue([]);
+    await runDeliveryPass({ maxPerRun: 100 });
+    expect(h.db.$queryRaw).toHaveBeenCalled();
+  });
 
   it("claims at most eight at a time", async () => {
     feed([claimed(8), claimed(8, 8), claimed(3, 16)]);
@@ -283,6 +315,12 @@ describe("runDeliveryPass", () => {
     expect(await runDeliveryPass({ maxPerRun: 10 })).toBe(3);
     expect(spy).toHaveBeenCalledTimes(1);
     spy.mockRestore();
+  });
+});
+
+describe("webhookDeliverySkipReason", () => {
+  it("is null when delivery is on and the key is set", () => {
+    expect(webhookDeliverySkipReason()).toBeNull();
   });
 });
 

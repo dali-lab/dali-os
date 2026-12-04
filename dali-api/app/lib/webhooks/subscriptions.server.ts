@@ -3,13 +3,16 @@ import { prisma } from "~/lib/db.server";
 import { logAuditEvent } from "~/lib/audit";
 import { EVENTS, isEventType } from "~/lib/events/registry";
 import { emit, memberActor, serviceActor, withEvents } from "~/lib/events/emit.server";
-import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from "~/lib/http-error";
+import { BadRequestError, ConflictError, ForbiddenError, HttpError, NotFoundError } from "~/lib/http-error";
+import { checkRateLimit } from "~/lib/rate-limit";
 import { isAdmin, isLabMemberOrAlum } from "~/lib/roles";
 import { keyAllowsTool } from "~/mcp/tool-policy";
+import { CLAIM_LEASE_MS } from "./lease";
 import { generateWebhookSecret, webhookSecretBox } from "./secret.server";
 import { parseWebhookUrl } from "./url.server";
 
 export const MAX_WEBHOOKS_PER_OWNER = 10;
+export const TEST_EVENT_LIMIT = { max: 5, windowMs: 60_000 };
 
 export type WebhookOwner = { kind: "user"; userId: string } | { kind: "serviceAccount"; serviceAccountId: string };
 
@@ -193,6 +196,10 @@ export async function updateWebhook(args: {
   }
   if (args.enabled === true && row.disabledAt) {
     if (row.userId && !(await isLabMemberOrAlum(row.userId))) throw new ConflictError("This webhook's owner is no longer a member.");
+    if (row.serviceAccountId) {
+      const account = await prisma.serviceAccount.findUnique({ where: { id: row.serviceAccountId }, select: { disabledAt: true } });
+      if (account?.disabledAt) throw new ConflictError("This service account is turned off.");
+    }
     Object.assign(data, { disabledAt: null, disabledReason: null, consecutiveFailures: 0 });
     changed.push("enabled");
   } else if (args.enabled === false && !row.disabledAt) {
@@ -273,15 +280,25 @@ export async function retryDelivery(args: { deliveryId: string; actorUserId: str
   const { row } = await loadManaged(delivery.subscriptionId, args.actorUserId);
   if (row.disabledAt) throw new ConflictError("Turn the webhook back on before retrying a delivery.");
   if (delivery.status === "delivered") throw new ConflictError("That delivery already succeeded.");
-  await prisma.webhookDelivery.updateMany({
-    where: { id: delivery.id, status: { not: "delivered" } },
-    data: { status: "pending", attempts: 0, nextAttemptAt: new Date() },
+  const now = new Date();
+  const claimedUntil = new Date(now.getTime() + CLAIM_LEASE_MS);
+  const { count } = await prisma.webhookDelivery.updateMany({
+    where: {
+      id: delivery.id,
+      status: { not: "delivered" },
+      OR: [{ status: "gave_up" }, { nextAttemptAt: { lte: now } }, { nextAttemptAt: { gt: claimedUntil } }],
+    },
+    data: { status: "pending", attempts: 0, nextAttemptAt: now },
   });
+  if (count === 0) throw new ConflictError("That delivery is being sent right now. Try again in a few minutes.");
 }
 
 export async function sendTestEvent(args: { id: string; actorUserId: string }): Promise<void> {
   const { row } = await loadManaged(args.id, args.actorUserId);
   if (row.disabledAt) throw new ConflictError("Turn the webhook back on before sending a test event.");
+  if (checkRateLimit(new Request("http://internal/webhook-test"), TEST_EVENT_LIMIT, `webhook-test:${row.id}`)) {
+    throw new HttpError(429, "Too many test events. Try again in a minute.");
+  }
   const account = row.serviceAccountId
     ? await prisma.serviceAccount.findUnique({ where: { id: row.serviceAccountId }, select: { userId: true } })
     : null;

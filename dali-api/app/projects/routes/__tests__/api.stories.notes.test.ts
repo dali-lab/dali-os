@@ -6,10 +6,15 @@ vi.mock("~/lib/auth", () => ({
 }));
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/cors", () => ({ withCors: (_r: Request, res: Response) => res, handlePreflight: () => null }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/photo", () => ({ resolvePhotoUrl: vi.fn(async () => null) }));
 
 import { requireProjectEditAccess } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
+import { emit } from "~/lib/events/emit.server";
 import { action as checklistAction, loader as checklistLoader } from "~/projects/routes/api.stories.$id.checklist";
 import { action as commentsAction, loader as commentsLoader } from "~/projects/routes/api.stories.$id.comments";
 import { action as commentAction } from "~/projects/routes/api.story-comments.$id";
@@ -33,6 +38,7 @@ beforeEach(() => {
   vi.mocked(requireProjectEditAccess).mockResolvedValue({ ok: true, auth: { user: { sub: "u1" } } } as never);
   db.userStory.findUnique.mockResolvedValue({ id: "s1", epic: { projectId: "p1" }, checklist: [{ text: "a", done: true }] });
   db.userStory.update.mockResolvedValue({});
+  (prisma as any).$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(prisma));
 });
 
 describe("story access", () => {
@@ -62,6 +68,13 @@ describe("story checklist", () => {
     expect(db.userStory.update).toHaveBeenCalledWith({
       where: { id: "s1" },
       data: { checklist: [{ text: "one", done: false }] },
+    });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "story.updated",
+      entityId: "s1",
+      actor: { kind: "member", userId: "u1" },
+      data: { projectId: "p1", fields: ["checklist"] },
+      request: expect.any(Request),
     });
   });
 
@@ -94,6 +107,13 @@ describe("story comments", () => {
     db.storyComment.create.mockResolvedValue(commentRow);
     expect((await call(commentsAction, req("POST", { body: "  hello " }))).status).toBe(200);
     expect(db.storyComment.create.mock.calls[0]![0].data).toEqual({ storyId: "s1", authorId: "u1", body: "hello" });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "story.comment.created",
+      entityId: "s1",
+      actor: { kind: "member", userId: "u1" },
+      data: { projectId: "p1", commentId: "c1" },
+      request: expect.any(Request),
+    });
     db.storyComment.create.mockClear();
     expect((await call(commentsAction, req("POST", { body: "   " }))).status).toBe(400);
     expect((await call(commentsAction, req("POST", { body: "x".repeat(10_001) }))).status).toBe(400);
@@ -114,6 +134,14 @@ describe("story comment edit and delete", () => {
     expect(db.storyComment.update.mock.calls[0]![0]).toMatchObject({ where: { id: "c1" }, data: { body: "edited" } });
     expect(await (await call(commentAction, req("DELETE"), "c1")).json()).toEqual({ ok: true });
     expect(db.storyComment.delete).toHaveBeenCalledWith({ where: { id: "c1" } });
+    expect(vi.mocked(emit).mock.calls.map((c) => c[1].type)).toEqual([
+      "story.comment.updated",
+      "story.comment.deleted",
+    ]);
+    expect(vi.mocked(emit).mock.calls[1]![1]).toMatchObject({
+      entityId: "s1",
+      data: { projectId: "p1", commentId: "c1" },
+    });
   });
 
   it("refuses anyone but the author, even with project access", async () => {
@@ -122,6 +150,7 @@ describe("story comment edit and delete", () => {
     expect((await call(commentAction, req("DELETE"), "c1")).status).toBe(403);
     expect(db.storyComment.update).not.toHaveBeenCalled();
     expect(db.storyComment.delete).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("404s an unknown comment, requires story access, validates the body and method", async () => {

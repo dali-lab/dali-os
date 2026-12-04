@@ -3,7 +3,7 @@ import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { isCore } from "~/lib/roles";
 import { withCors, handlePreflight } from "~/lib/cors";
-import { logAuditEvent } from "~/lib/audit";
+import { changeProjectAssignmentLevels } from "../lib/project-assignments.server";
 
 // POST /api/projects/assignments/:id/level
 //
@@ -116,23 +116,8 @@ export async function action({ request, params }: Route.ActionArgs) {
     }
   }
 
-  await prisma.projectAssignment.update({
-    where: { id: assignment.id },
-    data: { level: body.level },
-  });
-
-  await logAuditEvent({
-    action: "project.assignment.level",
-    userId: auth.user.sub,
-    targetId: assignment.userId,
-    metadata: {
-      assignmentId: assignment.id,
-      projectId: assignment.projectId,
-      termId: assignment.termId,
-      domainId: assignment.domainId,
-      from: assignment.level,
-      to: body.level,
-    },
+  await changeProjectAssignmentLevels({ id: assignment.id }, body.level, {
+    actorId: auth.user.sub,
     request,
   });
 

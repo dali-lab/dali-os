@@ -4,6 +4,10 @@ vi.mock("~/lib/auth", () => ({ requireProjectEditAccess: vi.fn(), requireMemberS
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn() }));
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/cors", () => ({
   withCors: (_req: Request, res: Response) => res,
   handlePreflight: () => null,
@@ -31,13 +35,13 @@ beforeEach(() => {
   vi.mocked(canReadBoardProject).mockResolvedValue(true);
   m.userStory = {
     findUnique: vi.fn().mockResolvedValue({ id: "s1", epic: { projectId: "p1" } }),
-    update: vi.fn().mockReturnValue("story-op"),
+    update: vi.fn().mockResolvedValue({}),
   };
   m.epic = {
     findUnique: vi.fn().mockResolvedValue({ id: "e1", title: "E", startsAt: null, endsAt: null, projectId: "p1" }),
-    update: vi.fn().mockReturnValue("epic-op"),
+    update: vi.fn().mockResolvedValue({}),
   };
-  m.$transaction = vi.fn().mockResolvedValue([]);
+  m.$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(m));
 });
 
 describe("story statusOverride", () => {

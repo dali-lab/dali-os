@@ -1,5 +1,6 @@
 import { data } from "react-router";
 import { prisma } from "~/lib/db.server";
+import { emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 import { fullName } from "~/lib/display";
 import { resolvePhotoUrl } from "~/lib/photo";
 import { checkRateLimit } from "~/lib/rate-limit";
@@ -8,6 +9,50 @@ import { toggleReaction, withEmojiImages } from "~/lib/reactions.server";
 import { notify } from "~/lib/notify.server";
 import { extractHandlesFromText, notifyMentions, resolveHandles } from "~/lib/mentions.server";
 import { BLOG_COMMENT_MAX } from "~/blog/lib/blog-engagement";
+
+export async function createBlogComment(
+  args: { postId: string; authorId: string; body: string; request?: Request },
+  tx?: EventTx,
+): Promise<{ id: string }> {
+  return withEventsTx(tx, async (db) => {
+    const comment = await db.blogComment.create({
+      data: { postId: args.postId, authorId: args.authorId, body: args.body },
+      select: { id: true },
+    });
+    await emit(db, {
+      type: "blog_comment.created",
+      entityId: args.postId,
+      actor: memberActor(args.authorId),
+      data: { commentId: comment.id },
+      request: args.request,
+    });
+    return comment;
+  });
+}
+
+export async function deleteBlogComment(
+  args: { postId: string; commentId: string; actorId: string; actorIsCore: boolean; request?: Request },
+  tx?: EventTx,
+): Promise<boolean> {
+  return withEventsTx(tx, async (db) => {
+    const removed = await db.blogComment.deleteMany({
+      where: {
+        id: args.commentId,
+        postId: args.postId,
+        ...(args.actorIsCore ? {} : { authorId: args.actorId }),
+      },
+    });
+    if (removed.count === 0) return false;
+    await emit(db, {
+      type: "blog_comment.deleted",
+      entityId: args.postId,
+      actor: memberActor(args.actorId),
+      data: { commentId: args.commentId },
+      request: args.request,
+    });
+    return true;
+  });
+}
 
 export type BlogReader = { id: string; core: boolean; name: string };
 
@@ -117,7 +162,7 @@ export async function blogEngagementAction(request: Request, viewer: BlogReader,
       if (!body || body.length > BLOG_COMMENT_MAX) return fail(400);
       const post = await publishedPost(postId);
       if (!post) return fail(404);
-      await prisma.blogComment.create({ data: { postId, authorId: viewer.id, body } });
+      await createBlogComment({ postId, authorId: viewer.id, body, request });
       const mentioned = new Set(await resolveHandles(extractHandlesFromText(body)));
       mentioned.delete(viewer.id);
       // A mentioned author gets the mention, not a second "commented" ping.
@@ -139,8 +184,12 @@ export async function blogEngagementAction(request: Request, viewer: BlogReader,
       break;
     }
     case "delete-comment":
-      await prisma.blogComment.deleteMany({
-        where: { id: text("commentId"), postId, ...(viewer.core ? {} : { authorId: viewer.id }) },
+      await deleteBlogComment({
+        postId,
+        commentId: text("commentId"),
+        actorId: viewer.id,
+        actorIsCore: viewer.core,
+        request,
       });
       break;
     default:

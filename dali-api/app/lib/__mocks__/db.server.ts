@@ -401,6 +401,15 @@ export const prisma = {
     update: vi.fn(),
     updateMany: vi.fn(),
     delete: vi.fn(),
+    count: vi.fn(),
+  },
+  epicDependency: {
+    deleteMany: vi.fn(),
+    createMany: vi.fn(),
+  },
+  userStoryDependency: {
+    deleteMany: vi.fn(),
+    createMany: vi.fn(),
   },
   userStory: {
     findUnique: vi.fn(),
@@ -409,6 +418,7 @@ export const prisma = {
     update: vi.fn(),
     delete: vi.fn(),
     deleteMany: vi.fn(),
+    count: vi.fn(),
   },
   task: {
     findMany: vi.fn().mockResolvedValue([]),

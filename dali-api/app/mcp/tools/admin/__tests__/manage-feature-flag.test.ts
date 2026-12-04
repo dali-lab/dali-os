@@ -1,16 +1,12 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn() }));
-vi.mock("~/lib/audit", () => ({
-  logAuditEvent: vi.fn().mockResolvedValue(undefined),
-}));
 vi.mock("~/lib/feature-flags.server", () => ({
   listFlagsForAdmin: vi.fn(),
   updateFlag: vi.fn().mockResolvedValue(undefined),
 }));
 
 import { isCore } from "~/lib/roles";
-import { logAuditEvent } from "~/lib/audit";
 import { listFlagsForAdmin, updateFlag } from "~/lib/feature-flags.server";
 import {
   runManageFeatureFlag,
@@ -75,15 +71,10 @@ describe("manage_feature_flag", () => {
         enabled: true,
       });
       expect(out).toEqual({ ok: true });
-      expect(updateFlag).toHaveBeenCalledWith("infra-dashboard", {
-        enabled: true,
-        everyone: false,
-        roles: ["isCore"],
-        userIds: ["u-1"],
-        note: "old note",
-      });
-      expect(logAuditEvent).toHaveBeenCalledWith(
-        expect.objectContaining({ action: "feature-flags.update", targetId: "infra-dashboard" }),
+      expect(updateFlag).toHaveBeenCalledWith(
+        "infra-dashboard",
+        { enabled: true, everyone: false, roles: ["isCore"], userIds: ["u-1"], note: "old note" },
+        { userId: "u-core", request: expect.any(Request) },
       );
     });
 
@@ -96,6 +87,7 @@ describe("manage_feature_flag", () => {
       expect(updateFlag).toHaveBeenCalledWith(
         "infra-dashboard",
         expect.objectContaining({ note: null }),
+        { userId: "u-core", request: expect.any(Request) },
       );
     });
 

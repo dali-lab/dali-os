@@ -4,7 +4,6 @@ import { requireAuth, forbidden } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { isAdmin, getUserRoles } from "~/lib/roles";
 import { isFeatureEnabled } from "~/lib/feature-flags.server";
-import { logAuditEvent, type AuditAction } from "~/lib/audit";
 import { resolveTermFilter } from "~/lib/terms";
 import {
   getBudgetData,
@@ -109,11 +108,7 @@ export async function action({ request }: Route.ActionArgs): Promise<Response> {
   if (!auth.ok) return auth.response;
   if (!(await isAdmin(auth.user.sub))) return forbidden(request);
 
-  const audit = (
-    action: AuditAction,
-    targetId: string,
-    metadata: Record<string, string | number | boolean | null>,
-  ) => logAuditEvent({ action, userId: auth.user.sub, targetId, metadata, request });
+  const by = { userId: auth.user.sub, request };
 
   const form = Object.fromEntries(await request.formData());
   const intent = form.intent;
@@ -122,22 +117,12 @@ export async function action({ request }: Route.ActionArgs): Promise<Response> {
     switch (intent) {
       case "upsert-revenue": {
         const p = upsertRevenueSchema.parse(form);
-        const previous = await upsertRevenue(
-          { projectId: p.projectId, chartString: p.chartString, termId: p.termId },
-          p.revenue,
-        );
-        await audit("payroll.budget.revenue", p.chartString, {
-          projectId: p.projectId,
-          termId: p.termId,
-          before: previous ?? null,
-          after: p.revenue,
-        });
+        await upsertRevenue({ projectId: p.projectId, chartString: p.chartString, termId: p.termId }, p.revenue, by);
         return Response.json({ ok: true });
       }
       case "delete-entry": {
         const p = deleteEntrySchema.parse(form);
-        await deleteEntry(p.entryId);
-        await audit("payroll.budget.entry.delete", p.entryId, {});
+        await deleteEntry(p.entryId, by);
         return Response.json({ ok: true });
       }
       case "update-chartstring": {
@@ -145,26 +130,13 @@ export async function action({ request }: Route.ActionArgs): Promise<Response> {
         await updateChartString(
           { projectId: p.projectId, chartString: p.chartString, termId: p.termId },
           p.newChartString,
+          by,
         );
-        await audit("payroll.budget.chartstring", p.newChartString, {
-          projectId: p.projectId,
-          termId: p.termId,
-          before: p.chartString,
-          after: p.newChartString,
-        });
         return Response.json({ ok: true });
       }
       case "upsert-note": {
         const p = upsertNoteSchema.parse(form);
-        await upsertNote(
-          { projectId: p.projectId, chartString: p.chartString, termId: p.termId },
-          p.note,
-        );
-        await audit("payroll.budget.note", p.chartString, {
-          projectId: p.projectId,
-          termId: p.termId,
-          cleared: !p.note.trim(),
-        });
+        await upsertNote({ projectId: p.projectId, chartString: p.chartString, termId: p.termId }, p.note, by);
         return Response.json({ ok: true });
       }
       case "update-project-type": {
@@ -172,12 +144,8 @@ export async function action({ request }: Route.ActionArgs): Promise<Response> {
         await updateProjectType(
           { projectId: p.projectId, chartString: p.chartString, termId: p.termId },
           p.projectType,
+          by,
         );
-        await audit("payroll.budget.project-type", p.chartString, {
-          projectId: p.projectId,
-          termId: p.termId,
-          projectType: p.projectType,
-        });
         return Response.json({ ok: true });
       }
       default:

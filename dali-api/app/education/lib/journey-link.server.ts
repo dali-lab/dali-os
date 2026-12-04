@@ -1,4 +1,6 @@
 import { prisma } from "~/lib/db.server";
+import { emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
+import { emitOfferingUpdated } from "./offering-events.server";
 
 type Result = { ok: true } | { error: string; status: number };
 
@@ -57,7 +59,13 @@ export async function listPairableJourneys(): Promise<{ id: string; title: strin
   return rows.map((r) => ({ id: r.id, title: titleOf(r), domainName: r.domain.displayName }));
 }
 
-export async function pairJourney(offeringId: string, journeyId: string): Promise<Result> {
+export async function pairJourney(
+  offeringId: string,
+  journeyId: string,
+  actorId: string,
+  request?: Request,
+  tx?: EventTx,
+): Promise<Result> {
   const journey = await prisma.onboardingJourney.findUnique({
     where: { id: journeyId },
     select: { id: true, offering: { select: { id: true } } },
@@ -66,22 +74,49 @@ export async function pairJourney(offeringId: string, journeyId: string): Promis
   if (journey.offering && journey.offering.id !== offeringId) {
     return { error: "That journey is already paired with another offering.", status: 409 };
   }
-  await prisma.educationOffering.update({ where: { id: offeringId }, data: { journeyId } });
+  await withEventsTx(tx, async (db) => {
+    await db.educationOffering.update({ where: { id: offeringId }, data: { journeyId } });
+    await emitOfferingUpdated(db, { offeringId, fields: ["journeyId"], actorId, request });
+  });
   return { ok: true };
 }
 
-export async function unpairJourney(offeringId: string): Promise<Result> {
-  await prisma.educationOffering.update({ where: { id: offeringId }, data: { journeyId: null } });
+export async function unpairJourney(
+  offeringId: string,
+  actorId: string,
+  request?: Request,
+  tx?: EventTx,
+): Promise<Result> {
+  await withEventsTx(tx, async (db) => {
+    await db.educationOffering.update({ where: { id: offeringId }, data: { journeyId: null } });
+    await emitOfferingUpdated(db, { offeringId, fields: ["journeyId"], actorId, request });
+  });
   return { ok: true };
 }
 
 /** Lists the paired journey under its domain in Journeys (or takes it back to offering-only). */
-export async function setJourneyPublicized(offeringId: string, publicized: boolean): Promise<Result> {
+export async function setJourneyPublicized(
+  offeringId: string,
+  publicized: boolean,
+  actorId: string,
+  request?: Request,
+  tx?: EventTx,
+): Promise<Result> {
   const row = await prisma.educationOffering.findUnique({ where: { id: offeringId }, select: { journeyId: true } });
   if (!row?.journeyId) return { error: "This offering has no journey.", status: 400 };
-  await prisma.onboardingJourney.update({
-    where: { id: row.journeyId },
-    data: { publicizedAt: publicized ? new Date() : null },
+  const journeyId = row.journeyId;
+  await withEventsTx(tx, async (db) => {
+    await db.onboardingJourney.update({
+      where: { id: journeyId },
+      data: { publicizedAt: publicized ? new Date() : null },
+    });
+    await emit(db, {
+      type: "journey.publicized.changed",
+      entityId: journeyId,
+      actor: memberActor(actorId),
+      data: { offeringId, publicized },
+      request,
+    });
   });
   return { ok: true };
 }

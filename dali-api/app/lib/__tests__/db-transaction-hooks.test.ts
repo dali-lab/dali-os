@@ -247,6 +247,51 @@ describe("runAfterCommit", () => {
     expect(cb).toHaveBeenCalledOnce();
   });
 
+  it("drops the callbacks of a nested transaction that rejects, keeps the outer's, and still runs after the outer commits", async () => {
+    const inner = vi.fn();
+    const outer = vi.fn();
+    await withDeferredDbHooks(async () => {
+      runAfterCommit(outer);
+      await withDeferredDbHooks(async () => {
+        runAfterCommit(inner);
+        throw new Error("inner failed");
+      }).catch(() => {});
+    });
+    expect(inner).not.toHaveBeenCalled();
+    expect(outer).toHaveBeenCalledOnce();
+  });
+
+  it("holds a nested transaction's callbacks until the outer commits when it resolves", async () => {
+    const inner = vi.fn();
+    await withDeferredDbHooks(async () => {
+      await withDeferredDbHooks(async () => runAfterCommit(inner));
+      expect(inner).not.toHaveBeenCalled();
+    });
+    expect(inner).toHaveBeenCalledOnce();
+  });
+
+  it("drops a resolved nested transaction's callbacks when the outer rejects", async () => {
+    const inner = vi.fn();
+    await expect(
+      withDeferredDbHooks(async () => {
+        await withDeferredDbHooks(async () => runAfterCommit(inner));
+        throw new Error("outer failed");
+      }),
+    ).rejects.toThrow("outer failed");
+    expect(inner).not.toHaveBeenCalled();
+  });
+
+  it("still flushes a rejected nested transaction's hooks with the outer", async () => {
+    await withDeferredDbHooks(async () => {
+      await withDeferredDbHooks(async () => {
+        runOrDeferDbOperationHooks("Term", "update");
+        throw new Error("inner failed");
+      }).catch(() => {});
+      expect(hook).not.toHaveBeenCalled();
+    });
+    expect(hook).toHaveBeenCalledOnce();
+  });
+
   it("keeps running the rest when one callback throws", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const second = vi.fn();

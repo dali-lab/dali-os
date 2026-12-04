@@ -4,6 +4,7 @@ import { runAfterCommit, withDeferredDbHooks } from "~/lib/db-transaction-hooks.
 import { getClientIp } from "~/lib/rate-limit";
 import { actorUserId, resolveActor, type ActorInput } from "./actor";
 import { kickEventDispatch } from "./bus.server";
+import { resolveAuditActions } from "./audit-spec";
 import { eventDef, isEventType, type EventData, type EventType } from "./registry";
 
 export { SYSTEM, memberActor, serviceActor, type ActorInput, type EventActor } from "./actor";
@@ -19,12 +20,13 @@ export type EmitArgs<T extends EventType> = {
   actor: ActorInput;
   data: EventData<T>;
   request?: Request;
-  auditMetadata?: Record<string, Prisma.InputJsonValue>;
+  auditMetadata?: Prisma.InputJsonObject;
+  auditTargetId?: string;
 };
 
 export type AnyEmitArgs = { [T in EventType]: EmitArgs<T> }[EventType];
 
-type TxOptions = { maxWait?: number; timeout?: number };
+type TxOptions = { maxWait?: number; timeout?: number; isolationLevel?: Prisma.TransactionIsolationLevel };
 
 export function withEvents<T>(fn: (tx: EventTx) => Promise<T>, opts?: TxOptions): Promise<T> {
   return withDeferredDbHooks(() => prisma.$transaction((tx) => fn(tx as EventTx), opts));
@@ -56,36 +58,34 @@ function build(args: AnyEmitArgs) {
     actorKind: actor.kind,
     data: parsed,
   };
-  const audit = def.audit
-    ? {
-        action: def.audit.action,
-        userId,
-        targetId: args.entityId,
-        metadata: { ...(parsed as object), ...args.auditMetadata } as Prisma.InputJsonValue,
-        ip: args.request ? getClientIp(args.request) : null,
-        userAgent: args.request?.headers.get("User-Agent") ?? null,
-      }
-    : null;
-  return { event, audit };
+  const audits = resolveAuditActions(def.audit, parsed).map((action) => ({
+    action,
+    userId,
+    targetId: args.auditTargetId ?? args.entityId,
+    metadata: { ...(parsed as object), ...args.auditMetadata } as Prisma.InputJsonValue,
+    ip: args.request ? getClientIp(args.request) : null,
+    userAgent: args.request?.headers.get("User-Agent") ?? null,
+  }));
+  return { event, audits };
 }
 
 export async function emit<T extends EventType>(tx: EventTx, args: EmitArgs<T>): Promise<void> {
   assertTransaction(tx);
-  const { event, audit } = build(args as AnyEmitArgs);
+  const { event, audits } = build(args as AnyEmitArgs);
   await tx.event.create({ data: event });
-  if (audit) await tx.auditLog.create({ data: audit });
+  for (const audit of audits) await tx.auditLog.create({ data: audit });
   runAfterCommit(kickEventDispatch);
 }
 
 export async function emitMany(tx: EventTx, events: AnyEmitArgs[]): Promise<void> {
   assertTransaction(tx);
   if (events.length === 0) return;
-  if (events.length > MAX_EMIT_MANY) {
-    throw new RangeError(`emitMany takes at most ${MAX_EMIT_MANY} events; emit one bulk event instead`);
-  }
   const built = events.map(build);
-  await tx.event.createMany({ data: built.map((b) => b.event) });
-  const audits = built.flatMap((b) => (b.audit ? [b.audit] : []));
-  if (audits.length > 0) await tx.auditLog.createMany({ data: audits });
+  for (let i = 0; i < built.length; i += MAX_EMIT_MANY) {
+    const chunk = built.slice(i, i + MAX_EMIT_MANY);
+    await tx.event.createMany({ data: chunk.map((b) => b.event) });
+    const audits = chunk.flatMap((b) => b.audits);
+    if (audits.length > 0) await tx.auditLog.createMany({ data: audits });
+  }
   runAfterCommit(kickEventDispatch);
 }

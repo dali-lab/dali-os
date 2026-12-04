@@ -6,7 +6,11 @@ vi.mock("~/lib/db.server", () => ({
     $transaction: vi.fn(),
   },
 }));
-vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn().mockResolvedValue(undefined) }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+  emitMany: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/roles", () => ({ getUserRoles: vi.fn() }));
 vi.mock("~/drive/lib/drive-roots.server", () => ({
   ensureRoot: vi.fn(),
@@ -18,7 +22,7 @@ vi.mock("~/drive/lib/drive-roots.server", () => ({
 }));
 
 import { prisma } from "~/lib/db.server";
-import { logAuditEvent } from "~/lib/audit";
+import { emit, emitMany } from "~/lib/events/emit.server";
 import { getUserRoles } from "~/lib/roles";
 import { ensureRoot } from "~/drive/lib/drive-roots.server";
 import {
@@ -71,7 +75,8 @@ beforeEach(() => {
   m.page.update.mockResolvedValue({});
   m.page.updateMany.mockResolvedValue({ count: 0 });
   m.$transaction.mockImplementation((fn: any) => fn(m));
-  vi.mocked(logAuditEvent).mockResolvedValue(undefined);
+  vi.mocked(emit).mockResolvedValue(undefined);
+  vi.mocked(emitMany).mockResolvedValue(undefined);
   vi.mocked(getUserRoles).mockResolvedValue({ isCore: true } as any);
 });
 
@@ -190,14 +195,13 @@ describe("setReceiver", () => {
       where: { id: "f" },
       data: { folderType: "HiringForms", processType: "HiringCycle", processId: "hiring" },
     });
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({
-        action: "page.receiver",
-        userId: "u1",
-        targetId: "f",
-        metadata: expect.objectContaining({ op: "set", folderType: "HiringForms", previousFolderId: null }),
-      }),
-    );
+    expect(emit).toHaveBeenCalledExactlyOnceWith(m, {
+      type: "document.receiver_changed",
+      entityId: "f",
+      actor: { kind: "member", userId: "u1" },
+      data: { op: "set", processType: "HiringCycle", processId: "hiring", folderType: "HiringForms" },
+      auditMetadata: { previousFolderId: null },
+    });
   });
 
   it("clears the previous receiver in the same transaction", async () => {
@@ -207,9 +211,9 @@ describe("setReceiver", () => {
     expect(m.$transaction).toHaveBeenCalledTimes(1);
     expect(m.page.update).toHaveBeenNthCalledWith(1, { where: { id: "old" }, data: CLEARED });
     expect(m.page.update).toHaveBeenNthCalledWith(2, expect.objectContaining({ where: { id: "f" } }));
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ metadata: expect.objectContaining({ previousFolderId: "old" }) }),
-    );
+    expect(emit).toHaveBeenCalledTimes(2);
+    expect(emit).toHaveBeenNthCalledWith(1, m, expect.objectContaining({ entityId: "old", data: expect.objectContaining({ op: "clear" }) }));
+    expect(emit).toHaveBeenNthCalledWith(2, m, expect.objectContaining({ entityId: "f", auditMetadata: { previousFolderId: "old" } }));
   });
 
   it("rejects a folder outside the process root", async () => {
@@ -253,7 +257,7 @@ describe("setReceiver", () => {
     );
     await setReceiver(slot, "f", "u1");
     expect(m.$transaction).not.toHaveBeenCalled();
-    expect(logAuditEvent).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("lets a Meetings-typed folder become a Meetings receiver", async () => {
@@ -275,7 +279,7 @@ describe("setReceiver", () => {
     m.$transaction.mockRejectedValue(Object.assign(new Error("dup"), { code: "P2002" }));
     m.page.findFirst.mockResolvedValue({ id: "winner" });
     await expect(setReceiver(slot, "f", "u1")).rejects.toMatchObject({ name: "ReceiverError", status: 409 });
-    expect(logAuditEvent).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("rethrows other database errors", async () => {
@@ -292,15 +296,19 @@ describe("clearReceiver", () => {
     m.page.findFirst.mockResolvedValue({ id: "f" });
     expect(await clearReceiver(slot, "u1")).toBe("f");
     expect(m.page.update).toHaveBeenCalledWith({ where: { id: "f" }, data: CLEARED });
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "page.receiver", targetId: "f", metadata: expect.objectContaining({ op: "clear" }) }),
-    );
+    expect(emit).toHaveBeenCalledExactlyOnceWith(m, {
+      type: "document.receiver_changed",
+      entityId: "f",
+      actor: { kind: "member", userId: "u1" },
+      data: { op: "clear", processType: "Core", processId: "core", folderType: "Agreements" },
+      auditMetadata: undefined,
+    });
   });
 
   it("does nothing when there is no receiver", async () => {
     expect(await clearReceiver(slot, "u1")).toBeNull();
     expect(m.page.update).not.toHaveBeenCalled();
-    expect(logAuditEvent).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 });
 
@@ -323,14 +331,22 @@ describe("clearTypeIfLeavingRoot", () => {
 
   it("clears exactly the receivers that left their root", async () => {
     m.page.findMany.mockResolvedValue([
-      { id: "stays", processType: "HiringCycle", processId: "hiring" },
-      { id: "leaves", processType: "HiringCycle", processId: "hiring" },
+      { id: "stays", processType: "HiringCycle", processId: "hiring", folderType: "HiringForms" },
+      { id: "leaves", processType: "HiringCycle", processId: "hiring", folderType: "HiringForms" },
     ]);
     pages(hiringRoot, page("stays", { parentPageId: "hroot" }), page("leaves"));
     m.page.updateMany.mockResolvedValue({ count: 1 });
 
-    expect(await clearTypeIfLeavingRoot(["stays", "leaves"])).toEqual(["leaves"]);
+    expect(await clearTypeIfLeavingRoot(["stays", "leaves"], "u1")).toEqual(["leaves"]);
     expect(m.page.updateMany).toHaveBeenCalledWith({ where: { id: { in: ["leaves"] } }, data: CLEARED });
+    expect(emitMany).toHaveBeenCalledExactlyOnceWith(m, [
+      {
+        type: "document.receiver_changed",
+        entityId: "leaves",
+        actor: { kind: "member", userId: "u1" },
+        data: { op: "clear", processType: "HiringCycle", processId: "hiring", folderType: "HiringForms" },
+      },
+    ]);
   });
 
   it("writes nothing when every receiver is still under its root", async () => {
@@ -338,6 +354,7 @@ describe("clearTypeIfLeavingRoot", () => {
     pages(hiringRoot, page("stays", { parentPageId: "hroot" }));
     expect(await clearTypeIfLeavingRoot(["stays"])).toEqual([]);
     expect(m.page.updateMany).not.toHaveBeenCalled();
+    expect(emitMany).not.toHaveBeenCalled();
   });
 
   it("does nothing for an empty list", async () => {
@@ -346,7 +363,7 @@ describe("clearTypeIfLeavingRoot", () => {
   });
 
   it("clears a project receiver moved to another project", async () => {
-    m.page.findMany.mockResolvedValue([{ id: "f", processType: "Project", processId: "p1" }]);
+    m.page.findMany.mockResolvedValue([{ id: "f", processType: "Project", processId: "p1", folderType: "Meetings" }]);
     pages(page("f", { workspaceType: "Project", workspaceId: "p2" }));
     expect(await clearTypeIfLeavingRoot(["f"])).toEqual(["f"]);
   });
@@ -409,6 +426,13 @@ describe("resolveFilingFolder", () => {
           ...mark,
         },
         select: { id: true },
+      });
+      expect(emit).toHaveBeenCalledExactlyOnceWith(tx, {
+        type: "document.created",
+        entityId: "made",
+        actor: { kind: "system" },
+        data: { pageKind: "Folder", workspaceType: "Project", workspaceId: "p1", parentPageId: null },
+        request: undefined,
       });
       expect(ensureRoot).not.toHaveBeenCalled();
     });

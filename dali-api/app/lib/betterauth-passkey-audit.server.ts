@@ -1,6 +1,5 @@
 import { APIError, getSessionFromCtx } from "better-auth/api";
-import { logAuditEvent } from "~/lib/audit";
-import type { AuditAction } from "~/lib/audit-actions";
+import { logAuditEvent, type AuditEvent } from "~/lib/audit";
 
 // BetterAuth owns the passkey add/delete endpoints (see the passkey plugin in
 // betterauth.server.ts), so there is no route of ours to hang audit logging off.
@@ -10,7 +9,7 @@ import type { AuditAction } from "~/lib/audit-actions";
 // same endpoints. Logging here rather than at each client call site keeps the
 // trail complete and non-spoofable (a client can't skip or forge it).
 
-const PATH_TO_ACTION: Record<string, AuditAction> = {
+const PATH_TO_ACTION: Record<string, AuditEvent["action"]> = {
   // Persists the credential after the WebAuthn ceremony completes.
   "/passkey/verify-registration": "auth.passkey.register",
   "/passkey/delete-passkey": "auth.passkey.remove",
@@ -18,7 +17,7 @@ const PATH_TO_ACTION: Record<string, AuditAction> = {
 
 // The audit action for a BetterAuth endpoint path, or null when it isn't an
 // audited passkey mutation. Split out so the mapping is unit-testable.
-export function passkeyAuditAction(path: string | undefined): AuditAction | null {
+export function passkeyAuditAction(path: string | undefined): AuditEvent["action"] | null {
   return path ? (PATH_TO_ACTION[path] ?? null) : null;
 }
 

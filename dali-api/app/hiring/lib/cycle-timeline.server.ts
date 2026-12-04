@@ -1,4 +1,5 @@
 import { prisma } from "~/lib/db.server";
+import { updateCycle } from "./cycle-update.server";
 import {
   blockLabel,
   hasInterviews,
@@ -31,16 +32,17 @@ export async function roundsWithBoards(cycleId: string): Promise<Set<string>> {
 }
 
 /** Save a timeline, or say why it can't be. */
-export async function saveCycleTimeline(cycleId: string, next: Timeline): Promise<string | null> {
+export async function saveCycleTimeline(
+  cycleId: string,
+  next: Timeline,
+  by: { actorId?: string | null; request?: Request } = {},
+): Promise<string | null> {
   const invalid = validateTimeline(next);
   if (invalid) return invalid;
   const [current, withBoards] = await Promise.all([loadCycleTimeline(cycleId), roundsWithBoards(cycleId)]);
   const kept = new Set(next.filter((b): b is DelibBlock => b.kind === "delib").map((b) => b.id));
   const dropped = current.find((b): b is DelibBlock => b.kind === "delib" && withBoards.has(b.id) && !kept.has(b.id));
   if (dropped) return `${blockLabel(dropped)} already has a board, so it can't be removed.`;
-  await prisma.applicationCycle.update({
-    where: { id: cycleId },
-    data: { timeline: next, hasInterviews: hasInterviews(next) },
-  });
+  await updateCycle({ cycleId, data: { timeline: next, hasInterviews: hasInterviews(next) }, ...by });
   return null;
 }

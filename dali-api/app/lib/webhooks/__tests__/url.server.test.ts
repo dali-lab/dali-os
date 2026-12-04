@@ -19,7 +19,7 @@ describe("parseWebhookUrl", () => {
     },
   );
 
-  it.each(["https://127.0.0.1/hook", "https://10.0.0.4/hook", "https://[::1]/hook", "https://169.254.169.254/latest", "https://[fdaa::2]/x", "https://localhost/hook", "https://app.localhost/hook"])(
+  it.each(["https://127.0.0.1/hook", "https://10.0.0.4/hook", "https://[::1]/hook", "https://169.254.169.254/latest", "https://[fdaa::2]/x", "https://localhost/hook", "https://app.localhost/hook", "https://db.internal/hook", "https://app.flycast/hook", "https://printer.local/hook", "https://[fec0::1]/hook"])(
     "refuses the private or local address %s",
     (raw) => {
       expect(() => parseWebhookUrl(raw)).toThrow(/reachable/);

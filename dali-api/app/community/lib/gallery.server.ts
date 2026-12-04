@@ -1,6 +1,15 @@
 import { data, redirect } from "react-router";
 import type { Prisma } from "~/generated/prisma/client";
 import { prisma } from "~/lib/db.server";
+import {
+  emit,
+  emitMany,
+  memberActor,
+  SYSTEM,
+  withEvents,
+  type AnyEmitArgs,
+  type EventTx,
+} from "~/lib/events/emit.server";
 import { fullName } from "~/lib/display";
 import { resolvePhotoUrl } from "~/lib/photo";
 import { getDownloadUrl, isS3Configured } from "~/lib/s3.server";
@@ -700,14 +709,32 @@ export async function applyGalleryIntent(
             ...(albumId ? { albumId } : {}),
           };
         });
+      const insertPosts = async (tx: EventTx, albumId: string | null) => {
+        const created = await tx.galleryPost.createManyAndReturn({
+          data: rows(albumId ?? undefined),
+          select: { id: true },
+        });
+        await emitMany(
+          tx,
+          created.map(
+            (post): AnyEmitArgs => ({
+              type: "gallery_post.created",
+              entityId: post.id,
+              actor: memberActor(viewer.id),
+              data: { albumId },
+              request,
+            }),
+          ),
+        );
+      };
       if (!albumRef) {
-        await prisma.galleryPost.createMany({ data: rows() });
+        await withEvents((tx) => insertPosts(tx, null));
         return { ok: true, created: posts.length };
       }
       return withAlbums(async () => {
-        const albumId = await prisma.$transaction(async (tx) => {
-          const id = await resolveAlbum(tx, viewer, albumRef);
-          await tx.galleryPost.createMany({ data: rows(id ?? undefined) });
+        const albumId = await withEvents(async (tx) => {
+          const id = await resolveAlbum(tx, viewer, albumRef, request);
+          await insertPosts(tx, id);
           return id;
         });
         return { ok: true, created: posts.length, ...(albumId ? { albumId } : {}) };
@@ -761,7 +788,19 @@ export async function applyGalleryIntent(
       if (!body || body.length > GALLERY_COMMENT_MAX) return fail(400);
       const post = await visiblePost(viewer, postId);
       if (!post) return fail(404);
-      await prisma.galleryComment.create({ data: { postId, authorId: viewer.id, body } });
+      await withEvents(async (tx) => {
+        const comment = await tx.galleryComment.create({
+          data: { postId, authorId: viewer.id, body },
+          select: { id: true },
+        });
+        await emit(tx, {
+          type: "gallery_comment.created",
+          entityId: comment.id,
+          actor: memberActor(viewer.id),
+          data: { postId },
+          request,
+        });
+      });
       const mentioned = new Set(await resolveHandles(extractHandlesFromText(body)));
       mentioned.delete(viewer.id);
       // A mentioned poster gets the mention, not a second "commented" ping.
@@ -783,74 +822,129 @@ export async function applyGalleryIntent(
       break;
     }
     case "delete-comment":
-      await prisma.galleryComment.deleteMany({
-        where: { id: text("commentId"), ...(viewer.core ? {} : { authorId: viewer.id }) },
+      await withEvents(async (tx) => {
+        const comment = await tx.galleryComment.findFirst({
+          where: { id: text("commentId"), ...(viewer.core ? {} : { authorId: viewer.id }) },
+          select: { id: true, postId: true },
+        });
+        if (!comment) return;
+        await tx.galleryComment.delete({ where: { id: comment.id } });
+        await emit(tx, {
+          type: "gallery_comment.deleted",
+          entityId: comment.id,
+          actor: memberActor(viewer.id),
+          data: { postId: comment.postId },
+          request,
+        });
       });
       break;
     case "delete":
-      await prisma.galleryPost.deleteMany({ where: { id: postId, authorId: viewer.id } });
+      await withEvents(async (tx) => {
+        const post = await tx.galleryPost.findFirst({
+          where: { id: postId, authorId: viewer.id },
+          select: { id: true, albumId: true },
+        });
+        if (!post) return;
+        await tx.galleryPost.delete({ where: { id: post.id } });
+        await emit(tx, {
+          type: "gallery_post.deleted",
+          entityId: post.id,
+          actor: memberActor(viewer.id),
+          data: { albumId: post.albumId },
+          request,
+        });
+      });
       break;
     case "report": {
       const post = await visiblePost(viewer, postId);
       if (!post || post.authorId === viewer.id) return fail(404);
       const reason = text("reason").slice(0, 500) || null;
-      await prisma.galleryReport.upsert({
-        where: { postId_reporterId: { postId, reporterId: viewer.id } },
-        create: { postId, reporterId: viewer.id, reason },
-        update: { reason },
-      });
-      const reports = await prisma.galleryReport.count({ where: { postId } });
-      if (reports >= GALLERY_REPORTS_TO_HIDE) {
-        await prisma.galleryPost.updateMany({
+      await withEvents(async (tx) => {
+        await tx.galleryReport.upsert({
+          where: { postId_reporterId: { postId, reporterId: viewer.id } },
+          create: { postId, reporterId: viewer.id, reason },
+          update: { reason },
+        });
+        const reports = await tx.galleryReport.count({ where: { postId } });
+        if (reports < GALLERY_REPORTS_TO_HIDE) return;
+        const hidden = await tx.galleryPost.updateManyAndReturn({
           where: { id: postId, hiddenAt: null },
           data: { hiddenAt: new Date() },
+          select: { id: true },
         });
-      }
+        if (hidden.length === 0) return;
+        await emit(tx, {
+          type: "gallery_post.hidden",
+          entityId: postId,
+          actor: SYSTEM,
+          data: { reason: "reports" },
+          request,
+        });
+      });
       break;
     }
     case "hide":
       if (!viewer.core) return fail(403);
-      await prisma.galleryPost.updateMany({
-        where: { id: postId, hiddenAt: null },
-        data: { hiddenAt: new Date(), hiddenById: viewer.id },
+      await withEvents(async (tx) => {
+        const hidden = await tx.galleryPost.updateManyAndReturn({
+          where: { id: postId, hiddenAt: null },
+          data: { hiddenAt: new Date(), hiddenById: viewer.id },
+          select: { id: true },
+        });
+        if (hidden.length === 0) return;
+        await emit(tx, {
+          type: "gallery_post.hidden",
+          entityId: postId,
+          actor: memberActor(viewer.id),
+          data: { reason: "moderation" },
+          request,
+        });
       });
       break;
     case "restore":
       if (!viewer.core) return fail(403);
-      // Clearing the reports too, or the next one would hide it again at once.
-      await prisma.$transaction([
-        prisma.galleryReport.deleteMany({ where: { postId } }),
-        prisma.galleryPost.updateMany({
-          where: { id: postId },
+      await withEvents(async (tx) => {
+        await tx.galleryReport.deleteMany({ where: { postId } });
+        const restored = await tx.galleryPost.updateManyAndReturn({
+          where: { id: postId, hiddenAt: { not: null } },
           data: { hiddenAt: null, hiddenById: null },
-        }),
-      ]);
+          select: { id: true },
+        });
+        if (restored.length === 0) return;
+        await emit(tx, {
+          type: "gallery_post.restored",
+          entityId: postId,
+          actor: memberActor(viewer.id),
+          data: {},
+          request,
+        });
+      });
       break;
     case "album-create": {
       const limited = checkRateLimit(request, { max: 10, windowMs: 60_000 }, `gallery:${viewer.id}`);
       if (limited) return fail(429);
-      return withAlbums(async () => ({ ok: true, albumId: await createAlbum(viewer, fields.title ?? "") }));
+      return withAlbums(async () => ({ ok: true, albumId: await createAlbum(viewer, fields.title ?? "", request) }));
     }
     case "album-rename":
       return withAlbums(async () => {
-        await renameAlbum(viewer, text("albumId"), fields.title ?? "");
+        await renameAlbum(viewer, text("albumId"), fields.title ?? "", request);
         return { ok: true };
       });
     case "album-cover":
       return withAlbums(async () => {
-        await setAlbumCover(viewer, text("albumId"), postId);
+        await setAlbumCover(viewer, text("albumId"), postId, request);
         return { ok: true };
       });
     case "album-delete":
       return withAlbums(async () => {
-        await deleteAlbum(viewer, text("albumId"));
+        await deleteAlbum(viewer, text("albumId"), request);
         return { ok: true };
       });
     case "move-to-album": {
       const post = await visiblePost(viewer, postId);
       if (!post) return fail(404);
       return withAlbums(async () => {
-        await movePostToAlbum(viewer, post, albumRefFrom(fields) ?? {});
+        await movePostToAlbum(viewer, post, albumRefFrom(fields) ?? {}, request);
         return { ok: true };
       });
     }

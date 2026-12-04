@@ -92,8 +92,8 @@ export default [
     route("admin/insights/audit-log", "admin/routes/admin.activity.tsx"),
     route("admin/platform", "admin/routes/admin.section.ts", { id: "admin-section-platform" }),
     route("admin/platform/jobs", "admin/routes/admin.jobs.tsx"),
-    route("admin/platform/infrastructure", "admin/routes/admin.infrastructure.tsx"),
     route("admin/platform/flags", "admin/routes/admin.feature-flags.tsx"),
+    route("admin/infrastructure", "admin/routes/admin.infrastructure.tsx"),
     route("admin/onboarding", "admin/routes/admin.activities.tsx"),
     route("admin/onboarding/:id", "admin/routes/admin.activities.$id.tsx"),
     route("admin/rooms", "rooms/routes/admin.rooms.tsx"),
@@ -158,6 +158,7 @@ export default [
     route("projects", "projects/routes/projects.hub.tsx"),
     route("projects/:id", "projects/routes/projects.$id.tsx"),
     route("projects/:id/showcase", "projects/routes/projects.$id.showcase.tsx"),
+    route("projects/:id/infrastructure", "projects/routes/projects.$id.infrastructure.tsx"),
     route(
       "projects/:id/partner-view",
       "projects/routes/projects.$id.partner-view.tsx",
@@ -572,6 +573,9 @@ export default [
   route("api/feature-flags/:key", "admin/routes/api.feature-flags.$key.ts"),
   route("api/infra/action", "admin/routes/api.infra.action.ts"),
   route("api/infra/config", "admin/routes/api.infra.config.ts"),
+  route("api/infra/console", "admin/routes/api.infra.console.ts"),
+  route("api/infra/fly-org", "admin/routes/api.infra.fly-org.ts"),
+  route("api/infra/setup", "admin/routes/api.infra.setup.ts"),
   route("api/infra/registry", "admin/routes/api.infra.registry.ts"),
   route("internal/jobs/tick", "jobs/routes/internal.jobs.tick.ts"),
 

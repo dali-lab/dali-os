@@ -4,7 +4,7 @@ import { prisma } from "~/lib/db.server";
 import { requireAuth, forbidden } from "~/lib/auth";
 import { isCore } from "~/lib/roles";
 import { withCors, handlePreflight } from "~/lib/cors";
-import { logAuditEvent } from "~/lib/audit";
+import { deleteDocComment, updateDocCommentBody } from "~/lib/doc-comments.server";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { addReaction, commentReactionStore } from "~/lib/reactions.server";
 import { publishCommentChange } from "~/lib/comment-events.server";
@@ -68,19 +68,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     }
     if (!canDelete) return forbidden(request);
 
-    await prisma.docComment.delete({ where: { id: comment.id } });
-    await logAuditEvent({
-      action: "comment.delete",
-      userId: auth.user.sub,
-      targetId: comment.id,
-      metadata: {
-        authorId: comment.authorId,
-        targetType: comment.targetType,
-        parentTargetId: comment.targetId,
-      },
-      request,
-    });
-    if (comment.targetType === "doc") publishCommentChange(comment.targetId);
+    await deleteDocComment({ comment, actorId: auth.user.sub, request });
     return withCors(request, Response.json({ ok: true }));
   }
 
@@ -128,12 +116,12 @@ export async function action({ request, params }: Route.ActionArgs) {
         ? keepMentionChips(newBody.data, prevSegments)
         : undefined;
 
-    await prisma.docComment.update({
-      where: { id: comment.id },
-      data: {
-        body: newBody.data,
-        ...(newBodyJson !== undefined ? { bodyJson: newBodyJson } : {}),
-      },
+    await updateDocCommentBody({
+      comment,
+      body: newBody.data,
+      bodyJson: newBodyJson,
+      actorId: auth.user.sub,
+      request,
     });
 
     // Notify newly @-mentioned users (userIds now present that weren't before).
@@ -160,7 +148,6 @@ export async function action({ request, params }: Route.ActionArgs) {
       }
     }
 
-    if (comment.targetType === "doc") publishCommentChange(comment.targetId);
     return withCors(request, Response.json({ ok: true }));
   }
 

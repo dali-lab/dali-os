@@ -1,8 +1,10 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/calendar/lib/meeting-recording.server", () => ({ purgeExpiredRecordings: vi.fn().mockResolvedValue(0) }));
 
 import { prisma } from "~/lib/db.server";
+import { purgeExpiredRecordings } from "~/calendar/lib/meeting-recording.server";
 import { runRetentionJanitor } from "~/jobs/retention-janitor.server";
 
 const mockPrisma = prisma as unknown as Record<
@@ -15,7 +17,7 @@ beforeEach(() => {
   mockPrisma.notification.deleteMany.mockResolvedValue({ count: 3 });
   mockPrisma.taskReminder.deleteMany.mockResolvedValue({ count: 2 });
   mockPrisma.meetingReminderLog.deleteMany.mockResolvedValue({ count: 1 });
-  mockPrisma.meetingRecording.deleteMany.mockResolvedValue({ count: 0 });
+  vi.mocked(purgeExpiredRecordings).mockResolvedValue(0);
 });
 
 describe("retention-janitor", () => {
@@ -67,7 +69,7 @@ describe("retention-janitor", () => {
 
   it("deletes finalized meeting recordings past their own retention window", async () => {
     const now = new Date("2026-07-15T12:00:00Z");
-    mockPrisma.meetingRecording.deleteMany.mockResolvedValue({ count: 4 });
+    vi.mocked(purgeExpiredRecordings).mockResolvedValue(4);
 
     const result = await runRetentionJanitor({
       now,
@@ -77,9 +79,7 @@ describe("retention-janitor", () => {
 
     const cutoff = new Date(now);
     cutoff.setDate(cutoff.getDate() - 30);
-    expect(mockPrisma.meetingRecording.deleteMany).toHaveBeenCalledWith({
-      where: { finalizedAt: { not: null, lt: cutoff } },
-    });
+    expect(purgeExpiredRecordings).toHaveBeenCalledWith(cutoff);
     expect(result.note).toContain("meetingRecordings=4");
   });
 });

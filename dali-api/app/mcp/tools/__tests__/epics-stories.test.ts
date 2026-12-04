@@ -1,6 +1,10 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/projects/lib/rollup-status.server", () => ({ loadProjectRollups: vi.fn() }));
 vi.mock("~/lib/roles", async (orig) => {
   const real = await orig<typeof import("~/lib/roles")>();
@@ -8,6 +12,7 @@ vi.mock("~/lib/roles", async (orig) => {
 });
 
 import { prisma } from "~/lib/db.server";
+import { emit } from "~/lib/events/emit.server";
 import { isCore, isProjectMember } from "~/lib/roles";
 import { loadProjectRollups } from "~/projects/lib/rollup-status.server";
 import type { Rollup } from "~/projects/lib/rollup-status";
@@ -49,6 +54,7 @@ const mockPrisma = prisma as unknown as {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mockPrisma.$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(prisma));
   vi.mocked(loadProjectRollups).mockResolvedValue({ epics: new Map(), stories: new Map() });
 });
 
@@ -135,6 +141,13 @@ describe("epic + story tools", () => {
       }),
     );
     expect(mockPrisma.epic.create.mock.calls[0]![0].data).not.toHaveProperty("status");
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "epic.created",
+      entityId: "e-new",
+      actor: { kind: "member", userId: "u1" },
+      data: { projectId: "p1" },
+      request: undefined,
+    });
   });
 
   it("no longer takes a legacy status input on epics or stories", () => {
@@ -196,8 +209,9 @@ describe("epic + story tools", () => {
 
   it("delete_epic removes the stories and unlinks every task from the epic and story", async () => {
     vi.mocked(isCore).mockResolvedValue(true);
-    mockPrisma.epic.findUnique.mockResolvedValue({ id: "e1", projectId: "p1" });
-    mockPrisma.$transaction.mockResolvedValue([]);
+    mockPrisma.epic.findUnique.mockResolvedValue({ id: "e1", projectId: "p1", title: "Build" });
+    (prisma as any).task.updateMany.mockResolvedValue({ count: 4 });
+    (prisma as any).userStory.deleteMany.mockResolvedValue({ count: 2 });
     const out = await runDeleteEpic("u1", { epicId: "e1" });
     expect(out).toEqual({ ok: true, epicId: "e1" });
     expect(mockPrisma.$transaction).toHaveBeenCalled();
@@ -206,6 +220,14 @@ describe("epic + story tools", () => {
       data: { epicId: null, storyId: null },
     });
     expect((prisma as any).userStory.deleteMany).toHaveBeenCalledWith({ where: { epicId: "e1" } });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "epic.deleted",
+      entityId: "e1",
+      actor: { kind: "member", userId: "u1" },
+      data: { projectId: "p1", tasksUnlinked: 4, storiesDeleted: 2 },
+      auditMetadata: { title: "Build" },
+      request: undefined,
+    });
   });
 
   it("the epic delete and manage_epic descriptions say stories are deleted", () => {
@@ -214,7 +236,7 @@ describe("epic + story tools", () => {
 
   it("create_story appends position 0 when first", async () => {
     vi.mocked(isCore).mockResolvedValue(true);
-    mockPrisma.epic.findUnique.mockResolvedValue({ id: "e1" });
+    mockPrisma.epic.findUnique.mockResolvedValue({ id: "e1", projectId: "p1" });
     mockPrisma.userStory.findFirst.mockResolvedValue(null);
     mockPrisma.userStory.create.mockResolvedValue({ id: "us1" });
     const out = await runCreateStory("u1", { epicId: "e1", title: "Story" });
@@ -225,6 +247,13 @@ describe("epic + story tools", () => {
       }),
     );
     expect(mockPrisma.userStory.create.mock.calls[0]![0].data).not.toHaveProperty("status");
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "story.created",
+      entityId: "us1",
+      actor: { kind: "member", userId: "u1" },
+      data: { projectId: "p1", epicId: "e1" },
+      request: undefined,
+    });
   });
 
   it("update_story rejects empty title", async () => {
@@ -259,6 +288,13 @@ describe("epic + story tools", () => {
     });
     mockPrisma.userStory.delete.mockResolvedValue({});
     const out = await runDeleteStory("u1", { storyId: "us1" });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "story.deleted",
+      entityId: "us1",
+      actor: { kind: "member", userId: "u1" },
+      data: { projectId: "p1" },
+      request: undefined,
+    });
     expect(out).toEqual({ ok: true, storyId: "us1" });
     expect((prisma as any).task.updateMany).toHaveBeenCalledWith({ where: { storyId: "us1" }, data: { storyId: null } });
     expect(isProjectMember).toHaveBeenCalledWith("u1", "p1");
@@ -274,7 +310,6 @@ describe("epic + story tools", () => {
 
     mockPrisma.userStory.findUnique.mockResolvedValue({ id: "us1", epic: { projectId: "p1" } });
     mockPrisma.userStory.update.mockResolvedValue({});
-    mockPrisma.$transaction.mockResolvedValue([]);
     vi.mocked(loadProjectRollups).mockResolvedValue({
       epics: new Map(),
       stories: new Map([["us1", rollup("InProgress")]]),

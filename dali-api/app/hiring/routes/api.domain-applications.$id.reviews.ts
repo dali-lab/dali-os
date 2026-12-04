@@ -5,6 +5,7 @@ import { requireAuth } from "~/lib/auth";
 import { isCore, hasCycleAccess } from "~/lib/roles";
 import { parseJson, idSchema } from "~/lib/validate";
 import { requireApiSignedOrForbidden } from "~/hiring/lib/confidentiality";
+import { createReviews } from "~/hiring/lib/reviews.server";
 
 const CreateReviewSchema = z.object({
   cycleReviewerId: idSchema,
@@ -110,11 +111,12 @@ export async function action({ request, params }: Route.ActionArgs) {
     }
   }
 
-  const review = await prisma.applicationReview.create({
-    data: {
-      domainApplicationId: params.id,
-      cycleReviewerId,
-    },
+  const [review] = await createReviews({
+    cycleId: cycle.id,
+    actorId: auth.user.sub,
+    source: "manual",
+    rows: [{ domainApplicationId: params.id, cycleReviewerId }],
+    request,
   });
 
   return Response.json(review, { status: 201 });

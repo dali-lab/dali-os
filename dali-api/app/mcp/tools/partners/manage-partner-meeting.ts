@@ -189,6 +189,7 @@ export async function runManagePartnerMeeting(
           : undefined;
 
       const created = await createScheduledMeeting({
+        source: "partner",
         organizerId: callerId,
         organizerEmail,
         title:

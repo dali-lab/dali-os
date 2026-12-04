@@ -1,4 +1,7 @@
 import { prisma } from "~/lib/db.server";
+import { emit, memberActor, withEvents, type EventTx } from "~/lib/events/emit.server";
+import { updateProjectSettings } from "~/projects/lib/project-settings.server";
+import { insertPartnerApplication } from "./partner-application-create.server";
 import { currentTerm } from "~/lib/roles";
 import type { Prisma } from "~/generated/prisma/client";
 import { logPartnerActivity, setApplicationStage } from "./partner-activity.server";
@@ -58,6 +61,7 @@ export async function startProjectReturn(input: {
   projectId: string;
   targetTermIds: string[];
   actorUserId: string;
+  request?: Request;
 }): Promise<StartReturnResult> {
   const targetTermIds = [...new Set(input.targetTermIds.filter(Boolean))];
   if (targetTermIds.length === 0) return { ok: false, error: "no-terms" };
@@ -108,31 +112,41 @@ export async function startProjectReturn(input: {
     _min: { position: true },
   });
 
-  const created = await prisma.partnerApplication.create({
-    data: {
-      title: project.name,
-      iconEmoji: project.iconEmoji,
-      applicantContactId: applicant.contactId,
-      partnerOrgId: applicant.orgId,
-      continuesProjectId: project.id,
-      stage: "New",
-      position: (topOfNew._min.position ?? 1) - 1,
-      source: "Renewal",
-      targetTerms: { create: targetTermIds.map((termId) => ({ termId })) },
-      domains: {
-        create: lastSpots
-          .filter((s) => (s._sum.slots ?? 0) > 0)
-          .map((s) => ({ domainId: s.domainId, expectedMembers: s._sum.slots ?? 0 })),
+  const created = await withEvents(async (tx) => {
+    const row = await insertPartnerApplication(
+      tx,
+      {
+        title: project.name,
+        iconEmoji: project.iconEmoji,
+        applicantContactId: applicant.contactId,
+        partnerOrgId: applicant.orgId,
+        continuesProjectId: project.id,
+        stage: "New",
+        position: (topOfNew._min.position ?? 1) - 1,
+        source: "Renewal",
+        targetTerms: { create: targetTermIds.map((termId) => ({ termId })) },
+        domains: {
+          create: lastSpots
+            .filter((s) => (s._sum.slots ?? 0) > 0)
+            .map((s) => ({ domainId: s.domainId, expectedMembers: s._sum.slots ?? 0 })),
+        },
       },
-    },
-    select: { id: true },
-  });
-
-  await logPartnerActivity(prisma, {
-    applicationId: created.id,
-    actorUserId: input.actorUserId,
-    type: "Created",
-    metadata: { source: "Renewal", continuesProjectId: project.id },
+      { actorUserId: input.actorUserId, request: input.request },
+    );
+    await logPartnerActivity(tx, {
+      applicationId: row.id,
+      actorUserId: input.actorUserId,
+      type: "Created",
+      metadata: { source: "Renewal", continuesProjectId: project.id },
+    });
+    await emit(tx, {
+      type: "project.return.started",
+      entityId: row.id,
+      actor: memberActor(input.actorUserId),
+      data: { projectId: project.id, targetTermIds },
+      request: input.request,
+    });
+    return row;
   });
   await notifyPartners({
     eventType: "partner.inquiry_received",
@@ -212,7 +226,7 @@ export async function reopenProjectFromApplication(
     });
   }
 
-  await tx.project.update({ where: { id: projectId }, data: { status: "Active" } });
+  await updateProjectSettings({ projectId, actorId: actorUserId, isCore: true, patch: { status: "Active" }, request }, tx as EventTx);
 
   const note = await tx.planningNote.findUnique({ where: { applicationId: app.id }, select: { id: true, body: true } });
   if (note) {

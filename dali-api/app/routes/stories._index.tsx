@@ -32,19 +32,19 @@ export async function loader({ request }: Route.LoaderArgs) {
 // Core's curation. Each change names one post; the order is worked out
 // server-side (see blog-post.server.ts).
 export async function action({ request }: Route.ActionArgs) {
-  const { core } = await requireStoriesViewer(request);
+  const { user, core } = await requireStoriesViewer(request);
   if (!core) throw new Response("Forbidden", { status: 403 });
   const form = await request.formData();
   const postId = String(form.get("postId") ?? "");
   switch (form.get("intent")) {
     case "pin":
-      await pinBlogPostToTop(postId);
+      await pinBlogPostToTop(postId, user.sub, { request });
       break;
     case "unpin":
-      await unpinBlogPost(postId);
+      await unpinBlogPost(postId, user.sub, { request });
       break;
     case "move":
-      await moveBlogPostPin(postId, form.get("by") === "-1" ? -1 : 1);
+      await moveBlogPostPin(postId, form.get("by") === "-1" ? -1 : 1, user.sub, { request });
       break;
     default:
       throw new Response("Bad request", { status: 400 });

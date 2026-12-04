@@ -1,11 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/community/lib/opportunity-writes.server", () => ({ createOpportunityPost: vi.fn().mockResolvedValue({ id: "p1" }) }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/notify.server", () => ({
   notify: vi.fn().mockResolvedValue({ inApp: 1, emailed: 0, slackDmed: 0 }),
 }));
 
 import { prisma } from "~/lib/db.server";
+import { createOpportunityPost } from "~/community/lib/opportunity-writes.server";
+import { emit } from "~/lib/events/emit.server";
 import { notify } from "~/lib/notify.server";
 import {
   linkReferralToApplication,
@@ -29,6 +36,7 @@ function uniqueViolation() {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  db.$transaction = vi.fn((fn: (t: unknown) => unknown) => fn(db));
   db.partnerReferral = {
     findMany: vi.fn().mockResolvedValue([referral]),
     update: vi.fn().mockResolvedValue({}),
@@ -38,7 +46,7 @@ beforeEach(() => {
     findMany: vi.fn().mockResolvedValue([]),
   };
   db.project = { findUnique: vi.fn().mockResolvedValue({ name: "Care Tracker" }) };
-  db.opportunityPost = { create: vi.fn().mockResolvedValue({}) };
+  vi.mocked(createOpportunityPost).mockResolvedValue({ id: "p1" });
 });
 
 describe("loadMyReferrals", () => {
@@ -73,7 +81,13 @@ describe("linkReferralToApplication", () => {
       where: { id: "r1" },
       data: { partnerApplicationId: "app1" },
     });
-    expect(db.opportunityPost.create).not.toHaveBeenCalled();
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "partner.referral.linked",
+      entityId: "r1",
+      actor: { kind: "member", userId: "core1" },
+      data: { applicationId: "app1" },
+    });
+    expect(createOpportunityPost).not.toHaveBeenCalled();
     expect(notify).not.toHaveBeenCalled();
   });
 
@@ -83,6 +97,7 @@ describe("linkReferralToApplication", () => {
       where: { id: "r1" },
       data: { partnerApplicationId: null },
     });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, expect.objectContaining({ data: { applicationId: null } }));
     expect(db.partnerApplication.findUnique).not.toHaveBeenCalled();
   });
 
@@ -93,6 +108,7 @@ describe("linkReferralToApplication", () => {
       error: "Application not found",
     });
     expect(db.partnerReferral.update).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("posts and notifies when the application is already a project", async () => {
@@ -101,13 +117,13 @@ describe("linkReferralToApplication", () => {
     expect(db.partnerReferral.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { partnerApplicationId: "app1", id: "r1" } }),
     );
-    expect(db.opportunityPost.create).toHaveBeenCalledTimes(1);
+    expect(createOpportunityPost).toHaveBeenCalledTimes(1);
     expect(notify).toHaveBeenCalledTimes(1);
   });
 
   it("still links when posting fails", async () => {
     db.partnerApplication.findUnique.mockResolvedValue({ id: "app1", resultingProjectId: "p1" });
-    db.opportunityPost.create.mockRejectedValue(new Error("db down"));
+    vi.mocked(createOpportunityPost).mockRejectedValue(new Error("db down"));
     vi.spyOn(console, "error").mockImplementation(() => {});
     expect(await linkReferralToApplication("r1", "app1", "core1")).toEqual({ ok: true });
   });
@@ -120,16 +136,14 @@ describe("onApplicationBecameProject", () => {
       { ...referral, id: "r2", referredByUserId: "u2", partnerOrgName: null, referredBy: { firstName: "Grace", lastName: "Hopper" } },
     ]);
     await onApplicationBecameProject("app1", "p1");
-    expect(db.opportunityPost.create).toHaveBeenCalledTimes(2);
-    expect(db.opportunityPost.create).toHaveBeenNthCalledWith(1, {
-      data: {
-        kind: "DaliUpdate",
-        authorId: null,
-        body: "Acme Health is now a DALI project: Care Tracker. It started with a referral from Ada Lovelace.",
-        partnerReferralId: "r1",
-      },
+    expect(createOpportunityPost).toHaveBeenCalledTimes(2);
+    expect(createOpportunityPost).toHaveBeenNthCalledWith(1, {
+      kind: "DaliUpdate",
+      authorId: null,
+      body: "Acme Health is now a DALI project: Care Tracker. It started with a referral from Ada Lovelace.",
+      partnerReferralId: "r1",
     });
-    expect(db.opportunityPost.create.mock.calls[1][0].data.body).toContain("Pat is now a DALI project");
+    expect(vi.mocked(createOpportunityPost).mock.calls[1]![0].body).toContain("Pat is now a DALI project");
     expect(notify).toHaveBeenCalledWith({
       eventType: "opportunities.referral_shipped",
       message: {
@@ -143,7 +157,7 @@ describe("onApplicationBecameProject", () => {
   });
 
   it("is idempotent: a repeat hits the unique constraint, posts nothing and notifies nobody", async () => {
-    db.opportunityPost.create.mockRejectedValue(uniqueViolation());
+    vi.mocked(createOpportunityPost).mockRejectedValue(uniqueViolation());
     await onApplicationBecameProject("app1", "p1");
     expect(notify).not.toHaveBeenCalled();
   });
@@ -151,7 +165,7 @@ describe("onApplicationBecameProject", () => {
   it("does nothing when no referral is linked", async () => {
     db.partnerReferral.findMany.mockResolvedValue([]);
     await onApplicationBecameProject("app1", "p1");
-    expect(db.opportunityPost.create).not.toHaveBeenCalled();
+    expect(createOpportunityPost).not.toHaveBeenCalled();
     expect(notify).not.toHaveBeenCalled();
   });
 

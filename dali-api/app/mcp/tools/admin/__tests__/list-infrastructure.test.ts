@@ -44,7 +44,9 @@ const CORE_ROLES = {
 
 const FLEET_RESULT = {
   unlinked: [],
-  knownOrgs: { fly: [], neon: [] },
+  unlinkedVaultGroups: [],
+  rosters: {},
+  knownOrgs: { fly: [], neon: [], vaultGroups: null, vaultCollections: [] },
   lastSweep: "2026-09-10T00:00:00.000Z",
   protectedFly: ["dali-prod"],
   protectedNeon: ["proj-main"],
@@ -59,12 +61,17 @@ const FLEET_RESULT = {
       flyAppNames: [],
       flyOrgApps: [],
       neonProjectIds: ["proj-main"],
+      vaultwardenGroupId: null,
+      vault: null,
+      vaultOrgUrl: null,
       neonOrgProjects: [{ id: "proj-main", name: "main" }],
       neonPlan: "launch",
       neonCost: null,
       neonBranchUsage: {},
       hasFlyReadToken: true,
       hasFlyWriteToken: false,
+      hasFlyOrgToken: false,
+      flyWholeOrg: false,
       fly: {
         orgSlug: "dali-org",
         apps: [
@@ -129,6 +136,10 @@ const FLEET_RESULT = {
       usage: [],
         neonDaily: [],
         flyDaily: [],
+        flyCost: null,
+        neonMonthUsage: {},
+        flyError: null,
+        neonAccess: null,
     },
   ],
 };

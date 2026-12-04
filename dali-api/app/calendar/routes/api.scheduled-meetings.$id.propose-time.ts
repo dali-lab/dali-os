@@ -5,6 +5,7 @@ import { requireAuth, forbidden, isNonMember } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { parseJson } from "~/lib/validate";
 import { notify } from "~/lib/notify.server";
+import { createTimeProposal } from "~/calendar/lib/meeting-proposals.server";
 import { fullName } from "~/lib/display";
 
 const Schema = z.object({
@@ -53,13 +54,10 @@ export async function action({ request, params }: Route.ActionArgs) {
     return withCors(request, Response.json({ error: "You are not invited to this meeting" }, { status: 403 }));
   }
 
-  await prisma.meetingTimeProposal.create({
-    data: {
-      scheduledMeetingId: meetingId,
-      proposedByUserId: actorId,
-      proposedStart: new Date(body.proposedStart),
-      status: "Pending",
-    },
+  await createTimeProposal({
+    meetingId,
+    proposedByUserId: actorId,
+    proposedStart: new Date(body.proposedStart),
   });
 
   const proposer = await prisma.user.findUnique({

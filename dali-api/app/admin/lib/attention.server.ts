@@ -1,5 +1,6 @@
 import { prisma } from "~/lib/db.server";
 import type { AdminAlertKey } from "~/admin/adminNav";
+import { storedNeedsYouCount } from "~/lib/infra/needs-count.server";
 
 export type AttentionItem = {
   key: string;
@@ -20,13 +21,14 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 
 /** What the Overview flags and the sidebar counts: dead messages and failing jobs. */
 export async function loadAdminAttention(): Promise<AdminAttention> {
-  const [dead, failingJobs] = await Promise.all([
+  const [dead, failingJobs, infrastructure] = await Promise.all([
     prisma.outboundMessage.count({ where: { status: "Dead" } }),
     prisma.scheduledJob.findMany({
       where: { enabled: true, lastStatus: "Error" },
       select: { name: true, lastError: true },
       orderBy: { name: "asc" },
     }),
+    storedNeedsYouCount(),
   ]);
 
   const items: AttentionItem[] = [];
@@ -53,5 +55,5 @@ export async function loadAdminAttention(): Promise<AdminAttention> {
     });
   }
 
-  return { counts: { messaging: dead, platform: failingJobs.length }, items };
+  return { counts: { messaging: dead, platform: failingJobs.length, infrastructure }, items };
 }

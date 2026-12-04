@@ -6,6 +6,7 @@ const h = vi.hoisted(() => ({
     serviceAccount: { create: vi.fn(), findUnique: vi.fn(), findMany: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
     project: { findUnique: vi.fn() },
     apiKey: { updateMany: vi.fn() },
+    webhookSubscription: { updateMany: vi.fn() },
     dALIMember: { findMany: vi.fn() },
     $transaction: vi.fn(),
   },
@@ -115,6 +116,14 @@ describe("updateServiceAccount", () => {
   };
   beforeEach(() => db.serviceAccount.findUnique.mockResolvedValue(current));
 
+  it("turns off the account's webhooks when it is switched off from the edit form", async () => {
+    await updateServiceAccount({ id: "sa1", actorUserId: "admin1", enabled: false });
+    expect(db.webhookSubscription.updateMany).toHaveBeenCalledWith({
+      where: { serviceAccountId: "sa1", disabledAt: null },
+      data: { disabledAt: expect.any(Date), disabledReason: "account_disabled" },
+    });
+  });
+
   it("is for admins only", async () => {
     h.isAdmin.mockResolvedValue(false);
     await expect(updateServiceAccount({ id: "sa1", actorUserId: "u9", name: "x" })).rejects.toMatchObject({ status: 403 });
@@ -170,10 +179,20 @@ describe("disableServiceAccount", () => {
     expect(h.logAuditEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "service_account.disable" }));
   });
 
+  it("turns off the account's webhooks with it", async () => {
+    db.serviceAccount.updateMany.mockResolvedValue({ count: 1 });
+    await disableServiceAccount({ id: "sa1", actorUserId: "admin1" });
+    expect(db.webhookSubscription.updateMany).toHaveBeenCalledWith({
+      where: { serviceAccountId: "sa1", disabledAt: null },
+      data: { disabledAt: expect.any(Date), disabledReason: "account_disabled" },
+    });
+  });
+
   it("does nothing for an account that is already off", async () => {
     db.serviceAccount.updateMany.mockResolvedValue({ count: 0 });
     expect(await disableServiceAccount({ id: "sa1", actorUserId: "admin1" })).toBe(false);
     expect(h.logAuditEvent).not.toHaveBeenCalled();
+    expect(db.webhookSubscription.updateMany).not.toHaveBeenCalled();
   });
 
   it("is for admins unless the system does it", async () => {

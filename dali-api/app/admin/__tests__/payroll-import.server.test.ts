@@ -9,11 +9,13 @@ vi.mock("~/admin/lib/payroll-csv", () => ({
   parseNotesCsv: vi.fn(),
   CsvHeaderError,
 }));
+vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("~/admin/lib/payroll-ingest.server", () => ({
   ingestTimesheet: vi.fn(),
   ingestNotes: vi.fn(),
 }));
 
+import { logAuditEvent } from "~/lib/audit";
 import { parseTimesheetCsv, parseNotesCsv } from "~/admin/lib/payroll-csv";
 import { ingestTimesheet, ingestNotes } from "~/admin/lib/payroll-ingest.server";
 import { importPayrollCsvs, PayrollImportError } from "~/admin/lib/payroll-import.server";
@@ -60,6 +62,50 @@ describe("importPayrollCsvs", () => {
     ).rejects.toThrow("Missing required column: NetID");
     expect(ingestTimesheet).toHaveBeenCalledWith([], { fileName: "t.csv", uploadedById: "u1" });
     expect(ingestNotes).not.toHaveBeenCalled();
+  });
+
+  it("hands the uploader, file and request to each ingest", async () => {
+    const request = new Request("http://x");
+    await importPayrollCsvs({ timesheet: TIMESHEET, notes: NOTES, uploadedById: "u1", request });
+    expect(ingestTimesheet).toHaveBeenCalledWith([], { fileName: "t.csv", uploadedById: "u1", request });
+    expect(ingestNotes).toHaveBeenCalledWith([], { fileName: NOTES.fileName, uploadedById: "u1", request });
+  });
+
+  it("writes one summary audit row with the file pair, counts and row errors", async () => {
+    const request = new Request("http://x");
+    vi.mocked(parseTimesheetCsv).mockReturnValue({ rows: [], errors: [{ line: 2 }, { line: 3 }] } as never);
+    await importPayrollCsvs({ timesheet: TIMESHEET, notes: NOTES, uploadedById: "u1", request });
+    expect(logAuditEvent).toHaveBeenCalledExactlyOnceWith({
+      action: "payroll.upload.summary",
+      userId: "u1",
+      metadata: {
+        timesheetFile: "t.csv",
+        notesFile: "n.csv",
+        periods: ["P1"],
+        rowsCreated: 3,
+        rowsReplaced: 1,
+        rowErrors: 2,
+        notesRowErrors: 0,
+      },
+      request,
+    });
+  });
+
+  it("still writes the summary when every row is invalid", async () => {
+    vi.mocked(parseTimesheetCsv).mockReturnValue({ rows: [], errors: [{ line: 2 }] } as never);
+    vi.mocked(ingestTimesheet).mockResolvedValue({ periods: [], invalidPeriods: [] } as never);
+    await importPayrollCsvs({ timesheet: TIMESHEET, uploadedById: "u1" });
+    expect(vi.mocked(logAuditEvent).mock.calls[0]![0]).toMatchObject({
+      metadata: { periods: [], rowsCreated: 0, rowErrors: 1, notesFile: null, notesRowErrors: null },
+    });
+  });
+
+  it("writes no summary when the timesheet header is wrong", async () => {
+    vi.mocked(parseTimesheetCsv).mockImplementation(() => {
+      throw new CsvHeaderError("bad");
+    });
+    await expect(importPayrollCsvs({ timesheet: TIMESHEET, uploadedById: "u1" })).rejects.toThrow();
+    expect(logAuditEvent).not.toHaveBeenCalled();
   });
 
   it("returns the page's summary shape", async () => {

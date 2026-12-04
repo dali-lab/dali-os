@@ -1,4 +1,5 @@
 import { prisma } from "~/lib/db.server";
+import { updatePage } from "~/drive/lib/page-update.server";
 import { canEditPageMetadata, isRenamableWorkspace, resolveRenameTitle } from "~/drive/lib/page-rename.server";
 import { pageDepth, MAX_PAGE_DEPTH, isAncestorOf } from "~/lib/pages.server";
 import { announceAgent, pagePresenceRoom } from "~/collab/agent-presence.server";
@@ -110,11 +111,7 @@ export async function runUpdatePage(callerId: string, input: Input) {
     throw new UpdatePageError("Nothing to update", 400);
   }
 
-  const updated = await prisma.page.update({
-    where: { id: page.id },
-    data,
-    select: { id: true, title: true, iconEmoji: true, parentPageId: true },
-  });
+  const updated = await updatePage({ pageId: page.id, data, actorId: callerId });
   void announceAgent({ action: "editing", presenceRoom: pagePresenceRoom(page.id) });
 
   return {

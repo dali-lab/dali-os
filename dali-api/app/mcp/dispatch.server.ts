@@ -1,6 +1,7 @@
 import { validateInput, type JsonSchema } from "~/lib/mcp-input";
 import { logMcpToolCall, type McpToolOrigin, type ToolPrincipal } from "./audit.server";
 import { isFeatureEnabled } from "~/lib/feature-flags.server";
+import { runAsMemberOnly } from "~/lib/member-only.server";
 import { getUserRoles } from "~/lib/roles";
 import { audienceAllows, keyAllowsTool } from "./tool-policy";
 import {
@@ -31,7 +32,13 @@ export type DispatchResult =
 const principalAllows = (name: string, principal: ToolPrincipal): boolean =>
   principal.kind !== "apiKey" || keyAllowsTool(name, principal.servicePolicy);
 
-export async function visibleToolDefs(caller: ToolCaller): Promise<McpToolDef[]> {
+const asPrincipal = <T>(principal: ToolPrincipal, fn: () => Promise<T>): Promise<T> =>
+  principal.kind === "apiKey" ? runAsMemberOnly(fn) : fn();
+
+export const visibleToolDefs = (caller: ToolCaller): Promise<McpToolDef[]> =>
+  asPrincipal(caller.principal, () => computeVisibleToolDefs(caller));
+
+async function computeVisibleToolDefs(caller: ToolCaller): Promise<McpToolDef[]> {
   const roles = await getUserRoles(caller.user.id, caller.request);
   const inScope = registryToolDefs().filter(
     (d) =>
@@ -55,11 +62,10 @@ export async function visibleToolDefs(caller: ToolCaller): Promise<McpToolDef[]>
   });
 }
 
-export async function dispatchTool(
-  name: string | undefined,
-  rawArgs: unknown,
-  caller: ToolCaller,
-): Promise<DispatchResult> {
+export const dispatchTool = (name: string | undefined, rawArgs: unknown, caller: ToolCaller): Promise<DispatchResult> =>
+  asPrincipal(caller.principal, () => runTool(name, rawArgs, caller));
+
+async function runTool(name: string | undefined, rawArgs: unknown, caller: ToolCaller): Promise<DispatchResult> {
   const unknown = { ok: false, code: -32601, status: 404, message: `Unknown tool: ${name}` } as const;
   const tool = name ? findRegistryTool(name) : undefined;
   if (!tool || !principalAllows(tool.def.name, caller.principal)) return unknown;

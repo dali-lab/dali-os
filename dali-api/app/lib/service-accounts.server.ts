@@ -140,6 +140,7 @@ export async function updateServiceAccount(args: UpdateServiceAccountInput): Pro
         ...(args.enabled === false && !current.disabledAt ? { disabledAt: new Date() } : {}),
       },
     });
+    if (args.enabled === false && !current.disabledAt) await disableAccountWebhooks(tx, current.id);
     if (!policyChanged && !projectChanged) return;
     const revokeAll = current.policy === "public_site" || next.policy === "public_site";
     if (!revokeAll && next.policy === "project") return;
@@ -163,6 +164,12 @@ export async function updateServiceAccount(args: UpdateServiceAccountInput): Pro
   });
 }
 
+const disableAccountWebhooks = (client: Pick<typeof prisma, "webhookSubscription">, serviceAccountId: string) =>
+  client.webhookSubscription.updateMany({
+    where: { serviceAccountId, disabledAt: null },
+    data: { disabledAt: new Date(), disabledReason: "account_disabled" },
+  });
+
 export async function disableServiceAccount(args: {
   id: string;
   actorUserId: string | null;
@@ -175,6 +182,7 @@ export async function disableServiceAccount(args: {
     data: { disabledAt: new Date() },
   });
   if (count === 0) return false;
+  await disableAccountWebhooks(prisma, args.id);
   await logAuditEvent({
     action: "service_account.disable",
     userId: args.actorUserId,

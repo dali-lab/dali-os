@@ -1,4 +1,5 @@
 import { redirect, useLoaderData, useSearchParams } from "react-router";
+import { setApplicationHiringNote } from "~/hiring/lib/application-status.server";
 import { isAdminOnlyCycle } from "~/hiring/lib/applicant-groups";
 import { safeParseJsonString } from "~/forms/lib/forms-data";
 import type { Route } from "./+types/applications.$domainApplicationId";
@@ -607,9 +608,12 @@ export async function action({ request, params }: Route.ActionArgs) {
   const gate = await requireApiSignedOrForbidden(auth.user.sub, da.application.applicationCycleId);
   if (gate) return gate;
 
-  await prisma.application.update({
-    where: { id: da.application.id },
-    data: { hiringNote: normalizeHiringNote(form.get("note")) },
+  await setApplicationHiringNote({
+    applicationId: da.application.id,
+    cycleId: da.application.applicationCycleId,
+    note: normalizeHiringNote(form.get("note")),
+    actorId: auth.user.sub,
+    request,
   });
   return { ok: true };
 }

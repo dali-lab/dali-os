@@ -1,5 +1,5 @@
 import { prisma } from "~/lib/db.server";
-import { logAuditEvent } from "~/lib/audit";
+import { emit, memberActor, withEvents } from "~/lib/events/emit.server";
 import { personName } from "~/lib/core-members.server";
 import {
   isValidWeek,
@@ -191,17 +191,18 @@ export async function createMilestone(
     orderBy: { position: "desc" },
     select: { position: true },
   });
-  const created = await prisma.coreMilestone.create({
-    data: {
-      termId: input.termId,
-      week: input.week,
-      kind,
-      title,
-      notes: cleanNotes(input.notes),
-      position: last ? last.position + 1 : 0,
-      owners: { create: ownerIds.map((userId) => ({ userId })) },
-    },
-    select: {
+  const created = await withEvents(async (tx) => {
+    const row = await tx.coreMilestone.create({
+      data: {
+        termId: input.termId,
+        week: input.week,
+        kind,
+        title,
+        notes: cleanNotes(input.notes),
+        position: last ? last.position + 1 : 0,
+        owners: { create: ownerIds.map((userId) => ({ userId })) },
+      },
+      select: {
         id: true,
         week: true,
         kind: true,
@@ -211,13 +212,15 @@ export async function createMilestone(
         showOnProjects: true,
         ...OWNER_SELECT,
       },
-  });
-  await logAuditEvent({
-    action: "core.milestone.create",
-    userId: actor.userId,
-    targetId: created.id,
-    request: actor.request,
-    metadata: { termId: input.termId, week: input.week, kind },
+    });
+    await emit(tx, {
+      type: "core.milestone.created",
+      entityId: row.id,
+      actor: memberActor(actor.userId),
+      data: { termId: input.termId, week: input.week, kind },
+      request: actor.request,
+    });
+    return row;
   });
   return toItem(created as unknown as Row);
 }
@@ -247,7 +250,7 @@ export async function updateMilestone(
   const ownerIds = input.ownerIds ? await assertOwners(existing.termId, input.ownerIds) : null;
   const kindChanged = input.kind !== undefined && input.kind !== existing.kind;
 
-  const row = await prisma.$transaction(async (tx) => {
+  const row = await withEvents(async (tx) => {
     const data: Record<string, unknown> = {};
     if (input.title !== undefined) data.title = input.title.trim();
     if (input.notes !== undefined) data.notes = cleanNotes(input.notes);
@@ -278,16 +281,16 @@ export async function updateMilestone(
     if (kindChanged) {
       await writePositions(tx, await sectionIds(tx, existing.termId, existing.week, existing.kind));
     }
+    await emit(tx, {
+      type: "core.milestone.updated",
+      entityId: existing.id,
+      actor: memberActor(actor.userId),
+      data: { termId: existing.termId, fields: Object.keys(input).filter((k) => k !== "id") },
+      request: actor.request,
+    });
     return updated;
   });
 
-  await logAuditEvent({
-    action: "core.milestone.update",
-    userId: actor.userId,
-    targetId: existing.id,
-    request: actor.request,
-    metadata: { fields: Object.keys(input).filter((k) => k !== "id") },
-  });
   return { deleted: false, item: toItem(row as unknown as Row) };
 }
 
@@ -305,7 +308,7 @@ export async function moveMilestone(
     throw new MilestoneError("A milestone can only move within its term");
   }
 
-  await prisma.$transaction(async (tx) => {
+  await withEvents(async (tx) => {
     const sameWeek = input.toWeek === existing.week;
     const target = (await sectionIds(tx, existing.termId, input.toWeek, existing.kind)).filter(
       (i) => i.id !== existing.id,
@@ -319,15 +322,15 @@ export async function moveMilestone(
     if (!sameWeek) {
       await writePositions(tx, await sectionIds(tx, existing.termId, existing.week, existing.kind));
     }
+    await emit(tx, {
+      type: "core.milestone.moved",
+      entityId: existing.id,
+      actor: memberActor(actor.userId),
+      data: { termId: existing.termId, fromWeek: existing.week, toWeek: input.toWeek },
+      request: actor.request,
+    });
   });
 
-  await logAuditEvent({
-    action: "core.milestone.move",
-    userId: actor.userId,
-    targetId: existing.id,
-    request: actor.request,
-    metadata: { fromWeek: existing.week, toWeek: input.toWeek },
-  });
   return listItems(existing.termId);
 }
 
@@ -337,16 +340,16 @@ export async function deleteMilestone(id: string, actor: Actor) {
     select: { id: true, termId: true, week: true, kind: true },
   });
   if (!existing) throw new MilestoneError("Milestone not found", 404);
-  await prisma.$transaction(async (tx) => {
+  await withEvents(async (tx) => {
     await tx.coreMilestone.delete({ where: { id } });
     await writePositions(tx, await sectionIds(tx, existing.termId, existing.week, existing.kind));
-  });
-  await logAuditEvent({
-    action: "core.milestone.delete",
-    userId: actor.userId,
-    targetId: id,
-    request: actor.request,
-    metadata: { termId: existing.termId, week: existing.week, kind: existing.kind },
+    await emit(tx, {
+      type: "core.milestone.deleted",
+      entityId: id,
+      actor: memberActor(actor.userId),
+      data: { termId: existing.termId, week: existing.week, kind: existing.kind },
+      request: actor.request,
+    });
   });
 }
 
@@ -376,7 +379,7 @@ export async function fillTermFromPreviousTerm(termId: string, actor: Actor) {
     ).map((a) => a.userId),
   );
   const counters = new Map<string, number>();
-  await prisma.$transaction(async (tx) => {
+  await withEvents(async (tx) => {
     for (const s of toCopy) {
       const key = `${s.week}:${s.kind}`;
       const position = counters.get(key) ?? 0;
@@ -395,13 +398,13 @@ export async function fillTermFromPreviousTerm(termId: string, actor: Actor) {
         },
       });
     }
-  });
-  await logAuditEvent({
-    action: "core.milestone.fill",
-    userId: actor.userId,
-    targetId: termId,
-    request: actor.request,
-    metadata: { fromTermId: previous.id, copied: toCopy.length },
+    await emit(tx, {
+      type: "core.milestone.term_filled",
+      entityId: termId,
+      actor: memberActor(actor.userId),
+      data: { fromTermId: previous.id, copied: toCopy.length },
+      request: actor.request,
+    });
   });
   return { copied: toCopy.length };
 }

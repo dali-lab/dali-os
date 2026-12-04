@@ -198,6 +198,13 @@ describe("MCP registry invariants", () => {
     expect(TOOL_AUDIENCE.remind_agreement_signers).toBe("core");
   });
 
+  it("keeps the tools that hard-gate on Core out of reach of API keys", () => {
+    for (const name of ["list_waitlist", "list_infrastructure"]) {
+      expect(TOOL_AUDIENCE[name]).toBe("core");
+      expect(keyAllowsTool(name, null)).toBe(false);
+    }
+  });
+
   it("names only registered tools in the tool policy", () => {
     const names = new Set(REGISTRY_TOOLS.map((t) => t.def.name));
     const listed = [...Object.keys(TOOL_AUDIENCE), ...ADDITIVE_TOOLS, ...OPEN_WORLD_TOOLS];

@@ -2,10 +2,12 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/notify.server", () => ({ notify: vi.fn() }));
+vi.mock("~/community/lib/opportunity-writes.server", () => ({ closeOpportunityPostsAsSystem: vi.fn() }));
 vi.mock("~/community/lib/job-link.server", () => ({ checkJobLinkAlive: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { notify } from "~/lib/notify.server";
+import { closeOpportunityPostsAsSystem } from "~/community/lib/opportunity-writes.server";
 import { checkJobLinkAlive } from "~/community/lib/job-link.server";
 import { runOpportunitiesFreshness } from "~/jobs/opportunities-freshness.server";
 
@@ -44,14 +46,13 @@ beforeEach(() => {
       "stillOpenAskedAt" in args.where ? askCandidates : linked,
     ),
     updateMany: vi.fn().mockImplementation(async (args: { where: Record<string, unknown> }) => {
-      if (args.where.kind === "ChatAsk") return { count: chatCount };
-      if (args.where.stillOpenAskedAt && typeof args.where.stillOpenAskedAt === "object" && "lt" in (args.where.stillOpenAskedAt as object)) {
-        return { count: unansweredCount };
-      }
       if (args.where.stillOpenAskedAt === null) return { count: claimCount };
       return { count: 1 };
     }),
   } as never;
+  vi.mocked(closeOpportunityPostsAsSystem).mockImplementation(async ({ reason }) =>
+    reason === "unanswered" ? unansweredCount : reason === "expired" ? chatCount : 1,
+  );
   mockNotify.mockResolvedValue({ inApp: 1, emailed: 0, slackDmed: 0 });
   mockAlive.mockResolvedValue("alive");
 });
@@ -112,9 +113,10 @@ describe("runOpportunitiesFreshness", () => {
   it("closes jobs whose ask went unanswered past closeAfterDays", async () => {
     unansweredCount = 3;
     const res = await runOpportunitiesFreshness(ctx);
-    expect(db.opportunityPost.updateMany).toHaveBeenCalledWith({
+    expect(closeOpportunityPostsAsSystem).toHaveBeenCalledWith({
       where: { kind: "Job", closedAt: null, stillOpenAskedAt: { lt: ago(7) } },
       data: { closedAt: NOW },
+      reason: "unanswered",
     });
     expect(res.items).toBe(3);
     expect(res.note).toContain("closed 3");
@@ -130,11 +132,13 @@ describe("runOpportunitiesFreshness", () => {
       url.endsWith("dead") ? "dead" : url.endsWith("unknown") ? "unknown" : "alive",
     );
     const res = await runOpportunitiesFreshness(ctx);
-    const closes = db.opportunityPost.updateMany.mock.calls.filter(
-      ([a]) => (a as { where: { id?: string } }).where.id && (a as { data: object }).data && "closedAt" in (a as { data: object }).data,
-    );
-    expect(closes).toHaveLength(1);
-    expect(closes[0][0]).toEqual({ where: { id: "dead", closedAt: null }, data: { closedAt: NOW, linkCheckedAt: NOW } });
+    const deadCloses = vi.mocked(closeOpportunityPostsAsSystem).mock.calls.filter(([a]) => a.reason === "dead_link");
+    expect(deadCloses).toHaveLength(1);
+    expect(deadCloses[0]![0]).toEqual({
+      where: { id: "dead", closedAt: null },
+      data: { closedAt: NOW, linkCheckedAt: NOW },
+      reason: "dead_link",
+    });
     for (const id of ["unknown", "alive"]) {
       expect(db.opportunityPost.updateMany).toHaveBeenCalledWith({
         where: { id, closedAt: null },
@@ -159,9 +163,10 @@ describe("runOpportunitiesFreshness", () => {
   it("closes chat asks older than chatAskDays", async () => {
     chatCount = 2;
     const res = await runOpportunitiesFreshness(ctx);
-    expect(db.opportunityPost.updateMany).toHaveBeenCalledWith({
+    expect(closeOpportunityPostsAsSystem).toHaveBeenCalledWith({
       where: { kind: "ChatAsk", closedAt: null, createdAt: { lt: ago(30) } },
       data: { closedAt: NOW },
+      reason: "expired",
     });
     expect(res.items).toBe(2);
     expect(res.note).toBe("asked 0, closed 0, dead links 0, chat asks 2");

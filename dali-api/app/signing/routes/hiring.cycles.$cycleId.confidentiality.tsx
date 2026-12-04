@@ -4,7 +4,6 @@ import type { Route } from "./+types/hiring.cycles.$cycleId.confidentiality";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
-import { logAuditEvent } from "~/lib/audit";
 import { recordSignature } from "~/signing/lib/sign.server";
 import { getCycleConfidentialityState } from "~/hiring/lib/confidentiality";
 import { DocEditor } from "~/components/doc";
@@ -84,7 +83,6 @@ export async function action({ request, params }: Route.ActionArgs) {
     return { error: "No confidentiality agreement is bound to this cycle" };
   }
 
-  const versionId = binding.versionId;
   const result = await recordSignature({
     bindingId: binding.id,
     signerUserId: auth.user.sub,
@@ -95,14 +93,6 @@ export async function action({ request, params }: Route.ActionArgs) {
   if (!result.ok) {
     return { error: result.error };
   }
-
-  await logAuditEvent({
-    action: "confidentiality.sign",
-    userId: auth.user.sub,
-    targetId: cycleId,
-    metadata: { versionId },
-    request,
-  });
 
   return redirect(next ?? "/");
 }

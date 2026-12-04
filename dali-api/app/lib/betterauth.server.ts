@@ -348,11 +348,8 @@ export const auth = betterAuth({
               where: { id: user.id },
               data: { daliEmail: email },
             });
-            await prisma.dALIMember.upsert({
-              where: { userId: user.id },
-              update: {},
-              create: { userId: user.id },
-            });
+            const { promoteToMember } = await import("~/members/lib/membership.server");
+            await promoteToMember({ userId: user.id, actorId: null });
             const { assignHandleIfMissing } = await import("~/lib/handle.server");
             await assignHandleIfMissing(user.id);
           } catch (err) {

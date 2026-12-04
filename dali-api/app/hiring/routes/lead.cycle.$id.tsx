@@ -57,7 +57,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   });
   if (!cycleRow) return new Response(JSON.stringify({ error: "Not found" }), { status: 404 });
   const memberResult = isMemberApplicants(cycleRow.applicants)
-    ? await handleMemberSetupIntent(intent, formData, params.id, cycleRow.applicants)
+    ? await handleMemberSetupIntent(intent, formData, params.id, cycleRow.applicants, { userId: actorId, request })
     : null;
   if (memberResult) return memberResult;
 

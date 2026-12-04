@@ -6,7 +6,7 @@
 import { prisma } from "~/lib/db.server";
 import { isCore } from "~/lib/roles";
 import { requireForAction } from "~/mcp/registry";
-import { logAuditEvent } from "~/lib/audit";
+import { archiveDocTag, createDocTag, setDocTag } from "~/drive/lib/doc-tags.server";
 
 // ─── list_doc_tags ────────────────────────────────────────────────────────────
 
@@ -65,15 +65,6 @@ const TAG_ACTION_REQUIRED: Record<string, string[]> = {
   archive: ["tagId"],
 };
 
-function slugify(label: string): string {
-  return (
-    label
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "") || "tag"
-  );
-}
-
 type ManageTagInput = {
   action: "create" | "archive";
   label?: string;
@@ -86,37 +77,16 @@ export async function runManageDocTags(callerId: string, input: ManageTagInput) 
   requireForAction(input.action, input as Record<string, unknown>, TAG_ACTION_REQUIRED);
 
   if (input.action === "create") {
-    const slug = slugify(input.label!);
-    const existing = await prisma.docTag.findUnique({ where: { slug } });
-    if (existing) {
-      if (existing.archivedAt) {
-        const revived = await prisma.docTag.update({
-          where: { id: existing.id },
-          data: { archivedAt: null, label: input.label!, color: input.color ?? existing.color },
-          select: { id: true, label: true, slug: true, color: true },
-        });
-        return revived;
-      }
-      throw new DocTagError("A tag with that name already exists", 409);
-    }
-    const tag = await prisma.docTag.create({
-      data: { label: input.label!, slug, color: input.color ?? null },
-      select: { id: true, label: true, slug: true, color: true },
-    });
-    void logAuditEvent({
-      action: "doctag.create",
-      userId: callerId,
-      targetId: tag.id,
-      metadata: { label: tag.label, slug: tag.slug },
-    }).catch((err) => console.error("manage_doc_tags audit failed", err));
-    return tag;
+    const res = await createDocTag({ label: input.label!, color: input.color, actorId: callerId, via: "mcp" });
+    if (!res.ok) throw new DocTagError("A tag with that name already exists", 409);
+    return res.tag;
   }
 
   // archive
   const tag = await prisma.docTag.findUnique({ where: { id: input.tagId! } });
   if (!tag) throw new DocTagError("Tag not found", 404);
   if (tag.archivedAt) throw new DocTagError("Tag is already archived", 400);
-  await prisma.docTag.update({ where: { id: input.tagId! }, data: { archivedAt: new Date() } });
+  await archiveDocTag({ tagId: input.tagId!, actorId: callerId, via: "mcp" });
   return { ok: true };
 }
 
@@ -165,17 +135,7 @@ export async function runApplyDocTag(callerId: string, input: ApplyInput) {
     ) {
       throw new DocTagError("Document not found", 404);
     }
-    if (input.action === "add") {
-      await prisma.pageTag.upsert({
-        where: { pageId_tagId: { pageId: input.targetId, tagId: input.tagId } },
-        create: { pageId: input.targetId, tagId: input.tagId },
-        update: {},
-      });
-    } else {
-      await prisma.pageTag.deleteMany({
-        where: { pageId: input.targetId, tagId: input.tagId },
-      });
-    }
+    await setDocTag({ targetType: "doc", targetId: input.targetId, tagId: input.tagId, op: input.action, actorId: callerId, via: "mcp" });
     return { ok: true };
   }
 
@@ -185,16 +145,6 @@ export async function runApplyDocTag(callerId: string, input: ApplyInput) {
     select: { archivedAt: true },
   });
   if (!file || file.archivedAt !== null) throw new DocTagError("File not found", 404);
-  if (input.action === "add") {
-    await prisma.projectFileTag.upsert({
-      where: { fileId_tagId: { fileId: input.targetId, tagId: input.tagId } },
-      create: { fileId: input.targetId, tagId: input.tagId },
-      update: {},
-    });
-  } else {
-    await prisma.projectFileTag.deleteMany({
-      where: { fileId: input.targetId, tagId: input.tagId },
-    });
-  }
+  await setDocTag({ targetType: "file", targetId: input.targetId, tagId: input.tagId, op: input.action, actorId: callerId, via: "mcp" });
   return { ok: true };
 }

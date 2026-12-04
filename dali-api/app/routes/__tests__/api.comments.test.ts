@@ -5,6 +5,10 @@ vi.mock("~/lib/auth", () => ({
   forbidden: vi.fn(() => Response.json({ error: "Forbidden" }, { status: 403 })),
 }));
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/roles", () => ({
   isCore: vi.fn(),
   isLabMemberOrAlum: vi.fn(),
@@ -107,6 +111,7 @@ function partnerAuth(sub = "partner-1") {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  (prisma as any).$transaction.mockImplementation((fn: (tx: unknown) => unknown) => fn(prisma));
   vi.mocked(requireAuth).mockResolvedValue(memberAuth() as any);
   vi.mocked(isCore).mockResolvedValue(true);
   vi.mocked(isLabMemberOrAlum).mockResolvedValue(false);

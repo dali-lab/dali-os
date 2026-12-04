@@ -19,6 +19,7 @@ vi.mock("~/lib/roles", () => ({ isCore: vi.fn() }));
 vi.mock("~/lib/fileAccess.server", () => ({ canEditFile: vi.fn() }));
 vi.mock("~/lib/pageAccess.server", () => ({ getPageAccess: vi.fn(), PAGE_ACCESS_SELECT: { id: true } }));
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
+vi.mock("~/drive/lib/file-lifecycle.server", () => ({ moveFile: vi.fn() }));
 vi.mock("~/drive/lib/page-ancestry.server", () => ({ loadAncestorChain: vi.fn() }));
 
 import { moveForm } from "~/forms/lib/form-page.server";
@@ -28,6 +29,7 @@ import { isCore } from "~/lib/roles";
 import { canEditFile } from "~/lib/fileAccess.server";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { logAuditEvent } from "~/lib/audit";
+import { moveFile } from "~/drive/lib/file-lifecycle.server";
 import { loadAncestorChain } from "~/drive/lib/page-ancestry.server";
 import { action } from "~/routes/api.drive.move";
 
@@ -73,7 +75,7 @@ describe("POST /api/drive/move root-bound items", () => {
     );
     const res = await call(FILE_MOVE);
     expect(res).toEqual({ status: 400, json: { error: "Mentorship items stay in Mentorship" } });
-    expect(m.projectFile.update).not.toHaveBeenCalled();
+    expect(moveFile).not.toHaveBeenCalled();
   });
 
   it("allows a form to move within the same root", async () => {
@@ -88,7 +90,7 @@ describe("POST /api/drive/move", () => {
   it("files a project file into a folder the viewer can edit, then audits", async () => {
     const res = await call(FILE_MOVE);
     expect(res).toEqual({ status: 200, json: { ok: true } });
-    expect(m.projectFile.update).toHaveBeenCalledWith({ where: { id: "f1" }, data: { folderPageId: "folder" } });
+    expect(moveFile).toHaveBeenCalledWith(expect.objectContaining({ fileId: "f1", folderPageId: "folder", actorId: "u1" }));
     expect(logAuditEvent).toHaveBeenCalledWith(
       expect.objectContaining({ action: "drive.item.move", targetId: "f1" }),
     );
@@ -96,20 +98,20 @@ describe("POST /api/drive/move", () => {
 
   it("files a form", async () => {
     expect((await call(FORM_MOVE)).status).toBe(200);
-    expect(moveForm).toHaveBeenCalledWith("fm1", "folder");
+    expect(moveForm).toHaveBeenCalledWith("fm1", "folder", expect.any(String), { request: expect.any(Request) });
   });
 
   it("unplaces an item without looking at any folder", async () => {
     expect((await call({ ...FILE_MOVE, destFolderPageId: null })).status).toBe(200);
     expect(m.page.findUnique).not.toHaveBeenCalled();
-    expect(m.projectFile.update).toHaveBeenCalledWith({ where: { id: "f1" }, data: { folderPageId: null } });
+    expect(moveFile).toHaveBeenCalledWith(expect.objectContaining({ fileId: "f1", folderPageId: null, actorId: "u1" }));
   });
 
   describe("source refusals", () => {
     it("404s a missing or archived file", async () => {
       m.projectFile.findUnique.mockResolvedValue({ projectId: "proj", archivedAt: new Date() });
       expect(await call(FILE_MOVE)).toEqual({ status: 404, json: { error: "File not found" } });
-      expect(m.projectFile.update).not.toHaveBeenCalled();
+      expect(moveFile).not.toHaveBeenCalled();
     });
 
     it("checks file edit access against the stored file and refuses without it", async () => {
@@ -118,7 +120,7 @@ describe("POST /api/drive/move", () => {
       vi.mocked(canEditFile).mockResolvedValue(false);
       expect(await call(FILE_MOVE)).toEqual({ status: 403, json: { error: "You can't move this file" } });
       expect(canEditFile).toHaveBeenCalledWith("u1", file, expect.any(Request));
-      expect(m.projectFile.update).not.toHaveBeenCalled();
+      expect(moveFile).not.toHaveBeenCalled();
     });
 
     it("lets a non-Core member move a lab file they can edit", async () => {
@@ -150,7 +152,7 @@ describe("POST /api/drive/move", () => {
     it("403s a folder the viewer can't edit, and writes nothing", async () => {
       vi.mocked(getPageAccess).mockResolvedValue({ canView: true, canEdit: false, canComment: true } as never);
       expect(await call(FILE_MOVE)).toEqual({ status: 403, json: { error: "You can't place items in that folder" } });
-      expect(m.projectFile.update).not.toHaveBeenCalled();
+      expect(moveFile).not.toHaveBeenCalled();
       expect(logAuditEvent).not.toHaveBeenCalled();
     });
   });
@@ -189,7 +191,7 @@ describe("POST /api/drive/move (forms)", () => {
   it("moves a form the viewer can edit", async () => {
     formEdit(true);
     expect((await call(FORM_MOVE)).status).toBe(200);
-    expect(moveForm).toHaveBeenCalledWith("fm1", "folder");
+    expect(moveForm).toHaveBeenCalledWith("fm1", "folder", expect.any(String), { request: expect.any(Request) });
   });
 
   it("refuses a form the viewer cannot edit", async () => {

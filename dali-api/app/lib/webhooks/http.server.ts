@@ -2,9 +2,11 @@ import http from "node:http";
 import https from "node:https";
 import { isIP, type LookupFunction } from "node:net";
 import { createVettedLookup, isPrivateAddress } from "~/lib/net-guard.server";
-import { isLocalDevUrl, parseWebhookUrl } from "./url.server";
+import { isLocalDevUrl, parseWebhookUrl, UNREACHABLE_HOST_MESSAGE } from "./url.server";
 
 export const WEBHOOK_TIMEOUT_MS = 10_000;
+
+const HOST_LOOKUP_CODES = new Set(["EBLOCKEDADDRESS", "ENOTFOUND", "EAI_AGAIN", "EAI_FAIL", "ENODATA"]);
 
 export type PostResult = { status: number | null; error: string | null; durationMs: number };
 
@@ -37,7 +39,7 @@ export function postJson(args: PostJsonArgs): Promise<PostResult> {
   const local = isLocalDevUrl(url);
   const host = url.hostname.replace(/^\[|\]$/g, "");
   if (!local && isIP(host) && isPrivateAddress(host)) {
-    return Promise.resolve(finish(null, "That address isn't reachable from the internet."));
+    return Promise.resolve(finish(null, UNREACHABLE_HOST_MESSAGE));
   }
 
   return new Promise((resolve) => {
@@ -70,7 +72,9 @@ export function postJson(args: PostJsonArgs): Promise<PostResult> {
       args.timeoutMs ?? WEBHOOK_TIMEOUT_MS,
     );
     req.on("error", (err: NodeJS.ErrnoException) =>
-      settle(finish(null, (err.message || err.code || "Connection failed").slice(0, 200))),
+      settle(
+        finish(null, HOST_LOOKUP_CODES.has(err.code ?? "") ? UNREACHABLE_HOST_MESSAGE : (err.message || err.code || "Connection failed").slice(0, 200)),
+      ),
     );
     req.end(args.body);
   });

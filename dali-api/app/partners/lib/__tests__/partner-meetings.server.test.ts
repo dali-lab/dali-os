@@ -1,6 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 
 vi.mock("~/lib/roles", async (orig) => {
   const real = await orig<typeof import("~/lib/roles")>();
@@ -30,6 +34,7 @@ vi.mock("~/partners/lib/partner-emails.server", () => ({
 }));
 
 import { prisma } from "~/lib/db.server";
+import { emit } from "~/lib/events/emit.server";
 import { currentTerm } from "~/lib/roles";
 import { createScheduledMeeting } from "~/calendar/lib/scheduled-meeting.server";
 import { computeUserFreeBusy } from "~/calendar/lib/availability.server";
@@ -115,6 +120,12 @@ describe("linkScheduledMeetingToApplication", () => {
         metadata: { scheduledMeetingId: "meet-1", meetingUrl: "https://meet.google.com/abc" },
       }),
     );
+    expect(emit).toHaveBeenCalledExactlyOnceWith(mockPrisma, {
+      type: "partner.meeting.linked",
+      entityId: "pm-1",
+      actor: { kind: "member", userId: "core-1" },
+      data: { applicationId: "app-1", scheduledMeetingId: "meet-1" },
+    });
   });
 
   it("marks the request Accepted when requestId is given", async () => {
@@ -235,6 +246,12 @@ describe("createMeetingRequest", () => {
         link: "/core/partners?application=app-1",
       }),
     );
+    expect(emit).toHaveBeenCalledExactlyOnceWith(mockPrisma, {
+      type: "partner.meeting_request.created",
+      entityId: "req-1",
+      actor: { kind: "system" },
+      data: { applicationId: "app-1", projectId: null },
+    });
   });
 
   it("links to the org page for a project-scoped request", async () => {
@@ -315,6 +332,12 @@ describe("respondToMeetingRequest", () => {
       "Can't make that week",
       { applicationId: "app-1", actorUserId: "core-1" },
     );
+    expect(emit).toHaveBeenCalledExactlyOnceWith(mockPrisma, {
+      type: "partner.meeting_request.responded",
+      entityId: "req-1",
+      actor: { kind: "member", userId: "core-1" },
+      data: { action: "decline", applicationId: "app-1" },
+    });
   });
 
   it("accepts: schedules a real meeting and links it to the application", async () => {
@@ -377,6 +400,16 @@ describe("respondToMeetingRequest", () => {
     expect(mockPrisma.partnerMeetingRequest.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { id: "req-1" }, data: expect.objectContaining({ status: "Accepted" }) }),
     );
+    expect(vi.mocked(emit).mock.calls.map(([, e]) => e.type)).toEqual([
+      "partner.meeting.linked",
+      "partner.meeting_request.responded",
+    ]);
+    expect(emit).toHaveBeenLastCalledWith(mockPrisma, {
+      type: "partner.meeting_request.responded",
+      entityId: "req-1",
+      actor: { kind: "member", userId: "core-1" },
+      data: { action: "accept", applicationId: "app-1" },
+    });
     expect(notifyPartnerContact).toHaveBeenCalledWith(
       expect.objectContaining({
         eventType: "partner.meeting_request_accepted",
@@ -572,6 +605,12 @@ describe("respondToMeetingRequest", () => {
       expect.anything(),
       expect.objectContaining({ contactId: "contact-1", type: "MeetingScheduled" }),
     );
+    expect(emit).toHaveBeenCalledExactlyOnceWith(mockPrisma, {
+      type: "partner.meeting_request.responded",
+      entityId: "req-1",
+      actor: { kind: "member", userId: expect.any(String) },
+      data: { action: "accept", applicationId: null },
+    });
   });
 });
 
@@ -679,6 +718,12 @@ describe("logPartnerMeeting", () => {
         metadata: { meetingId: "m1", scheduledAt: scheduledAt.toISOString() },
       }),
     );
+    expect(emit).toHaveBeenCalledExactlyOnceWith(mockPrisma, {
+      type: "partner.meeting.logged",
+      entityId: "m1",
+      actor: { kind: "member", userId: "u1" },
+      data: { applicationId: "a1" },
+    });
   });
 });
 
@@ -702,6 +747,7 @@ describe("debriefPartnerMeeting", () => {
       data: { debrief: "x" },
     });
     expect(logPartnerActivity).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("sets debrief and outcome and logs MeetingDebriefed", async () => {
@@ -723,6 +769,12 @@ describe("debriefPartnerMeeting", () => {
         metadata: { meetingId: "m1", outcome: "Advance" },
       }),
     );
+    expect(emit).toHaveBeenCalledExactlyOnceWith(mockPrisma, {
+      type: "partner.meeting.debriefed",
+      entityId: "m1",
+      actor: { kind: "member", userId: "u1" },
+      data: { applicationId: "a1", outcome: "Advance" },
+    });
   });
 
   it("leaves a field alone when undefined and clears it when null", async () => {

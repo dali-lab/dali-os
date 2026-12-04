@@ -1,8 +1,14 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/projects/lib/task-archive.server", async (orig) => ({
+  ...(await orig<typeof import("~/projects/lib/task-archive.server")>()),
+  archiveTasks: vi.fn(),
+}));
 
 import { prisma } from "~/lib/db.server";
+import { SYSTEM } from "~/lib/events/emit.server";
+import { archiveTasks } from "~/projects/lib/task-archive.server";
 import {
   runTaskAutoArchive,
   archiveIdleTasks,
@@ -19,28 +25,28 @@ beforeEach(() => {
   vi.resetAllMocks();
   mockPrisma.taskStatusChange.groupBy.mockResolvedValue([]);
   mockPrisma.task.findMany.mockResolvedValue([]);
-  mockPrisma.task.updateMany.mockResolvedValue({ count: 0 });
+  vi.mocked(archiveTasks).mockResolvedValue(0);
 });
 
 describe("runTaskAutoArchive", () => {
   it("archives Done tasks by completedAt, not updatedAt", async () => {
-    mockPrisma.task.updateMany.mockResolvedValue({ count: 3 });
+    vi.mocked(archiveTasks).mockResolvedValueOnce(3);
 
     const result = await runTaskAutoArchive({ now: NOW, lastSuccessAt: null, settings: { archiveAfterDays: 7 } });
 
     expect(result.items).toBe(3);
-    const arg = mockPrisma.task.updateMany.mock.calls[0][0];
-    expect(arg.where.archivedAt).toBeNull();
+    const arg = vi.mocked(archiveTasks).mock.calls[0]![0];
     expect(arg.where.status).toBe("Done");
     expect(arg.where.updatedAt).toBeUndefined();
-    expect(NOW.getTime() - (arg.where.completedAt.lt as Date).getTime()).toBe(7 * DAY);
-    expect(arg.data).toEqual({ archivedAt: NOW });
+    expect(NOW.getTime() - (arg.where.completedAt as { lt: Date }).lt.getTime()).toBe(7 * DAY);
+    expect(arg.now).toBe(NOW);
+    expect(arg.actor).toBe(SYSTEM);
   });
 
   it("honors a custom threshold", async () => {
     await runTaskAutoArchive({ now: NOW, lastSuccessAt: null, settings: { archiveAfterDays: 30 } });
-    const arg = mockPrisma.task.updateMany.mock.calls[0][0];
-    expect(NOW.getTime() - (arg.where.completedAt.lt as Date).getTime()).toBe(30 * DAY);
+    const arg = vi.mocked(archiveTasks).mock.calls[0]![0];
+    expect(NOW.getTime() - (arg.where.completedAt as { lt: Date }).lt.getTime()).toBe(30 * DAY);
   });
 
   it("reports nothing archived without a note", async () => {
@@ -52,10 +58,10 @@ describe("runTaskAutoArchive", () => {
 
 describe("archiveIdleTasks", () => {
   it("scopes to a project when projectId is set", async () => {
-    mockPrisma.task.updateMany.mockResolvedValue({ count: 1 });
+    vi.mocked(archiveTasks).mockResolvedValueOnce(1);
     const count = await archiveIdleTasks({ now: NOW, archiveAfterDays: 7, projectId: "proj-1" });
     expect(count).toBe(1);
-    expect(mockPrisma.task.updateMany.mock.calls[0][0].where.projectId).toBe("proj-1");
+    expect(vi.mocked(archiveTasks).mock.calls[0]![0].where.projectId).toBe("proj-1");
     expect(mockPrisma.task.findMany.mock.calls[0][0].where.projectId).toBe("proj-1");
   });
 
@@ -70,20 +76,20 @@ describe("archiveIdleTasks", () => {
       { taskId: "old", _max: { changedAt: new Date(NOW.getTime() - 10 * DAY) } },
       { taskId: "recent", _max: { changedAt: new Date(NOW.getTime() - 2 * DAY) } },
     ]);
-    mockPrisma.task.updateMany.mockResolvedValueOnce({ count: 0 }).mockResolvedValueOnce({ count: 2 });
+    vi.mocked(archiveTasks).mockResolvedValueOnce(0).mockResolvedValueOnce(2);
 
     const count = await archiveIdleTasks({ now: NOW, archiveAfterDays: 7 });
 
     expect(count).toBe(2);
-    const fallback = mockPrisma.task.updateMany.mock.calls[1][0];
-    expect(fallback.where.id.in).toEqual(["old", "noChange"]);
-    expect(fallback.where.archivedAt).toBeNull();
+    const fallback = vi.mocked(archiveTasks).mock.calls[1]![0];
+    expect(fallback.where).toEqual({ id: { in: ["old", "noChange"] } });
+    expect(fallback.actor).toBe(SYSTEM);
   });
 
   it("does not run the fallback update when nothing is old enough", async () => {
     mockPrisma.task.findMany.mockResolvedValue([{ id: "a", updatedAt: new Date(NOW.getTime() - DAY) }]);
     await archiveIdleTasks({ now: NOW, archiveAfterDays: 7 });
-    expect(mockPrisma.task.updateMany).toHaveBeenCalledTimes(1);
+    expect(archiveTasks).toHaveBeenCalledTimes(1);
   });
 
   it("pages the fallback scan with a cursor and stops when a page is short", async () => {
@@ -99,7 +105,7 @@ describe("alumni outreach exclusion", () => {
   it("keeps the idle sweep off the outreach board in both queries", async () => {
     await archiveIdleTasks({ now: NOW, archiveAfterDays: 7 });
     const excluded = { kind: { not: "AlumniOutreach" } };
-    expect(mockPrisma.task.updateMany.mock.calls[0][0].where.project).toEqual(excluded);
+    expect(vi.mocked(archiveTasks).mock.calls[0]![0].where.project).toEqual(excluded);
     expect(mockPrisma.task.findMany.mock.calls[0][0].where.project).toEqual(excluded);
   });
 });
@@ -134,12 +140,9 @@ describe("archiveOutreachAfterInitiativeEnd", () => {
       { id: "recent", epic: ended(13) },
       { id: "open-ended", epic: { endsAt: null, communityEvent: null, scheduledMeeting: null } },
     ]);
-    mockPrisma.task.updateMany.mockResolvedValue({ count: 1 });
+    vi.mocked(archiveTasks).mockResolvedValue(1);
     expect(await archiveOutreachAfterInitiativeEnd(NOW)).toBe(1);
-    expect(mockPrisma.task.updateMany).toHaveBeenCalledWith({
-      where: { id: { in: ["old"] }, archivedAt: null },
-      data: { archivedAt: NOW },
-    });
+    expect(archiveTasks).toHaveBeenCalledWith({ where: { id: { in: ["old"] } }, now: NOW, actor: SYSTEM });
   });
 
   it("only looks at terminal, unarchived cards on the outreach board", async () => {
@@ -153,14 +156,14 @@ describe("archiveOutreachAfterInitiativeEnd", () => {
 
   it("writes nothing when no card qualifies", async () => {
     expect(await archiveOutreachAfterInitiativeEnd(NOW)).toBe(0);
-    expect(mockPrisma.task.updateMany).not.toHaveBeenCalled();
+    expect(archiveTasks).not.toHaveBeenCalled();
   });
 
   it("runs as part of the job and counts toward its total", async () => {
     mockPrisma.task.findMany
       .mockResolvedValueOnce([])
       .mockResolvedValueOnce([{ id: "old", epic: ended(30) }]);
-    mockPrisma.task.updateMany.mockResolvedValue({ count: 2 });
+    vi.mocked(archiveTasks).mockResolvedValue(2);
     const result = await runTaskAutoArchive({ now: NOW, lastSuccessAt: null, settings: { archiveAfterDays: 7 } });
     expect(result.items).toBe(4);
   });

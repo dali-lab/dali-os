@@ -1,7 +1,10 @@
+import { emit, memberActor, withEvents } from "~/lib/events/emit.server";
+import { insertProject } from "~/projects/lib/project-create.server";
 import { prisma } from "~/lib/db.server";
 import { githubTeamSlug } from "~/lib/github-slug";
 import { BadRequestError, NotFoundError } from "~/lib/http-error";
 import { setApplicationStage } from "./partner-activity.server";
+import { createPartnerOrg } from "./partner-org-records.server";
 import { movePlanningNoteToProject } from "./planning-notes.server";
 import { reopenProjectFromApplication } from "./partner-returns.server";
 import { onApplicationBecameProject } from "./referral-status.server";
@@ -51,8 +54,8 @@ export async function promotePartnerApplication(input: {
       throw new BadRequestError("Set at least one target term before reopening the project.");
     }
     const continuesProjectId = app.continuesProjectId;
-    const reopened = await prisma.$transaction((tx) =>
-      reopenProjectFromApplication(tx, {
+    const reopened = await withEvents(async (tx) => {
+      const project = await reopenProjectFromApplication(tx, {
         app: {
           id: app.id,
           continuesProjectId,
@@ -63,8 +66,16 @@ export async function promotePartnerApplication(input: {
         },
         actorUserId,
         request,
-      }),
-    );
+      });
+      await emit(tx, {
+        type: "partner.application.promoted",
+        entityId: app.id,
+        actor: memberActor(actorUserId),
+        data: { projectId: project.id, reopened: true },
+        request,
+      });
+      return project;
+    });
     await onApplicationBecameProject(app.id, reopened.id);
     return { projectId: reopened.id, alreadyExisted: false, reopened: true };
   }
@@ -83,28 +94,25 @@ export async function promotePartnerApplication(input: {
   const inheritedDomainIds = Array.from(new Set(roleRequestRows.map((r) => r.domainId)));
   const providedName = input.orgName?.trim() ?? "";
 
-  const project = await prisma.$transaction(async (tx) => {
+  const project = await withEvents(async (tx) => {
     let orgId = app.partnerOrgId;
     if (!orgId) {
-      const org = await tx.partnerOrg.create({
-        data: {
+      const org = await createPartnerOrg(
+        {
           name: providedName || app.applicantContact?.name || app.title,
           isIndividual: !providedName,
+          contact: { contactId: app.applicantContactId },
+          via: "promote",
         },
-        select: { id: true },
-      });
-      const membership = await tx.partnerMembership.create({
-        data: { contactId: app.applicantContactId, orgId: org.id },
-        select: { id: true },
-      });
-      await tx.partnerOrg.update({
-        where: { id: org.id },
-        data: { primaryContactId: membership.id },
-      });
+        { actorUserId, request },
+        tx,
+      );
       orgId = org.id;
     }
 
-    const created = await tx.project.create({
+    const created = await insertProject(tx, {
+      actor: memberActor(actorUserId),
+      request,
       data: {
         name: app.title,
         iconEmoji: app.iconEmoji,
@@ -119,7 +127,6 @@ export async function promotePartnerApplication(input: {
           ? { domains: { create: inheritedDomainIds.map((domainId) => ({ domainId })) } }
           : {}),
       },
-      select: { id: true, name: true },
     });
     await setApplicationStage(tx, {
       applicationId: app.id,
@@ -130,6 +137,13 @@ export async function promotePartnerApplication(input: {
       meta: { projectId: created.id },
     });
     await movePlanningNoteToProject(tx, { applicationId: app.id, projectId: created.id });
+    await emit(tx, {
+      type: "partner.application.promoted",
+      entityId: app.id,
+      actor: memberActor(actorUserId),
+      data: { projectId: created.id, reopened: false },
+      request,
+    });
     return created;
   });
 

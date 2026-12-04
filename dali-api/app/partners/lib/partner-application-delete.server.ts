@@ -1,18 +1,42 @@
 import { prisma } from "~/lib/db.server";
-import { logAuditEvent } from "~/lib/audit";
+import { emit, memberActor, withEvents, type EventTx } from "~/lib/events/emit.server";
 
 export type DeletePartnerApplicationResult =
   | { ok: true; id: string; title: string }
   | { ok: false; reason: "not-found" | "promoted"; message: string };
 
+export async function removePartnerApplication(
+  db: EventTx,
+  applicationId: string,
+  actorId: string,
+  request?: Request,
+): Promise<{ title: string } | null> {
+  const existing = await db.partnerApplication.findUnique({
+    where: { id: applicationId },
+    select: { title: true, stage: true },
+  });
+  if (!existing) return null;
+  await db.partnerApplication.delete({ where: { id: applicationId } });
+  await emit(db, {
+    type: "partner.application.deleted",
+    entityId: applicationId,
+    actor: memberActor(actorId),
+    data: { stage: existing.stage },
+    request,
+    auditMetadata: { title: existing.title },
+  });
+  return { title: existing.title };
+}
+
 export async function deletePartnerApplication(
   applicationId: string,
   actorId: string,
   request?: Request,
+  tx?: EventTx,
 ): Promise<DeletePartnerApplicationResult> {
   const existing = await prisma.partnerApplication.findUnique({
     where: { id: applicationId },
-    select: { id: true, title: true, stage: true, resultingProjectId: true },
+    select: { id: true, resultingProjectId: true },
   });
   if (!existing) {
     return { ok: false, reason: "not-found", message: "This application no longer exists." };
@@ -20,13 +44,11 @@ export async function deletePartnerApplication(
   if (existing.resultingProjectId) {
     return { ok: false, reason: "promoted", message: "This application became a project, so it can't be deleted." };
   }
-  await prisma.partnerApplication.delete({ where: { id: applicationId } });
-  await logAuditEvent({
-    action: "partner.application.delete",
-    userId: actorId,
-    targetId: applicationId,
-    metadata: { title: existing.title, stage: existing.stage },
-    request,
-  });
-  return { ok: true, id: applicationId, title: existing.title };
+  const removed = await (tx
+    ? removePartnerApplication(tx, applicationId, actorId, request)
+    : withEvents((db) => removePartnerApplication(db, applicationId, actorId, request)));
+  if (!removed) {
+    return { ok: false, reason: "not-found", message: "This application no longer exists." };
+  }
+  return { ok: true, id: applicationId, title: removed.title };
 }

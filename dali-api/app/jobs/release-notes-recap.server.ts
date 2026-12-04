@@ -11,7 +11,8 @@ import {
   recapPost,
   shouldRunRecap,
 } from "~/lib/release-notes-recap";
-import { releaseNotesSlackChannel } from "~/lib/release-notes.server";
+import { dismissReleaseNotes, releaseNotesSlackChannel } from "~/lib/release-notes.server";
+import { SYSTEM } from "~/lib/events/actor";
 
 export async function runReleaseNotesRecap({
   now,
@@ -48,10 +49,7 @@ export async function runReleaseNotesRecap({
     await drainNow([id]);
   }
 
-  await prisma.releaseNote.updateMany({
-    where: { id: { in: stale.map((d) => d.id) }, status: "Draft" },
-    data: { status: "Dismissed" },
-  });
+  await dismissReleaseNotes(stale.map((d) => d.id), SYSTEM);
   await prisma.releaseNote.updateMany({
     where: { id: { in: published.map((n) => n.id) }, recapWeek: null },
     data: { recapWeek: week },

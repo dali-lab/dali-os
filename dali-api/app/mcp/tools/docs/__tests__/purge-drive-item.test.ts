@@ -1,4 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
+import { prisma as __txDb } from "~/lib/db.server";
+import { beforeEach as __txBefore } from "vitest";
 
 vi.mock("~/lib/db.server", () => ({
   prisma: {
@@ -7,6 +13,8 @@ vi.mock("~/lib/db.server", () => ({
     form: { findUnique: vi.fn() },
   },
 }));
+vi.mock("~/drive/lib/page-trash.server", () => ({ purgePage: vi.fn() }));
+vi.mock("~/drive/lib/file-lifecycle.server", () => ({ purgeFile: vi.fn() }));
 vi.mock("~/lib/pageAccess.server", () => ({ getPageAccess: vi.fn() }));
 vi.mock("~/lib/fileAccess.server", () => ({ canEditFile: vi.fn() }));
 vi.mock("~/forms/lib/form-access.server", () => ({ canManageFormPlacement: vi.fn() }));
@@ -14,6 +22,8 @@ vi.mock("~/forms/lib/form-page.server", () => ({ deleteForm: vi.fn() }));
 vi.mock("~/forms/lib/form-usages.server", () => ({ formDeletionBlockers: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
+import { purgePage } from "~/drive/lib/page-trash.server";
+import { purgeFile } from "~/drive/lib/file-lifecycle.server";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { canEditFile } from "~/lib/fileAccess.server";
 import { canManageFormPlacement } from "~/forms/lib/form-access.server";
@@ -46,7 +56,7 @@ describe("purge_drive_item", () => {
     m.projectFile.findUnique.mockResolvedValue({ id: "f1", projectId: "p", archivedAt: inTrash });
     vi.mocked(canEditFile).mockResolvedValue(true);
     expect(await runPurgeDriveItem("u1", { type: "file", id: "f1" })).toEqual({ ok: true });
-    expect(m.projectFile.delete).toHaveBeenCalledWith({ where: { id: "f1" } });
+    expect(purgeFile).toHaveBeenCalledWith({ fileId: "f1", actorId: "u1", via: "mcp" });
   });
 
   it("refuses a file that is not in the trash, or that the caller can't edit", async () => {
@@ -55,21 +65,21 @@ describe("purge_drive_item", () => {
     await expect(runPurgeDriveItem("u1", { type: "file", id: "f1" })).rejects.toMatchObject({ status: 400 });
     vi.mocked(canEditFile).mockResolvedValue(false);
     await expect(runPurgeDriveItem("u1", { type: "file", id: "f1" })).rejects.toMatchObject({ status: 403 });
-    expect(m.projectFile.delete).not.toHaveBeenCalled();
+    expect(purgeFile).not.toHaveBeenCalled();
   });
 
   it("deletes a trashed folder", async () => {
     vi.mocked(getPageAccess).mockResolvedValue(EDIT);
     m.page.findUnique.mockResolvedValue({ folderType: null, archivedAt: inTrash });
     expect(await runPurgeDriveItem("u1", { type: "folder", id: "f1" })).toEqual({ ok: true });
-    expect(m.page.delete).toHaveBeenCalledWith({ where: { id: "f1" } });
+    expect(purgePage).toHaveBeenCalledWith({ pageId: "f1", actorId: "u1", via: "mcp" });
   });
 
   it("refuses a live page: only items already in the trash can be purged", async () => {
     vi.mocked(getPageAccess).mockResolvedValue(EDIT);
     m.page.findUnique.mockResolvedValue({ folderType: null, archivedAt: null });
     await expect(runPurgeDriveItem("u1", { type: "doc", id: "p1" })).rejects.toMatchObject({ status: 400, message: expect.stringContaining("Trash it first") });
-    expect(m.page.delete).not.toHaveBeenCalled();
+    expect(purgePage).not.toHaveBeenCalled();
   });
 
   it("refuses a page the caller can't edit and a missing page", async () => {
@@ -87,7 +97,7 @@ describe("purge_drive_item", () => {
       status: 400,
       message: "This is a Drive root and can't be deleted",
     });
-    expect(m.page.delete).not.toHaveBeenCalled();
+    expect(purgePage).not.toHaveBeenCalled();
   });
 
   it("deletes a trashed form once nothing binds it", async () => {
@@ -95,7 +105,7 @@ describe("purge_drive_item", () => {
     m.form.findUnique.mockResolvedValue({ id: "frm1", archivedAt: inTrash });
     vi.mocked(formDeletionBlockers).mockResolvedValue([]);
     expect(await runPurgeDriveItem("u1", { type: "form", id: "frm1" })).toEqual({ ok: true });
-    expect(deleteForm).toHaveBeenCalledWith("frm1");
+    expect(deleteForm).toHaveBeenCalledWith("frm1", expect.any(String));
   });
 
   it("refuses a form that is in use, not in the trash, or not the caller's to manage", async () => {
@@ -109,4 +119,8 @@ describe("purge_drive_item", () => {
     await expect(runPurgeDriveItem("u1", { type: "form", id: "frm1" })).rejects.toMatchObject({ status: 403 });
     expect(deleteForm).not.toHaveBeenCalled();
   });
+});
+
+__txBefore(() => {
+  (__txDb as any).$transaction = vi.fn((arg: any) => (typeof arg === "function" ? arg(__txDb) : Promise.all(arg)));
 });

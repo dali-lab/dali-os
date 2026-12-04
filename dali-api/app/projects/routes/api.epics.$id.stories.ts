@@ -2,6 +2,13 @@ import type { Route } from "./+types/api.epics.$id.stories";
 import { prisma } from "~/lib/db.server";
 import { requireProjectEditAccess } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
+import {
+  createStory,
+  isStoryPriority,
+  normStoryText,
+  parseStoryDay,
+  type StoryPriority,
+} from "../lib/stories.server";
 
 // POST /api/epics/:id/stories
 //
@@ -11,12 +18,6 @@ import { withCors, handlePreflight } from "~/lib/cors";
 // Dependencies aren't set here — a brand-new story has nothing to point at yet;
 // they're added via POST /api/stories/:id.
 // Same permission model as epic edit (isCore === Admin || Core).
-
-const STORY_PRIORITIES = ["Must", "Should", "Could", "Wont"] as const;
-type StoryPriority = (typeof STORY_PRIORITIES)[number];
-function isStoryPriority(x: unknown): x is StoryPriority {
-  return typeof x === "string" && (STORY_PRIORITIES as readonly string[]).includes(x);
-}
 
 type Body = {
   title: string;
@@ -49,17 +50,9 @@ function isBody(x: unknown): x is Body {
   return true;
 }
 
-// Empty/whitespace → null, so a blank optional field clears rather than stores "".
-function normText(v: string | null | undefined): string | null {
-  const t = (v ?? "").trim();
-  return t === "" ? null : t;
-}
-
-// Date-only input → UTC midnight, matching how sprint/epic dates are stored.
 function parseDay(v: string | null | undefined): Date | null {
   if (v == null || v === "") return null;
-  const d = new Date(`${v.slice(0, 10)}T00:00:00.000Z`);
-  return Number.isNaN(d.getTime()) ? null : d;
+  return parseStoryDay(v);
 }
 
 export async function action({ request, params }: Route.ActionArgs) {
@@ -95,13 +88,6 @@ export async function action({ request, params }: Route.ActionArgs) {
     return withCors(request, Response.json({ error: "Title is required" }, { status: 400 }));
   }
 
-  const last = await prisma.userStory.findFirst({
-    where: { epicId },
-    orderBy: { position: "desc" },
-    select: { position: true },
-  });
-  const position = last ? last.position + 1 : 0;
-
   if (body.priority != null && body.priority !== "" && !isStoryPriority(body.priority)) {
     return withCors(request, Response.json({ error: "Invalid priority" }, { status: 400 }));
   }
@@ -111,23 +97,22 @@ export async function action({ request, params }: Route.ActionArgs) {
     }
   }
 
-  const story = await prisma.userStory.create({
-    data: {
-      epicId,
+  const story = await createStory({
+    epicId,
+    projectId: epic.projectId,
+    fields: {
       title,
-      notes: normText(body.notes),
-      position,
+      notes: normStoryText(body.notes),
       startsAt: parseDay(body.startsAt),
       endsAt: parseDay(body.endsAt),
-      successMetric: normText(body.successMetric),
-      acceptanceCriteria: normText(body.acceptanceCriteria),
+      successMetric: normStoryText(body.successMetric),
+      acceptanceCriteria: normStoryText(body.acceptanceCriteria),
       priority:
-        body.priority != null && body.priority !== ""
-          ? (body.priority as StoryPriority)
-          : null,
-      category: normText(body.category),
+        body.priority != null && body.priority !== "" ? (body.priority as StoryPriority) : null,
+      category: normStoryText(body.category),
     },
-    select: { id: true },
+    actorId: gate.auth.user.sub,
+    request,
   });
 
   return withCors(request, Response.json({ id: story.id }));

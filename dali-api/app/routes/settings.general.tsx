@@ -18,7 +18,7 @@ export async function action({ request }: Route.ActionArgs) {
   if (!auth.ok) return { error: "Not authenticated." };
   const form = await request.formData();
   if (form.get("intent") === "revoke-wallet-pass") {
-    await rotateWalletSecret(auth.user.sub);
+    await rotateWalletSecret(auth.user.sub, { actorId: auth.user.sub, request });
     await pushWalletPassUpdate(auth.user.sub);
     return null;
   }

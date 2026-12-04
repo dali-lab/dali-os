@@ -5,7 +5,7 @@ const h = vi.hoisted(() => ({ findMany: vi.fn(), aggregate: vi.fn(), task: vi.fn
 vi.mock("~/lib/db.server", () => ({ prisma: { event: { findMany: h.findMany, aggregate: h.aggregate } } }));
 vi.mock("../visibility.server", () => ({ VISIBILITY: { task: h.task, "owner-only": h.owner } }));
 
-import { EventsInputError, listEvents, MAX_LIST_LIMIT } from "../list.server";
+import { EventsInputError, listEvents, MAX_LIST_LIMIT, VISIBILITY_CONCURRENCY } from "../list.server";
 
 const request = new Request("http://x");
 const viewer = { userId: "u1" };
@@ -110,5 +110,80 @@ describe("listEvents with a cursor", () => {
     h.findMany.mockResolvedValue([row(1, { type: "retired.event" })]);
     expect((await listEvents({ viewer, request, after: "0" })).events).toEqual([]);
     expect(h.task).not.toHaveBeenCalled();
+  });
+});
+
+describe("listEvents robustness", () => {
+  beforeEach(() => vi.spyOn(console, "error").mockImplementation(() => {}));
+
+  it("treats a rule that throws as not visible, logs the event and rule, and keeps going", async () => {
+    h.findMany.mockResolvedValue([row(1), row(2), row(3)]);
+    h.task.mockImplementation(async (e: { entityId: string }) => {
+      if (e.entityId === "t2") throw new Error("db down");
+      return true;
+    });
+    const out = await listEvents({ viewer, request, after: "0" });
+    expect(out.events.map((e) => e.position)).toEqual(["1", "3"]);
+    expect(out.next).toBe("3");
+    expect(console.error).toHaveBeenCalledWith(expect.stringContaining('"task"'), expect.any(Error));
+    expect(vi.mocked(console.error).mock.calls[0]![0]).toContain("e2");
+  });
+
+  it("treats a rule that throws synchronously the same way", async () => {
+    h.findMany.mockResolvedValue([row(1)]);
+    h.task.mockImplementation(() => {
+      throw new Error("sync");
+    });
+    expect((await listEvents({ viewer, request, after: "0" })).events).toEqual([]);
+  });
+
+  it("runs checks with bounded concurrency and keeps position order", async () => {
+    let active = 0;
+    let peak = 0;
+    h.findMany.mockResolvedValue(Array.from({ length: 60 }, (_, i) => row(i + 1)));
+    h.task.mockImplementation(async () => {
+      active++;
+      peak = Math.max(peak, active);
+      await new Promise((r) => setTimeout(r, 1));
+      active--;
+      return true;
+    });
+    const out = await listEvents({ viewer, request, after: "0" });
+    expect(peak).toBe(VISIBILITY_CONCURRENCY);
+    expect(out.events.map((e) => e.position)).toEqual(Array.from({ length: 60 }, (_, i) => String(i + 1)));
+  });
+
+  it("separates verdicts for events whose rule reads different data fields", async () => {
+    Object.assign(h.task, { keyFields: ["projectId"] });
+    h.findMany.mockResolvedValue([
+      row(1, { entityId: "same", data: { projectId: "a" } }),
+      row(2, { entityId: "same", data: { projectId: "b" } }),
+      row(3, { entityId: "same", data: { projectId: "a" } }),
+    ]);
+    await listEvents({ viewer, request, after: "0" });
+    delete (h.task as { keyFields?: unknown }).keyFields;
+    expect(h.task).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("listEvents gap flag", () => {
+  const withOldest = (min: bigint | null) =>
+    h.aggregate.mockResolvedValue({ _max: { position: 99n }, _min: { position: min } });
+
+  it("flags a cursor older than the oldest retained event", async () => {
+    withOldest(50n);
+    h.findMany.mockResolvedValue([row(50)]);
+    expect((await listEvents({ viewer, request, after: "10" })).gap).toBe(true);
+  });
+
+  it("does not flag a cursor that is contiguous with the oldest retained event", async () => {
+    withOldest(50n);
+    expect(await listEvents({ viewer, request, after: "49" })).not.toHaveProperty("gap");
+    expect(await listEvents({ viewer, request, after: "70" })).not.toHaveProperty("gap");
+  });
+
+  it("does not flag an empty table", async () => {
+    withOldest(null);
+    expect(await listEvents({ viewer, request, after: "0" })).not.toHaveProperty("gap");
   });
 });

@@ -1,4 +1,10 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
+import { prisma as __txDb } from "~/lib/db.server";
+import { beforeEach as __txBefore } from "vitest";
 
 vi.mock("~/lib/db.server", () => {
   const model = (...names: string[]) => Object.fromEntries(names.map((n) => [n, vi.fn()]));
@@ -6,12 +12,16 @@ vi.mock("~/lib/db.server", () => {
     prisma: {
       projectFile: model("findFirst", "create", "update"),
       projectFileVersion: model("create"),
-      certificateTemplate: model("findFirst", "findMany", "create", "update", "updateMany"),
+      certificateTemplate: model("findFirst", "findMany", "create", "update", "updateMany", "updateManyAndReturn"),
       educationCertificateBinding: model("findUnique", "deleteMany", "upsert"),
       $transaction: vi.fn(),
     },
   };
 });
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/s3.server", () => ({ getObjectBytes: vi.fn(), getDownloadUrl: vi.fn() }));
 vi.mock("~/drive/lib/drive-receivers.server", () => ({
   resolveFilingFolder: vi.fn(),
@@ -19,6 +29,7 @@ vi.mock("~/drive/lib/drive-receivers.server", () => ({
 }));
 
 import { prisma } from "~/lib/db.server";
+import { emit } from "~/lib/events/emit.server";
 import { getObjectBytes, getDownloadUrl } from "~/lib/s3.server";
 import { resolveFilingFolder } from "~/drive/lib/drive-receivers.server";
 import {
@@ -163,6 +174,15 @@ describe("createCertificateTemplate", () => {
     mockPrisma.certificateTemplate.create.mockResolvedValue({ id: "t9" });
 
     expect(await createCertificateTemplate(valid)).toEqual({ id: "t9" });
+    expect(emit).toHaveBeenCalledWith(prisma, expect.objectContaining({ type: "file.uploaded", entityId: "file-1" }));
+    expect(emit).toHaveBeenCalledTimes(2);
+    expect(emit).toHaveBeenCalledWith(prisma, {
+      type: "education.certificate_template.updated",
+      entityId: "t9",
+      actor: { kind: "member", userId: "U-Ada" },
+      data: { change: "created" },
+      request: undefined,
+    });
 
     expect(resolveFilingFolder).toHaveBeenCalledWith(
       { scope: "Core", name: "CertificateBackgrounds" },
@@ -194,6 +214,31 @@ describe("createCertificateTemplate", () => {
       createdById: "U-Ada",
       fields: [],
     });
+  });
+
+  it("files the background and creates the template in one transaction", async () => {
+    vi.mocked(resolveFilingFolder).mockResolvedValue({ folderId: "folder-1" } as never);
+    mockPrisma.projectFile.create.mockResolvedValue({ id: "file-1" });
+    mockPrisma.projectFileVersion.create.mockResolvedValue({ id: "ver-1" });
+    mockPrisma.certificateTemplate.create.mockResolvedValue({ id: "t9" });
+    await createCertificateTemplate(valid);
+    expect(mockPrisma.$transaction).toHaveBeenCalledTimes(1);
+    expect(resolveFilingFolder.mock.invocationCallOrder[0]).toBeLessThan(mockPrisma.$transaction.mock.invocationCallOrder[0]);
+  });
+
+  it("writes the Drive file through a passed transaction, not the global client", async () => {
+    vi.mocked(resolveFilingFolder).mockResolvedValue({ folderId: "folder-1" } as never);
+    const tx = {
+      projectFile: { create: vi.fn().mockResolvedValue({ id: "file-1" }), update: vi.fn() },
+      projectFileVersion: { create: vi.fn().mockResolvedValue({ id: "ver-1" }) },
+      certificateTemplate: { create: vi.fn().mockResolvedValue({ id: "t9" }) },
+    };
+    expect(await createCertificateTemplate(valid, tx as never)).toEqual({ id: "t9" });
+    expect(tx.projectFile.create).toHaveBeenCalledOnce();
+    expect(tx.certificateTemplate.create).toHaveBeenCalledOnce();
+    expect(mockPrisma.projectFile.create).not.toHaveBeenCalled();
+    expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+    expect(emit).toHaveBeenCalledWith(tx, expect.objectContaining({ type: "file.uploaded" }));
   });
 
   it("titles the Drive file with the template name when there is no file name", async () => {
@@ -235,7 +280,7 @@ describe("saveCertificateTemplateFields", () => {
 
 describe("renameCertificateTemplate", () => {
   it("rejects a blank name before looking up the template", async () => {
-    expect(await renameCertificateTemplate({ id: "t1", name: " " })).toEqual({
+    expect(await renameCertificateTemplate({ id: "t1", name: " ", actorId: "u1" })).toEqual({
       error: "Name is required",
       status: 400,
     });
@@ -244,23 +289,28 @@ describe("renameCertificateTemplate", () => {
 
   it("404s when missing", async () => {
     templateExists(false);
-    expect(await renameCertificateTemplate({ id: "t1", name: "X" })).toEqual(NOT_FOUND);
+    expect(await renameCertificateTemplate({ id: "t1", name: "X", actorId: "u1" })).toEqual(NOT_FOUND);
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("saves the trimmed name", async () => {
     templateExists(true);
-    expect(await renameCertificateTemplate({ id: "t1", name: "  Fall  " })).toEqual({ ok: true });
+    expect(await renameCertificateTemplate({ id: "t1", name: "  Fall  ", actorId: "u1" })).toEqual({ ok: true });
     expect(mockPrisma.certificateTemplate.update).toHaveBeenCalledWith({
       where: { id: "t1" },
       data: { name: "Fall" },
     });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, expect.objectContaining({
+      type: "education.certificate_template.updated", entityId: "t1", data: { change: "renamed" },
+    }));
   });
 });
 
 describe("archiveCertificateTemplate", () => {
   it("404s when missing", async () => {
     mockPrisma.certificateTemplate.findFirst.mockResolvedValue(null);
-    expect(await archiveCertificateTemplate("t1")).toEqual(NOT_FOUND);
+    expect(await archiveCertificateTemplate("t1", "u1")).toEqual(NOT_FOUND);
+    expect(emit).not.toHaveBeenCalled();
     expect(mockPrisma.$transaction).not.toHaveBeenCalled();
   });
 
@@ -269,7 +319,10 @@ describe("archiveCertificateTemplate", () => {
     mockPrisma.educationCertificateBinding.deleteMany.mockResolvedValue({});
     mockPrisma.projectFile.update.mockResolvedValue({});
     mockPrisma.certificateTemplate.update.mockResolvedValue({});
-    expect(await archiveCertificateTemplate("t1")).toEqual({ ok: true });
+    expect(await archiveCertificateTemplate("t1", "u1")).toEqual({ ok: true });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, expect.objectContaining({
+      type: "education.certificate_template.updated", entityId: "t1", data: { change: "archived" },
+    }));
     expect(mockPrisma.educationCertificateBinding.deleteMany).toHaveBeenCalledWith({
       where: { templateId: "t1" },
     });
@@ -286,7 +339,8 @@ describe("archiveCertificateTemplate", () => {
 describe("default template", () => {
   it("setDefault 404s on a missing template", async () => {
     templateExists(false);
-    expect(await setDefaultCertificateTemplate("t1")).toEqual(NOT_FOUND);
+    expect(await setDefaultCertificateTemplate("t1", "u1")).toEqual(NOT_FOUND);
+    expect(emit).not.toHaveBeenCalled();
     expect(mockPrisma.$transaction).not.toHaveBeenCalled();
   });
 
@@ -294,7 +348,10 @@ describe("default template", () => {
     templateExists(true);
     mockPrisma.certificateTemplate.updateMany.mockResolvedValue({});
     mockPrisma.certificateTemplate.update.mockResolvedValue({});
-    expect(await setDefaultCertificateTemplate("t1")).toEqual({ ok: true });
+    expect(await setDefaultCertificateTemplate("t1", "u1")).toEqual({ ok: true });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, expect.objectContaining({
+      type: "education.certificate_template.updated", entityId: "t1", data: { change: "default_set" },
+    }));
     expect(mockPrisma.certificateTemplate.updateMany).toHaveBeenCalledWith({
       where: { isDefault: true, id: { not: "t1" } },
       data: { isDefault: false },
@@ -306,18 +363,35 @@ describe("default template", () => {
   });
 
   it("clearDefault unsets all defaults", async () => {
-    mockPrisma.certificateTemplate.updateMany.mockResolvedValue({});
-    expect(await clearDefaultCertificateTemplate()).toEqual({ ok: true });
-    expect(mockPrisma.certificateTemplate.updateMany).toHaveBeenCalledWith({
+    mockPrisma.certificateTemplate.updateManyAndReturn.mockResolvedValue([{ id: "t1" }]);
+    expect(await clearDefaultCertificateTemplate("u1")).toEqual({ ok: true });
+    expect(mockPrisma.certificateTemplate.updateManyAndReturn).toHaveBeenCalledWith({
       where: { isDefault: true },
       data: { isDefault: false },
+      select: { id: true },
     });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, expect.objectContaining({
+      entityId: "t1", data: { change: "default_cleared" },
+    }));
+  });
+
+  it("clearDefault emits nothing when no template was the default", async () => {
+    mockPrisma.certificateTemplate.updateManyAndReturn.mockResolvedValue([]);
+    await clearDefaultCertificateTemplate("u1");
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("archive emits nothing when a write throws", async () => {
+    mockPrisma.certificateTemplate.findFirst.mockResolvedValue({ backgroundFileId: "f1" });
+    mockPrisma.projectFile.update.mockRejectedValueOnce(new Error("db"));
+    await expect(archiveCertificateTemplate("t1", "u1")).rejects.toThrow("db");
+    expect(emit).not.toHaveBeenCalled();
   });
 });
 
 describe("bindOfferingCertificateTemplate", () => {
   it("clears the binding when templateId is null, without checking templates", async () => {
-    expect(await bindOfferingCertificateTemplate({ offeringId: "o1", templateId: null })).toEqual({ ok: true });
+    expect(await bindOfferingCertificateTemplate({ offeringId: "o1", templateId: null, actorId: "u1" })).toEqual({ ok: true });
     expect(mockPrisma.educationCertificateBinding.deleteMany).toHaveBeenCalledWith({
       where: { offeringId: "o1" },
     });
@@ -326,18 +400,43 @@ describe("bindOfferingCertificateTemplate", () => {
 
   it("refuses to bind a missing or archived template", async () => {
     templateExists(false);
-    expect(await bindOfferingCertificateTemplate({ offeringId: "o1", templateId: "t1" })).toEqual(NOT_FOUND);
+    expect(await bindOfferingCertificateTemplate({ offeringId: "o1", templateId: "t1", actorId: "u1" })).toEqual(NOT_FOUND);
     expect(mockPrisma.educationCertificateBinding.upsert).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("upserts one binding per offering", async () => {
     templateExists(true);
-    expect(await bindOfferingCertificateTemplate({ offeringId: "o1", templateId: "t1" })).toEqual({ ok: true });
+    const request = new Request("http://x");
+    expect(await bindOfferingCertificateTemplate({ offeringId: "o1", templateId: "t1", actorId: "u1", request })).toEqual({ ok: true });
     expect(mockPrisma.educationCertificateBinding.upsert).toHaveBeenCalledWith({
       where: { offeringId: "o1" },
       create: { offeringId: "o1", templateId: "t1" },
       update: { templateId: "t1" },
     });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "education.offering.updated",
+      entityId: "o1",
+      actor: { kind: "member", userId: "u1" },
+      data: { fields: ["certificateTemplate"] },
+      request,
+    });
+  });
+
+  it("emits when the binding is cleared, and nothing when the write throws", async () => {
+    await bindOfferingCertificateTemplate({ offeringId: "o1", templateId: null, actorId: "u1" });
+    expect(emit).toHaveBeenCalledTimes(1);
+    vi.mocked(emit).mockClear();
+    mockPrisma.educationCertificateBinding.deleteMany.mockRejectedValueOnce(new Error("db"));
+    await expect(bindOfferingCertificateTemplate({ offeringId: "o1", templateId: null, actorId: "u1" })).rejects.toThrow("db");
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("uses a passed tx instead of opening a transaction", async () => {
+    const tx = { educationCertificateBinding: { deleteMany: vi.fn() } };
+    await bindOfferingCertificateTemplate({ offeringId: "o1", templateId: null, actorId: "u1" }, tx as never);
+    expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+    expect(emit).toHaveBeenCalledWith(tx, expect.anything());
   });
 });
 
@@ -452,4 +551,8 @@ describe("getCertificateWebTemplate", () => {
       inline: true,
     });
   });
+});
+
+__txBefore(() => {
+  (__txDb as any).$transaction = vi.fn((arg: any) => (typeof arg === "function" ? arg(__txDb) : Promise.all(arg)));
 });

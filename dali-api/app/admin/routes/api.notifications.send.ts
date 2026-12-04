@@ -5,9 +5,8 @@ import { requireAuth, forbidden } from "~/lib/auth";
 import { isCore } from "~/lib/roles";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { parseJson } from "~/lib/validate";
-import { sendAnnouncement } from "~/lib/announcements.server";
+import { scheduleAnnouncement, sendAnnouncementNow } from "~/lib/announcement-records.server";
 import { renderAnnouncementBody } from "~/collab/blocknote-server";
-import { logAuditEvent } from "~/lib/audit";
 
 const KindEnum = z.enum([
   "General",
@@ -90,16 +89,6 @@ export async function action({ request }: Route.ActionArgs) {
     }
   }
 
-  const summary = {
-    title: body.title,
-    kind: body.kind ?? "General",
-    isTodo: body.isTodo ?? false,
-    formId: body.formId ?? null,
-    allMembers: body.allMembers ?? false,
-    groupCount: groupIds.length,
-    userCount: userIds.length,
-  };
-
   // Schedule instead of send when sendAt is in the future.
   const sendAt = body.sendAt ? new Date(body.sendAt) : null;
   if (sendAt && sendAt.getTime() > Date.now()) {
@@ -121,8 +110,8 @@ export async function action({ request }: Route.ActionArgs) {
           Response.json({ error: "Attach a published form (publish it first)." }, { status: 400 }),
         );
     }
-    const scheduled = await prisma.scheduledAnnouncement.create({
-      data: {
+    const scheduled = await scheduleAnnouncement(
+      {
         createdByUserId: auth.user.sub,
         title: body.title,
         body: bodyText,
@@ -136,26 +125,18 @@ export async function action({ request }: Route.ActionArgs) {
         allMembers: body.allMembers ?? false,
         groupIds,
         userIds,
-        sendAt,
       },
-      select: { id: true, sendAt: true },
-    });
-    await logAuditEvent({
-      action: "announcement.schedule",
-      userId: auth.user.sub,
-      targetId: scheduled.id,
-      metadata: { ...summary, sendAt: scheduled.sendAt.toISOString() },
-      request,
-    });
+      sendAt,
+      { userId: auth.user.sub, request },
+    );
     return withCors(
       request,
       Response.json({ ok: true, scheduled: true, id: scheduled.id }, { status: 201 }),
     );
   }
 
-  const now = new Date();
-  const record = await prisma.scheduledAnnouncement.create({
-    data: {
+  const result = await sendAnnouncementNow(
+    {
       createdByUserId: auth.user.sub,
       title: body.title,
       body: bodyText,
@@ -169,42 +150,11 @@ export async function action({ request }: Route.ActionArgs) {
       allMembers: body.allMembers ?? false,
       groupIds,
       userIds,
-      sendAt: now,
-      sentAt: now,
     },
-    select: { id: true },
-  });
-
-  const result = await sendAnnouncement({
-    announcementId: record.id,
-    createdByUserId: auth.user.sub,
-    title: body.title,
-    body: bodyText,
-    bodyHtml,
-    link: body.link ?? null,
-    kind: body.kind ?? "General",
-    isTodo: body.isTodo ?? false,
-    dueAt,
-    formId: body.formId ?? null,
-    ccDartmouth: body.ccDartmouth ?? false,
-    allMembers: body.allMembers ?? false,
-    groupIds,
-    userIds,
-  });
+    { userId: auth.user.sub, request },
+  );
   if (!result.ok) {
-    await prisma.scheduledAnnouncement.delete({ where: { id: record.id } });
     return withCors(request, Response.json({ error: result.error }, { status: result.status }));
   }
-  await prisma.scheduledAnnouncement.update({
-    where: { id: record.id },
-    data: { sentCount: result.count },
-  });
-  await logAuditEvent({
-    action: "announcement.send",
-    userId: auth.user.sub,
-    targetId: record.id,
-    metadata: { ...summary, recipients: result.count },
-    request,
-  });
   return withCors(request, Response.json({ ok: true, count: result.count }, { status: 201 }));
 }

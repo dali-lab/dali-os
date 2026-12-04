@@ -6,7 +6,12 @@ vi.mock("~/lib/db.server", () => ({
       findUnique: vi.fn(),
       update: vi.fn(),
     },
+    $transaction: vi.fn(),
   },
+}));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("~/lib/groups.server", () => ({ ensureProjectGroup: vi.fn() }));
 vi.mock("~/lib/roles", async (orig) => {
@@ -17,6 +22,7 @@ vi.mock("~/lib/roles", async (orig) => {
 import { prisma } from "~/lib/db.server";
 import { isCore, isProjectMember } from "~/lib/roles";
 import { ensureProjectGroup } from "~/lib/groups.server";
+import { emit } from "~/lib/events/emit.server";
 import { runUpdateProject, UPDATE_PROJECT_TOOL, UpdateProjectError } from "~/mcp/tools/projects-extra/update-project";
 
 const mockPrisma = prisma as unknown as {
@@ -28,6 +34,9 @@ const mockPrisma = prisma as unknown as {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  (prisma as unknown as { $transaction: ReturnType<typeof vi.fn> }).$transaction.mockImplementation(
+    (fn: (tx: unknown) => unknown) => fn(prisma),
+  );
 });
 
 describe("update_project", () => {
@@ -62,6 +71,20 @@ describe("update_project", () => {
       data: { deploymentUrlPartnerVisible: true },
     });
     expect(UPDATE_PROJECT_TOOL.inputSchema.properties.deploymentUrlPartnerVisible).toMatchObject({ type: "boolean" });
+  });
+
+  it("emits project.updated attributed to the caller", async () => {
+    vi.mocked(isCore).mockResolvedValue(false);
+    vi.mocked(isProjectMember).mockResolvedValue(true);
+    mockPrisma.project.findUnique.mockResolvedValue({ id: "p1" });
+    await runUpdateProject("u1", { projectId: "p1", deploymentUrlPartnerVisible: true });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "project.updated",
+      entityId: "p1",
+      actor: { kind: "member", userId: "u1" },
+      data: { fields: ["deploymentUrlPartnerVisible"] },
+      request: undefined,
+    });
   });
 
   it("rejects invalid status", async () => {

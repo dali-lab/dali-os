@@ -38,12 +38,19 @@ const USER_SELECT = {
   isService: true,
 } as const;
 
-function unauthorized(request: Request, message: string): ApiKeyAuthResult {
-  checkRateLimit(request, FAILED_KEY_CHECK_LIMIT, failKey(request));
+function unauthorized(message: string): ApiKeyAuthResult {
   return {
     ok: false,
     response: apiError(401, message, { "WWW-Authenticate": 'Bearer realm="dali-os-api"' }),
   };
+}
+
+function unknownKey(request: Request, message: string): ApiKeyAuthResult {
+  if (isRateLimited(failKey(request), FAILED_KEY_CHECK_LIMIT)) {
+    return { ok: false, response: apiError(429, "Too many failed attempts. Try again later.", { "Retry-After": "600" }) };
+  }
+  checkRateLimit(request, FAILED_KEY_CHECK_LIMIT, failKey(request));
+  return unauthorized(message);
 }
 
 const failKey = (request: Request) => `apikey-fail:${getClientIp(request)}`;
@@ -52,12 +59,9 @@ export async function authenticateApiKey(
   request: Request,
   opts: { surface: ApiKeySurface } = { surface: "tools" },
 ): Promise<ApiKeyAuthResult> {
-  if (isRateLimited(failKey(request), FAILED_KEY_CHECK_LIMIT)) {
-    return { ok: false, response: apiError(429, "Too many failed attempts. Try again later.", { "Retry-After": "600" }) };
-  }
   const raw = parseBearerHeader(request);
   const kind = raw ? keyKindOf(raw) : null;
-  if (!raw || !kind) return unauthorized(request, "Send an API key as a Bearer token.");
+  if (!raw || !kind) return unknownKey(request, "Send an API key as a Bearer token.");
 
   const key = await prisma.apiKey.findUnique({
     where: { hash: hashApiKey(raw) },
@@ -67,27 +71,28 @@ export async function authenticateApiKey(
     },
   });
   const now = new Date();
-  if (!key || key.revokedAt || key.expiresAt <= now) return unauthorized(request, "This API key is not valid.");
+  if (!key) return unknownKey(request, "This API key is not valid.");
+  if (key.revokedAt || key.expiresAt <= now) return unauthorized("This API key is not valid.");
 
   let user: NonNullable<typeof key.user> | null = null;
   let serviceAccount: ApiKeyAuthSuccess["serviceAccount"] = null;
   if (key.serviceAccount) {
     const account = key.serviceAccount;
     if (kind !== "service" || account.disabledAt || !account.user.isService) {
-      return unauthorized(request, "This API key is not valid.");
+      return unauthorized("This API key is not valid.");
     }
     user = account.user;
     serviceAccount = { id: account.id, policy: account.policy, projectId: account.projectId };
   } else if (key.user) {
-    if (kind !== "personal" || key.user.isService) return unauthorized(request, "This API key is not valid.");
+    if (kind !== "personal" || key.user.isService) return unauthorized("This API key is not valid.");
     const member = await prisma.dALIMember.findUnique({ where: { userId: key.user.id }, select: { id: true } });
-    if (!member) return unauthorized(request, "This API key is not valid.");
+    if (!member) return unauthorized("This API key is not valid.");
     user = key.user;
   }
-  if (!user) return unauthorized(request, "This API key is not valid.");
+  if (!user) return unauthorized("This API key is not valid.");
 
   const isPublicKey = serviceAccount?.policy === "public_site";
-  if ((opts.surface === "public") !== isPublicKey) return unauthorized(request, "This API key is not valid here.");
+  if ((opts.surface === "public") !== isPublicKey) return unauthorized("This API key is not valid here.");
 
   if (!key.lastUsedAt || now.getTime() - key.lastUsedAt.getTime() >= LAST_USED_INTERVAL_MS) {
     prisma.apiKey

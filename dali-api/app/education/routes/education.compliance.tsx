@@ -65,6 +65,7 @@ export async function action({ request }: Route.ActionArgs) {
   if (intent !== "grant-credit")
     return Response.json({ error: "Unknown intent" }, { status: 400 });
   const result = await grantManualCredit({
+    request,
     userId: String(formData.get("userId") ?? ""),
     termId: String(formData.get("termId") ?? ""),
     reason: String(formData.get("reason") ?? ""),

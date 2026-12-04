@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const db = vi.hoisted(() => ({
-  feedbackPost: { findUnique: vi.fn(), create: vi.fn() },
-  feedbackComment: { create: vi.fn() },
+  feedbackPost: { findUnique: vi.fn() },
+  feedbackComment: {},
   feedbackReaction: { deleteMany: vi.fn(), upsert: vi.fn(), findMany: vi.fn() },
   customEmoji: { count: vi.fn() },
 }));
@@ -21,8 +21,20 @@ vi.mock("~/lib/s3.server", () => ({ isS3Configured: () => false, getDownloadUrl:
 vi.mock("~/lib/feedback.server", () => ({
   requireFeedbackViewer: vi.fn(async () => ({ user: { sub: "me" }, core: false })),
 }));
+vi.mock("~/lib/feedback-write.server", () => ({
+  createFeedbackPost: vi.fn(),
+  createFeedbackComment: vi.fn(),
+  deleteFeedbackPost: vi.fn(),
+  deleteFeedbackComment: vi.fn(),
+}));
 vi.mock("~/lib/feedback-feed.server", () => ({ loadFeedbackPage: vi.fn() }));
 
+import {
+  createFeedbackComment,
+  createFeedbackPost,
+  deleteFeedbackComment,
+  deleteFeedbackPost,
+} from "~/lib/feedback-write.server";
 import { action } from "../feedback";
 
 function run(fields: Record<string, string>) {
@@ -43,7 +55,10 @@ beforeEach(() => {
 describe("comment", () => {
   it("notifies the people it mentions, linking to the feed", async () => {
     await run({ intent: "comment", postId: "p1", body: "cc @ada and @grace" });
-    expect(db.feedbackComment.create).toHaveBeenCalled();
+    expect(createFeedbackComment).toHaveBeenCalledWith(
+      { postId: "p1", authorId: "me", body: "cc @ada and @grace" },
+      expect.any(Request),
+    );
     expect(mentions.notifyMentions).toHaveBeenCalledWith({
       recipientUserIds: ["id-ada", "id-grace"],
       actorId: "me",
@@ -90,6 +105,28 @@ describe("react", () => {
 describe("create", () => {
   it("stores no page for a request written on the feed", async () => {
     await run({ intent: "create", body: "A request", pagePath: "" });
-    expect(db.feedbackPost.create.mock.calls[0][0].data.pagePath).toBeNull();
+    expect(vi.mocked(createFeedbackPost).mock.calls[0][0].pagePath).toBeNull();
+  });
+
+  it("hands the post to its owner with the author and screenshot", async () => {
+    await run({ intent: "create", body: "A request", pagePath: "/tasks" });
+    expect(createFeedbackPost).toHaveBeenCalledWith(
+      { authorId: "me", body: "A request", screenshotKey: null, pagePath: "/tasks" },
+      expect.any(Request),
+    );
+  });
+
+  it("writes nothing for an empty body", async () => {
+    await run({ intent: "create", body: " " });
+    expect(createFeedbackPost).not.toHaveBeenCalled();
+  });
+});
+
+describe("delete", () => {
+  it("routes post and comment deletes through their owners as the viewer", async () => {
+    await run({ intent: "delete", postId: "p1" });
+    expect(deleteFeedbackPost).toHaveBeenCalledWith("p1", { userId: "me", core: false }, expect.any(Request));
+    await run({ intent: "delete-comment", commentId: "c1" });
+    expect(deleteFeedbackComment).toHaveBeenCalledWith("c1", { userId: "me", core: false }, expect.any(Request));
   });
 });

@@ -1,4 +1,4 @@
-const PEOPLE_LIST_OPERATIONS = new Set(["findMany", "findFirst", "count", "aggregate", "groupBy"]);
+const PEOPLE_LIST_OPERATIONS = new Set(["findMany", "findFirst", "findFirstOrThrow", "count", "aggregate", "groupBy"]);
 
 type Args = { where?: Record<string, unknown> | null } & Record<string, unknown>;
 
@@ -24,9 +24,15 @@ function constrainsId(where: unknown, keys: readonly string[]): boolean {
   return clauses.some((clause) => constrainsId(clause, keys));
 }
 
+function mentionsKey(value: unknown, key: string): boolean {
+  if (Array.isArray(value)) return value.some((item) => mentionsKey(item, key));
+  if (!isRecord(value)) return false;
+  return Object.entries(value).some(([k, v]) => k === key || mentionsKey(v, key));
+}
+
 export function withoutServiceUsers(model: "User" | "DALIMember", args?: Args | null): Args {
   const base: Args = args ?? {};
-  if (base.where && JSON.stringify(base.where).includes('"isService"')) return base;
+  if (mentionsKey(base.where, "isService")) return base;
   if (constrainsId(base.where, model === "User" ? ["id"] : ["id", "userId"])) return base;
   const exclude = model === "User" ? { isService: false } : { user: { isService: false } };
   return { ...base, where: base.where ? { AND: [base.where, exclude] } : exclude };

@@ -5,16 +5,21 @@ vi.mock("~/lib/db.server", () => {
   return {
     prisma: {
       educationOffering: model("findUnique", "findMany", "create", "update", "delete", "count"),
-      educationSession: model("findUnique", "findFirst", "findMany", "create", "createMany", "update", "delete", "deleteMany"),
+      educationSession: model("findUnique", "findFirst", "findMany", "create", "createManyAndReturn", "update", "delete", "deleteMany"),
       educationApplication: model("findMany", "groupBy"),
       educationAssignment: model("findMany"),
       educationSubmission: model("findMany"),
-      instructorAssignment: model("deleteMany"),
+      instructorAssignment: model("deleteMany", "createMany", "findMany", "findFirst", "create"),
+      user: model("upsert"),
       $transaction: vi.fn(),
     },
   };
 });
-vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+  emitMany: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn(), currentTerm: vi.fn() }));
 vi.mock("~/lib/promotion-notify.server", () => ({ notifyAdminsOfPromotion: vi.fn() }));
 vi.mock("~/lib/photo", () => ({
@@ -29,7 +34,7 @@ vi.mock("~/education/lib/notifications.server", () => ({ notifyExternalInstructo
 vi.mock("~/education/lib/application-form.server", () => ({ createOfferingApplicationForm: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
-import { logAuditEvent } from "~/lib/audit";
+import { emit, emitMany } from "~/lib/events/emit.server";
 import { isCore } from "~/lib/roles";
 import { isOfferingManager, manageableOfferingIds } from "~/education/lib/access.server";
 import { createOfferingApplicationForm } from "~/education/lib/application-form.server";
@@ -65,7 +70,14 @@ beforeEach(() => {
   vi.mocked(isOfferingManager).mockResolvedValue(true);
   sessionDb.findMany.mockResolvedValue([]);
   offeringDb.update.mockResolvedValue({});
+  vi.mocked(emit).mockResolvedValue(undefined);
+  vi.mocked(emitMany).mockResolvedValue(undefined);
+  sessionDb.createManyAndReturn.mockImplementation(async ({ data }: { data: unknown[] }) =>
+    data.map((_, i) => ({ id: `s${i + 1}` })),
+  );
 });
+
+const actor = (userId: string) => ({ kind: "member", userId });
 
 describe("registrationOpen", () => {
   const o = {
@@ -141,11 +153,13 @@ describe("runOfferingAction: create-offering", () => {
       data: { descriptionDocId: "eduoffering:off-9:description" },
     });
     expect(createOfferingApplicationForm).toHaveBeenCalledWith("off-9", "U-Ada");
-    expect(logAuditEvent).toHaveBeenCalledWith({
-      action: "education.offering.create",
-      userId: "U-Ada",
-      targetId: "off-9",
-      metadata: { title: "Design Basics", type: "Miniseries" },
+    expect(emit).toHaveBeenCalledExactlyOnceWith(p, {
+      type: "education.offering.created",
+      entityId: "off-9",
+      actor: actor("U-Ada"),
+      data: { type: "Miniseries", clonedFromId: null },
+      request: undefined,
+      auditMetadata: { title: "Design Basics" },
     });
   });
 
@@ -254,10 +268,12 @@ describe("runOfferingAction: update-offering", () => {
       calendarEmail: "cal@example.edu",
       completionMinSessions: 3,
     });
-    expect(logAuditEvent).toHaveBeenCalledWith({
-      action: "education.offering.update",
-      userId: "U-Ada",
-      targetId: "o1",
+    expect(emit).toHaveBeenCalledExactlyOnceWith(p, {
+      type: "education.offering.updated",
+      entityId: "o1",
+      actor: actor("U-Ada"),
+      data: { fields: expect.arrayContaining(["title", "capacity", "completionMinSessions"]) },
+      request: undefined,
     });
   });
 
@@ -326,11 +342,12 @@ describe("runOfferingAction: set-status", () => {
     expect(await go("Published")).toEqual({ ok: true, id: "o1" });
     expect(sessionDb.findMany).toHaveBeenCalled();
     expect(offeringDb.update).toHaveBeenLastCalledWith({ where: { id: "o1" }, data: { status: "Published" } });
-    expect(logAuditEvent).toHaveBeenCalledWith({
-      action: "education.offering.status",
-      userId: "U-Ada",
-      targetId: "o1",
-      metadata: { from: "Draft", to: "Published" },
+    expect(emit).toHaveBeenCalledExactlyOnceWith(p, {
+      type: "education.offering.status_changed",
+      entityId: "o1",
+      actor: actor("U-Ada"),
+      data: { from: "Draft", to: "Published" },
+      request: undefined,
     });
   });
 
@@ -354,16 +371,18 @@ describe("runOfferingAction: delete-offering", () => {
   });
 
   it("removes instructors and sessions with the offering, then audits", async () => {
-    offeringDb.findUnique.mockResolvedValue({ id: "o1", status: "Draft", title: "T", sessions: [] });
+    offeringDb.findUnique.mockResolvedValue({ id: "o1", status: "Draft", type: "Workshop", title: "T", sessions: [] });
     expect(await runOfferingAction(fd({ intent: "delete-offering", offeringId: "o1" }), "U-Ada")).toEqual({ ok: true });
     expect(p.instructorAssignment.deleteMany).toHaveBeenCalledWith({ where: { offeringId: "o1" } });
     expect(sessionDb.deleteMany).toHaveBeenCalledWith({ where: { offeringId: "o1" } });
     expect(offeringDb.delete).toHaveBeenCalledWith({ where: { id: "o1" } });
-    expect(logAuditEvent).toHaveBeenCalledWith({
-      action: "education.offering.delete",
-      userId: "U-Ada",
-      targetId: "o1",
-      metadata: { title: "T" },
+    expect(emit).toHaveBeenCalledExactlyOnceWith(p, {
+      type: "education.offering.deleted",
+      entityId: "o1",
+      actor: actor("U-Ada"),
+      data: { type: "Workshop" },
+      request: undefined,
+      auditMetadata: { title: "T" },
     });
   });
 });
@@ -400,11 +419,12 @@ describe("runOfferingAction: sessions", () => {
       const data = sessionDb.create.mock.calls[0][0].data;
       expect(data).toMatchObject({ offeringId: "o1", sequence: 5, title: "Kickoff", location: null, notes: "bring laptop" });
       expect(data.endsAt.getTime() - data.datetime.getTime()).toBe(3600_000);
-      expect(logAuditEvent).toHaveBeenCalledWith({
-        action: "education.session.create",
-        userId: "U-Ada",
-        targetId: "s9",
-        metadata: { offeringId: "o1" },
+      expect(emit).toHaveBeenCalledExactlyOnceWith(p, {
+        type: "education.session.created",
+        entityId: "s9",
+        actor: actor("U-Ada"),
+        data: { offeringId: "o1" },
+        request: undefined,
       });
       expect(sessionDb.findMany).toHaveBeenCalled();
     });
@@ -429,12 +449,12 @@ describe("runOfferingAction: sessions", () => {
         weeks: "2",
         ...over,
       });
-    const rows = () => sessionDb.createMany.mock.calls[0][0].data as any[];
+    const rows = () => sessionDb.createManyAndReturn.mock.calls[0][0].data as any[];
 
     it("requires a well-formed start date and time", async () => {
       expect(await gen({ startDate: "9/2/2026" })).toEqual({ error: "Start date is required", status: 400 });
       expect(await gen({ startTime: "2pm" })).toEqual({ error: "Start time is required", status: 400 });
-      expect(sessionDb.createMany).not.toHaveBeenCalled();
+      expect(sessionDb.createManyAndReturn).not.toHaveBeenCalled();
     });
 
     it("creates every selected weekday for each week, in order, numbered after the existing sessions", async () => {
@@ -445,8 +465,15 @@ describe("runOfferingAction: sessions", () => {
       expect(rows().map((r) => r.sequence)).toEqual([3, 4, 5, 6]);
       expect(rows().every((r) => r.offeringId === "o1")).toBe(true);
       expect(rows()[0].endsAt.getTime() - rows()[0].datetime.getTime()).toBe(90 * 60_000);
-      expect(logAuditEvent).toHaveBeenCalledWith(
-        expect.objectContaining({ metadata: { offeringId: "o1", count: 4, weekdays: [1, 3], bulk: true } }),
+      expect(emitMany).toHaveBeenCalledExactlyOnceWith(
+        p,
+        ["s1", "s2", "s3", "s4"].map((id) => ({
+          type: "education.session.created",
+          entityId: id,
+          actor: actor("U-Ada"),
+          data: { offeringId: "o1" },
+          request: undefined,
+        })),
       );
     });
 
@@ -480,7 +507,7 @@ describe("runOfferingAction: sessions", () => {
       });
       sessionDb.findFirst.mockResolvedValue(null);
       await run({ intent: "generate-sessions", startDatetime: "2026-09-01T10:00", count: "99", intervalDays: "99" });
-      const data = sessionDb.createMany.mock.calls[0][0].data as any[];
+      const data = sessionDb.createManyAndReturn.mock.calls[0][0].data as any[];
       expect(data).toHaveLength(30);
       const gap = data[1].datetime.getTime() - data[0].datetime.getTime();
       expect(Math.round(gap / 86_400_000)).toBe(30);
@@ -546,11 +573,12 @@ describe("runOfferingAction: sessions", () => {
       sessionDb.findUnique.mockResolvedValue({ offeringId: "o1", _count: { attendances: 0 } });
       expect(await del()).toEqual({ ok: true });
       expect(sessionDb.delete).toHaveBeenCalledWith({ where: { id: "s1" } });
-      expect(logAuditEvent).toHaveBeenCalledWith({
-        action: "education.session.delete",
-        userId: "U-Ada",
-        targetId: "s1",
-        metadata: { offeringId: "o1" },
+      expect(emit).toHaveBeenCalledExactlyOnceWith(p, {
+        type: "education.session.deleted",
+        entityId: "s1",
+        actor: actor("U-Ada"),
+        data: { offeringId: "o1" },
+        request: undefined,
       });
       expect(offeringDb.update).toHaveBeenCalledWith({
         where: { id: "o1" },

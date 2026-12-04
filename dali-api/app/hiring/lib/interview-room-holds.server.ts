@@ -12,6 +12,8 @@
 // to reject or to evict them.
 
 import { prisma } from "~/lib/db.server";
+import { withEvents } from "~/lib/events/emit.server";
+import { patchScheduledMeeting } from "~/calendar/lib/meeting-events.server";
 import { rruleUntilBasic } from "~/calendar/lib/meeting-occurrences";
 import { formatInTimeZone, zonedWallTimeUtc } from "~/lib/timezone";
 import {
@@ -165,7 +167,7 @@ export async function applyRoomHolds(input: {
     return cycleNamePromise;
   };
 
-  await prisma.$transaction(async (tx) => {
+  await withEvents(async (tx) => {
     await releaseCycleRoomBookings(cycleId, "InterviewHold", actorUserId, tx);
 
     if (override && conflicts.length > 0) {
@@ -180,10 +182,13 @@ export async function applyRoomHolds(input: {
               tx,
             );
           } else {
-            await tx.scheduledMeeting.update({
-              where: { id: item.id },
-              data: { rooms: { disconnect: { id: conflict.roomId } } },
-            });
+            await patchScheduledMeeting(
+              item.id,
+              { rooms: { disconnect: { id: conflict.roomId } } },
+              "rooms",
+              actorUserId,
+              tx,
+            );
           }
           const dedupeKey = `${item.organizer.id}:${item.kind}:${item.id}:${item.occurrenceStart.getTime()}`;
           if (!notifyTargets.has(dedupeKey)) {

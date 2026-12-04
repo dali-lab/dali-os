@@ -10,6 +10,7 @@
 
 import { prisma } from "~/lib/db.server";
 import { isCore } from "~/lib/roles";
+import { changeProjectAssignmentLevels } from "~/projects/lib/project-assignments.server";
 import { McpForbiddenError, McpNotFoundError, McpInvalidError } from "./errors";
 
 const LEVELS = ["P1", "P2", "P3"] as const;
@@ -103,10 +104,7 @@ export async function runCorrectAssignmentLevel(
     }
   }
 
-  await prisma.projectAssignment.update({
-    where: { id: assignment.id },
-    data: { level: targetLevel },
-  });
+  await changeProjectAssignmentLevels({ id: assignment.id }, targetLevel, { actorId: callerId });
 
   return { ok: true, level: targetLevel };
 }

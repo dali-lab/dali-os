@@ -3,6 +3,7 @@
 
 import type { McpTool } from "../../registry";
 
+import { GET_PROJECT_INFRASTRUCTURE_TOOL, runGetProjectInfrastructure } from "./get-project-infrastructure";
 import { UPDATE_PROJECT_TOOL, runUpdateProject } from "./update-project";
 import { MANAGE_STAFFING_TOOL, runManageStaffing } from "./manage-staffing";
 import { FINALIZE_STAFFING_TOOL, runFinalizeStaffing } from "./finalize-staffing";
@@ -26,6 +27,11 @@ import {
 } from "./chart-strings";
 
 export const PROJECTS_EXTRA_TOOLS: McpTool[] = [
+  {
+    def: GET_PROJECT_INFRASTRUCTURE_TOOL,
+    run: (ctx, args) => runGetProjectInfrastructure(ctx, args as { projectId: string }),
+    featureFlag: "infra-dashboard",
+  },
   {
     def: LIST_BOARD_TASKS_TOOL,
     run: (ctx, args) => runListBoardTasks(ctx.user.id, args as Parameters<typeof runListBoardTasks>[1]),
@@ -56,7 +62,7 @@ export const PROJECTS_EXTRA_TOOLS: McpTool[] = [
   },
   {
     def: ARCHIVE_DONE_TASKS_TOOL,
-    run: (ctx, args) => runArchiveDoneTasks(ctx.user.id, args as any),
+    run: (ctx, args) => runArchiveDoneTasks(ctx.user.id, args as any, ctx.request),
   },
   {
     def: LIST_ARCHIVED_TASKS_TOOL,

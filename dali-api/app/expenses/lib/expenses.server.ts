@@ -1,11 +1,11 @@
 import type { Prisma } from "~/generated/prisma/client";
 import { prisma } from "~/lib/db.server";
+import { afterCommit, emit, memberActor, withEvents, type EventTx } from "~/lib/events/emit.server";
 import { notify } from "~/lib/notify.server";
 import { deleteObjects, getDownloadUrl, getObjectBytes, getObjectStream, headObject } from "~/lib/s3.server";
 import { canFileOnCard, canViewExpense, expenseTabs, type ExpenseViewer } from "./access";
 import { suggestCategory, type CategorySuggestion } from "./categories";
 import { runChecks, type Check, type CheckReceipt } from "./checks";
-import { auditExpense } from "./audit.server";
 import { ExpenseError } from "./errors";
 import { extractReceipts, type ExtractedReceipt, type ReceiptExtraction } from "./extract.server";
 import { centsToDecimalString, formatCents, parseMoneyToCents } from "./money";
@@ -16,6 +16,7 @@ import {
   sha256Hex,
   type ReceiptContentType,
 } from "./receipts.server";
+import { recordChargeMatch } from "./charge-match.server";
 import { canTransition, type ExpenseAction, type ExpenseState, type TransitionInput } from "./status";
 
 export * from "./cards.server";
@@ -98,8 +99,8 @@ function authorize(e: ExpenseRecord, action: ExpenseAction, actor: ExpenseViewer
   return r.to;
 }
 
-async function guardedUpdate(e: ExpenseRecord, data: Prisma.ExpenseUncheckedUpdateManyInput): Promise<void> {
-  const r = await prisma.expense.updateMany({ where: { id: e.id, status: e.status }, data });
+async function guardedUpdate(db: EventTx, e: ExpenseRecord, data: Prisma.ExpenseUncheckedUpdateManyInput): Promise<void> {
+  const r = await db.expense.updateMany({ where: { id: e.id, status: e.status }, data });
   if (r.count !== 1) throw new ExpenseError("conflict", "This expense just changed. Reload and try again.");
 }
 
@@ -290,8 +291,8 @@ export async function addReceipts(actor: ExpenseViewer, id: string, keys: string
   const files = await loadReceiptFiles(actor, keys, e.receipts.length);
   const extraction = await extractReceipts(actor.userId, files);
   try {
-    await prisma.$transaction([
-      prisma.expenseReceipt.createMany({
+    await withEvents(async (db) => {
+      await db.expenseReceipt.createMany({
         data: files.map((f, i) => ({
           expenseId: id,
           s3Key: f.key,
@@ -300,14 +301,19 @@ export async function addReceipts(actor: ExpenseViewer, id: string, keys: string
           kind: extraction.receipts[i].kind,
           extracted: extraction.receipts[i] as unknown as Prisma.InputJsonValue,
         })),
-      }),
-      prisma.expense.updateMany({ where: { id, status: e.status }, data: { noReceipt: false } }),
-    ]);
+      });
+      await db.expense.updateMany({ where: { id, status: e.status }, data: { noReceipt: false } });
+      await emit(db, {
+        type: "expense.receipts.added",
+        entityId: id,
+        actor: memberActor(actor.userId),
+        data: { receipts: files.length },
+      });
+    });
   } catch (err) {
     if (isUniqueViolation(err)) throw new ExpenseError("conflict", "One of those receipts is already on an expense.");
     throw err;
   }
-  await auditExpense(actor, "expense.add_receipts", id, { receipts: files.length });
   return toDetail(await load(id), { urls: false });
 }
 
@@ -364,9 +370,11 @@ export async function createFromReceipts(actor: ExpenseViewer, keys: string[], o
     extractionError: extraction.error,
   };
 
+  const termId = await termIdFor(purchasedAt);
   let created: { id: string };
   try {
-    created = await prisma.expense.create({
+    created = await withEvents(async (db) => {
+      const row = await db.expense.create({
       data: {
         submitterId: actor.userId,
         paidWith,
@@ -377,7 +385,7 @@ export async function createFromReceipts(actor: ExpenseViewer, keys: string[], o
         currency: primary?.currency?.toUpperCase() ?? "USD",
         purpose: extraction.expense.purpose,
         categoryId: suggestion?.categoryId ?? null,
-        termId: await termIdFor(purchasedAt),
+        termId,
         extraction: json as unknown as Prisma.InputJsonValue,
         receipts: {
           create: files.map((f, i) => ({
@@ -391,11 +399,18 @@ export async function createFromReceipts(actor: ExpenseViewer, keys: string[], o
       },
       select: { id: true },
     });
+      await emit(db, {
+        type: "expense.created",
+        entityId: row.id,
+        actor: memberActor(actor.userId),
+        data: { paidWith, cardId, noReceipt: false, receipts: files.length },
+      });
+      return row;
+    });
   } catch (e) {
     if (isUniqueViolation(e)) throw new ExpenseError("conflict", "One of those receipts is already on an expense.");
     throw e;
   }
-  await auditExpense(actor, "expense.create", created.id, { receipts: files.length, paidWith, cardId });
   return toDetail(await load(created.id), { urls: false });
 }
 
@@ -441,24 +456,34 @@ export async function createNoReceipt(actor: ExpenseViewer, fields: NoReceiptFie
   if (paidWith === "STAFF_CARD" && !cardId) throw new ExpenseError("invalid", "Choose which card was used.");
   if (totalCents !== null && totalCents <= 0) throw new ExpenseError("invalid", "The amount has to be more than zero.");
 
-  const created = await prisma.expense.create({
-    data: {
-      submitterId: actor.userId,
-      paidWith,
-      cardId,
-      merchant,
-      purchasedAt,
-      total: totalCents === null ? null : centsToDecimalString(totalCents),
-      purpose: fields.purpose ?? null,
-      categoryId: fields.categoryId ?? null,
-      termId: await termIdFor(purchasedAt),
-      noReceipt: true,
-      noReceiptReason,
-      extraction: { chargeId: chargeId ?? null } as Prisma.InputJsonValue,
-    },
-    select: { id: true },
+  const termId = await termIdFor(purchasedAt);
+  const created = await withEvents(async (db) => {
+    const row = await db.expense.create({
+      data: {
+        submitterId: actor.userId,
+        paidWith,
+        cardId,
+        merchant,
+        purchasedAt,
+        total: totalCents === null ? null : centsToDecimalString(totalCents),
+        purpose: fields.purpose ?? null,
+        categoryId: fields.categoryId ?? null,
+        termId,
+        noReceipt: true,
+        noReceiptReason,
+        extraction: { chargeId: chargeId ?? null } as Prisma.InputJsonValue,
+      },
+      select: { id: true },
+    });
+    await emit(db, {
+      type: "expense.created",
+      entityId: row.id,
+      actor: memberActor(actor.userId),
+      data: { paidWith, cardId, noReceipt: true, receipts: 0 },
+      auditMetadata: { chargeId: chargeId ?? null },
+    });
+    return row;
   });
-  await auditExpense(actor, "expense.create", created.id, { noReceipt: true, paidWith, cardId, chargeId: chargeId ?? null });
   return toDetail(await load(created.id), { urls: false });
 }
 
@@ -522,8 +547,15 @@ export async function updateExpense(actor: ExpenseViewer, id: string, patch: Upd
   }
 
   if (Object.keys(data).length > 0) {
-    await guardedUpdate(e, data);
-    await auditExpense(actor, "expense.update", id, { fields: keys, coding: action === "update_coding" });
+    await withEvents(async (db) => {
+      await guardedUpdate(db, e, data);
+      await emit(db, {
+        type: "expense.updated",
+        entityId: id,
+        actor: memberActor(actor.userId),
+        data: { fields: keys, coding: action === "update_coding" },
+      });
+    });
   }
   return toDetail(await load(id), { urls: false });
 }
@@ -532,30 +564,42 @@ export async function submitExpense(actor: ExpenseViewer, id: string) {
   const e = await loadVisible(actor, id);
   authorize(e, "submit", actor);
   const resubmit = e.status === "RETURNED";
-  await guardedUpdate(e, {
-    status: "SUBMITTED",
-    submittedAt: new Date(),
-    approverId: null,
-    decidedAt: null,
-    decisionNote: resubmit ? e.decisionNote : null,
-  });
-  await auditExpense(actor, "expense.submit", id, { paidWith: e.paidWith, cardId: e.cardId, resubmit });
   const recipients = await approverUserIds(e);
+  await withEvents(async (db) => {
+    await guardedUpdate(db, e, {
+      status: "SUBMITTED",
+      submittedAt: new Date(),
+      approverId: null,
+      decidedAt: null,
+      decisionNote: resubmit ? e.decisionNote : null,
+    });
+    await emit(db, {
+      type: "expense.submitted",
+      entityId: id,
+      actor: memberActor(actor.userId),
+      data: { paidWith: e.paidWith, cardId: e.cardId, resubmit },
+    });
+  });
   const submitter = `${e.submitter.firstName} ${e.submitter.lastName}`.trim();
   if (resubmit && e.approverId && recipients.includes(e.approverId)) {
-    await notifySafely({
-      eventType: "expense.resubmitted",
-      createdByUserId: actor.userId,
-      message: { title: `Resubmitted: ${titleOf(e)}`, body: `${submitter} sent back the expense you returned.`, link: expenseLink(id) },
-      recipients: [{ userId: e.approverId }],
+    const returnedBy = e.approverId;
+    afterCommit(() => {
+      void notifySafely({
+        eventType: "expense.resubmitted",
+        createdByUserId: actor.userId,
+        message: { title: `Resubmitted: ${titleOf(e)}`, body: `${submitter} sent back the expense you returned.`, link: expenseLink(id) },
+        recipients: [{ userId: returnedBy }],
+      });
     });
     return toDetail(await load(id), { urls: false });
   }
-  await notifySafely({
-    eventType: "expense.submitted",
-    createdByUserId: actor.userId,
-    message: { title: `${e.paidWith === "STAFF_CARD" ? "Expense to review" : "Expense to approve"}: ${titleOf(e)}`, body: [submitter, e.purpose].filter(Boolean).join(": "), link: expenseLink(id) },
-    recipients: recipients.map((userId) => ({ userId })),
+  afterCommit(() => {
+    void notifySafely({
+      eventType: "expense.submitted",
+      createdByUserId: actor.userId,
+      message: { title: `${e.paidWith === "STAFF_CARD" ? "Expense to review" : "Expense to approve"}: ${titleOf(e)}`, body: [submitter, e.purpose].filter(Boolean).join(": "), link: expenseLink(id) },
+      recipients: recipients.map((userId) => ({ userId })),
+    });
   });
   return toDetail(await load(id), { urls: false });
 }
@@ -563,17 +607,27 @@ export async function submitExpense(actor: ExpenseViewer, id: string) {
 export async function withdrawExpense(actor: ExpenseViewer, id: string) {
   const e = await loadVisible(actor, id);
   authorize(e, "withdraw", actor);
-  await guardedUpdate(e, { status: "DRAFT", submittedAt: null, approverId: null, decidedAt: null, decisionNote: null });
-  await auditExpense(actor, "expense.withdraw", id);
+  await withEvents(async (db) => {
+    await guardedUpdate(db, e, { status: "DRAFT", submittedAt: null, approverId: null, decidedAt: null, decisionNote: null });
+    await emit(db, { type: "expense.withdrawn", entityId: id, actor: memberActor(actor.userId), data: {} });
+  });
   return toDetail(await load(id), { urls: false });
 }
 
 export async function deleteDraft(actor: ExpenseViewer, id: string): Promise<void> {
   const e = await loadVisible(actor, id);
   authorize(e, "delete", actor);
-  const r = await prisma.expense.deleteMany({ where: { id, status: "DRAFT" } });
-  if (r.count !== 1) throw new ExpenseError("conflict", "This expense just changed. Reload and try again.");
-  await auditExpense(actor, "expense.delete", id, { merchant: e.merchant, receipts: e.receipts.length });
+  await withEvents(async (db) => {
+    const r = await db.expense.deleteMany({ where: { id, status: "DRAFT" } });
+    if (r.count !== 1) throw new ExpenseError("conflict", "This expense just changed. Reload and try again.");
+    await emit(db, {
+      type: "expense.deleted",
+      entityId: id,
+      actor: memberActor(actor.userId),
+      data: { receipts: e.receipts.length },
+      auditMetadata: { merchant: e.merchant },
+    });
+  });
   await deleteObjects(e.receipts.map((x) => x.s3Key)).catch(() => undefined);
 }
 
@@ -603,26 +657,38 @@ export async function decideExpense(actor: ExpenseViewer, id: string, input: Dec
       if (charge) data.statementChargeId = charge.id;
     }
   }
+  const reviewOnly = action === "approve" && e.paidWith === "STAFF_CARD";
+  const record = (update: Prisma.ExpenseUncheckedUpdateManyInput) =>
+    withEvents(async (db) => {
+      await guardedUpdate(db, e, update);
+      await emit(db, {
+        type: "expense.decided",
+        entityId: id,
+        actor: memberActor(actor.userId),
+        data: { decision: input.decision, reviewOnly },
+        auditMetadata: { note },
+      });
+    });
   try {
-    await guardedUpdate(e, data);
+    await record(data);
   } catch (err) {
     if (!isUniqueViolation(err)) throw err;
     delete data.statementChargeId;
-    await guardedUpdate(e, data);
+    await record(data);
   }
 
-  const reviewOnly = action === "approve" && e.paidWith === "STAFF_CARD";
-  await auditExpense(actor, "expense.decide", id, { decision: input.decision, reviewOnly, note });
   if (!reviewOnly) {
-    await notifySafely({
-      eventType: action === "approve" ? "expense.approved" : "expense.returned",
-      createdByUserId: actor.userId,
-      message: {
-        title: `${action === "return" ? "Expense returned" : "Expense approved"}: ${titleOf(e)}`,
-        body: action === "return" ? note : null,
-        link: expenseLink(id),
-      },
-      recipients: [{ userId: e.submitterId }],
+    afterCommit(() => {
+      void notifySafely({
+        eventType: action === "approve" ? "expense.approved" : "expense.returned",
+        createdByUserId: actor.userId,
+        message: {
+          title: `${action === "return" ? "Expense returned" : "Expense approved"}: ${titleOf(e)}`,
+          body: action === "return" ? note : null,
+          link: expenseLink(id),
+        },
+        recipients: [{ userId: e.submitterId }],
+      });
     });
   }
   return toDetail(await load(id), { urls: false });
@@ -631,14 +697,18 @@ export async function decideExpense(actor: ExpenseViewer, id: string, input: Dec
 export async function markPaid(actor: ExpenseViewer, id: string) {
   const e = await loadVisible(actor, id);
   authorize(e, "mark_paid", actor);
-  await guardedUpdate(e, { status: "PAID", paidAt: new Date() });
-  await auditExpense(actor, "expense.paid", id);
+  await withEvents(async (db) => {
+    await guardedUpdate(db, e, { status: "PAID", paidAt: new Date() });
+    await emit(db, { type: "expense.paid", entityId: id, actor: memberActor(actor.userId), data: {} });
+  });
   if (actor.userId !== e.submitterId) {
-    await notifySafely({
-      eventType: "expense.paid",
-      createdByUserId: actor.userId,
-      message: { title: `Expense paid: ${titleOf(e)}`, link: expenseLink(id) },
-      recipients: [{ userId: e.submitterId }],
+    afterCommit(() => {
+      void notifySafely({
+        eventType: "expense.paid",
+        createdByUserId: actor.userId,
+        message: { title: `Expense paid: ${titleOf(e)}`, link: expenseLink(id) },
+        recipients: [{ userId: e.submitterId }],
+      });
     });
   }
   return toDetail(await load(id), { urls: false });
@@ -651,7 +721,8 @@ export async function matchCharge(actor: ExpenseViewer, expenseId: string, charg
   if (!charge || charge.cardId !== e.cardId) throw new ExpenseError("invalid", "That charge isn't on this expense's card.");
   if ((toCents(charge.amount) ?? 0) <= 0) throw new ExpenseError("invalid", "Refunds don't match expenses.");
   try {
-    await guardedUpdate(e, { statementChargeId: chargeId });
+    const linked = await recordChargeMatch({ expenseId, chargeId, where: { status: e.status }, actor: memberActor(actor.userId) });
+    if (!linked) throw new ExpenseError("conflict", "This expense just changed. Reload and try again.");
   } catch (err) {
     if (isUniqueViolation(err)) throw new ExpenseError("conflict", "That charge is already matched.");
     throw err;
@@ -662,7 +733,15 @@ export async function matchCharge(actor: ExpenseViewer, expenseId: string, charg
 export async function unmatchCharge(actor: ExpenseViewer, expenseId: string) {
   const e = await loadVisible(actor, expenseId);
   authorize(e, "unmatch", actor);
-  await guardedUpdate(e, { statementChargeId: null });
+  await withEvents(async (db) => {
+    await guardedUpdate(db, e, { statementChargeId: null });
+    await emit(db, {
+      type: "expense.charge.unmatched",
+      entityId: expenseId,
+      actor: memberActor(actor.userId),
+      data: { chargeId: e.statementChargeId },
+    });
+  });
   return toDetail(await load(expenseId), { urls: false });
 }
 

@@ -1,4 +1,5 @@
 import { prisma } from "~/lib/db.server";
+import { emit, emitMany, memberActor, withEvents } from "~/lib/events/emit.server";
 import { notify } from "~/lib/notify.server";
 import { fullName } from "~/lib/display";
 import { logAuditEvent } from "~/lib/audit";
@@ -187,9 +188,18 @@ function draftData(draft: ListservDraft) {
 }
 
 export async function submitListserv(draft: ListservDraft, actorId: string) {
-  const row = await prisma.listservSubmission.create({
-    data: { ...draftData(draft), submittedById: actorId },
-    select: { id: true },
+  const row = await withEvents(async (tx) => {
+    const created = await tx.listservSubmission.create({
+      data: { ...draftData(draft), submittedById: actorId },
+      select: { id: true },
+    });
+    await emit(tx, {
+      type: "listserv.submission.created",
+      entityId: created.id,
+      actor: memberActor(actorId),
+      data: {},
+    });
+    return created;
   });
   const config = await getListservConfig();
   await notifyListserv("listserv.submitted", [config.leadUserId], actorId, {
@@ -225,7 +235,16 @@ export async function actOnListserv(args: {
   const where = { id: args.id, status: row.status };
 
   if (args.action === "withdraw") {
-    await prisma.listservSubmission.deleteMany({ where });
+    await withEvents(async (tx) => {
+      const { count } = await tx.listservSubmission.deleteMany({ where });
+      if (count === 0) return;
+      await emit(tx, {
+        type: "listserv.submission.withdrawn",
+        entityId: args.id,
+        actor: memberActor(args.actorId),
+        data: {},
+      });
+    });
     return { ok: true };
   }
 
@@ -256,7 +275,17 @@ export async function actOnListserv(args: {
     }
   })();
 
-  const { count } = await prisma.listservSubmission.updateMany({ where, data });
+  const count = await withEvents(async (tx) => {
+    const { count: changed } = await tx.listservSubmission.updateMany({ where, data });
+    if (changed === 0) return 0;
+    await emit(tx, {
+      type: "listserv.submission.status.changed",
+      entityId: args.id,
+      actor: memberActor(args.actorId),
+      data: { from: row.status, to: data.status, action: args.action },
+    });
+    return changed;
+  });
   if (count === 0) return { ok: false, error: "Someone else changed it first. Reload to see it." };
 
   const subject = args.action === "edit" ? args.draft!.subject.trim() : row.subject;
@@ -291,9 +320,20 @@ export async function markListservSent(
     select: { id: true, submittedById: true, subject: true },
   });
   if (ready.length === 0) return { ok: false, error: "None of those are ready to send." };
-  await prisma.listservSubmission.updateMany({
-    where: { id: { in: ready.map((r) => r.id) }, status: "Approved" },
-    data: { status: "Sent", sentOn: dayToDate(sentOn), sentById: actorId },
+  await withEvents(async (tx) => {
+    await tx.listservSubmission.updateMany({
+      where: { id: { in: ready.map((r) => r.id) }, status: "Approved" },
+      data: { status: "Sent", sentOn: dayToDate(sentOn), sentById: actorId },
+    });
+    await emitMany(
+      tx,
+      ready.map((r) => ({
+        type: "listserv.submission.sent" as const,
+        entityId: r.id,
+        actor: memberActor(actorId),
+        data: { sentOn },
+      })),
+    );
   });
   for (const r of ready) {
     await notifyListserv("listserv.sent", [r.submittedById], actorId, {

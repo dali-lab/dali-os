@@ -43,6 +43,7 @@ const AREA_ORDER = [
   "Onboarding",
   "Partners",
   "Developer",
+  "Infrastructure",
 ] as const;
 
 export const DIGEST_VALUES = ["Instant", "Daily", "Weekly", "Off"] as const;

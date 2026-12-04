@@ -31,8 +31,8 @@ export function runAfterCommit(callback: () => void): void {
  */
 export async function withDeferredDbHooks<T>(run: () => Promise<T>): Promise<T> {
   const outer = pending.getStore();
-  if (outer && !outer.closed) return run();
   const queue: Queue = { operations: new Map(), afterCommit: new Set(), closed: false };
+  if (outer && !outer.closed) return runNested(outer, queue, run);
   let resolved = false;
   try {
     const result = await pending.run(queue, run);
@@ -56,6 +56,17 @@ export async function withDeferredDbHooks<T>(run: () => Promise<T>): Promise<T> 
         }
       }
     }
+  }
+}
+
+async function runNested<T>(parent: Queue, child: Queue, run: () => Promise<T>): Promise<T> {
+  try {
+    const result = await pending.run(child, run);
+    for (const callback of child.afterCommit) parent.afterCommit.add(callback);
+    return result;
+  } finally {
+    child.closed = true;
+    for (const [key, op] of child.operations) parent.operations.set(key, op);
   }
 }
 

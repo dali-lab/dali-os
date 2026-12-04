@@ -157,7 +157,7 @@ describe("unshare_page", () => {
   it("removes the share scoped to the page", async () => {
     expect(await run({ action: "unshare", pageId: "p1", shareId: "s1" })).toEqual({ ok: true });
     expect(requirePageShareManager).toHaveBeenCalledWith("p1", "user-1");
-    expect(removePageShare).toHaveBeenCalledWith("p1", "s1");
+    expect(removePageShare).toHaveBeenCalledWith("p1", "s1", "user-1");
   });
 
   it("removes nothing for a non-manager", async () => {

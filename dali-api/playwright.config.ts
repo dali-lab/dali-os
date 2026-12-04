@@ -56,6 +56,7 @@ export default defineConfig({
       ...(process.env.CI ? { PORT: '3001', NODE_ENV: 'test' } : {}),
       WEBHOOK_SECRET_KEY: process.env.WEBHOOK_SECRET_KEY ?? 'e2e0000000000000000000000000000000000000000000000000000000000000',
       WEBHOOKS_ALLOW_LOCAL: '1',
+      WEBHOOKS_DELIVER: '1',
     },
     url: 'http://localhost:3001',
     reuseExistingServer: !process.env.CI,

@@ -15,6 +15,10 @@ vi.mock("~/mcp/registry", () => {
   return { requireForAction, REGISTRY_TOOLS: [], findRegistryTool: () => undefined, registryToolDefs: () => [] };
 });
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/roles", async (orig) => {
   const real = await orig<typeof import("~/lib/roles")>();
   return { ...real, isCore: vi.fn(), isLabMemberOrAlum: vi.fn(), isProjectMember: vi.fn() };
@@ -42,6 +46,7 @@ beforeEach(() => {
   vi.mocked(getPageAccess).mockResolvedValue({ canComment: true, canView: true, canEdit: false } as never);
   db.page.findUnique.mockResolvedValue({ archivedAt: null, kind: "Slides" });
   db.docComment.create.mockResolvedValue({ id: "c1" });
+  db.$transaction.mockImplementation((fn: (tx: unknown) => unknown) => fn(db));
 });
 
 describe("list_comments on a slide deck", () => {

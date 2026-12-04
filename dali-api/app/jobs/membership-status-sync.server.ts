@@ -31,6 +31,7 @@ import {
   resolveMembershipStatus,
   commencementDate,
   syncAndRecomputeMembershipStatus,
+  writeMembershipStatus,
 } from "~/lib/membership-status.server";
 
 // The classYear whose Commencement has passed as of `now` — a member at or
@@ -120,10 +121,7 @@ export async function runMembershipStatusSync({
   for (const m of members) {
     const status = resolveMembershipStatus(m, now);
     if (status !== m.membershipStatus || m.membershipStatusComputedAt == null) {
-      await prisma.user.update({
-        where: { id: m.id },
-        data: { membershipStatus: status, membershipStatusComputedAt: now },
-      });
+      await writeMembershipStatus({ userId: m.id, from: m.membershipStatus, to: status, at: now });
       recomputed++;
     }
   }

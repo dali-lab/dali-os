@@ -1,12 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("~/lib/db.server", () => ({
-  prisma: {
+vi.mock("~/lib/db.server", () => {
+  const prisma = {
     user: { findMany: vi.fn(), findUnique: vi.fn() },
     communityEvent: { create: vi.fn(), findUnique: vi.fn(), update: vi.fn() },
-    communityEventRsvp: { upsert: vi.fn(), deleteMany: vi.fn() },
-  },
+    communityEventRsvp: { findUnique: vi.fn(), create: vi.fn(), deleteMany: vi.fn() },
+    $transaction: (fn: (tx: unknown) => unknown) => fn(prisma),
+  };
+  return { prisma };
+});
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
 }));
+
 vi.mock("~/lib/roles", () => ({ getUserRoles: vi.fn() }));
 vi.mock("~/lib/geocode.server", () => ({ geocodePlace: vi.fn() }));
 vi.mock("~/lib/notify.server", () => ({ notify: vi.fn() }));
@@ -15,12 +22,13 @@ import { prisma } from "~/lib/db.server";
 import { getUserRoles } from "~/lib/roles";
 import { geocodePlace } from "~/lib/geocode.server";
 import { notify } from "~/lib/notify.server";
+import { emit } from "~/lib/events/emit.server";
 import { cancelEvent, createEvent, getEventForCalendar, setRsvp, updateEvent } from "../community-events.server";
 
 const db = prisma as unknown as {
   user: Record<"findMany" | "findUnique", ReturnType<typeof vi.fn>>;
   communityEvent: Record<"create" | "findUnique" | "update", ReturnType<typeof vi.fn>>;
-  communityEventRsvp: Record<"upsert" | "deleteMany", ReturnType<typeof vi.fn>>;
+  communityEventRsvp: Record<"findUnique" | "create" | "deleteMany", ReturnType<typeof vi.fn>>;
 };
 const roles = getUserRoles as unknown as ReturnType<typeof vi.fn>;
 const geocode = geocodePlace as unknown as ReturnType<typeof vi.fn>;
@@ -113,6 +121,20 @@ describe("createEvent writes", () => {
       },
       select: { id: true },
     });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "community.event.created",
+      entityId: "ev1",
+      actor: { kind: "member", userId: "u1" },
+      data: { audience: "alumni_and_students" },
+      request: undefined,
+    });
+  });
+
+  it("emits nothing when the create throws", async () => {
+    db.communityEvent.create.mockRejectedValue(new Error("boom"));
+    await expect(createEvent("u1", inPerson())).rejects.toThrow("boom");
+    expect(emit).not.toHaveBeenCalled();
+    expect(mockNotify).not.toHaveBeenCalled();
   });
 
   it("saves an online event with a link and no place", async () => {
@@ -206,6 +228,7 @@ describe("updateEvent", () => {
     db.communityEvent.findUnique.mockResolvedValue(stored());
     expect(await updateEvent("u2", "ev1", inPerson())).toMatchObject({ ok: false, status: 403 });
     expect(db.communityEvent.update).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("lets the host edit, and geocodes only when the place changed", async () => {
@@ -239,6 +262,15 @@ describe("updateEvent", () => {
     db.communityEvent.findUnique.mockResolvedValue(row);
     const kept = inPerson({ startsAt: row.startsAt.toISOString(), endsAt: row.endsAt.toISOString(), placeName: "Cafe Nero", address: "1 Main St" });
     expect(await updateEvent("u1", "ev1", kept)).toMatchObject({ ok: true });
+    expect(emit).toHaveBeenCalledWith(
+      db,
+      expect.objectContaining({
+        type: "community.event.updated",
+        entityId: "ev1",
+        actor: { kind: "member", userId: "u1" },
+        data: { audience: "alumni_and_students" },
+      }),
+    );
     expect(await updateEvent("u1", "ev1", { ...kept, startsAt: future(-1) })).toMatchObject({ ok: false, status: 400 });
   });
 });
@@ -252,6 +284,13 @@ describe("cancelEvent", () => {
     expect(db.communityEvent.update).toHaveBeenCalledWith({
       where: { id: "ev1" },
       data: { cancelledAt: expect.any(Date) },
+    });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "community.event.cancelled",
+      entityId: "ev1",
+      actor: { kind: "member", userId: "u1" },
+      data: {},
+      request: undefined,
     });
   });
 
@@ -289,18 +328,29 @@ describe("setRsvp", () => {
     db.communityEvent.findUnique.mockResolvedValue(ev());
     db.user.findUnique.mockResolvedValue(student);
     expect(await setRsvp("u2", "ev1", true)).toEqual({ ok: true, id: "ev1", going: true });
-    expect(db.communityEventRsvp.upsert).toHaveBeenCalledWith({
-      where: { eventId_userId: { eventId: "ev1", userId: "u2" } },
-      create: { eventId: "ev1", userId: "u2" },
-      update: {},
+    expect(db.communityEventRsvp.create).toHaveBeenCalledWith({ data: { eventId: "ev1", userId: "u2" } });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "community.event.rsvp_changed",
+      entityId: "ev1",
+      actor: { kind: "member", userId: "u2" },
+      data: { going: true },
     });
+  });
+
+  it("emits nothing when they were already going", async () => {
+    db.communityEvent.findUnique.mockResolvedValue(ev());
+    db.user.findUnique.mockResolvedValue(student);
+    db.communityEventRsvp.findUnique.mockResolvedValue({ eventId: "ev1" });
+    await setRsvp("u2", "ev1", true);
+    expect(db.communityEventRsvp.create).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("keeps students out of alumni-only events but not alumni", async () => {
     db.communityEvent.findUnique.mockResolvedValue(ev({ audience: "alumni" }));
     db.user.findUnique.mockResolvedValue(student);
     expect(await setRsvp("u2", "ev1", true)).toMatchObject({ ok: false, status: 403 });
-    expect(db.communityEventRsvp.upsert).not.toHaveBeenCalled();
+    expect(db.communityEventRsvp.create).not.toHaveBeenCalled();
     db.user.findUnique.mockResolvedValue(alum);
     expect(await setRsvp("u3", "ev1", true)).toMatchObject({ ok: true });
   });
@@ -313,12 +363,28 @@ describe("setRsvp", () => {
     expect(await setRsvp("u2", "ev1", true)).toMatchObject({ ok: false, status: 409 });
     db.communityEvent.findUnique.mockResolvedValue(null);
     expect(await setRsvp("u2", "ev1", true)).toMatchObject({ ok: false, status: 404 });
-    expect(db.communityEventRsvp.upsert).not.toHaveBeenCalled();
+    expect(db.communityEventRsvp.create).not.toHaveBeenCalled();
   });
 
   it("removes the RSVP when they can't go, even after the event is cancelled", async () => {
+    db.communityEventRsvp.deleteMany.mockResolvedValue({ count: 1 });
     expect(await setRsvp("u2", "ev1", false)).toEqual({ ok: true, id: "ev1", going: false });
     expect(db.communityEventRsvp.deleteMany).toHaveBeenCalledWith({ where: { eventId: "ev1", userId: "u2" } });
     expect(db.communityEvent.findUnique).not.toHaveBeenCalled();
+  });
+
+  it("emits the removal only when an RSVP existed", async () => {
+    db.communityEventRsvp.deleteMany.mockResolvedValue({ count: 1 });
+    await setRsvp("u2", "ev1", false);
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "community.event.rsvp_changed",
+      entityId: "ev1",
+      actor: { kind: "member", userId: "u2" },
+      data: { going: false },
+    });
+    vi.mocked(emit).mockClear();
+    db.communityEventRsvp.deleteMany.mockResolvedValue({ count: 0 });
+    await setRsvp("u2", "ev1", false);
+    expect(emit).not.toHaveBeenCalled();
   });
 });

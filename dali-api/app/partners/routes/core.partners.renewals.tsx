@@ -119,7 +119,7 @@ export async function action({ request }: Route.ActionArgs) {
       return { error: "That project is not active in that term." };
     }
     await logAuditEvent({
-      action: "partner.project.update",
+      action: "partner.renewal.update",
       userId: g.userId,
       targetId: projectId,
       metadata: { renewalIntent: intent, termId, piUserId },
@@ -149,31 +149,24 @@ export async function action({ request }: Route.ActionArgs) {
     const feeRaw = String(form.get("feeCents") ?? "");
     const feeCents = feeRaw === "" ? null : Number(feeRaw);
     if (feeCents != null && !Number.isInteger(feeCents)) return { error: "Fee is not a valid amount." };
-    await applyContinue(prisma, { projectId, decisionTermId, chosenTermId: termId, feeCents, roles, userId: g.userId, ...next });
+    await applyContinue(prisma, { projectId, decisionTermId, chosenTermId: termId, feeCents, roles, userId: g.userId, request, ...next });
   } else if (intent === "maintain") {
     const plan = form.get("plan");
     if (!isMaintenancePlan(plan)) return { error: "Pick a maintenance plan." };
     const feeRaw = String(form.get("feeCents") ?? "");
     const feeCents = feeRaw === "" ? null : Number(feeRaw);
     if (feeCents != null && (!Number.isInteger(feeCents) || feeCents < 0)) return { error: "Fee is not a valid amount." };
-    await applyMaintain(prisma, { projectId, decisionTermId, plan, feeCents, userId: g.userId, ...next });
+    await applyMaintain(prisma, { projectId, decisionTermId, plan, feeCents, userId: g.userId, request, ...next });
   } else if (intent === "not-continuing") {
     const reason = String(form.get("reason") ?? "").trim();
     if (!reason) return { error: "Add a reason." };
-    await applyNotContinuing(prisma, { projectId, decisionTermId, reason, userId: g.userId, ...next });
+    await applyNotContinuing(prisma, { projectId, decisionTermId, reason, userId: g.userId, request, ...next });
   } else if (intent === "undecided") {
-    await applyUndecided(prisma, { projectId, decisionTermId, userId: g.userId, ...next });
+    await applyUndecided(prisma, { projectId, decisionTermId, userId: g.userId, request, ...next });
   } else {
     return { error: "Unknown action." };
   }
 
-  await logAuditEvent({
-    action: "partner.project.update",
-    userId: g.userId,
-    targetId: projectId,
-    metadata: { renewalIntent: intent, decisionTermId },
-    request,
-  });
   return { ok: true };
 }
 

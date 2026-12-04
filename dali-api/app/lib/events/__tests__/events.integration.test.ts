@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 vi.mock("../registry", async (orig) => {
@@ -23,7 +23,7 @@ vi.mock("../registry", async (orig) => {
 });
 
 import { prisma } from "~/lib/db.server";
-import { runEventsDispatch } from "../dispatch.server";
+import { PRUNE_BATCH, resetPruneClock, runEventsDispatch } from "../dispatch.server";
 import { emit, emitMany, memberActor, SYSTEM, withEvents } from "../emit.server";
 import { listEvents } from "../list.server";
 
@@ -37,6 +37,8 @@ const task = (entityId: string) => ({
 const audited = (n: number) => ({ type: "test.audited" as never, entityId: "x1", actor: SYSTEM, data: { n } as never });
 const settings = { retentionDays: 30 };
 const dispatch = (now = new Date()) => runEventsDispatch({ now, lastSuccessAt: null, settings });
+
+beforeEach(() => resetPruneClock());
 
 describe("withEvents", () => {
   it("commits the event with the write", async () => {
@@ -160,6 +162,57 @@ describe("events-dispatch", () => {
     await dispatch(now);
     const ids = (await prisma.event.findMany()).map((e) => e.id).sort();
     expect(ids).toEqual(["recent"]);
+  });
+});
+
+describe("retention", () => {
+  const now = new Date("2026-12-04T00:00:00Z");
+  const old = (i: number) => ({
+    id: `old${i}`, type: "task.status.changed", entityType: "Task", entityId: `t${i}`, actorKind: "system" as const, data: status,
+    occurredAt: new Date(now.getTime() - 40 * 86_400_000 + i), dispatchedAt: new Date(0),
+  });
+
+  it("deletes more than one batch of old events in a run", async () => {
+    await prisma.event.createMany({ data: Array.from({ length: PRUNE_BATCH + 100 }, (_, i) => old(i)) });
+    const out = await dispatch(now);
+    expect(out.note).toBe(`pruned ${PRUNE_BATCH + 100}`);
+    expect(await prisma.event.count()).toBe(0);
+  });
+
+  it("does not prune on a kick run", async () => {
+    await prisma.event.createMany({ data: [old(1)] });
+    await runEventsDispatch({ now, lastSuccessAt: null, settings, kick: true });
+    expect(await prisma.event.count()).toBe(1);
+  });
+
+  it("prunes again only after an hour", async () => {
+    await dispatch(now);
+    await prisma.event.createMany({ data: [old(1)] });
+    await dispatch(new Date(now.getTime() + 30 * 60_000));
+    expect(await prisma.event.count()).toBe(1);
+    await dispatch(new Date(now.getTime() + 61 * 60_000));
+    expect(await prisma.event.count()).toBe(0);
+  });
+});
+
+describe("event table", () => {
+  it("stamps occurredAt from the database clock", async () => {
+    await prisma.$executeRaw`
+      INSERT INTO "Event" (id, type, "entityType", "entityId", "actorKind") VALUES ('db-clock', 'x', 'Task', 't', 'system')`;
+    const [{ diff }] = await prisma.$queryRaw<{ diff: number }[]>`
+      SELECT abs(extract(epoch FROM (now() - "occurredAt"))) AS diff FROM "Event" LIMIT 1`;
+    expect(Number(diff)).toBeLessThan(5);
+  });
+
+  it("ties the position sequence to the column and indexes the prune scan", async () => {
+    const [owner] = await prisma.$queryRaw<{ t: string; c: string }[]>`
+      SELECT d.refobjid::regclass::text AS t, a.attname AS c
+      FROM pg_depend d JOIN pg_attribute a ON a.attrelid = d.refobjid AND a.attnum = d.refobjsubid
+      WHERE d.objid = 'event_position_seq'::regclass AND d.deptype = 'a'`;
+    expect(owner).toEqual({ t: '"Event"', c: "position" });
+    const idx = await prisma.$queryRaw<{ indexdef: string }[]>`
+      SELECT indexdef FROM pg_indexes WHERE tablename = 'Event' AND indexname = 'Event_occurredAt_dispatched_idx'`;
+    expect(idx[0]?.indexdef).toContain('WHERE ("dispatchedAt" IS NOT NULL)');
   });
 });
 

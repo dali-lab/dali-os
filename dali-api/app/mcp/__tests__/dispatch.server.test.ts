@@ -37,6 +37,10 @@ vi.mock("~/mcp/registry", async () => {
     def: { name: "list_partner_orgs", description: "c", requiredScope: "mcp:read", inputSchema: schema },
     run: vi.fn(),
   };
+  tools.list_waitlist = {
+    def: { name: "list_waitlist", description: "w", requiredScope: "mcp:read", inputSchema: schema },
+    run: vi.fn(),
+  };
   tools.draft_mail = {
     def: { name: "draft_mail", description: "m", requiredScope: "mcp:write", inputSchema: schema },
     run: vi.fn(),
@@ -58,6 +62,7 @@ vi.mock("~/mcp/registry", async () => {
 });
 
 import { dispatchTool, visibleToolDefs, type ToolCaller } from "../dispatch.server";
+import { isMemberOnly } from "~/lib/member-only.server";
 import { McpError, McpForbiddenError, McpNotFoundError } from "../errors";
 
 const USER = {
@@ -240,9 +245,9 @@ describe("feature-flagged tools", () => {
   it("omits flag-off tools from the visible list and keeps scope filtering", async () => {
     h.isFeatureEnabled.mockResolvedValue(false);
     const names = (await visibleToolDefs(MCP)).map((d) => d.name);
-    expect(names).toEqual(["read_page", "edit_content", "list_partner_orgs", "draft_mail", "manage_task"]);
+    expect(names).toEqual(["read_page", "edit_content", "list_partner_orgs", "list_waitlist", "draft_mail", "manage_task"]);
     const readOnly = (await visibleToolDefs({ ...MCP, scopes: ["mcp:read"] })).map((d) => d.name);
-    expect(readOnly).toEqual(["read_page", "list_partner_orgs"]);
+    expect(readOnly).toEqual(["read_page", "list_partner_orgs", "list_waitlist"]);
   });
 
   it("lists a flag-on tool and evaluates each flag once", async () => {
@@ -313,6 +318,29 @@ describe("API key principals", () => {
     h.readRun.mockResolvedValue({ ok: 1 });
     expect(await dispatchTool("read_page", PAGE, KEY)).toEqual({ ok: true, payload: { ok: 1 } });
     expect(h.logMcpToolCall.mock.calls[0][0].auth).toMatchObject({ origin: "api", principal: { kind: "apiKey", id: "k1" } });
+  });
+
+  it("answers list_waitlist and list_infrastructure like unknown tools for a Core owner's key", async () => {
+    expect(await dispatchTool("list_waitlist", PAGE, KEY)).toMatchObject({ ok: false, status: 404 });
+    expect((await visibleToolDefs(KEY)).map((d) => d.name)).not.toContain("list_waitlist");
+  });
+
+  it("runs the tool, and the tool list, as a plain member so Core branches stay shut", async () => {
+    const seen: boolean[] = [];
+    h.readRun.mockImplementation(async () => (seen.push(isMemberOnly()), {}));
+    h.getUserRoles.mockImplementation(async () => (seen.push(isMemberOnly()), { isCore: true }));
+    await dispatchTool("read_page", PAGE, KEY);
+    await visibleToolDefs(KEY);
+    expect(seen.length).toBeGreaterThan(1);
+    expect(seen.every(Boolean)).toBe(true);
+  });
+
+  it("leaves Ask DALI and OAuth callers with their full roles", async () => {
+    const seen: boolean[] = [];
+    h.readRun.mockImplementation(async () => (seen.push(isMemberOnly()), {}));
+    await dispatchTool("read_page", PAGE, ASK);
+    await dispatchTool("read_page", PAGE, MCP);
+    expect(seen).toEqual([false, false]);
   });
 
   it("limits a service account key to its policy's allowlist", async () => {

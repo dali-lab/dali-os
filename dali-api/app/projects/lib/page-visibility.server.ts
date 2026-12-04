@@ -1,7 +1,7 @@
 import { prisma } from "~/lib/db.server";
 import { requireProjectEditAccess } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
-import { logAuditEvent, type AuditAction } from "~/lib/audit";
+import { setPageVisibility } from "~/drive/lib/page-update.server";
 
 // Shared body of the two page-sharing toggles: /api/pages/:id/partner-visible
 // and /api/pages/:id/public-visible. The audiences are orthogonal (a partner
@@ -10,11 +10,6 @@ import { logAuditEvent, type AuditAction } from "~/lib/audit";
 // boolean, audit it — are identical, so they live here once.
 
 export type PageVisibilityField = "partnerVisible" | "publicVisible";
-
-const AUDIT_ACTION: Record<PageVisibilityField, AuditAction> = {
-  partnerVisible: "page.partner-visibility",
-  publicVisible: "page.public-visibility",
-};
 
 export async function handlePageVisibility(
   request: Request,
@@ -54,13 +49,13 @@ export async function handlePageVisibility(
     return withCors(request, Response.json({ error: "Invalid body" }, { status: 400 }));
   }
 
-  await prisma.page.update({ where: { id: pageId }, data: { [field]: value } });
-  await logAuditEvent({
-    action: AUDIT_ACTION[field],
-    userId: gate.auth.user.sub,
-    targetId: pageId,
-    metadata: { projectId: page.workspaceId, [field]: value },
+  await setPageVisibility({
+    pageId,
+    field,
+    value,
+    actorId: gate.auth.user.sub,
     request,
+    auditMetadata: { projectId: page.workspaceId },
   });
   return withCors(request, Response.json({ ok: true }));
 }

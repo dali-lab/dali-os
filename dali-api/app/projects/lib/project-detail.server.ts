@@ -5,7 +5,7 @@ import { recordRouteVisit } from "~/lib/user-pages.server";
 import { buildProjectCalendar } from "~/projects/lib/project-calendar.server";
 import { prisma } from "~/lib/db.server";
 import { activeDomainOptions } from "~/lib/reference-cache.server";
-import { listKnownOrgs, loadProjectInfra } from "~/lib/infra/dashboard.server";
+import { loadInfraCard } from "~/lib/infra/infra-page.server";
 import { requireAuth, redirectNonMemberToPortal } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { coreBoardPathFor } from "~/projects/lib/task-board";
@@ -751,7 +751,7 @@ export async function loadProjectDetail({
   // and a meetings query, and every other tab would pay for a grid it never
   // renders. Deadlines reuse `epics`, already built for the timeline.
   const tabParam = new URL(request.url).searchParams.get("tab");
-  // projectCalendar/projectDriveScope/projectInfra/infraConfigRow/
+  // projectCalendar/projectDriveScope/infraCard/
   // chartStrings are all independent of each
   // other and need nothing beyond project/epics/roles from Stage 1 (plus
   // pageRows/fileRows from Stage 2 for the Drive scope below) — merged into
@@ -759,9 +759,7 @@ export async function loadProjectDetail({
   const [
     projectCalendar,
     projectDriveScope,
-    projectInfra,
-    infraConfigRow,
-    knownOrgs,
+    infraCard,
     chartStrings,
   ] = await Promise.all([
     tabParam === "meetings"
@@ -785,37 +783,14 @@ export async function loadProjectDetail({
       preloadedProjectPages: pageRows,
       preloadedProjectFiles: fileRows,
     }),
-    loadProjectInfra(params.id),
-    prisma.project.findUnique({
-      where: { id: params.id },
-      select: {
-        flyOrgSlug: true,
-        flyAppNames: true,
-        neonOrgId: true,
-        neonProjectIds: true,
-        infraEnabled: true,
-        flyReadTokenEnc: true,
-        flyWriteTokenEnc: true,
-      },
-    }),
-    canEdit ? listKnownOrgs() : Promise.resolve({ fly: [], neon: [] }),
+    loadInfraCard(params.id, auth.user.sub, request),
     // Core-only: the project's chart string history, for the Payroll panel.
     // Everyone else gets an empty list rather than a filtered one — the rows
     // never reach the payload, the same reasoning as redactCoreOnlyProjectFields.
     canEditScope ? listProjectChartStrings(params.id) : Promise.resolve([]),
   ]);
   const infra = {
-    config: {
-      flyOrgSlug: infraConfigRow?.flyOrgSlug ?? null,
-      flyAppNames: infraConfigRow?.flyAppNames ?? [],
-      neonOrgId: infraConfigRow?.neonOrgId ?? null,
-      neonProjectIds: infraConfigRow?.neonProjectIds ?? [],
-      infraEnabled: infraConfigRow?.infraEnabled ?? true,
-      hasFlyReadToken: !!infraConfigRow?.flyReadTokenEnc,
-      hasFlyWriteToken: !!infraConfigRow?.flyWriteTokenEnc,
-    },
-    view: projectInfra,
-    knownOrgs,
+    card: infraCard,
     setupErrors: canEdit
       ? (new URL(request.url).searchParams.get("infraErrors") ?? "").split("\n").filter(Boolean)
       : [],
@@ -862,9 +837,32 @@ export async function loadProjectDetail({
     memberDirectory: boardOptions.members,
   });
 
+  const [nextPartnerMeeting, renewalStatus] = await Promise.all([
+    partnerships.length > 0
+      ? prisma.partnerMeeting.findFirst({
+          where: {
+            scheduledAt: { gte: partnershipNow },
+            application: { resultingProjectId: project.id },
+          },
+          orderBy: { scheduledAt: "asc" },
+          select: { scheduledAt: true },
+        })
+      : null,
+    core && current
+      ? prisma.projectTermStatus.findFirst({
+          where: { projectId: project.id, termId: current.id, nextStepDueAt: { not: null } },
+          select: { nextStepDueAt: true },
+        })
+      : null,
+  ]);
+
   return {
     progress,
     infra,
+    overview: {
+      partnerCheckInAt: nextPartnerMeeting?.scheduledAt.toISOString() ?? null,
+      renewalDecisionDueAt: renewalStatus?.nextStepDueAt?.toISOString() ?? null,
+    },
     showcasePublished: publishedShowcase !== null,
     // Core-only fields are redacted server-side, not just hidden in JSX: this
     // payload goes to every viewer who can open the project, so gating only
