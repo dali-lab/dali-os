@@ -1,3 +1,4 @@
+import { nameCollabVersion } from "~/collab/versions.server";
 // SOW state transitions and org-level finance (chart strings, deal terms,
 // invoices) for the Partner CRM. See specs/partner-crm.md §10.
 
@@ -34,7 +35,7 @@ async function nameLatestSowSnapshot(applicationId: string, label: string): Prom
     select: { id: true },
   });
   if (latest) {
-    await prisma.collabDocumentVersion.update({ where: { id: latest.id }, data: { label } });
+    await nameCollabVersion({ versionId: latest.id, documentName: sowDocName(applicationId), label });
   }
 }
 
