@@ -1,4 +1,5 @@
 import { prisma } from "~/lib/db.server";
+import { patchScheduledMeeting } from "~/calendar/lib/meeting-events.server";
 import { formatDateShort } from "~/lib/display";
 import {
   createProjectPage,
@@ -946,15 +947,17 @@ export async function setMeetingProject(
     notebookId ??= filedIn;
   }
 
-  await prisma.scheduledMeeting.update({
-    where: { id: meeting.id },
-    data: {
+  await patchScheduledMeeting(
+    meeting.id,
+    {
       meetingType: input.meetingType,
       meetingTypeLabel,
       projectId: proj.id,
       ...(notebookId ? { notebookId } : {}),
     },
-  });
+    "project",
+    input.actorId,
+  );
   if (notebookId && meeting.notebookId && meeting.notebookId !== notebookId) {
     await trashNotebookIfAbandoned(meeting.notebookId);
   }

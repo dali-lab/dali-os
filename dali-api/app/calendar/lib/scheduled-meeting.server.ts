@@ -4,6 +4,8 @@
 // participant notification fan-out.
 
 import { prisma } from "~/lib/db.server";
+import { emit, memberActor, SYSTEM, withEvents, type EventTx } from "~/lib/events/emit.server";
+import { recordMeetingUpdated } from "~/calendar/lib/meeting-events.server";
 import { markCalendarChanged } from "~/calendar/lib/external-cache.server";
 import { notify } from "~/lib/notify.server";
 import { resolveGroupMembers } from "~/lib/groups.server";
@@ -28,7 +30,7 @@ import {
   tracksAttendance,
   ownsGoogleEvent,
 } from "~/calendar/lib/meeting-occurrences";
-import type { ScheduledMeeting, MeetingType, AttendanceMode } from "~/generated/prisma/client";
+import type { Prisma, ScheduledMeeting, MeetingType, AttendanceMode } from "~/generated/prisma/client";
 import { seedMeetingRoster, ensureOccurrenceRoster } from "~/calendar/lib/meeting-roster.server";
 import { buildPerRecipientIcs, googleAttendeesFor, sendMeetingInvites } from "~/calendar/lib/meeting-invites.server";
 import {
@@ -64,7 +66,10 @@ async function resolveScope(
   return { participantUserIds: [], scopeId: null };
 }
 
+export type MeetingSource = "manual" | "booking" | "partner" | "tracked_external";
+
 export type CreateScheduledMeetingInput = {
+  source?: MeetingSource;
   organizerId: string;
   organizerEmail: string;
   title: string;
@@ -133,6 +138,22 @@ export type CreateScheduledMeetingResult =
       whiteboardPageId: string | null;
     }
   | { ok: false; error: string };
+
+async function insertMeeting(
+  data: Prisma.ScheduledMeetingUncheckedCreateInput & { rooms?: Prisma.ScheduledMeetingCreateInput["rooms"] },
+  source: MeetingSource,
+) {
+  return withEvents(async (tx) => {
+    const created = await tx.scheduledMeeting.create({ data: data as Prisma.ScheduledMeetingCreateInput });
+    await emit(tx, {
+      type: "meeting.created",
+      entityId: created.id,
+      actor: source === "booking" ? SYSTEM : memberActor(data.organizerId),
+      data: { source, recurring: Boolean(data.recurrenceRule), projectId: data.projectId ?? null },
+    });
+    return created;
+  });
+}
 
 async function createScheduledMeetingImpl(
   input: CreateScheduledMeetingInput,
@@ -217,8 +238,8 @@ async function createScheduledMeetingImpl(
   const description = input.description?.trim() || null;
   const guestEmails = normalizeGuestEmails(input.guestEmails ?? []);
 
-  const meeting = await prisma.scheduledMeeting.create({
-    data: {
+  const meeting = await insertMeeting(
+    {
       organizerId: input.organizerId,
       title: input.title,
       durationMinutes: input.durationMinutes,
@@ -243,7 +264,8 @@ async function createScheduledMeetingImpl(
       isCoreMeeting: isCoreMeeting,
       recordPrompt,
     },
-  });
+    input.source ?? "manual",
+  );
   if (notebookPlan) await syncMeetingShares(meeting.id, input.request);
 
   let externalEventId: string | null = null;
@@ -445,19 +467,27 @@ async function cancelScheduledMeetingImpl(
     if (!occurrenceStart) {
       return { ok: false, error: "occurrenceStart is required for scope=this", status: 400 };
     }
-    await prisma.meetingException.upsert({
-      where: {
-        scheduledMeetingId_originalStart: {
+    await withEvents(async (tx) => {
+      await tx.meetingException.upsert({
+        where: {
+          scheduledMeetingId_originalStart: {
+            scheduledMeetingId: meetingId,
+            originalStart: new Date(occurrenceStart),
+          },
+        },
+        create: {
           scheduledMeetingId: meetingId,
           originalStart: new Date(occurrenceStart),
+          cancelled: true,
         },
-      },
-      create: {
-        scheduledMeetingId: meetingId,
-        originalStart: new Date(occurrenceStart),
-        cancelled: true,
-      },
-      update: { cancelled: true },
+        update: { cancelled: true },
+      });
+      await emit(tx, {
+        type: "meeting.cancelled",
+        entityId: meetingId,
+        actor: memberActor(actorUserId),
+        data: { scope: "this" },
+      });
     });
     if (ownsGoogle && opts?.occurrenceEventId && meeting.organizerCalendarLinkId) {
       try {
@@ -506,9 +536,17 @@ async function cancelScheduledMeetingImpl(
     const untilDate = new Date(new Date(occurrenceStart).getTime() - 1000);
     const truncatedRule = rruleWithUntil(meeting.recurrenceRule ?? "FREQ=WEEKLY", untilDate);
     if (truncatedRule) {
-      await prisma.scheduledMeeting.update({
-        where: { id: meetingId },
-        data: { recurrenceRule: truncatedRule },
+      await withEvents(async (tx) => {
+        await tx.scheduledMeeting.update({
+          where: { id: meetingId },
+          data: { recurrenceRule: truncatedRule },
+        });
+        await emit(tx, {
+          type: "meeting.cancelled",
+          entityId: meetingId,
+          actor: memberActor(actorUserId),
+          data: { scope: "following" },
+        });
       });
       if (ownsGoogle && meeting.externalEventId && meeting.organizerCalendarLinkId) {
         try {
@@ -536,9 +574,17 @@ async function cancelScheduledMeetingImpl(
   // ── "all" (default) ───────────────────────────────────────────────────────
   if (meeting.status === "Cancelled") return { ok: true, alreadyCancelled: true };
 
-  await prisma.scheduledMeeting.update({
-    where: { id: meetingId },
-    data: { status: "Cancelled" },
+  await withEvents(async (tx) => {
+    await tx.scheduledMeeting.update({
+      where: { id: meetingId },
+      data: { status: "Cancelled" },
+    });
+    await emit(tx, {
+      type: "meeting.cancelled",
+      entityId: meetingId,
+      actor: memberActor(actorUserId),
+      data: { scope: "all" },
+    });
   });
 
   // Google owns the invite and its cancellation notices for a tracked event.
@@ -640,15 +686,13 @@ export type UpdateScheduledMeetingInput = {
 // meeting a week later would land week 1 on week 2 before week 2 had moved. The
 // first hop parks every key far past anything real; the second brings them in.
 const PARK_MS = 100 * 365 * 24 * 60 * 60_000;
-async function shiftOccurrenceKeys(meetingId: string, shiftMs: number): Promise<void> {
+async function shiftOccurrenceKeys(meetingId: string, shiftMs: number, tx: EventTx): Promise<void> {
   const hops = [`${PARK_MS} milliseconds`, `${shiftMs - PARK_MS} milliseconds`];
-  await prisma.$transaction(
-    hops.flatMap((interval) => [
-      prisma.$executeRaw`UPDATE "MeetingAttendance" SET "occurrenceStart" = "occurrenceStart" + ${interval}::interval WHERE "scheduledMeetingId" = ${meetingId}`,
-      prisma.$executeRaw`UPDATE "TimeEntry" SET "occurrenceStart" = "occurrenceStart" + ${interval}::interval WHERE "scheduledMeetingId" = ${meetingId}`,
-      prisma.$executeRaw`UPDATE "Page" SET "meetingOccurrenceStart" = "meetingOccurrenceStart" + ${interval}::interval WHERE "meetingNoteId" = ${meetingId}`,
-    ]),
-  );
+  for (const interval of hops) {
+    await tx.$executeRaw`UPDATE "MeetingAttendance" SET "occurrenceStart" = "occurrenceStart" + ${interval}::interval WHERE "scheduledMeetingId" = ${meetingId}`;
+    await tx.$executeRaw`UPDATE "TimeEntry" SET "occurrenceStart" = "occurrenceStart" + ${interval}::interval WHERE "scheduledMeetingId" = ${meetingId}`;
+    await tx.$executeRaw`UPDATE "Page" SET "meetingOccurrenceStart" = "meetingOccurrenceStart" + ${interval}::interval WHERE "meetingNoteId" = ${meetingId}`;
+  }
 }
 
 export type UpdateScheduledMeetingResult =
@@ -720,27 +764,30 @@ async function updateScheduledMeetingImpl(
       return { ok: false, error: "occurrenceStart is required for scope=this", status: 400 };
     }
     const startDate = input.startTime ? new Date(input.startTime) : null;
-    await prisma.meetingException.upsert({
-      where: {
-        scheduledMeetingId_originalStart: {
+    await withEvents(async (tx) => {
+      await tx.meetingException.upsert({
+        where: {
+          scheduledMeetingId_originalStart: {
+            scheduledMeetingId: meetingId,
+            originalStart: new Date(occurrenceStart),
+          },
+        },
+        create: {
           scheduledMeetingId: meetingId,
           originalStart: new Date(occurrenceStart),
+          overrideStart: startDate,
+          overrideDurationMin: input.durationMinutes,
+          overrideTitle: input.title,
+          cancelled: false,
         },
-      },
-      create: {
-        scheduledMeetingId: meetingId,
-        originalStart: new Date(occurrenceStart),
-        overrideStart: startDate,
-        overrideDurationMin: input.durationMinutes,
-        overrideTitle: input.title,
-        cancelled: false,
-      },
-      update: {
-        overrideStart: startDate,
-        overrideDurationMin: input.durationMinutes,
-        overrideTitle: input.title,
-        cancelled: false,
-      },
+        update: {
+          overrideStart: startDate,
+          overrideDurationMin: input.durationMinutes,
+          overrideTitle: input.title,
+          cancelled: false,
+        },
+      });
+      await recordMeetingUpdated(tx, { meetingId, actor: memberActor(actorUserId), scope: "this" });
     });
 
     let gcalError: string | null = null;
@@ -792,9 +839,12 @@ async function updateScheduledMeetingImpl(
     const untilDate = new Date(new Date(occurrenceStart).getTime() - 1000);
     const truncatedRule = rruleWithUntil(meeting.recurrenceRule ?? "FREQ=WEEKLY", untilDate);
     if (truncatedRule) {
-      await prisma.scheduledMeeting.update({
-        where: { id: meetingId },
-        data: { recurrenceRule: truncatedRule },
+      await withEvents(async (tx) => {
+        await tx.scheduledMeeting.update({
+          where: { id: meetingId },
+          data: { recurrenceRule: truncatedRule },
+        });
+        await recordMeetingUpdated(tx, { meetingId, actor: memberActor(actorUserId), scope: "following" });
       });
       if (ownsGoogle && meeting.externalEventId && meeting.organizerCalendarLinkId) {
         try {
@@ -874,26 +924,6 @@ async function updateScheduledMeetingImpl(
 
   const startDate = input.startTime ? new Date(input.startTime) : null;
 
-  const updated = await prisma.scheduledMeeting.update({
-    where: { id: meetingId },
-    data: {
-      title: input.title,
-      durationMinutes: input.durationMinutes,
-      scopeType: input.scope.type,
-      scopeId,
-      participantUserIds,
-      guestEmails,
-      recurrenceRule: input.recurrenceRule ?? null,
-      selectedAt: startDate,
-      status: startDate ? "Confirmed" : "Searching",
-      ...(input.location !== undefined ? { location: input.location.trim() || null } : {}),
-      ...(input.description !== undefined ? { description: input.description.trim() || null } : {}),
-      ...(input.roomIds !== undefined ? { rooms: { set: input.roomIds.map((id) => ({ id })) } } : {}),
-    },
-  });
-
-  // Reconcile the roster to the new guest list; a meeting that no longer
-  // tracksAttendance drops its roster (and with it the Attendance-tab row).
   const desiredIds = tracksAttendance({ ...meeting, participantUserIds })
     ? new Set([...participantUserIds, meeting.organizerId])
     : new Set<string>();
@@ -904,29 +934,45 @@ async function updateScheduledMeetingImpl(
   const existingIds = new Set(existingRows.map((r) => r.userId));
   const toAdd = [...desiredIds].filter((id) => !existingIds.has(id));
   const toRemove = [...existingIds].filter((id) => !desiredIds.has(id));
-  // Moving the meeting moves every occurrence's key with it, so the notes,
-  // roster and hours already recorded stay on the occurrences they belong to.
-  // The calendar edits a series from whichever instance was clicked, so the
-  // move is measured from that instance's original start, not the first one's.
   const oldBase = meeting.selectedAt ?? meeting.createdAt;
   const newBase = startDate ?? meeting.createdAt;
   const movedFrom =
     meeting.selectedAt && input.occurrenceStart ? new Date(input.occurrenceStart) : oldBase;
   const shiftMs = newBase.getTime() - movedFrom.getTime();
-  if (shiftMs !== 0) await shiftOccurrenceKeys(meetingId, shiftMs);
-  if (toAdd.length > 0) {
-    // New guests join the first occurrence's roster; later occurrences pick
-    // them up as they're opened (ensureOccurrenceRoster).
-    await prisma.meetingAttendance.createMany({
-      data: toAdd.map((userId) => ({ scheduledMeetingId: meetingId, occurrenceStart: newBase, userId })),
-      skipDuplicates: true,
+
+  const updated = await withEvents(async (tx) => {
+    const row = await tx.scheduledMeeting.update({
+      where: { id: meetingId },
+      data: {
+        title: input.title,
+        durationMinutes: input.durationMinutes,
+        scopeType: input.scope.type,
+        scopeId,
+        participantUserIds,
+        guestEmails,
+        recurrenceRule: input.recurrenceRule ?? null,
+        selectedAt: startDate,
+        status: startDate ? "Confirmed" : "Searching",
+        ...(input.location !== undefined ? { location: input.location.trim() || null } : {}),
+        ...(input.description !== undefined ? { description: input.description.trim() || null } : {}),
+        ...(input.roomIds !== undefined ? { rooms: { set: input.roomIds.map((id) => ({ id })) } } : {}),
+      },
     });
-  }
-  if (toRemove.length > 0) {
-    await prisma.meetingAttendance.deleteMany({
-      where: { scheduledMeetingId: meetingId, userId: { in: toRemove } },
-    });
-  }
+    if (shiftMs !== 0) await shiftOccurrenceKeys(meetingId, shiftMs, tx);
+    if (toAdd.length > 0) {
+      await tx.meetingAttendance.createMany({
+        data: toAdd.map((userId) => ({ scheduledMeetingId: meetingId, occurrenceStart: newBase, userId })),
+        skipDuplicates: true,
+      });
+    }
+    if (toRemove.length > 0) {
+      await tx.meetingAttendance.deleteMany({
+        where: { scheduledMeetingId: meetingId, userId: { in: toRemove } },
+      });
+    }
+    await recordMeetingUpdated(tx, { meetingId, actor: memberActor(actorUserId), scope: "all" });
+    return row;
+  });
   await syncMeetingShares(meetingId);
 
   // Re-sync the Google event (title, time, guests, recurrence) when one exists.
@@ -1190,8 +1236,8 @@ export async function trackExternalEventAsMeeting(
     attendees.flatMap((u) => [u.daliEmail, u.dartmouthEmail].filter((e): e is string => !!e)),
   );
 
-  const meeting = await prisma.scheduledMeeting.create({
-    data: {
+  const meeting = await insertMeeting(
+    {
       // The actor, not the Google organizer: organizerId is who may manage the
       // meeting in DALI, and the Google organizer may not even be a member.
       organizerId: input.actorId,
@@ -1216,7 +1262,8 @@ export async function trackExternalEventAsMeeting(
       organizerCalendarLinkId: link.id,
       organizerCalendarId: input.calendarId,
     },
-  });
+    "tracked_external",
+  );
 
   // The roster the attendance checklist reads. The actor is always present on
   // it so the meeting page is never an empty shell.

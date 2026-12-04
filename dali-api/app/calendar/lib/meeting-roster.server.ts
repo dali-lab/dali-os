@@ -1,4 +1,5 @@
 import { prisma } from "~/lib/db.server";
+import { emit, memberActor, withEvents } from "~/lib/events/emit.server";
 import { resolveOccurrence, type Occurrence, type OccurrenceMeeting } from "~/calendar/lib/meeting-occurrences";
 
 /** A meeting's occurrence for `at` (see resolveOccurrence), reading its
@@ -117,10 +118,29 @@ export async function markMeetingAttendance(
 
   const occ = await resolveMeetingOccurrence(meeting, occurrence);
   const key = { scheduledMeetingId: meeting.id, occurrenceStart: occ.originalStart, userId };
-  await prisma.meetingAttendance.upsert({
-    where: { scheduledMeetingId_occurrenceStart_userId: key },
-    create: { ...key, present, markedByUserId, markedAt: new Date() },
-    update: { present, markedByUserId, markedAt: new Date() },
+  await withEvents(async (tx) => {
+    const before = await tx.meetingAttendance.findUnique({
+      where: { scheduledMeetingId_occurrenceStart_userId: key },
+      select: { present: true },
+    });
+    const row = await tx.meetingAttendance.upsert({
+      where: { scheduledMeetingId_occurrenceStart_userId: key },
+      create: { ...key, present, markedByUserId, markedAt: new Date() },
+      update: { present, markedByUserId, markedAt: new Date() },
+      select: { id: true },
+    });
+    if (before?.present === present) return;
+    await emit(tx, {
+      type: "meeting.attendance_marked",
+      entityId: row.id,
+      actor: memberActor(markedByUserId),
+      data: {
+        meetingId: meeting.id,
+        occurrenceStart: occ.originalStart.toISOString(),
+        userId,
+        present,
+      },
+    });
   });
 
   if (present) {

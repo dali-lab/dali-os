@@ -292,6 +292,7 @@ export async function respondToMeetingRequest(input: {
   const conflict = busyUserIds.length > 0 || outsideHoursUserIds.length > 0;
 
   const created = await createScheduledMeeting({
+    source: "partner",
     organizerId: input.actorUserId,
     organizerEmail,
     title: `DALI x ${request.contact.name}`,

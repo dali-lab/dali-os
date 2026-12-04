@@ -400,6 +400,7 @@ async function attachMeeting(b: BookingRow, start: Date): Promise<{ meetingId: s
     !isOfficeHours && b.note ? `Note from ${b.guestName}: ${b.note}` : null,
   ].filter(Boolean);
   const created = await createScheduledMeeting({
+    source: "booking",
     organizerId: owner.id,
     organizerEmail: organizerLink?.externalEmail ?? ownerReplyEmail(owner),
     title: isOfficeHours ? b.link.title : `${b.link.title} with ${b.guestName}`,

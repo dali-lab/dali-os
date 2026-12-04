@@ -1,6 +1,11 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+  emitMany: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/notify.server", () => ({ notify: vi.fn() }));
 vi.mock("~/calendar/lib/meeting-shares.server", () => ({ syncMeetingShares: vi.fn() }));
 vi.mock("~/lib/pages.server", () => ({
@@ -44,6 +49,7 @@ vi.mock("~/drive/lib/drive-crumbs.server", () => ({ driveFolderCrumbs: vi.fn() }
 vi.mock("~/collab/read", () => ({ readDocAsBlocks: vi.fn(async () => []) }));
 vi.mock("~/components/doc/schema/configs", () => ({ blocksToPlainText: vi.fn(() => "") }));
 
+import { emit } from "~/lib/events/emit.server";
 import { prisma } from "~/lib/db.server";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { driveFolderCrumbs } from "~/drive/lib/drive-crumbs.server";
@@ -83,6 +89,7 @@ import { isGeneralCalendarEvent } from "~/calendar/lib/general-calendar";
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(prisma.$transaction).mockImplementation((async (fn: (tx: unknown) => unknown) => fn(prisma)) as never);
   // clearAllMocks keeps implementations, so a prior test's mockResolvedValue on
   // isCore would leak. Reset to the factory default; tests opt into Core.
   vi.mocked(isCore).mockResolvedValue(false);
@@ -169,6 +176,13 @@ describe("setMeetingProject", () => {
     });
 
     expect(res.ok).toBe(true);
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "meeting.updated",
+      entityId: "m1",
+      actor: { kind: "member", userId: "org-1" },
+      data: { scope: "fields", field: "project" },
+      request: undefined,
+    });
     expect(resolveFilingFolder).toHaveBeenCalledWith(
       { processType: "Project", processId: "proj-7", folderType: "Meetings" },
       "org-1",
