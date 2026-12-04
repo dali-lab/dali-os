@@ -1,3 +1,4 @@
+import type { ComponentProps } from "react";
 import { useEffect, useState } from "react";
 import { useRevalidator, useSearchParams } from "react-router";
 import { Button } from "~/components/ui/Button";
@@ -227,7 +228,11 @@ export function TermFormPage({ data }: { data: TermFormPageData }) {
               slot={slot}
               label={config.label}
               emptyLabel={config.emptyLabel}
-              tableProps={slot === "level-up" ? levelUp.tableProps : undefined}
+              tableProps={
+                slot === "level-up"
+                  ? (levelUp.tableProps as unknown as ComponentProps<typeof StaffingBoardPage>["tableProps"])
+                  : undefined
+              }
               termForm={{ adding, onAddClose: () => setAdding(false) }}
             >
               {slot === "level-up" && levelUp.dialog}
