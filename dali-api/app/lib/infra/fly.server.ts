@@ -276,10 +276,104 @@ export async function destroyVolume(
   );
 }
 
-export async function createApp(token: string, orgSlug: string, appName: string): Promise<void> {
+export async function createApp(
+  token: string,
+  orgSlug: string,
+  appName: string,
+  idempotencyKey?: string,
+): Promise<void> {
   await flyFetch(token, `/apps`, {
     method: "POST",
-    body: JSON.stringify({ name: appName, org_slug: orgSlug }),
+    body: JSON.stringify({
+      name: appName,
+      org_slug: orgSlug,
+      ...(idempotencyKey ? { idempotency_key: idempotencyKey } : {}),
+    }),
+  });
+}
+
+/** An app Fly lets this token see: `visible: false` means it exists but the token can't read it. */
+export async function lookupApp(
+  token: string,
+  appName: string,
+): Promise<{ exists: false } | { exists: true; visible: boolean; orgSlug: string | null }> {
+  try {
+    const app = (await flyFetch(token, `/apps/${encodeURIComponent(appName)}`)) as {
+      organization?: { slug?: string };
+    } | null;
+    return { exists: true, visible: true, orgSlug: app?.organization?.slug ?? null };
+  } catch (err) {
+    if (err instanceof FlyApiError && err.status === 404) return { exists: false };
+    if (err instanceof FlyApiError && err.status === 403) return { exists: true, visible: false, orgSlug: null };
+    throw err;
+  }
+}
+
+export async function allocateIp(token: string, appName: string, type: "shared_v4" | "v6"): Promise<void> {
+  await flyFetch(token, `/apps/${encodeURIComponent(appName)}/ip_assignments`, {
+    method: "POST",
+    body: JSON.stringify({ type }),
+  });
+}
+
+export async function setSecret(
+  token: string,
+  appName: string,
+  name: string,
+  value: string,
+): Promise<number | null> {
+  const res = (await flyFetch(
+    token,
+    `/apps/${encodeURIComponent(appName)}/secrets/${encodeURIComponent(name)}`,
+    { method: "POST", body: JSON.stringify({ value }) },
+  )) as { version?: number } | null;
+  return typeof res?.version === "number" ? res.version : null;
+}
+
+export async function mintDeployToken(token: string, appName: string): Promise<string> {
+  const res = (await flyFetch(token, `/apps/${encodeURIComponent(appName)}/deploy_token`, {
+    method: "POST",
+    body: JSON.stringify({}),
+  })) as { token?: string } | string | null;
+  const minted = typeof res === "string" ? res : res?.token;
+  if (!minted) throw new FlyApiError(502, "Fly returned no deploy token");
+  return minted;
+}
+
+export type PlaceholderMachine = {
+  region: string;
+  cpus: number;
+  memoryMb: number;
+  minSecretsVersion: number | null;
+};
+
+export const PLACEHOLDER_IMAGE = "flyio/hellofly:latest";
+export const PLACEHOLDER_PORT = 8080;
+
+export async function createPlaceholderMachine(token: string, appName: string, m: PlaceholderMachine): Promise<void> {
+  await flyFetch(token, `/apps/${encodeURIComponent(appName)}/machines`, {
+    method: "POST",
+    body: JSON.stringify({
+      region: m.region,
+      ...(m.minSecretsVersion ? { min_secrets_version: m.minSecretsVersion } : {}),
+      config: {
+        image: PLACEHOLDER_IMAGE,
+        guest: { cpu_kind: "shared", cpus: m.cpus, memory_mb: m.memoryMb },
+        services: [
+          {
+            protocol: "tcp",
+            internal_port: PLACEHOLDER_PORT,
+            autostop: "stop",
+            autostart: true,
+            min_machines_running: 0,
+            ports: [
+              { port: 80, handlers: ["http"], force_https: true },
+              { port: 443, handlers: ["http", "tls"] },
+            ],
+          },
+        ],
+      },
+    }),
   });
 }
 

@@ -410,3 +410,38 @@ export async function deleteBranch(projectId: string, branchId: string): Promise
   );
   return operations;
 }
+
+export async function createBranch(
+  projectId: string,
+  name: string,
+): Promise<{ branchId: string | null; operations: NeonOp[] }> {
+  const { raw, operations } = await neonWrite(`/projects/${encodeURIComponent(projectId)}/branches`, "POST", {
+    branch: { name },
+    endpoints: [{ type: "read_write" }],
+  });
+  return { branchId: (raw as { branch?: { id?: string } } | null)?.branch?.id ?? null, operations };
+}
+
+// The URI carries the role password: callers pass it straight to a secret store and never log or keep it.
+export async function getConnectionUri(projectId: string): Promise<string> {
+  const base = `/projects/${encodeURIComponent(projectId)}`;
+  const branches = (await neonFetch(`${base}/branches`)) as {
+    branches?: { id?: string; default?: boolean }[];
+  } | null;
+  const branch = branches?.branches?.find((b) => b.default) ?? branches?.branches?.[0];
+  if (!branch?.id) throw new NeonApiError(404, "Neon project has no branch");
+  const dbs = (await neonFetch(`${base}/branches/${encodeURIComponent(branch.id)}/databases`)) as {
+    databases?: { name?: string; owner_name?: string }[];
+  } | null;
+  const db = dbs?.databases?.[0];
+  if (!db?.name || !db.owner_name) throw new NeonApiError(404, "Neon project has no database");
+  const qs = new URLSearchParams({
+    branch_id: branch.id,
+    database_name: db.name,
+    role_name: db.owner_name,
+    pooled: "false",
+  });
+  const res = (await neonFetch(`${base}/connection_uri?${qs}`)) as { uri?: string } | null;
+  if (!res?.uri) throw new NeonApiError(502, "Neon returned no connection address");
+  return res.uri;
+}
