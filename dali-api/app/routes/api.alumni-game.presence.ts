@@ -22,7 +22,7 @@ export async function action({ request }: Route.ActionArgs) {
   } | null;
 
   if (body?.intent === "leave") {
-    leave(userId);
+    await leave(userId);
     return Response.json({ ok: true });
   }
 
@@ -38,7 +38,7 @@ export async function action({ request }: Route.ActionArgs) {
     return Response.json({ error: "Invalid heartbeat" }, { status: 400 });
   }
 
-  const result = heartbeat(body.server, {
+  const result = await heartbeat(body.server, {
     userId,
     name: session.auth.user.firstName ?? "",
     avatar: body.avatar,
@@ -50,6 +50,7 @@ export async function action({ request }: Route.ActionArgs) {
   }
   return Response.json({
     ok: true,
+    server: result.server,
     counts: result.counts,
     players: result.players.map((p) => ({
       id: p.userId,

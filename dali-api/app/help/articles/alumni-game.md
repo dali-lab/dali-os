@@ -22,6 +22,8 @@ In the lab, move with the arrow keys or WASD and press **E** to interact with wh
 
 Scroll to zoom in, and drag with the scroll wheel pressed down to look around the lab. The view follows your avatar again once you move.
 
+Other alumni in the lab at the same time walk around with you. The lab has two rooms, **Lab 1** and **Lab 2**, each for up to 20 people. You start in Lab 1, and if it is full you go to Lab 2. Switch rooms with the buttons in the bottom left to join someone in the other one.
+
 ## Tim's quest
 
 Talk to Tim and accept his quest to open a phone on the side of the screen. Tim asks about the same things as the profile form, one question at a time, and each answer is saved straight to your profile. Where an answer comes from a short list, Tim gives you buttons to tap instead of a text box. Your name is **yep** or **that's not right**. Your email is one button per address on file, with **use a different email** for any other. An address DALI OS has not confirmed yet gets a 6-digit code, which you type into the phone. Class year is a list of years, and **Based in** is a city search, so you show up on Map. What students can ask you about is a set of topics you tap, with **+ add your own** and **done**. Your birthday is a month, a day and a year, dietary restrictions are a few options plus **something else**, and what you are open to is five on and off rows. The text box only appears when you pick **that's not right**, **something's off**, **use a different email** or **something else**, and for questions with no list, such as your work, a fun fact and your majors.
