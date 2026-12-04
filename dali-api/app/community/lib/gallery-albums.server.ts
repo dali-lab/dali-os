@@ -67,7 +67,8 @@ async function coversFor(
     prisma.$queryRaw<(CoverRow & { albumId: string })[]>`
       SELECT DISTINCT ON ("albumId") "id", "albumId", "imageKey", "displayKey", "thumbKey", "width", "height", "color"
       FROM "GalleryPost"
-      WHERE "albumId" = ANY(${ids}::text[]) AND (${viewer.core}::boolean OR "hiddenAt" IS NULL OR "authorId" = ${viewer.id})
+      WHERE "albumId" = ANY(${ids}::text[]) AND (${viewer.core}::boolean OR (("hiddenAt" IS NULL OR "authorId" = ${viewer.id})
+        AND NOT EXISTS (SELECT 1 FROM "GalleryReport" r WHERE r."postId" = "GalleryPost"."id" AND r."reporterId" = ${viewer.id})))
       ORDER BY "albumId", "feedAt" ASC, "createdAt" ASC, "id" ASC`,
   ]);
   const covers = new Map<string, CoverRow>();
@@ -142,7 +143,8 @@ export async function loadFoldedAlbums(viewer: GalleryViewer): Promise<RawFolded
     prisma.$queryRaw<{ id: string; albumId: string; feedAt: Date; createdAt: Date }[]>`
       SELECT DISTINCT ON ("albumId") "id", "albumId", "feedAt", "createdAt"
       FROM "GalleryPost"
-      WHERE "albumId" = ANY(${ids}::text[]) AND (${viewer.core}::boolean OR "hiddenAt" IS NULL OR "authorId" = ${viewer.id})
+      WHERE "albumId" = ANY(${ids}::text[]) AND (${viewer.core}::boolean OR (("hiddenAt" IS NULL OR "authorId" = ${viewer.id})
+        AND NOT EXISTS (SELECT 1 FROM "GalleryReport" r WHERE r."postId" = "GalleryPost"."id" AND r."reporterId" = ${viewer.id})))
       ORDER BY "albumId", "feedAt" DESC, "createdAt" DESC, "id" DESC`,
     contributorsFor(viewer, ids),
   ]);

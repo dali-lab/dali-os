@@ -30,6 +30,7 @@ import { GalleryMasonry } from "~/community/components/GalleryMasonry";
 import { GallerySimilarStrip } from "~/community/components/GallerySimilarStrip";
 import { GalleryNavRow } from "~/community/components/GalleryNavRow";
 import { GalleryPostMenu } from "~/community/components/GalleryPostMenu";
+import { GalleryImageMenu } from "~/community/components/GalleryImageMenu";
 import { NewGalleryPostsDialog } from "~/community/components/NewGalleryPostsDialog";
 import { useOsChrome } from "~/components/os-chrome";
 
@@ -62,14 +63,15 @@ export async function action({ request }: Route.ActionArgs) {
   return galleryAction(request, await requireGalleryViewer(request));
 }
 
-// After deleting the post this page shows, reloading it would 404 on the way out.
+// After deleting or reporting the post this page shows, reloading it would 404 on the way out.
 export function shouldRevalidate({
   formData,
   formAction,
   currentUrl,
   defaultShouldRevalidate,
 }: ShouldRevalidateFunctionArgs) {
-  if (formData?.get("intent") === "delete" && formAction === currentUrl.pathname) return false;
+  const intent = formData?.get("intent");
+  if ((intent === "delete" || intent === "report") && formAction === currentUrl.pathname) return false;
   return defaultShouldRevalidate;
 }
 
@@ -81,7 +83,7 @@ export default function GalleryPostPage() {
   return (
     <div className="flex flex-col gap-4">
       <section className="flex flex-col gap-6">
-        <GalleryNavRow onPost={() => setComposing(true)} />
+        <GalleryNavRow userId={userId} onPost={() => setComposing(true)} />
 
         <PostCloseup key={post.id} post={post} />
 
@@ -112,15 +114,17 @@ function PostCloseup({ post }: { post: GalleryPostDetail }) {
       >
         {/* The tile's thumbnail is already cached from the feed, so it shows at
             once underneath while the full image loads over it. */}
-        <img
-          src={post.fullImageUrl}
-          alt={post.caption ?? `Photo by ${post.author.name}`}
-          className={cn("w-full object-contain", portrait ? "max-h-[78vh]" : "max-h-[70vh]")}
-          style={{
-            aspectRatio: `${post.width} / ${post.height}`,
-            background: `url("${post.imageUrl}") center / contain no-repeat`,
-          }}
-        />
+        <GalleryImageMenu postId={post.id}>
+          <img
+            src={post.fullImageUrl}
+            alt={post.caption ?? `Photo by ${post.author.name}`}
+            className={cn("w-full object-contain", portrait ? "max-h-[78vh]" : "max-h-[70vh]")}
+            style={{
+              aspectRatio: `${post.width} / ${post.height}`,
+              background: `url("${post.imageUrl}") center / contain no-repeat`,
+            }}
+          />
+        </GalleryImageMenu>
       </div>
 
       <div className="flex min-h-0 flex-col gap-4 p-5 md:max-h-[78vh]">

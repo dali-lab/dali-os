@@ -2,7 +2,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const db = vi.hoisted(() => ({
   user: { findMany: vi.fn(), findUnique: vi.fn() },
+  term: { findUnique: vi.fn(), findFirst: vi.fn() },
   galleryPost: {
+    groupBy: vi.fn(),
     findFirst: vi.fn(),
     findMany: vi.fn(),
     createMany: vi.fn(),
@@ -15,6 +17,7 @@ const db = vi.hoisted(() => ({
   galleryComment: { create: vi.fn(), deleteMany: vi.fn() },
   galleryReport: { upsert: vi.fn(), count: vi.fn(), deleteMany: vi.fn() },
   $transaction: vi.fn(),
+  $queryRawUnsafe: vi.fn(),
 }));
 const notify = vi.hoisted(() => vi.fn());
 const mentions = vi.hoisted(() => ({
@@ -44,6 +47,7 @@ import {
   galleryImageUrl,
   loadGalleryPerson,
   searchGalleryPeople,
+  loadGalleryFilters,
   loadGalleryPage,
   loadGalleryPost,
   parseFeedQuery,
@@ -79,8 +83,11 @@ beforeEach(() => {
 });
 
 describe("visibleTo", () => {
-  it("lets members see live posts and their own hidden ones", () => {
-    expect(visibleTo(member)).toEqual({ OR: [{ hiddenAt: null }, { authorId: "me" }] });
+  it("lets members see live posts and their own hidden ones, but not ones they reported", () => {
+    expect(visibleTo(member)).toEqual({
+      OR: [{ hiddenAt: null }, { authorId: "me" }],
+      reports: { none: { reporterId: "me" } },
+    });
   });
 
   it("shows Core everything", () => {
@@ -88,23 +95,48 @@ describe("visibleTo", () => {
   });
 });
 
+const spring = { startDate: new Date("2024-03-25T00:00:00Z"), sortKey: 20242 };
+const summerStart = new Date("2024-06-20T00:00:00Z");
+
 describe("parseFeedQuery", () => {
-  it("reads show, q and cursor", () => {
-    expect(parseFeedQuery(new URL("http://x/g?show=mine&q=%20demo%20&cursor=c1"))).toEqual({
-      mine: true,
-      by: null,
+  it("reads by, q and cursor", async () => {
+    expect(await parseFeedQuery(new URL("http://x/g?by=u7&q=%20demo%20&cursor=c1"))).toEqual({
+      by: "u7",
+      term: null,
       q: "demo",
       cursor: "c1",
       album: null,
+      badTerm: false,
     });
-    expect(parseFeedQuery(new URL("http://x/g?by=u7"))).toEqual({
-      mine: false,
-      by: "u7",
-      q: "",
-      cursor: null,
-      album: null,
-    });
-    expect(parseFeedQuery(new URL("http://x/g?album=a1")).album).toBe("a1");
+    expect((await parseFeedQuery(new URL("http://x/g?album=a1"))).album).toBe("a1");
+    expect(db.term.findUnique).not.toHaveBeenCalled();
+  });
+
+  it("no longer reads show=mine", async () => {
+    expect(await parseFeedQuery(new URL("http://x/g?show=mine"))).toMatchObject({ by: null });
+  });
+
+  it("turns a term code into the window up to the next term's start", async () => {
+    db.term.findUnique.mockResolvedValue(spring);
+    db.term.findFirst.mockResolvedValue({ startDate: summerStart });
+    const query = await parseFeedQuery(new URL("http://x/g?term=24s"));
+    expect(db.term.findUnique).toHaveBeenCalledWith(expect.objectContaining({ where: { code: "24S" } }));
+    expect(db.term.findFirst.mock.calls[0][0]).toMatchObject({ where: { sortKey: { gt: 20242 } }, orderBy: { sortKey: "asc" } });
+    expect(query).toMatchObject({ term: { code: "24S", from: spring.startDate, to: summerStart }, badTerm: false });
+  });
+
+  it("leaves the latest term open-ended", async () => {
+    db.term.findUnique.mockResolvedValue(spring);
+    db.term.findFirst.mockResolvedValue(null);
+    expect((await parseFeedQuery(new URL("http://x/g?term=24S"))).term).toMatchObject({ to: null });
+  });
+
+  it("flags a term that doesn't exist or isn't a term code", async () => {
+    db.term.findUnique.mockResolvedValue(null);
+    expect(await parseFeedQuery(new URL("http://x/g?term=99W"))).toMatchObject({ term: null, badTerm: true });
+    db.term.findUnique.mockClear();
+    expect(await parseFeedQuery(new URL("http://x/g?term=spring"))).toMatchObject({ term: null, badTerm: true });
+    expect(db.term.findUnique).not.toHaveBeenCalled();
   });
 });
 
@@ -127,13 +159,15 @@ const rowFor = (id: string, thumbKey: string | null = null, displayKey: string |
 });
 
 describe("loadGalleryPage", () => {
-  it("filters to mine, matches every search word, and pages by cursor", async () => {
+  it("filters to a person and a term, matches every search word, and pages by cursor", async () => {
     db.galleryPost.findMany.mockResolvedValue([]);
-    await loadGalleryPage(member, { by: null, mine: true, q: "demo maya", cursor: "c1" });
+    const term = { code: "24S", from: spring.startDate, to: summerStart };
+    await loadGalleryPage(member, { by: "me", term, q: "demo maya", cursor: "c1" });
     const args = db.galleryPost.findMany.mock.calls[0][0];
     expect(args.where.AND).toEqual([
       visibleTo(member),
       { authorId: "me" },
+      { feedAt: { gte: spring.startDate, lt: summerStart } },
       ...["demo", "maya"].map((word) => ({
         OR: [
           { caption: { contains: word, mode: "insensitive" } },
@@ -148,7 +182,7 @@ describe("loadGalleryPage", () => {
 
   it("orders by when photos were taken, then when they were posted", async () => {
     db.galleryPost.findMany.mockResolvedValue([]);
-    await loadGalleryPage(member, { by: null, mine: false, q: "", cursor: null });
+    await loadGalleryPage(member, { by: null, q: "", cursor: null });
     expect(db.galleryPost.findMany.mock.calls[0][0].orderBy).toEqual([
       { feedAt: "desc" },
       { createdAt: "desc" },
@@ -159,7 +193,7 @@ describe("loadGalleryPage", () => {
   it("gives each tile its taken date and sort time", async () => {
     const taken = new Date("2019-03-04T23:22:05Z");
     db.galleryPost.findMany.mockResolvedValue([{ ...rowFor("old"), takenAt: taken, feedAt: taken }, rowFor("new")]);
-    const { posts } = await loadGalleryPage(member, { by: null, mine: false, q: "", cursor: null });
+    const { posts } = await loadGalleryPage(member, { by: null, q: "", cursor: null });
     expect(posts.map((p) => [p.takenAt, p.feedAt])).toEqual([
       ["2019-03-04T23:22:05.000Z", "2019-03-04T23:22:05.000Z"],
       [null, "2026-10-01T00:00:00.000Z"],
@@ -170,12 +204,12 @@ describe("loadGalleryPage", () => {
     db.galleryPost.findMany.mockResolvedValue(
       Array.from({ length: GALLERY_PAGE_SIZE + 1 }, (_, i) => rowFor(`p${i}`)),
     );
-    const full = await loadGalleryPage(member, { by: null, mine: false, q: "", cursor: null });
+    const full = await loadGalleryPage(member, { by: null, q: "", cursor: null });
     expect(full.posts).toHaveLength(GALLERY_PAGE_SIZE);
     expect(full.nextCursor).toBe(`p${GALLERY_PAGE_SIZE - 1}`);
 
     db.galleryPost.findMany.mockResolvedValue([rowFor("only")]);
-    const last = await loadGalleryPage(member, { by: null, mine: false, q: "", cursor: null });
+    const last = await loadGalleryPage(member, { by: null, q: "", cursor: null });
     expect(last.nextCursor).toBeNull();
     expect(last.posts[0]).toMatchObject({
       id: "only",
@@ -191,7 +225,7 @@ describe("loadGalleryPage", () => {
     s3.isS3Configured.mockReturnValue(true);
     const thumb = `uploads/gallery/a/${UUID}-thumb.webp`;
     db.galleryPost.findMany.mockResolvedValue([rowFor("t", thumb), rowFor("o")]);
-    const { posts } = await loadGalleryPage(member, { by: null, mine: false, q: "", cursor: null });
+    const { posts } = await loadGalleryPage(member, { by: null, q: "", cursor: null });
     expect(posts.map((p) => p.imageUrl)).toEqual([
       `https://s3.test/${thumb}`,
       `https://s3.test/uploads/gallery/a/${UUID}-x.jpg`,
@@ -203,7 +237,7 @@ describe("loadGalleryPage", () => {
     s3.isS3Configured.mockReturnValue(true);
     const display = `uploads/gallery/a/${UUID}-display.webp`;
     db.galleryPost.findMany.mockResolvedValue([rowFor("d", null, display), rowFor("o")]);
-    const { posts } = await loadGalleryPage(member, { by: null, mine: false, q: "", cursor: null });
+    const { posts } = await loadGalleryPage(member, { by: null, q: "", cursor: null });
     expect(posts.map((p) => p.imageUrl)).toEqual([
       `https://s3.test/${display}`,
       `https://s3.test/uploads/gallery/a/${UUID}-x.jpg`,
@@ -212,7 +246,7 @@ describe("loadGalleryPage", () => {
 
   it("leaves out the post a closeup is showing", async () => {
     db.galleryPost.findMany.mockResolvedValue([]);
-    await loadGalleryPage(member, { by: null, mine: false, q: "", cursor: null, excludeId: "p9" });
+    await loadGalleryPage(member, { by: null, q: "", cursor: null, excludeId: "p9" });
     expect(db.galleryPost.findMany.mock.calls[0][0].where.AND).toContainEqual({ id: { not: "p9" } });
   });
 });
@@ -463,10 +497,64 @@ describe("loadGalleryPost", () => {
   });
 });
 
+describe("term filter", () => {
+  it("leaves the latest term open at the end", async () => {
+    db.galleryPost.findMany.mockResolvedValue([]);
+    await loadGalleryPage(member, { by: null, term: { code: "26F", from: summerStart, to: null }, q: "", cursor: null });
+    expect(db.galleryPost.findMany.mock.calls[0][0].where.AND).toContainEqual({ feedAt: { gte: summerStart } });
+  });
+});
+
+describe("loadGalleryFilters", () => {
+  const user = (id: string, firstName: string) => ({ id, firstName, lastName: "Lee", photoUrl: null, classYear: null });
+
+  beforeEach(() => {
+    db.galleryPost.groupBy.mockResolvedValue([
+      { authorId: "a", _count: { _all: 9 } },
+      { authorId: "me", _count: { _all: 2 } },
+      { authorId: "gone", _count: { _all: 1 } },
+    ]);
+    db.user.findMany.mockResolvedValue([user("a", "Ann"), user("me", "Ada")]);
+    db.$queryRawUnsafe.mockResolvedValue([{ code: "24S", count: 11 }]);
+  });
+
+  it("lists posters by count with the viewer first, and the terms with photos", async () => {
+    const filters = await loadGalleryFilters(member, { by: null, term: null });
+    expect(filters.people.map((p) => [p.id, p.postCount])).toEqual([
+      ["me", 2],
+      ["a", 9],
+    ]);
+    expect(filters.terms).toEqual([{ code: "24S", count: 11 }]);
+    const group = db.galleryPost.groupBy.mock.calls[0][0];
+    expect(group).toMatchObject({ by: ["authorId"], orderBy: { _count: { authorId: "desc" } } });
+    expect(group.where.AND).toEqual([visibleTo(member)]);
+  });
+
+  it("narrows people to the term, and terms to the person", async () => {
+    await loadGalleryFilters(member, { by: "a", term: { code: "24S", from: spring.startDate, to: summerStart } });
+    expect(db.galleryPost.groupBy.mock.calls[0][0].where.AND).toEqual([
+      visibleTo(member),
+      { feedAt: { gte: spring.startDate, lt: summerStart } },
+    ]);
+    const [sql, ...params] = db.$queryRawUnsafe.mock.calls[0];
+    expect(sql).toContain('LEAD("startDate") OVER (ORDER BY "sortKey")');
+    expect(sql).toContain('NOT EXISTS (SELECT 1 FROM "GalleryReport"');
+    expect(sql).toContain('p."authorId" = $2');
+    expect(params).toEqual(["me", "a"]);
+  });
+
+  it("counts every post for Core", async () => {
+    await loadGalleryFilters(core, { by: null, term: null });
+    const [sql, ...params] = db.$queryRawUnsafe.mock.calls[0];
+    expect(sql).toContain("WHERE TRUE\n");
+    expect(params).toEqual([]);
+  });
+});
+
 describe("person filter", () => {
   it("narrows the feed to one author", async () => {
     db.galleryPost.findMany.mockResolvedValue([]);
-    await loadGalleryPage(member, { mine: false, by: "u7", q: "", cursor: null });
+    await loadGalleryPage(member, { by: "u7", q: "", cursor: null });
     expect(db.galleryPost.findMany.mock.calls[0][0].where.AND).toEqual([
       visibleTo(member),
       { authorId: "u7" },

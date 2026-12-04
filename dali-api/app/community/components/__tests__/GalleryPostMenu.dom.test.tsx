@@ -4,11 +4,14 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 
 const submit = vi.fn();
+const navigate = vi.fn();
+const prompt = vi.fn();
+const fetcher = { state: "idle", data: undefined as { ok: boolean } | undefined };
 vi.mock("react-router", () => ({
-  useFetcher: () => ({ submit, state: "idle", data: undefined }),
-  useNavigate: () => vi.fn(),
+  useFetcher: () => ({ submit, ...fetcher }),
+  useNavigate: () => navigate,
 }));
-vi.mock("~/components/ui/dialog", () => ({ useDialog: () => ({ prompt: vi.fn(), confirm: vi.fn() }) }));
+vi.mock("~/components/ui/dialog", () => ({ useDialog: () => ({ prompt, confirm: vi.fn() }) }));
 vi.mock("~/components/ui/toast", () => ({ useToast: () => ({ success: vi.fn(), error: vi.fn() }) }));
 vi.mock("~/components/Modal", () => ({
   Modal: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
@@ -48,6 +51,10 @@ let container: HTMLDivElement;
 let root: Root;
 beforeEach(() => {
   submit.mockReset();
+  navigate.mockReset();
+  prompt.mockReset();
+  fetcher.state = "idle";
+  fetcher.data = undefined;
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -134,5 +141,56 @@ describe("GalleryPostMenu more like this", () => {
   it("leaves it off the post page's own menu", () => {
     act(() => root.render(<GalleryPostMenu post={base} />));
     expect(link()).toBeUndefined();
+  });
+});
+
+describe("GalleryPostMenu report", () => {
+  const base = { id: "p1", mine: false, hidden: false, canModerate: false };
+
+  it("tells a member the post stops showing for them, then submits the report", async () => {
+    prompt.mockResolvedValue("spam");
+    act(() => root.render(<GalleryPostMenu post={base} />));
+    await act(async () => button("Report")!.click());
+    expect(prompt.mock.calls[0][0].description).toContain("stops showing for you right away");
+    expect(submit).toHaveBeenCalledWith({ postId: "p1", intent: "report", reason: "spam" }, expect.anything());
+  });
+
+  it("leaves the post page once a member's report lands", async () => {
+    prompt.mockResolvedValue("");
+    act(() => root.render(<GalleryPostMenu post={base} leaveOnDelete />));
+    await act(async () => button("Report")!.click());
+    fetcher.data = { ok: true };
+    act(() => root.render(<GalleryPostMenu post={{ ...base }} leaveOnDelete />));
+    expect(navigate).toHaveBeenCalledWith("/community/gallery", { replace: true });
+  });
+
+  it("keeps Core on the post page, since Core still sees it", async () => {
+    prompt.mockResolvedValue("");
+    const core = { ...base, canModerate: true };
+    act(() => root.render(<GalleryPostMenu post={core} leaveOnDelete />));
+    await act(async () => button("Report")!.click());
+    expect(prompt.mock.calls[0][0].description).not.toContain("for you");
+    fetcher.data = { ok: true };
+    act(() => root.render(<GalleryPostMenu post={{ ...core }} leaveOnDelete />));
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it("does nothing when the prompt is cancelled", async () => {
+    prompt.mockResolvedValue(null);
+    act(() => root.render(<GalleryPostMenu post={base} leaveOnDelete />));
+    await act(async () => button("Report")!.click());
+    expect(submit).not.toHaveBeenCalled();
+  });
+});
+
+describe("GalleryPostMenu download", () => {
+  it("saves the original through the download route", () => {
+    const assign = vi.fn();
+    const original = window.location;
+    Object.defineProperty(window, "location", { configurable: true, value: { ...original, assign } });
+    act(() => root.render(<GalleryPostMenu post={{ id: "p1", mine: false, hidden: false, canModerate: false }} />));
+    click("Download");
+    expect(assign).toHaveBeenCalledWith("/community/gallery/p1/download");
+    Object.defineProperty(window, "location", { configurable: true, value: original });
   });
 });

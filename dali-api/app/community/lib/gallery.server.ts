@@ -13,7 +13,7 @@ import {
   isImageEmbedConfigured,
   isTextEmbedConfigured,
 } from "~/lib/gallery-embed.server";
-import { nearestToPost, nearestToQuery } from "./gallery-vector.server";
+import { nearestToPost, nearestToQuery, visibility } from "./gallery-vector.server";
 import { galleryImageUrl, visibleTo, type GalleryViewer } from "./gallery-base.server";
 import { checkRateLimit } from "~/lib/rate-limit";
 import { summarizeReactions } from "~/lib/reactions";
@@ -40,6 +40,7 @@ import {
   galleryFeedHref,
   mergeFeedTiles,
   parseNewPosts,
+  parseTermCode,
   type FeedKey,
 } from "~/community/lib/gallery";
 import {
@@ -142,32 +143,56 @@ async function toTiles(rows: TileRow[], viewer: GalleryViewer, { display = false
 export type GalleryTileData = Awaited<ReturnType<typeof toTiles>>[number];
 export type FeedTile = GalleryTileData | AlbumTile;
 
+/** A term runs until the next one starts, so photos from a break land in the term before it. */
+export type TermWindow = { code: string; from: Date; to: Date | null };
+
 export type FeedQuery = {
-  mine: boolean;
   /** One person's posts: the filter a name opens. */
   by: string | null;
+  term?: TermWindow | null;
   q: string;
   cursor: string | null;
   excludeId?: string;
   album?: string | null;
 };
 
-export function parseFeedQuery(url: URL): FeedQuery {
+export async function galleryTermWindow(code: string | null): Promise<TermWindow | null> {
+  const parsed = parseTermCode(code);
+  if (!parsed) return null;
+  const term = await prisma.term.findUnique({ where: { code: parsed }, select: { startDate: true, sortKey: true } });
+  if (!term) return null;
+  const next = await prisma.term.findFirst({
+    where: { sortKey: { gt: term.sortKey } },
+    orderBy: { sortKey: "asc" },
+    select: { startDate: true },
+  });
+  return { code: parsed, from: term.startDate, to: next?.startDate ?? null };
+}
+
+/** The feed's filters from its URL; a term code that names no term comes back as `badTerm`. */
+export async function parseFeedQuery(url: URL): Promise<FeedQuery & { badTerm: boolean }> {
+  const code = url.searchParams.get("term");
+  const term = code ? await galleryTermWindow(code) : null;
   return {
-    mine: url.searchParams.get("show") === "mine",
     by: url.searchParams.get("by") || null,
+    term,
     q: (url.searchParams.get("q") ?? "").trim().slice(0, 100),
     cursor: url.searchParams.get("cursor") || null,
     album: url.searchParams.get("album") || null,
+    badTerm: Boolean(code) && !term,
   };
 }
+
+const termWhere = (term: TermWindow): Prisma.GalleryPostWhereInput => ({
+  feedAt: { gte: term.from, ...(term.to ? { lt: term.to } : {}) },
+});
 
 const searchWords = (q: string) => q.split(/\s+/).filter(Boolean);
 
 function feedWhere(viewer: GalleryViewer, query: FeedQuery): Prisma.GalleryPostWhereInput {
   const and: Prisma.GalleryPostWhereInput[] = [visibleTo(viewer)];
-  if (query.mine) and.push({ authorId: viewer.id });
   if (query.by) and.push({ authorId: query.by });
+  if (query.term) and.push(termWhere(query.term));
   if (query.album) and.push({ albumId: query.album });
   if (query.excludeId) and.push({ id: { not: query.excludeId } });
   for (const word of searchWords(query.q)) {
@@ -245,9 +270,9 @@ async function vectorHits(viewer: GalleryViewer, query: FeedQuery) {
   if (!embedded || embedded.model !== currentEmbedModel()) return [];
   try {
     const hits = await nearestToQuery(viewer, embedded.vector, embedded.model, {
-      mine: query.mine,
       by: query.by,
       album: query.album ?? null,
+      term: query.term ?? null,
     });
     return applySimilarityCutoff(hits, galleryVectorMinSim());
   } catch (err) {
@@ -295,7 +320,7 @@ export async function loadGalleryPage(
   query: FeedQuery,
   { fold = false }: { fold?: boolean } = {},
 ) {
-  const unfiltered = !query.mine && !query.by && !query.q && !query.album;
+  const unfiltered = !query.by && !query.term && !query.q && !query.album;
   if (fold && unfiltered) return loadFoldedPage(viewer, query);
   const fused = query.q && !query.excludeId && (isOffsetCursor(query.cursor) || (query.q.length >= GALLERY_VECTOR_MIN_QUERY && isTextEmbedConfigured()));
   if (fused) return loadSearchPage(viewer, query);
@@ -460,6 +485,67 @@ export async function loadGalleryPerson(
   });
   if (!row) return null;
   return { ...(await personResolver()(row)), postCount: row._count.galleryPosts };
+}
+
+const FILTER_PEOPLE_MAX = 200;
+
+/**
+ * The Filter menu: everyone with a photo the viewer can see and every term with
+ * one, each with a count. Each list narrows to the other filter when it is on.
+ * The viewer comes first among people.
+ */
+export async function loadGalleryFilters(
+  viewer: GalleryViewer,
+  { by, term }: { by: string | null; term: TermWindow | null },
+) {
+  const [groups, terms] = await Promise.all([
+    prisma.galleryPost.groupBy({
+      by: ["authorId"],
+      where: { AND: [visibleTo(viewer), ...(term ? [termWhere(term)] : [])] },
+      _count: { _all: true },
+      orderBy: { _count: { authorId: "desc" } },
+      take: FILTER_PEOPLE_MAX,
+    }),
+    galleryTermCounts(viewer, by),
+  ]);
+  const users = await prisma.user.findMany({
+    where: { id: { in: groups.map((g) => g.authorId) } },
+    select: AUTHOR_SELECT,
+  });
+  const byId = new Map(users.map((u) => [u.id, u]));
+  const person = personResolver();
+  const people = await Promise.all(
+    groups.flatMap((g) => {
+      const user = byId.get(g.authorId);
+      return user ? [person(user).then((p) => ({ ...p, postCount: g._count._all }))] : [];
+    }),
+  );
+  const you = people.findIndex((p) => p.id === viewer.id);
+  if (you > 0) people.unshift(...people.splice(you, 1));
+  return { people, terms };
+}
+
+export type GalleryFilters = Awaited<ReturnType<typeof loadGalleryFilters>>;
+
+async function galleryTermCounts(viewer: GalleryViewer, by: string | null) {
+  const params: unknown[] = [];
+  let where = `TRUE${visibility(viewer, params)}`;
+  if (by) {
+    params.push(by);
+    where += ` AND p."authorId" = $${params.length}`;
+  }
+  return prisma.$queryRawUnsafe<{ code: string; count: number }[]>(
+    `SELECT t."code", COUNT(p."id")::int AS count
+     FROM (
+       SELECT "code", "sortKey", "startDate", LEAD("startDate") OVER (ORDER BY "sortKey") AS "nextStart"
+       FROM "Term"
+     ) t
+     JOIN "GalleryPost" p ON p."feedAt" >= t."startDate" AND (t."nextStart" IS NULL OR p."feedAt" < t."nextStart")
+     WHERE ${where}
+     GROUP BY t."code", t."sortKey"
+     ORDER BY t."sortKey" DESC`,
+    ...params,
+  );
 }
 
 /** A link that saves the original instead of opening it: S3 answers with Content-Disposition: attachment. */
