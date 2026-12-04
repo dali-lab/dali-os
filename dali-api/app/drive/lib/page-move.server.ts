@@ -105,6 +105,8 @@ async function findFilesInFolders(folderIds: string[]) {
  * parsed body, or a thunk that parses it: the route parses after the source
  * checks, and a thunk keeps that error ordering.
  */
+const REORDER_TX = { timeout: 15_000 };
+
 export async function movePage({
   pageId,
   userId,
@@ -458,16 +460,18 @@ export async function movePage({
     if (!appendOnly) {
       for (const [index, id] of order.entries()) await db.page.update({ where: { id }, data: { position: index } });
     }
-    await emitPageMoved(db, {
-      pageId,
-      actorId: userId,
-      from,
-      to: { workspaceType: dest.type, workspaceId: dest.id, parentPageId },
-      descendants: movedPageIds.length,
-      files: movedFileIds.length,
-      request,
-    });
-  });
+    if (!sameWorkspace || from.parentPageId !== parentPageId) {
+      await emitPageMoved(db, {
+        pageId,
+        actorId: userId,
+        from,
+        to: { workspaceType: dest.type, workspaceId: dest.id, parentPageId },
+        descendants: movedPageIds.length,
+        files: movedFileIds.length,
+        request,
+      });
+    }
+  }, REORDER_TX);
 
   const [clearedReceivers] = await Promise.all([
     clearTypeIfLeavingRoot(subtreeFolderIds, userId),

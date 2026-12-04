@@ -489,7 +489,7 @@ export async function mergeNotebooks(sourceId: string, targetId: string, actorId
       request,
       auditMetadata: { moved: tabs.length },
     });
-  });
+  }, { timeout: 15_000 });
   for (const m of meetings) await syncMeetingShares(m.id);
   return { moved: tabs.length };
 }
@@ -525,7 +525,7 @@ export async function dissolveNotebook(notebookId: string, actorId: string, requ
       request,
       auditMetadata: { moved: tabs.length },
     });
-  });
+  }, { timeout: 15_000 });
   for (const m of meetings) await removeMeetingShares(m.id);
   return { moved: tabs.length };
 }

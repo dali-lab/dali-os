@@ -847,7 +847,7 @@ async function refileMeetingArtifactToProject(input: {
       date: input.startDate ?? new Date(),
       dest: { workspaceType: "Project", workspaceId: input.projectId, parentPageId },
     });
-    await moveIntoNotebook(input.pageId, notebook.id, title);
+    await moveIntoNotebook(input.pageId, notebook.id, title, input.authorId);
     return notebook.id;
   }
   const before = await prisma.page.findUniqueOrThrow({

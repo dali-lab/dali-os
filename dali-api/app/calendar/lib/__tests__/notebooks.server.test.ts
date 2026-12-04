@@ -844,6 +844,7 @@ describe("mergeNotebooks", () => {
     m.page.findMany.mockResolvedValue([{ id: "t1" }, { id: "t2" }]);
 
     expect(await mergeNotebooks("src", "dst", "u1")).toEqual({ moved: 2 });
+    expect(m.$transaction).toHaveBeenCalledWith(expect.any(Function), { timeout: 15_000 });
 
     expect(m.page.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { parentPageId: "src", archivedAt: null } }),
@@ -929,6 +930,7 @@ describe("dissolveNotebook", () => {
     expect(await dissolveNotebook("nb1", "u1")).toEqual({ moved: 2 });
 
     expect(m.$transaction).toHaveBeenCalledTimes(1);
+    expect(m.$transaction).toHaveBeenCalledWith(expect.any(Function), { timeout: 15_000 });
     expect(m.page.update).toHaveBeenCalledWith({
       where: { id: "t1" },
       data: { parentPageId: "folder1", position: 10, pinnedAt: null },

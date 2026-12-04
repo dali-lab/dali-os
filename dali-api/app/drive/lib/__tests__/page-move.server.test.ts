@@ -461,6 +461,25 @@ describe("movePage: cross-workspace move", () => {
     expect(logAuditEvent).not.toHaveBeenCalled();
   });
 
+  it("emits no document.moved for a reorder under the same parent", async () => {
+    await move({ parentPageId: null });
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("emits document.moved when the page changes parent inside its workspace", async () => {
+    m.page.findUnique.mockResolvedValueOnce(sourcePage({ parentPageId: "old-folder" }));
+    await move({ parentPageId: null });
+    expect(vi.mocked(emit).mock.calls[0]![1]).toMatchObject({
+      type: "document.moved",
+      data: { fromParentPageId: "old-folder", toParentPageId: null },
+    });
+  });
+
+  it("runs the reorder transaction with a longer timeout", async () => {
+    await move({ parentPageId: null });
+    expect(m.$transaction).toHaveBeenCalledWith(expect.any(Function), { timeout: 15_000 });
+  });
+
   it("reports where the page was, so a caller can move it back", async () => {
     m.page.findUnique.mockResolvedValue(
       sourcePage({ parentPageId: "old-folder", workspaceType: "Project", workspaceId: "p9" }),
