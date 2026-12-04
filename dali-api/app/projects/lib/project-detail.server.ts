@@ -6,6 +6,7 @@ import { buildProjectCalendar } from "~/projects/lib/project-calendar.server";
 import { prisma } from "~/lib/db.server";
 import { activeDomainOptions } from "~/lib/reference-cache.server";
 import { listKnownOrgs, loadProjectInfra } from "~/lib/infra/dashboard.server";
+import { vaultForViewer } from "~/lib/infra/vault-scope";
 import { requireAuth, redirectNonMemberToPortal } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { coreBoardPathFor } from "~/projects/lib/task-board";
@@ -793,12 +794,13 @@ export async function loadProjectDetail({
         flyAppNames: true,
         neonOrgId: true,
         neonProjectIds: true,
+        vaultwardenGroupId: true,
         infraEnabled: true,
         flyReadTokenEnc: true,
         flyWriteTokenEnc: true,
       },
     }),
-    canEdit ? listKnownOrgs() : Promise.resolve({ fly: [], neon: [] }),
+    canEdit ? listKnownOrgs() : Promise.resolve({ fly: [], neon: [], vaultGroups: null, vaultCollections: [] }),
     // Core-only: the project's chart string history, for the Payroll panel.
     // Everyone else gets an empty list rather than a filtered one — the rows
     // never reach the payload, the same reasoning as redactCoreOnlyProjectFields.
@@ -808,14 +810,15 @@ export async function loadProjectDetail({
     config: {
       flyOrgSlug: infraConfigRow?.flyOrgSlug ?? null,
       flyAppNames: infraConfigRow?.flyAppNames ?? [],
+      vaultwardenGroupId: infraConfigRow?.vaultwardenGroupId ?? null,
       neonOrgId: infraConfigRow?.neonOrgId ?? null,
       neonProjectIds: infraConfigRow?.neonProjectIds ?? [],
       infraEnabled: infraConfigRow?.infraEnabled ?? true,
       hasFlyReadToken: !!infraConfigRow?.flyReadTokenEnc,
       hasFlyWriteToken: !!infraConfigRow?.flyWriteTokenEnc,
     },
-    view: projectInfra,
-    knownOrgs,
+    view: projectInfra && { ...projectInfra, vault: vaultForViewer(projectInfra.vault, canEdit) },
+    knownOrgs: core ? knownOrgs : { ...knownOrgs, vaultGroups: null },
     setupErrors: canEdit
       ? (new URL(request.url).searchParams.get("infraErrors") ?? "").split("\n").filter(Boolean)
       : [],

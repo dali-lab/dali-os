@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { InfraConfigFields, withOwnOrg, type InfraConfigValues } from "../InfraConfigFields";
+import type { VaultGroupOption } from "~/lib/infra/vault-scope";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -15,6 +16,7 @@ const blank: InfraConfigValues = {
   flyAppNames: [],
   neonOrgId: null,
   neonProjectIds: [],
+  vaultwardenGroupId: null,
   infraEnabled: true,
   hasFlyReadToken: false,
   hasFlyWriteToken: false,
@@ -22,11 +24,11 @@ const blank: InfraConfigValues = {
 
 let root: Root | null = null;
 let container: HTMLFormElement;
-function render(config: InfraConfigValues) {
+function render(config: InfraConfigValues, vaultGroups: VaultGroupOption[] | null = null) {
   container = document.createElement("form");
   document.body.appendChild(container);
   root = createRoot(container);
-  act(() => root!.render(createElement(InfraConfigFields, { config, knownOrgs })));
+  act(() => root!.render(createElement(InfraConfigFields, { config, knownOrgs: { ...knownOrgs, vaultGroups } })));
 }
 afterEach(() => {
   act(() => root?.unmount());
@@ -67,6 +69,34 @@ describe("InfraConfigFields", () => {
   it("never renders a token value", () => {
     render({ ...blank, flyOrgSlug: "dali-os", hasFlyReadToken: true, hasFlyWriteToken: true });
     for (const input of container.querySelectorAll<HTMLInputElement>('input[type="password"]')) expect(input.value).toBe("");
+  });
+});
+
+describe("InfraConfigFields Vaultwarden", () => {
+  it("hides the group picker when Vaultwarden isn't configured", () => {
+    render(blank);
+    expect(values("vaultwardenGroupId")).toEqual([]);
+  });
+
+  it("posts the linked group", () => {
+    render({ ...blank, vaultwardenGroupId: "g1" }, [{ id: "g1", name: "Ultrasound", linkedProjectId: null }]);
+    expect(values("vaultwardenGroupId")).toEqual(["g1"]);
+  });
+
+  it("offers only groups no other project links, plus the project's own", () => {
+    render({ ...blank, vaultwardenGroupId: "g-own" }, [
+      { id: "g-free", name: "Free", linkedProjectId: null },
+      { id: "g-taken", name: "Taken", linkedProjectId: "p2" },
+      { id: "g-own", name: "Own", linkedProjectId: "p1" },
+    ]);
+    const options = [...container.querySelectorAll<HTMLOptionElement>('select[name="vaultwardenGroupId"] option')].map((o) => o.value);
+    expect(options).toEqual(expect.arrayContaining(["", "g-free", "g-own"]));
+    expect(options).not.toContain("g-taken");
+  });
+
+  it("defaults an unlinked project to None", () => {
+    render(blank, [{ id: "g1", name: "Ultrasound", linkedProjectId: null }]);
+    expect(new Set(values("vaultwardenGroupId"))).toEqual(new Set([""]));
   });
 });
 

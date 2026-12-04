@@ -49,6 +49,7 @@ import { useDialog } from "~/components/ui/dialog";
 import { TermFilter } from "~/components/TermFilter";
 import { resolveTermFilter } from "~/lib/terms";
 import { InfraConfigFields, withOwnOrg } from "~/components/infra/InfraConfigFields";
+import { vaultwardenConfigured, vaultwardenSyncConfigured } from "~/lib/infra/vaultwarden.server";
 import {
   ColWidths,
   consoleUrl,
@@ -94,6 +95,8 @@ export async function loader({ request }: Route.LoaderArgs) {
     isAdmin: roles.isAdmin,
     cryptoConfigured: infraCryptoConfigured(),
     neonConfigured: neonConfigured(),
+    vaultConfigured: vaultwardenConfigured(),
+    vaultSyncConfigured: vaultwardenSyncConfigured(),
     lastSweep,
     protectedFly,
     protectedNeon,
@@ -241,6 +244,8 @@ function ConfigWarnings({ data }: { data: Data }) {
     warnings.push("INFRA_SECRET_KEY is not set, so Fly tokens can't be stored and Fly actions are unavailable.");
   if (!data.neonConfigured)
     warnings.push("INFRA_NEON_API_KEY is not set, so Neon inventory, usage, and actions are unavailable.");
+  if (data.vaultConfigured && !data.vaultSyncConfigured)
+    warnings.push("VAULTWARDEN_ORG_CLIENT_ID and VAULTWARDEN_ORG_CLIENT_SECRET are not set, so people can't be added to Vaultwarden groups.");
   if (data.projects.length > 0 && data.projects.every((p) => !p.configured))
     warnings.push("None of these projects has infra configured yet. Open one to set it up.");
   if (warnings.length === 0) return null;
@@ -424,6 +429,7 @@ function ConfigEditor({ project: p, data, startOpen = false }: { project: Projec
         knownOrgs={{
           fly: withOwnOrg(data.knownOrgs.fly, p.flyOrgSlug, p.flyOrgApps),
           neon: withOwnOrg(data.knownOrgs.neon, p.neonOrgId, p.neonOrgProjects),
+          vaultGroups: data.knownOrgs.vaultGroups,
         }}
       />
       {fetcher.data?.error && <p className="text-xs text-destructive">{fetcher.data.error}</p>}
