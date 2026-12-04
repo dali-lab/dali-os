@@ -161,6 +161,14 @@ async function applyLocation(
   });
 }
 
+function sameValue(a: unknown, b: unknown): boolean {
+  if (a instanceof Date || b instanceof Date) {
+    return a instanceof Date && b instanceof Date && a.getTime() === b.getTime();
+  }
+  if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((v, i) => v === b[i]);
+  return (a ?? null) === (b ?? null);
+}
+
 export async function updateProfileFields(
   targetId: string,
   patch: ProfilePatch,
@@ -297,12 +305,19 @@ export async function updateProfileFields(
 
   try {
     await withEventsTx(tx, async (db) => {
+      const fieldKeys = Object.keys(updated);
+      const before = (await db.user.findUnique({
+        where: { id: targetId },
+        select: Object.fromEntries(fieldKeys.map((k) => [k, true])),
+      })) as Record<string, unknown> | null;
       await db.user.update({ where: { id: targetId }, data });
+      const changed = fieldKeys.filter((k) => !sameValue(before?.[k], data[k]));
+      if (changed.length === 0) return;
       await emit(db, {
         type: "member.profile.updated",
         entityId: targetId,
         actor: memberActor(actorId ?? targetId),
-        data: { fields: Object.keys(updated) },
+        data: { fields: changed },
         request,
       });
     });

@@ -6,8 +6,11 @@ export const MEMBERS_VISIBILITY = {
   "members-core": (_event, viewer, request) => isCore(viewer.userId, request),
   "members-core-or-subject": async (event, viewer, request) =>
     event.entityId === viewer.userId || (await isCore(viewer.userId, request)),
-  "members-lab-or-subject": async (event, viewer, request) =>
-    event.entityId === viewer.userId || (await isLabMemberOrAlum(viewer.userId, request)),
+  "members-lab-or-subject": async (event, viewer, request) => {
+    if (event.entityId === viewer.userId) return true;
+    if (await isLabMemberOrAlum(event.entityId, request)) return isLabMemberOrAlum(viewer.userId, request);
+    return isCore(viewer.userId, request);
+  },
   "members-group": async (event, viewer) => {
     if (await isAdmin(viewer.userId)) return true;
     const group = await prisma.groupDefinition.findUnique({
