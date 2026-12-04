@@ -34,7 +34,8 @@ const globalForJobs = global as unknown as {
   jobRunnerUnsubscribe?: () => void;
 };
 
-const dirty = new Set<string>();
+type RunMode = "force" | "kick";
+const dirty = new Map<string, RunMode>();
 
 export function startJobRunner(): void {
   if (globalForJobs.jobRunnerTimer) return;
@@ -54,12 +55,12 @@ export function startJobRunner(): void {
   timer.unref();
   globalForJobs.jobRunnerTimer = timer;
   const stopDispatchKicks = onEventDispatchKick(() => {
-    void runJob(EVENTS_DISPATCH_JOB, { force: true }).catch((err) =>
+    void runJob(EVENTS_DISPATCH_JOB, { kick: true }).catch((err) =>
       console.error("[jobs] events kick failed:", err),
     );
   });
   const stopDeliveryKicks = onWebhookDeliveryKick(() => {
-    void runJob(WEBHOOK_DELIVER_JOB, { force: true }).catch((err) =>
+    void runJob(WEBHOOK_DELIVER_JOB, { kick: true }).catch((err) =>
       console.error("[jobs] webhook kick failed:", err),
     );
   });
@@ -140,7 +141,7 @@ export async function tick(now: Date = new Date()): Promise<string[]> {
 // can't overlap an in-flight scheduled run.
 export async function runJob(
   name: string,
-  opts: { force?: boolean } = {},
+  opts: { force?: boolean; kick?: boolean } = {},
 ): Promise<{ ran: boolean; error?: string }> {
   const def = jobByName(name);
   if (!def) return { ran: false, error: `Unknown job "${name}"` };
@@ -157,13 +158,14 @@ export async function runJob(
   const claimed = await prisma.scheduledJob.updateMany({
     where: {
       name,
-      ...(opts.force ? {} : { enabled: true, nextRunAt: { lte: now } }),
+      ...(opts.force ? {} : opts.kick ? { enabled: true } : { enabled: true, nextRunAt: { lte: now } }),
       OR: [{ lockedUntil: null }, { lockedUntil: { lt: now } }],
     },
     data: { lockedUntil: new Date(now.getTime() + LEASE_MS) },
   });
   if (claimed.count === 0) {
-    if (opts.force) dirty.add(name);
+    if (opts.force) dirty.set(name, "force");
+    else if (opts.kick && dirty.get(name) !== "force") dirty.set(name, "kick");
     return { ran: false, error: "Job is currently running or not due" };
   }
 
@@ -179,8 +181,10 @@ async function executeTracked(
   try {
     return await executeClaimed(def, row, now);
   } finally {
-    if (dirty.delete(def.name)) {
-      void runJob(def.name, { force: true }).catch((err) =>
+    const rerun = dirty.get(def.name);
+    if (rerun) {
+      dirty.delete(def.name);
+      void runJob(def.name, rerun === "force" ? { force: true } : { kick: true }).catch((err) =>
         console.error(`[jobs] ${def.name} rerun failed:`, err),
       );
     }

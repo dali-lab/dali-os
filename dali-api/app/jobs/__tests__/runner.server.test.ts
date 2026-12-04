@@ -208,6 +208,19 @@ describe("runJob", () => {
     expect(handler).toHaveBeenCalled();
   });
 
+  it("a kick run bypasses nextRunAt but still requires the job to be enabled", async () => {
+    await runJob("test-job", { kick: true });
+    const claim = mockPrisma.scheduledJob.updateMany.mock.calls[0][0];
+    expect(claim.where.enabled).toBe(true);
+    expect(claim.where.nextRunAt).toBeUndefined();
+  });
+
+  it("does not run a disabled job on a kick", async () => {
+    mockPrisma.scheduledJob.updateMany.mockResolvedValue({ count: 0 });
+    expect(await runJob("test-job", { kick: true })).toMatchObject({ ran: false });
+    expect(handler).not.toHaveBeenCalled();
+  });
+
   it("refuses to overlap an in-flight run", async () => {
     mockPrisma.scheduledJob.updateMany.mockResolvedValue({ count: 0 });
     const result = await runJob("test-job", { force: true });
@@ -250,6 +263,21 @@ describe("runJob dirty flag", () => {
     expect(handler).toHaveBeenCalledTimes(2);
   });
 
+  it("reruns a refused kick as a kick, not a force", async () => {
+    let release!: () => void;
+    handler.mockImplementationOnce(() => new Promise((r) => (release = () => r({ items: 1 }))));
+    mockPrisma.scheduledJob.updateMany.mockResolvedValueOnce({ count: 1 }).mockResolvedValue({ count: 0 });
+    const first = runJob("test-job", { kick: true });
+    await flush();
+    await runJob("test-job", { kick: true });
+    mockPrisma.scheduledJob.updateMany.mockClear();
+    mockPrisma.scheduledJob.updateMany.mockResolvedValue({ count: 1 });
+    release();
+    await first;
+    await flush();
+    expect(mockPrisma.scheduledJob.updateMany.mock.calls[0][0].where.enabled).toBe(true);
+  });
+
   it("does not rerun when a refused run was not forced", async () => {
     mockPrisma.scheduledJob.updateMany.mockResolvedValueOnce({ count: 0 });
     await runJob("test-job");
@@ -286,7 +314,7 @@ describe("resolveJobSettings", () => {
 });
 
 describe("startJobRunner kicks", () => {
-  it("force-runs events-dispatch and webhook-deliver when their kicks arrive", async () => {
+  it("kick-runs events-dispatch and webhook-deliver (respecting enabled) when their kicks arrive", async () => {
     const dispatch = vi.fn().mockResolvedValue({});
     const deliver = vi.fn().mockResolvedValue({});
     JOBS.splice(
@@ -298,6 +326,7 @@ describe("startJobRunner kicks", () => {
     startJobRunner();
     kicks.deliver.forEach((run) => run());
     await vi.waitFor(() => expect(deliver).toHaveBeenCalledOnce());
+    expect(mockPrisma.scheduledJob.updateMany.mock.calls[0][0].where.enabled).toBe(true);
     expect(dispatch).not.toHaveBeenCalled();
     kicks.dispatch.forEach((run) => run());
     await vi.waitFor(() => expect(dispatch).toHaveBeenCalledOnce());
