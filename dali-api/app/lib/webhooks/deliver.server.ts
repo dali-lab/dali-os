@@ -3,12 +3,15 @@ import { serializeEvent } from "~/lib/events/serialize";
 import type { EventRow } from "~/lib/events/types";
 import { signHmac } from "~/lib/hmac.server";
 import { notify } from "~/lib/notify.server";
+import { getAppEnv } from "~/lib/app-env";
+import { getEnv } from "~/lib/env.server";
+import { CLAIM_LEASE_MS } from "./lease";
 import { postJson, type PostResult } from "./http.server";
 import { webhookSecretBox } from "./secret.server";
 
 export const DELIVERY_CONCURRENCY = 8;
 export const RUN_WALL_BUDGET_MS = 3 * 60_000;
-export const CLAIM_LEASE_MS = 3 * 60_000;
+export { CLAIM_LEASE_MS };
 export const DISABLE_AFTER_FAILURES = 20;
 export const RETRY_DELAYS_MS = [60_000, 5 * 60_000, 30 * 60_000, 2 * 3_600_000, 8 * 3_600_000] as const;
 
@@ -34,7 +37,9 @@ export async function claimDeliveries(limit: number, now: Date): Promise<Claimed
     WITH due AS (
       SELECT d."id" FROM "WebhookDelivery" d
       JOIN "WebhookSubscription" s ON s."id" = d."subscriptionId"
+      LEFT JOIN "ServiceAccount" sa ON sa."id" = s."serviceAccountId"
       WHERE d."status" IN ('pending', 'failed') AND d."nextAttemptAt" <= ${now} AND s."disabledAt" IS NULL
+        AND (s."serviceAccountId" IS NULL OR sa."disabledAt" IS NULL)
       ORDER BY d."nextAttemptAt"
       LIMIT ${limit}
       FOR UPDATE OF d SKIP LOCKED
@@ -58,13 +63,15 @@ export async function claimDeliveries(limit: number, now: Date): Promise<Claimed
   }));
 }
 
-async function attempt(delivery: ClaimedDelivery, now: Date): Promise<PostResult> {
-  let secret: string;
-  try {
-    secret = webhookSecretBox.decrypt(delivery.subscription.secretEnc);
-  } catch {
-    return { status: null, error: "The signing secret could not be read.", durationMs: 0 };
-  }
+export const SECRET_UNREADABLE_ERROR = "The signing secret could not be read. Check the server's WEBHOOK_SECRET_KEY.";
+
+export function webhookDeliverySkipReason(): string | null {
+  if (getAppEnv() !== "prod" && getEnv().WEBHOOKS_DELIVER !== "1") return "not delivering outside prod (set WEBHOOKS_DELIVER=1)";
+  if (!webhookSecretBox.configured()) return "WEBHOOK_SECRET_KEY is not configured";
+  return null;
+}
+
+async function attempt(delivery: ClaimedDelivery, secret: string, now: Date): Promise<PostResult> {
   const body = JSON.stringify(serializeEvent(delivery.event));
   return postJson({
     url: delivery.subscription.url,
@@ -98,7 +105,17 @@ async function disableForFailures(sub: ClaimedDelivery["subscription"]): Promise
 }
 
 export async function deliverOne(delivery: ClaimedDelivery, now = new Date()): Promise<"delivered" | "failed" | "gave_up"> {
-  const result = await attempt(delivery, now);
+  let secret: string;
+  try {
+    secret = webhookSecretBox.decrypt(delivery.subscription.secretEnc);
+  } catch {
+    await prisma.webhookDelivery.update({
+      where: { id: delivery.id },
+      data: { status: "failed", lastError: SECRET_UNREADABLE_ERROR },
+    });
+    return "failed";
+  }
+  const result = await attempt(delivery, secret, now);
   const attempts = delivery.attempts + 1;
   const ok = result.status !== null && result.status >= 200 && result.status < 300;
 
@@ -143,6 +160,7 @@ export async function deliverOne(delivery: ClaimedDelivery, now = new Date()): P
 }
 
 export async function runDeliveryPass(args: { maxPerRun: number; now?: () => number }): Promise<number> {
+  if (webhookDeliverySkipReason()) return 0;
   const clock = args.now ?? Date.now;
   const deadline = clock() + RUN_WALL_BUDGET_MS;
   let processed = 0;

@@ -25,6 +25,7 @@ vi.mock("~/lib/events/emit.server", () => ({
   serviceActor: (userId: string) => ({ kind: "service", userId }),
 }));
 
+import { _resetForTests } from "~/lib/rate-limit";
 import { webhookSecretBox } from "../secret.server";
 import {
   MAX_WEBHOOKS_PER_OWNER,
@@ -35,6 +36,7 @@ import {
   listWebhooks,
   normalizeEventTypes,
   retryDelivery,
+  TEST_EVENT_LIMIT,
   revealWebhookSecret,
   rotateWebhookSecret,
   sendTestEvent,
@@ -63,6 +65,7 @@ const stored = (over: Record<string, unknown> = {}) => ({
 
 beforeEach(() => {
   vi.resetAllMocks();
+  _resetForTests();
   process.env.WEBHOOK_SECRET_KEY = "d".repeat(64);
   delete process.env.WEBHOOKS_ALLOW_LOCAL;
   h.isAdmin.mockResolvedValue(false);
@@ -210,6 +213,17 @@ describe("managing an existing webhook", () => {
     await expect(updateWebhook({ id: "w1", actorUserId: "u1", enabled: true })).rejects.toMatchObject({ status: 409 });
   });
 
+  it("will not turn a service account's webhook back on while the account is turned off", async () => {
+    h.isAdmin.mockResolvedValue(true);
+    db.webhookSubscription.findUnique.mockResolvedValue(stored({ userId: null, serviceAccountId: "sa1", disabledAt: new Date(), disabledReason: "account_disabled" }));
+    db.serviceAccount.findUnique.mockResolvedValue({ disabledAt: new Date() });
+    await expect(updateWebhook({ id: "w1", actorUserId: "admin1", enabled: true })).rejects.toMatchObject({ status: 409 });
+    expect(db.webhookSubscription.update).not.toHaveBeenCalled();
+    db.serviceAccount.findUnique.mockResolvedValue({ disabledAt: null });
+    await updateWebhook({ id: "w1", actorUserId: "admin1", enabled: true });
+    expect(db.webhookSubscription.update).toHaveBeenCalled();
+  });
+
   it("writes nothing when nothing changed", async () => {
     await updateWebhook({ id: "w1", actorUserId: "u1" });
     expect(db.webhookSubscription.update).not.toHaveBeenCalled();
@@ -258,6 +272,14 @@ describe("managing an existing webhook", () => {
       expect(h.emit.mock.calls[0][1].actor).toEqual({ kind: "service", userId: "svc1" });
     });
 
+    it("allows five tests a minute per webhook, then answers 429", async () => {
+      for (let i = 0; i < TEST_EVENT_LIMIT.max; i++) await sendTestEvent({ id: "w1", actorUserId: "u1" });
+      await expect(sendTestEvent({ id: "w1", actorUserId: "u1" })).rejects.toMatchObject({ status: 429 });
+      db.webhookSubscription.findUnique.mockResolvedValue(stored({ id: "w2" }));
+      await sendTestEvent({ id: "w2", actorUserId: "u1" });
+      expect(h.emit).toHaveBeenCalledTimes(TEST_EVENT_LIMIT.max + 1);
+    });
+
     it("refuses while the webhook is turned off", async () => {
       db.webhookSubscription.findUnique.mockResolvedValue(stored({ disabledAt: new Date() }));
       await expect(sendTestEvent({ id: "w1", actorUserId: "u1" })).rejects.toMatchObject({ status: 409 });
@@ -289,13 +311,24 @@ describe("deliveries", () => {
     expect(row!.event).toMatchObject({ label: "Task status changed", entityType: "Task", entityId: "t1", data: { to: "Done" } });
   });
 
-  it("re-queues one delivery from the start", async () => {
+  it("re-queues one delivery from the start, only when it is not in flight", async () => {
     db.webhookDelivery.findUnique.mockResolvedValue({ id: "d1", status: "gave_up", subscriptionId: "w1" });
+    db.webhookDelivery.updateMany.mockResolvedValue({ count: 1 });
     await retryDelivery({ deliveryId: "d1", actorUserId: "u1" });
     expect(db.webhookDelivery.updateMany).toHaveBeenCalledWith({
-      where: { id: "d1", status: { not: "delivered" } },
+      where: {
+        id: "d1",
+        status: { not: "delivered" },
+        OR: [{ status: "gave_up" }, { nextAttemptAt: { lte: expect.any(Date) } }, { nextAttemptAt: { gt: expect.any(Date) } }],
+      },
       data: { status: "pending", attempts: 0, nextAttemptAt: expect.any(Date) },
     });
+  });
+
+  it("refuses to retry a delivery that is being sent", async () => {
+    db.webhookDelivery.findUnique.mockResolvedValue({ id: "d1", status: "pending", subscriptionId: "w1" });
+    db.webhookDelivery.updateMany.mockResolvedValue({ count: 0 });
+    await expect(retryDelivery({ deliveryId: "d1", actorUserId: "u1" })).rejects.toMatchObject({ status: 409 });
   });
 
   it("refuses to retry a delivered one, one on a turned-off webhook, an unknown one, or someone else's", async () => {
