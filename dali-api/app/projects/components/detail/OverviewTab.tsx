@@ -233,15 +233,10 @@ export function OverviewTab({
         </EditableSection>
       )}
 
-      {/* Cloud infrastructure (Fly + Neon): read-only inventory/usage for any
-          member; config + change-requests for staffed (core||isProjectMember).
-          Wears the shared EditableSection primitive (own section shell). */}
       <ProjectInfraSection
-        projectId={project.id}
         canEdit={canEdit}
         config={infra.config}
         view={infra.view}
-        requests={infra.requests}
         knownOrgs={infra.knownOrgs}
         setupErrors={infra.setupErrors}
       />
