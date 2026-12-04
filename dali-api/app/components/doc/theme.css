@@ -491,6 +491,11 @@ html:root .doc-canvas--small .doc-title {
 .dali-recording-rail-width {
   width: 400px;
 }
+/* A flat meeting note gives the panel the design's 340px so the pushed
+ * article keeps a readable column. */
+.dali-recording-rail-width-flat {
+  width: 340px;
+}
 .dali-recording-rail-sticky {
   position: sticky;
   overflow-y: auto;

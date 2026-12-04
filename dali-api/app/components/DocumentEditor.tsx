@@ -122,6 +122,7 @@ export function DocumentEditor({
   meetingNoteTemplateAction = null,
   rail,
   belowTabs,
+  belowTitle,
   onContainerWideChange,
   notebookConversion = null,
   chrome = "inline",
@@ -184,6 +185,9 @@ export function DocumentEditor({
   rail?: { node: ReactNode; open: boolean; onClose: () => void; live?: boolean; label?: string };
   // Sticks to the top of the paper card, above the cover and title.
   belowTabs?: ReactNode;
+  // Renders inside the article between the title and the body — the meeting
+  // note's who's-here strip.
+  belowTitle?: ReactNode;
   // Reports the ≥ 1150px check back to the host — DocumentEditor is the only
   // component that measures it, but the route's top-bar Record button needs
   // to know too (narrow canvases answer a live recording with a Popover
@@ -351,21 +355,28 @@ export function DocumentEditor({
   // paperCardRef: the bg-card paper element (also used as the rail's canvasRef).
   const paperCardRef = useRef<HTMLDivElement | null>(null);
 
-  // Whether the container is wide enough for the rail (≥ 1150px).
+  // A meeting note reads as the design's note surface: no paper card — the
+  // article sits on the page background, centered — and the recording or
+  // attendance panel pushes it aside rather than covering it.
+  const flat = Boolean(meetingStrip);
+
+  // Whether the container is wide enough for the rail (≥ 1150px; a flat
+  // meeting note gives up width sooner so the panel pushes, not covers).
   const [containerWide, setContainerWide] = useState(false);
+  const wideAt = flat ? 760 : 1150;
 
   useEffect(() => {
     const el = canvasContainerRef.current;
     if (!el) return;
     const ro = new ResizeObserver((entries) => {
       const w = entries[0]?.contentRect.width ?? el.offsetWidth;
-      setContainerWide(w >= 1150);
+      setContainerWide(w >= wideAt);
     });
     ro.observe(el);
     // Seed immediately without waiting for a resize event.
-    setContainerWide(el.offsetWidth >= 1150);
+    setContainerWide(el.offsetWidth >= wideAt);
     return () => ro.disconnect();
-  }, []);
+  }, [wideAt]);
 
   useEffect(() => {
     onContainerWideChange?.(containerWide);
@@ -1011,7 +1022,7 @@ export function DocumentEditor({
       {/* Paper card — shrinks to make room for the rail when wide */}
       <div
         ref={paperCardRef}
-        className={`doc-canvas ${inPanel ? "" : "rounded-xl border border-border bg-card"} ${
+        className={`doc-canvas ${inPanel || flat ? "" : "rounded-xl border border-border bg-card"} ${
           showColumn
             ? "flex-1 min-w-0"
             : typo.fullWidth
@@ -1022,7 +1033,10 @@ export function DocumentEditor({
         }${typo.nestingGuides ? " doc-canvas--guides" : ""}${inPanel ? " doc-canvas--panel" : ""}`}
       >
         {belowTabs && (
-          <div className="sticky z-10 overflow-hidden rounded-t-xl bg-card" style={{ top: stickyTop }}>
+          <div
+            className={cn("sticky z-10 overflow-hidden rounded-t-xl", flat ? "bg-[var(--color-page)]" : "bg-card")}
+            style={{ top: stickyTop }}
+          >
             {belowTabs}
           </div>
         )}
@@ -1040,7 +1054,14 @@ export function DocumentEditor({
           />
         )}
 
-        <div className={inPanel ? "px-1 pt-6 pb-6" : "px-4 sm:px-7 pt-12 pb-6"}>
+        <div
+          className={cn(
+            inPanel ? "px-1 pt-6 pb-6" : "px-4 sm:px-7 pt-12 pb-6",
+            // The note's article column: centered and readable, like a note,
+            // not a wide document.
+            flat && "mx-auto w-full max-w-[820px] pt-8",
+          )}
+        >
           {/* Hover-reveal row: icon · Add icon · Add cover · Add tag
               The header/title block's left padding matches the .bn-editor
               drag-handle gutter (54px in BlockNote's core CSS, 28px in the
@@ -1178,6 +1199,10 @@ export function DocumentEditor({
             }}
           />
 
+          {/* Between the title and the note body — the meeting note's
+              who's-here strip lives here, inside the article. */}
+          {belowTitle && <div className="mt-4 pl-3 sm:pl-[54px]">{belowTitle}</div>}
+
           {/* Body */}
           <div className="mt-4 relative" ref={bodyRef}>
             {/* Find & replace bar: floats at the top-right of the document area,
@@ -1253,6 +1278,7 @@ export function DocumentEditor({
             className={cn(
               "dali-doc-rail-container",
               showRecordingInColumn && "dali-recording-rail-sticky dali-recording-rail-width",
+              showRecordingInColumn && flat && "dali-recording-rail-width-flat",
             )}
             style={showRecordingInColumn ? { top: stickyTop, height: `calc(100vh - ${stickyTop})` } : undefined}
           >

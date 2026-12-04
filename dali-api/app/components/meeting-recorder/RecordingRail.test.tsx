@@ -101,7 +101,8 @@ describe("RecordingRail per state (specs/archive/meeting-recording-rail.md state
   it("recording: red-dot timer status, channel body, Stop primary, no secondary", () => {
     const html = render(makeRec({ phase: "recording", captureMode: "browser", channelsActive: ["mic", "call"], elapsed: 724 }));
     expect(html).toContain("12:04");
-    expect(html).toContain("Microphone · Call audio");
+    expect(html).toContain("Microphone");
+    expect(html).toContain("Call audio");
     expect(html).toContain("Type rough notes in the note; Enhance fills them in after you stop.");
     expect(html).toContain("Stop</button>");
   });
@@ -452,8 +453,8 @@ describe("RecordingRail per state (specs/archive/meeting-recording-rail.md state
         lastChunkAt: null,
       }),
     );
-    expect(html).toContain("· another device");
-    expect(html).not.toContain("audio");
+    expect(html).toContain("Another device");
+    expect(html).not.toContain("last audio");
   });
 
   it("recording: a follower with canStopOthers sees a Stop button", () => {

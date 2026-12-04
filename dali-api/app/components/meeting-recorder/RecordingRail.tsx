@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
-import { Check, Download, Mic, Square, Trash2, X } from "lucide-react";
+import { Check, Download, Mic, MonitorSpeaker, Square, Trash2, X } from "lucide-react";
 import { cn } from "~/lib/cn";
 import { buttonClasses } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
@@ -116,9 +116,13 @@ export function RecordingRail({ rec }: { rec: UseMeetingRecording }) {
           <IconButton label="Close" icon={X} onClick={() => rec.setOpen(false)} />
         </div>
         <RailSteps state={state} />
-        <p aria-live="polite" className="text-sm text-muted-foreground">
-          {statusLineFor(rec, state)}
-        </p>
+        {/* While this device records, the body carries the red label and the
+            big clock; the status line would say the same thing twice. */}
+        {!(state === "recording" && rec.drives) && (
+          <p aria-live="polite" className="text-sm text-muted-foreground">
+            {statusLineFor(rec, state)}
+          </p>
+        )}
         {/* "Kept N changes."/"Reverted N changes." — a dedicated live region
             so Keep all/Revert all announce that exact sentence (specs/
             meeting-recording-rail.md Step 2 Accessibility) separately from
@@ -126,9 +130,10 @@ export function RecordingRail({ rec }: { rec: UseMeetingRecording }) {
         <p aria-live="polite" className="sr-only">
           {rec.reviewAnnouncement}
         </p>
-        <RailActions rec={rec} state={state} />
+        {state !== "recording" && <RailActions rec={rec} state={state} />}
       </div>
       <RailBody rec={rec} state={state} />
+      {state === "recording" && <RailActions rec={rec} state={state} />}
       {rec.hasTranscript && <RecordingTranscript rec={rec} />}
     </div>
   );
@@ -365,8 +370,12 @@ function RailActions({ rec, state }: { rec: UseMeetingRecording; state: RailStat
     case "recording":
       if (rec.drives) {
         return (
-          <button type="button" onClick={() => void rec.stop()} className={buttonClasses("secondary", "sm")}>
-            <Square className="h-3 w-3 fill-current" /> Stop
+          <button
+            type="button"
+            onClick={() => void rec.stop()}
+            className="flex h-9 w-full items-center justify-center gap-2 rounded-lg border border-[color-mix(in_srgb,var(--color-os-red)_55%,transparent)] bg-[color-mix(in_srgb,var(--color-os-red)_14%,transparent)] text-sm font-semibold text-os-red transition-[background-color,transform] duration-100 ease-out hover:bg-[color-mix(in_srgb,var(--color-os-red)_22%,transparent)] motion-safe:active:scale-[0.98] motion-reduce:transition-none"
+          >
+            <Square className="h-3 w-3 fill-current" aria-hidden /> Stop
           </button>
         );
       }
@@ -549,7 +558,7 @@ function RailBody({ rec, state }: { rec: UseMeetingRecording; state: RailState }
     case "ready": {
       const unnamed = unassignedSpeakerCount(rec);
       return unnamed > 0 ? (
-        <p className="text-xs text-muted-foreground">
+        <p className="rounded-lg bg-[color-mix(in_srgb,var(--color-os-amber)_12%,transparent)] px-3 py-2 text-xs leading-5 text-os-amber">
           {unnamed} speaker{unnamed === 1 ? "" : "s"} unnamed. Name them first so the notes use real names.
         </p>
       ) : null;
@@ -560,11 +569,29 @@ function RailBody({ rec, state }: { rec: UseMeetingRecording; state: RailState }
   }
 }
 
+const CHANNEL_META: Record<Channel, { label: string; icon: typeof Mic }> = {
+  mic: { label: "Microphone", icon: Mic },
+  call: { label: "Call audio", icon: MonitorSpeaker },
+};
+
 /** Exported for the top-bar narrow-canvas live Popover. */
 export function RecordingBody({ rec }: { rec: UseMeetingRecording }) {
-  const channelLabel: Record<Channel, string> = { mic: "Microphone", call: "Call audio" };
   return (
-    <div className="flex flex-col gap-2 rounded-xl bg-os-well px-3 py-3">
+    <div className="flex flex-col gap-4 border-t border-os-container pt-4">
+      <div>
+        <p className="flex items-center gap-1.5 text-xs font-semibold text-os-red">
+          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-os-red motion-reduce:animate-none" aria-hidden />
+          Recording
+        </p>
+        <p className="mt-1 font-heading text-[34px] font-semibold leading-none tabular-nums text-foreground">
+          {formatClock(rec.elapsed)}
+        </p>
+        {rec.remote && (
+          <p className="mt-1.5 text-xs text-os-muted">
+            {rec.remote.ownerIsYou ? "Another device" : rec.remote.ownerName}
+          </p>
+        )}
+      </div>
       {rec.noSound && (
         <p className="text-sm text-destructive">
           {rec.micDevice ? micSilentDetail(rec.micDevice) : "No sound detected. Stop and record again."}
@@ -572,30 +599,38 @@ export function RecordingBody({ rec }: { rec: UseMeetingRecording }) {
       )}
       {!rec.noSound && rec.callAudioOff && <p className="text-sm text-muted-foreground">{CALL_AUDIO_OFF_DETAIL}</p>}
       {rec.captureMode === "browser" ? (
-        <>
-          {rec.channelsActive.length > 0 && (
-            <p className="text-sm text-foreground">{rec.channelsActive.map((ch) => channelLabel[ch]).join(" · ")}</p>
-          )}
-          {rec.channelsActive.length > 0 && (
-            <ul className="flex flex-col gap-1.5">
-              {rec.channelsActive.map((ch) => (
-                <li key={ch} className="flex items-center gap-2 text-sm">
-                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-os-container">
-                    <div
-                      className="h-full rounded-full bg-os-accent transition-[width]"
-                      style={{ width: `${Math.round((rec.levels[ch] ?? 0) * 100)}%` }}
-                    />
-                  </div>
-                  {rec.stalled[ch] && <span className="text-xs text-destructive">Upload stalled</span>}
+        rec.channelsActive.length > 0 && (
+          <ul className="flex flex-col gap-2.5">
+            {rec.channelsActive.map((ch) => {
+              const meta = CHANNEL_META[ch];
+              return (
+                <li key={ch} className="flex items-center gap-2.5">
+                  <meta.icon className="h-4 w-4 shrink-0 text-os-grey" aria-hidden />
+                  <span className="w-[76px] shrink-0 text-xs text-os-grey">{meta.label}</span>
+                  <span className="flex h-3 min-w-0 flex-1 items-end gap-[2px]" aria-hidden>
+                    {Array.from({ length: 20 }).map((_, i) => (
+                      <span
+                        key={i}
+                        className={cn(
+                          "flex-1 rounded-[1px] transition-colors duration-100",
+                          i / 20 < (rec.levels[ch] ?? 0) ? "bg-os-accent" : "bg-os-container",
+                        )}
+                        style={{ height: `${40 + (i % 5) * 15}%` }}
+                      />
+                    ))}
+                  </span>
+                  {rec.stalled[ch] && <span className="shrink-0 text-xs text-destructive">Upload stalled</span>}
                 </li>
-              ))}
-            </ul>
-          )}
-        </>
+              );
+            })}
+          </ul>
+        )
       ) : (
         <p className="text-sm text-foreground">Recording via the DALI OS app.</p>
       )}
-      <p className="text-xs text-muted-foreground">Type rough notes in the note; Enhance fills them in after you stop.</p>
+      <p className="rounded-lg bg-os-well px-3 py-2.5 text-xs leading-5 text-muted-foreground">
+        Type rough notes in the note; Enhance fills them in after you stop.
+      </p>
     </div>
   );
 }

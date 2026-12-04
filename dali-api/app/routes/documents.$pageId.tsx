@@ -803,6 +803,17 @@ function DocumentPage() {
             onEditorReady={onEditorReady}
             onContainerWideChange={setContainerWide}
             belowTabs={rec ? <EnhanceBar rec={rec} /> : undefined}
+            belowTitle={
+              attendance && att.rows.length > 0 ? (
+                <HereStrip
+                  rows={att.rows}
+                  canMark={attendance.canMark}
+                  pendingIds={att.pendingIds}
+                  onToggle={(id, next) => void att.toggle(id, next)}
+                  onOpenRoster={openRoster}
+                />
+              ) : undefined
+            }
             rail={
               attendanceRail ??
               (rec
@@ -874,15 +885,6 @@ function DocumentPage() {
                   initialPresent={attendance.viewerPresent}
                   checkInUrl={attendance.checkInUrl}
                   checkInQrSvg={attendance.checkInQrSvg}
-                />
-              )}
-              {attendance && att.rows.length > 0 && (
-                <HereStrip
-                  rows={att.rows}
-                  canMark={attendance.canMark}
-                  pendingIds={att.pendingIds}
-                  onToggle={(id, next) => void att.toggle(id, next)}
-                  onOpenRoster={openRoster}
                 />
               )}
               <CloseWhen when={Boolean(rec?.open && rosterOpen)} close={() => setRosterOpen(false)} />
