@@ -5,6 +5,7 @@
 
 import { useState } from "react";
 import { Button } from "~/components/ui/Button";
+import { Segmented } from "~/components/ui/Segmented";
 import {
   EVAL_CRITERIA,
   EVAL_CRITERIA_VERSION,
@@ -79,6 +80,7 @@ export function EvaluationTab({
               <p className="text-xs text-muted-foreground">{c.description}</p>
             </div>
             <ScorePicker
+              label={c.label}
               name={`eval-${c.key}`}
               value={scores[c.key] ?? null}
               disabled={!canEdit}
@@ -91,7 +93,7 @@ export function EvaluationTab({
           <span className="flex-1 text-xs font-medium text-foreground">
             Overall interview rating (1–5)
           </span>
-          <ScorePicker name="eval-interview-rating" value={rating} disabled={!canEdit} onChange={setRating} />
+          <ScorePicker label="Overall interview rating" name="eval-interview-rating" value={rating} disabled={!canEdit} onChange={setRating} />
         </div>
 
         <label className="flex flex-col gap-1 text-xs">
@@ -121,35 +123,27 @@ export function EvaluationTab({
 }
 
 function ScorePicker({
+  label,
   name,
   value,
   disabled,
   onChange,
 }: {
+  label: string;
   name: string;
   value: number | null;
   disabled?: boolean;
   onChange: (n: number) => void;
 }) {
   return (
-    <div className="flex items-center gap-0.5">
-      {[1, 2, 3, 4, 5].map((n) => (
-        <label key={n} className="cursor-pointer">
-          <input
-            // eslint-disable-next-line no-restricted-syntax -- sr-only native radios drive 1-5 score tiles
-            type="radio"
-            name={name}
-            value={n}
-            disabled={disabled}
-            checked={value === n}
-            onChange={() => onChange(n)}
-            className="peer sr-only"
-          />
-          <span className="flex h-7 w-7 items-center justify-center rounded border border-border text-xs font-medium text-muted-foreground transition-colors peer-checked:border-accent-coral peer-checked:bg-accent-coral peer-checked:text-white hover:bg-muted">
-            {n}
-          </span>
-        </label>
-      ))}
-    </div>
+    <Segmented
+      look="tiles"
+      name={name}
+      value={value === null ? "" : (String(value) as `${number}`)}
+      disabled={disabled}
+      ariaLabel={`${label}, 1 to 5`}
+      onChange={(next) => onChange(Number(next))}
+      options={["1", "2", "3", "4", "5"].map((n) => ({ value: n, label: n }))}
+    />
   );
 }

@@ -54,6 +54,12 @@ describe("SessionsTab generate series", () => {
     );
     expect(open).toBeTruthy();
     await act(async () => open!.click());
+    const chips = Array.from(
+      document.body.querySelectorAll<HTMLButtonElement>('[role="group"][aria-label="Meets on"] button'),
+    );
+    expect(chips.map((c) => c.textContent)).toEqual(WEEKDAYS);
+    expect(document.body.querySelectorAll('input[name="weekdays"]')).toHaveLength(0);
+    for (const chip of chips) await act(async () => chip.click());
     const boxes = Array.from(
       document.body.querySelectorAll<HTMLInputElement>('input[name="weekdays"]'),
     );

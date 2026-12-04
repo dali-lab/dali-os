@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useFetcher } from "react-router";
-import { CodeInput } from "~/components/auth/CodeInput";
+import { CodeInput } from "~/components/ui/CodeInput";
 import { Button } from "~/components/ui/Button";
 import { FormField } from "~/components/ui/FormField";
 import { Radio } from "~/components/ui/Radio";
@@ -61,7 +61,7 @@ export function ContactEmailPicker({
         <fetcher.Form method="post" key={error ?? "code"}>
           <input type="hidden" name="intent" value="confirm-contact-email" />
           <input type="hidden" name="address" value={pending} />
-          <CodeInput name="code" invalid={Boolean(error)} disabled={busy} />
+          <CodeInput name="code" autoFocus submitOnComplete invalid={Boolean(error)} disabled={busy} />
         </fetcher.Form>
         <div className="flex items-center gap-2.5">
           <Button

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Form } from "react-router";
 import { Check, Minus, X } from "lucide-react";
 import { Button } from "~/components/ui/Button";
+import { Segmented } from "~/components/ui/Segmented";
 import { Select, Tooltip, InfoTip } from "~/components/ui/floating";
 import { cn } from "~/lib/cn";
 import { isSessionPast, summarizeAttendance } from "~/education/lib/session-time";
@@ -456,31 +457,14 @@ function MarkingList({
             className="flex flex-wrap items-center justify-between gap-3 border-b border-os-container px-5 py-3 last:border-0"
           >
             <span className="text-sm text-foreground">{st.name}</span>
-            {/* One tap per student. A four-option dropdown each meant open,
-                aim, pick, repeat for a whole room — the three answers are
-                short enough to just be buttons, and "unmarked" is simply the
-                state you leave alone. */}
-            <fieldset className="flex shrink-0 gap-1 rounded-os-item bg-os-well p-1">
-              <legend className="sr-only">Attendance for {st.name}</legend>
-              {MARK_CHOICES.map((choice) => (
-                <label
-                  key={choice}
-                  className="relative cursor-pointer select-none text-sm"
-                >
-                  <input
-                    // eslint-disable-next-line no-restricted-syntax -- sr-only native radios drive a segmented pill group submitted with the form
-                    type="radio"
-                    name={`mark-${st.applicationId}`}
-                    value={choice}
-                    defaultChecked={st.marks[sessionId] === choice}
-                    className="peer sr-only"
-                  />
-                  <span className="block rounded-os-item px-3.5 py-1.5 font-medium text-os-grey transition-colors peer-checked:bg-os-accent peer-checked:text-os-card peer-focus-visible:ring-2 peer-focus-visible:ring-os-accent/40">
-                    {choice}
-                  </span>
-                </label>
-              ))}
-            </fieldset>
+            <Segmented
+              look="pills"
+              name={`mark-${st.applicationId}`}
+              defaultValue={st.marks[sessionId] ?? ""}
+              ariaLabel={`Attendance for ${st.name}`}
+              className="shrink-0"
+              options={MARK_CHOICES.map((choice) => ({ value: choice, label: choice }))}
+            />
           </li>
         ))}
       </ul>

@@ -4,7 +4,7 @@ import { holdSlot, resendCode, verifyCode } from "~/booking/lib/guest-api";
 import { formatTime } from "~/booking/lib/guest-time";
 import { CODE_LENGTH, MAX_NOTE_LENGTH, type BookingErrorCode, type ManageView } from "~/booking/lib/types";
 import type { GuestViewer } from "~/booking/lib/guest-types";
-import { CodeBoxes } from "./CodeBoxes";
+import { CodeInput } from "~/components/ui/CodeInput";
 import { BACK_TO_TIMES, errorMessage } from "./messages";
 import { GuestFooter, GuestHeading } from "./GuestShell";
 import { eyebrow, yellowButton } from "./pickers";
@@ -179,7 +179,7 @@ export function DetailsStep({
               A 6-digit code was sent to {email}. {host}&apos;s {time} time is held for you for 10 minutes.
             </p>
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <CodeBoxes value={code} onChange={setCode} invalid={codeInvalid} disabled={busy} />
+              <CodeInput tone="guest" length={CODE_LENGTH} value={code} onChange={setCode} invalid={codeInvalid} disabled={busy} />
               <button type="button" onClick={resend} className="font-os text-[13px] font-bold text-guest-link">
                 Send a new code
               </button>

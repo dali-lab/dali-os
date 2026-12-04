@@ -7,6 +7,7 @@ import { SessionMaterials } from "./SessionMaterials";
 import { Form } from "react-router";
 import { AddFormModal } from "~/education/components/AddFormModal";
 import { Button } from "~/components/ui/Button";
+import { ToggleChipGroup } from "~/components/ui/ToggleChip";
 import { isMultiSession } from "~/education/lib/offering-type";
 import { toDatetimeLocal } from "~/education/components/OfferingFields";
 import { DateField } from "~/components/ui/DateField";
@@ -347,26 +348,12 @@ export function SessionsTab({ data }: { data: ManageOfferingLoaderData }) {
             </label>
             <div className={FIELD_COL}>
               <span className="os-field-label">Meets on</span>
-              <div className="flex flex-wrap gap-2">
-                {WEEKDAYS.map((label, i) => (
-                  <label
-                    key={i}
-                    className="relative cursor-pointer select-none"
-                    title={WEEKDAY_NAMES[i]}
-                  >
-                    <input
-                      // eslint-disable-next-line no-restricted-syntax -- sr-only native checkboxes drive weekday circle chips submitted as repeated form values
-                      type="checkbox"
-                      name="weekdays"
-                      value={i}
-                      className="peer sr-only"
-                    />
-                    <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-os-well text-sm font-medium text-os-grey transition-colors peer-checked:bg-os-accent peer-checked:text-os-card peer-focus-visible:ring-2 peer-focus-visible:ring-os-accent/40">
-                      {label}
-                    </span>
-                  </label>
-                ))}
-              </div>
+              <ToggleChipGroup
+                name="weekdays"
+                shape="circle"
+                ariaLabel="Meets on"
+                options={WEEKDAYS.map((label, i) => ({ value: String(i), label, title: WEEKDAY_NAMES[i] }))}
+              />
             </div>
             <div className="grid gap-3 sm:grid-cols-3">
               <label className={FIELD_COL}>

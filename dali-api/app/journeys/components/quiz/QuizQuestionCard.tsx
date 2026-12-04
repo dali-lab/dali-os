@@ -3,6 +3,7 @@ import { Check, X } from "lucide-react";
 import type { QuizQuestion } from "~/journeys/lib/types";
 import { isOpenResponse } from "~/journeys/lib/quiz";
 import { cn } from "~/lib/cn";
+import { Radio } from "~/components/ui/Radio";
 
 export function QuizQuestionCard({
   question,
@@ -40,10 +41,15 @@ export function QuizQuestionCard({
               const showCorrect = locked && opt.id === question.correctOptionId && (graded || reveal);
               const showWrong = locked && selected && !graded;
               return (
-                <label
+                <Radio
                   key={opt.id}
+                  name={`q-${question.id}`}
+                  value={opt.id}
+                  checked={selected}
+                  disabled={locked}
+                  onChange={() => onChange(opt.id)}
                   className={cn(
-                    "flex items-center gap-3 rounded-os-item border px-4 py-3 text-sm transition-colors",
+                    "rounded-os-item border px-4 py-3 text-sm transition-colors",
                     showCorrect
                       ? "border-os-green bg-os-green/10 text-foreground"
                       : showWrong
@@ -54,30 +60,10 @@ export function QuizQuestionCard({
                     locked ? "cursor-default" : "cursor-pointer hover:border-os-container-hi",
                   )}
                 >
-                  <span className="relative h-4 w-4 shrink-0">
-                    <input
-                      // eslint-disable-next-line no-restricted-syntax -- whole answer row is the label with correct/wrong states; Radio renders its own label
-                      type="radio"
-                      name={`q-${question.id}`}
-                      value={opt.id}
-                      checked={selected}
-                      disabled={locked}
-                      onChange={() => onChange(opt.id)}
-                      className="peer sr-only"
-                    />
-                    <span
-                      aria-hidden
-                      className="absolute inset-0 rounded-full border border-os-container-hi transition-colors peer-checked:border-os-accent peer-focus-visible:ring-2 peer-focus-visible:ring-os-accent/40"
-                    />
-                    <span
-                      aria-hidden
-                      className="pointer-events-none absolute inset-0 m-auto h-2 w-2 rounded-full bg-os-accent opacity-0 transition-opacity peer-checked:opacity-100"
-                    />
-                  </span>
                   <span className="flex-1">{opt.text}</span>
                   {showCorrect && <Check className="h-4 w-4 shrink-0 text-os-green" aria-label="Correct answer" />}
                   {showWrong && <X className="h-4 w-4 shrink-0 text-destructive" aria-label="Your answer, incorrect" />}
-                </label>
+                </Radio>
               );
             })}
           </div>
