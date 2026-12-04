@@ -97,4 +97,42 @@ describe("CommandPalette search cache", () => {
     await advance(300);
     expect(fetchMock).not.toHaveBeenCalled();
   });
+
+  it("keeps the highlighted row when an identical refresh lands, and resets it when results change", async () => {
+    const two = [hit("Ada one"), hit("Ada two"), hit("Ada three")];
+    fetchMock.mockImplementation(async () => ({ ok: true, json: async () => ({ results: two }) }));
+    mount(true);
+    await type("ada");
+    await advance(200);
+    await type("");
+    await type("adx");
+    await advance(200);
+
+    let release: (v: unknown) => void = () => {};
+    fetchMock.mockImplementation(() => new Promise((r) => (release = r)));
+    await type("ada");
+    await advance(200);
+    const active = () =>
+      document.body.querySelector('[data-idx][class~="bg-os-accent/15"]')?.getAttribute("data-idx");
+    const input = document.body.querySelector<HTMLInputElement>("input")!;
+    await act(async () => {
+      input.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    });
+    expect(active()).toBe("1");
+
+    await act(async () => release({ ok: true, json: async () => ({ results: two.map((r) => ({ ...r })) }) }));
+    await advance(10);
+    expect(active()).toBe("1");
+
+    await type("");
+    await type("adx");
+    await advance(200);
+    fetchMock.mockImplementation(async () => ({ ok: true, json: async () => ({ results: [hit("Brand new")] }) }));
+    await type("ada");
+    await act(async () => {
+      input.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    });
+    await advance(200);
+    expect(active()).toBe("0");
+  });
 });

@@ -16,11 +16,12 @@ import { runListEpics, LIST_EPICS_TOOL } from "~/mcp/tools/list-epics";
 import {
   runCreateEpic,
   CreateEpicError,
+  CREATE_EPIC_PROPERTIES,
 } from "~/mcp/tools/create-epic";
-import { runUpdateEpic } from "~/mcp/tools/update-epic";
+import { runUpdateEpic, UPDATE_EPIC_PROPERTIES } from "~/mcp/tools/update-epic";
 import { runDeleteEpic } from "~/mcp/tools/delete-epic";
-import { runCreateStory } from "~/mcp/tools/create-story";
-import { runUpdateStory } from "~/mcp/tools/update-story";
+import { runCreateStory, CREATE_STORY_PROPERTIES } from "~/mcp/tools/create-story";
+import { runUpdateStory, UPDATE_STORY_PROPERTIES } from "~/mcp/tools/update-story";
 import { runDeleteStory } from "~/mcp/tools/delete-story";
 import { MANAGE_EPIC_TOOL } from "~/mcp/tools/faceted/manage-epic";
 
@@ -130,9 +131,17 @@ describe("epic + story tools", () => {
     expect(out).toEqual({ id: "e-new" });
     expect(mockPrisma.epic.create).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.objectContaining({ position: 3, status: "Open", description: null }),
+        data: expect.objectContaining({ position: 3, description: null }),
       }),
     );
+    expect(mockPrisma.epic.create.mock.calls[0]![0].data).not.toHaveProperty("status");
+  });
+
+  it("no longer takes a legacy status input on epics or stories", () => {
+    for (const props of [CREATE_EPIC_PROPERTIES, UPDATE_EPIC_PROPERTIES, CREATE_STORY_PROPERTIES, UPDATE_STORY_PROPERTIES]) {
+      expect(props).not.toHaveProperty("status");
+      expect(props).toHaveProperty("statusOverride");
+    }
   });
 
   it("update_epic clears description with empty string", async () => {
@@ -212,9 +221,10 @@ describe("epic + story tools", () => {
     expect(out).toEqual({ id: "us1" });
     expect(mockPrisma.userStory.create).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.objectContaining({ position: 0, status: "Todo", notes: null }),
+        data: expect.objectContaining({ position: 0, notes: null }),
       }),
     );
+    expect(mockPrisma.userStory.create.mock.calls[0]![0].data).not.toHaveProperty("status");
   });
 
   it("update_story rejects empty title", async () => {

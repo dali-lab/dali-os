@@ -1,6 +1,5 @@
 import { redirect, useLoaderData } from "react-router";
 import type { Route } from "./+types/core.hub";
-import { useFeatureFlag } from "~/components/FeatureFlags";
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { isCore } from "~/lib/roles";
@@ -10,7 +9,6 @@ import { isCoreCycleEligible } from "~/hiring/lib/core-hiring.server";
 import { loadCoreTaskboard } from "~/core/lib/taskboard.server";
 import { loadProgressBoardData } from "~/projects/lib/progress-board.server";
 import { ProgressTab } from "~/projects/progress/ProgressTab";
-import { CoreTaskBoard } from "~/core/components/taskboard/CoreTaskBoard";
 
 export async function loader({ request }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
@@ -59,12 +57,11 @@ export function shouldRevalidate({
 }
 
 export default function CoreTaskboardPage() {
-  const { projectId, tasks, options, progress, currentUserId, currentUserName } = useLoaderData<typeof loader>();
-  const productTracking = useFeatureFlag("product-tracking");
+  const { tasks, options, progress, currentUserId, currentUserName } = useLoaderData<typeof loader>();
   return (
     <div className="flex flex-col gap-6">
       <OsPageHeader title="Taskboard" />
-      {productTracking && progress ? (
+      {progress ? (
         <ProgressTab
           data={progress}
           tasks={tasks}
@@ -74,15 +71,7 @@ export default function CoreTaskboardPage() {
           currentUserName={currentUserName}
           timeline={null}
         />
-      ) : (
-      <CoreTaskBoard
-        projectId={projectId}
-        initialTasks={tasks}
-        options={options}
-        currentUserId={currentUserId}
-        currentUserName={currentUserName}
-      />
-      )}
+      ) : null}
     </div>
   );
 }

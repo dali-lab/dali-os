@@ -267,19 +267,15 @@ test.describe('partner portal', () => {
     await expect(
       page.getByRole('heading', { name: 'Tuck Alumni Connect' }),
     ).toBeVisible();
-    // The roadmap is the project hub's own timeline with the task level
-    // hidden, so the legend offers epics and stories and nothing finer.
     const roadmap = page.locator('#roadmap');
-    await expect(roadmap.getByRole('button', { name: 'Epics' })).toBeVisible();
     await expect(
-      roadmap.getByRole('button', { name: 'User stories' }),
+      roadmap.getByRole('button', { name: 'Expand Mentor matching' }),
     ).toBeVisible();
-    await expect(roadmap.getByRole('button', { name: 'Tasks' })).toHaveCount(0);
     // A bar names its epic — the roadmap is drawn from the project's real
     // planning data, not an empty grid. (The sprint hero is gone; the timeline
     // is the one surface now.)
     await expect(
-      roadmap.getByText('Mentor matching', { exact: true }),
+      roadmap.getByText('Mentor matching', { exact: true }).first(),
     ).toBeVisible();
     // Documents and files share one Drive shelf now.
     await expect(

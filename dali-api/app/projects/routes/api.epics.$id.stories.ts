@@ -5,18 +5,12 @@ import { withCors, handlePreflight } from "~/lib/cors";
 
 // POST /api/epics/:id/stories
 //
-// Create a user story under an epic. Body: { title, notes?, status?, startsAt?,
+// Create a user story under an epic. Body: { title, notes?, startsAt?,
 // endsAt?, successMetric?, acceptanceCriteria?, category?, priority? }.
-// status defaults to "Todo"; position is appended after the current max.
+// position is appended after the current max.
 // Dependencies aren't set here — a brand-new story has nothing to point at yet;
 // they're added via POST /api/stories/:id.
 // Same permission model as epic edit (isCore === Admin || Core).
-
-const STORY_STATUSES = ["Todo", "InProgress", "Done"] as const;
-type StoryStatus = (typeof STORY_STATUSES)[number];
-function isStoryStatus(x: unknown): x is StoryStatus {
-  return typeof x === "string" && (STORY_STATUSES as readonly string[]).includes(x);
-}
 
 const STORY_PRIORITIES = ["Must", "Should", "Could", "Wont"] as const;
 type StoryPriority = (typeof STORY_PRIORITIES)[number];
@@ -27,7 +21,6 @@ function isStoryPriority(x: unknown): x is StoryPriority {
 type Body = {
   title: string;
   notes?: string | null;
-  status?: string;
   // Date-only strings (YYYY-MM-DD) or null. Stored as UTC midnight so the
   // timeline's UTC day math lands on the column the user picked.
   startsAt?: string | null;
@@ -47,7 +40,6 @@ function isBody(x: unknown): x is Body {
   const o = x as Record<string, unknown>;
   if (typeof o.title !== "string") return false;
   if (o.notes != null && typeof o.notes !== "string") return false;
-  if (o.status !== undefined && typeof o.status !== "string") return false;
   if (!isNullableString(o.startsAt)) return false;
   if (!isNullableString(o.endsAt)) return false;
   if (!isNullableString(o.successMetric)) return false;
@@ -103,11 +95,6 @@ export async function action({ request, params }: Route.ActionArgs) {
     return withCors(request, Response.json({ error: "Title is required" }, { status: 400 }));
   }
 
-  const status = body.status ?? "Todo";
-  if (!isStoryStatus(status)) {
-    return withCors(request, Response.json({ error: "Invalid status" }, { status: 400 }));
-  }
-
   const last = await prisma.userStory.findFirst({
     where: { epicId },
     orderBy: { position: "desc" },
@@ -129,7 +116,6 @@ export async function action({ request, params }: Route.ActionArgs) {
       epicId,
       title,
       notes: normText(body.notes),
-      status,
       position,
       startsAt: parseDay(body.startsAt),
       endsAt: parseDay(body.endsAt),

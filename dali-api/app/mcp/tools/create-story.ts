@@ -4,19 +4,10 @@ import { prisma } from "~/lib/db.server";
 import { canEditProject } from "./access";
 import { STATUS_OVERRIDE_PROPERTY, parseStatusOverride } from "./_status-override";
 
-const STORY_STATUSES = ["Todo", "InProgress", "Done"] as const;
-type StoryStatus = (typeof STORY_STATUSES)[number];
-
 export const CREATE_STORY_PROPERTIES = {
   epicId: { type: "string", minLength: 1 },
   title: { type: "string", minLength: 1, maxLength: 500 },
   notes: { type: "string", maxLength: 5000 },
-  status: {
-    type: "string",
-    enum: STORY_STATUSES as unknown as string[],
-    description:
-      "Legacy status column, kept for the old board. The displayed status is computed from the story's tasks; use statusOverride to pin it. Defaults to 'Todo'.",
-  },
   statusOverride: STATUS_OVERRIDE_PROPERTY,
 };
 
@@ -26,7 +17,6 @@ type Input = {
   epicId: string;
   title: string;
   notes?: string;
-  status?: StoryStatus;
   statusOverride?: string | null;
 };
 
@@ -65,7 +55,6 @@ export async function runCreateStory(callerId: string, input: Input) {
       epicId: input.epicId,
       title,
       notes: notes === "" ? null : notes,
-      status: input.status ?? "Todo",
       ...(statusOverride ? { statusOverride } : {}),
       position,
     },

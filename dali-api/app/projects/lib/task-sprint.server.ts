@@ -1,6 +1,4 @@
 import { prisma } from "~/lib/db.server";
-import { getUserRoles } from "~/lib/roles";
-import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { DAY_MS, easternToday, utcDayMs } from "~/lib/lab-weeks.shared";
 import {
   boardSprints,
@@ -20,11 +18,6 @@ export type BoardSprintContext = {
   terms: (TermSprints & { code: string })[];
   todayMs: number;
 };
-
-export async function isProductTrackingOn(userId: string, request?: Request): Promise<boolean> {
-  const roles = await getUserRoles(userId, request);
-  return isFeatureEnabled("product-tracking", userId, roles, request);
-}
 
 export async function loadBoardSprintContext(
   projectId: string,

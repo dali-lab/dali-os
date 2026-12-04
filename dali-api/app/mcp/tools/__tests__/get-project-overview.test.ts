@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/projects/lib/rollup-status.server", () => ({ loadProjectRollups: vi.fn() }));
 vi.mock("~/lib/roles", async (orig) => {
   const real = await orig<typeof import("~/lib/roles")>();
   return { ...real, currentTerm: vi.fn() };
@@ -8,6 +9,7 @@ vi.mock("~/lib/roles", async (orig) => {
 
 import { prisma } from "~/lib/db.server";
 import { currentTerm } from "~/lib/roles";
+import { loadProjectRollups } from "~/projects/lib/rollup-status.server";
 import {
   runGetProjectOverview,
   ProjectNotFoundError,
@@ -17,7 +19,7 @@ const mockPrisma = prisma as unknown as {
   project: { findUnique: ReturnType<typeof vi.fn> };
   projectAssignment: { findMany: ReturnType<typeof vi.fn> };
   term: { findMany: ReturnType<typeof vi.fn> };
-  epic: { findFirst: ReturnType<typeof vi.fn> };
+  epic: { findMany: ReturnType<typeof vi.fn> };
   task: { groupBy: ReturnType<typeof vi.fn> };
 };
 
@@ -61,11 +63,16 @@ describe("project overview", () => {
         domain: { id: "d1", displayName: "Dev" },
       },
     ]);
-    mockPrisma.epic.findFirst.mockResolvedValue({
-      id: "e1",
-      title: "Onboarding",
-      description: null,
-      status: "InProgress",
+    mockPrisma.epic.findMany.mockResolvedValue([
+      { id: "e0", title: "Shipped", description: null },
+      { id: "e1", title: "Onboarding", description: null },
+    ]);
+    vi.mocked(loadProjectRollups).mockResolvedValue({
+      epics: new Map([
+        ["e0", { computed: "Done", override: null, effective: "Done" }],
+        ["e1", { computed: "InProgress", override: null, effective: "InProgress" }],
+      ]),
+      stories: new Map(),
     });
     mockPrisma.task.groupBy.mockResolvedValue([
       { status: "Todo", _count: { _all: 3 } },
@@ -110,7 +117,7 @@ describe("project overview", () => {
     beforeEach(() => {
       vi.mocked(currentTerm).mockResolvedValue({ id: "t-now", code: "27W" } as never);
       mockPrisma.project.findUnique.mockResolvedValue(bare);
-      mockPrisma.epic.findFirst.mockResolvedValue(null);
+      mockPrisma.epic.findMany.mockResolvedValue([]);
       mockPrisma.task.groupBy.mockResolvedValue([]);
       mockPrisma.term.findMany.mockImplementation(({ where }: { where: { code: { in: string[] } } }) =>
         Promise.resolve(where.code.in.flatMap((c) => (TERMS[c] ? [TERMS[c]] : []))),
@@ -209,7 +216,7 @@ describe("project overview", () => {
       repoUrls: [], overviewPageId: null, prdPageId: null, projectTerms: [], partners: [],
     });
     mockPrisma.projectAssignment.findMany.mockResolvedValue([]);
-    mockPrisma.epic.findFirst.mockResolvedValue(null);
+    mockPrisma.epic.findMany.mockResolvedValue([]);
     mockPrisma.task.groupBy.mockResolvedValue([]);
     const out = await runGetProjectOverview({ projectId: "p1" });
     expect(out.imageUrl).toBe(expected);

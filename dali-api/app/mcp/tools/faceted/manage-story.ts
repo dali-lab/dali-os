@@ -13,7 +13,7 @@ const MANAGE_STORY_DEF = {
   name: "manage_story",
   description: `Manage user stories under epics. Pass \`action\` to select the operation:
 - \`create\`: create a user story. Requires: epicId, title. Optional statusOverride.
-- \`update\`: edit a story's title, notes, dates, priority, PRD fields, dependencies or statusOverride. Requires: storyId. A story's status is computed from its tasks (returned as status, with computedStatus and statusOverride); set statusOverride to pin it, null to follow the tasks again. The legacy status field no longer changes what is shown.
+- \`update\`: edit a story's title, notes, dates, priority, PRD fields, dependencies or statusOverride. Requires: storyId. A story's status is computed from its tasks (returned as status, with computedStatus and statusOverride); set statusOverride to pin it, null to follow the tasks again.
 - \`set_checklist\`: replace the story's checklist. Requires: storyId, items (empty array clears).
 - \`comment\`: add a comment to the story. Requires: storyId, body. Read comments with list_comments (targetType story).
 - \`delete\`: delete a user story; its tasks stay and lose the story link. Requires: storyId.`,
