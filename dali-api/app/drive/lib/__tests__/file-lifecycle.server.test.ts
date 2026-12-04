@@ -1,16 +1,20 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("~/lib/events/emit.server", async (orig) => ({
   ...(await orig<typeof import("~/lib/events/emit.server")>()),
   emit: vi.fn().mockResolvedValue(undefined),
 }));
 
 import { prisma } from "~/lib/db.server";
+import { logAuditEvent } from "~/lib/audit";
 import { emit } from "~/lib/events/emit.server";
 import {
   addFileVersion,
   createFileWithVersion,
+  moveFile,
+  updateFile,
   purgeFile,
   restoreFile,
   trashFile,
@@ -28,6 +32,7 @@ beforeEach(() => {
   db.projectFileVersion.create.mockResolvedValue({ id: "v1" });
   db.projectFile.findUnique.mockResolvedValue(PLACE);
   db.projectFile.updateMany.mockResolvedValue({ count: 1 });
+  db.projectFile.update.mockResolvedValue({});
 });
 
 describe("createFileWithVersion", () => {
@@ -213,5 +218,77 @@ describe("purgeFile", () => {
     db.projectFile.delete.mockRejectedValueOnce(new Error("boom"));
     await expect(purgeFile({ fileId: "f1", actorId: "u1" })).rejects.toThrow("boom");
     expect(emit).not.toHaveBeenCalled();
+  });
+});
+
+describe("moveFile", () => {
+  it("sets the folder and emits file.moved with the folder it left", async () => {
+    db.projectFile.findUnique.mockResolvedValue({ folderPageId: "old" });
+    await moveFile({ fileId: "f1", folderPageId: "new", actorId: "u1", request });
+    expect(db.projectFile.update).toHaveBeenCalledWith({ where: { id: "f1" }, data: { folderPageId: "new" } });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "file.moved",
+      entityId: "f1",
+      actor: { kind: "member", userId: "u1" },
+      data: { fromFolderPageId: "old", toFolderPageId: "new" },
+      request,
+    });
+  });
+
+  it("emits nothing when the write throws", async () => {
+    db.projectFile.findUnique.mockResolvedValue({ folderPageId: null });
+    db.projectFile.update.mockRejectedValue(new Error("boom"));
+    await expect(moveFile({ fileId: "f1", folderPageId: "new", actorId: "u1" })).rejects.toThrow("boom");
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("uses a passed transaction instead of opening one", async () => {
+    db.projectFile.findUnique.mockResolvedValue({ folderPageId: null });
+    const tx = { projectFile: { update: vi.fn() } } as any;
+    await moveFile({ fileId: "f1", folderPageId: null, actorId: "u1" }, tx);
+    expect(db.$transaction).not.toHaveBeenCalled();
+    expect(tx.projectFile.update).toHaveBeenCalled();
+    expect(emit).toHaveBeenCalledWith(tx, expect.objectContaining({ type: "file.moved" }));
+  });
+});
+
+describe("updateFile", () => {
+  it("emits file.updated naming only the tracked fields written", async () => {
+    await updateFile({ fileId: "f1", actorId: "u1", request, data: { title: "New", sessionId: null } });
+    expect(db.projectFile.update).toHaveBeenCalledWith({ where: { id: "f1" }, data: { title: "New", sessionId: null } });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "file.updated",
+      entityId: "f1",
+      actor: { kind: "member", userId: "u1" },
+      data: { fields: ["title", "sessionId"] },
+      request,
+    });
+    expect(logAuditEvent).not.toHaveBeenCalled();
+  });
+
+  it("emits nothing when no tracked field changes", async () => {
+    await updateFile({ fileId: "f1", actorId: "u1", data: { currentVersionId: "v2" } });
+    expect(db.projectFile.update).toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("audits a partner visibility change after the transaction, with the extra metadata", async () => {
+    await updateFile({ fileId: "f1", actorId: "u1", request, via: "mcp", data: { partnerVisible: true }, auditMetadata: { projectId: "p1" } });
+    expect(emit).toHaveBeenCalledWith(db, expect.objectContaining({ data: { fields: ["partnerVisible"] } }));
+    expect(logAuditEvent).toHaveBeenCalledExactlyOnceWith({
+      action: "projectFile.partner-visibility",
+      userId: "u1",
+      targetId: "f1",
+      metadata: { partnerVisible: true, via: "mcp", projectId: "p1" },
+      request,
+    });
+    expect(vi.mocked(logAuditEvent).mock.invocationCallOrder[0]).toBeGreaterThan(db.$transaction.mock.invocationCallOrder[0]);
+  });
+
+  it("neither emits nor audits when the write throws", async () => {
+    db.projectFile.update.mockRejectedValue(new Error("boom"));
+    await expect(updateFile({ fileId: "f1", actorId: "u1", data: { partnerVisible: true } })).rejects.toThrow("boom");
+    expect(emit).not.toHaveBeenCalled();
+    expect(logAuditEvent).not.toHaveBeenCalled();
   });
 });

@@ -1,5 +1,6 @@
 import type { Prisma } from "~/generated/prisma/client";
 import { prisma } from "~/lib/db.server";
+import { logAuditEvent } from "~/lib/audit";
 import { emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 
 type Via = "mcp";
@@ -144,4 +145,50 @@ export async function purgeFile(args: Common & { fileId: string }, tx?: EventTx)
       auditMetadata: { type: "file", ...(file ? { title: file.title } : {}), ...viaMeta(args.via), ...args.auditMetadata },
     });
   });
+}
+
+export async function moveFile(
+  args: Common & { fileId: string; folderPageId: string | null },
+  tx?: EventTx,
+): Promise<void> {
+  const file = await prisma.projectFile.findUnique({ where: { id: args.fileId }, select: { folderPageId: true } });
+  await withEventsTx(tx, async (db) => {
+    await db.projectFile.update({ where: { id: args.fileId }, data: { folderPageId: args.folderPageId } });
+    await emit(db, {
+      type: "file.moved",
+      entityId: args.fileId,
+      actor: memberActor(args.actorId),
+      data: { fromFolderPageId: file?.folderPageId ?? null, toFolderPageId: args.folderPageId },
+      request: args.request,
+    });
+  });
+}
+
+const FILE_FIELDS = ["title", "partnerVisible", "sessionId"] as const;
+
+export async function updateFile(
+  args: Common & { fileId: string; data: Prisma.ProjectFileUncheckedUpdateInput },
+  tx?: EventTx,
+): Promise<void> {
+  const fields = FILE_FIELDS.filter((f) => f in args.data);
+  await withEventsTx(tx, async (db) => {
+    await db.projectFile.update({ where: { id: args.fileId }, data: args.data });
+    if (fields.length === 0) return;
+    await emit(db, {
+      type: "file.updated",
+      entityId: args.fileId,
+      actor: memberActor(args.actorId),
+      data: { fields },
+      request: args.request,
+    });
+  });
+  if (fields.includes("partnerVisible")) {
+    await logAuditEvent({
+      action: "projectFile.partner-visibility",
+      userId: args.actorId,
+      targetId: args.fileId,
+      metadata: { partnerVisible: args.data.partnerVisible as boolean, ...viaMeta(args.via), ...args.auditMetadata },
+      request: args.request,
+    });
+  }
 }

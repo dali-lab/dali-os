@@ -1,4 +1,6 @@
 import { prisma } from "~/lib/db.server";
+import { emitPageMoved } from "~/drive/lib/page-moved.server";
+import { withEvents } from "~/lib/events/emit.server";
 import { formatDateShort } from "~/lib/display";
 import {
   createProjectPage,
@@ -832,21 +834,31 @@ async function refileMeetingArtifactToProject(input: {
     await moveIntoNotebook(input.pageId, notebook.id, title);
     return notebook.id;
   }
-  await prisma.page.update({
+  const before = await prisma.page.findUniqueOrThrow({
     where: { id: input.pageId },
-    data: {
-      workspaceType: "Project",
-      workspaceId: input.projectId,
-      parentPageId,
-      title,
-      // A pin means "top of THIS view", and partner/public sharing is a
-      // project's own concern — reset on the way in, like the move route.
-      pinnedAt: null,
-      partnerVisible: false,
-      publicVisible: false,
-      linkAccess: "Restricted",
-      linkPermission: "View",
-    },
+    select: { workspaceType: true, workspaceId: true, parentPageId: true },
+  });
+  await withEvents(async (db) => {
+    await db.page.update({
+      where: { id: input.pageId },
+      data: {
+        workspaceType: "Project",
+        workspaceId: input.projectId,
+        parentPageId,
+        title,
+        pinnedAt: null,
+        partnerVisible: false,
+        publicVisible: false,
+        linkAccess: "Restricted",
+        linkPermission: "View",
+      },
+    });
+    await emitPageMoved(db, {
+      pageId: input.pageId,
+      actorId: input.authorId,
+      from: before,
+      to: { workspaceType: "Project", workspaceId: input.projectId, parentPageId },
+    });
   });
   return null;
 }

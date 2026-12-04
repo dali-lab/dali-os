@@ -105,13 +105,13 @@ describe("POST /api/notebooks/:id", () => {
     vi.mocked(lib.mergeNotebooks).mockResolvedValue({ moved: 3 });
     const res = await post({ intent: "merge-into", targetId: "nb2" });
     expect(await res.json()).toEqual({ ok: true, moved: 3 });
-    expect(lib.mergeNotebooks).toHaveBeenCalledWith("nb1", "nb2", "u1");
+    expect(lib.mergeNotebooks).toHaveBeenCalledWith("nb1", "nb2", "u1", expect.any(Request));
   });
 
   it("dissolve", async () => {
     vi.mocked(lib.dissolveNotebook).mockResolvedValue({ moved: 2 });
     expect(await (await post({ intent: "dissolve" })).json()).toEqual({ ok: true, moved: 2 });
-    expect(lib.dissolveNotebook).toHaveBeenCalledWith("nb1", "u1");
+    expect(lib.dissolveNotebook).toHaveBeenCalledWith("nb1", "u1", expect.any(Request));
   });
 
   it("trash", async () => {
@@ -144,16 +144,13 @@ describe("POST /api/notebooks/:id", () => {
     expect(lib.trashNote).not.toHaveBeenCalled();
   });
 
-  it("logs merge and dissolve against the notebook being changed, and leaves trash to the owner", async () => {
+  it("leaves the merge and dissolve audit rows to the owners", async () => {
     vi.mocked(lib.mergeNotebooks).mockResolvedValue({ moved: 3 });
     vi.mocked(lib.dissolveNotebook).mockResolvedValue({ moved: 2 });
     await post({ intent: "merge-into", targetId: "nb2" });
     await post({ intent: "dissolve" });
     await post({ intent: "trash" });
-    expect(vi.mocked(logAuditEvent).mock.calls.map(([e]) => [e.action, e.userId, e.targetId, e.metadata])).toEqual([
-      ["notebook.merge", "u1", "nb1", { intoNotebookId: "nb2", moved: 3 }],
-      ["notebook.dissolve", "u1", "nb1", { moved: 2 }],
-    ]);
+    expect(logAuditEvent).not.toHaveBeenCalled();
   });
 
   it("logs nothing when the notebook change fails or is not an audited intent", async () => {

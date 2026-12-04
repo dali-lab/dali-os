@@ -88,7 +88,7 @@ describe("/api/slide-templates/:id", () => {
   it("deletes with DELETE only and passes on a refusal", async () => {
     vi.mocked(deleteSlideTemplate).mockResolvedValue({ ok: true });
     expect(((await itemAction({ request: req("/api/slide-templates/t1", { method: "DELETE" }), params: { id: "t1" } } as never)) as Response).status).toBe(200);
-    expect(deleteSlideTemplate).toHaveBeenCalledWith("u1", "t1");
+    expect(deleteSlideTemplate).toHaveBeenCalledWith("u1", "t1", expect.any(Request));
     expect(((await itemAction({ request: req("/api/slide-templates/t1", { method: "POST" }), params: { id: "t1" } } as never)) as Response).status).toBe(405);
     vi.mocked(deleteSlideTemplate).mockResolvedValue({ ok: false, status: 403, error: "no" });
     expect(((await itemAction({ request: req("/api/slide-templates/t1", { method: "DELETE" }), params: { id: "t1" } } as never)) as Response).status).toBe(403);
