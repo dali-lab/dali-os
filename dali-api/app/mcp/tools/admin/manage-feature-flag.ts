@@ -3,7 +3,6 @@
 // Requires the `mcp:admin` scope; caller must be isCore.
 
 import { isCore } from "~/lib/roles";
-import { logAuditEvent } from "~/lib/audit";
 import {
   ROLE_TARGETS,
   isFeatureFlagKey,
@@ -139,21 +138,7 @@ export async function runManageFeatureFlag(ctx: McpCtx, args: Args) {
         .join(", ")}`,
     );
   }
-  await updateFlag(key, patch);
-
-  await logAuditEvent({
-    action: "feature-flags.update",
-    userId: ctx.user.id,
-    targetId: key,
-    metadata: {
-      enabled: patch.enabled,
-      everyone: patch.everyone,
-      roles: patch.roles,
-      userCount: patch.userIds.length,
-      variant: patch.variant,
-    },
-    request: ctx.request,
-  });
+  await updateFlag(key, patch, { userId: ctx.user.id, request: ctx.request });
 
   return { ok: true };
 }

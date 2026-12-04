@@ -51,6 +51,7 @@ export async function importPayrollCsvs(input: {
   timesheet: PayrollCsv;
   notes?: PayrollCsv | null;
   uploadedById: string;
+  request?: Request;
 }): Promise<PayrollUploadResult> {
   // Timesheet first: a missing header is a whole-file failure with a clear
   // message, and nothing is ingested.
@@ -65,6 +66,7 @@ export async function importPayrollCsvs(input: {
   const timesheetResult = await ingestTimesheet(timesheetParse.rows, {
     fileName: input.timesheet.fileName,
     uploadedById: input.uploadedById,
+    request: input.request,
   });
 
   let notesResult: PayrollUploadResult["notes"] = null;
@@ -79,6 +81,7 @@ export async function importPayrollCsvs(input: {
     const ingested = await ingestNotes(notesParse.rows, {
       fileName: input.notes.fileName,
       uploadedById: input.uploadedById,
+      request: input.request,
     });
     notesResult = {
       periodsUpdated: ingested.periods.length,
