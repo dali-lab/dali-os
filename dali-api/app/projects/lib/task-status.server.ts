@@ -1,4 +1,5 @@
 import { prisma } from "~/lib/db.server";
+import { afterCommit, emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 import type { TaskStatus } from "./task-board";
 import { closeIssueForTask, syncIssueForTask } from "./github-task-sync";
 import { boardPolicy, rejectedStatusMessage } from "./board-policy";
@@ -9,6 +10,8 @@ import {
   resolveTaskDeadline,
   resolveSprintStart,
 } from "./task-sprint.server";
+
+type PlanData = { sprintStartsOn?: Date | null; dueAt?: Date | null; dueAtDefault?: boolean };
 
 const PLANNED_STATUSES: TaskStatus[] = ["Todo", "InProgress", "InReview"];
 
@@ -40,7 +43,7 @@ export type MoveTaskResult = {
   autoAssignedUserId: string | null;
 };
 
-export async function moveTask(args: MoveTaskArgs): Promise<MoveTaskResult> {
+export async function moveTask(args: MoveTaskArgs, tx?: EventTx): Promise<MoveTaskResult> {
   const { taskId, actorId, status, orderedIds } = args;
   const task = await prisma.task.findUnique({
     where: { id: taskId },
@@ -62,7 +65,6 @@ export async function moveTask(args: MoveTaskArgs): Promise<MoveTaskResult> {
   if (rejected) throw new TaskMoveError(rejected, 400);
   const changed = status !== task.status;
 
-  let position: number;
   if (orderedIds !== undefined) {
     if (!orderedIds.includes(taskId)) {
       throw new TaskMoveError("orderedIds must include the moved task", 400);
@@ -74,52 +76,71 @@ export async function moveTask(args: MoveTaskArgs): Promise<MoveTaskResult> {
     if (listed.length !== orderedIds.length || listed.some((t) => t.projectId !== task.projectId)) {
       throw new TaskMoveError("orderedIds must be tasks of this project", 400);
     }
-    const draggedData = changed ? { status, activityAt: new Date() } : {};
-    await prisma.$transaction(
-      orderedIds.map((id, index) =>
-        prisma.task.update({
+  }
+  const position =
+    orderedIds !== undefined
+      ? orderedIds.indexOf(taskId)
+      : (args.position ?? (await nextColumnPosition(task.projectId, status)));
+  const planned = changed ? await planPlanningSideEffects(task, task.project.kind, status) : null;
+
+  await withEventsTx(tx, async (db) => {
+    if (orderedIds !== undefined) {
+      const draggedData = changed ? { status, activityAt: new Date() } : {};
+      for (const [index, id] of orderedIds.entries()) {
+        await db.task.update({
           where: { id },
           data: id === taskId ? { ...draggedData, position: index } : { position: index },
-        }),
-      ),
-    );
-    position = orderedIds.indexOf(taskId);
-  } else {
-    position = args.position ?? (await nextColumnPosition(task.projectId, status));
-    await prisma.task.update({
-      where: { id: taskId },
-      data: { status, position, ...(changed ? { activityAt: new Date() } : {}) },
-    });
-  }
-
-  let autoAssignedUserId: string | null = null;
-  if (changed) {
-    autoAssignedUserId = await applyPlanningSideEffects(task, task.project.kind, status, actorId);
-    void notifyTaskStatusChanged(taskId, actorId, status).catch((err) =>
-      console.error(`task ${taskId}: status notify failed`, err),
-    );
-  }
-
-  if (task.githubIssueNumber !== null) {
-    if (status === "Done") {
-      void closeIssueForTask(taskId, "completed").catch((err) =>
-        console.error(`task ${taskId}: github close failed`, err),
-      );
-    } else if (status === "Cancelled") {
-      void closeIssueForTask(taskId, "not_planned").catch((err) =>
-        console.error(`task ${taskId}: github close failed`, err),
-      );
+        });
+      }
     } else {
-      void syncIssueForTask(taskId).catch((err) =>
-        console.error(`task ${taskId}: github sync failed`, err),
+      await db.task.update({
+        where: { id: taskId },
+        data: { status, position, ...(changed ? { activityAt: new Date() } : {}) },
+      });
+    }
+    if (!planned) return;
+    if (Object.keys(planned.data).length > 0) await db.task.update({ where: { id: taskId }, data: planned.data });
+    if (planned.assignActor) {
+      await db.taskAssignee.createMany({ data: [{ taskId, userId: actorId }], skipDuplicates: true });
+    }
+    await emit(db, {
+      type: "task.status.changed",
+      entityId: taskId,
+      actor: memberActor(actorId),
+      data: { from: task.status, to: status, projectId: task.projectId },
+      request: args.request,
+    });
+  });
+
+  afterCommit(() => {
+    if (changed) {
+      void notifyTaskStatusChanged(taskId, actorId, status).catch((err) =>
+        console.error(`task ${taskId}: status notify failed`, err),
       );
     }
-  }
+    syncLinkedIssue(taskId, task.githubIssueNumber, status);
+  });
 
-  return { taskId, projectId: task.projectId, previousStatus: task.status as TaskStatus, newStatus: status, position, autoAssignedUserId };
+  return {
+    taskId,
+    projectId: task.projectId,
+    previousStatus: task.status as TaskStatus,
+    newStatus: status,
+    position,
+    autoAssignedUserId: planned?.assignActor ? actorId : null,
+  };
 }
 
-async function applyPlanningSideEffects(
+function syncLinkedIssue(taskId: string, issueNumber: number | null, status: TaskStatus): void {
+  if (issueNumber === null) return;
+  const closing = status === "Done" || status === "Cancelled";
+  const work = closing
+    ? closeIssueForTask(taskId, status === "Done" ? "completed" : "not_planned")
+    : syncIssueForTask(taskId);
+  void work.catch((err) => console.error(`task ${taskId}: github ${closing ? "close" : "sync"} failed`, err));
+}
+
+async function planPlanningSideEffects(
   task: {
     id: string;
     projectId: string;
@@ -132,10 +153,9 @@ async function applyPlanningSideEffects(
   },
   boardKind: string,
   status: TaskStatus,
-  actorId: string,
-): Promise<string | null> {
+): Promise<{ data: PlanData; assignActor: boolean }> {
   const policy = boardPolicy(boardKind);
-  const data: { sprintStartsOn?: Date | null; dueAt?: Date | null; dueAtDefault?: boolean } = {};
+  const data: PlanData = {};
 
   if (status === "Backlog") {
     if (task.sprintStartsOn) data.sprintStartsOn = null;
@@ -164,14 +184,5 @@ async function applyPlanningSideEffects(
       }
     }
   }
-  if (Object.keys(data).length > 0) await prisma.task.update({ where: { id: task.id }, data });
-
-  if (status === "InProgress" && task.assignees.length === 0) {
-    await prisma.taskAssignee.createMany({
-      data: [{ taskId: task.id, userId: actorId }],
-      skipDuplicates: true,
-    });
-    return actorId;
-  }
-  return null;
+  return { data, assignActor: status === "InProgress" && task.assignees.length === 0 };
 }
