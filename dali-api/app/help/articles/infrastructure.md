@@ -26,7 +26,9 @@ If Fly stops accepting a project's org token, an amber banner says when Fly was 
 
 ## What the rows show
 
-Apps and databases are grouped as **Production**, **Staging** and **Dev and previews**, from their names. Previews collapse into one row, and so do idle database branches. A Fly app shows how many of its machines are running and a one-line summary of its traffic. A database shows each branch by name with its state and size. Click a row to open it in Fly or Neon.
+**Apps on Fly** lists the project's apps, with anything that needs a look first, then running apps by traffic, then the rest. Apps asleep for 30 days or more fold into one row. Each app shows how many of its machines are running and a one-line summary of its traffic.
+
+**Databases on Neon** shows each database on its own, with its region and cost this month. Its branches appear as a tree, the way Neon shows them, with the default branch marked **Default**, and each branch says whether it's running and when it was last active. When a project has more than one database, one with nothing running folds into a single row. Click a row to open it in Fly or Neon.
 
 ## Usage and cost
 
