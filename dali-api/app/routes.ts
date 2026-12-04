@@ -583,10 +583,6 @@ export default [
   // No member session: a public_site service-account key authorizes it, called
   // server-to-server by the website, never from a browser. Each handler
   // serves a deliberately narrow projection; see app/public-api/lib.
-  route("docs", "routes/docs-proxy.ts", { id: "docs-proxy-root" }),
-  route("docs/*", "routes/docs-proxy.ts", { id: "docs-proxy-pages" }),
-  route("_mintlify/*", "routes/docs-proxy.ts", { id: "docs-proxy-mintlify" }),
-  route("mintlify-assets/*", "routes/docs-proxy.ts", { id: "docs-proxy-assets" }),
   route("api/v1/public/projects", "public-api/routes/api.v1.public.projects.ts"),
   route("api/v1/public/projects/:id", "public-api/routes/api.v1.public.projects.$id.ts"),
   route("api/v1/public/team", "public-api/routes/api.v1.public.team.ts"),

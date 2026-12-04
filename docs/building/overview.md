@@ -41,20 +41,10 @@ The answer is `{ "result": ... }`. The [tools reference](/reference/tools) lists
 
 ## What to read next
 
-<CardGroup cols={2}>
-  <Card title="API keys" icon="key" href="/building/api-keys">
-    Types, scopes, expiry and what keys cannot reach.
-  </Card>
-  <Card title="HTTP API" icon="globe" href="/building/http-api">
-    Routes, errors, status codes and rate limits.
-  </Card>
-  <Card title="Webhooks" icon="bell" href="/building/webhooks">
-    Payload, signatures, retries and test events.
-  </Card>
-  <Card title="Tools reference" icon="book" href="/reference/tools">
-    Every tool with its inputs, generated from code.
-  </Card>
-</CardGroup>
+- [API keys](/building/api-keys): Types, scopes, expiry and what keys cannot reach.
+- [HTTP API](/building/http-api): Routes, errors, status codes and rate limits.
+- [Webhooks](/building/webhooks): Payload, signatures, retries and test events.
+- [Tools reference](/reference/tools): Every tool with its inputs, generated from code.
 
 ## Stability
 

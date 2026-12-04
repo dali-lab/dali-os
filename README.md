@@ -161,7 +161,7 @@ Documents are CRDT-synced through the Hocuspocus server (`app/collab/server.ts`)
 
 - `CLAUDE.md`: conventions for Claude-driven PRs.
 - `CONTRIBUTING.md`: workflow for contributors.
-- `docs/`: the developer docs site (Mintlify): contributing guides, and building on DALI OS with API keys, the HTTP API and webhooks.
+- `docs/`: the developer docs, rendered in the app at `/docs`: contributing guides, and building on DALI OS with API keys, the HTTP API and webhooks.
 - `STYLE_GUIDE.md`: the dali.os design system as it lives in code.
 - `dali-api/README.md`: deploy detail and rate limits.
 - `dali-api/prisma/MIGRATIONS.md`: migration and Neon URL detail.

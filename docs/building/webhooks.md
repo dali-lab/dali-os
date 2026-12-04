@@ -49,9 +49,9 @@ Fields are explained in [Events](/building/events#shape-of-an-event), and every 
 3. Compute the HMAC and compare it with `v1` using a constant-time function.
 4. Reject the message if `t` is more than a few minutes from your clock.
 
-<CodeGroup>
+**Node**
 
-```js Node
+```js
 import crypto from "node:crypto";
 import express from "express";
 
@@ -81,7 +81,9 @@ app.post("/hooks/dali", express.raw({ type: "application/json" }), (req, res) =>
 app.listen(3000);
 ```
 
-```python Python
+**Python**
+
+```python
 import hashlib
 import hmac
 import os
@@ -117,8 +119,6 @@ def hook():
     print(event["type"], event["entity"]["id"])
     return "", 204
 ```
-
-</CodeGroup>
 
 ## Respond, retries and turning off
 

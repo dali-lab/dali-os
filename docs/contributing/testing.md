@@ -43,7 +43,7 @@ Playwright against a seeded Postgres and a production build. CI pins the product
 
 ## Docs reference check
 
-`integration/docs-reference.integration.test.ts` regenerates `docs/reference/tools.mdx` and `docs/reference/events.mdx` in memory and fails if the committed files differ. When it fails, run:
+`integration/docs-reference.integration.test.ts` regenerates `docs/reference/tools.md` and `docs/reference/events.md` in memory and fails if the committed files differ. When it fails, run:
 
 ```bash
 npm run docs:reference

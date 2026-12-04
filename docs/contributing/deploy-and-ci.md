@@ -45,10 +45,10 @@ Call out data-losing migrations, schema changes to collaboratively edited docume
 
 ## How these docs deploy
 
-This site is built by Mintlify from the `docs/` directory, and it deploys from the `prod` branch, not `staging`. Callers talk to production, so the docs describe what production runs. A docs change reaches the site when it reaches `prod` through promotion.
+This site is part of the app. The Markdown files under `docs/` are bundled into the build with `import.meta.glob`, and the navigation lives in `docs/nav.json`. They ship with every deploy of `staging` and `prod` like any other code, so a docs change reaches members when its pull request merges and the branch deploys.
 
-The connection is configured in Mintlify's dashboard, not in the repo. The GitHub app is installed on the repository, the docs directory is `docs`, and the deployment branch is `prod`. `docs.json` is plain JSON and cannot hold comments, which is why this note lives here.
+The site is served at `/docs` on the DALI OS domain, for lab members and alumni only (the people who can create API keys). `app/routes/docs.$.tsx` checks the viewer with `DEVELOPER_ACCESS`, finds the page by its path under `docs/`, and returns a 404 for anything else. To add a page, create `docs/<group>/<name>.md` with a `title` and `description` header, and list it in `docs/nav.json`. A test fails when a page is missing from the navigation or the navigation names a page that does not exist.
 
-The site is served at `/docs` on the DALI OS domain, for lab members and alumni only (the people who can create API keys). `app/routes/docs-proxy.ts` checks the viewer, then `app/lib/docs-proxy.server.ts` forwards `/docs`, `/docs/*`, `/_mintlify/*` and `/mintlify-assets/*` to the Mintlify host named in `DOCS_UPSTREAM_HOST` (for example `dali-os.mintlify.site`). It never forwards the member's cookies or bearer token, and it marks `/docs` pages uncached. In Mintlify's dashboard, set the custom domain to `os.dali.dartmouth.edu/docs`. With `DOCS_UPSTREAM_HOST` unset, those paths return 404.
+Write plain Markdown. A blockquote that starts with `**Note:**` renders as a callout, a fenced block gets a header with a Copy button, and root-relative links to other docs pages (for example `/building/webhooks`) resolve inside `/docs`.
 
 The two reference pages are generated from code. After changing a tool or an event, run `npm run docs:reference` from `dali-api/` and commit the result. The integration test fails on stale files.

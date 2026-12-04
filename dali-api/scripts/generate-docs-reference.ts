@@ -7,6 +7,6 @@ import { renderEventsReference, renderToolsReference } from "./lib/docs-referenc
 it("writes docs/reference", () => {
   const dir = path.resolve(__dirname, "../../docs/reference");
   mkdirSync(dir, { recursive: true });
-  writeFileSync(path.join(dir, "tools.mdx"), renderToolsReference());
-  writeFileSync(path.join(dir, "events.mdx"), renderEventsReference());
+  writeFileSync(path.join(dir, "tools.md"), renderToolsReference());
+  writeFileSync(path.join(dir, "events.md"), renderEventsReference());
 });

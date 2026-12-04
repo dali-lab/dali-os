@@ -81,7 +81,6 @@ const shape = {
   DIARIZE_URL: url,
   DIARIZE_SECRET: text,
   INFRA_SECRET_KEY: text,
-  DOCS_UPSTREAM_HOST: text,
   WEBHOOK_SECRET_KEY: text,
   WEBHOOKS_ALLOW_LOCAL: text,
   WEBHOOKS_DELIVER: text,

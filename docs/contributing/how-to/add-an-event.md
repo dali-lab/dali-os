@@ -17,7 +17,7 @@ import { emit, emitMany, withEvents, withEventsTx, afterCommit, memberActor, ser
 | `withEventsTx(tx, fn)` | Uses `tx` if the caller passed one, otherwise opens `withEvents`. Any owning function a caller may already run inside a transaction takes `tx?: EventTx` as its last parameter and uses this. |
 | `afterCommit(cb)` | Runs `cb` after the outermost transaction commits, never on rollback, and immediately when there is no transaction. Use it for Slack, GitHub, `notify()`, email and Google calls. |
 | `emit(tx, args)` | Writes one event, validated against its zod schema. Throws if `data` fails the schema, if the type is unknown, or if `tx` is the global client. |
-| `emitMany(tx, events)` | One `createMany` for events and one for audit rows. At most 200, and it throws `RangeError` above that. |
+| `emitMany(tx, events)` | One `createMany` for events and one for audit rows, in chunks of 200 so a large batch is safe. |
 
 Actors are `memberActor(userId)`, `serviceActor(userId)`, `SYSTEM`, or an auth object with `{ user: { id } }`, which counts as a member.
 
@@ -87,7 +87,7 @@ Once an event claims an action, `logAuditEvent` no longer compiles with it, so a
 - **No outside I/O inside `withEvents`**: no fetch, Slack, Google, GitHub, Gmail, `notify()` or `enqueueOutbound()`. The last two write through the global client, so they belong in `afterCommit`. The transaction holds a pool connection and Prisma's 5 second default timeout.
 - **Reads first.** Do access checks, position lookups and similar reads before the transaction on the global client. Keep the transaction to writes plus `emit`.
 - **Only `tx` inside the transaction.** Calling the global client in there opens a second connection, and its writes commit even if the transaction rolls back.
-- **Bulk changes.** Use `emitMany` up to 200 rows. Above that, emit one `*.bulk_changed` event with the ids in `data`. `updateMany` returns no ids, so select them first inside the transaction.
+- **Bulk changes.** Use `emitMany`, which chunks large batches itself. For a change too big to list row by row, emit one `*.bulk_changed` event with the ids in `data`. `updateMany` returns no ids, so select them first inside the transaction.
 - **What never emits:** sign-in, credentials, keys, pairing, and personal content such as mail, personal notes, personal Drive and private calendar bodies. Those stay `logAuditEvent` or nothing.
 - **`data` is a public contract.** It is validated with zod on every emit, unknown keys are dropped, and it carries no bodies.
 - Do not touch `dispatch.server.ts` or the job runner. Position and cursor behavior belongs to the event foundation.

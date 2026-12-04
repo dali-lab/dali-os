@@ -49,9 +49,7 @@ npm run dev
 
 The app is at `http://localhost:3001` and the collab server at port 3002.
 
-<Warning>
-`db:reset:local` wipes the database it points at. Use it only against a local database.
-</Warning>
+> **Note:** `db:reset:local` wipes the database it points at. Use it only against a local database.
 
 ## Sign in locally
 

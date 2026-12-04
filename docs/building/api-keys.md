@@ -27,9 +27,7 @@ In DALI OS, open Settings, then **API keys & webhooks**, then **Create key**. Ch
 
 The key is shown once, so copy it then. DALI OS stores only a SHA-256 hash and a short display prefix. If a key is lost, revoke it and create another.
 
-<Warning>
-Treat a key like a password. Keep it in a secret store or an environment variable, never in code you share. The prefixes make leaked keys easy to find with secret scanning.
-</Warning>
+> **Note:** Treat a key like a password. Keep it in a secret store or an environment variable, never in code you share. The prefixes make leaked keys easy to find with secret scanning.
 
 ## Scopes
 

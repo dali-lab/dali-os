@@ -5,14 +5,8 @@ description: "How to work on DALI OS, and how to build scripts and bots on top o
 
 DALI OS is the internal operations platform for DALI Lab. This site has two parts.
 
-<CardGroup cols={2}>
-  <Card title="Contributing" icon="code" href="/contributing/getting-started">
-    Set up the repo, learn how the app is put together, and follow the guides for adding jobs, notifications, flags, tools, migrations and events.
-  </Card>
-  <Card title="Building on DALI OS" icon="plug" href="/building/overview">
-    Create an API key, call the HTTP API, receive webhooks, and connect agent clients over MCP.
-  </Card>
-</CardGroup>
+- [Contributing](/contributing/getting-started): Set up the repo, learn how the app is put together, and follow the guides for adding jobs, notifications, flags, tools, migrations and events.
+- [Building on DALI OS](/building/overview): Create an API key, call the HTTP API, receive webhooks, and connect agent clients over MCP.
 
 ## Where the source of truth lives
 
