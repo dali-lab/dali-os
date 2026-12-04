@@ -4,7 +4,7 @@ vi.mock("~/lib/db.server");
 
 import { prisma } from "~/lib/db.server";
 import { JOBS, resolveJobSettings, type JobDefinition } from "~/jobs/registry";
-import { tick, runJob } from "~/jobs/runner.server";
+import { tick, runJob, kickJob } from "~/jobs/runner.server";
 
 const mockPrisma = prisma as unknown as {
   scheduledJob: Record<string, ReturnType<typeof vi.fn>>;
@@ -222,21 +222,42 @@ describe("runJob", () => {
   });
 });
 
-describe("runJob dirty flag", () => {
+describe("runJob kick mode", () => {
   const flush = () => new Promise((r) => setTimeout(r, 0));
 
-  it("reruns once after the current run ends when a forced run was refused meanwhile", async () => {
+  function holdFirstRun() {
     let release!: () => void;
     handler.mockImplementationOnce(() => new Promise((r) => (release = () => r({ items: 1 }))));
-    mockPrisma.scheduledJob.updateMany.mockResolvedValueOnce({ count: 1 }).mockResolvedValue({ count: 0 });
+    return () => release();
+  }
 
-    const first = runJob("test-job", { force: true });
+  it("bypasses nextRunAt but respects enabled", async () => {
+    await runJob("test-job", { kick: true });
+    const claim = mockPrisma.scheduledJob.updateMany.mock.calls[0][0];
+    expect(claim.where.enabled).toBe(true);
+    expect(claim.where.nextRunAt).toBeUndefined();
+    expect(handler).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not run a disabled job", async () => {
+    mockPrisma.scheduledJob.updateMany.mockResolvedValue({ count: 0 });
+    expect(await runJob("test-job", { kick: true })).toMatchObject({ ran: false });
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it("marks dirty without touching the DB when a local run is in flight, then reruns once", async () => {
+    const release = holdFirstRun();
+    const first = runJob("test-job", { kick: true });
     await flush();
-    expect(await runJob("test-job", { force: true })).toMatchObject({ ran: false });
-    expect(await runJob("test-job", { force: true })).toMatchObject({ ran: false });
+    const callsBefore = mockPrisma.scheduledJob.updateMany.mock.calls.length;
+    const findsBefore = mockPrisma.scheduledJob.findUnique.mock.calls.length;
+
+    await runJob("test-job", { kick: true });
+    await runJob("test-job", { kick: true });
+    expect(mockPrisma.scheduledJob.updateMany).toHaveBeenCalledTimes(callsBefore);
+    expect(mockPrisma.scheduledJob.findUnique).toHaveBeenCalledTimes(findsBefore);
     expect(handler).toHaveBeenCalledTimes(1);
 
-    mockPrisma.scheduledJob.updateMany.mockResolvedValue({ count: 1 });
     release();
     await first;
     await flush();
@@ -245,18 +266,64 @@ describe("runJob dirty flag", () => {
     expect(handler).toHaveBeenCalledTimes(2);
   });
 
-  it("does not rerun when a refused run was not forced", async () => {
+  it("also reruns when the scheduled tick is the local run", async () => {
+    const release = holdFirstRun();
+    const ticking = tick(NOW);
+    await flush();
+    await runJob("test-job", { kick: true });
+    release();
+    await ticking;
+    await flush();
+    expect(handler).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not mark dirty when the lease is held by another machine", async () => {
     mockPrisma.scheduledJob.updateMany.mockResolvedValueOnce({ count: 0 });
-    await runJob("test-job");
-    await runJob("test-job", { force: true });
+    await runJob("test-job", { kick: true });
+    await runJob("test-job", { kick: true });
     await flush();
     expect(handler).toHaveBeenCalledTimes(1);
   });
+});
 
-  it("does not rerun when nothing was refused", async () => {
-    await runJob("test-job", { force: true });
+describe("runJob without kick mode", () => {
+  const flush = () => new Promise((r) => setTimeout(r, 0));
+
+  it.each([{ force: true }, {}])("never reruns after a refused run (%o)", async (opts) => {
+    let release!: () => void;
+    handler.mockImplementationOnce(() => new Promise((r) => (release = () => r({ items: 1 }))));
+    mockPrisma.scheduledJob.updateMany.mockResolvedValueOnce({ count: 1 }).mockResolvedValue({ count: 0 });
+
+    const first = runJob("test-job", { force: true });
+    await flush();
+    expect(await runJob("test-job", opts)).toMatchObject({ ran: false });
+    mockPrisma.scheduledJob.updateMany.mockResolvedValue({ count: 1 });
+    release();
+    await first;
     await flush();
     expect(handler).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("kickJob", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it("coalesces a burst of kicks into one run", async () => {
+    kickJob("test-job");
+    kickJob("test-job");
+    kickJob("test-job");
+    expect(handler).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(300);
+    expect(handler).toHaveBeenCalledTimes(1);
+  });
+
+  it("runs again for a kick after the window", async () => {
+    kickJob("test-job");
+    await vi.advanceTimersByTimeAsync(300);
+    kickJob("test-job");
+    await vi.advanceTimersByTimeAsync(300);
+    expect(handler).toHaveBeenCalledTimes(2);
   });
 });
 

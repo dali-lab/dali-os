@@ -33,7 +33,23 @@ const globalForJobs = global as unknown as {
   jobRunnerUnsubscribe?: () => void;
 };
 
+const KICK_DEBOUNCE_MS = 250;
+
 const dirty = new Set<string>();
+const runningLocally = new Set<string>();
+const kickTimers = new Map<string, NodeJS.Timeout>();
+
+export function kickJob(name: string): void {
+  if (kickTimers.has(name)) return;
+  const timer = setTimeout(() => {
+    kickTimers.delete(name);
+    void runJob(name, { kick: true }).catch((err) =>
+      console.error(`[jobs] ${name} kick failed:`, err),
+    );
+  }, KICK_DEBOUNCE_MS);
+  timer.unref();
+  kickTimers.set(name, timer);
+}
 
 export function startJobRunner(): void {
   if (globalForJobs.jobRunnerTimer) return;
@@ -52,11 +68,7 @@ export function startJobRunner(): void {
   }, TICK_MS);
   timer.unref();
   globalForJobs.jobRunnerTimer = timer;
-  globalForJobs.jobRunnerUnsubscribe = onEventDispatchKick(() => {
-    void runJob(EVENTS_DISPATCH_JOB, { force: true }).catch((err) =>
-      console.error("[jobs] events kick failed:", err),
-    );
-  });
+  globalForJobs.jobRunnerUnsubscribe = onEventDispatchKick(() => kickJob(EVENTS_DISPATCH_JOB));
   console.log(`[jobs] runner started (${JOBS.length} job(s), ${TICK_MS / 1000}s tick)`);
 }
 
@@ -68,6 +80,8 @@ if (import.meta.hot) {
     }
     globalForJobs.jobRunnerUnsubscribe?.();
     delete globalForJobs.jobRunnerUnsubscribe;
+    for (const timer of kickTimers.values()) clearTimeout(timer);
+    kickTimers.clear();
   });
 }
 
@@ -126,14 +140,19 @@ export async function tick(now: Date = new Date()): Promise<string[]> {
   return ran;
 }
 
-// Admin "Run now": bypasses nextRunAt but NOT the lease, so a manual run
-// can't overlap an in-flight scheduled run.
+// `force` (admin Run-now) bypasses enabled and nextRunAt but not the lease.
+// `kick` bypasses only nextRunAt, and a kick that lands during a local run
+// just marks the job dirty for one rerun, with no DB queries.
 export async function runJob(
   name: string,
-  opts: { force?: boolean } = {},
+  opts: { force?: boolean; kick?: boolean } = {},
 ): Promise<{ ran: boolean; error?: string }> {
   const def = jobByName(name);
   if (!def) return { ran: false, error: `Unknown job "${name}"` };
+  if (opts.kick && !opts.force && runningLocally.has(name)) {
+    dirty.add(name);
+    return { ran: false, error: "Job is currently running" };
+  }
   const now = new Date();
 
   // Ensure the row exists (fresh DB) before claiming.
@@ -147,13 +166,13 @@ export async function runJob(
   const claimed = await prisma.scheduledJob.updateMany({
     where: {
       name,
-      ...(opts.force ? {} : { enabled: true, nextRunAt: { lte: now } }),
+      ...(opts.force ? {} : opts.kick ? { enabled: true } : { enabled: true, nextRunAt: { lte: now } }),
       OR: [{ lockedUntil: null }, { lockedUntil: { lt: now } }],
     },
     data: { lockedUntil: new Date(now.getTime() + LEASE_MS) },
   });
   if (claimed.count === 0) {
-    if (opts.force) dirty.add(name);
+    if (opts.kick && runningLocally.has(name)) dirty.add(name);
     return { ran: false, error: "Job is currently running or not due" };
   }
 
@@ -166,11 +185,13 @@ async function executeTracked(
   row: ClaimedRow,
   now: Date,
 ): Promise<string | null> {
+  runningLocally.add(def.name);
   try {
     return await executeClaimed(def, row, now);
   } finally {
+    runningLocally.delete(def.name);
     if (dirty.delete(def.name)) {
-      void runJob(def.name, { force: true }).catch((err) =>
+      void runJob(def.name, { kick: true }).catch((err) =>
         console.error(`[jobs] ${def.name} rerun failed:`, err),
       );
     }
