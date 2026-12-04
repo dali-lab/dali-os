@@ -49,6 +49,8 @@ import { SowTab } from "./application/SowTab";
 import { ScheduleInterviewModal } from "./ScheduleInterviewModal";
 import { ProjectIcon } from "~/components/ProjectIcon";
 import { ProjectIconPicker } from "~/projects/components/ProjectIconPicker";
+import { TextArea } from "~/components/ui/TextArea";
+import { TextInput } from "~/components/ui/TextInput";
 
 const TAB_ROW_LIMIT = 8;
 
@@ -247,7 +249,8 @@ export function PartnerApplicationModal({
                 }}
                 className="flex min-w-0 items-center gap-2"
               >
-                <input
+                <TextInput
+                  size="lg"
                   autoFocus
                   type="text"
                   value={titleDraft}
@@ -259,7 +262,7 @@ export function PartnerApplicationModal({
                     }
                   }}
                   aria-label="Application title"
-                  className="min-w-0 flex-1 rounded-xl border px-3 py-1.5 text-lg text-foreground focus:border-os-accent focus:outline-none"
+                  className="min-w-0 flex-1 text-lg"
                 />
                 <Button type="button" variant="secondary" size="sm" onClick={() => setEditingTitle(false)}>
                   Cancel
@@ -354,12 +357,11 @@ export function PartnerApplicationModal({
                 <span className="os-field-label">
                   Title<span className="os-required-mark">*</span>
                 </span>
-                <input
+                <TextInput
                   autoFocus
                   value={newTitle}
                   onChange={(e) => setNewTitle(e.target.value)}
                   placeholder="What is the partner pitching?"
-                  className="w-full"
                 />
               </label>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -367,32 +369,29 @@ export function PartnerApplicationModal({
                   <span className="os-field-label">
                     Contact email<span className="os-required-mark">*</span>
                   </span>
-                  <input
+                  <TextInput
                     type="email"
                     value={contactEmail}
                     onChange={(e) => setContactEmail(e.target.value)}
                     placeholder="contact@company.com"
-                    className="w-full"
                   />
                 </label>
                 <label className="os-field-group">
                   <span className="os-field-label">Contact name</span>
-                  <input
+                  <TextInput
                     value={contactName}
                     onChange={(e) => setContactName(e.target.value)}
                     placeholder="Jane Smith (optional)"
-                    className="w-full"
                   />
                 </label>
               </div>
               <label className="os-field-group">
                 <span className="os-field-label">Summary</span>
-                <textarea
+                <TextArea
                   value={newSummary}
                   onChange={(e) => setNewSummary(e.target.value)}
                   rows={3}
                   placeholder="One-paragraph synopsis for the lab."
-                  className="w-full"
                 />
               </label>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

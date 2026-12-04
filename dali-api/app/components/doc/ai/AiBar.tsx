@@ -51,6 +51,7 @@ import {
   updateAiPluginState,
 } from "./AiCursorPlugin";
 import { AiSparkleIcon } from "./AiSparkleIcon";
+import { TextInput } from "~/components/ui/TextInput";
 
 // ── Config / Props ────────────────────────────────────────────────────────────
 
@@ -683,11 +684,11 @@ export const AiBar = forwardRef<AiBarHandle, AiBarProps>(function AiBar(
   return (
     <div className="flex flex-col gap-1.5">
       {/* Card 1: Input */}
-      <div className="flex items-center gap-2 bg-card border border-border rounded-xl shadow-sm px-4 py-3">
+      <div className="flex items-center gap-2 bg-card border border-border rounded-xl shadow-sm px-4 py-3 text-sm text-foreground">
         <AiSparkleIcon size={16} className="text-muted-foreground shrink-0" />
-        <input
+        <TextInput
           ref={inputRef}
-          type="text"
+          variant="bare"
           value={inputValue}
           onChange={(e) => setInputValue(e.target.value)}
           onKeyDown={handleInputKeyDown}
@@ -698,7 +699,7 @@ export const AiBar = forwardRef<AiBarHandle, AiBarProps>(function AiBar(
                 ? "Ask AI to transform selection…"
                 : "Ask AI anything…"
           }
-          className="flex-1 min-w-0 bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
+          className="flex-1"
         />
         {inputValue.trim() && (
           <button

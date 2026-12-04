@@ -30,6 +30,9 @@ import {
   type MilestoneItem,
   type MilestoneKind,
 } from "~/core/lib/milestones";
+import { TextInput } from "~/components/ui/TextInput";
+import { InlineEdit } from "~/components/ui/InlineEdit";
+import { TextArea } from "~/components/ui/TextArea";
 
 type TermInfo = { id: string; code: string; label: string; startMs: number; endMs: number };
 type Member = { id: string; name: string };
@@ -391,13 +394,13 @@ function DraftRow({
 }) {
   const [value, setValue] = useState("");
   return (
-    <input
+    <TextInput
+      size="sm"
       autoFocus
       value={value}
       onChange={(e) => setValue(e.target.value)}
       placeholder={isPlan ? "What needs to happen" : "What is the goal"}
       aria-label={isPlan ? "New plan item" : "New milestone"}
-      className="w-full rounded-md bg-os-well px-2.5 py-1.5 text-sm text-os-fg outline-none focus:ring-2 focus:ring-os-accent"
       onKeyDown={(e) => {
         if (e.key === "Escape") onCancel();
         if (e.key === "Enter" && value.trim()) {
@@ -416,10 +419,8 @@ function DraftRow({
 function ItemRow({ item, members, send }: { item: MilestoneItem; members: Member[]; send: Send }) {
   const dialog = useDialog();
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: item.id });
-  const [title, setTitle] = useState(item.title);
   const [notes, setNotes] = useState(item.notes ?? "");
   const [showNotes, setShowNotes] = useState(Boolean(item.notes));
-  useEffect(() => setTitle(item.title), [item.title]);
   useEffect(() => setNotes(item.notes ?? ""), [item.notes]);
 
   const savedNotes = useRef(item.notes ?? "");
@@ -430,12 +431,6 @@ function ItemRow({ item, members, send }: { item: MilestoneItem; members: Member
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [notes]);
-
-  function commitTitle() {
-    const next = title.trim();
-    if (next === item.title) return;
-    send({ intent: "update", id: item.id, title: next });
-  }
 
   async function moveToWeek() {
     const picked = await dialog.choice({
@@ -463,15 +458,12 @@ function ItemRow({ item, members, send }: { item: MilestoneItem; members: Member
         >
           <GripVertical className="h-4 w-4" aria-hidden />
         </button>
-        <input
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          onBlur={commitTitle}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") (e.target as HTMLInputElement).blur();
-          }}
-          aria-label="Title"
-          className="min-w-0 flex-1 bg-transparent text-sm text-os-fg outline-none focus:ring-2 focus:ring-os-accent"
+        <InlineEdit
+          variant="quiet"
+          value={item.title}
+          onSave={(next) => send({ intent: "update", id: item.id, title: next })}
+          ariaLabel="Title"
+          className="flex-1 text-sm"
         />
         <div className="w-44 shrink-0">
           <MultiSelect
@@ -508,13 +500,14 @@ function ItemRow({ item, members, send }: { item: MilestoneItem; members: Member
         </Menu>
       </div>
       {showNotes && (
-        <textarea
+        <TextArea
+          size="sm"
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
           placeholder="Notes"
           aria-label="Notes"
           rows={2}
-          className="mt-1.5 w-full resize-y rounded-md bg-os-card px-2 py-1 text-sm text-os-fg outline-none focus:ring-2 focus:ring-os-accent"
+          className="mt-1.5"
         />
       )}
     </li>

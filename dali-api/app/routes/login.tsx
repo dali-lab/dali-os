@@ -16,7 +16,7 @@ import { redirectRestoringAdmin } from "~/lib/impersonation-restore.server";
 import { alumniLandingFor } from "~/alumni/lib/alumni-onboarding.server";
 import { needsMemberOnboarding } from "~/members/lib/member-onboarding";
 import { AuthButton } from "~/components/auth/AuthButton";
-import { CodeInput } from "~/components/auth/CodeInput";
+import { CodeInput } from "~/components/ui/CodeInput";
 import { AuthInput, AuthNotice, AuthShellV2 } from "~/components/auth/v2";
 import { cn } from "~/lib/cn";
 
@@ -260,7 +260,7 @@ function LoginBetterAuth({ next, actionData }: {
           <input type="hidden" name="displayEmail" value={codeSent.email} />
           {next && <input type="hidden" name="next" value={next} />}
           <div key={`code-${shakeCount}`} className={shakeCount > 0 ? "motion-safe:animate-auth-shake" : undefined}>
-            <CodeInput name="otp" invalid={Boolean(actionError)} disabled={submittingProvider === "verify-code"} />
+            <CodeInput name="otp" autoFocus submitOnComplete invalid={Boolean(actionError)} disabled={submittingProvider === "verify-code"} />
           </div>
           <AuthButton
             type="submit"

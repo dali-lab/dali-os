@@ -8,6 +8,7 @@ import { useDialog } from '~/components/ui/dialog'
 import { isEmptyBlocks } from '~/lib/blocks'
 import { visibleQuestions } from '~/forms/lib/form-logic'
 import { AnswerDisplay } from '~/hiring/components/ApplicationAnswers'
+import { TextArea } from "~/components/ui/TextArea"
 import {
   PANEL_CARD as CARD,
   PANEL_HEADER as CARD_HEADER,
@@ -333,10 +334,9 @@ function AnnotatableField({
                       className={`w-6 h-6 rounded-full border-2 transition-transform ${c === 'yellow' ? 'bg-os-amber/25' : c === 'green' ? 'bg-os-green/25' : c === 'red' ? 'bg-destructive/25' : 'bg-os-accent/30'} ${pendingColor === c ? 'border-os-grey scale-110' : 'border-transparent'}`} />
                   ))}
                 </div>
-                <textarea autoFocus rows={3} value={pendingComment}
+                <TextArea size="sm" autoFocus rows={3} value={pendingComment}
                   onChange={(e) => setPendingComment(e.target.value)}
                   placeholder="Add a comment... (optional)"
-                  className="w-full text-sm text-foreground border border-border rounded-lg p-2 resize-none focus:outline-none focus:ring-1 focus:ring-os-accent/60"
                   onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) handleSave(); if (e.key === 'Escape') setPopover(null) }}
                 />
                 <div className="flex gap-2 mt-2">

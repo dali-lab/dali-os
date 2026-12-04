@@ -15,6 +15,7 @@ import { GuestHeading, GuestShell } from "./GuestShell";
 import { DayStrip, MonthGrid, TimezoneBar, eyebrow, yellowButton } from "./pickers";
 import { errorMessage } from "./messages";
 import { useAvailability } from "./useAvailability";
+import { TextInput } from "~/components/ui/TextInput";
 
 type Outcome = null | "moved" | "cancelled";
 
@@ -211,13 +212,14 @@ export function ManageBooking({ token, initial }: { token: string; initial: Mana
       {canCancel ? (
         <section className="flex flex-col gap-3 rounded-xl bg-os-card p-5" aria-label="Cancel instead">
           <span className={eyebrow}>Cancel instead</span>
-          <input
+          <TextInput
+            tone="guest"
+            size="lg"
             aria-label={`Note for ${host}, optional`}
             placeholder={`Note for ${host} (optional)`}
             value={note}
             maxLength={500}
             onChange={(e) => setNote(e.target.value)}
-            className="h-11 rounded-lg border border-os-container bg-guest-bg px-3.5 font-os text-sm text-os-fg outline-none placeholder:text-os-muted focus:border-guest-pick"
           />
           <button
             type="button"

@@ -10,6 +10,8 @@ import { Field, FieldPair } from "~/components/ui/modal-fields";
 import { Modal, ModalFooter, ModalHeader } from "~/components/Modal";
 import type { CommunityEvent } from "~/members/lib/community.server";
 import { wallClockFields } from "~/members/lib/community-view";
+import { TextInput } from "~/components/ui/TextInput";
+import { TextArea } from "~/components/ui/TextArea";
 
 type FormState = {
   title: string;
@@ -56,9 +58,6 @@ function fromEvent(e: CommunityEvent, tz: string): FormState {
     notifyNearby: e.notifyNearby,
   };
 }
-
-const INPUT_CLASS =
-  "w-full rounded-[10px] border border-border bg-background px-3.5 py-2.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-os-accent/40";
 
 function clientError(f: FormState): string | null {
   if (!f.title.trim()) return "Give the event a name.";
@@ -130,8 +129,7 @@ export function HostEventModal({
         noValidate
       >
         <Field label="Name">
-          <input
-            className={INPUT_CLASS}
+          <TextInput
             value={form.title}
             onChange={(e) => set("title", e.target.value)}
             maxLength={120}
@@ -163,16 +161,15 @@ export function HostEventModal({
           {form.mode === "inPerson" ? (
             <FieldPair>
               <Field label="Place name">
-                <input className={INPUT_CLASS} value={form.placeName} onChange={(e) => set("placeName", e.target.value)} />
+                <TextInput value={form.placeName} onChange={(e) => set("placeName", e.target.value)} />
               </Field>
               <Field label="Address">
-                <input className={INPUT_CLASS} value={form.address} onChange={(e) => set("address", e.target.value)} />
+                <TextInput value={form.address} onChange={(e) => set("address", e.target.value)} />
               </Field>
             </FieldPair>
           ) : (
             <Field label="Link">
-              <input
-                className={INPUT_CLASS}
+              <TextInput
                 value={form.meetingUrl}
                 onChange={(e) => set("meetingUrl", e.target.value)}
                 placeholder="https://"
@@ -196,8 +193,7 @@ export function HostEventModal({
         </div>
 
         <Field label="About">
-          <textarea
-            className={`${INPUT_CLASS} resize-y`}
+          <TextArea
             rows={3}
             value={form.description}
             onChange={(e) => set("description", e.target.value)}

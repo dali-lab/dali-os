@@ -39,6 +39,7 @@ import { PriorApplicationsPanel } from '~/hiring/components/PriorApplicationsPan
 import { Radio } from '~/components/ui/Radio'
 import { Tooltip, InfoTip } from "~/components/ui/floating";
 import type { Question, RubricCriterion } from '~/types'
+import { TextArea } from "~/components/ui/TextArea"
 
 export const meta: Route.MetaFunction = ({ data }) => {
   const user = data?.application?.user
@@ -615,10 +616,9 @@ export default function ReviewerApplicationReview() {
                     }}
                   />
                 ) : (
-                  <textarea
+                  <TextArea
                     rows={4}
                     disabled
-                    className="block w-full rounded-os-item border-0 sm:text-sm p-2 text-foreground bg-os-well"
                     placeholder="Save the review first to enable collaborative editing..."
                   />
                 )}
@@ -648,10 +648,9 @@ export default function ReviewerApplicationReview() {
                     }}
                   />
                 ) : (
-                  <textarea
+                  <TextArea
                     rows={3}
                     disabled
-                    className="block w-full rounded-os-item border-0 sm:text-sm p-2 text-foreground bg-os-well"
                     placeholder="Save the review first to enable collaborative editing..."
                   />
                 )}

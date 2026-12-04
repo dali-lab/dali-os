@@ -18,6 +18,7 @@ import { isAdmin, isCore } from "~/lib/roles";
 import { prisma } from "~/lib/db.server";
 import { logAuditEvent } from "~/lib/audit";
 import { cn } from "~/lib/cn";
+import { TextInput } from "~/components/ui/TextInput";
 import {
   ACTIVITY_KINDS,
   activityKindLabel,
@@ -129,7 +130,7 @@ function NewActivityModal({
         </h2>
         <label className={fieldLabel}>
           Name
-          <input type="text" name="name" required placeholder="Fall onboarding hunt" />
+          <TextInput name="name" required placeholder="Fall onboarding hunt" />
         </label>
         <label className={fieldLabel}>
           Type

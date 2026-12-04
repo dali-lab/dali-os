@@ -8,6 +8,7 @@ import { DateField } from "~/components/ui/DateField";
 import { useDialog } from "~/components/ui/dialog";
 import { MultiSelect, Select } from "~/components/ui/floating";
 import { Avatar } from "~/components/ui/Avatar";
+import { TextInput } from "~/components/ui/TextInput";
 import { Toggle } from "~/components/ui/Toggle";
 import { useToast } from "~/components/ui/toast";
 import { cn } from "~/lib/cn";
@@ -241,7 +242,8 @@ function NewTaskForm() {
           </button>
         </div>
         <div className="flex items-baseline gap-1 px-5 pb-1 pt-2.5">
-          <input
+          <TextInput
+            variant="bare"
             ref={titleRef}
             aria-label="Task title"
             aria-required="true"
@@ -254,7 +256,7 @@ function NewTaskForm() {
                 void submit();
               }
             }}
-            className="min-w-0 flex-1 border-0 bg-transparent p-0 text-[22px] font-bold leading-7 text-os-fg outline-none placeholder:text-os-muted"
+            className="flex-1 text-[22px] font-bold leading-7 text-os-fg"
           />
           {titleMissing && (
             <span aria-hidden data-testid="title-required" className="text-[22px] font-bold leading-7 text-[var(--os-danger-ink)]">

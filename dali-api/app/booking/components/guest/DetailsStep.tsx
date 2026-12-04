@@ -4,13 +4,12 @@ import { holdSlot, resendCode, verifyCode } from "~/booking/lib/guest-api";
 import { formatTime } from "~/booking/lib/guest-time";
 import { CODE_LENGTH, MAX_NOTE_LENGTH, type BookingErrorCode, type ManageView } from "~/booking/lib/types";
 import type { GuestViewer } from "~/booking/lib/guest-types";
-import { CodeBoxes } from "./CodeBoxes";
+import { CodeInput } from "~/components/ui/CodeInput";
 import { BACK_TO_TIMES, errorMessage } from "./messages";
 import { GuestFooter, GuestHeading } from "./GuestShell";
 import { eyebrow, yellowButton } from "./pickers";
-
-const field =
-  "h-[44px] w-full rounded-lg border border-os-container bg-guest-bg px-3.5 font-os text-[15px] text-os-fg outline-none placeholder:text-os-muted focus:border-guest-pick read-only:bg-os-card read-only:text-os-grey";
+import { TextInput } from "~/components/ui/TextInput";
+import { TextArea } from "~/components/ui/TextArea";
 
 export type BookedResult = { booking: ManageView; email: string; note: string; manageToken?: string };
 
@@ -135,8 +134,9 @@ export function DetailsStep({
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="flex flex-col gap-1.5 font-os text-[13px] font-bold text-os-fg">
             Name
-            <input
-              className={field}
+            <TextInput
+              tone="guest"
+              size="lg"
               value={name}
               readOnly={locked || held !== null}
               required
@@ -146,8 +146,9 @@ export function DetailsStep({
           </label>
           <label className="flex flex-col gap-1.5 font-os text-[13px] font-bold text-os-fg">
             Email
-            <input
-              className={field}
+            <TextInput
+              tone="guest"
+              size="lg"
               type="email"
               value={email}
               readOnly={locked || held !== null}
@@ -161,14 +162,16 @@ export function DetailsStep({
           <label htmlFor="booking-note" className="font-os text-[13px] font-bold text-os-fg">
             Note for {host} <span className="ml-1 font-normal text-os-muted">Optional</span>
           </label>
-          <textarea
+          <TextArea
+            tone="guest"
             id="booking-note"
             rows={3}
             maxLength={MAX_NOTE_LENGTH}
             value={note}
             readOnly={held !== null}
             onChange={(e) => setNote(e.target.value)}
-            className={`${field} h-auto resize-none py-3 leading-[22px]`}
+            resize="none"
+            className="h-auto py-3 leading-[22px]"
           />
           <p className="font-os text-xs text-os-grey">A few words about the topic help {host} prepare.</p>
         </div>
@@ -179,7 +182,7 @@ export function DetailsStep({
               A 6-digit code was sent to {email}. {host}&apos;s {time} time is held for you for 10 minutes.
             </p>
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <CodeBoxes value={code} onChange={setCode} invalid={codeInvalid} disabled={busy} />
+              <CodeInput tone="guest" length={CODE_LENGTH} value={code} onChange={setCode} invalid={codeInvalid} disabled={busy} />
               <button type="button" onClick={resend} className="font-os text-[13px] font-bold text-guest-link">
                 Send a new code
               </button>

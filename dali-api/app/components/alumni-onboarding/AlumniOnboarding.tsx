@@ -35,6 +35,7 @@ import {
 } from "~/members/lib/profile-limits";
 import type { OnboardingData } from "~/alumni/lib/alumni-onboarding.server";
 import type { ContactEmailOptions } from "~/members/lib/contact-email.server";
+import { TextInput } from "~/components/ui/TextInput";
 
 export type OnboardingView = OnboardingData & {
   contactEmail: ContactEmailOptions;
@@ -142,7 +143,8 @@ function AddChip({
   }
   return (
     <span className="flex items-center gap-2">
-      <input
+      <TextInput
+        size="sm"
         autoFocus
         aria-label={label}
         value={value}

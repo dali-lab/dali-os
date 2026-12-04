@@ -6,6 +6,7 @@ import { Menu, MenuItem, Tooltip } from "~/components/ui/floating";
 import { useConfirmSubmit, useDialog } from "~/components/ui/dialog";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
+import { TextInput } from "~/components/ui/TextInput";
 
 // Phase 2 reshape: Member is rooted at User. Role flags derive from typed
 // assignment tables (AdminMembership, CoreAssignment, DomainLeadAssignment)
@@ -454,8 +455,8 @@ export function CorePicker({ member }: { member: Member }) {
 
       {open ? (
         <span className="inline-flex items-center gap-1">
-          <input
-            type="text"
+          <TextInput
+            size="sm"
             value={value}
             onChange={(e) => setValue(e.target.value)}
             placeholder="Title (e.g. PM)"
@@ -475,7 +476,7 @@ export function CorePicker({ member }: { member: Member }) {
                 setOpen(false);
               }
             }}
-            className="px-2 py-0.5 text-xs border border-border rounded-md bg-background text-foreground w-28 focus:outline-none focus:ring-2 focus:ring-os-green"
+            className="w-28 px-2 py-0.5 text-xs"
           />
           <button
             type="button"

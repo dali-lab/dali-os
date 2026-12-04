@@ -14,6 +14,7 @@ import {
   type OfferingType,
 } from "~/education/lib/offering-type";
 import type { CompletionMode } from "~/education/lib/completion-rule";
+import { TextInput } from "~/components/ui/TextInput";
 
 const COMPLETION_MODE_OPTIONS: SelectOption<CompletionMode>[] = [
   { value: "percent", label: "% of sessions" },
@@ -92,13 +93,11 @@ export function OfferingFields({
               column of text fields read as an orphaned field. */}
           <span className="mt-1.5 flex items-center gap-3">
             <ProjectIconPicker iconEmoji={iconEmoji} editing onChange={setIconEmoji} />
-            <input
-              type="text"
+            <TextInput
               name="title"
               required
               defaultValue={values.title ?? ""}
               placeholder="e.g. Full-Stack Miniseries 26F"
-              className="w-full"
             />
           </span>
           <input type="hidden" name="iconEmoji" value={iconEmoji ?? ""} />
@@ -148,13 +147,13 @@ export function OfferingFields({
 
         <label className="block">
           <span className={LABEL}>Capacity</span>
-          <input
+          <TextInput
             type="number"
             name="capacity"
             min={1}
             required
             defaultValue={values.capacity ?? 20}
-            className={INPUT}
+            className="mt-1.5"
           />
         </label>
 
@@ -194,7 +193,7 @@ export function OfferingFields({
               </span>
             </span>
             <span className="mt-1.5 flex items-center gap-2">
-              <input
+              <TextInput
                 key={completionMode}
                 type="number"
                 name="completionAmount"
@@ -208,7 +207,7 @@ export function OfferingFields({
                     ? (values.completionMinSessions ?? "")
                     : Math.round((values.completionThreshold ?? 0.8) * 100)
                 }
-                className="w-24"
+                className="w-24 shrink-0"
               />
               <span className="flex-1">
                 <Select<CompletionMode>

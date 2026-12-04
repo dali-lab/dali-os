@@ -177,7 +177,7 @@ describe("NotebookRail title", () => {
     expect(input().value).toBe("Weekly sync");
     expect(input().hasAttribute("title")).toBe(false);
     expect(input().className).toContain("cursor-text");
-    expect(input().className).toContain("bg-transparent");
+    expect(input().className).toContain("os-input--quiet");
     expect(container.querySelector('button[title]')).toBeNull();
   });
 

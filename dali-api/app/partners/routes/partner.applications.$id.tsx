@@ -33,6 +33,7 @@ import { Pill } from "~/components/ui/Pill";
 import { Tooltip } from "~/components/ui/floating";
 import { PresenceBar } from "~/components/collab/PresenceBar";
 import { PARTNER_EDITABLE_STAGES, PARTNER_STAGE_LABELS, PARTNER_STAGE_PILL, PARTNER_TRACK_NODES, partnerTrackIndex, type PartnerStage } from "../lib/partner-application";
+import { TextInput } from "~/components/ui/TextInput";
 
 export const meta: Route.MetaFunction = ({ data }) => {
   const t = (data as { application?: { title: string } } | undefined)?.application?.title;
@@ -239,7 +240,7 @@ export default function PartnerApplicationDetail({ actionData }: Route.Component
               <Form method="post" className="os-form flex flex-col gap-4">
                 <div>
                   <label className="os-field-label mb-1.5 block">Title</label>
-                  <input name="title" defaultValue={application.title} required className="w-full" />
+                  <TextInput name="title" defaultValue={application.title} required />
                 </div>
                 <Button type="submit" disabled={submitting} className="self-start">
                   {submitting ? "Saving…" : "Save changes"}

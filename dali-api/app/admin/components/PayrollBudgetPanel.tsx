@@ -7,6 +7,7 @@ import { useOsChrome } from "~/components/os-chrome";
 import { useConfirmSubmit } from "~/components/ui/dialog";
 import { formatUsd } from "~/lib/money";
 import { cn } from "~/lib/cn";
+import { TextInput } from "~/components/ui/TextInput";
 import { PROJECT_TYPES } from "~/admin/lib/budget.shared";
 import { Select, Tooltip } from "~/components/ui/floating";
 import type {
@@ -268,7 +269,6 @@ function RevenueEdit({
   termId: string;
   keyInputs: React.ReactNode;
 }) {
-  const { compactField } = useOsChrome();
   const fetcher = useFetcher();
   const [value, setValue] = useState(row.revenue.toFixed(2));
   const submitting = fetcher.state !== "idle";
@@ -287,8 +287,9 @@ function RevenueEdit({
     <fetcher.Form method="post" action={BUDGET_ROUTE} className="inline-flex">
       <input type="hidden" name="intent" value="upsert-revenue" />
       {keyInputs}
-      <input
-        type="text"
+      <TextInput
+        size="sm"
+        align="right"
         inputMode="decimal"
         name="revenue"
         value={value}
@@ -299,7 +300,7 @@ function RevenueEdit({
           }
         }}
         aria-label={`Revenue for ${row.chartString}`}
-        className={cn(compactField, "w-28 border border-os-container px-2.5 py-1.5 text-right text-xs tabular-nums focus:outline-none")}
+        className="w-28"
       />
     </fetcher.Form>
   );
@@ -353,7 +354,7 @@ function NoteEditor({
   keyInputs: React.ReactNode;
   onDone: () => void;
 }) {
-  const { compactField, actionBtnPrimary } = useOsChrome();
+  const { actionBtnPrimary } = useOsChrome();
   const fetcher = useFetcher();
   const submitting = fetcher.state !== "idle";
   const wasSubmitting = useRef(false);
@@ -374,14 +375,14 @@ function NoteEditor({
     >
       <input type="hidden" name="intent" value="upsert-note" />
       {keyInputs}
-      <input
-        type="text"
+      <TextInput
+        size="sm"
         name="note"
         defaultValue={row.note ?? ""}
         placeholder="Add a note"
         autoFocus
         aria-label={`Note for ${row.chartString}`}
-        className={cn(compactField, "flex-1 border border-os-container px-3 py-1.5 text-sm focus:outline-none")}
+        className="flex-1"
       />
       <button type="submit" disabled={submitting} className={cn(actionBtnPrimary, "disabled:opacity-50")}>
         {submitting ? "Saving…" : "Save"}
