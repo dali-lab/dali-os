@@ -2,12 +2,11 @@ import type { Prisma } from "~/generated/prisma/client";
 import { prisma } from "~/lib/db.server";
 import { ledDomainIds, resourcesViewer } from "~/resources/lib/resources.server";
 import { buildUrl, rankResults, type SearchResult } from "~/lib/search";
+import { wordClauses } from "~/lib/search-words";
 
-type Like = { contains: string; mode: "insensitive" };
-type Budget = { rawTake: number; cap: number; ordered: boolean };
+type Budget = { rawTake: number; cap: number };
 type Opts = { userId: string; request?: Request };
 
-// Published hubs for everyone; drafts only for Core, their creator and their domain's leads.
 async function visibleHubWhere(opts: Opts): Promise<Prisma.ResourcesPageWhereInput | null> {
   const viewer = await resourcesViewer(opts.userId, opts.request);
   if (!viewer) return null;
@@ -22,14 +21,14 @@ async function visibleHubWhere(opts: Opts): Promise<Prisma.ResourcesPageWhereInp
   };
 }
 
-export async function searchResourcesPages(opts: Opts, q: string, like: Like, b: Budget): Promise<SearchResult[]> {
+export async function searchResourcesPages(opts: Opts, q: string, b: Budget): Promise<SearchResult[]> {
   const visible = await visibleHubWhere(opts);
   if (!visible) return [];
   const rows = await prisma.resourcesPage.findMany({
-    where: { AND: [visible, { OR: [{ title: like }, { domain: { displayName: like } }] }] },
-    select: { id: true, title: true, publishedAt: true, domain: { select: { displayName: true } } },
+    where: { AND: [visible, ...wordClauses(q, (l) => [{ title: l }, { domain: { displayName: l } }])] },
+    select: { id: true, title: true, publishedAt: true, updatedAt: true, domain: { select: { displayName: true } } },
     take: b.rawTake,
-    orderBy: b.ordered ? { id: "asc" } : undefined,
+    orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
   });
   return rankResults(
     rows.map((r) => ({
@@ -40,7 +39,9 @@ export async function searchResourcesPages(opts: Opts, q: string, like: Like, b:
         subtitle: [r.domain?.displayName, r.publishedAt ? null : "Draft"].filter(Boolean).join(" · ") || "Resources",
         url: buildUrl.resources(r.id),
       },
-      text: [r.title, r.domain?.displayName ?? ""],
+      text: [r.title],
+      secondary: [r.domain?.displayName ?? ""],
+      recency: r.updatedAt,
     })),
     q,
     b.cap,

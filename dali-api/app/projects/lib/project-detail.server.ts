@@ -6,7 +6,6 @@ import { buildProjectCalendar } from "~/projects/lib/project-calendar.server";
 import { prisma } from "~/lib/db.server";
 import { activeDomainOptions } from "~/lib/reference-cache.server";
 import { listKnownOrgs, loadProjectInfra } from "~/lib/infra/dashboard.server";
-import { listProjectInfraRequests } from "~/lib/infra/requests.server";
 import { requireAuth, redirectNonMemberToPortal } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { coreBoardPathFor } from "~/projects/lib/task-board";
@@ -753,7 +752,7 @@ export async function loadProjectDetail({
   // renders. Deadlines reuse `epics`, already built for the timeline.
   const tabParam = new URL(request.url).searchParams.get("tab");
   // projectCalendar/projectDriveScope/projectInfra/infraConfigRow/
-  // infraRequests/chartStrings are all independent of each
+  // chartStrings are all independent of each
   // other and need nothing beyond project/epics/roles from Stage 1 (plus
   // pageRows/fileRows from Stage 2 for the Drive scope below) — merged into
   // one wave instead of four separate round trips.
@@ -762,7 +761,6 @@ export async function loadProjectDetail({
     projectDriveScope,
     projectInfra,
     infraConfigRow,
-    infraRequests,
     knownOrgs,
     chartStrings,
   ] = await Promise.all([
@@ -787,10 +785,6 @@ export async function loadProjectDetail({
       preloadedProjectPages: pageRows,
       preloadedProjectFiles: fileRows,
     }),
-    // Per-project infrastructure (Fly + Neon): config presence + cached
-    // inventory + the project's change requests. View is open to anyone who
-    // can see the project; config/requests are gated in the section by
-    // canEdit (core||staffed).
     loadProjectInfra(params.id),
     prisma.project.findUnique({
       where: { id: params.id },
@@ -804,7 +798,6 @@ export async function loadProjectDetail({
         flyWriteTokenEnc: true,
       },
     }),
-    canEdit ? listProjectInfraRequests(params.id) : Promise.resolve([]),
     canEdit ? listKnownOrgs() : Promise.resolve({ fly: [], neon: [] }),
     // Core-only: the project's chart string history, for the Payroll panel.
     // Everyone else gets an empty list rather than a filtered one — the rows
@@ -822,7 +815,6 @@ export async function loadProjectDetail({
       hasFlyWriteToken: !!infraConfigRow?.flyWriteTokenEnc,
     },
     view: projectInfra,
-    requests: infraRequests,
     knownOrgs,
     setupErrors: canEdit
       ? (new URL(request.url).searchParams.get("infraErrors") ?? "").split("\n").filter(Boolean)
