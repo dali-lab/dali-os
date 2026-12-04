@@ -17,6 +17,7 @@ import {
   type ActorInput,
   type AnyEmitArgs,
 } from "~/lib/events/emit.server";
+import { logAuditEvent } from "~/lib/audit";
 import { authorizeCollabDoc } from "~/lib/collabAuth.server";
 import { isPresenceRoom } from "~/collab/roomName";
 import { getApiBaseUrl } from "~/lib/app-env";
@@ -513,11 +514,14 @@ type DiscardableRecording = {
   status?: string;
 };
 
-export async function deleteRecordings(
+type DiscardReason = "user" | "stale" | "unclaimed" | "retention";
+
+async function discardRecordings(
   rows: DiscardableRecording[],
   actor: ActorInput,
-  opts: { reason: "user" | "stale" | "unclaimed" | "retention"; request?: Request },
+  opts: { reason: DiscardReason; request?: Request },
 ): Promise<void> {
+  const { reason } = opts;
   for (let i = 0; i < rows.length; i += MAX_EMIT_MANY) {
     const chunk = rows.slice(i, i + MAX_EMIT_MANY);
     await withEvents(async (tx) => {
@@ -525,18 +529,41 @@ export async function deleteRecordings(
       await emitMany(
         tx,
         chunk.map(
-          (row): AnyEmitArgs => ({
-            type: "meeting_recording.discarded",
-            entityId: row.id,
-            actor,
-            data: { ownerId: row.userId, scheduledMeetingId: row.scheduledMeetingId, reason: opts.reason },
-            ...(row.documentName ? { auditMetadata: { documentName: row.documentName, status: row.status ?? null } } : {}),
-            request: opts.request,
-          }),
+          (row): AnyEmitArgs =>
+            reason === "user"
+              ? {
+                  type: "meeting_recording.discarded",
+                  entityId: row.id,
+                  actor,
+                  data: { ownerId: row.userId, scheduledMeetingId: row.scheduledMeetingId, reason },
+                  ...(row.documentName ? { auditMetadata: { documentName: row.documentName, status: row.status ?? null } } : {}),
+                  request: opts.request,
+                }
+              : {
+                  type: "meeting_recording.expired",
+                  entityId: row.id,
+                  actor,
+                  data: { ownerId: row.userId, scheduledMeetingId: row.scheduledMeetingId, reason },
+                  request: opts.request,
+                },
         ),
       );
     });
   }
+}
+
+async function auditSystemRemoval(reason: DiscardReason, count: number): Promise<void> {
+  if (count === 0) return;
+  await logAuditEvent({ action: "recording.system_removal", metadata: { reason, count } });
+}
+
+export async function deleteRecordings(
+  rows: DiscardableRecording[],
+  actor: ActorInput,
+  opts: { reason: DiscardReason; request?: Request },
+): Promise<void> {
+  await discardRecordings(rows, actor, opts);
+  if (opts.reason !== "user") await auditSystemRemoval(opts.reason, rows.length);
 }
 
 const PURGE_BATCHES_PER_RUN = 20;
@@ -549,10 +576,11 @@ export async function purgeExpiredRecordings(finalizedBefore: Date): Promise<num
       select: { id: true, userId: true, scheduledMeetingId: true },
       take: MAX_EMIT_MANY,
     });
-    if (rows.length === 0) return purged;
-    await deleteRecordings(rows, SYSTEM, { reason: "retention" });
+    if (rows.length === 0) break;
+    await discardRecordings(rows, SYSTEM, { reason: "retention" });
     purged += rows.length;
   }
+  await auditSystemRemoval("retention", purged);
   return purged;
 }
 

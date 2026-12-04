@@ -6,10 +6,12 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
   emit: vi.fn().mockResolvedValue(undefined),
   emitMany: vi.fn().mockResolvedValue(undefined),
 }));
+vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("~/lib/collabAuth.server", () => ({ authorizeCollabDoc: vi.fn() }));
 vi.mock("~/lib/transcription/chunks.server", () => ({ deletePrefix: vi.fn() }));
 vi.mock("~/lib/transcription/provider", () => ({ getTranscriptionProvider: vi.fn() }));
 
+import { logAuditEvent } from "~/lib/audit";
 import { prisma, Prisma } from "~/lib/db.server";
 import { emit, emitMany } from "~/lib/events/emit.server";
 import { authorizeCollabDoc } from "~/lib/collabAuth.server";
@@ -209,7 +211,7 @@ describe("createRecording", () => {
     });
     expect(emitMany).toHaveBeenCalledExactlyOnceWith(prisma, [
       {
-        type: "meeting_recording.discarded",
+        type: "meeting_recording.expired",
         entityId: "old1",
         actor: { kind: "system" },
         data: { ownerId: "u1", scheduledMeetingId: null, reason: "stale" },
@@ -217,6 +219,10 @@ describe("createRecording", () => {
       },
       expect.objectContaining({ entityId: "old2", data: { ownerId: "u1", scheduledMeetingId: "m9", reason: "stale" } }),
     ]);
+    expect(logAuditEvent).toHaveBeenCalledExactlyOnceWith({
+      action: "recording.system_removal",
+      metadata: { reason: "stale", count: 2 },
+    });
   });
 
   it("reports the note's live recording instead of starting a second one", async () => {
@@ -830,8 +836,29 @@ describe("recording events", () => {
     ]);
   });
 
+  it("keeps a user discard audited per recording and writes no summary row", async () => {
+    await deleteRecordings([{ id: "r1", userId: "u1", scheduledMeetingId: null }], { kind: "member", userId: "u1" }, { reason: "user" });
+    expect(logAuditEvent).not.toHaveBeenCalled();
+  });
+
+  it("emits the unaudited expired event for system reasons and one summary row per call", async () => {
+    const rows = [
+      { id: "r1", userId: "u1", scheduledMeetingId: null, documentName: "doc:p1:body", status: "Pending" },
+      { id: "r2", userId: "u2", scheduledMeetingId: "m1" },
+    ];
+    await deleteRecordings(rows, { kind: "system" }, { reason: "unclaimed" });
+    const events = vi.mocked(emitMany).mock.calls[0]![1] as Array<Record<string, unknown>>;
+    expect(events.map((e) => e.type)).toEqual(["meeting_recording.expired", "meeting_recording.expired"]);
+    expect(events[0]).not.toHaveProperty("auditMetadata");
+    expect(logAuditEvent).toHaveBeenCalledExactlyOnceWith({
+      action: "recording.system_removal",
+      metadata: { reason: "unclaimed", count: 2 },
+    });
+  });
+
   it("does nothing for an empty list", async () => {
     await deleteRecordings([], { kind: "system" }, { reason: "stale" });
+    expect(logAuditEvent).not.toHaveBeenCalled();
     expect(prisma.meetingRecording.deleteMany).not.toHaveBeenCalled();
     expect(emitMany).not.toHaveBeenCalled();
   });
@@ -842,7 +869,7 @@ describe("recording events", () => {
     expect(emitMany).not.toHaveBeenCalled();
   });
 
-  it("purges finalized recordings past the cutoff as the system, in batches, and audits each", async () => {
+  it("purges finalized recordings past the cutoff as the system, in batches, with one summary audit row for the run", async () => {
     const cutoff = new Date("2025-12-04T00:00:00Z");
     vi.mocked(prisma.meetingRecording.findMany)
       .mockResolvedValueOnce([{ id: "r1", userId: "u1", scheduledMeetingId: null }] as never)
@@ -853,11 +880,21 @@ describe("recording events", () => {
     );
     expect(emitMany).toHaveBeenCalledExactlyOnceWith(prisma, [
       expect.objectContaining({
-        type: "meeting_recording.discarded",
+        type: "meeting_recording.expired",
         actor: { kind: "system" },
         data: { ownerId: "u1", scheduledMeetingId: null, reason: "retention" },
       }),
     ]);
+    expect(logAuditEvent).toHaveBeenCalledExactlyOnceWith({
+      action: "recording.system_removal",
+      metadata: { reason: "retention", count: 1 },
+    });
+  });
+
+  it("writes no summary row when nothing was due for retention", async () => {
+    vi.mocked(prisma.meetingRecording.findMany).mockResolvedValue([]);
+    expect(await purgeExpiredRecordings(new Date())).toBe(0);
+    expect(logAuditEvent).not.toHaveBeenCalled();
   });
 
   it("emits transcribed once a result is applied, and failed when it carries an error", async () => {

@@ -385,6 +385,7 @@ export const AUDIT_ACTIONS = [
   "recording.start",
   "recording.stop",
   "recording.discard",
+  "recording.system_removal",
   "release_note.publish",
   "release_note.dismiss",
   // metadata.name on add; the row itself keeps the name after a delete.
