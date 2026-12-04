@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fleet, app, machine } from "./fleet-fixture";
+import type { ProjectVault } from "../vault-scope";
 
 const { prismaMock, roles, flag, loadFleet, known, rosters, info, term } = vi.hoisted(() => ({
   prismaMock: {
@@ -31,7 +32,7 @@ const roster = [
   { userId: "u2", name: "Lynn Conway", email: "lynn@example.edu" },
 ];
 
-const vault = {
+const vault: ProjectVault = {
   group: { id: "g", name: "Trails", externalId: null },
   members: [
     { id: "m1", email: "ada@example.edu", name: null, status: 2, type: 2, twoFactorEnabled: true, staffed: true },
@@ -117,7 +118,7 @@ describe("loadInfraPage access", () => {
       expect.objectContaining({ name: "Alan Kay", staffed: false, lastTerm: "26S", twoFactorEnabled: false }),
     ]);
     expect(page.vaultManage!.missing).toEqual([{ name: "Lynn Conway", email: "lynn@example.edu" }]);
-    expect(page.vaultManage!.allCollections).toEqual([{ id: "c1", name: "Collection c1" }]);
+    expect(page.vaultManage!.allCollections).toEqual([{ id: "c1", label: "Collection c1" }]);
     expect(page.vaultManage!.collections).toEqual([{ id: "c1", label: "Collection c1", items: 4, opens: 2 }]);
     expect(page.config).toMatchObject({ flyOrgSlug: "trails", vaultwardenGroupId: "g" });
     expect(page.vaultGroupUrl).toBe("https://vault.example.edu/#/organizations/org/groups");

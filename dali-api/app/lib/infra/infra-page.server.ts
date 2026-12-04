@@ -89,7 +89,13 @@ export async function loadInfraPage(
     ownLine: own ? ownAccessLine(own) : null,
     vaultManage:
       core && fleet.vault
-        ? { ...(await loadVaultManage(projectId, fleet, roster))!, allCollections: configData.knownOrgs?.vaultCollections ?? [] }
+        ? await loadVaultManage(projectId, fleet, roster).then(
+            (manage) =>
+              manage && {
+                ...manage,
+                allCollections: (configData.knownOrgs?.vaultCollections ?? []).map((c) => ({ id: c.id, label: c.name })),
+              },
+          )
         : null,
     vaultOrgUrl: fleet.vaultOrgUrl,
     vaultGroupUrl: fleet.vaultOrgUrl && fleet.vault ? `${fleet.vaultOrgUrl}/groups` : null,
@@ -155,7 +161,7 @@ async function loadVaultManage(projectId: string, fleet: ProjectFleet, roster: R
       manager: isOrgManager(m),
     };
   });
-  const inv = fleet.vault.collections;
+  const inv = vault.collections;
   return {
     groupName: vault.group.name,
     members,

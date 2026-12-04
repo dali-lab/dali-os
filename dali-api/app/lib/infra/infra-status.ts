@@ -57,7 +57,7 @@ export type FlyDay = {
 
 const dayStart = (iso: string) => iso.slice(0, 10);
 
-export function recentFlyDays<T extends { day: string }>(rows: T[], now: Date, days = WATCH.windowDays): T[] {
+export function recentFlyDays<T extends { day: string }>(rows: T[], now: Date, days: number = WATCH.windowDays): T[] {
   const from = dayStart(new Date(now.getTime() - (days - 1) * 86_400_000).toISOString());
   return rows.filter((r) => r.day >= from);
 }

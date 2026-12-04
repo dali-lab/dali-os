@@ -837,9 +837,32 @@ export async function loadProjectDetail({
     memberDirectory: boardOptions.members,
   });
 
+  const [nextPartnerMeeting, renewalStatus] = await Promise.all([
+    partnerships.length > 0
+      ? prisma.partnerMeeting.findFirst({
+          where: {
+            scheduledAt: { gte: partnershipNow },
+            application: { resultingProjectId: project.id },
+          },
+          orderBy: { scheduledAt: "asc" },
+          select: { scheduledAt: true },
+        })
+      : null,
+    core && current
+      ? prisma.projectTermStatus.findFirst({
+          where: { projectId: project.id, termId: current.id, nextStepDueAt: { not: null } },
+          select: { nextStepDueAt: true },
+        })
+      : null,
+  ]);
+
   return {
     progress,
     infra,
+    overview: {
+      partnerCheckInAt: nextPartnerMeeting?.scheduledAt.toISOString() ?? null,
+      renewalDecisionDueAt: renewalStatus?.nextStepDueAt?.toISOString() ?? null,
+    },
     showcasePublished: publishedShowcase !== null,
     // Core-only fields are redacted server-side, not just hidden in JSX: this
     // payload goes to every viewer who can open the project, so gating only

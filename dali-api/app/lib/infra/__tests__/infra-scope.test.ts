@@ -561,6 +561,8 @@ describe("flyDayTotals", () => {
     errors_5xx: requests / 100,
     p95_ms: p95,
     memory_peak_bytes: mem,
+    memory_total_bytes: null,
+    machine_hours: null,
   });
   const rows = [row("web", 1000, 300, 5e8), row("api", 200, 900, null), row("web", 50, null, null, "2026-10-25")];
 

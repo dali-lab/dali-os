@@ -7,8 +7,8 @@ import { parseJson } from "~/lib/validate";
 import { logAuditEvent } from "~/lib/audit";
 import { prisma } from "~/lib/db.server";
 import { refreshProjectInfra } from "~/jobs/infra-snapshot.server";
-import { encryptSecret, infraCryptoConfigured } from "~/lib/infra/crypto.server";
-import * as fly from "~/lib/infra/fly.server";
+import { infraCryptoConfigured } from "~/lib/infra/crypto.server";
+import { saveFlyOrgToken, verifyFlyOrgToken } from "~/lib/infra/fly-org.server";
 
 const Body = z.object({
   orgSlug: z.string().trim().regex(/^[a-z0-9][a-z0-9-]{0,62}$/),
@@ -42,26 +42,11 @@ export async function action({ request }: Route.ActionArgs) {
     );
   }
 
-  let apps: Awaited<ReturnType<typeof fly.listApps>>;
-  try {
-    apps = await fly.listApps(token, orgSlug);
-  } catch (err) {
-    if (err instanceof fly.FlyApiError && [401, 403, 404].includes(err.status)) {
-      return Response.json(
-        { error: `Fly didn't accept this token for ${orgSlug}. It needs to be an org token for that org.` },
-        { status: 400 },
-      );
-    }
-    return Response.json({ error: "Fly couldn't be reached to check the token. Try again." }, { status: 502 });
-  }
+  const check = await verifyFlyOrgToken(token, orgSlug);
+  if (!check.ok) return Response.json({ error: check.error }, { status: check.status });
+  const apps = { length: check.apps };
 
-  const existing = await prisma.infraFlyOrgToken.findUnique({ where: { orgSlug }, select: { orgSlug: true } });
-  const tokenEnc = encryptSecret(token);
-  await prisma.infraFlyOrgToken.upsert({
-    where: { orgSlug },
-    create: { orgSlug, tokenEnc, createdById: auth.user.sub },
-    update: { tokenEnc, createdById: auth.user.sub },
-  });
+  const { replaced } = await saveFlyOrgToken(orgSlug, token, auth.user.sub);
 
   let wholeOrg: boolean | null = null;
   if (project && project.flyOrgSlug !== orgSlug) {
@@ -74,7 +59,7 @@ export async function action({ request }: Route.ActionArgs) {
     action: "infra.fly.org.link",
     userId: auth.user.sub,
     targetId: orgSlug,
-    metadata: { projectId: project?.id ?? null, apps: apps.length, wholeOrg, replacedToken: !!existing },
+    metadata: { projectId: project?.id ?? null, apps: apps.length, wholeOrg, replacedToken: replaced },
     request,
   });
 
