@@ -75,6 +75,7 @@ export const auth = betterAuth({
       daliEmail: { type: "string", required: false, input: false },
       dartmouthEmail: { type: "string", required: false, input: false },
       personalEmail: { type: "string", required: false, input: false },
+      isService: { type: "boolean", required: false, input: false },
     },
   },
 
@@ -303,6 +304,13 @@ export const auth = betterAuth({
   databaseHooks: {
     session: {
       create: {
+        before: async (session) => {
+          const user = await prisma.user.findUnique({
+            where: { id: session.userId },
+            select: { isService: true },
+          });
+          if (user?.isService) return false;
+        },
         after: auditSessionCreated,
       },
     },

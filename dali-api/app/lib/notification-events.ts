@@ -36,7 +36,8 @@ export type EventDef = {
     | "Partners"
     | "People"
     | "Community"
-    | "Expenses";
+    | "Expenses"
+    | "Developer";
   label: string;
   description: string;
   // The in-app row IS the workflow surface (RSVP buttons, form todo,
@@ -198,6 +199,28 @@ export const EVENT_TYPES = {
     label: "Task deadline reminders",
     description: "A day before and at the moment a task you're assigned is due.",
     defaults: { inApp: true, desktop: true, slackDm: true, email: "Off" },
+  },
+  "api-key.expiring": {
+    kind: "General",
+    area: "Developer",
+    label: "API key expiring",
+    description: "A week before one of your API keys, or a key on a service account you answer for, expires.",
+    defaults: { inApp: true, desktop: false, slackDm: false, email: "Instant" },
+  },
+  "webhook.disabled": {
+    kind: "General",
+    area: "Developer",
+    label: "Webhook turned off",
+    description: "When a webhook you own, or one on a service account you answer for, is turned off after repeated failures.",
+    defaults: { inApp: true, desktop: false, slackDm: false, email: "Instant" },
+  },
+  "service-account.disabled": {
+    kind: "General",
+    area: "Developer",
+    label: "Service account turned off",
+    description: "When the member responsible for a service account leaves the lab and its account is turned off.",
+    adminOnly: true,
+    defaults: { inApp: true, desktop: false, slackDm: false, email: "Instant" },
   },
   "alumni.outreach_no_reply": {
     kind: "General",

@@ -1,5 +1,5 @@
 import { isIP } from "node:net";
-import { isPrivateAddress } from "~/lib/pdf/render-guard.server";
+import { isPrivateAddress } from "~/lib/net-guard.server";
 import { pinnedRequest } from "~/lib/safe-fetch.server";
 
 export interface LinkPreview {

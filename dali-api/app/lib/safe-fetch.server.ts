@@ -2,7 +2,7 @@ import { lookup as dnsLookup } from "node:dns";
 import http from "node:http";
 import https from "node:https";
 import { Readable } from "node:stream";
-import { isPrivateAddress } from "~/lib/pdf/render-guard.server";
+import { isPrivateAddress } from "~/lib/net-guard.server";
 
 export const publicOnlyLookup: typeof dnsLookup = ((host: string, options: unknown, cb: unknown) => {
   const callback = (typeof options === "function" ? options : cb) as (err: Error | null, address?: unknown, family?: number) => void;

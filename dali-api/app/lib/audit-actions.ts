@@ -216,6 +216,20 @@ export const AUDIT_ACTIONS = [
   "mcp.tool_read",
   "mcp.resource_read",
   "mcp.prompt_rendered",
+  // targetId is the ApiKey id; metadata carries the owner and scopes. "expire" is written by the expiry job.
+  "api_key.create",
+  "api_key.revoke",
+  "api_key.expire",
+  // targetId is the ServiceAccount id.
+  "service_account.create",
+  "service_account.update",
+  "service_account.disable",
+  // targetId is the WebhookSubscription id; the secret itself is never in metadata.
+  "webhook.create",
+  "webhook.update",
+  "webhook.delete",
+  "webhook.secret.rotate",
+  "webhook.secret.reveal",
   "partner.org.create",
   "partner.org.update",
   "partner.org.delete",
@@ -403,6 +417,9 @@ const AREA_ALIASES: Record<string, string> = {
 const AREA_LABELS: Record<string, string> = {
   auth: "Sign-in and access",
   mcp: "MCP",
+  api_key: "API keys",
+  service_account: "Service accounts",
+  webhook: "Webhooks",
   "feature-flags": "Feature flags",
   release_note: "Release notes",
 };

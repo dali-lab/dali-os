@@ -21,6 +21,11 @@ enum MembershipStatus {
 model User {
   // unique identifier
   id String @id @default(cuid())
+  // A non-person identity backing a ServiceAccount: no sign-in, hidden from people lists.
+  isService Boolean @default(false)
+  apiKeys ApiKey[]
+  serviceAccount ServiceAccount?
+  webhookSubscriptions WebhookSubscription[]
   bookingLinks BookingLink[]
   bookingsAsGuest Booking[] @relation("BookingGuest")
   slidePresentations SlidePresentation[]
@@ -4144,6 +4149,7 @@ enum AssignmentType {
 // ─── Project workspace ───────────────────────────────────────────────────────
 
 model Project {
+  serviceAccounts ServiceAccount[]
   id            String  @id @default(cuid())
   expenses      Expense[]
   name          String
@@ -8123,7 +8129,7 @@ enum BlogVisibility {
 }
 
 // A member-written post on the /stories front page. Internal posts stay in
-// the app; Public ones are also served to dali.website (api/public/blogs).
+// the app; Public ones are also served to dali.website (api/v1/public/blogs).
 // The body is the collab room `blogPost:{id}:body`, synced back to contentJson
 // (see COLLAB_SOURCES) along with the excerpt and cover derived from it.
 model BlogPost {
@@ -8904,8 +8910,112 @@ model Event {
   occurredAt   DateTime       @default(now())
   position     BigInt?        @unique
   dispatchedAt DateTime?
+  webhookDeliveries WebhookDelivery[]
 
   @@index([dispatchedAt, occurredAt])
   @@index([entityType, entityId])
   @@index([type, position])
+}
+
+enum ServiceAccountPolicy {
+  member_read
+  public_site
+  project
+}
+
+enum WebhookDeliveryStatus {
+  pending
+  delivered
+  failed
+  gave_up
+}
+
+// A non-person identity owned by a responsible member; backed by a User row with isService = true.
+model ServiceAccount {
+  id                String               @id @default(cuid())
+  userId            String               @unique
+  name              String
+  description       String
+  responsibleUserId String
+  policy            ServiceAccountPolicy
+  projectId         String?
+  createdById       String
+  createdAt         DateTime             @default(now())
+  disabledAt        DateTime?
+
+  user                 User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project              Project?              @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  apiKeys              ApiKey[]
+  webhookSubscriptions WebhookSubscription[]
+
+  @@index([responsibleUserId])
+}
+
+// Exactly one of userId / serviceAccountId is set (check constraint in the migration).
+model ApiKey {
+  id               String    @id @default(cuid())
+  name             String
+  prefix           String
+  hash             String    @unique
+  scopes           String[]
+  userId           String?
+  serviceAccountId String?
+  createdById      String
+  createdAt        DateTime  @default(now())
+  expiresAt        DateTime
+  lastUsedAt       DateTime?
+  lastUsedIp       String?
+  revokedAt        DateTime?
+  expiryRemindedAt DateTime?
+
+  user           User?           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  serviceAccount ServiceAccount? @relation(fields: [serviceAccountId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([serviceAccountId])
+}
+
+// Exactly one of userId / serviceAccountId is set (check constraint in the migration).
+model WebhookSubscription {
+  id                  String    @id @default(cuid())
+  name                String
+  url                 String
+  eventTypes          String[]
+  secretEnc           String
+  userId              String?
+  serviceAccountId    String?
+  createdById         String
+  createdAt           DateTime  @default(now())
+  disabledAt          DateTime?
+  disabledReason      String?
+  consecutiveFailures Int       @default(0)
+
+  user           User?           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  serviceAccount ServiceAccount? @relation(fields: [serviceAccountId], references: [id], onDelete: Cascade)
+  deliveries     WebhookDelivery[]
+
+  @@index([userId])
+  @@index([serviceAccountId])
+}
+
+model WebhookDelivery {
+  id             String                @id @default(cuid())
+  subscriptionId String
+  eventId        String
+  status         WebhookDeliveryStatus @default(pending)
+  attempts       Int                   @default(0)
+  nextAttemptAt  DateTime
+  lastStatusCode Int?
+  lastError      String?
+  durationMs     Int?
+  deliveredAt    DateTime?
+  createdAt      DateTime              @default(now())
+
+  subscription WebhookSubscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  event        Event               @relation(fields: [eventId], references: [id])
+
+  @@unique([subscriptionId, eventId])
+  @@index([status, nextAttemptAt])
+  @@index([eventId])
+  @@index([createdAt])
 }
