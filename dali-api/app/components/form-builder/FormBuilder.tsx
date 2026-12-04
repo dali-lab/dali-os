@@ -74,6 +74,8 @@ import { formDraftName } from '~/collab/roomName'
 import { useUndoKeys } from '~/hooks/useUndoKeys'
 import { SearchInput } from '~/components/ui/SearchInput'
 import { useOsChrome } from '~/components/os-chrome'
+import { TextInput } from "~/components/ui/TextInput";
+import { TextArea } from "~/components/ui/TextArea";
 
 type QuestionType = Question['type']
 
@@ -687,8 +689,7 @@ export function FormBuilderTab({
             <label className="block text-sm font-medium text-foreground/80 mb-1">
               Question Label <span className="os-required-mark">*</span>
             </label>
-            <input
-              type="text"
+            <TextInput
               value={editForm.data?.label || ''}
               onChange={(e) =>
                 setEditForm({
@@ -699,7 +700,6 @@ export function FormBuilderTab({
                   },
                 })
               }
-              className="block w-full"
               placeholder="e.g. What is your major?"
             />
             <p className="mt-1 text-xs text-muted-foreground">
@@ -789,8 +789,7 @@ export function FormBuilderTab({
             <label className="block text-sm font-medium text-foreground/80 mb-1">
               Description (Optional)
             </label>
-            <input
-              type="text"
+            <TextInput
               value={editForm.data?.description || ''}
               onChange={(e) =>
                 setEditForm({
@@ -801,7 +800,6 @@ export function FormBuilderTab({
                   },
                 })
               }
-              className="block w-full"
               placeholder="e.g. Keep it under 200 words."
             />
           </div>
@@ -813,16 +811,17 @@ export function FormBuilderTab({
                 onChange={(e) => setMaxWordsEnabled(e.target.checked)}
                 label="Limit word count"
               />
-              <input
-                type="number"
-                min={1}
-                step={1}
-                disabled={!maxWordsEnabled}
-                value={maxWordsValue}
-                onChange={(e) => setMaxWordsValue(e.target.value)}
-                className="w-28 disabled:opacity-50"
-                placeholder="e.g. 200"
-              />
+              <span className="w-28">
+                <TextInput
+                  type="number"
+                  min={1}
+                  step={1}
+                  disabled={!maxWordsEnabled}
+                  value={maxWordsValue}
+                  onChange={(e) => setMaxWordsValue(e.target.value)}
+                  placeholder="e.g. 200"
+                />
+              </span>
               <span className="text-xs text-muted-foreground">words</span>
             </div>
           )}
@@ -832,11 +831,10 @@ export function FormBuilderTab({
               <label className="block text-sm font-medium text-foreground/80 mb-1">
                 Options (One per line)
               </label>
-              <textarea
+              <TextArea
                 rows={4}
                 value={optionsText}
                 onChange={(e) => setOptionsText(e.target.value)}
-                className="block w-full"
                 placeholder="Option 1&#10;Option 2&#10;Option 3"
               />
               {editForm.type === 'radio' && (
@@ -867,8 +865,7 @@ export function FormBuilderTab({
                 <label className="block text-sm font-medium text-foreground/80 mb-1">
                   1 means (Optional)
                 </label>
-                <input
-                  type="text"
+                <TextInput
                   value={editForm.data?.scaleLow || ''}
                   onChange={(e) =>
                     setEditForm({
@@ -876,7 +873,6 @@ export function FormBuilderTab({
                       data: { ...editForm.data!, scaleLow: e.target.value },
                     })
                   }
-                  className="block w-full"
                   placeholder="e.g. Not at all"
                 />
               </div>
@@ -884,8 +880,7 @@ export function FormBuilderTab({
                 <label className="block text-sm font-medium text-foreground/80 mb-1">
                   5 means (Optional)
                 </label>
-                <input
-                  type="text"
+                <TextInput
                   value={editForm.data?.scaleHigh || ''}
                   onChange={(e) =>
                     setEditForm({
@@ -893,7 +888,6 @@ export function FormBuilderTab({
                       data: { ...editForm.data!, scaleHigh: e.target.value },
                     })
                   }
-                  className="block w-full"
                   placeholder="e.g. Very much"
                 />
               </div>
@@ -906,12 +900,10 @@ export function FormBuilderTab({
                 <label className="block text-sm font-medium text-foreground/80 mb-1">
                   Minimum (Optional)
                 </label>
-                <input
-                  type="text"
+                <TextInput
                   inputMode="decimal"
                   value={minText}
                   onChange={(e) => setMinText(e.target.value)}
-                  className="block w-full"
                   placeholder="e.g. 0"
                 />
               </div>
@@ -919,12 +911,10 @@ export function FormBuilderTab({
                 <label className="block text-sm font-medium text-foreground/80 mb-1">
                   Maximum (Optional)
                 </label>
-                <input
-                  type="text"
+                <TextInput
                   inputMode="decimal"
                   value={maxText}
                   onChange={(e) => setMaxText(e.target.value)}
-                  className="block w-full"
                   placeholder="e.g. 100"
                 />
               </div>
@@ -936,11 +926,10 @@ export function FormBuilderTab({
               <label className="block text-sm font-medium text-foreground/80 mb-1">
                 Skills (One per line)
               </label>
-              <textarea
+              <TextArea
                 rows={4}
                 value={optionsText}
                 onChange={(e) => setOptionsText(e.target.value)}
-                className="block w-full"
                 placeholder="JavaScript&#10;Python&#10;React.js&#10;Figma"
               />
             </div>
@@ -1104,11 +1093,9 @@ export function FormBuilderTab({
                   </button>
                 ))}
               </div>
-              <input
-                type="text"
+              <TextInput
                 value={acceptCustom}
                 onChange={(e) => setAcceptCustom(e.target.value)}
-                className="block w-full"
                 placeholder="Additional types, e.g. .f3z, text/plain"
               />
               <p className="text-xs text-muted-foreground mt-1">
@@ -1262,18 +1249,14 @@ export function FormBuilderTab({
                               </span>
                               <span className="flex-1 border-t border-dashed border-os-container-hi" />
                             </div>
-                            <input
-                              type="text"
+                            <TextInput
                               value={q.data.label || ''}
                               onChange={(e) => updatePageBreak(q.key, { label: e.target.value })}
-                              className="block w-full"
                               placeholder="Section title (optional)"
                             />
-                            <input
-                              type="text"
+                            <TextInput
                               value={q.data.description || ''}
                               onChange={(e) => updatePageBreak(q.key, { description: e.target.value })}
-                              className="block w-full"
                               placeholder="Subtitle (optional)"
                             />
                             <ShowIfEditor

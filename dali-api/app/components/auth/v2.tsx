@@ -143,6 +143,7 @@ export function AuthInput({
         {label}
         {hint && <span className="font-normal text-os-muted">{hint}</span>}
       </span>
+      {/* eslint-disable-next-line no-restricted-syntax -- auth screens keep the DALI brand field (h-10, 14px, hover and ring); wants TextInput tone="auth" */}
       <input
         id={inputId}
         className={cn(FIELD_CLASS, "disabled:cursor-not-allowed disabled:bg-os-card/60 disabled:text-os-grey", className)}

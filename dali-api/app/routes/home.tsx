@@ -32,6 +32,7 @@ import {
   resolveUserTimeZone,
 } from "~/lib/timezone";
 import type { Route } from "./+types/home";
+import { TextInput } from "~/components/ui/TextInput";
 
 export async function loader({ request }: Route.LoaderArgs) {
   const __loaderStart = performance.now();
@@ -362,7 +363,8 @@ function HomeSearch() {
   return (
     <div ref={boxRef} className="landing-search-box">
       <div className="landing-search landing-glass">
-        <input
+        <TextInput
+          variant="bare"
           type="search"
           value={query}
           onChange={(e) => {

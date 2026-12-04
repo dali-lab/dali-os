@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { PageBarTitleValue } from '~/components/shell/page-bar-slot'
+import { TextInput } from '~/components/ui/TextInput'
 
 const TITLE_CLASS = 'font-semibold text-foreground'
 
@@ -38,22 +39,24 @@ export function RenameCrumb({ title, onRename }: { title: string; onRename: (nam
   }
 
   return (
-    <input
-      autoFocus
-      aria-label="Page name"
-      value={draft}
-      placeholder="Untitled"
-      size={Math.max(draft.length, 8)}
-      maxLength={200}
-      onChange={(e) => setDraft(e.target.value)}
-      onFocus={(e) => e.currentTarget.select()}
-      onBlur={() => finish(true)}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter') finish(true)
-        if (e.key === 'Escape') finish(false)
-      }}
-      className={`${TITLE_CLASS} min-w-0 max-w-full rounded bg-os-hover px-1 outline-none`}
-    />
+    <span className={`${TITLE_CLASS} min-w-0 max-w-full rounded bg-os-hover px-1`}>
+      <TextInput
+        variant="bare"
+        autoFocus
+        aria-label="Page name"
+        value={draft}
+        placeholder="Untitled"
+        chars={Math.max(draft.length, 8)}
+        maxLength={200}
+        onChange={(e) => setDraft(e.target.value)}
+        onFocus={(e) => e.currentTarget.select()}
+        onBlur={() => finish(true)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') finish(true)
+          if (e.key === 'Escape') finish(false)
+        }}
+      />
+    </span>
   )
 }
 

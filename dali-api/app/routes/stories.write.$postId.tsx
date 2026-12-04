@@ -32,6 +32,7 @@ import { IconButton } from "~/components/ui/IconButton";
 import { Toggle } from "~/components/ui/Toggle";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
+import { TextArea } from "~/components/ui/TextArea";
 
 export const meta: Route.MetaFunction = () => [{ title: "Write · DALI OS" }];
 
@@ -145,9 +146,11 @@ function TitleField({ title, onSave }: { title: string; onSave: (title: string) 
   }, []);
 
   return (
-    <textarea
+    <TextArea
       ref={ref}
+      variant="bare"
       rows={1}
+      style={{ lineHeight: 1.25 }}
       aria-label="Title"
       defaultValue={title === "Untitled" ? "" : title}
       placeholder="Title"
@@ -164,7 +167,7 @@ function TitleField({ title, onSave }: { title: string; onSave: (title: string) 
       }}
       // Same inline gutter as the editor below (its block-handle column),
       // so the title sits flush with the body text.
-      className="block w-full resize-none overflow-hidden bg-transparent px-3 sm:px-[54px] font-heading text-5xl font-semibold leading-tight text-foreground outline-none placeholder:text-os-muted"
+      className="overflow-hidden px-3 sm:px-[54px] font-heading text-5xl font-semibold"
     />
   );
 }
@@ -339,7 +342,7 @@ export default function BlogWritePage() {
 
           <label className="flex flex-col gap-1.5">
             <span>Summary</span>
-            <textarea
+            <TextArea
               rows={4}
               value={summary}
               placeholder={post.derivedExcerpt || "Shown under the headline"}

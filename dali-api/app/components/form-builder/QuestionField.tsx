@@ -208,6 +208,7 @@ function OtherInput({
   disabled: boolean;
 }) {
   return (
+    // eslint-disable-next-line no-restricted-syntax -- respondent fields share INPUT_BASE with ChoiceDropdown and need 16px type on mobile; wants a TextInput size for form respondents
     <input
       type="text"
       value={value}
@@ -663,6 +664,7 @@ function FileUploadField({
           {fileButtonLabel(keys.length, maxFiles, exact)}
         </button>
       ) : null}
+      {/* eslint-disable-next-line no-restricted-syntax -- respondent fields share INPUT_BASE with ChoiceDropdown and need 16px type on mobile; wants a TextInput size for form respondents */}
       <input
         ref={fileRef}
         type="file"
@@ -707,6 +709,7 @@ export function FormQuestionField({
     const overLimit = maxWords !== undefined && wordCount > maxWords;
     return (
       <div>
+        {/* eslint-disable-next-line no-restricted-syntax -- respondent fields share INPUT_BASE with ChoiceDropdown and need 16px type on mobile; wants a TextInput size for form respondents */}
         <textarea
           value={value}
           onChange={e => onChange(e.target.value)}
@@ -793,6 +796,7 @@ export function FormQuestionField({
   if (question.type === "number" || question.type === "email") {
     const isEmail = question.type === "email";
     return (
+      // eslint-disable-next-line no-restricted-syntax -- respondent fields share INPUT_BASE with ChoiceDropdown and need 16px type on mobile; wants a TextInput size for form respondents
       <input
         type="text"
         inputMode={isEmail ? "email" : "decimal"}
@@ -878,6 +882,7 @@ export function FormQuestionField({
           : "https://drive.google.com/file/d/...";
     return (
       <div>
+        {/* eslint-disable-next-line no-restricted-syntax -- respondent fields share INPUT_BASE with ChoiceDropdown and need 16px type on mobile; wants a TextInput size for form respondents */}
         <input
           type="url"
           value={value}
@@ -894,6 +899,7 @@ export function FormQuestionField({
   }
 
   return (
+    // eslint-disable-next-line no-restricted-syntax -- respondent fields share INPUT_BASE with ChoiceDropdown and need 16px type on mobile; wants a TextInput size for form respondents
     <input
       type="text"
       value={value}
