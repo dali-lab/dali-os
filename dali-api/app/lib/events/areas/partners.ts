@@ -116,6 +116,14 @@ export const PARTNERS_EVENTS = {
     visibility: "partner-application",
     audit: false,
   },
+  "partner.contract.sent": {
+    label: "Partner contract sent for signature",
+    area: "partners",
+    entity: "PartnerApplication",
+    data: z.object({ documentId: z.string(), bindingId: z.string() }),
+    visibility: "partner-application",
+    audit: { action: "partner.contract.send" },
+  },
   "partner.application.deleted": {
     label: "Partner application deleted",
     area: "partners",

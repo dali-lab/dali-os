@@ -1,10 +1,15 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/partners/lib/partner-emails.server");
 vi.mock("~/partners/lib/partner-notify.server", () => ({ notifyPartners: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
+import { emit } from "~/lib/events/emit.server";
 import { sendContractSentEmail } from "~/partners/lib/partner-emails.server";
 import { notifyPartners } from "~/partners/lib/partner-notify.server";
 import {
@@ -30,6 +35,7 @@ const orgWith = (primaryContactId: string | null, memberships = [{ id: "m1", con
 
 beforeEach(() => {
   vi.clearAllMocks();
+  db.$transaction = vi.fn((fn: (t: unknown) => unknown) => fn(db));
   db.partnerActivity.create.mockResolvedValue({});
   db.partnerApplication.updateMany.mockResolvedValue({ count: 1 });
 });
@@ -166,13 +172,22 @@ describe("sendPartnerContract", () => {
     db.partnerApplication.update.mockResolvedValue({});
     db.signingSignature.upsert.mockResolvedValue({});
 
+    const request = new Request("http://x");
     const result = await sendPartnerContract({
       applicationId: APP_ID,
       documentId: "doc-1",
       actorUserId: "core-1",
+      request,
     });
 
     expect(result).toEqual({ ok: true, bindingId: "binding-1" });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "partner.contract.sent",
+      entityId: APP_ID,
+      actor: { kind: "member", userId: "core-1" },
+      data: { documentId: "doc-1", bindingId: "binding-1" },
+      request,
+    });
     expect(db.signingBinding.upsert).toHaveBeenCalledWith({
       where: { documentId_scopeKey: { documentId: "doc-1", scopeKey: `partner-app:${APP_ID}` } },
       create: { documentId: "doc-1", versionId: "ver-1", scopeKey: `partner-app:${APP_ID}` },
@@ -194,6 +209,19 @@ describe("sendPartnerContract", () => {
       expect.stringContaining(`/partner/applications/${APP_ID}/sign-contract`),
       { applicationId: APP_ID, actorUserId: expect.any(String) },
     );
+  });
+
+  it("emits nothing and sends no email when the binding write throws", async () => {
+    db.partnerApplication.findUnique.mockResolvedValue({
+      id: APP_ID,
+      applicantContact: { ...applicant, name: "Ada", email: "ada@acme.com" },
+      partnerOrg: null,
+    });
+    db.signingDocumentVersion.findFirst.mockResolvedValue({ id: "ver-1", body: [] });
+    db.signingBinding.upsert.mockRejectedValue(new Error("boom"));
+    await expect(sendPartnerContract({ applicationId: APP_ID, documentId: "doc-1", actorUserId: "core-1" })).rejects.toThrow("boom");
+    expect(emit).not.toHaveBeenCalled();
+    expect(sendContractSentEmail).not.toHaveBeenCalled();
   });
 
   it("emails the org's primary contact instead of the applicant", async () => {
