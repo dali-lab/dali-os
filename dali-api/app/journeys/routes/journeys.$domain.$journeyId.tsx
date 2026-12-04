@@ -1,14 +1,19 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, redirect, useFetcher } from "react-router";
-import { ArrowRight, Pencil, PartyPopper, RotateCcw } from "lucide-react";
+import { Link, redirect, useFetcher, useSearchParams } from "react-router";
+import { ArrowRight, Maximize2, Minimize2, Pencil, PartyPopper, RotateCcw } from "lucide-react";
 import type { Route } from "./+types/journeys.$domain.$journeyId";
 import { useOsChrome } from "~/components/os-chrome";
+import { Avatar } from "~/components/ui/Avatar";
 import { buttonClasses } from "~/components/ui/Button";
+import { IconButton } from "~/components/ui/IconButton";
+import { Z } from "~/components/ui/z";
 import { useDialog } from "~/components/ui/dialog";
 import { cn } from "~/lib/cn";
 import { JourneyGraph } from "~/journeys/components/graph/JourneyGraph";
 import { ProgressBar } from "~/journeys/components/JourneyCards";
+import { ModuleListView } from "~/journeys/components/ModuleListView";
 import { ModulePreviewPanel } from "~/journeys/components/ModulePreviewPanel";
+import { Segmented } from "~/components/ui/Segmented";
 import { findDomain, loadLearnerJourney, requireJourneyViewer, toDomain } from "~/journeys/lib/journeys.server";
 import { progressAction } from "~/journeys/lib/progress-action.server";
 import { getJourneyProgress, journeyTitle, nextAvailableModule } from "~/journeys/lib/journey";
@@ -45,12 +50,43 @@ const LEGEND = [
 ];
 
 export default function JourneyMap({ loaderData }: Route.ComponentProps) {
-  const { domain, journey, role, creator, completed: completedKeys, preview } = loaderData;
+  const { domain, journey, role, creator, completed: completedKeys, preview, updateAvailable } = loaderData;
   const { pageTitle, bodyText } = useOsChrome();
   const dialog = useDialog();
   const reset = useFetcher();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   useEffect(() => setSelectedId(null), [journey.id]);
+
+  const [params, setParams] = useSearchParams();
+  const layout: "map" | "list" = params.get("layout") === "list" ? "list" : "map";
+  const setLayout = (next: "map" | "list") =>
+    setParams(
+      (prev) => {
+        const p = new URLSearchParams(prev);
+        if (next === "list") p.set("layout", "list");
+        else p.delete("layout");
+        return p;
+      },
+      { replace: true },
+    );
+
+  const [fullscreen, setFullscreen] = useState(false);
+  useEffect(() => {
+    if (!fullscreen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setFullscreen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [fullscreen]);
+  useEffect(() => {
+    if (!fullscreen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [fullscreen]);
 
   const completed = useMemo(() => new Set(completedKeys), [completedKeys]);
   const basePath = preview ? previewPath(domain.slug, journey.id) : journeyPath(domain.slug, journey.id);
@@ -68,16 +104,42 @@ export default function JourneyMap({ loaderData }: Route.ComponentProps) {
     if (ok) reset.submit({ intent: "reset" }, { method: "post" });
   };
 
+  const adopt = useFetcher();
+  const handleAdopt = async () => {
+    const ok = await dialog.confirm({
+      title: "Switch to the newest version?",
+      description: "You'll get the updated journey. Progress on parts that no longer exist is dropped.",
+      confirmLabel: "Switch",
+    });
+    if (ok) adopt.submit({ intent: "adopt-version" }, { method: "post" });
+  };
+
   return (
     <div className="flex min-h-[720px] flex-1 flex-col gap-6 md:min-h-0">
       {preview && <PreviewBanner editHref={editPath(domain.slug, journey.id)} />}
+      {updateAvailable && (
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-os-card bg-os-card px-5 py-3">
+          <p className="text-sm text-os-grey">
+            <span className="font-medium text-foreground">This journey was updated.</span> You're still on the version
+            you started.
+          </p>
+          <button type="button" onClick={handleAdopt} disabled={adopt.state !== "idle"} className={buttonClasses("primary", "sm")}>
+            Switch to the newest version
+          </button>
+        </div>
+      )}
       <header className="flex shrink-0 flex-col gap-5">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0 max-w-2xl">
             <BackLink to={domainPath(domain.slug)}>{`${domain.name} journeys`}</BackLink>
             <h1 className={cn(pageTitle, "mt-2")}>{journeyTitle(journey)}</h1>
             {journey.description && <p className={cn(bodyText, "mt-2")}>{journey.description}</p>}
-            {creator && <p className="mt-2 text-sm text-os-muted">Created by {creator}</p>}
+            {creator && (
+              <p className="mt-2 flex items-center gap-1.5 text-sm text-os-muted">
+                <Avatar photoUrl={creator.photoUrl} name={creator.name} size="xs" className="shrink-0" />
+                Created by {creator.name}
+              </p>
+            )}
           </div>
           {role && !preview && (
             <div className="flex shrink-0 items-center gap-2">
@@ -121,12 +183,36 @@ export default function JourneyMap({ loaderData }: Route.ComponentProps) {
               Journey complete
             </span>
           )}
+          <div className="ml-auto">
+            <Segmented
+              ariaLabel="Module layout"
+              size="sm"
+              value={layout}
+              onChange={setLayout}
+              options={[
+                { value: "map", label: "Map" },
+                { value: "list", label: "List" },
+              ]}
+            />
+          </div>
         </div>
       </header>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-4">
-        <div className="relative h-[300px] shrink-0 overflow-hidden rounded-os-card bg-os-well">
+      {layout === "list" ? (
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <ModuleListView journey={journey} basePath={basePath} completed={completed} openAll={preview} />
+        </div>
+      ) : (
+      <div className={cn("flex min-h-0 flex-1 flex-col gap-4", fullscreen && `fixed inset-0 ${Z.takeover} bg-os-bg p-4 sm:p-6`)}>
+        <div className={cn("relative min-h-0 flex-1 overflow-hidden rounded-os-card bg-os-well", !fullscreen && "min-h-[240px]")}>
           <JourneyGraph journey={journey} completed={completed} openAll={preview} selectedId={selectedId} onSelect={setSelectedId} />
+          <div className="absolute right-4 top-4">
+            <IconButton
+              label={fullscreen ? "Exit full screen (Esc)" : "Full screen"}
+              icon={fullscreen ? Minimize2 : Maximize2}
+              onClick={() => setFullscreen((f) => !f)}
+            />
+          </div>
           <div className="pointer-events-none absolute left-4 top-4 flex flex-wrap items-center gap-4 rounded-full bg-os-bg/90 px-4 py-2 text-xs text-os-grey">
             {LEGEND.map((l) => (
               <span key={l.label} className="flex items-center gap-1.5">
@@ -136,20 +222,26 @@ export default function JourneyMap({ loaderData }: Route.ComponentProps) {
             ))}
           </div>
         </div>
-        {selected ? (
-          <ModulePreviewPanel
-            key={selected.id}
-            basePath={basePath}
-            journey={journey}
-            module={selected}
-            completed={completed}
-            openAll={preview}
-            onSelect={setSelectedId}
-          />
-        ) : (
-          <p className="px-1 text-sm text-os-muted">Select a module on the map to see what's inside.</p>
-        )}
+        <div
+          className={cn(
+            "shrink-0 overflow-hidden transition-[max-height] duration-300 ease-out",
+            selected ? "max-h-[480px]" : "max-h-0",
+          )}
+        >
+          {selected && (
+            <ModulePreviewPanel
+              key={selected.id}
+              basePath={basePath}
+              journey={journey}
+              module={selected}
+              completed={completed}
+              openAll={preview}
+              onSelect={setSelectedId}
+            />
+          )}
+        </div>
       </div>
+      )}
     </div>
   );
 }

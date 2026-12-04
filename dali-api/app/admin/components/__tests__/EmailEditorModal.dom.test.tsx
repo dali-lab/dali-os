@@ -43,6 +43,8 @@ function render(response?: Record<string, unknown>) {
   act(() => root.render(createElement(EmailEditorModal, { templateKey: key, onClose })));
 }
 
+const previewDoc = () => document.querySelector<HTMLIFrameElement>('iframe[title="Email message"]')!.contentDocument!;
+
 function button(name: string) {
   const el = [...document.querySelectorAll("button")].find(
     (b) => b.textContent?.trim() === name || b.getAttribute("aria-label") === name,
@@ -109,6 +111,26 @@ describe("EmailEditorModal", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it("previews the email as it sends, in the frame with the subject as the headline", () => {
+    render();
+    const doc = previewDoc();
+    expect(doc.querySelector(".mf-card")).not.toBeNull();
+    expect(doc.querySelector("h1")?.textContent).toBe("Hello Alex");
+    expect(doc.body.textContent).toContain("Welcome aboard.");
+    expect(document.body.textContent).toContain("Subject: Hello Alex");
+  });
+
+  it("lays the preview out like the sent letter, with details and buttons", () => {
+    fetcherData = {
+      rows: [{ ...row, body: 'When: Monday\nWhere: Pod Appa\n\n<a href="https://x.edu">Schedule your interview</a>' }],
+      versions: [],
+    };
+    act(() => root.render(createElement(EmailEditorModal, { templateKey: key, onClose })));
+    const doc = previewDoc();
+    expect(doc.querySelector(".mf-tint")?.textContent).toContain("Pod Appa");
+    expect(doc.querySelector('a[href="https://x.edu"]')?.closest("td")?.getAttribute("bgcolor")).toBe("#2f5fb5");
+  });
+
   it("labels the dialog with the template name", () => {
     render();
     const dialog = document.querySelector('[role="dialog"]')!;
@@ -127,7 +149,7 @@ describe("EmailEditorModal", () => {
 
     it("previews with them", () => {
       renderWaitlisted({ respondBy: "Friday, January 8, 2027" });
-      expect(document.body.textContent).toContain("Reply by Friday, January 8, 2027");
+      expect(previewDoc().body.textContent).toContain("Reply by Friday, January 8, 2027");
       expect(document.body.textContent).toContain("Preview with this cycle's dates and sample values");
     });
 
@@ -144,7 +166,7 @@ describe("EmailEditorModal", () => {
       renderWaitlisted();
       act(() => button("Send test").click());
       expect(submit.mock.calls[0]![0]).not.toHaveProperty("sample");
-      expect(document.body.textContent).toContain("Reply by Monday, June 8, 2026");
+      expect(previewDoc().body.textContent).toContain("Reply by Monday, June 8, 2026");
     });
   });
 });

@@ -30,7 +30,6 @@ vi.mock("~/members/lib/welcome.server", () => ({
       tempPassword: provision?.daliTempPassword ?? "password-fallback",
     }),
   ),
-  acceptanceLogoHtml: vi.fn(() => "<logo/>"),
 }));
 vi.mock("~/members/lib/provisioning.server", () => ({
   provisionNewMember: vi.fn().mockResolvedValue({
@@ -189,7 +188,10 @@ describe("POST /api/hiring/decisions/:id/release", () => {
     // The letter renders the credential placeholders itself, and the logo is
     // appended in code.
     expect(emailCall.bodyHtml).toContain("Log in with email-pending and password-fallback.");
-    expect(emailCall.bodyHtml).toContain("<logo/>");
+    expect(emailCall.bodyHtml).toContain('class="mf-card"');
+    expect(emailCall.bodyHtml).not.toContain("Notification settings");
+    expect(emailCall.bodyText).toMatch(/DALI Lab · Dartmouth College$/);
+    expect(emailCall.bodyHtml).not.toContain("logo-blue.png");
   });
 
   it("refuses an Accepted release whose letter dropped a credential placeholder", async () => {
@@ -476,11 +478,10 @@ describe("POST /api/hiring/decisions/:id/release", () => {
     expect(promoteToMember).not.toHaveBeenCalled();
     expect(provisionNewMember).not.toHaveBeenCalled();
     expect(sendWelcome).not.toHaveBeenCalled();
-    // …but the decision email still goes out — without credentials or the logo.
+    // …but the decision email still goes out, without credentials.
     const emailCall = mockEnqueue.mock.calls.map((c: any[]) => c[0]).find((a: any) => a.channel === "email");
     expect(emailCall).toBeDefined();
     expect(acceptanceEmailVars).not.toHaveBeenCalled();
-    expect(emailCall.bodyHtml).not.toContain("<logo/>");
   });
 
   it("still releases (201) when provisioning throws — failure is isolated", async () => {

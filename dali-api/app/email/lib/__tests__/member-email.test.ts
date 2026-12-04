@@ -5,7 +5,6 @@ import { renderMemberEmailDocument, type MemberEmailArgs } from "~/email/lib/mem
 const BASE = "https://os.dali.dartmouth.edu";
 
 const ARGS: MemberEmailArgs = {
-  area: "Tasks",
   title: "Task assigned: ship the thing",
   body: "You were assigned a task.\n\nIt is due Friday.",
   link: `${BASE}/projects/1/tasks/2`,
@@ -58,16 +57,6 @@ describe("renderMemberEmailDocument content", () => {
 describe("renderMemberEmailDocument escaping", () => {
   // The fragment interpolated these raw. Names and titles come from the DB and
   // carry whatever a member or partner typed.
-  it("escapes the area and eyebrow context", () => {
-    const { html } = renderMemberEmailDocument({
-      ...ARGS,
-      area: "<img src=x>",
-      eyebrowContext: "<b>ctx</b>",
-    });
-    expect(html).not.toContain("<img");
-    expect(html).not.toContain("<b>ctx");
-  });
-
   it("escapes the title", () => {
     const { html } = renderMemberEmailDocument({
       ...ARGS,
@@ -121,12 +110,30 @@ describe("renderMemberEmailDocument text part", () => {
 });
 
 describe("renderMemberEmailDocument frame", () => {
-  it("shows the headline in an h1 and the area in the bar and eyebrow", () => {
-    const { html } = renderMemberEmailDocument({ ...ARGS, eyebrowContext: "Project Atlas" });
+  it("opens on the dali.os wordmark, then the headline in an h1", () => {
+    const { html } = renderMemberEmailDocument(ARGS);
+    const card = html.indexOf('class="mf-card"');
+    expect(words(html.slice(html.indexOf(">", card) + 1))).toMatch(
+      /^dali\.os Task assigned: ship the thing/,
+    );
     expect(html).toMatch(/<h1[^>]*>Task assigned: ship the thing<\/h1>/);
-    expect(html).toContain("dali.os");
-    expect(words(html)).toContain("TASKS · Project Atlas");
-    expect(html).toContain(">Tasks</td>");
+  });
+
+  it("lightens the wordmark in dark mode", () => {
+    const { html } = renderMemberEmailDocument(ARGS);
+    expect(html).toContain('.mf-accent:not([class^="x_"]) { color:#8fb6f2 !important; }');
+    expect(html).toMatch(/class="mf-pad mf-accent"[^>]*>dali\.os</);
+    expect(html).toContain('.mf-body:not([class^="x_"]) p a, .mf-body:not([class^="x_"]) li a { color:#8fb6f2 !important; }');
+  });
+
+  it("has no top bar divider, area label or eyebrow above the headline", () => {
+    const { html } = renderMemberEmailDocument(ARGS);
+    const card = html.indexOf('class="mf-card"');
+    const top = html.slice(html.indexOf(">", card) + 1, html.indexOf("<h1"));
+    expect(top).not.toContain("border-bottom");
+    expect(top).not.toContain("text-transform:uppercase");
+    expect(top).not.toContain("<img");
+    expect(words(top)).toBe("dali.os");
   });
 
   it("renders the primary button with the link and label", () => {
@@ -137,15 +144,14 @@ describe("renderMemberEmailDocument frame", () => {
     expect(html).toContain("#2f5fb5");
   });
 
-  it("falls back to the default label and area", () => {
+  it("falls back to the default button label", () => {
     const { html } = renderMemberEmailDocument({ title: "Hi", link: `${BASE}/x`, baseUrl: BASE });
     expect(html).toContain(">Open in DALI OS</a>");
-    expect(words(html)).toContain("NOTIFICATIONS");
   });
 
   it("ends with the footer and a settings link honouring settingsPath", () => {
     const { html } = renderMemberEmailDocument({ ...ARGS, settingsPath: "/portal/settings" });
-    expect(html).toContain("DALI OS &middot; DALI Lab at Dartmouth");
+    expect(html).toContain("Dartmouth College &middot; Hanover, NH");
     expect(html).toContain(`<a href="${BASE}/portal/settings"`);
     expect(words(html)).toContain("Notification settings");
   });
@@ -158,7 +164,7 @@ describe("renderMemberEmailDocument frame", () => {
     const { html, text } = renderMemberEmailDocument(ARGS);
     expect(html).not.toContain("#00adab");
     expect(html).not.toContain("width=\"56\"");
-    expect(html).not.toContain("<img");
+    expect(html.match(/<img\b/g)).toHaveLength(1);
     expect(links(html)).toHaveLength(2);
     expect(text).not.toContain("wrote");
   });
@@ -211,14 +217,5 @@ describe("renderMemberEmailDocument opt-in blocks", () => {
     expect(links(html)).toContain(`${BASE}/rsvp/no`);
     expect(html).toContain("mf-outline");
     expect(text).toContain(`Not going: ${BASE}/rsvp/no`);
-  });
-
-  it("shows the eyebrow icon only for an https url", () => {
-    expect(
-      renderMemberEmailDocument({ ...ARGS, eyebrowIcon: "https://cdn.example.edu/a.png" }).html,
-    ).toContain('<img src="https://cdn.example.edu/a.png"');
-    expect(
-      renderMemberEmailDocument({ ...ARGS, eyebrowIcon: "javascript:alert(1)" }).html,
-    ).not.toContain("<img");
   });
 });

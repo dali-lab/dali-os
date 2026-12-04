@@ -273,7 +273,9 @@ export async function getOrganizationPlan(orgId: string): Promise<string | null>
 
 // ── Writes ───────────────────────────────────────────────────────────────────
 
-export type NeonOp = { id?: string; status?: string };
+export type NeonOp = { id?: string; status?: string; action?: string; error?: string };
+
+export class NeonOperationError extends Error {}
 
 async function neonWrite(
   path: string,
@@ -289,10 +291,9 @@ async function neonWrite(
 }
 
 const TERMINAL = new Set(["finished", "skipped", "failed", "error", "cancelled"]);
+const FAILED = new Set(["failed", "error"]);
 
-// Poll operations to a terminal state. Bounded — dashboard actions shouldn't
-// hang; if ops don't settle in time we return and let the next sweep reflect
-// reality.
+// Bounded so actions don't hang; ops still running at the deadline are left to the next sweep.
 export async function pollOperations(
   projectId: string,
   ops: NeonOp[],
@@ -306,7 +307,13 @@ export async function pollOperations(
       const res = (await neonFetch(
         `/projects/${encodeURIComponent(projectId)}/operations/${encodeURIComponent(id)}`,
       ).catch(() => null)) as { operation?: NeonOp } | null;
-      const status = res?.operation?.status;
+      const op = res?.operation;
+      const status = op?.status;
+      if (status && FAILED.has(status)) {
+        throw new NeonOperationError(
+          `Neon couldn't finish ${op?.action ?? "the change"}${op?.error ? `: ${op.error}` : ""}`,
+        );
+      }
       if (status && TERMINAL.has(status)) pending.delete(id);
     }
   }
@@ -351,13 +358,20 @@ export type NeonQuotaPatch = Partial<{
   logical_size_bytes: number;
 }>;
 
-// Set (or clear) project quotas. 0 = unlimited / clears a limit. Omitted fields
-// are left unchanged. WARNING (caller UX): hitting a period quota suspends the
-// project's compute until the next billing period.
+const QUOTA_KEYS = [
+  "active_time_seconds",
+  "compute_time_seconds",
+  "written_data_bytes",
+  "data_transfer_bytes",
+  "logical_size_bytes",
+] as const;
+
+// Neon's PATCH replaces the whole quota object, so unsent limits would be dropped.
 export async function setProjectQuota(projectId: string, quota: NeonQuotaPatch): Promise<void> {
-  await neonWrite(`/projects/${encodeURIComponent(projectId)}`, "PATCH", {
-    project: { settings: { quota } },
-  });
+  const path = `/projects/${encodeURIComponent(projectId)}`;
+  const current = ((await neonFetch(path)) as { project?: RawProject } | null)?.project?.settings?.quota ?? {};
+  const merged = Object.fromEntries(QUOTA_KEYS.map((k) => [k, quota[k] ?? current[k] ?? 0]));
+  await neonWrite(path, "PATCH", { project: { settings: { quota: merged } } });
 }
 
 // Default compute range for databases made from DALI OS: student projects

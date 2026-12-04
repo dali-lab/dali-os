@@ -229,7 +229,7 @@ export async function action({ request }: Route.ActionArgs) {
       }
       case "neon.endpoint": {
         const ops = await neon.endpointAction(parsed.neonProjectId, parsed.endpointId, parsed.kind);
-        await neon.pollOperations(parsed.neonProjectId, ops).catch(() => {});
+        await neon.pollOperations(parsed.neonProjectId, ops);
         await audit(auth.user.sub, "infra.neon.endpoint", parsed.endpointId, request, {
           projectId: parsed.projectId,
           neonProjectId: parsed.neonProjectId,
@@ -249,7 +249,7 @@ export async function action({ request }: Route.ActionArgs) {
           patch.suspend_timeout_seconds = parsed.suspendTimeoutSeconds;
         if (Object.keys(patch).length === 0) return badReq("Nothing to update");
         const ops = await neon.updateEndpoint(parsed.neonProjectId, parsed.endpointId, patch);
-        await neon.pollOperations(parsed.neonProjectId, ops).catch(() => {});
+        await neon.pollOperations(parsed.neonProjectId, ops);
         await audit(auth.user.sub, "infra.neon.endpoint", parsed.endpointId, request, {
           projectId: parsed.projectId,
           neonProjectId: parsed.neonProjectId,
@@ -270,7 +270,6 @@ export async function action({ request }: Route.ActionArgs) {
         if (!creds.neonOrgId) return badReq("No Neon org id configured for this project");
         const { projectId, operations } = await neon.createProject(creds.neonOrgId, parsed.name);
         if (projectId) {
-          await neon.pollOperations(projectId, operations).catch(() => {});
           await prisma.project.update({
             where: { id: parsed.projectId },
             data: { neonProjectIds: { push: projectId } },
@@ -280,6 +279,7 @@ export async function action({ request }: Route.ActionArgs) {
           projectId: parsed.projectId,
           name: parsed.name,
         });
+        if (projectId) await neon.pollOperations(projectId, operations);
         return Response.json({ ok: true, neonProjectId: projectId });
       }
       case "neon.project.delete": {
@@ -292,7 +292,7 @@ export async function action({ request }: Route.ActionArgs) {
       }
       case "neon.branch.delete": {
         const ops = await neon.deleteBranch(parsed.neonProjectId, parsed.branchId);
-        await neon.pollOperations(parsed.neonProjectId, ops).catch(() => {});
+        await neon.pollOperations(parsed.neonProjectId, ops);
         await audit(auth.user.sub, "infra.neon.destroy", parsed.branchId, request, {
           projectId: parsed.projectId,
           kind: "branch",
@@ -355,7 +355,7 @@ export async function action({ request }: Route.ActionArgs) {
           if (!parsed.neonProjectId || !parsed.branchId)
             return badReq("neonProjectId + branchId required");
           const ops = await neon.deleteBranch(parsed.neonProjectId, parsed.branchId);
-          await neon.pollOperations(parsed.neonProjectId, ops).catch(() => {});
+          await neon.pollOperations(parsed.neonProjectId, ops);
         } else {
           if (!parsed.neonProjectId || !parsed.endpointId)
             return badReq("neonProjectId + endpointId required");

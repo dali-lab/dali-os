@@ -68,7 +68,7 @@ export default [
     route("hiring/drive-folders", "hiring/routes/hiring.drive-folders.tsx"),
     route("hiring/rubrics/:id", "hiring/routes/rubrics.$id.tsx"),
     route("hiring/confidentiality-agreements/:id", "hiring/routes/confidentiality-agreements.$id.tsx"),
-    route("hiring/cycles/:cycleId/confidentiality", "hiring/routes/cycles.$cycleId.confidentiality.tsx"),
+    route("hiring/cycles/:cycleId/confidentiality", "signing/routes/hiring.cycles.$cycleId.confidentiality.tsx"),
     route("hiring/interviews/:interviewId", "hiring/routes/interviews.$interviewId.tsx"),
 
     // Admin: an Overview plus one section per tool family, each with its tools
@@ -116,6 +116,9 @@ export default [
     route("core/project-bids/:userId", "core/routes/core.project-bids.$userId.tsx"),
     route("core/level-up", "core/routes/core.level-up.tsx"),
     route("core/level-up/:userId", "core/routes/core.level-up.$userId.tsx"),
+    route("core/term-forms", "core/routes/core.term-forms.tsx"),
+    route("core/term-forms/:slot", "core/routes/core.term-forms.$slot.tsx"),
+    route("core/settings", "core/routes/core.settings.tsx"),
     route("core/access", "core/routes/core.access.tsx"),
     route("core/drive-folders", "core/routes/core.drive-folders.tsx"),
     route("rooms", "rooms/routes/rooms.tsx"),
@@ -230,6 +233,9 @@ export default [
     route("community/opportunities", "community/routes/community.opportunities.tsx"),
     route("community/gallery", "community/routes/community.gallery.tsx"),
     route("community/gallery/new-count", "community/routes/community.gallery.new-count.ts"),
+    route("community/gallery/albums", "community/routes/community.gallery.albums.ts"),
+    route("community/gallery/filters", "community/routes/community.gallery.filters.ts"),
+    route("community/gallery/albums/:albumId/download", "community/routes/community.gallery.albums.$albumId.download.ts"),
     route("community/gallery/:postId", "community/routes/community.gallery.$postId.tsx"),
     route("community/gallery/:postId/download", "community/routes/community.gallery.$postId.download.ts"),
     // Onboarding journeys (`onboarding-journeys` flag). /onboarding is the
@@ -253,6 +259,7 @@ export default [
     route("education/compliance", "education/routes/education.compliance.tsx"),
     // Browse-and-manage card list. Literal, so it must precede education/:offeringId.
     route("education/offerings", "education/routes/education.offerings.tsx"),
+    route("education/teaching", "education/routes/education.teaching.tsx"),
     route("education/manage/new", "education/routes/education.manage.new.tsx"),
     route("education/manage/assignments/:assignmentId", "education/routes/education.manage.assignments.$assignmentId.tsx"),
     route("education/manage/:offeringId", "education/routes/education.manage.$offeringId.tsx"),
@@ -351,10 +358,12 @@ export default [
     route("partner", "partners/routes/partner.home.tsx"),
     route("partner/apply", "partners/routes/partner.apply.tsx"),
     route("partner/applications/:id", "partners/routes/partner.applications.$id.tsx"),
+    route("partner/applications/:id/sow", "partners/routes/partner.applications.$id.sow.tsx"),
     route(
       "partner/applications/:id/sign-contract",
       "partners/routes/partner.applications.$id.sign-contract.tsx",
     ),
+    route("partner/documents", "partners/routes/partner.documents.tsx"),
     route("partner/settings", "partners/routes/partner.settings.tsx"),
     route("partner/projects/:id", "partners/routes/partner.projects.$id.tsx"),
     route("partner/projects/:id/pages/:pageId", "partners/routes/partner.projects.$id.pages.$pageId.tsx"),
@@ -553,11 +562,13 @@ export default [
   route("api/admin/attention", "admin/routes/api.admin.attention.ts"),
   route("api/paperwork/count", "paperwork/routes/api.paperwork.count.ts"),
   route("api/expenses/review-count", "expenses/routes/api.expenses.review-count.ts"),
+  route("api/core/term-forms", "core/routes/api.core.term-forms.ts"),
+  route("api/core/term-forms/count", "core/routes/api.core.term-forms.count.ts"),
+  route("api/core/agreements/count", "signing/routes/api.core.agreements.count.ts"),
   route("api/feature-flags/:key", "admin/routes/api.feature-flags.$key.ts"),
   route("api/infra/action", "admin/routes/api.infra.action.ts"),
   route("api/infra/config", "admin/routes/api.infra.config.ts"),
   route("api/infra/registry", "admin/routes/api.infra.registry.ts"),
-  route("api/infra/request", "admin/routes/api.infra.request.ts"),
   route("internal/jobs/tick", "jobs/routes/internal.jobs.tick.ts"),
 
   // Public showcase API — the read surface dali.website renders from. No
@@ -873,7 +884,7 @@ export default [
   route("api/hiring/cycles/:cycleId/delibs", "hiring/routes/api.cycles.$cycleId.delibs.ts"),
   route("api/hiring/cycles/:cycleId/delibs/events", "hiring/routes/api.cycles.$cycleId.delibs.events.ts"),
   route("api/hiring/cycles/:cycleId/domains/:domainId/auto-assign", "hiring/routes/api.cycles.$cycleId.domains.$domainId.auto-assign.ts"),
-  route("api/hiring/cycles/:cycleId/confidentiality/sign", "hiring/routes/api.cycles.$cycleId.confidentiality.sign.ts"),
+  route("api/hiring/cycles/:cycleId/confidentiality/sign", "signing/routes/api.hiring.cycles.$cycleId.confidentiality.sign.ts"),
 
   // Application events (help hours, socials, info sessions).
   route("api/hiring/cycles/:cycleId/events", "hiring/routes/api.cycles.$cycleId.events.ts"),

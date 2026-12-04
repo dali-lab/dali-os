@@ -1,12 +1,13 @@
 import type { Route } from "./+types/api.decisions.$id.release";
+import { renderSlotMail } from "~/hiring/lib/slot-mail.server";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { isCore } from "~/lib/roles";
-import { renderForSlot, releaseSlot } from "~/hiring/lib/email-variables";
+import { releaseSlot } from "~/hiring/lib/email-variables";
 import { FIRST_INTERVIEW_ROUND_ID, findInterviewRound, parseTimeline } from "~/hiring/lib/cycle-timeline";
 import { logAuditEvent } from "~/lib/audit";
 import { requireApiSignedOrForbidden } from "~/hiring/lib/confidentiality";
-import { acceptanceEmailVars, acceptanceLogoHtml } from "~/members/lib/welcome.server";
+import { acceptanceEmailVars } from "~/members/lib/welcome.server";
 import type { ProvisionResult } from "~/members/lib/provisioning.server";
 import { applicantGroup, type AcceptContext } from "~/hiring/lib/applicant-groups.server";
 import { notify } from "~/lib/notify.server";
@@ -224,7 +225,7 @@ export async function action({ request, params }: Route.ActionArgs) {
       // metadata below, which omits it). Acceptances that didn't mint one (Lab
       // members, re-releases, provisioning still running) get stand-in values
       // from acceptanceEmailVars instead of blanks.
-      const { subject, html } = renderForSlot(
+      const { subject, html, text } = renderSlotMail(
         slot,
         binding,
         {
@@ -244,7 +245,8 @@ export async function action({ request, params }: Route.ActionArgs) {
         target: to,
         recipientUserId: domainApp.application.userId,
         subject,
-        bodyHtml: html + (provisionResult ? acceptanceLogoHtml() : ""),
+        bodyHtml: html,
+        bodyText: text,
         eventType: "hiring.decision.release",
       });
       _releaseEmailId = id;

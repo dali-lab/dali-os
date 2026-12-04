@@ -20,6 +20,15 @@ describe("task block schema", () => {
   });
 });
 
+describe("sow preset", () => {
+  it("offers images, rich blocks, page breaks and columns, and no mentions, tasks or files", () => {
+    expect(EDITOR_PRESETS.sow).toEqual({ images: true, richBlocks: true, pageBreak: true, columns: true });
+    expect(resolveFeatures("sow").mentions).toBeUndefined();
+    expect(resolveFeatures("sow").tasks).toBeUndefined();
+    expect(resolveFeatures("sow").files).toBeUndefined();
+  });
+});
+
 const sampleBlocks = [
   { type: "heading", props: { level: 1 }, content: [{ type: "text", text: "Title" }] },
   {

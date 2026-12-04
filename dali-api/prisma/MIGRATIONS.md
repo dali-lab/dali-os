@@ -5,7 +5,7 @@
 | Environment | Database | Notes |
 |---|---|---|
 | Local | Docker Compose postgres (`localhost:5432/dali`) | Reset anytime with `npm run db:reset:local` |
-| PR CI | Throwaway postgres:16 container | Spun up and torn down per run |
+| PR CI | Throwaway pgvector/pgvector:pg16 container | Spun up and torn down per run |
 | Staging (`dali-api-staging`) | Neon `staging` branch | Restored from `production` on every deploy to `staging` |
 | Prod (`dali-api-prod`) | Neon `production` branch | Migrations applied in place on every deploy |
 
@@ -24,7 +24,7 @@ So the CLI and the runtime need different URLs:
 
 1. If `DIRECT_URL` is set, it wins.
 2. Otherwise, if `DATABASE_URL` is a Neon pooled host (`<endpoint>-pooler.<region>.aws.neon.tech`), `-pooler` is stripped to get the non-pooled twin.
-3. Otherwise (local Docker, CI `postgres:16` — no pooler), `DATABASE_URL` is used as-is.
+3. Otherwise (local Docker, CI `pgvector/pgvector:pg16` — no pooler), `DATABASE_URL` is used as-is.
 
 So in practice **you don't have to set `DIRECT_URL` as a Fly secret** — the auto-derive handles it. Set it explicitly only if you want migrations to run against a different Neon branch from runtime traffic:
 

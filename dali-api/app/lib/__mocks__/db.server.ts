@@ -94,6 +94,8 @@ export const prisma = {
     findUnique: vi.fn(),
     findMany: vi.fn().mockResolvedValue([]),
     update: vi.fn(),
+    updateMany: vi.fn(),
+    create: vi.fn(),
     upsert: vi.fn(),
     delete: vi.fn(),
     deleteMany: vi.fn(),
@@ -372,6 +374,7 @@ export const prisma = {
     findMany: vi.fn().mockResolvedValue([]),
     findFirst: vi.fn(),
     findUnique: vi.fn(),
+    updateMany: vi.fn().mockResolvedValue({ count: 0 }),
     deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
   },
   project: {
@@ -650,6 +653,7 @@ export const prisma = {
   },
   domain: {
     findUnique: vi.fn(),
+    findFirst: vi.fn(),
     findMany: vi.fn().mockResolvedValue([]),
     count: vi.fn().mockResolvedValue(0),
   },
@@ -753,6 +757,12 @@ export const prisma = {
     update: vi.fn(),
     delete: vi.fn(),
   },
+  onboardingJourney: {
+    findUnique: vi.fn(),
+    findFirst: vi.fn(),
+    findMany: vi.fn().mockResolvedValue([]),
+    update: vi.fn(),
+  },
   educationSession: {
     findUnique: vi.fn(),
     findFirst: vi.fn(),
@@ -847,7 +857,11 @@ export const prisma = {
     count: vi.fn().mockResolvedValue(0),
     groupBy: vi.fn().mockResolvedValue([]),
   },
+  projectTerm: {
+    findMany: vi.fn().mockResolvedValue([]),
+  },
   formSubmission: {
+    groupBy: vi.fn().mockResolvedValue([]),
     findUnique: vi.fn(),
     findFirst: vi.fn(),
     findMany: vi.fn().mockResolvedValue([]),

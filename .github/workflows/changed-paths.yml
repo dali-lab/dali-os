@@ -8,8 +8,8 @@ on:
     outputs:
       api:
         value: ${{ jobs.filter.outputs.api }}
-      asr:
-        value: ${{ jobs.filter.outputs.asr }}
+      inference:
+        value: ${{ jobs.filter.outputs.inference }}
       migrations:
         value: ${{ jobs.filter.outputs.migrations }}
       desktop:
@@ -18,17 +18,20 @@ on:
         value: ${{ jobs.filter.outputs.ios }}
       mobile:
         value: ${{ jobs.filter.outputs.mobile }}
+      js:
+        value: ${{ jobs.filter.outputs.js }}
 
 jobs:
   filter:
     runs-on: blacksmith-2vcpu-ubuntu-2404
     outputs:
       api: ${{ steps.filter.outputs.api }}
-      asr: ${{ steps.filter.outputs.asr }}
+      inference: ${{ steps.filter.outputs.inference }}
       migrations: ${{ steps.filter.outputs.migrations }}
       desktop: ${{ steps.filter.outputs.desktop }}
       ios: ${{ steps.filter.outputs.ios }}
       mobile: ${{ steps.filter.outputs.mobile }}
+      js: ${{ steps.filter.outputs.js }}
     steps:
       - id: filter
         env:
@@ -38,7 +41,7 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           set -uo pipefail
-          all() { printf 'api=true\nasr=true\nmigrations=true\ndesktop=true\nios=true\nmobile=true\n' >> "$GITHUB_OUTPUT"; exit 0; }
+          all() { printf 'api=true\ninference=true\nmigrations=true\ndesktop=true\nios=true\nmobile=true\njs=true\n' >> "$GITHUB_OUTPUT"; exit 0; }
           [ "$EVENT" = "pull_request" ] || all
           FILES=$(gh api --paginate "repos/$REPO/pulls/$PR/files?per_page=100" --jq '.[].filename') || all
           [ "$(wc -l <<<"$FILES")" -lt 3000 ] || all
@@ -46,12 +49,14 @@ jobs:
           grep -q '^\.github/' <<<"$FILES" && all
           has() { grep -qE "$1" <<<"$FILES" && echo true || echo false; }
           # Not `grep -v | grep -q .`: under pipefail, SIGPIPE on long file lists made api=false.
-          API_FILES=$(grep -vE '^(specs/|mobile/|desktop/|ios/|jobx-extension/|asr/|[^/]+\.(md|html)$)' <<<"$FILES" || true)
+          API_FILES=$(grep -vE '^(specs/|mobile/|desktop/|ios/|jobx-extension/|inference/|[^/]+\.(md|html)$)' <<<"$FILES" || true)
+          JS_FILES=$(grep -vE '^(specs/|ios/|inference/|[^/]+\.(md|html)$)' <<<"$FILES" || true)
           {
             echo "api=$([ -n "$API_FILES" ] && echo true || echo false)"
-            echo "asr=$(has '^asr/')"
+            echo "inference=$(has '^inference/')"
             echo "migrations=$(has '^dali-api/prisma/')"
             echo "desktop=$(has '^desktop/')"
             echo "ios=$(has '^ios/')"
             echo "mobile=$(has '^mobile/')"
+            echo "js=$([ -n "$JS_FILES" ] && echo true || echo false)"
           } | tee -a "$GITHUB_OUTPUT"

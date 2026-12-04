@@ -2,7 +2,6 @@
 title: Education taskboard
 summary: Track Education's own tasks on a board, list or timeline, tie them to offerings, and see the year of offerings at a glance.
 audience: [core, instructor]
-flag: product-tracking
 paths: [/education/taskboard]
 keywords: [education, taskboard, offering, offerings, instructors, session, workshop, miniseries, fellowship, due, overdue, timeline, year, term, interim]
 ---
@@ -44,3 +43,5 @@ Use **Term** to see one term week by week, and the arrows to move between terms.
 ## Add a task
 
 Press **C** or choose **New task**. Only the title is required. The **Offering** chip lists this term's offerings and **No offering**. If the board is filtered to an offering, the dialog starts with it.
+
+You can also add an Education task from any document. Type `/task` and pick **Education taskboard**, or type it in an offering's own document, which starts on this board with that offering filled in. See [Writing in documents](/help/articles/documents).

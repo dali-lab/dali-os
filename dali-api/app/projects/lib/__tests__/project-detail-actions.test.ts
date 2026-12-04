@@ -326,6 +326,16 @@ describe("details", () => {
     expect(data.slackChannelName).toHaveLength(80);
   });
 
+  it("saves the partner-visible toggle from the checkbox, for a non-Core member", async () => {
+    await run({ intent: "details", deploymentUrl: "https://x.fly.dev", deploymentUrlPartnerVisible: "on" }, false);
+    expect(updateData()).toMatchObject({ deploymentUrl: "https://x.fly.dev", deploymentUrlPartnerVisible: true });
+  });
+
+  it("turns the partner-visible toggle off when the checkbox is unchecked", async () => {
+    await run({ intent: "details", deploymentUrl: "https://x.fly.dev" }, false);
+    expect(updateData()).toMatchObject({ deploymentUrlPartnerVisible: false });
+  });
+
   it("clears blank slugs to null", async () => {
     await run({ intent: "details", githubTeamSlug: "", slackChannelName: "" }, false);
     expect(updateData()).toMatchObject({ githubTeamSlug: null, slackChannelName: null });

@@ -1,8 +1,9 @@
 import { bodyToHtml, sanitizeRichEmailHtml, htmlToPlainText } from "~/lib/email";
 
-import { escapeAttr } from "~/email/lib/layout";
+import { escapeAttr } from "~/email/lib/escape";
 import {
   DEFAULT_SETTINGS_PATH,
+  footerText,
   MEMBER_COLORS as C,
   MEMBER_FONT,
   primaryButton,
@@ -22,20 +23,17 @@ export type MemberEmailArgs = {
   bodyHtml?: string | null;
   link?: string | null;
   linkLabel?: string | null;
-  area?: string | null;
-  eyebrowContext?: string | null;
-  eyebrowIcon?: string | null;
   details?: readonly MemberEmailDetail[] | null;
   quote?: MemberEmailQuote | null;
   secondaryLink?: MemberEmailLink | null;
   // Callers whose body already stands on its own (announcements) leave the headline out.
   titleInBody?: boolean;
   settingsPath?: string;
+  blocksSeed?: string;
   baseUrl: string;
 };
 
 const DEFAULT_CTA_LABEL = "Open in DALI OS";
-const DEFAULT_AREA = "Notifications";
 
 function resolveBody(args: MemberEmailArgs): string {
   if (args.bodyHtml) return sanitizeRichEmailHtml(args.bodyHtml);
@@ -69,8 +67,6 @@ export function renderMemberEmailDocument(args: MemberEmailArgs): {
 } {
   const label = args.linkLabel || DEFAULT_CTA_LABEL;
   const body = resolveBody(args);
-  const area = args.area ?? DEFAULT_AREA;
-  const eyebrow = [area.toUpperCase(), args.eyebrowContext].filter(Boolean).join(" · ");
   const buttons = [
     args.link ? primaryButton({ href: args.link, label }) : "",
     args.secondaryLink ? secondaryButton(args.secondaryLink) : "",
@@ -86,14 +82,12 @@ export function renderMemberEmailDocument(args: MemberEmailArgs): {
     .join("\n");
 
   const html = renderMemberFrame({
-    areaLabel: area,
-    eyebrow,
-    eyebrowIcon: args.eyebrowIcon,
     headline: args.titleInBody === false ? "" : args.title,
     contentHtml,
     preheader: plainPreheader(body),
     baseUrl: args.baseUrl,
     settingsPath: args.settingsPath,
+    blocksSeed: args.blocksSeed,
   });
 
   return { html, text: buildText(args, body, label) };
@@ -117,6 +111,6 @@ function buildText(args: MemberEmailArgs, body: string, label: string): string {
   }
   if (args.link) parts.push(`${label}: ${args.link}`);
   if (args.secondaryLink) parts.push(`${args.secondaryLink.label}: ${args.secondaryLink.href}`);
-  parts.push(`DALI OS · ${args.baseUrl}${args.settingsPath ?? DEFAULT_SETTINGS_PATH}`);
+  parts.push(footerText(`${args.baseUrl}${args.settingsPath ?? DEFAULT_SETTINGS_PATH}`));
   return parts.join("\n\n");
 }

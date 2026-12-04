@@ -10,21 +10,32 @@ import { cn } from "~/lib/cn";
 import { CHECKLIST_MAX_ITEMS, CHECKLIST_MAX_TEXT, type ChecklistItem } from "~/projects/lib/task-checklist";
 import { sendJson, useDraft } from "./autosave";
 
+export const PANEL_VALUE =
+  "-mx-1.5 inline-flex h-7 max-w-full items-center gap-1.5 rounded-md px-1.5 text-[13px] font-semibold text-foreground transition-colors hover:bg-os-hover disabled:opacity-100 disabled:hover:bg-transparent";
+
 export function PanelRow({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-2">
-      <span className="text-xs text-muted-foreground">{label}</span>
-      <div className="min-w-0">{children}</div>
+    <div className="grid min-h-8 grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-2">
+      <span className="text-[13px] text-muted-foreground">{label}</span>
+      <div className="flex min-w-0 items-center gap-2.5">{children}</div>
     </div>
   );
 }
 
 export function PanelSection({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="flex flex-col gap-2 border-t border-border pt-3">
-      <h3 className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{title}</h3>
+    <section className="flex flex-col gap-2.5 border-t border-os-well pt-4">
+      <h3 className="text-sm font-bold text-foreground">{title}</h3>
       {children}
     </section>
+  );
+}
+
+export function PanelEyebrow({ tone, children }: { tone: "task" | "story" | "epic"; children: ReactNode }) {
+  return (
+    <span className="px-1 text-[11px] font-extrabold uppercase tracking-[0.08em]" style={{ color: `var(--os-${tone}-title)` }}>
+      {children}
+    </span>
   );
 }
 
@@ -58,7 +69,7 @@ export function TitleField({
       onKeyDown={(e) => {
         if (e.key === "Enter") e.currentTarget.blur();
       }}
-      className="w-full rounded-md bg-transparent px-1 py-0.5 font-heading text-lg font-semibold text-foreground outline-none hover:bg-muted/40 focus:bg-muted/40 disabled:opacity-100"
+      className="w-full rounded-md bg-transparent px-1 py-0.5 text-2xl font-bold tracking-[-0.01em] text-foreground outline-none hover:bg-muted/40 focus:bg-muted/40 disabled:opacity-100"
     />
   );
 }
@@ -71,6 +82,7 @@ export function TextAreaField({
   rows = 4,
   onCommit,
   markdown = false,
+  className = "w-full rounded-md border border-border bg-background px-2.5 py-2 text-sm text-foreground",
 }: {
   value: string;
   disabled: boolean;
@@ -79,6 +91,7 @@ export function TextAreaField({
   rows?: number;
   onCommit: (next: string) => void;
   markdown?: boolean;
+  className?: string;
 }) {
   const [draft, setDraft] = useDraft(value);
   if (markdown && disabled) {
@@ -105,7 +118,7 @@ export function TextAreaField({
         onChange={setDraft}
         disabled={disabled}
         placeholder={placeholder}
-        className="w-full rounded-md border border-border bg-background px-2.5 py-2 text-sm text-foreground"
+        className={className}
       />
     </div>
   );
@@ -115,10 +128,12 @@ export function ChecklistField({
   items,
   disabled,
   onChange,
+  title,
 }: {
   items: ChecklistItem[];
   disabled: boolean;
   onChange: (next: ChecklistItem[]) => void;
+  title?: string;
 }) {
   const [draft, setDraft] = useState("");
   const done = items.filter((i) => i.done).length;
@@ -130,10 +145,21 @@ export function ChecklistField({
   }
   return (
     <div className="flex flex-col gap-1.5">
-      {items.length > 0 && (
-        <p className="text-xs text-muted-foreground">
-          {done} of {items.length} done
+      {title ? (
+        <p className="flex items-baseline gap-2">
+          <span className="text-xs font-extrabold uppercase tracking-[0.06em] text-os-grey">{title}</span>
+          {items.length > 0 && (
+            <span className="text-xs text-muted-foreground">
+              {done} of {items.length}
+            </span>
+          )}
         </p>
+      ) : (
+        items.length > 0 && (
+          <p className="text-xs text-muted-foreground">
+            {done} of {items.length} done
+          </p>
+        )
       )}
       <ul className="flex flex-col gap-1">
         {items.map((item, i) => (
@@ -153,6 +179,7 @@ export function ChecklistField({
       </ul>
       {!disabled && (
         <div className="flex items-center gap-2">
+          <Plus className="h-3.5 w-4 shrink-0 text-muted-foreground" aria-hidden />
           <input
             aria-label="Add checklist item"
             value={draft}
@@ -164,13 +191,9 @@ export function ChecklistField({
                 add();
               }
             }}
-            placeholder="Add an item"
-            className="h-8 min-w-0 flex-1 rounded-md border border-border bg-background px-2.5 text-sm text-foreground"
+            placeholder="Add item"
+            className="h-7 min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
           />
-          <Button variant="secondary" size="sm" onClick={add} disabled={!draft.trim()}>
-            <Plus className="h-3.5 w-3.5" aria-hidden />
-            Add
-          </Button>
         </div>
       )}
     </div>

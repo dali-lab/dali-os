@@ -273,8 +273,7 @@ describe("infra action per-intent behavior", () => {
     );
   });
 
-  it("neon.endpoint polls operations, tolerates poll failure, and audits", async () => {
-    m(neon.pollOperations).mockRejectedValue(new Error("timeout"));
+  it("neon.endpoint polls operations and audits", async () => {
     const res = await call(CORE_BODIES["neon.endpoint"]);
     expect(res.status).toBe(200);
     expect(neon.endpointAction).toHaveBeenCalledWith("n1", "e1", "suspend");
@@ -282,6 +281,14 @@ describe("infra action per-intent behavior", () => {
     expect(logAuditEvent).toHaveBeenCalledWith(
       expect.objectContaining({ action: "infra.neon.endpoint", targetId: "e1" }),
     );
+  });
+
+  it("neon.endpoint reports a failed Neon operation instead of ok, and doesn't audit it", async () => {
+    m(neon.pollOperations).mockRejectedValue(new Error("Neon couldn't finish suspend_compute"));
+    const res = await call(CORE_BODIES["neon.endpoint"]);
+    expect(res.status).toBe(502);
+    expect(await res.json()).toEqual({ error: "Neon couldn't finish suspend_compute" });
+    expect(logAuditEvent).not.toHaveBeenCalled();
   });
 
   it("neon.autoscale only sends the provided fields", async () => {
@@ -391,6 +398,26 @@ describe("infra action per-intent behavior", () => {
         where: { id: "p1" },
         data: { neonProjectIds: { push: "new-n" } },
       });
+    });
+
+    it("neon.project.create links and audits the new database before reporting a failed setup", async () => {
+      m(neon.pollOperations).mockRejectedValue(new Error("Neon couldn't finish start_compute"));
+      const res = await call(ADMIN_BODIES["neon.project.create"]);
+      expect(res.status).toBe(502);
+      expect(prisma.project.update).toHaveBeenCalledWith({
+        where: { id: "p1" },
+        data: { neonProjectIds: { push: "new-n" } },
+      });
+      expect(logAuditEvent).toHaveBeenCalledWith(
+        expect.objectContaining({ action: "infra.neon.project.create", targetId: "new-n" }),
+      );
+    });
+
+    it("neon.branch.delete reports a failed delete instead of ok, and doesn't audit it", async () => {
+      m(neon.pollOperations).mockRejectedValue(new Error("Neon couldn't finish delete_timeline"));
+      const res = await call(ADMIN_BODIES["neon.branch.delete"]);
+      expect(res.status).toBe(502);
+      expect(logAuditEvent).not.toHaveBeenCalled();
     });
 
     it("neon.project.create skips the project update when Neon returns no id", async () => {

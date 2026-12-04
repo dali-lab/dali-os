@@ -14,6 +14,7 @@ import { resolveLoginIdentifier } from "~/lib/user-email.server";
 import { auth } from "~/lib/betterauth.server";
 import { redirectRestoringAdmin } from "~/lib/impersonation-restore.server";
 import { alumniLandingFor } from "~/alumni/lib/alumni-onboarding.server";
+import { needsMemberOnboarding } from "~/members/lib/member-onboarding";
 import { AuthButton } from "~/components/auth/AuthButton";
 import { CodeInput } from "~/components/auth/CodeInput";
 import { AuthInput, AuthNotice, AuthShellV2 } from "~/components/auth/v2";
@@ -39,13 +40,16 @@ export async function loader({ request }: Route.LoaderArgs) {
       where: { userId: auth.user.sub },
       select: {
         onboardedAt: true,
-        // Full-time staff skip the student onboarding flow.
-        user: { select: { adminMembership: { select: { isStaff: true } } } },
+        user: { select: { membershipStatus: true, adminMembership: { select: { isStaff: true } } } },
       },
     });
     if (member) {
-      const isStaff = member.user.adminMembership?.isStaff === true;
-      if (!(member.onboardedAt || isStaff)) return redirect("/onboarding");
+      const pending = needsMemberOnboarding({
+        onboardedAt: member.onboardedAt,
+        membershipStatus: member.user.membershipStatus,
+        isStaff: member.user.adminMembership?.isStaff === true,
+      });
+      if (pending) return redirect("/onboarding");
       return redirect(await alumniLandingFor(auth.user.sub, next ?? "/", request));
     }
     // Signed-in partners land in their portal, not the applicant one.

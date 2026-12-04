@@ -1,5 +1,4 @@
 import { prisma } from "~/lib/db.server";
-import { isFeatureEnabledForEveryone } from "~/lib/feature-flags.server";
 import { currentSprint, defaultDeadline } from "~/lib/board-sprints.shared";
 import { easternToday, utcDayMs } from "~/lib/lab-weeks.shared";
 import {
@@ -71,7 +70,7 @@ async function backfill(): Promise<number> {
 
 async function rolloverBoard(board: BoardGridRow, today: number, now: Date): Promise<number> {
   const current = currentSprint(today, await boardTermSprints(board));
-  if (!current) return 0;
+  if (!current || today < current.sprint.startsOn) return 0;
   const start = new Date(current.sprint.startsOn);
   const dueAt = new Date(utcDayMs(defaultDeadline(current.sprint)));
   const where = {
@@ -127,9 +126,6 @@ async function rollover(today: number, now: Date, deadline: number) {
 }
 
 export async function runTaskSprints({ now }: JobContext): Promise<JobResult> {
-  if (!(await isFeatureEnabledForEveryone("product-tracking"))) {
-    return { items: 0, note: "Skipped: product-tracking is not on for everyone" };
-  }
   const deadline = Date.now() + TIME_BUDGET_MS;
   const filled = await backfill();
   const result = await rollover(easternToday(now), now, deadline);

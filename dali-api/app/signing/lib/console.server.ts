@@ -146,7 +146,7 @@ export async function getAgreementsOverview(
       const scopeTermId = doc.cadence === "PerTerm" ? (focusTermId ?? undefined) : undefined;
       const audience = await rosterFor(doc.audience, scopeTermId, doc.audienceGroupId);
       pendingRecipients = audience
-        ? audience.map((p) => `${p.firstName} ${p.lastName}`.trim()).sort()
+        ? audience.map((p) => fullName(p)).sort()
         : null;
     }
 

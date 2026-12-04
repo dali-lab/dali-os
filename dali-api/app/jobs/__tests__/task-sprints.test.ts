@@ -1,18 +1,15 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
-vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabledForEveryone: vi.fn() }));
 vi.mock("~/projects/lib/sprint-boundaries.server", () => ({ loadMeetingDates: vi.fn().mockResolvedValue([]) }));
 
 import { prisma } from "~/lib/db.server";
-import { isFeatureEnabledForEveryone } from "~/lib/feature-flags.server";
 import { loadMeetingDates } from "~/projects/lib/sprint-boundaries.server";
 import { withStandardProjectsOnly } from "~/lib/project-kind-filter";
 import { runTaskSprints } from "~/jobs/task-sprints.server";
 
 type Fn = ReturnType<typeof vi.fn>;
 const mockPrisma = prisma as unknown as Record<string, Record<string, Fn>> & { $transaction: Fn };
-const flag = isFeatureEnabledForEveryone as unknown as Fn;
 
 const D = (m: number, d: number) => Date.UTC(2026, m - 1, d);
 // Term Mon Jun 29 - Sep 1; sprint 1 = Jun 29-Jul 5, sprint 2 = Jul 6-12, sprint 3 = Jul 13-19.
@@ -36,7 +33,6 @@ const ctx = (now = NOW) => ({ now, lastSuccessAt: null, settings: {} });
 
 beforeEach(() => {
   vi.resetAllMocks();
-  flag.mockResolvedValue(true);
   vi.mocked(loadMeetingDates).mockResolvedValue([]);
   mockPrisma.task.findMany.mockResolvedValue([]);
   mockPrisma.task.updateMany.mockResolvedValue({ count: 0 });
@@ -44,14 +40,12 @@ beforeEach(() => {
   mockPrisma.$transaction.mockImplementation(async (fn: (tx: unknown) => unknown) => fn(prisma));
 });
 
-describe("task-sprints gating", () => {
-  it("does nothing until product-tracking is on for everyone", async () => {
-    flag.mockResolvedValue(false);
+describe("task-sprints", () => {
+  it("runs with no feature flag involved", async () => {
     const result = await runTaskSprints(ctx());
-    expect(flag).toHaveBeenCalledWith("product-tracking");
     expect(result.items).toBe(0);
-    expect(mockPrisma.task.findMany).not.toHaveBeenCalled();
-    expect(mockPrisma.project.findMany).not.toHaveBeenCalled();
+    expect(mockPrisma.task.findMany).toHaveBeenCalled();
+    expect(mockPrisma.project.findMany).toHaveBeenCalled();
   });
 });
 
@@ -214,6 +208,19 @@ describe("rollover", () => {
     await runTaskSprints(ctx());
     expect(mockPrisma.project.findMany.mock.calls[1][0].cursor).toEqual({ id: "b99" });
     expect(mockPrisma.$transaction).toHaveBeenCalledTimes(101);
+  });
+
+  it("moves nothing between terms and moves into the next term's first sprint on its first day", async () => {
+    const WINTER = { id: "w", startDate: new Date(Date.UTC(2027, 0, 5)), endDate: new Date(Date.UTC(2027, 2, 16)) };
+    const fall = { id: "f", startDate: new Date(D(9, 14)), endDate: new Date(D(11, 25)) };
+    const twoTerms = () => board({ projectTerms: [{ term: fall }, { term: WINTER }] });
+    mockPrisma.project.findMany.mockResolvedValueOnce([twoTerms()]);
+    await runTaskSprints(ctx(new Date("2026-12-02T15:00:00Z")));
+    expect(mockPrisma.task.updateMany).not.toHaveBeenCalled();
+
+    mockPrisma.project.findMany.mockResolvedValueOnce([twoTerms()]);
+    await runTaskSprints(ctx(new Date("2027-01-05T15:00:00Z")));
+    expect(mockPrisma.task.updateMany.mock.calls[0][0].data.sprintStartsOn).toEqual(new Date(Date.UTC(2027, 0, 5)));
   });
 
   it("uses the Eastern date: late Sunday ET has not yet reached the new sprint", async () => {

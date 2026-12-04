@@ -30,6 +30,15 @@ Type at least two letters to search. Results are grouped under headings:
 
 You only see results you are allowed to open. If a person or document is missing, you may not have access to it.
 
+## Reading a result
+
+- The words you typed are in bold.
+- On the right, a result shows where it lives, such as its project or its drive and folder. Forms also show how many responses they have, and groups show how many members.
+- The short time at the far right, such as "2d" or "5w", is when the result last changed.
+- If a result matched only on its description or its text, a second line shows the part that matched.
+
+Every word you type has to appear, in any order. "staff design" finds "Design + Staff 26F". Within each heading, title matches come first, then recently changed items.
+
 ## Go to a page
 
 With nothing typed, the palette lists pages under **Go to**. This is the same list as your sidebar: Home, **My Tasks**, **Calendar**, **Email**, **Drive**, **Room booking**, every section and page you can reach, plus **Profile**, **Settings** and **Help**.

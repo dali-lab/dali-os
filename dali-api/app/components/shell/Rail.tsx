@@ -578,7 +578,7 @@ export function Rail({
                           </span>
                         )}
                         {!compact && (subtabCounts[t.href] ?? 0) > 0 && (
-                          <span className="relative ml-auto rounded-full bg-os-amber px-1.5 text-[11px] font-bold leading-[18px] text-os-bg">
+                          <span className="relative ml-auto rounded-full bg-[var(--area,var(--color-os-accent))] px-1.5 text-[11px] font-bold leading-[18px] text-os-bg">
                             {badgeLabel(subtabCounts[t.href]!)}
                           </span>
                         )}

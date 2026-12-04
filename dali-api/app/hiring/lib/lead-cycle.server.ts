@@ -224,7 +224,9 @@ export async function loadLeadCycle({ request, params }: { request: Request; par
         },
       }
     : null;
-  const confidentialitySignatures = confidentialitySignaturesRaw.map((s) => ({ user: s.signer }));
+  const confidentialitySignatures = confidentialitySignaturesRaw
+    .filter((s) => s.versionId === confidentialityBindingRow?.versionId)
+    .map((s) => ({ user: s.signer }));
 
   const reviewedDomainIdSet = new Set<string>();
   for (const r of reviewsForCycle) {

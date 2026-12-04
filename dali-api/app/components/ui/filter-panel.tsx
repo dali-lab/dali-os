@@ -174,8 +174,10 @@ export function filterPillStateClass(
   variant: "default" | "filled",
 ) {
   if (variant === "filled") {
+    // The shell's accent is a pale pastel of the area tint in both themes, so
+    // the label is always dark ink, never the theme background.
     return selected
-      ? "border-os-accent bg-os-accent font-medium text-background"
+      ? "border-os-accent bg-os-accent font-medium text-navy-deep"
       : cn(
           "border-border text-muted-foreground hover:bg-muted/40 hover:text-foreground",
           size === "md" && "bg-card",

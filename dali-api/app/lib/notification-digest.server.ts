@@ -19,6 +19,7 @@ import {
   DEFAULT_SETTINGS_PATH,
   MEMBER_COLORS,
   primaryButton,
+  footerText,
   renderMemberFrame,
   smallCaps,
 } from "~/email/lib/member-frame";
@@ -206,7 +207,7 @@ function digestText(args: DigestArgs, base: string): string {
     parts.push(`${area}\n${lines.join("\n")}`);
   }
   parts.push(`Open notifications: ${base}/notifications`);
-  parts.push(`DALI OS · ${base}${DEFAULT_SETTINGS_PATH}`);
+  parts.push(footerText(`${base}${DEFAULT_SETTINGS_PATH}`));
   return parts.join("\n\n");
 }
 
@@ -220,12 +221,11 @@ export function renderDigestEmailDocument(args: DigestArgs): {
   return {
     subject: digestSubject(n),
     html: renderMemberFrame({
-      areaLabel: "Digest",
-      eyebrow: "Unread",
       headline: digestHeadline(n, args.frequency),
       contentHtml: `${sectionsHtml(args, base)}\n<div style="margin:8px 0 0;">${primaryButton({ href: `${base}/notifications`, label: "Open notifications" })}</div>`,
       preheader: `${n} update${n === 1 ? "" : "s"} waiting on DALI OS`,
       baseUrl: base,
+      blocksSeed: `digest.${args.frequency}`,
     }),
     text: digestText(args, base),
   };

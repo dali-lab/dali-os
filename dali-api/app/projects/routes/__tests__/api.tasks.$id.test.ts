@@ -7,6 +7,10 @@ vi.mock("~/lib/cors", () => ({
   withCors: (_req: Request, res: Response) => res,
   handlePreflight: () => null,
 }));
+vi.mock("~/projects/lib/task-sprint.server", () => ({
+  loadBoardSprintContext: vi.fn().mockResolvedValue({ kind: "Standard" }),
+  sprintAt: vi.fn(),
+}));
 vi.mock("~/projects/lib/github-task-sync", () => ({ syncIssueForTask: vi.fn() }));
 vi.mock("~/projects/lib/task-notifications.server", () => ({
   notifyTaskAssigned: vi.fn().mockResolvedValue(undefined),
@@ -15,6 +19,7 @@ vi.mock("~/projects/lib/task-notifications.server", () => ({
 import { requireProjectEditAccess } from "~/lib/auth";
 import { logAuditEvent } from "~/lib/audit";
 import { prisma, Prisma } from "~/lib/db.server";
+import { loadBoardSprintContext, sprintAt } from "~/projects/lib/task-sprint.server";
 import { action, loader } from "~/projects/routes/api.tasks.$id";
 
 const TASK_ID = "task-1";
@@ -377,7 +382,30 @@ describe("GET /api/tasks/:id", () => {
       projectId: PROJECT_ID,
       projectKind: "Standard",
       dueAt: "2026-11-01T00:00:00.000Z",
+      sprintNumber: null,
+      offeringName: null,
     });
+  });
+
+  it("names the sprint a task is planned in", async () => {
+    mockPrisma.task.findUnique.mockResolvedValue(taskRow({ sprintStartsOn: new Date("2026-11-30T00:00:00.000Z") }));
+    vi.mocked(sprintAt).mockReturnValue({ number: 6 } as never);
+    expect(await (await get()).json()).toMatchObject({ sprintNumber: 6 });
+    expect(loadBoardSprintContext).toHaveBeenCalledWith(PROJECT_ID);
+  });
+
+  it("gives Education tasks an offering name and no sprint", async () => {
+    mockPrisma.task.findUnique.mockResolvedValue(
+      taskRow({
+        project: { name: "Education", kind: "EducationBoard" },
+        sprintStartsOn: new Date("2026-11-30T00:00:00.000Z"),
+        offeringId: "o1",
+      }),
+    );
+    (mockPrisma as any).educationOffering = { findUnique: vi.fn().mockResolvedValue({ title: "Intro to Web" }) };
+    const body = await (await get()).json();
+    expect(body).toMatchObject({ sprintNumber: null, offeringName: "Intro to Web", projectKind: "EducationBoard" });
+    expect(loadBoardSprintContext).not.toHaveBeenCalled();
   });
 
   it("returns every assignee so a block can show co-owners", async () => {

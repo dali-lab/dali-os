@@ -92,6 +92,14 @@ describe("summarizeDali", () => {
     expect(joinRoles(s.roles)).toBe("Development, then design");
   });
 
+  it("leaves Legacy out of the roles but keeps the project and term counts", () => {
+    const s = summarizeDali([
+      { ...row("Habitat", "t1", 1, "Legacy"), domain: { id: "domain_legacy", displayName: "Legacy" } },
+      { ...row("Hood", "t2", 2, "Design"), domain: { id: "d2", displayName: "Design" } },
+    ]);
+    expect(s).toEqual({ projectCount: 2, termCount: 2, projectNames: ["Habitat", "Hood"], roles: ["Design"] });
+  });
+
   it("is empty for someone with no projects", () => {
     expect(summarizeDali([])).toEqual({ projectCount: 0, termCount: 0, projectNames: [], roles: [] });
   });

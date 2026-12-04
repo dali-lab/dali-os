@@ -18,6 +18,7 @@ import {
   isProjectMember,
   currentTermMemberWhere,
   getUserRoles,
+  nextTerm,
 } from "~/lib/roles";
 
 // Phase 2: roles helpers now query AdminMembership / CoreAssignment /
@@ -539,5 +540,23 @@ describe("currentTermMemberWhere (directory + picker scope)", () => {
       daliMember: { isNot: null },
       membershipStatus: "Active",
     });
+  });
+});
+
+describe("nextTerm", () => {
+  it("asks for the first term starting after now, soonest first, with no roll-forward", async () => {
+    const now = new Date("2026-12-04T12:00:00Z");
+    mockPrisma.term.findFirst.mockResolvedValue({ id: "t27w", code: "27W" });
+
+    expect(await nextTerm(now)).toEqual({ id: "t27w", code: "27W" });
+    expect(mockPrisma.term.findFirst).toHaveBeenCalledWith({
+      where: { startDate: { gt: now } },
+      orderBy: { sortKey: "asc" },
+    });
+  });
+
+  it("is null when no term has been set up after now", async () => {
+    mockPrisma.term.findFirst.mockResolvedValue(null);
+    expect(await nextTerm()).toBeNull();
   });
 });

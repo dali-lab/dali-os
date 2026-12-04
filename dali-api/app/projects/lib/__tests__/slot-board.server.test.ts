@@ -8,6 +8,7 @@ vi.mock("~/lib/terms", () => ({ resolveTermFilter: vi.fn() }));
 vi.mock("../staffing-cycle", () => ({ ensureStaffingCycle: vi.fn() }));
 vi.mock("../form-slots", () => ({ applySlotColumnOp: vi.fn() }));
 vi.mock("../intent-validation", () => ({ resyncIntentSets: vi.fn() }));
+vi.mock("../bid-validation", () => ({ resyncBidSets: vi.fn() }));
 vi.mock("~/forms/lib/form-response.server", () => ({ deleteFormResponse: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
@@ -16,6 +17,7 @@ import { resolveTermFilter } from "~/lib/terms";
 import { ensureStaffingCycle } from "../staffing-cycle";
 import { applySlotColumnOp } from "../form-slots";
 import { resyncIntentSets } from "../intent-validation";
+import { resyncBidSets } from "../bid-validation";
 import { deleteFormResponse } from "~/forms/lib/form-response.server";
 import { deleteBoardResponse, resolveBoardCycles, setBoardColumn } from "../slot-board.server";
 
@@ -98,14 +100,14 @@ describe("setBoardColumn", () => {
   });
 
   it("applies the op to the cycle's binding", async () => {
-    vi.mocked(applySlotColumnOp).mockResolvedValue({ ok: true, mapping: MAPPING });
+    vi.mocked(applySlotColumnOp).mockResolvedValue({ ok: true, mapping: MAPPING, questions: [] });
     const res = await setBoardColumn(body({ op: "move", id: "q:a", dir: 1 }), "c1", "level-up", "u1");
     expect(await res.json()).toEqual({ ok: true });
     expect(applySlotColumnOp).toHaveBeenCalledWith("c1", "level-up", { op: "move", id: "q:a", dir: 1 }, "u1");
   });
 
   it("rebuilds stored intent after a role or status answers change on Intent to Work", async () => {
-    vi.mocked(applySlotColumnOp).mockResolvedValue({ ok: true, mapping: MAPPING });
+    vi.mocked(applySlotColumnOp).mockResolvedValue({ ok: true, mapping: MAPPING, questions: [] });
     await setBoardColumn(body({ op: "role", id: "q:a", role: "intent-status", termId: null }), "c1", "intent-to-work", "u1");
     await setBoardColumn(body({ op: "statusMap", id: "q:a", statusMap: {} }), "c1", "intent-to-work", "u1");
     expect(resyncIntentSets).toHaveBeenCalledTimes(2);
@@ -113,7 +115,7 @@ describe("setBoardColumn", () => {
   });
 
   it("doesn't rebuild intent for other changes or other boards", async () => {
-    vi.mocked(applySlotColumnOp).mockResolvedValue({ ok: true, mapping: MAPPING });
+    vi.mocked(applySlotColumnOp).mockResolvedValue({ ok: true, mapping: MAPPING, questions: [] });
     await setBoardColumn(body({ op: "rename", id: "q:a", label: "x" }), "c1", "intent-to-work", "u1");
     await setBoardColumn(body({ op: "role", id: "q:a", role: "project", termId: null }), "c1", "project-bids", "u1");
     expect(resyncIntentSets).not.toHaveBeenCalled();
@@ -124,6 +126,20 @@ describe("setBoardColumn", () => {
     const res = await setBoardColumn(body({ op: "hide", id: "q:gone" }), "c1", "project-bids", "u1");
     expect(res.status).toBe(400);
     expect(await res.json()).toEqual({ error: "Unknown column." });
+    expect(resyncBidSets).not.toHaveBeenCalled();
+  });
+
+  it("rebuilds stored bids from the saved mapping after any change on Project Bids", async () => {
+    const questions = [{ key: "p1", type: "reference", required: true, data: { label: "Pref 1" } }] as never;
+    vi.mocked(applySlotColumnOp).mockResolvedValue({ ok: true, mapping: MAPPING, questions });
+    await setBoardColumn(body({ op: "show", id: "builtin:hiredRoles" }), "c1", "project-bids", "u1");
+    expect(resyncBidSets).toHaveBeenCalledWith("c1", MAPPING, questions);
+  });
+
+  it("doesn't rebuild bids for other boards", async () => {
+    vi.mocked(applySlotColumnOp).mockResolvedValue({ ok: true, mapping: MAPPING, questions: [] });
+    await setBoardColumn(body({ op: "role", id: "q:a", role: "intent-status", termId: null }), "c1", "intent-to-work", "u1");
+    expect(resyncBidSets).not.toHaveBeenCalled();
   });
 });
 

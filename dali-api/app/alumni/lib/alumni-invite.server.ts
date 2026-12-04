@@ -4,7 +4,8 @@ import { getApiBaseUrl } from "~/lib/app-env";
 import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
 import { alumniInviteFreshKey, alumniInviteLaunchKey } from "~/lib/outbound-keys.server";
 import { ALUMNI_INVITE_TTL_SECONDS, alumniInviteEmail } from "~/email/lib/auth-email";
-import { renderAuthEmail, renderFramedEmail } from "~/email/lib/layout.server";
+import { renderAuthEmail } from "~/email/lib/layout.server";
+import { renderTemplateMail } from "~/email/lib/template-mail.server";
 import { renderEmailTemplate } from "~/email/lib/templates.server";
 import { emailTemplateDef, type EmailTemplateKey } from "~/email/lib/registry";
 import { htmlToPlainText } from "~/lib/email";
@@ -133,15 +134,7 @@ export async function sendLaunchInvite(args: {
       await prisma.alumniInvite.deleteMany({ where: { id: invite.id } });
       return { queued: false };
     }
-    const mail = renderFramedEmail(
-      {
-        subject: rendered.subject,
-        preheader: rendered.subject,
-        bodyHtml: rendered.html,
-        text: htmlToPlainText(rendered.html),
-      },
-      { footer: emailTemplateDef(key).footer },
-    );
+    const mail = renderTemplateMail(key, rendered);
     const { deduped } = await enqueueOutbound({
       channel: "email",
       purpose: emailTemplateDef(key).purpose,

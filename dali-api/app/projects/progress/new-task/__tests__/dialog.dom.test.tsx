@@ -3,7 +3,6 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { RouterProvider, createMemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { FeatureFlagsProvider } from "~/components/FeatureFlags";
 import { boardData, byLabel, click, cleanup, flush, mockFetch, pick, q, render, type, type FetchCall } from "../../__tests__/harness";
 import { NEW_TASK_ANYWHERE_EVENT, requestNewTask } from "../events";
 import { CREATE_MORE_KEY } from "../NewTaskDialog";
@@ -83,8 +82,8 @@ describe("New task dialog", () => {
     expect(byLabel("Status")!.querySelector("svg")).toBeNull();
     expect(q("[role=dialog] [aria-label=Sprint]")!.textContent).toMatch(/^Sprint \d+$/);
     expect(byLabel("Assignee")!.textContent).toBe("AL" + "Ada (you)");
-    expect(byLabel("Parent")!.textContent).toBe("No parent");
-    expect(byLabel("Parent")!.querySelector("svg")).toBeNull();
+    expect(byLabel("Part of")!.textContent).toBe("Part of");
+    expect(byLabel("Part of")!.querySelector("svg")).toBeNull();
     expect(dialog()!.textContent).toContain("Create task");
     expect(dialog()!.textContent).toMatch(/⌘↵|Ctrl\+Enter/);
   });
@@ -120,8 +119,9 @@ describe("New task dialog", () => {
   it("keeps the title and description free of the global field background", async () => {
     await render({});
     await openDialog();
-    expect(title().className).toContain("!bg-transparent");
-    expect(byLabel("Description")!.className).toContain("!bg-transparent");
+    expect(title().className).toContain("bg-transparent");
+    expect(title().className).not.toContain("!bg-transparent");
+    expect(byLabel("Description")!.className).toContain("bg-transparent");
   });
 
   it("claims the shortcut on a board so the project picker stays closed", async () => {
@@ -235,7 +235,7 @@ describe("New task dialog", () => {
   it("shows the parent and domain on a project board and hides them on the Core board", async () => {
     await render({});
     await openDialog();
-    expect(byLabel("Parent")).not.toBeNull();
+    expect(byLabel("Part of")).not.toBeNull();
     const more = [...document.querySelectorAll<HTMLElement>("[role=dialog] button")].find((b) => b.textContent?.trim() === "More")!;
     await click(more);
     expect(byLabel("Domain")).not.toBeNull();
@@ -243,7 +243,7 @@ describe("New task dialog", () => {
 
     await render({ kind: "CoreBoard" });
     await openDialog();
-    expect(byLabel("Parent")).toBeNull();
+    expect(byLabel("Part of")).toBeNull();
     await click([...document.querySelectorAll<HTMLElement>("[role=dialog] button")].find((b) => b.textContent?.trim() === "More")!);
     expect(byLabel("Domain")).toBeNull();
     expect(dialog()!.textContent).toContain("Core taskboard");
@@ -256,7 +256,7 @@ describe("New task dialog", () => {
   it("seeds the epic from the epic panel's Add task", async () => {
     await render({ url: "/?side=epic:e1" });
     await click([...document.querySelectorAll<HTMLElement>("[data-panel-body=epic] button")].find((b) => b.textContent?.includes("Add task"))!);
-    const parent = q<HTMLInputElement>("[role=dialog] [aria-label='Parent']")!;
+    const parent = q<HTMLInputElement>("[role=dialog] [aria-label='Part of']")!;
     expect((parent.value ?? "") + parent.textContent).toContain("Accounts");
   });
 
@@ -270,7 +270,7 @@ describe("New task dialog", () => {
 });
 
 describe("NewTaskAnywhere project picker", () => {
-  async function mountAnywhere(flag: boolean, response: unknown, ok = true) {
+  async function mountAnywhere(response: unknown, ok = true) {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => ({ ok, status: ok ? 200 : 500, json: async () => response }) as Response),
@@ -280,9 +280,7 @@ describe("NewTaskAnywhere project picker", () => {
         {
           path: "*",
           element: (
-            <FeatureFlagsProvider flags={{ "product-tracking": flag }}>
-              <NewTaskAnywhere />
-            </FeatureFlagsProvider>
+            <NewTaskAnywhere />
           ),
         },
       ],
@@ -302,7 +300,7 @@ describe("NewTaskAnywhere project picker", () => {
   };
 
   it("lists the projects and sends the pick to that board with the dialog requested", async () => {
-    const { router } = await mountAnywhere(true, { projects: [{ id: "p7", name: "Dali OS" }], core: false });
+    const { router } = await mountAnywhere({ projects: [{ id: "p7", name: "Dali OS" }], core: false });
     await fire();
     expect(dialog()!.textContent).toContain("Choose where the task goes.");
     await pick(byLabel("Project"), "Dali OS");
@@ -310,27 +308,21 @@ describe("NewTaskAnywhere project picker", () => {
   });
 
   it("offers the Core taskboard to Core members", async () => {
-    const { router } = await mountAnywhere(true, { projects: [{ id: "p7", name: "Dali OS" }], core: true });
+    const { router } = await mountAnywhere({ projects: [{ id: "p7", name: "Dali OS" }], core: true });
     await fire();
     await pick(byLabel("Project"), "Core taskboard");
     expect(router.state.location.pathname + router.state.location.search).toBe("/core?new=1");
   });
 
   it("explains an empty list and a failed load", async () => {
-    await mountAnywhere(true, { projects: [], core: false });
+    await mountAnywhere({ projects: [], core: false });
     await fire();
     expect(dialog()!.textContent).toContain("You are not on a project yet.");
     act(() => extraRoots.splice(0).forEach((r) => r.unmount()));
     cleanup();
-    await mountAnywhere(true, {}, false);
+    await mountAnywhere({}, false);
     await fire();
     expect(dialog()!.textContent).toContain("Projects could not be loaded.");
-  });
-
-  it("does nothing when the product tracking flag is off", async () => {
-    await mountAnywhere(false, { projects: [], core: false });
-    await fire();
-    expect(dialog()).toBeNull();
   });
 
   it("builds the options and links", () => {

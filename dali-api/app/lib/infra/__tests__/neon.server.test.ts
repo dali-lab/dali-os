@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { flattenConsumption, getConsumption, getNeonInventory } from "../neon.server";
+import { flattenConsumption, getConsumption, getNeonInventory, NeonOperationError, pollOperations, setProjectQuota } from "../neon.server";
 
 const fetchMock = vi.fn();
 
@@ -133,5 +133,86 @@ describe("getNeonInventory", () => {
       url.includes("/organizations/") ? new Response("", { status: 404 }) : json({ projects: [] }),
     );
     expect((await getNeonInventory("org-dali-1")).plan).toBeNull();
+  });
+});
+
+describe("setProjectQuota", () => {
+  const project = (quota?: Record<string, number>) => json({ project: { id: "np-a", settings: quota ? { quota } : {} } });
+  const patchBody = () => JSON.parse((fetchMock.mock.calls[1][1] as RequestInit).body as string);
+
+  it("sends every quota, keeping limits the caller didn't change", async () => {
+    fetchMock
+      .mockResolvedValueOnce(project({ active_time_seconds: 3600, written_data_bytes: 5e9, compute_time_seconds: 100 }))
+      .mockResolvedValueOnce(json({ operations: [] }));
+    await setProjectQuota("np-a", { compute_time_seconds: 7200 });
+    expect(urls()[1].pathname).toBe("/api/v2/projects/np-a");
+    expect((fetchMock.mock.calls[1][1] as RequestInit).method).toBe("PATCH");
+    expect(patchBody()).toEqual({
+      project: {
+        settings: {
+          quota: {
+            active_time_seconds: 3600,
+            compute_time_seconds: 7200,
+            written_data_bytes: 5e9,
+            data_transfer_bytes: 0,
+            logical_size_bytes: 0,
+          },
+        },
+      },
+    });
+  });
+
+  it("clears a limit set to 0", async () => {
+    fetchMock.mockResolvedValueOnce(project({ logical_size_bytes: 1e9 })).mockResolvedValueOnce(json({ operations: [] }));
+    await setProjectQuota("np-a", { logical_size_bytes: 0 });
+    expect(patchBody().project.settings.quota.logical_size_bytes).toBe(0);
+  });
+
+  it("treats a project with no quota as all unlimited", async () => {
+    fetchMock.mockResolvedValueOnce(project()).mockResolvedValueOnce(json({ operations: [] }));
+    await setProjectQuota("np-a", { data_transfer_bytes: 2e9 });
+    expect(patchBody().project.settings.quota).toEqual({
+      active_time_seconds: 0,
+      compute_time_seconds: 0,
+      written_data_bytes: 0,
+      data_transfer_bytes: 2e9,
+      logical_size_bytes: 0,
+    });
+  });
+
+  it("doesn't patch when the current quota can't be read", async () => {
+    fetchMock.mockResolvedValueOnce(new Response("", { status: 500 }));
+    await expect(setProjectQuota("np-a", { compute_time_seconds: 1 })).rejects.toThrow("500");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("pollOperations", () => {
+  const op = (status: string, extra: Record<string, string> = {}) => json({ operation: { id: "op1", status, ...extra } });
+
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it("resolves once every operation finishes", async () => {
+    fetchMock.mockResolvedValueOnce(op("running")).mockResolvedValueOnce(op("finished"));
+    const done = pollOperations("np-a", [{ id: "op1" }]);
+    await vi.advanceTimersByTimeAsync(2000);
+    await expect(done).resolves.toBeUndefined();
+    expect(urls()[0].pathname).toBe("/api/v2/projects/np-a/operations/op1");
+  });
+
+  it("throws when an operation fails, naming the action and Neon's error", async () => {
+    fetchMock.mockResolvedValueOnce(op("failed", { action: "delete_timeline", error: "branch is protected" }));
+    const done = pollOperations("np-a", [{ id: "op1" }]);
+    const assertion = expect(done).rejects.toThrow(new NeonOperationError("Neon couldn't finish delete_timeline: branch is protected"));
+    await vi.advanceTimersByTimeAsync(1000);
+    await assertion;
+  });
+
+  it("returns at the deadline when an operation is still running", async () => {
+    fetchMock.mockResolvedValue(op("running"));
+    const done = pollOperations("np-a", [{ id: "op1" }], 3000);
+    await vi.advanceTimersByTimeAsync(4000);
+    await expect(done).resolves.toBeUndefined();
   });
 });

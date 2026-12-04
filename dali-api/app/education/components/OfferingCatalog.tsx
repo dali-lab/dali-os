@@ -140,7 +140,7 @@ export function OfferingCatalogCard({
       <div className="flex items-start gap-3">
         <OfferingTypeTile type={offering.type} iconEmoji={offering.iconEmoji} />
         <div className="min-w-0 flex-1">
-          <h3 className="truncate font-heading text-base font-bold text-foreground transition-colors group-hover:text-os-accent">
+          <h3 className="truncate font-heading text-base font-bold text-foreground transition-colors group-hover:text-[color:var(--area,var(--color-os-accent))]">
             {offering.title}
           </h3>
           <span className="mt-0.5 flex flex-wrap items-center gap-2">

@@ -5,6 +5,8 @@ import { notify } from "~/lib/notify.server";
 import { resolvePhotoUrl } from "~/lib/photo";
 import { fullName } from "~/lib/display";
 import { formUsages, managingUsage } from "~/forms/lib/form-usages.server";
+import { isFeatureSwitchedOn } from "~/lib/feature-flags.server";
+import { isRosterSlot, resolveFormRoster } from "~/projects/lib/term-forms.server";
 import {
   REMINDER_COOLDOWN_MS,
   REMINDER_MESSAGE_MAX,
@@ -26,6 +28,8 @@ const FORM_SELECT = {
   audienceGroupIds: true,
 } as const;
 
+const STAFFING_SOURCE = "Lab members";
+
 type TrackerForm = {
   id: string;
   name: string;
@@ -43,7 +47,22 @@ type Tracked = { form: TrackerForm; people: TrackerPerson[] };
 export async function computeFormTracker(formId: string): Promise<Tracked | null> {
   const form = await prisma.form.findUnique({ where: { id: formId }, select: FORM_SELECT });
   if (!form) return null;
-  if (managingUsage(await formUsages(formId))) return null;
+  const usages = await formUsages(formId);
+  if (managingUsage(usages)) {
+    const staffing = usages.some((u) => u.kind === "staffing" && u.slot && isRosterSlot(u.slot));
+    if (!staffing || !(await isFeatureSwitchedOn("core-term-forms"))) return null;
+    const roster = await resolveFormRoster(formId);
+    if (!roster || roster.userIds.length === 0) return null;
+    return {
+      form,
+      people: roster.userIds.map((userId) => ({
+        userId,
+        sources: [STAFFING_SOURCE],
+        responded: roster.respondedIds.has(userId),
+        dismissed: false,
+      })),
+    };
+  }
 
   const groupIds = form.audience === "Groups" ? form.audienceGroupIds : [];
   const [groupRows, todos, bannerImpressions] = await Promise.all([

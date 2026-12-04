@@ -580,40 +580,42 @@ describe("pinnedNavItems", () => {
 });
 
 /* ------------------------------------------------------------------ */
-/* Onboarding journeys: pinned for first-term members, Lab otherwise   */
+/* Onboarding journeys: pinned for first-term members, Education otherwise */
 /* ------------------------------------------------------------------ */
 
 describe("onboarding placement", () => {
   const ON = { "onboarding-journeys": true };
   const NEW: RoleFlags = { ...NOBODY, isNewMember: true };
-  const labHrefs = (r: RoleFlags, flags: object) =>
-    visibleSubtabs(visibleAreas(r, flags).find((a) => a.key === "projects")!, r).map((t) => t.href);
+  const areaHrefs = (key: string, r: RoleFlags, flags: object) =>
+    visibleSubtabs(visibleAreas(r, flags).find((a) => a.key === key)!, r).map((t) => t.href);
+  const eduHrefs = (r: RoleFlags, flags: object) => areaHrefs("education", r, flags);
 
   it("is hidden everywhere while the flag is off", () => {
     expect(pinnedNavItems(NEW, {}).map((i) => i.href)).toEqual(["/drive"]);
-    expect(labHrefs(NOBODY, {})).not.toContain("/journeys");
+    expect(eduHrefs(NOBODY, {})).not.toContain("/journeys");
     expect(areaForPath("/journeys/fullstack", {}, NOBODY)).toBeUndefined();
   });
 
   it("pins Journeys under Drive for a first-term member", () => {
     expect(pinnedNavItems(NEW, ON).map((i) => i.label)).toEqual(["Drive", "Journeys"]);
-    expect(labHrefs(NEW, ON)).not.toContain("/journeys");
+    expect(eduHrefs(NEW, ON)).not.toContain("/journeys");
   });
 
-  it("lights the pin, not the Lab area, on a first-term member's journey pages", () => {
+  it("lights the pin, not the Education area, on a first-term member's journey pages", () => {
     expect(areaForPath("/journeys/fullstack/j1", ON, NEW)).toBeUndefined();
     expect(isPinnedActive("/journeys/fullstack/j1", "/journeys", ON, NEW)).toBe(true);
   });
 
-  it("puts Journeys in the Lab area for everyone else", () => {
+  it("puts Journeys in the Education area for everyone else", () => {
     expect(pinnedNavItems(NOBODY, ON).map((i) => i.href)).toEqual(["/drive"]);
-    expect(labHrefs(NOBODY, ON)).toContain("/journeys");
-    expect(areaForPath("/journeys/fullstack/j1", ON, NOBODY)?.key).toBe("projects");
+    expect(eduHrefs(NOBODY, ON)).toContain("/journeys");
+    expect(areaHrefs("projects", NOBODY, ON)).not.toContain("/journeys");
+    expect(areaForPath("/journeys/fullstack/j1", ON, NOBODY)?.key).toBe("education");
   });
 
   it("works with the Community flag too", () => {
-    expect(labHrefs(NOBODY, { ...ON, ...COMMUNITY })).toContain("/journeys");
-    expect(labHrefs(NOBODY, { ...ON, ...COMMUNITY })).not.toContain("/community");
+    expect(eduHrefs(NOBODY, { ...ON, ...COMMUNITY })).toContain("/journeys");
+    expect(areaHrefs("projects", NOBODY, { ...ON, ...COMMUNITY })).not.toContain("/community");
   });
 
   it("leaves alumni without it", () => {
@@ -812,32 +814,23 @@ describe("education taskboard tab", () => {
   const tabsFor = (flags: Parameters<typeof areasFor>[0], roles: RoleFlags) =>
     visibleSubtabs(areasFor(flags).find((a) => a.key === "education")!, roles).map((t) => t.href);
 
-  it("is hidden while the flag is off, even for Core", () => {
-    expect(tabsFor({}, CORE)).not.toContain("/education/taskboard");
+  it("shows for Core and instructors with no flag involved", () => {
+    expect(tabsFor({}, CORE)).toContain("/education/taskboard");
+    expect(tabsFor({}, { ...NOBODY, isInstructor: true })).toContain("/education/taskboard");
   });
 
-  it("shows for Core once the flag is on", () => {
-    expect(tabsFor({ "education-taskboard": true }, CORE)).toContain("/education/taskboard");
-  });
-
-  it("stays hidden from non-Core members with the flag on", () => {
-    expect(tabsFor({ "education-taskboard": true }, NOBODY)).not.toContain("/education/taskboard");
-  });
-
-  it("shows to instructors only while product tracking is on", () => {
-    const instructor = { ...NOBODY, isInstructor: true };
-    expect(tabsFor({ "education-taskboard": true }, instructor)).not.toContain("/education/taskboard");
-    expect(tabsFor({ "education-taskboard": true, "product-tracking": true }, instructor)).toContain("/education/taskboard");
-    expect(tabsFor({ "education-taskboard": true, "product-tracking": true }, NOBODY)).not.toContain("/education/taskboard");
-    expect(tabsFor({ "education-taskboard": true, "product-tracking": true }, CORE)).toContain("/education/taskboard");
-  });
-
-  it("stays hidden from instructors when the board flag is off", () => {
-    expect(tabsFor({ "product-tracking": true }, { ...NOBODY, isInstructor: true })).not.toContain("/education/taskboard");
+  it("stays hidden from other members", () => {
+    expect(tabsFor({}, NOBODY)).not.toContain("/education/taskboard");
   });
 
   it("leaves the existing education tabs alone", () => {
-    expect(tabsFor({}, CORE)).toEqual(["/education", "/education/offerings", "/education/compliance"]);
+    expect(tabsFor({}, CORE)).toEqual([
+      "/education",
+      "/education/offerings",
+      "/education/teaching",
+      "/education/compliance",
+      "/education/taskboard",
+    ]);
   });
 });
 

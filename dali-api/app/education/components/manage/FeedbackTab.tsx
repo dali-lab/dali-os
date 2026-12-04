@@ -1,16 +1,57 @@
-import { useSearchParams } from "react-router";
+import { Form, useSearchParams } from "react-router";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
-import { Select } from "~/components/ui/floating";
+import { InfoTip, Select } from "~/components/ui/floating";
+import { Button } from "~/components/ui/Button";
+import { cn } from "~/lib/cn";
 import { formatDateTime } from "~/lib/display";
+import { ManageSection, WELL_ROW_CLASS } from "./manage-ui";
 
 import type { ManageOfferingLoaderData } from "~/education/routes/education.manage.$offeringId";
 
+const FEEDBACK_SLOTS = [
+  {
+    slot: "session-feedback",
+    label: "Session feedback",
+    tip: "Sent automatically to everyone marked Present after each session. Results are visible to the instructor and Core members.",
+  },
+  {
+    slot: "instructor-exit",
+    label: "Instructor exit survey",
+    tip: "Sent to instructors when the offering is closed out. Used to capture end-of-course reflections — separate from the per-session feedback students receive.",
+  },
+] as const;
+
 export function FeedbackTab({ data }: { data: ManageOfferingLoaderData }) {
-  const { exitFeedback, feedbackSessionId, offering, sessionFeedback, isCore: core } = data;
+  const { exitFeedback, feedbackBindings, feedbackSessionId, offering, publishedForms, sessionFeedback, isCore: core } = data;
   const [, setSearchParams] = useSearchParams();
   const tz = useUserTimeZone();
   return (
         <div className="flex flex-col gap-5">
+          <ManageSection title="Feedback forms">
+            <div className="flex flex-col gap-2">
+              {FEEDBACK_SLOTS.map(({ slot, label, tip }) => (
+                <Form key={slot} method="post" className={cn(WELL_ROW_CLASS, "os-form flex-wrap")}>
+                  <input type="hidden" name="intent" value="set-form-binding" />
+                  <input type="hidden" name="slot" value={slot} />
+                  <span className="inline-flex w-44 items-center gap-1.5 text-sm font-semibold text-foreground">
+                    {label}
+                    <InfoTip content={tip} />
+                  </span>
+                  <Select
+                    name="formId"
+                    defaultValue={feedbackBindings.find((b) => b.slot === slot)?.formId ?? ""}
+                    placeholder="None"
+                    options={[{ value: "", label: "None" }, ...publishedForms.map((f) => ({ value: f.id, label: f.name }))]}
+                    buttonClassName="flex-1"
+                  />
+                  <Button type="submit" variant="secondary">
+                    Save
+                  </Button>
+                </Form>
+              ))}
+            </div>
+          </ManageSection>
+
           <div className="os-form flex items-center gap-3">
             <span className="text-sm text-os-grey">Session</span>
             <Select
@@ -31,7 +72,7 @@ export function FeedbackTab({ data }: { data: ManageOfferingLoaderData }) {
 
           {!sessionFeedback ? (
             <p className="rounded-os-card bg-os-card px-6 py-5 text-sm italic text-os-grey">
-              No session-feedback form is bound yet. Pick one on the Details tab.
+              No session-feedback form is bound yet. Pick one above.
             </p>
           ) : (
             <FeedbackResults

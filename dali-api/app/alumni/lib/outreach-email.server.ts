@@ -115,7 +115,7 @@ export async function sendOutreachEmail(args: {
   const bodyHtml = bodyToHtml(escapeHtml(body));
   const mail = renderFramedEmail(
     { subject, preheader: subject, bodyHtml, text: htmlToPlainText(bodyHtml) },
-    { footer: emailTemplateDef(OUTREACH_TEMPLATE_KEY).footer },
+    { footer: emailTemplateDef(OUTREACH_TEMPLATE_KEY).footer, blocksSeed: OUTREACH_TEMPLATE_KEY },
   );
   const { deduped } = await enqueueOutbound({
     channel: "email",

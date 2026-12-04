@@ -34,21 +34,21 @@ export const handle = adminHandle("users");
 
 export const PAGE_SIZE = 50;
 
-export const SITE_USER_KINDS = ["Member", "Alumni", "Partner", "Dartmouth", "External"] as const;
+export const SITE_USER_KINDS = ["Member", "Alumni", "Partner", "System", "Dartmouth", "External"] as const;
 export type SiteUserKind = (typeof SITE_USER_KINDS)[number];
 
-// Membership wins over the other kinds because a lab member may also carry
-// stray partner/Dartmouth signals. `kindWhere` must stay the exact inverse of
-// `kindOf` so the filter and the per-kind counts agree with the label.
+// System accounts are the mailboxes connected in Email senders.
 export function kindOf(u: {
   daliMember: unknown;
   membershipStatus: string;
   partnerContact: unknown;
+  gmailIntegrations: unknown[];
   netId: string | null;
   dartmouthEmail: string | null;
 }): SiteUserKind {
   if (u.daliMember) return u.membershipStatus === "Alumni" ? "Alumni" : "Member";
   if (u.partnerContact) return "Partner";
+  if (u.gmailIntegrations.length > 0) return "System";
   if (u.netId || u.dartmouthEmail) return "Dartmouth";
   return "External";
 }
@@ -56,6 +56,7 @@ export function kindOf(u: {
 export function kindWhere(kind: SiteUserKind): Prisma.UserWhereInput {
   const notMember = { daliMember: { is: null } };
   const notPartner = { partnerContact: { is: null } };
+  const notSystem = { gmailIntegrations: { none: {} } };
   switch (kind) {
     case "Member":
       return { daliMember: { isNot: null }, membershipStatus: { not: "Alumni" } };
@@ -63,12 +64,14 @@ export function kindWhere(kind: SiteUserKind): Prisma.UserWhereInput {
       return { daliMember: { isNot: null }, membershipStatus: "Alumni" };
     case "Partner":
       return { ...notMember, partnerContact: { isNot: null } };
+    case "System":
+      return { AND: [notMember, notPartner, { gmailIntegrations: { some: {} } }] };
     case "Dartmouth":
       return {
-        AND: [notMember, notPartner, { OR: [{ netId: { not: null } }, { dartmouthEmail: { not: null } }] }],
+        AND: [notMember, notPartner, notSystem, { OR: [{ netId: { not: null } }, { dartmouthEmail: { not: null } }] }],
       };
     case "External":
-      return { AND: [notMember, notPartner, { netId: null }, { dartmouthEmail: null }] };
+      return { AND: [notMember, notPartner, notSystem, { netId: null }, { dartmouthEmail: null }] };
   }
 }
 
@@ -123,6 +126,7 @@ export async function loader({ request }: Route.LoaderArgs) {
         daliMember: { select: { id: true } },
         adminMembership: { select: { id: true } },
         partnerContact: { select: { id: true } },
+        gmailIntegrations: { select: { id: true }, take: 1 },
       },
       orderBy: [{ lastActiveAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }, { id: "desc" }],
       ...offsetWindow(page, PAGE_SIZE),

@@ -1,6 +1,4 @@
 import { prisma } from "~/lib/db.server";
-import { getUserRoles } from "~/lib/roles";
-import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { DAY_MS, easternToday, utcDayMs } from "~/lib/lab-weeks.shared";
 import {
   boardSprints,
@@ -20,11 +18,6 @@ export type BoardSprintContext = {
   terms: (TermSprints & { code: string })[];
   todayMs: number;
 };
-
-export async function isProductTrackingOn(userId: string, request?: Request): Promise<boolean> {
-  const roles = await getUserRoles(userId, request);
-  return isFeatureEnabled("product-tracking", userId, roles, request);
-}
 
 export async function loadBoardSprintContext(
   projectId: string,
@@ -90,6 +83,11 @@ function allSprints(ctx: BoardSprintContext): BoardSprint[] {
 export function currentSprintStart(ctx: BoardSprintContext): number | null {
   if (ctx.anchor === "None") return null;
   return currentSprint(ctx.todayMs, ctx.terms)?.sprint.startsOn ?? null;
+}
+
+export function sprintAt(ctx: BoardSprintContext, startMs: number | null): BoardSprint | null {
+  if (startMs === null) return null;
+  return allSprints(ctx).find((s) => s.startsOn === startMs) ?? null;
 }
 
 export function snapToSprints(sprints: readonly BoardSprint[], dayMs: number): number | null {

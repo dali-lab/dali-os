@@ -4,7 +4,7 @@ vi.mock("~/lib/db.server", () => ({
   prisma: {
     dALIMember: { findUnique: vi.fn() },
     signingDocumentVersion: { findFirst: vi.fn(), create: vi.fn() },
-    signingDocument: { findUnique: vi.fn(), update: vi.fn() },
+    signingDocument: { findUnique: vi.fn(), findFirst: vi.fn(), update: vi.fn() },
   },
 }));
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
@@ -40,6 +40,7 @@ beforeEach(() => {
   vi.mocked(prisma.signingDocumentVersion.findFirst).mockResolvedValue({ versionNumber: 1 } as never);
   vi.mocked(prisma.signingDocumentVersion.create).mockResolvedValue({ id: "ver-2" } as never);
   vi.mocked(prisma.signingDocument.findUnique).mockResolvedValue({ name: "Old name" } as never);
+  vi.mocked(prisma.signingDocument.findFirst).mockResolvedValue({ id: "doc-1" } as never);
 });
 
 describe("confidentiality-agreements.$id action", () => {
@@ -74,5 +75,19 @@ describe("confidentiality-agreements.$id action", () => {
     vi.mocked(isCore).mockResolvedValue(false);
     await submit({ intent: "rename", name: "Whatever" });
     expect(logAuditEvent).not.toHaveBeenCalled();
+  });
+
+  it("refuses to edit an agreement that isn't a hiring agreement", async () => {
+    vi.mocked(prisma.signingDocument.findFirst).mockResolvedValue(null);
+
+    const res = (await submit({ intent: "rename", name: "Hijacked" })) as Response;
+
+    expect(prisma.signingDocument.findFirst).toHaveBeenCalledWith({
+      where: { id: "doc-1", gateScope: "HiringCycle" },
+      select: { id: true },
+    });
+    expect(res.headers.get("Location")).toBe("/hiring");
+    expect(prisma.signingDocument.update).not.toHaveBeenCalled();
+    expect(prisma.signingDocumentVersion.create).not.toHaveBeenCalled();
   });
 });

@@ -3,7 +3,7 @@ import type { Route } from "./+types/education.offerings";
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { getUserRoles } from "~/lib/roles";
-import { listCatalog, listManageable } from "~/education/lib/offerings.server";
+import { listCatalog } from "~/education/lib/offerings.server";
 import {
   OfferingCatalog,
   type CatalogOffering,
@@ -29,29 +29,17 @@ export async function loader({ request }: Route.LoaderArgs) {
   const canManage = roles.isCore || roles.isInstructor;
   if (!roles.isLabMemberOrAlum && !canManage) return redirect("/portal/education");
 
-  const [catalog, manageable] = await Promise.all([
-    roles.isLabMemberOrAlum ? listCatalog(auth.user.sub) : Promise.resolve([]),
-    canManage ? listManageable(auth.user.sub) : Promise.resolve([]),
-  ]);
-
-  // The catalog is the published, browsable set; a manager also sees their own
-  // drafts and archived offerings, which the catalog query excludes. Catalog
-  // rows win on overlap since they carry the viewer's own application status.
-  const byId = new Map<string, CatalogOffering>(
-    catalog.map((o) => [o.id, o as CatalogOffering]),
-  );
-  for (const o of manageable) {
-    if (!byId.has(o.id)) byId.set(o.id, { ...o, myStatus: null });
-  }
-
+  // Browse is the learner's lens: the published catalog only. Drafts, archived
+  // offerings and everything operational live on /education/teaching.
+  const catalog = roles.isLabMemberOrAlum ? await listCatalog(auth.user.sub) : [];
   return {
-    offerings: [...byId.values()],
-    isCore: roles.isCore,
+    offerings: catalog as CatalogOffering[],
+    canTeach: canManage,
   };
 }
 
 export default function EducationOfferings() {
-  const { offerings, isCore } = useLoaderData<typeof loader>();
+  const { offerings, canTeach } = useLoaderData<typeof loader>();
 
   return (
     <div className="flex flex-col gap-6">
@@ -62,21 +50,13 @@ export default function EducationOfferings() {
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Workshops, miniseries, and fellowships run by the lab. Open one to
-            apply, RSVP, or manage it.
+            apply or RSVP.
           </p>
         </div>
-        {isCore && (
-          <div className="flex shrink-0 items-center gap-2">
-            <Link
-              to="/education/certificate-templates"
-              className={buttonClasses("secondary", "sm")}
-            >
-              Certificate templates
-            </Link>
-            <Link to="/education/manage/new" className={buttonClasses("primary", "sm")}>
-              New offering
-            </Link>
-          </div>
+        {canTeach && (
+          <Link to="/education/teaching" className={buttonClasses("secondary", "sm")}>
+            Teaching
+          </Link>
         )}
       </header>
 

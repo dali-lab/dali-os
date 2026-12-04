@@ -10,7 +10,7 @@ import { cn } from "~/lib/cn";
 import { TASK_STATUS_LABELS, type TaskStatus } from "~/projects/lib/task-board";
 import { useProgress } from "../context";
 import { applyFilters } from "../state";
-import { useDueFilter } from "../hooks";
+import { useDueFilter, useSidePanel } from "../hooks";
 import { offeringNames } from "../offerings";
 import { InlineAdd } from "../board/InlineAdd";
 import { MilestoneBanner } from "../board/MilestoneBanner";
@@ -36,7 +36,8 @@ type Item = { key: string; task: ProgressTask; groupKey: string };
 const isBoolean = (v: unknown): v is boolean => typeof v === "boolean";
 
 const SHELL = "flex-shrink-0 border border-transparent rounded-os-item bg-os-card flex flex-col";
-const LIST = "flex flex-col gap-2 p-2 min-h-[240px] max-h-[calc(100vh-18rem)] overflow-y-auto";
+const LIST = "flex flex-col gap-1.5 p-2 pt-1 min-h-[240px] max-h-[calc(100vh-18rem)] overflow-y-auto";
+const GROUP_SHELL = "w-full md:min-w-[9.5rem] md:flex-1 md:basis-0";
 
 export function BoardView({ allTasks, sprint, filters, display, openTask }: BoardViewProps) {
   const { data, boardKind, options, canEdit, currentUserId, projectId } = useProgress();
@@ -45,6 +46,8 @@ export function BoardView({ allTasks, sprint, filters, display, openTask }: Boar
   const kind = effectiveGroup(display.group, boardKind);
   const selected = sprint.selected;
   const { scope: scopeByDue } = useDueFilter();
+  const { panel } = useSidePanel();
+  const openTaskId = panel?.type === "task" ? panel.id : null;
   const offerings = useMemo(
     () => (options.offerings ?? []).filter((o) => o.thisTerm).map((o) => ({ id: o.id, name: o.name })),
     [options.offerings],
@@ -105,8 +108,6 @@ export function BoardView({ allTasks, sprint, filters, display, openTask }: Boar
       : boardKind === "EducationBoard" && t.offeringId
         ? (offeringLookup.get(t.offeringId) ?? null)
         : null;
-  const sprintNumber = (t: ProgressTask) =>
-    sprint.sprints.find((s) => s.startsOn === t.sprintStartsOn)?.number ?? selected?.number ?? null;
 
   const toItems = (tasks: ProgressTask[], groupKey: string): Item[] =>
     tasks.map((task) => ({ key: `${groupKey}|${task.id}`, task, groupKey }));
@@ -212,21 +213,20 @@ export function BoardView({ allTasks, sprint, filters, display, openTask }: Boar
     const addable = canEdit && group.status !== "Cancelled";
     columns.push({
       id: group.key,
-      title: accent ? (
-        <span className={BOARD_TITLE_CLASS} style={boardTitleStyle(accent)}>
-          {group.label}
-        </span>
-      ) : (
-        group.label
-      ),
-      className: cn(SHELL, "w-full md:w-64"),
-      headerClassName: "flex items-center justify-between gap-2 px-3 py-2 rounded-t-os-item",
-      headerStyle: accent ? { background: accent.fill, color: accent.ink } : undefined,
-      headerExtra: (
-        <span className="shrink-0 rounded-full bg-os-bg px-2 py-0.5 text-xs font-medium tabular-nums text-foreground">
-          {group.cards.length}
+      title: (
+        <span className="flex min-w-0 items-baseline gap-2">
+          <span
+            className={cn("truncate text-sm font-bold text-foreground", accent && BOARD_TITLE_CLASS)}
+            style={accent ? { ...boardTitleStyle(accent), color: undefined } : undefined}
+          >
+            {group.label}
+          </span>
+          <span className="shrink-0 text-[13px] tabular-nums text-muted-foreground">{group.cards.length}</span>
         </span>
       ),
+      className: cn(SHELL, GROUP_SHELL),
+      headerClassName: "flex items-center gap-2 px-3 pt-2.5 pb-1.5",
+      headerExtra: false,
       cards: toItems(group.cards, group.key),
       listClassName: LIST,
       listFooter: addable ? (
@@ -273,7 +273,7 @@ export function BoardView({ allTasks, sprint, filters, display, openTask }: Boar
         draggable={canEdit}
         onDragEnd={handleDragEnd}
         error={actions.error}
-        emptyLabel="No tasks"
+        emptyLabel={null}
         renderCard={(item, { isDragging, dragHandleProps }) => (
           <BoardTaskCard
             task={item.task}
@@ -282,7 +282,10 @@ export function BoardView({ allTasks, sprint, filters, display, openTask }: Boar
             todayMs={data.todayMs}
             parentTitle={parentTitle(item.task)}
             parentIsOffering={boardKind === "EducationBoard"}
-            sprintNumber={sprintNumber(item.task)}
+            emptyParentLabel={boardKind === "Standard" ? "No story" : null}
+            selected={item.task.id === openTaskId}
+            sprintStart={item.task.sprintStartsOn ?? selected?.startsOn ?? null}
+            sprints={sprint.sprints}
             members={data.members}
             editable={canEdit}
             isDragging={isDragging}

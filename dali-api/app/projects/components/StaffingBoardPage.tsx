@@ -16,6 +16,9 @@ import type { ResolvedRow } from "~/projects/lib/submission-view.server";
 
 type Row = ResolvedRow & BoardRow;
 
+/** The Term forms page owns the title, term picker and Add response button; the board keeps the rest. */
+export type TermFormMode = { adding: boolean; onAddClose: () => void };
+
 function Header({ label }: { label: string }) {
   const { pageTitle } = useOsChrome();
   return (
@@ -31,6 +34,7 @@ export function StaffingBoardPage<R extends Row>({
   label,
   emptyLabel,
   tableProps,
+  termForm,
   children,
 }: {
   data: SlotBoardLoad<R>;
@@ -38,6 +42,7 @@ export function StaffingBoardPage<R extends Row>({
   label: string;
   emptyLabel: string;
   tableProps?: Pick<ComponentProps<typeof BoardTable<R>>, "trailing" | "drawerFooter">;
+  termForm?: TermFormMode;
   children?: ReactNode;
 }) {
   if (data.gate === "no-cycle") {
@@ -49,7 +54,7 @@ export function StaffingBoardPage<R extends Row>({
     );
   }
   return (
-    <Loaded data={data} slot={slot} label={label} emptyLabel={emptyLabel} tableProps={tableProps}>
+    <Loaded data={data} slot={slot} label={label} emptyLabel={emptyLabel} tableProps={tableProps} termForm={termForm}>
       {children}
     </Loaded>
   );
@@ -61,6 +66,7 @@ function Loaded<R extends Row>({
   label,
   emptyLabel,
   tableProps,
+  termForm,
   children,
 }: {
   data: Extract<SlotBoardLoad<R>, { gate: "ok" }>;
@@ -68,12 +74,15 @@ function Loaded<R extends Row>({
   label: string;
   emptyLabel: string;
   tableProps?: Pick<ComponentProps<typeof BoardTable<R>>, "trailing" | "drawerFooter">;
+  termForm?: TermFormMode;
   children?: ReactNode;
 }) {
   const [domainId, setDomainId] = useSearchParamState("domain");
   const [search, setSearch] = useSearchParamState("q", { debounceMs: 300 });
   const columnFilters = useColumnFilters(data.tableColumns, [], { inUrl: true });
-  const [adding, setAdding] = useState(false);
+  const [localAdding, setLocalAdding] = useState(false);
+  const adding = termForm ? termForm.adding : localAdding;
+  const setAdding = termForm ? (open: boolean) => !open && termForm.onAddClose() : setLocalAdding;
 
   const { filtered } = useFilteredList(data.submissions, {
     search,
@@ -89,7 +98,7 @@ function Loaded<R extends Row>({
 
   return (
     <div className="flex flex-col gap-4">
-      <Header label={label} />
+      {!termForm && <Header label={label} />}
 
       {!data.isAll && (
         <BoardSettings
@@ -124,7 +133,7 @@ function Loaded<R extends Row>({
           aria-label="Search submissions"
           containerClassName="flex-1 min-w-[200px] max-w-[420px]"
         />
-        <TermFilter terms={data.termOptions} selected={data.selectedTerm} />
+        {!termForm && <TermFilter terms={data.termOptions} selected={data.selectedTerm} />}
         <DomainFilter domains={domains} value={domainId} onChange={setDomainId} />
         <div className="min-w-[220px] flex-1">
           <ColumnFilters
@@ -138,7 +147,7 @@ function Loaded<R extends Row>({
         {!data.noFormConnected && (
           <BoardCsvLink slot={slot} matching={filtered.length} total={data.submissions.length} />
         )}
-        {data.canManage && data.cycle.id && data.binding && (
+        {!termForm && data.canManage && data.cycle.id && data.binding && (
           <Button variant="secondary" size="sm" className="h-8" onClick={() => setAdding(true)}>
             Add response
           </Button>

@@ -129,6 +129,9 @@ export const AUDIT_ACTIONS = [
   "activities.clone",
   "activities.delete",
   "staffing.assign",
+  "term-form.open",
+  "term-form.close",
+  "term-form.reopen",
   "staffing.finalize",
   "staffing.term_channel",
   "staffing.sync_teams",
@@ -199,6 +202,8 @@ export const AUDIT_ACTIONS = [
   "signing.sign",
   "signing.publish",
   "signing.bind",
+  "signing.unbind",
+  "signing.rename",
   "signing.configure",
   "signing.version.update",
   "signing.version.delete",
@@ -317,8 +322,6 @@ export const AUDIT_ACTIONS = [
   "infra.neon.destroy",
   "infra.reap",
   "infra.config",
-  "infra.request.create",
-  "infra.request.resolve",
   // Payroll export: Technigala termly hire roster changes.
   "payroll.technigala.add",
   "payroll.technigala.remove",
@@ -371,6 +374,7 @@ export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 // area, named by its first dot-segment.
 const AREA_ALIASES: Record<string, string> = {
   application: "hiring",
+  "term-form": "staffing",
   decision: "hiring",
   interview: "hiring",
   interviewer: "hiring",

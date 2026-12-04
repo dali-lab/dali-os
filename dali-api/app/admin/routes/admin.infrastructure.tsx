@@ -12,7 +12,6 @@ import { useSearchParamChoice } from "~/hooks/useSearchParamState";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   AlertTriangle,
-  Check,
   ChevronDown,
   Database,
   ExternalLink,
@@ -45,8 +44,6 @@ import type { ProjectFleet, CleanupCandidate } from "~/lib/infra/dashboard.serve
 import type { FlyApp, FlyMachine, NeonProject, NeonEndpoint } from "~/lib/infra/types";
 import { infraCryptoConfigured } from "~/lib/infra/crypto.server";
 import { neonConfigured } from "~/lib/infra/neon.server";
-import { listPendingInfraRequests } from "~/lib/infra/requests.server";
-import { infraRequestKindLabel } from "~/lib/infra/request-kinds";
 import { useDialog } from "~/components/ui/dialog";
 import { TermFilter } from "~/components/TermFilter";
 import { resolveTermFilter } from "~/lib/terms";
@@ -93,7 +90,6 @@ export async function loader({ request }: Route.LoaderArgs) {
     termId: isAll ? null : termId,
   });
   const cleanup = buildCleanup([...projects, ...unlinked]);
-  const requests = await listPendingInfraRequests();
 
   return {
     isAdmin: roles.isAdmin,
@@ -111,7 +107,6 @@ export async function loader({ request }: Route.LoaderArgs) {
     terms,
     selectedTerm: selected,
     cleanup,
-    requests,
   };
 }
 
@@ -168,7 +163,7 @@ export function fleetTotals(projects: Pick<ProjectFleet, "fly" | "neon">[]) {
   };
 }
 
-const TABS = ["overview", "cleanup", "requests"] as const;
+const TABS = ["overview", "cleanup"] as const;
 type Tab = (typeof TABS)[number];
 
 export default function AdminInfrastructure() {
@@ -235,13 +230,11 @@ export default function AdminInfrastructure() {
         options={[
           { value: "overview", label: "Overview" },
           { value: "cleanup", label: "Cleanup", count: data.cleanup.length || undefined },
-          { value: "requests", label: "Requests", count: data.requests.length || undefined },
         ]}
       />
 
       {tab === "overview" && <Overview data={data} infra={infra} />}
       {tab === "cleanup" && <Cleanup data={data} infra={infra} />}
-      {tab === "requests" && <Requests data={data} infra={infra} />}
     </div>
   );
 }
@@ -1114,59 +1107,6 @@ function Cleanup({ data, infra }: { data: Data; infra: InfraApi }) {
         </tbody>
       </table>
     </div>
-  );
-}
-
-// ── Requests ──────────────────────────────────────────────────────────────────
-
-function Requests({ data, infra }: { data: Data; infra: InfraApi }) {
-  const dialog = useDialog();
-  const { panel } = useOsChrome();
-  const items = data.requests;
-  if (items.length === 0) {
-    return (
-      <div className={panel}>
-        <EmptyState>No pending requests.</EmptyState>
-      </div>
-    );
-  }
-
-  async function resolve(id: string, status: "Fulfilled" | "Rejected") {
-    const note = await dialog.prompt({
-      title: status === "Fulfilled" ? "Mark fulfilled" : "Reject request",
-      label: "Note (optional)",
-      confirmLabel: status === "Fulfilled" ? "Fulfilled" : "Reject",
-    });
-    if (note === null) return;
-    infra.post({ intent: "resolve", requestId: id, status, note }, "/api/infra/request");
-  }
-
-  return (
-    <ul className={panel}>
-      {items.map((r, i) => (
-        <li key={r.id} className={cn("flex items-start justify-between gap-4 px-6 py-4", i > 0 && "border-t border-os-container/70")}>
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-semibold text-foreground">{r.projectName}</span>
-              <Pill>{infraRequestKindLabel(r.kind)}</Pill>
-            </div>
-            <p className="mt-1 text-sm text-foreground">{r.details}</p>
-            {r.targetHint && <p className="mt-0.5 text-sm text-os-grey">Target: {r.targetHint}</p>}
-            <p className="mt-1 text-xs text-os-muted">
-              by {r.requestedByName} · {timeAgo(r.createdAt)}
-            </p>
-          </div>
-          <div className="flex shrink-0 gap-0.5">
-            <IconAction label="Mark fulfilled" disabled={infra.busy} onClick={() => resolve(r.id, "Fulfilled")}>
-              <Check className="h-4 w-4" />
-            </IconAction>
-            <IconAction label="Reject" danger disabled={infra.busy} onClick={() => resolve(r.id, "Rejected")}>
-              <X className="h-4 w-4" />
-            </IconAction>
-          </div>
-        </li>
-      ))}
-    </ul>
   );
 }
 

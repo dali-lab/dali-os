@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTaskProjects, type TaskProject } from "~/components/doc/task/task-api";
-import { composerNeedsDate, composerStatus, taskBlockConfig } from "~/components/doc/task/task-composer-state";
+import { taskBlockConfig } from "~/components/doc/task/task-composer-state";
+import { composerNeedsDate, composerStatus } from "./action-item-status";
 import type { TaskStatus } from "~/projects/lib/task-board";
 import { actionItemMatchesBlock, findSuggestionLines, type EnhanceActionItem, type SnapshotBlock } from "./enhance-plan";
 import type { RosterUser } from "./types";
@@ -111,7 +112,8 @@ export function ActionItemDraftProvider({ rec, children }: { rec: UseMeetingReco
   const key = snapshotAt ? dismissKey(rec.recordingId, snapshotAt) : null;
   const dismissed = key ? Boolean(dismissedKeys[key]) || readDismissed(key) : false;
 
-  const projects = useTaskProjects(rec.canEdit);
+  const taskProjects = useTaskProjects(rec.canEdit);
+  const projects = useMemo(() => taskProjects.filter((p) => p.kind !== "EducationBoard"), [taskProjects]);
   const editable = rec.canEdit && taskBlockConfig(projects, rec.projectId) !== null;
   const needsProject = !rec.projectId;
   const soleProject = projects.length === 1 ? projects[0]!.id : "";

@@ -230,6 +230,7 @@ function introEmail(args: { asker: string; offerer: string; topic: string }) {
       preheader: escapeHtml(`Reply to this email to find a time.`),
       footer: "transactional",
       baseUrl: getFrontendUrl(),
+      blocksSeed: "community.chat_intro",
     }),
   };
 }

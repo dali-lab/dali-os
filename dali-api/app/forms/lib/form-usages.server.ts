@@ -1,5 +1,6 @@
 import { prisma } from "~/lib/db.server";
 import { SLOTS, isSlot } from "~/projects/lib/form-slots";
+import { slotBoardPath } from "~/projects/lib/term-forms-copy";
 import { applicantPortalPath } from "~/lib/applicant-portal-path";
 
 // Central answer to "where is this form used?". Each surface keeps its own
@@ -58,7 +59,10 @@ export function staffingUsage(usages: FormUsage[]): FormUsage | null {
   return usages.find((u) => u.kind === "staffing") ?? null;
 }
 
-export async function formUsages(formId: string): Promise<FormUsage[]> {
+export async function formUsages(
+  formId: string,
+  { termForms = false }: { termForms?: boolean } = {},
+): Promise<FormUsage[]> {
   const [
     onboardingBinding,
     staffingBindings,
@@ -134,7 +138,7 @@ export async function formUsages(formId: string): Promise<FormUsage[]> {
       kind: "staffing",
       label: `${b.staffingCycle.term.code} ${slotName}`,
       href: isSlot(b.slot)
-        ? `/core/${b.slot}?term=${encodeURIComponent(b.staffingCycle.term.id)}&settings=1`
+        ? `${slotBoardPath(b.slot, termForms)}?term=${encodeURIComponent(b.staffingCycle.term.id)}&settings=1`
         : "/core/staffing",
       termCode: b.staffingCycle.term.code,
       slot: b.slot,

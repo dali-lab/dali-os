@@ -35,6 +35,7 @@ import {
   Mail,
   MapPinned,
   Newspaper,
+  Presentation,
   Receipt,
   RotateCw,
   Megaphone,
@@ -225,11 +226,20 @@ const coreClusterSubtabs: SubTab[] = CORE_CLUSTERS.map((c) => ({
 }));
 
 // Onboarding journeys. A first-term member gets it pinned under Drive, where
-// they'll see it every day; everyone else finds it in the Lab area.
+// they'll see it every day; everyone else finds it in the Education area.
 const ONBOARDING_NAV_ITEM: SubTab = { label: "Journeys", href: "/journeys", icon: MapIcon };
 const REFER_NAV_ITEM: SubTab = { label: "Refer a partner", href: "/refer", icon: Handshake };
 const CORE_TASKBOARD_NAV_ITEM: SubTab = { label: "Taskboard", href: "/core", icon: ListTodo };
-const EDUCATION_TASKBOARD_HREF = "/education/taskboard";
+export const CORE_TERM_FORMS_HREF = "/core/term-forms";
+export const CORE_AGREEMENTS_HREF = "/core/agreements";
+const CORE_TERM_FORMS_NAV_ITEM: SubTab = { label: "Term forms", href: CORE_TERM_FORMS_HREF, icon: ClipboardPen };
+const CORE_AGREEMENTS_NAV_ITEM: SubTab = { label: "Agreements", href: CORE_AGREEMENTS_HREF, icon: FileSignature };
+const CORE_SETTINGS_NAV_ITEM: SubTab = {
+  label: "Core settings",
+  href: "/core/settings",
+  icon: Settings,
+  claims: ["/core/access", "/core/drive-folders"],
+};
 const CORE_ALUMNI_NAV_ITEM: SubTab = { label: "Alumni", href: "/core/alumni", icon: GraduationCap };
 const CORE_MILESTONES_NAV_ITEM: SubTab = { label: "Milestones", href: "/core/milestones", icon: Flag };
 export const CORE_EXPENSE_REVIEW_HREF = "/core/expenses";
@@ -261,7 +271,6 @@ const REGROUPED_AREAS: NavArea[] = [
       { label: "Attendance", href: "/attendance", icon: ClipboardCheck, gate: (r) => !r.isAlumni },
       EXPENSES_NAV_ITEM,
       REFER_NAV_ITEM,
-      ONBOARDING_NAV_ITEM,
       PAPERWORK_NAV_ITEM,
     ],
   },
@@ -287,8 +296,10 @@ const REGROUPED_AREAS: NavArea[] = [
     subtabs: [
       { label: "Hub", href: "/education", icon: LayoutGrid },
       { label: "Offerings", href: "/education/offerings", icon: BookOpen },
+      ONBOARDING_NAV_ITEM,
+      { label: "Teaching", href: "/education/teaching", icon: Presentation, gate: (r) => r.isCore || r.isInstructor },
       { label: "CE Compliance", href: "/education/compliance", icon: Award, gate: (r) => r.isCore },
-      { label: "Taskboard", href: EDUCATION_TASKBOARD_HREF, icon: Kanban, gate: (r) => r.isCore },
+      { label: "Taskboard", href: "/education/taskboard", icon: Kanban, gate: (r) => r.isCore || r.isInstructor },
     ],
   },
   {
@@ -312,7 +323,7 @@ const REGROUPED_AREAS: NavArea[] = [
       ...coreClusterSubtabs,
       // Agreements left Admin's Documents cluster; it is lab process, not
       // system administration. It renders its own Core compliance console.
-      { label: "Agreements", href: "/core/agreements", icon: FileSignature },
+      CORE_AGREEMENTS_NAV_ITEM,
       { label: "Drive folders", href: "/core/drive-folders", icon: FolderCog },
     ],
   },
@@ -402,21 +413,33 @@ export function areasFor(flags: Partial<FeatureFlagMap> = {}): NavArea[] {
   if (!flags.expenses) hidden.add(CORE_EXPENSE_REVIEW_HREF);
   if (flags.paperwork) hidden.add(REFER_NAV_ITEM.href);
   else hidden.add(PAPERWORK_NAV_ITEM.href);
-  if (!flags["education-taskboard"]) hidden.add(EDUCATION_TASKBOARD_HREF);
   if (!flags["alumni-outreach"]) hidden.add(CORE_ALUMNI_NAV_ITEM.href);
-  const instructorBoard = !!flags["product-tracking"];
   return REGROUPED_AREAS.map((a) =>
     a.key === "projects" || a.key === "core" || a.key === "education"
       ? {
           ...a,
-          subtabs: a.subtabs
-            .filter((t) => !hidden.has(t.href))
-            .map((t) =>
-              instructorBoard && t.href === EDUCATION_TASKBOARD_HREF ? { ...t, gate: (r: RoleFlags) => r.isCore || r.isInstructor } : t,
-            ),
+          subtabs: (a.key === "core" && flags["core-term-forms"] ? coreTermFormsSubtabs() : a.subtabs).filter(
+            (t) => !hidden.has(t.href),
+          ),
         }
       : a,
   );
+}
+
+function coreTermFormsSubtabs(): SubTab[] {
+  const communications = coreClusterSubtabs.filter((t) => t.href.startsWith("/core/communications"));
+  return [
+    CORE_TASKBOARD_NAV_ITEM,
+    CORE_MILESTONES_NAV_ITEM,
+    { label: "Staffing", href: "/core/staffing", icon: Kanban },
+    { label: "Partners", href: "/core/partners", icon: Handshake },
+    CORE_TERM_FORMS_NAV_ITEM,
+    CORE_AGREEMENTS_NAV_ITEM,
+    CORE_EXPENSE_REVIEW_NAV_ITEM,
+    CORE_ALUMNI_NAV_ITEM,
+    ...communications,
+    CORE_SETTINGS_NAV_ITEM,
+  ];
 }
 
 const RESOURCES_NAV_ITEM: SubTab = { label: "Resources", href: "/resources", icon: Library };

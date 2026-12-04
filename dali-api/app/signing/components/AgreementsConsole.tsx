@@ -1,8 +1,13 @@
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { Link, useFetcher, useLoaderData } from "react-router";
 import { TermFilter } from "~/components/TermFilter";
 import { IssueTermAgreementsButton } from "~/signing/components/IssueTermAgreementsButton";
-import { Button } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
+import { Pill } from "~/components/ui/Pill";
+import { ProgressBar } from "~/components/ui/ProgressBar";
+import { EmptyState } from "~/components/ui/EmptyState";
+import { useOsChrome } from "~/components/os-chrome";
+import { relativeTime } from "~/lib/relative-time";
 import {
   FileSignature,
   Zap,
@@ -19,37 +24,29 @@ import {
   AUDIENCE_SHORT,
   CADENCE_SHORT,
   AUDIENCE_OPTIONS,
+  REMIND_THROTTLE_MS,
 } from "~/signing/lib/document-config";
 import { useConfirmSubmit } from "~/components/ui/dialog";
 import { formatDateTime } from "~/lib/display";
 import { Tooltip, InfoTip } from "~/components/ui/floating";
 import { recipientSummary } from "~/signing/lib/recipient-summary";
+import { NeedsCoreList } from "~/components/NeedsCoreList";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 
-// Console shapes derived from the loader (not imported from console.server, so
-// no server module crosses into the client bundle) — these match exactly what
-// useLoaderData returns, serialization included.
-type ConsoleData = Extract<Awaited<ReturnType<typeof loader>>, { mode: "console" }>;
+// Derived from the loader so no server module crosses into the client bundle.
+type ConsoleData = Exclude<Awaited<ReturnType<typeof loader>>, Response>;
 type ConsoleAgreement = ConsoleData["agreements"][number];
 type ConsoleBinding = ConsoleAgreement["bindings"][number];
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 const driveHref = (id: string) => `/documents/agreement/${id}`;
 
 function recentlyReminded(at: string | Date | null): boolean {
   if (!at) return false;
-  return Date.now() - new Date(at).getTime() < DAY_MS;
+  return Date.now() - new Date(at).getTime() < REMIND_THROTTLE_MS;
 }
 
-function timeAgo(at: string | Date): string {
-  const ms = Date.now() - new Date(at).getTime();
-  const h = Math.floor(ms / 3_600_000);
-  if (h < 1) return "just now";
-  if (h < 24) return `${h}h ago`;
-  return `${Math.floor(h / 24)}d ago`;
-}
+const timeAgo = (at: string | Date) => relativeTime(new Date(at).toISOString());
 
-// One binding row's completion, shared by the board + non-enumerable count case.
 function completionPct(b: ConsoleBinding): number | null {
   if (b.total == null || b.total === 0) return null;
   return Math.round((b.signedCount / b.total) * 100);
@@ -58,16 +55,14 @@ function completionPct(b: ConsoleBinding): number | null {
 export function AgreementsConsole() {
   const data = useLoaderData<typeof loader>();
   const tz = useUserTimeZone();
+  const chrome = useOsChrome();
   const [showPast, setShowPast] = useState(false);
 
-  // The route renders this only in console mode; guard keeps the types honest.
-  if (data.mode !== "console") return null;
   const { agreements, activity, termId, termCode, terms, selected } = data;
 
   const needsAttention = agreements.filter((a) => a.needsActivation || a.draftPending);
 
-  // Flat board of binding rows across every agreement, least-complete first.
-  // Term-scoped bindings for past terms are hidden until "Show past terms".
+  // Least-complete first; term-scoped bindings for past terms stay hidden until "Show past terms".
   type Row = { agreement: ConsoleAgreement; binding: ConsoleBinding };
   const rows: Row[] = agreements
     .flatMap((agreement) => agreement.bindings.map((binding) => ({ agreement, binding })))
@@ -75,7 +70,6 @@ export function AgreementsConsole() {
     .sort((a, z) => {
       const pa = completionPct(a.binding);
       const pz = completionPct(z.binding);
-      // Enumerable + incomplete float up; count-only (null) sink below them.
       const ka = pa == null ? 101 : pa;
       const kz = pz == null ? 101 : pz;
       if (ka !== kz) return ka - kz;
@@ -88,35 +82,42 @@ export function AgreementsConsole() {
 
   return (
     <div className="space-y-8">
+      {data.needsCore && data.needsCore.items.length > 0 && (
+        <NeedsCoreList
+          count={data.needsCore.count}
+          emptyNote=""
+          items={data.needsCore.items.map((i) => ({
+            key: `${i.kind}:${i.documentId}:${i.term.id}`,
+            text: i.text,
+            href: `/core/agreements/${i.documentId}`,
+            action: i.kind === "not-set-up" ? "Set up" : "See who",
+            icon: "other" as const,
+          }))}
+        />
+      )}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-foreground">Agreements</h1>
-          <p className="mt-1 text-muted-foreground">
+          <h1 className={chrome.pageTitle}>Agreements</h1>
+          <p className={`mt-1 ${chrome.bodyText}`}>
             Signing status across every agreement
-            {termCode ? ` · ${termCode}` : ""}. Author versions, place fields, and publish in the{" "}
+            {termCode ? ` · ${termCode}` : ""}. Author versions, place fields and publish in the{" "}
             <Link to="/drive?type=agreement" className="text-os-accent hover:underline">
               Drive
             </Link>
-            ; issue, track completion, and nudge signers here.
+            ; issue, track completion and nudge signers here.
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap shrink-0">
-          {/* Focus term: switch which term the console manages (issue an upcoming
-              term's agreements early, track its completion). */}
           {terms.length > 0 && termId && (
             <TermFilter terms={terms} selected={selected} includeAll={false} replace />
           )}
-          {/* Bulk: issue every per-term agreement for the focus term at once. */}
           {termId && (
             <IssueTermAgreementsButton
               termId={termId}
               label={`Issue all${termCode ? ` for ${termCode}` : ""}`}
             />
           )}
-          <Link
-            to="/drive?type=agreement"
-            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg text-foreground/80 bg-card border border-border hover:bg-muted/50"
-          >
+          <Link to="/drive?type=agreement" className={buttonClasses("secondary", "sm")}>
             <FileSignature className="w-4 h-4" /> Open in Drive
           </Link>
         </div>
@@ -124,9 +125,7 @@ export function AgreementsConsole() {
 
       {needsAttention.length > 0 && (
         <section className="space-y-3">
-          <h2 className="text-sm font-semibold text-foreground/80 uppercase tracking-wide">
-            Needs attention
-          </h2>
+          <h2 className={chrome.heading}>Needs attention</h2>
           <div className="grid gap-3 sm:grid-cols-2">
             {needsAttention.map((a) => (
               <NeedsAttentionCard key={a.id} agreement={a} termCode={termCode} termId={termId} />
@@ -137,25 +136,20 @@ export function AgreementsConsole() {
 
       <section className="space-y-3">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="text-sm font-semibold text-foreground/80 uppercase tracking-wide inline-flex items-center gap-1.5">
+          <h2 className={chrome.heading}>
             Completion
-            <InfoTip content="Percentage of the audience who have signed each in-force version. Only enumerable audiences (Members, Mentors, New Members) show a progress bar; non-enumerable ones show a raw count." />
+            <InfoTip content="Percentage of the audience who have signed each in-force version. Only enumerable audiences (returning members, mentors, new members) show a progress bar; non-enumerable ones show a raw count." />
           </h2>
           {pastCount > 0 && (
-            <button
-              type="button"
-              onClick={() => setShowPast((v) => !v)}
-              className="text-xs font-medium text-os-accent hover:underline"
-            >
+            <Button variant="ghost" size="xs" onClick={() => setShowPast((v) => !v)}>
               {showPast ? "Hide past terms" : `Show past terms (${pastCount})`}
-            </button>
+            </Button>
           )}
         </div>
         {rows.length === 0 ? (
-          <p className="text-sm text-muted-foreground italic">
-            Nothing in force{termCode ? ` for ${termCode}` : ""} yet. Publish a
-            version in the Drive and put it in force.
-          </p>
+          <EmptyState title={`Nothing in force${termCode ? ` for ${termCode}` : ""} yet`}>
+            Publish a version in the Drive and put it in force.
+          </EmptyState>
         ) : (
           <div className="space-y-2">
             {rows.map(({ agreement, binding }) => (
@@ -167,11 +161,9 @@ export function AgreementsConsole() {
 
       <div className="grid gap-8 lg:grid-cols-2">
         <section className="space-y-3">
-          <h2 className="text-sm font-semibold text-foreground/80 uppercase tracking-wide">
-            Recent activity
-          </h2>
+          <h2 className={chrome.heading}>Recent activity</h2>
           {activity.length === 0 ? (
-            <p className="text-sm text-muted-foreground italic">No signatures yet.</p>
+            <EmptyState title="No signatures yet" />
           ) : (
             <ul className="space-y-1.5">
               {activity.map((s) => (
@@ -188,13 +180,9 @@ export function AgreementsConsole() {
         </section>
 
         <section className="space-y-3">
-          <h2 className="text-sm font-semibold text-foreground/80 uppercase tracking-wide">
-            All agreements
-          </h2>
+          <h2 className={chrome.heading}>All agreements</h2>
           {agreements.length === 0 ? (
-            <p className="text-sm text-muted-foreground italic">
-              No agreements yet. Create one in the Drive.
-            </p>
+            <EmptyState title="No agreements yet">Create one in the Drive.</EmptyState>
           ) : (
             <ul className="space-y-2">
               {agreements.map((a) => (
@@ -207,24 +195,18 @@ export function AgreementsConsole() {
                       <p className="font-medium text-foreground truncate group-hover:text-os-accent transition-colors">
                         {a.name}
                       </p>
-                      <div className="mt-1 flex flex-wrap items-center gap-1 text-[11px] text-muted-foreground">
+                      <div className="mt-1 flex flex-wrap items-center gap-1">
                         <Tooltip
                           content={AUDIENCE_OPTIONS.find((o) => o.value === a.audience)?.label ?? a.audience}
                           variant="rich"
                         >
-                          <span><Pill>{AUDIENCE_SHORT[a.audience] ?? a.audience}</Pill></span>
+                          <span><Pill size="xs">{AUDIENCE_SHORT[a.audience] ?? a.audience}</Pill></span>
                         </Tooltip>
-                        <Pill>{CADENCE_SHORT[a.cadence] ?? a.cadence}</Pill>
-                        <Pill>{SCOPE_SHORT[a.gateScope] ?? a.gateScope}</Pill>
-                        {a.draftPending && <Pill tone="amber">Draft pending</Pill>}
-                        {/* Signal that this agreement is already in force for the
-                            current scope — so it doesn't look like it still needs
-                            sending (the "26F" problem). Only shown when the
-                            agreement is enforced (App-gated) and has a current
-                            binding, meaning needsActivation is false but bindings
-                            exist. */}
+                        <Pill size="xs">{CADENCE_SHORT[a.cadence] ?? a.cadence}</Pill>
+                        <Pill size="xs">{SCOPE_SHORT[a.gateScope] ?? a.gateScope}</Pill>
+                        {a.draftPending && <Pill size="xs" tone="warning">Draft pending</Pill>}
                         {!a.needsActivation && a.bindings.some((b) => b.isCurrent) && (
-                          <Pill tone="green">Active — issued</Pill>
+                          <Pill size="xs" tone="success">Issued</Pill>
                         )}
                       </div>
                     </div>
@@ -237,22 +219,6 @@ export function AgreementsConsole() {
         </section>
       </div>
     </div>
-  );
-}
-
-function Pill({ children, tone }: { children: ReactNode; tone?: "amber" | "green" }) {
-  return (
-    <span
-      className={`rounded px-1.5 py-0.5 ${
-        tone === "amber"
-          ? "bg-os-amber/15 text-os-amber"
-          : tone === "green"
-            ? "bg-os-green/15 text-os-green"
-            : "bg-muted text-muted-foreground"
-      }`}
-    >
-      {children}
-    </span>
   );
 }
 
@@ -295,7 +261,7 @@ function NeedsAttentionCard({
               <fetcher.Form
                 method="post"
                 onSubmit={confirmSubmit({
-                  title: "Put in force & send sign requests?",
+                  title: "Put in force and send sign requests?",
                   description: `“${agreement.name}” will go in force${scopeSuffix} and send a sign request to ${recipientSummary(agreement.pendingRecipients)}.`,
                   confirmLabel: "Send",
                 })}
@@ -309,7 +275,7 @@ function NeedsAttentionCard({
                   value={agreement.latestPublishedVersionId}
                 />
                 <Tooltip
-                  content="Activates this version: sends a sign request to everyone in the agreement's audience and starts tracking completion."
+                  content="Puts this version in force: sends a sign request to everyone in the agreement's audience and starts tracking completion."
                   variant="rich"
                 >
                   <Button type="submit" size="sm" disabled={activating}>
@@ -318,10 +284,7 @@ function NeedsAttentionCard({
                 </Tooltip>
               </fetcher.Form>
             ) : (
-              <Link
-                to={driveHref(agreement.id)}
-                className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground/80 hover:bg-muted/50"
-              >
+              <Link to={driveHref(agreement.id)} className={buttonClasses("secondary", "sm")}>
                 <PenLine className="w-3.5 h-3.5" /> Open in Drive
               </Link>
             )}
@@ -344,10 +307,10 @@ function BindingRow({
   binding: ConsoleBinding;
   tz: string;
 }) {
+  const chrome = useOsChrome();
   const pct = completionPct(binding);
-  const complete = pct === 100;
   return (
-    <div className="rounded-lg border border-border bg-card p-4">
+    <div className={`${chrome.card} ${chrome.cardPad}`}>
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <Link
@@ -357,7 +320,7 @@ function BindingRow({
             {agreement.name}
           </Link>
           <div className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
-            <Pill>{binding.scopeLabel}</Pill>
+            <Pill size="xs">{binding.scopeLabel}</Pill>
             <span>v{binding.versionNumber}</span>
           </div>
         </div>
@@ -371,12 +334,7 @@ function BindingRow({
           </p>
         ) : (
           <>
-            <div className="h-1.5 flex-1 rounded-full bg-muted overflow-hidden">
-              <div
-                className={`h-full ${complete ? "bg-os-green" : "bg-os-accent"}`}
-                style={{ width: `${pct}%` }}
-              />
-            </div>
+            <ProgressBar pct={pct} tone={pct === 100 ? "success" : "accent"} className="flex-1" />
             <p className="text-sm text-foreground/80 shrink-0 tabular-nums">
               {binding.signedCount}/{binding.total}{" "}
               <span className="text-muted-foreground">({pct}%)</span>
@@ -408,8 +366,6 @@ function RemindButton({ binding, tz }: { binding: ConsoleBinding; tz: string }) 
   const fetcher = useFetcher<{ error?: string; ok?: boolean }>();
   const sending = fetcher.state !== "idle";
   const throttled = recentlyReminded(binding.lastRemindedAt);
-  // Reminders only make sense when we can enumerate an audience with unsigned
-  // people left (non-enumerable audiences resolve to no recipients).
   const canRemind = binding.total != null && binding.outstanding.length > 0;
   const justSent = fetcher.data?.ok;
 
@@ -423,7 +379,7 @@ function RemindButton({ binding, tz }: { binding: ConsoleBinding; tz: string }) 
         <Tooltip
           content={
             throttled && binding.lastRemindedAt
-              ? `Already reminded ${timeAgo(binding.lastRemindedAt)} — reminders are throttled to once per 24 hours to avoid inbox noise.`
+              ? `Already reminded ${timeAgo(binding.lastRemindedAt)}. Reminders are limited to once every 24 hours.`
               : `Send a reminder to the ${binding.outstanding.length} outstanding signer${
                   binding.outstanding.length !== 1 ? "s" : ""
                 }.`
@@ -431,14 +387,10 @@ function RemindButton({ binding, tz }: { binding: ConsoleBinding; tz: string }) 
           variant="rich"
         >
           <span>
-            <button
-              type="submit"
-              disabled={sending || throttled || justSent}
-              className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-2.5 py-1.5 text-xs font-medium text-foreground/80 hover:bg-muted/50 disabled:opacity-50 disabled:hover:bg-card"
-            >
+            <Button type="submit" variant="secondary" size="sm" disabled={sending || throttled || justSent}>
               {justSent ? <CheckCircle2 className="w-3.5 h-3.5 text-os-green" /> : <Send className="w-3.5 h-3.5" />}
               {sending ? "Sending…" : justSent ? "Sent" : "Remind"}
-            </button>
+            </Button>
           </span>
         </Tooltip>
       </fetcher.Form>

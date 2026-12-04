@@ -81,8 +81,14 @@ describe("renderEmailDocument structure", () => {
     const html = render({ cta: { href: `${BASE}/x`, label: "Open" } });
     expect(html).not.toContain("display:flex");
     expect(html).not.toContain("display:grid");
-    expect(html).not.toContain("border-radius");
     expect(html).not.toMatch(/\d(rem|vw|vh)\b/);
+  });
+
+  it("is the member frame, not the old plain layout", () => {
+    const html = render();
+    expect(html).toContain('class="mf-card"');
+    expect(html).not.toContain("dali-card");
+    expect(html).not.toContain("dali-code");
   });
 
   it("stays well under the Gmail clipping threshold for a typical body", () => {
@@ -121,31 +127,65 @@ describe("renderEmailDocument content", () => {
   });
 });
 
+describe("renderEmailDocument dark mode", () => {
+  it("darkens the tint in clients that honour dark mode and in Outlook.com", () => {
+    const html = render();
+    expect(html).toContain('.mf-tint:not([class^="x_"]) { background:#26262f !important;');
+    expect(html).toContain("[data-ogsc] .mf-tint { background:#26262f !important; }");
+  });
+});
+
+describe("renderEmailDocument headline", () => {
+  it("renders the headline as the h1 when one is given", () => {
+    const html = render({ headline: "Your sign-in code" });
+    expect(html).toMatch(/<h1\b[^>]*>Your sign-in code<\/h1>/);
+  });
+
+  it("renders no h1 without a headline", () => {
+    expect(render()).not.toContain("<h1");
+  });
+
+  it("escapes the headline", () => {
+    expect(render({ headline: "<b>x</b>" })).not.toContain("<b>x</b>");
+  });
+});
+
 describe("renderEmailDocument footers", () => {
   it("offers notification settings on notification mail", () => {
     const html = render({ footer: "notifications" });
     expect(html).toContain(`${BASE}/settings/notifications`);
+    expect(html).toContain("Notification settings");
   });
 
   it("offers no settings link on transactional mail", () => {
-    // A decision letter or a signed-agreement receipt is not something a member
-    // can switch off, so offering the link would misrepresent it.
     const html = render({ footer: "transactional" });
     expect(html).not.toContain("/settings/notifications");
-    expect(html).toContain("Dartmouth College");
+    expect(html).not.toContain("Notification settings");
   });
 
-  it("can omit the footer altogether", () => {
+  it("treats none like transactional: no settings link", () => {
     const html = render({ footer: "none" });
     expect(html).not.toContain("/settings/notifications");
-    expect(html).not.toContain("Dartmouth College");
   });
 
-  it("uses a middot rather than an em dash", () => {
-    // House copy style: no em dashes in product copy.
-    const html = render({ footer: "notifications" });
-    expect(html).toContain("&middot;");
-    expect(html).not.toContain("— DALI OS");
+  it("brands every footer with the lab name, the college and a block image", () => {
+    for (const footer of ["notifications", "transactional", "none"] as const) {
+      const html = render({ footer });
+      expect(html).toContain("DALI Lab");
+      expect(html).toContain("Dartmouth College &middot; Hanover, NH");
+      expect(html).toMatch(new RegExp(`<img src="${BASE.replace(/[.]/g, "\\.")}/email-blocks/\\d+\\.png" width="39" height="39" alt=""`));
+    }
+  });
+
+  it("picks the block image from blocksSeed", () => {
+    const a = render({ blocksSeed: "x" });
+    expect(render({ blocksSeed: "x" })).toBe(a);
+    const seeds = Array.from({ length: 20 }, (_, i) => render({ blocksSeed: `seed.${i}` }).match(/email-blocks\/(\d+)\.png/)?.[1]);
+    expect(new Set(seeds).size).toBeGreaterThan(1);
+  });
+
+  it("drops the old footer wording", () => {
+    expect(render()).not.toContain("DALI OS &middot; DALI Lab at Dartmouth");
   });
 });
 

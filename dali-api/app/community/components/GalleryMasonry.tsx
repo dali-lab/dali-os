@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useFetcher } from "react-router";
-import { EyeOff, MessageCircle } from "lucide-react";
+import { EyeOff, Layers, MessageCircle } from "lucide-react";
 import { cn } from "~/lib/cn";
 import { Avatar } from "~/components/ui/Avatar";
 import { Tooltip } from "~/components/ui/floating/Tooltip";
 import { ReactionEmoji, ReactionPicker } from "~/components/ReactionBar";
 import { hasRoomForReaction, toggleReaction } from "~/lib/reactions";
-import type { GalleryTileData } from "~/community/lib/gallery.server";
+import type { FeedTile, GalleryTileData } from "~/community/lib/gallery.server";
 import {
   GALLERY_EMOJI,
   galleryByline,
@@ -14,7 +14,9 @@ import {
   galleryFeedHref,
   layoutMasonry,
 } from "~/community/lib/gallery";
+import { GalleryImageMenu } from "./GalleryImageMenu";
 import { GalleryPostMenu } from "./GalleryPostMenu";
+import { AlbumFeedTile } from "./GalleryAlbumTile";
 
 export function galleryPostHref(id: string) {
   return `/community/gallery/${id}`;
@@ -24,8 +26,10 @@ export function galleryPostHref(id: string) {
 export function GalleryMasonry({
   posts,
   hideBylines = false,
+  hideAlbum = false,
 }: {
-  posts: GalleryTileData[];
+  posts: FeedTile[];
+  hideAlbum?: boolean;
   /** On one person's posts, every byline would be the same name. */
   hideBylines?: boolean;
 }) {
@@ -45,9 +49,19 @@ export function GalleryMasonry({
     <div ref={ref} className="flex items-start gap-4">
       {layoutMasonry(posts, columns).map((col, i) => (
         <div key={i} className="flex min-w-0 flex-1 flex-col gap-5">
-          {col.map((post, row) => (
-            <GalleryTile key={post.id} post={post} hideByline={hideBylines} firstRow={row === 0} />
-          ))}
+          {col.map((tile, row) =>
+            tile.kind === "album" ? (
+              <AlbumFeedTile key={`album:${tile.albumId}`} tile={tile} firstRow={row === 0} />
+            ) : (
+              <GalleryTile
+                key={tile.id}
+                post={tile}
+                hideByline={hideBylines}
+                hideAlbum={hideAlbum}
+                firstRow={row === 0}
+              />
+            ),
+          )}
         </div>
       ))}
     </div>
@@ -57,10 +71,12 @@ export function GalleryMasonry({
 function GalleryTile({
   post,
   hideByline,
+  hideAlbum,
   firstRow,
 }: {
   post: GalleryTileData;
   hideByline: boolean;
+  hideAlbum: boolean;
   firstRow: boolean;
 }) {
   const fetcher = useFetcher();
@@ -75,23 +91,25 @@ function GalleryTile({
   return (
     <article className="group/tile flex animate-gallery-tile flex-col gap-2">
       <div className="relative">
-        <Link
-          to={href}
-          className={cn(
-            "block overflow-hidden rounded-os-item focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent",
-            post.hidden && "opacity-50",
-          )}
-          style={{ aspectRatio: `${post.width} / ${post.height}`, backgroundColor: post.color }}
-        >
-          <img
-            src={post.imageUrl}
-            alt={post.caption ?? `Photo by ${post.author.name}`}
-            loading={firstRow ? "eager" : "lazy"}
-            fetchPriority={firstRow ? "high" : "auto"}
-            decoding="async"
-            className="h-full w-full object-cover transition-transform duration-300 group-hover/tile:scale-[1.02]"
-          />
-        </Link>
+        <GalleryImageMenu postId={post.id}>
+          <Link
+            to={href}
+            className={cn(
+              "block overflow-hidden rounded-os-item focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent",
+              post.hidden && "opacity-50",
+            )}
+            style={{ aspectRatio: `${post.width} / ${post.height}`, backgroundColor: post.color }}
+          >
+            <img
+              src={post.imageUrl}
+              alt={post.caption ?? `Photo by ${post.author.name}`}
+              loading={firstRow ? "eager" : "lazy"}
+              fetchPriority={firstRow ? "high" : "auto"}
+              decoding="async"
+              className="h-full w-full object-cover transition-transform duration-300 group-hover/tile:scale-[1.02]"
+            />
+          </Link>
+        </GalleryImageMenu>
         {post.hidden && (
           <span className="pointer-events-none absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-os-bg/90 px-2 py-0.5 text-xs font-semibold text-foreground">
             <EyeOff className="h-3.5 w-3.5" aria-hidden />
@@ -122,7 +140,7 @@ function GalleryTile({
             </Tooltip>
           </div>
           <div className="rounded-full bg-os-card/95 p-0.5 shadow-sm">
-            <GalleryPostMenu post={post} />
+            <GalleryPostMenu post={post} similar />
           </div>
         </div>
       </div>
@@ -130,6 +148,15 @@ function GalleryTile({
       {post.caption && (
         <Link to={href} className="line-clamp-2 px-0.5 text-sm font-semibold text-foreground">
           {post.caption}
+        </Link>
+      )}
+      {post.albumId && post.albumTitle && !hideAlbum && (
+        <Link
+          to={galleryFeedHref({ album: post.albumId })}
+          className="inline-flex min-w-0 items-center gap-1 px-0.5 text-xs text-os-accent hover:underline"
+        >
+          <Layers className="h-3.5 w-3.5 shrink-0" aria-hidden />
+          <span className="truncate">{post.albumTitle}</span>
         </Link>
       )}
       {(!hideByline || top || post.commentCount > 0) && (

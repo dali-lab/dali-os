@@ -188,7 +188,7 @@ export async function applySlotColumnOp(
   slot: Slot,
   op: ColumnOp,
   userId: string,
-): Promise<{ ok: true; mapping: ColumnMapping } | { ok: false; error: string }> {
+): Promise<{ ok: true; mapping: ColumnMapping; questions: Question[] } | { ok: false; error: string }> {
   const binding = await prisma.staffingCycleFormBinding.findUnique({
     where: { staffingCycleId_slot: { staffingCycleId, slot } },
     select: { id: true, formId: true, columnMapping: true },
@@ -204,9 +204,10 @@ export async function applySlotColumnOp(
       ? prisma.term.findUnique({ where: { id: op.termId }, select: { id: true, code: true } })
       : null,
   ]);
+  const questions = (latest?.questions as unknown as Question[]) ?? [];
   const result = applyBoardColumnOp(parseColumnMapping(binding.columnMapping), op, {
     slot,
-    questions: (latest?.questions as unknown as Question[]) ?? [],
+    questions,
     termCodes: new Map(term ? [[term.id, term.code]] : []),
   });
   if (!result.ok) return { ok: false, error: result.reason };
@@ -214,7 +215,7 @@ export async function applySlotColumnOp(
     where: { id: binding.id },
     data: { columnMapping: result.mapping as object, updatedById: userId },
   });
-  return { ok: true, mapping: result.mapping };
+  return { ok: true, mapping: result.mapping, questions };
 }
 
 // Upsert the binding for (cycle, slot). `formId` is validated against an
@@ -366,6 +367,7 @@ export async function setSlotPublished(
   staffingCycleId: string,
   slot: Slot,
   published: boolean,
+  window?: { opensAt?: Date | null; closesAt?: Date | null },
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const binding = await prisma.staffingCycleFormBinding.findUnique({
     where: { staffingCycleId_slot: { staffingCycleId, slot } },
@@ -373,9 +375,7 @@ export async function setSlotPublished(
   });
   if (!binding)
     return { ok: false, error: "Connect a form before opening it." };
-  const result = await setFormPublished(binding.formId, published, {
-    clearWindow: true,
-  });
+  const result = await setFormPublished(binding.formId, published, { window });
   return "error" in result ? { ok: false, error: result.error } : { ok: true };
 }
 

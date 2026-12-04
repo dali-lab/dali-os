@@ -2,6 +2,12 @@ import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
 import { getFrontendUrl, PARTNERS_FROM_EMAIL } from "~/lib/app-env";
 import { escapeHtml, htmlToPlainText } from "~/lib/email";
 import { renderFramedEmail } from "~/email/lib/layout.server";
+import { mutedNote } from "~/email/lib/auth-email";
+import { MEMBER_COLORS } from "~/email/lib/member-frame";
+import { prisma } from "~/lib/db.server";
+import type { EventType } from "~/lib/notification-events";
+import { logPartnerActivity } from "./partner-activity.server";
+import { notifyPartnerContact } from "./partner-notify.server";
 
 // All partner-facing mail goes through the outbox as the Partners Gmail
 // identity (resolved at drain — retry, per-sender cap, and history come with
@@ -19,16 +25,26 @@ import { renderFramedEmail } from "~/email/lib/layout.server";
 // The operator-typed blocks keep `white-space: pre-wrap` so their line breaks
 // survive, which is why they are escaped rather than converted to <p> runs.
 
+export type EmailContext = { applicationId?: string | null; actorUserId?: string | null };
+
+type SendOpts = {
+  dedupKey?: string | null;
+  eventType?: string;
+  mirror?: {
+    kind: string;
+    ctx?: EmailContext;
+    notify?: { eventType: EventType; title: string; body?: string; link: string };
+  };
+};
+
 async function send(
   to: string,
   parts: { subject: string; bodyHtml: string; preheader: string; cta?: { href: string; label: string } },
-  opts: { dedupKey?: string | null; eventType?: string } = {},
+  opts: SendOpts = {},
 ): Promise<void> {
-  const mail = await renderFramedEmail(
-    { ...parts, text: htmlToPlainText(parts.bodyHtml) },
-    { footer: "transactional" },
-  );
-  const { id } = await enqueueOutbound({
+  const bodyText = htmlToPlainText(parts.bodyHtml);
+  const mail = await renderFramedEmail({ ...parts, text: bodyText }, { footer: "transactional", blocksSeed: opts.eventType ?? "partner.email" });
+  const { id, deduped } = await enqueueOutbound({
     channel: "email",
     purpose: "Partners",
     dedupKey: opts.dedupKey ?? null,
@@ -39,6 +55,71 @@ async function send(
     eventType: opts.eventType ?? "partner.email",
   });
   await drainNow([id]);
+  if (deduped || !opts.mirror) return;
+
+  const { kind, ctx, notify } = opts.mirror;
+  try {
+    if (ctx?.applicationId) {
+      await logPartnerActivity(prisma, {
+        applicationId: ctx.applicationId,
+        actorUserId: ctx.actorUserId ?? null,
+        type: "EmailSent",
+        body: bodyText,
+        metadata: { kind, subject: parts.subject, partnerVisible: true },
+      });
+    }
+    if (notify) await notifyPartnerContact({ ...notify, contact: { email: to } });
+  } catch (err) {
+    console.error("partner email mirror failed", kind, err);
+  }
+}
+
+const appLink = (applicationId?: string | null) =>
+  applicationId ? `/partner/applications/${applicationId}` : "/partner";
+
+export type PartnerVisibleEmail = {
+  id: string;
+  subject: string;
+  body: string;
+  sentAt: Date;
+  fromName: string | null;
+};
+
+export async function listPartnerVisibleEmails(applicationId: string): Promise<PartnerVisibleEmail[]> {
+  const rows = await prisma.partnerActivity.findMany({
+    where: {
+      applicationId,
+      type: "EmailSent",
+      metadata: { path: ["partnerVisible"], equals: true },
+    },
+    orderBy: { createdAt: "desc" },
+    select: {
+      id: true,
+      body: true,
+      metadata: true,
+      createdAt: true,
+      actorUserId: true,
+    },
+  });
+  const actorIds = [...new Set(rows.map((r) => r.actorUserId).filter((id): id is string => !!id))];
+  const actors = actorIds.length
+    ? await prisma.user.findMany({
+        where: { id: { in: actorIds } },
+        select: { id: true, firstName: true, lastName: true },
+      })
+    : [];
+  const nameById = new Map(actors.map((u) => [u.id, [u.firstName, u.lastName].filter(Boolean).join(" ")]));
+  return rows.map((r) => {
+    const meta = (r.metadata ?? {}) as { subject?: unknown };
+    const fromName = (r.actorUserId && nameById.get(r.actorUserId)) || "";
+    return {
+      id: r.id,
+      subject: typeof meta.subject === "string" ? meta.subject : "",
+      body: r.body ?? "",
+      sentAt: r.createdAt,
+      fromName: fromName || null,
+    };
+  });
 }
 
 const greeting = (name: string | null) =>
@@ -48,8 +129,7 @@ const greeting = (name: string | null) =>
 const typed = (text: string) =>
   `<p style="margin:0 0 16px;white-space:pre-wrap;">${escapeHtml(text)}</p>`;
 
-const aside = (text: string) =>
-  `<p style="margin:0;color:#52525b;font-size:14px;">${text}</p>`;
+const aside = mutedNote;
 
 // Sent after triage when the lab wants more information before deciding, or to
 // communicate generic next steps.
@@ -57,6 +137,7 @@ export async function sendTriageNextStepsEmail(
   to: string,
   contactName: string | null,
   nextSteps: string,
+  ctx?: EmailContext,
 ): Promise<void> {
   await send(
     to,
@@ -70,7 +151,7 @@ export async function sendTriageNextStepsEmail(
         aside("Just reply to this email with any questions."),
       ].join("\n"),
     },
-    { eventType: "partner.triage" },
+    { eventType: "partner.triage", mirror: { kind: "next-steps", ctx } },
   );
 }
 
@@ -80,6 +161,7 @@ export async function sendMeetingInviteEmail(
   contactName: string | null,
   when: string,
   details?: string,
+  ctx?: EmailContext,
 ): Promise<void> {
   await send(
     to,
@@ -96,7 +178,7 @@ export async function sendMeetingInviteEmail(
         .filter(Boolean)
         .join("\n"),
     },
-    { eventType: "partner.meeting_invite" },
+    { eventType: "partner.meeting_invite", mirror: { kind: "meeting-invite", ctx } },
   );
 }
 
@@ -105,6 +187,7 @@ export async function sendDecisionAcceptedEmail(
   to: string,
   contactName: string | null,
   projectName?: string,
+  ctx?: EmailContext,
 ): Promise<void> {
   await send(
     to,
@@ -119,7 +202,19 @@ export async function sendDecisionAcceptedEmail(
         aside("We're looking forward to working together."),
       ].join("\n"),
     },
-    { eventType: "partner.decision.accepted" },
+    {
+      eventType: "partner.decision.accepted",
+      mirror: {
+        kind: "accepted",
+        ctx,
+        notify: {
+          eventType: "partner.decision",
+          title: "Good news about your project",
+          body: "The DALI team is moving forward with your project. Check your email for next steps.",
+          link: appLink(ctx?.applicationId),
+        },
+      },
+    },
   );
 }
 
@@ -128,6 +223,7 @@ export async function sendDecisionRejectedEmail(
   to: string,
   contactName: string | null,
   reason?: string,
+  ctx?: EmailContext,
 ): Promise<void> {
   await send(
     to,
@@ -143,7 +239,19 @@ export async function sendDecisionRejectedEmail(
         .filter(Boolean)
         .join("\n"),
     },
-    { eventType: "partner.decision.rejected" },
+    {
+      eventType: "partner.decision.rejected",
+      mirror: {
+        kind: "rejected",
+        ctx,
+        notify: {
+          eventType: "partner.decision",
+          title: "An update on your project inquiry",
+          body: "The DALI team sent you an update. Check your email for details.",
+          link: appLink(ctx?.applicationId),
+        },
+      },
+    },
   );
 }
 
@@ -152,6 +260,7 @@ export async function sendLearnMoreRequestEmail(
   to: string,
   contactName: string | null,
   whatWeNeed: string,
+  ctx?: EmailContext,
 ): Promise<void> {
   await send(
     to,
@@ -165,7 +274,19 @@ export async function sendLearnMoreRequestEmail(
         aside("Just reply to this email, and thank you."),
       ].join("\n"),
     },
-    { eventType: "partner.learn_more" },
+    {
+      eventType: "partner.learn_more",
+      mirror: {
+        kind: "learn-more",
+        ctx,
+        notify: {
+          eventType: "partner.more_info_requested",
+          title: "The DALI team has questions about your project",
+          body: "Check your email for what the team needs to move forward.",
+          link: appLink(ctx?.applicationId),
+        },
+      },
+    },
   );
 }
 
@@ -195,6 +316,7 @@ export async function sendApplicationReceivedEmail(
     {
       dedupKey: `partner.application.received:${applicationId}`,
       eventType: "partner.application_received",
+      mirror: { kind: "application-received", ctx: { applicationId } },
     },
   );
 }
@@ -205,6 +327,7 @@ export async function sendMeetingRequestDeclinedEmail(
   to: string,
   contactName: string | null,
   note?: string | null,
+  ctx?: EmailContext,
 ): Promise<void> {
   const portalUrl = `${getFrontendUrl()}/partner`;
   await send(
@@ -221,7 +344,19 @@ export async function sendMeetingRequestDeclinedEmail(
         .filter(Boolean)
         .join("\n"),
     },
-    { eventType: "partner.meeting_request_declined" },
+    {
+      eventType: "partner.meeting_request_declined",
+      mirror: {
+        kind: "meeting-request-declined",
+        ctx,
+        notify: {
+          eventType: "partner.meeting_request_declined",
+          title: "About your meeting request",
+          body: "The DALI team can't make that time. You can request another time.",
+          link: appLink(ctx?.applicationId),
+        },
+      },
+    },
   );
 }
 
@@ -230,6 +365,7 @@ export async function sendContractSentEmail(
   to: string,
   contactName: string | null,
   signUrl: string,
+  ctx?: EmailContext,
 ): Promise<void> {
   await send(
     to,
@@ -243,7 +379,19 @@ export async function sendContractSentEmail(
         aside("Reply to this email with any questions."),
       ].join("\n"),
     },
-    { eventType: "partner.contract_sent" },
+    {
+      eventType: "partner.contract_sent",
+      mirror: {
+        kind: "contract-sent",
+        ctx,
+        notify: {
+          eventType: "partner.contract_sent",
+          title: "Your contract is ready to sign",
+          body: "Review and sign it from your application.",
+          link: appLink(ctx?.applicationId),
+        },
+      },
+    },
   );
 }
 
@@ -252,6 +400,7 @@ export async function sendSowSharedEmail(
   to: string,
   contactName: string | null,
   applicationId: string,
+  actorUserId?: string | null,
 ): Promise<void> {
   const sowUrl = `${getFrontendUrl()}/partner/applications/${applicationId}`;
   await send(
@@ -266,7 +415,19 @@ export async function sendSowSharedEmail(
         aside("Once it looks right, you can accept it from that page."),
       ].join("\n"),
     },
-    { eventType: "partner.sow_shared" },
+    {
+      eventType: "partner.sow_shared",
+      mirror: {
+        kind: "sow-shared",
+        ctx: { applicationId, actorUserId },
+        notify: {
+          eventType: "partner.sow_shared",
+          title: "Your statement of work is ready to review",
+          body: "Review it from your application and approve it when it looks right.",
+          link: appLink(applicationId),
+        },
+      },
+    },
   );
 }
 
@@ -295,6 +456,7 @@ export async function sendPartnerSurveyEmail(
   projectName: string,
   surveyUrl: string,
   projectPartnerId: string,
+  ctx?: EmailContext,
 ): Promise<void> {
   await send(
     to,
@@ -312,6 +474,16 @@ export async function sendPartnerSurveyEmail(
     {
       dedupKey: `partner.survey.invite:${projectPartnerId}`,
       eventType: "partner.survey_invite",
+      mirror: {
+        kind: "survey-invite",
+        ctx,
+        notify: {
+          eventType: "partner.survey_invite",
+          title: "How did your project go?",
+          body: "Share feedback now that your project has wrapped up.",
+          link: `/partner/survey/${projectPartnerId}`,
+        },
+      },
     },
   );
 }
@@ -335,7 +507,7 @@ export type WebsiteMeetingRequest = {
 // in the subject. No dedup key: each request is its own ask.
 export async function sendWebsiteMeetingRequestEmail(req: WebsiteMeetingRequest): Promise<void> {
   const row = (label: string, value: string) =>
-    `<tr><td style="padding:4px 16px 4px 0;color:#52525b;vertical-align:top;white-space:nowrap;">${label}</td><td style="padding:4px 0;">${value}</td></tr>`;
+    `<tr><td style="padding:4px 16px 4px 0;color:${MEMBER_COLORS.muted};vertical-align:top;white-space:nowrap;">${label}</td><td style="padding:4px 0;">${value}</td></tr>`;
   const mailto = `mailto:${encodeURIComponent(req.email)}`;
   const who = `<strong>${escapeHtml(req.name)}</strong> from ${escapeHtml(req.org)}`;
   const project = `<strong>${escapeHtml(req.project)}</strong>`;
