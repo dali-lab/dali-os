@@ -691,6 +691,7 @@ describe("POST /portal/apply (update-domains) — multi-challenge", () => {
 
     expect(mockPrisma.domainApplication.create).toHaveBeenCalledWith({
       data: { applicationId: APP_ID, domainId: DOMAIN_B, challengeFormVersionId: FV_B1, answers: {} },
+      select: { id: true },
     });
   });
 
