@@ -17,6 +17,7 @@ import { logAuditEvent } from "~/lib/audit";
 import { parseForm } from "~/lib/validate";
 import { formatUserCode } from "~/lib/pairing.server";
 import { createDisplaySetupCode } from "~/rooms/lib/room-display.server";
+import { createRoom, updateRoom } from "~/rooms/lib/rooms.server";
 import { getActiveDisplayScan, stopDisplayScan } from "~/lib/display-scan.server";
 import { meetingOccurrenceHref } from "~/calendar/lib/meeting-href";
 import { AdminSectionHeader, adminHandle } from "~/admin/adminNav";
@@ -168,34 +169,22 @@ export async function action({ request }: Route.ActionArgs) {
 
   switch (body.intent) {
     case "create-room": {
-      const room = await prisma.room.create({
-        data: { name: body.name, description: body.description, capacity: body.capacity },
-      });
-      await logAuditEvent({ action: "room.create", userId, targetId: room.id, request });
+      await createRoom({ name: body.name, description: body.description, capacity: body.capacity }, userId, request);
       return { ok: true };
     }
     case "update-room": {
-      await prisma.room.update({
-        where: { id: body.id },
-        data: { name: body.name, description: body.description, capacity: body.capacity },
-      });
-      await logAuditEvent({ action: "room.update", userId, targetId: body.id, request });
+      await updateRoom(
+        body.id,
+        { name: body.name, description: body.description, capacity: body.capacity },
+        userId,
+        request,
+      );
       return { ok: true };
     }
     case "archive-room":
     case "unarchive-room": {
       const archive = body.intent === "archive-room";
-      await prisma.room.update({
-        where: { id: body.id },
-        data: { archivedAt: archive ? new Date() : null },
-      });
-      await logAuditEvent({
-        action: "room.update",
-        userId,
-        targetId: body.id,
-        metadata: { archived: archive },
-        request,
-      });
+      await updateRoom(body.id, { archived: archive }, userId, request);
       return { ok: true };
     }
     case "add-display": {
