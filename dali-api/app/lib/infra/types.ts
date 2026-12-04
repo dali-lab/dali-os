@@ -16,7 +16,15 @@ export type FlyMachine = {
   cpus: number;
   memoryMb: number;
   createdAt: string | null;
+  /** Health checks from the Machines list; absent on snapshots swept before they were read. */
+  checks?: FlyMachineCheck[];
+  /** The machine's services stop it when idle and start it on demand. */
+  autostop?: boolean;
+  /** When the machine's latest event happened. */
+  lastEventAt?: string | null;
 };
+
+export type FlyMachineCheck = { name: string; status: string };
 
 export type FlyVolume = {
   id: string;
@@ -40,6 +48,8 @@ export type FlyApp = {
 export type FlyInventory = {
   orgSlug: string;
   apps: FlyApp[];
+  /** Lowercased emails of the org's members; null when Fly's members read failed. */
+  memberEmails?: string[] | null;
 };
 
 // ── Neon ─────────────────────────────────────────────────────────────────────
@@ -61,6 +71,8 @@ export type NeonBranch = {
   parentId: string | null;
   createdAt: string | null;
   default: boolean;
+  /** Logical size in bytes; absent when Neon's list response omits it. */
+  logicalSizeBytes?: number | null;
 };
 
 // Per-project spend guardrails (0/absent = unlimited). logical_size is per
@@ -134,3 +146,11 @@ export type VaultInventory = {
 
 export type FlySnapshotPayload = FlyInventory;
 export type NeonSnapshotPayload = NeonInventory;
+
+// ── Access snapshots (stored per project beside the inventories) ─────────────
+
+/** Emails holding each Neon database grant, keyed by Neon project id. */
+export type NeonAccessPayload = { grants: Record<string, string[]> };
+
+/** Why the Fly sweep for a project stopped, kept while its newest inventory ages. */
+export type FlyErrorPayload = { status: number; at: string };

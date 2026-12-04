@@ -1,5 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { flattenConsumption, getConsumption, getNeonInventory, NeonOperationError, pollOperations, setProjectQuota } from "../neon.server";
+import {
+  flattenConsumption,
+  getConsumption,
+  getNeonInventory,
+  getProjectQuota,
+  grantProjectAccess,
+  inviteOrgCollaborators,
+  listOrgInvitationEmails,
+  listOrgMembers,
+  listProjectGrants,
+  NeonOperationError,
+  pollOperations,
+  revokeProjectAccess,
+  setProjectQuota,
+} from "../neon.server";
 
 const fetchMock = vi.fn();
 
@@ -214,5 +228,66 @@ describe("pollOperations", () => {
     const done = pollOperations("np-a", [{ id: "op1" }], 3000);
     await vi.advanceTimersByTimeAsync(4000);
     await expect(done).resolves.toBeUndefined();
+  });
+});
+
+describe("branch size", () => {
+  it("maps logical_size and leaves it null when the list omits it", async () => {
+    fetchMock.mockImplementation(async (url: string) => {
+      const path = new URL(url).pathname;
+      if (path.endsWith("/projects")) return json({ projects: [{ id: "np-a", name: "Trails" }] });
+      if (path.endsWith("/branches")) return json({ branches: [{ id: "br-1", name: "production", default: true, logical_size: 121e6 }, { id: "br-2", name: "dev" }] });
+      return json({});
+    });
+    const inv = await getNeonInventory("org");
+    expect(inv.projects[0].branches.map((b) => b.logicalSizeBytes)).toEqual([121e6, null]);
+  });
+});
+
+describe("getProjectQuota", () => {
+  it("reads the current limits", async () => {
+    fetchMock.mockResolvedValueOnce(json({ project: { settings: { quota: { compute_time_seconds: 3600000, logical_size_bytes: 0 } } } }));
+    expect(await getProjectQuota("np-a")).toMatchObject({ computeTimeSeconds: 3600000, logicalSizeBytes: null });
+  });
+});
+
+describe("org access", () => {
+  const body = (i = 0) => JSON.parse((fetchMock.mock.calls[i][1] as RequestInit).body as string);
+
+  it("lists members with lowercased emails and roles", async () => {
+    fetchMock.mockResolvedValueOnce(json({ members: [{ member: { role: "admin" }, user: { email: "Ada@Example.edu" } }, { member: {}, user: {} }] }));
+    expect(await listOrgMembers("org")).toEqual([{ email: "ada@example.edu", role: "admin" }]);
+    expect(urls()[0].pathname).toBe("/api/v2/organizations/org/members");
+  });
+
+  it("lists pending invitation emails", async () => {
+    fetchMock.mockResolvedValueOnce(json({ invitations: [{ email: "Alan@Example.edu" }] }));
+    expect(await listOrgInvitationEmails("org")).toEqual(["alan@example.edu"]);
+  });
+
+  it("invites emails as collaborators, and sends nothing for an empty list", async () => {
+    await inviteOrgCollaborators("org", []);
+    expect(fetchMock).not.toHaveBeenCalled();
+    fetchMock.mockResolvedValueOnce(json({}));
+    await inviteOrgCollaborators("org", ["ada@example.edu"]);
+    expect(urls()[0].pathname).toBe("/api/v2/organizations/org/invitations");
+    expect(body()).toEqual({ invitations: [{ email: "ada@example.edu", role: "collaborator" }] });
+  });
+
+  it("lists active grants and skips revoked ones", async () => {
+    fetchMock.mockResolvedValueOnce(
+      json({ project_permissions: [{ id: "perm-1", granted_to_email: "Ada@Example.edu" }, { id: "perm-2", granted_to_email: "x@example.edu", revoked_at: "2026-11-01" }] }),
+    );
+    expect(await listProjectGrants("np-a")).toEqual([{ id: "perm-1", email: "ada@example.edu" }]);
+  });
+
+  it("grants and revokes per database", async () => {
+    fetchMock.mockResolvedValue(json({}));
+    await grantProjectAccess("np-a", "ada@example.edu");
+    await revokeProjectAccess("np-a", "perm-1");
+    expect(urls().map((u) => u.pathname)).toEqual(["/api/v2/projects/np-a/permissions", "/api/v2/projects/np-a/permissions/perm-1"]);
+    expect((fetchMock.mock.calls[0][1] as RequestInit).method).toBe("POST");
+    expect(body()).toEqual({ email: "ada@example.edu" });
+    expect((fetchMock.mock.calls[1][1] as RequestInit).method).toBe("DELETE");
   });
 });

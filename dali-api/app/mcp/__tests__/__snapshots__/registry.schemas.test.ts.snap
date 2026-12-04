@@ -7841,6 +7841,25 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
   "requiredScope": "mcp:admin"
 }
 {
+  "name": "get_project_infrastructure",
+  "description": "One project's cloud infrastructure, as the project's Infrastructure page shows it: overall status, apps and databases grouped by environment (production, staging, dev and previews), estimated Fly and Neon cost this month and last, and requests and server errors for the last 30 days. Core also gets who on the roster is missing from Neon, Fly and Vaultwarden; a member gets their own access. Requires the infra-dashboard feature flag.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "projectId": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Project.id, as returned by \`list_projects\`."
+      }
+    },
+    "required": [
+      "projectId"
+    ],
+    "additionalProperties": false
+  },
+  "requiredScope": "mcp:read"
+}
+{
   "name": "list_board_tasks",
   "description": "List the tasks on the Core or Education taskboard. Core: Core members only. Education: current-term instructors and Core. Defaults to open work (Backlog, Todo, InProgress, InReview); pass status to include Done or Cancelled. Filter by ownerUserId (assignee), offeringId (the Education offering a task is linked to) and dueBefore (YYYY-MM-DD, inclusive). Soonest deadline first. Excludes archived tasks. Pass page.nextCursor as cursor to read the next page until page.hasMore is false. Read-only.",
   "inputSchema": {

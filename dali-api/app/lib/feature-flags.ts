@@ -59,7 +59,7 @@ export const FEATURE_FLAGS = [
     key: "infra-dashboard",
     label: "Infrastructure dashboard",
     description:
-      "Admin → System → Infrastructure: a cross-project console pulling Fly.io + Neon inventory and usage (no dollar cost — usage only, with links out to each provider's billing) into one place, with scale / limit / provision / cleanup actions. Reads and safe reversible actions are Core; provisioning, quotas, and destructive actions are Admin-only. Ships off.",
+      "Admin → System → Infrastructure: a cross-project console pulling Fly.io + Neon inventory and usage (with estimated dollar cost and links out to each provider's billing) into one place, with scale / limit / provision / cleanup actions. Also each project's Infrastructure page and Overview card, which any member can read, and the sync that gives staffed people access to the project's Neon databases. Reads and safe reversible actions are Core; provisioning, quotas, and destructive actions are Admin-only. Ships off.",
   },
   {
     key: "resources",

@@ -18,6 +18,7 @@ import * as vw from "~/lib/infra/vaultwarden.server";
 import { removeFromProjectVault, syncProjectVault } from "~/lib/infra/vault-sync.server";
 import { isOrgManager } from "~/lib/infra/vault-scope";
 import { logError } from "~/lib/log.server";
+import { plainInfraError } from "~/lib/infra/infra-errors";
 import { refreshVaultSnapshot } from "~/jobs/infra-snapshot.server";
 
 const Body = z.discriminatedUnion("intent", [
@@ -74,6 +75,12 @@ const Body = z.discriminatedUnion("intent", [
         logical_size_bytes: z.number().int().min(0).optional(),
       })
       .refine((q) => Object.keys(q).length > 0, { message: "No quota fields" }),
+  }),
+  z.object({
+    intent: z.literal("neon.quota.raise"),
+    projectId: z.string(),
+    neonProjectId: z.string(),
+    computeHours: z.number().int().min(1).max(100000),
   }),
   z.object({
     intent: z.literal("neon.project.create"),
@@ -266,6 +273,20 @@ export async function action({ request }: Route.ActionArgs) {
         });
         return Response.json({ ok: true });
       }
+      case "neon.quota.raise": {
+        const seconds = parsed.computeHours * 3600;
+        const current = await neon.getProjectQuota(parsed.neonProjectId);
+        if (current.computeTimeSeconds && seconds <= current.computeTimeSeconds) {
+          return badReq("The new limit has to be higher than the current one.");
+        }
+        await neon.setProjectQuota(parsed.neonProjectId, { compute_time_seconds: seconds });
+        await audit(auth.user.sub, "infra.neon.quota", parsed.neonProjectId, request, {
+          projectId: parsed.projectId,
+          raised: true,
+          compute_time_seconds: seconds,
+        });
+        return Response.json({ ok: true });
+      }
       case "neon.project.create": {
         if (!creds.neonOrgId) return badReq("No Neon org id configured for this project");
         const { projectId, operations } = await neon.createProject(creds.neonOrgId, parsed.name);
@@ -375,8 +396,8 @@ export async function action({ request }: Route.ActionArgs) {
     if (err instanceof ProtectedResourceError) {
       return Response.json({ error: err.message }, { status: 403 });
     }
-    const message = err instanceof Error ? err.message : String(err);
-    return Response.json({ error: message }, { status: 502 });
+    logError("infra.action", err, { intent: parsed.intent, projectId: parsed.projectId });
+    return Response.json({ error: plainInfraError(err) }, { status: 502 });
   }
 }
 
@@ -389,6 +410,7 @@ function resourceTarget(p: Parsed): { flyApp?: string; neonProjectId?: string } 
     case "neon.endpoint":
     case "neon.autoscale":
     case "neon.quota":
+    case "neon.quota.raise":
     case "neon.project.delete":
     case "neon.branch.delete":
       return { neonProjectId: p.neonProjectId };

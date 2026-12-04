@@ -83,11 +83,20 @@ describe("vault.sync", () => {
     expect((await post({ intent: "vault.sync", projectId: "p1" })).status).toBe(403);
   });
 
-  it("returns a sync failure as an error", async () => {
-    vi.mocked(syncProjectVault).mockRejectedValue(new Error("groups disabled"));
+  it("returns a Vaultwarden failure with its own plain message", async () => {
+    const err = Object.assign(new Error("Groups need ORG_GROUPS_ENABLED."), { name: "VaultwardenError" });
+    vi.mocked(syncProjectVault).mockRejectedValue(err);
     const res = await post({ intent: "vault.sync", projectId: "p1" });
     expect(res.status).toBe(502);
-    expect(await res.json()).toEqual({ error: "groups disabled" });
+    expect(await res.json()).toEqual({ error: "Groups need ORG_GROUPS_ENABLED." });
+  });
+
+  it("keeps raw provider text out of the response and in the log", async () => {
+    const err = new Error("Vaultwarden 500 on /api/organizations/x: {secret}");
+    vi.mocked(syncProjectVault).mockRejectedValue(err);
+    const res = await post({ intent: "vault.sync", projectId: "p1" });
+    expect(await res.json()).toEqual({ error: "Something went wrong. Try again." });
+    expect(logError).toHaveBeenCalledWith("infra.action", err, { intent: "vault.sync", projectId: "p1" });
   });
 });
 

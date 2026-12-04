@@ -23,6 +23,7 @@ import {
   knownOrgs,
   neonCostSummary,
   neonDailyUsage,
+  neonProjectMonthUsage,
   flyDailyUsage,
   neonProjectOptions,
   projectFlyApps,
@@ -34,12 +35,20 @@ import {
   type KnownOrg,
   type NeonBranchUsage,
   type NeonCostSummary,
+  type NeonProjectMonth,
   type NeonDailyRow,
   type FlyDailyRow,
   type ScopedSample,
   type UsageSeries,
 } from "./infra-scope";
-import type { FlyInventory, NeonInventory, VaultInventory } from "./types";
+import { flyCostSummary, type FlyCostSummary } from "./fly-cost";
+import type {
+  FlyErrorPayload,
+  FlyInventory,
+  NeonAccessPayload,
+  NeonInventory,
+  VaultInventory,
+} from "./types";
 import {
   collectionLabel,
   projectVault,
@@ -93,6 +102,12 @@ export type ProjectFleet = {
   neonDaily: NeonDailyRow[];
   /** Daily Fly totals per app for the usage chart, oldest first. */
   flyDaily: FlyDailyRow[];
+  flyCost: FlyCostSummary | null;
+  /** This month's compute and data out per Neon database, keyed by Neon project id. */
+  neonMonthUsage: Record<string, NeonProjectMonth>;
+  /** Set when Fly stopped accepting the org token on the latest sweep. */
+  flyError: FlyErrorPayload | null;
+  neonAccess: NeonAccessPayload | null;
 };
 
 export type CleanupCandidate = {
@@ -135,6 +150,7 @@ export function buildProjectFleet(
     (s) => s.projectId === info.projectId && isSampleInScope(s, { ...info, flyAppNames: flyApps }),
   );
   const neonPlan = orgInventory?.plan ?? null;
+  const flyDaily = flyDailyUsage(mine);
   return {
     projectId: info.projectId,
     name: info.name,
@@ -162,7 +178,11 @@ export function buildProjectFleet(
     neonFetchedAt: neon?.fetchedAt.toISOString() ?? null,
     usage: projectUsage(mine, now),
     neonDaily: neonDailyUsage(mine),
-    flyDaily: flyDailyUsage(mine),
+    flyDaily,
+    flyCost: flyCostSummary(flyDaily, scopeFlyInventory(flyOrg, flyApps)?.apps ?? [], now),
+    neonMonthUsage: neonProjectMonthUsage(mine, now),
+    flyError: (latest.get(`${info.projectId}:fly-error`)?.payload as FlyErrorPayload | undefined) ?? null,
+    neonAccess: (latest.get(`${info.projectId}:neon-access`)?.payload as NeonAccessPayload | undefined) ?? null,
   };
 }
 
@@ -334,7 +354,7 @@ export async function loadProjectInfra(projectId: string): Promise<ProjectFleet 
       orderBy: { at: "asc" },
     }),
     info.vaultwardenGroupId ? latestVaultInventory() : Promise.resolve(null),
-    info.vaultwardenGroupId ? loadVaultRosters([projectId]) : Promise.resolve(new Map<string, RosterPerson[]>()),
+    loadVaultRosters([projectId]),
   ]);
   const { latest } = latestByProviderKey(snapshots);
   return buildProjectFleet(info, latest, samples, { vaultInventory, roster: rosters.get(projectId) });

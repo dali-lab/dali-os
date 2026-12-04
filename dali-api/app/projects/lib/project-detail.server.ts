@@ -5,9 +5,7 @@ import { recordRouteVisit } from "~/lib/user-pages.server";
 import { buildProjectCalendar } from "~/projects/lib/project-calendar.server";
 import { prisma } from "~/lib/db.server";
 import { activeDomainOptions } from "~/lib/reference-cache.server";
-import { listKnownOrgs, loadProjectInfra } from "~/lib/infra/dashboard.server";
-import { vaultForViewer } from "~/lib/infra/vault-scope";
-import { getInfraProjectInfo } from "~/lib/infra/project-infra.server";
+import { loadInfraCard } from "~/lib/infra/infra-page.server";
 import { requireAuth, redirectNonMemberToPortal } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { coreBoardPathFor } from "~/projects/lib/task-board";
@@ -753,7 +751,7 @@ export async function loadProjectDetail({
   // and a meetings query, and every other tab would pay for a grid it never
   // renders. Deadlines reuse `epics`, already built for the timeline.
   const tabParam = new URL(request.url).searchParams.get("tab");
-  // projectCalendar/projectDriveScope/projectInfra/infraConfigRow/
+  // projectCalendar/projectDriveScope/infraCard/
   // chartStrings are all independent of each
   // other and need nothing beyond project/epics/roles from Stage 1 (plus
   // pageRows/fileRows from Stage 2 for the Drive scope below) — merged into
@@ -761,9 +759,7 @@ export async function loadProjectDetail({
   const [
     projectCalendar,
     projectDriveScope,
-    projectInfra,
-    infraConfigRow,
-    knownOrgs,
+    infraCard,
     chartStrings,
   ] = await Promise.all([
     tabParam === "meetings"
@@ -787,29 +783,14 @@ export async function loadProjectDetail({
       preloadedProjectPages: pageRows,
       preloadedProjectFiles: fileRows,
     }),
-    loadProjectInfra(params.id),
-    getInfraProjectInfo(params.id),
-    canEdit ? listKnownOrgs() : Promise.resolve({ fly: [], neon: [], vaultGroups: null, vaultCollections: [] }),
+    loadInfraCard(params.id, auth.user.sub, request),
     // Core-only: the project's chart string history, for the Payroll panel.
     // Everyone else gets an empty list rather than a filtered one — the rows
     // never reach the payload, the same reasoning as redactCoreOnlyProjectFields.
     canEditScope ? listProjectChartStrings(params.id) : Promise.resolve([]),
   ]);
   const infra = {
-    config: {
-      flyOrgSlug: infraConfigRow?.flyOrgSlug ?? null,
-      flyAppNames: infraConfigRow?.flyAppNames ?? [],
-      vaultwardenGroupId: infraConfigRow?.vaultwardenGroupId ?? null,
-      flyWholeOrg: infraConfigRow?.flyWholeOrg ?? false,
-      neonOrgId: infraConfigRow?.neonOrgId ?? null,
-      neonProjectIds: infraConfigRow?.neonProjectIds ?? [],
-      infraEnabled: infraConfigRow?.infraEnabled ?? true,
-      hasFlyReadToken: infraConfigRow?.hasFlyReadToken ?? false,
-      hasFlyWriteToken: infraConfigRow?.hasFlyWriteToken ?? false,
-      hasFlyOrgToken: infraConfigRow?.hasFlyOrgToken ?? false,
-    },
-    view: projectInfra && { ...projectInfra, vault: vaultForViewer(projectInfra.vault, canEdit) },
-    knownOrgs: core ? knownOrgs : { ...knownOrgs, vaultGroups: null },
+    card: infraCard,
     setupErrors: canEdit
       ? (new URL(request.url).searchParams.get("infraErrors") ?? "").split("\n").filter(Boolean)
       : [],

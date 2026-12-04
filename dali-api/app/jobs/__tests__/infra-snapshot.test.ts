@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { logError, prismaMock, listCreds, getCreds, neonMock, flyMock } = vi.hoisted(() => ({
+const { logError, prismaMock, listCreds, getCreds, neonMock, flyMock, flagOn, syncAccess } = vi.hoisted(() => ({
+  flagOn: vi.fn(),
+  syncAccess: vi.fn(),
   logError: vi.fn(),
   prismaMock: {
     infraSnapshot: { create: vi.fn(), deleteMany: vi.fn(), findMany: vi.fn() },
@@ -9,7 +11,16 @@ const { logError, prismaMock, listCreds, getCreds, neonMock, flyMock } = vi.hois
   listCreds: vi.fn(),
   getCreds: vi.fn(),
   neonMock: { getNeonInventory: vi.fn(), getConsumption: vi.fn(), neonConfigured: vi.fn() },
-  flyMock: { getFlyInventory: vi.fn(), getFlyEgressByApp: vi.fn(), getFlyMachineHoursByApp: vi.fn(), getFlyDayByApp: vi.fn() },
+  flyMock: {
+    FlyApiError: class FlyApiError extends Error {
+      constructor(
+        public status: number,
+        message: string,
+      ) {
+        super(message);
+      }
+    },
+    getFlyInventory: vi.fn(), getFlyEgressByApp: vi.fn(), getFlyMachineHoursByApp: vi.fn(), getFlyDayByApp: vi.fn() },
 }));
 
 vi.mock("~/lib/db.server", () => ({ prisma: prismaMock }));
@@ -19,6 +30,8 @@ vi.mock("~/lib/infra/project-infra.server", () => ({
 }));
 vi.mock("~/lib/log.server", () => ({ logError }));
 vi.mock("~/lib/infra/fly.server", () => flyMock);
+vi.mock("~/lib/feature-flags.server", () => ({ isFeatureSwitchedOn: flagOn }));
+vi.mock("~/lib/infra/neon-access.server", () => ({ syncProjectNeonAccess: syncAccess }));
 vi.mock("~/lib/infra/neon.server", () => neonMock);
 const { vwMock } = vi.hoisted(() => ({ vwMock: { getVaultInventory: vi.fn(), vaultwardenConfigured: vi.fn() } }));
 vi.mock("~/lib/infra/vaultwarden.server", () => vwMock);
@@ -72,6 +85,8 @@ const calls = (): Opts[] => neonMock.getConsumption.mock.calls.map((c) => c[0]);
 beforeEach(() => {
   vi.clearAllMocks();
   prismaMock.infraSnapshot.create.mockImplementation(async () => ({ id: "snap" }));
+  flagOn.mockResolvedValue(false);
+  syncAccess.mockResolvedValue({ invited: 0, granted: 0, revoked: 0, failed: 0, payload: { grants: {} } });
   neonMock.neonConfigured.mockReturnValue(true);
   neonMock.getNeonInventory.mockImplementation(async (orgId: string) => inventory(orgId));
   neonMock.getConsumption.mockImplementation(async (opts: Opts) => consumption(opts));
@@ -462,5 +477,94 @@ describe("flyDailyDays", () => {
 
   it("reads yesterday and today on later runs that day", () => {
     expect(days({ now, lastSuccessAt: new Date("2026-10-25T11:00:00Z") })).toEqual(["2026-10-24", "2026-10-25"]);
+  });
+});
+
+describe("runInfraSnapshot Fly token failures", () => {
+  const flyCreds = { ...creds("p1", [], null), flyOrgSlug: "dali-os", flyReadToken: "tok" };
+  const snapshotWrites = () => prismaMock.infraSnapshot.create.mock.calls.map((c) => c[0].data);
+
+  beforeEach(() => {
+    listCreds.mockResolvedValue([flyCreds]);
+    flyMock.getFlyEgressByApp.mockResolvedValue([]);
+    flyMock.getFlyMachineHoursByApp.mockResolvedValue([]);
+    flyMock.getFlyDayByApp.mockResolvedValue([]);
+  });
+
+  it.each([401, 403])("records a fly-error snapshot when Fly answers %i", async (status) => {
+    flyMock.getFlyInventory.mockRejectedValue(new flyMock.FlyApiError(status, "no"));
+    await runInfraSnapshot(ctx);
+    expect(snapshotWrites()).toEqual([
+      { projectId: "p1", provider: "fly-error", payload: { status, at: now.toISOString() } },
+    ]);
+  });
+
+  it("does not record a token failure for other errors", async () => {
+    flyMock.getFlyInventory.mockRejectedValue(new flyMock.FlyApiError(500, "boom"));
+    await runInfraSnapshot(ctx);
+    expect(snapshotWrites()).toEqual([]);
+  });
+
+  it("clears the fly-error snapshot after a good sweep", async () => {
+    flyMock.getFlyInventory.mockResolvedValue({ orgSlug: "dali-os", apps: [] });
+    await runInfraSnapshot(ctx);
+    expect(prismaMock.infraSnapshot.deleteMany).toHaveBeenCalledWith({ where: { projectId: "p1", provider: "fly-error" } });
+  });
+});
+
+describe("runInfraSnapshot Neon access sync", () => {
+  const a = creds("a", ["np-a"]);
+  const b = creds("b", ["np-b"]);
+  const c = creds("c", ["np-c"]);
+  const none = creds("none", []);
+
+  beforeEach(() => {
+    listCreds.mockResolvedValue([a, b, c, none]);
+    flagOn.mockResolvedValue(true);
+    prismaMock.infraSnapshot.findMany.mockResolvedValue([]);
+  });
+
+  const synced = () => syncAccess.mock.calls.map((call) => call[0].id);
+
+  it("stays off while the infrastructure flag is off", async () => {
+    flagOn.mockResolvedValue(false);
+    await runInfraSnapshot(ctx);
+    expect(syncAccess).not.toHaveBeenCalled();
+  });
+
+  it("stays off without the Neon key", async () => {
+    neonMock.neonConfigured.mockReturnValue(false);
+    await runInfraSnapshot(ctx);
+    expect(syncAccess).not.toHaveBeenCalled();
+  });
+
+  it("skips projects with no linked databases", async () => {
+    await runInfraSnapshot({ ...ctx, settings: { neonAccessPerRun: 10 } });
+    expect(synced().sort()).toEqual(["a", "b", "c"]);
+  });
+
+  it("syncs the least recently synced projects first, up to the per-run limit", async () => {
+    prismaMock.infraSnapshot.findMany.mockImplementation(async (q: { where: { provider: string } }) =>
+      q.where.provider === "neon-access"
+        ? [
+            { projectId: "a", fetchedAt: new Date("2026-10-25T10:00:00Z") },
+            { projectId: "b", fetchedAt: new Date("2026-10-25T08:00:00Z") },
+          ]
+        : [],
+    );
+    await runInfraSnapshot({ ...ctx, settings: { neonAccessPerRun: 2 } });
+    expect(synced()).toEqual(["c", "b"]);
+  });
+
+  it("stores the result and keeps going when one project fails", async () => {
+    syncAccess.mockRejectedValueOnce(new Error("neon down"));
+    syncAccess.mockResolvedValue({ invited: 0, granted: 1, revoked: 0, failed: 0, payload: { grants: { "np-b": ["ada@example.edu"] } } });
+    await runInfraSnapshot({ ...ctx, settings: { neonAccessPerRun: 2 } });
+    expect(logError).toHaveBeenCalledWith("infra.neon.access", expect.any(Error), { projectId: "a" });
+    expect(prismaMock.infraSnapshot.create.mock.calls.map((x) => x[0].data)).toContainEqual({
+      projectId: "b",
+      provider: "neon-access",
+      payload: { grants: { "np-b": ["ada@example.edu"] } },
+    });
   });
 });
