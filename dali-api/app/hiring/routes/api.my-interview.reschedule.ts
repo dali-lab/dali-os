@@ -1,6 +1,5 @@
 import type { Route } from "./+types/api.my-interview.reschedule";
 import { z } from "zod";
-import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import {
   NO_ACTIVE_INTERVIEW,
