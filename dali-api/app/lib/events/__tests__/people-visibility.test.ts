@@ -188,11 +188,11 @@ describe("education visibility", () => {
   });
 
   it("a deleted session is visible to its offering's managers, resolved from the event data", async () => {
-    expect(await EDUCATION_VISIBILITY["education-offering-manager-of-data"](event({ data: { offeringId: "off-1" } }), viewer)).toBe(false);
+    expect(await EDUCATION_VISIBILITY["education-offering-manager-of-data"](event({ data: { offeringId: "off-1" } }), viewer, request)).toBe(false);
     vi.mocked(isOfferingManager).mockResolvedValue(true);
-    expect(await EDUCATION_VISIBILITY["education-offering-manager-of-data"](event({ data: { offeringId: "off-1" } }), viewer)).toBe(true);
+    expect(await EDUCATION_VISIBILITY["education-offering-manager-of-data"](event({ data: { offeringId: "off-1" } }), viewer, request)).toBe(true);
     expect(isOfferingManager).toHaveBeenLastCalledWith("v1", "off-1");
-    expect(await EDUCATION_VISIBILITY["education-offering-manager-of-data"](event({ data: {} }), viewer)).toBe(false);
+    expect(await EDUCATION_VISIBILITY["education-offering-manager-of-data"](event({ data: {} }), viewer, request)).toBe(false);
   });
 
   it("deleted rows are visible to the actor and Core only", async () => {

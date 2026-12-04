@@ -223,7 +223,7 @@ describe("createCertificateTemplate", () => {
     mockPrisma.certificateTemplate.create.mockResolvedValue({ id: "t9" });
     await createCertificateTemplate(valid);
     expect(mockPrisma.$transaction).toHaveBeenCalledTimes(1);
-    expect(resolveFilingFolder.mock.invocationCallOrder[0]).toBeLessThan(mockPrisma.$transaction.mock.invocationCallOrder[0]);
+    expect(vi.mocked(resolveFilingFolder).mock.invocationCallOrder[0]).toBeLessThan(mockPrisma.$transaction.mock.invocationCallOrder[0]);
   });
 
   it("writes the Drive file through a passed transaction, not the global client", async () => {

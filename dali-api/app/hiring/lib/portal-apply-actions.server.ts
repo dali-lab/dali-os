@@ -228,7 +228,7 @@ const createDraft: NewApplicationHandler = async ({ userId, request, formData, c
       };
 };
 
-const updateDomains: OwnedApplicationHandler = async ({ formData, cycle, applicationId }) => {
+const updateDomains: OwnedApplicationHandler = async ({ userId, request, formData, cycle, applicationId }) => {
   const newSelections = JSON.parse(formData.get("selectedDomains") as string) as {
     domainId: string;
     challengeVersionId: string;

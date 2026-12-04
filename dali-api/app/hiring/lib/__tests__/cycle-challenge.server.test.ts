@@ -12,9 +12,10 @@ import { linkChallengeForm, unlinkChallengeForm } from "~/hiring/lib/cycle-chall
 
 const db = prisma as any;
 const request = new Request("http://x");
-const tx = {
+const txMocks = {
   cycleDomainForm: { findUnique: vi.fn(), create: vi.fn(), delete: vi.fn() },
-} as unknown as EventTx & { cycleDomainForm: Record<string, ReturnType<typeof vi.fn>> };
+};
+const tx = txMocks as unknown as EventTx;
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -24,8 +25,8 @@ beforeEach(() => {
     create: vi.fn().mockResolvedValue({ id: "cdf1" }),
     delete: vi.fn(),
   };
-  tx.cycleDomainForm.findUnique.mockResolvedValue(null);
-  tx.cycleDomainForm.create.mockResolvedValue({ id: "cdf1" });
+  txMocks.cycleDomainForm.findUnique.mockResolvedValue(null);
+  txMocks.cycleDomainForm.create.mockResolvedValue({ id: "cdf1" });
 });
 
 describe("linkChallengeForm", () => {

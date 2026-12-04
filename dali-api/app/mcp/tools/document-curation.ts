@@ -237,7 +237,7 @@ export async function runSetDocumentSharing(
       field,
       value,
       actorId: callerId,
-      auditMetadata: { projectId: page.workspaceId, via: "mcp" },
+      auditMetadata: { projectId: page.workspaceId!, via: "mcp" },
     });
   }
   const updated = await prisma.page.findUniqueOrThrow({
