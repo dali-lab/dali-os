@@ -22,7 +22,7 @@ export function buttonByText(text: string): HTMLButtonElement | undefined {
   return [...document.body.querySelectorAll("button")].find((b) => b.textContent?.trim() === text);
 }
 
-export function makeRun(over: Partial<SetupRunView> & { steps?: Partial<Record<SetupStepKey, SetupStepState>> } = {}): SetupRunView {
+export function makeRun(over: Omit<Partial<SetupRunView>, "steps"> & { steps?: Partial<Record<SetupStepKey, SetupStepState>> } = {}): SetupRunView {
   const done = (message: string): SetupStepState => ({
     status: "done",
     message,
