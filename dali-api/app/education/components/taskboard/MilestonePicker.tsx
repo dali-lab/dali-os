@@ -12,6 +12,7 @@ import {
   type MilestoneRef,
 } from "~/education/lib/taskboard/milestone-search";
 import type { BoardPeriod } from "~/education/lib/taskboard/weeks";
+import { TextInput } from "~/components/ui/TextInput";
 
 export function MilestonePicker({
   value,
@@ -95,14 +96,14 @@ function Panel({
     <div className="flex flex-col">
       <div className="flex items-center gap-2 border-b border-os-container px-3 py-2">
         <Search className="h-4 w-4 shrink-0 text-os-grey" aria-hidden />
-        <input
-          type="text"
+        <TextInput
+          variant="bare"
           autoFocus
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search all milestones"
           aria-label="Search all milestones"
-          className="min-w-0 flex-1 bg-transparent text-sm outline-none"
+          className="flex-1 text-sm"
         />
         <button type="button" onClick={onDone} className="text-sm font-semibold text-os-accent">
           Done

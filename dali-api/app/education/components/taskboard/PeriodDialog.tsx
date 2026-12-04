@@ -16,6 +16,7 @@ import { sortPeriods, sundayOnOrBefore, type PeriodKind } from "~/education/lib/
 import { PanelTabs } from "./PanelTabs";
 import { TermLengthStepper } from "./TermLengthStepper";
 import type { Dialog, Submit, TaskboardData } from "./types";
+import { TextInput } from "~/components/ui/TextInput";
 
 const FALLBACK_WEEKS: Record<Exclude<PeriodKind, "Term">, number> = { Interim: 2, Custom: 3 };
 
@@ -172,8 +173,8 @@ export function PeriodDialog({
               { value: "Custom", label: "Custom" },
             ]}
           />
-          <input
-            type="text"
+          <TextInput
+            variant="bare"
             aria-label="Name"
             placeholder="Name"
             value={shownName}
@@ -183,7 +184,7 @@ export function PeriodDialog({
               setName(e.target.value);
               setNameTouched(true);
             }}
-            className="w-full !border-0 !bg-transparent !px-0 !shadow-none text-[26px] font-medium leading-8 outline-none placeholder:text-os-muted"
+            className="text-[26px] font-medium leading-8"
           />
           <label className="os-field-group">
             <span className="os-field-label">Starts</span>

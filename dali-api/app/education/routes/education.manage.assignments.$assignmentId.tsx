@@ -16,6 +16,7 @@ import { PresenceProvider } from "~/components/collab/PresenceProvider";
 import { getCollabToken } from "~/lib/collab-token.server";
 import { formatDateTime } from "~/lib/display";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
+import { TextInput } from "~/components/ui/TextInput";
 
 export const meta: Route.MetaFunction = ({ data }) => [
   { title: `Grade ${data?.assignment.title ?? "Assignment"} · DALI OS` },
@@ -246,26 +247,23 @@ export default function GradeAssignment() {
                     <span className="text-xs font-semibold text-muted-foreground">
                       Score (out of {assignment.points})
                     </span>
-                    <input
-                      type="number"
-                      name="score"
-                      min={0}
-                      max={assignment.points}
-                      defaultValue={s.score ?? ""}
-                      placeholder="—"
-                      className="mt-1 w-24 rounded-md border border-border bg-card px-2 py-1.5 text-sm"
-                    />
+                    <div className="mt-1 w-24">
+                      <TextInput
+                        type="number"
+                        name="score"
+                        min={0}
+                        max={assignment.points}
+                        defaultValue={s.score ?? ""}
+                        placeholder="—"
+                      />
+                    </div>
                   </label>
                 )}
                 <label className="block">
                   <span className="text-xs font-semibold text-muted-foreground">Grade</span>
-                  <input
-                    type="text"
-                    name="grade"
-                    defaultValue={s.grade ?? ""}
-                    placeholder="Complete"
-                    className="mt-1 w-40 rounded-md border border-border bg-card px-2 py-1.5 text-sm"
-                  />
+                  <div className="mt-1 w-40">
+                    <TextInput name="grade" defaultValue={s.grade ?? ""} placeholder="Complete" />
+                  </div>
                 </label>
                 <Button type="submit" variant="secondary" size="sm">
                   {s.gradedAt ? "Update grade" : "Release grade"}
