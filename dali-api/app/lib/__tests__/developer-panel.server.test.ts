@@ -56,6 +56,11 @@ describe("loadDeveloperPanel", () => {
     expect(hooks.listWebhooks).toHaveBeenCalledWith(owner, "u1");
   });
 
+  it("sends no expiry for a key that never expires", async () => {
+    keys.listApiKeys.mockResolvedValue([key({ id: "a", status: "active", expiresAt: null })]);
+    expect((await loadDeveloperPanel(owner, "u1")).keys[0]!.expiresAt).toBeNull();
+  });
+
   it("names a webhook's events by label and flags turned-off ones", async () => {
     keys.listApiKeys.mockResolvedValue([]);
     hooks.listWebhooks.mockResolvedValue([

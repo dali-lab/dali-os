@@ -72,7 +72,7 @@ export async function authenticateApiKey(
   });
   const now = new Date();
   if (!key) return unknownKey(request, "This API key is not valid.");
-  if (key.revokedAt || key.expiresAt <= now) return unauthorized("This API key is not valid.");
+  if (key.revokedAt || (key.expiresAt && key.expiresAt <= now)) return unauthorized("This API key is not valid.");
 
   let user: NonNullable<typeof key.user> | null = null;
   let serviceAccount: ApiKeyAuthSuccess["serviceAccount"] = null;
