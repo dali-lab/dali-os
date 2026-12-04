@@ -1,6 +1,6 @@
 import { isPinnedActive, RAIL_AREA_ORDER, type NavArea, type RoleFlags, type SubTab } from '~/lib/nav-areas'
 import type { FeatureFlagMap } from '~/lib/feature-flags'
-import { Download, HelpCircle, Settings, Sparkles, UserRound, type LucideIcon } from 'lucide-react'
+import { BookOpen, Download, HelpCircle, Settings, Sparkles, UserRound, type LucideIcon } from 'lucide-react'
 
 export type UserMenuEntry = { url: string; label: string; icon: LucideIcon }
 
@@ -14,9 +14,11 @@ export function railWidth(size: SidebarSize, scalable: boolean): number {
 
 export function userMenuEntries({
   releaseNotes,
+  developerDocs,
   desktopDownload,
 }: {
   releaseNotes: boolean
+  developerDocs: boolean
   desktopDownload: boolean
 }): UserMenuEntry[] {
   return [
@@ -24,6 +26,7 @@ export function userMenuEntries({
     { url: '/settings', label: 'Settings', icon: Settings },
     ...(releaseNotes ? [{ url: '/release-notes', label: "What's new", icon: Sparkles }] : []),
     { url: '/help', label: 'Help', icon: HelpCircle },
+    ...(developerDocs ? [{ url: '/docs', label: 'Developer docs', icon: BookOpen }] : []),
     ...(desktopDownload ? [{ url: '/download', label: 'Get the desktop app', icon: Download }] : []),
   ]
 }

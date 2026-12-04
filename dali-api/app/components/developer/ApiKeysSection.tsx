@@ -11,7 +11,7 @@ import { relativeTime } from "~/lib/relative-time";
 import type { KeyRowDTO } from "~/lib/developer-panel.server";
 import { CopyKeyDialog } from "./CopyKeyDialog";
 import { CreateKeyDialog } from "./CreateKeyDialog";
-import { DEVELOPER_DOCS_PATH, expiryNote, shortDate } from "./format";
+import { DEVELOPER_DOCS, expiryNote, shortDate } from "./format";
 
 export function EmptyCard({ title, children }: { title: string; children: string }) {
   return (
@@ -120,7 +120,7 @@ export function ApiKeysSection({
           <Button size="md" onClick={() => setCreating(true)} disabled={atLimit}>
             Create key
           </Button>
-          <Link to={DEVELOPER_DOCS_PATH} className="text-sm text-os-accent hover:text-os-accent-hover">
+          <Link to={DEVELOPER_DOCS.apiKeys} className="text-sm text-os-accent hover:text-os-accent-hover">
             Developer docs
           </Link>
         </div>

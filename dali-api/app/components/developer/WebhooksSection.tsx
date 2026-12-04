@@ -11,7 +11,7 @@ import type { EventGroup } from "~/lib/webhooks/event-catalog.server";
 import { EmptyCard } from "./ApiKeysSection";
 import { CreateWebhookDialog } from "./CreateWebhookDialog";
 import { SecretDialog } from "./SecretDialog";
-import { shortDate } from "./format";
+import { DEVELOPER_DOCS, shortDate } from "./format";
 
 const MAX_LABELS = 2;
 
@@ -89,9 +89,14 @@ export function WebhooksSection({
       title="Webhooks"
       description="DALI OS calls your URL when something happens, like a task moving or a form getting a response. You only hear about things you can see."
       action={
-        <Button size="md" onClick={() => setCreating(true)} disabled={atLimit}>
-          Add webhook
-        </Button>
+        <div className="flex flex-wrap items-center gap-4">
+          <Button size="md" onClick={() => setCreating(true)} disabled={atLimit}>
+            Add webhook
+          </Button>
+          <Link to={DEVELOPER_DOCS.webhooks} className="text-sm text-os-accent hover:text-os-accent-hover">
+            Developer docs
+          </Link>
+        </div>
       }
     >
       {webhooks.length === 0 ? (

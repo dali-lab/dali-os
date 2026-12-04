@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { Modal, ModalHeader } from "~/components/Modal";
 import { Button } from "~/components/ui/Button";
 import { CopyField } from "./CopyField";
-import { DEVELOPER_DOCS_PATH, curlExample } from "./format";
+import { DEVELOPER_DOCS, curlExample } from "./format";
 
 const FALLBACK_ORIGIN = "https://os.dali.dartmouth.edu";
 
@@ -27,7 +27,7 @@ export function CopyKeyDialog({ raw, onClose }: { raw: string; onClose: () => vo
           <pre className="overflow-x-auto rounded-os-field bg-os-well px-3 py-2.5 font-mono text-xs leading-5 text-os-grey">
             {curlExample(origin)}
           </pre>
-          <Link to={DEVELOPER_DOCS_PATH} className="text-sm text-os-accent hover:text-os-accent-hover">
+          <Link to={DEVELOPER_DOCS.apiKeys} className="text-sm text-os-accent hover:text-os-accent-hover">
             More examples in the developer docs
           </Link>
         </div>

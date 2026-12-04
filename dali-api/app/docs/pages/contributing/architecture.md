@@ -29,6 +29,7 @@ dali-api/        the app
     mcp/         MCP tools, resources, prompts, tool policy
     public-api/  routes dali.website reads, under /api/v1/public
     help/        help articles (Markdown)
+    docs/        these developer docs (Markdown) and their loader
     lib/         shared server and client code
     routes/      auth, portal, OAuth, uploads, notifications, AI, /api/v1
   prisma/        schema.prisma, migrations/, seed.ts
@@ -39,7 +40,6 @@ ios/             SwiftUI app
 mobile/          Expo React Native member app
 inference/       Modal apps (Python)
 jobx-extension/  Chrome extension
-docs/            this site
 specs/           design documents
 ```
 

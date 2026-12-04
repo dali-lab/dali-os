@@ -79,6 +79,7 @@ interface LayoutOSProps {
   isInstructor?: boolean
   isAlumni?: boolean
   isNewMember?: boolean
+  canViewDeveloperDocs?: boolean
   /** Starred pages/routes, most-recently pinned first — carried by the top bar. */
   favorites?: FavoritePage[]
   /** Receives local reorders of `favorites` (drag, Move left/right, Remove). */
@@ -119,6 +120,7 @@ export function LayoutOS({
   isInstructor = false,
   isAlumni = false,
   isNewMember = false,
+  canViewDeveloperDocs = false,
   favorites = [],
   onFavoritesChange,
   impersonating = false,
@@ -304,6 +306,7 @@ export function LayoutOS({
   useDesktopHint({ enabled: browserDesktop, dismissed: desktopHintDismissed })
   const userMenuItems = userMenuEntries({
     releaseNotes: releaseNotesEnabled,
+    developerDocs: canViewDeveloperDocs,
     desktopDownload: browserDesktop,
   })
   const onReleaseNotes = path.startsWith('/release-notes')

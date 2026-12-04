@@ -3,7 +3,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { renderEventsReference, renderToolsReference } from "../scripts/lib/docs-reference";
 
-const reference = (file: string) => readFileSync(path.resolve(__dirname, "../../docs/reference", file), "utf8");
+const reference = (file: string) => readFileSync(path.resolve(__dirname, "../app/docs/pages/reference", file), "utf8");
 
 describe("developer docs reference", () => {
   it("tools.md matches the tool registry (run npm run docs:reference)", () => {
