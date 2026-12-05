@@ -98,6 +98,7 @@ export const TERM_BINDING_SELECT = {
   slot: true,
   updatedAt: true,
   formVersionId: true,
+  formVersion: { select: { versionNumber: true } },
   staffingCycle: { select: { term: { select: { code: true } } } },
 } as const;
 
@@ -105,7 +106,7 @@ export const TERM_BINDING_SELECT = {
 // text: an option written "Off in {{term}}" reaches the server as "Off in 27S".
 // `servedVersionId` is the version being rendered, so {{term}} resolves from
 // the binding that version collects for.
-export function questionsAsServed<B extends { slot: string; updatedAt: Date; formVersionId?: string | null; staffingCycle: { term: { code: string } } }>(
+export function questionsAsServed<B extends { slot: string; updatedAt: Date; formVersionId?: string | null; formVersion: { versionNumber: number } | null; staffingCycle: { term: { code: string } } }>(
   questions: Question[],
   cycleBindings: B[] | undefined,
   servedVersionId?: string | null,
@@ -437,6 +438,7 @@ export async function ordinaryFillBlock(
           slot: true,
           updatedAt: true,
           formVersionId: true,
+          formVersion: { select: { versionNumber: true } },
           staffingCycle: { select: { id: true, termId: true } },
         },
       },
@@ -866,6 +868,7 @@ const BOUND_CYCLE_BINDING_SELECT = {
   columnMapping: true,
   updatedAt: true,
   formVersionId: true,
+  formVersion: { select: { versionNumber: true } },
   staffingCycle: {
     select: {
       id: true,
@@ -881,6 +884,7 @@ type BoundCycleBinding = {
   columnMapping: unknown;
   updatedAt: Date;
   formVersionId: string | null;
+  formVersion: { versionNumber: number } | null;
   staffingCycle: {
     id: string;
     termId: string;

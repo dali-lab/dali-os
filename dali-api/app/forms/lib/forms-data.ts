@@ -702,13 +702,13 @@ export async function runFormsAction(
       const last = await prisma.formVersion.findFirst({
         where: { formId: input.id },
         orderBy: { versionNumber: "desc" },
-        select: { versionNumber: true },
+        select: { id: true, versionNumber: true },
       });
       // Freeze the working copy into a new fillable version and clear the
       // draft — the two happen together so the editor never shows a stale
       // draft alongside the version it just became.
       await withEvents(async (db) => {
-        await createFormVersion(
+        const created = await createFormVersion(
           {
             actorId: userId,
             request,
@@ -723,6 +723,12 @@ export async function runFormsAction(
           },
           db,
         );
+        if (last) {
+          await db.staffingCycleFormBinding.updateMany({
+            where: { formId: input.id, formVersionId: last.id },
+            data: { formVersionId: created.id },
+          });
+        }
         await db.form.update({
           where: { id: input.id },
           data: { draftQuestions: Prisma.DbNull, draftIntro: null, ...publish },
