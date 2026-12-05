@@ -47,12 +47,14 @@ function binding(opts: {
   id?: string;
   formVersionId?: string | null;
 }) {
+  const pinned = opts.formVersionId?.match(/^v-(\d+)$/);
   return {
     id: opts.id ?? `${opts.slot}-${opts.termId}`,
     slot: opts.slot,
     termId: opts.termId,
     updatedAt: new Date(opts.updatedAt),
     formVersionId: opts.formVersionId ?? null,
+    formVersion: pinned ? { versionNumber: Number(pinned[1]) } : null,
     staffingCycle: { id: `cyc-${opts.termId}`, termId: opts.termId },
   };
 }
@@ -122,6 +124,26 @@ describe("pickStaffingBinding", () => {
       binding({ slot: "intent-to-work", termId: "t-26F", updatedAt: "2026-10-01", formVersionId: "v-1" }),
     ];
     expect(pickStaffingBinding(bindings, "v-2")?.termId).toBe("t-26F");
+  });
+
+  it("falls back to the binding on the newest version, not the most recently edited one", () => {
+    // Level Up in prod: 27W pinned v2, 26F and 26S pinned v1, a v3 was saved,
+    // then a 26F board column edit made 26F the most recent binding.
+    const bindings = [
+      binding({ slot: "level-up", termId: "t-26S", updatedAt: "2026-06-02", formVersionId: "v-1" }),
+      binding({ slot: "level-up", termId: "t-27W", updatedAt: "2026-11-12", formVersionId: "v-2" }),
+      binding({ slot: "level-up", termId: "t-26F", updatedAt: "2026-11-18", formVersionId: "v-1" }),
+    ];
+    expect(pickStaffingBinding(bindings, "v-3")?.termId).toBe("t-27W");
+    expect(pickStaffingBinding([...bindings].reverse(), "v-3")?.termId).toBe("t-27W");
+  });
+
+  it("breaks a tie on the newest version by recency", () => {
+    const bindings = [
+      binding({ slot: "level-up", termId: "t-26F", updatedAt: "2026-10-01", formVersionId: "v-2" }),
+      binding({ slot: "project-bids", termId: "t-27W", updatedAt: "2026-11-01", formVersionId: "v-2" }),
+    ];
+    expect(pickStaffingBinding(bindings, "v-3")?.termId).toBe("t-27W");
   });
 });
 
