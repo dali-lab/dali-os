@@ -32,7 +32,7 @@ import type { ItemLocation } from "~/components/drive/location";
 import { DocumentEditor } from "~/components/DocumentEditor";
 import type { AttendanceRow } from "~/components/AttendanceChecklist";
 import { CheckInPanel } from "~/components/CheckInPanel";
-import { NoteMeetingStrip } from "~/components/meeting/NoteMeetingStrip";
+import { NoteAttendanceButton, NoteRecordButton } from "~/components/meeting/NoteMeetingStrip";
 import { HereStrip } from "~/components/meeting/HereStrip";
 import { AttendanceDrawer } from "~/components/meeting/AttendanceDrawer";
 import { useAttendanceRows } from "~/components/meeting/attendance-rows";
@@ -831,21 +831,13 @@ function DocumentPage() {
                 {attendance?.whiteboardPageId && (
                   <WhiteboardLink pageId={attendance.whiteboardPageId} />
                 )}
+                {attendance && (
+                  <NoteAttendanceButton rows={att.rows} rosterOpen={rosterOpen} onToggleRoster={toggleRoster} />
+                )}
+                {attendance && <NoteRecordButton rec={rec} />}
               </>
             }
-            aboveTitle={
-              attendance ? (
-                <NoteMeetingStrip
-                  title={attendance.meetingTitle}
-                  source={{ startIso: attendance.startIso, location: attendance.location, roomNames: attendance.roomNames }}
-                  attendance={attendance}
-                  rows={att.rows}
-                  rosterOpen={rosterOpen}
-                  onToggleRoster={toggleRoster}
-                  rec={rec}
-                />
-              ) : undefined
-            }
+            flat={Boolean(attendance)}
           />
         );
 

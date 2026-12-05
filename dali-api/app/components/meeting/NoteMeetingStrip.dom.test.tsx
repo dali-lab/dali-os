@@ -8,7 +8,7 @@ vi.mock("~/components/meeting-recorder/RecordStartSheet", () => ({
   RecordStartSheet: () => createElement("div", { "data-testid": "start-sheet" }),
 }));
 
-const { NoteMeetingStrip, stripRecorderFor } = await import("./NoteMeetingStrip");
+const { NoteAttendanceButton, NoteRecordButton, stripRecorderFor } = await import("./NoteMeetingStrip");
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -49,25 +49,8 @@ const rows = [
   { userId: "c", name: "Cy", present: true },
 ];
 
-async function mount(
-  rec: ReturnType<typeof fakeRec> | null,
-  { rosterOpen = false, onToggleRoster = vi.fn() }: { rosterOpen?: boolean; onToggleRoster?: () => void } = {},
-) {
-  const Stub = createRoutesStub([
-    {
-      path: "*",
-      Component: () =>
-        createElement(NoteMeetingStrip, {
-          title: "Fall kickoff",
-          source: { startIso: "2026-11-05T15:00:00.000Z", location: null, roomNames: ["Studio A"] },
-          attendance,
-          rows,
-          rosterOpen,
-          onToggleRoster,
-          rec: rec as never,
-        }),
-    },
-  ]);
+async function mountNode(node: React.ReactElement) {
+  const Stub = createRoutesStub([{ path: "*", Component: () => node }]);
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -76,8 +59,17 @@ async function mount(
   });
 }
 
+const mountAttendance = (over: { rosterOpen?: boolean; onToggleRoster?: () => void } = {}) =>
+  mountNode(
+    createElement(NoteAttendanceButton, {
+      rows,
+      rosterOpen: over.rosterOpen ?? false,
+      onToggleRoster: over.onToggleRoster ?? vi.fn(),
+    }),
+  );
+
 const buttons = () => [...container.querySelectorAll("button")];
-const byText = (t: string) => buttons().find((b) => b.textContent?.includes(t))!;
+const byLabel = (l: string) => container.querySelector<HTMLButtonElement>(`[aria-label="${l}"]`);
 
 afterEach(() => {
   act(() => root.unmount());
@@ -85,64 +77,60 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-describe("NoteMeetingStrip", () => {
-  it("shows Attendance first with the live count, and the room in the subtitle", async () => {
-    await mount(fakeRec());
-    expect(buttons()[0].textContent).toContain("Attendance");
-    expect(buttons()[0].textContent).toContain("2 of 3");
-    expect(container.querySelector("[data-testid=meeting-strip-subtitle]")!.textContent).toContain("Studio A");
-  });
-
-  it("toggles the roster panel from the Attendance button and shows it pressed while open", async () => {
+describe("NoteAttendanceButton", () => {
+  it("shows the live count and toggles the roster", async () => {
     const onToggleRoster = vi.fn();
-    await mount(fakeRec(), { onToggleRoster });
+    await mountAttendance({ onToggleRoster });
+    expect(buttons()[0].getAttribute("aria-label")).toBe("Attendance");
+    expect(buttons()[0].textContent).toContain("2 of 3");
     await act(async () => buttons()[0].click());
     expect(onToggleRoster).toHaveBeenCalledTimes(1);
-    await act(async () => root.unmount());
-    container.remove();
-    await mount(fakeRec(), { rosterOpen: true });
-    expect(buttons()[0].getAttribute("aria-pressed")).toBe("true");
   });
 
-  it("starts the existing recorder path: Record opens the start sheet through rec.setOpen", async () => {
+  it("shows pressed while the roster panel is open", async () => {
+    await mountAttendance({ rosterOpen: true });
+    expect(buttons()[0].getAttribute("aria-pressed")).toBe("true");
+  });
+});
+
+describe("NoteRecordButton", () => {
+  it("offers Record as an icon button that opens the start sheet", async () => {
     const rec = fakeRec();
-    await mount(rec);
+    await mountNode(createElement(NoteRecordButton, { rec: rec as never }));
     expect(container.querySelector("[data-testid=start-sheet]")).not.toBeNull();
-    await act(async () => byText("Record").click());
+    await act(async () => byLabel("Record")!.click());
     expect(rec.setOpen).toHaveBeenCalledWith(true);
   });
 
-  it("while recording, the timer chip toggles the recording panel instead of stopping", async () => {
+  it("shows the timer chip while recording, which opens the panel", async () => {
     const rec = fakeRec({ phase: "recording", elapsed: 768 });
-    await mount(rec);
-    const chip = container.querySelector<HTMLElement>("[data-testid=meeting-strip-timer]")!.closest("button")!;
+    await mountNode(createElement(NoteRecordButton, { rec: rec as never }));
+    const chip = byLabel("Recording")!;
     expect(chip.textContent).toContain("12:48");
-    expect(container.textContent).not.toContain("Stop recording");
     await act(async () => chip.click());
     expect(rec.setOpen).toHaveBeenCalledWith(true);
     expect(rec.stop).not.toHaveBeenCalled();
   });
 
-  it("shows Transcribing while the recording processes", async () => {
+  it("shows Transcribing while processing", async () => {
     const rec = fakeRec({ phase: "processing" });
-    await mount(rec);
-    await act(async () => byText("Transcribing").click());
+    await mountNode(createElement(NoteRecordButton, { rec: rec as never }));
+    await act(async () => byLabel("Transcribing")!.click());
     expect(rec.setOpen).toHaveBeenCalledWith(true);
   });
 
-  it("shows Recorded N min, Transcript and Enhance notes after a recording", async () => {
+  it("offers Transcript and Enhance icons after a recording", async () => {
     const rec = fakeRec({ phase: "done", hasTranscript: true, recordedSeconds: 2520 });
-    await mount(rec);
-    expect(container.querySelector("[data-testid=meeting-strip-subtitle]")!.textContent).toContain("Recorded 42 min");
-    await act(async () => byText("Enhance notes").click());
+    await mountNode(createElement(NoteRecordButton, { rec: rec as never }));
+    await act(async () => byLabel("Enhance notes")!.click());
     expect(rec.enhanceNow).toHaveBeenCalledTimes(1);
-    await act(async () => byText("Transcript").click());
+    await act(async () => byLabel("Transcript")!.click());
     expect(rec.setOpen).toHaveBeenCalledWith(true);
   });
 
-  it("offers no recorder controls without a recorder", async () => {
-    await mount(null);
-    expect(buttons().map((b) => b.textContent)).toEqual(["Attendance2 of 3"]);
+  it("renders nothing without a recorder", async () => {
+    await mountNode(createElement(NoteRecordButton, { rec: null }));
+    expect(buttons()).toHaveLength(0);
   });
 });
 

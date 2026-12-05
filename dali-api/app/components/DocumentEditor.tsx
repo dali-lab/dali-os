@@ -118,12 +118,11 @@ export function DocumentEditor({
   workspaceId = null,
   onEditorReady,
   topBarActions,
-  meetingStrip,
   meetingNoteTemplateAction = null,
   rail,
   belowTabs,
   belowTitle,
-  aboveTitle,
+  flat = false,
   onContainerWideChange,
   notebookConversion = null,
   chrome = "inline",
@@ -170,7 +169,6 @@ export function DocumentEditor({
   // that write into the doc (meeting recording).
   onEditorReady?: (editor: DocEditorInstance) => void;
   topBarActions?: ReactNode;
-  meetingStrip?: ReactNode;
   // When this page is a template page and the viewer may bind it, the ⋯ menu
   // offers the matching meeting-note-template action (specs/meeting-notes-model.md
   // §1). Null/undefined = viewer has neither right, so the action is hidden.
@@ -189,9 +187,9 @@ export function DocumentEditor({
   // Renders inside the article between the title and the body — the meeting
   // note's who's-here strip.
   belowTitle?: ReactNode;
-  // Renders inside the article above the title — the meeting note's identity
-  // and actions row.
-  aboveTitle?: ReactNode;
+  // The meeting-note surface: no paper card, left-aligned article, panels
+  // that push instead of cover.
+  flat?: boolean;
   // Reports the ≥ 1150px check back to the host — DocumentEditor is the only
   // component that measures it, but the route's top-bar Record button needs
   // to know too (narrow canvases answer a live recording with a Popover
@@ -359,10 +357,6 @@ export function DocumentEditor({
   // paperCardRef: the bg-card paper element (also used as the rail's canvasRef).
   const paperCardRef = useRef<HTMLDivElement | null>(null);
 
-  // A meeting note reads as the design's note surface: no paper card — the
-  // article sits on the page background, centered — and the recording or
-  // attendance panel pushes it aside rather than covering it.
-  const flat = Boolean(meetingStrip || aboveTitle || belowTitle);
 
   // Whether the container is wide enough for the rail (≥ 1150px; a flat
   // meeting note gives up width sooner so the panel pushes, not covers).
@@ -1022,7 +1016,8 @@ export function DocumentEditor({
     <div
       ref={canvasContainerRef}
       className={cn(
-        "doc-canvas-outer flex gap-6 pb-12 pt-4",
+        "doc-canvas-outer flex pb-12",
+        flat ? "gap-4 pt-2" : "gap-6 pt-4",
         // A flat meeting note hugs the left and keeps its panel beside the
         // article instead of parking it at the far edge of a wide screen.
         flat ? "justify-start" : "justify-center",
@@ -1071,10 +1066,9 @@ export function DocumentEditor({
             inPanel ? "px-1 pt-6 pb-6" : "px-4 sm:px-7 pt-12 pb-6",
             // The note's article: left-aligned and roomy, with the meeting row
             // reclaiming the page-wide strip's job.
-            flat && "w-full pt-6",
+            flat && "w-full pt-2",
           )}
         >
-          {aboveTitle && <div className="mb-6 pl-3 sm:pl-[54px]">{aboveTitle}</div>}
           {/* Hover-reveal row: icon · Add icon · Add cover · Add tag
               The header/title block's left padding matches the .bn-editor
               drag-handle gutter (54px in BlockNote's core CSS, 28px in the
@@ -1291,7 +1285,8 @@ export function DocumentEditor({
             className={cn(
               "dali-doc-rail-container",
               showRecordingInColumn && "dali-recording-rail-sticky dali-recording-rail-width",
-              showRecordingInColumn && flat && "dali-recording-rail-width-flat",
+              showRecordingInColumn && flat &&
+                "dali-recording-rail-width-flat rounded-xl border border-os-container bg-os-card",
             )}
             style={showRecordingInColumn ? { top: stickyTop, height: `calc(100vh - ${stickyTop})` } : undefined}
           >
@@ -1364,7 +1359,6 @@ export function DocumentEditor({
           emoji={iconEmoji}
         />
       )}
-      {inPageBar && meetingStrip}
       {inPanel ? <PageBarPortal slot="actions">{topBar}</PageBarPortal> : topBar}
       {docked && <PageBarMenuItems>{overflowRows}</PageBarMenuItems>}
       {tocDialog}
