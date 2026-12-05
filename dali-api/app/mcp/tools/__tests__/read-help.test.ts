@@ -58,7 +58,7 @@ describe("read_help", () => {
   it("reads a developer docs page by docs/ slug for members and alumni", async () => {
     expect(await runReadHelp(ctx, { slug: "docs/building/overview" })).toMatchObject({
       slug: "docs/building/overview",
-      title: "Overview",
+      title: "Introduction",
       url: "/docs/building/overview",
     });
     expect(h.findHelpArticle).not.toHaveBeenCalled();

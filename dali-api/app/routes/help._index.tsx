@@ -3,6 +3,7 @@ import { Compass } from "lucide-react";
 import { requireHelpPage } from "~/help/nav.server";
 import { HELP_OVERVIEW_SLUG } from "~/help/nav";
 import { HelpLayout } from "~/components/help/HelpLayout";
+import { buttonClasses } from "~/components/ui/Button";
 import type { Route } from "./+types/help._index";
 
 export const meta: Route.MetaFunction = () => [{ title: "Help · DALI OS" }];
@@ -19,46 +20,48 @@ export default function HelpIndex({ loaderData }: Route.ComponentProps) {
   return (
     <HelpLayout nav={nav}>
       <main className="min-w-0 max-w-[760px] flex-1">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-semibold text-os-fg">Help</h1>
-            <p className="mt-2 text-sm text-os-grey">
-              How to find your way around DALI OS and get things done in it.{" "}
-              {hasGettingStarted ? (
-                <>
-                  New here? Start with{" "}
-                  <Link to="/help/articles/getting-started" className="text-os-accent hover:underline">
-                    Getting started
-                  </Link>
-                  , or take the guided tour of the sidebar.
-                </>
-              ) : (
-                "New here? Take the guided tour of the sidebar."
-              )}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => window.dispatchEvent(new Event("dali:start-tour"))}
-            className="inline-flex items-center gap-2 rounded-md border border-border bg-card px-3 py-2 text-sm font-semibold text-foreground transition-colors hover:bg-muted"
-          >
-            <Compass className="h-4 w-4" />
-            Start guide
-          </button>
-        </div>
+        <h1 className="font-heading text-4xl font-medium tracking-tight text-os-fg">Help</h1>
+        <p className="mt-3 text-base leading-relaxed text-os-grey">
+          How to find your way around DALI OS and get things done in it.{" "}
+          {hasGettingStarted ? (
+            <>
+              New here? Start with{" "}
+              <Link to="/help/articles/getting-started" className="font-semibold text-os-accent hover:underline">
+                Getting started
+              </Link>
+              , or take the guided tour of the sidebar.
+            </>
+          ) : (
+            "New here? Take the guided tour of the sidebar."
+          )}
+        </p>
+        <button
+          type="button"
+          onClick={() => window.dispatchEvent(new Event("dali:start-tour"))}
+          className={buttonClasses("secondary", "sm", "mt-4")}
+        >
+          <Compass className="h-4 w-4" aria-hidden />
+          Start guide
+        </button>
         <div className="mt-8">
           {areas.map((area) => (
-            <section key={area.key} aria-labelledby={`area-${area.key}`} className="border-t border-os-container py-5">
-              <h2 id={`area-${area.key}`} className="text-base font-semibold text-os-fg">
-                {area.title}
-              </h2>
-              {area.description ? <p className="mt-1 text-sm text-os-grey">{area.description}</p> : null}
-              <ul className="mt-3 columns-1 gap-x-8 sm:columns-2">
+            <section
+              key={area.key}
+              aria-labelledby={`area-${area.key}`}
+              className="flex flex-col gap-3 border-t border-os-container py-5 sm:flex-row sm:gap-6"
+            >
+              <div className="sm:w-48 sm:shrink-0">
+                <h2 id={`area-${area.key}`} className="font-heading text-base font-semibold text-os-fg">
+                  {area.title}
+                </h2>
+                {area.description ? <p className="mt-1 text-sm text-os-muted">{area.description}</p> : null}
+              </div>
+              <ul className="min-w-0 flex-1 columns-1 gap-x-6 sm:columns-2">
                 {area.groups
                   .flatMap((g) => g.pages)
                   .map((page) => (
-                    <li key={page.slug} className="break-inside-avoid py-0.5">
-                      <Link to={page.href} className="text-sm text-os-accent hover:underline">
+                    <li key={page.slug} className="break-inside-avoid py-1">
+                      <Link to={page.href} className="text-sm font-semibold text-os-accent hover:underline">
                         {page.title}
                       </Link>
                     </li>
