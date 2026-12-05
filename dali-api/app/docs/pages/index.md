@@ -1,7 +1,7 @@
 ---
 title: "DALI OS developers"
 description: "How to work on DALI OS, and how to build scripts and bots on top of it."
-questions: ["Where do I start as a new contributor?","How do I build a script or bot on DALI OS?","Which environment should I use?"]
+questions: ["Where do I start as a new contributor?","How do I build a script or bot on DALI OS?","Do these docs describe staging or production?"]
 ---
 
 DALI OS is the internal operations platform for DALI Lab. This site has two parts.
