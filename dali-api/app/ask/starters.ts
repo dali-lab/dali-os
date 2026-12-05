@@ -1,4 +1,4 @@
-import { STARTER_QUESTIONS_MAX } from "./question-list";
+import { STARTER_QUESTIONS_MAX } from "~/lib/starter-questions";
 
 export type StarterAudience = "member" | "core" | "alumni" | "new";
 
