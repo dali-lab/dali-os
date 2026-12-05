@@ -24,6 +24,9 @@ const mockPrisma = prisma as unknown as {
     findFirst: ReturnType<typeof vi.fn>;
     create: ReturnType<typeof vi.fn>;
   };
+  staffingCycleFormBinding: {
+    updateMany: ReturnType<typeof vi.fn>;
+  };
   $transaction: ReturnType<typeof vi.fn>;
 };
 
@@ -148,6 +151,34 @@ describe("runFormsAction save-version", () => {
       where: { id: "form-1" },
       data: { draftQuestions: Prisma.DbNull, draftIntro: null },
     });
+  });
+
+  it("moves term bindings on the previous latest version to the new one", async () => {
+    mockPrisma.form.findUnique.mockResolvedValue({ id: "form-1" });
+    mockPrisma.formVersion.findFirst.mockResolvedValue({ id: "ver-2", versionNumber: 2 });
+
+    await runFormsAction(
+      fd({ intent: "save-version", id: "form-1", questions: ONE_QUESTION, description: "" }),
+      "user-1",
+    );
+
+    expect(mockPrisma.staffingCycleFormBinding.updateMany).toHaveBeenCalledExactlyOnceWith({
+      where: { formId: "form-1", formVersionId: "ver-2" },
+      data: { formVersionId: "ver-new" },
+    });
+  });
+
+  it("moves no bindings when saving a form's first version", async () => {
+    mockPrisma.form.findUnique.mockResolvedValue({ id: "form-1" });
+    mockPrisma.formVersion.findFirst.mockResolvedValue(null);
+
+    await runFormsAction(
+      fd({ intent: "save-version", id: "form-1", questions: ONE_QUESTION, description: "" }),
+      "user-1",
+    );
+
+    expect(mockPrisma.formVersion.create).toHaveBeenCalled();
+    expect(mockPrisma.staffingCycleFormBinding.updateMany).not.toHaveBeenCalled();
   });
 
   it("rejects a version with no questions (validation still enforced)", async () => {
