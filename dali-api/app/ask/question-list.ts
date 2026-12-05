@@ -1,4 +1,4 @@
-export const STARTER_QUESTIONS_MIN = 1;
+export const STARTER_QUESTIONS_MIN = 2;
 export const STARTER_QUESTIONS_MAX = 3;
 
 export function parseQuestionList(raw: string | undefined): string[] | null {
