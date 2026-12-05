@@ -55,8 +55,9 @@ export function isSlot(value: string): value is Slot {
 // given, bindings pinned to that version (or to none) win over bindings still
 // pinned to an older one — those belong to a past round and keep their
 // submissions without collecting new ones. Among candidates the most recently
-// bound one wins, so the choice follows the manager's last action and is
-// always deterministic.
+// bound one wins. When none pins the served version, the binding on the newest
+// version wins: recency alone let a column edit on a past term's board pull
+// 27W Level Up responses into 26F.
 //
 // Deliberately NOT "the live term's binding wins": intent-to-work for the
 // next term is collected during this one, so preferring the current term sent
@@ -66,6 +67,7 @@ export function pickStaffingBinding<
     slot: string;
     updatedAt: Date;
     formVersionId?: string | null;
+    formVersion: { versionNumber: number } | null;
   },
 >(bindings: B[], servedVersionId?: string | null): B | undefined {
   const staffing = bindings.filter(
@@ -79,8 +81,12 @@ export function pickStaffingBinding<
         (b) => b.formVersionId == null || b.formVersionId === servedVersionId,
       )
     : staffing;
-  return (current.length > 0 ? current : staffing).sort(
-    (a, b) => b.updatedAt.getTime() - a.updatedAt.getTime(),
+  const byRecency = (a: B, b: B) => b.updatedAt.getTime() - a.updatedAt.getTime();
+  if (current.length > 0) return current.sort(byRecency)[0];
+  return staffing.sort(
+    (a, b) =>
+      (b.formVersion?.versionNumber ?? 0) - (a.formVersion?.versionNumber ?? 0) ||
+      byRecency(a, b),
   )[0];
 }
 
