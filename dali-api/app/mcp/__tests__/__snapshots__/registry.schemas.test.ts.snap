@@ -3031,6 +3031,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
           "cycle",
           "guide",
           "helpArticle",
+          "devDoc",
           "resources"
         ],
         "description": "Return only this category and page through it with limit and cursor."

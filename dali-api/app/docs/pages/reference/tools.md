@@ -4312,7 +4312,7 @@ Search across people, projects, tasks, documents, files, education offerings, an
 
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
-| `category` | enum | No | Return only this category and page through it with limit and cursor. One of `"person"`, `"group"`, `"project"`, `"task"`, `"education"`, `"partner"`, `"partnerContact"`, `"document"`, `"application"`, `"form"`, `"rubric"`, `"confidentialityAgreement"`, `"partnerApplication"`, `"cycle"`, `"guide"`, `"helpArticle"`, `"resources"`. |
+| `category` | enum | No | Return only this category and page through it with limit and cursor. One of `"person"`, `"group"`, `"project"`, `"task"`, `"education"`, `"partner"`, `"partnerContact"`, `"document"`, `"application"`, `"form"`, `"rubric"`, `"confidentialityAgreement"`, `"partnerApplication"`, `"cycle"`, `"guide"`, `"helpArticle"`, `"devDoc"`, `"resources"`. |
 | `cursor` | string | No | Pass page.nextCursor from the previous response to get the next page. |
 | `limit` | integer | No | Page size (default 50, max 200). Minimum 1. Maximum 200. |
 | `q` | string | Yes | Search query. At least 2 characters for results. Minimum length 1. Maximum length 200. |

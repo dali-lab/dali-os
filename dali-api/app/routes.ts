@@ -327,8 +327,6 @@ export default [
     // Help pages (same convention as Settings).
     route("help", "routes/help._index.tsx"),
     route("help/shortcuts", "routes/help.shortcuts.tsx"),
-    route("help/mcp", "routes/help.mcp.tsx"),
-    route("help/articles", "routes/help.articles._index.tsx"),
     route("help/articles/:slug", "routes/help.articles.$slug.tsx"),
 
     route("docs", "routes/docs-index.ts"),

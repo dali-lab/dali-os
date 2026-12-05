@@ -15,7 +15,14 @@ export function HelpLayout({
     <DocsLayout
       nav={nav.sections}
       outline={outline}
-      navExtras={{ label: "Help", links: nav.links, after: { heading: "For Core", sections: nav.core } }}
+      navExtras={{
+        label: "Help",
+        links: nav.links,
+        after: [
+          { heading: "For Core", sections: nav.core },
+          { heading: "For developers", sections: nav.developer },
+        ],
+      }}
     >
       {children}
     </DocsLayout>

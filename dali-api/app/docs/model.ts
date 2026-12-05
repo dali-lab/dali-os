@@ -8,7 +8,7 @@ export type DocNavFile = {
 
 export type NavLink = { slug: string; title: string; href: string; active: boolean };
 export type NavGroup = { title: string; pages: NavLink[] };
-export type NavSection = { key: string; title: string; open: boolean; groups: NavGroup[] };
+export type NavSection = { key: string; title: string; description?: string; open: boolean; groups: NavGroup[] };
 export type OutlineItem = { id: string; text: string };
 export type DocHeading = OutlineItem & { level: number };
 

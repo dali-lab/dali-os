@@ -24,6 +24,7 @@ export type SearchResultType =
   | "cycle"
   | "guide"
   | "helpArticle"
+  | "devDoc"
   | "resources";
 
 /** Types a search can return. `challenge` has a URL but no search source. */
@@ -44,6 +45,7 @@ export const SEARCH_CATEGORIES: SearchResultType[] = [
   "cycle",
   "guide",
   "helpArticle",
+  "devDoc",
   "resources",
 ];
 
@@ -149,8 +151,8 @@ export const buildUrl: Record<Exclude<SearchResultType, "task">, (id: string) =>
     const path = GUIDE_PATH_BY_KEY.get(pageKey) ?? "/";
     return path.includes("?") ? `${path}&doc=1` : `${path}?doc=1`;
   },
-  // Help-center articles are real pages; the id is the slug (see HELP_ARTICLES).
-  helpArticle: (slug) => `/help/${slug}`,
+  helpArticle: (slug) => `/help/articles/${slug}`,
+  devDoc: (slug) => `/docs/${slug}`,
   resources: (id) => `/resources/${id}`,
 };
 

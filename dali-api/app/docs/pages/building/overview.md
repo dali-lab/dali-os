@@ -1,5 +1,5 @@
 ---
-title: "Overview"
+title: "Introduction"
 description: "Ways to build on DALI OS: API keys, the HTTP API, MCP, events and webhooks."
 questions: ["How do I make my first API call?","What is the base URL for the API?","How stable are these APIs?"]
 ---

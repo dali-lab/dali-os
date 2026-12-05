@@ -1,11 +1,9 @@
 {
-  "top": [
-    "getting-started"
-  ],
   "sections": [
     {
       "key": "projects",
       "title": "Projects and tasks",
+      "description": "Boards, files, progress and partner work.",
       "pages": [
         "projects",
         "tasks",
@@ -19,6 +17,7 @@
     {
       "key": "calendar",
       "title": "Calendar and rooms",
+      "description": "Meetings, notes, rooms, booking links and timesheets.",
       "pages": [
         "calendar",
         "meetings",
@@ -31,6 +30,7 @@
     {
       "key": "drive",
       "title": "Drive and documents",
+      "description": "Files, documents, forms, slides and signing.",
       "pages": [
         "drive",
         "documents",
@@ -49,6 +49,7 @@
     {
       "key": "people",
       "title": "People and community",
+      "description": "Members, groups, mentorship, alumni and community.",
       "pages": [
         "people",
         "groups",
@@ -66,6 +67,7 @@
     {
       "key": "education",
       "title": "Education",
+      "description": "Classes, credits, journeys and teaching.",
       "pages": [
         "education",
         "ce-credits",
@@ -77,7 +79,9 @@
     {
       "key": "settings",
       "title": "Settings and apps",
+      "description": "Your profile, notifications, search and connected apps.",
       "pages": [
+        "getting-started",
         "profile-and-settings",
         "notifications",
         "search",
@@ -96,6 +100,7 @@
     {
       "key": "hiring",
       "title": "Hiring and staffing",
+      "description": "Hiring cycles, staffing and domain leads.",
       "pages": [
         "hiring",
         "running-hiring",
@@ -107,6 +112,7 @@
     {
       "key": "partners",
       "title": "Partners",
+      "description": "Partner records and planning.",
       "pages": [
         "partners",
         "partner-directory",
@@ -116,6 +122,7 @@
     {
       "key": "core-tools",
       "title": "Core and admin",
+      "description": "Core tools, admin settings and infrastructure.",
       "pages": [
         "core-tools",
         "core-taskboard",
