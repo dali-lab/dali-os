@@ -1,7 +1,7 @@
 ---
 title: "Add an SSE route"
 description: "Stream live changes to the browser through the realtime bus."
-questions: ["How do I add a live stream route?","What does the stream send?","What happens to a stream without Redis?"]
+questions: ["How do I add a live stream route?","What does the stream send?","Why does a stream only work across machines in production?"]
 ---
 
 Every server-sent event stream in the app is built on the realtime bus. Do not write a per-route poller.
