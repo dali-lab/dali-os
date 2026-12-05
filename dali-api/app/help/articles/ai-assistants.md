@@ -1,7 +1,7 @@
 ---
 title: Connect an AI assistant
 summary: Connect Claude Code, Claude Desktop, Codex or another AI assistant to DALI OS, choose what it may do, and revoke access later.
-paths: [/help/mcp, /settings/connections]
+paths: [/settings/connections]
 keywords: [mcp, claude code, claude desktop, codex, ai assistant, connect, authorize, oauth, connected apps, revoke, scopes, read, write, email, gmail, labels, drafts]
 questions: ["How do I connect Claude to DALI OS?","What can a connected AI assistant do?","How do I revoke an assistant's access?"]
 ---
@@ -10,13 +10,37 @@ DALI OS has an MCP server, which lets an AI assistant you already use read your 
 
 ## Connect
 
-The [setup page](/help/mcp) has copyable commands and the connection address for each tool. In short:
+Copy the command or config for your tool, then approve the connection in your browser.
 
-1. Open the [setup page](/help/mcp) and copy the command or config for your tool: **Claude Code**, **Codex** or **Claude Desktop**. Any other client that supports MCP over Streamable HTTP can use the same address.
-2. Run it, or add it to your Claude Desktop config file and restart the app.
-3. The assistant opens a browser window to DALI OS. Sign in if asked, read what the assistant is asking for, and approve it.
+**Claude Code**
 
-You can also reach the setup page from **How to connect Claude** in Settings, under **AI & connected apps**.
+```bash
+claude mcp add --transport http dalios {{mcp_url}}
+```
+
+**Codex**
+
+```bash
+codex mcp add dalios {{mcp_url}}
+```
+
+**Claude Desktop**: add this entry to your config file (`claude_desktop_config.json`) and restart the app.
+
+```json
+{
+  "mcpServers": {
+    "dalios": {
+      "transport": { "type": "http", "url": "{{mcp_url}}" }
+    }
+  }
+}
+```
+
+**Other clients**: any client that supports MCP over Streamable HTTP can use `{{mcp_url}}` as the address. The OAuth details are at `/.well-known/oauth-authorization-server`.
+
+After you run the command or restart the app, the assistant opens a browser window to DALI OS. Sign in if asked, read what the assistant is asking for, and approve it.
+
+You can also reach this section from **How to connect Claude** in Settings, under **AI & connected apps**.
 
 ## What an assistant can do
 
@@ -26,7 +50,7 @@ When you approve, you grant one or more levels of access.
 - **Write**: make changes on your behalf, such as creating and updating tasks, scheduling meetings, booking rooms, submitting forms or signing documents you are asked to sign.
 - **Admin**: elevated lab actions, such as announcements and background jobs. Only Core and Admin can grant this, and tools still check your role every time.
 
-The setup page lists every area an assistant can work in, with the access each needs. Some areas are read only by design, such as Hiring. Even with write access, an assistant can't do anything you couldn't do yourself in the app.
+Your assistant's own tool list shows what it can use, and tools only Core or Admin can use are not listed for other members. Some areas are read only by design, such as Hiring. Even with write access, an assistant can't do anything you couldn't do yourself in the app.
 
 ## Email
 
@@ -37,7 +61,24 @@ An assistant can work in the project and shared inboxes you can open in [Email](
 
 An assistant can't send email. It saves a draft, and you review it and select **Send** in Email. It never sees your personal inbox, and it can't create new labels.
 
-The setup page also lists context you can attach to a conversation, such as your profile, your unread announcements, forms you have been asked to fill, and a project's board. It also lists ready-made prompts like `weekly-digest`, `meeting-prep` and `standup`.
+## Context and prompts
+
+Assistants can attach these as context, separate from tool calls. Some, such as Claude Desktop, let you pin them so they go with every message.
+
+- `dali://me`: your profile and roles.
+- `dali://announcements/active`: your unread lab announcements.
+- `dali://forms/pending`: forms you have been asked to fill.
+- `dali://projects/{projectId}/board`: a project's sprint board.
+- `dali://projects/{projectId}/backlog`: a project's unscheduled tasks.
+
+Ready-made prompts show up as commands in the assistant, such as `/dali:weekly-digest` in Claude Code.
+
+- `weekly-digest`: your focus, meetings and inbox, with a suggested next step.
+- `meeting-prep`: an agenda and talking points for an upcoming meeting.
+- `project-status`: a status report draft for a project you are on.
+- `sprint-planning`: a candidate next sprint for a project.
+- `standup`: a short standup summary from the current board.
+- `retro`: retrospective notes for a recent sprint.
 
 ## Review or revoke access
 

@@ -74,21 +74,14 @@ describe("badgeLabel", () => {
 });
 
 describe("userMenuEntries", () => {
-  const urls = (o: { releaseNotes: boolean; desktopDownload: boolean; developerDocs?: boolean }) =>
-    userMenuEntries({ developerDocs: false, ...o }).map((i) => i.url);
+  const urls = (o: { releaseNotes: boolean; desktopDownload: boolean }) => userMenuEntries(o).map((i) => i.url);
 
   it("lists the base items", () => {
     expect(urls({ releaseNotes: false, desktopDownload: false })).toEqual(["/profile", "/settings", "/help"]);
   });
 
-  it("puts Developer docs right under Help, only with access", () => {
-    expect(urls({ releaseNotes: false, desktopDownload: false })).not.toContain("/docs");
-    const withDocs = urls({ releaseNotes: true, desktopDownload: true, developerDocs: true });
-    expect(withDocs[withDocs.indexOf("/help") + 1]).toBe("/docs");
-    expect(userMenuEntries({ releaseNotes: false, developerDocs: true, desktopDownload: false }).at(-1)).toMatchObject({
-      url: "/docs",
-      label: "Developer docs",
-    });
+  it("has no Developer docs entry, as those pages live in Help", () => {
+    expect(urls({ releaseNotes: true, desktopDownload: true })).not.toContain("/docs");
   });
 
   it("adds What's new only with release notes", () => {
@@ -97,7 +90,7 @@ describe("userMenuEntries", () => {
 
   it("adds Get the desktop app only when asked", () => {
     expect(urls({ releaseNotes: false, desktopDownload: false })).not.toContain("/download");
-    const items = userMenuEntries({ releaseNotes: false, developerDocs: true, desktopDownload: true });
+    const items = userMenuEntries({ releaseNotes: false, desktopDownload: true });
     expect(items.at(-1)).toMatchObject({ url: "/download", label: "Get the desktop app" });
   });
 });

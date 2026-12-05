@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter } from "react-router";
@@ -8,7 +8,8 @@ import { MemoryRouter } from "react-router";
 
 import { DocsArticle } from "~/components/docs/DocsArticle";
 import { HelpLayout } from "../HelpLayout";
-import { buildHelpNav, type HelpNavFile } from "~/help/nav";
+import { buildHelpNav, HELP_OVERVIEW_SLUG, type HelpNavFile } from "~/help/nav";
+import { OPEN_SEARCH_EVENT } from "~/lib/open-search";
 
 let container: HTMLDivElement;
 let root: Root;
@@ -26,25 +27,25 @@ afterEach(() => {
 });
 
 const FILE: HelpNavFile = {
-  top: ["start"],
   sections: [
-    { key: "a", title: "Area A", pages: ["one", "two"] },
-    { key: "b", title: "Area B", pages: ["three"] },
+    { key: "a", title: "Area A", description: "About A.", pages: ["start", "one", "two"] },
+    { key: "b", title: "Area B", description: "About B.", pages: ["three"] },
   ],
-  core: [{ key: "c", title: "Core area", pages: ["four"] }],
+  core: [{ key: "c", title: "Core area", description: "About C.", pages: ["four"] }],
 };
 const entry = (slug: string) => ({ slug, title: slug.toUpperCase(), url: `/help/articles/${slug}` });
 const ALL = ["start", "one", "two", "three", "four"].map(entry);
 const button = (title: string) => Array.from(container.querySelectorAll("button")).find((b) => b.textContent === title)!;
 
-const layout = (slugs = ALL, active = "two") =>
-  mount(createElement(HelpLayout, { nav: buildHelpNav(FILE, slugs, active), outline: [{ id: "x", text: "X" }], children: createElement("p", null, "Body") }));
+const DEV = [{ key: "building", title: "Building on DALI OS", open: false, groups: [{ title: "Start", pages: [{ slug: "building/overview", title: "Introduction", href: "/docs/building/overview", active: false }] }] }];
+const layout = (slugs = ALL, active: string | null = "two", developer = DEV) =>
+  mount(createElement(HelpLayout, { nav: buildHelpNav(FILE, slugs, active, developer), outline: [{ id: "x", text: "X" }], children: createElement("p", null, "Body") }));
 
 describe("HelpLayout", () => {
   it("shows the top link, the current section open with the article highlighted, and a For Core group", () => {
     layout();
     const nav = container.querySelector('nav[aria-label="Help"]')!;
-    expect(nav.querySelector('a[href="/help/articles/start"]')?.textContent).toBe("START");
+    expect(nav.querySelector('a[href="/help"]')?.textContent).toBe("Overview");
     expect(button("Area A").getAttribute("aria-expanded")).toBe("true");
     expect(button("Area B").getAttribute("aria-expanded")).toBe("false");
     const current = nav.querySelector('[aria-current="page"]')!;
@@ -55,8 +56,46 @@ describe("HelpLayout", () => {
     expect(container.querySelector('nav[aria-label="On this page"]')).not.toBeNull();
   });
 
+  it("shows a Search help row that opens the site-wide palette", () => {
+    layout();
+    const seen = vi.fn();
+    window.addEventListener(OPEN_SEARCH_EVENT, seen);
+    const row = button("Search help⌘K");
+    expect(row).toBeDefined();
+    act(() => row.click());
+    window.removeEventListener(OPEN_SEARCH_EVENT, seen);
+    expect(seen).toHaveBeenCalledTimes(1);
+  });
+
+  it("marks Overview as the current page on the landing page", () => {
+    layout(ALL, HELP_OVERVIEW_SLUG);
+    expect(container.querySelector('[aria-current="page"]')?.textContent).toBe("Overview");
+    expect(button("Area A").getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("adds a For developers group after For Core with its pages", () => {
+    layout();
+    const text = container.querySelector('nav[aria-label="Help"]')!.textContent!;
+    expect(text.indexOf("For Core")).toBeLessThan(text.indexOf("For developers"));
+    expect(button("Building on DALI OS")).toBeDefined();
+    expect(container.querySelectorAll("hr")).toHaveLength(2);
+  });
+
+  it("opens the developer section and highlights its page on a developer page, with help areas closed", () => {
+    const dev = [{ ...DEV[0]!, open: true, groups: [{ title: "Start", pages: [{ ...DEV[0]!.groups[0]!.pages[0]!, active: true }] }] }];
+    layout(ALL, null, dev);
+    expect(button("Building on DALI OS").getAttribute("aria-expanded")).toBe("true");
+    expect(container.querySelector('[aria-current="page"]')?.textContent).toBe("Introduction");
+    expect(button("Area A").getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("hides the For developers group when there are no developer sections", () => {
+    layout(ALL, "two", []);
+    expect(container.textContent).not.toContain("For developers");
+  });
+
   it("hides the For Core group and heading when no Core article is visible", () => {
-    layout(ALL.filter((a) => a.slug !== "four"));
+    layout(ALL.filter((a) => a.slug !== "four"), "two", []);
     expect(container.textContent).not.toContain("For Core");
     expect(container.querySelector("hr")).toBeNull();
   });

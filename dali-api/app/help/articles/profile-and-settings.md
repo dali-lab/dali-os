@@ -50,7 +50,7 @@ Admins can edit any member's About and Contact cards. Everyone else can edit onl
 
 - **Google Calendar**: click **Google account** to add one. Its calendars then show in Calendar. Each linked account shows **Syncing** or **Not syncing**. Click **Disconnect** to remove it. You choose which calendars are visible from Calendar itself.
 - **Slack**: click **Connect Slack**. DALI OS finds your Slack account by the emails on your profile. Once connected, you can get Slack DMs and be added to project channels when you are staffed. **Disconnect** stops both and keeps your notification choices.
-- **AI & connected apps**: apps you have let read or act on DALI OS for you, such as Claude over MCP. Click **Revoke** to cut an app off right away. You can authorize it again later. The same apps also appear in **Where you're signed in** below. [How to connect Claude](/help/mcp) explains setup.
+- **AI & connected apps**: apps you have let read or act on DALI OS for you, such as Claude over MCP. Click **Revoke** to cut an app off right away. You can authorize it again later. The same apps also appear in **Where you're signed in** below. [How to connect Claude](/help/articles/ai-assistants) explains setup.
 
 ### Sign-in & security
 

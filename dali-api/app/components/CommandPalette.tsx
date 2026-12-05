@@ -15,6 +15,7 @@ import {
   GraduationCap,
   Settings,
   HelpCircle,
+  Code2,
   UserCircle,
   FileText,
   FileQuestion,
@@ -126,6 +127,7 @@ export const TYPE_META: Record<SearchResultType, { icon: LucideIcon; section: st
   partnerApplication: { icon: Handshake, section: "Partner applications" },
   guide: { icon: BookOpen, section: "Guides" },
   helpArticle: { icon: HelpCircle, section: "Help" },
+  devDoc: { icon: Code2, section: "Developer docs" },
   resources: { icon: Library, section: "Resources" },
 };
 

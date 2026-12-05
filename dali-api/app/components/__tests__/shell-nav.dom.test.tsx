@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter, useLocation } from "react-router";
-import { useShellNav } from "~/components/shell-nav";
+import { OPEN_SEARCH_EVENT, useShellNav } from "~/components/shell-nav";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -131,5 +131,16 @@ describe("useShellNav palette", () => {
     await mount({ tabs: true });
     await act(async () => nav.openFromPalette("/email", "Email", true));
     expect(open).toHaveBeenCalledWith({ url: "/email", label: "Email" }, { background: true });
+  });
+});
+
+describe("useShellNav search event", () => {
+  it("opens the palette when the open-search event fires", async () => {
+    await mount();
+    expect(palette()).toBe("false");
+    await act(async () => {
+      window.dispatchEvent(new Event(OPEN_SEARCH_EVENT));
+    });
+    expect(palette()).toBe("true");
   });
 });
