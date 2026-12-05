@@ -86,16 +86,16 @@ describe("key material", () => {
 
 describe("resolveExpiry", () => {
   it("offers 30 and 90 days", async () => {
-    expect((await resolveExpiry("30d", NOW)).getTime()).toBe(NOW.getTime() + 30 * DAY);
-    expect((await resolveExpiry("90d", NOW)).getTime()).toBe(NOW.getTime() + 90 * DAY);
+    expect((await resolveExpiry("30d", NOW))?.getTime()).toBe(NOW.getTime() + 30 * DAY);
+    expect((await resolveExpiry("90d", NOW))?.getTime()).toBe(NOW.getTime() + 90 * DAY);
   });
 
   it("expires at the end of the current term", async () => {
-    expect((await resolveExpiry("term", NOW)).toISOString()).toBe("2027-03-10T00:00:00.000Z");
+    expect((await resolveExpiry("term", NOW))?.toISOString()).toBe("2027-03-10T00:00:00.000Z");
   });
 
   it("lasts a year, or never expires", async () => {
-    expect((await resolveExpiry("1y", NOW)).getTime()).toBe(NOW.getTime() + 365 * DAY);
+    expect((await resolveExpiry("1y", NOW))?.getTime()).toBe(NOW.getTime() + 365 * DAY);
     expect(await resolveExpiry("never", NOW)).toBeNull();
   });
 

@@ -1,4 +1,4 @@
-import { parseQuestionList } from "~/ask/question-list";
+import { parseQuestionList } from "~/lib/starter-questions";
 
 export const HELP_AUDIENCES = [
   "member",
