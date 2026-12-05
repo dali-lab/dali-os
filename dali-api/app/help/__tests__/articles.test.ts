@@ -5,7 +5,7 @@ vi.mock("~/lib/db.server");
 import type { RouteConfigEntry } from "@react-router/dev/routes";
 import routes from "~/routes";
 import { FEATURE_FLAGS } from "~/lib/feature-flags";
-import { STARTER_QUESTIONS_MAX, STARTER_QUESTIONS_MIN } from "~/ask/question-list";
+import { STARTER_QUESTIONS_MAX, STARTER_QUESTIONS_MIN } from "~/lib/starter-questions";
 import { helpArticles } from "../library.server";
 
 function routePaths(entries: RouteConfigEntry[], prefix = ""): string[] {
