@@ -166,7 +166,7 @@ export function DomainQuestionsCard({
         <button
           onClick={() => toggleDomain(domainId)}
           aria-label={`Remove ${domain.name}`}
-          className="w-6 h-6 touch:w-10 touch:h-10 touch:-m-2 rounded-full flex items-center justify-center text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition"
+          className="w-6 h-6 touch:w-[40px] touch:h-[40px] touch:-m-2 rounded-full flex items-center justify-center text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition"
         >
           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />

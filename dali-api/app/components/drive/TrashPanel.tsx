@@ -146,7 +146,7 @@ export function TrashPanel({
                   type="button"
                   onClick={() => void restore(item)}
                   title="Restore"
-                  className="inline-flex items-center justify-center gap-1 rounded px-2 py-1 text-xs text-muted-foreground hover:bg-muted/60 hover:text-foreground touch:min-h-10 touch:min-w-10"
+                  className="inline-flex items-center justify-center gap-1 rounded px-2 py-1 text-xs text-muted-foreground hover:bg-muted/60 hover:text-foreground touch:min-h-[40px] touch:min-w-[40px]"
                 >
                   <RotateCcw className="w-3.5 h-3.5" /> <span className="max-md:sr-only">Restore</span>
                 </button>
@@ -154,7 +154,7 @@ export function TrashPanel({
                   type="button"
                   onClick={() => void purge(item)}
                   title="Delete permanently"
-                  className="inline-flex items-center justify-center gap-1 rounded px-2 py-1 text-xs text-destructive hover:bg-destructive/10 touch:min-h-10 touch:min-w-10"
+                  className="inline-flex items-center justify-center gap-1 rounded px-2 py-1 text-xs text-destructive hover:bg-destructive/10 touch:min-h-[40px] touch:min-w-[40px]"
                 >
                   <Trash2 className="w-3.5 h-3.5" /> <span className="max-md:sr-only">Delete</span>
                 </button>

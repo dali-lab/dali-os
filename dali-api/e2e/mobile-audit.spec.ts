@@ -101,9 +101,7 @@ test.describe('mobile audit @mobile', () => {
     }
   });
 
-  // Both redirect to /core/access, which reports a 793px document at 375px even
-  // though its wide table and tabs sit in overflow-x scroll containers.
-  const KNOWN_OVERFLOW = new Set(['/admin/members', '/admin/domains']);
+  const KNOWN_OVERFLOW = new Set<string>([]);
 
   for (const { path: routePath, label } of ROUTES) {
     (KNOWN_OVERFLOW.has(routePath) ? test.fixme : test)(`${label} (${routePath})`, async ({ page, loginAs }) => {

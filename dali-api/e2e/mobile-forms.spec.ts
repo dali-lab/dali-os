@@ -34,7 +34,7 @@ test.describe('email on phones @mobile', () => {
     await loginAs({ daliEmail: ADMIN });
     await page.goto('/email?demo=1', { waitUntil: 'domcontentloaded' });
 
-    const folder = page.getByRole('button', { name: 'Folder' });
+    const folder = page.locator('button[aria-label="Folder"]');
     await expect(folder).toBeVisible({ timeout: 60_000 });
     await expect(page.getByRole('navigation', { name: 'Inboxes' })).toBeHidden();
 
@@ -43,7 +43,7 @@ test.describe('email on phones @mobile', () => {
     await expect(page).toHaveURL(/[?&]view=drafts/);
     await expect(folder).toHaveText(/^Drafts/);
 
-    const mailbox = page.getByRole('button', { name: 'Mailbox' });
+    const mailbox = page.locator('button[aria-label="Mailbox"]');
     await mailbox.click();
     await page.getByRole('option', { name: 'Partnerships' }).click();
     await expect(page).toHaveURL(/[?&]inbox=partners/);
@@ -59,7 +59,7 @@ test.describe('email on phones @mobile', () => {
     try {
       await desktop.goto('/email?demo=1', { waitUntil: 'domcontentloaded' });
       await expect(desktop.getByRole('navigation', { name: 'Inboxes' })).toBeVisible({ timeout: 60_000 });
-      await expect(desktop.getByRole('button', { name: 'Folder' })).toBeHidden();
+      await expect(desktop.locator('button[aria-label="Folder"]')).toBeHidden();
     } finally {
       await desktop.context().close();
     }

@@ -19,14 +19,14 @@ export function focusPane(el: Element) {
 }
 
 export const LIST_GRID =
-  "grid-cols-[minmax(0,1fr)_2.5rem] md:grid-cols-[minmax(0,1fr)_9rem_5rem_3.75rem] md:touch:grid-cols-[minmax(0,1fr)_9rem_5rem_5rem]";
+  "grid-cols-[minmax(0,1fr)_2.75rem] md:grid-cols-[minmax(0,1fr)_9rem_5rem_3.75rem] md:touch:grid-cols-[minmax(0,1fr)_9rem_5rem_5.5rem]";
 
 /** Flat listings (search, tag and type results) trade Size for where the item lives. */
 export const FLAT_LIST_GRID =
-  "grid-cols-[minmax(0,1fr)_2.5rem] md:grid-cols-[minmax(0,1fr)_minmax(0,16rem)_5rem_2rem] md:touch:grid-cols-[minmax(0,1fr)_minmax(0,16rem)_5rem_5rem]";
+  "grid-cols-[minmax(0,1fr)_2.75rem] md:grid-cols-[minmax(0,1fr)_minmax(0,16rem)_5rem_2rem] md:touch:grid-cols-[minmax(0,1fr)_minmax(0,16rem)_5rem_5.5rem]";
 
 export const SHARED_LIST_GRID =
-  "grid-cols-[minmax(0,1fr)_2.5rem] md:grid-cols-[minmax(0,1fr)_9rem_9rem_5rem_3.75rem] md:touch:grid-cols-[minmax(0,1fr)_9rem_9rem_5rem_5rem]";
+  "grid-cols-[minmax(0,1fr)_2.75rem] md:grid-cols-[minmax(0,1fr)_9rem_9rem_5rem_3.75rem] md:touch:grid-cols-[minmax(0,1fr)_9rem_9rem_5rem_5.5rem]";
 
 /** Icon-view geometry, shared by the drive tiles and the item tiles. Fixed cell
  *  width (not `1fr`) so a sparse row doesn't stretch one tile across the pane —

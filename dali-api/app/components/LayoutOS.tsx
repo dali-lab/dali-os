@@ -201,6 +201,7 @@ export function LayoutOS({
       : null
   const path = pendingPath ?? location.pathname + location.search
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
+  const [feedbackSlot, setFeedbackSlot] = useState<HTMLElement | null>(null)
   const [lastAreaKey, setLastAreaKey] = useState('projects')
 
   useEffect(() => {
@@ -447,7 +448,7 @@ export function LayoutOS({
         <div className="flex items-center gap-3">
           <button
             type="button"
-            className="-ml-1.5 inline-flex items-center justify-center p-1.5 text-os-grey hover:text-foreground touch:min-h-10 touch:min-w-10"
+            className="-ml-1.5 inline-flex items-center justify-center p-1.5 text-os-grey hover:text-foreground touch:min-h-[40px] touch:min-w-[40px]"
             aria-label={mobileNavOpen ? 'Close navigation menu' : 'Open navigation menu'}
             aria-expanded={mobileNavOpen}
             aria-controls="os-mobile-nav"
@@ -464,10 +465,11 @@ export function LayoutOS({
           </button>
         </div>
         <div className="flex items-center gap-3 touch:gap-1">
+          <span ref={setFeedbackSlot} className="flex items-center" />
           <button
             type="button"
             onClick={() => setPaletteOpen(true)}
-            className="inline-flex items-center justify-center p-1.5 text-os-grey hover:text-foreground touch:min-h-10 touch:min-w-10"
+            className="inline-flex items-center justify-center p-1.5 text-os-grey hover:text-foreground touch:min-h-[40px] touch:min-w-[40px]"
             aria-label="Search"
             title="Search (⌘K)"
           >
@@ -476,7 +478,7 @@ export function LayoutOS({
           <button
             type="button"
             {...tabClickProps({ url: '/notifications', label: 'My Tasks' })}
-            className="relative inline-flex items-center justify-center p-1.5 text-os-grey hover:text-foreground touch:min-h-10 touch:min-w-10"
+            className="relative inline-flex items-center justify-center p-1.5 text-os-grey hover:text-foreground touch:min-h-[40px] touch:min-w-[40px]"
             aria-label={`My Tasks, ${taskCount} open`}
           >
             <Bell className="h-5 w-5" />
@@ -562,6 +564,7 @@ export function LayoutOS({
       </PageBarSlotProvider>
 
       <FeedbackButton
+        mobileSlot={feedbackSlot}
         pagePath={path}
         onOpenFeed={() => openInWorkspace({ url: '/feedback', label: 'Feedback' })}
       />

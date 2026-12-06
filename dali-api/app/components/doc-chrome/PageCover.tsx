@@ -72,14 +72,14 @@ export function PageCover({
             type="button"
             onClick={() => inputRef.current?.click()}
             disabled={uploading}
-            className="inline-flex items-center gap-1 rounded bg-black/60 px-2 py-1 text-xs text-white hover:bg-black/75 disabled:opacity-50 touch:min-h-9 touch:px-3"
+            className="inline-flex items-center gap-1 rounded bg-black/60 px-2 py-1 text-xs text-white hover:bg-black/75 disabled:opacity-50 touch:min-h-10 touch:px-3"
           >
             <ImagePlus className="h-3.5 w-3.5" /> {uploading ? "Uploading…" : "Change"}
           </button>
           <button
             type="button"
             onClick={() => onChange(null)}
-            className="inline-flex items-center gap-1 rounded bg-black/60 px-2 py-1 text-xs text-white hover:bg-black/75 touch:min-h-9 touch:px-3"
+            className="inline-flex items-center gap-1 rounded bg-black/60 px-2 py-1 text-xs text-white hover:bg-black/75 touch:min-h-10 touch:px-3"
           >
             <Trash2 className="h-3.5 w-3.5" /> Remove
           </button>

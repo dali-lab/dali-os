@@ -264,8 +264,25 @@ below: 54px tall, 44px under the tab strip.
 ### 5.2 Mobile
 
 Below `md` the rail becomes a 56px top bar on `os-nav` (menu, wordmark,
-search, bell, avatar) and a 276px drawer that slides over an `os-overlay`
-scrim.
+feedback, search, bell, avatar) and a 276px drawer that slides over an
+`os-overlay` scrim. The feedback button moves from its floating corner into
+this bar, so nothing floats over the page. The partner portal's bar has its
+own bell.
+
+- **Page bar:** the right cluster scrolls sideways and the overflow menu
+  stays pinned at the end. The favorite star moves into the overflow menu.
+- **Anchored cards** (`AnchoredCard`: event composer, booking details)
+  ignore their anchor and center near the top, capped to the screen.
+- **Hover-only things have a touch path.** `Menu.Sub` opens on mouse hover
+  and toggles on tap; tooltips open from a mouse or focus, never a tap;
+  `ContextMenu` opens on a 500ms long-press (cancelled by moving more than
+  8px), so a right-click menu still needs no extra trigger. Keyboard hints
+  (`⌘K`, menu shortcuts) are hidden on touch.
+- **Wide controls scroll, not overflow:** `Segmented` scrolls sideways below
+  `md`; grids that can't fit (the notification settings matrix) stack into
+  rows with small labels.
+- Use `dvh`, not `vh`, for heights that must clear the browser toolbar and
+  keyboard (modal cards, the command palette).
 
 ### 5.3 Page layout
 
@@ -572,7 +589,17 @@ entrance animations on app surfaces.
   remove focus without a replacement.
 - Icon-only controls need a label (`IconButton` requires one).
 - Clickable cards are real links or buttons.
-- Touch targets: `touch:min-h-[40px]` on dense controls (see `actionBtn`).
+- Touch targets are 40px on touch screens. `IconButton`, `Button` `sm`/`xs`,
+  `PAGE_BAR_BUTTON`, `OVERFLOW_BUTTON`, `.os-icon-btn` and the mobile top bar
+  already grow; for a dense control of your own add
+  `touch:min-h-[40px] touch:min-w-[40px]` (not `min-h-10`: the root is 15px,
+  so `10` is 37.5px). Where a glyph can't grow without moving its row (a chip's
+  remove "x"), add `TOUCH_HIT_AREA` (`ui/touch-target.ts`) for an invisible
+  larger hit area.
+- Text fields are at least 16px on touch screens, or iOS zooms the page on
+  focus. One rule at the end of `app.css` does this for every input, textarea
+  and select; don't fight it with a smaller font on touch, and never add
+  `maximum-scale` to the viewport meta.
 - Check contrast in both modes, and on more than one section tone: the accent
   changes per page. Tokens pass; custom colors might not.
 

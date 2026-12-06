@@ -351,7 +351,7 @@ export function LayoutPortalOS({
         <div className="flex items-center gap-3">
           <button
             type="button"
-            className="-ml-1.5 inline-flex items-center justify-center p-1.5 text-os-grey hover:text-foreground touch:min-h-10 touch:min-w-10"
+            className="-ml-1.5 inline-flex items-center justify-center p-1.5 text-os-grey hover:text-foreground touch:min-h-[40px] touch:min-w-[40px]"
             aria-label={mobileNavOpen ? 'Close navigation menu' : 'Open navigation menu'}
             aria-expanded={mobileNavOpen}
             aria-controls="os-portal-mobile-nav"
@@ -371,7 +371,7 @@ export function LayoutPortalOS({
           <button
             type="button"
             onClick={() => setPaletteOpen(true)}
-            className="inline-flex items-center justify-center p-1.5 text-os-grey hover:text-foreground touch:min-h-10 touch:min-w-10"
+            className="inline-flex items-center justify-center p-1.5 text-os-grey hover:text-foreground touch:min-h-[40px] touch:min-w-[40px]"
             aria-label="Search"
             title="Search (⌘K)"
           >
@@ -383,7 +383,7 @@ export function LayoutPortalOS({
             aria-haspopup="dialog"
             aria-expanded={bellOpen}
             aria-label={`Notifications, ${taskCount} need${taskCount === 1 ? 's' : ''} your attention`}
-            className="relative inline-flex items-center justify-center p-1.5 text-os-grey hover:text-foreground touch:min-h-10 touch:min-w-10"
+            className="relative inline-flex items-center justify-center p-1.5 text-os-grey hover:text-foreground touch:min-h-[40px] touch:min-w-[40px]"
           >
             <Bell className="h-5 w-5" />
             {taskCount > 0 && (

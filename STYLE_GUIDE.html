@@ -577,6 +577,7 @@
         <span class="tip">Edit</span>
       </div>
       <p class="note">An icon-only control needs a label. The label becomes the tooltip and the accessible name. Secondary actions on cards sit top right as icon buttons.</p>
+      <p class="note">On touch screens buttons are 40px targets: <code>IconButton</code>, <code>Button</code> <code>sm</code> and <code>xs</code>, page bar buttons and <code>.os-icon-btn</code> already grow. Add <code>touch:min-h-[40px] touch:min-w-[40px]</code> to a dense control of your own, or <code>TOUCH_HIT_AREA</code> where a glyph can't grow. Tooltips open from a mouse or focus, never a tap.</p>
     </section>
 
     <section class="c6 l4">
@@ -632,6 +633,7 @@
       <p class="note">A row of per-column filters (Filter button with count badge, pills, Clear all, result count) is <code>FilterBar</code> in <code>app/components/FilterBar.tsx</code>. Pass it columns with a <code>renderPicker</code>; <code>ColumnFilters</code> (value lists over rows) and the form results bar (<code>ResultsFilterBar</code>) are built on it.</p>
       <p class="note">Text entry is one family in <code>ui/</code>: <code>FormField</code> (captioned field), <code>TextInput</code> and <code>TextArea</code> (bare control; <code>variant</code> <code>field</code>, <code>quiet</code> or <code>bare</code>; <code>tone</code> <code>os</code>, <code>guest</code> or <code>auth</code>; the look is <code>.os-input</code> classes in the components layer, so caller classes override it: prefer a variant or tone over an override; <code>autosize</code> and <code>maxRows</code> on the textarea), <code>InlineEdit</code> (saves on Enter or blur, Escape restores), <code>Composer</code> (Enter sends, Shift+Enter adds a line), <code>NumberField</code>, <code>SearchInput</code> (<code>bare</code> variant, <code>lg</code> size) and <code>CodeInput</code> (<code>auth</code> or <code>guest</code> tone). Choice groups that post with a plain form: <code>Segmented</code> with <code>name</code>, <code>ToggleChipGroup</code> with <code>name</code>, and <code>Radio</code> with children for a whole-row option.</p>
       <p class="note">Fields wear the well fill, a container hairline and an 8px corner, 13px type, 8px 12px padding. Captions sit 8px above, fields 20px apart. Native selects and browser confirms are not used.</p>
+      <p class="note">On touch screens every text field is at least 16px, so iOS doesn't zoom on focus. One rule at the end of <code>app.css</code> does it; never add <code>maximum-scale</code> to the viewport meta.</p>
     </section>
 
     <section class="c6 l4">
@@ -707,6 +709,7 @@
         <div class="pagebar-body"></div>
       </div>
       <p class="note">A 54px row on the page ground with a hairline below (44px under the tab strip). Back and forward, the section's 22px area tile, the breadcrumb ending in the page title, then 32px icon buttons on the right. Pages put their actions here instead of a toolbar row of their own.</p>
+      <p class="note">Below <code>md</code> the rail becomes a 56px top bar (menu, wordmark, feedback, search, bell, avatar). The page bar's right cluster scrolls with the overflow menu pinned at the end, and the star moves into that menu. Right-click menus open on a 500ms long-press, <code>Menu.Sub</code> toggles on tap, <code>Segmented</code> scrolls sideways and anchored cards center near the top.</p>
     </section>
 
     <section class="c6 l4">

@@ -253,7 +253,7 @@ export function ModalFooter({
   className = "",
 }: ModalFooterProps) {
   return (
-    <div className={cn("mt-6 flex items-center justify-end gap-2", className)}>
+    <div className={cn("mt-6 flex items-center justify-end gap-2 max-md:flex-wrap", className)}>
       <button
         type="button"
         onClick={onCancel}
