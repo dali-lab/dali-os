@@ -250,7 +250,7 @@ test.describe('Help and developer docs on phones @mobile', () => {
       const link = drawer.getByRole('link').first();
       const href = await link.getAttribute('href');
       await link.tap();
-      await expect(page).toHaveURL(new RegExp(href!.replace(/[?]/g, '\\?')));
+      await expect(page).toHaveURL(new RegExp(href!.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
       await expect(page.getByRole('dialog')).toHaveCount(0);
     });
   }

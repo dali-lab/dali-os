@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { devices, type Browser, type Page } from '@playwright/test';
 import pg from 'pg';
 import { test, expect, dismissFirstRunPrompts } from './fixtures';
@@ -92,7 +93,7 @@ test.describe('email on phones @mobile', () => {
 
 test.describe('form results on phones @mobile', () => {
   test('answer labels wrap in full above the bar instead of truncating', async ({ page, loginAs }) => {
-    const suffix = Math.random().toString(36).slice(2, 8);
+    const suffix = randomBytes(3).toString('hex');
     const longOption = `A much longer answer option that never fits in a narrow label lane ${suffix}`;
     await loginAs({ daliEmail: FORM_CREATOR });
     const formId = await createForm(page, `E2E mobile results ${suffix}`);

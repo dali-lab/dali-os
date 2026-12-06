@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { devices, type Browser, type Page } from '@playwright/test';
 import { test, expect, dismissFirstRunPrompts } from './fixtures';
 import { assertNoHorizontalOverflow } from './helpers';
@@ -6,7 +7,7 @@ import { createLabDoc, deleteDocs, editorOf, EDITOR_READY, openDoc } from './doc
 
 const ADMIN = 'admin@dali.dartmouth.edu';
 const baseURL = () => test.info().project.use.baseURL ?? 'http://localhost:3001';
-const stamp = () => `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+const stamp = () => `${Date.now()}-${randomBytes(2).toString('hex')}`;
 
 test.setTimeout(150_000);
 

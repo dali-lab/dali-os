@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import pg from 'pg';
 import { devices, type Browser, type Page } from '@playwright/test';
 import { test, expect, dismissFirstRunPrompts } from './fixtures';
@@ -7,7 +8,7 @@ import { expectInViewport } from './mobile.helpers';
 const ADMIN = 'admin@dali.dartmouth.edu';
 const DATABASE_URL = process.env.DATABASE_URL || 'postgresql://dali:dali@localhost:5432/dali';
 const baseURL = () => test.info().project.use.baseURL ?? 'http://localhost:3001';
-const stamp = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+const stamp = `${Date.now().toString(36)}${randomBytes(2).toString('hex')}`;
 
 test.setTimeout(120_000);
 
