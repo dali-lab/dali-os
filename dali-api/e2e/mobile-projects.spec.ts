@@ -105,6 +105,7 @@ test.describe('calendar grid on phones @mobile', () => {
     const section = column.locator('xpath=ancestor::section[1]');
     await expect.poll(() => section.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
     await expectInViewport(page, column, 'day column');
+    await expectInViewport(page, page.getByRole('button', { name: 'Add event' }), 'Add event');
   });
 
   test('a mouse click on the desktop grid still opens New event at once', async ({ browser }) => {

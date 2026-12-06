@@ -685,7 +685,7 @@ function GroupCard({
                 <Link
                   to={group.directoryHref}
                   aria-label="Open in People directory"
-                  className="text-muted-foreground hover:text-foreground p-1 touch:p-2"
+                  className="text-muted-foreground hover:text-foreground p-1"
                 >
                   <ExternalLink className="w-4 h-4" />
                 </Link>
@@ -707,7 +707,7 @@ function GroupCard({
                     <button
                       type="submit"
                       aria-label={group.archived ? "Restore group" : "Archive group"}
-                      className="text-muted-foreground hover:text-foreground p-1 touch:p-2"
+                      className="text-muted-foreground hover:text-foreground p-1"
                     >
                       {group.archived ? (
                         <ArchiveRestore className="w-4 h-4" />
@@ -732,7 +732,7 @@ function GroupCard({
                   <button
                     type="submit"
                     aria-label="Delete group"
-                    className="text-muted-foreground hover:text-destructive p-1 touch:p-2"
+                    className="text-muted-foreground hover:text-destructive p-1"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>

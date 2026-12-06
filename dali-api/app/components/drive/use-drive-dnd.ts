@@ -1,10 +1,11 @@
 import { useRef, useState, type DragEvent } from "react";
-import { MouseSensor, TouchSensor, useSensor, useSensors, type DragEndEvent, type DragStartEvent } from "@dnd-kit/core";
+import { MouseSensor, useSensor, useSensors, type DragEndEvent, type DragStartEvent } from "@dnd-kit/core";
 import type { DriveItem } from "~/drive/lib/drive.server";
 import type { DriveTreeScope } from "~/drive/lib/drive-scopes.server";
 import { droppedFiles } from "~/components/drive/dropped-files";
 import { folderDescendants } from "~/components/drive/browser-items";
 import { fileDropFolderAt, type FileDropOptions } from "~/components/drive/drop-zone";
+import { HoldThenMoveTouchSensor } from "~/components/drive/hold-drag-sensor";
 
 type DragSource = { item: DriveItem; scopeId: string };
 
@@ -31,7 +32,7 @@ export function useDriveDnd(o: DriveDndOptions) {
 
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
-    useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }),
+    useSensor(HoldThenMoveTouchSensor),
   );
 
   function handleDragStart(e: DragStartEvent) {

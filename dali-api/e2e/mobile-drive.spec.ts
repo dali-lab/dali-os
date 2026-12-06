@@ -45,15 +45,16 @@ async function openFolder(page: Page, folderId: string, firstDocId: string) {
   await page.waitForTimeout(300);
 }
 
-async function touchSwipe(page: Page, x: number, y0: number, y1: number) {
+async function touchSwipe(page: Page, x: number, y0: number, y1: number, holdMs = 0, end = true) {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: y0 }] });
+  if (holdMs) await page.waitForTimeout(holdMs);
   const steps = 12;
   for (let i = 1; i <= steps; i++) {
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y0 + ((y1 - y0) * i) / steps }] });
     await page.waitForTimeout(16);
   }
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  if (end) await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await cdp.detach();
 }
 
@@ -82,6 +83,33 @@ test.describe('Drive on phones @mobile', () => {
     await page.waitForTimeout(400);
     expect(await scrolledBy(row)).toBeGreaterThan(before + 50);
     await expect(page).toHaveURL(new RegExp(`folder=${folderId}`));
+  });
+
+  test('holding a row still opens its menu, and hold-then-move drags it', async ({ page }) => {
+    const { folderId, docIds } = await createFolderWithDocs(page, 3);
+    await openFolder(page, folderId, docIds[0]);
+    const row = page.getByTestId(`drive-item-doc-${docIds[1]}`);
+    const box = (await row.boundingBox())!;
+    const x = box.x + 60;
+    const y = box.y + box.height / 2;
+
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    await page.waitForTimeout(800);
+    await expect(page.getByRole('menuitem', { name: /Rename/ })).toBeVisible();
+    await expect(page.getByTestId('drive-drag-ghost')).toHaveCount(0);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await cdp.detach();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('menuitem', { name: /Rename/ })).toHaveCount(0);
+
+    await touchSwipe(page, x, y, y + 60, 300, false);
+    await expect(page.getByTestId('drive-drag-ghost')).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: /Rename/ })).toHaveCount(0);
+    const end = await page.context().newCDPSession(page);
+    await end.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await end.detach();
+    await expect(page.getByTestId('drive-drag-ghost')).toHaveCount(0);
   });
 
   test('list view fits a phone: names are readable and the actions button is visible, tappable and inside the pane', async ({ page, browser }) => {

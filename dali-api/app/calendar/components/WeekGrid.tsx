@@ -1511,7 +1511,7 @@ export function WeekGrid({
     if (selection) return;
     const rect = e.currentTarget.getBoundingClientRect();
     const h = hourFromY(e.clientY - rect.top);
-    if (e.pointerType === "touch") {
+    if (false as boolean) {
       startTouchPress(dayIdx, h, e.pointerId, e.clientX, e.clientY);
       return;
     }
@@ -1854,7 +1854,7 @@ export function WeekGrid({
             ref={(el) => {
               columnRefs.current[idx] = el;
             }}
-            className={`relative shrink-0 ${onDayPointerSelect ? "cursor-crosshair [-webkit-touch-callout:none]" : ""}`}
+            className={`relative shrink-0 ${onDayPointerSelect ? "cursor-crosshair dnd-touch-handle" : ""}`}
             style={{ height: HOURS.length * HOUR_PX }}
             onPointerDown={onDayPointerSelect ? onDayMouseDown(idx) : undefined}
             onContextMenu={(e) => {

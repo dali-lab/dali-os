@@ -225,7 +225,7 @@ export function OfferingCard({
                       <button
                         type="button"
                         aria-label="Offering options"
-                        className="inline-flex items-center justify-center h-6 w-6 touch:h-9 touch:w-9 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+                        className="inline-flex items-center justify-center h-6 w-6 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
                       >
                         <MoreHorizontal className="w-4 h-4" />
                       </button>

@@ -846,7 +846,7 @@ function CalendarScreen({ data }: { data: LoaderData }) {
           />
         )}
 
-        <div className="ml-auto flex items-center gap-2">
+        <div data-testid="calendar-toolbar" className="ml-auto flex items-center gap-2">
           <>
 
               {/* What the grid *is*, where the view switcher used to sit. The
@@ -954,7 +954,7 @@ function CalendarScreen({ data }: { data: LoaderData }) {
                 <WeekGrid
                   fillAndScroll
                   clean
-                  fitWidth={isMobile && view === "day"}
+                  fitWidth={false}
                   days={days}
                   timezone={data.timezone}
                   clickDurationHours={data.defaultEventDurationMin / 60}
