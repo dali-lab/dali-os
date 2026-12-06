@@ -30,6 +30,8 @@ async function desktopPage(browser: Browser, email: string): Promise<Page> {
 }
 
 test.describe('email on phones @mobile', () => {
+  test.skip(!!process.env.CI, 'Email demo data only exists on the Vite dev server; MobileMailboxPicker and ThreadView DOM tests cover CI.');
+
   test('a mailbox and folder picker replaces the hidden rail, and desktop keeps the rail', async ({ page, loginAs, browser }) => {
     await loginAs({ daliEmail: ADMIN });
     await page.goto('/email?demo=1', { waitUntil: 'domcontentloaded' });
