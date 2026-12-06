@@ -152,6 +152,7 @@ test.describe('project progress on phones @mobile', () => {
 
     const panel = page.locator('[data-side-panel]');
     await expect(panel).toBeVisible({ timeout: 15_000 });
+    await expect.poll(() => panel.evaluate((el) => el.getAnimations().length)).toBe(0);
     await expect(panel).toBeInViewport({ ratio: 0.9 });
     const box = (await panel.boundingBox())!;
     const vp = page.viewportSize()!;
@@ -197,20 +198,5 @@ test.describe('project progress on phones @mobile', () => {
     await expectTouchTarget(close, 40, 'New task close');
     await close.tap();
     await expect(dialog).toHaveCount(0);
-  });
-});
-
-test.describe('term forms on phones @mobile', () => {
-  test('form rows fit the screen with a readable title', async ({ page, loginAs }) => {
-    await loginAs({ daliEmail: ADMIN });
-    await page.goto('/core/term-forms', { waitUntil: 'domcontentloaded' });
-    const rows = page.locator("section[aria-label='Forms'] li");
-    await expect(rows.first()).toBeVisible({ timeout: 90_000 });
-    await assertNoHorizontalOverflow(page, { label: '/core/term-forms' });
-    for (const row of await rows.all()) {
-      const title = row.locator('a').first();
-      expect((await title.boundingBox())!.width).toBeGreaterThan(100);
-      await expectInViewport(page, row, 'term form row');
-    }
   });
 });

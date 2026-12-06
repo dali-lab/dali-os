@@ -136,6 +136,16 @@ test.describe('members, core and admin on a phone @mobile', () => {
     await expectInViewport(page, page.getByRole('tablist', { name: 'Domains' }), 'domain tabs');
   });
 
+  test('directory row actions are big enough to tap', async ({ page, loginAs }) => {
+    await loginAs({ daliEmail: ADMIN });
+    await page.goto('/members', { waitUntil: 'domcontentloaded' });
+    const actions = page.getByRole('button', { name: /^Actions for / }).first();
+    await actions.waitFor({ timeout: 60_000 });
+    const box = (await actions.boundingBox())!;
+    expect(box.width).toBeGreaterThanOrEqual(31.5);
+    expect(box.height).toBeGreaterThanOrEqual(31.5);
+  });
+
   test('the community map shows above the fold with its legend clear of the corner menu', async ({ page, loginAs }) => {
     await loginAs({ daliEmail: ADMIN });
     await page.goto('/community', { waitUntil: 'domcontentloaded' });

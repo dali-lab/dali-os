@@ -38,7 +38,10 @@ test.describe('email on phones @mobile', () => {
     await expect(folder).toBeVisible({ timeout: 60_000 });
     await expect(page.getByRole('navigation', { name: 'Inboxes' })).toBeHidden();
 
-    await folder.click();
+    await expect(async () => {
+      await folder.click();
+      await expect(page.getByRole('option', { name: /^Drafts/ })).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 60_000 });
     await page.getByRole('option', { name: /^Drafts/ }).click();
     await expect(page).toHaveURL(/[?&]view=drafts/);
     await expect(folder).toHaveText(/^Drafts/);

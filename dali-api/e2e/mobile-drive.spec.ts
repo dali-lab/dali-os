@@ -7,7 +7,6 @@ const ADMIN = 'admin@dali.dartmouth.edu';
 const baseURL = () => test.info().project.use.baseURL ?? 'http://localhost:3001';
 
 test.setTimeout(150_000);
-test.describe.configure({ mode: 'serial' });
 
 async function desktopPage(browser: Browser): Promise<Page> {
   const ctx = await browser.newContext({ ...devices['Desktop Chrome'], baseURL: baseURL() });

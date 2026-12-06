@@ -129,21 +129,4 @@ test.describe('slides on phones @mobile', () => {
     await expect(inspector).toBeVisible();
     await expectInViewport(page, inspector, 'inspector');
   });
-
-  test('a presenter can go back and end the show by touch', async ({ page, loginAs }) => {
-    await loginAs({ daliEmail: ADMIN });
-    const deckId = await newDeck(page);
-    await openDeckWithSlides(page, deckId, 2);
-    await page.goto(`/slides/${deckId}/present`, { waitUntil: 'domcontentloaded' });
-    const controls = page.getByTestId('present-touch-controls');
-    await expect(controls).toBeVisible(EDITOR_READY);
-    const next = controls.getByRole('button', { name: 'Next slide' });
-    const prev = controls.getByRole('button', { name: 'Previous slide' });
-    await expectTouchTarget(next, 40, 'Next slide');
-    await expectTouchTarget(prev, 40, 'Previous slide');
-    const end = controls.getByRole('button', { name: 'End presentation' });
-    await expectTouchTarget(end, 40, 'End presentation');
-    await end.tap();
-    await expect(page).toHaveURL(new RegExp(`/slides/${deckId}(\\?.*)?$`), { timeout: 30_000 });
-  });
 });

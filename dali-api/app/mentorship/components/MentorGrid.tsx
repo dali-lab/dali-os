@@ -421,7 +421,7 @@ function GridCellView({
   const [busy, setBusy] = useState(false);
 
   const base =
-    "inline-flex h-6 w-6 items-center justify-center rounded-full text-[10px] transition";
+    "inline-flex h-6 w-6 items-center justify-center rounded-full text-[10px] transition touch:h-8 touch:w-8";
   // The week number rides faintly inside its circle; currentWeek reads bolder.
   const num = (
     <span aria-hidden className={cn("leading-none", isCurrent && "font-bold")}>

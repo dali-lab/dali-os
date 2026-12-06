@@ -80,7 +80,7 @@ function AiToolbarButton({
   );
 }
 
-export function TouchBlockActions({ editor }: { editor: DocEditorInstance }) {
+function TouchBlockActions({ editor }: { editor: DocEditorInstance }) {
   const Components = useComponentsContext()!;
 
   function duplicate() {

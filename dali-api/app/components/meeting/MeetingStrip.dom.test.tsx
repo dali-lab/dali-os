@@ -50,10 +50,20 @@ describe("MeetingStrip", () => {
   it("is a 60px strip with the title and subtitle on the left", async () => {
     await mount({ recorder: null });
     const strip = container.querySelector<HTMLElement>("[data-testid=meeting-strip]")!;
-    expect(strip.className).toContain("h-[60px]");
+    expect(strip.className).toContain("md:h-[60px]");
     expect(strip.className).toContain("bg-os-card");
     expect(strip.textContent).toContain("Fall kickoff");
     expect(container.querySelector("[data-testid=meeting-strip-subtitle]")!.textContent).toBe("Thu, Nov 5, 10:00 AM · Studio A");
+  });
+
+  it("wraps its actions onto their own row below md and keeps one 60px row from md up", async () => {
+    await mount({ recorder: { phase: "recording", elapsedSeconds: 5, onStop: () => {} } });
+    const strip = container.querySelector<HTMLElement>("[data-testid=meeting-strip]")!.className.split(" ");
+    expect(strip).toEqual(expect.arrayContaining(["min-h-[60px]", "flex-wrap", "md:flex-nowrap", "md:h-[60px]", "md:px-5", "md:py-0"]));
+    expect(strip).not.toContain("h-[60px]");
+    const actions = container.querySelector<HTMLElement>("[data-testid=meeting-strip-actions]")!.className.split(" ");
+    expect(actions).toEqual(expect.arrayContaining(["w-full", "flex-wrap", "md:w-auto", "md:shrink-0"]));
+    expect(actions).not.toContain("shrink-0");
   });
 
   it("before: Attendance with N of M comes first, then a filled Record", async () => {

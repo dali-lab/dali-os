@@ -316,6 +316,21 @@ describe("ReadOnlyDeck", () => {
     expect(el.querySelector("[data-comment-pin=t1]")).not.toBeNull();
   });
 
+  it("keeps the thumbnail rail to md and up and gives phones previous and next", () => {
+    const { snap } = deck(3);
+    const onSelect = vi.fn();
+    const el = render(createElement(ReadOnlyDeck, { slides: snap.slides, themeId: "dali-dark", onSelect }));
+    expect(el.querySelector("nav[aria-label=Slides]")!.className).toContain("hidden");
+    expect(el.querySelector("nav[aria-label=Slides]")!.className).toContain("md:block");
+    const prev = el.querySelector<HTMLButtonElement>("button[aria-label='Previous slide']")!;
+    expect(prev.disabled).toBe(true);
+    expect(prev.parentElement!.className).toContain("md:hidden");
+    expect(el.textContent).toContain("1 of 3");
+    click(el.querySelector("button[aria-label='Next slide']"));
+    expect(onSelect).toHaveBeenLastCalledWith(snap.slides[1].id);
+    expect(el.textContent).toContain("2 of 3");
+  });
+
   it("says so when the deck is empty", () => {
     expect(render(createElement(ReadOnlyDeck, { slides: [], themeId: "dali-dark" })).textContent).toContain("doesn't have any slides");
   });
