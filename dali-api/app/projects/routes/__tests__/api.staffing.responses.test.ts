@@ -86,6 +86,13 @@ describe("staffing responses form for a member", () => {
     expect(query.select.form.select.cycleBindings).toEqual({ select: TERM_BINDING_SELECT });
   });
 
+  it("loads each binding's form version so the newest term is picked", async () => {
+    db.staffingCycleFormBinding.findUnique.mockResolvedValue(null);
+    await get("cycleId=c1&slot=intent-to-work&userId=m1");
+    const select = db.staffingCycleFormBinding.findUnique.mock.calls[0][0].select;
+    expect(select.form.select.cycleBindings.select.formVersion).toEqual({ select: { versionNumber: true } });
+  });
+
   it("refuses a member who already responded", async () => {
     const res = await get("cycleId=c1&slot=intent-to-work&userId=m2");
     expect(res.status).toBe(409);
