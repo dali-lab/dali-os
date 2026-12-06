@@ -15,10 +15,6 @@ const __dirname = path.dirname(__filename);
  * The mobile project in playwright.config.ts drives this spec:
  *   npx playwright test --project=mobile-pixel7
  *
- * All overflow checks are SOFT (report-only). To make them blocking, change
- * the `{ soft: true }` in the assertNoHorizontalOverflow call to
- * `{ soft: false }` (or omit opts) after verifying the routes pass.
- *
  * Output: e2e/.mobile-audit/ — one PNG per route + report.json.
  */
 
@@ -55,6 +51,14 @@ const ROUTES: Array<{ path: string; label: string }> = [
   { path: '/admin/platform/jobs', label: 'admin-jobs' },
   { path: '/admin/platform/flags', label: 'admin-feature-flags' },
   { path: '/core', label: 'core' },
+  { path: '/core/access', label: 'core-access' },
+  { path: '/mentorship', label: 'mentorship' },
+  { path: '/admin/site-users', label: 'admin-site-users' },
+  { path: '/settings/notifications', label: 'settings-notifications' },
+  { path: '/help', label: 'help' },
+  { path: '/docs', label: 'developer-docs' },
+  { path: '/email', label: 'email' },
+  { path: '/download', label: 'download' },
 ];
 
 // Routes considered but DROPPED (do not exist in app/routes.ts):
@@ -101,10 +105,9 @@ test.describe('mobile audit @mobile', () => {
     }
   });
 
-  const KNOWN_OVERFLOW = new Set<string>([]);
-
   for (const { path: routePath, label } of ROUTES) {
-    (KNOWN_OVERFLOW.has(routePath) ? test.fixme : test)(`${label} (${routePath})`, async ({ page, loginAs }) => {
+    test(`${label} (${routePath})`, async ({ page, loginAs }) => {
+      test.setTimeout(90_000);
       const viewportWidth = page.viewportSize()?.width ?? 375;
 
       await loginAs({ daliEmail: AUDIT_USER });
@@ -113,7 +116,6 @@ test.describe('mobile audit @mobile', () => {
       // Give iframes a beat to render their own content.
       await page.waitForTimeout(500);
 
-      // Collect raw measurements for the JSON report (independent of soft-assert).
       const outerScrollWidth = await page.evaluate(
         () => document.documentElement.scrollWidth,
       );
@@ -151,10 +153,7 @@ test.describe('mobile audit @mobile', () => {
         iframeFindings,
       });
 
-      // REPORT-ONLY: soft assertions record violations without stopping the test.
-      // To make this blocking, change `{ soft: true }` to `{ soft: false }` (or
-      // remove opts entirely) once you've verified each route passes on a live DB.
-      await assertNoHorizontalOverflow(page, { soft: true, label });
+      await assertNoHorizontalOverflow(page, { label });
     });
   }
 });

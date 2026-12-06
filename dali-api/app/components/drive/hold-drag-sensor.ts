@@ -1,8 +1,10 @@
-import type { Activators, Coordinates, SensorInstance, SensorProps } from "@dnd-kit/core";
+import type { Activators, SensorInstance, SensorProps } from "@dnd-kit/core";
 import { LONG_PRESS_MS } from "~/components/ui/floating/ContextMenu";
 
 export const HOLD_TO_ARM_MS = 200;
 export const DRAG_SLOP_PX = 8;
+
+type Coordinates = { x: number; y: number };
 
 function point(e: TouchEvent): Coordinates | null {
   const t = e.touches[0] ?? e.changedTouches?.[0];

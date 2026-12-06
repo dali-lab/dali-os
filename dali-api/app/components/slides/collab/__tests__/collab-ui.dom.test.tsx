@@ -99,6 +99,19 @@ describe("Filmstrip", () => {
     expect(onDelete).toHaveBeenCalledWith(snap.slides[0].id);
   });
 
+  it("on touch, keeps slide actions off every thumbnail but the current one", () => {
+    const { snap } = deck(3);
+    const el = render(createElement(Filmstrip, props(snap.slides, { currentId: snap.slides[1].id })));
+    const rows = [...el.querySelectorAll("button[aria-label='Delete slide']")].map((b) => b.parentElement!.className);
+    expect(rows[1]).toContain("opacity-100");
+    expect(rows[1]).not.toContain("pointer-events-none");
+    for (const cls of [rows[0], rows[2]]) {
+      expect(cls).toContain("touch:pointer-events-none");
+      expect(cls.split(/\s+/)).not.toContain("touch:opacity-100");
+      expect(cls).toContain("group-hover:opacity-100");
+    }
+  });
+
   it("shows who else is on a slide", () => {
     const { snap } = deck(2);
     const peers = new Map([[snap.slides[1].id, [{ clientId: 7, userId: "u2", name: "Grace", color: "#aa3366", photoUrl: null }]]]);

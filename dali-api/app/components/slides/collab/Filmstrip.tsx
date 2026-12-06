@@ -159,8 +159,8 @@ function Item({
           {editable && (
             <span
               className={cn(
-                "absolute bottom-1 right-1 flex gap-0.5 rounded-md bg-os-card/90 transition-opacity focus-within:opacity-100 group-hover:opacity-100 touch:opacity-100",
-                active ? "opacity-100" : "opacity-0",
+                "absolute bottom-1 right-1 flex gap-0.5 rounded-md bg-os-card/90 transition-opacity focus-within:opacity-100 group-hover:opacity-100",
+                active ? "opacity-100" : "opacity-0 touch:pointer-events-none",
               )}
             >
               <IconButton label="Duplicate slide" icon={Copy} onClick={onDuplicate} />

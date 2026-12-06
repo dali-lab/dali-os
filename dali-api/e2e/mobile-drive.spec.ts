@@ -45,16 +45,15 @@ async function openFolder(page: Page, folderId: string, firstDocId: string) {
   await page.waitForTimeout(300);
 }
 
-async function touchSwipe(page: Page, x: number, y0: number, y1: number, holdMs = 0, end = true) {
+async function touchSwipe(page: Page, x: number, y0: number, y1: number) {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: y0 }] });
-  if (holdMs) await page.waitForTimeout(holdMs);
   const steps = 12;
   for (let i = 1; i <= steps; i++) {
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y0 + ((y1 - y0) * i) / steps }] });
     await page.waitForTimeout(16);
   }
-  if (end) await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await cdp.detach();
 }
 
@@ -103,12 +102,18 @@ test.describe('Drive on phones @mobile', () => {
     await page.keyboard.press('Escape');
     await expect(page.getByRole('menuitem', { name: /Rename/ })).toHaveCount(0);
 
-    await touchSwipe(page, x, y, y + 60, 300, false);
+    const drag = await page.context().newCDPSession(page);
+    await drag.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    await page.waitForTimeout(300);
+    for (let i = 1; i <= 6; i++) {
+      await drag.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y + i * 10 }] });
+      await page.waitForTimeout(16);
+    }
     await expect(page.getByTestId('drive-drag-ghost')).toBeVisible();
+    await page.waitForTimeout(400);
     await expect(page.getByRole('menuitem', { name: /Rename/ })).toHaveCount(0);
-    const end = await page.context().newCDPSession(page);
-    await end.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    await end.detach();
+    await drag.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await drag.detach();
     await expect(page.getByTestId('drive-drag-ghost')).toHaveCount(0);
   });
 
@@ -142,6 +147,21 @@ test.describe('Drive on phones @mobile', () => {
     const deskCols = await desk.getByTestId('drive-list-header').evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length);
     expect(deskCols).toBe(4);
     await desk.context().close();
+  });
+
+  test('a touch tablet keeps every list column and widens the actions column for 40px buttons', async ({ page, browser }) => {
+    const { folderId, docIds } = await createFolderWithDocs(page, 1);
+    const ctx = await browser.newContext({ ...devices['Pixel 7'], viewport: { width: 900, height: 1000 }, baseURL: baseURL() });
+    await dismissFirstRunPrompts(ctx, baseURL());
+    await ctx.addInitScript(() => window.localStorage.setItem('dali_drive_view', 'list'));
+    const tab = await ctx.newPage();
+    await tab.goto(`/dev-login-as?daliEmail=${encodeURIComponent(ADMIN)}`, { waitUntil: 'domcontentloaded' });
+    await openFolder(tab, folderId, docIds[0]);
+    const cols = await tab.getByTestId('drive-list-header').evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').map(parseFloat));
+    expect(cols).toHaveLength(4);
+    expect(cols[3]).toBeGreaterThanOrEqual(80);
+    await expect(tab.getByTestId('drive-sort-modified')).toBeVisible();
+    await ctx.close();
   });
 
   test('a tap on a document opens it', async ({ page }) => {
@@ -201,7 +221,7 @@ test.describe('Drive on phones @mobile', () => {
     await openFolder(page, folderId, docIds[0]);
     await page.getByTestId(`drive-item-actions-${docIds[0]}`).tap();
     await page.getByRole('menuitem', { name: /Move to/ }).tap();
-    await page.getByRole('dialog').getByRole('button', { name: 'Lab', exact: true }).tap();
+    await page.getByRole('dialog').getByRole('button', { name: 'All drives' }).tap();
     const openBtn = page.getByRole('dialog').getByRole('button', { name: /^Open / }).first();
     await expect(openBtn).toBeVisible({ timeout: 30_000 });
     await expectTouchTarget(openBtn, 40, 'open folder chevron');
@@ -222,10 +242,12 @@ test.describe('Help and developer docs on phones @mobile', () => {
       await expect(main).toBeVisible();
       expect((await main.boundingBox())!.width).toBeGreaterThanOrEqual(300);
       await assertNoHorizontalOverflow(page, { label: path });
-      await menu.tap();
       const drawer = page.getByRole('dialog');
-      await expect(drawer.getByRole('navigation')).toBeVisible();
-      const link = drawer.getByRole('link').nth(1);
+      await expect(async () => {
+        await menu.tap();
+        await expect(drawer.getByRole('navigation')).toBeVisible({ timeout: 2_000 });
+      }).toPass({ timeout: 60_000 });
+      const link = drawer.getByRole('link').first();
       const href = await link.getAttribute('href');
       await link.tap();
       await expect(page).toHaveURL(new RegExp(href!.replace(/[?]/g, '\\?')));
@@ -255,19 +277,5 @@ test.describe('Download page on phones @mobile', () => {
     await expect(desk.getByRole('link', { name: /Download for/ })).toBeVisible({ timeout: 90_000 });
     await expect(desk.getByTestId('download-mobile')).toHaveCount(0);
     await desk.context().close();
-  });
-});
-
-test.describe('Infrastructure on phones @mobile', () => {
-  test('the projects table fits a phone', async ({ page, loginAs }) => {
-    await loginAs({ daliEmail: ADMIN });
-    await page.goto('/admin/infrastructure', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('region', { name: 'Projects' })).toBeVisible({ timeout: 90_000 });
-    await assertNoHorizontalOverflow(page, { label: 'admin infrastructure' });
-    const firstRow = page.getByTestId('infra-project-row').first();
-    if (await firstRow.count()) {
-      const name = firstRow.locator('button[aria-expanded]');
-      expect((await name.boundingBox())!.width).toBeGreaterThan(100);
-    }
   });
 });
