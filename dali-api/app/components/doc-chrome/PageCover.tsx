@@ -67,19 +67,19 @@ export function PageCover({
     <div className="group relative mb-4 h-40 w-full overflow-hidden rounded-lg sm:h-48">
       <img src={coverImageUrl} alt="" className="h-full w-full object-cover" />
       {editable && (
-        <div className="absolute right-2 top-2 flex gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+        <div className="absolute right-2 top-2 flex gap-1 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 touch:opacity-100">
           <button
             type="button"
             onClick={() => inputRef.current?.click()}
             disabled={uploading}
-            className="inline-flex items-center gap-1 rounded bg-black/60 px-2 py-1 text-xs text-white hover:bg-black/75 disabled:opacity-50"
+            className="inline-flex items-center gap-1 rounded bg-black/60 px-2 py-1 text-xs text-white hover:bg-black/75 disabled:opacity-50 touch:min-h-9 touch:px-3"
           >
             <ImagePlus className="h-3.5 w-3.5" /> {uploading ? "Uploading…" : "Change"}
           </button>
           <button
             type="button"
             onClick={() => onChange(null)}
-            className="inline-flex items-center gap-1 rounded bg-black/60 px-2 py-1 text-xs text-white hover:bg-black/75"
+            className="inline-flex items-center gap-1 rounded bg-black/60 px-2 py-1 text-xs text-white hover:bg-black/75 touch:min-h-9 touch:px-3"
           >
             <Trash2 className="h-3.5 w-3.5" /> Remove
           </button>

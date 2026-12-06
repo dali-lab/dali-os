@@ -325,7 +325,7 @@ html.dark .dali-doc .bn-thread-mark:not([data-orphan="true"]):hover {
  * card treatment as the rail cards — width/padding/gap override the shadcn
  * Card slot utilities (w-[300px], py-6, gap-6). */
 .dali-doc-floating-root .bn-thread {
-  width: 340px;
+  width: min(340px, calc(100vw - 1rem));
   padding-block: 12px;
   gap: 10px;
   border-radius: var(--radius);
@@ -447,6 +447,18 @@ html:root .doc-canvas--small .dali-doc .bn-editor {
 }
 html:root .doc-canvas--small .doc-title {
   font-size: 20px;
+}
+
+/* iOS zooms the page when a focused field's text is under 16px. */
+@media (hover: none) and (pointer: coarse) {
+  html:root .dali-doc .bn-editor,
+  html:root .doc-canvas--small .dali-doc .bn-editor,
+  html:root .bn-comment-editor .bn-editor,
+  html:root .dali-comment-composer .bn-editor,
+  html:root .bn-thread .bn-editor,
+  html:root .dali-find-bar__input {
+    font-size: 16px;
+  }
 }
 
 /* Nesting guides: the shadcn theme draws a 1px vertical rule per nesting
@@ -1892,3 +1904,9 @@ a.dali-cmp-coll__tile:focus-visible { outline: none; box-shadow: 0 0 0 2px color
 .dali-cmp-cards-edit .dali-cmp-card--add { display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 6px; min-height: 96px; align-self: stretch; padding: 12px 14px; border-radius: 14px; background: transparent; color: var(--color-os-grey); font: inherit; font-size: 0.9em; font-weight: 500; opacity: 0.7; cursor: pointer; transition: opacity 0.15s ease-out, background-color 0.15s ease-out; }
 .dali-cmp-cards-edit .dali-cmp-card--add:hover { opacity: 1; background: var(--color-os-hover); }
 @media (prefers-reduced-motion: reduce) { .dali-cmp-card__tools { transition: none; } }
+
+@media (hover: none) {
+  .dali-cmp-stat--edit .dali-cmp-stat__tools { opacity: 0.7; pointer-events: auto; }
+  .dali-cmp-stat__tool, .dali-cmp-row__tool { width: 32px; height: 32px; }
+  .dali-cmp-steps--edit .dali-cmp-step__del { width: 28px; height: 28px; opacity: 0.7; pointer-events: auto; }
+}

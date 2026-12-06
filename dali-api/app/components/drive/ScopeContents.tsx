@@ -25,7 +25,7 @@ import { EmptyLine } from "./SearchResults";
 import { useBeside, BesideMark } from "./beside";
 import { formatSize, type SortKey, type SortDir } from "./browser-items";
 import { useDriveText } from "./drive-text";
-import { GRID_COLUMNS, SHARED_GRID_COLUMNS, GRID_CONTAINER, GRID_TILE, acceptsDrops, dropData, useFileDropFolder, DROP_RING, GRID_LABEL } from "./drop-zone";
+import { LIST_GRID, SHARED_LIST_GRID, GRID_CONTAINER, GRID_TILE, acceptsDrops, dropData, useFileDropFolder, DROP_RING, GRID_LABEL } from "./drop-zone";
 import { ItemGlyphTip } from "./item-icons";
 import type { RowHandlers, RowActions } from "./row-types";
 
@@ -65,7 +65,7 @@ export function ScopeContents({
     return isSharedSpace ? (
       <EmptyLine>Documents shared with you by name appear here.</EmptyLine>
     ) : (
-      <EmptyState>This folder is empty. Drop files here to upload.</EmptyState>
+      <EmptyState>This folder is empty.<span className="touch:hidden"> Drop files here to upload.</span></EmptyState>
     );
   }
 
@@ -133,15 +133,15 @@ export function ScopeContents({
         <>
           {/* Column header (sortable) */}
           <div
-            className={`grid items-center gap-2 border-b border-border px-2 py-1.5 ${t.label} font-medium uppercase tracking-wide text-muted-foreground`}
-            style={{ gridTemplateColumns: isSharedSpace ? SHARED_GRID_COLUMNS : GRID_COLUMNS }}
+            data-testid="drive-list-header"
+            className={`grid items-center gap-2 border-b border-border px-2 py-1.5 ${isSharedSpace ? SHARED_LIST_GRID : LIST_GRID} ${t.label} font-medium uppercase tracking-wide text-muted-foreground`}
           >
             <SortHeader label="Name" active={sort.key === "name"} dir={sort.dir} onClick={() => onToggleSort("name")} testid="drive-sort-name" />
             {isSharedSpace && (
-              <SortHeader label="Shared by" active={sort.key === "shared"} dir={sort.dir} onClick={() => onToggleSort("shared")} testid="drive-sort-shared" />
+              <SortHeader label="Shared by" active={sort.key === "shared"} dir={sort.dir} onClick={() => onToggleSort("shared")} testid="drive-sort-shared" className="hidden md:inline-flex" />
             )}
-            <SortHeader label="Modified" active={sort.key === "modified"} dir={sort.dir} onClick={() => onToggleSort("modified")} testid="drive-sort-modified" />
-            <SortHeader label="Size" active={sort.key === "size"} dir={sort.dir} onClick={() => onToggleSort("size")} align="right" testid="drive-sort-size" />
+            <SortHeader label="Modified" active={sort.key === "modified"} dir={sort.dir} onClick={() => onToggleSort("modified")} testid="drive-sort-modified" className="hidden md:inline-flex" />
+            <SortHeader label="Size" active={sort.key === "size"} dir={sort.dir} onClick={() => onToggleSort("size")} align="right" testid="drive-sort-size" className="hidden md:inline-flex" />
             <span aria-hidden="true" />
           </div>
           <div className="flex flex-col divide-y divide-border/50">
@@ -172,6 +172,7 @@ export function SortHeader({
   onClick,
   align = "left",
   testid,
+  className = "inline-flex",
 }: {
   label: string;
   active: boolean;
@@ -179,6 +180,7 @@ export function SortHeader({
   onClick: () => void;
   align?: "left" | "right";
   testid: string;
+  className?: string;
 }) {
   return (
     <button
@@ -188,7 +190,7 @@ export function SortHeader({
         e.stopPropagation();
         onClick();
       }}
-      className={`inline-flex items-center gap-1 hover:text-foreground ${align === "right" ? "justify-end" : ""} ${active ? "text-foreground" : ""}`}
+      className={`${className} items-center gap-1 hover:text-foreground ${align === "right" ? "justify-end" : ""} ${active ? "text-foreground" : ""}`}
     >
       {label}
       {active && (dir === "asc" ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />)}
@@ -245,8 +247,7 @@ export function ListRow({
       onDoubleClick={(e) => handlers.onDoubleClick(item.id, e)}
       data-selected={selected}
       onContextMenu={() => handlers.onContext(item.id)}
-      style={{ gridTemplateColumns: scopeId === SHARED_SPACE_KEY ? SHARED_GRID_COLUMNS : GRID_COLUMNS }}
-      className={`group grid items-center dnd-touch-handle ${t.itemRow} rounded-lg ${t.row} cursor-default select-none ${
+      className={`group grid items-center touch-manipulation ${scopeId === SHARED_SPACE_KEY ? SHARED_LIST_GRID : LIST_GRID} ${t.itemRow} rounded-lg ${t.row} cursor-default select-none ${
         drag.isDragging ? "opacity-40" : ""
       } ${
         (drop.isOver && acceptsDrops(item)) || fileDrop.over
@@ -281,12 +282,12 @@ export function ListRow({
           )}
       </span>
       {scopeId === SHARED_SPACE_KEY && (
-        <span className={`${t.meta} text-muted-foreground truncate`}>
+        <span className={`hidden md:block ${t.meta} text-muted-foreground truncate`}>
           {item.type === "doc" || item.type === "file" ? (item.sharedBy?.name ?? "Unknown") : ""}
         </span>
       )}
-      <span className={`${t.meta} text-muted-foreground tabular-nums truncate`}>{relativeTime(item.updatedAt as unknown as string)}</span>
-      <span className={`${t.meta} text-muted-foreground tabular-nums text-right`}>{formatSize(item.sizeBytes)}</span>
+      <span className={`hidden md:block ${t.meta} text-muted-foreground tabular-nums truncate`}>{relativeTime(item.updatedAt as unknown as string)}</span>
+      <span className={`hidden md:block ${t.meta} text-muted-foreground tabular-nums text-right`}>{formatSize(item.sizeBytes)}</span>
       <span className="flex items-center justify-end">
         <RowActionsMenu
           item={item}
@@ -357,11 +358,7 @@ export function GridTile({
       onDoubleClick={(e) => handlers.onDoubleClick(item.id, e)}
       data-selected={selected}
       onContextMenu={() => handlers.onContext(item.id)}
-      // No card around a tile: the icon is the object, the way a Finder icon
-      // view reads. Selection lives on the label chip below (Finder's blue
-      // rectangle), not on a border, so a grid of files reads as a grid of
-      // files rather than a grid of boxes.
-      className={`${GRID_TILE} dnd-touch-handle ${
+      className={`${GRID_TILE} touch-manipulation ${
         drag.isDragging ? "opacity-40" : ""
       } ${
         (drop.isOver && acceptsDrops(item)) || fileDrop.over
@@ -464,7 +461,7 @@ export function FolderCard({
       onDoubleClick={(e) => handlers.onDoubleClick(item.id, e)}
       data-selected={selected}
       onContextMenu={() => handlers.onContext(item.id)}
-      className={`group relative flex w-48 shrink-0 flex-col gap-3 rounded-os-card border border-border p-3 dnd-touch-handle cursor-default select-none transition-colors ${
+      className={`group relative flex w-48 shrink-0 flex-col gap-3 rounded-os-card border border-border p-3 touch-manipulation cursor-default select-none transition-colors ${
         drag.isDragging ? "opacity-40" : ""
       } ${
         drop.isOver || fileDrop.over

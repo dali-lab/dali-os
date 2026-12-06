@@ -112,6 +112,14 @@ describe("the end of fall", () => {
     expect(rows[2].textContent).toContain("Not open yet");
   });
 
+  it("keeps the five-column row from md up and drops to three columns on phones", async () => {
+    const rows = rowsOf(await mount(endOfFall()));
+    const cls = rows[0].className.split(" ");
+    expect(cls).toContain("md:grid-cols-[28px_minmax(0,1fr)_200px_96px_120px]");
+    expect(cls).toContain("grid-cols-[28px_minmax(0,1fr)_auto]");
+    expect(cls).not.toContain("grid-cols-[28px_minmax(0,1fr)_200px_96px_120px]");
+  });
+
   it("has no primary button while an earlier form is still collecting", async () => {
     const rows = rowsOf(await mount(endOfFall()));
     const bidsButton = rows[2].querySelector("a.dali-btn")!;

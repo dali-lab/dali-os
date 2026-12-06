@@ -72,7 +72,18 @@ const type = async (label: string, value: string) => {
 };
 const saveButton = () => [...document.body.querySelectorAll("button")].find((b) => b.textContent === "Save changes")!;
 
+let phoneWidth = false;
+const stubMatchMedia = () =>
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: phoneWidth && query === "(max-width: 767px)",
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
+
 beforeEach(() => {
+  phoneWidth = false;
+  stubMatchMedia();
   vi.stubGlobal(
     "ResizeObserver",
     class {
@@ -249,6 +260,14 @@ describe("fields", () => {
     expect(weekWindows()).toHaveLength(0);
     await clickText(document.body, "Copy working hours");
     expect(weekWindows()).toHaveLength(5);
+  });
+
+  it("opens custom hours on the list view on a phone", async () => {
+    phoneWidth = true;
+    await mount(props({ link: null }));
+    await chooseCustom();
+    expect(document.body.querySelector("[data-testid='windows-week-grid']")).toBeNull();
+    expect(document.body.querySelectorAll("[aria-label='Start time']")).toHaveLength(5);
   });
 
   it("edits the same windows in the list view", async () => {

@@ -103,7 +103,7 @@ describe("ScopeContents empty folder", () => {
   it.each(["list", "grid"] as const)("pictures an empty folder with the drop hint in %s view", (viewMode) => {
     const out = render([], { atScopeTop: false, viewMode });
     expect(out).toContain("data-empty-state-art");
-    expect(out).toContain("This folder is empty. Drop files here to upload.");
+    expect(out).toContain('This folder is empty.<span class="touch:hidden"> Drop files here to upload.</span>');
   });
 
   it("keeps the shared space to plain text", () => {

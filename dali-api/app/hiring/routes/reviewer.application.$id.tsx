@@ -481,7 +481,7 @@ export default function ReviewerApplicationReview() {
       photoUrl={presencePhotoUrl}
       subtitle={presenceSubtitle}
     >
-    <div className="flex flex-col gap-6 pb-12 relative">
+    <div className="flex flex-col gap-6 pb-12 touch:pb-24 relative">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex flex-col gap-1">
           <h1 className={pageTitle}>

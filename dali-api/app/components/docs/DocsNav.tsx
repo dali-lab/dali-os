@@ -59,9 +59,23 @@ export type DocsNavExtras = {
   after?: { heading: string; sections: NavSection[] };
 };
 
-export function DocsNav({ sections, label = "Developer docs", links = [], after }: { sections: NavSection[] } & DocsNavExtras) {
+export function activeNavTitle(sections: NavSection[], links: NavLink[] = [], after?: DocsNavExtras["after"]): string | null {
+  const pages = [
+    ...links,
+    ...[...sections, ...(after?.sections ?? [])].flatMap((s) => s.groups.flatMap((g) => g.pages)),
+  ];
+  return pages.find((p) => p.active)?.title ?? null;
+}
+
+export function DocsNav({
+  sections,
+  label = "Developer docs",
+  links = [],
+  after,
+  className = "flex w-58 shrink-0 self-start pr-2",
+}: { sections: NavSection[]; className?: string } & DocsNavExtras) {
   return (
-    <nav aria-label={label} className="flex w-58 shrink-0 flex-col gap-1.5 self-start pr-2">
+    <nav aria-label={label} className={cn("flex-col gap-1.5", className)}>
       {links.length > 0 ? (
         <div className="flex flex-col gap-px">
           {links.map((link) => (

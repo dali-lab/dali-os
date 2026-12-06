@@ -129,7 +129,7 @@ export function TrashPanel({
           {items.map((item) => (
             <div
               key={`${item.type}:${item.id}`}
-              className="flex items-center gap-3 px-3 py-2.5 rounded-md hover:bg-muted/40 group"
+              className="flex items-center gap-2 px-2 py-2.5 rounded-md hover:bg-muted/40 group md:gap-3 md:px-3"
             >
               {trashItemIcon(item.type)}
               <span className="flex-1 min-w-0">
@@ -138,25 +138,25 @@ export function TrashPanel({
                   Deleted {new Date(item.archivedAt).toLocaleDateString()}
                 </span>
               </span>
-              <span className="flex w-44 shrink-0 min-w-0">
+              <span className="hidden w-44 shrink-0 min-w-0 md:flex">
                 <LocationLink location={locateFolder(scopes, item.parentFolderId)} onNavigate={onNavigate} />
               </span>
-              <div className="flex items-center gap-1 shrink-0 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+              <div className="flex items-center gap-1 shrink-0 opacity-0 group-hover:opacity-100 focus-within:opacity-100 touch:opacity-100 transition-opacity">
                 <button
                   type="button"
                   onClick={() => void restore(item)}
                   title="Restore"
-                  className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+                  className="inline-flex items-center justify-center gap-1 rounded px-2 py-1 text-xs text-muted-foreground hover:bg-muted/60 hover:text-foreground touch:min-h-10 touch:min-w-10"
                 >
-                  <RotateCcw className="w-3.5 h-3.5" /> Restore
+                  <RotateCcw className="w-3.5 h-3.5" /> <span className="max-md:sr-only">Restore</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => void purge(item)}
                   title="Delete permanently"
-                  className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs text-destructive hover:bg-destructive/10"
+                  className="inline-flex items-center justify-center gap-1 rounded px-2 py-1 text-xs text-destructive hover:bg-destructive/10 touch:min-h-10 touch:min-w-10"
                 >
-                  <Trash2 className="w-3.5 h-3.5" /> Delete
+                  <Trash2 className="w-3.5 h-3.5" /> <span className="max-md:sr-only">Delete</span>
                 </button>
               </div>
             </div>

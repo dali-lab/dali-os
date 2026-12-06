@@ -327,14 +327,12 @@ export function CommentsRail({
                     />
                   </div>
                 ) : (
-                  // Actions stay out of the way until the thread is hovered or
-                  // keyboard-focused, so the list reads as plain conversation.
-                  <div className="mt-1.5 flex items-center gap-3 pl-7 text-[11px] opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
+                  <div className="mt-1.5 flex items-center gap-3 pl-7 text-[11px] opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 touch:opacity-100">
                     {canComment && (
                       <button
                         type="button"
                         onClick={() => setReplyTo(t.root.id)}
-                        className="text-muted-foreground hover:text-foreground"
+                        className="text-muted-foreground hover:text-foreground touch:min-h-8 touch:px-2"
                       >
                         Reply
                       </button>
@@ -344,7 +342,7 @@ export function CommentsRail({
                         type="button"
                         disabled={busy}
                         onClick={() => remove(t.root.id)}
-                        className="flex items-center gap-0.5 text-muted-foreground hover:text-destructive"
+                        className="flex items-center gap-0.5 text-muted-foreground hover:text-destructive touch:min-h-8 touch:px-2"
                       >
                         <Trash2 className="h-3 w-3" /> Delete
                       </button>

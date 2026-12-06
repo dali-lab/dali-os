@@ -954,6 +954,7 @@ function CalendarScreen({ data }: { data: LoaderData }) {
                 <WeekGrid
                   fillAndScroll
                   clean
+                  fitWidth={isMobile && view === "day"}
                   days={days}
                   timezone={data.timezone}
                   clickDurationHours={data.defaultEventDurationMin / 60}

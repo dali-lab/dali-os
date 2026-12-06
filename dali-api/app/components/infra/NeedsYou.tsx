@@ -148,9 +148,9 @@ export function NeedsYou({
             {items.map((item) => (
               <li
                 key={item.id}
-                className="grid grid-cols-[6.5rem_1fr_auto] items-center gap-4 border-t border-os-container/70 px-5 py-3 first:border-t-0"
+                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 border-t border-os-container/70 px-4 py-3 first:border-t-0 sm:grid-cols-[6.5rem_1fr_auto] sm:gap-4 sm:px-5"
               >
-                <span>
+                <span className="col-span-2 sm:col-span-1">
                   <Pill tone={TAG_TONE[item.tag]} size="sm">
                     {item.tag}
                   </Pill>

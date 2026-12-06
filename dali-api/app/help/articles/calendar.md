@@ -56,6 +56,7 @@ DALI OS does not edit events on calendars you cannot write to.
 - **Today**, the arrows and the small month move you through dates.
 - **Calendar** and **Timesheet** switch the grid between your events and your logged hours. In Timesheet mode on the Week or Day view, the main button reads **Log hours**.
 - **Add event** creates an event. Add guests and it becomes a meeting. See [Meetings](/help/articles/meetings).
+- On a phone or tablet, swipe the grid to scroll. To start an event at a time, press and hold that spot on the grid, then drag to set its length.
 - The door icon (**Room booking**) opens [Rooms](/rooms).
 - Click any event to see its details, answer an invite, propose a new time, edit it or delete it.
 - Shaded bands on the Week and Day views are your working hours.

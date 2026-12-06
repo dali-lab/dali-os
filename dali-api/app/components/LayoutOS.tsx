@@ -447,7 +447,7 @@ export function LayoutOS({
         <div className="flex items-center gap-3">
           <button
             type="button"
-            className="-ml-1.5 p-1.5 text-os-grey hover:text-foreground"
+            className="-ml-1.5 inline-flex items-center justify-center p-1.5 text-os-grey hover:text-foreground touch:min-h-10 touch:min-w-10"
             aria-label={mobileNavOpen ? 'Close navigation menu' : 'Open navigation menu'}
             aria-expanded={mobileNavOpen}
             aria-controls="os-mobile-nav"
@@ -463,12 +463,12 @@ export function LayoutOS({
             dali.os
           </button>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 touch:gap-1">
           <button
             type="button"
             onClick={() => setPaletteOpen(true)}
-            className="p-1.5 text-os-grey hover:text-foreground"
-            aria-label="Search (⌘K)"
+            className="inline-flex items-center justify-center p-1.5 text-os-grey hover:text-foreground touch:min-h-10 touch:min-w-10"
+            aria-label="Search"
             title="Search (⌘K)"
           >
             <Search className="h-5 w-5" />
@@ -476,8 +476,8 @@ export function LayoutOS({
           <button
             type="button"
             {...tabClickProps({ url: '/notifications', label: 'My Tasks' })}
-            className="relative p-1.5 text-os-grey hover:text-foreground"
-            aria-label={`My Tasks — ${taskCount} open`}
+            className="relative inline-flex items-center justify-center p-1.5 text-os-grey hover:text-foreground touch:min-h-10 touch:min-w-10"
+            aria-label={`My Tasks, ${taskCount} open`}
           >
             <Bell className="h-5 w-5" />
             {taskCount > 0 && (

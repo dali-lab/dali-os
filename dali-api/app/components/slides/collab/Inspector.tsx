@@ -172,7 +172,7 @@ export function Inspector({
   const activeStyle = element?.textStyle ?? textSlot?.style ?? null;
 
   return (
-    <aside aria-label="Inspector" className="flex min-h-0 w-62 shrink-0 flex-col gap-4 overflow-y-auto border-l border-os-container p-3">
+    <aside aria-label="Inspector" className="flex min-h-0 w-62 shrink-0 flex-col gap-4 overflow-y-auto border-l border-os-container p-3 max-md:absolute max-md:inset-y-0 max-md:right-0 max-md:z-30 max-md:max-w-full max-md:bg-os-card max-md:shadow-lg">
       <Segmented
         ariaLabel="Inspector"
         fullWidth

@@ -410,14 +410,15 @@ export function StaffingBoard({
   }, [board, externalCardsByProject]);
 
   function handleDragEnd(event: DragEndEvent) {
-    if (!canManage) return;
     const overId = event.over?.id;
     if (!overId || typeof overId !== "string") return;
     const data = event.active.data.current as { userId?: string; fromColumn?: string } | undefined;
-    const userId = data?.userId;
-    const fromColumn = data?.fromColumn ?? UNASSIGNED;
-    if (!userId) return;
+    if (!data?.userId) return;
+    moveMember(data.userId, data.fromColumn ?? UNASSIGNED, overId);
+  }
 
+  function moveMember(userId: string, fromColumn: string, overId: string) {
+    if (!canManage) return;
     const member = memberById.get(userId);
     if (!member) return;
 
@@ -910,6 +911,15 @@ export function StaffingBoard({
                     : () => void removeFromProject(card.userId, card.columnKey, cardName(card))
             }
             draggable={canManage}
+            moveTargets={
+              canManage && !card.isExternalMentor
+                ? [
+                    { key: UNASSIGNED, label: "Unassigned" },
+                    ...projects.map((p) => ({ key: p.id, label: p.name })),
+                  ].filter((t) => t.key !== card.columnKey)
+                : undefined
+            }
+            onMove={(to) => moveMember(card.userId, card.columnKey, to)}
             dragHandleProps={dragHandleProps}
             isDragging={isDragging}
             mentorSlot={(() => {

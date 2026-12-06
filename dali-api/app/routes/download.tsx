@@ -59,11 +59,12 @@ export async function loader({ request }: Route.LoaderArgs) {
 export default function DownloadPage({ loaderData }: Route.ComponentProps) {
   useOsShellRoot(true);
   const { version, dmgUrl, appImageUrl, windowsUrl } = loaderData;
-  const [os, setOs] = useState<"mac" | "linux" | "windows" | "other" | null>(null);
+  const [os, setOs] = useState<"mac" | "linux" | "windows" | "mobile" | "other" | null>(null);
 
   useEffect(() => {
     const ua = navigator.userAgent;
-    if (/Mac/i.test(ua)) setOs("mac");
+    if (/iPhone|iPad|iPod|Android/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1)) setOs("mobile");
+    else if (/Mac/i.test(ua)) setOs("mac");
     else if (/Linux/i.test(ua)) setOs("linux");
     else if (/Windows/i.test(ua)) setOs("windows");
     else setOs("other");
@@ -72,6 +73,7 @@ export default function DownloadPage({ loaderData }: Route.ComponentProps) {
   const isLinux = os === "linux";
   const isWindows = os === "windows";
   const isUnknown = os === "other";
+  const isMobile = os === "mobile";
 
   return (
     <div className="os-shell min-h-screen bg-os-bg text-foreground flex items-center justify-center px-4 py-12">
@@ -83,7 +85,21 @@ export default function DownloadPage({ loaderData }: Route.ComponentProps) {
         <p className="mt-2 text-os-grey">Fast, minimal, and browser-free.</p>
 
         <div className="mt-8 rounded-os-card bg-os-card p-8">
-          {isUnknown ? (
+          {isMobile ? (
+            <div data-testid="download-mobile" className="flex flex-col gap-4">
+              <p className="text-sm text-os-grey">
+                The desktop app runs on a computer. Open this page on your Mac, Windows or Linux computer to install it.
+              </p>
+              <p className="text-xs text-os-muted">
+                Other downloads:{" "}
+                <a href={dmgUrl} className="underline hover:text-foreground">macOS</a>
+                {" · "}
+                <a href={windowsUrl} className="underline hover:text-foreground">Windows</a>
+                {" · "}
+                <a href={appImageUrl} className="underline hover:text-foreground">Linux</a>
+              </p>
+            </div>
+          ) : isUnknown ? (
             <p className="rounded-os-item bg-os-well px-4 py-2 text-xs text-os-amber">
               DALI OS desktop is available for macOS, Linux, and Windows.
             </p>
@@ -136,7 +152,7 @@ export default function DownloadPage({ loaderData }: Route.ComponentProps) {
           )}
         </div>
 
-        <p className="mt-6 text-xs text-os-muted">
+        <p className={`mt-6 text-xs text-os-muted ${isMobile ? "hidden" : ""}`}>
           {isLinux
             ? "Requires a Linux desktop with Secret Service support (GNOME Keyring or KWallet)."
             : isWindows

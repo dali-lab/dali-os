@@ -1,11 +1,12 @@
 import { useState, type ReactNode } from "react";
-import { GraduationCap, Plus } from "lucide-react";
+import { ArrowRightLeft, GraduationCap, Plus } from "lucide-react";
+import { IconButton } from "~/components/ui/IconButton";
 import { fullName as buildFullName } from "~/lib/display";
 import { Avatar } from "~/components/ui/Avatar";
 import { RolePills } from "~/components/ui/RolePills";
 import { ALL_LEVELS, type Level } from "~/lib/level";
 import { UNASSIGNED, type DomainLevel, type MemberCardModel } from "../lib/staffing-board";
-import { Select, Tooltip, InfoTip } from "~/components/ui/floating";
+import { Menu, Select, Tooltip, InfoTip } from "~/components/ui/floating";
 import { cn } from "~/lib/cn";
 
 const LEVEL_BADGE: Record<Level, string> = {
@@ -55,6 +56,8 @@ type Props = {
    * project columns — Unassigned cards have no assignment to edit.
    */
   onToggleAssignmentDomain?: (domainId: string) => void;
+  moveTargets?: { key: string; label: string }[];
+  onMove?: (columnKey: string) => void;
 };
 
 export function MemberCard({
@@ -73,6 +76,8 @@ export function MemberCard({
   onAddDomain,
   assignmentDomainIds,
   onToggleAssignmentDomain,
+  moveTargets,
+  onMove,
 }: Props) {
   const fullName = buildFullName(card);
 
@@ -127,6 +132,8 @@ export function MemberCard({
         onAddDomain={onAddDomain}
         assignmentDomainIds={assignmentDomainIds}
         onToggleAssignmentDomain={onToggleAssignmentDomain}
+        moveTargets={moveTargets}
+        onMove={onMove}
       />
       {mentorSlot && (
         // Keep drag/click off the mentorship control: a press here must not
@@ -209,6 +216,8 @@ function MemberCardBody({
   onAddDomain,
   assignmentDomainIds,
   onToggleAssignmentDomain,
+  moveTargets,
+  onMove,
 }: {
   card: MemberCardModel;
   fullName: string;
@@ -220,6 +229,8 @@ function MemberCardBody({
   onAddDomain?: (domainId: string, level: Level) => void;
   assignmentDomainIds?: string[];
   onToggleAssignmentDomain?: (domainId: string) => void;
+  moveTargets?: { key: string; label: string }[];
+  onMove?: (columnKey: string) => void;
 }) {
   return (
     <>
@@ -262,6 +273,22 @@ function MemberCardBody({
             className="mt-0.5"
           />
         </div>
+        {onMove && moveTargets && moveTargets.length > 0 && (
+          <span
+            className="hidden touch:inline-flex"
+            onClick={(e) => e.stopPropagation()}
+            onPointerDown={(e) => e.stopPropagation()}
+            onKeyDown={(e) => e.stopPropagation()}
+          >
+            <Menu align="right" ariaLabel={`Move ${fullName} to`} trigger={<IconButton label="Move to" icon={ArrowRightLeft} className="-my-1.5" />}>
+              {moveTargets.map((t) => (
+                <Menu.Item key={t.key} onSelect={() => onMove(t.key)}>
+                  {t.label}
+                </Menu.Item>
+              ))}
+            </Menu>
+          </span>
+        )}
         {onRemove && (
           <Tooltip
             content={

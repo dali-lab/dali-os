@@ -675,7 +675,7 @@ export function FolderPicker(props: FolderPickerProps) {
                           e.stopPropagation();
                           drillInto(row.dest.driveId, row.kind === "drive" ? null : row.dest.folderId);
                         }}
-                        className="shrink-0 rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                        className="shrink-0 rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground touch:-my-2 touch:inline-flex touch:min-h-10 touch:min-w-10 touch:items-center touch:justify-center"
                       >
                         <ChevronRight className="h-4 w-4" aria-hidden />
                       </button>

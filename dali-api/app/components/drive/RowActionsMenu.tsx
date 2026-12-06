@@ -15,7 +15,7 @@ import type { DriveItem } from "~/drive/lib/drive.server";
 import { Menu } from "~/components/ui/floating";
 import { menuEntries, type MenuEntry } from "~/components/drive/item-menu";
 import { isPageFolder } from "~/components/drive/receiver-options";
-import { OpenBesideButton, OpenBesideMenuItem } from "./beside";
+import { OpenBesideButton, OpenBesideMenuItem, ROW_ACTION_BUTTON } from "./beside";
 import type { RowActions } from "./row-types";
 
 // Menu.Item nodes shared by the row "⋯" dropdown and the right-click menu.
@@ -136,7 +136,7 @@ export function RowActionsMenu({
           data-testid={`drive-item-actions-${item.id}`}
           onClick={(e) => e.stopPropagation()}
           onPointerDown={(e) => e.stopPropagation()}
-          className="shrink-0 rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-muted/60 hover:text-foreground group-hover:opacity-100 focus-visible:opacity-100"
+          className={ROW_ACTION_BUTTON}
         >
           <MoreHorizontal className="h-4 w-4" />
         </button>

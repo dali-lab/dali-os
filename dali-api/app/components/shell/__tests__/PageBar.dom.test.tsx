@@ -255,3 +255,30 @@ describe("PageBar recording pill", () => {
     expect(barButtons().indexOf("Stop recording")).toBeLessThan(barButtons().indexOf("Page action"));
   });
 });
+
+describe("PageBar on a phone", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  function narrow(matches: boolean) {
+    vi.stubGlobal("matchMedia", (media: string) => ({ matches, media, addEventListener() {}, removeEventListener() {} }));
+  }
+
+  it("moves the star into the menu and keeps More actions outside the scrolling cluster", async () => {
+    narrow(true);
+    await mount();
+    const starButton = container.querySelector<HTMLElement>('button[aria-label="Add this page to favorites"]')!;
+    expect(starButton.className).toContain("max-md:hidden");
+    const scroller = starButton.closest(".overflow-x-auto")!;
+    expect(scroller.className).toContain("md:contents");
+    expect(scroller.contains(container.querySelector('button[aria-label="More actions"]'))).toBe(false);
+    await openMenu();
+    expect(menuItems().map((el) => el.textContent)).toContain("Add to favorites");
+  });
+
+  it("keeps the star out of the menu at desktop widths", async () => {
+    narrow(false);
+    await mount();
+    await openMenu();
+    expect(menuItems().map((el) => el.textContent)).not.toContain("Add to favorites");
+  });
+});

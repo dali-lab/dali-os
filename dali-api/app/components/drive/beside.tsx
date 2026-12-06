@@ -47,6 +47,9 @@ export function BesideMark({ item }: { item: DriveItem }) {
   return <span className="shrink-0 rounded-full bg-os-container px-2 py-0.5 text-xs font-medium text-os-accent">Open beside</span>;
 }
 
+export const ROW_ACTION_BUTTON =
+  "shrink-0 rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-muted/60 hover:text-foreground group-hover:opacity-100 focus-visible:opacity-100 touch:inline-flex touch:min-h-10 touch:min-w-10 touch:items-center touch:justify-center touch:opacity-100";
+
 export function OpenBesideButton({ item }: { item: DriveItem }) {
   const { openBeside } = useBeside(item);
   if (!openBeside) return null;
@@ -61,7 +64,7 @@ export function OpenBesideButton({ item }: { item: DriveItem }) {
           openBeside();
         }}
         onPointerDown={(e) => e.stopPropagation()}
-        className="shrink-0 rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-muted/60 hover:text-foreground group-hover:opacity-100 focus-visible:opacity-100"
+        className={`${ROW_ACTION_BUTTON} max-md:touch:hidden`}
       >
         <PanelRight className="h-4 w-4" />
       </button>
