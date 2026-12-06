@@ -747,9 +747,8 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
     );
   }
 
-  // Application form (single screen with inline domain management)
   return (
-    <div className="px-6 py-10">
+    <div className="px-6 py-10 touch:pb-24">
       {/* Sticky header: (mobile) section chip strip */}
       <div className="lg:hidden sticky top-0 z-30 -mx-6 px-6 pt-1 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80 mb-2">
         <SectionNavMobile sections={sections} activeSection={activeSection} />
@@ -757,9 +756,9 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
 
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_220px] lg:gap-10">
         <div className="min-w-0">
-          <div className="flex items-center justify-between gap-3 mb-2">
-            <h2 className="font-heading text-4xl font-medium text-foreground">{cycleName} Application</h2>
-            <div className="flex shrink-0 items-center gap-3">
+          <div className="flex flex-col items-start gap-3 mb-2 sm:flex-row sm:items-center sm:justify-between">
+            <h2 className="font-heading text-4xl font-medium text-foreground max-sm:break-words max-sm:max-w-full">{cycleName} Application</h2>
+            <div className="flex shrink-0 flex-wrap items-center gap-3 sm:flex-nowrap">
               {submitting ? (
                 <Pill outline>Submitting...</Pill>
               ) : Object.keys(wordCountErrors).length > 0 ? (

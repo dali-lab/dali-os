@@ -7,6 +7,8 @@ import { buttonClasses } from "~/components/ui/Button";
 import { Select, type SelectOption, InfoTip } from "~/components/ui/floating";
 import { useDialog } from "~/components/ui/dialog";
 import { modalCardClass } from "~/components/os-chrome";
+import { TOUCH_HIT_AREA } from "~/components/ui/touch-target";
+import { cn } from "~/lib/cn";
 import { audienceLine, type Audience, type InheritedScope } from "~/drive/lib/page-audience";
 
 // One Share dialog for every document — Project, Lab, EducationOffering and
@@ -497,7 +499,7 @@ export function ShareDialog({
                     onClick={() =>
                       void run({ intent: "share-remove", shareId: s.id }, refresh)
                     }
-                    className="text-muted-foreground hover:text-destructive transition-colors"
+                    className={cn("text-muted-foreground hover:text-destructive transition-colors", TOUCH_HIT_AREA)}
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>

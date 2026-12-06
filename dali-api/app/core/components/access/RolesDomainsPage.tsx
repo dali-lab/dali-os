@@ -182,7 +182,7 @@ export function RolesDomainsPage({ data }: { data: Data }) {
         </p>
       )}
 
-      <div className={cn(os.panel, "no-scrollbar overflow-x-auto")}>
+      <div className={cn(os.panel, "relative no-scrollbar overflow-x-auto")}>
         <table className="w-full min-w-[820px]">
           <thead>
             <tr className="text-left text-xs font-semibold text-os-muted">

@@ -11,6 +11,7 @@ import {
   MoreHorizontal,
   Pencil,
   Trash2,
+  FolderInput,
 } from "lucide-react";
 import { Select, type SelectOption, Menu } from "~/components/ui/floating";
 import { AddFormModal } from "./AddFormModal";
@@ -187,6 +188,15 @@ export function ManageMaterials({
     );
   }
 
+  const moveTo = (id: string, kind: "page" | "file", parentId: string | null): MoveTo | undefined => {
+    const options = [
+      ...(parentId ? [{ id: null, label: "Top level" }] : []),
+      ...folders.filter((f) => f.id !== parentId).map((f) => ({ id: f.id, label: f.title })),
+    ];
+    if (folders.length === 0 || options.length === 0) return undefined;
+    return { options, onMove: (target) => move({ id, kind }, target) };
+  };
+
   const dropProps = (target: string | "root") => ({
     onDragOver: (e: React.DragEvent) => {
       if (!dragged) return;
@@ -351,6 +361,7 @@ export function ManageMaterials({
                     favorited={favorites.has(p.id)}
                     onRename={() => renameItem("page", p.id, p.title)}
                     onDelete={() => deleteItem("page", p.id, p.title)}
+                    moveTo={moveTo(p.id, "page", null)}
                   />
                   {sessions.length > 0 && (
                     <SessionSelect
@@ -386,6 +397,7 @@ export function ManageMaterials({
                           favorited={favorites.has(c.id)}
                           onRename={() => renameItem("page", c.id, c.title)}
                           onDelete={() => deleteItem("page", c.id, c.title)}
+                          moveTo={moveTo(c.id, "page", p.id)}
                         />
                         {sessions.length > 0 && (
                           <SessionSelect
@@ -417,6 +429,7 @@ export function ManageMaterials({
                           title={f.title}
                           onRename={() => renameItem("file", f.id, f.title)}
                           onDelete={() => deleteItem("file", f.id, f.title)}
+                          moveTo={moveTo(f.id, "file", p.id)}
                         />
                         {sessions.length > 0 && (
                           <SessionSelect
@@ -454,6 +467,7 @@ export function ManageMaterials({
                   title={f.title}
                   onRename={() => renameItem("file", f.id, f.title)}
                   onDelete={() => deleteItem("file", f.id, f.title)}
+                  moveTo={moveTo(f.id, "file", null)}
                 />
                 {sessions.length > 0 && (
                   <SessionSelect
@@ -600,16 +614,18 @@ function SessionSelect({
   );
 }
 
-/** Per-row ⋯ actions menu (Rename / Delete), mirroring the standard Drive's
- *  item actions. Renders nothing when neither handler is provided. */
+type MoveTo = { options: { id: string | null; label: string }[]; onMove: (target: string | null) => void };
+
 function RowMenu({
   onRename,
   onDelete,
+  moveTo,
 }: {
   onRename?: () => void;
   onDelete?: () => void;
+  moveTo?: MoveTo;
 }) {
-  if (!onRename && !onDelete) return null;
+  if (!onRename && !onDelete && !moveTo) return null;
   return (
     <Menu
       align="right"
@@ -629,6 +645,15 @@ function RowMenu({
           Rename
         </Menu.Item>
       )}
+      {moveTo && (
+        <Menu.Sub label="Move to" icon={<FolderInput className="h-3.5 w-3.5" />}>
+          {moveTo.options.map((o) => (
+            <Menu.Item key={o.id ?? "top"} onSelect={() => moveTo.onMove(o.id)}>
+              {o.label}
+            </Menu.Item>
+          ))}
+        </Menu.Sub>
+      )}
       {onDelete && (
         <Menu.Item icon={<Trash2 className="h-3.5 w-3.5" />} onSelect={onDelete}>
           Delete
@@ -644,11 +669,13 @@ function FileRow({
   title,
   onRename,
   onDelete,
+  moveTo,
 }: {
   href: string;
   title: string;
   onRename?: () => void;
   onDelete?: () => void;
+  moveTo?: MoveTo;
 }) {
   return (
     <div className="flex min-w-0 flex-1 items-center gap-2">
@@ -665,7 +692,7 @@ function FileRow({
         File
       </span>
       <div className="ml-auto shrink-0">
-        <RowMenu onRename={onRename} onDelete={onDelete} />
+        <RowMenu onRename={onRename} onDelete={onDelete} moveTo={moveTo} />
       </div>
     </div>
   );
@@ -684,6 +711,7 @@ function DocRow({
   favorited = false,
   onRename,
   onDelete,
+  moveTo,
 }: {
   id: string;
   title: string;
@@ -692,6 +720,7 @@ function DocRow({
   favorited?: boolean;
   onRename?: () => void;
   onDelete?: () => void;
+  moveTo?: MoveTo;
 }) {
   const shared = kind === "shared";
   const Icon = shared ? Users : FileText;
@@ -720,7 +749,7 @@ function DocRow({
       </Link>
       <div className="flex shrink-0 items-center gap-1">
         <FavoriteStar pageId={id} favorited={favorited} />
-        <RowMenu onRename={onRename} onDelete={onDelete} />
+        <RowMenu onRename={onRename} onDelete={onDelete} moveTo={moveTo} />
       </div>
     </div>
   );

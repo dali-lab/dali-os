@@ -169,6 +169,25 @@ describe("DocsLayout", () => {
     expect(container.textContent).toContain("Article");
   });
 
+  it("hides the side nav below md and offers the topics in a drawer named after the current page", () => {
+    mountLayout();
+    const sideNav = container.querySelector('nav[aria-label="Developer docs"]')!;
+    expect(sideNav.className).toContain("hidden");
+    expect(sideNav.className).toContain("md:flex");
+    expect(container.firstElementChild!.className).toContain("flex-col");
+    expect(container.firstElementChild!.className).toContain("md:flex-row");
+    const trigger = container.querySelector<HTMLButtonElement>('[data-testid="docs-mobile-nav"]')!;
+    expect(trigger.parentElement!.className).toBe("md:hidden");
+    expect(trigger.textContent).toBe("Two");
+    expect(document.querySelectorAll('nav[aria-label="Developer docs"]')).toHaveLength(1);
+    act(() => trigger.click());
+    const drawerNav = Array.from(document.querySelectorAll<HTMLElement>('nav[aria-label="Developer docs"]')).find((n) => n !== sideNav)!;
+    expect(drawerNav.className).not.toContain("hidden");
+    const link = Array.from(drawerNav.querySelectorAll("a")).find((a) => a.textContent === "One")!;
+    act(() => link.click());
+    expect(document.querySelectorAll('nav[aria-label="Developer docs"]')).toHaveLength(1);
+  });
+
   it("omits the outline when the page has no h2s", () => {
     mount(createElement(DocsLayout, { nav: [], outline: [], children: "x" }));
     expect(container.querySelector('nav[aria-label="On this page"]')).toBeNull();

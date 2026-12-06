@@ -525,7 +525,7 @@ function TabMenu({ notebook, tab, current }: { notebook: NotebookView; tab: Note
             aria-label={`Options for ${tab.label}`}
             className={cn(
               "shrink-0 rounded-full p-1 transition-opacity hover:bg-os-container-hi focus-visible:opacity-100 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100",
-              current ? "text-os-accent" : "text-os-grey hover:text-foreground lg:opacity-0",
+              current ? "text-os-accent" : "text-os-grey hover:text-foreground lg:opacity-0 lg:touch:opacity-100",
             )}
           >
             <EllipsisVertical className="h-4 w-4" aria-hidden />

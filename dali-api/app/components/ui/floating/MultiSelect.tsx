@@ -17,6 +17,7 @@ import {
 } from "@floating-ui/react";
 import { Check, ChevronDown, X } from "lucide-react";
 import { cn } from "~/lib/cn";
+import { TOUCH_HIT_AREA } from "~/components/ui/touch-target";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { usePanelClass, useSelectTriggerClass } from "./os-styles";
 import type { SelectOption } from "./Select";
@@ -369,7 +370,7 @@ export function MultiSelect<T extends string = string>({
                   disabled={disabled}
                   onClick={() => toggle(o.value)}
                   aria-label={`Remove ${o.label}`}
-                  className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-os-grey transition-colors hover:bg-os-container hover:text-foreground"
+                  className={cn("flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-os-grey transition-colors hover:bg-os-container hover:text-foreground", TOUCH_HIT_AREA)}
                 >
                   <X className="h-3 w-3" aria-hidden />
                 </button>

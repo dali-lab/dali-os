@@ -1,4 +1,4 @@
-import { LayoutGrid as GridIcon, Minimize2, PanelRight, Redo2, Undo2 } from "lucide-react";
+import { LayoutGrid as GridIcon, Minimize2, PanelLeft, PanelRight, Redo2, Undo2 } from "lucide-react";
 import { Button } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
 import type { ArmedTool } from "./FreeformLayer";
@@ -23,6 +23,8 @@ export function EditorToolbar({
   onToggleInspector,
   focus = false,
   onExitFocus,
+  slidesOpen = false,
+  onToggleSlides,
 }: {
   canUndo: boolean;
   canRedo: boolean;
@@ -40,9 +42,14 @@ export function EditorToolbar({
   onToggleInspector?: () => void;
   focus?: boolean;
   onExitFocus?: () => void;
+  slidesOpen?: boolean;
+  onToggleSlides?: () => void;
 }) {
   return (
-    <div role="toolbar" aria-label="Slide tools" className="flex shrink-0 items-center gap-1 border-b border-os-container px-3 py-1.5">
+    <div role="toolbar" aria-label="Slide tools" className="flex shrink-0 items-center gap-1 border-b border-os-container px-3 py-1.5 max-md:overflow-x-auto max-md:px-2">
+      {onToggleSlides && (
+        <IconButton label={slidesOpen ? "Hide slides" : "Show slides"} icon={PanelLeft} aria-pressed={slidesOpen} onClick={onToggleSlides} />
+      )}
       <IconButton label="Undo" icon={Undo2} disabled={!canUndo} onClick={onUndo} />
       <IconButton label="Redo" icon={Redo2} disabled={!canRedo} onClick={onRedo} />
       {!focus && <span aria-hidden className="mx-1 h-5 w-px bg-os-container" />}

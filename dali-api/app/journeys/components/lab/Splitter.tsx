@@ -116,12 +116,12 @@ export function Splitter({
         onPointerCancel={onPointerUp}
         onKeyDown={onKeyDown}
         className={cn(
-          "relative shrink-0 bg-os-container transition-colors hover:bg-os-accent/70 focus-visible:bg-os-accent focus-visible:outline-none",
+          "relative shrink-0 touch-none bg-os-container transition-colors hover:bg-os-accent/70 focus-visible:bg-os-accent focus-visible:outline-none",
           dragging && "bg-os-accent",
           horizontal ? "w-px cursor-col-resize" : "h-px cursor-row-resize",
         )}
       >
-        <span className={cn("absolute", horizontal ? "-inset-x-1.5 inset-y-0" : "-inset-y-1.5 inset-x-0")} />
+        <span className={cn("absolute", horizontal ? "-inset-x-1.5 inset-y-0 touch:-inset-x-3" : "-inset-y-1.5 inset-x-0 touch:-inset-y-3")} />
       </div>
       {/* While dragging, iframes underneath would swallow pointer events. */}
       <div className={cn("min-h-0 min-w-0 flex-1 overflow-hidden", dragging && "pointer-events-none")}>{second}</div>

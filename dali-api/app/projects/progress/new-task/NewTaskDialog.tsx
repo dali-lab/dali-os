@@ -237,7 +237,7 @@ function NewTaskForm() {
             <ChevronRight className="h-3 w-3 text-os-muted" aria-hidden />
             <span className="text-[13px] text-os-grey">New task</span>
           </span>
-          <button type="button" aria-label="Close" onClick={() => void requestClose()} className="ml-auto text-os-muted hover:text-os-fg">
+          <button type="button" aria-label="Close" onClick={() => void requestClose()} className="ml-auto text-os-muted hover:text-os-fg touch:-my-3 touch:-mr-3 touch:inline-flex touch:min-h-[40px] touch:min-w-[40px] touch:items-center touch:justify-center">
             <X className="h-4 w-4" aria-hidden />
           </button>
         </div>

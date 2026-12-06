@@ -3,6 +3,8 @@ import { buttonClasses } from "~/components/ui/Button";
 import { X, Plus, Check } from "lucide-react";
 import { Popover } from "~/components/ui/floating";
 import { Z } from "~/components/ui/z";
+import { TOUCH_HIT_AREA } from "~/components/ui/touch-target";
+import { cn } from "~/lib/cn";
 import { TextInput } from "~/components/ui/TextInput";
 
 export function canManageDocTags(isCore: boolean, workspaceType: string): boolean {
@@ -116,7 +118,7 @@ export function TagPicker({
               type="button"
               disabled={busy}
               onClick={() => apply(t, "remove")}
-              className="hover:text-foreground disabled:opacity-50"
+              className={cn("hover:text-foreground disabled:opacity-50", TOUCH_HIT_AREA)}
               aria-label={`Remove ${t.label}`}
             >
               <X className="w-3 h-3" />

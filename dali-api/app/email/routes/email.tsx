@@ -33,6 +33,7 @@ import { PersonalInboxConsent } from "~/email/components/PersonalInboxConsent";
 import { UnreadBadge } from "~/email/components/UnreadBadge";
 import { Composer } from "~/email/components/Composer";
 import { ThreadView } from "~/email/components/ThreadView";
+import { MobileMailboxPicker } from "~/email/components/MobileMailboxPicker";
 import { inboxDot, recipientDirectory, senderName, shortDate } from "~/email/lib/format";
 import { MAIL_FOLDERS, type MailFolderKey } from "~/email/lib/folders";
 import { mergeFeed, pushedOff, threadRef } from "~/email/lib/feed";
@@ -375,6 +376,24 @@ export default function EmailPage() {
             )}
             aria-label="Messages"
           >
+            <MobileMailboxPicker
+              inboxes={inboxes}
+              inbox={data.inbox}
+              folder={data.view === "drafts" ? "drafts" : data.folder}
+              draftCount={data.drafts.length}
+              onInbox={(id) =>
+                navigate(withParams(id ? { inbox: id, view: null, t: null, in: null } : { inbox: null, view: null, t: null }))
+              }
+              onFolder={(key) =>
+                navigate(
+                  withParams(
+                    key === "drafts"
+                      ? { view: "drafts", t: null }
+                      : { folder: key === "inbox" ? null : key, view: null, t: null },
+                  ),
+                )
+              }
+            />
             <form
               className="relative"
               onSubmit={(e) => {

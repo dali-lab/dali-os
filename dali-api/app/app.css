@@ -2637,3 +2637,21 @@ html.dark .guest-page {
     opacity: 1;
   }
 }
+
+/* iOS zooms the page when a focused field is under 16px. */
+@media (hover: none) and (pointer: coarse) {
+  :is(
+      input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="button"], [type="submit"], [type="reset"], [type="image"]),
+      textarea,
+      select
+    ):not([class*="text-lg"], [class*="text-xl"], [class*="text-2xl"], [class*="text-3xl"], [class*="text-4xl"], [class*="text-5xl"], [class*="text-6xl"]) {
+    font-size: max(16px, 1em) !important;
+  }
+}
+
+@media (hover: none) {
+  .os-icon-btn {
+    min-width: 40px;
+    min-height: 40px;
+  }
+}

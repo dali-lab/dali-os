@@ -209,12 +209,12 @@ export function LinkFormsModal({
       {domains.length === 0 ? (
         <p className="text-sm text-muted-foreground">No domains have pairs yet.</p>
       ) : (
-        <div className="flex gap-6">
+        <div className="flex flex-col gap-4 sm:flex-row sm:gap-6">
           <div
             role="tablist"
             aria-label="Domains"
             aria-orientation="vertical"
-            className="flex w-44 shrink-0 flex-col gap-0.5 border-r border-os-container pr-3"
+            className="flex shrink-0 gap-0.5 overflow-x-auto border-b border-os-container pb-2 sm:w-44 sm:flex-col sm:overflow-visible sm:border-b-0 sm:border-r sm:pb-0 sm:pr-3"
           >
             {domains.map((d) => (
               <button
@@ -224,7 +224,7 @@ export function LinkFormsModal({
                 aria-selected={d.id === domainId}
                 onClick={() => setDomainId(d.id)}
                 className={cn(
-                  "rounded-lg px-3 py-2 text-left text-sm transition-colors",
+                  "shrink-0 whitespace-nowrap rounded-lg px-3 py-2 text-left text-sm transition-colors sm:whitespace-normal",
                   d.id === domainId
                     ? "bg-os-container font-semibold text-foreground"
                     : "text-os-grey hover:text-foreground",

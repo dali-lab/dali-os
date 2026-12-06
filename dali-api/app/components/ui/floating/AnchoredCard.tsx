@@ -13,6 +13,7 @@ import {
 } from "@floating-ui/react";
 import { cn } from "~/lib/cn";
 import { Z } from "~/components/ui/z";
+import { useIsMobile } from "~/hooks/useIsMobile";
 import { isInFloatingLayer } from "./outside";
 
 const MARGIN = 8;
@@ -40,6 +41,8 @@ export function AnchoredCard({
   children: ReactNode;
 }) {
   const [dragPos, setDragPos] = useState<{ left: number; top: number } | null>(null);
+  const narrow = useIsMobile();
+  const anchored = !!anchor && !narrow;
 
   const { refs, floatingStyles, context } = useFloating({
     open: true,
@@ -98,7 +101,7 @@ export function AnchoredCard({
 
   const style = dragPos
     ? { position: "fixed" as const, left: dragPos.left, top: dragPos.top }
-    : anchor
+    : anchored
       ? floatingStyles
       : { position: "fixed" as const, left: "50%", top: UNANCHORED_TOP, transform: "translateX(-50%)" };
 
@@ -115,7 +118,12 @@ export function AnchoredCard({
               startDrag(e);
             },
           })}
-          className={cn("fixed", Z.modal, className)}
+          className={cn(
+            "fixed",
+            Z.modal,
+            className,
+            "max-md:max-h-[calc(100dvh-80px)] max-md:max-w-[calc(100vw-16px)] max-md:overflow-y-auto",
+          )}
           style={style}
         >
           {children}

@@ -152,7 +152,7 @@ export function Figure({
 
 /** Table dress for the admin pages' full-width tables. */
 export const adminTable = {
-  wrap: "rounded-os-card bg-os-card overflow-x-auto",
+  wrap: "relative rounded-os-card bg-os-card overflow-x-auto",
   th: "whitespace-nowrap px-4 py-3 text-left text-xs font-semibold text-os-muted first:pl-6 last:pr-6",
   td: "px-4 py-3.5 text-sm first:pl-6 last:pr-6",
   row: "border-t border-os-container/70",

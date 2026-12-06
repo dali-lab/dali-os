@@ -16,7 +16,7 @@ afterEach(() => {
   container.remove();
 });
 
-async function renderButton() {
+async function renderButton(mobileSlot?: HTMLElement) {
   const Stub = createRoutesStub([
     {
       path: "*",
@@ -24,7 +24,7 @@ async function renderButton() {
         createElement(
           ToastProvider,
           null,
-          createElement(FeedbackButton, { pagePath: "/", onOpenFeed: () => {} }),
+          createElement(FeedbackButton, { pagePath: "/", onOpenFeed: () => {}, mobileSlot }),
         ),
     },
   ]);
@@ -60,5 +60,26 @@ describe("FeedbackButton menu", () => {
     });
     const items = [...document.querySelectorAll('[role="menuitem"]')].map((el) => el.textContent);
     expect(items).toEqual(["View requests", "Send feedback"]);
+  });
+});
+
+describe("FeedbackButton on a phone", () => {
+  it("moves into the mobile top bar slot and hides the floating button below md", async () => {
+    const slot = document.createElement("span");
+    document.body.appendChild(slot);
+    await renderButton(slot);
+    expect(container.querySelector(".fixed")!.className).toContain("max-md:hidden");
+    const inBar = slot.querySelector<HTMLButtonElement>('button[aria-label="Feedback"]')!;
+    expect(inBar.className).toContain("touch:min-h-[40px]");
+    await act(async () => {
+      inBar.click();
+    });
+    expect(document.querySelector('[role="menu"]')?.textContent).toContain("Send feedback");
+    slot.remove();
+  });
+
+  it("keeps the floating button everywhere when there is no top bar slot", async () => {
+    await renderButton();
+    expect(container.querySelector(".fixed")!.className).not.toContain("max-md:hidden");
   });
 });

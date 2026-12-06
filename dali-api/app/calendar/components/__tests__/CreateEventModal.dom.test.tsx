@@ -329,3 +329,19 @@ describe("CreateEventModal plain event", () => {
     expect(options).toMatchObject({ method: "post", navigate: false, fetcherKey: expect.stringMatching(/^cal:bg:event-create:/) });
   });
 });
+
+describe("CreateEventModal on phones", () => {
+  it("scrolls the whole card and puts the form, with Close, above the availability grid", async () => {
+    await mount({ groups: [atlas], initialGroupIds: ["g-atlas"] });
+    const form = document.body.querySelector<HTMLElement>("[data-testid='create-event-form-panel']")!;
+    const card = form.parentElement!;
+    expect(card.className).toContain("max-sm:overflow-y-auto");
+    expect(card.className).toContain("sm:flex-row");
+    expect(form.className).toContain("max-sm:order-first");
+    expect(form.className).toContain("max-sm:overflow-visible");
+    expect(form.className).toContain("overflow-y-auto");
+    expect(form.querySelector("button[aria-label='Close']")).not.toBeNull();
+    const availability = [...card.children].find((c) => c !== form && c.className.includes("sm:w-[58%]"))!;
+    expect(availability.className).toContain("max-sm:overflow-visible");
+  });
+});

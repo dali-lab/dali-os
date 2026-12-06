@@ -1,4 +1,5 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useIsMobile } from "~/hooks/useIsMobile";
 import { Link, useNavigate, useRevalidator } from "react-router";
 import { ChevronLeft, ChevronRight, Info, Plus, X } from "lucide-react";
 import { Button, buttonClasses } from "~/components/ui/Button";
@@ -277,6 +278,10 @@ export function LinkEditor(props: LinkEditorProps) {
   };
 
   const [hoursView, setHoursView] = useState<"week" | "list">("week");
+  const isMobile = useIsMobile();
+  useEffect(() => {
+    if (isMobile) setHoursView("list");
+  }, [isMobile]);
   const [customOpen, setCustomOpen] = useState(false);
   const [customText, setCustomText] = useState("");
   const [customError, setCustomError] = useState<string | null>(null);

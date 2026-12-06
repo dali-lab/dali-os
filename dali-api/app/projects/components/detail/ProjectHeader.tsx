@@ -296,6 +296,16 @@ export function ProjectHeader({
                 ))}
               </div>
             )}
+            {canEdit && (
+              <button
+                type="button"
+                onClick={() => setCoverOpen(true)}
+                className="inline-flex h-[26px] items-center gap-1.5 rounded-full border border-os-band-line bg-os-band-chip px-2.5 text-xs font-semibold text-os-on-band md:hidden touch:h-10"
+              >
+                <ImagePlus className="h-4 w-4" aria-hidden />
+                Change cover
+              </button>
+            )}
           </div>
         </div>
         <div className="group relative hidden h-[128px] w-[342px] shrink-0 overflow-hidden rounded-xl md:block">
@@ -312,7 +322,7 @@ export function ProjectHeader({
             <button
               type="button"
               onClick={() => setCoverOpen(true)}
-              className="absolute bottom-2 right-2 inline-flex items-center gap-1.5 rounded-md border border-os-band-line bg-os-band-chip px-2.5 py-1.5 text-xs font-medium text-os-on-band opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100"
+              className="absolute bottom-2 right-2 inline-flex items-center gap-1.5 rounded-md border border-os-band-line bg-os-band-chip px-2.5 py-1.5 text-xs font-medium text-os-on-band opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 touch:opacity-100"
             >
               <ImagePlus className="h-4 w-4" aria-hidden />
               Change cover

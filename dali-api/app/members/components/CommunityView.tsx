@@ -70,7 +70,7 @@ function OpenToMenu({ openTo }: { openTo: CommunityViewData["openTo"] }) {
             <Coffee className="h-3.5 w-3.5" aria-hidden />
           </span>
           <span className="font-bold text-foreground">I'm open to</span>
-          <span className="text-os-grey">{openToSummary(openTo)}</span>
+          <span className="text-os-grey max-sm:hidden">{openToSummary(openTo)}</span>
           <ChevronDown className="h-3.5 w-3.5 text-os-grey" aria-hidden />
         </button>
       }
@@ -188,7 +188,7 @@ export function CommunityView({ data }: { data: CommunityViewData }) {
     <div className="flex min-h-[480px] flex-1 flex-col lg:flex-row">
       <aside
         aria-label="Map"
-        className="flex max-h-[55%] min-h-0 shrink-0 flex-col bg-os-card lg:max-h-none lg:w-[400px]"
+        className="flex max-h-[55%] min-h-0 shrink-0 flex-col bg-os-card max-md:max-h-[50dvh] lg:max-h-none lg:w-[400px]"
       >
         <CommunityColumn
           title="Map"
@@ -240,7 +240,7 @@ export function CommunityView({ data }: { data: CommunityViewData }) {
             className="h-full w-full"
           />
         </div>
-        <div className="pointer-events-none absolute left-3 top-3 z-10 flex items-center gap-3 rounded-full bg-os-card px-3 py-1.5 text-xs text-os-grey shadow">
+        <div className="pointer-events-none absolute left-3 top-3 z-10 flex items-center gap-3 rounded-full bg-os-card px-3 py-1.5 text-xs text-os-grey shadow max-sm:max-w-[calc(100%-10.5rem)] max-sm:flex-wrap max-sm:gap-y-1 max-sm:rounded-os-item">
           <span>People</span>
           <span className="flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 rounded-sm bg-accent-yellow" aria-hidden />

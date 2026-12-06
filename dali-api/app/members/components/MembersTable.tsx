@@ -67,7 +67,7 @@ export function MembersTable({
         <colgroup>
           <col className="w-[46%]" />
           <col />
-          <col className="w-12" />
+          <col className="w-12 touch:w-16" />
         </colgroup>
         <thead>
           <tr className="border-b border-border/40 text-[11px] font-medium text-muted-foreground/80">
@@ -149,7 +149,7 @@ export function MembersTable({
                       <button
                         type="button"
                         aria-label={`Actions for ${name}`}
-                        className="rounded-md p-1 text-muted-foreground/70 transition-colors hover:bg-muted/60 hover:text-foreground"
+                        className="rounded-md p-1 text-muted-foreground/70 transition-colors hover:bg-muted/60 hover:text-foreground touch:p-2.5"
                       >
                         <MoreHorizontal className="h-4 w-4" aria-hidden />
                       </button>

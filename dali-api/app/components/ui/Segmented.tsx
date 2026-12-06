@@ -104,7 +104,7 @@ export function Segmented<T extends string>({
           : look === "pills"
             ? "gap-1 rounded-os-item bg-os-well p-1"
             : "gap-0.5",
-        fullWidth ? "flex w-full" : "inline-flex",
+        fullWidth ? "flex w-full" : "inline-flex max-md:max-w-full max-md:overflow-x-auto max-md:no-scrollbar",
         className,
       )}
     >

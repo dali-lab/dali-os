@@ -408,7 +408,7 @@ export function Composer({
                 type="button"
                 aria-label={`Remove ${att.filename}`}
                 onClick={() => removeAttachment(att.id)}
-                className="shrink-0 rounded-full p-0.5 text-os-muted hover:bg-os-hover hover:text-foreground"
+                className="shrink-0 rounded-full p-0.5 text-os-muted hover:bg-os-hover hover:text-foreground touch:-my-1.5 touch:p-2"
               >
                 <X className="h-3 w-3" />
               </button>

@@ -1,5 +1,8 @@
+import type { ReactElement } from "react";
+import { createPortal } from "react-dom";
 import { MessageSquarePlus, MessagesSquare, PenLine } from "lucide-react";
 import { Menu, MenuItem, Tooltip } from "~/components/ui/floating";
+import { cn } from "~/lib/cn";
 import { useFeedbackComposer } from "./FeedbackComposer";
 
 /**
@@ -10,41 +13,61 @@ import { useFeedbackComposer } from "./FeedbackComposer";
 export function FeedbackButton({
   pagePath,
   onOpenFeed,
+  mobileSlot,
 }: {
   /** Where the user is, recorded on the request. */
   pagePath: string;
   onOpenFeed: () => void;
+  mobileSlot?: HTMLElement | null;
 }) {
   const composer = useFeedbackComposer({ pagePath, fetcherKey: "os-feedback-create" });
+  const menu = (trigger: ReactElement) => (
+    <Menu align="right" ariaLabel="Feedback" trigger={trigger}>
+      <MenuItem icon={<MessagesSquare className="h-4 w-4" />} onSelect={onOpenFeed}>
+        View requests
+      </MenuItem>
+      <MenuItem icon={<PenLine className="h-4 w-4" />} onSelect={composer.startWithCapture}>
+        Send feedback
+      </MenuItem>
+    </Menu>
+  );
 
   return (
     <>
       {!composer.capturing && (
-        <div className="fixed bottom-4 right-4 z-30 md:right-[calc(1rem+var(--side-panel-w,0px))] print:hidden">
-          <Menu
-            align="right"
-            ariaLabel="Feedback"
-            trigger={
-              <Tooltip content="Send feedback or view requests" placement="left">
-                <button
-                  type="button"
-                  aria-label="Feedback"
-                  className="flex h-12 w-12 items-center justify-center rounded-full bg-os-accent text-os-bg shadow-[0_8px_24px_var(--color-os-shadow)] transition-colors hover:bg-os-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent focus-visible:ring-offset-2"
-                >
-                  <MessageSquarePlus className="h-5 w-5" aria-hidden />
-                </button>
-              </Tooltip>
-            }
-          >
-            <MenuItem icon={<MessagesSquare className="h-4 w-4" />} onSelect={onOpenFeed}>
-              View requests
-            </MenuItem>
-            <MenuItem icon={<PenLine className="h-4 w-4" />} onSelect={composer.startWithCapture}>
-              Send feedback
-            </MenuItem>
-          </Menu>
+        <div
+          className={cn(
+            "fixed bottom-4 right-4 z-30 md:right-[calc(1rem+var(--side-panel-w,0px))] print:hidden",
+            mobileSlot && "max-md:hidden",
+          )}
+        >
+          {menu(
+            <Tooltip content="Send feedback or view requests" placement="left">
+              <button
+                type="button"
+                aria-label="Feedback"
+                className="flex h-12 w-12 items-center justify-center rounded-full bg-os-accent text-os-bg shadow-[0_8px_24px_var(--color-os-shadow)] transition-colors hover:bg-os-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent focus-visible:ring-offset-2"
+              >
+                <MessageSquarePlus className="h-5 w-5" aria-hidden />
+              </button>
+            </Tooltip>,
+          )}
         </div>
       )}
+      {mobileSlot &&
+        !composer.capturing &&
+        createPortal(
+          menu(
+            <button
+              type="button"
+              aria-label="Feedback"
+              className="inline-flex items-center justify-center p-1.5 text-os-grey hover:text-foreground touch:min-h-[40px] touch:min-w-[40px]"
+            >
+              <MessageSquarePlus className="h-5 w-5" aria-hidden />
+            </button>,
+          ),
+          mobileSlot,
+        )}
       {composer.ui}
     </>
   );

@@ -114,6 +114,11 @@ export function PlanTimeline(props: PlanTimelineProps) {
     setDrag(next);
   }
 
+  function cancelDrag() {
+    dragRef.current = null;
+    setDrag(null);
+  }
+
   function endDrag(origin: TimelineRow) {
     const cur = dragRef.current;
     dragRef.current = null;
@@ -259,14 +264,16 @@ export function PlanTimeline(props: PlanTimelineProps) {
                           onPointerDown={(e) => startDrag(e, row, "start")}
                           onPointerMove={moveDrag}
                           onPointerUp={() => endDrag(row)}
-                          className="absolute inset-y-0 left-0 z-10 w-1.5 cursor-ew-resize touch-none hover:bg-foreground/20"
+                          onPointerCancel={cancelDrag}
+                          className="absolute inset-y-0 left-0 z-10 w-1.5 cursor-ew-resize touch-none hover:bg-foreground/20 touch:w-4"
                         />
                         <span
                           data-handle="end"
                           onPointerDown={(e) => startDrag(e, row, "end")}
                           onPointerMove={moveDrag}
                           onPointerUp={() => endDrag(row)}
-                          className="absolute inset-y-0 right-0 z-10 w-1.5 cursor-ew-resize touch-none hover:bg-foreground/20"
+                          onPointerCancel={cancelDrag}
+                          className="absolute inset-y-0 right-0 z-10 w-1.5 cursor-ew-resize touch-none hover:bg-foreground/20 touch:w-4"
                         />
                       </>
                     )}

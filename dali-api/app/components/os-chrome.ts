@@ -18,7 +18,7 @@ export function modalCardClass(size?: string) {
     // long edit form) was overflowing the centered overlay so its lower fields
     // and Save button were unreachable. The Select menus portal out, so an
     // overflow here doesn't clip their dropdowns.
-    "w-full my-auto max-h-[85vh] overflow-y-auto",
+    "w-full my-auto max-h-[85vh] overflow-y-auto max-md:max-h-[85dvh]",
     size,
   );
 }

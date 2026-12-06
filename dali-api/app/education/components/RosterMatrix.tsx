@@ -168,7 +168,7 @@ export function RosterMatrix({
           onSaved={() => setMarking(false)}
         />
       ) : view === "attendance" ? (
-        <div className="overflow-x-auto rounded-os-card bg-os-card">
+        <div className="relative overflow-x-auto rounded-os-card bg-os-card">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-os-container">
@@ -299,7 +299,7 @@ function PerformanceTable({
         Completion is attendance-based — assignment scores are informational only and do not gate
         course completion.
       </p>
-      <div className="overflow-x-auto rounded-os-card bg-os-card">
+      <div className="relative overflow-x-auto rounded-os-card bg-os-card">
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-os-container">

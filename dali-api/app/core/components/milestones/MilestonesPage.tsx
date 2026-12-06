@@ -448,11 +448,11 @@ function ItemRow({ item, members, send }: { item: MilestoneItem; members: Member
       style={{ transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.5 : undefined }}
       className="rounded-md bg-os-well px-2 py-1.5"
     >
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
         <button
           type="button"
           aria-label="Drag to reorder"
-          className="cursor-grab text-os-muted hover:text-os-grey"
+          className="cursor-grab touch-none text-os-muted hover:text-os-grey touch:-m-1.5 touch:p-1.5"
           {...attributes}
           {...listeners}
         >
@@ -465,7 +465,7 @@ function ItemRow({ item, members, send }: { item: MilestoneItem; members: Member
           ariaLabel="Title"
           className="flex-1 text-sm"
         />
-        <div className="w-44 shrink-0">
+        <div className="order-last w-full shrink-0 sm:order-none sm:w-44">
           <MultiSelect
             values={item.owners.map((o) => o.id)}
             options={members.map((m) => ({ value: m.id, label: m.name }))}
