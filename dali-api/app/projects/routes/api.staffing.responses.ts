@@ -5,7 +5,7 @@ import { primaryEmail } from "~/lib/display";
 import { canManageStaffing } from "~/lib/roles";
 import { isSlot } from "~/projects/lib/form-slots";
 import { memberSearchWhere } from "~/projects/lib/member-search";
-import { buildPublicForm, submitStaffingFormFor } from "~/forms/lib/public-form";
+import { buildPublicForm, submitStaffingFormFor, TERM_BINDING_SELECT } from "~/forms/lib/public-form";
 
 // A staffing manager adding a response to a board for a member who didn't
 // fill the form.
@@ -58,14 +58,7 @@ export async function loader({ request }: Route.LoaderArgs) {
               take: 1,
               select: { id: true, questions: true, intro: true, updatedAt: true },
             },
-            cycleBindings: {
-              select: {
-                slot: true,
-                updatedAt: true,
-                formVersionId: true,
-                staffingCycle: { select: { term: { select: { code: true } } } },
-              },
-            },
+            cycleBindings: { select: TERM_BINDING_SELECT },
           },
         },
       },
