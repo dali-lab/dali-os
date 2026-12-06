@@ -18,7 +18,7 @@ export function DocsLayout({
   children: React.ReactNode;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
-  const label = navExtras?.label ?? "Developer docs";
+  const label = navExtras?.label ?? "Help";
   const current = activeNavTitle(nav, navExtras?.links, navExtras?.after);
   return (
     <div className="flex flex-col gap-4 pt-2 md:flex-row md:gap-10">
@@ -39,7 +39,7 @@ export function DocsLayout({
           <div
             className="min-h-0 flex-1 overflow-y-auto px-4 pb-6"
             onClick={(e) => {
-              if ((e.target as Element).closest("a")) setMenuOpen(false);
+              if ((e.target as Element).closest("a, [data-docs-search]")) setMenuOpen(false);
             }}
           >
             <DocsNav sections={nav} {...navExtras} className="flex" />

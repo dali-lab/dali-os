@@ -171,7 +171,7 @@ describe("DocsLayout", () => {
 
   it("hides the side nav below md and offers the topics in a drawer named after the current page", () => {
     mountLayout();
-    const sideNav = container.querySelector('nav[aria-label="Developer docs"]')!;
+    const sideNav = container.querySelector('nav[aria-label="Help"]')!;
     expect(sideNav.className).toContain("hidden");
     expect(sideNav.className).toContain("md:flex");
     expect(container.firstElementChild!.className).toContain("flex-col");
@@ -179,13 +179,37 @@ describe("DocsLayout", () => {
     const trigger = container.querySelector<HTMLButtonElement>('[data-testid="docs-mobile-nav"]')!;
     expect(trigger.parentElement!.className).toBe("md:hidden");
     expect(trigger.textContent).toBe("Two");
-    expect(document.querySelectorAll('nav[aria-label="Developer docs"]')).toHaveLength(1);
+    expect(document.querySelectorAll('nav[aria-label="Help"]')).toHaveLength(1);
     act(() => trigger.click());
-    const drawerNav = Array.from(document.querySelectorAll<HTMLElement>('nav[aria-label="Developer docs"]')).find((n) => n !== sideNav)!;
+    const drawerNav = Array.from(document.querySelectorAll<HTMLElement>('nav[aria-label="Help"]')).find((n) => n !== sideNav)!;
     expect(drawerNav.className).not.toContain("hidden");
     const link = Array.from(drawerNav.querySelectorAll("a")).find((a) => a.textContent === "One")!;
     act(() => link.click());
-    expect(document.querySelectorAll('nav[aria-label="Developer docs"]')).toHaveLength(1);
+    expect(document.querySelectorAll('nav[aria-label="Help"]')).toHaveLength(1);
+  });
+
+  it("names the drawer button after a current page inside an After group", () => {
+    mount(
+      createElement(DocsLayout, {
+        nav: buildNavModel(nav, pages, "none"),
+        outline: [],
+        navExtras: { after: [{ heading: "For developers", sections: buildNavModel(nav, pages, "b/three") }] },
+        children: "x",
+      }),
+    );
+    expect(container.querySelector('[data-testid="docs-mobile-nav"]')?.textContent).toBe("Three");
+  });
+
+  it("closes the drawer and opens site search from Search help", () => {
+    mountLayout();
+    const opened = vi.fn();
+    window.addEventListener("dali:open-search", opened);
+    act(() => container.querySelector<HTMLButtonElement>('[data-testid="docs-mobile-nav"]')!.click());
+    const drawerNav = Array.from(document.querySelectorAll<HTMLElement>('nav[aria-label="Help"]')).find((n) => !n.className.includes("hidden"))!;
+    act(() => drawerNav.querySelector<HTMLButtonElement>("[data-docs-search]")!.click());
+    window.removeEventListener("dali:open-search", opened);
+    expect(opened).toHaveBeenCalledTimes(1);
+    expect(document.querySelectorAll('nav[aria-label="Help"]')).toHaveLength(1);
   });
 
   it("omits the outline when the page has no h2s", () => {

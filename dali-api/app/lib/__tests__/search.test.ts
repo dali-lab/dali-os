@@ -132,8 +132,9 @@ describe("buildUrl (route-param gotchas)", () => {
     expect(buildUrl.guide("nope")).toBe("/?doc=1");
   });
 
-  it("maps a help article to its /help/<slug> page", () => {
-    expect(buildUrl.helpArticle("getting-started")).toBe("/help/getting-started");
+  it("maps a help article and a developer doc to their pages", () => {
+    expect(buildUrl.helpArticle("getting-started")).toBe("/help/articles/getting-started");
+    expect(buildUrl.devDoc("building/webhooks")).toBe("/docs/building/webhooks");
     expect(buildUrl.resources("h1")).toBe("/resources/h1");
   });
 });

@@ -1,8 +1,5 @@
 import { data, redirect } from "react-router";
-import { requireAuth, isNonMember } from "~/lib/auth";
-import { redirectToLogin } from "~/lib/login-next";
-import { getUserRoles } from "~/lib/roles";
-import { loadHelpPage } from "~/help/nav.server";
+import { requireHelpPage } from "~/help/nav.server";
 import { HELP_NAV, HELP_ROOT, helpOpenAction, locateHelpArticle } from "~/help/nav";
 import { extractOutline } from "~/docs/model";
 import { DocsArticle } from "~/components/docs/DocsArticle";
@@ -26,11 +23,7 @@ export const handle = {
 };
 
 export async function loader({ request, params }: Route.LoaderArgs) {
-  const auth = await requireAuth(request);
-  if (!auth.ok) return redirectToLogin(request);
-  if (await isNonMember(auth, request)) return redirect("/portal");
-  const roles = await getUserRoles(auth.user.sub, request);
-  const { visible, nav } = await loadHelpPage({ userId: auth.user.sub, roles, request }, params.slug);
+  const { visible, nav } = await requireHelpPage(request, params.slug);
   const article = visible.find((a) => a.slug === params.slug);
   if (!article) throw data("Not found", { status: 404 });
   if (article.url !== new URL(request.url).pathname) return redirect(article.url);

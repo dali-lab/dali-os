@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight, Search } from "lucide-react";
+import { OPEN_SEARCH_EVENT } from "~/lib/open-search";
 import { cn } from "~/lib/cn";
 import type { NavLink, NavSection } from "~/docs/model";
 
@@ -53,29 +54,47 @@ function Section({ section }: { section: NavSection }) {
   );
 }
 
+export type DocsNavGroup = { heading: string; sections: NavSection[] };
+
 export type DocsNavExtras = {
   label?: string;
   links?: NavLink[];
-  after?: { heading: string; sections: NavSection[] };
+  after?: DocsNavGroup[];
 };
 
-export function activeNavTitle(sections: NavSection[], links: NavLink[] = [], after?: DocsNavExtras["after"]): string | null {
+function SearchRow() {
+  return (
+    <button
+      type="button"
+      data-docs-search
+      onClick={() => window.dispatchEvent(new Event(OPEN_SEARCH_EVENT))}
+      className="mb-1.5 flex items-center gap-2 rounded-lg border border-os-container px-2.5 py-1.5 text-left text-sm text-os-grey hover:bg-os-hover hover:text-os-fg"
+    >
+      <Search size={14} aria-hidden className="shrink-0" />
+      <span className="flex-1">Search help</span>
+      <kbd className="text-xs text-os-muted">⌘K</kbd>
+    </button>
+  );
+}
+
+export function activeNavTitle(sections: NavSection[], links: NavLink[] = [], after: DocsNavGroup[] = []): string | null {
   const pages = [
     ...links,
-    ...[...sections, ...(after?.sections ?? [])].flatMap((s) => s.groups.flatMap((g) => g.pages)),
+    ...[...sections, ...after.flatMap((g) => g.sections)].flatMap((s) => s.groups.flatMap((g) => g.pages)),
   ];
   return pages.find((p) => p.active)?.title ?? null;
 }
 
 export function DocsNav({
   sections,
-  label = "Developer docs",
+  label = "Help",
   links = [],
-  after,
+  after = [],
   className = "flex w-58 shrink-0 self-start pr-2",
 }: { sections: NavSection[]; className?: string } & DocsNavExtras) {
   return (
     <nav aria-label={label} className={cn("flex-col gap-1.5", className)}>
+      <SearchRow />
       {links.length > 0 ? (
         <div className="flex flex-col gap-px">
           {links.map((link) => (
@@ -86,15 +105,17 @@ export function DocsNav({
       {sections.map((section) => (
         <Section key={section.key} section={section} />
       ))}
-      {after && after.sections.length > 0 ? (
-        <>
-          <hr className="mx-2.5 my-2 border-os-container" />
-          <div className="px-2.5 text-[11px] font-bold uppercase tracking-[0.08em] text-os-muted">{after.heading}</div>
-          {after.sections.map((section) => (
-            <Section key={section.key} section={section} />
-          ))}
-        </>
-      ) : null}
+      {after
+        .filter((group) => group.sections.length > 0)
+        .map((group) => (
+          <div key={group.heading} className="flex flex-col gap-1.5">
+            <hr className="mx-2.5 my-2 border-os-container" />
+            <div className="px-2.5 text-[11px] font-bold uppercase tracking-[0.08em] text-os-muted">{group.heading}</div>
+            {group.sections.map((section) => (
+              <Section key={section.key} section={section} />
+            ))}
+          </div>
+        ))}
     </nav>
   );
 }

@@ -13,10 +13,10 @@ vi.mock("~/help/library.server", () => ({
   visibleHelpArticles: h.visibleHelpArticles,
 }));
 
-import { loader as listLoader } from "../help.articles._index";
 import { handle, loader as articleLoader } from "../help.articles.$slug";
+import { loader as shortcutsLoader } from "../help.shortcuts";
 
-const ROLES = { isLabMemberOrAlum: true };
+const ROLES = { isLabMemberOrAlum: true, isCore: false };
 const article = (slug: string, url = `/help/articles/${slug}`) => ({
   slug,
   title: `Title ${slug}`,
@@ -29,8 +29,14 @@ const article = (slug: string, url = `/help/articles/${slug}`) => ({
   keywords: [],
 });
 
-const call = <T>(fn: (args: never) => T, path: string, params: Record<string, string> = {}) =>
-  fn({ request: new Request(`http://localhost${path}`), params, context: {} } as never);
+const call = async (fn: (args: never) => unknown, path: string, params: Record<string, string> = {}) => {
+  try {
+    return await fn({ request: new Request(`http://localhost${path}`), params, context: {} } as never);
+  } catch (e) {
+    if (e instanceof Response) return e;
+    throw e;
+  }
+};
 
 async function thrown(p: unknown): Promise<unknown> {
   try {
@@ -48,25 +54,22 @@ beforeEach(() => {
   h.getUserRoles.mockResolvedValue(ROLES);
 });
 
-describe("/help/articles", () => {
-  it("lists the articles this member can see", async () => {
-    h.visibleHelpArticles.mockResolvedValue([article("rooms")]);
-    const result = await call(listLoader, "/help/articles");
-    expect(result).toMatchObject({
-      articles: [{ slug: "rooms", title: "Title rooms", summary: "Summary.", url: "/help/articles/rooms" }],
-    });
-    expect(h.visibleHelpArticles).toHaveBeenCalledWith(expect.objectContaining({ userId: "u1", roles: ROLES }));
-  });
-
-  it("sends someone outside the lab to the portal", async () => {
-    h.isNonMember.mockResolvedValue(true);
-    const res = (await call(listLoader, "/help/articles")) as Response;
-    expect(res.headers.get("Location")).toBe("/portal");
-    expect(h.visibleHelpArticles).not.toHaveBeenCalled();
-  });
-});
-
 describe("/help/articles/:slug", () => {
+  it("includes the Overview link and no developer group for a member without developer access", async () => {
+    h.getUserRoles.mockResolvedValue({ isLabMemberOrAlum: false, isCore: true });
+    h.visibleHelpArticles.mockResolvedValue([article("rooms")]);
+    const result = (await call(articleLoader, "/help/articles/rooms", { slug: "rooms" })) as Record<string, any>;
+    expect(result.nav.links.map((l: { title: string }) => l.title)).toEqual(["Overview"]);
+    expect(result.nav.developer).toEqual([]);
+  });
+
+  it("adds the developer docs to the nav for lab members and alumni", async () => {
+    h.visibleHelpArticles.mockResolvedValue([article("rooms")]);
+    const result = (await call(articleLoader, "/help/articles/rooms", { slug: "rooms" })) as Record<string, any>;
+    expect(result.nav.developer.map((s: { title: string }) => s.title)).toEqual(["Building on DALI OS", "Contributing"]);
+    expect(result.nav.developer.some((s: { open: boolean }) => s.open)).toBe(false);
+  });
+
   it("returns the article with its nav, outline, section and open action", async () => {
     h.visibleHelpArticles.mockResolvedValue([
       { ...article("rooms"), body: "## Book a room\n\ntext", paths: ["/rooms"] },
@@ -126,5 +129,22 @@ describe("/help/articles/:slug", () => {
     ]);
     expect(handle.breadcrumbTrail({ title: "Rooms", section: null })).toEqual([{ label: "Help", to: "/help" }, { label: "Rooms" }]);
     expect(handle.breadcrumbTrail(undefined)).toBeNull();
+  });
+});
+
+describe("/help/shortcuts", () => {
+  it("renders inside the help nav with the shortcuts article active in Settings and apps", async () => {
+    h.visibleHelpArticles.mockResolvedValue([article("shortcuts", "/help/shortcuts"), article("getting-started")]);
+    const result = (await call(shortcutsLoader, "/help/shortcuts")) as Record<string, any>;
+    expect(result.section).toBe("Settings and apps");
+    const pages = result.nav.sections[0].groups[0].pages;
+    expect(pages.find((p: { active: boolean }) => p.active)).toMatchObject({ slug: "shortcuts", href: "/help/shortcuts" });
+    expect(result.nav.sections[0].open).toBe(true);
+  });
+
+  it("sends someone outside the lab to the portal", async () => {
+    h.isNonMember.mockResolvedValue(true);
+    const res = (await call(shortcutsLoader, "/help/shortcuts")) as Response;
+    expect(res.headers.get("Location")).toBe("/portal");
   });
 });

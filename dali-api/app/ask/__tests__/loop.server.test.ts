@@ -161,7 +161,7 @@ describe("page context", () => {
 
   it("resolves docs pages only for people who can open the docs", () => {
     const page = { path: "/docs/building/overview", articleSlug: "docs/building/overview", title: "x" };
-    expect(resolvePage(page, [], true)).toEqual({ ...page, title: "Overview" });
+    expect(resolvePage(page, [], true)).toEqual({ ...page, title: "Introduction" });
     expect(resolvePage(page, [], false)).toEqual({ ...page, articleSlug: null });
     expect(resolvePage({ ...page, articleSlug: "docs/nope" }, [], true)?.articleSlug).toBeNull();
     expect(resolvePage(null, [], true)).toBeNull();
