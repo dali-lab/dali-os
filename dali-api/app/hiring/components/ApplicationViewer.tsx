@@ -9,6 +9,7 @@ import { isEmptyBlocks } from '~/lib/blocks'
 import { visibleQuestions } from '~/forms/lib/form-logic'
 import { AnswerDisplay } from '~/hiring/components/ApplicationAnswers'
 import { TextArea } from "~/components/ui/TextArea"
+import { useMediaQuery } from '~/hooks/useIsMobile'
 import {
   PANEL_CARD as CARD,
   PANEL_HEADER as CARD_HEADER,
@@ -48,6 +49,7 @@ interface Popover {
 }
 
 const VIEWPORT_MARGIN = 8
+export const TOUCH_SELECTION_SETTLE_MS = 600
 
 // Hover tooltip for existing annotations. Positioned with fixed viewport
 // coordinates and clamped so highlights near a screen edge don't clip it.
@@ -208,7 +210,7 @@ function AnnotatableField({
   const [pendingComment, setPendingComment] = useState('')
   const [pendingColor, setPendingColor] = useState<HighlightColor>('yellow')
 
-  const handleMouseUp = useCallback(() => {
+  const captureSelection = useCallback(() => {
     if (readOnly) return
     const sel = window.getSelection()
     if (!sel || sel.isCollapsed || !containerRef.current) return
@@ -231,6 +233,22 @@ function AnnotatableField({
     setPendingColor('yellow')
     sel.removeAllRanges()
   }, [fieldKey, readOnly])
+
+  const touchOnly = useMediaQuery('(hover: none)')
+  const popoverOpen = popover !== null
+  useEffect(() => {
+    if (!touchOnly || readOnly || popoverOpen) return
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const onSelectionChange = () => {
+      clearTimeout(timer)
+      timer = setTimeout(captureSelection, TOUCH_SELECTION_SETTLE_MS)
+    }
+    document.addEventListener('selectionchange', onSelectionChange)
+    return () => {
+      clearTimeout(timer)
+      document.removeEventListener('selectionchange', onSelectionChange)
+    }
+  }, [touchOnly, readOnly, popoverOpen, captureSelection])
 
   const handleAnnotationClick = useCallback(
     (annotationId: string, rect: DOMRect) => {
@@ -295,7 +313,7 @@ function AnnotatableField({
 
   return (
     <div ref={containerRef} className="relative">
-      <div onMouseUp={handleMouseUp}
+      <div onMouseUp={captureSelection}
         className="text-base text-foreground whitespace-pre-wrap leading-relaxed select-text cursor-text">
         {renderAnnotatedText(value, fieldKey, annotations, handleAnnotationClick,
           popover && !popover.annotationId ? { start: popover.start, end: popover.end, color: pendingColor } : undefined)}

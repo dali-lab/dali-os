@@ -375,3 +375,26 @@ describe("ProjectsTable", () => {
     expect(text()).toContain("Protected");
   });
 });
+
+describe("Infrastructure tables on a phone", () => {
+  it("keeps only status, name, last month and the link below md, and every column from md", async () => {
+    await mountTable([row({ projectId: "p1", name: "Deserto", apps: "6 · 0 running", databases: "2 · 24 branches", lastMonth: 22.75 })]);
+    const r = document.body.querySelector<HTMLElement>('[data-testid="infra-project-row"]')!;
+    expect(r.className).toContain("grid-cols-[1.5rem_minmax(0,1fr)_auto_1.5rem]");
+    expect(r.className).toContain("md:grid-cols-[1.5rem_minmax(0,1fr)_7rem_9rem_6.5rem_6rem_1.5rem]");
+    const cells = [...r.children] as HTMLElement[];
+    const byText = (s: string) => cells.find((c) => c.textContent === s)!;
+    expect(byText("6 · 0 running").className).toContain("hidden md:block");
+    expect(byText("2 · 24 branches").className).toContain("hidden md:block");
+    expect(byText("$22.75").className).not.toContain("hidden");
+    expect(cells.filter((c) => !c.className.includes("hidden")).length).toBe(4);
+  });
+
+  it("stacks a Needs you item's tag over its title below sm", async () => {
+    await mountNeeds([item({ id: "a", tag: "Cleanup", title: "Unused branches" })]);
+    const li = document.body.querySelector("section[aria-label='Needs you'] li")!;
+    expect(li.className).toContain("grid-cols-[minmax(0,1fr)_auto]");
+    expect(li.className).toContain("sm:grid-cols-[6.5rem_1fr_auto]");
+    expect((li.firstElementChild as HTMLElement).className).toContain("col-span-2 sm:col-span-1");
+  });
+});

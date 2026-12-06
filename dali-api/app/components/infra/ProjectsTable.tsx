@@ -7,7 +7,9 @@ import type { ProjectRow, ProjectRowIcon } from "~/lib/infra/console-model";
 import { fmtUsd, Sparkline } from "./format";
 import { ManageProject, type ManageContext } from "./ManageProject";
 
-const COLS = "grid grid-cols-[1.5rem_minmax(0,1fr)_7rem_9rem_6.5rem_6rem_1.5rem] items-center gap-4";
+const COLS =
+  "grid grid-cols-[1.5rem_minmax(0,1fr)_auto_1.5rem] items-center gap-3 md:grid-cols-[1.5rem_minmax(0,1fr)_7rem_9rem_6.5rem_6rem_1.5rem] md:gap-4";
+const WIDE = "hidden md:block";
 
 const ICON: Record<ProjectRowIcon, { label: string; node: React.ReactNode }> = {
   ok: { label: "Running", node: <CheckCircle2 className="h-5 w-5 text-os-green" aria-hidden /> },
@@ -21,7 +23,7 @@ function Row({ row, fleet, manage }: { row: ProjectRow; fleet: ProjectFleet | un
   const icon = ICON[row.icon];
   return (
     <li className="border-t border-os-container/70">
-      <div className={cn(COLS, "px-5 py-3")}>
+      <div className={cn(COLS, "px-4 py-3 md:px-5")} data-testid="infra-project-row">
         <span title={icon.label} role="img" aria-label={icon.label}>
           {icon.node}
         </span>
@@ -43,12 +45,14 @@ function Row({ row, fleet, manage }: { row: ProjectRow; fleet: ProjectFleet | un
             </span>
           )}
         </button>
-        <span className="text-sm text-foreground">{row.apps}</span>
-        <span className="text-sm text-foreground">{row.databases}</span>
+        <span className={cn(WIDE, "text-sm text-foreground")}>{row.apps}</span>
+        <span className={cn(WIDE, "text-sm text-foreground")}>{row.databases}</span>
         <span className="text-right text-sm font-medium tabular-nums text-foreground">
           {row.lastMonth == null ? "—" : fmtUsd(row.lastMonth)}
         </span>
-        <Sparkline points={row.spark} />
+        <span className="hidden md:contents">
+          <Sparkline points={row.spark} />
+        </span>
         <Link to={`/projects/${row.projectId}/infrastructure`} aria-label={`Open ${row.name}`} className="text-os-muted hover:text-foreground">
           <ChevronRight className="h-4 w-4" aria-hidden />
         </Link>
@@ -83,13 +87,13 @@ export function ProjectsTable({
     <section aria-label="Projects" className="flex flex-col gap-3">
       <h2 className="px-1 text-xs font-semibold uppercase tracking-widest text-os-grey">Projects</h2>
       <div className="rounded-os-card bg-os-card">
-        <div className={cn(COLS, "px-5 py-3")}>
+        <div className={cn(COLS, "px-4 py-3 md:px-5")}>
           <span />
           <span className={header}>Project</span>
-          <span className={header}>Apps</span>
-          <span className={header}>Databases</span>
+          <span className={cn(WIDE, header)}>Apps</span>
+          <span className={cn(WIDE, header)}>Databases</span>
           <span className={cn(header, "text-right")}>Last month</span>
-          <span className={header}>30 days</span>
+          <span className={cn(WIDE, header)}>30 days</span>
           <span />
         </div>
         <ul>

@@ -40,6 +40,8 @@ On the **Materials** tab you can add:
 
 Attach any of them to a session or leave them on the whole offering.
 
+To put a material or file in a folder, drag it onto the folder or choose **Move to** from its menu.
+
 ## Applications
 
 On the **Applications** tab, filter by status and open an application to read the answers. Click **Approve**, **Waitlist** or **Reject**. **Approve all N pending** approves applications in the order they were submitted until capacity is reached. Anyone beyond that stays pending, so decide them yourself. When an approved student withdraws, the waitlist moves up. You can reorder the waitlist. Applicants get a notification when their status changes, and an email if one is set up for that decision.

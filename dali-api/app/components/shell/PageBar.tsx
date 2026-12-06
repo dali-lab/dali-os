@@ -18,9 +18,10 @@ import { useDisplayedTab } from '~/components/shell/displayed-tab'
 import { useIsBrowserDesktopCandidate } from '~/lib/desktop-candidate'
 import { useOpenCurrentPageInDesktop } from '~/components/shell/useOpenCurrentPageInDesktop'
 import { RecordingPill } from '~/components/meeting-recorder/RecordingPill'
+import { useIsMobile } from '~/hooks/useIsMobile'
 
 export const PAGE_BAR_BUTTON =
-  'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-os-grey transition-colors hover:bg-os-hover hover:text-foreground disabled:opacity-40'
+  'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-os-grey touch:min-h-[40px] touch:min-w-[40px] transition-colors hover:bg-os-hover hover:text-foreground disabled:opacity-40'
 
 export type PageStar = {
   favorited: boolean
@@ -95,6 +96,7 @@ export function PageBar({
   const labels = starLabels(star)
   const browserDesktop = useIsBrowserDesktopCandidate()
   const openInApp = useOpenCurrentPageInDesktop()
+  const narrow = useIsMobile()
 
   return (
     <div
@@ -119,30 +121,40 @@ export function PageBar({
         </DisplayedPage>
         <div ref={statusRef} className="flex min-w-0 items-center empty:hidden" />
       </div>
-      <div className="flex shrink-0 items-center gap-0.5">
-        <RecordingPill />
-        <div ref={actionsRef} className="flex items-center gap-1 empty:hidden" />
-        <div ref={presenceRef} className="flex items-center empty:hidden" />
-        <DisplayedPage>
-          <PageBarTrailAction />
-        </DisplayedPage>
-        <AskButton />
-        <PageDocButton variant="pagebar" />
-        <Tooltip content={`${labels.tooltip} · ${FAVORITE_SHORTCUT}`}>
-          <button
-            type="button"
-            disabled={!star.canToggle}
-            onClick={() => void star.toggle()}
-            aria-label={labels.aria}
-            aria-pressed={star.favorited}
-            className={cn(PAGE_BAR_BUTTON, star.favorited && 'text-os-accent')}
-          >
-            <Star className={cn('h-[18px] w-[18px]', star.favorited && 'fill-current')} />
-          </button>
-        </Tooltip>
+      <div className="flex shrink-0 items-center gap-0.5 max-md:min-w-0 max-md:shrink">
+        <div className="flex min-w-0 items-center gap-0.5 overflow-x-auto no-scrollbar md:contents">
+          <RecordingPill />
+          <div ref={actionsRef} className="flex items-center gap-1 empty:hidden" />
+          <div ref={presenceRef} className="flex items-center empty:hidden" />
+          <DisplayedPage>
+            <PageBarTrailAction />
+          </DisplayedPage>
+          <AskButton />
+          <PageDocButton variant="pagebar" />
+          <Tooltip content={`${labels.tooltip} · ${FAVORITE_SHORTCUT}`}>
+            <button
+              type="button"
+              disabled={!star.canToggle}
+              onClick={() => void star.toggle()}
+              aria-label={labels.aria}
+              aria-pressed={star.favorited}
+              className={cn(PAGE_BAR_BUTTON, 'max-md:hidden', star.favorited && 'text-os-accent')}
+            >
+              <Star className={cn('h-[18px] w-[18px]', star.favorited && 'fill-current')} />
+            </button>
+          </Tooltip>
+        </div>
         <OverflowMenu
           shellItems={
             <>
+              {narrow && star.canToggle && (
+                <Menu.Item
+                  icon={<Star className={cn('h-3.5 w-3.5', star.favorited && 'fill-current')} />}
+                  onSelect={() => void star.toggle()}
+                >
+                  {star.favorited ? 'Remove from favorites' : 'Add to favorites'}
+                </Menu.Item>
+              )}
               {browserDesktop && (
                 <Menu.Item icon={<AppWindow className="h-3.5 w-3.5" />} onSelect={openInApp}>
                   Open in desktop app

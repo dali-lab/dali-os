@@ -43,7 +43,7 @@ export function DriveBulkBar({
     <div
       className={cn(
         card,
-        "absolute bottom-4 left-1/2 z-20 flex max-w-[calc(100%-2rem)] -translate-x-1/2 items-center gap-2 border border-border px-3 py-2 shadow-[0_16px_40px_var(--color-os-shadow)]",
+        "absolute bottom-4 left-1/2 z-20 flex max-w-[calc(100%-2rem)] -translate-x-1/2 items-center gap-1.5 md:gap-2 border border-border px-3 py-2 shadow-[0_16px_40px_var(--color-os-shadow)]",
       )}
       data-testid="drive-bulk-bar"
       onClick={(e) => e.stopPropagation()}
@@ -59,7 +59,7 @@ export function DriveBulkBar({
           data-testid="drive-bulk-download"
           onClick={onBulkDownload}
         >
-          <Download className="h-3.5 w-3.5" /> {downloading ? "Preparing…" : "Download"}
+          <Download className="h-3.5 w-3.5" /> <span className="max-md:sr-only">{downloading ? "Preparing…" : "Download"}</span>
         </Button>
       )}
       {onBulkMove && (
@@ -69,7 +69,7 @@ export function DriveBulkBar({
           data-testid="drive-bulk-move"
           onClick={() => onBulkMove(selectedItems)}
         >
-          <FolderInput className="h-3.5 w-3.5" /> Move
+          <FolderInput className="h-3.5 w-3.5" /> <span className="max-md:sr-only">Move</span>
         </Button>
       )}
       {onBulkDelete && (
@@ -79,7 +79,7 @@ export function DriveBulkBar({
           data-testid="drive-bulk-delete"
           onClick={() => onBulkDelete(selectedItems)}
         >
-          <Trash2 className="h-3.5 w-3.5" /> Delete
+          <Trash2 className="h-3.5 w-3.5" /> <span className="max-md:sr-only">Delete</span>
         </Button>
       )}
       <IconButton

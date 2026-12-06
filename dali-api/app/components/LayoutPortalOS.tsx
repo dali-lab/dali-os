@@ -351,7 +351,7 @@ export function LayoutPortalOS({
         <div className="flex items-center gap-3">
           <button
             type="button"
-            className="-ml-1.5 p-1.5 text-os-grey hover:text-foreground"
+            className="-ml-1.5 inline-flex items-center justify-center p-1.5 text-os-grey hover:text-foreground touch:min-h-[40px] touch:min-w-[40px]"
             aria-label={mobileNavOpen ? 'Close navigation menu' : 'Open navigation menu'}
             aria-expanded={mobileNavOpen}
             aria-controls="os-portal-mobile-nav"
@@ -367,15 +367,30 @@ export function LayoutPortalOS({
             dali.os
           </button>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 touch:gap-1">
           <button
             type="button"
             onClick={() => setPaletteOpen(true)}
-            className="p-1.5 text-os-grey hover:text-foreground"
-            aria-label="Search (⌘K)"
+            className="inline-flex items-center justify-center p-1.5 text-os-grey hover:text-foreground touch:min-h-[40px] touch:min-w-[40px]"
+            aria-label="Search"
             title="Search (⌘K)"
           >
             <Search className="h-5 w-5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setBellOpen((o) => !o)}
+            aria-haspopup="dialog"
+            aria-expanded={bellOpen}
+            aria-label={`Notifications, ${taskCount} need${taskCount === 1 ? 's' : ''} your attention`}
+            className="relative inline-flex items-center justify-center p-1.5 text-os-grey hover:text-foreground touch:min-h-[40px] touch:min-w-[40px]"
+          >
+            <Bell className="h-5 w-5" />
+            {taskCount > 0 && (
+              <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-os-accent px-1 text-[10px] font-black text-os-bg">
+                {taskCount > 9 ? '9+' : taskCount}
+              </span>
+            )}
           </button>
           <Link to={settingsHref} aria-label="Settings" className="flex items-center">
             {avatar('h-8 w-8')}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseQuestionList } from "../question-list";
+import { parseQuestionList } from "~/lib/starter-questions";
 import {
   bestArticleFor,
   FALLBACK_STARTERS,

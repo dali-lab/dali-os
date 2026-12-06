@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DOC_NAV, docPages, findDocPage, loadDocPages } from "../library";
-import { STARTER_QUESTIONS_MAX, STARTER_QUESTIONS_MIN } from "~/ask/question-list";
+import { STARTER_QUESTIONS_MAX, STARTER_QUESTIONS_MIN } from "~/lib/starter-questions";
 import { extractHeadings, navProblems } from "../model";
 
 describe("developer docs library", () => {

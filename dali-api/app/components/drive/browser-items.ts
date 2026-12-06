@@ -22,6 +22,11 @@ export type SortDir = "asc" | "desc";
 
 export type ViewMode = "columns" | "list" | "grid";
 
+export function restoredViewMode(saved: string | null, narrow: boolean): ViewMode {
+  if (saved === "columns" || saved === "list" || saved === "grid") return saved;
+  return narrow ? "list" : "columns";
+}
+
 /** Where the browser is pointed: a drive, and a folder inside it. */
 export type DriveLocation = { scopeId: string | null; folderId: string | null };
 

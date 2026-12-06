@@ -85,6 +85,7 @@ const fireEvent = {
   pointerDown: (el: Element, init: { clientX: number }) => pointer(el, "pointerdown", init),
   pointerMove: (el: Element, init: { clientX: number }) => pointer(el, "pointermove", init),
   pointerUp: (el: Element) => pointer(el, "pointerup", { clientX: 0 }),
+  pointerCancel: (el: Element) => pointer(el, "pointercancel", { clientX: 0 }),
 };
 
 function pointer(el: Element, type: string, init: { clientX: number }) {
@@ -187,6 +188,28 @@ describe("PlanTimeline", () => {
     fireEvent.pointerDown(handle, { clientX: 300 });
     fireEvent.pointerUp(handle);
     expect(onReschedule).not.toHaveBeenCalled();
+  });
+
+  it("drops a drag the browser cancels, without rescheduling", () => {
+    const onReschedule = vi.fn();
+    const { container } = setup({ onReschedule });
+    const grid = container.querySelector("[data-timeline] > .relative") as HTMLElement;
+    grid.getBoundingClientRect = () => ({ left: 240, width: 860, top: 0, height: 0, right: 1100, bottom: 0, x: 240, y: 0, toJSON() {} });
+    const handle = container.querySelector("[data-bar='e1'] [data-handle='end']") as HTMLElement;
+    fireEvent.pointerDown(handle, { clientX: 500 });
+    fireEvent.pointerMove(handle, { clientX: 240 + 860 * 0.45 });
+    fireEvent.pointerCancel(handle);
+    fireEvent.pointerUp(handle);
+    expect(onReschedule).not.toHaveBeenCalled();
+  });
+
+  it("widens the epic edge handles on touch screens only", () => {
+    const { container } = setup({ onReschedule: vi.fn() });
+    for (const edge of ["start", "end"]) {
+      const cls = container.querySelector(`[data-bar='e1'] [data-handle='${edge}']`)!.className;
+      expect(cls).toContain("w-1.5");
+      expect(cls).toContain("touch:w-4");
+    }
   });
 
   it("is read-only for partners: no handles, no row actions", () => {

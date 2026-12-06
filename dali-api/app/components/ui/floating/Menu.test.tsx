@@ -97,12 +97,42 @@ describe("Menu.Sub and checked rows", () => {
     expect(document.body.querySelector("[data-menu-sub]")!.textContent).toContain("Bring forward");
   });
 
-  it("opens on hover and from the right arrow key", () => {
+  const hover = (pointerType: string) =>
+    act(() => void sub().dispatchEvent(new PointerEvent("pointerover", { bubbles: true, pointerType })));
+
+  it("opens on mouse hover", () => {
     openWithSub(() => {});
-    act(() => void sub().dispatchEvent(new MouseEvent("mouseover", { bubbles: true })));
-    act(() => void sub().dispatchEvent(new MouseEvent("mouseover", { bubbles: true })));
+    hover("mouse");
+    expect(document.body.querySelector("[data-menu-sub]")).not.toBeNull();
+  });
+
+  it("opens from the right arrow key", () => {
+    openWithSub(() => {});
     act(() => void sub().dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true })));
     expect(document.body.querySelector("[data-menu-sub]")).not.toBeNull();
+  });
+
+  it("stays open after a touch tap, which sends pointer enter, mouse enter and click together", () => {
+    openWithSub(() => {});
+    hover("touch");
+    act(() => void sub().dispatchEvent(new MouseEvent("mouseover", { bubbles: true })));
+    act(() => sub().click());
+    expect(sub().getAttribute("aria-expanded")).toBe("true");
+    expect(document.body.querySelector("[data-menu-sub]")).not.toBeNull();
+    hover("touch");
+    act(() => sub().click());
+    expect(document.body.querySelector("[data-menu-sub]")).toBeNull();
+  });
+
+  it("closes when the mouse leaves the row but not when a touch leaves", () => {
+    openWithSub(() => {});
+    act(() => sub().click());
+    const leave = (pointerType: string) =>
+      act(() => void sub().dispatchEvent(new PointerEvent("pointerout", { bubbles: true, pointerType, relatedTarget: document.body })));
+    leave("touch");
+    expect(document.body.querySelector("[data-menu-sub]")).not.toBeNull();
+    leave("mouse");
+    expect(document.body.querySelector("[data-menu-sub]")).toBeNull();
   });
 
   it("runs a submenu row and closes the whole menu", () => {

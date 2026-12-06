@@ -83,7 +83,7 @@ export function ProfileRequestButtons({
 }) {
   if (isSelf || !(openTo.coffeeChats || openTo.resumeReviews)) return null;
   return (
-    <div className="flex shrink-0 flex-wrap justify-end gap-1.5">
+    <div className="flex flex-wrap gap-1.5 sm:shrink-0 sm:justify-end">
       {openTo.coffeeChats && <RequestButton kind="CoffeeChat" firstName={firstName} sent={coffeeChatSent} />}
       {openTo.resumeReviews && <RequestButton kind="ResumeReview" firstName={firstName} sent={resumeReviewSent} />}
     </div>

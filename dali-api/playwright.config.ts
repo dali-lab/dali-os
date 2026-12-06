@@ -16,8 +16,8 @@ export default defineConfig({
       name: 'chromium',
       use: { ...devices['Desktop Chrome'] },
       // Exclude both the reviewer spec (handled by chromium-reviewer) and the
-      // mobile-audit spec (handled by mobile-pixel7) from the desktop run.
-      testIgnore: /reviewer\.spec|mobile-audit\.spec/,
+      // mobile-* specs (handled by mobile-pixel7) from the desktop run.
+      testIgnore: /reviewer\.spec|mobile-[\w-]+\.spec/,
     },
     {
       name: 'chromium-reviewer',
@@ -35,7 +35,7 @@ export default defineConfig({
         // 375-wide is the strict audit width for the overflow check.
         viewport: { width: 375, height: 812 },
       },
-      testMatch: /mobile-audit\.spec\.ts$/,
+      testMatch: /mobile-[\w-]+\.spec\.ts$/,
     },
   ],
   webServer: {

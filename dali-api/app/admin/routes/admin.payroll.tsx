@@ -1202,7 +1202,7 @@ function DiscCard({
         <h3 className="font-semibold text-foreground">{title}</h3>
         <Pill tone="warn">{count}</Pill>
       </div>
-      <div className="overflow-x-auto">{children}</div>
+      <div className="relative overflow-x-auto">{children}</div>
       {footer && (
         <div className="flex items-start gap-2 border-t border-os-container/70 px-6 py-3 text-xs text-os-muted">
           {footer}
@@ -1236,7 +1236,7 @@ function ExternalPanel({ rec }: { rec: ReconciliationResult }) {
           </span>
         </button>
         {open && (
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table className="w-full min-w-[640px]">
               <thead>
                 <tr>

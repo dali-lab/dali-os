@@ -97,11 +97,11 @@ function ThisTerm({ heading, label, rows }: { heading: Paperwork["termHeading"];
             const Icon = TERM_ICONS[row.kind];
             const status = STATUS[row.status];
             return (
-              <li key={row.id} className="flex items-center gap-4 px-4 py-3">
+              <li key={row.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 sm:flex-nowrap">
                 <Icon className="h-4 w-4 shrink-0 text-os-grey" aria-hidden />
-                <span className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">{row.title}</span>
+                <span className="min-w-0 flex-1 basis-[calc(100%-2rem)] truncate text-sm font-semibold text-foreground sm:basis-auto">{row.title}</span>
                 <span className="hidden w-44 shrink-0 text-sm text-os-grey sm:block">{row.detail}</span>
-                <span className="w-24 shrink-0">
+                <span className="ml-8 shrink-0 sm:ml-0 sm:w-24">
                   <Pill size="sm" dot={status.tone}>
                     {status.label}
                   </Pill>
@@ -109,7 +109,7 @@ function ThisTerm({ heading, label, rows }: { heading: Paperwork["termHeading"];
                 <Link
                   to={row.action.href}
                   className={cn(
-                    "w-24 shrink-0 text-right text-sm font-semibold hover:underline",
+                    "ml-auto shrink-0 text-right text-sm font-semibold hover:underline sm:ml-0 sm:w-24",
                     row.status === "done" ? "text-os-grey" : "text-os-accent",
                   )}
                 >

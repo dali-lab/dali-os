@@ -17,7 +17,7 @@ Open [Calendar](/calendar) and click **Timesheet** in the toggle at the top (the
 There are two ways to add an entry:
 
 - Click **Log hours** at the top right, on the Week or Day view. A **New timesheet entry** window opens.
-- In the week or day grid, drag across the time you worked. A **New timesheet entry** card opens for that slot, and you can keep resizing the block on the grid while the card is open.
+- In the week or day grid, drag across the time you worked. On a phone or tablet, press and hold the grid first, then drag. A **New timesheet entry** card opens for that slot, and you can keep resizing the block on the grid while the card is open.
 
 Fill in:
 

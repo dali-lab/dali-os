@@ -86,10 +86,8 @@ export function ColumnScopeRow({
   const t = useDriveText();
   const drop = useScopeDrop(scope.id, isDragging);
 
-  // Signal ③: audience chip revealed on hover, when the scope carries a scopeAudience label.
-  // Reuses the PageRow opacity-reveal convention.
   const audienceChip = scope.scopeAudience ? (
-    <span className="shrink-0 text-[10px] tracking-wide text-muted-foreground opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+    <span className="shrink-0 text-[10px] tracking-wide text-muted-foreground opacity-0 group-hover:opacity-100 focus-within:opacity-100 touch:opacity-100 transition-opacity">
       {scope.scopeAudience}
     </span>
   ) : null;
@@ -186,7 +184,7 @@ export function ColumnItemRow({
         handlers.onContext(item.id);
         onContextMenu?.(e);
       }}
-      className={`group flex items-center rounded-lg dnd-touch-handle ${t.itemRow} ${t.row} cursor-default select-none ${
+      className={`group flex items-center rounded-lg touch-manipulation ${t.itemRow} ${t.row} cursor-default select-none ${
         drag.isDragging ? "opacity-40" : ""
       } ${
         drop.isOver || fileDrop.over ? DROP_RING : ""

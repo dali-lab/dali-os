@@ -573,7 +573,7 @@ export function CreateEventModal({
       onClose={onClose}
       labelledBy={titleId}
       containerClassName={cn(
-        "relative z-10 flex w-full flex-col sm:flex-row overflow-hidden rounded-xl cal-surface max-h-[90vh]",
+        "relative z-10 flex w-full flex-col sm:flex-row overflow-hidden max-sm:overflow-y-auto rounded-xl cal-surface max-h-[90vh] max-sm:max-h-[90dvh]",
         hasGuests ? "max-w-[88rem]" : "max-w-lg",
       )}
     >
@@ -583,7 +583,7 @@ export function CreateEventModal({
         {/* ── Left panel: availability grid — only shown once there are guests
             (a solo event has no availability worth previewing). ───────────── */}
         {hasGuests && (
-        <div className="flex min-h-0 w-full sm:w-[58%] shrink-0 flex-col gap-3 overflow-y-auto border-b sm:border-b-0 sm:border-r border-border bg-muted/20 p-5">
+        <div className="flex min-h-0 w-full sm:w-[58%] shrink-0 flex-col gap-3 overflow-y-auto max-sm:overflow-visible border-t sm:border-t-0 sm:border-r border-border bg-muted/20 p-5">
           {/* Availability grid — compact + no self-only tint when no guests */}
           <div className="shrink-0">
             <ScheduleWeekGrid
@@ -624,8 +624,7 @@ export function CreateEventModal({
         )}
 
         {/* ── Right panel: form ──────────────────────────────────────────── */}
-        <div className="flex flex-1 flex-col gap-5 overflow-y-auto p-6">
-          {/* Header */}
+        <div data-testid="create-event-form-panel" className="flex flex-1 flex-col gap-5 overflow-y-auto p-6 max-sm:order-first max-sm:flex-none max-sm:overflow-visible">
           <div className="flex items-center justify-end">
             <button
               type="button"

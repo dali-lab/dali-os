@@ -12,12 +12,16 @@ vi.mock("~/lib/auth", () => ({
   forbidden: vi.fn(() => new Response("Forbidden", { status: 403 })),
 }));
 vi.mock("~/lib/roles", () => ({ canManageStaffing: vi.fn() }));
-vi.mock("~/forms/lib/public-form", () => ({ buildPublicForm: vi.fn(), submitStaffingFormFor: vi.fn() }));
+vi.mock("~/forms/lib/public-form", () => ({
+  buildPublicForm: vi.fn(),
+  submitStaffingFormFor: vi.fn(),
+  TERM_BINDING_SELECT: { formVersion: { select: { versionNumber: true } } },
+}));
 
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { canManageStaffing } from "~/lib/roles";
-import { buildPublicForm, submitStaffingFormFor } from "~/forms/lib/public-form";
+import { buildPublicForm, submitStaffingFormFor, TERM_BINDING_SELECT } from "~/forms/lib/public-form";
 import { action, loader } from "../api.staffing.responses";
 
 const db = prisma as unknown as Record<string, Record<string, ReturnType<typeof vi.fn>>>;
@@ -78,6 +82,8 @@ describe("staffing responses form for a member", () => {
     const res = await get("cycleId=c1&slot=intent-to-work&userId=m1");
     expect(await res.json()).toEqual({ form: { formId: "f1", name: "Intent", token: "tok" } });
     expect(buildPublicForm).toHaveBeenCalledWith(form, version, "m1");
+    const query = db.staffingCycleFormBinding.findUnique.mock.calls[0][0];
+    expect(query.select.form.select.cycleBindings).toEqual({ select: TERM_BINDING_SELECT });
   });
 
   it("refuses a member who already responded", async () => {

@@ -44,7 +44,7 @@ export function DropZone({
     >
       <FileUp className="h-8 w-8 text-os-grey" aria-hidden />
       <div className="flex flex-col gap-1">
-        <p className="text-lg font-semibold text-foreground">Drop receipts here</p>
+        <p className="text-lg font-semibold text-foreground"><span className="touch:hidden">Drop receipts here</span><span className="hidden touch:inline">Add receipts</span></p>
         <p className="text-sm text-os-grey">Photos, PDFs or screenshots. Several at once become one expense.</p>
       </div>
       <input

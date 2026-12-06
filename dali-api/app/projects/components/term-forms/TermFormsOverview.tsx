@@ -78,7 +78,7 @@ export function TermFormsOverview({ rows, needsCore, reuse }: TermFormsOverviewP
               <li
                 key={row.slot}
                 className={cn(
-                  "grid grid-cols-[28px_minmax(0,1fr)_200px_96px_120px] items-center gap-4 border-b border-os-container px-4 py-3 last:border-0",
+                  "grid grid-cols-[28px_minmax(0,1fr)_auto] gap-x-3 gap-y-2 md:grid-cols-[28px_minmax(0,1fr)_200px_96px_120px] items-center md:gap-4 border-b border-os-container px-4 py-3 last:border-0",
                   row.state === "not-open" && !row.term ? "text-os-muted" : "",
                 )}
               >
@@ -94,14 +94,14 @@ export function TermFormsOverview({ rows, needsCore, reuse }: TermFormsOverviewP
                   <div className="truncate text-sm font-semibold text-foreground">{TERM_SLOT_CONFIG[row.slot].label}</div>
                   <div className="truncate text-xs text-os-grey">{rowDetail(row, { reusesFrom })}</div>
                 </Link>
-                <div className="min-w-0 text-xs text-os-grey">
+                <div className="min-w-0 text-xs text-os-grey max-md:col-span-2 max-md:col-start-2">
                   <div className="truncate">{progress.text}</div>
                   {progress.pct !== null && (
                     <ProgressBar pct={progress.pct} tone={row.state === "closed" ? "success" : "accent"} className="mt-1" />
                   )}
                 </div>
-                <div>{row.term && <Pill tone={chip.tone} size="sm">{chip.label}</Pill>}</div>
-                <div className="flex justify-end">
+                <div className="max-md:col-start-3 max-md:row-start-1">{row.term && <Pill tone={chip.tone} size="sm">{chip.label}</Pill>}</div>
+                <div className="flex justify-end max-md:col-span-2 max-md:col-start-2 max-md:justify-start">
                   <ActionCell action={actions[i]} row={row} />
                 </div>
               </li>
