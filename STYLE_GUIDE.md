@@ -316,7 +316,7 @@ Buttons are 13px with an 8px corner.
 | Button | Class | Look |
 |---|---|---|
 | Primary | `.os-btn-primary` (`--sm` inline) | Pastel accent fill, near-black label |
-| Solid primary | `<Button solid>` (`.dali-btn--solid`) | Brand coral fill, white label, for the one decisive action on an auth or onboarding screen; pastel is for everything else |
+| Solid primary | `<Button solid>` (`.dali-btn--solid`) | Solid accent fill (`--os-accent-ink`) with the page background as its label, for the one decisive action on an auth or onboarding screen; pastel is for everything else |
 | Ghost | `.os-btn-ghost` | Grey text, container fill on hover |
 | Add | `.os-add-btn` (`--sm`, or `chrome.quietBtn`) | Bordered, heavy plus, for "make a new one" |
 | Mode toggle | `.os-edit-btn` + `aria-pressed` | Outlined; fills with the accent when pressed |

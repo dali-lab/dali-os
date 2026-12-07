@@ -2158,11 +2158,11 @@ html.os-shell > body::-webkit-scrollbar-track {
   background: var(--color-os-accent-hover);
 }
 .os-shell .dali-btn--primary.dali-btn--solid {
-  background: var(--color-accent-coral);
-  color: white;
+  background: var(--os-accent-ink);
+  color: var(--color-os-bg);
 }
 .os-shell .dali-btn--primary.dali-btn--solid:hover {
-  background: var(--color-accent-coral-light);
+  background: color-mix(in srgb, var(--os-accent-ink) 85%, var(--color-os-fg));
 }
 .os-shell .dali-btn--secondary {
   background: transparent;
