@@ -8,6 +8,7 @@ import { AlumniOnboarding, type OnboardingView } from "./AlumniOnboarding";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const data: OnboardingView = {
+  userId: "u1",
   firstName: "Ada",
   fullName: "Ada Lovelace",
   classYear: 2024,
@@ -27,14 +28,16 @@ const data: OnboardingView = {
   birthday: "",
   dietaryRestrictions: "",
   dali: { projectCount: 3, termCount: 6, projectNames: ["Habitat Map", "Hood Museum AR"], rolesLine: "Developer, then design lead" },
-  legacyProjects: [],
-  roleOptions: [],
-  now: { id: "w1", position: "Product designer", company: "Spotify", location: "New York", year: null },
-  before: { id: "w2", position: "Design intern", company: "Etsy", location: null, year: 2023 },
+  dietaryConfirmed: false,
+  roles: { options: [], selected: [], fixed: [], coreLine: null, rows: [] },
+  jobs: [
+    { id: "w1", position: "Product designer", company: "Spotify", location: "New York", startYear: null, endYear: null, current: true, startMonth: "", endMonth: null },
+    { id: "w2", position: "Design intern", company: "Etsy", location: null, startYear: null, endYear: 2023, current: false, startMonth: "", endMonth: "2023-01" },
+  ],
   funFact: "",
   outsideOfWork: "",
   askMeAbout: [],
-  openTo: { coffeeChats: true, resumeReviews: false, partnerReferrals: false, mentoring: false, speaking: false },
+  openTo: { coffeeChats: true, resumeReviews: false, mentoring: false, speaking: false },
   photoUrl: null,
   blockId: "t4",
   nameTag: { name: "Ada Lovelace '24", subtitle: "Product designer, Spotify" },
@@ -175,9 +178,12 @@ describe("onboarding flow", () => {
     expect(text).toContain("Brooklyn, New York");
     expect(text).not.toContain("LinkedIn");
     expect(text).toContain("3 projects, 6 terms");
-    expect(text).toContain("Developer, then design lead");
+    expect(text).toContain("Work history");
     expect(text).toContain("Product designer at Spotify");
-    expect(text).toContain("Design intern at Etsy, 2023");
+    expect(text).toContain("Now");
+    expect(text).toContain("Design intern at Etsy");
+    expect(text).toContain("Until 2023");
+    expect(text).not.toContain("Before that");
     expect(text).toContain("Your alumni profile starts from what DALI already has on record.");
     expect(text).not.toContain("Once DALI, always DALI");
     expect(text).not.toContain("of 18");
@@ -196,12 +202,13 @@ describe("onboarding flow", () => {
     expect(posts[1]).toMatchObject({ intent: "save-about", askMeAbout: '["Grad school"]' });
     expect(container.textContent).toContain("What are you open to?");
 
-    const partner = container.querySelector('input[aria-label="Partner referrals"]') as HTMLInputElement;
+    expect(container.querySelector('input[aria-label="Partner referrals"]')).toBeNull();
+    const mentor = container.querySelector('input[aria-label="Mentor a project"]') as HTMLInputElement;
     await act(async () => {
-      partner.click();
+      mentor.click();
     });
     await click("Finish");
-    expect(posts[2]).toEqual({ intent: "finish", coffeeChats: "on", partnerReferrals: "on" });
+    expect(posts[2]).toEqual({ intent: "finish", coffeeChats: "on", mentoring: "on" });
     expect(container.textContent).toContain("You're all set,");
     expect(container.textContent).toContain("Worth a look");
     expect(container.textContent).toContain("Ada Lovelace '24");
@@ -435,51 +442,130 @@ describe("finish later and the done screen", () => {
   });
 });
 
-describe("roles missing on record", () => {
-  const legacy = {
-    legacyProjects: [
-      { projectId: "p9", name: "Rauner Archive", terms: ["20F", "21W"] },
-      { projectId: "p8", name: "Hood AR", terms: ["21S"] },
-    ],
-    roleOptions: [
+describe("roles on record", () => {
+  const roles = {
+    options: [
       { id: "d1", label: "Design" },
       { id: "d2", label: "Development" },
     ],
+    selected: ["d1"],
+    fixed: ["d1"],
+    coreLine: "Core, 24S to 26S",
+    rows: [
+      { projectId: "p8", name: "Habitat Map", terms: ["20F"], domainId: null, role: "Design", editable: false },
+      { projectId: "p9", name: "Rauner Archive", terms: ["20F", "21W"], domainId: null, role: null, editable: true },
+    ],
   };
 
-  it("shows no role prompt when every project has a role", () => {
-    mount({ ...data, step: "details" });
-    expect(container.textContent).not.toContain("What did you do on each?");
-    expect(container.textContent).toContain("Developer, then design lead");
+  it("asks the overall roles first, with the roles on record selected and Core fixed", () => {
+    mount({ ...data, step: "details", roles });
+    const text = container.textContent ?? "";
+    expect(text).toContain("Which roles did you have at DALI?");
+    const chips = [...container.querySelectorAll("button[aria-pressed]")] as HTMLButtonElement[];
+    const byLabel = (l: string) => chips.find((c) => c.textContent === l)!;
+    expect(byLabel("Core").disabled).toBe(true);
+    expect(byLabel("Design").getAttribute("aria-pressed")).toBe("true");
+    expect(byLabel("Design").disabled).toBe(true);
+    expect(byLabel("Development").getAttribute("aria-pressed")).toBe("false");
+    expect(text).toContain("Core, 24S to 26S");
   });
 
-  it("asks what they did on each project, with its terms and a picker", () => {
-    mount({ ...data, step: "details", ...legacy });
+  it("saves the overall roles when a chip is toggled", async () => {
+    mount({ ...data, step: "details", roles });
+    await click("Development");
+    expect(posts).toContainEqual({ intent: "save-roles", domainIds: '["d1","d2"]' });
+  });
+
+  it("lists every project with its term, shows a fixed role as text and a picker for the unset one", () => {
+    mount({ ...data, step: "details", roles });
     const text = container.textContent ?? "";
-    expect(text).toContain("Not on record yet. What did you do on each?");
+    expect(text).toContain("Habitat Map");
     expect(text).toContain("Rauner Archive");
     expect(text).toContain("20F, 21W");
-    expect(text).toContain("Hood AR");
+    expect(container.querySelectorAll('[aria-label="Your role on Habitat Map"]')).toHaveLength(0);
     expect(container.querySelectorAll('[aria-label="Your role on Rauner Archive"]').length).toBeGreaterThan(0);
-    expect((text.match(/Pick a role/g) ?? []).length).toBe(2);
+    expect(text).not.toContain("What did you do on each?");
   });
 
-  it("drops the no-roles line when every role is missing", () => {
-    mount({ ...data, step: "details", ...legacy, dali: { ...data.dali, rolesLine: "" } });
-    expect(container.textContent).not.toContain("No roles on record");
-  });
-
-  it("saves a pick right away with the set-role intent and never blocks Continue", async () => {
-    mount({ ...data, step: "details", ...legacy });
+  it("offers only the picked roles, not sure and something else on a project, and saves the pick", async () => {
+    mount({ ...data, step: "details", roles: { ...roles, selected: ["d1", "d2"] } });
     const trigger = container.querySelector('[aria-label="Your role on Rauner Archive"]') as HTMLElement;
     await act(async () => {
       trigger.click();
     });
-    const option = [...document.querySelectorAll('[role="option"]')].find((o) => o.textContent?.includes("Design")) as HTMLElement;
+    const labels = [...document.querySelectorAll('[role="option"]')].map((o) => o.textContent);
+    expect(labels).toEqual(expect.arrayContaining(["Design", "Development", "Not sure", "Something else"]));
+    const option = [...document.querySelectorAll('[role="option"]')].find((o) => o.textContent === "Development") as HTMLElement;
     await act(async () => {
       option.click();
     });
-    expect(posts).toContainEqual({ intent: "set-role", projectId: "p9", domainId: "d1" });
+    expect(posts).toContainEqual({ intent: "set-role", projectId: "p9", domainId: "d2" });
     expect(button("Continue").disabled).toBe(false);
+  });
+
+  it("opens the correction box right under the link and drops the Close and Cancel duplicate", async () => {
+    mount({ ...data, step: "details", roles });
+    await click("Report a correction");
+    expect(container.querySelector('textarea[name="note"]')).toBeTruthy();
+    expect(button("Close")).toBeUndefined();
+  });
+});
+
+describe("work history and based in", () => {
+  it("shows Cancel only in the based in editor", async () => {
+    mount({ ...data, step: "details" });
+    const edits = [...container.querySelectorAll("button")].filter((b) => b.textContent === "Edit");
+    await act(async () => {
+      edits[1].click();
+    });
+    expect(button("Close")).toBeUndefined();
+    expect(button("Cancel")).toBeTruthy();
+  });
+
+  it("offers the resume import and adding a job under Work history", () => {
+    mount({ ...data, step: "details" });
+    expect(button("Import from resume")).toBeTruthy();
+    expect(button("Add a job")).toBeTruthy();
+  });
+
+  it("sets autocomplete hints on the job fields so a password manager leaves them alone", async () => {
+    mount({ ...data, step: "details" });
+    await click("Add a job");
+    expect((container.querySelector('input[name="company"]') as HTMLInputElement).autocomplete).toBe("organization");
+    expect((container.querySelector('input[name="position"]') as HTMLInputElement).autocomplete).toBe("organization-title");
+  });
+
+  it("says majors are not added yet under Class when none are on record", () => {
+    mount({ ...data, step: "details", majors: [], minors: [] });
+    expect(container.textContent).toContain("Majors not added yet");
+  });
+});
+
+describe("step 2 fields", () => {
+  it("rejects a LinkedIn link that is not a profile before saving", async () => {
+    mount({ ...data, step: "about", linkedinUrl: "https://example.com/ada" });
+    posts.length = 0;
+    await click("Next");
+    expect(posts).toHaveLength(0);
+    expect(container.textContent).toContain("Use a LinkedIn profile link like linkedin.com/in/your-name.");
+  });
+
+  it("saves dietary choices as chips joined with commas", async () => {
+    mount({ ...data, step: "about" });
+    await click("Vegan");
+    await click("Gluten-free");
+    posts.length = 0;
+    await click("Next");
+    expect(posts[0]).toMatchObject({ intent: "save-about", dietaryRestrictions: "Vegan, Gluten-free" });
+  });
+
+  it("keeps None exclusive, so choosing it clears the other chips", async () => {
+    mount({ ...data, step: "about" });
+    await click("Vegan");
+    await click("None");
+    posts.length = 0;
+    await click("Next");
+    expect(posts[0]).toMatchObject({ dietaryRestrictions: "" });
+    expect(button("Vegan")).toBeUndefined();
   });
 });

@@ -79,6 +79,16 @@ import {
 } from "~/mentorship/lib/visibility";
 import type { OfferingType } from "~/education/lib/offering-type";
 import { needsMemberOnboarding } from "~/members/lib/member-onboarding";
+import {
+  loadRolesView,
+  saveOverallRoles,
+  setLegacyRole,
+  unsetLegacyRole,
+  type RolesView,
+} from "~/alumni/lib/legacy-roles.server";
+import { BadRequestError } from "~/lib/http-error";
+import { reportHistoryCorrection } from "~/alumni/lib/alumni-history.server";
+import { parseJsonList as parseRoleIds } from "~/members/lib/open-to";
 
 export type ProfileMember = {
   id: string;
@@ -149,6 +159,8 @@ export type ProfilePageData = {
   /** Graduated former member (stored membershipStatus). Shown as an Alumni
    *  badge — independent of isStaff, so an alum-turned-staff shows both. */
   isAlumni: boolean;
+  /** The alum's own roles on Legacy projects, only on their own profile. */
+  rolesView: RolesView | null;
   termCode: string | null;
   /** Every term the member was staffed, newest first. Level editing applies
    *  only to the current term's group. */
@@ -544,7 +556,6 @@ export async function loadProfilePage({
       openToCoffeeChats: true,
       openToResumeReviews: true,
       openToPortfolioReviews: true,
-      openToPartnerReferrals: true,
       openToMentoring: true,
       openToSpeaking: true,
       funFact: true,
@@ -713,7 +724,6 @@ export async function loadProfilePage({
     openToCoffeeChats,
     openToResumeReviews,
     openToPortfolioReviews,
-    openToPartnerReferrals,
     openToMentoring,
     openToSpeaking,
     ...memberFields
@@ -725,7 +735,7 @@ export async function loadProfilePage({
       gradProgram: graduateProgramLabel(dartmouthDepartmentClass),
       workExperiences: member.workExperiences.map(({ startDate, endDate, ...w }) => ({
         ...w,
-        startMonth: dateToMonth(startDate),
+        startMonth: startDate ? dateToMonth(startDate) : "",
         endMonth: endDate ? dateToMonth(endDate) : null,
       })),
       birthday: member.birthday ? member.birthday.toISOString() : null,
@@ -742,6 +752,7 @@ export async function loadProfilePage({
     roleLabels,
     isStaff: roles.isStaff,
     isAlumni: roles.isAlumni,
+    rolesView: isSelf && roles.isAlumni ? await loadRolesView(targetId) : null,
     termCode: term?.code ?? null,
     projectHistory,
     pendingReviews,
@@ -756,7 +767,6 @@ export async function loadProfilePage({
       coffeeChats: openToCoffeeChats,
       resumeReviews: openToResumeReviews,
       portfolioReviews: openToPortfolioReviews,
-      partnerReferrals: openToPartnerReferrals,
       mentoring: openToMentoring,
       speaking: openToSpeaking,
     },
@@ -788,9 +798,10 @@ export async function loadProfilePage({
 export type ProfileActionResult =
   | { error: string }
   | { imported: number }
+  | { ok: true }
   | null;
 
-async function importExperiences(
+export async function importExperiences(
   form: FormData,
   viewerId: string,
   targetId: string,
@@ -849,6 +860,30 @@ export async function runProfileAction({
     // Self-guards (no-op when unconfigured) and never throws.
     await pushWalletPassUpdate(targetId);
     return redirect(redirectPathFor(request, targetId));
+  }
+
+  if (intent === "save-roles" || intent === "set-role" || intent === "report-history") {
+    if (auth.user.sub !== targetId || !(await getUserRoles(targetId, request)).isAlumni) {
+      return { error: "Only alumni can change their own roles." };
+    }
+    try {
+      if (intent === "save-roles") {
+        await saveOverallRoles(targetId, parseRoleIds(String(form.get("domainIds") ?? "")));
+      } else if (intent === "set-role") {
+        const domainId = String(form.get("domainId") ?? "");
+        const projectId = String(form.get("projectId") ?? "");
+        if (domainId === "") await unsetLegacyRole(targetId, projectId);
+        else await setLegacyRole(targetId, projectId, domainId);
+      } else {
+        const note = String(form.get("note") ?? "");
+        if (note.trim() === "") return { error: "The note is empty." };
+        await reportHistoryCorrection(targetId, note);
+      }
+    } catch (e) {
+      if (e instanceof BadRequestError) return { error: e.message };
+      throw e;
+    }
+    return { ok: true };
   }
 
   if (intent === "coffee-chat") {
@@ -946,7 +981,6 @@ export async function runProfileAction({
           openTo: openToPatch({
             coffeeChats: on("coffeeChats"),
             resumeReviews: on("resumeReviews"),
-            partnerReferrals: on("partnerReferrals"),
             mentoring: on("mentoring"),
             speaking: on("speaking"),
           }),

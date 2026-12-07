@@ -55,7 +55,8 @@ function BoldPrefix({ text, query }: { text: string; query: string }) {
   );
 }
 
-export function BasedInField({ value }: { value: BasedInValue }) {
+export function BasedInField({ value, variant = "based-in" }: { value: BasedInValue; variant?: "based-in" | "hometown" }) {
+  const hometown = variant === "hometown";
   const [text, setText] = useState(value.currentLocation ?? "");
   const [geonameId, setGeonameId] = useState(value.currentLocationGeonameId?.toString() ?? "");
   const { places, query, search } = usePlaceSearch();
@@ -85,8 +86,8 @@ export function BasedInField({ value }: { value: BasedInValue }) {
 
   return (
     <div>
-      <input type="hidden" name="currentLocation" value={text} />
-      <input type="hidden" name="currentLocationGeonameId" value={geonameId} />
+      <input type="hidden" name={hometown ? "hometown" : "currentLocation"} value={text} />
+      {hometown ? null : <input type="hidden" name="currentLocationGeonameId" value={geonameId} />}
       <div className="flex items-center gap-1">
         <Combobox
           value=""
@@ -95,7 +96,7 @@ export function BasedInField({ value }: { value: BasedInValue }) {
           filterLocally={false}
           onQueryChange={search}
           displayValue={text}
-          ariaLabel="Based in"
+          ariaLabel={hometown ? "Hometown" : "Based in"}
           placeholder="Search for a city"
           emptyLabel={query.trim().length < 2 ? "Type a city name" : "No cities found"}
           allowCustom={(q) => ({
@@ -117,7 +118,7 @@ export function BasedInField({ value }: { value: BasedInValue }) {
           />
         )}
       </div>
-      {geonameId === "" && text !== "" && text === value.currentLocation && (
+      {!hometown && geonameId === "" && text !== "" && text === value.currentLocation && (
         <BasedInFeedback value={value} />
       )}
     </div>

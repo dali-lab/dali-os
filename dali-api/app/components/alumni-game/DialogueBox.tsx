@@ -1,4 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+
+export const CHOICE_ARM_MS = 300;
 
 export type DialogueChoice = { label: string; onPick: () => void };
 
@@ -16,6 +18,15 @@ export function DialogueBox({ spec, onClose }: { spec: DialogueSpec; onClose: ()
   const [index, setIndex] = useState(0);
   useEffect(() => setIndex(0), [spec]);
   const last = index >= spec.lines.length - 1;
+  const shownAt = useRef(0);
+  const choicesShown = last && Boolean(spec.choices?.length);
+  useEffect(() => {
+    if (choicesShown) shownAt.current = Date.now();
+  }, [choicesShown, spec]);
+  const pickChoice = (c: DialogueChoice) => {
+    if (Date.now() - shownAt.current < CHOICE_ARM_MS) return;
+    c.onPick();
+  };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -65,7 +76,7 @@ export function DialogueBox({ spec, onClose }: { spec: DialogueSpec; onClose: ()
         {last && spec.choices?.length ? (
           <div className="ag-dialogue-choices">
             {spec.choices.map((c) => (
-              <button key={c.label} type="button" onClick={c.onPick}>
+              <button key={c.label} type="button" onClick={() => pickChoice(c)}>
                 ▸ {c.label}
               </button>
             ))}

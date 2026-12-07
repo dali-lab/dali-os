@@ -2,9 +2,11 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/auth", () => ({ requireMemberSession: vi.fn() }));
+vi.mock("~/lib/roles", () => ({ getUserRoles: vi.fn(async () => ({ isAlumni: true })) }));
 
 import { mockedPrisma } from "~/test-utils/prisma";
 import { requireMemberSession } from "~/lib/auth";
+import { getUserRoles } from "~/lib/roles";
 import { action } from "../api.alumni-game.avatar";
 
 const db = mockedPrisma();
@@ -69,6 +71,14 @@ describe("POST /api/alumni-game/avatar", () => {
       create: { userId: "u1", ...config },
       update: config,
     });
+  });
+
+  it("saves the avatar but never sets the onboarding step for someone who is not an alum", async () => {
+    vi.mocked(getUserRoles).mockResolvedValueOnce({ isAlumni: false } as never);
+    const res = await post(config);
+    expect(res.status).toBe(200);
+    expect(db.pixelAvatar.upsert).toHaveBeenCalled();
+    expect(db.user.updateMany).not.toHaveBeenCalled();
   });
 
   it("puts someone with no saved step on the lab path, and leaves a saved step alone", async () => {
