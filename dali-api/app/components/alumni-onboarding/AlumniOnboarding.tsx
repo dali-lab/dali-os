@@ -32,6 +32,7 @@ import {
   workYearsLabel,
   onboardingExitPath,
   pluralize,
+  projectsLine,
   screenForStep,
   wallFilledForScreen,
   withNext,
@@ -466,7 +467,7 @@ function DaliRecord({ data }: { data: OnboardingView }) {
             ? `${pluralize(dali.projectCount, "project")}, ${pluralize(dali.termCount, "term")}`
             : "No projects on record"
         }
-        detail={dali.projectNames.join(", ") || null}
+        detail={projectsLine(dali.projectNames) || null}
         last
       />
       <RolesSection roles={data.roles} />

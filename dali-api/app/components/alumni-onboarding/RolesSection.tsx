@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 import { Select } from "~/components/ui/floating";
 import { ToggleChip } from "~/components/ui/ToggleChip";
@@ -12,6 +12,7 @@ type ActionData = { ok?: boolean; error?: string };
 
 export const ROLE_UNSET = "__unset";
 const ROLE_OTHER = "__other";
+const ON_RECORD = "On record at DALI.";
 
 function RoleError({ error }: { error?: string }) {
   return error ? (
@@ -25,6 +26,7 @@ function ProjectRow({ row, roles }: { row: ProjectRoleRow; roles: RolesView }) {
   const fetcher = useFetcher<ActionData>();
   const [showAll, setShowAll] = useState(false);
   const chosen = roles.options.filter((o) => roles.selected.includes(o.id));
+  const others = roles.options.filter((o) => !roles.selected.includes(o.id));
   const save = (domainId: string) =>
     fetcher.submit(
       { intent: "set-role", projectId: row.projectId, domainId: domainId === ROLE_UNSET ? "" : domainId },
@@ -44,7 +46,7 @@ function ProjectRow({ row, roles }: { row: ProjectRoleRow; roles: RolesView }) {
             options={[
               ...chosen.map((o) => ({ value: o.id, label: o.label })),
               { value: ROLE_UNSET, label: "Not sure" },
-              { value: ROLE_OTHER, label: "Something else" },
+              ...(others.length > 0 ? [{ value: ROLE_OTHER, label: "Something else" }] : []),
             ]}
             placeholder="Pick a role"
             ariaLabel={`Your role on ${row.name}`}
@@ -65,7 +67,7 @@ function ProjectRow({ row, roles }: { row: ProjectRoleRow; roles: RolesView }) {
       {showAll && row.editable ? (
         <div className="flex justify-end">
           <Select
-            options={roles.options.map((o) => ({ value: o.id, label: o.label }))}
+            options={others.map((o) => ({ value: o.id, label: o.label }))}
             placeholder="Pick from every role"
             ariaLabel={`Any role on ${row.name}`}
             disabled={fetcher.state !== "idle"}
@@ -84,12 +86,23 @@ function ProjectRow({ row, roles }: { row: ProjectRoleRow; roles: RolesView }) {
 export function RolesSection({ roles }: { roles: RolesView }) {
   const fetcher = useFetcher<ActionData>();
   const [selected, setSelected] = useState(roles.selected);
+  const pending = useRef<string[] | null>(null);
   const key = roles.selected.join(",");
-  useEffect(() => setSelected(roles.selected), [key]);
+  useEffect(() => {
+    if (!pending.current) setSelected(roles.selected);
+  }, [key]);
+  const send = (ids: string[]) => fetcher.submit({ intent: "save-roles", domainIds: JSON.stringify(ids) }, { method: "post" });
+  useEffect(() => {
+    if (fetcher.state !== "idle" || !pending.current) return;
+    const ids = pending.current;
+    pending.current = null;
+    send(ids);
+  }, [fetcher.state]);
   const toggle = (id: string) => {
     const next = selected.includes(id) ? selected.filter((s) => s !== id) : [...selected, id];
     setSelected(next);
-    fetcher.submit({ intent: "save-roles", domainIds: JSON.stringify(next) }, { method: "post" });
+    if (fetcher.state === "idle") send(next);
+    else pending.current = next;
   };
   const shown: RolesView = { ...roles, selected };
   return (
@@ -98,7 +111,7 @@ export function RolesSection({ roles }: { roles: RolesView }) {
         <span className="text-sm font-semibold text-foreground">Which roles did you have at DALI?</span>
         <div className="flex flex-wrap gap-2">
           {roles.coreLine ? (
-            <ToggleChip on disabled onToggle={() => {}}>
+            <ToggleChip on locked title={ON_RECORD} onToggle={() => {}}>
               Core
             </ToggleChip>
           ) : null}
@@ -106,7 +119,8 @@ export function RolesSection({ roles }: { roles: RolesView }) {
             <ToggleChip
               key={o.id}
               on={selected.includes(o.id)}
-              disabled={roles.fixed.includes(o.id) || fetcher.state !== "idle"}
+              locked={roles.fixed.includes(o.id)}
+              title={roles.fixed.includes(o.id) ? ON_RECORD : undefined}
               onToggle={() => toggle(o.id)}
             >
               {o.label}

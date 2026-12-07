@@ -284,7 +284,7 @@ export async function loadOnboarding(userId: string): Promise<OnboardingData> {
     dali: {
       projectCount: dali.projectCount,
       termCount: dali.termCount,
-      projectNames: dali.projectNames.slice(0, 3),
+      projectNames: dali.projectNames,
       rolesLine: joinRoles(dali.roles),
     },
     roles,
