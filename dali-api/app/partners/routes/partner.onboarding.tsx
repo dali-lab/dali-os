@@ -5,6 +5,7 @@ import { requirePartnerCandidate } from "~/partners/lib/partner-auth.server";
 import { findOrLinkPartnerContact } from "~/partners/lib/partner-auth.server";
 import { useOsShellRoot } from "~/lib/os-shell";
 import { buttonClasses } from "~/components/ui/Button";
+import { TextInput } from "~/components/ui/TextInput";
 
 export const meta: Route.MetaFunction = () => [
   { title: "DALI OS · Partner setup" },
@@ -79,24 +80,22 @@ export default function PartnerOnboarding({ actionData }: Route.ComponentProps) 
               <label htmlFor="firstName" className={labelClass}>
                 First name
               </label>
-              <input
+              <TextInput
                 id="firstName"
                 name="firstName"
                 required
                 defaultValue={firstName}
-                className="w-full"
               />
             </div>
             <div>
               <label htmlFor="lastName" className={labelClass}>
                 Last name
               </label>
-              <input
+              <TextInput
                 id="lastName"
                 name="lastName"
                 required
                 defaultValue={lastName}
-                className="w-full"
               />
             </div>
           </div>

@@ -1,6 +1,10 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/auth", () => ({ requireMemberSession: vi.fn() }));
 vi.mock("~/lib/ai.server", () => ({
   isAiEnabled: vi.fn(() => false),
@@ -125,6 +129,8 @@ function aiReply(json: string) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  db.$transaction.mockImplementation(async (fn: (tx: unknown) => unknown) => fn(db));
+  db.user.updateMany.mockResolvedValue({ count: 1 } as never);
   vi.mocked(isAiEnabled).mockReturnValue(false);
   vi.mocked(requireMemberSession).mockResolvedValue({
     ok: true,

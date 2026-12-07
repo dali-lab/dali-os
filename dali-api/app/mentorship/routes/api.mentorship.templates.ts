@@ -4,6 +4,7 @@ import { requireAuth } from "~/lib/auth";
 import { isCore } from "~/lib/roles";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { canViewMentorship } from "../lib/visibility";
+import { createMentorNoteTemplate } from "../lib/templates.server";
 
 // GET  /api/mentorship/templates — list templates (any lab mentor / Core).
 //      Lab mentors read so the editor can fetch the default seed; Core gets
@@ -68,23 +69,12 @@ export async function action({ request }: Route.ActionArgs) {
   if (!name) {
     return withCors(request, Response.json({ error: "Name is required" }, { status: 400 }));
   }
-  const willBeDefault = body.isDefault === true;
-  const created = await prisma.$transaction(async (tx) => {
-    if (willBeDefault) {
-      await tx.mentorNoteTemplate.updateMany({
-        where: { isDefault: true },
-        data: { isDefault: false },
-      });
-    }
-    return tx.mentorNoteTemplate.create({
-      data: {
-        name,
-        contentJson: (body.contentJson ?? {}) as object,
-        isDefault: willBeDefault,
-        lastUpdatedBy: auth.user.sub,
-      },
-      select: { id: true },
-    });
+  const created = await createMentorNoteTemplate({
+    name,
+    contentJson: (body.contentJson ?? {}) as object,
+    isDefault: body.isDefault === true,
+    actorId: auth.user.sub,
+    request,
   });
   return withCors(request, Response.json({ id: created.id }));
 }

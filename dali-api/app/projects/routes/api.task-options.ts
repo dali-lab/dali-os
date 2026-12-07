@@ -8,7 +8,6 @@ import { isCore } from "~/lib/roles";
 import { resolveProjectTeam } from "../lib/project-team.server";
 import { getCoreBoardProject } from "~/projects/lib/core-board.server";
 import { getEducationBoardProject, isCurrentTermInstructor } from "~/projects/lib/education-board.server";
-import { isProductTrackingOn } from "~/projects/lib/task-sprint.server";
 import { loadComposerBoardOptions } from "~/projects/lib/task-composer-options.server";
 
 export type TaskOptionProject = {
@@ -52,7 +51,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   if (!auth.ok) return auth.response;
   const userId = auth.user.sub;
   const core = await isCore(userId);
-  const instructor = !core && (await isCurrentTermInstructor(userId, request)) && (await isProductTrackingOn(userId, request));
+  const instructor = !core && (await isCurrentTermInstructor(userId, request));
   const [projects, coreBoard, educationBoard] = await Promise.all([
     prisma.project.findMany({
       where: {

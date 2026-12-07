@@ -186,7 +186,7 @@ export function SlideCommentsPanel({
   };
 
   return (
-    <aside aria-label="Comments" className="flex min-h-0 w-80 shrink-0 flex-col border-l border-os-container">
+    <aside aria-label="Comments" className="flex min-h-0 w-80 shrink-0 flex-col border-l border-os-container max-md:absolute max-md:inset-0 max-md:z-40 max-md:w-full max-md:border-l-0 max-md:bg-os-card">
       <div className="flex shrink-0 items-center justify-between px-3 py-2">
         <h2 className="text-xs font-medium text-muted-foreground">
           Comments{total > 0 && <span className="ml-1.5">{total}</span>}

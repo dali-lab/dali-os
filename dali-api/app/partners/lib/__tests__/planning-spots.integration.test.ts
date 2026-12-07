@@ -102,24 +102,25 @@ describe("setApplicationSpots against Postgres", () => {
     await prisma.partnerApplicationDomain.create({
       data: { applicationId: application.id, domainId: des.id, expectedMembers: 2, expectedChallenges: { note: "keep me" } },
     });
-    return { eng, des, application };
+    const user = await prisma.user.create({ data: { firstName: "Grace", lastName: "Hopper" } });
+    return { eng, des, application, user };
   }
 
   it("sets counts, adds new domains, and zeroes dropped ones without losing their notes", async () => {
-    const { eng, des, application } = await app();
-    expect(await setApplicationSpots(prisma, { applicationId: application.id, roles: [{ domainId: eng.id, slots: 3 }] })).toBe("ok");
+    const { eng, des, application, user } = await app();
+    expect(await setApplicationSpots(prisma, { applicationId: application.id, roles: [{ domainId: eng.id, slots: 3 }], actorId: user.id })).toBe("ok");
     const rows = await prisma.partnerApplicationDomain.findMany({ where: { applicationId: application.id } });
     expect(rows.find((r) => r.domainId === eng.id)?.expectedMembers).toBe(3);
     expect(rows.find((r) => r.domainId === des.id)).toMatchObject({ expectedMembers: 0, expectedChallenges: { note: "keep me" } });
   });
 
   it("refuses an inactive domain and a missing application", async () => {
-    const { application } = await app();
+    const { application, user } = await app();
     const old = await prisma.domain.create({ data: { name: "Old", code: "OLD", displayName: "Old", active: false } });
-    expect(await setApplicationSpots(prisma, { applicationId: application.id, roles: [{ domainId: old.id, slots: 1 }] })).toBe(
+    expect(await setApplicationSpots(prisma, { applicationId: application.id, roles: [{ domainId: old.id, slots: 1 }], actorId: user.id })).toBe(
       "unknown-domain",
     );
-    expect(await setApplicationSpots(prisma, { applicationId: "gone", roles: [] })).toBe("not-found");
+    expect(await setApplicationSpots(prisma, { applicationId: "gone", roles: [], actorId: user.id })).toBe("not-found");
     expect(await prisma.partnerApplicationDomain.count({ where: { domainId: old.id } })).toBe(0);
   });
 });

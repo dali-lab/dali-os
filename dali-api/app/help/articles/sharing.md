@@ -3,6 +3,7 @@ title: Sharing and visibility
 summary: Who can open a document or folder, how to share it with people or groups, general access, public links, and lab tags.
 paths: [/documents/:pageId, /documents/:pageId/public]
 keywords: [share, sharing, permission, view, comment, edit, full access, public link, visibility, private, folder access, group, partner, tags, tag]
+questions: ["How do I share a document with a group?","What does general access mean?","How do I make a public link?"]
 ---
 
 Who can open a document depends first on where it lives, and then on sharing you add on top. A document in a project can be read and commented on by any lab member, and edited by the project's team. A document in My Drive is private to you. A document in General is open to the lab. Moving an item into another drive changes its audience.

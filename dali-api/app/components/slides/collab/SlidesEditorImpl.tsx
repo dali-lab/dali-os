@@ -85,6 +85,7 @@ import { usePanelPrefs } from "./panel-prefs";
 import { useDeckFind } from "./useDeckFind";
 import { useAgentTouches } from "./agent-touch";
 import { useDeckDoc, useDeckSnapshot, useDeckSync, useSlidePresence, useUndoState } from "./useDeckDoc";
+import { useIsMobile } from "~/hooks/useIsMobile";
 
 const SLIDE_KEYS_SKIP = "[contenteditable='true'], input, textarea, select, [role=menu], [role=listbox], [role=slider], [role=tablist], [role=radiogroup], [role=dialog]";
 
@@ -257,6 +258,11 @@ function SlidesEditorBody({ pageId, title, iconEmoji, canEdit, canComment, canMo
   const [sectionModal, setSectionModal] = useState<{ slideId: string; initial: string } | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
   const panels = usePanelPrefs();
+  const mobile = useIsMobile();
+  const [mobilePanel, setMobilePanel] = useState<"slides" | "inspector" | null>(null);
+  const showFilmstrip = mobile ? mobilePanel === "slides" : !panels.focus;
+  const showInspector = mobile ? mobilePanel === "inspector" : !panels.focus && !panels.inspectorHidden;
+  const toggleMobilePanel = (panel: "slides" | "inspector") => setMobilePanel((p) => (p === panel ? null : panel));
   const [tabRequest, setTabRequest] = useState(0);
   const selectionCount = freeform.selection.length;
   useEffect(() => {
@@ -332,6 +338,7 @@ function SlidesEditorBody({ pageId, title, iconEmoji, canEdit, canComment, canMo
   const onThumbSelect = (id: string, mods: { shift: boolean; meta: boolean }) => {
     setThumbSel((prev) => nextThumbSelection(order, prev, id, mods));
     select(id);
+    if (mobile) setMobilePanel(null);
   };
   const currentId = current?.id ?? null;
   useEffect(() => {
@@ -489,7 +496,8 @@ function SlidesEditorBody({ pageId, title, iconEmoji, canEdit, canComment, canMo
     pickBackgroundImage: () => openPicker({ type: "background" }),
     openInspector: (id) => {
       freeform.setSelection([id]);
-      panels.revealInspector();
+      if (mobile) setMobilePanel("inspector");
+      else panels.revealInspector();
       setTabRequest((n) => n + 1);
     },
   };
@@ -599,7 +607,7 @@ function SlidesEditorBody({ pageId, title, iconEmoji, canEdit, canComment, canMo
     return (
       <>
         {pageBar}
-        <div className="flex min-h-0 flex-1">
+        <div className="flex min-h-0 flex-1 max-md:relative">
           <ReadOnlyDeck
             slides={snap.slides}
             themeId={snap.themeId}
@@ -619,9 +627,9 @@ function SlidesEditorBody({ pageId, title, iconEmoji, canEdit, canComment, canMo
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-os-card bg-os-card">
       {pageBar}
-      <EditorToolbar canUndo={canUndo} canRedo={canRedo} onUndo={undo} onRedo={redo} onAdd={add} onInsert={insertItem} library={slideLibrary} armed={freeform.armed} themeId={snap.themeId} currentLayoutId={current?.layoutId ?? null} grid={gridOpen} onGrid={() => setGridOpen((g) => !g)} inspectorHidden={panels.inspectorHidden} onToggleInspector={panels.toggleInspector} focus={panels.focus} onExitFocus={panels.exitFocus} />
-      <div className="flex min-h-0 flex-1">
-        {!panels.focus && <Filmstrip
+      <EditorToolbar canUndo={canUndo} canRedo={canRedo} onUndo={undo} onRedo={redo} onAdd={add} onInsert={insertItem} library={slideLibrary} armed={freeform.armed} themeId={snap.themeId} currentLayoutId={current?.layoutId ?? null} grid={gridOpen} onGrid={() => setGridOpen((g) => !g)} inspectorHidden={!showInspector} onToggleInspector={mobile ? () => toggleMobilePanel("inspector") : panels.toggleInspector} focus={!mobile && panels.focus} onExitFocus={panels.exitFocus} slidesOpen={showFilmstrip} onToggleSlides={mobile ? () => toggleMobilePanel("slides") : undefined} />
+      <div className="flex min-h-0 flex-1 max-md:relative">
+        {showFilmstrip && <Filmstrip
           slides={snap.slides}
           themeId={snap.themeId}
           currentId={current?.id ?? null}
@@ -654,7 +662,7 @@ function SlidesEditorBody({ pageId, title, iconEmoji, canEdit, canComment, canMo
               onOpen={(sid) => (select(sid), setGridOpen(false))}
             />
           ) : (
-          <div className="flex min-h-0 flex-1 flex-col p-4">
+          <div className="flex min-h-0 flex-1 flex-col p-2 md:p-4">
             {current && slotCollab ? (
               <SlideStage
                 key={stageKey(snap.epoch, current.id)}
@@ -677,9 +685,9 @@ function SlidesEditorBody({ pageId, title, iconEmoji, canEdit, canComment, canMo
             )}
           </div>
           )}
-          {!gridOpen && !panels.focus && current && notes && slotCollab && <NotesPane key={stageKey(snap.epoch, current.id)} fragment={notes} collab={slotCollab} />}
+          {!gridOpen && (mobile || !panels.focus) && current && notes && slotCollab && <NotesPane key={stageKey(snap.epoch, current.id)} fragment={notes} collab={slotCollab} />}
         </div>
-        {!panels.focus && !panels.inspectorHidden && <Inspector
+        {showInspector && <Inspector
           tabRequest={tabRequest}
           slide={current}
           themeId={snap.themeId}

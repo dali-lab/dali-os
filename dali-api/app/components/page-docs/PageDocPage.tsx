@@ -21,6 +21,7 @@ import { MAX_UPLOAD_LABEL } from "~/lib/file-validation";
 import { searchMentionableUsers, type MentionUser } from "~/components/doc/schema/mention";
 import { cn } from "~/lib/cn";
 import { PersonPicker, type PersonOption } from "~/components/ui/PersonPicker";
+import { TextInput } from "~/components/ui/TextInput";
 
 type Maintainer = { id: string; name: string; handle: string | null };
 
@@ -263,12 +264,13 @@ export function PageDocPage({
             className="font-heading text-foreground text-4xl font-medium"
           >
             {editing ? (
-              <input
+              <TextInput
+                variant="quiet"
                 value={draftTitle}
                 onChange={(e) => setDraftTitle(e.target.value)}
                 placeholder={fallbackTitle}
                 aria-label="Guide title"
-                className="w-full border border-transparent bg-transparent px-1.5 py-0.5 -ml-1.5 font-heading text-foreground hover:border-border focus:border-border focus:bg-background focus:outline-none focus:ring-2 rounded-os-item text-4xl font-medium focus:ring-os-accent/40"
+                className="-ml-1.5 rounded-os-item px-1.5 py-0.5 font-heading text-4xl font-medium text-foreground"
               />
             ) : (
               (data?.doc.title ?? fallbackTitle)
@@ -485,12 +487,14 @@ function SectionSidebar({
             >
               {editing ? (
                 <div className="flex items-center gap-0.5 p-1">
-                  <input
+                  <TextInput
+                    variant="quiet"
+                    size="sm"
                     value={s.title}
                     onFocus={() => onSelect(s.id)}
                     onChange={(e) => onRename(s.id, e.target.value)}
-                    className="min-w-0 flex-1 rounded border border-transparent bg-transparent px-1.5 py-1 text-sm font-medium text-foreground focus:border-border focus:bg-background focus:outline-none"
                     aria-label={`Section title ${index + 1}`}
+                    className="min-w-0 flex-1 px-1.5 py-1 text-sm font-medium text-foreground"
                   />
                   <div className="flex shrink-0 flex-col">
                     <button

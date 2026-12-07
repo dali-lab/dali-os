@@ -84,6 +84,7 @@ describe("POST /api/partner/meeting-requests", () => {
       startTime: new Date(FUTURE),
       durationMinutes: 45,
       note: "Afternoons only",
+      actorUserId: expect.any(String),
     });
   });
 });

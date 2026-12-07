@@ -1,5 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("~/resources/lib/resources-page.server", () => ({
+  createResourcesPage: vi.fn(),
+  updateResourcesPageBanner: vi.fn(),
+  setResourcesPagePublished: vi.fn(),
+  deleteResourcesPage: vi.fn(),
+}));
 vi.mock("~/lib/db.server", () => ({
   prisma: {
     resourcesPage: { findUnique: vi.fn(), findFirst: vi.fn(), update: vi.fn(), delete: vi.fn() },
@@ -16,6 +22,7 @@ vi.mock("~/lib/collab-token.server", () => ({ getCollabToken: vi.fn() }));
 vi.mock("~/lib/ai.server", () => ({ isAiEnabled: vi.fn() }));
 vi.mock("~/components/doc", () => ({ DocEditor: vi.fn() }));
 
+import { deleteResourcesPage, setResourcesPagePublished } from "~/resources/lib/resources-page.server";
 import { prisma } from "~/lib/db.server";
 import { currentTerm, getUserRoles, isCore, isLabMember } from "~/lib/roles";
 import { isNonMember, redirectPartnerToPortal, requireAuth } from "~/lib/auth";
@@ -100,22 +107,24 @@ describe("action", () => {
   it("publishes", async () => {
     asEditor();
     expect(await post({ intent: "publish", published: "1" })).toEqual({ ok: true });
-    const data = db.resourcesPage.update.mock.calls[0]![0].data as { publishedAt: Date };
-    expect(db.resourcesPage.update.mock.calls[0]![0].where).toEqual({ id: "p1" });
-    expect(data.publishedAt).toBeInstanceOf(Date);
+    expect(setResourcesPagePublished).toHaveBeenCalledWith({
+      actorId: "u1",
+      pageId: "p1",
+      published: true,
+      request: expect.any(Request),
+    });
   });
 
   it("unpublishes", async () => {
     asEditor();
     expect(await post({ intent: "publish", published: "0" })).toEqual({ ok: true });
-    expect(db.resourcesPage.update.mock.calls[0]![0].data).toEqual({ publishedAt: null });
+    expect(setResourcesPagePublished).toHaveBeenCalledWith(expect.objectContaining({ pageId: "p1", published: false }));
   });
 
   it("deletes the page and its collab document, then goes back to the list", async () => {
     asEditor();
     const res = await post({ intent: "delete" });
-    expect(db.collabDocument.deleteMany).toHaveBeenCalledWith({ where: { name: "resources:p1:body" } });
-    expect(db.resourcesPage.delete).toHaveBeenCalledWith({ where: { id: "p1" } });
+    expect(deleteResourcesPage).toHaveBeenCalledWith({ actorId: "u1", pageId: "p1", request: expect.any(Request) });
     expect(res.status).toBe(302);
     expect(res.headers.get("Location")).toBe("/resources");
   });

@@ -229,16 +229,19 @@ export function galleryDownloadName(caption: string | null, imageKey: string): s
 
 export const GALLERY_FEED = "/community/gallery";
 
-/** The feed's URL for a filter. A person filter replaces Mine; search keeps whichever is on. */
+/** Saves the untouched original: the route redirects to a link S3 serves as an attachment. */
+export const galleryDownloadHref = (postId: string) => `${GALLERY_FEED}/${postId}/download`;
+
+/** The feed's URL for a filter. An album stands alone; a person and a term combine, and search keeps both. */
 export function galleryFeedHref({
-  mine = false,
   by = null,
+  term = null,
   q = "",
   album = null,
   view = "feed",
 }: {
-  mine?: boolean;
   by?: string | null;
+  term?: string | null;
   q?: string;
   album?: string | null;
   view?: FeedView;
@@ -246,11 +249,19 @@ export function galleryFeedHref({
   const params = new URLSearchParams();
   if (view === "albums") params.set("view", "albums");
   if (album) params.set("album", album);
-  else if (by) params.set("by", by);
-  else if (mine) params.set("show", "mine");
+  else {
+    if (by) params.set("by", by);
+    if (term) params.set("term", term);
+  }
   if (q.trim()) params.set("q", q.trim());
   const qs = params.toString();
   return qs ? `${GALLERY_FEED}?${qs}` : GALLERY_FEED;
+}
+
+/** A term code like "24S", or null. */
+export function parseTermCode(raw: string | null): string | null {
+  const code = (raw ?? "").trim().toUpperCase();
+  return /^\d{2}[WSXF]$/.test(code) ? code : null;
 }
 
 export const GALLERY_ALBUM_FOLD = 6;

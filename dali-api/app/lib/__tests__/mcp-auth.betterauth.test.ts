@@ -209,6 +209,17 @@ describe("authenticateMcpRequest — BetterAuth path", () => {
     expect(mockSessionFindUnique).not.toHaveBeenCalled();
   });
 
+  it.each(["dali_pat_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG", "dali_sak_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG"])(
+    "never accepts an API key (%s...) on /mcp",
+    async (key) => {
+      mockGetSession.mockResolvedValue(null);
+      const res = await authenticateMcpRequest(makeRequest(key));
+      expect(res.ok).toBe(false);
+      expect((res as { ok: false; response: Response }).response.status).toBe(401);
+      expect(mockOAuthGrantFindUnique).not.toHaveBeenCalled();
+    },
+  );
+
   it("returns missing_token without a bearer", async () => {
     const res = await authenticateMcpRequest(new Request("https://example.com/mcp"));
     expect(res.ok).toBe(false);

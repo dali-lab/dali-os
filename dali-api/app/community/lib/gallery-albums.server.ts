@@ -1,5 +1,6 @@
 import type { Prisma } from "~/generated/prisma/client";
 import { prisma } from "~/lib/db.server";
+import { emit, memberActor, withEvents, type EventTx } from "~/lib/events/emit.server";
 import { fullName } from "~/lib/display";
 import {
   GALLERY_ALBUMS_PAGE_SIZE,
@@ -38,7 +39,9 @@ async function coverImage(row: CoverRow): Promise<{ imageUrl: string | null; wid
 async function coverImage(
   row: CoverRow | undefined,
 ): Promise<{ imageUrl: string | null; width: number; height: number; color: string | null }>;
-async function coverImage(row: CoverRow | undefined) {
+async function coverImage(
+  row: CoverRow | undefined,
+): Promise<{ imageUrl: string | null; width: number; height: number; color: string | null }> {
   if (!row) return { imageUrl: null, width: 4, height: 3, color: null };
   return {
     imageUrl: await galleryImageUrl(row.thumbKey ?? row.displayKey ?? row.imageKey),
@@ -65,7 +68,8 @@ async function coversFor(
     prisma.$queryRaw<(CoverRow & { albumId: string })[]>`
       SELECT DISTINCT ON ("albumId") "id", "albumId", "imageKey", "displayKey", "thumbKey", "width", "height", "color"
       FROM "GalleryPost"
-      WHERE "albumId" = ANY(${ids}::text[]) AND (${viewer.core}::boolean OR "hiddenAt" IS NULL OR "authorId" = ${viewer.id})
+      WHERE "albumId" = ANY(${ids}::text[]) AND (${viewer.core}::boolean OR (("hiddenAt" IS NULL OR "authorId" = ${viewer.id})
+        AND NOT EXISTS (SELECT 1 FROM "GalleryReport" r WHERE r."postId" = "GalleryPost"."id" AND r."reporterId" = ${viewer.id})))
       ORDER BY "albumId", "feedAt" ASC, "createdAt" ASC, "id" ASC`,
   ]);
   const covers = new Map<string, CoverRow>();
@@ -140,7 +144,8 @@ export async function loadFoldedAlbums(viewer: GalleryViewer): Promise<RawFolded
     prisma.$queryRaw<{ id: string; albumId: string; feedAt: Date; createdAt: Date }[]>`
       SELECT DISTINCT ON ("albumId") "id", "albumId", "feedAt", "createdAt"
       FROM "GalleryPost"
-      WHERE "albumId" = ANY(${ids}::text[]) AND (${viewer.core}::boolean OR "hiddenAt" IS NULL OR "authorId" = ${viewer.id})
+      WHERE "albumId" = ANY(${ids}::text[]) AND (${viewer.core}::boolean OR (("hiddenAt" IS NULL OR "authorId" = ${viewer.id})
+        AND NOT EXISTS (SELECT 1 FROM "GalleryReport" r WHERE r."postId" = "GalleryPost"."id" AND r."reporterId" = ${viewer.id})))
       ORDER BY "albumId", "feedAt" DESC, "createdAt" DESC, "id" DESC`,
     contributorsFor(viewer, ids),
   ]);
@@ -313,12 +318,11 @@ export async function loadYearAgo(viewer: GalleryViewer, now = new Date()): Prom
   return { year: albumYear(pick.date), albumId: pick.id, title: album.title, count: pick.count, photos };
 }
 
-type AlbumDb = Pick<Prisma.TransactionClient, "galleryAlbum" | "$executeRaw">;
-
 export async function resolveAlbum(
-  db: AlbumDb,
+  db: EventTx,
   viewer: GalleryViewer,
   ref: { albumId?: string; albumTitle?: string },
+  request?: Request,
 ): Promise<string | null> {
   if (ref.albumId) {
     const album = await db.galleryAlbum.findUnique({ where: { id: ref.albumId }, select: { id: true } });
@@ -339,11 +343,18 @@ export async function resolveAlbum(
     data: { title, createdById: viewer.id },
     select: { id: true },
   });
+  await emit(db, {
+    type: "gallery_album.created",
+    entityId: created.id,
+    actor: memberActor(viewer.id),
+    data: {},
+    request,
+  });
   return created.id;
 }
 
-export async function createAlbum(viewer: GalleryViewer, title: string): Promise<string> {
-  return prisma.$transaction((tx) => resolveAlbum(tx, viewer, { albumTitle: title })) as Promise<string>;
+export async function createAlbum(viewer: GalleryViewer, title: string, request?: Request): Promise<string> {
+  return withEvents((tx) => resolveAlbum(tx, viewer, { albumTitle: title }, request)) as Promise<string>;
 }
 
 async function managedAlbum(viewer: GalleryViewer, albumId: string) {
@@ -356,32 +367,60 @@ async function managedAlbum(viewer: GalleryViewer, albumId: string) {
   return album;
 }
 
-export async function renameAlbum(viewer: GalleryViewer, albumId: string, rawTitle: string) {
+export async function renameAlbum(viewer: GalleryViewer, albumId: string, rawTitle: string, request?: Request) {
   const title = parseAlbumTitle(rawTitle);
   if (!title) throw new AlbumRefusal(400, "Album names are 1 to 80 characters.");
   await managedAlbum(viewer, albumId);
-  await prisma.galleryAlbum.update({ where: { id: albumId }, data: { title } });
+  await withEvents(async (tx) => {
+    await tx.galleryAlbum.update({ where: { id: albumId }, data: { title } });
+    await emit(tx, {
+      type: "gallery_album.updated",
+      entityId: albumId,
+      actor: memberActor(viewer.id),
+      data: { change: "renamed" },
+      request,
+    });
+  });
 }
 
-export async function setAlbumCover(viewer: GalleryViewer, albumId: string, postId: string) {
+export async function setAlbumCover(viewer: GalleryViewer, albumId: string, postId: string, request?: Request) {
   await managedAlbum(viewer, albumId);
   const post = await prisma.galleryPost.findFirst({
     where: { AND: [{ id: postId }, { albumId }, visibleTo(viewer)] },
     select: { id: true },
   });
   if (!post) throw new AlbumRefusal(404, "That photo isn't in this album.");
-  await prisma.galleryAlbum.update({ where: { id: albumId }, data: { coverPostId: postId } });
+  await withEvents(async (tx) => {
+    await tx.galleryAlbum.update({ where: { id: albumId }, data: { coverPostId: postId } });
+    await emit(tx, {
+      type: "gallery_album.updated",
+      entityId: albumId,
+      actor: memberActor(viewer.id),
+      data: { change: "cover" },
+      request,
+    });
+  });
 }
 
-export async function deleteAlbum(viewer: GalleryViewer, albumId: string) {
+export async function deleteAlbum(viewer: GalleryViewer, albumId: string, request?: Request) {
   await managedAlbum(viewer, albumId);
-  await prisma.galleryAlbum.delete({ where: { id: albumId } });
+  await withEvents(async (tx) => {
+    await tx.galleryAlbum.delete({ where: { id: albumId } });
+    await emit(tx, {
+      type: "gallery_album.deleted",
+      entityId: albumId,
+      actor: memberActor(viewer.id),
+      data: {},
+      request,
+    });
+  });
 }
 
 export async function movePostToAlbum(
   viewer: GalleryViewer,
   post: { id: string; authorId: string; albumId: string | null },
   ref: { albumId?: string; albumTitle?: string },
+  request?: Request,
 ) {
   const adding = ref.albumId !== undefined || ref.albumTitle !== undefined;
   if (adding) {
@@ -396,10 +435,18 @@ export async function movePostToAlbum(
       if (album?.createdById !== viewer.id) throw new AlbumRefusal(403);
     }
   }
-  await prisma.$transaction(async (tx) => {
-    const albumId = adding ? await resolveAlbum(tx, viewer, ref) : null;
+  await withEvents(async (tx) => {
+    const albumId = adding ? await resolveAlbum(tx, viewer, ref, request) : null;
     await tx.galleryAlbum.updateMany({ where: { coverPostId: post.id }, data: { coverPostId: null } });
     await tx.galleryPost.update({ where: { id: post.id }, data: { albumId } });
+    if (albumId === post.albumId) return;
+    await emit(tx, {
+      type: "gallery_post.album_changed",
+      entityId: post.id,
+      actor: memberActor(viewer.id),
+      data: { fromAlbumId: post.albumId, toAlbumId: albumId },
+      request,
+    });
   });
 }
 

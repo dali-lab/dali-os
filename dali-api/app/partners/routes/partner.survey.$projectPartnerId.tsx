@@ -9,7 +9,7 @@ import { prisma } from "~/lib/db.server";
 import { requirePartnerOrgAccess } from "~/partners/lib/partner-auth.server";
 import { loadSurveyForm } from "~/partners/lib/partner-survey.server";
 import { validateAnswers } from "~/forms/lib/public-form";
-import { logPartnerActivity } from "~/partners/lib/partner-activity.server";
+import { recordSurveyResponse } from "~/partners/lib/partner-survey-response.server";
 import { notifyPartners } from "~/partners/lib/partner-notify.server";
 
 export const meta: Route.MetaFunction = () => [{ title: "Project survey · DALI OS" }];
@@ -83,29 +83,13 @@ export async function action({ request, params }: Route.ActionArgs) {
   const bad = await validateAnswers(surveyForm.questions, formAnswers, ctx.auth.user.sub);
   if (bad) return { error: bad.error };
 
-  await prisma.$transaction(async (tx) => {
-    const submission = await tx.formSubmission.create({
-      data: {
-        formId: surveyForm.formId,
-        formVersionId: surveyForm.versionId,
-        userId: ctx.auth.user.sub,
-        answers: formAnswers as object,
-      },
-      select: { id: true },
-    });
-    await tx.projectPartner.update({
-      where: { id: link.id },
-      data: { surveySubmissionId: submission.id },
-    });
-    // actorUserId null = partner-originated, mirroring the apply flow's Created row.
-    await logPartnerActivity(tx, {
-      orgId: link.partnerOrgId,
-      contactId: ctx.contact.id,
-      actorUserId: null,
-      type: "SurveyReceived",
-      body: link.project.name,
-      metadata: { projectPartnerId: link.id },
-    });
+  await recordSurveyResponse({
+    link: { id: link.id, partnerOrgId: link.partnerOrgId, projectName: link.project.name },
+    survey: { formId: surveyForm.formId, versionId: surveyForm.versionId },
+    answers: formAnswers,
+    userId: ctx.auth.user.sub,
+    contactId: ctx.contact.id,
+    request,
   });
 
   await notifyPartners({

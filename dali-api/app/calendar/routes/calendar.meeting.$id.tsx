@@ -35,6 +35,7 @@ import { fullName } from "~/lib/display";
 import { AttendanceChecklist, type AttendanceRow } from "~/components/AttendanceChecklist";
 import { expandOccurrences, noteForOccurrence, resolveOccurrence } from "~/calendar/lib/meeting-occurrences";
 import { meetingOccurrenceHref } from "~/calendar/lib/meeting-href";
+import { patchScheduledMeeting } from "~/calendar/lib/meeting-events.server";
 import { ensureOccurrenceRoster, seedMeetingRoster } from "~/calendar/lib/meeting-roster.server";
 import { CHECK_IN_GRACE_MIN, parseOccurrenceParam } from "~/calendar/lib/meeting-occurrences";
 import { CheckInPanel } from "~/components/CheckInPanel";
@@ -46,6 +47,7 @@ import { NotebookPicker } from "~/components/notebooks/NotebookPicker";
 import { useSeriesNotebook } from "~/calendar/lib/useSeriesNotebook";
 import { pendingForm, pendingJson, useFetcherErrorToast } from "~/calendar/lib/fetcher-pending";
 import type { Route } from "./+types/calendar.meeting.$id";
+import { TextInput } from "~/components/ui/TextInput";
 
 export const meta: Route.MetaFunction = () => [{ title: "Meeting · DALI OS" }];
 
@@ -361,7 +363,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     if (auth.user.sub !== meeting.organizerId && !roles.isCore) {
       return Response.json({ error: "Forbidden" }, { status: 403 });
     }
-    await prisma.scheduledMeeting.update({ where: { id: params.id }, data: { recordPrompt: false } });
+    await patchScheduledMeeting(params.id, { recordPrompt: false }, "record_prompt", auth.user.sub);
     return Response.json({ ok: true });
   }
   if (intent !== "enable-self-check-in") {
@@ -388,10 +390,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     return Response.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  await prisma.scheduledMeeting.update({
-    where: { id: meeting.id },
-    data: { attendanceMode: "SelfCheckIn" },
-  });
+  await patchScheduledMeeting(meeting.id, { attendanceMode: "SelfCheckIn" }, "attendance_mode", auth.user.sub);
   await seedMeetingRoster(meeting);
   return Response.json({ ok: true });
 }
@@ -619,14 +618,12 @@ function MeetingProjectModal({
             <Radio name="mp-subtype" checked={subtype === "Other"} onChange={() => setSubtype("Other")} label="Other" />
           </div>
           {subtype === "Other" && (
-            <input
-              type="text"
+            <TextInput
               aria-label="Meeting type name"
               value={label}
               onChange={(e) => setLabel(e.target.value)}
               placeholder="e.g. Design review"
               maxLength={80}
-              className="w-full"
             />
           )}
         </div>

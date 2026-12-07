@@ -83,6 +83,7 @@ export async function runSubmitAssignment(ctx: McpCtx, args: Args) {
   }
 
   const result = await submitAssignment({
+    request: ctx.request,
     assignmentId: args.assignmentId,
     offeringId: args.offeringId,
     studentId: ctx.user.id,

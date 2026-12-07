@@ -10,11 +10,12 @@ import type { Bar, QuestionSummary, SkillRow } from "~/forms/lib/version-summary
 import { plural } from "~/forms/lib/form-tracker";
 import { cn } from "~/lib/cn";
 
-const LABEL_LANE = "w-[152px] shrink-0 truncate text-sm text-foreground";
+const LABEL_LANE = "w-full shrink-0 break-words text-sm text-foreground sm:w-[152px] sm:truncate";
+const ROW = "flex flex-wrap items-center gap-x-3 gap-y-1 sm:flex-nowrap";
 
 function BarRow({ bar, max }: { bar: Bar; max: number }) {
   return (
-    <div className={cn("flex items-center gap-3", bar.other && "text-os-grey")}>
+    <div className={cn(ROW, bar.other && "text-os-grey")}>
       <span className={cn(LABEL_LANE, bar.other && "text-os-grey")} title={bar.label}>
         {bar.label}
       </span>
@@ -48,7 +49,7 @@ function Bars({ bars }: { bars: Bar[] }) {
 function SkillLine({ row }: { row: SkillRow }) {
   const max = Math.max(0, ...row.distribution);
   return (
-    <div className="flex items-center gap-3">
+    <div className={ROW}>
       <span className={LABEL_LANE} title={row.skill}>
         {row.skill}
       </span>

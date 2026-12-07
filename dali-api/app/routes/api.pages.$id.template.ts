@@ -1,12 +1,14 @@
 import type { Route } from "./+types/api.pages.$id.template";
 import { z } from "zod";
 import { prisma } from "~/lib/db.server";
+import { setDefaultMeetingNoteTemplate, updatePage } from "~/drive/lib/page-update.server";
 import { requireAuth } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { parseJson } from "~/lib/validate";
 import { PAGE_ACCESS_SELECT, getPageAccess } from "~/lib/pageAccess.server";
 import { isCore } from "~/lib/roles";
 import { canEditProject } from "~/lib/project-access.server";
+import { updateProjectSettings } from "~/projects/lib/project-settings.server";
 
 // POST /api/pages/:id/template
 //
@@ -76,7 +78,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     if (!access.canEdit) {
       return withCors(request, Response.json({ error: "Permission denied" }, { status: 403 }));
     }
-    await prisma.page.update({ where: { id: params.id }, data: { isTemplate: body.isTemplate } });
+    await updatePage({ pageId: params.id, data: { isTemplate: body.isTemplate }, actorId: auth.user.sub, request });
     return withCors(request, Response.json({ ok: true }));
   }
 
@@ -94,19 +96,14 @@ export async function action({ request, params }: Route.ActionArgs) {
     if (!(await canEditProject(auth.user.sub, page.workspaceId))) {
       return withCors(request, Response.json({ error: "Permission denied" }, { status: 403 }));
     }
-    if (body.active) {
-      await prisma.project.update({
-        where: { id: page.workspaceId },
-        data: { meetingNoteTemplateId: page.id },
-      });
-    } else {
-      // Conditional: only clear if this page still holds the binding, so an
-      // unrelated clear request can't race another page's bind.
-      await prisma.project.updateMany({
-        where: { id: page.workspaceId, meetingNoteTemplateId: page.id },
-        data: { meetingNoteTemplateId: null },
-      });
-    }
+    await updateProjectSettings({
+      projectId: page.workspaceId,
+      actorId: auth.user.sub,
+      isCore: false,
+      request,
+      patch: { meetingNoteTemplateId: body.active ? page.id : "" },
+      ...(body.active ? {} : { onlyIfMeetingNoteTemplateId: page.id }),
+    });
     return withCors(request, Response.json({ ok: true }));
   }
 
@@ -118,16 +115,9 @@ export async function action({ request, params }: Route.ActionArgs) {
     return withCors(request, Response.json({ error: "Permission denied" }, { status: 403 }));
   }
   if (body.active) {
-    await prisma.page.updateMany({
-      where: { defaultMeetingNoteFor: body.meetingType, id: { not: page.id } },
-      data: { defaultMeetingNoteFor: null },
-    });
-    await prisma.page.update({
-      where: { id: page.id },
-      data: { defaultMeetingNoteFor: body.meetingType },
-    });
+    await setDefaultMeetingNoteTemplate({ pageId: page.id, meetingType: body.meetingType, actorId: auth.user.sub, request });
   } else {
-    await prisma.page.update({ where: { id: page.id }, data: { defaultMeetingNoteFor: null } });
+    await updatePage({ pageId: page.id, data: { defaultMeetingNoteFor: null }, actorId: auth.user.sub, request });
   }
   return withCors(request, Response.json({ ok: true }));
 }

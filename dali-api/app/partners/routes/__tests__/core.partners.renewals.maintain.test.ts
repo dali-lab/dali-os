@@ -45,9 +45,8 @@ describe("renewals maintain intent", () => {
       expect.anything(),
       expect.objectContaining({ projectId: "p1", decisionTermId: "t27w", plan: "Mild", feeCents: 150000, userId: "core-1" }),
     );
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ targetId: "p1", metadata: { renewalIntent: "maintain", decisionTermId: "t27w" } }),
-    );
+    expect(vi.mocked(applyMaintain).mock.calls[0]![1].request).toBeInstanceOf(Request);
+    expect(logAuditEvent).not.toHaveBeenCalled();
   });
 
   it("allows no fee", async () => {

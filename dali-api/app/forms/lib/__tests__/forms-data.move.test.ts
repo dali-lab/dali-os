@@ -44,7 +44,7 @@ describe("runFormsAction move-form", () => {
     );
 
     expect(res).toEqual({ ok: true });
-    expect(moveForm).toHaveBeenCalledWith("form-1", null);
+    expect(moveForm).toHaveBeenCalledWith("form-1", null, "user-1", { request: undefined });
     // "" short-circuits resolveFolderPageId — no folder existence query.
     expect(mockPrisma.page.findFirst).not.toHaveBeenCalled();
   });
@@ -59,7 +59,7 @@ describe("runFormsAction move-form", () => {
     );
 
     expect(res).toEqual({ ok: true });
-    expect(moveForm).toHaveBeenCalledWith("form-1", "folder-1");
+    expect(moveForm).toHaveBeenCalledWith("form-1", "folder-1", "user-1", { request: undefined });
   });
 
   it("404s when the destination folder is gone", async () => {

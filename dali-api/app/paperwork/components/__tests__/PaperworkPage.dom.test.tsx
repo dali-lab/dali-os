@@ -95,3 +95,25 @@ describe("PaperworkPage", () => {
     expect(setup.textContent).not.toContain("DALI OS for macOS");
   });
 });
+
+describe("PaperworkPage term rows on a phone", () => {
+  const classes = (el: Element) => el.className.split(" ");
+
+  it("wraps status and action under the title below sm and keeps one row from sm up", () => {
+    const c = mount({
+      term: [
+        { id: "form-1", kind: "form", title: "Week 5 developer feedback form", detail: "Not sent yet", status: "todo", action: { label: "Open form", href: "/forms/1" } },
+      ],
+    });
+    const row = section(c, "This term")!.querySelector("li")!;
+    expect(classes(row)).toEqual(expect.arrayContaining(["flex-wrap", "sm:flex-nowrap"]));
+    const title = Array.from(row.children).find((el) => el.textContent === "Week 5 developer feedback form")!;
+    expect(classes(title)).toEqual(expect.arrayContaining(["basis-[calc(100%-2rem)]", "sm:basis-auto", "truncate"]));
+    const status = Array.from(row.children).find((el) => el.textContent === "To do")!;
+    const action = link(row, "Open form")!;
+    for (const el of [status, action]) {
+      expect(classes(el)).toContain("sm:w-24");
+      expect(classes(el)).not.toContain("w-24");
+    }
+  });
+});

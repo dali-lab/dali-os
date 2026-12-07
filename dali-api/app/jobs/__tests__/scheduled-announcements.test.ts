@@ -3,10 +3,12 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/log.server", () => ({ logError: vi.fn() }));
 vi.mock("~/lib/announcements.server", () => ({ sendAnnouncement: vi.fn() }));
+vi.mock("~/lib/announcement-records.server", () => ({ recordAnnouncementSent: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { logError } from "~/lib/log.server";
 import { sendAnnouncement } from "~/lib/announcements.server";
+import { recordAnnouncementSent } from "~/lib/announcement-records.server";
 import { runScheduledAnnouncements } from "~/jobs/scheduled-announcements.server";
 
 const mockPrisma = prisma as unknown as Record<
@@ -67,10 +69,12 @@ describe("runScheduledAnnouncements", () => {
       where: { id: "sa1", sentAt: null, canceledAt: null },
       data: { sentAt: NOW },
     });
-    expect(mockPrisma.scheduledAnnouncement.update).toHaveBeenCalledWith({
-      where: { id: "sa1" },
-      data: { sentCount: 12, lastError: null },
-    });
+    expect(recordAnnouncementSent).toHaveBeenCalledExactlyOnceWith(
+      "sa1",
+      12,
+      expect.objectContaining({ createdByUserId: "core-1", title: "Lab meeting moved" }),
+      null,
+    );
     expect(result.items).toBe(1);
   });
 
@@ -116,6 +120,7 @@ describe("runScheduledAnnouncements", () => {
       where: { id: "sa1" },
       data: { lastError: "Attach a published form (publish it first)." },
     });
+    expect(recordAnnouncementSent).not.toHaveBeenCalled();
     expect(result.items).toBe(0);
   });
 

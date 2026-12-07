@@ -1,7 +1,8 @@
 import { prisma, Prisma } from "~/lib/db.server";
 import { fullName } from "~/lib/display";
 import { outreachTitle } from "~/alumni/lib/outreach-model";
-import { logAuditEvent } from "~/lib/audit";
+import { afterCommit, emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
+import { applyTaskAssignees } from "./task-assignees.server";
 import { isLinkableOffering } from "./education-board.server";
 import { syncIssueForTask } from "./github-task-sync";
 import { notifyTaskAssigned } from "./task-notifications.server";
@@ -10,7 +11,6 @@ import {
   currentSprintStart,
   defaultDeadlineForSprint,
   educationDefaultDeadline,
-  isProductTrackingOn,
   loadBoardSprintContext,
   snapToBoardSprint,
 } from "./task-sprint.server";
@@ -52,7 +52,7 @@ export async function updateTask(a: {
   actorId: string;
   patch: TaskPatch;
   request?: Request;
-}): Promise<{ noop: boolean }> {
+}, tx?: EventTx): Promise<{ noop: boolean }> {
   const { taskId, actorId, patch } = a;
   const task = await prisma.task.findUnique({
     where: { id: taskId },
@@ -119,8 +119,7 @@ export async function updateTask(a: {
   const eduDueRefill =
     onEducationBoard &&
     task.status !== "Backlog" &&
-    ((has(patch, "dueAt") && patch.dueAt === null) || (has(patch, "offeringId") && task.dueAtDefault && !has(patch, "dueAt"))) &&
-    (await isProductTrackingOn(actorId, a.request));
+    ((has(patch, "dueAt") && patch.dueAt === null) || (has(patch, "offeringId") && task.dueAtDefault && !has(patch, "dueAt")));
   if (eduDueRefill) {
     data.dueAt = await educationDefaultDeadline(has(patch, "offeringId") ? (patch.offeringId ?? null) : task.offeringId);
     data.dueAtDefault = true;
@@ -145,7 +144,7 @@ export async function updateTask(a: {
         start = snapToBoardSprint(ctx, patch.dueAt!.getTime());
         data.sprintStartsOn = start === null ? null : new Date(start);
       }
-      if (dueCleared && (await isProductTrackingOn(actorId, a.request))) {
+      if (dueCleared) {
         const due = defaultDeadlineForSprint(ctx, start ?? currentSprintStart(ctx));
         if (due) {
           data.dueAt = due;
@@ -230,38 +229,45 @@ export async function updateTask(a: {
   if (Object.keys(data).length === 0 && !assigneeIds && !dependsOn) return { noop: true };
 
   let addedAssigneeIds: string[] = [];
-  await prisma.$transaction(async (tx) => {
-    await tx.task.update({ where: { id: taskId }, data: { ...data, activityAt: new Date() } });
+  await withEventsTx(tx, async (db) => {
+    await db.task.update({ where: { id: taskId }, data: { ...data, activityAt: new Date() } });
     if (assigneeIds) {
-      const prior = await tx.taskAssignee.findMany({
-        where: { taskId },
-        select: { userId: true },
+      const result = await applyTaskAssignees(db, {
+        taskId,
+        projectId: task.projectId,
+        actor: memberActor(actorId),
+        request: a.request,
+        set: assigneeIds,
       });
-      const priorIds = new Set(prior.map((p) => p.userId));
-      await tx.taskAssignee.deleteMany({ where: { taskId } });
-      if (assigneeIds.length > 0) {
-        await tx.taskAssignee.createMany({
-          data: assigneeIds.map((userId) => ({ taskId, userId })),
-          skipDuplicates: true,
-        });
-      }
-      addedAssigneeIds = assigneeIds.filter((id) => !priorIds.has(id));
+      addedAssigneeIds = result.added;
     }
     if (dependsOn) {
-      await tx.taskDependency.deleteMany({ where: { taskId } });
+      await db.taskDependency.deleteMany({ where: { taskId } });
       if (dependsOn.length > 0) {
-        await tx.taskDependency.createMany({
+        await db.taskDependency.createMany({
           data: dependsOn.map((depId) => ({ taskId, dependsOnTaskId: depId })),
         });
       }
     }
+    const fields = [...Object.keys(data), ...(dependsOn ? ["dependsOn"] : [])];
+    if (fields.length > 0) {
+      await emit(db, {
+        type: "task.updated",
+        entityId: taskId,
+        actor: memberActor(actorId),
+        data: { projectId: task.projectId, fields },
+        request: a.request,
+      });
+    }
   });
 
-  if (addedAssigneeIds.length > 0) {
-    void notifyTaskAssigned({ taskId, addedUserIds: addedAssigneeIds, actorUserId: actorId }).catch(
-      (err) => console.error(`task ${taskId}: assignment notify failed`, err),
-    );
-  }
+  afterCommit(() => {
+    if (addedAssigneeIds.length > 0) {
+      void notifyTaskAssigned({ taskId, addedUserIds: addedAssigneeIds, actorUserId: actorId }).catch(
+        (err) => console.error(`task ${taskId}: assignment notify failed`, err),
+      );
+    }
+  });
 
   const syncableChanged =
     "title" in data ||
@@ -272,9 +278,11 @@ export async function updateTask(a: {
     "domainId" in data ||
     "epicId" in data;
   if (task.githubIssueNumber !== null && syncableChanged) {
-    void syncIssueForTask(taskId).catch((err) =>
-      console.error(`task ${taskId}: github sync failed`, err),
-    );
+    afterCommit(() => {
+      void syncIssueForTask(taskId).catch((err) =>
+        console.error(`task ${taskId}: github sync failed`, err),
+      );
+    });
   }
 
   return { noop: false };
@@ -284,24 +292,25 @@ export async function deleteTask(a: {
   taskId: string;
   actorId: string;
   request?: Request;
-}): Promise<{ title: string; projectId: string }> {
+}, tx?: EventTx): Promise<{ title: string; projectId: string }> {
   const task = await prisma.task.findUnique({
     where: { id: a.taskId },
     select: { id: true, title: true, projectId: true },
   });
   if (!task) throw new TaskUpdateError("Task not found", 404);
 
-  await prisma.$transaction([
-    prisma.taskAssignee.deleteMany({ where: { taskId: a.taskId } }),
-    prisma.taskComment.deleteMany({ where: { taskId: a.taskId } }),
-    prisma.task.delete({ where: { id: a.taskId } }),
-  ]);
-  await logAuditEvent({
-    action: "task.delete",
-    userId: a.actorId,
-    targetId: a.taskId,
-    metadata: { title: task.title, projectId: task.projectId },
-    request: a.request,
+  await withEventsTx(tx, async (db) => {
+    await db.taskAssignee.deleteMany({ where: { taskId: a.taskId } });
+    await db.taskComment.deleteMany({ where: { taskId: a.taskId } });
+    await db.task.delete({ where: { id: a.taskId } });
+    await emit(db, {
+      type: "task.deleted",
+      entityId: a.taskId,
+      actor: memberActor(a.actorId),
+      data: { projectId: task.projectId },
+      auditMetadata: { title: task.title },
+      request: a.request,
+    });
   });
   return { title: task.title, projectId: task.projectId };
 }

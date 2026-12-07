@@ -7,6 +7,7 @@ import { cn } from "~/lib/cn";
 import { isSearchableQuery, useLabMemberSearch } from "./member-search";
 import { formatClock, speakerLabelFor } from "./transcript";
 import type { UseMeetingRecording } from "./use-meeting-recording";
+import { TextInput } from "~/components/ui/TextInput";
 
 const SOMEONE_ELSE = "__other__";
 const SAME_AS_PREFIX = "__same_as__:";
@@ -170,13 +171,13 @@ function SpeakerChip({ speakerKey, rec }: { speakerKey: string; rec: UseMeetingR
       </div>
       {editingOther && (
         <div className="flex items-center gap-1">
-          <input
-            type="text"
+          <TextInput
+            size="sm"
             autoFocus
             value={otherText}
             onChange={(e) => setOtherText(e.target.value)}
             placeholder="e.g. a guest"
-            className="w-28 rounded-md border border-border bg-card px-2 py-1 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/30"
+            className="w-28 px-2 py-1 text-xs"
           />
           <button
             type="button"

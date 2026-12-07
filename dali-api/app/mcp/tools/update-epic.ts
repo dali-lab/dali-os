@@ -4,21 +4,12 @@ import { prisma } from "~/lib/db.server";
 import { canEditProject } from "./access";
 import { loadProjectRollups } from "~/projects/lib/rollup-status.server";
 import { STATUS_OVERRIDE_PROPERTY, parseStatusOverride, rollupFields } from "./_status-override";
-import type { TaskStatus } from "~/projects/lib/task-board";
-
-const EPIC_STATUSES = ["Backlog", "Open", "InProgress", "Done", "Cancelled"] as const;
-type EpicStatus = (typeof EPIC_STATUSES)[number];
+import { updateEpic, type EpicFields } from "~/projects/lib/epics.server";
 
 export const UPDATE_EPIC_PROPERTIES = {
   epicId: { type: "string", minLength: 1 },
   title: { type: "string", minLength: 1, maxLength: 200 },
   description: { type: "string", maxLength: 5000 },
-  status: {
-    type: "string",
-    enum: EPIC_STATUSES as unknown as string[],
-    description:
-      "Legacy status column, kept for the old board. The displayed status is computed from the epic's tasks; use statusOverride to pin it.",
-  },
   statusOverride: STATUS_OVERRIDE_PROPERTY,
   startsAt: { type: "string", description: "Empty string clears." },
   endsAt: { type: "string", description: "Empty string clears." },
@@ -30,7 +21,6 @@ type Input = {
   epicId: string;
   title?: string;
   description?: string;
-  status?: EpicStatus;
   statusOverride?: string | null;
   startsAt?: string;
   endsAt?: string;
@@ -54,14 +44,7 @@ export async function runUpdateEpic(callerId: string, input: Input) {
     throw new UpdateEpicError("Forbidden", 403);
   }
 
-  const data: {
-    title?: string;
-    description?: string | null;
-    status?: EpicStatus;
-    statusOverride?: TaskStatus | null;
-    startsAt?: Date | null;
-    endsAt?: Date | null;
-  } = {};
+  const data: EpicFields = {};
 
   if (input.title !== undefined) {
     const trimmed = input.title.trim();
@@ -72,7 +55,6 @@ export async function runUpdateEpic(callerId: string, input: Input) {
     const trimmed = input.description.trim();
     data.description = trimmed === "" ? null : trimmed;
   }
-  if (input.status !== undefined) data.status = input.status;
   const statusOverride = parseStatusOverride(input.statusOverride);
   if (statusOverride !== undefined) data.statusOverride = statusOverride;
   if (input.startsAt !== undefined) {
@@ -106,7 +88,7 @@ export async function runUpdateEpic(callerId: string, input: Input) {
     return { ok: true, epicId: input.epicId, noop: true };
   }
 
-  await prisma.epic.update({ where: { id: input.epicId }, data });
+  await updateEpic({ epicId: input.epicId, projectId: epic.projectId, fields: data, actorId: callerId });
   const rollups = await loadProjectRollups(epic.projectId);
   const rollup = rollups.epics.get(input.epicId);
   return { ok: true, epicId: input.epicId, ...(rollup ? rollupFields(rollup) : {}) };

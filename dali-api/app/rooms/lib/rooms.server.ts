@@ -9,6 +9,17 @@
 
 import { prisma } from "~/lib/db.server";
 import {
+  emit,
+  emitMany,
+  MAX_EMIT_MANY,
+  memberActor,
+  withEvents,
+  withEventsTx,
+  type ActorInput,
+  type AnyEmitArgs,
+  type EventTx,
+} from "~/lib/events/emit.server";
+import {
   buildRule,
   expandOccurrences,
   rruleWithUntil,
@@ -77,6 +88,42 @@ export type RoomWriter = { source: RoomBookingSource; applicationCycleId?: strin
 const SYSTEM_SOURCES: ReadonlySet<RoomBookingSource> = new Set(["Interview", "InterviewHold"]);
 
 type Tx = Prisma.TransactionClient;
+
+async function emitCancelled(
+  db: EventTx,
+  rows: { id: string; roomId: string }[],
+  actor: ActorInput,
+  scope: "all" | "this" | "following" = "all",
+) {
+  for (let i = 0; i < rows.length; i += MAX_EMIT_MANY) {
+    await emitMany(
+      db,
+      rows.slice(i, i + MAX_EMIT_MANY).map(
+        (row): AnyEmitArgs => ({
+          type: "room_booking.cancelled",
+          entityId: row.id,
+          actor,
+          data: { roomId: row.roomId, scope },
+        }),
+      ),
+    );
+  }
+}
+
+function emitUpdated(
+  db: EventTx,
+  bookingId: string,
+  roomId: string,
+  actorUserId: string,
+  change: "edited" | "extended" | "retimed",
+) {
+  return emit(db, {
+    type: "room_booking.updated",
+    entityId: bookingId,
+    actor: memberActor(actorUserId),
+    data: { roomId, change },
+  });
+}
 
 function overlaps(a: { start: Date; end: Date }, start: Date, end: Date) {
   return a.start < end && a.end > start;
@@ -297,6 +344,46 @@ export async function listRoomAvailability(
   );
 }
 
+export async function createRoom(
+  input: { name: string; description: string | null; capacity: number | null },
+  actorUserId: string,
+  request?: Request,
+) {
+  return withEvents(async (tx) => {
+    const room = await tx.room.create({ data: input });
+    await emit(tx, {
+      type: "room.created",
+      entityId: room.id,
+      actor: memberActor(actorUserId),
+      data: { archived: null },
+      request,
+    });
+    return room;
+  });
+}
+
+export async function updateRoom(
+  id: string,
+  change: { name: string; description: string | null; capacity: number | null } | { archived: boolean },
+  actorUserId: string,
+  request?: Request,
+) {
+  await withEvents(async (tx) => {
+    if ("archived" in change) {
+      await tx.room.update({ where: { id }, data: { archivedAt: change.archived ? new Date() : null } });
+    } else {
+      await tx.room.update({ where: { id }, data: change });
+    }
+    await emit(tx, {
+      type: "room.updated",
+      entityId: id,
+      actor: memberActor(actorUserId),
+      data: { archived: "archived" in change ? change.archived : null },
+      request,
+    });
+  });
+}
+
 function lockRoom(tx: Tx, roomId: string) {
   return tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"room:" + roomId}))`;
 }
@@ -315,7 +402,7 @@ function conflictError(c: RoomScheduleItem, roomName = "The room", series = fals
   return { ok: false as const, error: `${roomName} is already booked ${when} ("${c.title}")`, status: 409 };
 }
 
-function softCancel(bookingId: string, actorUserId: string, db: Tx | typeof prisma) {
+function softCancel(bookingId: string, actorUserId: string, db: Tx) {
   return db.roomBooking.update({
     where: { id: bookingId },
     data: { cancelledAt: new Date(), cancelledByUserId: actorUserId },
@@ -395,7 +482,7 @@ export async function createRoomBooking(
   },
   // A caller already inside a transaction (interview reschedule cancels the
   // old interview and books the new slot atomically) passes it here.
-  tx?: Tx,
+  tx?: EventTx,
 ): Promise<RoomWriteResult<{ id: string; start: Date; end: Date }>> {
   const { roomId, start, end, recurrenceRule } = input;
   const system = SYSTEM_SOURCES.has(input.source);
@@ -425,7 +512,7 @@ export async function createRoomBooking(
     series = resolved.value;
   }
 
-  const run = async (db: Tx): Promise<RoomWriteResult<{ id: string; start: Date; end: Date }>> => {
+  const run = async (db: EventTx): Promise<RoomWriteResult<{ id: string; start: Date; end: Date }>> => {
     const room = await db.room.findUnique({ where: { id: roomId }, select: { archivedAt: true, name: true } });
     if (!room || room.archivedAt) return { ok: false, error: "Room not found", status: 404 };
 
@@ -456,10 +543,16 @@ export async function createRoomBooking(
       },
       select: { id: true, start: true, end: true },
     });
+    await emit(db, {
+      type: "room_booking.created",
+      entityId: booking.id,
+      actor: memberActor(input.userId),
+      data: { roomId, source: input.source, recurring: Boolean(recurrenceRule) },
+    });
     return { ok: true, value: booking };
   };
 
-  return tx ? run(tx) : prisma.$transaction(run);
+  return withEventsTx(tx, run);
 }
 
 /**
@@ -523,7 +616,14 @@ export async function bookRoomsForEvent(input: {
 
 export async function releaseRoomBookings(bookingIds: string[]) {
   if (bookingIds.length === 0) return;
-  await prisma.roomBooking.deleteMany({ where: { id: { in: bookingIds } } });
+  await withEvents(async (tx) => {
+    const rows = await tx.roomBooking.findMany({
+      where: { id: { in: bookingIds } },
+      select: { id: true, roomId: true, userId: true },
+    });
+    for (const row of rows) await emitCancelled(tx, [row], memberActor(row.userId));
+    await tx.roomBooking.deleteMany({ where: { id: { in: bookingIds } } });
+  });
 }
 
 /**
@@ -537,6 +637,7 @@ export async function claimEventRoomBookings(bookingIds: string[], sourceEventId
 
 type BookingWithExceptions = {
   id: string;
+  roomId: string;
   start: Date;
   end: Date;
   recurrenceRule: string | null;
@@ -547,7 +648,7 @@ type BookingWithExceptions = {
 async function cancelBookingNow(
   booking: { id: string; start: Date; end: Date },
   actorUserId: string,
-  db: Tx | typeof prisma,
+  db: Tx,
 ): Promise<RoomWriteResult<null>> {
   const now = new Date();
   if (booking.start < now && booking.end > now) {
@@ -581,7 +682,18 @@ async function cancelBookingOccurrence(
   booking: BookingWithExceptions,
   actorUserId: string,
   opts: { scope?: "this" | "following" | "all"; occurrenceStart?: Date },
-  db: Tx | typeof prisma,
+  db: EventTx,
+): Promise<RoomWriteResult<null>> {
+  const result = await writeBookingCancellation(booking, actorUserId, opts, db);
+  if (result.ok) await emitCancelled(db, [booking], memberActor(actorUserId), booking.recurrenceRule ? opts.scope : "all");
+  return result;
+}
+
+async function writeBookingCancellation(
+  booking: BookingWithExceptions,
+  actorUserId: string,
+  opts: { scope?: "this" | "following" | "all"; occurrenceStart?: Date },
+  db: Tx,
 ): Promise<RoomWriteResult<null>> {
   if (!booking.recurrenceRule) return cancelBookingNow(booking, actorUserId, db);
 
@@ -675,14 +787,16 @@ export async function cancelRoomBooking(
   bookingId: string,
   actorUserId: string,
   opts?: { scope?: "this" | "following" | "all"; occurrenceStart?: Date },
-  db: Tx | typeof prisma = prisma,
+  tx?: EventTx,
 ): Promise<RoomWriteResult<null>> {
-  const booking = await db.roomBooking.findUnique({
-    where: { id: bookingId },
-    include: { exceptions: exceptionSelect },
+  return withEventsTx(tx, async (db) => {
+    const booking = await db.roomBooking.findUnique({
+      where: { id: bookingId },
+      include: { exceptions: exceptionSelect },
+    });
+    if (!booking || booking.cancelledAt) return { ok: true as const, value: null };
+    return cancelBookingOccurrence(booking, actorUserId, opts ?? {}, db);
   });
-  if (!booking || booking.cancelledAt) return { ok: true, value: null };
-  return cancelBookingOccurrence(booking, actorUserId, opts ?? {}, db);
 }
 
 const CALENDAR_HOLD_ERROR = "This booking comes from a calendar event. Change it from the calendar.";
@@ -754,7 +868,7 @@ export async function updateRoomBookingAsMember(
   edit: RoomBookingEdit,
 ): Promise<RoomWriteResult<{ start: Date; end: Date }>> {
   const { start, end, scope = "all", occurrenceStart } = edit;
-  return prisma.$transaction(async (db) => {
+  return withEvents(async (db) => {
     const booking = await db.roomBooking.findUnique({
       where: { id: bookingId },
       include: { exceptions: exceptionSelect },
@@ -825,6 +939,7 @@ export async function updateRoomBookingAsMember(
         create: { roomBookingId: booking.id, originalStart: occ.originalStart, ...override },
         update: override,
       });
+      await emitUpdated(db, booking.id, roomId, actorUserId, "edited");
       return { ok: true, value: { start, end } };
     }
 
@@ -889,6 +1004,7 @@ export async function updateRoomBookingAsMember(
         },
       });
       if (timesChanged) await replaceExceptions(booking.id, exceptions, db);
+      await emitUpdated(db, booking.id, roomId, actorUserId, "edited");
       return { ok: true, value: { start, end } };
     }
 
@@ -900,6 +1016,7 @@ export async function updateRoomBookingAsMember(
     );
     if (conflict) return conflictError(conflict, room.name);
     await db.roomBooking.update({ where: { id: booking.id }, data: { roomId, title, start, end } });
+    await emitUpdated(db, booking.id, roomId, actorUserId, "edited");
     return { ok: true, value: { start, end } };
   });
 }
@@ -914,8 +1031,9 @@ export async function extendRoomBooking(
   bookingId: string,
   occurrenceStart: Date,
   minutes: number,
+  actorUserId: string,
 ): Promise<RoomWriteResult<{ start: Date; end: Date }>> {
-  return prisma.$transaction(async (db) => {
+  return withEvents(async (db) => {
     const booking = await db.roomBooking.findUnique({
       where: { id: bookingId },
       include: { exceptions: exceptionSelect, room: { select: { name: true } } },
@@ -948,6 +1066,7 @@ export async function extendRoomBooking(
     } else {
       await db.roomBooking.update({ where: { id: booking.id }, data: { end } });
     }
+    await emitUpdated(db, booking.id, booking.roomId, actorUserId, "extended");
     return { ok: true, value: { start: occ.start, end } };
   });
 }
@@ -957,11 +1076,15 @@ export async function releaseCycleRoomBookings(
   applicationCycleId: string,
   source: RoomBookingSource,
   actorUserId: string,
-  db: Tx | typeof prisma = prisma,
+  tx?: EventTx,
 ) {
-  await db.roomBooking.updateMany({
-    where: { applicationCycleId, source, cancelledAt: null },
-    data: { cancelledAt: new Date(), cancelledByUserId: actorUserId },
+  await withEventsTx(tx, async (db) => {
+    const released = await db.roomBooking.updateManyAndReturn({
+      where: { applicationCycleId, source, cancelledAt: null },
+      data: { cancelledAt: new Date(), cancelledByUserId: actorUserId },
+      select: { id: true, roomId: true },
+    });
+    await emitCancelled(db, released, memberActor(actorUserId));
   });
 }
 
@@ -974,15 +1097,17 @@ export async function releaseEventRoomBookings(
   sourceEventId: string,
   opts?: { scope?: "this" | "following" | "all"; occurrenceStart?: Date },
 ): Promise<RoomWriteResult<null>> {
-  const holds = await prisma.roomBooking.findMany({
-    where: { userId, sourceEventId, cancelledAt: null },
-    include: { exceptions: exceptionSelect },
+  return withEvents(async (db) => {
+    const holds = await db.roomBooking.findMany({
+      where: { userId, sourceEventId, cancelledAt: null },
+      include: { exceptions: exceptionSelect },
+    });
+    for (const hold of holds) {
+      const res = await cancelBookingOccurrence(hold, userId, opts ?? {}, db);
+      if (!res.ok) return res;
+    }
+    return { ok: true as const, value: null };
   });
-  for (const hold of holds) {
-    const res = await cancelBookingOccurrence(hold, userId, opts ?? {}, prisma);
-    if (!res.ok) return res;
-  }
-  return { ok: true, value: null };
 }
 
 /**
@@ -996,15 +1121,17 @@ export async function truncateEventRoomBookings(
   sourceEventId: string,
   before: Date,
 ): Promise<RoomWriteResult<null>> {
-  const holds = await prisma.roomBooking.findMany({
-    where: { userId, sourceEventId, cancelledAt: null },
-    include: { exceptions: exceptionSelect },
+  return withEvents(async (db) => {
+    const holds = await db.roomBooking.findMany({
+      where: { userId, sourceEventId, cancelledAt: null },
+      include: { exceptions: exceptionSelect },
+    });
+    for (const hold of holds) {
+      const res = await cancelBookingOccurrence(hold, userId, { scope: "following", occurrenceStart: before }, db);
+      if (!res.ok) return res;
+    }
+    return { ok: true as const, value: null };
   });
-  for (const hold of holds) {
-    const res = await cancelBookingOccurrence(hold, userId, { scope: "following", occurrenceStart: before }, prisma);
-    if (!res.ok) return res;
-  }
-  return { ok: true, value: null };
 }
 
 /**
@@ -1029,7 +1156,7 @@ export async function retimeEventRoomBookings(input: {
     return { ok: false, error: "occurrenceStart is required", status: 400 };
   }
 
-  return prisma.$transaction(async (tx) => {
+  return withEvents(async (tx) => {
     const holds = await tx.roomBooking.findMany({
       where: { userId, sourceEventId, cancelledAt: null },
       select: {
@@ -1042,7 +1169,7 @@ export async function retimeEventRoomBookings(input: {
       },
     });
 
-    type Plan = { holdId: string } & (
+    type Plan = { holdId: string; roomId: string } & (
       | { kind: "update"; seriesEnd?: Date; exceptions?: OccurrenceException[] }
       | { kind: "exception"; occ: Occurrence }
     );
@@ -1055,7 +1182,7 @@ export async function retimeEventRoomBookings(input: {
       if (isSeries && scope === "this") {
         const conflict = (await getRoomSchedule(hold.roomId, start, end, { excludeBookingId: hold.id }, tx)).find((s) => blockedBy(s, WEB_WRITER));
         if (conflict) return conflictError(conflict, hold.room.name);
-        plans.push({ holdId: hold.id, kind: "exception", occ: { originalStart: occurrenceStart!, start, end } });
+        plans.push({ holdId: hold.id, roomId: hold.roomId, kind: "exception", occ: { originalStart: occurrenceStart!, start, end } });
         continue;
       }
 
@@ -1077,6 +1204,7 @@ export async function retimeEventRoomBookings(input: {
         }
         plans.push({
           holdId: hold.id,
+          roomId: hold.roomId,
           kind: "update",
           seriesEnd: resolved.value[resolved.value.length - 1]!.end,
           exceptions,
@@ -1087,7 +1215,7 @@ export async function retimeEventRoomBookings(input: {
       // A plain (non-repeating) hold, either scope.
       const conflict = (await getRoomSchedule(hold.roomId, start, end, { excludeBookingId: hold.id }, tx)).find((s) => blockedBy(s, WEB_WRITER));
       if (conflict) return conflictError(conflict, hold.room.name);
-      plans.push({ holdId: hold.id, kind: "update" });
+      plans.push({ holdId: hold.id, roomId: hold.roomId, kind: "update" });
     }
 
     for (const plan of plans) {
@@ -1114,6 +1242,7 @@ export async function retimeEventRoomBookings(input: {
         });
       }
     }
+    for (const plan of plans) await emitUpdated(tx, plan.holdId, plan.roomId, userId, "retimed");
     return { ok: true, value: holds.length };
   });
 }

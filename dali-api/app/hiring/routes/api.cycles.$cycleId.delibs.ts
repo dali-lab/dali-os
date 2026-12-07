@@ -7,8 +7,7 @@ import { idSchema, parseJson } from "~/lib/validate";
 import { findRound } from "~/hiring/lib/cycle-timeline";
 import { loadCycleTimeline } from "~/hiring/lib/cycle-timeline.server";
 import { requireApiSignedOrForbidden } from "~/hiring/lib/confidentiality";
-import { logAuditEvent } from "~/lib/audit";
-import { publishDelibsChange } from "~/hiring/lib/delibs-events.server";
+import { openDelibsSession } from "~/hiring/lib/delibs.server";
 
 const CreateDelibsSchema = z.object({
   domainId: idSchema,
@@ -61,35 +60,13 @@ export async function action({ request, params }: Route.ActionArgs) {
     return Response.json({ error: "That delib round isn't in this cycle's timeline." }, { status: 400 });
   }
 
-  // Upsert: reopen if previously closed, create if new
-  const session = await prisma.delibsSession.upsert({
-    where: {
-      domainId_applicationCycleId_roundId: {
-        domainId,
-        applicationCycleId: params.cycleId,
-        roundId,
-      },
-    },
-    create: {
-      domainId,
-      applicationCycleId: params.cycleId,
-      roundId,
-      status: "Active",
-      openedById: auth.user.sub,
-    },
-    update: {
-      status: "Active",
-    },
-  });
-
-  await logAuditEvent({
-    action: "delibs.open",
-    userId: auth.user.sub,
-    targetId: session.id,
-    metadata: { cycleId: params.cycleId, domainId, roundId },
+  const session = await openDelibsSession({
+    cycleId: params.cycleId!,
+    domainId,
+    roundId,
+    actorId: auth.user.sub,
     request,
   });
 
-  publishDelibsChange(params.cycleId);
   return Response.json(session, { status: 201 });
 }

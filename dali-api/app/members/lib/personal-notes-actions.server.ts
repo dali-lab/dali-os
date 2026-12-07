@@ -5,9 +5,11 @@
 // sharing is read-only, so nobody but the owner ever mutates one of these.
 
 import { prisma } from "~/lib/db.server";
+import { setPageVisibility, updatePage } from "~/drive/lib/page-update.server";
+import { createPage } from "~/drive/lib/page-create.server";
+import { memberActor } from "~/lib/events/emit.server";
 import { logAuditEvent } from "~/lib/audit";
 import { ensureLiveDeck } from "~/lib/live-deck.server";
-import { pageDocName } from "~/collab/roomName";
 import {
   addPageShare,
   listPageShares,
@@ -21,8 +23,9 @@ import {
   requireNoteOwner,
 } from "./personal-notes.server";
 import { assertUniqueName } from "~/drive/lib/page-names.server";
+import { purgePage, trashPage } from "~/drive/lib/page-trash.server";
 import { pageDepth, MAX_PAGE_DEPTH, isAncestorOf } from "~/lib/pages.server";
-import type { SharePrincipalType } from "~/generated/prisma/client";
+import type { Prisma, SharePrincipalType } from "~/generated/prisma/client";
 
 // Validate that `parentPageId` is a Folder the owner controls, deep enough to
 // still accept a child. Shared by createNote and the move path in updateNote.
@@ -70,7 +73,7 @@ export async function createNote(
     select: { position: true },
   });
 
-  const page = await prisma.page.create({
+  const page = await createPage({
     data: {
       workspaceType: "Member",
       workspaceId: ownerId,
@@ -80,7 +83,7 @@ export async function createNote(
       position: last ? last.position + 1 : 0,
       createdById: ownerId,
     },
-    select: { id: true },
+    actor: memberActor(ownerId),
   });
   if (kind === "Slides") await ensureLiveDeck(page.id, ownerId);
   return page;
@@ -92,7 +95,7 @@ export async function updateNote(
   input: { title?: string; iconEmoji?: string | null; parentPageId?: string | null },
 ): Promise<void> {
   await requireNoteOwner(pageId, ownerId);
-  const data: Record<string, unknown> = {};
+  const data: Prisma.PageUncheckedUpdateInput = {};
   if (input.title !== undefined) {
     const title = input.title.trim();
     if (!title) throw new NoteForbiddenError("A note needs a title");
@@ -129,7 +132,7 @@ export async function updateNote(
     });
   }
   data.lastEditedById = ownerId;
-  await prisma.page.update({ where: { id: pageId }, data });
+  await updatePage({ pageId, data, actorId: ownerId });
 }
 
 /**
@@ -143,16 +146,7 @@ export async function setNoteVisibility(
   isPublic: boolean,
 ): Promise<void> {
   await requireNoteOwner(pageId, ownerId);
-  await prisma.page.update({
-    where: { id: pageId },
-    data: { profileVisible: isPublic },
-  });
-  await logAuditEvent({
-    action: "note.visibility",
-    userId: ownerId,
-    targetId: pageId,
-    metadata: { profileVisible: isPublic },
-  });
+  await setPageVisibility({ pageId, field: "profileVisible", value: isPublic, actorId: ownerId });
 }
 
 export async function addNoteShare(
@@ -185,7 +179,7 @@ export async function removeNoteShare(
   shareId: string,
 ): Promise<void> {
   await requireNoteOwner(pageId, ownerId);
-  await removePageShare(pageId, shareId);
+  await removePageShare(pageId, shareId, ownerId);
 }
 
 /** Who a note is currently shared with, resolved to display names. */
@@ -281,7 +275,7 @@ export async function reviewLabListing(
 }
 
 /** Archive (soft-delete) a note, and stop it being visible anywhere. */
-export async function archiveNote(pageId: string, ownerId: string, at: Date = new Date()): Promise<void> {
+export async function archiveNote(pageId: string, ownerId: string, request?: Request): Promise<void> {
   await requireNoteOwner(pageId, ownerId);
   const children = await prisma.page.count({ where: { parentPageId: pageId, archivedAt: null } });
   if (children > 0) {
@@ -289,18 +283,16 @@ export async function archiveNote(pageId: string, ownerId: string, at: Date = ne
       `This folder still holds ${children} note(s) — move or archive them first`,
     );
   }
-  await prisma.page.update({
-    where: { id: pageId },
-    data: {
-      archivedAt: at,
-      profileVisible: false,
-      labListing: "None",
-    },
+  await trashPage({
+    pageId,
+    actorId: ownerId,
+    request,
+    data: { profileVisible: false, labListing: "None" },
   });
 }
 
 /** Permanently delete a note and its body. */
-export async function deleteNote(pageId: string, ownerId: string): Promise<void> {
+export async function deleteNote(pageId: string, ownerId: string, request?: Request): Promise<void> {
   await requireNoteOwner(pageId, ownerId);
   const children = await prisma.page.count({ where: { parentPageId: pageId } });
   if (children > 0) {
@@ -308,14 +300,5 @@ export async function deleteNote(pageId: string, ownerId: string): Promise<void>
       `This folder still holds ${children} note(s) — move or delete them first`,
     );
   }
-  await prisma.$transaction(async (tx) => {
-    await tx.collabDocument.deleteMany({ where: { name: pageDocName(pageId) } });
-    await tx.page.delete({ where: { id: pageId } });
-  });
-  await logAuditEvent({
-    action: "note.delete",
-    userId: ownerId,
-    targetId: pageId,
-    metadata: {},
-  });
+  await purgePage({ pageId, actorId: ownerId, request, personalNote: true });
 }

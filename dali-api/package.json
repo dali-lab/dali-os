@@ -14,6 +14,7 @@
     "test:ui": "vitest --ui",
     "test:coverage": "vitest run --coverage",
     "test:integration": "vitest run -c vitest.integration.config.ts",
+    "docs:reference": "vitest run -c vitest.docs.config.ts",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "typecheck": "react-router typegen && tsc",
@@ -24,6 +25,7 @@
     "db:seed:v0-reference": "tsx --env-file .env prisma/seeds/v0-reference.ts",
     "db:seed:stories-demo": "tsx --env-file .env prisma/seeds/stories-demo.ts",
     "db:seed:journeys-demo": "tsx --env-file .env prisma/seeds/journeys-demo.ts",
+    "db:seed:fake-calendars": "tsx --env-file .env prisma/seeds/fake-calendar-links.ts",
     "lint": "eslint app --quiet"
   },
   "dependencies": {
@@ -47,6 +49,8 @@
     "@hocuspocus/extension-redis": "^3.4.4",
     "@hocuspocus/provider": "^3.4.4",
     "@hocuspocus/server": "^3.4.4",
+    "@noble/ciphers": "^1.3.0",
+    "@noble/hashes": "^1.8.0",
     "@octokit/auth-app": "^8.2.0",
     "@octokit/rest": "^22.0.1",
     "@prisma/adapter-pg": "^7.10.1",

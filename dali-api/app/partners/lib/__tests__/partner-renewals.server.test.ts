@@ -1,8 +1,21 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 
-import { applyContinue, applyNotContinuing, applyUndecided, setTermPi } from "../partner-renewals.server";
+import { prisma } from "~/lib/db.server";
+import { emit } from "~/lib/events/emit.server";
+import {
+  applyContinue,
+  applyMaintain,
+  applyNotContinuing,
+  applyUndecided,
+  setMaintenancePlan,
+  setTermPi,
+} from "../partner-renewals.server";
 
 function fakeDb() {
   const tx = {
@@ -17,12 +30,13 @@ function fakeDb() {
     projectTerm: { upsert: vi.fn(), deleteMany: vi.fn() },
     projectRoleRequest: { deleteMany: vi.fn(), createMany: vi.fn() },
     projectAssignment: { count: vi.fn().mockResolvedValue(0) },
-    projectMaintenance: { updateMany: vi.fn(), findFirst: vi.fn().mockResolvedValue(null), create: vi.fn(), update: vi.fn() },
+    projectMaintenance: { updateMany: vi.fn().mockResolvedValue({ count: 0 }), findFirst: vi.fn().mockResolvedValue(null), create: vi.fn(), update: vi.fn() },
   };
   const db = {
     $transaction: vi.fn(async (cb: (t: typeof tx) => unknown) => cb(tx)),
     projectTermStatus: { upsert: vi.fn() },
   };
+  (prisma as unknown as { $transaction: unknown }).$transaction = db.$transaction;
   return { db: db as never, tx, raw: db };
 }
 
@@ -33,8 +47,17 @@ describe("applyContinue", () => {
 
   it("writes the status, term and P1 role requests in one transaction", async () => {
     const { db, tx, raw } = fakeDb();
-    await applyContinue(db, { ...base, chosenTermId: "t1" });
+    const request = new Request("http://x");
+    await applyContinue(db, { ...base, chosenTermId: "t1", request });
     expect(raw.$transaction).toHaveBeenCalledOnce();
+    expect(emit).toHaveBeenCalledExactlyOnceWith(tx, {
+      type: "project.renewal.decided",
+      entityId: "p",
+      actor: { kind: "member", userId: "u" },
+      data: { decision: "continue", decisionTermId: "t1", chosenTermId: "t1" },
+      auditMetadata: { renewalIntent: "continue" },
+      request,
+    });
     expect(tx.projectTermStatus.upsert).toHaveBeenCalledTimes(1);
     expect(tx.projectTermStatus.upsert.mock.calls[0][0].where).toEqual({
       projectId_termId: { projectId: "p", termId: "t1" },
@@ -100,6 +123,78 @@ describe("applyNotContinuing", () => {
       isContinuing: false,
       reason: "No budget",
     });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(
+      tx,
+      expect.objectContaining({
+        type: "project.renewal.decided",
+        data: { decision: "not_continuing", decisionTermId: "t1" },
+        auditMetadata: { renewalIntent: "not-continuing" },
+      }),
+    );
+  });
+
+  it("ends an open maintenance plan and says so before the decision", async () => {
+    const { db, tx } = fakeDb();
+    tx.projectMaintenance.updateMany.mockResolvedValue({ count: 1 });
+    await applyNotContinuing(db, { projectId: "p", decisionTermId: "t1", reason: "x", userId: "u" });
+    expect(vi.mocked(emit).mock.calls.map(([, e]) => [e.type, (e.data as { change?: string }).change])).toEqual([
+      ["project.maintenance.changed", "ended"],
+      ["project.renewal.decided", undefined],
+    ]);
+  });
+
+  it("emits nothing when a write throws", async () => {
+    const { db, tx } = fakeDb();
+    tx.projectTermStatus.upsert.mockRejectedValue(new Error("boom"));
+    await expect(applyNotContinuing(db, { projectId: "p", decisionTermId: "t1", reason: "x", userId: "u" })).rejects.toThrow("boom");
+    expect(emit).not.toHaveBeenCalled();
+  });
+});
+
+describe("applyMaintain", () => {
+  const input = { projectId: "p", decisionTermId: "t1", plan: "Mild" as const, feeCents: 100, userId: "u" };
+
+  it("starts a plan and emits the maintenance change and the decision", async () => {
+    const { db, tx } = fakeDb();
+    await applyMaintain(db, input);
+    expect(tx.projectMaintenance.create).toHaveBeenCalledOnce();
+    expect(vi.mocked(emit).mock.calls.map(([, e]) => e.type)).toEqual(["project.maintenance.changed", "project.renewal.decided"]);
+    expect(vi.mocked(emit).mock.calls[0]![1]).toMatchObject({ data: { change: "started", plan: "Mild" } });
+    expect(vi.mocked(emit).mock.calls[1]![1]).toMatchObject({ data: { decision: "maintain", decisionTermId: "t1" } });
+  });
+
+  it("switches the tier of an open plan", async () => {
+    const { db, tx } = fakeDb();
+    tx.projectMaintenance.findFirst.mockResolvedValue({ id: "m1" });
+    await applyMaintain(db, input);
+    expect(tx.projectMaintenance.update).toHaveBeenCalledOnce();
+    expect(vi.mocked(emit).mock.calls[0]![1]).toMatchObject({ data: { change: "plan_changed", plan: "Mild" } });
+  });
+});
+
+describe("setMaintenancePlan", () => {
+  it("switches the open plan and emits plan_changed after the price lookup", async () => {
+    const { tx } = fakeDb();
+    const db = {
+      projectMaintenance: { findFirst: vi.fn().mockResolvedValue({ id: "m1" }) },
+      partnerCrmSettings: { findUnique: vi.fn().mockResolvedValue({ maintenanceMildCents: 300 }) },
+    } as never;
+    expect(await setMaintenancePlan(db, { projectId: "p", plan: "Mild", actorId: "u" })).toBe("ok");
+    expect(tx.projectMaintenance.update).toHaveBeenCalledWith({ where: { id: "m1" }, data: { plan: "Mild", feeCents: 300 } });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(tx, {
+      type: "project.maintenance.changed",
+      entityId: "p",
+      actor: { kind: "member", userId: "u" },
+      data: { change: "plan_changed", plan: "Mild" },
+      request: undefined,
+    });
+  });
+
+  it("does nothing for a project not on a plan", async () => {
+    fakeDb();
+    const db = { projectMaintenance: { findFirst: vi.fn().mockResolvedValue(null) } } as never;
+    expect(await setMaintenancePlan(db, { projectId: "p", plan: "Mild", actorId: "u" })).toBe("not-on-plan");
+    expect(emit).not.toHaveBeenCalled();
   });
 });
 
@@ -109,6 +204,17 @@ describe("applyUndecided", () => {
     tx.projectTermStatus.findUnique.mockResolvedValue(null);
     await applyUndecided(db, { projectId: "p", decisionTermId: "t1" });
     expect(tx.projectTermStatus.deleteMany).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("emits undecided as the system when no user is given", async () => {
+    const { db, tx } = fakeDb();
+    tx.projectTermStatus.findUnique.mockResolvedValue({ isContinuing: true, term: { sortKey: 271 } });
+    await applyUndecided(db, { projectId: "p", decisionTermId: "t1" });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(
+      tx,
+      expect.objectContaining({ actor: { kind: "system" }, data: { decision: "undecided", decisionTermId: "t1" } }),
+    );
   });
 
   it("deletes a continuing row and its role requests when nobody is assigned", async () => {

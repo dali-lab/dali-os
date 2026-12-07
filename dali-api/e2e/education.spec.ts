@@ -45,7 +45,7 @@ test.describe('education catalog', () => {
     await page.goto(`/education/manage/${WORKSHOP_ID}`);
     await expect(page.getByRole('button', { name: 'Sessions' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Applications' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Roster' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Attendance' })).toBeVisible();
   });
 });
 

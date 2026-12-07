@@ -45,6 +45,8 @@ import {
   visibleAreas,
   visibleSubtabs,
   CORE_EXPENSE_REVIEW_HREF,
+  CORE_TERM_FORMS_HREF,
+  CORE_AGREEMENTS_HREF,
   type NavArea,
   type RoleFlags,
 } from '~/lib/nav-areas'
@@ -197,6 +199,7 @@ export function LayoutOS({
       : null
   const path = pendingPath ?? location.pathname + location.search
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
+  const [feedbackSlot, setFeedbackSlot] = useState<HTMLElement | null>(null)
   const [lastAreaKey, setLastAreaKey] = useState('projects')
 
   useEffect(() => {
@@ -229,9 +232,9 @@ export function LayoutOS({
     'refer-a-partner': useFeatureFlag('refer-a-partner'),
     expenses: useFeatureFlag('expenses'),
     paperwork: useFeatureFlag('paperwork'),
-    'education-taskboard': useFeatureFlag('education-taskboard'),
-    'product-tracking': useFeatureFlag('product-tracking'),
     'alumni-outreach': useFeatureFlag('alumni-outreach'),
+    'core-term-forms': useFeatureFlag('core-term-forms'),
+    'infra-dashboard': useFeatureFlag('infra-dashboard'),
   }
   const releaseNotesEnabled = useFeatureFlag('release-notes')
   const askEnabled = useFeatureFlag('ask-dali')
@@ -253,6 +256,8 @@ export function LayoutOS({
   const paperworkCount = useNavCount('/api/paperwork/count', activeSubtabs.some((t) => t.href === '/paperwork'), path)
   const mentorshipCount = useNavCount('/api/mentorship/count', activeSubtabs.some((t) => t.href === '/mentorship'), path)
   const expenseReviewCount = useNavCount('/api/expenses/review-count', activeSubtabs.some((t) => t.href === CORE_EXPENSE_REVIEW_HREF), path)
+  const termFormsCount = useNavCount('/api/core/term-forms/count', activeSubtabs.some((t) => t.href === CORE_TERM_FORMS_HREF), path)
+  const agreementsCount = useNavCount('/api/core/agreements/count', activeSubtabs.some((t) => t.href === CORE_AGREEMENTS_HREF), path)
   // Nothing to switch to, so the area's sub-tabs join the pinned list.
   const singleArea = areas.length === 1
 
@@ -384,7 +389,7 @@ export function LayoutOS({
       activeArea={activeArea}
       activeSubtabs={activeSubtabs}
       activeHref={activeHref}
-      subtabCounts={{ '/paperwork': paperworkCount, '/mentorship': mentorshipCount, [CORE_EXPENSE_REVIEW_HREF]: expenseReviewCount }}
+      subtabCounts={{ '/paperwork': paperworkCount, '/mentorship': mentorshipCount, [CORE_EXPENSE_REVIEW_HREF]: expenseReviewCount, [CORE_TERM_FORMS_HREF]: termFormsCount, [CORE_AGREEMENTS_HREF]: agreementsCount }}
       onSelectArea={selectArea}
       userMenuItems={userMenuItems}
       showWhatsNewDot={showWhatsNewDot}
@@ -440,7 +445,7 @@ export function LayoutOS({
         <div className="flex items-center gap-3">
           <button
             type="button"
-            className="-ml-1.5 p-1.5 text-os-grey hover:text-foreground"
+            className="-ml-1.5 inline-flex items-center justify-center p-1.5 text-os-grey hover:text-foreground touch:min-h-[40px] touch:min-w-[40px]"
             aria-label={mobileNavOpen ? 'Close navigation menu' : 'Open navigation menu'}
             aria-expanded={mobileNavOpen}
             aria-controls="os-mobile-nav"
@@ -456,12 +461,13 @@ export function LayoutOS({
             dali.os
           </button>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 touch:gap-1">
+          <span ref={setFeedbackSlot} className="flex items-center" />
           <button
             type="button"
             onClick={() => setPaletteOpen(true)}
-            className="p-1.5 text-os-grey hover:text-foreground"
-            aria-label="Search (⌘K)"
+            className="inline-flex items-center justify-center p-1.5 text-os-grey hover:text-foreground touch:min-h-[40px] touch:min-w-[40px]"
+            aria-label="Search"
             title="Search (⌘K)"
           >
             <Search className="h-5 w-5" />
@@ -469,8 +475,8 @@ export function LayoutOS({
           <button
             type="button"
             {...tabClickProps({ url: '/notifications', label: 'My Tasks' })}
-            className="relative p-1.5 text-os-grey hover:text-foreground"
-            aria-label={`My Tasks — ${taskCount} open`}
+            className="relative inline-flex items-center justify-center p-1.5 text-os-grey hover:text-foreground touch:min-h-[40px] touch:min-w-[40px]"
+            aria-label={`My Tasks, ${taskCount} open`}
           >
             <Bell className="h-5 w-5" />
             {taskCount > 0 && (
@@ -555,6 +561,7 @@ export function LayoutOS({
       </PageBarSlotProvider>
 
       <FeedbackButton
+        mobileSlot={feedbackSlot}
         pagePath={path}
         onOpenFeed={() => openInWorkspace({ url: '/feedback', label: 'Feedback' })}
       />

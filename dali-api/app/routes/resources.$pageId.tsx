@@ -9,6 +9,10 @@ import {
 } from "~/components/doc";
 import { prisma } from "~/lib/db.server";
 import { resourcesRoomName } from "~/collab/roomName";
+import {
+  deleteResourcesPage,
+  setResourcesPagePublished,
+} from "~/resources/lib/resources-page.server";
 import { getCollabToken } from "~/lib/collab-token.server";
 import { isAiEnabled } from "~/lib/ai.server";
 import { loadHubShell } from "~/resources/lib/resources.server";
@@ -39,23 +43,21 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 }
 
 export async function action({ request, params }: Route.ActionArgs) {
-  const { page, canEdit } = await loadHubShell(request, params.pageId!);
+  const { viewer, page, canEdit } = await loadHubShell(request, params.pageId!);
   if (!canEdit) throw new Response("Forbidden", { status: 403 });
   const form = await request.formData();
-  const where = { id: page.id };
 
   switch (form.get("intent")) {
     case "publish":
-      await prisma.resourcesPage.update({
-        where,
-        data: { publishedAt: form.get("published") === "1" ? new Date() : null },
+      await setResourcesPagePublished({
+        actorId: viewer.user.sub,
+        pageId: page.id,
+        published: form.get("published") === "1",
+        request,
       });
       return { ok: true };
     case "delete":
-      await prisma.$transaction([
-        prisma.collabDocument.deleteMany({ where: { name: resourcesRoomName(page.id) } }),
-        prisma.resourcesPage.delete({ where }),
-      ]);
+      await deleteResourcesPage({ actorId: viewer.user.sub, pageId: page.id, request });
       return redirect("/resources");
     default:
       throw new Response("Bad request", { status: 400 });

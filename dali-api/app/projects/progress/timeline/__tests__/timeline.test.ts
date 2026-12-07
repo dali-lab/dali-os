@@ -7,6 +7,7 @@ import {
   carryLabel,
   columnsForAllTerms,
   columnsForTerm,
+  epicsInTerm,
   countTasks,
   milestonesForColumns,
   pickTerm,
@@ -14,7 +15,7 @@ import {
 } from "../sources";
 import { summarizeThisWeek } from "../this-week";
 import { epicHintFor, sprintRangeLabel } from "../hover";
-import type { TimelineEpic } from "~/projects/components/EpicsTimeline";
+import type { TimelineEpic } from "~/projects/lib/timeline-types";
 
 const d = (s: string) => Date.parse(`${s}T00:00:00Z`);
 const TERM = { code: "26S", startsAt: "2026-03-30T00:00:00.000Z", endsAt: "2026-06-10T00:00:00.000Z" };
@@ -150,7 +151,6 @@ describe("counts and rows", () => {
   const epic: TimelineEpic = {
     id: "e1",
     title: "Onboarding",
-    status: "InProgress",
     startsAt: "2026-04-06T00:00:00.000Z",
     endsAt: "2026-05-17T00:00:00.000Z",
     stories: [
@@ -158,7 +158,6 @@ describe("counts and rows", () => {
         id: "s1",
         title: "Sign up",
         description: "As a member, I can sign up.",
-        status: "InProgress",
         startsAt: "2026-04-06T00:00:00.000Z",
         endsAt: "2026-04-19T00:00:00.000Z",
         tasks: [],
@@ -171,7 +170,10 @@ describe("counts and rows", () => {
     { number: 3, startsOn: d("2026-04-13"), endsOn: d("2026-04-19") },
     { number: 4, startsOn: d("2026-04-20"), endsOn: d("2026-04-26") },
   ];
-  const rollups = { stories: {}, epics: { e1: { computed: "InProgress", override: null, effective: "Done" } } } as never;
+  const rollups = {
+    stories: { s1: { computed: "InProgress", override: null, effective: "InProgress" } },
+    epics: { e1: { computed: "InProgress", override: null, effective: "Done" } },
+  } as never;
   const base = {
     epics: [epic],
     counts: { ...countTasks(tasks, epics) },
@@ -191,8 +193,12 @@ describe("counts and rows", () => {
   });
 
   it("drops cancelled epics and mutes epics that ended before the cut", () => {
-    const cancelled = { ...epic, id: "e2", status: "Cancelled" as const };
-    const rows = buildEpicRows({ ...base, epics: [cancelled, epic], audience: "team", canEdit: true, mutedBeforeMs: d("2026-06-01") });
+    const cancelled = { ...epic, id: "e2" };
+    const pinned = {
+      stories: {},
+      epics: { e1: { computed: "InProgress", override: null, effective: "Done" }, e2: { computed: "Todo", override: "Cancelled", effective: "Cancelled" } },
+    } as never;
+    const rows = buildEpicRows({ ...base, rollups: pinned, epics: [cancelled, epic], audience: "team", canEdit: true, mutedBeforeMs: d("2026-06-01") });
     expect(rows.map((r) => r.id)).toEqual(["e1"]);
     expect(rows[0]!.muted).toBe(true);
   });
@@ -341,5 +347,31 @@ describe("params and this week", () => {
       inProgress: 0,
       nextMilestone: null,
     });
+  });
+});
+
+describe("epicsInTerm", () => {
+  const term = { code: "26F", startsAt: "2026-09-14", endsAt: "2026-11-24" };
+  const epic = (startsAt: string | null, endsAt: string | null, stories: { startsAt: string; endsAt: string }[] = []) =>
+    ({ startsAt, endsAt, stories }) as never;
+
+  it("keeps epics whose span touches the term and drops the rest", () => {
+    const inTerm = epic("2026-11-01", "2026-12-05");
+    const past = epic("2026-06-01", "2026-08-01");
+    const future = epic("2027-01-05", "2027-02-01");
+    expect(epicsInTerm([inTerm, past, future], term)).toEqual([inTerm]);
+  });
+
+  it("falls back to story dates when the epic has none", () => {
+    const viaStories = epic(null, null, [{ startsAt: "2026-10-01", endsAt: "2026-10-20" }]);
+    const outside = epic(null, null, [{ startsAt: "2027-01-01", endsAt: "2027-01-20" }]);
+    expect(epicsInTerm([viaStories, outside], term)).toEqual([viaStories]);
+  });
+
+  it("keeps fully unscheduled epics and everything when no term is picked", () => {
+    const unscheduled = epic(null, null);
+    const past = epic("2026-06-01", "2026-08-01");
+    expect(epicsInTerm([unscheduled, past], term)).toEqual([unscheduled]);
+    expect(epicsInTerm([unscheduled, past], null)).toEqual([unscheduled, past]);
   });
 });

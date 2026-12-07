@@ -32,6 +32,7 @@ import {
   type LabAccess,
   type RoleFilter,
 } from "~/core/lib/access";
+import { TextInput } from "~/components/ui/TextInput";
 
 type Data = { members: AccessMember[]; domains: AccessDomain[]; term: string | null; viewerIsAdmin: boolean };
 
@@ -181,7 +182,7 @@ export function RolesDomainsPage({ data }: { data: Data }) {
         </p>
       )}
 
-      <div className={cn(os.panel, "no-scrollbar overflow-x-auto")}>
+      <div className={cn(os.panel, "relative no-scrollbar overflow-x-auto")}>
         <table className="w-full min-w-[820px]">
           <thead>
             <tr className="text-left text-xs font-semibold text-os-muted">
@@ -601,12 +602,12 @@ function ManageDomainsModal({
           }}
         >
           <div className="flex gap-2">
-            <input
+            <TextInput
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="New domain name"
               aria-label="New domain name"
-              className="min-w-0 flex-1"
+              className="flex-1"
             />
             <button type="submit" className={os.actionBtn()} disabled={!name.trim() || taken || act.busy}>
               <Plus className={os.actionIcon} /> Add domain

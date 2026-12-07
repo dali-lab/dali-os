@@ -7,7 +7,7 @@
 // translate the `{ error, status }` results.
 
 import { prisma } from "~/lib/db.server";
-import { logAuditEvent } from "~/lib/audit";
+import { emit, memberActor, withEvents } from "~/lib/events/emit.server";
 import { isCycleAdmin } from "~/lib/roles";
 import { isManualCheckInOpen } from "~/lib/check-in-window";
 import type { HiringEvent, HiringEventKind } from "~/generated/prisma/client";
@@ -48,6 +48,7 @@ export async function createHiringEvent(args: {
   startsAt: Date;
   endsAt: Date;
   location?: string | null;
+  request?: Request;
 }): Promise<HiringEventMutationResult> {
   if (!(await isCycleAdmin(args.actorId, args.cycleId))) {
     return { error: "Forbidden", status: 403 };
@@ -55,22 +56,26 @@ export async function createHiringEvent(args: {
   const validationError = validateEventFields(args);
   if (validationError) return validationError;
 
-  const event = await prisma.hiringEvent.create({
-    data: {
-      applicationCycleId: args.cycleId,
-      kind: args.kind,
-      title: args.title.trim(),
-      startsAt: args.startsAt,
-      endsAt: args.endsAt,
-      location: args.location ?? null,
-      createdByUserId: args.actorId,
-    },
-  });
-  await logAuditEvent({
-    action: "hiring.event.create",
-    userId: args.actorId,
-    targetId: event.id,
-    metadata: { cycleId: args.cycleId },
+  const event = await withEvents(async (tx) => {
+    const created = await tx.hiringEvent.create({
+      data: {
+        applicationCycleId: args.cycleId,
+        kind: args.kind,
+        title: args.title.trim(),
+        startsAt: args.startsAt,
+        endsAt: args.endsAt,
+        location: args.location ?? null,
+        createdByUserId: args.actorId,
+      },
+    });
+    await emit(tx, {
+      type: "hiring.event.created",
+      entityId: created.id,
+      actor: memberActor(args.actorId),
+      data: { cycleId: args.cycleId, kind: args.kind },
+      request: args.request,
+    });
+    return created;
   });
   return { ok: true, event };
 }
@@ -83,6 +88,7 @@ export async function updateHiringEvent(args: {
   startsAt?: Date;
   endsAt?: Date;
   location?: string | null;
+  request?: Request;
 }): Promise<HiringEventMutationResult> {
   const existing = await prisma.hiringEvent.findUnique({ where: { id: args.eventId } });
   if (!existing) return { error: "Event not found", status: 404 };
@@ -96,21 +102,25 @@ export async function updateHiringEvent(args: {
   const validationError = validateEventFields({ title, startsAt, endsAt });
   if (validationError) return validationError;
 
-  const event = await prisma.hiringEvent.update({
-    where: { id: args.eventId },
-    data: {
-      ...(args.kind !== undefined ? { kind: args.kind } : {}),
-      title: title.trim(),
-      startsAt,
-      endsAt,
-      ...(args.location !== undefined ? { location: args.location } : {}),
-    },
-  });
-  await logAuditEvent({
-    action: "hiring.event.update",
-    userId: args.actorId,
-    targetId: event.id,
-    metadata: { cycleId: existing.applicationCycleId },
+  const event = await withEvents(async (tx) => {
+    const updated = await tx.hiringEvent.update({
+      where: { id: args.eventId },
+      data: {
+        ...(args.kind !== undefined ? { kind: args.kind } : {}),
+        title: title.trim(),
+        startsAt,
+        endsAt,
+        ...(args.location !== undefined ? { location: args.location } : {}),
+      },
+    });
+    await emit(tx, {
+      type: "hiring.event.updated",
+      entityId: updated.id,
+      actor: memberActor(args.actorId),
+      data: { cycleId: existing.applicationCycleId },
+      request: args.request,
+    });
+    return updated;
   });
   return { ok: true, event };
 }
@@ -118,6 +128,7 @@ export async function updateHiringEvent(args: {
 export async function deleteHiringEvent(args: {
   eventId: string;
   actorId: string;
+  request?: Request;
 }): Promise<{ ok: true } | { error: string; status: number }> {
   const existing = await prisma.hiringEvent.findUnique({
     where: { id: args.eventId },
@@ -128,12 +139,15 @@ export async function deleteHiringEvent(args: {
     return { error: "Forbidden", status: 403 };
   }
   // HiringEventAttendance.event cascades on delete — no manual cleanup.
-  await prisma.hiringEvent.delete({ where: { id: args.eventId } });
-  await logAuditEvent({
-    action: "hiring.event.delete",
-    userId: args.actorId,
-    targetId: args.eventId,
-    metadata: { cycleId: existing.applicationCycleId },
+  await withEvents(async (tx) => {
+    await tx.hiringEvent.delete({ where: { id: args.eventId } });
+    await emit(tx, {
+      type: "hiring.event.deleted",
+      entityId: args.eventId,
+      actor: memberActor(args.actorId),
+      data: { cycleId: existing.applicationCycleId },
+      request: args.request,
+    });
   });
   return { ok: true };
 }
@@ -148,6 +162,7 @@ export async function setEventCheckInOpen(args: {
   eventId: string;
   open: boolean;
   actorId: string;
+  request?: Request;
 }): Promise<{ ok: true } | { error: string; status: number }> {
   const event = await prisma.hiringEvent.findUnique({
     where: { id: args.eventId },
@@ -157,15 +172,18 @@ export async function setEventCheckInOpen(args: {
   if (!(await isCycleAdmin(args.actorId, event.applicationCycleId))) {
     return { error: "Forbidden", status: 403 };
   }
-  await prisma.hiringEvent.update({
-    where: { id: args.eventId },
-    data: { checkInOpenAt: args.open ? new Date() : null },
-  });
-  await logAuditEvent({
-    action: args.open ? "hiring.event.checkin.open" : "hiring.event.checkin.close",
-    userId: args.actorId,
-    targetId: args.eventId,
-    metadata: { cycleId: event.applicationCycleId },
+  await withEvents(async (tx) => {
+    await tx.hiringEvent.update({
+      where: { id: args.eventId },
+      data: { checkInOpenAt: args.open ? new Date() : null },
+    });
+    const base = {
+      actor: memberActor(args.actorId),
+      data: { cycleId: event.applicationCycleId },
+      request: args.request,
+    };
+    if (args.open) await emit(tx, { type: "hiring.event.check_in_opened", entityId: args.eventId, ...base });
+    else await emit(tx, { type: "hiring.event.check_in_closed", entityId: args.eventId, ...base });
   });
   return { ok: true };
 }
@@ -174,6 +192,7 @@ export async function setEventBroadcast(args: {
   eventId: string;
   on: boolean;
   actorId: string;
+  request?: Request;
 }): Promise<{ ok: true } | { error: string; status: number }> {
   const event = await prisma.hiringEvent.findUnique({
     where: { id: args.eventId },
@@ -186,15 +205,18 @@ export async function setEventBroadcast(args: {
   if (args.on && event.checkInOpenAt == null) {
     return { error: "Open check-in before showing it on the displays", status: 400 };
   }
-  await prisma.hiringEvent.update({
-    where: { id: args.eventId },
-    data: { broadcastAt: args.on ? new Date() : null },
-  });
-  await logAuditEvent({
-    action: args.on ? "hiring.event.broadcast.on" : "hiring.event.broadcast.off",
-    userId: args.actorId,
-    targetId: args.eventId,
-    metadata: { cycleId: event.applicationCycleId },
+  await withEvents(async (tx) => {
+    await tx.hiringEvent.update({
+      where: { id: args.eventId },
+      data: { broadcastAt: args.on ? new Date() : null },
+    });
+    const base = {
+      actor: memberActor(args.actorId),
+      data: { cycleId: event.applicationCycleId },
+      request: args.request,
+    };
+    if (args.on) await emit(tx, { type: "hiring.event.broadcast_started", entityId: args.eventId, ...base });
+    else await emit(tx, { type: "hiring.event.broadcast_stopped", entityId: args.eventId, ...base });
   });
   return { ok: true };
 }
@@ -212,10 +234,11 @@ export type SelfCheckInResult =
 export async function selfCheckInToEvent(args: {
   eventId: string;
   userId: string;
+  request?: Request;
 }): Promise<SelfCheckInResult> {
   const event = await prisma.hiringEvent.findUnique({
     where: { id: args.eventId },
-    select: { id: true, endsAt: true, checkInOpenAt: true },
+    select: { id: true, applicationCycleId: true, endsAt: true, checkInOpenAt: true },
   });
   if (!event) return { error: "Event not found", status: 404 };
   if (!isEventCheckInOpen(event)) {
@@ -228,15 +251,19 @@ export async function selfCheckInToEvent(args: {
   });
   if (existing) return { ok: true, alreadyPresent: true };
 
-  await prisma.hiringEventAttendance.upsert({
-    where: { eventId_userId: { eventId: event.id, userId: args.userId } },
-    create: { eventId: event.id, userId: args.userId, markedByUserId: null },
-    update: {},
-  });
-  await logAuditEvent({
-    action: "hiring.event.checkin.self",
-    userId: args.userId,
-    targetId: event.id,
+  await withEvents(async (tx) => {
+    await tx.hiringEventAttendance.upsert({
+      where: { eventId_userId: { eventId: event.id, userId: args.userId } },
+      create: { eventId: event.id, userId: args.userId, markedByUserId: null },
+      update: {},
+    });
+    await emit(tx, {
+      type: "hiring.event.checked_in",
+      entityId: event.id,
+      actor: memberActor(args.userId),
+      data: { cycleId: event.applicationCycleId },
+      request: args.request,
+    });
   });
   return { ok: true, alreadyPresent: false };
 }
@@ -246,6 +273,7 @@ export async function markEventAttendance(args: {
   actorId: string;
   userId: string;
   present: boolean;
+  request?: Request;
 }): Promise<{ ok: true } | { error: string; status: number }> {
   const event = await prisma.hiringEvent.findUnique({
     where: { id: args.eventId },
@@ -256,23 +284,25 @@ export async function markEventAttendance(args: {
     return { error: "Forbidden", status: 403 };
   }
 
-  if (args.present) {
-    await prisma.hiringEventAttendance.upsert({
-      where: { eventId_userId: { eventId: args.eventId, userId: args.userId } },
-      create: { eventId: args.eventId, userId: args.userId, markedByUserId: args.actorId },
-      update: { markedByUserId: args.actorId, markedAt: new Date() },
+  await withEvents(async (tx) => {
+    if (args.present) {
+      await tx.hiringEventAttendance.upsert({
+        where: { eventId_userId: { eventId: args.eventId, userId: args.userId } },
+        create: { eventId: args.eventId, userId: args.userId, markedByUserId: args.actorId },
+        update: { markedByUserId: args.actorId, markedAt: new Date() },
+      });
+    } else {
+      await tx.hiringEventAttendance.deleteMany({
+        where: { eventId: args.eventId, userId: args.userId },
+      });
+    }
+    await emit(tx, {
+      type: "hiring.event.attendance_marked",
+      entityId: args.eventId,
+      actor: memberActor(args.actorId),
+      data: { cycleId: event.applicationCycleId, userId: args.userId, present: args.present },
+      request: args.request,
     });
-  } else {
-    // deleteMany rather than delete: absent is idempotent, not an error.
-    await prisma.hiringEventAttendance.deleteMany({
-      where: { eventId: args.eventId, userId: args.userId },
-    });
-  }
-  await logAuditEvent({
-    action: "hiring.event.attendance.mark",
-    userId: args.actorId,
-    targetId: args.eventId,
-    metadata: { userId: args.userId, present: args.present },
   });
   return { ok: true };
 }

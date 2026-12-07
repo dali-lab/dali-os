@@ -6,6 +6,7 @@ import { redirect, useFetcher, useLoaderData } from "react-router";
 import { Plus } from "lucide-react";
 import type { Route } from "./+types/resources";
 import { prisma } from "~/lib/db.server";
+import { createResourcesPage } from "~/resources/lib/resources-page.server";
 import { hubDomainOptions, ledDomainIds, requireResourcesViewer } from "~/resources/lib/resources.server";
 
 export const meta: Route.MetaFunction = () => [{ title: "Resources · DALI OS" }];
@@ -58,14 +59,12 @@ export async function action({ request }: Route.ActionArgs) {
   if (cover && !isPatternCover(cover)) throw new Response("Bad request", { status: 400 });
   let page;
   try {
-    page = await prisma.resourcesPage.create({
-      data: {
-        createdById: user.sub,
-        domainId,
-        ...(title ? { title } : null),
-        ...(cover ? { coverUrl: cover } : null),
-      },
-      select: { id: true },
+    page = await createResourcesPage({
+      actorId: user.sub,
+      domainId,
+      title,
+      coverUrl: cover,
+      request,
     });
   } catch (e) {
     if ((e as { code?: string }).code === "P2002") return Response.json({ error: HUB_EXISTS }, { status: 409 });

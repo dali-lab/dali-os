@@ -7,12 +7,15 @@ import { SessionMaterials } from "./SessionMaterials";
 import { Form } from "react-router";
 import { AddFormModal } from "~/education/components/AddFormModal";
 import { Button } from "~/components/ui/Button";
+import { ToggleChipGroup } from "~/components/ui/ToggleChip";
 import { isMultiSession } from "~/education/lib/offering-type";
 import { toDatetimeLocal } from "~/education/components/OfferingFields";
 import { DateField } from "~/components/ui/DateField";
 import { formatSessionWhen } from "~/lib/display";
 
 import type { ManageOfferingLoaderData } from "~/education/routes/education.manage.$offeringId";
+import { TextInput } from "~/components/ui/TextInput";
+import { TextArea } from "~/components/ui/TextArea";
 
 export function SessionsTab({ data }: { data: ManageOfferingLoaderData }) {
   const { offering, materials, offeringFiles, assignments, attendanceMatrix } = data;
@@ -155,12 +158,10 @@ export function SessionsTab({ data }: { data: ManageOfferingLoaderData }) {
                     <input type="hidden" name="sessionId" value={s.id} />
                     <label className={FIELD_COL}>
                       <span className="os-field-label">Topic</span>
-                      <input
-                        type="text"
+                      <TextInput
                         name="title"
                         placeholder="e.g. Intro to Figma"
                         defaultValue={s.title ?? ""}
-                        className="w-full"
                       />
                     </label>
                     <div className="grid gap-4 sm:grid-cols-2">
@@ -187,31 +188,27 @@ export function SessionsTab({ data }: { data: ManageOfferingLoaderData }) {
                       </label>
                       <label className={FIELD_COL}>
                         <span className="os-field-label">Location</span>
-                        <input
-                          type="text"
+                        <TextInput
                           name="location"
                           defaultValue={s.location ?? ""}
-                          className="w-full"
                         />
                       </label>
                       <label className={FIELD_COL}>
                         <span className="os-field-label">Recording URL</span>
-                        <input
+                        <TextInput
                           type="url"
                           name="recordingUrl"
                           defaultValue={s.recordingUrl ?? ""}
-                          className="w-full"
                         />
                       </label>
                     </div>
                     <label className={FIELD_COL}>
                       <span className="os-field-label">Notes for students</span>
-                      <textarea
+                      <TextArea
                         name="notes"
                         rows={2}
                         defaultValue={s.notes ?? ""}
                         placeholder="Prep work, what to bring, links. Students see this on the course page."
-                        className="w-full"
                       />
                     </label>
                     <div className="flex justify-end">
@@ -249,7 +246,7 @@ export function SessionsTab({ data }: { data: ManageOfferingLoaderData }) {
                           <a
                             key={a.id}
                             href={`/education/manage/assignments/${a.id}`}
-                            className="text-foreground hover:text-os-accent hover:underline"
+                            className="text-foreground hover:text-[color:var(--area,var(--color-os-accent))] hover:underline"
                           >
                             {a.title}
                           </a>
@@ -290,7 +287,7 @@ export function SessionsTab({ data }: { data: ManageOfferingLoaderData }) {
           >
             <label className={FIELD_COL}>
               <span className="os-field-label">Topic</span>
-              <input type="text" name="title" placeholder="e.g. Intro to Figma" />
+              <TextInput name="title" placeholder="e.g. Intro to Figma" />
             </label>
             <div className="grid gap-3 sm:grid-cols-2">
               <label className={FIELD_COL}>
@@ -315,11 +312,11 @@ export function SessionsTab({ data }: { data: ManageOfferingLoaderData }) {
             </div>
             <label className={FIELD_COL}>
               <span className="os-field-label">Location</span>
-              <input type="text" name="location" placeholder="Sudikoff 007" />
+              <TextInput name="location" placeholder="Sudikoff 007" />
             </label>
             <label className={FIELD_COL}>
               <span className="os-field-label">Notes for students</span>
-              <textarea
+              <TextArea
                 name="notes"
                 rows={2}
                 placeholder="Prep work, what to bring, links. Students see this on the course page."
@@ -347,25 +344,12 @@ export function SessionsTab({ data }: { data: ManageOfferingLoaderData }) {
             </label>
             <div className={FIELD_COL}>
               <span className="os-field-label">Meets on</span>
-              <div className="flex flex-wrap gap-2">
-                {WEEKDAYS.map((label, i) => (
-                  <label
-                    key={i}
-                    className="relative cursor-pointer select-none"
-                    title={WEEKDAY_NAMES[i]}
-                  >
-                    <input
-                      type="checkbox"
-                      name="weekdays"
-                      value={i}
-                      className="peer sr-only"
-                    />
-                    <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-os-well text-sm font-medium text-os-grey transition-colors peer-checked:bg-os-accent peer-checked:text-os-card peer-focus-visible:ring-2 peer-focus-visible:ring-os-accent/40">
-                      {label}
-                    </span>
-                  </label>
-                ))}
-              </div>
+              <ToggleChipGroup
+                name="weekdays"
+                shape="circle"
+                ariaLabel="Meets on"
+                options={WEEKDAYS.map((label, i) => ({ value: String(i), label, title: WEEKDAY_NAMES[i] }))}
+              />
             </div>
             <div className="grid gap-3 sm:grid-cols-3">
               <label className={FIELD_COL}>
@@ -389,12 +373,12 @@ export function SessionsTab({ data }: { data: ManageOfferingLoaderData }) {
               </label>
               <label className={FIELD_COL}>
                 <span className="os-field-label">Weeks</span>
-                <input type="number" name="weeks" min={1} max={26} defaultValue={6} />
+                <TextInput type="number" name="weeks" min={1} max={26} defaultValue={6} />
               </label>
             </div>
             <label className={FIELD_COL}>
               <span className="os-field-label">Location</span>
-              <input type="text" name="location" placeholder="Sudikoff 007" />
+              <TextInput name="location" placeholder="Sudikoff 007" />
             </label>
           </AddFormModal>
         </div>

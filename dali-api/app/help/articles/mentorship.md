@@ -4,6 +4,7 @@ summary: Write weekly mentor notes, see mentees and the lab-wide notes grid, man
 audience: [mentor, core]
 keywords: [mentor, mentee, notes, weekly notes, vibe check, template, nudge, reminder, pairing, pairs]
 paths: [/mentorship, /mentorship/browse, /mentorship/notes/:id]
+questions: ["How do I write a weekly mentor note?","How do I see my mentees?","What counts as an overdue note?"]
 ---
 
 Mentorship is where mentors keep a short weekly note on each mentee. Mentors and Core can open it. Mentees can't see the Mentorship pages or their own mentor's notes.

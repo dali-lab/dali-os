@@ -34,6 +34,7 @@ import { TermFilter } from "~/components/TermFilter";
 import { Modal, ModalFooter, ModalHeader } from "~/components/Modal";
 import { Avatar } from "~/components/ui/Avatar";
 import { Button } from "~/components/ui/Button";
+import { TextArea } from "~/components/ui/TextArea";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { EmptyState } from "~/components/ui/EmptyState";
 import { PagerLinks } from "~/components/ui/Pager";
@@ -114,6 +115,7 @@ export async function action({ request }: Route.ActionArgs) {
   }
   if (intent !== "save-ce") return Response.json({ error: "Unknown intent" }, { status: 400 });
   const result = await saveCeEdit({
+    request,
     userId: String(formData.get("userId") ?? ""),
     termId: String(formData.get("termId") ?? ""),
     earnedFrom: String(formData.get("earnedFrom") ?? ""),
@@ -230,13 +232,12 @@ function EditCeModal({
         </div>
         <label className="os-field-group">
           <span>Admin note</span>
-          <textarea
+          <TextArea
             name="note"
             rows={2}
             maxLength={1000}
             defaultValue={row.note ?? ""}
             placeholder="Why this was changed (optional)"
-            className="w-full"
           />
         </label>
         {error && (

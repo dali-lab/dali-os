@@ -13,6 +13,8 @@ import { DotPill } from "./OrgStatusPill";
 import { PARTNER_ORG_TYPES, PARTNER_ORG_TYPE_LABELS } from "../../lib/partner-org";
 import type { PartnerOrgLoaderData } from "../../routes/core.partners.orgs.$orgId";
 import { memberName } from "./org-tabs";
+import { TextArea } from "~/components/ui/TextArea";
+import { TextInput } from "~/components/ui/TextInput";
 
 // The Settings tab's facts card. Individuals show Name + Email (both stored on
 // the sole contact) and hide the org-only Website/Logo/Primary-contact fields.
@@ -46,34 +48,31 @@ function DetailsFields({
         <input type="hidden" name="showcaseConsent" value={showcaseConsent ? "on" : ""} />
         <input type="hidden" name="referredByContactId" value={referredByContactId} />
         <DetailEditRow icon={<Building2 className={ic} />} label="Name">
-          <input name="name" type="text" defaultValue={org.name} required className="w-full" />
+          <TextInput name="name" type="text" defaultValue={org.name} required />
         </DetailEditRow>
         {individual ? (
           <DetailEditRow icon={<AtSign className={ic} />} label="Email">
-            <input
+            <TextInput
               name="email"
               type="email"
               required
               defaultValue={soleContact?.email ?? ""}
-              className="w-full"
             />
           </DetailEditRow>
         ) : (
           <>
             <DetailEditRow icon={<Globe className={ic} />} label="Website">
-              <input
+              <TextInput
                 name="website"
                 type="text"
                 defaultValue={org.website ?? ""}
-                className="w-full"
               />
             </DetailEditRow>
             <DetailEditRow icon={<ImageIcon className={ic} />} label="Logo URL">
-              <input
+              <TextInput
                 name="logoUrl"
                 type="text"
                 defaultValue={org.logoUrl ?? ""}
-                className="w-full"
               />
             </DetailEditRow>
             <DetailEditRow icon={<Star className={ic} />} label="Primary contact">
@@ -99,23 +98,21 @@ function DetailsFields({
           />
         </DetailEditRow>
         <DetailEditRow icon={<Landmark className={ic} />} label="Legal entity name">
-          <input
+          <TextInput
             name="legalEntityName"
             type="text"
             defaultValue={org.legalEntityName ?? ""}
-            className="w-full"
           />
         </DetailEditRow>
         <DetailEditRow icon={<MapPin className={ic} />} label="Address">
-          <input name="address" type="text" defaultValue={org.address ?? ""} className="w-full" />
+          <TextInput name="address" type="text" defaultValue={org.address ?? ""} />
         </DetailEditRow>
         <DetailEditRow icon={<Tags className={ic} />} label="Tags">
-          <input
+          <TextInput
             name="tags"
             type="text"
             defaultValue={org.tags.join(", ")}
             placeholder="comma-separated"
-            className="w-full"
           />
         </DetailEditRow>
         <DetailEditRow icon={<UserPlus className={ic} />} label="Referred by">
@@ -153,7 +150,7 @@ function DetailsFields({
             <Pencil className={ic} />
             Notes
           </span>
-          <textarea name="notes" defaultValue={org.notes ?? ""} rows={3} className="w-full" />
+          <TextArea name="notes" defaultValue={org.notes ?? ""} rows={3} />
         </div>
       </div>
     );

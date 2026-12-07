@@ -1,6 +1,10 @@
 import { prisma } from "~/lib/db.server";
 import { fullName } from "~/lib/display";
 import { bodyToHtml, escapeHtml, htmlToPlainText } from "~/lib/email";
+import { memberActor, withEvents } from "~/lib/events/emit.server";
+import { moveTask } from "~/projects/lib/task-status.server";
+import { changeTaskAssignees } from "~/projects/lib/task-assignees.server";
+import { addTaskComment } from "~/projects/lib/task-comments.server";
 import { enqueueOutbound } from "~/lib/outbound.server";
 import { alumniOutreachEmailKey } from "~/lib/outbound-keys.server";
 import { interpolateVars } from "~/lib/template-variables";
@@ -26,6 +30,7 @@ export class OutreachEmailError extends Error {
 
 const CARD_SELECT = {
   id: true,
+  projectId: true,
   status: true,
   alumId: true,
   project: { select: { kind: true } },
@@ -133,15 +138,14 @@ export async function sendOutreachEmail(args: {
   const now = new Date();
   const moveToAsked = card.status === "Todo";
   const assign = card.assignees.length === 0;
-  await prisma.$transaction(async (tx) => {
-    await tx.task.update({
-      where: { id: args.taskId },
-      data: { lastContactedAt: now, activityAt: now, ...(moveToAsked ? { status: "InProgress" } : {}) },
-    });
-    if (assign) await tx.taskAssignee.createMany({ data: [{ taskId: args.taskId, userId: args.actorId }], skipDuplicates: true });
-    await tx.taskComment.create({
-      data: { taskId: args.taskId, authorId: args.actorId, body: `Emailed “${subject}”` },
-    });
+  await withEvents(async (tx) => {
+    await tx.task.update({ where: { id: args.taskId }, data: { lastContactedAt: now, activityAt: now } });
+    if (moveToAsked) {
+      await moveTask({ taskId: args.taskId, actorId: args.actorId, status: "InProgress", quiet: true }, tx);
+    } else if (assign) {
+      await changeTaskAssignees({ taskId: args.taskId, projectId: card.projectId, actor: memberActor(args.actorId), add: [args.actorId] }, tx);
+    }
+    await addTaskComment({ taskId: args.taskId, authorId: args.actorId, body: `Emailed “${subject}”`, quiet: true }, tx);
   });
   return { queued: true, deduped: false, statusMoved: moveToAsked };
 }

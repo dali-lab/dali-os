@@ -33,10 +33,12 @@ export function BoardCard({
       data-selected={selected || undefined}
       style={selected ? { borderColor: "var(--color-os-accent)" } : accentEdge ? { borderLeftColor: accentEdge } : undefined}
       className={cn(
-        "relative flex rounded-os-item border border-transparent bg-os-bg text-[15px] focus-within:ring-2 focus-within:ring-os-accent/40",
+        "relative flex rounded-os-item border border-transparent bg-os-bg text-[15px] transition-[background-color,box-shadow,transform,opacity] duration-150 focus-within:ring-2 focus-within:ring-os-accent/40",
         accentEdge && !selected && "border-l-4",
         !accentEdge && "shadow-[0_1px_2px_var(--color-os-shadow)]",
-        isDragging ? "opacity-40" : "hover:bg-os-container/60",
+        isDragging
+          ? "opacity-40"
+          : "hover:bg-os-container/60 motion-safe:hover:-translate-y-px motion-safe:hover:shadow-[0_6px_16px_var(--color-os-shadow)]",
       )}
     >
       <div

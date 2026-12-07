@@ -261,8 +261,7 @@ export async function runListGalleryPosts(
 ) {
   const viewer = await galleryViewerFor(ctx);
   const page = await loadGalleryPage(viewer, {
-    mine: args.show === "mine",
-    by: args.byUserId ?? null,
+    by: args.show === "mine" ? viewer.id : (args.byUserId ?? null),
     q: (args.query ?? "").trim(),
     cursor: args.cursor ?? null,
   });

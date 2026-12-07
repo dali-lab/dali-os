@@ -59,7 +59,7 @@ describe("archive_done_tasks", () => {
     const out = await runArchiveDoneTasks("u1", { projectId: "p1" });
     expect(out).toEqual({ archived: 3 });
     expect(archiveTerminalTasks).toHaveBeenCalledWith(
-      expect.objectContaining({ projectId: "p1" }),
+      expect.objectContaining({ projectId: "p1", actor: { kind: "member", userId: "u1" } }),
     );
   });
 

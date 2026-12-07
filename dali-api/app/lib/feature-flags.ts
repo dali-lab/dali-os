@@ -59,7 +59,13 @@ export const FEATURE_FLAGS = [
     key: "infra-dashboard",
     label: "Infrastructure dashboard",
     description:
-      "Admin → System → Infrastructure: a cross-project console pulling Fly.io + Neon inventory and usage (no dollar cost — usage only, with links out to each provider's billing) into one place, with scale / limit / provision / cleanup actions. Reads and safe reversible actions are Core; provisioning, quotas, and destructive actions are Admin-only. Ships off.",
+      "Admin → System → Infrastructure: a cross-project console pulling Fly.io + Neon inventory and usage (with estimated dollar cost and links out to each provider's billing) into one place, with scale / limit / provision / cleanup actions. Also each project's Infrastructure page and Overview card, which any member can read, and the sync that gives staffed people access to the project's Neon databases. Reads and safe reversible actions are Core; provisioning, quotas, and destructive actions are Admin-only. Ships off.",
+  },
+  {
+    key: "infra-setup",
+    label: "Infrastructure setup",
+    description:
+      "Lets Core and Admin set up a project's database, Fly app, GitHub repo and team access in one guided run from the project's infrastructure page, with retry, skip, cancel and removal of what the run created. Needs the infrastructure dashboard. Ships off.",
   },
   {
     key: "resources",
@@ -97,7 +103,7 @@ export const FEATURE_FLAGS = [
     key: "website-meeting-requests",
     label: "Website meeting requests",
     description:
-      "Every request from the website's support plan finder (dali.dartmouth.edu/support-plans): dali.website calls api/public/partner-meeting-requests and DALI OS emails partners@dali.dartmouth.edu with the details, with requests to meet marked in the subject. Turning this off makes that endpoint return 404; the website still files the request to its form. Only the whole-lab setting counts. Ships on.",
+      "Every request from the website's support plan finder (dali.dartmouth.edu/support-plans): dali.website calls api/v1/public/partner-meeting-requests and DALI OS emails partners@dali.dartmouth.edu with the details, with requests to meet marked in the subject. Turning this off makes that endpoint return 404; the website still files the request to its form. Only the whole-lab setting counts. Ships on.",
     defaultEnabled: true,
     defaultEveryone: true,
   },
@@ -120,6 +126,12 @@ export const FEATURE_FLAGS = [
       "Project pages show a band header: the emoji, title, partner and terms, roles and team on the left and the cover image on the right. Off keeps the current header. Ships off.",
   },
   {
+    key: "project-overview",
+    label: "Project overview",
+    description:
+      "The project Overview tab shows About with link chips, the current term's people, a Partner card and, for Core, the payroll chart string. Off keeps Project details as it is. Ships off.",
+  },
+  {
     key: "expenses",
     label: "Expenses",
     description:
@@ -138,22 +150,16 @@ export const FEATURE_FLAGS = [
       "A Paperwork page under Lab that gathers a member's occasional lab tasks: sent-back expenses and documents to sign, this term's staffing forms, classes and applications, expenses and partner referrals, and one-time setup. Replaces the separate Expenses and Refer a partner items in Lab. Ships off.",
   },
   {
-    key: "education-taskboard",
-    label: "Education taskboard",
+    key: "core-term-forms",
+    label: "Core term forms",
     description:
-      "The Taskboard tab under Education for Core: plan tasks and milestones by year, term and week, with unfinished tasks rolling into the current week. Ships off.",
+      "Core gets a Term forms page that replaces Intent to Work, Project Bids and Level Up: each form shows which term it is for, whether it is open, who has responded and who is missing, with Open, Close, Reopen and Remind, plus Needs Core badges for term forms and Agreements. Members see the same open form in Paperwork. Ships off.",
   },
   {
     key: "booking-links",
     label: "Booking links",
     description:
       "Shareable pages where anyone, with or without an account, can book time on a member's calendar. Members make and manage them under Calendar, and guests book from /book. Ships off.",
-  },
-  {
-    key: "product-tracking",
-    label: "Product tracking",
-    description:
-      "Board sprints with weekly rollover, story and epic status computed from tasks, default deadlines, and lab milestones on project boards. Ships off.",
   },
   {
     key: "alumni-outreach",

@@ -1,7 +1,10 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
-vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
 }));
@@ -22,7 +25,7 @@ vi.mock("~/hiring/lib/cycle-rosters.server", () => ({
 import { prisma } from "~/lib/db.server";
 import { addDomainMentors, domainMentorIds } from "~/hiring/lib/cycle-rosters.server";
 import { requireAuth } from "~/lib/auth";
-import { logAuditEvent } from "~/lib/audit";
+import { emit } from "~/lib/events/emit.server";
 import { action } from "~/hiring/routes/domain-lead";
 
 const USER_ID = "user-1";
@@ -34,9 +37,11 @@ const mockPrisma = prisma as unknown as Record<string, any>;
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mockPrisma.$transaction = vi.fn((fn: (t: unknown) => unknown) => fn(mockPrisma));
   mockPrisma.applicationCycleStatusUpdate = { findFirst: vi.fn() };
   mockPrisma.cycleDomainForm = {
     findUnique: vi.fn().mockResolvedValue(null),
+    create: vi.fn().mockResolvedValue({ id: "cdf-new" }),
     delete: vi.fn().mockResolvedValue({}),
   };
   mockPrisma.domainApplication = { count: vi.fn().mockResolvedValue(0) };
@@ -44,7 +49,7 @@ beforeEach(() => {
   // The domain is live (ready) unless a test stages it.
   mockPrisma.domainApplicationCycle = {
     findUnique: vi.fn().mockResolvedValue({ isReady: true }),
-    upsert: vi.fn().mockResolvedValue({}),
+    create: vi.fn().mockResolvedValue({}),
     update: vi.fn(),
   };
   mockPrisma.applicationCycle = { findUnique: vi.fn().mockResolvedValue({ hasChallenges: true }) };
@@ -71,13 +76,13 @@ function callAction(form: Record<string, string>) {
 describe("domain-lead action — access", () => {
   it("refuses anyone who doesn't lead the domain", async () => {
     mockPrisma.domainLeadAssignment.findFirst.mockResolvedValue(null);
-    mockPrisma.domainApplicationCycle = { update: vi.fn(), upsert: vi.fn() };
+    mockPrisma.domainApplicationCycle = { update: vi.fn(), create: vi.fn() };
     for (const intent of ["set-rubric", "mark-ready", "unmark-ready"]) {
       const res = await callAction({ intent, cycleId: CYCLE_ID, domainId: DOMAIN_ID });
       expect((res as Response).status).toBe(403);
     }
     expect(mockPrisma.domainApplicationCycle.update).not.toHaveBeenCalled();
-    expect(mockPrisma.domainApplicationCycle.upsert).not.toHaveBeenCalled();
+    expect(mockPrisma.domainApplicationCycle.create).not.toHaveBeenCalled();
   });
 
   it("checks the lead against a challenge form's own domain", async () => {
@@ -96,15 +101,13 @@ describe("domain-lead action — create-challenge-form", () => {
   it("links the form the lead picked", async () => {
     mockPrisma.applicationCycleStatusUpdate.findFirst.mockResolvedValue({ newStatus: "Draft" });
     mockPrisma.form = { findUnique: vi.fn().mockResolvedValue({ id: "form-1" }) };
-    mockPrisma.cycleDomainForm.upsert = vi.fn();
 
     await callAction({ intent: "create-challenge-form", cycleId: CYCLE_ID, domainId: DOMAIN_ID, formId: "form-1" });
 
-    expect(mockPrisma.cycleDomainForm.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        create: { applicationCycleId: CYCLE_ID, domainId: DOMAIN_ID, formId: "form-1" },
-      }),
-    );
+    expect(mockPrisma.cycleDomainForm.create).toHaveBeenCalledWith({
+      data: { applicationCycleId: CYCLE_ID, domainId: DOMAIN_ID, formId: "form-1" },
+      select: { id: true },
+    });
   });
 
   it("is a no-op when cycle is past Draft", async () => {
@@ -188,13 +191,15 @@ describe("domain-lead action — mark-ready in an Open cycle", () => {
 
   it("publishes a staged domain once its challenge form is linked", async () => {
     status("Open");
+    mockPrisma.domainApplicationCycle.findUnique.mockResolvedValue({ isReady: false });
     mockPrisma.cycleDomainForm.count = vi.fn().mockResolvedValue(1);
 
     const res = await callAction({ intent: "mark-ready", cycleId: CYCLE_ID, domainId: DOMAIN_ID });
 
-    expect(mockPrisma.domainApplicationCycle.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({ update: { isReady: true } }),
-    );
+    expect(mockPrisma.domainApplicationCycle.update).toHaveBeenCalledWith({
+      where: { domainId_applicationCycleId: { domainId: DOMAIN_ID, applicationCycleId: CYCLE_ID } },
+      data: { isReady: true },
+    });
     expect((res as Response).status).toBe(302);
   });
 
@@ -204,7 +209,7 @@ describe("domain-lead action — mark-ready in an Open cycle", () => {
 
     const res = await callAction({ intent: "mark-ready", cycleId: CYCLE_ID, domainId: DOMAIN_ID });
 
-    expect(mockPrisma.domainApplicationCycle.upsert).not.toHaveBeenCalled();
+    expect(mockPrisma.domainApplicationCycle.create).not.toHaveBeenCalled();
     expect((res as { error?: string }).error).toMatch(/challenge form/);
   });
 
@@ -213,7 +218,7 @@ describe("domain-lead action — mark-ready in an Open cycle", () => {
 
     const res = await callAction({ intent: "unmark-ready", cycleId: CYCLE_ID, domainId: DOMAIN_ID });
 
-    expect(mockPrisma.domainApplicationCycle.upsert).not.toHaveBeenCalled();
+    expect(mockPrisma.domainApplicationCycle.create).not.toHaveBeenCalled();
     expect((res as { error?: string }).error).toBeTruthy();
   });
 
@@ -224,7 +229,7 @@ describe("domain-lead action — mark-ready in an Open cycle", () => {
     await callAction({ intent: "mark-ready", cycleId: CYCLE_ID, domainId: DOMAIN_ID });
     await callAction({ intent: "unmark-ready", cycleId: CYCLE_ID, domainId: DOMAIN_ID });
 
-    expect(mockPrisma.domainApplicationCycle.upsert).not.toHaveBeenCalled();
+    expect(mockPrisma.domainApplicationCycle.create).not.toHaveBeenCalled();
   });
 });
 
@@ -275,24 +280,27 @@ describe("domain-lead action: add-domain-mentors", () => {
 describe("domain-lead action — audit trail", () => {
   const status = (newStatus: string) =>
     mockPrisma.applicationCycleStatusUpdate.findFirst.mockResolvedValue({ newStatus });
-  const logged = () => vi.mocked(logAuditEvent).mock.calls.map(([e]) => [e.action, e.userId, e.targetId, e.metadata]);
+  const emitted = () =>
+    vi.mocked(emit).mock.calls.map(([, e]) => [e.type, e.actor, e.entityId, e.data, e.auditMetadata]);
+  const member = { kind: "member", userId: USER_ID };
 
   it("logs marking and unmarking a domain ready in Draft", async () => {
     status("Draft");
+    mockPrisma.domainApplicationCycle.findUnique.mockResolvedValueOnce({ isReady: false }).mockResolvedValueOnce({ isReady: true });
 
     await callAction({ intent: "mark-ready", cycleId: CYCLE_ID, domainId: DOMAIN_ID });
     await callAction({ intent: "unmark-ready", cycleId: CYCLE_ID, domainId: DOMAIN_ID });
 
-    expect(logged()).toEqual([
-      ["domain.ready.set", USER_ID, DOMAIN_ID, { cycleId: CYCLE_ID, ready: true }],
-      ["domain.ready.set", USER_ID, DOMAIN_ID, { cycleId: CYCLE_ID, ready: false }],
+    expect(emitted()).toEqual([
+      ["hiring.cycle.domain.updated", member, DOMAIN_ID, { cycleId: CYCLE_ID, domainId: DOMAIN_ID, change: "updated", fields: ["isReady"] }, { ready: true }],
+      ["hiring.cycle.domain.updated", member, DOMAIN_ID, { cycleId: CYCLE_ID, domainId: DOMAIN_ID, change: "updated", fields: ["isReady"] }, { ready: false }],
     ]);
   });
 
   it("logs nothing when the ready change is refused", async () => {
     status("Open");
     await callAction({ intent: "unmark-ready", cycleId: CYCLE_ID, domainId: DOMAIN_ID });
-    expect(logAuditEvent).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("logs the rubric change with the version before and after", async () => {
@@ -302,8 +310,8 @@ describe("domain-lead action — audit trail", () => {
 
     await callAction({ intent: "set-rubric", cycleId: CYCLE_ID, domainId: DOMAIN_ID, rubricVersionId: "rv-new" });
 
-    expect(logged()).toEqual([
-      ["domain.rubric.set", USER_ID, DOMAIN_ID, { cycleId: CYCLE_ID, before: "rv-old", after: "rv-new" }],
+    expect(emitted()).toEqual([
+      ["hiring.cycle.domain.updated", member, DOMAIN_ID, { cycleId: CYCLE_ID, domainId: DOMAIN_ID, change: "updated", fields: ["rubricVersionId"] }, { before: "rv-old", after: "rv-new" }],
     ]);
   });
 
@@ -314,7 +322,7 @@ describe("domain-lead action — audit trail", () => {
     const res = (await callAction({ intent: "set-rubric", cycleId: CYCLE_ID, domainId: DOMAIN_ID, rubricVersionId: "rv-new" })) as Response;
     expect(res.status).toBe(409);
     expect(mockPrisma.domainApplicationCycle.update).not.toHaveBeenCalled();
-    expect(logAuditEvent).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("writes nothing for a rubric version that doesn't exist", async () => {
@@ -322,26 +330,25 @@ describe("domain-lead action — audit trail", () => {
     mockPrisma.rubricVersion = { findUnique: vi.fn().mockResolvedValue(null) };
     await callAction({ intent: "set-rubric", cycleId: CYCLE_ID, domainId: DOMAIN_ID, rubricVersionId: "rv-gone" });
     expect(mockPrisma.domainApplicationCycle.update).not.toHaveBeenCalled();
-    expect(logAuditEvent).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("logs nothing when reviews already exist and the rubric is locked", async () => {
     mockPrisma.applicationReview = { count: vi.fn().mockResolvedValue(2) };
     await callAction({ intent: "set-rubric", cycleId: CYCLE_ID, domainId: DOMAIN_ID, rubricVersionId: "rv-new" });
     expect(mockPrisma.domainApplicationCycle.update).not.toHaveBeenCalled();
-    expect(logAuditEvent).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("logs linking a picked challenge form, and not a refused link", async () => {
     mockPrisma.form = { findUnique: vi.fn().mockResolvedValue({ id: "form-1" }) };
-    mockPrisma.cycleDomainForm.upsert = vi.fn();
     status("Draft");
     await callAction({ intent: "create-challenge-form", cycleId: CYCLE_ID, domainId: DOMAIN_ID, formId: "form-1" });
     status("Open");
     await callAction({ intent: "create-challenge-form", cycleId: CYCLE_ID, domainId: DOMAIN_ID, formId: "form-1" });
 
-    expect(logged()).toEqual([
-      ["domain.challenge-form.add", USER_ID, DOMAIN_ID, { cycleId: CYCLE_ID, formId: "form-1", created: false }],
+    expect(emitted()).toEqual([
+      ["hiring.cycle.challenge_form.changed", member, "cdf-new", { cycleId: CYCLE_ID, domainId: DOMAIN_ID, formId: "form-1", change: "added" }, { created: false }],
     ]);
   });
 
@@ -356,8 +363,8 @@ describe("domain-lead action — audit trail", () => {
 
     await callAction({ intent: "remove-challenge-form", cdfId: "cdf-1" });
 
-    expect(logged()).toEqual([
-      ["domain.challenge-form.remove", USER_ID, DOMAIN_ID, { cycleId: CYCLE_ID, formId: "form-1" }],
+    expect(emitted()).toEqual([
+      ["hiring.cycle.challenge_form.changed", member, "cdf-1", { cycleId: CYCLE_ID, domainId: DOMAIN_ID, formId: "form-1", change: "removed" }, undefined],
     ]);
   });
 
@@ -373,7 +380,7 @@ describe("domain-lead action — audit trail", () => {
 
     await callAction({ intent: "remove-challenge-form", cdfId: "cdf-1" });
 
-    expect(logAuditEvent).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("leaves the mentor-roster row to the shared roster function, so the route never logs it too", async () => {
@@ -383,12 +390,12 @@ describe("domain-lead action — audit trail", () => {
     await callAction({ intent: "add-domain-mentors", cycleId: CYCLE_ID, domainId: DOMAIN_ID, role: "interviewer" });
 
     expect(addDomainMentors).toHaveBeenCalledWith(CYCLE_ID, DOMAIN_ID, "interviewer", expect.any(Request), undefined, USER_ID);
-    expect(logAuditEvent).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("logs nothing for someone who does not lead the domain", async () => {
     mockPrisma.domainLeadAssignment.findFirst.mockResolvedValue(null);
     await callAction({ intent: "mark-ready", cycleId: CYCLE_ID, domainId: DOMAIN_ID });
-    expect(logAuditEvent).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 });

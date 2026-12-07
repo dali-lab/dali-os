@@ -1,6 +1,15 @@
 import { data, redirect } from "react-router";
 import type { Prisma } from "~/generated/prisma/client";
 import { prisma } from "~/lib/db.server";
+import {
+  emit,
+  emitMany,
+  memberActor,
+  SYSTEM,
+  withEvents,
+  type AnyEmitArgs,
+  type EventTx,
+} from "~/lib/events/emit.server";
 import { fullName } from "~/lib/display";
 import { resolvePhotoUrl } from "~/lib/photo";
 import { getDownloadUrl, isS3Configured } from "~/lib/s3.server";
@@ -13,7 +22,7 @@ import {
   isImageEmbedConfigured,
   isTextEmbedConfigured,
 } from "~/lib/gallery-embed.server";
-import { nearestToPost, nearestToQuery } from "./gallery-vector.server";
+import { nearestToPost, nearestToQuery, visibility } from "./gallery-vector.server";
 import { galleryImageUrl, visibleTo, type GalleryViewer } from "./gallery-base.server";
 import { checkRateLimit } from "~/lib/rate-limit";
 import { summarizeReactions } from "~/lib/reactions";
@@ -40,6 +49,7 @@ import {
   galleryFeedHref,
   mergeFeedTiles,
   parseNewPosts,
+  parseTermCode,
   type FeedKey,
 } from "~/community/lib/gallery";
 import {
@@ -74,6 +84,7 @@ const AUTHOR_SELECT = {
 
 const TILE_SELECT = {
   id: true,
+  authorId: true,
   imageKey: true,
   displayKey: true,
   thumbKey: true,
@@ -141,32 +152,56 @@ async function toTiles(rows: TileRow[], viewer: GalleryViewer, { display = false
 export type GalleryTileData = Awaited<ReturnType<typeof toTiles>>[number];
 export type FeedTile = GalleryTileData | AlbumTile;
 
+/** A term runs until the next one starts, so photos from a break land in the term before it. */
+export type TermWindow = { code: string; from: Date; to: Date | null };
+
 export type FeedQuery = {
-  mine: boolean;
   /** One person's posts: the filter a name opens. */
   by: string | null;
+  term?: TermWindow | null;
   q: string;
   cursor: string | null;
   excludeId?: string;
   album?: string | null;
 };
 
-export function parseFeedQuery(url: URL): FeedQuery {
+export async function galleryTermWindow(code: string | null): Promise<TermWindow | null> {
+  const parsed = parseTermCode(code);
+  if (!parsed) return null;
+  const term = await prisma.term.findUnique({ where: { code: parsed }, select: { startDate: true, sortKey: true } });
+  if (!term) return null;
+  const next = await prisma.term.findFirst({
+    where: { sortKey: { gt: term.sortKey } },
+    orderBy: { sortKey: "asc" },
+    select: { startDate: true },
+  });
+  return { code: parsed, from: term.startDate, to: next?.startDate ?? null };
+}
+
+/** The feed's filters from its URL; a term code that names no term comes back as `badTerm`. */
+export async function parseFeedQuery(url: URL): Promise<FeedQuery & { badTerm: boolean }> {
+  const code = url.searchParams.get("term");
+  const term = code ? await galleryTermWindow(code) : null;
   return {
-    mine: url.searchParams.get("show") === "mine",
     by: url.searchParams.get("by") || null,
+    term,
     q: (url.searchParams.get("q") ?? "").trim().slice(0, 100),
     cursor: url.searchParams.get("cursor") || null,
     album: url.searchParams.get("album") || null,
+    badTerm: Boolean(code) && !term,
   };
 }
+
+const termWhere = (term: TermWindow): Prisma.GalleryPostWhereInput => ({
+  feedAt: { gte: term.from, ...(term.to ? { lt: term.to } : {}) },
+});
 
 const searchWords = (q: string) => q.split(/\s+/).filter(Boolean);
 
 function feedWhere(viewer: GalleryViewer, query: FeedQuery): Prisma.GalleryPostWhereInput {
   const and: Prisma.GalleryPostWhereInput[] = [visibleTo(viewer)];
-  if (query.mine) and.push({ authorId: viewer.id });
   if (query.by) and.push({ authorId: query.by });
+  if (query.term) and.push(termWhere(query.term));
   if (query.album) and.push({ albumId: query.album });
   if (query.excludeId) and.push({ id: { not: query.excludeId } });
   for (const word of searchWords(query.q)) {
@@ -244,9 +279,9 @@ async function vectorHits(viewer: GalleryViewer, query: FeedQuery) {
   if (!embedded || embedded.model !== currentEmbedModel()) return [];
   try {
     const hits = await nearestToQuery(viewer, embedded.vector, embedded.model, {
-      mine: query.mine,
       by: query.by,
       album: query.album ?? null,
+      term: query.term ?? null,
     });
     return applySimilarityCutoff(hits, galleryVectorMinSim());
   } catch (err) {
@@ -294,7 +329,7 @@ export async function loadGalleryPage(
   query: FeedQuery,
   { fold = false }: { fold?: boolean } = {},
 ) {
-  const unfiltered = !query.mine && !query.by && !query.q && !query.album;
+  const unfiltered = !query.by && !query.term && !query.q && !query.album;
   if (fold && unfiltered) return loadFoldedPage(viewer, query);
   const fused = query.q && !query.excludeId && (isOffsetCursor(query.cursor) || (query.q.length >= GALLERY_VECTOR_MIN_QUERY && isTextEmbedConfigured()));
   if (fused) return loadSearchPage(viewer, query);
@@ -461,6 +496,67 @@ export async function loadGalleryPerson(
   return { ...(await personResolver()(row)), postCount: row._count.galleryPosts };
 }
 
+const FILTER_PEOPLE_MAX = 200;
+
+/**
+ * The Filter menu: everyone with a photo the viewer can see and every term with
+ * one, each with a count. Each list narrows to the other filter when it is on.
+ * The viewer comes first among people.
+ */
+export async function loadGalleryFilters(
+  viewer: GalleryViewer,
+  { by, term }: { by: string | null; term: TermWindow | null },
+) {
+  const [groups, terms] = await Promise.all([
+    prisma.galleryPost.groupBy({
+      by: ["authorId"],
+      where: { AND: [visibleTo(viewer), ...(term ? [termWhere(term)] : [])] },
+      _count: { _all: true },
+      orderBy: { _count: { authorId: "desc" } },
+      take: FILTER_PEOPLE_MAX,
+    }),
+    galleryTermCounts(viewer, by),
+  ]);
+  const users = await prisma.user.findMany({
+    where: { id: { in: groups.map((g) => g.authorId) } },
+    select: AUTHOR_SELECT,
+  });
+  const byId = new Map(users.map((u) => [u.id, u]));
+  const person = personResolver();
+  const people = await Promise.all(
+    groups.flatMap((g) => {
+      const user = byId.get(g.authorId);
+      return user ? [person(user).then((p) => ({ ...p, postCount: g._count._all }))] : [];
+    }),
+  );
+  const you = people.findIndex((p) => p.id === viewer.id);
+  if (you > 0) people.unshift(...people.splice(you, 1));
+  return { people, terms };
+}
+
+export type GalleryFilters = Awaited<ReturnType<typeof loadGalleryFilters>>;
+
+async function galleryTermCounts(viewer: GalleryViewer, by: string | null) {
+  const params: unknown[] = [];
+  let where = `TRUE${visibility(viewer, params)}`;
+  if (by) {
+    params.push(by);
+    where += ` AND p."authorId" = $${params.length}`;
+  }
+  return prisma.$queryRawUnsafe<{ code: string; count: number }[]>(
+    `SELECT t."code", COUNT(p."id")::int AS count
+     FROM (
+       SELECT "code", "sortKey", "startDate", LEAD("startDate") OVER (ORDER BY "sortKey") AS "nextStart"
+       FROM "Term"
+     ) t
+     JOIN "GalleryPost" p ON p."feedAt" >= t."startDate" AND (t."nextStart" IS NULL OR p."feedAt" < t."nextStart")
+     WHERE ${where}
+     GROUP BY t."code", t."sortKey"
+     ORDER BY t."sortKey" DESC`,
+    ...params,
+  );
+}
+
 /** A link that saves the original instead of opening it: S3 answers with Content-Disposition: attachment. */
 export async function galleryDownloadUrl(viewer: GalleryViewer, postId: string) {
   const post = await prisma.galleryPost.findFirst({
@@ -613,14 +709,32 @@ export async function applyGalleryIntent(
             ...(albumId ? { albumId } : {}),
           };
         });
+      const insertPosts = async (tx: EventTx, albumId: string | null) => {
+        const created = await tx.galleryPost.createManyAndReturn({
+          data: rows(albumId ?? undefined),
+          select: { id: true },
+        });
+        await emitMany(
+          tx,
+          created.map(
+            (post): AnyEmitArgs => ({
+              type: "gallery_post.created",
+              entityId: post.id,
+              actor: memberActor(viewer.id),
+              data: { albumId },
+              request,
+            }),
+          ),
+        );
+      };
       if (!albumRef) {
-        await prisma.galleryPost.createMany({ data: rows() });
+        await withEvents((tx) => insertPosts(tx, null));
         return { ok: true, created: posts.length };
       }
       return withAlbums(async () => {
-        const albumId = await prisma.$transaction(async (tx) => {
-          const id = await resolveAlbum(tx, viewer, albumRef);
-          await tx.galleryPost.createMany({ data: rows(id ?? undefined) });
+        const albumId = await withEvents(async (tx) => {
+          const id = await resolveAlbum(tx, viewer, albumRef, request);
+          await insertPosts(tx, id);
           return id;
         });
         return { ok: true, created: posts.length, ...(albumId ? { albumId } : {}) };
@@ -674,7 +788,19 @@ export async function applyGalleryIntent(
       if (!body || body.length > GALLERY_COMMENT_MAX) return fail(400);
       const post = await visiblePost(viewer, postId);
       if (!post) return fail(404);
-      await prisma.galleryComment.create({ data: { postId, authorId: viewer.id, body } });
+      await withEvents(async (tx) => {
+        const comment = await tx.galleryComment.create({
+          data: { postId, authorId: viewer.id, body },
+          select: { id: true },
+        });
+        await emit(tx, {
+          type: "gallery_comment.created",
+          entityId: comment.id,
+          actor: memberActor(viewer.id),
+          data: { postId },
+          request,
+        });
+      });
       const mentioned = new Set(await resolveHandles(extractHandlesFromText(body)));
       mentioned.delete(viewer.id);
       // A mentioned poster gets the mention, not a second "commented" ping.
@@ -696,74 +822,129 @@ export async function applyGalleryIntent(
       break;
     }
     case "delete-comment":
-      await prisma.galleryComment.deleteMany({
-        where: { id: text("commentId"), ...(viewer.core ? {} : { authorId: viewer.id }) },
+      await withEvents(async (tx) => {
+        const comment = await tx.galleryComment.findFirst({
+          where: { id: text("commentId"), ...(viewer.core ? {} : { authorId: viewer.id }) },
+          select: { id: true, postId: true },
+        });
+        if (!comment) return;
+        await tx.galleryComment.delete({ where: { id: comment.id } });
+        await emit(tx, {
+          type: "gallery_comment.deleted",
+          entityId: comment.id,
+          actor: memberActor(viewer.id),
+          data: { postId: comment.postId },
+          request,
+        });
       });
       break;
     case "delete":
-      await prisma.galleryPost.deleteMany({ where: { id: postId, authorId: viewer.id } });
+      await withEvents(async (tx) => {
+        const post = await tx.galleryPost.findFirst({
+          where: { id: postId, authorId: viewer.id },
+          select: { id: true, albumId: true },
+        });
+        if (!post) return;
+        await tx.galleryPost.delete({ where: { id: post.id } });
+        await emit(tx, {
+          type: "gallery_post.deleted",
+          entityId: post.id,
+          actor: memberActor(viewer.id),
+          data: { albumId: post.albumId },
+          request,
+        });
+      });
       break;
     case "report": {
       const post = await visiblePost(viewer, postId);
       if (!post || post.authorId === viewer.id) return fail(404);
       const reason = text("reason").slice(0, 500) || null;
-      await prisma.galleryReport.upsert({
-        where: { postId_reporterId: { postId, reporterId: viewer.id } },
-        create: { postId, reporterId: viewer.id, reason },
-        update: { reason },
-      });
-      const reports = await prisma.galleryReport.count({ where: { postId } });
-      if (reports >= GALLERY_REPORTS_TO_HIDE) {
-        await prisma.galleryPost.updateMany({
+      await withEvents(async (tx) => {
+        await tx.galleryReport.upsert({
+          where: { postId_reporterId: { postId, reporterId: viewer.id } },
+          create: { postId, reporterId: viewer.id, reason },
+          update: { reason },
+        });
+        const reports = await tx.galleryReport.count({ where: { postId } });
+        if (reports < GALLERY_REPORTS_TO_HIDE) return;
+        const hidden = await tx.galleryPost.updateManyAndReturn({
           where: { id: postId, hiddenAt: null },
           data: { hiddenAt: new Date() },
+          select: { id: true },
         });
-      }
+        if (hidden.length === 0) return;
+        await emit(tx, {
+          type: "gallery_post.hidden",
+          entityId: postId,
+          actor: SYSTEM,
+          data: { reason: "reports" },
+          request,
+        });
+      });
       break;
     }
     case "hide":
       if (!viewer.core) return fail(403);
-      await prisma.galleryPost.updateMany({
-        where: { id: postId, hiddenAt: null },
-        data: { hiddenAt: new Date(), hiddenById: viewer.id },
+      await withEvents(async (tx) => {
+        const hidden = await tx.galleryPost.updateManyAndReturn({
+          where: { id: postId, hiddenAt: null },
+          data: { hiddenAt: new Date(), hiddenById: viewer.id },
+          select: { id: true },
+        });
+        if (hidden.length === 0) return;
+        await emit(tx, {
+          type: "gallery_post.hidden",
+          entityId: postId,
+          actor: memberActor(viewer.id),
+          data: { reason: "moderation" },
+          request,
+        });
       });
       break;
     case "restore":
       if (!viewer.core) return fail(403);
-      // Clearing the reports too, or the next one would hide it again at once.
-      await prisma.$transaction([
-        prisma.galleryReport.deleteMany({ where: { postId } }),
-        prisma.galleryPost.updateMany({
-          where: { id: postId },
+      await withEvents(async (tx) => {
+        await tx.galleryReport.deleteMany({ where: { postId } });
+        const restored = await tx.galleryPost.updateManyAndReturn({
+          where: { id: postId, hiddenAt: { not: null } },
           data: { hiddenAt: null, hiddenById: null },
-        }),
-      ]);
+          select: { id: true },
+        });
+        if (restored.length === 0) return;
+        await emit(tx, {
+          type: "gallery_post.restored",
+          entityId: postId,
+          actor: memberActor(viewer.id),
+          data: {},
+          request,
+        });
+      });
       break;
     case "album-create": {
       const limited = checkRateLimit(request, { max: 10, windowMs: 60_000 }, `gallery:${viewer.id}`);
       if (limited) return fail(429);
-      return withAlbums(async () => ({ ok: true, albumId: await createAlbum(viewer, fields.title ?? "") }));
+      return withAlbums(async () => ({ ok: true, albumId: await createAlbum(viewer, fields.title ?? "", request) }));
     }
     case "album-rename":
       return withAlbums(async () => {
-        await renameAlbum(viewer, text("albumId"), fields.title ?? "");
+        await renameAlbum(viewer, text("albumId"), fields.title ?? "", request);
         return { ok: true };
       });
     case "album-cover":
       return withAlbums(async () => {
-        await setAlbumCover(viewer, text("albumId"), postId);
+        await setAlbumCover(viewer, text("albumId"), postId, request);
         return { ok: true };
       });
     case "album-delete":
       return withAlbums(async () => {
-        await deleteAlbum(viewer, text("albumId"));
+        await deleteAlbum(viewer, text("albumId"), request);
         return { ok: true };
       });
     case "move-to-album": {
       const post = await visiblePost(viewer, postId);
       if (!post) return fail(404);
       return withAlbums(async () => {
-        await movePostToAlbum(viewer, post, albumRefFrom(fields) ?? {});
+        await movePostToAlbum(viewer, post, albumRefFrom(fields) ?? {}, request);
         return { ok: true };
       });
     }

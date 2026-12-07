@@ -199,7 +199,7 @@ export function RosterTab({ rows }: { rows: RosterRow[] }) {
         </div>
       </div>
 
-      <div className={cn("overflow-x-auto", os.panel)}>
+      <div className={cn("relative overflow-x-auto", os.panel)}>
         <table className="w-full min-w-[720px] text-sm">
           <thead>
             <tr className="border-b border-border">

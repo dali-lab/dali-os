@@ -4,6 +4,7 @@
 // SigningSignature per configured signatory (idempotent). This replaces the
 // old manual "counter-sign as supervisor" step.
 
+import type { EventTx } from "~/lib/events/emit.server";
 import { prisma } from "~/lib/db.server";
 import { ensureBlocks } from "~/collab/legacy/pm-to-blocknote";
 import { collectAdminSignatories, ADMIN_SIGNATURE_ROLE } from "~/lib/signing-fields";
@@ -14,14 +15,18 @@ import { collectAdminSignatories, ADMIN_SIGNATURE_ROLE } from "~/lib/signing-fie
  * The signature carries no ip/userAgent — it's issued on the signatory's behalf
  * at bind time, not typed by them. Returns the number of signatories applied.
  */
-export async function applyAdminSignatures(args: {
-  bindingId: string;
-  versionId: string;
-  body: unknown;
-}): Promise<number> {
+export async function applyAdminSignatures(
+  args: {
+    bindingId: string;
+    versionId: string;
+    body: unknown;
+  },
+  tx?: EventTx,
+): Promise<number> {
+  const db = tx ?? prisma;
   const signatories = collectAdminSignatories(ensureBlocks(args.body));
   for (const s of signatories) {
-    await prisma.signingSignature.upsert({
+    await db.signingSignature.upsert({
       where: {
         bindingId_signerUserId_roleKey_versionId: {
           bindingId: args.bindingId,

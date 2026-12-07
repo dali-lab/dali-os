@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server", () => {
-  const prisma: any = { page: { findFirst: vi.fn(), create: vi.fn() }, $executeRaw: vi.fn() };
+  const prisma: any = { page: { findFirst: vi.fn(), create: vi.fn() }, event: { create: vi.fn() }, $executeRaw: vi.fn() };
   prisma.$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(prisma));
   return { prisma };
 });

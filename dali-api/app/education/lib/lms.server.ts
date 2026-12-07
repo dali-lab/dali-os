@@ -3,7 +3,13 @@
 // server-rendered read-only content (no Hocuspocus exposure), managers get
 // /documents/:pageId links to the live editor.
 
+import { moveFile, trashFile, updateFile } from "~/drive/lib/file-lifecycle.server";
+import { emitPageMoved } from "~/drive/lib/page-moved.server";
+import { updatePage } from "~/drive/lib/page-update.server";
+import { memberActor, withEvents } from "~/lib/events/emit.server";
+import { trashPage } from "~/drive/lib/page-trash.server";
 import { prisma } from "~/lib/db.server";
+import { createPage } from "~/drive/lib/page-create.server";
 import { resolvePhotoUrl } from "~/lib/photo";
 import { collabDocToHtml } from "~/collab/export";
 import { readDocAsBlocks } from "~/collab/read";
@@ -14,6 +20,8 @@ import { studentVisibleFeedback } from "./student-notes.server";
 import { isSessionCheckInOpen } from "./session-checkin.server";
 import { isSessionUpcoming, summarizeAttendance } from "./session-time";
 import type { AttendanceStatus } from "~/generated/prisma/client";
+import { getJourneyProgress } from "~/journeys/lib/journey";
+import type { JourneyContent } from "~/journeys/lib/types";
 
 export async function listMaterialPages(offeringId: string) {
   const pages = await prisma.page.findMany({
@@ -194,7 +202,7 @@ export async function createMaterialPage(args: {
     }
   }
 
-  const page = await prisma.page.create({
+  const page = await createPage({
     data: {
       workspaceType: "EducationOffering",
       workspaceId: args.offeringId,
@@ -206,7 +214,7 @@ export async function createMaterialPage(args: {
       createdById: args.actorId,
       sessionId: args.sessionId ?? null,
     },
-    select: { id: true },
+    actor: memberActor(args.actorId),
   });
   return page;
 }
@@ -223,7 +231,7 @@ export async function moveMaterialPage(args: {
 }): Promise<{ ok: true } | { error: string; status: number }> {
   const page = await prisma.page.findUnique({
     where: { id: args.pageId },
-    select: { workspaceType: true, workspaceId: true, kind: true },
+    select: { workspaceType: true, workspaceId: true, kind: true, parentPageId: true },
   });
   if (
     !page ||
@@ -249,9 +257,15 @@ export async function moveMaterialPage(args: {
     if (parent.kind !== "Folder") return { error: "Materials only nest in folders", status: 400 };
   }
 
-  await prisma.page.update({
-    where: { id: args.pageId },
-    data: { parentPageId: args.parentPageId },
+  await withEvents(async (db) => {
+    await db.page.update({ where: { id: args.pageId }, data: { parentPageId: args.parentPageId } });
+    const placement = { workspaceType: page.workspaceType, workspaceId: page.workspaceId };
+    await emitPageMoved(db, {
+      pageId: args.pageId,
+      actorId: args.actorId,
+      from: { ...placement, parentPageId: page.parentPageId },
+      to: { ...placement, parentPageId: args.parentPageId },
+    });
   });
   return { ok: true };
 }
@@ -295,10 +309,7 @@ export async function moveMaterialFile(args: {
     if (folder.kind !== "Folder") return { error: "Files only nest in folders", status: 400 };
   }
 
-  await prisma.projectFile.update({
-    where: { id: args.fileId },
-    data: { folderPageId: args.folderId },
-  });
+  await moveFile({ fileId: args.fileId, folderPageId: args.folderId, actorId: args.actorId });
   return { ok: true };
 }
 
@@ -327,10 +338,7 @@ export async function renameMaterialPage(args: {
     return { error: "Page not found", status: 404 };
   }
 
-  await prisma.page.update({
-    where: { id: args.pageId },
-    data: { title, lastEditedById: args.actorId },
-  });
+  await updatePage({ pageId: args.pageId, data: { title, lastEditedById: args.actorId }, actorId: args.actorId });
   return { ok: true };
 }
 
@@ -356,10 +364,7 @@ export async function renameMaterialFile(args: {
     return { error: "File not found", status: 404 };
   }
 
-  await prisma.projectFile.update({
-    where: { id: args.fileId },
-    data: { title },
-  });
+  await updateFile({ fileId: args.fileId, data: { title }, actorId: args.actorId });
   return { ok: true };
 }
 
@@ -403,10 +408,7 @@ export async function archiveMaterialPage(args: {
     }
   }
 
-  await prisma.page.update({
-    where: { id: args.pageId },
-    data: { archivedAt: new Date() },
-  });
+  await trashPage({ pageId: args.pageId, actorId: args.actorId, subtree: false });
   return { ok: true };
 }
 
@@ -428,10 +430,7 @@ export async function archiveMaterialFile(args: {
     return { error: "File not found", status: 404 };
   }
 
-  await prisma.projectFile.update({
-    where: { id: args.fileId },
-    data: { archivedAt: new Date() },
-  });
+  await trashFile({ fileId: args.fileId, actorId: args.actorId });
   return { ok: true };
 }
 
@@ -695,7 +694,40 @@ export async function getHubData(args: {
 
   const submissionByAssignment = new Map(mySubmissions.map((s) => [s.assignmentId, s]));
 
+  // The paired journey, with this viewer's progress. A learner pinned to a
+  // snapshot sees that snapshot's shape, matching the journey pages.
+  const paired = await prisma.educationOffering.findUnique({
+    where: { id: args.offeringId },
+    select: {
+      journey: {
+        select: {
+          id: true,
+          published: true,
+          domain: { select: { code: true } },
+          progress: { where: { userId: args.userId }, select: { completed: true, version: { select: { content: true } } } },
+        },
+      },
+    },
+  });
+  let journey: { id: string; href: string; title: string; done: number; total: number; started: boolean } | null = null;
+  if (paired?.journey) {
+    const j = paired.journey;
+    const effective = (j.progress[0]?.version?.content ?? j.published) as unknown as JourneyContent | null;
+    if (effective) {
+      const { done, total } = getJourneyProgress(effective, new Set(j.progress[0]?.completed ?? []));
+      journey = {
+        id: j.id,
+        href: `/journeys/${j.domain.code.toLowerCase()}/${j.id}`,
+        title: effective.title?.trim() || "Untitled journey",
+        done,
+        total,
+        started: j.progress.length > 0,
+      };
+    }
+  }
+
   return {
+    journey,
     offering: {
       id: offering.id,
       title: offering.title,

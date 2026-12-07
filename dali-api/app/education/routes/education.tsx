@@ -123,7 +123,7 @@ export default function EducationHub() {
                 <div className="min-w-0">
                   <Link
                     to={`/education/${a.offeringId}`}
-                    className="truncate text-sm font-medium text-foreground hover:text-os-accent"
+                    className="truncate text-sm font-medium text-foreground hover:text-[color:var(--area,var(--color-os-accent))]"
                   >
                     {a.offeringTitle}
                   </Link>

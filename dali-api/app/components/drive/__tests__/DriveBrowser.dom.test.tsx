@@ -2023,3 +2023,88 @@ describe("DriveBrowser: search results are sliced", { timeout: 30000 }, () => {
     expect(byTestId("drive-list-pane").contains(loadMore()!)).toBe(false);
   });
 });
+
+describe("DriveBrowser on touch", () => {
+  const pointerDown = (el: Element, pointerType: string) =>
+    act(async () => {
+      const ev = new MouseEvent("pointerdown", { bubbles: true, cancelable: true });
+      Object.defineProperty(ev, "pointerType", { value: pointerType });
+      el.dispatchEvent(ev);
+    });
+  const plainClick = (el: Element) => click(el);
+  const stubWidth = (narrow: boolean) => {
+    window.matchMedia = ((query: string) => ({
+      matches: narrow && query.includes("max-width: 767px"),
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia;
+  };
+  afterEach(() => {
+    delete (window as { matchMedia?: unknown }).matchMedia;
+  });
+
+  it("opens on a tap whose click carries no pointerType, going by the pointer that went down", async () => {
+    await mount({ view: "list" });
+    await pointerDown(row("doc", "d1"), "touch");
+    await plainClick(row("doc", "d1"));
+    expect(onOpenItem).toHaveBeenCalledWith(expect.objectContaining({ id: "d1" }));
+  });
+
+  it("opens on a tap from a browser with touch events but no pointer events", async () => {
+    await mount({ view: "list" });
+    await act(async () => {
+      byTestId("drive-browser").dispatchEvent(new Event("touchstart", { bubbles: true }));
+    });
+    await plainClick(row("doc", "d1"));
+    expect(onOpenItem).toHaveBeenCalledWith(expect.objectContaining({ id: "d1" }));
+  });
+
+  it("still selects on a mouse click whose event carries no pointerType", async () => {
+    await mount({ view: "list" });
+    await pointerDown(row("doc", "d1"), "mouse");
+    await plainClick(row("doc", "d1"));
+    expect(onOpenItem).not.toHaveBeenCalled();
+    expect(isSelected("d1")).toBe(true);
+  });
+
+  it("Select mode turns taps into a multi-selection with the bulk bar, and Done clears it", async () => {
+    await mount({ view: "list" });
+    const selectBtn = byTestId("drive-select-mode");
+    expect(selectBtn.textContent).toBe("Select");
+    expect(selectBtn.parentElement!.className).toContain("hidden touch:inline-flex");
+    await click(selectBtn);
+    expect(selectBtn.textContent).toBe("Done");
+    await tap(row("doc", "d1"));
+    expect(bar()?.textContent).toContain("1 selected");
+    await tap(row("doc", "d2"));
+    expect(bar()?.textContent).toContain("2 selected");
+    await tap(row("doc", "d1"));
+    expect(bar()?.textContent).toContain("1 selected");
+    expect(onOpenItem).not.toHaveBeenCalled();
+    await click(selectBtn);
+    expect(selectBtn.textContent).toBe("Select");
+    expect(selectedCount()).toBe(0);
+    await tap(row("doc", "d2"));
+    expect(onOpenItem).toHaveBeenCalledWith(expect.objectContaining({ id: "d2" }));
+  });
+
+  it("starts a narrow screen in list view when no view is saved", async () => {
+    stubWidth(true);
+    await mount();
+    expect(container.querySelector('[data-testid="drive-list-pane"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="drive-columns"]')).toBeNull();
+  });
+
+  it("keeps columns as the default on a wide screen, and a saved view on a narrow one", async () => {
+    stubWidth(false);
+    await mount();
+    expect(container.querySelector('[data-testid="drive-columns"]')).not.toBeNull();
+    act(() => root.unmount());
+    container.remove();
+    stubWidth(true);
+    window.localStorage.setItem("dali_drive_view", "columns");
+    await mount();
+    expect(container.querySelector('[data-testid="drive-columns"]')).not.toBeNull();
+  });
+});

@@ -4,6 +4,7 @@ import { moveForm } from "~/forms/lib/form-page.server";
 import type { Route } from "./+types/api.drive.move";
 import { z } from "zod";
 import { prisma } from "~/lib/db.server";
+import { moveFile } from "~/drive/lib/file-lifecycle.server";
 import { requireAuth } from "~/lib/auth";
 import { isCore } from "~/lib/roles";
 import { canEditFile } from "~/lib/fileAccess.server";
@@ -131,13 +132,13 @@ export async function action({ request }: Route.ActionArgs) {
   // ── Apply the placement ───────────────────────────────────────────────────
 
   if (itemType === "file") {
-    await prisma.projectFile.update({ where: { id: itemId }, data: { folderPageId: destFolderPageId } });
+    await moveFile({ fileId: itemId, folderPageId: destFolderPageId, actorId: userId, request });
   } else if (itemType === "agreement") {
     await prisma.signingDocument.update({ where: { id: itemId }, data: { folderPageId: destFolderPageId } });
   } else if (itemType === "rubric") {
     await prisma.rubric.update({ where: { id: itemId }, data: { folderPageId: destFolderPageId } });
   } else {
-    await moveForm(itemId, destFolderPageId);
+    await moveForm(itemId, destFolderPageId, userId, { request });
   }
 
   await logAuditEvent({

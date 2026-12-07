@@ -1,8 +1,9 @@
 import type { Route } from "./+types/api.stories.$id.checklist";
-import { prisma, Prisma } from "~/lib/db.server";
+import { prisma } from "~/lib/db.server";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { parseChecklistInput } from "../lib/task-checklist";
 import { requireStoryEditAccess } from "../lib/story-access.server";
+import { updateStory } from "../lib/stories.server";
 
 // GET /api/stories/:id/checklist — { checklist: { text, done }[] }.
 // PUT /api/stories/:id/checklist — body { checklist } replaces it; null or empty clears.
@@ -34,9 +35,13 @@ export async function action({ request, params }: Route.ActionArgs) {
   if (items === null) {
     return withCors(request, Response.json({ error: "Invalid checklist" }, { status: 400 }));
   }
-  await prisma.userStory.update({
-    where: { id: gate.storyId },
-    data: { checklist: items.length > 0 ? items : Prisma.JsonNull },
+  await updateStory({
+    storyId: gate.storyId,
+    projectId: gate.projectId,
+    fields: {},
+    checklist: items,
+    actorId: gate.userId,
+    request,
   });
   return withCors(request, Response.json({ checklist: items }));
 }

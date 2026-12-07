@@ -24,6 +24,7 @@ import { notebookRequest, sendJson } from "~/components/notebooks/notebook-reque
 import { cn } from "~/lib/cn";
 import { FAVORITES_SPACE_KEY, isProcessRootSpace, SHARED_SPACE_KEY } from "~/drive/lib/drive-spaces";
 import { LoadMore } from "~/components/ui/Pager";
+import { Button } from "~/components/ui/Button";
 import { useClientSlice } from "~/hooks/useClientSlice";
 import { crumbsFor } from "~/components/drive/location";
 import { downloadItems } from "~/components/drive/download-files";
@@ -51,10 +52,11 @@ import { ScopeContents } from "./ScopeContents";
 import { ScopeList } from "./ScopeList";
 import { SearchResults } from "./SearchResults";
 import { BesideContext, besideTarget, type BesideState } from "./beside";
-import { childrenAt, sortItems, searchAll, type SortKey, type SortDir, type ViewMode, type DriveLocation } from "./browser-items";
+import { childrenAt, sortItems, searchAll, restoredViewMode, type SortKey, type SortDir, type ViewMode, type DriveLocation } from "./browser-items";
 import { focusPane, isPlainDocument, FileDropContext, DROP_OVERLAY, type FileDropOptions } from "./drop-zone";
 import { itemIcon } from "./item-icons";
 import type { RowHandlers, RowActions } from "./row-types";
+import { TextInput } from "~/components/ui/TextInput";
 export type { RowHandlers, RowActions } from "./row-types";
 export type { FileDropOptions } from "./drop-zone";
 
@@ -292,6 +294,8 @@ export function DriveBrowser({
   const [previewItem, setPreviewItem] = useState<DriveItem | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const lastPointerType = useRef<string>("");
+  const [selecting, setSelecting] = useState(false);
 
   // Visited locations, oldest first, with `cursor` marking where in that trail
   // the browser currently sits — the state behind the toolbar's < > pair.
@@ -311,16 +315,14 @@ export function DriveBrowser({
   // Which column the keyboard drives: up/down move within it, left/right step
   // between columns.
   const [focusLevel, setFocusLevel] = useState(() => Math.max(0, levels.length - 1));
-  // Restore the saved view mode after mount.
   useEffect(() => {
+    let saved: string | null = null;
     try {
-      const saved = window.localStorage.getItem("dali_drive_view");
-      if (saved === "grid") setViewMode("grid");
-      else if (saved === "list") setViewMode("list");
-      // default stays "columns"
+      saved = window.localStorage.getItem("dali_drive_view");
     } catch {
       /* ignore */
     }
+    setViewMode(restoredViewMode(saved, window.matchMedia?.("(max-width: 767px)").matches ?? false));
   }, []);
 
   function changeView(v: ViewMode) {
@@ -480,7 +482,8 @@ export function DriveBrowser({
       shiftKey: e.shiftKey,
       anchorInPool: !!anchorId && poolIds.includes(anchorId),
       suppressed: suppressClickRef.current,
-      touch: (e.nativeEvent as Partial<PointerEvent>).pointerType === "touch",
+      touch: ((e.nativeEvent as Partial<PointerEvent>).pointerType || lastPointerType.current) === "touch",
+      selecting,
     });
     e.stopPropagation();
     if (intent === "ignore") {
@@ -608,7 +611,7 @@ export function DriveBrowser({
 
   // Bulk actions apply to a scope's listing AND to multi-selected search results
   // (search offers the same interactions as browsing).
-  const showBulk = selected.size > 1 && (searching || !!currentScope);
+  const showBulk = (selected.size > 1 || (selecting && selected.size > 0)) && (searching || !!currentScope);
 
   // ── Miller column helpers ──────────────────────────────────────────────────
 
@@ -744,7 +747,7 @@ export function DriveBrowser({
           searchExpanded ? "left-2.5" : "left-1/2 -translate-x-1/2",
         )}
       />
-      <input
+      <TextInput
         ref={searchInputRef}
         type="search"
         value={search}
@@ -763,9 +766,7 @@ export function DriveBrowser({
         }}
         onChange={(e) => onSearchChange(e.target.value)}
         className={cn(
-          "h-8 w-full rounded-full border border-border bg-card text-sm text-foreground",
-          "placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-os-accent/40",
-          "pl-8 transition-all duration-200",
+          "h-8 rounded-full bg-card py-0 pl-8 text-sm transition-all duration-200",
           searchExpanded ? "pr-8 cursor-text" : "pr-0 cursor-pointer",
         )}
       />
@@ -859,7 +860,18 @@ export function DriveBrowser({
     <BesideContext.Provider value={besideState}>
     <FileDropContext.Provider value={fileOverFolder}>
     <DndContext sensors={sensors} collisionDetection={pointerWithin} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
-      <div ref={rootRef} className="flex flex-col gap-3" data-testid="drive-browser" onClick={handleBackgroundClick}>
+      <div
+        ref={rootRef}
+        className="flex flex-col gap-3"
+        data-testid="drive-browser"
+        onClick={handleBackgroundClick}
+        onPointerDownCapture={(e) => {
+          lastPointerType.current = e.pointerType;
+        }}
+        onTouchStartCapture={() => {
+          lastPointerType.current = "touch";
+        }}
+      >
         {inRow && <PageRowControls controls={rowControls!({ search: rowSearch, view: rowView })} />}
         {/* ── Page toolbar: filters on the left, actions on the right ──
             Navigation, view and search live on the listing's own header
@@ -882,7 +894,7 @@ export function DriveBrowser({
               (search). The page title above no longer has a stray folder name
               hanging under it, and every control that acts on the table now
               sits on the table. */}
-          <div className="relative min-w-0 flex-1 overflow-hidden rounded-os-card bg-background p-5">
+          <div className="relative min-w-0 flex-1 overflow-hidden rounded-os-card bg-background p-3 md:p-5">
             <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2">
               {historyPair}
               <Breadcrumb
@@ -899,6 +911,23 @@ export function DriveBrowser({
                   {!searching && viewToggle}
                   {searchField}
                 </div>
+              )}
+              {(currentScope || searching) && (
+                <span className={cn("hidden touch:inline-flex", inRow && "ml-auto")}>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    data-testid="drive-select-mode"
+                    aria-pressed={selecting}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (selecting) clearSelection();
+                      setSelecting(!selecting);
+                    }}
+                  >
+                    {selecting ? "Done" : "Select"}
+                  </Button>
+                </span>
               )}
             </div>
           {columnsActive ? (

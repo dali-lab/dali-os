@@ -2,9 +2,10 @@
 // project member, like the other story writes. Same `[{text, done}]` shape and
 // limits as a task checklist.
 
-import { prisma, Prisma } from "~/lib/db.server";
+import { prisma } from "~/lib/db.server";
 import { parseChecklistInput } from "~/projects/lib/task-checklist";
 import { McpForbiddenError, McpInvalidError, McpNotFoundError } from "../errors";
+import { updateStory } from "~/projects/lib/stories.server";
 import { canEditProject } from "./access";
 import { SET_TASK_CHECKLIST_PROPERTIES } from "./set-task-checklist";
 
@@ -27,9 +28,12 @@ export async function runSetStoryChecklist(
   if (!story) throw new McpNotFoundError("Story not found");
   if (!(await canEditProject(callerId, story.epic.projectId))) throw new McpForbiddenError();
 
-  await prisma.userStory.update({
-    where: { id: input.storyId },
-    data: { checklist: items.length === 0 ? Prisma.JsonNull : items },
+  await updateStory({
+    storyId: input.storyId,
+    projectId: story.epic.projectId,
+    fields: {},
+    checklist: items,
+    actorId: callerId,
   });
   return { ok: true, storyId: input.storyId, count: items.length };
 }

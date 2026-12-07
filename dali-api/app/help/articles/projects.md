@@ -3,6 +3,7 @@ title: Projects
 summary: Find a project, read its page and tabs, see who can edit what, change project settings, and preview the partner and public views.
 paths: [/projects, /projects/:id, /projects/:id/partner-view, /projects/:id/public-view]
 keywords: [project, hub, project page, progress, drive, project details, settings, showcase, dali.website, partner view, public view, template, team, challenge, new project]
+questions: ["How do I find a project?","Who can change what on a project?","How do I publish a project showcase?"]
 ---
 
 Projects are the lab's client work. The [Projects hub](/projects) lists every project, and each project has its own page with its plan, tasks, files and details. For the tasks themselves, see [Tasks and the project board](/help/articles/tasks). For files, see [Project files and sharing](/help/articles/project-files).
@@ -25,7 +26,7 @@ Only Core can create projects. Click **New project** on the hub, then fill in a 
 
 The top of the page shows the project's icon, name, terms and roles. Below it is a row with the tabs on the left and the open tab's own buttons on the right, like **New** on Progress and **Upload** on Drive. On a narrow window those buttons shrink to icons, then fold into a **⋯** menu. The tabs are:
 
-- **Progress**: the planning timeline of epics, stories and sprints, with the task board underneath. See [Tasks and the project board](/help/articles/tasks).
+- **Progress**: the Board, List and Timeline of epics, stories, tasks and sprints. See [Project progress, sprints and the board](/help/articles/project-progress) and [Tasks and the project board](/help/articles/tasks).
 - **Drive**: the project's documents and files.
 - **Project details**: the description, this term's challenge, partner organizations, details like the GitHub team, Slack channel, repositories, Figma and deployment, the team for each term, and the principal investigators.
 - **Mentorship**: only visible to lab mentors and Core.

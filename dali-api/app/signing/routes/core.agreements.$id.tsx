@@ -11,10 +11,15 @@ import { redirectToLogin } from "~/lib/login-next";
 import { getUserRoles, isCore, currentTerm } from "~/lib/roles";
 import { nextTermCode } from "~/lib/terms.shared";
 import { coreHandle } from "~/core/coreNav";
-import { logAuditEvent } from "~/lib/audit";
 import { ensureBlocks } from "~/collab/legacy/pm-to-blocknote";
 import { activateVersion, publishVersion } from "~/signing/lib/activate.server";
-import { renameAgreement } from "~/signing/lib/document.server";
+import {
+  configureSigningDocument,
+  deleteDraftVersion,
+  renameAgreement,
+  saveSigningVersion,
+  setSigningDocumentArchived,
+} from "~/signing/lib/document.server";
 import { fullName } from "~/lib/display";
 import { computeRoster, makeAudienceRosterCache, type BindingRoster } from "~/signing/lib/roster.server";
 import { SCOPES, AUDIENCES, CADENCES } from "~/signing/lib/document-config";
@@ -196,39 +201,13 @@ export async function action({ request, params }: Route.ActionArgs) {
     // (unpublished + unsigned) so repeated saves don't stack junk versions;
     // otherwise append a fresh version. Publishing (or a signature) freezes a
     // version, and the next save then starts a new draft.
-    const last = await prisma.signingDocumentVersion.findFirst({
-      where: { documentId: params.id },
-      orderBy: { versionNumber: "desc" },
-      select: {
-        id: true,
-        versionNumber: true,
-        publishedAt: true,
-        _count: { select: { signatures: true } },
-      },
+    await saveSigningVersion({
+      documentId: params.id!,
+      body,
+      roles,
+      actorId: auth.user.sub,
+      request,
     });
-    if (last && !last.publishedAt && last._count.signatures === 0) {
-      await prisma.signingDocumentVersion.update({
-        where: { id: last.id },
-        data: { body: body as object, roles, createdById: auth.user.sub },
-      });
-      await logAuditEvent({
-        action: "signing.version.update",
-        userId: auth.user.sub,
-        targetId: params.id,
-        metadata: { versionId: last.id },
-        request,
-      });
-    } else {
-      await prisma.signingDocumentVersion.create({
-        data: {
-          documentId: params.id!,
-          versionNumber: (last?.versionNumber ?? 0) + 1,
-          body: body as object,
-          roles,
-          createdById: auth.user.sub,
-        },
-      });
-    }
     return redirect(back);
   }
 
@@ -236,26 +215,20 @@ export async function action({ request, params }: Route.ActionArgs) {
     // Drafts (unpublished, unsigned, not in force) are disposable — deleting
     // them lets an author clear junk versions. Frozen versions are protected.
     const versionId = formData.get("versionId") as string;
-    const version = await prisma.signingDocumentVersion.findUnique({
-      where: { id: versionId },
-      select: {
-        documentId: true,
-        publishedAt: true,
-        _count: { select: { signatures: true, bindings: true } },
-      },
-    });
-    if (!version || version.documentId !== params.id) return { error: "Version not found." };
-    if (version.publishedAt || version._count.signatures > 0 || version._count.bindings > 0) {
-      return { error: "This version is published or in use and can't be deleted." };
-    }
-    await prisma.signingDocumentVersion.delete({ where: { id: versionId } });
-    await logAuditEvent({
-      action: "signing.version.delete",
-      userId: auth.user.sub,
-      targetId: params.id,
-      metadata: { versionId },
+    const result = await deleteDraftVersion({
+      documentId: params.id!,
+      versionId,
+      actorId: auth.user.sub,
       request,
     });
+    if ("error" in result) {
+      return {
+        error:
+          result.error === "not-found"
+            ? "Version not found."
+            : "This version is published or in use and can't be deleted.",
+      };
+    }
     return redirect(back);
   }
 
@@ -317,14 +290,7 @@ export async function action({ request, params }: Route.ActionArgs) {
       data.audienceGroupId = null;
     }
     if (Object.keys(data).length === 0) return { error: "No valid changes to save." };
-    await prisma.signingDocument.update({ where: { id: params.id }, data });
-    await logAuditEvent({
-      action: "signing.configure",
-      userId: auth.user.sub,
-      targetId: params.id,
-      metadata: data,
-      request,
-    });
+    await configureSigningDocument({ documentId: params.id!, data, actorId: auth.user.sub, request });
     return redirect(back);
   }
 
@@ -341,16 +307,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
 
   if (intent === "archive") {
-    await prisma.signingDocument.update({
-      where: { id: params.id },
-      data: { archivedAt: new Date() },
-    });
-    await logAuditEvent({
-      action: "signing.archive",
-      userId: auth.user.sub,
-      targetId: params.id,
-      request,
-    });
+    await setSigningDocumentArchived({ documentId: params.id!, archived: true, actorId: auth.user.sub, request });
     return redirect("/drive?type=agreement");
   }
 

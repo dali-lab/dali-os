@@ -1,8 +1,9 @@
 ---
 title: Continuing education credits
-summary: How you complete CE credit each term by attending a workshop or miniseries session and writing a short reflection.
-keywords: [CE, CEC, continuing education, credit, reflection, term requirement, compliance, attendance]
-paths: [/education, /education/ce-credit]
+summary: How CE credits work, how you earn one each term by attending a session, and how to see where you stand.
+keywords: [CE, CEC, continuing education, credit, term requirement, compliance, attendance]
+paths: [/education]
+questions: ["How do I earn a CE credit this term?","How do I check where I stand on CE credits?","What can I do if I am short on credits?"]
 ---
 
 Every lab member is expected to complete continuing education (CE) credit each term. Nothing is blocked if you miss it. It is tracked so Core can follow up.

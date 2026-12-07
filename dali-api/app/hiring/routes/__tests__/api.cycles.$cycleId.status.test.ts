@@ -1,6 +1,10 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
 }));
@@ -8,6 +12,7 @@ vi.mock("~/lib/roles");
 vi.mock("~/hiring/lib/cycles");
 
 import { prisma } from "~/lib/db.server";
+import { emit } from "~/lib/events/emit.server";
 import { requireAuth } from "~/lib/auth";
 import { isCycleAdmin } from "~/lib/roles";
 import { autoCloseIfExpired } from "~/hiring/lib/cycles";
@@ -103,6 +108,14 @@ describe("POST /api/hiring/cycles/:cycleId/status — Draft → Open all-domains
     const json = await res.json();
     expect(json.currentStatus).toBe("Open");
     expect(mockPrisma.applicationCycleStatusUpdate.create).toHaveBeenCalledTimes(1);
+    expect(emit).toHaveBeenCalledExactlyOnceWith(mockPrisma, {
+      type: "hiring.cycle.status_changed",
+      entityId: CYCLE_ID,
+      actor: { kind: "member", userId: HIRING_LEAD_ID },
+      data: { cycleId: CYCLE_ID, newStatus: "Open" },
+      auditMetadata: { force: false },
+      request: expect.any(Request),
+    });
   });
 
   it("returns 400 and does not transition when at least one domain is not ready", async () => {

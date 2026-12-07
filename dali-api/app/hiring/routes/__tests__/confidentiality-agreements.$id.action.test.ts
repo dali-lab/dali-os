@@ -3,9 +3,13 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 vi.mock("~/lib/db.server", () => ({
   prisma: {
     dALIMember: { findUnique: vi.fn() },
-    signingDocumentVersion: { findFirst: vi.fn(), create: vi.fn() },
-    signingDocument: { findUnique: vi.fn(), findFirst: vi.fn(), update: vi.fn() },
+    signingDocument: { findFirst: vi.fn(), update: vi.fn() },
+    signingDocumentVersion: { create: vi.fn() },
   },
+}));
+vi.mock("~/signing/lib/document.server", () => ({
+  renameAgreement: vi.fn(),
+  saveSigningVersion: vi.fn(),
 }));
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
@@ -15,9 +19,10 @@ vi.mock("~/collab/legacy/pm-to-blocknote", () => ({ ensureBlocks: (b: unknown) =
 vi.mock("~/hiring/components/ConfidentialityAgreementDetail", () => ({ ConfidentialityAgreementDetail: () => null }));
 
 import { prisma } from "~/lib/db.server";
+import { logAuditEvent } from "~/lib/audit";
 import { requireAuth } from "~/lib/auth";
 import { isAdmin, isCore, isDomainLead } from "~/lib/roles";
-import { logAuditEvent } from "~/lib/audit";
+import { renameAgreement, saveSigningVersion } from "~/signing/lib/document.server";
 import { action } from "~/hiring/routes/confidentiality-agreements.$id";
 
 function submit(fields: Record<string, string>) {
@@ -37,44 +42,61 @@ beforeEach(() => {
   vi.mocked(isDomainLead).mockResolvedValue(false);
   vi.mocked(isAdmin).mockResolvedValue(false);
   vi.mocked(prisma.dALIMember.findUnique).mockResolvedValue({ id: "m1" } as never);
-  vi.mocked(prisma.signingDocumentVersion.findFirst).mockResolvedValue({ versionNumber: 1 } as never);
-  vi.mocked(prisma.signingDocumentVersion.create).mockResolvedValue({ id: "ver-2" } as never);
-  vi.mocked(prisma.signingDocument.findUnique).mockResolvedValue({ name: "Old name" } as never);
-  vi.mocked(prisma.signingDocument.findFirst).mockResolvedValue({ id: "doc-1" } as never);
+  vi.mocked(renameAgreement).mockResolvedValue({ ok: true });
+  vi.mocked(prisma.signingDocument.findFirst).mockResolvedValue({ id: "doc-1", name: "Old name" } as never);
+  vi.mocked(saveSigningVersion).mockResolvedValue({ versionId: "v1", updated: false });
 });
 
 describe("confidentiality-agreements.$id action", () => {
-  it("logs a new version without its body", async () => {
-    await submit({ intent: "create-version", body: JSON.stringify([{ type: "paragraph", content: "secret terms" }]) });
-
-    const event = vi.mocked(logAuditEvent).mock.calls[0][0];
-    expect(event).toMatchObject({
+  it("saves a published single-role version through saveSigningVersion", async () => {
+    const body = [{ type: "paragraph", content: "terms" }];
+    await submit({ intent: "create-version", body: JSON.stringify(body) });
+    expect(saveSigningVersion).toHaveBeenCalledWith({
+      documentId: "doc-1",
+      body,
+      roles: ["member"],
+      publishNow: true,
+      actorId: "u1",
+      request: expect.any(Request),
+    });
+    expect(logAuditEvent).toHaveBeenCalledWith({
       action: "confidentiality.version.create",
       userId: "u1",
-      targetId: "ver-2",
-      metadata: { documentId: "doc-1", versionNumber: 2 },
+      targetId: "v1",
+      metadata: { documentId: "doc-1" },
+      request: expect.any(Request),
     });
-    expect(JSON.stringify(event.metadata)).not.toContain("secret terms");
   });
 
-  it("logs a rename with the old and new name", async () => {
+  it("renames through renameAgreement with the trimmed name", async () => {
     await submit({ intent: "rename", name: "  New name " });
-
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({
-        action: "confidentiality.rename",
-        targetId: "doc-1",
-        metadata: { before: "Old name", after: "New name" },
-      }),
-    );
+    expect(renameAgreement).toHaveBeenCalledWith({
+      documentId: "doc-1",
+      name: "New name",
+      userId: "u1",
+      request: expect.any(Request),
+    });
+    expect(logAuditEvent).toHaveBeenCalledWith({
+      action: "confidentiality.rename",
+      userId: "u1",
+      targetId: "doc-1",
+      metadata: { before: "Old name", after: "New name" },
+      request: expect.any(Request),
+    });
   });
 
-  it("logs nothing for invalid JSON, an empty name or an unauthorised caller", async () => {
+  it("returns the owner's error for a blank name", async () => {
+    vi.mocked(renameAgreement).mockResolvedValue({ error: "Name is required" });
+    expect(await submit({ intent: "rename", name: " " })).toEqual({ error: "Name is required" });
+    expect(logAuditEvent).not.toHaveBeenCalled();
+  });
+
+  it("writes nothing for invalid JSON or an unauthorised caller", async () => {
     await submit({ intent: "create-version", body: "{not json" });
-    await submit({ intent: "rename", name: " " });
     vi.mocked(isCore).mockResolvedValue(false);
     await submit({ intent: "rename", name: "Whatever" });
-    expect(logAuditEvent).not.toHaveBeenCalled();
+    expect(saveSigningVersion).not.toHaveBeenCalled();
+    expect(renameAgreement).not.toHaveBeenCalled();
   });
 
   it("refuses to edit an agreement that isn't a hiring agreement", async () => {
@@ -84,10 +106,9 @@ describe("confidentiality-agreements.$id action", () => {
 
     expect(prisma.signingDocument.findFirst).toHaveBeenCalledWith({
       where: { id: "doc-1", gateScope: "HiringCycle" },
-      select: { id: true },
+      select: { id: true, name: true },
     });
     expect(res.headers.get("Location")).toBe("/hiring");
-    expect(prisma.signingDocument.update).not.toHaveBeenCalled();
-    expect(prisma.signingDocumentVersion.create).not.toHaveBeenCalled();
+    expect(renameAgreement).not.toHaveBeenCalled();
   });
 });

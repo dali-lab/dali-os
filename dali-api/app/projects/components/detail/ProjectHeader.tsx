@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useSubmit } from "react-router";
 import { Avatar } from "~/components/ui/Avatar";
+import { TextInput } from "~/components/ui/TextInput";
 import { DomainChips } from "~/components/DomainChips";
 import { HeroClusterLabel } from "~/components/os-page";
 import { cn } from "~/lib/cn";
@@ -180,10 +181,9 @@ export function ProjectHeader({
   // control saves on its own (rename on blur/Enter, status and icon on change),
   // so the hero never swaps into a differently-shaped editor. A viewer who
   // can't edit gets the same three elements, read-only.
-  const nameClasses = cn(
-    "font-heading",
-    band ? "text-os-on-band text-[32px] font-semibold tracking-[-0.02em]" : "text-foreground text-[32px] font-medium",
-  );
+  const nameColor = band ? "text-os-on-band" : "text-foreground";
+  const nameFont = cn("font-heading text-[32px]", band ? "font-semibold tracking-[-0.02em]" : "font-medium");
+  const nameClasses = cn(nameFont, nameColor);
   const titleCluster = (
     <>
       {/* Real project icon at the title's own size — the design prints the
@@ -199,7 +199,8 @@ export function ProjectHeader({
         <ProjectIcon iconEmoji={project.iconEmoji} size="inherit" />
       )}
       {canEdit && editingName ? (
-        <input
+        <TextInput
+          variant="bare"
           name="name"
           value={nameDraft}
           onChange={(e) => setNameDraft(e.target.value)}
@@ -219,8 +220,9 @@ export function ProjectHeader({
           // some other width the moment you click it.
           style={{ width: `${Math.max(nameDraft.length, 8) + 1}ch` }}
           className={cn(
-            nameClasses,
-            "bg-transparent max-w-full focus:outline-none",
+            nameFont,
+            nameColor,
+            "max-w-full",
             band ? "border-b border-os-band-line focus:border-os-on-band" : "border-b border-os-container-hi focus:border-os-accent",
           )}
         />
@@ -294,6 +296,16 @@ export function ProjectHeader({
                 ))}
               </div>
             )}
+            {canEdit && (
+              <button
+                type="button"
+                onClick={() => setCoverOpen(true)}
+                className="inline-flex h-[26px] items-center gap-1.5 rounded-full border border-os-band-line bg-os-band-chip px-2.5 text-xs font-semibold text-os-on-band md:hidden touch:h-10"
+              >
+                <ImagePlus className="h-4 w-4" aria-hidden />
+                Change cover
+              </button>
+            )}
           </div>
         </div>
         <div className="group relative hidden h-[128px] w-[342px] shrink-0 overflow-hidden rounded-xl md:block">
@@ -310,7 +322,7 @@ export function ProjectHeader({
             <button
               type="button"
               onClick={() => setCoverOpen(true)}
-              className="absolute bottom-2 right-2 inline-flex items-center gap-1.5 rounded-md border border-os-band-line bg-os-band-chip px-2.5 py-1.5 text-xs font-medium text-os-on-band opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100"
+              className="absolute bottom-2 right-2 inline-flex items-center gap-1.5 rounded-md border border-os-band-line bg-os-band-chip px-2.5 py-1.5 text-xs font-medium text-os-on-band opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 touch:opacity-100"
             >
               <ImagePlus className="h-4 w-4" aria-hidden />
               Change cover

@@ -158,7 +158,13 @@ describe("POST /api/files/:id/share", () => {
     vi.mocked(setFileGeneralAccess).mockResolvedValue({ linkAccess: "LabMembers", linkPermission: "Edit" });
     const res = await run("general-access", { linkAccess: "LabMembers", linkPermission: "Edit" });
     expect(await res.json()).toEqual({ ok: true, linkAccess: "LabMembers", linkPermission: "Edit" });
-    expect(setFileGeneralAccess).toHaveBeenCalledWith("f1", "me", { linkAccess: "LabMembers", linkPermission: "Edit" });
+    expect(setFileGeneralAccess).toHaveBeenCalledWith(
+      "f1",
+      "me",
+      { linkAccess: "LabMembers", linkPermission: "Edit" },
+      undefined,
+      expect.any(Request),
+    );
   });
 
   it("general-access rejection (public, full access) is a 400", async () => {

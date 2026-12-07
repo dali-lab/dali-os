@@ -8,6 +8,8 @@ import { requireAuth, isNonMember } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { isCore } from "~/lib/roles";
 import { prisma } from "~/lib/db.server";
+import { updateProjectSettings } from "~/projects/lib/project-settings.server";
+import { updatePartnerApplication } from "../lib/partner-application-update.server";
 import { setMaintenancePlan, setTermPi } from "../lib/partner-renewals.server";
 import { isMaintenancePlan } from "../lib/partner-renewals";
 import { setApplicationSpots, setTermSpots } from "../lib/planning-spots.server";
@@ -24,6 +26,8 @@ import { ProjectPlanningTable } from "../components/ProjectPlanningTable";
 import { loadPlanningData } from "../lib/planning-gap.server";
 import { buildPlanningGap, buildPlanningProjects, findPlanningProject, type IntentSetup } from "../lib/planning-gap";
 import { TermFilter } from "~/components/TermFilter";
+import { useFeatureFlag } from "~/components/FeatureFlags";
+import { slotBoardHref } from "~/projects/lib/term-forms-copy";
 
 export const handle = { hideBreadcrumbs: true, areaSubnav: true };
 
@@ -93,17 +97,15 @@ export async function action({ request }: Route.ActionArgs) {
     const applicationId = String(form.get("applicationId") ?? "");
     if (!applicationId) return Response.json({ error: "Missing application." }, { status: 400 });
     const gone = Response.json({ error: "That application no longer exists." }, { status: 404 });
+    const actor = { actorUserId: auth.user.sub, request };
 
     if (intent === "application-summary") {
       const summary = String(form.get("summary") ?? "").trim();
       if (summary.length > DESCRIPTION_MAX) {
         return Response.json({ error: `Keep the summary under ${DESCRIPTION_MAX} characters.` }, { status: 400 });
       }
-      const { count } = await prisma.partnerApplication.updateMany({
-        where: { id: applicationId },
-        data: { summary: summary || null },
-      });
-      return count === 0 ? gone : Response.json({ ok: true });
+      const found = await updatePartnerApplication(applicationId, { summary: summary || null }, actor);
+      return found ? Response.json({ ok: true }) : gone;
     }
 
     if (intent === "application-pi") {
@@ -111,16 +113,13 @@ export async function action({ request }: Route.ActionArgs) {
       if (piUserId && !(await isCore(piUserId, request))) {
         return Response.json({ error: "A PI must be a Core member." }, { status: 400 });
       }
-      const { count } = await prisma.partnerApplication.updateMany({
-        where: { id: applicationId },
-        data: { piUserId },
-      });
-      return count === 0 ? gone : Response.json({ ok: true });
+      const found = await updatePartnerApplication(applicationId, { piUserId }, actor);
+      return found ? Response.json({ ok: true }) : gone;
     }
 
     const roles = parseRoles(form.get("roles"));
     if (!roles) return Response.json({ error: "Spots were not readable. Try again." }, { status: 400 });
-    const result = await setApplicationSpots(prisma, { applicationId, roles });
+    const result = await setApplicationSpots(prisma, { applicationId, roles, actorId: auth.user.sub, request });
     if (result === "not-found") return gone;
     if (result === "unknown-domain") {
       return Response.json({ error: "One of those domains is no longer available." }, { status: 400 });
@@ -134,7 +133,7 @@ export async function action({ request }: Route.ActionArgs) {
   if (intent === "maintenance-plan") {
     const plan = form.get("plan");
     if (!isMaintenancePlan(plan)) return Response.json({ error: "Pick a maintenance plan." }, { status: 400 });
-    const result = await setMaintenancePlan(prisma, { projectId, plan });
+    const result = await setMaintenancePlan(prisma, { projectId, plan, actorId: auth.user.sub, request });
     if (result === "not-on-plan") {
       return Response.json({ error: "This project is not on a maintenance plan." }, { status: 400 });
     }
@@ -146,11 +145,15 @@ export async function action({ request }: Route.ActionArgs) {
     if (description.length > DESCRIPTION_MAX) {
       return Response.json({ error: `Keep the description under ${DESCRIPTION_MAX} characters.` }, { status: 400 });
     }
-    const { count } = await prisma.project.updateMany({
-      where: { id: projectId },
-      data: { description: description || null },
+    const exists = await prisma.project.findUnique({ where: { id: projectId }, select: { id: true } });
+    if (!exists) return Response.json({ error: "That project no longer exists." }, { status: 404 });
+    await updateProjectSettings({
+      projectId,
+      actorId: auth.user.sub,
+      isCore: true,
+      request,
+      patch: { description },
     });
-    if (count === 0) return Response.json({ error: "That project no longer exists." }, { status: 404 });
     return Response.json({ ok: true });
   }
 
@@ -254,7 +257,8 @@ export default function PartnersPlanning() {
     [data, includePotential, includeBacklog],
   );
   const termCode = data.terms.find((t) => t.id === data.termId)?.code ?? "this term";
-  const termHref = data.termId ? `/core/intent-to-work?term=${data.termId}` : "/core/intent-to-work";
+  const termFormsOn = useFeatureFlag("core-term-forms");
+  const termHref = slotBoardHref("intent-to-work", termFormsOn, data.termId ? new URLSearchParams({ term: data.termId }) : undefined);
 
   const rowControls: PageRowControl[] = [
     ...(view === "domain" && data.hasIntentData

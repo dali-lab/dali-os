@@ -6,9 +6,14 @@
 
 import { prisma } from "~/lib/db.server";
 import { isCore } from "~/lib/roles";
-import { logAuditEvent } from "~/lib/audit";
 import { activateVersion, publishVersion } from "~/signing/lib/activate.server";
-import { renameAgreement, uniqueAgreementSlug } from "~/signing/lib/document.server";
+import {
+  configureSigningDocument,
+  createSigningDocument,
+  deleteDraftVersion,
+  renameAgreement,
+  setSigningDocumentArchived,
+} from "~/signing/lib/document.server";
 import { SCOPES, AUDIENCES, CADENCES } from "~/signing/lib/document-config";
 import { resolveFilingFolder, singletonSlot } from "~/drive/lib/drive-receivers.server";
 import {
@@ -136,17 +141,15 @@ export async function runManageAgreement(ctx: McpCtx, args: Args) {
     const folderPageId = await resolveFilingFolder(singletonSlot("Core", "Agreements"), ctx.user.id)
       .then((r) => r.folderId)
       .catch(() => null);
-    const doc = await prisma.signingDocument.create({
-      data: {
-        name,
-        slug: await uniqueAgreementSlug(name),
-        gateScope: SCOPES.includes(gateScope) ? gateScope : "None",
-        audience: resolvedAudience,
-        audienceGroupId: resolveAudienceGroupId(resolvedAudience, args.audienceGroupId) ?? null,
-        cadence: CADENCES.includes(cadence) ? cadence : "Once",
-        folderPageId,
-      },
-      select: { id: true },
+    const doc = await createSigningDocument({
+      name,
+      gateScope: SCOPES.includes(gateScope) ? gateScope : "None",
+      audience: resolvedAudience,
+      audienceGroupId: resolveAudienceGroupId(resolvedAudience, args.audienceGroupId) ?? null,
+      cadence: CADENCES.includes(cadence) ? cadence : "Once",
+      folderPageId,
+      actorId: ctx.user.id,
+      request: ctx.request,
     });
     return { documentId: doc.id };
   }
@@ -226,45 +229,23 @@ export async function runManageAgreement(ctx: McpCtx, args: Args) {
       select: { id: true },
     });
     if (!doc) throw new McpNotFoundError("Document not found.");
-    await prisma.signingDocument.update({ where: { id: args.documentId! }, data });
-    await logAuditEvent({
-      action: "signing.configure",
-      userId: ctx.user.id,
-      targetId: args.documentId!,
-      metadata: data,
-      request: ctx.request,
-    });
+    await configureSigningDocument({ documentId: args.documentId!, data, actorId: ctx.user.id, request: ctx.request });
     return { ok: true };
   }
 
   // ─── delete_version ───────────────────────────────────────────────────────
 
   if (args.action === "delete_version") {
-    // Only drafts (unpublished, unsigned, not in force) may be deleted.
-    const version = await prisma.signingDocumentVersion.findUnique({
-      where: { id: args.versionId! },
-      select: {
-        documentId: true,
-        publishedAt: true,
-        _count: { select: { signatures: true, bindings: true } },
-      },
-    });
-    if (!version || version.documentId !== args.documentId!) {
-      throw new McpNotFoundError("Version not found.");
-    }
-    if (version.publishedAt || version._count.signatures > 0 || version._count.bindings > 0) {
-      throw new McpInvalidError(
-        "This version is published or in use and can't be deleted.",
-      );
-    }
-    await prisma.signingDocumentVersion.delete({ where: { id: args.versionId! } });
-    await logAuditEvent({
-      action: "signing.version.delete",
-      userId: ctx.user.id,
-      targetId: args.documentId!,
-      metadata: { versionId: args.versionId },
+    const result = await deleteDraftVersion({
+      documentId: args.documentId!,
+      versionId: args.versionId!,
+      actorId: ctx.user.id,
       request: ctx.request,
     });
+    if ("error" in result) {
+      if (result.error === "not-found") throw new McpNotFoundError("Version not found.");
+      throw new McpInvalidError("This version is published or in use and can't be deleted.");
+    }
     return { ok: true };
   }
 
@@ -278,15 +259,10 @@ export async function runManageAgreement(ctx: McpCtx, args: Args) {
     if (!doc) throw new McpNotFoundError("Document not found.");
     // Toggle: archive if active, unarchive if already archived.
     const newArchivedAt = doc.archivedAt ? null : new Date();
-    await prisma.signingDocument.update({
-      where: { id: args.documentId! },
-      data: { archivedAt: newArchivedAt },
-    });
-    await logAuditEvent({
-      action: newArchivedAt ? "signing.archive" : "signing.unarchive",
-      userId: ctx.user.id,
-      targetId: args.documentId!,
-      metadata: {},
+    await setSigningDocumentArchived({
+      documentId: args.documentId!,
+      archived: !!newArchivedAt,
+      actorId: ctx.user.id,
       request: ctx.request,
     });
     return { ok: true, archived: !!newArchivedAt };

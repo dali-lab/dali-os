@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/admin/lib/domains.server", () => ({ createDomain: vi.fn() }));
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
 }));
@@ -13,29 +14,14 @@ vi.mock("~/lib/cors", () => ({
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { isAdmin } from "~/lib/roles";
+import { createDomain } from "~/admin/lib/domains.server";
 import { action } from "~/admin/routes/api.domains";
 
 const ADMIN_ID = "admin-1";
 
-const mockPrisma = prisma as unknown as {
-  domain: { create: ReturnType<typeof vi.fn> };
-  groupDefinition: { upsert: ReturnType<typeof vi.fn> };
-};
-
 beforeEach(() => {
   vi.clearAllMocks();
-  (mockPrisma as any).domain = {
-    create: vi.fn(async ({ data }: any) => ({
-      id: "new",
-      name: data.name,
-      displayName: data.displayName,
-    })),
-  };
-  // ensureDomainGroup runs after a successful create — stub the upsert so
-  // the post-create hook resolves without touching a real DB.
-  (mockPrisma as any).groupDefinition = {
-    upsert: vi.fn(async () => ({})),
-  };
+  vi.mocked(createDomain).mockResolvedValue({ id: "new", name: "Design" } as never);
   vi.mocked(requireAuth).mockResolvedValue({
     ok: true,
     user: { sub: ADMIN_ID, email: "a@x.com", type: "user" },
@@ -58,9 +44,7 @@ describe("POST /api/domains — name validation", () => {
       context: {},
     } as any);
     expect(res.status).toBe(201);
-    expect(mockPrisma.domain.create).toHaveBeenCalledWith({
-      data: { name: "Design", code: "Design", displayName: "Design" },
-    });
+    expect(createDomain).toHaveBeenCalledWith({ name: "Design", actorId: ADMIN_ID, request: expect.any(Request) });
   });
 
   it("rejects an empty name", async () => {
@@ -69,7 +53,7 @@ describe("POST /api/domains — name validation", () => {
       context: {},
     } as any);
     expect(res.status).toBe(400);
-    expect(mockPrisma.domain.create).not.toHaveBeenCalled();
+    expect(createDomain).not.toHaveBeenCalled();
   });
 
   it("rejects a whitespace-only name", async () => {
@@ -78,7 +62,7 @@ describe("POST /api/domains — name validation", () => {
       context: {},
     } as any);
     expect(res.status).toBe(400);
-    expect(mockPrisma.domain.create).not.toHaveBeenCalled();
+    expect(createDomain).not.toHaveBeenCalled();
   });
 
   it("rejects a name longer than 100 characters", async () => {
@@ -87,6 +71,6 @@ describe("POST /api/domains — name validation", () => {
       context: {},
     } as any);
     expect(res.status).toBe(400);
-    expect(mockPrisma.domain.create).not.toHaveBeenCalled();
+    expect(createDomain).not.toHaveBeenCalled();
   });
 });

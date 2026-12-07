@@ -21,6 +21,8 @@ import {
   instantiateProjectTemplate,
 } from "~/lib/project-templates.server";
 import { prisma } from "~/lib/db.server";
+import { memberActor, withEvents } from "~/lib/events/emit.server";
+import { insertProject } from "~/projects/lib/project-create.server";
 import { CoverThumb } from "~/components/cover/CoverThumb";
 import { parseCover } from "~/components/cover/CoverPattern";
 import { resolveProjectCover } from "~/projects/lib/project-cover.server";
@@ -48,6 +50,8 @@ import { modalCardClass } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import { Pill } from "~/components/ui/Pill";
 import { SearchInput } from "~/components/ui/SearchInput";
+import { TextArea } from "~/components/ui/TextArea";
+import { TextInput } from "~/components/ui/TextInput";
 import {
   ColumnFilters,
   useColumnFilters,
@@ -334,27 +338,25 @@ export async function action({ request }: Route.ActionArgs) {
     if (!org) return { error: "That partner no longer exists." };
   }
 
-  const created = await prisma.project.create({
-    data: {
-      name,
-      // Auto-derive the GitHub team slug from the name (editable later on the
-      // project page). Enables the roster→team sync without a manual step.
-      githubTeamSlug: githubTeamSlug(name) || null,
-      description: description === "" ? null : description,
-      iconEmoji: iconEmoji === "" ? null : iconEmoji,
-      status: status as ProjectStatus,
-      // Seed the initial term into the project's term set (if chosen).
-      ...(initialTermId
-        ? { projectTerms: { create: { termId: initialTermId } } }
-        : {}),
-      // Optionally link a partner up front; further partners are managed on
-      // the project detail page.
-      ...(partnerOrgId
-        ? { partners: { create: { partnerOrgId } } }
-        : {}),
-    },
-    select: { id: true, name: true },
-  });
+  const created = await withEvents((tx) =>
+    insertProject(tx, {
+      actor: memberActor(auth.user.sub),
+      request,
+      data: {
+        name,
+        githubTeamSlug: githubTeamSlug(name) || null,
+        description: description === "" ? null : description,
+        iconEmoji: iconEmoji === "" ? null : iconEmoji,
+        status: status as ProjectStatus,
+        ...(initialTermId
+          ? { projectTerms: { create: { termId: initialTermId } } }
+          : {}),
+        ...(partnerOrgId
+          ? { partners: { create: { partnerOrgId } } }
+          : {}),
+      },
+    }),
+  );
   await ensureProjectGroup(created.id, created.name);
   return openCreated(created.id);
 }
@@ -470,22 +472,16 @@ export default function ProjectsListPage() {
               </span>
               <div className="flex items-center gap-2">
                 <ProjectIconPicker iconEmoji={newIconEmoji} editing onChange={setNewIconEmoji} />
-                <input
-                  name="name"
-                  autoFocus
-                  required
-                  placeholder="Project name"
-                  className="flex-1 px-2 py-1.5 text-sm border border-border rounded-md bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-os-accent/30"
-                />
+                <TextInput size="sm" name="name" autoFocus required placeholder="Project name" className="flex-1" />
               </div>
             </label>
             <label className="flex flex-col gap-1 text-xs sm:col-span-2">
               <span className="text-muted-foreground">Description</span>
-              <textarea
+              <TextArea
+                size="sm"
                 name="description"
                 rows={2}
                 placeholder="Short blurb shown at the top of the project page."
-                className="px-2 py-1.5 text-sm border border-border rounded-md bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-os-accent/30"
               />
             </label>
             {projectTemplates.length > 0 && (

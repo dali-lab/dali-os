@@ -3,8 +3,7 @@ import { prisma } from "~/lib/db.server";
 import { requireAuth, forbidden } from "~/lib/auth";
 import { canManageStaffing } from "~/lib/roles";
 import { withCors, handlePreflight } from "~/lib/cors";
-import { logAuditEvent } from "~/lib/audit";
-import { publishCycleChange } from "../lib/staffing-events.server";
+import { setStaffingMentorRole } from "../lib/staffing-roster.server";
 
 // Per-card mentor/mentee role on the staffing board. A member's role defaults
 // to their level (P3 → mentor, else mentee); a StaffingMentorRole row overrides
@@ -117,27 +116,13 @@ export async function action({ request }: Route.ActionArgs) {
     return withCors(request, Response.json({ error: "Unknown cycle or user" }, { status: 404 }));
   }
 
-  await prisma.staffingMentorRole.upsert({
-    where: {
-      staffingCycleId_userId: { staffingCycleId: body.cycleId, userId: body.userId },
-    },
-    update: { isMentor: body.isMentor },
-    create: {
-      staffingCycleId: body.cycleId,
-      userId: body.userId,
-      isMentor: body.isMentor,
-      createdById: auth.user.sub,
-    },
-  });
-
-  await logAuditEvent({
-    action: "staffing.mentorRole.set",
-    userId: auth.user.sub,
-    targetId: body.userId,
-    metadata: { cycleId: body.cycleId, isMentor: body.isMentor },
+  await setStaffingMentorRole({
+    cycleId: body.cycleId,
+    userId: body.userId,
+    isMentor: body.isMentor,
+    actorId: auth.user.sub,
     request,
   });
-  publishCycleChange(body.cycleId);
 
   return withCors(request, Response.json({ ok: true }));
 }

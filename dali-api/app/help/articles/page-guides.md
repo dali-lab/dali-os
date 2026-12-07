@@ -2,6 +2,7 @@
 title: Page guides
 summary: Open the Guide for a page, read its sections and video, and how maintainers and Core edit it.
 keywords: [guide, page guide, help, walkthrough, video, maintainer, docs button, how to]
+questions: ["How do I open the Guide for a page?","How do I edit a page guide?","Who can edit a page guide?"]
 ---
 
 Many pages have a built-in guide that explains what the page is for and how to use it. Look for the **Guide** button (a book icon) in the top bar or page bar.

@@ -2,7 +2,12 @@ import type { Route } from "./+types/api.stories.$id.comments";
 import { prisma } from "~/lib/db.server";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { requireStoryEditAccess } from "../lib/story-access.server";
-import { shapeStoryComment, STORY_COMMENT_SELECT, parseCommentBody } from "../lib/story-comments.server";
+import {
+  createStoryComment,
+  shapeStoryComment,
+  STORY_COMMENT_SELECT,
+  parseCommentBody,
+} from "../lib/story-comments.server";
 
 // GET  /api/stories/:id/comments — comments, oldest first.
 // POST /api/stories/:id/comments — body { body }. Same access as story editing.
@@ -32,9 +37,12 @@ export async function action({ request, params }: Route.ActionArgs) {
   const parsed = parseCommentBody(await request.json().catch(() => null));
   if (!parsed.ok) return withCors(request, Response.json({ error: parsed.error }, { status: 400 }));
 
-  const row = await prisma.storyComment.create({
-    data: { storyId: gate.storyId, authorId: gate.userId, body: parsed.body },
-    select: STORY_COMMENT_SELECT,
+  const row = await createStoryComment({
+    storyId: gate.storyId,
+    projectId: gate.projectId,
+    actorId: gate.userId,
+    body: parsed.body,
+    request,
   });
   return withCors(request, Response.json(await shapeStoryComment(row)));
 }

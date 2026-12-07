@@ -1,6 +1,10 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("../github-task-sync", () => ({
   createIssueForTask: vi.fn().mockResolvedValue(undefined),
   normalizeRepo: (s: string) => (s.includes("/") && !s.includes(" ") ? s : null),
@@ -11,16 +15,16 @@ vi.mock("../education-board.server", () => ({ isLinkableOffering: vi.fn().mockRe
 vi.mock("../task-sprint.server", async (orig) => ({
   ...(await orig<typeof import("../task-sprint.server")>()),
   loadBoardSprintContext: vi.fn().mockResolvedValue(null),
-  isProductTrackingOn: vi.fn().mockResolvedValue(false),
 }));
 
 import { mockedPrisma } from "~/test-utils/prisma";
+import { emit } from "~/lib/events/emit.server";
 import { createIssueForTask } from "../github-task-sync";
 import { notifyTaskAssigned } from "../task-notifications.server";
 import { isLinkableOffering } from "../education-board.server";
 import { nextColumnPosition } from "../task-position.server";
 import { createTask, TaskCreateError } from "../task-create.server";
-import { isProductTrackingOn, loadBoardSprintContext } from "../task-sprint.server";
+import { loadBoardSprintContext } from "../task-sprint.server";
 import { ms, sprintContext } from "./helpers/sprint-context";
 
 const db = mockedPrisma();
@@ -31,7 +35,6 @@ const base = { projectId: "p1", actorId: "u1", title: "Send scope" };
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(loadBoardSprintContext).mockResolvedValue(null);
-  vi.mocked(isProductTrackingOn).mockResolvedValue(false);
   create.mockResolvedValue({ id: "t1" });
   db.educationOffering.findUnique.mockResolvedValue({ id: "o1" } as never);
   db.project.findUnique.mockResolvedValue({ id: "p1", repoUrls: ["example/repo"] } as never);
@@ -158,8 +161,7 @@ describe("createTask sprint and default deadline", () => {
     vi.mocked(loadBoardSprintContext).mockResolvedValue(sprintContext());
   });
 
-  it("files a planned task in the current sprint and fills the default deadline when tracking is on", async () => {
-    vi.mocked(isProductTrackingOn).mockResolvedValue(true);
+  it("files a planned task in the current sprint and fills the default deadline with no feature flag involved", async () => {
     const out = await createTask({ ...base, status: "Todo" });
     expect(data().sprintStartsOn).toEqual(new Date(ms("2026-10-05")));
     expect(data().dueAt).toEqual(new Date(ms("2026-10-11")));
@@ -167,14 +169,7 @@ describe("createTask sprint and default deadline", () => {
     expect(out).toMatchObject({ dueAtDefault: true, dueAt: new Date(ms("2026-10-11")) });
   });
 
-  it("leaves the deadline empty when tracking is off, and never throws for it", async () => {
-    await createTask({ ...base, status: "Todo" });
-    expect(data()).toMatchObject({ dueAt: null, dueAtDefault: false });
-    expect(data().sprintStartsOn).toEqual(new Date(ms("2026-10-05")));
-  });
-
   it("keeps a hand-set deadline, flags it as not default, and snaps the sprint to it", async () => {
-    vi.mocked(isProductTrackingOn).mockResolvedValue(true);
     const dueAt = new Date(ms("2026-10-20"));
     await createTask({ ...base, status: "Todo", dueAt });
     expect(data()).toMatchObject({ dueAt, dueAtDefault: false });
@@ -182,14 +177,12 @@ describe("createTask sprint and default deadline", () => {
   });
 
   it("snaps an explicit sprint start and uses that sprint's default deadline", async () => {
-    vi.mocked(isProductTrackingOn).mockResolvedValue(true);
     await createTask({ ...base, status: "Todo", sprintStartsOn: new Date(ms("2026-10-14")) });
     expect(data().sprintStartsOn).toEqual(new Date(ms("2026-10-12")));
     expect(data().dueAt).toEqual(new Date(ms("2026-10-18")));
   });
 
   it("keeps Backlog tasks out of any sprint and without a default deadline", async () => {
-    vi.mocked(isProductTrackingOn).mockResolvedValue(true);
     await createTask({ ...base, status: "Backlog" });
     expect(data()).toMatchObject({ sprintStartsOn: null, dueAt: null, dueAtDefault: false });
   });
@@ -221,7 +214,6 @@ describe("createTask on the Education board", () => {
     db.project.findUnique.mockResolvedValue({ id: "edu", repoUrls: [], kind: "EducationBoard" } as never);
     vi.mocked(loadBoardSprintContext).mockResolvedValue(sprintContext({ anchor: "None", kind: "EducationBoard", today: "2026-10-07" }));
     vi.mocked(isLinkableOffering).mockResolvedValue(true);
-    vi.mocked(isProductTrackingOn).mockResolvedValue(true);
     (db as unknown as { educationSession: { findFirst: ReturnType<typeof vi.fn> } }).educationSession.findFirst.mockResolvedValue({
       datetime: new Date("2026-10-15T22:00:00Z"),
     });
@@ -316,8 +308,7 @@ describe("createTask on the alumni outreach board", () => {
     expect(create).not.toHaveBeenCalled();
   });
 
-  it("skips the default deadline fill even with product tracking on", async () => {
-    vi.mocked(isProductTrackingOn).mockResolvedValue(true);
+  it("skips the default deadline fill", async () => {
     vi.mocked(loadBoardSprintContext).mockResolvedValue(sprintContext({ anchor: "Monday", kind: "AlumniOutreach" }));
     await createTask({ ...card, status: "Todo" });
     expect(data()).toMatchObject({ dueAt: null, dueAtDefault: false });
@@ -342,10 +333,66 @@ describe("createTask alumId outside the outreach board", () => {
 });
 
 describe("createTask on a standard board", () => {
-  it("still fills the default deadline with product tracking on", async () => {
-    vi.mocked(isProductTrackingOn).mockResolvedValue(true);
+  it("still fills the default deadline", async () => {
     vi.mocked(loadBoardSprintContext).mockResolvedValue(sprintContext());
     await createTask({ ...base, status: "Todo" });
     expect(data().dueAtDefault).toBe(true);
+  });
+});
+
+describe("createTask events", () => {
+  const actor = { kind: "member", userId: "u1" };
+
+  it("emits task.created inside the transaction", async () => {
+    const request = new Request("http://x");
+    await createTask({ ...base, request });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
+      type: "task.created",
+      entityId: "t1",
+      actor,
+      data: { projectId: "p1", status: "Backlog" },
+      request,
+    });
+  });
+
+  it("emits task.assignees.changed when assignees are set", async () => {
+    await createTask({ ...base, assigneeUserIds: ["u2"] });
+    expect(emit).toHaveBeenCalledWith(expect.anything(), {
+      type: "task.assignees.changed",
+      entityId: "t1",
+      actor,
+      data: { projectId: "p1", added: ["u2"], removed: [] },
+      request: undefined,
+    });
+  });
+
+  it("uses a passed transaction instead of opening one", async () => {
+    const tx = { task: { create }, taskAssignee: { createMany } };
+    await createTask(base, tx as never);
+    expect(db.$transaction).not.toHaveBeenCalled();
+    expect(create).toHaveBeenCalled();
+    expect(emit).toHaveBeenCalledWith(tx, expect.objectContaining({ type: "task.created" }));
+  });
+
+  it("emits nothing and fires no side effects when the write throws", async () => {
+    create.mockRejectedValue(new Error("db down"));
+    await expect(createTask({ ...base, assigneeUserIds: ["u2"], mirrorToGithubRepo: "example/repo" })).rejects.toThrow("db down");
+    expect(emit).not.toHaveBeenCalled();
+    expect(notifyTaskAssigned).not.toHaveBeenCalled();
+    expect(createIssueForTask).not.toHaveBeenCalled();
+  });
+
+  it("notifies only after the transaction resolves", async () => {
+    let inside = false;
+    db.$transaction.mockImplementation(async (fn: (tx: unknown) => unknown) => {
+      inside = true;
+      const out = await fn({ task: { create }, taskAssignee: { createMany } });
+      expect(notifyTaskAssigned).not.toHaveBeenCalled();
+      inside = false;
+      return out;
+    });
+    await createTask({ ...base, assigneeUserIds: ["u2"] });
+    expect(inside).toBe(false);
+    expect(notifyTaskAssigned).toHaveBeenCalledOnce();
   });
 });

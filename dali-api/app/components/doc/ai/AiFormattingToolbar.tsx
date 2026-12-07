@@ -8,7 +8,7 @@
 // because the selection is cleared as soon as focus moves to the AiBar input.
 
 import React from "react";
-import { Copy, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Copy, Trash2 } from "lucide-react";
 import { AiSparkleIcon } from "./AiSparkleIcon";
 import { useMediaQuery } from "~/hooks/useIsMobile";
 import {
@@ -80,16 +80,6 @@ function AiToolbarButton({
   );
 }
 
-// ── Touch block actions (Duplicate / Delete) ───────────────────────────────────
-//
-// The drag-handle side menu (DocSideMenu) is the only home for block-level
-// Duplicate/Delete, but it's revealed on hover in a gutter that doesn't exist
-// on touch. So on touch devices we surface the same two actions in the
-// selection toolbar — the Notion-mobile pattern where the block-action set
-// lives in the on-selection action bar. Turn-into (BlockTypeSelect), Color and
-// Comment are already in this toolbar and work on touch, so only these two are
-// missing. Editable-only.
-
 function TouchBlockActions({ editor }: { editor: DocEditorInstance }) {
   const Components = useComponentsContext()!;
 
@@ -119,6 +109,18 @@ function TouchBlockActions({ editor }: { editor: DocEditorInstance }) {
 
   return (
     <>
+      <Components.FormattingToolbar.Button
+        mainTooltip="Move block up"
+        label="Move block up"
+        icon={<ArrowUp size={14} />}
+        onClick={() => editor.moveBlocksUp()}
+      />
+      <Components.FormattingToolbar.Button
+        mainTooltip="Move block down"
+        label="Move block down"
+        icon={<ArrowDown size={14} />}
+        onClick={() => editor.moveBlocksDown()}
+      />
       <Components.FormattingToolbar.Button
         mainTooltip="Duplicate block"
         label="Duplicate block"
@@ -155,14 +157,12 @@ function TouchBlockActions({ editor }: { editor: DocEditorInstance }) {
 export function AiFormattingToolbar(props: AiFormattingToolbarProps) {
   const editor = useBlockNoteEditor() as DocEditorInstance;
   const showAi = props.aiEnabled && (props.editable ?? true) && props.openSession;
-  // Touch devices have no drag-handle gutter, so route block Duplicate/Delete
-  // through the selection toolbar instead. `(hover: none)` matches the app's
-  // `touch:` Tailwind variant.
   const isTouch = useMediaQuery("(hover: none)");
   const showBlockActions = isTouch && (props.editable ?? true);
 
   return (
     <FormattingToolbar>
+      {showBlockActions && <TouchBlockActions key="touchBlockActions" editor={editor} />}
       <BlockTypeSelect key="blockTypeSelect" />
       <TableCellMergeButton key="tableCellMergeButton" />
       <FileCaptionButton key="fileCaptionButton" />
@@ -184,7 +184,6 @@ export function AiFormattingToolbar(props: AiFormattingToolbarProps) {
       <CreateLinkButton key="createLinkButton" />
       <AddCommentButton key="addCommentButton" />
       <AddTiptapCommentButton key="addTiptapCommentButton" />
-      {showBlockActions && <TouchBlockActions key="touchBlockActions" editor={editor} />}
       {showAi && (
         <AiToolbarButton
           key="aiButton"

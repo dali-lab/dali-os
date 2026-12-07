@@ -1,6 +1,16 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+  emitMany: vi.fn().mockResolvedValue(undefined),
+}));
+vi.mock("~/calendar/lib/time-entry-writes.server", () => ({
+  deleteTimeEntriesWhere: vi.fn(),
+  updateTimeEntriesWhere: vi.fn(),
+  upsertTimeEntry: vi.fn(),
+}));
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
   forbidden: () => new Response("forbidden", { status: 403 }),
@@ -99,6 +109,7 @@ vi.mock("~/rooms/lib/rooms.server", () => ({
 vi.mock("~/calendar/lib/meeting-link.server", () => ({ meetingLinkRedirect: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
+import { deleteTimeEntriesWhere, updateTimeEntriesWhere, upsertTimeEntry } from "~/calendar/lib/time-entry-writes.server";
 import { requireAuth } from "~/lib/auth";
 import { resolveRoleRef } from "~/lib/roles";
 import {
@@ -145,8 +156,8 @@ beforeEach(() => {
   db.userCalendarLink!.findFirst!.mockResolvedValue({ id: "l1" });
   db.scheduledMeeting!.findFirst!.mockResolvedValue(null);
   db.roomBooking = { findMany: vi.fn(async () => []) };
-  db.timeEntry!.deleteMany!.mockResolvedValue({ count: 0 });
-  db.timeEntry!.updateMany!.mockResolvedValue({ count: 0 });
+  vi.mocked(deleteTimeEntriesWhere).mockResolvedValue([]);
+  vi.mocked(updateTimeEntriesWhere).mockResolvedValue([]);
   vi.mocked(retimeEventRoomBookings).mockResolvedValue({ ok: true } as never);
   vi.mocked(bookRoomsForEvent).mockResolvedValue({ ok: true, value: ["b1"] } as never);
   vi.mocked(truncateEventRoomBookings).mockResolvedValue({ ok: true } as never);
@@ -257,7 +268,7 @@ describe("event-delete", () => {
     expect(await post(del)).toBeNull();
 
     expect(deleteGoogleCalendarEvent).toHaveBeenCalledWith({ linkId: "l1", calendarId: "cal1", eventId: "e1" });
-    expect(db.timeEntry!.deleteMany).toHaveBeenCalledWith({ where: { userId: "u1", sourceEventId: "e1" } });
+    expect(deleteTimeEntriesWhere).toHaveBeenCalledWith({ userId: "u1", sourceEventId: "e1" });
     expect(releaseEventRoomBookings).toHaveBeenCalledWith("u1", "e1", { scope: "all", occurrenceStart: undefined });
   });
 
@@ -387,10 +398,10 @@ describe("event-move", () => {
       allDay: false,
       timeZone: undefined,
     });
-    expect(db.timeEntry!.updateMany).toHaveBeenCalledWith({
-      where: { userId: "u1", sourceEventId: "e1" },
-      data: { date: new Date(START), startTime: new Date(START), endTime: new Date(END), hours: 1.5 },
-    });
+    expect(updateTimeEntriesWhere).toHaveBeenCalledWith(
+      { userId: "u1", sourceEventId: "e1" },
+      { date: new Date(START), startTime: new Date(START), endTime: new Date(END), hours: 1.5 },
+    );
   });
 
   it("moves one occurrence's hold, keyed by the series master", async () => {
@@ -413,7 +424,7 @@ describe("event-move", () => {
     expect(res!.status).toBe(409);
     expect(await res!.json()).toEqual({ error: "Room busy" });
     expect(patchGoogleCalendarEvent).not.toHaveBeenCalled();
-    expect(db.timeEntry!.updateMany).not.toHaveBeenCalled();
+    expect(updateTimeEntriesWhere).not.toHaveBeenCalled();
   });
 
   it("passes the all-day flag and time zone to the raw Google patch and skips the meeting path", async () => {
@@ -452,7 +463,7 @@ describe("event-create", () => {
       timeZone: "America/New_York",
       attendees: [],
     });
-    expect(db.timeEntry!.upsert).not.toHaveBeenCalled();
+    expect(upsertTimeEntry).not.toHaveBeenCalled();
   });
 
   it("sends empty description and location as undefined and an empty rule as null", async () => {
@@ -526,9 +537,9 @@ describe("event-create", () => {
       expect(await post(work)).toBeNull();
 
       expect(resolveRoleRef).toHaveBeenCalledWith("u1", "Project", "r9");
-      expect(db.timeEntry!.upsert).toHaveBeenCalledWith({
-        where: { sourceEventId_userId: { sourceEventId: "new-ev", userId: "u1" } },
-        create: expect.objectContaining({
+      expect(upsertTimeEntry).toHaveBeenCalledWith(
+        { sourceEventId_userId: { sourceEventId: "new-ev", userId: "u1" } },
+        expect.objectContaining({
           userId: "u1",
           source: "Manual",
           sourceEventId: "new-ev",
@@ -542,14 +553,14 @@ describe("event-create", () => {
           note: "Prep",
           sourceCalendarLinkId: "l1",
         }),
-        update: expect.objectContaining({ hours: 1.5, note: "Prep" }),
-      });
+        expect.objectContaining({ hours: 1.5, note: "Prep" }),
+      );
     });
 
     it("falls back to the event title as the note", async () => {
       await post({ ...work, workNote: "" });
 
-      expect(db.timeEntry!.upsert!.mock.calls[0]![0].create.note).toBe("Office hours");
+      expect(vi.mocked(upsertTimeEntry).mock.calls[0]![1].note).toBe("Office hours");
     });
 
     it("needs a role", async () => {
@@ -576,10 +587,10 @@ describe("event-create", () => {
 
     it("leaves existing hours alone when the fields are absent, and clears them only on clearWork", async () => {
       await post({ ...create, eventId: "ignored" });
-      expect(db.timeEntry!.deleteMany).not.toHaveBeenCalled();
+      expect(deleteTimeEntriesWhere).not.toHaveBeenCalled();
 
       await post({ ...create, clearWork: "1" });
-      expect(db.timeEntry!.deleteMany).toHaveBeenCalledWith({ where: { userId: "u1", sourceEventId: "new-ev" } });
+      expect(deleteTimeEntriesWhere).toHaveBeenCalledWith({ userId: "u1", sourceEventId: "new-ev" });
     });
   });
 });
@@ -611,8 +622,10 @@ describe("event-update", () => {
       endIso: END,
       ...fields,
     });
-    expect(db.timeEntry!.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { sourceEventId_userId: { sourceEventId: "e1", userId: "u1" } } }),
+    expect(upsertTimeEntry).toHaveBeenCalledWith(
+      { sourceEventId_userId: { sourceEventId: "e1", userId: "u1" } },
+      expect.anything(),
+      expect.anything(),
     );
   });
 
@@ -655,7 +668,7 @@ describe("event-update", () => {
       expect(patchGoogleCalendarEvent).toHaveBeenCalledWith(
         expect.objectContaining({ eventId: "master", startIso: START, endIso: END }),
       );
-      expect(db.timeEntry!.upsert).not.toHaveBeenCalled();
+      expect(upsertTimeEntry).not.toHaveBeenCalled();
     });
 
     it("scope all stops before Google when a room is taken", async () => {
@@ -885,8 +898,10 @@ describe("event-update on a DALI meeting (composer)", () => {
         where: { id: "l1", userId: "u1" },
         select: { id: true },
       });
-      expect(db.timeEntry!.upsert).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { sourceEventId_userId: { sourceEventId: "ev1", userId: "u1" } } }),
+      expect(upsertTimeEntry).toHaveBeenCalledWith(
+        { sourceEventId_userId: { sourceEventId: "ev1", userId: "u1" } },
+        expect.anything(),
+        expect.anything(),
       );
     });
 
@@ -894,14 +909,14 @@ describe("event-update on a DALI meeting (composer)", () => {
       db.userCalendarLink!.findFirst!.mockResolvedValue(null);
 
       expect(await post(work)).toBeNull();
-      expect(db.timeEntry!.upsert).not.toHaveBeenCalled();
+      expect(upsertTimeEntry).not.toHaveBeenCalled();
     });
 
     it("skips work for scoped or series edits", async () => {
       await post({ ...work, scope: "this" });
       await post({ ...work, recurringEventId: "master" });
 
-      expect(db.timeEntry!.upsert).not.toHaveBeenCalled();
+      expect(upsertTimeEntry).not.toHaveBeenCalled();
     });
 
     it("rejects an unusable role or an all-day event after the meeting was saved", async () => {
@@ -910,13 +925,13 @@ describe("event-update on a DALI meeting (composer)", () => {
 
       vi.mocked(resolveRoleRef).mockResolvedValue({ projectId: null } as never);
       expect((await post({ ...work, allDay: "1" }))!.status).toBe(400);
-      expect(db.timeEntry!.upsert).not.toHaveBeenCalled();
+      expect(upsertTimeEntry).not.toHaveBeenCalled();
     });
 
     it("clears the linked hours on clearWork", async () => {
       await post({ ...edit, clearWork: "1" });
 
-      expect(db.timeEntry!.deleteMany).toHaveBeenCalledWith({ where: { userId: "u1", sourceEventId: "ev1" } });
+      expect(deleteTimeEntriesWhere).toHaveBeenCalledWith({ userId: "u1", sourceEventId: "ev1" });
     });
   });
 });

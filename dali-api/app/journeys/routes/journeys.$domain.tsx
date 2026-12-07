@@ -2,7 +2,6 @@ import { useMemo } from "react";
 import { data, Form, Link, redirect, useNavigation } from "react-router";
 import { Inbox, Plus } from "lucide-react";
 import type { Route } from "./+types/journeys.$domain";
-import { useOsChrome } from "~/components/os-chrome";
 import { buttonClasses } from "~/components/ui/Button";
 import { countWaitingReviews, isJourneyMentor } from "~/journeys/lib/studio.server";
 import { cn } from "~/lib/cn";
@@ -53,7 +52,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   if (!domain) throw new Response("Not found", { status: 404 });
   const form = await request.formData();
   if (form.get("intent") !== "create") return data({ error: "Unknown action." }, { status: 400 });
-  const result = await createJourney(viewer, domain.id);
+  const result = await createJourney(viewer, domain.id, request);
   if (!result.ok) return data({ error: result.error }, { status: result.status });
   throw redirect(editPath(toDomain(domain).slug, result.id));
 }
@@ -62,7 +61,6 @@ type JourneyState = "in-progress" | "new" | "completed";
 
 export default function DomainJourneys({ loaderData }: Route.ComponentProps) {
   const { domain, tabs, published, drafts, progress, canCreate, waitingReviews } = loaderData;
-  const { pageTitle } = useOsChrome();
   const creating = useNavigation().formData?.get("intent") === "create";
 
   const completedFor = useMemo(() => {
@@ -90,12 +88,11 @@ export default function DomainJourneys({ loaderData }: Route.ComponentProps) {
 
   return (
     <div className="flex flex-col gap-6">
-      <DomainNav domains={tabs} active={domain.slug} />
       <div className="flex min-w-0 flex-col gap-8">
         <header className="flex items-end justify-between gap-4">
           <div>
             <p className="text-sm text-os-grey">Journeys</p>
-            <h1 className={cn(pageTitle, "mt-1")}>{domain.name} journeys</h1>
+            <DomainNav domains={tabs} active={domain.slug} />
           </div>
           {waitingReviews !== null && (
             <Link to={`${JOURNEYS_HOME}/reviews`} className={buttonClasses("secondary", "sm")}>

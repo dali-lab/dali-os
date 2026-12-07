@@ -3,7 +3,8 @@
 // the cycle's own term.
 
 import { prisma } from "~/lib/db.server";
-import { logAuditEvent } from "~/lib/audit";
+import { updateCycle } from "./cycle-update.server";
+import { emit, memberActor, withEvents } from "~/lib/events/emit.server";
 import {
   effectiveStartTermId,
   resolveStartTerms,
@@ -12,6 +13,8 @@ import {
 } from "./start-terms";
 
 export * from "./start-terms";
+
+type CycleWriter = { actorId?: string | null; request?: Request };
 
 /** Every Term, chronological, in the shape the start-term helpers need. */
 export async function loadStartTermCandidates(): Promise<StartTermOption[]> {
@@ -77,6 +80,7 @@ async function clearUnofferedPicks(cycleId: string, kept: string[]): Promise<num
 export async function setCycleStartTerms(
   cycleId: string,
   startTermIds: string[],
+  by: CycleWriter = {},
 ): Promise<string[]> {
   const [cycle, terms] = await Promise.all([
     prisma.applicationCycle.findUnique({
@@ -87,10 +91,7 @@ export async function setCycleStartTerms(
   ]);
   if (!cycle) return [];
   const kept = pruneStartTermIds(startTermIds, terms, cycle.term?.sortKey ?? null);
-  await prisma.applicationCycle.update({
-    where: { id: cycleId },
-    data: { startTermIds: kept },
-  });
+  await updateCycle({ cycleId, data: { startTermIds: kept }, ...by });
   await clearUnofferedPicks(cycleId, kept);
   return kept;
 }
@@ -105,6 +106,7 @@ export async function setCycleStartTerms(
  */
 export async function reflowStartTermsForTermChange(
   cycleId: string,
+  by: CycleWriter = {},
 ): Promise<{ droppedOptions: number; clearedPicks: number }> {
   const [cycle, terms] = await Promise.all([
     prisma.applicationCycle.findUnique({
@@ -122,10 +124,7 @@ export async function reflowStartTermsForTermChange(
   );
   const droppedOptions = cycle.startTermIds.length - kept.length;
   if (droppedOptions > 0) {
-    await prisma.applicationCycle.update({
-      where: { id: cycleId },
-      data: { startTermIds: kept },
-    });
+    await updateCycle({ cycleId, data: { startTermIds: kept }, ...by });
   }
 
   const clearedPicks = await clearUnofferedPicks(cycleId, kept);
@@ -166,16 +165,18 @@ export async function setApplicationStartTerm(args: {
     startTermId = termId;
   }
 
-  await prisma.application.update({
-    where: { id: application.id },
-    data: { startTermId },
-  });
-  await logAuditEvent({
-    action: "application.start-term",
-    userId: actorId,
-    targetId: application.id,
-    metadata: { cycleId, applicantUserId: userId, startTermId },
-    request,
+  await withEvents(async (tx) => {
+    await tx.application.update({
+      where: { id: application.id },
+      data: { startTermId },
+    });
+    await emit(tx, {
+      type: "hiring.application.start_term.set",
+      entityId: application.id,
+      actor: memberActor(actorId),
+      data: { cycleId, applicantUserId: userId, startTermId },
+      request,
+    });
   });
   return { ok: true, startTermId };
 }

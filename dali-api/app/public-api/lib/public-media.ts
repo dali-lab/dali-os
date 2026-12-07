@@ -5,7 +5,7 @@
 // load, useless in a response the website caches and a browser holds onto.
 // So public responses carry a stable, opaque path instead
 // (`/api/media?key=uploads/...`) which the website's own Express server
-// proxies, attaching the shared secret server-side. The browser never sees a
+// proxies, attaching its API key server-side. The browser never sees a
 // dali-api URL or a credential.
 //
 // Values that are already absolute URLs (legacy pasted links) pass through

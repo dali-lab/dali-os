@@ -1,5 +1,7 @@
 import { deleteForm } from "~/forms/lib/form-page.server";
 import { prisma } from "~/lib/db.server";
+import { purgePage } from "~/drive/lib/page-trash.server";
+import { purgeFile } from "~/drive/lib/file-lifecycle.server";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { canEditFile } from "~/lib/fileAccess.server";
 import { isRoot, ROOT_DELETE_ERROR } from "~/drive/lib/drive-roots";
@@ -49,7 +51,7 @@ export async function runPurgeDriveItem(callerId: string, input: PurgeDriveItemI
         409,
       );
     }
-    await deleteForm(id);
+    await deleteForm(id, callerId);
     return { ok: true };
   }
 
@@ -61,7 +63,7 @@ export async function runPurgeDriveItem(callerId: string, input: PurgeDriveItemI
     if (!file) throw new PurgeDriveItemError("File not found", 404);
     if (!(await canEditFile(callerId, file))) throw new PurgeDriveItemError("Forbidden", 403);
     if (file.archivedAt === null) throw new PurgeDriveItemError(NOT_IN_TRASH, 400);
-    await prisma.projectFile.delete({ where: { id } });
+    await purgeFile({ fileId: id, actorId: callerId, via: "mcp" });
     return { ok: true };
   }
 
@@ -71,7 +73,7 @@ export async function runPurgeDriveItem(callerId: string, input: PurgeDriveItemI
   if (!target) throw new PurgeDriveItemError("Document not found", 404);
   if (isRoot(target)) throw new PurgeDriveItemError(ROOT_DELETE_ERROR, 400);
   if (target.archivedAt === null) throw new PurgeDriveItemError(NOT_IN_TRASH, 400);
-  await prisma.page.delete({ where: { id } });
+  await purgePage({ pageId: id, actorId: callerId, via: "mcp" });
   return { ok: true };
 }
 

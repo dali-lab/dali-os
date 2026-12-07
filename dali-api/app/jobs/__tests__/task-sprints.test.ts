@@ -1,18 +1,20 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
-vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabledForEveryone: vi.fn() }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emitMany: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/projects/lib/sprint-boundaries.server", () => ({ loadMeetingDates: vi.fn().mockResolvedValue([]) }));
 
 import { prisma } from "~/lib/db.server";
-import { isFeatureEnabledForEveryone } from "~/lib/feature-flags.server";
+import { emitMany } from "~/lib/events/emit.server";
 import { loadMeetingDates } from "~/projects/lib/sprint-boundaries.server";
 import { withStandardProjectsOnly } from "~/lib/project-kind-filter";
 import { runTaskSprints } from "~/jobs/task-sprints.server";
 
 type Fn = ReturnType<typeof vi.fn>;
 const mockPrisma = prisma as unknown as Record<string, Record<string, Fn>> & { $transaction: Fn };
-const flag = isFeatureEnabledForEveryone as unknown as Fn;
 
 const D = (m: number, d: number) => Date.UTC(2026, m - 1, d);
 // Term Mon Jun 29 - Sep 1; sprint 1 = Jun 29-Jul 5, sprint 2 = Jul 6-12, sprint 3 = Jul 13-19.
@@ -36,7 +38,6 @@ const ctx = (now = NOW) => ({ now, lastSuccessAt: null, settings: {} });
 
 beforeEach(() => {
   vi.resetAllMocks();
-  flag.mockResolvedValue(true);
   vi.mocked(loadMeetingDates).mockResolvedValue([]);
   mockPrisma.task.findMany.mockResolvedValue([]);
   mockPrisma.task.updateMany.mockResolvedValue({ count: 0 });
@@ -44,14 +45,12 @@ beforeEach(() => {
   mockPrisma.$transaction.mockImplementation(async (fn: (tx: unknown) => unknown) => fn(prisma));
 });
 
-describe("task-sprints gating", () => {
-  it("does nothing until product-tracking is on for everyone", async () => {
-    flag.mockResolvedValue(false);
+describe("task-sprints", () => {
+  it("runs with no feature flag involved", async () => {
     const result = await runTaskSprints(ctx());
-    expect(flag).toHaveBeenCalledWith("product-tracking");
     expect(result.items).toBe(0);
-    expect(mockPrisma.task.findMany).not.toHaveBeenCalled();
-    expect(mockPrisma.project.findMany).not.toHaveBeenCalled();
+    expect(mockPrisma.task.findMany).toHaveBeenCalled();
+    expect(mockPrisma.project.findMany).toHaveBeenCalled();
   });
 });
 
@@ -135,29 +134,78 @@ describe("backfill", () => {
   });
 });
 
+const OLD = new Date(D(7, 6));
+
+function openTasks(hand: string[], defaulted: string[] = []) {
+  mockPrisma.task.findMany.mockImplementation(async (args: { where: { dueAtDefault?: boolean } }) => {
+    if (args.where.dueAtDefault === undefined) return [];
+    const ids = args.where.dueAtDefault ? defaulted : hand;
+    return ids.map((id) => ({ id, sprintStartsOn: OLD }));
+  });
+}
+
 describe("rollover", () => {
   it("moves unfinished tasks to the current sprint, bumping carry and moving only default deadlines", async () => {
     mockPrisma.project.findMany.mockResolvedValueOnce([board()]);
-    mockPrisma.task.updateMany.mockResolvedValueOnce({ count: 2 }).mockResolvedValueOnce({ count: 1 });
+    openTasks(["a", "b"], ["c"]);
 
     const result = await runTaskSprints(ctx());
 
     const [hand, defaulted] = mockPrisma.task.updateMany.mock.calls.map((c) => c[0]);
     const start = new Date(D(7, 13));
-    for (const arg of [hand, defaulted]) {
+    const [handSelect, defaultedSelect] = mockPrisma.task.findMany.mock.calls
+      .map((c) => c[0])
+      .filter((a) => a.where.dueAtDefault !== undefined);
+    expect(hand.where).toEqual({ id: { in: ["a", "b"] } });
+    expect(defaulted.where).toEqual({ id: { in: ["c"] } });
+    for (const arg of [handSelect, defaultedSelect]) {
       expect(arg.where.projectId).toBe("p1");
       expect(arg.where.archivedAt).toBeNull();
       expect(arg.where.status).toEqual({ in: ["Todo", "InProgress", "InReview"] });
       expect(arg.where.sprintStartsOn).toEqual({ lt: start });
+    }
+    for (const arg of [hand, defaulted]) {
       expect(arg.data.sprintStartsOn).toEqual(start);
       expect(arg.data.carryCount).toEqual({ increment: 1 });
       expect(arg.data.carriedAt).toEqual(NOW);
     }
-    expect(hand.where.dueAtDefault).toBe(false);
+    expect(handSelect.where.dueAtDefault).toBe(false);
     expect(hand.data.dueAt).toBeUndefined();
-    expect(defaulted.where.dueAtDefault).toBe(true);
+    expect(defaultedSelect.where.dueAtDefault).toBe(true);
     expect(defaulted.data.dueAt).toEqual(new Date(D(7, 19)));
     expect(result.items).toBe(3);
+  });
+
+  it("emits a system task.sprint.rolled_over for each moved task", async () => {
+    mockPrisma.project.findMany.mockResolvedValueOnce([board()]);
+    openTasks(["a"], ["c"]);
+    await runTaskSprints(ctx());
+    const events = vi.mocked(emitMany).mock.calls.flatMap((c) => c[1]);
+    expect(events).toEqual([
+      {
+        type: "task.sprint.rolled_over",
+        entityId: "a",
+        actor: { kind: "system" },
+        data: { projectId: "p1", from: OLD.toISOString(), to: new Date(D(7, 13)).toISOString(), reason: "rollover" },
+        request: undefined,
+      },
+      {
+        type: "task.sprint.rolled_over",
+        entityId: "c",
+        actor: { kind: "system" },
+        data: { projectId: "p1", from: OLD.toISOString(), to: new Date(D(7, 13)).toISOString(), reason: "rollover" },
+        request: undefined,
+      },
+    ]);
+  });
+
+  it("emits nothing when a board's write throws", async () => {
+    mockPrisma.project.findMany.mockResolvedValueOnce([board()]);
+    openTasks(["a"]);
+    mockPrisma.task.updateMany.mockRejectedValue(new Error("boom"));
+    const result = await runTaskSprints(ctx());
+    expect(emitMany).not.toHaveBeenCalled();
+    expect(result.note).toContain("1 board(s) failed");
   });
 
   it("is a no-op on a re-run once everything sits in the current sprint", async () => {
@@ -169,14 +217,14 @@ describe("rollover", () => {
 
   it("selects boards with an explicit kind so the Core board is included", async () => {
     mockPrisma.project.findMany.mockResolvedValueOnce([board({ id: "core", kind: "CoreBoard" })]);
-    mockPrisma.task.updateMany.mockResolvedValue({ count: 1 });
+    openTasks(["a"]);
 
     await runTaskSprints(ctx());
 
     const args = mockPrisma.project.findMany.mock.calls[0][0];
     expect(args.where.kind).toEqual({ in: ["Standard", "CoreBoard"] });
     expect(withStandardProjectsOnly(args).where).toBe(args.where);
-    expect(mockPrisma.task.updateMany.mock.calls[0][0].where.projectId).toBe("core");
+    expect(vi.mocked(emitMany).mock.calls[0]![1][0]!.data).toMatchObject({ projectId: "core" });
   });
 
   it("skips boards whose anchor is None", async () => {
@@ -190,10 +238,10 @@ describe("rollover", () => {
   it("runs each board in its own transaction and keeps going after a failure", async () => {
     mockPrisma.project.findMany.mockResolvedValueOnce([board({ id: "p1" }), board({ id: "p2" })]);
     mockPrisma.$transaction.mockRejectedValueOnce(new Error("boom")).mockImplementation(async (fn: (tx: unknown) => unknown) => fn(prisma));
-    mockPrisma.task.updateMany.mockResolvedValue({ count: 1 });
+    openTasks(["a"]);
     const result = await runTaskSprints(ctx());
     expect(mockPrisma.$transaction).toHaveBeenCalledTimes(2);
-    expect(result.items).toBe(2);
+    expect(result.items).toBe(1);
     expect(result.note).toContain("1 board(s) failed");
   });
 
@@ -201,6 +249,7 @@ describe("rollover", () => {
     // Meetings Jul 1 and Jul 15 (Jul 8 cancelled): on Jul 13 the current sprint is still Jul 2-15.
     vi.mocked(loadMeetingDates).mockResolvedValue([D(7, 1), D(7, 15)]);
     mockPrisma.project.findMany.mockResolvedValueOnce([board({ sprintAnchor: "Meeting", sprintMeetingId: "mt" })]);
+    openTasks(["a"], ["b"]);
     await runTaskSprints(ctx());
     const arg = mockPrisma.task.updateMany.mock.calls[0][0];
     expect(arg.data.sprintStartsOn).toEqual(new Date(D(7, 2)));
@@ -225,12 +274,14 @@ describe("rollover", () => {
     expect(mockPrisma.task.updateMany).not.toHaveBeenCalled();
 
     mockPrisma.project.findMany.mockResolvedValueOnce([twoTerms()]);
+    openTasks(["a"]);
     await runTaskSprints(ctx(new Date("2027-01-05T15:00:00Z")));
     expect(mockPrisma.task.updateMany.mock.calls[0][0].data.sprintStartsOn).toEqual(new Date(Date.UTC(2027, 0, 5)));
   });
 
   it("uses the Eastern date: late Sunday ET has not yet reached the new sprint", async () => {
     mockPrisma.project.findMany.mockResolvedValueOnce([board()]);
+    openTasks(["a"]);
     await runTaskSprints(ctx(new Date("2026-07-13T02:00:00Z")));
     expect(mockPrisma.task.updateMany.mock.calls[0][0].data.sprintStartsOn).toEqual(new Date(D(7, 6)));
   });

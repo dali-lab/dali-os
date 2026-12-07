@@ -28,6 +28,10 @@ const { prismaMock, resolveGroupMembers, getCoreAccessTermIds, adminEnv, mech } 
 });
 
 vi.mock("~/lib/db.server", () => ({ prisma: prismaMock }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn(),
+}));
 vi.mock("~/lib/roles", () => ({
   getCoreAccessTermIds,
   getAdminUserIdsFromEnv: adminEnv,
@@ -39,6 +43,7 @@ vi.mock("~/lib/layout-cache.server", () => ({
   cachedForLayout: (_s: string, _k: string, fn: () => unknown) => fn(),
 }));
 
+import { emit } from "~/lib/events/emit.server";
 import {
   cloneActivity,
   createActivity,
@@ -67,6 +72,8 @@ const aud = (over: Record<string, unknown> = {}) => ({
 
 beforeEach(() => {
   vi.resetAllMocks();
+  prismaMock.$transaction.mockImplementation(async (fn: (t: unknown) => unknown) => fn(prismaMock));
+  prismaMock.activity.create.mockResolvedValue({ id: "new1" });
   mech.current = null;
   adminEnv.mockReturnValue([]);
   getCoreAccessTermIds.mockResolvedValue([]);
@@ -218,9 +225,38 @@ describe("saveActivityTeams", () => {
     prismaMock.activityTeam.create.mockResolvedValue({ id: "new1" });
   });
 
+  it("emits teams_saved with counts after the writes", async () => {
+    prismaMock.activityTeam.findMany.mockResolvedValue([]);
+    const request = new Request("http://x");
+    await saveActivityTeams("a1", [{ id: "n", name: "Red", memberIds: ["u1", "u2"] }, { id: "e", name: "Empty", memberIds: [] }], "u9", request);
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prismaMock, {
+      type: "activity.teams_saved",
+      entityId: "a1",
+      actor: { kind: "member", userId: "u9" },
+      data: { teamCount: 1, participantCount: 2 },
+      request,
+    });
+  });
+
+  it("uses a passed tx instead of opening a transaction", async () => {
+    prismaMock.activityTeam.findMany.mockResolvedValue([]);
+    const tx = { ...prismaMock, activityTeam: { ...prismaMock.activityTeam, create: vi.fn().mockResolvedValue({ id: "tt" }) } };
+    await saveActivityTeams("a1", [{ id: "n", name: "Red", memberIds: ["u1"] }], "u9", undefined, tx as never);
+    expect(prismaMock.$transaction).not.toHaveBeenCalled();
+    expect(tx.activityTeam.create).toHaveBeenCalled();
+    expect(emit).toHaveBeenCalledWith(tx, expect.objectContaining({ type: "activity.teams_saved" }));
+  });
+
+  it("emits nothing when a write throws", async () => {
+    prismaMock.activityTeam.findMany.mockResolvedValue([]);
+    prismaMock.activityParticipant.upsert.mockRejectedValueOnce(new Error("db"));
+    await expect(saveActivityTeams("a1", [{ id: "n", name: "Red", memberIds: ["u1"] }], "u9")).rejects.toThrow("db");
+    expect(emit).not.toHaveBeenCalled();
+  });
+
   it("deletes stale teams with their team-created participants, but keeps present teams", async () => {
     prismaMock.activityTeam.findMany.mockResolvedValue([{ id: "t1" }, { id: "t2" }]);
-    await saveActivityTeams("a1", [{ id: "t1", name: "Red", memberIds: ["u1"] }]);
+    await saveActivityTeams("a1", [{ id: "t1", name: "Red", memberIds: ["u1"] }], "u9");
     expect(prismaMock.activityParticipant.deleteMany).toHaveBeenCalledWith({
       where: { activityId: "a1", teamId: { in: ["t2"] } },
     });
@@ -234,7 +270,7 @@ describe("saveActivityTeams", () => {
     await saveActivityTeams("a1", [
       { id: "t1", name: "Empty", memberIds: [] },
       { id: "tmp", name: "Also empty", memberIds: [] },
-    ]);
+    ], "u9");
     expect(prismaMock.activityTeam.deleteMany).toHaveBeenCalledWith({
       where: { activityId: "a1", id: { in: ["t1"] } },
     });
@@ -244,7 +280,7 @@ describe("saveActivityTeams", () => {
 
   it("never trusts client ids: unknown ids create a fresh team and members point at the real id", async () => {
     prismaMock.activityTeam.findMany.mockResolvedValue([]);
-    await saveActivityTeams("a1", [{ id: "client-made-up", name: "Blue", memberIds: ["u1", "u2"] }]);
+    await saveActivityTeams("a1", [{ id: "client-made-up", name: "Blue", memberIds: ["u1", "u2"] }], "u9");
     expect(prismaMock.activityTeam.create).toHaveBeenCalledWith({
       data: { activityId: "a1", name: "Blue" },
       select: { id: true },
@@ -265,7 +301,7 @@ describe("saveActivityTeams", () => {
     await saveActivityTeams("a1", [
       { id: "t1", name: `  ${"x".repeat(200)}  `, memberIds: ["u1"] },
       { id: "t2", name: "   ", memberIds: ["u2"] },
-    ]);
+    ], "u9");
     expect(prismaMock.activityTeam.update).toHaveBeenCalledWith({ where: { id: "t1" }, data: { name: "x".repeat(120) } });
     expect(prismaMock.activityTeam.update).toHaveBeenCalledWith({ where: { id: "t2" }, data: { name: "Team" } });
   });
@@ -275,14 +311,14 @@ describe("saveActivityTeams", () => {
     await saveActivityTeams("a1", [
       { id: "t1", name: "A", memberIds: ["u1"] },
       { id: "t2", name: "B", memberIds: ["u1"] },
-    ]);
+    ], "u9");
     expect(prismaMock.activityParticipant.upsert).toHaveBeenCalledTimes(1);
     expect(prismaMock.activityParticipant.upsert.mock.calls[0][0].update).toEqual({ teamId: "t2" });
   });
 
   it("removes only team-created participants no longer on any team", async () => {
     prismaMock.activityTeam.findMany.mockResolvedValue([{ id: "t1" }]);
-    await saveActivityTeams("a1", [{ id: "t1", name: "A", memberIds: ["u1", "u2"] }]);
+    await saveActivityTeams("a1", [{ id: "t1", name: "A", memberIds: ["u1", "u2"] }], "u9");
     expect(prismaMock.activityParticipant.deleteMany).toHaveBeenCalledWith({
       where: { activityId: "a1", teamId: { not: null }, userId: { notIn: ["u1", "u2"] } },
     });
@@ -290,7 +326,7 @@ describe("saveActivityTeams", () => {
 
   it("with every team removed, clears all team-created participants", async () => {
     prismaMock.activityTeam.findMany.mockResolvedValue([{ id: "t1" }]);
-    await saveActivityTeams("a1", []);
+    await saveActivityTeams("a1", [], "u9");
     expect(prismaMock.activityParticipant.deleteMany).toHaveBeenLastCalledWith({
       where: { activityId: "a1", teamId: { not: null } },
     });
@@ -444,13 +480,13 @@ describe("admin CRUD", () => {
   describe("updateActivity", () => {
     it("throws for a missing activity", async () => {
       prismaMock.activity.findUnique.mockResolvedValue(null);
-      await expect(updateActivity("x", { name: "n" })).rejects.toThrow("Activity not found");
+      await expect(updateActivity("x", { name: "n" }, "ada")).rejects.toThrow("Activity not found");
       expect(prismaMock.activity.update).not.toHaveBeenCalled();
     });
 
     it("writes only the fields supplied", async () => {
       prismaMock.activity.findUnique.mockResolvedValue({ id: "a1", kind: "scavenger_hunt" });
-      await updateActivity("a1", { name: "New", assignedGroupId: null, audienceEveryone: false });
+      await updateActivity("a1", { name: "New", assignedGroupId: null, audienceEveryone: false }, "ada");
       expect(prismaMock.activity.update).toHaveBeenCalledWith({
         where: { id: "a1" },
         data: { name: "New", assignedGroupId: null, audienceEveryone: false },
@@ -459,29 +495,112 @@ describe("admin CRUD", () => {
 
     it("drops unknown audience roles and clamps team size", async () => {
       prismaMock.activity.findUnique.mockResolvedValue({ id: "a1", kind: "scavenger_hunt" });
-      await updateActivity("a1", { audienceRoles: ["isCore", "isBogus", "isAlumni"], teamSize: 99 });
+      await updateActivity("a1", { audienceRoles: ["isCore", "isBogus", "isAlumni"], teamSize: 99 }, "ada");
       expect(prismaMock.activity.update.mock.calls[0][0].data).toEqual({ audienceRoles: ["isCore", "isAlumni"], teamSize: 12 });
-      await updateActivity("a1", { teamSize: 0 });
+      await updateActivity("a1", { teamSize: 0 }, "ada");
       expect(prismaMock.activity.update.mock.calls[1][0].data).toEqual({ teamSize: 2 });
     });
 
     it("runs config through the activity's mechanic parser, and stores raw config when none", async () => {
       prismaMock.activity.findUnique.mockResolvedValue({ id: "a1", kind: "scavenger_hunt" });
       mech.current = { parseConfig: vi.fn(() => ({ parsed: true })) };
-      await updateActivity("a1", { config: { junk: 1 } });
+      await updateActivity("a1", { config: { junk: 1 } }, "ada");
       expect(mech.current.parseConfig).toHaveBeenCalledWith({ junk: 1 });
       expect(prismaMock.activity.update.mock.calls[0][0].data.config).toEqual({ parsed: true });
       mech.current = null;
-      await updateActivity("a1", { config: { junk: 1 } });
+      await updateActivity("a1", { config: { junk: 1 } }, "ada");
       expect(prismaMock.activity.update.mock.calls[1][0].data.config).toEqual({ junk: 1 });
     });
   });
 
-  it("setActivityStatus and deleteActivity write by id", async () => {
-    await setActivityStatus("a1", "Published");
-    expect(prismaMock.activity.update).toHaveBeenCalledWith({ where: { id: "a1" }, data: { status: "Published" } });
-    await deleteActivity("a1");
-    expect(prismaMock.activity.delete).toHaveBeenCalledWith({ where: { id: "a1" } });
+  describe("events", () => {
+    const request = new Request("http://x");
+    const actor = { kind: "member", userId: "ada" };
+
+    it("createActivity emits activity.created with the audit name", async () => {
+      await createActivity({ kind: "scavenger_hunt", name: "H", termId: "t1", startsAt: start, endsAt: end }, "ada", request);
+      expect(emit).toHaveBeenCalledExactlyOnceWith(prismaMock, {
+        type: "activity.created", entityId: "new1", actor,
+        data: { kind: "scavenger_hunt", termId: "t1" }, request, auditMetadata: { kind: "scavenger_hunt", name: "H" },
+      });
+    });
+
+    it("createActivity emits nothing when the insert throws", async () => {
+      prismaMock.activity.create.mockRejectedValueOnce(new Error("db"));
+      await expect(createActivity({ kind: "scavenger_hunt", name: "H", termId: null, startsAt: start, endsAt: end }, "ada")).rejects.toThrow("db");
+      expect(emit).not.toHaveBeenCalled();
+    });
+
+    it("createActivity uses a passed tx instead of opening one", async () => {
+      const tx = { activity: { create: vi.fn().mockResolvedValue({ id: "x" }) } };
+      await createActivity({ kind: "scavenger_hunt", name: "H", termId: null, startsAt: start, endsAt: end }, "ada", undefined, tx as never);
+      expect(prismaMock.$transaction).not.toHaveBeenCalled();
+      expect(tx.activity.create).toHaveBeenCalled();
+      expect(emit).toHaveBeenCalledWith(tx, expect.objectContaining({ type: "activity.created", entityId: "x" }));
+    });
+
+    it("updateActivity emits activity.updated with the changed field names", async () => {
+      prismaMock.activity.findUnique.mockResolvedValue({ id: "a1", kind: "scavenger_hunt" });
+      await updateActivity("a1", { name: "New", teamSize: 3 }, "ada", request);
+      expect(emit).toHaveBeenCalledExactlyOnceWith(prismaMock, {
+        type: "activity.updated", entityId: "a1", actor, data: { fields: ["name", "teamSize"] }, request,
+      });
+    });
+
+    it("updateActivity emits nothing when the update throws", async () => {
+      prismaMock.activity.findUnique.mockResolvedValue({ id: "a1", kind: "scavenger_hunt" });
+      prismaMock.activity.update.mockRejectedValueOnce(new Error("db"));
+      await expect(updateActivity("a1", { name: "New" }, "ada")).rejects.toThrow("db");
+      expect(emit).not.toHaveBeenCalled();
+    });
+
+    it("setActivityStatus writes by id and emits the transition", async () => {
+      prismaMock.activity.findUnique.mockResolvedValue({ status: "Draft" });
+      await setActivityStatus("a1", "Published", "ada", request);
+      expect(prismaMock.activity.update).toHaveBeenCalledWith({ where: { id: "a1" }, data: { status: "Published" } });
+      expect(emit).toHaveBeenCalledExactlyOnceWith(prismaMock, {
+        type: "activity.status_changed", entityId: "a1", actor, data: { from: "Draft", to: "Published" }, request,
+      });
+    });
+
+    it("setActivityStatus emits nothing when the status is unchanged", async () => {
+      prismaMock.activity.findUnique.mockResolvedValue({ status: "Published" });
+      await setActivityStatus("a1", "Published", "ada");
+      expect(emit).not.toHaveBeenCalled();
+    });
+
+    it("setActivityStatus throws for a missing activity", async () => {
+      prismaMock.activity.findUnique.mockResolvedValue(null);
+      await expect(setActivityStatus("x", "Published", "ada")).rejects.toThrow("Activity not found");
+      expect(prismaMock.activity.update).not.toHaveBeenCalled();
+    });
+
+    it("deleteActivity deletes by id and emits activity.deleted", async () => {
+      prismaMock.activity.findUnique.mockResolvedValue({ kind: "scavenger_hunt" });
+      await deleteActivity("a1", "ada", request);
+      expect(prismaMock.activity.delete).toHaveBeenCalledWith({ where: { id: "a1" } });
+      expect(emit).toHaveBeenCalledExactlyOnceWith(prismaMock, {
+        type: "activity.deleted", entityId: "a1", actor, data: { kind: "scavenger_hunt" }, request,
+      });
+    });
+
+    it("deleteActivity emits nothing when the delete throws", async () => {
+      prismaMock.activity.findUnique.mockResolvedValue({ kind: "scavenger_hunt" });
+      prismaMock.activity.delete.mockRejectedValueOnce(new Error("db"));
+      await expect(deleteActivity("a1", "ada")).rejects.toThrow("db");
+      expect(emit).not.toHaveBeenCalled();
+    });
+
+    it("cloneActivity emits activity.cloned pointing at the source", async () => {
+      prismaMock.activity.findUnique.mockResolvedValue({
+        id: "a1", kind: "scavenger_hunt", name: "Hunt", startsAt: start, endsAt: end, audienceEveryone: false,
+        audienceRoles: [], assignedGroupId: null, scoring: "Individual", teamSize: 2, config: {},
+      });
+      await cloneActivity("a1", "ada", request);
+      expect(emit).toHaveBeenCalledExactlyOnceWith(prismaMock, {
+        type: "activity.cloned", entityId: "new1", actor, data: { kind: "scavenger_hunt", clonedFromId: "a1" }, request,
+      });
+    });
   });
 
   describe("cloneActivity", () => {

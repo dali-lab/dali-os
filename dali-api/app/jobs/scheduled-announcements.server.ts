@@ -8,6 +8,7 @@
 import { logError } from "~/lib/log.server";
 import { prisma } from "~/lib/db.server";
 import { sendAnnouncement } from "~/lib/announcements.server";
+import { recordAnnouncementSent } from "~/lib/announcement-records.server";
 import type { JobContext, JobResult } from "~/jobs/registry";
 
 const BATCH = 20;
@@ -28,7 +29,7 @@ export async function runScheduledAnnouncements({ now }: JobContext): Promise<Jo
     if (claimed.count === 0) continue; // raced with another machine or a cancel
 
     try {
-      const result = await sendAnnouncement({
+      const input = {
         createdByUserId: row.createdByUserId,
         title: row.title,
         body: row.body,
@@ -42,13 +43,10 @@ export async function runScheduledAnnouncements({ now }: JobContext): Promise<Jo
         allMembers: row.allMembers,
         groupIds: row.groupIds,
         userIds: row.userIds,
-        announcementId: row.id,
-      });
+      };
+      const result = await sendAnnouncement({ ...input, announcementId: row.id });
       if (result.ok) {
-        await prisma.scheduledAnnouncement.update({
-          where: { id: row.id },
-          data: { sentCount: result.count, lastError: null },
-        });
+        await recordAnnouncementSent(row.id, result.count, input, null);
         fired += 1;
       } else {
         await prisma.scheduledAnnouncement.update({

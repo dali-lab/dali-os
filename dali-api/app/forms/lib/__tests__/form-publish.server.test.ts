@@ -1,17 +1,29 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+  emitMany: vi.fn().mockResolvedValue(undefined),
+}));
 
 import { prisma } from "~/lib/db.server";
-import { isFormOpen, setFormPublished } from "~/forms/lib/form-publish.server";
+import { emit, emitMany } from "~/lib/events/emit.server";
+import {
+  closeFormsFromWindow,
+  isFormOpen,
+  openFormFromWindow,
+  setFormPublished,
+} from "~/forms/lib/form-publish.server";
 
 const mockPrisma = prisma as unknown as Record<
   string,
   Record<string, ReturnType<typeof vi.fn>>
 >;
 
-function existing(opts: { publicToken: string | null; versions: number; closesAt?: Date | null }) {
+function existing(opts: { publicToken: string | null; versions: number; closesAt?: Date | null; published?: boolean }) {
   mockPrisma.form.findUnique.mockResolvedValue({
+    published: opts.published ?? false,
     publicToken: opts.publicToken,
     closesAt: opts.closesAt ?? null,
     _count: { versions: opts.versions },
@@ -20,6 +32,11 @@ function existing(opts: { publicToken: string | null; versions: number; closesAt
 
 beforeEach(() => {
   vi.resetAllMocks();
+  (prisma as unknown as { $transaction: ReturnType<typeof vi.fn> }).$transaction.mockImplementation(
+    (fn: (tx: unknown) => unknown) => fn(prisma),
+  );
+  vi.mocked(emit).mockResolvedValue(undefined);
+  vi.mocked(emitMany).mockResolvedValue(undefined);
 });
 
 describe("setFormPublished", () => {
@@ -103,6 +120,36 @@ describe("setFormPublished", () => {
   });
 });
 
+describe("setFormPublished with a window", () => {
+  const CLOSE = new Date(Date.now() + 60 * 60_000);
+  const OPEN = new Date(Date.now() + 30 * 60_000);
+
+  it("saves the dates it is given", async () => {
+    existing({ publicToken: "tok", versions: 1 });
+    await setFormPublished("f1", true, { window: { opensAt: OPEN, closesAt: CLOSE } });
+    expect(mockPrisma.form.update.mock.calls[0][0].data).toEqual({
+      published: true,
+      publicToken: "tok",
+      opensAt: OPEN,
+      closesAt: CLOSE,
+    });
+  });
+
+  it("clears a date passed as null and leaves one left out", async () => {
+    existing({ publicToken: "tok", versions: 1 });
+    await setFormPublished("f1", true, { window: { closesAt: null } });
+    const data = mockPrisma.form.update.mock.calls[0][0].data;
+    expect(data.closesAt).toBeNull();
+    expect(data).not.toHaveProperty("opensAt");
+  });
+
+  it("keeps a new close time over the stale one on the form", async () => {
+    existing({ publicToken: "tok", versions: 1, closesAt: new Date(Date.now() - 60_000) });
+    await setFormPublished("f1", true, { window: { closesAt: CLOSE } });
+    expect(mockPrisma.form.update.mock.calls[0][0].data.closesAt).toBe(CLOSE);
+  });
+});
+
 describe("setFormPublished with a close time", () => {
   const PAST = new Date(Date.now() - 60_000);
   const FUTURE = new Date(Date.now() + 60 * 60_000);
@@ -133,6 +180,87 @@ describe("setFormPublished with a close time", () => {
     await setFormPublished("f1", false);
 
     expect(mockPrisma.form.update.mock.calls[0][0].data).toEqual({ published: false });
+  });
+});
+
+describe("setFormPublished events", () => {
+  const actor = { kind: "member", userId: "u1" } as const;
+  const request = new Request("http://localhost/");
+
+  it("emits form.published when the form was unpublished", async () => {
+    existing({ publicToken: "tok", versions: 1, published: false });
+    await setFormPublished("f1", true, { actor, request });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "form.published",
+      entityId: "f1",
+      actor,
+      data: {},
+      request,
+    });
+  });
+
+  it("emits form.unpublished when the form was published", async () => {
+    existing({ publicToken: "tok", versions: 1, published: true });
+    await setFormPublished("f1", false, { actor });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, expect.objectContaining({ type: "form.unpublished", actor }));
+  });
+
+  it("emits nothing when the state does not change", async () => {
+    existing({ publicToken: "tok", versions: 1, published: true });
+    await setFormPublished("f1", true, { actor });
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("emits as the system when no actor is given", async () => {
+    existing({ publicToken: "tok", versions: 1, published: false });
+    await setFormPublished("f1", true);
+    expect(emit).toHaveBeenCalledWith(prisma, expect.objectContaining({ actor: { kind: "system" } }));
+  });
+
+  it("emits nothing when the write throws", async () => {
+    existing({ publicToken: "tok", versions: 1, published: false });
+    mockPrisma.form.update.mockRejectedValueOnce(new Error("boom"));
+    await expect(setFormPublished("f1", true, { actor })).rejects.toThrow("boom");
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("uses a passed transaction instead of opening one", async () => {
+    existing({ publicToken: "tok", versions: 1, published: false });
+    const tx = { form: { update: vi.fn() } };
+    await setFormPublished("f1", true, { actor, tx: tx as never });
+    expect(tx.form.update).toHaveBeenCalledTimes(1);
+    expect(mockPrisma.form.update).not.toHaveBeenCalled();
+    expect(emit).toHaveBeenCalledWith(tx, expect.objectContaining({ type: "form.published" }));
+  });
+});
+
+describe("window open and close", () => {
+  it("opens a form as the system, minting a token when it has none", async () => {
+    await openFormFromWindow("f1", null);
+    const data = mockPrisma.form.update.mock.calls[0][0].data;
+    expect(data.published).toBe(true);
+    expect(data.publicToken).toMatch(/^[0-9a-f]{48}$/);
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "form.published",
+      entityId: "f1",
+      actor: { kind: "system" },
+      data: {},
+      request: undefined,
+    });
+  });
+
+  it("closes forms and emits one unpublished event per form closed", async () => {
+    mockPrisma.form.updateManyAndReturn = vi.fn().mockResolvedValue([{ id: "f1" }, { id: "f2" }]);
+    expect(await closeFormsFromWindow(["f1", "f2", "f3"])).toBe(2);
+    expect(emitMany).toHaveBeenCalledExactlyOnceWith(prisma, [
+      { type: "form.unpublished", entityId: "f1", actor: { kind: "system" }, data: {} },
+      { type: "form.unpublished", entityId: "f2", actor: { kind: "system" }, data: {} },
+    ]);
+  });
+
+  it("does nothing for an empty list", async () => {
+    expect(await closeFormsFromWindow([])).toBe(0);
+    expect(emitMany).not.toHaveBeenCalled();
   });
 });
 

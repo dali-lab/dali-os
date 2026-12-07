@@ -9,12 +9,24 @@ vi.mock("~/lib/roles", () => ({
   canViewForms: vi.fn(),
   currentTermMemberWhere: vi.fn(),
 }));
-vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
+vi.mock("~/members/lib/group-definitions.server", () => ({
+  createGroup: vi.fn(),
+  deleteGroup: vi.fn(),
+  setGroupArchived: vi.fn(),
+  addGroupMember: vi.fn(),
+  removeGroupMember: vi.fn(),
+}));
 
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { canViewForms } from "~/lib/roles";
-import { logAuditEvent } from "~/lib/audit";
+import {
+  addGroupMember,
+  createGroup,
+  deleteGroup,
+  removeGroupMember,
+  setGroupArchived,
+} from "~/members/lib/group-definitions.server";
 import { action } from "~/members/routes/members.groups";
 
 const ACTOR = "actor-1";
@@ -43,85 +55,55 @@ beforeEach(() => {
   };
 });
 
-describe("members.groups action audit", () => {
-  it("create-group logs group.create", async () => {
+const ctx = { actorId: ACTOR, request: expect.any(Request) };
+
+describe("members.groups action", () => {
+  it("create-group goes through createGroup", async () => {
     await run({ intent: "create-group", name: "Crew", memberIds: "a,b" });
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({
-        action: "group.create",
-        userId: ACTOR,
-        targetId: "g1",
-        metadata: { name: "Crew", memberCount: 2 },
-      }),
-    );
+    expect(createGroup).toHaveBeenCalledWith({ name: "Crew", staticMemberIds: ["a", "b"], boundTermIds: [], ...ctx });
   });
 
-  it("delete-group logs group.delete with the name", async () => {
+  it("delete-group goes through deleteGroup with the name", async () => {
     mockPrisma.groupDefinition.findUnique.mockResolvedValue({ systemKey: null, name: "Crew" });
     await run({ intent: "delete-group", groupId: "g1" });
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({
-        action: "group.delete",
-        targetId: "g1",
-        metadata: { name: "Crew" },
-      }),
-    );
+    expect(deleteGroup).toHaveBeenCalledWith({ groupId: "g1", name: "Crew", ...ctx });
   });
 
-  it("does not log a rejected delete of a system group", async () => {
+  it("does not delete a system group", async () => {
     mockPrisma.groupDefinition.findUnique.mockResolvedValue({ systemKey: "core", name: "Core" });
     await run({ intent: "delete-group", groupId: "g1" });
-    expect(logAuditEvent).not.toHaveBeenCalled();
+    expect(deleteGroup).not.toHaveBeenCalled();
   });
 
   it.each([
     ["archive-group", true],
     ["unarchive-group", false],
-  ])("%s logs group.update with archived=%s", async (intent, archived) => {
+  ])("%s goes through setGroupArchived with archived=%s", async (intent, archived) => {
     mockPrisma.groupDefinition.findUnique.mockResolvedValue({ systemKey: null });
     await run({ intent, groupId: "g1" });
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({
-        action: "group.update",
-        targetId: "g1",
-        metadata: { archived },
-      }),
-    );
+    expect(setGroupArchived).toHaveBeenCalledWith({ groupId: "g1", archived, ...ctx });
   });
 
-  it("add-member logs group.member.add and skips an existing member", async () => {
-    mockPrisma.groupDefinition.findUnique.mockResolvedValue({
-      type: "Static",
-      staticMemberIds: ["a"],
-    });
+  it("add-member goes through addGroupMember and skips an existing member", async () => {
+    mockPrisma.groupDefinition.findUnique.mockResolvedValue({ type: "Static", staticMemberIds: ["a"] });
     await run({ intent: "add-member", groupId: "g1", userId: "b" });
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({
-        action: "group.member.add",
-        targetId: "g1",
-        metadata: { memberId: "b", memberCount: 2 },
-      }),
-    );
-    vi.mocked(logAuditEvent).mockClear();
+    expect(addGroupMember).toHaveBeenCalledWith({ groupId: "g1", memberId: "b", staticMemberIds: ["a"], ...ctx });
+    vi.mocked(addGroupMember).mockClear();
     await run({ intent: "add-member", groupId: "g1", userId: "a" });
-    expect(logAuditEvent).not.toHaveBeenCalled();
+    expect(addGroupMember).not.toHaveBeenCalled();
   });
 
-  it("remove-member logs group.member.remove and skips a non-member", async () => {
-    mockPrisma.groupDefinition.findUnique.mockResolvedValue({
-      type: "Static",
-      staticMemberIds: ["a", "b"],
-    });
+  it("remove-member goes through removeGroupMember and skips a non-member", async () => {
+    mockPrisma.groupDefinition.findUnique.mockResolvedValue({ type: "Static", staticMemberIds: ["a", "b"] });
     await run({ intent: "remove-member", groupId: "g1", userId: "b" });
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({
-        action: "group.member.remove",
-        targetId: "g1",
-        metadata: { memberId: "b", memberCount: 1 },
-      }),
-    );
-    vi.mocked(logAuditEvent).mockClear();
+    expect(removeGroupMember).toHaveBeenCalledWith({
+      groupId: "g1",
+      memberId: "b",
+      staticMemberIds: ["a", "b"],
+      ...ctx,
+    });
+    vi.mocked(removeGroupMember).mockClear();
     await run({ intent: "remove-member", groupId: "g1", userId: "zzz" });
-    expect(logAuditEvent).not.toHaveBeenCalled();
+    expect(removeGroupMember).not.toHaveBeenCalled();
   });
 });

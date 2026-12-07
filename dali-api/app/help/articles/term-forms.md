@@ -1,0 +1,56 @@
+---
+title: Term forms
+summary: For Core and Admins, how to open, close and remind members about the intent to work, level up and project bids forms, and what the Needs Core lists mean.
+audience: [core, admin]
+flag: core-term-forms
+paths: [/core/term-forms, /core/term-forms/:slot, /core/agreements, /core/settings]
+keywords: [term forms, intent to work, project bids, level up, open form, close form, reopen, remind, missing, needs core, dismiss, agreements, core settings]
+questions: ["How do I open a term form for members?","How do I see who has not responded?","How do I remind members to fill a form?"]
+---
+
+Term forms is where Core runs the three forms members fill out each term: **Intent to work**, **Level up** and **Project bids**. Each form has its own term, so you can see which ones are open, who has responded and who is missing. These forms replace the separate Intent to Work, Project Bids and Level Up pages. Only Core can see them.
+
+## The overview
+
+Open [Term forms](/core/term-forms). The top of the page, **Needs Core**, lists what is waiting on you:
+
+- Level up requests that are neither promoted nor dismissed.
+- A form closing within 3 days with members missing.
+- A closed form with members missing. You can add a response for them or reopen the form.
+
+When nothing is waiting, it says so. Below it, the three forms run in order: intent to work during the term, level up at the end of the term, and project bids in the break before the next one. Each row shows its term, whether it is open, and how many have responded. Only the form due first has a blue button.
+
+The sidebar badge on **Term forms** counts everything under Needs Core, across every term. **Agreements** has its own badge and a Needs Core section at the top of [Agreements](/core/agreements).
+
+## Open a form for a term
+
+1. On the overview, choose **Open for** the next season, or open the form's page and choose it in the page bar.
+2. Optionally set **Open on** to schedule it, and a close date and time. Leave the close date empty to keep the form open until Core closes it.
+3. Turn on **Remind missing members the day before** if you want an automatic reminder before it closes.
+4. Choose **Open**.
+
+Opening copies the current form's questions and columns for the new term, so last term's responses stay as they were. The form picker on its page shows the next term under **Not open yet** and every earlier term under **Collected**. Looking at a term never opens it. Use **Change form** to start from a different form.
+
+If last term's form is still open, opening the next term stops it collecting. The dialog tells you.
+
+A form that is still open once its term has started shows **Still open** with a **Close** button. It stays on that term until you close it.
+
+## Responses and missing members
+
+On a form's page, **Responded** shows the table, with search, domain and column filters, **Export CSV** and **Add response**. For intent to work and project bids, **Missing** lists the active members who aren't staff and haven't responded. Level up has no Missing tab, because nobody is expected to submit.
+
+For a closed term, the totals come from who was expected when it closed. Terms closed before this page existed show how many responded, with no total.
+
+## Close, reopen and remind
+
+- **Close** stops new responses. Core can still add a response.
+- **Reopen** publishes it again with a new close date or none.
+- **Remind** (on the Missing tab) sends your message to everyone missing. You can send one reminder every 24 hours. It arrives as a notification, and by email or Slack for people who get those.
+
+## Level up
+
+Each request shows a **Level Up** button to promote the member, and a **Dismiss** button. Dismissing takes the request out of Needs Core and keeps it in the list as Dismissed. The member isn't told. Requests without a mapped target show **Map columns** until the form's columns are set up on the form page.
+
+## Core settings
+
+[Core settings](/core/settings) holds Roles & domains, Drive folders and Email templates.

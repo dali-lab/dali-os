@@ -1,5 +1,9 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/roles", async (orig) => {
   const real = await orig<typeof import("~/lib/roles")>();
@@ -16,7 +20,6 @@ vi.mock("~/projects/lib/education-board.server", () => ({
 vi.mock("~/projects/lib/task-sprint.server", async (orig) => ({
   ...(await orig<typeof import("~/projects/lib/task-sprint.server")>()),
   loadBoardSprintContext: vi.fn().mockResolvedValue(null),
-  isProductTrackingOn: vi.fn().mockResolvedValue(false),
 }));
 vi.mock("~/projects/lib/task-notifications.server", () => ({
   notifyTaskAssigned: vi.fn().mockResolvedValue(undefined),

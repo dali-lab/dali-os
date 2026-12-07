@@ -269,7 +269,7 @@ export default function AdminSiteUsers() {
               : `${total} ${total === 1 ? "user" : "users"}`}
         </p>
 
-        <div className={cn(panel, "overflow-x-auto")}>
+        <div className={cn(panel, "relative overflow-x-auto")}>
           {users.length === 0 ? (
             <EmptyState>{q || kind ? "No users match that search." : "No users yet."}</EmptyState>
           ) : (

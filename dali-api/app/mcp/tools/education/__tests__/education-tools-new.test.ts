@@ -36,6 +36,7 @@ vi.mock("~/mcp/registry", async () => {
 // ─── DB mock ─────────────────────────────────────────────────────────────────
 
 vi.mock("~/lib/db.server");
+vi.mock("~/drive/lib/page-update.server", () => ({ updatePage: vi.fn() }));
 
 // ─── Role + access mocks ──────────────────────────────────────────────────────
 
@@ -102,6 +103,7 @@ vi.mock("~/education/lib/offerings.server", () => ({
 
 // ─── Imports ──────────────────────────────────────────────────────────────────
 
+import { updatePage } from "~/drive/lib/page-update.server";
 import { isCore } from "~/lib/roles";
 import { isOfferingManager } from "~/education/lib/access.server";
 import { submitAssignment, gradeSubmission } from "~/education/lib/assignments.server";
@@ -306,7 +308,7 @@ describe("check_in_to_session", () => {
   it("marks present when check-in is open", async () => {
     vi.mocked(selfCheckInToSession).mockResolvedValue({ ok: true, alreadyPresent: false });
     const result = await runCheckInToSession(ctx(), { sessionId: "s1" });
-    expect(selfCheckInToSession).toHaveBeenCalledWith({ sessionId: "s1", userId: "u1" });
+    expect(selfCheckInToSession).toHaveBeenCalledWith({ sessionId: "s1", userId: "u1", request: expect.any(Request) });
     expect(result).toEqual({ ok: true, alreadyPresent: false });
   });
 
@@ -362,6 +364,7 @@ describe("grade_submission", () => {
       grade: "Pass",
       score: 90,
       actorId: "u1",
+      request: expect.any(Request),
     });
     expect(result.ok).toBe(true);
   });
@@ -504,10 +507,7 @@ describe("manage_offering_materials", () => {
       pageId: "page1",
       sessionId: "s1",
     });
-    expect(mockPrisma.page.update).toHaveBeenCalledWith({
-      where: { id: "page1" },
-      data: { sessionId: "s1" },
-    });
+    expect(updatePage).toHaveBeenCalledWith({ pageId: "page1", data: { sessionId: "s1" }, actorId: expect.any(String) });
     expect(result).toMatchObject({ ok: true });
   });
 });
@@ -866,6 +866,7 @@ describe("grant_ce_credit", () => {
       termId: "t1",
       reason: "CEC async check-in",
       actorId: "u1",
+      request: expect.any(Request),
     });
     expect(result.ok).toBe(true);
   });
@@ -939,6 +940,7 @@ describe("manage_education_session / set_check_in_open", () => {
       sessionId: "s1",
       open: true,
       actorId: "u1",
+      request: expect.any(Request),
     });
     expect(result).toMatchObject({ ok: true, id: "s1" });
   });
@@ -1021,6 +1023,7 @@ describe("manage_education_offering / new actions", () => {
       slot: "session-feedback",
       formId: "form1",
       actorId: "u1",
+      request: expect.any(Request),
     });
     expect(result.ok).toBe(true);
   });

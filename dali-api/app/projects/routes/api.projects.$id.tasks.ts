@@ -4,7 +4,6 @@ import { requireProjectEditAccess } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { createTask, TaskCreateError } from "../lib/task-create.server";
 import { resolveProjectTeam } from "../lib/project-team.server";
-import { isProductTrackingOn } from "../lib/task-sprint.server";
 import { USER_NAME_SELECT } from "~/lib/prisma-shapes";
 import { fullName } from "~/lib/display";
 import { decodeCursor, keysetAfter, keysetPage } from "~/lib/pagination";
@@ -156,12 +155,6 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
 
   const status = body.status ?? "Todo";
-  if (status !== "Backlog" && dueAt == null && !(await isProductTrackingOn(auth.user.sub, request))) {
-    return withCors(
-      request,
-      Response.json({ error: "Give the task a deadline, or create it in Backlog." }, { status: 400 }),
-    );
-  }
 
   let task: Awaited<ReturnType<typeof createTask>>;
   try {

@@ -3,6 +3,7 @@ title: Search and commands
 summary: Use ⌘K to find people, projects, tasks, documents and help, jump to any page, and run quick commands.
 paths: [/]
 keywords: [search, command palette, cmd k, find, jump, shortcut, go to, commands, focus mode]
+questions: ["How do I open search?","How do I jump to a page with search?","What commands can I run from search?"]
 ---
 
 The command palette is the fastest way around DALI OS. One box finds people, projects, tasks, documents and help articles, jumps to any page you can open, and runs a few commands.
@@ -29,6 +30,15 @@ Type at least two letters to search. Results are grouped under headings:
 - **Applicants**, **Hiring library**, **Hiring cycles**, **Partners** and **Partner applications**: these appear only if your role gives you access to them. Core sees all of them. Domain leads also see rubrics and agreements in the hiring library.
 
 You only see results you are allowed to open. If a person or document is missing, you may not have access to it.
+
+## Reading a result
+
+- The words you typed are in bold.
+- On the right, a result shows where it lives, such as its project or its drive and folder. Forms also show how many responses they have, and groups show how many members.
+- The short time at the far right, such as "2d" or "5w", is when the result last changed.
+- If a result matched only on its description or its text, a second line shows the part that matched.
+
+Every word you type has to appear, in any order. "staff design" finds "Design + Staff 26F". Within each heading, title matches come first, then recently changed items.
 
 ## Go to a page
 

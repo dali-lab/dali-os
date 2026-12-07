@@ -8,6 +8,7 @@ import type { FlyApp, FlyInventory, FlyMachine, FlyVolume } from "./types";
 
 const FLY_API = "https://api.machines.dev/v1";
 const FLY_PROM = "https://api.fly.io/prometheus";
+const FLY_GRAPHQL = "https://api.fly.io/graphql";
 
 export class FlyApiError extends Error {
   status: number;
@@ -43,8 +44,22 @@ type RawMachine = {
   state?: string;
   region?: string;
   created_at?: string;
-  config?: { guest?: { cpu_kind?: string; cpus?: number; memory_mb?: number } };
+  checks?: { name?: string; status?: string }[];
+  events?: { timestamp?: number }[];
+  config?: {
+    guest?: { cpu_kind?: string; cpus?: number; memory_mb?: number };
+    services?: { autostop?: boolean | string }[];
+  };
 };
+
+function autostops(m: RawMachine): boolean {
+  return (m.config?.services ?? []).some((s) => s.autostop === true || s.autostop === "stop" || s.autostop === "suspend");
+}
+
+function latestEventAt(m: RawMachine): string | null {
+  const stamps = (m.events ?? []).map((e) => e.timestamp).filter((t): t is number => typeof t === "number" && t > 0);
+  return stamps.length ? new Date(Math.max(...stamps)).toISOString() : null;
+}
 
 function normalizeMachine(appName: string, m: RawMachine): FlyMachine {
   const g = m.config?.guest ?? {};
@@ -58,6 +73,9 @@ function normalizeMachine(appName: string, m: RawMachine): FlyMachine {
     cpus: g.cpus ?? 0,
     memoryMb: g.memory_mb ?? 0,
     createdAt: m.created_at ?? null,
+    checks: (m.checks ?? []).map((c) => ({ name: c.name ?? "", status: c.status ?? "" })),
+    autostop: autostops(m),
+    lastEventAt: latestEventAt(m),
   };
 }
 
@@ -125,7 +143,31 @@ export async function getFlyInventory(token: string, orgSlug: string): Promise<F
       volumes,
     });
   }
-  return { orgSlug, apps: detailed };
+  const memberEmails = await getFlyOrgMemberEmails(token, orgSlug).catch((err) => {
+    console.error("infra fly members read failed", orgSlug, err instanceof Error ? err.message : err);
+    return null;
+  });
+  return { orgSlug, apps: detailed, memberEmails };
+}
+
+// Undocumented GraphQL (what flyctl uses); callers treat a failure as "unknown".
+export async function getFlyOrgMemberEmails(token: string, orgSlug: string): Promise<string[]> {
+  const res = await fetch(FLY_GRAPHQL, {
+    method: "POST",
+    headers: { Authorization: flyPromAuth(token), "Content-Type": "application/json" },
+    body: JSON.stringify({
+      query: "query($slug: String!) { organization(slug: $slug) { members { edges { node { email } } } } }",
+      variables: { slug: orgSlug },
+    }),
+  });
+  if (!res.ok) throw new FlyApiError(res.status, `Fly GraphQL ${res.status}`);
+  const json = (await res.json()) as {
+    data?: { organization?: { members?: { edges?: { node?: { email?: string } }[] } } };
+    errors?: unknown[];
+  };
+  const edges = json.data?.organization?.members?.edges;
+  if (!edges) throw new FlyApiError(502, "Fly GraphQL returned no members");
+  return edges.flatMap((e) => (e.node?.email ? [e.node.email.trim().toLowerCase()] : []));
 }
 
 // Best-effort resource-usage read from Fly's Prometheus endpoint: per-app
@@ -184,6 +226,8 @@ export const FLY_DAILY_QUERIES = {
     `histogram_quantile(0.95, sum by (app, le) (rate(fly_app_http_response_time_seconds_bucket[${w}]))) * 1000`,
   memory_peak_bytes: (w: string) =>
     `max by (app) (max_over_time((fly_instance_memory_mem_total - fly_instance_memory_mem_available)[${w}:5m]))`,
+  memory_total_bytes: (w: string) => `max by (app) (max_over_time(fly_instance_memory_mem_total[${w}:5m]))`,
+  machine_hours: (w: string) => `sum by (app) (sum_over_time((fly_instance_up == bool 1)[${w}:1m])) / 60`,
 } as const;
 
 export type FlyDailyMetric = keyof typeof FLY_DAILY_QUERIES;
@@ -276,12 +320,104 @@ export async function destroyVolume(
   );
 }
 
-// An empty app (no machines): the team deploys into it with flyctl or CI.
-// Names are global across Fly, so a taken name comes back as an API error.
-export async function createApp(token: string, orgSlug: string, appName: string): Promise<void> {
+export async function createApp(
+  token: string,
+  orgSlug: string,
+  appName: string,
+  idempotencyKey?: string,
+): Promise<void> {
   await flyFetch(token, `/apps`, {
     method: "POST",
-    body: JSON.stringify({ app_name: appName, org_slug: orgSlug }),
+    body: JSON.stringify({
+      name: appName,
+      org_slug: orgSlug,
+      ...(idempotencyKey ? { idempotency_key: idempotencyKey } : {}),
+    }),
+  });
+}
+
+/** An app Fly lets this token see: `visible: false` means it exists but the token can't read it. */
+export async function lookupApp(
+  token: string,
+  appName: string,
+): Promise<{ exists: false } | { exists: true; visible: boolean; orgSlug: string | null }> {
+  try {
+    const app = (await flyFetch(token, `/apps/${encodeURIComponent(appName)}`)) as {
+      organization?: { slug?: string };
+    } | null;
+    return { exists: true, visible: true, orgSlug: app?.organization?.slug ?? null };
+  } catch (err) {
+    if (err instanceof FlyApiError && err.status === 404) return { exists: false };
+    if (err instanceof FlyApiError && err.status === 403) return { exists: true, visible: false, orgSlug: null };
+    throw err;
+  }
+}
+
+export async function allocateIp(token: string, appName: string, type: "shared_v4" | "v6"): Promise<void> {
+  await flyFetch(token, `/apps/${encodeURIComponent(appName)}/ip_assignments`, {
+    method: "POST",
+    body: JSON.stringify({ type }),
+  });
+}
+
+export async function setSecret(
+  token: string,
+  appName: string,
+  name: string,
+  value: string,
+): Promise<number | null> {
+  const res = (await flyFetch(
+    token,
+    `/apps/${encodeURIComponent(appName)}/secrets/${encodeURIComponent(name)}`,
+    { method: "POST", body: JSON.stringify({ value }) },
+  )) as { version?: number } | null;
+  return typeof res?.version === "number" ? res.version : null;
+}
+
+export async function mintDeployToken(token: string, appName: string): Promise<string> {
+  const res = (await flyFetch(token, `/apps/${encodeURIComponent(appName)}/deploy_token`, {
+    method: "POST",
+    body: JSON.stringify({}),
+  })) as { token?: string } | string | null;
+  const minted = typeof res === "string" ? res : res?.token;
+  if (!minted) throw new FlyApiError(502, "Fly returned no deploy token");
+  return minted;
+}
+
+export type PlaceholderMachine = {
+  region: string;
+  cpus: number;
+  memoryMb: number;
+  minSecretsVersion: number | null;
+};
+
+export const PLACEHOLDER_IMAGE = "flyio/hellofly:latest";
+export const PLACEHOLDER_PORT = 8080;
+
+export async function createPlaceholderMachine(token: string, appName: string, m: PlaceholderMachine): Promise<void> {
+  await flyFetch(token, `/apps/${encodeURIComponent(appName)}/machines`, {
+    method: "POST",
+    body: JSON.stringify({
+      region: m.region,
+      ...(m.minSecretsVersion ? { min_secrets_version: m.minSecretsVersion } : {}),
+      config: {
+        image: PLACEHOLDER_IMAGE,
+        guest: { cpu_kind: "shared", cpus: m.cpus, memory_mb: m.memoryMb },
+        services: [
+          {
+            protocol: "tcp",
+            internal_port: PLACEHOLDER_PORT,
+            autostop: "stop",
+            autostart: true,
+            min_machines_running: 0,
+            ports: [
+              { port: 80, handlers: ["http"], force_https: true },
+              { port: 443, handlers: ["http", "tls"] },
+            ],
+          },
+        ],
+      },
+    }),
   });
 }
 

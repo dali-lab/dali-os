@@ -14,6 +14,7 @@ import { Tooltip } from "~/components/ui/floating";
 import { DocEditor } from "~/components/doc";
 import { modalCardClass, useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
+import { TextInput } from "~/components/ui/TextInput";
 
 // Template management, moved out of the (removed) Templates subtab into a modal
 // launched from the Mentorship notes subtab. Core-only — the caller gates the
@@ -369,8 +370,8 @@ function TemplateDetail({
         >
           <ChevronLeft className="w-5 h-5" aria-hidden />
         </button>
-        <input
-          type="text"
+        <TextInput
+          variant="bare"
           value={name}
           onChange={(e) => {
             setName(e.target.value);
@@ -378,10 +379,7 @@ function TemplateDetail({
           }}
           aria-label="Template name"
           placeholder="Template name"
-          className={cn(
-            "flex-1 min-w-0 font-heading text-base font-semibold text-foreground bg-transparent border-b border-transparent focus:outline-none",
-            "focus:border-os-accent",
-          )}
+          className="min-w-0 flex-1 rounded-none border-b border-transparent font-heading text-base font-semibold text-foreground focus:border-os-accent"
         />
         <span className="text-xs text-muted-foreground whitespace-nowrap">
           {status === "saving"

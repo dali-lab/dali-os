@@ -1,8 +1,12 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/hiring/lib/cycle-update.server", () => ({ updateCycle: vi.fn() }));
+vi.mock("~/hiring/lib/cycle-challenge.server", () => ({ unlinkChallengeForm: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
+import { updateCycle } from "~/hiring/lib/cycle-update.server";
+import { unlinkChallengeForm } from "~/hiring/lib/cycle-challenge.server";
 import { loadFormHiringLinks, unlinkHiringForm } from "~/forms/lib/form-links.server";
 
 const db = prisma as any;
@@ -77,14 +81,14 @@ describe("unlinkHiringForm, application form", () => {
     const res = await unlinkHiringForm({ formId: "f1", linkType: "application", cycleId: "c1" }, "u1");
 
     expect(res).toEqual({ ok: true });
-    expect(db.applicationCycle.update).toHaveBeenCalledWith({ where: { id: "c1" }, data: { applicationFormId: null } });
+    expect(updateCycle).toHaveBeenCalledWith({ cycleId: "c1", data: { applicationFormId: null }, actorId: "u1" });
   });
 
   it("requires a cycle id", async () => {
     expect(await unlinkHiringForm({ formId: "f1", linkType: "application" }, "u1")).toEqual({
       error: "cycleId is required for application unlink",
     });
-    expect(db.applicationCycle.update).not.toHaveBeenCalled();
+    expect(updateCycle).not.toHaveBeenCalled();
   });
 
   it("refuses when the cycle's application form is a different form", async () => {
@@ -93,7 +97,7 @@ describe("unlinkHiringForm, application form", () => {
     expect(await unlinkHiringForm({ formId: "f1", linkType: "application", cycleId: "c1" }, "u1")).toEqual({
       error: "This cycle isn't linked to this form",
     });
-    expect(db.applicationCycle.update).not.toHaveBeenCalled();
+    expect(updateCycle).not.toHaveBeenCalled();
   });
 
   it("refuses when the cycle doesn't exist", async () => {
@@ -102,7 +106,7 @@ describe("unlinkHiringForm, application form", () => {
     expect(await unlinkHiringForm({ formId: "f1", linkType: "application", cycleId: "c1" }, "u1")).toEqual({
       error: "This cycle isn't linked to this form",
     });
-    expect(db.applicationCycle.update).not.toHaveBeenCalled();
+    expect(updateCycle).not.toHaveBeenCalled();
   });
 
   it("refuses once the latest status is past Draft", async () => {
@@ -111,7 +115,7 @@ describe("unlinkHiringForm, application form", () => {
     expect(await unlinkHiringForm({ formId: "f1", linkType: "application", cycleId: "c1" }, "u1")).toEqual({
       error: "Cannot unlink — cycle is no longer a draft",
     });
-    expect(db.applicationCycle.update).not.toHaveBeenCalled();
+    expect(updateCycle).not.toHaveBeenCalled();
   });
 });
 
@@ -124,7 +128,10 @@ describe("unlinkHiringForm, challenge form", () => {
     const res = await unlinkHiringForm({ formId: "f1", linkType: "challenge", cycleDomainFormId: "cdf1" }, "u1");
 
     expect(res).toEqual({ ok: true });
-    expect(db.cycleDomainForm.delete).toHaveBeenCalledWith({ where: { id: "cdf1" } });
+    expect(unlinkChallengeForm).toHaveBeenCalledWith({
+      link: { id: "cdf1", formId: "f1", applicationCycleId: "c1" },
+      actorId: "u1",
+    });
   });
 
   it("requires a link id", async () => {
@@ -147,7 +154,7 @@ describe("unlinkHiringForm, challenge form", () => {
     expect(await unlinkHiringForm({ formId: "f1", linkType: "challenge", cycleDomainFormId: "cdf1" }, "u1")).toEqual({
       error: "Challenge form link not found",
     });
-    expect(db.cycleDomainForm.delete).not.toHaveBeenCalled();
+    expect(unlinkChallengeForm).not.toHaveBeenCalled();
   });
 
   it("refuses once the cycle is past Draft", async () => {
@@ -156,7 +163,7 @@ describe("unlinkHiringForm, challenge form", () => {
     const res = await unlinkHiringForm({ formId: "f1", linkType: "challenge", cycleDomainFormId: "cdf1" }, "u1");
 
     expect(res).toEqual({ error: "Cannot unlink — cycle is no longer a draft" });
-    expect(db.cycleDomainForm.delete).not.toHaveBeenCalled();
+    expect(unlinkChallengeForm).not.toHaveBeenCalled();
   });
 
   it("refuses when an applicant in that cycle already answered a version of the form", async () => {
@@ -168,6 +175,6 @@ describe("unlinkHiringForm, challenge form", () => {
     expect(db.domainApplication.count).toHaveBeenCalledWith({
       where: { challengeFormVersion: { formId: "f1" }, application: { applicationCycleId: "c1" } },
     });
-    expect(db.cycleDomainForm.delete).not.toHaveBeenCalled();
+    expect(unlinkChallengeForm).not.toHaveBeenCalled();
   });
 });

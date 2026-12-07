@@ -3031,6 +3031,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
           "cycle",
           "guide",
           "helpArticle",
+          "devDoc",
           "resources"
         ],
         "description": "Return only this category and page through it with limit and cursor."
@@ -7669,7 +7670,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "list_infrastructure",
-  "description": "Read-only view of the Fly.io + Neon fleet for all projects. Returns per-project app/machine counts, Neon project/endpoint states, and the Neon plan with estimated month-to-date and last-month dollars (from published rates; the invoice is authoritative). Requires the infra-dashboard feature flag and Core access.",
+  "description": "Read-only view of the Fly.io + Neon fleet for all projects. Returns per-project app/machine counts, Neon project/endpoint states, a Vaultwarden group summary (members, not staffed, awaiting confirm, without 2FA), and the Neon plan with estimated month-to-date and last-month dollars (from published rates; the invoice is authoritative). Requires the infra-dashboard feature flag and Core access.",
   "inputSchema": {
     "type": "object",
     "properties": {},
@@ -7839,6 +7840,25 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
     "additionalProperties": false
   },
   "requiredScope": "mcp:admin"
+}
+{
+  "name": "get_project_infrastructure",
+  "description": "One project's cloud infrastructure, as the project's Infrastructure page shows it: overall status, Fly apps (running first; long-asleep apps folded) and each Neon database with its branches as a tree from Neon's parent links, estimated Fly and Neon cost this month and last, and requests and server errors for the last 30 days. Core also gets who on the roster is missing from Neon, Fly and Vaultwarden; a member gets their own access. Requires the infra-dashboard feature flag.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "projectId": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Project.id, as returned by \`list_projects\`."
+      }
+    },
+    "required": [
+      "projectId"
+    ],
+    "additionalProperties": false
+  },
+  "requiredScope": "mcp:read"
 }
 {
   "name": "list_board_tasks",
@@ -8496,7 +8516,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "manage_epic",
-  "description": "Manage project epics. Pass \`action\` to select the operation:\\n- \`create\`: create an epic. Requires: projectId, title. Optional statusOverride.\\n- \`update\`: edit an epic's title, description, dates or statusOverride. Requires: epicId. An epic's status is computed from its stories and loose tasks (returned as status, with computedStatus and statusOverride); set statusOverride to pin it, null to follow the tasks again. The legacy status field no longer changes what is shown.\\n- \`delete\`: delete an epic and all of its stories; their tasks stay but lose the epic and story link. Requires: epicId.\\n- \`provision_description_doc\`: get (creating if needed) the collab doc ID for the epic's rich description, seeded from its plain-text description when empty. Returns { descriptionDocId }. Requires: epicId.",
+  "description": "Manage project epics. Pass \`action\` to select the operation:\\n- \`create\`: create an epic. Requires: projectId, title. Optional statusOverride.\\n- \`update\`: edit an epic's title, description, dates or statusOverride. Requires: epicId. An epic's status is computed from its stories and loose tasks (returned as status, with computedStatus and statusOverride); set statusOverride to pin it, null to follow the tasks again.\\n- \`delete\`: delete an epic and all of its stories; their tasks stay but lose the epic and story link. Requires: epicId.\\n- \`provision_description_doc\`: get (creating if needed) the collab doc ID for the epic's rich description, seeded from its plain-text description when empty. Returns { descriptionDocId }. Requires: epicId.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -8522,17 +8542,6 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
       "description": {
         "type": "string",
         "maxLength": 5000
-      },
-      "status": {
-        "type": "string",
-        "enum": [
-          "Backlog",
-          "Open",
-          "InProgress",
-          "Done",
-          "Cancelled"
-        ],
-        "description": "Legacy status column, kept for the old board. The displayed status is computed from the epic's tasks; use statusOverride to pin it."
       },
       "statusOverride": {
         "type": [
@@ -8572,7 +8581,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "manage_story",
-  "description": "Manage user stories under epics. Pass \`action\` to select the operation:\\n- \`create\`: create a user story. Requires: epicId, title. Optional statusOverride.\\n- \`update\`: edit a story's title, notes, dates, priority, PRD fields, dependencies or statusOverride. Requires: storyId. A story's status is computed from its tasks (returned as status, with computedStatus and statusOverride); set statusOverride to pin it, null to follow the tasks again. The legacy status field no longer changes what is shown.\\n- \`set_checklist\`: replace the story's checklist. Requires: storyId, items (empty array clears).\\n- \`comment\`: add a comment to the story. Requires: storyId, body. Read comments with list_comments (targetType story).\\n- \`delete\`: delete a user story; its tasks stay and lose the story link. Requires: storyId.",
+  "description": "Manage user stories under epics. Pass \`action\` to select the operation:\\n- \`create\`: create a user story. Requires: epicId, title. Optional statusOverride.\\n- \`update\`: edit a story's title, notes, dates, priority, PRD fields, dependencies or statusOverride. Requires: storyId. A story's status is computed from its tasks (returned as status, with computedStatus and statusOverride); set statusOverride to pin it, null to follow the tasks again.\\n- \`set_checklist\`: replace the story's checklist. Requires: storyId, items (empty array clears).\\n- \`comment\`: add a comment to the story. Requires: storyId, body. Read comments with list_comments (targetType story).\\n- \`delete\`: delete a user story; its tasks stay and lose the story link. Requires: storyId.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -8599,15 +8608,6 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
       "notes": {
         "type": "string",
         "maxLength": 5000
-      },
-      "status": {
-        "type": "string",
-        "enum": [
-          "Todo",
-          "InProgress",
-          "Done"
-        ],
-        "description": "Legacy status column, kept for the old board. The displayed status is computed from the story's tasks; use statusOverride to pin it."
       },
       "statusOverride": {
         "type": [
@@ -10258,13 +10258,13 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "read_help",
-  "description": "Read the DALI OS help: how the platform works and how to do things in it (booking rooms, staffing, hiring, Drive, settings and so on). Without a slug, lists the articles you can see (slug, title, summary). With a slug, returns that article in Markdown. Read-only.",
+  "description": "Read the DALI OS help: how the platform works and how to do things in it (booking rooms, staffing, hiring, Drive, settings and so on). Without a slug, lists the articles you can see (slug, title, summary). With a slug, returns that article in Markdown. A slug like docs/building/overview reads a developer docs page. Read-only.",
   "inputSchema": {
     "type": "object",
     "properties": {
       "slug": {
         "type": "string",
-        "description": "An article's slug from the list. Omit to list articles."
+        "description": "An article's slug from the list, or docs/<page> for a developer docs page. Omit to list articles."
       }
     },
     "additionalProperties": false
@@ -11367,5 +11367,33 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
     "additionalProperties": false
   },
   "requiredScope": "mcp:write"
+}
+{
+  "name": "list_events",
+  "description": "Page through events, the record of changes made in DALI OS, oldest first. Pass \`after\` (a position from a previous response's \`next\`) to read what happened since; without it, returns no events and the current position to start from. Only events you could see in the app are returned. Read-only.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "after": {
+        "type": "string",
+        "description": "Position cursor from a previous response. Omit to start from now."
+      },
+      "types": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "Only these event types, e.g. task.status.changed."
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 500,
+        "description": "Page size, up to 500. Default 100."
+      }
+    },
+    "additionalProperties": false
+  },
+  "requiredScope": "mcp:read"
 }"
 `;

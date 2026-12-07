@@ -181,7 +181,8 @@ describe("buildAuditWhere", () => {
     const where = buildAuditWhere({ ...EMPTY, area: "staffing" });
     const actions = (where.action as { in: string[] }).in;
     expect(actions).toContain("staffing.assign");
-    expect(actions.every((a) => a.startsWith("staffing."))).toBe(true);
+    expect(actions).toContain("term-form.open");
+    expect(actions.every((a) => a.startsWith("staffing.") || a.startsWith("term-form."))).toBe(true);
   });
 
   it("lets an explicit action win over the area", () => {

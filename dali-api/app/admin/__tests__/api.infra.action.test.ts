@@ -12,6 +12,7 @@ vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: vi.fn() }));
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
 vi.mock("~/lib/infra/project-infra.server", () => ({ getProjectInfraCreds: vi.fn() }));
 vi.mock("~/lib/infra/fly.server", () => ({
+  listApps: vi.fn(),
   machineAction: vi.fn(),
   scaleMachine: vi.fn(),
   destroyApp: vi.fn(),
@@ -65,7 +66,6 @@ const ADMIN_BODIES: Record<string, Record<string, unknown>> = {
     neonProjectId: "n1",
     branchId: "b1",
   },
-  reap: { intent: "reap", projectId: "p1", kind: "fly-app", app: "client-app" },
 };
 
 const CORE_BODIES: Record<string, Record<string, unknown>> = {
@@ -273,8 +273,7 @@ describe("infra action per-intent behavior", () => {
     );
   });
 
-  it("neon.endpoint polls operations, tolerates poll failure, and audits", async () => {
-    m(neon.pollOperations).mockRejectedValue(new Error("timeout"));
+  it("neon.endpoint polls operations and audits", async () => {
     const res = await call(CORE_BODIES["neon.endpoint"]);
     expect(res.status).toBe(200);
     expect(neon.endpointAction).toHaveBeenCalledWith("n1", "e1", "suspend");
@@ -282,6 +281,14 @@ describe("infra action per-intent behavior", () => {
     expect(logAuditEvent).toHaveBeenCalledWith(
       expect.objectContaining({ action: "infra.neon.endpoint", targetId: "e1" }),
     );
+  });
+
+  it("neon.endpoint reports a failed Neon operation instead of ok, and doesn't audit it", async () => {
+    m(neon.pollOperations).mockRejectedValue(Object.assign(new Error("Neon couldn't finish suspend_compute: boom"), { name: "NeonOperationError" }));
+    const res = await call(CORE_BODIES["neon.endpoint"]);
+    expect(res.status).toBe(502);
+    expect(await res.json()).toEqual({ error: "Neon couldn't finish that change." });
+    expect(logAuditEvent).not.toHaveBeenCalled();
   });
 
   it("neon.autoscale only sends the provided fields", async () => {
@@ -393,6 +400,26 @@ describe("infra action per-intent behavior", () => {
       });
     });
 
+    it("neon.project.create links and audits the new database before reporting a failed setup", async () => {
+      m(neon.pollOperations).mockRejectedValue(new Error("Neon couldn't finish start_compute"));
+      const res = await call(ADMIN_BODIES["neon.project.create"]);
+      expect(res.status).toBe(502);
+      expect(prisma.project.update).toHaveBeenCalledWith({
+        where: { id: "p1" },
+        data: { neonProjectIds: { push: "new-n" } },
+      });
+      expect(logAuditEvent).toHaveBeenCalledWith(
+        expect.objectContaining({ action: "infra.neon.project.create", targetId: "new-n" }),
+      );
+    });
+
+    it("neon.branch.delete reports a failed delete instead of ok, and doesn't audit it", async () => {
+      m(neon.pollOperations).mockRejectedValue(new Error("Neon couldn't finish delete_timeline"));
+      const res = await call(ADMIN_BODIES["neon.branch.delete"]);
+      expect(res.status).toBe(502);
+      expect(logAuditEvent).not.toHaveBeenCalled();
+    });
+
     it("neon.project.create skips the project update when Neon returns no id", async () => {
       m(neon.createProject).mockResolvedValue({ projectId: null, operations: [] });
       await call(ADMIN_BODIES["neon.project.create"]);
@@ -412,58 +439,11 @@ describe("infra action per-intent behavior", () => {
     });
   });
 
-  describe("reap", () => {
-    beforeEach(() => m(isAdmin).mockResolvedValue(true));
-
-    it("fly-app destroys the app and requires app", async () => {
-      await call(ADMIN_BODIES.reap);
-      expect(fly.destroyApp).toHaveBeenCalledWith("fly-write-fake", "client-app");
-      const res = await call({ intent: "reap", projectId: "p1", kind: "fly-app" });
-      expect(await res.json()).toEqual({ error: "app required" });
-    });
-
-    it("fly-app refuses a protected app", async () => {
-      const res = await call({ ...ADMIN_BODIES.reap, app: "dali-api-staging" });
-      expect(res.status).toBe(403);
-      expect(fly.destroyApp).not.toHaveBeenCalled();
-    });
-
-    it("neon-branch deletes the branch and requires both ids", async () => {
-      await call({ intent: "reap", projectId: "p1", kind: "neon-branch", neonProjectId: "n1", branchId: "b1" });
-      expect(neon.deleteBranch).toHaveBeenCalledWith("n1", "b1");
-      const res = await call({ intent: "reap", projectId: "p1", kind: "neon-branch", neonProjectId: "n1" });
-      expect(res.status).toBe(400);
-    });
-
-    it("neon-endpoint suspends (never deletes) and requires both ids", async () => {
-      await call({ intent: "reap", projectId: "p1", kind: "neon-endpoint", neonProjectId: "n1", endpointId: "e1" });
-      expect(neon.endpointAction).toHaveBeenCalledWith("n1", "e1", "suspend");
-      const res = await call({ intent: "reap", projectId: "p1", kind: "neon-endpoint", endpointId: "e1" });
-      expect(res.status).toBe(400);
-    });
-
-    it("refuses protected Neon projects and audits reaps with their kind", async () => {
-      process.env.INFRA_PROTECTED_NEON_PROJECTS = "n1";
-      const res = await call({ intent: "reap", projectId: "p1", kind: "neon-branch", neonProjectId: "n1", branchId: "b1" });
-      expect(res.status).toBe(403);
-      expect(neon.deleteBranch).not.toHaveBeenCalled();
-      delete process.env.INFRA_PROTECTED_NEON_PROJECTS;
-      await call({ intent: "reap", projectId: "p1", kind: "neon-branch", neonProjectId: "n1", branchId: "b1" });
-      expect(logAuditEvent).toHaveBeenCalledWith(
-        expect.objectContaining({
-          action: "infra.reap",
-          targetId: "b1",
-          metadata: { projectId: "p1", kind: "neon-branch" },
-        }),
-      );
-    });
-  });
-
-  it("returns 502 with the message when the provider call fails, without auditing", async () => {
-    m(fly.machineAction).mockRejectedValue(new Error("fly exploded"));
+  it("returns 502 with plain copy when the provider call fails, without auditing", async () => {
+    m(fly.machineAction).mockRejectedValue(Object.assign(new Error("Fly API 401 on /apps/x: {token}"), { name: "FlyApiError", status: 401 }));
     const res = await call(CORE_BODIES["fly.machine"]);
     expect(res.status).toBe(502);
-    expect(await res.json()).toEqual({ error: "fly exploded" });
+    expect(await res.json()).toEqual({ error: "Fly didn't accept the org token. Paste a new one to continue." });
     expect(logAuditEvent).not.toHaveBeenCalled();
   });
 });
@@ -489,7 +469,6 @@ describe("infra action protected resources", () => {
     { ...CORE_BODIES["fly.machine"], app: "dali-api-prod", kind: "suspend" },
     { ...CORE_BODIES["fly.scale"], app: "dali-api-prod" },
     { ...ADMIN_BODIES["fly.destroy"], app: "dali-api-prod" },
-    { ...ADMIN_BODIES.reap, app: "dali-api-prod" },
   ];
   const PROTECTED_NEON_BODIES = [
     { ...CORE_BODIES["neon.endpoint"], kind: "suspend" },
@@ -499,8 +478,6 @@ describe("infra action protected resources", () => {
     ADMIN_BODIES["neon.quota"],
     ADMIN_BODIES["neon.project.delete"],
     ADMIN_BODIES["neon.branch.delete"],
-    { intent: "reap", projectId: "p1", kind: "neon-endpoint", neonProjectId: "n1", endpointId: "e1" },
-    { intent: "reap", projectId: "p1", kind: "neon-branch", neonProjectId: "n1", branchId: "b1" },
   ];
 
   it.each([false, true])("refuses every mutation on a protected Fly app (admin=%s)", async (admin) => {
@@ -524,13 +501,45 @@ describe("infra action protected resources", () => {
 });
 
 describe("infra action resource membership", () => {
+  const WHOLE_ORG = { ...CREDS, flyWholeOrg: true, flyOrgSlug: "client-org", flyReadToken: "org-tok", flyAppNames: [] };
+
+  it("allows any app Fly lists in a whole-org project's org", async () => {
+    m(getProjectInfraCreds).mockResolvedValue(WHOLE_ORG);
+    m(fly.listApps).mockResolvedValue([{ name: "client-app" }, { name: "student-made" }]);
+    const res = await call({ ...CORE_BODIES["fly.machine"], app: "student-made" });
+    expect(res.status).toBe(200);
+    expect(fly.listApps).toHaveBeenCalledWith("org-tok", "client-org");
+    expect(fly.machineAction).toHaveBeenCalledWith("fly-write-fake", "student-made", "m1", "restart");
+  });
+
+  it("refuses an app outside a whole-org project's org", async () => {
+    m(getProjectInfraCreds).mockResolvedValue(WHOLE_ORG);
+    m(fly.listApps).mockResolvedValue([{ name: "client-app" }]);
+    const res = await call({ ...CORE_BODIES["fly.machine"], app: "stranger" });
+    expect(res.status).toBe(403);
+    expectNoWrites();
+  });
+
+  it("refuses a whole-org project with no Fly token without calling Fly", async () => {
+    m(getProjectInfraCreds).mockResolvedValue({ ...WHOLE_ORG, flyReadToken: null });
+    expect((await call(CORE_BODIES["fly.machine"])).status).toBe(403);
+    expect(fly.listApps).not.toHaveBeenCalled();
+    expectNoWrites();
+  });
+
+  it("still guards protected apps in a whole-org project", async () => {
+    m(getProjectInfraCreds).mockResolvedValue(WHOLE_ORG);
+    m(fly.listApps).mockResolvedValue([{ name: "dali-api-prod" }]);
+    expect((await call({ ...CORE_BODIES["fly.machine"], app: "dali-api-prod" })).status).toBe(403);
+    expectNoWrites();
+  });
+
   it("refuses a Fly app that is not linked to the project", async () => {
     m(isAdmin).mockResolvedValue(true);
     for (const body of [
       { ...CORE_BODIES["fly.machine"], app: "stranger" },
       { ...CORE_BODIES["fly.scale"], app: "stranger" },
       { ...ADMIN_BODIES["fly.destroy"], app: "stranger" },
-      { ...ADMIN_BODIES.reap, app: "stranger" },
     ]) {
       const res = await call(body);
       expect(res.status).toBe(403);
@@ -547,7 +556,6 @@ describe("infra action resource membership", () => {
       { ...ADMIN_BODIES["neon.quota"], neonProjectId: "other" },
       { ...ADMIN_BODIES["neon.project.delete"], neonProjectId: "other" },
       { ...ADMIN_BODIES["neon.branch.delete"], neonProjectId: "other" },
-      { intent: "reap", projectId: "p1", kind: "neon-endpoint", neonProjectId: "other", endpointId: "e1" },
     ]) {
       expect((await call(body)).status).toBe(403);
     }

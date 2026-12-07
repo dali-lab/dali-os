@@ -51,6 +51,7 @@ const tileRow = (id: string, extra: Record<string, unknown> = {}) => ({
   takenAt: null,
   feedAt: T0,
   album: null,
+  authorId: "a",
   author: { id: "a", firstName: "Ann", lastName: "Lee", photoUrl: null, classYear: 2027 },
   reactions: [],
   _count: { comments: 0 },
@@ -67,7 +68,8 @@ const near = (id: string, sim: number, vec: number[], authorId = id, albumId: st
 
 type FindManyArgs = { where: { AND: Record<string, unknown>[] } };
 const has = (args: FindManyArgs, key: string) => args.where.AND.some((c) => key in c);
-const clause = (args: FindManyArgs, key: string) => args.where.AND.find((c) => key in c)?.[key] as never;
+type IdFilter = { in?: string[]; notIn?: string[]; not?: string };
+const clause = (args: FindManyArgs, key: string) => args.where.AND.find((c) => key in c)?.[key] as IdFilter | undefined;
 
 // findMany answers by shape: the album strip, the batch strip, the nearest photos, or the recency fill.
 function stubFindMany({
@@ -138,7 +140,7 @@ describe("loadSimilarPosts", () => {
     expect(result!.similar.map((p) => p.id)).toEqual(["a", "other", "dup", "new1"]);
     const fillArgs = db.galleryPost.findMany.mock.calls.map((c) => c[0]).find((a) => clause(a, "id")?.notIn);
     expect(fillArgs.take).toBe(GALLERY_PAGE_SIZE - 3);
-    expect(clause(fillArgs, "id").notIn).toEqual(expect.arrayContaining(["t", "a", "dup", "other"]));
+    expect(clause(fillArgs, "id")!.notIn).toEqual(expect.arrayContaining(["t", "a", "dup", "other"]));
   });
 
   it("caps one album at 3 photos in the similar grid", async () => {
@@ -220,7 +222,6 @@ describe("loadSimilarPosts", () => {
 
 describe("search with embeddings", () => {
   const query = (over: Partial<Parameters<typeof loadGalleryPage>[1]> = {}) => ({
-    mine: false,
     by: null,
     q: "group photo",
     cursor: null,
@@ -278,15 +279,22 @@ describe("search with embeddings", () => {
     expect(fetched.where.AND).toContainEqual(visibleTo(member));
   });
 
-  it("scopes photo matches to the album, and applies mine and by to both searches", async () => {
+  it("scopes photo matches to the album, and applies the person and term to both searches", async () => {
     textMatches([]);
-    await loadGalleryPage(member, query({ album: "gala", by: "ada", mine: true }));
+    const from = new Date("2024-03-25T00:00:00Z");
+    const to = new Date("2024-06-20T00:00:00Z");
+    await loadGalleryPage(member, query({ album: "gala", by: "ada", term: { code: "24S", from, to } }));
     const [sql, ...params] = db.$queryRawUnsafe.mock.calls[0];
     expect(sql).toContain(`p."albumId" = $`);
     expect(sql).toContain(`p."authorId" = $`);
-    expect(params).toEqual(expect.arrayContaining(["gala", "ada", "me"]));
+    expect(sql).toContain(`p."feedAt" >= $`);
+    expect(sql).toContain(`p."feedAt" < $`);
+    expect(sql).toContain(`NOT EXISTS (SELECT 1 FROM "GalleryReport"`);
+    expect(params).toEqual(expect.arrayContaining(["gala", "ada", "me", from, to]));
     const textWhere = db.galleryPost.findMany.mock.calls[0][0].where.AND;
-    expect(textWhere).toEqual(expect.arrayContaining([{ albumId: "gala" }, { authorId: "ada" }, { authorId: "me" }]));
+    expect(textWhere).toEqual(
+      expect.arrayContaining([{ albumId: "gala" }, { authorId: "ada" }, { feedAt: { gte: from, lt: to } }]),
+    );
   });
 
   it("uses name and caption results only when the text embed is slow or fails", async () => {

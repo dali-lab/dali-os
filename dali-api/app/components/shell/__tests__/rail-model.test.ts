@@ -74,11 +74,14 @@ describe("badgeLabel", () => {
 });
 
 describe("userMenuEntries", () => {
-  const urls = (o: { releaseNotes: boolean; desktopDownload: boolean }) =>
-    userMenuEntries(o).map((i) => i.url);
+  const urls = (o: { releaseNotes: boolean; desktopDownload: boolean }) => userMenuEntries(o).map((i) => i.url);
 
   it("lists the base items", () => {
     expect(urls({ releaseNotes: false, desktopDownload: false })).toEqual(["/profile", "/settings", "/help"]);
+  });
+
+  it("has no Developer docs entry, as those pages live in Help", () => {
+    expect(urls({ releaseNotes: true, desktopDownload: true })).not.toContain("/docs");
   });
 
   it("adds What's new only with release notes", () => {

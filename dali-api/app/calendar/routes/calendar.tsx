@@ -20,7 +20,6 @@ import { getZonedYMD, zonedWallTimeUtc } from "~/lib/timezone";
 import { EventComposer, type ComposerState } from "~/calendar/components/composer";
 import { CalendarSearchBar } from "~/calendar/components/CalendarSearchBar";
 import { WorkingHoursPopover } from "~/calendar/components/WorkingHoursPopover";
-import { CalendarManagerModal } from "~/calendar/components/CalendarManagerModal";
 import { ClassesManagerModal } from "~/calendar/components/ClassesManager";
 import { formatDayRange, formatPayPeriod, payPeriodFor } from "~/lib/pay-period";
 import { useToast } from "~/components/ui/toast";
@@ -31,6 +30,7 @@ import { entriesInHoursScope, timesheetWeekBounds } from "~/calendar/lib/timeshe
 import type { Route } from "./+types/calendar";
 import { Tooltip, InfoTip } from "~/components/ui/floating";
 import { buttonClasses } from "~/components/ui/Button";
+import { SegmentedTabButtons } from "~/components/ui/SegmentedTabs";
 import { Select } from "~/components/ui/floating";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
@@ -360,7 +360,6 @@ function CalendarScreen({ data }: { data: LoaderData }) {
   // (from the layer row). Null anchor = closed.
   const [hoursAnchor, setHoursAnchor] = useState<DOMRect | null>(null);
   const [classesOpen, setClassesOpen] = useState(false);
-  const [calMgrOpen, setCalMgrOpen] = useState(false);
   const [composer, setComposer] = useState<ComposerState | null>(null);
   // A DALI meeting handed off from the edit popover to the full editor.
   const [editMeetingId, setEditMeetingId] = useState<string | null>(null);
@@ -498,6 +497,28 @@ function CalendarScreen({ data }: { data: LoaderData }) {
   const rangeStartIso = rangeStart.toISOString();
   const rangeEndIso = rangeEnd.toISOString();
 
+  // Slide the grid toward the direction of travel when the visible range
+  // changes. Animated with the Web Animations API on the existing node (no
+  // keyed remount), so the week grid's scroll position survives the hop.
+  const gridSectionRef = useRef<HTMLElement | null>(null);
+  const prevRangeRef = useRef<string | null>(null);
+  useEffect(() => {
+    const prev = prevRangeRef.current;
+    prevRangeRef.current = rangeStartIso;
+    if (prev == null || prev === rangeStartIso) return;
+    const el = gridSectionRef.current;
+    if (!el || typeof el.animate !== "function") return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const dir = rangeStartIso > prev ? 1 : -1;
+    el.animate(
+      [
+        { transform: `translateX(${dir * 28}px)`, opacity: 0.35 },
+        { transform: "translateX(0)", opacity: 1 },
+      ],
+      { duration: 240, easing: "cubic-bezier(0.2, 0, 0, 1)" },
+    );
+  }, [rangeStartIso]);
+
   // On mobile, default to "day" view so the single-column layout is usable
   // without horizontal scrolling through a compressed 7-day week grid.
   const isMobile = useIsMobile();
@@ -516,7 +537,6 @@ function CalendarScreen({ data }: { data: LoaderData }) {
     Boolean(timesheetSel) ||
     Boolean(logHours) ||
     classesOpen ||
-    calMgrOpen ||
     createModalOpen ||
     Boolean(searchAnchor) ||
     Boolean(hoursAnchor);
@@ -826,32 +846,30 @@ function CalendarScreen({ data }: { data: LoaderData }) {
           />
         )}
 
-        <div className="ml-auto flex items-center gap-2">
+        <div data-testid="calendar-toolbar" className="ml-auto flex items-center gap-2 max-md:flex-wrap">
           <>
 
               {/* What the grid *is*, where the view switcher used to sit. The
                   view (month/week/day/agenda) moved to the rail, above the
                   mini-month, since both answer "which dates am I looking at". */}
-              <div className="inline-flex rounded-lg bg-muted p-0.5" role="tablist" aria-label="Grid mode">
-                {([false, true] as const).map((logged) => (
-                  <button
-                    key={String(logged)}
-                    type="button"
-                    role="tab"
-                    aria-selected={layers.logged === logged}
-                    onClick={() => setLayer("logged", logged)}
-                    className={cn(
-                      "inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-sm font-medium transition-colors",
-                      layers.logged === logged
-                        ? "bg-card text-foreground shadow-sm"
-                        : "text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    {logged ? <Clock3 className="h-3.5 w-3.5" /> : <CalendarDays className="h-3.5 w-3.5" />}
-                    {logged ? "Timesheet" : "Calendar"}
-                  </button>
-                ))}
-              </div>
+              <SegmentedTabButtons
+                size="toolbar"
+                label="Grid mode"
+                items={[
+                  {
+                    label: "Calendar",
+                    icon: CalendarDays,
+                    active: !layers.logged,
+                    onClick: () => setLayer("logged", false),
+                  },
+                  {
+                    label: "Timesheet",
+                    icon: Clock3,
+                    active: layers.logged,
+                    onClick: () => setLayer("logged", true),
+                  },
+                ]}
+              />
 
               <Tooltip content={ROOM_BOOKING_NAV_ITEM.label}>
                 <Link
@@ -909,6 +927,7 @@ function CalendarScreen({ data }: { data: LoaderData }) {
               overflow-x-auto lets the min-w-[640px] WeekGrid scroll rather
               than compress on narrow viewports. */}
           <section
+            ref={gridSectionRef}
             aria-busy={rangeLoading}
             className={cn(
               "flex min-w-0 flex-1 flex-col transition-opacity md:min-h-0 overflow-x-auto",
@@ -935,6 +954,7 @@ function CalendarScreen({ data }: { data: LoaderData }) {
                 <WeekGrid
                   fillAndScroll
                   clean
+                  fitWidth={isMobile && view === "day"}
                   days={days}
                   timezone={data.timezone}
                   clickDurationHours={data.defaultEventDurationMin / 60}
@@ -1045,9 +1065,6 @@ function CalendarScreen({ data }: { data: LoaderData }) {
       )}
       {editMeetingId && (
         <EditMeetingModal meetingId={editMeetingId} onClose={() => setEditMeetingId(null)} />
-      )}
-      {calMgrOpen && (
-        <CalendarManagerModal data={data} onClose={() => setCalMgrOpen(false)} />
       )}
       {searchAnchor && (
         <CalendarSearchBar

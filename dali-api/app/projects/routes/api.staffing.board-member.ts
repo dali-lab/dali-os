@@ -4,8 +4,7 @@ import { requireAuth, forbidden } from "~/lib/auth";
 import { primaryEmail } from "~/lib/display";
 import { canManageStaffing } from "~/lib/roles";
 import { withCors, handlePreflight } from "~/lib/cors";
-import { logAuditEvent } from "~/lib/audit";
-import { publishCycleChange } from "../lib/staffing-events.server";
+import { addStaffingBoardMember, removeStaffingBoardMember } from "../lib/staffing-roster.server";
 import { memberSearchWhere } from "../lib/member-search";
 
 // Staffing board membership for non-bidders.
@@ -134,17 +133,12 @@ export async function action({ request }: Route.ActionArgs) {
   }
 
   if (request.method === "DELETE") {
-    await prisma.staffingBoardMember.deleteMany({
-      where: { staffingCycleId: body.cycleId, userId: body.userId },
-    });
-    await logAuditEvent({
-      action: "staffing.board-member.remove",
-      userId: auth.user.sub,
-      targetId: body.userId,
-      metadata: { cycleId: body.cycleId },
+    await removeStaffingBoardMember({
+      cycleId: body.cycleId,
+      userId: body.userId,
+      actorId: auth.user.sub,
       request,
     });
-    publishCycleChange(body.cycleId);
     return withCors(request, Response.json({ ok: true }));
   }
 
@@ -157,25 +151,11 @@ export async function action({ request }: Route.ActionArgs) {
     return withCors(request, Response.json({ error: "User is not a DALI member" }, { status: 400 }));
   }
 
-  // Idempotent: re-adding an existing board member is a no-op.
-  await prisma.staffingBoardMember.upsert({
-    where: {
-      userId_staffingCycleId: { userId: body.userId, staffingCycleId: body.cycleId },
-    },
-    update: {},
-    create: {
-      userId: body.userId,
-      staffingCycleId: body.cycleId,
-      addedById: auth.user.sub,
-    },
-  });
-  await logAuditEvent({
-    action: "staffing.board-member.add",
-    userId: auth.user.sub,
-    targetId: body.userId,
-    metadata: { cycleId: body.cycleId },
+  await addStaffingBoardMember({
+    cycleId: body.cycleId,
+    userId: body.userId,
+    actorId: auth.user.sub,
     request,
   });
-  publishCycleChange(body.cycleId);
   return withCors(request, Response.json({ ok: true }));
 }

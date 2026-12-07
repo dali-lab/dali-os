@@ -1,4 +1,14 @@
 import { prisma } from "~/lib/db.server";
+import { blogPostRoomName } from "~/collab/roomName";
+import {
+  afterCommit,
+  emit,
+  emitMany,
+  MAX_EMIT_MANY,
+  memberActor,
+  withEventsTx,
+  type EventTx,
+} from "~/lib/events/emit.server";
 import type { Prisma } from "~/generated/prisma/client";
 import { requireStoriesViewer } from "~/lib/stories.server";
 import { isAdmin } from "~/lib/roles";
@@ -149,6 +159,68 @@ type ReviewPost = {
   author: { firstName: string | null; lastName: string | null };
 };
 
+type BlogCtx = { request?: Request; tx?: EventTx };
+
+export async function createBlogPost(
+  args: { authorId: string; title: string; summary?: string | null; visibility?: "Internal" | "Public" } & BlogCtx,
+): Promise<{ id: string }> {
+  const { authorId, title, summary, visibility } = args;
+  return withEventsTx(args.tx, async (db) => {
+    const post = await db.blogPost.create({
+      data: { title, authorId, ...(summary !== undefined && { summary }), ...(visibility && { visibility }) },
+      select: { id: true },
+    });
+    await emit(db, {
+      type: "blog_post.created",
+      entityId: post.id,
+      actor: memberActor(authorId),
+      data: {},
+      request: args.request,
+    });
+    return post;
+  });
+}
+
+type BlogDetails = {
+  title?: string;
+  summary?: string | null;
+  customCoverUrl?: string | null;
+  visibility?: "Internal" | "Public";
+};
+
+export async function updateBlogPostDetails(
+  postId: string,
+  details: BlogDetails,
+  actorId: string,
+  ctx: BlogCtx = {},
+): Promise<void> {
+  const { visibility, ...rest } = details;
+  await withEventsTx(ctx.tx, async (db) => {
+    const before = await db.blogPost.findUnique({ where: { id: postId }, select: { visibility: true } });
+    await db.blogPost.update({ where: { id: postId }, data: details });
+    const fields = Object.keys(rest);
+    if (fields.length > 0) {
+      await emit(db, {
+        type: "blog_post.updated",
+        entityId: postId,
+        actor: memberActor(actorId),
+        data: { fields },
+        request: ctx.request,
+      });
+    }
+    if (visibility && before && before.visibility !== visibility) {
+      await emit(db, {
+        type: "blog_post.visibility_changed",
+        entityId: postId,
+        actor: memberActor(actorId),
+        data: { visibility },
+        auditMetadata: { from: before.visibility },
+        request: ctx.request,
+      });
+    }
+  });
+}
+
 /**
  * The Publish button, whoever presses it. An Admin's press publishes (which is
  * also how a post in review gets approved); anyone else's sends the draft to
@@ -157,44 +229,105 @@ type ReviewPost = {
 export async function publishBlogPost(
   post: ReviewPost,
   actor: { id: string; canApprove: boolean },
+  ctx: BlogCtx = {},
 ): Promise<BlogStatus> {
   if (post.publishedAt) return "published";
   const where = { id: post.id };
   const link = `/stories/${post.id}`;
 
   if (actor.canApprove) {
-    await prisma.blogPost.update({ where, data: { publishedAt: new Date(), submittedAt: null } });
-    if (post.authorId !== actor.id) {
-      await notify({
+    await withEventsTx(ctx.tx, async (db) => {
+      const updated = await db.blogPost.update({
+        where,
+        data: { publishedAt: new Date(), submittedAt: null },
+        select: { visibility: true },
+      });
+      await emit(db, {
+        type: "blog_post.published",
+        entityId: post.id,
+        actor: memberActor(actor.id),
+        data: { visibility: updated.visibility },
+        request: ctx.request,
+      });
+    });
+    afterCommit(() => {
+      if (post.authorId === actor.id) return;
+      void notify({
         eventType: "blog.approved",
         createdByUserId: actor.id,
         message: { vars: { itemTitle: post.title }, link },
         recipients: [{ userId: post.authorId }],
-      });
-    }
+      }).catch((err) => console.error(`blog ${post.id}: approval notify failed`, err));
+    });
     return "published";
   }
 
   if (!post.submittedAt) {
-    await prisma.blogPost.update({ where, data: { submittedAt: new Date() } });
     const admins = await adminRecipientIds(actor.id);
-    await notify({
-      eventType: "blog.submitted",
-      createdByUserId: actor.id,
-      message: { vars: { personName: fullName(post.author), itemTitle: post.title }, link },
-      recipients: admins.map((userId) => ({ userId })),
+    await withEventsTx(ctx.tx, async (db) => {
+      await db.blogPost.update({ where, data: { submittedAt: new Date() } });
+      await emit(db, {
+        type: "blog_post.submitted",
+        entityId: post.id,
+        actor: memberActor(actor.id),
+        data: {},
+        request: ctx.request,
+      });
+    });
+    afterCommit(() => {
+      void notify({
+        eventType: "blog.submitted",
+        createdByUserId: actor.id,
+        message: { vars: { personName: fullName(post.author), itemTitle: post.title }, link },
+        recipients: admins.map((userId) => ({ userId })),
+      }).catch((err) => console.error(`blog ${post.id}: submit notify failed`, err));
     });
   }
   return "review";
 }
 
 /** Back to a draft: unpublishes, or withdraws a post from review. */
-export async function unpublishBlogPost(postId: string): Promise<void> {
-  await prisma.blogPost.update({
-    where: { id: postId },
-    // Only a published post holds a pin.
-    data: { publishedAt: null, submittedAt: null, frontPageRank: null },
+export async function unpublishBlogPost(postId: string, actorId: string, ctx: BlogCtx = {}): Promise<void> {
+  await withEventsTx(ctx.tx, async (db) => {
+    const before = await db.blogPost.findUnique({
+      where: { id: postId },
+      select: { publishedAt: true, submittedAt: true, frontPageRank: true },
+    });
+    await db.blogPost.update({
+      where: { id: postId },
+      // Only a published post holds a pin.
+      data: { publishedAt: null, submittedAt: null, frontPageRank: null },
+    });
+    if (!before || (!before.publishedAt && !before.submittedAt && before.frontPageRank === null)) return;
+    await emit(db, {
+      type: "blog_post.unpublished",
+      entityId: postId,
+      actor: memberActor(actorId),
+      data: {},
+      request: ctx.request,
+    });
   });
+}
+
+export async function deleteBlogPosts(postIds: string[], actorId: string, ctx: BlogCtx = {}): Promise<void> {
+  for (let i = 0; i < postIds.length; i += MAX_EMIT_MANY) {
+    const ids = postIds.slice(i, i + MAX_EMIT_MANY);
+    await withEventsTx(ctx.tx, async (db) => {
+      const removed = await db.blogPost.findMany({ where: { id: { in: ids } }, select: { id: true } });
+      await db.collabDocument.deleteMany({ where: { name: { in: ids.map(blogPostRoomName) } } });
+      await db.blogPost.deleteMany({ where: { id: { in: removed.map((p) => p.id) } } });
+      await emitMany(
+        db,
+        removed.map((p) => ({
+          type: "blog_post.deleted" as const,
+          entityId: p.id,
+          actor: memberActor(actorId),
+          data: {},
+          request: ctx.request,
+        })),
+      );
+    });
+  }
 }
 
 // A draft nobody wrote anything in: still "Untitled", with no body text, image
@@ -215,21 +348,40 @@ export const UNTOUCHED_DRAFT = {
 // follow newest first. Only a published post holds a pin. Every change is
 // worked out here from the stored order, never from what a browser last saw.
 
-/** Pin a post to the very top: ahead of everything already pinned. */
-export async function pinBlogPostToTop(postId: string): Promise<void> {
-  const first = await prisma.blogPost.aggregate({ _min: { frontPageRank: true } });
-  await prisma.blogPost.updateMany({
-    where: { id: postId, publishedAt: { not: null } },
-    data: { frontPageRank: (first._min.frontPageRank ?? 0) - 1 },
+async function emitPinChange(db: EventTx, postId: string, pinned: boolean, actorId: string, request?: Request) {
+  await emit(db, {
+    type: "blog_post.pin_changed",
+    entityId: postId,
+    actor: memberActor(actorId),
+    data: { pinned },
+    request,
   });
 }
 
-export async function unpinBlogPost(postId: string): Promise<void> {
-  await prisma.blogPost.updateMany({ where: { id: postId }, data: { frontPageRank: null } });
+/** Pin a post to the very top: ahead of everything already pinned. */
+export async function pinBlogPostToTop(postId: string, actorId: string, ctx: BlogCtx = {}): Promise<void> {
+  const first = await prisma.blogPost.aggregate({ _min: { frontPageRank: true } });
+  await withEventsTx(ctx.tx, async (db) => {
+    const result = await db.blogPost.updateMany({
+      where: { id: postId, publishedAt: { not: null } },
+      data: { frontPageRank: (first._min.frontPageRank ?? 0) - 1 },
+    });
+    if (result.count > 0) await emitPinChange(db, postId, true, actorId, ctx.request);
+  });
+}
+
+export async function unpinBlogPost(postId: string, actorId: string, ctx: BlogCtx = {}): Promise<void> {
+  await withEventsTx(ctx.tx, async (db) => {
+    const result = await db.blogPost.updateMany({
+      where: { id: postId, frontPageRank: { not: null } },
+      data: { frontPageRank: null },
+    });
+    if (result.count > 0) await emitPinChange(db, postId, false, actorId, ctx.request);
+  });
 }
 
 /** Swap a pinned post with its pinned neighbour. A no-op at either end. */
-export async function moveBlogPostPin(postId: string, by: -1 | 1): Promise<void> {
+export async function moveBlogPostPin(postId: string, by: -1 | 1, actorId: string, ctx: BlogCtx = {}): Promise<void> {
   const pinned = await prisma.blogPost.findMany({
     where: { frontPageRank: { not: null } },
     orderBy: { frontPageRank: "asc" },
@@ -238,10 +390,10 @@ export async function moveBlogPostPin(postId: string, by: -1 | 1): Promise<void>
   const from = pinned.findIndex((p) => p.id === postId);
   const other = pinned[from + by];
   if (from === -1 || !other) return;
-  const swap = (id: string, frontPageRank: number | null): Prisma.PrismaPromise<unknown> =>
-    prisma.blogPost.update({ where: { id }, data: { frontPageRank } });
-  await prisma.$transaction([
-    swap(postId, other.frontPageRank),
-    swap(other.id, pinned[from]!.frontPageRank),
-  ]);
+  await withEventsTx(ctx.tx, async (db) => {
+    await db.blogPost.update({ where: { id: postId }, data: { frontPageRank: other.frontPageRank } });
+    await db.blogPost.update({ where: { id: other.id }, data: { frontPageRank: pinned[from]!.frontPageRank } });
+    await emitPinChange(db, postId, true, actorId, ctx.request);
+    await emitPinChange(db, other.id, true, actorId, ctx.request);
+  });
 }

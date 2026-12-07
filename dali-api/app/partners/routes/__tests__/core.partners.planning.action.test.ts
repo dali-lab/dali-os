@@ -1,14 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("~/lib/db.server", () => ({
-  prisma: { project: { updateMany: vi.fn() }, partnerApplication: { updateMany: vi.fn() } },
+  prisma: { project: { findUnique: vi.fn() }, partnerApplication: { updateMany: vi.fn() } },
 }));
+vi.mock("~/projects/lib/project-settings.server", () => ({ updateProjectSettings: vi.fn() }));
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), isNonMember: vi.fn() }));
 vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn() }));
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn() }));
 vi.mock("~/partners/lib/partner-renewals.server", () => ({ setTermPi: vi.fn(), setMaintenancePlan: vi.fn() }));
 vi.mock("~/partners/lib/planning-spots.server", () => ({ setTermSpots: vi.fn(), setApplicationSpots: vi.fn() }));
 vi.mock("~/partners/lib/planning-notes.server", () => ({ PLANNING_NOTE_MAX: 5000, setPlanningNote: vi.fn() }));
+vi.mock("~/partners/lib/partner-application-update.server", () => ({ updatePartnerApplication: vi.fn() }));
 vi.mock("~/partners/lib/partner-returns.server", () => ({ startProjectReturn: vi.fn() }));
 vi.mock("~/partners/lib/planning-gap.server", () => ({ loadPlanningData: vi.fn() }));
 
@@ -18,6 +20,8 @@ import { isCore } from "~/lib/roles";
 import { setMaintenancePlan, setTermPi } from "~/partners/lib/partner-renewals.server";
 import { setApplicationSpots, setTermSpots } from "~/partners/lib/planning-spots.server";
 import { setPlanningNote } from "~/partners/lib/planning-notes.server";
+import { updateProjectSettings } from "~/projects/lib/project-settings.server";
+import { updatePartnerApplication } from "~/partners/lib/partner-application-update.server";
 import { startProjectReturn } from "~/partners/lib/partner-returns.server";
 import { action } from "~/partners/routes/core.partners.planning";
 
@@ -29,7 +33,7 @@ async function post(body: Record<string, string>) {
   return { status: res.status, body: await res.json() };
 }
 
-const updateMany = vi.mocked(prisma.project.updateMany);
+const findProject = vi.mocked(prisma.project.findUnique);
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -38,7 +42,7 @@ beforeEach(() => {
   vi.mocked(setTermPi).mockResolvedValue(true);
   vi.mocked(setTermSpots).mockResolvedValue("ok");
   vi.mocked(setPlanningNote).mockResolvedValue("ok");
-  updateMany.mockResolvedValue({ count: 1 } as never);
+  findProject.mockResolvedValue({ id: "p1" } as never);
 });
 
 describe("planning action access", () => {
@@ -59,7 +63,7 @@ describe("planning action access", () => {
     }
     expect(setTermPi).not.toHaveBeenCalled();
     expect(setTermSpots).not.toHaveBeenCalled();
-    expect(updateMany).not.toHaveBeenCalled();
+    expect(updateProjectSettings).not.toHaveBeenCalled();
     expect(setPlanningNote).not.toHaveBeenCalled();
   });
 
@@ -76,23 +80,30 @@ describe("description intent", () => {
   it("saves the trimmed description", async () => {
     const res = await post({ intent: "description", projectId: "p1", description: "  A new blurb  " });
     expect(res).toEqual({ status: 200, body: { ok: true } });
-    expect(updateMany).toHaveBeenCalledWith({ where: { id: "p1" }, data: { description: "A new blurb" } });
+    expect(updateProjectSettings).toHaveBeenCalledWith({
+      projectId: "p1",
+      actorId: "core-1",
+      isCore: true,
+      request: expect.any(Request),
+      patch: { description: "A new blurb" },
+    });
   });
 
   it("clears the description when it is left blank", async () => {
     await post({ intent: "description", projectId: "p1", description: "   " });
-    expect(updateMany).toHaveBeenCalledWith({ where: { id: "p1" }, data: { description: null } });
+    expect(vi.mocked(updateProjectSettings).mock.calls[0]![0].patch).toEqual({ description: "" });
   });
 
   it("rejects a description over 5000 characters", async () => {
     const res = await post({ intent: "description", projectId: "p1", description: "x".repeat(5001) });
     expect(res.status).toBe(400);
-    expect(updateMany).not.toHaveBeenCalled();
+    expect(updateProjectSettings).not.toHaveBeenCalled();
   });
 
   it("404s when the project is gone", async () => {
-    updateMany.mockResolvedValue({ count: 0 } as never);
+    findProject.mockResolvedValue(null);
     expect((await post({ intent: "description", projectId: "gone", description: "x" })).status).toBe(404);
+    expect(updateProjectSettings).not.toHaveBeenCalled();
   });
 });
 
@@ -238,10 +249,11 @@ describe("start-return intent", () => {
 });
 
 describe("application intents", () => {
-  const appUpdate = vi.mocked(prisma.partnerApplication.updateMany);
+  const appUpdate = vi.mocked(updatePartnerApplication);
+  const actor = { actorUserId: "core-1", request: expect.any(Request) };
 
   beforeEach(() => {
-    appUpdate.mockResolvedValue({ count: 1 } as never);
+    appUpdate.mockResolvedValue(true);
     vi.mocked(setApplicationSpots).mockResolvedValue("ok");
   });
 
@@ -250,9 +262,9 @@ describe("application intents", () => {
       status: 200,
       body: { ok: true },
     });
-    expect(appUpdate).toHaveBeenCalledWith({ where: { id: "a1" }, data: { summary: "A kiosk" } });
+    expect(appUpdate).toHaveBeenCalledWith("a1", { summary: "A kiosk" }, actor);
     await post({ intent: "application-summary", applicationId: "a1", summary: " " });
-    expect(appUpdate).toHaveBeenLastCalledWith({ where: { id: "a1" }, data: { summary: null } });
+    expect(appUpdate).toHaveBeenLastCalledWith("a1", { summary: null }, actor);
   });
 
   it("rejects a summary over 5000 characters", async () => {
@@ -262,9 +274,9 @@ describe("application intents", () => {
 
   it("sets and clears the application PI", async () => {
     await post({ intent: "application-pi", applicationId: "a1", piUserId: "core-2" });
-    expect(appUpdate).toHaveBeenCalledWith({ where: { id: "a1" }, data: { piUserId: "core-2" } });
+    expect(appUpdate).toHaveBeenCalledWith("a1", { piUserId: "core-2" }, actor);
     await post({ intent: "application-pi", applicationId: "a1", piUserId: "" });
-    expect(appUpdate).toHaveBeenLastCalledWith({ where: { id: "a1" }, data: { piUserId: null } });
+    expect(appUpdate).toHaveBeenLastCalledWith("a1", { piUserId: null }, actor);
   });
 
   it("refuses a PI who is not Core", async () => {
@@ -274,7 +286,7 @@ describe("application intents", () => {
   });
 
   it("404s an application that is gone", async () => {
-    appUpdate.mockResolvedValue({ count: 0 } as never);
+    appUpdate.mockResolvedValue(false);
     expect((await post({ intent: "application-summary", applicationId: "gone", summary: "x" })).status).toBe(404);
     expect((await post({ intent: "application-pi", applicationId: "gone", piUserId: "" })).status).toBe(404);
     vi.mocked(setApplicationSpots).mockResolvedValue("not-found");
@@ -288,7 +300,12 @@ describe("application intents", () => {
       roles: JSON.stringify([{ domainId: "eng", slots: 2 }]),
     });
     expect(res).toEqual({ status: 200, body: { ok: true } });
-    expect(setApplicationSpots).toHaveBeenCalledWith(prisma, { applicationId: "a1", roles: [{ domainId: "eng", slots: 2 }] });
+    expect(setApplicationSpots).toHaveBeenCalledWith(prisma, {
+      applicationId: "a1",
+      roles: [{ domainId: "eng", slots: 2 }],
+      actorId: expect.any(String),
+      request: expect.any(Request),
+    });
   });
 
   it("rejects unreadable spots and unavailable domains", async () => {
@@ -318,7 +335,12 @@ describe("maintenance-plan intent", () => {
       status: 200,
       body: { ok: true },
     });
-    expect(setMaintenancePlan).toHaveBeenCalledWith(prisma, { projectId: "p1", plan: "Medium" });
+    expect(setMaintenancePlan).toHaveBeenCalledWith(prisma, {
+      projectId: "p1",
+      plan: "Medium",
+      actorId: expect.any(String),
+      request: expect.any(Request),
+    });
   });
 
   it("rejects an unknown tier and a project not on a plan", async () => {

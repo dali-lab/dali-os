@@ -9,6 +9,7 @@ import { PartnerSowEditor } from "~/partners/components/PartnerSowEditor";
 import { SowApproveButton } from "~/partners/components/SowApproveButton";
 import type { Route } from "./+types/partner.applications.$id";
 import { prisma } from "~/lib/db.server";
+import { updatePartnerApplication } from "~/partners/lib/partner-application-update.server";
 import { resolvePhotoUrl } from "~/lib/photo";
 import { fullName, termCodeLabel } from "~/lib/display";
 import { requirePartnerAccount } from "~/partners/lib/partner-auth.server";
@@ -33,6 +34,7 @@ import { Pill } from "~/components/ui/Pill";
 import { Tooltip } from "~/components/ui/floating";
 import { PresenceBar } from "~/components/collab/PresenceBar";
 import { PARTNER_EDITABLE_STAGES, PARTNER_STAGE_LABELS, PARTNER_STAGE_PILL, PARTNER_TRACK_NODES, partnerTrackIndex, type PartnerStage } from "../lib/partner-application";
+import { TextInput } from "~/components/ui/TextInput";
 
 export const meta: Route.MetaFunction = ({ data }) => {
   const t = (data as { application?: { title: string } } | undefined)?.application?.title;
@@ -136,7 +138,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
   const title = (form.get("title") as string | null)?.trim() ?? "";
   if (!title) return { error: "A title is required." };
-  await prisma.partnerApplication.update({ where: { id: application.id }, data: { title } });
+  await updatePartnerApplication(application.id, { title }, { actorUserId: ctx.auth.user.sub, request });
   return { ok: true };
 }
 
@@ -239,7 +241,7 @@ export default function PartnerApplicationDetail({ actionData }: Route.Component
               <Form method="post" className="os-form flex flex-col gap-4">
                 <div>
                   <label className="os-field-label mb-1.5 block">Title</label>
-                  <input name="title" defaultValue={application.title} required className="w-full" />
+                  <TextInput name="title" defaultValue={application.title} required />
                 </div>
                 <Button type="submit" disabled={submitting} className="self-start">
                   {submitting ? "Saving…" : "Save changes"}

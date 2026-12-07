@@ -10,22 +10,26 @@ import {
 
 describe("mapToolError", () => {
   it.each([
-    [403, -32003],
-    [404, -32004],
-    [400, -32602],
-    [409, -32602],
-    [422, -32602],
-  ])("maps status %i to JSON-RPC code %i with the error's message", (status, code) => {
-    expect(mapToolError(new McpError("boom", status))).toEqual({ code, message: "boom" });
+    [403, -32003, 403],
+    [404, -32004, 404],
+    [400, -32602, 400],
+    [409, -32602, 409],
+    [413, -32602, 413],
+    [429, -32602, 429],
+    [422, -32602, 400],
+    [502, -32602, 500],
+  ])("maps status %i to JSON-RPC code %i and HTTP status %i with the error's message", (status, code, http) => {
+    expect(mapToolError(new McpError("boom", status))).toEqual({ code, status: http, message: "boom" });
   });
 
   it("maps any thrown object with a numeric status, not just McpError", () => {
     class LegacyError extends Error {
       status = 404;
     }
-    expect(mapToolError(new LegacyError("gone"))).toEqual({ code: -32004, message: "gone" });
+    expect(mapToolError(new LegacyError("gone"))).toEqual({ code: -32004, status: 404, message: "gone" });
     expect(mapToolError({ status: 403, toString: () => "plain" })).toEqual({
       code: -32003,
+      status: 403,
       message: "plain",
     });
   });
@@ -56,6 +60,6 @@ describe("McpError and HttpError", () => {
   });
 
   it("maps a shared HttpError subclass", () => {
-    expect(mapToolError(new NotFoundError("x"))).toEqual({ code: -32004, message: "x" });
+    expect(mapToolError(new NotFoundError("x"))).toEqual({ code: -32004, status: 404, message: "x" });
   });
 });

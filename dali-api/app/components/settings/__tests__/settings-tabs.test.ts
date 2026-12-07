@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { settingsRedirectTarget } from "~/components/settings/settings-tabs";
+import { settingsRedirectTarget, visibleSettingsTabs } from "~/components/settings/settings-tabs";
 
 describe("settingsRedirectTarget", () => {
   it("sends bare /settings to General", () => {
@@ -33,5 +33,21 @@ describe("settingsRedirectTarget", () => {
   it("ignores unknown hashes on a tab", () => {
     expect(settingsRedirectTarget("/settings/general", "nope")).toBeNull();
     expect(settingsRedirectTarget("/settings", "nope")).toBe("/settings/general");
+  });
+});
+
+describe("visibleSettingsTabs", () => {
+  it("puts API keys & webhooks between Connections and Sign-in & security", () => {
+    expect(visibleSettingsTabs(true).map((t) => t.label)).toEqual([
+      "General",
+      "Notifications",
+      "Connections",
+      "API keys & webhooks",
+      "Sign-in & security",
+    ]);
+  });
+
+  it("hides it from people who cannot hold keys", () => {
+    expect(visibleSettingsTabs(false).map((t) => t.key)).not.toContain("developer");
   });
 });

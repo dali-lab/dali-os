@@ -186,8 +186,7 @@ describe("zip helpers", () => {
 describe("galleryFeedHref", () => {
   it("builds album and albums-view links, and the album replaces person filters", () => {
     expect(galleryFeedHref({ album: "al1" })).toBe("/community/gallery?album=al1");
-    expect(galleryFeedHref({ album: "al1", mine: true, by: "u1", q: "x" })).toBe("/community/gallery?album=al1&q=x");
+    expect(galleryFeedHref({ album: "al1", by: "u1", term: "24S", q: "x" })).toBe("/community/gallery?album=al1&q=x");
     expect(galleryFeedHref({ view: "albums" })).toBe("/community/gallery?view=albums");
-    expect(galleryFeedHref({ mine: true })).toBe("/community/gallery?show=mine");
   });
 });

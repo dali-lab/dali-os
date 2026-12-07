@@ -1,12 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
-vi.mock("~/lib/roles", () => ({ getUserRoles: vi.fn().mockResolvedValue({}) }));
-vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: vi.fn() }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emitMany: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("../sprint-boundaries.server", () => ({ loadMeetingDates: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
-import { isFeatureEnabled } from "~/lib/feature-flags.server";
+import { emitMany } from "~/lib/events/emit.server";
 import { loadMeetingDates } from "../sprint-boundaries.server";
 import {
   currentSprintStart,
@@ -14,8 +16,8 @@ import {
   educationDefaultDeadline,
   endOfLabWeek,
   resolveTaskDeadline,
-  isProductTrackingOn,
   loadBoardSprintContext,
+  moveTasksToSprint,
   resnapProjectTasks,
   resolveDeadline,
   resolveSprintStart,
@@ -47,7 +49,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   db.project.findUnique.mockResolvedValue(project());
   db.term.findMany.mockResolvedValue([TERM]);
-  db.$transaction.mockImplementation(async (ops: unknown[]) => Promise.all(ops));
+  db.$transaction.mockImplementation(async (fn: (tx: unknown) => unknown) => fn(db));
   db.task.updateMany.mockResolvedValue({ count: 1 });
 });
 
@@ -134,19 +136,14 @@ describe("resolveDeadline", () => {
     expect(resolveDeadline(ctx, { status: "Todo", dueAt: due, sprintStart, fill: true })).toEqual({ dueAt: due, dueAtDefault: false });
   });
 
-  it("fills only when asked and outside Backlog", () => {
-    expect(resolveDeadline(ctx, { status: "Todo", dueAt: null, sprintStart, fill: true })).toEqual({ dueAt: new Date(ms("2026-10-11")), dueAtDefault: true });
+  it("leaves the deadline empty when the board doesn't require one", () => {
     expect(resolveDeadline(ctx, { status: "Todo", dueAt: null, sprintStart, fill: false })).toEqual({ dueAt: null, dueAtDefault: false });
+  });
+
+  it("fills outside Backlog and only when a sprint is known", () => {
+    expect(resolveDeadline(ctx, { status: "Todo", dueAt: null, sprintStart, fill: true })).toEqual({ dueAt: new Date(ms("2026-10-11")), dueAtDefault: true });
     expect(resolveDeadline(ctx, { status: "Backlog", dueAt: null, sprintStart, fill: true })).toEqual({ dueAt: null, dueAtDefault: false });
     expect(resolveDeadline(ctx, { status: "Todo", dueAt: null, sprintStart: null, fill: true })).toEqual({ dueAt: null, dueAtDefault: false });
-  });
-});
-
-describe("isProductTrackingOn", () => {
-  it("evaluates the product-tracking flag for the user", async () => {
-    vi.mocked(isFeatureEnabled).mockResolvedValue(true);
-    expect(await isProductTrackingOn("u1")).toBe(true);
-    expect(isFeatureEnabled).toHaveBeenCalledWith("product-tracking", "u1", {}, undefined);
   });
 });
 
@@ -164,6 +161,7 @@ describe("resnapProjectTasks", () => {
       sprintStartsOn: { not: null },
     });
     expect(db.$transaction).not.toHaveBeenCalled();
+    expect(emitMany).not.toHaveBeenCalled();
   });
 
   it("moves tasks to the new sprint starts and recomputes only default deadlines", async () => {
@@ -178,6 +176,29 @@ describe("resnapProjectTasks", () => {
     expect(calls[0]).toEqual({ where: { id: { in: ["a", "b"] } }, data: { sprintStartsOn: new Date(ms("2026-09-30")) } });
     expect(calls[1]).toEqual({ where: { id: { in: ["a"] } }, data: { dueAt: new Date(ms("2026-10-06")) } });
     expect(calls).toHaveLength(2);
+    expect(emitMany).toHaveBeenCalledExactlyOnceWith(db, [
+      {
+        type: "task.sprint.rolled_over",
+        entityId: "a",
+        actor: { kind: "system" },
+        data: { projectId: "p1", from: "2026-10-05T00:00:00.000Z", to: "2026-09-30T00:00:00.000Z", reason: "resnap" },
+        request: undefined,
+      },
+      {
+        type: "task.sprint.rolled_over",
+        entityId: "b",
+        actor: { kind: "system" },
+        data: { projectId: "p1", from: "2026-10-05T00:00:00.000Z", to: "2026-09-30T00:00:00.000Z", reason: "resnap" },
+        request: undefined,
+      },
+    ]);
+  });
+
+  it("attributes the moves to the given actor", async () => {
+    db.project.findUnique.mockResolvedValue(project({ sprintAnchor: "Weekday", sprintWeekday: 3 }));
+    db.task.findMany.mockResolvedValue([row("a", "2026-10-05T00:00:00Z")]);
+    await resnapProjectTasks("p1", now, { kind: "member", userId: "u1" });
+    expect(vi.mocked(emitMany).mock.calls[0]![1][0]!.actor).toEqual({ kind: "member", userId: "u1" });
   });
 
   it("leaves tasks already on a boundary alone unless their default deadline needs recomputing", async () => {
@@ -197,6 +218,57 @@ describe("resnapProjectTasks", () => {
     db.project.findUnique.mockResolvedValue(null);
     expect(await resnapProjectTasks("p1", now)).toEqual({ resnapped: 0 });
     expect(db.task.findMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("moveTasksToSprint", () => {
+  const start = new Date("2026-10-12T00:00:00Z");
+  const args = { projectId: "p1", where: { projectId: "p1" }, data: { sprintStartsOn: start }, reason: "rollover" as const };
+
+  it("updates by the selected ids and emits only for tasks whose sprint changed", async () => {
+    db.task.findMany.mockResolvedValue([
+      { id: "a", sprintStartsOn: new Date("2026-10-05T00:00:00Z") },
+      { id: "b", sprintStartsOn: start },
+      { id: "c", sprintStartsOn: null },
+    ]);
+    expect(await moveTasksToSprint(args)).toBe(3);
+    expect(db.task.updateMany).toHaveBeenCalledWith({ where: { id: { in: ["a", "b", "c"] } }, data: args.data });
+    const events = vi.mocked(emitMany).mock.calls[0]![1];
+    expect(events.map((e) => [e.entityId, (e.data as { from: string | null }).from])).toEqual([
+      ["a", "2026-10-05T00:00:00.000Z"],
+      ["c", null],
+    ]);
+  });
+
+  it("splits more than 200 moved tasks across emitMany calls", async () => {
+    db.task.findMany.mockResolvedValue(
+      Array.from({ length: 450 }, (_, i) => ({ id: `t${i}`, sprintStartsOn: null })),
+    );
+    await moveTasksToSprint(args);
+    expect(vi.mocked(emitMany).mock.calls.map((c) => c[1].length)).toEqual([200, 200, 50]);
+  });
+
+  it("writes and emits nothing when no task matches", async () => {
+    db.task.findMany.mockResolvedValue([]);
+    expect(await moveTasksToSprint(args)).toBe(0);
+    expect(db.task.updateMany).not.toHaveBeenCalled();
+    expect(emitMany).not.toHaveBeenCalled();
+  });
+
+  it("emits nothing when the write throws", async () => {
+    db.task.findMany.mockResolvedValue([{ id: "a", sprintStartsOn: null }]);
+    db.task.updateMany.mockRejectedValue(new Error("boom"));
+    await expect(moveTasksToSprint(args)).rejects.toThrow("boom");
+    expect(emitMany).not.toHaveBeenCalled();
+  });
+
+  it("uses a passed tx instead of opening one", async () => {
+    const tx = {
+      task: { findMany: vi.fn().mockResolvedValue([{ id: "a", sprintStartsOn: null }]), updateMany: vi.fn() },
+    } as never;
+    await moveTasksToSprint(args, tx);
+    expect(db.$transaction).not.toHaveBeenCalled();
+    expect(vi.mocked(emitMany).mock.calls[0]![0]).toBe(tx);
   });
 });
 
@@ -255,11 +327,10 @@ describe("resolveTaskDeadline", () => {
     });
   });
 
-  it("keeps a hand-picked deadline and leaves Backlog and unfilled tasks without one", async () => {
+  it("keeps a hand-picked deadline and leaves Backlog tasks without one", async () => {
     const picked = new Date("2026-10-20T00:00:00Z");
     expect(await resolveTaskDeadline(edu, { ...input, dueAt: picked }, now)).toEqual({ dueAt: picked, dueAtDefault: false });
     expect(await resolveTaskDeadline(edu, { ...input, status: "Backlog" }, now)).toEqual({ dueAt: null, dueAtDefault: false });
-    expect(await resolveTaskDeadline(edu, { ...input, fill: false }, now)).toEqual({ dueAt: null, dueAtDefault: false });
   });
 
   it("uses the sprint default on every other board", async () => {

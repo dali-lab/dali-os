@@ -34,6 +34,7 @@ export type JobContext = {
   // Declared settings resolved against the row's stored values — every
   // declared key is present (stored value when valid, else the default).
   settings: Record<string, number>;
+  kick?: boolean;
 };
 
 export type JobDefinition = {
@@ -95,6 +96,7 @@ import { runOutboundDrain } from "~/lib/outbound.server";
 import { runGalleryEmbed } from "~/jobs/gallery-embed.server";
 import { runDocSearchIndex } from "~/jobs/doc-search-index.server";
 import { runInfraSnapshot } from "~/jobs/infra-snapshot.server";
+import { runInfraSetupResume } from "~/jobs/infra-setup-resume.server";
 import { runTimetableSync } from "~/jobs/timetable-sync.server";
 import { runWalletRestyleBroadcastJob } from "~/jobs/wallet-restyle-broadcast.server";
 import { runApplicantEmailIndex } from "~/jobs/applicant-email-index.server";
@@ -110,6 +112,10 @@ import { runMeetingNotesNudge } from "~/jobs/meeting-notes-nudge.server";
 import { runOpportunitiesFreshness } from "~/jobs/opportunities-freshness.server";
 import { runAlumniOutreachNudge } from "~/jobs/alumni-outreach-nudge.server";
 import { runUnpaidExpenseReminders } from "~/expenses/lib/reminders.server";
+import { EVENTS_DISPATCH_SETTINGS, registerFanOut, runEventsDispatch } from "~/lib/events/dispatch.server";
+import { webhookFanOut } from "~/lib/webhooks/fan-out.server";
+import { WEBHOOK_DELIVER_SETTINGS, runWebhookDeliver } from "~/jobs/webhook-deliver.server";
+import { runDeveloperAccessSweep } from "~/jobs/developer-access.server";
 
 export const JOBS: JobDefinition[] = [
   {
@@ -357,7 +363,7 @@ export const JOBS: JobDefinition[] = [
   {
     name: "task-sprints",
     description:
-      "Places dated tasks in their board's sprint, then rolls unfinished tasks into the current sprint when a sprint ends, adding to their carry count and moving only default deadlines. Does nothing until the product-tracking flag is on for everyone. Boards with no sprints are skipped.",
+      "Places dated tasks in their board's sprint, then rolls unfinished tasks into the current sprint when a sprint ends, adding to their carry count and moving only default deadlines. Boards with no sprints are skipped.",
     intervalMinutes: 60,
     enabledByDefault: false,
     handler: runTaskSprints,
@@ -488,7 +494,24 @@ export const JOBS: JobDefinition[] = [
     description:
       "Sweeps every enabled Infrastructure-dashboard project's Fly.io + Neon accounts and caches inventory + usage to Postgres, so the dashboard renders instantly and keeps long-term usage trends. No-op when no projects are registered.",
     intervalMinutes: 60,
+    settings: [
+      {
+        key: "neonAccessPerRun",
+        label: "Projects whose Neon access is synced per run",
+        unit: "",
+        min: 0,
+        max: 50,
+        default: 5,
+      },
+    ],
     handler: runInfraSnapshot,
+  },
+  {
+    name: "infra-setup-resume",
+    description:
+      "Picks up an infrastructure setup run that stopped moving, for example because a machine restarted mid-step, and keeps checking the first deploy of finished runs. Handles at most two runs a tick.",
+    intervalMinutes: 3,
+    handler: runInfraSetupResume,
   },
   {
     name: "timetable-sync",
@@ -704,7 +727,32 @@ export const JOBS: JobDefinition[] = [
     enabledByDefault: false,
     handler: runAlumniOutreachNudge,
   },
+  {
+    name: "events-dispatch",
+    description:
+      "Numbers newly committed events in order so API clients can page through them, then deletes events past the retention window.",
+    intervalMinutes: 1,
+    settings: EVENTS_DISPATCH_SETTINGS,
+    handler: runEventsDispatch,
+  },
+  {
+    name: "webhook-deliver",
+    description:
+      "Sends queued webhook deliveries, retries failed ones on a backoff schedule, turns off webhooks that keep failing, and deletes old delivery records.",
+    intervalMinutes: 1,
+    settings: WEBHOOK_DELIVER_SETTINGS,
+    handler: runWebhookDeliver,
+  },
+  {
+    name: "developer-access-sweep",
+    description:
+      "Reminds owners a week before an API key expires, records keys that expired, and turns off service accounts and webhooks whose owner left the lab.",
+    intervalMinutes: 15,
+    handler: runDeveloperAccessSweep,
+  },
 ];
+
+registerFanOut(webhookFanOut);
 
 export function jobByName(name: string): JobDefinition | undefined {
   return JOBS.find((j) => j.name === name);

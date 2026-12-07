@@ -16,14 +16,14 @@ vi.mock("~/lib/s3.server", () => ({
   getDownloadUrl: vi.fn(async (key: string, o?: { fileName?: string }) => `url:${key}:${o?.fileName ?? ""}`),
 }));
 vi.mock("~/lib/collabAuth.server", () => ({ hydrateAuthors: vi.fn() }));
-vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
+vi.mock("~/drive/lib/file-lifecycle.server", () => ({ addFileVersion: vi.fn(), trashFile: vi.fn(), updateFile: vi.fn() }));
 vi.mock("../../lib/file-notifications.server", () => ({ notifyFileNewVersion: vi.fn() }));
 
 import { requireAuth, requireMemberSession, isNonMember, redirectPartnerToPortal } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
 import { canViewFile, canEditFile } from "~/lib/fileAccess.server";
 import { hydrateAuthors } from "~/lib/collabAuth.server";
-import { logAuditEvent } from "~/lib/audit";
+import { addFileVersion, trashFile, updateFile } from "~/drive/lib/file-lifecycle.server";
 import { notifyFileNewVersion } from "../../lib/file-notifications.server";
 import { loader, action } from "~/projects/routes/api.files.$id";
 
@@ -56,7 +56,7 @@ beforeEach(() => {
   vi.mocked(notifyFileNewVersion).mockResolvedValue(undefined as never);
   db.projectFile.findUnique.mockResolvedValue(FILE);
   db.projectFile.update.mockResolvedValue({});
-  db.projectFileVersion.create.mockResolvedValue({ id: "v2" });
+  vi.mocked(addFileVersion).mockResolvedValue({ versionId: "v2" });
 });
 
 describe("files action — access", () => {
@@ -70,14 +70,14 @@ describe("files action — access", () => {
     expect((await call("DELETE")).status).toBe(404);
     db.projectFile.findUnique.mockResolvedValue({ ...FILE, archivedAt: new Date() });
     expect((await call("DELETE")).status).toBe(404);
-    expect(db.projectFile.update).not.toHaveBeenCalled();
+    expect(trashFile).not.toHaveBeenCalled();
   });
 
   it("returns the member-session failure for non-members", async () => {
     const denied = new Response("no", { status: 401 });
     vi.mocked(requireMemberSession).mockResolvedValue({ ok: false, response: denied } as any);
     expect(await call("DELETE")).toBe(denied);
-    expect(db.projectFile.update).not.toHaveBeenCalled();
+    expect(trashFile).not.toHaveBeenCalled();
   });
 
   it("checks the session before looking the file up, so signed-out callers can't probe which ids exist", async () => {
@@ -97,15 +97,15 @@ describe("files action — access", () => {
 });
 
 describe("files action — DELETE", () => {
-  it("soft-deletes by stamping archivedAt and audits it", async () => {
+  it("trashes the file as the caller", async () => {
     const res = await call("DELETE");
     expect(res.status).toBe(200);
-    const arg = db.projectFile.update.mock.calls[0][0];
-    expect(arg.where).toEqual({ id: "f1" });
-    expect(arg.data.archivedAt).toBeInstanceOf(Date);
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "projectFile.delete", userId: "u1", targetId: "f1", metadata: { soft: true } }),
-    );
+    expect(trashFile).toHaveBeenCalledWith({
+      fileId: "f1",
+      actorId: "u1",
+      request: expect.any(Request),
+      auditMetadata: { soft: true },
+    });
   });
 });
 
@@ -118,14 +118,14 @@ describe("files action — POST validation", () => {
     expect((await call("POST", { ...VERSION, sizeBytes: -1 })).status).toBe(400);
     expect((await call("POST", { ...VERSION, sizeBytes: 1.5 })).status).toBe(400);
     expect(db.projectFile.update).not.toHaveBeenCalled();
-    expect(db.projectFileVersion.create).not.toHaveBeenCalled();
+    expect(addFileVersion).not.toHaveBeenCalled();
   });
 
   it("refuses a version whose key is outside uploads/", async () => {
     const res = await call("POST", { ...VERSION, s3Key: "private/other-file" });
     expect(res.status).toBe(400);
     expect(await res.json()).toEqual({ error: "Invalid file key" });
-    expect(db.projectFileVersion.create).not.toHaveBeenCalled();
+    expect(addFileVersion).not.toHaveBeenCalled();
   });
 });
 
@@ -133,26 +133,20 @@ describe("files action — rename", () => {
   it("writes the trimmed title", async () => {
     const res = await call("POST", { intent: "rename", title: "  New name " });
     expect(res.status).toBe(200);
-    expect(db.projectFile.update).toHaveBeenCalledWith({ where: { id: "f1" }, data: { title: "New name" } });
+    expect(updateFile).toHaveBeenCalledWith(expect.objectContaining({ fileId: "f1", data: { title: "New name" } }));
   });
 });
 
 describe("files action — new version", () => {
-  it("appends a version by the caller, makes it current, audits and notifies prior commenters", async () => {
+  it("appends a version by the caller and notifies prior commenters", async () => {
     const res = await call("POST", VERSION);
     expect(await res.json()).toEqual({ ok: true, versionId: "v2" });
-    expect(db.projectFileVersion.create.mock.calls[0][0].data).toEqual({
+    expect(addFileVersion).toHaveBeenCalledWith({
       fileId: "f1",
-      s3Key: "uploads/abc",
-      fileName: "v2.pdf",
-      contentType: "application/pdf",
-      sizeBytes: 12,
-      uploadedById: "u1",
+      actorId: "u1",
+      request: expect.any(Request),
+      version: { s3Key: "uploads/abc", fileName: "v2.pdf", contentType: "application/pdf", sizeBytes: 12 },
     });
-    expect(db.projectFile.update).toHaveBeenCalledWith({ where: { id: "f1" }, data: { currentVersionId: "v2" } });
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "projectFile.version", targetId: "f1", metadata: { versionId: "v2" } }),
-    );
     expect(notifyFileNewVersion).toHaveBeenCalledWith({ fileId: "f1", uploadedById: "u1" });
   });
 

@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
-vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn().mockResolvedValue(undefined) }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("../github-task-sync", () => ({ syncIssueForTask: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("../education-board.server", () => ({ isLinkableOffering: vi.fn().mockResolvedValue(true) }));
 vi.mock("../task-notifications.server", () => ({ notifyTaskAssigned: vi.fn().mockResolvedValue(undefined) }));
@@ -9,13 +12,12 @@ vi.mock("../task-notifications.server", () => ({ notifyTaskAssigned: vi.fn().moc
 vi.mock("../task-sprint.server", async (orig) => ({
   ...(await orig<typeof import("../task-sprint.server")>()),
   loadBoardSprintContext: vi.fn().mockResolvedValue(null),
-  isProductTrackingOn: vi.fn().mockResolvedValue(false),
 }));
 
 import { prisma, Prisma } from "~/lib/db.server";
-import { isProductTrackingOn, loadBoardSprintContext } from "../task-sprint.server";
+import { loadBoardSprintContext } from "../task-sprint.server";
 import { ms, sprintContext } from "./helpers/sprint-context";
-import { logAuditEvent } from "~/lib/audit";
+import { emit } from "~/lib/events/emit.server";
 import { syncIssueForTask } from "../github-task-sync";
 import { notifyTaskAssigned } from "../task-notifications.server";
 import { isLinkableOffering } from "../education-board.server";
@@ -24,7 +26,7 @@ import { deleteTask, TaskUpdateError, updateTask } from "../task-update.server";
 type Fn = ReturnType<typeof vi.fn>;
 const db = prisma as unknown as {
   $transaction: Fn;
-  task: { findUnique: Fn; count: Fn; delete: Fn };
+  task: { findUnique: Fn; count: Fn };
   userStory: { findUnique: Fn };
   epic: { findUnique: Fn };
   educationOffering: { findUnique: Fn };
@@ -33,7 +35,8 @@ const db = prisma as unknown as {
 };
 
 const tx = {
-  task: { update: vi.fn() },
+  task: { update: vi.fn(), delete: vi.fn() },
+  taskComment: { deleteMany: vi.fn() },
   taskAssignee: { findMany: vi.fn(), deleteMany: vi.fn(), createMany: vi.fn() },
   taskDependency: { deleteMany: vi.fn(), createMany: vi.fn() },
 };
@@ -55,7 +58,6 @@ function baseTask(over: Record<string, unknown> = {}) {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(loadBoardSprintContext).mockResolvedValue(null);
-  vi.mocked(isProductTrackingOn).mockResolvedValue(false);
   db.task.findUnique.mockResolvedValue(baseTask());
   tx.taskAssignee.findMany.mockResolvedValue([]);
   db.$transaction = vi.fn(async (arg: unknown) =>
@@ -153,17 +155,90 @@ describe("deleteTask", () => {
     await expect(deleteTask({ taskId: "t1", actorId: "u1" })).rejects.toMatchObject({ status: 404 });
   });
 
-  it("deletes and audits with the request", async () => {
+  it("deletes in one transaction and emits task.deleted with the title kept for audit", async () => {
     db.task.findUnique.mockResolvedValue({ id: "t1", title: "Ship", projectId: "p1" });
     const request = new Request("http://localhost/x");
     expect(await deleteTask({ taskId: "t1", actorId: "u1", request })).toEqual({ title: "Ship", projectId: "p1" });
-    expect(logAuditEvent).toHaveBeenCalledWith({
-      action: "task.delete",
-      userId: "u1",
-      targetId: "t1",
-      metadata: { title: "Ship", projectId: "p1" },
+    expect(tx.taskAssignee.deleteMany).toHaveBeenCalledWith({ where: { taskId: "t1" } });
+    expect(tx.taskComment.deleteMany).toHaveBeenCalledWith({ where: { taskId: "t1" } });
+    expect(tx.task.delete).toHaveBeenCalledWith({ where: { id: "t1" } });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(tx, {
+      type: "task.deleted",
+      entityId: "t1",
+      actor: { kind: "member", userId: "u1" },
+      data: { projectId: "p1" },
+      auditMetadata: { title: "Ship" },
       request,
     });
+  });
+
+  it("emits nothing when the delete throws", async () => {
+    db.task.findUnique.mockResolvedValue({ id: "t1", title: "Ship", projectId: "p1" });
+    tx.task.delete.mockRejectedValueOnce(new Error("fk"));
+    await expect(deleteTask({ taskId: "t1", actorId: "u1" })).rejects.toThrow("fk");
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("uses a passed transaction", async () => {
+    db.task.findUnique.mockResolvedValue({ id: "t1", title: "Ship", projectId: "p1" });
+    await deleteTask({ taskId: "t1", actorId: "u1" }, tx as never);
+    expect(db.$transaction).not.toHaveBeenCalled();
+    expect(emit).toHaveBeenCalledWith(tx, expect.objectContaining({ type: "task.deleted" }));
+  });
+});
+
+describe("updateTask events", () => {
+  const actor = { kind: "member", userId: "u1" };
+
+  it("emits task.updated with the changed field names", async () => {
+    await updateTask({ taskId: "t1", actorId: "u1", patch: { title: "x", priority: "High" } });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(tx, {
+      type: "task.updated",
+      entityId: "t1",
+      actor,
+      data: { projectId: "p1", fields: ["title", "priority"] },
+      request: undefined,
+    });
+  });
+
+  it("emits task.assignees.changed with the added and removed users, and no task.updated", async () => {
+    tx.taskAssignee.findMany.mockResolvedValue([{ userId: "u2" }, { userId: "u4" }]);
+    await updateTask({ taskId: "t1", actorId: "u1", patch: { assigneeUserIds: ["u2", "u3"] } });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(tx, {
+      type: "task.assignees.changed",
+      entityId: "t1",
+      actor,
+      data: { projectId: "p1", added: ["u3"], removed: ["u4"] },
+      request: undefined,
+    });
+  });
+
+  it("does not emit assignees.changed when the set is unchanged", async () => {
+    tx.taskAssignee.findMany.mockResolvedValue([{ userId: "u2" }]);
+    await updateTask({ taskId: "t1", actorId: "u1", patch: { assigneeUserIds: ["u2"] } });
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("emits nothing and notifies no one for a no-op", async () => {
+    await updateTask({ taskId: "t1", actorId: "u1", patch: {} });
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("emits nothing and skips side effects when the write throws", async () => {
+    db.task.findUnique.mockResolvedValue(baseTask({ githubIssueNumber: 5 }));
+    tx.task.update.mockRejectedValueOnce(new Error("db down"));
+    await expect(
+      updateTask({ taskId: "t1", actorId: "u1", patch: { title: "x", assigneeUserIds: ["u9"] } }),
+    ).rejects.toThrow("db down");
+    expect(emit).not.toHaveBeenCalled();
+    expect(notifyTaskAssigned).not.toHaveBeenCalled();
+    expect(syncIssueForTask).not.toHaveBeenCalled();
+  });
+
+  it("uses a passed transaction", async () => {
+    await updateTask({ taskId: "t1", actorId: "u1", patch: { title: "x" } }, tx as never);
+    expect(db.$transaction).not.toHaveBeenCalled();
+    expect(emit).toHaveBeenCalledWith(tx, expect.objectContaining({ type: "task.updated" }));
   });
 });
 
@@ -214,17 +289,12 @@ describe("updateTask sprint and deadline", () => {
     expect(written()).not.toHaveProperty("dueAt");
   });
 
-  it("refills the default deadline when it is cleared on a planned task with tracking on", async () => {
-    vi.mocked(isProductTrackingOn).mockResolvedValue(true);
+  it("refills the default deadline when it is cleared on a planned task, with no feature flag involved", async () => {
     await updateTask({ taskId: "t1", actorId: "u1", patch: { dueAt: null } });
     expect(written()).toMatchObject({ dueAt: new Date(ms("2026-10-11")), dueAtDefault: true });
   });
 
-  it("clears the deadline when tracking is off, and for Backlog tasks", async () => {
-    await updateTask({ taskId: "t1", actorId: "u1", patch: { dueAt: null } });
-    expect(written()).toMatchObject({ dueAt: null, dueAtDefault: false });
-    tx.task.update.mockClear();
-    vi.mocked(isProductTrackingOn).mockResolvedValue(true);
+  it("clears the deadline for Backlog tasks", async () => {
     db.task.findUnique.mockResolvedValue(baseTask({ status: "Backlog", sprintStartsOn: null }));
     await updateTask({ taskId: "t1", actorId: "u1", patch: { dueAt: null } });
     expect(written()).toMatchObject({ dueAt: null, dueAtDefault: false });
@@ -251,7 +321,6 @@ describe("updateTask on the Education board", () => {
     db.educationOffering.findUnique.mockResolvedValue({ id: "o1" });
     db.educationSession.findFirst.mockResolvedValue({ datetime: new Date("2026-10-15T22:00:00Z") });
     vi.mocked(isLinkableOffering).mockResolvedValue(true);
-    vi.mocked(isProductTrackingOn).mockResolvedValue(true);
     db.task.findUnique.mockResolvedValue(baseTask({ sprintStartsOn: null, offeringId: null }));
   });
 

@@ -3,6 +3,7 @@ title: The alumni lab game
 summary: Build a pixel avatar, walk around a pixel DALI lab, and finish your alumni profile by chatting with Tim.
 keywords: [alumni, game, avatar, pixel, lab, quest, Tim, Lorie, onboarding, skip]
 paths: [/alumni/welcome, /alumni/lab]
+questions: ["How do I build my avatar in the pixel lab?","What is Tim's quest?","How do I finish my alumni profile in the game?"]
 ---
 
 The pixel lab is one of two ways to finish your alumni profile. It takes about 10 minutes and happens inside a small game set in the lab. The other way is the form, which takes about 3 minutes. Choose **Pixel lab** on the first screen after you sign in. Finishing either one counts, and once you have started the lab, its card shows how many questions are answered. See [Alumni welcome flow](/help/articles/alumni-onboarding) for the form.
@@ -21,6 +22,8 @@ In the lab, move with the arrow keys or WASD and press **E** to interact with wh
 - Talk to Tim and Lorie, the two people standing in the lab.
 
 Scroll to zoom in, and drag with the scroll wheel pressed down to look around the lab. The view follows your avatar again once you move.
+
+Other alumni in the lab at the same time walk around with you. The lab has two rooms, **Lab 1** and **Lab 2**, each for up to 20 people. You start in Lab 1, and if it is full you go to Lab 2. Switch rooms with the buttons in the bottom left to join someone in the other one.
 
 ## Tim's quest
 

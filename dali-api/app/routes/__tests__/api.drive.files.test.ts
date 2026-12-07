@@ -24,6 +24,7 @@ vi.mock("~/drive/lib/page-names.server", async (importActual) => ({
   assertUniqueName: vi.fn(),
 }));
 vi.mock("~/education/lib/access.server", () => ({ isOfferingManager: vi.fn() }));
+vi.mock("~/drive/lib/file-lifecycle.server", () => ({ createFileWithVersion: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
@@ -31,13 +32,11 @@ import { isCore, isLabMemberOrAlum, isProjectMember } from "~/lib/roles";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { isOfferingManager } from "~/education/lib/access.server";
 import { assertUniqueName, PageNameConflictError } from "~/drive/lib/page-names.server";
+import { createFileWithVersion } from "~/drive/lib/file-lifecycle.server";
 import { action } from "~/routes/api.drive.files";
 
 const mockPrisma = prisma as unknown as {
   project: { findUnique: ReturnType<typeof vi.fn> };
-  projectFile: { create: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn> };
-  projectFileVersion: { create: ReturnType<typeof vi.fn> };
-  $transaction: ReturnType<typeof vi.fn>;
 };
 
 const VALID_LAB_BODY = {
@@ -93,15 +92,7 @@ beforeEach(() => {
   } as any);
 
   mockPrisma.project.findUnique.mockResolvedValue({ id: "proj-1" });
-  mockPrisma.$transaction.mockImplementation(async (fn: (tx: unknown) => unknown) =>
-    fn({
-      projectFile: {
-        create: vi.fn().mockResolvedValue({ id: "file-1" }),
-        update: vi.fn(),
-      },
-      projectFileVersion: { create: vi.fn().mockResolvedValue({ id: "ver-1" }) },
-    }),
-  );
+  vi.mocked(createFileWithVersion).mockResolvedValue({ id: "file-1", versionId: "ver-1" });
 });
 
 describe("POST /api/drive/files — Lab scope", () => {
@@ -109,7 +100,13 @@ describe("POST /api/drive/files — Lab scope", () => {
     const res = await action({ request: makeRequest(VALID_LAB_BODY) });
     expect((res as Response).status).toBe(201);
     const json = await (res as Response).json();
-    expect(json).toHaveProperty("id");
+    expect(json).toEqual({ id: "file-1" });
+    expect(createFileWithVersion).toHaveBeenCalledWith({
+      actorId: "u1",
+      request: expect.any(Request),
+      file: { title: "Logo", workspaceType: "Lab", workspaceId: null, folderPageId: null },
+      version: { s3Key: "uploads/lab-files/logo.png", fileName: "logo.png", contentType: "image/png", sizeBytes: 1024 },
+    });
   });
 
   it("returns 403 when the caller is not a lab member", async () => {
@@ -144,6 +141,7 @@ describe("POST /api/drive/files — Lab scope", () => {
     });
     expect((res as Response).status).toBe(201);
     expect(getPageAccess).toHaveBeenCalledWith("u1", "folder-1", expect.anything());
+    expect(vi.mocked(createFileWithVersion).mock.calls[0][0].file.folderPageId).toBe("folder-1");
   });
 
   it("returns 405 for non-POST methods", async () => {
@@ -165,6 +163,9 @@ describe("POST /api/drive/files — Project scope", () => {
     const res = await action({ request: makeRequest(VALID_PROJECT_BODY) });
     expect((res as Response).status).toBe(201);
     expect(isProjectMember).toHaveBeenCalledWith("u1", "proj-1");
+    expect(createFileWithVersion).toHaveBeenCalledWith(
+      expect.objectContaining({ file: { projectId: "proj-1", title: "Spec", folderPageId: null } }),
+    );
   });
 
   it("returns 403 when neither Core nor a project member", async () => {
@@ -198,21 +199,12 @@ describe("POST /api/drive/files — EducationOffering scope", () => {
 
   it("scopes the row to the offering, not to a project", async () => {
     vi.mocked(isOfferingManager).mockResolvedValue(true);
-    const create = vi.fn().mockResolvedValue({ id: "file-1" });
-    mockPrisma.$transaction.mockImplementation(async (fn: (tx: unknown) => unknown) =>
-      fn({
-        projectFile: { create, update: vi.fn() },
-        projectFileVersion: { create: vi.fn().mockResolvedValue({ id: "ver-1" }) },
-      }),
-    );
 
     await action({ request: makeRequest(VALID_OFFERING_BODY) });
 
-    expect(create.mock.calls[0][0].data).toMatchObject({
-      workspaceType: "EducationOffering",
-      workspaceId: "off-1",
-    });
-    expect(create.mock.calls[0][0].data.projectId).toBeUndefined();
+    const file = vi.mocked(createFileWithVersion).mock.calls[0][0].file;
+    expect(file).toMatchObject({ workspaceType: "EducationOffering", workspaceId: "off-1" });
+    expect(file.projectId).toBeUndefined();
   });
 
   it("403s someone who doesn't manage the offering", async () => {
@@ -286,6 +278,6 @@ describe("POST /api/drive/files — names", () => {
     const res = await action({ request: makeRequest(VALID_LAB_BODY) } as any);
     expect(res.status).toBe(409);
     expect(await res.json()).toEqual({ error: "A file named “Logo” already exists here" });
-    expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+    expect(createFileWithVersion).not.toHaveBeenCalled();
   });
 });

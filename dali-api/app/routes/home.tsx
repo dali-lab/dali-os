@@ -32,6 +32,7 @@ import {
   resolveUserTimeZone,
 } from "~/lib/timezone";
 import type { Route } from "./+types/home";
+import { TextInput } from "~/components/ui/TextInput";
 
 export async function loader({ request }: Route.LoaderArgs) {
   const __loaderStart = performance.now();
@@ -362,7 +363,8 @@ function HomeSearch() {
   return (
     <div ref={boxRef} className="landing-search-box">
       <div className="landing-search landing-glass">
-        <input
+        <TextInput
+          variant="bare"
           type="search"
           value={query}
           onChange={(e) => {
@@ -423,9 +425,9 @@ function HomeSearch() {
                   <Icon className="h-4 w-4 flex-shrink-0 text-white/60" aria-hidden />
                 )}
                 <span className="min-w-0 flex-1 truncate text-sm text-white">{r.title}</span>
-                {r.subtitle && (
+                {(r.context ?? r.subtitle) && (
                   <span className="max-w-[40%] flex-shrink-0 truncate text-xs text-white/55">
-                    {r.subtitle}
+                    {r.context ?? r.subtitle}
                   </span>
                 )}
               </button>

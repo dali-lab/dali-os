@@ -11,6 +11,7 @@ import { aiQuotaResponse, ASK_DAILY_MAX, claimAskQuota, releaseAskQuota } from "
 import { checkRateLimit } from "~/lib/rate-limit";
 import { validateHistory } from "~/lib/ai-history";
 import { runAsk, type AskEvent } from "~/ask/loop.server";
+import { parseAskPage } from "~/ask/page-context";
 
 export const ASK_QUESTION_MAX = 2000;
 const BURST_MAX = 10;
@@ -55,6 +56,7 @@ export async function action({ request }: Route.ActionArgs) {
   if (question.length > ASK_QUESTION_MAX) {
     return Response.json({ error: `Keep questions under ${ASK_QUESTION_MAX} characters.` }, { status: 400 });
   }
+  const page = parseAskPage(b.page);
   const history = validateHistory(b.history);
   if (!history.ok) return Response.json({ error: history.message }, { status: 400 });
 
@@ -87,10 +89,11 @@ export async function action({ request }: Route.ActionArgs) {
             origin: "ask",
             clientId: "ask-dali",
             clientName: "Ask DALI",
-            grantId: null,
+            principal: { kind: "ask", id: userId },
           },
           question,
           history: history.entries,
+          page,
           emit,
           signal: request.signal,
           usage,

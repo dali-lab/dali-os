@@ -3,6 +3,7 @@ import type { Route } from "./+types/core.project-bids";
 import { coreHandle } from "~/core/coreNav";
 import { skipClientOnlySearchChange } from "~/lib/should-revalidate";
 import { loadSlotBoard, slotBoardAction } from "~/projects/lib/slot-board-page.server";
+import { redirectOldBoardIfFlagged } from "~/projects/lib/term-forms-ui.server";
 import { StaffingBoardPage } from "~/projects/components/StaffingBoardPage";
 
 const SLOT = "project-bids" as const;
@@ -16,6 +17,8 @@ export function shouldRevalidate(args: ShouldRevalidateFunctionArgs) {
 }
 
 export async function loader({ request }: Route.LoaderArgs) {
+  const moved = await redirectOldBoardIfFlagged(request, SLOT);
+  if (moved) return moved;
   return loadSlotBoard(request, SLOT);
 }
 

@@ -17,7 +17,7 @@ const auth = {
   origin: "mcp" as const,
   clientId: "c1",
   clientName: "Client",
-  grantId: "g1",
+  principal: { kind: "grant" as const, id: "g1" },
 };
 
 describe("mcpToolAction", () => {
@@ -99,9 +99,19 @@ describe("buildMcpToolCallEvent", () => {
     expect(event.metadata).toMatchObject({ outcome: "error", errorCode: -32002, argKeys: [] });
   });
 
+  it("records an API key call with the key id and no grant", () => {
+    const event = buildMcpToolCallEvent({
+      auth: { ...auth, origin: "api", clientId: "api", clientName: "CI bot", principal: { kind: "apiKey", id: "k1" } },
+      toolName: "read_page",
+      scope: "mcp:read",
+      args: { pageId: "pg1" },
+    });
+    expect(event.metadata).toMatchObject({ origin: "api", grantId: null, apiKeyId: "k1" });
+  });
+
   it("records an in-app call's origin with no grant", () => {
     const event = buildMcpToolCallEvent({
-      auth: { ...auth, origin: "ask", clientId: "ask-dali", clientName: "Ask DALI", grantId: null },
+      auth: { ...auth, origin: "ask", clientId: "ask-dali", clientName: "Ask DALI", principal: { kind: "ask", id: "u1" } },
       toolName: "read_page",
       scope: "mcp:read",
       args: { pageId: "pg1" },

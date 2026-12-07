@@ -1,22 +1,14 @@
 // MCP `create_epic` — Core or project member. Mirrors api.projects.$id.epics.
 
 import { prisma } from "~/lib/db.server";
+import { createEpic } from "~/projects/lib/epics.server";
 import { canEditProject } from "./access";
 import { STATUS_OVERRIDE_PROPERTY, parseStatusOverride } from "./_status-override";
-
-const EPIC_STATUSES = ["Backlog", "Open", "InProgress", "Done", "Cancelled"] as const;
-type EpicStatus = (typeof EPIC_STATUSES)[number];
 
 export const CREATE_EPIC_PROPERTIES = {
   projectId: { type: "string", minLength: 1 },
   title: { type: "string", minLength: 1, maxLength: 200 },
   description: { type: "string", maxLength: 5000 },
-  status: {
-    type: "string",
-    enum: EPIC_STATUSES as unknown as string[],
-    description:
-      "Legacy status column, kept for the old board. The displayed status is computed from the epic's tasks; use statusOverride to pin it. Defaults to 'Open'.",
-  },
   statusOverride: STATUS_OVERRIDE_PROPERTY,
   startsAt: { type: "string", description: "Optional ISO timestamp." },
   endsAt: { type: "string", description: "Optional ISO timestamp." },
@@ -28,7 +20,6 @@ type Input = {
   projectId: string;
   title: string;
   description?: string;
-  status?: EpicStatus;
   statusOverride?: string | null;
   startsAt?: string;
   endsAt?: string;
@@ -70,27 +61,18 @@ export async function runCreateEpic(callerId: string, input: Input) {
   });
   if (!project) throw new CreateEpicError("Project not found", 404);
 
-  const last = await prisma.epic.findFirst({
-    where: { projectId: input.projectId },
-    orderBy: { position: "desc" },
-    select: { position: true },
-  });
-  const position = last ? last.position + 1 : 0;
-
   const statusOverride = parseStatusOverride(input.statusOverride);
   const description = input.description?.trim() ?? "";
-  const epic = await prisma.epic.create({
-    data: {
-      projectId: input.projectId,
+  const epic = await createEpic({
+    projectId: input.projectId,
+    fields: {
       title,
       description: description === "" ? null : description,
-      status: input.status ?? "Open",
-      ...(statusOverride ? { statusOverride } : {}),
-      position,
+      statusOverride,
       startsAt,
       endsAt,
     },
-    select: { id: true },
+    actorId: callerId,
   });
 
   return { id: epic.id };

@@ -1,4 +1,8 @@
 import { prisma } from "~/lib/db.server";
+import { withEvents } from "~/lib/events/emit.server";
+import { upsertPartnerContactByEmail } from "~/partners/lib/partner-contact-records.server";
+import { insertPartnerApplication } from "~/partners/lib/partner-application-create.server";
+import { updatePartnerApplication } from "~/partners/lib/partner-application-update.server";
 import { deletePartnerApplication } from "~/partners/lib/partner-application-delete.server";
 import { startProjectReturn } from "~/partners/lib/partner-returns.server";
 import { isCore } from "~/lib/roles";
@@ -153,12 +157,10 @@ export async function runManagePartnerApplication(
         typeof input.applicantName === "string" && input.applicantName.trim()
           ? input.applicantName.trim()
           : email.split("@")[0] ?? email;
-      const contact = await prisma.partnerContact.upsert({
-        where: { email },
-        create: { email, name, userId: null },
-        update: {},
-        select: { id: true },
-      });
+      const contact = await upsertPartnerContactByEmail(
+        { email, create: { name, userId: null } },
+        { actorUserId: callerId },
+      );
       applicantContactId = contact.id;
     } else {
       throw new McpInvalidError(
@@ -187,17 +189,20 @@ export async function runManagePartnerApplication(
       continuesProjectId = project.id;
     }
 
-    const app = await prisma.partnerApplication.create({
-      data: {
-        title: (input.title as string).trim(),
-        applicantContactId,
-        partnerOrgId,
-        continuesProjectId,
-        stage: "New",
-        source: continuesProjectId ? "Renewal" : "Manual",
-      },
-      select: { id: true },
-    });
+    const app = await withEvents((tx) =>
+      insertPartnerApplication(
+        tx,
+        {
+          title: (input.title as string).trim(),
+          applicantContactId,
+          partnerOrgId,
+          continuesProjectId,
+          stage: "New",
+          source: continuesProjectId ? "Renewal" : "Manual",
+        },
+        { actorUserId: callerId },
+      ),
+    );
     return { id: app.id };
   }
 
@@ -206,16 +211,8 @@ export async function runManagePartnerApplication(
     const applicationId = input.applicationId as string;
     const title = (input.title as string).trim();
     if (!title) throw new McpInvalidError("title cannot be empty");
-    try {
-      await prisma.partnerApplication.update({
-        where: { id: applicationId },
-        data: { title },
-      });
-    } catch (e) {
-      if ((e as { code?: string })?.code === "P2025") {
-        throw new McpNotFoundError(`Partner application ${applicationId} not found`);
-      }
-      throw e;
+    if (!(await updatePartnerApplication(applicationId, { title }, { actorUserId: callerId }))) {
+      throw new McpNotFoundError(`Partner application ${applicationId} not found`);
     }
     return { ok: true };
   }
@@ -264,14 +261,14 @@ export async function runManagePartnerApplication(
     }
 
     try {
-      await prisma.$transaction(async (tx) => {
-        await tx.partnerApplication.update({
-          where: { id: applicationId },
-          data:
-            summaryRaw !== undefined
-              ? { summary: summaryRaw === "" ? null : summaryRaw }
-              : {},
-        });
+      await withEvents(async (tx) => {
+        const found = await updatePartnerApplication(
+          applicationId,
+          summaryRaw !== undefined ? { summary: summaryRaw === "" ? null : summaryRaw } : {},
+          { actorUserId: callerId },
+          tx,
+        );
+        if (!found) throw new McpNotFoundError(`Partner application ${applicationId} not found`);
         if (termIds !== null) {
           await tx.partnerApplicationTargetTerm.deleteMany({
             where: { applicationId, termId: { notIn: termIds } },

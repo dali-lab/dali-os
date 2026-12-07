@@ -2,6 +2,7 @@ import { isLabMentor, type UserRoles } from "~/lib/roles";
 import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { FEATURE_FLAGS, type FeatureFlagKey } from "~/lib/feature-flags";
 import { SHORTCUT_SECTIONS } from "~/lib/shortcuts";
+import { getApiBaseUrl } from "~/lib/app-env";
 import { parseHelpArticle, type HelpArticleDoc, type HelpAudience } from "./article-format";
 
 const FILES = import.meta.glob<string>("./articles/*.md", { query: "?raw", import: "default", eager: true });
@@ -18,14 +19,16 @@ export function shortcutsArticle(): HelpArticleDoc {
     flag: null,
     paths: ["/help/shortcuts"],
     keywords: ["keyboard", "hotkeys", "keys"],
+    questions: ["Which shortcut opens search?", "How do I show or hide the sidebar with the keyboard?", "Which shortcut copies a link to the page?"],
     url: "/help/shortcuts",
     body,
   };
 }
 
 export function loadHelpArticles(files: Record<string, string> = FILES): HelpArticleDoc[] {
+  const mcpUrl = `${getApiBaseUrl()}/mcp`;
   const fromFiles = Object.entries(files).map(([path, raw]) =>
-    parseHelpArticle(path.replace(/^.*\/([^/]+)\.md$/, "$1"), raw),
+    parseHelpArticle(path.replace(/^.*\/([^/]+)\.md$/, "$1"), raw.replaceAll("{{mcp_url}}", mcpUrl)),
   );
   return [...fromFiles, shortcutsArticle()].sort((a, b) => a.title.localeCompare(b.title));
 }

@@ -1,4 +1,6 @@
 import { prisma } from "~/lib/db.server";
+import { emit, memberActor, withEvents } from "~/lib/events/emit.server";
+import { deleteTimeEntriesWhere, upsertTimeEntry } from "~/calendar/lib/time-entry-writes.server";
 import { resolveOccurrence, type Occurrence, type OccurrenceMeeting } from "~/calendar/lib/meeting-occurrences";
 
 /** A meeting's occurrence for `at` (see resolveOccurrence), reading its
@@ -117,11 +119,30 @@ export async function markMeetingAttendance(
 
   const occ = await resolveMeetingOccurrence(meeting, occurrence);
   const key = { scheduledMeetingId: meeting.id, occurrenceStart: occ.originalStart, userId };
-  await prisma.meetingAttendance.upsert({
-    where: { scheduledMeetingId_occurrenceStart_userId: key },
-    create: { ...key, present, markedByUserId, markedAt: new Date() },
-    update: { present, markedByUserId, markedAt: new Date() },
-  });
+  await withEvents(async (tx) => {
+    const before = await tx.meetingAttendance.findUnique({
+      where: { scheduledMeetingId_occurrenceStart_userId: key },
+      select: { present: true },
+    });
+    const row = await tx.meetingAttendance.upsert({
+      where: { scheduledMeetingId_occurrenceStart_userId: key },
+      create: { ...key, present, markedByUserId, markedAt: new Date() },
+      update: { present, markedByUserId, markedAt: new Date() },
+      select: { id: true },
+    });
+    if (before?.present !== present) {
+      await emit(tx, {
+        type: "meeting.attendance_marked",
+        entityId: row.id,
+        actor: memberActor(markedByUserId),
+        data: {
+          meetingId: meeting.id,
+          occurrenceStart: occ.originalStart.toISOString(),
+          userId,
+          present,
+        },
+      });
+    }
 
   if (present) {
     const hasTime = meeting.selectedAt !== null;
@@ -132,14 +153,17 @@ export async function markMeetingAttendance(
       startTime: hasTime ? occ.start : null,
       endTime: hasTime ? occ.end : null,
     };
-    await prisma.timeEntry.upsert({
-      where: { scheduledMeetingId_occurrenceStart_userId: key },
-      create: { ...key, source: "Meeting", ...times },
-      update: times,
-    });
+    await upsertTimeEntry(
+      { scheduledMeetingId_occurrenceStart_userId: key },
+      { ...key, source: "Meeting", ...times },
+      times,
+      memberActor(markedByUserId),
+      tx,
+    );
   } else {
-    await prisma.timeEntry.deleteMany({ where: key });
+    await deleteTimeEntriesWhere(key, memberActor(markedByUserId), tx);
   }
+  });
 
   return { ok: true };
 }

@@ -17,7 +17,6 @@ vi.mock("~/components/collab/PresenceProvider", () => ({
   PresenceProvider: ({ children }: { children: ReactNode }) => <>{children}</>,
 }));
 vi.mock("../../components/ProjectViewSwitch", () => ({ ProjectViewSwitch: () => null }));
-vi.mock("../../components/TaskBoard", () => ({ TaskBoard: () => <div data-testid="board" /> }));
 vi.mock("~/mentorship/components/ProjectMentorshipTab", () => ({
   ProjectMentorshipTab: () => <div data-testid="mentorship" />,
 }));
@@ -33,6 +32,9 @@ vi.mock("~/projects/components/detail/ProjectSettings", () => ({
 vi.mock("~/projects/components/detail/OverviewTab", () => ({
   OverviewTab: () => <div data-testid="details" />,
 }));
+vi.mock("~/projects/components/detail/ProjectOverview", () => ({
+  ProjectOverview: () => <div data-testid="overview" />,
+}));
 vi.mock("~/projects/components/detail/ProjectDriveTab", async () => {
   const { PageRowControls } = await import("~/components/os-page");
   const { Upload } = await import("lucide-react");
@@ -44,13 +46,12 @@ vi.mock("~/projects/components/detail/ProjectDriveTab", async () => {
     ),
   };
 });
-vi.mock("~/projects/progress/ProgressTab", () => ({ ProgressTab: () => <div data-testid="progress-tab" /> }));
-vi.mock("~/projects/components/detail/PlanningTab", async () => {
+vi.mock("~/projects/progress/ProgressTab", async () => {
   const { PageRowControls } = await import("~/components/os-page");
   const { Plus } = await import("lucide-react");
   return {
-    PlanningTab: () => (
-      <div data-testid="planning">
+    ProgressTab: () => (
+      <div data-testid="progress-tab">
         <PageRowControls controls={[{ key: "new", label: "New", icon: Plus, primary: true, onClick: () => {} }]} />
       </div>
     ),
@@ -64,7 +65,8 @@ function loaderData(over: Record<string, unknown> = {}) {
   return {
     project: { id: "p1", name: "Atlas", partners: [] },
     teams: [],
-    editableEpics: [],
+    storyPriorities: {},
+    progress: { boardKind: "Standard" },
     boardOptions: { epics: [], members: [], terms: [], currentTermId: null },
     tasks: [],
     canEdit: true,
@@ -104,30 +106,35 @@ describe("project page tabs", () => {
     expect(container.querySelector('[data-testid="header"]')).toBe(header);
   });
 
+  it("keeps Project details with the old layout while the project-overview flag is off", () => {
+    const { container } = mount("?tab=details");
+    expect(container.querySelector('[data-testid="details"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="overview"]')).toBeNull();
+    expect(tabs(container).map((t) => t.textContent)).toContain("Project details");
+  });
+
+  it("shows the new Overview layout and tab name when the project-overview flag is on", () => {
+    const { container } = mount("?tab=details", {}, { "project-overview": true });
+    expect(container.querySelector('[data-testid="overview"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="details"]')).toBeNull();
+    expect(selected(container)).toEqual(["Overview"]);
+    expect(tabs(container).map((t) => t.textContent)).not.toContain("Project details");
+  });
+
   it("opens on Progress with no param", () => {
     const { container } = mount("");
     expect(selected(container)).toEqual(["Progress"]);
-    expect(container.querySelector('[data-testid="planning"]')).not.toBeNull();
-  });
-
-  it("keeps today's timeline and board when product tracking is off", () => {
-    const { container } = mount("", { progress: { boardKind: "Standard" } });
-    expect(container.querySelector('[data-testid="planning"]')).not.toBeNull();
-    expect(container.querySelector('[data-testid="board"]')).not.toBeNull();
-    expect(container.querySelector('[data-testid="progress-tab"]')).toBeNull();
-  });
-
-  it("keeps today's UI when the flag is on but the server sent no progress data", () => {
-    const { container } = mount("", { progress: null }, { "product-tracking": true });
-    expect(container.querySelector('[data-testid="planning"]')).not.toBeNull();
-    expect(container.querySelector('[data-testid="progress-tab"]')).toBeNull();
-  });
-
-  it("replaces the timeline and board with the progress tab when product tracking is on", () => {
-    const { container } = mount("", { progress: { boardKind: "Standard" } }, { "product-tracking": true });
     expect(container.querySelector('[data-testid="progress-tab"]')).not.toBeNull();
-    expect(container.querySelector('[data-testid="planning"]')).toBeNull();
-    expect(container.querySelector('[data-testid="board"]')).toBeNull();
+  });
+
+  it("shows the progress tab with no feature flag involved", () => {
+    const { container } = mount("");
+    expect(container.querySelector('[data-testid="progress-tab"]')).not.toBeNull();
+  });
+
+  it("shows no progress tab when the server sent no progress data", () => {
+    const { container } = mount("", { progress: null });
+    expect(container.querySelector('[data-testid="progress-tab"]')).toBeNull();
   });
 
   it.each([
@@ -153,7 +160,7 @@ describe("project page tabs", () => {
     const { container } = mount("?tab=settings");
     expect(selected(container)).toEqual([]);
     expect(container.querySelector('[data-testid="settings-view"]')).not.toBeNull();
-    expect(container.querySelector('[data-testid="planning"]')).toBeNull();
+    expect(container.querySelector('[data-testid="progress-tab"]')).toBeNull();
     const gear = container.querySelector<HTMLElement>('button[aria-label="Settings"]')!;
     expect(gear.getAttribute("aria-pressed")).toBe("true");
   });

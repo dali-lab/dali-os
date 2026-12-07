@@ -19,7 +19,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return withCors(request, auth.response);
 
-  const result = await selfCheckInToEvent({ eventId: params.eventId!, userId: auth.user.sub });
+  const result = await selfCheckInToEvent({ eventId: params.eventId!, userId: auth.user.sub, request });
   if ("error" in result) {
     return withCors(request, Response.json({ error: result.error }, { status: result.status }));
   }

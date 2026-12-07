@@ -2,10 +2,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { UserRoles } from "../roles";
 
 const { prismaMock } = vi.hoisted(() => ({
-  prismaMock: { featureFlag: { findMany: vi.fn(), upsert: vi.fn() } },
+  prismaMock: { featureFlag: { findMany: vi.fn(), upsert: vi.fn() }, $transaction: vi.fn() },
 }));
 
 vi.mock("~/lib/db.server", () => ({ prisma: prismaMock }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 
 const TEST_FLAGS = vi.hoisted(() => [
   { key: "plain", label: "Plain", description: "off by default" },
@@ -34,9 +38,11 @@ vi.mock("~/lib/feature-flags", async () => {
   };
 });
 
+import { emit } from "~/lib/events/emit.server";
 import {
   isFeatureEnabled,
   isFeatureEnabledForEveryone,
+  isFeatureSwitchedOn,
   listFlagsForAdmin,
   resolveFeatureFlags,
   resolveFlagVariant,
@@ -199,6 +205,18 @@ describe("isFeatureEnabledForEveryone", () => {
   });
 });
 
+describe("isFeatureSwitchedOn", () => {
+  it("follows the master switch whatever the targeting, and false for unknown keys", async () => {
+    prismaMock.featureFlag.findMany.mockResolvedValue([
+      row("plain", { enabled: true, everyone: false, roles: ["isCore"] }),
+      row("rolled-out", { enabled: false, everyone: true }),
+    ]);
+    expect(await isFeatureSwitchedOn(asKey("plain"))).toBe(true);
+    expect(await isFeatureSwitchedOn(asKey("rolled-out"))).toBe(false);
+    expect(await isFeatureSwitchedOn(asKey("nope"))).toBe(false);
+  });
+});
+
 describe("resolveFlagVariant", () => {
   it("is null for flags without variants or unknown keys", async () => {
     expect(await resolveFlagVariant(asKey("plain"), "u1", noRoles)).toBeNull();
@@ -251,20 +269,27 @@ describe("listFlagsForAdmin", () => {
 
 describe("updateFlag", () => {
   const patch = { enabled: true, everyone: false, roles: ["isCore"], userIds: ["u1"], note: "n" };
+  const by = { userId: "admin-1" };
+
+  beforeEach(() => {
+    prismaMock.$transaction.mockImplementation((fn: (tx: unknown) => unknown) => fn(prismaMock));
+  });
 
   it("rejects unknown keys without writing", async () => {
-    await expect(updateFlag("nope", patch)).rejects.toThrow("Unknown feature flag: nope");
+    await expect(updateFlag("nope", patch, by)).rejects.toThrow("Unknown feature flag: nope");
     expect(prismaMock.featureFlag.upsert).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("rejects a variant the registry does not declare, and any variant on a plain flag", async () => {
-    await expect(updateFlag("multi", { ...patch, variant: "zzz" })).rejects.toThrow("Unknown variant for multi: zzz");
-    await expect(updateFlag("plain", { ...patch, variant: "a" })).rejects.toThrow("Unknown variant for plain: a");
+    await expect(updateFlag("multi", { ...patch, variant: "zzz" }, by)).rejects.toThrow("Unknown variant for multi: zzz");
+    await expect(updateFlag("plain", { ...patch, variant: "a" }, by)).rejects.toThrow("Unknown variant for plain: a");
     expect(prismaMock.featureFlag.upsert).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("upserts by key, filtering unknown role keys, nulling variant for plain flags", async () => {
-    await updateFlag("plain", { ...patch, roles: ["isCore", "bogus", "isAdmin"] });
+    await updateFlag("plain", { ...patch, roles: ["isCore", "bogus", "isAdmin"] }, by);
     const data = { enabled: true, everyone: false, roles: ["isCore", "isAdmin"], userIds: ["u1"], note: "n", variant: null };
     expect(prismaMock.featureFlag.upsert).toHaveBeenCalledWith({
       where: { key: "plain" },
@@ -274,9 +299,27 @@ describe("updateFlag", () => {
   });
 
   it("stores a declared variant, or the default when none is given", async () => {
-    await updateFlag("multi", { ...patch, variant: "b" });
+    await updateFlag("multi", { ...patch, variant: "b" }, by);
     expect(prismaMock.featureFlag.upsert.mock.calls[0][0].update.variant).toBe("b");
-    await updateFlag("multi", { ...patch, variant: null });
+    await updateFlag("multi", { ...patch, variant: null }, by);
     expect(prismaMock.featureFlag.upsert.mock.calls[1][0].update.variant).toBe("a");
+  });
+
+  it("emits the change as the admin, with a user count instead of the user ids", async () => {
+    const request = new Request("http://x");
+    await updateFlag("plain", { ...patch, roles: ["isCore", "bogus"] }, { ...by, request });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prismaMock, {
+      type: "feature_flag.updated",
+      entityId: "plain",
+      actor: { kind: "member", userId: "admin-1" },
+      data: { enabled: true, everyone: false, roles: ["isCore"], userCount: 1, variant: null },
+      request,
+    });
+  });
+
+  it("emits nothing when the write throws", async () => {
+    prismaMock.featureFlag.upsert.mockRejectedValueOnce(new Error("db"));
+    await expect(updateFlag("plain", patch, by)).rejects.toThrow("db");
+    expect(emit).not.toHaveBeenCalled();
   });
 });

@@ -1,0 +1,112 @@
+import { z } from "zod";
+import type { EventDef } from "../types";
+
+const role = z.enum(["Owner", "Editor"]);
+const lab = { journeyId: z.string(), moduleId: z.string() };
+
+export const JOURNEYS_EVENTS = {
+  "journey.created": {
+    label: "Journey created",
+    area: "journeys",
+    entity: "OnboardingJourney",
+    data: z.object({ domainId: z.string() }),
+    visibility: "journeys-authors",
+    audit: false,
+  },
+  "journey.published": {
+    label: "Journey published",
+    area: "journeys",
+    entity: "OnboardingJourney",
+    data: z.object({ domainId: z.string(), versionNumber: z.number().int() }),
+    visibility: "journeys-authors",
+    audit: false,
+  },
+  "journey.unpublished": {
+    label: "Journey unpublished",
+    area: "journeys",
+    entity: "OnboardingJourney",
+    data: z.object({ domainId: z.string(), versionNumber: z.number().int() }),
+    visibility: "journeys-authors",
+    audit: false,
+  },
+  "journey.deleted": {
+    label: "Journey deleted",
+    area: "journeys",
+    entity: "OnboardingJourney",
+    data: z.object({ domainId: z.string() }),
+    visibility: "journeys-core-or-actor",
+    audit: { action: "journey.delete" },
+  },
+  "journey.access.granted": {
+    label: "Journey access granted",
+    area: "journeys",
+    entity: "OnboardingJourney",
+    data: z.object({ userId: z.string(), role }),
+    visibility: "journeys-owners",
+    audit: { action: "journey.access.grant" },
+  },
+  "journey.access.role_changed": {
+    label: "Journey access role changed",
+    area: "journeys",
+    entity: "OnboardingJourney",
+    data: z.object({ userId: z.string(), from: role.nullable(), to: role }),
+    visibility: "journeys-owners",
+    audit: { action: "journey.access.role" },
+  },
+  "journey.access.removed": {
+    label: "Journey access removed",
+    area: "journeys",
+    entity: "OnboardingJourney",
+    data: z.object({ userId: z.string() }),
+    visibility: "journeys-owners",
+    audit: { action: "journey.access.remove" },
+  },
+  "journey.progress.started": {
+    label: "Journey started",
+    area: "journeys",
+    entity: "OnboardingJourney",
+    data: z.object({}),
+    visibility: "journeys-progress",
+    audit: false,
+  },
+  "journey.progress.step_completed": {
+    label: "Journey steps completed",
+    area: "journeys",
+    entity: "OnboardingJourney",
+    data: z.object({ keys: z.array(z.string()) }),
+    visibility: "journeys-progress",
+    audit: false,
+  },
+  "journey.progress.reset": {
+    label: "Journey progress reset",
+    area: "journeys",
+    entity: "OnboardingJourney",
+    data: z.object({}),
+    visibility: "journeys-progress",
+    audit: false,
+  },
+  "journey.lab.submitted": {
+    label: "Journey lab submitted",
+    area: "journeys",
+    entity: "OnboardingLabSubmission",
+    data: z.object(lab),
+    visibility: "journeys-lab",
+    audit: false,
+  },
+  "journey.lab.reviewed": {
+    label: "Journey lab reviewed",
+    area: "journeys",
+    entity: "OnboardingLabSubmission",
+    data: z.object({ ...lab, learnerId: z.string(), decision: z.enum(["approved", "changes-requested"]) }),
+    visibility: "journeys-lab",
+    audit: { action: "journey.lab.review" },
+  },
+  "journey.publicized.changed": {
+    label: "Journey public listing changed",
+    area: "journeys",
+    entity: "OnboardingJourney",
+    data: z.object({ offeringId: z.string(), publicized: z.boolean() }),
+    visibility: "journeys-authors",
+    audit: false,
+  },
+} as const satisfies Record<string, EventDef>;

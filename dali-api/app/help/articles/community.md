@@ -2,7 +2,8 @@
 title: Gallery and stories
 summary: Share photos in the gallery and read or write member stories in Everything DALI.
 paths: [/community/gallery, /community/gallery/:postId, /community/opportunities, /stories, /stories/:postId, /stories/write/:postId]
-keywords: [community, gallery, photos, album, albums, slideshow, download, zip, post, story, stories, blog, write, comments, reactions, publish, opportunities, report]
+keywords: [community, gallery, filter, term, photos, album, albums, slideshow, download, zip, post, story, stories, blog, write, comments, reactions, publish, opportunities, report]
+questions: ["How do I share a photo in the gallery?","How do I write a member story?","Can I download a whole album?"]
 ---
 
 The Community area groups the places where members and alumni share things: Map, Opportunities, Gallery and Stories.
@@ -37,8 +38,10 @@ An album is a named group of photos, such as an event. Anyone can start an album
 
 ### Browse and search
 
-- **All** and **Mine** switch between everyone's posts and your own.
-- The search box finds posts by caption, album name and people by name. Pick a person to see only their posts, and clear the chip to go back.
+- **All** shows everyone's posts. **Albums** shows the albums.
+- **Filter** narrows the feed to one person, one term, or both. You are first in the list, so pick **You** to see your own posts. Each list only shows people and terms that have photos, with how many, and picking one narrows the other list to match. Each pick shows as a chip next to the button. Clear a chip to drop that filter.
+- A term runs until the next one starts, so photos from a break count toward the term before it.
+- The search box finds posts by caption, album name and people by name. Pick a person to see only their posts. Searching keeps the person and term you picked.
 - Search also finds photos by what is in them, so "whiteboard" or "group photo outside" works even when nobody wrote a caption. This applies to searches of 4 or more characters. New photos can take a few minutes before search sees what is in them.
 - On an album page, search stays inside that album.
 - The feed is ordered by when photos were taken, so an old photo posted today sits with others from its time. Posts with no taken date go by when they were posted.
@@ -49,8 +52,8 @@ An album is a named group of photos, such as an event. Anyone can start an album
 Click a photo to open it with its caption, author, the date it was taken, reactions and comments. The **More** menu has:
 
 - **Copy link**
-- **Download**
-- **Report** (on other people's posts). Add a reason if you want. After 2 reports a post is hidden until Core reviews it.
+- **Download**. In the desktop app you can also right-click a photo and choose **Save image** to get the original.
+- **Report** (on other people's posts). Add a reason if you want. The post stops showing for you right away. After 2 reports it is hidden for everyone until Core reviews it.
 - **Delete** (on your own posts). The photo, its reactions and its comments are removed for good.
 - **Hide post** and **Restore post**, for Core only.
 

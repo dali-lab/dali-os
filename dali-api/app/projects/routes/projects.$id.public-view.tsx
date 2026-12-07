@@ -3,13 +3,13 @@ import { buttonClasses } from "~/components/ui/Button";
 import { Form, redirect, useLoaderData, useNavigation } from "react-router";
 import { useDialog } from "~/components/ui/dialog";
 import { Select } from "~/components/ui/floating";
+import { TextInput } from "~/components/ui/TextInput";
 import { Calendar, Globe, Plus, Users, X } from "lucide-react";
 import type { Route } from "./+types/projects.$id.public-view";
-import { prisma } from "~/lib/db.server";
 import { requireAuth, redirectNonMemberToPortal } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { isCore, isProjectMember } from "~/lib/roles";
-import { logAuditEvent } from "~/lib/audit";
+import { saveProjectShowcase } from "../lib/project-showcase.server";
 import { ProjectImageBanner } from "../components/ProjectImageBanner";
 import { ProjectViewSwitch } from "../components/ProjectViewSwitch";
 import { ProjectIcon } from "~/components/ProjectIcon";
@@ -175,7 +175,6 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
 
   let data: Record<string, unknown>;
-  let newStatus: ProjectShowcaseStatus | null = null;
 
   if (intent === "showcase-card") {
     const yearRaw = (form.get("year") as string | null)?.trim() ?? "";
@@ -207,31 +206,10 @@ export async function action({ request, params }: Route.ActionArgs) {
     if (!STATUSES.includes(status as ProjectShowcaseStatus)) {
       return { error: "Invalid status." };
     }
-    newStatus = status as ProjectShowcaseStatus;
-    data = { status: newStatus };
+    data = { status: status as ProjectShowcaseStatus };
   }
 
-  // Upsert, so the row is created lazily on first save rather than on every
-  // page view of a project nobody intends to showcase.
-  await prisma.projectShowcase.upsert({
-    where: { projectId },
-    create: { projectId, updatedById: auth.user.sub, ...data },
-    update: { updatedById: auth.user.sub, ...data },
-  });
-
-  // Only the publish flip is audited — it's the one that changes what the
-  // outside world can see. `projectId` is repeated in the metadata (not just
-  // targetId) so the project page's Recent activity card can attribute it
-  // with the same filter it uses for every other action.
-  if (newStatus) {
-    await logAuditEvent({
-      action: "project.showcase-status",
-      userId: auth.user.sub,
-      targetId: projectId,
-      metadata: { projectId, status: newStatus },
-      request,
-    });
-  }
+  await saveProjectShowcase({ projectId, actorId: auth.user.sub, data, request });
 
   return redirect(`/projects/${projectId}/public-view`);
 }
@@ -240,9 +218,6 @@ export async function action({ request, params }: Route.ActionArgs) {
 // as the rendered page rather than as a form. The dashed hover/focus ring is
 // the only affordance — enough to find the fields, quiet enough that the
 // preview still shows what a visitor will see.
-const FIELD =
-  "bg-transparent border border-transparent rounded px-1 -mx-1 hover:border-dashed hover:border-border focus:outline-none focus:border-solid focus:border-os-accent/60 focus:bg-background transition-colors disabled:hover:border-transparent";
-
 // A list of free-text chips (tags, links). Rendered as the pills the public
 // card shows, each an input sized to its content, with an add button and a
 // remove × per chip. Values post as repeated `name` fields.
@@ -283,15 +258,17 @@ function ChipList({
       )}
       {rows.map((row, i) => (
         <span key={row.key} className={`inline-flex items-center gap-0.5 ${className}`}>
-          <input
+          <TextInput
+            variant="quiet"
+            size="sm"
             name={name}
             defaultValue={row.value}
             placeholder={placeholder}
             disabled={!canEdit}
-            size={Math.max(row.value.length || placeholder.length, 4)}
-            className={`${FIELD} min-w-0`}
+            className="rounded px-1 py-0 text-[length:inherit] text-inherit"
+            style={{ width: `${Math.max(row.value.length || placeholder.length, 4) + 1}ch` }}
             onChange={(e) => {
-              e.currentTarget.size = Math.max(e.currentTarget.value.length, 4);
+              e.currentTarget.style.width = `${Math.max(e.currentTarget.value.length, 4) + 1}ch`;
             }}
           />
           {canEdit && (
@@ -424,33 +401,39 @@ export default function ProjectPublicView() {
             />
 
             <div className="p-5 flex flex-col gap-3">
-              <input
+              <TextInput
+                variant="quiet"
+                size="sm"
                 name="displayName"
                 defaultValue={s?.displayName ?? ""}
                 placeholder={project.name}
                 disabled={!canEdit}
                 aria-label="Public project name"
-                className={`${FIELD} font-semibold text-xl text-foreground w-full`}
+                className="px-1 py-0.5 text-xl font-semibold"
               />
-              <input
+              <TextInput
+                variant="quiet"
+                size="sm"
                 name="tagline"
                 defaultValue={s?.tagline ?? ""}
                 placeholder="One line on what this project does"
                 disabled={!canEdit}
                 aria-label="Statement"
-                className={`${FIELD} text-muted-foreground w-full`}
+                className="px-1 py-0.5 text-sm text-muted-foreground"
               />
 
               <div className="flex items-center gap-2 text-sm text-muted-foreground">
                 <Calendar className="w-4 h-4 shrink-0" />
-                <input
+                <TextInput
+                  variant="quiet"
+                  size="sm"
                   name="year"
                   type="number"
                   defaultValue={s?.year ?? ""}
                   placeholder="2026"
                   disabled={!canEdit}
                   aria-label="Year"
-                  className={`${FIELD} w-20`}
+                  className="w-20 px-1 py-0.5 text-sm text-muted-foreground"
                 />
               </div>
 
@@ -518,12 +501,14 @@ export default function ProjectPublicView() {
                       <span className="text-os-accent">{label}</span>
                       <span className="text-muted-foreground/60"> (optional)</span>
                     </span>
-                    <input
+                    <TextInput
+                      variant="quiet"
+                      size="sm"
                       name={field}
                       defaultValue={value ?? ""}
                       placeholder="https://…"
                       disabled={!canEdit}
-                      className={`${FIELD} flex-1 min-w-0 text-xs`}
+                      className="flex-1 px-1 py-0.5 text-xs"
                     />
                   </label>
                 ))}

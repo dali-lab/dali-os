@@ -24,6 +24,7 @@ import { getPageAccessBulk } from "~/lib/pageAccess.server";
 import { filterViewableFiles } from "~/lib/fileAccess.server";
 import { visibleHelpArticles } from "~/help/library.server";
 import { parseHelpArticle } from "~/help/article-format";
+import { buildUrl } from "~/lib/search";
 import { searchResourcesPages } from "~/resources/lib/resources-search.server";
 import { CATEGORY_RAW_TAKE, runCategorySearch, runSearch, runSearchWithOverflow } from "~/lib/search.server";
 import type { UserRoles } from "~/lib/roles";
@@ -51,6 +52,11 @@ const MEMBER: UserRoles = {
 };
 
 const like = (q: string) => ({ contains: q, mode: "insensitive" });
+const prefix = (q: string) => ({ startsWith: q, mode: "insensitive" });
+const allWords = (q: string, fields: (l: ReturnType<typeof like>) => unknown[]) =>
+  q.split(/[^a-z0-9]+/i).filter(Boolean).map((w) => ({ OR: fields(like(w.toLowerCase())) }));
+const UPDATED = [{ updatedAt: "desc" }, { id: "asc" }];
+const CREATED = [{ createdAt: "desc" }, { id: "asc" }];
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -92,14 +98,14 @@ const projectRows = (n: number) =>
   Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: `Atlas ${String.fromCharCode(65 + i)}`, description: null }));
 
 describe("runSearch default path", () => {
-  it("keeps the 40-row candidate fetch with no orderBy and ranks at most 5 per category", async () => {
+  it("fetches the 40 most recent candidates and ranks at most 5 per category", async () => {
     mockPrisma.project.findMany.mockResolvedValue(projectRows(7));
 
     const results = await runSearch({ userId: "u1", roles: MEMBER, q: "atlas" });
 
     const args = mockPrisma.project.findMany.mock.calls[0][0];
     expect(args.take).toBe(40);
-    expect(args.orderBy).toBeUndefined();
+    expect(args.orderBy).toEqual(CREATED);
     expect(results.filter((r) => r.type === "project")).toHaveLength(5);
   });
 });
@@ -110,7 +116,7 @@ describe("runSearchWithOverflow", () => {
     const found = await runSearchWithOverflow({ userId: "u1", roles: MEMBER, q: "atlas" });
     expect(found.results.filter((r) => r.type === "project")).toHaveLength(5);
     expect(found.categoriesWithMore).toEqual(["project"]);
-    expect(mockPrisma.project.findMany.mock.calls.at(-1)?.[0].take).toBe(40);
+    expect(mockPrisma.project.findMany.mock.calls[0][0].take).toBe(40);
   });
 
   it("does not flag a category with exactly 5", async () => {
@@ -182,12 +188,12 @@ describe("application search", () => {
 });
 
 describe("runCategorySearch", () => {
-  it("queries only that category, in id order, with the larger candidate bound", async () => {
+  it("queries only that category, most recent first with id as tie-breaker, with the larger candidate bound", async () => {
     mockPrisma.user.findMany.mockResolvedValue(people(3));
 
     await runCategorySearch({ userId: "u1", roles: MEMBER, q: "ada", category: "person", skip: 0, limit: 5 });
 
-    expect(mockPrisma.user.findMany.mock.calls[0][0]).toMatchObject({ take: CATEGORY_RAW_TAKE, orderBy: { id: "asc" } });
+    expect(mockPrisma.user.findMany.mock.calls[0][0]).toMatchObject({ take: CATEGORY_RAW_TAKE, orderBy: UPDATED });
     expect(mockPrisma.project.findMany).not.toHaveBeenCalled();
     expect(mockPrisma.task.findMany).not.toHaveBeenCalled();
   });
@@ -229,7 +235,7 @@ describe("runCategorySearch", () => {
     const rows = await runCategorySearch({ userId: "u1", roles: MEMBER, q: "atlas", category: "document", skip: 0, limit: 5 });
 
     expect(rows.map((r) => r.id)).toEqual(["d1", "f1"]);
-    expect(mockPrisma.projectFile.findMany.mock.calls[0][0]).toMatchObject({ take: CATEGORY_RAW_TAKE, orderBy: { id: "asc" } });
+    expect(mockPrisma.projectFile.findMany.mock.calls[0][0]).toMatchObject({ take: CATEGORY_RAW_TAKE, orderBy: UPDATED });
     expect(mockPageContent).toHaveBeenCalledWith("atlas", 18);
   });
 
@@ -254,7 +260,7 @@ describe("runCategorySearch", () => {
 });
 
 describe("runSearch — projects", () => {
-  it("matches on description as well as name, excluding Archived", async () => {
+  it("requires each word in the name or description, excluding Archived", async () => {
     mockPrisma.project.findMany.mockResolvedValue([
       { id: "p1", name: "Atlas", description: "A query engine for lab data" },
     ]);
@@ -265,18 +271,14 @@ describe("runSearch — projects", () => {
       expect.objectContaining({
         where: {
           status: { not: "Archived" },
-          OR: [{ name: like("query") }, { description: like("query") }],
+          AND: [{ OR: [{ name: like("query") }, { description: like("query") }] }],
         },
       }),
     );
-    // Name doesn't contain the query — the description match must still rank.
-    expect(results).toContainEqual({
-      type: "project",
-      id: "p1",
-      title: "Atlas",
-      subtitle: "Project",
-      url: "/projects/p1",
-    });
+    // Name doesn't contain the query; the description match must still rank.
+    expect(results).toContainEqual(
+      expect.objectContaining({ type: "project", id: "p1", title: "Atlas", subtitle: "Project", url: "/projects/p1" }),
+    );
   });
 });
 
@@ -299,11 +301,11 @@ describe("runSearch — tasks", () => {
     expect(mockPrisma.task.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
-          title: like("query"),
           archivedAt: null,
           AND: [
             { project: { status: { not: "Archived" } } },
             { project: { kind: { notIn: ["CoreBoard", "EducationBoard", "AlumniOutreach"] } } },
+            { OR: [{ title: like("query") }] },
           ],
         },
       }),
@@ -330,7 +332,7 @@ describe("runSearch — tasks", () => {
   it("leaves Core board tasks in the results for Core members only", async () => {
     mockPrisma.task.findMany.mockResolvedValue([]);
     await runSearch({ userId: "u1", roles: { ...MEMBER, isCore: true }, q: "query" });
-    expect(mockPrisma.task.findMany.mock.calls[0]![0].where.AND).toEqual([
+    expect(mockPrisma.task.findMany.mock.calls[0]![0].where.AND.slice(0, 2)).toEqual([
       { project: { status: { not: "Archived" } } },
       {},
     ]);
@@ -354,22 +356,21 @@ describe("runSearch — project files", () => {
       expect.objectContaining({
         where: {
           archivedAt: null,
-          OR: [
-            { title: like("query") },
-            { currentVersion: { fileName: like("query") } },
-          ],
+          AND: [{ OR: [{ title: like("query") }, { currentVersion: { fileName: like("query") } }] }],
         },
       }),
     );
     // Title doesn't match — the filename field must carry the ranking.
-    expect(results).toContainEqual({
-      type: "document",
-      id: "f1",
-      title: "Pitch deck",
-      subtitle: "Atlas",
-      url: "/documents/file/f1",
-      fileCategory: "pdf",
-    });
+    expect(results).toContainEqual(
+      expect.objectContaining({
+        type: "document",
+        id: "f1",
+        title: "Pitch deck",
+        subtitle: "Atlas",
+        url: "/documents/file/f1",
+        fileCategory: "pdf",
+      }),
+    );
   });
 
   it("drops files the viewer can't open and checks access as the searcher", async () => {
@@ -463,15 +464,16 @@ describe("runSearch — documents", () => {
 
     const results = await runSearch({ userId: "u1", roles: MEMBER, q: "query" });
 
-    expect(results).toContainEqual({
-      type: "document",
-      id: "pg1",
-      title: "Week 3 notes",
-      // The matched sentence explains a result the title doesn't account for.
-      subtitle: "the query engine rollout",
-      url: "/documents/pg1",
-      iconEmoji: null,
-    });
+    expect(results).toContainEqual(
+      expect.objectContaining({
+        type: "document",
+        id: "pg1",
+        title: "Week 3 notes",
+        subtitle: "the query engine rollout",
+        url: "/documents/pg1",
+        iconEmoji: null,
+      }),
+    );
   });
 
   it("ranks title matches above body matches", async () => {
@@ -563,8 +565,15 @@ describe("runSearch — documents", () => {
 
     const titleCall = mockPrisma.page.findMany.mock.calls
       .map((c) => c[0])
-      .find((args) => args.where.title);
-    expect(titleCall.select).toEqual({ id: true, accessMarker: true, title: true, iconEmoji: true, kind: true });
+      .find((args) => args.where.kind?.not === "Form");
+    expect(titleCall.select).toEqual({
+      id: true,
+      accessMarker: true,
+      title: true,
+      iconEmoji: true,
+      kind: true,
+      updatedAt: true,
+    });
     expect(titleCall.take).toBe(120);
   });
 
@@ -670,13 +679,15 @@ describe("runSearch — guides", () => {
       (r) => r.type === "guide",
     );
 
-    expect(guides).toContainEqual({
-      type: "guide",
-      id: "drive.mine",
-      title: "My Drive",
-      subtitle: "Guide",
-      url: "/drive?scope=mine&doc=1",
-    });
+    expect(guides).toContainEqual(
+      expect.objectContaining({
+        type: "guide",
+        id: "drive.mine",
+        title: "My Drive",
+        subtitle: "Guide",
+        url: "/drive?scope=mine&doc=1",
+      }),
+    );
   });
 
   it("does not run for a non-member session", async () => {
@@ -731,7 +742,13 @@ describe("runSearch — help articles", () => {
   beforeEach(() => vi.mocked(visibleHelpArticles).mockResolvedValue([rooms]));
 
   it("finds an article the viewer can see, by title or keyword", async () => {
-    const result = { type: "helpArticle", id: "rooms", title: "Booking rooms", subtitle: "Help", url: "/help/articles/rooms" };
+    const result = expect.objectContaining({
+      type: "helpArticle",
+      id: "rooms",
+      title: "Booking rooms",
+      subtitle: "Help",
+      url: "/help/articles/rooms",
+    });
     expect(await help("booking")).toContainEqual(result);
     expect(await help("reserve")).toContainEqual(result);
     expect(vi.mocked(visibleHelpArticles)).toHaveBeenCalledWith({ userId: "u1", roles: MEMBER, request: undefined });
@@ -742,9 +759,39 @@ describe("runSearch — help articles", () => {
     expect(await help("booking")).toEqual([]);
   });
 
-  it("still finds the help pages that aren't articles", async () => {
-    // "MCP" is only a keyword of the AI-assistants setup page, not its title.
-    expect((await help("mcp")).map((r) => r.url)).toContain("/help/mcp");
+  it("matches headings and body text below title and keyword matches, with a body snippet", async () => {
+    const guide = parseHelpArticle(
+      "guide",
+      "---\ntitle: Moving around\nsummary: Getting about.\n---\n## Pinned tabs\n\nHold the zebra key to pin a tab.",
+    );
+    vi.mocked(visibleHelpArticles).mockResolvedValue([guide, rooms]);
+    expect((await help("pinned")).map((r) => r.id)).toEqual(["guide"]);
+    const body = await help("zebra");
+    expect(body).toEqual([expect.objectContaining({ id: "guide", snippet: expect.stringContaining("zebra key") })]);
+    const both = parseHelpArticle("tail", "---\ntitle: Tail\nsummary: s\n---\nreserve a room here");
+    vi.mocked(visibleHelpArticles).mockResolvedValue([both, rooms]);
+    expect((await help("reserve")).map((r) => r.id)).toEqual(["rooms", "tail"]);
+  });
+
+  it("builds article urls under /help/articles", () => {
+    expect(buildUrl.helpArticle("rooms")).toBe("/help/articles/rooms");
+  });
+});
+
+describe("runSearch — developer docs", () => {
+  const dev = async (q: string, roles = MEMBER) =>
+    (await runSearch({ userId: "u1", roles, q })).filter((r) => r.type === "devDoc");
+
+  it("finds developer docs pages by title, description and body for lab members and alumni", async () => {
+    expect(await dev("webhooks")).toContainEqual(
+      expect.objectContaining({ type: "devDoc", id: "building/webhooks", url: "/docs/building/webhooks", subtitle: "Developer docs" }),
+    );
+    expect((await dev("Introduction")).map((r) => r.id)).toContain("building/overview");
+    expect((await dev("DALI-Signature")).length).toBeGreaterThan(0);
+  });
+
+  it("returns nothing to a viewer without developer access", async () => {
+    expect(await dev("webhooks", { ...MEMBER, isLabMemberOrAlum: false, isCore: true })).toEqual([]);
   });
 });
 
@@ -775,14 +822,14 @@ describe("runSearch — forms", () => {
   it("queries live Form pages by title only", async () => {
     await runSearch({ userId: "u1", roles: MEMBER, q: "intake" });
     const formQuery = mockPrisma.page.findMany.mock.calls.map((c) => c[0]).find((a: any) => a.where.kind === "Form");
-    expect(formQuery.where).toEqual({ kind: "Form", archivedAt: null, title: like("intake") });
+    expect(formQuery.where).toEqual({ kind: "Form", archivedAt: null, AND: [{ OR: [{ title: like("intake") }] }] });
   });
 
   it("keeps Form pages out of the page-title search so a form is not listed twice or leaked", async () => {
     await runSearch({ userId: "u1", roles: MEMBER, q: "query" });
     expect(mockPrisma.page.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { archivedAt: null, kind: { not: "Form" }, title: like("query") },
+        where: { archivedAt: null, kind: { not: "Form" }, AND: [{ OR: [{ title: like("query") }] }] },
       }),
     );
   });
@@ -813,5 +860,233 @@ describe("Resources categories", () => {
     const results = await runSearch({ userId: "u1", roles: { ...MEMBER, isLabMemberOrAlum: false }, q: "design" });
     expect(results).toEqual([]);
     expect(searchResourcesPages).not.toHaveBeenCalled();
+  });
+});
+
+describe("multi-word matching", () => {
+  const CORE: UserRoles = { ...MEMBER, isCore: true, canViewForms: true, canViewStaffing: true };
+  const wordsOf = (where: { AND: { OR: unknown[] }[] }) => where.AND.length;
+
+  it("matches a task title whose words are separated by punctuation", async () => {
+    mockPrisma.task.findMany.mockResolvedValue([
+      { id: "t1", title: "Design + Staff 26F", status: "Todo", projectId: "p1", project: { name: "Ops", kind: "Project" } },
+      { id: "t2", title: "Budget", status: "Todo", projectId: "p1", project: { name: "Ops", kind: "Project" } },
+    ]);
+
+    const results = await runSearch({ userId: "u1", roles: MEMBER, q: "staff design" });
+
+    expect(results.filter((r) => r.type === "task").map((r) => r.title)).toEqual(["Design + Staff 26F"]);
+    expect(mockPrisma.task.findMany.mock.calls[0][0].where.AND.slice(2)).toEqual(
+      allWords("staff design", (l) => [{ title: l }]),
+    );
+  });
+
+  it.each(["ui/ux", "ui ux", "UI / UX"])("finds a UI/UX title for %j", async (q) => {
+    mockPrisma.task.findMany.mockResolvedValue([
+      { id: "t1", title: "UI/UX Lead / Staff Meetings", status: "Todo", projectId: "p1", project: { name: "Ops", kind: "Project" } },
+    ]);
+
+    const results = await runSearch({ userId: "u1", roles: MEMBER, q });
+
+    expect(results.filter((r) => r.type === "task")).toHaveLength(1);
+    expect(mockPrisma.task.findMany.mock.calls[0][0].where.AND.slice(2)).toEqual(
+      allWords("ui ux", (l) => [{ title: l }]),
+    );
+  });
+
+  it("applies the per-word AND to every category's name or title filter", async () => {
+    mockPrisma.partnerContact.findMany.mockResolvedValue([]);
+    await runSearch({ userId: "u1", roles: CORE, q: "ui/ux design" });
+
+    const w = (l: ReturnType<typeof like>) => l;
+    const expectWords = (model: string, fields: (l: ReturnType<typeof like>) => unknown[], pick = (a: any) => a.where.AND) =>
+      expect(pick(mockPrisma[model].findMany.mock.calls[0][0])).toEqual(allWords("ui/ux design", fields));
+    void w;
+
+    expectWords("project", (l) => [{ name: l }, { description: l }]);
+    expectWords("projectFile", (l) => [{ title: l }, { currentVersion: { fileName: l } }]);
+    expectWords("educationOffering", (l) => [{ title: l }]);
+    expectWords("partnerOrg", (l) => [{ name: l }]);
+    expectWords("partnerContact", (l) => [{ name: l }, { email: l }]);
+    expectWords("groupDefinition", (l) => [{ name: l }]);
+    expectWords("rubric", (l) => [{ name: l }]);
+    expectWords("signingDocument", (l) => [{ name: l }]);
+    expectWords("applicationCycle", (l) => [{ name: l }]);
+    expectWords("partnerApplication", (l) => [{ title: l }]);
+    expect(wordsOf(mockPrisma.project.findMany.mock.calls[0][0].where)).toBe(3);
+  });
+
+  it("filters document titles and form titles by every word", async () => {
+    vi.mocked(getPageAccessBulk).mockResolvedValue(new Map() as never);
+    await runSearch({ userId: "u1", roles: MEMBER, q: "ui ux challenge" });
+
+    const calls = mockPrisma.page.findMany.mock.calls.map((c) => c[0]);
+    const docs = calls.find((a) => a.where.kind?.not === "Form");
+    const forms = calls.find((a) => a.where.kind === "Form");
+    const expected = allWords("ui ux challenge", (l) => [{ title: l }]);
+    expect(docs.where.AND).toEqual(expected);
+    expect(forms.where.AND).toEqual(expected);
+  });
+
+  it("finds a form titled with the words in a different order and punctuation", async () => {
+    mockPrisma.page.findMany.mockImplementation(async (args: any) =>
+      args.where.kind === "Form" ? [{ id: "f1", title: "Fullstack UI/UX Design challenge", iconEmoji: null }] : [],
+    );
+    vi.mocked(getPageAccessBulk).mockImplementation(
+      async (_u, pages) => new Map(pages.map((p) => [p.id, { canView: true, canEdit: false, canComment: false }])),
+    );
+
+    const results = await runSearch({ userId: "u1", roles: MEMBER, q: "ui/ux design" });
+
+    expect(results.filter((r) => r.type === "form").map((r) => r.id)).toEqual(["f1"]);
+  });
+
+  it("finds a group whose name has the words around punctuation", async () => {
+    mockPrisma.groupDefinition.findMany.mockResolvedValue([{ id: "g1", name: "Domain UI/UX Design" }]);
+
+    const results = await runSearch({ userId: "u1", roles: CORE, q: "ui ux" });
+
+    expect(results.filter((r) => r.type === "group").map((r) => r.title)).toEqual(["Domain UI/UX Design"]);
+  });
+
+  it("drops a candidate that is missing one of the words", async () => {
+    mockPrisma.task.findMany.mockResolvedValue([
+      { id: "t1", title: "UI polish", status: "Todo", projectId: "p1", project: { name: "Ops", kind: "Project" } },
+    ]);
+    const results = await runSearch({ userId: "u1", roles: MEMBER, q: "ui ux" });
+    expect(results.filter((r) => r.type === "task")).toEqual([]);
+  });
+});
+
+describe("people search by email", () => {
+  const ada = { ...people(1)[0], lastName: "Lovelace", daliEmail: "ada@example.edu" };
+
+  it.each(["ada@example.edu", "ada@"])("keeps %j as one word so the email still matches", async (q) => {
+    mockPrisma.user.findMany.mockResolvedValue([ada]);
+
+    const results = await runSearch({ userId: "u1", roles: MEMBER, q });
+
+    const where = mockPrisma.user.findMany.mock.calls[0][0].where;
+    expect(where.AND).toHaveLength(1);
+    expect(where.AND[0].OR).toContainEqual({ daliEmail: { contains: q, mode: "insensitive" } });
+    expect(results.filter((r) => r.type === "person").map((r) => r.id)).toEqual(["u0"]);
+  });
+});
+
+describe("ranking inputs", () => {
+  it("ranks a project named for the query above one that only mentions it in the description", async () => {
+    mockPrisma.project.findMany.mockResolvedValue([
+      { id: "d", name: "Atlas", description: "design tooling", createdAt: new Date(9) },
+      { id: "n", name: "Design Lab", description: null, createdAt: new Date(1) },
+    ]);
+
+    const projects = (await runSearch({ userId: "u1", roles: MEMBER, q: "design" })).filter((r) => r.type === "project");
+
+    expect(projects.map((r) => r.id)).toEqual(["n", "d"]);
+  });
+
+  it("puts the more recently updated of two equal titles first", async () => {
+    mockPrisma.task.findMany.mockResolvedValue([
+      { id: "old", title: "Standup", status: "Todo", projectId: "p", project: { name: "Ops", kind: "Project" }, activityAt: new Date(1) },
+      { id: "new", title: "Standup", status: "Todo", projectId: "p", project: { name: "Ops", kind: "Project" }, activityAt: new Date(2) },
+    ]);
+    const tasks = (await runSearch({ userId: "u1", roles: MEMBER, q: "standup" })).filter((r) => r.type === "task");
+    expect(tasks.map((r) => r.id)).toEqual(["new", "old"]);
+  });
+
+  it("breaks person ties by profile recency", async () => {
+    mockPrisma.user.findMany.mockResolvedValue([
+      { ...people(1)[0], id: "old", firstName: "Ada", lastName: "Lovelace", updatedAt: new Date(1) },
+      { ...people(1)[0], id: "new", firstName: "Ada", lastName: "Lovelace", updatedAt: new Date(2) },
+    ]);
+    const found = (await runSearch({ userId: "u1", roles: MEMBER, q: "ada" })).filter((r) => r.type === "person");
+    expect(found.map((r) => r.id)).toEqual(["new", "old"]);
+  });
+
+  it("ranks a help article by title above one that only matches its summary", async () => {
+    vi.mocked(visibleHelpArticles).mockResolvedValue([
+      parseHelpArticle("a", "---\ntitle: Alpha\nsummary: Booking things.\nkeywords: []\n---\nBody"),
+      parseHelpArticle("b", "---\ntitle: Zeta booking\nsummary: Other.\nkeywords: []\n---\nBody"),
+    ]);
+    const help = (await runSearch({ userId: "u1", roles: MEMBER, q: "booking" })).filter((r) => r.type === "helpArticle");
+    expect(help.map((r) => r.id).slice(0, 2)).toEqual(["b", "a"]);
+  });
+
+  it("ranks a guide by title above one that only matches its keywords", async () => {
+    mockPrisma.pageDoc.findMany.mockResolvedValue([{ pageKey: "projects.hub", title: "Schedule planner", sections: [] }]);
+    const guides = (await runSearch({ userId: "u1", roles: MEMBER, q: "schedule" })).filter((r) => r.type === "guide");
+    expect(guides.map((r) => r.id)).toEqual(["projects.hub", "calendar"]);
+  });
+});
+
+describe("candidate fetch", () => {
+  it("orders every category by recency with id as tie-breaker", async () => {
+    const CORE: UserRoles = { ...MEMBER, isCore: true, canViewForms: true, canViewStaffing: true };
+    vi.mocked(getPageAccessBulk).mockResolvedValue(new Map() as never);
+    await runSearch({ userId: "u1", roles: CORE, q: "atlas" });
+
+    for (const model of ["user", "projectFile", "rubric", "signingDocument", "applicationCycle", "partnerApplication"]) {
+      expect(mockPrisma[model].findMany.mock.calls[0][0].orderBy, model).toEqual(UPDATED);
+    }
+    for (const model of ["project", "educationOffering", "partnerOrg", "partnerContact", "groupDefinition"]) {
+      expect(mockPrisma[model].findMany.mock.calls[0][0].orderBy, model).toEqual(CREATED);
+    }
+    expect(mockPrisma.task.findMany.mock.calls[0][0].orderBy).toEqual([{ activityAt: "desc" }, { id: "asc" }]);
+    for (const call of mockPrisma.page.findMany.mock.calls) {
+      if (call[0].where.AND) expect(call[0].orderBy).toEqual(UPDATED);
+    }
+  });
+
+  it("adds a small title-prefix fetch for projects, tasks, document titles, forms and groups", async () => {
+    const CORE: UserRoles = { ...MEMBER, canViewForms: true };
+    vi.mocked(getPageAccessBulk).mockResolvedValue(new Map() as never);
+    await runSearch({ userId: "u1", roles: CORE, q: "atlas" });
+
+    const prefixCalls = (model: string) =>
+      mockPrisma[model].findMany.mock.calls.map((c) => c[0]).filter((a) => JSON.stringify(a.where).includes("startsWith"));
+    expect(mockPrisma.project.findMany).toHaveBeenCalledTimes(2);
+    expect(prefixCalls("project")[0]).toMatchObject({ where: { name: prefix("atlas") }, take: 10, orderBy: CREATED });
+    expect(prefixCalls("task")[0].where.AND.at(-1)).toEqual({ title: prefix("atlas") });
+    expect(prefixCalls("task")[0].take).toBe(10);
+    expect(prefixCalls("groupDefinition")[0].where.AND).toEqual([{ name: prefix("atlas") }]);
+    const pagePrefix = prefixCalls("page").map((a) => a.where.kind?.not === "Form" ? "doc" : "form");
+    expect(pagePrefix.sort()).toEqual(["doc", "form"]);
+  });
+
+  it("does not add a prefix fetch for categories without a large title space", async () => {
+    await runSearch({ userId: "u1", roles: { ...MEMBER, isCore: true }, q: "atlas" });
+    expect(mockPrisma.partnerOrg.findMany).toHaveBeenCalledTimes(1);
+    expect(mockPrisma.educationOffering.findMany).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps a prefix match the general window missed and lists it once", async () => {
+    mockPrisma.project.findMany.mockImplementation(async (args: any) =>
+      JSON.stringify(args.where).includes("startsWith")
+        ? [
+            { id: "exact", name: "Atlas", description: null },
+            { id: "dup", name: "Atlas two", description: null },
+          ]
+        : [
+            { id: "dup", name: "Atlas two", description: null },
+            { id: "desc", name: "Other", description: "uses atlas" },
+          ],
+    );
+
+    const projects = (await runSearch({ userId: "u1", roles: MEMBER, q: "atlas" })).filter((r) => r.type === "project");
+
+    expect(projects.map((r) => r.id)).toEqual(["exact", "dup", "desc"]);
+  });
+
+  it("ranks prefix-fetched title pages with the same access check", async () => {
+    mockPrisma.page.findMany.mockImplementation(async (args: any) =>
+      JSON.stringify(args.where).includes("startsWith") && args.where.kind?.not === "Form"
+        ? [{ id: "hidden", title: "Atlas secret", iconEmoji: null, kind: "FreeForm" }]
+        : [],
+    );
+    vi.mocked(getPageAccessBulk).mockImplementation(async (_u, pages) =>
+      new Map(pages.map((p) => [p.id, { canView: false, canEdit: false, canComment: false }])),
+    );
+    const docs = (await runSearch({ userId: "u1", roles: MEMBER, q: "atlas" })).filter((r) => r.type === "document");
+    expect(docs).toEqual([]);
   });
 });

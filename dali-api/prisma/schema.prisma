@@ -21,6 +21,11 @@ enum MembershipStatus {
 model User {
   // unique identifier
   id String @id @default(cuid())
+  // A non-person identity backing a ServiceAccount: no sign-in, hidden from people lists.
+  isService Boolean @default(false)
+  apiKeys ApiKey[]
+  serviceAccount ServiceAccount?
+  webhookSubscriptions WebhookSubscription[]
   bookingLinks BookingLink[]
   bookingsAsGuest Booking[] @relation("BookingGuest")
   slidePresentations SlidePresentation[]
@@ -313,6 +318,7 @@ model User {
   formVersions          FormVersion[]
   formSubmissions       FormSubmission[]
   formSubmissionsEntered FormSubmission[] @relation("FormSubmissionEnteredBy")
+  formSubmissionsReviewed FormSubmission[] @relation("FormSubmissionReviewedBy")
   formBindingsSet       StaffingCycleFormBinding[]
 
   // ─── Phase 1: education back-relations ────────────────────────────────────
@@ -322,7 +328,6 @@ model User {
 
   // ─── Education LMS expansion back-relations ───────────────────────────────
   educationDiscussionPosts    EducationDiscussionPost[] @relation("EducationDiscussionAuthor")
-  educationTasksCreated       EducationTask[]           @relation("EducationTaskCreator")
   educationNoteFeedbackAuthor EducationStudentNote[]    @relation("EduNoteFeedbackAuthor")
   educationNoteInternalAuthor EducationStudentNote[]    @relation("EduNoteInternalAuthor")
   ceCredits                   CECredit[]                @relation("CECreditUser")
@@ -3727,7 +3732,6 @@ model Term {
   domainLeadAssignments DomainLeadAssignment[]
   coreAssignments       CoreAssignment[]
   instructorAssignments InstructorAssignment[]
-  educationPeriod       EducationPeriod?
   technigalaAssignments TechnigalaAssignment[]
   staffingCycles        StaffingCycle[]
   projectTermStatuses   ProjectTermStatus[]
@@ -4150,6 +4154,7 @@ enum AssignmentType {
 // ─── Project workspace ───────────────────────────────────────────────────────
 
 model Project {
+  serviceAccounts ServiceAccount[]
   id            String  @id @default(cuid())
   expenses      Expense[]
   name          String
@@ -4268,8 +4273,11 @@ model Project {
   flyAppNames      String[] @default([])
   neonOrgId        String? // Neon org id (org-<name>-<digits>), passed as ?org_id=
   neonProjectIds   String[] @default([])
+  // The project's group in the lab's Vaultwarden org (one shared org, env).
+  vaultwardenGroupId String?
   flyReadTokenEnc  String? // read-only Fly token (drives the sweep), encrypted
   flyWriteTokenEnc String? // write Fly token (gates console actions), encrypted
+  flyWholeOrg      Boolean @default(false) // every app in flyOrgSlug belongs here; flyAppNames is ignored
   infraEnabled     Boolean @default(true) // off keeps config but skips the sweep
 
   // Private projects are excluded from every `projects:*` form reference
@@ -4562,7 +4570,6 @@ model Epic {
   description      String?
   // Description as collab doc — Notion-style rich content.
   descriptionDocId String?
-  status           EpicStatus @default(Open)
   statusOverride   TaskStatus?
   // Explicit timeline span. Nullable: an epic may be created before its
   // dates are known. When null, the timeline falls back to the min/max of
@@ -4612,22 +4619,13 @@ model EpicDependency {
   @@index([dependsOnEpicId])
 }
 
-enum EpicStatus {
-  Backlog
-  Open
-  InProgress
-  Done
-  Cancelled
-}
-
 // User story under an epic. Kept lightweight: a title plus optional
-// acceptance/notes text and a status. Position keeps a stable manual order.
+// acceptance/notes text. Position keeps a stable manual order.
 model UserStory {
   id       String          @id @default(cuid())
   epicId   String
   title    String
   notes    String?
-  status   UserStoryStatus @default(Todo)
   statusOverride TaskStatus?
   position Int             @default(0)
   // JSON shape: [{ "text": "...", "done": false }], same as Task.checklist
@@ -4699,12 +4697,6 @@ enum StoryPriority {
   Should
   Could
   Wont
-}
-
-enum UserStoryStatus {
-  Todo
-  InProgress
-  Done
 }
 
 // Sprints are not stored: a sprint is a computed term-anchored one-week band
@@ -5008,6 +5000,11 @@ model EducationOffering {
   closedOutAt   DateTime?
   closedOutById String?
   closedOutBy   User?     @relation("EducationOfferingClosedOutBy", fields: [closedOutById], references: [id])
+
+  // Optional 1:1 paired journey: the offering's self-paced curriculum. The
+  // journey stays its own record and can outlive the pairing.
+  journeyId String?            @unique
+  journey   OnboardingJourney? @relation(fields: [journeyId], references: [id], onDelete: SetNull)
 
   instructors          InstructorAssignment[]
   sessions             EducationSession[]
@@ -5755,6 +5752,11 @@ model FormSubmission {
   enteredById String?
   enteredBy   User?   @relation("FormSubmissionEnteredBy", fields: [enteredById], references: [id], onDelete: SetNull)
 
+  // Level up triage: set when Core dismisses the request. Null otherwise.
+  reviewedAt   DateTime?
+  reviewedById String?
+  reviewedBy   User?     @relation("FormSubmissionReviewedBy", fields: [reviewedById], references: [id], onDelete: SetNull)
+
   // Captured only for public submissions; null for internal ones.
   submitterName  String?
   submitterEmail String?
@@ -5838,6 +5840,13 @@ model StaffingCycleFormBinding {
   // `bound-form-lock` flag (see app/forms/lib/gate.server.ts).
   gateAudience        SigningAudience?
   gateAudienceGroupId String?
+
+  // When Core opened and closed this term's form, and who was expected when it
+  // closed (membershipStatus has no history). Empty snapshot = not closed
+  // under Term forms, so counts show responses only.
+  openedAt        DateTime?
+  closedAt        DateTime?
+  expectedUserIds String[]  @default([])
 
   staffingCycle StaffingCycle @relation(fields: [staffingCycleId], references: [id], onDelete: Cascade)
   form          Form          @relation(fields: [formId], references: [id], onDelete: Cascade)
@@ -6691,6 +6700,37 @@ enum ActivityScoring {
 // usage and hold members' change requests, keyed by Project id (plain string,
 // AuditLog-style — no FK, so a project delete won't cascade; the sweep prunes).
 
+// One Fly org token per org slug, AES-256-GCM encrypted like the project
+// tokens. Preferred over a project's own tokens for every project in the org.
+model InfraFlyOrgToken {
+  orgSlug     String   @id
+  tokenEnc    String
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+// One infrastructure setup attempt for a project. Steps and the resources the
+// run created live in JSON so "Remove what setup created" can list them by name.
+// Never holds tokens or connection strings.
+model InfraSetupRun {
+  id              String    @id @default(cuid())
+  projectId       String
+  startedById     String?
+  status          String // "running" | "failed" | "cancelled" | "finished"
+  cancelRequested Boolean   @default(false)
+  options         Json
+  steps           Json
+  resources       Json      @default("[]")
+  leaseUntil      DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  finishedAt      DateTime?
+
+  @@index([projectId, createdAt])
+  @@index([status, updatedAt])
+}
+
 // One row per (project, provider) sweep — the latest wins for the current-state
 // render; older rows are a raw audit trail. Payload is the normalized inventory
 // (apps/machines/volumes for Fly; projects/branches/endpoints for Neon). Never
@@ -6721,35 +6761,6 @@ model InfraUsageSample {
 
   @@unique([provider, scopeType, scopeId, metric, at])
   @@index([projectId, metric, at])
-}
-
-// A member-submitted request to change a project's infra: staffed members (and
-// Core) ASK; Core/Admin fulfill from the fleet console. v1 is fulfilled
-// manually — Core performs the change via the console actions, then marks it
-// resolved. userIds are free-form (AuditLog-style), not FKs.
-enum InfraRequestStatus {
-  Pending
-  Fulfilled
-  Rejected
-}
-
-model InfraRequest {
-  id                String             @id @default(cuid())
-  createdAt         DateTime           @default(now())
-  resolvedAt        DateTime?
-  projectId         String
-  requestedByUserId String
-  // Free-form, backed by the registry in app/lib/infra/request-kinds.ts (not an
-  // enum) so kinds broaden without a migration; submit validates against the pool.
-  kind              String
-  details           String
-  targetHint        String?
-  status            InfraRequestStatus @default(Pending)
-  resolutionNote    String?
-  resolvedByUserId  String?
-
-  @@index([projectId, status])
-  @@index([status, createdAt])
 }
 
 // A composed announcement waiting for its send time. Payload + audience
@@ -8203,7 +8214,7 @@ enum BlogVisibility {
 }
 
 // A member-written post on the /stories front page. Internal posts stay in
-// the app; Public ones are also served to dali.website (api/public/blogs).
+// the app; Public ones are also served to dali.website (api/v1/public/blogs).
 // The body is the collab room `blogPost:{id}:body`, synced back to contentJson
 // (see COLLAB_SOURCES) along with the excerpt and cover derived from it.
 model BlogPost {
@@ -8336,18 +8347,41 @@ model OnboardingJourney {
   domainId    String
   // JourneyContent (app/journeys/lib/types.ts). Editors write `draft`; learners
   // only ever read `published`, which stays null until the first publish.
+  // Publishing snapshots the content into a OnboardingJourneyVersion row;
+  // editing is only allowed while `published` is null (unpublish first).
   draft       Json
   published   Json?
   publishedAt DateTime?
   createdById String?
+  // A journey paired to an offering is only reachable through that offering
+  // until this is set (an instructor listing it under its domain in Journeys).
+  publicizedAt DateTime?
 
   domain        Domain                          @relation(fields: [domainId], references: [id])
   createdBy     User?                           @relation(fields: [createdById], references: [id], onDelete: SetNull)
   collaborators OnboardingJourneyCollaborator[]
   progress      OnboardingJourneyProgress[]
   submissions   OnboardingLabSubmission[]
+  versions      OnboardingJourneyVersion[]
+  offering      EducationOffering?
 
   @@index([domainId])
+}
+
+// An immutable snapshot of a journey's published content. Created on publish;
+// learners who started before an unpublish stay pinned to the snapshot they
+// were on until they choose to move to the latest version.
+model OnboardingJourneyVersion {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  journeyId String
+  number    Int
+  content   Json
+
+  journey  OnboardingJourney           @relation(fields: [journeyId], references: [id], onDelete: Cascade)
+  progress OnboardingJourneyProgress[]
+
+  @@unique([journeyId, number])
 }
 
 model OnboardingJourneyCollaborator {
@@ -8373,9 +8407,13 @@ model OnboardingJourneyProgress {
   // Finished module ids, plus "<moduleId>#lab" / "<moduleId>#quiz" for a
   // module's finished activities. The row existing at all means "started".
   completed String[] @default([])
+  // Null = the learner follows the live published content. Set on unpublish to
+  // pin them to the snapshot they were on; cleared when they adopt the latest.
+  versionId String?
 
-  journey OnboardingJourney @relation(fields: [journeyId], references: [id], onDelete: Cascade)
-  user    User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  journey OnboardingJourney         @relation(fields: [journeyId], references: [id], onDelete: Cascade)
+  user    User                      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  version OnboardingJourneyVersion? @relation(fields: [versionId], references: [id], onDelete: SetNull)
 
   @@unique([journeyId, userId])
   @@index([userId])
@@ -8608,82 +8646,6 @@ model BannerImpression {
   createdAt  DateTime  @default(now())
 
   @@unique([bannerId, userId])
-}
-
-enum EducationPeriodKind {
-  Term
-  Interim
-  Custom
-}
-
-enum EducationTaskStatus {
-  Backlog
-  Todo
-  Doing
-  Done
-}
-
-model EducationPeriod {
-  id        String              @id @default(cuid())
-  createdAt DateTime            @default(now())
-  updatedAt DateTime            @updatedAt
-  name      String
-  shortName String
-  kind      EducationPeriodKind
-  startDate DateTime
-  weekCount Int
-  termId    String?             @unique
-  term      Term?               @relation(fields: [termId], references: [id], onDelete: SetNull)
-
-  milestones EducationMilestone[]
-  tasks      EducationTask[]
-
-  @@index([startDate])
-}
-
-model EducationMilestone {
-  id          String          @id @default(cuid())
-  createdAt   DateTime        @default(now())
-  updatedAt   DateTime        @updatedAt
-  periodId    String
-  period      EducationPeriod @relation(fields: [periodId], references: [id], onDelete: Cascade)
-  name        String
-  description String?
-  startWeek   Int
-  endWeek     Int
-
-  tasks EducationTask[]
-
-  @@index([periodId])
-}
-
-model EducationTask {
-  id          String              @id @default(cuid())
-  createdAt   DateTime            @default(now())
-  updatedAt   DateTime            @updatedAt
-  title       String
-  description String?
-  periodId    String
-  period      EducationPeriod     @relation(fields: [periodId], references: [id], onDelete: Restrict)
-  milestoneId String?
-  milestone   EducationMilestone? @relation(fields: [milestoneId], references: [id], onDelete: SetNull)
-  week        Int
-  weekday     Int
-  status      EducationTaskStatus @default(Backlog)
-  position    Float               @default(0)
-  completedAt DateTime?
-  assigneeIds String[]            @default([])
-  createdById String
-  createdBy   User                @relation("EducationTaskCreator", fields: [createdById], references: [id], onDelete: Restrict)
-
-  @@index([periodId, week])
-  @@index([milestoneId])
-}
-
-model EducationTaskboardSettings {
-  id        String   @id @default("default")
-  termWeeks Int      @default(10)
-  updatedAt DateTime @updatedAt
 }
 
 // Core's free-text status note for a project or partner application, shown
@@ -9012,4 +8974,133 @@ model Booking {
   @@index([status, heldUntil])
   @@index([scheduledMeetingId])
   @@index([guestUserId])
+}
+
+enum EventActorKind {
+  member
+  service
+  system
+}
+
+// Durable record of a committed change, written in the change's transaction
+// by emit() (app/lib/events). position comes from event_position_seq at dispatch.
+model Event {
+  id           String         @id @default(cuid())
+  type         String
+  entityType   String
+  entityId     String
+  actorId      String?
+  actorKind    EventActorKind
+  data         Json           @default("{}")
+  occurredAt   DateTime       @default(dbgenerated("clock_timestamp()"))
+  position     BigInt?        @unique
+  dispatchedAt DateTime?
+  webhookDeliveries WebhookDelivery[]
+
+  @@index([dispatchedAt, occurredAt])
+  @@index([entityType, entityId])
+  @@index([type, position])
+}
+
+enum ServiceAccountPolicy {
+  member_read
+  public_site
+  project
+}
+
+enum WebhookDeliveryStatus {
+  pending
+  delivered
+  failed
+  gave_up
+}
+
+// A non-person identity owned by a responsible member; backed by a User row with isService = true.
+model ServiceAccount {
+  id                String               @id @default(cuid())
+  userId            String               @unique
+  name              String
+  description       String
+  responsibleUserId String
+  policy            ServiceAccountPolicy
+  projectId         String?
+  createdById       String
+  createdAt         DateTime             @default(now())
+  disabledAt        DateTime?
+
+  user                 User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project              Project?              @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  apiKeys              ApiKey[]
+  webhookSubscriptions WebhookSubscription[]
+
+  @@index([responsibleUserId])
+}
+
+// Exactly one of userId / serviceAccountId is set (check constraint in the migration).
+model ApiKey {
+  id               String    @id @default(cuid())
+  name             String
+  prefix           String
+  hash             String    @unique
+  scopes           String[]
+  userId           String?
+  serviceAccountId String?
+  createdById      String
+  createdAt        DateTime  @default(now())
+  expiresAt        DateTime?
+  lastUsedAt       DateTime?
+  lastUsedIp       String?
+  revokedAt        DateTime?
+  expiryRemindedAt DateTime?
+
+  user           User?           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  serviceAccount ServiceAccount? @relation(fields: [serviceAccountId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([serviceAccountId])
+}
+
+// Exactly one of userId / serviceAccountId is set (check constraint in the migration).
+model WebhookSubscription {
+  id                  String    @id @default(cuid())
+  name                String
+  url                 String
+  eventTypes          String[]
+  secretEnc           String
+  userId              String?
+  serviceAccountId    String?
+  createdById         String
+  createdAt           DateTime  @default(now())
+  disabledAt          DateTime?
+  disabledReason      String?
+  consecutiveFailures Int       @default(0)
+
+  user           User?           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  serviceAccount ServiceAccount? @relation(fields: [serviceAccountId], references: [id], onDelete: Cascade)
+  deliveries     WebhookDelivery[]
+
+  @@index([userId])
+  @@index([serviceAccountId])
+}
+
+model WebhookDelivery {
+  id             String                @id @default(cuid())
+  subscriptionId String
+  eventId        String
+  status         WebhookDeliveryStatus @default(pending)
+  attempts       Int                   @default(0)
+  nextAttemptAt  DateTime
+  lastStatusCode Int?
+  lastError      String?
+  durationMs     Int?
+  deliveredAt    DateTime?
+  createdAt      DateTime              @default(now())
+
+  subscription WebhookSubscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  event        Event               @relation(fields: [eventId], references: [id])
+
+  @@unique([subscriptionId, eventId])
+  @@index([status, nextAttemptAt])
+  @@index([eventId])
+  @@index([createdAt])
 }

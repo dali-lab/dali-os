@@ -8,7 +8,6 @@ vi.mock("~/lib/auth", () => ({
 }));
 vi.mock("~/lib/roles", () => ({ isAdmin: vi.fn(), getUserRoles: vi.fn().mockResolvedValue({}) }));
 vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: vi.fn().mockResolvedValue(false) }));
-vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
 vi.mock("~/lib/terms", () => ({ resolveTermFilter: vi.fn() }));
 // Mutation helpers + the loader's data source are stubbed so this stays a pure
 // gating/validation/dispatch test. Plain factory only — no importActual: the
@@ -27,7 +26,6 @@ vi.mock("~/admin/lib/budget", () => ({
 import { requireAuth } from "~/lib/auth";
 import { isAdmin } from "~/lib/roles";
 import { isFeatureEnabled } from "~/lib/feature-flags.server";
-import { logAuditEvent } from "~/lib/audit";
 import { resolveTermFilter } from "~/lib/terms";
 import {
   getBudgetData,
@@ -43,6 +41,7 @@ import {
 } from "~/admin/routes/admin.payroll.budget";
 
 const ADMIN_ID = "admin-1";
+const BY = { userId: ADMIN_ID, request: expect.any(Request) };
 
 const EMPTY_BUDGET = {
   groups: [],
@@ -178,6 +177,7 @@ describe("budget action — intent dispatch + validation", () => {
     expect(upsertRevenue).toHaveBeenCalledWith(
       { projectId: null, chartString: "cs-core", termId: "term-25f" },
       1234.5,
+      BY,
     );
   });
 
@@ -220,7 +220,7 @@ describe("budget action — intent dispatch + validation", () => {
       context: {},
     } as any);
     expect(res.status).toBe(200);
-    expect(deleteEntry).toHaveBeenCalledWith("e1");
+    expect(deleteEntry).toHaveBeenCalledWith("e1", BY);
   });
 
   it("delete-entry: rejects a missing id with 400", async () => {
@@ -249,6 +249,7 @@ describe("budget action — intent dispatch + validation", () => {
     expect(updateChartString).toHaveBeenCalledWith(
       { projectId: "p1", chartString: "cs-old", termId: "t" },
       "cs-new",
+      BY,
     );
   });
 
@@ -288,6 +289,7 @@ describe("budget action — intent dispatch + validation", () => {
     expect(upsertNote).toHaveBeenCalledWith(
       { projectId: null, chartString: "cs", termId: "t" },
       "",
+      BY,
     );
   });
 
@@ -307,6 +309,7 @@ describe("budget action — intent dispatch + validation", () => {
     expect(updateProjectType).toHaveBeenCalledWith(
       { projectId: "p1", chartString: "cs", termId: "t" },
       "DALI PATEO",
+      BY,
     );
   });
 
@@ -326,6 +329,7 @@ describe("budget action — intent dispatch + validation", () => {
     expect(updateProjectType).toHaveBeenCalledWith(
       { projectId: "p1", chartString: "cs", termId: "t" },
       null,
+      BY,
     );
   });
 
@@ -355,51 +359,32 @@ describe("budget action — intent dispatch + validation", () => {
   });
 });
 
-describe("budget action — audit trail", () => {
+describe("budget action — who made the change", () => {
   const run = (fields: Record<string, string>) =>
     action({ request: postReq({ projectId: "p1", chartString: "cs-1", termId: "term-25f", ...fields }), params: {}, context: {} } as any);
-  const logged = () =>
-    vi.mocked(logAuditEvent).mock.calls.map(([e]) => [e.action, e.userId, e.targetId, e.metadata]);
+  const key = { projectId: "p1", chartString: "cs-1", termId: "term-25f" };
 
   beforeEach(() => asAdmin());
 
-  it("logs revenue with the value before and after", async () => {
-    vi.mocked(upsertRevenue).mockResolvedValue(100);
+  it("gives every mutation the admin and the request, so the owner can emit and audit", async () => {
     await run({ intent: "upsert-revenue", revenue: "250" });
-    expect(logged()).toEqual([
-      ["payroll.budget.revenue", ADMIN_ID, "cs-1", { projectId: "p1", termId: "term-25f", before: 100, after: 250 }],
-    ]);
-  });
-
-  it("logs a new revenue line as before null", async () => {
-    vi.mocked(upsertRevenue).mockResolvedValue(null);
-    await run({ intent: "upsert-revenue", revenue: "5" });
-    expect(vi.mocked(logAuditEvent).mock.calls[0][0].metadata).toMatchObject({ before: null, after: 5 });
-  });
-
-  it("logs an entry delete, a chart string move, a note and a project type", async () => {
     await run({ intent: "delete-entry", entryId: "e1" });
     await run({ intent: "update-chartstring", newChartString: "cs-2" });
-    await run({ intent: "upsert-note", note: "confidential reasoning" });
-    await run({ intent: "upsert-note", note: "  " });
+    await run({ intent: "upsert-note", note: "text" });
     await run({ intent: "update-project-type", projectType: "" });
 
-    expect(logged()).toEqual([
-      ["payroll.budget.entry.delete", ADMIN_ID, "e1", {}],
-      ["payroll.budget.chartstring", ADMIN_ID, "cs-2", { projectId: "p1", termId: "term-25f", before: "cs-1", after: "cs-2" }],
-      ["payroll.budget.note", ADMIN_ID, "cs-1", { projectId: "p1", termId: "term-25f", cleared: false }],
-      ["payroll.budget.note", ADMIN_ID, "cs-1", { projectId: "p1", termId: "term-25f", cleared: true }],
-      ["payroll.budget.project-type", ADMIN_ID, "cs-1", { projectId: "p1", termId: "term-25f", projectType: null }],
-    ]);
-    expect(JSON.stringify(logged())).not.toContain("confidential reasoning");
+    expect(upsertRevenue).toHaveBeenCalledWith(key, 250, BY);
+    expect(deleteEntry).toHaveBeenCalledWith("e1", BY);
+    expect(updateChartString).toHaveBeenCalledWith(key, "cs-2", BY);
+    expect(upsertNote).toHaveBeenCalledWith(key, "text", BY);
+    expect(updateProjectType).toHaveBeenCalledWith(key, null, BY);
   });
 
-  it("logs nothing when the mutation throws, the input is invalid or the caller is not an admin", async () => {
-    vi.mocked(updateChartString).mockRejectedValue(new Error("A budget entry already exists"));
-    await run({ intent: "update-chartstring", newChartString: "cs-2" });
+  it("mutates nothing when the input is invalid or the caller is not an admin", async () => {
     await run({ intent: "upsert-revenue", revenue: "not a number" });
     asNonAdmin();
     await run({ intent: "delete-entry", entryId: "e1" });
-    expect(logAuditEvent).not.toHaveBeenCalled();
+    expect(upsertRevenue).not.toHaveBeenCalled();
+    expect(deleteEntry).not.toHaveBeenCalled();
   });
 });

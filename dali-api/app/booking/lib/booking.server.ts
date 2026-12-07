@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { prisma } from "~/lib/db.server";
+import { emit, memberActor, SYSTEM, withEvents } from "~/lib/events/emit.server";
 import { createScheduledMeeting, updateScheduledMeeting, cancelScheduledMeeting } from "~/calendar/lib/scheduled-meeting.server";
 import { APPLICATION_TZ, isValidTimezone, pickUserTimezone } from "~/lib/timezone";
 import type { Booking, BookingLink } from "~/generated/prisma/client";
@@ -399,6 +400,7 @@ async function attachMeeting(b: BookingRow, start: Date): Promise<{ meetingId: s
     !isOfficeHours && b.note ? `Note from ${b.guestName}: ${b.note}` : null,
   ].filter(Boolean);
   const created = await createScheduledMeeting({
+    source: "booking",
     organizerId: owner.id,
     organizerEmail: organizerLink?.externalEmail ?? ownerReplyEmail(owner),
     title: isOfficeHours ? b.link.title : `${b.link.title} with ${b.guestName}`,
@@ -445,7 +447,7 @@ export async function confirmHeldBooking(
   }
 
   const manageToken = generateManageToken();
-  const claim = await prisma.$transaction(async (tx) => {
+  const claim = await withEvents(async (tx) => {
     await lockHost(tx, b.link.ownerId);
     const conflict = await findSlotConflict(tx, b.link, b.startTime, b.durationMinutes, hostTimezone, now, b.id);
     if (conflict) return conflict;
@@ -459,7 +461,14 @@ export async function confirmHeldBooking(
         verifiedAt: b.verifiedAt ?? now,
       },
     });
-    return updated.count === 1 ? ("ok" as const) : ("hold_expired" as const);
+    if (updated.count !== 1) return "hold_expired" as const;
+    await emit(tx, {
+      type: "booking.confirmed",
+      entityId: b.id,
+      actor: SYSTEM,
+      data: { linkId: b.linkId },
+    });
+    return "ok" as const;
   });
   if (claim !== "ok") {
     if (claim === "slot_taken" || claim === "daily_cap") await releaseHold(b.id);
@@ -471,9 +480,17 @@ export async function confirmHeldBooking(
     attached = await attachMeeting(b, b.startTime);
   } catch (err) {
     console.error(`booking ${b.id}: meeting create failed`, err);
-    await prisma.booking.update({
-      where: { id: b.id },
-      data: { status: "Cancelled", cancelledAt: now, manageTokenHash: null },
+    await withEvents(async (tx) => {
+      await tx.booking.update({
+        where: { id: b.id },
+        data: { status: "Cancelled", cancelledAt: now, manageTokenHash: null },
+      });
+      await emit(tx, {
+        type: "booking.cancelled",
+        entityId: b.id,
+        actor: SYSTEM,
+        data: { linkId: b.linkId, by: "System" },
+      });
     });
     return { ok: false, error: "slot_unavailable" };
   }
@@ -565,11 +582,17 @@ export async function rescheduleBooking(args: {
 
   const previousStart = b.startTime;
   const hostTimezone = slots.hostTimezone;
-  const claim = await prisma.$transaction(async (tx) => {
+  const claim = await withEvents(async (tx) => {
     await lockHost(tx, b.link.ownerId);
     const conflict = await findSlotConflict(tx, b.link, start, b.durationMinutes, hostTimezone, now, b.id);
     if (conflict) return conflict;
     await tx.booking.update({ where: { id: b.id }, data: { startTime: start } });
+    await emit(tx, {
+      type: "booking.rescheduled",
+      entityId: b.id,
+      actor: SYSTEM,
+      data: { linkId: b.linkId, previousStart: previousStart.toISOString(), start: start.toISOString() },
+    });
     return "ok" as const;
   });
   if (claim !== "ok") return { ok: false, error: claim === "slot_taken" ? "slot_unavailable" : claim };
@@ -614,9 +637,20 @@ async function cancelBooking(
 ): Promise<ActionResult> {
   const now = new Date();
   const wasConfirmed = b.status === "Confirmed";
-  const claimed = await prisma.booking.updateMany({
-    where: { id: b.id, status: { in: ["Held", "Confirmed"] } },
-    data: { status: "Cancelled", cancelledBy: by, cancelNote: note, cancelledAt: now, heldUntil: null, codeHash: null },
+  const claimed = await withEvents(async (tx) => {
+    const updated = await tx.booking.updateMany({
+      where: { id: b.id, status: { in: ["Held", "Confirmed"] } },
+      data: { status: "Cancelled", cancelledBy: by, cancelNote: note, cancelledAt: now, heldUntil: null, codeHash: null },
+    });
+    if (updated.count === 1 && wasConfirmed) {
+      await emit(tx, {
+        type: "booking.cancelled",
+        entityId: b.id,
+        actor: by === "Host" ? memberActor(b.link.ownerId) : SYSTEM,
+        data: { linkId: b.linkId, by },
+      });
+    }
+    return updated;
   });
   if (claimed.count !== 1) return { ok: false, error: "already_cancelled" };
 
@@ -739,9 +773,17 @@ export async function deleteLink(args: {
       if (result.ok) cancelled += 1;
     }
   }
-  await prisma.bookingLink.update({
-    where: { id: link.id },
-    data: { deletedAt: now, slug: `${link.slug}~${link.id}`.slice(0, 120), previousSlugs: [] },
+  await withEvents(async (tx) => {
+    await tx.bookingLink.update({
+      where: { id: link.id },
+      data: { deletedAt: now, slug: `${link.slug}~${link.id}`.slice(0, 120), previousSlugs: [] },
+    });
+    await emit(tx, {
+      type: "booking_link.deleted",
+      entityId: link.id,
+      actor: memberActor(args.ownerId),
+      data: { cancelledBookings: cancelled },
+    });
   });
   return { ok: true, cancelled };
 }

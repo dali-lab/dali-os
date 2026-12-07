@@ -24,6 +24,10 @@ vi.mock("~/drive/lib/page-ancestry.server", async (importActual) => ({
   loadAncestorChain: vi.fn(),
 }));
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/cors", () => ({
   withCors: (_req: Request, res: Response) => res,
   handlePreflight: () => null,
@@ -141,7 +145,7 @@ beforeEach(() => {
   m.projectFile.findMany.mockResolvedValue([]);
   m.signingDocument.count.mockResolvedValue(0);
   m.rubric.count.mockResolvedValue(0);
-  m.$transaction.mockResolvedValue([]);
+  m.$transaction.mockImplementation((fn: (tx: unknown) => unknown) => fn(m));
   vi.mocked(clearTypeIfLeavingRoot).mockResolvedValue([]);
 });
 
@@ -185,7 +189,7 @@ describe("POST /api/pages/:id/move — receiver lifecycle", () => {
     m.page.findUnique.mockResolvedValue(labPage({ kind: "Folder", folderType: "HiringForms" }));
     childrenByParent = { p1: ["c1"], c1: ["g1"] };
     await call({ parentPageId: null });
-    expect(clearTypeIfLeavingRoot).toHaveBeenCalledWith(["p1", "c1", "g1"]);
+    expect(clearTypeIfLeavingRoot).toHaveBeenCalledWith(["p1", "c1", "g1"], "u1");
     expect(vi.mocked(clearTypeIfLeavingRoot).mock.invocationCallOrder[0]).toBeGreaterThan(
       m.$transaction.mock.invocationCallOrder[0],
     );
@@ -213,7 +217,7 @@ describe("POST /api/pages/:id/move — receiver lifecycle", () => {
   it("has no folders to check when a plain document moves", async () => {
     m.page.findUnique.mockResolvedValue(labPage());
     await call({ parentPageId: null });
-    expect(clearTypeIfLeavingRoot).toHaveBeenCalledWith([]);
+    expect(clearTypeIfLeavingRoot).toHaveBeenCalledWith([], "u1");
   });
 });
 

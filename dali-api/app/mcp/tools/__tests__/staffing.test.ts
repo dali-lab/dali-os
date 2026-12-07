@@ -2,6 +2,10 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/roles", () => ({ canManageStaffing: vi.fn() }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
 vi.mock("~/projects/lib/staffing-events.server", () => ({ publishCycleChange: vi.fn() }));
 vi.mock("~/admin/lib/eligibility.server", () => ({ addOrUpdateEligibility: vi.fn() }));
@@ -9,6 +13,7 @@ vi.mock("~/admin/lib/eligibility.server", () => ({ addOrUpdateEligibility: vi.fn
 import { prisma } from "~/lib/db.server";
 import { canManageStaffing } from "~/lib/roles";
 import { logAuditEvent } from "~/lib/audit";
+import { emit } from "~/lib/events/emit.server";
 import { publishCycleChange } from "~/projects/lib/staffing-events.server";
 import { addOrUpdateEligibility } from "~/admin/lib/eligibility.server";
 import { validateInput } from "~/lib/mcp-input";
@@ -169,15 +174,20 @@ describe("set_staffing_assignment", () => {
     });
   });
 
-  it("audits the assignment and publishes the cycle change", async () => {
+  it("emits the proposal and publishes the cycle change", async () => {
     await runSetStaffingAssignment(ME, {
       cycleId: "cyc-1",
       userId: "u1",
       projectId: "p1",
       domains: [{ domainId: "d1", level: "P2" }],
     });
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "staffing.assign", userId: ME, targetId: "u1" }),
+    expect(emit).toHaveBeenCalledWith(
+      mockPrisma,
+      expect.objectContaining({
+        type: "staffing.assignment.proposed",
+        entityId: "u1",
+        actor: { kind: "member", userId: ME },
+      }),
     );
     expect(publishCycleChange).toHaveBeenCalledWith("cyc-1");
   });
@@ -209,6 +219,9 @@ describe("set_staffing_assignment", () => {
 
   it("deletes the canonical ProjectAssignment when leaving a project (A3 roster leak)", async () => {
     mockPrisma.staffingAssignment.updateMany.mockResolvedValue({ count: 1 });
+    mockPrisma.projectAssignment.findMany.mockResolvedValue([
+      { id: "pa1", userId: "u1", projectId: "p-old", termId: "term-1", domainId: "d1", level: "P2" },
+    ]);
     mockPrisma.projectAssignment.deleteMany.mockResolvedValue({ count: 1 });
     // Drag to Unassigned FROM a specific project: projectId null + fromProjectId.
     await runSetStaffingAssignment(ME, {
@@ -226,9 +239,11 @@ describe("set_staffing_assignment", () => {
     );
     // ...AND the canonical roster row is removed (payroll/jobx/profile), keyed
     // by term — this is the leak the web fixed in PR #1533.
-    expect(mockPrisma.projectAssignment.deleteMany).toHaveBeenCalledWith({
-      where: { userId: "u1", projectId: "p-old", termId: "term-1" },
-    });
+    expect(mockPrisma.projectAssignment.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { userId: "u1", projectId: "p-old", termId: "term-1" } }),
+    );
+    expect(mockPrisma.projectAssignment.deleteMany).toHaveBeenCalledWith({ where: { id: { in: ["pa1"] } } });
+    expect(vi.mocked(emit).mock.calls.map((c) => c[1].type)).toContain("project.assignment.removed");
   });
 
   it("does NOT touch ProjectAssignment on a plain add-to-second-project (no fromProjectId)", async () => {
@@ -290,15 +305,9 @@ describe("set_domain_eligibility", () => {
       domainId: "d1",
       level: "P3",
       actorId: ME,
+      cycleId: null,
+      request: undefined,
     });
-  });
-
-  it("audits the change", async () => {
-    mockPrisma.domainEligibility.findFirst.mockResolvedValue(null);
-    await runSetDomainEligibility(ME, { userId: "u1", domainId: "d1", level: "P3" });
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "staffing.eligibility.set", userId: ME, targetId: "u1" }),
-    );
   });
 
   it("updates when present, rather than duplicating", async () => {

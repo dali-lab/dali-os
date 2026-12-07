@@ -7,6 +7,8 @@ vi.mock("~/lib/db.server", () => ({
     educationApplication: { findUnique: vi.fn() },
   },
 }));
+vi.mock("~/drive/lib/page-update.server", () => ({ updatePage: vi.fn() }));
+vi.mock("~/drive/lib/file-lifecycle.server", () => ({ updateFile: vi.fn() }));
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn() }));
 vi.mock("~/education/lib/access.server", () => ({ isOfferingManager: vi.fn() }));
@@ -48,6 +50,7 @@ vi.mock("~/education/lib/certificates.server", () => ({
 vi.mock("~/education/lib/feedback.server", () => ({ setFormBinding: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
+import { updatePage } from "~/drive/lib/page-update.server";
 import { requireAuth } from "~/lib/auth";
 import { isCore } from "~/lib/roles";
 import { isOfferingManager } from "~/education/lib/access.server";
@@ -79,8 +82,8 @@ beforeEach(() => {
 });
 
 describe("content intents", () => {
-  it("registers the 25 content intents", () => {
-    expect(Object.keys(MANAGE_CONTENT_ACTIONS)).toHaveLength(25);
+  it("registers the 28 content intents", () => {
+    expect(Object.keys(MANAGE_CONTENT_ACTIONS)).toHaveLength(28);
     expect(Object.keys(MANAGE_CONTENT_ACTIONS).every(isManageContentIntent)).toBe(true);
     expect(["toString", "update-offering"].some(isManageContentIntent)).toBe(false);
   });
@@ -102,6 +105,7 @@ describe("content intents", () => {
       offeringId: "off1",
       status: "Approved",
       actorId: "u1",
+      request: expect.any(Request),
     });
   });
 
@@ -123,6 +127,7 @@ describe("content intents", () => {
         { applicationId: "a2", status: null },
       ],
       actorId: "u1",
+      request: expect.any(Request),
     });
   });
 
@@ -130,13 +135,13 @@ describe("content intents", () => {
     db.page.findUnique.mockResolvedValue({ workspaceType: "EducationOffering", workspaceId: "other" });
     const res = (await run({ intent: "set-material-session", pageId: "p1", sessionId: "s1" })) as Response;
     expect(res.status).toBe(404);
-    expect(db.page.update).not.toHaveBeenCalled();
+    expect(updatePage).not.toHaveBeenCalled();
   });
 
   it("set-material-session updates a page in this offering and clears with an empty session", async () => {
     db.page.findUnique.mockResolvedValue({ workspaceType: "EducationOffering", workspaceId: "off1" });
     expect(await run({ intent: "set-material-session", pageId: "p1", sessionId: "" })).toEqual({ ok: true });
-    expect(db.page.update).toHaveBeenCalledWith({ where: { id: "p1" }, data: { sessionId: null } });
+    expect(updatePage).toHaveBeenCalledWith({ pageId: "p1", data: { sessionId: null }, actorId: expect.any(String) });
   });
 
   it("save-student-note refuses an application from another offering", async () => {

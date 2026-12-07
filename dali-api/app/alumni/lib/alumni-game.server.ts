@@ -1,4 +1,6 @@
+import { createWorkExperience } from "~/members/lib/work-experience-writes.server";
 import { prisma } from "~/lib/db.server";
+import { emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 import { chooseContactEmail } from "~/members/lib/contact-email.server";
 import { normalizeEmailAddress } from "~/lib/user-email.server";
 import {
@@ -155,20 +157,20 @@ export async function addQuestWorkExperience(
   position: string,
 ) {
   const now = new Date();
-  await prisma.workExperience.create({
-    data: {
-      userId,
-      company,
-      position,
-      startDate: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)),
-    },
+  await createWorkExperience({
+    userId,
+    data: { company, position, startDate: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)) },
   });
 }
 
-export async function markAlumniOnboarded(userId: string, at = new Date()) {
-  await prisma.user.updateMany({
-    where: { id: userId, alumniOnboardedAt: null },
-    data: { alumniOnboardedAt: at },
+export async function markAlumniOnboarded(userId: string, at = new Date(), tx?: EventTx) {
+  await withEventsTx(tx, async (db) => {
+    const { count } = await db.user.updateMany({
+      where: { id: userId, alumniOnboardedAt: null },
+      data: { alumniOnboardedAt: at },
+    });
+    if (count === 0) return;
+    await emit(db, { type: "alumni.onboarded", entityId: userId, actor: memberActor(userId), data: {} });
   });
 }
 

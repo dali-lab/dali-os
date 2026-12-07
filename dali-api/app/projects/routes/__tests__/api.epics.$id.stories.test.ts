@@ -2,6 +2,10 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/auth", () => ({ requireProjectEditAccess: vi.fn() }));
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/cors", () => ({
   withCors: (_req: Request, res: Response) => res,
   handlePreflight: () => null,
@@ -9,6 +13,7 @@ vi.mock("~/lib/cors", () => ({
 
 import { requireProjectEditAccess } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
+import { emit } from "~/lib/events/emit.server";
 import { action } from "~/projects/routes/api.epics.$id.stories";
 
 const EPIC_ID = "epic-1";
@@ -30,7 +35,8 @@ function call(method: string, body?: unknown, rawBody?: string) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(requireProjectEditAccess).mockResolvedValue({ ok: true } as any);
+  vi.mocked(requireProjectEditAccess).mockResolvedValue({ ok: true, auth: { user: { sub: "u1" } } } as any);
+  m.$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(m));
   m.epic = { findUnique: vi.fn().mockResolvedValue({ id: EPIC_ID, projectId: PROJECT_ID }) };
   m.userStory = {
     findFirst: vi.fn().mockResolvedValue(null),
@@ -62,6 +68,25 @@ describe("access", () => {
   });
 });
 
+describe("events", () => {
+  it("emits story.created in the same transaction as the insert", async () => {
+    await call("POST", { title: "x" });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(m, {
+      type: "story.created",
+      entityId: "new-story",
+      actor: { kind: "member", userId: "u1" },
+      data: { projectId: PROJECT_ID, epicId: EPIC_ID },
+      request: expect.any(Request),
+    });
+  });
+
+  it("emits nothing when the insert throws", async () => {
+    m.userStory.create.mockRejectedValue(new Error("boom"));
+    await expect(call("POST", { title: "x" })).rejects.toThrow("boom");
+    expect(emit).not.toHaveBeenCalled();
+  });
+});
+
 describe("validation", () => {
   it("rejects malformed JSON", async () => {
     expect((await call("POST", undefined, "{bad")).status).toBe(400);
@@ -71,7 +96,6 @@ describe("validation", () => {
     ["missing title", {}],
     ["non-string title", { title: 3 }],
     ["non-string notes", { title: "a", notes: 3 }],
-    ["non-string status", { title: "a", status: 3 }],
     ["non-string category", { title: "a", category: 3 }],
   ])("rejects %s", async (_n, body) => {
     expect((await call("POST", body)).status).toBe(400);
@@ -84,10 +108,7 @@ describe("validation", () => {
     expect(await res.json()).toEqual({ error: "Title is required" });
   });
 
-  it("rejects an unknown status, priority, or date", async () => {
-    expect(await (await call("POST", { title: "a", status: "Nope" })).json()).toEqual({
-      error: "Invalid status",
-    });
+  it("rejects an unknown priority or date", async () => {
     expect(await (await call("POST", { title: "a", priority: "Urgent" })).json()).toEqual({
       error: "Invalid priority",
     });
@@ -102,7 +123,7 @@ describe("validation", () => {
 });
 
 describe("create", () => {
-  it("defaults status to Todo, appends at position 0 in an empty epic, nulls blanks", async () => {
+  it("appends at position 0 in an empty epic, nulls blanks, and writes no legacy status", async () => {
     const res = await call("POST", { title: " Login " });
     expect(await res.json()).toEqual({ id: "new-story" });
     expect(m.userStory.create).toHaveBeenCalledWith({
@@ -110,7 +131,6 @@ describe("create", () => {
         epicId: EPIC_ID,
         title: "Login",
         notes: null,
-        status: "Todo",
         position: 0,
         startsAt: null,
         endsAt: null,
@@ -134,7 +154,7 @@ describe("create", () => {
     expect(m.userStory.create.mock.calls[0][0].data.position).toBe(5);
   });
 
-  it("stores trimmed text, priority, status and UTC-midnight dates", async () => {
+  it("stores trimmed text, priority and UTC-midnight dates, ignoring a legacy status", async () => {
     await call("POST", {
       title: "a",
       notes: " n ",
@@ -150,7 +170,6 @@ describe("create", () => {
       epicId: EPIC_ID,
       title: "a",
       notes: "n",
-      status: "InProgress",
       position: 0,
       startsAt: new Date("2026-11-03T00:00:00.000Z"),
       endsAt: new Date("2026-11-10T00:00:00.000Z"),

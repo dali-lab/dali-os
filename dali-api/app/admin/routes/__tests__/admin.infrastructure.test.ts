@@ -1,47 +1,44 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
+import { fleet } from "~/lib/infra/__tests__/fleet-fixture";
 
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
 vi.mock("~/lib/roles", () => ({ getUserRoles: vi.fn() }));
-vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn(() => new Response(null, { status: 302 })) }));
+vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn(() => new Response(null, { status: 302, headers: { Location: "/login" } })) }));
 vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: vi.fn() }));
-vi.mock("~/lib/infra/dashboard.server", () => ({ loadFleet: vi.fn(), buildCleanup: vi.fn() }));
+vi.mock("~/lib/infra/console.server", () => ({ loadConsoleInput: vi.fn() }));
+vi.mock("~/lib/infra/needs-count.server", () => ({ recordNeedsYouCount: vi.fn() }));
 vi.mock("~/lib/infra/crypto.server", () => ({ infraCryptoConfigured: vi.fn() }));
 vi.mock("~/lib/infra/neon.server", () => ({ neonConfigured: vi.fn() }));
-vi.mock("~/lib/infra/requests.server", () => ({ listPendingInfraRequests: vi.fn() }));
-vi.mock("~/lib/terms", () => ({ resolveTermFilter: vi.fn() }));
+vi.mock("~/lib/infra/vaultwarden.server", () => ({ vaultwardenConfigured: vi.fn(), vaultwardenSyncConfigured: vi.fn() }));
 
 import { requireAuth } from "~/lib/auth";
 import { getUserRoles } from "~/lib/roles";
 import { isFeatureEnabled } from "~/lib/feature-flags.server";
-import { loadFleet, buildCleanup } from "~/lib/infra/dashboard.server";
-import { resolveTermFilter } from "~/lib/terms";
-import { listPendingInfraRequests } from "~/lib/infra/requests.server";
-import { fleetTotals, loader, stateTone } from "~/admin/routes/admin.infrastructure";
+import { loadConsoleInput } from "~/lib/infra/console.server";
+import { recordNeedsYouCount } from "~/lib/infra/needs-count.server";
+import { infraCryptoConfigured } from "~/lib/infra/crypto.server";
+import { neonConfigured } from "~/lib/infra/neon.server";
+import { vaultwardenConfigured, vaultwardenSyncConfigured } from "~/lib/infra/vaultwarden.server";
+import { loader } from "~/admin/routes/admin.infrastructure";
 
-const machine = (state: string) => ({ state }) as never;
-const endpoint = (currentState: string) => ({ currentState }) as never;
+const load = () => loader({ request: new Request("http://x"), params: {}, context: {} } as never) as Promise<Response & Record<string, any>>;
 
-describe("fleetTotals", () => {
-  it("counts apps, running machines and active computes across projects", () => {
-    const totals = fleetTotals([
-      {
-        fly: { orgSlug: "o", apps: [{ machines: [machine("started"), machine("stopped")] } as never] },
-        neon: { orgId: "n", projects: [{ endpoints: [endpoint("active"), endpoint("idle")] } as never] },
-      },
-      { fly: { orgSlug: "o", apps: [{ machines: [machine("started")] } as never] }, neon: null },
-      { fly: null, neon: null },
-    ]);
-    expect(totals).toEqual({ apps: 2, machines: 3, running: 2, computes: 2, activeComputes: 1 });
-  });
-});
-
-describe("stateTone", () => {
-  it("is ok when running, idle when parked, and warn otherwise", () => {
-    expect(stateTone("started")).toBe("ok");
-    expect(stateTone("active")).toBe("ok");
-    for (const s of ["idle", "stopped", "suspended"]) expect(stateTone(s)).toBe("idle");
-    expect(stateTone("init")).toBe("warn");
-  });
+const input = (over = {}) => ({
+  projects: [
+    fleet({ projectId: "p1", name: "Deserto", neonOrgId: "org" }),
+    fleet({ projectId: "p2", name: "Classmoji" }),
+  ],
+  unlinked: [],
+  unlinkedVaultGroups: [],
+  knownOrgs: { fly: [], neon: [], vaultGroups: null, vaultCollections: [] },
+  rosters: {},
+  protectedFly: ["dali-api-prod"],
+  protectedNeon: ["np-prod"],
+  orgTokenSlugs: [],
+  lastStaffed: {},
+  now: new Date("2026-12-04T12:00:00Z"),
+  lastSweep: "2026-12-04T11:48:00Z",
+  ...over,
 });
 
 describe("admin.infrastructure loader", () => {
@@ -49,53 +46,55 @@ describe("admin.infrastructure loader", () => {
     vi.resetAllMocks();
     vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1" } } as never);
     vi.mocked(getUserRoles).mockResolvedValue({ isCore: true, isAdmin: false } as never);
+    vi.mocked(isFeatureEnabled).mockResolvedValue(true);
+    vi.mocked(loadConsoleInput).mockResolvedValue(input() as never);
+    vi.mocked(recordNeedsYouCount).mockResolvedValue(undefined);
+  });
+
+  it("sends a signed-out viewer to sign in", async () => {
+    vi.mocked(requireAuth).mockResolvedValue({ ok: false } as never);
+    expect((await load()).headers.get("Location")).toBe("/login");
+    expect(loadConsoleInput).not.toHaveBeenCalled();
+  });
+
+  it("sends people who aren't Core home before reading anything", async () => {
+    vi.mocked(getUserRoles).mockResolvedValue({ isCore: false, isAdmin: false } as never);
+    expect((await load()).headers.get("Location")).toBe("/");
+    expect(loadConsoleInput).not.toHaveBeenCalled();
   });
 
   it("sends Core back to the Admin overview while the infra-dashboard flag is off", async () => {
     vi.mocked(isFeatureEnabled).mockResolvedValue(false);
-    const res = (await loader({ request: new Request("http://x"), params: {}, context: {} } as never)) as Response;
-    expect(res.headers.get("Location")).toBe("/admin");
-  });
-});
-
-describe("admin.infrastructure loader, flag on", () => {
-  const fleet = {
-    projects: [{ projectId: "p1" }],
-    unlinked: [{ projectId: "p0", unlinked: true }],
-    knownOrgs: { fly: [], neon: [] },
-    lastSweep: null,
-    protectedFly: [],
-    protectedNeon: [],
-  };
-  const load = () => loader({ request: new Request("http://x"), params: {}, context: {} } as never) as Promise<Record<string, unknown>>;
-
-  beforeEach(() => {
-    vi.resetAllMocks();
-    vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1" } } as never);
-    vi.mocked(getUserRoles).mockResolvedValue({ isCore: true, isAdmin: false } as never);
-    vi.mocked(isFeatureEnabled).mockResolvedValue(true);
-    vi.mocked(loadFleet).mockResolvedValue(fleet as never);
-    vi.mocked(buildCleanup).mockReturnValue([]);
-    vi.mocked(listPendingInfraRequests).mockResolvedValue([]);
+    expect((await load()).headers.get("Location")).toBe("/admin");
+    expect(loadConsoleInput).not.toHaveBeenCalled();
   });
 
-  it("lists every project in the selected term", async () => {
-    vi.mocked(resolveTermFilter).mockResolvedValue({ terms: [], selected: "t26f", termId: "t26f", isAll: false } as never);
-    await load();
-    expect(loadFleet).toHaveBeenCalledWith({ all: true, termId: "t26f" });
-  });
-
-  it("lists every project across terms for All terms", async () => {
-    vi.mocked(resolveTermFilter).mockResolvedValue({ terms: [], selected: "all", termId: null, isAll: true } as never);
-    await load();
-    expect(loadFleet).toHaveBeenCalledWith({ all: true, termId: null });
-  });
-
-  it("reviews unlinked org resources for cleanup too", async () => {
-    vi.mocked(resolveTermFilter).mockResolvedValue({ terms: [], selected: "all", termId: null, isAll: true } as never);
+  it("builds the console from the cached fleet, with every project with infrastructure ready to manage", async () => {
     const data = await load();
-    expect(buildCleanup).toHaveBeenCalledWith([...fleet.projects, ...fleet.unlinked]);
-    expect(data.unlinked).toEqual(fleet.unlinked);
-    expect(data.knownOrgs).toEqual(fleet.knownOrgs);
+    expect(data.view.figures.projectsWithInfra).toBe(1);
+    expect(data.view.withoutInfra).toEqual([{ projectId: "p2", name: "Classmoji" }]);
+    expect(Object.keys(data.fleets)).toEqual(["p1"]);
+    expect(data.linkProjects.map((p: { projectId: string }) => p.projectId)).toEqual(["p1", "p2"]);
+    expect(data).toMatchObject({ lastSweep: "2026-12-04T11:48:00Z", protectedFly: ["dali-api-prod"], protectedNeon: ["np-prod"], isAdmin: false });
+  });
+
+  it("keeps the nav count in step with what the page shows", async () => {
+    vi.mocked(loadConsoleInput).mockResolvedValue(input({ unlinkedVaultGroups: [{ id: "g", name: "Old", memberCount: 1 }] }) as never);
+    const data = await load();
+    expect(data.view.figures.needsYou).toBe(1);
+    expect(recordNeedsYouCount).toHaveBeenCalledWith(1);
+  });
+
+  it("still loads when the count can't be saved", async () => {
+    vi.mocked(recordNeedsYouCount).mockRejectedValue(new Error("db down"));
+    expect((await load()).view).toBeDefined();
+  });
+
+  it("reports missing setup as lasting warnings", async () => {
+    vi.mocked(infraCryptoConfigured).mockReturnValue(false);
+    vi.mocked(neonConfigured).mockReturnValue(true);
+    vi.mocked(vaultwardenConfigured).mockReturnValue(true);
+    vi.mocked(vaultwardenSyncConfigured).mockReturnValue(false);
+    expect((await load()).warnings).toEqual({ crypto: true, neon: false, vaultSync: true });
   });
 });

@@ -14,6 +14,7 @@ import {
 } from "~/education/lib/ce-credits.server";
 import { TermFilter } from "~/components/TermFilter";
 import { Button } from "~/components/ui/Button";
+import { TextArea } from "~/components/ui/TextArea";
 import { Card } from "~/components/ui/Card";
 import { EmptyState } from "~/components/ui/EmptyState";
 import { Combobox } from "~/components/ui/floating";
@@ -259,7 +260,7 @@ export default function CeCreditPage() {
               </div>
               <label className="os-field-group">
                 <span>What did you learn from it?</span>
-                <textarea
+                <TextArea
                   name="body"
                   rows={5}
                   required
@@ -267,7 +268,6 @@ export default function CeCreditPage() {
                   disabled={!canWrite}
                   defaultValue={status?.reflection?.body ?? ""}
                   key={status?.reflection?.id ?? "new"}
-                  className="w-full"
                 />
               </label>
               {actionData && "error" in actionData && (

@@ -4,13 +4,14 @@ summary: Track Core's own tasks on a board and plan each week of the term with m
 audience: [core]
 paths: [/core, /core/milestones]
 keywords: [core, taskboard, /task, milestones, plan, term, week, goals, kanban, fill from last year]
+questions: ["How do I add a task to the Core board?","What are milestones and plan items?","How do I fill the term from last year?"]
 ---
 
 The Core area has two tabs for Core's own work. **Taskboard** is a board of Core's tasks. **Milestones** is the plan for a term, week by week. Only Core members can see them, and any Core member can edit everything.
 
 ## Taskboard
 
-Open **Taskboard** at [/core](/core). It shows Core's tasks in five columns: Backlog, To do, In progress, In review and Done. Drag a card to change its status. Select a card to open the task, where you can add comments, a checklist, files, assignees and a due date. Use **New task** to add one, and the filters above the board to narrow it by assignee or search.
+Open **Taskboard** at [/core](/core). It has a Board and a List of Core's tasks, with weekly sprints that start the day after the Core meeting by default. Select a card to open the task in a panel, where you can add comments, a checklist, files, assignees and a due date. Press **C** or use **New task** to add one, and use **Filter** to narrow by owner or search. [Project progress, sprints and the board](/help/articles/project-progress) explains the views, sprints and deadlines.
 
 You can also add a Core task from a doc that isn't in a project. Type **/task** and pick **Core taskboard** from the board list. The task starts in **To do** in the current sprint, due on its last day, and the owner list shows this term's Core members. See [Writing in documents](/help/articles/documents).
 

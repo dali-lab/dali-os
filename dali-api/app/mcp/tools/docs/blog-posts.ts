@@ -16,7 +16,9 @@ import {
   canChangeBlogAudience,
   findBlogPost,
   listedBlogPostsWhere,
+  createBlogPost,
   publishBlogPost,
+  updateBlogPostDetails,
   unpublishBlogPost,
 } from "~/blog/lib/blog-post.server";
 import { blocksToMarkdown } from "~/collab/blocknote-server";
@@ -234,10 +236,7 @@ export async function runManageBlogPost(callerId: string, input: ManageInput) {
   };
 
   if (input.action === "create") {
-    const created = await prisma.blogPost.create({
-      data: { ...details, title: details.title!, authorId: callerId },
-      select: { id: true },
-    });
+    const created = await createBlogPost({ ...details, title: details.title!, authorId: callerId });
     if (blocks) await replaceCollabDocContent(blogPostRoomName(created.id), blocks, callerId);
     return { id: created.id, status: "draft" as const, ...warnings };
   }
@@ -253,7 +252,7 @@ export async function runManageBlogPost(callerId: string, input: ManageInput) {
         throw new McpInvalidError("Move it back to a draft first (unpublish) to change who can see it.");
       }
       if (Object.keys(details).length > 0) {
-        await prisma.blogPost.update({ where: { id: post.id }, data: details });
+        await updateBlogPostDetails(post.id, details, callerId);
       }
       if (blocks) await replaceCollabDocContent(blogPostRoomName(post.id), blocks, callerId);
       return { id: post.id, status: blogStatus(post), ...warnings };
@@ -261,7 +260,7 @@ export async function runManageBlogPost(callerId: string, input: ManageInput) {
     case "publish":
       return { id: post.id, status: await publishBlogPost(post, { id: callerId, canApprove }) };
     case "unpublish":
-      await unpublishBlogPost(post.id);
+      await unpublishBlogPost(post.id, callerId);
       return { id: post.id, status: "draft" as const };
   }
 }

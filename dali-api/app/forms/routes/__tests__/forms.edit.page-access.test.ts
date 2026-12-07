@@ -29,12 +29,14 @@ vi.mock("~/forms/lib/mapped-questions.server", () => ({
 vi.mock("~/forms/lib/prefill.server", () => ({ formFillers: async (id: string) => (id === "f1" ? ["partner"] : []) }));
 vi.mock("~/forms/lib/version-responses.server", () => ({ loadVersionResponses: vi.fn() }));
 vi.mock("~/forms/lib/version-summary.server", () => ({ loadVersionSummary: vi.fn() }));
+vi.mock("~/forms/lib/form-page.server", () => ({ updateFormFields: vi.fn() }));
 vi.mock("~/forms/lib/form-response.server", () => ({ deleteFormResponse: vi.fn() }));
 vi.mock("~/forms/lib/form-tracker.server", () => ({
   loadTrackerCounts: vi.fn(),
   loadTrackerList: vi.fn(),
   sendFormReminder: vi.fn(),
 }));
+vi.mock("~/lib/feature-flags.server", () => ({ isFeatureSwitchedOn: vi.fn(async () => false) }));
 vi.mock("~/lib/collab-token.server", () => ({ getCollabToken: vi.fn() }));
 vi.mock("~/forms/components/FormDetail", () => ({ FormDetail: () => null }));
 vi.mock("~/components/PageIcon", () => ({ PageIcon: () => null }));
@@ -43,6 +45,7 @@ import { prisma } from "~/lib/db.server";
 import { requireAuth, redirectNonMemberToPortal } from "~/lib/auth";
 import { canBuildForm, canCreateForm, canSeeForm } from "~/forms/lib/form-access.server";
 import { loadFormForEdit, runFormsAction } from "~/forms/lib/forms-data";
+import { updateFormFields } from "~/forms/lib/form-page.server";
 import { driveFolderCrumbs } from "~/drive/lib/drive-crumbs.server";
 import { formUsages, managingUsage } from "~/forms/lib/form-usages.server";
 import { loadFormHiringLinks, unlinkHiringForm } from "~/forms/lib/form-links.server";
@@ -179,24 +182,26 @@ describe("forms.edit saved response columns", () => {
   it("applies the op against every version's questions and saves the full list", async () => {
     savedForm(["member:termsInLab"]);
     expect(await save({ op: "move", id: "member:termsInLab", dir: -1 })).toEqual({ ok: true });
-    expect((prisma as any).form.update).toHaveBeenCalledWith({
-      where: { id: "f1" },
-      data: { responseColumns: [{ id: "q1" }, { id: "member:termsInLab" }, { id: "q2" }] },
-    });
+    expect(updateFormFields).toHaveBeenCalledWith(
+      "f1",
+      { responseColumns: [{ id: "q1" }, { id: "member:termsInLab" }, { id: "q2" }] },
+      "u1",
+      { request: expect.any(Request) },
+    );
   });
 
   it("rejects a malformed op or an unknown column without saving", async () => {
     savedForm(null);
     expect((await save({ op: "drop", id: "q1" })).status).toBe(400);
     expect((await save({ op: "hide", id: "q9" })).status).toBe(400);
-    expect((prisma as any).form.update).not.toHaveBeenCalled();
+    expect(updateFormFields).not.toHaveBeenCalled();
   });
 
   it("refuses someone who can't build the form", async () => {
     vi.mocked(canBuildForm).mockResolvedValue(false);
     const res = await save({ op: "show", id: "member:hiredRoles" });
     expect(res.status).toBe(403);
-    expect((prisma as any).form.update).not.toHaveBeenCalled();
+    expect(updateFormFields).not.toHaveBeenCalled();
   });
 });
 

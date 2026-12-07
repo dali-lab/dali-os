@@ -17,8 +17,7 @@ import { requirePageSignedOrRedirect } from '~/hiring/lib/confidentiality'
 import { presignAnswers } from '~/hiring/lib/presign'
 import { applicationBlindLabel, blindUser } from '~/hiring/lib/anonymization.server'
 import { logApplicationView } from '~/hiring/lib/application-view-audit.server'
-import { logAuditEvent } from '~/lib/audit'
-import { describeReviewChange } from '~/hiring/lib/review'
+import { openReview, updateReview } from '~/hiring/lib/reviews.server'
 import { listPriorApplications } from '~/hiring/lib/prior-applications.server'
 import { getApplicantEmailEngagement } from '~/hiring/lib/email-engagement.server'
 import { ApplicantEmailPanel } from '~/hiring/components/ApplicantEmailPanel'
@@ -39,6 +38,7 @@ import { PriorApplicationsPanel } from '~/hiring/components/PriorApplicationsPan
 import { Radio } from '~/components/ui/Radio'
 import { Tooltip, InfoTip } from "~/components/ui/floating";
 import type { Question, RubricCriterion } from '~/types'
+import { TextArea } from "~/components/ui/TextArea"
 
 export const meta: Route.MetaFunction = ({ data }) => {
   const user = data?.application?.user
@@ -240,18 +240,12 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       ? domainApplications.find((da) => daDomainId(da) === cycleReviewer.domainId)
       : null
     if (cycleReviewer && matchingDa) {
-      review = await prisma.applicationReview.upsert({
-        where: {
-          cycleReviewerId_domainApplicationId: {
-            cycleReviewerId: cycleReviewer.id,
-            domainApplicationId: matchingDa.id,
-          },
-        },
-        create: {
-          cycleReviewerId: cycleReviewer.id,
-          domainApplicationId: matchingDa.id,
-        },
-        update: {},
+      review = await openReview({
+        cycleId,
+        actorId: auth.user.sub,
+        domainApplicationId: matchingDa.id,
+        cycleReviewerId: cycleReviewer.id,
+        request,
       })
     }
   }
@@ -330,25 +324,15 @@ export async function action({ request, params }: Route.ActionArgs) {
         if (ac?.generalRubricVersionId) rubricVersionId = ac.generalRubricVersionId
       }
 
-      await prisma.applicationReview.update({
-        where: { id: existing.id },
+      await updateReview({
+        review: existing,
+        cycleId: da.application.applicationCycleId,
+        reviewerUserId: auth.user.sub,
         data: { scores, overallRecommendation, annotations, rubricVersionId },
+        changed: { scores, overallRecommendation, annotations },
+        actorId: auth.user.sub,
+        request,
       })
-
-      const change = describeReviewChange(existing, { scores, overallRecommendation, annotations })
-      if (change.fields.length > 0) {
-        await logAuditEvent({
-          action: 'review.update',
-          userId: auth.user.sub,
-          targetId: existing.id,
-          metadata: {
-            cycleId: da.application.applicationCycleId,
-            applicationId: params.id,
-            ...change,
-          },
-          request,
-        })
-      }
     }
   }
 
@@ -497,7 +481,7 @@ export default function ReviewerApplicationReview() {
       photoUrl={presencePhotoUrl}
       subtitle={presenceSubtitle}
     >
-    <div className="flex flex-col gap-6 pb-12 relative">
+    <div className="flex flex-col gap-6 pb-12 touch:pb-24 relative">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex flex-col gap-1">
           <h1 className={pageTitle}>
@@ -615,10 +599,9 @@ export default function ReviewerApplicationReview() {
                     }}
                   />
                 ) : (
-                  <textarea
+                  <TextArea
                     rows={4}
                     disabled
-                    className="block w-full rounded-os-item border-0 sm:text-sm p-2 text-foreground bg-os-well"
                     placeholder="Save the review first to enable collaborative editing..."
                   />
                 )}
@@ -648,10 +631,9 @@ export default function ReviewerApplicationReview() {
                     }}
                   />
                 ) : (
-                  <textarea
+                  <TextArea
                     rows={3}
                     disabled
-                    className="block w-full rounded-os-item border-0 sm:text-sm p-2 text-foreground bg-os-well"
                     placeholder="Save the review first to enable collaborative editing..."
                   />
                 )}

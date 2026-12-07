@@ -45,10 +45,13 @@ export const TOOL_AUDIENCE: Record<string, McpAudience> = {
     "list_audit_logs",
     "list_ce_compliance",
     "list_core_milestones",
+    "list_infrastructure",
+    "list_waitlist",
     "list_domains",
     "list_email_senders",
     "list_email_templates",
     "list_feature_flags",
+    "list_infrastructure",
     "list_jobs",
     "list_outbound_messages",
     "list_partner_activity",
@@ -167,4 +170,103 @@ export function toolAnnotations(def: McpToolDef): McpToolAnnotations {
     destructiveHint: !ADDITIVE_TOOLS.has(def.name),
     openWorldHint: OPEN_WORLD_TOOLS.has(def.name),
   };
+}
+
+export type ServicePolicy = "member_read" | "project" | "public_site";
+
+// Never reachable with an API key, whatever the key's owner can do: mail, signing, money, personal notes.
+export const KEY_EXCLUDED_TOOLS = new Set<string>([
+  "comment_on_mail_thread",
+  "create_card_statement_upload",
+  "create_expense_receipt_upload",
+  "decide_expense",
+  "draft_mail",
+  "get_expense",
+  "get_mail_thread",
+  "import_card_statement",
+  "label_mail_thread",
+  "list_card_charges",
+  "list_expense_cards",
+  "list_expense_categories",
+  "list_expenses",
+  "list_mail_inboxes",
+  "list_mail_labels",
+  "list_personal_notes",
+  "manage_expense",
+  "manage_expense_card",
+  "manage_expense_category",
+  "manage_personal_note",
+  "search_mail",
+  "sign_document",
+]);
+
+const MEMBER_READ_TOOLS = [
+  "find_similar_gallery_posts",
+  "get_collab_version",
+  "get_content_blocks",
+  "get_form",
+  "get_gallery_post",
+  "get_meeting",
+  "get_meeting_attendance",
+  "get_meeting_transcript",
+  "get_member_profile",
+  "get_project",
+  "get_project_file",
+  "get_resources_page",
+  "get_room_schedule",
+  "get_sharing",
+  "get_slide_deck",
+  "get_task",
+  "list_archived_tasks",
+  "list_blog_posts",
+  "list_board_tasks",
+  "list_collab_versions",
+  "list_comments",
+  "list_doc_tags",
+  "list_document_sharing",
+  "list_epics",
+  "list_events",
+  "list_forms",
+  "list_gallery_albums",
+  "list_gallery_posts",
+  "list_groups",
+  "list_lab_documents",
+  "list_members",
+  "list_page_templates",
+  "list_project_files",
+  "list_project_pages",
+  "list_projects",
+  "list_resources_pages",
+  "list_rooms",
+  "list_scheduled_meetings",
+  "list_sprints",
+  "list_terms",
+  "outline_content",
+  "read_blog_post",
+  "read_help",
+  "read_page",
+  "search",
+  "whoami",
+] as const;
+
+const PROJECT_WRITE_TOOLS = [
+  "create_project_file_upload",
+  "finalize_project_file_upload",
+  "manage_comment",
+  "manage_project_file",
+  "manage_story",
+  "manage_task",
+  "upload_project_file",
+] as const;
+
+// One explicit allowlist per service-account policy. `public_site` reaches /api/v1/public/* only.
+export const SERVICE_POLICY_TOOLS: Record<ServicePolicy, ReadonlySet<string>> = {
+  member_read: new Set<string>(MEMBER_READ_TOOLS),
+  project: new Set<string>([...MEMBER_READ_TOOLS, ...PROJECT_WRITE_TOOLS]),
+  public_site: new Set<string>(),
+};
+
+export function keyAllowsTool(toolName: string, servicePolicy: ServicePolicy | null | undefined): boolean {
+  if (Object.hasOwn(TOOL_AUDIENCE, toolName) || KEY_EXCLUDED_TOOLS.has(toolName)) return false;
+  return servicePolicy ? SERVICE_POLICY_TOOLS[servicePolicy].has(toolName) : true;
 }

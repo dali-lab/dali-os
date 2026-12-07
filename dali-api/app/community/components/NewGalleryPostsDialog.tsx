@@ -28,6 +28,7 @@ import {
   type NewGalleryPost,
 } from "~/community/lib/gallery";
 import { readTakenAt } from "~/community/lib/exif";
+import { TextArea } from "~/components/ui/TextArea";
 
 type Row = {
   id: string;
@@ -282,13 +283,13 @@ export function NewGalleryPostsDialog({
                 <div className="flex min-w-0 flex-1 flex-col gap-3">
                   <label className="flex flex-col gap-1.5">
                     <span>Caption</span>
-                    <textarea
+                    <TextArea
                       rows={2}
+                      resize="none"
                       value={r.caption}
                       maxLength={GALLERY_CAPTION_MAX}
                       placeholder="Optional"
                       onChange={(e) => patch(r.id, { caption: e.target.value })}
-                      className="resize-none"
                     />
                   </label>
                   <label className="flex flex-col gap-1.5">

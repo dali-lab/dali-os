@@ -3,6 +3,7 @@ title: Refer a partner
 summary: Pass along a lead for a project partner and see what each kind of referral is worth.
 paths: [/refer, /refer/new, /refer/done]
 keywords: [referral, partner bounty, refer, lead, pitch, cold, warm, full pitch, payout]
+questions: ["How do I refer a partner?","What is each kind of referral worth?","What happens the first time I refer someone?"]
 ---
 
 If you know a person or organization that could fund a project with DALI, you can send their details to Core. Core follows up with them, and a referral pays out when the partner signs on. Open [Refer a partner](/refer) under **Lab** in the sidebar. Members and alumni can both use it.

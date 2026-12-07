@@ -1,14 +1,16 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
-const currentTerm = vi.fn();
+const currentTermPhase = vi.fn();
 const syncAndRecomputeMembershipStatus = vi.fn();
 const resolveMembershipStatus = vi.fn();
-vi.mock("~/lib/roles", () => ({ currentTerm: (...a: unknown[]) => currentTerm(...a) }));
+const writeMembershipStatus = vi.fn();
+vi.mock("~/lib/roles", () => ({ currentTermPhase: (...a: unknown[]) => currentTermPhase(...a) }));
 vi.mock("~/lib/membership-status.server", () => ({
   syncAndRecomputeMembershipStatus: (...a: unknown[]) => syncAndRecomputeMembershipStatus(...a),
   resolveMembershipStatus: (...a: unknown[]) => resolveMembershipStatus(...a),
   commencementDate: vi.fn(),
+  writeMembershipStatus: (...a: unknown[]) => writeMembershipStatus(...a),
 }));
 
 import { mockedPrisma } from "~/test-utils/prisma";
@@ -19,7 +21,9 @@ const TERM_START = new Date("2026-09-14T00:00:00Z");
 const NOW = new Date(2026, 9, 5, 12, 0, 0);
 
 const ctx = (settings: Record<string, number> = {}, now = NOW) => ({ now, lastSuccessAt: null, settings });
-const candidateArgs = () => db.user.findMany.mock.calls[0][0] as { where: { OR: Record<string, unknown>[] }; take: number };
+const candidateArgs = () =>
+  db.user.findMany.mock.calls[0][0] as { where: { OR: Record<string, unknown>[] }; take: number; orderBy: unknown };
+const hasRolloverClause = () => candidateArgs().where.OR.some((c) => JSON.stringify(c).includes('"lt"'));
 const member = (over: Record<string, unknown> = {}) => ({
   id: "u1",
   membershipStatus: "Active",
@@ -29,7 +33,7 @@ const member = (over: Record<string, unknown> = {}) => ({
 
 beforeEach(() => {
   vi.resetAllMocks();
-  currentTerm.mockResolvedValue({ startDate: TERM_START });
+  currentTermPhase.mockResolvedValue({ state: "in-term", term: { startDate: TERM_START } });
   db.user.findMany.mockResolvedValueOnce([] as never).mockResolvedValueOnce([] as never);
   resolveMembershipStatus.mockReturnValue("Active");
   syncAndRecomputeMembershipStatus.mockResolvedValue(undefined);
@@ -45,16 +49,38 @@ describe("membership-status-sync candidates", () => {
     expect(db.user.findMany.mock.calls[0][0]).toMatchObject({ take: 25 });
   });
 
-  it("includes the term-rollover clause only when a term exists", async () => {
+  it("re-syncs rows cached before the current term started", async () => {
     await runMembershipStatusSync(ctx());
     expect(candidateArgs().where.OR).toContainEqual({ dartmouthPeopleSyncedAt: { lt: TERM_START } });
+  });
 
-    vi.mocked(db.user.findMany).mockReset().mockResolvedValue([] as never);
-    currentTerm.mockResolvedValue(null);
+  it("uses the last term to start during a break, not the upcoming one", async () => {
+    currentTermPhase.mockResolvedValue({
+      state: "break",
+      previous: { startDate: TERM_START },
+      next: { startDate: new Date("2027-01-05T00:00:00Z") },
+    });
     await runMembershipStatusSync(ctx());
     const or = candidateArgs().where.OR;
-    expect(or).toContainEqual({ dartmouthPeopleSyncedAt: null });
-    expect(or.some((c) => JSON.stringify(c).includes('"lt"'))).toBe(false);
+    expect(or).toContainEqual({ dartmouthPeopleSyncedAt: { lt: TERM_START } });
+    expect(or).not.toContainEqual({ dartmouthPeopleSyncedAt: { lt: new Date("2027-01-05T00:00:00Z") } });
+  });
+
+  it("skips the rollover clause before the first term or with no terms", async () => {
+    currentTermPhase.mockResolvedValue({ state: "break", previous: null, next: { startDate: TERM_START } });
+    await runMembershipStatusSync(ctx());
+    expect(candidateArgs().where.OR).toContainEqual({ dartmouthPeopleSyncedAt: null });
+    expect(hasRolloverClause()).toBe(false);
+
+    vi.mocked(db.user.findMany).mockReset().mockResolvedValue([] as never);
+    currentTermPhase.mockResolvedValue({ state: "no-terms" });
+    await runMembershipStatusSync(ctx());
+    expect(hasRolloverClause()).toBe(false);
+  });
+
+  it("picks the oldest caches first, never-synced before all", async () => {
+    await runMembershipStatusSync(ctx());
+    expect(candidateArgs().orderBy).toEqual({ dartmouthPeopleSyncedAt: { sort: "asc", nulls: "first" } });
   });
 
   it("uses the previous class year as the cutoff before June 15", async () => {
@@ -100,15 +126,9 @@ describe("membership-status-sync recompute", () => {
         member({ id: "never", membershipStatusComputedAt: null }),
       ] as never);
     const result = await runMembershipStatusSync(ctx());
-    expect(db.user.update).toHaveBeenCalledTimes(2);
-    expect(db.user.update).toHaveBeenCalledWith({
-      where: { id: "changed" },
-      data: { membershipStatus: "Active", membershipStatusComputedAt: NOW },
-    });
-    expect(db.user.update).toHaveBeenCalledWith({
-      where: { id: "never" },
-      data: { membershipStatus: "Active", membershipStatusComputedAt: NOW },
-    });
+    expect(writeMembershipStatus).toHaveBeenCalledTimes(2);
+    expect(writeMembershipStatus).toHaveBeenCalledWith({ userId: "changed", from: "Student", to: "Active", at: NOW });
+    expect(writeMembershipStatus).toHaveBeenCalledWith({ userId: "never", from: "Active", to: "Active", at: NOW });
     expect(result.items).toBe(2);
   });
 
@@ -124,6 +144,6 @@ describe("membership-status-sync recompute", () => {
   it("returns no note when there is nothing to report", async () => {
     const result = await runMembershipStatusSync(ctx());
     expect(result).toEqual({ items: 0, note: undefined });
-    expect(db.user.update).not.toHaveBeenCalled();
+    expect(writeMembershipStatus).not.toHaveBeenCalled();
   });
 });

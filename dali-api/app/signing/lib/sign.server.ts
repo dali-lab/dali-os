@@ -4,7 +4,7 @@
 // confidentiality sign upsert.
 
 import { prisma } from "~/lib/db.server";
-import { logAuditEvent } from "~/lib/audit";
+import { afterCommit, emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 import { getClientIp } from "~/lib/request-meta";
 import { fullName } from "~/lib/display";
 import { ensureBlocks } from "~/collab/legacy/pm-to-blocknote";
@@ -38,6 +38,7 @@ export type RecordSignatureResult =
 
 export async function recordSignature(
   args: RecordSignatureArgs,
+  tx?: EventTx,
 ): Promise<RecordSignatureResult> {
   const roleKey = args.roleKey ?? "member";
   const binding = await prisma.signingBinding.findUnique({
@@ -98,42 +99,45 @@ export async function recordSignature(
     variables,
   });
 
-  await prisma.signingSignature.upsert({
-    where: {
-      bindingId_signerUserId_roleKey_versionId: {
+  await withEventsTx(tx, async (db) => {
+    const signature = await db.signingSignature.upsert({
+      where: {
+        bindingId_signerUserId_roleKey_versionId: {
+          bindingId: args.bindingId,
+          signerUserId: args.signerUserId,
+          roleKey,
+          versionId: binding.versionId,
+        },
+      },
+      create: {
         bindingId: args.bindingId,
+        versionId: binding.versionId,
         signerUserId: args.signerUserId,
         roleKey,
-        versionId: binding.versionId,
+        typedName,
+        ip: getClientIp(args.request) ?? null,
+        userAgent: args.request.headers.get("user-agent") || null,
+        fieldValues: fieldValues as object,
+        frozenBody: frozenBody as object,
       },
-    },
-    create: {
-      bindingId: args.bindingId,
-      versionId: binding.versionId,
-      signerUserId: args.signerUserId,
-      roleKey,
-      typedName,
-      ip: getClientIp(args.request) ?? null,
-      userAgent: args.request.headers.get("user-agent") || null,
-      fieldValues: fieldValues as object,
-      frozenBody: frozenBody as object,
-    },
-    update: {
-      signedAt: new Date(),
-      typedName,
-      ip: getClientIp(args.request) ?? null,
-      userAgent: args.request.headers.get("user-agent") || null,
-      fieldValues: fieldValues as object,
-      frozenBody: frozenBody as object,
-    },
-  });
-
-  await logAuditEvent({
-    action: "signing.sign",
-    userId: args.signerUserId,
-    targetId: args.bindingId,
-    metadata: { versionId: binding.versionId },
-    request: args.request,
+      update: {
+        signedAt: new Date(),
+        typedName,
+        ip: getClientIp(args.request) ?? null,
+        userAgent: args.request.headers.get("user-agent") || null,
+        fieldValues: fieldValues as object,
+        frozenBody: frozenBody as object,
+      },
+      select: { id: true },
+    });
+    await emit(db, {
+      type: "signing.signature.recorded",
+      entityId: signature.id,
+      actor: memberActor(args.signerUserId),
+      data: { bindingId: args.bindingId, versionId: binding.versionId, roleKey },
+      auditTargetId: args.bindingId,
+      request: args.request,
+    });
   });
 
   // Email the signer a thank-you with a PDF copy attached — FIRE-AND-FORGET.
@@ -144,13 +148,15 @@ export async function recordSignature(
   // when the caller defers it (co-signed mentorship receipts, sent once both
   // parties have signed).
   if (args.sendReceipt ?? true) {
-    void sendSignatureReceipt({
-      signerUserId: args.signerUserId,
-      bindingId: args.bindingId,
-      versionId: binding.versionId,
-      documentName: binding.document.name,
-      frozenBody,
-    }).catch((err) => console.error("[signing] receipt send failed:", err));
+    afterCommit(() => {
+      void sendSignatureReceipt({
+        signerUserId: args.signerUserId,
+        bindingId: args.bindingId,
+        versionId: binding.versionId,
+        documentName: binding.document.name,
+        frozenBody,
+      }).catch((err) => console.error("[signing] receipt send failed:", err));
+    });
   }
 
   return { ok: true };

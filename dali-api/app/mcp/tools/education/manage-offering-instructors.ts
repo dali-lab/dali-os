@@ -79,7 +79,7 @@ export async function runManageOfferingInstructors(ctx: McpCtx, args: Args) {
   if (args.lastName) fd.set("lastName", args.lastName);
   if (args.userId) fd.set("userId", args.userId);
 
-  const result = await runOfferingAction(fd, ctx.user.id);
+  const result = await runOfferingAction(fd, ctx.user.id, ctx.request);
   if ("error" in result) {
     if (result.status === 404) throw new McpNotFoundError(result.error);
     throw new McpInvalidError(result.error);

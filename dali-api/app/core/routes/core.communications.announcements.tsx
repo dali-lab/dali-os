@@ -6,7 +6,7 @@ import { coreHandle } from "~/core/coreNav";
 import { prisma } from "~/lib/db.server";
 import { listVisibleGroupsForUser } from "~/lib/groups.server";
 import { requireAuth } from "~/lib/auth";
-import { logAuditEvent } from "~/lib/audit";
+import { cancelScheduledAnnouncement } from "~/lib/announcement-records.server";
 import { redirectToLogin } from "~/lib/login-next";
 import { isCore, isAdmin } from "~/lib/roles";
 import { MEMBER_LIST_ORDER_BY } from "~/lib/prisma-shapes";
@@ -139,24 +139,8 @@ export async function action({ request }: Route.ActionArgs) {
     return Response.json({ error: "Unknown intent" }, { status: 400 });
   }
   const id = String(form.get("id") ?? "");
-  const pending = await prisma.scheduledAnnouncement.findUnique({
-    where: { id },
-    select: { title: true, sendAt: true },
-  });
-  const result = await prisma.scheduledAnnouncement.updateMany({
-    where: { id, sentAt: null, canceledAt: null },
-    data: { canceledAt: new Date() },
-  });
-  if (result.count === 1) {
-    await logAuditEvent({
-      action: "announcement.cancel",
-      userId: auth.user.sub,
-      targetId: id,
-      metadata: { title: pending?.title ?? null, sendAt: pending?.sendAt.toISOString() ?? null },
-      request,
-    });
-  }
-  return { ok: true, canceled: result.count === 1 };
+  const canceled = await cancelScheduledAnnouncement(id, { userId: auth.user.sub, request });
+  return { ok: true, canceled };
 }
 
 

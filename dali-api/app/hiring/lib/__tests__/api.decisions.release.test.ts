@@ -1,5 +1,11 @@
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+  emitMany: vi.fn().mockResolvedValue(undefined),
+}));
+
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
@@ -52,6 +58,7 @@ import { promoteToMember } from "~/members/lib/membership.server";
 import { sendWelcome, acceptanceEmailVars } from "~/members/lib/welcome.server";
 import { provisionNewMember } from "~/members/lib/provisioning.server";
 import { logAuditEvent } from "~/lib/audit";
+import { emit } from "~/lib/events/emit.server";
 import { action } from "~/hiring/routes/api.decisions.$id.release";
 
 const mockEnqueue = enqueueOutbound as unknown as ReturnType<typeof vi.fn>;
@@ -154,6 +161,7 @@ beforeEach(() => {
   (mockPrisma as any).emailTemplate = { findUnique: vi.fn() };
   (mockPrisma as any).user = { findUnique: vi.fn() };
   (mockPrisma as any).gmailIntegration = { findFirst: vi.fn() };
+  (mockPrisma as any).$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(mockPrisma));
 });
 
 afterAll(() => {
@@ -667,5 +675,69 @@ describe("POST /api/hiring/decisions/:id/release — {{startTerm}} and {{respond
 
     const res = await release();
     expect(res.status).toBe(201);
+  });
+});
+
+describe("release events", () => {
+  async function releaseWith(type: "Accepted" | "Rejected") {
+    setupAuth();
+    setupFinalDecision(type);
+    setupApplicantContext();
+    mockPrisma.emailTemplate.findUnique.mockResolvedValue({ subject: "S", body: `Hi {{firstName}} ${CREDS}` });
+    return action({ request: makeRequest(), params: { id: DECISION_ID }, context: {} } as any);
+  }
+
+  it("emits hiring.decision.released in the transaction with the actor and the cycle", async () => {
+    const res = await releaseWith("Rejected");
+    expect(res.status).toBe(201);
+    expect(emit).toHaveBeenCalledExactlyOnceWith(mockPrisma, {
+      type: "hiring.decision.released",
+      entityId: "dec-released",
+      actor: { kind: "member", userId: USER_ID },
+      data: {
+        cycleId: CYCLE_ID,
+        domainApplicationId: "da-1",
+        decisionType: "Rejected",
+        parentDecisionId: DECISION_ID,
+      },
+      auditMetadata: { decisionId: "dec-released" },
+      request: expect.any(Request),
+    });
+  });
+
+  it("closes the sibling domain applications inside the same transaction on accept only", async () => {
+    await releaseWith("Accepted");
+    expect(mockPrisma.domainApplication.updateMany).toHaveBeenCalledOnce();
+    vi.clearAllMocks();
+    await releaseWith("Rejected");
+    expect(mockPrisma.domainApplication.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("promotes, emails and notifies only after the event is emitted", async () => {
+    await releaseWith("Accepted");
+    const emitOrder = vi.mocked(emit).mock.invocationCallOrder[0]!;
+    expect(vi.mocked(promoteToMember).mock.invocationCallOrder[0]!).toBeGreaterThan(emitOrder);
+    expect(mockEnqueue.mock.invocationCallOrder[0]!).toBeGreaterThan(emitOrder);
+  });
+
+  it("emits nothing and sends nothing when the released decision cannot be written", async () => {
+    setupAuth();
+    setupFinalDecision("Accepted");
+    setupApplicantContext();
+    mockPrisma.emailTemplate.findUnique.mockResolvedValue({ subject: "S", body: `Hi {{firstName}} ${CREDS}` });
+    mockPrisma.decision.create.mockRejectedValue(new Error("boom"));
+    await expect(
+      action({ request: makeRequest(), params: { id: DECISION_ID }, context: {} } as any),
+    ).rejects.toThrow("boom");
+    expect(emit).not.toHaveBeenCalled();
+    expect(promoteToMember).not.toHaveBeenCalled();
+    expect(mockEnqueue).not.toHaveBeenCalled();
+  });
+
+  it("logs the side effects under the effects action, not the claimed release action", async () => {
+    await releaseWith("Accepted");
+    expect(logAuditEvent).toHaveBeenCalledWith(
+      expect.objectContaining({ action: "decision.release.effects", targetId: "dec-released" }),
+    );
   });
 });

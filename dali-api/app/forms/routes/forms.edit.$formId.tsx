@@ -5,6 +5,7 @@ import { redirectToLogin } from "~/lib/login-next";
 import { canBuildForm, canCreateForm, canSeeForm } from "~/forms/lib/form-access.server";
 import type { DriveNoticeKey } from "~/drive/lib/drive-notices";
 import { prisma } from "~/lib/db.server";
+import { updateFormFields } from "~/forms/lib/form-page.server";
 import {
   loadFormForEdit,
   runFormsAction,
@@ -33,6 +34,7 @@ import { loadVersionSummary } from "~/forms/lib/version-summary.server";
 import { parseAnswerFilters } from "~/forms/lib/answer-filters";
 import { driveRootCrumbs } from "~/drive/lib/drive-crumbs";
 import { getCollabToken } from "~/lib/collab-token.server";
+import { isFeatureSwitchedOn } from "~/lib/feature-flags.server";
 import { deleteFormResponse } from "~/forms/lib/form-response.server";
 import {
   loadTrackerCounts,
@@ -122,7 +124,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
         orderBy: { name: "asc" },
         select: { id: true, name: true },
       }),
-      formUsages(params.formId),
+      isFeatureSwitchedOn("core-term-forms", request).then((termForms) => formUsages(params.formId, { termForms })),
       loadFormHiringLinks(params.formId),
       driveFolderCrumbs(form.folderPageId, auth.user.sub, request),
     ]);
@@ -261,10 +263,7 @@ export async function action({ request, params }: Route.ActionArgs) {
       ),
     );
     if (!next) return Response.json({ error: "Unknown column" }, { status: 400 });
-    await prisma.form.update({
-      where: { id: params.formId },
-      data: { responseColumns: next },
-    });
+    await updateFormFields(params.formId, { responseColumns: next }, auth.user.sub, { request });
     return { ok: true };
   }
 
@@ -283,7 +282,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     return sent;
   }
 
-  const result = await runFormsAction(formData, auth.user.sub);
+  const result = await runFormsAction(formData, auth.user.sub, request);
   if ("error" in result)
     return Response.json({ error: result.error }, { status: result.status });
   return result;

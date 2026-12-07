@@ -1,11 +1,16 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/hiring/lib/presign", () => ({
   presignAnswers: vi.fn(async (_q: unknown, a: Record<string, string>) => ({ ...a, presigned: "yes" })),
 }));
 
 import { prisma, Prisma } from "~/lib/db.server";
+import { emit } from "~/lib/events/emit.server";
 import { presignAnswers } from "~/hiring/lib/presign";
 import {
   listWaitlistedApplications,
@@ -33,7 +38,7 @@ beforeEach(() => {
     application: { upsert: vi.fn().mockResolvedValue({ id: "newapp" }), update: vi.fn() },
     domainApplication: {
       findFirst: vi.fn().mockResolvedValue(null),
-      create: vi.fn(),
+      create: vi.fn().mockResolvedValue({ id: "da-new" }),
       update: vi.fn(),
       count: vi.fn().mockResolvedValue(0),
     },
@@ -153,6 +158,14 @@ describe("reuseWaitlistedApplication", () => {
         applicationId: "newapp",
         domainId: "dom1",
       },
+      select: { id: true },
+    });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(tx, {
+      type: "hiring.domain_application.updated",
+      entityId: "da-new",
+      actor: { kind: "member", userId: "u1" },
+      data: { cycleId: "c-now", change: "continued_interest_reused" },
+      request: undefined,
     });
   });
 
@@ -166,6 +179,10 @@ describe("reuseWaitlistedApplication", () => {
     expect(arg.where).toEqual({ id: "da-existing" });
     expect(arg.data).toMatchObject({ continuedFromId: "wl1", continuedInterestFormVersionId: "fv-latest", selected: true });
     expect(arg.data.continuedInterestAnswers).toBe(Prisma.DbNull);
+    expect(emit).toHaveBeenCalledExactlyOnceWith(
+      tx,
+      expect.objectContaining({ entityId: "da-existing", data: { cycleId: "c-now", change: "continued_interest_reused" } }),
+    );
   });
 
   it("keeps continued interest answers when the form version has not changed", async () => {
@@ -182,6 +199,7 @@ describe("stopUsingWaitlistedApplication", () => {
     stopUsingWaitlistedApplication({
       applicationId: "app1",
       domainId: "dom1",
+      actorId: "u1",
       cycle: { id: "c-now", hasChallenges: true, applicationFormId: "appform", ...cycle },
     });
 
@@ -211,6 +229,13 @@ describe("stopUsingWaitlistedApplication", () => {
         continuedInterestFormVersionId: null,
         continuedInterestAnswers: Prisma.DbNull,
       },
+    });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(tx, {
+      type: "hiring.domain_application.updated",
+      entityId: "da1",
+      actor: { kind: "member", userId: "u1" },
+      data: { cycleId: "c-now", change: "continued_interest_cleared" },
+      request: undefined,
     });
   });
 

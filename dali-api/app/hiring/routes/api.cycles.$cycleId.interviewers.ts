@@ -3,7 +3,7 @@ import { z } from "zod";
 import { prisma } from "~/lib/db.server";
 import { requireAuth, requireCoreOrDomainLead, forbidden } from "~/lib/auth";
 import { hasCycleAccess } from "~/lib/roles";
-import { logAuditEvent } from "~/lib/audit";
+import { addInterviewers, removeInterviewers } from "~/hiring/lib/cycle-roster.server";
 import { interviewerCalendars } from "~/hiring/lib/interview-availability.server";
 import { idSchema, parseJson } from "~/lib/validate";
 import { FIRST_INTERVIEW_ROUND_ID } from "~/hiring/lib/cycle-timeline";
@@ -74,20 +74,12 @@ export async function action({ request, params }: Route.ActionArgs) {
     const { userId, domainId } = body;
     const interviewRoundId = body.interviewRoundId ?? FIRST_INTERVIEW_ROUND_ID;
 
-    const interviewer = await prisma.cycleInterviewer.create({
-      data: {
-        userId,
-        applicationCycleId: params.cycleId,
-        domainId,
-        interviewRoundId,
-      },
-    });
-
-    await logAuditEvent({
-      action: "interviewer.add",
-      userId: gate.auth.user.sub,
-      targetId: interviewer.id,
-      metadata: { cycleId: params.cycleId!, interviewerUserId: userId, domainId, interviewRoundId },
+    const [interviewer] = await addInterviewers({
+      cycleId: params.cycleId!,
+      rows: [{ userId, domainId, interviewRoundId }],
+      source: "manual",
+      actorId: gate.auth.user.sub,
+      skipDuplicates: false,
       request,
     });
 
@@ -120,35 +112,21 @@ export async function action({ request, params }: Route.ActionArgs) {
         );
     }
 
-    let removed: { userId: string; domainId: string } | null = null;
+    let removed;
     try {
-      removed = await prisma.$transaction(async (tx) => {
-        await tx.interviewAssignment.deleteMany({
-          where: { cycleInterviewerId: interviewerId },
-        });
-        return tx.cycleInterviewer.delete({
-          where: { id: interviewerId },
-          select: { userId: true, domainId: true },
-        });
+      removed = await removeInterviewers({
+        cycleId: params.cycleId!,
+        where: { id: interviewerId },
+        source: "manual",
+        actorId: gate.auth.user.sub,
+        request,
       });
-    } catch (e: any) {
-      if (e?.code === "P2025") {
-        return Response.json({ error: "Interviewer not found" }, { status: 404 });
-      }
+    } catch {
       return Response.json({ error: "Failed to remove interviewer" }, { status: 500 });
     }
-
-    await logAuditEvent({
-      action: "interviewer.remove",
-      userId: gate.auth.user.sub,
-      targetId: interviewerId,
-      metadata: {
-        cycleId: params.cycleId!,
-        interviewerUserId: removed.userId,
-        domainId: removed.domainId,
-      },
-      request,
-    });
+    if (removed.length === 0) {
+      return Response.json({ error: "Interviewer not found" }, { status: 404 });
+    }
 
     return Response.json({ deleted: true });
   }

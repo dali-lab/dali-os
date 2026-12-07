@@ -1,6 +1,7 @@
 import type { AiHistoryEntry } from "~/lib/ai-history";
 import type { AskEvent } from "./events";
 import type { CitedSource } from "./sources";
+import type { AskPage } from "./starters";
 
 export type AskStep = { label: string; done: boolean };
 
@@ -96,7 +97,8 @@ export function looksLikeQuestion(text: string): boolean {
 
 type Listener = () => void;
 
-export function createAskThread(deps: { fetch: typeof fetch; now?: () => number }) {
+export function createAskThread(deps: { fetch: typeof fetch; now?: () => number; defaultPage?: () => AskPage | null }) {
+  let page: AskPage | null = null;
   let state: AskThreadState = { turns: [], remaining: null };
   let nextId = 1;
   let controller: AbortController | null = null;
@@ -123,7 +125,7 @@ export function createAskThread(deps: { fetch: typeof fetch; now?: () => number 
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question: q, history }),
+        body: JSON.stringify({ question: q, history, page: page ?? deps.defaultPage?.() ?? undefined }),
         signal: ctrl.signal,
       });
       if (res.status === 429 && res.headers.get("Retry-After")) {
@@ -177,6 +179,9 @@ export function createAskThread(deps: { fetch: typeof fetch; now?: () => number 
       };
     },
     ask,
+    setPage(next: AskPage | null) {
+      page = next;
+    },
     retry(turnId: number) {
       const turn = state.turns.find((t) => t.id === turnId);
       if (!turn || controller) return Promise.resolve();
@@ -203,6 +208,9 @@ let shared: AskThread | null = null;
 
 /** The one thread for this window. It lives in memory only, so a reload clears it. */
 export function sharedAskThread(): AskThread {
-  shared ??= createAskThread({ fetch: (...args) => fetch(...args) });
+  shared ??= createAskThread({
+    fetch: (...args) => fetch(...args),
+    defaultPage: () => (typeof window === "undefined" ? null : { path: window.location.pathname }),
+  });
   return shared;
 }

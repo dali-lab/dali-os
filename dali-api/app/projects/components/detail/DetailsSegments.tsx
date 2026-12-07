@@ -27,6 +27,8 @@ import {
 } from "~/components/os-page";
 import { cn } from "~/lib/cn";
 import { Checkbox } from "~/components/ui/Checkbox";
+import { TextArea } from "~/components/ui/TextArea";
+import { TextInput } from "~/components/ui/TextInput";
 import { Toggle } from "~/components/ui/Toggle";
 import { EditableSection } from "~/components/EditableSection";
 import { Markdown } from "~/components/Markdown";
@@ -62,12 +64,11 @@ export function DescriptionSegment({
             className={cn("flex flex-col gap-1.5", "rounded-os-card bg-os-container/40 os-form p-5")}
           >
             <input type="hidden" name="intent" value="description" />
-            <textarea
+            <TextArea
               name="description"
               rows={6}
               defaultValue={description ?? ""}
               placeholder="Add a short description… (Markdown supported)"
-              className="w-full resize-y"
               autoFocus
             />
           </Form>
@@ -665,7 +666,7 @@ function DetailsReadOs({
    rendered — that write replaces the whole set, so a field left out of the
    form would be cleared rather than kept. That is also why nothing here hides
    behind a disclosure the way the read view's "Additional details" does. */
-function DetailsEditOs({
+export function DetailsEditOs({
   project,
   canEditFinance,
 }: {
@@ -673,37 +674,36 @@ function DetailsEditOs({
   canEditFinance: boolean;
 }) {
   const ic = OS_DETAIL_ICON;
-  const field = "w-full";
 
   return (
     <div className={OS_DETAIL_CARD}>
       <DetailEditRow icon={<Mail className={ic} />} label="Calendar email">
-        <input
+        <TextInput
+          size="sm"
           name="calendarEmail"
           type="email"
           defaultValue={project.calendarEmail ?? ""}
           placeholder="projectname@dali.dartmouth.edu"
-          className={field}
         />
       </DetailEditRow>
 
       <DetailEditRow icon={<Github className={ic} />} label="GitHub team">
-        <input
+        <TextInput
+          size="sm"
           name="githubTeamSlug"
           type="text"
           defaultValue={project.githubTeamSlug ?? ""}
           placeholder="project-team-name"
-          className={field}
         />
       </DetailEditRow>
 
       <DetailEditRow icon={<Slack className={ic} />} label="Slack channel">
-        <input
+        <TextInput
+          size="sm"
           name="slackChannelName"
           type="text"
           defaultValue={project.slackChannelName ?? ""}
           placeholder="project-name"
-          className={field}
         />
       </DetailEditRow>
 
@@ -712,12 +712,13 @@ function DetailsEditOs({
         label="Repositories"
         infoTip={<InfoTip content="One URL per line" />}
       >
-        <textarea
+        <TextArea
+          size="sm"
           name="repoUrls"
           rows={3}
           defaultValue={project.repoUrls.join("\n")}
           placeholder="https://github.com/dali-lab/…"
-          className={cn(field, "resize-y font-mono")}
+          mono
         />
       </DetailEditRow>
 
@@ -726,22 +727,24 @@ function DetailsEditOs({
         label="Figma"
         infoTip={<InfoTip content="One URL per line" />}
       >
-        <textarea
+        <TextArea
+          size="sm"
           name="figmaUrls"
           rows={3}
           defaultValue={project.figmaUrls.join("\n")}
           placeholder="https://figma.com/design/…"
-          className={cn(field, "resize-y font-mono")}
+          mono
         />
       </DetailEditRow>
 
       <DetailEditRow icon={<Globe className={ic} />} label="Deployment">
-        <input
+        <TextInput
+          size="sm"
           name="deploymentUrl"
           type="url"
           defaultValue={project.deploymentUrl ?? ""}
           placeholder="https://projectname.fly.dev"
-          className={cn(field, "font-mono")}
+          mono
         />
         <Toggle
           name="deploymentUrlPartnerVisible"
@@ -766,12 +769,12 @@ function DetailsEditOs({
         label="Terms required"
         infoTip={<InfoTip content="The planned span, not the terms staffed so far" />}
       >
-        <input
+        <TextInput
+          size="sm"
           name="termCount"
           type="number"
           min={1}
           defaultValue={project.termCount}
-          className={field}
         />
       </DetailEditRow>
 
@@ -892,12 +895,12 @@ export function DomainScopesSegment({
                           {d.name}
                         </span>
                         {editing ? (
-                          <textarea
+                          <TextArea
+                            size="sm"
                             name={`scope:${d.id}:${t.id}`}
                             defaultValue={value}
                             rows={3}
                             placeholder="+ Add challenge"
-                            className="px-2 py-1.5 text-sm border border-border rounded-md bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-os-accent/30 resize-y"
                           />
                         ) : value ? (
                           <p className="text-sm text-foreground whitespace-pre-wrap">

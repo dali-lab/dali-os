@@ -24,7 +24,7 @@ export function SidePanelHost() {
     <aside
       aria-label={title}
       data-side-panel={panel.type}
-      className="flex w-full min-w-0 shrink-0 flex-col overflow-hidden rounded-lg border border-os-container bg-os-bg lg:sticky lg:top-3 lg:max-h-[calc(100vh-1.5rem)] lg:w-[30rem] lg:rounded-none lg:rounded-l-lg lg:border-y-0 lg:border-r-0 lg:shadow-[-12px_0_32px_var(--color-os-shadow)]"
+      className="flex w-full min-w-0 shrink-0 flex-col overflow-hidden rounded-lg border border-os-container bg-os-bg motion-safe:animate-detail-panel max-lg:fixed max-lg:inset-0 max-lg:z-50 max-lg:h-dvh max-lg:rounded-none max-lg:border-0 lg:sticky lg:top-3 lg:max-h-[calc(100vh-1.5rem)] lg:w-[30rem] lg:rounded-none lg:rounded-l-lg lg:border-y-0 lg:border-r-0 lg:shadow-[-12px_0_32px_var(--color-os-shadow)]"
     >
       <div className="flex h-12 shrink-0 items-center gap-2 border-b border-os-well px-5">
         <nav aria-label="Breadcrumb" className="flex min-w-0 flex-1 items-center gap-2 text-[13px] font-semibold">
@@ -59,7 +59,7 @@ export function SidePanelHost() {
         />
         <IconButton label="Close panel" icon={X} onClick={close} />
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6 pt-4">
+      <div className="min-h-0 flex-1 overflow-y-auto max-lg:overscroll-contain px-6 pb-6 pt-4">
         <Body key={`${panel.type}:${panel.id}`} id={panel.id} onClose={close} />
       </div>
     </aside>

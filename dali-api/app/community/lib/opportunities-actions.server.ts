@@ -20,6 +20,15 @@ import {
   isBlockColor,
 } from "~/community/lib/opportunities";
 import { canPostJob, type OpportunityViewer } from "~/community/lib/opportunities-viewer.server";
+import {
+  closeOpportunityPost,
+  createOpportunityComment,
+  createOpportunityPost,
+  createOpportunityResponse,
+  deleteOpportunityComment,
+  deleteOpportunityPost,
+  reopenOpportunityPost,
+} from "~/community/lib/opportunity-writes.server";
 
 export type OpportunityActionResult = { ok: true } | { ok: false; status: number };
 
@@ -93,10 +102,7 @@ async function create(request: Request, viewer: OpportunityViewer, form: FormDat
   if (kind === "ChatAsk") {
     const topic = text("topic");
     if (!topic || topic.length > OPPORTUNITY_TOPIC_MAX) return fail(400);
-    const post = await prisma.opportunityPost.create({
-      data: { kind: "ChatAsk", authorId: viewer.userId, body, topic },
-      select: { id: true },
-    });
+    const post = await createOpportunityPost({ kind: "ChatAsk", authorId: viewer.userId, body, topic });
     await notifyMatchingMembers({ id: post.id, topic, body }, viewer);
     return ok;
   }
@@ -116,21 +122,19 @@ async function create(request: Request, viewer: OpportunityViewer, form: FormDat
     const jobUrl = rawUrl ? httpUrl(rawUrl) : null;
     if (rawUrl && !jobUrl) return fail(400);
     if (logoKey && (!LOGO_KEY.test(logoKey) || logoKey.includes(".."))) return fail(400);
-    await prisma.opportunityPost.create({
-      data: {
-        kind: "Job",
-        authorId: viewer.userId,
-        body,
-        companyName,
-        role,
-        location: location || null,
-        jobType: jobType || null,
-        jobUrl,
-        willRefer: text("willRefer") === "true",
-        logoKey: logoKey || null,
-        companyDomain: DOMAIN.test(companyDomain) ? companyDomain : null,
-        blockColor: isBlockColor(blockColor) ? blockColor : null,
-      },
+    await createOpportunityPost({
+      kind: "Job",
+      authorId: viewer.userId,
+      body,
+      companyName,
+      role,
+      location: location || null,
+      jobType: jobType || null,
+      jobUrl,
+      willRefer: text("willRefer") === "true",
+      logoKey: logoKey || null,
+      companyDomain: DOMAIN.test(companyDomain) ? companyDomain : null,
+      blockColor: isBlockColor(blockColor) ? blockColor : null,
     });
     return ok;
   }
@@ -169,7 +173,7 @@ async function comment(request: Request, viewer: OpportunityViewer, postId: stri
   if (checkRateLimit(request, { max: 30, windowMs: 60_000 }, `opportunities-comment:${viewer.userId}`)) return fail(429);
   if (!body || body.length > OPPORTUNITY_COMMENT_MAX) return fail(400);
   if (!(await postExists(postId))) return fail(404);
-  await prisma.opportunityComment.create({ data: { postId, authorId: viewer.userId, body } });
+  await createOpportunityComment({ postId, authorId: viewer.userId, body });
   await notifyMentions({
     recipientUserIds: await resolveHandles(extractHandlesFromText(body)),
     actorId: viewer.userId,
@@ -182,10 +186,7 @@ async function comment(request: Request, viewer: OpportunityViewer, postId: stri
 
 async function createResponse(postId: string, userId: string, kind: "Interested" | "ChatOffer", note: string | null) {
   try {
-    return await prisma.opportunityResponse.create({
-      data: { postId, userId, kind, note },
-      select: { id: true },
-    });
+    return await createOpportunityResponse({ postId, userId, kind, note });
   } catch (err) {
     if (isUniqueViolation(err)) return null;
     throw err;
@@ -288,8 +289,6 @@ export async function runOpportunityAction(
 ): Promise<OpportunityActionResult> {
   const text = (name: string) => String(form.get(name) ?? "").trim();
   const postId = text("postId");
-  const own = viewer.core ? {} : { authorId: viewer.userId };
-
   switch (form.get("intent")) {
     case "create":
       return create(request, viewer, form);
@@ -298,22 +297,16 @@ export async function runOpportunityAction(
     case "comment":
       return comment(request, viewer, postId, text("body"));
     case "delete":
-      await prisma.opportunityPost.deleteMany({ where: { id: postId, ...own } });
+      await deleteOpportunityPost({ postId, viewerId: viewer.userId, core: viewer.core });
       return ok;
     case "delete-comment":
-      await prisma.opportunityComment.deleteMany({ where: { id: text("commentId"), ...own } });
+      await deleteOpportunityComment({ commentId: text("commentId"), viewerId: viewer.userId, core: viewer.core });
       return ok;
     case "close":
-      await prisma.opportunityPost.updateMany({
-        where: { id: postId, authorId: viewer.userId, closedAt: null, kind: { in: ["Job", "ChatAsk"] } },
-        data: { closedAt: new Date() },
-      });
+      await closeOpportunityPost({ postId, viewerId: viewer.userId });
       return ok;
     case "keep-open":
-      await prisma.opportunityPost.updateMany({
-        where: { id: postId, authorId: viewer.userId, kind: "Job", stillOpenAskedAt: { not: null } },
-        data: { stillOpenAskedAt: null, confirmedOpenAt: new Date() },
-      });
+      await reopenOpportunityPost({ postId, viewerId: viewer.userId });
       return ok;
     case "interested":
       return interested(viewer, postId, String(form.get("note") ?? ""));

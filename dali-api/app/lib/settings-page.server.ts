@@ -99,7 +99,7 @@ export async function loadDigestSchedule() {
 }
 
 export async function loadSettingsPageData(request: Request) {
-  const { auth } = await requireLabViewer(request);
+  const { auth, roles } = await requireLabViewer(request);
 
   const userId = auth.user.sub;
 
@@ -213,6 +213,7 @@ export async function loadSettingsPageData(request: Request) {
   }));
 
   return {
+    canUseDeveloper: roles.isLabMemberOrAlum,
     calendarLinks,
     slack: {
       slackUserId: user?.slackUserId ?? null,

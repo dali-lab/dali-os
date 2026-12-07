@@ -133,6 +133,7 @@ describe("CE compliance page", () => {
         note: "Blank reflection",
       })) as Response;
       expect(saveCeEdit).toHaveBeenCalledWith({
+        request: expect.any(Request),
         userId: "u1",
         termId: "t",
         earnedFrom: "s1",

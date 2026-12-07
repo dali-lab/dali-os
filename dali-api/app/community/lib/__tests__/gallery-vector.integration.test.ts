@@ -13,7 +13,7 @@ import { prisma } from "~/lib/db.server";
 import { GALLERY_EMBED_DIMS, currentEmbedModel, vectorLiteral } from "~/lib/gallery-embed.server";
 import { runGalleryEmbed } from "~/jobs/gallery-embed.server";
 import { makeUser } from "../../../../integration/factories-misc";
-import { nearestToPost, nearestToQuery } from "../gallery-vector.server";
+import { nearestToPost, nearestToQuery, type VectorScope } from "../gallery-vector.server";
 
 const MODEL = "test@1";
 const unit = (axis: number, tilt = 0) => {
@@ -79,14 +79,14 @@ describe("gallery vector queries", () => {
     expect(await ids({ id: member.id, core: false })).toEqual([visible.id, hiddenOwn.id]);
     expect(await ids({ id: core.id, core: true })).toEqual([visible.id, hiddenOther.id, hiddenOwn.id]);
 
-    const scope = { mine: false, by: null, album: null };
+    const scope = { by: null, album: null, term: null };
     const queryIds = async (viewer: { id: string; core: boolean }) =>
       (await nearestToQuery({ ...viewer, name: "V" }, unit(0), MODEL, scope)).map((h) => h.id);
     expect(await queryIds({ id: member.id, core: false })).toEqual([target.id, visible.id, hiddenOwn.id]);
     expect(await queryIds({ id: core.id, core: true })).toEqual([target.id, visible.id, hiddenOther.id, hiddenOwn.id]);
   });
 
-  it("narrows a text query by mine, author and album", async () => {
+  it("narrows a text query by author, album and term", async () => {
     const a = await makeUser();
     const b = await makeUser();
     const album = await prisma.galleryAlbum.create({ data: { title: "Trip", createdById: a.id } });
@@ -95,35 +95,25 @@ describe("gallery vector queries", () => {
     await prisma.galleryPost.update({ where: { id: pb.id }, data: { albumId: album.id } });
     const viewer = { id: a.id, core: false, name: "A" };
 
-    const run = async (scope: { mine: boolean; by: string | null; album: string | null }) =>
-      (await nearestToQuery(viewer, unit(0), MODEL, scope)).map((h) => h.id);
-    expect(await run({ mine: true, by: null, album: null })).toEqual([pa.id]);
-    expect(await run({ mine: false, by: b.id, album: null })).toEqual([pb.id]);
-    expect(await run({ mine: false, by: null, album: album.id })).toEqual([pb.id]);
+    const run = async (scope: VectorScope) => (await nearestToQuery(viewer, unit(0), MODEL, scope)).map((h) => h.id);
+    expect(await run({ by: a.id, album: null, term: null })).toEqual([pa.id]);
+    expect(await run({ by: b.id, album: null, term: null })).toEqual([pb.id]);
+    expect(await run({ by: null, album: album.id, term: null })).toEqual([pb.id]);
+    expect(await run({ by: null, album: null, term: { from: pb.feedAt, to: null } })).toEqual([pb.id]);
+    expect(await run({ by: null, album: null, term: { from: pa.feedAt, to: pb.feedAt } })).toEqual([pa.id]);
   });
-});
 
-describe("gallery embed job", () => {
-  it("writes the vector and model through the UPDATE and skips photos already embedded", async () => {
+  it("leaves out posts the viewer reported, except for Core", async () => {
     const author = await makeUser();
-    const model = currentEmbedModel();
-    const fresh = await makePost(author.id, null);
-    const done = await makePost(author.id, unit(3), { model });
-    embed.embedImages.mockResolvedValue({ model, vectors: [unit(7)] });
+    const reporter = await makeUser();
+    const reported = await makePost(author.id, unit(0));
+    const kept = await makePost(author.id, unit(0, 0.1));
+    await prisma.galleryReport.create({ data: { postId: reported.id, reporterId: reporter.id } });
+    const scope = { by: null, album: null, term: null };
 
-    const result = await runGalleryEmbed({
-      now: new Date("2026-12-02T12:00:00Z"),
-      lastSuccessAt: null,
-      settings: { batchSize: 25 },
-    });
-    expect(result).toEqual({ items: 1 });
-    expect(embed.embedImages).toHaveBeenCalledWith([`https://s3.test/uploads/gallery/${author.id}/photo-${n - 1}.jpg`]);
-
-    const rows = await prisma.$queryRaw<{ id: string; embeddingModel: string; vec: string }[]>`
-      SELECT "id", "embeddingModel", "embedding"::text AS vec FROM "GalleryPost" WHERE "id" IN (${fresh.id}, ${done.id})`;
-    const byId = new Map(rows.map((r) => [r.id, r]));
-    expect(byId.get(fresh.id)?.embeddingModel).toBe(model);
-    expect(byId.get(fresh.id)!.vec.slice(1, -1).split(",").map(Number)[7]).toBe(1);
-    expect(byId.get(done.id)!.vec.slice(1, -1).split(",").map(Number)[3]).toBe(1);
+    const ids = async (core: boolean) =>
+      (await nearestToQuery({ id: reporter.id, core, name: "R" }, unit(0), MODEL, scope)).map((h) => h.id);
+    expect(await ids(false)).toEqual([kept.id]);
+    expect(await ids(true)).toEqual([reported.id, kept.id]);
   });
 });

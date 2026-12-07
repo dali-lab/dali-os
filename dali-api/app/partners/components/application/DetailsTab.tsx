@@ -9,6 +9,7 @@ import { Button } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
 import { postPartnerApplicationIntent } from "../../lib/partner-detail-fetch";
 import { RailGroup } from "./rail";
+import { TextArea } from "~/components/ui/TextArea";
 
 type FormAnswerRow = { key: string; label: string; value: string };
 type DomainRow = {
@@ -152,7 +153,7 @@ function SummarySection({
     <RailGroup title="Summary" action={action}>
       {editing ? (
         <div className="flex flex-col gap-2">
-          <textarea
+          <TextArea
             autoFocus
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
@@ -160,7 +161,6 @@ function SummarySection({
             rows={4}
             aria-label="Internal summary"
             placeholder="A short synopsis for the lab. Partners don't see this."
-            className="w-full rounded-xl bg-os-card px-3 py-2 text-sm text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40 disabled:opacity-60"
           />
           {error && <p className="text-sm text-destructive">{error}</p>}
           <div className="flex justify-end gap-2">

@@ -362,7 +362,7 @@ export function Rail({
             {!compact && (
               <>
                 <span className="whitespace-nowrap">Search</span>
-                <kbd className="ml-auto rounded-[5px] bg-os-hover-strong px-1.5 py-0.5 font-sans text-xs font-bold text-os-grey">
+                <kbd className="ml-auto rounded-[5px] bg-os-hover-strong px-1.5 py-0.5 font-sans text-xs font-bold text-os-grey touch:hidden">
                   ⌘K
                 </kbd>
               </>
@@ -479,7 +479,7 @@ export function Rail({
                       top: areaMenuRect.top,
                       left: areaMenuRect.left,
                       width: areaMenuRect.width,
-                      maxHeight: `calc(100vh - ${Math.round(areaMenuRect.top) + 16}px)`,
+                      maxHeight: `calc(100dvh - ${Math.round(areaMenuRect.top) + 16}px)`,
                     }}
                     className={cn('fixed z-40 overflow-y-auto motion-safe:animate-area-menu', osMenuClass)}
                   >
@@ -578,7 +578,7 @@ export function Rail({
                           </span>
                         )}
                         {!compact && (subtabCounts[t.href] ?? 0) > 0 && (
-                          <span className="relative ml-auto rounded-full bg-os-amber px-1.5 text-[11px] font-bold leading-[18px] text-os-bg">
+                          <span className="relative ml-auto rounded-full bg-[var(--area,var(--color-os-accent))] px-1.5 text-[11px] font-bold leading-[18px] text-os-bg">
                             {badgeLabel(subtabCounts[t.href]!)}
                           </span>
                         )}

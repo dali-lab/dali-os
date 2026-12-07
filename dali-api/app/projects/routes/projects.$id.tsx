@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useMemo } from "react";
 import {
   redirect,
   useActionData,
@@ -16,7 +16,6 @@ import { redirectToLogin } from "~/lib/login-next";
 import { ProjectViewSwitch } from "../components/ProjectViewSwitch";
 import { ProjectIcon } from "~/components/ProjectIcon";
 import { isCore, isProjectMember } from "~/lib/roles";
-import { TaskBoard, type TaskCreateSeed } from "../components/TaskBoard";
 import { ProjectMentorshipTab } from "~/mentorship/components/ProjectMentorshipTab";
 import { DriveBrowser } from "~/components/drive/DriveBrowser";
 import { LEGACY_TAB_TO_TAB } from "../lib/project-tabs";
@@ -34,8 +33,8 @@ import {
 import { ProjectHeader } from "~/projects/components/detail/ProjectHeader";
 import { DeleteProjectSection, SaveAsTemplateSection, ScopeTab } from "~/projects/components/detail/ProjectSettings";
 import { OverviewTab } from "~/projects/components/detail/OverviewTab";
+import { ProjectOverview } from "~/projects/components/detail/ProjectOverview";
 import { ProjectDriveTab } from "~/projects/components/detail/ProjectDriveTab";
-import { PlanningTab } from "~/projects/components/detail/PlanningTab";
 import { ProgressTab } from "~/projects/progress/ProgressTab";
 
 export const meta: Route.MetaFunction = ({ data }) => {
@@ -128,10 +127,7 @@ export default function ProjectDetail({ loaderData }: Route.ComponentProps) {
     projectCalendar,
     recentActivity,
     epics,
-    editableEpics,
-    storyDependencies,
-    epicDependencies,
-    taskDependencies,
+    storyPriorities,
     timelineTerms,
     tasks,
     boardOptions,
@@ -157,57 +153,16 @@ export default function ProjectDetail({ loaderData }: Route.ComponentProps) {
     presenceSubtitle,
     projectDriveScope,
     infra,
+    overview,
   } = loaderData;
   const actionData = useActionData<typeof action>();
   // The action's success returns vary by intent (some redirect, infra-config
   // returns { ok }), so narrow to the error-bearing shape for the page banner.
   const actionError = actionData && "error" in actionData ? actionData.error : undefined;
   const bandHeader = useFeatureFlag("project-band-header");
-  const productTracking = useFeatureFlag("product-tracking");
+  const overviewLayout = useFeatureFlag("project-overview");
   const [searchParams, setSearchParams] = useSearchParams();
   const partnerNames = project.partners.map((p) => p.org.name);
-  // Add ▸ Task on the timeline toolbar, and a story row's own Add task, open the
-  // board's create form; the two are siblings under Progress, so the signal goes
-  // up here and back down — carrying the epic/story it came from, if any.
-  const [taskCreateSeed, setTaskCreateSeed] = useState<TaskCreateSeed | null>(null);
-  // And the return leg: an epic the planning tab closed for a task form gets
-  // put back once that form closes, saved or dismissed.
-  const [epicReopen, setEpicReopen] = useState<{ epicId: string } | null>(null);
-
-  // Per-epic term footprint, indexed for the planning list's term filter.
-  const epicTermIds = useMemo(
-    () => Object.fromEntries(boardOptions.epics.map((e) => [e.id, e.termIds])),
-    [boardOptions.epics],
-  );
-
-  // Board people filter — narrows the task board to the chosen people. Lives in
-  // the URL (?people=<id,id>) like the board's other filters, so a person-sliced
-  // view is a link worth sending. Options are only people who hold tasks.
-  const peopleOptions = useMemo(() => {
-    const photoById = new Map(boardOptions.members.map((m) => [m.id, m.photoUrl]));
-    const byId = new Map<string, string>();
-    for (const t of tasks) for (const a of t.assignees) byId.set(a.id, a.name);
-    return [...byId]
-      .map(([id, name]) => ({ id, name, photoUrl: photoById.get(id) ?? null }))
-      .sort((a, b) => a.name.localeCompare(b.name));
-  }, [tasks, boardOptions.members]);
-  const selectedPeopleIds = useMemo(
-    () => (searchParams.get("people") ?? "").split(",").filter(Boolean),
-    [searchParams],
-  );
-  const setSelectedPeopleIds = useCallback(
-    (ids: string[]) =>
-      setSearchParams(
-        (prev) => {
-          if (ids.length) prev.set("people", ids.join(","));
-          else prev.delete("people");
-          return prev;
-        },
-        { replace: true, preventScrollReset: true },
-      ),
-    [setSearchParams],
-  );
-
   const tabParam = searchParams.get("tab");
   // Read the param under whichever tab set is live, translating one written in
   // the other. A ?tab=mentorship deep link from a non-mentor would otherwise
@@ -224,20 +179,6 @@ export default function ProjectDetail({ loaderData }: Route.ComponentProps) {
   };
   const tab = resolveTab();
   const settingsOpen = tabParam === "settings" && canViewScope;
-  // A task bar on the planning timeline opens the task modal, which lives with
-  // the board — its own tab classically, folded into Progress under os. Either
-  // way this hops to it and sets ?task= in one go.
-  const openTaskFromTimeline = (taskId: string) => {
-    setSearchParams(
-      (prev) => {
-        prev.set("tab", "progress");
-        prev.set("task", taskId);
-        return prev;
-      },
-      { replace: true, preventScrollReset: true },
-    );
-  };
-
   // Sub-tabs are a ?tab= param, so switching one is a navigation and
   // <ScrollRestoration> would land it at the top — you'd lose your place in the
   // page every time you looked at another tab. The tab strip stays put, so the
@@ -253,62 +194,6 @@ export default function ProjectDetail({ loaderData }: Route.ComponentProps) {
       { replace: true, preventScrollReset: true },
     );
   };
-
-  // Hoisted because both tab sets deal them out differently: classically the
-  // timeline lives inside Overview and the board is its own tab; under os both
-  // are Progress. One definition each, placed twice.
-  const planningNode = (
-    <PlanningTab
-      projectId={project.id}
-      epics={epics}
-      editableEpics={editableEpics}
-      storyDependencies={storyDependencies}
-      epicDependencies={epicDependencies}
-      taskDependencies={taskDependencies}
-      timelineTerms={timelineTerms}
-      // The same date-derived term set the board filters by, so a term that
-      // only backdated work falls in is still pickable.
-      terms={boardOptions.terms}
-      // The list view's term filter reads the same per-epic term footprint the
-      // board's does, rather than deriving a second one from the same dates.
-      epicTermIds={epicTermIds}
-      currentTermId={boardOptions.currentTermId}
-      canEdit={canEdit}
-      collabToken={collabToken}
-      userName={userName}
-      onTaskClick={openTaskFromTimeline}
-      // Only on the os Progress tab, where the board is on this same surface
-      // for the created task to appear in. A fresh object per add, so repeat
-      // adds on the same story each reach the board.
-      onAddTask={(link) =>
-        setTaskCreateSeed({
-          epicId: link?.epicId ?? null,
-          storyId: link?.storyId ?? null,
-          reopenEpicId: link?.reopenEpicId ?? null,
-        })
-      }
-      reopenEpic={epicReopen}
-    />
-  );
-  const board = (
-    <TaskBoard
-      projectId={project.id}
-      initialTasks={tasks}
-      options={boardOptions}
-      canManage={canEdit}
-      currentUserId={currentUserId}
-      currentUserName={userName}
-      createSeed={taskCreateSeed}
-      onCreateClosed={(seed) =>
-        setEpicReopen(seed.reopenEpicId ? { epicId: seed.reopenEpicId } : null)
-      }
-      // The people filter lives on the board's own toolbar (os), beside search;
-      // it only narrows the board's tasks.
-      peopleOptions={peopleOptions}
-      filterPeopleIds={selectedPeopleIds}
-      onPeopleChange={setSelectedPeopleIds}
-    />
-  );
 
   const headerPeople = useMemo(() => {
     const seen = new Set<string>();
@@ -338,7 +223,7 @@ export default function ProjectDetail({ loaderData }: Route.ComponentProps) {
       <PageTabRow
         label="Project sections"
         tabs={OS_TABS.filter((t) => t !== "mentorship" || canViewMentorshipTab).map((t) => ({
-          label: OS_TAB_LABELS[t],
+          label: overviewLayout && t === "details" ? "Overview" : OS_TAB_LABELS[t],
           icon: OS_TAB_ICONS[t],
           active: !settingsOpen && tab === t,
           onClick: () => setTab(t),
@@ -357,34 +242,56 @@ export default function ProjectDetail({ loaderData }: Route.ComponentProps) {
       )}
 
       {!settingsOpen && (tab === "overview" || tab === "details") && (
-        <OverviewTab
-          // Under the os tabs the timeline is the Progress tab's own content,
-          // so Project details renders without it.
-          planning={null}
-          showMeetings={false}
-          project={project}
-          teams={teams}
-          upcomingMeetings={upcomingMeetings}
-          recentActivity={recentActivity}
-          canEdit={canEdit}
-          canEditFinance={canEditScope}
-          canEditAssignmentLevel={canEditAssignmentLevel}
-          canManagePartners={canEditScope}
-          hasActivePartner={hasActivePartner}
-          linkablePartnerOrgs={linkablePartnerOrgs}
-          domainScopeGrid={domainScopeGrid}
-          plannedTerms={plannedTerms}
-          pisByTerm={pisByTerm}
-          coreMembers={coreMembers}
-          currentTerm={currentTerm}
-          chartStrings={chartStrings}
-          allTermOptions={allTermOptions}
-          infra={infra}
-        />
+        <div className="motion-safe:animate-fade-rise">
+        {overviewLayout ? (
+          <ProjectOverview
+            project={project}
+            teams={teams}
+            canEdit={canEdit}
+            canEditFinance={canEditScope}
+            canManagePartners={canEditScope}
+            linkablePartnerOrgs={linkablePartnerOrgs}
+            domainScopeGrid={domainScopeGrid}
+            plannedTerms={plannedTerms}
+            pisByTerm={pisByTerm}
+            coreMembers={coreMembers}
+            currentTerm={currentTerm}
+            chartStrings={chartStrings}
+            allTermOptions={allTermOptions}
+            infra={infra}
+            overview={overview}
+          />
+        ) : (
+          <OverviewTab
+            // Under the os tabs the timeline is the Progress tab's own content,
+            // so Project details renders without it.
+            planning={null}
+            showMeetings={false}
+            project={project}
+            teams={teams}
+            upcomingMeetings={upcomingMeetings}
+            recentActivity={recentActivity}
+            canEdit={canEdit}
+            canEditFinance={canEditScope}
+            canEditAssignmentLevel={canEditAssignmentLevel}
+            canManagePartners={canEditScope}
+            hasActivePartner={hasActivePartner}
+            linkablePartnerOrgs={linkablePartnerOrgs}
+            domainScopeGrid={domainScopeGrid}
+            plannedTerms={plannedTerms}
+            pisByTerm={pisByTerm}
+            coreMembers={coreMembers}
+            currentTerm={currentTerm}
+            chartStrings={chartStrings}
+            allTermOptions={allTermOptions}
+            infra={infra}
+          />
+        )}
+        </div>
       )}
 
       {settingsOpen && (
-        <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-6 motion-safe:animate-fade-rise">
           <h2 className="font-heading text-base font-semibold text-foreground">Project settings</h2>
           <ScopeTab
             project={project}
@@ -416,11 +323,11 @@ export default function ProjectDetail({ loaderData }: Route.ComponentProps) {
           viewport is enough to keep the scroll range alive without the page
           ending in a void. */}
       {!settingsOpen && (
-      <div className={cn("flex flex-col", "gap-6 min-h-[25vh]")}>
+      <div key={tab} className={cn("flex flex-col", "gap-6 min-h-[25vh]", "motion-safe:animate-fade-rise")}>
         {/* Progress (os): the timeline and the board are one surface — the plan
             above, the work under it — rather than two tabs you flip between to
             answer one question. */}
-        {tab === "progress" && productTracking && progress && (
+        {tab === "progress" && progress && (
           <ProgressTab
             data={progress}
             tasks={tasks}
@@ -431,22 +338,10 @@ export default function ProjectDetail({ loaderData }: Route.ComponentProps) {
             timeline={{
               epics,
               terms: timelineTerms,
-              storyPriorities: Object.fromEntries(
-                editableEpics.flatMap((e) => e.stories.map((st) => [st.id, st.priority])),
-              ),
+              storyPriorities,
             }}
           />
         )}
-        {tab === "progress" && !(productTracking && progress) && (
-          // Wider than the page's own gap-6: the timeline and the board are two
-          // surfaces sharing one tab, and at the page rhythm the board's
-          // toolbar read as another row of the timeline card.
-          <div className="flex flex-col gap-10">
-            {planningNode}
-            {board}
-          </div>
-        )}
-
         {/* Drive (os): the project's files and collab-doc pages in the shared
             DriveBrowser, embedded and scoped to this project. */}
         {tab === "drive" && (
@@ -458,11 +353,6 @@ export default function ProjectDetail({ loaderData }: Route.ComponentProps) {
             receiverViewer={{ isCore: canEditScope, isProjectMember: canEdit }}
           />
         )}
-
-        {/* Board keys off the raw edit permission, not the page-level Edit-mode
-            toggle: epics/sprints/tasks each gate their own inline edit
-            affordances, so there's nothing to "turn on" first. */}
-        {tab === "board" && board}
 
         {tab === "mentorship" && canViewMentorshipTab && (
           <ProjectMentorshipTab

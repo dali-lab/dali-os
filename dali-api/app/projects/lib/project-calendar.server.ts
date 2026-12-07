@@ -7,7 +7,7 @@ import {
 } from "~/lib/week-events";
 import { expandOccurrences, noteForOccurrence } from "~/calendar/lib/meeting-occurrences";
 import { resolveUserTimeZone } from "~/lib/timezone";
-import type { TimelineEpic } from "~/projects/components/EpicsTimeline";
+import type { TimelineEpic } from "~/projects/lib/timeline-types";
 
 // The month grid on a project's Meetings tab: everything booked on the
 // project's calendar identity, plus the epic and story deadlines the planning

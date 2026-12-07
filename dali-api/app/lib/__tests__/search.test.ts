@@ -28,6 +28,20 @@ describe("matchScore", () => {
     expect(matchScore("Ada Lovelace", "ada byron")).toBeNull();
   });
 
+  it("treats punctuation as a word boundary", () => {
+    expect(matchScore("UI/UX Lead", "ux")).toBe(2);
+    expect(matchScore("Design + Staff 26F", "staff")).toBe(2);
+    expect(matchScore("Ada, Lovelace", "lovelace")).toBe(2);
+    expect(matchScore("Alpha-beta", "beta")).toBe(2);
+  });
+
+  it("matches every word across punctuation and word order", () => {
+    expect(matchScore("Design + Staff 26F", "staff design")).toBe(4);
+    expect(matchScore("UI/UX Lead / Staff Meetings", "ui ux")).toBe(4);
+    expect(matchScore("Domain UI/UX Design", "ui/ux design")).toBe(3);
+    expect(matchScore("UI Lead", "ui ux")).toBeNull();
+  });
+
   it("returns null for no match or empty query", () => {
     expect(matchScore("Alex", "bob")).toBeNull();
     expect(matchScore("Alex", "")).toBeNull();
@@ -55,6 +69,36 @@ describe("rankResults", () => {
   it("orders by score then alphabetically, dropping non-matches", () => {
     const out = rankResults([mk("Zeta Query"), mk("Query"), mk("Query Tools"), mk("Nope")], "query");
     expect(out.map((r) => r.title)).toEqual(["Query", "Query Tools", "Zeta Query"]);
+  });
+
+  it("ranks a secondary-field match below any primary match, whatever its tier", () => {
+    const withSecondary = (title: string, secondary: string[]): Rankable => ({ ...mk(title), secondary });
+    const out = rankResults(
+      [withSecondary("Atlas", ["design system"]), withSecondary("Zed design lab", []), withSecondary("Undesigned", [])],
+      "design",
+    );
+    expect(out.map((r) => r.title)).toEqual(["Zed design lab", "Undesigned", "Atlas"]);
+  });
+
+  it("orders secondary-only matches by their own tier", () => {
+    const e = (title: string, secondary: string): Rankable => ({ ...mk(title), secondary: [secondary] });
+    const out = rankResults([e("A", "xdesign"), e("B", "design")], "design");
+    expect(out.map((r) => r.title)).toEqual(["B", "A"]);
+  });
+
+  it("breaks score ties by most recent first, then title", () => {
+    const at = (title: string, recency?: Date): Rankable => ({ ...mk(title), recency });
+    const out = rankResults(
+      [at("Query b", new Date(1)), at("Query c", new Date(5)), at("Query a", new Date(1)), at("Query none")],
+      "query",
+    );
+    expect(out.map((r) => r.title)).toEqual(["Query c", "Query a", "Query b", "Query none"]);
+  });
+
+  it("lets a better score beat a newer item", () => {
+    const at = (title: string, recency: Date): Rankable => ({ ...mk(title), recency });
+    const out = rankResults([at("Old Query", new Date(9)), at("Query", new Date(1))], "query");
+    expect(out.map((r) => r.title)).toEqual(["Query", "Old Query"]);
   });
 
   it("caps each category at PER_CATEGORY_CAP", () => {
@@ -88,8 +132,9 @@ describe("buildUrl (route-param gotchas)", () => {
     expect(buildUrl.guide("nope")).toBe("/?doc=1");
   });
 
-  it("maps a help article to its /help/<slug> page", () => {
-    expect(buildUrl.helpArticle("getting-started")).toBe("/help/getting-started");
+  it("maps a help article and a developer doc to their pages", () => {
+    expect(buildUrl.helpArticle("getting-started")).toBe("/help/articles/getting-started");
+    expect(buildUrl.devDoc("building/webhooks")).toBe("/docs/building/webhooks");
     expect(buildUrl.resources("h1")).toBe("/resources/h1");
   });
 });

@@ -7,11 +7,14 @@
 // captured. Task dates are kept as day offsets from the earliest dated task.
 
 import { prisma } from "~/lib/db.server";
+import { emit, memberActor, withEvents } from "~/lib/events/emit.server";
+import { insertProject } from "~/projects/lib/project-create.server";
+import { insertTask } from "~/projects/lib/task-create.server";
+import { createEpic } from "~/projects/lib/epics.server";
+import { createStory } from "~/projects/lib/stories.server";
 import type {
-  EpicStatus,
   TaskStatus,
   Priority,
-  UserStoryStatus,
   StoryPriority,
   ProjectStatus,
 } from "~/generated/prisma/enums";
@@ -31,7 +34,6 @@ export interface BlueprintStory {
   ref?: string;
   title: string;
   notes: string | null;
-  status: UserStoryStatus;
   successMetric: string | null;
   acceptanceCriteria: string | null;
   category: string | null;
@@ -42,7 +44,6 @@ export interface BlueprintEpic {
   ref: string;
   title: string;
   description: string | null;
-  status: EpicStatus;
   stories: BlueprintStory[];
 }
 
@@ -99,12 +100,10 @@ export async function captureProjectBlueprint(projectId: string): Promise<Projec
       ref: epicRefById.get(e.id)!,
       title: e.title,
       description: e.description,
-      status: e.status,
       stories: e.stories.map((s) => ({
         ref: storyRefById.get(s.id),
         title: s.title,
         notes: s.notes,
-        status: s.status,
         successMetric: s.successMetric,
         acceptanceCriteria: s.acceptanceCriteria,
         category: s.category,
@@ -141,21 +140,41 @@ export async function captureProjectTemplate(input: {
 
   const blueprint = await captureProjectBlueprint(input.projectId);
 
-  const created = await prisma.projectTemplate.create({
-    data: {
-      name: input.name.trim(),
-      description: input.description?.trim() || null,
-      iconEmoji: project.iconEmoji,
-      blueprint: blueprint as unknown as object,
-      overviewSourcePageId: input.includeOverviewPage ? project.overviewPageId : null,
-      createdBy: input.createdBy,
-    },
-    select: { id: true },
+  return withEvents(async (tx) => {
+    const created = await tx.projectTemplate.create({
+      data: {
+        name: input.name.trim(),
+        description: input.description?.trim() || null,
+        iconEmoji: project.iconEmoji,
+        blueprint: blueprint as unknown as object,
+        overviewSourcePageId: input.includeOverviewPage ? project.overviewPageId : null,
+        createdBy: input.createdBy,
+      },
+      select: { id: true },
+    });
+    await emit(tx, {
+      type: "project_template.created",
+      entityId: created.id,
+      actor: memberActor(input.createdBy),
+      data: { sourceProjectId: input.projectId },
+    });
+    return created;
   });
-  return created;
 }
 
 // ─── Instantiate ─────────────────────────────────────────────────────────────
+
+export async function deleteProjectTemplate(templateId: string, actorId: string): Promise<void> {
+  await withEvents(async (tx) => {
+    await tx.projectTemplate.delete({ where: { id: templateId } });
+    await emit(tx, {
+      type: "project_template.deleted",
+      entityId: templateId,
+      actor: memberActor(actorId),
+      data: {},
+    });
+  });
+}
 
 export async function instantiateProjectTemplate(input: {
   templateId: string;
@@ -173,17 +192,19 @@ export async function instantiateProjectTemplate(input: {
 
   // Create the project shell (mirrors projects.hub create action), then rebuild
   // its structure in a single transaction so a mid-way failure leaves nothing.
-  const project = await prisma.project.create({
-    data: {
-      name,
-      githubTeamSlug: githubTeamSlug(name) || null,
-      iconEmoji: template.iconEmoji,
-      status: "Active" satisfies ProjectStatus as ProjectStatus,
-      ...(input.initialTermId ? { projectTerms: { create: { termId: input.initialTermId } } } : {}),
-      ...(input.partnerOrgId ? { partners: { create: { partnerOrgId: input.partnerOrgId } } } : {}),
-    },
-    select: { id: true, name: true },
-  });
+  const project = await withEvents((tx) =>
+    insertProject(tx, {
+      actor: memberActor(input.createdBy),
+      data: {
+        name,
+        githubTeamSlug: githubTeamSlug(name) || null,
+        iconEmoji: template.iconEmoji,
+        status: "Active" satisfies ProjectStatus as ProjectStatus,
+        ...(input.initialTermId ? { projectTerms: { create: { termId: input.initialTermId } } } : {}),
+        ...(input.partnerOrgId ? { partners: { create: { partnerOrgId: input.partnerOrgId } } } : {}),
+      },
+    }),
+  );
 
   const termStart = input.initialTermId
     ? (await prisma.term.findUnique({ where: { id: input.initialTermId }, select: { startDate: true } }))?.startDate
@@ -191,36 +212,38 @@ export async function instantiateProjectTemplate(input: {
   const anchorMs = termStart ? utcDayMs(termStart.getTime()) : easternToday();
   const sprintCtx = await loadBoardSprintContext(project.id);
 
-  await prisma.$transaction(async (tx) => {
+  await withEvents(async (tx) => {
     const epicIdByRef = new Map<string, string>();
     const storyIdByRef = new Map<string, string>();
     for (const [i, e] of blueprint.epics.entries()) {
-      const epic = await tx.epic.create({
-        data: {
+      const epic = await createEpic(
+        {
           projectId: project.id,
-          title: e.title,
-          description: e.description,
-          status: e.status,
+          fields: { title: e.title, description: e.description },
           position: i,
+          actorId: input.createdBy,
         },
-        select: { id: true },
-      });
+        tx,
+      );
       epicIdByRef.set(e.ref, epic.id);
       for (const [si, s] of e.stories.entries()) {
-        const story = await tx.userStory.create({
-          data: {
+        const story = await createStory(
+          {
             epicId: epic.id,
-            title: s.title,
-            notes: s.notes,
-            status: "Todo",
+            projectId: project.id,
+            fields: {
+              title: s.title,
+              notes: s.notes,
+              successMetric: s.successMetric,
+              acceptanceCriteria: s.acceptanceCriteria,
+              category: s.category,
+              priority: s.priority,
+            },
             position: si,
-            successMetric: s.successMetric,
-            acceptanceCriteria: s.acceptanceCriteria,
-            category: s.category,
-            priority: s.priority,
+            actorId: input.createdBy,
           },
-          select: { id: true },
-        });
+          tx,
+        );
         if (s.ref) storyIdByRef.set(s.ref, story.id);
       }
     }
@@ -238,7 +261,8 @@ export async function instantiateProjectTemplate(input: {
       const startsAt = at(t.startOffsetDays);
       const when = dueAt ?? startsAt;
       const sprintStart = when && sprintCtx ? snapToBoardSprint(sprintCtx, when.getTime()) : null;
-      await tx.task.create({
+      await insertTask(tx, {
+        actor: memberActor(input.createdBy),
         data: {
           projectId: project.id,
           title: t.title,

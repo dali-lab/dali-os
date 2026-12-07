@@ -166,8 +166,22 @@ describe("POST /api/ask stream", () => {
       origin: "ask",
       clientId: "ask-dali",
       clientName: "Ask DALI",
-      grantId: null,
+      principal: { kind: "ask", id: "u1" },
     });
+  });
+
+  it("passes the page the member is on to the loop, cleaned up", async () => {
+    await (
+      await post({ question: "x", page: { path: "/rooms", articleSlug: "rooms", title: "  Rooms \n  page " } })
+    ).text();
+    expect(h.runAsk.mock.calls[0][0].page).toEqual({ path: "/rooms", articleSlug: "rooms", title: "Rooms page" });
+  });
+
+  it("works without a page and ignores a malformed one", async () => {
+    await (await post({ question: "x" })).text();
+    await (await post({ question: "x", page: { path: "//evil.example", articleSlug: "rooms" } })).text();
+    await (await post({ question: "x", page: "rooms" })).text();
+    expect(h.runAsk.mock.calls.map((c) => c[0].page)).toEqual([null, null, null]);
   });
 
   it("records the turn's tokens on the day's usage row", async () => {

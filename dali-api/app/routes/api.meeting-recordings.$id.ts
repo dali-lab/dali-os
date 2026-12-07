@@ -14,12 +14,11 @@
 //
 // NEVER log transcript text.
 
-import { isProductTrackingOn } from "~/projects/lib/task-sprint.server";
 import type { Route } from "./+types/api.meeting-recordings.$id";
 import { z } from "zod";
 import type { Prisma } from "~/generated/prisma/client";
 import { requireAuth } from "~/lib/auth";
-import { logAuditEvent } from "~/lib/audit";
+import { memberActor } from "~/lib/events/actor";
 import { prisma } from "~/lib/db.server";
 import { isCore } from "~/lib/roles";
 import { canEditProject } from "~/lib/project-access.server";
@@ -30,6 +29,7 @@ import {
   canRecordInto,
   claimRecording,
   documentTitle,
+  deleteRecordings,
   finalizeEmpty,
   finishRecording,
   parseSpeakerMap,
@@ -177,14 +177,7 @@ export async function action({ request, params }: Route.ActionArgs) {
       return Response.json({ error: "Forbidden" }, { status: 403 });
     }
     await deletePrefix(rec.id);
-    await prisma.meetingRecording.delete({ where: { id: rec.id } });
-    await logAuditEvent({
-      action: "recording.discard",
-      userId: auth.user.sub,
-      targetId: rec.id,
-      metadata: { ownerId: rec.userId, documentName: rec.documentName, status: rec.status },
-      request,
-    });
+    await deleteRecordings([rec], memberActor(auth.user.sub), { reason: "user", request });
     return Response.json({ ok: true });
   }
   if (request.method !== "POST") {
@@ -215,11 +208,7 @@ export async function action({ request, params }: Route.ActionArgs) {
 
       const noteProjectId = await projectForRecording(rec.documentName);
       const projectIds = new Map<number, string>();
-      const fillDeadlines = await isProductTrackingOn(auth.user.sub, request);
       for (const item of items) {
-        if (item.status && item.status !== "Backlog" && !item.dueAt && !fillDeadlines) {
-          return Response.json({ error: "Give the task a deadline, or create it in Backlog." }, { status: 400 });
-        }
         if (noteProjectId) {
           if (item.projectId && item.projectId !== noteProjectId) {
             return Response.json({ error: "That project doesn't match this meeting." }, { status: 400 });
@@ -399,7 +388,7 @@ export async function action({ request, params }: Route.ActionArgs) {
         return Response.json({ error: "ownerOnly" }, { status: 403 });
       }
     }
-    await requestStop(rec);
+    await requestStop(rec, { actorId: auth.user.sub, final: body.final === true, byOwner: isOwner, request });
     if (body.final === true) {
       if (rec.channels.length > 0) {
         await startProcessing(rec);
@@ -407,13 +396,6 @@ export async function action({ request, params }: Route.ActionArgs) {
         await finalizeEmpty(rec);
       }
     }
-    await logAuditEvent({
-      action: "recording.stop",
-      userId: auth.user.sub,
-      targetId: rec.id,
-      metadata: { final: body.final === true, byOwner: isOwner },
-      request,
-    });
     return Response.json({ ok: true });
   }
 

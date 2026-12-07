@@ -1,3 +1,4 @@
+import { createWorkExperience, updateWorkExperience } from "~/members/lib/work-experience-writes.server";
 import { prisma } from "~/lib/db.server";
 import { BadRequestError } from "~/lib/http-error";
 import { LAB_MEMBER_WHERE } from "~/lib/prisma-shapes";
@@ -331,10 +332,7 @@ export async function saveWorkSlot(
 
   if (input.slot === "now") {
     if (input.id) {
-      await prisma.workExperience.updateMany({
-        where: { id: input.id, userId, endDate: null },
-        data: { position, company },
-      });
+      await updateWorkExperience({ userId, where: { id: input.id, endDate: null }, data: { position, company } });
     } else {
       await addQuestWorkExperience(userId, company, position);
     }
@@ -344,9 +342,7 @@ export async function saveWorkSlot(
   if (!input.id) {
     if (year === null) throw new BadRequestError("Add the year you left.");
     const date = new Date(Date.UTC(year, 0, 1));
-    await prisma.workExperience.create({
-      data: { userId, company, position, startDate: date, endDate: date },
-    });
+    await createWorkExperience({ userId, data: { company, position, startDate: date, endDate: date } });
     return;
   }
 
@@ -361,5 +357,5 @@ export async function saveWorkSlot(
     data.endDate = end;
     if (existing.startDate > end) data.startDate = end;
   }
-  await prisma.workExperience.updateMany({ where: { id: input.id, userId }, data });
+  await updateWorkExperience({ userId, where: { id: input.id }, data });
 }
