@@ -3029,7 +3029,6 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
           "confidentialityAgreement",
           "partnerApplication",
           "cycle",
-          "guide",
           "helpArticle",
           "devDoc",
           "resources"
@@ -3056,7 +3055,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "list_comments",
-  "description": "List comment threads on a document (Page), project file, or page-doc FAQ. With targetType story, lists a user story's comments (flat, oldest first; same read access as the story's board). Pages by root comment, oldest first, and each root is followed by all of its replies. limit counts root comments. Pass page.nextCursor as cursor to read the next page until page.hasMore is false. Permissions: docs require view access; files require Core or project membership; page-docs require lab membership.",
+  "description": "List comment threads on a document (Page) or project file. With targetType story, lists a user story's comments (flat, oldest first; same read access as the story's board). Pages by root comment, oldest first, and each root is followed by all of its replies. limit counts root comments. Pass page.nextCursor as cursor to read the next page until page.hasMore is false. Permissions: docs require view access; files require Core or project membership.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -3065,10 +3064,9 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
         "enum": [
           "doc",
           "file",
-          "pagedoc",
           "story"
         ],
-        "description": "The kind of target: 'doc' (Page), 'file' (ProjectFile), 'pagedoc' (page-doc FAQ), or 'story' (UserStory)."
+        "description": "The kind of target: 'doc' (Page), 'file' (ProjectFile), or 'story' (UserStory)."
       },
       "targetId": {
         "type": "string",
@@ -3385,7 +3383,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "manage_comment",
-  "description": "Create, edit, react, unreact, or delete a comment on a document (Page), project file, or page-doc. Permissions mirror the web: creating/reacting requires comment access; editing is author-only; deleting a file comment requires Core.",
+  "description": "Create, edit, react, unreact, or delete a comment on a document (Page) or project file. Permissions mirror the web: creating/reacting requires comment access; editing is author-only; deleting a file comment requires Core.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -3403,8 +3401,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
         "type": "string",
         "enum": [
           "doc",
-          "file",
-          "pagedoc"
+          "file"
         ],
         "description": "Required for 'create'."
       },

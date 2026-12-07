@@ -381,7 +381,7 @@ Comment added. Entity: `DocComment`. Audited: no.
 | --- | --- | --- | --- |
 | `parentId` | string or null | Yes |  |
 | `targetId` | string | Yes |  |
-| `targetType` | enum | Yes | One of `"doc"`, `"file"`, `"pagedoc"`. |
+| `targetType` | enum | Yes | One of `"doc"`, `"file"`. |
 
 ### `comment.deleted`
 
@@ -390,7 +390,7 @@ Comment deleted. Entity: `DocComment`. Audited: yes, as `comment.delete`.
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
 | `targetId` | string | Yes |  |
-| `targetType` | enum | Yes | One of `"doc"`, `"file"`, `"pagedoc"`. |
+| `targetType` | enum | Yes | One of `"doc"`, `"file"`. |
 
 ### `comment.updated`
 
@@ -399,7 +399,7 @@ Comment edited. Entity: `DocComment`. Audited: no.
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
 | `targetId` | string | Yes |  |
-| `targetType` | enum | Yes | One of `"doc"`, `"file"`, `"pagedoc"`. |
+| `targetType` | enum | Yes | One of `"doc"`, `"file"`. |
 
 ## Community
 

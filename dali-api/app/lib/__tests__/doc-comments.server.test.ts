@@ -6,13 +6,12 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
   emit: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("~/lib/pageAccess.server", () => ({ getPageAccess: vi.fn() }));
-vi.mock("~/lib/roles", () => ({ isCore: vi.fn(), isLabMemberOrAlum: vi.fn(), isProjectMember: vi.fn() }));
+vi.mock("~/lib/roles", () => ({ isCore: vi.fn(), isProjectMember: vi.fn() }));
 vi.mock("~/lib/notify.server", () => ({ notify: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("~/lib/mentions.server", () => ({
   extractHandlesFromText: vi.fn(() => []),
   resolveHandles: vi.fn().mockResolvedValue([]),
   notifyMentions: vi.fn().mockResolvedValue(undefined),
-  pageDocLink: vi.fn(() => "/guide"),
 }));
 vi.mock("~/lib/comment-events.server", () => ({ publishCommentChange: vi.fn() }));
 vi.mock("~/lib/comment-links.server", () => ({
@@ -31,7 +30,7 @@ import { prisma } from "~/lib/db.server";
 import { notify } from "~/lib/notify.server";
 import { emit } from "~/lib/events/emit.server";
 import { getPageAccess } from "~/lib/pageAccess.server";
-import { isCore, isLabMemberOrAlum, isProjectMember } from "~/lib/roles";
+import { isCore, isProjectMember } from "~/lib/roles";
 import { extractHandlesFromText, notifyMentions, resolveHandles } from "~/lib/mentions.server";
 import { publishCommentChange } from "~/lib/comment-events.server";
 import { notifyFileComment } from "~/projects/lib/file-notifications.server";
@@ -46,7 +45,6 @@ import {
 type Fn = ReturnType<typeof vi.fn>;
 const db = prisma as unknown as {
   page: { findUnique: Fn };
-  pageDoc: { findUnique: Fn };
   projectFile: { findUnique: Fn };
   projectFileVersion: { findFirst: Fn };
   docComment: { findUnique: Fn; findMany: Fn; create: Fn; update: Fn; delete: Fn };
@@ -250,11 +248,6 @@ describe("comment events", () => {
 });
 
 describe("canReadCommentTarget", () => {
-  it("lets any lab member read a page-doc thread", async () => {
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
-    expect(await canReadCommentTarget("u1", "pagedoc", "d1")).toBe(true);
-  });
-
   it("follows page comment access for a doc", async () => {
     vi.mocked(getPageAccess).mockResolvedValue({ canComment: true } as never);
     expect(await canReadCommentTarget("u1", "doc", "page1")).toBe(true);

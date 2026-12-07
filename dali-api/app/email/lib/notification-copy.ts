@@ -290,7 +290,7 @@ export const NOTIFICATION_COPY = {
   "mention.document": {
     eventType: "pagedoc.mention",
     label: "Mentioned in a document",
-    description: "Sent when someone @mentions you in a document or page guide.",
+    description: "Sent when someone @mentions you in a document.",
     variables: ["itemTitle", "itemDetail"],
     subject: "You were mentioned in: {{itemTitle}}",
     body: "{{itemDetail}}",
@@ -318,14 +318,6 @@ export const NOTIFICATION_COPY = {
     variables: ["itemTitle", "itemDetail"],
     subject: "You were mentioned in {{itemTitle}}",
     body: "{{itemDetail}}",
-  },
-  "pagedoc.maintainer_assigned": {
-    eventType: "pagedoc.maintainer_assigned",
-    label: "You maintain a guide",
-    description: "Sent when someone is made the maintainer of a page guide.",
-    variables: ["itemTitle"],
-    subject: "You're now the maintainer of: {{itemTitle}}",
-    body: "You can edit this page's guide — sections, video, walkthrough, and FAQ.",
   },
   "document.shared_with_you": {
     eventType: "document.shared_with_you",

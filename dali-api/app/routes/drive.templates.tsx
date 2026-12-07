@@ -13,8 +13,6 @@ import { loadTemplates, type TemplateItem, type TemplateKind } from "~/drive/lib
 export const meta: Route.MetaFunction = () => [{ title: "Templates · DALI OS" }];
 
 export const handle = {
-  docKey: "drive.templates",
-  docTitle: "Templates",
 };
 
 // The Drive Templates gallery: the things you genuinely "start something new"

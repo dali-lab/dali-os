@@ -3,20 +3,21 @@
 // open/resolved state, so there is nothing to mark done.
 
 import { prisma } from "~/lib/db.server";
-import { getServicePolicy, isCore, isLabMemberOrAlum, isProjectMember } from "~/lib/roles";
+import { getServicePolicy, isCore, isProjectMember } from "~/lib/roles";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { addReaction, commentReactionStore } from "~/lib/reactions.server";
 import { publishCommentChange } from "~/lib/comment-events.server";
 import { requireForAction } from "~/mcp/registry";
 import { commentAnchorSchema } from "~/lib/slide-comments";
 import { createDocComment, deleteDocComment, updateDocCommentBody, CommentCreateError } from "~/lib/doc-comments.server";
+import { liveComment } from "~/lib/comment-target";
 import { keepMentionChips, type BodySegment } from "~/lib/comment-body";
 import type { McpCtx, McpTool } from "~/mcp/registry";
 
 export const MANAGE_COMMENT_TOOL_DEF = {
   name: "manage_comment",
   description:
-    "Create, edit, react, unreact, or delete a comment on a document (Page), project file, or page-doc. Permissions mirror the web: creating/reacting requires comment access; editing is author-only; deleting a file comment requires Core.",
+    "Create, edit, react, unreact, or delete a comment on a document (Page) or project file. Permissions mirror the web: creating/reacting requires comment access; editing is author-only; deleting a file comment requires Core.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -27,7 +28,7 @@ export const MANAGE_COMMENT_TOOL_DEF = {
       // For create
       targetType: {
         type: "string",
-        enum: ["doc", "file", "pagedoc"],
+        enum: ["doc", "file"],
         description: "Required for 'create'.",
       },
       targetId: { type: "string", description: "Required for 'create'." },
@@ -58,7 +59,7 @@ export const MANAGE_COMMENT_TOOL_DEF = {
   requiredScope: "mcp:write" as const,
 };
 
-type CommentTarget = "doc" | "file" | "pagedoc";
+type CommentTarget = "doc" | "file";
 
 export class ManageCommentError extends Error {
   constructor(message: string, public status: number) {
@@ -88,7 +89,6 @@ type ManageCommentInput = {
 };
 
 async function canCommentOnTarget(callerId: string, targetType: CommentTarget, targetId: string): Promise<boolean> {
-  if (targetType === "pagedoc") return isLabMemberOrAlum(callerId);
   if (targetType === "doc") {
     const access = await getPageAccess(callerId, targetId);
     return access.canComment;
@@ -116,10 +116,12 @@ async function withinServiceProject(callerId: string, targetType: string, target
 }
 
 async function requireComment(commentId: string) {
-  const comment = await prisma.docComment.findUnique({
-    where: { id: commentId },
-    select: { id: true, authorId: true, targetType: true, targetId: true, parentId: true, bodyJson: true },
-  });
+  const comment = liveComment(
+    await prisma.docComment.findUnique({
+      where: { id: commentId },
+      select: { id: true, authorId: true, targetType: true, targetId: true, parentId: true, bodyJson: true },
+    }),
+  );
   if (!comment) throw new ManageCommentError("Comment not found", 404);
   return comment;
 }

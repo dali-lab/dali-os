@@ -48,7 +48,6 @@ export const ASK_SEARCH_CATEGORIES = [
   "education",
   "document",
   "form",
-  "guide",
   "helpArticle",
 ] as const satisfies readonly (SearchResultType & AskSourceKind)[];
 

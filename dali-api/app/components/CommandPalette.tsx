@@ -19,7 +19,6 @@ import {
   UserCircle,
   FileText,
   FileQuestion,
-  BookOpen,
   ClipboardCheck,
   Mail,
   FileSignature,
@@ -125,7 +124,6 @@ export const TYPE_META: Record<SearchResultType, { icon: LucideIcon; section: st
   confidentialityAgreement: { icon: FileSignature, section: "Hiring library" },
   cycle: { icon: CalendarRange, section: "Hiring cycles" },
   partnerApplication: { icon: Handshake, section: "Partner applications" },
-  guide: { icon: BookOpen, section: "Guides" },
   helpArticle: { icon: HelpCircle, section: "Help" },
   devDoc: { icon: Code2, section: "Developer docs" },
   resources: { icon: Library, section: "Resources" },
@@ -153,7 +151,6 @@ const SECTION_ORDER = [
   "Hiring cycles",
   "Partner applications",
   "Resources",
-  "Guides",
   "Help",
 ];
 

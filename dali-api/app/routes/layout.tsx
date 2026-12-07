@@ -5,7 +5,6 @@ import { isPageScroll, pageScrollY, scrollPageTo } from '~/drive/lib/page-scroll
 import { areaForPath, areaInk, areaTint } from '~/lib/nav-areas'
 import { LayoutOS } from '~/components/LayoutOS'
 import { useOsShellRoot } from '~/lib/os-shell'
-import { PageDocProvider } from '~/components/page-docs/PageDocButton'
 import { useLiveFavorites } from '~/components/favorites-live'
 import { LaunchWelcome } from '~/components/LaunchWelcome'
 import { BannerHost } from '~/components/banners/BannerHost'
@@ -402,7 +401,6 @@ function MemberLayoutRoute() {
       <FeatureFlagsProvider flags={flags}>
         <PageViewReporter />
         <ActivitiesProvider activities={activeActivities}>
-        <PageDocProvider>
           <div
             className={cn(
               // clip, not hidden: `overflow-x: hidden` turns the wrapper into a
@@ -434,7 +432,6 @@ function MemberLayoutRoute() {
             {pageContent}
           </div>
           <BannerHost scope="page" />
-        </PageDocProvider>
         </ActivitiesProvider>
       </FeatureFlagsProvider>
     )
@@ -444,15 +441,11 @@ function MemberLayoutRoute() {
     <FeatureFlagsProvider flags={flags}>
       <PageViewReporter />
       <ActivitiesProvider activities={activeActivities}>
-      {/* Above Layout, not inside pageContent: the desktop nav row renders the
-          Guide CTA from the shell, outside the routed page. */}
-      <PageDocProvider>
         <LayoutOS fitViewport={fitViewport} user={user} photoUrl={photoUrl} isCore={isCore} isAdmin={isAdmin} isDomainLead={isDomainLead} canViewForms={canViewForms} canViewStaffing={canViewStaffing} isInterviewer={isInterviewer} hasHiringAccess={hasHiringAccess} hasActiveHiringAccess={hasActiveHiringAccess} isInstructor={isInstructor} isLabMentor={isLabMentorFlag} isAlumni={isAlumni} isNewMember={isNewMember} favorites={liveFavorites} onFavoritesChange={setLiveFavorites} impersonating={impersonating} impersonationAllowsWrites={impersonationWrites} focusMode={focus} hasUnseenReleaseNotes={hasUnseenReleaseNotes} desktopHintDismissed={desktopHintDismissed} tabStripHint={tabStripHint} tabsSnapshot={tabsSnapshot}>
           <div className={cn('flex-1 overflow-x-clip', fitViewport && 'flex min-h-0 flex-col')}>
             <SidePanelHost>{pageContent}</SidePanelHost>
           </div>
         </LayoutOS>
-      </PageDocProvider>
       {/* Mounted here, not in Layout, so it runs once per document; the
           embedded branch returns above and never starts prefetches. */}
       <NavPreloader favorites={favorites} recents={recents} />

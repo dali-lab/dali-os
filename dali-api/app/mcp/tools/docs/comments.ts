@@ -1,8 +1,8 @@
-// MCP `list_comments` — fetch comment threads for a document, file, or page-doc.
+// MCP `list_comments` — fetch comment threads for a document or file.
 // Permission mirrors api.comments.ts GET.
 
 import { prisma } from "~/lib/db.server";
-import { isCore, isLabMemberOrAlum, isProjectMember } from "~/lib/roles";
+import { isCore, isProjectMember } from "~/lib/roles";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { hydrateAuthors } from "~/lib/collabAuth.server";
 import { requireBoardRead } from "../access";
@@ -28,15 +28,15 @@ const COMMENT_SELECT = {
 export const LIST_COMMENTS_TOOL = {
   name: "list_comments",
   description:
-    "List comment threads on a document (Page), project file, or page-doc FAQ. With targetType story, lists a user story's comments (flat, oldest first; same read access as the story's board). Pages by root comment, oldest first, and each root is followed by all of its replies. limit counts root comments. Pass page.nextCursor as cursor to read the next page until page.hasMore is false. Permissions: docs require view access; files require Core or project membership; page-docs require lab membership.",
+    "List comment threads on a document (Page) or project file. With targetType story, lists a user story's comments (flat, oldest first; same read access as the story's board). Pages by root comment, oldest first, and each root is followed by all of its replies. limit counts root comments. Pass page.nextCursor as cursor to read the next page until page.hasMore is false. Permissions: docs require view access; files require Core or project membership.",
   inputSchema: {
     type: "object" as const,
     properties: {
       targetType: {
         type: "string",
-        enum: ["doc", "file", "pagedoc", "story"],
+        enum: ["doc", "file", "story"],
         description:
-          "The kind of target: 'doc' (Page), 'file' (ProjectFile), 'pagedoc' (page-doc FAQ), or 'story' (UserStory).",
+          "The kind of target: 'doc' (Page), 'file' (ProjectFile), or 'story' (UserStory).",
       },
       targetId: { type: "string", minLength: 1, description: "ID of the target." },
       slideId: {
@@ -52,7 +52,7 @@ export const LIST_COMMENTS_TOOL = {
   requiredScope: "mcp:read" as const,
 };
 
-type CommentTarget = "doc" | "file" | "pagedoc" | "story";
+type CommentTarget = "doc" | "file" | "story";
 
 type Input = PageArgs & { targetType: CommentTarget; targetId: string; slideId?: string };
 
@@ -68,7 +68,6 @@ async function canRead(
   targetType: CommentTarget,
   targetId: string,
 ): Promise<boolean> {
-  if (targetType === "pagedoc") return isLabMemberOrAlum(callerId);
   if (targetType === "doc") {
     const access = await getPageAccess(callerId, targetId);
     return access.canComment;

@@ -61,8 +61,6 @@ export const meta: Route.MetaFunction = ({ data }) => {
 };
 
 export const handle = {
-  docKey: "document.editor",
-  docTitle: "Documents",
   hideBreadcrumbs: true,
   /** A note in a notebook names its place in the shell's trail: space, folders, notebook, tab. */
   breadcrumbTrail: (data: unknown) => {

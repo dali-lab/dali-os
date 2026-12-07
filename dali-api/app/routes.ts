@@ -822,7 +822,6 @@ export default [
   route("api/users/resolve", "routes/api.users.resolve.ts"),
 
   // Per-page documentation guides + the member search that backs @-mentions
-  route("api/page-docs/:key", "routes/api.page-docs.$key.ts"),
   route("api/mentions/search", "routes/api.mentions.search.ts"),
   route("api/mentions/card", "routes/api.mentions.card.ts"),
   route("api/custom-hires", "routes/api.custom-hires.ts"),
@@ -994,6 +993,8 @@ export default [
   route("api/ai/doc", "routes/api.ai.doc.ts"),
   route("api/ask", "routes/api.ask.ts"),
   route("api/ask/starters", "routes/api.ask.starters.ts"),
+  route("api/help/pages", "routes/api.help.pages.ts"),
+  route("api/help/articles/:slug", "routes/api.help.articles.$slug.ts"),
   // Email tab AI tools (draft, rephrase, proofread, translate, search).
   route("api/ai/email", "routes/api.ai.email.ts"),
   route("api/email/contacts", "routes/api.email.contacts.ts"),
