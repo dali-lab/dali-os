@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import type { AdminEmailRow } from "~/admin/components/EmailTemplatesAdmin";
+import type { AdminEmailRow, AdminEmailVersion } from "~/admin/components/EmailTemplatesAdmin";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -167,6 +167,96 @@ describe("EmailEditorModal", () => {
       act(() => button("Send test").click());
       expect(submit.mock.calls[0]![0]).not.toHaveProperty("sample");
       expect(previewDoc().body.textContent).toContain("Reply by Monday, June 8, 2026");
+    });
+  });
+
+  describe("version history", () => {
+    const versions: AdminEmailVersion[] = [
+      { id: "v3", versionNumber: 3, subject: row.subject!, body: row.body!, createdAt: "2026-12-02T15:00:00.000Z", author: "Ada Lovelace" },
+      { id: "v2", versionNumber: 2, subject: "Second {{firstName}}", body: "The second draft.", createdAt: "2026-12-02T14:00:00.000Z", author: "Ada Lovelace" },
+      { id: "v1", versionNumber: 1, subject: "First pass", body: "The first draft.", createdAt: "2026-12-01T14:00:00.000Z", author: "Grace Hopper" },
+    ];
+    function renderHistory(r: AdminEmailRow = row) {
+      fetcherData = { rows: [r], versions };
+      act(() => root.render(createElement(EmailEditorModal, { templateKey: key, onClose })));
+    }
+    const historyRow = (n: number) =>
+      [...document.querySelectorAll('section[aria-label="Version history"] li')].find((li) =>
+        li.textContent?.startsWith(`v${n}`),
+      )!;
+    const rowButton = (n: number, name: string) =>
+      [...historyRow(n).querySelectorAll("button")].find((b) => b.textContent?.trim() === name) as HTMLButtonElement;
+    const banner = () => document.querySelector('section[aria-label="Preview"] [role="status"]');
+
+    it("offers View and Restore on past versions and neither on the current one", () => {
+      renderHistory();
+      expect(historyRow(3).textContent).toContain("Current");
+      expect(historyRow(3).querySelector("button")).toBeNull();
+      expect(rowButton(2, "View")).toBeDefined();
+      expect(rowButton(2, "Restore")).toBeDefined();
+      expect(rowButton(1, "View")).toBeDefined();
+    });
+
+    it("previews a past version with sample values and says which one is showing", () => {
+      renderHistory();
+      act(() => rowButton(2, "View").click());
+      expect(previewDoc().body.textContent).toContain("The second draft.");
+      expect(document.body.textContent).toContain("Subject: Second Alex");
+      expect(banner()?.textContent).toContain("Showing v2");
+      expect(banner()?.textContent).toContain("Ada Lovelace");
+      expect(rowButton(2, "Viewing").getAttribute("aria-pressed")).toBe("true");
+    });
+
+    it("leaves the edit fields alone while viewing", () => {
+      renderHistory();
+      act(() => rowButton(1, "View").click());
+      const subjectInput = document.querySelector<HTMLInputElement>("input")!;
+      expect(subjectInput.value).toBe(row.subject);
+      expect(button("Save").disabled).toBe(true);
+    });
+
+    it("switches between versions and back to current", () => {
+      renderHistory();
+      act(() => rowButton(2, "View").click());
+      act(() => rowButton(1, "View").click());
+      expect(previewDoc().body.textContent).toContain("The first draft.");
+      expect(rowButton(2, "View").getAttribute("aria-pressed")).toBe("false");
+      act(() => button("Back to current").click());
+      expect(banner()).toBeNull();
+      expect(previewDoc().body.textContent).toContain("Welcome aboard.");
+    });
+
+    it("goes back to current when the viewed version is clicked again", () => {
+      renderHistory();
+      act(() => rowButton(2, "View").click());
+      act(() => rowButton(2, "Viewing").click());
+      expect(banner()).toBeNull();
+      expect(previewDoc().body.textContent).toContain("Welcome aboard.");
+    });
+
+    it("restores the viewed version from the preview", () => {
+      renderHistory();
+      act(() => rowButton(2, "View").click());
+      const form = button("Restore this version").closest("form")!;
+      const fields = Object.fromEntries(
+        [...form.querySelectorAll<HTMLInputElement>("input[type=hidden]")].map((i) => [i.name, i.value]),
+      );
+      expect(fields).toEqual({ intent: "rollback", key, versionId: "v2", stay: "1" });
+      expect(form.getAttribute("action")).toBe("/core/communications/email");
+    });
+
+    it("restores from the row with that row's version", () => {
+      renderHistory();
+      const form = rowButton(1, "Restore").closest("form")!;
+      expect(form.querySelector<HTMLInputElement>('input[name="versionId"]')?.value).toBe("v1");
+    });
+
+    it("lets the latest version be viewed and restored once the email is turned off", () => {
+      renderHistory({ ...row, subject: null, body: null, edited: false, updatedAt: null });
+      expect(historyRow(3).textContent).not.toContain("Current");
+      act(() => rowButton(3, "View").click());
+      expect(previewDoc().body.textContent).toContain("Welcome aboard.");
+      expect(rowButton(3, "Restore")).toBeDefined();
     });
   });
 });
