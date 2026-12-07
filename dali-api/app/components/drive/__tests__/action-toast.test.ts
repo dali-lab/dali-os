@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   ACTION_TOAST_MS,
   destinationLabel,
+  driveName,
   movedToast,
   pathLabel,
   quoted,
@@ -128,5 +129,47 @@ describe("destinationLabel", () => {
 describe("ACTION_TOAST_MS", () => {
   it("is long enough to reach for Undo", () => {
     expect(ACTION_TOAST_MS).toBe(8000);
+  });
+});
+
+describe("movedToast with renamed items", () => {
+  it("says the new name for a single item the server numbered", () => {
+    expect(movedToast({ titles: ["Report"], destination: "Research", renamedTo: ["Report 2"] })).toBe("Moved “Report” to Research as “Report 2”");
+  });
+
+  it("counts renames in a batch", () => {
+    expect(movedToast({ titles: ["A", "B"], destination: "Research", renamedTo: ["A 2"] })).toBe("Moved 2 items to Research, 1 renamed to avoid a clash");
+  });
+});
+
+describe("restoredToast and trashedToast", () => {
+  it("says where a restored item landed when its folder could not come back", () => {
+    expect(restoredToast(["Plan"], "Lab-wide")).toBe("Restored “Plan” to Lab-wide");
+    expect(restoredToast(["Plan"])).toBe("Restored “Plan”");
+  });
+
+  it("mentions what went into Trash with a single folder", () => {
+    expect(trashedToast([{ title: "Research" }], 3)).toBe("Moved “Research” and 3 items inside to Trash");
+    expect(trashedToast([{ title: "Research" }], 1)).toBe("Moved “Research” and 1 item inside to Trash");
+    expect(trashedToast([{ title: "A" }, { title: "B" }], 3)).toBe("Moved 2 items to Trash");
+  });
+});
+
+describe("driveName", () => {
+  const scopes = [
+    { id: "lab", label: "Lab-wide", items: [] },
+    { id: "projects", label: "Projects", items: [{ id: "bs", title: "Bike Share", parentFolderId: null }] },
+    { id: "education", label: "Education", items: [{ id: "c1", title: "Intro to Design", parentFolderId: null }] },
+  ];
+
+  it("names each kind of drive", () => {
+    expect(driveName(scopes, { workspaceType: "Lab", workspaceId: null })).toBe("Lab-wide");
+    expect(driveName(scopes, { workspaceType: "Project", workspaceId: "bs" })).toBe("Bike Share");
+    expect(driveName(scopes, { workspaceType: "EducationOffering", workspaceId: "c1" })).toBe("Intro to Design");
+    expect(driveName(scopes, { workspaceType: "Member", workspaceId: "me" })).toBe("My Drive");
+  });
+
+  it("falls back to a plain phrase for a project the viewer cannot see", () => {
+    expect(driveName(scopes, { workspaceType: "Project", workspaceId: "other" })).toBe("its project");
   });
 });

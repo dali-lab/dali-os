@@ -1,13 +1,16 @@
 import type { DriveTreeScope } from "~/drive/lib/drive-scopes.server";
 import type { DriveItem } from "~/drive/lib/drive.server";
-import { moveDriveItem, driveErrorFrom, isPageItem, type DestDrive } from "~/components/drive/move-item";
+import { moveDriveItem, driveErrorFrom, didNotMove, movedFrom, isPageItem, type DestDrive, type MovedInfo } from "~/components/drive/move-item";
+import { pageOpenHref } from "~/drive/lib/page-href";
 import { type PendingHidden } from "~/components/drive/pending-hidden";
-import { runTrash } from "~/components/drive/trash-batch";
+import { runTrash, type RehomedDrive } from "~/components/drive/trash-batch";
+import { quoted } from "~/components/drive/action-toast";
 import { type DriveHistory } from "~/components/drive/use-drive-history";
-import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import { isProcessRootSpace } from "~/drive/lib/drive-spaces";
 import type { DriveScope } from "~/routes/drive.hub";
+
+export const ALREADY_THERE = "It's already there";
 
 export type ScopeKind = "mine" | "lab" | "project" | "projects-group" | "education-group";
 
@@ -24,18 +27,6 @@ export function scopeKindOf(id: string): ScopeKind {
 
 export function isReadOnlyForAlumni(isAlumni: boolean, scopeId: string): boolean {
   return isAlumni && scopeKindOf(scopeId) === "lab";
-}
-
-// Who can see items in a scope — shown in the cross-drive move confirmation so
-// the mover knows a move re-scopes visibility.
-export function scopeAudience(scopeId: string): string {
-  if (scopeId === "core" || scopeId === "hiring") return "Core only";
-  if (scopeId === "mentorship") return "mentors";
-  if (scopeId === "lab") return "everyone in the lab";
-  // Synthetic group scopes shouldn't appear in move dialogs, but guard anyway.
-  if (scopeId === "projects") return "the project team";
-  if (scopeId === "education") return "enrolled members";
-  return "the project team";
 }
 
 // A scope's workspace + drive-root parent for a cross-drive move.
@@ -94,7 +85,8 @@ export type ScopeActions = {
   createFolder: () => Promise<void>;
   createWhiteboard: () => Promise<void>;
   createSlides: (presetName?: string) => Promise<string | null>;
-  rename: (item: DriveItem) => Promise<void>;
+  /** Save a new name for an item. */
+  rename: (item: DriveItem, title: string) => Promise<void>;
   remove: (item: DriveItem) => Promise<void>;
   /** Delete request without the confirm/toast — used by bulk delete. */
   deleteItem: (item: DriveItem) => Promise<Response>;
@@ -102,7 +94,7 @@ export type ScopeActions = {
   performMove: (
     item: DriveItem,
     destFolderId: string | null,
-    opts?: { onError?: (message: string) => void },
+    opts?: { onError?: (message: string) => void; onMoved?: (item: DriveItem, moved: MovedInfo | null) => void },
   ) => Promise<boolean>;
 };
 
@@ -171,10 +163,13 @@ export function formPlacement(scope: DriveTreeScope, folderId: string | null): F
   return { folderPageId, workspaceType: "Lab" };
 }
 
-export type CreatedPage = { id: string } | { error: string | undefined };
+export type CreatedPage = { id: string; title?: string } | { error: string | undefined };
 
 export async function createdPage(res: Response): Promise<CreatedPage> {
-  if (res.ok) return { id: ((await res.json()) as { id: string }).id };
+  if (res.ok) {
+    const body = (await res.json()) as { id: string; title?: string };
+    return { id: body.id, title: body.title };
+  }
   return { error: await driveErrorFrom(res) };
 }
 
@@ -194,10 +189,11 @@ function postItemAction(body: object): Promise<Response> {
 export function makeScopeActions({
   scope,
   currentFolderId,
-  dialog,
   toast,
+  driveNameOf,
   revalidate,
   onCreated,
+  onOpen,
   hiding,
   history,
 }: {
@@ -205,11 +201,14 @@ export function makeScopeActions({
   /** Folder the browser is currently in within this scope — new items land
    *  here. null = the scope's top level. */
   currentFolderId: string | null;
-  dialog: ReturnType<typeof useDialog>;
   toast: ReturnType<typeof useToast>;
+  /** What a drive is called, for the toast that says where a restored item landed. */
+  driveNameOf: (drive: RehomedDrive) => string;
   revalidate: () => void;
-  /** Called with the id of an item just created in place, so the browser can reveal it. */
-  onCreated: (id: string) => void;
+  /** Called with the id of an item just created in place, so the browser can reveal it (and start renaming it). */
+  onCreated: (id: string, opts?: { rename?: boolean }) => void;
+  /** Go to a page just created, by its address. */
+  onOpen: (href: string) => void;
   hiding: Pick<PendingHidden, "hide">;
   history: DriveHistory;
 }): ScopeActions {
@@ -280,83 +279,41 @@ export function makeScopeActions({
     return createdPage(res);
   }
 
+  async function createAndOpen(pageKind: "FreeForm" | "Whiteboard" | "Slides", title: string, failure: string): Promise<string | null> {
+    const created = await createPage(pageKind, title, createParent);
+    if ("id" in created) {
+      onOpen(pageOpenHref(pageKind, created.id));
+      return created.id;
+    }
+    toast.error(created.error ?? failure);
+    return null;
+  }
+
   async function createDoc() {
-    const name = await dialog.prompt({
-      title: "New document",
-      label: "Name",
-      defaultValue: "Untitled",
-      confirmLabel: "Create",
-      validate: (v) => (v.trim() ? null : "Enter a name"),
-    });
-    if (name === null) return;
-    const created = await createPage("FreeForm", name.trim(), createParent);
-    if ("id" in created) onCreated(created.id);
-    else toast.error(created.error ?? "Couldn't create the document");
+    await createAndOpen("FreeForm", "Untitled", "Couldn't create the document");
   }
 
   async function createFolder() {
-    const name = await dialog.prompt({
-      title: "New folder",
-      label: "Folder name",
-      defaultValue: "New folder",
-      confirmLabel: "Create",
-      validate: (v) => (v.trim() ? null : "Enter a name"),
-    });
-    if (name === null) return;
-    const created = await createPage("Folder", name.trim(), createParent);
-    if ("id" in created) {
-      toast.success("Folder created");
-      onCreated(created.id);
-    } else {
-      toast.error(created.error ?? "Couldn't create the folder");
-    }
+    const created = await createPage("Folder", "New folder", createParent);
+    if ("id" in created) onCreated(created.id, { rename: true });
+    else toast.error(created.error ?? "Couldn't create the folder");
   }
 
   async function createWhiteboard() {
-    const name = await dialog.prompt({
-      title: "New whiteboard",
-      label: "Name",
-      defaultValue: "Untitled whiteboard",
-      confirmLabel: "Create",
-      validate: (v) => (v.trim() ? null : "Enter a name"),
-    });
-    if (name === null) return;
-    const created = await createPage("Whiteboard", name.trim(), createParent);
-    if ("id" in created) onCreated(created.id);
-    else toast.error(created.error ?? "Couldn't create the whiteboard");
+    await createAndOpen("Whiteboard", "Untitled whiteboard", "Couldn't create the whiteboard");
   }
 
   async function createSlides(presetName?: string): Promise<string | null> {
-    const name =
-      presetName ??
-      (await dialog.prompt({
-        title: "New slide deck",
-        label: "Name",
-        defaultValue: "Untitled deck",
-        confirmLabel: "Create",
-        validate: (v) => (v.trim() ? null : "Enter a name"),
-      }));
-    if (name === null) return null;
-    const created = await createPage("Slides", name.trim(), createParent);
-    if ("id" in created) {
-      if (presetName === undefined) onCreated(created.id);
-      return created.id;
-    }
+    if (presetName === undefined) return createAndOpen("Slides", "Untitled deck", "Couldn't create the slide deck");
+    const created = await createPage("Slides", presetName.trim(), createParent);
+    if ("id" in created) return created.id;
     toast.error(created.error ?? "Couldn't create the slide deck");
     return null;
   }
 
-  async function rename(item: DriveItem) {
-    const name = await dialog.prompt({
-      title: "Rename",
-      label: "Name",
-      defaultValue: item.title,
-      confirmLabel: "Save",
-      validate: (v) => (v.trim() ? null : "Enter a name"),
-    });
-    if (name === null) return;
-    const next = name.trim();
-    if (next === item.title) return;
+  async function rename(item: DriveItem, title: string) {
+    const next = title.trim();
+    if (!next || next === item.title) return;
 
     let res: Response;
     if (item.type === "agreement") {
@@ -372,7 +329,8 @@ export function makeScopeActions({
       res = await postItemAction({ action: "rename", item: itemRef(item), title: next });
     }
     if (res.ok) {
-      toast.success("Renamed");
+      const saved = item.type === "agreement" ? null : ((await res.clone().json().catch(() => null)) as { title?: string } | null)?.title;
+      toast.success(`Renamed to ${quoted(saved ?? next)}`);
       revalidate();
     } else {
       toast.error((await driveErrorFrom(res)) ?? "Couldn't rename");
@@ -387,19 +345,7 @@ export function makeScopeActions({
   }
 
   async function remove(item: DriveItem) {
-    const confirmed = await dialog.confirm({
-      title: `Delete "${item.title || "Untitled"}"?`,
-      description:
-        item.type === "folder"
-          ? "The folder and everything in it will move to Trash."
-          : item.type === "form"
-            ? "The form will be moved to Trash. Restore it any time from Trash, or purge it there permanently."
-            : "It will be archived and removed from your Drive.",
-      tone: "destructive",
-      confirmLabel: "Delete",
-    });
-    if (!confirmed) return;
-    await runTrash({ items: [item], deleteOne: deleteItem, hiding, history, toast, revalidate });
+    await runTrash({ items: [item], deleteOne: deleteItem, hiding, history, toast, revalidate, driveName: driveNameOf });
   }
 
   async function performMove(
@@ -428,8 +374,15 @@ export function makeScopeActions({
     if (!res.ok) {
       const reason = await driveErrorFrom(res);
       if (reason) opts?.onError?.(reason);
+      return false;
     }
-    return res.ok;
+    const moved = await movedFrom(res);
+    if (didNotMove(moved)) {
+      opts?.onError?.(ALREADY_THERE);
+      return false;
+    }
+    opts?.onMoved?.(item, moved);
+    return true;
   }
 
   return { createDoc, createFolder, createWhiteboard, createSlides, rename, remove, deleteItem, performMove };

@@ -10,7 +10,8 @@ import { useDialog } from "~/components/ui/dialog";
 import { modalCardClass } from "~/components/os-chrome";
 import { TOUCH_HIT_AREA } from "~/components/ui/touch-target";
 import { cn } from "~/lib/cn";
-import { audienceLine, type Audience, type InheritedScope } from "~/drive/lib/page-audience";
+import { audienceLine, AUDIENCE_PERMISSION_LABEL, type Audience, type InheritedScope } from "~/drive/lib/page-audience";
+import { inheritedHint, spaceAccessNote, type AccessSources } from "~/drive/lib/access-sources";
 
 // One Share dialog for every document — Project, Lab, EducationOffering and
 // personal notes — and for uploaded Drive files. Google Docs' shape: add people,
@@ -192,6 +193,7 @@ export function ShareDialog({
   const [shares, setShares] = useState<Share[]>([]);
   const [audience, setAudience] = useState<Audience | null>(null);
   const [inherited, setInherited] = useState<InheritedScope | null>(null);
+  const [sources, setSources] = useState<AccessSources | null>(null);
   const [query, setQuery] = useState("");
   const [members, setMembers] = useState<Option[]>([]);
   const [groups, setGroups] = useState<Option[]>([]);
@@ -228,6 +230,7 @@ export function ShareDialog({
       setShares(d.shares ?? []);
       setAudience(d.audience ?? null);
       setInherited(d.inherited ?? null);
+      setSources(d.sources ?? null);
     });
     void post({ intent: "share-options", q: "" }).then((d) => setGroups(d.groups ?? []));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -268,6 +271,7 @@ export function ShareDialog({
     setShares(d.shares ?? []);
     setAudience(d.audience ?? null);
     setInherited(d.inherited ?? null);
+    setSources(d.sources ?? null);
   }
 
   // Partner sharing is its own audience (the project's partner portal), not the
@@ -347,6 +351,8 @@ export function ShareDialog({
   const audienceChoices = (ctx?.inFolder || ctx?.linkAccess === "Inherit") && !isForm ? [sameAsFolder, ...audienceOptions] : audienceOptions;
   const personOptions = isFile ? FILE_PERMISSION_OPTIONS : isForm ? FORM_PERMISSION_OPTIONS : PERMISSION_OPTIONS;
   const noun = isFile ? "file" : isForm ? "form" : "document";
+  const created = `Created this ${isFile ? "file" : isForm ? "form" : ctx?.kind === "Folder" ? "folder" : "doc"}`;
+  const spaceNote = sources ? spaceAccessNote(sources) : null;
   const generalAccessIgnored = !isFile && (ctx?.limited === true || inherited !== null);
 
   return (
@@ -478,9 +484,30 @@ export function ShareDialog({
                 {ctx.owner.name}
                 {ctx.owner.isYou && <span className="text-muted-foreground"> (you)</span>}
               </span>
-              <span className="text-xs text-muted-foreground">Owner</span>
+              <span className="text-xs text-muted-foreground">{created}</span>
             </li>
           )}
+          {sources?.rows.map((row) => (
+            <li
+              key={`${row.origin}:${row.key}:${row.folderId ?? ""}`}
+              data-testid="share-source"
+              className="flex items-center gap-2.5 text-sm px-3 py-2.5 rounded-md border border-border"
+            >
+              {row.origin === "folder" ? (
+                <Folder className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+              ) : (
+                <Users className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+              )}
+              <span className="flex-1 min-w-0">
+                <span className="block truncate text-foreground">{row.label}</span>
+                <span className="block truncate text-xs text-muted-foreground">
+                  {row.count !== undefined && `${row.count === 1 ? "1 person" : `${row.count} people`} · `}
+                  {row.originText}. {inheritedHint(row)}
+                </span>
+              </span>
+              <span className="text-xs text-muted-foreground shrink-0">{AUDIENCE_PERMISSION_LABEL[row.permission === "FullAccess" ? "Edit" : row.permission]}</span>
+            </li>
+          ))}
           {shares
             .filter(
               (s) => !(ctx?.owner && s.principalType === "User" && s.principalId === ctx.owner.id),
@@ -503,6 +530,11 @@ export function ShareDialog({
                   {s.principalType === "Group" && s.memberCount !== undefined && (
                     <span className="block truncate text-xs text-muted-foreground">
                       {s.memberCount === 1 ? "1 person" : `${s.memberCount} people`}
+                    </span>
+                  )}
+                  {!s.viaMeeting && (
+                    <span data-testid="share-direct" className="block truncate text-xs text-muted-foreground">
+                      Shared directly
                     </span>
                   )}
                   {s.viaMeeting && (
@@ -549,6 +581,11 @@ export function ShareDialog({
               </li>
             ))}
         </ul>
+        {spaceNote && (
+          <p data-testid="share-space-note" className="text-xs text-muted-foreground">
+            {spaceNote}
+          </p>
+        )}
       </div>
 
       {/* General access (Google's row): audience + role, plus copy link */}

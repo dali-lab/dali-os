@@ -33,23 +33,41 @@ export function movedToast({
   titles,
   attempted = titles.length,
   destination,
+  renamedTo = [],
 }: {
   titles: string[];
   attempted?: number;
   destination?: string | null;
+  /** The new names of items the server had to number to avoid a clash. */
+  renamedTo?: string[];
 }): string {
   if (attempted > titles.length) return `Moved ${titles.length} of ${countOf(attempted)}${into(destination)}`;
-  return `Moved ${subject(titles)}${into(destination)}`;
+  const renamed =
+    renamedTo.length === 0 ? "" : titles.length === 1 ? ` as ${quoted(renamedTo[0])}` : `, ${renamedTo.length} renamed to avoid a clash`;
+  return `Moved ${subject(titles)}${into(destination)}${renamed}`;
 }
 
-/** The toast after trashing. */
-export function trashedToast(items: Array<Pick<DriveItem, "title">>): string {
-  return `Moved ${subject(items.map((i) => i.title))} to Trash`;
+/** The toast after trashing; `inside` is how many items the server took with a single folder. */
+export function trashedToast(items: Array<Pick<DriveItem, "title">>, inside = 0): string {
+  const within = items.length === 1 && inside > 0 ? ` and ${countOf(inside)} inside` : "";
+  return `Moved ${subject(items.map((i) => i.title))}${within} to Trash`;
 }
 
-/** The confirmation after Undo on a trash toast. */
-export function restoredToast(titles: string[]): string {
-  return `Restored ${subject(titles)}`;
+/** The confirmation after Undo on a trash toast; `where` names the drive an item came back to when its folder could not. */
+export function restoredToast(titles: string[], where?: string | null): string {
+  return `Restored ${subject(titles)}${where ? ` to ${where}` : ""}`;
+}
+
+/** The drive's name as a person knows it, from the workspace a restore re-homed an item to. */
+export function driveName(
+  scopes: Array<{ id: string; label: string; items: Array<{ id: string; title: string; parentFolderId: string | null }> }>,
+  drive: { workspaceType: string; workspaceId: string | null },
+): string {
+  if (drive.workspaceType === "Member") return "My Drive";
+  if (drive.workspaceType === "Lab") return scopes.find((s) => s.id === "lab")?.label ?? "Lab-wide";
+  const group = drive.workspaceType === "Project" ? "projects" : "education";
+  const row = scopes.find((s) => s.id === group)?.items.find((i) => i.id === drive.workspaceId && i.parentFolderId === null);
+  return row?.title ?? (drive.workspaceType === "Project" ? "its project" : "its course");
 }
 
 type PathScope = {

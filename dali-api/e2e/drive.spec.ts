@@ -227,18 +227,17 @@ test.describe('Drive hub', () => {
     await page.getByTestId(`drive-item-actions-${docId}`).click();
 
     await page.getByRole('menuitem', { name: 'Rename' }).click();
-    const input = page.locator('[role="dialog"] input[type="text"]');
+    const input = page.getByTestId('drive-rename').locator('input');
     await expect(input).toBeVisible();
     const newTitle = `E2E renamed ${stamp}`;
     await input.fill(newTitle);
-    await page.getByRole('button', { name: 'Save' }).click();
+    await input.press('Enter');
 
     await expect(page.getByTestId(`drive-item-doc-${docId}`).getByText(newTitle)).toBeVisible();
   });
 
-  // ── Test G: My Drive create via naming prompt ───────────────────────────────
-  test('(G) My Drive scope creates a document via the naming prompt and reveals it in place', async ({ page }) => {
-    const stamp = Date.now();
+  // ── Test G: My Drive create opens the new document ──────────────────────────
+  test('(G) My Drive scope creates an Untitled document and opens it without a naming prompt', async ({ page }) => {
     await page.goto('/drive?scope=mine');
     await page.waitForLoadState('networkidle');
 
@@ -246,18 +245,29 @@ test.describe('Drive hub', () => {
     await expect(page.getByTestId('drive-new-upload-mine')).toBeVisible();
     await page.getByTestId('drive-new-doc-mine').click();
 
-    const input = page.locator('[role="dialog"] input[type="text"]');
-    await expect(input).toBeVisible();
-    await input.fill(`My note ${stamp}`);
+    await page.waitForURL(/\/documents\//, { timeout: 15_000 });
+    await expect(page.locator('[role="dialog"] input[type="text"]')).toHaveCount(0);
+  });
 
-    await page.getByRole('button', { name: 'Create' }).click();
-    await expect(page.getByText(`My note ${stamp}`).first()).toBeVisible();
-    expect(page.url()).toContain('/drive');
+  // ── Test G2: a new folder is named in place ─────────────────────────────────
+  test('(G2) New folder creates "New folder" and starts renaming it in the row', async ({ page }) => {
+    const stamp = Date.now();
+    await page.goto('/drive?scope=mine');
+    await page.waitForLoadState('networkidle');
+
+    await page.getByTestId('drive-new-menu-mine').click();
+    await page.getByTestId('drive-new-folder-mine').click();
+
+    const input = page.getByTestId('drive-rename').locator('input');
+    await expect(input).toBeVisible();
+    await expect(input).toHaveValue(/^New folder/);
+    await input.fill(`My folder ${stamp}`);
+    await input.press('Enter');
+    await expect(page.getByText(`My folder ${stamp}`).first()).toBeVisible();
   });
 
   // ── Test H: Core drive auto-provisions for Core members ─────────────────────
   test('(H) Core drive is listed at root for a Core member and accepts a new doc', async ({ page }) => {
-    const stamp = Date.now();
     await page.goto('/drive');
     await page.waitForLoadState('networkidle');
 
@@ -271,13 +281,7 @@ test.describe('Drive hub', () => {
     await expect(page.getByTestId('drive-new-upload-core')).toBeVisible();
     await page.getByTestId('drive-new-doc-core').click();
 
-    const input = page.locator('[role="dialog"] input[type="text"]');
-    await expect(input).toBeVisible();
-    await input.fill(`Core doc ${stamp}`);
-
-    await page.getByRole('button', { name: 'Create' }).click();
-    await expect(page.getByText(`Core doc ${stamp}`).first()).toBeVisible();
-    expect(page.url()).toContain('/drive');
+    await page.waitForURL(/\/documents\//, { timeout: 15_000 });
   });
 
   // ── Test I: New→Agreement (Core) ─────────────────────────────────────────────

@@ -9,14 +9,38 @@
 // Also here: type filter, search, drag-and-drop internal move, drag-to-upload,
 //   favorites, rename, move, delete, bulk actions, context menu, breadcrumb, sort.
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { X, FolderOpen } from "lucide-react";
 import type { DriveItem } from "~/drive/lib/drive.server";
-import { categorize } from "~/lib/file-type";
 import { buttonClasses } from "~/components/ui/Button";
 import { Z } from "~/components/ui/z";
-import { kindLabel } from "./browser-items";
+import { isPreviewable, kindLabel } from "./browser-items";
 import { itemIcon } from "./item-icons";
+
+type Signed = { state: "loading" } | { state: "failed" } | { state: "ready"; url: string; kind: "image" | "pdf" };
+
+/** A short-lived inline link, asked for only when the preview opens. */
+function useSignedPreview(item: DriveItem): Signed {
+  const [signed, setSigned] = useState<Signed>({ state: "loading" });
+  useEffect(() => {
+    if (!isPreviewable(item)) {
+      setSigned({ state: "failed" });
+      return;
+    }
+    let live = true;
+    setSigned({ state: "loading" });
+    fetch(`/api/drive/preview?fileId=${encodeURIComponent(item.id)}`, { credentials: "include" })
+      .then(async (res) => {
+        const body = res.ok ? ((await res.json()) as { url: string; kind: "image" | "pdf" }) : null;
+        if (live) setSigned(body ? { state: "ready", url: body.url, kind: body.kind } : { state: "failed" });
+      })
+      .catch(() => live && setSigned({ state: "failed" }));
+    return () => {
+      live = false;
+    };
+  }, [item]);
+  return signed;
+}
 
 export function DriveQuickPreview({ item, onClose }: { item: DriveItem; onClose: () => void }) {
   useEffect(() => {
@@ -30,9 +54,7 @@ export function DriveQuickPreview({ item, onClose }: { item: DriveItem; onClose:
     return () => document.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  const cat = item.type === "file" ? categorize({ fileName: item.title || "" }) : "other";
-  const isImage = cat === "image";
-  const isPdf = cat === "pdf";
+  const signed = useSignedPreview(item);
 
   return (
     <div
@@ -69,10 +91,12 @@ export function DriveQuickPreview({ item, onClose }: { item: DriveItem; onClose:
           </div>
         </div>
         <div className="flex min-h-[50vh] flex-1 items-center justify-center overflow-auto bg-muted/30 p-4">
-          {isImage && item.href ? (
-            <img src={item.href} alt={item.title || "Preview"} className="max-h-[70vh] max-w-full object-contain" />
-          ) : isPdf && item.href ? (
-            <iframe src={item.href} title={item.title || "Preview"} className="h-[70vh] w-full rounded border border-border bg-card" />
+          {signed.state === "loading" ? (
+            <p className="text-sm text-muted-foreground" data-testid="drive-quick-preview-loading">Loading preview</p>
+          ) : signed.state === "ready" && signed.kind === "image" ? (
+            <img src={signed.url} alt={item.title || "Preview"} className="max-h-[70vh] max-w-full object-contain" />
+          ) : signed.state === "ready" ? (
+            <iframe src={signed.url} title={item.title || "Preview"} className="h-[70vh] w-full rounded border border-border bg-card" />
           ) : (
             <div className="flex flex-col items-center gap-3 py-10 text-center">
               <span className="scale-[2.5]">{itemIcon(item)}</span>

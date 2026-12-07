@@ -1,4 +1,5 @@
 import type { PickerDrive, PickerFolder } from "~/components/drive/FolderPicker";
+import { canDo, type DriveItemCan } from "~/drive/lib/item-can";
 
 /** The slice of a Drive scope the picker needs. Structural so this module stays
  *  client-safe: `DriveTreeScope` (drive-scopes.server) satisfies it. */
@@ -15,6 +16,7 @@ export type PickerScope = {
     iconEmoji?: string | null;
     parentFolderId: string | null;
     folderType?: string | null;
+    can?: DriveItemCan;
   }[];
 };
 
@@ -161,4 +163,20 @@ export function applyMoveConstraint(rows: PickerRows, constraint: MoveConstraint
     drives,
     folders: rows.folders.filter((f) => ids.has(f.driveId) && keepFolder(f, byId)),
   };
+}
+
+/** Drops the folders the viewer cannot add to, and the Projects and Education drives when none of their projects or courses is theirs to add to. */
+export function onlyEditable(rows: PickerRows, scopes: PickerScope[]): PickerRows {
+  const folderIds = new Set<string>();
+  const driveIds = new Set<string>();
+  for (const scope of scopes) {
+    const grouped = scope.id === "projects" || scope.id === "education";
+    if (!grouped) driveIds.add(scope.id);
+    for (const item of scope.items) {
+      if (item.type !== "folder" || !canDo(item, "edit")) continue;
+      folderIds.add(item.id);
+      if (grouped) driveIds.add(scope.id);
+    }
+  }
+  return keepWritable(rows, { driveIds, folderIds });
 }

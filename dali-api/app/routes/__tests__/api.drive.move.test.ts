@@ -10,7 +10,10 @@ vi.mock("~/drive/lib/drive-items.server", () => ({
   failureResponse: (f: { error: string; status: number }) => Response.json({ error: f.error }, { status: f.status }),
 }));
 
+vi.mock("~/drive/lib/access-change.server", () => ({ previewMoveAccess: vi.fn() }));
+
 import { requireAuth } from "~/lib/auth";
+import { previewMoveAccess } from "~/drive/lib/access-change.server";
 import { moveItem } from "~/drive/lib/drive-items.server";
 import { action } from "~/routes/api.drive.move";
 
@@ -102,5 +105,48 @@ describe("POST /api/drive/move", () => {
       status: 403,
       json: { error: "You can't place items in that folder" },
     });
+  });
+});
+
+describe("POST /api/drive/move with preview", () => {
+  const change = { changes: true, crossSpace: true, gains: [{ label: "Bike Share project team", count: 7 }], loses: [], keeps: [{ label: "You" }] };
+
+  it("returns the access change and never moves anything", async () => {
+    vi.mocked(previewMoveAccess).mockResolvedValue(change);
+    const res = await call({ itemType: "page", itemId: "p1", destFolderPageId: "folder", preview: true });
+    expect(res).toEqual({ status: 200, json: { ok: true, ...change } });
+    expect(moveItem).not.toHaveBeenCalled();
+  });
+
+  it("previews the whole selection toward the same destination", async () => {
+    vi.mocked(previewMoveAccess).mockResolvedValue(change);
+    await call({
+      itemType: "page",
+      itemId: "p1",
+      alsoItems: [{ itemType: "file", itemId: "f1" }],
+      destFolderPageId: null,
+      destDrive: { workspaceType: "Project", workspaceId: "proj" },
+      preview: true,
+    });
+    expect(vi.mocked(previewMoveAccess).mock.calls[0][0]).toMatchObject({
+      items: [{ type: "page", id: "p1" }, { type: "file", id: "f1" }],
+      target: { folderId: null, drive: { workspaceType: "Project", workspaceId: "proj" } },
+      userId: "u1",
+    });
+  });
+
+  it("passes a refusal through", async () => {
+    vi.mocked(previewMoveAccess).mockResolvedValue({ ok: false, status: 404, error: "Folder not found" });
+    expect(await call({ itemType: "page", itemId: "p1", destFolderPageId: "gone", preview: true })).toEqual({
+      status: 404,
+      json: { error: "Folder not found" },
+    });
+    expect(moveItem).not.toHaveBeenCalled();
+  });
+
+  it("still moves when preview is absent", async () => {
+    await call({ itemType: "page", itemId: "p1", destFolderPageId: "folder" });
+    expect(previewMoveAccess).not.toHaveBeenCalled();
+    expect(moveItem).toHaveBeenCalledTimes(1);
   });
 });

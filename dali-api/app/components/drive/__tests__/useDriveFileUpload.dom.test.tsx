@@ -100,7 +100,7 @@ describe("useDriveFileUpload name check", () => {
     expect(urls).not.toContain("/api/upload/presign");
     expect(urls).not.toContain("https://s3.test");
     expect(mock.registered).toEqual([]);
-    expect(h.result.current.uploadError).toContain("No edit access to the target folder");
+    expect(JSON.stringify(toast.error.mock.calls[0][0])).toContain("No edit access to the target folder");
     h.unmount();
   });
 
@@ -215,7 +215,7 @@ describe("useDriveFileUpload batches", () => {
         { name: "f4.txt", error: "Too big" },
       ],
     });
-    expect(h.result.current.uploadError).toBe("2 of 5 files failed: f2.txt, f4.txt");
+    expect("uploadError" in h.result.current).toBe(false);
     h.unmount();
   });
 
@@ -235,20 +235,17 @@ describe("useDriveFileUpload batches", () => {
     h.unmount();
   });
 
-  it("uses the single file's own error as uploadError for a one-file batch", async () => {
+  it("shows a failed batch as a toast with the reason and keeps no error line behind", async () => {
     mock.failOn = () => true;
     const h = mountHook();
     await upload(h, [file("a.txt")]);
-    expect(h.result.current.uploadError).toBe("Too big");
+    expect(JSON.stringify(toast.error.mock.calls[0][0])).toContain("Too big");
+    expect("uploadError" in h.result.current).toBe(false);
     h.unmount();
   });
 
-  it("clears uploadError after a clean batch and flips uploading around the run", async () => {
-    mock.failOn = () => true;
+  it("flips uploading around the run", async () => {
     const h = mountHook();
-    await upload(h, [file("a.txt")]);
-    expect(h.result.current.uploadError).not.toBeNull();
-    mock.failOn = () => false;
     let pending!: Promise<void>;
     act(() => {
       pending = h.result.current.uploadFiles([file("b.txt")]);
@@ -258,7 +255,6 @@ describe("useDriveFileUpload batches", () => {
       await pending;
     });
     expect(h.result.current.uploading).toBe(false);
-    expect(h.result.current.uploadError).toBeNull();
     h.unmount();
   });
 
@@ -347,7 +343,6 @@ describe("useDriveFileUpload toasts", () => {
     const h = mountHook();
     await upload(h, names(6).map(file));
     expect(JSON.stringify(toast.error.mock.calls[0][0])).toContain("f1.txt, f2.txt, f3.txt and 3 more");
-    expect(h.result.current.uploadError).toBe("6 of 6 files failed: f1.txt, f2.txt, f3.txt and 3 more");
     h.unmount();
   });
 

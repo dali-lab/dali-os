@@ -12,8 +12,8 @@
 import { type ReactNode } from "react";
 import { Handshake, MoreHorizontal, Pencil, Trash2, Download, FolderInput, Star, FolderOpen, Share2, SlidersHorizontal } from "lucide-react";
 import type { DriveItem } from "~/drive/lib/drive.server";
-import { Menu } from "~/components/ui/floating";
-import { menuEntries, type MenuEntry } from "~/components/drive/item-menu";
+import { Menu, Tooltip } from "~/components/ui/floating";
+import { entryDisabledReason, menuEntries, type MenuEntry } from "~/components/drive/item-menu";
 import { isPageFolder } from "~/components/drive/receiver-options";
 import { OpenBesideButton, OpenBesideMenuItem, ROW_ACTION_BUTTON } from "./beside";
 import type { RowActions } from "./row-types";
@@ -43,11 +43,23 @@ export function itemMenuItems(
   // partnerVisible lives on the doc/file variant — access it via cast to avoid
   // widening the union type unnecessarily.
   const itemPartnerVisible = (item as { partnerVisible?: boolean | null }).partnerVisible ?? false;
+  const guarded = (entry: MenuEntry, node: ReactNode) => {
+    const reason = entryDisabledReason(item, entry);
+    return reason ? (
+      <Tooltip content={reason} placement="left">
+        <span className="block">{node}</span>
+      </Tooltip>
+    ) : (
+      node
+    );
+  };
+  const off = (entry: MenuEntry) => entryDisabledReason(item, entry) !== null;
   if (entries.length === 1 && canDelete) {
-    return (
-      <Menu.Item icon={<Trash2 className="h-3.5 w-3.5" />} onSelect={() => actions.onDelete(item)}>
+    return guarded(
+      "delete",
+      <Menu.Item icon={<Trash2 className="h-3.5 w-3.5" />} disabled={off("delete")} onSelect={() => actions.onDelete(item)}>
         Delete
-      </Menu.Item>
+      </Menu.Item>,
     );
   }
   return (
@@ -88,22 +100,29 @@ export function itemMenuItems(
         </Menu.Item>
       )}
       {(canRename || canMove) && <Menu.Separator />}
-      {canRename && (
-        <Menu.Item icon={<Pencil className="h-3.5 w-3.5" />} onSelect={() => actions.onRename(item)}>
-          Rename
-        </Menu.Item>
-      )}
-      {canMove && (
-        <Menu.Item icon={<FolderInput className="h-3.5 w-3.5" />} onSelect={() => actions.onRequestMove(item)}>
-          Move to…
-        </Menu.Item>
-      )}
+      {canRename &&
+        guarded(
+          "rename",
+          <Menu.Item icon={<Pencil className="h-3.5 w-3.5" />} disabled={off("rename")} onSelect={() => actions.onRename(item)}>
+            Rename
+          </Menu.Item>,
+        )}
+      {canMove &&
+        guarded(
+          "move",
+          <Menu.Item icon={<FolderInput className="h-3.5 w-3.5" />} disabled={off("move")} onSelect={() => actions.onRequestMove(item)}>
+            Move to…
+          </Menu.Item>,
+        )}
       {canDelete && (
         <>
           <Menu.Separator />
-          <Menu.Item icon={<Trash2 className="h-3.5 w-3.5" />} onSelect={() => actions.onDelete(item)}>
-            Delete
-          </Menu.Item>
+          {guarded(
+            "delete",
+            <Menu.Item icon={<Trash2 className="h-3.5 w-3.5" />} disabled={off("delete")} onSelect={() => actions.onDelete(item)}>
+              Delete
+            </Menu.Item>,
+          )}
         </>
       )}
     </>

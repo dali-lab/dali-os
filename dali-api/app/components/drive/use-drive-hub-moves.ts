@@ -2,16 +2,23 @@ import { useCallback, useRef, useState } from "react";
 import type { DriveItem } from "~/drive/lib/drive.server";
 import type { DriveTreeScope } from "~/drive/lib/drive-scopes.server";
 import type { PickerDrive, PickerFolder, Destination } from "~/components/drive/FolderPicker";
-import { buildPickerRows } from "~/components/drive/picker-rows";
-import { driveErrorFrom, moveDriveItem, type DestDrive } from "~/components/drive/move-item";
+import { buildPickerRows, onlyEditable } from "~/components/drive/picker-rows";
+import { canDo, cannotMoveReason } from "~/drive/lib/item-can";
+import { didNotMove, driveErrorFrom, moveDriveItem, movedFrom, previewMove, type DestDrive, type MovedInfo } from "~/components/drive/move-item";
+import { confirmAccessChange } from "~/components/drive/move-access";
 import { destinationLabel } from "~/components/drive/action-toast";
 import { reportMoveBatch, runHiddenMoveBatch, itemCount, type Landed } from "~/components/drive/move-batch";
 import type { PendingHidden } from "~/components/drive/pending-hidden";
 import type { DriveHistory } from "~/components/drive/use-drive-history";
-import { scopeKindOf, scopeAudience, scopeDest, folderAndDescendants, resolveWorkspaceId, type ScopeActions } from "~/components/drive/scope-actions";
+import { ALREADY_THERE, scopeKindOf, scopeDest, folderAndDescendants, resolveWorkspaceId, type ScopeActions } from "~/components/drive/scope-actions";
 import { FAVORITES_SPACE_KEY, isVirtualSpace } from "~/drive/lib/drive-spaces";
 import type { useDialog } from "~/components/ui/dialog";
 import type { useToast } from "~/components/ui/toast";
+
+type MoveHooks = {
+  onError: (message: string) => void;
+  onMoved: (item: DriveItem, moved: MovedInfo | null) => void;
+};
 
 export type DriveHubMovesOptions = {
   driveScopes: DriveTreeScope[];
@@ -59,6 +66,111 @@ export function useDriveHubMoves({
     resolve?.(dest);
   }, []);
 
+  // Where a pick lands in the database: the folder to file under and, at a drive's top level, which drive.
+  const resolveDest = useCallback(
+    (
+      destScopeId: string,
+      destFolderPageId: string | null,
+    ): { ok: true; parent: string | null; destDrive: DestDrive | null } | { ok: false; error: string } => {
+      const destScope = driveScopes.find((s) => s.id === destScopeId);
+      if (!destScope) return { ok: false, error: "That drive isn't available" };
+      const destKind = scopeKindOf(destScopeId);
+      if (destKind === "projects-group" || destKind === "education-group") {
+        const wsId = destFolderPageId ? resolveWorkspaceId(destScope.items, destFolderPageId) : null;
+        if (!destFolderPageId || !wsId) return { ok: false, error: "Select a project or offering to move into" };
+        const destNode = destScope.items.find((it) => it.id === destFolderPageId);
+        const parent = destNode?.parentFolderId === null ? null : destFolderPageId;
+        const workspaceType = destKind === "projects-group" ? "Project" : "EducationOffering";
+        return { ok: true, parent, destDrive: parent === null ? { workspaceType, workspaceId: wsId } : null };
+      }
+      const d = scopeDest(destScope, viewerId) as { workspaceType: DestDrive["workspaceType"]; workspaceId: string | null; root: string | null };
+      const parent = destFolderPageId ?? d.root;
+      return { ok: true, parent, destDrive: parent === null ? { workspaceType: d.workspaceType, workspaceId: d.workspaceId } : null };
+    },
+    [driveScopes, viewerId],
+  );
+
+  // The items that may move there, after the one confirm a move earns: only a move that changes who can see
+  // the items asks, and it says who gains, loses and keeps access. Null means nothing should move.
+  const approveMove = useCallback(
+    async (items: DriveItem[], sourceScopeId: string, destScopeId: string, destFolderId: string | null): Promise<DriveItem[] | null> => {
+      const movable = items.filter((i) => canDo(i, "organize"));
+      if (movable.length === 0) {
+        toast.error(cannotMoveReason(items[0]) ?? "You can't move that");
+        return null;
+      }
+      if (movable.length < items.length) {
+        toast.info(`${itemCount(items.length - movable.length)} left where they are: you can view them but not move them`);
+      }
+      const dest = resolveDest(destScopeId, destFolderId);
+      if (!dest.ok) {
+        toast.error(dest.error);
+        return null;
+      }
+      const destScope = driveScopes.find((s) => s.id === destScopeId)!;
+      const pending = movable.filter(
+        (i) => !(destScopeId === sourceScopeId && (dest.parent ?? null) === (i.parentFolderId ?? null)),
+      );
+      if (pending.length === 0) {
+        toast.info(ALREADY_THERE);
+        return null;
+      }
+      const change = await previewMove(pending, dest.parent, dest.destDrive).catch(() => null);
+      if (change && !change.changes) return pending;
+      const ok = await confirmAccessChange(dialog, {
+        names: pending.map((i) => i.title),
+        destination: destinationLabel(destScope, destFolderId),
+        change,
+      });
+      return ok ? pending : null;
+    },
+    [driveScopes, resolveDest, dialog, toast],
+  );
+
+  // Moves run one by one, then one toast reports what the server did: the names it had to number, and an Undo.
+  const runMoves = useCallback(
+    async ({
+      items,
+      destScope,
+      destFolderId,
+      move,
+      back,
+      forward,
+    }: {
+      items: DriveItem[];
+      destScope: DriveTreeScope;
+      destFolderId: string | null;
+      move: (item: DriveItem, hooks: MoveHooks) => Promise<boolean>;
+      forward: (l: Landed<DriveItem>) => Promise<boolean>;
+      back: ((l: Landed<DriveItem>) => Promise<boolean>) | null;
+    }) => {
+      let failure: string | undefined;
+      const renamed = new Map<string, string>();
+      const hooks: MoveHooks = {
+        onError: (message) => {
+          failure ??= message;
+        },
+        onMoved: (item, moved) => {
+          if (moved?.renamedTo) renamed.set(item.id, moved.renamedTo);
+        },
+      };
+      const landed = await runHiddenMoveBatch(items, (item) => move(item, hooks), pendingHidden);
+      reportMoveBatch(
+        { toast, history, revalidate },
+        {
+          landed,
+          total: items.length,
+          destination: destinationLabel(destScope, destFolderId),
+          forward,
+          back,
+          failure: items.length === 1 ? failure : undefined,
+          renamed,
+        },
+      );
+    },
+    [toast, history, revalidate, pendingHidden],
+  );
+
   // Dropping a selection onto a folder within the same drive.
   const onMove = useCallback(
     (scopeId: string, items: DriveItem[], destFolderId: string | null) => {
@@ -66,33 +178,21 @@ export function useDriveHubMoves({
       const actions = scopeActionsMap.get(scopeId);
       if (!scope || !actions || items.length === 0) return;
       void (async () => {
-        let failure: string | undefined;
-        const landed = await runHiddenMoveBatch(
-          items,
-          (item) =>
-            actions.performMove(item, destFolderId, {
-              onError: (message) => {
-                failure ??= message;
-              },
-            }),
-          pendingHidden,
-        );
-        reportMoveBatch(
-          { toast, history, revalidate },
-          {
-            landed,
-            total: items.length,
-            destination: destinationLabel(scope, destFolderId),
-            forward: (l) => scopeActionsRef.current.get(scopeId)?.performMove(l.item, destFolderId) ?? Promise.resolve(false),
-            back: (l) =>
-              scopeActionsRef.current.get(scopeId)?.performMove({ ...l.item, parentFolderId: destFolderId }, l.folderId) ??
-              Promise.resolve(false),
-            failure: items.length === 1 ? failure : undefined,
-          },
-        );
+        const approved = await approveMove(items, scopeId, scopeId, destFolderId);
+        if (!approved) return;
+        await runMoves({
+          items: approved,
+          destScope: scope,
+          destFolderId,
+          move: (item, hooks) => actions.performMove(item, destFolderId, hooks),
+          forward: (l) => scopeActionsRef.current.get(scopeId)?.performMove(l.item, destFolderId) ?? Promise.resolve(false),
+          back: (l) =>
+            scopeActionsRef.current.get(scopeId)?.performMove({ ...l.item, parentFolderId: destFolderId }, l.folderId) ??
+            Promise.resolve(false),
+        });
       })();
     },
-    [scopeActionsMap, driveScopes, toast, history, revalidate, pendingHidden],
+    [scopeActionsMap, driveScopes, approveMove, runMoves],
   );
 
   const moveDestinationsFor = useCallback(
@@ -125,62 +225,40 @@ export function useDriveHubMoves({
       sourceScopeId: string,
       destScopeId: string,
       destFolderPageId: string | null,
-      onError?: (message: string) => void,
+      hooks?: Partial<MoveHooks>,
     ): Promise<boolean> => {
-      const destScope = driveScopes.find((s) => s.id === destScopeId);
-      if (!destScope) return false;
-
-      // For the synthetic group scopes (projects/education), the destFolderPageId
-      // IS the project/offering id when the user picks a synthetic top-level folder.
-      // Resolve the workspace from the picked folder id so the move endpoint
-      // receives the correct workspaceType/workspaceId rather than treating the
-      // project/offering id as a real parentPageId.
-      const destKind = scopeKindOf(destScopeId);
-      let d: { workspaceType: "Lab" | "Project" | "EducationOffering"; workspaceId: string | null; root: string | null };
-      let parent: string | null;
-      if (destKind === "projects-group" || destKind === "education-group") {
-        // Dropped at the bare group root — can't resolve a specific workspace.
-        const wsId = destFolderPageId ? resolveWorkspaceId(destScope.items, destFolderPageId) : null;
-        if (!destFolderPageId || !wsId) {
-          onError?.("Select a project or offering to move into");
-          return false;
-        }
-        // Whether the pick was ON the synthetic root (→ null parent) or inside a
-        // real sub-folder (→ keep real parentPageId).
-        const destNode = destScope.items.find((it) => it.id === destFolderPageId);
-        const realParent = destNode?.parentFolderId === null ? null : destFolderPageId;
-        d = {
-          workspaceType: destKind === "projects-group" ? "Project" : "EducationOffering",
-          workspaceId: wsId,
-          root: null,
-        };
-        parent = realParent;
-      } else {
-        d = scopeDest(destScope, viewerId) as typeof d;
-        parent = destFolderPageId ?? d.root;
+      const dest = resolveDest(destScopeId, destFolderPageId);
+      if (!dest.ok) {
+        hooks?.onError?.(dest.error);
+        return false;
       }
-
-      // No-op if it's already there.
-      if (destScopeId === sourceScopeId && (parent ?? null) === (item.parentFolderId ?? null)) return true;
-
-      const destDrive: DestDrive | null = parent === null ? { workspaceType: d.workspaceType, workspaceId: d.workspaceId } : null;
-      const res = await moveDriveItem(item, parent, destDrive);
+      if (destScopeId === sourceScopeId && (dest.parent ?? null) === (item.parentFolderId ?? null)) {
+        hooks?.onError?.(ALREADY_THERE);
+        return false;
+      }
+      const res = await moveDriveItem(item, dest.parent, dest.destDrive);
       if (!res.ok) {
         const reason = await driveErrorFrom(res);
-        if (reason) onError?.(reason);
+        if (reason) hooks?.onError?.(reason);
+        return false;
       }
-      return res.ok;
+      const moved = await movedFrom(res);
+      if (didNotMove(moved)) {
+        hooks?.onError?.(ALREADY_THERE);
+        return false;
+      }
+      hooks?.onMoved?.(item, moved);
+      return true;
     },
-    [driveScopes, viewerId],
+    [resolveDest],
   );
   const moveItemToScopeRef = useRef(moveItemToScope);
   moveItemToScopeRef.current = moveItemToScope;
 
-  // Move a selection to another drive (or another folder of one): confirm a
-  // change of audience, hide the rows, move them one by one, then report once.
-  // Toasting per item stacked a notification (and fired a full tree revalidate)
-  // for every file in the selection, and left as many single-item Undos as
-  // there were items.
+  // Move a selection to another drive (or another folder of one): confirm only
+  // when who can see the items changes, hide the rows, move them one by one,
+  // then report once. Toasting per item stacked a notification (and fired a
+  // full tree revalidate) for every file in the selection.
   const moveBatchToScope = useCallback(
     async (items: DriveItem[], sourceScopeId: string, destScopeId: string, destFolderId: string | null) => {
       if (isVirtualSpace(sourceScopeId) || isVirtualSpace(destScopeId)) {
@@ -189,57 +267,24 @@ export function useDriveHubMoves({
       }
       const destScope = driveScopes.find((s) => s.id === destScopeId);
       if (!destScope) return;
-      const destLabel = destScope.label;
-      if (destScopeId !== sourceScopeId) {
-        const ok = await dialog.confirm(
-          items.length === 1
-            ? {
-                title: `Move to ${destLabel}?`,
-                description: `"${items[0].title || "Untitled"}" will move to ${destLabel} and become visible to ${scopeAudience(destScopeId)}.`,
-                confirmLabel: "Move",
-              }
-            : {
-                title: `Move ${itemCount(items.length)}?`,
-                description: `They'll move to ${destLabel} and become visible to ${scopeAudience(destScopeId)}.`,
-                confirmLabel: "Move",
-              },
-        );
-        if (!ok) return;
-      }
-      let failure: string | undefined;
-      const landed = await runHiddenMoveBatch(
-        items,
-        (item) =>
-          moveItemToScope(item, sourceScopeId, destScopeId, destFolderId, (message) => {
-            failure ??= message;
-          }),
-        pendingHidden,
-      );
-      reportMoveBatch(
-        { toast, history, revalidate },
-        {
-          landed,
-          total: items.length,
-          destination: destinationLabel(destScope, destFolderId),
-          forward: (l: Landed<DriveItem>) =>
-            moveItemToScopeRef.current(l.item, sourceScopeId, destScopeId, destFolderId),
-          // A move out of My Drive is one-way: the endpoint refuses a Member
-          // destination, so an Undo could only fail.
-          back:
-            scopeKindOf(sourceScopeId) === "mine"
-              ? null
-              : (l: Landed<DriveItem>) =>
-                  moveItemToScopeRef.current(
-                    { ...l.item, parentFolderId: destFolderId },
-                    destScopeId,
-                    sourceScopeId,
-                    l.folderId,
-                  ),
-          failure: items.length === 1 ? failure : undefined,
-        },
-      );
+      const approved = await approveMove(items, sourceScopeId, destScopeId, destFolderId);
+      if (!approved) return;
+      await runMoves({
+        items: approved,
+        destScope,
+        destFolderId,
+        move: (item, hooks) => moveItemToScope(item, sourceScopeId, destScopeId, destFolderId, hooks),
+        forward: (l: Landed<DriveItem>) => moveItemToScopeRef.current(l.item, sourceScopeId, destScopeId, destFolderId),
+        // A move out of My Drive is one-way: the endpoint refuses a Member
+        // destination, so an Undo could only fail.
+        back:
+          scopeKindOf(sourceScopeId) === "mine"
+            ? null
+            : (l: Landed<DriveItem>) =>
+                moveItemToScopeRef.current({ ...l.item, parentFolderId: destFolderId }, destScopeId, sourceScopeId, l.folderId),
+      });
     },
-    [driveScopes, moveItemToScope, dialog, toast, history, revalidate, pendingHidden],
+    [driveScopes, moveItemToScope, approveMove, runMoves, toast],
   );
 
   // Open the hybrid destination picker over every drive the item(s) may move to
@@ -256,7 +301,7 @@ export function useDriveHubMoves({
         item.type === "folder"
           ? folderAndDescendants(driveScopes.find((s) => s.id === sourceScopeId)?.items ?? [], item.id)
           : undefined;
-      const { drives, folders } = buildPickerRows(scopes);
+      const { drives, folders } = onlyEditable(buildPickerRows(scopes), scopes);
       const sourceRoot = driveScopes.find((s) => s.id === sourceScopeId)?.rootFolderId ?? null;
       const currentFolder = (item.parentFolderId ?? null) === sourceRoot ? null : (item.parentFolderId ?? null);
       const currentDest: Destination = { driveId: sourceScopeId, folderId: currentFolder };

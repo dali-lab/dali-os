@@ -99,4 +99,19 @@ describe("InlineEdit", () => {
     unmount();
     expect(setup({ variant: "quiet" }).el.className).toContain("os-input--quiet");
   });
+
+  it("reports when the field settles, after a save, a cancel or an unchanged blur", () => {
+    const onSettled = vi.fn();
+    const { el } = setup({ onSettled });
+    focus(el);
+    typeInto(el, "Other");
+    press(el, "Enter");
+    expect(onSettled).toHaveBeenCalledTimes(1);
+    focus(el);
+    press(el, "Escape");
+    expect(onSettled).toHaveBeenCalledTimes(2);
+    focus(el);
+    blur(el);
+    expect(onSettled).toHaveBeenCalledTimes(3);
+  });
 });

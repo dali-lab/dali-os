@@ -18,7 +18,9 @@ import { DRIVE_TOOLBAR_BTN, DRIVE_TOOLBAR_ICON_BTN } from "~/components/drive/to
 import { FolderPicker } from "~/components/drive/FolderPicker";
 import { locateFolder, locationOf, type LocatableScope } from "~/components/drive/location";
 import { itemTrail } from "~/components/notebooks/note-trail";
-import { destinationLabel } from "~/components/drive/action-toast";
+import { destinationLabel, driveName } from "~/components/drive/action-toast";
+import { canDo, cannotDeleteReason } from "~/drive/lib/item-can";
+import { itemCount } from "~/components/drive/move-batch";
 import { withoutHidden, usePendingHidden } from "~/components/drive/pending-hidden";
 import { runTrash } from "~/components/drive/trash-batch";
 import { useDriveHubMoves } from "~/components/drive/use-drive-hub-moves";
@@ -216,13 +218,16 @@ export default function DriveHub() {
   const revalidator = useRevalidator();
   const revalidate = useCallback(() => void revalidator.revalidate(), [revalidator]);
   const [revealId, setRevealId] = useState<string>();
+  const [revealRename, setRevealRename] = useState(false);
   const onCreated = useCallback(
-    (id: string) => {
+    (id: string, opts?: { rename?: boolean }) => {
+      setRevealRename(opts?.rename === true);
       setRevealId(id);
       revalidate();
     },
     [revalidate],
   );
+  const openCreated = useCallback((href: string) => void navigate(href), [navigate]);
   const history = useDriveHistory({ onChange: revalidate });
   useDriveHistoryKeys(history);
   const pendingHidden = usePendingHidden(revalidator.state, loadedScopes);
@@ -317,10 +322,11 @@ export default function DriveHub() {
         makeScopeActions({
           scope,
           currentFolderId: scope.id === effectiveScopeId ? currentFolderId : null,
-          dialog,
           toast,
+          driveNameOf: (drive) => driveName(driveScopes, drive),
           revalidate,
           onCreated,
+          onOpen: openCreated,
           hiding: { hide: pendingHidden.hide },
           history,
         }),
@@ -329,7 +335,7 @@ export default function DriveHub() {
     return map;
     // pendingHidden.hide is stable; the object changes with the hidden set, which the actions don't read.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [driveScopes, effectiveScopeId, currentFolderId, dialog, toast, revalidate, onCreated, history, pendingHidden.hide]);
+  }, [driveScopes, effectiveScopeId, currentFolderId, toast, revalidate, onCreated, openCreated, history, pendingHidden.hide]);
   const scopeActionsRef = useRef(scopeActionsMap);
   scopeActionsRef.current = scopeActionsMap;
 
@@ -359,7 +365,8 @@ export default function DriveHub() {
       const a = scopeActionsMap.get(scopeId);
       if (!a) return { onRename: () => {}, onRequestMove: () => {}, onDelete: () => {}, readOnly: isVirtualSpace(scopeId) };
       return {
-        onRename: a.rename,
+        onRename: () => {},
+        onRenameTo: a.rename,
         onRequestMove: (item: DriveItem) => void requestMoveCrossDrive(scopeId, item),
         onDelete: a.remove,
       };
@@ -395,8 +402,9 @@ export default function DriveHub() {
     [revalidator],
   );
 
-  // Bulk delete the selected items (one confirm, then delete each). Selection is
-  // always within the current scope, so we route through its action factory.
+  // Bulk delete the selected items. Selection is always within the current
+  // scope, so we route through its action factory. Trash is undoable, so
+  // there is no confirm; items the viewer can't delete stay where they are.
   const onBulkDelete = useCallback(
     async (items: DriveItem[]) => {
       if (items.length === 0 || !effectiveScopeId) return;
@@ -405,16 +413,25 @@ export default function DriveHub() {
         if (isVirtualSpace(effectiveScopeId)) toast.error("Open the document to delete it");
         return;
       }
-      const confirmed = await dialog.confirm({
-        title: `Delete ${items.length} item${items.length === 1 ? "" : "s"}?`,
-        description: "Folders move to Trash with everything in them.",
-        tone: "destructive",
-        confirmLabel: "Delete",
+      const deletable = items.filter((i) => canDo(i, "delete"));
+      if (deletable.length === 0) {
+        toast.error(cannotDeleteReason(items[0]) ?? "You can't delete that");
+        return;
+      }
+      if (deletable.length < items.length) {
+        toast.info(`${itemCount(items.length - deletable.length)} left where they are: you can view them but not delete them`);
+      }
+      await runTrash({
+        items: deletable,
+        deleteOne: actions.deleteItem,
+        hiding: pendingHidden,
+        history,
+        toast,
+        revalidate,
+        driveName: (drive) => driveName(driveScopes, drive),
       });
-      if (!confirmed) return;
-      await runTrash({ items, deleteOne: actions.deleteItem, hiding: pendingHidden, history, toast, revalidate });
     },
-    [effectiveScopeId, scopeActionsMap, dialog, toast, history, revalidate, pendingHidden],
+    [effectiveScopeId, scopeActionsMap, driveScopes, toast, history, revalidate, pendingHidden],
   );
 
   function uploadTargetFor(folderId: string | null): UploadTarget | UploadBlocked {
@@ -445,7 +462,7 @@ export default function DriveHub() {
       onOpen: () => onNavigate(scopeId, folderId),
     };
   }
-  const { inputRef, uploading, uploadError, handleFileChange, uploadFiles } = useDriveFileUpload(
+  const { inputRef, uploading, handleFileChange, uploadFiles } = useDriveFileUpload(
     uploadTarget,
     () => revalidator.revalidate(),
     uploadDestinationFor(currentFolderId),
@@ -714,7 +731,6 @@ export default function DriveHub() {
           )}
         </h1>
       </header>
-      {uploadError && <p className="text-sm text-destructive">{uploadError}</p>}
 
       <DriveBrowser
         scopes={visibleScopes}
@@ -727,6 +743,7 @@ export default function DriveHub() {
         onHistory={(delta) => void navigate(delta)}
         initialSelectedId={initialSelectedId}
         revealId={revealId}
+        revealRename={revealRename}
         onOpenItem={onOpenItem}
         onOpenBeside={onOpenBeside}
         onMove={onMove}

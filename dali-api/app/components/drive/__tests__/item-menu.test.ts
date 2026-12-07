@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { menuEntries } from "~/components/drive/item-menu";
+import { entryDisabledReason, menuEntries } from "~/components/drive/item-menu";
 import type { DriveItem } from "~/drive/lib/drive.server";
 
 const at = new Date("2026-01-01T00:00:00Z");
@@ -69,5 +69,37 @@ describe("menuEntries", () => {
     expect(menuEntries(item("file"), none)).toEqual(["open", "download", "rename", "move", "delete"]);
     expect(menuEntries(item("agreement"), none)).toEqual(["open", "rename", "move"]);
     expect(menuEntries(item("rubric"), none)).toEqual(["open", "move"]);
+  });
+});
+
+describe("menuEntries by capability", () => {
+  const can = (over: Record<string, boolean>) => ({ edit: true, organize: true, delete: true, share: true, ...over });
+
+  it("hides Share when the viewer cannot share the item", () => {
+    expect(menuEntries(item("doc", { can: can({ share: false }) }), all)).not.toContain("share");
+    expect(menuEntries(item("doc", { can: can({}) }), all)).toContain("share");
+  });
+
+  it("treats an item with no capabilities as allowed", () => {
+    expect(menuEntries(item("doc"), all)).toContain("share");
+    expect(entryDisabledReason(item("doc"), "move")).toBeNull();
+  });
+
+  it("explains why Rename, Move and Delete are off", () => {
+    const view = item("doc", { can: can({ edit: false, organize: false, delete: false }) });
+    expect(entryDisabledReason(view, "rename")).toBe("You can view this but not rename it");
+    expect(entryDisabledReason(view, "move")).toBe("You can view this but not move it");
+    expect(entryDisabledReason(view, "delete")).toBe("You can view this but not delete it");
+    expect(entryDisabledReason(view, "open")).toBeNull();
+  });
+
+  it("checks each action on its own capability", () => {
+    const moveOnly = item("doc", { can: can({ edit: false, delete: false }) });
+    expect(entryDisabledReason(moveOnly, "move")).toBeNull();
+    expect(entryDisabledReason(moveOnly, "rename")).not.toBeNull();
+  });
+
+  it("offers only Open on a project or course row", () => {
+    expect(menuEntries(item("folder", { system: true }), all)).toEqual(["open"]);
   });
 });

@@ -29,7 +29,9 @@ Roles:
 - **Can edit**: edit the document.
 - **Full access**: edit and manage sharing.
 
-The owner is pinned at the top of the list. Use the remove button on a row to take someone off.
+The creator is pinned at the top of the list ("Created this doc"). Rows you added say "Shared directly" and have a role menu and a remove button.
+
+The list also shows who reaches the document another way, and where it comes from: "From the Bike Share space", "From the lab", or "From folder Research". Those rows have no remove button, because the access isn't set on the document. Each says where to change it: on the folder, or by moving the document. When a space opens the document to people, the dialog says so, for example that the project team and everyone in the lab can see it because it's in that space. To keep it from them, move it to My Drive or to a folder with limited access.
 
 Who can manage sharing: the owner (for My Drive), the creator and Core (for General), Core and project members (for project documents), Core and instructors (for offering documents), and anyone with Full access. Documents shared with you by name show up under **Shared with me** in [Drive](/drive).
 

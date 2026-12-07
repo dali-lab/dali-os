@@ -21,10 +21,13 @@ import { prisma } from "~/lib/db.server";
 import { pageOpenHref } from "~/drive/lib/page-href";
 import { getPageAccess, getPageAccessBulk, governingScopeMap, layerRowsById, PAGE_ACCESS_SELECT } from "~/lib/pageAccess.server";
 import { canViewFile } from "~/lib/fileAccess.server";
-import { isCore, isProjectMember } from "~/lib/roles";
+import { isCore, isProjectMember, getUserRoles } from "~/lib/roles";
+import { isOfferingManager } from "~/lib/offering-manager.server";
 import { summarizeAudience } from "~/drive/lib/page-audience.server";
 import type { Audience } from "~/drive/lib/page-audience";
 import type { DriveItemTag } from "~/drive/lib/drive-tags";
+import { toCan, withCanById, withFileCan, FULL_CAN, NO_CAN, type DriveItemCan } from "~/drive/lib/item-can";
+import { itemCapabilities } from "~/lib/item-capabilities";
 import type { PageKind, Prisma } from "~/generated/prisma/client";
 
 /** Every page kind a Drive listing (and the Trash) surfaces. */
@@ -53,7 +56,7 @@ export type DriveScope =
   | { kind: "EducationOffering"; offeringId: string };
 
 /** Normalised item shape used by the unified tree UI. */
-export type DriveItem =
+type DriveItemShape =
   | {
       type: "folder";
       id: string;
@@ -165,6 +168,8 @@ export type DriveItem =
       partnerVisible?: boolean | null;
       /** Who can see this item. Pages carry their own; files take their folder's. */
       audience?: Audience;
+      /** The current version's stored content type, which decides whether Quick Look can show it. */
+      contentType?: string | null;
     }
   | {
       type: "form";
@@ -230,6 +235,9 @@ export type DriveItem =
       linkedProcess?: { label: string; href: string } | null;
     };
 
+/** `can` is what the viewer may do to this item, computed with the listing. */
+export type DriveItem = DriveItemShape & { can?: DriveItemCan };
+
 // ── Internal helpers ──────────────────────────────────────────────────────────
 
 /**
@@ -242,16 +250,16 @@ async function filterScoped<T extends { id: string; scopeKind?: unknown }>(
   userSub: string,
   request?: Request,
   known?: Parameters<typeof getPageAccessBulk>[4],
-): Promise<T[]> {
-  if (!rows.some((r) => r.scopeKind != null)) return rows;
+): Promise<{ rows: T[]; access: Awaited<ReturnType<typeof getPageAccessBulk>> | null }> {
+  if (!rows.some((r) => r.scopeKind != null)) return { rows, access: null };
   const access = await getPageAccessBulk(
     userSub,
     rows as unknown as Parameters<typeof getPageAccessBulk>[1],
     request,
-    undefined,
+    { withSources: true },
     known,
   );
-  return rows.filter((r) => access.get(r.id)?.canView);
+  return { rows: rows.filter((r) => access.get(r.id)?.canView), access };
 }
 
 type AudienceRow = Parameters<typeof summarizeAudience>[1][number];
@@ -355,11 +363,11 @@ async function resolveVisibleRows<T extends ProjectPageRow>(
   linkedProcessMap: LinkedProcessMap | undefined,
 ) {
   const governing = governingScopeMap(rows);
-  const [visibleAll, manager] = await Promise.all([
+  const [scoped, manager] = await Promise.all([
     filterScoped(rows, userSub, request, layerRowsById(rows)),
     managerPending,
   ]);
-  const { visible, placedForms } = splitVisibleForms(visibleAll);
+  const { visible, placedForms } = splitVisibleForms(scoped.rows);
   const audiencesPending = audiencesFor(
     userSub,
     [...visible, ...placedForms.map((f) => f.row)],
@@ -370,7 +378,22 @@ async function resolveVisibleRows<T extends ProjectPageRow>(
   const forms = placedForms.map((f) =>
     formRowToDriveItem(f.row, f.parentFolderId, audiences.get(f.row.id), linkedProcessMap),
   );
-  return { visible, audiences, trailing: forms };
+  const caps = new Map<string, DriveItemCan>();
+  for (const row of [...visible, ...placedForms.map((f) => f.row)]) {
+    const access = scoped.access?.get(row.id);
+    caps.set(
+      row.id,
+      toCan(
+        itemCapabilities({
+          access: { canView: true, canEdit: access?.canEdit ?? manager, sources: access?.sources },
+          workspaceType: "Project",
+          isAlumni: false,
+          canManageSharing: audiences.get(row.id)?.canManage ?? manager,
+        }),
+      ),
+    );
+  }
+  return { visible, audiences, trailing: forms, caps };
 }
 
 /** Load pages (folders + docs) for a Lab-scope drive, filtering each through
@@ -412,10 +435,10 @@ async function loadLabPages(
       tags: PAGE_TAGS_SELECT,
     },
   });
-  const [rows, core] = await Promise.all([rowsQuery, isCore(userSub, request)]);
+  const [rows, core, roles] = await Promise.all([rowsQuery, isCore(userSub, request), getUserRoles(userSub, request)]);
 
   const governing = governingScopeMap(rows);
-  const accessMap = await getPageAccessBulk(userSub, rows, request, undefined, layerRowsById(rows));
+  const accessMap = await getPageAccessBulk(userSub, rows, request, { withSources: roles.isAlumni }, layerRowsById(rows));
 
   const visibleAll = rows.filter((row) => accessMap.get(row.id)?.canView);
   const { visible, placedForms } = splitVisibleForms(visibleAll);
@@ -462,7 +485,23 @@ async function loadLabPages(
   const forms = placedForms.map((f) =>
     formRowToDriveItem(f.row, f.parentFolderId, audiences.get(f.row.id), linkedProcessMap),
   );
-  return [...items, ...forms];
+  const caps = new Map<string, DriveItemCan>();
+  for (const row of visibleAll) {
+    const access = accessMap.get(row.id);
+    if (!access) continue;
+    caps.set(
+      row.id,
+      toCan(
+        itemCapabilities({
+          access,
+          workspaceType: "Lab",
+          isAlumni: roles.isAlumni,
+          canManageSharing: audiences.get(row.id)?.canManage ?? false,
+        }),
+      ),
+    );
+  }
+  return withCanById([...items, ...forms], caps);
 }
 
 /** Load pages for a project-scope drive. Project membership (Core or staffed)
@@ -569,7 +608,7 @@ async function loadProjectPages(
       select: PROJECT_PAGE_SELECT,
     }));
 
-  const { visible, audiences, trailing } = await resolveVisibleRows(
+  const { visible, audiences, trailing, caps } = await resolveVisibleRows(
     rows,
     userSub,
     request,
@@ -578,7 +617,7 @@ async function loadProjectPages(
   );
 
   const pageItems = visible.map((row) => pageRowToDriveItem(row, audiences.get(row.id)));
-  return [...pageItems, ...trailing];
+  return withCanById([...pageItems, ...trailing], caps);
 }
 
 /** Load pages (folders + docs) for a single EducationOffering workspace.
@@ -600,7 +639,7 @@ async function loadEducationFiles(offeringId: string): Promise<DriveItem[]> {
       title: true,
       folderPageId: true,
       updatedAt: true,
-      currentVersion: { select: { sizeBytes: true } },
+      currentVersion: { select: { sizeBytes: true, contentType: true } },
     },
   });
   return rows.map((f) => ({
@@ -612,6 +651,7 @@ async function loadEducationFiles(offeringId: string): Promise<DriveItem[]> {
     updatedAt: f.updatedAt,
     href: `/documents/file/${f.id}`,
     sizeBytes: f.currentVersion?.sizeBytes ?? null,
+    contentType: f.currentVersion?.contentType ?? null,
   }));
 }
 
@@ -654,7 +694,7 @@ async function loadEducationPages(
     },
   });
 
-  const { visible, audiences, trailing } = await resolveVisibleRows(
+  const { visible, audiences, trailing, caps } = await resolveVisibleRows(
     rows,
     userSub,
     request,
@@ -696,7 +736,7 @@ async function loadEducationPages(
           audience: audiences.get(row.id),
         },
     );
-  return [...pageItems, ...trailing];
+  return withCanById([...pageItems, ...trailing], caps);
 }
 
 /** Load pages (folders + docs) for the viewer's own Member drive — their
@@ -765,7 +805,7 @@ async function loadMemberFiles(userSub: string): Promise<DriveItem[]> {
       title: true,
       folderPageId: true,
       updatedAt: true,
-      currentVersion: { select: { sizeBytes: true } },
+      currentVersion: { select: { sizeBytes: true, contentType: true } },
     },
   });
   return rows.map((f) => ({
@@ -777,6 +817,7 @@ async function loadMemberFiles(userSub: string): Promise<DriveItem[]> {
     updatedAt: f.updatedAt,
     href: `/documents/file/${f.id}`,
     sizeBytes: f.currentVersion?.sizeBytes ?? null,
+    contentType: f.currentVersion?.contentType ?? null,
   }));
 }
 
@@ -798,7 +839,7 @@ async function loadLabFiles(userSub: string, request?: Request): Promise<DriveIt
       title: true,
       folderPageId: true,
       updatedAt: true,
-      currentVersion: { select: { sizeBytes: true } },
+      currentVersion: { select: { sizeBytes: true, contentType: true } },
     },
   });
   // Memoize canViewFile per distinct folderPageId: all files sharing the same
@@ -828,6 +869,7 @@ async function loadLabFiles(userSub: string, request?: Request): Promise<DriveIt
       updatedAt: f.updatedAt,
       href: `/documents/file/${f.id}`,
       sizeBytes: f.currentVersion?.sizeBytes ?? null,
+      contentType: f.currentVersion?.contentType ?? null,
     });
   });
   return out;
@@ -852,7 +894,7 @@ export const PROJECT_FILE_SELECT = {
   projectId: true,
   updatedAt: true,
   partnerVisible: true,
-  currentVersion: { select: { sizeBytes: true } },
+  currentVersion: { select: { sizeBytes: true, contentType: true } },
 } as const;
 
 export type ProjectFileRow = Prisma.ProjectFileGetPayload<{ select: typeof PROJECT_FILE_SELECT }>;
@@ -897,6 +939,7 @@ async function loadFiles(
     updatedAt: f.updatedAt,
     href: `/documents/file/${f.id}`,
     sizeBytes: f.currentVersion?.sizeBytes ?? null,
+    contentType: f.currentVersion?.contentType ?? null,
     partnerVisible: f.partnerVisible,
   }));
 }
@@ -1140,7 +1183,7 @@ export async function loadDriveScope({
       loadMemberPages(userSub, request),
       loadMemberFiles(userSub),
     ]);
-    return [...pages, ...files];
+    return [...pages, ...files].map((item) => ({ ...item, can: FULL_CAN }));
   }
 
   if (scope.kind === "Lab") {
@@ -1157,7 +1200,14 @@ export async function loadDriveScope({
       canManageAgreements ? loadAgreements(linkedProcessMap) : Promise.resolve([] as DriveItem[]),
       canManageAgreements ? loadRubrics(linkedProcessMap) : Promise.resolve([] as DriveItem[]),
     ]);
-    return [...withFileAudience([...pages, ...files], true), ...agreements, ...rubrics];
+    const alumnus = (await getUserRoles(userSub, request)).isAlumni;
+    const looseFile = alumnus ? NO_CAN : FULL_CAN;
+    const managed = (item: DriveItem): DriveItem => ({ ...item, can: { edit: true, organize: true, delete: false, share: false } });
+    return [
+      ...withFileCan(withFileAudience([...pages, ...files], true), looseFile),
+      ...agreements.map(managed),
+      ...rubrics.map(managed),
+    ];
   }
 
   // EducationOffering scope — pages + uploaded files.
@@ -1167,7 +1217,8 @@ export async function loadDriveScope({
       loadEducationPages(offeringId, userSub, request, linkedProcessMap),
       loadEducationFiles(offeringId),
     ]);
-    return withFileAudience([...pages, ...files], false);
+    const manager = await isOfferingManager(userSub, offeringId);
+    return withFileCan(withFileAudience([...pages, ...files], false), manager ? FULL_CAN : NO_CAN);
   }
 
   // Project scope
@@ -1181,5 +1232,6 @@ export async function loadDriveScope({
     loadFiles([projectId], userSub, request, preloadedProjectFiles),
   ]);
 
-  return withFileAudience([...pages, ...files], false);
+  const member = (await isCore(userSub, request)) || (await isProjectMember(userSub, projectId, request));
+  return withFileCan(withFileAudience([...pages, ...files], false), member ? FULL_CAN : NO_CAN);
 }
