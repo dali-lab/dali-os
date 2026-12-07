@@ -64,7 +64,7 @@ and a card is a quiet cool step **darker** than it.
 | `os-card` | `#f3f6f9` | `#2b2b36` | Cards, menus, dialogs |
 | `os-card-hover` | `#eaf3f8` | `#323240` | Hovered card |
 | `os-band` | `#1b2a47` | `#2f4d7d` | Project band header ground (a pattern cover swaps in its card color) |
-| `os-well` | `#eaeff5` | `#26262f` | Inputs, nested rows |
+| `os-well` | `#eaeff5` | `#222229` | Inputs, nested rows |
 | `os-container` | `#ccd7e2` | `#3f3f48` | Hairlines, chips, active fill |
 | `os-container-hi` | `#a9b9c9` | `#54545f` | Hover border |
 

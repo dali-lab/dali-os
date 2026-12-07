@@ -2,6 +2,7 @@ import { isCore, isProjectMember, isLabMemberOrAlum, getUserRoles } from "~/lib/
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { spaceDefaultAccess, type GeneralAccess } from "~/lib/general-access";
 import { itemCapabilities } from "~/lib/item-capabilities";
+import { offeringSpaceState, projectSpaceState } from "~/lib/space-access.server";
 import { sharePermissionForFile } from "~/lib/file-sharing.server";
 import { PERMISSION_RANK } from "~/lib/page-sharing.server";
 import type { SharePermission } from "~/generated/prisma/client";
@@ -17,7 +18,7 @@ export interface FileAccessShape {
   linkPermission?: string | null;
 }
 
-type Place = { view: boolean; edit: boolean; limited: boolean; folderGeneral?: GeneralAccess };
+type Place = { view: boolean; edit: boolean; limited: boolean; folderGeneral?: GeneralAccess; readOnly?: boolean };
 
 /** Access from where the file lives: the owner, its folder (the page access walk), its project or the Lab. */
 async function placeAccess(userSub: string, file: FileAccessShape, request?: Request): Promise<Place> {
@@ -25,6 +26,14 @@ async function placeAccess(userSub: string, file: FileAccessShape, request?: Req
     const owner = file.workspaceId === userSub;
     return { view: owner, edit: owner, limited: false };
   }
+  const offeringId = file.workspaceType === "EducationOffering" ? file.workspaceId : null;
+  const [project, offering] = await Promise.all([
+    file.projectId ? projectSpaceState(userSub, file.projectId, request) : null,
+    offeringId ? offeringSpaceState(userSub, offeringId, request) : null,
+  ]);
+  const ended = project?.archived === true || offering?.archived === true;
+  const core = await isCore(userSub, request);
+  const readOnly = ended && !core;
   if (file.folderPageId) {
     const access = await getPageAccess(userSub, file.folderPageId, request, { withSources: true });
     const isLab = !file.projectId && (file.workspaceType ?? "Lab") === "Lab";
@@ -35,19 +44,21 @@ async function placeAccess(userSub: string, file: FileAccessShape, request?: Req
       isAlumni: (isLab || isCoreFile) && access.canEdit ? (await getUserRoles(userSub, request)).isAlumni : false,
       canManageSharing: false,
     });
-    return { view: caps.view, edit: caps.edit, limited: access.limited === true, folderGeneral: access.generalAccess };
+    return { view: caps.view, edit: caps.edit && !readOnly, limited: access.limited === true, folderGeneral: access.generalAccess, readOnly };
   }
-  if (await isCore(userSub, request)) return { view: true, edit: true, limited: false };
+  if (core) return { view: true, edit: !readOnly, limited: false, readOnly };
   if (file.workspaceType === "Core") return { view: false, edit: false, limited: false };
-  const view = await isLabMemberOrAlum(userSub, request);
-  if (file.projectId) {
-    return { view, edit: await isProjectMember(userSub, file.projectId), limited: false };
+  const labView = await isLabMemberOrAlum(userSub, request);
+  if (file.projectId && project) {
+    const view = labView || (project.archived && project.pastReader);
+    const edit = !project.archived && !project.earlierOnly && (await isProjectMember(userSub, file.projectId));
+    return { view, edit, limited: false, readOnly };
   }
   if (file.workspaceType === "Lab") {
-    const edit = view && !(await getUserRoles(userSub, request)).isAlumni;
-    return { view, edit, limited: false };
+    const edit = labView && !(await getUserRoles(userSub, request)).isAlumni;
+    return { view: labView, edit, limited: false };
   }
-  return { view, edit: false, limited: false };
+  return { view: labView || (offering?.archived === true && offering.pastReader), edit: false, limited: false, readOnly };
 }
 
 export async function inheritedFileView(
@@ -109,6 +120,7 @@ export async function canEditFile(
   request?: Request,
 ): Promise<boolean> {
   const place = await placeAccess(userSub, file, request);
+  if (place.readOnly) return false;
   if (place.edit) return true;
   const level = await fileGrantLevel(userSub, file, request, place.limited, place.folderGeneral);
   return level === "Edit" || level === "FullAccess";
@@ -120,7 +132,9 @@ export async function canManageFileSharing(
   file: FileAccessShape,
   request?: Request,
 ): Promise<boolean> {
-  if ((await placeAccess(userSub, file, request)).edit) return true;
+  const place = await placeAccess(userSub, file, request);
+  if (place.readOnly) return false;
+  if (place.edit) return true;
   if (!file.id) return false;
   return (await sharePermissionForFile(file.id, userSub, request)) === "FullAccess";
 }

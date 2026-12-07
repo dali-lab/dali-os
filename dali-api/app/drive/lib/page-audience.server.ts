@@ -203,7 +203,7 @@ function localGeneralAccess(
   return { linkAccess, linkPermission };
 }
 
-type Core = Pick<Audience, "kind" | "label" | "permission"> & { viaScope?: boolean };
+type Core = Pick<Audience, "kind" | "label" | "permission" | "limitedCount"> & { viaScope?: boolean };
 
 function summarizeOne(
   viewerId: string,
@@ -252,6 +252,7 @@ function summarizeOne(
             label: `Limited to ${governingShares.length} ${governingShares.length === 1 ? "person or group" : "people and groups"}`,
             permission: highest(governingShares.map((s) => s.permission)),
             viaScope: true,
+            limitedCount: governingShares.length,
           };
         }
         return {

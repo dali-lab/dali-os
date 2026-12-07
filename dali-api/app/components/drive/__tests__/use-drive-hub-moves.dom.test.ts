@@ -50,6 +50,7 @@ function setup(over: Partial<DriveHubMovesOptions> = {}, confirm = true) {
     confirm: vi.fn(async (_opts: unknown) => confirm),
     info: vi.fn(),
     error: vi.fn(),
+    success: vi.fn(),
     revalidate: vi.fn(),
     hide: vi.fn(() => ({ settle: vi.fn() })),
     record: vi.fn((e) => e),
@@ -65,7 +66,7 @@ function setup(over: Partial<DriveHubMovesOptions> = {}, confirm = true) {
     scopeActionsMap,
     scopeActionsRef: { current: scopeActionsMap },
     dialog: { confirm: calls.confirm } as never,
-    toast: { info: calls.info, error: calls.error } as never,
+    toast: { info: calls.info, error: calls.error, success: calls.success } as never,
     history: { record: calls.record, undoEntry: calls.undoEntry } as never,
     revalidate: calls.revalidate,
     pendingHidden: { ids: new Set(), hide: calls.hide },
@@ -397,5 +398,76 @@ describe("useDriveHubMoves: drives that are not loaded yet", () => {
     await act(async () => result.current.onMoveToScope("lab", "education", [lab.items[0]], "course"));
     expect(moveCalls()).toHaveLength(1);
     expect(calls.error).not.toHaveBeenCalled();
+  });
+});
+
+describe("useDriveHubMoves: Copy to", () => {
+  const copyCalls = () => fetchMock.mock.calls.filter(([url]) => url === "/api/drive/copy");
+  const sent = () => JSON.parse(copyCalls()[0][1].body);
+  const project: DriveTreeScope = { id: "proj-1", label: "Bike Share", iconEmoji: null, items: [{ ...folder("pf"), can: { edit: true, organize: true, delete: true, share: true } } as DriveItem] };
+
+  async function pickAndCopy(item: DriveItem, dest: { driveId: string; folderId: string | null }, options: Partial<DriveHubMovesOptions> = {}) {
+    const setupResult = setup({ driveScopes: [lab, core, project], ...options });
+    let copied: Promise<void> | undefined;
+    act(() => {
+      copied = setupResult.result.current.requestCopy("lab", item);
+    });
+    expect(setupResult.result.current.movePicker).not.toBeNull();
+    await act(async () => setupResult.result.current.resolveMovePicker(dest));
+    await copied;
+    return setupResult;
+  }
+
+  it("opens the picker in copy mode: a copy may go back where it came from, and into My Drive", async () => {
+    const mine: DriveTreeScope = { id: "mine", label: "My Drive", iconEmoji: null, items: [] };
+    const { result } = setup({ driveScopes: [lab, mine, project] });
+    act(() => void result.current.requestCopy("lab", lab.items[0]));
+    expect(result.current.movePicker!.heading).toBe("Copy “Doc a” to…");
+    expect(result.current.movePicker!.drives.map((d) => d.id)).toContain("mine");
+    expect(result.current.movePicker!.disabledDest).toBeNull();
+  });
+
+  it("copies a document to the picked folder, with no confirm, and says where, with Open", async () => {
+    const onOpenDestination = vi.fn();
+    const { calls } = await pickAndCopy(lab.items[0], { driveId: "proj-1", folderId: "pf" }, { onOpenDestination });
+    expect(sent()).toEqual({ item: { type: "page", id: "a" }, target: { folderId: "pf" } });
+    expect(calls.confirm).not.toHaveBeenCalled();
+    const [message, opts] = calls.success.mock.calls[0];
+    expect(message).toContain("Copied “Doc a” to");
+    expect(message).toContain("Bike Share");
+    await act(async () => opts.actions[0].onClick());
+    expect(opts.actions[0].label).toBe("Open");
+    expect(onOpenDestination).toHaveBeenCalledWith("proj-1", "pf");
+    expect(calls.revalidate).toHaveBeenCalledWith(["proj-1"]);
+  });
+
+  it("sends files as files", async () => {
+    await pickAndCopy({ ...doc("x"), type: "file" } as DriveItem, { driveId: "core", folderId: "cf" });
+    expect(sent().item).toEqual({ type: "file", id: "x" });
+  });
+
+  it("counts what came along with a folder", async () => {
+    fetchMock.mockImplementation(async (url: string) => ({ ok: true, json: async () => (url === "/api/drive/copy" ? { id: "n", pages: 4, files: 2 } : {}) }));
+    const { calls } = await pickAndCopy(folder("f1"), { driveId: "core", folderId: "cf" });
+    expect(calls.success.mock.calls[0][0]).toContain("and 5 items inside");
+  });
+
+  it("reports the server's reason when a copy is refused, and does not say Copied", async () => {
+    fetchMock.mockImplementation(async () => ({ ok: false, json: async () => ({ error: "You can't put things in that folder" }) }));
+    const { calls } = await pickAndCopy(lab.items[0], { driveId: "core", folderId: "cf" });
+    expect(calls.error).toHaveBeenCalledWith("You can't put things in that folder");
+    expect(calls.success).not.toHaveBeenCalled();
+  });
+
+  it("does nothing when the picker is cancelled", async () => {
+    const { result, calls } = setup();
+    let copied: Promise<void> | undefined;
+    act(() => {
+      copied = result.current.requestCopy("lab", lab.items[0]);
+    });
+    await act(async () => result.current.resolveMovePicker(null));
+    await copied;
+    expect(copyCalls()).toHaveLength(0);
+    expect(calls.success).not.toHaveBeenCalled();
   });
 });

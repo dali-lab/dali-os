@@ -8,13 +8,14 @@ export type MenuEntry =
   | "share"
   | "partner"
   | "rename"
+  | "copy"
   | "move"
   | "delete";
 
 /** Which actions a row's menu offers, in order. Rename, Move and Delete stay listed when the viewer lacks the capability, so the menu can say why they are off. */
 export function menuEntries(
   item: DriveItem,
-  caps: { share: boolean; favorite: boolean; partner: boolean; readOnly?: boolean },
+  caps: { share: boolean; favorite: boolean; partner: boolean; readOnly?: boolean; copy?: boolean },
 ): MenuEntry[] {
   if (item.type === "folder" && item.system) return ["open"];
   const isPage = item.type === "doc" || item.type === "folder";
@@ -23,6 +24,8 @@ export function menuEntries(
   if ((isPage || item.type === "form") && caps.favorite) entries.push("favorite");
   if ((isPage || item.type === "form" || item.type === "file") && caps.share && canDo(item, "share")) entries.push("share");
   if ((item.type === "doc" || item.type === "file") && caps.partner) entries.push("partner");
+  const copyable = item.type === "file" || item.type === "folder" || (item.type === "doc" && !item.isNotebook);
+  if (caps.copy && copyable) entries.push("copy");
   if (!caps.readOnly && (isPage || item.type === "file" || item.type === "form" || item.type === "agreement")) {
     entries.push("rename");
   }

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
+vi.mock("~/lib/space-access.server", () => ({ projectSpaceState: vi.fn(), offeringSpaceState: vi.fn() }));
 vi.mock("~/lib/db.server", () => ({
   prisma: {
     page: { findUnique: vi.fn(), findFirst: vi.fn(), findMany: vi.fn() },
@@ -30,6 +31,8 @@ vi.mock("~/lib/groups.server", () => ({
 import { prisma } from "~/lib/db.server";
 import { isCore, isProjectMember, isLabMemberOrAlum } from "~/lib/roles";
 import { partnerHasProjectAccess, partnerOrgIdsForUser } from "~/partners/lib/partner-access";
+import { offeringSpaceState, projectSpaceState } from "~/lib/space-access.server";
+import { OPEN_OFFERING, OPEN_PROJECT } from "~/lib/__tests__/space-access.mock";
 import { resolveGroupMembers, listVisibleGroupIdsForUser } from "~/lib/groups.server";
 import {
   getPageAccess,
@@ -47,6 +50,8 @@ beforeEach(() => {
   vi.mocked(isCore).mockResolvedValue(false);
   vi.mocked(isProjectMember).mockResolvedValue(false);
   vi.mocked(isLabMemberOrAlum).mockResolvedValue(false);
+  vi.mocked(projectSpaceState).mockResolvedValue(OPEN_PROJECT);
+  vi.mocked(offeringSpaceState).mockResolvedValue(OPEN_OFFERING);
   vi.mocked(partnerHasProjectAccess).mockResolvedValue(false);
   vi.mocked(partnerOrgIdsForUser).mockResolvedValue([]);
   vi.mocked(resolveGroupMembers).mockResolvedValue([]);
@@ -322,7 +327,7 @@ describe("EducationOffering workspace", () => {
     page({ workspaceType: "EducationOffering", workspaceId: "offering-1", ...over });
 
   it("allows instructor full access", async () => {
-    mockPrisma.instructorAssignment.findFirst.mockResolvedValue({ id: "ia-1" });
+    vi.mocked(offeringSpaceState).mockResolvedValue({ ...OPEN_OFFERING, instructor: true, pastReader: true });
     const result = await getPageAccess("instructor", eduPage());
     expect(result).toEqual(full);
   });
@@ -550,7 +555,7 @@ function tree(rows: Array<Record<string, unknown>>, shares: Share[] = []) {
   mockPrisma.pageShare.findMany.mockImplementation(async ({ where }: any) =>
     shares.filter((s) => where.pageId.in.includes(s.pageId)),
   );
-  return (id: string) => byId.get(id)!;
+  return (id: string) => byId.get(id)! as any;
 }
 const node = (id: string, parentPageId: string | null, over: Record<string, unknown> = {}) =>
   page({ id, parentPageId, scopeKind: null, ...over });
@@ -1021,5 +1026,94 @@ describe("notebook tabs inherit from the notebook", () => {
     const get = tree([notebook, tab()], [share("nb1", "Edit")]);
     expect(await getPageAccess("viewer", get("tab1"), undefined, { ignoreShares: true })).toEqual(denied());
     expect(mockPrisma.pageShare.findMany).not.toHaveBeenCalled();
+  });
+});
+
+// ── Ended spaces and earlier terms ───────────────────────────────────────────
+describe("ended project and course spaces", () => {
+  const view = { canView: true, canEdit: false, canComment: true };
+  const projectPage = (over: Record<string, unknown> = {}) =>
+    page({ workspaceType: "Project", workspaceId: "proj-1", ...over });
+  const eduPage = (over: Record<string, unknown> = {}) =>
+    page({ workspaceType: "EducationOffering", workspaceId: "offering-1", ...over });
+  const archivedProject = { archived: true, earlierOnly: false, pastReader: false };
+
+  it("lets a team member from any term view an archived project, not edit it", async () => {
+    vi.mocked(projectSpaceState).mockResolvedValue({ ...archivedProject, pastReader: true });
+    vi.mocked(isProjectMember).mockResolvedValue(true);
+    expect(await getPageAccess("member", projectPage())).toEqual(view);
+  });
+
+  it("lets a term's PI view an archived project when they are not otherwise on it", async () => {
+    vi.mocked(projectSpaceState).mockResolvedValue({ ...archivedProject, pastReader: true });
+    expect(await getPageAccess("pi", projectPage())).toEqual(view);
+  });
+
+  it("keeps full access for Core and Admin on an archived project", async () => {
+    vi.mocked(projectSpaceState).mockResolvedValue(archivedProject);
+    vi.mocked(isCore).mockResolvedValue(true);
+    expect(await getPageAccess("core", projectPage())).toEqual(full);
+  });
+
+  it("keeps edit shares from editing an archived project", async () => {
+    vi.mocked(projectSpaceState).mockResolvedValue(archivedProject);
+    withShare("Edit", "outsider");
+    const result = await getPageAccess("outsider", projectPage());
+    expect(result.canView).toBe(true);
+    expect(result.canEdit).toBe(false);
+  });
+
+  it("keeps a limited folder in an archived project editable for Core and read-only for its creator", async () => {
+    vi.mocked(projectSpaceState).mockResolvedValue(archivedProject);
+    expect(await getPageAccess("maker", projectPage({ scopeKind: "Private", createdById: "maker" }))).toEqual(view);
+    vi.mocked(isCore).mockResolvedValue(true);
+    const result = await getPageAccess("core", projectPage({ scopeKind: "Private" }));
+    expect(result).toEqual(full);
+  });
+
+  it("keeps lab members' view of an archived project, as before", async () => {
+    vi.mocked(projectSpaceState).mockResolvedValue(archivedProject);
+    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    expect(await getPageAccess("lab-member", projectPage())).toEqual(view);
+  });
+
+  it("denies a stranger on an archived project", async () => {
+    vi.mocked(projectSpaceState).mockResolvedValue(archivedProject);
+    expect(await getPageAccess("stranger", projectPage())).toEqual(denied());
+  });
+
+  it("gives people from an earlier term of an active project view only", async () => {
+    vi.mocked(projectSpaceState).mockResolvedValue({ archived: false, earlierOnly: true, pastReader: true });
+    vi.mocked(isProjectMember).mockResolvedValue(true);
+    expect(await getPageAccess("earlier", projectPage())).toEqual(view);
+  });
+
+  it("keeps edit for the current team and for Core on an active project", async () => {
+    vi.mocked(isProjectMember).mockResolvedValue(true);
+    expect(await getPageAccess("current", projectPage())).toEqual(full);
+    vi.mocked(isProjectMember).mockResolvedValue(false);
+    vi.mocked(isCore).mockResolvedValue(true);
+    expect(await getPageAccess("core", projectPage())).toEqual(full);
+  });
+
+  it("lets approved applicants and instructors view an archived course, not edit it", async () => {
+    vi.mocked(offeringSpaceState).mockResolvedValue({ archived: true, pastReader: true, instructor: false });
+    expect(await getPageAccess("student", eduPage())).toEqual(view);
+    vi.mocked(offeringSpaceState).mockResolvedValue({ archived: true, pastReader: true, instructor: true });
+    expect(await getPageAccess("instructor", eduPage())).toEqual(view);
+  });
+
+  it("keeps full access for Core on an archived course", async () => {
+    vi.mocked(offeringSpaceState).mockResolvedValue({ archived: true, pastReader: false, instructor: false });
+    vi.mocked(isCore).mockResolvedValue(true);
+    expect(await getPageAccess("core", eduPage())).toEqual(full);
+  });
+
+  it("keeps lab members' view of an archived course and denies strangers", async () => {
+    vi.mocked(offeringSpaceState).mockResolvedValue({ archived: true, pastReader: false, instructor: false });
+    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    expect(await getPageAccess("lab-member", eduPage())).toEqual(view);
+    vi.mocked(isLabMemberOrAlum).mockResolvedValue(false);
+    expect(await getPageAccess("stranger", eduPage())).toEqual(denied());
   });
 });

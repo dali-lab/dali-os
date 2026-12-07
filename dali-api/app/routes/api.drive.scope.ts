@@ -5,6 +5,7 @@ import { resolveTermFilter } from "~/lib/terms";
 import { buildDriveScopeArgs } from "~/drive/lib/drive-scope-args.server";
 import { loadDriveScopeContents } from "~/drive/lib/drive-scopes.server";
 import { loadItemTagIds } from "~/drive/lib/drive-hub.server";
+import { isFeatureEnabled } from "~/lib/feature-flags.server";
 
 const MAX_SCOPES = 12;
 
@@ -20,6 +21,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     isCore: roles.isCore,
     termId: termFilter.isAll ? null : termFilter.termId,
     request,
+    withOwners: await isFeatureEnabled("drive-spaces", gate.auth.user.sub, roles, request),
   });
   const scopes = await loadDriveScopeContents(args, scopeIds);
   if (scopes.length === 0) return Response.json({ error: "Drive not found" }, { status: 404 });

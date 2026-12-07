@@ -192,7 +192,7 @@
   --color-os-on-band-meta: rgba(255, 255, 255, 0.78);  /* band meta line */
   --color-os-band-line:    rgba(255, 255, 255, 0.28);  /* chip borders */
   --color-os-band-chip:    rgba(20, 24, 34, 0.5);  /* chip fill over the band */
-  --color-os-well:         #26262f;  /* inputs, nested rows */
+  --color-os-well:         #222229;  /* inputs, nested rows */
   --color-os-container:    #3f3f48;  /* borders, chips, active fill */
   --color-os-container-hi: #54545f;  /* hover border */
   /* The page accent follows the mode: the shell sets --mode-accent (the active

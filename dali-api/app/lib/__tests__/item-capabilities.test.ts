@@ -112,4 +112,14 @@ describe("itemCapabilities", () => {
       expect(itemCapabilities({ ...base, workspaceType: "Project", isAlumni: true, access: editor }).edit).toBe(true);
     });
   });
+
+  it("takes edit, organize, delete and share from everyone in an ended space", () => {
+    expect(itemCapabilities({ ...base, access: editor, canManageSharing: true, readOnlySpace: true })).toEqual({
+      view: true,
+      edit: false,
+      organize: false,
+      delete: false,
+      share: false,
+    });
+  });
 });

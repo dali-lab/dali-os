@@ -99,3 +99,9 @@ export function destinationLabel(scope: PathScope, folderId: string | null): str
   }
   return pathLabel([scope.label, ...chain]);
 }
+
+/** `Copied “X” to Core ▸ Meetings`, with how many items came along for a folder. */
+export function copiedToast({ title, destination, inside = 0 }: { title: string; destination?: string | null; inside?: number }): string {
+  const within = inside > 0 ? ` and ${countOf(inside)} inside` : "";
+  return `Copied ${quoted(title)}${within}${into(destination)}`;
+}
