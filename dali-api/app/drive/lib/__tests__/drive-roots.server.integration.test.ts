@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import { prisma } from "~/lib/db.server";
 import { ensureHiringFolder, findHiringFolder } from "~/drive/lib/drive-roots.server";
+import { ensureCoreGroup } from "~/lib/groups.server";
 
 describe("ensureHiringFolder against Postgres", () => {
   it("takes the lock, creates one Hiring folder, and returns it on every concurrent call", async () => {
+    await ensureCoreGroup();
     const user = await prisma.user.create({
       data: { firstName: "Ada", lastName: "Tester", daliEmail: "ada-hiring@example.edu" },
     });

@@ -110,7 +110,7 @@ export function itemMenuItems(
       {canRename &&
         guarded(
           "rename",
-          <Menu.Item icon={<Pencil className="h-3.5 w-3.5" />} disabled={off("rename")} onSelect={() => actions.onRename(item)}>
+          <Menu.Item icon={<Pencil className="h-3.5 w-3.5" />} disabled={off("rename")} onSelect={() => setTimeout(() => actions.onRename(item), 0)}>
             Rename
           </Menu.Item>,
         )}
