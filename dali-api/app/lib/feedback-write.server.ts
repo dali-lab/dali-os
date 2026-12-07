@@ -3,7 +3,7 @@ import { emit, memberActor, withEvents } from "~/lib/events/emit.server";
 type Author = { userId: string; core: boolean };
 
 export async function createFeedbackPost(
-  input: { authorId: string; body: string; screenshotKey: string | null; pagePath: string | null },
+  input: { authorId: string; body: string; screenshotKey: string | null; pagePath: string | null; alumni: boolean },
   request?: Request,
 ) {
   await withEvents(async (tx) => {

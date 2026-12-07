@@ -1679,6 +1679,8 @@ model FeedbackPost {
   screenshotKey String?
   // The page the author was on when they opened the composer.
   pagePath      String?
+  // Written by an alum: alumni see only these, members and Core see both.
+  alumni        Boolean  @default(false)
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
@@ -1687,6 +1689,7 @@ model FeedbackPost {
   comments  FeedbackComment[]
 
   @@index([createdAt])
+  @@index([alumni, createdAt])
 }
 
 // Same toggle semantics as DocCommentReaction: one row per (post, user, emoji).
