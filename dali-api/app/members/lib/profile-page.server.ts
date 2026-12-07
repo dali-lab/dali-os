@@ -63,7 +63,8 @@ import { rotateWalletSecret } from "~/wallet/lib/wallet-token.server";
 import { pushWalletPassUpdate } from "~/wallet/lib/wallet-apns.server";
 import { walletAppleConfigured } from "~/wallet/lib/wallet-apple.server";
 import { walletGoogleConfigured } from "~/wallet/lib/wallet-google.server";
-import { hasOutgoingCoffeeChat, sendCoffeeChatInvite } from "~/members/lib/coffee-chat.server";
+import { loadRequestsBetween, sendCoffeeChatInvite } from "~/members/lib/coffee-chat.server";
+import type { RequestsBetween } from "~/members/lib/coffee-chat";
 import {
   dateToMonth,
   parseWorkExperience,
@@ -161,10 +162,8 @@ export type ProfilePageData = {
   /** The stored resume; the file key never leaves the server. Null unless the
    *  viewer is the member or an admin. */
   resume: { fileName: string; uploadedAt: string; sizeBytes: number | null } | null;
-  /** The viewer's own anonymous coffee chat invite to this member is out.
-   *  Never reflects invites this member sent. */
-  coffeeChatSent: boolean;
-  resumeReviewSent: boolean;
+  /** Requests between the viewer and this member, in both directions. */
+  requests: RequestsBetween;
   /** Their "I'm open to" toggles; the first two also gate the request buttons. */
   openTo: OpenToChoices & { portfolioReviews: boolean };
   canEdit: boolean;
@@ -335,6 +334,12 @@ async function loadProjectAssignments(
 
 // Admin is an access grant and "Lab Member" is what everyone on the page is,
 // so neither counts as a hired role.
+const EMPTY_REQUESTS: RequestsBetween = {
+  coffeeChat: { state: "open" },
+  resumeReview: { state: "open" },
+  history: [],
+};
+
 async function loadHiredRoles(targetId: string, term: { id: string } | null) {
   if (!term) return [[], [], [], []] as const;
   return Promise.all([
@@ -617,8 +622,7 @@ export async function loadProfilePage({
     favoriteIds,
     compliance,
     education,
-    coffeeChatSent,
-    resumeReviewSent,
+    requests,
     mentorshipPanel,
   ] = await Promise.all([
     prisma.domain.findMany({
@@ -643,8 +647,7 @@ export async function loadProfilePage({
     favoritePageIds(viewerId),
     canSeeCompliance ? loadCompliance(targetId, term, roles.isStaff) : null,
     canSeeEducation ? getEducationProfile(targetId) : null,
-    isSelf ? false : hasOutgoingCoffeeChat(viewerId, targetId),
-    isSelf ? false : hasOutgoingCoffeeChat(viewerId, targetId, "ResumeReview"),
+    isSelf ? EMPTY_REQUESTS : loadRequestsBetween(viewerId, targetId),
     viewerCanSeeMentorshipPanel ? loadMentorshipPanel(viewerId, targetId) : null,
   ]);
 
@@ -748,8 +751,7 @@ export async function loadProfilePage({
       resumeKey && resumeFileName && resumeUploadedAt && (isSelf || adminViewer)
         ? { fileName: resumeFileName, uploadedAt: resumeUploadedAt.toISOString(), sizeBytes: resumeSizeBytes }
         : null,
-    coffeeChatSent,
-    resumeReviewSent,
+    requests,
     openTo: {
       coffeeChats: openToCoffeeChats,
       resumeReviews: openToResumeReviews,

@@ -19,7 +19,7 @@ vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: vi.fn() }));
 vi.mock("~/wallet/lib/wallet-token.server", () => ({ rotateWalletSecret: vi.fn() }));
 vi.mock("~/wallet/lib/wallet-apns.server", () => ({ pushWalletPassUpdate: vi.fn() }));
 vi.mock("~/lib/geocode.server", () => ({ geocodePlace: vi.fn() }));
-vi.mock("~/members/lib/coffee-chat.server", () => ({ sendCoffeeChatInvite: vi.fn(), hasOutgoingCoffeeChat: vi.fn() }));
+vi.mock("~/members/lib/coffee-chat.server", () => ({ sendCoffeeChatInvite: vi.fn(), loadRequestsBetween: vi.fn() }));
 vi.mock("~/admin/lib/eligibility.server", () => ({
   applyEligibilityWithNotify: vi.fn(),
   removeEligibility: vi.fn(),

@@ -130,8 +130,7 @@ export function MemberProfileView({
     showReviewsRow,
     isSelf,
     resume,
-    coffeeChatSent,
-    resumeReviewSent,
+    requests,
     openTo,
     canEdit,
     canManageEligibility,
@@ -225,8 +224,7 @@ export function MemberProfileView({
         photoUrlResolved={photoUrlResolved}
         canEdit={canEdit}
         isSelf={isSelf}
-        coffeeChatSent={coffeeChatSent}
-        resumeReviewSent={resumeReviewSent}
+        requests={requests}
         openTo={openTo}
         isStaff={isStaff}
         isAlumni={isAlumni}
@@ -339,8 +337,7 @@ function MemberHeader({
   photoUrlResolved,
   canEdit,
   isSelf,
-  coffeeChatSent,
-  resumeReviewSent,
+  requests,
   openTo,
   isStaff,
   isAlumni,
@@ -353,8 +350,7 @@ function MemberHeader({
   photoUrlResolved: string | null;
   canEdit: boolean;
   isSelf: boolean;
-  coffeeChatSent: boolean;
-  resumeReviewSent: boolean;
+  requests: ProfilePageData["requests"];
   openTo: ProfilePageData["openTo"];
   isStaff: boolean;
   isAlumni: boolean;
@@ -387,8 +383,7 @@ function MemberHeader({
             isSelf={isSelf}
             openTo={openTo}
             firstName={member.firstName}
-            coffeeChatSent={coffeeChatSent}
-            resumeReviewSent={resumeReviewSent}
+            requests={requests}
           />
         </div>
 

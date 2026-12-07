@@ -1,11 +1,13 @@
-import { Form, Link, useActionData, useLoaderData, useNavigation } from "react-router";
+import { useState } from "react";
+import { Link, useActionData, useLoaderData, useNavigation, useSubmit } from "react-router";
 import { Coffee, FileText } from "lucide-react";
 import type { Route } from "./+types/coffee-chats.$id";
 import { requireAuth, redirectNonMemberToPortal } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { loadCoffeeChat, respondToCoffeeChat } from "~/members/lib/coffee-chat.server";
-import { inviteCopy, KIND_HEADINGS } from "~/members/lib/coffee-chat";
+import { inviteCopy, KIND_HEADINGS, parseDeclineReason } from "~/members/lib/coffee-chat";
+import { DeclineReasonModal } from "~/members/components/CoffeeChatDecline";
 
 const heading = (data: unknown) =>
   KIND_HEADINGS[(data as { chat?: { kind?: keyof typeof KIND_HEADINGS } } | undefined)?.chat?.kind ?? "CoffeeChat"];
@@ -37,15 +39,25 @@ export async function action({ request, params }: Route.ActionArgs) {
     return redirectToLogin(request);
   }
   const form = await request.formData();
-  return respondToCoffeeChat(params.id, auth.user.sub, form.get("answer") === "accept");
+  const accept = form.get("answer") === "accept";
+  const parsed = accept ? { reason: null } : parseDeclineReason(form.get("reason"));
+  if ("error" in parsed) return { error: parsed.error };
+  const error = await respondToCoffeeChat(params.id, auth.user.sub, accept, parsed.reason);
+  if (error) return error;
+  if (!accept) return { ok: true as const };
+  const chat = await loadCoffeeChat(params.id, auth.user.sub);
+  return { ok: true as const, email: chat?.other.email ?? null };
 }
 
 export default function CoffeeChat() {
   const { chat } = useLoaderData<typeof loader>();
   const actionData = useActionData<typeof action>();
   const busy = useNavigation().state !== "idle";
+  const submit = useSubmit();
+  const [declining, setDeclining] = useState(false);
+  const firstName = chat.other.name.split(" ")[0];
 
-  const { title, detail } = inviteCopy(chat, chat.other?.name ?? null);
+  const { title, detail } = inviteCopy(chat, chat.other.name);
   const Icon = chat.kind === "ResumeReview" ? FileText : Coffee;
 
   return (
@@ -59,39 +71,48 @@ export default function CoffeeChat() {
           <div className="min-w-0">
             <h2 className="text-lg font-semibold text-foreground">{title}</h2>
             <p className="mt-1 text-sm text-os-grey">{detail}</p>
+            <p className="mt-1 text-xs text-os-grey">{chat.other.detail}</p>
           </div>
         </div>
 
-        {actionData?.error && (
+        {actionData && "error" in actionData && actionData.error && (
           <p className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
             {actionData.error}
           </p>
         )}
 
         {chat.role === "recipient" && chat.status === "Pending" && (
-          <Form method="post" className="flex gap-2">
-            <Button type="submit" name="answer" value="accept" disabled={busy}>
+          <div className="flex gap-2">
+            <Button onClick={() => submit({ answer: "accept" }, { method: "post" })} disabled={busy}>
               Accept
             </Button>
-            <Button type="submit" name="answer" value="decline" variant="secondary" disabled={busy}>
+            <Button variant="secondary" onClick={() => setDeclining(true)} disabled={busy}>
               Decline
             </Button>
-          </Form>
-        )}
-
-        {chat.status === "Accepted" && chat.other && (
-          <div className="flex flex-wrap gap-2">
-            <Link to={`/members/${chat.other.id}`} className={buttonClasses("primary", "md")}>
-              View profile
-            </Link>
-            {chat.other.email && (
-              <a href={`mailto:${chat.other.email}`} className={buttonClasses("secondary", "md")}>
-                Email {chat.other.name.split(" ")[0]}
-              </a>
-            )}
           </div>
         )}
+
+        <div className="flex flex-wrap gap-2">
+          <Link to={`/members/${chat.other.id}`} className={buttonClasses(chat.status === "Accepted" ? "primary" : "secondary", "md")}>
+            View profile
+          </Link>
+          {chat.status === "Accepted" && chat.other.email && (
+            <a href={`mailto:${chat.other.email}`} className={buttonClasses("secondary", "md")}>
+              Email {firstName}
+            </a>
+          )}
+        </div>
       </article>
+      <DeclineReasonModal
+        open={declining}
+        firstName={firstName}
+        busy={busy}
+        onClose={() => setDeclining(false)}
+        onDecline={(reason) => {
+          submit({ answer: "decline", reason }, { method: "post" });
+          setDeclining(false);
+        }}
+      />
     </div>
   );
 }
