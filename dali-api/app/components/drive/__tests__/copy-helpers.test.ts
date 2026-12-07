@@ -21,7 +21,7 @@ describe("copiedToast", () => {
 
 describe("copyDriveItem", () => {
   it("posts the item and its destination to the copy route", async () => {
-    const fetchMock = vi.fn(async () => new Response("{}"));
+    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => new Response("{}"));
     vi.stubGlobal("fetch", fetchMock);
     await copyDriveItem(item("doc"), "folder-1");
     await copyDriveItem(item("file"), null, { workspaceType: "Member", workspaceId: "u1" });

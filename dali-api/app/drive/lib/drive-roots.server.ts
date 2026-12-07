@@ -180,7 +180,7 @@ export async function ensureHiringFolder(createdById: string): Promise<string> {
   if (existing) return existing;
   const coreRootId = await ensureRoot("core", createdById);
   return withEvents(async (tx) => {
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(${HIRING_FOLDER_LOCK_KEY})`;
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(${HIRING_FOLDER_LOCK_KEY})`;
     const raced = await tx.page.findFirst({ where: HIRING_FOLDER_WHERE, select: { id: true } });
     if (raced) return raced.id;
     const last = await tx.page.findFirst({

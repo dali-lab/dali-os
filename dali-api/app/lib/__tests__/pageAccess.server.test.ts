@@ -555,7 +555,7 @@ function tree(rows: Array<Record<string, unknown>>, shares: Share[] = []) {
   mockPrisma.pageShare.findMany.mockImplementation(async ({ where }: any) =>
     shares.filter((s) => where.pageId.in.includes(s.pageId)),
   );
-  return (id: string) => byId.get(id)!;
+  return (id: string) => byId.get(id)! as any;
 }
 const node = (id: string, parentPageId: string | null, over: Record<string, unknown> = {}) =>
   page({ id, parentPageId, scopeKind: null, ...over });

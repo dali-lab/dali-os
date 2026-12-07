@@ -19,7 +19,7 @@
 
 import { prisma } from "~/lib/db.server";
 import { pageOpenHref } from "~/drive/lib/page-href";
-import { getPageAccess, getPageAccessBulk, governingScopeMap, layerRowsById, PAGE_ACCESS_SELECT } from "~/lib/pageAccess.server";
+import { getPageAccess, getPageAccessBulk, governingScopeMap, layerRowsById, PAGE_ACCESS_SELECT, type AncestorRow } from "~/lib/pageAccess.server";
 import { canViewFile } from "~/lib/fileAccess.server";
 import { isCore, isProjectMember, getUserRoles } from "~/lib/roles";
 import { offeringSpaceState, projectSpaceState } from "~/lib/space-access.server";
@@ -292,7 +292,7 @@ type AudienceRow = Parameters<typeof summarizeAudience>[1][number];
 function audiencesFor(
   userSub: string,
   visible: AudienceRow[],
-  governing: Parameters<typeof getPageAccessBulk>[4],
+  governing: ReadonlyMap<string, AncestorRow | null>,
   canManage: (row: AudienceRow) => boolean,
 ) {
   const byId = new Map(visible.map((r) => [r.id, r]));
