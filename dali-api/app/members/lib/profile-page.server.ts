@@ -544,7 +544,6 @@ export async function loadProfilePage({
       openToCoffeeChats: true,
       openToResumeReviews: true,
       openToPortfolioReviews: true,
-      openToPartnerReferrals: true,
       openToMentoring: true,
       openToSpeaking: true,
       funFact: true,
@@ -713,7 +712,6 @@ export async function loadProfilePage({
     openToCoffeeChats,
     openToResumeReviews,
     openToPortfolioReviews,
-    openToPartnerReferrals,
     openToMentoring,
     openToSpeaking,
     ...memberFields
@@ -756,7 +754,6 @@ export async function loadProfilePage({
       coffeeChats: openToCoffeeChats,
       resumeReviews: openToResumeReviews,
       portfolioReviews: openToPortfolioReviews,
-      partnerReferrals: openToPartnerReferrals,
       mentoring: openToMentoring,
       speaking: openToSpeaking,
     },
@@ -790,7 +787,7 @@ export type ProfileActionResult =
   | { imported: number }
   | null;
 
-async function importExperiences(
+export async function importExperiences(
   form: FormData,
   viewerId: string,
   targetId: string,
@@ -946,7 +943,6 @@ export async function runProfileAction({
           openTo: openToPatch({
             coffeeChats: on("coffeeChats"),
             resumeReviews: on("resumeReviews"),
-            partnerReferrals: on("partnerReferrals"),
             mentoring: on("mentoring"),
             speaking: on("speaking"),
           }),

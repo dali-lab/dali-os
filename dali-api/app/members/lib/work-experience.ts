@@ -55,13 +55,14 @@ export type WorkExperienceInput = {
   description: string | null;
   location: string | null;
   workMode: WorkMode | null;
-  startDate: Date;
+  startDate: Date | null;
   endDate: Date | null;
 };
 
 /** Validate the card's form. An empty endMonth means a current job. */
 export function parseWorkExperience(
   get: (field: string) => string,
+  opts: { startOptional?: boolean } = {},
 ): { ok: true; value: WorkExperienceInput } | { ok: false; error: string } {
   const text = (field: string) => get(field).trim();
   const company = text("company");
@@ -69,11 +70,13 @@ export function parseWorkExperience(
   if (!company || !position) return { ok: false, error: "Company and position are required." };
 
   const startDate = monthToDate(text("startMonth"));
-  if (!startDate) return { ok: false, error: "Pick a start month." };
+  if (!startDate && !(opts.startOptional && text("startMonth") === "")) {
+    return { ok: false, error: "Pick a start month." };
+  }
   const endRaw = text("endMonth");
   const endDate = endRaw ? monthToDate(endRaw) : null;
   if (endRaw && !endDate) return { ok: false, error: "Pick an end month, or mark the job as current." };
-  if (endDate && endDate < startDate) return { ok: false, error: "The end can't be before the start." };
+  if (endDate && startDate && endDate < startDate) return { ok: false, error: "The end can't be before the start." };
 
   const modeRaw = text("workMode");
   const workMode = WORK_MODES.find((m) => m.value === modeRaw)?.value ?? null;

@@ -1,27 +1,29 @@
-import { prisma } from "~/lib/db.server";
 import { BadRequestError } from "~/lib/http-error";
 import { normalizeEmailAddress } from "~/lib/user-email.server";
 import {
-  DIETARY_CHOICES,
   QUEST_FIELDS,
   birthdayFromParts,
   choiceLabel,
+  isRecordConfirmKey,
   nextQuestField,
   renderQuestion,
   type ChoiceFieldKey,
   type QuestField,
   type QuestProfile,
   type QuestionContext,
+  type RolesRound,
 } from "~/alumni/lib/quest";
+import { DIETARY_OPTIONS } from "~/alumni/lib/alumni-onboarding";
+import { prisma } from "~/lib/db.server";
 import { confirmQuestField, loadQuestState, questProgress } from "~/alumni/lib/alumni-game.server";
-import { saveBasedIn } from "~/alumni/lib/alumni-onboarding.server";
+import { saveBasedIn, saveHometown } from "~/alumni/lib/alumni-onboarding.server";
 import {
-  listLegacyProjects,
   listRoleOptions,
+  saveOverallRoles,
   setLegacyRole,
-  type LegacyProject,
-  type RoleOption,
+  skipRole,
 } from "~/alumni/lib/legacy-roles.server";
+import { ROLES_OVERALL_QUESTION, reviewHistory } from "~/alumni/lib/quest-roles.server";
 import { chooseContactEmail, confirmContactEmail } from "~/members/lib/contact-email.server";
 import { openToPatch, type OpenToChoices } from "~/members/lib/open-to";
 import { updateProfileFields, ProfileConflictError } from "~/members/lib/profile-update.server";
@@ -34,21 +36,21 @@ export type ChooseOutcome =
       say: string;
       savedField: ChoiceFieldKey | null;
       awaitingCode?: string;
-      roles?: { projects: LegacyProject[]; options: RoleOption[] };
+      rolesRound: RolesRound | null;
     }
   | { ok: false; error: string };
 
 const MAX_PLACE_LABEL = 200;
-const MAX_SKIPPED = 50;
-const OPEN_TO_KEYS = ["coffeeChats", "resumeReviews", "partnerReferrals", "mentoring", "speaking"] as const;
+const MAX_DIETARY_ITEMS = 8;
+const MAX_DIETARY_LENGTH = 60;
+const OPEN_TO_KEYS = ["coffeeChats", "resumeReviews", "mentoring", "speaking"] as const;
 
 type Step = {
   label: string;
   saved: ChoiceFieldKey | null;
   doneLine?: string;
-  say?: string;
+  say?: string | ((ctx: QuestionContext) => string);
   awaitingCode?: string;
-  roles?: { projects: LegacyProject[]; options: RoleOption[] };
 };
 
 const asRecord = (value: unknown): Record<string, unknown> => {
@@ -56,10 +58,12 @@ const asRecord = (value: unknown): Record<string, unknown> => {
   return value as Record<string, unknown>;
 };
 
+const COMPLETE_LINE = "that's a complete profile!  you're officially settled in, welcome back to the lab!!";
+
 function scriptedLine(asked: QuestField, profile: QuestProfile, ctx: QuestionContext, doneLine?: string): string {
   const next = nextQuestField(profile);
   if (next) return `${doneLine ?? asked.done}  ${renderQuestion(next, ctx)}`;
-  return "that's a complete profile!  you're officially settled in, welcome back to the lab!!";
+  return COMPLETE_LINE;
 }
 
 async function saveTimLine(userId: string, you: string, tim: string) {
@@ -86,43 +90,73 @@ async function chooseEmail(userId: string, value: Record<string, unknown>, reque
       say: `a code is on its way to ${address}, so check your inbox!  type the 6 digits below`,
     };
   }
-  await confirmQuestField(userId, "email");
   return { label: address, saved: "email" };
+}
+
+function projectQuestion(round: RolesRound | null, lead: string): string {
+  if (!round || round.phase !== "project") return lead;
+  const position = round.total - round.projects.length + 1;
+  return `${lead}  what did you do on ${round.projects[0].name}?  (${position} of ${round.total})`;
 }
 
 async function chooseHistory(userId: string, value: Record<string, unknown>): Promise<Step> {
   const action = value.action;
-  if (action !== "looks-right" && action !== "role" && action !== "role-skip") {
+  if (action === "looks-right") {
+    const { done } = await reviewHistory(userId);
+    return done ? { label: "looks right", saved: "history" } : { label: "looks right", saved: null, say: ROLES_OVERALL_QUESTION };
+  }
+  const options = await listRoleOptions();
+  if (action === "roles-overall") {
+    const ids = Array.isArray(value.domainIds) ? value.domainIds.filter((i): i is string => typeof i === "string") : [];
+    const view = await saveOverallRoles(userId, ids);
+    const label = view.options.filter((o) => view.selected.includes(o.id)).map((o) => o.label).join(", ") || "not sure";
+    const { ctx } = await loadQuestState(userId);
+    if (!ctx.rolesRound) {
+      const settled = view.selected.length === 1 ? view.options.find((o) => o.id === view.selected[0])?.label : null;
+      return {
+        label,
+        saved: "history",
+        doneLine: settled ? `that settles it, so I put ${settled} on every project` : undefined,
+      };
+    }
+    return { label, saved: null, say: (c) => projectQuestion(c.rolesRound ?? null, "got it!") };
+  }
+  if (typeof value.projectId !== "string") throw new BadRequestError("Invalid answer.");
+  let label: string;
+  if (action === "role") {
+    if (typeof value.domainId !== "string") throw new BadRequestError("Invalid answer.");
+    await setLegacyRole(userId, value.projectId, value.domainId);
+    label = options.find((o) => o.id === value.domainId)?.label ?? "";
+  } else if (action === "role-skip") {
+    if (!(await skipRole(userId, value.projectId))) throw new BadRequestError("Create your avatar first.");
+    label = choiceLabel("history", value);
+  } else {
     throw new BadRequestError("Invalid answer.");
   }
-  const skipped = new Set(
-    (Array.isArray(value.skipped) ? value.skipped : [])
-      .filter((id): id is string => typeof id === "string")
-      .slice(0, MAX_SKIPPED),
-  );
-  let roleLabel = "";
-  if (action === "role" || action === "role-skip") {
-    if (typeof value.projectId !== "string") throw new BadRequestError("Invalid answer.");
-    if (action === "role-skip") skipped.add(value.projectId);
-    else {
-      if (typeof value.domainId !== "string") throw new BadRequestError("Invalid answer.");
-      await setLegacyRole(userId, value.projectId, value.domainId);
-      roleLabel = (await listRoleOptions()).find((o) => o.id === value.domainId)?.label ?? "";
-    }
+  const { ctx } = await loadQuestState(userId);
+  if (!ctx.rolesRound) return { label, saved: "history" };
+  return { label, saved: null, say: (c) => projectQuestion(c.rolesRound ?? null, "got it!") };
+}
+
+async function confirmRecord(userId: string, field: ChoiceFieldKey): Promise<Step> {
+  if (!isRecordConfirmKey(field)) throw new BadRequestError("Invalid answer.");
+  const { ctx } = await loadQuestState(userId);
+  if (!ctx.record?.[field]) throw new BadRequestError("Nothing on record to confirm.");
+  if (field === "currentLocation" && !ctx.placeOnRecord) throw new BadRequestError("Pick a city from the list.");
+  return { label: "yep", saved: field };
+}
+
+function dietaryItems(value: unknown): string[] {
+  const raw = (Array.isArray(value) ? value : [])
+    .filter((i): i is string => typeof i === "string")
+    .map((i) => i.trim().replace(/\s+/g, " "))
+    .filter(Boolean);
+  if (raw.length === 0) throw new BadRequestError("Pick at least one option.");
+  if (raw.length > MAX_DIETARY_ITEMS || raw.some((i) => i.length > MAX_DIETARY_LENGTH)) {
+    throw new BadRequestError("Keep each answer short.");
   }
-  const label = choiceLabel("history", value, roleLabel);
-  const remaining = (await listLegacyProjects(userId)).filter((p) => !skipped.has(p.projectId));
-  if (remaining.length === 0) {
-    await confirmQuestField(userId, "history");
-    return { label, saved: "history" };
-  }
-  const lead = action === "looks-right" ? "nice!  a few of those projects don't say what you did, so help me out!" : "got it!";
-  return {
-    label,
-    saved: null,
-    say: `${lead}  what did you do on ${remaining[0].name}?`,
-    roles: { projects: remaining, options: await listRoleOptions() },
-  };
+  const none = DIETARY_OPTIONS[0];
+  return raw.includes(none) ? [none] : [...new Set(raw)];
 }
 
 async function runChoice(
@@ -131,10 +165,12 @@ async function runChoice(
   value: Record<string, unknown>,
   request: Request,
 ): Promise<Step> {
+  if (value.confirm === true && field !== "history" && field !== "name" && field !== "email") {
+    return confirmRecord(userId, field);
+  }
   switch (field) {
     case "name":
       if (value.confirmed !== true) throw new BadRequestError("Invalid answer.");
-      await confirmQuestField(userId, "name");
       return { label: choiceLabel(field, value), saved: "name" };
     case "email":
       return chooseEmail(userId, value, request);
@@ -153,6 +189,12 @@ async function runChoice(
       }
       await saveBasedIn(userId, { currentLocation: label, currentLocationGeonameId: String(id) });
       return { label, saved: "currentLocation" };
+    }
+    case "hometown": {
+      const label = typeof value.label === "string" ? value.label.trim().slice(0, MAX_PLACE_LABEL) : "";
+      if (label === "") throw new BadRequestError("Pick a city from the list.");
+      await saveHometown(userId, label);
+      return { label, saved: "hometown" };
     }
     case "history":
       return chooseHistory(userId, value);
@@ -179,26 +221,31 @@ async function runChoice(
       };
     }
     case "dietaryRestrictions": {
-      const option = DIETARY_CHOICES.find((c) => c === value.option);
-      if (!option) throw new BadRequestError("Pick one of the options.");
-      await updateProfileFields(userId, { dietaryRestrictions: option === "None" ? "" : option }, { allowNetId: false });
-      if (option === "None") await confirmQuestField(userId, "dietaryRestrictions");
-      return { label: option, saved: "dietaryRestrictions" };
+      const items = dietaryItems(value.items);
+      await updateProfileFields(
+        userId,
+        { dietaryRestrictions: items[0] === DIETARY_OPTIONS[0] ? "" : items.join(", ") },
+        { allowNetId: false },
+      );
+      return { label: choiceLabel(field, { items }), saved: "dietaryRestrictions" };
     }
     case "openTo": {
       if (!OPEN_TO_KEYS.every((k) => typeof value[k] === "boolean")) throw new BadRequestError("Invalid answer.");
       const choices = Object.fromEntries(OPEN_TO_KEYS.map((k) => [k, value[k] as boolean])) as OpenToChoices;
       await updateProfileFields(userId, { openTo: openToPatch(choices) }, { allowNetId: false });
-      await confirmQuestField(userId, "openTo");
       return { label: choiceLabel(field, choices), saved: "openTo" };
     }
+    default:
+      throw new BadRequestError("Invalid answer.");
   }
 }
 
 async function finish(userId: string, field: ChoiceFieldKey | "email", step: Step): Promise<ChooseOutcome> {
   const asked = QUEST_FIELDS.find((f) => f.key === field)!;
+  if (step.saved) await confirmQuestField(userId, step.saved);
   const { profile, ctx, percent } = await questProgress(userId);
-  const say = step.say ?? scriptedLine(asked, profile, ctx, step.doneLine);
+  const say =
+    typeof step.say === "function" ? step.say(ctx) : (step.say ?? scriptedLine(asked, profile, ctx, step.doneLine));
   await saveTimLine(userId, step.label, say);
   return {
     ok: true,
@@ -206,8 +253,8 @@ async function finish(userId: string, field: ChoiceFieldKey | "email", step: Ste
     percent,
     say,
     savedField: step.saved,
+    rolesRound: ctx.rolesRound ?? null,
     ...(step.awaitingCode ? { awaitingCode: step.awaitingCode } : {}),
-    ...(step.roles ? { roles: step.roles } : {}),
   };
 }
 
@@ -239,8 +286,11 @@ export async function confirmQuestEmail(opts: {
   try {
     if (typeof opts.address !== "string" || typeof opts.code !== "string") throw new BadRequestError("Invalid answer.");
     await confirmContactEmail({ userId: opts.userId, address: opts.address, code: opts.code, request: opts.request });
-    await confirmQuestField(opts.userId, "email");
-    return await finish(opts.userId, "email", { label: "code entered", saved: "email", doneLine: "got it, that's where we'll reach you!" });
+    return await finish(opts.userId, "email", {
+      label: "code entered",
+      saved: "email",
+      doneLine: "got it, that's where we'll reach you!",
+    });
   } catch (e) {
     return failure(e);
   }

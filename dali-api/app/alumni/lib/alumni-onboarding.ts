@@ -120,18 +120,56 @@ export function pluralize(n: number, one: string, many = `${one}s`): string {
   return `${n} ${n === 1 ? one : many}`;
 }
 
-export function joinRoles(roles: readonly string[]): string {
-  return roles.map((r, i) => (i === 0 ? r : r.charAt(0).toLowerCase() + r.slice(1))).join(", then ");
+export function titleCase(label: string): string {
+  return label
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((w) => (w === w.toLowerCase() ? w.charAt(0).toUpperCase() + w.slice(1) : w))
+    .join(" ");
 }
 
-type WorkRow = { id: string; company: string; position: string; location: string | null; endDate: Date | null };
+export function joinRoles(roles: readonly string[]): string {
+  return roles.map(titleCase).join(", then ");
+}
 
-export function splitWork<T extends WorkRow>(rows: readonly T[]): { now: T | null; before: T | null } {
-  const now = rows.find((r) => r.endDate === null) ?? null;
-  const before = rows.find((r) => r !== now) ?? null;
-  return { now, before };
+const LINKEDIN_HANDLE_RE = /^[A-Za-z0-9\-_%\u00C0-\u024F]{3,100}$/;
+
+export function normalizeLinkedinUrl(raw: string): string | null {
+  const text = raw.trim();
+  if (text === "") return "";
+  const match = /^(?:(?:https?:\/\/)?(?:[a-z]{2,3}\.|www\.)?linkedin\.com\/in\/)([^/?#\s]+)\/?(?:[?#].*)?$/i.exec(text);
+  const handle = match ? match[1] : text.includes("/") || text.includes(".") || text.includes(" ") ? null : text.replace(/^@/, "");
+  if (!handle || !LINKEDIN_HANDLE_RE.test(handle)) return null;
+  return `https://www.linkedin.com/in/${handle}/`;
+}
+
+export const LINKEDIN_SHAPE_HINT = "Use a LinkedIn profile link like linkedin.com/in/your-name.";
+
+export const DIETARY_OPTIONS = ["None", "Vegetarian", "Vegan", "Gluten-free"] as const;
+
+export function parseDietary(value: string): { chips: string[]; other: string } {
+  const parts = value.split(",").map((p) => p.trim()).filter(Boolean);
+  const known = (DIETARY_OPTIONS as readonly string[]).filter((o) => o !== "None");
+  const chips = known.filter((o) => parts.some((p) => p.toLowerCase() === o.toLowerCase()));
+  const other = parts.filter((p) => !known.some((o) => o.toLowerCase() === p.toLowerCase())).join(", ");
+  return { chips, other };
+}
+
+export function joinDietary(chips: readonly string[], other: string): string {
+  const items = chips.filter((c) => c !== "None");
+  const extra = other.trim();
+  return [...items, ...(extra ? [extra] : [])].join(", ");
 }
 
 export function classTag(fullName: string, classYear: number | null): string {
   return classYear ? `${fullName} '${String(classYear).slice(-2)}` : fullName;
+}
+
+export type WorkYears = { startYear: number | null; endYear: number | null };
+
+export function workYearsLabel({ startYear, endYear }: WorkYears): string {
+  if (startYear === null && endYear === null) return "Now";
+  if (endYear === null) return `${startYear} to now`;
+  if (startYear === null) return `Until ${endYear}`;
+  return startYear === endYear ? String(endYear) : `${startYear} to ${endYear}`;
 }
