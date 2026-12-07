@@ -151,7 +151,7 @@ export function searchAll(
     .map((r) => r.hit);
 }
 
-export type ContentHit = { id: string; snippet: string };
+export type ContentHit = { id: string; snippet: string; scopeId?: string };
 
 /** Body matches from the server index, after the title matches: only items already in the loaded drives, once each, each with its snippet. */
 export function withContentHits(

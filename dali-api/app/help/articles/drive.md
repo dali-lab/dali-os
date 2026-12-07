@@ -16,7 +16,8 @@ Drive opens on a list of drives. Which ones you see depends on your role.
 - **Favorites**: items you starred, from every drive.
 - **Shared with me**: documents and files someone shared with you by name.
 - **General**: lab-wide documents and files.
-- **Projects** and **Education**: one space per project or offering you can access.
+- **Projects**: the projects you are on this term, one space each. **All projects** holds every other project and opens when you click it.
+- **Education**: one space per offering you can access.
 - **Core**, **Hiring** and **Mentorship**: shown when you have access to them.
 
 **Favorites** and **Shared with me** only list things that live elsewhere, so you can't create, move or delete there. Open the item first.
@@ -80,9 +81,13 @@ Sharing a folder with people or groups shares everything inside it. People named
 
 **Delete**, or the Delete key, moves an item to Trash right away and shows an **Undo** button, so there is nothing to confirm. Deleting a folder moves the folder and everything in it to Trash, so it doesn't need to be empty first. To get something back, click the **More Drive actions** button (three dots) and choose **Trash**. Each row has **Restore**, and a button to delete it permanently. Only permanent deletion asks you to confirm, and it can't be undone.
 
+When automatic cleanup is turned on, items in Trash are deleted for good after a set number of days, and Trash shows how many. Forms are never deleted automatically.
+
+Things that were deleted together show as one row, such as "Research and 7 items inside". **Restore** brings back the folder and everything that was deleted with it, and deleting it permanently removes them all. Use the drive filter at the top of Trash to look at one drive, and **Empty Trash** to delete for good everything you can delete, in all drives or in the one you filtered to.
+
 If you restore an item whose folder is also in Trash, the folder comes back with it. If you can't restore that folder, the item goes to the top of its drive and Drive tells you which drive.
 
-You only see trashed items you could have opened.
+Trash lists only what you can restore, which means items you could have edited.
 
 ## Templates
 

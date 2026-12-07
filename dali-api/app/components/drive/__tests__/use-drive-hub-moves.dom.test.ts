@@ -85,6 +85,7 @@ describe("useDriveHubMoves: same-drive drop", () => {
     expect(calls.performMove.mock.calls[0].slice(0, 2)).toEqual([lab.items[0], "f1"]);
     expect(calls.info).toHaveBeenCalledTimes(1);
     expect(calls.revalidate).toHaveBeenCalledTimes(1);
+    expect(calls.revalidate).toHaveBeenCalledWith(["lab", "lab"]);
     expect(calls.record).toHaveBeenCalledTimes(1);
   });
 
@@ -119,6 +120,12 @@ describe("useDriveHubMoves: cross-drive move", () => {
     expect(calls.info).toHaveBeenCalledTimes(1);
     expect(calls.info.mock.calls[0][1].actions[0].label).toBe("Undo");
     expect(calls.revalidate).toHaveBeenCalledTimes(1);
+  });
+
+  it("refetches only the drive the items left and the one they landed in", async () => {
+    const { calls, result } = setup();
+    await act(async () => result.current.onMoveToScope("lab", "core", [lab.items[0]]));
+    expect(calls.revalidate).toHaveBeenCalledWith(["lab", "core"]);
   });
 
   it("asks once, with one combined preview for the selection, when access changes", async () => {
@@ -359,6 +366,36 @@ describe("useDriveHubMoves: destination picker", () => {
     const virtual = setup({ effectiveScopeId: "shared" });
     await act(async () => virtual.result.current.onBulkMove([lab.items[0]]));
     expect(virtual.calls.error).toHaveBeenCalledWith("Open the document to change where it lives");
+    expect(calls.error).not.toHaveBeenCalled();
+  });
+});
+
+describe("useDriveHubMoves: drives that are not loaded yet", () => {
+  const unloaded: DriveTreeScope = { id: "education", label: "Education", iconEmoji: null, items: [], loaded: false };
+  const loadedEducation: DriveTreeScope = { ...unloaded, items: [folder("course")], loaded: undefined };
+
+  it("loads the destination drives before offering them in the picker", async () => {
+    const ensureScopes = vi.fn(async () => new Map([["education", loadedEducation]]));
+    const { result } = setup({ driveScopes: [lab, core, unloaded], ensureScopes });
+    void result.current.requestMoveCrossDrive("lab", lab.items[0]);
+    await act(async () => void (await Promise.resolve()));
+    expect(ensureScopes).toHaveBeenCalledWith(["education"]);
+    expect(result.current.movePicker?.drives.map((d) => d.id)).toContain("education");
+  });
+
+  it("does not load All projects just to offer it", async () => {
+    const allProjects: DriveTreeScope = { id: "projects-all", label: "All projects", iconEmoji: null, items: [], loaded: false };
+    const ensureScopes = vi.fn(async () => new Map());
+    const { result } = setup({ driveScopes: [lab, core, allProjects], ensureScopes });
+    void result.current.requestMoveCrossDrive("lab", lab.items[0]);
+    await act(async () => void (await Promise.resolve()));
+    expect(ensureScopes).not.toHaveBeenCalled();
+  });
+
+  it("moves into a drive that only just loaded, reading it as it is now", async () => {
+    const { calls, result } = setup({ driveScopes: [lab, core, unloaded], getScopes: () => [lab, core, loadedEducation] });
+    await act(async () => result.current.onMoveToScope("lab", "education", [lab.items[0]], "course"));
+    expect(moveCalls()).toHaveLength(1);
     expect(calls.error).not.toHaveBeenCalled();
   });
 });

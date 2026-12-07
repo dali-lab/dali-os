@@ -11,7 +11,7 @@ import { reportMoveBatch, runHiddenMoveBatch, itemCount, type Landed } from "~/c
 import type { PendingHidden } from "~/components/drive/pending-hidden";
 import type { DriveHistory } from "~/components/drive/use-drive-history";
 import { ALREADY_THERE, scopeKindOf, scopeDest, folderAndDescendants, resolveWorkspaceId, type ScopeActions } from "~/components/drive/scope-actions";
-import { FAVORITES_SPACE_KEY, isVirtualSpace } from "~/drive/lib/drive-spaces";
+import { ALL_PROJECTS_SPACE_KEY, FAVORITES_SPACE_KEY, isVirtualSpace } from "~/drive/lib/drive-spaces";
 import type { useDialog } from "~/components/ui/dialog";
 import type { useToast } from "~/components/ui/toast";
 
@@ -29,9 +29,13 @@ export type DriveHubMovesOptions = {
   dialog: ReturnType<typeof useDialog>;
   toast: ReturnType<typeof useToast>;
   history: DriveHistory;
-  revalidate: () => void;
+  revalidate: (scopeIds?: string[]) => void;
   pendingHidden: PendingHidden;
   addFavorites: (items: DriveItem[]) => void;
+  /** Loads the named drives if they are not yet, resolving with them filled. */
+  ensureScopes?: (ids: string[]) => Promise<Map<string, DriveTreeScope>>;
+  /** The drives as they are right now, for a flow that waits on a load. */
+  getScopes?: () => DriveTreeScope[];
 };
 
 export function useDriveHubMoves({
@@ -46,7 +50,12 @@ export function useDriveHubMoves({
   revalidate,
   pendingHidden,
   addFavorites,
+  ensureScopes,
+  getScopes,
 }: DriveHubMovesOptions) {
+  const scopesRef = useRef(driveScopes);
+  scopesRef.current = driveScopes;
+  const scopesNow = useCallback(() => getScopes?.() ?? scopesRef.current, [getScopes]);
   // "Move to…" destination picker. Opened imperatively by pickMoveDestination,
   // which returns a promise the bulk/single move flows await; the resolver is
   // called on confirm (with the chosen destination) or cancel (with null).
@@ -72,7 +81,7 @@ export function useDriveHubMoves({
       destScopeId: string,
       destFolderPageId: string | null,
     ): { ok: true; parent: string | null; destDrive: DestDrive | null } | { ok: false; error: string } => {
-      const destScope = driveScopes.find((s) => s.id === destScopeId);
+      const destScope = scopesNow().find((s) => s.id === destScopeId);
       if (!destScope) return { ok: false, error: "That drive isn't available" };
       const destKind = scopeKindOf(destScopeId);
       if (destKind === "projects-group" || destKind === "education-group") {
@@ -87,7 +96,7 @@ export function useDriveHubMoves({
       const parent = destFolderPageId ?? d.root;
       return { ok: true, parent, destDrive: parent === null ? { workspaceType: d.workspaceType, workspaceId: d.workspaceId } : null };
     },
-    [driveScopes, viewerId],
+    [scopesNow, viewerId],
   );
 
   // The items that may move there, after the one confirm a move earns: only a move that changes who can see
@@ -107,7 +116,7 @@ export function useDriveHubMoves({
         toast.error(dest.error);
         return null;
       }
-      const destScope = driveScopes.find((s) => s.id === destScopeId)!;
+      const destScope = scopesNow().find((s) => s.id === destScopeId)!;
       const pending = movable.filter(
         (i) => !(destScopeId === sourceScopeId && (dest.parent ?? null) === (i.parentFolderId ?? null)),
       );
@@ -124,13 +133,14 @@ export function useDriveHubMoves({
       });
       return ok ? pending : null;
     },
-    [driveScopes, resolveDest, dialog, toast],
+    [scopesNow, resolveDest, dialog, toast],
   );
 
   // Moves run one by one, then one toast reports what the server did: the names it had to number, and an Undo.
   const runMoves = useCallback(
     async ({
       items,
+      sourceScopeId,
       destScope,
       destFolderId,
       move,
@@ -138,6 +148,7 @@ export function useDriveHubMoves({
       forward,
     }: {
       items: DriveItem[];
+      sourceScopeId: string;
       destScope: DriveTreeScope;
       destFolderId: string | null;
       move: (item: DriveItem, hooks: MoveHooks) => Promise<boolean>;
@@ -156,7 +167,7 @@ export function useDriveHubMoves({
       };
       const landed = await runHiddenMoveBatch(items, (item) => move(item, hooks), pendingHidden);
       reportMoveBatch(
-        { toast, history, revalidate },
+        { toast, history, revalidate: () => revalidate([sourceScopeId, destScope.id]) },
         {
           landed,
           total: items.length,
@@ -182,6 +193,7 @@ export function useDriveHubMoves({
         if (!approved) return;
         await runMoves({
           items: approved,
+          sourceScopeId: scopeId,
           destScope: scope,
           destFolderId,
           move: (item, hooks) => actions.performMove(item, destFolderId, hooks),
@@ -200,6 +212,7 @@ export function useDriveHubMoves({
       const home = driveScopes.find((s) => s.items.some((i) => i.id === item.id));
       return driveScopes.filter((s) => {
         if (s.id === "mine" || isVirtualSpace(s.id)) return false;
+        if (s.id === ALL_PROJECTS_SPACE_KEY && s.loaded === false) return false;
         // Items under a typed root stay in that root's drive.
         if (home?.rootFolderId && s.id !== home.id) return false;
         const kind = scopeKindOf(s.id);
@@ -265,12 +278,13 @@ export function useDriveHubMoves({
         toast.error("Open the document to change where it lives");
         return;
       }
-      const destScope = driveScopes.find((s) => s.id === destScopeId);
+      const destScope = scopesNow().find((s) => s.id === destScopeId);
       if (!destScope) return;
       const approved = await approveMove(items, sourceScopeId, destScopeId, destFolderId);
       if (!approved) return;
       await runMoves({
         items: approved,
+        sourceScopeId,
         destScope,
         destFolderId,
         move: (item, hooks) => moveItemToScope(item, sourceScopeId, destScopeId, destFolderId, hooks),
@@ -284,19 +298,22 @@ export function useDriveHubMoves({
                 moveItemToScopeRef.current({ ...l.item, parentFolderId: destFolderId }, destScopeId, sourceScopeId, l.folderId),
       });
     },
-    [driveScopes, moveItemToScope, approveMove, runMoves, toast],
+    [scopesNow, moveItemToScope, approveMove, runMoves, toast],
   );
 
   // Open the hybrid destination picker over every drive the item(s) may move to
   // and resolve with the chosen destination (or null on cancel). The scope id is
   // the picker's driveId, so we return it verbatim.
   const pickMoveDestination = useCallback(
-    (item: DriveItem, sourceScopeId: string, heading: string): Promise<{ scopeId: string; folderId: string | null } | null> => {
-      const scopes = moveDestinationsFor(item);
-      if (scopes.length === 0) {
+    async (item: DriveItem, sourceScopeId: string, heading: string): Promise<{ scopeId: string; folderId: string | null } | null> => {
+      const candidates = moveDestinationsFor(item);
+      if (candidates.length === 0) {
         toast.error("There's nowhere else to move this");
-        return Promise.resolve(null);
+        return null;
       }
+      const unloaded = candidates.filter((s) => s.loaded === false).map((s) => s.id);
+      const filled = unloaded.length > 0 && ensureScopes ? await ensureScopes(unloaded) : new Map<string, DriveTreeScope>();
+      const scopes = candidates.map((s) => filled.get(s.id) ?? s);
       const banned =
         item.type === "folder"
           ? folderAndDescendants(driveScopes.find((s) => s.id === sourceScopeId)?.items ?? [], item.id)
@@ -319,7 +336,7 @@ export function useDriveHubMoves({
         dest ? { scopeId: (dest as Destination).driveId, folderId: (dest as Destination).folderId } : null,
       );
     },
-    [driveScopes, moveDestinationsFor, toast],
+    [driveScopes, moveDestinationsFor, ensureScopes, toast],
   );
 
   const requestMoveCrossDrive = useCallback(

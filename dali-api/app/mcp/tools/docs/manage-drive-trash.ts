@@ -1,6 +1,7 @@
 import { requireForAction } from "../../errors";
 import type { McpCtx, McpTool } from "~/mcp/registry";
-import { failureParts, restoreItem, trashItem, type DriveItemRef } from "~/drive/lib/drive-items.server";
+import { failureParts, trashItem, type DriveItemRef } from "~/drive/lib/drive-items.server";
+import { restoreTrashed } from "~/drive/lib/drive-trash.server";
 
 export const MANAGE_DRIVE_TRASH_TOOL_DEF = {
   name: "manage_drive_trash",
@@ -66,7 +67,7 @@ export async function runManageDriveTrash(callerId: string, input: ManageDriveTr
     };
   }
 
-  const out = await restoreItem({ item, userId: callerId, via: "mcp" });
+  const out = await restoreTrashed({ type: input.type, id: input.id, userId: callerId, via: "mcp" });
   if (!out.ok) {
     const { error, status } = await failureParts(out);
     throw new ManageDriveTrashError(error, status);

@@ -9,9 +9,12 @@ vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn(() => new Response(n
 vi.mock("~/lib/roles", () => ({ getUserRoles: vi.fn() }));
 vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: vi.fn() }));
 vi.mock("~/lib/terms", () => ({ resolveTermFilter: vi.fn() }));
-vi.mock("~/drive/lib/drive-scopes.server", () => ({ loadDriveScopes: vi.fn() }));
+vi.mock("~/drive/lib/drive-scopes.server", () => ({
+  loadDriveScopeList: vi.fn(),
+  loadDriveScopeContents: vi.fn(),
+}));
 vi.mock("~/drive/lib/drive-hub.server", () => ({
-  loadProjectWorkspaces: vi.fn(),
+  loadProjectWorkspaceGroups: vi.fn(),
   loadEducationWorkspaces: vi.fn(),
   loadAllDocTags: vi.fn(),
   loadItemTagIds: vi.fn(),
@@ -20,9 +23,9 @@ vi.mock("~/drive/lib/drive-hub.server", () => ({
 import { requireAuth, isNonMember, redirectPartnerToPortal } from "~/lib/auth";
 import { getUserRoles } from "~/lib/roles";
 import { resolveTermFilter } from "~/lib/terms";
-import { loadDriveScopes } from "~/drive/lib/drive-scopes.server";
+import { loadDriveScopeContents, loadDriveScopeList } from "~/drive/lib/drive-scopes.server";
 import {
-  loadProjectWorkspaces,
+  loadProjectWorkspaceGroups,
   loadEducationWorkspaces,
   loadAllDocTags,
   loadItemTagIds,
@@ -31,8 +34,9 @@ import { loader } from "~/routes/drive.hub";
 
 const AUTH = { ok: true, user: { sub: "u1" } };
 const ROLES = { isCore: false, isAlumni: false, canViewForms: true };
-const request = new Request("http://localhost/drive");
-const run = () => loader({ request } as never);
+const DRIVES = ["mine", "favorites", "shared", "lab", "projects", "projects-all", "education"].map((id) => ({ id, items: [], loaded: false }));
+const filled = (id: string, ids: string[]) => ({ id, items: ids.map((i) => ({ id: i })), loaded: undefined });
+const run = (url = "http://localhost/drive") => loader({ request: new Request(url) } as never) as Promise<any>;
 const thrown = (p: Promise<unknown>) =>
   p.then(
     () => {
@@ -48,24 +52,78 @@ beforeEach(() => {
   vi.mocked(redirectPartnerToPortal).mockResolvedValue(null as never);
   vi.mocked(getUserRoles).mockResolvedValue(ROLES as never);
   vi.mocked(resolveTermFilter).mockResolvedValue({ isAll: false, termId: "t1", terms: [], selected: null } as never);
-  vi.mocked(loadProjectWorkspaces).mockResolvedValue([{ key: "p1" }] as never);
+  vi.mocked(loadProjectWorkspaceGroups).mockResolvedValue({ mine: [{ key: "p1" }], others: [{ key: "p2" }] } as never);
   vi.mocked(loadEducationWorkspaces).mockResolvedValue([{ key: "o1" }] as never);
-  vi.mocked(loadDriveScopes).mockResolvedValue([{ id: "lab", items: [] }] as never);
-  vi.mocked(loadItemTagIds).mockResolvedValue({ d1: ["t1"] });
+  vi.mocked(loadDriveScopeList).mockResolvedValue(DRIVES as never);
+  vi.mocked(loadDriveScopeContents).mockImplementation(async (_a, ids) => ids.map((id) => filled(id, [`${id}-doc`])) as never);
+  vi.mocked(loadItemTagIds).mockResolvedValue({ "lab-doc": ["t1"] });
   vi.mocked(loadAllDocTags).mockResolvedValue([{ id: "t1" }] as never);
 });
 
 describe("drive hub loader", () => {
-  it("returns the scopes, tags and flags together", async () => {
+  it("returns the drive list and tags with the flags, loading no drive's contents at the chooser", async () => {
     const data = await run();
     expect(data).toMatchObject({
-      driveScopes: [{ id: "lab", items: [] }],
+      driveScopes: DRIVES,
       allTags: [{ id: "t1" }],
-      itemTagIds: { d1: ["t1"] },
+      itemTagIds: {},
       canManageAgreements: false,
       isAlumni: false,
       viewerId: "u1",
     });
+    expect(loadDriveScopeContents).not.toHaveBeenCalled();
+    expect(loadItemTagIds).not.toHaveBeenCalled();
+  });
+
+  it("fills only the open drive, from the URL, and leaves the rest as the bare list", async () => {
+    const data = await run("http://localhost/drive?scope=lab");
+    expect(loadDriveScopeContents).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(loadDriveScopeContents).mock.calls[0][1]).toEqual(["lab"]);
+    expect(data.driveScopes.map((s: any) => [s.id, s.items.length, s.loaded])).toEqual([
+      ["mine", 0, false],
+      ["favorites", 0, false],
+      ["shared", 0, false],
+      ["lab", 1, undefined],
+      ["projects", 0, false],
+      ["projects-all", 0, false],
+      ["education", 0, false],
+    ]);
+    expect(data.itemTagIds).toEqual({ "lab-doc": ["t1"] });
+    expect(loadItemTagIds).toHaveBeenCalledWith([expect.objectContaining({ id: "lab" })]);
+  });
+
+  it("opens a deep link to a folder in a drive that is not the first", async () => {
+    vi.mocked(loadDriveScopeContents).mockResolvedValue([filled("education", ["course-folder", "course-doc"])] as never);
+    const data = await run("http://localhost/drive?scope=education&folder=course-folder");
+    expect(data.driveScopes.find((s: any) => s.id === "education").items.map((i: any) => i.id)).toEqual(["course-folder", "course-doc"]);
+    expect(data.driveScopes.find((s: any) => s.id === "mine").items).toEqual([]);
+  });
+
+  it("ignores a drive the viewer does not have", async () => {
+    const data = await run("http://localhost/drive?scope=core");
+    expect(loadDriveScopeContents).not.toHaveBeenCalled();
+    expect(data.driveScopes).toEqual(DRIVES);
+  });
+
+  it("opens the Hiring drive on the library route without a scope in the URL", async () => {
+    vi.mocked(loadDriveScopeList).mockResolvedValue([...DRIVES, { id: "hiring", items: [], loaded: false }] as never);
+    await run("http://localhost/hiring/library");
+    expect(vi.mocked(loadDriveScopeContents).mock.calls[0][1]).toEqual(["hiring"]);
+  });
+
+  it("sends a link to a folder in a project the viewer is not on to All projects", async () => {
+    vi.mocked(loadDriveScopeContents).mockImplementation(async (_a, ids) =>
+      ids.map((id) => filled(id, id === "projects-all" ? ["other-folder"] : ["mine-folder"])) as never,
+    );
+    const res = await thrown(run("http://localhost/drive?scope=projects&folder=other-folder&select=x"));
+    expect(res.headers.get("Location")).toBe("/drive?scope=projects-all&folder=other-folder&select=x");
+  });
+
+  it("keeps a link to a folder in the viewer's own project where it is", async () => {
+    vi.mocked(loadDriveScopeContents).mockResolvedValue([filled("projects", ["mine-folder"])] as never);
+    const data = await run("http://localhost/drive?scope=projects&folder=mine-folder");
+    expect(data.driveScopes.find((s: any) => s.id === "projects").items).toHaveLength(1);
+    expect(loadDriveScopeContents).toHaveBeenCalledTimes(1);
   });
 
   it("tells the client when the viewer is an alum", async () => {
@@ -85,31 +143,30 @@ describe("drive hub loader", () => {
     expect(await thrown(run())).toBe(partner);
 
     expect(getUserRoles).not.toHaveBeenCalled();
-    expect(loadDriveScopes).not.toHaveBeenCalled();
+    expect(loadDriveScopeList).not.toHaveBeenCalled();
     expect(loadAllDocTags).not.toHaveBeenCalled();
   });
 
-  it("hands the scopes the viewer's session, term and workspaces", async () => {
-    await run();
+  it("hands the drive loads the viewer's session, term, own projects, other projects and courses", async () => {
+    await run("http://localhost/drive?scope=lab");
     const viewer = { userId: "u1", isCore: false, termId: "t1" };
-    expect(loadProjectWorkspaces).toHaveBeenCalledWith(viewer);
+    expect(loadProjectWorkspaceGroups).toHaveBeenCalledWith(viewer);
     expect(loadEducationWorkspaces).toHaveBeenCalledWith(viewer);
-    expect(loadDriveScopes).toHaveBeenCalledWith(
-      expect.objectContaining({
-        auth: AUTH,
-        projectWorkspaces: [{ key: "p1" }],
-        educationWorkspaces: [{ key: "o1" }],
-        isCore: false,
-        request,
-      }),
-    );
-    expect(loadItemTagIds).toHaveBeenCalledWith([{ id: "lab", items: [] }]);
+    const args = expect.objectContaining({
+      auth: AUTH,
+      projectWorkspaces: [{ key: "p1" }],
+      otherProjectWorkspaces: [{ key: "p2" }],
+      educationWorkspaces: [{ key: "o1" }],
+      isCore: false,
+    });
+    expect(loadDriveScopeList).toHaveBeenCalledWith(args);
+    expect(vi.mocked(loadDriveScopeContents).mock.calls[0][0]).toEqual(args);
   });
 
   it("drops the term gate under All terms", async () => {
     vi.mocked(resolveTermFilter).mockResolvedValue({ isAll: true, termId: "ignored", terms: [], selected: null } as never);
     await run();
-    expect(loadProjectWorkspaces).toHaveBeenCalledWith(expect.objectContaining({ termId: null }));
+    expect(loadProjectWorkspaceGroups).toHaveBeenCalledWith(expect.objectContaining({ termId: null }));
   });
 
   it("loads no upcoming or recent strip; those live in the sidebar", async () => {
@@ -118,33 +175,12 @@ describe("drive hub loader", () => {
     expect(data).not.toHaveProperty("homeEnabled");
   });
 
-  it("starts the tags before the slow scope load finishes", async () => {
-    let finishScopes!: () => void;
-    vi.mocked(loadDriveScopes).mockImplementation(
-      () => new Promise((resolve) => (finishScopes = () => resolve([]))) as never,
-    );
-
+  it("loads the tags alongside the drive list rather than after it", async () => {
+    let finishList!: () => void;
+    vi.mocked(loadDriveScopeList).mockImplementation(() => new Promise((resolve) => (finishList = () => resolve(DRIVES as never))));
     const pending = run();
-    await vi.waitFor(() => {
-      expect(loadDriveScopes).toHaveBeenCalled();
-      expect(loadAllDocTags).toHaveBeenCalled();
-    });
-    expect(loadItemTagIds).not.toHaveBeenCalled();
-    finishScopes();
+    await vi.waitFor(() => expect(loadAllDocTags).toHaveBeenCalled());
+    finishList();
     await pending;
-    expect(loadItemTagIds).toHaveBeenCalled();
-  });
-
-  it("loads projects and education together, ahead of the scopes", async () => {
-    let finishProjects!: () => void;
-    vi.mocked(loadProjectWorkspaces).mockImplementation(
-      () => new Promise((resolve) => (finishProjects = () => resolve([]))) as never,
-    );
-    const pending = run();
-    await vi.waitFor(() => expect(loadEducationWorkspaces).toHaveBeenCalled());
-    expect(loadDriveScopes).not.toHaveBeenCalled();
-    finishProjects();
-    await pending;
-    expect(loadDriveScopes).toHaveBeenCalled();
   });
 });

@@ -22,6 +22,7 @@ import { getPageAccess } from "~/lib/pageAccess.server";
 import { invalidateLayoutCache } from "~/lib/layout-cache.server";
 import {
   favoriteHrefs,
+  favoritePageWorkspaces,
   listFavoritesAndRecents,
   reorderFavorites,
   setFavorite,
@@ -523,5 +524,31 @@ describe("the shell's cached favorites", () => {
     rows([], []);
     await listFavoritesAndRecents(USER);
     expect(invalidateLayoutCache).not.toHaveBeenCalled();
+  });
+});
+
+describe("favoritePageWorkspaces", () => {
+  it("says which workspaces the favorited pages live in", async () => {
+    mockPrisma.userFavorite.findMany.mockResolvedValue([{ pageId: "a" }, { pageId: "b" }, { pageId: "c" }, { pageId: "d" }]);
+    mockPrisma.page.findMany.mockResolvedValue([
+      { workspaceType: "Member", workspaceId: USER },
+      { workspaceType: "Project", workspaceId: "p1" },
+      { workspaceType: "Project", workspaceId: "p1" },
+      { workspaceType: "EducationOffering", workspaceId: "o1" },
+    ]);
+    expect(await favoritePageWorkspaces(USER)).toEqual({
+      member: true,
+      lab: false,
+      projects: new Set(["p1"]),
+      offerings: new Set(["o1"]),
+    });
+    expect(mockPrisma.page.findMany.mock.calls.at(-1)![0].where).toEqual({ id: { in: ["a", "b", "c", "d"] } });
+  });
+
+  it("asks nothing about pages when there are no favorites", async () => {
+    mockPrisma.userFavorite.findMany.mockResolvedValue([]);
+    mockPrisma.page.findMany.mockClear();
+    expect(await favoritePageWorkspaces(USER)).toEqual({ member: false, lab: false, projects: new Set(), offerings: new Set() });
+    expect(mockPrisma.page.findMany).not.toHaveBeenCalled();
   });
 });

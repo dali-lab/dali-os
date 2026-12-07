@@ -1,4 +1,4 @@
-import { useLoaderData, useSearchParams, useNavigate, useRevalidator, useLocation } from "react-router";
+import { useLoaderData, useSearchParams, useNavigate, useLocation, redirect } from "react-router";
 import type { ShouldRevalidateFunctionArgs } from "react-router";
 import type { Route } from "./+types/drive.hub";
 import { FileText, ClipboardList, FileSignature, Paperclip, Plus, ChevronDown, LayoutTemplate, Tag as TagIcon, Trash2, MoreHorizontal, X, Shapes, Presentation, NotebookPen } from "lucide-react";
@@ -6,10 +6,12 @@ import { useState, useCallback, useEffect, useRef, useMemo } from "react";
 import { requireLabViewer } from "~/lib/lab-viewer.server";
 import { getUserRoles } from "~/lib/roles";
 import { resolveTermFilter } from "~/lib/terms";
-import { setPageFavorite } from "~/components/favorites-live";
+import { useDriveScopes } from "~/components/drive/use-drive-scopes";
+import { useDriveFavorites } from "~/components/drive/use-drive-favorites";
 import { TermFilter } from "~/components/TermFilter";
-import { loadProjectWorkspaces, loadEducationWorkspaces, loadAllDocTags, loadItemTagIds } from "~/drive/lib/drive-hub.server";
-import { loadDriveScopes } from "~/drive/lib/drive-scopes.server";
+import { loadAllDocTags, loadItemTagIds } from "~/drive/lib/drive-hub.server";
+import { buildDriveScopeArgs } from "~/drive/lib/drive-scope-args.server";
+import { loadDriveScopeContents, loadDriveScopeList } from "~/drive/lib/drive-scopes.server";
 import type { DriveItem } from "~/drive/lib/drive.server";
 import { DriveBrowser } from "~/components/drive/DriveBrowser";
 import type { FileDropOptions, RowActions } from "~/components/drive/DriveBrowser";
@@ -35,7 +37,7 @@ import { driveNoticeMessage } from "~/drive/lib/drive-notices";
 import { Menu, Select } from "~/components/ui/floating";
 import { parseTypeFilter, type DriveTypeFilter } from "~/components/drive/type-filter";
 import { cn } from "~/lib/cn";
-import { isProcessRootSpace, isVirtualSpace, sharedSpaceItems, SHARED_SPACE_KEY } from "~/drive/lib/drive-spaces";
+import { ALL_PROJECTS_SPACE_KEY, isProcessRootSpace, isVirtualSpace, sharedSpaceItems, SHARED_SPACE_KEY } from "~/drive/lib/drive-spaces";
 import { filterPillClass } from "~/components/ui/floating/styles";
 import { NewMenu } from "~/components/drive/NewMenu";
 import { TemplatePicker, type TemplateTarget } from "~/components/drive/TemplatePicker";
@@ -61,13 +63,10 @@ export const handle = {
   },
 };
 
-// The loader returns the FULL drive tree (every scope's items) and ignores the
-// scope/folder/type query params — those only drive client-side view state. So
-// navigating between scopes and folders needs no refetch: skip revalidation
-// when only the query string changed on this same route — EXCEPT when the
-// `?term=` param changes, which requires a real re-query (term-scoped spaces).
-// Manual refreshes after a write (revalidator.revalidate(), which keeps the URL
-// identical) and any non-GET submission still fall through to the default.
+// The loader returns the drive list and the open drive's contents; other drives
+// load through /api/drive/scope and writes refetch only the drives they touch.
+// So a query-only change stays client-side, except `?term=`, which changes
+// which project drives exist and has to reach the loader.
 export function shouldRevalidate({
   currentUrl,
   nextUrl,
@@ -76,10 +75,6 @@ export function shouldRevalidate({
 }: ShouldRevalidateFunctionArgs) {
   if (formMethod && formMethod.toUpperCase() !== "GET") return defaultShouldRevalidate;
   if (currentUrl.pathname === nextUrl.pathname && currentUrl.search !== nextUrl.search) {
-    // Scope/folder moves stay inside the tree the loader already sent, which is
-    // the whole point of this gate. `?term=` is different in kind: it changes
-    // which project drives exist at all, so it has to reach the loader or the
-    // dropdown looks broken.
     if (currentUrl.searchParams.get("term") !== nextUrl.searchParams.get("term")) {
       return defaultShouldRevalidate;
     }
@@ -109,40 +104,35 @@ export async function loader({ request }: Route.LoaderArgs) {
   // so drive.server.ts doesn't re-derive it.
   const userCanManageAgreements = roles.isCore;
 
-  // `?term=` scopes which project (and Education) drives appear, exactly as it
-  // scopes the projects hub; "All terms" drops the gate so older drives stay
-  // reachable. My Drive / General / Core are never term-filtered.
-  const viewer = {
-    userId,
-    isCore: roles.isCore,
-    termId: termFilter.isAll ? null : termFilter.termId,
-  };
+  const url = new URL(request.url);
+  const requestedScope = url.searchParams.get("scope") ?? (url.pathname.startsWith("/hiring/library") ? "hiring" : null);
+  const requestedFolder = url.searchParams.get("folder");
 
-  // Only the item tags wait on the scopes (they're keyed by the ids the scopes
-  // resolved to). Everything else starts now and is awaited together.
-  const [{ driveScopes, itemTagIds }, allTags] = await Promise.all([
-    (async () => {
-      const [projectWorkspaces, educationWorkspaces] = await Promise.all([
-        loadProjectWorkspaces(viewer),
-        loadEducationWorkspaces(viewer),
-      ]);
-      const driveScopes = await loadDriveScopes({
-        auth,
-        projectWorkspaces,
-        educationWorkspaces,
-        canManageAgreements: userCanManageAgreements,
-        isCore: roles.isCore,
-        request,
-      });
-      return { driveScopes, itemTagIds: await loadItemTagIds(driveScopes) };
-    })(),
+  const [args, allTags] = await Promise.all([
+    buildDriveScopeArgs({
+      auth,
+      isCore: roles.isCore,
+      termId: termFilter.isAll ? null : termFilter.termId,
+      request,
+    }),
     loadAllDocTags(),
   ]);
+  const drives = await loadDriveScopeList(args);
+
+  let open = requestedScope && drives.some((d) => d.id === requestedScope) ? ((await loadDriveScopeContents(args, [requestedScope]))[0] ?? null) : null;
+  if (requestedScope === "projects" && requestedFolder && !open?.items.some((i) => i.id === requestedFolder)) {
+    const [elsewhere] = await loadDriveScopeContents(args, [ALL_PROJECTS_SPACE_KEY]);
+    if (elsewhere?.items.some((i) => i.id === requestedFolder)) {
+      const next = new URLSearchParams(url.search);
+      next.set("scope", ALL_PROJECTS_SPACE_KEY);
+      throw redirect(`${url.pathname}?${next}`);
+    }
+  }
 
   return {
-    driveScopes,
+    driveScopes: drives.map((d) => (open && d.id === open.id ? open : d)),
     allTags,
-    itemTagIds,
+    itemTagIds: open ? await loadItemTagIds([open]) : {},
     terms: termFilter.terms,
     selectedTerm: termFilter.selected,
     canManageAgreements: userCanManageAgreements,
@@ -182,9 +172,9 @@ const TYPE_FILTERS: {
 
 export default function DriveHub() {
   const {
-    driveScopes: loadedScopes,
+    driveScopes: listedScopes,
     allTags,
-    itemTagIds,
+    itemTagIds: loaderTagIds,
     terms,
     selectedTerm,
     canManageAgreements,
@@ -215,22 +205,27 @@ export default function DriveHub() {
   const navigate = useNavigate();
   const dialog = useDialog();
   const toast = useToast();
-  const revalidator = useRevalidator();
-  const revalidate = useCallback(() => void revalidator.revalidate(), [revalidator]);
+  const { scopes: loadedScopes, itemTagIds, loading, ensure, refresh, patchItem, hasFailed, currentScopes } = useDriveScopes({
+    loaderScopes: listedScopes,
+    loaderTags: loaderTagIds,
+    term: searchParams.get("term"),
+    onError: (ids) => toast.error(ids.length === 1 ? "Couldn't load that drive" : "Couldn't load those drives"),
+  });
+  const revalidate = useCallback((scopeIds?: string[]) => void refresh(scopeIds), [refresh]);
   const [revealId, setRevealId] = useState<string>();
   const [revealRename, setRevealRename] = useState(false);
   const onCreated = useCallback(
-    (id: string, opts?: { rename?: boolean }) => {
+    (id: string, opts?: { rename?: boolean }, scopeId?: string) => {
       setRevealRename(opts?.rename === true);
       setRevealId(id);
-      revalidate();
+      revalidate(scopeId ? [scopeId] : undefined);
     },
     [revalidate],
   );
   const openCreated = useCallback((href: string) => void navigate(href), [navigate]);
   const history = useDriveHistory({ onChange: revalidate });
   useDriveHistoryKeys(history);
-  const pendingHidden = usePendingHidden(revalidator.state, loadedScopes);
+  const pendingHidden = usePendingHidden(loading ? "loading" : "idle", listedScopes);
   const [templatePickerOpen, setTemplatePickerOpen] = useState(false);
   const [trashOpen, setTrashOpen] = useState(false);
   // Search is a client-side filter over already-loaded items, so it lives in
@@ -261,6 +256,10 @@ export default function DriveHub() {
     () => driveScopes.find((s) => s.id === currentScopeId) ?? null,
     [driveScopes, currentScopeId],
   );
+  useEffect(() => {
+    if (currentScope?.loaded === false && !hasFailed(currentScope.id)) void ensure([currentScope.id]);
+  }, [currentScope, ensure, hasFailed]);
+  const onNeedScopes = useCallback((ids: string[]) => void ensure(ids.filter((id) => !hasFailed(id))), [ensure, hasFailed]);
   // What the browser shows: rows being moved or trashed are already gone.
   const visibleScopes = useMemo(
     () => withoutHidden(driveScopes, pendingHidden.ids),
@@ -324,8 +323,8 @@ export default function DriveHub() {
           currentFolderId: scope.id === effectiveScopeId ? currentFolderId : null,
           toast,
           driveNameOf: (drive) => driveName(driveScopes, drive),
-          revalidate,
-          onCreated,
+          revalidate: () => revalidate([scope.id]),
+          onCreated: (id, opts) => onCreated(id, opts, scope.id),
           onOpen: openCreated,
           hiding: { hide: pendingHidden.hide },
           history,
@@ -339,25 +338,11 @@ export default function DriveHub() {
   const scopeActionsRef = useRef(scopeActionsMap);
   scopeActionsRef.current = scopeActionsMap;
 
-  const addFavorites = useCallback(
-    (items: DriveItem[]) => {
-      const toStar = items.filter(
-        (i) => (i.type === "doc" || i.type === "folder" || i.type === "form") && !i.favorited,
-      );
-      if (toStar.length === 0) {
-        toast.info("Already in Favorites");
-        return;
-      }
-      void Promise.all(toStar.map((i) => setPageFavorite(i.id, true))).then(() => {
-        toast.success(toStar.length === 1 ? "Added to Favorites" : `Added ${toStar.length} items to Favorites`);
-        revalidator.revalidate();
-      });
-    },
-    [toast, revalidator],
-  );
+  const { toggle: onToggleFavorite, addAll: addFavorites } = useDriveFavorites({ patchItem, refresh: revalidate, toast });
 
   const { movePicker, resolveMovePicker, onMove, onBulkMove, onMoveToScope, requestMoveCrossDrive } = useDriveHubMoves({
     driveScopes, viewerId, effectiveScopeId, scopeActionsMap, scopeActionsRef, dialog, toast, history, revalidate, pendingHidden, addFavorites,
+    ensureScopes: ensure, getScopes: currentScopes,
   });
 
   const getScopeActions = useCallback(
@@ -393,15 +378,6 @@ export default function DriveHub() {
 
   const onOpenBeside = useOpenBeside();
 
-  const onToggleFavorite = useCallback(
-    async (item: DriveItem) => {
-      if (item.type !== "doc" && item.type !== "folder" && item.type !== "form") return;
-      await setPageFavorite(item.id, !item.favorited);
-      revalidator.revalidate();
-    },
-    [revalidator],
-  );
-
   // Bulk delete the selected items. Selection is always within the current
   // scope, so we route through its action factory. Trash is undoable, so
   // there is no confirm; items the viewer can't delete stay where they are.
@@ -427,7 +403,7 @@ export default function DriveHub() {
         hiding: pendingHidden,
         history,
         toast,
-        revalidate,
+        revalidate: () => revalidate([effectiveScopeId]),
         driveName: (drive) => driveName(driveScopes, drive),
       });
     },
@@ -464,7 +440,7 @@ export default function DriveHub() {
   }
   const { inputRef, uploading, handleFileChange, uploadFiles } = useDriveFileUpload(
     uploadTarget,
-    () => revalidator.revalidate(),
+    () => revalidate(currentScope ? [currentScope.id] : undefined),
     uploadDestinationFor(currentFolderId),
   );
   function onDropFiles(files: File[], opts?: FileDropOptions) {
@@ -752,7 +728,9 @@ export default function DriveHub() {
         onBulkDelete={onBulkDelete}
         onBulkMove={(items) => void onBulkMove(items)}
         onMoveToScope={onMoveToScope}
-        onSharingChanged={() => revalidator.revalidate()}
+        onSharingChanged={() => revalidate(effectiveScopeId ? [effectiveScopeId] : undefined)}
+        onChanged={revalidate}
+        onNeedScopes={onNeedScopes}
         onUploadFiles={currentScope && !isVirtualSpace(currentScope.id) ? onDropFiles : undefined}
         filterControl={filterControl}
         newMenu={toolbarActions}
@@ -797,7 +775,7 @@ export default function DriveHub() {
             onNavigate(scopeId, folderId);
           }}
           onClose={() => setTrashOpen(false)}
-          onRevalidate={() => revalidator.revalidate()}
+          onRevalidate={() => revalidate()}
           dialog={dialog}
           toast={toast}
         />

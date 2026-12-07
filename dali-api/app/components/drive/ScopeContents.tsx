@@ -62,6 +62,7 @@ export function ScopeContents({
 }) {
   const t = useDriveText();
   const isSharedSpace = scope.id === SHARED_SPACE_KEY;
+  if (scope.loaded === false) return <EmptyLine>Loading…</EmptyLine>;
   if (listing.length === 0) {
     return isSharedSpace ? (
       <EmptyLine>Documents shared with you by name appear here.</EmptyLine>

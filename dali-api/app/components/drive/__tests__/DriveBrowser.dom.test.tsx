@@ -68,6 +68,7 @@ type MountOptions = {
   receiverViewer?: { isCore: boolean; isProjectMember: boolean };
   beside?: boolean;
   entry?: string;
+  onNeedScopes?: (ids: string[]) => void;
 };
 
 /** The browser at a location, with `onNavigate` moving it the way the hub's URL does. */
@@ -104,6 +105,7 @@ async function mount(opts: MountOptions = {}) {
       onBulkDelete,
       onUploadFiles: opts.canUpload === false ? undefined : onUploadFiles,
       receiverViewer: opts.receiverViewer,
+      onNeedScopes: opts.onNeedScopes,
     })));
   }
   const Stub = createRoutesStub([{ path: "/", Component: Harness }]);
@@ -623,6 +625,52 @@ describe("DriveBrowser: drag past the threshold selects (marquee)", () => {
     expect(bar()).not.toBeNull();
     await click(col);
     expect(onNavigate).toHaveBeenCalledWith(null, null);
+  });
+});
+
+describe("DriveBrowser: drives that are still loading", () => {
+  const unloaded = (id: string): DriveTreeScope => ({ id, label: id, iconEmoji: null, items: [], loaded: false });
+
+  it.each(["columns", "list"] as const)("says a drive is loading in the %s view, never that it is empty", async (view) => {
+    await mount({ view, scopeId: "projects", scopes: [lab, unloaded("projects")] });
+    expect(container.textContent).toContain("Loading…");
+    expect(container.textContent).not.toContain("This folder is empty");
+  });
+
+  it("shows the drive as empty once it has loaded with nothing in it", async () => {
+    await mount({ view: "list", scopeId: "projects", scopes: [lab, { ...unloaded("projects"), loaded: undefined }] });
+    expect(container.textContent).not.toContain("Loading…");
+    expect(container.textContent).toContain("This folder is empty");
+  });
+
+  it("asks for the drives a search found items in, when they are not loaded", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        hits: [{ id: "x1", snippet: "…", scopeId: "projects" }],
+        titles: [{ id: "x2", scopeId: "education" }, { id: "d1", scopeId: "lab" }],
+      }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const onNeedScopes = vi.fn();
+    await mount({ search: "Doc", scopeId: null, scopes: [lab, unloaded("projects"), unloaded("education")], onNeedScopes });
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 450));
+    });
+    expect(fetchMock).toHaveBeenCalled();
+    expect(onNeedScopes).toHaveBeenCalledWith(["projects", "education"]);
+    vi.unstubAllGlobals();
+  });
+
+  it("asks for nothing when every drive a search found is loaded", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({ hits: [{ id: "d1", snippet: "…", scopeId: "lab" }], titles: [] }) }));
+    const onNeedScopes = vi.fn();
+    await mount({ search: "Doc", scopeId: null, onNeedScopes });
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 450));
+    });
+    expect(onNeedScopes).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
   });
 });
 

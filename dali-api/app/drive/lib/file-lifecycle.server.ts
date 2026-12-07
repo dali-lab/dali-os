@@ -1,6 +1,6 @@
 import type { Prisma } from "~/generated/prisma/client";
 import { prisma } from "~/lib/db.server";
-import { emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
+import { emit, memberActor, SYSTEM, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 
 type Via = "mcp";
 type Meta = Record<string, Prisma.InputJsonValue>;
@@ -134,14 +134,14 @@ export async function restoreFile(
   });
 }
 
-export async function purgeFile(args: Common & { fileId: string }, tx?: EventTx): Promise<void> {
+export async function purgeFile(args: Omit<Common, "actorId"> & { actorId: string | null; fileId: string }, tx?: EventTx): Promise<void> {
   const file = await prisma.projectFile.findUnique({ where: { id: args.fileId }, select: PLACE });
   await withEventsTx(tx, async (db) => {
     await db.projectFile.delete({ where: { id: args.fileId } });
     await emit(db, {
       type: "file.purged",
       entityId: args.fileId,
-      actor: memberActor(args.actorId),
+      actor: args.actorId ? memberActor(args.actorId) : SYSTEM,
       data: {
         workspaceType: file?.workspaceType ?? null,
         workspaceId: file?.workspaceId ?? null,

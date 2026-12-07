@@ -175,9 +175,11 @@ test.describe('Drive hub', () => {
     await page.goto('/drive');
     await page.waitForLoadState('networkidle');
 
+    // Nothing is loaded at the drive list: the server's title match names the
+    // drive and the browser loads it before the hit can be drawn.
     await page.getByTestId('drive-search').fill(`searchable ${stamp}`);
     await expect(page.getByTestId('drive-search-results')).toBeVisible();
-    await expect(page.getByTestId(`drive-search-hit-${docId}`)).toBeVisible();
+    await expect(page.getByTestId(`drive-search-hit-${docId}`)).toBeVisible({ timeout: 15_000 });
 
     // Clearing search returns to the drives listing.
     await page.getByTestId('drive-search').fill('');
@@ -520,6 +522,65 @@ test.describe('Drive hub', () => {
     await page.waitForLoadState('networkidle');
     await page.getByTestId(`drive-item-folder-${folderId}`).dblclick();
     await expect(page.getByTestId(`drive-item-doc-${childId}`)).toBeVisible();
+  });
+});
+
+test.describe('Drive loads one drive at a time', () => {
+  test('(Q) The drive list loads no contents; opening a drive fetches only that drive', async ({ page }) => {
+    const scopeRequests: string[] = [];
+    page.on('request', (req) => {
+      if (req.url().includes('/api/drive/scope')) scopeRequests.push(new URL(req.url()).searchParams.get('scope') ?? '');
+    });
+
+    await page.goto('/drive');
+    await page.waitForLoadState('networkidle');
+    await expect(page.getByTestId('drive-scope-lab')).toBeVisible();
+    expect(scopeRequests).toEqual([]);
+
+    await page.getByTestId('drive-scope-lab').dblclick();
+    await expect(page.getByTestId('drive-col-1')).toBeVisible();
+    await expect.poll(() => scopeRequests).toEqual(['lab']);
+
+    await page.getByTestId('drive-title-root').click();
+    await page.getByTestId('drive-scope-lab').dblclick();
+    await expect(page.getByTestId('drive-col-1')).toBeVisible();
+    expect(scopeRequests).toEqual(['lab']);
+  });
+
+  test('(R) A deep link into a drive that is not first loads with the loader, with no extra fetch', async ({ page }) => {
+    const scopeRequests: string[] = [];
+    page.on('request', (req) => {
+      if (req.url().includes('/api/drive/scope')) scopeRequests.push(req.url());
+    });
+    await page.goto('/drive?scope=mine');
+    await page.waitForLoadState('networkidle');
+    await expect(page.getByTestId('drive-new-menu-mine')).toBeVisible();
+    expect(scopeRequests).toEqual([]);
+  });
+
+  test('(S) Trash shows items deleted together as one row and says when they are deleted for good', async ({ page }) => {
+    const stamp = Date.now();
+    const title = `E2E trash group ${stamp}`;
+    const folderRes = await page.request.post('/api/lab-documents', { data: { title, kind: 'Folder' } });
+    expect(folderRes.ok(), `Create folder failed: ${await folderRes.text()}`).toBe(true);
+    const { id: folderId } = await folderRes.json() as { id: string };
+    const childRes = await page.request.post('/api/lab-documents', {
+      data: { title: `E2E trash group child ${stamp}`, kind: 'FreeForm', parentPageId: folderId },
+    });
+    expect(childRes.ok(), `Create child failed: ${await childRes.text()}`).toBe(true);
+    const trashRes = await page.request.post('/api/drive/items', {
+      data: { action: 'trash', item: { type: 'page', id: folderId } },
+    });
+    expect(trashRes.ok(), `Trash failed: ${await trashRes.text()}`).toBe(true);
+
+    await page.goto('/drive');
+    await page.waitForLoadState('networkidle');
+    await page.getByTestId('drive-more-menu').click();
+    await page.getByTestId('drive-trash-button').click();
+
+    await expect(page.getByText(`${title} and 1 item inside`)).toBeVisible();
+    await expect(page.getByText(`E2E trash group child ${stamp}`)).toHaveCount(0);
+    await expect(page.getByTestId('trash-empty')).toBeEnabled();
   });
 });
 
