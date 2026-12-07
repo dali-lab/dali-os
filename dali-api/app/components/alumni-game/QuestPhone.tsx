@@ -6,6 +6,7 @@ import {
   questPercent,
   renderQuestion,
   choiceLabel,
+  TIM_WRAP_UP,
   type ChoiceFieldKey,
   type QuestFieldKey,
   type QuestionContext,
@@ -14,6 +15,7 @@ import {
 } from "~/alumni/lib/quest";
 import { QuestChoices, hasChoiceUi, type ChoiceValue } from "~/components/alumni-game/QuestChoices";
 import { TextInput } from "~/components/ui/TextInput";
+import type { WorthALookItem } from "~/alumni/lib/alumni-onboarding";
 import {
   isDuplicate,
   toSavePayload,
@@ -102,6 +104,8 @@ export function QuestPhone({
   onAccepted,
   onProfileChange,
   onClose,
+  worthALook = [],
+  onLeave,
 }: {
   userId: string;
   profile: QuestProfile;
@@ -112,6 +116,8 @@ export function QuestPhone({
   onAccepted: () => void;
   onProfileChange: (profile: QuestProfile) => void;
   onClose: () => void;
+  worthALook?: WorthALookItem[];
+  onLeave?: (to: string, from: Element | null) => void;
 }) {
   const [profile, setProfile] = useState(initialProfile);
   const [asking, setAsking] = useState<QuestFieldKey | null>(null);
@@ -141,10 +147,8 @@ export function QuestPhone({
     if (silent) return;
     if (next) {
       tim(renderQuestion(next, ctx));
-    } else if (questPercent(p) >= 100) {
-      tim("that's a complete profile!  you're officially settled in, welcome back to the lab!!");
     } else {
-      tim("that's all my questions for now!  you can finish the rest on your profile page anytime");
+      tim(TIM_WRAP_UP);
     }
   };
 
@@ -393,6 +397,25 @@ export function QuestPhone({
                 {m.text}
               </p>
             ))}
+            {!asking && worthALook.length > 0 ? (
+              <div className="ag-cards">
+                {worthALook.map((item) => (
+                  <a
+                    key={item.title}
+                    href={item.to}
+                    className="ag-msg-card"
+                    onClick={(e) => {
+                      if (!onLeave) return;
+                      e.preventDefault();
+                      onLeave(item.to, e.currentTarget);
+                    }}
+                  >
+                    <strong>{item.title}</strong>
+                    <span>{item.detail}</span>
+                  </a>
+                ))}
+              </div>
+            ) : null}
             {busy ? (
               <p className="ag-msg" data-from="tim">
                 ...
@@ -428,11 +451,20 @@ export function QuestPhone({
             }}
           />
           {!asking ? (
-            <div className="ag-phone-done">
-              <a href="/profile" className="ag-phone-view-profile">
-                View my profile
-              </a>
-              <p>Everything Tim saved is on your profile page.</p>
+            <div className="ag-choices" role="group" aria-label="Quick replies">
+              <div className="ag-choices-list">
+                <button type="button" className="ag-choice" onClick={onClose}>
+                  keep exploring the lab
+                </button>
+                <button
+                  type="button"
+                  className="ag-choice"
+                  data-primary="true"
+                  onClick={(e) => (onLeave ? onLeave("/", e.currentTarget) : window.location.assign("/"))}
+                >
+                  go to DALI OS
+                </button>
+              </div>
             </div>
           ) : null}
           {review ? (

@@ -34,6 +34,7 @@ import {
   markLabStepIfUnset,
   finishOnboarding,
   loadOnboarding,
+  loadWorthALook,
   saveAbout,
   saveBasedIn,
   saveStudy,
@@ -360,6 +361,15 @@ describe("loadOnboarding", () => {
         peers: { detail: "4 people who also worked on Habitat Map" },
       },
     });
+  });
+
+  it("loads the same worth-a-look counts alone for Tim's wrap-up, with no alum block in the data", async () => {
+    expect(await loadWorthALook("u1")).toEqual({
+      connect: { title: "Alumni in New York", detail: "31 nearby on Map" },
+      peers: { detail: "4 people who also worked on Habitat Map" },
+    });
+    db.user.count.mockResolvedValueOnce(31).mockResolvedValueOnce(4);
+    expect(await loadOnboarding("u1")).not.toHaveProperty("blockId");
   });
 
   it("leaves Legacy out of the roles line", async () => {

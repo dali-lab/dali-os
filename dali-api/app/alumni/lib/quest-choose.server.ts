@@ -12,6 +12,7 @@ import {
   type QuestProfile,
   type QuestionContext,
   type RolesRound,
+  TIM_WRAP_UP,
 } from "~/alumni/lib/quest";
 import { DIETARY_OPTIONS } from "~/alumni/lib/alumni-onboarding";
 import { prisma } from "~/lib/db.server";
@@ -58,7 +59,7 @@ const asRecord = (value: unknown): Record<string, unknown> => {
   return value as Record<string, unknown>;
 };
 
-const COMPLETE_LINE = "that's a complete profile!  you're officially settled in, welcome back to the lab!!";
+const COMPLETE_LINE = TIM_WRAP_UP;
 
 function scriptedLine(asked: QuestField, profile: QuestProfile, ctx: QuestionContext, doneLine?: string): string {
   const next = nextQuestField(profile);

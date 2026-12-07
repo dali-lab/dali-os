@@ -5,7 +5,8 @@ import { QuestPhone } from "./QuestPhone";
 import { DialogueBox, type DialogueSpec } from "./DialogueBox";
 import { buildAvatarSprite, type AvatarConfig, type AvatarSprites } from "./pixel-avatar";
 import { ART, AVATAR_ASSETS } from "./assets";
-import { onboardingExitPath } from "~/alumni/lib/alumni-onboarding";
+import { onboardingExitPath, withNext, worthALookItems, type WorthALookItem } from "~/alumni/lib/alumni-onboarding";
+import { usePixelNavigate } from "~/components/pixel-transition/PixelTransition";
 import { questPercent, type QuestionContext, type QuestProfile } from "~/alumni/lib/quest";
 import { LAB_SERVERS, SERVER_CAPACITY, serverStatus, type LabServerId } from "./servers";
 import "./alumni-game.css";
@@ -27,6 +28,7 @@ export function LabSceneView({
   userId,
   chatLog,
   next = null,
+  worthALook = null,
 }: {
   avatar: AvatarConfig;
   playerName: string;
@@ -37,7 +39,10 @@ export function LabSceneView({
   userId: string;
   chatLog: { from: "tim" | "you"; text: string }[];
   next?: string | null;
+  worthALook?: { connect: { title: string; detail: string }; peers: { detail: string } } | null;
 }) {
+  const pixelNavigate = usePixelNavigate();
+  const worthItems: WorthALookItem[] = worthALook ? worthALookItems(worthALook) : [];
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<LabScene | null>(null);
   const [hint, setHint] = useState<string | null>(null);
@@ -256,8 +261,18 @@ export function LabSceneView({
     <div className="ag-lab">
       <canvas ref={canvasRef} className="ag-lab-canvas" />
       <div className="ag-lab-topbar">
-        <Link to={onboardingExitPath(next)} className="ag-lab-exit">
+        <Link
+          to={onboardingExitPath(next)}
+          className="ag-lab-exit"
+          onClick={(e) => {
+            e.preventDefault();
+            pixelNavigate("leave", onboardingExitPath(next), e.currentTarget);
+          }}
+        >
           ← Leave the lab
+        </Link>
+        <Link to={withNext("/alumni/welcome", next)} className="ag-lab-exit">
+          Edit avatar
         </Link>
       </div>
       <div className="ag-lab-bottomleft">
@@ -331,6 +346,8 @@ export function LabSceneView({
           onAccepted={() => setAccepted(true)}
           onProfileChange={setProfile}
           onClose={() => setPhoneOpen(false)}
+          worthALook={worthItems}
+          onLeave={(to, from) => pixelNavigate("leave", to, from)}
         />
       ) : null}
     </div>

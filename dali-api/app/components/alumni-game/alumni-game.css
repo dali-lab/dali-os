@@ -485,6 +485,42 @@
   border-bottom-left-radius: 2px;
 }
 
+.ag-cards {
+  align-self: flex-start;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 85%;
+}
+
+.ag-msg-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  text-decoration: none;
+  background: #37324c;
+  color: #efecf7;
+  border: 2px solid #0e0c15;
+  border-radius: 10px;
+  font-family: var(--font-arcade);
+}
+
+.ag-msg-card strong {
+  font-size: 10px;
+  font-weight: normal;
+}
+
+.ag-msg-card span {
+  font-size: 8px;
+  line-height: 1.7;
+  color: #b9b3d1;
+}
+
+.ag-msg-card:hover {
+  border-color: #8ee6c2;
+}
+
 .ag-msg[data-from="you"] {
   align-self: flex-end;
   background: #2f6b55;
@@ -634,35 +670,6 @@
 .ag-choices .ag-phone-input {
   padding: 0;
   border-top: 0;
-}
-
-.ag-phone-done {
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  padding: 10px 12px 14px;
-  border-top: 2px solid #0e0c15;
-}
-
-.ag-phone-done p {
-  margin: 0;
-  font-family: var(--font-arcade);
-  font-size: 8px;
-  color: #6f6889;
-}
-
-.ag-phone-view-profile {
-  font-family: var(--font-arcade);
-  font-size: 9px;
-  text-align: center;
-  text-decoration: none;
-  color: #17141f;
-  background: #8ee6c2;
-  border: 2px solid #0e0c15;
-  border-radius: 8px;
-  padding: 9px 10px;
 }
 
 /* ── Avatar creator ──────────────────────────────────────────────────────── */

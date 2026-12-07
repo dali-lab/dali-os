@@ -6,6 +6,7 @@ import { pickSafeLoginNext, redirectToLogin } from "~/lib/login-next";
 import { onboardingExitPath, withNext } from "~/alumni/lib/alumni-onboarding";
 import { prisma } from "~/lib/db.server";
 import { readOnlyRoles } from "~/lib/read-only-roles.server";
+import { usePixelNavigate } from "~/components/pixel-transition/PixelTransition";
 import { AvatarCreator } from "~/components/alumni-game/AvatarCreator";
 import { DaliTiles } from "~/components/alumni-game/DaliTiles";
 import { AVATAR_ASSETS } from "~/components/alumni-game/assets";
@@ -32,6 +33,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 export default function AlumniWelcome() {
   const { avatar, next } = useLoaderData<typeof loader>();
   const navigate = useNavigate();
+  const pixelNavigate = usePixelNavigate();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -61,7 +63,14 @@ export default function AlumniWelcome() {
     <main className="ag-page">
       <DaliTiles corner="tr" />
       <DaliTiles corner="bl" />
-      <Link to={onboardingExitPath(next)} className="ag-exit">
+      <Link
+        to={onboardingExitPath(next)}
+        className="ag-exit"
+        onClick={(e) => {
+          e.preventDefault();
+          pixelNavigate("leave", onboardingExitPath(next), e.currentTarget);
+        }}
+      >
         Finish later <span aria-hidden>✕</span>
       </Link>
       <h1>Make your pixel self</h1>

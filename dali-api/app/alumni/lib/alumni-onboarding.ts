@@ -63,17 +63,105 @@ export function wallFilledForScreen(screen: OnboardingScreen): number {
   return WALL_FILLED_BY_SCREEN[screen];
 }
 
-const BLOCK_CHOICES = AUTH_TILES.filter((t) => t.motif !== "solid" && t.motif !== "loose");
-
-export function blockIdFor(userId: string): string {
-  let h = 0;
-  for (const ch of userId) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return BLOCK_CHOICES[h % BLOCK_CHOICES.length].id;
+export function tileById(id: string): AuthTile {
+  return AUTH_TILES.find((t) => t.id === id) ?? AUTH_TILES[1];
 }
 
-export function blockById(id: string): AuthTile {
-  return AUTH_TILES.find((t) => t.id === id) ?? BLOCK_CHOICES[0];
+export type RoleFamily = "development" | "design" | "product" | "core" | "other";
+
+export const FAMILY_MOTIF: Record<RoleFamily, AuthTile["motif"]> = {
+  development: "dot",
+  design: "flower",
+  product: "ring",
+  core: "quarter",
+  other: "half",
+};
+
+export function roleFamily(label: string): RoleFamily {
+  const l = label.toLowerCase();
+  if (/design|ux|ui\b/.test(l)) return "design";
+  if (/product|\bpm\b/.test(l)) return "product";
+  if (/dev|engineer|full ?stack|front|back ?end|mobile|software|data|ml\b/.test(l)) return "development";
+  return "other";
 }
+
+export type InviteTerm = { code: string; family: RoleFamily; projects: string[]; role: string };
+
+export type InviteHistory = {
+  classYear: number | null;
+  projectCount: number;
+  projectNames: string[];
+  terms: InviteTerm[];
+};
+
+type TermRef = { id: string; code: string; sortKey: number };
+
+export function buildInviteHistory(input: {
+  classYear: number | null;
+  assignments: readonly { project: { id: string; name: string }; term: TermRef; domain: { id?: string; displayName: string; code?: string } }[];
+  core: readonly { term: TermRef }[];
+}): InviteHistory {
+  const byTerm = new Map<string, { term: TermRef; projects: string[]; families: { family: RoleFamily; role: string }[]; core: boolean }>();
+  const slot = (term: TermRef) => {
+    const cur = byTerm.get(term.id) ?? { term, projects: [], families: [], core: false };
+    byTerm.set(term.id, cur);
+    return cur;
+  };
+  const projectNames = new Map<string, string>();
+  const chronological = [...input.assignments].sort((a, b) => a.term.sortKey - b.term.sortKey);
+  for (const a of chronological) {
+    projectNames.set(a.project.id, a.project.name);
+    const t = slot(a.term);
+    if (!t.projects.includes(a.project.name)) t.projects.push(a.project.name);
+    const legacy = a.domain.id === LEGACY_DOMAIN_ID;
+    t.families.push({ family: legacy ? "other" : roleFamily(`${a.domain.displayName} ${a.domain.code ?? ""}`), role: legacy ? "" : titleCase(a.domain.displayName) });
+  }
+  for (const c of input.core) slot(c.term).core = true;
+  const terms = [...byTerm.values()]
+    .sort((a, b) => a.term.sortKey - b.term.sortKey)
+    .map((t): InviteTerm => {
+      const known = t.families.find((f) => f.family !== "other");
+      if (known) return { code: t.term.code, family: known.family, projects: t.projects, role: known.role };
+      if (t.core) return { code: t.term.code, family: "core", projects: t.projects, role: "Core" };
+      return { code: t.term.code, family: "other", projects: t.projects, role: t.families.find((f) => f.role)?.role ?? "" };
+    });
+  return { classYear: input.classYear, projectCount: projectNames.size, projectNames: [...projectNames.values()], terms };
+}
+
+export const TERM_STRIP_MAX = 12;
+export const TERM_STRIP_WIDTH = 460;
+const TERM_STRIP_GAP = 4;
+
+export function termStripLayout(count: number): { shown: number; size: number; labelAll: boolean } {
+  const shown = Math.min(count, TERM_STRIP_MAX);
+  if (shown <= 7) return { shown, size: 60, labelAll: true };
+  const fit = Math.floor((TERM_STRIP_WIDTH - TERM_STRIP_GAP * (shown - 1)) / shown);
+  return { shown, size: Math.min(60, Math.max(35, fit)), labelAll: false };
+}
+
+export function projectsLine(names: readonly string[]): string {
+  const head = names.slice(0, 4);
+  const rest = names.length - head.length;
+  if (rest > 0) return `${head.join(", ")} and ${rest} more`;
+  return head.length > 1 ? `${head.slice(0, -1).join(", ")} and ${head[head.length - 1]}` : (head[0] ?? "");
+}
+
+export type WorthALookItem = { tileId: string; title: string; detail: string; to: string };
+
+export function worthALookItems(w: { connect: { title: string; detail: string }; peers: { detail: string } }): WorthALookItem[] {
+  return [
+    { tileId: "t8", title: "Opportunities", detail: "Jobs and internships shared by the DALI community", to: "/community/opportunities" },
+    { tileId: "t14", title: w.connect.title, detail: w.connect.detail, to: "/community" },
+    { tileId: "t16", title: "Similar alumni", detail: w.peers.detail, to: "/community" },
+  ];
+}
+
+export const PIXEL_LAB_ITEM: WorthALookItem = {
+  tileId: "t6",
+  title: "The pixel lab",
+  detail: "A pixel version of the lab that alumni can walk around",
+  to: "/alumni/welcome",
+};
 
 export const ASK_ME_ABOUT_SUGGESTIONS = [
   "Breaking into tech",

@@ -13,6 +13,7 @@ import {
   type QuestProfile,
   type QuestionContext,
   type RolesRound,
+  TIM_WRAP_UP,
 } from "~/alumni/lib/quest";
 import {
   questProgress,
@@ -311,7 +312,7 @@ function scriptedSay(
   const doneLine = doneOverride ?? asked.done;
   const next = nextQuestField(profile);
   if (next) return `${doneLine}  ${renderQuestion(next, ctx)}`;
-  return "that's a complete profile!  you're officially settled in, welcome back to the lab!!";
+  return TIM_WRAP_UP;
 }
 
 type Interpreted = { extraction: Extraction; reply: string } | null;

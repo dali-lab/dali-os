@@ -106,4 +106,28 @@ describe("alumni welcome avatar page", () => {
     });
     expect(router.state.location.pathname).toBe("/alumni/welcome");
   });
+
+  it("leaves through the pixel transition on Finish later, to the page the alum was heading to", async () => {
+    const seen: unknown[] = [];
+    const take = (e: Event) => {
+      e.preventDefault();
+      seen.push((e as CustomEvent).detail);
+    };
+    window.addEventListener("dali:pixel-transition", take);
+    const router = createMemoryRouter(
+      [{ path: "/alumni/welcome", Component: AlumniWelcome, loader: () => ({ avatar: null, next: "/projects" }) }],
+      { initialEntries: ["/alumni/welcome"] },
+    );
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    await act(async () => {
+      root = createRoot(host);
+      root.render(createElement(RouterProvider, { router }));
+    });
+    await act(async () => {
+      (host.querySelector("a.ag-exit") as HTMLAnchorElement).click();
+    });
+    window.removeEventListener("dali:pixel-transition", take);
+    expect(seen).toEqual([expect.objectContaining({ kind: "leave", to: "/projects" })]);
+  });
 });

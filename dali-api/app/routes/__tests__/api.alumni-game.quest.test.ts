@@ -65,7 +65,7 @@ import {
   updateProfileFields,
   ProfileValidationError,
 } from "~/members/lib/profile-update.server";
-import { QUEST_FIELDS } from "~/alumni/lib/quest";
+import { QUEST_FIELDS, TIM_WRAP_UP } from "~/alumni/lib/quest";
 import { action } from "../api.alumni-game.quest";
 
 const db = mockedPrisma();
@@ -516,11 +516,12 @@ describe("POST /api/alumni-game/quest", () => {
         mockState({ ...emptyUser, hometown: "Austin" }, ["name", "email", "hometown"], 0, skipped);
         return { updated: {} };
       });
-      await post({ intent: "answer", field: "hometown", value: "Austin" });
+      const res = await post({ intent: "answer", field: "hometown", value: "Austin" });
       expect(db.user.updateMany).toHaveBeenCalledWith({
         where: { id: "u1", alumniOnboardedAt: null },
         data: { alumniOnboardedAt: expect.any(Date) },
       });
+      expect(((await res.json()) as { say: string }).say).toBe(TIM_WRAP_UP);
     });
 
     it("ignores a skipped list sent by the client", async () => {

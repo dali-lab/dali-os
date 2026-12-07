@@ -556,3 +556,96 @@ describe("resume import inside the chat", () => {
     expect(textBox()).not.toBeNull();
   });
 });
+
+describe("Tim's wrap-up", () => {
+  const items = [
+    { tileId: "t8", title: "Opportunities", detail: "Jobs and internships", to: "/community/opportunities" },
+    { tileId: "t14", title: "Alumni in Boston", detail: "3 nearby on Map", to: "/community" },
+  ];
+  const allAnswered = Object.fromEntries(QUEST_FIELDS.map((f) => [f.key, "x"])) as QuestProfile;
+  const leaves: { to: string }[] = [];
+  let closed = 0;
+
+  function mountDone(onLeave = (to: string) => void leaves.push({ to })) {
+    leaves.length = 0;
+    closed = 0;
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    act(() =>
+      root.render(
+        createElement(QuestPhone, {
+          userId: "u1",
+          profile: allAnswered,
+          ctx,
+          accepted: true,
+          messages: [{ from: "tim", text: "the last answer" }],
+          appendMessages: () => {},
+          onAccepted: () => {},
+          onProfileChange: () => {},
+          onClose: () => void closed++,
+          worthALook: items,
+          onLeave,
+        }),
+      ),
+    );
+  }
+
+  it("shows the Worth a look items as cards and drops View my profile", () => {
+    mountDone();
+    const cards = [...container.querySelectorAll("a.ag-msg-card")];
+    expect(cards.map((c) => c.textContent)).toEqual(["OpportunitiesJobs and internships", "Alumni in Boston3 nearby on Map"]);
+    expect(cards.map((c) => c.getAttribute("href"))).toEqual(["/community/opportunities", "/community"]);
+    expect(container.textContent).not.toContain("View my profile");
+    expect(container.textContent).not.toContain("pixel lab");
+  });
+
+  it("opens a card through the leave transition instead of a page load", async () => {
+    mountDone();
+    await act(async () => {
+      (container.querySelectorAll("a.ag-msg-card")[1] as HTMLAnchorElement).click();
+    });
+    expect(leaves).toEqual([{ to: "/community" }]);
+  });
+
+  it("offers keep exploring the lab, which closes the phone, and go to DALI OS, which leaves to Home", async () => {
+    mountDone();
+    expect(buttons().filter((b) => b === "keep exploring the lab" || b === "go to DALI OS")).toEqual([
+      "keep exploring the lab",
+      "go to DALI OS",
+    ]);
+    await click("keep exploring the lab");
+    expect(closed).toBe(1);
+    expect(leaves).toEqual([]);
+    await click("go to DALI OS");
+    expect(leaves).toEqual([{ to: "/" }]);
+  });
+
+  it("ends the last answer with Tim's thank-you and the Worth a look lead-in", async () => {
+    const seen: string[] = [];
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    reply = () => ({ ok: true, profile: allAnswered, percent: 100, say: null });
+    act(() =>
+      root.render(
+        createElement(QuestPhone, {
+          userId: "u1",
+          profile: profileAsking("funFact"),
+          ctx,
+          accepted: true,
+          messages: [{ from: "tim", text: "hi" }],
+          appendMessages: (ms: ChatMessage[]) => seen.push(...ms.map((m) => m.text)),
+          onAccepted: () => {},
+          onProfileChange: () => {},
+          onClose: () => {},
+        }),
+      ),
+    );
+    await type(textBox() as HTMLInputElement, "I juggle");
+    await click("Send");
+    expect(seen.at(-1)).toBe(
+      "thanks for catching up! it was really good to hear what you're up to. here are a few things worth a look, based on your answers:",
+    );
+  });
+});
