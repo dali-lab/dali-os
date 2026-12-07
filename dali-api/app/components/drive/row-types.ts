@@ -26,7 +26,10 @@ export type RowHandlers = {
 };
 
 export type RowActions = {
+  /** Start renaming. The browser turns the row's name into a field when `onRenameTo` is given; otherwise this does the whole rename. */
   onRename: (item: DriveItem) => void;
+  /** Save a new name for the item. */
+  onRenameTo?: (item: DriveItem, title: string) => void;
   onRequestMove: (item: DriveItem) => void;
   onDelete: (item: DriveItem) => void;
   /** Save a file, or the whole selection when the row is part of one. */

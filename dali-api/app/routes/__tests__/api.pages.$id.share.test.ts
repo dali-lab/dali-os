@@ -30,6 +30,7 @@ vi.mock("~/lib/page-share-access.server", async () => {
   };
 });
 vi.mock("~/drive/lib/page-audience.server", () => ({ describePageAudience: vi.fn() }));
+vi.mock("~/drive/lib/access-sources.server", () => ({ describeAccessSources: vi.fn() }));
 
 import { requireAuth } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
@@ -46,6 +47,7 @@ import {
   GeneralAccessError,
 } from "~/lib/page-share-access.server";
 import { describePageAudience } from "~/drive/lib/page-audience.server";
+import { describeAccessSources } from "~/drive/lib/access-sources.server";
 import { action } from "../api.pages.$id.share";
 
 const USER_ID = "user-1";
@@ -72,6 +74,7 @@ beforeEach(() => {
   vi.mocked(requirePageShareManager).mockResolvedValue(CONTEXT as never);
   vi.mocked(listPageShares).mockResolvedValue(SHARES as never);
   vi.mocked(describePageAudience).mockResolvedValue({ audience: null, inherited: null });
+  vi.mocked(describeAccessSources).mockResolvedValue({ rows: [], spaceName: null });
 });
 
 describe("POST /api/pages/:id/share state", () => {
@@ -98,8 +101,19 @@ describe("POST /api/pages/:id/share state", () => {
       shares: SHARES.map((s) => ({ ...s, viaMeeting: null })),
       audience,
       inherited,
+      sources: { rows: [], spaceName: null },
     });
     expect(describePageAudience).toHaveBeenCalledWith(USER_ID, "page-1");
+  });
+
+  it("sends where the viewer's page access comes from, computed as the caller", async () => {
+    const sources = {
+      rows: [{ key: "lab", label: "Everyone in the lab", permission: "View", origin: "space", originText: "From the lab" }],
+      spaceName: "the lab",
+    };
+    vi.mocked(describeAccessSources).mockResolvedValue(sources as never);
+    expect((await (await run("state")).json()).sources).toEqual(sources);
+    expect(describeAccessSources).toHaveBeenCalledWith(expect.objectContaining({ pageId: "page-1", viewerId: USER_ID }));
   });
 
   it("marks a share a meeting's roster created with the first meeting that justifies it", async () => {
@@ -142,6 +156,7 @@ describe("POST /api/pages/:id/share state", () => {
     const res = await run("state");
     expect(res.status).toBe(403);
     expect(describePageAudience).not.toHaveBeenCalled();
+    expect(describeAccessSources).not.toHaveBeenCalled();
   });
 });
 

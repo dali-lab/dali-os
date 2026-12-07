@@ -54,6 +54,7 @@ let container: HTMLDivElement | undefined;
 let root: Root | undefined;
 const assign = vi.fn();
 const onCreated = vi.fn();
+const onOpen = vi.fn();
 const originalLocation = window.location;
 
 beforeEach(() => {
@@ -63,6 +64,7 @@ beforeEach(() => {
   flags.on.clear();
   assign.mockReset();
   onCreated.mockReset();
+  onOpen.mockReset();
   Object.defineProperty(window, "location", { configurable: true, value: { assign } });
 });
 afterEach(() => {
@@ -244,10 +246,11 @@ describe("New menu: creating in place", () => {
     makeScopeActions({
       scope: scope({ id }) as never,
       currentFolderId: "f1",
-      dialog: { prompt } as never,
       toast: { error: toastError, success: toastSuccess } as never,
+      driveNameOf: () => "Lab-wide",
       revalidate,
       onCreated,
+      onOpen,
       hiding: { hide: vi.fn() },
       history: {} as never,
     });
@@ -259,14 +262,22 @@ describe("New menu: creating in place", () => {
   });
 
   it.each([
-    ["document", "createDoc"],
-    ["folder", "createFolder"],
-    ["whiteboard", "createWhiteboard"],
-  ] as const)("a new %s is revealed in the browser and never navigated to", async (_kind, method) => {
-    prompt.mockResolvedValue("Thing");
+    ["document", "createDoc", "/documents/new1"],
+    ["whiteboard", "createWhiteboard", "/whiteboard/new1"],
+  ] as const)("a new %s is created without a prompt and opened at once", async (_kind, method, href) => {
     await actionsFor("lab")[method]();
-    expect(onCreated).toHaveBeenCalledWith("new1");
+    expect(prompt).not.toHaveBeenCalled();
+    expect(onOpen).toHaveBeenCalledWith(href);
+    expect(onCreated).not.toHaveBeenCalled();
     expect(assign).not.toHaveBeenCalled();
+  });
+
+  it("a new folder is created as New folder, revealed, and renamed in place", async () => {
+    await actionsFor("lab").createFolder();
+    expect(prompt).not.toHaveBeenCalled();
+    expect(JSON.parse((fetch as unknown as ReturnType<typeof vi.fn>).mock.calls[0][1].body)).toMatchObject({ title: "New folder", kind: "Folder" });
+    expect(onCreated).toHaveBeenCalledWith("new1", { rename: true });
+    expect(onOpen).not.toHaveBeenCalled();
   });
 
   it("createSlides with a preset name skips the prompt, returns the id and leaves navigation to the caller", async () => {
@@ -276,17 +287,17 @@ describe("New menu: creating in place", () => {
     expect(JSON.parse((fetch as unknown as ReturnType<typeof vi.fn>).mock.calls[0][1].body)).toMatchObject({ title: "From file", kind: "Slides" });
   });
 
-  it("createSlides without a name prompts and reveals the deck", async () => {
-    prompt.mockResolvedValue(" Plan ");
+  it("createSlides without a name creates the deck and opens it", async () => {
     expect(await actionsFor("lab").createSlides()).toBe("new1");
-    expect(onCreated).toHaveBeenCalledWith("new1");
+    expect(prompt).not.toHaveBeenCalled();
+    expect(onOpen).toHaveBeenCalledWith("/slides/new1");
   });
 
-  it.each(["createDoc", "createFolder", "createWhiteboard"] as const)("%s reveals nothing when the create fails", async (method) => {
+  it.each(["createDoc", "createFolder", "createWhiteboard"] as const)("%s opens and reveals nothing when the create fails", async (method) => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, json: async () => ({ error: "nope" }) }));
-    prompt.mockResolvedValue("Thing");
     await actionsFor("lab")[method]();
     expect(onCreated).not.toHaveBeenCalled();
+    expect(onOpen).not.toHaveBeenCalled();
     expect(toastError).toHaveBeenCalled();
   });
 
@@ -297,7 +308,6 @@ describe("New menu: creating in place", () => {
         "fetch",
         vi.fn().mockResolvedValue({ ok: false, json: async () => ({ error: "A folder named “Thing” already exists here" }) }),
       );
-      prompt.mockResolvedValue("Thing");
       await actionsFor("lab")[method]();
       expect(toastError).toHaveBeenCalledWith("A folder named “Thing” already exists here");
       expect(onCreated).not.toHaveBeenCalled();

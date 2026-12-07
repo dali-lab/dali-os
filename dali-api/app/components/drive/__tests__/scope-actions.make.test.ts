@@ -17,19 +17,22 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-function actionsFor(scope: Record<string, unknown>, currentFolderId: string | null = null, dialog: Record<string, unknown> = {}) {
+function actionsFor(scope: Record<string, unknown>, currentFolderId: string | null = null) {
   const toast = { success: vi.fn(), error: vi.fn(), info: vi.fn() };
+  const onCreated = vi.fn();
+  const onOpen = vi.fn();
   const actions = makeScopeActions({
     scope: { label: "x", iconEmoji: null, items: [], ...scope } as never,
     currentFolderId,
-    dialog: { prompt: vi.fn(), confirm: vi.fn(), ...dialog } as never,
     toast: toast as never,
+    driveNameOf: () => "Lab-wide",
     revalidate: vi.fn(),
-    onCreated: vi.fn(),
+    onCreated,
+    onOpen,
     hiding: { hide: vi.fn() } as never,
     history: {} as never,
   });
-  return { actions, toast };
+  return { actions, toast, onCreated, onOpen };
 }
 
 const sent = (n = 0) => ({ url: fetchMock.mock.calls[n][0], body: JSON.parse(fetchMock.mock.calls[n][1].body) });
@@ -105,19 +108,33 @@ describe("rename and delete go through the one items route", () => {
     ["file", "file"],
     ["form", "form"],
   ])("renames a %s as a %s item", async (type, itemType) => {
-    const { actions, toast } = actionsFor({ id: "lab" }, null, { prompt: vi.fn(async () => " New name ") });
-    await actions.rename(item(type, "x1"));
+    const { actions, toast } = actionsFor({ id: "lab" });
+    await actions.rename(item(type, "x1"), " New name ");
     expect(sent()).toEqual({
       url: "/api/drive/items",
       body: { action: "rename", item: { type: itemType, id: "x1" }, title: "New name" },
     });
-    expect(toast.success).toHaveBeenCalledWith("Renamed");
+    expect(toast.success).toHaveBeenCalledWith("Renamed to “New name”");
+  });
+
+  it("says the name the server settled on when it had to number it", async () => {
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ ok: true, title: "Plans 2" })));
+    const { actions, toast } = actionsFor({ id: "lab" });
+    await actions.rename(item("doc", "x1"), "Plans");
+    expect(toast.success).toHaveBeenCalledWith("Renamed to “Plans 2”");
+  });
+
+  it("sends nothing for an empty or unchanged name", async () => {
+    const { actions } = actionsFor({ id: "lab" });
+    await actions.rename(item("doc", "x1"), "   ");
+    await actions.rename(item("doc", "x1"), "T x1");
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("shows the server's reason when a rename is refused", async () => {
     fetchMock.mockResolvedValue(new Response(JSON.stringify({ error: "You can't edit this file" }), { status: 403 }));
-    const { actions, toast } = actionsFor({ id: "lab" }, null, { prompt: vi.fn(async () => "Other") });
-    await actions.rename(item("file", "x1"));
+    const { actions, toast } = actionsFor({ id: "lab" });
+    await actions.rename(item("file", "x1"), "Other");
     expect(toast.error).toHaveBeenCalledWith("You can't edit this file");
   });
 
@@ -143,15 +160,91 @@ describe("rename and delete go through the one items route", () => {
 
 describe("creating at the top of a group", () => {
   it("says to open a project instead of failing without a reason", async () => {
-    const { actions, toast } = actionsFor({ id: "projects", items: [] }, null, { prompt: vi.fn(async () => "Plans") });
+    const { actions, toast } = actionsFor({ id: "projects", items: [] });
     await actions.createDoc();
     expect(fetchMock).not.toHaveBeenCalled();
     expect(toast.error).toHaveBeenCalledWith("Open a project first");
   });
 
   it("says to open a course at the top of Education", async () => {
-    const { actions, toast } = actionsFor({ id: "education", items: [] }, null, { prompt: vi.fn(async () => "Plans") });
+    const { actions, toast } = actionsFor({ id: "education", items: [] });
     await actions.createFolder();
     expect(toast.error).toHaveBeenCalledWith("Open a course first");
+  });
+});
+
+describe("creating without a naming step", () => {
+  const created = (id: string) => fetchMock.mockResolvedValue(new Response(JSON.stringify({ id, title: "Untitled 2" })));
+
+  it("creates Untitled in the current folder and opens it", async () => {
+    created("d9");
+    const { actions, onOpen, onCreated } = actionsFor({ id: "lab" }, "fold");
+    await actions.createDoc();
+    expect(sent()).toEqual({ url: "/api/lab-documents", body: { title: "Untitled", kind: "FreeForm", parentPageId: "fold" } });
+    expect(onOpen).toHaveBeenCalledWith("/documents/d9");
+    expect(onCreated).not.toHaveBeenCalled();
+  });
+
+  it("opens a whiteboard and a deck at their own addresses", async () => {
+    created("w1");
+    const board = actionsFor({ id: "lab" });
+    await board.actions.createWhiteboard();
+    expect(board.onOpen).toHaveBeenCalledWith("/whiteboard/w1");
+    created("s1");
+    const deck = actionsFor({ id: "lab" });
+    expect(await deck.actions.createSlides()).toBe("s1");
+    expect(deck.onOpen).toHaveBeenCalledWith("/slides/s1");
+  });
+
+  it("creates a deck from a template or import under the given name without opening it", async () => {
+    created("s2");
+    const { actions, onOpen } = actionsFor({ id: "lab" });
+    expect(await actions.createSlides("Kickoff")).toBe("s2");
+    expect(sent().body).toMatchObject({ title: "Kickoff", kind: "Slides" });
+    expect(onOpen).not.toHaveBeenCalled();
+  });
+
+  it("creates New folder and asks the browser to start renaming it", async () => {
+    created("f9");
+    const { actions, onCreated, onOpen } = actionsFor({ id: "lab" });
+    await actions.createFolder();
+    expect(sent().body).toMatchObject({ title: "New folder", kind: "Folder" });
+    expect(onCreated).toHaveBeenCalledWith("f9", { rename: true });
+    expect(onOpen).not.toHaveBeenCalled();
+  });
+
+  it("shows the server's reason and opens nothing when the create is refused", async () => {
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ error: "Alumni can't add to the lab Drive" }), { status: 403 }));
+    const { actions, toast, onOpen } = actionsFor({ id: "lab" });
+    await actions.createDoc();
+    expect(toast.error).toHaveBeenCalledWith("Alumni can't add to the lab Drive");
+    expect(onOpen).not.toHaveBeenCalled();
+  });
+});
+
+describe("delete has no confirm", () => {
+  it("trashes straight away and gives the drive namer to the Undo", async () => {
+    const { runTrash } = await import("~/components/drive/trash-batch");
+    const { actions } = actionsFor({ id: "lab" });
+    await actions.remove(item("doc", "d1"));
+    expect(runTrash).toHaveBeenCalledWith(expect.objectContaining({ items: [expect.objectContaining({ id: "d1" })], driveName: expect.any(Function) }));
+  });
+});
+
+describe("a move that did nothing", () => {
+  it("reports it as not moved when the server left the item in place", async () => {
+    const place = { workspaceType: "Lab", workspaceId: null, parentPageId: "f1" };
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ ok: true, moved: { from: place, to: place, workspaceChanged: false, renamedTo: null } })));
+    const onError = vi.fn();
+    expect(await actionsFor({ id: "lab" }).actions.performMove(item("doc", "d1", "f1"), "f1", { onError })).toBe(false);
+    expect(onError).toHaveBeenCalledWith("It's already there");
+  });
+
+  it("hands over the new name when the server numbered it", async () => {
+    const from = { workspaceType: "Lab", workspaceId: null, parentPageId: null };
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ ok: true, moved: { from, to: { ...from, parentPageId: "f2" }, workspaceChanged: false, renamedTo: "Report 2" } })));
+    const onMoved = vi.fn();
+    expect(await actionsFor({ id: "lab" }).actions.performMove(item("doc", "d1"), "f2", { onMoved })).toBe(true);
+    expect(onMoved).toHaveBeenCalledWith(expect.objectContaining({ id: "d1" }), expect.objectContaining({ renamedTo: "Report 2" }));
   });
 });

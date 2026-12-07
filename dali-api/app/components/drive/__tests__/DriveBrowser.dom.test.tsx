@@ -33,6 +33,8 @@ const lab: DriveTreeScope = {
 };
 const mine: DriveTreeScope = { id: "mine", label: "My Drive", iconEmoji: null, items: [doc("m1")] };
 const actions = { onRename: vi.fn(), onRequestMove: vi.fn(), onDelete: vi.fn() };
+const renameTo = vi.fn();
+const inlineActions = { ...actions, onRenameTo: renameTo };
 
 let container: HTMLDivElement;
 let root: Root;
@@ -58,6 +60,8 @@ type MountOptions = {
   onHistory?: boolean;
   initialSelectedId?: string;
   revealId?: string;
+  revealRename?: boolean;
+  inlineRename?: boolean;
   typeFilter?: DriveTypeFilter;
   scopes?: DriveTreeScope[];
   canUpload?: boolean;
@@ -89,12 +93,13 @@ async function mount(opts: MountOptions = {}) {
       onHistory: opts.onHistory ? onHistory : undefined,
       initialSelectedId: opts.initialSelectedId,
       revealId: opts.revealId,
+      revealRename: opts.revealRename,
       onMove,
       onMoveToScope,
       onOpenItem,
       onOpenBeside: opts.beside ? onOpenBeside : undefined,
       onToggleFavorite,
-      getScopeActions: () => actions,
+      getScopeActions: () => (opts.inlineRename ? inlineActions : actions),
       onBulkMove,
       onBulkDelete,
       onUploadFiles: opts.canUpload === false ? undefined : onUploadFiles,
@@ -2130,5 +2135,146 @@ describe("DriveBrowser on touch", () => {
     window.localStorage.setItem("dali_drive_view", "columns");
     await mount();
     expect(container.querySelector('[data-testid="drive-columns"]')).not.toBeNull();
+  });
+});
+
+
+describe.each(["columns", "list"] as const)("DriveBrowser %s: rename in place", (view) => {
+  const field = () => container.querySelector<HTMLInputElement>('[data-testid="drive-rename"] input');
+  const type = (el: HTMLInputElement, value: string) =>
+    act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(el, value);
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  const focusRow = async (id = "d1") => {
+    await click(row("doc", id));
+    await key(pane(view), "F2");
+  };
+
+  it("turns the name into a field on F2, filled with the current name", async () => {
+    await mount({ view, inlineRename: true });
+    await focusRow();
+    expect(field()?.value).toBe("Doc d1");
+    expect(actions.onRename).not.toHaveBeenCalled();
+  });
+
+  it("saves the new name on Enter and closes the field", async () => {
+    await mount({ view, inlineRename: true });
+    await focusRow();
+    await type(field()!, "  Plan  ");
+    await key(field()!, "Enter");
+    expect(renameTo).toHaveBeenCalledTimes(1);
+    expect(renameTo).toHaveBeenCalledWith(expect.objectContaining({ id: "d1" }), "Plan");
+    expect(field()).toBeNull();
+  });
+
+  it("puts the old name back and saves nothing on Escape", async () => {
+    await mount({ view, inlineRename: true });
+    await focusRow();
+    await type(field()!, "Other");
+    await key(field()!, "Escape");
+    expect(renameTo).not.toHaveBeenCalled();
+    expect(field()).toBeNull();
+    expect(container.textContent).toContain("Doc d1");
+  });
+
+  it("saves on blur", async () => {
+    await mount({ view, inlineRename: true });
+    await focusRow();
+    await type(field()!, "Blurred");
+    await act(async () => {
+      field()!.blur();
+    });
+    expect(renameTo).toHaveBeenCalledWith(expect.objectContaining({ id: "d1" }), "Blurred");
+  });
+
+  it("does not save an unchanged name", async () => {
+    await mount({ view, inlineRename: true });
+    await focusRow();
+    await key(field()!, "Enter");
+    expect(renameTo).not.toHaveBeenCalled();
+    expect(field()).toBeNull();
+  });
+
+  it("does not open or select anything when the field is clicked or double-clicked", async () => {
+    await mount({ view, inlineRename: true });
+    await focusRow();
+    await click(field()!);
+    await dblClick(field()!);
+    expect(onOpenItem).not.toHaveBeenCalled();
+    expect(field()).not.toBeNull();
+  });
+
+  it("renames from the row menu too", async () => {
+    await mount({ view, inlineRename: true });
+    await contextMenu(row("doc", "d1"));
+    const rename = Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).find((el) => el.textContent === "Rename")!;
+    await click(rename);
+    expect(field()?.value).toBe("Doc d1");
+  });
+
+  it("double-clicking the name of a selected row renames it; on an unselected row it still opens", async () => {
+    await mount({ view, inlineRename: true });
+    await click(row("doc", "d1"));
+    await new Promise((r) => setTimeout(r, 700));
+    await click(row("doc", "d1"));
+    const name = row("doc", "d1").querySelector("[data-item-title]")!;
+    await dblClick(name);
+    expect(field()?.value).toBe("Doc d1");
+    expect(onOpenItem).not.toHaveBeenCalled();
+  });
+
+  it("opens, not renames, on a double-click of a row that was not selected first", async () => {
+    await mount({ view, inlineRename: true });
+    await dblClick(row("doc", "d2").querySelector("[data-item-title]")!);
+    expect(field()).toBeNull();
+    expect(onOpenItem).toHaveBeenCalledWith(expect.objectContaining({ id: "d2" }));
+  });
+
+  it("does not rename an item the viewer can only view", async () => {
+    const view_only = { ...lab, items: lab.items.map((i) => (i.id === "d1" ? ({ ...i, can: { edit: false, organize: false, delete: false, share: false } } as DriveItem) : i)) };
+    await mount({ view, inlineRename: true, scopes: [view_only, mine] });
+    await focusRow();
+    expect(field()).toBeNull();
+  });
+
+  it("starts renaming a newly created folder once it appears", async () => {
+    await mount({ view, inlineRename: true, revealId: "f1", revealRename: true });
+    expect(field()?.value).toBe("Folder f1");
+  });
+
+  it("falls back to the host's own rename when it supplies no in-place save", async () => {
+    await mount({ view });
+    await focusRow();
+    expect(field()).toBeNull();
+    expect(actions.onRename).toHaveBeenCalledWith(expect.objectContaining({ id: "d1" }));
+  });
+});
+
+describe("DriveBrowser: the row menu follows capabilities", () => {
+  const viewOnly = { edit: false, organize: false, delete: false, share: false };
+  const withCan = (can: object) => ({ ...lab, items: lab.items.map((i) => (i.id === "d1" ? ({ ...i, can } as DriveItem) : i)) });
+  const itemOf = (label: string) => Array.from(document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')).find((el) => el.textContent === label);
+
+  it("switches Rename, Move and Delete off for an item the viewer can only view", async () => {
+    await mount({ view: "list", scopes: [withCan(viewOnly), mine] });
+    await contextMenu(row("doc", "d1"));
+    for (const label of ["Rename", "Move to…", "Delete"]) expect(itemOf(label)?.disabled).toBe(true);
+    await click(itemOf("Delete")!);
+    expect(actions.onDelete).not.toHaveBeenCalled();
+  });
+
+  it("leaves Rename on and switches only Move off when that is all the viewer lacks", async () => {
+    await mount({ view: "list", scopes: [withCan({ ...viewOnly, edit: true, delete: true }), mine] });
+    await contextMenu(row("doc", "d1"));
+    expect(itemOf("Rename")?.disabled).toBe(false);
+    expect(itemOf("Move to…")?.disabled).toBe(true);
+    expect(itemOf("Delete")?.disabled).toBe(false);
+  });
+
+  it("keeps every action on for an item with full capabilities", async () => {
+    await mount({ view: "list", scopes: [withCan({ edit: true, organize: true, delete: true, share: true }), mine] });
+    await contextMenu(row("doc", "d1"));
+    for (const label of ["Rename", "Move to…", "Delete"]) expect(itemOf(label)?.disabled).toBe(false);
   });
 });

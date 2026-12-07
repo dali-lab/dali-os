@@ -14,7 +14,7 @@ import type { DriveItem } from "~/drive/lib/drive.server";
 import { ContextMenu } from "~/components/ui/floating";
 import { relativeTime } from "~/lib/relative-time";
 import { ProcessLinkPill } from "~/components/drive/ProcessLinkPill";
-import { Truncated } from "~/components/ui/Truncated";
+import { ItemTitle } from "./inline-rename";
 import { LocationLink } from "~/components/drive/LocationLink";
 import { RowTags } from "./ColumnView";
 import { itemMenuItems, RowActionsMenu } from "./RowActionsMenu";
@@ -81,15 +81,22 @@ export function SearchResults({
                     : "hover:bg-os-hover"
               }`}
             >
+              <span className="flex min-w-0 flex-col">
               <span className="flex min-w-0 items-center gap-2">
                 <ItemGlyphTip item={hit.item} />
-                <Truncated text={hit.item.title || "Untitled"} className="font-medium text-foreground" />
+                <ItemTitle item={hit.item} className="text-foreground" />
                 <BesideMark item={hit.item} />
 <RowTags item={hit.item} actions={getScopeActions(hit.scope.id)} />
                 {/* Signal ②: process linkage pill in search results. */}
                 {hit.item.linkedProcess && (
                   <ProcessLinkPill label={hit.item.linkedProcess.label} href={hit.item.linkedProcess.href} />
                 )}
+              </span>
+              {hit.snippet && (
+                <span data-testid="drive-search-snippet" className={`truncate pl-7 ${t.meta} text-muted-foreground`}>
+                  {hit.snippet}
+                </span>
+              )}
               </span>
               <span className="hidden md:contents">
                 <LocationLink location={hit.location} onNavigate={onOpenLocation} />

@@ -16,11 +16,28 @@ const core: DriveTreeScope = { id: "core", label: "Core", iconEmoji: null, items
 const shared: DriveTreeScope = { id: "shared", label: "Shared with me", iconEmoji: null, items: [] };
 
 const fetchMock = vi.fn();
+type Preview = { changes: boolean; crossSpace: boolean; gains: { label: string; count?: number }[]; loses: { label: string; count?: number }[]; keeps: { label: string }[] };
+const NO_CHANGE: Preview = { changes: false, crossSpace: false, gains: [], loses: [], keeps: [{ label: "You" }] };
+const CHANGE: Preview = {
+  changes: true,
+  crossSpace: true,
+  gains: [{ label: "Core", count: 12 }],
+  loses: [{ label: "Everyone in the lab" }],
+  keeps: [{ label: "You" }],
+};
+let previewAnswer: Preview | null = NO_CHANGE;
 beforeEach(() => {
   fetchMock.mockReset();
-  fetchMock.mockResolvedValue({ ok: true, json: async () => ({}) });
+  previewAnswer = NO_CHANGE;
+  fetchMock.mockImplementation(async (_url: string, init?: { body?: string }) => {
+    const preview = init?.body && JSON.parse(init.body).preview;
+    if (preview) return previewAnswer ? { ok: true, json: async () => previewAnswer } : { ok: false, json: async () => ({}) };
+    return { ok: true, json: async () => ({}) };
+  });
   vi.stubGlobal("fetch", fetchMock);
 });
+const moveCalls = () => fetchMock.mock.calls.filter(([, init]) => !JSON.parse(init.body).preview);
+const previewCalls = () => fetchMock.mock.calls.filter(([, init]) => JSON.parse(init.body).preview);
 afterEach(() => {
   vi.unstubAllGlobals();
   mounted.splice(0).forEach((u) => u());
@@ -93,43 +110,113 @@ describe("useDriveHubMoves: same-drive drop", () => {
 });
 
 describe("useDriveHubMoves: cross-drive move", () => {
-  it("asks once and reports once for several items", async () => {
+  it("moves at once with an Undo, and no confirm, when who can see the items does not change", async () => {
     const { calls, result } = setup();
     await act(async () => result.current.onMoveToScope("lab", "core", [lab.items[0], lab.items[1], lab.items[2]]));
-    expect(calls.confirm).toHaveBeenCalledTimes(1);
-    expect(calls.confirm.mock.calls[0][0]).toMatchObject({ title: "Move 3 items?", confirmLabel: "Move" });
-    expect(fetchMock).toHaveBeenCalledTimes(3);
-    expect(fetchMock.mock.calls[0][0]).toBe("/api/drive/move");
+    expect(calls.confirm).not.toHaveBeenCalled();
+    expect(previewCalls()).toHaveLength(1);
+    expect(moveCalls()).toHaveLength(3);
     expect(calls.info).toHaveBeenCalledTimes(1);
+    expect(calls.info.mock.calls[0][1].actions[0].label).toBe("Undo");
     expect(calls.revalidate).toHaveBeenCalledTimes(1);
   });
 
-  it("names the document and the audience when moving a single item", async () => {
+  it("asks once, with one combined preview for the selection, when access changes", async () => {
+    previewAnswer = CHANGE;
+    const { calls, result } = setup();
+    await act(async () => result.current.onMoveToScope("lab", "core", [lab.items[0], lab.items[1], lab.items[2]]));
+    expect(calls.confirm).toHaveBeenCalledTimes(1);
+    expect(previewCalls()).toHaveLength(1);
+    expect(JSON.parse(previewCalls()[0][1].body).alsoItems).toHaveLength(2);
+    expect(calls.confirm.mock.calls[0][0]).toMatchObject({ title: "Move 3 items to Core?", confirmLabel: "Move to Core" });
+    expect(moveCalls()).toHaveLength(3);
+    expect(calls.info).toHaveBeenCalledTimes(1);
+  });
+
+  it("names the item and the destination in the confirm, and passes who gains, loses and keeps access", async () => {
+    previewAnswer = CHANGE;
     const { calls, result } = setup();
     await act(async () => result.current.onMoveToScope("lab", "core", [lab.items[0]]));
-    expect(calls.confirm.mock.calls[0][0]).toMatchObject({
-      title: "Move to Core?",
-      description: '"Doc a" will move to Core and become visible to Core only.',
-    });
+    const opts = calls.confirm.mock.calls[0][0] as { title: string; description: { props: { change: Preview } } };
+    expect(opts.title).toBe('Move "Doc a" to Core?');
+    expect(opts.description.props.change).toEqual(CHANGE);
   });
 
   it("moves nothing when the confirm is cancelled", async () => {
+    previewAnswer = CHANGE;
     const { calls, result } = setup({}, false);
     await act(async () => result.current.onMoveToScope("lab", "core", [lab.items[0]]));
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(moveCalls()).toHaveLength(0);
     expect(calls.hide).not.toHaveBeenCalled();
     expect(calls.info).not.toHaveBeenCalled();
   });
 
-  it("does not ask when the destination is the same drive, and skips an item already at the top", async () => {
+  it("still asks, in general terms, when the server cannot preview", async () => {
+    previewAnswer = null;
+    const { calls, result } = setup();
+    await act(async () => result.current.onMoveToScope("lab", "core", [lab.items[0]]));
+    expect(calls.confirm).toHaveBeenCalledTimes(1);
+    expect(calls.confirm.mock.calls[0][0]).toMatchObject({ description: "Who can see it may change." });
+  });
+
+  it("does not ask within one drive when access is unchanged, and says so for an item already there", async () => {
     const { calls, result } = setup();
     await act(async () => result.current.onMoveToScope("lab", "lab", [lab.items[0]]));
     expect(calls.confirm).not.toHaveBeenCalled();
     expect(fetchMock).not.toHaveBeenCalled();
+    expect(calls.info).toHaveBeenCalledWith("It's already there");
     const nested = setup();
     await act(async () => nested.result.current.onMoveToScope("lab", "lab", [doc("n", "f1")]));
     expect(nested.calls.confirm).not.toHaveBeenCalled();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(moveCalls()).toHaveLength(1);
+  });
+
+  it("leaves items the viewer can only view where they are", async () => {
+    const view = { ...lab.items[1], can: { edit: false, organize: false, delete: false, share: false } } as DriveItem;
+    const { calls, result } = setup();
+    await act(async () => result.current.onMoveToScope("lab", "core", [lab.items[0], view]));
+    expect(moveCalls()).toHaveLength(1);
+    expect(JSON.parse(moveCalls()[0][1].body).itemId).toBe("a");
+    expect(calls.info.mock.calls[0][0]).toContain("1 item left where they are");
+  });
+
+  it("explains why when nothing selected can be moved", async () => {
+    const view = { ...lab.items[1], can: { edit: false, organize: false, delete: false, share: false } } as DriveItem;
+    const { calls, result } = setup();
+    await act(async () => result.current.onMoveToScope("lab", "core", [view]));
+    expect(calls.error).toHaveBeenCalledWith("You can view this but not move it");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("says the new name when the server numbered a move", async () => {
+    fetchMock.mockImplementation(async (_url: string, init: { body: string }) => ({
+      ok: true,
+      clone() {
+        return this;
+      },
+      json: async () =>
+        JSON.parse(init.body).preview
+          ? NO_CHANGE
+          : { ok: true, moved: { from: { workspaceType: "Lab", workspaceId: null, parentPageId: null }, to: { workspaceType: "Lab", workspaceId: null, parentPageId: "cf" }, workspaceChanged: false, renamedTo: "Doc a 2" } },
+    }));
+    const { calls, result } = setup();
+    await act(async () => result.current.onMoveToScope("lab", "core", [lab.items[0]], "cf"));
+    expect(calls.info.mock.calls[0][0]).toBe("Moved “Doc a” to Core ▸ Folder cf as “Doc a 2”");
+  });
+
+  it("does not say Moved when the server left the item where it was", async () => {
+    const place = { workspaceType: "Lab", workspaceId: null, parentPageId: "cf" };
+    fetchMock.mockImplementation(async (_url: string, init: { body: string }) => ({
+      ok: true,
+      clone() {
+        return this;
+      },
+      json: async () => (JSON.parse(init.body).preview ? NO_CHANGE : { ok: true, moved: { from: place, to: place, workspaceChanged: false, renamedTo: null } }),
+    }));
+    const { calls, result } = setup();
+    await act(async () => result.current.onMoveToScope("lab", "core", [lab.items[0]], "cf"));
+    expect(calls.info).not.toHaveBeenCalled();
+    expect(calls.error).toHaveBeenCalledWith("It's already there");
   });
 
   it("refuses to move into or out of a virtual space", async () => {
@@ -146,13 +233,13 @@ describe("useDriveHubMoves: cross-drive move", () => {
     expect(calls.error).toHaveBeenCalledWith("No access");
   });
 
-  const sentBody = (n = 0) => JSON.parse(fetchMock.mock.calls[n][1].body);
+  const sentBody = (n = 0) => JSON.parse(moveCalls()[n][1].body);
 
   it("sends docs and files through the one move route, naming the drive for a top-level drop", async () => {
     const file = { ...doc("x"), type: "file" } as DriveItem;
     const { result } = setup();
     await act(async () => result.current.onMoveToScope("lab", "core", [lab.items[0], file]));
-    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(["/api/drive/move", "/api/drive/move"]);
+    expect(moveCalls().map(([url]) => url)).toEqual(["/api/drive/move", "/api/drive/move"]);
     expect(sentBody(0)).toEqual({
       itemType: "page",
       itemId: "a",
@@ -215,8 +302,19 @@ describe("useDriveHubMoves: destination picker", () => {
       await done;
     });
     expect(result.current.movePicker).toBeNull();
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(moveCalls()).toHaveLength(2);
     expect(calls.info).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers only destinations the viewer can add to", () => {
+    const readOnlyFolder = { ...folder("ro"), can: { edit: false, organize: false, delete: false, share: false } } as DriveItem;
+    const writable = { ...folder("rw"), can: { edit: true, organize: true, delete: true, share: true } } as DriveItem;
+    const labScope: DriveTreeScope = { ...lab, items: [...lab.items, readOnlyFolder, writable] };
+    const { result } = setup({ driveScopes: [labScope, core] });
+    act(() => void result.current.requestMoveCrossDrive("lab", lab.items[0]));
+    const ids = result.current.movePicker?.folders.map((f) => f.id);
+    expect(ids).toContain("rw");
+    expect(ids).not.toContain("ro");
   });
 
   it("moves nothing when the picker is cancelled", async () => {

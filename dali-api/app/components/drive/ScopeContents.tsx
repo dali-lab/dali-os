@@ -18,6 +18,7 @@ import { relativeTime } from "~/lib/relative-time";
 import { SHARED_SPACE_KEY } from "~/drive/lib/drive-spaces";
 import { ProcessLinkPill } from "~/components/drive/ProcessLinkPill";
 import { Truncated } from "~/components/ui/Truncated";
+import { ItemTitle } from "./inline-rename";
 import { EmptyState } from "~/components/ui/EmptyState";
 import { ModifiedCaption, RowTags, RowAudience } from "./ColumnView";
 import { itemMenuItems, RowActionsMenu } from "./RowActionsMenu";
@@ -25,7 +26,7 @@ import { EmptyLine } from "./SearchResults";
 import { useBeside, BesideMark } from "./beside";
 import { formatSize, type SortKey, type SortDir } from "./browser-items";
 import { useDriveText } from "./drive-text";
-import { LIST_GRID, SHARED_LIST_GRID, GRID_CONTAINER, GRID_TILE, acceptsDrops, dropData, useFileDropFolder, DROP_RING, GRID_LABEL } from "./drop-zone";
+import { LIST_GRID, SHARED_LIST_GRID, GRID_CONTAINER, GRID_TILE, acceptsDrops, canDrag, dropData, useFileDropFolder, DROP_RING, GRID_LABEL } from "./drop-zone";
 import { ItemGlyphTip } from "./item-icons";
 import type { RowHandlers, RowActions } from "./row-types";
 
@@ -222,6 +223,7 @@ export function ListRow({
   const drag = useDraggable({
     id: `${scopeId}::${item.id}`,
     data: { item, scopeId },
+    disabled: !canDrag(item),
   });
   const drop = useDroppable({
     id: `${scopeId}::drop::${item.id}`,
@@ -263,7 +265,7 @@ export function ListRow({
     >
       <span className="flex items-center gap-2 min-w-0">
         <ItemGlyphTip item={item} />
-        <Truncated text={item.title || "Untitled"} className="font-medium text-foreground" />
+        <ItemTitle item={item} className="text-foreground" />
         <BesideMark item={item} />
 <RowTags item={item} actions={actions} />
         <RowAudience item={item} actions={actions} />
@@ -334,6 +336,7 @@ export function GridTile({
   const drag = useDraggable({
     id: `${scopeId}::${item.id}`,
     data: { item, scopeId },
+    disabled: !canDrag(item),
   });
   const drop = useDroppable({
     id: `${scopeId}::drop::${item.id}`,
@@ -390,12 +393,14 @@ export function GridTile({
           </Tooltip>
         )}
       <ItemGlyphTip item={item} size="xl" />
-      <Truncated
-        text={item.title || "Untitled"}
-        className={`${GRID_LABEL} ${
-          selected ? "bg-os-accent text-os-bg" : "text-foreground"
-        }`}
-      />
+      <ItemTitle item={item}>
+        <Truncated
+          text={item.title || "Untitled"}
+          className={`${GRID_LABEL} ${
+            selected ? "bg-os-accent text-os-bg" : "text-foreground"
+          }`}
+        />
+      </ItemTitle>
       <ModifiedCaption item={item} />
       <BesideMark item={item} />
 <RowTags item={item} actions={actions} />
@@ -438,15 +443,16 @@ export function FolderCard({
   onTogglePartnerVisible?: (item: DriveItem, next: boolean) => void;
 }) {
   const t = useDriveText();
-  const drag = useDraggable({ id: `${scopeId}::${item.id}`, data: { item, scopeId } });
+  const drag = useDraggable({ id: `${scopeId}::${item.id}`, data: { item, scopeId }, disabled: !canDrag(item) });
   const drop = useDroppable({
     id: `${scopeId}::drop::${item.id}`,
     data: { destFolderId: item.id, destScopeId: scopeId },
+    disabled: !acceptsDrops(item),
   });
   const fileDrop = useFileDropFolder(item);
   function setRefs(node: HTMLDivElement | null) {
     drag.setNodeRef(node);
-    drop.setNodeRef(node);
+    if (acceptsDrops(item)) drop.setNodeRef(node);
   }
 
   const card = (
@@ -484,7 +490,7 @@ export function FolderCard({
       </div>
       <ItemGlyphTip item={item} size="lg" />
       <div className="flex min-w-0 flex-col gap-1">
-        <Truncated text={item.title || "Untitled"} className={`${t.row} font-medium text-foreground`} />
+        <ItemTitle item={item} className={`${t.row} text-foreground`} />
         <span className="flex items-center gap-2">
           <ModifiedCaption item={item} />
           <BesideMark item={item} />

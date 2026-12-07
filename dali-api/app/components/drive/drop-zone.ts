@@ -11,6 +11,7 @@
 
 import { createContext, useContext } from "react";
 import type { DriveItem } from "~/drive/lib/drive.server";
+import { canDo } from "~/drive/lib/item-can";
 
 
 /** Give the keyboard to the pane a row sits in, so arrows and shortcuts work without a second click. */
@@ -46,7 +47,12 @@ export function isPlainDocument(item: DriveItem): boolean {
 }
 
 export function acceptsDrops(item: DriveItem): boolean {
-  return item.type === "folder" || isNotebookItem(item);
+  return (item.type === "folder" || isNotebookItem(item)) && canDo(item, "edit");
+}
+
+/** A row can be dragged when the viewer may move it. */
+export function canDrag(item: DriveItem): boolean {
+  return canDo(item, "organize");
 }
 
 export function dropData(item: DriveItem, scopeId: string | null) {

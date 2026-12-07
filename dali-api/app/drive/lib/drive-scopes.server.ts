@@ -12,6 +12,9 @@ import { FAVORITES_SPACE_KEY, visibleDriveSpaces } from "~/drive/lib/drive-space
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { ensureAllRoots, findAllRoots, type RootKey } from "~/drive/lib/drive-roots.server";
 import type { RoleFlags } from "~/lib/nav-areas";
+import { isProjectMember } from "~/lib/roles";
+import { isOfferingManager } from "~/lib/offering-manager.server";
+import { NO_CAN } from "~/drive/lib/item-can";
 
 // Tag each doc/folder/form item with whether the viewer has favorited it (drives
 // the inline star). Files/agreements aren't page-favoritable, so they pass
@@ -271,6 +274,10 @@ export async function loadDriveScopes({
       ),
     ),
   ]);
+  const [projectEditable, educationEditable] = await Promise.all([
+    Promise.all(projectIds.map(async (pid) => isCore || Boolean(await isProjectMember(userSub, pid, request)))),
+    Promise.all(educationIds.map(async (oid) => Boolean(await isOfferingManager(userSub, oid)))),
+  ]);
   const projectItemArrays = scopeItemArrays.slice(0, projectIds.length);
   const educationItemArrays = scopeItemArrays.slice(projectIds.length);
 
@@ -393,6 +400,7 @@ export async function loadDriveScopes({
               iconEmoji: projectEmojis.get(pid) ?? null,
               parentFolderId: null,
               system: true,
+              can: { ...NO_CAN, edit: projectEditable[i] },
               href: `/projects/${pid}`,
               updatedAt: new Date(0),
               sizeBytes: null,
@@ -433,6 +441,7 @@ export async function loadDriveScopes({
               iconEmoji: null,
               parentFolderId: null,
               system: true,
+              can: { ...NO_CAN, edit: educationEditable[i] },
               href: `/education/${oid}`,
               updatedAt: new Date(0),
               sizeBytes: null,

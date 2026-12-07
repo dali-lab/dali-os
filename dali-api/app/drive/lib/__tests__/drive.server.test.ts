@@ -21,7 +21,9 @@ vi.mock("~/lib/roles", () => ({
   isCore: vi.fn().mockResolvedValue(false),
   isProjectMember: vi.fn().mockResolvedValue(false),
   isLabMemberOrAlum: vi.fn().mockResolvedValue(true),
+  getUserRoles: vi.fn().mockResolvedValue({ isAlumni: false }),
 }));
+vi.mock("~/lib/offering-manager.server", () => ({ isOfferingManager: vi.fn().mockResolvedValue(false) }));
 vi.mock("~/drive/lib/page-audience.server", () => ({
   summarizeAudience: vi.fn(async (_viewer: string, rows: Array<{ id: string }>) =>
     new Map(rows.map((r) => [r.id, { kind: "private", label: `aud:${r.id}`, permission: "Edit" }])),
@@ -30,7 +32,8 @@ vi.mock("~/drive/lib/page-audience.server", () => ({
 
 import { prisma } from "~/lib/db.server";
 import { getPageAccess, getPageAccessBulk, governingScopeMap } from "~/lib/pageAccess.server";
-import { isCore, isProjectMember } from "~/lib/roles";
+import { isCore, isProjectMember, getUserRoles } from "~/lib/roles";
+import { isOfferingManager } from "~/lib/offering-manager.server";
 import { summarizeAudience } from "~/drive/lib/page-audience.server";
 import { loadDriveScope, buildLinkedProcessMap } from "~/drive/lib/drive.server";
 
@@ -271,6 +274,7 @@ describe("loadDriveScope — forms are Form-kind pages by page access", () => {
     mockPrisma.page.findMany.mockResolvedValue([formRow()]);
     const items = await loadDriveScope({ userSub: "u1", scope });
     expect(items.find((i) => i.id === "form-1")).toEqual({
+      can: expect.objectContaining({ edit: expect.any(Boolean) }),
       type: "form",
       id: "form-1",
       title: "Application",
@@ -652,5 +656,92 @@ describe("buildLinkedProcessMap", () => {
     const pending = buildLinkedProcessMap();
     expect(started.sort()).toEqual(["cycle", "cycle", "domain", "offering"]);
     await pending;
+  });
+});
+
+describe("loadDriveScope: per-item capabilities", () => {
+  const row = (over: Record<string, unknown>) => ({
+    id: "pg",
+    title: "Page",
+    kind: "FreeForm",
+    parentPageId: null,
+    iconEmoji: null,
+    folderType: null,
+    updatedAt: new Date(),
+    workspaceType: "Lab",
+    workspaceId: null,
+    archivedAt: null,
+    createdById: "other",
+    partnerVisible: false,
+    profileVisible: false,
+    labListing: null,
+    linkAccess: "Restricted",
+    linkPermission: "View",
+    scopeKind: null,
+    scopeGroupId: null,
+    scopePermission: null,
+    ...over,
+  });
+  const EDIT = { canView: true, canEdit: true, canComment: true };
+
+  it("gives each Lab page a can from its own access result", async () => {
+    mockPrisma.page.findMany.mockResolvedValue([row({ id: "a" }), row({ id: "b" })]);
+    vi.mocked(getPageAccess).mockImplementation((async (_u: string, p: { id: string }) => (p.id === "a" ? EDIT : VIEW_ONLY)) as never);
+    const items = await loadDriveScope({ userSub: "u1", scope: { kind: "Lab" } });
+    expect(items.find((i) => i.id === "a")?.can).toEqual({ edit: true, organize: true, delete: true, share: false });
+    expect(items.find((i) => i.id === "b")?.can).toEqual({ edit: false, organize: false, delete: false, share: false });
+  });
+
+  it("makes Lab pages read-only for alumni unless a share names them", async () => {
+    vi.mocked(getUserRoles).mockResolvedValueOnce({ isAlumni: true } as never);
+    mockPrisma.page.findMany.mockResolvedValue([row({ id: "a" })]);
+    vi.mocked(getPageAccess).mockResolvedValue(EDIT as never);
+    const items = await loadDriveScope({ userSub: "u1", scope: { kind: "Lab" } });
+    expect(items.find((i) => i.id === "a")?.can?.edit).toBe(false);
+  });
+
+  it("gives a file its folder's capabilities and a loose file the viewer's drive-level rule", async () => {
+    mockPrisma.page.findMany.mockResolvedValue([row({ id: "fold", kind: "Folder" })]);
+    vi.mocked(getPageAccess).mockResolvedValue(VIEW_ONLY as never);
+    mockPrisma.projectFile.findMany.mockResolvedValue([
+      { id: "in", title: "In", folderPageId: "fold", updatedAt: new Date() },
+      { id: "loose", title: "Loose", folderPageId: null, updatedAt: new Date() },
+    ]);
+    const items = await loadDriveScope({ userSub: "u1", scope: { kind: "Lab" } });
+    expect(items.find((i) => i.id === "in")?.can?.edit).toBe(false);
+    expect(items.find((i) => i.id === "loose")?.can?.edit).toBe(true);
+  });
+
+  it("lets project members edit and other lab members only view", async () => {
+    mockPrisma.page.findMany.mockResolvedValue([row({ id: "p", workspaceType: "Project", workspaceId: "proj" })]);
+    vi.mocked(isProjectMember).mockResolvedValue(true);
+    expect((await loadDriveScope({ userSub: "u1", scope: { kind: "Project", projectId: "proj" } }))[0].can?.edit).toBe(true);
+    vi.mocked(isProjectMember).mockResolvedValue(false);
+    expect((await loadDriveScope({ userSub: "u1", scope: { kind: "Project", projectId: "proj" } }))[0].can?.edit).toBe(false);
+  });
+
+  it("lets offering managers edit and nobody else", async () => {
+    mockPrisma.page.findMany.mockResolvedValue([row({ id: "e", workspaceType: "EducationOffering", workspaceId: "off" })]);
+    vi.mocked(isOfferingManager).mockResolvedValueOnce(true);
+    expect((await loadDriveScope({ userSub: "u1", scope: { kind: "EducationOffering", offeringId: "off" } }))[0].can?.edit).toBe(true);
+  });
+
+  it("keeps the page query count flat as pages grow", async () => {
+    const run = async (n: number) => {
+      mockPrisma.page.findMany.mockClear();
+      mockPrisma.page.findMany.mockResolvedValue(Array.from({ length: n }, (_, i) => row({ id: `p${i}` })));
+      await loadDriveScope({ userSub: "u1", scope: { kind: "Lab" } });
+      return mockPrisma.page.findMany.mock.calls.length + vi.mocked(getPageAccessBulk).mock.calls.length;
+    };
+    const few = await run(2);
+    vi.mocked(getPageAccessBulk).mockClear();
+    const many = await run(40);
+    expect(many).toBe(few);
+  });
+
+  it("gives My Drive items full capabilities", async () => {
+    mockPrisma.page.findMany.mockResolvedValue([row({ id: "m", workspaceType: "Member" })]);
+    const items = await loadDriveScope({ userSub: "u1", scope: { kind: "Member" } });
+    expect(items[0].can).toEqual({ edit: true, organize: true, delete: true, share: true });
   });
 });

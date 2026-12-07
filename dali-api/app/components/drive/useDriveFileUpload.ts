@@ -3,7 +3,6 @@ import { useToast } from "~/components/ui/toast";
 import { ACTION_TOAST_MS } from "~/components/drive/action-toast";
 import {
   listNames,
-  summarizeFailures,
   uploadAll,
   type UploadFailure,
   type UploadProgress,
@@ -141,7 +140,6 @@ export function useDriveFileUpload(
 ) {
   const toast = useToast();
   const [activeBatches, setActiveBatches] = useState(0);
-  const [uploadError, setUploadError] = useState<string | null>(null);
   const [progress, setProgress] = useState<UploadProgress | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const batchSeq = useRef(0);
@@ -174,7 +172,6 @@ export function useDriveFileUpload(
     }
 
     setActiveBatches((n) => n + 1);
-    setUploadError(null);
     report({ done: 0, total, failed: [] });
     let failed: UploadFailure[] = [];
     try {
@@ -183,7 +180,6 @@ export function useDriveFileUpload(
     } finally {
       setActiveBatches((n) => n - 1);
     }
-    setUploadError(summarizeFailures(failed, total));
     const result = finalToast(total, failed, skippedFolders, failed.length === 0 ? (landed?.label ?? null) : null);
     if (result.failed) toast.error(result.message, { id: toastId, duration: 10_000 });
     else {
@@ -201,5 +197,5 @@ export function useDriveFileUpload(
     await uploadFiles(files);
   }
 
-  return { inputRef, uploading: activeBatches > 0, uploadError, progress, handleFileChange, uploadFiles };
+  return { inputRef, uploading: activeBatches > 0, progress, handleFileChange, uploadFiles };
 }

@@ -1,4 +1,5 @@
 import type { DriveItem } from "~/drive/lib/drive.server";
+import type { AccessChange } from "~/drive/lib/access-change";
 
 /** True when this item's placement lives on `Page`, not on a `folderPageId`. */
 export function isPageItem(item: DriveItem): boolean {
@@ -31,6 +32,50 @@ export function moveDriveItem(
       ...(destDrive ? { destDrive } : {}),
     }),
   });
+}
+
+/** What the server reports about a move it made. */
+export type MovedInfo = {
+  from: { workspaceType: string; workspaceId: string | null; parentPageId: string | null };
+  to: { workspaceType: string; workspaceId: string | null; parentPageId: string | null };
+  workspaceChanged: boolean;
+  renamedTo: string | null;
+};
+
+/** The server's account of a finished move; null when the response carried none. */
+export async function movedFrom(res: Response): Promise<MovedInfo | null> {
+  const source = typeof res.clone === "function" ? res.clone() : res;
+  const body = (await source.json?.().catch(() => null)) as { moved?: MovedInfo } | null | undefined;
+  return body?.moved ?? null;
+}
+
+/** True when the server left the item exactly where it was. */
+export function didNotMove(moved: MovedInfo | null): boolean {
+  return !!moved && !moved.workspaceChanged && (moved.from.parentPageId ?? null) === (moved.to.parentPageId ?? null);
+}
+
+/** Who gains and loses access if `items` moved there. Nothing is written. Null when the server could not say. */
+export async function previewMove(
+  items: DriveItem[],
+  destFolderPageId: string | null,
+  destDrive?: DestDrive | null,
+): Promise<AccessChange | null> {
+  const [first, ...rest] = items;
+  const res = await fetch("/api/drive/move", {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      itemType: itemTypeOf(first),
+      itemId: first.id,
+      ...(rest.length ? { alsoItems: rest.map((i) => ({ itemType: itemTypeOf(i), itemId: i.id })) } : {}),
+      destFolderPageId,
+      ...(destDrive ? { destDrive } : {}),
+      preview: true,
+    }),
+  }).catch(() => null);
+  if (!res?.ok) return null;
+  return (await res.json().catch(() => null)) as AccessChange | null;
 }
 
 /** The `error` message an API route returned, if it sent one. */

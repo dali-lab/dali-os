@@ -8,6 +8,7 @@ export function InlineEdit({
   value,
   onSave,
   onCancel,
+  onSettled,
   ariaLabel,
   placeholder,
   className,
@@ -23,6 +24,8 @@ export function InlineEdit({
   value: string;
   onSave: (value: string) => void;
   onCancel?: () => void;
+  /** The field lost focus, after a save or a cancel. */
+  onSettled?: () => void;
   ariaLabel: string;
   placeholder?: string;
   className?: string;
@@ -63,9 +66,11 @@ export function InlineEdit({
         if (selectOnFocus) e.currentTarget.select();
       }}
       onBlur={() => {
-        if (settled.current) return;
-        settled.current = true;
-        commit();
+        if (!settled.current) {
+          settled.current = true;
+          commit();
+        }
+        onSettled?.();
       }}
       onKeyDown={(e) => {
         if (e.key === "Enter") {

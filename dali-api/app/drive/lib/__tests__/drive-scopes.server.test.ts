@@ -5,6 +5,8 @@ vi.mock("~/drive/lib/drive.server", () => ({
   buildLinkedProcessMap: vi.fn(),
 }));
 vi.mock("~/lib/auth", () => ({ isImpersonating: vi.fn() }));
+vi.mock("~/lib/roles", () => ({ isProjectMember: vi.fn().mockResolvedValue(false) }));
+vi.mock("~/lib/offering-manager.server", () => ({ isOfferingManager: vi.fn().mockResolvedValue(false) }));
 vi.mock("~/lib/user-pages.server", () => ({ favoritePageIds: vi.fn() }));
 vi.mock("~/drive/lib/drive-shared.server", () => ({ loadSharedWithMe: vi.fn() }));
 vi.mock("~/lib/pageAccess.server", () => ({ getPageAccess: vi.fn() }));
@@ -19,6 +21,7 @@ import type { AuthSuccess } from "~/lib/auth";
 import { favoritePageIds } from "~/lib/user-pages.server";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { findAllRoots, ensureAllRoots } from "~/drive/lib/drive-roots.server";
+import { isProjectMember } from "~/lib/roles";
 import { loadSharedWithMe } from "~/drive/lib/drive-shared.server";
 import { favoriteSpaceItems, liftOrphans, loadDriveScopes } from "~/drive/lib/drive-scopes.server";
 import type { DriveItem } from "~/drive/lib/drive.server";
@@ -503,6 +506,15 @@ describe("loadDriveScopes: what starts without waiting for the Lab load", () => 
 
     expect(ids("lab")).toEqual(["general", "inGeneral", "unfiled"]);
     expect(ids("core")).toEqual(["coreFolder", "inCore"]);
+  });
+
+  it("marks a project row editable only for members, and never movable or deletable", async () => {
+    vi.mocked(isProjectMember).mockImplementation((async (_u: string, pid: string) => pid === "p1") as never);
+    const pending = start({ isCore: false, projects: ["p1", "p2"] });
+    await finishLab([]);
+    const rows = (await pending).find((s) => s.id === "projects")!.items;
+    expect(rows.find((i) => i.id === "p1")?.can).toEqual({ edit: true, organize: false, delete: false, share: false });
+    expect(rows.find((i) => i.id === "p2")?.can?.edit).toBe(false);
   });
 
   it("keeps General's forms for a viewer who isn't Core", async () => {

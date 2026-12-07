@@ -50,9 +50,9 @@ export function useDriveHistory({ onChange }: { onChange?: () => void } = {}): D
     if (!entry || busy.current) return;
     busy.current = true;
     try {
-      await entry[direction]();
+      const said = await entry[direction]();
       stack.current = (direction === "undo" ? markUndone : markRedone)(stack.current, entry);
-      const custom = direction === "undo" ? entry.undoneMessage : entry.redoneMessage;
+      const custom = typeof said === "string" ? said : direction === "undo" ? entry.undoneMessage : entry.redoneMessage;
       toastRef.current.info(custom ?? `${entry.label} ${direction === "undo" ? "undone" : "redone"}`);
     } catch (err) {
       toastRef.current.error(message(err, direction === "undo" ? "Couldn't undo that" : "Couldn't redo that"));

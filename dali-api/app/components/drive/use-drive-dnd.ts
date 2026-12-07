@@ -5,6 +5,7 @@ import type { DriveTreeScope } from "~/drive/lib/drive-scopes.server";
 import { droppedFiles } from "~/components/drive/dropped-files";
 import { folderDescendants } from "~/components/drive/browser-items";
 import { fileDropFolderAt, type FileDropOptions } from "~/components/drive/drop-zone";
+import { canDo } from "~/drive/lib/item-can";
 import { HoldThenMoveTouchSensor } from "~/components/drive/hold-drag-sensor";
 
 type DragSource = { item: DriveItem; scopeId: string };
@@ -56,7 +57,12 @@ export function useDriveDnd(o: DriveDndOptions) {
       | { destFolderId?: string | null; destNotebookId?: string; destScopeId?: string }
       | undefined;
     if (!src || !dest) return;
-    const dragged = draggedItemsFor(src);
+    const dragged = draggedItemsFor(src).filter((item) => canDo(item, "organize"));
+    if (dragged.length === 0) return;
+    if (dest.destFolderId) {
+      const target = o.scopes.flatMap((sc) => sc.items).find((it) => it.id === dest.destFolderId);
+      if (target && !canDo(target, "edit")) return;
+    }
     if (dest.destNotebookId) {
       const notebook = o.scopes.flatMap((sc) => sc.items).find((it) => it.id === dest.destNotebookId);
       if (notebook && !dragged.some((d) => d.id === notebook.id)) void o.dropOnNotebook(notebook, dragged);

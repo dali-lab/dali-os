@@ -19,13 +19,13 @@ import { relativeTime } from "~/lib/relative-time";
 import { ProcessLinkPill } from "~/components/drive/ProcessLinkPill";
 import { AudienceSignal } from "~/components/drive/AudienceSignal";
 import { TagDots } from "~/components/drive/TagDots";
-import { Truncated } from "~/components/ui/Truncated";
+import { ItemTitle } from "./inline-rename";
 import { crumbsFor } from "~/components/drive/location";
 import { MarqueeBox, useMarquee } from "~/components/drive/use-marquee";
 import { RowActionsMenu } from "./RowActionsMenu";
 import { useScopeDrop, useBeside, BesideMark } from "./beside";
 import { useDriveText } from "./drive-text";
-import { acceptsDrops, dropData, useFileDropFolder, DROP_RING } from "./drop-zone";
+import { acceptsDrops, canDrag, dropData, useFileDropFolder, DROP_RING } from "./drop-zone";
 import { ItemGlyphTip, scopeIcon, scopeLabel } from "./item-icons";
 import type { RowHandlers, RowActions } from "./row-types";
 
@@ -150,7 +150,7 @@ export function ColumnItemRow({
   const drag = useDraggable({
     id: `col::${scopeId}::${item.id}`,
     data: { item, scopeId },
-    disabled: !scopeId,
+    disabled: !scopeId || !canDrag(item),
   });
   // Folders in a column accept drops, the same way the list/grid rows do —
   // dragging into a folder is the gesture this view is shaped around, and
@@ -199,7 +199,7 @@ export function ColumnItemRow({
       } ${isFocused && !drop.isOver && !fileDrop.over ? "ring-1 ring-inset ring-os-accent/50" : ""}`}
     >
       <ItemGlyphTip item={item} />
-      <Truncated text={item.title || "Untitled"} className="flex-1 font-medium" />
+      <ItemTitle item={item} className="flex-1" />
       <ModifiedCaption item={item} />
       <BesideMark item={item} />
 <RowTags item={item} actions={scopeActions} />
