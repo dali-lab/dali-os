@@ -61,6 +61,21 @@ describe("list_page_templates", () => {
     expect(out.templates[0]).toMatchObject({ id: "t1", title: "Project Charter" });
   });
 
+  it("offers the Core scope and lists Core templates only to Core", async () => {
+    expect(LIST_PAGE_TEMPLATES_TOOL.inputSchema.properties.workspaceType.enum).toContain("Core");
+    vi.mocked(isCore).mockResolvedValue(false);
+    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    expect(await runListPageTemplates("u1", { workspaceType: "Core" })).toEqual({ templates: [] });
+    expect(mockPrisma.page.findMany).not.toHaveBeenCalled();
+    vi.mocked(isCore).mockResolvedValue(true);
+    mockPrisma.page.findMany.mockResolvedValue([{ id: "c1", title: "Core agenda", iconEmoji: null }]);
+    const out = await runListPageTemplates("core-1", { workspaceType: "Core" });
+    expect(out.templates[0]).toMatchObject({ id: "c1" });
+    expect(mockPrisma.page.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ workspaceType: "Core", workspaceId: null }) }),
+    );
+  });
+
   it("returns templates for project members", async () => {
     vi.mocked(isCore).mockResolvedValue(false);
     vi.mocked(isProjectMember).mockResolvedValue(true);

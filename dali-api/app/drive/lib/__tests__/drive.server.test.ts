@@ -837,6 +837,40 @@ describe("loadDriveScope: per-item capabilities", () => {
     expect((await loadDriveScope({ userSub: "u1", scope: { kind: "Project", projectId: "proj" } }))[0].can?.edit).toBe(false);
   });
 
+  it("gives a non-member their own access per page, so a direct Edit share counts, in one batched call", async () => {
+    mockPrisma.page.findMany.mockResolvedValue([
+      row({ id: "shared", workspaceType: "Project", workspaceId: "proj" }),
+      row({ id: "other", workspaceType: "Project", workspaceId: "proj" }),
+    ]);
+    vi.mocked(getPageAccess).mockImplementation((async (_u: string, p: { id: string }) => (p.id === "shared" ? EDIT : VIEW_ONLY)) as never);
+    const items = await loadDriveScope({ userSub: "u1", scope: { kind: "Project", projectId: "proj" } });
+    expect(items.find((i) => i.id === "shared")?.can).toMatchObject({ edit: true, organize: true, delete: true });
+    expect(items.find((i) => i.id === "other")?.can?.edit).toBe(false);
+    expect(getPageAccessBulk).toHaveBeenCalledTimes(1);
+  });
+
+  it("gives an offering page a direct share's edit to a viewer who is not a manager", async () => {
+    mockPrisma.page.findMany.mockResolvedValue([row({ id: "e", workspaceType: "EducationOffering", workspaceId: "off" })]);
+    vi.mocked(getPageAccess).mockResolvedValue(EDIT as never);
+    const items = await loadDriveScope({ userSub: "u1", scope: { kind: "EducationOffering", offeringId: "off" } });
+    expect(items[0].can?.edit).toBe(true);
+  });
+
+  it("does no extra access work for project members, and keeps project queries flat as pages grow", async () => {
+    const run = async (n: number, member: boolean) => {
+      vi.mocked(isProjectMember).mockResolvedValue(member);
+      mockPrisma.page.findMany.mockClear();
+      vi.mocked(getPageAccessBulk).mockClear();
+      mockPrisma.page.findMany.mockResolvedValue(Array.from({ length: n }, (_, i) => row({ id: `p${i}`, workspaceType: "Project", workspaceId: "proj" })));
+      await loadDriveScope({ userSub: "u1", scope: { kind: "Project", projectId: "proj" } });
+      return { queries: mockPrisma.page.findMany.mock.calls.length, bulk: vi.mocked(getPageAccessBulk).mock.calls.length };
+    };
+    const members = await run(40, true);
+    expect(members.bulk).toBe(0);
+    expect(members).toEqual(await run(2, true));
+    expect(await run(40, false)).toEqual(await run(2, false));
+  });
+
   it("lets offering managers edit and nobody else", async () => {
     mockPrisma.page.findMany.mockResolvedValue([row({ id: "e", workspaceType: "EducationOffering", workspaceId: "off" })]);
     vi.mocked(isOfferingManager).mockResolvedValueOnce(true);

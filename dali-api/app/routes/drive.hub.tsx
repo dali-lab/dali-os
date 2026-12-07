@@ -20,8 +20,8 @@ import type { FileDropOptions, RowActions } from "~/components/drive/DriveBrowse
 import { DriveTagFilter } from "~/components/drive/DriveTagFilter";
 import { DRIVE_TOOLBAR_BTN, DRIVE_TOOLBAR_ICON_BTN } from "~/components/drive/toolbar";
 import { FolderPicker } from "~/components/drive/FolderPicker";
-import { locateFolder, locationOf, type LocatableScope } from "~/components/drive/location";
-import { itemTrail } from "~/components/notebooks/note-trail";
+import { driveShellTrail, publishDriveScopes } from "~/components/drive/drive-trail";
+import type { LocatableScope } from "~/components/drive/location";
 import { destinationLabel, driveName } from "~/components/drive/action-toast";
 import { canDo, cannotDeleteReason } from "~/drive/lib/item-can";
 import { itemCount } from "~/components/drive/move-batch";
@@ -62,15 +62,8 @@ export const meta: Route.MetaFunction = () => [{ title: "Drive · DALI OS" }];
 // default branch) to avoid a near-identical guide per project.
 export const handle = {
   /** The open space and folder, for the page bar's trail. */
-  shellTrail: (data: unknown, params: URLSearchParams) => {
-    const scopes = (data as { driveScopes?: LocatableScope[] } | undefined)?.driveScopes;
-    const scopeId = params.get("scope");
-    if (!scopes || !scopeId) return null;
-    const folderId = params.get("folder");
-    const scope = scopes.find((s) => s.id === scopeId);
-    const location = (folderId ? locateFolder(scopes, folderId) : null) ?? (scope ? locationOf(scope, null) : null);
-    return location ? [{ label: "Drive", to: "/drive" }, ...itemTrail(location, "").slice(0, -1)] : null;
-  },
+  shellTrail: (data: unknown, params: URLSearchParams) =>
+    driveShellTrail((data as { driveScopes?: LocatableScope[] } | undefined)?.driveScopes, params),
 };
 
 // The loader returns the drive list and the open drive's contents; other drives
@@ -228,6 +221,10 @@ export default function DriveHub() {
     term: searchParams.get("term"),
     onError: (ids) => toast.error(ids.length === 1 ? "Couldn't load that drive" : "Couldn't load those drives"),
   });
+  useEffect(() => {
+    publishDriveScopes(loadedScopes);
+  }, [loadedScopes]);
+  useEffect(() => () => publishDriveScopes(null), []);
   const revalidate = useCallback((scopeIds?: string[]) => void refresh(scopeIds), [refresh]);
   const [revealId, setRevealId] = useState<string>();
   const [revealRename, setRevealRename] = useState(false);

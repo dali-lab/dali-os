@@ -266,15 +266,16 @@ export type DriveItem = DriveItemShape & { can?: DriveItemCan; ownerName?: strin
 /**
  * Drop the rows a limited folder hides from this viewer. Only a limit can hide
  * a row in a project or offering drive, so with none the rows pass through
- * without a query.
+ * without a query, unless `always` asks for the viewer's own access to each row.
  */
 async function filterScoped<T extends { id: string; scopeKind?: unknown }>(
   rows: T[],
   userSub: string,
   request?: Request,
   known?: Parameters<typeof getPageAccessBulk>[4],
+  always = false,
 ): Promise<{ rows: T[]; access: Awaited<ReturnType<typeof getPageAccessBulk>> | null }> {
-  if (!rows.some((r) => r.scopeKind != null)) return { rows, access: null };
+  if (!always && !rows.some((r) => r.scopeKind != null)) return { rows, access: null };
   const access = await getPageAccessBulk(
     userSub,
     rows as unknown as Parameters<typeof getPageAccessBulk>[1],
@@ -386,10 +387,8 @@ async function resolveVisibleRows<T extends ProjectPageRow>(
   linkedProcessMap: LinkedProcessMap | undefined,
 ) {
   const governing = governingScopeMap(rows);
-  const [scoped, manager] = await Promise.all([
-    filterScoped(rows, userSub, request, layerRowsById(rows)),
-    managerPending,
-  ]);
+  const manager = await managerPending;
+  const scoped = await filterScoped(rows, userSub, request, layerRowsById(rows), !manager);
   const { visible, placedForms } = splitVisibleForms(scoped.rows);
   const audiencesPending = audiencesFor(
     userSub,

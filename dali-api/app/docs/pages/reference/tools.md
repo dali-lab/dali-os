@@ -2267,7 +2267,7 @@ List alumni outreach cards (one alum on one role of an initiative). Core only. E
 
 ### `list_page_templates`
 
-List page templates available in a workspace scope: Lab, Project, or Member (the caller's own private templates). Returns FreeForm pages marked as templates that the caller can access. Use the returned id with manage_page action=duplicate to create a page from a template.
+List page templates available in a workspace scope: Lab, Core (Core members only), Project, or Member (the caller's own private templates). Returns FreeForm pages marked as templates that the caller can access. Use the returned id with manage_page action=duplicate to create a page from a template.
 
 - **Scope:** `mcp:read`
 - **Who can use it:** Any member the tool's own checks allow
@@ -2277,7 +2277,7 @@ List page templates available in a workspace scope: Lab, Project, or Member (the
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
 | `workspaceId` | string | No | Required when workspaceType is 'Project'. |
-| `workspaceType` | enum | Yes | Workspace scope to list templates for. One of `"Lab"`, `"Project"`, `"Member"`. |
+| `workspaceType` | enum | Yes | Workspace scope to list templates for. One of `"Lab"`, `"Core"`, `"Project"`, `"Member"`. |
 
 ### `list_partner_activity`
 
