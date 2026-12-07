@@ -378,7 +378,7 @@ export async function complianceForTerm(termId: string): Promise<CeStatusRow[]> 
   return statusRows(termId, users);
 }
 
-/** The member's own CE status for a term; null for full-time staff (exempt). */
+/** The member's own CE status for a term; null for full-time staff and alumni (exempt). */
 export async function myCeStatus(userId: string, termId: string): Promise<CeStatusRow | null> {
   const user = await prisma.user.findUnique({
     where: { id: userId },
@@ -387,25 +387,11 @@ export async function myCeStatus(userId: string, termId: string): Promise<CeStat
       firstName: true,
       lastName: true,
       photoUrl: true,
+      membershipStatus: true,
       adminMembership: { select: { isStaff: true } },
     },
-/**
- * The caller's own CE standing for the current term, for a member-facing
- * surface ("you have N of 1 this term"). Returns null when there's no current
- * term or the user is exempt (full-time staff or an alum), so callers can hide the strip.
- */
-export async function myCreditStanding(userId: string) {
-  const term = await currentTerm();
-  if (!term) return null;
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    select: { membershipStatus: true, adminMembership: { select: { isStaff: true } } },
   });
-  if (user?.adminMembership?.isStaff || user?.membershipStatus === "Alumni") return null;
-  const credits = await prisma.cECredit.count({
-    where: { userId, termId: term.id },
-  });
-  if (!user || user.adminMembership?.isStaff) return null;
+  if (!user || user.adminMembership?.isStaff || user.membershipStatus === "Alumni") return null;
   const [row] = await statusRows(termId, [user]);
   return row;
 }

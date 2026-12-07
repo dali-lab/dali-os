@@ -199,7 +199,7 @@ export default function CeCreditPage() {
       {!term ? (
         <EmptyState title="No term selected">Pick a term to see your CE credit.</EmptyState>
       ) : staff ? (
-        <EmptyState title="You're exempt">Full-time staff don't need CE credit.</EmptyState>
+        <EmptyState title="You're exempt">Full-time staff and alumni don't need CE credit.</EmptyState>
       ) : (
         <>
           <section className={cn(chrome.panel, chrome.panelPad, "flex flex-col gap-5")}>
