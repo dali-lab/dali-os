@@ -12,10 +12,11 @@ export type InviteLandingData =
   | { status: "valid"; firstName: string; history: InviteHistory; signedInAs: string | null }
   | { status: "unavailable" };
 
-export const INVITE_PHOTO: { src: string | null; alt: string; caption: string } = {
-  src: null,
-  alt: "People working together in the DALI lab",
-  caption: "DALI Lab in Hanover, New Hampshire",
+export const INVITE_PHOTO = {
+  src: "/alumni/invite-technigala-26f.jpg",
+  alt: "The DALI letters signed by members at Technigala",
+  caption: "Technigala, fall 2026",
+  credit: "Photo by Sean Hughes '28",
 };
 
 const FLIGHT_MS = 520;
@@ -24,17 +25,16 @@ const FLIGHT_STAGGER_MS = 45;
 function InviteMedia() {
   return (
     <figure className="flex min-h-0 flex-1 flex-col justify-center gap-3 motion-safe:animate-auth-rise" style={{ animationDelay: "120ms" }}>
-      {INVITE_PHOTO.src ? (
-        <img src={INVITE_PHOTO.src} alt={INVITE_PHOTO.alt} className="max-h-[46vh] w-full rounded-os-item object-cover" />
-      ) : (
-        <div
-          role="img"
-          aria-label={INVITE_PHOTO.alt}
-          data-testid="invite-photo-placeholder"
-          className="aspect-[4/3] max-h-[46vh] w-full rounded-os-item border border-os-container bg-os-card"
-        />
-      )}
-      <figcaption className="text-sm text-os-muted">{INVITE_PHOTO.caption}</figcaption>
+      <img
+        src={INVITE_PHOTO.src}
+        alt={INVITE_PHOTO.alt}
+        width={1400}
+        height={933}
+        className="aspect-[3/2] max-h-[46vh] w-full rounded-os-item object-cover object-[60%_55%]"
+      />
+      <figcaption className="text-sm text-os-muted">
+        {INVITE_PHOTO.caption} · {INVITE_PHOTO.credit}
+      </figcaption>
     </figure>
   );
 }

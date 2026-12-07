@@ -113,11 +113,13 @@ describe("valid invite", () => {
     expect(link?.getAttribute("href")).toBe("/login");
   });
 
-  it("has the logo, a photo slot with its caption and the tile wall on the left", () => {
+  it("has the logo, the Technigala photo with its caption and credit, and the tile wall on the left", () => {
     mount(valid(2));
     expect(container.querySelector("aside")?.textContent).toContain("dali.os");
-    expect(container.querySelector('[data-testid="invite-photo-placeholder"]')).toBeTruthy();
-    expect(container.querySelector("figcaption")?.textContent).toBe(INVITE_PHOTO.caption);
+    const photo = container.querySelector("aside img") as HTMLImageElement;
+    expect(photo.getAttribute("src")).toBe(INVITE_PHOTO.src);
+    expect(photo.alt).toBe("The DALI letters signed by members at Technigala");
+    expect(container.querySelector("figcaption")?.textContent).toBe(`${INVITE_PHOTO.caption} · ${INVITE_PHOTO.credit}`);
     expect(container.querySelectorAll("aside [data-wall-slot]")).toHaveLength(18);
     expect(container.querySelectorAll("aside [data-placed='true']")).toHaveLength(0);
     expect(container.querySelector("aside")?.className).toContain("sticky");
@@ -220,7 +222,7 @@ describe("expired or used link", () => {
     mount({ status: "unavailable" });
     expect(container.querySelector("h1")?.textContent).toBe("This link has expired or was already used.");
     expect(container.querySelector("aside")?.textContent).toContain("dali.os");
-    expect(container.querySelector('[data-testid="invite-photo-placeholder"]')).toBeTruthy();
+    expect(container.querySelector("aside img")?.getAttribute("src")).toBe(INVITE_PHOTO.src);
     expect(container.textContent).not.toContain("Your time at DALI");
     expect(container.textContent).not.toContain("Continue as");
     await act(async () => {
