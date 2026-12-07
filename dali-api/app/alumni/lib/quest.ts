@@ -13,6 +13,8 @@
 // Non-text kinds count as filled once their key lands in
 // PixelAvatar.confirmedFields.
 
+import { MONTH_NAMES } from "~/lib/birthday";
+
 export const QUEST_FIELDS = [
   {
     key: "name",
@@ -339,20 +341,7 @@ export function isChoiceFieldKey(value: unknown): value is ChoiceFieldKey {
 
 export const DIETARY_CHOICES = ["None", "Vegetarian", "Vegan", "Gluten-free"] as const;
 
-export const MONTH_NAMES = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-] as const;
+export { MONTH_NAMES, birthdayFromParts } from "~/lib/birthday";
 
 
 export function classYearChoices(now: Date = new Date()): number[] {
@@ -360,12 +349,6 @@ export function classYearChoices(now: Date = new Date()): number[] {
   return Array.from({ length: last - 1990 + 1 }, (_, i) => last - i);
 }
 
-export function birthdayFromParts(month: number, day: number, y: number): string | null {
-  if (![month, day, y].every(Number.isInteger) || y < 1900 || y > 2100) return null;
-  const d = new Date(Date.UTC(y, month - 1, day));
-  if (d.getUTCFullYear() !== y || d.getUTCMonth() !== month - 1 || d.getUTCDate() !== day) return null;
-  return d.toISOString().slice(0, 10);
-}
 
 export const ROLE_SKIP_LABEL = "not sure, skip";
 

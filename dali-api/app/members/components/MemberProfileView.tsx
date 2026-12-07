@@ -63,7 +63,7 @@ import { ProfileRequestButtons } from "./ProfileRequestButtons";
 import { AchievementsBlock } from "./AchievementsBlock";
 import { ComplianceBlock } from "./ComplianceBlock";
 import { buttonClasses } from "~/components/ui/Button";
-import { DateField } from "~/components/ui/DateField";
+import { BirthdayField } from "~/components/ui/BirthdayField";
 import { Radio } from "~/components/ui/Radio";
 import { useConfirmSubmit, useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
@@ -677,11 +677,9 @@ function AboutCard({
                 <BasedInField value={member} />
               </DetailEditRow>
               <DetailEditRow icon={<Cake className={ic} />} label="Birthday">
-                <DateField
-                  mode="date"
+                <BirthdayField
                   name="birthday"
                   defaultValue={birthdayInputValue(member.birthday)}
-                  ariaLabel="Birthday"
                   className="w-full"
                 />
               </DetailEditRow>
