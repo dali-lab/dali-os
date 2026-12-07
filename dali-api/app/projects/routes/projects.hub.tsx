@@ -64,8 +64,6 @@ import {
 } from "../lib/showcase-filter";
 
 export const handle = {
-  docKey: "projects.hub",
-  docTitle: "Projects",
 };
 
 export const meta: Route.MetaFunction = () => [{ title: "Projects · DALI OS" }];

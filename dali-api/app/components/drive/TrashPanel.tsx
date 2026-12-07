@@ -1,15 +1,19 @@
 import { FileText, ClipboardList, Paperclip, Folder, Trash2, RotateCcw, X } from "lucide-react";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { LocationLink } from "~/components/drive/LocationLink";
 import { locateFolder, type LocatableScope } from "~/components/drive/location";
 import { restoredToast } from "~/components/drive/action-toast";
 import { restoreFromTrashRequest } from "~/components/drive/trash-batch";
+import { driveErrorFrom } from "~/components/drive/move-item";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import { Modal } from "~/components/Modal";
 import { LoadMore } from "~/components/ui/Pager";
 import { fetchCursorPage, useLoadMore } from "~/hooks/useLoadMore";
 import { modalCardClass } from "~/components/os-chrome";
+import { Select } from "~/components/ui/floating";
+import { Button } from "~/components/ui/Button";
+import { itemCount } from "~/components/drive/move-batch";
 
 
 export const trashKey = (item: { type: string; id: string }) => `${item.type}:${item.id}`;
@@ -20,7 +24,38 @@ export type TrashItem = {
   title: string;
   parentFolderId: string | null;
   archivedAt: string;
+  /** Items that were trashed with this one and come back with it. */
+  inside?: number;
+  drive?: string;
 };
+
+
+const ALL_DRIVES = "all";
+
+export function trashDriveOptions(scopes: Array<{ id: string }>): Array<{ value: string; label: string }> {
+  const has = (test: (id: string) => boolean) => scopes.some((s) => test(s.id));
+  return [
+    { value: ALL_DRIVES, label: "All drives" },
+    ...(has((id) => id === "mine") ? [{ value: "mine", label: "My Drive" }] : []),
+    ...(has((id) => id === "lab" || id === "mentorship") ? [{ value: "lab", label: "Lab-wide" }] : []),
+    ...(has((id) => id === "core") ? [{ value: "core", label: "Core" }] : []),
+    ...(has((id) => id === "projects" || id === "projects-all") ? [{ value: "projects", label: "Projects" }] : []),
+    ...(has((id) => id === "education") ? [{ value: "education", label: "Education" }] : []),
+  ];
+}
+
+export function trashUrl(drive: string, cursor?: string): string {
+  const params = new URLSearchParams();
+  if (drive !== ALL_DRIVES) params.set("drive", drive);
+  if (cursor) params.set("cursor", cursor);
+  const query = params.toString();
+  return `/api/drive/trash${query ? `?${query}` : ""}`;
+}
+
+export function insideLabel(item: Pick<TrashItem, "title" | "inside">): string {
+  const name = item.title || "Untitled";
+  return item.inside ? `${name} and ${itemCount(item.inside)} inside` : name;
+}
 
 export function TrashPanel({
   scopes,
@@ -37,25 +72,32 @@ export function TrashPanel({
   dialog: ReturnType<typeof useDialog>;
   toast: ReturnType<typeof useToast>;
 }) {
-  const [first, setFirst] = useState<{ items: TrashItem[]; nextCursor: string | null }>({ items: [], nextCursor: null });
+  const [first, setFirst] = useState<{ items: TrashItem[]; nextCursor: string | null; retentionDays?: number | null }>({ items: [], nextCursor: null });
   const [removed, setRemoved] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [drive, setDrive] = useState(ALL_DRIVES);
+  const [reload, setReload] = useState(0);
+  const driveOptions = useMemo(() => trashDriveOptions(scopes), [scopes]);
 
   useEffect(() => {
     let live = true;
-    fetchCursorPage<TrashItem>("/api/drive/trash")
+    setLoading(true);
+    setError(null);
+    setRemoved(new Set());
+    fetchCursorPage<TrashItem>(trashUrl(drive))
       .then((page) => live && setFirst(page))
       .catch((err) => live && setError(err instanceof Error ? err.message : "Failed to load trash"))
       .finally(() => live && setLoading(false));
     return () => { live = false; };
-  }, []);
+  }, [drive, reload]);
 
   const { items: loaded, pager } = useLoadMore<TrashItem>({
     items: first.items,
     nextCursor: first.nextCursor,
-    fetchPage: (cursor) => fetchCursorPage<TrashItem>(`/api/drive/trash?cursor=${encodeURIComponent(cursor)}`),
+    fetchPage: (cursor) => fetchCursorPage<TrashItem>(trashUrl(drive, cursor)),
     idOf: trashKey,
+    resetKey: `${drive}:${reload}`,
   });
   const items = loaded.filter((item) => !removed.has(trashKey(item)));
 
@@ -66,18 +108,24 @@ export function TrashPanel({
   async function restore(item: TrashItem) {
     const res = await restoreFromTrashRequest(item);
     if (res.ok) {
-      toast.success(restoredToast([item.title]));
+      const outcome = (await res.json().catch(() => ({}))) as { restoredFolders?: number; rehomedTo?: unknown };
+      const withInside = item.inside ? ` with ${itemCount(item.inside)} from inside it` : "";
+      toast.success(
+        outcome.rehomedTo
+          ? `${restoredToast([item.title])}${withInside} at the top of its drive, because its folder is still in Trash`
+          : `${restoredToast([item.title])}${withInside}`,
+      );
       dropLocally(item);
       onRevalidate();
     } else {
-      toast.error("Couldn't restore");
+      toast.error((await driveErrorFrom(res)) ?? "Couldn't restore");
     }
   }
 
   async function purge(item: TrashItem) {
     const confirmed = await dialog.confirm({
       title: `Delete "${item.title || "Untitled"}" permanently?`,
-      description: "This can't be undone.",
+      description: item.inside ? `This also deletes the ${itemCount(item.inside)} inside it. This can't be undone.` : "This can't be undone.",
       tone: "destructive",
       confirmLabel: "Delete permanently",
     });
@@ -92,8 +140,32 @@ export function TrashPanel({
       dropLocally(item);
       onRevalidate();
     } else {
-      toast.error("Couldn't delete");
+      toast.error((await driveErrorFrom(res)) ?? "Couldn't delete");
     }
+  }
+
+  async function emptyAll() {
+    const confirmed = await dialog.confirm({
+      title: drive === ALL_DRIVES ? "Empty Trash?" : `Empty Trash for ${driveOptions.find((o) => o.value === drive)?.label ?? "this drive"}?`,
+      description: "Everything in Trash that you can delete is removed for good. This can't be undone.",
+      tone: "destructive",
+      confirmLabel: "Empty Trash",
+    });
+    if (!confirmed) return;
+    const fd = new FormData();
+    fd.set("intent", "empty");
+    if (drive !== ALL_DRIVES) fd.set("drive", drive);
+    const res = await fetch("/api/drive/trash", { method: "POST", body: fd, credentials: "include" });
+    if (!res.ok) {
+      toast.error((await driveErrorFrom(res)) ?? "Couldn't empty Trash");
+      return;
+    }
+    const out = (await res.json().catch(() => ({}))) as { items?: number; skipped?: number; reason?: string | null; more?: boolean };
+    if ((out.items ?? 0) > 0) toast.success(`Deleted ${itemCount(out.items!)} permanently`);
+    if (out.skipped) toast.error(`${itemCount(out.skipped)} could not be deleted${out.reason ? `: ${out.reason}` : ""}`);
+    if (out.more) toast.info("There is more in Trash. Empty it again to continue.");
+    setReload((n) => n + 1);
+    onRevalidate();
   }
 
   function trashItemIcon(type: TrashItem["type"]) {
@@ -119,6 +191,17 @@ export function TrashPanel({
           <X className="w-4 h-4" />
         </button>
       </div>
+      <div className="flex items-center justify-between gap-3 mb-3">
+        <div data-testid="trash-drive-filter">
+          <Select<string> value={drive} onChange={setDrive} ariaLabel="Filter Trash by drive" options={driveOptions} />
+        </div>
+        <Button type="button" variant="secondary" size="sm" data-testid="trash-empty" disabled={items.length === 0} onClick={() => void emptyAll()}>
+          Empty Trash
+        </Button>
+      </div>
+      {first.retentionDays ? (
+        <p className="text-xs text-muted-foreground mb-3">Items in Trash are deleted after {first.retentionDays} days.</p>
+      ) : null}
       {loading && <p className="text-sm text-muted-foreground py-8 text-center">Loading…</p>}
       {error && <p className="text-sm text-destructive py-2">{error}</p>}
       {!loading && !error && items.length === 0 && !pager.hasMore && (
@@ -133,7 +216,7 @@ export function TrashPanel({
             >
               {trashItemIcon(item.type)}
               <span className="flex-1 min-w-0">
-                <span className="text-sm font-medium text-foreground truncate block">{item.title || "Untitled"}</span>
+                <span className="text-sm font-medium text-foreground truncate block">{insideLabel(item)}</span>
                 <span className="text-xs text-muted-foreground">
                   Deleted {new Date(item.archivedAt).toLocaleDateString()}
                 </span>

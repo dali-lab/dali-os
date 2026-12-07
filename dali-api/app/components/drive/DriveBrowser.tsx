@@ -50,11 +50,15 @@ import { DriveQuickPreview } from "./DriveQuickPreview";
 import { itemMenuItems } from "./RowActionsMenu";
 import { ScopeContents } from "./ScopeContents";
 import { ScopeList } from "./ScopeList";
+import { useSpacesLayout } from "./spaces/spaces-layout";
 import { SearchResults } from "./SearchResults";
 import { BesideContext, besideTarget, type BesideState } from "./beside";
-import { childrenAt, sortItems, searchAll, restoredViewMode, type SortKey, type SortDir, type ViewMode, type DriveLocation } from "./browser-items";
+import { childrenAt, sortItems, searchAll, withContentHits, restoredViewMode, type SortKey, type SortDir, type ViewMode, type DriveLocation } from "./browser-items";
 import { focusPane, isPlainDocument, FileDropContext, DROP_OVERLAY, type FileDropOptions } from "./drop-zone";
 import { itemIcon } from "./item-icons";
+import { RenameContext, type RenameState } from "./inline-rename";
+import { useContentSearch } from "./use-content-search";
+import { canDo } from "~/drive/lib/item-can";
 import type { RowHandlers, RowActions } from "./row-types";
 import { TextInput } from "~/components/ui/TextInput";
 export type { RowHandlers, RowActions } from "./row-types";
@@ -74,6 +78,8 @@ export type DriveBrowserProps = {
   initialSelectedId?: string;
   /** A row to select and scroll to whenever this changes, once it appears in the listing (a freshly created item). */
   revealId?: string;
+  /** Start renaming the revealed row in place (a new folder). */
+  revealRename?: boolean;
   onOpenItem: (item: DriveItem) => void;
   /** Open a document in the side panel. Omitted, the browser offers no way to open beside. */
   onOpenBeside?: (item: DriveItem) => void;
@@ -89,7 +95,7 @@ export type DriveBrowserProps = {
   /** Move every item in the set to another drive/folder (picker + confirm in the hub). */
   onBulkMove?: (items: DriveItem[]) => void;
   /** Move items from one drive scope to another (confirm + re-scope handled by hub). */
-  onMoveToScope?: (sourceScopeId: string, destScopeId: string, items: DriveItem[]) => void;
+  onMoveToScope?: (sourceScopeId: string, destScopeId: string, items: DriveItem[], destFolderId?: string | null) => void;
   /** Upload files dropped from the desktop into the current scope+folder. */
   onUploadFiles?: (files: File[], options?: FileDropOptions) => void;
   filterControl?: ReactNode;
@@ -115,6 +121,10 @@ export type DriveBrowserProps = {
   /** Called once when the Share dialog closes after sharing changed, so the
    *  host can reload the listing and refresh each row's audience. */
   onSharingChanged?: () => void;
+  /** A write inside the browser changed these drives (all loaded drives when omitted); the host refetches only them. */
+  onChanged?: (scopeIds?: string[]) => void;
+  /** Drives whose contents a search found items in and that are not loaded yet. */
+  onNeedScopes?: (scopeIds: string[]) => void;
   /**
    * When set, the browser is locked to the single scope whose id matches this
    * value. Column 0 (the scope list) is suppressed — the user is already inside
@@ -151,6 +161,7 @@ export function DriveBrowser({
   onHistory,
   initialSelectedId,
   revealId,
+  revealRename,
   onOpenItem,
   onOpenBeside,
   onMove,
@@ -169,6 +180,8 @@ export function DriveBrowser({
   onShareItem,
   onTagClick,
   onSharingChanged,
+  onChanged,
+  onNeedScopes,
   embeddedScopeId,
   onTogglePartnerVisible,
   hasActivePartner,
@@ -203,11 +216,14 @@ export function DriveBrowser({
     if (failed) toast.error(failed.error ?? "Something went wrong");
     if (results.some((r) => r.ok)) {
       toast.success(`Added to ${notebook.title}`);
-      void revalidator.revalidate();
+      if (onChanged) onChanged(currentScopeId ? [currentScopeId] : undefined);
+      else void revalidator.revalidate();
     }
   }
 
   const [folderSettings, setFolderSettings] = useState<{ item: DriveItem; scopeId: string } | null>(null);
+  const [renaming, setRenaming] = useState<{ id: string; scopeId: string } | null>(null);
+  const clickTrail = useRef({ id: "", at: 0, wasSoleSelection: false });
 
   function meetingsOptionIn(scopeId: string, folderId: string) {
     if (!receiverViewer) return null;
@@ -231,6 +247,11 @@ export function DriveBrowser({
     const inSelection = (item: DriveItem) => selected.has(item.id) && selectedItems.length > 1;
     return {
       ...base,
+      onRename: (item: DriveItem) => {
+        if (!canDo(item, "edit")) return;
+        if (base.onRenameTo) setRenaming({ id: item.id, scopeId });
+        else base.onRename(item);
+      },
       onDownload: (item: DriveItem) => void download(inSelection(item) ? selectedItems : [item]),
       onDelete: (item: DriveItem) =>
         inSelection(item) && onBulkDelete ? onBulkDelete(selectedItems) : base.onDelete(item),
@@ -258,7 +279,9 @@ export function DriveBrowser({
         // ones, and the fallback claimed they were.
         const wt =
           !scope || scope.id === "lab" || isProcessRootSpace(scope.id)
-            ? "Lab"
+            ? scope?.id === "core"
+              ? "Core"
+              : "Lab"
             : scope.id === "mine"
               ? "Member"
               : scope.id === "education"
@@ -276,7 +299,8 @@ export function DriveBrowser({
   // keyboard, Quick Look and rename talk about: the last one clicked, checked
   // or arrowed to.
   const [sort, setSort] = useState<{ key: SortKey; dir: SortDir }>({ key: "name", dir: "asc" });
-  const [viewMode, setViewMode] = useState<ViewMode>("columns");
+  const spacesLayout = useSpacesLayout();
+  const [viewMode, setViewMode] = useState<ViewMode>(spacesLayout ? "list" : "columns");
   useEffect(() => {
     setSort((prev) =>
       currentScopeId === SHARED_SPACE_KEY
@@ -322,7 +346,8 @@ export function DriveBrowser({
     } catch {
       /* ignore */
     }
-    setViewMode(restoredViewMode(saved, window.matchMedia?.("(max-width: 767px)").matches ?? false));
+    setViewMode(restoredViewMode(saved, window.matchMedia?.("(max-width: 767px)").matches ?? false, spacesLayout));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   function changeView(v: ViewMode) {
@@ -371,9 +396,18 @@ export function DriveBrowser({
   const columnsActive = viewMode === "columns" && !searching;
   const searchExpanded = searchFocused || search.length > 0;
   const inRow = usePageRowScoped() && !!rowControls;
+  const contentHits = useContentSearch(searching ? search : "");
+  useEffect(() => {
+    const unloaded = new Set(scopes.filter((sc) => sc.loaded === false).map((sc) => sc.id));
+    const wanted = [...new Set(contentHits.flatMap((h) => (h.scopeId && unloaded.has(h.scopeId) ? [h.scopeId] : [])))];
+    if (wanted.length > 0) onNeedScopes?.(wanted);
+  }, [contentHits, scopes, onNeedScopes]);
   const allHits = useMemo(
-    () => (searching ? searchAll(scopes, search, typeFilter, tagFilter) : []),
-    [searching, scopes, search, typeFilter, tagFilter],
+    () =>
+      searching
+        ? withContentHits(searchAll(scopes, search, typeFilter, tagFilter), contentHits, scopes, typeFilter, tagFilter)
+        : [],
+    [searching, scopes, search, typeFilter, tagFilter, contentHits],
   );
   const tagFilterRef = useRef({ fn: tagFilter, generation: 0 });
   if (tagFilterRef.current.fn !== tagFilter) {
@@ -441,6 +475,16 @@ export function DriveBrowser({
     },
   });
 
+  const renameStartedFor = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (!revealId || !revealRename || renameStartedFor.current === revealId) return;
+    const entry = itemIndex.get(revealId);
+    if (!entry) return;
+    renameStartedFor.current = revealId;
+    if (getInternalScopeActions(entry.scopeId).onRenameTo) setRenaming({ id: revealId, scopeId: entry.scopeId });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [revealId, revealRename, itemIndex]);
+
   // Follow the keyboard: bring the focused row into view (horizontally as well,
   // since a deep trail scrolls the columns off-screen).
   useEffect(() => {
@@ -468,6 +512,12 @@ export function DriveBrowser({
   function handleRowClick(id: string, e: ReactMouseEvent<HTMLElement>) {
     // A row's own menu renders in a portal but its clicks still bubble here.
     if (isInFloatingLayer(e.target)) return;
+    const now = Date.now();
+    if (clickTrail.current.id !== id || now - clickTrail.current.at > 600) {
+      clickTrail.current = { id, at: now, wasSoleSelection: selected.size === 1 && selected.has(id) };
+    } else {
+      clickTrail.current.at = now;
+    }
     const altItem = e.altKey && onOpenBeside ? itemIndex.get(id)?.item : undefined;
     if (altItem && besideTarget(altItem)) {
       e.stopPropagation();
@@ -513,6 +563,15 @@ export function DriveBrowser({
   function handleRowDoubleClick(id: string, e: ReactMouseEvent<HTMLElement>) {
     if (isInFloatingLayer(e.target)) return;
     e.stopPropagation();
+    const entry = itemIndex.get(id);
+    const onName = (e.target as Element).closest("[data-item-title]") !== null;
+    if (entry && onName && clickTrail.current.id === id && clickTrail.current.wasSoleSelection) {
+      const actions = getInternalScopeActions(entry.scopeId);
+      if (actions.onRenameTo && canDo(entry.item, "edit")) {
+        actions.onRename(entry.item);
+        return;
+      }
+    }
     const level = levelIndexOf(id);
     if (level > 0) setFocusLevel(level);
     focusOnly(id, false);
@@ -848,6 +907,22 @@ export function DriveBrowser({
     [onOpenBeside, sidePanel?.id],
   );
 
+  const renameState = useMemo<RenameState>(
+    () => ({
+      id: renaming?.id ?? null,
+      save: (item, title) => {
+        if (renaming) getInternalScopeActions(renaming.scopeId).onRenameTo?.(item, title);
+      },
+      stop: () => {
+        setRenaming(null);
+        listRef.current?.focus({ preventScroll: true });
+        columnsContainerRef.current?.focus({ preventScroll: true });
+      },
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [renaming, scopes],
+  );
+
   const rowHandlers: RowHandlers = {
     onClick: handleRowClick,
     onDoubleClick: handleRowDoubleClick,
@@ -858,6 +933,7 @@ export function DriveBrowser({
   return (
     <>
     <BesideContext.Provider value={besideState}>
+    <RenameContext.Provider value={renameState}>
     <FileDropContext.Provider value={fileOverFolder}>
     <DndContext sensors={sensors} collisionDetection={pointerWithin} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
       <div
@@ -1000,7 +1076,9 @@ export function DriveBrowser({
                       testid={`drive-col-${levelIdx}`}
                       isEmpty={items.length === 0}
                       emptyMessage={
-                        sId === SHARED_SPACE_KEY
+                        scopes.find((sc) => sc.id === sId)?.loaded === false
+                          ? "Loading…"
+                          : sId === SHARED_SPACE_KEY
                           ? "Documents shared with you by name appear here."
                           : sId === FAVORITES_SPACE_KEY
                             ? "Items you favorite appear here."
@@ -1164,6 +1242,7 @@ export function DriveBrowser({
       </DragOverlay>
     </DndContext>
     </FileDropContext.Provider>
+    </RenameContext.Provider>
     </BesideContext.Provider>
 
     {/* In-place Share dialog — mounted outside DndContext so DnD events don't

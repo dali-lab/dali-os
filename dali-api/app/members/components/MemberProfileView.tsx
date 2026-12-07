@@ -57,13 +57,14 @@ import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import { Toggle } from "~/components/ui/Toggle";
 import { OPEN_TO_CHOICES } from "~/members/lib/open-to";
+import { RolesSection, ReportCorrection } from "~/components/alumni-onboarding/RolesSection";
 import { PersonalNotesRail } from "./PersonalNotesRail";
 import { BasedInField, structuredPlace } from "./BasedInField";
 import { ProfileRequestButtons } from "./ProfileRequestButtons";
 import { AchievementsBlock } from "./AchievementsBlock";
 import { ComplianceBlock } from "./ComplianceBlock";
 import { buttonClasses } from "~/components/ui/Button";
-import { DateField } from "~/components/ui/DateField";
+import { BirthdayField } from "~/components/ui/BirthdayField";
 import { Radio } from "~/components/ui/Radio";
 import { useConfirmSubmit, useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
@@ -126,12 +127,12 @@ export function MemberProfileView({
     isStaff,
     isAlumni,
     projectHistory,
+    rolesView,
     pendingReviews,
     showReviewsRow,
     isSelf,
     resume,
-    coffeeChatSent,
-    resumeReviewSent,
+    requests,
     openTo,
     canEdit,
     canManageEligibility,
@@ -225,8 +226,7 @@ export function MemberProfileView({
         photoUrlResolved={photoUrlResolved}
         canEdit={canEdit}
         isSelf={isSelf}
-        coffeeChatSent={coffeeChatSent}
-        resumeReviewSent={resumeReviewSent}
+        requests={requests}
         openTo={openTo}
         isStaff={isStaff}
         isAlumni={isAlumni}
@@ -296,6 +296,7 @@ export function MemberProfileView({
               pendingReviews={pendingReviews}
               showReviewsRow={showReviewsRow}
               canEditLevel={canManageEligibility}
+              rolesView={rolesView}
             />
 
             {hasEducation && data.education && (
@@ -339,8 +340,7 @@ function MemberHeader({
   photoUrlResolved,
   canEdit,
   isSelf,
-  coffeeChatSent,
-  resumeReviewSent,
+  requests,
   openTo,
   isStaff,
   isAlumni,
@@ -353,8 +353,7 @@ function MemberHeader({
   photoUrlResolved: string | null;
   canEdit: boolean;
   isSelf: boolean;
-  coffeeChatSent: boolean;
-  resumeReviewSent: boolean;
+  requests: ProfilePageData["requests"];
   openTo: ProfilePageData["openTo"];
   isStaff: boolean;
   isAlumni: boolean;
@@ -387,8 +386,7 @@ function MemberHeader({
             isSelf={isSelf}
             openTo={openTo}
             firstName={member.firstName}
-            coffeeChatSent={coffeeChatSent}
-            resumeReviewSent={resumeReviewSent}
+            requests={requests}
           />
         </div>
 
@@ -677,11 +675,9 @@ function AboutCard({
                 <BasedInField value={member} />
               </DetailEditRow>
               <DetailEditRow icon={<Cake className={ic} />} label="Birthday">
-                <DateField
-                  mode="date"
+                <BirthdayField
                   name="birthday"
                   defaultValue={birthdayInputValue(member.birthday)}
-                  ariaLabel="Birthday"
                   className="w-full"
                 />
               </DetailEditRow>
@@ -1599,12 +1595,14 @@ function ActivitySection({
   pendingReviews,
   showReviewsRow,
   canEditLevel,
+  rolesView,
 }: {
   isSelf: boolean;
   projectHistory: ProfilePageData["projectHistory"];
   pendingReviews: number;
   showReviewsRow: boolean;
   canEditLevel: boolean;
+  rolesView: ProfilePageData["rolesView"];
 }) {
   const { panel, sectionShell, sectionTitle } = useOsChrome();
   const location = useLocation();
@@ -1639,6 +1637,13 @@ function ActivitySection({
             "ring-2 ring-os-accent ring-offset-2 ring-offset-background",
         )}
       >
+        {rolesView ? (
+          <div className="flex flex-col gap-3 pb-3 border-b border-os-container" id="alumni-roles">
+            <SubHeading>Roles</SubHeading>
+            <RolesSection roles={rolesView} />
+            <ReportCorrection />
+          </div>
+        ) : null}
         <SubHeading>
           Projects
           <InfoTip content="P1 = entry level, P2 = intermediate, P3 = senior. Levels are set by Core and reflect eligibility in each domain. Increasing a level requires the member's eligibility to be promoted first." />

@@ -299,14 +299,7 @@ export const EVENT_TYPES = {
     kind: "General",
     area: "Documents",
     label: "Mentions",
-    description: "When someone @mentions you in a document, guide, or comment.",
-    defaults: { inApp: true, desktop: true, slackDm: true, email: "Off" },
-  },
-  "pagedoc.maintainer_assigned": {
-    kind: "General",
-    area: "Documents",
-    label: "Guide maintainer role",
-    description: "When you're made the maintainer of a page's guide.",
+    description: "When someone @mentions you in a document or comment.",
     defaults: { inApp: true, desktop: true, slackDm: true, email: "Off" },
   },
   "document.shared_with_you": {
@@ -742,7 +735,7 @@ export const EVENT_TYPES = {
     kind: "General",
     area: "People",
     label: "Coffee chat invites",
-    description: "When someone anonymously invites you to a coffee chat.",
+    description: "When someone invites you to a coffee chat.",
     lockedInApp: true,
     defaults: { inApp: true, desktop: true, slackDm: false, email: "Instant" },
   },
@@ -753,11 +746,18 @@ export const EVENT_TYPES = {
     description: "When a coffee chat invite is accepted, whether you sent it or accepted it.",
     defaults: { inApp: true, desktop: true, slackDm: false, email: "Instant" },
   },
+  "coffee_chat.declined": {
+    kind: "General",
+    area: "People",
+    label: "Coffee chat declined",
+    description: "When someone declines a coffee chat invite you sent.",
+    defaults: { inApp: true, desktop: true, slackDm: false, email: "Instant" },
+  },
   "resume_review.invite": {
     kind: "General",
     area: "People",
     label: "Resume review requests",
-    description: "When someone anonymously asks you to review their resume.",
+    description: "When someone asks you to review their resume.",
     lockedInApp: true,
     defaults: { inApp: true, desktop: true, slackDm: false, email: "Instant" },
   },
@@ -766,6 +766,13 @@ export const EVENT_TYPES = {
     area: "People",
     label: "Resume review accepted",
     description: "When a resume review request is accepted, whether you sent it or accepted it.",
+    defaults: { inApp: true, desktop: true, slackDm: false, email: "Instant" },
+  },
+  "resume_review.declined": {
+    kind: "General",
+    area: "People",
+    label: "Resume review declined",
+    description: "When someone declines a resume review request you sent.",
     defaults: { inApp: true, desktop: true, slackDm: false, email: "Instant" },
   },
   "gallery.comment": {
@@ -891,6 +898,10 @@ export const EVENT_TYPES = {
 export type EventType = keyof typeof EVENT_TYPES;
 
 export const EVENT_TYPE_KEYS = Object.keys(EVENT_TYPES) as EventType[];
+
+export const CORE_ONLY_EVENT_TYPES = EVENT_TYPE_KEYS.filter(
+  (key) => (EVENT_TYPES[key] as EventDef).coreOnly === true,
+);
 
 export function isEventType(value: unknown): value is EventType {
   return typeof value === "string" && value in EVENT_TYPES;

@@ -1646,7 +1646,7 @@ List version history snapshots for a collaborative document. Access is gated by 
 
 ### `list_comments`
 
-List comment threads on a document (Page), project file, or page-doc FAQ. With targetType story, lists a user story's comments (flat, oldest first; same read access as the story's board). Pages by root comment, oldest first, and each root is followed by all of its replies. limit counts root comments. Pass page.nextCursor as cursor to read the next page until page.hasMore is false. Permissions: docs require view access; files require Core or project membership; page-docs require lab membership.
+List comment threads on a document (Page) or project file. With targetType story, lists a user story's comments (flat, oldest first; same read access as the story's board). Pages by root comment, oldest first, and each root is followed by all of its replies. limit counts root comments. Pass page.nextCursor as cursor to read the next page until page.hasMore is false. Permissions: docs require view access; files require Core or project membership.
 
 - **Scope:** `mcp:read`
 - **Who can use it:** Any member the tool's own checks allow
@@ -1659,7 +1659,7 @@ List comment threads on a document (Page), project file, or page-doc FAQ. With t
 | `limit` | integer | No | Page size (default 50, max 200). Minimum 1. Maximum 200. |
 | `slideId` | string | No | Slide decks only: return only the threads anchored to this slide (slide, element and text comments). Minimum length 1. |
 | `targetId` | string | Yes | ID of the target. Minimum length 1. |
-| `targetType` | enum | Yes | The kind of target: 'doc' (Page), 'file' (ProjectFile), 'pagedoc' (page-doc FAQ), or 'story' (UserStory). One of `"doc"`, `"file"`, `"pagedoc"`, `"story"`. |
+| `targetType` | enum | Yes | The kind of target: 'doc' (Page), 'file' (ProjectFile), or 'story' (UserStory). One of `"doc"`, `"file"`, `"story"`. |
 
 ### `list_core_milestones`
 
@@ -1719,7 +1719,7 @@ List all lab domains with their lead assignments and activity counts (applicatio
 
 ### `list_drive_trash`
 
-List archived (trashed) drive items the caller can access: docs, folders, files, and forms. Pages require at least view access; files require edit access; forms require Core/Admin/Instructor role. Returns items sorted newest-archived first. Only the newest 500 archived rows of each kind (pages, files, forms) are checked, and scanLimited is true when any kind hit that bound, so older items may not appear. Pass page.nextCursor as cursor to read the next page until page.hasMore is false.
+List what the caller can restore from the trash: docs, folders, files, and forms they can edit, newest first. Items trashed together are one row: a folder shows how many items were trashed inside it (inside) and restoring it brings them all back. Pass drive to look at one drive: mine, lab, projects, education, project:&lt;id&gt; or education:&lt;id&gt;. Items are deleted for good 30 days after they are trashed. Pass page.nextCursor as cursor to read the next page until page.hasMore is false.
 
 - **Scope:** `mcp:read`
 - **Who can use it:** Any member the tool's own checks allow
@@ -1729,6 +1729,7 @@ List archived (trashed) drive items the caller can access: docs, folders, files,
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
 | `cursor` | string | No | Pass page.nextCursor from the previous response to get the next page. |
+| `drive` | string | No | Only this drive: mine, lab, projects, education, project:&lt;id&gt; or education:&lt;id&gt;. |
 | `limit` | integer | No | Page size (default 50, max 200). Minimum 1. Maximum 200. |
 
 ### `list_education_offerings`
@@ -2266,7 +2267,7 @@ List alumni outreach cards (one alum on one role of an initiative). Core only. E
 
 ### `list_page_templates`
 
-List page templates available in a workspace scope: Lab, Project, or Member (the caller's own private templates). Returns FreeForm pages marked as templates that the caller can access. Use the returned id with manage_page action=duplicate to create a page from a template.
+List page templates available in a workspace scope: Lab, Core (Core members only), Project, or Member (the caller's own private templates). Returns FreeForm pages marked as templates that the caller can access. Use the returned id with manage_page action=duplicate to create a page from a template.
 
 - **Scope:** `mcp:read`
 - **Who can use it:** Any member the tool's own checks allow
@@ -2276,7 +2277,7 @@ List page templates available in a workspace scope: Lab, Project, or Member (the
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
 | `workspaceId` | string | No | Required when workspaceType is 'Project'. |
-| `workspaceType` | enum | Yes | Workspace scope to list templates for. One of `"Lab"`, `"Project"`, `"Member"`. |
+| `workspaceType` | enum | Yes | Workspace scope to list templates for. One of `"Lab"`, `"Core"`, `"Project"`, `"Member"`. |
 
 ### `list_partner_activity`
 
@@ -2646,7 +2647,7 @@ Create, update, or delete a Dartmouth class for yourself. Classes appear in the 
 
 ### `manage_comment`
 
-Create, edit, react, unreact, or delete a comment on a document (Page), project file, or page-doc. Permissions mirror the web: creating/reacting requires comment access; editing is author-only; deleting a file comment requires Core.
+Create, edit, react, unreact, or delete a comment on a document (Page) or project file. Permissions mirror the web: creating/reacting requires comment access; editing is author-only; deleting a file comment requires Core.
 
 - **Scope:** `mcp:write`
 - **Who can use it:** Any member the tool's own checks allow
@@ -2669,7 +2670,7 @@ Create, edit, react, unreact, or delete a comment on a document (Page), project 
 | `emoji` | string | No | Required for 'react'/'unreact'. Maximum length 64. |
 | `parentId` | string | No | For 'create': reply to an existing comment. |
 | `targetId` | string | No | Required for 'create'. |
-| `targetType` | enum | No | Required for 'create'. One of `"doc"`, `"file"`, `"pagedoc"`. |
+| `targetType` | enum | No | Required for 'create'. One of `"doc"`, `"file"`. |
 | `versionId` | string | No | For 'create' on file targets: pin to a file version. |
 
 ### `manage_core_milestone`
@@ -2728,7 +2729,7 @@ Add or remove a domain lead assignment. Add always targets the current active te
 
 ### `manage_drive_trash`
 
-Move a drive item to the trash, or restore it from the trash. Works on pages in any workspace (lab, project, notebook, personal note), project and drive files, and forms. Trashing a folder trashes everything inside it, and restoring it brings back what was trashed with it. Pages need edit access (lab pages: the creator or Core; personal notes: the owner; notebooks: someone who can manage them; a note inside a notebook: edit access on the note and the notebook, and a personal note's owner — trashing a notebook's last note trashes the notebook too, unless a meeting series files into it); files need edit-file access; forms need edit access on the form. See list_drive_trash for what is in the trash and purge_drive_item to delete for good.
+Move a drive item to the trash, or restore it from the trash. Works on pages in any workspace (lab, project, notebook, personal note), project and drive files, and forms. Trashing a folder trashes everything inside it, and restoring it brings back what was trashed with it. Restoring an item whose folder is in the trash brings the folder back too, or, when you can't restore the folder, puts the item at the top of its drive and says so (rehomed). Pages need edit access (lab pages: the creator or Core; personal notes: the owner; notebooks: someone who can manage them; a note inside a notebook: edit access on the note and the notebook, and a personal note's owner — trashing a notebook's last note trashes the notebook too, unless a meeting series files into it); files need edit-file access; forms need edit access on the form. See list_drive_trash for what is in the trash and purge_drive_item to delete for good.
 
 - **Scope:** `mcp:write`
 - **Who can use it:** Any member the tool's own checks allow
@@ -2979,7 +2980,7 @@ Create, publish, configure, move or delete a form, or delete a response. Actions
 | `audience` | enum | No | Audience setting (set_audience). One of `"Members"`, `"SignedIn"`, `"Groups"`, `"Public"`. |
 | `closesAt` | string | No | ISO datetime window closes (set_window). Empty string clears. |
 | `confirmationMessage` | string | No | JSON-encoded rich-text blocks shown after submitting, in place of the default copy (set_settings). Empty string clears. |
-| `folderPageId` | string | No | Target Drive folder Page ID (create / move) — a Page of kind=Folder. Empty string = top level. |
+| `folderPageId` | string | No | Target Drive folder Page ID (create / move), a Page of kind=Folder. Empty string = the top level: for move, the top level of the drive the form is already in; for create, the lab Drive. |
 | `formId` | string | No | Required for all actions except create. |
 | `groupIds` | string[] | No | Group IDs when audience=Groups (set_audience). |
 | `listed` | boolean | No | Show on 'Forms for you' member home (set_settings). |
@@ -3274,7 +3275,7 @@ Manage meeting notebooks (a notebook holds notes as tabs). Actions: create (an e
 | `templatePageId` | string | No | For 'create' and 'set_template': a template page (isTemplate). Omit to clear on set_template. |
 | `title` | string | No | For 'create'. Minimum length 1. Maximum length 200. |
 | `workspaceId` | string | No | For 'create' in a project: the project id. |
-| `workspaceType` | enum | No | For 'create'. One of `"Lab"`, `"Project"`. |
+| `workspaceType` | enum | No | For 'create'. Core is for Core members. One of `"Lab"`, `"Core"`, `"Project"`. |
 
 ### `manage_offering_instructors`
 
@@ -3380,7 +3381,7 @@ Manage a page: update (rename or set the icon of any doc, note, notebook or fold
 | `smallText` | boolean | No | For 'typography': reduce text size. |
 | `title` | string | No | For 'update': new title. Minimum length 1. Maximum length 200. |
 | `workspaceId` | string | No | For 'move' to a project: the project id. |
-| `workspaceType` | enum | No | For 'move' cross-workspace: destination workspace type. One of `"Lab"`, `"Project"`. |
+| `workspaceType` | enum | No | For 'move' cross-workspace: destination workspace type. Core is for Core members only. One of `"Lab"`, `"Core"`, `"Project"`. |
 
 ### `manage_partner_application`
 
@@ -3941,7 +3942,7 @@ Hide a Community gallery post from the feed, or restore a hidden one (Core only)
 
 ### `move_drive_item`
 
-Move a file, form, or email template to a different folder in the Drive (sets folderPageId). Pass destFolderPageId=null to unplace (remove from the folder tree). Agreements and rubrics are auto-filed and cannot be moved here. The caller must have appropriate access to both the item and the destination folder.
+Move a file or form to a different folder in the Drive. The item takes the drive of the destination folder (a file moved into another project's folder moves to that project; a file moved into a lab folder becomes a lab file). Omit destFolderPageId to put it at the top level of the drive it is already in. A name already used in the destination gets a number added, and the result reports it. The caller needs edit access to the item and to the destination folder. Agreements and rubrics are auto-filed and cannot be moved here.
 
 - **Scope:** `mcp:write`
 - **Who can use it:** Any member the tool's own checks allow
@@ -3950,7 +3951,7 @@ Move a file, form, or email template to a different folder in the Drive (sets fo
 
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
-| `destFolderPageId` | string | No | Target folder Page id. Omit to unplace (remove from the folder tree). |
+| `destFolderPageId` | string | No | Target folder Page id. Omit to put the item at the top level of the drive it is in. |
 | `itemId` | string | Yes | ID of the item to move. Minimum length 1. |
 | `itemType` | enum | Yes | Type of drive item to move. One of `"file"`, `"form"`. |
 
@@ -4067,7 +4068,7 @@ Promote a partner application to a Project. Seeds the project from the applicati
 
 ### `purge_drive_item`
 
-Permanently delete an item that is already in the trash. This cannot be undone. Pages need edit access, files need edit-file access, forms need edit access on the form and fail while still bound to active hiring or education workflows. Trash an item first with manage_drive_trash.
+Permanently delete an item that is already in the trash, with everything that was trashed inside it. This cannot be undone. Pages need edit access, files need edit-file access, forms need edit access on the form and fail while still bound to active hiring or education workflows. Trash an item first with manage_drive_trash.
 
 - **Scope:** `mcp:write`
 - **Who can use it:** Any member the tool's own checks allow
@@ -4312,7 +4313,7 @@ Search across people, projects, tasks, documents, files, education offerings, an
 
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
-| `category` | enum | No | Return only this category and page through it with limit and cursor. One of `"person"`, `"group"`, `"project"`, `"task"`, `"education"`, `"partner"`, `"partnerContact"`, `"document"`, `"application"`, `"form"`, `"rubric"`, `"confidentialityAgreement"`, `"partnerApplication"`, `"cycle"`, `"guide"`, `"helpArticle"`, `"devDoc"`, `"resources"`. |
+| `category` | enum | No | Return only this category and page through it with limit and cursor. One of `"person"`, `"group"`, `"project"`, `"task"`, `"education"`, `"partner"`, `"partnerContact"`, `"document"`, `"application"`, `"form"`, `"rubric"`, `"confidentialityAgreement"`, `"partnerApplication"`, `"cycle"`, `"helpArticle"`, `"devDoc"`, `"resources"`. |
 | `cursor` | string | No | Pass page.nextCursor from the previous response to get the next page. |
 | `limit` | integer | No | Page size (default 50, max 200). Minimum 1. Maximum 200. |
 | `q` | string | Yes | Search query. At least 2 characters for results. Minimum length 1. Maximum length 200. |
@@ -4525,7 +4526,7 @@ Change who can open a file and where it shows. Actions: share (add a person or g
 | --- | --- | --- | --- |
 | `action` | enum | Yes | One of `"share"`, `"unshare"`, `"set_link_access"`, `"set_partner_visibility"`. |
 | `fileId` | string | Yes | Minimum length 1. |
-| `linkAccess` | enum | No | set_link_access: Restricted = only people you add; LabMembers = everyone in the lab. One of `"Restricted"`, `"LabMembers"`. |
+| `linkAccess` | enum | No | set_link_access: Restricted = only people you add; LabMembers = everyone in the lab; Inherit = same as the folder the file is in. One of `"Restricted"`, `"LabMembers"`, `"Inherit"`. |
 | `linkPermission` | enum | No | set_link_access: level for lab members. Defaults to View. One of `"View"`, `"Comment"`, `"Edit"`. |
 | `partnerVisible` | boolean | No | set_partner_visibility: show to (or hide from) the partner org. Project files only. |
 | `permission` | enum | No | share: defaults to View. FullAccess lets them re-share. One of `"View"`, `"Comment"`, `"Edit"`, `"FullAccess"`. |
@@ -4535,7 +4536,7 @@ Change who can open a file and where it shows. Actions: share (add a person or g
 
 ### `share_page`
 
-Change who can open a page and where it shows. Actions: share (add a person or group), unshare (remove a share), set_general_access (everyone in the lab, or only people you add), set_folder_access (who can open a folder and everything in it), set_visibility (show a project page to its partner org or as the public write-up; on a personal note, make it public or private on the owner's profile). Works on lab, project and personal pages. You need permission to manage the page's sharing; only the owner can share a personal note. See who has access with get_sharing.
+Change who can open a page and where it shows. Actions: share (add a person or group), unshare (remove a share), set_general_access (everyone in the lab, or only people you add), set_folder_access (limit a folder so only the people and groups named on it can open it and what is inside, or lift the limit), set_visibility (show a project page to its partner org or as the public write-up; on a personal note, make it public or private on the owner's profile). Works on lab, project and personal pages. You need permission to manage the page's sharing; only the owner can share a personal note. See who has access with get_sharing.
 
 - **Scope:** `mcp:write`
 - **Who can use it:** Any member the tool's own checks allow
@@ -4545,7 +4546,8 @@ Change who can open a page and where it shows. Actions: share (add a person or g
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
 | `action` | enum | Yes | One of `"share"`, `"unshare"`, `"set_general_access"`, `"set_folder_access"`, `"set_visibility"`. |
-| `linkAccess` | enum | No | set_general_access: Restricted = only people you add; LabMembers = everyone in the lab. One of `"Restricted"`, `"LabMembers"`. |
+| `limited` | boolean | No | set_folder_access: true = only the people and groups named on the folder can open it and everything inside; false = remove the limit so access from the workspace and from folders above applies again. |
+| `linkAccess` | enum | No | set_general_access: Restricted = only people you add; LabMembers = everyone in the lab; Inherit = same as the folder the page is in. One of `"Restricted"`, `"LabMembers"`, `"Inherit"`. |
 | `linkPermission` | enum | No | set_general_access: level for lab members. Defaults to View. One of `"View"`, `"Comment"`, `"Edit"`. |
 | `pageId` | string | Yes | Minimum length 1. |
 | `partnerVisible` | boolean | No | set_visibility: show to (or hide from) the project's partner org. Project pages only. |
@@ -4553,9 +4555,6 @@ Change who can open a page and where it shows. Actions: share (add a person or g
 | `principalId` | string | No | share: User.id or Group id. Minimum length 1. |
 | `principalType` | enum | No | share. One of `"User"`, `"Group"`. |
 | `publicVisible` | boolean | No | set_visibility: use as the public write-up on dali.website (project pages), or make a personal note public (personal notes). |
-| `scopeGroupId` | string | No | set_folder_access: the group id when scopeKind is Group. Minimum length 1. |
-| `scopeKind` | enum | No | set_folder_access: Private = only the owner and people named on each document; Lab = every lab member; Group = members of scopeGroupId; Inherit = follow the parent folder. Private and Group also switch every document inside to only people you add. One of `"Private"`, `"Lab"`, `"Group"`, `"Inherit"`. |
-| `scopePermission` | enum | No | set_folder_access: what people in the scope can do. Defaults to View for Lab, Edit otherwise. One of `"View"`, `"Comment"`, `"Edit"`. |
 | `shareId` | string | No | unshare: the share id from get_sharing. Minimum length 1. |
 
 ### `sign_document`
@@ -4690,7 +4689,7 @@ Create or update a project's public showcase card. Content fields are editable b
 
 ### `upload_drive_file`
 
-Register an already-uploaded S3 file in the Lab or Member (My Drive) scope. The S3 object must exist at the given key (from the presign endpoint). Lab scope requires lab membership; Member scope creates a private file owned by the caller. Optional folderPageId places the file in a Drive folder (requires edit access to that folder). Project-scope files use upload_project_file instead.
+Register an already-uploaded S3 file in the Lab, Core or Member (My Drive) scope. The S3 object must exist at the given key (from the presign endpoint). Lab scope requires lab membership; Core scope is for Core members and takes folders in the Core drive; Member scope creates a private file owned by the caller. Optional folderPageId places the file in a Drive folder (requires edit access to that folder). Project-scope files use upload_project_file instead.
 
 - **Scope:** `mcp:write`
 - **Who can use it:** Any member the tool's own checks allow
@@ -4703,7 +4702,7 @@ Register an already-uploaded S3 file in the Lab or Member (My Drive) scope. The 
 | `fileName` | string | Yes | Original client filename shown on download. Minimum length 1. Maximum length 255. |
 | `folderPageId` | string | No | Optional Drive folder page id to place the file in. |
 | `s3Key` | string | Yes | S3 object key (must start with 'uploads/'). Minimum length 1. |
-| `scope` | enum | Yes | 'Lab' for lab-wide files; 'Member' for personal My Drive files. One of `"Lab"`, `"Member"`. |
+| `scope` | enum | Yes | 'Lab' for lab-wide files; 'Core' for the Core drive (Core members); 'Member' for personal My Drive files. One of `"Lab"`, `"Core"`, `"Member"`. |
 | `sizeBytes` | number | Yes | File size in bytes (non-negative integer). |
 | `title` | string | Yes | Human-facing file name. Minimum length 1. Maximum length 200. |
 

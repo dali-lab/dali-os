@@ -9,7 +9,6 @@ vi.mock("~/lib/notify.server", () => ({ notify: vi.fn() }));
 import {
   extractHandlesFromText,
   extractMentionUserIds,
-  pageDocLink,
 } from "~/lib/mentions.server";
 
 describe("extractHandlesFromText", () => {
@@ -52,21 +51,5 @@ describe("extractMentionUserIds", () => {
     expect(extractMentionUserIds({ type: "doc", content: [] })).toEqual([]);
     expect(extractMentionUserIds(null)).toEqual([]);
     expect(extractMentionUserIds("nope")).toEqual([]);
-  });
-});
-
-describe("pageDocLink", () => {
-  it("appends ?doc=1 to a clean relative path", () => {
-    expect(pageDocLink("/mentorship")).toBe("/mentorship?doc=1");
-  });
-
-  it("uses & when the path already has a query", () => {
-    expect(pageDocLink("/mentorship?term=26S")).toBe("/mentorship?term=26S&doc=1");
-  });
-
-  it("rejects absolute or protocol-relative paths", () => {
-    expect(pageDocLink("https://evil.com")).toBe("/");
-    expect(pageDocLink("//evil.com")).toBe("/");
-    expect(pageDocLink(undefined)).toBe("/");
   });
 });

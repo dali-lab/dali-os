@@ -41,7 +41,7 @@ export async function action({ request }: Route.ActionArgs) {
     });
     if (
       !page ||
-      (page.workspaceType !== "Project" && page.workspaceType !== "Lab") ||
+      (page.workspaceType !== "Project" && page.workspaceType !== "Lab" && page.workspaceType !== "Core") ||
       page.archivedAt !== null
     ) {
       return withCors(request, Response.json({ error: "Document not found" }, { status: 404 }));

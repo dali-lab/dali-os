@@ -32,7 +32,7 @@ vi.mock("~/calendar/lib/google-calendar.server", () => ({
   deleteGoogleCalendarEvent: vi.fn(),
 }));
 vi.mock("~/drive/lib/page-copy.server", () => ({ copyPageBody: vi.fn() }));
-vi.mock("~/drive/lib/page-move.server", () => ({ movePage: vi.fn() }));
+vi.mock("~/drive/lib/drive-items.server", () => ({ moveItem: vi.fn() }));
 vi.mock("~/calendar/lib/notebooks.server", () => {
   class NotebookError extends Error {
     constructor(
@@ -72,7 +72,7 @@ import {
   deleteGoogleCalendarEvent,
 } from "~/calendar/lib/google-calendar.server";
 import { copyPageBody } from "~/drive/lib/page-copy.server";
-import { movePage } from "~/drive/lib/page-move.server";
+import { moveItem } from "~/drive/lib/drive-items.server";
 import { NotebookError, createNotebook, loadEditableNotebook } from "~/calendar/lib/notebooks.server";
 import { syncMeetingShares } from "~/calendar/lib/meeting-shares.server";
 import { readDocAsBlocks } from "~/collab/read";
@@ -556,20 +556,16 @@ describe("createScheduledMeeting — where a note is filed", () => {
 
     expect(filing).toHaveBeenCalledWith({ processType: "Core", processId: "core", folderType: "Meetings" }, "org-1");
     expect(notebook).toHaveBeenCalledWith(
-      expect.objectContaining({ workspaceType: "Lab", parentPageId: "folder-core", restricted: true }),
+      expect.objectContaining({ workspaceType: "Core", parentPageId: "folder-core" }),
     );
   });
 
-  it("falls back to the Lab root when Core has no drive yet", async () => {
+  it("files in the Core workspace, never the Lab, when Core has no folder yet", async () => {
     filing.mockResolvedValueOnce({ folderId: null, viaReceiver: false });
 
     await createScheduledMeeting({ ...base, isCoreMeeting: true });
 
-    // Deliberately the root, not the lab-wide Meeting notes folder: a Core note
-    // that lost its folder must not land on the communal shelf.
-    expect(notebook).toHaveBeenCalledWith(
-      expect.objectContaining({ parentPageId: null, restricted: false }),
-    );
+    expect(notebook).toHaveBeenCalledWith(expect.objectContaining({ workspaceType: "Core", parentPageId: null }));
     expect(filing).toHaveBeenCalledTimes(1);
   });
 
@@ -678,7 +674,7 @@ describe("createScheduledMeeting — where a note is filed through receiver fold
 
     expect(resolve).toHaveBeenCalledWith({ processType: "Core", processId: "core", folderType: "Meetings" }, "org-1");
     expect(notebook).toHaveBeenCalledWith(
-      expect.objectContaining({ workspaceType: "Lab", parentPageId: "core-root", restricted: true }),
+      expect.objectContaining({ workspaceType: "Core", parentPageId: "core-root" }),
     );
   });
 
@@ -729,7 +725,7 @@ describe("createScheduledMeeting — a new notebook files by the space it was st
 
     expect(resolve).toHaveBeenCalledWith({ processType: "Core", processId: "core", folderType: "Meetings" }, "org-1");
     expect(createNotebook).toHaveBeenCalledWith(
-      expect.objectContaining({ workspaceType: "Lab", workspaceId: null, parentPageId: "Core-core-recv" }),
+      expect.objectContaining({ workspaceType: "Core", workspaceId: null, parentPageId: "Core-core-recv" }),
     );
     expect(createdMeeting()).toMatchObject({ isCoreMeeting: true });
   });
@@ -743,7 +739,7 @@ describe("createScheduledMeeting — a new notebook files by the space it was st
       notebook: { title: "Core sync", space: { kind: "core" } },
     });
 
-    expect(createNotebook).toHaveBeenCalledWith(expect.objectContaining({ workspaceType: "Lab", parentPageId: "Core-core-recv" }));
+    expect(createNotebook).toHaveBeenCalledWith(expect.objectContaining({ workspaceType: "Core", parentPageId: "Core-core-recv" }));
     expect(createdMeeting()).toMatchObject({ isCoreMeeting: true, projectId: "proj-7" });
   });
 
@@ -823,14 +819,13 @@ describe("createScheduledMeeting — a new notebook files by the space it was st
       expect(createdMeeting()).toMatchObject({ isCoreMeeting: false, projectId: null });
     });
 
-    it("makes the meeting Core when the folder sits under the Core root", async () => {
-      findFolder(folderRow());
+    it("makes the meeting Core when the folder is in the Core workspace", async () => {
+      findFolder(folderRow({ workspaceType: "Core" }));
       mayEdit(true);
-      inScope("core");
 
       await createScheduledMeeting({ ...base, notebook: { title: "Sync", folderPageId: "f-1" } });
 
-      expect(createNotebook).toHaveBeenCalledWith(expect.objectContaining({ workspaceType: "Lab", parentPageId: "f-1" }));
+      expect(createNotebook).toHaveBeenCalledWith(expect.objectContaining({ workspaceType: "Core", parentPageId: "f-1" }));
       expect(createdMeeting()).toMatchObject({ isCoreMeeting: true });
     });
 
@@ -2432,7 +2427,7 @@ describe("createScheduledMeeting — filing the first note through a notebook ch
   it("puts a Core meeting's new notebook in Core's folder by default", async () => {
     await createScheduledMeeting({ ...base, isCoreMeeting: true, notebook: { title: "Core sync" } });
 
-    expect(createNotebook).toHaveBeenCalledWith(expect.objectContaining({ workspaceType: "Lab", parentPageId: "folder-core" }));
+    expect(createNotebook).toHaveBeenCalledWith(expect.objectContaining({ workspaceType: "Core", parentPageId: "folder-core" }));
   });
 
   it("puts a project meeting's new notebook in the project", async () => {
@@ -2446,7 +2441,7 @@ describe("createScheduledMeeting — filing the first note through a notebook ch
   it("never moves or links an existing notebook", async () => {
     await createScheduledMeeting({ ...base, notebook: { existingId: "nb-9" } });
 
-    expect(movePage).not.toHaveBeenCalled();
+    expect(moveItem).not.toHaveBeenCalled();
   });
 
   it("answers without declined links or moves", async () => {

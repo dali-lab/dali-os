@@ -33,6 +33,8 @@ const lab: DriveTreeScope = {
 };
 const mine: DriveTreeScope = { id: "mine", label: "My Drive", iconEmoji: null, items: [doc("m1")] };
 const actions = { onRename: vi.fn(), onRequestMove: vi.fn(), onDelete: vi.fn() };
+const renameTo = vi.fn();
+const inlineActions = { ...actions, onRenameTo: renameTo };
 
 let container: HTMLDivElement;
 let root: Root;
@@ -58,12 +60,15 @@ type MountOptions = {
   onHistory?: boolean;
   initialSelectedId?: string;
   revealId?: string;
+  revealRename?: boolean;
+  inlineRename?: boolean;
   typeFilter?: DriveTypeFilter;
   scopes?: DriveTreeScope[];
   canUpload?: boolean;
   receiverViewer?: { isCore: boolean; isProjectMember: boolean };
   beside?: boolean;
   entry?: string;
+  onNeedScopes?: (ids: string[]) => void;
 };
 
 /** The browser at a location, with `onNavigate` moving it the way the hub's URL does. */
@@ -89,16 +94,18 @@ async function mount(opts: MountOptions = {}) {
       onHistory: opts.onHistory ? onHistory : undefined,
       initialSelectedId: opts.initialSelectedId,
       revealId: opts.revealId,
+      revealRename: opts.revealRename,
       onMove,
       onMoveToScope,
       onOpenItem,
       onOpenBeside: opts.beside ? onOpenBeside : undefined,
       onToggleFavorite,
-      getScopeActions: () => actions,
+      getScopeActions: () => (opts.inlineRename ? inlineActions : actions),
       onBulkMove,
       onBulkDelete,
       onUploadFiles: opts.canUpload === false ? undefined : onUploadFiles,
       receiverViewer: opts.receiverViewer,
+      onNeedScopes: opts.onNeedScopes,
     })));
   }
   const Stub = createRoutesStub([{ path: "/", Component: Harness }]);
@@ -618,6 +625,52 @@ describe("DriveBrowser: drag past the threshold selects (marquee)", () => {
     expect(bar()).not.toBeNull();
     await click(col);
     expect(onNavigate).toHaveBeenCalledWith(null, null);
+  });
+});
+
+describe("DriveBrowser: drives that are still loading", () => {
+  const unloaded = (id: string): DriveTreeScope => ({ id, label: id, iconEmoji: null, items: [], loaded: false });
+
+  it.each(["columns", "list"] as const)("says a drive is loading in the %s view, never that it is empty", async (view) => {
+    await mount({ view, scopeId: "projects", scopes: [lab, unloaded("projects")] });
+    expect(container.textContent).toContain("Loading…");
+    expect(container.textContent).not.toContain("This folder is empty");
+  });
+
+  it("shows the drive as empty once it has loaded with nothing in it", async () => {
+    await mount({ view: "list", scopeId: "projects", scopes: [lab, { ...unloaded("projects"), loaded: undefined }] });
+    expect(container.textContent).not.toContain("Loading…");
+    expect(container.textContent).toContain("This folder is empty");
+  });
+
+  it("asks for the drives a search found items in, when they are not loaded", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        hits: [{ id: "x1", snippet: "…", scopeId: "projects" }],
+        titles: [{ id: "x2", scopeId: "education" }, { id: "d1", scopeId: "lab" }],
+      }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const onNeedScopes = vi.fn();
+    await mount({ search: "Doc", scopeId: null, scopes: [lab, unloaded("projects"), unloaded("education")], onNeedScopes });
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 450));
+    });
+    expect(fetchMock).toHaveBeenCalled();
+    expect(onNeedScopes).toHaveBeenCalledWith(["projects", "education"]);
+    vi.unstubAllGlobals();
+  });
+
+  it("asks for nothing when every drive a search found is loaded", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({ hits: [{ id: "d1", snippet: "…", scopeId: "lab" }], titles: [] }) }));
+    const onNeedScopes = vi.fn();
+    await mount({ search: "Doc", scopeId: null, onNeedScopes });
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 450));
+    });
+    expect(onNeedScopes).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
   });
 });
 
@@ -1199,20 +1252,34 @@ describe("DriveBrowser drag: dropping on the breadcrumb", () => {
 });
 
 describe("DriveBrowser drag: dropping on a drive", () => {
+  const dropTarget: DriveTreeScope = { id: "core", label: "Core", iconEmoji: null, items: [] };
+
   it("moves between drives from a column-0 row, with the shared ring", async () => {
-    await mount();
+    await mount({ scopes: [lab, mine, dropTarget] });
+    place(row("doc", "d1"), 0);
+    place(byTestId("drive-scope-core"), 100);
+    await carry(row("doc", "d1"), 100);
+    expect(byTestId("drive-scope-core").className).toContain("ring-2");
+    expect(byTestId("drive-scope-core").className).toContain("ring-os-accent");
+    await release();
+    expect(onMoveToScope).toHaveBeenCalledWith("lab", "core", [expect.objectContaining({ id: "d1" })]);
+  });
+
+  it("does not take drops on My Drive", async () => {
+    await mount({ scopes: [lab, mine, dropTarget] });
     place(row("doc", "d1"), 0);
     place(byTestId("drive-scope-mine"), 100);
     await carry(row("doc", "d1"), 100);
-    expect(byTestId("drive-scope-mine").className).toContain("ring-2");
-    expect(byTestId("drive-scope-mine").className).toContain("ring-os-accent");
+    expect(byTestId("drive-scope-mine").className).not.toContain("ring-os-accent");
     await release();
-    expect(onMoveToScope).toHaveBeenCalledWith("lab", "mine", [expect.objectContaining({ id: "d1" })]);
+    expect(onMoveToScope).not.toHaveBeenCalled();
   });
 
   describe.each(["list", "grid"] as const)("the list of drives, %s", (viewMode) => {
     const projects: DriveTreeScope = { id: "projects", label: "Projects", iconEmoji: null, items: [] };
     const education: DriveTreeScope = { id: "education", label: "Education", iconEmoji: null, items: [] };
+    const shared: DriveTreeScope = { id: "shared", label: "Shared with me", iconEmoji: null, items: [] };
+    const favorites: DriveTreeScope = { id: "favorites", label: "Favorites", iconEmoji: null, items: [] };
     const dropped = vi.fn();
 
     function Source() {
@@ -1235,7 +1302,7 @@ describe("DriveBrowser drag: dropping on a drive", () => {
             },
           },
           createElement(Source),
-          createElement(ScopeList, { scopes: [lab, mine, projects, education], viewMode, focusId: null, dragging, onOpen: vi.fn() }),
+          createElement(ScopeList, { scopes: [lab, mine, shared, favorites, projects, education], viewMode, focusId: null, dragging, onOpen: vi.fn() }),
         );
       }
       container = document.createElement("div");
@@ -1246,15 +1313,25 @@ describe("DriveBrowser drag: dropping on a drive", () => {
       });
     }
 
-    it("takes drops on a drive and rings it", async () => {
+    it.each(["lab", "favorites"])("takes drops on the %s drive and rings it", async (id) => {
       await mountScopeList();
       place(byTestId("src"), 0);
-      place(byTestId("drive-scope-mine"), 100);
+      place(byTestId(`drive-scope-${id}`), 100);
       await carry(byTestId("src"), 100);
-      expect(byTestId("drive-scope-mine").className).toContain("ring-2");
-      expect(byTestId("drive-scope-mine").className).toContain("ring-os-accent");
+      expect(byTestId(`drive-scope-${id}`).className).toContain("ring-2");
+      expect(byTestId(`drive-scope-${id}`).className).toContain("ring-os-accent");
       await release();
-      expect(dropped).toHaveBeenCalledWith({ destScopeId: "mine" });
+      expect(dropped).toHaveBeenCalledWith({ destScopeId: id });
+    });
+
+    it.each(["mine", "shared"])("does not take drops on %s", async (id) => {
+      await mountScopeList();
+      place(byTestId("src"), 0);
+      place(byTestId(`drive-scope-${id}`), 100);
+      await carry(byTestId("src"), 100);
+      expect(byTestId(`drive-scope-${id}`).className).not.toContain("ring-os-accent");
+      await release();
+      expect(dropped).toHaveBeenCalledWith(undefined);
     });
 
     it.each([
@@ -2106,5 +2183,159 @@ describe("DriveBrowser on touch", () => {
     window.localStorage.setItem("dali_drive_view", "columns");
     await mount();
     expect(container.querySelector('[data-testid="drive-columns"]')).not.toBeNull();
+  });
+});
+
+
+describe.each(["columns", "list"] as const)("DriveBrowser %s: rename in place", (view) => {
+  const field = () => container.querySelector<HTMLInputElement>('[data-testid="drive-rename"] input');
+  const type = (el: HTMLInputElement, value: string) =>
+    act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(el, value);
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  const focusRow = async (id = "d1") => {
+    await click(row("doc", id));
+    await key(pane(view), "F2");
+  };
+
+  it("turns the name into a field on F2, filled with the current name", async () => {
+    await mount({ view, inlineRename: true });
+    await focusRow();
+    expect(field()?.value).toBe("Doc d1");
+    expect(actions.onRename).not.toHaveBeenCalled();
+  });
+
+  it("saves the new name on Enter and closes the field", async () => {
+    await mount({ view, inlineRename: true });
+    await focusRow();
+    await type(field()!, "  Plan  ");
+    await key(field()!, "Enter");
+    expect(renameTo).toHaveBeenCalledTimes(1);
+    expect(renameTo).toHaveBeenCalledWith(expect.objectContaining({ id: "d1" }), "Plan");
+    expect(field()).toBeNull();
+  });
+
+  it("puts the old name back and saves nothing on Escape", async () => {
+    await mount({ view, inlineRename: true });
+    await focusRow();
+    await type(field()!, "Other");
+    await key(field()!, "Escape");
+    expect(renameTo).not.toHaveBeenCalled();
+    expect(field()).toBeNull();
+    expect(container.textContent).toContain("Doc d1");
+  });
+
+  it("saves on blur", async () => {
+    await mount({ view, inlineRename: true });
+    await focusRow();
+    await type(field()!, "Blurred");
+    await act(async () => {
+      field()!.blur();
+    });
+    expect(renameTo).toHaveBeenCalledWith(expect.objectContaining({ id: "d1" }), "Blurred");
+  });
+
+  it("does not save an unchanged name", async () => {
+    await mount({ view, inlineRename: true });
+    await focusRow();
+    await key(field()!, "Enter");
+    expect(renameTo).not.toHaveBeenCalled();
+    expect(field()).toBeNull();
+  });
+
+  it("does not open or select anything when the field is clicked or double-clicked", async () => {
+    await mount({ view, inlineRename: true });
+    await focusRow();
+    await click(field()!);
+    await dblClick(field()!);
+    expect(onOpenItem).not.toHaveBeenCalled();
+    expect(field()).not.toBeNull();
+  });
+
+  it("renames from the row menu too", async () => {
+    await mount({ view, inlineRename: true });
+    await contextMenu(row("doc", "d1"));
+    const rename = Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).find((el) => el.textContent === "Rename")!;
+    await click(rename);
+    expect(field()?.value).toBe("Doc d1");
+  });
+
+  it("keeps the field open and focused after the actions menu closes", async () => {
+    await mount({ view, inlineRename: true });
+    await click(byTestId("drive-item-actions-d1"));
+    const rename = Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).find((el) => el.textContent === "Rename")!;
+    await click(rename);
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    expect(field()).not.toBeNull();
+    expect(document.activeElement).toBe(field());
+    expect(renameTo).not.toHaveBeenCalled();
+  });
+
+  it("double-clicking the name of a selected row renames it; on an unselected row it still opens", async () => {
+    await mount({ view, inlineRename: true });
+    await click(row("doc", "d1"));
+    await new Promise((r) => setTimeout(r, 700));
+    await click(row("doc", "d1"));
+    const name = row("doc", "d1").querySelector("[data-item-title]")!;
+    await dblClick(name);
+    expect(field()?.value).toBe("Doc d1");
+    expect(onOpenItem).not.toHaveBeenCalled();
+  });
+
+  it("opens, not renames, on a double-click of a row that was not selected first", async () => {
+    await mount({ view, inlineRename: true });
+    await dblClick(row("doc", "d2").querySelector("[data-item-title]")!);
+    expect(field()).toBeNull();
+    expect(onOpenItem).toHaveBeenCalledWith(expect.objectContaining({ id: "d2" }));
+  });
+
+  it("does not rename an item the viewer can only view", async () => {
+    const view_only = { ...lab, items: lab.items.map((i) => (i.id === "d1" ? ({ ...i, can: { edit: false, organize: false, delete: false, share: false } } as DriveItem) : i)) };
+    await mount({ view, inlineRename: true, scopes: [view_only, mine] });
+    await focusRow();
+    expect(field()).toBeNull();
+  });
+
+  it("starts renaming a newly created folder once it appears", async () => {
+    await mount({ view, inlineRename: true, revealId: "f1", revealRename: true });
+    expect(field()?.value).toBe("Folder f1");
+  });
+
+  it("falls back to the host's own rename when it supplies no in-place save", async () => {
+    await mount({ view });
+    await focusRow();
+    expect(field()).toBeNull();
+    expect(actions.onRename).toHaveBeenCalledWith(expect.objectContaining({ id: "d1" }));
+  });
+});
+
+describe("DriveBrowser: the row menu follows capabilities", () => {
+  const viewOnly = { edit: false, organize: false, delete: false, share: false };
+  const withCan = (can: object) => ({ ...lab, items: lab.items.map((i) => (i.id === "d1" ? ({ ...i, can } as DriveItem) : i)) });
+  const itemOf = (label: string) => Array.from(document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')).find((el) => el.textContent === label);
+
+  it("switches Rename, Move and Delete off for an item the viewer can only view", async () => {
+    await mount({ view: "list", scopes: [withCan(viewOnly), mine] });
+    await contextMenu(row("doc", "d1"));
+    for (const label of ["Rename", "Move to…", "Delete"]) expect(itemOf(label)?.disabled).toBe(true);
+    await click(itemOf("Delete")!);
+    expect(actions.onDelete).not.toHaveBeenCalled();
+  });
+
+  it("leaves Rename on and switches only Move off when that is all the viewer lacks", async () => {
+    await mount({ view: "list", scopes: [withCan({ ...viewOnly, edit: true, delete: true }), mine] });
+    await contextMenu(row("doc", "d1"));
+    expect(itemOf("Rename")?.disabled).toBe(false);
+    expect(itemOf("Move to…")?.disabled).toBe(true);
+    expect(itemOf("Delete")?.disabled).toBe(false);
+  });
+
+  it("keeps every action on for an item with full capabilities", async () => {
+    await mount({ view: "list", scopes: [withCan({ edit: true, organize: true, delete: true, share: true }), mine] });
+    await contextMenu(row("doc", "d1"));
+    for (const label of ["Rename", "Move to…", "Delete"]) expect(itemOf(label)?.disabled).toBe(false);
   });
 });

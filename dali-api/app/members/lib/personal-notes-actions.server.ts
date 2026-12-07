@@ -22,9 +22,9 @@ import {
   NoteNotFoundError,
   requireNoteOwner,
 } from "./personal-notes.server";
-import { assertUniqueName } from "~/drive/lib/page-names.server";
+import { uniqueTitle } from "~/drive/lib/page-names.server";
 import { purgePage, trashPage } from "~/drive/lib/page-trash.server";
-import { pageDepth, MAX_PAGE_DEPTH, isAncestorOf } from "~/lib/pages.server";
+import { pageDepth, MAX_PAGE_DEPTH } from "~/lib/pages.server";
 import type { Prisma, SharePrincipalType } from "~/generated/prisma/client";
 
 // Validate that `parentPageId` is a Folder the owner controls, deep enough to
@@ -63,9 +63,14 @@ export async function createNote(
     await requireOwnedParentFolder(ownerId, parentPageId);
   }
 
-  const title = input.title?.trim() || (input.isFolder ? "Untitled folder" : "Untitled");
   const kind = input.kind ?? (input.isFolder ? "Folder" : "FreeForm");
-  await assertUniqueName({ workspaceType: "Member", workspaceId: ownerId, parentPageId, kind, title });
+  const title = await uniqueTitle({
+    workspaceType: "Member",
+    workspaceId: ownerId,
+    parentPageId,
+    kind,
+    title: input.title?.trim() || (input.isFolder ? "Untitled folder" : "Untitled"),
+  });
 
   const last = await prisma.page.findFirst({
     where: { workspaceType: "Member", workspaceId: ownerId, parentPageId },
@@ -82,6 +87,7 @@ export async function createNote(
       kind,
       position: last ? last.position + 1 : 0,
       createdById: ownerId,
+      ...(parentPageId ? { linkAccess: "Inherit" as const } : {}),
     },
     actor: memberActor(ownerId),
   });
@@ -92,7 +98,7 @@ export async function createNote(
 export async function updateNote(
   pageId: string,
   ownerId: string,
-  input: { title?: string; iconEmoji?: string | null; parentPageId?: string | null },
+  input: { title?: string; iconEmoji?: string | null },
 ): Promise<void> {
   await requireNoteOwner(pageId, ownerId);
   const data: Prisma.PageUncheckedUpdateInput = {};
@@ -102,32 +108,18 @@ export async function updateNote(
     data.title = title;
   }
   if (input.iconEmoji !== undefined) data.iconEmoji = input.iconEmoji || null;
-  if (input.parentPageId !== undefined) {
-    const parentPageId = input.parentPageId || null;
-    if (parentPageId) {
-      if (parentPageId === pageId) {
-        throw new NoteForbiddenError("A note can't be moved into itself");
-      }
-      await requireOwnedParentFolder(ownerId, parentPageId);
-      // Cycle guard: don't drop a folder inside its own subtree.
-      if (await isAncestorOf(pageId, parentPageId)) {
-        throw new NoteForbiddenError("A folder can't be moved into its own contents");
-      }
-    }
-    data.parentPageId = parentPageId;
-  }
   if (Object.keys(data).length === 0) return;
-  if (data.title !== undefined || data.parentPageId !== undefined) {
+  if (data.title !== undefined) {
     const current = await prisma.page.findUniqueOrThrow({
       where: { id: pageId },
-      select: { kind: true, title: true, parentPageId: true },
+      select: { kind: true, parentPageId: true },
     });
-    await assertUniqueName({
+    data.title = await uniqueTitle({
       workspaceType: "Member",
       workspaceId: ownerId,
-      parentPageId: data.parentPageId !== undefined ? (data.parentPageId as string | null) : current.parentPageId,
+      parentPageId: current.parentPageId,
       kind: current.kind,
-      title: (data.title as string | undefined) ?? current.title,
+      title: data.title as string,
       excludeId: pageId,
     });
   }
@@ -271,23 +263,6 @@ export async function reviewLabListing(
     userId: reviewerId,
     targetId: pageId,
     metadata: { decision },
-  });
-}
-
-/** Archive (soft-delete) a note, and stop it being visible anywhere. */
-export async function archiveNote(pageId: string, ownerId: string, request?: Request): Promise<void> {
-  await requireNoteOwner(pageId, ownerId);
-  const children = await prisma.page.count({ where: { parentPageId: pageId, archivedAt: null } });
-  if (children > 0) {
-    throw new NoteForbiddenError(
-      `This folder still holds ${children} note(s) — move or archive them first`,
-    );
-  }
-  await trashPage({
-    pageId,
-    actorId: ownerId,
-    request,
-    data: { profileVisible: false, labListing: "None" },
   });
 }
 

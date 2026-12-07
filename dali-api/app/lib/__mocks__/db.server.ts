@@ -379,6 +379,7 @@ export const prisma = {
     upsert: vi.fn(),
   },
   projectAssignment: {
+    count: vi.fn().mockResolvedValue(0),
     findMany: vi.fn().mockResolvedValue([]),
     findFirst: vi.fn(),
     findUnique: vi.fn(),
@@ -500,6 +501,7 @@ export const prisma = {
   },
   projectFileVersion: {
     findFirst: vi.fn(),
+    findMany: vi.fn().mockResolvedValue([]),
     create: vi.fn(),
   },
   collabDocument: {
@@ -526,10 +528,6 @@ export const prisma = {
     findMany: vi.fn().mockResolvedValue([]),
     upsert: vi.fn().mockResolvedValue({}),
     deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
-  },
-  pageDoc: {
-    findUnique: vi.fn(),
-    findMany: vi.fn().mockResolvedValue([]),
   },
   taskFileLink: {
     createMany: vi.fn().mockResolvedValue({ count: 1 }),
@@ -971,6 +969,7 @@ export const prisma = {
   },
   workExperience: {
     findFirst: vi.fn(),
+    findMany: vi.fn().mockResolvedValue([]),
     createMany: vi.fn(),
     create: vi.fn(),
     count: vi.fn(),

@@ -43,7 +43,7 @@ beforeEach(() => {
   (prisma as any).$transaction.mockImplementation((fn: (tx: unknown) => unknown) => fn(prisma));
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1", type: "member" } } as any);
   vi.mocked(isCore).mockResolvedValue(false);
-  db.docComment.findUnique.mockResolvedValue({ id: "c1", authorId: "u1", targetType: "pagedoc", targetId: "p1", parentId: null, bodyJson: prev });
+  db.docComment.findUnique.mockResolvedValue({ id: "c1", authorId: "u1", targetType: "doc", targetId: "p1", parentId: null, bodyJson: prev });
   db.docComment.update.mockResolvedValue({});
 });
 

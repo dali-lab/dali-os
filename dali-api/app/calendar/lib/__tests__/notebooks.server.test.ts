@@ -27,7 +27,6 @@ vi.mock("~/lib/roles", () => ({ isCore: vi.fn(), isLabMemberOrAlum: vi.fn(), isP
 vi.mock("~/lib/pageAccess.server", () => ({
   getPageAccess: vi.fn(),
   getPageAccessBulk: vi.fn(),
-  isUnderGoverningScope: vi.fn(),
   PAGE_ACCESS_SELECT: { id: true },
 }));
 vi.mock("~/lib/pages.server", () => ({
@@ -47,7 +46,7 @@ vi.mock("~/calendar/lib/meeting-shares.server", () => ({ syncMeetingShares: vi.f
 import { prisma } from "~/lib/db.server";
 import { trashPage } from "~/drive/lib/page-trash.server";
 import { isCore, isLabMemberOrAlum, isProjectMember } from "~/lib/roles";
-import { getPageAccess, getPageAccessBulk, isUnderGoverningScope } from "~/lib/pageAccess.server";
+import { getPageAccess, getPageAccessBulk } from "~/lib/pageAccess.server";
 import {
   collectSubtree,
   createLabPage,
@@ -61,7 +60,6 @@ import { seedPageFromTemplate } from "~/calendar/lib/meeting-artifacts.server";
 import { resolveMeetingOccurrence } from "~/calendar/lib/meeting-roster.server";
 import { formatDateShort } from "~/lib/display";
 import { removeMeetingShares, syncMeetingShares } from "~/calendar/lib/meeting-shares.server";
-import { PageNameConflictError } from "~/drive/lib/page-names.server";
 import {
   NotebookError,
   addToNotebook,
@@ -156,7 +154,6 @@ beforeEach(() => {
   vi.mocked(isCore).mockResolvedValue(false);
   vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
   vi.mocked(isProjectMember).mockResolvedValue(false);
-  vi.mocked(isUnderGoverningScope).mockResolvedValue(false);
   vi.mocked(pageDepth).mockResolvedValue(0);
   vi.mocked(createLabPage).mockResolvedValue({ id: "new-nb" });
   vi.mocked(createProjectPage).mockResolvedValue({ id: "new-nb" });
@@ -205,7 +202,6 @@ describe("createNotebook", () => {
       createdById: "u1",
       parentPageId: null,
       kind: "Notebook",
-      restricted: false,
     });
     expect(m.page.update).not.toHaveBeenCalled();
   });
@@ -216,26 +212,50 @@ describe("createNotebook", () => {
     expect((await rejection(createNotebook({ ...lab, title: "   " }))).status).toBe(400);
   });
 
-  it("surfaces a same-named notebook in the folder as a 409 with the clash message", async () => {
-    vi.mocked(createLabPage).mockRejectedValueOnce(
-      new PageNameConflictError("A notebook named “Standups” already exists here"),
-    );
-    const res = notebookErrorResponse(await createNotebook(lab).catch((e) => e));
-    expect(res.status).toBe(409);
-    expect(await res.json()).toEqual({ error: "A notebook named “Standups” already exists here" });
-  });
-
   it("403s a non-member for a lab notebook", async () => {
     vi.mocked(isLabMemberOrAlum).mockResolvedValue(false);
     expect((await rejection(createNotebook(lab))).status).toBe(403);
     expect(createLabPage).not.toHaveBeenCalled();
   });
 
-  it("starts Restricted inside a scoped folder", async () => {
+  it("keeps its default general access inside a folder, whatever the folder's access", async () => {
     pages({ folder1: { workspaceType: "Lab", workspaceId: null, kind: "Folder", archivedAt: null } });
-    vi.mocked(isUnderGoverningScope).mockResolvedValue(true);
     await createNotebook({ ...lab, parentPageId: "folder1" });
-    expect(vi.mocked(createLabPage).mock.calls[0][0]).toMatchObject({ parentPageId: "folder1", restricted: true });
+    expect(vi.mocked(createLabPage).mock.calls[0][0]).toEqual({
+      title: "Standups",
+      createdById: "u1",
+      parentPageId: "folder1",
+      kind: "Notebook",
+    });
+  });
+
+  describe("in the Core drive", () => {
+    const core = { ...lab, workspaceType: "Core" as const };
+
+    it("creates a Core notebook for Core, filed in the Core workspace", async () => {
+      vi.mocked(isCore).mockResolvedValue(true);
+      pages({ "core-root": { workspaceType: "Core", workspaceId: null, kind: "Folder", archivedAt: null } });
+      expect(await createNotebook({ ...core, parentPageId: "core-root" })).toEqual({ id: "new-nb" });
+      expect(createLabPage).toHaveBeenCalledWith({
+        title: "Standups",
+        createdById: "u1",
+        parentPageId: "core-root",
+        kind: "Notebook",
+        workspace: "Core",
+      });
+    });
+
+    it("403s a lab member who is not Core, creating nothing", async () => {
+      expect((await rejection(createNotebook(core))).status).toBe(403);
+      expect(createLabPage).not.toHaveBeenCalled();
+    });
+
+    it("404s a parent folder that is not in the Core workspace", async () => {
+      vi.mocked(isCore).mockResolvedValue(true);
+      pages({ labfolder: { workspaceType: "Lab", workspaceId: null, kind: "Folder", archivedAt: null } });
+      expect((await rejection(createNotebook({ ...core, parentPageId: "labfolder" }))).status).toBe(404);
+      expect(createLabPage).not.toHaveBeenCalled();
+    });
   });
 
   it("creates in a project for a project member", async () => {

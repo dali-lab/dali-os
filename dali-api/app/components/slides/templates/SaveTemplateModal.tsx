@@ -10,13 +10,14 @@ export interface SaveTemplateModalProps {
   slideCount: number;
   defaultTitle: string;
   canSaveToProject: boolean;
-  onSave: (title: string, scope: "lab" | "project") => Promise<string | null>;
+  canSaveToCore?: boolean;
+  onSave: (title: string, scope: "lab" | "project" | "core") => Promise<string | null>;
   onClose: () => void;
 }
 
-export function SaveTemplateModal({ open, kind, slideCount, defaultTitle, canSaveToProject, onSave, onClose }: SaveTemplateModalProps) {
+export function SaveTemplateModal({ open, kind, slideCount, defaultTitle, canSaveToProject, canSaveToCore = false, onSave, onClose }: SaveTemplateModalProps) {
   const [title, setTitle] = useState(defaultTitle);
-  const [scope, setScope] = useState<"lab" | "project">("lab");
+  const [scope, setScope] = useState<"lab" | "project" | "core">("lab");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const valid = title.trim() !== "";
@@ -36,14 +37,14 @@ export function SaveTemplateModal({ open, kind, slideCount, defaultTitle, canSav
         }}
       >
         <FormField label="Name" value={title} onChange={setTitle} hint={`Anyone in the lab can start from this ${noun}.`} />
-        {canSaveToProject && (
+        {(canSaveToProject || canSaveToCore) && (
           <Segmented
             ariaLabel="Who can use it"
             value={scope}
             onChange={setScope}
             options={[
               { value: "lab", label: "The lab" },
-              { value: "project", label: "This project" },
+              canSaveToCore ? { value: "core" as const, label: "Core" } : { value: "project" as const, label: "This project" },
             ]}
           />
         )}

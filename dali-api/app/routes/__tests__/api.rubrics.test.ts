@@ -11,13 +11,13 @@ vi.mock("~/lib/auth", () => ({
   forbidden: () => Response.json({ error: "Forbidden" }, { status: 403 }),
 }));
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn() }));
-vi.mock("~/drive/lib/drive-roots.server", () => ({ editableFolderInRoot: vi.fn(), ensureRoot: vi.fn() }));
+vi.mock("~/drive/lib/drive-roots.server", () => ({ editableFolderInRoot: vi.fn(), ensureHiringFolder: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { isCore } from "~/lib/roles";
 import { emit } from "~/lib/events/emit.server";
-import { editableFolderInRoot, ensureRoot } from "~/drive/lib/drive-roots.server";
+import { editableFolderInRoot, ensureHiringFolder } from "~/drive/lib/drive-roots.server";
 import { action } from "~/routes/api.rubrics";
 
 const m = prisma as any;
@@ -36,7 +36,7 @@ beforeEach(() => {
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1" } } as never);
   vi.mocked(isCore).mockResolvedValue(true);
   vi.mocked(editableFolderInRoot).mockResolvedValue(null);
-  vi.mocked(ensureRoot).mockResolvedValue("hiring-root");
+  vi.mocked(ensureHiringFolder).mockResolvedValue("hiring-root");
   m.rubric.create.mockResolvedValue({ id: "r1" });
   m.$transaction.mockImplementation((fn: (tx: unknown) => unknown) => fn(m));
 });
@@ -47,7 +47,7 @@ describe("POST /api/rubrics", () => {
     expect(await call({ name: "  Design ", folderPageId: "sub" })).toEqual({ status: 200, json: { ok: true, rubricId: "r1" } });
     expect(editableFolderInRoot).toHaveBeenCalledWith("u1", "sub", "hiring", expect.any(Request));
     expect(m.rubric.create).toHaveBeenCalledWith({ data: { name: "Design", folderPageId: "sub" }, select: { id: true } });
-    expect(ensureRoot).not.toHaveBeenCalled();
+    expect(ensureHiringFolder).not.toHaveBeenCalled();
     expect(emit).toHaveBeenCalledExactlyOnceWith(m, {
       type: "hiring.rubric.created",
       entityId: "r1",
@@ -61,7 +61,7 @@ describe("POST /api/rubrics", () => {
     await call({ name: "Design" });
     expect(editableFolderInRoot).toHaveBeenCalledWith("u1", null, "hiring", expect.any(Request));
     await call({ name: "Design", folderPageId: "elsewhere" });
-    expect(ensureRoot).toHaveBeenCalledWith("hiring", "u1");
+    expect(ensureHiringFolder).toHaveBeenCalledWith("u1");
     expect(m.rubric.create).toHaveBeenLastCalledWith({ data: { name: "Design", folderPageId: "hiring-root" }, select: { id: true } });
   });
 

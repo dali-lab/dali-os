@@ -1,4 +1,5 @@
 import { STARTER_QUESTIONS_MAX } from "~/lib/starter-questions";
+import { helpArticlesFor } from "~/help/page-match";
 
 export type StarterAudience = "member" | "core" | "alumni" | "new";
 
@@ -69,35 +70,8 @@ export function topicLabel(slug: string, title: string): string {
   return title.charAt(0).toLowerCase() + title.slice(1);
 }
 
-function matchLength(pattern: string, pathname: string): number {
-  if (pattern === "/") return pathname === "/" ? 1 : 0;
-  const want = pattern.split("/").filter(Boolean);
-  const have = pathname.split("/").filter(Boolean);
-  if (want.length > have.length) return 0;
-  let length = 0;
-  for (let i = 0; i < want.length; i++) {
-    if (want[i].startsWith(":")) length += 1;
-    else if (want[i] === have[i]) length += want[i].length + 1;
-    else return 0;
-  }
-  return length;
-}
-
 export function bestArticleFor(pathname: string, articles: StarterArticle[]): StarterArticle | null {
-  let best: { article: StarterArticle; score: number; position: number } | null = null;
-  for (const article of articles) {
-    if (article.questions.length === 0) continue;
-    article.paths.forEach((pattern, position) => {
-      const score = matchLength(pattern, pathname);
-      if (score === 0) return;
-      const better =
-        !best ||
-        score > best.score ||
-        (score === best.score && (position < best.position || (position === best.position && article.paths.length < best.article.paths.length)));
-      if (better) best = { article, score, position };
-    });
-  }
-  return (best as { article: StarterArticle } | null)?.article ?? null;
+  return helpArticlesFor(pathname, articles.filter((a) => a.questions.length > 0))[0] ?? null;
 }
 
 const cap = (questions: string[]) => questions.slice(0, STARTER_QUESTIONS_MAX);

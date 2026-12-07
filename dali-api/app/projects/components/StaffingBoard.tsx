@@ -10,6 +10,7 @@ import {
   buildBoard,
   matchesBoardSearch,
   projectFinalizeState,
+  projectsInView,
   resolveAssignmentDomains,
   UNASSIGNED,
   type MemberCardModel,
@@ -326,6 +327,11 @@ export function StaffingBoard({
   });
 
   const projectIds = useMemo(() => projects.map((p) => p.id), [projects]);
+  const shownProjects = useMemo(
+    () => projectsInView(projects, searchParams.get("project")),
+    [projects, searchParams],
+  );
+  const filteredProject = shownProjects.length < projects.length ? shownProjects[0] : null;
 
   // Board search narrows which members render. memberById stays UNfiltered so
   // drag / placement / add-member still see the whole roster.
@@ -653,7 +659,7 @@ export function StaffingBoard({
       headerExtra: <span />,
       renderEmpty: emptyDropTarget,
     },
-    ...projects.map<KanbanColumn<MemberCardModel>>((p) => {
+    ...shownProjects.map<KanbanColumn<MemberCardModel>>((p) => {
       const tone = p.status === "Active" ? "active" : "dim";
       // Roster cards first, then external-mentor cards pinned at the end.
       const cards = [
@@ -792,6 +798,25 @@ export function StaffingBoard({
             <span className="text-xs text-muted-foreground whitespace-nowrap">
               {visibleMembers.length} of {membersForBoard.length} shown
             </span>
+          )}
+          {filteredProject && (
+            <button
+              type="button"
+              className={filterPillClass()}
+              aria-label={`Show every project, not only ${filteredProject.name}`}
+              onClick={() =>
+                setSearchParams(
+                  (prev) => {
+                    prev.delete("project");
+                    return prev;
+                  },
+                  { replace: true },
+                )
+              }
+            >
+              Only {filteredProject.name}
+              <X className="w-3.5 h-3.5 text-muted-foreground" aria-hidden />
+            </button>
           )}
         </div>
         <div className="flex items-center gap-3 flex-wrap">

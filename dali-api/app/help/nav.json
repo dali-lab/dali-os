@@ -33,6 +33,7 @@
       "description": "Files, documents, forms, slides and signing.",
       "pages": [
         "drive",
+        "drive-spaces",
         "documents",
         "sharing",
         "forms",
@@ -91,7 +92,6 @@
         "ai-assistants",
         "ask-dali",
         "api-keys-and-webhooks",
-        "page-guides",
         "expenses"
       ]
     }

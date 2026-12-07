@@ -1,5 +1,6 @@
 import { test, expect, dismissFirstRunPrompts } from './fixtures';
 import type { Page, Locator } from '@playwright/test';
+import { setFeatureFlag } from './helpers';
 
 // E2E tests for the Finder/Google-Drive-style Drive hub.
 //
@@ -175,9 +176,11 @@ test.describe('Drive hub', () => {
     await page.goto('/drive');
     await page.waitForLoadState('networkidle');
 
+    // Nothing is loaded at the drive list: the server's title match names the
+    // drive and the browser loads it before the hit can be drawn.
     await page.getByTestId('drive-search').fill(`searchable ${stamp}`);
     await expect(page.getByTestId('drive-search-results')).toBeVisible();
-    await expect(page.getByTestId(`drive-search-hit-${docId}`)).toBeVisible();
+    await expect(page.getByTestId(`drive-search-hit-${docId}`)).toBeVisible({ timeout: 15_000 });
 
     // Clearing search returns to the drives listing.
     await page.getByTestId('drive-search').fill('');
@@ -227,18 +230,17 @@ test.describe('Drive hub', () => {
     await page.getByTestId(`drive-item-actions-${docId}`).click();
 
     await page.getByRole('menuitem', { name: 'Rename' }).click();
-    const input = page.locator('[role="dialog"] input[type="text"]');
+    const input = page.getByTestId('drive-rename').locator('input');
     await expect(input).toBeVisible();
     const newTitle = `E2E renamed ${stamp}`;
     await input.fill(newTitle);
-    await page.getByRole('button', { name: 'Save' }).click();
+    await input.press('Enter');
 
     await expect(page.getByTestId(`drive-item-doc-${docId}`).getByText(newTitle)).toBeVisible();
   });
 
-  // ── Test G: My Drive create via naming prompt ───────────────────────────────
-  test('(G) My Drive scope creates a document via the naming prompt and reveals it in place', async ({ page }) => {
-    const stamp = Date.now();
+  // ── Test G: My Drive create opens the new document ──────────────────────────
+  test('(G) My Drive scope creates an Untitled document and opens it without a naming prompt', async ({ page }) => {
     await page.goto('/drive?scope=mine');
     await page.waitForLoadState('networkidle');
 
@@ -246,18 +248,29 @@ test.describe('Drive hub', () => {
     await expect(page.getByTestId('drive-new-upload-mine')).toBeVisible();
     await page.getByTestId('drive-new-doc-mine').click();
 
-    const input = page.locator('[role="dialog"] input[type="text"]');
-    await expect(input).toBeVisible();
-    await input.fill(`My note ${stamp}`);
+    await page.waitForURL(/\/documents\//, { timeout: 15_000 });
+    await expect(page.locator('[role="dialog"] input[type="text"]')).toHaveCount(0);
+  });
 
-    await page.getByRole('button', { name: 'Create' }).click();
-    await expect(page.getByText(`My note ${stamp}`).first()).toBeVisible();
-    expect(page.url()).toContain('/drive');
+  // ── Test G2: a new folder is named in place ─────────────────────────────────
+  test('(G2) New folder creates "New folder" and starts renaming it in the row', async ({ page }) => {
+    const stamp = Date.now();
+    await page.goto('/drive?scope=mine');
+    await page.waitForLoadState('networkidle');
+
+    await page.getByTestId('drive-new-menu-mine').click();
+    await page.getByTestId('drive-new-folder-mine').click();
+
+    const input = page.getByTestId('drive-rename').locator('input');
+    await expect(input).toBeVisible();
+    await expect(input).toHaveValue(/^New folder/);
+    await input.fill(`My folder ${stamp}`);
+    await input.press('Enter');
+    await expect(page.getByText(`My folder ${stamp}`).first()).toBeVisible();
   });
 
   // ── Test H: Core drive auto-provisions for Core members ─────────────────────
   test('(H) Core drive is listed at root for a Core member and accepts a new doc', async ({ page }) => {
-    const stamp = Date.now();
     await page.goto('/drive');
     await page.waitForLoadState('networkidle');
 
@@ -271,13 +284,7 @@ test.describe('Drive hub', () => {
     await expect(page.getByTestId('drive-new-upload-core')).toBeVisible();
     await page.getByTestId('drive-new-doc-core').click();
 
-    const input = page.locator('[role="dialog"] input[type="text"]');
-    await expect(input).toBeVisible();
-    await input.fill(`Core doc ${stamp}`);
-
-    await page.getByRole('button', { name: 'Create' }).click();
-    await expect(page.getByText(`Core doc ${stamp}`).first()).toBeVisible();
-    expect(page.url()).toContain('/drive');
+    await page.waitForURL(/\/documents\//, { timeout: 15_000 });
   });
 
   // ── Test I: New→Agreement (Core) ─────────────────────────────────────────────
@@ -342,7 +349,7 @@ test.describe('Drive hub', () => {
     // lines later.
     const movePromise = page.waitForResponse(
       (res) =>
-        res.url().includes(`/api/pages/${docId}/move`) &&
+        res.url().includes('/api/drive/move') &&
         res.request().method() === 'POST',
     );
 
@@ -415,9 +422,252 @@ test.describe('Drive hub', () => {
     await expect(page.getByTestId('drive-details-toggle')).toHaveCount(0);
     await expect(page.getByTestId('drive-details-pane')).toHaveCount(0);
   });
+
+  // ── Test N: a doc moved across drives lands in the destination drive ─────────
+  test('(N) Moving a My Drive note to the Lab top level shows it in Lab and not in My Drive', async ({ page }) => {
+    const stamp = Date.now();
+    const createRes = await page.request.post('/api/notes', {
+      form: { intent: 'create', title: `E2E cross-drive doc ${stamp}`, isFolder: 'false' },
+    });
+    expect(createRes.ok(), `Create note failed: ${await createRes.text()}`).toBe(true);
+    const { id: docId } = await createRes.json() as { id: string };
+
+    const moveRes = await page.request.post('/api/drive/move', {
+      data: {
+        itemType: 'page',
+        itemId: docId,
+        destFolderPageId: null,
+        destDrive: { workspaceType: 'Lab', workspaceId: null },
+      },
+    });
+    expect(moveRes.ok(), `Move failed: ${await moveRes.text()}`).toBe(true);
+    expect(((await moveRes.json()) as { moved: { workspaceChanged: boolean } }).moved.workspaceChanged).toBe(true);
+
+    await page.goto('/drive?scope=lab');
+    await page.waitForLoadState('networkidle');
+    await expect(page.getByTestId(`drive-item-doc-${docId}`)).toBeVisible();
+
+    await page.goto('/drive?scope=mine');
+    await page.waitForLoadState('networkidle');
+    await expect(page.getByTestId(`drive-item-doc-${docId}`)).toHaveCount(0);
+  });
+
+  // ── Test O: a file moved across drives is listed by the destination ──────────
+  test('(O) Moving a My Drive file into a Lab folder shows it in that folder', async ({ page }) => {
+    const stamp = Date.now();
+    const folderRes = await page.request.post('/api/lab-documents', {
+      data: { title: `E2E file target ${stamp}`, kind: 'Folder' },
+    });
+    expect(folderRes.ok(), `Create folder failed: ${await folderRes.text()}`).toBe(true);
+    const { id: folderId } = await folderRes.json() as { id: string };
+
+    const fileRes = await page.request.post('/api/drive/files', {
+      data: {
+        s3Key: `uploads/e2e-${stamp}.txt`,
+        title: `e2e-${stamp}.txt`,
+        fileName: `e2e-${stamp}.txt`,
+        contentType: 'text/plain',
+        sizeBytes: 1,
+        scope: { kind: 'Member' },
+      },
+    });
+    expect(fileRes.status(), `Register file failed: ${await fileRes.text()}`).toBe(201);
+    const { id: fileId } = await fileRes.json() as { id: string };
+
+    const moveRes = await page.request.post('/api/drive/move', {
+      data: { itemType: 'file', itemId: fileId, destFolderPageId: folderId },
+    });
+    expect(moveRes.ok(), `Move failed: ${await moveRes.text()}`).toBe(true);
+
+    await page.goto(`/drive?scope=lab&folder=${folderId}`);
+    await page.waitForLoadState('networkidle');
+    await expect(page.getByTestId(`drive-item-file-${fileId}`)).toBeVisible();
+
+    await page.goto('/drive?scope=mine');
+    await page.waitForLoadState('networkidle');
+    await expect(page.getByTestId(`drive-item-file-${fileId}`)).toHaveCount(0);
+  });
+
+  // ── Test P: trashing a folder takes its contents; restoring a child brings its folder back ──
+  test('(P) A folder with contents goes to Trash, and restoring a child restores the folder above it', async ({ page }) => {
+    const stamp = Date.now();
+    const folderRes = await page.request.post('/api/lab-documents', {
+      data: { title: `E2E trash folder ${stamp}`, kind: 'Folder' },
+    });
+    expect(folderRes.ok(), `Create folder failed: ${await folderRes.text()}`).toBe(true);
+    const { id: folderId } = await folderRes.json() as { id: string };
+    const childRes = await page.request.post('/api/lab-documents', {
+      data: { title: `E2E trash child ${stamp}`, kind: 'FreeForm', parentPageId: folderId },
+    });
+    expect(childRes.ok(), `Create child failed: ${await childRes.text()}`).toBe(true);
+    const { id: childId } = await childRes.json() as { id: string };
+
+    const trashRes = await page.request.post('/api/drive/items', {
+      data: { action: 'trash', item: { type: 'page', id: folderId } },
+    });
+    expect(trashRes.ok(), `Trashing a folder with contents failed: ${await trashRes.text()}`).toBe(true);
+
+    await page.goto('/drive?scope=lab');
+    await page.waitForLoadState('networkidle');
+    await expect(page.getByTestId(`drive-item-folder-${folderId}`)).toHaveCount(0);
+
+    const restoreRes = await page.request.post('/api/drive/trash', {
+      form: { intent: 'restore', type: 'doc', id: childId },
+    });
+    expect(restoreRes.ok(), `Restore failed: ${await restoreRes.text()}`).toBe(true);
+    const outcome = (await restoreRes.json()) as { restoredFolders: number; rehomedTo: unknown };
+    expect(outcome.restoredFolders).toBe(1);
+    expect(outcome.rehomedTo).toBeNull();
+
+    await page.goto('/drive?scope=lab');
+    await page.waitForLoadState('networkidle');
+    await page.getByTestId(`drive-item-folder-${folderId}`).dblclick();
+    await expect(page.getByTestId(`drive-item-doc-${childId}`)).toBeVisible();
+  });
+});
+
+test.describe('Drive loads one drive at a time', () => {
+  test('(Q) The drive list loads no contents; opening a drive fetches only that drive', async ({ page }) => {
+    const scopeRequests: string[] = [];
+    page.on('request', (req) => {
+      if (req.url().includes('/api/drive/scope')) scopeRequests.push(new URL(req.url()).searchParams.get('scope') ?? '');
+    });
+
+    await page.goto('/drive');
+    await page.waitForLoadState('networkidle');
+    await expect(page.getByTestId('drive-scope-lab')).toBeVisible();
+    expect(scopeRequests).toEqual([]);
+
+    await page.getByTestId('drive-scope-lab').dblclick();
+    await expect(page.getByTestId('drive-col-1')).toBeVisible();
+    await expect.poll(() => scopeRequests).toEqual(['lab']);
+
+    await page.getByTestId('drive-title-root').click();
+    await page.getByTestId('drive-scope-lab').dblclick();
+    await expect(page.getByTestId('drive-col-1')).toBeVisible();
+    expect(scopeRequests).toEqual(['lab']);
+  });
+
+  test('(R) A deep link into a drive that is not first loads with the loader, with no extra fetch', async ({ page }) => {
+    const scopeRequests: string[] = [];
+    page.on('request', (req) => {
+      if (req.url().includes('/api/drive/scope')) scopeRequests.push(req.url());
+    });
+    await page.goto('/drive?scope=mine');
+    await page.waitForLoadState('networkidle');
+    await expect(page.getByTestId('drive-new-menu-mine')).toBeVisible();
+    expect(scopeRequests).toEqual([]);
+  });
+
+  test('(S) Trash shows items deleted together as one row and says when they are deleted for good', async ({ page }) => {
+    const stamp = Date.now();
+    const title = `E2E trash group ${stamp}`;
+    const folderRes = await page.request.post('/api/lab-documents', { data: { title, kind: 'Folder' } });
+    expect(folderRes.ok(), `Create folder failed: ${await folderRes.text()}`).toBe(true);
+    const { id: folderId } = await folderRes.json() as { id: string };
+    const childRes = await page.request.post('/api/lab-documents', {
+      data: { title: `E2E trash group child ${stamp}`, kind: 'FreeForm', parentPageId: folderId },
+    });
+    expect(childRes.ok(), `Create child failed: ${await childRes.text()}`).toBe(true);
+    const trashRes = await page.request.post('/api/drive/items', {
+      data: { action: 'trash', item: { type: 'page', id: folderId } },
+    });
+    expect(trashRes.ok(), `Trash failed: ${await trashRes.text()}`).toBe(true);
+
+    await page.goto('/drive');
+    await page.waitForLoadState('networkidle');
+    await page.getByTestId('drive-more-menu').click();
+    await page.getByTestId('drive-trash-button').click();
+
+    await expect(page.getByText(`${title} and 1 item inside`)).toBeVisible();
+    await expect(page.getByText(`E2E trash group child ${stamp}`)).toHaveCount(0);
+    await expect(page.getByTestId('trash-empty')).toBeEnabled();
+  });
 });
 
 // ── Drag helper (adapted from kanban-drag.spec.ts) ────────────────────────────
+// With the `drive-spaces` flag forced on: a spaces column inside the Drive page, Home as the
+// landing page, space pages with a header and who-can-see column, and Past.
+test.describe('Drive spaces (flag on)', () => {
+  test.beforeAll(async () => {
+    await setFeatureFlag('drive-spaces', true);
+  });
+
+  test.afterAll(async () => {
+    await setFeatureFlag('drive-spaces', false);
+  });
+
+  test.beforeEach(async ({ loginAs }) => {
+    await loginAs({ daliEmail: DRIVE_USER });
+  });
+
+  test('(S1) opens on Home with the spaces column beside it, and Core is shown to an admin', async ({ page }) => {
+    await expect(async () => {
+      await page.goto('/drive');
+      await expect(page.getByTestId('drive-spaces-column')).toBeVisible({ timeout: 2000 });
+    }).toPass({ timeout: 30_000 });
+    await expect(page.getByTestId('drive-home')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Home', level: 1 })).toBeVisible();
+    await expect(page.getByTestId('drive-space-home')).toHaveAttribute('aria-current', 'page');
+    for (const id of ['drive-space-mine', 'drive-space-lab', 'drive-space-core', 'drive-space-all-projects', 'drive-space-past', 'drive-space-trash']) {
+      await expect(page.getByTestId(id)).toBeVisible();
+    }
+    await expect(page.getByTestId('drive-space-core-tag')).toHaveText('Core only');
+  });
+
+  test('(S1) a space page has its header, Owner and Who can see it columns, and the New menu', async ({ page }) => {
+    await page.goto('/drive');
+    await page.getByTestId('drive-space-lab').click();
+    await expect(page).toHaveURL(/scope=lab/);
+    await expect(page.getByTestId('space-title')).toHaveText('Lab');
+    await expect(page.getByTestId('space-subtitle')).toHaveText('Everyone in the lab');
+    await expect(page.getByTestId('drive-new-menu-lab')).toBeVisible();
+    await expect(page.getByTestId('space-info-card')).toHaveCount(0);
+    await expect(page.getByTestId('drive-list-header')).toContainText('Who can see it');
+    await expect(page.getByTestId('drive-list-header')).toContainText('Owner');
+  });
+
+  test('(S1) a deep link keeps working, and no scope means Home', async ({ page }) => {
+    await page.goto('/drive?scope=mine');
+    await expect(page.getByTestId('space-title')).toHaveText('My Drive');
+    await expect(page.getByTestId('space-subtitle')).toHaveText('Only you');
+    await page.getByTestId('drive-space-home').click();
+    await expect(page).not.toHaveURL(/scope=/);
+    await expect(page.getByTestId('drive-home')).toBeVisible();
+  });
+
+  test('(S6) Home has search with filters, and personal sections only', async ({ page }) => {
+    await page.goto('/drive');
+    await expect(page.getByTestId('home-search')).toBeVisible();
+    await expect(page.getByTestId('home-filters').getByRole('button')).toHaveCount(4);
+    await expect(page.getByTestId('home-recents')).toBeVisible();
+    await expect(page.getByTestId('home-starred')).toBeVisible();
+  });
+
+  test('(S7) Past explains itself and offers its filters', async ({ page }) => {
+    await page.goto('/drive');
+    await page.getByTestId('drive-space-past').click();
+    await expect(page).toHaveURL(/scope=past/);
+    await expect(page.getByRole('heading', { name: 'Past', level: 1 })).toBeVisible();
+    await expect(page.getByTestId('drive-past')).toContainText('nothing can be edited');
+    await expect(page.getByTestId('past-filters').getByRole('button')).toHaveCount(3);
+  });
+
+  test('Trash opens from the column', async ({ page }) => {
+    await page.goto('/drive');
+    await page.getByTestId('drive-space-trash').click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+  });
+
+  test('Copy to is in an item menu', async ({ page }) => {
+    await page.goto('/drive?scope=lab');
+    const row = page.locator('[data-testid^="drive-item-doc-"]').first();
+    test.skip((await row.count()) === 0, 'the seeded lab drive has no document');
+    await row.click({ button: 'right' });
+    await expect(page.getByRole('menuitem', { name: 'Copy to…' })).toBeVisible();
+  });
+});
+
 async function dragHandleTo(page: Page, handle: Locator, target: Locator) {
   // The folder band scrolls sideways, so the target may sit past the right
   // edge; bring it in first, then the handle, so both boxes are on screen.

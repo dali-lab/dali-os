@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
+vi.mock("~/lib/space-access.server", async () => (await import("~/lib/__tests__/space-access.mock")).openSpaceMock());
 vi.mock("~/lib/db.server", () => ({
   prisma: {
     pageShare: { findMany: vi.fn() },
@@ -13,6 +14,7 @@ vi.mock("~/lib/roles", () => ({
   isCore: vi.fn(),
   isProjectMember: vi.fn(),
   isLabMemberOrAlum: vi.fn(),
+  getUserRoles: vi.fn().mockResolvedValue({ isAlumni: false }),
 }));
 vi.mock("~/partners/lib/partner-access", () => ({
   partnerHasProjectAccess: vi.fn().mockResolvedValue(false),
@@ -23,7 +25,7 @@ vi.mock("~/lib/groups.server", () => ({
 }));
 
 import { prisma } from "~/lib/db.server";
-import { isCore, isProjectMember, isLabMemberOrAlum } from "~/lib/roles";
+import { isCore, isProjectMember, isLabMemberOrAlum, getUserRoles } from "~/lib/roles";
 import { listVisibleGroupIdsForUser } from "~/lib/groups.server";
 import { loadSharedWithMe } from "~/drive/lib/drive-shared.server";
 
@@ -93,6 +95,7 @@ beforeEach(() => {
   vi.mocked(isCore).mockResolvedValue(false);
   vi.mocked(isProjectMember).mockResolvedValue(false);
   vi.mocked(isLabMemberOrAlum).mockResolvedValue(false);
+  vi.mocked(getUserRoles).mockResolvedValue({ isAlumni: false } as never);
   vi.mocked(listVisibleGroupIdsForUser).mockResolvedValue([]);
   m.user.findMany.mockResolvedValue([{ id: "alice", firstName: "Alice", lastName: "Ng" }]);
   m.instructorAssignment.findFirst.mockResolvedValue(null);

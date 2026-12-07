@@ -381,7 +381,7 @@ Comment added. Entity: `DocComment`. Audited: no.
 | --- | --- | --- | --- |
 | `parentId` | string or null | Yes |  |
 | `targetId` | string | Yes |  |
-| `targetType` | enum | Yes | One of `"doc"`, `"file"`, `"pagedoc"`. |
+| `targetType` | enum | Yes | One of `"doc"`, `"file"`. |
 
 ### `comment.deleted`
 
@@ -390,7 +390,7 @@ Comment deleted. Entity: `DocComment`. Audited: yes, as `comment.delete`.
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
 | `targetId` | string | Yes |  |
-| `targetType` | enum | Yes | One of `"doc"`, `"file"`, `"pagedoc"`. |
+| `targetType` | enum | Yes | One of `"doc"`, `"file"`. |
 
 ### `comment.updated`
 
@@ -399,7 +399,7 @@ Comment edited. Entity: `DocComment`. Audited: no.
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
 | `targetId` | string | Yes |  |
-| `targetType` | enum | Yes | One of `"doc"`, `"file"`, `"pagedoc"`. |
+| `targetType` | enum | Yes | One of `"doc"`, `"file"`. |
 
 ## Community
 
@@ -705,7 +705,7 @@ Document general access changed. Entity: `Page`. Audited: yes, as `page.general-
 
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
-| `linkAccess` | enum | Yes | One of `"Restricted"`, `"LabMembers"`, `"SignedIn"`, `"Partners"`, `"Public"`. |
+| `linkAccess` | enum | Yes | One of `"Restricted"`, `"LabMembers"`, `"SignedIn"`, `"Partners"`, `"Public"`, `"Inherit"`. |
 | `linkPermission` | enum | Yes | One of `"View"`, `"Comment"`, `"Edit"`, `"FullAccess"`. |
 
 ### `document.created`
@@ -851,7 +851,7 @@ File general access changed. Entity: `ProjectFile`. Audited: yes, as `projectFil
 
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
-| `linkAccess` | enum | Yes | One of `"Restricted"`, `"LabMembers"`, `"SignedIn"`, `"Partners"`, `"Public"`. |
+| `linkAccess` | enum | Yes | One of `"Restricted"`, `"LabMembers"`, `"SignedIn"`, `"Partners"`, `"Public"`, `"Inherit"`. |
 | `linkPermission` | enum | Yes | One of `"View"`, `"Comment"`, `"Edit"`, `"FullAccess"`. |
 
 ### `file.moved`

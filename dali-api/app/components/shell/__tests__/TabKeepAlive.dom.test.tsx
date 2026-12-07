@@ -5,10 +5,6 @@ import { MAX_TABS } from "~/lib/desktop-tabs";
 import { createRoot, type Root } from "react-dom/client";
 import { Outlet, createRoutesStub, redirect, useLoaderData, useLocation, useNavigate } from "react-router";
 
-vi.mock("~/components/page-docs/PageDocButton", () => ({
-  PageDocButton: () => null,
-}));
-
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 type Mods = {

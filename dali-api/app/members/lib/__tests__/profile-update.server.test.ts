@@ -331,12 +331,11 @@ describe("alumni profile fields", () => {
   it("maps open-to keys onto their columns and ignores keys left out", async () => {
     await updateProfileFields(
       "u1",
-      { openTo: { coffeeChats: false, partnerReferrals: true, mentoring: true, speaking: false, portfolioReviews: true } },
+      { openTo: { coffeeChats: false, mentoring: true, speaking: false, portfolioReviews: true } },
       opts,
     );
     expect(written()).toEqual({
       openToCoffeeChats: false,
-      openToPartnerReferrals: true,
       openToMentoring: true,
       openToSpeaking: false,
       openToPortfolioReviews: true,

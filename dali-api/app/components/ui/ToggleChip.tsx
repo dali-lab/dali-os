@@ -8,6 +8,7 @@ export function ToggleChip({
   onToggle,
   children,
   disabled,
+  locked,
   shape = "pill",
   title,
 }: {
@@ -15,6 +16,8 @@ export function ToggleChip({
   onToggle: () => void;
   children: ReactNode;
   disabled?: boolean;
+  /** Fixed at its value but shown at full strength (a fact on record), unlike `disabled`. */
+  locked?: boolean;
   shape?: "pill" | "circle";
   title?: string;
 }) {
@@ -22,11 +25,12 @@ export function ToggleChip({
     <button
       type="button"
       aria-pressed={on}
-      disabled={disabled}
+      disabled={disabled || locked}
       title={title}
       onClick={onToggle}
       className={cn(
-        "inline-flex items-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40 disabled:cursor-not-allowed disabled:opacity-50",
+        "inline-flex items-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40",
+        locked ? "cursor-default" : "disabled:cursor-not-allowed disabled:opacity-50",
         shape === "circle"
           ? cn(
               "h-10 w-10 justify-center rounded-full text-sm font-medium",

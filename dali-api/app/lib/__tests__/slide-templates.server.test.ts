@@ -112,6 +112,21 @@ describe("createSlideTemplate", () => {
     expect(db.slideTemplate.create.mock.calls[0][0].data).toMatchObject({ workspaceType: "Project", workspaceId: "proj1" });
   });
 
+  it("saves to Core when the deck is in the Core drive", async () => {
+    db.page.findUnique.mockResolvedValue({ workspaceType: "Core", workspaceId: null });
+    await createSlideTemplate("u1", input({ scope: "core" }));
+    expect(canListWorkspace).toHaveBeenCalledWith("u1", "Core", null);
+    expect(db.slideTemplate.create.mock.calls[0][0].data).toMatchObject({ workspaceType: "Core", workspaceId: null });
+  });
+
+  it("refuses core scope for a deck outside Core, and for someone who cannot use Core", async () => {
+    expect(await createSlideTemplate("u1", input({ scope: "core" }))).toMatchObject({ ok: false, status: 400 });
+    db.page.findUnique.mockResolvedValue({ workspaceType: "Core", workspaceId: null });
+    vi.mocked(canListWorkspace).mockImplementation(async (_u, type) => type !== "Core");
+    expect(await createSlideTemplate("u1", input({ scope: "core" }))).toMatchObject({ ok: false, status: 403 });
+    expect(db.slideTemplate.create).not.toHaveBeenCalled();
+  });
+
   it("refuses project scope for a deck that is not in a project", async () => {
     expect(await createSlideTemplate("u1", input({ scope: "project" }))).toMatchObject({ ok: false, status: 400 });
     expect(db.slideTemplate.create).not.toHaveBeenCalled();
@@ -177,6 +192,23 @@ describe("listing", () => {
     vi.mocked(canListWorkspace).mockImplementation(async (_u, type) => type === "Lab");
     await listForScopes("u1", "proj1");
     expect(db.slideTemplate.findMany.mock.calls[1][0].where.OR).toHaveLength(1);
+  });
+
+  it("includes Core's templates only when asked and the viewer can use Core", async () => {
+    db.slideTemplate.findMany.mockResolvedValue([row({ workspaceType: "Core" })]);
+    expect((await listForScopes("u1", null, true)).templates[0].scope).toBe("core");
+    expect(db.slideTemplate.findMany.mock.calls[0][0].where.OR).toContainEqual({ workspaceType: "Core", workspaceId: null });
+    await listForScopes("u1", null);
+    expect(db.slideTemplate.findMany.mock.calls[1][0].where.OR).toHaveLength(1);
+    vi.mocked(canListWorkspace).mockImplementation(async (_u, type) => type !== "Core");
+    await listForScopes("u1", null, true);
+    expect(db.slideTemplate.findMany.mock.calls[2][0].where.OR).toHaveLength(1);
+  });
+
+  it("lists through a Core deck, reporting Core as a save target", async () => {
+    db.page.findUnique.mockResolvedValue({ workspaceType: "Core", workspaceId: null });
+    db.slideTemplate.findMany.mockResolvedValue([]);
+    expect(await listSlideTemplates("u1", "p1")).toMatchObject({ ok: true, canSaveToProject: false, canSaveToCore: true });
   });
 
   it("returns nothing when the viewer can use no scope", async () => {

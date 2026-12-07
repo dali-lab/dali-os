@@ -14,8 +14,6 @@ import type {
 const CHAIN_ROWS = MAX_PAGE_DEPTH + 3;
 // pageDepth gives up on a chain that is still climbing at this many rows.
 const DEPTH_ROWS = MAX_PAGE_DEPTH + 2;
-// findGoverningScope's walk bound.
-const GOVERNING_ROWS = 8;
 
 export type ChainRow = AncestorRow & {
   workspaceType: WorkspaceType;
@@ -27,8 +25,8 @@ export type ChainRow = AncestorRow & {
 
 /**
  * `startId` and its ancestors, nearest first, in one query. The walks in
- * `pageDepth`, `isAncestorOf` and `findGoverningScope` each cost a query per
- * level; the three helpers below reproduce their answers from these rows.
+ * `pageDepth` and `isAncestorOf` each cost a query per level; the helpers
+ * below reproduce their answers from these rows.
  * A missing page ends the chain, and the row cap stops cyclic data.
  */
 export async function loadAncestorChain(startId: string): Promise<ChainRow[]> {
@@ -133,9 +131,4 @@ export function chainDepth(chain: ReadonlyArray<ChainRow>): number {
 /** Same answer as `isAncestorOf(ancestorId, chain[0].id)`. */
 export function chainHasAncestor(chain: ReadonlyArray<ChainRow>, ancestorId: string): boolean {
   return chain.slice(0, CHAIN_ROWS).some((row) => row.parentPageId === ancestorId);
-}
-
-/** Same answer as `findGoverningScope(chain[0].id)`: the nearest scoped row. */
-export function chainGoverningScope(chain: ReadonlyArray<ChainRow>): ChainRow | null {
-  return chain.slice(0, GOVERNING_ROWS).find((row) => row.scopeKind !== null) ?? null;
 }

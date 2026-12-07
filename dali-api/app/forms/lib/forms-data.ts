@@ -13,12 +13,12 @@ import { prisma, Prisma } from "~/lib/db.server";
 import {
   createForm,
   deleteForm,
-  moveForm,
   renameForm,
   setFormAudience,
   setFormIcon,
   updateFormFields,
 } from "./form-page.server";
+import { createItem } from "~/drive/lib/drive-items.server";
 import { createFormVersion, deleteFormVersion, updateFormVersion } from "./form-version.server";
 import { memberActor, withEvents } from "~/lib/events/emit.server";
 import { ensureBlocks } from "~/collab/legacy/pm-to-blocknote";
@@ -396,22 +396,13 @@ export function safeParseJsonString(s: string | null | undefined): unknown {
 
 // Verify a Drive Page-folder exists (kind=Folder) for form placement. "" /
 // undefined → null (top level / unplaced).
-async function resolveFolderPageId(
-  raw: string | undefined,
-): Promise<{ ok: true; value: string | null } | { ok: false }> {
-  if (!raw) return { ok: true, value: null };
-  const page = await prisma.page.findFirst({
-    where: { id: raw, kind: "Folder" },
-    select: { id: true },
-  });
-  return page ? { ok: true, value: page.id } : { ok: false };
-}
-
 export const ActionSchema = z.discriminatedUnion("intent", [
   z.object({
     intent: z.literal("create-form"),
     name: z.string().trim().min(1).max(120),
-    folderPageId: z.string().optional(), // Drive Page-folder placement; "" or absent = unplaced
+    folderPageId: z.string().optional(),
+    workspaceType: z.enum(["Lab", "Core", "Project", "Member"]).optional(),
+    workspaceId: z.string().min(1).optional(),
   }),
   z.object({
     intent: z.literal("rename-form"),
@@ -424,11 +415,6 @@ export const ActionSchema = z.discriminatedUnion("intent", [
     iconEmoji: z.string().trim().max(64),
   }),
   z.object({ intent: z.literal("delete-form"), id: z.string().min(1) }),
-  z.object({
-    intent: z.literal("move-form"),
-    id: z.string().min(1),
-    folderPageId: z.string().optional(), // Drive Page-folder; "" = top level
-  }),
   z.object({ intent: z.literal("duplicate-form"), id: z.string().min(1) }),
   z.object({
     // "Save" — persist the editable working copy. Lenient: a draft may hold a
@@ -544,13 +530,23 @@ export async function runFormsAction(
 
   switch (input.intent) {
     case "create-form": {
-      const folder = await resolveFolderPageId(input.folderPageId);
-      if (!folder.ok) return { error: "Folder not found", status: 404 };
-      const created = await createForm(
-        { name: input.name, folderPageId: folder.value, createdById: userId },
-        { id: true },
-        { request },
-      );
+      const created = await createItem({
+        kind: "Form",
+        title: input.name,
+        folderId: input.folderPageId || null,
+        drive: input.workspaceType
+          ? {
+              workspaceType: input.workspaceType,
+              workspaceId:
+                input.workspaceType === "Lab" || input.workspaceType === "Core" ? null : input.workspaceType === "Member" ? userId : (input.workspaceId ?? null),
+            }
+          : input.folderPageId
+            ? null
+            : { workspaceType: "Lab", workspaceId: null },
+        userId,
+        request,
+      });
+      if (!created.ok) return "error" in created ? { error: created.error, status: created.status } : { error: "Couldn't create the form", status: 400 };
       return { ok: true, formId: created.id };
     }
     case "duplicate-form": {
@@ -593,17 +589,6 @@ export async function runFormsAction(
         { request },
       );
       return { ok: true, formId: created.id };
-    }
-    case "move-form": {
-      const exists = await prisma.form.findUnique({
-        where: { id: input.id },
-        select: { id: true },
-      });
-      if (!exists) return { error: "Not found", status: 404 };
-      const folder = await resolveFolderPageId(input.folderPageId);
-      if (!folder.ok) return { error: "Folder not found", status: 404 };
-      await moveForm(input.id, folder.value, userId, { request });
-      return { ok: true };
     }
     case "rename-form": {
       const exists = await prisma.form.findUnique({

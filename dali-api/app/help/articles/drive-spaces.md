@@ -1,0 +1,46 @@
+---
+title: Drive spaces
+summary: Find your work by space in Drive: Home, My Drive, Lab, Core, your projects and courses, and Past, and copy things out of read-only spaces.
+flag: drive-spaces
+keywords: [drive, space, home, past, ended, archived, read-only, copy, owner, who can see it, project space, course space]
+questions: ["Where did the list of drives go?","How do I get to a project that has ended?","How do I copy a document out of a past project?"]
+---
+
+This is what Drive looks like with spaces turned on. A list of spaces sits on the left of the Drive page. Each space is one place where a group keeps its documents and files.
+
+## The spaces list
+
+- **Home** is where Drive opens. It is only about you: your next meetings, what you opened or edited last, and your starred items.
+- **My Drive**: only you can see it.
+- **Lab**: everyone in the lab can see it.
+- **Core**: shown to Core and Admin only.
+- **Your projects** and **Your courses**: the projects and courses you are on this term, one space each. **All projects** opens every other project, with the number next to it.
+- **Past** lists spaces from projects and courses that have ended. **Trash** opens the Trash.
+
+## Open a space
+
+A project or course space shows its name, when it started, the partner if the project has one, and who is in it. Click the people chip to see the list. **New** is at the top right.
+
+The list shows who owns each item and **Who can see it**: the project team, the course members, only you, or a limited folder with how many people it names. Everyone on a project team or in a course can see what is in its space, and people who join get access automatically.
+
+## Home
+
+Search from the box at the top of Home, then narrow the results with **Type**, **Space**, **Owner** and **Modified**.
+
+Under **For your next meetings** you see up to two meetings coming up, with their notes and any documents attached to them. The section is hidden when you have no meetings.
+
+**Recent** shows four cards for what you opened or edited last. **Starred** lists your favorites with the space each one is in.
+
+## Past
+
+**Past** groups ended projects and courses by the term they ended in. You can see a past space if you were on the team or in the course, if you were a term's lead on the project, or if you are in Core or Admin. You can open, search and copy anything in it, but nothing can be edited, renamed, moved or deleted, and nothing can be added. Core and Admin can still edit everything in a past space.
+
+Use **All terms**, **Projects and courses** and **Only mine** to narrow the list.
+
+## Copy something out of a read-only space
+
+Choose **Copy to…** from an item's menu, then pick a space or folder you can edit. Documents, whiteboards, slide decks, files and folders can be copied. A folder is copied with everything in it, and a copy of a document or file takes the access of the place it lands in, not the original's. A toast says where the copy went and has an **Open** button.
+
+## Earlier terms on a project that is still running
+
+If you were on a project in an earlier term but are not on this term's team, you can still open its space, and you can copy from it, but you can't edit it.

@@ -130,7 +130,7 @@ export async function runApplyDocTag(callerId: string, input: ApplyInput) {
     });
     if (
       !page ||
-      (page.workspaceType !== "Project" && page.workspaceType !== "Lab") ||
+      (page.workspaceType !== "Project" && page.workspaceType !== "Lab" && page.workspaceType !== "Core") ||
       page.archivedAt !== null
     ) {
       throw new DocTagError("Document not found", 404);

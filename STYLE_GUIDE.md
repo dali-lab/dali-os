@@ -57,16 +57,16 @@ Three visible planes in both modes: the nav is recessed below the page. In
 dark mode the card sits above the page; in light mode the page is pure white
 and a card is a quiet cool step **darker** than it.
 
-| Token             | Light     | Dark      | Use                                                                  |
-| ----------------- | --------- | --------- | -------------------------------------------------------------------- |
-| `os-nav`          | `#eef1f5` | `#24242a` | Rail and mobile top bar                                              |
-| `os-bg`           | `#ffffff` | `#282830` | Page ground, page bar                                                |
-| `os-card`         | `#f3f6f9` | `#2b2b36` | Cards, menus, dialogs                                                |
-| `os-card-hover`   | `#eaf3f8` | `#323240` | Hovered card                                                         |
-| `os-band`         | `#1b2a47` | `#2f4d7d` | Project band header ground (a pattern cover swaps in its card color) |
-| `os-well`         | `#eaeff5` | `#26262f` | Inputs, nested rows                                                  |
-| `os-container`    | `#ccd7e2` | `#3f3f48` | Hairlines, chips, active fill                                        |
-| `os-container-hi` | `#a9b9c9` | `#54545f` | Hover border                                                         |
+| Token | Light | Dark | Use |
+|---|---|---|---|
+| `os-nav` | `#eef1f5` | `#24242a` | Rail and mobile top bar |
+| `os-bg` | `#ffffff` | `#282830` | Page ground, page bar |
+| `os-card` | `#f3f6f9` | `#2b2b36` | Cards, menus, dialogs |
+| `os-card-hover` | `#eaf3f8` | `#323240` | Hovered card |
+| `os-band` | `#1b2a47` | `#2f4d7d` | Project band header ground (a pattern cover swaps in its card color) |
+| `os-well` | `#eaeff5` | `#222229` | Inputs, nested rows |
+| `os-container` | `#ccd7e2` | `#3f3f48` | Hairlines, chips, active fill |
+| `os-container-hi` | `#a9b9c9` | `#54545f` | Hover border |
 
 ### 2.2 Ink and accent
 
@@ -313,16 +313,17 @@ own bell.
 
 Buttons are 13px with an 8px corner.
 
-| Button           | Class                                            | Look                                                          |
-| ---------------- | ------------------------------------------------ | ------------------------------------------------------------- |
-| Primary          | `.os-btn-primary` (`--sm` inline)                | Pastel accent fill, near-black label                          |
-| Ghost            | `.os-btn-ghost`                                  | Grey text, container fill on hover                            |
-| Add              | `.os-add-btn` (`--sm`, or `chrome.quietBtn`)     | Bordered, heavy plus, for "make a new one"                    |
-| Mode toggle      | `.os-edit-btn` + `aria-pressed`                  | Outlined; fills with the accent when pressed                  |
-| Page action      | `chrome.actionBtn(active)` + `chrome.actionIcon` | 32px, bordered, `rounded-lg`; accent ink and wash when active |
-| Page lead action | `chrome.actionBtnPrimary`                        | `actionBtn` filled with the accent                            |
-| Page bar         | `PAGE_BAR_BUTTON`                                | 32px icon square, borderless                                  |
-| Icon only        | `IconButton` (`ui/IconButton.tsx`)               | Label becomes the tooltip and accessible name                 |
+| Button | Class | Look |
+|---|---|---|
+| Primary | `.os-btn-primary` (`--sm` inline) | Pastel accent fill, near-black label |
+| Solid primary | `<Button solid>` (`.dali-btn--solid`) | Solid accent fill (`--os-accent-ink`) with the page background as its label, for the one decisive action on an auth or onboarding screen; pastel is for everything else |
+| Ghost | `.os-btn-ghost` | Grey text, container fill on hover |
+| Add | `.os-add-btn` (`--sm`, or `chrome.quietBtn`) | Bordered, heavy plus, for "make a new one" |
+| Mode toggle | `.os-edit-btn` + `aria-pressed` | Outlined; fills with the accent when pressed |
+| Page action | `chrome.actionBtn(active)` + `chrome.actionIcon` | 32px, bordered, `rounded-lg`; accent ink and wash when active |
+| Page lead action | `chrome.actionBtnPrimary` | `actionBtn` filled with the accent |
+| Page bar | `PAGE_BAR_BUTTON` | 32px icon square, borderless |
+| Icon only | `IconButton` (`ui/IconButton.tsx`) | Label becomes the tooltip and accessible name |
 
 `<Button>` from `ui/Button.tsx` is restyled inside the shell (`.dali-btn`):
 8px corner, 13px, a fixed 32px height (36px for `size="md"`), primary on the

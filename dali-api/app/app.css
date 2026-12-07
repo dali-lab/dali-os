@@ -71,6 +71,10 @@
   /* Auth brand panel tile cluster (AnimatedTileCluster): entrance pop, then
      per-tile idle loops. Delays are set inline per tile. */
   --animate-auth-tile-pop: auth-tile-pop 600ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  --animate-auth-tile-drop: auth-tile-drop 420ms cubic-bezier(0.34, 1.3, 0.64, 1) both;
+  --animate-auth-wave: auth-wave 360ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  --animate-auth-card-rise: auth-card-rise 480ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  --animate-auth-fade: auth-fade 400ms ease-out both;
   --animate-auth-tile-slide: auth-tile-slide 8s cubic-bezier(0.65, 0, 0.35, 1) infinite both;
   --animate-auth-tile-flip: auth-tile-flip 9s cubic-bezier(0.65, 0, 0.35, 1) infinite both;
   --animate-auth-tile-breathe: auth-tile-breathe 3.2s cubic-bezier(0.65, 0, 0.35, 1) infinite both;
@@ -188,7 +192,7 @@
   --color-os-on-band-meta: rgba(255, 255, 255, 0.78);  /* band meta line */
   --color-os-band-line:    rgba(255, 255, 255, 0.28);  /* chip borders */
   --color-os-band-chip:    rgba(20, 24, 34, 0.5);  /* chip fill over the band */
-  --color-os-well:         #26262f;  /* inputs, nested rows */
+  --color-os-well:         #222229;  /* inputs, nested rows */
   --color-os-container:    #3f3f48;  /* borders, chips, active fill */
   --color-os-container-hi: #54545f;  /* hover border */
   /* The page accent follows the mode: the shell sets --mode-accent (the active
@@ -486,6 +490,47 @@ select:not(:disabled) {
   }
 }
 
+@keyframes auth-tile-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-28px) scale(0.7);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes auth-wave {
+  0%,
+  100% {
+    transform: none;
+  }
+  45% {
+    transform: translateY(-9px);
+  }
+}
+
+@keyframes auth-card-rise {
+  from {
+    opacity: 0;
+    transform: translateY(48px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes auth-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 /* Auth tiles: pop in diagonally… */
 @keyframes auth-tile-pop {
   from {
@@ -603,6 +648,37 @@ select:not(:disabled) {
 @media (prefers-reduced-motion: reduce) {
   .slide-reaction {
     animation: slide-reaction-fade 3s ease-out forwards;
+  }
+}
+
+@keyframes reading-sweep {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(96px);
+  }
+}
+
+@keyframes reading-page-in {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes reading-job-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }
 
@@ -2080,6 +2156,13 @@ html.os-shell > body::-webkit-scrollbar-track {
 }
 .os-shell .dali-btn--primary:hover {
   background: var(--color-os-accent-hover);
+}
+.os-shell .dali-btn--primary.dali-btn--solid {
+  background: var(--os-accent-ink);
+  color: var(--color-os-bg);
+}
+.os-shell .dali-btn--primary.dali-btn--solid:hover {
+  background: color-mix(in srgb, var(--os-accent-ink) 85%, var(--color-os-fg));
 }
 .os-shell .dali-btn--secondary {
   background: transparent;

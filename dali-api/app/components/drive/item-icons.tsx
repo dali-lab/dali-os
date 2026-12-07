@@ -16,6 +16,7 @@ import { categorize } from "~/lib/file-type";
 import { iconForCategory } from "~/lib/file-icon";
 import type { DriveTreeScope } from "~/drive/lib/drive-scopes.server";
 import { Tooltip } from "~/components/ui/floating";
+import { isProjectsSpace } from "~/drive/lib/drive-spaces";
 import { scopeIconFor } from "~/components/drive/scope-icon";
 import { driveScopeLabel } from "~/components/drive/location";
 import { CORAL_FOLDER, glyphLabel, pickGlyph, type ItemGlyph } from "~/components/drive/glyphs";
@@ -105,5 +106,5 @@ export function scopeLabel(scope: DriveTreeScope): string {
 
 /** The synthetic "projects" / "education" headers: dropping on one is ambiguous (which project?), so only the projects inside take drops. */
 export function isGroupScope(scopeId: string): boolean {
-  return scopeId === "projects" || scopeId === "education";
+  return isProjectsSpace(scopeId) || scopeId === "education";
 }

@@ -35,14 +35,14 @@ export async function action({ request, params }: Route.ActionArgs) {
   });
   if (
     !page ||
-    (page.workspaceType !== "Project" && page.workspaceType !== "Lab") ||
+    (page.workspaceType !== "Project" && page.workspaceType !== "Lab" && page.workspaceType !== "Core") ||
     (page.workspaceType === "Project" && !page.workspaceId) ||
     page.archivedAt !== null
   ) {
     return withCors(request, Response.json({ error: "Document not found" }, { status: 404 }));
   }
   let auth: AuthSuccess;
-  if (page.workspaceType === "Lab") {
+  if (page.workspaceType === "Lab" || page.workspaceType === "Core") {
     const gate = await requireMemberSession(request);
     if (!gate.ok) return withCors(request, gate.response);
     auth = gate.auth;

@@ -13,12 +13,17 @@ vi.mock("~/lib/ai.server", () => ({
 }));
 vi.mock("~/lib/ai-quota.server", () => ({ claimAiQuota: vi.fn() }));
 vi.mock("~/members/lib/contact-email.server", () => ({ chooseContactEmail: vi.fn(), confirmContactEmail: vi.fn() }));
-vi.mock("~/alumni/lib/legacy-roles.server", () => ({
+vi.mock("~/lib/roles", () => ({ getUserRoles: vi.fn(async () => ({ isAlumni: true })) }));
+vi.mock("~/members/lib/legacy-roles.server", () => ({
   listLegacyProjects: vi.fn(),
   listRoleOptions: vi.fn(),
   setLegacyRole: vi.fn(),
+  loadRolesRound: vi.fn(async () => null),
+  saveOverallRoles: vi.fn(),
+  skipRole: vi.fn(),
+  HISTORY_REVIEWED: "history-reviewed",
 }));
-vi.mock("~/alumni/lib/alumni-history.server", () => ({ reportHistoryCorrection: vi.fn() }));
+vi.mock("~/members/lib/alumni-history.server", () => ({ reportHistoryCorrection: vi.fn() }));
 vi.mock("~/members/lib/profile-update.server", async () => {
   const { BadRequestError, ConflictError } = await import("~/lib/http-error");
   class ProfileValidationError extends BadRequestError {
@@ -42,17 +47,25 @@ vi.mock("~/members/lib/profile-update.server", async () => {
 
 import { mockedPrisma } from "~/test-utils/prisma";
 import { requireMemberSession } from "~/lib/auth";
+import { getUserRoles } from "~/lib/roles";
 import { isAiEnabled, generateShortText } from "~/lib/ai.server";
 import { claimAiQuota } from "~/lib/ai-quota.server";
 import { chooseContactEmail, confirmContactEmail } from "~/members/lib/contact-email.server";
-import { listLegacyProjects, listRoleOptions, setLegacyRole } from "~/alumni/lib/legacy-roles.server";
+import {
+  listLegacyProjects,
+  listRoleOptions,
+  loadRolesRound,
+  saveOverallRoles,
+  setLegacyRole,
+  skipRole,
+} from "~/members/lib/legacy-roles.server";
 import { BadRequestError } from "~/lib/http-error";
-import { reportHistoryCorrection } from "~/alumni/lib/alumni-history.server";
+import { reportHistoryCorrection } from "~/members/lib/alumni-history.server";
 import {
   updateProfileFields,
   ProfileValidationError,
 } from "~/members/lib/profile-update.server";
-import { QUEST_FIELDS } from "~/alumni/lib/quest";
+import { QUEST_FIELDS, TIM_WRAP_UP } from "~/alumni/lib/quest";
 import { action } from "../api.alumni-game.quest";
 
 const db = mockedPrisma();
@@ -104,10 +117,14 @@ const fullUser = {
   personalSite: "https://x.dev",
 };
 
-const ALL_CONFIRMED = ["name", "email", "work", "pastWork", "history", "openTo"];
+const ALL_CONFIRMED = QUEST_FIELDS.map((f) => f.key) as string[];
 
 function mockState(user: object, confirmed: string[], workCount = 0, skipped: string[] = []) {
-  db.user.findUniqueOrThrow.mockResolvedValue(user as never);
+  db.user.findUniqueOrThrow.mockResolvedValue({ ...user, alumniConfirmedFields: confirmed } as never);
+  db.user.findUnique.mockResolvedValue({ alumniConfirmedFields: confirmed } as never);
+  db.workExperience.findMany.mockResolvedValue(
+    Array.from({ length: workCount }, () => ({ company: "Acme", position: "Dev", startDate: null, endDate: null })) as never,
+  );
   db.pixelAvatar.findUnique.mockResolvedValue({ userId: "u1", confirmedFields: confirmed, skippedFields: skipped } as never);
   db.workExperience.count.mockResolvedValue(workCount as never);
   db.projectAssignment.findMany.mockResolvedValue([] as never);
@@ -143,6 +160,7 @@ beforeEach(() => {
   db.alumniChatMessage.createMany.mockResolvedValue({ count: 2 } as never);
   vi.mocked(updateProfileFields).mockResolvedValue({ updated: {} });
   vi.mocked(listLegacyProjects).mockResolvedValue([]);
+  vi.mocked(loadRolesRound).mockResolvedValue(null);
   vi.mocked(listRoleOptions).mockResolvedValue([
     { id: "d1", label: "Design" },
     { id: "d2", label: "Development" },
@@ -157,6 +175,34 @@ describe("POST /api/alumni-game/quest", () => {
     } as never);
     const res = await post({ intent: "accept" });
     expect(res.status).toBe(403);
+  });
+
+  it("gives a Core member, admin or student no quest at all", async () => {
+    vi.mocked(getUserRoles).mockResolvedValueOnce({ isAlumni: false } as never);
+    const res = await post({ intent: "accept" });
+    expect(res.status).toBe(403);
+    expect(db.pixelAvatar.updateMany).not.toHaveBeenCalled();
+    expect(db.user.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("adds the jobs Tim read from a resume without a start date and counts both work questions answered", async () => {
+    const res = await post({
+      intent: "import-jobs",
+      jobs: [{ company: "Google", position: "Designer", startMonth: "", endMonth: "" }],
+    });
+    expect(res.status).toBe(200);
+    expect(db.workExperience.createMany).toHaveBeenCalledWith({
+      data: [expect.objectContaining({ userId: "u1", company: "Google", position: "Designer", startDate: null, endDate: null })],
+    });
+    expect(db.user.update).toHaveBeenCalledWith({
+      where: { id: "u1" },
+      data: { alumniConfirmedFields: { push: ["work", "pastWork"] } },
+    });
+  });
+
+  it("refuses an empty or malformed resume import", async () => {
+    expect((await post({ intent: "import-jobs", jobs: [] })).status).toBe(400);
+    expect((await post({ intent: "import-jobs", jobs: [{ company: "", position: "" }] })).status).toBe(400);
   });
 
   it("rejects an unknown intent", async () => {
@@ -236,10 +282,7 @@ describe("POST /api/alumni-game/quest", () => {
       const body = await res.json();
       expect(body.savedField).toBe("name");
       expect(updateProfileFields).not.toHaveBeenCalled();
-      expect(db.pixelAvatar.updateMany).toHaveBeenCalledWith({
-        where: { userId: "u1", NOT: { confirmedFields: { has: "name" } } },
-        data: { confirmedFields: { push: "name" } },
-      });
+      expect(db.user.update).toHaveBeenCalledWith({ where: { id: "u1" }, data: { alumniConfirmedFields: { push: ["name"] } } });
     });
 
     it("saves a corrected name as first and last", async () => {
@@ -276,7 +319,7 @@ describe("POST /api/alumni-game/quest", () => {
       vi.mocked(chooseContactEmail).mockResolvedValue({ status: "switched" });
       const res = await post({ intent: "answer", field: "email", value: "ada@new.com" });
       expect((await res.json()).savedField).toBe("email");
-      expect(db.user.update).toHaveBeenCalledWith({ where: { id: "u1" }, data: { preferredEmail: "ada@new.com" } });
+      expect(chooseContactEmail).toHaveBeenCalledWith(expect.objectContaining({ userId: "u1", address: "ada@new.com" }));
     });
 
     it("refuses an address that belongs to another account without a server error", async () => {
@@ -287,7 +330,8 @@ describe("POST /api/alumni-game/quest", () => {
       expect(db.user.update).not.toHaveBeenCalled();
     });
 
-    it("sets an institutional address of their own directly, without verification", async () => {
+    it("sends an address of their own through the same contact email path", async () => {
+      vi.mocked(chooseContactEmail).mockResolvedValue({ status: "unchanged" });
       const res = await post({
         intent: "answer",
         field: "email",
@@ -295,11 +339,15 @@ describe("POST /api/alumni-game/quest", () => {
       });
       const body = await res.json();
       expect(body.savedField).toBe("email");
+      expect(chooseContactEmail).toHaveBeenCalledWith(
+        expect.objectContaining({ userId: "u1", address: "ada@dali.dartmouth.edu" }),
+      );
+    });
+
+    it("rejects a student @dartmouth.edu address without calling the contact email path", async () => {
+      const res = await post({ intent: "answer", field: "email", value: "ada@dartmouth.edu" });
+      expect(res.status).toBe(400);
       expect(chooseContactEmail).not.toHaveBeenCalled();
-      expect(db.user.update).toHaveBeenCalledWith({
-        where: { id: "u1" },
-        data: { preferredEmail: "ada@dali.dartmouth.edu" },
-      });
     });
 
     it("probes when an email answer contains no address or confirmation", async () => {
@@ -318,7 +366,8 @@ describe("POST /api/alumni-game/quest", () => {
           userId: "u1",
           company: "Google",
           position: "designer",
-          startDate: expect.any(Date),
+          startDate: null,
+          endDate: null,
         },
       });
     });
@@ -334,10 +383,7 @@ describe("POST /api/alumni-game/quest", () => {
       const res = await post({ intent: "answer", field: "history", value: "looks right to me" });
       const body = await res.json();
       expect(body.savedField).toBe("history");
-      expect(db.pixelAvatar.updateMany).toHaveBeenCalledWith({
-        where: { userId: "u1", NOT: { confirmedFields: { has: "history" } } },
-        data: { confirmedFields: { push: "history" } },
-      });
+      expect(db.user.update).toHaveBeenCalledWith({ where: { id: "u1" }, data: { alumniConfirmedFields: { push: ["history"] } } });
       expect(reportHistoryCorrection).not.toHaveBeenCalled();
     });
 
@@ -350,10 +396,7 @@ describe("POST /api/alumni-game/quest", () => {
       const body = await res.json();
       expect(body.savedField).toBe("history");
       expect(reportHistoryCorrection).toHaveBeenCalledWith("u1", "I was never on the kiosk project");
-      expect(db.pixelAvatar.updateMany).toHaveBeenCalledWith({
-        where: { userId: "u1", NOT: { confirmedFields: { has: "history" } } },
-        data: { confirmedFields: { push: "history" } },
-      });
+      expect(db.user.update).toHaveBeenCalledWith({ where: { id: "u1" }, data: { alumniConfirmedFields: { push: ["history"] } } });
       expect(body.say).toContain("flagged");
     });
 
@@ -400,7 +443,6 @@ describe("POST /api/alumni-game/quest", () => {
             coffeeChats: true,
             resumeReviews: true,
             portfolioReviews: true,
-            partnerReferrals: false,
             mentoring: false,
             speaking: false,
           },
@@ -418,7 +460,6 @@ describe("POST /api/alumni-game/quest", () => {
             coffeeChats: false,
             resumeReviews: false,
             portfolioReviews: false,
-            partnerReferrals: false,
             mentoring: false,
             speaking: false,
           },
@@ -427,14 +468,13 @@ describe("POST /api/alumni-game/quest", () => {
       );
     });
 
-    it("reads mentoring, speaking and partner referrals from the answer", async () => {
-      await post({ intent: "answer", field: "openTo", value: "happy to mentor and give a talk, and refer a partner" });
+    it("reads mentoring and speaking from the answer, and never a partner referral", async () => {
+      await post({ intent: "answer", field: "openTo", value: "happy to mentor and give a talk" });
       expect(vi.mocked(updateProfileFields).mock.calls[0][1]).toEqual({
         openTo: {
           coffeeChats: false,
           resumeReviews: false,
           portfolioReviews: false,
-          partnerReferrals: true,
           mentoring: true,
           speaking: true,
         },
@@ -456,12 +496,9 @@ describe("POST /api/alumni-game/quest", () => {
       expect((await res.json()).savedField).toBe("pastWork");
       const left = new Date(Date.UTC(2023, 0, 1));
       expect(db.workExperience.create).toHaveBeenCalledWith({
-        data: { userId: "u1", company: "Etsy", position: "design intern", startDate: left, endDate: left },
+        data: { userId: "u1", company: "Etsy", position: "design intern", location: null, startDate: null, endDate: left },
       });
-      expect(db.pixelAvatar.updateMany).toHaveBeenCalledWith({
-        where: { userId: "u1", NOT: { confirmedFields: { has: "pastWork" } } },
-        data: { confirmedFields: { push: "pastWork" } },
-      });
+      expect(db.user.update).toHaveBeenCalledWith({ where: { id: "u1" }, data: { alumniConfirmedFields: { push: ["pastWork"] } } });
     });
 
     it("probes for the year instead of saving the job before that without one", async () => {
@@ -476,14 +513,15 @@ describe("POST /api/alumni-game/quest", () => {
       await post({ intent: "answer", field: "hometown", value: "Austin" });
       expect(db.user.updateMany).not.toHaveBeenCalled();
       vi.mocked(updateProfileFields).mockImplementation(async () => {
-        mockState({ ...emptyUser, hometown: "Austin" }, ["name", "email"], 0, skipped);
+        mockState({ ...emptyUser, hometown: "Austin" }, ["name", "email", "hometown"], 0, skipped);
         return { updated: {} };
       });
-      await post({ intent: "answer", field: "hometown", value: "Austin" });
+      const res = await post({ intent: "answer", field: "hometown", value: "Austin" });
       expect(db.user.updateMany).toHaveBeenCalledWith({
         where: { id: "u1", alumniOnboardedAt: null },
         data: { alumniOnboardedAt: expect.any(Date) },
       });
+      expect(((await res.json()) as { say: string }).say).toBe(TIM_WRAP_UP);
     });
 
     it("ignores a skipped list sent by the client", async () => {
@@ -510,7 +548,7 @@ describe("POST /api/alumni-game/quest", () => {
     it("does not stamp completion while fields remain empty", async () => {
       const res = await post({ intent: "answer", field: "majors", value: "CS" });
       expect((await res.json()).percent).toBe(0);
-      expect(db.pixelAvatar.updateMany).not.toHaveBeenCalledWith(
+      expect(db.user.update).not.toHaveBeenCalledWith(
         expect.objectContaining({ where: { userId: "u1", questCompletedAt: null } }),
       );
     });
@@ -568,7 +606,8 @@ describe("POST /api/alumni-game/quest", () => {
           userId: "u1",
           company: "Figma",
           position: "product designer",
-          startDate: expect.any(Date),
+          startDate: null,
+          endDate: null,
         },
       });
     });
@@ -623,7 +662,7 @@ describe("POST /api/alumni-game/quest", () => {
   describe("choose", () => {
     const choose = (field: string, value: unknown) => post({ intent: "choose", field, value });
     const outbox = () => db.alumniChatMessage.createMany.mock.calls.at(-1)?.[0] as { data: { from: string; text: string }[] };
-    const confirmedKeys = () => db.pixelAvatar.updateMany.mock.calls.map((c) => (c[0] as { data: { confirmedFields?: { push: string } } }).data.confirmedFields?.push).filter(Boolean);
+    const confirmedKeys = () => db.user.update.mock.calls.flatMap((c) => (c[0] as { data: { alumniConfirmedFields?: { push: string[] } } }).data.alumniConfirmedFields?.push ?? []);
 
     it("rejects an unknown field, a field with no choices and a bad body", async () => {
       expect((await choose("bogus", {})).status).toBe(400);
@@ -741,30 +780,68 @@ describe("POST /api/alumni-game/quest", () => {
         { projectId: "p1", name: "Habitat Map", terms: ["20F"] },
         { projectId: "p2", name: "Hood AR", terms: ["21W", "21S"] },
       ];
+      const projectRound = (projects: typeof legacy) => ({
+        phase: "project" as const,
+        options: [{ id: "d1", label: "Design" }],
+        allOptions: [{ id: "d1", label: "Design" }, { id: "d2", label: "Development" }],
+        selected: ["d1"],
+        core: false,
+        projects,
+        total: 2,
+      });
+      const withRound = (round: ReturnType<typeof projectRound> | null) => {
+        vi.mocked(loadRolesRound).mockResolvedValue(round);
+      };
 
       it("confirms the history straight away when no project is missing a role", async () => {
-        const res = await choose("history", { action: "looks-right" });
-        const body = await res.json();
+        const body = await (await choose("history", { action: "looks-right" })).json();
         expect(body.savedField).toBe("history");
-        expect(body.roles).toBeUndefined();
+        expect(body.rolesRound).toBeNull();
         expect(confirmedKeys()).toContain("history");
       });
 
-      it("asks about the first project missing a role before confirming", async () => {
+      it("asks which roles they had before confirming when projects are missing a role", async () => {
         vi.mocked(listLegacyProjects).mockResolvedValue(legacy);
         const body = await (await choose("history", { action: "looks-right" })).json();
         expect(body.savedField).toBeNull();
-        expect(body.say).toContain("what did you do on Habitat Map?");
-        expect(body.roles.projects.map((p: { projectId: string }) => p.projectId)).toEqual(["p1", "p2"]);
-        expect(body.roles.options).toEqual([
-          { id: "d1", label: "Design" },
-          { id: "d2", label: "Development" },
-        ]);
+        expect(body.say).toContain("which roles did you have at DALI?");
         expect(confirmedKeys()).not.toContain("history");
       });
 
+      it("saves the overall roles, then asks about the first project with N of M", async () => {
+        vi.mocked(saveOverallRoles).mockResolvedValue({
+          options: [{ id: "d1", label: "Design" }, { id: "d2", label: "Development" }],
+          selected: ["d1", "d2"],
+          fixed: [],
+          coreLine: null,
+          rows: [],
+        });
+        withRound(projectRound(legacy));
+        const body = await (
+          await choose("history", { action: "roles-overall", domainIds: ["d1", "d2"] })
+        ).json();
+        expect(saveOverallRoles).toHaveBeenCalledWith("u1", ["d1", "d2"]);
+        expect(body.say).toContain("what did you do on Habitat Map?");
+        expect(body.say).toContain("1 of 2");
+        expect(body.savedField).toBeNull();
+        expect(confirmedKeys()).not.toContain("history");
+      });
+
+      it("confirms the history when one overall role settled every project", async () => {
+        vi.mocked(saveOverallRoles).mockResolvedValue({
+          options: [{ id: "d1", label: "Design" }],
+          selected: ["d1"],
+          fixed: [],
+          coreLine: null,
+          rows: [],
+        });
+        const body = await (await choose("history", { action: "roles-overall", domainIds: ["d1"] })).json();
+        expect(body.savedField).toBe("history");
+        expect(body.say).toContain("Design on every project");
+      });
+
       it("saves the pick and moves on to the next project", async () => {
-        vi.mocked(listLegacyProjects).mockResolvedValue([legacy[1]]);
+        withRound(projectRound([legacy[1]]));
         const body = await (await choose("history", { action: "role", projectId: "p1", domainId: "d1" })).json();
         expect(setLegacyRole).toHaveBeenCalledWith("u1", "p1", "d1");
         expect(body.say).toContain("what did you do on Hood AR?");
@@ -772,27 +849,31 @@ describe("POST /api/alumni-game/quest", () => {
       });
 
       it("confirms the history once the last project has a role", async () => {
-        vi.mocked(listLegacyProjects).mockResolvedValue([]);
         const body = await (await choose("history", { action: "role", projectId: "p2", domainId: "d2" })).json();
         expect(body.savedField).toBe("history");
         expect(confirmedKeys()).toContain("history");
       });
 
-      it("skips a project without writing anything and does not ask it again", async () => {
-        vi.mocked(listLegacyProjects).mockResolvedValue(legacy);
+      it("stores a skip on the server and does not ask the project again", async () => {
+        vi.mocked(skipRole).mockResolvedValue(true);
+        withRound(projectRound([legacy[1]]));
         const body = await (await choose("history", { action: "role-skip", projectId: "p1" })).json();
+        expect(skipRole).toHaveBeenCalledWith("u1", "p1");
         expect(setLegacyRole).not.toHaveBeenCalled();
-        expect(body.roles.projects.map((p: { projectId: string }) => p.projectId)).toEqual(["p2"]);
+        expect(body.rolesRound.projects.map((p: { projectId: string }) => p.projectId)).toEqual(["p2"]);
         expect(outbox().data[0].text).toBe("not sure, skip");
       });
 
-      it("confirms when every remaining project was skipped", async () => {
-        vi.mocked(listLegacyProjects).mockResolvedValue(legacy);
-        const body = await (
-          await choose("history", { action: "role-skip", projectId: "p2", skipped: ["p1"] })
-        ).json();
+      it("confirms when the last remaining project was skipped", async () => {
+        vi.mocked(skipRole).mockResolvedValue(true);
+        const body = await (await choose("history", { action: "role-skip", projectId: "p2" })).json();
         expect(body.savedField).toBe("history");
-        expect(confirmedKeys()).toContain("history");
+      });
+
+      it("returns the pending round so a reload shows the project question", async () => {
+        withRound(projectRound(legacy));
+        const body = await (await choose("history", { action: "role-skip", projectId: "p1" })).json();
+        expect(body.rolesRound.phase).toBe("project");
       });
 
       it("rejects a role the shared setter refuses", async () => {
@@ -807,6 +888,35 @@ describe("POST /api/alumni-game/quest", () => {
         expect((await choose("history", { action: "role", domainId: "d1" })).status).toBe(400);
         expect((await choose("history", { action: "role", projectId: "p1" })).status).toBe(400);
         expect(setLegacyRole).not.toHaveBeenCalled();
+      });
+    });
+
+    describe("record confirms", () => {
+      it("confirms a value on record without rewriting it", async () => {
+        mockState({ ...emptyUser, classYear: 2022 }, ["name", "email"]);
+        const body = await (await choose("classYear", { confirm: true })).json();
+        expect(body.savedField).toBe("classYear");
+        expect(updateProfileFields).not.toHaveBeenCalled();
+        expect(confirmedKeys()).toContain("classYear");
+      });
+
+      it("refuses to confirm a field that has nothing on record", async () => {
+        const res = await choose("majors", { confirm: true });
+        expect(res.status).toBe(400);
+        expect(confirmedKeys()).not.toContain("majors");
+      });
+
+      it("does not confirm a based in with no geoname until a city is picked", async () => {
+        mockState({ ...emptyUser, currentLocation: "Brooklyn" }, ["name", "email"]);
+        const res = await choose("currentLocation", { confirm: true });
+        expect(res.status).toBe(400);
+        expect(confirmedKeys()).not.toContain("currentLocation");
+      });
+
+      it("leaves a value on record unanswered in the profile until it is confirmed", async () => {
+        mockState({ ...emptyUser, classYear: 2022 }, ["name", "email"]);
+        const body = await (await choose("hometown", { label: "Austin, Texas, United States" })).json();
+        expect(body.profile.classYear).toBeNull();
       });
     });
 
@@ -845,20 +955,24 @@ describe("POST /api/alumni-game/quest", () => {
       expect(updateProfileFields).not.toHaveBeenCalled();
     });
 
-    it("saves a dietary choice as text", async () => {
-      await choose("dietaryRestrictions", { option: "Gluten-free" });
-      expect(updateProfileFields).toHaveBeenCalledWith("u1", { dietaryRestrictions: "Gluten-free" }, { allowNetId: false });
-      expect(confirmedKeys()).not.toContain("dietaryRestrictions");
+    it("saves several dietary choices joined with commas", async () => {
+      await choose("dietaryRestrictions", { items: ["Vegan", "Gluten-free", "No peanuts"] });
+      expect(updateProfileFields).toHaveBeenCalledWith(
+        "u1",
+        { dietaryRestrictions: "Vegan, Gluten-free, No peanuts" },
+        { allowNetId: false },
+      );
+      expect(confirmedKeys()).toContain("dietaryRestrictions");
     });
 
-    it("saves None as empty and confirms the field so Tim does not ask again", async () => {
-      await choose("dietaryRestrictions", { option: "None" });
+    it("keeps None exclusive, saves it as empty and confirms the field", async () => {
+      await choose("dietaryRestrictions", { items: ["None", "Vegan"] });
       expect(updateProfileFields).toHaveBeenCalledWith("u1", { dietaryRestrictions: "" }, { allowNetId: false });
       expect(confirmedKeys()).toContain("dietaryRestrictions");
     });
 
-    it("rejects a dietary option that is not offered", async () => {
-      expect((await choose("dietaryRestrictions", { option: "Carnivore" })).status).toBe(400);
+    it("rejects an empty dietary list", async () => {
+      expect((await choose("dietaryRestrictions", { items: [] })).status).toBe(400);
       expect(updateProfileFields).not.toHaveBeenCalled();
     });
 
@@ -871,7 +985,6 @@ describe("POST /api/alumni-game/quest", () => {
             coffeeChats: true,
             resumeReviews: true,
             portfolioReviews: true,
-            partnerReferrals: false,
             mentoring: false,
             speaking: true,
           },

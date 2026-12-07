@@ -11,6 +11,7 @@ import type { Route } from "./+types/rooms";
 import { prisma } from "~/lib/db.server";
 import { requireAuth, isNonMember } from "~/lib/auth";
 import { isCore } from "~/lib/roles";
+import { readOnlyRoles } from "~/lib/read-only-roles.server";
 import { redirectToLogin } from "~/lib/login-next";
 import { useOsChrome } from "~/components/os-chrome";
 import { DateField } from "~/components/ui/DateField";
@@ -50,6 +51,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) throw redirectToLogin(request);
   if (await isNonMember(auth, request)) throw redirect("/portal");
+  if ((await readOnlyRoles(auth.user.sub, request)).isAlumni) throw redirect("/community");
 
   const [rooms, core] = await Promise.all([
     prisma.room.findMany({

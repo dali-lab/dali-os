@@ -65,8 +65,23 @@ describe("requireFileShareManager", () => {
       owner: { id: "uploader", name: "Ada Lovelace", isYou: false },
       linkAccess: "Restricted",
       linkPermission: "View",
+      inFolder: true,
+      folderGeneralAccess: { linkAccess: "Restricted", linkPermission: "View" },
+      effectiveGeneralAccess: { linkAccess: "Restricted", linkPermission: "View" },
       inheritedAccess: { kind: "folder", name: "Finance" },
     });
+  });
+
+  it("shows what an Inherit file gets from its folder, or from the space default outside one", async () => {
+    m.projectFile.findUnique.mockResolvedValue({ ...FILE, linkAccess: "Inherit" });
+    expect((await requireFileShareManager("f1", "manager")).effectiveGeneralAccess).toEqual({
+      linkAccess: "Restricted",
+      linkPermission: "View",
+    });
+    m.projectFile.findUnique.mockResolvedValue({ ...FILE, linkAccess: "Inherit", folderPageId: null });
+    const ctx = await requireFileShareManager("f1", "manager");
+    expect(ctx.inFolder).toBe(false);
+    expect(ctx.effectiveGeneralAccess).toEqual({ linkAccess: "LabMembers", linkPermission: "Edit" });
   });
 
   it("names the owner of a My Drive file and shows no inherited access", async () => {
@@ -174,6 +189,13 @@ describe("unshareFile", () => {
 });
 
 describe("setFileGeneralAccess", () => {
+  it("accepts Inherit and stores it with a View role", async () => {
+    expect(await setFileGeneralAccess("f1", "manager", { linkAccess: "Inherit", linkPermission: "Edit" })).toEqual({
+      linkAccess: "Inherit",
+      linkPermission: "View",
+    });
+  });
+
   it("opens the file to lab members at the chosen level and emits file.access_changed", async () => {
     expect(await setFileGeneralAccess("f1", "manager", { linkAccess: "LabMembers", linkPermission: "Edit" })).toEqual({
       linkAccess: "LabMembers",

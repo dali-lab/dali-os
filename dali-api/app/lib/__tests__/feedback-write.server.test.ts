@@ -34,7 +34,7 @@ beforeEach(() => {
 
 describe("feedback posts", () => {
   it("emits created with the author as actor", async () => {
-    await createFeedbackPost({ authorId: "ada", body: "b", screenshotKey: null, pagePath: null }, request);
+    await createFeedbackPost({ authorId: "ada", body: "b", screenshotKey: null, pagePath: null, alumni: false }, request);
     expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
       type: "feedback_post.created",
       entityId: "f1",
@@ -47,7 +47,7 @@ describe("feedback posts", () => {
   it("emits nothing when the insert throws", async () => {
     db.feedbackPost.create.mockRejectedValue(new Error("down"));
     await expect(
-      createFeedbackPost({ authorId: "ada", body: "b", screenshotKey: null, pagePath: null }),
+      createFeedbackPost({ authorId: "ada", body: "b", screenshotKey: null, pagePath: null, alumni: false }),
     ).rejects.toThrow("down");
     expect(emit).not.toHaveBeenCalled();
   });

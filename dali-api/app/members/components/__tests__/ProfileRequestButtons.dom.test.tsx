@@ -23,8 +23,7 @@ async function mount(overrides: Partial<Props>) {
     isSelf: false,
     openTo: { coffeeChats: false, resumeReviews: false },
     firstName: "Ada",
-    coffeeChatSent: false,
-    resumeReviewSent: false,
+    requests: { coffeeChat: { state: "open" }, resumeReview: { state: "open" }, history: [] },
     ...overrides,
   };
   const Stub = createRoutesStub([{ path: "/", Component: () => createElement(DialogProvider, null, createElement(ProfileRequestButtons, props)) }]);
@@ -64,11 +63,82 @@ describe("ProfileRequestButtons", () => {
     expect(container.querySelectorAll("button")).toHaveLength(0);
   });
 
-  it("keeps a sent coffee chat disabled without affecting the resume review button", async () => {
-    await mount({ openTo: { coffeeChats: true, resumeReviews: true }, coffeeChatSent: true });
+  it("keeps a waiting coffee chat disabled without affecting the resume review button", async () => {
+    await mount({
+      openTo: { coffeeChats: true, resumeReviews: true },
+      requests: { coffeeChat: { state: "waiting" }, resumeReview: { state: "open" }, history: [] },
+    });
     const [coffee, resume] = Array.from(container.querySelectorAll("button"));
     expect(coffee.textContent?.trim()).toBe("Coffee chat invite sent");
     expect(coffee.disabled).toBe(true);
     expect(resume.disabled).toBe(false);
+  });
+
+  it("disables a declined kind and says when it opens again, leaving the other kind on", async () => {
+    await mount({
+      openTo: { coffeeChats: true, resumeReviews: true },
+      requests: {
+        coffeeChat: { state: "cooldown", opensAt: "2027-01-02T17:00:00Z" },
+        resumeReview: { state: "open" },
+        history: [],
+      },
+    });
+    const [coffee, resume] = Array.from(container.querySelectorAll("button"));
+    expect(coffee.textContent?.trim()).toBe("Coffee chat");
+    expect(coffee.disabled).toBe(true);
+    expect(resume.disabled).toBe(false);
+    expect(container.textContent).toContain("Another coffee chat can be requested on Jan 2.");
+  });
+
+  it("hides the history section when there are no requests", async () => {
+    await mount({ openTo: { coffeeChats: true, resumeReviews: false } });
+    expect(container.textContent).not.toContain("Requests between you");
+  });
+
+  it("lists the history newest first with the decline reason quoted", async () => {
+    await mount({
+      openTo: { coffeeChats: true, resumeReviews: false },
+      requests: {
+        coffeeChat: { state: "open" },
+        resumeReview: { state: "open" },
+        history: [
+          { id: "b", kind: "CoffeeChat", direction: "sent", status: "Declined", createdAt: "2026-11-30T15:00:00Z", respondedAt: "2026-12-03T15:00:00Z", declineReason: "Traveling until January" },
+          { id: "a", kind: "ResumeReview", direction: "sent", status: "Accepted", createdAt: "2026-10-01T15:00:00Z", respondedAt: "2026-10-12T15:00:00Z", declineReason: null },
+        ],
+      },
+    });
+    const items = Array.from(container.querySelectorAll("li")).map((li) => li.textContent);
+    expect(items[0]).toContain("Declined Dec 3");
+    expect(items[0]).toContain("\u201CTraveling until January\u201D");
+    expect(items[1]).toContain("Accepted Oct 12");
+  });
+
+  it("shows the history to a recipient even when the member is open to nothing, with Accept and Decline on a waiting request", async () => {
+    await mount({
+      requests: {
+        coffeeChat: { state: "open" },
+        resumeReview: { state: "open" },
+        history: [
+          { id: "r1", kind: "CoffeeChat", direction: "received", status: "Pending", createdAt: "2026-12-06T15:00:00Z", respondedAt: null, declineReason: null },
+        ],
+      },
+    });
+    expect(container.textContent).toContain("Coffee chat from Ada");
+    expect(container.textContent).toContain("Received Dec 6, waiting");
+    expect(labels()).toEqual(["Accept", "Decline"]);
+  });
+
+  it("does not offer answers on a request the viewer sent", async () => {
+    await mount({
+      requests: {
+        coffeeChat: { state: "waiting" },
+        resumeReview: { state: "open" },
+        history: [
+          { id: "s1", kind: "CoffeeChat", direction: "sent", status: "Pending", createdAt: "2026-12-06T15:00:00Z", respondedAt: null, declineReason: null },
+        ],
+      },
+    });
+    expect(labels()).not.toContain("Accept");
+    expect(container.textContent).toContain("Sent Dec 6, waiting");
   });
 });

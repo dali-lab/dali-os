@@ -18,7 +18,6 @@ vi.mock("~/lib/mentions.server", () => ({
   extractHandlesFromText: vi.fn(() => []),
   resolveHandles: vi.fn().mockResolvedValue([]),
   notifyMentions: vi.fn(),
-  pageDocLink: vi.fn(() => "/"),
 }));
 vi.mock("~/projects/lib/file-notifications.server", () => ({ notifyFileComment: vi.fn() }));
 vi.mock("~/lib/pageAccess.server", () => ({ getPageAccess: vi.fn() }));

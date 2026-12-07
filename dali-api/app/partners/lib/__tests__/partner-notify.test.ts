@@ -39,7 +39,7 @@ describe("partnerNotifyRecipients", () => {
     const ids = await partnerNotifyRecipients();
 
     expect(mockPrisma.coreAssignment.findMany).toHaveBeenCalledWith({
-      where: { termId: { in: ["t1"] } },
+      where: { termId: { in: ["t1"] }, user: { membershipStatus: { not: "Alumni" } } },
       select: { userId: true },
     });
     expect([...new Set(ids)].sort()).toEqual(["admin1", "core1", "env1"]);

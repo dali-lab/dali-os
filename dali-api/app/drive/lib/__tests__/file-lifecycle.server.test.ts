@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/s3.server", () => ({ deleteObjects: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("~/lib/events/emit.server", async (orig) => ({
   ...(await orig<typeof import("~/lib/events/emit.server")>()),
   emit: vi.fn().mockResolvedValue(undefined),
@@ -8,6 +9,7 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
 
 import { prisma } from "~/lib/db.server";
 import { emit } from "~/lib/events/emit.server";
+import { deleteObjects } from "~/lib/s3.server";
 import {
   addFileVersion,
   createFileWithVersion,
@@ -31,6 +33,7 @@ beforeEach(() => {
   db.projectFile.findUnique.mockResolvedValue(PLACE);
   db.projectFile.updateMany.mockResolvedValue({ count: 1 });
   db.projectFile.update.mockResolvedValue({});
+  db.projectFileVersion.findMany.mockResolvedValue([]);
 });
 
 describe("createFileWithVersion", () => {
@@ -61,6 +64,21 @@ describe("createFileWithVersion", () => {
     });
   });
 
+  it("starts a file placed in a folder as Inherit, and leaves a top-level file at the default", async () => {
+    await createFileWithVersion({
+      actorId: "u1",
+      file: { title: "In folder", projectId: "p1", folderPageId: "fo1" },
+      version: VERSION,
+    });
+    await createFileWithVersion({
+      actorId: "u1",
+      file: { title: "Top", projectId: "p1", folderPageId: null },
+      version: VERSION,
+    });
+    expect(db.projectFile.create.mock.calls[0][0].data.linkAccess).toBe("Inherit");
+    expect(db.projectFile.create.mock.calls[1][0].data).not.toHaveProperty("linkAccess");
+  });
+
   it("carries the workspace and the MCP tag", async () => {
     await createFileWithVersion({
       actorId: "u1",
@@ -73,6 +91,7 @@ describe("createFileWithVersion", () => {
       workspaceType: "Member",
       workspaceId: "u1",
       folderPageId: "fo1",
+      linkAccess: "Inherit",
     });
     expect(emit).toHaveBeenCalledWith(
       db,
@@ -191,6 +210,14 @@ describe("restoreFile", () => {
     });
   });
 
+  it("detaches the file from its trashed folder when re-homing it", async () => {
+    await restoreFile({ fileId: "f1", actorId: "u1", rehome: true });
+    expect(db.projectFile.update).toHaveBeenCalledWith({
+      where: { id: "f1" },
+      data: { archivedAt: null, folderPageId: null },
+    });
+  });
+
   it("emits nothing when the update throws", async () => {
     db.projectFile.update.mockRejectedValueOnce(new Error("boom"));
     await expect(restoreFile({ fileId: "f1", actorId: "u1" })).rejects.toThrow("boom");
@@ -212,10 +239,61 @@ describe("purgeFile", () => {
     });
   });
 
+  it("records the system as the actor when no member purges it", async () => {
+    await purgeFile({ fileId: "f1", actorId: null });
+    expect(vi.mocked(emit).mock.calls[0][1]).toMatchObject({ actor: { kind: "system" } });
+  });
+
   it("emits nothing when the delete throws", async () => {
     db.projectFile.delete.mockRejectedValueOnce(new Error("boom"));
     await expect(purgeFile({ fileId: "f1", actorId: "u1" })).rejects.toThrow("boom");
     expect(emit).not.toHaveBeenCalled();
+  });
+
+  describe("stored objects", () => {
+    const versions = (...keys: string[]) => keys.map((s3Key) => ({ s3Key }));
+
+    it("deletes the object of every version once the row is gone", async () => {
+      db.projectFileVersion.findMany
+        .mockResolvedValueOnce(versions("uploads/a", "uploads/b"))
+        .mockResolvedValueOnce([]);
+      await purgeFile({ fileId: "f1", actorId: "u1" });
+      expect(deleteObjects).toHaveBeenCalledExactlyOnceWith(["uploads/a", "uploads/b"]);
+      expect(db.projectFile.delete.mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(deleteObjects).mock.invocationCallOrder[0]);
+    });
+
+    it("keeps an object another version row still points at", async () => {
+      db.projectFileVersion.findMany
+        .mockResolvedValueOnce(versions("uploads/a", "uploads/b"))
+        .mockResolvedValueOnce(versions("uploads/b"));
+      await purgeFile({ fileId: "f1", actorId: "u1" });
+      expect(deleteObjects).toHaveBeenCalledExactlyOnceWith(["uploads/a"]);
+    });
+
+    it("deletes nothing when the file has no versions or every key is still used", async () => {
+      await purgeFile({ fileId: "f1", actorId: "u1" });
+      db.projectFileVersion.findMany.mockResolvedValueOnce(versions("uploads/a")).mockResolvedValueOnce(versions("uploads/a"));
+      await purgeFile({ fileId: "f1", actorId: "u1" });
+      expect(deleteObjects).not.toHaveBeenCalled();
+    });
+
+    it("does not touch storage when the row delete fails", async () => {
+      db.projectFileVersion.findMany.mockResolvedValueOnce(versions("uploads/a"));
+      db.projectFile.delete.mockRejectedValueOnce(new Error("boom"));
+      await expect(purgeFile({ fileId: "f1", actorId: "u1" })).rejects.toThrow("boom");
+      expect(deleteObjects).not.toHaveBeenCalled();
+    });
+
+    it("logs a storage failure without undoing the purge", async () => {
+      const log = vi.spyOn(console, "error").mockImplementation(() => {});
+      db.projectFileVersion.findMany.mockResolvedValueOnce(versions("uploads/a")).mockResolvedValueOnce([]);
+      vi.mocked(deleteObjects).mockRejectedValueOnce(new Error("s3 down"));
+      await expect(purgeFile({ fileId: "f1", actorId: "u1" })).resolves.toBeUndefined();
+      await new Promise((r) => setTimeout(r, 0));
+      expect(emit).toHaveBeenCalled();
+      expect(log).toHaveBeenCalledWith(expect.stringContaining("could not delete"), "f1", "s3 down");
+      log.mockRestore();
+    });
   });
 });
 
@@ -230,6 +308,20 @@ describe("moveFile", () => {
       actor: { kind: "member", userId: "u1" },
       data: { fromFolderPageId: "old", toFolderPageId: "new" },
       request,
+    });
+  });
+
+  it("writes the scope columns and title it is given in the same update as the folder", async () => {
+    db.projectFile.findUnique.mockResolvedValue({ folderPageId: "old" });
+    await moveFile({
+      fileId: "f1",
+      folderPageId: "new",
+      actorId: "u1",
+      data: { projectId: null, workspaceType: "Lab", workspaceId: null, title: "Plan (2)" },
+    });
+    expect(db.projectFile.update).toHaveBeenCalledWith({
+      where: { id: "f1" },
+      data: { projectId: null, workspaceType: "Lab", workspaceId: null, title: "Plan (2)", folderPageId: "new" },
     });
   });
 

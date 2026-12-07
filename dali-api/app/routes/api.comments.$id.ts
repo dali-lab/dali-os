@@ -5,6 +5,7 @@ import { requireAuth, forbidden } from "~/lib/auth";
 import { isCore } from "~/lib/roles";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { deleteDocComment, updateDocCommentBody } from "~/lib/doc-comments.server";
+import { liveComment } from "~/lib/comment-target";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { addReaction, commentReactionStore } from "~/lib/reactions.server";
 import { publishCommentChange } from "~/lib/comment-events.server";
@@ -34,8 +35,7 @@ import { bodySegmentsSchema } from "~/lib/comment-body-schema";
 //   DELETE:
 //     doc     → Core, or comment author (members + partners may delete own)
 //     file    → Core only
-//     pagedoc → Core, or comment author
-
+// 
 export async function action({ request, params }: Route.ActionArgs) {
   const preflight = handlePreflight(request);
   if (preflight) return preflight;
@@ -46,10 +46,12 @@ export async function action({ request, params }: Route.ActionArgs) {
     return withCors(request, Response.json({ error: "Method not allowed" }, { status: 405 }));
   }
 
-  const comment = await prisma.docComment.findUnique({
-    where: { id: params.id },
-    select: { id: true, authorId: true, targetType: true, targetId: true, parentId: true },
-  });
+  const comment = liveComment(
+    await prisma.docComment.findUnique({
+      where: { id: params.id },
+      select: { id: true, authorId: true, targetType: true, targetId: true, parentId: true },
+    }),
+  );
   if (!comment) {
     return withCors(request, Response.json({ error: "Comment not found" }, { status: 404 }));
   }
@@ -63,7 +65,7 @@ export async function action({ request, params }: Route.ActionArgs) {
       // File artifact feedback is a Core-managed surface.
       canDelete = core;
     } else {
-      // doc + pagedoc: author can always delete their own; Core can delete any.
+      // doc: author can always delete their own; Core can delete any.
       canDelete = core || isAuthor;
     }
     if (!canDelete) return forbidden(request);
@@ -190,14 +192,14 @@ export async function action({ request, params }: Route.ActionArgs) {
     const emoji = emojiParsed.data;
 
     // Permission: same as canComment — viewer with read+comment access.
-    // For doc targets, delegate to getPageAccess; for file/pagedoc, the
+    // For doc targets, delegate to getPageAccess; for file, the
     // requireAuth check plus existing membership is sufficient (same logic
     // as the GET loader in api.comments.ts canReadTarget).
     if (comment.targetType === "doc") {
       const access = await getPageAccess(auth.user.sub, comment.targetId);
       if (!access.canComment) return forbidden(request);
     }
-    // file + pagedoc: being authenticated and having an existing comment row
+    // file: being authenticated and having an existing comment row
     // already implies access; no additional check needed.
 
     if (intent === "react") {

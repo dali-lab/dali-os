@@ -80,7 +80,7 @@ function OpenToMenu({ openTo }: { openTo: CommunityViewData["openTo"] }) {
         <div>
           <h2 className="text-sm font-semibold text-foreground">I'm open to</h2>
           <p className="mt-1 text-xs text-os-grey">
-            Others can ask you for these from your profile. Requests stay anonymous until you say yes.
+            Others can ask you for these from your profile. A request shows who sent it, and you can accept or decline it.
           </p>
         </div>
         <OpenToSwitch field="coffeeChats" label="Coffee chats" icon={Coffee} initial={openTo.coffeeChats} />

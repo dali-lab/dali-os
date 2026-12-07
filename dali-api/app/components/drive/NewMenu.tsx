@@ -13,7 +13,7 @@ import { createNotebookRequest, sendJson } from "~/components/notebooks/notebook
 import { NewDeckFromTemplate } from "~/components/slides/templates/NewDeckFromTemplate";
 import { applyTemplateToDeck, type TemplateRow as SlideTemplateRow } from "~/components/slides/templates/templates-client";
 import type { DriveScope } from "~/routes/drive.hub";
-import { scopeKindOf, resolveWorkspaceId, educationCreateBlock, type ScopeActions } from "~/components/drive/scope-actions";
+import { scopeKindOf, resolveWorkspaceId, educationCreateBlock, groupRootBlock, formPlacement, type ScopeActions } from "~/components/drive/scope-actions";
 
 // The New ▾ button in the header. Creates into the current scope + folder via
 // the scope's action factory; Lab adds form/agreement/template extras. Hidden
@@ -37,7 +37,7 @@ export function CreateLabel({
 }
 
 export type NotebookPlacement =
-  | { kind: "ready"; workspaceType: "Lab" | "Project"; workspaceId: string | null; parentPageId: string | null }
+  | { kind: "ready"; workspaceType: "Lab" | "Core" | "Project"; workspaceId: string | null; parentPageId: string | null }
   | { kind: "blocked"; reason: string }
   | { kind: "unavailable" };
 
@@ -46,6 +46,7 @@ export function notebookPlacement(scope: DriveScope, currentFolderId: string | n
   const kind = scopeKindOf(scope.id);
   const parentPageId = currentFolderId ?? scope.rootFolderId ?? null;
   if (kind === "lab") return { kind: "ready", workspaceType: "Lab", workspaceId: null, parentPageId };
+  if (kind === "core") return { kind: "ready", workspaceType: "Core", workspaceId: null, parentPageId };
   if (kind === "project") return { kind: "ready", workspaceType: "Project", workspaceId: scope.id, parentPageId };
   if (kind === "projects-group") {
     const projectId = resolveWorkspaceId(scope.items, currentFolderId);
@@ -85,8 +86,9 @@ export function NewMenu({
   const dialog = useDialog();
   const toast = useToast();
   const isEducation = scopeKindOf(scope.id) === "education-group";
-  const docBlock = isEducation ? educationCreateBlock(scope.items, currentFolderId, "FreeForm") : null;
-  const folderBlock = isEducation ? educationCreateBlock(scope.items, currentFolderId, "Folder") : null;
+  const rootBlock = groupRootBlock(scope, currentFolderId);
+  const docBlock = isEducation ? educationCreateBlock(scope.items, currentFolderId, "FreeForm") : rootBlock;
+  const folderBlock = isEducation ? educationCreateBlock(scope.items, currentFolderId, "Folder") : rootBlock;
   const notebook = notebookPlacement(scope, currentFolderId);
   const slidesEnabled = useFeatureFlag("drive-slides");
   const pptxInput = useRef<HTMLInputElement>(null);
@@ -162,17 +164,19 @@ export function NewMenu({
       validate: (v) => (v.trim() ? null : "Enter a name"),
     });
     if (name === null) return;
-    const folderPageId = currentFolderId ?? scope.rootFolderId ?? null;
+    const placement = formPlacement(scope, currentFolderId);
     const formData = new FormData();
     formData.set("intent", "create-form");
     formData.set("name", name.trim());
-    if (folderPageId) formData.set("folderPageId", folderPageId);
+    if (placement.folderPageId) formData.set("folderPageId", placement.folderPageId);
+    if (placement.workspaceType) formData.set("workspaceType", placement.workspaceType);
+    if (placement.workspaceId) formData.set("workspaceId", placement.workspaceId);
     const res = await fetch("/api/forms", { method: "POST", body: formData, credentials: "include" });
-    const json = await res.json() as { ok?: boolean; formId?: string };
+    const json = (await res.json().catch(() => ({}))) as { ok?: boolean; formId?: string; error?: string };
     if (json.ok && json.formId) {
       window.location.assign(`/forms/edit/${json.formId}`);
     } else {
-      toast.error("Couldn't create the form");
+      toast.error(json.error ?? "Couldn't create the form");
     }
   }
 
@@ -234,7 +238,7 @@ export function NewMenu({
         if (file) void createSlidesFromPowerPoint(file);
       }}
     />
-    <NewDeckFromTemplate open={deckTemplatesOpen} projectId={templateProjectId} onPick={(row) => void createSlidesFromTemplate(row)} onClose={() => setDeckTemplatesOpen(false)} />
+    <NewDeckFromTemplate open={deckTemplatesOpen} projectId={templateProjectId} core={notebook.kind === "ready" && notebook.workspaceType === "Core"} onPick={(row) => void createSlidesFromTemplate(row)} onClose={() => setDeckTemplatesOpen(false)} />
     <Menu
       align="right"
       ariaLabel={`New in ${label}`}
@@ -323,15 +327,17 @@ export function NewMenu({
           </CreateLabel>
         </Menu.Item>
       )}
-      <Menu.Item icon={<ClipboardList className="w-3.5 h-3.5" />} onSelect={() => void createForm()}>
-        <span data-testid="drive-new-form">New form</span>
+      <Menu.Item icon={<ClipboardList className="w-3.5 h-3.5" />} disabled={rootBlock !== null} onSelect={() => void createForm()}>
+        <CreateLabel testId="drive-new-form" blockedReason={rootBlock}>
+          New form
+        </CreateLabel>
       </Menu.Item>
       {scope.id === "core" && canManageAgreements && (
         <Menu.Item icon={<FileSignature className="w-3.5 h-3.5" />} onSelect={() => void createAgreement()}>
           <span data-testid="drive-new-agreement">New agreement</span>
         </Menu.Item>
       )}
-      {scope.id === "hiring" && canManageAgreements && (
+      {scope.id === "core" && canManageAgreements && (
         <Menu.Item icon={<ClipboardList className="w-3.5 h-3.5" />} onSelect={() => void createRubric()}>
           <span data-testid="drive-new-rubric">New rubric</span>
         </Menu.Item>
@@ -339,14 +345,18 @@ export function NewMenu({
       {scope.id !== "mine" && (
         <>
           <Menu.Separator />
-          <Menu.Item icon={<LayoutTemplate className="w-3.5 h-3.5" />} onSelect={onTemplate}>
-            <span data-testid="drive-new-template">From template…</span>
+          <Menu.Item icon={<LayoutTemplate className="w-3.5 h-3.5" />} disabled={rootBlock !== null} onSelect={onTemplate}>
+            <CreateLabel testId="drive-new-template" blockedReason={rootBlock}>
+              From template…
+            </CreateLabel>
           </Menu.Item>
         </>
       )}
       <Menu.Separator />
-      <Menu.Item icon={<Upload className="w-3.5 h-3.5" />} disabled={uploading} onSelect={onUploadClick}>
-        <span data-testid={`drive-new-upload-${scope.id}`}>{uploading ? "Uploading…" : "Upload files"}</span>
+      <Menu.Item icon={<Upload className="w-3.5 h-3.5" />} disabled={uploading || rootBlock !== null} onSelect={onUploadClick}>
+        <CreateLabel testId={`drive-new-upload-${scope.id}`} blockedReason={rootBlock}>
+          {uploading ? "Uploading…" : "Upload files"}
+        </CreateLabel>
       </Menu.Item>
     </Menu>
     </>

@@ -20,10 +20,10 @@ vi.mock("~/members/lib/personal-notes.server", () => ({
   NoteNotFoundError: class extends Error {},
   requireNoteOwner: vi.fn(),
 }));
-vi.mock("~/drive/lib/page-names.server", () => ({ assertUniqueName: vi.fn() }));
+vi.mock("~/drive/lib/page-names.server", () => ({ uniqueTitle: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
-import { assertUniqueName } from "~/drive/lib/page-names.server";
+import { uniqueTitle } from "~/drive/lib/page-names.server";
 import { createNote, updateNote } from "../personal-notes-actions.server";
 
 const m = prisma as any;
@@ -34,12 +34,13 @@ beforeEach(() => {
   m.page.findFirst.mockResolvedValue(null);
   m.page.create.mockResolvedValue({ id: "n1" });
   m.page.findUniqueOrThrow.mockResolvedValue({ kind: "FreeForm", title: "Old", parentPageId: "f1" });
+  vi.mocked(uniqueTitle).mockImplementation(async ({ title }) => title);
 });
 
 describe("createNote names", () => {
   it("checks the name among the owner's items in the same place", async () => {
     await createNote("u1", { title: " Ideas ", kind: "Whiteboard" });
-    expect(assertUniqueName).toHaveBeenCalledWith({
+    expect(uniqueTitle).toHaveBeenCalledWith({
       workspaceType: "Member",
       workspaceId: "u1",
       parentPageId: null,
@@ -48,17 +49,17 @@ describe("createNote names", () => {
     });
   });
 
-  it("creates nothing when the name is taken", async () => {
-    vi.mocked(assertUniqueName).mockRejectedValue(new Error("taken"));
-    await expect(createNote("u1", { title: "Ideas" })).rejects.toThrow("taken");
-    expect(m.page.create).not.toHaveBeenCalled();
+  it("stores the numbered title when the name is taken", async () => {
+    vi.mocked(uniqueTitle).mockResolvedValue("Ideas 2");
+    await createNote("u1", { title: "Ideas" });
+    expect(m.page.create.mock.calls[0][0].data.title).toBe("Ideas 2");
   });
 });
 
 describe("updateNote names", () => {
   it("checks a rename against the folder the note is in, excluding itself", async () => {
     await updateNote("n1", "u1", { title: "New" });
-    expect(assertUniqueName).toHaveBeenCalledWith({
+    expect(uniqueTitle).toHaveBeenCalledWith({
       workspaceType: "Member",
       workspaceId: "u1",
       parentPageId: "f1",
@@ -68,22 +69,14 @@ describe("updateNote names", () => {
     });
   });
 
-  it("checks a move with the title it already has", async () => {
-    m.page.findUnique.mockResolvedValue({ workspaceType: "Member", workspaceId: "u1", kind: "Folder" });
-    await updateNote("n1", "u1", { parentPageId: null });
-    expect(assertUniqueName).toHaveBeenCalledWith(
-      expect.objectContaining({ parentPageId: null, title: "Old", excludeId: "n1" }),
-    );
-  });
-
-  it("updates nothing when the name is taken", async () => {
-    vi.mocked(assertUniqueName).mockRejectedValue(new Error("taken"));
-    await expect(updateNote("n1", "u1", { title: "New" })).rejects.toThrow("taken");
-    expect(m.page.update).not.toHaveBeenCalled();
+  it("writes the numbered title when the name is taken", async () => {
+    vi.mocked(uniqueTitle).mockResolvedValue("New 2");
+    await updateNote("n1", "u1", { title: "New" });
+    expect(m.page.update.mock.calls[0][0].data.title).toBe("New 2");
   });
 
   it("does not check an icon change", async () => {
     await updateNote("n1", "u1", { iconEmoji: "x" });
-    expect(assertUniqueName).not.toHaveBeenCalled();
+    expect(uniqueTitle).not.toHaveBeenCalled();
   });
 });

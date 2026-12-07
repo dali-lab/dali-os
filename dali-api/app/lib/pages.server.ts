@@ -1,7 +1,7 @@
 import { trashPage } from "~/drive/lib/page-trash.server";
 import { prisma } from "~/lib/db.server";
 import type { PageKind } from "~/generated/prisma/client";
-import { assertUniqueName } from "~/drive/lib/page-names.server";
+import { uniqueTitle } from "~/drive/lib/page-names.server";
 import { syncMeetingShares } from "~/calendar/lib/meeting-shares.server";
 import { ensureLiveDeck } from "~/lib/live-deck.server";
 import { updateProjectSettings } from "~/projects/lib/project-settings.server";
@@ -47,15 +47,16 @@ export async function createProjectPage(input: {
 }): Promise<{ id: string }> {
   const parentPageId = input.parentPageId ?? null;
   return withLiveDeck(input.kind, input.createdById, inSiblingScope("Project", input.projectId, parentPageId, async (tx) => {
-    if (!input.meetingNoteId && !input.meetingWhiteboardId && !input.notebookKey) {
-      await assertUniqueName({
-        workspaceType: "Project",
-        workspaceId: input.projectId,
-        parentPageId,
-        kind: input.kind ?? "FreeForm",
-        title: input.title,
-      });
-    }
+    const title =
+      !input.meetingNoteId && !input.meetingWhiteboardId && !input.notebookKey
+        ? await uniqueTitle({
+            workspaceType: "Project",
+            workspaceId: input.projectId,
+            parentPageId,
+            kind: input.kind ?? "FreeForm",
+            title: input.title,
+          })
+        : input.title;
     const last = await tx.page.findFirst({
       where: { workspaceType: "Project", workspaceId: input.projectId, parentPageId },
       orderBy: { position: "desc" },
@@ -68,7 +69,7 @@ export async function createProjectPage(input: {
         data: {
           workspaceType: "Project",
           workspaceId: input.projectId,
-          title: input.title,
+          title,
           kind: input.kind ?? "FreeForm",
           position,
           parentPageId,
@@ -77,6 +78,9 @@ export async function createProjectPage(input: {
           meetingOccurrenceStart: input.meetingOccurrenceStart ?? null,
           meetingWhiteboardId: input.meetingWhiteboardId ?? null,
           notebookKey: input.notebookKey ?? null,
+          ...(parentPageId && !input.meetingNoteId && !input.meetingWhiteboardId && !input.notebookKey
+            ? { linkAccess: "Inherit" as const }
+            : {}),
         },
         actor: memberActor(input.createdById),
       },
@@ -106,10 +110,14 @@ export async function createLabMeetingPage(input: {
   // is the only thing granting access, rather than leaving a lab-wide link on a
   // page the ancestry walk happens to lock down.
   restricted?: boolean;
+  /** The workspace to file in; Core pages are always Restricted. */
+  workspace?: "Lab" | "Core";
 }): Promise<{ id: string }> {
   const parentPageId = input.parentPageId ?? null;
+  const workspaceType = input.workspace ?? "Lab";
+  const restricted = input.restricted || workspaceType === "Core";
   const last = await prisma.page.findFirst({
-    where: { workspaceType: "Lab", workspaceId: null, parentPageId },
+    where: { workspaceType, workspaceId: null, parentPageId },
     orderBy: { position: "desc" },
     select: { position: true },
   });
@@ -117,7 +125,7 @@ export async function createLabMeetingPage(input: {
 
   return withLiveDeck(input.kind, input.createdById, createPage({
     data: {
-      workspaceType: "Lab",
+      workspaceType,
       workspaceId: null,
       title: input.title,
       kind: input.kind ?? "FreeForm",
@@ -128,8 +136,8 @@ export async function createLabMeetingPage(input: {
       meetingOccurrenceStart: input.meetingOccurrenceStart ?? null,
       meetingWhiteboardId: input.meetingWhiteboardId ?? null,
       notebookKey: input.notebookKey ?? null,
-      linkAccess: input.restricted ? "Restricted" : "LabMembers",
-      linkPermission: input.restricted ? "View" : "Edit",
+      linkAccess: restricted ? "Restricted" : "LabMembers",
+      linkPermission: restricted ? "View" : "Edit",
     },
     actor: memberActor(input.createdById),
   }));
@@ -138,7 +146,7 @@ export async function createLabMeetingPage(input: {
 // ─── Meeting notebooks ───────────────────────────────────────────────────────
 
 export type MeetingNotebookDestination = {
-  workspaceType: "Lab" | "Project";
+  workspaceType: "Lab" | "Project" | "Core";
   workspaceId: string | null;
   /** The folder a new notebook is filed in. */
   parentPageId: string | null;
@@ -179,7 +187,11 @@ export async function ensureMeetingNotebook(
     const page =
       input.workspaceType === "Project" && input.workspaceId
         ? await createProjectPage({ projectId: input.workspaceId, ...fields })
-        : await createLabMeetingPage({ ...fields, restricted: input.restricted });
+        : await createLabMeetingPage({
+            ...fields,
+            restricted: input.restricted,
+            ...(input.workspaceType === "Core" ? { workspace: "Core" as const } : {}),
+          });
     return { id: page.id, created: true };
   } catch (err) {
     // Two notes for the same notebook created at once: the unique key lets one
@@ -331,13 +343,14 @@ export async function pageDepth(startId: string): Promise<number> {
  */
 export async function collectSubtree(
   rootId: string,
+  opts: { includeArchived?: boolean } = {},
 ): Promise<{ ids: string[]; height: number }> {
   const out: string[] = [];
   let frontier = [rootId];
   let height = 0;
   for (let depth = 0; depth < MAX_PAGE_DEPTH && frontier.length > 0; depth++) {
     const children = await prisma.page.findMany({
-      where: { parentPageId: { in: frontier }, archivedAt: null },
+      where: { parentPageId: { in: frontier }, ...(opts.includeArchived ? {} : { archivedAt: null }) },
       select: { id: true },
     });
     const ids = children.map((c) => c.id).filter((id) => !out.includes(id) && id !== rootId);
@@ -389,18 +402,21 @@ export async function createLabPage(input: {
    *  created inside a scoped drive (e.g. Core), so the scope governs access and
    *  the "everyone in the lab" link grant doesn't silently widen them. */
   restricted?: boolean;
+  /** The workspace to file in; a top-level Core page is Restricted by the space default. */
+  workspace?: "Lab" | "Core";
 }): Promise<{ id: string }> {
   const parentPageId = input.parentPageId ?? null;
-  return withLiveDeck(input.kind, input.createdById, inSiblingScope("Lab", null, parentPageId, async (tx) => {
-    await assertUniqueName({
-      workspaceType: "Lab",
+  const workspaceType = input.workspace ?? "Lab";
+  return withLiveDeck(input.kind, input.createdById, inSiblingScope(workspaceType, null, parentPageId, async (tx) => {
+    const title = await uniqueTitle({
+      workspaceType,
       workspaceId: null,
       parentPageId,
       kind: input.kind ?? "FreeForm",
       title: input.title,
     });
     const last = await tx.page.findFirst({
-      where: { workspaceType: "Lab", workspaceId: null, parentPageId },
+      where: { workspaceType, workspaceId: null, parentPageId },
       orderBy: { position: "desc" },
       select: { position: true },
     });
@@ -409,15 +425,18 @@ export async function createLabPage(input: {
     return createPage(
       {
         data: {
-          workspaceType: "Lab",
+          workspaceType,
           workspaceId: null,
-          title: input.title,
+          title,
           kind: input.kind ?? "FreeForm",
           position,
           parentPageId,
           createdById: input.createdById,
-          linkAccess: input.restricted ? "Restricted" : "LabMembers",
-          linkPermission: input.restricted ? "View" : "Edit",
+          ...(input.restricted
+            ? { linkAccess: "Restricted" as const, linkPermission: "View" as const }
+            : parentPageId || workspaceType === "Core"
+              ? { linkAccess: "Inherit" as const, linkPermission: "View" as const }
+              : { linkAccess: "LabMembers" as const, linkPermission: "Edit" as const }),
         },
         actor: memberActor(input.createdById),
       },

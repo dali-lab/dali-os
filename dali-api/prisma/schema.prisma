@@ -174,6 +174,7 @@ model User {
   // Set when an alumnus finishes the first-login profile flow (alumni-onboarding).
   alumniOnboardedAt   DateTime?
   alumniOnboardingStep String?
+  alumniConfirmedFields String[] @default([])
   linkedinUrl         String?
   // The member's current resume (PDF). Private: the member and admins only,
   // served through /api/members/:id/resume, never api/upload/url.
@@ -494,7 +495,7 @@ model WorkExperience {
   location    String?
   workMode    WorkMode?
   // First of the month, UTC. A null endDate is a current job.
-  startDate   DateTime
+  startDate   DateTime?
   endDate     DateTime?
 
   @@index([userId, startDate])
@@ -511,9 +512,7 @@ enum CoffeeChatKind {
   ResumeReview
 }
 
-// An anonymous coffee chat invite sent from someone's profile. The recipient
-// is never shown the sender unless they accept — every read of senderId must
-// go through app/members/lib/coffee-chat.server.ts, which enforces that.
+// A coffee chat or resume review request sent from someone's profile.
 model CoffeeChatInvite {
   id        String   @id @default(cuid())
   createdAt DateTime @default(now())
@@ -524,10 +523,10 @@ model CoffeeChatInvite {
   recipientId String
   recipient   User   @relation("CoffeeChatRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
 
-  // A resume review request rides the same anonymous invite flow.
-  kind        CoffeeChatKind   @default(CoffeeChat)
-  status      CoffeeChatStatus @default(Pending)
-  respondedAt DateTime?
+  kind          CoffeeChatKind   @default(CoffeeChat)
+  status        CoffeeChatStatus @default(Pending)
+  respondedAt   DateTime?
+  declineReason String?
 
   @@index([senderId, recipientId])
   @@index([recipientId])
@@ -1683,6 +1682,8 @@ model FeedbackPost {
   screenshotKey String?
   // The page the author was on when they opened the composer.
   pagePath      String?
+  // Written by an alum: alumni see only these, members and Core see both.
+  alumni        Boolean  @default(false)
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
@@ -1691,6 +1692,7 @@ model FeedbackPost {
   comments  FeedbackComment[]
 
   @@index([createdAt])
+  @@index([alumni, createdAt])
 }
 
 // Same toggle semantics as DocCommentReaction: one row per (post, user, emoji).
@@ -6360,6 +6362,9 @@ enum LinkAccess {
   // Any signed-in partner account with a current org membership.
   Partners
   Public
+  // Take the general access of the nearest folder above that sets one, or the
+  // space default. Only items created inside a folder start here.
+  Inherit
 }
 
 enum LabListingState {
@@ -6377,6 +6382,9 @@ enum WorkspaceType {
   // Unlike the other three, most of these are private to one person; see
   // Page.profileVisible and the PageShare list for how they're opened up.
   Member
+  // Core's own drive: the Core root folder and everything under it, Hiring
+  // included. workspaceId is null.
+  Core
 }
 
 enum PageKind {

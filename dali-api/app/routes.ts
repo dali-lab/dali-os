@@ -253,7 +253,7 @@ export default [
     route("journeys/:domain/:journeyId/preview", "journeys/routes/journeys.$domain.$journeyId.preview.tsx"),
     route("journeys/:domain/:journeyId/preview/:moduleId", "journeys/routes/journeys.$domain.$journeyId.preview.$moduleId.tsx"),
     route("journeys/:domain/:journeyId/:moduleId", "journeys/routes/journeys.$domain.$journeyId.$moduleId.tsx"),
-    // Anonymous coffee chat invite: accept / decline (recipient) or status (sender).
+    // Coffee chat request: accept / decline (recipient) or status (sender).
     route("coffee-chats/:id", "members/routes/coffee-chats.$id.tsx"),
 
     // Education. Literal "manage" segments must precede the :offeringId param
@@ -553,6 +553,7 @@ export default [
   route("api/custom-emoji", "routes/api.custom-emoji.ts"),
   route("api/release-notes", "routes/api.release-notes.ts"),
   route("api/announcements/sent", "routes/api.announcements.sent.ts"),
+  route("api/coffee-chats/waiting", "routes/api.coffee-chats.waiting.ts"),
   route("api/notifications", "routes/api.notifications.ts"),
   route("api/my-tasks", "routes/api.my-tasks.ts"),
   route("api/notifications/stream", "routes/api.notifications.stream.ts"),
@@ -790,11 +791,20 @@ export default [
   route("api/move-destinations", "routes/api.move-destinations.ts"),
   route("api/drive/destinations", "routes/api.drive.destinations.ts"),
   route("api/upcoming-meetings", "routes/api.upcoming-meetings.ts"),
-  // Drive unified tree: placement move for files and forms (Wave 3).
+  // Drive unified tree: move for every item type, through the one item service.
   route("api/drive/move", "routes/api.drive.move.ts"),
-  // Drive unified file upload: scope-agnostic file registration (Lab or Project).
+  // Drive unified file upload: scope-agnostic file registration and name check (Lab, My Drive, project or course).
   route("api/drive/files", "routes/api.drive.files.ts"),
+  route("api/drive/items", "routes/api.drive.items.ts"),
+  route("api/drive/copy", "routes/api.drive.copy.ts"),
+  route("api/drive/home", "routes/api.drive.home.ts"),
+  route("api/drive/home-search", "routes/api.drive.home-search.ts"),
+  route("api/drive/past", "routes/api.drive.past.ts"),
+  route("api/drive/space", "routes/api.drive.space.ts"),
   route("api/drive/download", "routes/api.drive.download.ts"),
+  route("api/drive/preview", "routes/api.drive.preview.ts"),
+  route("api/drive/search", "routes/api.drive.search.ts"),
+  route("api/drive/scope", "routes/api.drive.scope.ts"),
   // Drive Trash: list/restore/purge archived items (docs, files, forms).
   route("api/drive/trash", "routes/api.drive.trash.ts"),
   route("api/pages/:id/template", "routes/api.pages.$id.template.ts"),
@@ -823,7 +833,6 @@ export default [
   route("api/users/resolve", "routes/api.users.resolve.ts"),
 
   // Per-page documentation guides + the member search that backs @-mentions
-  route("api/page-docs/:key", "routes/api.page-docs.$key.ts"),
   route("api/mentions/search", "routes/api.mentions.search.ts"),
   route("api/mentions/card", "routes/api.mentions.card.ts"),
   route("api/custom-hires", "routes/api.custom-hires.ts"),
@@ -995,6 +1004,8 @@ export default [
   route("api/ai/doc", "routes/api.ai.doc.ts"),
   route("api/ask", "routes/api.ask.ts"),
   route("api/ask/starters", "routes/api.ask.starters.ts"),
+  route("api/help/pages", "routes/api.help.pages.ts"),
+  route("api/help/articles/:slug", "routes/api.help.articles.$slug.ts"),
   // Email tab AI tools (draft, rephrase, proofread, translate, search).
   route("api/ai/email", "routes/api.ai.email.ts"),
   route("api/email/contacts", "routes/api.email.contacts.ts"),

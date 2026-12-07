@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { fetchTemplates, type TemplateList } from "./templates-client";
 
-const EMPTY: TemplateList = { templates: [], canSaveToProject: false };
+const EMPTY: TemplateList = { templates: [], canSaveToProject: false, canSaveToCore: false };
 
 export function useTemplates(pageId: string, enabled = true) {
   const [list, setList] = useState<TemplateList>(EMPTY);

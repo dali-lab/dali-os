@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
+vi.mock("~/lib/space-access.server", async () => (await import("~/lib/__tests__/space-access.mock")).openSpaceMock());
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
@@ -10,29 +11,31 @@ vi.mock("~/lib/cors", () => ({
 }));
 vi.mock("~/lib/roles", async (orig) => {
   const real = await orig<typeof import("~/lib/roles")>();
-  return { ...real, isCore: vi.fn(), isLabMemberOrAlum: vi.fn(), isProjectMember: vi.fn() };
+  return { ...real, getUserRoles: vi.fn(), isCore: vi.fn(), isLabMemberOrAlum: vi.fn(), isProjectMember: vi.fn() };
 });
 vi.mock("~/lib/pageAccess.server", () => ({
   getPageAccess: vi.fn(),
+  isUnderGoverningScope: vi.fn(),
+  PAGE_ACCESS_SELECT: {},
 }));
+vi.mock("~/drive/lib/page-ancestry.server", () => ({ loadAncestorChain: vi.fn() }));
 vi.mock("~/lib/audit", () => ({
   logAuditEvent: vi.fn(),
 }));
-vi.mock("~/drive/lib/page-names.server", async (importActual) => ({
-  ...(await importActual<typeof import("~/drive/lib/page-names.server")>()),
-  findNameConflict: vi.fn(),
-  assertUniqueName: vi.fn(),
-}));
-vi.mock("~/education/lib/access.server", () => ({ isOfferingManager: vi.fn() }));
+vi.mock("~/drive/lib/page-names.server", () => ({ uniqueTitle: vi.fn() }));
+vi.mock("~/lib/offering-manager.server", () => ({ isOfferingManager: vi.fn() }));
 vi.mock("~/drive/lib/file-lifecycle.server", () => ({ createFileWithVersion: vi.fn() }));
+vi.mock("~/drive/lib/drive-roots.server", () => ({ findRoot: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
-import { isCore, isLabMemberOrAlum, isProjectMember } from "~/lib/roles";
+import { getUserRoles, isCore, isLabMemberOrAlum, isProjectMember } from "~/lib/roles";
 import { getPageAccess } from "~/lib/pageAccess.server";
-import { isOfferingManager } from "~/education/lib/access.server";
-import { assertUniqueName, PageNameConflictError } from "~/drive/lib/page-names.server";
+import { isOfferingManager } from "~/lib/offering-manager.server";
+import { uniqueTitle } from "~/drive/lib/page-names.server";
+import { loadAncestorChain } from "~/drive/lib/page-ancestry.server";
 import { createFileWithVersion } from "~/drive/lib/file-lifecycle.server";
+import { findRoot } from "~/drive/lib/drive-roots.server";
 import { action } from "~/routes/api.drive.files";
 
 const mockPrisma = prisma as unknown as {
@@ -66,6 +69,8 @@ const VALID_PROJECT_BODY = {
   scope: { kind: "Project", projectId: "proj-1" },
 };
 
+let folderIn: { workspaceType: string; workspaceId: string | null } = { workspaceType: "Lab", workspaceId: null };
+
 function makeRequest(body: unknown, method = "POST") {
   return new Request("http://localhost/api/drive/files", {
     method,
@@ -83,6 +88,7 @@ beforeEach(() => {
   vi.mocked(isCore).mockResolvedValue(false);
   vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
   vi.mocked(isProjectMember).mockResolvedValue(false);
+  vi.mocked(getUserRoles).mockResolvedValue({ isAlumni: false } as any);
   vi.mocked(isOfferingManager).mockResolvedValue(false);
   vi.mocked(getPageAccess).mockResolvedValue({
     canView: true,
@@ -91,8 +97,55 @@ beforeEach(() => {
     canManageAccess: false,
   } as any);
 
+  folderIn = { workspaceType: "Lab", workspaceId: null };
+  vi.mocked(uniqueTitle).mockImplementation(async ({ title }) => title);
+  vi.mocked(loadAncestorChain).mockImplementation((async (id: string) => [
+    { id, kind: "Folder", archivedAt: null, parentPageId: null, ...folderIn },
+  ]) as never);
+
   mockPrisma.project.findUnique.mockResolvedValue({ id: "proj-1" });
   vi.mocked(createFileWithVersion).mockResolvedValue({ id: "file-1", versionId: "ver-1" });
+});
+
+describe("POST /api/drive/files — Core scope", () => {
+  const CORE_BODY = { ...VALID_LAB_BODY, scope: { kind: "Core" } };
+
+  beforeEach(() => {
+    vi.mocked(findRoot).mockResolvedValue("core-root");
+    folderIn = { workspaceType: "Core", workspaceId: null };
+  });
+
+  it("registers a Core upload at the Core top level inside the Core root, for Core", async () => {
+    vi.mocked(isCore).mockResolvedValue(true);
+    const res = await action({ request: makeRequest(CORE_BODY) });
+    expect((res as Response).status).toBe(201);
+    expect(createFileWithVersion).toHaveBeenCalledWith(
+      expect.objectContaining({
+        file: { title: "Logo", workspaceType: "Core", workspaceId: null, folderPageId: "core-root" },
+      }),
+    );
+  });
+
+  it("registers an upload into a Core folder", async () => {
+    vi.mocked(isCore).mockResolvedValue(true);
+    const res = await action({ request: makeRequest({ ...CORE_BODY, folderPageId: "hiring" }) });
+    expect((res as Response).status).toBe(201);
+    expect(createFileWithVersion).toHaveBeenCalledWith(
+      expect.objectContaining({ file: expect.objectContaining({ workspaceType: "Core", folderPageId: "hiring" }) }),
+    );
+  });
+
+  it("refuses everyone who is not Core, registering nothing", async () => {
+    const res = await action({ request: makeRequest(CORE_BODY) });
+    expect((res as Response).status).toBe(403);
+    expect(createFileWithVersion).not.toHaveBeenCalled();
+  });
+
+  it("refuses a Lab upload into a Core folder", async () => {
+    const res = await action({ request: makeRequest({ ...VALID_LAB_BODY, folderPageId: "hiring" }) });
+    expect((res as Response).status).toBe(400);
+    expect(createFileWithVersion).not.toHaveBeenCalled();
+  });
 });
 
 describe("POST /api/drive/files — Lab scope", () => {
@@ -100,10 +153,11 @@ describe("POST /api/drive/files — Lab scope", () => {
     const res = await action({ request: makeRequest(VALID_LAB_BODY) });
     expect((res as Response).status).toBe(201);
     const json = await (res as Response).json();
-    expect(json).toEqual({ id: "file-1" });
+    expect(json).toEqual({ id: "file-1", title: "Logo" });
     expect(createFileWithVersion).toHaveBeenCalledWith({
       actorId: "u1",
       request: expect.any(Request),
+      via: undefined,
       file: { title: "Logo", workspaceType: "Lab", workspaceId: null, folderPageId: null },
       version: { s3Key: "uploads/lab-files/logo.png", fileName: "logo.png", contentType: "image/png", sizeBytes: 1024 },
     });
@@ -113,6 +167,13 @@ describe("POST /api/drive/files — Lab scope", () => {
     vi.mocked(isLabMemberOrAlum).mockResolvedValue(false);
     const res = await action({ request: makeRequest(VALID_LAB_BODY) });
     expect((res as Response).status).toBe(403);
+  });
+
+  it("returns 403 and registers nothing when the caller is an alum", async () => {
+    vi.mocked(getUserRoles).mockResolvedValue({ isAlumni: true } as any);
+    const res = await action({ request: makeRequest(VALID_LAB_BODY) });
+    expect((res as Response).status).toBe(403);
+    expect(createFileWithVersion).not.toHaveBeenCalled();
   });
 
   it("returns 400 when s3Key does not start with uploads/", async () => {
@@ -214,6 +275,7 @@ describe("POST /api/drive/files — EducationOffering scope", () => {
   });
 
   it("403s when the target folder isn't editable", async () => {
+    folderIn = { workspaceType: "EducationOffering", workspaceId: "off-1" };
     vi.mocked(isOfferingManager).mockResolvedValue(true);
     vi.mocked(getPageAccess).mockResolvedValue({ canView: true, canEdit: false, canComment: true } as any);
 
@@ -235,6 +297,7 @@ describe("POST /api/drive/files — EducationOffering scope", () => {
 // didn't, so a member could aim an upload at any folder id at all.
 describe("POST /api/drive/files — Project scope folder check", () => {
   it("403s when the target folder isn't editable", async () => {
+    folderIn = { workspaceType: "Project", workspaceId: "proj-1" };
     vi.mocked(isProjectMember).mockResolvedValue(true);
     vi.mocked(getPageAccess).mockResolvedValue({ canView: true, canEdit: false, canComment: true } as any);
 
@@ -263,21 +326,68 @@ describe("POST /api/drive/files — names", () => {
     ["Member", MEMBER_BODY, { workspaceType: "Member", workspaceId: "u1", parentPageId: "f1" }],
     ["EducationOffering", VALID_OFFERING_BODY, { workspaceType: "EducationOffering", workspaceId: "off-1", parentPageId: null }],
     ["Project", VALID_PROJECT_BODY, { workspaceType: "Project", workspaceId: "proj-1", parentPageId: null }],
-  ])("checks the file name against the %s folder it lands in", async (_name, body, place) => {
+  ])("picks the file name among the files in the %s folder it lands in", async (_name, body, place) => {
+    folderIn = { workspaceType: place.workspaceType, workspaceId: place.workspaceId };
     vi.mocked(isOfferingManager).mockResolvedValue(true);
     vi.mocked(isProjectMember).mockResolvedValue(true);
     const res = await action({ request: makeRequest(body) } as any);
     expect(res.status).toBe(201);
-    expect(assertUniqueName).toHaveBeenCalledWith({ ...place, kind: "File", title: body.title });
+    expect(uniqueTitle).toHaveBeenCalledWith({ ...place, kind: "File", title: body.title });
   });
 
-  it("409s a same-named file and registers nothing", async () => {
-    vi.mocked(assertUniqueName).mockRejectedValueOnce(
-      new PageNameConflictError("A file named “Logo” already exists here"),
-    );
+  it("registers the numbered name for a same-named file instead of refusing", async () => {
+    vi.mocked(uniqueTitle).mockResolvedValue("Logo (2)");
     const res = await action({ request: makeRequest(VALID_LAB_BODY) } as any);
-    expect(res.status).toBe(409);
-    expect(await res.json()).toEqual({ error: "A file named “Logo” already exists here" });
+    expect(res.status).toBe(201);
+    expect(await res.json()).toEqual({ id: "file-1", title: "Logo (2)" });
+    expect(vi.mocked(createFileWithVersion).mock.calls[0][0].file.title).toBe("Logo (2)");
+  });
+});
+
+describe("POST /api/drive/files — reserving a name before the bytes are sent", () => {
+  const RESERVE = { reserve: true, title: "Logo", scope: { kind: "Lab" } };
+
+  it("returns the name the file would get and creates nothing", async () => {
+    vi.mocked(uniqueTitle).mockResolvedValue("Logo (2)");
+    const res = (await action({ request: makeRequest(RESERVE) })) as Response;
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ title: "Logo (2)" });
     expect(createFileWithVersion).not.toHaveBeenCalled();
+  });
+
+  it("applies the same access rules as a registration", async () => {
+    vi.mocked(getUserRoles).mockResolvedValue({ isAlumni: true } as any);
+    expect(((await action({ request: makeRequest(RESERVE) })) as Response).status).toBe(403);
+    vi.mocked(getUserRoles).mockResolvedValue({ isAlumni: false } as any);
+    vi.mocked(getPageAccess).mockResolvedValue({ canView: true, canEdit: false, canComment: true } as any);
+    expect(
+      ((await action({ request: makeRequest({ ...RESERVE, folderPageId: "f1" }) })) as Response).status,
+    ).toBe(403);
+  });
+});
+
+describe("POST /api/drive/files — the folder must belong to the drive", () => {
+  it("refuses a Lab folder for a My Drive upload before anything is registered", async () => {
+    folderIn = { workspaceType: "Lab", workspaceId: null };
+    const res = (await action({
+      request: makeRequest({ ...VALID_LAB_BODY, scope: { kind: "Member" }, folderPageId: "lab-folder" }),
+    })) as Response;
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "That folder isn't in that drive" });
+    expect(createFileWithVersion).not.toHaveBeenCalled();
+  });
+
+  it("refuses a trashed or missing folder", async () => {
+    vi.mocked(loadAncestorChain).mockResolvedValue([]);
+    const res = (await action({ request: makeRequest({ ...VALID_LAB_BODY, folderPageId: "gone" }) })) as Response;
+    expect(res.status).toBe(404);
+  });
+
+  it("refuses a destination that is not a folder", async () => {
+    vi.mocked(loadAncestorChain).mockResolvedValue([
+      { id: "doc", kind: "FreeForm", archivedAt: null, parentPageId: null, ...folderIn },
+    ] as never);
+    const res = (await action({ request: makeRequest({ ...VALID_LAB_BODY, folderPageId: "doc" }) })) as Response;
+    expect(res.status).toBe(400);
   });
 });

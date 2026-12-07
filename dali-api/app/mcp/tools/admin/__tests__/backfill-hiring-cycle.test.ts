@@ -11,7 +11,7 @@ vi.mock("~/drive/lib/drive-receivers.server", () => ({
   resolveFilingFolder: vi.fn().mockResolvedValue({ folderId: "folder-forms" }),
   singletonSlot: vi.fn().mockReturnValue({}),
 }));
-vi.mock("~/drive/lib/drive-roots.server", () => ({ ensureRoot: vi.fn().mockResolvedValue("folder-hiring") }));
+vi.mock("~/drive/lib/drive-roots.server", () => ({ ensureHiringFolder: vi.fn().mockResolvedValue("folder-hiring") }));
 vi.mock("~/lib/notify.server", () => ({ notify: vi.fn() }));
 vi.mock("~/lib/outbound.server", () => ({ enqueueOutbound: vi.fn() }));
 vi.mock("~/lib/gmail", () => ({ sendEmail: vi.fn() }));

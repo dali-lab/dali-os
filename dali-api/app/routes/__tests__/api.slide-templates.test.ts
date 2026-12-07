@@ -30,16 +30,22 @@ const json = (body: unknown, method = "POST") => ({ method, headers: { "Content-
 
 describe("/api/slide-templates", () => {
   it("lists through a deck", async () => {
-    vi.mocked(listSlideTemplates).mockResolvedValue({ ok: true, templates: [], canSaveToProject: false });
+    vi.mocked(listSlideTemplates).mockResolvedValue({ ok: true, templates: [], canSaveToProject: false, canSaveToCore: false });
     const res = (await loader({ request: req("/api/slide-templates?pageId=p1") } as never)) as Response;
-    expect(await res.json()).toEqual({ templates: [], canSaveToProject: false });
+    expect(await res.json()).toEqual({ templates: [], canSaveToProject: false, canSaveToCore: false });
     expect(listSlideTemplates).toHaveBeenCalledWith("u1", "p1", expect.any(Request));
   });
 
   it("lists for a Drive scope", async () => {
     vi.mocked(listForScopes).mockResolvedValue({ templates: [] });
     await loader({ request: req("/api/slide-templates?projectId=proj1") } as never);
-    expect(listForScopes).toHaveBeenCalledWith("u1", "proj1");
+    expect(listForScopes).toHaveBeenCalledWith("u1", "proj1", false);
+  });
+
+  it("passes core=1 through as a request for Core's templates", async () => {
+    vi.mocked(listForScopes).mockResolvedValue({ templates: [] });
+    await loader({ request: req("/api/slide-templates?core=1") } as never);
+    expect(listForScopes).toHaveBeenCalledWith("u1", null, true);
   });
 
   it("returns the lib's refusal", async () => {
@@ -66,7 +72,7 @@ describe("/api/slide-templates", () => {
   });
 
   it("needs sign-in and nothing else", async () => {
-    vi.mocked(listSlideTemplates).mockResolvedValue({ ok: true, templates: [], canSaveToProject: false });
+    vi.mocked(listSlideTemplates).mockResolvedValue({ ok: true, templates: [], canSaveToProject: false, canSaveToCore: false });
     expect(((await loader({ request: req("/api/slide-templates?pageId=p1") } as never)) as Response).status).toBe(200);
     vi.mocked(requireAuth).mockResolvedValue({ ok: false, response: new Response("no", { status: 401 }) } as never);
     expect(((await loader({ request: req("/api/slide-templates") } as never)) as Response).status).toBe(401);

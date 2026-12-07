@@ -30,7 +30,6 @@ describe("scopeIconFor", () => {
     ["projects", "projects"],
     ["mentorship", "projects"],
     ["education", "education"],
-    ["hiring", "hiring"],
     ["core", "core"],
   ])("renders the %s space as the %s area tile", async (id, area) => {
     const c = await render(id);

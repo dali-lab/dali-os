@@ -1,0 +1,1 @@
+ALTER TYPE "LinkAccess" ADD VALUE IF NOT EXISTS 'Inherit';

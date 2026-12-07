@@ -64,6 +64,10 @@ const QUEST_GLYPH = [
 
 const SPEED = 440;
 
+export function introPanX(playerX: number, npcX: number): number {
+  return (npcX - playerX) / 2;
+}
+
 export function clampPanAxis(pan: number, center: number, view: number, worldSize: number): number {
   const min = view / 2 - center;
   const max = worldSize - view / 2 - center;
@@ -194,7 +198,8 @@ export function createLabScene(
   }
 
   // Middle-button drag pans the camera away from the avatar; walking eases it back.
-  let panX = 0;
+  const introNpc = NPCS.find((n) => n.id === "tim");
+  let panX = introNpc ? introPanX(pos.x, introNpc.at.x) : 0;
   let panY = 0;
   let dragging: { x: number; y: number } | null = null;
 

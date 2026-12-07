@@ -1,4 +1,4 @@
-import { data, useFetcher, useLoaderData } from "react-router";
+import { data, useFetcher, useLoaderData, useSearchParams } from "react-router";
 import { MessageCircle, Plus, Trash2 } from "lucide-react";
 import type { Route } from "./+types/feedback";
 import { prisma } from "~/lib/db.server";
@@ -20,6 +20,10 @@ import {
   FEEDBACK_EMOJI,
   isFeedbackScreenshotKey,
   FEED_IDS_MAX,
+  feedbackScope,
+  parseFeedbackSource,
+  type FeedbackSource,
+  type FeedbackViewer,
 } from "~/lib/feedback";
 import { loadFeedbackPage, type FeedbackFeedPost } from "~/lib/feedback-feed.server";
 import { fetchCursorPage } from "~/hooks/useLoadMore";
@@ -28,6 +32,8 @@ import { LoadMore } from "~/components/ui/Pager";
 import { useOsChrome } from "~/components/os-chrome";
 import { Avatar } from "~/components/ui/Avatar";
 import { Button } from "~/components/ui/Button";
+import { Pill } from "~/components/ui/Pill";
+import { Segmented } from "~/components/ui/Segmented";
 import { IconButton } from "~/components/ui/IconButton";
 import { PostComments } from "~/components/PostComments";
 import { ReactionBar, useReactionToggle } from "~/components/ReactionBar";
@@ -37,22 +43,28 @@ import { useDialog } from "~/components/ui/dialog";
 export const meta: Route.MetaFunction = () => [{ title: "Feedback · DALI OS" }];
 
 export async function loader({ request }: Route.LoaderArgs) {
-  const { user, core } = await requireFeedbackViewer(request);
-  return loadFeedbackPage(null, { userId: user.sub, core });
+  const { user, core, alumni } = await requireFeedbackViewer(request);
+  const source = alumni ? "all" : parseFeedbackSource(new URL(request.url).searchParams.get("from"));
+  const page = await loadFeedbackPage(null, { userId: user.sub, core, alumni }, source);
+  return { ...page, alumniView: alumni, source };
 }
 
 // Returned, not thrown: the shell's feedback button posts here through a
 // fetcher, and a thrown response would land in the page's error boundary.
 const fail = (status: number) => data({ ok: false as const }, { status });
 
-// False for a post deleted while someone still has the feed open.
-async function postExists(id: string) {
-  const post = await prisma.feedbackPost.findUnique({ where: { id }, select: { id: true } });
+// False for a post deleted while someone still has the feed open, or one outside the viewer's feed.
+async function postVisible(id: string, viewer: FeedbackViewer) {
+  const post = await prisma.feedbackPost.findFirst({
+    where: { id, ...feedbackScope(viewer) },
+    select: { id: true },
+  });
   return post !== null;
 }
 
 export async function action({ request }: Route.ActionArgs) {
-  const { user, core } = await requireFeedbackViewer(request);
+  const { user, core, alumni } = await requireFeedbackViewer(request);
+  const viewer = { userId: user.sub, core, alumni };
   const form = await request.formData();
   const text = (name: string) => String(form.get(name) ?? "").trim();
   const postId = text("postId");
@@ -72,6 +84,7 @@ export async function action({ request }: Route.ActionArgs) {
           body,
           screenshotKey: screenshotKey || null,
           pagePath: pagePath.startsWith("/") ? pagePath.slice(0, 500) : null,
+          alumni,
         },
         request,
       );
@@ -81,7 +94,7 @@ export async function action({ request }: Route.ActionArgs) {
       const limited = checkRateLimit(request, { max: 60, windowMs: 60_000 }, `feedback-react:${user.sub}`);
       if (limited) return fail(429);
       const emoji = text("emoji");
-      if (!(await postExists(postId))) return fail(404);
+      if (!(await postVisible(postId, viewer))) return fail(404);
       const mine = { postId, userId: user.sub, emoji };
       const result = await toggleReaction(
         {
@@ -111,7 +124,7 @@ export async function action({ request }: Route.ActionArgs) {
       if (limited) return fail(429);
       const body = text("body");
       if (!body || body.length > FEEDBACK_COMMENT_MAX) return fail(400);
-      if (!(await postExists(postId))) return fail(404);
+      if (!(await postVisible(postId, viewer))) return fail(404);
       await createFeedbackComment({ postId, authorId: user.sub, body }, request);
       await notifyMentions({
         recipientUserIds: await resolveHandles(extractHandlesFromText(body)),
@@ -147,10 +160,25 @@ async function fetchPostsByIds(ids: string[]): Promise<Post[]> {
   return pages.flatMap((page) => page.items);
 }
 
-function Byline({ name, at, pagePath }: { name: string; at: string; pagePath?: string | null }) {
+function Byline({
+  name,
+  at,
+  pagePath,
+  alum = false,
+}: {
+  name: string;
+  at: string;
+  pagePath?: string | null;
+  alum?: boolean;
+}) {
   return (
     <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
       <span className="font-semibold text-foreground">{name}</span>
+      {alum && (
+        <Pill size="xs" tone="accent">
+          Alum
+        </Pill>
+      )}
       <span className="text-xs text-os-grey" suppressHydrationWarning>
         {relativeTime(at)}
       </span>
@@ -164,7 +192,7 @@ function Reactions({ post }: { post: Post }) {
   return <ReactionBar reactions={reactions} palette={FEEDBACK_EMOJI} onReact={react} />;
 }
 
-function PostCard({ post }: { post: Post }) {
+function PostCard({ post, tagAlumni }: { post: Post; tagAlumni: boolean }) {
   const { card, panelPad } = useOsChrome();
   const dialog = useDialog();
   const remove = useFetcher();
@@ -183,7 +211,12 @@ function PostCard({ post }: { post: Post }) {
       <div className="flex items-start gap-3">
         <Avatar size="md" name={post.author.name} photoUrl={post.author.photoUrl} />
         <div className="min-w-0 flex-1">
-          <Byline name={post.author.name} at={post.createdAt} pagePath={post.pagePath} />
+          <Byline
+            name={post.author.name}
+            at={post.createdAt}
+            pagePath={post.pagePath}
+            alum={tagAlumni && post.alumni}
+          />
           <p className="mt-1 whitespace-pre-wrap break-words text-[15px] text-foreground">
             {post.body}
           </p>
@@ -213,40 +246,76 @@ function PostCard({ post }: { post: Post }) {
   );
 }
 
+const SOURCE_OPTIONS: { value: FeedbackSource; label: string }[] = [
+  { value: "all", label: "All" },
+  { value: "members", label: "Members" },
+  { value: "alumni", label: "Alumni" },
+];
+
 export default function FeedbackFeed() {
-  const { items, nextCursor } = useLoaderData<typeof loader>();
-  const { items: posts, pager } = useRefreshedLoadMore<Post>({
-    items,
-    nextCursor,
-    fetchPage: (cursor) => fetchCursorPage<Post>(`${FEED_URL}?cursor=${encodeURIComponent(cursor)}`),
-    fetchByIds: fetchPostsByIds,
-  });
-  const { pageTitle, bodyText } = useOsChrome();
+  const { items, nextCursor, alumniView, source } = useLoaderData<typeof loader>();
+  const [, setParams] = useSearchParams();
+  const { pageTitle } = useOsChrome();
   // No page path: "on /feedback" says nothing about what the request is for.
   const composer = useFeedbackComposer({ pagePath: "", fetcherKey: "os-feedback-create-page" });
   return (
     <div className="flex flex-col gap-6">
       <div className="flex max-w-3xl items-center justify-between gap-4">
         <h1 className={pageTitle}>Feature requests</h1>
-        <Button onClick={composer.compose} className="shrink-0">
-          <Plus className="h-4 w-4" aria-hidden />
-          New request
-        </Button>
-      </div>
-      {posts.length === 0 ? (
-        <p className={cn(bodyText, "flex items-center gap-2")}>
-          <MessageCircle className="h-4 w-4" aria-hidden />
-          No requests yet.
-        </p>
-      ) : (
-        <div className="flex max-w-3xl flex-col gap-4">
-          {posts.map((post) => (
-            <PostCard key={post.id} post={post} />
-          ))}
-          <LoadMore {...pager} />
+        <div className="flex shrink-0 items-center gap-3">
+          {!alumniView && (
+            <Segmented
+              ariaLabel="Show requests from"
+              value={source}
+              onChange={(next) => setParams(next === "all" ? {} : { from: next }, { replace: true })}
+              options={SOURCE_OPTIONS}
+            />
+          )}
+          <Button onClick={composer.compose} className="shrink-0">
+            <Plus className="h-4 w-4" aria-hidden />
+            New request
+          </Button>
         </div>
-      )}
+      </div>
+      <Feed key={source} items={items} nextCursor={nextCursor} source={source} tagAlumni={!alumniView} />
       {composer.ui}
+    </div>
+  );
+}
+
+function Feed({
+  items,
+  nextCursor,
+  source,
+  tagAlumni,
+}: {
+  items: Post[];
+  nextCursor: string | null;
+  source: FeedbackSource;
+  tagAlumni: boolean;
+}) {
+  const from = source === "all" ? "" : `&from=${source}`;
+  const { items: posts, pager } = useRefreshedLoadMore<Post>({
+    items,
+    nextCursor,
+    fetchPage: (cursor) => fetchCursorPage<Post>(`${FEED_URL}?cursor=${encodeURIComponent(cursor)}${from}`),
+    fetchByIds: fetchPostsByIds,
+  });
+  const { bodyText } = useOsChrome();
+  if (posts.length === 0) {
+    return (
+      <p className={cn(bodyText, "flex items-center gap-2")}>
+        <MessageCircle className="h-4 w-4" aria-hidden />
+        No requests yet.
+      </p>
+    );
+  }
+  return (
+    <div className="flex max-w-3xl flex-col gap-4">
+      {posts.map((post) => (
+        <PostCard key={post.id} post={post} tagAlumni={tagAlumni} />
+      ))}
+      <LoadMore {...pager} />
     </div>
   );
 }

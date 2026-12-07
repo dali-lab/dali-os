@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-export type EmptyStateArt = "default" | "columns" | "search";
+export type EmptyStateArt = "default" | "columns" | "search" | "pairs";
 
 const COLUMN_BARS = ["bg-[var(--os-status-todo-edge)]", "bg-[var(--os-status-progress-edge)]", "bg-[var(--os-status-done-edge)]"];
 
@@ -47,6 +47,20 @@ function SearchArt() {
   );
 }
 
+function PairsArt() {
+  return (
+    <div
+      data-empty-state-art="pairs"
+      className="flex h-14 w-28 items-center gap-1.5 rounded-lg border-2 border-dashed border-os-container-hi px-2.5"
+      aria-hidden
+    >
+      <div className="h-5 w-5 shrink-0 rounded-full bg-os-container-hi" />
+      <div className="flex-1 border-t-2 border-dashed border-os-accent" />
+      <div className="h-5 w-5 shrink-0 rounded-full bg-os-container-hi" />
+    </div>
+  );
+}
+
 function DefaultArt() {
   return (
     <div
@@ -79,7 +93,15 @@ export function EmptyState({
 }) {
   return (
     <div className={`flex flex-col items-center gap-4 px-3 py-8 text-center ${className ?? ""}`}>
-      {art === "columns" ? <ColumnsArt /> : art === "search" ? <SearchArt /> : <DefaultArt />}
+      {art === "columns" ? (
+        <ColumnsArt />
+      ) : art === "search" ? (
+        <SearchArt />
+      ) : art === "pairs" ? (
+        <PairsArt />
+      ) : (
+        <DefaultArt />
+      )}
       {(title || children) && (
         <div className="flex flex-col gap-1">
           {title && <p className="text-sm font-semibold text-foreground">{title}</p>}

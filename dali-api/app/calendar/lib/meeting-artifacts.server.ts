@@ -19,7 +19,6 @@ import { isCore, isProjectMember } from "~/lib/roles";
 import { copyPageBody } from "~/drive/lib/page-copy.server";
 import { createNotebook, loadEditableNotebook, NotebookError } from "~/calendar/lib/notebooks.server";
 import { PAGE_ACCESS_SELECT, getPageAccess } from "~/lib/pageAccess.server";
-import { driveFolderCrumbs } from "~/drive/lib/drive-crumbs.server";
 import { isExistingChoice, type NotebookChoice, type NotebookSpaceChoice } from "~/calendar/lib/notebook-choice";
 import { readDocAsBlocks } from "~/collab/read";
 import { pageDocName } from "~/collab/roomName";
@@ -138,7 +137,11 @@ export async function buildMeetingArtifactPage(
   const page =
     dest.workspaceType === "Project" && dest.workspaceId
       ? await createProjectPage({ projectId: dest.workspaceId, ...fields })
-      : await createLabMeetingPage({ ...fields, restricted: dest.restricted });
+      : await createLabMeetingPage({
+          ...fields,
+          restricted: dest.restricted,
+          ...(dest.workspaceType === "Core" ? { workspace: "Core" as const } : {}),
+        });
   return { id: page.id, notebookId: null, createdNotebook: false };
 }
 
@@ -158,7 +161,9 @@ async function artifactTitle(input: ArtifactFilingInput, isBoard: boolean, dateL
 }
 
 function destinationOf(p: Placement): MeetingNotebookDestination | null {
-  if (p.workspaceType === "Lab") return { workspaceType: "Lab", workspaceId: null, parentPageId: p.parentPageId };
+  if (p.workspaceType === "Lab" || p.workspaceType === "Core") {
+    return { workspaceType: p.workspaceType, workspaceId: null, parentPageId: p.parentPageId };
+  }
   if (p.workspaceType === "Project" && p.workspaceId) {
     return { workspaceType: "Project", workspaceId: p.workspaceId, parentPageId: p.parentPageId };
   }
@@ -186,17 +191,9 @@ async function resolveArtifactFiling(
   if (input.isCoreMeeting) {
     // A Core meeting's assets belong to Core, the way a project meeting's belong
     // to its project: always Core's own meeting-assets folder, never a location
-    // the organizer picked. The folder is Core-scoped, so the asset is Core-only
-    // without depending on its own link access.
+    // the organizer picked.
     const { folderId: coreFolderId } = await resolveFilingFolder(singletonSlot("Core", "Meetings"), input.authorId);
-    return file({
-      workspaceType: "Lab",
-      workspaceId: null,
-      // Null only when the Core group isn't seeded yet: the asset lands at
-      // the Lab root rather than not existing at all.
-      parentPageId: coreFolderId,
-      restricted: coreFolderId !== null,
-    });
+    return file({ workspaceType: "Core", workspaceId: null, parentPageId: coreFolderId });
   }
 
   const { folderId: parentPageId } = await resolveFilingFolder(singletonSlot("Lab", "Meetings"), input.authorId);
@@ -252,10 +249,15 @@ export async function resolveFolderFiling(
       dest: { workspaceType: "Project", workspaceId: folder.workspaceId, parentPageId: folder.id },
     };
   }
+  if (folder.workspaceType === "Core") {
+    return {
+      space: { kind: "core" },
+      dest: { workspaceType: "Core", workspaceId: null, parentPageId: folder.id },
+    };
+  }
   if (folder.workspaceType !== "Lab") throw new NotebookError(FOLDER_REFUSAL, 403);
-  const { scope } = await driveFolderCrumbs(folder.id, actorId, request);
   return {
-    space: { kind: scope === "core" ? "core" : "lab" },
+    space: { kind: "lab" },
     dest: { workspaceType: "Lab", workspaceId: null, parentPageId: folder.id },
   };
 }

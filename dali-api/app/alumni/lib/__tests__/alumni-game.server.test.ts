@@ -8,7 +8,19 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
 vi.mock("~/members/lib/contact-email.server", () => ({ chooseContactEmail: vi.fn() }));
 vi.mock("~/lib/user-email.server", () => ({ normalizeEmailAddress: (a: string) => a.trim().toLowerCase() }));
 
-import { loadQuestState, markAlumniOnboarded } from "../alumni-game.server";
+vi.mock("~/lib/roles", () => ({ getUserRoles: vi.fn() }));
+
+import {
+  confirmQuestField,
+  loadDaliHistoryLines,
+  loadQuestState,
+  markAlumniOnboarded,
+  questProgress,
+  setPreferredEmail,
+  addQuestWorkExperience,
+} from "../alumni-game.server";
+import { getUserRoles } from "~/lib/roles";
+import { chooseContactEmail } from "~/members/lib/contact-email.server";
 import { emit } from "~/lib/events/emit.server";
 import { prisma } from "~/lib/db.server";
 
@@ -25,9 +37,12 @@ beforeEach(() => {
     majors: [],
     minors: [],
     askMeAbout: [],
+    alumniConfirmedFields: [],
   } as never);
+  vi.mocked(prisma.user.findUnique).mockResolvedValue({ alumniConfirmedFields: [] } as never);
   vi.mocked(prisma.pixelAvatar.findUnique).mockResolvedValue(null);
-  vi.mocked(prisma.workExperience.count).mockResolvedValue(0);
+  vi.mocked(prisma.workExperience.findMany).mockResolvedValue([]);
+  vi.mocked(prisma.term.findMany).mockResolvedValue([]);
   vi.mocked(prisma.projectAssignment.findMany).mockResolvedValue([]);
   vi.mocked(prisma.coreAssignment.findMany).mockResolvedValue([]);
   vi.mocked(prisma.domainLeadAssignment.findMany).mockResolvedValue([]);
@@ -51,6 +66,7 @@ describe("loadQuestState", () => {
       majors: [],
       minors: [],
       askMeAbout: [],
+      alumniConfirmedFields: [],
     } as never);
     const { ctx } = await loadQuestState("u1");
     expect(ctx.emailOptions).toEqual([
@@ -62,7 +78,9 @@ describe("loadQuestState", () => {
   it("leaves Legacy roles out of Tim's history lines", async () => {
     await loadQuestState("u1");
     expect(prisma.projectAssignment.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { userId: "u1", domainId: { not: "domain_legacy" } } }),
+      expect.objectContaining({
+        where: expect.objectContaining({ userId: "u1", domainId: { not: "domain_legacy" } }),
+      }),
     );
   });
 });
@@ -96,6 +114,162 @@ describe("markAlumniOnboarded", () => {
   it("emits nothing when the write throws", async () => {
     vi.mocked(prisma.user.updateMany).mockRejectedValue(new Error("boom"));
     await expect(markAlumniOnboarded("u1")).rejects.toThrow("boom");
+    expect(emit).not.toHaveBeenCalled();
+  });
+});
+
+describe("confirmQuestField", () => {
+  it("adds the key to the user's confirmed list once, without needing an avatar", async () => {
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({ alumniConfirmedFields: ["name"] } as never);
+    await confirmQuestField("u1", "classYear");
+    await confirmQuestField("u1", "name");
+    expect(prisma.user.update).toHaveBeenCalledTimes(1);
+    expect(prisma.user.update).toHaveBeenCalledWith({
+      where: { id: "u1" },
+      data: { alumniConfirmedFields: { push: ["classYear"] } },
+    });
+  });
+});
+
+describe("loadQuestState and the record", () => {
+  it("keeps a class year on record unanswered until confirmed, and shows it as the value to confirm", async () => {
+    vi.mocked(prisma.user.findUniqueOrThrow).mockResolvedValue({
+      firstName: "Ada",
+      lastName: "Lovelace",
+      classYear: 2022,
+      currentLocation: "Brooklyn",
+      currentLocationGeonameId: null,
+      majors: ["CS"],
+      minors: [],
+      askMeAbout: [],
+      birthday: null,
+      alumniConfirmedFields: [],
+    } as never);
+    const { profile, ctx } = await loadQuestState("u1");
+    expect(profile.classYear).toBeNull();
+    expect(profile.majors).toBeNull();
+    expect(ctx.record).toMatchObject({ classYear: "2022", majors: "CS", currentLocation: "Brooklyn" });
+    expect(ctx.placeOnRecord).toBe(false);
+  });
+
+  it("counts fields the form confirmed on the user, and the avatar's older list", async () => {
+    vi.mocked(prisma.user.findUniqueOrThrow).mockResolvedValue({
+      firstName: "Ada",
+      lastName: "Lovelace",
+      classYear: 2022,
+      majors: [],
+      minors: [],
+      askMeAbout: [],
+      birthday: null,
+      alumniConfirmedFields: ["classYear"],
+    } as never);
+    vi.mocked(prisma.pixelAvatar.findUnique).mockResolvedValue({ confirmedFields: ["hometown"], skippedFields: [] } as never);
+    const { profile } = await loadQuestState("u1");
+    expect(profile.classYear).toBe("2022");
+    expect(profile.hometown).toBe("none");
+  });
+
+  it("lists the current job and the one before it on record", async () => {
+    vi.mocked(prisma.workExperience.findMany).mockResolvedValue([
+      { company: "Google", position: "Designer", startDate: null, endDate: null },
+      { company: "Etsy", position: "Intern", startDate: null, endDate: new Date("2023-01-01T00:00:00Z") },
+    ] as never);
+    const { ctx } = await loadQuestState("u1");
+    expect(ctx.record).toMatchObject({ work: "Designer at Google", pastWork: "Intern at Etsy, until 2023" });
+    expect(ctx.jobs).toEqual([
+      { company: "Google", startMonth: "" },
+      { company: "Etsy", startMonth: "" },
+    ]);
+  });
+});
+
+describe("loadDaliHistoryLines", () => {
+  it("drops level codes, groups consecutive Core terms and title cases roles", async () => {
+    vi.mocked(prisma.projectAssignment.findMany).mockResolvedValue([
+      { project: { name: "Habitat" }, domain: { displayName: "digital arts design" }, term: { code: "22F", sortKey: 3 } },
+    ] as never);
+    vi.mocked(prisma.coreAssignment.findMany).mockResolvedValue([
+      { term: { code: "24S", sortKey: 10 } },
+      { term: { code: "24X", sortKey: 11 } },
+      { term: { code: "25W", sortKey: 12 } },
+    ] as never);
+    vi.mocked(prisma.term.findMany).mockResolvedValue([{ sortKey: 3 }, { sortKey: 10 }, { sortKey: 11 }, { sortKey: 12 }] as never);
+    expect(await loadDaliHistoryLines("u1")).toEqual(["22F: Habitat (Digital Arts Design)", "24S to 25W: Core"]);
+  });
+
+  it("only reads Standard projects so non-project assignments are left out", async () => {
+    await loadDaliHistoryLines("u1");
+    expect(prisma.projectAssignment.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ project: { kind: "Standard" } }) }),
+    );
+  });
+});
+
+describe("setPreferredEmail", () => {
+  it("sends an address through the shared contact email path", async () => {
+    vi.mocked(chooseContactEmail).mockResolvedValue({ status: "code_sent" });
+    expect(await setPreferredEmail("u1", " Ada@Example.com ")).toBe("code_sent");
+    expect(chooseContactEmail).toHaveBeenCalledWith({ userId: "u1", address: "ada@example.com", request: undefined });
+  });
+
+  it("reports saved when the address is already the contact email or proven", async () => {
+    vi.mocked(chooseContactEmail).mockResolvedValue({ status: "switched" });
+    expect(await setPreferredEmail("u1", "ada@example.com")).toBe("saved");
+  });
+
+  it("never accepts a student @dartmouth.edu address", async () => {
+    await expect(setPreferredEmail("u1", "ada.22@dartmouth.edu")).rejects.toThrow(/student/);
+    expect(chooseContactEmail).not.toHaveBeenCalled();
+  });
+});
+
+describe("addQuestWorkExperience", () => {
+  it("adds a current job with no start date", async () => {
+    (prisma as any).$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(prisma));
+    await addQuestWorkExperience("u1", "Google", "Designer");
+    expect(prisma.workExperience.create).toHaveBeenCalledWith({
+      data: { userId: "u1", company: "Google", position: "Designer", startDate: null, endDate: null },
+    });
+  });
+});
+
+describe("questProgress", () => {
+  const everyField = [
+    "name", "email", "classYear", "currentLocation", "work", "pastWork", "history", "funFact", "askMeAbout",
+    "outsideOfWork", "majors", "minors", "hometown", "birthday", "dietaryRestrictions", "linkedinUrl", "personalSite", "openTo",
+  ];
+  const done = () =>
+    vi.mocked(prisma.user.findUniqueOrThrow).mockResolvedValue({
+      firstName: "Ada",
+      lastName: "Lovelace",
+      majors: [],
+      minors: [],
+      askMeAbout: [],
+      birthday: null,
+      alumniConfirmedFields: everyField,
+    } as never);
+
+  beforeEach(() => {
+    (prisma as any).$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(prisma));
+    vi.mocked(prisma.user.updateMany).mockResolvedValue({ count: 1 });
+    vi.mocked(prisma.pixelAvatar.updateMany).mockResolvedValue({ count: 1 });
+  });
+
+  it("marks an alum onboarded once every question is answered", async () => {
+    done();
+    vi.mocked(getUserRoles).mockResolvedValue({ isAlumni: true } as never);
+    expect((await questProgress("u1")).percent).toBe(100);
+    expect(prisma.user.updateMany).toHaveBeenCalledWith({
+      where: { id: "u1", alumniOnboardedAt: null },
+      data: { alumniOnboardedAt: expect.any(Date) },
+    });
+  });
+
+  it("never marks a Core member, admin or student onboarded at 100%", async () => {
+    done();
+    vi.mocked(getUserRoles).mockResolvedValue({ isAlumni: false } as never);
+    await questProgress("u1");
+    expect(prisma.user.updateMany).not.toHaveBeenCalled();
     expect(emit).not.toHaveBeenCalled();
   });
 });

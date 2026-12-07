@@ -31,6 +31,7 @@ import { isProjectWorkEvent } from "~/lib/notification-events";
 // server code (see NotificationBell).
 import type { OpenTask } from "~/components/NotificationBell";
 import { ANSWER_TO_CLEAR_EVENTS } from "~/members/lib/coffee-chat";
+import { DeclineReasonModal } from "~/members/components/CoffeeChatDecline";
 
 /* ------------------------------------------------------------------ */
 /* The attention stack: open tasks, notifications (incl. meeting-invite */
@@ -841,10 +842,11 @@ function NotificationCard({
   );
 }
 
-// Accept / Decline for an anonymous coffee chat invite, posted to the invite's
-// own page action. Accepting swaps this card for one naming the sender.
+// Accept / Decline for a coffee chat or resume review request, posted to the
+// request's own page action. Decline asks for an optional reason first.
 function CoffeeChatAnswer({ action }: { action: string }) {
   const fetcher = useFetcher<{ error?: string } | null>();
+  const [declining, setDeclining] = useState(false);
   const busy = fetcher.state !== "idle";
   const sent = useRef(false);
   // The shell's task list refreshes on this event, not on a route revalidation,
@@ -856,19 +858,30 @@ function CoffeeChatAnswer({ action }: { action: string }) {
       notifyTasksChanged();
     }
   }, [busy]);
-  const answer = (value: "accept" | "decline") =>
-    fetcher.submit({ answer: value }, { method: "post", action });
+  const answer = (value: "accept" | "decline", reason?: string) =>
+    fetcher.submit(reason ? { answer: value, reason } : { answer: value }, { method: "post", action });
   return (
     <>
       <button type="button" onClick={() => answer("accept")} disabled={busy} className={ctaClass(true)}>
         <Check className={ctaIcon} aria-hidden />
         Accept
       </button>
-      <button type="button" onClick={() => answer("decline")} disabled={busy} className={ctaClass(false)}>
+      <button type="button" onClick={() => setDeclining(true)} disabled={busy} className={ctaClass(false)}>
         <X className={ctaIcon} aria-hidden />
         Decline
       </button>
-      {fetcher.data?.error && <p className="text-xs text-destructive">{fetcher.data.error}</p>}
+      {!declining && fetcher.data?.error && <p className="text-xs text-destructive">{fetcher.data.error}</p>}
+      <DeclineReasonModal
+        open={declining}
+        firstName={null}
+        busy={busy}
+        error={fetcher.data?.error}
+        onClose={() => setDeclining(false)}
+        onDecline={(reason) => {
+          answer("decline", reason);
+          setDeclining(false);
+        }}
+      />
     </>
   );
 }

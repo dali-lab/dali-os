@@ -4,7 +4,7 @@ import { isAdmin } from "~/lib/roles";
 import { emit, memberActor, withEvents } from "~/lib/events/emit.server";
 import { createForm } from "~/forms/lib/form-page.server";
 import { resolveFilingFolder, singletonSlot } from "~/drive/lib/drive-receivers.server";
-import { ensureRoot } from "~/drive/lib/drive-roots.server";
+import { ensureHiringFolder } from "~/drive/lib/drive-roots.server";
 import { DEFAULT_STAGES } from "~/hiring/lib/applicant-groups";
 import { FIRST_INTERVIEW_ROUND_ID, defaultTimeline } from "~/hiring/lib/cycle-timeline";
 import {
@@ -344,7 +344,7 @@ export async function runBackfillHiringCycle(ctx: McpCtx, rawArgs: unknown) {
     }
   }
   const needsRubricFolder = domains.some((d) => d.rubric && !existingDac.get(d.domainId)?.rubricVersionId);
-  const rubricFolderId = needsRubricFolder ? await ensureRoot("hiring", callerId) : null;
+  const rubricFolderId = needsRubricFolder ? await ensureHiringFolder(callerId) : null;
 
   const counts = {
     cycleCreated: false,

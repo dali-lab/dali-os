@@ -1,4 +1,6 @@
 import { prisma } from "~/lib/db.server";
+import { importWorkExperiences } from "~/members/lib/work-experience-writes.server";
+import { parseWorkExperience } from "~/members/lib/work-experience";
 import {
   QUEST_FIELDS,
   isQuestFieldKey,
@@ -10,6 +12,8 @@ import {
   type QuestFieldKey,
   type QuestProfile,
   type QuestionContext,
+  type RolesRound,
+  TIM_WRAP_UP,
 } from "~/alumni/lib/quest";
 import {
   questProgress,
@@ -18,10 +22,13 @@ import {
   addQuestWorkExperience,
   skipQuestField,
   setPreferredEmail,
+  confirmQuestFields,
 } from "~/alumni/lib/alumni-game.server";
 import { saveWorkSlot } from "~/alumni/lib/alumni-onboarding.server";
 import { openToPatch, type OpenToChoices } from "~/members/lib/open-to";
-import { reportHistoryCorrection } from "~/alumni/lib/alumni-history.server";
+import { reportHistoryCorrection } from "~/members/lib/alumni-history.server";
+import { ROLES_OVERALL_QUESTION, reviewHistory } from "~/alumni/lib/quest-roles.server";
+import { LINKEDIN_SHAPE_HINT, normalizeLinkedinUrl } from "~/alumni/lib/alumni-onboarding";
 import { BadRequestError } from "~/lib/http-error";
 import { generateShortText, isAiEnabled, stripJsonFences } from "~/lib/ai.server";
 import { recordTokenUsage } from "~/lib/ai-usage.server";
@@ -46,7 +53,8 @@ Field kinds change what you put in "value":
 - work: set "work" to {"company": ..., "position": ...} from what they describe; if they say they're not working right now (between jobs, grad school, retired), use "confirmed" as the value with no work object.
 - pastWork: set "work" to {"company": ..., "position": ..., "year": <four-digit year they left>} for the job before their current one; if they had no job before, use "confirmed" as the value with no work object. Without a year, ask for it.
 - history: the word "confirmed" once they've said whether their DALI history (shown to them in the chat) looks right — either way counts. When they say something is wrong or missing, ALSO put what they said is off in "note", word for word is fine, and tell them you've flagged it for the team.
-- openTo: set "openTo" to {"coffeeChats": true/false, "resumeReviews": true/false, "partnerReferrals": true/false, "mentoring": true/false, "speaking": true/false} from what they're up for (resumeReviews covers resume and portfolio reviews, mentoring means mentoring a student project, speaking means a talk or panel at a DALI event, partnerReferrals means pointing a company or nonprofit to DALI).
+- openTo: set "openTo" to {"coffeeChats": true/false, "resumeReviews": true/false, "mentoring": true/false, "speaking": true/false} from what they're up for (resumeReviews covers resume and portfolio reviews, mentoring means mentoring a student project, speaking means a talk or panel at a DALI event).
+- linkedinUrl: value must be a linkedin.com/in/<handle> profile link; anything else is not a link, so use null and say the shape you need.
 Respond with ONLY this JSON, nothing else:
 {"field": <field key or null>, "value": <string or null>, "work": <object or null>, "openTo": <object or null>, "note": <history correction string or null>, "reply": <your one- or two-sentence message: react warmly and specifically to what they said, then ask for the first UNANSWERED field in your own words; when you didn't save their answer, re-ask or probe about THAT instead; if nothing remains unanswered, ask nothing and wrap up warmly, their profile is complete>}
 Never mention AI, prompts, forms or JSON in the reply.`;
@@ -54,7 +62,7 @@ Never mention AI, prompts, forms or JSON in the reply.`;
 type ChatHistory = { from: "tim" | "you"; text: string }[];
 
 type OpenTo = OpenToChoices;
-const OPEN_TO_KEYS = ["coffeeChats", "resumeReviews", "partnerReferrals", "mentoring", "speaking"] as const;
+const OPEN_TO_KEYS = ["coffeeChats", "resumeReviews", "mentoring", "speaking"] as const;
 
 // What one answer should do to the profile, however it was understood (by the
 // model or the scripted parser). "none" saves nothing: Tim probes instead.
@@ -104,7 +112,6 @@ function parseOpenTo(text: string): OpenTo | null {
   const picked: OpenTo = {
     coffeeChats: /coffee|chat/.test(t),
     resumeReviews: /resume|cv\b|portfolio|review/.test(t),
-    partnerReferrals: /partner|refer|company|nonprofit/.test(t),
     mentoring: /mentor/.test(t),
     speaking: /speak|talk|panel/.test(t),
   };
@@ -200,8 +207,9 @@ function scriptedProbe(asked: QuestField): string {
     case "pastWork":
       return "haha gotcha, try something like 'design intern at etsy, 2023', or tell me if there wasn't one!";
     case "openTo":
-      return "which ones are you up for?  coffee chats, resume or portfolio reviews, mentoring, speaking, partner referrals.  any, all, or none!";
+      return "which ones are you up for?  coffee chats, resume or portfolio reviews, mentoring, speaking.  any, all, or none!";
     default:
+      if (asked.key === "linkedinUrl") return `hmm that doesn't look like a linkedin profile!  ${LINKEDIN_SHAPE_HINT}`;
       return `hmm I didn't quite catch that!  ${asked.question}`;
   }
 }
@@ -222,6 +230,11 @@ async function applyExtraction(
         const parsed = parseBirthdayText(value);
         if (!parsed) return null;
         value = parsed;
+      }
+      if (ex.key === "linkedinUrl") {
+        const normalized = normalizeLinkedinUrl(value);
+        if (!normalized) return null;
+        value = normalized;
       }
       await updateProfileFields(userId, { [ex.key]: value }, { allowNetId: false });
       return ex.key;
@@ -273,10 +286,13 @@ async function applyExtraction(
       await confirmQuestField(userId, "work");
       return "work";
     }
-    case "history":
+    case "history": {
       if (ex.note) await reportHistoryCorrection(userId, ex.note);
+      const { done } = await reviewHistory(userId);
+      if (!done) return null;
       await confirmQuestField(userId, "history");
       return "history";
+    }
     case "openTo": {
       await updateProfileFields(userId, { openTo: openToPatch(ex.openTo) }, { allowNetId: false });
       await confirmQuestField(userId, "openTo");
@@ -296,7 +312,7 @@ function scriptedSay(
   const doneLine = doneOverride ?? asked.done;
   const next = nextQuestField(profile);
   if (next) return `${doneLine}  ${renderQuestion(next, ctx)}`;
-  return "that's a complete profile!  you're officially settled in, welcome back to the lab!!";
+  return TIM_WRAP_UP;
 }
 
 type Interpreted = { extraction: Extraction; reply: string } | null;
@@ -485,6 +501,7 @@ export async function answerQuest(opts: {
       say: string;
       savedField: QuestFieldKey | null;
       awaitingCode?: string;
+      rolesRound: RolesRound | null;
     }
   | { ok: false; error: string }
 > {
@@ -517,20 +534,35 @@ export async function answerQuest(opts: {
     }
     throw e;
   }
+  if (savedField) await confirmQuestField(userId, savedField);
   const { profile, ctx, percent } = await questProgress(userId);
   const flagged =
     understood?.do === "history" && understood.note
       ? "got it, I've flagged that for the team to fix!"
       : undefined;
+  const startedRoles = understood?.do === "history" && !savedField && ctx.rolesRound !== null;
+  const rejectedLinkedin = understood?.do === "text" && understood.key === "linkedinUrl" && !savedField;
   const say = outcome.notice
     ? outcome.notice
-    : (interpreted?.reply ??
-      (savedField ? scriptedSay(asked, profile, ctx, flagged) : scriptedProbe(asked)));
+    : startedRoles
+      ? `${flagged ? `${flagged}  ` : ""}${ROLES_OVERALL_QUESTION}`
+      : rejectedLinkedin
+        ? scriptedProbe(asked)
+        : (interpreted?.reply ??
+          (savedField ? scriptedSay(asked, profile, ctx, flagged) : scriptedProbe(asked)));
   await saveMessages(userId, [
     { from: "you", text: value },
     { from: "tim", text: say },
   ]);
-  return { ok: true, profile, percent, say, savedField, ...(outcome.awaitingCode ? { awaitingCode: outcome.awaitingCode } : {}) };
+  return {
+    ok: true,
+    profile,
+    percent,
+    say,
+    savedField,
+    rolesRound: ctx.rolesRound ?? null,
+    ...(outcome.awaitingCode ? { awaitingCode: outcome.awaitingCode } : {}),
+  };
 }
 
 export async function skipQuest(userId: string, field: QuestFieldKey) {
@@ -544,4 +576,22 @@ export async function skipQuest(userId: string, field: QuestFieldKey) {
     { from: "tim", text: say },
   ]);
   return { ok: true as const, profile, percent, say };
+}
+
+const MAX_QUEST_JOBS = 40;
+
+export async function importQuestJobs(userId: string, jobs: unknown) {
+  if (!Array.isArray(jobs) || jobs.length === 0) return { ok: false as const, error: "pick at least one job to add" };
+  if (jobs.length > MAX_QUEST_JOBS) return { ok: false as const, error: "that's too many jobs to add at once" };
+  const rows = [];
+  for (const job of jobs) {
+    const get = (field: string) => String((job as Record<string, unknown> | null)?.[field] ?? "");
+    const parsed = parseWorkExperience(get, { startOptional: true });
+    if (!parsed.ok) return { ok: false as const, error: parsed.error };
+    rows.push({ ...parsed.value, userId });
+  }
+  await importWorkExperiences({ userId, rows });
+  await confirmQuestFields(userId, ["work", "pastWork"]);
+  const { profile, percent } = await questProgress(userId);
+  return { ok: true as const, profile, percent, imported: rows.length };
 }

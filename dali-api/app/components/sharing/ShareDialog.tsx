@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link2, Folder, User, Users, X } from "lucide-react";
 import { Checkbox } from "~/components/ui/Checkbox";
+import { Toggle } from "~/components/ui/Toggle";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { Modal, ModalHeader } from "~/components/Modal";
 import { buttonClasses } from "~/components/ui/Button";
@@ -9,7 +10,8 @@ import { useDialog } from "~/components/ui/dialog";
 import { modalCardClass } from "~/components/os-chrome";
 import { TOUCH_HIT_AREA } from "~/components/ui/touch-target";
 import { cn } from "~/lib/cn";
-import { audienceLine, type Audience, type InheritedScope } from "~/drive/lib/page-audience";
+import { audienceLine, AUDIENCE_PERMISSION_LABEL, type Audience, type InheritedScope } from "~/drive/lib/page-audience";
+import { inheritedHint, spaceAccessNote, type AccessSources } from "~/drive/lib/access-sources";
 
 // One Share dialog for every document — Project, Lab, EducationOffering and
 // personal notes — and for uploaded Drive files. Google Docs' shape: add people,
@@ -18,7 +20,8 @@ import { audienceLine, type Audience, type InheritedScope } from "~/drive/lib/pa
 // link people copy is just the item's URL.
 
 type Permission = "View" | "Comment" | "Edit" | "FullAccess";
-type LinkAccess = "Restricted" | "LabMembers" | "SignedIn" | "Partners" | "Public";
+type LinkAccess = "Restricted" | "LabMembers" | "SignedIn" | "Partners" | "Public" | "Inherit";
+type Effective = { linkAccess: LinkAccess; linkPermission: Permission };
 type Option = { id: string; label: string };
 type Share = {
   id: string;
@@ -30,7 +33,6 @@ type Share = {
   /** Set when a meeting's roster put this person on the document; names the meeting. */
   viaMeeting?: { meetingTitle: string } | null;
 };
-type ScopeKind = "Private" | "Lab" | "Group";
 type FileInherited = { kind: "folder" | "project" | "lab"; name: string };
 export type ShareTarget =
   | { kind: "page"; id: string; title: string; workspaceType: string }
@@ -41,9 +43,11 @@ type Context = {
   linkPermission: Permission;
   workspaceType: string;
   kind: string;
-  scopeKind: ScopeKind | null;
-  scopeGroupId: string | null;
-  scopePermission: Permission | null;
+  limited: boolean;
+  containedItems: number;
+  inFolder: boolean;
+  folderGeneralAccess: Effective | null;
+  effectiveGeneralAccess: Effective | null;
   owner: { id: string; name: string; isYou: boolean } | null;
   partnerVisible: boolean;
   hasActivePartner: boolean;
@@ -77,7 +81,7 @@ const FILE_AUDIENCE_OPTIONS: SelectOption<LinkAccess>[] = [
 ];
 
 const AUDIENCE_OPTIONS: SelectOption<LinkAccess>[] = [
-  { value: "Restricted", label: "Restricted", description: "Only the people and groups above." },
+  { value: "Restricted", label: "Restricted", description: "Only the people and groups above, and anyone who already has access through the space or a folder." },
   { value: "LabMembers", label: "Anyone in the lab", description: "Any lab member with the link — not partners or applicants." },
   { value: "Public", label: "Anyone with the link", description: "Anyone on the internet — read-only, no account." },
 ];
@@ -87,36 +91,42 @@ const AUDIENCE_OPTIONS: SelectOption<LinkAccess>[] = [
 // plain-language labels, and a permission tier ("Everyone in the lab" can be set
 // to Can view / comment / edit just like a named person).
 const LAB_AUDIENCE_OPTIONS: SelectOption<LinkAccess>[] = [
-  { value: "Restricted", label: "Only people you add", description: "Only you and the people and groups above." },
+  { value: "Restricted", label: "Only people you add", description: "Only you, the people and groups above, and anyone who already has access through a folder." },
   { value: "LabMembers", label: "Everyone in the lab", description: "Any lab member can open it." },
   { value: "Public", label: "Anyone with the link", description: "Anyone on the internet — read-only, no account." },
 ];
 
 // General access on a form is who may fill it, so every tier is lab wording.
 export const FORM_AUDIENCE_OPTIONS: SelectOption<LinkAccess>[] = [
-  { value: "Restricted", label: "Only people you add", description: "Only you and the people and groups above." },
+  { value: "Restricted", label: "Only people you add", description: "Only you, the people and groups above, and anyone who already has access through a folder." },
   { value: "LabMembers", label: "Everyone in the lab", description: "Any lab member can fill it." },
   { value: "SignedIn", label: "Anyone signed in", description: "Any account, including applicants and partners." },
   { value: "Partners", label: "Partners", description: "Partner accounts that belong to a partner organization." },
   { value: "Public", label: "Anyone with the link", description: "No account needed." },
 ];
 
-// Folder-level access (the Google-Drive "share this folder" control). "" = the
-// folder inherits from its parent / space default. Group reveals a group picker.
-const FOLDER_SCOPE_OPTIONS: SelectOption<string>[] = [
-  { value: "", label: "Inherit from parent", description: "Same access as the folder it lives in, or the space default." },
-  { value: "Private", label: "Only people you add", description: "Only you and the people/groups above." },
-  { value: "Lab", label: "Everyone in the lab", description: "Any lab member can open it and everything inside." },
-  { value: "Group", label: "A group…", description: "Everyone in a specific group (e.g. Core, a project team)." },
-];
+const LIMITED_FOLDER_NOTE = "Only the people and groups named on that folder can open this.";
 
-// The inherited folder scope as one sentence for the "Inherited from" block.
-function inheritedSummary(i: InheritedScope): string {
-  const who =
-    i.scopeKind === "Group" ? (i.groupName ?? "A group") : i.scopeKind === "Lab" ? "Everyone in the lab" : "Only people added to the folder";
-  const level = i.permission === "View" ? "can view" : i.permission === "Comment" ? "can comment" : "can edit";
-  return `${who} ${level}`;
+const ROLE_VERB: Record<Permission, string> = { View: "view", Comment: "comment", Edit: "edit", FullAccess: "edit" };
+
+function describeEffect(e: Effective | null): string {
+  if (!e) return "the folder's setting";
+  const verb = ROLE_VERB[e.linkPermission];
+  switch (e.linkAccess) {
+    case "LabMembers":
+      return `everyone in the lab can ${verb}`;
+    case "SignedIn":
+      return `anyone signed in can ${verb}`;
+    case "Partners":
+      return `partners can ${verb}`;
+    case "Public":
+      return "anyone with the link can view";
+    default:
+      return "only people you add";
+  }
 }
+
+const itemsLabel = (n: number) => `${n} ${n === 1 ? "item" : "items"}`;
 
 // Map the raw share-route context payload into the dialog's Context shape.
 function toContext(c: any, fallbackWorkspaceType: string): Context {
@@ -126,9 +136,11 @@ function toContext(c: any, fallbackWorkspaceType: string): Context {
       linkPermission: c.linkPermission,
       workspaceType: c.file.workspaceType ?? "Lab",
       kind: "File",
-      scopeKind: null,
-      scopeGroupId: null,
-      scopePermission: null,
+      limited: false,
+      containedItems: 0,
+      inFolder: !!c.inFolder,
+      folderGeneralAccess: c.folderGeneralAccess ?? null,
+      effectiveGeneralAccess: c.effectiveGeneralAccess ?? null,
       owner: c.owner ?? null,
       partnerVisible: false,
       hasActivePartner: false,
@@ -141,9 +153,11 @@ function toContext(c: any, fallbackWorkspaceType: string): Context {
     linkPermission: c.linkPermission,
     workspaceType: c.page?.workspaceType ?? fallbackWorkspaceType,
     kind: c.page?.kind ?? "FreeForm",
-    scopeKind: c.scopeKind ?? null,
-    scopeGroupId: c.scopeGroupId ?? null,
-    scopePermission: c.scopePermission ?? null,
+    limited: !!c.limited,
+    containedItems: c.containedItems ?? 0,
+    inFolder: !!c.inFolder,
+    folderGeneralAccess: c.folderGeneralAccess ?? null,
+    effectiveGeneralAccess: c.effectiveGeneralAccess ?? null,
     owner: c.owner ?? null,
     partnerVisible: !!c.partnerVisible,
     hasActivePartner: !!c.hasActivePartner,
@@ -179,6 +193,7 @@ export function ShareDialog({
   const [shares, setShares] = useState<Share[]>([]);
   const [audience, setAudience] = useState<Audience | null>(null);
   const [inherited, setInherited] = useState<InheritedScope | null>(null);
+  const [sources, setSources] = useState<AccessSources | null>(null);
   const [query, setQuery] = useState("");
   const [members, setMembers] = useState<Option[]>([]);
   const [groups, setGroups] = useState<Option[]>([]);
@@ -215,6 +230,7 @@ export function ShareDialog({
       setShares(d.shares ?? []);
       setAudience(d.audience ?? null);
       setInherited(d.inherited ?? null);
+      setSources(d.sources ?? null);
     });
     void post({ intent: "share-options", q: "" }).then((d) => setGroups(d.groups ?? []));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -255,6 +271,7 @@ export function ShareDialog({
     setShares(d.shares ?? []);
     setAudience(d.audience ?? null);
     setInherited(d.inherited ?? null);
+    setSources(d.sources ?? null);
   }
 
   // Partner sharing is its own audience (the project's partner portal), not the
@@ -277,6 +294,27 @@ export function ShareDialog({
     }
     await refresh();
     onChanged?.();
+  }
+
+  async function toggleLimit(current: Context) {
+    const n = current.containedItems;
+    const inside = n > 0 ? ` ${itemsLabel(n)} inside will be affected.` : "";
+    const ok = await dialog.confirm(
+      current.limited
+        ? {
+            title: "Remove the limit?",
+            description: `Access from the space and from folders above will apply again to this folder.${inside} People listed here keep their access.`,
+            confirmLabel: "Remove limit",
+          }
+        : {
+            title: "Limit access to this folder?",
+            description: `Only the people and groups listed above will be able to open it.${inside} General access on items inside will be ignored.`,
+            confirmLabel: "Limit access",
+            tone: "destructive",
+          },
+    );
+    if (!ok) return;
+    void run({ intent: "folder-limit", limited: String(!current.limited) }, refresh);
   }
 
   async function copyLink() {
@@ -304,8 +342,18 @@ export function ShareDialog({
       : isLab
         ? LAB_AUDIENCE_OPTIONS
         : AUDIENCE_OPTIONS;
+  const folderEffect = describeEffect(ctx?.folderGeneralAccess ?? ctx?.effectiveGeneralAccess ?? null);
+  const sameAsFolder: SelectOption<LinkAccess> = {
+    value: "Inherit",
+    label: "Same as folder",
+    description: `Same as folder: ${folderEffect}`,
+  };
+  const audienceChoices = (ctx?.inFolder || ctx?.linkAccess === "Inherit") && !isForm ? [sameAsFolder, ...audienceOptions] : audienceOptions;
   const personOptions = isFile ? FILE_PERMISSION_OPTIONS : isForm ? FORM_PERMISSION_OPTIONS : PERMISSION_OPTIONS;
   const noun = isFile ? "file" : isForm ? "form" : "document";
+  const created = `Created this ${isFile ? "file" : isForm ? "form" : ctx?.kind === "Folder" ? "folder" : "doc"}`;
+  const spaceNote = sources ? spaceAccessNote(sources) : null;
+  const generalAccessIgnored = !isFile && (ctx?.limited === true || inherited !== null);
 
   return (
     <Modal
@@ -424,7 +472,7 @@ export function ShareDialog({
               <span className="block truncate text-foreground">
                 Inherited from folder {inherited.title || "Untitled"}
               </span>
-              <span className="block text-xs text-muted-foreground">{inheritedSummary(inherited)}</span>
+              <span className="block text-xs text-muted-foreground">{LIMITED_FOLDER_NOTE}</span>
             </span>
           </div>
         )}
@@ -436,9 +484,30 @@ export function ShareDialog({
                 {ctx.owner.name}
                 {ctx.owner.isYou && <span className="text-muted-foreground"> (you)</span>}
               </span>
-              <span className="text-xs text-muted-foreground">Owner</span>
+              <span className="text-xs text-muted-foreground">{created}</span>
             </li>
           )}
+          {sources?.rows.map((row) => (
+            <li
+              key={`${row.origin}:${row.key}:${row.folderId ?? ""}`}
+              data-testid="share-source"
+              className="flex items-center gap-2.5 text-sm px-3 py-2.5 rounded-md border border-border"
+            >
+              {row.origin === "folder" ? (
+                <Folder className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+              ) : (
+                <Users className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+              )}
+              <span className="flex-1 min-w-0">
+                <span className="block truncate text-foreground">{row.label}</span>
+                <span className="block truncate text-xs text-muted-foreground">
+                  {row.count !== undefined && `${row.count === 1 ? "1 person" : `${row.count} people`} · `}
+                  {row.originText}. {inheritedHint(row)}
+                </span>
+              </span>
+              <span className="text-xs text-muted-foreground shrink-0">{AUDIENCE_PERMISSION_LABEL[row.permission === "FullAccess" ? "Edit" : row.permission]}</span>
+            </li>
+          ))}
           {shares
             .filter(
               (s) => !(ctx?.owner && s.principalType === "User" && s.principalId === ctx.owner.id),
@@ -461,6 +530,11 @@ export function ShareDialog({
                   {s.principalType === "Group" && s.memberCount !== undefined && (
                     <span className="block truncate text-xs text-muted-foreground">
                       {s.memberCount === 1 ? "1 person" : `${s.memberCount} people`}
+                    </span>
+                  )}
+                  {!s.viaMeeting && (
+                    <span data-testid="share-direct" className="block truncate text-xs text-muted-foreground">
+                      Shared directly
                     </span>
                   )}
                   {s.viaMeeting && (
@@ -507,9 +581,19 @@ export function ShareDialog({
               </li>
             ))}
         </ul>
+        {spaceNote && (
+          <p data-testid="share-space-note" className="text-xs text-muted-foreground">
+            {spaceNote}
+          </p>
+        )}
       </div>
 
       {/* General access (Google's row): audience + role, plus copy link */}
+      {generalAccessIgnored ? (
+        <p data-testid="share-general-access-ignored" className="mb-6 border-t border-border pt-5 text-xs text-muted-foreground">
+          General access is off inside a limited folder. Only the people and groups above can open this {noun}.
+        </p>
+      ) : (
       <div className="flex flex-col gap-2.5 mb-6 border-t border-border pt-5">
         <h3 className="text-xs font-semibold text-muted-foreground inline-flex items-center gap-1">
           General access
@@ -520,7 +604,7 @@ export function ShareDialog({
           <div className="flex-1 min-w-0 flex flex-col gap-1">
             <Select
               value={ctx?.linkAccess ?? "Restricted"}
-              options={audienceOptions}
+              options={audienceChoices}
               disabled={busy || !ctx}
               ariaLabel="General access audience"
               buttonClassName="inline-flex items-center gap-1 self-start rounded-md border border-border bg-background px-2.5 py-1.5 text-sm text-foreground transition-colors hover:bg-muted/40 disabled:opacity-60"
@@ -570,10 +654,10 @@ export function ShareDialog({
               }}
             />
             <span className="text-xs text-muted-foreground">
-              {audienceOptions.find((a) => a.value === (ctx?.linkAccess ?? "Restricted"))?.description}
+              {audienceChoices.find((a) => a.value === (ctx?.linkAccess ?? "Restricted"))?.description}
             </span>
           </div>
-          {ctx && ctx.linkAccess !== "Restricted" && !isForm && (
+          {ctx && ctx.linkAccess !== "Restricted" && ctx.linkAccess !== "Inherit" && !isForm && (
             <div className="self-center">
               <Select
                 value={ctx.linkAccess === "Public" ? "View" : ctx.linkPermission}
@@ -592,58 +676,21 @@ export function ShareDialog({
           )}
         </div>
       </div>
+      )}
 
-      {/* Folder access — the Google-Drive "share this folder" control. Only for
-          folders. Sets the folder's governing scope, which everything inside
-          inherits. */}
       {ctx?.kind === "Folder" && (
         <div className="flex flex-col gap-2.5 mb-6 border-t border-border pt-5">
-          <h3 className="text-xs font-semibold text-muted-foreground inline-flex items-center gap-1">
-            Folder access
-            <InfoTip content="Who can open this folder and everything inside it. Inherited by all documents and subfolders (they can still be shared individually above). 'A group' shares with a whole team, e.g. Core." />
-          </h3>
-          <div className="flex items-start gap-3 rounded-md border border-border px-3 py-3">
-            <Folder className="w-4 h-4 mt-1 shrink-0 text-muted-foreground" />
-            <div className="flex-1 min-w-0 flex flex-col gap-2">
-              <Select
-                value={ctx.scopeKind ?? ""}
-                options={FOLDER_SCOPE_OPTIONS}
-                disabled={busy || !ctx}
-                ariaLabel="Folder access"
-                buttonClassName="inline-flex items-center gap-1 self-start rounded-md border border-border bg-background px-2.5 py-1.5 text-sm text-foreground transition-colors hover:bg-muted/40 disabled:opacity-60"
-                onChange={(scopeKind) =>
-                  void run(
-                    scopeKind === "Group"
-                      ? {
-                          intent: "folder-scope",
-                          scopeKind: "Group",
-                          scopeGroupId: ctx.scopeGroupId ?? groups[0]?.id ?? "",
-                        }
-                      : { intent: "folder-scope", scopeKind },
-                    refresh,
-                  )
-                }
-              />
-              <span className="text-xs text-muted-foreground">
-                {FOLDER_SCOPE_OPTIONS.find((o) => o.value === (ctx.scopeKind ?? ""))?.description}
-              </span>
-              {ctx.scopeKind === "Group" && (
-                <Select
-                  value={ctx.scopeGroupId ?? ""}
-                  options={groups.map((g) => ({ value: g.id, label: g.label }))}
-                  disabled={busy || groups.length === 0}
-                  ariaLabel="Group to share the folder with"
-                  buttonClassName="inline-flex items-center gap-1 self-start rounded-md border border-border bg-background px-2.5 py-1.5 text-sm text-foreground transition-colors hover:bg-muted/40 disabled:opacity-60"
-                  onChange={(scopeGroupId) =>
-                    void run(
-                      { intent: "folder-scope", scopeKind: "Group", scopeGroupId },
-                      refresh,
-                    )
-                  }
-                />
-              )}
-            </div>
-          </div>
+          <Toggle
+            checked={ctx.limited}
+            disabled={busy}
+            onChange={() => void toggleLimit(ctx)}
+            label="Limit access"
+            description={
+              ctx.limited
+                ? "Only the people and groups listed above can open this folder and everything inside it."
+                : "Anyone with access to this folder, or to a folder above it, can open what is inside. Turn this on to restrict it to the people and groups listed above."
+            }
+          />
         </div>
       )}
 

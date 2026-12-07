@@ -45,7 +45,7 @@ describe("visibleLabDocFilter", () => {
     const where = await visibleLabDocFilter(OTHER);
     expect(where.OR).toEqual(
       expect.arrayContaining([
-        { linkAccess: { in: ["LabMembers", "Public"] } },
+        { linkAccess: { in: ["LabMembers", "Public", "Inherit"] } },
         { createdById: OTHER },
         { shares: { some: { principalType: "User", principalId: OTHER } } },
       ]),

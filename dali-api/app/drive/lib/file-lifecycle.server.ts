@@ -1,6 +1,7 @@
-import type { Prisma } from "~/generated/prisma/client";
+import type { Prisma, WorkspaceType } from "~/generated/prisma/client";
 import { prisma } from "~/lib/db.server";
-import { emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
+import { afterCommit, emit, memberActor, SYSTEM, withEventsTx, type EventTx } from "~/lib/events/emit.server";
+import { deleteObjects } from "~/lib/s3.server";
 
 type Via = "mcp";
 type Meta = Record<string, Prisma.InputJsonValue>;
@@ -11,7 +12,7 @@ const viaMeta = (via?: Via): Meta => (via ? { via } : {});
 
 export type NewFile = {
   title: string;
-  workspaceType?: "Lab" | "Project" | "EducationOffering" | "Member" | null;
+  workspaceType?: WorkspaceType | null;
   workspaceId?: string | null;
   projectId?: string | null;
   folderPageId?: string | null;
@@ -33,6 +34,7 @@ export async function createFileWithVersion(
         ...(file.workspaceId !== undefined ? { workspaceId: file.workspaceId } : {}),
         ...(file.projectId ? { projectId: file.projectId } : {}),
         ...(file.folderPageId !== undefined ? { folderPageId: file.folderPageId } : {}),
+        ...(file.folderPageId ? { linkAccess: "Inherit" as const } : {}),
         ...(file.sessionId ? { sessionId: file.sessionId } : {}),
       },
       select: { id: true },
@@ -112,10 +114,16 @@ export async function trashFile(
   });
 }
 
-export async function restoreFile(args: Common & { fileId: string }, tx?: EventTx): Promise<void> {
+export async function restoreFile(
+  args: Common & { fileId: string; rehome?: boolean },
+  tx?: EventTx,
+): Promise<void> {
   const file = await prisma.projectFile.findUnique({ where: { id: args.fileId }, select: { title: true } });
   await withEventsTx(tx, async (db) => {
-    await db.projectFile.update({ where: { id: args.fileId }, data: { archivedAt: null } });
+    await db.projectFile.update({
+      where: { id: args.fileId },
+      data: { archivedAt: null, ...(args.rehome ? { folderPageId: null } : {}) },
+    });
     await emit(db, {
       type: "file.restored",
       entityId: args.fileId,
@@ -127,14 +135,28 @@ export async function restoreFile(args: Common & { fileId: string }, tx?: EventT
   });
 }
 
-export async function purgeFile(args: Common & { fileId: string }, tx?: EventTx): Promise<void> {
+export async function purgeFile(args: Omit<Common, "actorId"> & { actorId: string | null; fileId: string }, tx?: EventTx): Promise<void> {
   const file = await prisma.projectFile.findUnique({ where: { id: args.fileId }, select: PLACE });
   await withEventsTx(tx, async (db) => {
+    const versions = await db.projectFileVersion.findMany({ where: { fileId: args.fileId }, select: { s3Key: true } });
+    const keys = [...new Set(versions.map((v) => v.s3Key))];
     await db.projectFile.delete({ where: { id: args.fileId } });
+    const shared = keys.length
+      ? await db.projectFileVersion.findMany({ where: { s3Key: { in: keys } }, select: { s3Key: true } })
+      : [];
+    const stillUsed = new Set(shared.map((v) => v.s3Key));
+    const orphaned = keys.filter((k) => !stillUsed.has(k));
+    if (orphaned.length) {
+      afterCommit(() => {
+        deleteObjects(orphaned).catch((err) => {
+          console.error("file purge: could not delete stored objects for", args.fileId, err instanceof Error ? err.message : "unknown error");
+        });
+      });
+    }
     await emit(db, {
       type: "file.purged",
       entityId: args.fileId,
-      actor: memberActor(args.actorId),
+      actor: args.actorId ? memberActor(args.actorId) : SYSTEM,
       data: {
         workspaceType: file?.workspaceType ?? null,
         workspaceId: file?.workspaceId ?? null,
@@ -147,12 +169,15 @@ export async function purgeFile(args: Common & { fileId: string }, tx?: EventTx)
 }
 
 export async function moveFile(
-  args: Common & { fileId: string; folderPageId: string | null },
+  args: Common & { fileId: string; folderPageId: string | null; data?: Prisma.ProjectFileUncheckedUpdateInput },
   tx?: EventTx,
 ): Promise<void> {
   const file = await prisma.projectFile.findUnique({ where: { id: args.fileId }, select: { folderPageId: true } });
   await withEventsTx(tx, async (db) => {
-    await db.projectFile.update({ where: { id: args.fileId }, data: { folderPageId: args.folderPageId } });
+    await db.projectFile.update({
+      where: { id: args.fileId },
+      data: { ...args.data, folderPageId: args.folderPageId },
+    });
     await emit(db, {
       type: "file.moved",
       entityId: args.fileId,

@@ -19,14 +19,14 @@ import { prisma } from "~/lib/db.server";
 import { emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 import { isCore, isProjectMember } from "~/lib/roles";
 import { sharePermissionFor } from "~/lib/page-sharing.server";
-import { resolveGroupMembers } from "~/lib/groups.server";
+import { PAGE_ACCESS_SELECT, resolvePageGeneralAccess } from "~/lib/pageAccess.server";
+import type { GeneralAccess } from "~/lib/general-access";
 import { isRoot, ROOT_PUBLIC_ERROR, ROOT_SCOPE_ERROR } from "~/drive/lib/drive-roots";
 import type {
   WorkspaceType,
   LinkAccess,
   SharePermission,
   PageKind,
-  ScopeKind,
 } from "~/generated/prisma/client";
 
 export class PageShareNotFoundError extends NotFoundError {
@@ -73,6 +73,10 @@ export async function canManageSharing(
       if (access.canManageAccess) return true;
       break;
     }
+    case "Core": {
+      if (await isCore(userId)) return true;
+      break;
+    }
     case "Member": {
       const { noteAccess } = await import("~/members/lib/personal-notes.server");
       const access = await noteAccess(page.id, userId);
@@ -109,18 +113,17 @@ export type PageShareManagerContext = {
     workspaceType: WorkspaceType;
     workspaceId: string | null;
   };
-  // Folder-level access (the "Folder access" section, only meaningful when the
-  // page is a Folder). scopeKind null = inherits from the nearest scoped
-  // ancestor / workspace default. scopeGroupId is set only when scopeKind=Group.
-  scopeKind: ScopeKind | null;
-  scopeGroupId: string | null;
-  scopePermission: SharePermission | null;
+  limited: boolean;
+  containedItems: number;
   // The document's owner, pinned atop the people list (like Google's owner row).
   // Member notes: the note owner. Everything else: the creator.
   owner: { id: string; name: string; isYou: boolean } | null;
   // Current General access setting, for the dialog's "General access" row.
   linkAccess: LinkAccess;
   linkPermission: SharePermission;
+  inFolder: boolean;
+  folderGeneralAccess: GeneralAccess | null;
+  effectiveGeneralAccess: GeneralAccess;
   // Current workspace-specific visibility toggles, so the dialog renders the
   // right switches with their live values without a second fetch.
   profileVisible: boolean;
@@ -134,13 +137,9 @@ export type PageShareManagerContext = {
 };
 
 const MANAGE_SELECT = {
-  id: true,
+  ...PAGE_ACCESS_SELECT,
   title: true,
   kind: true,
-  workspaceType: true,
-  workspaceId: true,
-  createdById: true,
-  archivedAt: true,
   profileVisible: true,
   labListing: true,
   partnerVisible: true,
@@ -149,8 +148,6 @@ const MANAGE_SELECT = {
   linkAccess: true,
   linkPermission: true,
   scopeKind: true,
-  scopeGroupId: true,
-  scopePermission: true,
 } as const;
 
 /**
@@ -196,6 +193,10 @@ export async function requirePageShareManager(
     }
   }
 
+  const parent = page.parentPageId
+    ? await prisma.page.findUnique({ where: { id: page.parentPageId }, select: PAGE_ACCESS_SELECT })
+    : null;
+
   let hasActivePartner = false;
   if (page.workspaceType === "Project" && page.workspaceId) {
     const { activeProjectPartnerWhere } = await import("~/partners/lib/partner-access");
@@ -216,11 +217,13 @@ export async function requirePageShareManager(
     },
     owner,
     hasActivePartner,
-    scopeKind: page.scopeKind,
-    scopeGroupId: page.scopeGroupId,
-    scopePermission: page.scopePermission,
+    limited: page.scopeKind !== null,
+    containedItems: page.kind === "Folder" ? await countFolderContents(page.id) : 0,
     linkAccess: page.linkAccess,
     linkPermission: page.linkPermission,
+    inFolder: page.parentPageId !== null,
+    folderGeneralAccess: parent ? await resolvePageGeneralAccess(parent) : null,
+    effectiveGeneralAccess: await resolvePageGeneralAccess(page),
     profileVisible: page.profileVisible,
     labListing: page.labListing,
     partnerVisible: page.partnerVisible,
@@ -249,11 +252,14 @@ export async function setGeneralAccess(
   if (linkPermission === "FullAccess") {
     throw new GeneralAccessError("Links can't grant full access");
   }
-  if (linkAccess === "Public") {
-    const target = await prisma.page.findUnique({ where: { id: pageId }, select: { folderType: true } });
-    if (target && isRoot(target)) throw new GeneralAccessError(ROOT_PUBLIC_ERROR);
+  if (linkAccess === "Public" || linkAccess === "Inherit") {
+    const target = await prisma.page.findUnique({ where: { id: pageId }, select: { folderType: true, kind: true } });
+    if (linkAccess === "Public" && target && isRoot(target)) throw new GeneralAccessError(ROOT_PUBLIC_ERROR);
+    if (linkAccess === "Inherit" && target?.kind === "Form") {
+      throw new GeneralAccessError("A form's general access is who can fill it, so it can't follow the folder");
+    }
   }
-  if (linkAccess === "Public" || linkAccess === "Restricted") {
+  if (linkAccess === "Public" || linkAccess === "Restricted" || linkAccess === "Inherit") {
     linkPermission = "View";
   }
   await withEventsTx(tx, async (db) => {
@@ -272,127 +278,55 @@ export async function setGeneralAccess(
   return { linkAccess, linkPermission };
 }
 
-async function groupIncludesCore(groupId: string): Promise<boolean> {
-  const core = await prisma.groupDefinition.findUnique({
-    where: { systemKey: "core" },
-    select: { id: true },
+/** Live pages and files inside a folder, at any depth. */
+export async function countFolderContents(folderId: string): Promise<number> {
+  const { collectSubtree } = await import("~/lib/pages.server");
+  const { ids } = await collectSubtree(folderId);
+  const files = await prisma.projectFile.count({
+    where: { folderPageId: { in: [folderId, ...ids] }, archivedAt: null },
   });
-  if (!core) return false;
-  if (core.id === groupId) return true;
-  const [members, coreMembers] = await Promise.all([
-    resolveGroupMembers(groupId),
-    resolveGroupMembers(core.id),
-  ]);
-  const have = new Set(members);
-  return coreMembers.every((id) => have.has(id));
+  return ids.length + files;
 }
 
 /**
- * Set a Folder's governing scope — the "Folder access" control. This is the
- * Google-Drive folder-sharing primitive: the scope is inherited by everything
- * inside (getPageAccess walks to the nearest scoped ancestor). Caller MUST gate
- * first (requirePageShareManager). Only Folders carry a scope. Passing
- * scopeKind=null clears it (the folder inherits from its ancestor/workspace).
- *
- * Applying a Group/Private scope closes the lab-open link on the folder AND on
- * everything already inside it. The scope is a *base* grant, not a ceiling —
- * getPageAccess ORs it with each page's own General access — so a child left
- * at "Everyone in the lab" stays lab-visible inside a Core folder, and sharing
- * a folder with Core would silently fail to make its contents confidential.
- * The move endpoint already pushes Restricted down a subtree for exactly this
- * reason; this is the same rule for the same hole.
+ * Limit or unlimit a folder. A limited folder is reached only through the
+ * people and groups named on it; the workspace and anything shared above it
+ * stop applying to everything inside. Caller MUST gate first
+ * (requirePageShareManager). Only folders can be limited, and a Drive root
+ * always is.
  */
-export async function setFolderScope(
+export async function setFolderLimit(
   pageId: string,
   actorId: string,
-  input: {
-    scopeKind: ScopeKind | null;
-    scopeGroupId?: string | null;
-    scopePermission?: SharePermission | null;
-  },
+  input: { limited: boolean },
   tx?: EventTx,
   request?: Request,
-): Promise<{ scopeKind: ScopeKind | null; scopeGroupId: string | null; scopePermission: SharePermission | null }> {
+): Promise<{ limited: boolean }> {
   const page = await prisma.page.findUnique({
     where: { id: pageId },
     select: { kind: true, folderType: true },
   });
   if (!page) throw new PageShareNotFoundError();
   if (page.kind !== "Folder") {
-    throw new GeneralAccessError("Only folders have folder access");
+    throw new GeneralAccessError("Only folders can limit access");
   }
+  if (isRoot(page) && !input.limited) throw new GeneralAccessError(ROOT_SCOPE_ERROR);
 
-  const scopeKind = input.scopeKind;
-  if (isRoot(page) && scopeKind !== "Group") throw new GeneralAccessError(ROOT_SCOPE_ERROR);
-  if (scopeKind == null) {
-    await withEventsTx(tx, async (db) => {
-      await db.page.update({
-        where: { id: pageId },
-        data: { scopeKind: null, scopeGroupId: null, scopePermission: null },
-      });
-      await emit(db, {
-        type: "document.folder_scope_changed",
-        entityId: pageId,
-        actor: memberActor(actorId),
-        data: { scopeKind: null, scopeGroupId: null, scopePermission: null, restrictedDescendants: 0 },
-        request,
-      });
-    });
-    return { scopeKind: null, scopeGroupId: null, scopePermission: null };
-  }
-
-  let scopeGroupId: string | null = null;
-  if (scopeKind === "Group") {
-    scopeGroupId = input.scopeGroupId ?? null;
-    if (!scopeGroupId) throw new GeneralAccessError("Pick a group to share with");
-    const group = await prisma.groupDefinition.findUnique({
-      where: { id: scopeGroupId },
-      select: { id: true },
-    });
-    if (!group) throw new GeneralAccessError("Unknown group");
-    if (isRoot(page) && !(await groupIncludesCore(scopeGroupId))) {
-      throw new GeneralAccessError(ROOT_SCOPE_ERROR);
-    }
-  }
-
-  // Never FullAccess (re-share is a named grant only, same as general access).
-  // Default the base grant per kind to match getPageAccess's scopeBase().
-  let scopePermission = input.scopePermission ?? (scopeKind === "Lab" ? "View" : "Edit");
-  if (scopePermission === "FullAccess") scopePermission = "Edit";
-
-  // Narrowing scopes close the link; "Lab" is itself lab-wide, so it has
-  // nothing to close and leaves each page's own setting alone.
-  const narrowing = scopeKind === "Group" || scopeKind === "Private";
-  const { collectSubtree } = await import("~/lib/pages.server");
-  const descendantIds = narrowing ? (await collectSubtree(pageId)).ids : [];
-
+  const scopeKind = input.limited ? ("Private" as const) : null;
   await withEventsTx(tx, async (db) => {
     await db.page.update({
       where: { id: pageId },
-      data: {
-        scopeKind,
-        scopeGroupId,
-        scopePermission,
-        ...(narrowing
-          ? { linkAccess: "Restricted" as const, linkPermission: "View" as const }
-          : {}),
-      },
+      data: { scopeKind, scopeGroupId: null, scopePermission: null },
     });
-    if (descendantIds.length) {
-      await db.page.updateMany({
-        where: { id: { in: descendantIds } },
-        data: { linkAccess: "Restricted", linkPermission: "View" },
-      });
-    }
     await emit(db, {
       type: "document.folder_scope_changed",
       entityId: pageId,
       actor: memberActor(actorId),
-      data: { scopeKind, scopeGroupId, scopePermission, restrictedDescendants: descendantIds.length },
+      data: { scopeKind, scopeGroupId: null, scopePermission: null, restrictedDescendants: 0 },
       request,
     });
   });
-  return { scopeKind, scopeGroupId, scopePermission };
+  return { limited: input.limited };
 }
 
 /**

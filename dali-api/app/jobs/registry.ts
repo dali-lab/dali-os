@@ -116,6 +116,12 @@ import { EVENTS_DISPATCH_SETTINGS, registerFanOut, runEventsDispatch } from "~/l
 import { webhookFanOut } from "~/lib/webhooks/fan-out.server";
 import { WEBHOOK_DELIVER_SETTINGS, runWebhookDeliver } from "~/jobs/webhook-deliver.server";
 import { runDeveloperAccessSweep } from "~/jobs/developer-access.server";
+import {
+  DRIVE_TRASH_PURGE_JOB,
+  TRASH_RETENTION_DEFAULT_DAYS,
+  TRASH_RETENTION_MAX_DAYS,
+  runDriveTrashPurge,
+} from "~/jobs/drive-trash-purge.server";
 
 export const JOBS: JobDefinition[] = [
   {
@@ -367,6 +373,32 @@ export const JOBS: JobDefinition[] = [
     intervalMinutes: 60,
     enabledByDefault: false,
     handler: runTaskSprints,
+  },
+  {
+    name: DRIVE_TRASH_PURGE_JOB,
+    description:
+      "Permanently deletes documents, folders and files that have been in Drive Trash longer than the retention period. Forms are never deleted this way.",
+    intervalMinutes: 1440,
+    enabledByDefault: false,
+    settings: [
+      {
+        key: "days",
+        label: "Delete after",
+        unit: "days",
+        min: 1,
+        max: TRASH_RETENTION_MAX_DAYS,
+        default: TRASH_RETENTION_DEFAULT_DAYS,
+      },
+      {
+        key: "batchSize",
+        label: "Items per run",
+        unit: "",
+        min: 10,
+        max: 1000,
+        default: 200,
+      },
+    ],
+    handler: runDriveTrashPurge,
   },
   {
     name: "task-auto-archive",

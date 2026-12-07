@@ -2,11 +2,17 @@
 title: Sharing and visibility
 summary: Who can open a document or folder, how to share it with people or groups, general access, public links, and lab tags.
 paths: [/documents/:pageId, /documents/:pageId/public]
-keywords: [share, sharing, permission, view, comment, edit, full access, public link, visibility, private, folder access, group, partner, tags, tag]
-questions: ["How do I share a document with a group?","What does general access mean?","How do I make a public link?"]
+keywords: [share, sharing, permission, view, comment, edit, full access, public link, visibility, private, folder access, limit access, limited, group, partner, tags, tag, alumni]
+questions: ["How do I share a document with a group?","What does general access mean?","How do I limit who can open a folder?"]
 ---
 
 Who can open a document depends first on where it lives, and then on sharing you add on top. A document in a project can be read and commented on by any lab member, and edited by the project's team. A document in My Drive is private to you. A document in General is open to the lab. Moving an item into another drive changes its audience.
+
+Sharing a folder with a person or group shares everything inside it. That person or group can open every document, file and subfolder in it, at the same role. Sharing an item itself only adds to that. The only way to narrow access is **Limit access** on a folder, described below.
+
+General access works differently. A folder's general access reaches an item only when the item is set to **Same as folder**, which is how new items in a folder start. An item with its own choice, including **Only people you add**, keeps it. Core and Admin can always open everything except other people's personal notes in My Drive.
+
+Alumni can open lab documents and files but can't edit, move or delete them, even when a document is set to **Everyone in the lab** with **Can edit**. They can edit what someone named them on.
 
 ## Share with people and groups
 
@@ -23,13 +29,15 @@ Roles:
 - **Can edit**: edit the document.
 - **Full access**: edit and manage sharing.
 
-The owner is pinned at the top of the list. Use the remove button on a row to take someone off.
+The creator is pinned at the top of the list ("Created this doc"). Rows you added say "Shared directly" and have a role menu and a remove button.
+
+The list also shows who reaches the document another way, and where it comes from: "From the Bike Share space", "From the lab", or "From folder Research". Those rows have no remove button, because the access isn't set on the document. Each says where to change it: on the folder, or by moving the document. When a space opens the document to people, the dialog says so, for example that the project team and everyone in the lab can see it because it's in that space. To keep it from them, move it to My Drive or to a folder with limited access.
 
 Who can manage sharing: the owner (for My Drive), the creator and Core (for General), Core and project members (for project documents), Core and instructors (for offering documents), and anyone with Full access. Documents shared with you by name show up under **Shared with me** in [Drive](/drive).
 
 ## General access
 
-The **General access** row sets the default audience. In most places the options are:
+The **General access** row sets the default audience. Inside a folder, the first option is **Same as folder**, which follows the nearest folder above that sets its own choice, or the drive's default. The helper text says what that means right now, for example "Same as folder: everyone in the lab can edit". Picking any other option replaces it. In most places the options are:
 
 - **Restricted**: only the people and groups you added.
 - **Anyone in the lab**: any lab member with the link. Partners and applicants don't count. A role menu next to it sets what they can do: **Can view**, **Can comment** or **Can edit**.
@@ -37,13 +45,20 @@ The **General access** row sets the default audience. In most places the options
 
 For documents in General, the labels read **Only people you add**, **Everyone in the lab** (new ones start as **Can edit**) and **Anyone with the link**.
 
-Choosing a public link asks you to confirm first. Public pages are read only. The top-level Core, Hiring and Mentorship folders can't be made public, and they stay shared with a group that includes Core.
+Choosing a public link asks you to confirm first. Public pages are read only. The top-level Core, Hiring and Mentorship folders can't be made public, and they stay limited to the people and groups they are shared with.
 
 Click **Copy link** to copy the document's address.
 
-## Folder access
+## Limit access on a folder
 
-For a folder, **Folder access** sets who can open it and everything inside. Choose **Only people you add**, **Everyone in the lab** or **A group…** and pick the group, such as Core. Everything inside inherits this, though you can still share an item individually.
+Turn on **Limit access** in a folder's **Share** dialog to make that folder, and everything inside it, open only to the people and groups listed on the folder. Drive asks you to confirm and says how many items are inside.
+
+- Access from the space, and from any folder above, stops applying to the folder and its contents. For example, a folder with **Limit access** inside a project doesn't follow the project's team.
+- **General access** on the folder and on the items inside is ignored while the folder is limited, and the dialog says so. Settings you chose on those items come back if the limit is removed or the item is moved out.
+- People or groups you share an item inside with by name can still open that item. Core and Admin can always open a limited folder and what is inside it.
+- Turn **Limit access** off to give the folder and its contents their normal access again. People listed on the folder keep their access.
+
+Core, Hiring and Mentorship are always limited. Core and Hiring are shared with the Core group, and Mentorship with the mentors group and Core.
 
 ## Share an uploaded file
 
@@ -51,7 +66,7 @@ An uploaded file, such as a PDF or spreadsheet, can be shared by name like a doc
 
 The dialog works like the one for documents, with a few differences:
 
-- A row at the top reads **People with access to** the folder, project or the Lab the file lives in. Those people can already open the file, and you can't change that here. Files in My Drive don't have this row.
+- A row at the top reads **People with access to** the folder, project or the Lab the file lives in. Those people can already open the file, including anyone named on a folder above it, and you can't change that here. Files in My Drive don't have this row.
 - Roles are **Can view** (open and download), **Can comment**, **Can edit** (upload new versions, rename and delete) and **Full access** (edit and manage sharing).
 - **General access** is **Only people you add** or **Everyone in the lab**. Files can't be made public.
 

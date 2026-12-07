@@ -28,12 +28,8 @@ describe("eligibleSlotsFor", () => {
     expect(eligibleSlotsFor("core", null, false, true)).toEqual([]);
   });
 
-  it("offers the Hiring slots in the Hiring space, to Core only", () => {
-    expect(types(eligibleSlotsFor("hiring", null, true, false))).toEqual([
-      "HiringCycle:HiringForms",
-      "HiringCycle:ApplicationTemplates",
-    ]);
-    expect(eligibleSlotsFor("hiring", null, false, false)).toEqual([]);
+  it("no longer has a Hiring space; its slots are set from the Hiring folder's own page", () => {
+    expect(eligibleSlotsFor("hiring", null, true, false)).toEqual([]);
   });
 
   it("offers Mentor notebooks in the Mentorship space, to Core only", () => {
@@ -217,13 +213,14 @@ describe("receiverPickerRows", () => {
   const rows: PickerRows = {
     drives: [
       { id: "core", label: "Core" },
-      { id: "hiring", label: "Hiring" },
       { id: "lab", label: "Lab" },
       { id: "projects", label: "Projects" },
     ],
     folders: [
       { id: "c1", driveId: "core", parentId: null, title: "Templates" },
-      { id: "h1", driveId: "hiring", parentId: null, title: "Forms" },
+      { id: "hf", driveId: "core", parentId: null, title: "Hiring" },
+      { id: "h1", driveId: "core", parentId: "hf", title: "Forms" },
+      { id: "h2", driveId: "core", parentId: "h1", title: "Drafts" },
       { id: "l1", driveId: "lab", parentId: null, title: "Ops" },
       { id: "p1", driveId: "projects", parentId: null, title: "Atlas" },
       { id: "p1a", driveId: "projects", parentId: "p1", title: "Meetings" },
@@ -235,9 +232,22 @@ describe("receiverPickerRows", () => {
 
   it("keeps only the drive the process files into", () => {
     expect(receiverPickerRows(rows, "Core", null).drives.map((d) => d.id)).toEqual(["core"]);
-    expect(receiverPickerRows(rows, "HiringCycle", null).folders.map((f) => f.id)).toEqual(["h1"]);
     expect(receiverPickerRows(rows, "Lab", null).folders.map((f) => f.id)).toEqual(["l1"]);
     expect(receiverPickerRows(rows, "Mentorship", null)).toEqual({ drives: [], folders: [] });
+  });
+
+  it("offers the Hiring folder's subtree in Core as a drive named Hiring, re-rooted", () => {
+    const out = receiverPickerRows(rows, "HiringCycle", null, "hf");
+    expect(out.drives).toEqual([{ id: "core", label: "Hiring" }]);
+    expect(out.folders.map((f) => [f.id, f.parentId])).toEqual([
+      ["h1", null],
+      ["h2", "h1"],
+    ]);
+  });
+
+  it("offers nothing for Hiring until its folder is known or when it is not in the rows", () => {
+    expect(receiverPickerRows(rows, "HiringCycle", null)).toEqual({ drives: [], folders: [] });
+    expect(receiverPickerRows(rows, "HiringCycle", null, "gone")).toEqual({ drives: [], folders: [] });
   });
 
   it("offers a project's subtree as a drive named for the project, re-rooted", () => {

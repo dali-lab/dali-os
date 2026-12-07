@@ -9,7 +9,6 @@ import { isCore, isLabMemberOrAlum, isProjectMember } from "~/lib/roles";
 import {
   getPageAccess,
   getPageAccessBulk,
-  isUnderGoverningScope,
   PAGE_ACCESS_SELECT,
 } from "~/lib/pageAccess.server";
 import {
@@ -95,7 +94,7 @@ function retireData(notebook: { id: string; notebookKey: string | null }) {
 
 export async function createNotebook(input: {
   title: string;
-  workspaceType: "Lab" | "Project";
+  workspaceType: "Lab" | "Core" | "Project";
   workspaceId: string | null;
   parentPageId: string | null;
   templatePageId: string | null;
@@ -113,11 +112,13 @@ export async function createNotebook(input: {
     ]);
     if (!core && !member) throw new NotebookError("You can't add to that project", 403);
     if (!project) throw new NotebookError("Project not found", 404);
+  } else if (input.workspaceType === "Core") {
+    if (!(await isCore(input.actorId))) throw new NotebookError("Only Core can add notebooks to Core", 403);
   } else if (!(await isLabMemberOrAlum(input.actorId))) {
     throw new NotebookError("Only lab members can add notebooks", 403);
   }
 
-  const workspaceId = input.workspaceType === "Lab" ? null : input.workspaceId;
+  const workspaceId = input.workspaceType === "Project" ? input.workspaceId : null;
   if (input.parentPageId) {
     const parent = await prisma.page.findUnique({
       where: { id: input.parentPageId },
@@ -154,7 +155,7 @@ export async function createNotebook(input: {
           createdById: input.actorId,
           parentPageId: input.parentPageId,
           kind: "Notebook",
-          restricted: await isUnderGoverningScope(input.parentPageId),
+          ...(input.workspaceType === "Core" ? { workspace: "Core" as const } : {}),
         });
 
   if (input.templatePageId) {

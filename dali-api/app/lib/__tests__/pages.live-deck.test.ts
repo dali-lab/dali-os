@@ -5,7 +5,9 @@ vi.mock("~/lib/db.server", () => {
   prisma.$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(prisma));
   return { prisma };
 });
-vi.mock("~/drive/lib/page-names.server", () => ({ assertUniqueName: vi.fn() }));
+vi.mock("~/drive/lib/page-names.server", () => ({
+  uniqueTitle: vi.fn(async ({ title }: { title: string }) => title),
+}));
 vi.mock("~/lib/live-deck.server", () => ({ ensureLiveDeck: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";

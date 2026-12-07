@@ -14,8 +14,10 @@ type Row = {
 let rows: Row[] = [];
 let nextId = 1;
 
+const findUser = vi.fn();
 vi.mock("~/lib/db.server", () => ({
   prisma: {
+    user: { findUniqueOrThrow: (args: unknown) => findUser(args) },
     alumniInvite: {
       create: vi.fn(async ({ data }: { data: Partial<Row> }) => {
         const row = { id: `i${nextId++}`, usedAt: null, createdAt: new Date(), user: { firstName: "Ada" }, ...data } as Row;
@@ -49,6 +51,7 @@ import { renderEmailTemplate } from "~/email/lib/templates.server";
 import {
   createAlumniInvite,
   hashInviteToken,
+  loadInviteHistory,
   lookupAlumniInvite,
   redeemAlumniInvite,
   sendFreshAlumniInvite,
@@ -198,5 +201,25 @@ describe("sendLaunchInvite", () => {
     vi.mocked(renderEmailTemplate).mockResolvedValue(null);
     expect(await sendLaunchInvite({ userId: "u1", firstName: "Ada", address: "a@b.co", batch: "b1" })).toEqual({ queued: false });
     expect(rows).toHaveLength(0);
+  });
+});
+
+describe("loadInviteHistory", () => {
+  it("builds the term strip from project and Core assignments", async () => {
+    const term = (code: string, sortKey: number) => ({ id: code, code, sortKey });
+    findUser.mockResolvedValue({
+      classYear: 2022,
+      projectAssignments: [
+        { project: { id: "p1", name: "Alpha" }, term: term("20W", 201), domain: { id: "d1", displayName: "Design", code: "UIUX" } },
+      ],
+      coreAssignments: [{ term: term("21S", 212) }],
+    });
+    const history = await loadInviteHistory("u1");
+    expect(findUser).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "u1" } }));
+    expect(history).toMatchObject({ classYear: 2022, projectCount: 1, projectNames: ["Alpha"] });
+    expect(history.terms.map((t) => [t.code, t.family])).toEqual([
+      ["20W", "design"],
+      ["21S", "core"],
+    ]);
   });
 });
