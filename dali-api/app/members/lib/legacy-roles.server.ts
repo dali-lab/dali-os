@@ -227,13 +227,14 @@ export async function loadRolesView(userId: string): Promise<RolesView> {
   const alumTerms = setTerms(tokens);
   const optionIds = new Set(options.map((o) => o.id));
   const fixed = new Set<string>();
-  const byProject = new Map<string, ProjectRoleRow & { sortKey: number; labels: string[]; termKeys: Map<string, number> }>();
+  type Row = ProjectRoleRow & { sortKey: number; labels: string[]; termKeys: Map<string, number> };
+  const byProject = new Map<string, Row>();
   for (const a of assignments) {
     const isLegacy = a.domainId === LEGACY_DOMAIN_ID;
     const tracked = alumTerms.get(a.project.id);
     const mine = alumSet.get(a.project.id) === a.domainId && (!tracked || tracked.includes(a.termId));
     if (!isLegacy && !mine && optionIds.has(a.domainId)) fixed.add(a.domainId);
-    const row = byProject.get(a.project.id) ?? {
+    const row: Row = byProject.get(a.project.id) ?? {
       projectId: a.project.id,
       name: a.project.name,
       terms: [],
