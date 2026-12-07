@@ -1,6 +1,6 @@
 import { isUniqueViolation } from "~/lib/prisma-errors";
 import { createPage } from "~/drive/lib/page-create.server";
-import { SYSTEM } from "~/lib/events/emit.server";
+import { SYSTEM, withEvents } from "~/lib/events/emit.server";
 import { prisma } from "~/lib/db.server";
 import {
   CORE_PROCESS_ID,
@@ -172,33 +172,43 @@ export async function findHiringFolder(): Promise<string | null> {
   return page?.id ?? null;
 }
 
+const HIRING_FOLDER_LOCK_KEY = 7_204_001;
+
 /** The Hiring folder, an ordinary folder inside the Core drive; created under the Core root when missing. */
 export async function ensureHiringFolder(createdById: string): Promise<string> {
   const existing = await findHiringFolder();
   if (existing) return existing;
   const coreRootId = await ensureRoot("core", createdById);
-  const last = await prisma.page.findFirst({
-    where: { workspaceType: "Core", workspaceId: null, parentPageId: coreRootId },
-    orderBy: { position: "desc" },
-    select: { position: true },
+  return withEvents(async (tx) => {
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(${HIRING_FOLDER_LOCK_KEY})`;
+    const raced = await tx.page.findFirst({ where: HIRING_FOLDER_WHERE, select: { id: true } });
+    if (raced) return raced.id;
+    const last = await tx.page.findFirst({
+      where: { workspaceType: "Core", workspaceId: null, parentPageId: coreRootId },
+      orderBy: { position: "desc" },
+      select: { position: true },
+    });
+    const created = await createPage(
+      {
+        data: {
+          workspaceType: "Core",
+          workspaceId: null,
+          parentPageId: coreRootId,
+          title: "Hiring",
+          kind: "Folder",
+          position: last ? last.position + 1 : 0,
+          createdById,
+          linkAccess: "Inherit",
+          linkPermission: "View",
+          processType: "HiringCycle",
+          processId: HIRING_PROCESS_ID,
+        },
+        actor: SYSTEM,
+      },
+      tx,
+    );
+    return created.id;
   });
-  const created = await createPage({
-    data: {
-      workspaceType: "Core",
-      workspaceId: null,
-      parentPageId: coreRootId,
-      title: "Hiring",
-      kind: "Folder",
-      position: last ? last.position + 1 : 0,
-      createdById,
-      linkAccess: "Inherit",
-      linkPermission: "View",
-      processType: "HiringCycle",
-      processId: HIRING_PROCESS_ID,
-    },
-    actor: SYSTEM,
-  });
-  return created.id;
 }
 
 /** The folder a new item may be created in: `folderPageId` when it's a live folder the user can edit under this root or the Hiring folder, else null. */

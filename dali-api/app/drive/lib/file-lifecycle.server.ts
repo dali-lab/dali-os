@@ -1,6 +1,7 @@
 import type { Prisma } from "~/generated/prisma/client";
 import { prisma } from "~/lib/db.server";
-import { emit, memberActor, SYSTEM, withEventsTx, type EventTx } from "~/lib/events/emit.server";
+import { afterCommit, emit, memberActor, SYSTEM, withEventsTx, type EventTx } from "~/lib/events/emit.server";
+import { deleteObjects } from "~/lib/s3.server";
 
 type Via = "mcp";
 type Meta = Record<string, Prisma.InputJsonValue>;
@@ -137,7 +138,21 @@ export async function restoreFile(
 export async function purgeFile(args: Omit<Common, "actorId"> & { actorId: string | null; fileId: string }, tx?: EventTx): Promise<void> {
   const file = await prisma.projectFile.findUnique({ where: { id: args.fileId }, select: PLACE });
   await withEventsTx(tx, async (db) => {
+    const versions = await db.projectFileVersion.findMany({ where: { fileId: args.fileId }, select: { s3Key: true } });
+    const keys = [...new Set(versions.map((v) => v.s3Key))];
     await db.projectFile.delete({ where: { id: args.fileId } });
+    const shared = keys.length
+      ? await db.projectFileVersion.findMany({ where: { s3Key: { in: keys } }, select: { s3Key: true } })
+      : [];
+    const stillUsed = new Set(shared.map((v) => v.s3Key));
+    const orphaned = keys.filter((k) => !stillUsed.has(k));
+    if (orphaned.length) {
+      afterCommit(() => {
+        deleteObjects(orphaned).catch((err) => {
+          console.error("file purge: could not delete stored objects for", args.fileId, err instanceof Error ? err.message : "unknown error");
+        });
+      });
+    }
     await emit(db, {
       type: "file.purged",
       entityId: args.fileId,

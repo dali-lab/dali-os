@@ -5,6 +5,8 @@ vi.mock("~/lib/db.server", () => ({
     page: { findFirst: vi.fn(), create: vi.fn(), update: vi.fn() },
     pageShare: { upsert: vi.fn() },
     groupDefinition: { findUnique: vi.fn() },
+    $transaction: vi.fn(),
+    $queryRaw: vi.fn(),
   },
 }));
 
@@ -45,6 +47,8 @@ beforeEach(() => {
   m.page.findFirst.mockResolvedValue(null);
   createPageMock.mockResolvedValue({ id: "new_root" });
   m.page.update.mockResolvedValue({});
+  m.$queryRaw.mockResolvedValue([]);
+  m.$transaction.mockImplementation((fn: any) => fn(m));
   m.pageShare.upsert.mockResolvedValue({});
   GROUPS.mentors = null;
 });
@@ -222,6 +226,7 @@ describe("the Hiring folder", () => {
     m.page.findFirst
       .mockResolvedValueOnce(null)
       .mockResolvedValueOnce({ id: "core-root" })
+      .mockResolvedValueOnce(null)
       .mockResolvedValueOnce({ position: 6 });
 
     expect(await ensureHiringFolder("u1")).toBe("new_root");
@@ -240,6 +245,28 @@ describe("the Hiring folder", () => {
     expect(data).not.toHaveProperty("folderType");
     expect(data).not.toHaveProperty("scopeKind");
     expect(m.pageShare.upsert).not.toHaveBeenCalled();
+  });
+
+  it("takes the advisory lock before re-checking and creating, inside the transaction", async () => {
+    m.page.findFirst
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ id: "core-root" })
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(null);
+    await ensureHiringFolder("u1");
+    expect(m.$transaction).toHaveBeenCalledTimes(1);
+    const lockOrder = m.$queryRaw.mock.invocationCallOrder[0];
+    expect(lockOrder).toBeLessThan(createPageMock.mock.invocationCallOrder[0]);
+    expect(createPageMock.mock.calls[0][1]).toBe(m);
+  });
+
+  it("returns the folder a concurrent call created while this one waited on the lock", async () => {
+    m.page.findFirst
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ id: "core-root" })
+      .mockResolvedValueOnce({ id: "winner" });
+    expect(await ensureHiringFolder("u1")).toBe("winner");
+    expect(createPageMock).not.toHaveBeenCalled();
   });
 });
 

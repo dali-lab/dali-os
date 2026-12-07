@@ -8,6 +8,7 @@ import { OS_MENU_ITEM_CLASS } from "~/components/ui/floating/styles";
 import { isNavbarRoute } from '~/lib/navbar-routes'
 import { isAreaSubtabPath } from '~/lib/nav-areas'
 import { stripAppTitle } from '~/drive/lib/page-title'
+import { usePublishedDriveScopes } from '~/components/drive/drive-trail'
 import { usePageBarTitle } from '~/components/shell/page-bar-slot'
 import { RenameCrumb, TitleCrumbIcon } from '~/components/shell/PageBarTitleCrumb'
 
@@ -419,6 +420,7 @@ export function resolvePageBarTrail(
 }
 
 export function usePageTrail(): ResolvedTrail | null {
+  usePublishedDriveScopes()
   const matches = useMatches()
   const { pathname, search } = useLocation()
   return resolvePageBarTrail(matches as MatchLike[], pathname, search)

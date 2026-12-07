@@ -501,6 +501,7 @@ export const prisma = {
   },
   projectFileVersion: {
     findFirst: vi.fn(),
+    findMany: vi.fn().mockResolvedValue([]),
     create: vi.fn(),
   },
   collabDocument: {

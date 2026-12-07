@@ -91,3 +91,16 @@ describe("listPageTemplates — shared scopes", () => {
     expect(queriedWhere()).toMatchObject({ archivedAt: null, kind: "FreeForm" });
   });
 });
+
+describe("listPageTemplates - Core scope", () => {
+  it("lists Core templates for Core", async () => {
+    vi.mocked(isCore).mockResolvedValue(true);
+    await listPageTemplates("core-1", "Core", null);
+    expect(queriedWhere()).toMatchObject({ workspaceType: "Core", workspaceId: null, isTemplate: true });
+  });
+
+  it("returns nothing for a lab member who is not Core", async () => {
+    expect(await listPageTemplates("u1", "Core", null)).toEqual([]);
+    expect(findMany).not.toHaveBeenCalled();
+  });
+});
