@@ -231,6 +231,13 @@ describe("expired or used link", () => {
     expect(posts).toEqual([{ intent: "new-link" }]);
   });
 
+  it("offers the solid button and a way to sign in instead", () => {
+    mount({ status: "unavailable" });
+    expect(button("Email me a new link")!.className).toContain("dali-btn--solid");
+    const signIn = [...container.querySelectorAll("a")].find((a) => a.textContent === "Sign in");
+    expect(signIn?.getAttribute("href")).toBe("/login");
+  });
+
   it("confirms once a fresh link is on its way", () => {
     mount({ status: "unavailable" }, true);
     expect(container.textContent).toContain("a new one is on its way");

@@ -1,7 +1,6 @@
 import { useRef, useState, type FormEvent } from "react";
 import { Form, Link } from "react-router";
 import { AuthShellV2, AuthNotice } from "~/components/auth/v2";
-import { AuthButton } from "~/components/auth/AuthButton";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { BlockWall, clearWall, writeWall } from "~/components/alumni-onboarding/Wall";
 import { TermStrip, stripTerms, termTile } from "~/components/alumni-onboarding/TermStrip";
@@ -99,11 +98,14 @@ export function InviteLanding({
             message="If this link came from DALI OS, a new one is on its way to the address it was sent to."
           />
         ) : (
-          <Form method="post" className="flex flex-col gap-4">
+          <Form method="post" className="flex flex-col gap-3">
             <input type="hidden" name="intent" value="new-link" />
-            <AuthButton type="submit" loading={submitting} loadingLabel="Sending…">
-              Email me a new link
-            </AuthButton>
+            <Button type="submit" solid className="w-full" disabled={submitting}>
+              {submitting ? "Sending…" : "Email me a new link"}
+            </Button>
+            <Link to="/login" className="text-center text-sm font-bold text-os-accent hover:text-os-accent-hover">
+              Sign in
+            </Link>
           </Form>
         )}
       </AuthShellV2>

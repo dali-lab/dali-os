@@ -31,7 +31,25 @@ export const ROLES_ANSWERED = "roles";
 export const HISTORY_REVIEWED = "history-reviewed";
 export const roleSkipToken = (projectId: string) => `role:${projectId}`;
 
+const TERMS_TOKEN = "legacyterms:";
+const AUTO_TOKEN = "legacyauto:";
+
 const roleSet = (projectId: string, domainId: string) => `${SET_TOKEN}${projectId}:${domainId}`;
+const termsSet = (projectId: string, termIds: string[]) => `${TERMS_TOKEN}${projectId}:${termIds.join(",")}`;
+const autoSet = (projectId: string) => `${AUTO_TOKEN}${projectId}`;
+const forProject = (projectId: string) => (t: string) =>
+  t.startsWith(`${SET_TOKEN}${projectId}:`) || t.startsWith(`${TERMS_TOKEN}${projectId}:`) || t === autoSet(projectId);
+
+function setTerms(tokens: readonly string[]): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  for (const t of tokens) {
+    if (!t.startsWith(TERMS_TOKEN)) continue;
+    const rest = t.slice(TERMS_TOKEN.length);
+    const i = rest.indexOf(":");
+    if (i > 0) out.set(rest.slice(0, i), rest.slice(i + 1).split(",").filter(Boolean));
+  }
+  return out;
+}
 
 function setRoles(tokens: readonly string[]): Map<string, string> {
   const out = new Map<string, string>();
@@ -77,24 +95,26 @@ async function moveAssignments(
   projectId: string,
   fromDomainId: string,
   toDomainId: string,
-): Promise<number> {
+  onlyTermIds?: string[],
+): Promise<string[]> {
   const rows = await db.projectAssignment.findMany({
-    where: { userId, projectId, domainId: fromDomainId },
+    where: { userId, projectId, domainId: fromDomainId, ...(onlyTermIds ? { termId: { in: onlyTermIds } } : {}) },
     select: { id: true, termId: true },
   });
-  if (rows.length === 0) return 0;
+  if (rows.length === 0) return [];
   const taken = await db.projectAssignment.findMany({
     where: { userId, projectId, domainId: toDomainId, termId: { in: rows.map((r) => r.termId) } },
     select: { termId: true },
   });
   const takenTerms = new Set(taken.map((r) => r.termId));
   const duplicateIds = rows.filter((r) => takenTerms.has(r.termId)).map((r) => r.id);
-  const moveIds = rows.filter((r) => !takenTerms.has(r.termId)).map((r) => r.id);
+  const moving = rows.filter((r) => !takenTerms.has(r.termId));
+  const moveIds = moving.map((r) => r.id);
   if (duplicateIds.length > 0) await db.projectAssignment.deleteMany({ where: { id: { in: duplicateIds }, userId } });
   if (moveIds.length > 0) {
     await db.projectAssignment.updateMany({ where: { id: { in: moveIds }, userId }, data: { domainId: toDomainId } });
   }
-  return moveIds.length;
+  return moving.map((r) => r.termId);
 }
 
 async function readTokens(db: Pick<EventTx, "user">, userId: string): Promise<string[]> {
@@ -116,24 +136,36 @@ export async function setLegacyRole(userId: string, projectId: string, domainId:
   await withEventsTx(tx, async (db) => {
     const tokens = await readTokens(db, userId);
     const previous = setRoles(tokens).get(projectId);
-    const sources = [LEGACY_DOMAIN_ID, ...(previous && previous !== domainId ? [previous] : [])];
-    let moved = 0;
+    const tracked = setTerms(tokens).get(projectId);
+    const sources: { from: string; only?: string[] }[] = [
+      { from: LEGACY_DOMAIN_ID },
+      ...(previous && previous !== domainId ? [{ from: previous, only: tracked }] : []),
+    ];
+    const movedTerms: string[] = [];
     let found = false;
-    for (const from of sources) {
-      const count = await db.projectAssignment.count({ where: { userId, projectId, domainId: from } });
+    for (const { from, only } of sources) {
+      const count = await db.projectAssignment.count({
+        where: { userId, projectId, domainId: from, ...(only ? { termId: { in: only } } : {}) },
+      });
       if (count > 0) found = true;
-      moved += await moveAssignments(db, userId, projectId, from, domainId);
+      movedTerms.push(...(await moveAssignments(db, userId, projectId, from, domainId, only)));
     }
     if (!found && previous !== domainId) throw new BadRequestError("That project already has a role on record.");
+    const untracked = previous === domainId && !tracked;
+    const terms = [...new Set([...(previous === domainId ? (tracked ?? []) : []), ...movedTerms])];
     const next = tokens
-      .filter((t) => !t.startsWith(`${SET_TOKEN}${projectId}:`))
-      .concat(roleSet(projectId, domainId), tokens.includes(`${OPTION_TOKEN}${domainId}`) ? [] : [`${OPTION_TOKEN}${domainId}`]);
+      .filter((t) => !forProject(projectId)(t))
+      .concat(
+        roleSet(projectId, domainId),
+        untracked ? [] : [termsSet(projectId, terms)],
+        tokens.includes(`${OPTION_TOKEN}${domainId}`) ? [] : [`${OPTION_TOKEN}${domainId}`],
+      );
     await writeTokens(db, userId, next);
     await emit(db, {
       type: "alumni.legacy_role.set",
       entityId: userId,
       actor: memberActor(userId),
-      data: { projectId, domainId, moved },
+      data: { projectId, domainId, moved: movedTerms.length },
     });
   });
 }
@@ -143,17 +175,17 @@ export async function unsetLegacyRole(userId: string, projectId: string, tx?: Ev
     const tokens = await readTokens(db, userId);
     const previous = setRoles(tokens).get(projectId);
     if (!previous) return;
-    const moved = await moveAssignments(db, userId, projectId, previous, LEGACY_DOMAIN_ID);
+    const moved = await moveAssignments(db, userId, projectId, previous, LEGACY_DOMAIN_ID, setTerms(tokens).get(projectId));
     await writeTokens(
       db,
       userId,
-      tokens.filter((t) => !t.startsWith(`${SET_TOKEN}${projectId}:`)),
+      tokens.filter((t) => !forProject(projectId)(t)),
     );
     await emit(db, {
       type: "alumni.legacy_role.set",
       entityId: userId,
       actor: memberActor(userId),
-      data: { projectId, domainId: LEGACY_DOMAIN_ID, moved },
+      data: { projectId, domainId: LEGACY_DOMAIN_ID, moved: moved.length },
     });
   });
 }
@@ -180,6 +212,7 @@ export async function loadRolesView(userId: string): Promise<RolesView> {
       where: { userId, project: { kind: "Standard" } },
       select: {
         domainId: true,
+        termId: true,
         project: { select: { id: true, name: true } },
         domain: { select: { displayName: true } },
         term: { select: { code: true, sortKey: true } },
@@ -191,12 +224,14 @@ export async function loadRolesView(userId: string): Promise<RolesView> {
   ]);
   const tokens = user?.alumniConfirmedFields ?? [];
   const alumSet = setRoles(tokens);
+  const alumTerms = setTerms(tokens);
   const optionIds = new Set(options.map((o) => o.id));
   const fixed = new Set<string>();
-  const byProject = new Map<string, ProjectRoleRow & { sortKey: number; labels: string[] }>();
+  const byProject = new Map<string, ProjectRoleRow & { sortKey: number; labels: string[]; termKeys: Map<string, number> }>();
   for (const a of assignments) {
     const isLegacy = a.domainId === LEGACY_DOMAIN_ID;
-    const mine = alumSet.get(a.project.id) === a.domainId;
+    const tracked = alumTerms.get(a.project.id);
+    const mine = alumSet.get(a.project.id) === a.domainId && (!tracked || tracked.includes(a.termId));
     if (!isLegacy && !mine && optionIds.has(a.domainId)) fixed.add(a.domainId);
     const row = byProject.get(a.project.id) ?? {
       projectId: a.project.id,
@@ -207,8 +242,9 @@ export async function loadRolesView(userId: string): Promise<RolesView> {
       editable: false,
       sortKey: a.term.sortKey,
       labels: [],
+      termKeys: new Map(),
     };
-    if (!row.terms.includes(a.term.code)) row.terms.push(a.term.code);
+    row.termKeys.set(a.term.code, a.term.sortKey);
     row.sortKey = Math.min(row.sortKey, a.term.sortKey);
     if (isLegacy || mine) row.editable = true;
     if (mine) row.domainId = a.domainId;
@@ -222,7 +258,11 @@ export async function loadRolesView(userId: string): Promise<RolesView> {
   const selected = options.map((o) => o.id).filter((id) => fixed.has(id) || chosen.includes(id));
   const rows = [...byProject.values()]
     .sort((a, b) => a.sortKey - b.sortKey)
-    .map(({ sortKey: _sortKey, labels, ...row }) => ({ ...row, role: labels.length > 0 ? labels.join(", then ") : null }));
+    .map(({ sortKey: _sortKey, labels, termKeys, ...row }) => ({
+      ...row,
+      terms: [...termKeys].sort((a, b) => a[1] - b[1]).map(([code]) => code),
+      role: labels.length > 0 ? labels.join(", then ") : null,
+    }));
   return {
     options,
     selected,
@@ -246,7 +286,8 @@ export async function saveOverallRoles(userId: string, domainIds: string[], tx?:
     const tokens = await readTokens(db, userId);
     const alumSet = setRoles(tokens);
     for (const [projectId, domainId] of alumSet) {
-      if (removed.includes(domainId)) await unsetLegacyRole(userId, projectId, db);
+      const auto = tokens.includes(autoSet(projectId));
+      if (removed.includes(domainId) || (auto && selected.length > 1)) await unsetLegacyRole(userId, projectId, db);
     }
     const kept = (await readTokens(db, userId)).filter((t) => !t.startsWith(OPTION_TOKEN));
     await writeTokens(db, userId, [
@@ -261,6 +302,9 @@ export async function saveOverallRoles(userId: string, domainIds: string[], tx?:
         distinct: ["projectId"],
       });
       for (const { projectId } of legacy) await setLegacyRole(userId, projectId, selected[0], db);
+      if (legacy.length > 0) {
+        await writeTokens(db, userId, [...(await readTokens(db, userId)), ...legacy.map((l) => autoSet(l.projectId))]);
+      }
     }
   });
   return loadRolesView(userId);

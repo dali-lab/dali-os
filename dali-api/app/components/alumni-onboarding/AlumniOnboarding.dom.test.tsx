@@ -582,6 +582,7 @@ describe("roles on record", () => {
     options: [
       { id: "d1", label: "Design" },
       { id: "d2", label: "Development" },
+      { id: "d3", label: "Product" },
     ],
     selected: ["d1"],
     fixed: ["d1"],
@@ -599,8 +600,12 @@ describe("roles on record", () => {
     const chips = [...container.querySelectorAll("button[aria-pressed]")] as HTMLButtonElement[];
     const byLabel = (l: string) => chips.find((c) => c.textContent === l)!;
     expect(byLabel("Core").disabled).toBe(true);
+    expect(byLabel("Core").title).toBe("On record at DALI.");
     expect(byLabel("Design").getAttribute("aria-pressed")).toBe("true");
     expect(byLabel("Design").disabled).toBe(true);
+    expect(byLabel("Design").title).toBe("On record at DALI.");
+    expect(byLabel("Design").className).not.toContain("opacity-50");
+    expect(byLabel("Development").title).toBe("");
     expect(byLabel("Development").getAttribute("aria-pressed")).toBe("false");
     expect(text).toContain("Core, 24S to 26S");
   });
@@ -636,6 +641,35 @@ describe("roles on record", () => {
     });
     expect(posts).toContainEqual({ intent: "set-role", projectId: "p9", domainId: "d2" });
     expect(button("Continue").disabled).toBe(false);
+  });
+
+  const openPicker = async (label: string) => {
+    await act(async () => {
+      (container.querySelector(`[aria-label="${label}"]`) as HTMLElement).click();
+    });
+    return [...document.querySelectorAll('[role="option"]')] as HTMLElement[];
+  };
+
+  it("lists only the roles not already offered under Something else", async () => {
+    mount({ ...data, step: "details", roles: { ...roles, selected: ["d1", "d2"] } });
+    const first = await openPicker("Your role on Rauner Archive");
+    await act(async () => {
+      first.find((o) => o.textContent === "Something else")!.click();
+    });
+    const all = await openPicker("Any role on Rauner Archive");
+    expect(all.map((o) => o.textContent)).toEqual(["Product"]);
+  });
+
+  it("drops Something else once every role is picked", async () => {
+    mount({ ...data, step: "details", roles: { ...roles, selected: ["d1", "d2", "d3"] } });
+    const labels = (await openPicker("Your role on Rauner Archive")).map((o) => o.textContent);
+    expect(labels).toEqual(["Design", "Development", "Product", "Not sure"]);
+  });
+
+  it("names up to four projects in the At DALI line and counts the rest", () => {
+    const projectNames = ["Seabird", "Pulse", "Nudg", "Relm", "Whiteboard", "Discovery"];
+    mount({ ...data, step: "details", roles, dali: { ...data.dali, projectNames } });
+    expect(container.textContent).toContain("Seabird, Pulse, Nudg, Relm and 2 more");
   });
 
   it("opens the correction box right under the link and drops the Close and Cancel duplicate", async () => {
