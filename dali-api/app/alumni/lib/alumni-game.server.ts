@@ -96,7 +96,7 @@ export async function loadQuestState(userId: string): Promise<QuestState> {
     emailOptions,
     historyLines,
     record: questRecord(questUser, work),
-    placeOnRecord: user.currentLocationGeonameId !== null,
+    placeOnRecord: user.currentLocationGeonameId != null,
     rolesRound,
     openTo: {
       coffeeChats: user.openToCoffeeChats,

@@ -46,6 +46,7 @@ export function formatMonth(month: string): string {
 }
 
 export function formatMonthRange(startMonth: string, endMonth: string | null): string {
+  if (!startMonth) return endMonth ? `Until ${formatMonth(endMonth)}` : "Now";
   return `${formatMonth(startMonth)} to ${endMonth ? formatMonth(endMonth) : "present"}`;
 }
 

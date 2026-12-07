@@ -57,6 +57,7 @@ import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import { Toggle } from "~/components/ui/Toggle";
 import { OPEN_TO_CHOICES } from "~/members/lib/open-to";
+import { RolesSection, ReportCorrection } from "~/components/alumni-onboarding/RolesSection";
 import { PersonalNotesRail } from "./PersonalNotesRail";
 import { BasedInField, structuredPlace } from "./BasedInField";
 import { ProfileRequestButtons } from "./ProfileRequestButtons";
@@ -126,6 +127,7 @@ export function MemberProfileView({
     isStaff,
     isAlumni,
     projectHistory,
+    rolesView,
     pendingReviews,
     showReviewsRow,
     isSelf,
@@ -294,6 +296,7 @@ export function MemberProfileView({
               pendingReviews={pendingReviews}
               showReviewsRow={showReviewsRow}
               canEditLevel={canManageEligibility}
+              rolesView={rolesView}
             />
 
             {hasEducation && data.education && (
@@ -1592,12 +1595,14 @@ function ActivitySection({
   pendingReviews,
   showReviewsRow,
   canEditLevel,
+  rolesView,
 }: {
   isSelf: boolean;
   projectHistory: ProfilePageData["projectHistory"];
   pendingReviews: number;
   showReviewsRow: boolean;
   canEditLevel: boolean;
+  rolesView: ProfilePageData["rolesView"];
 }) {
   const { panel, sectionShell, sectionTitle } = useOsChrome();
   const location = useLocation();
@@ -1632,6 +1637,13 @@ function ActivitySection({
             "ring-2 ring-os-accent ring-offset-2 ring-offset-background",
         )}
       >
+        {rolesView ? (
+          <div className="flex flex-col gap-3 pb-3 border-b border-os-container" id="alumni-roles">
+            <SubHeading>Roles</SubHeading>
+            <RolesSection roles={rolesView} />
+            <ReportCorrection />
+          </div>
+        ) : null}
         <SubHeading>
           Projects
           <InfoTip content="P1 = entry level, P2 = intermediate, P3 = senior. Levels are set by Core and reflect eligibility in each domain. Increasing a level requires the member's eligibility to be promoted first." />

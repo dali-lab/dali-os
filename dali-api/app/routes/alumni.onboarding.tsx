@@ -25,7 +25,7 @@ import { reportHistoryCorrection } from "~/alumni/lib/alumni-history.server";
 import { saveOverallRoles, setLegacyRole, unsetLegacyRole } from "~/alumni/lib/legacy-roles.server";
 import { confirmQuestFields } from "~/alumni/lib/alumni-game.server";
 import { importExperiences } from "~/members/lib/profile-page.server";
-import { withoutStudentAddresses } from "~/alumni/lib/alumni-onboarding";
+import { isStudentAddress, withoutStudentAddresses } from "~/alumni/lib/alumni-onboarding";
 import { listContactEmailOptions, runContactEmailIntent } from "~/members/lib/contact-email.server";
 import { parseJsonList } from "~/members/lib/open-to";
 import { ProfileConflictError, ProfileValidationError } from "~/members/lib/profile-update.server";
@@ -63,6 +63,9 @@ export async function action({ request }: Route.ActionArgs) {
   }
 
   const form = await request.formData();
+  if (text(form, "intent") === "choose-contact-email" && isStudentAddress(text(form, "address"))) {
+    return Response.json({ error: "A student @dartmouth.edu address can't be used. Pick another address." }, { status: 400 });
+  }
   const contact = await runContactEmailIntent(text(form, "intent"), form, userId, request);
   if (contact) {
     if ("ok" in contact && contact.status !== "code_sent") {
@@ -114,7 +117,7 @@ export async function action({ request }: Route.ActionArgs) {
         break;
       case "import-experiences": {
         const result = await importExperiences(form, userId, userId);
-        return Response.json(result, { status: "error" in result ? 400 : 200 });
+        return Response.json(result ?? { ok: true }, { status: result && "error" in result ? 400 : 200 });
       }
       case "remove-work":
         await removeJob(userId, text(form, "id"));

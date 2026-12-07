@@ -8,12 +8,15 @@ import {
   isQuestFieldKey,
   renderQuestion,
   toQuestProfile,
+  questRecord,
   splitAnswerList,
   CHOICE_FIELD_KEYS,
   birthdayFromParts,
   choiceLabel,
   classYearChoices,
   isChoiceFieldKey,
+  isRecordConfirmKey,
+  OPEN_TO_LABELS,
   type QuestProfile,
 } from "../quest";
 
@@ -23,8 +26,7 @@ const empty = (): QuestProfile =>
 const baseUser = {
   firstName: "Ada",
   lastName: "Lovelace",
-  personalEmail: null,
-  preferredEmail: null,
+  email: null,
   classYear: null,
   currentLocation: null,
   hometown: null,
@@ -157,38 +159,43 @@ describe("nextQuestField", () => {
 });
 
 describe("toQuestProfile", () => {
-  it("passes text columns through and stringifies classYear", () => {
+  it("does not count a value on record until its key is confirmed", () => {
     const profile = toQuestProfile({
-      user: { ...baseUser, classYear: 2019, hometown: "Austin" },
+      user: { ...baseUser, classYear: 2019, hometown: "Austin", majors: ["Computer Science"], birthday: "2001-06-05" },
       confirmed: [],
-      workCount: 0,
     });
-    expect(profile.classYear).toBe("2019");
-    expect(profile.hometown).toBe("Austin");
+    expect(profile.classYear).toBeNull();
+    expect(profile.hometown).toBeNull();
     expect(profile.majors).toBeNull();
-    expect(profile.linkedinUrl).toBeNull();
+    expect(profile.birthday).toBeNull();
+    expect(filledCount(profile)).toBe(0);
   });
 
-  it("fills confirm-kind fields only once their key is confirmed", () => {
-    const before = toQuestProfile({ user: baseUser, confirmed: [], workCount: 0 });
+  it("fills a field from the record once it is confirmed", () => {
+    const profile = toQuestProfile({
+      user: { ...baseUser, classYear: 2019, majors: ["Computer Science", "Studio Art"] },
+      confirmed: ["classYear", "majors", "minors"],
+    });
+    expect(profile.classYear).toBe("2019");
+    expect(profile.majors).toBe("Computer Science, Studio Art");
+    expect(profile.minors).toBe("none");
+  });
+
+  it("fills the name and the contact email once confirmed", () => {
+    const user = { ...baseUser, email: "ada@dartmouth.edu" };
+    const before = toQuestProfile({ user, confirmed: [] });
     expect(before.name).toBeNull();
     expect(before.email).toBeNull();
-    expect(before.history).toBeNull();
-    expect(before.openTo).toBeNull();
-    const after = toQuestProfile({
-      user: { ...baseUser, personalEmail: "ada@x.com" },
-      confirmed: ["name", "email", "history", "openTo"],
-      workCount: 0,
-    });
+    const after = toQuestProfile({ user, confirmed: ["name", "email", "history", "openTo"] });
     expect(after.name).toBe("Ada Lovelace");
-    expect(after.email).toBe("ada@x.com");
+    expect(after.email).toBe("ada@dartmouth.edu");
     expect(after.history).toBe("confirmed");
     expect(after.openTo).toBe("confirmed");
   });
 
   it("reads stored skips as done, counts them, and never skips a required field", () => {
     const keys = QUEST_FIELDS.map((f) => f.key);
-    const profile = toQuestProfile({ user: baseUser, confirmed: [], skipped: keys, workCount: 0 });
+    const profile = toQuestProfile({ user: baseUser, confirmed: [], skipped: keys });
     expect(profile.classYear).toBe(SKIPPED_ANSWER);
     expect(profile.name).toBeNull();
     expect(profile.email).toBeNull();
@@ -196,88 +203,59 @@ describe("toQuestProfile", () => {
     expect(filledCount(profile)).toBe(QUEST_FIELDS.filter((f) => !f.required).length);
   });
 
-  it("keeps a real answer over a stored skip", () => {
+  it("keeps a confirmed answer over a stored skip", () => {
     const profile = toQuestProfile({
       user: { ...baseUser, classYear: 2019 },
-      confirmed: [],
+      confirmed: ["classYear"],
       skipped: ["classYear"],
-      workCount: 0,
     });
     expect(profile.classYear).toBe("2019");
   });
 
-  it("shows the preferred email over the personal one once confirmed", () => {
-    const profile = toQuestProfile({
-      user: {
+  it("counts work and the job before only when confirmed", () => {
+    expect(toQuestProfile({ user: baseUser, confirmed: [] }).work).toBeNull();
+    expect(toQuestProfile({ user: baseUser, confirmed: ["work"] }).work).toBe("on file");
+    expect(toQuestProfile({ user: baseUser, confirmed: [] }).pastWork).toBeNull();
+    expect(toQuestProfile({ user: baseUser, confirmed: ["pastWork"] }).pastWork).toBe("on file");
+  });
+});
+
+describe("questRecord", () => {
+  it("lists what the record has as text and leaves empty fields out", () => {
+    const record = questRecord(
+      {
         ...baseUser,
-        personalEmail: "ada@x.com",
-        preferredEmail: "ada@dartmouth.edu",
+        classYear: 2022,
+        birthday: "2001-06-05",
+        majors: ["Computer Science"],
+        currentLocationCity: "Brooklyn",
+        currentLocationRegion: "New York",
       },
-      confirmed: ["email"],
-      workCount: 0,
-    });
-    expect(profile.email).toBe("ada@dartmouth.edu");
-  });
-
-  it("passes birthday through as a text field", () => {
-    const profile = toQuestProfile({
-      user: { ...baseUser, birthday: "2001-06-05" },
-      confirmed: [],
-      workCount: 0,
-    });
-    expect(profile.birthday).toBe("2001-06-05");
-  });
-
-  it("counts work filled from a confirmation or an existing work experience row", () => {
-    expect(toQuestProfile({ user: baseUser, confirmed: [], workCount: 1 }).work).toBe("on file");
-    expect(toQuestProfile({ user: baseUser, confirmed: ["work"], workCount: 0 }).work).toBe(
-      "on file",
+      { current: "Designer at Google", past: null },
     );
-    expect(toQuestProfile({ user: baseUser, confirmed: [], workCount: 0 }).work).toBeNull();
-  });
-
-  it("counts the job before that from a confirmation or a second work row", () => {
-    expect(toQuestProfile({ user: baseUser, confirmed: [], workCount: 1 }).pastWork).toBeNull();
-    expect(toQuestProfile({ user: baseUser, confirmed: [], workCount: 2 }).pastWork).toBe("on file");
-    expect(toQuestProfile({ user: baseUser, confirmed: ["pastWork"], workCount: 0 }).pastWork).toBe(
-      "on file",
-    );
-  });
-
-  it("joins list columns and leaves empty lists unanswered", () => {
-    const profile = toQuestProfile({
-      user: { ...baseUser, majors: ["Computer Science", "Studio Art"], askMeAbout: ["Grad school"] },
-      confirmed: [],
-      workCount: 0,
+    expect(record).toEqual({
+      classYear: "2022",
+      birthday: "06/05/2001",
+      majors: "Computer Science",
+      currentLocation: "Brooklyn, New York",
+      work: "Designer at Google",
     });
-    expect(profile.majors).toBe("Computer Science, Studio Art");
-    expect(profile.askMeAbout).toBe("Grad school");
-    expect(profile.minors).toBeNull();
-  });
-
-  it("keeps a null classYear null", () => {
-    expect(
-      toQuestProfile({ user: baseUser, confirmed: [], workCount: 0 }).classYear,
-    ).toBeNull();
   });
 });
 
 describe("choice fields", () => {
-  it("covers the structured fields and leaves free text alone", () => {
-    expect([...CHOICE_FIELD_KEYS]).toEqual([
-      "name",
-      "email",
-      "classYear",
-      "currentLocation",
-      "history",
-      "askMeAbout",
-      "birthday",
-      "dietaryRestrictions",
-      "openTo",
-    ]);
-    for (const key of ["work", "pastWork", "funFact", "outsideOfWork", "majors", "minors", "hometown", "linkedinUrl", "personalSite"]) {
-      expect(isChoiceFieldKey(key)).toBe(false);
-    }
+  it("offers a reply UI to every question that can be answered by tapping", () => {
+    expect([...CHOICE_FIELD_KEYS]).toEqual(
+      expect.arrayContaining(["name", "email", "classYear", "currentLocation", "hometown", "history", "dietaryRestrictions", "openTo", "work"]),
+    );
+    expect(isChoiceFieldKey("personalSite")).toBe(true);
+    expect(isChoiceFieldKey("bogus")).toBe(false);
+  });
+
+  it("only lets fields with a value on record be confirmed in place", () => {
+    expect(isRecordConfirmKey("classYear")).toBe(true);
+    expect(isRecordConfirmKey("name")).toBe(false);
+    expect(isRecordConfirmKey("openTo")).toBe(false);
   });
 
   it("builds the reply bubble for each choice", () => {
@@ -290,9 +268,11 @@ describe("choice fields", () => {
     expect(choiceLabel("history", { action: "role-skip" })).toBe("not sure, skip");
     expect(choiceLabel("askMeAbout", { items: ["Startups", "Grad school"] })).toBe("Startups, Grad school");
     expect(choiceLabel("birthday", { month: 6, day: 5 })).toBe("June 5");
-    expect(choiceLabel("dietaryRestrictions", { option: "Vegan" })).toBe("Vegan");
+    expect(choiceLabel("dietaryRestrictions", { items: ["Vegan", "No peanuts"] })).toBe("Vegan, No peanuts");
     expect(choiceLabel("openTo", { coffeeChats: true, mentoring: true })).toBe("coffee chats, mentoring");
     expect(choiceLabel("openTo", {})).toBe("none right now");
+    expect(choiceLabel("classYear", { confirm: true })).toBe("yep");
+    expect(choiceLabel("hometown", { label: "Austin, Texas" })).toBe("Austin, Texas");
   });
 
   it("offers class years from next year back to 1990", () => {
@@ -315,8 +295,14 @@ describe("choice fields", () => {
 
   it("counts a confirmed None as answered for dietary restrictions", () => {
     const user = { ...baseUser, dietaryRestrictions: "" };
-    expect(toQuestProfile({ user, confirmed: [], workCount: 0 }).dietaryRestrictions).toBeNull();
-    expect(toQuestProfile({ user, confirmed: ["dietaryRestrictions"], workCount: 0 }).dietaryRestrictions).toBe("None");
-    expect(toQuestProfile({ user: { ...user, dietaryRestrictions: "Vegan" }, confirmed: [], workCount: 0 }).dietaryRestrictions).toBe("Vegan");
+    expect(toQuestProfile({ user, confirmed: [] }).dietaryRestrictions).toBeNull();
+    expect(toQuestProfile({ user, confirmed: ["dietaryRestrictions"] }).dietaryRestrictions).toBe("none");
+    expect(
+      toQuestProfile({ user: { ...user, dietaryRestrictions: "Vegan" }, confirmed: ["dietaryRestrictions"] }).dietaryRestrictions,
+    ).toBe("Vegan");
+  });
+
+  it("no longer offers Partner referrals in Tim's open to labels", () => {
+    expect(OPEN_TO_LABELS.map(([key]) => key)).not.toContain("partnerReferrals");
   });
 });

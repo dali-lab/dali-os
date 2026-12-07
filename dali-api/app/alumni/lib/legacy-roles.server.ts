@@ -94,7 +94,7 @@ async function moveAssignments(
   if (moveIds.length > 0) {
     await db.projectAssignment.updateMany({ where: { id: { in: moveIds }, userId }, data: { domainId: toDomainId } });
   }
-  return moveIds.length + duplicateIds.length;
+  return moveIds.length;
 }
 
 async function readTokens(db: Pick<EventTx, "user">, userId: string): Promise<string[]> {

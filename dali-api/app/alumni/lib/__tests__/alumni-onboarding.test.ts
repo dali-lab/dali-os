@@ -6,7 +6,11 @@ import {
   blockIdFor,
   classTag,
   joinRoles,
-  splitWork,
+  normalizeLinkedinUrl,
+  parseDietary,
+  joinDietary,
+  workYearsLabel,
+  titleCase,
   summarizeDali,
   onboardingExitPath,
   screenForStep,
@@ -89,7 +93,7 @@ describe("summarizeDali", () => {
       projectNames: ["Habitat", "Hood"],
       roles: ["Development", "Design"],
     });
-    expect(joinRoles(s.roles)).toBe("Development, then design");
+    expect(joinRoles(s.roles)).toBe("Development, then Design");
   });
 
   it("leaves Legacy out of the roles but keeps the project and term counts", () => {
@@ -105,18 +109,54 @@ describe("summarizeDali", () => {
   });
 });
 
-describe("splitWork", () => {
-  const job = (id: string, endDate: Date | null) => ({ id, company: "C", position: "P", location: null, endDate });
-
-  it("takes the first current job as now and the next row as before", () => {
-    const rows = [job("a", null), job("b", new Date("2023-06-01"))];
-    expect(splitWork(rows).now?.id).toBe("a");
-    expect(splitWork(rows).before?.id).toBe("b");
+describe("normalizeLinkedinUrl", () => {
+  it.each([
+    ["linkedin.com/in/ada-lovelace", "https://www.linkedin.com/in/ada-lovelace/"],
+    ["https://linkedin.com/in/ada-lovelace/?utm=1", "https://www.linkedin.com/in/ada-lovelace/"],
+    ["https://www.linkedin.com/in/ada-lovelace", "https://www.linkedin.com/in/ada-lovelace/"],
+    ["emmayu", "https://www.linkedin.com/in/emmayu/"],
+    ["", ""],
+  ])("normalizes %s", (raw, expected) => {
+    expect(normalizeLinkedinUrl(raw)).toBe(expected);
   });
 
-  it("has no now when every job has ended", () => {
-    const rows = [job("a", new Date("2024-01-01")), job("b", new Date("2023-01-01"))];
-    expect(splitWork(rows)).toMatchObject({ now: null, before: { id: "a" } });
+  it.each(["https://example.com/in/ada", "linkedin.com/company/dali", "https://linkedin.com/", "two words", "ab"])(
+    "rejects %s",
+    (raw) => {
+      expect(normalizeLinkedinUrl(raw)).toBeNull();
+    },
+  );
+});
+
+describe("dietary chips", () => {
+  it("splits a saved value into known chips and something else", () => {
+    expect(parseDietary("Vegan, Gluten-free, no peanuts")).toEqual({ chips: ["Vegan", "Gluten-free"], other: "no peanuts" });
+  });
+
+  it("joins chips with commas and drops None", () => {
+    expect(joinDietary(["Vegan", "None"], "no peanuts")).toBe("Vegan, no peanuts");
+  });
+});
+
+describe("work years", () => {
+  it("shows only now when there is no start or end", () => {
+    expect(workYearsLabel({ startYear: null, endYear: null })).toBe("Now");
+  });
+
+  it("shows an end year alone as until", () => {
+    expect(workYearsLabel({ startYear: null, endYear: 2023 })).toBe("Until 2023");
+  });
+
+  it("shows a range and a current job with a start", () => {
+    expect(workYearsLabel({ startYear: 2021, endYear: 2023 })).toBe("2021 to 2023");
+    expect(workYearsLabel({ startYear: 2023, endYear: null })).toBe("2023 to now");
+  });
+});
+
+describe("titleCase", () => {
+  it("capitalizes each word without lowering acronyms", () => {
+    expect(titleCase("digital arts design")).toBe("Digital Arts Design");
+    expect(titleCase("UX research")).toBe("UX Research");
   });
 });
 

@@ -36,8 +36,18 @@ export function fileSizeLabel(bytes: number): string {
 
 export function jobLine(job: ImportedJob): string {
   const when = job.startMonth ? formatMonth(job.startMonth) : job.startYear ? String(job.startYear) : "";
-  const end = job.current ? "now" : job.endMonth ? formatMonth(job.endMonth) : job.endYear ? String(job.endYear) : "";
-  const years = when && end ? `${when} to ${end}` : end ? `until ${end}` : when ? `from ${when}` : "";
+  const end = job.current ? "" : job.endMonth ? formatMonth(job.endMonth) : job.endYear ? String(job.endYear) : "";
+  const years = job.current
+    ? when
+      ? `${when} to now`
+      : "now"
+    : when && end
+      ? `${when} to ${end}`
+      : end
+        ? `until ${end}`
+        : when
+          ? `from ${when}`
+          : "";
   return `${job.position} at ${job.company}${years ? `, ${years}` : ""}`;
 }
 
@@ -285,10 +295,11 @@ export function QuestPhone({
     const body = new FormData();
     body.set("file", file);
     body.set("extract", "1");
-    let data: { jobs?: ImportedJob[]; extractError?: string; error?: string } | null = null;
+    type Extracted = { jobs?: ImportedJob[]; extractError?: string; error?: string };
+    let data: Extracted | null;
     try {
       const res = await fetch(`/api/members/${userId}/resume`, { method: "POST", body });
-      data = (await res.json().catch(() => null)) as typeof data;
+      data = (await res.json().catch(() => null)) as Extracted | null;
       if (!res.ok) data = { error: data?.error ?? "that didn't upload" };
     } catch {
       data = { error: "hmm I think I lost signal" };

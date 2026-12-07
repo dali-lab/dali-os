@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { QUEST_FIELDS, type QuestFieldKey, type QuestProfile } from "~/alumni/lib/quest";
+import { QUEST_FIELDS, type QuestFieldKey, type QuestProfile, type QuestionContext } from "~/alumni/lib/quest";
 import { QuestPhone, type ChatMessage } from "../QuestPhone";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -26,11 +26,12 @@ let root: Root;
 let posts: Record<string, unknown>[];
 let reply: (body: Record<string, unknown>) => unknown;
 
-function Harness({ asking }: { asking: QuestFieldKey }) {
+function Harness({ asking, context = ctx }: { asking: QuestFieldKey; context?: QuestionContext }) {
   const [messages, setMessages] = useState<ChatMessage[]>([{ from: "tim", text: "hi" }]);
   return createElement(QuestPhone, {
+    userId: "u1",
     profile: profileAsking(asking),
-    ctx,
+    ctx: context,
     accepted: true,
     messages,
     appendMessages: (ms: ChatMessage[]) => setMessages((cur) => [...cur, ...ms]),
@@ -40,11 +41,11 @@ function Harness({ asking }: { asking: QuestFieldKey }) {
   });
 }
 
-function mount(asking: QuestFieldKey) {
+function mount(asking: QuestFieldKey, context?: QuestionContext) {
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
-  act(() => root.render(createElement(Harness, { asking })));
+  act(() => root.render(createElement(Harness, { asking, context })));
 }
 
 beforeEach(() => {
@@ -201,42 +202,145 @@ describe("QuestPhone reply UI", () => {
     expect(textBox()).not.toBeNull();
   });
 
-  it("walks the roles round with a chip per role, N of M and a skip", async () => {
-    const options = [
-      { id: "d1", label: "Design" },
-      { id: "d2", label: "Development" },
-    ];
-    const projects = [
-      { projectId: "p1", name: "Habitat Map", terms: ["20F"] },
-      { projectId: "p2", name: "Hood AR", terms: ["21W"] },
-    ];
-    reply = (body) => {
-      const value = body.value as { action: string };
-      if (value.action === "looks-right") {
-        return okProfile({ say: "what did you do on Habitat Map?", roles: { projects, options } });
-      }
-      if (value.action === "role") return okProfile({ say: "what did you do on Hood AR?", roles: { projects: [projects[1]], options } });
-      return okProfile({ say: "haha those were good times!" });
-    };
+  const roleOptions = [
+    { id: "d1", label: "Design" },
+    { id: "d2", label: "Development" },
+    { id: "d3", label: "Product" },
+  ];
+  const projects = [
+    { projectId: "p1", name: "Habitat Map", terms: ["20F"] },
+    { projectId: "p2", name: "Hood AR", terms: ["21W"] },
+  ];
+  const overall = {
+    phase: "overall" as const,
+    options: roleOptions,
+    selected: ["d1"],
+    fixed: ["d1"],
+    core: true,
+    projects,
+  };
+  const project = (left: typeof projects) => ({
+    phase: "project" as const,
+    options: roleOptions.slice(0, 2),
+    allOptions: roleOptions,
+    selected: ["d1", "d2"],
+    core: true,
+    projects: left,
+    total: 2,
+  });
+
+  it("asks the overall roles after looks right, with Core fixed and roles on record already picked", async () => {
+    reply = () => okProfile({ say: "which roles did you have at DALI?", rolesRound: overall });
     mount("history");
     await click("looks right");
+    expect(posts.at(-1)).toEqual({ intent: "choose", field: "history", value: { action: "looks-right" } });
+    expect(button("Core").disabled).toBe(true);
+    expect(button("Design").getAttribute("aria-pressed")).toBe("true");
+    expect(button("Design").disabled).toBe(true);
+    await click("Development");
+    await click("done (2)");
+    expect(posts.at(-1)).toEqual({
+      intent: "choose",
+      field: "history",
+      value: { action: "roles-overall", domainIds: ["d1", "d2"] },
+    });
+  });
+
+  it("then asks each project with only the picked roles, N of M, not sure and something else", async () => {
+    reply = (body) => {
+      const action = (body.value as { action: string }).action;
+      if (action === "roles-overall") return okProfile({ say: "what did you do on Habitat Map?", rolesRound: project(projects) });
+      if (action === "role") return okProfile({ say: "what did you do on Hood AR?", rolesRound: project([projects[1]]) });
+      return okProfile({ say: "haha those were good times!", rolesRound: null });
+    };
+    mount("history", { ...ctx, rolesRound: overall });
+    await click("done (1)");
     expect(container.textContent).toContain("1 of 2");
-    expect(buttons()).toEqual(expect.arrayContaining(["Design", "Development", "not sure, skip"]));
-    expect(textBox()).toBeNull();
+    expect(container.textContent).toContain("Roles 1 of 2");
+    expect(buttons()).toEqual(expect.arrayContaining(["Design", "Development", "not sure, skip", "something else"]));
+    expect(buttons()).not.toContain("Product");
+    await click("something else");
+    expect(buttons()).toContain("Product");
     await click("Design");
     expect(posts.at(-1)).toEqual({
       intent: "choose",
       field: "history",
-      value: { action: "role", projectId: "p1", domainId: "d1", skipped: [] },
+      value: { action: "role", projectId: "p1", domainId: "d1" },
     });
     expect(container.textContent).toContain("2 of 2");
     await click("not sure, skip");
     expect(posts.at(-1)).toEqual({
       intent: "choose",
       field: "history",
-      value: { action: "role-skip", projectId: "p2", skipped: [] },
+      value: { action: "role-skip", projectId: "p2" },
     });
     expect(container.textContent).not.toContain("2 of 2");
+  });
+
+  it("after a reload shows the pending project question's replies, not the history buttons", () => {
+    mount("history", { ...ctx, rolesRound: project([projects[1]]) });
+    expect(container.textContent).toContain("2 of 2");
+    expect(buttons()).toEqual(expect.arrayContaining(["Design", "not sure, skip"]));
+    expect(buttons()).not.toContain("looks right");
+  });
+
+  it("shows yep with the year on record, and the year list after that's not right", async () => {
+    reply = () => okProfile();
+    mount("classYear", { ...ctx, record: { classYear: "2022" } });
+    expect(buttons()).toEqual(expect.arrayContaining(["yep, 2022", "that's not right"]));
+    expect(buttons()).not.toContain("2019");
+    await click("yep, 2022");
+    expect(posts).toEqual([{ intent: "choose", field: "classYear", value: { confirm: true } }]);
+    await click("that's not right").catch(() => {});
+  });
+
+  it("opens the year list from that's not right", async () => {
+    mount("classYear", { ...ctx, record: { classYear: "2022" } });
+    await click("that's not right");
+    expect(buttons()).toContain("2019");
+  });
+
+  it("offers a confirm for a free text field only when the record has a value", async () => {
+    reply = () => okProfile();
+    mount("funFact", { ...ctx, record: { funFact: "Builds synths" } });
+    await click("yep, Builds synths");
+    expect(posts).toEqual([{ intent: "choose", field: "funFact", value: { confirm: true } }]);
+  });
+
+  it("types instead when that's not right is chosen on a free text field", async () => {
+    mount("funFact", { ...ctx, record: { funFact: "Builds synths" } });
+    await click("that's not right");
+    expect(textBox()).not.toBeNull();
+  });
+
+  it("goes straight to the city search when based in has no geoname", () => {
+    mount("currentLocation", { ...ctx, record: { currentLocation: "Brooklyn" }, placeOnRecord: false });
+    expect(buttons()).not.toContain("yep, Brooklyn");
+    expect(container.querySelector('input[aria-label="Search for a city"]')).not.toBeNull();
+  });
+
+  it("offers a city search for the hometown and posts the picked label", async () => {
+    reply = () => okProfile();
+    mount("hometown");
+    vi.useFakeTimers();
+    await type(container.querySelector('input[aria-label="Search for your hometown"]') as HTMLInputElement, "Brook");
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300);
+    });
+    vi.useRealTimers();
+    await click("BrooklynNew York, United States");
+    expect(posts).toEqual([{ intent: "choose", field: "hometown", value: { label: "Brooklyn, New York, United States" } }]);
+  });
+
+  it("labels progress as questions answered, not a percentage", () => {
+    mount("funFact");
+    expect(container.textContent).toMatch(/Questions \d+ of 18/);
+    expect(container.textContent).not.toContain("Profile ");
+  });
+
+  it("sets autocomplete off on the reply box so a password manager stays out", () => {
+    mount("funFact");
+    expect((textBox() as HTMLInputElement).autocomplete).toBe("off");
   });
 
   it("lets topics be picked, added and sent with done (n)", async () => {
@@ -274,26 +378,44 @@ describe("QuestPhone reply UI", () => {
     expect(posts).toEqual([{ intent: "choose", field: "birthday", value: { month: 6, day: 5, year: 2001 } }]);
   });
 
-  it("offers the dietary choices with the text box only after something else", async () => {
+  it("offers the dietary choices as chips, with the text box only after something else", async () => {
     mount("dietaryRestrictions");
     expect(buttons()).toEqual(expect.arrayContaining(["None", "Vegetarian", "Vegan", "Gluten-free", "something else"]));
     expect(textBox()).toBeNull();
     await click("something else");
-    expect(textBox()).not.toBeNull();
+    expect(container.querySelector('input[aria-label="Something else"]')).not.toBeNull();
   });
 
-  it("shows the five open-to choices as on or off rows and sends them with done", async () => {
+  it("sends several dietary chips with done (n)", async () => {
     reply = () => okProfile();
-    mount("openTo");
-    expect(container.textContent).toContain("Coffee chats");
-    expect(container.textContent).toContain("Speak at a lab event");
-    await click("Coffee chatsoff");
+    mount("dietaryRestrictions");
+    await click("Vegan");
+    await click("Gluten-free");
+    await click("done (2)");
+    expect(posts.at(-1)).toEqual({ intent: "choose", field: "dietaryRestrictions", value: { items: ["Vegan", "Gluten-free"] } });
+  });
+
+  it("clears the other dietary chips when None is chosen", async () => {
+    mount("dietaryRestrictions");
+    await click("Vegan");
+    await click("None");
+    expect(button("Vegan").getAttribute("aria-pressed")).toBe("false");
+    expect(button("None").getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("starts open to from what is saved and offers no partner referrals", async () => {
+    reply = () => okProfile();
+    mount("openTo", { ...ctx, openTo: { coffeeChats: true, resumeReviews: false, mentoring: true, speaking: false } });
+    expect(container.textContent).not.toContain("Partner referrals");
+    expect(container.textContent).toContain("Coffee chatson");
+    expect(container.textContent).toContain("Mentor a projecton");
+    await click("Speak at a lab eventoff");
     await click("done");
     expect(posts).toEqual([
       {
         intent: "choose",
         field: "openTo",
-        value: { coffeeChats: true, resumeReviews: false, partnerReferrals: false, mentoring: false, speaking: false },
+        value: { coffeeChats: true, resumeReviews: false, mentoring: true, speaking: true },
       },
     ]);
   });
@@ -309,5 +431,128 @@ describe("QuestPhone reply UI", () => {
     mount("dietaryRestrictions");
     await click("Skip");
     expect(posts).toEqual([{ intent: "skip", field: "dietaryRestrictions" }]);
+  });
+});
+
+describe("resume import inside the chat", () => {
+  const job = (company: string, over: Record<string, unknown> = {}) => ({
+    key: company,
+    company,
+    position: "Designer",
+    description: null,
+    location: null,
+    workMode: null,
+    startMonth: "",
+    startYear: null,
+    endMonth: "",
+    endYear: null,
+    current: true,
+    ...over,
+  });
+
+  async function attach(name = "cv.pdf") {
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement;
+    const file = new File(["%PDF-1.7"], name, { type: "application/pdf" });
+    Object.defineProperty(input, "files", { value: [file], configurable: true });
+    await act(async () => {
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+  }
+
+  const stubResume = (body: unknown, ok = true) => {
+    const base = vi.mocked(fetch).getMockImplementation()!;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (String(url) === "/api/members/u1/resume") return { ok, json: async () => body } as Response;
+        return base(url, init);
+      }),
+    );
+  };
+
+  it("keeps typing as the default and puts attach a resume beside the text box", () => {
+    mount("work");
+    expect(textBox()).not.toBeNull();
+    expect(buttons()).toContain("Attach a resume");
+  });
+
+  it("shows the file as a sent bubble, then lists the jobs and marks the ones already on the profile", async () => {
+    stubResume({ jobs: [job("Google"), job("Etsy")] });
+    mount("work", { ...ctx, jobs: [{ company: "Etsy", startMonth: "" }] });
+    await attach();
+    const text = container.textContent ?? "";
+    expect(text).toContain("cv.pdf (");
+    expect(text).toContain("reading it now");
+    expect(text).toContain("Designer at Google");
+    expect(text).toContain("Designer at Etsy, now (already on your profile)");
+    expect(buttons()).toEqual(expect.arrayContaining(["add it", "none of them"]));
+  });
+
+  it("offers add all, only some of them and none of them when several jobs are new", async () => {
+    stubResume({ jobs: [job("Google"), job("Etsy"), job("Spotify")] });
+    mount("work");
+    await attach();
+    expect(buttons()).toEqual(expect.arrayContaining(["add all 3", "only some of them", "none of them"]));
+  });
+
+  it("adds every new job through import-jobs and moves on", async () => {
+    reply = () => ({ ok: true, profile: profileAsking("funFact"), percent: 40, imported: 2 });
+    stubResume({ jobs: [job("Google"), job("Etsy")] });
+    const base = vi.mocked(fetch).getMockImplementation()!;
+    mount("work");
+    await attach();
+    expect(base).toBeTruthy();
+    await click("add both");
+    const call = vi.mocked(fetch).mock.calls.find(([, init]) => String(init?.body).includes("import-jobs"))!;
+    const body = JSON.parse(String(call[1]!.body));
+    expect(body.intent).toBe("import-jobs");
+    expect(body.jobs.map((j: { company: string }) => j.company)).toEqual(["Google", "Etsy"]);
+    expect(body.jobs[0].startMonth).toBe("");
+    expect(container.textContent).toContain("added 2 jobs to your profile");
+  });
+
+  it("lets some jobs be picked, shows existing ones as not selectable, then adds only the picked", async () => {
+    reply = () => ({ ok: true, profile: profileAsking("funFact"), percent: 40, imported: 1 });
+    stubResume({ jobs: [job("Google"), job("Etsy"), job("Spotify")] });
+    mount("work", { ...ctx, jobs: [{ company: "Etsy", startMonth: "" }] });
+    await attach();
+    await click("only some of them");
+    const rows = [...container.querySelectorAll("button[aria-pressed]")] as HTMLButtonElement[];
+    expect(rows.find((r) => r.textContent?.includes("Etsy"))!.disabled).toBe(true);
+    expect(button("add 2")).toBeTruthy();
+    await click("Designer at Google, nowon");
+    expect(button("add 1")).toBeTruthy();
+    await click("add 1");
+    const call = vi.mocked(fetch).mock.calls.find(([, init]) => String(init?.body).includes("import-jobs"))!;
+    expect(JSON.parse(String(call[1]!.body)).jobs.map((j: { company: string }) => j.company)).toEqual(["Spotify"]);
+  });
+
+  it("returns to the typed question on none of them", async () => {
+    stubResume({ jobs: [job("Google"), job("Etsy")] });
+    mount("work");
+    await attach();
+    await click("none of them");
+    expect(textBox()).not.toBeNull();
+    expect(container.textContent).toContain("you can type it instead");
+  });
+
+  it.each([
+    ["quota", "daily limit"],
+    ["rate", "lot of resumes"],
+    ["failed", "couldn't read any jobs"],
+  ])("tells the %s error as a Tim message and keeps the typed question", async (extractError, copy) => {
+    stubResume({ extractError });
+    mount("work");
+    await attach();
+    expect(container.textContent).toContain(copy);
+    expect(textBox()).not.toBeNull();
+  });
+
+  it("explains an upload refusal and keeps typing available", async () => {
+    stubResume({ error: "Upload a PDF." }, false);
+    mount("work");
+    await attach();
+    expect(container.textContent).toContain("Upload a PDF.");
+    expect(textBox()).not.toBeNull();
   });
 });
