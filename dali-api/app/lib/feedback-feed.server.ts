@@ -3,7 +3,7 @@ import { prisma } from "~/lib/db.server";
 import { fullName } from "~/lib/display";
 import { resolvePhotoUrl } from "~/lib/photo";
 import { decodeCursor, keysetAfter, keysetPage } from "~/lib/pagination";
-import { FEED_IDS_MAX } from "~/lib/feedback";
+import { FEED_IDS_MAX, feedbackScope, type FeedbackSource, type FeedbackViewer } from "~/lib/feedback";
 import { summarizeReactions } from "~/lib/reactions";
 import { withEmojiImages } from "~/lib/reactions.server";
 
@@ -16,6 +16,7 @@ const POST_SELECT = {
   body: true,
   screenshotKey: true,
   pagePath: true,
+  alumni: true,
   createdAt: true,
   author: { select: AUTHOR_SELECT },
   reactions: {
@@ -34,10 +35,6 @@ const POST_SELECT = {
 
 type Row = Prisma.FeedbackPostGetPayload<{ select: typeof POST_SELECT }>;
 
-export interface FeedbackViewer {
-  userId: string;
-  core: boolean;
-}
 
 async function shapePosts(rows: Row[], viewer: FeedbackViewer) {
   // One presign per distinct author, not per post and comment.
@@ -52,6 +49,7 @@ async function shapePosts(rows: Row[], viewer: FeedbackViewer) {
       id: r.id,
       body: r.body,
       pagePath: r.pagePath,
+      alumni: r.alumni,
       screenshotUrl: r.screenshotKey ? `/api/upload/raw?key=${encodeURIComponent(r.screenshotKey)}` : null,
       createdAt: r.createdAt.toISOString(),
       author: await person(r.author),
@@ -73,9 +71,13 @@ async function shapePosts(rows: Row[], viewer: FeedbackViewer) {
 
 export type FeedbackFeedPost = Awaited<ReturnType<typeof shapePosts>>[number];
 
-export async function loadFeedbackPage(rawCursor: string | null, viewer: FeedbackViewer) {
+export async function loadFeedbackPage(
+  rawCursor: string | null,
+  viewer: FeedbackViewer,
+  source: FeedbackSource = "all",
+) {
   const rows = await prisma.feedbackPost.findMany({
-    where: keysetAfter("createdAt", decodeCursor(rawCursor)),
+    where: { ...feedbackScope(viewer, source), ...keysetAfter("createdAt", decodeCursor(rawCursor)) },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: FEED_PAGE_SIZE + 1,
     select: POST_SELECT,
@@ -92,7 +94,7 @@ export async function loadFeedbackPostsByIds(ids: string[], viewer: FeedbackView
   const unique = [...new Set(ids)].slice(0, FEED_IDS_MAX);
   if (unique.length === 0) return [];
   const rows = await prisma.feedbackPost.findMany({
-    where: { id: { in: unique } },
+    where: { id: { in: unique }, ...feedbackScope(viewer) },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     select: POST_SELECT,
   });
