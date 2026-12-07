@@ -2,7 +2,7 @@ import { z } from "zod";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
-import { isCore, isLabMemberOrAlum, isProjectMember } from "~/lib/roles";
+import { getUserRoles, isCore, isLabMemberOrAlum, isProjectMember } from "~/lib/roles";
 import { parseJson } from "~/lib/validate";
 import { createFileWithVersion } from "~/drive/lib/file-lifecycle.server";
 import { getPageAccess } from "~/lib/pageAccess.server";
@@ -130,7 +130,7 @@ async function registerFile(request: Request) {
   if (scope.kind === "Lab") {
     // Lab scope: caller must be a lab member.
     const member = await isLabMemberOrAlum(userId, request);
-    if (!member) {
+    if (!member || (await getUserRoles(userId, request)).isAlumni) {
       return withCors(request, Response.json({ error: "Forbidden" }, { status: 403 }));
     }
 

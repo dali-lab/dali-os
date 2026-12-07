@@ -15,6 +15,7 @@ import {
   type RefreshOptions,
 } from "~/lib/dartmouth-refresh.server";
 import { isGraduateProgramClass } from "~/lib/dartmouth-people";
+import { CORE_ONLY_EVENT_TYPES } from "~/lib/notification-events";
 
 // Dartmouth Commencement is mid-June. June 15 is the conservative cutoff for
 // treating a classYear as graduated in the no-API fallback path.
@@ -94,6 +95,12 @@ export async function writeMembershipStatus(
       data: { membershipStatus: args.to, membershipStatusComputedAt: args.at },
     });
     if (args.from === args.to) return;
+    if (args.to === "Alumni") {
+      await db.notification.updateMany({
+        where: { recipientUserId: args.userId, readAt: null, eventType: { in: CORE_ONLY_EVENT_TYPES } },
+        data: { readAt: args.at },
+      });
+    }
     await emit(db, {
       type: "member.membership_status.changed",
       entityId: args.userId,

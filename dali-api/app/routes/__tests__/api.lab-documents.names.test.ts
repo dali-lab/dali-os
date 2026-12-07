@@ -2,11 +2,13 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server", () => ({ prisma: { page: { findUnique: vi.fn() } } }));
 vi.mock("~/lib/auth", () => ({ requireMemberSession: vi.fn() }));
+vi.mock("~/lib/roles", () => ({ getUserRoles: vi.fn() }));
 vi.mock("~/lib/cors", () => ({ withCors: (_r: Request, res: Response) => res, handlePreflight: () => null }));
 vi.mock("~/lib/pages.server", () => ({ createLabPage: vi.fn(), pageDepth: vi.fn(), MAX_PAGE_DEPTH: 6 }));
 vi.mock("~/lib/pageAccess.server", () => ({ getPageAccess: vi.fn(), isUnderGoverningScope: vi.fn() }));
 
 import { requireMemberSession } from "~/lib/auth";
+import { getUserRoles } from "~/lib/roles";
 import { createLabPage } from "~/lib/pages.server";
 import { PageNameConflictError } from "~/drive/lib/page-names.server";
 import { action } from "../api.lab-documents";
@@ -23,6 +25,16 @@ const post = (body: unknown) =>
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(requireMemberSession).mockResolvedValue({ ok: true, auth: { user: { sub: "u1" } } } as any);
+  vi.mocked(getUserRoles).mockResolvedValue({ isAlumni: false } as any);
+});
+
+describe("POST /api/lab-documents alumni", () => {
+  it("rejects an alum with 403 and creates nothing", async () => {
+    vi.mocked(getUserRoles).mockResolvedValue({ isAlumni: true } as any);
+    const res = await post({ title: "Plans" });
+    expect(res.status).toBe(403);
+    expect(createLabPage).not.toHaveBeenCalled();
+  });
 });
 
 describe("POST /api/lab-documents names", () => {
