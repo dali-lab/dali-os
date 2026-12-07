@@ -212,7 +212,7 @@ export async function loadRolesView(userId: string): Promise<RolesView> {
     row.sortKey = Math.min(row.sortKey, a.term.sortKey);
     if (isLegacy || mine) row.editable = true;
     if (mine) row.domainId = a.domainId;
-    if (!isLegacy) {
+    if (!isLegacy && !mine) {
       const label = titleCase(a.domain.displayName);
       if (!row.labels.includes(label)) row.labels.push(label);
     }

@@ -36,10 +36,11 @@ function ProjectRow({ row, roles }: { row: ProjectRoleRow; roles: RolesView }) {
         <div className="min-w-0">
           <div className="truncate text-[15px] font-semibold leading-[18px] text-foreground">{row.name}</div>
           <div className="text-sm text-os-grey">{row.terms.join(", ")}</div>
+          {row.editable && row.role ? <div className="text-sm text-os-grey">On record: {row.role}</div> : null}
         </div>
         {row.editable ? (
           <Select
-            value={showAll ? ROLE_OTHER : (row.domainId ?? ROLE_UNSET)}
+            value={showAll ? ROLE_OTHER : (row.domainId ?? "")}
             options={[
               ...chosen.map((o) => ({ value: o.id, label: o.label })),
               { value: ROLE_UNSET, label: "Not sure" },
