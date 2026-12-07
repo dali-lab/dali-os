@@ -181,7 +181,7 @@ describe("inviteCopy", () => {
 describe("request history", () => {
   const row = (
     id: string,
-    over: Partial<Parameters<typeof buildRequestHistory>[0][number]> & { createdAt: string },
+    over: Partial<Omit<Parameters<typeof buildRequestHistory>[0][number], "createdAt">> & { createdAt: string },
   ) => ({
     id,
     kind: "CoffeeChat" as CoffeeChatKind,
