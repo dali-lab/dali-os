@@ -207,6 +207,25 @@ describe("onboarding flow", () => {
     expect(container.textContent).toContain("Ada Lovelace '24");
   });
 
+  it("takes the birthday on step 2 as one MM/DD/YYYY box and saves it as an ISO date", async () => {
+    mount(data);
+    await toDetails();
+    await click("Continue");
+    const boxes = container.querySelectorAll('input[aria-label="Birthday"]');
+    expect(boxes).toHaveLength(1);
+    const box = boxes[0] as HTMLInputElement;
+    expect(box.placeholder).toBe("MM/DD/YYYY");
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+    await act(async () => {
+      setter.call(box, "04112003");
+      box.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(box.value).toBe("04/11/2003");
+    posts.length = 0;
+    await click("Next");
+    expect(posts[0]).toMatchObject({ intent: "save-about", birthday: "2003-04-11" });
+  });
+
   it("stays on the step and shows the error when a save is rejected", async () => {
     mount(data, (f: Record<string, string>) => (f.intent === "save-about" ? { error: "Pick up to 10 topics, 40 characters each." } : { ok: true }));
     await toDetails();

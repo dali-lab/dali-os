@@ -256,16 +256,20 @@ describe("QuestPhone reply UI", () => {
     ]);
   });
 
-  it("walks month, day and year for the birthday, and waits for a full year", async () => {
+  it("takes the birthday as one MM/DD/YYYY box and waits for a real full date", async () => {
     reply = () => okProfile();
     mount("birthday");
-    await click("June");
-    await click("5");
-    const yearInput = container.querySelector('input[aria-label="Birth year"]') as HTMLInputElement;
-    expect(buttons()).not.toContain("No year");
-    await type(yearInput, "200");
-    expect((container.querySelector('button[type="submit"]') as HTMLButtonElement).disabled).toBe(true);
-    await type(yearInput, "2001");
+    const input = container.querySelector('input[aria-label="Birthday"]') as HTMLInputElement;
+    const send = () => container.querySelector('button[type="submit"]') as HTMLButtonElement;
+    expect(input.getAttribute("autocomplete")).toBe("bday");
+    await type(input, "0605200");
+    expect(input.value).toBe("06/05/200");
+    expect(send().disabled).toBe(true);
+    await type(input, "02292001");
+    expect(input.getAttribute("aria-invalid")).toBe("true");
+    expect(send().disabled).toBe(true);
+    await type(input, "06052001");
+    expect(input.value).toBe("06/05/2001");
     await click("Send");
     expect(posts).toEqual([{ intent: "choose", field: "birthday", value: { month: 6, day: 5, year: 2001 } }]);
   });

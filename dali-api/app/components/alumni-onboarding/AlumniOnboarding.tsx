@@ -4,7 +4,7 @@ import { X } from "lucide-react";
 import { AuthShellV2 } from "~/components/auth/v2";
 import { Avatar } from "~/components/ui/Avatar";
 import { Button, buttonClasses } from "~/components/ui/Button";
-import { DateField } from "~/components/ui/DateField";
+import { BirthdayField } from "~/components/ui/BirthdayField";
 import { FormField } from "~/components/ui/FormField";
 import { Toggle } from "~/components/ui/Toggle";
 import { ToggleChip } from "~/components/ui/ToggleChip";
@@ -590,7 +590,7 @@ function AboutStep({
         <div className="flex flex-col gap-2 border-t border-os-well pt-[18px]">
           <FieldLabel tileId="t8">For DALI events</FieldLabel>
           <div className="flex flex-col gap-2.5 sm:flex-row">
-            <DateField mode="date" value={birthday} onChange={setBirthday} ariaLabel="Birthday" placeholder="Birthday" />
+            <BirthdayField value={birthday} onChange={setBirthday} />
             <FormField label="Dietary restrictions" labelHidden value={dietary} onChange={setDietary} placeholder="Dietary restrictions" />
           </div>
         </div>

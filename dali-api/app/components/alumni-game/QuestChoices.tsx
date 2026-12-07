@@ -1,7 +1,6 @@
 import { useState, type ReactNode } from "react";
 import {
   DIETARY_CHOICES,
-  MONTH_NAMES,
   ROLE_SKIP_LABEL,
   classYearChoices,
   isChoiceFieldKey,
@@ -15,6 +14,7 @@ import { MAX_ASK_ME_ABOUT, MAX_ASK_ME_ABOUT_LENGTH } from "~/members/lib/profile
 import { usePlaceSearch } from "~/members/lib/use-place-search";
 import type { LegacyProject, RoleOption } from "~/alumni/lib/legacy-roles.server";
 import { TextInput } from "~/components/ui/TextInput";
+import { birthdayTextToIso, formatBirthdayDigits, isoToBirthdayText } from "~/lib/birthday";
 
 export type RoleRound = { projects: LegacyProject[]; options: RoleOption[]; total: number; skipped: string[] };
 
@@ -182,55 +182,33 @@ function TopicPicker({ busy, onDone }: { busy: boolean; onDone: (items: string[]
 }
 
 function BirthdayPicker({ busy, onDone }: { busy: boolean; onDone: (v: ChoiceValue) => void }) {
-  const [month, setMonth] = useState<number | null>(null);
-  const [day, setDay] = useState<number | null>(null);
-  const [year, setYear] = useState("");
-  if (month === null) {
-    return (
-      <>
-        <p className="ag-choices-label">Month</p>
-        <div className="ag-choices-list">
-          {MONTH_NAMES.map((m, i) => (
-            <Choice key={m} onClick={() => setMonth(i + 1)}>
-              {m}
-            </Choice>
-          ))}
-        </div>
-      </>
-    );
-  }
-  if (day === null) {
-    const days = new Date(Date.UTC(2000, month, 0)).getUTCDate();
-    return (
-      <>
-        <p className="ag-choices-label">{`Day in ${MONTH_NAMES[month - 1]}`}</p>
-        <div className="ag-choices-list">
-          {Array.from({ length: days }, (_, i) => i + 1).map((d) => (
-            <Choice key={d} onClick={() => setDay(d)}>
-              {String(d)}
-            </Choice>
-          ))}
-        </div>
-      </>
-    );
-  }
+  const [text, setText] = useState("");
+  const iso = birthdayTextToIso(text);
   return (
     <form
       className="ag-phone-input"
       onSubmit={(e) => {
         e.preventDefault();
-        onDone({ month, day, year: Number(year) });
+        if (!iso) return;
+        const [year, month, day] = iso.split("-").map(Number);
+        onDone({ month, day, year });
       }}
     >
       <TextInput
-        value={year}
-        onChange={(e) => setYear(e.target.value.replace(/\D/g, "").slice(0, 4))}
+        value={text}
+        onChange={(e) => {
+          const parsed = birthdayTextToIso(e.target.value);
+          setText(parsed ? isoToBirthdayText(parsed) : formatBirthdayDigits(e.target.value));
+        }}
         inputMode="numeric"
-        placeholder="Year"
-        aria-label="Birth year"
+        autoComplete="bday"
+        placeholder="MM/DD/YYYY"
+        maxLength={10}
+        aria-label="Birthday"
+        aria-invalid={(text.replace(/\D/g, "").length === 8 && !iso) || undefined}
         autoFocus
       />
-      <button type="submit" disabled={busy || year.length !== 4}>
+      <button type="submit" disabled={busy || !iso}>
         Send
       </button>
     </form>
