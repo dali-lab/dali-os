@@ -255,7 +255,20 @@ describe("loadRolesView", () => {
     expect(rows).toEqual([
       { projectId: "p1", name: "Habitat", terms: ["22F"], domainId: null, role: "Design", editable: false },
       { projectId: "p2", name: "Hood AR", terms: ["23W"], domainId: null, role: null, editable: true },
-      { projectId: "p3", name: "Rauner", terms: ["23S"], domainId: "d2", role: "Development", editable: true },
+      { projectId: "p3", name: "Rauner", terms: ["23S"], domainId: "d2", role: null, editable: true },
+    ]);
+  });
+
+  it("keeps the recorded role on a project that is partly Legacy, without counting the alum's own pick", async () => {
+    setup(["legacyrole:p1:d2", "roleopt:d2"]);
+    db.projectAssignment.findMany.mockResolvedValue([
+      { domainId: "d1", project: { id: "p1", name: "Habitat" }, domain: { displayName: "design" }, term: { code: "22F", sortKey: 2 } },
+      { domainId: "d2", project: { id: "p1", name: "Habitat" }, domain: { displayName: "development" }, term: { code: "23W", sortKey: 3 } },
+      { domainId: "domain_legacy", project: { id: "p1", name: "Habitat" }, domain: { displayName: "Legacy" }, term: { code: "23S", sortKey: 4 } },
+    ] as never);
+    const { rows } = await loadRolesView("u1");
+    expect(rows).toEqual([
+      { projectId: "p1", name: "Habitat", terms: ["22F", "23W", "23S"], domainId: "d2", role: "Design", editable: true },
     ]);
   });
 
