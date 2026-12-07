@@ -1,6 +1,6 @@
 import type { DriveTreeScope } from "~/drive/lib/drive-scopes.server";
 import type { DriveItem } from "~/drive/lib/drive.server";
-import { moveDriveItem, driveErrorFrom, isPageItem } from "~/components/drive/move-item";
+import { moveDriveItem, driveErrorFrom, isPageItem, type DestDrive } from "~/components/drive/move-item";
 import { type PendingHidden } from "~/components/drive/pending-hidden";
 import { runTrash } from "~/components/drive/trash-batch";
 import { type DriveHistory } from "~/components/drive/use-drive-history";
@@ -140,11 +140,55 @@ export function educationCreateBlock(
   return null;
 }
 
+/** Why nothing can be created or uploaded here: the top of the Projects and Education groups belongs to no project or course. */
+export function groupRootBlock(scope: Pick<DriveTreeScope, "id" | "items">, folderId: string | null): string | null {
+  const kind = scopeKindOf(scope.id);
+  if (kind !== "projects-group" && kind !== "education-group") return null;
+  if (resolveWorkspaceId(scope.items, folderId)) return null;
+  return kind === "projects-group" ? "Open a project first" : "Open a course first";
+}
+
+export type FormPlacement = {
+  folderPageId: string | null;
+  workspaceType?: "Lab" | "Project" | "Member";
+  workspaceId?: string;
+};
+
+/** Where a form created at this spot lands. A folder carries its drive; at a drive's top level the drive is named, never left to default to Lab. */
+export function formPlacement(scope: DriveTreeScope, folderId: string | null): FormPlacement {
+  const kind = scopeKindOf(scope.id);
+  const folderPageId = folderId ?? scope.rootFolderId ?? null;
+  if (kind === "mine") return { folderPageId, workspaceType: "Member" };
+  if (kind === "project") return { folderPageId, workspaceType: "Project", workspaceId: scope.id };
+  if (kind === "projects-group" || kind === "education-group") {
+    const workspaceId = resolveWorkspaceId(scope.items, folderId);
+    const node = folderId ? scope.items.find((it) => it.id === folderId) : null;
+    const realFolder = node?.parentFolderId === null ? null : folderId;
+    return kind === "projects-group" && workspaceId
+      ? { folderPageId: realFolder, workspaceType: "Project", workspaceId }
+      : { folderPageId: realFolder };
+  }
+  return { folderPageId, workspaceType: "Lab" };
+}
+
 export type CreatedPage = { id: string } | { error: string | undefined };
 
 export async function createdPage(res: Response): Promise<CreatedPage> {
   if (res.ok) return { id: ((await res.json()) as { id: string }).id };
   return { error: await driveErrorFrom(res) };
+}
+
+function itemRef(item: DriveItem): { type: "page" | "file" | "form"; id: string } {
+  return { type: isPageItem(item) ? "page" : item.type === "file" ? "file" : "form", id: item.id };
+}
+
+function postItemAction(body: object): Promise<Response> {
+  return fetch("/api/drive/items", {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
 }
 
 export function makeScopeActions({
@@ -198,7 +242,7 @@ export function makeScopeActions({
       // that id IS the projectId and we pass parentPageId=null to the project API.
       // When deeper inside a real sub-folder, walk up to find the synthetic root.
       const projectId = resolveWorkspaceId(scope.items, parentPageId);
-      if (!projectId) return { error: undefined }; // no-op: at the group root, no project selected
+      if (!projectId) return { error: groupRootBlock(scope, parentPageId) ?? undefined };
       // If parentPageId IS the synthetic project folder, the real parentPageId is null.
       const parentNode = parentPageId ? scope.items.find((it) => it.id === parentPageId) : null;
       const realParent = parentNode?.parentFolderId === null ? null : parentPageId;
@@ -215,7 +259,7 @@ export function makeScopeActions({
       // synthetic top-level node from parentPageId, then POST to the offering
       // documents endpoint. Instructors and Core only (server-enforced).
       const offeringId = resolveWorkspaceId(scope.items, parentPageId);
-      if (!offeringId) return { error: undefined }; // no-op: at the group root, no offering selected
+      if (!offeringId) return { error: groupRootBlock(scope, parentPageId) ?? undefined };
       const parentNode = parentPageId ? scope.items.find((it) => it.id === parentPageId) : null;
       const realParent = parentNode?.parentFolderId === null ? null : parentPageId;
       const res = await fetch(`/api/education/${offeringId}/documents`, {
@@ -315,22 +359,7 @@ export function makeScopeActions({
     if (next === item.title) return;
 
     let res: Response;
-    if (item.type === "form") {
-      const fd = new FormData();
-      fd.set("intent", "rename-form");
-      fd.set("id", item.id);
-      fd.set("name", next);
-      res = await fetch("/api/forms", { method: "POST", body: fd, credentials: "include" });
-    } else if (item.type === "file") {
-      res = await fetch(`/api/files/${item.id}`, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ intent: "rename", title: next }),
-      });
-    } else if (item.type === "agreement") {
-      // Agreements have no Page row — rename via the agreement route's own
-      // action (the same intent the in-doc rename posts), not /api/documents.
+    if (item.type === "agreement") {
       const fd = new FormData();
       fd.set("intent", "rename");
       fd.set("name", next);
@@ -339,19 +368,8 @@ export function makeScopeActions({
         body: fd,
         credentials: "include",
       });
-    } else if (kind === "mine") {
-      const fd = new FormData();
-      fd.set("intent", "update");
-      fd.set("pageId", item.id);
-      fd.set("title", next);
-      res = await fetch("/api/notes", { method: "POST", body: fd, credentials: "include" });
     } else {
-      res = await fetch(`/api/documents/${item.id}`, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title: next }),
-      });
+      res = await postItemAction({ action: "rename", item: itemRef(item), title: next });
     }
     if (res.ok) {
       toast.success("Renamed");
@@ -361,27 +379,11 @@ export function makeScopeActions({
     }
   }
 
-  // The raw delete request for an item, routed to the right endpoint. No
-  // confirm/toast — the single-item `remove` and the hub's bulk delete wrap it.
-  // Forms are now SOFT-ARCHIVED (archivedAt = now) from Drive, matching how
-  // docs and files are handled. Hard-delete is reserved for Trash ("purge").
   async function deleteItem(item: DriveItem): Promise<Response> {
-    if (item.type === "form") {
-      const fd = new FormData();
-      fd.set("intent", "archive-form");
-      fd.set("id", item.id);
-      return fetch("/api/drive/trash", { method: "POST", body: fd, credentials: "include" });
+    if (item.type === "rubric" || item.type === "agreement") {
+      return Response.json({ error: "This can't be deleted from the Drive" }, { status: 400 });
     }
-    if (item.type === "file") {
-      return fetch(`/api/files/${item.id}`, { method: "DELETE", credentials: "include" });
-    }
-    if (kind === "mine") {
-      const fd = new FormData();
-      fd.set("intent", "archive");
-      fd.set("pageId", item.id);
-      return fetch("/api/notes", { method: "POST", body: fd, credentials: "include" });
-    }
-    return fetch(`/api/documents/${item.id}`, { method: "DELETE", credentials: "include" });
+    return postItemAction({ action: "trash", item: itemRef(item) });
   }
 
   async function remove(item: DriveItem) {
@@ -389,7 +391,7 @@ export function makeScopeActions({
       title: `Delete "${item.title || "Untitled"}"?`,
       description:
         item.type === "folder"
-          ? "The folder must be empty first."
+          ? "The folder and everything in it will move to Trash."
           : item.type === "form"
             ? "The form will be moved to Trash. Restore it any time from Trash, or purge it there permanently."
             : "It will be archived and removed from your Drive.",
@@ -405,50 +407,24 @@ export function makeScopeActions({
     destFolderId: string | null,
     opts?: { onError?: (message: string) => void },
   ): Promise<boolean> {
-    // The scope's top level maps to rootParent (the Core folder for the Core
-    // drive; null elsewhere), so "move to top" keeps items inside the scope.
     const target = destFolderId ?? rootParent;
-    let res: Response;
-    if (isPageItem(item)) {
-      if (kind === "mine") {
-        const fd = new FormData();
-        fd.set("intent", "update");
-        fd.set("pageId", item.id);
-        fd.set("parentPageId", target ?? "");
-        res = await fetch("/api/notes", { method: "POST", body: fd, credentials: "include" });
-      } else if (kind === "projects-group" || kind === "education-group") {
-        // Dragging within the synthetic group scope (projects/education). If the
-        // destination is a synthetic top-level folder (the project/offering node
-        // itself, parentFolderId===null), it's a cross-workspace move to that
-        // workspace's root. If it's a real sub-folder inside a project/offering,
-        // it's still a cross-workspace move but with a real parentPageId.
-        const wsId = resolveWorkspaceId(scope.items, target);
-        if (!wsId) {
-          // No workspace resolved (e.g. dropped at the group root) — no-op.
-          opts?.onError?.("Select a project or offering to move into");
-          return false;
-        }
-        const wsType = kind === "projects-group" ? "Project" : "EducationOffering";
-        // If target IS the synthetic top-level node, the real parentPageId is null
-        // (move to the workspace root). Otherwise target is a real sub-folder.
-        const destNode = target ? scope.items.find((it) => it.id === target) : null;
-        const realParent = destNode?.parentFolderId === null ? null : (target ?? null);
-        res = await fetch(`/api/pages/${item.id}/move`, {
-          method: "POST",
-          credentials: "include",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            parentPageId: realParent,
-            workspaceType: wsType,
-            workspaceId: wsId,
-          }),
-        });
-      } else {
-        res = await moveDriveItem(item, target);
+    let destDrive: DestDrive | null = null;
+    let parent = target;
+    if (kind === "projects-group" || kind === "education-group") {
+      const wsId = resolveWorkspaceId(scope.items, target);
+      if (!wsId) {
+        opts?.onError?.(groupRootBlock(scope, target) ?? "Open a project or course first");
+        return false;
       }
-    } else {
-      res = await moveDriveItem(item, target);
+      const destNode = target ? scope.items.find((it) => it.id === target) : null;
+      parent = destNode?.parentFolderId === null ? null : (target ?? null);
+      destDrive = { workspaceType: kind === "projects-group" ? "Project" : "EducationOffering", workspaceId: wsId };
+    } else if (kind === "lab") {
+      destDrive = { workspaceType: "Lab", workspaceId: null };
+    } else if (kind === "project") {
+      destDrive = { workspaceType: "Project", workspaceId: scope.id };
     }
+    const res = await moveDriveItem(item, parent, parent === null ? destDrive : null);
     if (!res.ok) {
       const reason = await driveErrorFrom(res);
       if (reason) opts?.onError?.(reason);

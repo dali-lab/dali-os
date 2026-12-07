@@ -7,7 +7,8 @@ import { canEditProject } from "~/mcp/tools/access";
 import { requireForAction } from "~/mcp/registry";
 import { duplicatePage } from "~/drive/lib/page-copy.server";
 import { setFavorite } from "~/lib/user-pages.server";
-import { movePage } from "~/drive/lib/page-move.server";
+import { moveItem } from "~/drive/lib/drive-items.server";
+import { targetFromBody } from "~/drive/lib/drive-move-target";
 import { runUpdatePage } from "~/mcp/tools/update-page";
 import type { McpCtx, McpTool } from "~/mcp/registry";
 
@@ -201,17 +202,18 @@ export async function runManagePage(callerId: string, input: ManagePageInput) {
     return { ok: true };
   }
 
-  const result = await movePage({
-    pageId: input.pageId,
-    userId: callerId,
-    input: {
-      parentPageId: input.parentPageId ?? null,
-      beforeId: input.beforeId ?? null,
-      ...(input.workspaceType
-        ? { workspaceType: input.workspaceType, workspaceId: input.workspaceType === "Lab" ? null : (input.workspaceId ?? null) }
-        : {}),
-    },
+  const target = targetFromBody({
+    parentPageId: input.parentPageId ?? null,
+    beforeId: input.beforeId ?? null,
+    ...(input.workspaceType
+      ? { workspaceType: input.workspaceType, workspaceId: input.workspaceType === "Lab" ? null : (input.workspaceId ?? null) }
+      : {}),
   });
+  if (target instanceof Response) {
+    const body = (await target.json().catch(() => ({}))) as { error?: string };
+    throw new ManagePageError(body.error ?? "Couldn't move this document", target.status);
+  }
+  const result = await moveItem({ item: { type: "page", id: input.pageId }, userId: callerId, via: "mcp", target });
   if (result.ok) return { ok: true, clearedReceivers: result.clearedReceivers };
   if ("response" in result) {
     const body = (await result.response.json().catch(() => ({}))) as { error?: string };

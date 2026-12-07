@@ -2728,7 +2728,7 @@ Add or remove a domain lead assignment. Add always targets the current active te
 
 ### `manage_drive_trash`
 
-Move a drive item to the trash, or restore it from the trash. Works on pages in any workspace (lab, project, notebook, personal note), project and drive files, and forms. Trashing a folder trashes everything inside it, and restoring it brings back what was trashed with it. Pages need edit access (lab pages: the creator or Core; personal notes: the owner; notebooks: someone who can manage them; a note inside a notebook: edit access on the note and the notebook, and a personal note's owner — trashing a notebook's last note trashes the notebook too, unless a meeting series files into it); files need edit-file access; forms need edit access on the form. See list_drive_trash for what is in the trash and purge_drive_item to delete for good.
+Move a drive item to the trash, or restore it from the trash. Works on pages in any workspace (lab, project, notebook, personal note), project and drive files, and forms. Trashing a folder trashes everything inside it, and restoring it brings back what was trashed with it. Restoring an item whose folder is in the trash brings the folder back too, or, when you can't restore the folder, puts the item at the top of its drive and says so (rehomed). Pages need edit access (lab pages: the creator or Core; personal notes: the owner; notebooks: someone who can manage them; a note inside a notebook: edit access on the note and the notebook, and a personal note's owner — trashing a notebook's last note trashes the notebook too, unless a meeting series files into it); files need edit-file access; forms need edit access on the form. See list_drive_trash for what is in the trash and purge_drive_item to delete for good.
 
 - **Scope:** `mcp:write`
 - **Who can use it:** Any member the tool's own checks allow
@@ -2979,7 +2979,7 @@ Create, publish, configure, move or delete a form, or delete a response. Actions
 | `audience` | enum | No | Audience setting (set_audience). One of `"Members"`, `"SignedIn"`, `"Groups"`, `"Public"`. |
 | `closesAt` | string | No | ISO datetime window closes (set_window). Empty string clears. |
 | `confirmationMessage` | string | No | JSON-encoded rich-text blocks shown after submitting, in place of the default copy (set_settings). Empty string clears. |
-| `folderPageId` | string | No | Target Drive folder Page ID (create / move) — a Page of kind=Folder. Empty string = top level. |
+| `folderPageId` | string | No | Target Drive folder Page ID (create / move), a Page of kind=Folder. Empty string = the top level: for move, the top level of the drive the form is already in; for create, the lab Drive. |
 | `formId` | string | No | Required for all actions except create. |
 | `groupIds` | string[] | No | Group IDs when audience=Groups (set_audience). |
 | `listed` | boolean | No | Show on 'Forms for you' member home (set_settings). |
@@ -3941,7 +3941,7 @@ Hide a Community gallery post from the feed, or restore a hidden one (Core only)
 
 ### `move_drive_item`
 
-Move a file, form, or email template to a different folder in the Drive (sets folderPageId). Pass destFolderPageId=null to unplace (remove from the folder tree). Agreements and rubrics are auto-filed and cannot be moved here. The caller must have appropriate access to both the item and the destination folder.
+Move a file or form to a different folder in the Drive. The item takes the drive of the destination folder (a file moved into another project's folder moves to that project; a file moved into a lab folder becomes a lab file). Omit destFolderPageId to put it at the top level of the drive it is already in. A name already used in the destination gets a number added, and the result reports it. The caller needs edit access to the item and to the destination folder. Agreements and rubrics are auto-filed and cannot be moved here.
 
 - **Scope:** `mcp:write`
 - **Who can use it:** Any member the tool's own checks allow
@@ -3950,7 +3950,7 @@ Move a file, form, or email template to a different folder in the Drive (sets fo
 
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
-| `destFolderPageId` | string | No | Target folder Page id. Omit to unplace (remove from the folder tree). |
+| `destFolderPageId` | string | No | Target folder Page id. Omit to put the item at the top level of the drive it is in. |
 | `itemId` | string | Yes | ID of the item to move. Minimum length 1. |
 | `itemType` | enum | Yes | Type of drive item to move. One of `"file"`, `"form"`. |
 

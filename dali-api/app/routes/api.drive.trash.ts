@@ -1,6 +1,6 @@
 // GET  /api/drive/trash        — list archived items the viewer can access
 // POST /api/drive/trash        — intent=archive-form: soft-archive a form
-//                                intent=restore: clear archivedAt
+//                                intent=restore: bring back an item and any trashed folders above it
 //                                intent=purge:   permanently delete
 //
 // ACCESS MODEL (matches the no-widening guarantee in drive.server.ts):
@@ -12,7 +12,8 @@
 // Restore/purge require the same level of access as deletion (edit access for
 // pages and forms; file owner/core for files).
 
-import { deleteForm, setFormArchived } from "~/forms/lib/form-page.server";
+import { deleteForm } from "~/forms/lib/form-page.server";
+import { restoreItem, trashItem, failureResponse } from "~/drive/lib/drive-items.server";
 import type { Route } from "./+types/api.drive.trash";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
@@ -23,8 +24,8 @@ import { isRoot, ROOT_DELETE_ERROR } from "~/drive/lib/drive-roots";
 import { canManageFormPlacement } from "~/forms/lib/form-access.server";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { logAuditEvent } from "~/lib/audit";
-import { purgePage, restorePageSubtree } from "~/drive/lib/page-trash.server";
-import { purgeFile, restoreFile } from "~/drive/lib/file-lifecycle.server";
+import { purgePage } from "~/drive/lib/page-trash.server";
+import { purgeFile } from "~/drive/lib/file-lifecycle.server";
 import { CURSOR_DONE, decodeCursor, encodeCursor, joinPairCursor, keysetAfter, splitPairCursor, type KeysetCursor } from "~/lib/pagination";
 
 export const TRASH_PAGE_SIZE = 50;
@@ -206,63 +207,41 @@ export async function action({ request }: Route.ActionArgs) {
     return withCors(request, Response.json({ error: "Missing intent or id" }, { status: 400 }));
   }
 
-  // ── archive-form: soft-delete a form from Drive ────────────────────────────
   if (intent === "archive-form") {
-    if (!(await canManageFormPlacement(userId, id, request))) {
-      return withCors(request, Response.json({ error: "Forbidden" }, { status: 403 }));
+    const trashed = await trashItem({ item: { type: "form", id }, userId, request });
+    if (!trashed.ok) return withCors(request, failureResponse(trashed));
+    if (!trashed.alreadyInTrash) {
+      await logAuditEvent({
+        action: "drive.trash.archive-form",
+        userId,
+        targetId: id,
+        metadata: { type: "form", title: await pageTitle(id) },
+        request,
+      });
     }
-    const form = await prisma.form.findUnique({ where: { id }, select: { id: true, archivedAt: true } });
-    if (!form) return withCors(request, Response.json({ error: "Not found" }, { status: 404 }));
-    if (form.archivedAt !== null) {
-      // Already archived — idempotent.
-      return withCors(request, Response.json({ ok: true }));
-    }
-    await setFormArchived(id, new Date(), userId, { request });
-    await logAuditEvent({
-      action: "drive.trash.archive-form",
-      userId,
-      targetId: id,
-      metadata: { type: "form", title: await pageTitle(id) },
-      request,
-    });
     return withCors(request, Response.json({ ok: true }));
   }
 
-  // ── restore ───────────────────────────────────────────────────────────────
   if (intent === "restore") {
     if (!type) return withCors(request, Response.json({ error: "Missing type" }, { status: 400 }));
-    let title: string | null = null;
-
-    if (type === "form") {
-      if (!(await canManageFormPlacement(userId, id, request))) return withCors(request, Response.json({ error: "Forbidden" }, { status: 403 }));
-      await setFormArchived(id, null, userId, { request });
-      title = await pageTitle(id);
-    } else if (type === "file") {
-      const file = await prisma.projectFile.findUnique({
-        where: { id },
-        select: { projectId: true, workspaceType: true, workspaceId: true, folderPageId: true, title: true },
-      });
-      if (!file) return withCors(request, Response.json({ error: "Not found" }, { status: 404 }));
-      const ok = await canEditFile(userId, file, request);
-      if (!ok) return withCors(request, Response.json({ error: "Forbidden" }, { status: 403 }));
-      await restoreFile({ fileId: id, actorId: userId, request });
-    } else if (type === "doc" || type === "folder") {
-      const access = await getPageAccess(userId, id, request, { includeArchived: true });
-      if (!access.canEdit) return withCors(request, Response.json({ error: "Forbidden" }, { status: 403 }));
-      await restorePageSubtree({ pageId: id, actorId: userId, request });
-    } else {
+    if (!["form", "file", "doc", "folder"].includes(type)) {
       return withCors(request, Response.json({ error: "Unknown type" }, { status: 400 }));
     }
+    const restored = await restoreItem({ item: { type: type === "file" ? "file" : "page", id }, userId, request });
+    if (!restored.ok) return withCors(request, failureResponse(restored));
     if (type === "form") {
       await logAuditEvent({
         action: "drive.trash.restore",
         userId,
         targetId: id,
-        metadata: { type, title },
+        metadata: { type, title: await pageTitle(id) },
         request,
       });
     }
-    return withCors(request, Response.json({ ok: true }));
+    return withCors(
+      request,
+      Response.json({ ok: true, restoredFolders: restored.restoredFolders, rehomedTo: restored.rehomedTo }),
+    );
   }
 
   // ── purge: permanent delete ────────────────────────────────────────────────

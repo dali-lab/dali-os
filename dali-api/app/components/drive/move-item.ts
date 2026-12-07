@@ -1,44 +1,35 @@
 import type { DriveItem } from "~/drive/lib/drive.server";
 
-// The one place that knows how to ask the server to re-file a drive item.
-//
-// Two endpoints back a move: pages (docs and folders) carry their placement in
-// `Page.parentPageId` and move via POST /api/pages/:id/move, while everything
-// else (files, forms, email templates) carries a `folderPageId` and moves via
-// POST /api/drive/move. Which endpoint, and what each one calls its
-// destination field, lived in both the Drive hub and the project embed — and
-// the two drifted: the embed was posting `{ folderId }` to the pages endpoint,
-// which requires `parentPageId`, so every doc/folder move from a project (drag
-// and drop and "Move to" alike) failed schema validation with a 400 and was
-// swallowed by a silent error branch.
-//
-// Cross-workspace moves (the hub's project/education group scopes, and My
-// Drive's notes endpoint) carry extra destination fields and stay in the hub.
-
 /** True when this item's placement lives on `Page`, not on a `folderPageId`. */
 export function isPageItem(item: DriveItem): boolean {
   return item.type === "doc" || item.type === "folder";
 }
 
+export type DestDrive = { workspaceType: "Lab" | "Project" | "EducationOffering"; workspaceId: string | null };
+
+function itemTypeOf(item: DriveItem): "page" | "file" | "form" | "rubric" | "agreement" {
+  return isPageItem(item) ? "page" : (item.type as "file" | "form" | "rubric" | "agreement");
+}
+
 /**
- * Re-file `item` into `destFolderPageId` (null = the scope's top level) within
- * the workspace it already belongs to. Returns the raw response so the caller
- * can decide what to say about a failure.
+ * Re-file `item` into `destFolderPageId`. A folder carries its own drive; `destDrive` names the drive
+ * for a top-level move (null folder). Returns the raw response so the caller can decide what to say.
  */
-export function moveDriveItem(item: DriveItem, destFolderPageId: string | null): Promise<Response> {
-  if (isPageItem(item)) {
-    return fetch(`/api/pages/${item.id}/move`, {
-      method: "POST",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ parentPageId: destFolderPageId }),
-    });
-  }
+export function moveDriveItem(
+  item: DriveItem,
+  destFolderPageId: string | null,
+  destDrive?: DestDrive | null,
+): Promise<Response> {
   return fetch("/api/drive/move", {
     method: "POST",
     credentials: "include",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ itemType: item.type, itemId: item.id, destFolderPageId }),
+    body: JSON.stringify({
+      itemType: itemTypeOf(item),
+      itemId: item.id,
+      destFolderPageId,
+      ...(destDrive ? { destDrive } : {}),
+    }),
   });
 }
 

@@ -16,14 +16,20 @@ vi.mock("~/lib/s3.server", () => ({
   getDownloadUrl: vi.fn(async (key: string, o?: { fileName?: string }) => `url:${key}:${o?.fileName ?? ""}`),
 }));
 vi.mock("~/lib/collabAuth.server", () => ({ hydrateAuthors: vi.fn() }));
-vi.mock("~/drive/lib/file-lifecycle.server", () => ({ addFileVersion: vi.fn(), trashFile: vi.fn(), updateFile: vi.fn() }));
+vi.mock("~/drive/lib/file-lifecycle.server", () => ({ addFileVersion: vi.fn() }));
+vi.mock("~/drive/lib/drive-items.server", () => ({
+  trashItem: vi.fn(),
+  renameItem: vi.fn(),
+  failureResponse: (f: { error: string; status: number }) => Response.json({ error: f.error }, { status: f.status }),
+}));
 vi.mock("../../lib/file-notifications.server", () => ({ notifyFileNewVersion: vi.fn() }));
 
 import { requireAuth, requireMemberSession, isNonMember, redirectPartnerToPortal } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
 import { canViewFile, canEditFile } from "~/lib/fileAccess.server";
 import { hydrateAuthors } from "~/lib/collabAuth.server";
-import { addFileVersion, trashFile, updateFile } from "~/drive/lib/file-lifecycle.server";
+import { addFileVersion } from "~/drive/lib/file-lifecycle.server";
+import { trashItem, renameItem } from "~/drive/lib/drive-items.server";
 import { notifyFileNewVersion } from "../../lib/file-notifications.server";
 import { loader, action } from "~/projects/routes/api.files.$id";
 
@@ -57,6 +63,8 @@ beforeEach(() => {
   db.projectFile.findUnique.mockResolvedValue(FILE);
   db.projectFile.update.mockResolvedValue({});
   vi.mocked(addFileVersion).mockResolvedValue({ versionId: "v2" });
+  vi.mocked(trashItem).mockResolvedValue({ ok: true, alreadyInTrash: false, archivedDescendants: 0, archivedFiles: 1 });
+  vi.mocked(renameItem).mockResolvedValue({ ok: true, title: "X" });
 });
 
 describe("files action — access", () => {
@@ -70,14 +78,14 @@ describe("files action — access", () => {
     expect((await call("DELETE")).status).toBe(404);
     db.projectFile.findUnique.mockResolvedValue({ ...FILE, archivedAt: new Date() });
     expect((await call("DELETE")).status).toBe(404);
-    expect(trashFile).not.toHaveBeenCalled();
+    expect(trashItem).not.toHaveBeenCalled();
   });
 
   it("returns the member-session failure for non-members", async () => {
     const denied = new Response("no", { status: 401 });
     vi.mocked(requireMemberSession).mockResolvedValue({ ok: false, response: denied } as any);
     expect(await call("DELETE")).toBe(denied);
-    expect(trashFile).not.toHaveBeenCalled();
+    expect(trashItem).not.toHaveBeenCalled();
   });
 
   it("checks the session before looking the file up, so signed-out callers can't probe which ids exist", async () => {
@@ -100,12 +108,12 @@ describe("files action — DELETE", () => {
   it("trashes the file as the caller", async () => {
     const res = await call("DELETE");
     expect(res.status).toBe(200);
-    expect(trashFile).toHaveBeenCalledWith({
-      fileId: "f1",
-      actorId: "u1",
-      request: expect.any(Request),
-      auditMetadata: { soft: true },
-    });
+    expect(trashItem).toHaveBeenCalledWith({ item: { type: "file", id: "f1" }, userId: "u1", request: expect.any(Request) });
+  });
+
+  it("passes on the service's refusal", async () => {
+    vi.mocked(trashItem).mockResolvedValue({ ok: false, status: 403, error: "You can't edit this file" });
+    expect((await call("DELETE")).status).toBe(403);
   });
 });
 
@@ -130,10 +138,17 @@ describe("files action — POST validation", () => {
 });
 
 describe("files action — rename", () => {
-  it("writes the trimmed title", async () => {
+  it("renames through the item service with the trimmed title and reports the stored one", async () => {
+    vi.mocked(renameItem).mockResolvedValue({ ok: true, title: "New name (2)" });
     const res = await call("POST", { intent: "rename", title: "  New name " });
     expect(res.status).toBe(200);
-    expect(updateFile).toHaveBeenCalledWith(expect.objectContaining({ fileId: "f1", data: { title: "New name" } }));
+    expect(await res.json()).toEqual({ ok: true, title: "New name (2)" });
+    expect(renameItem).toHaveBeenCalledWith({
+      item: { type: "file", id: "f1" },
+      userId: "u1",
+      request: expect.any(Request),
+      title: "New name",
+    });
   });
 });
 

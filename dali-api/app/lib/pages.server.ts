@@ -1,7 +1,7 @@
 import { trashPage } from "~/drive/lib/page-trash.server";
 import { prisma } from "~/lib/db.server";
 import type { PageKind } from "~/generated/prisma/client";
-import { assertUniqueName } from "~/drive/lib/page-names.server";
+import { uniqueTitle } from "~/drive/lib/page-names.server";
 import { syncMeetingShares } from "~/calendar/lib/meeting-shares.server";
 import { ensureLiveDeck } from "~/lib/live-deck.server";
 import { updateProjectSettings } from "~/projects/lib/project-settings.server";
@@ -47,15 +47,16 @@ export async function createProjectPage(input: {
 }): Promise<{ id: string }> {
   const parentPageId = input.parentPageId ?? null;
   return withLiveDeck(input.kind, input.createdById, inSiblingScope("Project", input.projectId, parentPageId, async (tx) => {
-    if (!input.meetingNoteId && !input.meetingWhiteboardId && !input.notebookKey) {
-      await assertUniqueName({
-        workspaceType: "Project",
-        workspaceId: input.projectId,
-        parentPageId,
-        kind: input.kind ?? "FreeForm",
-        title: input.title,
-      });
-    }
+    const title =
+      !input.meetingNoteId && !input.meetingWhiteboardId && !input.notebookKey
+        ? await uniqueTitle({
+            workspaceType: "Project",
+            workspaceId: input.projectId,
+            parentPageId,
+            kind: input.kind ?? "FreeForm",
+            title: input.title,
+          })
+        : input.title;
     const last = await tx.page.findFirst({
       where: { workspaceType: "Project", workspaceId: input.projectId, parentPageId },
       orderBy: { position: "desc" },
@@ -68,7 +69,7 @@ export async function createProjectPage(input: {
         data: {
           workspaceType: "Project",
           workspaceId: input.projectId,
-          title: input.title,
+          title,
           kind: input.kind ?? "FreeForm",
           position,
           parentPageId,
@@ -331,13 +332,14 @@ export async function pageDepth(startId: string): Promise<number> {
  */
 export async function collectSubtree(
   rootId: string,
+  opts: { includeArchived?: boolean } = {},
 ): Promise<{ ids: string[]; height: number }> {
   const out: string[] = [];
   let frontier = [rootId];
   let height = 0;
   for (let depth = 0; depth < MAX_PAGE_DEPTH && frontier.length > 0; depth++) {
     const children = await prisma.page.findMany({
-      where: { parentPageId: { in: frontier }, archivedAt: null },
+      where: { parentPageId: { in: frontier }, ...(opts.includeArchived ? {} : { archivedAt: null }) },
       select: { id: true },
     });
     const ids = children.map((c) => c.id).filter((id) => !out.includes(id) && id !== rootId);
@@ -392,7 +394,7 @@ export async function createLabPage(input: {
 }): Promise<{ id: string }> {
   const parentPageId = input.parentPageId ?? null;
   return withLiveDeck(input.kind, input.createdById, inSiblingScope("Lab", null, parentPageId, async (tx) => {
-    await assertUniqueName({
+    const title = await uniqueTitle({
       workspaceType: "Lab",
       workspaceId: null,
       parentPageId,
@@ -411,7 +413,7 @@ export async function createLabPage(input: {
         data: {
           workspaceType: "Lab",
           workspaceId: null,
-          title: input.title,
+          title,
           kind: input.kind ?? "FreeForm",
           position,
           parentPageId,

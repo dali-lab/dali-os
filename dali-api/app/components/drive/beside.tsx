@@ -16,13 +16,14 @@ import type { DriveItem } from "~/drive/lib/drive.server";
 import { Menu, Tooltip } from "~/components/ui/floating";
 import { sidePanelForUrl } from "~/lib/side-panel";
 import { isGroupScope } from "./item-icons";
+import { SHARED_SPACE_KEY } from "~/drive/lib/drive-spaces";
 
-/** A drive as a drop target: dropping items on it re-scopes them. Shared by the columns, the list and the grid. */
+/** A drive as a drop target: dropping items on it re-scopes them, and on Favorites stars them. My Drive and Shared take no drops. Shared by the columns, the list and the grid. */
 export function useScopeDrop(scopeId: string, dragging: boolean) {
   return useDroppable({
     id: `scopedrop::${scopeId}`,
     data: { destScopeId: scopeId },
-    disabled: !dragging || isGroupScope(scopeId),
+    disabled: !dragging || isGroupScope(scopeId) || scopeId === "mine" || scopeId === SHARED_SPACE_KEY,
   });
 }
 

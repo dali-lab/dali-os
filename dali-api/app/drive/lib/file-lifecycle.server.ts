@@ -112,10 +112,16 @@ export async function trashFile(
   });
 }
 
-export async function restoreFile(args: Common & { fileId: string }, tx?: EventTx): Promise<void> {
+export async function restoreFile(
+  args: Common & { fileId: string; rehome?: boolean },
+  tx?: EventTx,
+): Promise<void> {
   const file = await prisma.projectFile.findUnique({ where: { id: args.fileId }, select: { title: true } });
   await withEventsTx(tx, async (db) => {
-    await db.projectFile.update({ where: { id: args.fileId }, data: { archivedAt: null } });
+    await db.projectFile.update({
+      where: { id: args.fileId },
+      data: { archivedAt: null, ...(args.rehome ? { folderPageId: null } : {}) },
+    });
     await emit(db, {
       type: "file.restored",
       entityId: args.fileId,
@@ -147,12 +153,15 @@ export async function purgeFile(args: Common & { fileId: string }, tx?: EventTx)
 }
 
 export async function moveFile(
-  args: Common & { fileId: string; folderPageId: string | null },
+  args: Common & { fileId: string; folderPageId: string | null; data?: Prisma.ProjectFileUncheckedUpdateInput },
   tx?: EventTx,
 ): Promise<void> {
   const file = await prisma.projectFile.findUnique({ where: { id: args.fileId }, select: { folderPageId: true } });
   await withEventsTx(tx, async (db) => {
-    await db.projectFile.update({ where: { id: args.fileId }, data: { folderPageId: args.folderPageId } });
+    await db.projectFile.update({
+      where: { id: args.fileId },
+      data: { ...args.data, folderPageId: args.folderPageId },
+    });
     await emit(db, {
       type: "file.moved",
       entityId: args.fileId,

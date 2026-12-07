@@ -89,7 +89,7 @@ export type DriveBrowserProps = {
   /** Move every item in the set to another drive/folder (picker + confirm in the hub). */
   onBulkMove?: (items: DriveItem[]) => void;
   /** Move items from one drive scope to another (confirm + re-scope handled by hub). */
-  onMoveToScope?: (sourceScopeId: string, destScopeId: string, items: DriveItem[]) => void;
+  onMoveToScope?: (sourceScopeId: string, destScopeId: string, items: DriveItem[], destFolderId?: string | null) => void;
   /** Upload files dropped from the desktop into the current scope+folder. */
   onUploadFiles?: (files: File[], options?: FileDropOptions) => void;
   filterControl?: ReactNode;

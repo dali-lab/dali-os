@@ -94,10 +94,16 @@ describe("useDriveDnd: row drags", () => {
     expect(calls.onMove).not.toHaveBeenCalled();
   });
 
-  it("treats a folder drop in another drive as a cross-drive move", () => {
+  it("lands a drop on a folder in another drive in that folder", () => {
     const { calls, result } = setup();
     act(() => result.current.handleDragEnd(end({ item: byId("d1"), scopeId: "lab" }, { destFolderId: "x", destScopeId: "mine" })));
-    expect(calls.onMoveToScope).toHaveBeenCalledWith("lab", "mine", [byId("d1")]);
+    expect(calls.onMoveToScope).toHaveBeenCalledWith("lab", "mine", [byId("d1")], "x");
+  });
+
+  it("sends a drop on another drive's top level with no folder", () => {
+    const { calls, result } = setup();
+    act(() => result.current.handleDragEnd(end({ item: byId("d1"), scopeId: "lab" }, { destFolderId: null, destScopeId: "mine" })));
+    expect(calls.onMoveToScope).toHaveBeenCalledWith("lab", "mine", [byId("d1")], null);
   });
 
   it("drops a row onto a notebook, but never a notebook onto itself", () => {

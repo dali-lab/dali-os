@@ -5,6 +5,7 @@ const h = vi.hoisted(() => ({
   findMany: vi.fn(),
   update: vi.fn(),
   updateMany: vi.fn(),
+  fileUpdateMany: vi.fn(),
   del: vi.fn(),
   deleteDocs: vi.fn(),
   collectSubtree: vi.fn(),
@@ -19,6 +20,7 @@ vi.mock("~/lib/db.server", () => {
   const prisma: Record<string, unknown> = {
     page: { findUnique: h.findUnique, findMany: h.findMany, update: h.update, updateMany: h.updateMany, delete: h.del },
     collabDocument: { deleteMany: h.deleteDocs },
+    projectFile: { updateMany: h.fileUpdateMany },
   };
   prisma.$transaction = h.transaction;
   return { prisma };
@@ -60,7 +62,7 @@ describe("trashPage", () => {
       auditMetadata: { notebook: true },
     });
 
-    expect(out).toEqual({ archivedDescendants: 2 });
+    expect(out).toEqual({ archivedDescendants: 2, archivedFiles: 0 });
     const [rootCall, kidsCall] = h.updateMany.mock.calls;
     expect(rootCall[0]).toEqual({
       where: { id: "root", archivedAt: null },
@@ -91,9 +93,28 @@ describe("trashPage", () => {
   it("writes no descendants for a page with no children", async () => {
     h.collectSubtree.mockResolvedValue({ ids: [], height: 0 });
 
-    expect(await trashPage({ pageId: "root", actorId: "u1" })).toEqual({ archivedDescendants: 0 });
+    expect(await trashPage({ pageId: "root", actorId: "u1" })).toEqual({ archivedDescendants: 0, archivedFiles: 0 });
     expect(h.updateMany).toHaveBeenCalledTimes(1);
     expect(emit).toHaveBeenCalledTimes(1);
+  });
+
+  it("trashes the files filed in the folder and its subfolders at the same instant when asked", async () => {
+    h.collectSubtree.mockResolvedValue({ ids: ["c1"], height: 1 });
+    h.fileUpdateMany.mockResolvedValue({ count: 3 });
+
+    const out = await trashPage({ pageId: "root", actorId: "u1", files: true });
+
+    expect(out).toEqual({ archivedDescendants: 1, archivedFiles: 3 });
+    expect(h.fileUpdateMany).toHaveBeenCalledWith({
+      where: { folderPageId: { in: ["root", "c1"] }, archivedAt: null },
+      data: { archivedAt: h.updateMany.mock.calls[0][0].data.archivedAt },
+    });
+  });
+
+  it("leaves files alone unless asked", async () => {
+    h.collectSubtree.mockResolvedValue({ ids: ["c1"], height: 1 });
+    await trashPage({ pageId: "root", actorId: "u1" });
+    expect(h.fileUpdateMany).not.toHaveBeenCalled();
   });
 
   it("does not look up descendants when subtree is false", async () => {
@@ -108,7 +129,7 @@ describe("trashPage", () => {
     h.collectSubtree.mockResolvedValue({ ids: ["c1"], height: 1 });
     h.updateMany.mockResolvedValue({ count: 0 });
 
-    expect(await trashPage({ pageId: "root", actorId: "u1" })).toEqual({ archivedDescendants: 0 });
+    expect(await trashPage({ pageId: "root", actorId: "u1" })).toEqual({ archivedDescendants: 0, archivedFiles: 0 });
     expect(h.updateMany).toHaveBeenCalledTimes(1);
     expect(emit).not.toHaveBeenCalled();
   });
@@ -116,7 +137,7 @@ describe("trashPage", () => {
   it("does nothing for a page that does not exist", async () => {
     h.findUnique.mockResolvedValue(null);
 
-    expect(await trashPage({ pageId: "gone", actorId: "u1" })).toEqual({ archivedDescendants: 0 });
+    expect(await trashPage({ pageId: "gone", actorId: "u1" })).toEqual({ archivedDescendants: 0, archivedFiles: 0 });
     expect(h.transaction).not.toHaveBeenCalled();
     expect(emit).not.toHaveBeenCalled();
   });
@@ -173,6 +194,38 @@ describe("restorePageSubtree", () => {
       request,
       auditMetadata: { type: "doc", title: "Notes" },
     });
+  });
+
+  it("restores the files trashed with the folder, but not ones trashed earlier", async () => {
+    h.findUnique.mockResolvedValueOnce({ title: "Notes", archivedAt: AT }).mockResolvedValueOnce({ archivedAt: AT });
+    h.findMany.mockResolvedValueOnce([{ id: "c1" }]).mockResolvedValueOnce([]);
+
+    await restorePageSubtree({ pageId: "root", actorId: "u1" });
+
+    expect(h.fileUpdateMany).toHaveBeenCalledWith({
+      where: { folderPageId: { in: ["root", "c1"] }, archivedAt: AT },
+      data: { archivedAt: null },
+    });
+  });
+
+  it("restores only the page itself when subtree is false", async () => {
+    h.findUnique.mockResolvedValue({ title: "Notes", archivedAt: AT });
+
+    await restorePageSubtree({ pageId: "root", actorId: "u1", subtree: false });
+
+    expect(h.update).toHaveBeenCalledWith({ where: { id: "root" }, data: { archivedAt: null } });
+    expect(h.findMany).not.toHaveBeenCalled();
+    expect(h.updateMany).not.toHaveBeenCalled();
+    expect(h.fileUpdateMany).not.toHaveBeenCalled();
+  });
+
+  it("detaches the page from its trashed folder when re-homing it", async () => {
+    h.findUnique.mockResolvedValue({ title: "Notes", archivedAt: AT });
+    h.findMany.mockResolvedValue([]);
+
+    await restorePageSubtree({ pageId: "root", actorId: "u1", rehome: true });
+
+    expect(h.update).toHaveBeenCalledWith({ where: { id: "root" }, data: { archivedAt: null, parentPageId: null } });
   });
 
   it("keeps a personal note's title out of the restore audit metadata", async () => {

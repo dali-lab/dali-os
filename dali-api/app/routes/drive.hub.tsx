@@ -25,7 +25,7 @@ import { useDriveHubMoves } from "~/components/drive/use-drive-hub-moves";
 import { DriveHistoryContext, useDriveHistory, useDriveHistoryKeys } from "~/components/drive/use-drive-history";
 import { useDriveFileUpload } from "~/components/drive/useDriveFileUpload";
 import { DriveUploadInput } from "~/components/drive/DriveUploadInput";
-import type { UploadDestination, UploadTarget } from "~/components/drive/useDriveFileUpload";
+import type { UploadBlocked, UploadDestination, UploadTarget } from "~/components/drive/useDriveFileUpload";
 import { useDialog } from "~/components/ui/dialog";
 import { useOpenBeside } from "~/components/side-panel/use-side-panel";
 import { useToast } from "~/components/ui/toast";
@@ -38,7 +38,7 @@ import { filterPillClass } from "~/components/ui/floating/styles";
 import { NewMenu } from "~/components/drive/NewMenu";
 import { TemplatePicker, type TemplateTarget } from "~/components/drive/TemplatePicker";
 import { TrashPanel } from "~/components/drive/TrashPanel";
-import { scopeKindOf, isReadOnlyForAlumni, resolveWorkspaceId, makeScopeActions, type ScopeActions } from "~/components/drive/scope-actions";
+import { scopeKindOf, isReadOnlyForAlumni, resolveWorkspaceId, groupRootBlock, makeScopeActions, type ScopeActions } from "~/components/drive/scope-actions";
 
 export const meta: Route.MetaFunction = () => [{ title: "Drive · DALI OS" }];
 
@@ -333,8 +333,25 @@ export default function DriveHub() {
   const scopeActionsRef = useRef(scopeActionsMap);
   scopeActionsRef.current = scopeActionsMap;
 
+  const addFavorites = useCallback(
+    (items: DriveItem[]) => {
+      const toStar = items.filter(
+        (i) => (i.type === "doc" || i.type === "folder" || i.type === "form") && !i.favorited,
+      );
+      if (toStar.length === 0) {
+        toast.info("Already in Favorites");
+        return;
+      }
+      void Promise.all(toStar.map((i) => setPageFavorite(i.id, true))).then(() => {
+        toast.success(toStar.length === 1 ? "Added to Favorites" : `Added ${toStar.length} items to Favorites`);
+        revalidator.revalidate();
+      });
+    },
+    [toast, revalidator],
+  );
+
   const { movePicker, resolveMovePicker, onMove, onBulkMove, onMoveToScope, requestMoveCrossDrive } = useDriveHubMoves({
-    driveScopes, viewerId, effectiveScopeId, scopeActionsMap, scopeActionsRef, dialog, toast, history, revalidate, pendingHidden,
+    driveScopes, viewerId, effectiveScopeId, scopeActionsMap, scopeActionsRef, dialog, toast, history, revalidate, pendingHidden, addFavorites,
   });
 
   const getScopeActions = useCallback(
@@ -390,7 +407,7 @@ export default function DriveHub() {
       }
       const confirmed = await dialog.confirm({
         title: `Delete ${items.length} item${items.length === 1 ? "" : "s"}?`,
-        description: "Folders must be empty first.",
+        description: "Folders move to Trash with everything in them.",
         tone: "destructive",
         confirmLabel: "Delete",
       });
@@ -400,29 +417,22 @@ export default function DriveHub() {
     [effectiveScopeId, scopeActionsMap, dialog, toast, history, revalidate, pendingHidden],
   );
 
-  // Upload for the current scope + folder. Called unconditionally (hook rule);
-  // when at the Drive root the target defaults to Lab but the New menu (and thus
-  // the upload item) isn't rendered there.
-  function uploadTargetFor(folderId: string | null): UploadTarget {
-    if (!currentScope) return { scope: { kind: "Lab" } };
+  function uploadTargetFor(folderId: string | null): UploadTarget | UploadBlocked {
+    if (!currentScope) return { blocked: "Open a drive first" };
     if (currentScope.id === "mine") return { scope: { kind: "Member" }, folderPageId: folderId };
     if (currentScope.id === "lab" || isProcessRootSpace(currentScope.id))
       return { scope: { kind: "Lab" }, folderPageId: folderId ?? currentScope.rootFolderId ?? null };
     if (currentScope.id === "projects" || currentScope.id === "education") {
-      // Resolve the workspace from the folder. If we can't (e.g. at the
-      // group root), fall back to Lab scope as a safe no-op.
-      const workspaceId = resolveWorkspaceId(currentScope.items, folderId);
-      if (!workspaceId) return { scope: { kind: "Lab" } };
-      // If the folder IS the synthetic workspace folder, the real parent is null.
+      const blocked = groupRootBlock(currentScope, folderId);
+      if (blocked) return { blocked };
+      const workspaceId = resolveWorkspaceId(currentScope.items, folderId)!;
       const node = folderId ? currentScope.items.find((it) => it.id === folderId) : null;
       const realFolder = node?.parentFolderId === null ? null : folderId;
-      // An offering is NOT a project. Sending its id as a projectId is what
-      // made every upload into a course Drive fail — 403 for an instructor,
-      // "Project not found" for Core.
       return currentScope.id === "education"
         ? { scope: { kind: "EducationOffering", offeringId: workspaceId }, folderPageId: realFolder }
         : { scope: { kind: "Project", projectId: workspaceId }, folderPageId: realFolder };
     }
+    if (isVirtualSpace(currentScope.id)) return { blocked: "Open a drive to upload files" };
     return { scope: { kind: "Project", projectId: currentScope.id }, folderPageId: folderId };
   }
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -442,6 +452,10 @@ export default function DriveHub() {
   );
   function onDropFiles(files: File[], opts?: FileDropOptions) {
     const dropped = opts?.folderId ? uploadTargetFor(opts.folderId) : null;
+    if (dropped && "blocked" in dropped) {
+      toast.error(dropped.blocked);
+      return;
+    }
     void uploadFiles(files, {
       ...(dropped
         ? {
