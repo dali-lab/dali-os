@@ -9,7 +9,7 @@ vi.mock("~/lib/db.server");
 vi.mock("~/lib/terms", () => ({ resolveTermFilter: vi.fn() }));
 vi.mock("~/education/lib/access.server", () => ({ redirectDartmouthToPortal: vi.fn() }));
 vi.mock("~/education/lib/ce-credits.server", () => ({
-  ceSessionsForTerm: vi.fn(),
+  ceOfferingsForTerm: vi.fn(),
   complianceForTerm: vi.fn(),
   remindNonCompliant: vi.fn(),
   saveCeEdit: vi.fn(),
@@ -23,7 +23,7 @@ import { prisma } from "~/lib/db.server";
 import { resolveTermFilter } from "~/lib/terms";
 import { redirectDartmouthToPortal } from "~/education/lib/access.server";
 import {
-  ceSessionsForTerm,
+  ceOfferingsForTerm,
   complianceForTerm,
   myCeStatus,
   remindNonCompliant,
@@ -91,7 +91,7 @@ describe("CE compliance page", () => {
         selected: "t",
         termId: "t",
       } as never);
-      vi.mocked(ceSessionsForTerm).mockResolvedValue([]);
+      vi.mocked(ceOfferingsForTerm).mockResolvedValue([]);
       vi.mocked(complianceForTerm).mockResolvedValue(
         Array.from({ length: 10 }, (_, i) =>
           row(`u${i}`, i === 9 ? "Zed Search" : `Member ${i}`, i < 4 ? "auto" : i < 7 ? "credit_due" : "reflection_due"),
@@ -102,7 +102,7 @@ describe("CE compliance page", () => {
     it("counts completion across the roster and pages 8 rows at a time", async () => {
       const data = (await call(compliance.loader, `${URL_}?page=2`)) as Record<string, unknown>;
       expect(complianceForTerm).toHaveBeenCalledWith("t");
-      expect(ceSessionsForTerm).toHaveBeenCalledWith("t");
+      expect(ceOfferingsForTerm).toHaveBeenCalledWith("t");
       expect(data).toMatchObject({ total: 10, completed: 4, needSession: 3, needReflection: 3, page: 2, pageCount: 2 });
       expect((data.rows as unknown[]).length).toBe(2);
     });
@@ -195,23 +195,23 @@ describe("member CE credit page", () => {
       intent: "submit-reflection",
       userId: "someone-else",
       termId: "t",
-      sessionId: "s1",
+      offeringId: "o1",
       body: "Learned",
     });
-    expect(submitReflection).toHaveBeenCalledWith({ userId: "me", termId: "t", sessionId: "s1", body: "Learned" });
+    expect(submitReflection).toHaveBeenCalledWith({ userId: "me", termId: "t", offeringId: "o1", body: "Learned" });
     expect(res).toEqual({ ok: true });
   });
 
   it("returns the validation error", async () => {
     vi.mocked(submitReflection).mockResolvedValue({ error: "Pick a session", status: 400 });
-    const res = await post(ceCredit.action, URL_, { intent: "submit-reflection", termId: "t", sessionId: "", body: "" });
+    const res = await post(ceCredit.action, URL_, { intent: "submit-reflection", termId: "t", offeringId: "", body: "" });
     expect(res).toEqual({ error: "Pick a session" });
   });
 
-  it("saves a session-less reflection on an admin grant", async () => {
+  it("saves a reflection with no offering on an admin grant", async () => {
     vi.mocked(submitReflection).mockResolvedValue({ ok: true });
-    await post(ceCredit.action, URL_, { intent: "submit-reflection", termId: "t", sessionId: "", body: "Learned" });
-    expect(submitReflection).toHaveBeenCalledWith({ userId: "me", termId: "t", sessionId: null, body: "Learned" });
+    await post(ceCredit.action, URL_, { intent: "submit-reflection", termId: "t", offeringId: "", body: "Learned" });
+    expect(submitReflection).toHaveBeenCalledWith({ userId: "me", termId: "t", offeringId: null, body: "Learned" });
   });
 
   it("rejects an unknown intent", async () => {

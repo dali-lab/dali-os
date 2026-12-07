@@ -785,7 +785,7 @@ describe("list_ce_compliance", () => {
     vi.mocked(isCore).mockResolvedValue(true);
     mockPrisma.term.findUnique.mockResolvedValue({ id: "t1", code: "26S" });
     vi.mocked(complianceForTerm).mockResolvedValue([
-      { userId: "u1", name: "Alice Smith", credits: 1, compliant: true, photoUrl: null, attended: [{ sessionId: 's', sequence: 1, offeringTitle: 'Portfolio', offeringType: 'Workshop' as const, date: new Date(), addedByAdmin: false }], grants: [], reflection: null, completion: null, note: null, earnedFrom: "none", state: "auto" },
+      { userId: "u1", name: "Alice Smith", credits: 1, compliant: true, photoUrl: null, attended: [{ sessionId: 's', offeringId: 'o', sequence: 1, offeringTitle: 'Portfolio', offeringType: 'Workshop' as const, date: new Date(), addedByAdmin: false }], grants: [], reflection: null, completion: null, note: null, earnedFrom: "none", state: "auto" },
       { userId: "u2", name: "Bob Jones", credits: 0, compliant: false, photoUrl: null, attended: [], grants: [], reflection: null, completion: null, note: null, earnedFrom: "none", state: "credit_due" },
     ]);
     const result = await runListCeCompliance(ctx(), { termId: "t1" });
@@ -811,7 +811,7 @@ describe("list_ce_compliance", () => {
     vi.mocked(isCore).mockResolvedValue(true);
     mockPrisma.term.findUnique.mockResolvedValue({ id: "t1", code: "26S" });
     vi.mocked(complianceForTerm).mockResolvedValue([
-      { userId: "u1", name: "Ada Lovelace", credits: 1, compliant: true, photoUrl: null, attended: [{ sessionId: 's', sequence: 1, offeringTitle: 'Portfolio', offeringType: 'Workshop' as const, date: new Date(), addedByAdmin: false }], grants: [], reflection: null, completion: null, note: null, earnedFrom: "none", state: "auto" },
+      { userId: "u1", name: "Ada Lovelace", credits: 1, compliant: true, photoUrl: null, attended: [{ sessionId: 's', offeringId: 'o', sequence: 1, offeringTitle: 'Portfolio', offeringType: 'Workshop' as const, date: new Date(), addedByAdmin: false }], grants: [], reflection: null, completion: null, note: null, earnedFrom: "none", state: "auto" },
       { userId: "u2", name: "Grace Hopper", credits: 0, compliant: false, photoUrl: null, attended: [], grants: [], reflection: null, completion: null, note: null, earnedFrom: "none", state: "credit_due" },
       { userId: "u3", name: "Alan Turing", credits: 0, compliant: false, photoUrl: null, attended: [], grants: [], reflection: null, completion: null, note: null, earnedFrom: "none", state: "credit_due" },
     ]);

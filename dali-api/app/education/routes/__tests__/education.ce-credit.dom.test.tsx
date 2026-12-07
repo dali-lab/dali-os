@@ -21,6 +21,7 @@ let root: Root;
 
 const session = {
   sessionId: "s1",
+  offeringId: "o1",
   sequence: 1,
   offeringTitle: "Portfolio Workshop",
   offeringType: "Workshop",
@@ -44,7 +45,7 @@ function data(over: { reflection?: unknown; state?: string; ended?: boolean } = 
       reflection: over.reflection ?? null,
       completion: null,
       note: null,
-      earnedFrom: "s1",
+      earnedFrom: "o1",
       state: over.state ?? "reflection_due",
       credits: 1,
       compliant: over.state === "auto",
@@ -86,10 +87,10 @@ afterEach(() => {
 describe("member CE credit page", () => {
   it("shows the reflection form before a reflection is submitted", async () => {
     await mount(data());
-    expect(text()).toContain("One step left");
     expect(container.querySelector("textarea[name='body']")).not.toBeNull();
     expect(button("Submit reflection")).toBeDefined();
-    expect(container.querySelector("[aria-label='CE credit progress']")).toBeNull();
+    const steps = container.querySelectorAll("[aria-label='CE credit progress'] li");
+    expect([...steps].map((li) => li.textContent?.includes("done"))).toEqual([true, false, false]);
   });
 
   it("shows the progress tracker and a reflection summary once submitted", async () => {

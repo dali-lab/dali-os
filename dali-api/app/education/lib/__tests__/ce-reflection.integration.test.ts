@@ -23,7 +23,7 @@ async function setup() {
       }),
     ),
   );
-  return { user, term, sessions };
+  return { user, term, offering, sessions };
 }
 
 async function checkIn(userId: string, termId: string, sessionIds: string[]) {
@@ -32,18 +32,17 @@ async function checkIn(userId: string, termId: string, sessionIds: string[]) {
 }
 
 describe("CE reflections", () => {
-  it("keeps one reflection per member per term, updated on resubmit", async () => {
-    const { user, term, sessions } = await setup();
+  it("keeps one reflection per member per term, updated on resubmit, tied to the offering's first credited session", async () => {
+    const { user, term, offering, sessions } = await setup();
     await checkIn(user.id, term.id, sessions.map((s) => s.id));
-    const submit = (sessionId: string, body: string) =>
-      submitReflection({ userId: user.id, termId: term.id, sessionId, body });
+    const submit = (body: string) => submitReflection({ userId: user.id, termId: term.id, offeringId: offering.id, body });
 
-    expect(await submit(sessions[0].id, "First take")).toEqual({ ok: true });
-    expect(await submit(sessions[1].id, "Second take")).toEqual({ ok: true });
+    expect(await submit("First take")).toEqual({ ok: true });
+    expect(await submit("Second take")).toEqual({ ok: true });
 
     const rows = await prisma.cEReflection.findMany({ where: { userId: user.id } });
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ sessionId: sessions[1].id, body: "Second take" });
+    expect(rows[0]).toMatchObject({ sessionId: sessions[0].id, body: "Second take" });
   });
 
   it("the (user, term) unique rejects a raw second row", async () => {
@@ -54,12 +53,12 @@ describe("CE reflections", () => {
   });
 
   it("Core's edit swaps admin-added credits and stores the override in one go", async () => {
-    const { user, term, sessions } = await setup();
+    const { user, term, offering, sessions } = await setup();
     const core = await makeUser();
     const edit = (earnedFrom: string, completion: "auto" | "Complete" | "NotComplete", note = "") =>
       saveCeEdit({ userId: user.id, termId: term.id, earnedFrom, completion, note, actorId: core.id });
 
-    expect(await edit(sessions[0].id, "auto", "Paper sign-in")).toEqual({ ok: true });
+    expect(await edit(offering.id, "auto", "Paper sign-in")).toEqual({ ok: true });
     expect(
       await prisma.cECredit.findMany({ where: { userId: user.id }, select: { sessionId: true, reason: true } }),
     ).toEqual([{ sessionId: sessions[0].id, reason: "Paper sign-in" }]);
