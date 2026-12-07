@@ -1,5 +1,6 @@
 import { test, expect, dismissFirstRunPrompts } from './fixtures';
 import type { Page, Locator } from '@playwright/test';
+import { setFeatureFlag } from './helpers';
 
 // E2E tests for the Finder/Google-Drive-style Drive hub.
 //
@@ -585,6 +586,88 @@ test.describe('Drive loads one drive at a time', () => {
 });
 
 // ── Drag helper (adapted from kanban-drag.spec.ts) ────────────────────────────
+// With the `drive-spaces` flag forced on: a spaces column inside the Drive page, Home as the
+// landing page, space pages with a header and who-can-see column, and Past.
+test.describe('Drive spaces (flag on)', () => {
+  test.beforeAll(async () => {
+    await setFeatureFlag('drive-spaces', true);
+  });
+
+  test.afterAll(async () => {
+    await setFeatureFlag('drive-spaces', false);
+  });
+
+  test.beforeEach(async ({ loginAs }) => {
+    await loginAs({ daliEmail: DRIVE_USER });
+  });
+
+  test('(S1) opens on Home with the spaces column beside it, and Core is shown to an admin', async ({ page }) => {
+    await expect(async () => {
+      await page.goto('/drive');
+      await expect(page.getByTestId('drive-spaces-column')).toBeVisible({ timeout: 2000 });
+    }).toPass({ timeout: 30_000 });
+    await expect(page.getByTestId('drive-home')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Home', level: 1 })).toBeVisible();
+    await expect(page.getByTestId('drive-space-home')).toHaveAttribute('aria-current', 'page');
+    for (const id of ['drive-space-mine', 'drive-space-lab', 'drive-space-core', 'drive-space-all-projects', 'drive-space-past', 'drive-space-trash']) {
+      await expect(page.getByTestId(id)).toBeVisible();
+    }
+    await expect(page.getByTestId('drive-space-core-tag')).toHaveText('Core only');
+  });
+
+  test('(S1) a space page has its header, Owner and Who can see it columns, and the New menu', async ({ page }) => {
+    await page.goto('/drive');
+    await page.getByTestId('drive-space-lab').click();
+    await expect(page).toHaveURL(/scope=lab/);
+    await expect(page.getByTestId('space-title')).toHaveText('Lab');
+    await expect(page.getByTestId('space-subtitle')).toHaveText('Everyone in the lab');
+    await expect(page.getByTestId('drive-new-menu-lab')).toBeVisible();
+    await expect(page.getByTestId('space-info-card')).toHaveCount(0);
+    await expect(page.getByTestId('drive-list-header')).toContainText('Who can see it');
+    await expect(page.getByTestId('drive-list-header')).toContainText('Owner');
+  });
+
+  test('(S1) a deep link keeps working, and no scope means Home', async ({ page }) => {
+    await page.goto('/drive?scope=mine');
+    await expect(page.getByTestId('space-title')).toHaveText('My Drive');
+    await expect(page.getByTestId('space-subtitle')).toHaveText('Only you');
+    await page.getByTestId('drive-space-home').click();
+    await expect(page).not.toHaveURL(/scope=/);
+    await expect(page.getByTestId('drive-home')).toBeVisible();
+  });
+
+  test('(S6) Home has search with filters, and personal sections only', async ({ page }) => {
+    await page.goto('/drive');
+    await expect(page.getByTestId('home-search')).toBeVisible();
+    await expect(page.getByTestId('home-filters').getByRole('button')).toHaveCount(4);
+    await expect(page.getByTestId('home-recents')).toBeVisible();
+    await expect(page.getByTestId('home-starred')).toBeVisible();
+  });
+
+  test('(S7) Past explains itself and offers its filters', async ({ page }) => {
+    await page.goto('/drive');
+    await page.getByTestId('drive-space-past').click();
+    await expect(page).toHaveURL(/scope=past/);
+    await expect(page.getByRole('heading', { name: 'Past', level: 1 })).toBeVisible();
+    await expect(page.getByTestId('drive-past')).toContainText('nothing can be edited');
+    await expect(page.getByTestId('past-filters').getByRole('button')).toHaveCount(3);
+  });
+
+  test('Trash opens from the column', async ({ page }) => {
+    await page.goto('/drive');
+    await page.getByTestId('drive-space-trash').click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+  });
+
+  test('Copy to is in an item menu', async ({ page }) => {
+    await page.goto('/drive?scope=lab');
+    const row = page.locator('[data-testid^="drive-item-doc-"]').first();
+    test.skip((await row.count()) === 0, 'the seeded lab drive has no document');
+    await row.click({ button: 'right' });
+    await expect(page.getByRole('menuitem', { name: 'Copy to…' })).toBeVisible();
+  });
+});
+
 async function dragHandleTo(page: Page, handle: Locator, target: Locator) {
   // The folder band scrolls sideways, so the target may sit past the right
   // edge; bring it in first, then the handle, so both boxes are on screen.

@@ -795,6 +795,11 @@ export default [
   // Drive unified file upload: scope-agnostic file registration and name check (Lab, My Drive, project or course).
   route("api/drive/files", "routes/api.drive.files.ts"),
   route("api/drive/items", "routes/api.drive.items.ts"),
+  route("api/drive/copy", "routes/api.drive.copy.ts"),
+  route("api/drive/home", "routes/api.drive.home.ts"),
+  route("api/drive/home-search", "routes/api.drive.home-search.ts"),
+  route("api/drive/past", "routes/api.drive.past.ts"),
+  route("api/drive/space", "routes/api.drive.space.ts"),
   route("api/drive/download", "routes/api.drive.download.ts"),
   route("api/drive/preview", "routes/api.drive.preview.ts"),
   route("api/drive/search", "routes/api.drive.search.ts"),

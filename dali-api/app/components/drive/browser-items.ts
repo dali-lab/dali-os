@@ -23,7 +23,8 @@ export type SortDir = "asc" | "desc";
 
 export type ViewMode = "columns" | "list" | "grid";
 
-export function restoredViewMode(saved: string | null, narrow: boolean): ViewMode {
+export function restoredViewMode(saved: string | null, narrow: boolean, listFirst = false): ViewMode {
+  if (listFirst) return saved === "grid" ? "grid" : "list";
   if (saved === "columns" || saved === "list" || saved === "grid") return saved;
   return narrow ? "list" : "columns";
 }

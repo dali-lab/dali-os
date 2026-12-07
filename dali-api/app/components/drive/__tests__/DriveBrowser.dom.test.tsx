@@ -2261,6 +2261,19 @@ describe.each(["columns", "list"] as const)("DriveBrowser %s: rename in place", 
     expect(field()?.value).toBe("Doc d1");
   });
 
+  it("keeps the field open and focused after the actions menu closes", async () => {
+    await mount({ view, inlineRename: true });
+    await click(byTestId("drive-item-actions-d1"));
+    const rename = Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).find((el) => el.textContent === "Rename")!;
+    await click(rename);
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    expect(field()).not.toBeNull();
+    expect(document.activeElement).toBe(field());
+    expect(renameTo).not.toHaveBeenCalled();
+  });
+
   it("double-clicking the name of a selected row renames it; on an unselected row it still opens", async () => {
     await mount({ view, inlineRename: true });
     await click(row("doc", "d1"));

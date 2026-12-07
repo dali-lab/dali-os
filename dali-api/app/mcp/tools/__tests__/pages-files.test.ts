@@ -1,5 +1,16 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
+vi.mock("~/lib/space-access.server", async () => {
+  const { openSpaceMock, OPEN_OFFERING } = await import("~/lib/__tests__/space-access.mock");
+  const { prisma } = await import("~/lib/db.server");
+  return {
+    ...openSpaceMock(),
+    offeringSpaceState: async (userId: string, offeringId: string) => {
+      const row = await (prisma as any).instructorAssignment.findFirst({ where: { userId, offeringId }, select: { id: true } });
+      return { ...OPEN_OFFERING, instructor: !!row, pastReader: !!row };
+    },
+  };
+});
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/events/emit.server", async (orig) => ({
   ...(await orig<typeof import("~/lib/events/emit.server")>()),

@@ -82,3 +82,18 @@ export async function previewMove(
 export async function driveErrorFrom(res: Response): Promise<string | undefined> {
   return ((await res.json().catch(() => ({}))) as { error?: string }).error;
 }
+
+export type CopyDrive = { workspaceType: "Member" | "Lab" | "Core" | "Project" | "EducationOffering"; workspaceId: string | null };
+
+/** Copy `item` into a folder, or a drive's top level when `destFolderPageId` is null. Returns the raw response. */
+export function copyDriveItem(item: DriveItem, destFolderPageId: string | null, destDrive?: CopyDrive | null): Promise<Response> {
+  return fetch("/api/drive/copy", {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      item: { type: item.type === "file" ? "file" : "page", id: item.id },
+      target: { folderId: destFolderPageId, ...(destDrive ? { drive: destDrive } : {}) },
+    }),
+  });
+}
