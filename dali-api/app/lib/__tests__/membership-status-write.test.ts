@@ -35,6 +35,22 @@ describe("writeMembershipStatus", () => {
     });
   });
 
+  it("clears the member's unread Core-only notifications when they become an alum", async () => {
+    db.notification.updateMany.mockResolvedValue({ count: 2 });
+    await writeMembershipStatus({ userId: "u1", from: "Active", to: "Alumni", at });
+    const arg = db.notification.updateMany.mock.calls[0][0];
+    expect(arg.where).toMatchObject({ recipientUserId: "u1", readAt: null });
+    expect(arg.where.eventType.in).toContain("partner.stale");
+    expect(arg.where.eventType.in).not.toContain("task.due_reminder");
+    expect(arg.data).toEqual({ readAt: at });
+  });
+
+  it("leaves notifications alone for any other transition", async () => {
+    await writeMembershipStatus({ userId: "u1", from: "Alumni", to: "Active", at });
+    await writeMembershipStatus({ userId: "u1", from: "Active", to: "Active", at });
+    expect(db.notification.updateMany).not.toHaveBeenCalled();
+  });
+
   it("stamps but emits nothing when the status is unchanged", async () => {
     await writeMembershipStatus({ userId: "u1", from: "Active", to: "Active", at });
     expect(db.user.update).toHaveBeenCalled();
@@ -48,7 +64,7 @@ describe("writeMembershipStatus", () => {
   });
 
   it("uses a passed transaction instead of opening one", async () => {
-    const tx = { user: { update: vi.fn().mockResolvedValue({}) } };
+    const tx = { user: { update: vi.fn().mockResolvedValue({}) }, notification: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) } };
     await writeMembershipStatus({ userId: "u1", from: "Active", to: "Alumni", at }, tx as never);
     expect(db.$transaction).not.toHaveBeenCalled();
     expect(emit).toHaveBeenCalledWith(tx, expect.anything());

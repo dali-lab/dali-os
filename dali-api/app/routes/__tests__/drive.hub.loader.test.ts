@@ -30,7 +30,7 @@ import {
 import { loader } from "~/routes/drive.hub";
 
 const AUTH = { ok: true, user: { sub: "u1" } };
-const ROLES = { isCore: false, canViewForms: true };
+const ROLES = { isCore: false, isAlumni: false, canViewForms: true };
 const request = new Request("http://localhost/drive");
 const run = () => loader({ request } as never);
 const thrown = (p: Promise<unknown>) =>
@@ -63,8 +63,14 @@ describe("drive hub loader", () => {
       allTags: [{ id: "t1" }],
       itemTagIds: { d1: ["t1"] },
       canManageAgreements: false,
+      isAlumni: false,
       viewerId: "u1",
     });
+  });
+
+  it("tells the client when the viewer is an alum", async () => {
+    vi.mocked(getUserRoles).mockResolvedValue({ ...ROLES, isAlumni: true } as never);
+    expect(await run()).toMatchObject({ isAlumni: true });
   });
 
   it("redirects an anonymous visitor, a non-member and a partner before reading anything else", async () => {

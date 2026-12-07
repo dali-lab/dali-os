@@ -22,6 +22,10 @@ export function scopeKindOf(id: string): ScopeKind {
   return "project";
 }
 
+export function isReadOnlyForAlumni(isAlumni: boolean, scopeId: string): boolean {
+  return isAlumni && scopeKindOf(scopeId) === "lab";
+}
+
 // Who can see items in a scope — shown in the cross-drive move confirmation so
 // the mover knows a move re-scopes visibility.
 export function scopeAudience(scopeId: string): string {

@@ -892,6 +892,10 @@ export type EventType = keyof typeof EVENT_TYPES;
 
 export const EVENT_TYPE_KEYS = Object.keys(EVENT_TYPES) as EventType[];
 
+export const CORE_ONLY_EVENT_TYPES = EVENT_TYPE_KEYS.filter(
+  (key) => (EVENT_TYPES[key] as EventDef).coreOnly === true,
+);
+
 export function isEventType(value: unknown): value is EventType {
   return typeof value === "string" && value in EVENT_TYPES;
 }

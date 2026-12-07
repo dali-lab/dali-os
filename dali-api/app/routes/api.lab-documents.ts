@@ -6,6 +6,7 @@ import { withCors, handlePreflight } from "~/lib/cors";
 import { parseJson } from "~/lib/validate";
 import { createLabPage, pageDepth, MAX_PAGE_DEPTH } from "~/lib/pages.server";
 import { nameConflictResponse } from "~/drive/lib/page-names.server";
+import { getUserRoles } from "~/lib/roles";
 import { getPageAccess, isUnderGoverningScope } from "~/lib/pageAccess.server";
 
 // POST /api/lab-documents
@@ -34,6 +35,9 @@ export async function action({ request }: Route.ActionArgs) {
   const gate = await requireMemberSession(request);
   if (!gate.ok) return withCors(request, gate.response);
   const auth = gate.auth;
+  if ((await getUserRoles(auth.user.sub, request)).isAlumni) {
+    return withCors(request, Response.json({ error: "Alumni can't add to the lab Drive" }, { status: 403 }));
+  }
 
   const body = await parseJson(request, BodySchema);
   if (body instanceof Response) return withCors(request, body);

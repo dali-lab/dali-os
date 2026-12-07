@@ -38,7 +38,7 @@ import { filterPillClass } from "~/components/ui/floating/styles";
 import { NewMenu } from "~/components/drive/NewMenu";
 import { TemplatePicker, type TemplateTarget } from "~/components/drive/TemplatePicker";
 import { TrashPanel } from "~/components/drive/TrashPanel";
-import { scopeKindOf, resolveWorkspaceId, makeScopeActions, type ScopeActions } from "~/components/drive/scope-actions";
+import { scopeKindOf, isReadOnlyForAlumni, resolveWorkspaceId, makeScopeActions, type ScopeActions } from "~/components/drive/scope-actions";
 
 export const meta: Route.MetaFunction = () => [{ title: "Drive · DALI OS" }];
 
@@ -157,6 +157,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     terms: termFilter.terms,
     selectedTerm: termFilter.selected,
     canManageAgreements: userCanManageAgreements,
+    isAlumni: roles.isAlumni,
     // My Drive is the Member workspace keyed by the viewer's own id — the
     // cross-drive move needs it to name the source workspace it's leaving.
     viewerId: userId,
@@ -198,6 +199,7 @@ export default function DriveHub() {
     terms,
     selectedTerm,
     canManageAgreements,
+    isAlumni,
     viewerId,
   } = useLoaderData<typeof loader>();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -620,8 +622,8 @@ export default function DriveHub() {
   // New is a fixture of the toolbar: at the drive chooser, where there is no
   // scope to create into, it greys out in place rather than leaving a hole that
   // shifts every control beside it once a drive is opened.
-  const toolbarActions =
-    currentScope && currentActions ? (
+  const labReadOnly = currentScope !== null && isReadOnlyForAlumni(isAlumni, currentScope.id);
+  const toolbarActions = labReadOnly ? null : currentScope && currentActions ? (
       <NewMenu
         scope={currentScope}
         actions={currentActions}

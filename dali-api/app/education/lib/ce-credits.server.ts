@@ -216,16 +216,16 @@ export async function creditHistory(userId: string) {
 /**
  * The caller's own CE standing for the current term, for a member-facing
  * surface ("you have N of 1 this term"). Returns null when there's no current
- * term or the user is exempt (full-time staff), so callers can hide the strip.
+ * term or the user is exempt (full-time staff or an alum), so callers can hide the strip.
  */
 export async function myCreditStanding(userId: string) {
   const term = await currentTerm();
   if (!term) return null;
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { adminMembership: { select: { isStaff: true } } },
+    select: { membershipStatus: true, adminMembership: { select: { isStaff: true } } },
   });
-  if (user?.adminMembership?.isStaff) return null;
+  if (user?.adminMembership?.isStaff || user?.membershipStatus === "Alumni") return null;
   const credits = await prisma.cECredit.count({
     where: { userId, termId: term.id },
   });

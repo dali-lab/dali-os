@@ -10,7 +10,7 @@ vi.mock("~/lib/cors", () => ({
 }));
 vi.mock("~/lib/roles", async (orig) => {
   const real = await orig<typeof import("~/lib/roles")>();
-  return { ...real, isCore: vi.fn(), isLabMemberOrAlum: vi.fn(), isProjectMember: vi.fn() };
+  return { ...real, getUserRoles: vi.fn(), isCore: vi.fn(), isLabMemberOrAlum: vi.fn(), isProjectMember: vi.fn() };
 });
 vi.mock("~/lib/pageAccess.server", () => ({
   getPageAccess: vi.fn(),
@@ -28,7 +28,7 @@ vi.mock("~/drive/lib/file-lifecycle.server", () => ({ createFileWithVersion: vi.
 
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
-import { isCore, isLabMemberOrAlum, isProjectMember } from "~/lib/roles";
+import { getUserRoles, isCore, isLabMemberOrAlum, isProjectMember } from "~/lib/roles";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { isOfferingManager } from "~/education/lib/access.server";
 import { assertUniqueName, PageNameConflictError } from "~/drive/lib/page-names.server";
@@ -83,6 +83,7 @@ beforeEach(() => {
   vi.mocked(isCore).mockResolvedValue(false);
   vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
   vi.mocked(isProjectMember).mockResolvedValue(false);
+  vi.mocked(getUserRoles).mockResolvedValue({ isAlumni: false } as any);
   vi.mocked(isOfferingManager).mockResolvedValue(false);
   vi.mocked(getPageAccess).mockResolvedValue({
     canView: true,
@@ -113,6 +114,13 @@ describe("POST /api/drive/files — Lab scope", () => {
     vi.mocked(isLabMemberOrAlum).mockResolvedValue(false);
     const res = await action({ request: makeRequest(VALID_LAB_BODY) });
     expect((res as Response).status).toBe(403);
+  });
+
+  it("returns 403 and registers nothing when the caller is an alum", async () => {
+    vi.mocked(getUserRoles).mockResolvedValue({ isAlumni: true } as any);
+    const res = await action({ request: makeRequest(VALID_LAB_BODY) });
+    expect((res as Response).status).toBe(403);
+    expect(createFileWithVersion).not.toHaveBeenCalled();
   });
 
   it("returns 400 when s3Key does not start with uploads/", async () => {
