@@ -4,6 +4,8 @@ import type { Route } from "./+types/drive.hub";
 import { FileText, ClipboardList, FileSignature, Paperclip, Plus, ChevronDown, LayoutTemplate, Tag as TagIcon, Trash2, MoreHorizontal, X, Shapes, Presentation, NotebookPen } from "lucide-react";
 import { useState, useCallback, useEffect, useRef, useMemo } from "react";
 import { requireLabViewer } from "~/lib/lab-viewer.server";
+import { isFeatureEnabled } from "~/lib/feature-flags.server";
+import { loadSpacesColumn } from "~/drive/lib/space-data.server";
 import { getUserRoles } from "~/lib/roles";
 import { resolveTermFilter } from "~/lib/terms";
 import { useDriveScopes } from "~/components/drive/use-drive-scopes";
@@ -43,6 +45,13 @@ import { filterPillClass } from "~/components/ui/floating/styles";
 import { NewMenu } from "~/components/drive/NewMenu";
 import { TemplatePicker, type TemplateTarget } from "~/components/drive/TemplatePicker";
 import { TrashPanel } from "~/components/drive/TrashPanel";
+import { SpacesLayoutContext } from "~/components/drive/spaces/spaces-layout";
+import { SpacesColumn, type ActiveSpace } from "~/components/drive/spaces/SpacesColumn";
+import { SpaceHeader, SpaceInfoCard } from "~/components/drive/spaces/SpaceHeader";
+import { HomePanel } from "~/components/drive/spaces/HomePanel";
+import { PastPanel } from "~/components/drive/spaces/PastPanel";
+import { activeSpaceFor, describeSpace } from "~/components/drive/spaces/space-of-scope";
+import { spaceHref } from "~/drive/lib/space-ui";
 import { scopeKindOf, isReadOnlyForAlumni, resolveWorkspaceId, groupRootBlock, makeScopeActions, type ScopeActions } from "~/components/drive/scope-actions";
 
 export const meta: Route.MetaFunction = () => [{ title: "Drive · DALI OS" }];
@@ -116,14 +125,12 @@ export async function loader({ request }: Route.LoaderArgs) {
     throw redirect(`${url.pathname}?${next}`);
   }
 
-  const [args, allTags] = await Promise.all([
-    buildDriveScopeArgs({
-      auth,
-      isCore: roles.isCore,
-      termId: termFilter.isAll ? null : termFilter.termId,
-      request,
-    }),
+  const spacesOn = !url.pathname.startsWith("/hiring/library") && (await isFeatureEnabled("drive-spaces", userId, roles, request));
+  const termId = termFilter.isAll ? null : termFilter.termId;
+  const [args, allTags, spaces] = await Promise.all([
+    buildDriveScopeArgs({ auth, isCore: roles.isCore, termId, request, withOwners: spacesOn }),
     loadAllDocTags(),
+    spacesOn ? loadSpacesColumn({ userId, isCore: roles.isCore, termId }) : null,
   ]);
   const drives = await loadDriveScopeList(args);
 
@@ -140,6 +147,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   return {
     driveScopes: drives.map((d) => (open && d.id === open.id ? open : d)),
     allTags,
+    spaces,
     itemTagIds: open ? await loadItemTagIds([open]) : {},
     terms: termFilter.terms,
     selectedTerm: termFilter.selected,
@@ -182,6 +190,7 @@ export default function DriveHub() {
   const {
     driveScopes: listedScopes,
     allTags,
+    spaces,
     itemTagIds: loaderTagIds,
     terms,
     selectedTerm,
@@ -348,23 +357,32 @@ export default function DriveHub() {
 
   const { toggle: onToggleFavorite, addAll: addFavorites } = useDriveFavorites({ patchItem, refresh: revalidate, toast });
 
-  const { movePicker, resolveMovePicker, onMove, onBulkMove, onMoveToScope, requestMoveCrossDrive } = useDriveHubMoves({
+  const { movePicker, resolveMovePicker, onMove, onBulkMove, onMoveToScope, requestMoveCrossDrive, requestCopy } = useDriveHubMoves({
     driveScopes, viewerId, effectiveScopeId, scopeActionsMap, scopeActionsRef, dialog, toast, history, revalidate, pendingHidden, addFavorites,
-    ensureScopes: ensure, getScopes: currentScopes,
+    ensureScopes: ensure, getScopes: currentScopes, onOpenDestination: onNavigate,
   });
 
   const getScopeActions = useCallback(
     (scopeId: string): RowActions => {
       const a = scopeActionsMap.get(scopeId);
-      if (!a) return { onRename: () => {}, onRequestMove: () => {}, onDelete: () => {}, readOnly: isVirtualSpace(scopeId) };
+      if (!a) {
+        return {
+          onRename: () => {},
+          onRequestMove: () => {},
+          onDelete: () => {},
+          readOnly: isVirtualSpace(scopeId),
+          ...(spaces ? { onRequestCopy: (item: DriveItem) => void requestCopy(scopeId, item) } : {}),
+        };
+      }
       return {
         onRename: () => {},
         onRenameTo: a.rename,
         onRequestMove: (item: DriveItem) => void requestMoveCrossDrive(scopeId, item),
+        ...(spaces ? { onRequestCopy: (item: DriveItem) => void requestCopy(scopeId, item) } : {}),
         onDelete: a.remove,
       };
     },
-    [scopeActionsMap, requestMoveCrossDrive],
+    [scopeActionsMap, requestMoveCrossDrive, requestCopy, spaces],
   );
 
   const onOpenItem = useCallback(
@@ -689,72 +707,82 @@ export default function DriveHub() {
     </Menu>
   );
 
-  return (
-    <DriveHistoryContext.Provider value={history}>
-    <div className="w-full flex flex-col gap-4">
-      {/* Drive used to treat its breadcrumb as the page title. That worked when
-          no page had a title; under the design every hub opens with one, and a
-          page that starts straight into a toolbar reads as a fragment of some
-          other screen. The breadcrumb stays — it's navigation, and it carries
-          the scope and folder the title can't. */}
-      <header className="flex items-start justify-between gap-3 flex-wrap">
-        {/* Inside a drive the title doubles as the way back out to the drive
-            chooser — the Finder move of clicking the window's own title to step
-            out of the volume. The breadcrumb starts at the drive itself, so
-            without this a top-level folder listing had no click path back. */}
-        <h1 className="font-heading text-4xl font-medium text-foreground">
-          {effectiveScopeId && !isHiringLibrary ? (
-            <button
-              type="button"
-              data-testid="drive-title-root"
-              title="All drives"
-              onClick={() => onNavigate(null, null)}
-              className="transition-colors hover:text-os-accent"
-            >
-              Drive
-            </button>
-          ) : (
-            (isHiringLibrary ? "Library" : "Drive")
-          )}
-        </h1>
-      </header>
+  const spaceView: "home" | "past" | "space" = !spaces ? "space" : !searchParams.get("scope") ? "home" : searchParams.get("scope") === "past" ? "past" : "space";
+  const headerSpace = spaces && spaceView === "space" ? describeSpace(currentScope, currentFolderId) : null;
+  const spaceNode = headerSpace?.id && currentScope ? currentScope.items.find((i) => i.id === headerSpace.id) : undefined;
+  const spaceReadOnly = !!spaceNode && !canDo(spaceNode, "edit");
+  const activeSpace: ActiveSpace = spaceView === "home" ? { kind: "home" } : spaceView === "past" ? { kind: "past" } : activeSpaceFor(currentScope, currentFolderId);
 
-      <DriveBrowser
-        scopes={visibleScopes}
-        currentScopeId={effectiveScopeId}
-        currentFolderId={currentFolderId}
-        typeFilter={typeFilter}
-        search={search}
-        onSearchChange={onSearchChange}
-        onNavigate={onNavigate}
-        onHistory={(delta) => void navigate(delta)}
-        initialSelectedId={initialSelectedId}
-        revealId={revealId}
-        revealRename={revealRename}
-        onOpenItem={onOpenItem}
-        onOpenBeside={onOpenBeside}
-        onMove={onMove}
-        getScopeActions={getScopeActions}
-        onToggleFavorite={onToggleFavorite}
-        onBulkDelete={onBulkDelete}
-        onBulkMove={(items) => void onBulkMove(items)}
-        onMoveToScope={onMoveToScope}
-        onSharingChanged={() => revalidate(effectiveScopeId ? [effectiveScopeId] : undefined)}
-        onChanged={revalidate}
-        onNeedScopes={onNeedScopes}
-        onUploadFiles={currentScope && !isVirtualSpace(currentScope.id) ? onDropFiles : undefined}
-        filterControl={filterControl}
-        newMenu={toolbarActions}
-        overflowMenu={overflowMenu}
-        tagChips={
-          <>
-            {tagChips}
-          </>
-        }
-        tagFilter={tagFilter}
-        onTagClick={applyTag}
-        receiverViewer={{ isCore: canManageAgreements, isProjectMember: true }}
-      />
+  const body = (
+    <>
+      {!spaces && (
+        <header className="flex items-start justify-between gap-3 flex-wrap">
+          {/* Inside a drive the title doubles as the way back out to the drive
+              chooser — the Finder move of clicking the window's own title to step
+              out of the volume. The breadcrumb starts at the drive itself, so
+              without this a top-level folder listing had no click path back. */}
+          <h1 className="font-heading text-4xl font-medium text-foreground">
+            {effectiveScopeId && !isHiringLibrary ? (
+              <button
+                type="button"
+                data-testid="drive-title-root"
+                title="All drives"
+                onClick={() => onNavigate(null, null)}
+                className="transition-colors hover:text-os-accent"
+              >
+                Drive
+              </button>
+            ) : (
+              (isHiringLibrary ? "Library" : "Drive")
+            )}
+          </h1>
+        </header>
+      )}
+      {spaces && spaceView === "home" && <HomePanel spaces={[...spaces.projects, ...spaces.courses]} onOpen={(href) => void navigate(href)} />}
+      {spaces && spaceView === "past" && (
+        <PastPanel onOpenSpace={(space) => void navigate(spaceHref(space.scope, space.id, { term: "all" }))} />
+      )}
+      {headerSpace && <SpaceHeader space={headerSpace} readOnly={spaceReadOnly} actions={toolbarActions} />}
+      {spaceView === "space" && (
+        <DriveBrowser
+          scopes={visibleScopes}
+          currentScopeId={effectiveScopeId}
+          currentFolderId={currentFolderId}
+          typeFilter={typeFilter}
+          search={search}
+          onSearchChange={onSearchChange}
+          onNavigate={onNavigate}
+          onHistory={(delta) => void navigate(delta)}
+          initialSelectedId={initialSelectedId}
+          revealId={revealId}
+          revealRename={revealRename}
+          onOpenItem={onOpenItem}
+          onOpenBeside={onOpenBeside}
+          onMove={onMove}
+          getScopeActions={getScopeActions}
+          onToggleFavorite={onToggleFavorite}
+          onBulkDelete={onBulkDelete}
+          onBulkMove={(items) => void onBulkMove(items)}
+          onMoveToScope={onMoveToScope}
+          onSharingChanged={() => revalidate(effectiveScopeId ? [effectiveScopeId] : undefined)}
+          onChanged={revalidate}
+          onNeedScopes={onNeedScopes}
+          onUploadFiles={currentScope && !isVirtualSpace(currentScope.id) && !spaceReadOnly ? onDropFiles : undefined}
+          filterControl={filterControl}
+          newMenu={spaces ? null : toolbarActions}
+          overflowMenu={overflowMenu}
+          tagChips={
+            <>
+              {tagChips}
+            </>
+          }
+          tagFilter={tagFilter}
+          onTagClick={applyTag}
+          receiverViewer={{ isCore: canManageAgreements, isProjectMember: true }}
+        />
+
+      )}
+      {headerSpace && <SpaceInfoCard kind={headerSpace.kind} name={headerSpace.name} />}
 
       {/* Hidden upload input (driven by the New menu) + template picker modal */}
       <DriveUploadInput inputRef={inputRef} onChange={handleFileChange} />
@@ -791,7 +819,32 @@ export default function DriveHub() {
           toast={toast}
         />
       )}
-    </div>
+    </>
+  );
+
+  return (
+    <DriveHistoryContext.Provider value={history}>
+      <SpacesLayoutContext.Provider value={!!spaces}>
+        {spaces ? (
+          <div className="flex w-full gap-6">
+            <SpacesColumn
+              data={spaces}
+              active={activeSpace}
+              onHome={() => onNavigate(null, null)}
+              onPast={() => onNavigate("past", null)}
+              onTrash={() => setTrashOpen(true)}
+              onSpace={(target) => {
+                if (target.kind === "project") onNavigate("projects", target.id);
+                else if (target.kind === "course") onNavigate("education", target.id);
+                else onNavigate(target.kind === "all-projects" ? ALL_PROJECTS_SPACE_KEY : target.kind, null);
+              }}
+            />
+            <div className="flex min-w-0 flex-1 flex-col gap-4">{body}</div>
+          </div>
+        ) : (
+          <div className="w-full flex flex-col gap-4">{body}</div>
+        )}
+      </SpacesLayoutContext.Provider>
     </DriveHistoryContext.Provider>
   );
 }

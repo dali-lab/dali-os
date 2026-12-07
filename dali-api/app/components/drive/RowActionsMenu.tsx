@@ -10,7 +10,7 @@
 //   favorites, rename, move, delete, bulk actions, context menu, breadcrumb, sort.
 
 import { type ReactNode } from "react";
-import { Handshake, MoreHorizontal, Pencil, Trash2, Download, FolderInput, Star, FolderOpen, Share2, SlidersHorizontal } from "lucide-react";
+import { Copy, Handshake, MoreHorizontal, Pencil, Trash2, Download, FolderInput, Star, FolderOpen, Share2, SlidersHorizontal } from "lucide-react";
 import type { DriveItem } from "~/drive/lib/drive.server";
 import { Menu, Tooltip } from "~/components/ui/floating";
 import { entryDisabledReason, menuEntries, type MenuEntry } from "~/components/drive/item-menu";
@@ -31,10 +31,12 @@ export function itemMenuItems(
     favorite: !!onToggleFavorite,
     partner: !!onTogglePartnerVisible,
     readOnly: !!actions.readOnly,
+    copy: !!actions.onRequestCopy,
   });
   const has = (entry: MenuEntry) => entries.includes(entry);
   const canRename = has("rename");
   const canMove = has("move");
+  const canCopy = has("copy");
   const canDelete = has("delete");
   const canFavorite = has("favorite");
   const canShare = has("share");
@@ -99,7 +101,12 @@ export function itemMenuItems(
           Folder settings…
         </Menu.Item>
       )}
-      {(canRename || canMove) && <Menu.Separator />}
+      {(canRename || canMove || canCopy) && <Menu.Separator />}
+      {canCopy && (
+        <Menu.Item icon={<Copy className="h-3.5 w-3.5" />} onSelect={() => actions.onRequestCopy!(item)}>
+          Copy to…
+        </Menu.Item>
+      )}
       {canRename &&
         guarded(
           "rename",

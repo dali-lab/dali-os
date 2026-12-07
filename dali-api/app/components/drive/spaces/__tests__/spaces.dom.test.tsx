@@ -1,0 +1,343 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { SpacesColumn, type ActiveSpace } from "../SpacesColumn";
+import { HomePanel } from "../HomePanel";
+import { PastPanel } from "../PastPanel";
+import { SpaceHeader } from "../SpaceHeader";
+import { SpaceTile } from "../SpaceTile";
+import type { HomeData, PastSpace, SpacesColumnData } from "~/drive/lib/space-ui";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+let container: HTMLDivElement;
+let root: Root;
+
+async function mount(node: ReturnType<typeof createElement>) {
+  container = document.createElement("div");
+  document.body.appendChild(container);
+  root = createRoot(container);
+  await act(async () => {
+    root.render(node);
+  });
+  await act(async () => {
+    await new Promise((r) => setTimeout(r, 0));
+  });
+}
+
+afterEach(() => {
+  act(() => root.unmount());
+  container.remove();
+  vi.unstubAllGlobals();
+});
+
+const q = (id: string) => container.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+const all = (sel: string) => [...container.querySelectorAll<HTMLElement>(sel)];
+
+function stubFetch(routes: Record<string, unknown>) {
+  const fetchMock = vi.fn(async (url: string) => {
+    const key = String(url).split("?")[0];
+    return new Response(JSON.stringify(routes[key] ?? {}), { status: key in routes ? 200 : 404 });
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  return fetchMock;
+}
+
+const DATA: SpacesColumnData = {
+  showCore: true,
+  projects: [
+    { id: "p1", name: "Bike Share", iconEmoji: null },
+    { id: "p2", name: "Trail Maps", iconEmoji: "🗺" },
+  ],
+  allProjectsCount: 11,
+  courses: [{ id: "c1", name: "Intro to Design", iconEmoji: null }],
+  pastCount: 5,
+};
+
+function column(data: SpacesColumnData, active: ActiveSpace = { kind: "home" }, handlers: Partial<Parameters<typeof SpacesColumn>[0]> = {}) {
+  return createElement(SpacesColumn, { data, active, onHome: vi.fn(), onSpace: vi.fn(), onPast: vi.fn(), onTrash: vi.fn(), ...handlers });
+}
+
+describe("SpacesColumn", () => {
+  it("lists Home, My Drive, Lab, Core, your projects, All projects with a count, your courses, Past with a count and Trash, in that order", async () => {
+    await mount(column(DATA));
+    const labels = all("nav button").map((b) => b.textContent!.replace(/\s+/g, " ").trim());
+    expect(labels).toEqual([
+      "Home",
+      "My Drive",
+      "Lab",
+      "CoreCore only",
+      "BBike Share",
+      "🗺Trail Maps",
+      "All projects11",
+      "IIntro to Design",
+      "Past5",
+      "Trash",
+    ]);
+    expect(container.textContent).toContain("Your projects");
+    expect(container.textContent).toContain("Your courses");
+  });
+
+  it("hides the Core space from everyone but Core and Admin", async () => {
+    await mount(column({ ...DATA, showCore: false }));
+    expect(q("drive-space-core")).toBeNull();
+    expect(container.textContent).not.toContain("Core only");
+  });
+
+  it("leaves out the courses group when the viewer has no courses", async () => {
+    await mount(column({ ...DATA, courses: [] }));
+    expect(container.textContent).not.toContain("Your courses");
+  });
+
+  it("lights the active row only and wears the area wash", async () => {
+    await mount(column(DATA, { kind: "project", id: "p2" }));
+    const lit = all("[aria-current='page']");
+    expect(lit.map((el) => el.dataset.testid)).toEqual(["drive-space-project-p2"]);
+    expect(lit[0].className).toContain("font-semibold");
+    expect(lit[0].className).toContain("var(--area-tint)");
+  });
+
+  it("reports what was picked", async () => {
+    const onSpace = vi.fn();
+    const onPast = vi.fn();
+    const onTrash = vi.fn();
+    const onHome = vi.fn();
+    await mount(column(DATA, { kind: "home" }, { onSpace, onPast, onTrash, onHome }));
+    const click = async (id: string) => act(async () => q(id)!.click());
+    await click("drive-space-project-p1");
+    await click("drive-space-course-c1");
+    await click("drive-space-core");
+    await click("drive-space-all-projects");
+    await click("drive-space-past");
+    await click("drive-space-trash");
+    await click("drive-space-home");
+    expect(onSpace.mock.calls.map((c) => c[0])).toEqual([
+      { kind: "project", id: "p1" },
+      { kind: "course", id: "c1" },
+      { kind: "core" },
+      { kind: "all-projects" },
+    ]);
+    expect(onPast).toHaveBeenCalledTimes(1);
+    expect(onTrash).toHaveBeenCalledTimes(1);
+    expect(onHome).toHaveBeenCalledTimes(1);
+  });
+
+  it("is 232px wide with its own right border and never part of the rail", async () => {
+    await mount(column(DATA));
+    expect(q("drive-spaces-column")!.className).toContain("w-[232px]");
+    expect(q("drive-spaces-column")!.className).toContain("border-r");
+  });
+});
+
+describe("SpaceTile", () => {
+  it("shows the emoji, else the first letter, on a token fill", async () => {
+    await mount(createElement("div", null, createElement(SpaceTile, { id: "a", name: "alpha", iconEmoji: null }), createElement(SpaceTile, { id: "b", name: "beta", iconEmoji: "🚲" })));
+    const tiles = all("[data-testid='space-tile']");
+    expect(tiles.map((t) => t.textContent)).toEqual(["A", "🚲"]);
+    expect(tiles[0].className).toContain("--os-role-");
+    expect(tiles[0].className).not.toMatch(/#[0-9a-f]{3,6}/i);
+  });
+});
+
+const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
+
+describe("HomePanel", () => {
+  const home = (over: Partial<HomeData> = {}): HomeData => ({ meetings: [], recents: [], starred: [], ...over });
+  const mountHome = (data: HomeData) => {
+    stubFetch({ "/api/drive/home": data, "/api/drive/preview": { url: "https://signed.example/thumb.png" } });
+    return mount(createElement(HomePanel, { spaces: DATA.projects, onOpen: vi.fn() }));
+  };
+
+  it("titles the page Home and offers search with Type, Space, Owner and Modified filters", async () => {
+    await mountHome(home());
+    expect(container.querySelector("h1")!.textContent).toBe("Home");
+    expect(q("home-search")!.getAttribute("placeholder")).toBe("Search everything in Drive");
+    expect(all("[data-testid='home-filters'] button").map((b) => b.textContent)).toEqual(["Type", "Space", "Owner", "Modified"]);
+  });
+
+  it("hides the meetings section when there are none", async () => {
+    await mountHome(home());
+    expect(q("home-meetings")).toBeNull();
+    expect(container.textContent).not.toContain("For your next meetings");
+  });
+
+  it("shows meetings with their space tile, time (today in the accent) and linked docs", async () => {
+    const soon = new Date(Date.now() + 60_000).toISOString();
+    await mountHome(
+      home({
+        meetings: [
+          {
+            id: "m1",
+            title: "Sprint review",
+            startsAt: soon,
+            space: { id: "p1", name: "Bike Share", iconEmoji: null },
+            docs: [{ id: "n1", title: "Notes", href: "/documents/n1" }, { id: "n2", title: "Agenda", href: "/documents/n2" }],
+          },
+        ],
+      }),
+    );
+    expect(container.textContent).toContain("For your next meetings");
+    expect(q("home-meeting-m1")!.textContent).toContain("Sprint review");
+    expect(q("home-meeting-when")!.textContent).toMatch(/^(Today|Tomorrow),/);
+    expect(all("[data-testid^='home-meeting-doc-']")).toHaveLength(2);
+    expect(q("space-tile")).not.toBeNull();
+  });
+
+  it("shows recent cards with space and edit time, a drawn preview for documents and a thumbnail for images", async () => {
+    await mountHome(
+      home({
+        recents: [
+          { id: "d1", kind: "doc", title: "Plan", href: "/documents/d1", spaceLabel: "Bike Share", at: hoursAgo(1) },
+          { id: "f1", kind: "file", title: "photo.png", href: "/documents/file/f1", spaceLabel: "Lab", at: hoursAgo(5), contentType: "image/png" },
+          { id: "f2", kind: "file", title: "data.csv", href: "/documents/file/f2", spaceLabel: "Lab", at: hoursAgo(6), contentType: "text/csv" },
+        ],
+      }),
+    );
+    expect(q("home-recent-d1")!.textContent).toContain("Bike Share · edited 1 hour ago");
+    expect(q("home-recent-d1")!.querySelector("[data-testid='drawn-preview']")).not.toBeNull();
+    expect(q("home-recent-f1")!.querySelector("img")!.getAttribute("src")).toBe("https://signed.example/thumb.png");
+    expect(q("home-recent-f2")!.querySelector("img")).toBeNull();
+  });
+
+  it("says what Recent and Starred are for when they are empty", async () => {
+    await mountHome(home());
+    expect(q("home-recents")!.textContent).toContain("Documents and files you open or edit show up here.");
+    expect(q("home-starred")!.textContent).toContain("Star a document to keep it here.");
+  });
+
+  it("lists starred items with their space and date, and opens them", async () => {
+    const onOpen = vi.fn();
+    stubFetch({ "/api/drive/home": home({ starred: [{ id: "s1", kind: "doc", title: "Handbook", href: "/documents/s1", spaceLabel: "Lab", at: hoursAgo(48) }] }) });
+    await mount(createElement(HomePanel, { spaces: [], onOpen }));
+    expect(q("home-starred-s1")!.textContent).toContain("Handbook");
+    expect(q("home-starred-s1")!.textContent).toContain("Lab");
+    await act(async () => q("home-starred-s1")!.click());
+    expect(onOpen).toHaveBeenCalledWith("/documents/s1");
+  });
+
+  it("has no lab summaries or counts of other people's work", async () => {
+    await mountHome(home());
+    expect(container.textContent).not.toMatch(/\d+ (members|people|documents|edits)/i);
+  });
+});
+
+describe("PastPanel", () => {
+  const spaces: PastSpace[] = [
+    { id: "a", kind: "project", name: "Alpha", iconEmoji: null, endedTerm: "26S", endedSortKey: 262, mine: true, members: 7, items: 42, scope: "projects" },
+    { id: "b", kind: "course", name: "Intro", iconEmoji: null, endedTerm: "26S", endedSortKey: 262, mine: false, members: 18, items: 3, scope: "education" },
+    { id: "c", kind: "project", name: "Beta", iconEmoji: null, endedTerm: "25F", endedSortKey: 254, mine: false, members: 4, items: 9, scope: "projects-all" },
+  ];
+  const mountPast = (onOpenSpace = vi.fn()) => {
+    stubFetch({ "/api/drive/past": { spaces } });
+    return mount(createElement(PastPanel, { onOpenSpace }));
+  };
+  const select = async (label: string, optionText: string) => {
+    await act(async () => container.querySelector<HTMLElement>(`[aria-label='${label}']`)!.click());
+    const option = [...document.querySelectorAll<HTMLElement>("[role='option']")].find((o) => o.textContent === optionText)!;
+    await act(async () => option.click());
+  };
+
+  it("explains the page and groups spaces by the term they ended in", async () => {
+    await mountPast();
+    expect(container.querySelector("h1")!.textContent).toBe("Past");
+    expect(container.textContent).toContain("Spaces from projects and courses that have ended. You can open, search and copy anything here, but nothing can be edited.");
+    expect(q("past-group-26S")!.textContent).toContain("Ended 26S");
+    expect(q("past-group-26S")!.textContent).toContain("2 spaces");
+    expect(q("past-group-25F")!.textContent).toContain("1 space");
+    expect(container.innerHTML.indexOf("past-group-26S")).toBeLessThan(container.innerHTML.indexOf("past-group-25F"));
+  });
+
+  it("words each row and marks it read-only", async () => {
+    await mountPast();
+    expect(q("past-space-a")!.textContent).toContain("Project · you were on the team · 42 items");
+    expect(q("past-space-a")!.textContent).toContain("Project team · 7");
+    expect(q("past-space-a")!.textContent).toContain("Read-only");
+    expect(q("past-space-b")!.textContent).toContain("Course members · 18");
+  });
+
+  it("filters by term, kind and only mine, and by name", async () => {
+    await mountPast();
+    await select("Filter by term", "25F");
+    expect(all("[data-testid^='past-space-']").map((e) => e.dataset.testid)).toEqual(["past-space-c"]);
+    await select("Filter by term", "All terms");
+    await select("Filter by kind", "Courses");
+    expect(all("[data-testid^='past-space-']").map((e) => e.dataset.testid)).toEqual(["past-space-b"]);
+    await select("Filter by kind", "Projects and courses");
+    await select("Filter by membership", "Only mine");
+    expect(all("[data-testid^='past-space-']").map((e) => e.dataset.testid)).toEqual(["past-space-a"]);
+  });
+
+  it("opens a space", async () => {
+    const onOpenSpace = vi.fn();
+    await mountPast(onOpenSpace);
+    await act(async () => q("past-space-c")!.click());
+    expect(onOpenSpace).toHaveBeenCalledWith(spaces[2]);
+  });
+});
+
+describe("SpaceHeader", () => {
+  const facts = {
+    kind: "project",
+    name: "Bike Share",
+    iconEmoji: null,
+    startTerm: "26F",
+    partnerName: "Hanover Parks",
+    members: [
+      { id: "u1", name: "Ada Lovelace", photoUrl: null },
+      { id: "u2", name: "Bo Kim", photoUrl: null },
+      { id: "u3", name: "Cy Roe", photoUrl: null },
+      { id: "u4", name: "Di Fox", photoUrl: null },
+    ],
+    memberCount: 6,
+  };
+
+  it("shows the tile, title, subtitle facts, members chip and the actions", async () => {
+    const fetchMock = stubFetch({ "/api/drive/space": facts });
+    await mount(createElement(SpaceHeader, { space: { kind: "project", id: "p1", name: "Bike Share", iconEmoji: null }, actions: createElement("button", { "data-testid": "the-new-menu" }, "New") }));
+    expect(q("space-title")!.textContent).toBe("Bike Share");
+    expect(q("space-subtitle")!.textContent).toBe("Project space · started 26F · partner Hanover Parks");
+    expect(q("space-members-chip")!.textContent).toContain("Project team · 6");
+    expect(q("the-new-menu")).not.toBeNull();
+    expect(String(fetchMock.mock.calls[0][0])).toContain("kind=project");
+    expect(String(fetchMock.mock.calls[0][0])).toContain("id=p1");
+  });
+
+  it("shows at most three avatars and lists the members in a popover", async () => {
+    stubFetch({ "/api/drive/space": facts });
+    await mount(createElement(SpaceHeader, { space: { kind: "project", id: "p1", name: "Bike Share", iconEmoji: null }, actions: null }));
+    expect(q("space-members-chip")!.querySelectorAll("img, div.rounded-full").length).toBeLessThanOrEqual(3);
+    await act(async () => q("space-members-chip")!.click());
+    const list = document.querySelector("[data-testid='space-members-list']")!;
+    expect(list.textContent).toContain("Ada Lovelace");
+    expect(list.textContent).toContain("Di Fox");
+    expect(list.textContent).toContain("and 2 more");
+  });
+
+  it("says Read-only in place of the New menu for a space the viewer cannot change", async () => {
+    stubFetch({ "/api/drive/space": facts });
+    await mount(createElement(SpaceHeader, { space: { kind: "project", id: "p1", name: "Bike Share", iconEmoji: null }, readOnly: true, actions: createElement("button", { "data-testid": "the-new-menu" }, "New") }));
+    expect(q("space-read-only")!.textContent).toBe("Read-only");
+    expect(q("the-new-menu")).toBeNull();
+  });
+
+  it("gives My Drive and Lab their fixed header without asking the server", async () => {
+    const fetchMock = stubFetch({});
+    await mount(createElement(SpaceHeader, { space: { kind: "mine", id: null, name: "My Drive", iconEmoji: null }, actions: null }));
+    expect(q("space-title")!.textContent).toBe("My Drive");
+    expect(q("space-subtitle")!.textContent).toBe("Only you");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("titles Core with its members chip", async () => {
+    stubFetch({ "/api/drive/space": { kind: "core", name: "Core", iconEmoji: null, startTerm: null, partnerName: null, members: [], memberCount: 9 } });
+    await mount(createElement(SpaceHeader, { space: { kind: "core", id: null, name: "Core", iconEmoji: null }, actions: null }));
+    expect(q("space-title")!.textContent).toBe("Core");
+    expect(q("space-subtitle")!.textContent).toBe("Core and Admin");
+    expect(q("space-members-chip")!.textContent).toContain("Core · 9");
+  });
+});
+
+beforeEach(() => {
+  vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 404 })));
+});

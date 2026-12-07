@@ -22,7 +22,7 @@ import { pageOpenHref } from "~/drive/lib/page-href";
 import { getPageAccess, getPageAccessBulk, governingScopeMap, layerRowsById, PAGE_ACCESS_SELECT } from "~/lib/pageAccess.server";
 import { canViewFile } from "~/lib/fileAccess.server";
 import { isCore, isProjectMember, getUserRoles } from "~/lib/roles";
-import { isOfferingManager } from "~/lib/offering-manager.server";
+import { offeringSpaceState, projectSpaceState } from "~/lib/space-access.server";
 import { summarizeAudience } from "~/drive/lib/page-audience.server";
 import type { Audience } from "~/drive/lib/page-audience";
 import type { DriveItemTag } from "~/drive/lib/drive-tags";
@@ -259,7 +259,7 @@ type DriveItemShape =
     };
 
 /** `can` is what the viewer may do to this item, computed with the listing. */
-export type DriveItem = DriveItemShape & { can?: DriveItemCan };
+export type DriveItem = DriveItemShape & { can?: DriveItemCan; ownerName?: string | null };
 
 // ── Internal helpers ──────────────────────────────────────────────────────────
 
@@ -417,6 +417,20 @@ async function resolveVisibleRows<T extends ProjectPageRow>(
     );
   }
   return { visible, audiences, trailing: forms, caps };
+}
+
+/** Whether the viewer may change things in a project's space: Core or the current team, and never once it has ended. */
+async function projectEditor(userSub: string, projectId: string, request?: Request): Promise<boolean> {
+  const space = await projectSpaceState(userSub, projectId, request);
+  if (await isCore(userSub, request)) return true;
+  if (space.archived) return false;
+  return !space.earlierOnly && (await isProjectMember(userSub, projectId, request));
+}
+
+async function offeringEditor(userSub: string, offeringId: string, request?: Request): Promise<boolean> {
+  if (await isCore(userSub, request)) return true;
+  if ((await offeringSpaceState(userSub, offeringId, request)).archived) return false;
+  return (await prisma.instructorAssignment.findFirst({ where: { userId: userSub, offeringId }, select: { id: true } })) !== null;
 }
 
 type TopLevelWorkspace = "Lab" | "Core";
@@ -641,7 +655,7 @@ async function loadProjectPages(
     rows,
     userSub,
     request,
-    (async () => (await isCore(userSub, request)) || (await isProjectMember(userSub, projectId, request)))(),
+    projectEditor(userSub, projectId, request),
     linkedProcessMap,
   );
 
@@ -728,12 +742,7 @@ async function loadEducationPages(
     rows,
     userSub,
     request,
-    (async () =>
-      (await isCore(userSub, request)) ||
-      (await prisma.instructorAssignment.findFirst({
-        where: { userId: userSub, offeringId },
-        select: { id: true },
-      })) !== null)(),
+    offeringEditor(userSub, offeringId, request),
     linkedProcessMap,
   );
 
@@ -1242,7 +1251,7 @@ async function loadScopeItems({
       loadEducationPages(offeringId, userSub, request, linkedProcessMap),
       loadEducationFiles(offeringId),
     ]);
-    const manager = await isOfferingManager(userSub, offeringId);
+    const manager = await offeringEditor(userSub, offeringId, request);
     return withFileCan(withFileAudience([...pages, ...files], false), manager ? FULL_CAN : NO_CAN);
   }
 
@@ -1257,6 +1266,6 @@ async function loadScopeItems({
     loadFiles([projectId], userSub, request, preloadedProjectFiles),
   ]);
 
-  const member = (await isCore(userSub, request)) || (await isProjectMember(userSub, projectId, request));
+  const member = await projectEditor(userSub, projectId, request);
   return withFileCan(withFileAudience([...pages, ...files], false), member ? FULL_CAN : NO_CAN);
 }

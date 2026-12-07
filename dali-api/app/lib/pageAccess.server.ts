@@ -17,6 +17,7 @@ import { isCore, isProjectMember, isLabMemberOrAlum } from "~/lib/roles";
 import { partnerHasProjectAccess, partnerOrgIdsForUser } from "~/partners/lib/partner-access";
 import { groupIdsForUser, permissionAtLeast } from "~/lib/page-sharing.server";
 import { resolveGeneralAccess, type GeneralAccess } from "~/lib/general-access";
+import { offeringSpaceState, projectSpaceState } from "~/lib/space-access.server";
 import type { SharePermission, LinkAccess, ScopeKind } from "~/generated/prisma/client";
 
 export type AccessSource = {
@@ -431,6 +432,11 @@ function bypassesLimit(core: boolean): boolean {
   return core;
 }
 
+/** An ended space is view-only for everyone, shares and Core included. */
+function readOnlyIf(readOnly: boolean, result: PageAccessResult): PageAccessResult {
+  return readOnly ? { ...result, canEdit: false } : result;
+}
+
 async function computePageAccessCore(
   userSub: string,
   page: PageShape,
@@ -470,39 +476,52 @@ async function computePageAccessCore(
     return finish(core ? FULL : DENIED);
   }
 
+  const projectSpace =
+    page.workspaceType === "Project" && page.workspaceId ? await projectSpaceState(userSub, page.workspaceId, request) : null;
+  const offeringSpace =
+    page.workspaceType === "EducationOffering" && page.workspaceId
+      ? await offeringSpaceState(userSub, page.workspaceId, request)
+      : null;
+  const ended = !core && (projectSpace?.archived === true || offeringSpace?.archived === true);
+
   if (grant.limited) {
-    return finish(bypassesLimit(core) || page.createdById === userSub ? FULL : DENIED);
+    return readOnlyIf(ended, finish(bypassesLimit(core) || page.createdById === userSub ? FULL : DENIED));
   }
 
   if (page.workspaceType === "Lab") {
     return finish(core || page.createdById === userSub ? FULL : DENIED);
   }
 
-  if (page.workspaceType === "Project" && page.workspaceId) {
+  if (projectSpace && page.workspaceId) {
+    const space = projectSpace;
     let base = DENIED;
-    if (core || (await isProjectMember(userSub, page.workspaceId, request))) {
+    if (core) {
       base = FULL;
+    } else if (await isProjectMember(userSub, page.workspaceId, request)) {
+      base = space.archived || space.earlierOnly ? VIEW_COMMENT : FULL;
+    } else if (space.archived && space.pastReader) {
+      base = VIEW_COMMENT;
     } else if (page.partnerVisible && (await partnerHasProjectAccess(userSub, page.workspaceId))) {
       base = VIEW_COMMENT;
     } else if (await isLabMemberOrAlum(userSub, request)) {
       base = VIEW_COMMENT;
     }
-    return finish(base);
+    return readOnlyIf(ended, finish(base));
   }
 
-  if (page.workspaceType === "EducationOffering" && page.workspaceId) {
+  if (offeringSpace) {
+    const space = offeringSpace;
     let base = DENIED;
     if (core) {
       base = FULL;
-    } else {
-      const instructor = await prisma.instructorAssignment.findFirst({
-        where: { userId: userSub, offeringId: page.workspaceId },
-        select: { id: true },
-      });
-      if (instructor) base = FULL;
-      else if (await isLabMemberOrAlum(userSub, request)) base = VIEW_COMMENT;
+    } else if (space.instructor) {
+      base = space.archived ? VIEW_COMMENT : FULL;
+    } else if (space.archived && space.pastReader) {
+      base = VIEW_COMMENT;
+    } else if (await isLabMemberOrAlum(userSub, request)) {
+      base = VIEW_COMMENT;
     }
-    return finish(base);
+    return readOnlyIf(ended, finish(base));
   }
 
   return finish(DENIED);

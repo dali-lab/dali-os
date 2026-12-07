@@ -1,10 +1,19 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
+const spaces = vi.hoisted(() => ({
+  projects: {} as Record<string, { archived: boolean; earlierOnly: boolean; pastReader: boolean }>,
+  offerings: {} as Record<string, { archived: boolean; pastReader: boolean; instructor: boolean }>,
+}));
+vi.mock("~/lib/space-access.server", () => ({
+  projectSpaceState: async (_user: string, id: string) => spaces.projects[id] ?? { archived: false, earlierOnly: false, pastReader: false },
+  offeringSpaceState: async (_user: string, id: string) => spaces.offerings[id] ?? { archived: false, pastReader: false, instructor: false },
+}));
 vi.mock("~/drive/lib/drive.server", () => ({
   loadDriveScope: vi.fn(),
   buildLinkedProcessMap: vi.fn(),
 }));
 vi.mock("~/lib/auth", () => ({ isImpersonating: vi.fn() }));
+vi.mock("~/drive/lib/item-owners.server", () => ({ withOwnerNames: vi.fn(async (scopes: unknown) => scopes) }));
 vi.mock("~/lib/roles", () => ({ isProjectMember: vi.fn().mockResolvedValue(false) }));
 vi.mock("~/lib/offering-manager.server", () => ({ isOfferingManager: vi.fn().mockResolvedValue(false) }));
 vi.mock("~/lib/user-pages.server", () => ({ favoritePageIds: vi.fn(), favoritePageWorkspaces: vi.fn() }));
@@ -444,7 +453,7 @@ describe("loadDriveScopes: what starts without waiting for the Lab load", () => 
     labResolve!(items);
   };
 
-  function start(opts: { isCore?: boolean; projects?: string[]; core?: DriveItem[] } = {}) {
+  function start(opts: { isCore?: boolean; projects?: string[]; core?: DriveItem[]; withOwners?: boolean } = {}) {
     const isCore = opts.isCore ?? true;
     labResolve = undefined;
     coreItems = opts.core ?? [];
@@ -461,6 +470,7 @@ describe("loadDriveScopes: what starts without waiting for the Lab load", () => 
       educationWorkspaces: [{ key: "off1", label: "Offering", kind: "education" as const }],
       canManageAgreements: isCore,
       isCore,
+      withOwners: opts.withOwners,
       request: new Request("http://localhost/drive"),
     });
   }
@@ -532,6 +542,55 @@ describe("loadDriveScopes: what starts without waiting for the Lab load", () => 
     const rows = (await pending).find((s) => s.id === "projects")!.items;
     expect(rows.find((i) => i.id === "p1")?.can).toEqual({ edit: true, organize: false, delete: false, share: false });
     expect(rows.find((i) => i.id === "p2")?.can?.edit).toBe(false);
+  });
+
+  it("keeps a project row editable for Core once the project has ended, and read-only for team members and earlier-term members", async () => {
+    spaces.projects = {
+      ended: { archived: true, earlierOnly: false, pastReader: true },
+      earlier: { archived: false, earlierOnly: true, pastReader: true },
+    };
+    try {
+      vi.mocked(isProjectMember).mockResolvedValue(true);
+      const pending = start({ isCore: true, projects: ["ended", "earlier", "now"] });
+      await finishLab([]);
+      const rows = (await pending).find((s) => s.id === "projects")!.items;
+      expect(rows.find((i) => i.id === "ended")?.can?.edit).toBe(true);
+      expect(rows.find((i) => i.id === "earlier")?.can?.edit).toBe(true);
+      expect(rows.find((i) => i.id === "now")?.can?.edit).toBe(true);
+      vi.mocked(isProjectMember).mockResolvedValue(true);
+      const member = start({ isCore: false, projects: ["ended", "earlier", "now"] });
+      await finishLab([]);
+      const memberRows = (await member).find((s) => s.id === "projects")!.items;
+      expect(memberRows.map((i) => [i.id, i.can?.edit])).toEqual([["ended", false], ["earlier", false], ["now", true]]);
+    } finally {
+      spaces.projects = {};
+    }
+  });
+
+  it("makes a course row read-only once the course has ended", async () => {
+    spaces.offerings = { off1: { archived: true, pastReader: true, instructor: true } };
+    try {
+      const { isOfferingManager } = await import("~/lib/offering-manager.server");
+      vi.mocked(isOfferingManager).mockResolvedValue(true);
+      const pending = start({ isCore: false });
+      await finishLab([]);
+      expect((await pending).find((s) => s.id === "education")!.items.find((i) => i.id === "off1")?.can?.edit).toBe(false);
+    } finally {
+      spaces.offerings = {};
+    }
+  });
+
+  it("names item owners only when asked", async () => {
+    const owners = await import("~/drive/lib/item-owners.server");
+    vi.mocked(owners.withOwnerNames).mockClear();
+    const plain = start({ isCore: false });
+    await finishLab([]);
+    await plain;
+    expect(owners.withOwnerNames).not.toHaveBeenCalled();
+    const named = start({ isCore: false, withOwners: true });
+    await finishLab([]);
+    await named;
+    expect(owners.withOwnerNames).toHaveBeenCalledTimes(1);
   });
 
   it("keeps General's forms for a viewer who isn't Core", async () => {

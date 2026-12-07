@@ -12,9 +12,11 @@ import { ALL_PROJECTS_SPACE_KEY, FAVORITES_SPACE_KEY, visibleDriveSpaces } from 
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { ensureAllRoots, findAllRoots, type RootKey } from "~/drive/lib/drive-roots.server";
 import type { RoleFlags } from "~/lib/nav-areas";
+import { offeringSpaceState, projectSpaceState } from "~/lib/space-access.server";
 import { isProjectMember } from "~/lib/roles";
 import { isOfferingManager } from "~/lib/offering-manager.server";
 import { NO_CAN } from "~/drive/lib/item-can";
+import { withOwnerNames } from "~/drive/lib/item-owners.server";
 
 // Tag each doc/folder/form item with whether the viewer has favorited it (drives
 // the inline star). Files/agreements aren't page-favoritable, so they pass
@@ -161,6 +163,8 @@ export type DriveScopeArgs = {
   /** Whether the viewer is Core — gates the Core drive space. */
   isCore: boolean;
   request: Request;
+  /** Name each item's owner (the Owner column of the spaces layout). */
+  withOwners?: boolean;
 };
 
 /**
@@ -188,6 +192,7 @@ async function loadScopes(
     canManageAgreements,
     isCore,
     request,
+    withOwners = false,
   }: DriveScopeArgs,
   mode: { only: ReadonlySet<string> | null; listOnly?: boolean },
 ): Promise<DriveTreeScope[]> {
@@ -314,8 +319,19 @@ async function loadScopes(
     ),
   ]);
   const [projectEditableList, educationEditableList] = await Promise.all([
-    Promise.all(loadProjectIds.map(async (pid) => isCore || Boolean(await isProjectMember(userSub, pid, request)))),
-    Promise.all(loadEducationIds.map(async (oid) => Boolean(await isOfferingManager(userSub, oid)))),
+    Promise.all(
+      loadProjectIds.map(async (pid) => {
+        if (isCore) return true;
+        const space = await projectSpaceState(userSub, pid, request);
+        return !space.archived && !space.earlierOnly && Boolean(await isProjectMember(userSub, pid, request));
+      }),
+    ),
+    Promise.all(
+      loadEducationIds.map(async (oid) => {
+        const space = await offeringSpaceState(userSub, oid, request);
+        return (isCore || !space.archived) && Boolean(await isOfferingManager(userSub, oid));
+      }),
+    ),
   ]);
   const projectItems = new Map(loadProjectIds.map((pid, i) => [pid, scopeItemArrays[i]]));
   const projectEditable = new Map(loadProjectIds.map((pid, i) => [pid, projectEditableList[i]]));
@@ -487,7 +503,8 @@ async function loadScopes(
     }
   }
   const wanted = only === null || listOnly ? result : result.filter((scope) => only.has(scope.id));
-  return wanted.map((scope) => (listOnly ? { ...scope, items: [], loaded: false } : { ...scope, items: withChildCounts(scope.items) }));
+  const shaped = wanted.map((scope) => (listOnly ? { ...scope, items: [], loaded: false } : { ...scope, items: withChildCounts(scope.items) }));
+  return withOwners && !listOnly ? withOwnerNames(shaped) : shaped;
 }
 
 /** Every drive with its contents, for the move picker. */

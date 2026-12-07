@@ -31,6 +31,8 @@ export type RowActions = {
   /** Save a new name for the item. */
   onRenameTo?: (item: DriveItem, title: string) => void;
   onRequestMove: (item: DriveItem) => void;
+  /** Open the picker to copy the item somewhere the viewer can edit. Present only with Drive spaces. */
+  onRequestCopy?: (item: DriveItem) => void;
   onDelete: (item: DriveItem) => void;
   /** Save a file, or the whole selection when the row is part of one. */
   onDownload?: (item: DriveItem) => void;

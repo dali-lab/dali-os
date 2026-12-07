@@ -25,8 +25,10 @@ import { itemMenuItems, RowActionsMenu } from "./RowActionsMenu";
 import { EmptyLine } from "./SearchResults";
 import { useBeside, BesideMark } from "./beside";
 import { formatSize, type SortKey, type SortDir } from "./browser-items";
+import { spaceKindForScope, useSpacesLayout } from "./spaces/spaces-layout";
+import { itemSecondLine, whoCanSeeLabel } from "~/drive/lib/space-ui";
 import { useDriveText } from "./drive-text";
-import { LIST_GRID, SHARED_LIST_GRID, GRID_CONTAINER, GRID_TILE, acceptsDrops, canDrag, dropData, useFileDropFolder, DROP_RING, GRID_LABEL } from "./drop-zone";
+import { LIST_GRID, SHARED_LIST_GRID, SPACES_LIST_GRID, GRID_CONTAINER, GRID_TILE, acceptsDrops, canDrag, dropData, useFileDropFolder, DROP_RING, GRID_LABEL } from "./drop-zone";
 import { ItemGlyphTip } from "./item-icons";
 import type { RowHandlers, RowActions } from "./row-types";
 
@@ -62,6 +64,7 @@ export function ScopeContents({
 }) {
   const t = useDriveText();
   const isSharedSpace = scope.id === SHARED_SPACE_KEY;
+  const spaces = useSpacesLayout();
   if (scope.loaded === false) return <EmptyLine>Loading…</EmptyLine>;
   if (listing.length === 0) {
     return isSharedSpace ? (
@@ -71,8 +74,8 @@ export function ScopeContents({
     );
   }
 
-  const bandFolders = atScopeTop ? listing.filter((item) => item.type === "folder") : [];
-  const files = atScopeTop ? listing.filter((item) => item.type !== "folder") : listing;
+  const bandFolders = atScopeTop && !spaces ? listing.filter((item) => item.type === "folder") : [];
+  const files = atScopeTop && !spaces ? listing.filter((item) => item.type !== "folder") : listing;
   const band =
     bandFolders.length > 0 ? (
       <section aria-label="Folders" data-testid="drive-folder-band">
@@ -136,14 +139,16 @@ export function ScopeContents({
           {/* Column header (sortable) */}
           <div
             data-testid="drive-list-header"
-            className={`grid items-center gap-2 border-b border-border px-2 py-1.5 ${isSharedSpace ? SHARED_LIST_GRID : LIST_GRID} ${t.label} font-medium uppercase tracking-wide text-muted-foreground`}
+            className={`grid items-center gap-2 border-b border-border px-2 py-1.5 ${isSharedSpace ? SHARED_LIST_GRID : spaces ? SPACES_LIST_GRID : LIST_GRID} ${t.label} font-medium uppercase tracking-wide text-muted-foreground`}
           >
             <SortHeader label="Name" active={sort.key === "name"} dir={sort.dir} onClick={() => onToggleSort("name")} testid="drive-sort-name" />
             {isSharedSpace && (
               <SortHeader label="Shared by" active={sort.key === "shared"} dir={sort.dir} onClick={() => onToggleSort("shared")} testid="drive-sort-shared" className="hidden md:inline-flex" />
             )}
+            {spaces && <span className="hidden md:inline">Owner</span>}
+            {spaces && <span className="hidden md:inline">Who can see it</span>}
             <SortHeader label="Modified" active={sort.key === "modified"} dir={sort.dir} onClick={() => onToggleSort("modified")} testid="drive-sort-modified" className="hidden md:inline-flex" />
-            <SortHeader label="Size" active={sort.key === "size"} dir={sort.dir} onClick={() => onToggleSort("size")} align="right" testid="drive-sort-size" className="hidden md:inline-flex" />
+            {!spaces && <SortHeader label="Size" active={sort.key === "size"} dir={sort.dir} onClick={() => onToggleSort("size")} align="right" testid="drive-sort-size" className="hidden md:inline-flex" />}
             <span aria-hidden="true" />
           </div>
           <div className="flex flex-col divide-y divide-border/50">
@@ -233,10 +238,33 @@ export function ListRow({
   });
   const fileDrop = useFileDropFolder(item);
   const besideActive = useBeside(item).active;
+  const spaces = useSpacesLayout();
   function setRefs(node: HTMLDivElement | null) {
     drag.setNodeRef(node);
     if (acceptsDrops(item)) drop.setNodeRef(node);
   }
+  const who = spaces
+    ? whoCanSeeLabel(item.type === "file" || item.type === "doc" || item.type === "folder" || item.type === "form" ? item.audience : undefined, spaceKindForScope(scopeId), {
+        partnerVisible: (item as { partnerVisible?: boolean | null }).partnerVisible,
+      })
+    : null;
+
+  const titleCluster = (
+    <>
+      <ItemTitle item={item} className="text-foreground" />
+      <BesideMark item={item} />
+      <RowTags item={item} actions={actions} />
+      {!spaces && <RowAudience item={item} actions={actions} />}
+      {item.linkedProcess && <ProcessLinkPill label={item.linkedProcess.label} href={item.linkedProcess.href} />}
+      {(item.type === "doc" || item.type === "file") && (item as { partnerVisible?: boolean | null }).partnerVisible && (
+        <Tooltip content="Shared with partner">
+          <span className="flex items-center text-accent-teal shrink-0">
+            <Handshake className="w-3.5 h-3.5" />
+          </span>
+        </Tooltip>
+      )}
+    </>
+  );
 
   const row = (
     <div
@@ -250,7 +278,7 @@ export function ListRow({
       onDoubleClick={(e) => handlers.onDoubleClick(item.id, e)}
       data-selected={selected}
       onContextMenu={() => handlers.onContext(item.id)}
-      className={`group grid items-center touch-manipulation ${scopeId === SHARED_SPACE_KEY ? SHARED_LIST_GRID : LIST_GRID} ${t.itemRow} rounded-lg ${t.row} cursor-default select-none ${
+      className={`group grid items-center touch-manipulation ${scopeId === SHARED_SPACE_KEY ? SHARED_LIST_GRID : spaces ? SPACES_LIST_GRID : LIST_GRID} ${t.itemRow} rounded-lg ${t.row} cursor-default select-none ${
         drag.isDragging ? "opacity-40" : ""
       } ${
         (drop.isOver && acceptsDrops(item)) || fileDrop.over
@@ -266,31 +294,33 @@ export function ListRow({
     >
       <span className="flex items-center gap-2 min-w-0">
         <ItemGlyphTip item={item} />
-        <ItemTitle item={item} className="text-foreground" />
-        <BesideMark item={item} />
-<RowTags item={item} actions={actions} />
-        <RowAudience item={item} actions={actions} />
-        {/* Signal ②: process linkage pill. */}
-        {item.linkedProcess && (
-          <ProcessLinkPill label={item.linkedProcess.label} href={item.linkedProcess.href} />
+        {spaces ? (
+          <span className="flex min-w-0 flex-col">
+            <span className="flex items-center gap-2 min-w-0">{titleCluster}</span>
+            <span data-testid="drive-item-second-line" className={`${t.meta} truncate text-muted-foreground`}>
+              {itemSecondLine(item, formatSize)}
+            </span>
+          </span>
+        ) : (
+          titleCluster
         )}
-        {/* Partner-visible badge: teal handshake when shared with the project's partner. */}
-        {(item.type === "doc" || item.type === "file") &&
-          (item as { partnerVisible?: boolean | null }).partnerVisible && (
-            <Tooltip content="Shared with partner">
-              <span className="flex items-center text-accent-teal shrink-0">
-                <Handshake className="w-3.5 h-3.5" />
-              </span>
-            </Tooltip>
-          )}
       </span>
       {scopeId === SHARED_SPACE_KEY && (
         <span className={`hidden md:block ${t.meta} text-muted-foreground truncate`}>
           {item.type === "doc" || item.type === "file" ? (item.sharedBy?.name ?? "Unknown") : ""}
         </span>
       )}
+      {spaces && <span data-testid="drive-item-owner" className={`hidden md:block ${t.meta} text-muted-foreground truncate`}>{item.ownerName ?? ""}</span>}
+      {who && (
+        <span
+          data-testid="drive-item-who"
+          className={`hidden md:block ${t.meta} truncate ${who.limited ? "text-os-amber" : "text-muted-foreground"}`}
+        >
+          {who.text}
+        </span>
+      )}
       <span className={`hidden md:block ${t.meta} text-muted-foreground tabular-nums truncate`}>{relativeTime(item.updatedAt as unknown as string)}</span>
-      <span className={`hidden md:block ${t.meta} text-muted-foreground tabular-nums text-right`}>{formatSize(item.sizeBytes)}</span>
+      {!spaces && <span className={`hidden md:block ${t.meta} text-muted-foreground tabular-nums text-right`}>{formatSize(item.sizeBytes)}</span>}
       <span className="flex items-center justify-end">
         <RowActionsMenu
           item={item}

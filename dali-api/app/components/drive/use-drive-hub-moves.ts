@@ -4,9 +4,9 @@ import type { DriveTreeScope } from "~/drive/lib/drive-scopes.server";
 import type { PickerDrive, PickerFolder, Destination } from "~/components/drive/FolderPicker";
 import { buildPickerRows, onlyEditable } from "~/components/drive/picker-rows";
 import { canDo, cannotMoveReason } from "~/drive/lib/item-can";
-import { didNotMove, driveErrorFrom, moveDriveItem, movedFrom, previewMove, type DestDrive, type MovedInfo } from "~/components/drive/move-item";
+import { copyDriveItem, didNotMove, driveErrorFrom, moveDriveItem, movedFrom, previewMove, type CopyDrive, type DestDrive, type MovedInfo } from "~/components/drive/move-item";
 import { confirmAccessChange } from "~/components/drive/move-access";
-import { destinationLabel } from "~/components/drive/action-toast";
+import { ACTION_TOAST_MS, copiedToast, destinationLabel } from "~/components/drive/action-toast";
 import { reportMoveBatch, runHiddenMoveBatch, itemCount, type Landed } from "~/components/drive/move-batch";
 import type { PendingHidden } from "~/components/drive/pending-hidden";
 import type { DriveHistory } from "~/components/drive/use-drive-history";
@@ -36,6 +36,8 @@ export type DriveHubMovesOptions = {
   ensureScopes?: (ids: string[]) => Promise<Map<string, DriveTreeScope>>;
   /** The drives as they are right now, for a flow that waits on a load. */
   getScopes?: () => DriveTreeScope[];
+  /** Where the toast's Open goes after a copy. */
+  onOpenDestination?: (scopeId: string, folderId: string | null) => void;
 };
 
 export function useDriveHubMoves({
@@ -52,6 +54,7 @@ export function useDriveHubMoves({
   addFavorites,
   ensureScopes,
   getScopes,
+  onOpenDestination,
 }: DriveHubMovesOptions) {
   const scopesRef = useRef(driveScopes);
   scopesRef.current = driveScopes;
@@ -305,17 +308,17 @@ export function useDriveHubMoves({
   // and resolve with the chosen destination (or null on cancel). The scope id is
   // the picker's driveId, so we return it verbatim.
   const pickMoveDestination = useCallback(
-    async (item: DriveItem, sourceScopeId: string, heading: string): Promise<{ scopeId: string; folderId: string | null } | null> => {
-      const candidates = moveDestinationsFor(item);
+    async (item: DriveItem, sourceScopeId: string, heading: string, copy = false): Promise<{ scopeId: string; folderId: string | null } | null> => {
+      const candidates = copy ? driveScopes.filter((s) => !isVirtualSpace(s.id)) : moveDestinationsFor(item);
       if (candidates.length === 0) {
-        toast.error("There's nowhere else to move this");
+        toast.error(copy ? "There's nowhere to copy this" : "There's nowhere else to move this");
         return null;
       }
       const unloaded = candidates.filter((s) => s.loaded === false).map((s) => s.id);
       const filled = unloaded.length > 0 && ensureScopes ? await ensureScopes(unloaded) : new Map<string, DriveTreeScope>();
       const scopes = candidates.map((s) => filled.get(s.id) ?? s);
       const banned =
-        item.type === "folder"
+        item.type === "folder" && !copy
           ? folderAndDescendants(driveScopes.find((s) => s.id === sourceScopeId)?.items ?? [], item.id)
           : undefined;
       const { drives, folders } = onlyEditable(buildPickerRows(scopes), scopes);
@@ -329,7 +332,7 @@ export function useDriveHubMoves({
           drives,
           folders,
           disabledFolderIds: banned,
-          disabledDest: currentDest,
+          disabledDest: copy ? null : currentDest,
           initial: currentDest,
         });
       }).then((dest) =>
@@ -345,6 +348,34 @@ export function useDriveHubMoves({
       if (dest) await moveBatchToScope([item], sourceScopeId, dest.scopeId, dest.folderId);
     },
     [pickMoveDestination, moveBatchToScope],
+  );
+
+  // Copy to…: the same picker, only where the viewer can add. A copy never changes who can see the original.
+  const requestCopy = useCallback(
+    async (sourceScopeId: string, item: DriveItem) => {
+      const title = item.title || "Untitled";
+      const dest = await pickMoveDestination(item, sourceScopeId, `Copy “${title}” to…`, true);
+      if (!dest) return;
+      const resolved = resolveDest(dest.scopeId, dest.folderId);
+      if (!resolved.ok) {
+        toast.error(resolved.error);
+        return;
+      }
+      const res = await copyDriveItem(item, resolved.parent, resolved.destDrive as CopyDrive | null);
+      if (!res.ok) {
+        toast.error((await driveErrorFrom(res)) ?? "Couldn't copy that");
+        return;
+      }
+      const body = (await res.json().catch(() => ({}))) as { id?: string; pages?: number; files?: number };
+      const destScope = scopesNow().find((s) => s.id === dest.scopeId);
+      const inside = Math.max(0, (body.pages ?? 1) - 1) + (item.type === "file" ? 0 : (body.files ?? 0));
+      toast.success(copiedToast({ title, destination: destScope ? destinationLabel(destScope, dest.folderId) : null, inside }), {
+        duration: ACTION_TOAST_MS,
+        actions: onOpenDestination ? [{ label: "Open", onClick: () => onOpenDestination(dest.scopeId, dest.folderId) }] : undefined,
+      });
+      revalidate([dest.scopeId]);
+    },
+    [pickMoveDestination, resolveDest, scopesNow, toast, revalidate, onOpenDestination],
   );
 
   // Bulk move: pick a destination once, move everything there, report once.
@@ -375,5 +406,5 @@ export function useDriveHubMoves({
     [moveBatchToScope, addFavorites],
   );
 
-  return { movePicker, resolveMovePicker, onMove, onBulkMove, onMoveToScope, requestMoveCrossDrive };
+  return { movePicker, resolveMovePicker, onMove, onBulkMove, onMoveToScope, requestMoveCrossDrive, requestCopy };
 }
