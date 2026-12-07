@@ -29,7 +29,6 @@ export async function loader({ params }: Route.LoaderArgs) {
   const page = await prisma.page.findUnique({
     where: { id: params.pageId },
     select: {
-      id: true,
       title: true,
       iconEmoji: true,
       coverImageUrl: true,

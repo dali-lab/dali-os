@@ -2,7 +2,7 @@ import { prisma } from "~/lib/db.server";
 import { PAGE_ACCESS_SELECT, getPageAccessBulk } from "~/lib/pageAccess.server";
 import { filterViewableFiles } from "~/lib/fileAccess.server";
 import { DRIVE_PAGE_KINDS } from "~/drive/lib/drive.server";
-import { loadAncestorChains } from "~/drive/lib/page-ancestry.server";
+import { loadAncestorChains, type LocationChainRow } from "~/drive/lib/page-ancestry.server";
 import { findAllRoots, ROOT_KEYS } from "~/drive/lib/drive-roots.server";
 import { ALL_PROJECTS_SPACE_KEY } from "~/drive/lib/drive-spaces";
 
@@ -34,7 +34,7 @@ export async function driveScopeIdsFor(
           select: { projectId: true },
         })
       : [],
-    labItems.length ? loadAncestorChains(labItems.flatMap((i) => i.chainFrom ?? [])) : new Map(),
+    labItems.length ? loadAncestorChains(labItems.flatMap((i) => i.chainFrom ?? [])) : new Map<string, LocationChainRow[]>(),
     labItems.length ? findAllRoots() : null,
   ]);
   const mine = new Set(assigned.map((a) => a.projectId));

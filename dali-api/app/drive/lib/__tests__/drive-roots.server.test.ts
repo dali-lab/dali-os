@@ -6,7 +6,7 @@ vi.mock("~/lib/db.server", () => ({
     pageShare: { upsert: vi.fn() },
     groupDefinition: { findUnique: vi.fn() },
     $transaction: vi.fn(),
-    $queryRaw: vi.fn(),
+    $executeRaw: vi.fn(),
   },
 }));
 
@@ -47,7 +47,7 @@ beforeEach(() => {
   m.page.findFirst.mockResolvedValue(null);
   createPageMock.mockResolvedValue({ id: "new_root" });
   m.page.update.mockResolvedValue({});
-  m.$queryRaw.mockResolvedValue([]);
+  m.$executeRaw.mockResolvedValue(0);
   m.$transaction.mockImplementation((fn: any) => fn(m));
   m.pageShare.upsert.mockResolvedValue({});
   GROUPS.mentors = null;
@@ -255,7 +255,7 @@ describe("the Hiring folder", () => {
       .mockResolvedValueOnce(null);
     await ensureHiringFolder("u1");
     expect(m.$transaction).toHaveBeenCalledTimes(1);
-    const lockOrder = m.$queryRaw.mock.invocationCallOrder[0];
+    const lockOrder = m.$executeRaw.mock.invocationCallOrder[0];
     expect(lockOrder).toBeLessThan(createPageMock.mock.invocationCallOrder[0]);
     expect(createPageMock.mock.calls[0][1]).toBe(m);
   });

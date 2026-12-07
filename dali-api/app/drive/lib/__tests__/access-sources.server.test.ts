@@ -43,7 +43,7 @@ const layer = (over: Record<string, unknown>) => ({
   ...over,
 });
 
-function seed(chain: unknown[], { workspaceType = "Project", workspaceId = "bs", shares = [] as unknown[], limited = false } = {}) {
+function seed(chain: unknown[], { workspaceType = "Project", workspaceId = "bs" as string | null, shares = [] as unknown[], limited = false } = {}) {
   db.page.findUnique.mockResolvedValue({ workspaceType, workspaceId });
   vi.mocked(loadAncestorChains).mockResolvedValue(new Map([["doc", chain]]) as never);
   vi.mocked(getPageAccess).mockResolvedValue({ canView: true, canEdit: true, canComment: true, limited } as never);

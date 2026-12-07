@@ -1,5 +1,6 @@
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { getUserRoles } from "~/lib/roles";
+import { isReadOnlySpace, projectSpaceState } from "~/lib/space-access.server";
 import { canEditProject } from "~/lib/project-access.server";
 import { canManageSharing } from "~/lib/page-share-access.server";
 import { itemCapabilities, type ItemCapabilities } from "~/lib/item-capabilities";
@@ -27,6 +28,14 @@ export async function pageCapabilities(
     includeArchived: opts.includeArchived,
   });
   const isLab = page.workspaceType === "Lab" || page.workspaceType === "Core";
+  const [readOnlySpace, earlierOnly] = await Promise.all([
+    isReadOnlySpace(userId, page.workspaceType, page.workspaceId, request).then(async (ended) =>
+      ended ? !(await getUserRoles(userId, request)).isCore : false,
+    ),
+    page.workspaceType === "Project" && page.workspaceId
+      ? projectSpaceState(userId, page.workspaceId, request).then((s) => s.earlierOnly)
+      : false,
+  ]);
   const [isAlumni, canShare, projectEditor] = await Promise.all([
     isLab && access.canEdit ? getUserRoles(userId, request).then((r) => r.isAlumni) : false,
     opts.withShare && access.canView
@@ -35,7 +44,7 @@ export async function pageCapabilities(
           userId,
         )
       : false,
-    page.workspaceType === "Project" && page.workspaceId && !access.canEdit
+    page.workspaceType === "Project" && page.workspaceId && !access.canEdit && !readOnlySpace && !earlierOnly
       ? canEditProject(userId, page.workspaceId, request)
       : false,
   ]);
@@ -44,6 +53,7 @@ export async function pageCapabilities(
     workspaceType: page.workspaceType,
     isAlumni,
     canManageSharing: canShare,
+    readOnlySpace,
   });
   return caps;
 }

@@ -93,7 +93,8 @@ export function useDriveScopes({
     const owner = latest.current.owner;
     const stamp = new Map(ids.map((id) => [id, (generation.current.get(id) ?? 0) + 1]));
     for (const [id, n] of stamp) generation.current.set(id, n);
-    const work = (async () => {
+    let work!: Promise<void>;
+    work = (async () => {
       setPending((n) => n + 1);
       try {
         const fetched = await fetchDriveScopes(ids, latest.current.term);

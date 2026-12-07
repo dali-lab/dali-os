@@ -160,11 +160,12 @@ describe("summarizeAudience: governing scope", () => {
     const map = await summarizeAudience(VIEWER, [folder, row({ id: "c", parentPageId: "f" })], {
       canManageSharing: () => false,
     });
-    expect(map.get("f")).toMatchObject({ kind: "people", label: "Limited to 2 people and groups", permission: "Edit" });
+    expect(map.get("f")).toMatchObject({ kind: "people", label: "Limited to 2 people and groups", permission: "Edit", limitedCount: 2 });
     expect(map.get("c")).toMatchObject({
       kind: "people",
       label: "Limited to 2 people and groups",
       inheritedFrom: { id: "f", title: "f" },
+      limitedCount: 2,
     });
   });
 
