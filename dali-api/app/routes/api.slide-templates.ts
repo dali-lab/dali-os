@@ -17,7 +17,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   const url = new URL(request.url);
   const pageId = url.searchParams.get("pageId");
   if (pageId) return respond(await listSlideTemplates(auth.user.sub, pageId, request));
-  return respond({ ok: true, ...(await listForScopes(auth.user.sub, url.searchParams.get("projectId"))) });
+  return respond({ ok: true, ...(await listForScopes(auth.user.sub, url.searchParams.get("projectId"), url.searchParams.get("core") === "1")) });
 }
 
 export async function action({ request }: Route.ActionArgs) {

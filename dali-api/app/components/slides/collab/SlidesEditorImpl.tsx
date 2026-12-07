@@ -312,7 +312,7 @@ function SlidesEditorBody({ pageId, title, iconEmoji, canEdit, canComment, canMo
 
   const library = useTemplates(pageId, canEdit);
   const [saving, setSaving] = useState<{ kind: "Deck" | "Slide"; slides: RenderSlide[] } | null>(null);
-  const saveToLibrary = async (title: string, scope: "lab" | "project") => {
+  const saveToLibrary = async (title: string, scope: "lab" | "project" | "core") => {
     if (!saving) return null;
     const result = await saveTemplate({ kind: saving.kind, title, pageId, scope, themeId: snap.themeId, slides: slidesToClips(saving.slides) });
     if (!result.ok) return result.error;
@@ -753,6 +753,7 @@ function SlidesEditorBody({ pageId, title, iconEmoji, canEdit, canComment, canMo
           slideCount={saving.slides.length}
           defaultTitle={saving.kind === "Deck" ? title : saving.slides.length === 1 ? "Untitled slide" : "Saved slides"}
           canSaveToProject={library.canSaveToProject}
+          canSaveToCore={library.canSaveToCore}
           onSave={saveToLibrary}
           onClose={() => setSaving(null)}
         />

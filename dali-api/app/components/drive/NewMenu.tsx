@@ -238,7 +238,7 @@ export function NewMenu({
         if (file) void createSlidesFromPowerPoint(file);
       }}
     />
-    <NewDeckFromTemplate open={deckTemplatesOpen} projectId={templateProjectId} onPick={(row) => void createSlidesFromTemplate(row)} onClose={() => setDeckTemplatesOpen(false)} />
+    <NewDeckFromTemplate open={deckTemplatesOpen} projectId={templateProjectId} core={notebook.kind === "ready" && notebook.workspaceType === "Core"} onPick={(row) => void createSlidesFromTemplate(row)} onClose={() => setDeckTemplatesOpen(false)} />
     <Menu
       align="right"
       ariaLabel={`New in ${label}`}

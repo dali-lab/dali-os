@@ -4633,7 +4633,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "list_page_templates",
-  "description": "List page templates available in a workspace scope: Lab, Project, or Member (the caller's own private templates). Returns FreeForm pages marked as templates that the caller can access. Use the returned id with manage_page action=duplicate to create a page from a template.",
+  "description": "List page templates available in a workspace scope: Lab, Core (Core members only), Project, or Member (the caller's own private templates). Returns FreeForm pages marked as templates that the caller can access. Use the returned id with manage_page action=duplicate to create a page from a template.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -4641,6 +4641,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
         "type": "string",
         "enum": [
           "Lab",
+          "Core",
           "Project",
           "Member"
         ],
