@@ -33,4 +33,4 @@ Tim also shows you the DALI roles and projects on file, and you answer **looks r
 
 The bar at the top of the phone shows how complete your profile is. You can **Skip** any question except your name and email, and fill the rest in on your [profile](/profile) later. Skipped questions are remembered, so Tim does not ask them again, even after you leave and come back.
 
-When no questions are left to ask, your profile counts as finished. That includes the case where you skipped everything that is optional. The **Alumni profile** card on Home then goes away. Use **View my profile** on the phone to see everything Tim saved.
+When no questions are left to ask, your profile counts as finished. That includes the case where you skipped everything that is optional. The **Alumni profile** card on Home then goes away. Tim then thanks you and sends a few places worth a look as cards in the phone. Everything Tim saved is on your [profile](/profile).

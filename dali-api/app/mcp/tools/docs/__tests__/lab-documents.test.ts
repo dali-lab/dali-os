@@ -45,7 +45,7 @@ const mockPrisma = prisma as unknown as {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(collectSubtree).mockResolvedValue({ ids: [], height: 0 });
-  vi.mocked(trashPage).mockResolvedValue({ archivedDescendants: 0 });
+  vi.mocked(trashPage).mockResolvedValue({ archivedDescendants: 0, archivedFiles: 0 });
 });
 
 describe("list_lab_documents", () => {

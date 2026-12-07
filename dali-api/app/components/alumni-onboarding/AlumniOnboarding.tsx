@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Link, useFetcher, useNavigate } from "react-router";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Link, useFetcher } from "react-router";
 import { X } from "lucide-react";
 import { AuthShellV2 } from "~/components/auth/v2";
 import { Avatar } from "~/components/ui/Avatar";
@@ -15,14 +15,17 @@ import { Select } from "~/components/ui/floating";
 import { useOsChrome } from "~/components/os-chrome";
 import { BasedInField, structuredPlace } from "~/members/components/BasedInField";
 import { cn } from "~/lib/cn";
-import type { AuthTile } from "~/components/auth/auth-tiles";
 import { BlockTile, BlockWall } from "~/components/alumni-onboarding/Wall";
+import { usePixelNavigate } from "~/components/pixel-transition/PixelTransition";
 import { ContactEmailPicker } from "~/components/contact-email/ContactEmailPicker";
 import {
   ASK_ME_ABOUT_SUGGESTIONS,
   DIETARY_OPTIONS,
   LINKEDIN_SHAPE_HINT,
-  blockById,
+  PIXEL_LAB_ITEM,
+  WALL_SIZE,
+  tileById,
+  worthALookItems,
   joinDietary,
   normalizeLinkedinUrl,
   parseDietary,
@@ -61,11 +64,11 @@ const BRAND: Record<1 | 2 | 3 | 4, { sub: string }> = {
   1: { sub: "Your alumni profile starts from what DALI already has on record." },
   2: { sub: "This is what students see when they look you up." },
   3: { sub: "Any mix works, and each choice can change later on your profile." },
-  4: { sub: "Your block sits on the corner of your profile photo." },
+  4: { sub: "Everything entered here is saved, and each answer can change later on your profile." },
 };
 
 function brandLines(step: 1 | 2 | 3 | 4, firstName: string): [string, string] {
-  if (step === 1) return ["Welcome back,", firstName];
+  if (step === 1) return ["Your alumni", "profile"];
   if (step === 2) return ["Give students", "a way in"];
   if (step === 3) return ["How you'd", "like to help"];
   return ["You're all set,", firstName];
@@ -84,7 +87,7 @@ function StepHeader({ eyebrow, title, sub }: { eyebrow: string; title: string; s
 function RowTile({ id, size = 28 }: { id: string; size?: number }) {
   return (
     <div className="shrink-0" style={{ width: size, height: size }} aria-hidden>
-      <BlockTile tile={blockById(id)} />
+      <BlockTile tile={tileById(id)} />
     </div>
   );
 }
@@ -427,6 +430,7 @@ function ContactStep({
       <div className="pb-8">
         <ContactEmailPicker
           data={data.contactEmail}
+          solid
           onDone={next}
           secondary={
             <Button variant="ghost" disabled={saving} onClick={onBack}>
@@ -505,7 +509,9 @@ function DetailsStep({ data, next, saving }: { data: OnboardingView; next: () =>
         <DaliRecord data={data} />
       </div>
       <div className="flex items-center gap-2.5">
-        <Button disabled={saving} onClick={next}>Continue</Button>
+        <Button solid disabled={saving} onClick={next}>
+          Continue
+        </Button>
       </div>
     </>
   );
@@ -648,6 +654,7 @@ function AboutStep({
       ) : null}
       <div className="flex items-center gap-2.5">
         <Button
+          solid
           disabled={saving}
           onClick={() => {
             if (normalizeLinkedinUrl(linkedinUrl) === null) {
@@ -738,7 +745,7 @@ function OpenToStep({
         </p>
       ) : null}
       <div className="flex items-center gap-2.5">
-        <Button disabled={saving} onClick={() => onFinish(choices)}>
+        <Button solid disabled={saving} onClick={() => onFinish(choices)}>
           Finish
         </Button>
         <Button variant="ghost" onClick={onBack}>
@@ -749,14 +756,11 @@ function OpenToStep({
   );
 }
 
+const fadeIn = "motion-safe:animate-auth-card-rise motion-reduce:animate-auth-fade motion-safe:[animation-delay:var(--d)]";
+
 function DoneStep({ data }: { data: OnboardingView }) {
-  const { connect, peers } = data.worthALook;
-  const rows: { tileId: string; title: string; detail: string; to: string }[] = [
-    { tileId: "t8", title: "Opportunities", detail: "Jobs and internships shared by the DALI community", to: "/community/opportunities" },
-    { tileId: "t14", title: connect.title, detail: connect.detail, to: "/community" },
-    { tileId: "t16", title: "Similar alumni", detail: peers.detail, to: "/community" },
-    { tileId: "t6", title: "The pixel lab", detail: "A pixel version of the lab that alumni can walk around", to: "/alumni/welcome" },
-  ];
+  const pixelNavigate = usePixelNavigate();
+  const rows = [...worthALookItems(data.worthALook), PIXEL_LAB_ITEM];
   return (
     <>
       <StepHeader eyebrow="Done" title="Worth a look" sub="These are based on your answers." />
@@ -764,21 +768,34 @@ function DoneStep({ data }: { data: OnboardingView }) {
         {rows.map((row, i) => (
           <div
             key={row.title}
-            className={cn("flex items-center gap-4 py-4", i < rows.length - 1 && "border-b border-os-well")}
+            data-done-row
+            className={cn("flex items-center gap-4 py-4", fadeIn, i < rows.length - 1 && "border-b border-os-well")}
+            style={{ "--d": `${FINISH_ROWS_AT_MS + i * 60}ms` } as CSSProperties}
           >
             <RowTile id={row.tileId} size={44} />
             <div className="flex min-w-0 grow flex-col gap-0.5">
               <div className="text-md font-bold text-foreground">{row.title}</div>
               <div className="text-sm leading-[19px] text-os-grey">{row.detail}</div>
             </div>
-            <Link to={row.to} className="text-sm font-bold text-os-accent hover:text-os-accent-hover">
+            <Link
+              to={row.to}
+              className="text-sm font-bold text-os-accent hover:text-os-accent-hover"
+              onClick={
+                row === PIXEL_LAB_ITEM
+                  ? (e) => {
+                      e.preventDefault();
+                      pixelNavigate("enter", row.to, e.currentTarget);
+                    }
+                  : undefined
+              }
+            >
               Open
             </Link>
           </div>
         ))}
       </div>
       <div className="flex items-center gap-2.5">
-        <Link to="/" className={buttonClasses("primary", "md")}>
+        <Link to="/" className={buttonClasses("primary", "md", undefined, true)}>
           Go to DALI OS
         </Link>
         <Link to="/profile" className={buttonClasses("ghost", "md")}>
@@ -789,22 +806,24 @@ function DoneStep({ data }: { data: OnboardingView }) {
   );
 }
 
-function FinishedBlock({ data }: { data: OnboardingView }) {
-  const block: AuthTile = blockById(data.blockId);
+const FINISH_ROWS_AT_MS = 700;
+
+function ProfileCard({ data }: { data: OnboardingView }) {
+  const city = data.basedIn.currentLocationCity;
   return (
-    <div className="flex flex-col items-start gap-5">
-      <div className="size-[204px]" data-testid="finished-block">
-        <BlockTile tile={block} />
-      </div>
-      <div className="flex items-center gap-2.5 rounded-os-track bg-os-bg py-2 pl-2 pr-3.5 shadow-sm">
-        <div className="relative size-8 shrink-0">
-          <Avatar photoUrl={data.photoUrl} name={data.fullName} size="sm" />
-          <div className="absolute bottom-0 right-0 size-[13px] border-[1.5px] border-os-bg">
-            <BlockTile tile={block} />
-          </div>
-        </div>
-        <span className="text-base font-bold text-foreground">{data.nameTag.name}</span>
-        {data.nameTag.subtitle ? <span className="text-sm text-os-muted">{data.nameTag.subtitle}</span> : null}
+    <div
+      data-testid="profile-card"
+      className={cn(
+        "absolute inset-x-3 bottom-3 flex items-center gap-3 rounded-os-item border border-os-container bg-os-card p-3 shadow-lg",
+        fadeIn,
+      )}
+      style={{ "--d": `${FINISH_ROWS_AT_MS}ms` } as CSSProperties}
+    >
+      <Avatar photoUrl={data.photoUrl} name={data.fullName} size="lg" />
+      <div className="flex min-w-0 flex-col">
+        <span className="truncate text-base font-bold text-foreground">{data.nameTag.name}</span>
+        {data.nameTag.subtitle ? <span className="truncate text-sm text-os-grey">{data.nameTag.subtitle}</span> : null}
+        {city ? <span className="truncate text-sm text-os-muted">{city}</span> : null}
       </div>
     </div>
   );
@@ -834,13 +853,13 @@ function PathCard({
   tiles: [string, string, string];
   active?: boolean;
   disabled: boolean;
-  onClick: () => void;
+  onClick: (el: HTMLElement) => void;
 }) {
   return (
     <button
       type="button"
       disabled={disabled}
-      onClick={onClick}
+      onClick={(e) => onClick(e.currentTarget)}
       className={cn(
         "flex flex-1 flex-col items-start gap-3 rounded-xl border-[1.5px] bg-os-card p-5 text-left transition-colors hover:border-os-accent disabled:opacity-60",
         active ? "border-os-accent" : "border-os-container",
@@ -869,7 +888,7 @@ function StartStep({
   saving: boolean;
   error?: string;
   onForm: () => void;
-  onLab: () => void;
+  onLab: (el: HTMLElement) => void;
 }) {
   const labStarted = data.labAnswered > 0 || data.hasAvatar;
   const formStarted = data.step !== null && data.step !== "lab";
@@ -955,7 +974,7 @@ export function AlumniOnboarding({ data }: { data: OnboardingView }) {
   useStableScroll(stepRef);
   const [screen, setScreen] = useState<OnboardingScreen>(() => screenForStep(data.step));
   const fetcher = useFetcher<ActionData>();
-  const navigate = useNavigate();
+  const pixelNavigate = usePixelNavigate();
   const onOk = useRef<(() => void) | null>(null);
   const handled = useRef<unknown>(null);
   const saving = fetcher.state !== "idle";
@@ -979,7 +998,15 @@ export function AlumniOnboarding({ data }: { data: OnboardingView }) {
   const brand = {
     lines: brandLines(brandStep, data.firstName),
     sub: BRAND[brandStep].sub,
-    visual: screen === "done" ? <FinishedBlock data={data} /> : <BlockWall filled={wallFilledForScreen(screen)} />,
+    visual:
+      screen === "done" ? (
+        <div className="relative">
+          <BlockWall filled={WALL_SIZE} wave />
+          <ProfileCard data={data} />
+        </div>
+      ) : (
+        <BlockWall filled={wallFilledForScreen(screen)} />
+      ),
   };
 
   return (
@@ -1003,9 +1030,9 @@ export function AlumniOnboarding({ data }: { data: OnboardingView }) {
               setScreen(data.step && data.step !== "lab" ? screenForStep(data.step) : "email"),
             )
           }
-          onLab={() =>
+          onLab={(el) =>
             send({ intent: "choose-path", path: "lab" }, () =>
-              navigate(withNext(data.hasAvatar ? "/alumni/lab" : "/alumni/welcome", data.next)),
+              pixelNavigate("enter", withNext(data.hasAvatar ? "/alumni/lab" : "/alumni/welcome", data.next), el),
             )
           }
         />

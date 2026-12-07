@@ -7,6 +7,7 @@ vi.mock("~/lib/betterauth-session.server", () => ({ mintBetterAuthSession: vi.fn
 vi.mock("~/lib/betterauth-cookie.server", () => ({ appendBetterAuthSessionCookie: vi.fn() }));
 vi.mock("~/members/lib/contact-email.server", () => ({ adoptInviteAddress: vi.fn() }));
 vi.mock("~/alumni/lib/alumni-invite.server", () => ({
+  loadInviteHistory: vi.fn(),
   lookupAlumniInvite: vi.fn(),
   redeemAlumniInvite: vi.fn(),
   sendFreshAlumniInvite: vi.fn(),
@@ -18,7 +19,7 @@ import { logAuditEvent } from "~/lib/audit";
 import { mintBetterAuthSession } from "~/lib/betterauth-session.server";
 import { appendBetterAuthSessionCookie } from "~/lib/betterauth-cookie.server";
 import { adoptInviteAddress } from "~/members/lib/contact-email.server";
-import { lookupAlumniInvite, redeemAlumniInvite, sendFreshAlumniInvite } from "~/alumni/lib/alumni-invite.server";
+import { loadInviteHistory, lookupAlumniInvite, redeemAlumniInvite, sendFreshAlumniInvite } from "~/alumni/lib/alumni-invite.server";
 import { action, loader } from "../alumni.invite.$token";
 
 const url = "https://os.example/alumni/invite/tok";
@@ -27,8 +28,16 @@ const runLoader = () => loader({ request: new Request(url), params } as never) a
 const post = (fields: Record<string, string> = {}) =>
   action({ request: new Request(url, { method: "POST", body: new URLSearchParams(fields) }), params } as never) as Promise<unknown>;
 
+const history = {
+  classYear: 2022,
+  projectCount: 2,
+  projectNames: ["Alpha", "Beta"],
+  terms: [{ code: "20W", family: "design" as const, projects: ["Alpha"], role: "Design" }],
+};
+
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.mocked(loadInviteHistory).mockResolvedValue(history);
   vi.mocked(requireAuth).mockResolvedValue({ ok: false } as never);
   vi.mocked(alumniLandingFor).mockImplementation(async (_id, path) => path);
   vi.mocked(mintBetterAuthSession).mockResolvedValue({ token: "sess", expiresAt: new Date(), sessionId: "s1" });
@@ -40,7 +49,8 @@ beforeEach(() => {
 describe("loader", () => {
   it("shows the welcome for a valid link and never consumes it", async () => {
     vi.mocked(lookupAlumniInvite).mockResolvedValue({ status: "valid", userId: "u1", firstName: "Ada" });
-    expect(await runLoader()).toEqual({ status: "valid", firstName: "Ada" });
+    expect(await runLoader()).toEqual({ status: "valid", firstName: "Ada", history, signedInAs: null });
+    expect(loadInviteHistory).toHaveBeenCalledWith("u1");
     expect(redeemAlumniInvite).not.toHaveBeenCalled();
     expect(mintBetterAuthSession).not.toHaveBeenCalled();
   });
@@ -50,6 +60,7 @@ describe("loader", () => {
       vi.mocked(lookupAlumniInvite).mockResolvedValue({ status, userId: "u1", firstName: "Ada" });
       expect(await runLoader()).toEqual({ status: "unavailable" });
     }
+    expect(loadInviteHistory).not.toHaveBeenCalled();
   });
 
   it("sends someone already signed in as that user to the landing check's answer", async () => {
@@ -62,10 +73,10 @@ describe("loader", () => {
     expect(((await runLoader()) as Response).headers.get("Location")).toBe("/");
   });
 
-  it("shows the page normally to someone signed in as another user", async () => {
+  it("tells someone signed in as another user who they are signed in as, and still shows the invite", async () => {
     vi.mocked(lookupAlumniInvite).mockResolvedValue({ status: "valid", userId: "u1", firstName: "Ada" });
-    vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u2" } } as never);
-    expect(await runLoader()).toEqual({ status: "valid", firstName: "Ada" });
+    vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u2", firstName: "Grace", lastName: "Hopper" } } as never);
+    expect(await runLoader()).toEqual({ status: "valid", firstName: "Ada", history, signedInAs: "Grace Hopper" });
   });
 });
 

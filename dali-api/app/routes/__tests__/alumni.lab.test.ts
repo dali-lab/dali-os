@@ -4,12 +4,15 @@ vi.mock("~/lib/db.server");
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
 vi.mock("~/lib/read-only-roles.server", () => ({ readOnlyRoles: vi.fn() }));
 vi.mock("~/alumni/lib/alumni-game.server", () => ({ loadQuestState: vi.fn() }));
+vi.mock("~/alumni/lib/alumni-onboarding.server", () => ({ loadWorthALook: vi.fn() }));
 vi.mock("~/components/alumni-game/LabSceneView", () => ({ LabSceneView: () => null }));
 
 import { requireAuth } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
 import { readOnlyRoles } from "~/lib/read-only-roles.server";
 import { loadQuestState } from "~/alumni/lib/alumni-game.server";
+import { loadWorthALook } from "~/alumni/lib/alumni-onboarding.server";
+import { DEFAULT_AVATAR } from "~/components/alumni-game/pixel-avatar";
 import { loader } from "../alumni.lab";
 
 const db = prisma as any;
@@ -26,6 +29,7 @@ beforeEach(() => {
   });
   db.alumniChatMessage.findMany.mockResolvedValue([]);
   vi.mocked(loadQuestState).mockResolvedValue({ profile: {}, ctx: {} } as never);
+  vi.mocked(loadWorthALook).mockResolvedValue({ connect: { title: "Alumni in Boston", detail: "x" }, peers: { detail: "y" } });
 });
 
 const load = () => loader({ request: new Request("https://os.example/alumni/lab") } as never) as Promise<any>;
@@ -46,5 +50,40 @@ describe("alumni lab loader", () => {
   it("redirects someone who is neither a lab member nor an alum", async () => {
     vi.mocked(readOnlyRoles).mockResolvedValue({ isLabMemberOrAlum: false, isAlumni: false } as never);
     expect(((await load()) as Response).status).toBe(302);
+  });
+
+  it("hands an alum the worth a look data for Tim's wrap-up, and others none", async () => {
+    vi.mocked(readOnlyRoles).mockResolvedValue({ isLabMemberOrAlum: true, isAlumni: true } as never);
+    expect((await load()).worthALook.connect.title).toBe("Alumni in Boston");
+    vi.mocked(readOnlyRoles).mockResolvedValue({ isLabMemberOrAlum: true, isAlumni: false } as never);
+    expect((await load()).worthALook).toBeNull();
+    expect(loadWorthALook).toHaveBeenCalledTimes(1);
+  });
+
+  describe("an alum with no avatar", () => {
+    beforeEach(() => {
+      vi.mocked(readOnlyRoles).mockResolvedValue({ isLabMemberOrAlum: true, isAlumni: true } as never);
+      db.pixelAvatar.findUnique.mockResolvedValue(null);
+    });
+
+    it("who has not finished onboarding goes to the avatar maker", async () => {
+      db.user.findUnique.mockResolvedValue({ alumniOnboardedAt: null });
+      const res = (await load()) as Response;
+      expect(res.headers.get("Location")).toBe("/alumni/welcome");
+    });
+
+    it("who has finished onboarding walks straight into the lab with the default avatar", async () => {
+      db.user.findUnique.mockResolvedValue({ alumniOnboardedAt: new Date() });
+      const data = await load();
+      expect(data.avatar).toEqual(DEFAULT_AVATAR);
+      expect(data.questAccepted).toBe(false);
+    });
+  });
+
+  it("sends a Core member with no avatar to the avatar maker without checking onboarding", async () => {
+    vi.mocked(readOnlyRoles).mockResolvedValue({ isLabMemberOrAlum: true, isAlumni: false } as never);
+    db.pixelAvatar.findUnique.mockResolvedValue(null);
+    expect(((await load()) as Response).headers.get("Location")).toBe("/alumni/welcome");
+    expect(db.user.findUnique).not.toHaveBeenCalled();
   });
 });

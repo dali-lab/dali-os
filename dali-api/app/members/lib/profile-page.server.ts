@@ -85,9 +85,9 @@ import {
   setLegacyRole,
   unsetLegacyRole,
   type RolesView,
-} from "~/alumni/lib/legacy-roles.server";
+} from "~/members/lib/legacy-roles.server";
 import { BadRequestError } from "~/lib/http-error";
-import { reportHistoryCorrection } from "~/alumni/lib/alumni-history.server";
+import { reportHistoryCorrection } from "~/members/lib/alumni-history.server";
 import { parseJsonList as parseRoleIds } from "~/members/lib/open-to";
 
 export type ProfileMember = {

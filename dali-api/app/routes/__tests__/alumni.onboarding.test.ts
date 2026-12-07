@@ -25,8 +25,8 @@ vi.mock("~/alumni/lib/alumni-onboarding.server", () => ({
 }));
 vi.mock("~/alumni/lib/alumni-game.server", () => ({ confirmQuestFields: vi.fn() }));
 vi.mock("~/members/lib/profile-page.server", () => ({ importExperiences: vi.fn() }));
-vi.mock("~/alumni/lib/alumni-history.server", () => ({ reportHistoryCorrection: vi.fn() }));
-vi.mock("~/alumni/lib/legacy-roles.server", () => ({
+vi.mock("~/members/lib/alumni-history.server", () => ({ reportHistoryCorrection: vi.fn() }));
+vi.mock("~/members/lib/legacy-roles.server", () => ({
   setLegacyRole: vi.fn(),
   unsetLegacyRole: vi.fn(),
   saveOverallRoles: vi.fn(),
@@ -78,10 +78,10 @@ import {
   removeJob,
   confirmDetails,
 } from "~/alumni/lib/alumni-onboarding.server";
-import { saveOverallRoles, setLegacyRole, unsetLegacyRole } from "~/alumni/lib/legacy-roles.server";
+import { saveOverallRoles, setLegacyRole, unsetLegacyRole } from "~/members/lib/legacy-roles.server";
 import { confirmQuestFields } from "~/alumni/lib/alumni-game.server";
 import { importExperiences } from "~/members/lib/profile-page.server";
-import { reportHistoryCorrection } from "~/alumni/lib/alumni-history.server";
+import { reportHistoryCorrection } from "~/members/lib/alumni-history.server";
 import { ProfileValidationError } from "~/members/lib/profile-update.server";
 import { action, loader } from "../alumni.onboarding";
 

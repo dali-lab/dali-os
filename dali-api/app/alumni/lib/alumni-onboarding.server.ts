@@ -16,7 +16,6 @@ import { getUserRoles } from "~/lib/roles";
 import { updateProfileFields } from "~/members/lib/profile-update.server";
 import {
   LINKEDIN_SHAPE_HINT,
-  blockIdFor,
   classTag,
   joinRoles,
   normalizeLinkedinUrl,
@@ -28,7 +27,7 @@ import {
   type OnboardingStep,
 } from "~/alumni/lib/alumni-onboarding";
 import { openToPatch, type OpenToChoices } from "~/members/lib/open-to";
-import { loadRolesView, type RolesView } from "~/alumni/lib/legacy-roles.server";
+import { loadRolesView, type RolesView } from "~/members/lib/legacy-roles.server";
 
 export async function advanceOnboardingStep(userId: string, step: FormStep) {
   const earlier = FORM_STEPS.slice(0, FORM_STEPS.indexOf(step));
@@ -131,7 +130,6 @@ export type OnboardingData = {
   askMeAbout: string[];
   openTo: OpenToChoices;
   photoUrl: string | null;
-  blockId: string;
   nameTag: { name: string; subtitle: string | null };
   worthALook: { connect: { title: string; detail: string }; peers: { detail: string } };
 };
@@ -155,6 +153,53 @@ function toJob(row: {
     startMonth: row.startDate ? row.startDate.toISOString().slice(0, 7) : "",
     endMonth: row.endDate ? row.endDate.toISOString().slice(0, 7) : null,
   };
+}
+
+async function worthALookFor(
+  userId: string,
+  city: string | null,
+  projectIds: string[],
+  firstProject: string | undefined,
+): Promise<OnboardingData["worthALook"]> {
+  const [nearby, peers] = await Promise.all([
+    city
+      ? prisma.user.count({ where: { ...LAB_MEMBER_WHERE, id: { not: userId }, currentLocationCity: city } })
+      : Promise.resolve(0),
+    projectIds.length > 0
+      ? prisma.user.count({
+          where: {
+            ...LAB_MEMBER_WHERE,
+            id: { not: userId },
+            projectAssignments: { some: { projectId: { in: projectIds } } },
+          },
+        })
+      : Promise.resolve(0),
+  ]);
+  return {
+    connect: {
+      title: city ? `Alumni in ${city}` : "Alumni near you",
+      detail: nearby > 0 ? `${nearby} nearby on Map` : "See who is around on Map",
+    },
+    peers: {
+      detail:
+        peers > 0 && firstProject
+          ? `${pluralize(peers, "person", "people")} who also worked on ${firstProject}`
+          : "Find people who worked on the same projects",
+    },
+  };
+}
+
+export async function loadWorthALook(userId: string): Promise<OnboardingData["worthALook"]> {
+  const user = await prisma.user.findUniqueOrThrow({
+    where: { id: userId },
+    select: {
+      currentLocationCity: true,
+      projectAssignments: { select: { project: { select: { id: true, name: true } }, term: { select: { id: true, sortKey: true } }, domain: { select: { id: true, displayName: true } } } },
+    },
+  });
+  const dali = summarizeDali(user.projectAssignments);
+  const projectIds = [...new Set(user.projectAssignments.map((a) => a.project.id))];
+  return worthALookFor(userId, user.currentLocationCity, projectIds, dali.projectNames[0]);
 }
 
 export async function loadOnboarding(userId: string): Promise<OnboardingData> {
@@ -205,21 +250,10 @@ export async function loadOnboarding(userId: string): Promise<OnboardingData> {
   const projectIds = [...new Set(user.projectAssignments.map((a) => a.project.id))];
   const city = user.currentLocationCity;
 
-  const [photoUrl, roles, nearby, peers] = await Promise.all([
+  const [photoUrl, roles, worthALook] = await Promise.all([
     resolvePhotoUrl(user.photoUrl),
     loadRolesView(userId),
-    city
-      ? prisma.user.count({ where: { ...LAB_MEMBER_WHERE, id: { not: userId }, currentLocationCity: city } })
-      : Promise.resolve(0),
-    projectIds.length > 0
-      ? prisma.user.count({
-          where: {
-            ...LAB_MEMBER_WHERE,
-            id: { not: userId },
-            projectAssignments: { some: { projectId: { in: projectIds } } },
-          },
-        })
-      : Promise.resolve(0),
+    worthALookFor(userId, city, projectIds, dali.projectNames[0]),
   ]);
 
   const fullName = `${user.firstName} ${user.lastName}`.trim();
@@ -265,26 +299,11 @@ export async function loadOnboarding(userId: string): Promise<OnboardingData> {
       speaking: user.openToSpeaking,
     },
     photoUrl,
-    blockId: blockIdFor(userId),
     nameTag: {
       name: classTag(fullName, user.classYear),
       subtitle: nowJob ? `${nowJob.position}, ${nowJob.company}` : null,
     },
-    worthALook: {
-      connect: {
-        title: city ? `Alumni in ${city}` : "Alumni near you",
-        detail:
-          nearby > 0
-            ? `${nearby} nearby on Map`
-            : "See who is around on Map",
-      },
-      peers: {
-        detail:
-          peers > 0 && dali.projectNames[0]
-            ? `${pluralize(peers, "person", "people")} who also worked on ${dali.projectNames[0]}`
-            : "Find people who worked on the same projects",
-      },
-    },
+    worthALook,
   };
 }
 

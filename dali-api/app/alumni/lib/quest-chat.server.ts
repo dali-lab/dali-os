@@ -13,6 +13,7 @@ import {
   type QuestProfile,
   type QuestionContext,
   type RolesRound,
+  TIM_WRAP_UP,
 } from "~/alumni/lib/quest";
 import {
   questProgress,
@@ -25,7 +26,7 @@ import {
 } from "~/alumni/lib/alumni-game.server";
 import { saveWorkSlot } from "~/alumni/lib/alumni-onboarding.server";
 import { openToPatch, type OpenToChoices } from "~/members/lib/open-to";
-import { reportHistoryCorrection } from "~/alumni/lib/alumni-history.server";
+import { reportHistoryCorrection } from "~/members/lib/alumni-history.server";
 import { ROLES_OVERALL_QUESTION, reviewHistory } from "~/alumni/lib/quest-roles.server";
 import { LINKEDIN_SHAPE_HINT, normalizeLinkedinUrl } from "~/alumni/lib/alumni-onboarding";
 import { BadRequestError } from "~/lib/http-error";
@@ -311,7 +312,7 @@ function scriptedSay(
   const doneLine = doneOverride ?? asked.done;
   const next = nextQuestField(profile);
   if (next) return `${doneLine}  ${renderQuestion(next, ctx)}`;
-  return "that's a complete profile!  you're officially settled in, welcome back to the lab!!";
+  return TIM_WRAP_UP;
 }
 
 type Interpreted = { extraction: Extraction; reply: string } | null;

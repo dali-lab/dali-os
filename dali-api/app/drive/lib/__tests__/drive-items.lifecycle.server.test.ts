@@ -137,7 +137,7 @@ describe("trashItem: folders", () => {
     expect(trashPage).toHaveBeenCalledWith(
       expect.objectContaining({ pageId: "p1", files: true, data: expect.objectContaining({ folderType: null }) }),
     );
-    expect(trashPage.mock.calls[0][0]).not.toHaveProperty("subtree", false);
+    expect(vi.mocked(trashPage).mock.calls[0][0]).not.toHaveProperty("subtree", false);
     expect(m.page.count).not.toHaveBeenCalled();
   });
 
