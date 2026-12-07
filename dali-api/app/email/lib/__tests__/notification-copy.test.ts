@@ -164,3 +164,31 @@ describe("projection into the email template registry", () => {
     expect(new Set(NOTIFICATION_COPY_KEYS).size).toBe(NOTIFICATION_COPY_KEYS.length);
   });
 });
+
+describe("coffee chat and resume review copy", () => {
+  it("names the sender in each invite and carries class and role in the body", () => {
+    for (const key of ["coffee_chat.invite", "resume_review.invite"] as const) {
+      const def = NOTIFICATION_COPY[key];
+      expect(def.variables).toEqual(["personName", "itemDetail"]);
+      expect(def.subject).toContain("{{personName}}");
+      expect(def.body).toBe("{{itemDetail}}");
+    }
+  });
+
+  it("has no revealed copy and no anonymity wording", () => {
+    const keys = Object.keys(NOTIFICATION_COPY);
+    expect(keys.filter((k) => k.endsWith(".revealed"))).toEqual([]);
+    for (const key of ["coffee_chat.invite", "resume_review.invite"] as const) {
+      expect(JSON.stringify(NOTIFICATION_COPY[key]).toLowerCase()).not.toContain("anonymous");
+    }
+  });
+
+  it("tells the sender about a decline with the reason or the date from itemDetail", () => {
+    for (const key of ["coffee_chat.declined", "resume_review.declined"] as const) {
+      const def = NOTIFICATION_COPY[key];
+      expect(def.eventType).toBe(key);
+      expect(def.subject).toContain("declined");
+      expect(def.body).toBe("{{itemDetail}}");
+    }
+  });
+});

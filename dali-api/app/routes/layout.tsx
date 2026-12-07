@@ -10,6 +10,7 @@ import { LaunchWelcome } from '~/components/LaunchWelcome'
 import { BannerHost } from '~/components/banners/BannerHost'
 import { NavPreloader } from '~/components/NavPreloader'
 import { TimeZonePrompt } from '~/components/TimeZonePrompt'
+import { CoffeeChatRequestPopup } from '~/members/components/CoffeeChatRequestPopup'
 import { requireAuth, redirectPartnerToPortal, impersonationAllowsWrites, isImpersonating, isNonMember } from "~/lib/auth"
 import { redirectToLogin } from '~/lib/login-next';
 import { redirectRestoringAdmin } from '~/lib/impersonation-restore.server'
@@ -452,6 +453,7 @@ function MemberLayoutRoute() {
       <BannerHost scope="all" />
       <LaunchWelcome firstName={user.firstName || user.email.split('@')[0]} hasCalendarLink={hasCalendarLink} shouldShowTour={shouldShowTour} />
       <TimeZonePrompt userTimeZone={userTimeZone} userTimeZoneIsExplicit={userTimeZoneIsExplicit} dismissedZone={tzDismissedZone} />
+      {isAlumni && !impersonating && <CoffeeChatRequestPopup />}
       </ActivitiesProvider>
     </FeatureFlagsProvider>
   )

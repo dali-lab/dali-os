@@ -59,7 +59,7 @@ vi.mock("~/wallet/lib/wallet-google.server", () => ({ walletGoogleConfigured: vi
 vi.mock("~/lib/timezone", () => ({ isValidTimezone: vi.fn() }));
 vi.mock("~/lib/geocode.server", () => ({ geocodePlace: vi.fn() }));
 vi.mock("~/members/lib/coffee-chat.server", () => ({
-  hasOutgoingCoffeeChat: vi.fn(async () => false),
+  loadRequestsBetween: vi.fn(async () => ({ coffeeChat: { state: "open" }, resumeReview: { state: "open" }, history: [] })),
   sendCoffeeChatInvite: vi.fn(),
 }));
 vi.mock("~/education/lib/engagement.server", () => ({
@@ -213,8 +213,21 @@ describe("loadProfilePage", () => {
     vi.mocked(isCore).mockResolvedValue(true);
     const data = await run("u1");
     expect(data.mentorshipPanel).toBeNull();
-    expect(data.coffeeChatSent).toBe(false);
+    expect(data.requests).toEqual({ coffeeChat: { state: "open" }, resumeReview: { state: "open" }, history: [] });
     expect(data.compliance).not.toBeNull();
+  });
+
+  it("loads the requests between viewer and member, but not on the viewer's own profile", async () => {
+    const { loadRequestsBetween } = await import("~/members/lib/coffee-chat.server");
+    prisma.user.findUnique.mockResolvedValue({ ...MEMBER, id: "u2" });
+    prisma.dALIMember.findUnique.mockResolvedValue({ onboardedAt: new Date(), user: ACTIVE });
+    vi.mocked(loadRequestsBetween).mockClear();
+    await run("u2");
+    expect(vi.mocked(loadRequestsBetween)).toHaveBeenCalledTimes(1);
+    vi.mocked(loadRequestsBetween).mockClear();
+    prisma.user.findUnique.mockResolvedValue({ ...MEMBER, id: "u1" });
+    await run("u1");
+    expect(vi.mocked(loadRequestsBetween)).not.toHaveBeenCalled();
   });
 
   it("lets an admin edit someone else's profile", async () => {

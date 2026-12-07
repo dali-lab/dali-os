@@ -508,9 +508,7 @@ enum CoffeeChatKind {
   ResumeReview
 }
 
-// An anonymous coffee chat invite sent from someone's profile. The recipient
-// is never shown the sender unless they accept — every read of senderId must
-// go through app/members/lib/coffee-chat.server.ts, which enforces that.
+// A coffee chat or resume review request sent from someone's profile.
 model CoffeeChatInvite {
   id        String   @id @default(cuid())
   createdAt DateTime @default(now())
@@ -521,10 +519,10 @@ model CoffeeChatInvite {
   recipientId String
   recipient   User   @relation("CoffeeChatRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
 
-  // A resume review request rides the same anonymous invite flow.
-  kind        CoffeeChatKind   @default(CoffeeChat)
-  status      CoffeeChatStatus @default(Pending)
-  respondedAt DateTime?
+  kind          CoffeeChatKind   @default(CoffeeChat)
+  status        CoffeeChatStatus @default(Pending)
+  respondedAt   DateTime?
+  declineReason String?
 
   @@index([senderId, recipientId])
   @@index([recipientId])

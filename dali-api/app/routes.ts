@@ -253,7 +253,7 @@ export default [
     route("journeys/:domain/:journeyId/preview", "journeys/routes/journeys.$domain.$journeyId.preview.tsx"),
     route("journeys/:domain/:journeyId/preview/:moduleId", "journeys/routes/journeys.$domain.$journeyId.preview.$moduleId.tsx"),
     route("journeys/:domain/:journeyId/:moduleId", "journeys/routes/journeys.$domain.$journeyId.$moduleId.tsx"),
-    // Anonymous coffee chat invite: accept / decline (recipient) or status (sender).
+    // Coffee chat request: accept / decline (recipient) or status (sender).
     route("coffee-chats/:id", "members/routes/coffee-chats.$id.tsx"),
 
     // Education. Literal "manage" segments must precede the :offeringId param
@@ -552,6 +552,7 @@ export default [
   route("api/custom-emoji", "routes/api.custom-emoji.ts"),
   route("api/release-notes", "routes/api.release-notes.ts"),
   route("api/announcements/sent", "routes/api.announcements.sent.ts"),
+  route("api/coffee-chats/waiting", "routes/api.coffee-chats.waiting.ts"),
   route("api/notifications", "routes/api.notifications.ts"),
   route("api/my-tasks", "routes/api.my-tasks.ts"),
   route("api/notifications/stream", "routes/api.notifications.stream.ts"),
