@@ -180,6 +180,15 @@ describe("createNote", () => {
     await createNote(OWNER, { title: "Deep", parentPageId: "f1" });
     expect(m.page.create.mock.calls[0][0].data.parentPageId).toBe("f1");
   });
+
+  it("starts as Inherit inside a folder and keeps the explicit default at the top level", async () => {
+    m.page.findUnique.mockResolvedValue({ workspaceType: "Member", workspaceId: OWNER, kind: "Folder" });
+    vi.mocked(pageDepth).mockResolvedValue(1);
+    await createNote(OWNER, { title: "Deep", parentPageId: "f1" });
+    await createNote(OWNER, { title: "Top" });
+    expect(m.page.create.mock.calls[0][0].data.linkAccess).toBe("Inherit");
+    expect(m.page.create.mock.calls[1][0].data).not.toHaveProperty("linkAccess");
+  });
 });
 
 describe("updateNote", () => {

@@ -9,7 +9,7 @@ vi.mock("~/lib/roles", async (orig) => {
   const real = await orig<typeof import("~/lib/roles")>();
   return { ...real, isCore: vi.fn(), isProjectMember: vi.fn() };
 });
-vi.mock("~/lib/pageAccess.server", () => ({ getPageAccess: vi.fn() }));
+vi.mock("~/lib/pageAccess.server", () => ({ getPageAccess: vi.fn(), PAGE_ACCESS_SELECT: { id: true }, resolvePageGeneralAccess: vi.fn() }));
 vi.mock("~/drive/lib/page-names.server", () => ({ uniqueTitle: vi.fn() }));
 vi.mock("~/drive/lib/notebook-access.server", () => ({ loadManageableNotebook: vi.fn() }));
 
@@ -192,7 +192,7 @@ describe("update_page renaming outside projects", () => {
     mockPrisma.page.findUnique.mockResolvedValue(notebookTab);
     vi.mocked(getPageAccess).mockResolvedValue({ canEdit: true } as never);
     await runUpdatePage("u1", { pageId: "pg1", title: "  Kickoff with Prof. Lee  " });
-    expect(getPageAccess).toHaveBeenCalledWith("u1", "pg1", undefined);
+    expect(getPageAccess).toHaveBeenCalledWith("u1", "pg1", undefined, expect.objectContaining({ withSources: true }));
     expect(mockPrisma.page.update).toHaveBeenCalledWith(
       expect.objectContaining({ data: { title: "Kickoff with Prof. Lee", lastEditedById: "u1" } }),
     );

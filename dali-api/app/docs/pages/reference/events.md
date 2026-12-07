@@ -705,7 +705,7 @@ Document general access changed. Entity: `Page`. Audited: yes, as `page.general-
 
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
-| `linkAccess` | enum | Yes | One of `"Restricted"`, `"LabMembers"`, `"SignedIn"`, `"Partners"`, `"Public"`. |
+| `linkAccess` | enum | Yes | One of `"Restricted"`, `"LabMembers"`, `"SignedIn"`, `"Partners"`, `"Public"`, `"Inherit"`. |
 | `linkPermission` | enum | Yes | One of `"View"`, `"Comment"`, `"Edit"`, `"FullAccess"`. |
 
 ### `document.created`
@@ -851,7 +851,7 @@ File general access changed. Entity: `ProjectFile`. Audited: yes, as `projectFil
 
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
-| `linkAccess` | enum | Yes | One of `"Restricted"`, `"LabMembers"`, `"SignedIn"`, `"Partners"`, `"Public"`. |
+| `linkAccess` | enum | Yes | One of `"Restricted"`, `"LabMembers"`, `"SignedIn"`, `"Partners"`, `"Public"`, `"Inherit"`. |
 | `linkPermission` | enum | Yes | One of `"View"`, `"Comment"`, `"Edit"`, `"FullAccess"`. |
 
 ### `file.moved`

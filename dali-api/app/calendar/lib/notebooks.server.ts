@@ -9,7 +9,6 @@ import { isCore, isLabMemberOrAlum, isProjectMember } from "~/lib/roles";
 import {
   getPageAccess,
   getPageAccessBulk,
-  isUnderGoverningScope,
   PAGE_ACCESS_SELECT,
 } from "~/lib/pageAccess.server";
 import {
@@ -154,7 +153,6 @@ export async function createNotebook(input: {
           createdById: input.actorId,
           parentPageId: input.parentPageId,
           kind: "Notebook",
-          restricted: await isUnderGoverningScope(input.parentPageId),
         });
 
   if (input.templatePageId) {

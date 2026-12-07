@@ -1,14 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const m = vi.hoisted(() => ({
-  getPageAccess: vi.fn(),
-  canEditProject: vi.fn(),
+  pageCapabilities: vi.fn(),
   uniqueTitle: vi.fn(),
   loadManageableNotebook: vi.fn(),
 }));
 
-vi.mock("~/lib/pageAccess.server", () => ({ getPageAccess: m.getPageAccess }));
-vi.mock("~/lib/project-access.server", () => ({ canEditProject: m.canEditProject }));
+vi.mock("~/drive/lib/item-access.server", () => ({ pageCapabilities: m.pageCapabilities }));
 vi.mock("~/drive/lib/page-names.server", () => ({ uniqueTitle: m.uniqueTitle }));
 vi.mock("~/drive/lib/notebook-access.server", () => ({ loadManageableNotebook: m.loadManageableNotebook }));
 
@@ -51,27 +49,19 @@ describe("isRenamableWorkspace", () => {
 });
 
 describe("canEditPageMetadata", () => {
-  it("refuses a workspace that can't be renamed without checking access", async () => {
+  it("refuses a workspace that can't be renamed without checking capabilities", async () => {
     expect(await canEditPageMetadata("u1", { id: "p1", workspaceType: "Project", workspaceId: null })).toBe(false);
-    expect(m.getPageAccess).not.toHaveBeenCalled();
+    expect(m.pageCapabilities).not.toHaveBeenCalled();
   });
 
-  it("defers to project edit rights for project pages", async () => {
-    m.canEditProject.mockResolvedValue(true);
-    expect(await canEditPageMetadata("u1", { id: "p1", workspaceType: "Project", workspaceId: "pr1" })).toBe(true);
-    expect(m.canEditProject).toHaveBeenCalledWith("u1", "pr1", undefined);
-  });
-
-  it("lets members rename pages in their own workspace", async () => {
-    expect(await canEditPageMetadata("u1", { id: "p1", workspaceType: "Member", workspaceId: "u1" })).toBe(true);
-    expect(m.getPageAccess).not.toHaveBeenCalled();
-  });
-
-  it("uses page access for everything else", async () => {
-    m.getPageAccess.mockResolvedValue({ canEdit: false });
-    expect(await canEditPageMetadata("u1", { id: "p1", workspaceType: "Member", workspaceId: "u2" })).toBe(false);
-    m.getPageAccess.mockResolvedValue({ canEdit: true });
-    expect(await canEditPageMetadata("u1", { id: "p1", workspaceType: "Lab", workspaceId: null })).toBe(true);
+  it("is the capability table's edit, asked with the request", async () => {
+    const request = new Request("http://x");
+    const target = { id: "p1", workspaceType: "Lab", workspaceId: null } as const;
+    m.pageCapabilities.mockResolvedValue({ edit: true });
+    expect(await canEditPageMetadata("u1", target, request)).toBe(true);
+    expect(m.pageCapabilities).toHaveBeenCalledWith("u1", target, request);
+    m.pageCapabilities.mockResolvedValue({ edit: false });
+    expect(await canEditPageMetadata("u1", target)).toBe(false);
   });
 });
 

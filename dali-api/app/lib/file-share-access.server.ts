@@ -3,6 +3,8 @@ import { prisma } from "~/lib/db.server";
 import { emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 import { canManageFileSharing, canViewFile } from "~/lib/fileAccess.server";
 import { addFileShare, removeFileShare } from "~/lib/file-sharing.server";
+import { PAGE_ACCESS_SELECT, resolvePageGeneralAccess } from "~/lib/pageAccess.server";
+import { spaceDefaultAccess, type GeneralAccess } from "~/lib/general-access";
 import type { SharePrincipalType } from "~/generated/prisma/client";
 import type { LinkAccess, SharePermission } from "~/generated/prisma/client";
 
@@ -37,6 +39,9 @@ export type FileShareManagerContext = {
   owner: { id: string; name: string; isYou: boolean } | null;
   linkAccess: LinkAccess;
   linkPermission: SharePermission;
+  inFolder: boolean;
+  folderGeneralAccess: GeneralAccess | null;
+  effectiveGeneralAccess: GeneralAccess;
   inheritedAccess: FileInheritedAccess | null;
 };
 
@@ -90,6 +95,11 @@ export async function requireFileShareManager(
     throw new FileShareForbiddenError();
   }
 
+  const folderRow = file.folderPageId
+    ? await prisma.page.findUnique({ where: { id: file.folderPageId }, select: PAGE_ACCESS_SELECT })
+    : null;
+  const folderGeneralAccess = folderRow ? await resolvePageGeneralAccess(folderRow) : null;
+
   const ownerId = file.workspaceType === "Member" ? file.workspaceId : file.versions[0]?.uploadedById;
   const ownerRow = ownerId
     ? await prisma.user.findUnique({
@@ -109,6 +119,12 @@ export async function requireFileShareManager(
       : null,
     linkAccess: file.linkAccess,
     linkPermission: file.linkPermission,
+    inFolder: file.folderPageId !== null,
+    folderGeneralAccess,
+    effectiveGeneralAccess:
+      file.linkAccess === "Inherit"
+        ? (folderGeneralAccess ?? spaceDefaultAccess(file.projectId ? "Project" : (file.workspaceType ?? "Lab")))
+        : { linkAccess: file.linkAccess, linkPermission: file.linkPermission },
     inheritedAccess: await describeInherited(file),
   };
 }
@@ -116,7 +132,7 @@ export async function requireFileShareManager(
 /**
  * Set a file's General access. Caller MUST gate first (requireFileShareManager).
  * Links never grant FullAccess, and files have no signed-out download path, so
- * only Restricted and LabMembers are offered. Restricted resets the level to View.
+ * only Restricted, LabMembers and Inherit are offered. Restricted and Inherit reset the level to View.
  */
 export async function setFileGeneralAccess(
   fileId: string,
@@ -126,13 +142,13 @@ export async function setFileGeneralAccess(
   request?: Request,
 ): Promise<{ linkAccess: LinkAccess; linkPermission: SharePermission }> {
   const { linkAccess } = input;
-  if (linkAccess !== "Restricted" && linkAccess !== "LabMembers") {
+  if (linkAccess !== "Restricted" && linkAccess !== "LabMembers" && linkAccess !== "Inherit") {
     throw new FileGeneralAccessError("Files can only be shared with the lab, not with the public");
   }
   if (input.linkPermission === "FullAccess") {
     throw new FileGeneralAccessError("Links can't grant full access");
   }
-  const linkPermission = linkAccess === "Restricted" ? "View" : input.linkPermission;
+  const linkPermission = linkAccess === "Restricted" || linkAccess === "Inherit" ? "View" : input.linkPermission;
   await withEventsTx(tx, async (db) => {
     await db.projectFile.update({ where: { id: fileId }, data: { linkAccess, linkPermission } });
     await emit(db, {

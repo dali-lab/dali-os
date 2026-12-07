@@ -8775,7 +8775,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "share_page",
-  "description": "Change who can open a page and where it shows. Actions: share (add a person or group), unshare (remove a share), set_general_access (everyone in the lab, or only people you add), set_folder_access (who can open a folder and everything in it), set_visibility (show a project page to its partner org or as the public write-up; on a personal note, make it public or private on the owner's profile). Works on lab, project and personal pages. You need permission to manage the page's sharing; only the owner can share a personal note. See who has access with get_sharing.",
+  "description": "Change who can open a page and where it shows. Actions: share (add a person or group), unshare (remove a share), set_general_access (everyone in the lab, or only people you add), set_folder_access (limit a folder so only the people and groups named on it can open it and what is inside, or lift the limit), set_visibility (show a project page to its partner org or as the public write-up; on a personal note, make it public or private on the owner's profile). Works on lab, project and personal pages. You need permission to manage the page's sharing; only the owner can share a personal note. See who has access with get_sharing.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -8825,9 +8825,10 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
         "type": "string",
         "enum": [
           "Restricted",
-          "LabMembers"
+          "LabMembers",
+          "Inherit"
         ],
-        "description": "set_general_access: Restricted = only people you add; LabMembers = everyone in the lab."
+        "description": "set_general_access: Restricted = only people you add; LabMembers = everyone in the lab; Inherit = same as the folder the page is in."
       },
       "linkPermission": {
         "type": "string",
@@ -8838,29 +8839,9 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
         ],
         "description": "set_general_access: level for lab members. Defaults to View."
       },
-      "scopeKind": {
-        "type": "string",
-        "enum": [
-          "Private",
-          "Lab",
-          "Group",
-          "Inherit"
-        ],
-        "description": "set_folder_access: Private = only the owner and people named on each document; Lab = every lab member; Group = members of scopeGroupId; Inherit = follow the parent folder. Private and Group also switch every document inside to only people you add."
-      },
-      "scopeGroupId": {
-        "type": "string",
-        "minLength": 1,
-        "description": "set_folder_access: the group id when scopeKind is Group."
-      },
-      "scopePermission": {
-        "type": "string",
-        "enum": [
-          "View",
-          "Comment",
-          "Edit"
-        ],
-        "description": "set_folder_access: what people in the scope can do. Defaults to View for Lab, Edit otherwise."
+      "limited": {
+        "type": "boolean",
+        "description": "set_folder_access: true = only the people and groups named on the folder can open it and everything inside; false = remove the limit so access from the workspace and from folders above applies again."
       },
       "partnerVisible": {
         "type": "boolean",
@@ -8930,9 +8911,10 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
         "type": "string",
         "enum": [
           "Restricted",
-          "LabMembers"
+          "LabMembers",
+          "Inherit"
         ],
-        "description": "set_link_access: Restricted = only people you add; LabMembers = everyone in the lab."
+        "description": "set_link_access: Restricted = only people you add; LabMembers = everyone in the lab; Inherit = same as the folder the file is in."
       },
       "linkPermission": {
         "type": "string",

@@ -6,7 +6,8 @@
 // Group member lists are never resolved here; the Share dialog does that.
 
 import { prisma } from "~/lib/db.server";
-import { findGoverningScopeFor, governingScopeMap, type AncestorRow } from "~/lib/pageAccess.server";
+import { findGoverningScopeFor, governingScopeMap, resolvePageGeneralAccess, type AncestorRow } from "~/lib/pageAccess.server";
+import { resolveGeneralAccess, type GeneralAccess } from "~/lib/general-access";
 import { PERMISSION_RANK } from "~/lib/page-sharing.server";
 import { resolveGroupMembers } from "~/lib/groups.server";
 import type { SharePermission } from "~/generated/prisma/client";
@@ -38,6 +39,8 @@ export interface SummarizeAudienceOptions {
   canManageSharing: (pageId: string) => boolean;
   /** Governing scope per page; computed from `rows` when omitted. */
   governingByPageId?: ReadonlyMap<string, AncestorRow | null>;
+  /** General access with Inherit resolved, per page; computed from `rows` when omitted. */
+  generalAccessByPageId?: ReadonlyMap<string, GeneralAccess>;
 }
 
 const PEOPLE_SHOWN = 3;
@@ -90,6 +93,7 @@ export async function summarizeAudience(
 
   const governingOf = opts.governingByPageId ?? governingScopeMap(rows as ReadonlyArray<AudiencePageRow & AncestorRow>);
   const titleById = new Map(rows.map((r) => [r.id, r.title]));
+  const rowsById = new Map(rows.map((r) => [r.id, r]));
 
   const groupScopeIds = [
     ...new Set(
@@ -130,7 +134,15 @@ export async function summarizeAudience(
       governing && governing.id !== row.id
         ? { id: governing.id, title: governing.title ?? titleById.get(governing.id) ?? "" }
         : null;
-    const { viaScope, ...base } = summarizeOne(viewerId, row, governing, shares, groupName);
+    const { viaScope, ...base } = summarizeOne(
+      viewerId,
+      row,
+      governing,
+      shares,
+      groupName,
+      governing ? (sharesByPage.get(governing.id) ?? []) : [],
+      opts.generalAccessByPageId?.get(row.id) ?? localGeneralAccess(row, governing, rowsById),
+    );
     const canManage = opts.canManageSharing(row.id);
     const audience: Audience = {
       ...base,
@@ -172,6 +184,25 @@ export async function summarizeAudience(
   return result;
 }
 
+const MAX_CHAIN = 9;
+
+function localGeneralAccess(
+  row: AudiencePageRow,
+  governing: AncestorRow | null,
+  rowsById: ReadonlyMap<string, AudiencePageRow>,
+): GeneralAccess {
+  if (governing) return { linkAccess: "Restricted", linkPermission: "View" };
+  const layers: AudiencePageRow[] = [row];
+  for (let cursor = row.parentPageId; cursor && layers.length < MAX_CHAIN; ) {
+    const next = rowsById.get(cursor);
+    if (!next) break;
+    layers.push(next);
+    cursor = next.parentPageId;
+  }
+  const { linkAccess, linkPermission } = resolveGeneralAccess(layers, row.workspaceType);
+  return { linkAccess, linkPermission };
+}
+
 type Core = Pick<Audience, "kind" | "label" | "permission"> & { viaScope?: boolean };
 
 function summarizeOne(
@@ -180,18 +211,20 @@ function summarizeOne(
   governing: AncestorRow | null,
   shares: ShareRow[],
   groupName: ReadonlyMap<string, string>,
+  governingShares: ShareRow[],
+  link: GeneralAccess,
 ): Core {
-  if (row.linkAccess === "Public") {
+  if (link.linkAccess === "Public") {
     return { kind: "public", label: "Anyone with the link", permission: "View" };
   }
-  if (row.linkAccess === "LabMembers") {
-    return { kind: "lab", label: "Everyone in the lab", permission: tier(row.linkPermission, "View") };
+  if (link.linkAccess === "LabMembers") {
+    return { kind: "lab", label: "Everyone in the lab", permission: tier(link.linkPermission, "View") };
   }
-  if (row.linkAccess === "SignedIn") {
-    return { kind: "public", label: "Anyone signed in", permission: tier(row.linkPermission, "View") };
+  if (link.linkAccess === "SignedIn") {
+    return { kind: "public", label: "Anyone signed in", permission: tier(link.linkPermission, "View") };
   }
-  if (row.linkAccess === "Partners") {
-    return { kind: "public", label: "Partners", permission: tier(row.linkPermission, "View") };
+  if (link.linkAccess === "Partners") {
+    return { kind: "public", label: "Partners", permission: tier(link.linkPermission, "View") };
   }
 
   const ownerLabel = row.createdById === viewerId ? "Only you" : "Owner only";
@@ -213,6 +246,14 @@ function summarizeOne(
           viaScope: true,
         };
       default:
+        if (governingShares.length > 0) {
+          return {
+            kind: "people",
+            label: `Limited to ${governingShares.length} ${governingShares.length === 1 ? "person or group" : "people and groups"}`,
+            permission: highest(governingShares.map((s) => s.permission)),
+            viaScope: true,
+          };
+        }
         return {
           kind: "private",
           label: ownerLabel,
@@ -272,6 +313,7 @@ export async function describePageAudience(
     (
       await summarizeAudience(viewerId, [row], {
         governingByPageId: new Map([[row.id, governing]]),
+        generalAccessByPageId: new Map([[row.id, await resolvePageGeneralAccess({ ...row, workspaceId: null })]]),
         canManageSharing: () => false,
       })
     ).get(row.id) ?? null;

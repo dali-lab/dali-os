@@ -14,6 +14,7 @@ vi.mock("~/lib/roles", () => ({
   isCore: vi.fn(),
   isProjectMember: vi.fn(),
   isLabMemberOrAlum: vi.fn(),
+  getUserRoles: vi.fn().mockResolvedValue({ isAlumni: false }),
 }));
 vi.mock("~/lib/page-share-access.server", () => ({ canManageSharing: vi.fn() }));
 vi.mock("~/lib/pageAccess.server", () => ({
@@ -56,7 +57,7 @@ vi.mock("~/drive/lib/drive-receivers.server", () => ({ clearTypeIfLeavingRoot: v
 
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
-import { isCore, isProjectMember, isLabMemberOrAlum } from "~/lib/roles";
+import { isCore, isProjectMember, isLabMemberOrAlum, getUserRoles } from "~/lib/roles";
 import { canManageSharing } from "~/lib/page-share-access.server";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { loadAncestorChain } from "~/drive/lib/page-ancestry.server";
@@ -238,8 +239,8 @@ describe("POST /api/pages/:id/move", () => {
     expect(data.workspaceType).toBe("Project");
     expect(data.workspaceId).toBe("projA");
     expect(data.pinnedAt).toBeNull();
-    // Leaving the lab shelf drops lab-wide access so it can't follow the doc.
-    expect(data.linkAccess).toBe("Restricted");
+    // Leaving the lab shelf drops explicit lab-wide access; the doc follows its new place.
+    expect(data.linkAccess).toBe("Inherit");
     expect(data.linkPermission).toBe("View");
     expect(logAuditEvent).toHaveBeenCalledWith(
       expect.objectContaining({ action: "page.move-workspace" }),
@@ -255,9 +256,9 @@ describe("POST /api/pages/:id/move", () => {
     expect(data.workspaceType).toBe("Lab");
     expect(data.partnerVisible).toBe(false);
     expect(data.publicVisible).toBe(false);
-    // Landing on the lab shelf opens it to the whole lab (edit), the shelf default.
-    expect(data.linkAccess).toBe("LabMembers");
-    expect(data.linkPermission).toBe("Edit");
+    // Landing in the Lab follows its new place; at the top level that is the shelf default.
+    expect(data.linkAccess).toBe("Inherit");
+    expect(data.linkPermission).toBe("View");
   });
 
   it("403 when the actor can't manage the source", async () => {
@@ -326,7 +327,7 @@ describe("POST /api/pages/:id/move", () => {
     const data = movedUpdateData();
     expect(data.workspaceType).toBe("Lab");
     expect(data.workspaceId).toBeNull();
-    expect(data.linkAccess).toBe("LabMembers");
+    expect(data.linkAccess).toBe("Inherit");
   });
 
   it("403 when the actor doesn't own the note being moved out of My Drive", async () => {
@@ -496,7 +497,11 @@ describe("POST /api/pages/:id/move", () => {
     pagesById = {
       core: { workspaceType: "Lab", workspaceId: null, parentPageId: null, kind: "Folder", archivedAt: null },
     };
-    vi.mocked(getPageAccess).mockResolvedValue({ canView: true, canEdit: false, canComment: true });
+    vi.mocked(getPageAccess).mockImplementation((async (_u: string, id: string) => ({
+      canView: true,
+      canEdit: id === "p1",
+      canComment: true,
+    })) as never);
 
     const res = await call({ parentPageId: "core" });
     expect(res.status).toBe(403);
@@ -515,11 +520,26 @@ describe("POST /api/pages/:id/move", () => {
     expect(res.status).toBe(200);
   });
 
+  it("lets an editor reorganise within the drive without manage-sharing rights", async () => {
+    m.page.findUnique.mockResolvedValue(labPage());
+    vi.mocked(canManageSharing).mockResolvedValue(false);
+    expect((await call({ parentPageId: null })).status).toBe(200);
+  });
+
+  it("refuses an alumnus a move inside the Lab drive, whatever general access says", async () => {
+    m.page.findUnique.mockResolvedValue(labPage());
+    vi.mocked(getUserRoles).mockResolvedValue({ isAlumni: true } as never);
+    const res = await call({ parentPageId: null });
+    expect(res.status).toBe(403);
+    expect(m.$transaction).not.toHaveBeenCalled();
+    vi.mocked(getUserRoles).mockResolvedValue({ isAlumni: false } as never);
+  });
+
   it("needs no folder check when moving to a drive's top level", async () => {
     m.page.findUnique.mockResolvedValue(labPage());
     const res = await call({ parentPageId: null });
     expect(res.status).toBe(200);
-    expect(getPageAccess).not.toHaveBeenCalled();
+    expect(vi.mocked(getPageAccess).mock.calls.map((c) => c[1])).toEqual(["p1"]);
   });
 });
 describe("POST /api/pages/:id/move — into a notebook", () => {

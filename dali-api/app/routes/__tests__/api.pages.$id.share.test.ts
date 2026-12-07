@@ -22,7 +22,7 @@ vi.mock("~/lib/page-share-access.server", async () => {
   return {
     requirePageShareManager: vi.fn(),
     setGeneralAccess: vi.fn(),
-    setFolderScope: vi.fn(),
+    setFolderLimit: vi.fn(),
     notifyDocumentShared: vi.fn(),
     PageShareForbiddenError: class PageShareForbiddenError extends ForbiddenError {},
     PageShareNotFoundError: class PageShareNotFoundError extends NotFoundError {},
@@ -39,7 +39,7 @@ import { listPageShares, addPageShare, removePageShare, SharePrincipalError } fr
 import {
   requirePageShareManager,
   setGeneralAccess,
-  setFolderScope,
+  setFolderLimit,
   notifyDocumentShared,
   PageShareForbiddenError,
   PageShareNotFoundError,
@@ -162,7 +162,7 @@ describe("POST /api/pages/:id/share — request gate", () => {
     expect(await res.json()).toEqual({ error: "Unknown action" });
   });
 
-  it.each(["share-add", "share-change", "share-remove", "general-access", "folder-scope"])(
+  it.each(["share-add", "share-change", "share-remove", "general-access", "folder-limit"])(
     "%s is refused for a non-manager and writes nothing",
     async (intent) => {
       vi.mocked(requirePageShareManager).mockRejectedValue(new PageShareForbiddenError());
@@ -171,7 +171,7 @@ describe("POST /api/pages/:id/share — request gate", () => {
       expect(addPageShare).not.toHaveBeenCalled();
       expect(removePageShare).not.toHaveBeenCalled();
       expect(setGeneralAccess).not.toHaveBeenCalled();
-      expect(setFolderScope).not.toHaveBeenCalled();
+      expect(setFolderLimit).not.toHaveBeenCalled();
     },
   );
 
@@ -233,7 +233,7 @@ describe("POST /api/pages/:id/share — share-add / share-change", () => {
   });
 });
 
-describe("POST /api/pages/:id/share — share-remove, general-access, folder-scope", () => {
+describe("POST /api/pages/:id/share — share-remove, general-access, folder-limit", () => {
   it("removes the named share on the page", async () => {
     expect(await (await run("share-remove", { shareId: "s1" })).json()).toEqual({ ok: true });
     expect(removePageShare).toHaveBeenCalledWith("page-1", "s1", USER_ID, undefined, expect.any(Request));
@@ -262,24 +262,19 @@ describe("POST /api/pages/:id/share — share-remove, general-access, folder-sco
     expect(await res.json()).toEqual({ error: "Links can't grant full access" });
   });
 
-  it("folder-scope clears the scope for an unrecognised kind and defaults the permission to null", async () => {
-    vi.mocked(setFolderScope).mockResolvedValue({ scopeKind: null } as never);
-    await run("folder-scope", { scopeKind: "" });
-    expect(setFolderScope).toHaveBeenCalledWith("page-1", USER_ID, {
-      scopeKind: null,
-      scopeGroupId: null,
-      scopePermission: null,
-    }, undefined, expect.any(Request));
+  it("folder-limit limits the folder when asked with limited=true", async () => {
+    vi.mocked(setFolderLimit).mockResolvedValue({ limited: true } as never);
+    const res = await run("folder-limit", { limited: "true" });
+    expect(await res.json()).toEqual({ ok: true, limited: true });
+    expect(setFolderLimit).toHaveBeenCalledWith("page-1", USER_ID, { limited: true }, undefined, expect.any(Request));
   });
 
-  it("folder-scope passes a group scope with its permission", async () => {
-    vi.mocked(setFolderScope).mockResolvedValue({ scopeKind: "Group" } as never);
-    await run("folder-scope", { scopeKind: "Group", scopeGroupId: "g1", scopePermission: "Comment" });
-    expect(setFolderScope).toHaveBeenCalledWith("page-1", USER_ID, {
-      scopeKind: "Group",
-      scopeGroupId: "g1",
-      scopePermission: "Comment",
-    }, undefined, expect.any(Request));
+  it("folder-limit lifts the limit for anything but limited=true", async () => {
+    vi.mocked(setFolderLimit).mockResolvedValue({ limited: false } as never);
+    await run("folder-limit", { limited: "false" });
+    await run("folder-limit", {});
+    expect(setFolderLimit).toHaveBeenNthCalledWith(1, "page-1", USER_ID, { limited: false }, undefined, expect.any(Request));
+    expect(setFolderLimit).toHaveBeenNthCalledWith(2, "page-1", USER_ID, { limited: false }, undefined, expect.any(Request));
   });
 });
 

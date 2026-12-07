@@ -3,7 +3,7 @@ import type { EventDef } from "../types";
 
 const principalType = z.enum(["User", "Group"]);
 const permission = z.enum(["View", "Comment", "Edit", "FullAccess"]);
-const linkAccess = z.enum(["Restricted", "LabMembers", "SignedIn", "Partners", "Public"]);
+const linkAccess = z.enum(["Restricted", "LabMembers", "SignedIn", "Partners", "Public", "Inherit"]);
 
 export const DOCUMENT_FIELDS = [
   "title",

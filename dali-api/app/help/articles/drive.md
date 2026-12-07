@@ -58,6 +58,12 @@ You can't move things into **My Drive** from another drive, and **My Drive** and
 
 Core, Hiring and other process folders at the top of a drive can't be deleted.
 
+Who can move or delete an item follows who can edit it. If you can edit a document, file or folder, you can rename it, move it within its drive and delete it. Alumni can open items in the lab Drive but can't edit, move or delete them unless someone named them on it.
+
+## Who can open what is inside a folder
+
+Sharing a folder with people or groups shares everything inside it. People named on a folder can open every document, file and subfolder in it. A folder that is open to the lab reaches the items inside that are set to **Same as folder**, which is how new items start. To keep a folder's contents to a chosen few, turn on **Limit access** in its **Share** dialog. A limited folder is open only to the people and groups listed on it, and moving an item out of it gives the item its normal access back. See [Sharing and visibility](/help/articles/sharing).
+
 ## Download
 
 - One file downloads directly: right-click it and choose **Download**.

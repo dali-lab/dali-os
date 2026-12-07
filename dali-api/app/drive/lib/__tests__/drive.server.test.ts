@@ -13,8 +13,7 @@ vi.mock("~/lib/pageAccess.server", () => {
       for (const p of pages) m.set(p.id, await getPageAccess(userId, p));
       return m;
     }),
-    // Files use this via canViewFile; default false → unscoped files stay visible.
-    isUnderGoverningScope: vi.fn().mockResolvedValue(false),
+    layerRowsById: vi.fn((rows: Array<{ id: string }>) => new Map(rows.map((r) => [r.id, r]))),
     governingScopeMap: vi.fn((rows: Array<{ id: string }>) => new Map(rows.map((r) => [r.id, null]))),
   };
 });
@@ -429,22 +428,22 @@ describe("loadDriveScope — audience", () => {
     expect(rows.map((r) => r.id)).toEqual(["open"]);
   });
 
-  it("hands the in-process governing map to both access and the summary (Lab)", async () => {
+  it("hands the loaded rows to access and the governing map to the summary (Lab)", async () => {
     mockPrisma.page.findMany.mockResolvedValue([folder()]);
     await loadDriveScope({ userSub: "u1", scope: { kind: "Lab" } });
-    const map = vi.mocked(governingScopeMap).mock.results[0].value;
-    expect(vi.mocked(getPageAccessBulk).mock.calls[0][4]).toBe(map);
-    expect(managers().governingByPageId).toBe(map);
+    const known = vi.mocked(getPageAccessBulk).mock.calls[0][4] as Map<string, unknown>;
+    expect([...known.keys()]).toEqual([folder().id]);
+    expect(managers().governingByPageId).toBe(vi.mocked(governingScopeMap).mock.results[0].value);
   });
 
-  it("hands the governing map to access when a project folder is scoped", async () => {
+  it("hands the loaded rows to access when a project folder is limited", async () => {
     mockPrisma.page.findMany.mockResolvedValue([
       pageRow({ id: "pf", workspaceType: "Project", workspaceId: "proj-1", scopeKind: "Private" }),
     ]);
     await loadDriveScope({ userSub: "u1", scope: { kind: "Project", projectId: "proj-1" } });
-    const map = vi.mocked(governingScopeMap).mock.results[0].value;
-    expect(vi.mocked(getPageAccessBulk).mock.calls[0][4]).toBe(map);
-    expect(managers().governingByPageId).toBe(map);
+    const known = vi.mocked(getPageAccessBulk).mock.calls[0][4] as Map<string, unknown>;
+    expect([...known.keys()]).toEqual(["pf"]);
+    expect(managers().governingByPageId).toBe(vi.mocked(governingScopeMap).mock.results[0].value);
   });
 
   it("Lab: Core manages every page, a creator manages their own, others manage nothing", async () => {

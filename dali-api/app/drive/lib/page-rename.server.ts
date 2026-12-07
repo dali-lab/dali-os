@@ -1,7 +1,6 @@
 import { HttpError } from "~/lib/http-error";
 import type { PageKind, WorkspaceType } from "~/generated/prisma/client";
-import { getPageAccess } from "~/lib/pageAccess.server";
-import { canEditProject } from "~/lib/project-access.server";
+import { pageCapabilities } from "~/drive/lib/item-access.server";
 import { uniqueTitle } from "~/drive/lib/page-names.server";
 import { loadManageableNotebook } from "~/drive/lib/notebook-access.server";
 
@@ -34,9 +33,7 @@ export async function canEditPageMetadata(
   request?: Request,
 ): Promise<boolean> {
   if (!isRenamableWorkspace(page)) return false;
-  if (page.workspaceType === "Project") return canEditProject(actorId, page.workspaceId!, request);
-  if (page.workspaceType === "Member" && page.workspaceId === actorId) return true;
-  return (await getPageAccess(actorId, page.id, request)).canEdit;
+  return (await pageCapabilities(actorId, page, request)).edit;
 }
 
 export async function resolveRenameTitle(

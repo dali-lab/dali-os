@@ -78,6 +78,9 @@ export async function createProjectPage(input: {
           meetingOccurrenceStart: input.meetingOccurrenceStart ?? null,
           meetingWhiteboardId: input.meetingWhiteboardId ?? null,
           notebookKey: input.notebookKey ?? null,
+          ...(parentPageId && !input.meetingNoteId && !input.meetingWhiteboardId && !input.notebookKey
+            ? { linkAccess: "Inherit" as const }
+            : {}),
         },
         actor: memberActor(input.createdById),
       },
@@ -418,8 +421,11 @@ export async function createLabPage(input: {
           position,
           parentPageId,
           createdById: input.createdById,
-          linkAccess: input.restricted ? "Restricted" : "LabMembers",
-          linkPermission: input.restricted ? "View" : "Edit",
+          ...(input.restricted
+            ? { linkAccess: "Restricted" as const, linkPermission: "View" as const }
+            : parentPageId
+              ? { linkAccess: "Inherit" as const, linkPermission: "View" as const }
+              : { linkAccess: "LabMembers" as const, linkPermission: "Edit" as const }),
         },
         actor: memberActor(input.createdById),
       },

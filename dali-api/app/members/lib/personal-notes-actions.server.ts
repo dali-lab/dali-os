@@ -87,6 +87,7 @@ export async function createNote(
       kind,
       position: last ? last.position + 1 : 0,
       createdById: ownerId,
+      ...(parentPageId ? { linkAccess: "Inherit" as const } : {}),
     },
     actor: memberActor(ownerId),
   });

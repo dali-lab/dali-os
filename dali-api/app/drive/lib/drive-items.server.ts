@@ -2,7 +2,7 @@ import { z } from "zod";
 import { prisma } from "~/lib/db.server";
 import { isCore, isProjectMember, isLabMemberOrAlum, getUserRoles } from "~/lib/roles";
 import { isOfferingManager } from "~/lib/offering-manager.server";
-import { canManageSharing } from "~/lib/page-share-access.server";
+import { pageCapabilities } from "~/drive/lib/item-access.server";
 import { canEditFile } from "~/lib/fileAccess.server";
 import { logAuditEvent } from "~/lib/audit";
 import { emit, memberActor, withEvents } from "~/lib/events/emit.server";
@@ -14,7 +14,6 @@ import {
   loadAncestorChain,
   chainDepth,
   chainHasAncestor,
-  chainGoverningScope,
   type ChainRow,
 } from "~/drive/lib/page-ancestry.server";
 import {
@@ -28,7 +27,7 @@ import {
 } from "~/drive/lib/drive-roots";
 import { clearTypeIfLeavingRoot } from "~/drive/lib/drive-receivers.server";
 import { uniqueTitle } from "~/drive/lib/page-names.server";
-import { getPageAccess, isUnderGoverningScope } from "~/lib/pageAccess.server";
+import { getPageAccess } from "~/lib/pageAccess.server";
 import { addToNotebook, loadManageableNotebook } from "~/drive/lib/notebook-access.server";
 import {
   createFileWithVersion,
@@ -251,17 +250,10 @@ async function movePageItem({
   }
 
   const isForm = page.kind === "Form";
-  const canManageSource = isForm
-    ? await canManageForm(userId, pageId, request)
-    : await canManageSharing(
-        {
-          id: page.id,
-          workspaceType: page.workspaceType,
-          workspaceId: page.workspaceId,
-          createdById: page.createdById,
-        },
-        userId,
-      );
+  const caps = isForm
+    ? null
+    : await pageCapabilities(userId, page, request, { withShare: true });
+  const canManageSource = isForm ? await canManageForm(userId, pageId, request) : caps!.organize;
   if (!canManageSource) {
     return fail(403, isForm ? "You can't move this form" : "You can't move this document");
   }
@@ -270,6 +262,9 @@ async function movePageItem({
   if (!resolved.ok) return resolved;
   const { dest, chain: parentChain } = resolved;
   const sameWorkspace = sameDrive(dest, driveOf(page));
+  if (!isForm && !sameWorkspace && !caps!.share) {
+    return fail(403, "You can't move this document");
+  }
   if (page.folderType && !sameWorkspace) return fail(400, SYSTEM_FOLDER_MOVE_ERROR);
 
   const needsFiles = !sameWorkspace && page.kind === "Folder";
@@ -412,15 +407,13 @@ async function movePageItem({
   const personalReset: Prisma.PageUncheckedUpdateInput = leavesMember
     ? { profileVisible: false, labListing: "None", labListingNote: null }
     : {};
-  const destScoped = chainGoverningScope(parentChain) !== null;
-  const destGeneralAccess: Prisma.PageUncheckedUpdateInput =
-    destScoped || dest.workspaceType !== "Lab"
+  const destGeneralAccess: Prisma.PageUncheckedUpdateInput = isForm
+    ? dest.workspaceType !== "Lab"
       ? { linkAccess: "Restricted", linkPermission: "View" }
-      : { linkAccess: "LabMembers", linkPermission: "Edit" };
+      : { linkAccess: "LabMembers", linkPermission: "Edit" }
+    : { linkAccess: "Inherit", linkPermission: "View" };
   const crossData: Prisma.PageUncheckedUpdateInput = sameWorkspace
-    ? destScoped
-      ? { linkAccess: "Restricted", linkPermission: "View" }
-      : {}
+    ? {}
     : {
         workspaceType: dest.workspaceType,
         workspaceId: dest.workspaceId,
@@ -436,8 +429,6 @@ async function movePageItem({
     ...personalReset,
     ...destGeneralAccess,
   };
-
-  const restrictOnlyIds = destScoped ? subtree.ids.filter((id) => !movedPageIds.includes(id)) : [];
 
   await withEvents(async (db) => {
     await db.page.update({
@@ -456,12 +447,6 @@ async function movePageItem({
       });
     }
     if (movedPageIds.length) await db.page.updateMany({ where: { id: { in: movedPageIds } }, data: childData });
-    if (restrictOnlyIds.length) {
-      await db.page.updateMany({
-        where: { id: { in: restrictOnlyIds } },
-        data: { linkAccess: "Restricted", linkPermission: "View" },
-      });
-    }
     if (movedFileIds.length) await db.projectFile.updateMany({ where: { id: { in: movedFileIds } }, data: fileData });
     if (!appendOnly) {
       for (const [index, id] of order.entries()) await db.page.update({ where: { id }, data: { position: index } });
@@ -756,9 +741,7 @@ async function trashPageItem({
   const isForm = page.kind === "Form";
   const allowed = isForm
     ? await canManageForm(userId, pageId, request)
-    : page.workspaceType === "Member"
-      ? page.workspaceId === userId
-      : await canEditPageMetadata(userId, page, request);
+    : (await pageCapabilities(userId, page, request)).delete;
   if (!allowed) return fail(isForm ? 403 : 404, isForm ? "You can't remove this form" : "Document not found");
   if (isRoot(page)) return fail(400, ROOT_DELETE_ERROR);
   if (page.archivedAt !== null) return { ok: true, alreadyInTrash: true, archivedDescendants: 0, archivedFiles: 0 };
@@ -863,7 +846,7 @@ export async function restoreItem(args: Common & { item: DriveItemRef }): Promis
     isForm = page.kind === "Form";
     const allowed = isForm
       ? await canManageForm(userId, item.id, request)
-      : (await getPageAccess(userId, item.id, request, { includeArchived: true })).canEdit;
+      : (await pageCapabilities(userId, page, request, { includeArchived: true })).edit;
     if (!allowed) return fail(403, "You can't restore this document");
     drive = driveOf(page);
     folderId = page.parentPageId;
@@ -956,9 +939,7 @@ export async function renameItem(
   const isForm = page.kind === "Form";
   const allowed = isForm
     ? await canManageForm(userId, item.id, request)
-    : page.workspaceType === "Member"
-      ? page.workspaceId === userId
-      : await canEditPageMetadata(userId, page, request);
+    : await canEditPageMetadata(userId, page, request);
   if (!allowed) return fail(isForm ? 403 : 404, isForm ? "You can't rename this form" : "Document not found");
   let title: string;
   try {
@@ -1029,7 +1010,6 @@ export async function createItem(
         createdById: userId,
         kind,
         parentPageId,
-        restricted: await isUnderGoverningScope(parentPageId),
       })
     ).id;
   } else if (dest.workspaceType === "Project") {

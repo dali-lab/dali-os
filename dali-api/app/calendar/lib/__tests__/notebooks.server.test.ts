@@ -27,7 +27,6 @@ vi.mock("~/lib/roles", () => ({ isCore: vi.fn(), isLabMemberOrAlum: vi.fn(), isP
 vi.mock("~/lib/pageAccess.server", () => ({
   getPageAccess: vi.fn(),
   getPageAccessBulk: vi.fn(),
-  isUnderGoverningScope: vi.fn(),
   PAGE_ACCESS_SELECT: { id: true },
 }));
 vi.mock("~/lib/pages.server", () => ({
@@ -47,7 +46,7 @@ vi.mock("~/calendar/lib/meeting-shares.server", () => ({ syncMeetingShares: vi.f
 import { prisma } from "~/lib/db.server";
 import { trashPage } from "~/drive/lib/page-trash.server";
 import { isCore, isLabMemberOrAlum, isProjectMember } from "~/lib/roles";
-import { getPageAccess, getPageAccessBulk, isUnderGoverningScope } from "~/lib/pageAccess.server";
+import { getPageAccess, getPageAccessBulk } from "~/lib/pageAccess.server";
 import {
   collectSubtree,
   createLabPage,
@@ -155,7 +154,6 @@ beforeEach(() => {
   vi.mocked(isCore).mockResolvedValue(false);
   vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
   vi.mocked(isProjectMember).mockResolvedValue(false);
-  vi.mocked(isUnderGoverningScope).mockResolvedValue(false);
   vi.mocked(pageDepth).mockResolvedValue(0);
   vi.mocked(createLabPage).mockResolvedValue({ id: "new-nb" });
   vi.mocked(createProjectPage).mockResolvedValue({ id: "new-nb" });
@@ -204,7 +202,6 @@ describe("createNotebook", () => {
       createdById: "u1",
       parentPageId: null,
       kind: "Notebook",
-      restricted: false,
     });
     expect(m.page.update).not.toHaveBeenCalled();
   });
@@ -221,11 +218,15 @@ describe("createNotebook", () => {
     expect(createLabPage).not.toHaveBeenCalled();
   });
 
-  it("starts Restricted inside a scoped folder", async () => {
+  it("keeps its default general access inside a folder, whatever the folder's access", async () => {
     pages({ folder1: { workspaceType: "Lab", workspaceId: null, kind: "Folder", archivedAt: null } });
-    vi.mocked(isUnderGoverningScope).mockResolvedValue(true);
     await createNotebook({ ...lab, parentPageId: "folder1" });
-    expect(vi.mocked(createLabPage).mock.calls[0][0]).toMatchObject({ parentPageId: "folder1", restricted: true });
+    expect(vi.mocked(createLabPage).mock.calls[0][0]).toEqual({
+      title: "Standups",
+      createdById: "u1",
+      parentPageId: "folder1",
+      kind: "Notebook",
+    });
   });
 
   it("creates in a project for a project member", async () => {
