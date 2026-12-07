@@ -38,7 +38,7 @@ import { summarizeAudience } from "~/drive/lib/page-audience.server";
 import { loadDriveScope, buildLinkedProcessMap } from "~/drive/lib/drive.server";
 
 const mockPrisma = prisma as unknown as {
-  page: { findMany: ReturnType<typeof vi.fn> };
+  page: { findMany: ReturnType<typeof vi.fn>; groupBy: ReturnType<typeof vi.fn> };
   projectFile: { findMany: ReturnType<typeof vi.fn> };
   form: { findMany: ReturnType<typeof vi.fn> };
   applicationCycle: { findMany: ReturnType<typeof vi.fn> };
@@ -194,6 +194,55 @@ describe("loadDriveScope — notebooks", () => {
 
     const items = await loadDriveScope({ userSub: "u1", scope: { kind: "Lab" } });
     expect(items.find((i) => i.id === "nb-2")).toBeUndefined();
+  });
+});
+
+describe("loadDriveScope — notebook tabs", () => {
+  const scopes = [
+    { kind: "Lab" as const },
+    { kind: "Project" as const, projectId: "proj-1" },
+    { kind: "EducationOffering" as const, offeringId: "off-1" },
+    { kind: "Member" as const },
+  ];
+
+  it("leaves a notebook's tabs out of every page query", async () => {
+    for (const scope of scopes) {
+      mockPrisma.page.findMany.mockClear();
+      await loadDriveScope({ userSub: "u1", scope });
+      const queries = mockPrisma.page.findMany.mock.calls.map((c) => c[0].where).filter((w) => w.kind?.in);
+      expect(queries.length).toBeGreaterThan(0);
+      for (const where of queries) expect(where.NOT).toEqual({ parent: { kind: "Notebook" } });
+    }
+  });
+
+  it("drops the tabs of a notebook from rows a caller already fetched", async () => {
+    const rows = [
+      pageRow({ id: "nb", kind: "Notebook" }),
+      pageRow({ id: "tab", parentPageId: "nb" }),
+      pageRow({ id: "plain", parentPageId: "folder" }),
+    ];
+    const items = await loadDriveScope({ userSub: "u1", scope: { kind: "Project", projectId: "proj-1" }, preloadedProjectPages: rows as never });
+    expect(items.map((i) => i.id).sort()).toEqual(["nb", "plain"]);
+  });
+
+  it("counts every notebook's tabs with one grouped query", async () => {
+    mockPrisma.page.findMany.mockResolvedValue([pageRow({ id: "nb1", kind: "Notebook" }), pageRow({ id: "nb2", kind: "Notebook" }), pageRow({ id: "doc" })]);
+    mockPrisma.page.groupBy.mockResolvedValue([{ parentPageId: "nb1", _count: { _all: 3 } }]);
+    const items = await loadDriveScope({ userSub: "u1", scope: { kind: "Lab" } });
+    expect(mockPrisma.page.groupBy).toHaveBeenCalledTimes(1);
+    expect(mockPrisma.page.groupBy.mock.calls[0][0]).toMatchObject({
+      by: ["parentPageId"],
+      where: { parentPageId: { in: ["nb1", "nb2"] }, archivedAt: null },
+    });
+    expect(items.find((i) => i.id === "nb1")).toMatchObject({ tabCount: 3 });
+    expect(items.find((i) => i.id === "nb2")).toMatchObject({ tabCount: 0 });
+    expect(items.find((i) => i.id === "doc")).not.toHaveProperty("tabCount");
+  });
+
+  it("does not count when there is no notebook", async () => {
+    mockPrisma.page.findMany.mockResolvedValue([pageRow({ id: "doc" })]);
+    await loadDriveScope({ userSub: "u1", scope: { kind: "Lab" } });
+    expect(mockPrisma.page.groupBy).not.toHaveBeenCalled();
   });
 });
 

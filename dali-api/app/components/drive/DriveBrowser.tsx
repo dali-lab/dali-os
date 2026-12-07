@@ -120,6 +120,10 @@ export type DriveBrowserProps = {
   /** Called once when the Share dialog closes after sharing changed, so the
    *  host can reload the listing and refresh each row's audience. */
   onSharingChanged?: () => void;
+  /** A write inside the browser changed these drives (all loaded drives when omitted); the host refetches only them. */
+  onChanged?: (scopeIds?: string[]) => void;
+  /** Drives whose contents a search found items in and that are not loaded yet. */
+  onNeedScopes?: (scopeIds: string[]) => void;
   /**
    * When set, the browser is locked to the single scope whose id matches this
    * value. Column 0 (the scope list) is suppressed — the user is already inside
@@ -175,6 +179,8 @@ export function DriveBrowser({
   onShareItem,
   onTagClick,
   onSharingChanged,
+  onChanged,
+  onNeedScopes,
   embeddedScopeId,
   onTogglePartnerVisible,
   hasActivePartner,
@@ -209,7 +215,8 @@ export function DriveBrowser({
     if (failed) toast.error(failed.error ?? "Something went wrong");
     if (results.some((r) => r.ok)) {
       toast.success(`Added to ${notebook.title}`);
-      void revalidator.revalidate();
+      if (onChanged) onChanged(currentScopeId ? [currentScopeId] : undefined);
+      else void revalidator.revalidate();
     }
   }
 
@@ -385,6 +392,11 @@ export function DriveBrowser({
   const searchExpanded = searchFocused || search.length > 0;
   const inRow = usePageRowScoped() && !!rowControls;
   const contentHits = useContentSearch(searching ? search : "");
+  useEffect(() => {
+    const unloaded = new Set(scopes.filter((sc) => sc.loaded === false).map((sc) => sc.id));
+    const wanted = [...new Set(contentHits.flatMap((h) => (h.scopeId && unloaded.has(h.scopeId) ? [h.scopeId] : [])))];
+    if (wanted.length > 0) onNeedScopes?.(wanted);
+  }, [contentHits, scopes, onNeedScopes]);
   const allHits = useMemo(
     () =>
       searching
@@ -1059,7 +1071,9 @@ export function DriveBrowser({
                       testid={`drive-col-${levelIdx}`}
                       isEmpty={items.length === 0}
                       emptyMessage={
-                        sId === SHARED_SPACE_KEY
+                        scopes.find((sc) => sc.id === sId)?.loaded === false
+                          ? "Loading…"
+                          : sId === SHARED_SPACE_KEY
                           ? "Documents shared with you by name appear here."
                           : sId === FAVORITES_SPACE_KEY
                             ? "Items you favorite appear here."

@@ -33,6 +33,28 @@ import type { PageKind, Prisma } from "~/generated/prisma/client";
 /** Every page kind a Drive listing (and the Trash) surfaces. */
 export const DRIVE_PAGE_KINDS: PageKind[] = ["Folder", "FreeForm", "Structured", "Whiteboard", "Notebook", "Form", "Slides"];
 
+/** Notebook tabs are the notebook's contents, not Drive items: a Drive tree never lists them. */
+const NOT_A_NOTEBOOK_TAB = { parent: { kind: "Notebook" } } as const;
+
+/** Rows minus the tabs of a notebook that is itself among them. */
+function withoutNotebookTabs<T extends { id: string; kind: PageKind; parentPageId: string | null }>(rows: T[]): T[] {
+  const notebooks = new Set(rows.filter((r) => r.kind === "Notebook").map((r) => r.id));
+  return notebooks.size === 0 ? rows : rows.filter((r) => !r.parentPageId || !notebooks.has(r.parentPageId));
+}
+
+/** Fill `tabCount` on each notebook with one grouped count, since the tabs are not loaded. */
+export async function withNotebookTabCounts(items: DriveItem[]): Promise<DriveItem[]> {
+  const notebookIds = items.filter((i) => i.type === "doc" && i.isNotebook).map((i) => i.id);
+  if (notebookIds.length === 0) return items;
+  const counts = await prisma.page.groupBy({
+    by: ["parentPageId"],
+    where: { parentPageId: { in: notebookIds }, archivedAt: null },
+    _count: { _all: true },
+  });
+  const byNotebook = new Map(counts.map((c) => [c.parentPageId, c._count._all]));
+  return items.map((i) => (i.type === "doc" && i.isNotebook ? { ...i, tabCount: byNotebook.get(i.id) ?? 0 } : i));
+}
+
 /** The tag relation both Drive page loaders select: live tags only, one include per page query. */
 const PAGE_TAGS_SELECT = {
   where: { tag: { archivedAt: null } },
@@ -409,6 +431,7 @@ async function loadLabPages(
       workspaceId: null,
       archivedAt: null,
       kind: { in: DRIVE_PAGE_KINDS },
+      NOT: NOT_A_NOTEBOOK_TAB,
     },
     orderBy: { position: "asc" },
     select: {
@@ -595,7 +618,7 @@ async function loadProjectPages(
   preloaded: ProjectPageRow[] | undefined,
   linkedProcessMap: LinkedProcessMap | undefined,
 ): Promise<DriveItem[]> {
-  const rows =
+  const rows = withoutNotebookTabs(
     preloaded ??
     (await prisma.page.findMany({
       where: {
@@ -603,10 +626,12 @@ async function loadProjectPages(
         workspaceId: projectId,
         archivedAt: null,
         kind: { in: DRIVE_PAGE_KINDS },
+        NOT: NOT_A_NOTEBOOK_TAB,
       },
       orderBy: { position: "asc" },
       select: PROJECT_PAGE_SELECT,
-    }));
+    })),
+  );
 
   const { visible, audiences, trailing, caps } = await resolveVisibleRows(
     rows,
@@ -667,6 +692,7 @@ async function loadEducationPages(
       workspaceId: offeringId,
       archivedAt: null,
       kind: { in: DRIVE_PAGE_KINDS },
+      NOT: NOT_A_NOTEBOOK_TAB,
     },
     orderBy: { position: "asc" },
     select: {
@@ -749,6 +775,7 @@ async function loadMemberPages(userSub: string, request: Request | undefined): P
       workspaceId: userSub,
       archivedAt: null,
       kind: { in: DRIVE_PAGE_KINDS },
+      NOT: NOT_A_NOTEBOOK_TAB,
     },
     orderBy: { position: "asc" },
     select: {
@@ -1167,7 +1194,11 @@ export interface LoadDriveScopeOptions {
  *     set (derived upstream by the caller from the docs-hub project query).
  *   - Forms: listed by page access like any page.
  */
-export async function loadDriveScope({
+export async function loadDriveScope(options: LoadDriveScopeOptions): Promise<DriveItem[]> {
+  return withNotebookTabCounts(await loadScopeItems(options));
+}
+
+async function loadScopeItems({
   userSub,
   scope,
   canManageAgreements = false,

@@ -7,7 +7,7 @@ import { runTrash, type RehomedDrive } from "~/components/drive/trash-batch";
 import { quoted } from "~/components/drive/action-toast";
 import { type DriveHistory } from "~/components/drive/use-drive-history";
 import { useToast } from "~/components/ui/toast";
-import { isProcessRootSpace } from "~/drive/lib/drive-spaces";
+import { isProcessRootSpace, isProjectsSpace } from "~/drive/lib/drive-spaces";
 import type { DriveScope } from "~/routes/drive.hub";
 
 export const ALREADY_THERE = "It's already there";
@@ -20,7 +20,7 @@ export type ScopeKind = "mine" | "lab" | "project" | "projects-group" | "educati
 export function scopeKindOf(id: string): ScopeKind {
   if (id === "mine") return "mine";
   if (id === "lab" || isProcessRootSpace(id)) return "lab";
-  if (id === "projects") return "projects-group";
+  if (isProjectsSpace(id)) return "projects-group";
   if (id === "education") return "education-group";
   return "project";
 }

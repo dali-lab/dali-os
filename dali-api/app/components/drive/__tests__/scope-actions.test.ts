@@ -13,6 +13,7 @@ describe("scopeKindOf", () => {
     expect(scopeKindOf("mine")).toBe("mine");
     expect(scopeKindOf("lab")).toBe("lab");
     expect(scopeKindOf("projects")).toBe("projects-group");
+    expect(scopeKindOf("projects-all")).toBe("projects-group");
     expect(scopeKindOf("education")).toBe("education-group");
   });
 
@@ -56,6 +57,7 @@ describe("groupRootBlock", () => {
 
   it("blocks the top of the Projects and Education groups with a reason", () => {
     expect(groupRootBlock({ id: "projects", items }, null)).toBe("Open a project first");
+    expect(groupRootBlock({ id: "projects-all", items }, null)).toBe("Open a project first");
     expect(groupRootBlock({ id: "education", items }, null)).toBe("Open a course first");
   });
 

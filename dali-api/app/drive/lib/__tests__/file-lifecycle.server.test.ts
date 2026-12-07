@@ -236,6 +236,11 @@ describe("purgeFile", () => {
     });
   });
 
+  it("records the system as the actor when no member purges it", async () => {
+    await purgeFile({ fileId: "f1", actorId: null });
+    expect(vi.mocked(emit).mock.calls[0][1]).toMatchObject({ actor: { kind: "system" } });
+  });
+
   it("emits nothing when the delete throws", async () => {
     db.projectFile.delete.mockRejectedValueOnce(new Error("boom"));
     await expect(purgeFile({ fileId: "f1", actorId: "u1" })).rejects.toThrow("boom");

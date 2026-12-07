@@ -1,5 +1,6 @@
 import type { PickerDrive, PickerFolder } from "~/components/drive/FolderPicker";
 import { canDo, type DriveItemCan } from "~/drive/lib/item-can";
+import { isProjectsSpace } from "~/drive/lib/drive-spaces";
 
 /** The slice of a Drive scope the picker needs. Structural so this module stays
  *  client-safe: `DriveTreeScope` (drive-scopes.server) satisfies it. */
@@ -22,7 +23,7 @@ export type PickerScope = {
 
 /** A project or offering row of the Projects and Education drives, not a user's folder. */
 export function isSyntheticFolder(f: Pick<PickerFolder, "driveId" | "parentId">): boolean {
-  return f.parentId === null && (f.driveId === "projects" || f.driveId === "education");
+  return f.parentId === null && (isProjectsSpace(f.driveId) || f.driveId === "education");
 }
 
 export type PickerRows = { drives: PickerDrive[]; folders: PickerFolder[] };
@@ -149,7 +150,7 @@ export function applyMoveConstraint(rows: PickerRows, constraint: MoveConstraint
     keepDrive = (d) => {
       if (!rootKeep(d) || !ws) return false;
       if (ws.type === "Lab") return d.id === "lab" || !!d.rootFolderId;
-      if (ws.type === "Project") return d.id === "projects";
+      if (ws.type === "Project") return isProjectsSpace(d.id);
       if (ws.type === "EducationOffering") return d.id === "education";
       return false;
     };
@@ -170,7 +171,7 @@ export function onlyEditable(rows: PickerRows, scopes: PickerScope[]): PickerRow
   const folderIds = new Set<string>();
   const driveIds = new Set<string>();
   for (const scope of scopes) {
-    const grouped = scope.id === "projects" || scope.id === "education";
+    const grouped = isProjectsSpace(scope.id) || scope.id === "education";
     if (!grouped) driveIds.add(scope.id);
     for (const item of scope.items) {
       if (item.type !== "folder" || !canDo(item, "edit")) continue;

@@ -798,6 +798,7 @@ export default [
   route("api/drive/download", "routes/api.drive.download.ts"),
   route("api/drive/preview", "routes/api.drive.preview.ts"),
   route("api/drive/search", "routes/api.drive.search.ts"),
+  route("api/drive/scope", "routes/api.drive.scope.ts"),
   // Drive Trash: list/restore/purge archived items (docs, files, forms).
   route("api/drive/trash", "routes/api.drive.trash.ts"),
   route("api/pages/:id/template", "routes/api.pages.$id.template.ts"),

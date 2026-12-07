@@ -563,6 +563,25 @@ export async function favoritePageIds(userId: string): Promise<Set<string>> {
   return new Set(rows.map((r) => r.pageId!));
 }
 
+/** The workspaces the viewer's favorited pages live in, so the Favorites drive loads only those drives. */
+export async function favoritePageWorkspaces(userId: string) {
+  const ids = [...(await favoritePageIds(userId))];
+  const pages = ids.length
+    ? await prisma.page.findMany({ where: { id: { in: ids } }, select: { workspaceType: true, workspaceId: true } })
+    : [];
+  const projects = new Set<string>();
+  const offerings = new Set<string>();
+  let member = false;
+  let lab = false;
+  for (const p of pages) {
+    if (p.workspaceType === "Member") member = true;
+    else if (p.workspaceType === "Lab") lab = true;
+    else if (p.workspaceType === "Project" && p.workspaceId) projects.add(p.workspaceId);
+    else if (p.workspaceType === "EducationOffering" && p.workspaceId) offerings.add(p.workspaceId);
+  }
+  return { member, lab, projects, offerings };
+}
+
 /** Whether this user has pinned this page. */
 export async function isFavorited(userId: string, pageId: string): Promise<boolean> {
   const row = await prisma.userFavorite.findUnique({

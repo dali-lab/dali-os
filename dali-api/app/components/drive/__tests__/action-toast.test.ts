@@ -169,6 +169,11 @@ describe("driveName", () => {
     expect(driveName(scopes, { workspaceType: "Member", workspaceId: "me" })).toBe("My Drive");
   });
 
+  it("finds a project that is under All projects", () => {
+    const withAll = [...scopes, { id: "projects-all", label: "All projects", items: [{ id: "ot", title: "Other Project", parentFolderId: null }] }];
+    expect(driveName(withAll, { workspaceType: "Project", workspaceId: "ot" })).toBe("Other Project");
+  });
+
   it("falls back to a plain phrase for a project the viewer cannot see", () => {
     expect(driveName(scopes, { workspaceType: "Project", workspaceId: "other" })).toBe("its project");
   });

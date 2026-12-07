@@ -1719,7 +1719,7 @@ List all lab domains with their lead assignments and activity counts (applicatio
 
 ### `list_drive_trash`
 
-List archived (trashed) drive items the caller can access: docs, folders, files, and forms. Pages require at least view access; files require edit access; forms require Core/Admin/Instructor role. Returns items sorted newest-archived first. Only the newest 500 archived rows of each kind (pages, files, forms) are checked, and scanLimited is true when any kind hit that bound, so older items may not appear. Pass page.nextCursor as cursor to read the next page until page.hasMore is false.
+List what the caller can restore from the trash: docs, folders, files, and forms they can edit, newest first. Items trashed together are one row: a folder shows how many items were trashed inside it (inside) and restoring it brings them all back. Pass drive to look at one drive: mine, lab, projects, education, project:&lt;id&gt; or education:&lt;id&gt;. Items are deleted for good 30 days after they are trashed. Pass page.nextCursor as cursor to read the next page until page.hasMore is false.
 
 - **Scope:** `mcp:read`
 - **Who can use it:** Any member the tool's own checks allow
@@ -1729,6 +1729,7 @@ List archived (trashed) drive items the caller can access: docs, folders, files,
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
 | `cursor` | string | No | Pass page.nextCursor from the previous response to get the next page. |
+| `drive` | string | No | Only this drive: mine, lab, projects, education, project:&lt;id&gt; or education:&lt;id&gt;. |
 | `limit` | integer | No | Page size (default 50, max 200). Minimum 1. Maximum 200. |
 
 ### `list_education_offerings`
@@ -4067,7 +4068,7 @@ Promote a partner application to a Project. Seeds the project from the applicati
 
 ### `purge_drive_item`
 
-Permanently delete an item that is already in the trash. This cannot be undone. Pages need edit access, files need edit-file access, forms need edit access on the form and fail while still bound to active hiring or education workflows. Trash an item first with manage_drive_trash.
+Permanently delete an item that is already in the trash, with everything that was trashed inside it. This cannot be undone. Pages need edit access, files need edit-file access, forms need edit access on the form and fail while still bound to active hiring or education workflows. Trash an item first with manage_drive_trash.
 
 - **Scope:** `mcp:write`
 - **Who can use it:** Any member the tool's own checks allow

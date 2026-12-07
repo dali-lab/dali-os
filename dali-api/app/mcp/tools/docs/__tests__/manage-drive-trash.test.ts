@@ -2,11 +2,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("~/drive/lib/drive-items.server", () => ({
   trashItem: vi.fn(),
-  restoreItem: vi.fn(),
   failureParts: vi.fn(async (f: { error?: string; status?: number }) => ({ error: f.error, status: f.status })),
 }));
+vi.mock("~/drive/lib/drive-trash.server", () => ({ restoreTrashed: vi.fn() }));
 
-import { trashItem, restoreItem } from "~/drive/lib/drive-items.server";
+import { trashItem } from "~/drive/lib/drive-items.server";
+import { restoreTrashed } from "~/drive/lib/drive-trash.server";
 import { MANAGE_DRIVE_TRASH_TOOL_DEF, runManageDriveTrash } from "../manage-drive-trash";
 
 const trashed = { ok: true as const, alreadyInTrash: false, archivedDescendants: 0, archivedFiles: 0 };
@@ -14,7 +15,7 @@ const trashed = { ok: true as const, alreadyInTrash: false, archivedDescendants:
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(trashItem).mockResolvedValue(trashed);
-  vi.mocked(restoreItem).mockResolvedValue({ ok: true, alreadyLive: false, restoredFolders: 0, rehomedTo: null });
+  vi.mocked(restoreTrashed).mockResolvedValue({ ok: true, alreadyLive: false, restoredFolders: 0, rehomedTo: null });
 });
 
 describe("manage_drive_trash", () => {
@@ -58,7 +59,7 @@ describe("manage_drive_trash", () => {
   });
 
   it("restores through the service and reports the restored folders and a re-home", async () => {
-    vi.mocked(restoreItem).mockResolvedValue({
+    vi.mocked(restoreTrashed).mockResolvedValue({
       ok: true,
       alreadyLive: false,
       restoredFolders: 2,
@@ -68,7 +69,7 @@ describe("manage_drive_trash", () => {
       ok: true,
       restoredFolders: 2,
     });
-    vi.mocked(restoreItem).mockResolvedValue({
+    vi.mocked(restoreTrashed).mockResolvedValue({
       ok: true,
       alreadyLive: false,
       restoredFolders: 0,
@@ -79,11 +80,11 @@ describe("manage_drive_trash", () => {
       rehomed: true,
       rehomedTo: { workspaceType: "Lab", workspaceId: null },
     });
-    expect(restoreItem).toHaveBeenCalledWith({ item: { type: "page", id: "p1" }, userId: "u1", via: "mcp" });
+    expect(restoreTrashed).toHaveBeenCalledWith({ type: "doc", id: "p1", userId: "u1", via: "mcp" });
   });
 
   it("passes on a restore refusal", async () => {
-    vi.mocked(restoreItem).mockResolvedValue({ ok: false, status: 403, error: "You can't restore this document" });
+    vi.mocked(restoreTrashed).mockResolvedValue({ ok: false, status: 403, error: "You can't restore this document" });
     await expect(runManageDriveTrash("u1", { action: "restore", type: "doc", id: "p1" })).rejects.toMatchObject({ status: 403 });
   });
 });

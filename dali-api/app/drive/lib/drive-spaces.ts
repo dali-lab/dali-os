@@ -78,6 +78,9 @@ export type DriveSpaceDef = {
   rootKey?: DriveRootKey;
 };
 
+/** The id of the "All projects" space: every project the viewer is not on. */
+export const ALL_PROJECTS_SPACE_KEY = "projects-all";
+
 // ── Registry ──────────────────────────────────────────────────────────────────
 
 /**
@@ -121,6 +124,12 @@ export const DRIVE_SPACES: DriveSpaceDef[] = [
     backing: "workspace-multi",
     // Visible to anyone who can be staffed on a project (all members for now;
     // Wave 1 will filter to the viewer's actual project workspaces).
+  },
+  {
+    key: ALL_PROJECTS_SPACE_KEY,
+    label: "All projects",
+    icon: FolderKanban,
+    backing: "workspace-multi",
   },
   {
     key: "education",
@@ -171,6 +180,11 @@ export function isProcessRootSpace(scopeId: string): boolean {
 /** The id of the "Shared with me" space (its registry key doubles as the scope id). */
 export const SHARED_SPACE_KEY = "shared";
 
+/** Projects and All projects: the drives that list one folder per project. */
+export function isProjectsSpace(scopeId: string): boolean {
+  return scopeId === "projects" || scopeId === ALL_PROJECTS_SPACE_KEY;
+}
+
 /** The id of the "Favorites" space. */
 export const FAVORITES_SPACE_KEY = "favorites";
 
@@ -187,6 +201,7 @@ export function sharedSpaceItems(items: DriveItem[]): DriveItem[] {
 export const DRIVE_SPACE_AREA: Record<string, string> = {
   lab: "projects",
   projects: "projects",
+  "projects-all": "projects",
   mentorship: "projects",
   education: "education",
   hiring: "hiring",

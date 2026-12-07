@@ -1,261 +1,50 @@
-import { describe, it, expect, beforeEach, vi } from "vitest";
-vi.mock("~/lib/events/emit.server", async (orig) => ({
-  ...(await orig<typeof import("~/lib/events/emit.server")>()),
-  emit: vi.fn().mockResolvedValue(undefined),
-}));
-import { prisma as __txDb } from "~/lib/db.server";
-import { beforeEach as __txBefore } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("~/mcp/registry", () => {
-  class McpInvalidError extends Error {
-    status: number;
-    constructor(message = "Invalid params") {
-      super(message);
-      this.name = "McpInvalidError";
-      this.status = 400;
-    }
-  }
-  function requireForAction(action: string, args: Record<string, unknown>, spec: Record<string, string[]>) {
-    const required = spec[action];
-    if (!required) throw new McpInvalidError(`Unknown action '${action}'`);
-    const missing = required.filter((k) => args[k] === undefined || args[k] === null);
-    if (missing.length) throw new McpInvalidError(`action '${action}' requires: ${missing.join(", ")}`);
-  }
-  return { requireForAction, REGISTRY_TOOLS: [], findRegistryTool: () => undefined, registryToolDefs: () => [] };
+vi.mock("~/drive/lib/drive-trash.server", () => ({ listTrash: vi.fn() }));
+
+import { listTrash } from "~/drive/lib/drive-trash.server";
+import { LIST_DRIVE_TRASH_TOOL, runListDriveTrash } from "~/mcp/tools/docs/list-drive-trash";
+
+const row = (id: string, over: Record<string, unknown> = {}) => ({
+  id,
+  type: "doc",
+  title: id,
+  parentFolderId: null,
+  archivedAt: "2026-01-01T00:00:00.000Z",
+  inside: 0,
+  drive: "lab",
+  ...over,
 });
-
-vi.mock("~/lib/db.server", () => ({
-  prisma: {
-    page: {
-      findMany: vi.fn(),
-      findUnique: vi.fn(),
-      update: vi.fn(),
-      delete: vi.fn(),
-    },
-    projectFile: {
-      findMany: vi.fn(),
-      findUnique: vi.fn(),
-      update: vi.fn(),
-      delete: vi.fn(),
-    },
-    form: {
-      findMany: vi.fn(),
-      findUnique: vi.fn(),
-      update: vi.fn(),
-      delete: vi.fn(),
-    },
-    emailTemplate: {
-      findUnique: vi.fn(),
-      update: vi.fn(),
-    },
-  },
-}));
-
-vi.mock("~/lib/roles", () => ({
-  isCore: vi.fn(),
-  isLabMemberOrAlum: vi.fn(),
-  isProjectMember: vi.fn(),
-}));
-
-vi.mock("~/lib/pageAccess.server", () => ({
-  getPageAccess: vi.fn(),
-  PAGE_ACCESS_SELECT: { id: true },
-}));
-
-vi.mock("~/lib/fileAccess.server", () => ({
-  canEditFile: vi.fn(),
-}));
-
-vi.mock("~/lib/audit", () => ({
-  logAuditEvent: vi.fn().mockResolvedValue(undefined),
-}));
-
-vi.mock("~/calendar/lib/notebooks.server", () => ({ trashNotebook: vi.fn() }));
-vi.mock("~/members/lib/personal-notes-actions.server", () => ({ archiveNote: vi.fn() }));
-vi.mock("~/members/lib/personal-notes.server", () => ({
-  requireNoteOwner: vi.fn(),
-  NoteForbiddenError: class NoteForbiddenError extends Error {},
-  NoteNotFoundError: class NoteNotFoundError extends Error {},
-}));
-vi.mock("~/forms/lib/form-page.server", () => ({
-  deleteForm: vi.fn(),
-  setFormArchived: vi.fn(),
-}));
-
-// Mock the dynamic import for formDeletionBlockers
-vi.mock("~/forms/lib/form-usages.server", () => ({
-  formDeletionBlockers: vi.fn().mockResolvedValue([]),
-}));
-
-import { prisma } from "~/lib/db.server";
-import { isCore, isProjectMember } from "~/lib/roles";
-import { getPageAccess } from "~/lib/pageAccess.server";
-import { canEditFile } from "~/lib/fileAccess.server";
-import {
-  LIST_DRIVE_TRASH_TOOL,
-  runListDriveTrash,
-} from "~/mcp/tools/docs/list-drive-trash";
-
-const mockPrisma = prisma as unknown as {
-  page: {
-    findMany: ReturnType<typeof vi.fn>;
-    findUnique: ReturnType<typeof vi.fn>;
-    update: ReturnType<typeof vi.fn>;
-    delete: ReturnType<typeof vi.fn>;
-  };
-  projectFile: {
-    findMany: ReturnType<typeof vi.fn>;
-    findUnique: ReturnType<typeof vi.fn>;
-    update: ReturnType<typeof vi.fn>;
-    delete: ReturnType<typeof vi.fn>;
-  };
-  form: {
-    findMany: ReturnType<typeof vi.fn>;
-    findUnique: ReturnType<typeof vi.fn>;
-    update: ReturnType<typeof vi.fn>;
-    delete: ReturnType<typeof vi.fn>;
-  };
-  emailTemplate: {
-    findUnique: ReturnType<typeof vi.fn>;
-    update: ReturnType<typeof vi.fn>;
-  };
-};
 
 beforeEach(() => {
-  vi.clearAllMocks();
-  mockPrisma.form.findMany.mockResolvedValue([]);
+  vi.resetAllMocks();
+  vi.mocked(listTrash).mockResolvedValue({ items: [], nextCursor: null });
 });
-
-// ─── list_drive_trash ─────────────────────────────────────────────────────────
 
 describe("list_drive_trash", () => {
-  it("requires the mcp:read scope", () => {
+  it("requires the mcp:read scope and takes a drive and the usual paging", () => {
     expect(LIST_DRIVE_TRASH_TOOL.requiredScope).toBe("mcp:read");
+    expect(Object.keys(LIST_DRIVE_TRASH_TOOL.inputSchema.properties).sort()).toEqual(["cursor", "drive", "limit"]);
   });
 
-  it("returns accessible archived items sorted by archivedAt desc", async () => {
-    mockPrisma.page.findUnique.mockResolvedValue({ id: "f1", archivedAt: new Date() });
-    mockPrisma.page.findMany.mockResolvedValue([
-      { id: "p1", title: "Old doc", archivedAt: new Date("2026-01-01"), kind: "FreeForm" },
-    ]);
-    vi.mocked(getPageAccess).mockResolvedValue({ canView: true, canComment: false, canEdit: false } as never);
-    mockPrisma.projectFile.findMany.mockResolvedValue([]);
-    mockPrisma.form.findMany.mockResolvedValue([
-      { id: "f1", name: "App Form", archivedAt: new Date("2026-03-01") },
-    ]);
-
-    const out = await runListDriveTrash("u1");
-    expect(out.items).toHaveLength(2);
-    expect(out.items[0].id).toBe("f1"); // newer archivedAt
-    expect(out.items[1].id).toBe("p1");
-  });
-
-  it("includes archived notebooks", async () => {
-    mockPrisma.page.findMany.mockResolvedValue([
-      { id: "nb1", title: "Weekly sync", archivedAt: new Date("2026-01-01"), kind: "Notebook" },
-    ]);
-    vi.mocked(getPageAccess).mockResolvedValue({ canView: true, canComment: false, canEdit: false } as never);
-    mockPrisma.projectFile.findMany.mockResolvedValue([]);
-
-    const out = await runListDriveTrash("u1");
-    expect(out.items.map((i) => i.id)).toEqual(["nb1"]);
-    expect(mockPrisma.page.findMany.mock.calls[0][0].where.kind.in).toContain("Notebook");
-  });
-
-  it("excludes pages the caller cannot view", async () => {
-    mockPrisma.page.findMany.mockResolvedValue([
-      { id: "p1", title: "Secret", archivedAt: new Date("2026-01-01"), kind: "FreeForm" },
-    ]);
-    vi.mocked(getPageAccess).mockResolvedValue({ canView: false, canComment: false, canEdit: false } as never);
-    mockPrisma.projectFile.findMany.mockResolvedValue([]);
-
-    const out = await runListDriveTrash("u1");
-    expect(out.items).toHaveLength(0);
-  });
-
-  describe("paging and the scan bound", () => {
-    const pageRow = (id: string, archivedAt: string) => ({ id, title: id, archivedAt: new Date(archivedAt), kind: "FreeForm" });
-
-    it("filters by access before paging, so a page is full of visible items", async () => {
-      mockPrisma.page.findMany.mockResolvedValue([
-        pageRow("p1", "2026-05-05"),
-        pageRow("hidden", "2026-05-04"),
-        pageRow("p2", "2026-05-03"),
-        pageRow("p3", "2026-05-02"),
-      ]);
-      mockPrisma.projectFile.findMany.mockResolvedValue([]);
-      vi.mocked(getPageAccess).mockImplementation((async (_u: string, id: string) => ({
-        canView: id !== "hidden", canComment: false, canEdit: false,
-      })) as never);
-
-      const first = await runListDriveTrash("u1", { limit: 2 });
-      expect(first.items.map((i) => i.id)).toEqual(["p1", "p2"]);
-      expect(first.page).toMatchObject({ hasMore: true, limit: 2, total: 3 });
-
-      const second = await runListDriveTrash("u1", { limit: 2, cursor: first.page.nextCursor! });
-      expect(second.items.map((i) => i.id)).toEqual(["p3"]);
-      expect(second.page).toMatchObject({ nextCursor: null, hasMore: false });
-    });
-
-    it("breaks archivedAt ties by id so pages do not shift", async () => {
-      mockPrisma.page.findMany.mockResolvedValue([pageRow("b", "2026-05-05"), pageRow("a", "2026-05-05")]);
-      mockPrisma.projectFile.findMany.mockResolvedValue([]);
-      vi.mocked(getPageAccess).mockResolvedValue({ canView: true, canComment: false, canEdit: false } as never);
-      const out = await runListDriveTrash("u1");
-      expect(out.items.map((i) => i.id)).toEqual(["a", "b"]);
-    });
-
-    it("bounds each kind's scan at 500 newest rows with an id tiebreak", async () => {
-      mockPrisma.page.findMany.mockResolvedValue([]);
-      mockPrisma.projectFile.findMany.mockResolvedValue([]);
-      await runListDriveTrash("u1");
-      for (const model of [mockPrisma.page, mockPrisma.projectFile, mockPrisma.form]) {
-        expect(model.findMany.mock.calls[0][0]).toMatchObject({
-          take: 500,
-          orderBy: [{ archivedAt: "desc" }, { id: "asc" }],
-        });
-      }
-    });
-
-    it("signals when a scan hit the bound and not when it did not", async () => {
-      mockPrisma.projectFile.findMany.mockResolvedValue([]);
-      mockPrisma.page.findMany.mockResolvedValue(Array.from({ length: 500 }, (_, i) => pageRow(`p${i}`, "2026-01-01")));
-      vi.mocked(getPageAccess).mockResolvedValue({ canView: false, canComment: false, canEdit: false } as never);
-      expect((await runListDriveTrash("u1")).scanLimited).toBe(true);
-
-      mockPrisma.page.findMany.mockResolvedValue([pageRow("p1", "2026-01-01")]);
-      expect((await runListDriveTrash("u1")).scanLimited).toBe(false);
+  it("returns the service's list as the caller, with the usual page object", async () => {
+    vi.mocked(listTrash).mockResolvedValue({ items: [row("a", { type: "folder", inside: 7 })], nextCursor: "next" } as never);
+    const out = await runListDriveTrash("u1", { drive: "mine", cursor: "c1", limit: 20 });
+    expect(listTrash).toHaveBeenCalledWith({ userId: "u1", drive: "mine", cursor: "c1", limit: 20 });
+    expect(out).toEqual({
+      page: { nextCursor: "next", hasMore: true, limit: 20 },
+      items: [row("a", { type: "folder", inside: 7 })],
     });
   });
-});
 
-describe("forms follow page access", () => {
-  const VIEW = { canView: true, canComment: false, canEdit: false } as never;
-  const NONE = { canView: false, canComment: false, canEdit: false } as never;
-
-  beforeEach(() => {
-    mockPrisma.page.findUnique.mockResolvedValue({ id: "frm1", archivedAt: new Date() });
-    mockPrisma.form.findUnique.mockResolvedValue({ id: "frm1", archivedAt: new Date() });
+  it("uses the same page size as the web list by default, and caps a larger one", async () => {
+    await runListDriveTrash("u1");
+    expect(vi.mocked(listTrash).mock.calls[0][0]).toMatchObject({ drive: null, cursor: null, limit: 50 });
+    await runListDriveTrash("u1", { limit: 5000 });
+    expect(vi.mocked(listTrash).mock.calls[1][0].limit).toBe(200);
   });
 
-  it("list_drive_trash shows only the archived forms whose page the caller can view", async () => {
-    mockPrisma.page.findMany.mockResolvedValue([]);
-    mockPrisma.projectFile.findMany.mockResolvedValue([]);
-    mockPrisma.form.findMany.mockResolvedValue([
-      { id: "seen", name: "Seen", archivedAt: new Date("2026-03-01") },
-      { id: "hidden", name: "Hidden", archivedAt: new Date("2026-02-01") },
-    ]);
-    mockPrisma.page.findUnique.mockImplementation(async ({ where }: { where: { id: string } }) => ({
-      id: where.id,
-      archivedAt: new Date(),
-    }));
-    vi.mocked(getPageAccess).mockImplementation((async (_u: string, page: { id: string }) =>
-      page.id === "seen" ? VIEW : NONE) as never);
-
-    const out = await runListDriveTrash("u1");
-    expect(out.items.map((i) => i.id)).toEqual(["seen"]);
-    expect(getPageAccess).toHaveBeenCalledWith("u1", expect.objectContaining({ id: "seen" }), undefined, {
-      includeArchived: true,
-    });
+  it("says there is no more when the service has no cursor left", async () => {
+    expect((await runListDriveTrash("u1")).page).toEqual({ nextCursor: null, hasMore: false, limit: 50 });
   });
 });

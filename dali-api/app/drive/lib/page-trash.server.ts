@@ -3,6 +3,8 @@ import { MAX_PAGE_DEPTH, collectSubtree } from "~/lib/pages.server";
 import { pageDocName } from "~/collab/roomName";
 import { emit, memberActor, SYSTEM, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 import type { Prisma } from "~/generated/prisma/client";
+import { isRoot, ROOT_DELETE_ERROR } from "~/drive/lib/drive-roots";
+import { purgeFile } from "~/drive/lib/file-lifecycle.server";
 
 type Meta = Record<string, Prisma.InputJsonValue>;
 type Via = "mcp";
@@ -145,4 +147,37 @@ export async function purgePage(args: Common & { personalNote?: boolean }, tx?: 
       },
     });
   });
+}
+
+export type PurgeSubtreeResult = { ok: true; pages: number; files: number } | { ok: false; status: number; error: string };
+
+const refuse = (status: number, error: string): PurgeSubtreeResult => ({ ok: false, status, error });
+
+/**
+ * Deletes a trashed page for good with everything under it: its files, then its
+ * pages deepest first, so no child is ever left re-homed to the top. Refuses
+ * when anything inside is still live, is a form (a form's deletion checks its
+ * bindings), or is a Drive root.
+ */
+export async function purgePageSubtree(args: Common & { personalNote?: boolean }): Promise<PurgeSubtreeResult> {
+  const root = await prisma.page.findUnique({ where: { id: args.pageId }, select: { folderType: true } });
+  if (!root) return { ok: true, pages: 0, files: 0 };
+  if (isRoot(root)) return refuse(400, ROOT_DELETE_ERROR);
+  const { ids } = await collectSubtree(args.pageId, { includeArchived: true });
+  const folderIds = [args.pageId, ...ids];
+  const [below, files] = await Promise.all([
+    ids.length
+      ? prisma.page.findMany({ where: { id: { in: ids } }, select: { kind: true, folderType: true, archivedAt: true } })
+      : Promise.resolve([] as Array<{ kind: string; folderType: string | null; archivedAt: Date | null }>),
+    prisma.projectFile.findMany({ where: { folderPageId: { in: folderIds } }, select: { id: true, archivedAt: true } }),
+  ]);
+  if (below.some((p) => p.archivedAt === null) || files.some((f) => f.archivedAt === null)) {
+    return refuse(409, "This folder still holds items that are not in the trash. Move or delete those first.");
+  }
+  if (below.some((p) => p.kind === "Form")) return refuse(409, "This folder holds a form. Delete the form first.");
+  if (below.some((p) => isRoot(p))) return refuse(400, ROOT_DELETE_ERROR);
+  for (const file of files) await purgeFile({ fileId: file.id, actorId: args.actorId, request: args.request, via: args.via });
+  for (const id of [...ids].reverse()) await purgePage({ ...args, pageId: id });
+  await purgePage(args);
+  return { ok: true, pages: folderIds.length, files: files.length };
 }

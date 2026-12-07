@@ -4658,10 +4658,14 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "list_drive_trash",
-  "description": "List archived (trashed) drive items the caller can access: docs, folders, files, and forms. Pages require at least view access; files require edit access; forms require Core/Admin/Instructor role. Returns items sorted newest-archived first. Only the newest 500 archived rows of each kind (pages, files, forms) are checked, and scanLimited is true when any kind hit that bound, so older items may not appear. Pass page.nextCursor as cursor to read the next page until page.hasMore is false.",
+  "description": "List what the caller can restore from the trash: docs, folders, files, and forms they can edit, newest first. Items trashed together are one row: a folder shows how many items were trashed inside it (inside) and restoring it brings them all back. Pass drive to look at one drive: mine, lab, projects, education, project:<id> or education:<id>. Items are deleted for good 30 days after they are trashed. Pass page.nextCursor as cursor to read the next page until page.hasMore is false.",
   "inputSchema": {
     "type": "object",
     "properties": {
+      "drive": {
+        "type": "string",
+        "description": "Only this drive: mine, lab, projects, education, project:<id> or education:<id>."
+      },
       "limit": {
         "type": "integer",
         "minimum": 1,
@@ -4719,7 +4723,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "purge_drive_item",
-  "description": "Permanently delete an item that is already in the trash. This cannot be undone. Pages need edit access, files need edit-file access, forms need edit access on the form and fail while still bound to active hiring or education workflows. Trash an item first with manage_drive_trash.",
+  "description": "Permanently delete an item that is already in the trash, with everything that was trashed inside it. This cannot be undone. Pages need edit access, files need edit-file access, forms need edit access on the form and fail while still bound to active hiring or education workflows. Trash an item first with manage_drive_trash.",
   "inputSchema": {
     "type": "object",
     "properties": {

@@ -56,6 +56,7 @@ describe("DRIVE_SPACES registry", () => {
       "shared",
       "lab",
       "projects",
+      "projects-all",
       "education",
       "core",
       "hiring",
@@ -120,7 +121,7 @@ describe("visibleDriveSpaces", () => {
   it("shows the process-root spaces to every viewer; the loader filters them by root access", () => {
     for (const flags of [NOBODY, CORE, HIRING_ONLY]) {
       const keys = visibleDriveSpaces(flags).map((s) => s.key);
-      expect(keys).toEqual(["mine", "favorites", "shared", "lab", "projects", "education", "core", "hiring", "mentorship"]);
+      expect(keys).toEqual(["mine", "favorites", "shared", "lab", "projects", "projects-all", "education", "core", "hiring", "mentorship"]);
     }
   });
 

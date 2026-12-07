@@ -65,8 +65,11 @@ export function driveName(
 ): string {
   if (drive.workspaceType === "Member") return "My Drive";
   if (drive.workspaceType === "Lab") return scopes.find((s) => s.id === "lab")?.label ?? "Lab-wide";
-  const group = drive.workspaceType === "Project" ? "projects" : "education";
-  const row = scopes.find((s) => s.id === group)?.items.find((i) => i.id === drive.workspaceId && i.parentFolderId === null);
+  const groups = drive.workspaceType === "Project" ? ["projects", "projects-all"] : ["education"];
+  const row = scopes
+    .filter((s) => groups.includes(s.id))
+    .flatMap((s) => s.items)
+    .find((i) => i.id === drive.workspaceId && i.parentFolderId === null);
   return row?.title ?? (drive.workspaceType === "Project" ? "its project" : "its course");
 }
 
