@@ -89,7 +89,7 @@ describe("loadFeedbackPage", () => {
 
   it("lets Core delete anything", async () => {
     findMany.mockResolvedValue([post("p1", { author: { id: "x", firstName: "X", lastName: "Y", photoUrl: null } })] as never);
-    const page = await loadFeedbackPage(null, { userId: "ada", core: true });
+    const page = await loadFeedbackPage(null, { userId: "ada", core: true, alumni: false });
     expect(page.items[0].canDelete).toBe(true);
   });
 });
