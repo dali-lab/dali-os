@@ -185,31 +185,34 @@ describe("EmailEditorModal", () => {
         li.textContent?.startsWith(`v${n}`),
       )!;
     const rowButton = (n: number, name: string) =>
-      [...historyRow(n).querySelectorAll("button")].find((b) => b.textContent?.trim() === name) as HTMLButtonElement;
+      [...historyRow(n).querySelectorAll("button")].find(
+        (b) => b.textContent?.trim() === name || b.getAttribute("aria-label") === name,
+      ) as HTMLButtonElement;
+    const viewButton = (n: number) => rowButton(n, `Preview v${n}`);
     const banner = () => document.querySelector('section[aria-label="Preview"] [role="status"]');
 
-    it("offers View and Restore on past versions and neither on the current one", () => {
+    it("offers preview and Restore on past versions and neither on the current one", () => {
       renderHistory();
       expect(historyRow(3).textContent).toContain("Current");
       expect(historyRow(3).querySelector("button")).toBeNull();
-      expect(rowButton(2, "View")).toBeDefined();
+      expect(viewButton(2)).toBeDefined();
       expect(rowButton(2, "Restore")).toBeDefined();
-      expect(rowButton(1, "View")).toBeDefined();
+      expect(viewButton(1)).toBeDefined();
     });
 
     it("previews a past version with sample values and says which one is showing", () => {
       renderHistory();
-      act(() => rowButton(2, "View").click());
+      act(() => viewButton(2).click());
       expect(previewDoc().body.textContent).toContain("The second draft.");
       expect(document.body.textContent).toContain("Subject: Second Alex");
       expect(banner()?.textContent).toContain("Showing v2");
       expect(banner()?.textContent).toContain("Ada Lovelace");
-      expect(rowButton(2, "Viewing").getAttribute("aria-pressed")).toBe("true");
+      expect(viewButton(2).getAttribute("aria-pressed")).toBe("true");
     });
 
     it("leaves the edit fields alone while viewing", () => {
       renderHistory();
-      act(() => rowButton(1, "View").click());
+      act(() => viewButton(1).click());
       const subjectInput = document.querySelector<HTMLInputElement>("input")!;
       expect(subjectInput.value).toBe(row.subject);
       expect(button("Save").disabled).toBe(true);
@@ -217,10 +220,10 @@ describe("EmailEditorModal", () => {
 
     it("switches between versions and back to current", () => {
       renderHistory();
-      act(() => rowButton(2, "View").click());
-      act(() => rowButton(1, "View").click());
+      act(() => viewButton(2).click());
+      act(() => viewButton(1).click());
       expect(previewDoc().body.textContent).toContain("The first draft.");
-      expect(rowButton(2, "View").getAttribute("aria-pressed")).toBe("false");
+      expect(viewButton(2).getAttribute("aria-pressed")).toBe("false");
       act(() => button("Back to current").click());
       expect(banner()).toBeNull();
       expect(previewDoc().body.textContent).toContain("Welcome aboard.");
@@ -228,15 +231,15 @@ describe("EmailEditorModal", () => {
 
     it("goes back to current when the viewed version is clicked again", () => {
       renderHistory();
-      act(() => rowButton(2, "View").click());
-      act(() => rowButton(2, "Viewing").click());
+      act(() => viewButton(2).click());
+      act(() => viewButton(2).click());
       expect(banner()).toBeNull();
       expect(previewDoc().body.textContent).toContain("Welcome aboard.");
     });
 
     it("restores the viewed version from the preview", () => {
       renderHistory();
-      act(() => rowButton(2, "View").click());
+      act(() => viewButton(2).click());
       const form = button("Restore this version").closest("form")!;
       const fields = Object.fromEntries(
         [...form.querySelectorAll<HTMLInputElement>("input[type=hidden]")].map((i) => [i.name, i.value]),
@@ -254,7 +257,7 @@ describe("EmailEditorModal", () => {
     it("lets the latest version be viewed and restored once the email is turned off", () => {
       renderHistory({ ...row, subject: null, body: null, edited: false, updatedAt: null });
       expect(historyRow(3).textContent).not.toContain("Current");
-      act(() => rowButton(3, "View").click());
+      act(() => viewButton(3).click());
       expect(previewDoc().body.textContent).toContain("Welcome aboard.");
       expect(rowButton(3, "Restore")).toBeDefined();
     });

@@ -4,9 +4,10 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFetcher, useSearchParams } from "react-router";
-import { AlertTriangle, History, Send, X } from "lucide-react";
+import { AlertTriangle, Eye, History, Send, X } from "lucide-react";
 
 import { Modal, MODAL_TITLE_CLASS } from "~/components/Modal";
+import { Tooltip } from "~/components/ui/floating";
 import { modalCardClass, useOsChrome } from "~/components/os-chrome";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { useToast } from "~/components/ui/toast";
@@ -385,15 +386,18 @@ function TemplatePanel({
                 {current ? (
                   <span className="text-xs text-os-muted">Current</span>
                 ) : (
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      aria-pressed={shown}
-                      className={os.actionBtn(shown)}
-                      onClick={() => view(shown ? null : v.id)}
-                    >
-                      {shown ? "Viewing" : "View"}
-                    </button>
+                  <div className="flex items-center gap-2">
+                    <Tooltip content={shown ? "Back to current" : "Preview this version"}>
+                      <button
+                        type="button"
+                        aria-label={`Preview v${v.versionNumber}`}
+                        aria-pressed={shown}
+                        className={cn("os-icon-btn", shown && "bg-os-container text-foreground")}
+                        onClick={() => view(shown ? null : v.id)}
+                      >
+                        <Eye className="h-4 w-4" aria-hidden />
+                      </button>
+                    </Tooltip>
                     {restoreForm(v, "Restore")}
                   </div>
                 )}

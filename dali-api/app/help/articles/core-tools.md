@@ -44,7 +44,7 @@ A scheduled announcement can be canceled with **Cancel send** on its row before 
 
 [Email templates](/core/communications/email) holds the wording of every email the app sends, such as hiring decisions and course notices. Pick an email from the list, edit the subject and body, and use the **Insert** buttons to add values like a person's name. A preview with sample values shows how it will look. Select **Send test** to email a copy to yourself, then **Save**. Every send uses the new wording from then on.
 
-Past saves are kept under version history. Select **View** on one to see it in the preview, then **Back to current** to return to your wording, or **Restore** to make it the wording again. Leaving both subject and body empty turns that email off. A warning marker means an email has no wording yet, and releasing is blocked until it has some.
+Past saves are kept under version history. Select the eye icon on one to see it in the preview, then **Back to current** to return to your wording, or **Restore** to make it the wording again. Leaving both subject and body empty turns that email off. A warning marker means an email has no wording yet, and releasing is blocked until it has some.
 
 ## Listserv
 
